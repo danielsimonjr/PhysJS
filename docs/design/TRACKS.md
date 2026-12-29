@@ -112,7 +112,7 @@ One call builds one complete track. Set `center` to the midpoint of its axles in
 - A positive motor speed rotates about chassis +X, moving the lower run toward −Z. A dynamic chassis receives the opposing torque. A static chassis works for a bench test. Brake with `setJointMotor(world, track.sprocket.axle, 0, maxBrakeTorque)` or release the motor with `setJointMotor(world, track.sprocket.axle)`. Speeds use rad/s and torque limits use N m.
 - Choose pitch `p` in metres, even `teeth` count `n ≥ 8`, and positive integer `straightShoes` count `m`. Axles sit at ±`mp/2` along Z. Each end wrap has `n/2` chords of length `p` on the pitch circle of radius `R = p/(2 sin(π/n))`. The last of the `2m + n` hinges closes the loop without stretching a link. New bodies inherit chassis angular velocity and the linear velocity at each centre.
 - Each shoe has mass `shoeMass` and the inertia of a uniform box of dimensions `width × thickness × 0.96p` along local X, Y and Z. Pins sit at ±`p/2` on Z. Shoe 0 starts at the front of the lower run. The inward spherical lug is a collision feature included in the shoe's prescribed total mass. Each wheel's `wheelMass` is assigned equally to its two cylindrical rims. The sprocket teeth are collision features with no extra mass.
-- The split rims support the inner tread faces. The end rim radius is `R cos(π/n) − thickness/2`. Optional `roadWheels` have radius `R − thickness/2` and equal axle spacing. Adjacent rims must clear one another. The central channel leaves room for a lug of radius `0.22p` at an inward offset `0.28p`. The tooth centres run `0.17p` inside the wrapped lug orbit, halfway between successive lugs. Tooth radius leaves `0.01p` initial clearance. The builder rejects tread thickness that blocks the teeth and widths smaller than four times the larger feature radius.
+- The split rims support the inner tread faces. The end rim radius is `R cos(π/n) − thickness/2`. Rigid `roadWheels` have radius `R − thickness/2` and equal axle spacing. Adjacent rims must clear one another. The central channel leaves room for a lug of radius `0.22p` at an inward offset `0.28p`. The tooth centres run `0.17p` inside the wrapped lug orbit, halfway between successive lugs. Tooth radius leaves `0.01p` initial clearance. The builder rejects tread thickness that blocks the teeth and widths smaller than four times the larger feature radius.
 - The rear sprocket and lugs have zero friction. Drive is transmitted by tooth contact with a lug. The idler and road wheels use `rollerFriction` (default 0.45). The tread uses `friction`. Ordinary collider material combination rules apply to all contacts.
 
 ### Measurements and checks
@@ -125,6 +125,68 @@ The assembly has a total mass of 47 kg including the chassis. Over 60 steps at 2
 
 The free axle check uses the same end rims, 0.6 m axle spacing, no road wheel, zero gravity and a 1 ms step. A −6 N m drive torque acts before tooth engagement. With axial inertia `I = wheelMass × rimRadius² / 2`, the predicted absolute spin is −0.08158700264 rad/s. PhysJS and an independent Chrono 10.0.0 run agree within 10⁻¹⁰ rad/s. The Chrono reference isolated the wheels and 20 kg chassis using `ChSystemNSC`, a rear `ChLinkMotorRotationTorque`, a front `ChLinkLockRevolute` and PSOR with 300 iterations and tolerance 10⁻¹². It omitted the shoe chain. Its chassis pitch rate was 0.001083 rad/s compared with 0.000989 rad/s with the belt in PhysJS. This comparison covers the unloaded drive inertia only.
 
+### Spring-mounted road wheels and idler
+
+The default rigid axles use hinges. Set `roadSuspension` to mount each road wheel on its own spring, or `idlerTensioner` to let the front idler move along the track. These options are independent. Each mount uses a 3D wheel joint with fixed steering and free spin about chassis +X. Its implicit spring, travel stops and bearing reactions participate in the same solver sweeps as the pins and contacts. No intermediate carrier mass or separate suspension update is needed.
+
+| Setting | Meaning |
+| --- | --- |
+| `stiffness` | Positive spring rate in N/m |
+| `damping` | Nonnegative viscous resistance in N s/m, default 0 |
+| `preload` | Outward force at zero displacement and speed in N, default 0 |
+| `limits` | Signed `[lower, upper]` travel in metres with `lower < upper` and zero inside or at either end |
+
+Positive travel is downward along chassis −Y for a road wheel and forward along +Z for the idler. The initial position defines zero. A road spring with compression stroke `c = −lower` lowers the initial axle by `c/2` and reduces its rim radius by the same amount. This preserves the lower tangent and leaves clearance for the entire compression stroke under the top run. The builder checks rim spacing with the idler fully retracted.
+
+At travel `x` and speed `v` the signed spring force on a wheel is `preload − stiffness × x − damping × v`. The solver evaluates this law at the end of the step. Extension beyond the spring rest offset produces a restoring pull. The tensioner force acts on the idler, so the actual tension in each strand also depends on the wrap angle, loading and pin motion.
+
+Call `setTrackPreload(world, track.idler, 120)` to adjust the rest offset between steps without changing the pose or speed. The same function accepts any sprung road wheel. Read `getTrackSuspensionState(world, wheel)` for signed travel and speed, axle `spinSpeed`, current preload, the spring and stop forces, and the total world force on that wheel. The corresponding chassis reaction acts in the opposite direction. Force readbacks refer to the last step. The stored spring reaction identifies the suspension direction at the solve. When that load vanishes the stop measurement uses the current chassis axis. For a sprung axle, `getJointCoordinate` measures travel and `getWheelState` includes spin. Snapshots preserve the joint settings and reactions.
+
+### Articulated shoes on deformable soil
+
+The [suspended track example](../../examples/articulated-track-soil.json) starts with the lower run pressed 5 mm into the grid. It has no rigid ground plane.
+
+```ts
+import { readFileSync } from 'node:fs';
+import {
+  addBody, applyArticulatedTrackSoil, createArticulatedTrack, createSoil,
+  createWorld, getPosition, getTrackSuspensionState, setJointMotor, step,
+} from '@danielsimonjr/physjs';
+
+const input = JSON.parse(readFileSync('examples/articulated-track-soil.json', 'utf8'));
+const world = createWorld(input.world);
+const chassis = addBody(world, input.chassis);
+const track = createArticulatedTrack(world, chassis, input.track);
+const soil = createSoil(input.soil);
+setJointMotor(world, track.sprocket.axle, input.speed, input.maxTorque);
+let support = 0;
+for (let i = 0; i < input.steps; i++) {
+  const [reaction] = applyArticulatedTrackSoil(world, soil, [track], input.dt);
+  support += reaction!.force[1]!;
+  step(world, input.dt);
+}
+console.log(support / input.steps, getPosition(world, chassis));
+console.log(getTrackSuspensionState(world, track.idler));
+```
+
+Submit all belts sharing a grid in one call before each matching world step. The returned array follows the input order. Each entry contains one contact per shoe, the projected supported area, the total force on that belt, and its moment about the chassis origin. The loads are already queued on the shoes. Their linear and angular velocities determine local slip. The wheel and chassis loads arise through the physical assembly. Detached shoes still contribute while their bodies remain live. Duplicate shoe handles are rejected.
+
+The [soil model](SOIL.md) samples the lowest exposed enabled solid collider at each subcell. Sampling includes the actual boxes and lugs, including tilted or inverted shoes. It excludes separately modelled chassis and wheel bodies. To include other bodies on the same grid, call `applySoil` directly with a combined batch containing `{ body, colliders: 'all' }` for each shoe plus the other footprints. A call advances the terrain immediately. Avoid applying a second batch to that grid or adding a rigid surface over the same patch. Save the grid alongside the world for replay.
+
+### Suspension and soil checks
+
+An isolated 3 kg idler moves on a fixed chassis with gravity and the chain removed. The spring rate is 3000 N/m, the damping coefficient 60 N s/m and the preload 60 N. Stops at −20 and +40 mm remain clear. Starting at rest, the continuous solution in metres is `0.02 × [1 − exp(−10t) × (cos(30t) + sin(30t)/3)]`. An independent Chrono 10.0.0 run used `ChSystemNSC`, a Z-axis `ChLinkLockPrismatic` and `ChLinkTSDA` with initial length 0.5 m and rest length 0.52 m, sleeping disabled and default solver settings.
+
+| Step rate | PhysJS travel at 0.10 s | Chrono travel at 0.10 s | Larger difference at 0.05 or 0.10 s |
+| --- | --- | --- | --- |
+| 120 Hz | 24.357 mm | 26.685 mm | 3.219 mm |
+| 240 Hz | 25.513 mm | 26.862 mm | 1.564 mm |
+| 480 Hz | 26.186 mm | 26.911 mm | 0.769 mm |
+
+The continuous solution gives 26.938 mm at 0.10 s. PhysJS matches the backward Euler recurrence `v₁ = (m v₀ + h (preload − k x₀)) / (m + h c + h² k)`, `x₁ = x₀ + h v₁`. Its damping at coarse steps reduces the overshoot. This reference checks the isolated mount only.
+
+The 47 kg suspended example ran for 24 steps at 240 Hz with 25 solver sweeps. Mean vertical support was 400.93 N and mean forward traction 139.04 N. The chassis advanced 13.135 mm. The road wheel and idler finished at −8.087 and −11.801 mm of travel, respectively. Maximum connected pin gap was 0.442 mm. The regression sums all shoe impulses and gravity against total vehicle momentum. A coarse 20 mm sample pitch covers the gaps between adjacent treads in the initial pose, giving 0.36 m² of support versus 0.3456 m² of straight tread. Refine the sampling when those gaps matter.
+
 ### Numerical limits
 
-These are single-pin links with simple rounded teeth, fixed axle positions and rigid rims. This model omits bushings, tensioners, spring-mounted bogies and automatic deformable-soil coupling. Pins can separate under load and shoes can lose engagement. Check `maxPinGap`, reduce the step and increase solver sweeps before interpreting a failure. Fast motion can skip tooth contact. Many contact points and coupled hinges make this model considerably more expensive than distributed belts. Use one representation per physical belt to avoid applying traction twice.
+The links use single pins, rounded teeth and rigid rims. The independent sliding wheel mounts omit rocker bogies, compliant bushings and hydraulic pressure control. Soil loads use start-of-step geometry and can oscillate for stiff ground or coarse steps. Check terrain resolution and time-step convergence separately. Pins can separate under load and shoes can lose engagement. Check `maxPinGap`, reduce the step and increase solver sweeps before interpreting a failure. Fast motion can skip tooth contact. Many contact points and coupled hinges make this model considerably more expensive than distributed belts. Use one representation per physical belt to avoid applying traction twice.

@@ -3,19 +3,41 @@ import { quaternionMultiply } from '@danielsimonjr/mathts-functions';
 import type {
   BodyHandle,
   ColliderDescriptor,
+  ColliderHandle,
   JointHandle,
   NumericInput,
   World,
 } from '@danielsimonjr/physjs-core';
 import { bodyPose, directionToWorld, pointToWorld } from './collision/pose';
-import { add, dot, length, scale, sub } from './collision/vector';
+import { add, cross, dot, length, scale, sub, unit } from './collision/vector';
 import { fields, scalar, vector } from './continuum/common';
 import { velocityAtPoint } from './dynamics/actions';
-import { addJoint, getJoint, getJointCoordinate, getJointReaction } from './joints/joints';
+import {
+  addJoint,
+  getJoint,
+  getJointCoordinate,
+  getJointReaction,
+  getWheelState,
+  replaceJoint,
+} from './joints/joints';
+import { applySoil, type Soil, type SoilContact } from './soil';
+import { readValue } from './world/validate';
 import { addBody, getAngularVelocity, getLinearVelocity } from './world/bodies';
 import { addColliders } from './world/colliders';
 import { MAX_BODIES } from './world/handles';
 import { restore, snapshot } from './world/snapshot';
+
+/** A guided axle with a linear spring, viscous damper and two travel stops. */
+export interface TrackSuspension {
+  /** Positive spring rate, N/m. */
+  readonly stiffness: number;
+  /** Viscous resistance in N s/m. Defaults to zero. */
+  readonly damping?: number;
+  /** Spring force at the initial geometry, N. Positive presses outward. */
+  readonly preload?: number;
+  /** Signed travel interval in metres. Must include the initial zero position. */
+  readonly limits: NumericInput;
+}
 
 /** One track, mounted in the chassis frame with +Y up and +Z forward. */
 export interface ArticulatedTrackOptions {
@@ -29,6 +51,10 @@ export interface ArticulatedTrackOptions {
   readonly straightShoes: number;
   /** Equally spaced road wheels between the end axles. Defaults to zero. */
   readonly roadWheels?: number;
+  /** Independent spring mounts along chassis −Y. Omit for rigid bearings. */
+  readonly roadSuspension?: TrackSuspension;
+  /** Idler tension spring along chassis +Z. Omit for a rigid bearing. */
+  readonly idlerTensioner?: TrackSuspension;
   /** Size of a tread along the axle and along the outward normal (m). */
   readonly width: number;
   readonly thickness: number;
@@ -45,6 +71,7 @@ export interface ArticulatedTrackOptions {
 
 export interface TrackWheel {
   readonly body: BodyHandle;
+  /** A hinge for a rigid mount, or a wheel joint for a sprung mount. */
   readonly axle: JointHandle;
   /** Radius of the cylindrical roller surface (m), excluding teeth. */
   readonly radius: number;
@@ -84,6 +111,33 @@ export interface ArticulatedTrackState {
   readonly maxPinGap: number;
 }
 
+function restLength(preload: number, stiffness: number) {
+  const offset = scalar(
+    'spring offset',
+    scalar('preload', preload, 'nonNegative') / stiffness,
+    'finite'
+  );
+  if ((preload > 0 && !offset) || !Number.isFinite(offset * stiffness))
+    throw new RangeError('unrepresentable suspension preload');
+  return offset;
+}
+
+function suspension(input: TrackSuspension | undefined) {
+  if (input === undefined) return;
+  fields('track suspension', input, ['stiffness', 'damping', 'preload', 'limits']);
+  const stiffness = scalar('stiffness', input.stiffness);
+  const damping = scalar('damping', input.damping === undefined ? 0 : input.damping, 'nonNegative');
+  const limits = readValue('travel limits', input.limits, { components: 2, rule: 'finite' });
+  if (limits[0]! > 0 || limits[1]! < 0 || limits[0] === limits[1])
+    throw new RangeError('expected a travel interval containing zero');
+  return {
+    stiffness,
+    damping,
+    limits,
+    restLength: restLength(input.preload === undefined ? 0 : input.preload, stiffness),
+  };
+}
+
 function geometry(o: ArticulatedTrackOptions) {
   const dimensions = ['pitch', 'width', 'thickness', 'shoeMass', 'wheelMass'] as const;
   fields('articulated track', o, [
@@ -92,6 +146,8 @@ function geometry(o: ArticulatedTrackOptions) {
     'teeth',
     'straightShoes',
     'roadWheels',
+    'roadSuspension',
+    'idlerTensioner',
     'friction',
     'rollerFriction',
     'pinBreakForce',
@@ -123,7 +179,13 @@ function geometry(o: ArticulatedTrackOptions) {
     lugRadius = 0.22 * pitch;
   const orbit = apothem - lugOffset;
   const endRadius = apothem - o.thickness / 2;
-  const roadRadius = pitchRadius - o.thickness / 2;
+  const road = suspension(o.roadSuspension);
+  const idler = suspension(o.idlerTensioner);
+  if (road && !roadWheels) throw new RangeError('road suspension needs road wheels');
+  // Lowering the centre and reducing the radius by the same amount
+  // preserves the lower tangent and opens room for the compression stroke.
+  const drop = road ? -road.limits[0]! / 2 : 0;
+  const roadRadius = scalar('road wheel radius', pitchRadius - o.thickness / 2 - drop);
   // A rounded tooth occupies the gap between adjacent lugs. Use the
   // actual centre separation at half a tooth angle, with backlash.
   const toothOrbit = orbit - 0.17 * pitch;
@@ -137,7 +199,7 @@ function geometry(o: ArticulatedTrackOptions) {
     throw new RangeError('tread width must cover lugs and teeth');
   const spacing = wheelbase / (roadWheels + 1);
   if (
-    spacing <= endRadius + (roadWheels ? roadRadius : endRadius) ||
+    spacing + (idler?.limits[0] ?? 0) <= endRadius + (roadWheels ? roadRadius : endRadius) ||
     (roadWheels > 1 && spacing <= 2 * roadRadius)
   )
     throw new RangeError('wheel spacing too small');
@@ -151,6 +213,9 @@ function geometry(o: ArticulatedTrackOptions) {
     lugRadius,
     endRadius,
     roadRadius,
+    road,
+    idler,
+    drop,
     toothOrbit,
     toothRadius,
     spacing,
@@ -185,8 +250,10 @@ export function createArticulatedTrack(
       angularVelocity,
       linearVelocity: velocityAtPoint(world, chassis, position),
     });
-  const wheel = (z: number, radius: number, drive = false): TrackWheel => {
-    const position = point(0, z);
+  const wheel = (z: number, radius: number, kind: 'drive' | 'idler' | 'road'): TrackWheel => {
+    const drive = kind === 'drive';
+    const mount = kind === 'road' ? g.road : kind === 'idler' ? g.idler : undefined;
+    const position = point(kind === 'road' ? -g.drop : 0, z);
     const handle = body(position, [...pose.rotation]);
     // Paired rims roll on the tread faces. The central channel guides
     // the shoe lugs and admits the sprocket teeth without overlap.
@@ -209,13 +276,16 @@ export function createArticulatedTrack(
           friction: 0,
         });
     addColliders(world, handle, colliders);
-    const axle = addJoint(world, {
-      type: 'hinge',
-      bodyA: chassis,
-      bodyB: handle,
-      anchorA: position,
-      axis,
-    });
+    const bearing = { bodyA: chassis, bodyB: handle, anchorA: position };
+    const axle = mount
+      ? addJoint(world, {
+          ...bearing,
+          type: 'wheel',
+          ...mount,
+          axis: kind === 'road' ? scale(up, -1) : forward,
+          axle: axis,
+        })
+      : addJoint(world, { ...bearing, type: 'hinge', axis });
     return { body: handle, axle, radius };
   };
   const pin = (i: number) => {
@@ -233,10 +303,10 @@ export function createArticulatedTrack(
   };
   const saved = snapshot(world);
   try {
-    const sprocket = wheel(-half, g.endRadius, true);
-    const idler = wheel(half, g.endRadius);
+    const sprocket = wheel(-half, g.endRadius, 'drive');
+    const idler = wheel(half, g.endRadius, 'idler');
     const roadWheels = Array.from({ length: g.roadWheels }, (_, i) =>
-      wheel(-half + (i + 1) * g.spacing, g.roadRadius)
+      wheel(-half + (i + 1) * g.spacing, g.roadRadius, 'road')
     );
     const hinges = Array.from({ length: g.count }, (_, i) => pin(i));
     const shoes = hinges.map((a, i) => {
@@ -323,4 +393,107 @@ export function getArticulatedTrackState(
     return { connected, gap, ...reaction };
   });
   return { angularVelocity, driveTorque, speed: speed / shoes.length, pins: state, maxPinGap };
+}
+
+function mountedJoint(world: World, wheel: TrackWheel) {
+  const joint = getJoint(world, wheel.axle);
+  if (joint?.type !== 'wheel' || joint.bodyB !== wheel.body || !joint.axle || !joint.stiffness)
+    throw new RangeError('expected a live spring-mounted track wheel');
+  return joint;
+}
+
+/** Set the outward spring force at zero travel (N), preserving the current pose and velocity. */
+export function setTrackPreload(world: World, wheel: TrackWheel, preload: number): void {
+  const joint = mountedJoint(world, wheel);
+  replaceJoint(world, wheel.axle, { ...joint, restLength: restLength(preload, joint.stiffness) });
+}
+
+export interface TrackSuspensionState {
+  /** Relative displacement in m and speed in m/s along the outward axis. */
+  readonly travel: number;
+  readonly speed: number;
+  /** Relative spin about chassis +X in rad/s. */
+  readonly spinSpeed: number;
+  /** Spring force at zero travel and zero speed in N. */
+  readonly preload: number;
+  /** Last spring and stop forces on the wheel along the suspension direction in N. */
+  readonly springForce: number;
+  readonly stopForce: number;
+  /** Total bearing force on the wheel in world axes, N. */
+  readonly force: readonly number[];
+}
+
+export function getTrackSuspensionState(world: World, wheel: TrackWheel): TrackSuspensionState {
+  const joint = mountedJoint(world, wheel);
+  const axis = directionToWorld(bodyPose(world, joint.bodyA), joint.localAxisA);
+  const { travel, spinSpeed } = getWheelState(world, wheel.axle);
+  const { speed } = getJointCoordinate(world, wheel.axle);
+  const { force } = getJointReaction(world, wheel.axle);
+  const spring = getJointReaction(world, wheel.axle, 'spring').force;
+  // A bearing force includes transverse constraint reactions. Resolve it
+  // on the axis used during the solve, before the chassis rotated. A zero
+  // spring load leaves only the current chassis direction as a reference.
+  const n = unit(spring, 1e-12);
+  const direction = n ? (dot(n, axis) < 0 ? scale(n, -1) : n) : axis;
+  return {
+    travel,
+    speed,
+    spinSpeed,
+    preload: joint.restLength * joint.stiffness,
+    springForce: dot(spring, direction),
+    stopForce: dot(sub(force, spring), direction),
+    force,
+  };
+}
+
+export interface ArticulatedTrackSoilReaction {
+  /** Contact per shoe, in the same order as track.shoes. */
+  readonly shoes: readonly SoilContact[];
+  /** Total world-space soil force on the belt in N. */
+  readonly force: readonly number[];
+  /** Total world-space moment about the chassis origin in N m. */
+  readonly torque: readonly number[];
+  /** Projected active area in m². */
+  readonly area: number;
+}
+
+/**
+ * Queue the soil wrench on each actual shoe before step(). Submit all tracks
+ * on the same grid together, including any shoes detached by a broken pin.
+ */
+export function applyArticulatedTrackSoil(
+  world: World,
+  soil: Soil,
+  tracks: readonly ArticulatedTrack[],
+  dt: number
+): ArticulatedTrackSoilReaction[] {
+  if (!Array.isArray(tracks)) throw new TypeError('expected an array of articulated tracks');
+  // Resolve current compound geometry once. Surface speed already includes
+  // the motion of each shoe, so no virtual belt speed is added.
+  const byBody = new Map<BodyHandle, ColliderHandle[]>();
+  const groups = tracks.map((track: ArticulatedTrack) => {
+    const origin = bodyPose(world, track.chassis).position;
+    const offset = byBody.size;
+    const arms = track.shoes.map((body) => {
+      if (byBody.has(body)) throw new RangeError('duplicate soil shoe');
+      byBody.set(body, []);
+      return sub(bodyPose(world, body).position, origin);
+    });
+    return { offset, arms };
+  });
+  for (const [id, c] of world.colliders.byHandle) byBody.get(c.body)?.push(id);
+  const loads = Array.from(byBody, ([body, colliders]) => ({ body, colliders }));
+  const contacts = applySoil(world, soil, loads, dt);
+  return groups.map(({ offset, arms }) => {
+    const shoes = contacts.slice(offset, offset + arms.length);
+    let area = 0,
+      force = [0, 0, 0],
+      torque = [0, 0, 0];
+    for (const [i, c] of shoes.entries()) {
+      area += c.area;
+      force = add(force, c.force);
+      torque = add(torque, add(c.torque, cross(arms[i]!, c.force)));
+    }
+    return { shoes, area, force, torque };
+  });
 }

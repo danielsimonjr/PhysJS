@@ -13,7 +13,15 @@ import {
   setPosition,
   setRotation,
 } from './world/bodies';
-import { addCollider, removeCollider, setColliderEventThresholds } from './world/colliders';
+import {
+  addColliders,
+  removeColliders,
+  setColliderEventThresholds,
+  setDensity,
+  setColliderMaterial,
+  setCollisionGroups,
+} from './world/colliders';
+import { boxGeometry, boxRegistry } from './box-geometry';
 import { requireSlot } from './world/handles';
 import {
   setAxisLocks,
@@ -28,6 +36,8 @@ import { step } from './world/step';
 export interface BoxReplayOptions {
   /** Native stored IDs for bodies present when recording started. */
   readonly bodies?: ReadonlyMap<bigint, BodyHandle>;
+  /** IDs for native shapes already in the initial world, including multi-collider surfaces. */
+  readonly shapeParts?: ReadonlyMap<bigint, readonly ColliderHandle[]>;
   /** Maximum retained frames, including the starting state. Default 600. */
   readonly capacity?: number;
   /** PhysJS stepper for each substep, for example createWasmStepper(). */
@@ -83,13 +93,14 @@ function* records(file: ReturnType<typeof open>) {
 export function inspectBoxRecording(source: Source) {
   const file = open(source);
   const { dims, version, snapshotBytes, registryBytes } = file;
+  const geometryKinds = boxRegistry(file.data, file.end).map((entry) => entry.kind);
   const operations = new Map<number, number>();
   let frames = 0;
   for (const { opcode } of records(file)) {
     operations.set(opcode, (operations.get(opcode) ?? 0) + 1);
     if (opcode === 0x80) frames++;
   }
-  return { dims, version, snapshotBytes, registryBytes, frames, operations };
+  return { dims, version, snapshotBytes, registryBytes, frames, operations, geometryKinds };
 }
 
 class Payload {
@@ -183,56 +194,113 @@ function newBody(world: World, r: Payload, bodies: Map<bigint, BodyHandle>) {
   bodies.set(id, handle);
 }
 
-function newRoundShape(
-  world: World,
-  body: BodyHandle,
-  r: Payload,
-  shapes: Map<bigint, ColliderHandle>,
-  hitSpeedThreshold: number
-) {
-  r.skip(8);
-  if (world.dims === 3 && r.int() !== 0) throw new RangeError('per-face materials');
+function material(r: Payload) {
   const friction = r.number(),
     restitution = r.number(),
     rollingFriction = r.number();
   if (r.angular().some(Boolean)) throw new RangeError('moving native material');
   r.skip(12); // User material ID and display colour.
-  const density = r.number();
-  if (world.dims === 3) r.skip(4); // Explosion multiplier.
+
+  return { friction, restitution, rollingFriction };
+}
+
+function groups(r: Payload) {
   const membership = r.id(),
     filter = r.id();
   if (
     (membership !== 0xffffffffffffffffn && membership > 0xffffffffn) ||
     (filter !== 0xffffffffffffffffn && filter > 0xffffffffn) ||
-    r.int() !== 0 ||
-    r.flag()
+    r.int() !== 0
   )
     throw new RangeError('unsupported shape filter');
+  return { membership: Number(membership & 0xffffffffn), filter: Number(filter & 0xffffffffn) };
+}
+
+function newShape(
+  world: World,
+  body: BodyHandle,
+  r: Payload,
+  op: number,
+  registry: ReturnType<typeof boxRegistry>,
+  parts: Map<bigint, ColliderHandle[]>,
+  hitSpeedThreshold: number
+) {
+  r.skip(8);
+  if (world.dims === 3 && r.int() !== 0) throw new RangeError('per-face materials');
+  const properties = material(r);
+  const density = r.number();
+  if (world.dims === 3) r.skip(4); // Explosion multiplier.
+  const collisionGroups = groups(r);
+  if (r.flag()) throw new RangeError('unsupported shape filter');
   const sensor = r.flag();
   r.skip(2); // Native sensor and overlap subscriptions.
   const hits = r.flag();
   r.skip(2); // Pre-solve and contact initialization flags.
   if (!r.flag()) throw new RangeError('deferred mass update');
-  const offset = r.vec(),
-    radius = r.number(),
-    id = r.id();
-  if (shapes.has(id) || !id) throw new RangeError('invalid new shape ID');
-  const shape = addCollider(world, body, {
-    shape: { type: world.dims === 2 ? 'circle' : 'sphere', radius },
-    density: density === 0 ? 1 : density,
-    contributesMass: density !== 0,
-    friction,
-    restitution,
-    rollingFriction,
-    sensor,
-    ...(hits && { hitSpeedThreshold }),
-    offset,
-    collisionGroups: {
-      membership: Number(membership & 0xffffffffn),
-      filter: Number(filter & 0xffffffffn),
-    },
-  });
-  shapes.set(id, shape);
+  const geometry = boxGeometry(r, op, registry);
+  const id = r.id();
+  if (parts.has(id) || !id) throw new RangeError('invalid new shape ID');
+  const handles = addColliders(
+    world,
+    body,
+    geometry.map((part) => ({
+      ...part,
+      ...properties,
+      density: density === 0 ? 1 : density,
+      contributesMass:
+        density !== 0 && part.shape.type !== 'segment2d' && part.shape.type !== 'triangle',
+      sensor,
+      ...(hits && { hitSpeedThreshold }),
+      collisionGroups,
+    }))
+  );
+  parts.set(id, handles);
+}
+
+function shapeCommand(
+  world: World,
+  handles: ColliderHandle[],
+  op: number,
+  r: Payload,
+  hitSpeedThreshold: number
+) {
+  const planar = world.dims === 2;
+  if (op === 0x50) {
+    const density = r.number();
+    if (!r.flag()) throw new RangeError('deferred mass update');
+    for (const h of handles) {
+      const record = world.colliders.byHandle.get(h)!;
+      if (
+        record.contributesMass === false &&
+        record.shape.type !== 'triangle' &&
+        record.shape.type !== 'segment2d'
+      )
+        throw new RangeError('cannot change a massless solid to a massive one');
+      setDensity(world, h, density);
+    }
+  } else if (op === 0x51 || op === 0x52) {
+    const value = r.number();
+    for (const h of handles)
+      setColliderMaterial(world, h, op === 0x51 ? { friction: value } : { restitution: value });
+  } else if (planar && op === 0x53) {
+    r.skip(8); // Application material ID.
+  } else if (op === (planar ? 0x54 : 0x53)) {
+    const settings = material(r);
+    for (const h of handles) setColliderMaterial(world, h, settings);
+  } else if (op === (planar ? 0x55 : 0x54)) {
+    const filter = groups(r);
+    if (!planar) r.flag(); // Native contact callback policy.
+    for (const h of handles) setCollisionGroups(world, h, filter);
+  } else if (op === (planar ? 0x59 : 0x58)) {
+    const hits = r.flag();
+    for (const h of handles) {
+      const { contactForceThreshold } = world.colliders.byHandle.get(h)!;
+      setColliderEventThresholds(world, h, {
+        ...(hits && { hitSpeedThreshold }),
+        ...(contactForceThreshold !== undefined && { contactForceThreshold }),
+      });
+    }
+  } else throw new RangeError('unsupported shape command');
 }
 
 // PhysJS resets accumulators each step. The recorded force acts over the whole frame.
@@ -299,7 +367,19 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
   if (file.dims !== initial.dims) throw new RangeError('wrong Box recording dimension');
   const world = structuredClone(initial);
   const bodies = new Map(options.bodies);
-  const shapes = new Map<bigint, ColliderHandle>();
+  const registry = boxRegistry(file.data, file.end);
+  const shapeParts = new Map<bigint, ColliderHandle[]>();
+  const bound = new Set<ColliderHandle>();
+  for (const [key, handles] of options.shapeParts ?? []) {
+    if (!key || !handles.length) throw new RangeError('invalid shape binding');
+    const body = world.colliders.byHandle.get(handles[0]!)?.body;
+    for (const h of handles) {
+      if (body === undefined || world.colliders.byHandle.get(h)?.body !== body || bound.has(h))
+        throw new RangeError('invalid shape binding');
+      bound.add(h);
+    }
+    shapeParts.set(key, [...handles]);
+  }
   const history = createRecording(world, options.capacity);
   for (const handle of bodies.values()) requireSlot(world.bodies, handle);
   if (new Set(bodies.values()).size !== bodies.size) throw new RangeError('duplicate body binding');
@@ -338,12 +418,15 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
           recordFrame(world, history);
         } else if (op === 0xf1) hashes.push(r.id());
         else throw new RangeError('unsupported world command');
-      } else if (op === (world.dims === 2 ? 0x45 : 0x46)) {
+      } else if (op === (world.dims === 2 ? 0x45 : 0x46) || (op >= 0x50 && op < 0x70)) {
         const id = r.id(),
-          handle = shapes.get(id);
-        if (handle === undefined || !r.flag()) throw new RangeError('invalid shape destruction');
-        removeCollider(world, handle);
-        shapes.delete(id);
+          handles = shapeParts.get(id);
+        if (!handles) throw new RangeError('unbound native shape ' + id);
+        if (op < 0x50) {
+          if (!r.flag()) throw new RangeError('deferred mass update');
+          removeColliders(world, handles);
+          shapeParts.delete(id);
+        } else shapeCommand(world, handles, op, r, hitSpeedThreshold);
       } else {
         const id = r.id(),
           body = bodies.get(id);
@@ -351,8 +434,10 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
         if (op === 0x11) {
           removeBody(world, body);
           bodies.delete(id);
-          for (const [key, h] of shapes) if (!world.colliders.byHandle.has(h)) shapes.delete(key);
-        } else if (op === 0x40) newRoundShape(world, body, r, shapes, hitSpeedThreshold);
+          for (const [key, handles] of shapeParts)
+            if (!world.colliders.byHandle.has(handles[0]!)) shapeParts.delete(key);
+        } else if (op >= 0x40 && op <= 0x44)
+          newShape(world, body, r, op, registry, shapeParts, hitSpeedThreshold);
         else bodyCommand(world, body, op, r);
       }
       if (r.at !== payload.byteLength) throw new RangeError('unexpected payload length');
@@ -364,5 +449,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
     }
   }
   if (!closed) throw new RangeError('missing Box end marker');
-  return { world, bodies, shapes, history, hashes };
+  // Preserve the single-collider lookup. Use shapeParts for a complete surface.
+  const shapes = new Map([...shapeParts].map(([key, handles]) => [key, handles[0]!] as const));
+  return { world, bodies, shapes, shapeParts, history, hashes };
 }

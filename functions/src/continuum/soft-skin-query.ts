@@ -86,7 +86,7 @@ export function raycastSoftSkin(
   };
 }
 
-function nearest(x: number[][], p: number[], n: number[]) {
+export function nearest(x: number[][], p: number[], n: number[]) {
   const b = onFace(x, p, n);
   if (b) return { b, distance: Math.abs(dot(n, difference(p, x[0]!))) };
   // An exterior planar projection is closest to an edge or one of its endpoints.

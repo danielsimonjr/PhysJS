@@ -93,7 +93,7 @@ export function castMotion(
   return { motion, box, skin };
 }
 
-function sample(m: Motion, t: number) {
+export function sample(m: Motion, t: number) {
   const center = add(m.pivot, scale(m.move, t));
   if (!t || !m.angle)
     return { center, proxy: shapeProxy(m.shape, { ...m.pose, position: add(center, m.offset) }) };

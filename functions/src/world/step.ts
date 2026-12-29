@@ -138,7 +138,10 @@ export function beginStep(
   hooks?: StepHooks,
   initiators?: ReadonlySet<BodyHandle>,
   collision = localDetection(world, dt, hooks, initiators),
-  coupledSlots?: ReadonlySet<number>
+  coupledSlots?: ReadonlySet<number>,
+  // Coupled models can inspect free velocities and wake participants before
+  // rigid effective masses and cached impulses are computed.
+  beforeConstraints?: () => void
 ) {
   const store = world.bodies;
   const overrides = new Map<ContactManifold, ContactMaterial>();
@@ -167,11 +170,12 @@ export function beginStep(
   applySpringLoads(world);
   velocity(world, dt);
   if (world.locks) for (const h of world.locks.keys()) constrainVelocity(world, h);
+  beforeConstraints?.();
   wakeTouched(world, [...solving, ...jointLinks(world)]);
   updateTouching(world, manifolds);
   const solve = prepareConstraints(world, solving, jointRows, dt, overrides, results, coupledSlots);
   const prepared = hooks?.profile ? performance.now() : 0;
-  return { batch: solve.batch, bodies: solve.bodies, finish };
+  return { batch: solve.batch, bodies: solve.bodies, bodyOf: solve.bodyOf, finish };
   function finish(jobs = 0) {
     const solved = hooks?.profile ? performance.now() : 0;
     if (detection.next) world.solver.manifolds = detection.next;

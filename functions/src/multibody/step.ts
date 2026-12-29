@@ -18,16 +18,23 @@ import { checkedRotation, type Multibody } from './model';
 import { advanceOrientation, projectOrientation, sphericalError, swingTwist } from './spherical';
 import { cross, dot, unit } from '../collision/vector';
 import { tangents } from '../dynamics/solver';
-import { loopProjection, pseudoSolve } from './loops';
+import { loopProjection, pseudoSolve, type ProjectionRow } from './loops';
 
 interface Row {
   dof: number;
-  /** Optional three-component angular gradient beginning at dof. */
+  /** Optional gradient beginning at dof. */
   direction?: number[];
+  /** Scene constraints store world reactions separately from local joints. */
+  record?: (amount: number) => void;
   target: number;
   compliance: number;
   lower: number;
   upper: number;
+}
+
+export interface SceneRows {
+  bilateral: ProjectionRow[];
+  controls: Required<Omit<Row, 'dof'>>[];
 }
 
 /** A stop supplies only a compressive impulse. A motor supplies a bounded
@@ -132,6 +139,29 @@ export function solveBox(
       }
       for (const [k, i] of free.entries())
         x[i] = blocker < 0 ? y[k]! : x[i]! + fraction * (y[k]! - x[i]!);
+      if (allowRedundant && blocker < 0 && free.length > 1) {
+        // Different stops may bound the same motion after projecting the
+        // bilateral constraints. With incompatible free targets the SVD
+        // residual lies in the null space. Moving along it lowers the dual
+        // objective without changing velocity until a looser stop releases.
+        const tolerance = 1e-10 * Math.max(1, ...b.map(Math.abs));
+        const residual = a.map((row, k) => row.reduce((s, v, j) => s - v * y[j]!, b[k]!));
+        let distance = Infinity;
+        for (const [k, i] of free.entries()) {
+          const change = residual[k]!;
+          if (Math.abs(change) <= tolerance) continue;
+          const bound = change > 0 ? rows[i]!.upper : rows[i]!.lower;
+          const step = (bound - x[i]!) / change;
+          if (step < distance) {
+            blocker = i;
+            limit = bound;
+            distance = step;
+          }
+        }
+        if (blocker >= 0)
+          for (const [k, i] of free.entries())
+            if (Math.abs(residual[k]!) > tolerance) x[i]! += distance * residual[k]!;
+      }
       if (blocker >= 0) {
         x[blocker] = limit;
         active[blocker] = true;
@@ -174,7 +204,8 @@ export function prepareGroupMotion(
   m: Multibody,
   h: number,
   frames: MultibodyFrame[],
-  parts: MotionPart[]
+  parts: MotionPart[],
+  extra?: SceneRows
 ) {
   const free = m.velocity.slice();
   let offset = 0;
@@ -192,9 +223,10 @@ export function prepareGroupMotion(
       ? blocks[0]!.solve
       : (impulse: number[]) =>
           blocks.flatMap(({ solve, start, end }) => solve(impulse.slice(start, end)));
-  const closure = loopProjection(m, frames, response);
+  const closure = loopProjection(m, frames, response, extra?.bilateral);
   const mobility = (raw: number[]) => closure?.mobility(raw) ?? raw;
   const { rows, cones } = constraints(m, h);
+  for (const control of extra?.controls ?? []) rows.push({ ...control, dof: 0 });
   const measure = ({ dof, direction }: Row, values: ArrayLike<number>) =>
     direction ? direction.reduce((s, x, i) => s + x * values[dof + i]!, 0) : values[dof]!;
   const accumulate = ({ dof, direction }: Row, values: Float64Array | number[], amount: number) => {
@@ -230,7 +262,9 @@ export function prepareGroupMotion(
     for (const { first, radius } of cones)
       bound += radius * Math.hypot(measure(rows[first]!, jac), measure(rows[first + 1]!, jac));
     for (const r of rows) {
-      if (r.compliance) continue;
+      // Scene gradients can overlap local coordinates. Omitting them
+      // here yields a conservative bound. project() still enforces them.
+      if (r.compliance || r.record) continue;
       const coefficient = measure(r, remaining) / (r.direction ? dot(r.direction, r.direction) : 1);
       if (
         (coefficient > 0 && r.upper > 0 && r.lower === 0) ||
@@ -250,7 +284,7 @@ export function prepareGroupMotion(
     const bounds = cones.length ? rows.map(({ lower, upper }) => ({ lower, upper })) : rows;
     const system = cones.length ? matrix.map((row) => row.slice()) : matrix;
     const solve = () => {
-      const impulse = solveBox(bounds, system, rhs, !!closure);
+      const impulse = solveBox(bounds, system, rhs, !!closure || !!extra?.controls.length);
       const constrained = velocity.slice();
       for (const [i, column] of responses.entries()) {
         for (let k = 0; k < velocity.length; k++) constrained[k]! += column[k]! * impulse[i]!;
@@ -338,7 +372,8 @@ export function prepareGroupMotion(
   };
   const commit = ({ velocity, impulse }: ReturnType<typeof project>) => {
     for (const [i, row] of rows.entries()) {
-      accumulate(row, row.compliance > 0 ? m.motorEffort : m.limitImpulse, impulse[i]!);
+      if (row.record) row.record(impulse[i]!);
+      else accumulate(row, row.compliance > 0 ? m.motorEffort : m.limitImpulse, impulse[i]!);
     }
     if (closure) {
       // Include actuator and world-contact contributions in the recorded

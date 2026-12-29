@@ -120,13 +120,26 @@ export function pseudoSolve(matrix: number[][]) {
   };
 }
 
+/** One bilateral direction, including the destination for the recovered reaction. */
+export interface ProjectionRow {
+  loop: Pick<MultibodyClosure, 'stabilization' | 'impulse'>;
+  direction: Vec;
+  jac: number[];
+  error: number;
+  bias: number;
+}
+
 export function loopProjection(
   m: Multibody,
   frames: MultibodyFrame[],
-  inverse: (j: number[]) => number[]
+  inverse: (j: number[]) => number[],
+  extra: readonly ProjectionRow[] = []
 ) {
-  if (!m.loops?.length) return;
-  const rows = m.loops.flatMap((loop) => loopGeometry(m, frames, loop).rows);
+  if (!m.loops?.length && !extra.length) return;
+  const rows: ProjectionRow[] = (m.loops ?? []).flatMap(
+    (loop) => loopGeometry(m, frames, loop).rows
+  );
+  rows.push(...extra);
   const columns = rows.map((r) => inverse(r.jac));
   const product = (a: number[], b: ArrayLike<number>) =>
     a.reduce((sum, x, k) => sum + x * b[k]!, 0);

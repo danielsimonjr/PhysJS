@@ -296,7 +296,46 @@ Give every active joint a unique `id`. Name the two links with `linkA` and `link
 
 Include the joint in `options.joints` on each shared step that should enforce it. Binding follows model identity if you change scene order. Omit a joint to disconnect it. `multibodySceneJointState` returns current world points, `error` and `speed`, plus the world impulse and mean force on B from its last successful active step. A receives the opposite impulse. Point errors and speeds are magnitudes. Distance errors are signed extensions and speeds are signed rates. A failed step preserves the previous reactions. To replay from a saved world and model states, retain the joint descriptors and reconstruct handles for the restored models.
 
-The solver groups connected trees and concatenates their velocity coordinates. Each tree retains its gravity, bias and mass factor. Local loops and joints between trees are projected together for each contact, servo and stop trial. The minimum-norm solve shares reaction across duplicate constraints. It can leave residual error for conflicting constraints or immobile directions. Inspect the measured error as well as the reaction. The joint handles apply during `stepMultibodyScenes` only. Single-model dynamics and inverse kinematics queries consider the model's own loops.
+The solver groups connected trees and concatenates their velocity coordinates. Each tree retains its gravity, bias and mass factor. Local loops and joints between trees are projected together for each contact, servo and stop trial. The minimum-norm solve shares reaction across duplicate bilateral constraints. It can leave residual error for conflicting constraints or immobile directions. Inspect the measured error as well as the reaction. The joint handles apply during `stepMultibodyScenes` only. Single-model dynamics and inverse kinematics queries consider the model's own loops.
+
+#### Angular locks, travel limits and ropes
+
+The [driven carriage](../../examples/articulation-travel.json) uses the same setup as the floating pair. Load `examples/articulation-travel.json` as `input` and construct `world`, `a` and `b` as above. Then run the carriage to its upper stop.
+
+```ts
+const carriage = createMultibodySceneJoint(a, b, input.joint);
+for (let i = 0; i < input.steps; i++) {
+  stepMultibodyScenes([a, b], input.dt, { joints: [carriage] });
+}
+const state = multibodySceneJointState(carriage);
+console.log(state.coordinate, state.driveEffort, state.limitImpulse); // 1.1 m, 10 N, −0.1 N s
+```
+
+The 10 N drive and opposing stop reaction cancel over the last 0.01 s step. Both bodies stay at rest and their combined centre of mass remains at X = 0.5 m.
+
+| `type` | Constrained motion | Measured `coordinate` |
+| --- | --- | --- |
+| `angular` | Relative rotation only. Omit both anchors. | None |
+| `fixed` | Coincident anchors and locked relative rotation | None |
+| `revolute` | Coincident anchors and aligned hinge axes | Signed twist about A's local `axis`, default +Z, in radians |
+| `prismatic` | Locked relative rotation and zero transverse separation | Projection of B's anchor minus A's onto A's local `axis`, default +X, in metres |
+| `rope` | Separation at most `length` metres. Slack permits free motion. | Anchor separation in metres |
+
+The first four types capture B's orientation in A's principal frame at creation. Set `referenceRotation` to a quaternion `[w, x, y, z]` to specify a different rest orientation or reproduce the original zero angle when rebuilding handles. Set `anchorA` and `anchorB` explicitly for offset attachments. A fixed joint with zero offsets joins the centres of mass.
+
+Revolute and prismatic joints accept `limits: [lower, upper]` and a scalar `drive` with `target`, optional `speed`, `stiffness`, `damping` and `maxEffort`. Equal limits hold one coordinate. The drive uses the same implicit PD law as a local joint. Call `setMultibodySceneJointDrive(joint, drive)` between steps to replace it or omit the second argument to disable it. A hinge without limits takes the shortest angular path. Hinge limits must lie strictly inside (−π, π). Twist uses a principal angle and cannot count turns. At exact axis reversal the twist is undefined and the solver assigns the rotation to swing.
+
+The solver predicts a stop crossing using the current velocity Jacobian, then corrects existing excess travel by the configured `stabilization` fraction per step. A rope pulls only. Its force acts along the current separation, falling back to the relative velocity direction or A's +X at coincident anchors. The controls and local limits share one bounded solve during each contact trial. A contact can make a slack connector taut or release an existing stop. Large transverse movements and rotating axes can cause residual drift because the rows are linearized once per step. Reduce the step size for rapid motion. These joints provide ideal stops without restitution, cable elasticity or pulley routing.
+
+`multibodySceneJointState` reports `coordinate` and its signed derivative `rate` where available. For a slider, `error` and `speed` describe transverse displacement and velocity in the rotating rail frame. For a rope, they give excess length and signed radial speed. For an angular lock both linear residuals are zero. The fields `angularError` and `angularSpeed` measure the constrained rotation and angular speed. The signed `limitError` is positive above the upper stop and negative below the lower one.
+
+`impulse` and `force` include both motor and limit contributions. The world-space `angularImpulse` and mean `torque` on B exclude the moment of the anchor force. A receives the opposite couple. The slider applies both forces at B's anchor to account for the rotating rail's moment arm. The signed `limitImpulse` is negative at an upper stop or under rope tension. The signed `driveEffort` is the mean motor torque in N m or force in N.
+
+#### Moving rail check
+
+Two free bodies each have mass 1 kg and isotropic inertia 1 kg m². A starts at the origin and B at X = 1 m. A prismatic joint runs along +X. Only B moves initially, at 1 m/s along +Y. For common spin `ω` about +Z, the rail requires `vB − vA = ω`. Conservation of linear and angular momentum gives `vA + vB = 1` and `vB + 2ω = 1`. The first step gives 0.4 and 0.6 m/s and 0.2 rad/s. The transverse impulse on B is −0.4 N s and its angular impulse is +0.2 N m s.
+
+An independent Chrono 10.0.0 run used `ChSystemNSC` with default solver settings, zero gravity, no collisions, sleeping disabled and `ChLinkLockPrismatic` initialized at B with its local Z axis along world +X. Both engines match the analytical first step. At 240 Hz after 1 s, B's Y position measured 0.6010554163 m in PhysJS and 0.6010555805 m in Chrono. The corresponding spin rates were 0.1984027158 and 0.1984026312 rad/s. Peak transverse drift over one second in PhysJS fell from 2.141 µm at 120 Hz to 0.544 µm at 240 Hz. These measurements cover free rail motion. The motor, stop and rope tests use analytical reactions and momentum checks.
 
 #### Floating pair check
 

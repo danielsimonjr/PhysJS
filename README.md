@@ -26,7 +26,7 @@ The [engine comparison](docs/design/ENGINE_COMPARISON.md) tracks supported featu
 | Parallelize collisions and constraint solving    | [Workers and contact recycling](docs/design/PARALLEL.md)                                                                 |
 | Analyze structures and simulate particles        | [Adaptive structural dynamics, SPH and DEM](docs/design/CONTINUUM.md), [WebGPU compute](docs/design/WEBGPU_PARTICLES.md) |
 | Model deformation and fracture                   | [Plasticity, beams and layered shells](docs/design/SOLID_MECHANICS.md), [peridynamics](docs/design/PERIDYNAMICS.md)      |
-| Solve large rotations of 3D beams                | [Spatial beams](docs/design/SPATIAL_BEAMS.md), [loaded frame example](examples/spatial-beam.ts)                          |
+| Solve large rotations of 3D beams and shells     | [Spatial beams](docs/design/SPATIAL_BEAMS.md), [nonlinear shells](docs/design/SPATIAL_SHELLS.md)                         |
 | Simulate rope, cloth and deformable solids       | [Soft bodies](docs/design/SOFT_BODIES.md), [mesh binding and picking](docs/design/SOFT_SKINS.md)                         |
 | Compare experimental results                     | [Impacts](docs/design/REFERENCE_IMPACT.md), [pendulums and stacks](docs/design/REFERENCE_MECHANISMS.md)                  |
 | Record and inspect a run                         | [Populated Box recordings, command replay and diagnostic drawing](docs/design/DIAGNOSTICS.md)                            |

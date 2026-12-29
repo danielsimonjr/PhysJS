@@ -1,6 +1,6 @@
 # Structural, fluid and granular simulation
 
-These CPU solvers use SI units and double precision. Each solver owns an independent state and clock. JSON and YAML documents contain version 1, a type (`structure`, `sparse-structure`, `solid`, `frame`, `shell`, `peridynamics`, `fluid` or `granular`) and the corresponding options. Use `createContinuum` for typed initial conditions, `serializeContinuum` to save those conditions and `loadContinuum` for text. Runtime vectors use consecutive xyz triples. Frame and shell nodes also have three rotations. The rigid-body snapshot codec covers rigid worlds only.
+The CPU solvers use SI units and double precision. The optional [WebGPU particle stepper](WEBGPU_PARTICLES.md) runs fluid and granular models in single precision. Each solver owns an independent state and clock. JSON and YAML documents contain version 1, a type (`structure`, `sparse-structure`, `solid`, `frame`, `shell`, `peridynamics`, `fluid` or `granular`) and the corresponding options. Use `createContinuum` for typed initial conditions, `serializeContinuum` to save those conditions and `loadContinuum` for text. Runtime vectors use consecutive xyz triples. Frame and shell nodes also have three rotations. The rigid-body snapshot codec covers rigid worlds only.
 
 ## Structural finite elements
 

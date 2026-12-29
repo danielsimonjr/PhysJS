@@ -249,7 +249,8 @@ export {
   setBodyContactRecycling,
   isBodyContactRecyclingEnabled,
 } from './collision/recycle';
-export * from './box-recording';
+export { inspectBoxRecording, replayBoxCommands, type BoxReplayOptions } from './box-recording';
+export { decodeBoxSnapshot, replayBoxRecording } from './box-snapshot';
 export * from './ros2/messages';
 export * from './ros2/mcap';
 export * from './pid';

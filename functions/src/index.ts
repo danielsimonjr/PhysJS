@@ -142,6 +142,7 @@ export { SNAPSHOT_FORMAT, checksum, restore, snapshot } from './world/snapshot';
 export { step } from './world/step';
 export * from './poses';
 export * from './scenario';
+export * from './scenario-snapshot';
 export * from './tensor';
 export { createWasmStepper } from './wasm';
 export { frustumHull } from './collision/hull';

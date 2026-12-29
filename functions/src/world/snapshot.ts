@@ -259,3 +259,16 @@ export function checksum(world: World): string {
   for (const byte of bytes) hash = Math.imul(hash ^ byte, 0x01000193) >>> 0;
   return hash.toString(16).padStart(8, '0');
 }
+
+/** Internal envelope for trusted local checkpoints that include a world snapshot. */
+export function encodeEnvelope(value: unknown): ArrayBuffer {
+  const writer = new Writer();
+  write(writer, value);
+  return writer.result();
+}
+export function decodeEnvelope(data: ArrayBuffer | Uint8Array): unknown {
+  const reader = new Reader(data instanceof Uint8Array ? data : new Uint8Array(data));
+  const payload = read(reader);
+  if (!reader.done) throw new RangeError('checkpoint has trailing bytes');
+  return payload;
+}

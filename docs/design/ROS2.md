@@ -9,7 +9,7 @@ bun run build
 node examples/ros2-record.mjs /tmp/physjs.mcap
 ```
 
-The file has two samples on each of 11 topics. The chassis motion, inertial measurements, lidar, radar, transforms and depth buffer come from a PhysJS world. The example supplies navigation, magnetic, joint and command samples separately.
+The file has two samples on each of 11 topics. Six synchronized instruments sample a moving chassis at 8 Hz, including an IMU with 5 ms latency. PhysJS provides the clock, transforms, odometry and sensor measurements. The example supplies the joint and command samples separately.
 
 ## Time and frames
 
@@ -46,7 +46,11 @@ const bytes = encodeRos2Mcap([
 ]);
 ```
 
-Pass a synchronous iterable in desired file order. Each topic has one type and an independent sequence starting at zero. The log time defaults to the acquisition stamp. An optional `received` time in seconds records delivery lag without changing the stamped measurement. The file embeds message definitions, stores messages uncompressed, and omits optional indexes, summaries and checksums. It is assembled in memory with a 4 GiB size limit. Split long runs into shorter captures. Networking, DDS discovery, quality of service and incoming command application remain the responsibility of the application.
+Pass a synchronous iterable in desired file order. Each topic has one type and an independent sequence starting at zero. The log time defaults to the acquisition stamp. An optional `received` time in seconds records delivery lag without changing the stamped measurement. The file embeds message definitions, stores messages uncompressed, and omits optional indexes, summaries and checksums. For a buffered capture, `encodeRos2Mcap` assembles the entire file in memory with a 4 GiB size limit. For a longer capture, pipe the chunks from `streamRos2Mcap(records)` to a binary sink as shown in the example. Finish the iteration to write the footer. This keeps memory use proportional to the largest message plus the topic and schema tables.
+
+For [clocked acquisition](INSTRUMENTS.md), call `updateSensors(manager)` after each world step. Pass each packet returned by `drainSensorPackets(manager)` to `ros2SensorRecord(packet, topic, frameId)`. The packet's actual sample time goes into the message and its available time into the MCAP log. Neither changes if a consumer is late. The [restart test](../../functions/tests/ros2-sensors.test.ts) saves both the physical world and the acquisition manager of a motorized track. After restoring with `restore` followed by `restoreSensors`, it compares delayed and noisy measurements, drive telemetry, all recorded bytes and the final world checksum.
+
+Networking, DDS discovery, quality of service and incoming command application remain the responsibility of the application.
 
 ## Interoperability checks
 

@@ -1,4 +1,14 @@
-import type { Ros2Message, Ros2Type } from './messages';
+import type { SensorPacket } from '../acquisition';
+import {
+  ros2DepthImage,
+  ros2Imu,
+  ros2Lidar,
+  ros2MagneticField,
+  ros2NavSatFix,
+  ros2Radar,
+  type Ros2Message,
+  type Ros2Type,
+} from './messages';
 import { Writer } from './writer';
 
 const definitions: Record<string, string> = {
@@ -59,21 +69,45 @@ export interface Ros2Record {
   readonly received?: number;
 }
 
+function encodeSample(packet: SensorPacket, frameId: string): Ros2Message {
+  switch (packet.type) {
+    case 'imu':
+      return ros2Imu(frameId, packet.sample);
+    case 'gnss':
+      return ros2NavSatFix(frameId, packet.sample);
+    case 'magnetometer':
+      return ros2MagneticField(frameId, packet.sample);
+    case 'depth':
+      return ros2DepthImage(frameId, packet.sample);
+    case 'lidar':
+      return ros2Lidar(frameId, packet.sample);
+    case 'radar':
+      return ros2Radar(frameId, packet.sample);
+  }
+}
+
+/** Preserve capture and delivery times even when the application drains packets in batches. */
+export function ros2SensorRecord(packet: SensorPacket, topic: string, frameId: string): Ros2Record {
+  return { topic, message: encodeSample(packet, frameId), received: packet.availableTime };
+}
+
 const magic = new Uint8Array([0x89, 0x4d, 0x43, 0x41, 0x50, 0x30, 0x0d, 0x0a]);
 
-/** ROS 2 profile, uncompressed unchunked MCAP with inline schemas, no optional indexes or CRC. */
-export function encodeRos2Mcap(records: Iterable<Ros2Record>): Uint8Array {
-  const file = new Writer();
-  file.raw(magic);
-  function record(opcode: number, write: (w: Writer) => void) {
-    const w = new Writer();
-    write(w);
-    const payload = w.finish();
-    file.byte(opcode);
-    file.u64(BigInt(payload.byteLength));
-    file.raw(payload);
-  }
-  record(1, (w) => {
+function* record(opcode: number, write: (w: Writer) => void) {
+  const w = new Writer();
+  write(w);
+  const payload = w.finish();
+  const header = new Writer();
+  header.byte(opcode);
+  header.u64(BigInt(payload.byteLength));
+  yield header.finish();
+  yield payload;
+}
+
+/** Stream a ROS 2 MCAP file with inline schemas. Consume to completion to write the footer. */
+export function* streamRos2Mcap(records: Iterable<Ros2Record>): Generator<Uint8Array> {
+  yield magic.slice();
+  yield* record(1, (w) => {
     w.text('ros2');
     w.text('PhysJS');
   });
@@ -95,7 +129,7 @@ export function encodeRos2Mcap(records: Iterable<Ros2Record>): Uint8Array {
     if (!schema) {
       schema = schemas.size + 1;
       schemas.set(type, schema);
-      record(3, (w) => {
+      yield* record(3, (w) => {
         w.u16(schema!);
         w.text(type);
         w.text('ros2msg');
@@ -108,7 +142,7 @@ export function encodeRos2Mcap(records: Iterable<Ros2Record>): Uint8Array {
       if (id > 65535) throw new RangeError('too many MCAP topics');
       channel = { id, type, seq: 0 };
       channels.set(topic, channel);
-      record(4, (w) => {
+      yield* record(4, (w) => {
         w.u16(id);
         w.u16(schema);
         w.text(topic);
@@ -125,7 +159,7 @@ export function encodeRos2Mcap(records: Iterable<Ros2Record>): Uint8Array {
       logTime = BigInt(sec) * 1000000000n + BigInt(Math.round((received - sec) * 1e9));
       if (logTime < stamp) throw new RangeError('receipt precedes acquisition');
     }
-    record(5, (w) => {
+    yield* record(5, (w) => {
       w.u16(channel.id);
       w.u32(channel.seq++);
       w.u64(logTime);
@@ -133,12 +167,18 @@ export function encodeRos2Mcap(records: Iterable<Ros2Record>): Uint8Array {
       w.raw(data);
     });
   }
-  record(0x0f, (w) => w.u32(0));
-  record(2, (w) => {
+  yield* record(0x0f, (w) => w.u32(0));
+  yield* record(2, (w) => {
     w.u64(0n);
     w.u64(0n);
     w.u32(0);
   });
-  file.raw(magic);
+  yield magic.slice();
+}
+
+/** ROS 2 profile, uncompressed unchunked MCAP with inline schemas, no optional indexes or CRC. */
+export function encodeRos2Mcap(records: Iterable<Ros2Record>): Uint8Array {
+  const file = new Writer();
+  for (const bytes of streamRos2Mcap(records)) file.raw(bytes);
   return file.finish();
 }

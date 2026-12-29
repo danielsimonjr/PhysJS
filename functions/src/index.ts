@@ -126,6 +126,8 @@ export {
   getPosition,
   getRotation,
   hasBody,
+  isBodyEnabled,
+  setBodyEnabled,
   removeBody,
   setAngularVelocity,
   setLinearVelocity,

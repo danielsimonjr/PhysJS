@@ -874,6 +874,16 @@ export function clearContactImpulses(world: World, stale: (h: ColliderHandle) =>
   }
 }
 
+/** Preserve pair history for end events but discard solver and geometric caches.
+ * Re-evaluate supports even when a paused body moved into a sleeping island. */
+export function refreshBodyCollisions(world: World, body: BodyHandle) {
+  const edits = new Map<ColliderHandle, ColliderRecord>();
+  for (const [h, c] of world.colliders.byHandle) if (c.body === body) edits.set(h, c);
+  const wake = editWakeList(world, edits);
+  for (const h of wake) if (!world.bodies.disabled?.has(h)) wakeBody(world, h);
+  invalidateGeometry(world, (h) => edits.has(h));
+}
+
 function invalidateGeometry(world: World, stale: (h: ColliderHandle) => boolean, geometry = stale) {
   clearContactImpulses(world, stale);
   const cached = world.solver.manifolds;

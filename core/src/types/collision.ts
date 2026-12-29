@@ -16,9 +16,9 @@ export interface Aabb {
 
 /** One point of a contact manifold. */
 export interface ContactPoint {
-  /** Midpoint between the two surfaces, metres. */
+  /** Midpoint between the two geometric surfaces before contact skins, metres. */
   readonly position: readonly [number, number, number];
-  /** Penetration along the manifold normal, metres; negative inside the margin only. */
+  /** Penetration including both contact skins, metres. Negative only within the margin. */
   readonly depth: number;
 }
 

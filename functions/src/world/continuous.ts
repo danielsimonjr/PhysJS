@@ -12,6 +12,7 @@ import { bodyPose, colliderPose, type Pose } from '../collision/pose';
 import { colliderProxy } from '../collision/contacts';
 import { add, length, scale, sub, neg } from '../collision/vector';
 import { acceptChainContact } from '../collision/chain';
+import { contactPadding, pairSkin } from '../collision/skin';
 import { sweep } from '../collision/sweep';
 import { rigidMotion, motionBounds, rigidSweep } from '../collision/rigid-sweep';
 import { worldInverseInertia } from '../dynamics/sample';
@@ -76,7 +77,7 @@ function firstImpact(world: World, trial: World, seconds: number) {
       return {
         c,
         motion,
-        box: motionBounds(motion),
+        box: motionBounds(motion, contactPadding(c)),
         dynamic: BODY_TYPES[typeIndex[slot]!]!.dynamic,
       };
     });
@@ -114,9 +115,10 @@ function firstImpact(world: World, trial: World, seconds: number) {
       const distance = length(delta);
       const turning = a.motion.angle + b.motion.angle;
       if (!turning && !distance) continue;
+      const skin = pairSkin(a.c, b.c);
       const hit = turning
-        ? rigidSweep(a.motion, b.motion, 0, fraction)
-        : sweep(a.c.shape, a.motion.pose, delta, colliderProxy(world, b.c), 0, fraction);
+        ? rigidSweep(a.motion, b.motion, skin, fraction)
+        : sweep(a.c.shape, a.motion.pose, delta, colliderProxy(world, b.c), skin, fraction);
       if (
         !hit ||
         !acceptChainContact(a.c, hit.proxyA, hit.near, true) ||

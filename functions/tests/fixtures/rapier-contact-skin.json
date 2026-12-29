@@ -1,0 +1,58 @@
+[
+  {
+    "dims": 2,
+    "version": "0.21.0",
+    "plane": false,
+    "rayFraction": 0.5,
+    "castFraction": 0.4375,
+    "queryDistance": 0.10000002384185791,
+    "geometricDistance": 0.10000002384185791,
+    "solverDistance": -0.04999997839331627,
+    "sensorGap": false,
+    "sensorOverlap": true,
+    "settledY": 0.39993005990982056,
+    "ccdY": 0.2449999451637268
+  },
+  {
+    "dims": 2,
+    "version": "0.21.0",
+    "plane": true,
+    "rayFraction": 0.5,
+    "castFraction": 0.4375,
+    "queryDistance": 0.09999999403953552,
+    "geometricDistance": 0.09999999403953552,
+    "solverDistance": -0.05000000819563866,
+    "sensorGap": false,
+    "sensorOverlap": true,
+    "settledY": 0.39993005990982056,
+    "ccdY": -2
+  },
+  {
+    "dims": 3,
+    "version": "0.21.0",
+    "plane": false,
+    "rayFraction": 0.5,
+    "castFraction": 0.4375036358833313,
+    "queryDistance": 0.10000002384185791,
+    "geometricDistance": 0.10000002384185791,
+    "solverDistance": -0.04999997839331627,
+    "sensorGap": false,
+    "sensorOverlap": true,
+    "settledY": 0.39993005990982056,
+    "ccdY": 0.2449999451637268
+  },
+  {
+    "dims": 3,
+    "version": "0.21.0",
+    "plane": true,
+    "rayFraction": 0.5,
+    "castFraction": 0.4375,
+    "queryDistance": 0.09999999403953552,
+    "geometricDistance": 0.09999999403953552,
+    "solverDistance": -0.05000000819563866,
+    "sensorGap": false,
+    "sensorOverlap": true,
+    "settledY": 0.39993005990982056,
+    "ccdY": -2
+  }
+]

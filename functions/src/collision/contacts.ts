@@ -15,6 +15,7 @@ import { requireSlot } from '../world/handles';
 import { isPlanar } from '../world/planar';
 import { transport, getContactRecycleDistance } from './recycle';
 import { acceptChainContact } from './chain';
+import { pairSkin, skinRoundoff } from './skin';
 import { sweepAndPrune, treePairs } from './broadphase';
 import { manifoldPoints, proximity } from './narrowphase';
 import { colliderPose, type Pose } from './pose';
@@ -22,7 +23,7 @@ import { shapeProxy, type Proxy } from './proxy';
 
 /** What `findContacts` takes. */
 export interface ContactOptions {
-  /** Report pairs whose surfaces are at most this far apart, metres, >= 0. */
+  /** Report pairs within this additional distance beyond their contact skins, metres, >= 0. */
   readonly margin?: number;
 }
 
@@ -93,13 +94,28 @@ export function testContact(
   const A = shapeProxy(a.record.shape, a.pose);
   const B = shapeProxy(b.record.shape, b.pose);
   const near = proximity(A, B);
+  const skin = pairSkin(a.record, b.record);
+  const slack = skinRoundoff(skin);
+  const limit = margin + skin + slack;
   if (
-    near.separation > margin ||
+    near.separation > limit ||
     !acceptChainContact(a.record, A, near, true) ||
     !acceptChainContact(b.record, B, near, false)
   )
     return;
-  const points = manifoldPoints(A, B, near, margin);
+  // Keep the geometric witnesses for clipping, sensor tests and the
+  // application point. Only the normal constraint uses effective penetration.
+  const geometric = manifoldPoints(A, B, near, limit);
+  const points =
+    skin === 0
+      ? geometric
+      : geometric.map(({ position, depth }) => {
+          const effective = depth + skin;
+          return {
+            position,
+            depth: Math.abs(effective) <= slack ? 0 : Math.max(-margin, effective),
+          };
+        });
   const [nx, ny, nz] = near.normal;
   return {
     colliderA: a.handle,

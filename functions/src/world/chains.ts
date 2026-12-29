@@ -43,6 +43,7 @@ const optionKeys = new Set([
   'combine',
   'surfaceVelocity',
   'sensor',
+  'contactSkin',
   'enabled',
   'collisionGroups',
   'solverGroups',

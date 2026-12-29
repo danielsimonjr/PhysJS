@@ -199,6 +199,8 @@ export {
   setColliderShapes,
   type ColliderShapeEdit,
   setColliderMaterial,
+  getColliderContactSkin,
+  setColliderContactSkin,
   setColliderEventThresholds,
   setSurfaceVelocity,
   setMaterialRules,

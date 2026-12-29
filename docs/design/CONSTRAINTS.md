@@ -102,3 +102,7 @@ Pass a partial `solver` object to `createWorld` or include it in the scenario's 
 | `sleepLinearSpeed`, `sleepAngularSpeed`, `sleepTime` | Speed and duration thresholds in m/s, rad/s and seconds |
 
 Distance and rope constraints act on the instantaneous line between anchors. Tangential motion and rapid rotations can introduce drift during a finite step. Use smaller timesteps for fast mechanisms, stiff explicit springs and near-stop motion. The solver uses a finite iteration budget, so reaction estimates depend on timestep and convergence.
+
+### Contact search and friction
+
+Select `solver.broadphase` for [sweep or tree collision search](QUERY_INDEX.md#dynamic-broadphase) and `solver.frictionModel` for [total-impulse Coulomb friction, compression-only friction or associated cone projection](REFERENCE_IMPACT.md#oblique-impact-with-sticking-and-sliding). Existing worlds keep the sweep and total-impulse law.

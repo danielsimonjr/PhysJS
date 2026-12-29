@@ -16,14 +16,24 @@ const defaults: Required<BodySolverOptions> = {
   additionalPgsIterations: 0,
   ccdEnabled: false,
   softCcdPrediction: 0,
+  canSleep: true,
+  sleepLinearSpeed: SOLVER_DEFAULTS.sleepLinearSpeed,
+  sleepAngularSpeed: SOLVER_DEFAULTS.sleepAngularSpeed,
+  sleepTime: SOLVER_DEFAULTS.sleepTime,
 };
 
-const fields = new Set(Object.keys(defaults));
+const keys = Object.keys(defaults) as (keyof BodySolverOptions)[];
+const fields = new Set<string>(keys);
+function baseline(world: World) {
+  const { sleepLinearSpeed, sleepAngularSpeed, sleepTime } =
+    world.solver.options ?? SOLVER_DEFAULTS;
+  return { ...defaults, sleepLinearSpeed, sleepAngularSpeed, sleepTime };
+}
 
 /** Return a copy. Bodies without overrides use group zero and the world's sweep count. */
 export function getBodySolverOptions(world: World, body: BodyHandle): Required<BodySolverOptions> {
   requireSlot(world.bodies, body);
-  return { ...defaults, ...world.solver.bodyOptions?.get(body) };
+  return { ...baseline(world), ...world.solver.bodyOptions?.get(body) };
 }
 
 /** Update the supplied options on a dynamic body. Omitted options keep their current values. */
@@ -44,6 +54,10 @@ export function setBodySolverOptions(
     ccdEnabled,
     softCcdPrediction,
   } = next;
+  if (typeof next.canSleep !== 'boolean') throw new TypeError('expected a boolean canSleep');
+  for (const key of ['sleepLinearSpeed', 'sleepAngularSpeed', 'sleepTime'] as const)
+    if (!Number.isFinite(next[key]) || next[key] < 0)
+      throw new RangeError('expected nonnegative ' + key);
   if (typeof ccdEnabled !== 'boolean') throw new TypeError('expected a boolean ccdEnabled');
   if (!(Number.isFinite(softCcdPrediction) && softCcdPrediction >= 0))
     throw new RangeError('expected nonnegative softCcdPrediction');
@@ -62,20 +76,9 @@ export function setBodySolverOptions(
 
   const changed =
     previous.dominanceGroup !== dominanceGroup || previous.dominanceMotion !== dominanceMotion;
-  if (
-    !changed &&
-    additionalPgsIterations === previous.additionalPgsIterations &&
-    ccdEnabled === previous.ccdEnabled &&
-    softCcdPrediction === previous.softCcdPrediction
-  )
-    return;
-  if (
-    !dominanceGroup &&
-    !additionalPgsIterations &&
-    dominanceMotion === 'moving' &&
-    !ccdEnabled &&
-    !softCcdPrediction
-  ) {
+  if (keys.every((k) => next[k] === previous[k])) return;
+  const initial = baseline(world);
+  if (keys.every((k) => next[k] === initial[k])) {
     world.solver.bodyOptions?.delete(body);
   } else (world.solver.bodyOptions ??= new Map()).set(body, next);
   if (changed || softCcdPrediction !== previous.softCcdPrediction)

@@ -1,4 +1,8 @@
 /** Decode the framed command sections of local Box2D and Box3D recordings. */
+import { SOLVER_DEFAULTS } from '@danielsimonjr/physjs-core';
+import { setBodySolverOptions } from './world/body-solver';
+import { stepContinuous } from './world/continuous';
+import { wakeSlot } from './dynamics/sleep';
 import { addChain, hasChain, removeChain, setChainMaterial } from './world/chains';
 import type { BodyHandle, ChainHandle, ColliderHandle, World } from '@danielsimonjr/physjs-core';
 import { setBodyContactRecycling, setContactRecycleDistance } from './collision/recycle';
@@ -42,6 +46,8 @@ export interface BoxReplayOptions {
   readonly chains?: ReadonlyMap<bigint, ChainHandle>;
   /** IDs for native shapes already in the initial world, including multi-collider surfaces. */
   readonly shapeParts?: ReadonlyMap<bigint, readonly ColliderHandle[]>;
+  /** Initial native continuous-motion switch. Replay sweeps bodies marked as bullets. */
+  readonly continuous?: boolean;
   /** Maximum retained frames, including the starting state. Default 600. */
   readonly capacity?: number;
   /** PhysJS stepper for each substep, for example createWasmStepper(). */
@@ -167,16 +173,17 @@ function newBody(world: World, r: Payload, bodies: Map<bigint, BodyHandle>) {
   const linearDamping = r.number(),
     angularDamping = r.number(),
     gravityScale = r.number();
-  r.skip(world.dims === 2 ? 8 : 4); // Per-body sleep threshold and planar safety factor.
+  const sleepThreshold = r.number();
+  if (world.dims === 2) r.skip(4); // Native safety factor.
   r.skipName();
   r.skip(8); // Native user data.
   const translation = Array.from({ length: world.dims }, () => r.flag());
   const angular = Array.from({ length: world.dims === 2 ? 1 : 3 }, () => r.flag());
-  r.flag(); // Per-body sleep policy.
+  const canSleep = r.flag();
   const awake = r.flag(),
     bullet = r.flag(),
     enabled = r.flag();
-  if (bullet || !enabled) throw new RangeError('bullet or disabled body');
+  if (!enabled) throw new RangeError('disabled body');
   r.flag(); // Native fast rotation flag.
   const recycle = r.flag();
   const id = r.id();
@@ -193,7 +200,14 @@ function newBody(world: World, r: Payload, bodies: Map<bigint, BodyHandle>) {
   });
   if (translation.some(Boolean) || angular.some(Boolean))
     setAxisLocks(world, handle, { translation, rotation: angular });
-  if (!awake) sleepBody(world, handle);
+  if (type === 'dynamic')
+    setBodySolverOptions(world, handle, {
+      ccdEnabled: bullet,
+      canSleep,
+      sleepLinearSpeed: sleepThreshold,
+      sleepAngularSpeed: sleepThreshold,
+    });
+  if (!awake && canSleep) sleepBody(world, handle);
   if (!recycle) setBodyContactRecycling(world, handle, false);
   bodies.set(id, handle);
 }
@@ -340,17 +354,20 @@ function shapeCommand(
 }
 
 // PhysJS resets accumulators each step. The recorded force acts over the whole frame.
-function frame(world: World, dt: number, count: number, advance: typeof step) {
+function frame(world: World, dt: number, count: number, advance: typeof step, continuous: boolean) {
   if (dt <= 0 || count < 1 || count > 1024)
     throw new RangeError('invalid frame time or substep count');
   const { force, torque } = world.bodies.fields;
+  const bullets =
+    continuous && [...(world.solver.bodyOptions?.values() ?? [])].some((b) => b.ccdEnabled);
   const loads = count > 1 ? ([force.slice(), torque.slice()] as const) : undefined;
   for (let i = 0; i < count; i++) {
     if (i && loads) {
       force.set(loads[0]);
       torque.set(loads[1]);
     }
-    advance(world, dt / count);
+    if (bullets) stepContinuous(world, dt / count, { onlyEnabled: true, advance });
+    else advance(world, dt / count);
   }
 }
 
@@ -362,6 +379,14 @@ function bodyCommand(world: World, body: BodyHandle, op: number, r: Payload) {
       translation: Array.from({ length: world.dims }, () => r.flag()),
       rotation: Array.from({ length: planar ? 1 : 3 }, () => r.flag()),
     });
+  if (op === (planar ? 0x39 : 0x37))
+    return setBodySolverOptions(world, body, { ccdEnabled: r.flag() });
+  if (op === (planar ? 0x34 : 0x32))
+    return setBodySolverOptions(world, body, { canSleep: r.flag() });
+  if (op === (planar ? 0x35 : 0x33)) {
+    const value = r.number();
+    return setBodySolverOptions(world, body, { sleepLinearSpeed: value, sleepAngularSpeed: value });
+  }
   if (op === (planar ? 0x3a : 0x38)) return setBodyContactRecycling(world, body, r.flag());
   if (op === 0x20) {
     setPosition(world, body, r.vec());
@@ -428,6 +453,23 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
   if (new Set(bodies.values()).size !== bodies.size) throw new RangeError('duplicate body binding');
   const hashes: bigint[] = [];
   let hitSpeedThreshold = 1;
+  let continuous = options.continuous ?? true;
+  if (typeof continuous !== 'boolean') throw new TypeError('expected a boolean continuous flag');
+  function tune(
+    patch: Partial<
+      Pick<typeof SOLVER_DEFAULTS, 'restitutionThreshold'> & {
+        warmStart: boolean;
+        sleeping: boolean;
+      }
+    >
+  ) {
+    const current = world.solver.options ?? { ...SOLVER_DEFAULTS, warmStart: true, sleeping: true };
+    Object.assign(world.solver, { options: { ...current, ...patch } });
+    if (patch.warmStart === false) world.solver.cache.clear();
+    if (patch.sleeping === false)
+      for (let slot = 0; slot < world.bodies.size; slot++)
+        if (world.bodies.alive[slot] && world.bodies.fields.asleep[slot]) wakeSlot(world, slot);
+  }
   let closed = false;
   let worldId: number | undefined;
   for (const { opcode: op, offset, payload } of records(file)) {
@@ -442,6 +484,13 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
         worldId ??= id;
         if (worldId !== id) throw new RangeError('multiple native worlds');
         if (op === 0x01) closed = true;
+        else if (op === 0x02) tune({ sleeping: r.flag() });
+        else if (op === 0x03) continuous = r.flag();
+        else if (op === 0x04) {
+          const restitutionThreshold = r.number();
+          if (restitutionThreshold < 0) throw new RangeError('invalid restitution threshold');
+          tune({ restitutionThreshold });
+        } else if (op === 0x0b) tune({ warmStart: r.flag() });
         else if (op === 0x05) {
           hitSpeedThreshold = r.number();
           if (hitSpeedThreshold < 0) throw new RangeError('invalid hit threshold');
@@ -458,7 +507,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
         else if (op === 0x10) newBody(world, r, bodies);
         else if (joints.creates(op)) joints.create(op, r, bodies);
         else if (op === 0x80) {
-          frame(world, r.number(), r.int(), options.advance ?? step);
+          frame(world, r.number(), r.int(), options.advance ?? step, continuous);
           recordFrame(world, history);
         } else if (op === 0xf1) hashes.push(r.id());
         else throw new RangeError('unsupported world command');
@@ -507,5 +556,15 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
   if (!closed) throw new RangeError('missing Box end marker');
   // Preserve the single-collider lookup. Use shapeParts for a complete surface.
   const shapes = new Map([...shapeParts].map(([key, handles]) => [key, handles[0]!] as const));
-  return { world, bodies, shapes, shapeParts, chains, joints: joints.handles, history, hashes };
+  return {
+    world,
+    bodies,
+    shapes,
+    shapeParts,
+    chains,
+    joints: joints.handles,
+    history,
+    hashes,
+    continuous,
+  };
 }

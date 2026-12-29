@@ -205,6 +205,10 @@ it('merges per-instance JSON and YAML overrides and checkpoints live edits', () 
     additionalPgsIterations: 3,
     ccdEnabled: false,
     softCcdPrediction: 0,
+    canSleep: true,
+    sleepLinearSpeed: 0.05,
+    sleepAngularSpeed: 0.05,
+    sleepTime: 0.5,
   });
   setBodySolverOptions(loaded.world, a, { dominanceMotion: 'stationary' });
   const other = restoreScenario(snapshotScenario(loaded));

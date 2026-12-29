@@ -27,6 +27,8 @@ console.log(softState(rope).positions[4]);
 
 **Advance the entire world once per time step.** Include all its soft bodies in the same call to `stepSoftBodies(world, bodies, dt, { iterations, hooks })`. Calling `step` as well advances time again and bypasses the elastic constraints and self-contact exclusions. Supply the usual rigid contact hooks through `hooks`. The returned report counts the mobile elastic rows, sweeps, maximum tensile strain and tears. The ordinary profiling hook counts the rigid contact and joint rows.
 
+For a reusable AssemblyScript integrator, call `createWasmSoftStepper({ simd: 'auto' })` once and use the returned function in place of `stepSoftBodies`. The regular and SIMD kernels advance eligible semi-implicit Euler velocities and positions. Elastic constraints, contact, topology and the other integrators run in TypeScript. A rigid island with no particles keeps its own iteration budget. All lattices and the rigid constraints touching their particles share the largest extra PGS iteration request among those bodies.
+
 Run `bun run build` and `bun examples/soft-body.ts` for a complete 3D scene. A rope holds a 1 kg payload above a net. At 0.5 s a triangle cuts the rope. The net catches the payload and the hook measures the total normal impulse transmitted by the net.
 
 ## Geometry and material
@@ -44,7 +46,7 @@ Custom meshes accept `positions`, pairs in `edges` and `bendEdges`, and optional
 - `particleRadius` defaults to half the smallest generator spacing, or zero on a custom mesh. A positive value adds a circle or sphere at every particle. Set `collider` for friction, restitution, sensor, groups or reporting thresholds. Different soft bodies can collide. With `selfContacts: true`, particles in one body can also collide unless a live structural or bending spring joins them.
 - `material` defaults to 30 Hz for `edgeHertz`, 10 Hz for `bendHertz`, 30 Hz for `volumeHertz` and 1 for `dampingRatio`. Zero frequency disables that family. Use `setSoftMaterial` for patches and `setSoftEdgeHertz(body, index, hz)` for an individual override, such as a warp yarn. Passing `null` clears the override. `tensionOnly` clamps compressive spring impulses to zero.
 - `volumeHertz` controls both local simplex preservation and any global pressure constraint. Inflation can oppose local volume and edge constraints. For a freely inflating 3D bladder use a closed triangle surface with no cells. `setSoftVolumeFactor` changes its target during motion.
-- `softState` copies positions, velocities, mass, center, absolute enclosed measure and indices of inverted or collapsed cells. Open surfaces report zero volume. The ordinary world snapshot covers particle motion and joint records. Save the separate topology, history and attachment mapping too when checkpointing a deformable scene.
+- `softState` copies positions, velocities, mass, center, absolute enclosed measure and indices of inverted or collapsed cells. Open surfaces report zero volume. The ordinary world snapshot covers particle motion and joint records. Use [named JSON or YAML scenarios](SCENARIOS.md#named-deformable-bodies) and `snapshotScenario` to preserve topology, plastic history and attachments alongside the world.
 
 ## Editing and fracture
 

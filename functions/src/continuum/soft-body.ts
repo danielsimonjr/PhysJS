@@ -58,6 +58,7 @@ export interface SoftBodyOptions extends SoftMesh {
   readonly collider?: Pick<
     ColliderDescriptor,
     | 'friction'
+    | 'contactSkin'
     | 'restitution'
     | 'collisionGroups'
     | 'solverGroups'
@@ -306,6 +307,7 @@ export function addSoftBody(world: World, options: SoftBodyOptions): SoftBody {
     throw new RangeError('volume preservation requires a closed surface');
   fields('soft collider', collider, [
     'friction',
+    'contactSkin',
     'restitution',
     'collisionGroups',
     'solverGroups',

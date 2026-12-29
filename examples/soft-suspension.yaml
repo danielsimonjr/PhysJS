@@ -1,0 +1,34 @@
+version: 1
+world:
+  dims: 3
+  gravity: [0, -9.81, 0]
+  solver: { iterations: 5, broadphase: tree }
+assets:
+  - id: weight
+    body: { type: dynamic, mass: 1 }
+    colliders:
+      - shape: { type: sphere, radius: 0.2 }
+        density: 1
+        contributesMass: false
+instances:
+  - { id: payload, asset: weight, position: [0, 1.75, 0] }
+softBodies:
+  - id: tether
+    mesh: { type: rope, start: [0, 4, 0], end: [0, 2, 0], particles: 9 }
+    pinned: [0]
+    particleMass: 0.1
+    particleRadius: 0.04
+    material: { edgeHertz: 60, bendHertz: 12, tensionOnly: true }
+    attachments: [{ particle: 8, body: payload }]
+  - id: net
+    mesh:
+      type: cloth
+      origin: [-0.8, 0, -0.8]
+      du: [0.4, 0, 0]
+      dv: [0, 0, 0.4]
+      nu: 5
+      nv: 5
+    pinned: [0, 4, 20, 24]
+    particleMass: 0.08
+    particleRadius: 0.12
+    material: { edgeHertz: 50, bendHertz: 8, dampingRatio: 0.9 }

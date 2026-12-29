@@ -3,7 +3,15 @@ import type { BodyHandle, World } from '@danielsimonjr/physjs-core';
 import { getPosition, getBodyType } from '../world/bodies';
 import { requireSlot } from '../world/handles';
 import { beginStep } from '../world/step';
-import { rigidSweeps, type StepHooks } from '../dynamics/solver';
+import { createWasmPhases, type WasmOptions } from '../wasm';
+import { partition } from '../dynamics/partition';
+import {
+  rigidSweeps,
+  solveRows,
+  type SolverBatch,
+  type Row as RigidRow,
+  type StepHooks,
+} from '../dynamics/solver';
 import { wakeBody } from '../dynamics/sleep';
 import { length, sub } from '../collision/vector';
 import { fields, scalar } from './common';
@@ -202,6 +210,32 @@ export function stepSoftBodies(
   dt: number,
   options: SoftStepOptions = {}
 ): SoftStepReport {
+  return advanceSoft(world, bodies, dt, options);
+}
+
+/** Compile the AssemblyScript integrator once and reuse it for coupled steps. */
+export function createWasmSoftStepper(
+  options: WasmOptions = {}
+): typeof stepSoftBodies & { readonly simd: boolean } {
+  const phases = createWasmPhases(options);
+  const advance: typeof stepSoftBodies = (world, bodies, dt, settings = {}) =>
+    advanceSoft(
+      world,
+      bodies,
+      dt,
+      settings,
+      world.integrator === 'semi-implicit-euler' ? phases : undefined
+    );
+  return Object.assign(advance, { simd: phases.simd });
+}
+
+function advanceSoft(
+  world: World,
+  bodies: readonly SoftBody[],
+  dt: number,
+  options: SoftStepOptions,
+  phases?: ReturnType<typeof createWasmPhases>
+): SoftStepReport {
   fields('soft step', options, ['iterations', 'hooks']);
   scalar('dt', dt);
   if (
@@ -243,9 +277,32 @@ export function stepSoftBodies(
       return options.hooks?.filter?.(contact) ?? true;
     },
   };
-  const pending = beginStep(world, dt, undefined, undefined, hooks);
-  const rigid = rigidSweeps(pending.batch);
-  const iterations = options.iterations ?? pending.batch.iterations;
+  const pending = beginStep(world, dt, phases?.velocity, phases?.position, hooks);
+  const base = options.iterations ?? pending.batch.iterations;
+  let extra = 0;
+  // Keep ordinary islands on their own budgets. Soft edges can couple
+  // multiple rigid islands, so all particle-connected rows share one budget.
+  const coupled: SolverBatch = { iterations: base, joints: [], points: [] };
+  const slots = new Set<number>();
+  for (const h of owner.keys()) {
+    slots.add(requireSlot(world.bodies, h));
+    extra = Math.max(extra, world.solver.bodyOptions?.get(h)?.additionalPgsIterations ?? 0);
+  }
+  const touchesParticle = (row: RigidRow) => slots.has(row.a.slot) || slots.has(row.b.slot);
+  for (const island of partition(pending.batch)) {
+    if (
+      !island.joints.some(touchesParticle) &&
+      !island.points.some((p) => touchesParticle(p.normal))
+    ) {
+      solveRows(island);
+      continue;
+    }
+    extra = Math.max(extra, island.extra);
+    for (const joint of island.joints) coupled.joints.push(joint);
+    for (const point of island.points) coupled.points.push(point);
+  }
+  const rigid = rigidSweeps(coupled);
+  const iterations = base + extra;
   const rows: Row[] = [];
   const { linearVelocity, inverseMass } = world.bodies.fields;
   for (const s of bodies) {

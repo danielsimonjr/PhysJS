@@ -1,6 +1,6 @@
 # Deformable soil
 
-`createSoil` builds a finite grid of vertical soil columns. Rectangular pads load them in compression and shear. Each column remembers permanent sinkage and its current shear displacement. The model combines Bekker pressure–sinkage, elastic unloading and Janosi–Hanamoto shear mobilization. It uses the same physical quantities as [Chrono's SCM material parameters](https://api.projectchrono.org/classchrono_1_1vehicle_1_1_s_c_m_terrain.html). The numerical treatment of contact is specific to PhysJS.
+`createSoil` builds a finite grid of vertical soil columns. Rectangular pads and the undersides of solid colliders load them in compression and shear. Each column remembers permanent sinkage and its current shear displacement. The model combines Bekker pressure–sinkage, elastic unloading and Janosi–Hanamoto shear mobilization. It uses the same physical quantities as [Chrono's SCM material parameters](https://api.projectchrono.org/classchrono_1_1vehicle_1_1_s_c_m_terrain.html). The numerical treatment of contact is specific to PhysJS.
 
 ## Load and release a plate
 
@@ -45,11 +45,44 @@ step(world, dt);
 
 Submit every pad acting on one soil grid **in one batch per step**. This advances the soil clock, releases previously loaded cells absent from this batch and adds loads to dynamic bodies for the matching world step. The terrain advances even for an empty batch. `previewSoil` returns the same predicted loads without changing the soil, world accumulators or clocks. `applyTrackedVehicle` submits its own lower-run footprints when passed a soil grid. Avoid double loading those shoes.
 
+## Collider footprints
+
+Use `colliders: 'all'` to probe the current geometry attached to a body, including new colliders after an edit. A list of distinct handles selects particular parts. Every selected handle must be live and belong to the body. Sensors and disabled colliders are ignored. Select finite shapes only. A static or kinematic tool deforms the soil without receiving a force. For dynamic bodies `applySoil` adds the resultant force and torque about the center of mass. Contact includes point velocity from spin and an optional additional body-local tread `velocity`.
+
+```ts
+const loads = [{ body, colliders: 'all' as const }];
+const trial = previewSoil(world, soil, loads, dt);
+const [reaction] = applySoil(world, soil, loads, dt);
+step(world, dt);
+```
+
+Use `samplesPerAxis` from 1 to 8 on the soil. The default sends one upward ray through each cell center. Setting 2 gives four equally weighted probes per cell. Each ray keeps the lowest geometric hit across the batch, ignoring contact skins. Triangle patches use projected edge tests to include shared edges. For mixtures of rectangles and sampled surfaces, each sample represents a horizontal square and participates in the same clipping and overlap rule as a pad. History is still one value per cell. Features narrower than the probe spacing can be missed. Use smaller cells for better history resolution.
+
+For collider loads with no explicit `width`, PhysJS groups four-connected loaded samples of each entry. A patch with convex hull area A and perimeter P has effective Bekker width 2A/P. As in Chrono SCM, hull areas below 10⁻⁶ m² omit the cohesive modulus. PhysJS groups penetrating samples, while Chrono can include ray hits above the surface. Specify a positive `width` in metres to override the estimate. `validateSoilLoads` checks body and shape references without probing or changing the bed.
+
+The [rolling ball](../../examples/soil-roller.yaml) uses a 0.25 m sphere and 25 mm cells. Run `node examples/soil-roller.mjs` after building. It restores the terrain and body at 0.2 s, then compares TypeScript and WASM checkpoints at 0.4 s.
+
+## Displaced soil and erosion
+
+Enable `bulldozing` in the soil options to form ridges around compressed regions. This example transfers 60% of each new increment of permanent compaction and relaxes slopes toward 30°.
+
+```yaml
+bulldozing:
+  flowFactor: 0.6
+  erosionAngle: 0.5235987755982988
+  iterations: 3
+  rings: 5
+```
+
+Each four-connected pressured region deposits material equally on free neighbors along its perimeter. `flowFactor` is a nonnegative volume ratio. One preserves the displaced volume and values above one model expansion. A completely covered finite bed has nowhere to deposit material. Edges cannot pass material off-grid. The volume calculation uses the cell's maximum permanent sinkage over its entire area, which can overestimate displacement for small tools.
+
+The optional `iterations` defaults to 3, and zero leaves a sharp ridge. `rings` defaults to 10 and counts additional layers of free cells around this perimeter. Each sweep exchanges 7/32 of the excess height across each edge above the slope limit, in equal and opposite increments. This matches the isolated edge effect of two directed transfers of 1/8 of the current excess. Simultaneous transfers preserve symmetry. Neighbor visitation order, loaded cell exclusions and the finite domain differ from Chrono. Smoothing acts while the tool loads the ground.
+
 ## Coordinates and history
 
 - `origin` contains minimum X, reference Y and minimum Z in m. `columns` run along X and `rows` along Z. `cellSize` is the side length in m. Optional `heights` are offsets from the reference Y, stored in row-major order with X varying fastest.
 - `soilHeight(soil, x, z)` returns the current cell elevation. `soilSample` also returns a finite-difference surface normal, pressure, total sinkage, permanent rut and signed shear displacement in world axes. Both queries return `undefined` outside the grid. The upper X and Z limits are exclusive.
-- Original elevation equals current height plus sinkage. The unloaded elevation equals original elevation minus rut. A column releases its elastic compression and clears shear displacement when contact ends.
+- Reference elevation (`rest`) equals current height plus sinkage and includes any deposited or eroded material. The unloaded elevation equals reference elevation minus rut. A column releases its elastic compression and clears shear displacement when contact ends.
 - The contact normal is +Y because the columns act vertically. The sampled terrain normal describes the deformed surface and may differ from the reaction direction.
 
 ## Constitutive law
@@ -77,7 +110,7 @@ Use cohesion in Pa, friction angle in radians and shear length in m. A stationar
 
 The solver clips projected pads to the grid, each cell and the unloaded surface. Pressure and slip are sampled at each clipped polygon's centroid. Overlapping footprints share the available area. Lower mean elevation in a cell has priority, with input order breaking ties. A cell stores the deepest sampled sinkage and rut together with area-weighted pressure and shear. Refine cells to resolve tilted pads, narrow shoes, terrain gradients and varying slip. Use short time steps relative to both the contact oscillation period and the time to cross one cell.
 
-This model assumes homogeneous soil and vertical support. It omits lateral soil transport, berm formation, erosion, arbitrary collider contact and material mixing. Its history belongs to the soil grid and is separate from rigid-world snapshots. Calibrate parameters against plate and shear measurements before using it for a physical terrain.
+The columns assume homogeneous material and vertical support. They do not mix layers, simulate overhangs or impose a full 3D soil stress tensor. Save a [named soil checkpoint](SCENARIOS.md#named-soil-beds) to preserve the terrain alongside the rigid world. A world-only snapshot omits terrain history. Calibrate parameters against plate and shear measurements before using it for a physical terrain.
 
 Run `cd functions && bun test tests/soil.test.ts` to check nonlinear width scaling, elastic recovery, persistent ruts, shear saturation and reversal, overlap, partial cells, inclined-load convergence, torque and rigid-body momentum.
 
@@ -106,3 +139,19 @@ The table shows maximum absolute differences over the ten prescribed depths, rou
 The triangle soup produced uniform elevations at all 625 loaded nodes. Repeating that native run gave identical samples. With the connected mesh at a commanded 5 mm depth, Chrono returned roughly 5 mm sinkage at the center but up to 14.88 mm elsewhere. The box registered between 625 and 725 ray hits over the cycle. PhysJS clips the ideal rectangle directly. These geometric differences make the integrated load sensitive to the Chrono collision representation even though all three runs gave similar center pressure. The test checks center quantities in all three cases and total normal force only for the uniformly loaded triangle soup.
 
 Run `cd functions && bun test tests/reference-soil.test.ts`. These measurements do not establish agreement for moving treads, nonzero damping, cohesion-dependent width effects, shear reversal or bulldozing.
+
+## Collider and bulldozing comparisons
+
+The [geometry regression](../../functions/tests/soil-geometry.test.ts) uses [native samples](../../functions/tests/fixtures/scm-geometry.json) from the same build, grid and system as the plate experiment above. Each experiment starts with a fresh bed. PhysJS uses one vertical probe per cell.
+
+| Probe | Center pressure difference | Center permanent sinkage difference | Integrated force difference | Maximum relative force difference |
+| --- | ---: | ---: | ---: | ---: |
+| Sphere primitive | 3.09 Pa | 2.82 × 10⁻⁸ m | 1,214 N | 52.19% |
+| Triangulated spherical cap | 10.51 Pa | 3.79 × 10⁻⁸ m | 0.124 N | 0.0145% |
+| Plate with displaced soil | 1.70 Pa | 2.03 × 10⁻⁸ m | 0.425 N | 0.00657% |
+
+These are maximum absolute differences rounded up. For the sphere repeat the ten plate depths with a 0.25 m radius `ChBodyEasySphere`, density 1,000 kg/m³ and center height 0.25 m minus the depth. During unloading to 79.6 mm the analytic sphere produces 883.36 N while the Chrono Bullet sphere reports 1,847.38 N. The models have a significant discrepancy on this primitive. A separate [integral check](../../functions/tests/soil-coupling.test.ts) verifies the ideal sphere against the pressure integrated over concentric rings at 110 mm depth on fresh soil.
+
+For the spherical cap substitute a static triangle soup with lower surface height −√(0.25² − x² − y²) in local Chrono coordinates. Sample the horizontal coordinates from −0.23 to 0.23 m at 0.02 m spacing. Retain squares whose four corners are inside the disk and split each as for the original plate. The two engines agree more closely on the same triangle geometry.
+
+For the plate set Kc to 50,000 and enable bulldozing with `SetBulldozingParameters(30, 0.6, iterations, 5)`. Use the triangle soup and depths of 5, 10, 20, 19.96, 19.98 and 30 mm. Compare surface heights at X = 0.26 through 0.36 m in steps of 0.02 m on the horizontal centerline. Maximum absolute differences were 0.000076 mm without erosion and 1.50 mm after three sweeps per step. The measurements cover one material and prescribed motion at zero velocity.

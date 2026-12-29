@@ -1,0 +1,36 @@
+version: 1
+world:
+  dims: 3
+  gravity: [0, -9.81, 0]
+  solver: { sleeping: false }
+assets:
+  - id: ball
+    body: { type: dynamic }
+    colliders:
+      - shape: { type: sphere, radius: 0.25 }
+        density: 800
+instances:
+  - id: roller
+    asset: ball
+    position: [-0.45, 0.245, 0]
+    linearVelocity: [1.25, 0, 0]
+    angularVelocity: [0, 0, -5]
+soils:
+  - id: bed
+    options:
+      origin: [-1, 0, -0.5]
+      columns: 80
+      rows: 40
+      cellSize: 0.025
+      samplesPerAxis: 2
+      bekkerKc: 0
+      bekkerKphi: 2000000
+      exponent: 1.1
+      cohesion: 0
+      frictionAngle: 0.5235987755982988
+      shearLength: 0.01
+      elasticStiffness: 200000000
+      damping: 30000
+      bulldozing: { flowFactor: 0.6, erosionAngle: 0.5235987755982988, iterations: 3, rings: 5 }
+    loads:
+      - { body: roller, colliders: all }

@@ -12,6 +12,13 @@ import type {
 import { restoreContacts } from './box-contacts';
 import type { BoxSubscriptions } from './box-events';
 import { jointImage, type BoxJointState } from './box-joint-image';
+import {
+  chainTranslation,
+  nativeMass,
+  massPose,
+  localGeometry,
+  type BoxBodyFrame,
+} from './box-mass';
 import { BoxJoints } from './box-joints';
 import { addChain, getChainSegments } from './world/chains';
 import { boxGeometry, boxRegistry } from './box-geometry';
@@ -246,8 +253,7 @@ function bodyState(r: Image, sets: ReturnType<typeof solverSets>, index: number,
   const localCenter = loads.vec(),
     force = loads.vec(),
     torque = loads.angular();
-  if (type === 'dynamic' && Math.hypot(...localCenter) > 1e-6)
-    throw new RangeError('dynamic body has an off-centre mass');
+  const worldCenter = pose.vec();
   const damping = r.atOffset(sim + l.damping);
   const sleep = r.atOffset(base + l.sleep);
   const sleepThreshold = sleep.number(),
@@ -262,16 +268,17 @@ function bodyState(r: Image, sets: ReturnType<typeof solverSets>, index: number,
   if (type === 'dynamic' && Math.abs(mass * inverseMass - 1) > 1e-6)
     throw new RangeError('inconsistent dynamic mass');
   const tensor = Array.from({ length: r.planar ? 1 : 9 }, () => massData.number());
-  const inertia = r.planar ? tensor : [tensor[0]!, tensor[4]!, tensor[8]!];
-  // Relative to both affected axes, so a large third moment cannot mask a
-  // substantial coupling between two small moments.
+  const { frame, inertia } = nativeMass(localCenter, tensor);
+  const centered = massPose(frame, position, rotation);
   if (
-    tensor.some(
-      (x, k) =>
-        k % 4 !== 0 && Math.abs(x) > 1e-6 * Math.sqrt(inertia[k % 3]! * inertia[Math.floor(k / 3)]!)
+    type === 'dynamic' &&
+    worldCenter.some(
+      (x, i) =>
+        Math.abs(x - centered.position[i]!) >
+        1e-5 * Math.max(1, Math.abs(x), Math.abs(position[i]!), Math.hypot(...localCenter))
     )
   )
-    throw new RangeError('non-principal inertia');
+    throw new RangeError('inconsistent off-centre mass in body image');
   const translation = Array.from({ length: r.dims }, (_, i) => !!(flags & (1 << i)));
   const angular = inertia.map((_, i) => !!(flags & (1 << (r.dims + i))));
   const fixed = angular.every(Boolean) && inertia.every((x) => x === 0);
@@ -281,8 +288,7 @@ function bodyState(r: Image, sets: ReturnType<typeof solverSets>, index: number,
     descriptor: {
       type,
       enabled: setIndex !== 1,
-      position,
-      rotation,
+      ...(type === 'dynamic' ? centered : { position, rotation }),
       ...(state && { linearVelocity: state.vec(), angularVelocity: state.angular() }),
       linearDamping: damping.number(),
       angularDamping: damping.number(),
@@ -294,6 +300,7 @@ function bodyState(r: Image, sets: ReturnType<typeof solverSets>, index: number,
     angular,
     mass,
     inertia,
+    frame: type === 'dynamic' ? frame : undefined,
     fixed,
     canSleep: !!(flags & (r.planar ? 0x800 : 0x2000)),
     sleepThreshold,
@@ -515,6 +522,7 @@ function attachBody(
   handle: BodyHandle,
   index: number,
   body: ReturnType<typeof bodyState>,
+  pending: Set<ColliderHandle>,
   shapes: Map<number, SnapshotShape>,
   parts: Map<bigint, ColliderHandle[]>
 ) {
@@ -534,7 +542,9 @@ function attachBody(
   // Native lists are newest first. Attach the complete compound in one operation so
   // individually offset shapes can have a centred combined mass.
   ordered.reverse();
-  const descriptors = ordered.flatMap((s) => s.parts);
+  const descriptors = ordered
+    .flatMap((s) => s.parts)
+    .map((d) => localGeometry(body.frame, world.dims, d));
   // Recentring a rounded polygon can add a tiny residual to a nominally zero
   // offset. Use the measured native centre for a single centred solid.
   const solids = descriptors.filter((d) => d.contributesMass);
@@ -546,7 +556,24 @@ function attachBody(
     Math.hypot(...Array.from(solid.offset)) <= 1e-6
   )
     descriptors[descriptors.indexOf(solid)] = { ...solid, offset: Array(world.dims).fill(0) };
-  const handles = addColliders(world, handle, descriptors);
+  let handles: ColliderHandle[];
+  try {
+    handles = addColliders(world, handle, descriptors);
+  } catch (error) {
+    // Native overrides and float-rounding can both move the measured centre
+    // away from the exact geometric centroid. Honour the stored mass until
+    // the next explicit or automatic recomputation.
+    if (!(error instanceof RangeError) || !/^compound (centre of mass|axes)/.test(error.message))
+      throw error;
+    handles = addColliders(
+      world,
+      handle,
+      descriptors.map((d) => ({ ...d, contributesMass: false }))
+    );
+    handles.forEach((h, i) => {
+      if (descriptors[i]!.contributesMass) pending.add(h);
+    });
+  }
   let start = 0;
   for (const item of ordered) {
     if (item.parts.length) parts.set(item.id, handles.slice(start, start + item.parts.length));
@@ -626,6 +653,7 @@ function checkLinks(
 function restoreJoints(
   r: Image,
   world: World,
+  frames: ReadonlyMap<BodyHandle, BoxBodyFrame>,
   worldIndex: number,
   bodies: Map<number, BodyHandle>,
   pool: Pool,
@@ -672,7 +700,7 @@ function restoreJoints(
       ...jointImage(r.view, sim, r.dims),
     });
   }
-  const bindings = new BoxJoints(world);
+  const bindings = new BoxJoints(world, frames);
   bindings.restore(jointState, true);
   return { joints: bindings.handles, jointState };
 }
@@ -710,6 +738,7 @@ function readChains(r: Image, pool: Pool) {
 function restoreChains(
   world: World,
   worldIndex: number,
+  frames: ReadonlyMap<BodyHandle, BoxBodyFrame>,
   bodies: Map<number, BodyHandle>,
   rows: ChainRow[],
   segments: Map<number, ChainSegment>,
@@ -741,9 +770,10 @@ function restoreChains(
       )
         throw new RangeError('inconsistent chain vertices or ghosts');
     }
-    const chain = addChain(world, owner, vertices, {
+    const local = chainTranslation(frames.get(owner));
+    const chain = addChain(world, owner, vertices.map(local), {
       closed,
-      ...(!closed && { ghostBefore: first.before, ghostAfter: last.after }),
+      ...(!closed && { ghostBefore: local(first.before), ghostAfter: local(last.after) }),
       materials: list.map((s) => s.material),
       collisionGroups: first.collisionGroups,
     });
@@ -765,7 +795,12 @@ function restoreChains(
   return bindings;
 }
 
-function restore(r: Image, worldIndex: number, registry: Registry) {
+function restore(
+  r: Image,
+  worldIndex: number,
+  registry: Registry,
+  integrator?: World['integrator']
+) {
   const config = configuration(r);
   const bodyPool = r.pool(),
     shapePool = r.pool(),
@@ -790,6 +825,7 @@ function restore(r: Image, worldIndex: number, registry: Registry) {
   const { gravity, sleeping, warmStart, restitutionThreshold, contactRecycleDistance } = config;
   const world = createWorld({
     dims: r.dims,
+    ...(integrator !== undefined && { integrator }),
     gravity,
     solver: {
       sleeping,
@@ -800,6 +836,8 @@ function restore(r: Image, worldIndex: number, registry: Registry) {
     },
   });
   const bodies = new Map<bigint, BodyHandle>();
+  const bodyFrames = new Map<BodyHandle, BoxBodyFrame>();
+  const pendingMass = new Set<ColliderHandle>();
   const safetyFactors = new Map<bigint, number>();
   const bodySlots = new Map<number, BodyHandle>();
   const sleepStates: { slot: number; timer: number; asleep: boolean }[] = [];
@@ -820,12 +858,30 @@ function restore(r: Image, worldIndex: number, registry: Registry) {
     const id = storedId(worldIndex, i, r.u16(idAt + 12));
     bodies.set(id, handle);
     if (body.safetyFactor !== undefined) safetyFactors.set(id, body.safetyFactor);
-    attachBody(world, handle, i, body, shapes, shapeParts);
+    if (body.frame) bodyFrames.set(handle, body.frame);
+    attachBody(world, handle, i, body, pendingMass, shapes, shapeParts);
   }
   if (shapes.size) throw new RangeError('orphaned shape');
-  const chains = restoreChains(world, worldIndex, bodySlots, data.chainRows, segments, shapeParts);
+  const chains = restoreChains(
+    world,
+    worldIndex,
+    bodyFrames,
+    bodySlots,
+    data.chainRows,
+    segments,
+    shapeParts
+  );
   checkLinks(r, bodySlots, rows.start, data);
-  const jointData = restoreJoints(r, world, worldIndex, bodySlots, jointPool, sets, data);
+  const jointData = restoreJoints(
+    r,
+    world,
+    bodyFrames,
+    worldIndex,
+    bodySlots,
+    jointPool,
+    sets,
+    data
+  );
   restoreContacts(
     r,
     world,
@@ -834,7 +890,8 @@ function restore(r: Image, worldIndex: number, registry: Registry) {
     sets,
     data,
     config.inverseSubstep,
-    shapePool.size
+    shapePool.size,
+    bodyFrames
   );
   // Geometry edits, especially chain insertion, can wake neighbouring bodies.
   // Apply the original sleep state once all topology has been installed.
@@ -847,6 +904,8 @@ function restore(r: Image, worldIndex: number, registry: Registry) {
     bodies,
     chains,
     ...jointData,
+    bodyFrames,
+    pendingMass,
     shapeParts,
     shapes: new Map([...shapeParts].map(([key, value]) => [key, value[0]!] as const)),
     explosionScales,
@@ -861,7 +920,10 @@ function restore(r: Image, worldIndex: number, registry: Registry) {
 /** Import the initial image of a trusted B2RC 3.13 or B3RC 2.2 recording.
  * Time and step count start at zero. config.stepIndex records the native counter.
  * Pass the result as options to replayBoxCommands to reuse all native bindings. */
-export function decodeBoxSnapshot(source: Source) {
+export function decodeBoxSnapshot(
+  source: Source,
+  options: { readonly integrator?: World['integrator'] } = {}
+) {
   const { data, begin, end, dims, snapshotBytes } = openBoxFile(source);
   if (data.getUint8(dims === 2 ? 17 : 8) !== 8 || snapshotBytes < 16)
     throw new RangeError('expected a 64-bit Box snapshot');
@@ -876,7 +938,7 @@ export function decodeBoxSnapshot(source: Source) {
     dims
   );
   try {
-    return restore(r, worldIndex, boxRegistry(data, end));
+    return restore(r, worldIndex, boxRegistry(data, end), options.integrator);
   } catch (cause) {
     throw new RangeError(
       'Box snapshot: ' + (cause instanceof Error ? cause.message : String(cause)),
@@ -888,13 +950,17 @@ export function decodeBoxSnapshot(source: Source) {
 /** Decode and replay a complete, trusted recording without a caller-supplied world. */
 export function replayBoxRecording(
   source: Source,
-  options: Pick<BoxReplayOptions, 'capacity' | 'advance' | 'preSolve'> = {}
+  options: Pick<BoxReplayOptions, 'capacity' | 'advance' | 'preSolve'> & {
+    readonly integrator?: World['integrator'];
+  } = {}
 ) {
-  const initial = decodeBoxSnapshot(source);
+  const initial = decodeBoxSnapshot(source, options);
   const { world, bodies, chains, jointState, shapeParts, continuous, hitSpeedThreshold } = initial;
   return replayBoxCommands(source, world, {
     ...options,
     config: initial.config,
+    bodyFrames: initial.bodyFrames,
+    pendingMass: initial.pendingMass,
     explosionScales: initial.explosionScales,
     subscriptions: initial.subscriptions,
     safetyFactors: initial.safetyFactors,

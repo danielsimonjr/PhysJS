@@ -437,7 +437,7 @@ In the example, length increases at carriage speed minus twice the upward hook s
 
 `coordinate` and `rate` give the current total length and its derivative. The `cable` field is present for guided ropes. It gives current span `lengths` and `slack` in metres, nonnegative `tensionImpulse` in N s and mean `tension` in N. The `points` array lists A, the guides and B. Each entry gives current world position and velocity, the impulse and mean force from the last successful step, and their moments `angularImpulse` and `torque` about the attached link's COM. A world point has zero local moment. The top-level `force` is the force on B. The signed `limitImpulse` equals the negative tension impulse. Continuous steps sum impulses and average forces over accepted slices, including slack intervals.
 
-The cable has no mass, bending stiffness, sag, friction, finite pulley radius or collision geometry. It follows the supplied points without automatic wrapping. A collapsed span uses its outgoing relative velocity to choose a direction, or contributes zero if stationary. Avoid coincident points where a unique load direction matters. The solver linearizes directions at the start of a slice. Reduce the step size for rapid transverse motion.
+The cable has no mass, bending stiffness, sag, friction or collision geometry. By default guides act as points. Supply a [pulley radius](#circular-pulley-guides) to specify a circular wrap. A collapsed point-to-point span uses its outgoing relative velocity to choose a direction, or contributes zero if stationary. Avoid coincident points where a unique load direction matters. The solver linearizes directions at the start of a slice. Reduce the step size for rapid transverse motion.
 
 [Chrono measurements](../../functions/tests/fixtures/chrono-guided-cable.json) and [regression tests](../../functions/tests/multibody-cable.test.ts) cover a symmetric V with fixed ends at X = ±1 m and a 2 kg guide initially at (0, −1, 0) m. Gravity, collisions and sleep were off. PhysJS used a 2.4 m rope with stiffness 100 N/m and damping 3 N s/m. Both spans stay equally extended and in tension throughout the first 0.1 s. That symmetry permits a comparison with two independent Chrono 10.0.0 `ChLinkTSDA` springs of rest length 1.2 m, stiffness 200 N/m and damping 6 N s/m in `ChSystemNSC`. The comparison covers this symmetric motion only. Tension samples use the magnitude of one spring's force after the last step.
 
@@ -449,6 +449,40 @@ The cable has no mass, bending stiffness, sag, friction, finite pulley radius or
 | 960 Hz | −0.872873 | −0.873594 | 16.83488 | 16.97069 |
 
 At 960 Hz both 2D and 3D PhysJS runs differed from Chrono by 0.721 mm in height, 0.01466 m/s in speed and 0.00553 N s in accumulated tension impulse.
+
+#### Circular pulley guides
+
+Set a guide's `radius` to the positive pitch radius in metres to route a rope around a wheel. The [moving pulley example](../../examples/articulation-pulley-guide.json) starts with two vertical 1 m runs joined by a half turn of radius 0.25 m. The initial cable length is 2 + π/4 m. Use the imports from [Joints between mechanisms](#joints-between-mechanisms).
+
+```ts
+const input = JSON.parse(readFileSync('examples/articulation-pulley-guide.json', 'utf8'));
+const world = createWorld(input.world);
+const a = createMultibodyScene(world, createMultibody(input.support), new Map());
+const b = createMultibodyScene(world, createMultibody(input.carriage), new Map());
+const load = createMultibodyScene(world, createMultibody(input.load), new Map());
+const hoist = createMultibodySceneJoint(a, b, {
+  ...input.joint,
+  guides: [{ ...input.guide, scene: load }],
+});
+stepMultibodyScenes([a, b, load], input.dt, { joints: [hoist] });
+const hub = multibodySceneJointState(hoist).cable?.points[1];
+console.log(hub?.pulley?.angle, hub?.pulley?.arcLength); // π rad, π/4 m
+console.log(hub?.force); // [0, 20, 0] N
+```
+
+A wheel uses the guide position as its centre. The optional `axis` defaults to +Z and uses world coordinates on a fixed guide or local coordinates on an attached link. As the route runs from A to B, `winding` is counterclockwise (`'ccw'`, the default) or clockwise (`'cw'`) viewed from the positive axis tip. Two parallel wheels with the same winding use an exterior common tangent. Reverse one winding or one axis to select the interior tangent.
+
+The cable's `lengths` array gives the straight runs between tangent points. The joint `coordinate` adds all the circular arc lengths. A pulley point's `pulley` field gives its world `axis`, `radius`, `winding`, world `entry` and `exit` tangent points, `angle` in radians and `arcLength` in metres. Read `entryForce` and `exitForce` for mean world forces on the pulley, and `entryImpulse` and `exitImpulse` for their integrated impulses. Each side carries 10 N in the example. The equal tensions cancel each other's moments about the axle. An offset mount transmits the moment of the resultant force about the link COM. The hub can spin freely. Use a [belt transmission](#belts-and-gears) for a constraint on wheel speeds.
+
+The route must stay physically valid even while slack.
+
+- Each adjacent point or wheel centre must lie in the wheel's plane within 10⁻⁹ of the in-plane centre distance. Adjacent wheel axes must be parallel or antiparallel to within 10⁻⁹ rad. In a planar scene the world axle must align with ±Z. A point guide between wheels can redirect the cable into a different plane.
+- Centre distance must exceed the sum of pitch radii by a relative margin of 10⁻⁹, using zero radius for a point. Avoid overlapping disks and straight runs that cut through other disks in the same route. A wrap must stay more than 10⁻⁹ rad away from zero and one full turn.
+- The solver checks the geometry at attachment and at the start and accepted end of a step or CCD slice. It rejects wrap angle jumps above π and centre chords that intersect a neighbouring wheel. A failed solve restores the previous poses and reactions. Subdivide rapid changes. These checks do not sweep the cable through intermediate configurations or detect cable self-contact, obstacles or unlisted pulleys.
+
+[Chrono tangent captures](../../functions/tests/fixtures/chrono-cable-pulleys.json) use `ChLinkLockPulley` in Chrono 10.0.0 `ChSystemNSC` with stationary shafts at X = 0 and 3 m, +Z axes, phase enforcement off, zero gravity and one 1/240 s step. The [tests](../../functions/tests/multibody-cable-pulleys.test.ts) reproduce all four tangent points to within 10⁻¹² m for radius pairs (0.3, 0.6), (0.5, 0.5) and (0.75, 0.25) m. This comparison covers open-belt geometry.
+
+A [second measurement](../../functions/tests/fixtures/chrono-pulley-load.json) fixes both ends of the example and releases a 2 kg floating hub at Y = −1 m. PhysJS uses rest length 1.6 + π/4 m, stiffness 25 N/m and damping 0.75 N s/m. The two tangent loads remain vertical, equal and tensile. In this symmetric case two Chrono `ChLinkTSDA` legs at X = ±0.25 m are equivalent, each with rest length 0.8 m, stiffness 50 N/m and damping 1.5 N s/m. After 0.1 s at 960 Hz, PhysJS gave −0.954007 m, 0.850439 m/s and 6.42467 N per side. Chrono gave −0.953862 m, 0.853737 m/s and 6.41251 N. The height difference fell from 1.303 mm at 120 Hz to 0.144 mm at 960 Hz. Neither hub acquired measurable spin.
 
 #### Belts and gears
 

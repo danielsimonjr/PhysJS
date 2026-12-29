@@ -177,7 +177,7 @@ for (const dims of [2, 3] as const) {
     corrupt(query + 1, 4 + 4 * dims, 100, /query proxy count/);
     corrupt(query + 2, 4 + 8 * dims + 16, 0xffffffff, /query result count/);
     corrupt(query + 2, 4 + 8 * dims + 16 + 4 + 8 + 8 * dims, 0x40000000, /query fraction/);
-    corrupt(planar ? 0x2d : 0x2c, 12, 0x3f800000, /off-centre mass/);
+    corrupt(planar ? 0x2d : 0x2c, 12, 0x7fc00000, /non-finite value/);
     if (!planar) {
       corrupt(0x2c, 28, 0x3f800000, /non-principal inertia/);
       corrupt(0xef, 0, 0, /unknown query tag/);

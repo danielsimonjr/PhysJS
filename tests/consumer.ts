@@ -3,6 +3,17 @@
 import {
   addBody,
   addJoint,
+  applyScenarioHydraulic,
+  createWasmStepper,
+  decomposePolygon,
+  getTrackBogieState,
+  getBoxBodyPose,
+  setBodySolverOptions,
+  type HydraulicState,
+  type MultibodyCableGuide,
+  type SoftRigidOverlapContact,
+  type TrackBogie,
+  type World,
   createWasmSoftStepper,
   createWorld,
   getTransmissionState,
@@ -101,4 +112,37 @@ export function clusterMesh(source: string): SoftClusterMesh {
     surfaceContacts: { clusters: [...scene.softClusters.values()], deformable: true },
   });
   return getScenarioSoftClusterMesh(scene, patch.id, 'edge');
+}
+
+export function driveRam(source: string, dt: number): HydraulicState {
+  const scene = loadScenario(source, 'yaml');
+  const actuator = scene.hydraulics.get('ram')!;
+  setBodySolverOptions(scene.world, actuator.attachment.bodyB, { additionalSolverIterations: 2 });
+  const { next } = applyScenarioHydraulic(scene, 'ram', 0.25, dt);
+  createWasmStepper()(scene.world, dt);
+  return next;
+}
+
+export const bogieAngle = (world: World, pair: TrackBogie): number =>
+  getTrackBogieState(world, pair).angle;
+export const guide: MultibodyCableGuide = { point: [0, 1, 0] };
+export const cut = decomposePolygon(
+  [
+    [0, 0],
+    [1, 0],
+    [0, 1],
+  ],
+  { fixInternalEdges: true }
+);
+export function rigidOverlap(source: string): SoftRigidOverlapContact | undefined {
+  const scene = loadScenario(source);
+  return createWasmSoftStepper()(scene.world, [...scene.softBodies.values()], 0.001, {
+    surfaceContacts: { recovery: { rigid: true } },
+  }).recovery?.rigidOverlaps[0];
+}
+
+export function nativePose(bytes: Uint8Array, key: bigint) {
+  const frame = replayBoxRecording(bytes, { integrator: 'angular-momentum' });
+  const h = frame.bodies.get(key);
+  return h === undefined ? undefined : getBoxBodyPose(frame.world, h, frame.bodyFrames);
 }

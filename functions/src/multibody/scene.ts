@@ -489,6 +489,9 @@ function advanceOnce(
         return { contacts: [], owners, fraction };
       }
     }
+    // A rejected CCD probe may have overshot a pulley. Check only the
+    // accepted trajectory, before any mechanism publishes its new pose.
+    groups.validateGuides();
     for (const commit of publish) commit();
     publishJoints();
     return { contacts, owners, fraction: 1 };

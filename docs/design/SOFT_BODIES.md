@@ -119,7 +119,7 @@ With `selfStandDown` enabled, the solver also suspends ordinary self-contact row
 
 ### Recovery against rigid solids
 
-With recovery enabled, `rigid` defaults to `true`. Supported rigid solids are circles, rectangles and convex polygons in 2D, spheres, boxes and convex polyhedra in 3D, and half-spaces in both. Set `recovery: { rigid: false }` to keep ordinary rigid feature contacts alongside soft-to-soft recovery. Capsules, rounded shapes, cones, cylinders, triangle surfaces and voxel blocks keep their ordinary contacts. This preserves voxel seam filtering. A compound body is tested per collider so overlapping pieces can generate multiple rows.
+With recovery enabled, `rigid` defaults to `true`. Supported rigid solids include circles, rectangles and convex polygons in 2D, spheres, boxes, cones, cylinders and convex polyhedra in 3D, plus capsules and half-spaces in both dimensions. Set `recovery: { rigid: false }` to keep ordinary rigid feature contacts alongside soft-to-soft recovery. Rounded boxes and other shapes with a border radius, triangle surfaces and voxel blocks keep their ordinary contacts. This preserves voxel seam filtering. A compound body is tested per collider so overlapping pieces can generate multiple rows.
 
 ```ts
 const report = stepSoftBodies(world, [soft], dt, {
@@ -135,6 +135,18 @@ A rigid overlap uses the soft component as side A and the rigid body as side B. 
 The same sensor, enabled, group and joint filters apply as for rigid feature contact. The overlap row requires every supporting particle to pass. If that test fails, locally eligible faces still use ordinary contact. For dynamic pairs, the largest `dominanceGroup` among mobile supporting particles sets the priority of the whole shell. Give them a common group to avoid treating lower-priority members as dominant. Only the lower-priority side responds when priorities differ. Each dominant dynamic body contributes its live velocity for `dominanceMotion: 'moving'` or zero velocity for `'stationary'`. Pins keep their prescribed motion. These rules apply to the rigid overlap row. Ordinary soft feature contacts retain their existing behavior.
 
 Half-spaces use the deepest submerged vertex for `depth` and the centroid of the clipped portion for the reaction point. For a circle or sphere, the solver integrates clipped segments or triangles and the signed angular extent of the curved boundary. A single cutting plane uses a circular segment or spherical cap formula to avoid cancellation at shallow penetration. A multi-plane cut with an invalid numerical centroid falls back to ordinary contact. Geometry uses the physical radius of a ball, excluding the extra contact skin.
+
+For `capsule2d`, `capsule`, `cylinder` and `cone`, use a positive `radius` and `halfHeight`. The local axis is Y. The two centers of a capsule's round ends are at ±`halfHeight`, also the positions of a cylinder's caps. A cone extends from −0.5 to +1.5 times `halfHeight`, with its mass center at the origin. For example, replace the rigid collider's shape in [the recovery example](../../examples/soft-recovery.ts) with the following.
+
+```ts
+const shape = {
+  type: dims === 2 ? 'capsule2d' : 'capsule',
+  radius: 0.5,
+  halfHeight: 0.25,
+} as const;
+```
+
+The solver intersects the moving shell with transverse intervals or disks in the collider frame. At each height, it integrates the clipped lines and circular arcs analytically. The axial derivative uses the exposed arc length times the change in radius, plus the clipped areas of planar ends. The solver divides the height range at vertices, crossings and tangencies. It integrates each interval by adaptive 7/15-point Gauss–Kronrod quadrature, using latitude on round caps. A local error estimate compares both rules for measure, first moments and all three translation derivatives. If the estimate still exceeds the threshold after ten bisections or the centroid lies outside either solid, ordinary feature contact remains active. Very thin intersections can still be lost near the geometric tolerance. Every section visits the shell faces, so detailed collision skins can be expensive.
 
 ### Swept motion and limits
 
@@ -262,3 +274,18 @@ The same [example](../../examples/soft-recovery.ts) replaces the first pinned sh
 Both engines produced equal and opposite velocities within 0.000001 m/s in the equal-mass free cases. PhysJS targets 0.5 m/s of relative speed with one normal row. Rapier applies different per-particle velocities. With `overlapRigid` disabled its fixed boxes still displaced the soft particles, which ended step 1 with zero mean X velocity. Replacing the box collider with `ColliderDesc.ball(0.5)` on the fixed rigid body gave mean X speeds below 0.000001 m/s in both dimensions with either setting. PhysJS produced 0.5 m/s with recovery enabled for those balls.
 
 For an independent geometry check, intersect a ball of radius 0.5 m at the origin with a box bounded below by (0.15, 0.1, 0.12) m and above by (1, 1, 1) m. Drop Z in 2D. At each X, integrate from Y = 0.1 to the circular boundary. In 3D use the interval from Z = 0.12 to `sqrt(0.25 − X² − Y²)`, discarding intervals with negative length. Integrate each coordinate as well and divide its first moment by the measure. Independent adaptive quadrature with SciPy 1.17.0 yielded 0.08782560151768 m² and 0.01460891900439 m³. PhysJS matched the measures within 10⁻¹² and the centroid coordinates within 10⁻⁹ m. The [tests](../../functions/tests/soft-recovery.test.ts) also verify the translation derivative by central differences, 1 µm caps, full immersion in a half-space, rigid angular velocity, axis locks and dominance.
+
+### Capsule, cylinder and cone measurements
+
+The [axial recovery tests](../../functions/tests/soft-axial-recovery.test.ts) reuse the moving box from the rigid probe, with `softGrid` counts of 2 on every axis, zero particle radius and zero edge and volume frequencies. Use a radius of 0.5 m and half-height of 0.25 m for each rigid shape. The independent Rapier JS 0.21.0 probes used the same soft descriptor and rigid masses as the box captures. Replace the cuboid by `ColliderDesc.capsule(0.25, 0.5)`, `cylinder(0.25, 0.5)` or `cone(0.25, 0.5)`. Place Rapier's cone at Y = 0.125 m to put its mass center at the origin. Use its measured principal moments [0.375, 0.6, 0.375] kg m² in PhysJS. For the symmetric cuts the first impulse passes through the center, so inertia does not affect those results.
+
+| Shape | First-step mean soft X velocity with fixed rigid body, Rapier (m/s) | PhysJS (m/s) | Same quantity with free rigid body, Rapier (m/s) | PhysJS (m/s) |
+| --- | ---: | ---: | ---: | ---: |
+| 2D capsule | 1.96682143 | 0.5 | 1.87143996 | 0.25 |
+| 3D capsule | 0.00000003 | 0.5 | −0.00000010 | 0.25 |
+| Cylinder | 0.00000005 | 0.5 | 0.00004549 | 0.25 |
+| Cone | 0.00000005 | 0.49324626 | 0.00000002 | 0.23662947 |
+
+In Rapier, disabling `overlapRigid` reduced the fixed 2D capsule's first-step mean soft velocity to zero. In the 3D runs with stationary starting poses, toggling the flag changed those mean velocities by less than 0.000001 m/s. Position corrections still occurred. PhysJS applies a velocity correction on all four shapes. The off-center cone reaction also generates angular momentum about each body's center.
+
+For an independent check of clipped geometry, intersect the same shapes with a box from (0.15, 0.1, 0.12) m to (1, 1, 1) m. Drop Z in 2D. SciPy 1.17.0 integrated columns parallel to Y, clipping the column bounds against the analytical shape at each X and Z. The reference measures were 0.1749902390443024 m² for the 2D capsule, 0.03470669641498341 m³ for the 3D capsule, 0.01216069815384055 m³ for the cylinder and 0.00017933991410529 m³ for the cone. PhysJS agreed within 10⁻¹² on the measures and 10⁻⁹ m on centroid coordinates. Tests compare the translation derivatives to central differences at ±1 µm, check rotated and scaled solids and verify an oblique 0.1 mm cap containing no shell vertex.

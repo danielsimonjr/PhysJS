@@ -1,5 +1,8 @@
 /** Restore ongoing pairs and solver impulses from trusted native Box snapshots. */
+import { quaternionMultiply } from '@danielsimonjr/mathts-functions';
+import type { BoxBodyFrame } from './box-mass';
 import type {
+  BodyHandle,
   CachedImpulse,
   ColliderHandle,
   TouchingPair,
@@ -135,7 +138,8 @@ export function restoreContacts(
   sets: { contacts: Block }[],
   data: ContactData,
   inverseSubstep: number,
-  shapeSlots: number
+  shapeSlots: number,
+  bodyFrames: ReadonlyMap<BodyHandle, BoxBodyFrame>
 ) {
   const split = new Map<bigint, Set<bigint>>();
   function register(a: bigint, b: bigint, sensor: boolean) {
@@ -170,7 +174,18 @@ export function restoreContacts(
     const target = register(a.id, b.id, false);
     if (!target) continue;
     const { pair, reverse } = target;
-    const { frames, start } = source(r, c, sets, data.contactColors, i, j);
+    const { frames: saved, start } = source(r, c, sets, data.contactColors, i, j);
+    const axes = (index: 0 | 1, body: BodyHandle) => {
+      const f = bodyFrames.get(body);
+      const native = saved[index];
+      return f
+        ? makePose(native.position, quaternionMultiply([...native.rotation], [...f.rotation]))
+        : native;
+    };
+    const frames = [
+      axes(0, reverse ? pair.bodyB : pair.bodyA),
+      axes(1, reverse ? pair.bodyA : pair.bodyB),
+    ] as const;
     const cache: CachedImpulse[] = [];
     for (let m = 0; m < c.count; m++)
       cache.push(...unpack(r, start + 268 * m, frames, world, pair, reverse, inverseSubstep));

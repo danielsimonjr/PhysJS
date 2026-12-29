@@ -14,7 +14,7 @@ import {
 } from './scene-rows';
 import type { MultibodyDrive, Multibody, MultibodyNode, MultibodyClosure } from './model';
 import type { MultibodyScene } from './scene';
-import { bindCable, trialCable } from './scene-cable';
+import { bindCable, trialCable, checkCableStep } from './scene-cable';
 import { prepareGroupMotion, type MotionPart } from './step';
 
 export type { MultibodySceneJointDescriptor, MultibodySceneJointState } from './scene-rows';
@@ -256,6 +256,7 @@ export function sceneGroups(
     offsets: number[] = [];
   const reactions: { target: SceneRule; trial: SceneRule }[] = [];
   const split: (() => void)[] = [];
+  const checks: (() => void)[] = [];
   const mechanisms = Array.from(groups, ([key, indices]) => {
     let first = 0;
     const members = indices.map((i) => {
@@ -281,6 +282,12 @@ export function sceneGroups(
     const mechanism = { model, frames, motion, state: motion.project(motion.free) };
     for (const i of indices) byScene[i] = mechanism;
     split.push(block.split);
+    const pulleys = block.rules.flatMap(({ cable }) => (cable?.hasPulleys ? [cable] : []));
+    if (pulleys.length)
+      checks.push(() => {
+        const end = members.flatMap(({ model }) => forwardKinematics(model));
+        for (const route of pulleys) checkCableStep(route, frames, end);
+      });
     return mechanism;
   });
   const same = (a: Owner, b: Owner) => a.scene === b.scene && a.index === b.index;
@@ -294,6 +301,9 @@ export function sceneGroups(
         (e) =>
           !e.collideConnected && ((same(e.a, a) && same(e.b, b)) || (same(e.a, b) && same(e.b, a)))
       );
+    },
+    validateGuides() {
+      for (const check of checks) check();
     },
     prepareCommit() {
       for (const apply of split) apply();

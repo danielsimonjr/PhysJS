@@ -45,7 +45,7 @@ export interface ShellOptions {
   readonly damping?: number;
 }
 
-interface Facet extends Section {
+export interface Facet extends Section {
   readonly dofs: number[];
   readonly x: number[];
   readonly y: number[];
@@ -71,7 +71,7 @@ export interface Shell {
   readonly reaction: Float64Array;
 }
 
-const corners = [
+export const corners = [
   [-1, -1],
   [1, -1],
   [1, 1],
@@ -79,7 +79,7 @@ const corners = [
 ] as const;
 const row = () => new Array<number>(24).fill(0);
 
-function shape(element: Facet, r: number, s: number) {
+export function shape(element: Facet, r: number, s: number) {
   const n = corners.map(([a, b]) => ((1 + a * r) * (1 + b * s)) / 4);
   const dr = corners.map(([a, b]) => (a * (1 + b * s)) / 4);
   const ds = corners.map(([a, b]) => (b * (1 + a * r)) / 4);
@@ -164,7 +164,7 @@ function isotropic(input: ShellElement): Section {
   ]);
 }
 
-function facet(input: ShellElement | LayeredShellElement, points: number[][]): Facet {
+export function facet(input: ShellElement | LayeredShellElement, points: number[][]): Facet {
   fields('shell element', input, [
     'nodes',
     'pressure',
@@ -367,14 +367,23 @@ export function shellResponse(shell: Shell, r = 0, s = 0): ShellResponse[] {
     const strain = op.membrane.map((v) => dot(v, u));
     const curvature = op.bending.map((v) => dot(v, u));
     const transverseStrain = op.shear.map((v) => dot(v, u));
-    return {
-      strain,
-      curvature,
-      transverseStrain,
-      layers: e.layers.map((ply) => layerResponse(ply, strain, curvature, transverseStrain)),
-      membrane: e.membrane.map((v, i) => dot(v, strain) + dot(e.coupling[i]!, curvature)),
-      moment: e.bending.map((v, i) => dot(v, curvature) + dot(e.coupling[i]!, strain)),
-      shear: e.transverse.map((v) => dot(v, transverseStrain)),
-    };
+    return resultants(e, strain, curvature, transverseStrain);
   });
+}
+
+export function resultants(
+  e: Facet,
+  strain: number[],
+  curvature: number[],
+  transverseStrain: number[]
+): ShellResponse {
+  return {
+    strain,
+    curvature,
+    transverseStrain,
+    layers: e.layers.map((ply) => layerResponse(ply, strain, curvature, transverseStrain)),
+    membrane: e.membrane.map((v, i) => dot(v, strain) + dot(e.coupling[i]!, curvature)),
+    moment: e.bending.map((v, i) => dot(v, curvature) + dot(e.coupling[i]!, strain)),
+    shear: e.transverse.map((v) => dot(v, transverseStrain)),
+  };
 }

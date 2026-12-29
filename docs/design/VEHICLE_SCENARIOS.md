@@ -52,4 +52,16 @@ Chassis references resolve after instance overrides and mass properties. To reus
 
 Supply commands in application code. Apply every active controller once with the same dt, then step the world once. A tracked controller updates its soil grid during that call. Applying the grid separately would advance it twice.
 
-`serializeScenario` preserves the initial definitions. Reload to reset body, wheel, belt and soil state. To resume mid-run, save the controller and terrain state alongside the rigid-world snapshot.
+`serializeScenario` preserves the initial definitions. Reload to reset body, wheel, belt and soil state. For a mid-run restart, save the live scene with `snapshotScenario` and pass those bytes to `restoreScenario`.
+
+```ts
+import { snapshotScenario, restoreScenario } from '@danielsimonjr/physjs';
+
+const bytes = snapshotScenario(scene);
+const resumed = restoreScenario(bytes);
+console.log(resumed.world.steps, resumed.controllers.get('field'));
+```
+
+The binary checkpoint includes the original document, the rigid world, wheel spins and angles, both sprocket speeds and belt displacements, and the complete deformation and shear history of each grid. The new scene owns its buffers and maps. Continue with the same inputs and timestep for deterministic replay. The regular `snapshot(world)` only preserves the rigid world.
+
+Use checkpoints from trusted application code with the same PhysJS version. Keep the initial document and named bindings intact. Removing a named body or changing a chassis to a non-dynamic type invalidates a checkpoint. A broken joint's original handle remains in the lookup map and `getJoint` returns undefined. Input streams, user callbacks, instrument histories and workers remain application state.

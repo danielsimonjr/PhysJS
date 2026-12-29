@@ -1,0 +1,22 @@
+version: 1
+type: sparse-structure
+options:
+  nodes:
+    - position: [0, 0, 0]
+      fixed: [true, true, true]
+    - position: [1, 0, 0]
+      fixed: [false, true, true]
+    - position: [2, 0, 0]
+      fixed: [false, true, true]
+      load: [10000, 0, 0]
+  elements:
+    - type: truss
+      nodes: [0, 1]
+      young: 200000000000
+      area: 0.001
+      density: 7850
+    - type: truss
+      nodes: [1, 2]
+      young: 200000000000
+      area: 0.001
+      density: 7850

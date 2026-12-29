@@ -80,8 +80,41 @@ export interface TriangleShape {
   readonly vertices: readonly [NumericInput, NumericInput, NumericInput];
 }
 
+/** A box swept by a sphere. Half extents describe the inner box. */
+export interface RoundedBoxShape extends Omit<BoxShape, 'type'> {
+  readonly type: 'roundedBox';
+  /** Positive radius added outside the box, in metres. */
+  readonly borderRadius: number;
+}
+
+/** A rectangle swept by a disc. Half extents describe the inner rectangle. */
+export interface RoundedRectangleShape extends Omit<RectangleShape, 'type'> {
+  readonly type: 'roundedRectangle';
+  /** Positive radius added outside the rectangle, in metres. */
+  readonly borderRadius: number;
+}
+
+/** A counter-clockwise convex core swept by a disc, centred on the final centroid. */
+export interface RoundedPolygonShape {
+  readonly type: 'roundedPolygon';
+  readonly vertices: readonly NumericInput[];
+  /** Positive radius added outside the polygon, in metres. */
+  readonly borderRadius: number;
+}
+
+/** A local Y cylinder swept by a sphere. Both dimensions describe the core. */
+export interface RoundedCylinderShape extends Omit<CylinderShape, 'type'> {
+  readonly type: 'roundedCylinder';
+  /** Positive radius added outside the cylinder, in metres. */
+  readonly borderRadius: number;
+}
+
 /** Any shape in the `SHAPES` catalog. */
 export type ShapeDescriptor =
+  | RoundedBoxShape
+  | RoundedRectangleShape
+  | RoundedPolygonShape
+  | RoundedCylinderShape
   | CylinderShape
   | ConeShape
   | Segment2dShape

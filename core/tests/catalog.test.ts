@@ -141,6 +141,10 @@ describe('SHAPES', () => {
       'cylinder',
       'polygon',
       'rectangle',
+      'roundedBox',
+      'roundedCylinder',
+      'roundedPolygon',
+      'roundedRectangle',
       'segment2d',
       'sphere',
       'triangle',
@@ -150,6 +154,8 @@ describe('SHAPES', () => {
       'rectangle',
       'capsule2d',
       'polygon',
+      'roundedRectangle',
+      'roundedPolygon',
       'segment2d',
     ]);
     const polygon = byType['polygon']!.params as Record<string, { points?: unknown }>;

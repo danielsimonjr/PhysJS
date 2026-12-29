@@ -1,7 +1,8 @@
-import { choFactor, choSolve, multiply, transpose } from '@danielsimonjr/mathts-functions';
-import { cross, dot, length, sub, unit } from '../collision/vector';
+import { multiply, transpose } from '@danielsimonjr/mathts-functions';
+import { cross, length, sub, unit } from '../collision/vector';
 import { readValue } from '../world/validate';
 import { fields, finite, gravity, scalar, vector } from './common';
+import { advance, energy, product } from './linear';
 import { eigenmodes } from './modes';
 import type { StructuralMode, StructureIntegrator } from './structure';
 
@@ -68,11 +69,6 @@ export interface Frame {
 
 const zeros = (n: number): number[][] =>
   Array.from({ length: n }, () => new Array<number>(n).fill(0));
-function product(matrix: Matrix, x: Float64Array): Float64Array {
-  const values = Array.from(x);
-  return Float64Array.from(matrix, (row) => dot(row, values));
-}
-
 /** Euler–Bernoulli beam. Linear axial/twist interpolation and cubic Hermite bending. */
 function localMatrices(beam: BeamElement, l: number): { stiffness: number[][]; mass: number[][] } {
   const { area, density, young, shear, iy, iz, torsion } = beam;
@@ -225,52 +221,6 @@ export function createFrame(options: FrameOptions): Frame {
   };
 }
 
-function advance(frame: Frame, dt?: number, method?: StructureIntegrator): void {
-  const { mass, stiffness, damping, free, load } = frame;
-  const dynamic = dt !== undefined;
-  const h = dt === undefined ? 0 : method === 'implicit-midpoint' ? dt / 2 : dt;
-  // Solve for average/end velocity in dynamics or free displacement in statics.
-  const u = frame.displacement.slice(),
-    v = new Float64Array(u.length);
-  if (dynamic) for (const i of free) v[i] = frame.velocity[i]!;
-  else for (const i of free) u[i] = 0;
-  const force = product(stiffness, u);
-  const momentum = product(mass, v);
-  const system = free.map((i) =>
-    free.map((j) =>
-      dynamic ? (1 + damping * h) * mass[i]![j]! + h * h * stiffness[i]![j]! : stiffness[i]![j]!
-    )
-  );
-  const rhs = free.map((i) => {
-    const residual = load[i]! - force[i]!;
-    return dynamic ? momentum[i]! + h * residual : residual;
-  });
-  const x = free.length ? choSolve(choFactor(system), rhs) : [];
-  const rate = new Float64Array(u.length);
-  for (const [a, i] of free.entries()) {
-    const solution = x[a]!;
-    if (dynamic) {
-      u[i]! += h * solution;
-      rate[i] = (solution - v[i]!) / h + damping * solution;
-      v[i] = method === 'implicit-midpoint' ? 2 * solution - v[i]! : solution;
-    } else u[i] = solution;
-  }
-  // Consistent mass couples free motion to support reactions, including moments.
-  const inertia = product(mass, rate);
-  const reaction = product(stiffness, u).map((f, i) => f + inertia[i]! - load[i]!);
-  for (const [a, i] of free.entries()) {
-    if (method === 'implicit-midpoint') u[i]! += h * x[a]!;
-    reaction[i] = 0;
-  }
-  finite(u);
-  finite(v);
-  finite(reaction);
-  frame.displacement.set(u);
-  frame.velocity.set(v);
-  frame.reaction.set(reaction);
-  if (dt !== undefined) frame.time += dt;
-}
-
 export function solveFrame(frame: Frame): void {
   advance(frame);
 }
@@ -294,11 +244,7 @@ export function frameModes(frame: Frame): StructuralMode[] {
 }
 
 export function frameEnergy(frame: Frame): { kinetic: number; elastic: number } {
-  const { velocity: v, displacement: u } = frame;
-  return {
-    kinetic: dot(Array.from(v), Array.from(product(frame.mass, v))) / 2,
-    elastic: dot(Array.from(u), Array.from(product(frame.stiffness, u))) / 2,
-  };
+  return energy(frame);
 }
 
 /** Local elastic end forces and moments minus equivalent distributed self-weight loads. */

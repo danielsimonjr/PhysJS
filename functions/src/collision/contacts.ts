@@ -3,6 +3,7 @@
 import {
   COLLISION_DEFAULTS,
   type ColliderRecord,
+  type BodyHandle,
   type CachedManifold,
   type ContactManifold,
   type ContactPoint,
@@ -12,7 +13,7 @@ import { readValue, rejectUnknownKeys, requireRecord } from '../world/validate';
 import { requireSlot } from '../world/handles';
 import { isPlanar } from '../world/planar';
 import { acceptChainContact } from './chain';
-import { sweepAndPrune } from './broadphase';
+import { sweepAndPrune, treePairs } from './broadphase';
 import { manifoldPoints, proximity } from './narrowphase';
 import { colliderPose } from './pose';
 import { shapeProxy, type Proxy } from './proxy';
@@ -54,7 +55,7 @@ function readMargin(options: ContactOptions | undefined): number {
  * findContacts(world); // one manifold, normal [0, 1, 0], depth 0.1
  * ```
  *
- * Pairs come from sweep-and-prune; pairs on one body and non-sensor pairs of two
+ * Pairs come from the configured broadphase; pairs on one body and non-sensor pairs of two
  * non-dynamic bodies are skipped. Normals point from `colliderA` to `colliderB`.
  */
 export function findContacts(world: World, options?: ContactOptions): ContactManifold[] {
@@ -74,12 +75,20 @@ const unchanged = (pose: readonly number[], now: number[]) =>
   pose.every((x, k) => Object.is(x, now[k]));
 
 /** Only the stepping pipeline writes the optional geometry cache. Query calls are independent. */
-export function detectContacts(world: World, margin: number, recycle: boolean) {
+export function detectContacts(
+  world: World,
+  margin: number,
+  recycle: boolean,
+  initiators?: ReadonlySet<BodyHandle>
+) {
   const next = recycle ? new Map<string, CachedManifold>() : undefined;
   let recycled = 0;
   const { byHandle } = world.colliders;
   const manifolds: ContactManifold[] = [];
-  const candidates = sweepAndPrune(world, margin);
+  const candidates =
+    world.solver.options?.broadphase === 'tree'
+      ? treePairs(world, margin, initiators)
+      : sweepAndPrune(world, margin, initiators);
   for (const [ha, hb] of candidates) {
     const a = byHandle.get(ha)!;
     const b = byHandle.get(hb)!;

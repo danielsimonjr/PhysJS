@@ -17,6 +17,7 @@ import {
   setMultibodyTargets,
   setMultibodyDrive,
   stepMultibody,
+  stepMultibodyScene,
   type MultibodyLink,
   addBody,
   addCollider,
@@ -25,6 +26,7 @@ import {
   getLinearVelocity,
   getMass,
   getPosition,
+  setPosition,
   getRotation,
   importUrdf,
   step,
@@ -295,6 +297,8 @@ describe('world coupling', () => {
     }
     const scene = createUrdfMultibodyScene(free);
     expect(scene.bodies.get('base')).toBe(scene.root);
+    stepMultibodyScene(scene, 0.01);
+    close(getPosition(scene.world, scene.root), forwardKinematics(scene.multibody)[0]!.position);
     expect(getBodyType(scene.world, scene.root)).toBe('kinematic-position');
     const { world, multibody, bodies, root } = createUrdfMultibodyScene(robot);
     expect(getBodyType(world, root)).toBe('static');
@@ -306,6 +310,13 @@ describe('world coupling', () => {
       close(f.rotation, getRotation(robot.world, body));
     }
     expect(multibody.links[1]!.limits).toEqual([-1, 2]);
+    const fixedScene = { world, multibody, bodies, root };
+    // Place the base sphere directly on its child. Only 'all' counts this pair.
+    const pose = getPosition(world, root);
+    setPosition(world, root, [0, -0.399, 1]);
+    expect(stepMultibodyScene(fixedScene, 0.001)).toHaveLength(0);
+    expect(stepMultibodyScene(fixedScene, 0.001, { selfCollision: 'all' })).toHaveLength(1);
+    setPosition(world, root, pose);
     multibody.position.set([0.2, 0.4]);
     setMultibodyTargets(world, multibody, bodies);
     step(world, 0.1);

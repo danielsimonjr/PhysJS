@@ -1,6 +1,6 @@
 # Finite-strain solids, three-dimensional beams and flat shells
 
-These models use SI units and the version 1 [continuum file format](CONTINUUM.md). Solid and frame clocks advance only during time integration. Shells support static loading. External loads remain constant until you change the load buffer. The dense systems are intended for small meshes.
+These models use SI units and the version 1 [continuum file format](CONTINUUM.md). Their clocks advance only during time integration. External loads remain constant until you change the load buffer. The dense systems are intended for small meshes.
 
 ## Finite-strain solids
 
@@ -73,14 +73,88 @@ solveShell(strip);
 console.log(strip.displacement[8], shellResponse(strip)[0]?.curvature);
 ```
 
-`createShell` takes up to 256 nodes with the same six-component `fixed` and `load` layout as frames. Each element connects four coplanar nodes in convex perimeter order. Local X follows the first edge. The cross product of that edge with the vector from the first to the fourth node defines local +Z. Local +Y completes the right-handed basis. Use consistent winding across adjacent facets. Each element supplies `thickness` in m, `young` in Pa, `poisson` and `density` in kg/m³. Optional `pressure` acts along local +Z in Pa. Optional global `gravity` adds self-weight. Both distributed loads are integrated over the reference area.
+`createShell` takes up to 256 nodes with the same six-component `fixed` and `load` layout as frames. Each element connects four coplanar nodes in convex perimeter order. Local X follows the first edge. The cross product of that edge with the vector from the first to the fourth node defines local +Z. Local +Y completes the right-handed basis. Use consistent winding across adjacent facets. An isotropic element supplies `thickness` in m, `young` in Pa, `poisson` and `density` in kg/m³. For laminated sections, supply `layers` as described below. Optional `pressure` acts along local +Z in Pa. Optional global `gravity` adds self-weight. Both distributed loads are integrated over the reference area.
 
 `solveShell` holds fixed components at their current displacements and solves for free components and support reactions. `shellResponse(shell, r, s)` returns one result per facet. Natural coordinates range from −1 to 1 and default to the center. In-plane strain and force per length, curvature and bending moment per length use local xx, yy, xy order with engineering shear and twist. The transverse shear vectors use xz, yz order.
 
-The element combines bilinear plane-stress membrane kinematics with the [Bathe–Dvorkin MITC4 interpolation](https://doi.org/10.1002/nme.1620210213) for a shear-flexible plate. Transverse shear uses edge-midpoint tying to reduce locking in thin plates. Integration uses four Gauss points and a shear correction factor of 5/6. A small penalty of 10⁻⁵ G t ties rotation about the normal to the membrane spin. Drilling stiffness is numerical stabilization. Use physical supports to remove rigid motions. This linear static model assumes small rotations, flat facets and homogeneous isotropic sections. It excludes curved interpolation, layer stacks, geometric buckling and shell dynamics.
+The element combines bilinear plane-stress membrane kinematics with the [Bathe–Dvorkin MITC4 interpolation](https://doi.org/10.1002/nme.1620210213) for a shear-flexible plate. Transverse shear uses edge-midpoint tying to reduce locking in thin plates. Integration uses four Gauss points and a shear correction factor of 5/6. A small penalty of 10⁻⁵ Σ G₁₂ t ties rotation about the normal to the membrane spin. Drilling stiffness is numerical stabilization. Use physical supports to remove rigid motions. The linear model assumes small rotations and flat facets. It excludes curved interpolation, geometric buckling and delamination.
+
+### Orthotropic laminates
+
+The [two-ply strip](../../examples/laminate.yaml) bends under a purely axial load. Its upper layer is three times as stiff as the lower one in the loading direction, so the lower surface extends farther. The geometric midsurface is the reference plane for displacements, moments and layer coordinates.
+
+```ts
+import { readFileSync } from 'node:fs';
+import {
+  loadContinuum, shellEnergy, shellResponse, solveShell, stepShell
+} from '@danielsimonjr/physjs';
+
+const plate = loadContinuum(readFileSync('examples/laminate.yaml', 'utf8'), 'yaml');
+if (plate.type !== 'shell') throw Error('Expected a shell');
+solveShell(plate);
+const [response] = shellResponse(plate);
+console.log(response?.curvature, response?.layers[0]?.bottom.stress);
+plate.load.fill(0);
+stepShell(plate, 0.0002);
+console.log(shellEnergy(plate));
+```
+
+A `LayeredShellElement` takes four node indices, optional `pressure` and a nonempty array of `layers` ordered from local −Z to +Z. The sum of the individual ply thicknesses determines the section thickness. Reversing the winding changes both the normal and the interpretation of material axes. Use one consistent orientation throughout the mesh.
+
+| Layer property | Meaning |
+| --- | --- |
+| `thickness`, `density` | Positive thickness in m and mass density in kg/m³ |
+| `angle` | Rotation in radians from facet X toward Y to material direction 1, default zero |
+| `young1`, `young2` | Young's moduli in the two in-plane material directions, Pa |
+| `poisson12` | Negative transverse-to-axial strain ratio under uniaxial stress along direction 1 |
+| `shear12`, `shear13`, `shear23` | In-plane and transverse engineering shear moduli in Pa, with direction 3 along local Z |
+
+Each ply uses a plane-stress constitutive law with reciprocal Poisson ratio ν₂₁ = ν₁₂ E₂ / E₁ and requires ν₁₂ ν₂₁ < 1. The strain transform T maps local engineering strain components into material axes. Its transpose maps material stresses back to facet axes. The rotated stiffness Q̄ = Tᵀ Q T is integrated through the thickness using exact moments of each ply. The section stores the resulting A, B and D matrices as `membrane`, `coupling` and `bending`. Their units are N/m, N and N m.
+
+```text
+A = ∫ Q̄ dz         B = ∫ z Q̄ dz       D = ∫ z² Q̄ dz
+ε(z) = ε₀ + z κ
+N = A ε₀ + B κ     M = B ε₀ + D κ
+```
+
+The same matrices enter both equilibrium and stress recovery. Symmetry about the midsurface cancels B. Equal thicknesses of matching positive and negative angle plies cancel extension–shear terms in A, although coupling in B or D may remain. The rotated transverse shear matrix is stored separately as `transverse`.
+
+In the example, A₁₁ = 40,000,000 N/m, B₁₁ = 100,000 N and D₁₁ = 4,000/3 N m. The load of 1,300 N/m with zero applied moment gives ε₀ₓ = 0.00004 and κₓ = −0.003 m⁻¹. The tip moves 0.08 mm along X and 6 mm along Z. At the interface the axial strain is continuous and the stress jumps from 40 kPa to 120 kPa.
+
+`shellResponse` returns `layers` in input order. For every layer its `bottom` and `top` faces report signed distance `z`, material-axis `strain` in 11, 22, 12 order with engineering shear and `stress` in the same order in Pa. An isotropic element produces one layer aligned with the facet. The ply's `transverseStrain` and `transverseStress` use material directions 13, 23. These are effective constant shear values with the 5/6 stiffness correction. Interlaminar failure and surface shear profiles require a different through-thickness model.
+
+### Shell dynamics
+
+`solveShell` resets velocities at static equilibrium. `stepShell(shell, dt)` advances the undisturbed or released state with implicit midpoint. Pass `'backward-euler'` for numerical damping. An optional global `damping` in s⁻¹ adds mass-proportional damping. Reactions correspond to the midpoint or end of the step, respectively. `shellEnergy` gives kinetic and elastic energies in J.
+
+The consistent mass accounts for each ply's density, offset from the midsurface and rotary inertia. Unequal densities can couple translation to rotation and produce gravitational moments. Drilling about the surface normal has numerical stiffness and zero physical inertia. For reliable transient results, start with compatible displacements, refine the time step and check energy and support reactions.
 
 ## Verification
 
-Run `cd functions && bun test tests/solid.test.ts tests/frame.test.ts tests/shell.test.ts`. The tests compare finite differences of stored energy and internal forces against both analytic tangents, verify zero stress under rigid rotation and enforce finite extension and support balance. Time refinement checks an axial oscillator. A cantilever checks extension, both bending planes, torsion and distributed self-weight. Mesh refinement checks convergence to the first bending frequency 1.875104…² √(EI / ρA) / (2π L²).
+Run `cd functions && bun test tests/solid.test.ts tests/frame.test.ts tests/shell.test.ts tests/laminate.test.ts`. The tests compare finite differences of stored energy and internal forces against both analytic tangents, verify zero stress under rigid rotation and enforce finite extension and support balance. Time refinement checks an axial oscillator. A cantilever checks extension, both bending planes, torsion and distributed self-weight. Mesh refinement checks convergence to the first bending frequency 1.875104…² √(EI / ρA) / (2π L²).
 
 The prestressed bar test checks the transverse frequency against its tension and current length. Shell tests check constant membrane strain, thin-strip pure bending, a rigid rotation of a skew facet and mesh convergence to a cantilever deflection that includes transverse shear.
+
+Laminate tests compare isotropic and rotated-ply stiffnesses, balanced and symmetric stacks, the analytical strip solution, off-axis shear and face stresses. Dynamics tests check the moments from eccentric mass, rigid free fall, second-order time convergence of a membrane oscillator and energy conservation at midpoint.
+
+## Independent static comparisons with Chrono
+
+The [finite-element regression](../../functions/tests/reference-fea.test.ts) uses two sets of recorded solutions from the [Chrono 10.0.0 build](REFERENCE_IMPACT.md#capture-settings). Both runs used PyChrono FEA in a `ChSystemSMC` with one thread, no gravity, no automatic mesh gravity, `ChSolverSparseQR` and `DoStaticLinear`. PhysJS evaluates the same loads with its own solvers. All lengths are in metres, forces in N and moments in N m.
+
+### Cantilever
+
+The [beam measurements](../../functions/tests/fixtures/chrono-beam.json) use the 2 m cantilever and section constants in [frame.json](../../examples/frame.json). Divide it into n = 1 or 4 equal elements along X with the origin clamped. In Chrono use `ChNodeFEAxyzrot` with identity initial orientations, `ChBeamSectionEulerSimple` without Rayleigh damping and `ChElementBeamEuler` with corotation and geometric stiffness disabled. Apply the six-component tip load in force XYZ then moment XYZ order. Subtract the initial tip position from the resulting position and read the rotation vector in radians.
+
+| Tip force | Tip moment | Chrono displacement Y (mm), one element | Chrono rotation Z (mrad), one element |
+| --- | --- | ---: | ---: |
+| (0, −300, 0) | (0, 0, 0) | −4.0 | −3.0 |
+| (200, −300, 100) | (400, 0, 0) | −4.0 | −3.0 |
+| (0, 0, 0) | (0, 50, 150) | 1.5 | 1.5 |
+
+The test compares all six displacement and rotation components for all six solutions. The maximum absolute differences observed were 2.84e−16 m and 1.73e−16 rad.
+
+### Tetrahedral mesh
+
+Use five `ChNodeFEAxyz` nodes at (0,0,0), (1,0,0), (0,1,0), (0,0,1), (1,1,1). Fix the first three. Apply forces (2,−3,5) and (−1,4,−2) to the fourth and fifth nodes. Connect zero-based node sets (0,1,2,3) and (1,2,3,4) using `ChElementTetraCorot_4` and a `ChContinuumElastic` material with Young's modulus 1 MPa, Poisson ratio 0.3 and density 1000 kg/m³.
+
+Both the dense and [sparse solver](CONTINUUM.md) reproduced the [measured displacements](../../functions/tests/fixtures/chrono-tetra.json) within 9.62e−17 m per component. The sparse solution took six iterations and the final residual norm was 1.41e−13 N. The regression allows 1e−13 absolute displacement or rotation error to accommodate floating-point variation. These cases validate small linear static loads only.

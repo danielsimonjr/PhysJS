@@ -8,6 +8,10 @@ import {
   getLinearVelocity,
   loadScenario,
   serializeScenario,
+  removeBody,
+  snapshot,
+  snapshotScenario,
+  restoreScenario,
   step,
   type LoadedScenario,
   type ScenarioController,
@@ -123,4 +127,41 @@ it('keeps the original body-only and joint documents free of added controller da
       expect(loadScenario(serialized, encoding).scenario).toEqual(scene.scenario);
     }
   }
+});
+
+it('restarts wheel, belt and terrain state together with the world without sharing buffers', () => {
+  const original = example();
+  for (let i = 0; i < 6; i++) tick(original);
+  const bytes = snapshotScenario(original);
+  const resumed = restoreScenario(bytes);
+  const again = restoreScenario(new Uint8Array(bytes));
+  expect(resumed.controllers).toEqual(original.controllers);
+  expect(snapshotScenario(resumed)).toEqual(bytes);
+  const field = resumed.controllers.get('field')!;
+  if (field.type !== 'tracked' || !field.soil) throw Error('expected soil');
+  expect(field.soil.active.size).toBeGreaterThan(0);
+  expect(field.soil.rut.some((x) => x > 0)).toBe(true);
+  for (let i = 0; i < 8; i++) tick(original);
+  expect(snapshotScenario(resumed)).toEqual(bytes);
+  for (let i = 0; i < 8; i++) tick(resumed);
+  expect(checksum(resumed.world)).toBe(checksum(original.world));
+  expect(snapshotScenario(resumed)).toEqual(snapshotScenario(original));
+  field.soil.rut.fill(42);
+  expect(snapshotScenario(again)).toEqual(bytes);
+});
+
+it('restores body-only documents and rejects wrong, truncated or stale checkpoints', () => {
+  const scene = loadScenario(source('drop.yaml'), 'yaml');
+  step(scene.world, dt);
+  const bytes = snapshotScenario(scene);
+  const restored = restoreScenario(bytes);
+  expect(restored.controllers.size).toBe(0);
+  expect(checksum(restored.world)).toEqual(checksum(scene.world));
+  expect(() => restoreScenario(bytes.slice(0, -1))).toThrow();
+  expect(() => restoreScenario(snapshot(scene.world))).toThrow();
+  const junk = new Uint8Array(bytes.byteLength + 1);
+  junk.set(new Uint8Array(bytes));
+  expect(() => restoreScenario(junk)).toThrow();
+  removeBody(scene.world, scene.bodies.get('left')!);
+  expect(() => snapshotScenario(scene)).toThrow();
 });

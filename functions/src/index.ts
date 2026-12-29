@@ -36,6 +36,10 @@ export type {
   BodyHandle,
   BodyTypeName,
   BoxShape,
+  RoundedBoxShape,
+  RoundedRectangleShape,
+  RoundedPolygonShape,
+  RoundedCylinderShape,
   ConvexPolyhedronShape,
   CylinderShape,
   ConeShape,
@@ -78,11 +82,12 @@ export type {
 export const PACKAGE_NAME = '@danielsimonjr/physjs';
 export const VERSION: string = __PKG_VERSION__;
 
+export * from './collision/dynamic-tree';
 export { colliderAabb } from './collision/broadphase';
 export { findContacts } from './collision/contacts';
 export type { ContactOptions } from './collision/contacts';
 export * from './collision/queries';
-export { validateShape } from './collision/shapes';
+export { roundedPolygon, validateShape } from './collision/shapes';
 export { applyForce, applyTorque } from './dynamics/loads';
 export type { LoadAdder } from './dynamics/loads';
 export { isSleeping, wakeBody } from './dynamics/sleep';
@@ -141,6 +146,7 @@ export { SNAPSHOT_FORMAT, checksum, restore, snapshot } from './world/snapshot';
 export { step } from './world/step';
 export * from './poses';
 export * from './scenario';
+export * from './scenario-snapshot';
 export * from './tensor';
 export { createWasmStepper } from './wasm';
 export { frustumHull } from './collision/hull';

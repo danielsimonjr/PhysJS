@@ -8,19 +8,20 @@ PhysJS simulates 2D and 3D rigid bodies with collision detection, friction, rest
 
 The [engine comparison](docs/design/ENGINE_COMPARISON.md) tracks supported features, tests and remaining differences from Chrono, Rapier, Box2D and Box3D. PhysJS has no dependency on those engines.
 
-| Task                                             | API and examples                                                                                         |
-| ------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
-| Move bodies, cast shapes and handle fast impacts | [Motion, CCD and contact callbacks](docs/design/MOTION.md)                                               |
-| Build compounds, sensors and terrain             | [Collider geometry and groups](docs/design/COLLIDERS.md)                                                 |
-| Drive a mechanism                                | [Joints and solver settings](docs/design/CONSTRAINTS.md), [URDF robot import](docs/design/URDF.md)       |
-| Control a fixed or floating robot                | [Multibody dynamics and inverse kinematics](docs/design/MULTIBODY.md)                                    |
-| Simulate a vehicle and take measurements         | [Vehicle dynamics](docs/design/VEHICLE.md), [instruments](docs/design/INSTRUMENTS.md)                    |
-| Simulate wheels and tracks on soil               | [Tires](docs/design/VEHICLE.md), [tracks](docs/design/TRACKS.md), [soil](docs/design/SOIL.md)            |
-| Profile steps and run parallel islands           | [Workers and contact recycling](docs/design/PARALLEL.md)                                                 |
-| Analyze a structure or simulate particles        | [Finite elements, SPH and DEM](docs/design/CONTINUUM.md)                                                 |
-| Model deformation and fracture                   | [Solids, frames and shells](docs/design/SOLID_MECHANICS.md), [peridynamics](docs/design/PERIDYNAMICS.md) |
-| Compare experimental results                     | [Impacts](docs/design/REFERENCE_IMPACT.md), [pendulums and stacks](docs/design/REFERENCE_MECHANISMS.md)  |
-| Record and inspect a run                         | [Replay and diagnostic drawing](docs/design/DIAGNOSTICS.md)                                              |
+| Task                                             | API and examples                                                                                                 |
+| ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| Move bodies, cast shapes and handle fast impacts | [Motion, CCD and contact callbacks](docs/design/MOTION.md)                                                       |
+| Build compounds, sensors and terrain             | [Collider geometry and groups](docs/design/COLLIDERS.md)                                                         |
+| Select a broadphase or query an AABB tree        | [Dynamic and captured trees](docs/design/QUERY_INDEX.md)                                                         |
+| Drive a mechanism                                | [Joints and solver settings](docs/design/CONSTRAINTS.md), [URDF robot import](docs/design/URDF.md)               |
+| Control a fixed or floating robot                | [Multibody dynamics, inverse kinematics and contact](docs/design/MULTIBODY.md)                                   |
+| Simulate a vehicle and take measurements         | [Vehicle dynamics](docs/design/VEHICLE.md), [instruments](docs/design/INSTRUMENTS.md)                            |
+| Simulate wheels and tracks on soil               | [Tires](docs/design/VEHICLE.md), [tracks](docs/design/TRACKS.md), [soil](docs/design/SOIL.md)                    |
+| Profile steps and run parallel islands           | [Workers and contact recycling](docs/design/PARALLEL.md)                                                         |
+| Analyze a structure or simulate particles        | [Dense and sparse finite elements, SPH and DEM](docs/design/CONTINUUM.md)                                        |
+| Model deformation and fracture                   | [Solids, frames and layered shells](docs/design/SOLID_MECHANICS.md), [peridynamics](docs/design/PERIDYNAMICS.md) |
+| Compare experimental results                     | [Impacts](docs/design/REFERENCE_IMPACT.md), [pendulums and stacks](docs/design/REFERENCE_MECHANISMS.md)          |
+| Record and inspect a run                         | [Replay and diagnostic drawing](docs/design/DIAGNOSTICS.md)                                                      |
 
 ```ts
 import { addBody, applyForce, createWorld, getPosition, step } from '@danielsimonjr/physjs';
@@ -52,7 +53,7 @@ for (let i = 0; i < 60; i++) advance(world, 1 / 120);
 console.log(uptMechanics(world, bodies.get('left')!));
 ```
 
-- [JSON and YAML scenarios](docs/design/SCENARIOS.md) compose reusable bodies and colliders into named instances with joints and [vehicle controllers](docs/design/VEHICLE_SCENARIOS.md).
+- [JSON and YAML scenarios](docs/design/SCENARIOS.md) compose reusable bodies and colliders into named instances with joints and [vehicle controllers with checkpoints](docs/design/VEHICLE_SCENARIOS.md).
 - [AssemblyScript integration](docs/design/WASM.md) preserves the TypeScript contact and joint solver.
 - [fourJS, WebGL, WebGPU and WebRTC](docs/design/SCIENTIFIC_ENGINE.md) consume poses without changing the world.
 - [UPT and Physlib](docs/design/TENSOR.md) expose classical observables and generate a conditional Lean theorem for a free particle.

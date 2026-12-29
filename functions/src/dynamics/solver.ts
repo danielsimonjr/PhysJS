@@ -36,6 +36,7 @@ import { locksAt } from '../world/mobility';
 import { requireSlot } from '../world/handles';
 import { readColumn } from '../world/storage';
 import { worldInverseInertia } from './sample';
+import { projectFrictionCone } from './friction-cone';
 
 /** One combine function per `CombineRule`. */
 export const COMBINERS: Readonly<Record<CombineRule, (a: number, b: number) => number>> =
@@ -87,6 +88,9 @@ interface PointRows {
   readonly tangents: [Row, Row];
   readonly friction: number;
   readonly contact: ContactManifold;
+  /** Optional second-stage separating speed, after compression and friction. */
+  rebound?: number;
+  cone?: ConeMetric;
   readonly resistance: { row: Row; scale: number }[];
 }
 
@@ -385,12 +389,18 @@ export function prepareConstraints(
       const damping = world.solver.options?.contactDamping ?? 0;
       const compliance =
         stiffness !== undefined && point.depth >= 0 ? 1 / (dt * (damping + dt * stiffness)) : 0;
+      let rebound: number | undefined;
       const normalTarget = (speed: number) => {
         if (stiffness !== undefined && point.depth >= 0)
           return (stiffness * point.depth) / (damping + dt * stiffness);
         if (point.depth < 0) return point.depth / dt;
         const bounce = speed < -restitutionThreshold ? -restitution * speed : 0;
-        return Math.max(bounce, (baumgarte / dt) * Math.max(point.depth - slop, 0));
+        const recovery = (baumgarte / dt) * Math.max(point.depth - slop, 0);
+        if (bounce > recovery && world.solver.options?.frictionModel === 'compression') {
+          rebound = bounce;
+          return recovery;
+        }
+        return Math.max(bounce, recovery);
       };
       const resistance: PointRows['resistance'] = [];
       const resist = (axis: number[], coefficient: number) => {
@@ -430,6 +440,14 @@ export function prepareConstraints(
         ],
         friction,
       };
+      if (rebound !== undefined) p.rebound = rebound;
+      if (
+        world.solver.options?.frictionModel === 'cone' &&
+        point.depth >= 0 &&
+        p.friction > 0 &&
+        p.normal.mass > 0
+      )
+        p.cone = coneMetric(p);
       if (warm !== undefined) {
         p.normal.impulse = warm.normal;
         // The least-aligned axis (and thus the tangent basis) can switch
@@ -504,14 +522,73 @@ export interface SolverBatch {
   readonly points: PointRows[];
 }
 
+interface ConeMetric {
+  tangentMass: number;
+  relaxation: number;
+}
+
+/** A single tangent scale leaves the Coulomb disk circular. Bound the largest
+ * eigenvalue of the scaled local response by its maximum absolute row sum. */
+function coneMetric(p: PointRows): ConeMetric {
+  const [x, y] = p.tangents,
+    n = p.normal;
+  const tangentMass = x.mass && y.mass ? Math.min(x.mass, y.mass) : x.mass || y.mass;
+  function crossTerm(r: Row, s: Row, m1: number, m2: number) {
+    const linear = (b: SolverBody) =>
+      b.inverseMass *
+      r.linear.reduce((sum, v, k) => sum + (b.locked?.[k] ? 0 : v * s.linear[k]!), 0);
+    const value =
+      linear(r.a) +
+      linear(r.b) +
+      dot(r.angularA, applyInverseInertia(r.a, s.angularA)) +
+      dot(r.angularB, applyInverseInertia(r.b, s.angularB));
+    return Math.abs(value) * Math.sqrt(m1) * Math.sqrt(m2);
+  }
+  const nx = crossTerm(n, x, n.mass, tangentMass),
+    ny = crossTerm(n, y, n.mass, tangentMass),
+    xy = crossTerm(x, y, tangentMass, tangentMass);
+  return { tangentMass, relaxation: 1 / (1 + Math.max(nx + ny, nx + xy, ny + xy)) };
+}
+
+/** Associated friction law. Project a simultaneous normal and tangential
+ * velocity update onto |jt| <= mu jn in the diagonal effective-mass metric. */
+function solveCone(p: PointRows, metric: ConeMetric) {
+  const { tangentMass, relaxation } = metric;
+  const n = p.normal,
+    [x, y] = p.tangents,
+    mu = p.friction;
+  const next = (row: Row, m: number) =>
+    row.mass === 0
+      ? 0
+      : row.impulse +
+        relaxation * m * (row.target - rowSpeed(row) - (row.softness ?? 0) * row.impulse);
+  const tx = next(x, tangentMass),
+    ty = next(y, tangentMass);
+  const { normal, shrink } = projectFrictionCone(
+    next(n, n.mass),
+    Math.hypot(tx, ty),
+    mu,
+    n.mass,
+    tangentMass
+  );
+  for (const [row, value] of [
+    [n, normal],
+    [x, tx * shrink],
+    [y, ty * shrink],
+  ] as const) {
+    applyImpulse(row, value - row.impulse);
+    row.impulse = value;
+  }
+}
+
 /** The same ordered projected Gauss-Seidel sweeps run in either execution mode. */
 export function solveRows({ iterations, joints, points }: SolverBatch) {
-  const project = (row: Row, lo: number, hi: number) => {
+  const project = (row: Row, lo: number, hi: number, target = row.target) => {
     const next = Math.min(
       hi,
       Math.max(
         lo,
-        row.impulse + row.mass * (row.target - rowSpeed(row) - (row.softness ?? 0) * row.impulse)
+        row.impulse + row.mass * (target - rowSpeed(row) - (row.softness ?? 0) * row.impulse)
       )
     );
     applyImpulse(row, next - row.impulse);
@@ -526,16 +603,19 @@ export function solveRows({ iterations, joints, points }: SolverBatch) {
       } else project(row, row.lower ?? -Infinity, row.upper ?? Infinity);
     }
     for (const p of points) {
-      project(p.normal, 0, Infinity);
-      const limit = p.friction * p.normal.impulse;
-      // Project the pair onto the Coulomb disk, including diagonal sliding.
-      for (const t of p.tangents) project(t, -Infinity, Infinity);
-      const norm = Math.hypot(p.tangents[0].impulse, p.tangents[1].impulse);
-      if (norm > limit) {
-        for (const t of p.tangents) {
-          const clipped = t.impulse * (limit / norm);
-          applyImpulse(t, clipped - t.impulse);
-          t.impulse = clipped;
+      if (p.cone) solveCone(p, p.cone);
+      else {
+        project(p.normal, 0, Infinity);
+        const limit = p.friction * p.normal.impulse;
+        // Project the pair onto the Coulomb disk, including diagonal sliding.
+        for (const t of p.tangents) project(t, -Infinity, Infinity);
+        const norm = Math.hypot(p.tangents[0].impulse, p.tangents[1].impulse);
+        if (norm > limit) {
+          for (const t of p.tangents) {
+            const clipped = t.impulse * (limit / norm);
+            applyImpulse(t, clipped - t.impulse);
+            t.impulse = clipped;
+          }
         }
       }
       for (const r of p.resistance) {
@@ -544,4 +624,14 @@ export function solveRows({ iterations, joints, points }: SolverBatch) {
       }
     }
   }
+  // Only contacts with a compressive impulse can return energy. Keep the
+  // friction and resistance budgets at their end-of-compression values.
+  const rebounds = points
+    .filter((p) => p.rebound !== undefined && p.normal.impulse > 0)
+    .map((p) => ({ normal: p.normal, compression: p.normal.impulse, speed: p.rebound! }));
+  // Neighbouring rebounds can increase this point's separation speed. Never
+  // retract the compression impulse that supported its tangential response.
+  if (rebounds.length)
+    for (let sweep = 0; sweep < iterations; sweep++)
+      for (const p of rebounds) project(p.normal, p.compression, Infinity, p.speed);
 }

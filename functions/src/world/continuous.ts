@@ -5,6 +5,7 @@ import {
   quaternionExp,
 } from '@danielsimonjr/mathts-functions';
 import { BODY_TYPES, COLLISION_DEFAULTS, type World } from '@danielsimonjr/physjs-core';
+import { createDynamicTree } from '../collision/dynamic-tree';
 import { groupsMatch, aabbOverlap } from '../collision/broadphase';
 import { bodyPose, colliderPose, type Pose } from '../collision/pose';
 import { colliderProxy } from '../collision/contacts';
@@ -77,10 +78,16 @@ function firstImpact(world: World, trial: World, seconds: number) {
         dynamic: BODY_TYPES[typeIndex[slot]!]!.dynamic,
       };
     });
+  // Rebuild from swept bounds, which include the full angular trajectory.
+  const tree = world.solver.options?.broadphase === 'tree' ? createDynamicTree() : undefined;
+  if (tree) proxies.forEach((p, i) => tree.upsert(i, p.box, p.c.collisionGroups?.membership));
   let fraction = 1;
   for (let i = 0; i < proxies.length; i++) {
     const a = proxies[i]!;
-    for (let j = i + 1; j < proxies.length; j++) {
+    const hits = tree?.query(a.box, a.c.collisionGroups?.filter);
+    for (let k = hits ? 0 : i + 1; k < (hits?.length ?? proxies.length); k++) {
+      const j = hits ? hits[k]! : k;
+      if (j <= i) continue;
       const b = proxies[j]!;
       if (
         a.c.body === b.c.body ||

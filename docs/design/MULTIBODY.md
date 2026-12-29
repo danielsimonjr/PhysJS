@@ -377,17 +377,62 @@ The 10 N drive and opposing stop reaction cancel over the last 0.01 s step. Both
 | `fixed` | Coincident anchors and locked relative rotation | None |
 | `revolute` | Coincident anchors and aligned hinge axes | Signed twist about A's local `axis`, default +Z, in radians |
 | `prismatic` | Locked relative rotation and zero transverse separation | Projection of B's anchor minus A's onto A's local `axis`, default +X, in metres |
-| `rope` | Separation at most `length` metres. Slack permits free motion. | Anchor separation in metres |
+| `rope` | Tension above `length` or `maxLength`. Slack permits free motion. | Anchor separation in metres |
 
 The first four types capture B's orientation in A's principal frame at creation. Set `referenceRotation` to a quaternion `[w, x, y, z]` to specify a different rest orientation or reproduce the original zero angle when rebuilding handles. Set `anchorA` and `anchorB` explicitly for offset attachments. A fixed joint with zero offsets joins the centres of mass.
 
 Revolute and prismatic joints accept `limits: [lower, upper]` and a scalar `drive` with `target`, optional `speed`, `stiffness`, `damping` and `maxEffort`. Equal limits hold one coordinate. The drive uses the same implicit PD law as a local joint. Call `setMultibodySceneJointDrive(joint, drive)` between steps to replace it or omit the second argument to disable it. A hinge without limits takes the shortest angular path. Hinge limits must lie strictly inside (−π, π). Twist uses a principal angle and cannot count turns. At exact axis reversal the twist is undefined and the solver assigns the rotation to swing.
 
-The solver predicts a stop crossing using the current velocity Jacobian, then corrects existing excess travel by the configured `stabilization` fraction per step. A rope pulls only. Its force acts along the current separation, falling back to the relative velocity direction or A's +X at coincident anchors. The controls and local limits share one bounded solve during each contact trial. A contact can make a slack connector taut or release an existing stop. Large transverse movements and rotating axes can cause residual drift because the rows are linearized once per step. Reduce the step size for rapid motion. These joints provide ideal stops without restitution, cable elasticity or pulley routing.
+The solver predicts a stop crossing using the current velocity Jacobian, then corrects existing excess travel by the configured `stabilization` fraction per step. A rope pulls only. Its force acts along the current separation, falling back to the relative velocity direction or A's +X at coincident anchors. The controls and local limits share one bounded solve during each contact trial. A contact can make a slack connector taut or release an existing stop. Large transverse movements and rotating axes can cause residual drift because the rows are linearized once per step. Reduce the step size for rapid motion. Hard stops omit restitution. The rope is a straight two-anchor segment without mass, sag or wrapping.
 
 `multibodySceneJointState` reports `coordinate` and its signed derivative `rate` where available. For a slider, `error` and `speed` describe transverse displacement and velocity in the rotating rail frame. For a rope, they give excess length and signed radial speed. For an angular lock both linear residuals are zero. The fields `angularError` and `angularSpeed` measure the constrained rotation and angular speed. The signed `limitError` is positive above the upper stop and negative below the lower one.
 
 `impulse` and `force` include both motor and limit contributions. The world-space `angularImpulse` and mean `torque` on B exclude the moment of the anchor force. A receives the opposite couple. The slider applies both forces at B's anchor to account for the rotating rail's moment arm. The signed `limitImpulse` is negative at an upper stop or under rope tension. The signed `driveEffort` is the mean motor torque in N m or force in N.
+
+#### Elastic ropes
+
+A `rope` accepts either `length` or `maxLength`. Supply a positive `stiffness` in N/m to allow stretch and optional nonnegative `damping` in N s/m. An elastic rope may have zero rest length. A hard rope requires positive length. Damping requires stiffness.
+
+```ts
+const cable = createMultibodySceneJoint(a, b, {
+  id: 'cable',
+  type: 'rope',
+  linkA: 'base',
+  linkB: 'base',
+  maxLength: 1,
+  stiffness: 100,
+  damping: 3,
+});
+stepMultibodyScenes([a, b], 0.01, { joints: [cable] });
+const tension = -multibodySceneJointState(cable).limitImpulse / 0.01; // N
+```
+
+The implicit [tension law](TRANSMISSIONS.md#tension-only-compliance) replaces position stabilization for an elastic rope. The damper acts on changes in positive extension. Rapid shortening can release the rope even when stretched. At 0.8 m separation with a fixed support, a 2 kg mass moving outwards at 3 m/s takes up 0.2 m of slack during a 0.1 s step. The settings above give a mean tension of 13 / 1.65 ≈ 7.879 N. The signed `limitImpulse` is about −0.788 N s. Rope tension contributes no `driveEffort`.
+
+#### Belts and gears
+
+The [three-shaft example](../../examples/articulation-transmission.json) connects three independently mounted rotors. Use the imports from [Joints between mechanisms](#joints-between-mechanisms).
+
+```ts
+const input = JSON.parse(readFileSync('examples/articulation-transmission.json', 'utf8'));
+const world = createWorld(input.world);
+const a = createMultibodyScene(world, createMultibody(input.a), new Map());
+const b = createMultibodyScene(world, createMultibody(input.b), new Map());
+const c = createMultibodyScene(world, createMultibody(input.c), new Map());
+const belt = createMultibodySceneJoint(a, b, input.belt);
+const gear = createMultibodySceneJoint(b, c, input.gear);
+stepMultibodyScenes([a, b, c], input.dt, { joints: [belt, gear] });
+console.log(a.multibody.velocity[0], b.multibody.velocity[0], c.multibody.velocity[0]);
+console.log(multibodySceneJointState(gear).transmission?.slip);
+```
+
+A `pulley` uses the exterior tangent of two pitch circles with positive `radiusA` and `radiusB` in metres. A `gear` uses the positive pitch-radius `ratio` of A to B. With fixed shaft centres, the example's belt halves the angular speed and its gear doubles and reverses it. The effective inertia at the input is 3 + 1 × 0.5² + 2 × 1² = 5.25 kg m². Conservation of generalized momentum during synchronization gives speeds of 20/7, 10/7 and −20/7 rad/s.
+
+Give `anchorA` and `anchorB` as local offsets of the shaft centres from the link COMs. The initial common `axis` uses world coordinates and defaults to +Z. Omit it in 2D. Each shaft then follows its own link frame. The ideal line-speed constraint uses both translation and rotation at the pitch points and participates in every drive, stop and contact trial. It uses no position stabilization, tooth phase, backlash, belt elasticity or slip limit.
+
+Read `pointA` and `pointB` for the current shaft centres. The nested `transmission` field gives world pitch points, tangent `direction`, `speedA`, `speedB` and signed `slip` in m/s. The top-level `speed` equals slip while engaged. Initial invalid geometry is rejected. Losing [shaft alignment or tangency](TRANSMISSIONS.md#geometry-and-forces) disengages the constraint and leaves `transmission` undefined until the geometry recovers. Disengaged steps apply no impulse. Reaction `force` acts on B along the line and `torque` includes its moment about B's shaft centre at solve time. With free centres the tangent can change after integration, so the measured slip can differ from the residual solved at the start of the step.
+
+The [reduced-coordinate tests](../../functions/tests/multibody-transmissions.test.ts) reuse the [independent Chrono measurements](TRANSMISSIONS.md#chrono-measurements) for both 2D and 3D. At ratios 0.5, 1 and 2 the mounted speeds at frame 60 and the free-shaft velocities at first response agree within 5 × 10⁻⁹ in SI units. The samples use Chrono's second frame for free shafts and PhysJS's first. The taut rope trajectory at 960 Hz agrees within 0.25 mm and 0.004 m/s at 0.1 s. Other checks include a remote stop and the change in effective contact inertia through a gear and an elastic rope.
 
 #### Moving rail check
 

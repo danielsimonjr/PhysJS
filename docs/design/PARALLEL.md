@@ -48,6 +48,22 @@ A `profile` callback is also available on `step` and `createWasmStepper()`. It r
 
 Set `solver: { recycleContacts: true }` when creating a world to cache contact geometry between steps. A pair can reuse its manifold when the body poses and contact margin match exactly. Disabled or removed pairs drop out in the broadphase. The solver still checks filters, sensors and materials each step. The cache participates in replay. This setting increases snapshot size and is independent of impulse warm starting. `recycledManifolds` measures the number reused. Calls to `findContacts` always compute fresh geometry.
 
+### Moving contacts
+
+For small movements, set `solver: { contactRecycleDistance: 0.0035 }` at creation or call `setContactRecycleDistance(world, 0.0035)`. The unit is metres. A positive distance enables reuse unless `recycleContacts: false` is explicit at creation. Calling the setter with zero disables recycling and clears the cache. The constructor still supports exact-pose reuse with `recycleContacts: true` and no distance. `getContactRecycleDistance` returns the effective moving-pair threshold.
+
+Use `setBodyContactRecycling(world, body, false)` to force a fresh test for a character or fast-moving part. This evicts existing entries immediately. `isBodyContactRecyclingEnabled(world, body)` reports the body flag independent of the global switch. The flag survives snapshots and is removed with the body.
+
+The solver reconstructs the two surface points from their midpoint and signed depth. It moves each with its own body and projects their separation onto the average of the transported normals. The bound applies to both body origins in relative coordinates and to every pair of contact witnesses, measured from the last fresh test. Common translation or rotation does not consume that distance. The solver retests a pair if the relative rotation exceeds 0.05 radians, a point leaves the contact margin or tangential slip is comparable to the absolute depth. Moving sensors and one-sided chain contacts always use fresh geometry. Transport approximates curved surfaces and changing features. Keep the distance small relative to the smallest shape feature.
+
+### Box2D and Box3D comparison
+
+The comparison uses the recycling controls in [Box2D 3.2.0](https://github.com/erincatto/box2d/blob/v3.2.0/src/physics_world.c) and [Box3D 0.1.0](https://github.com/erincatto/box3d/blob/v0.1.0/src/physics_world.c). Both native libraries returned a default of about 0.05 m. PhysJS leaves recycling off by default. Box body flags affect new contacts, whereas PhysJS applies changes to existing pairs too. The numerical acceptance rules differ. PhysJS only caches positive narrowphase results, including contacts within the speculative margin.
+
+To reproduce [the measurements](../../functions/tests/fixtures/recycling.json), use two dynamic circles or spheres of radius 0.5 m and unit density with centres at x = 0 and 1 m. Set gravity and friction to zero, disable sleep and move only the second body at 0.144 m/s along +X. Step 12 times at 120 Hz with one substep. Record the X separation and `World_GetCounters().recycledContactCount` after every step. Start fresh worlds with the recycling threshold at zero, at 0.0035 m, and at 0.0035 m with recycling disabled on the second body before stepping.
+
+At 0.0035 m both references fully refreshed the pair on steps 1, 4, 7 and 10, recycling it on the other eight steps. Both control runs recycled zero contacts. The [regression tests](../../functions/tests/reference-recycling.test.ts) compare the TypeScript and WASM counts to both captures and check X separation within 0.5 µm. They also check the analytical depths, contact begin and end events, common rotation, grazing slip, body removal and restart.
+
 ## Choosing a threshold
 
 Run `node examples/benchmark-islands.mjs` on the target machine. Append `--collisions` to also dispatch narrowphase jobs. The [benchmark](../../examples/benchmark-islands.mjs) uses 12 solver iterations, checks serial and two-worker checksums on every step, discards three warmup steps and reports means over ten steps. These measurements are one Linux x86-64 run on Node 24.22.3 with a four-CPU quota. They describe this run only.

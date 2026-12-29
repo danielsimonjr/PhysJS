@@ -13,6 +13,7 @@ import {
 import { readValue, rejectUnknownKeys, requireRecord } from '../world/validate';
 import { requireSlot } from '../world/handles';
 import { isPlanar } from '../world/planar';
+import { transport, getContactRecycleDistance } from './recycle';
 import { acceptChainContact } from './chain';
 import { sweepAndPrune, treePairs } from './broadphase';
 import { manifoldPoints, proximity } from './narrowphase';
@@ -134,7 +135,11 @@ export function planContacts(
       : sweepAndPrune(world, margin, initiators);
   const planar = isPlanar(world);
   const pending: ContactPair[] = [];
-  const hits = new Map<number, CachedManifold>();
+  const hits = new Map<number, { original: CachedManifold; current: ContactManifold }>();
+  const limit = getContactRecycleDistance(world);
+  const excluded = world.solver.freshContacts;
+  const eligible = (a: ColliderHandle, b: ColliderHandle) =>
+    !excluded || (!excluded.has(byHandle.get(a)!.body) && !excluded.has(byHandle.get(b)!.body));
   const inputs = new Map<ColliderHandle, ContactShape>();
   function input(handle: ColliderHandle) {
     let shape = inputs.get(handle);
@@ -148,14 +153,22 @@ export function planContacts(
   for (let index = 0; index < candidates.length; index++) {
     const [ha, hb] = candidates[index]!;
     const old = recycle && world.solver.manifolds?.get(ha + ':' + hb);
-    if (
-      old &&
-      old.margin === margin &&
-      unchanged(old.poseA, transform(world, byHandle.get(ha)!)) &&
-      unchanged(old.poseB, transform(world, byHandle.get(hb)!))
-    ) {
-      hits.set(index, old);
-    } else pending.push([input(ha), input(hb)]);
+    if (old && old.margin === margin && eligible(ha, hb)) {
+      const a = byHandle.get(ha)!,
+        b = byHandle.get(hb)!;
+      const nowA = transform(world, a),
+        nowB = transform(world, b);
+      let current: ContactManifold | undefined;
+      if (unchanged(old.poseA, nowA) && unchanged(old.poseB, nowB))
+        current = structuredClone(old.manifold);
+      else if (limit > 0 && !a.sensor && !b.sensor && !a.oneSided && !b.oneSided)
+        current = transport(old, nowA, nowB, limit);
+      if (current) {
+        hits.set(index, { original: old, current });
+        continue;
+      }
+    }
+    pending.push([input(ha), input(hb)]);
   }
   return { pending, margin, planar, finish };
 
@@ -166,7 +179,7 @@ export function planContacts(
     for (let index = 0; index < candidates.length; index++) {
       const old = hits.get(index);
       const manifold = old
-        ? structuredClone(old.manifold)
+        ? old.current
         : results
           ? results[slot++]
           : testContact(pending[slot++]!, margin, planar);
@@ -174,9 +187,10 @@ export function planContacts(
       manifolds.push(manifold);
       if (next) {
         const [ha, hb] = candidates[index]!;
+        if (!eligible(ha, hb)) continue;
         next.set(
           ha + ':' + hb,
-          old ?? {
+          old?.original ?? {
             manifold: structuredClone(manifold),
             poseA: transform(world, byHandle.get(ha)!),
             poseB: transform(world, byHandle.get(hb)!),

@@ -111,7 +111,7 @@ export function beginDetection(
   const plan = planContacts(
     world,
     settings?.contactMargin ?? SOLVER_DEFAULTS.contactMargin,
-    settings?.recycleContacts ?? false,
+    settings?.recycleContacts ?? (settings?.contactRecycleDistance ?? 0) > 0,
     initiators
   );
   return { start, plan };

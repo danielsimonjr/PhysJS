@@ -1,3 +1,4 @@
+import { COLLISION_DEFAULTS } from '@danielsimonjr/physjs-core';
 import type {
   World,
   ShapeDescriptor,
@@ -8,11 +9,22 @@ import type {
 import { readWorldVector } from '../world/planar';
 import { shapeCast, raycast, type CastOptions, type ShapeHit } from '../collision/queries';
 import { add, dot, sub, scale, unit, length, cross } from '../collision/vector';
-import { applyForceAtPoint, velocityAtPoint } from './actions';
+import { applyForceAtPoint, applyImpulse, velocityAtPoint } from './actions';
 import { bodyPose, directionToWorld, pointToWorld } from '../collision/pose';
 import { getBodyType } from '../world/bodies';
+import { requireSlot } from '../world/handles';
+import { worldInverseInertia } from './sample';
 
-export interface CharacterOptions extends CastOptions {
+export interface CharacterAutostep {
+  /** Maximum rise and minimum unobstructed tread depth, in metres. */
+  readonly maxHeight: number;
+  readonly minWidth: number;
+  /** Permit a movable obstacle to serve as a stair. Defaults to false. */
+  readonly includeDynamicBodies?: boolean;
+}
+
+export interface CharacterOptions extends Omit<CastOptions, 'pivot' | 'angularDisplacement'> {
+  readonly autostep?: CharacterAutostep;
   readonly maxSlides?: number;
   /** Steepest walkable slope from horizontal, radians. */
   readonly maxSlope?: number;
@@ -39,6 +51,14 @@ export function moveCharacter(
   const start = readWorldVector(world, 'position', position);
   let delta = readWorldVector(world, 'displacement', displacement);
   const up = options.up ? unit(readWorldVector(world, 'up', options.up)) : [0, 1, 0];
+  const stairs = options.autostep;
+  if (
+    stairs &&
+    (![stairs.maxHeight, stairs.minWidth].every((x) => x > 0 && Number.isFinite(x)) ||
+      (stairs.includeDynamicBodies !== undefined &&
+        typeof stairs.includeDynamicBodies !== 'boolean'))
+  )
+    throw new RangeError('invalid autostep options');
   const limit = options.maxSlides ?? 5,
     slope = options.maxSlope ?? Math.PI / 4,
     snap = options.snapToGround ?? 0;
@@ -58,8 +78,66 @@ export function moveCharacter(
     grounded = false;
   const jumping = dot(delta, up) > 0;
   const walkable = Math.cos(slope);
+  const probe = (origin: number[], direction: number[]) =>
+    shapeCast(world, shape, trim(origin), trim(direction), cast);
+
+  function climb(hit: ShapeHit, rest: number[], vertical: number[]) {
+    if (
+      !stairs ||
+      jumping ||
+      (!stairs.includeDynamicBodies && getBodyType(world, hit.body) === 'dynamic')
+    )
+      return;
+    const across = sub(rest, scale(vertical, dot(rest, vertical)));
+    const heading = unit(across, 1e-9);
+    if (!heading || dot(heading, hit.normal) >= 0) return;
+    const floor = probe(p, scale(vertical, -1e-6));
+    if (!floor || dot(floor.normal, vertical) < walkable) return;
+    // A sweep exactly tangent to the highest permitted tread must clear
+    // the same numerical tolerance used to identify contact.
+    const clearance = stairs.maxHeight + 4 * COLLISION_DEFAULTS.tolerance;
+    const lift = scale(vertical, clearance);
+    if (probe(p, lift)) return;
+    // Check clearance and support at the requested tread depth, measured
+    // from the obstacle's face rather than from the character's centre.
+    const front = Math.max(0, dot(sub(hit.point, p), heading));
+    const width = front + stairs.minWidth;
+    const raised = add(p, lift);
+    const test = scale(heading, width);
+    if (probe(raised, test)) return;
+    const landing = probe(add(raised, test), scale(lift, -1));
+    if (
+      !landing ||
+      dot(landing.normal, vertical) < walkable ||
+      (!stairs.includeDynamicBodies && getBodyType(world, landing.body) === 'dynamic')
+    )
+      return;
+    const rise = clearance - landing.distance;
+    if (rise <= 1e-8) return;
+    // A broad character can bridge a narrow ledge during a downward sweep.
+    // Require support under the far end of the tread as well.
+    const foot = add(hit.point, scale(heading, stairs.minWidth));
+    const surface = raycast(
+      world,
+      trim(add(foot, lift)),
+      trim(scale(vertical, -1)),
+      stairs.maxHeight * 2 + cast.skin,
+      cast
+    );
+    if (
+      !surface ||
+      dot(surface.normal, vertical) < walkable ||
+      Math.abs(dot(sub(surface.point, landing.point), vertical)) > cast.skin + 1e-6
+    )
+      return;
+    const forward = scale(heading, Math.min(length(across), width));
+    const lifted = add(p, scale(vertical, rise));
+    const obstruction = probe(add(raised, forward), scale(vertical, -landing.distance));
+    if (obstruction && obstruction.distance < landing.distance - 1e-8) return;
+    return { position: add(lifted, forward), remaining: sub(rest, forward) };
+  }
   for (let i = 0; i < limit; i++) {
-    const hit = shapeCast(world, shape, trim(p), trim(delta), cast);
+    const hit = probe(p, delta);
     if (!hit) {
       p = add(p, delta);
       break;
@@ -69,6 +147,14 @@ export function moveCharacter(
     const alignment = dot(up, hit.normal);
     if (alignment >= walkable) grounded = true;
     const rest = scale(delta, 1 - hit.fraction);
+    if (stairs && alignment >= -1e-6 && alignment < 1 - COLLISION_DEFAULTS.tolerance) {
+      const stepUp = climb(hit, rest, up);
+      if (stepUp) {
+        p = stepUp.position;
+        delta = stepUp.remaining;
+        continue;
+      }
+    }
     delta = sub(rest, scale(hit.normal, Math.min(0, dot(rest, hit.normal))));
     // Steep faces must not turn a horizontal push into uphill motion.
     if (alignment > 0 && alignment < walkable && !jumping && dot(delta, up) > 0) {
@@ -79,7 +165,7 @@ export function moveCharacter(
   }
   if (!jumping) {
     const down = scale(up, -Math.max(snap, 1e-7));
-    const hit = shapeCast(world, shape, trim(p), trim(down), cast);
+    const hit = probe(p, down);
     grounded = !!hit && dot(up, hit.normal) >= walkable;
     if (hit && grounded && snap > 0 && hit.distance <= snap) {
       p = add(p, scale(down, hit.fraction));
@@ -87,6 +173,53 @@ export function moveCharacter(
     }
   }
   return { position: trim(p), translation: trim(sub(p, start)), grounded, hits };
+}
+
+/**
+ * Apply frictionless, inelastic impulses to the dynamic bodies hit by a
+ * character proposal. Returns the character velocity after equal recoil.
+ * Supply the attempted velocity (m/s), before sliding, and finite mass (kg).
+ */
+export function solveCharacterCollisionImpulses(
+  world: World,
+  move: CharacterMove,
+  velocity: NumericInput,
+  mass: number
+): number[] {
+  if (!(mass > 0 && Number.isFinite(mass))) throw new RangeError('invalid character mass');
+  let v = readWorldVector(world, 'velocity', velocity);
+  for (const hit of move.hits) {
+    const c = world.colliders.byHandle.get(hit.collider);
+    if (
+      !c ||
+      c.body !== hit.body ||
+      c.sensor ||
+      c.enabled === false ||
+      getBodyType(world, c.body) !== 'dynamic'
+    )
+      continue;
+    const n = hit.normal;
+    const point = hit.point.slice(0, world.dims);
+    const other = readWorldVector(world, 'velocity', velocityAtPoint(world, c.body, point));
+    const closing = dot(sub(other, v), n);
+    if (closing <= 0) continue;
+    const slot = requireSlot(world.bodies, c.body);
+    const { inverseMass, inverseInertia } = world.bodies.fields;
+    const lock = world.locks?.get(c.body);
+    const free = n.map((x, i) => (lock?.translation[i] ? 0 : x));
+    const pose = bodyPose(world, c.body);
+    const rCrossN = cross(sub(hit.point, pose.position), n);
+    const principal = Array.from(inverseInertia.subarray(3 * slot, 3 * slot + 3));
+    const spin = lock?.rotation
+      ? 0
+      : dot(rCrossN, worldInverseInertia(pose.rotation, principal, rCrossN));
+    const response = dot(free, free) * inverseMass[slot]! + spin;
+    if (response <= 0) continue;
+    const impulse = scale(n, closing / (1 / mass + response));
+    applyImpulse(world, c.body, scale(impulse, -1).slice(0, world.dims), point);
+    v = add(v, scale(impulse, 1 / mass));
+  }
+  return v.slice(0, world.dims);
 }
 
 export interface RayWheel {

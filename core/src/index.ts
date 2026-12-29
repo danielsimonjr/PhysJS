@@ -42,7 +42,7 @@ export type {
   JointTypeRecord,
   LinearMode,
 } from './catalog/joints';
-export { MATERIAL_FIELDS } from './catalog/materials';
+export { COMBINE_RULES, MATERIAL_FIELDS } from './catalog/materials';
 export type { CombineRule, MaterialFieldName, MaterialFieldRecord } from './catalog/materials';
 export { SHAPES } from './catalog/shapes';
 export type { ShapeParamRecord, ShapeRecord, ShapeType } from './catalog/shapes';
@@ -56,6 +56,7 @@ export type {
   ColliderHandle,
   ColliderRecord,
   InteractionGroups,
+  MaterialRules,
   ColliderStore,
 } from './types/collider';
 export type {

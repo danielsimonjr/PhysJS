@@ -1,9 +1,17 @@
 import { parseDocument, stringify } from 'yaml';
 import { fields } from './common';
+import { createSolid, type Solid, type SolidOptions } from './solid';
+import { createFrame, type Frame, type FrameOptions } from './frame';
 import { createStructure, type Structure, type StructureOptions } from './structure';
 import { createFluid, type Fluid, type FluidOptions } from './fluid';
 import { createGranular, type Granular, type GranularOptions } from './granular';
+import { createPeridynamics, type Peridynamics, type PeridynamicsOptions } from './peridynamics';
+import { createShell, type Shell, type ShellOptions } from './shell';
+export * from './shell';
 export * from './granular';
+export * from './peridynamics';
+export * from './solid';
+export * from './frame';
 export * from './structure';
 export {
   createFluid,
@@ -15,24 +23,31 @@ export {
 } from './fluid';
 export { coupleFluid } from './coupling';
 
+export type Continuum = Structure | Solid | Frame | Fluid | Granular | Peridynamics | Shell;
+
 export type ContinuumScenario =
+  | { readonly version: 1; readonly type: 'shell'; readonly options: ShellOptions }
+  | { readonly version: 1; readonly type: 'peridynamics'; readonly options: PeridynamicsOptions }
+  | { readonly version: 1; readonly type: 'frame'; readonly options: FrameOptions }
+  | { readonly version: 1; readonly type: 'solid'; readonly options: SolidOptions }
   | { readonly version: 1; readonly type: 'structure'; readonly options: StructureOptions }
   | { readonly version: 1; readonly type: 'granular'; readonly options: GranularOptions }
   | { readonly version: 1; readonly type: 'fluid'; readonly options: FluidOptions };
 
-export function createContinuum(scenario: ContinuumScenario): Structure | Fluid | Granular {
+export function createContinuum(scenario: ContinuumScenario): Continuum {
   fields('continuum', scenario, ['version', 'type', 'options']);
   if (scenario.version !== 1) throw new RangeError('Expected continuum version 1');
+  if (scenario.type === 'peridynamics') return createPeridynamics(scenario.options);
+  if (scenario.type === 'shell') return createShell(scenario.options);
+  if (scenario.type === 'frame') return createFrame(scenario.options);
   if (scenario.type === 'structure') return createStructure(scenario.options);
+  if (scenario.type === 'solid') return createSolid(scenario.options);
   if (scenario.type === 'fluid') return createFluid(scenario.options);
   if (scenario.type === 'granular') return createGranular(scenario.options);
-  throw new RangeError('Expected structure, fluid or granular');
+  throw new RangeError('Expected structure, frame, shell, solid, peridynamics, fluid or granular');
 }
 
-export function loadContinuum(
-  text: string,
-  format: 'json' | 'yaml' = 'json'
-): Structure | Fluid | Granular {
+export function loadContinuum(text: string, format: 'json' | 'yaml' = 'json'): Continuum {
   if (format === 'json') return createContinuum(JSON.parse(text) as ContinuumScenario);
   if (format !== 'yaml') throw new RangeError('Expected json or yaml');
   const doc = parseDocument(text, { schema: 'core', resolveKnownTags: false });

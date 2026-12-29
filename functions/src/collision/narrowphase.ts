@@ -1,12 +1,13 @@
 /**
  * Narrowphase: the separation of two proxies and their contact manifold. The
- * algorithm comes from the cores' `COLLISION_CORES` rows: two analytic cores
+ * planar path merges convex edge lists. In 3D two analytic cores
  * use MathTS `segmentSegmentClosest`, anything else GJK and, on overlap, EPA.
  * The radii are added afterwards, so every shape is a core swept by a radius.
  */
 
 import { segmentSegmentClosest } from '@danielsimonjr/mathts-functions';
 import { COLLISION_DEFAULTS, type ContactPoint } from '@danielsimonjr/physjs-core';
+import { planarCores, planarFeature } from './planar';
 import { epa, gjk } from './gjk';
 import { isAnalytic, type Proxy } from './proxy';
 import { AXES, add, cross, dot, length, neg, scale, sub, unit, type Vec } from './vector';
@@ -59,7 +60,12 @@ function supportCores(A: Proxy, B: Proxy) {
 
 /** Separation, normal and surface points of two proxies. */
 export function proximity(A: Proxy, B: Proxy): Proximity {
-  const cores = isAnalytic(A.core) && isAnalytic(B.core) ? analyticCores(A, B) : supportCores(A, B);
+  const cores =
+    A.planar && B.planar
+      ? planarCores(A.planar, B.planar)
+      : isAnalytic(A.core) && isAnalytic(B.core)
+        ? analyticCores(A, B)
+        : supportCores(A, B);
   const { normal } = cores;
   return {
     separation: cores.gap - A.radius - B.radius,
@@ -150,9 +156,20 @@ export function manifoldPoints(
   margin: number
 ): ContactPoint[] {
   const { normal } = near;
-  const featureA = A.feature(normal);
-  const featureB = B.feature(neg(normal));
-  const referenceIsA = featureA.length >= featureB.length;
+  const edgeA = A.planar && B.planar && planarFeature(A.planar, normal);
+  const edgeB = A.planar && B.planar && planarFeature(B.planar, neg(normal));
+  // Rounded corners meet at a unique witness unless an edge is normal
+  // to the separating direction. Avoid clipping against a slanted edge.
+  if (
+    edgeA &&
+    edgeB &&
+    Math.max(edgeA.alignment, edgeB.alignment) < 1 - COLLISION_DEFAULTS.tolerance
+  )
+    return [toPoint(scale(add(near.pointA, near.pointB), 0.5), -near.separation)];
+  const featureA = edgeA?.points ?? A.feature(normal);
+  const featureB = edgeB?.points ?? B.feature(neg(normal));
+  const referenceIsA =
+    edgeA && edgeB ? edgeA.alignment >= edgeB.alignment : featureA.length >= featureB.length;
   const [ref, inc] = referenceIsA ? [featureA, featureB] : [featureB, featureA];
   const [refProxy, incProxy] = referenceIsA ? [A, B] : [B, A];
   const toward = referenceIsA ? normal : neg(normal);

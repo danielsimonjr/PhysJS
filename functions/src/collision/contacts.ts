@@ -9,6 +9,7 @@ import {
 } from '@danielsimonjr/physjs-core';
 import { readValue, rejectUnknownKeys, requireRecord } from '../world/validate';
 import { isPlanar } from '../world/planar';
+import { acceptChainContact } from './chain';
 import { sweepAndPrune } from './broadphase';
 import { manifoldPoints, proximity } from './narrowphase';
 import { colliderPose } from './pose';
@@ -64,16 +65,21 @@ export function findContacts(world: World, options?: ContactOptions): ContactMan
     const A = colliderProxy(world, a);
     const B = colliderProxy(world, b);
     const near = proximity(A, B);
-    if (near.separation > margin) continue;
+    if (
+      near.separation > margin ||
+      !acceptChainContact(a, A, near, true) ||
+      !acceptChainContact(b, B, near, false)
+    )
+      continue;
     const planar = isPlanar(world);
     const points = manifoldPoints(A, B, near, margin);
-    const [nx, ny, nz] = planar ? planarNormal(near.normal) : near.normal;
+    const [nx, ny, nz] = near.normal;
     manifolds.push({
       colliderA: ha,
       colliderB: hb,
       bodyA: a.body,
       bodyB: b.body,
-      normal: [nx!, ny!, nz!],
+      normal: [nx!, ny!, planar ? 0 : nz!],
       points: planar ? planarPoints(points) : points,
     });
   }
@@ -83,13 +89,7 @@ export function findContacts(world: World, options?: ContactOptions): ContactMan
 /** Points closer than this in the plane are one 2-D contact, metres. */
 const PLANAR_MERGE = 1e-6;
 
-/** A 2-D normal lies in the plane: drop z and renormalize (a prism cap never touches in 2-D). */
-function planarNormal(normal: readonly number[]): number[] {
-  const len = Math.hypot(normal[0]!, normal[1]!);
-  return len > 0 ? [normal[0]! / len, normal[1]! / len, 0] : [...normal];
-}
-
-/** Flattens prism contacts onto z = 0; each merged pair keeps its deepest point. */
+/** Merge coincident points when clipping yields a single endpoint. */
 function planarPoints(points: readonly ContactPoint[]): ContactPoint[] {
   const out: ContactPoint[] = [];
   for (const point of points) {

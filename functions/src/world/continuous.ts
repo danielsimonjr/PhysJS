@@ -1,10 +1,18 @@
-import { quaternionSlerp } from '@danielsimonjr/mathts-functions';
+import {
+  quaternionSlerp,
+  quaternionLog,
+  quaternionMultiply,
+  quaternionExp,
+} from '@danielsimonjr/mathts-functions';
 import { BODY_TYPES, COLLISION_DEFAULTS, type World } from '@danielsimonjr/physjs-core';
-import { groupsMatch, colliderAabb } from '../collision/broadphase';
-import { bodyPose, colliderPose } from '../collision/pose';
+import { groupsMatch, aabbOverlap } from '../collision/broadphase';
+import { bodyPose, colliderPose, type Pose } from '../collision/pose';
 import { colliderProxy } from '../collision/contacts';
-import { add, length, scale, sub } from '../collision/vector';
+import { add, length, scale, sub, neg } from '../collision/vector';
+import { acceptChainContact } from '../collision/chain';
 import { sweep } from '../collision/sweep';
+import { rigidMotion, motionBounds, rigidSweep } from '../collision/rigid-sweep';
+import { worldInverseInertia } from '../dynamics/sample';
 import { jointExcludes } from '../joints/joints';
 import { requireSlot } from './handles';
 import { step } from './step';
@@ -19,18 +27,56 @@ export interface ContinuousOptions {
   readonly advance?: typeof step;
 }
 
+/** Recover the actual integrated turn. End orientations alone lose whole turns. */
+function rotationStep(trial: World, slot: number, start: Pose, end: Pose, seconds: number) {
+  const type = BODY_TYPES[trial.bodies.typeIndex[slot]!]!;
+  if (type.name === 'kinematic-position') {
+    const q = quaternionMultiply([...end.rotation], [...start.inverse]);
+    return scale(quaternionLog(q[0]! < 0 ? neg(q) : q).slice(1), 2);
+  }
+  const fields = trial.bodies.fields;
+  if (!type.integrates || fields.asleep[slot]) return [0, 0, 0];
+  const triple = (field: Float64Array) => Array.from(field.subarray(3 * slot, 3 * slot + 3));
+  const w = triple(fields.angularVelocity);
+  if (trial.integrator === 'angular-momentum') {
+    const inertia = triple(fields.inertia);
+    if (inertia.every(Number.isFinite) && inertia.some((x) => x !== inertia[0])) {
+      // Recover the conserved momentum and the midpoint velocity used in turn().
+      const inverse = triple(fields.inverseInertia);
+      const L = worldInverseInertia(end.rotation, inertia, w);
+      const initial = worldInverseInertia(start.rotation, inverse, L);
+      const half = quaternionExp([0, ...scale(initial, seconds / 4)]);
+      const midpoint = quaternionMultiply(half, [...start.rotation]);
+      return scale(worldInverseInertia(midpoint, inverse, L), seconds);
+    }
+  }
+  return scale(w, seconds);
+}
+
 /** Sweep actual solved displacements, including any rebound or joint impulse. */
-function firstImpact(world: World, trial: World) {
+function firstImpact(world: World, trial: World, seconds: number) {
   const { typeIndex } = world.bodies;
   const proxies = [...world.colliders.byHandle.values()]
     .filter((c) => c.enabled !== false && !c.sensor)
-    .map((c) => ({
-      c,
-      move: sub(colliderPose(trial, c).position, colliderPose(world, c).position),
-      box: colliderAabb(world, c),
-      pose: colliderPose(world, c),
-      dynamic: BODY_TYPES[typeIndex[requireSlot(world.bodies, c.body)]!]!.dynamic,
-    }));
+    .map((c) => {
+      const slot = requireSlot(world.bodies, c.body);
+      const start = bodyPose(world, c.body),
+        end = bodyPose(trial, c.body);
+      const spin = rotationStep(trial, slot, start, end, seconds);
+      const motion = rigidMotion(
+        c.shape,
+        colliderPose(world, c),
+        sub(end.position, start.position),
+        spin,
+        start.position
+      );
+      return {
+        c,
+        motion,
+        box: motionBounds(motion),
+        dynamic: BODY_TYPES[typeIndex[slot]!]!.dynamic,
+      };
+    });
   let fraction = 1;
   for (let i = 0; i < proxies.length; i++) {
     const a = proxies[i]!;
@@ -43,29 +89,40 @@ function firstImpact(world: World, trial: World) {
         !groupsMatch(a.c.solverGroups, b.c.solverGroups)
       )
         continue;
-      const delta = sub(a.move, b.move);
+      if (!aabbOverlap(a.box, b.box) || jointExcludes(world, a.c.body, b.c.body)) continue;
+      const delta = sub(a.motion.move, b.motion.move);
+      const distance = length(delta);
+      const turning = a.motion.angle + b.motion.angle;
+      if (!turning && !distance) continue;
+      const hit = turning
+        ? rigidSweep(a.motion, b.motion, 0, fraction)
+        : sweep(a.c.shape, a.motion.pose, delta, colliderProxy(world, b.c), 0, fraction);
       if (
-        a.box.min.some(
-          (x, k) =>
-            x + Math.min(0, delta[k]!) > b.box.max[k]! ||
-            a.box.max[k]! + Math.max(0, delta[k]!) < b.box.min[k]!
-        )
+        !hit ||
+        !acceptChainContact(a.c, hit.proxyA, hit.near, true) ||
+        !acceptChainContact(b.c, hit.proxyB, hit.near, false)
       )
         continue;
-      if (jointExcludes(world, a.c.body, b.c.body)) continue;
-      const distance = length(delta);
-      if (distance === 0) continue;
-      const hit = sweep(a.c.shape, a.pose, delta, colliderProxy(world, b.c), 0, fraction);
-      if (hit && hit.fraction > 0) {
+      if (hit.fraction > 0) {
         // Cross the numerical tolerance so restitution sees a touching pair.
-        fraction = Math.min(fraction, hit.fraction + (2 * COLLISION_DEFAULTS.tolerance) / distance);
+        // Near a grazing impact the centres can move much faster than
+        // the gap closes. Use the witness velocity along the separating
+        // normal, retaining a finite bound at an exact tangency.
+        const travel =
+          distance + a.motion.angle * a.motion.radius + b.motion.angle * b.motion.radius;
+        const tolerance = COLLISION_DEFAULTS.tolerance;
+        const rate = Math.max(hit.closing, Math.sqrt(tolerance * travel));
+        fraction = Math.min(fraction, hit.fraction + (2 * tolerance) / rate);
+      } else if (turning > Math.PI / 2) {
+        // Revisit existing contacts before the bodies can turn a full revolution.
+        fraction = Math.min(fraction, Math.PI / (2 * turning));
       }
     }
   }
   return fraction;
 }
 
-/** Adaptive linear CCD with deterministic substeps. Each accepted substep counts in world.steps. */
+/** Adaptive translational and rotational CCD with deterministic substeps. Each accepted substep counts in world.steps. */
 export function stepContinuous(world: World, dt: number, options: ContinuousOptions = {}): number {
   const { advance = step, substeps = 1, maxSubsteps = substeps + 32 } = options;
   if (
@@ -119,7 +176,7 @@ export function stepContinuous(world: World, dt: number, options: ContinuousOpti
             const trial = structuredClone(world);
             interpolate(trial, slice);
             advance(trial, slice);
-            const fraction = firstImpact(world, trial);
+            const fraction = firstImpact(world, trial, slice);
             if (fraction >= 1 - 8 * Number.EPSILON) break;
             slice *= fraction;
           }

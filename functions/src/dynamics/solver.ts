@@ -15,8 +15,11 @@
  * kernels a solver wants are MathTS #375.
  */
 
+import { quaternionConjugate, quaternionRotate } from '@danielsimonjr/mathts-functions';
 import {
   BODY_FIELDS,
+  COMBINE_RULES,
+  type ColliderRecord,
   BODY_TYPES,
   MATERIAL_FIELDS,
   SOLVER_DEFAULTS,
@@ -28,6 +31,7 @@ import {
   type World,
 } from '@danielsimonjr/physjs-core';
 import { AXES, add, cross, dot, length, scale, sub, unit, type Vec } from '../collision/vector';
+import { colliderPose, directionToWorld } from '../collision/pose';
 import { locksAt } from '../world/mobility';
 import { requireSlot } from '../world/handles';
 import { readColumn } from '../world/storage';
@@ -36,7 +40,11 @@ import { worldInverseInertia } from './sample';
 /** One combine function per `CombineRule`. */
 export const COMBINERS: Readonly<Record<CombineRule, (a: number, b: number) => number>> =
   Object.freeze({
-    geometricMean: (a: number, b: number) => Math.sqrt(a * b),
+    geometricMean: (a: number, b: number) =>
+      Number.isFinite(a * b) ? Math.sqrt(a * b) : Math.sqrt(a) * Math.sqrt(b),
+    average: (a: number, b: number) => a / 2 + b / 2,
+    min: (a: number, b: number) => Math.min(a, b),
+    multiply: (a: number, b: number) => Math.min(Number.MAX_VALUE, a * b),
     max: (a: number, b: number) => Math.max(a, b),
   });
 
@@ -71,6 +79,7 @@ export interface Row {
 
 /** The rows of one contact point: normal, then two tangents. */
 interface PointRows {
+  readonly persisted: boolean;
   readonly position: readonly [number, number, number];
   readonly normal: Row;
   readonly tangents: [Row, Row];
@@ -193,6 +202,8 @@ export const pairKey = (m: { colliderA: number; colliderB: number }): string =>
 export type ContactMaterial = Partial<Record<MaterialFieldName, number>>;
 
 export interface SolvedContact {
+  /** Matched a persistent contact in the previous impulse cache. */
+  readonly persisted: boolean;
   readonly contact: ContactManifold;
   readonly position: readonly number[];
   readonly normalImpulse: number;
@@ -217,26 +228,44 @@ function material(
   overrides?: ContactMaterial
 ): number {
   const { byHandle } = world.colliders;
-  const rule = MATERIAL_FIELDS[name].combine;
+  const a = byHandle.get(m.colliderA)!;
+  const b = byHandle.get(m.colliderB)!;
+  const rank = (c: ColliderRecord) =>
+    c.combine?.[name] ? COMBINE_RULES.indexOf(c.combine[name]) : -1;
+  const rule = COMBINE_RULES[Math.max(rank(a), rank(b))] ?? MATERIAL_FIELDS[name].combine;
   const fallback = MATERIAL_FIELDS[name].initial;
-  return (
-    overrides?.[name] ??
-    COMBINERS[rule](
-      byHandle.get(m.colliderA)![name] ?? fallback,
-      byHandle.get(m.colliderB)![name] ?? fallback
-    )
-  );
+  return overrides?.[name] ?? COMBINERS[rule](a[name] ?? fallback, b[name] ?? fallback);
 }
 
-/** The cached impulses of the point nearest `position`, within the warm-start radius. */
-function cachedFor(previous: readonly CachedImpulse[] | undefined, position: Vec, radius: number) {
-  let best: CachedImpulse | undefined;
+/** The row speed is B minus A, so the prescribed surface motion enters as A minus B. */
+function conveyor(world: World, contact: ContactManifold) {
+  const a = world.colliders.byHandle.get(contact.colliderA)!;
+  const b = world.colliders.byHandle.get(contact.colliderB)!;
+  if (!a.surfaceVelocity && !b.surfaceVelocity) return undefined;
+  const velocity = (c: ColliderRecord) =>
+    c.surfaceVelocity ? directionToWorld(colliderPose(world, c), c.surfaceVelocity) : ZERO3();
+  return sub(velocity(a), velocity(b));
+}
+
+/** Contact points may translate together farther than the matching radius. */
+function anchor(body: SolverBody, position: Vec) {
+  return quaternionRotate(quaternionConjugate(body.rotation), sub(position, body.position));
+}
+
+/** An old contact can seed at most one new point, even on a narrow face. */
+function cachedFor(previous: CachedImpulse[], current: CachedImpulse, radius: number) {
+  let best = -1;
   let bestDistance = radius;
-  for (const c of previous ?? []) {
-    const d = length(sub(c.position, position));
-    if (d <= bestDistance) [best, bestDistance] = [c, d];
+  for (const [i, c] of previous.entries()) {
+    if (c.direction && dot(c.direction, current.direction!) <= 0) continue;
+    const d =
+      c.localA && c.localB
+        ? Math.max(length(sub(c.localA, current.localA!)), length(sub(c.localB, current.localB!)))
+        : length(sub(c.position, current.position));
+    if (d <= bestDistance) [best, bestDistance] = [i, d];
   }
-  return best;
+  if (best < 0) return;
+  return previous.splice(best, 1)[0];
 }
 
 /** Builds joint rows for one step; supplied by `joints/rows.ts`. */
@@ -282,7 +311,9 @@ export function solveConstraints(
     const spinning = material(world, m, 'spinningFriction', mix);
     const normal = [...m.normal];
     const [t1, t2] = tangents(normal);
-    const previous = world.solver.cache.get(pairKey(m));
+    const belt = conveyor(world, m);
+    const previous = warmStart ? [...(world.solver.cache.get(pairKey(m)) ?? [])] : [];
+    const entries: CachedImpulse[] = [];
     const rows = m.points.map((point): PointRows => {
       const stiffness = world.solver.options?.contactStiffness;
       const damping = world.solver.options?.contactDamping ?? 0;
@@ -308,34 +339,57 @@ export function solveConstraints(
         compliance > 0 && unilateral.mass > 0
           ? { ...unilateral, mass: 1 / (1 / unilateral.mass + compliance), softness: compliance }
           : unilateral;
+      let warm: CachedImpulse | undefined;
+      if (warmStart) {
+        const current: CachedImpulse = {
+          position: point.position,
+          localA: anchor(a, point.position),
+          localB: anchor(b, point.position),
+          direction: normal,
+          normal: 0,
+          tangent: [0, 0],
+        };
+        warm = cachedFor(previous, current, warmStartRadius);
+        entries.push(current);
+      }
       const p: PointRows = {
+        persisted: warm !== undefined,
         contact: m,
         resistance,
         position: point.position,
         normal: compliant,
         tangents: [
-          pointRow(a, b, t1, point.position, () => 0),
-          pointRow(a, b, t2, point.position, () => 0),
+          pointRow(a, b, t1, point.position, () => (belt ? dot(belt, t1) : 0)),
+          pointRow(a, b, t2, point.position, () => (belt ? dot(belt, t2) : 0)),
         ],
         friction,
       };
-      const warm = warmStart ? cachedFor(previous, point.position, warmStartRadius) : undefined;
       if (warm !== undefined) {
         p.normal.impulse = warm.normal;
-        p.tangents[0].impulse = warm.tangent[0];
-        p.tangents[1].impulse = warm.tangent[1];
+        // The least-aligned axis (and thus the tangent basis) can switch
+        // discontinuously even when the contact normal changes very little.
+        if (warm.direction && warm.direction.some((x, k) => x !== normal[k])) {
+          const [u, v] = tangents(warm.direction);
+          const tangent = add(scale(u, warm.tangent[0]), scale(v, warm.tangent[1]));
+          p.tangents[0].impulse = dot(tangent, t1);
+          p.tangents[1].impulse = dot(tangent, t2);
+        } else {
+          p.tangents[0].impulse = warm.tangent[0];
+          p.tangents[1].impulse = warm.tangent[1];
+        }
         for (const row of [p.normal, ...p.tangents]) applyImpulse(row, row.impulse);
       }
       return p;
     });
     points.push(...rows);
-    if (warmStart)
-      cache.set(
-        pairKey(m),
-        rows.map((p) => ({ position: p.position, normal: 0, tangent: [0, 0] }))
-      );
+    if (warmStart) cache.set(pairKey(m), entries);
   }
   const joints = jointRows(world, bodyOf, dt);
+  // A persistent joint row may carry an impulse from the previous step.
+  for (const row of joints.rows) {
+    if (warmStart) applyImpulse(row, row.impulse);
+    else row.impulse = 0;
+  }
   const project = (row: Row, lo: number, hi: number) => {
     const next = Math.min(
       hi,
@@ -371,10 +425,10 @@ export function solveConstraints(
   // Cache this step's impulses for the next step's warm start, pair by pair.
   let i = 0;
   for (const entries of cache.values()) {
-    entries.forEach((_, k) => {
+    entries.forEach((entry, k) => {
       const p = points[i++]!;
       entries[k] = {
-        position: p.position,
+        ...entry,
         normal: p.normal.impulse,
         tangent: [p.tangents[0].impulse, p.tangents[1].impulse],
       };
@@ -395,6 +449,7 @@ export function solveConstraints(
         ZERO3()
       );
       results.push({
+        persisted: p.persisted,
         contact: p.contact,
         position: p.position,
         normalImpulse: p.normal.impulse,

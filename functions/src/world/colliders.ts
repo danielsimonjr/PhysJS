@@ -24,6 +24,9 @@ import {
   BODY_FIELDS,
   BODY_TYPES,
   type InteractionGroups,
+  COMBINE_RULES,
+  type MaterialRules,
+  type NumericInput,
   MATERIAL_FIELDS,
   SHAPES,
   type MaterialFieldName,
@@ -34,6 +37,7 @@ import {
   type ShapeDescriptor,
   type World,
 } from '@danielsimonjr/physjs-core';
+import { chainSettings } from '../collision/chain';
 import { roundMass } from '../collision/round';
 import { validateShape } from '../collision/shapes';
 import { refreshDerived, writeMassProperties } from './bodies';
@@ -47,11 +51,16 @@ const MATERIAL_NAMES = Object.keys(MATERIAL_FIELDS) as MaterialFieldName[];
 const DESCRIPTOR_KEYS: ReadonlySet<string> = new Set([
   'shape',
   'density',
+  'surfaceVelocity',
+  'combine',
   'sensor',
   'enabled',
   'offset',
   'rotation',
   'contributesMass',
+  'oneSided',
+  'ghostBefore',
+  'ghostAfter',
   'collisionGroups',
   'solverGroups',
   ...MATERIAL_NAMES,
@@ -87,6 +96,18 @@ function groups(label: string, value: InteractionGroups): InteractionGroups {
       throw new RangeError(`${label} masks must be unsigned 32-bit integers`);
   }
   return { membership: value.membership, filter: value.filter };
+}
+
+function materialRules(rules: MaterialRules): MaterialRules {
+  requireRecord('combine', rules);
+  rejectUnknownKeys('combine', rules, new Set(MATERIAL_NAMES));
+  for (const rule of Object.values(rules))
+    if (!COMBINE_RULES.includes(rule)) throw new RangeError('invalid material combination rule');
+  return { ...rules };
+}
+
+function surfaceVelocity(world: World, velocity: NumericInput) {
+  return readWorldVector(world, 'surfaceVelocity', velocity) as [number, number, number];
 }
 
 function buildRecord(world: World, descriptor: ColliderDescriptor): Omit<ColliderRecord, 'body'> {
@@ -156,6 +177,11 @@ function buildRecord(world: World, descriptor: ColliderDescriptor): Omit<Collide
     mass: props.mass,
     inertia,
     ...materials,
+    ...(descriptor.combine !== undefined && { combine: materialRules(descriptor.combine) }),
+    ...(descriptor.surfaceVelocity !== undefined && {
+      surfaceVelocity: surfaceVelocity(world, descriptor.surfaceVelocity),
+    }),
+    ...chainSettings(descriptor),
     ...(offset && { offset }),
     ...(rotation && { rotation }),
     ...((tensor[3] !== 0 || tensor[6] !== 0 || tensor[7] !== 0) &&
@@ -420,6 +446,16 @@ export function requireWorldShape(world: World, shape: ShapeDescriptor): void {
 /** Rebuild the mass properties of a newly dynamic body. */
 export function recomputeMass(world: World, body: BodyHandle): void {
   aggregate(world, body, [], new Set())();
+}
+
+/** Replace per-coefficient mixing rules. An empty object restores catalog defaults. */
+export function setMaterialRules(world: World, handle: ColliderHandle, rules: MaterialRules) {
+  replace(world, handle, { combine: materialRules(rules) });
+}
+
+/** Drive tangential friction without moving the collider's geometry. */
+export function setSurfaceVelocity(world: World, handle: ColliderHandle, velocity: NumericInput) {
+  replace(world, handle, { surfaceVelocity: surfaceVelocity(world, velocity) });
 }
 
 /** Change a single collider's material without recreating its handle. */

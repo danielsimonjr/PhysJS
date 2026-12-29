@@ -1,0 +1,34 @@
+export {
+  createMultibody,
+  setMultibodyDrive,
+  type Multibody,
+  type MultibodyBase,
+  type MultibodyLink,
+  type MultibodyDescriptor,
+  type MultibodyDrive,
+  type MultibodyNode,
+} from './model';
+export {
+  forwardKinematics,
+  forwardDynamics,
+  inverseDynamics,
+  multibodyMassMatrix,
+  multibodyEnergy,
+  multibodyJacobian,
+  multibodyGeneralizedForce,
+  applyMultibodyImpulse,
+  type MultibodyFrame,
+} from './dynamics';
+export { stepMultibody } from './step';
+export {
+  multibodyFromUrdf,
+  createUrdfMultibodyScene,
+  setMultibodyTargets,
+  multibodyContactFeedback,
+} from './integration';
+export {
+  inverseKinematics,
+  type MultibodyTarget,
+  type InverseKinematicsOptions,
+  type InverseKinematicsResult,
+} from './ik';

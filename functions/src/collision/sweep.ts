@@ -20,7 +20,7 @@ export function sweep(
     const near = proximity(probe, target);
     const closing = dot(v, near.normal);
     const gap = near.separation - skin;
-    if (gap <= tolerance) return { fraction, closing, near };
+    if (gap <= tolerance) return { fraction, closing, near, proxyA: probe, proxyB: target };
     if (closing <= 0) return undefined;
     fraction += gap / closing;
     if (fraction > limit) return undefined;

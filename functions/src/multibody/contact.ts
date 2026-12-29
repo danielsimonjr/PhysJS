@@ -17,6 +17,7 @@ import { worldInverseInertia } from '../dynamics/sample';
 import { wakeSlot } from '../dynamics/sleep';
 import { projectFrictionCone } from '../dynamics/friction-cone';
 import { COMBINERS, tangents, type SolvedContact } from '../dynamics/solver';
+import { queueContactReports } from '../world/events';
 import { requireSlot } from '../world/handles';
 import { columns, type MultibodyFrame } from './dynamics';
 import type { Multibody } from './model';
@@ -391,6 +392,7 @@ export function solveLinkContacts(
         contact,
         position,
         normal,
+        approachSpeed: Math.max(0, -speed),
         target: Math.min(target, cap),
         rebound: compression ? Math.min(rebound, cap) : undefined,
         reboundCapped: rebound >= cap,
@@ -452,6 +454,9 @@ export function solveLinkContacts(
       for (const p of rebounds)
         apply(p.normal, normalChange(p.normal, p.speed, 0, p.capped, p.minimum));
   for (const { motion, state } of mechanisms) motion.commit(state);
+  // These manifolds bypass the ordinary rigid-body solver. Report their
+  // initial approach speeds with the final impulses, including rebound.
+  queueContactReports(world, points, dt);
   const total = (rows: Row[]) =>
     rows.reduce((sum, r) => add(sum, scale(r.direction, r.impulse)), [0, 0, 0]);
   const id = (body: BodyHandle) => {

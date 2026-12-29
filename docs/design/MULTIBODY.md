@@ -204,6 +204,8 @@ console.log(points[0]?.normalImpulse, mechanism.velocity[0], getLinearVelocity(w
 
 Each returned point identifies its `contact` manifold, world `position` and optional `linkA` and `linkB` IDs. An undefined ID indicates an ordinary world body, including a static URDF root. The vector `impulse` acts on body B and its opposite on A. It includes the tangential impulse. The scalar `normalImpulse` divided by dt gives `normalForce` in N. The separate `angularImpulse` on B captures rolling and twisting resistance. Contact points within the speculative margin can have zero impulse.
 
+Both scene steppers honor the collider [contact report thresholds](COLLIDERS.md#contact-reports). A hit uses the approach speed before the articulated contact sweeps. Force reports include the final normal impulse after rebound. A contact loaded indirectly through another mechanism can therefore report a force without a hit. Rigid contacts report first, then articulated contacts.
+
 ### How the solve works
 
 For each contact direction, the solver subtracts the two link point Jacobians, so motion shared by both links cancels. Applying the inverse mass matrix to this row gives the change in generalized velocity per unit impulse. The ordinary body's inverse mass and world inverse inertia add their response at the same point. A static or prescribed obstacle contributes its point speed and zero inverse mass.

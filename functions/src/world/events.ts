@@ -4,7 +4,7 @@
  */
 
 import type { ContactManifold, PhysicsEvent, World } from '@danielsimonjr/physjs-core';
-import { pairKey, type SolverBatch } from '../dynamics/solver';
+import { pairKey } from '../dynamics/solver';
 
 /** Queues an event. */
 export function emit(world: World, event: PhysicsEvent): void {
@@ -56,8 +56,16 @@ export function updateTouching(world: World, manifolds: readonly ContactManifold
   world.solver.touching = now;
 }
 
-/** The solver emits all rows for a manifold contiguously. Read them after any worker solve. */
-export function queueContactReports(world: World, points: SolverBatch['points'], dt: number) {
+/** Common view of rigid and reduced-coordinate rows after the last solver sweep. */
+interface ReportPoint {
+  readonly contact: ContactManifold;
+  readonly position: readonly [number, number, number];
+  readonly approachSpeed: number;
+  readonly normal: { readonly impulse: number };
+}
+
+/** Each solver emits all rows for a manifold contiguously. Read them after any worker solve. */
+export function queueContactReports(world: World, points: readonly ReportPoint[], dt: number) {
   let i = 0;
   while (i < points.length) {
     const first = points[i]!;

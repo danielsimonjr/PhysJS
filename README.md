@@ -8,14 +8,17 @@ PhysJS simulates 2D and 3D rigid bodies with collision detection, friction, rest
 
 The [engine comparison](docs/design/ENGINE_COMPARISON.md) tracks supported features, tests and remaining differences from Chrono, Rapier, Box2D and Box3D. PhysJS has no dependency on those engines.
 
-| Task                                             | API and examples                                                                                   |
-| ------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
-| Move bodies, cast shapes and handle fast impacts | [Motion, CCD and contact callbacks](docs/design/MOTION.md)                                         |
-| Build compounds, sensors and terrain             | [Collider geometry and groups](docs/design/COLLIDERS.md)                                           |
-| Drive a mechanism                                | [Joints and solver settings](docs/design/CONSTRAINTS.md), [URDF robot import](docs/design/URDF.md) |
-| Simulate a vehicle and take measurements         | [Vehicle dynamics](docs/design/VEHICLE.md), [instruments](docs/design/INSTRUMENTS.md)              |
-| Analyze a structure or simulate particles        | [Finite elements, SPH and DEM](docs/design/CONTINUUM.md)                                           |
-| Record and inspect a run                         | [Replay and diagnostic drawing](docs/design/DIAGNOSTICS.md)                                        |
+| Task                                             | API and examples                                                                                         |
+| ------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| Move bodies, cast shapes and handle fast impacts | [Motion, CCD and contact callbacks](docs/design/MOTION.md)                                               |
+| Build compounds, sensors and terrain             | [Collider geometry and groups](docs/design/COLLIDERS.md)                                                 |
+| Drive a mechanism                                | [Joints and solver settings](docs/design/CONSTRAINTS.md), [URDF robot import](docs/design/URDF.md)       |
+| Control a fixed or floating robot                | [Multibody dynamics and inverse kinematics](docs/design/MULTIBODY.md)                                    |
+| Simulate a vehicle and take measurements         | [Vehicle dynamics](docs/design/VEHICLE.md), [instruments](docs/design/INSTRUMENTS.md)                    |
+| Analyze a structure or simulate particles        | [Finite elements, SPH and DEM](docs/design/CONTINUUM.md)                                                 |
+| Model deformation and fracture                   | [Solids, frames and shells](docs/design/SOLID_MECHANICS.md), [peridynamics](docs/design/PERIDYNAMICS.md) |
+| Compare measured collision trajectories          | [Reference experiments](docs/design/REFERENCE_IMPACT.md)                                                 |
+| Record and inspect a run                         | [Replay and diagnostic drawing](docs/design/DIAGNOSTICS.md)                                              |
 
 ```ts
 import { addBody, applyForce, createWorld, getPosition, step } from '@danielsimonjr/physjs';

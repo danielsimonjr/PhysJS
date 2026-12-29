@@ -7,8 +7,15 @@
 import { deepFreeze } from './freeze';
 import type { ValueRule } from './value-rules';
 
-/** How a contact combines the two colliders' values. */
-export type CombineRule = 'geometricMean' | 'max';
+/** Explicit combination rules in ascending precedence when two choices differ. */
+export const COMBINE_RULES = deepFreeze([
+  'geometricMean',
+  'average',
+  'min',
+  'multiply',
+  'max',
+] as const);
+export type CombineRule = (typeof COMBINE_RULES)[number];
 
 /** One material field. */
 export interface MaterialFieldRecord {

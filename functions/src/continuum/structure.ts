@@ -1,4 +1,5 @@
-import { choFactor, choSolve, det, inv, eigh } from '@danielsimonjr/mathts-functions';
+import { choFactor, choSolve, det, inv } from '@danielsimonjr/mathts-functions';
+import { eigenmodes } from './modes';
 import { dot, length, neg, scale, sub, unit, add } from '../collision/vector';
 import { fields, finite, gravity, scalar, vector } from './common';
 
@@ -322,19 +323,5 @@ export interface StructuralMode {
 /** Undamped free vibration, ordered by increasing frequency. */
 export function structureModes(s: Structure): StructuralMode[] {
   const { free, stiffness, mass } = s;
-  if (!free.length) return [];
-  const k = free.map((i) => free.map((j) => stiffness[i]![j]!));
-  const m = free.map((i) => free.map((j) => (i === j ? mass[Math.floor(i / 3)]! : 0)));
-  const result = eigh(k, { b: m });
-  const tolerance = Number.EPSILON * free.length * Math.abs(result.values.at(-1)!);
-  return result.values.map((lambda, col) => {
-    if (!Number.isFinite(lambda) || lambda < -tolerance)
-      throw new RangeError('Invalid eigenvalue for a stable structure');
-    const shape = new Float64Array(s.rest.length);
-    for (const [row, i] of free.entries()) shape[i] = result.vectors[row]![col]!;
-    return {
-      frequency: Math.sqrt(lambda <= tolerance ? 0 : lambda) / (2 * Math.PI),
-      shape: finite(shape),
-    };
-  });
+  return eigenmodes(free, stiffness, (i, j) => (i === j ? mass[Math.floor(i / 3)]! : 0));
 }

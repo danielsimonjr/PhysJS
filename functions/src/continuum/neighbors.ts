@@ -1,7 +1,7 @@
 type Pair = (i: number, j: number, distance: number) => void;
 
 /** Traverse one copy of each pair with overlapping support in deterministic order. */
-export function neighbors(x: Float64Array, h: number, visit: Pair): void {
+export function neighbors(x: Float64Array, h: number, visit: Pair, inclusive = false): void {
   const cells = new Map<string, number[]>();
   for (let i = 0; i < x.length / 3; i++) {
     const a = Math.floor(x[3 * i]! / h),
@@ -20,7 +20,7 @@ export function neighbors(x: Float64Array, h: number, visit: Pair): void {
               x[3 * i + 1]! - x[3 * j + 1]!,
               x[3 * i + 2]! - x[3 * j + 2]!
             );
-            if (distance < h) visit(i, j, distance);
+            if (distance < h || (inclusive && distance === h)) visit(i, j, distance);
           }
         }
     const key = `${a},${b},${c}`;

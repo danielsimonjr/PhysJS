@@ -23,6 +23,10 @@ export type LinearMode =
   | 'spring'
   /** Bounded world velocity drive. */
   | 'motor'
+  /** Relative centre velocity with independent force bounds per component. */
+  | 'mover'
+  /** Character suspension along a contact normal. */
+  | 'pogo'
   /** Nothing. */
   | 'free';
 
@@ -32,6 +36,8 @@ export type AngularMode =
   | 'locked'
   /** Only rotation about the hinge axis is free: two rows. */
   | 'hinge'
+  /** Rotation with optional swing and twist stops, spring and motor. */
+  | 'spherical'
   /** Wheel rotation about the axle. */
   | 'axle'
   /** Bounded world velocity drive. */
@@ -74,6 +80,13 @@ const optionalNonNegative = {
   rule: 'nonNegative',
   optional: true,
 } as const;
+const frequency = { hertz: optionalNonNegative, dampingRatio: optionalNonNegative } as const;
+const frameSpring = {
+  linearHertz: optionalNonNegative,
+  angularHertz: optionalNonNegative,
+  linearDampingRatio: optionalNonNegative,
+  angularDampingRatio: optionalNonNegative,
+} as const;
 const drive = {
   limits: { components: 2, rule: 'finite', optional: true },
   motorSpeed: { components: 1, scalar: true, rule: 'finite', optional: true },
@@ -84,18 +97,27 @@ const servo = {
   motorDamping: optionalNonNegative,
 } as const;
 const rotary = { ...drive, maxMotorTorque: optionalNonNegative } as const;
-const linear = { ...drive, ...servo, axis, maxMotorForce: optionalNonNegative } as const;
+const angular = { ...rotary, ...servo, ...frequency, targetAngle: drive.motorSpeed } as const;
+const linear = {
+  ...drive,
+  ...servo,
+  ...frequency,
+  targetTranslation: drive.motorSpeed,
+  axis,
+  maxMotorForce: optionalNonNegative,
+} as const;
 
 /** Every joint type. */
 export const JOINT_TYPES = deepFreeze([
-  { name: 'fixed', linear: 'locked', angular: 'locked', dims: [2, 3], params: {} },
+  { name: 'fixed', linear: 'locked', angular: 'locked', dims: [2, 3], params: frameSpring },
+  { name: 'filter', linear: 'free', angular: 'free', dims: [2, 3], params: {} },
   {
     name: 'hinge',
     linear: 'locked',
     angular: 'hinge',
     dims: [3],
     drive: 'angular',
-    params: { axis, ...rotary, ...servo },
+    params: { axis, ...angular },
   },
   {
     name: 'revolute',
@@ -103,7 +125,7 @@ export const JOINT_TYPES = deepFreeze([
     angular: 'hinge',
     dims: [2],
     drive: 'angular',
-    params: { ...rotary, ...servo },
+    params: angular,
   },
   {
     name: 'prismatic',
@@ -131,6 +153,7 @@ export const JOINT_TYPES = deepFreeze([
       stiffness: optionalNonNegative,
       damping: optionalNonNegative,
       maxTorque: optionalNonNegative,
+      ...frequency,
     },
   },
   {
@@ -139,10 +162,40 @@ export const JOINT_TYPES = deepFreeze([
     angular: 'motor',
     dims: [2, 3],
     params: {
+      ...frameSpring,
+      maxSpringForce: optionalNonNegative,
+      maxSpringTorque: optionalNonNegative,
       linearVelocity: { ...axis, optional: true },
       angularVelocity: { ...axis, optional: true },
       maxMotorForce: optionalNonNegative,
       maxMotorTorque: optionalNonNegative,
+    },
+  },
+  {
+    name: 'mover',
+    linear: 'mover',
+    angular: 'free',
+    dims: [2],
+    params: {
+      linearVelocity: { components: 2, rule: 'finite' },
+      maxVelocityForce: { components: 2, rule: 'nonNegative' },
+    },
+  },
+  {
+    name: 'pogo',
+    linear: 'pogo',
+    angular: 'free',
+    dims: [2],
+    params: {
+      normal: { components: 2, rule: 'finite' },
+      axis: { components: 2, rule: 'finite', optional: true },
+      ...frequency,
+      hertz: { ...optionalNonNegative, optional: false },
+      restLength: optionalNonNegative,
+      maxTensionForce: optionalNonNegative,
+      maxCompressionForce: { ...optionalNonNegative, optional: false },
+      impulse: drive.motorSpeed,
+      velocity: drive.motorSpeed,
     },
   },
   {
@@ -155,7 +208,13 @@ export const JOINT_TYPES = deepFreeze([
       axis,
       ...rotary,
       axle: { ...axis, optional: true },
-      steeringAngle: { components: 1, scalar: true, rule: 'finite', optional: true },
+      steeringAngle: drive.motorSpeed,
+      steeringLimits: drive.limits,
+      steeringHertz: optionalNonNegative,
+      steeringDampingRatio: optionalNonNegative,
+      maxSteeringTorque: optionalNonNegative,
+      suspensionHertz: optionalNonNegative,
+      suspensionDampingRatio: optionalNonNegative,
       stiffness: optionalNonNegative,
       damping: optionalNonNegative,
       restLength: { components: 1, scalar: true, rule: 'finite', optional: true },
@@ -166,7 +225,15 @@ export const JOINT_TYPES = deepFreeze([
     linear: 'distance',
     angular: 'free',
     dims: [2, 3],
-    params: { restLength: optionalNonNegative },
+    drive: 'linear',
+    params: {
+      restLength: optionalNonNegative,
+      ...drive,
+      ...frequency,
+      maxMotorForce: optionalNonNegative,
+      lowerSpringForce: drive.motorSpeed,
+      upperSpringForce: optionalNonNegative,
+    },
   },
   {
     name: 'rope',
@@ -175,7 +242,21 @@ export const JOINT_TYPES = deepFreeze([
     dims: [2, 3],
     params: { maxLength: optionalNonNegative },
   },
-  { name: 'spherical', linear: 'locked', angular: 'free', dims: [2, 3], params: {} },
+  {
+    name: 'spherical',
+    linear: 'locked',
+    angular: 'spherical',
+    dims: [2, 3],
+    params: {
+      axis: { ...axis, optional: true },
+      coneAngle: optionalNonNegative,
+      twistLimits: drive.limits,
+      ...frequency,
+      targetRotation: { components: 4, rule: 'finite', optional: true },
+      motorVelocity: { ...axis, optional: true },
+      maxMotorTorque: optionalNonNegative,
+    },
+  },
   {
     name: 'spring',
     linear: 'spring',

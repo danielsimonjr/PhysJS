@@ -21,13 +21,54 @@ export interface JointDescriptor {
   readonly anchorB?: NumericInput;
   /** Whether the two bodies still collide with each other. Defaults to false. */
   readonly collideConnected?: boolean;
-  /** World axis for hinge, prismatic, cylindrical and wheel joints. Normalized on input. */
+  /** World axis for hinge, slider, wheel, pogo (default +y) or spherical (default +z). */
   readonly axis?: NumericInput;
   /** Spin axis of a 3D wheel. Perpendicular to the suspension axis. */
   readonly axle?: NumericInput;
   /** World-frame velocity commands on a motor joint, m/s and rad/s. */
   readonly linearVelocity?: NumericInput;
   readonly angularVelocity?: NumericInput;
+  /** World x and y force caps (N) for a planar mover. */
+  readonly maxVelocityForce?: NumericInput;
+  /** Pogo contact normal in world coordinates and independent pulling and pushing caps (N). */
+  readonly normal?: NumericInput;
+  readonly maxTensionForce?: number;
+  readonly maxCompressionForce?: number;
+  /** Initial pogo impulse (N s) and internal spring speed (m/s). */
+  readonly impulse?: number;
+  readonly velocity?: number;
+  /** Spring target (m or rad) independent of the scalar motor. */
+  readonly targetTranslation?: number;
+  readonly targetAngle?: number;
+  /** Signed distance spring force bounds (N), negative tension and positive compression. */
+  readonly lowerSpringForce?: number;
+  readonly upperSpringForce?: number;
+  /** Optional frame spring settings for fixed or vector motor joints. */
+  readonly linearHertz?: number;
+  readonly linearDampingRatio?: number;
+  readonly angularHertz?: number;
+  readonly angularDampingRatio?: number;
+  /** Resultant caps on the motor joint's spring force (N) and torque (N m). */
+  readonly maxSpringForce?: number;
+  readonly maxSpringTorque?: number;
+  /** Spring frequency (Hz) and dimensionless damping ratio. */
+  readonly hertz?: number;
+  readonly dampingRatio?: number;
+  /** Spherical swing cone half-angle and lower/upper twist limits in radians. */
+  readonly coneAngle?: number;
+  readonly twistLimits?: NumericInput;
+  /** Spherical spring offset [w,x,y,z] relative to the original pose in A's frame. */
+  readonly targetRotation?: NumericInput;
+  /** Spherical motor's world angular velocity of B relative to A (rad/s). */
+  readonly motorVelocity?: NumericInput;
+  /** Alternative to wheel stiffness and damping, based on effective suspension mass. */
+  readonly suspensionHertz?: number;
+  readonly suspensionDampingRatio?: number;
+  /** Optional 3D wheel steering bounds (rad), spring frequency, damping ratio and cap (N m). */
+  readonly steeringLimits?: NumericInput;
+  readonly steeringHertz?: number;
+  readonly steeringDampingRatio?: number;
+  readonly maxSteeringTorque?: number;
   /** Steering target in radians around the 3D suspension axis. */
   readonly steeringAngle?: number;
   /** Maximum alignment torque in N m for a parallel joint. */
@@ -48,7 +89,7 @@ export interface JointDescriptor {
   readonly limits?: NumericInput;
   /** Speed of B relative to A. Linear drives use m/s, rotary and wheel drives use rad/s. */
   readonly motorSpeed?: number;
-  /** Required with motorSpeed on prismatic and cylindrical joints, N. */
+  /** Required with motorSpeed on prismatic, cylindrical and distance joints, N. */
   readonly maxMotorForce?: number;
   /** Required with motorSpeed on hinge, wheel and revolute joints, N m. */
   readonly maxMotorTorque?: number;
@@ -56,6 +97,16 @@ export interface JointDescriptor {
   readonly breakForce?: number;
   /** Remove this joint after a step exceeding this reaction couple, N m. */
   readonly breakTorque?: number;
+}
+
+interface JointReaction {
+  readonly force: readonly number[];
+  readonly torque: readonly number[];
+}
+
+interface FrequencySpring {
+  readonly hertz: number;
+  readonly dampingRatio: number;
 }
 
 /** A stored joint. Local vectors are in each body's frame. */
@@ -84,11 +135,41 @@ export interface JointRecord {
   readonly damping: number;
   /** Spring, distance, maximum rope length or signed wheel rest offset in metres. */
   readonly restLength: number;
+  readonly axisSpring?: FrequencySpring & {
+    readonly target: number;
+    readonly lower?: number;
+    readonly upper?: number;
+  };
+  readonly linearSpring?: FrequencySpring & { readonly cap?: number };
+  readonly angularSpring?: FrequencySpring & { readonly cap?: number };
+  /** World-frame velocity and component force caps of the centre-of-mass drive. */
+  readonly mover?: { readonly velocity: readonly number[]; readonly cap: readonly number[] };
+  /** Pogo contact row and its persistent spring state. */
+  readonly pogo?: {
+    readonly normal: readonly number[];
+    readonly hertz: number;
+    readonly dampingRatio: number;
+    readonly maxTensionForce: number;
+    readonly maxCompressionForce: number;
+    readonly impulse: number;
+    readonly velocity: number;
+  };
+  readonly coneAngle?: number;
+  readonly twistLimits?: readonly [number, number];
+  readonly rotationSpring?: {
+    readonly target: readonly number[];
+    readonly hertz: number;
+    readonly dampingRatio: number;
+  };
+  readonly suspension?: FrequencySpring;
   /** Wheel spin axes in body frames and steering command in radians. */
   readonly axle?: {
     readonly a: readonly number[];
     readonly b: readonly number[];
     readonly steeringAngle: number;
+    readonly steeringLimits?: readonly [number, number];
+    readonly steeringSpring?: FrequencySpring;
+    readonly maxSteeringTorque?: number;
   };
   readonly maxTorque?: number;
   readonly linearDrive?: { readonly velocity: readonly number[]; readonly cap: number };
@@ -106,7 +187,11 @@ export interface JointRecord {
   readonly breakForce?: number;
   readonly breakTorque?: number;
   /** World reaction force and pure couple applied to B at its anchor. */
-  readonly reaction?: { readonly force: readonly number[]; readonly torque: readonly number[] };
+  readonly reaction?: JointReaction & {
+    readonly motor?: JointReaction;
+    readonly spring?: JointReaction;
+    readonly steering?: JointReaction;
+  };
 }
 
 /** Joints of a world, keyed by handle. */

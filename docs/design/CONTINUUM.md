@@ -1,6 +1,6 @@
 # Structural, fluid and granular simulation
 
-These three CPU solvers use SI units and double precision. Each solver owns an independent state and clock. JSON and YAML documents contain version 1, a type (`structure`, `fluid` or `granular`) and the corresponding options. Use `createContinuum` for typed initial conditions, `serializeContinuum` to save those conditions and `loadContinuum` for text. Runtime state buffers hold consecutive xyz triples unless a quantity is scalar. The rigid-body snapshot codec covers rigid worlds only.
+These CPU solvers use SI units and double precision. Each solver owns an independent state and clock. JSON and YAML documents contain version 1, a type (`structure`, `solid`, `frame`, `shell`, `peridynamics`, `fluid` or `granular`) and the corresponding options. Use `createContinuum` for typed initial conditions, `serializeContinuum` to save those conditions and `loadContinuum` for text. Runtime vectors use consecutive xyz triples. Frame and shell nodes also have three rotations. The rigid-body snapshot codec covers rigid worlds only.
 
 ## Structural finite elements
 
@@ -24,6 +24,14 @@ A node supplies its reference `position`, optional `fixed` booleans for each axi
 `createStructure` assembles the dense stiffness matrix K and a diagonal mass matrix M by distributing element mass equally to its nodes. Trusses use axial strain. Tetrahedra use constant strain with linear isotropic elasticity. `solveStatic` uses MathTS Cholesky factorization on free axes, resets velocities, and recovers the support reactions K u − f. The model needs enough supports to eliminate rigid motion and mechanisms. `stepStructure` applies backward Euler to M u″ + α M u′ + K u = f, where `damping` sets α in s⁻¹. This method damps high frequencies numerically. To preserve quadratic energy in undamped, unforced systems, use the second-order implicit midpoint rule with `stepStructure(mesh, dt, 'implicit-midpoint')`. Refine the time step until the response converges.
 
 `structureEnergy` returns kinetic and elastic energy. `elementStress` recovers axial force and stress for trusses and Cartesian strain, stress and von Mises stress for tetrahedra. `structureModes` solves K φ = ω² M φ for undamped vibration and returns mass-normalized shapes and frequencies in Hz. This small-strain model supports up to 512 nodes because of dense storage and cubic factorization cost. Large rotations, buckling, plasticity, nonlinear contact and mesh generation require other formulations.
+
+## Finite strain, frame and shell structures
+
+[Finite-strain solids, beams and flat shells](SOLID_MECHANICS.md) covers hyperelastic tetrahedra, geometric trusses, beam bending and torsion, membrane and plate response, implicit dynamics and how to check convergence. The example inputs are [solid.yaml](../../examples/solid.yaml), [frame.json](../../examples/frame.json) and [shell.yaml](../../examples/shell.yaml).
+
+## Peridynamics
+
+[Bond-based peridynamics](PERIDYNAMICS.md) covers the three-dimensional prototype microelastic brittle law, reference neighborhoods, support reactions, damage and irreversible fracture. Try the [tension example](../../examples/fracture.yaml).
 
 ## Smoothed particle hydrodynamics
 
@@ -56,4 +64,4 @@ Density uses the 3D Poly6 kernel including the self term. Pressure is c² max(ρ
 
 ## Validation
 
-Run `cd functions && bun test tests/continuum.test.ts`. The tests check the analytic bar extension and fundamental frequency, oscillator convergence, constant-stress tetrahedra in opposite orientations, pairwise momentum, viscous dissipation, off-centre fluid impacts, granular torque balance and equilibrium on a floor.
+Run `cd functions && bun test tests/continuum.test.ts tests/solid.test.ts tests/frame.test.ts tests/shell.test.ts tests/peridynamics.test.ts`. The tests check the analytic bar extension and fundamental frequency, oscillator convergence, constant-stress tetrahedra in opposite orientations, pairwise momentum, viscous dissipation, off-centre fluid impacts, granular torque balance and equilibrium on a floor.

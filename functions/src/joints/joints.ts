@@ -16,8 +16,37 @@ import {
   type NumericInput,
   type World,
 } from '@danielsimonjr/physjs-core';
-import { bodyPose, directionToLocal, pointToLocal } from '../collision/pose';
-import { dot, length, sub, unit } from '../collision/vector';
+import {
+  bodyPose,
+  directionToLocal,
+  pointToLocal,
+  pointToWorld,
+  directionToWorld,
+} from '../collision/pose';
+import { add, cross, dot, length, sub, unit } from '../collision/vector';
+import { readColumn } from '../world/storage';
+import {
+  param,
+  stops,
+  motor,
+  servo,
+  drives,
+  angularLimits,
+  frequency,
+  sphericalDrive,
+  sphericalLimits,
+  steeringDrive,
+  moverDrive,
+  specialControls,
+  vectorDrive,
+  checkedSpringSettings,
+  type JointSpring,
+  type MotorDrive,
+  type SphericalDrive,
+  type SphericalLimits,
+  type SteeringDrive,
+} from './settings';
+import { sphereCoordinates, wheelCoordinates, rotationError, twist } from './coordinates';
 import { wakeSlot } from '../dynamics/sleep';
 import { requireSlot } from '../world/handles';
 import { readWorldVector } from '../world/planar';
@@ -41,93 +70,6 @@ const BY_NAME = new Map<string, { row: JointTypeRecord; keys: ReadonlySet<string
 );
 
 const triple = (v: readonly number[]): [number, number, number] => [v[0]!, v[1]!, v[2]!];
-
-/** Reads parameter `name` of `row`, or `undefined` when it is optional and omitted. */
-function param(
-  row: JointTypeRecord,
-  descriptor: JointDescriptor,
-  name: string
-): number[] | undefined {
-  const schema = row.params[name];
-  if (schema === undefined) return undefined;
-  const value = (descriptor as unknown as Record<string, unknown>)[name];
-  if (value === undefined && schema.optional === true) return undefined;
-  return readValue(`${row.name}.${name}`, value, schema);
-}
-
-function stops(row: JointTypeRecord, values: NumericInput | undefined) {
-  if (values === undefined) return {};
-  const [lower, upper] = readValue('limits', values, row.params.limits!) as [number, number];
-  if (lower > upper) throw new RangeError('lower joint limit must not exceed upper limit');
-  if (row.drive === 'angular' && (lower <= -Math.PI || upper >= Math.PI)) {
-    throw new RangeError('angular limits must be strictly between -pi and pi');
-  }
-  return { limits: [lower, upper] as const };
-}
-
-function motor(row: JointTypeRecord, speed: number | undefined, maxEffort: number | undefined) {
-  if (speed === undefined && maxEffort === undefined) return {};
-  const name = row.drive === 'linear' ? 'maxMotorForce' : 'maxMotorTorque';
-  readValue('motorSpeed', speed, row.params.motorSpeed!);
-  readValue(name, maxEffort, row.params[name]!);
-  return { motor: { speed: speed!, maxEffort: maxEffort! } };
-}
-
-function servo(
-  row: JointTypeRecord,
-  target: number,
-  stiffness: number,
-  damping: number,
-  maxEffort: number
-) {
-  if (!row.params.motorTarget) throw new RangeError('joint has no position drive');
-  readValue('motorTarget', target, row.params.motorTarget);
-  readValue('motorStiffness', stiffness, row.params.motorStiffness!);
-  readValue('motorDamping', damping, row.params.motorDamping!);
-  readValue('maxEffort', maxEffort, { components: 1, scalar: true, rule: 'nonNegative' });
-  if (row.drive === 'angular' && Math.abs(target) >= Math.PI)
-    throw new RangeError('angular target must lie between -pi and pi');
-  return { servo: { target, stiffness, damping, maxEffort } };
-}
-
-function drives(world: World, row: JointTypeRecord, d: JointDescriptor) {
-  if (row.linear === 'motor') {
-    const command = (angular: boolean) => {
-      const value = angular ? d.angularVelocity : d.linearVelocity;
-      const label = angular ? 'angularVelocity' : 'linearVelocity';
-      const cap = param(row, d, angular ? 'maxMotorTorque' : 'maxMotorForce')?.[0];
-      if (value === undefined && cap === undefined) return;
-      if (value === undefined || cap === undefined)
-        throw new TypeError(label + ' and its effort cap are both required');
-      const velocity =
-        angular && world.dims === 2
-          ? [0, 0, readValue(label, value, { components: 1, rule: 'finite' })[0]!]
-          : readWorldVector(world, label, value);
-      return { velocity, cap };
-    };
-    const linearDrive = command(false),
-      angularDrive = command(true);
-    if (!linearDrive && !angularDrive)
-      throw new TypeError('motor requires linearVelocity or angularVelocity');
-    return { ...(linearDrive ? { linearDrive } : {}), ...(angularDrive ? { angularDrive } : {}) };
-  }
-  const cap = row.drive === 'linear' ? d.maxMotorForce : d.maxMotorTorque;
-  if (
-    d.motorTarget !== undefined ||
-    d.motorStiffness !== undefined ||
-    d.motorDamping !== undefined
-  ) {
-    if (d.motorSpeed !== undefined) throw new TypeError('choose one motor mode');
-    return servo(
-      row,
-      d.motorTarget!,
-      d.motorStiffness!,
-      d.motorDamping === undefined ? 0 : d.motorDamping,
-      cap!
-    );
-  }
-  return motor(row, d.motorSpeed, cap);
-}
 
 function breaking(descriptor: JointDescriptor) {
   const thresholds: { breakForce?: number; breakTorque?: number } = {};
@@ -176,8 +118,13 @@ export function addJoint(world: World, descriptor: JointDescriptor): JointHandle
   if (typeof collideConnected !== 'boolean') {
     throw new TypeError('collideConnected must be a boolean');
   }
+  const controls = specialControls(row, world, descriptor);
   const axisInput = row.params.axis
-    ? readWorldVector(world, row.name + '.axis', descriptor.axis!)
+    ? descriptor.axis === undefined && row.params.axis.optional
+      ? row.linear === 'pogo'
+        ? [0, 1, 0]
+        : [0, 0, 1]
+      : readWorldVector(world, row.name + '.axis', descriptor.axis!)
     : row.angular === 'hinge'
       ? [0, 0, 1]
       : undefined;
@@ -188,8 +135,15 @@ export function addJoint(world: World, descriptor: JointDescriptor): JointHandle
   let axle: number[] | undefined;
   if (row.drive === 'wheel') {
     if (world.dims === 2) {
-      if (descriptor.axle !== undefined || descriptor.steeringAngle !== undefined)
-        throw new TypeError('axle and steeringAngle require a 3D wheel');
+      if (
+        descriptor.axle !== undefined ||
+        descriptor.steeringAngle !== undefined ||
+        descriptor.steeringLimits !== undefined ||
+        descriptor.steeringHertz !== undefined ||
+        descriptor.steeringDampingRatio !== undefined ||
+        descriptor.maxSteeringTorque !== undefined
+      )
+        throw new TypeError('axle and steering controls require a 3D wheel');
     } else {
       axle = unit(readWorldVector(world, 'axle', descriptor.axle!));
       if (!axle || Math.abs(dot(axis!, axle)) > 1e-9)
@@ -213,7 +167,10 @@ export function addJoint(world: World, descriptor: JointDescriptor): JointHandle
     damping: param(row, descriptor, 'damping')?.[0] ?? 0,
     restLength:
       param(row, descriptor, row.linear === 'rope' ? 'maxLength' : 'restLength')?.[0] ??
-      (row.drive === 'wheel' ? dot(axis!, sub(anchorB, anchorA)) : length(sub(anchorB, anchorA))),
+      (row.drive === 'wheel' || row.linear === 'pogo'
+        ? dot(axis!, sub(anchorB, anchorA))
+        : length(sub(anchorB, anchorA))),
+    ...controls,
     ...breaking(descriptor),
     ...stops(row, descriptor.limits),
     ...drives(world, row, descriptor),
@@ -226,6 +183,12 @@ export function addJoint(world: World, descriptor: JointDescriptor): JointHandle
             a: directionToLocal(poseA, axle),
             b: directionToLocal(poseB, axle),
             steeringAngle: param(row, descriptor, 'steeringAngle')?.[0] ?? 0,
+            ...steeringDrive(row, descriptor),
+            ...(descriptor.steeringLimits !== undefined
+              ? {
+                  steeringLimits: angularLimits(row, 'steeringLimits', descriptor.steeringLimits)!,
+                }
+              : {}),
           },
         }
       : {}),
@@ -301,12 +264,241 @@ export function setJointServo(
   });
 }
 
-/** Steer a 3D wheel around its suspension axis, in radians. */
-export function setWheelSteering(world: World, handle: JointHandle, steeringAngle: number): void {
+/** Replace the axial or frame springs, preserving any independent velocity drive. */
+export function setJointSpring(
+  world: World,
+  handle: JointHandle,
+  settings: JointSpring = {}
+): void {
+  const {
+    axisSpring: _axis,
+    angularSpring: _angular,
+    linearSpring: _linear,
+    ...joint
+  } = liveJoint(world, handle);
+  const options = checkedSpringSettings(BY_NAME.get(joint.type)!.row, settings);
+  replaceJoint(world, handle, {
+    ...joint,
+    ...options,
+    ...(joint.type === 'parallel' ? { stiffness: 0, damping: 0 } : {}),
+  });
+}
+
+/** Replace a motor joint's velocity commands independently of its springs. */
+export function setMotorDrive(world: World, handle: JointHandle, drive: MotorDrive = {}): void {
+  const { linearDrive: _linear, angularDrive: _angular, ...joint } = liveJoint(world, handle);
+  if (joint.type !== 'motor') throw new RangeError('expected a motor joint');
+  requireRecord('motor drive', drive);
+  rejectUnknownKeys(
+    'motor drive',
+    drive,
+    new Set(['linearVelocity', 'angularVelocity', 'maxMotorForce', 'maxMotorTorque'])
+  );
+  const options = vectorDrive(world, BY_NAME.get(joint.type)!.row, drive);
+  replaceJoint(world, handle, { ...joint, ...options });
+}
+
+/** Instantaneous scalar position and speed. Hinges report radians, linear joints metres. */
+export function getJointCoordinate(
+  world: World,
+  handle: JointHandle
+): { position: number; speed: number } {
+  const joint = liveJoint(world, handle);
+  const { row } = BY_NAME.get(joint.type)!;
+  if (!row.drive && row.linear !== 'rope' && row.linear !== 'spring')
+    throw new RangeError('joint has no scalar coordinate');
+  const a = bodyPose(world, joint.bodyA),
+    b = bodyPose(world, joint.bodyB);
+  const read = (body: BodyHandle, field: 'linearVelocity' | 'angularVelocity') =>
+    readColumn(world.bodies, field, requireSlot(world.bodies, body), [0, 0, 0]);
+  const wa = read(joint.bodyA, 'angularVelocity'),
+    wb = read(joint.bodyB, 'angularVelocity');
+  const axis = directionToWorld(a, joint.localAxisA);
+  if (row.drive === 'angular')
+    return {
+      position: twist(rotationError(joint, a, b), axis),
+      speed: dot(sub(wb, wa), axis),
+    };
+  const ra = directionToWorld(a, joint.localAnchorA),
+    rb = directionToWorld(b, joint.localAnchorB);
+  const offset = sub(add(b.position, rb), add(a.position, ra));
+  const va = add(read(joint.bodyA, 'linearVelocity'), cross(wa, ra));
+  const vb = add(read(joint.bodyB, 'linearVelocity'), cross(wb, rb));
+  const relative = sub(vb, va);
+  if (row.linear === 'slider')
+    return {
+      position: dot(offset, axis),
+      speed: dot(relative, axis) + dot(offset, cross(wa, axis)),
+    };
+  const direction = unit(offset);
+  return {
+    position: length(offset),
+    speed: direction ? dot(relative, direction) : length(relative),
+  };
+}
+
+/** Replace the mover's centre velocity and independent per-axis force caps. */
+export function setMoverDrive(
+  world: World,
+  handle: JointHandle,
+  linearVelocity: NumericInput,
+  maxVelocityForce: NumericInput
+): void {
+  const joint = liveJoint(world, handle);
+  if (!joint.mover) throw new RangeError('mover drive requires a mover');
+  const mover = moverDrive(BY_NAME.get(joint.type)!.row, { linearVelocity, maxVelocityForce });
+  replaceJoint(world, handle, { ...joint, mover });
+}
+
+/** Retune a pogo without discarding its internal velocity or impulse. */
+export function setPogoSpring(
+  world: World,
+  handle: JointHandle,
+  restLength: number,
+  hertz: number,
+  dampingRatio: number
+): void {
+  const joint = liveJoint(world, handle);
+  if (!joint.pogo) throw new RangeError('expected a pogo');
+  const { row } = BY_NAME.get(joint.type)!;
+  readValue('restLength', restLength, row.params.restLength!);
+  const spring = frequency(row, { hertz, dampingRatio }, 'spring')!;
+  const pogo = { ...joint.pogo, ...spring };
+  replaceJoint(world, handle, { ...joint, restLength, pogo });
+}
+
+/** Current projected length (m), spring speed (m/s) and normal impulse (N s). */
+export function getPogoState(world: World, handle: JointHandle) {
+  const joint = liveJoint(world, handle);
+  if (!joint.pogo) throw new RangeError('expected a pogo');
+  const a = bodyPose(world, joint.bodyA);
+  const b = bodyPose(world, joint.bodyB);
+  const d = sub(pointToWorld(b, joint.localAnchorB), pointToWorld(a, joint.localAnchorA));
+  const { velocity, impulse } = joint.pogo;
+  return { length: dot(directionToWorld(b, joint.localAxisB), d), velocity, impulse };
+}
+
+function sphericalJoint(world: World, handle: JointHandle) {
+  const joint = liveJoint(world, handle);
+  if (world.dims !== 3 || joint.type !== 'spherical')
+    throw new RangeError('expected a 3D spherical joint');
+  return joint;
+}
+
+/** Replace both spherical drive commands. Omitted drives disengage. */
+export function setSphericalDrive(
+  world: World,
+  handle: JointHandle,
+  drive: SphericalDrive = {}
+): void {
+  const { angularDrive: _old, rotationSpring: _spring, ...joint } = sphericalJoint(world, handle);
+  requireRecord('spherical drive', drive);
+  rejectUnknownKeys(
+    'spherical drive',
+    drive,
+    new Set(['hertz', 'dampingRatio', 'targetRotation', 'motorVelocity', 'maxMotorTorque'])
+  );
+  replaceJoint(world, handle, { ...joint, ...sphericalDrive(BY_NAME.get(joint.type)!.row, drive) });
+}
+
+/** Replace the spherical swing and twist stops. Omitted limits disengage. */
+export function setSphericalLimits(
+  world: World,
+  handle: JointHandle,
+  limits: SphericalLimits = {}
+): void {
+  const { coneAngle: _old, twistLimits: _limits, ...joint } = sphericalJoint(world, handle);
+  requireRecord('spherical limits', limits);
+  rejectUnknownKeys('spherical limits', limits, new Set(['coneAngle', 'twistLimits']));
+  replaceJoint(world, handle, {
+    ...joint,
+    ...sphericalLimits(BY_NAME.get(joint.type)!.row, limits),
+  });
+}
+
+/** Current swing angle and signed twist from the reference orientation, in radians. */
+export function getSphericalAngles(world: World, handle: JointHandle) {
+  const joint = sphericalJoint(world, handle);
+  const { coneAngle, twistAngle } = sphereCoordinates(
+    joint,
+    bodyPose(world, joint.bodyA),
+    bodyPose(world, joint.bodyB)
+  );
+  return { coneAngle, twistAngle };
+}
+
+/** Set suspension frequency and damping ratio in place of absolute stiffness and damping. */
+export function setWheelSuspension(
+  world: World,
+  handle: JointHandle,
+  suspensionHertz: number,
+  suspensionDampingRatio: number
+): void {
+  const joint = liveJoint(world, handle);
+  if (joint.type !== 'wheel') throw new RangeError('expected a wheel');
+  const suspension = frequency(
+    driveRow(joint),
+    { suspensionHertz, suspensionDampingRatio },
+    'suspension'
+  )!;
+  replaceJoint(world, handle, { ...joint, stiffness: 0, damping: 0, suspension });
+}
+
+/** Steer a 3D wheel around its suspension axis, optionally replacing the drive settings. */
+export function setWheelSteering(
+  world: World,
+  handle: JointHandle,
+  steeringAngle: number,
+  drive?: SteeringDrive
+): void {
   const joint = liveJoint(world, handle);
   if (!joint.axle) throw new RangeError('steering requires a 3D wheel');
-  readValue('steeringAngle', steeringAngle, { components: 1, scalar: true, rule: 'finite' });
-  replaceJoint(world, handle, { ...joint, axle: { ...joint.axle, steeringAngle } });
+  const row = driveRow(joint);
+  readValue('steeringAngle', steeringAngle, row.params.steeringAngle!);
+  let axle = joint.axle;
+  if (drive !== undefined) {
+    requireRecord('steering drive', drive);
+    rejectUnknownKeys(
+      'steering drive',
+      drive,
+      new Set(['steeringHertz', 'steeringDampingRatio', 'maxSteeringTorque'])
+    );
+    const { steeringSpring: _spring, maxSteeringTorque: _cap, ...rest } = axle;
+    axle = { ...rest, ...steeringDrive(row, drive) };
+  }
+  replaceJoint(world, handle, { ...joint, axle: { ...axle, steeringAngle } });
+}
+
+/** Change 3D steering limits independently of suspension travel and axle speed. */
+export function setWheelSteeringLimits(
+  world: World,
+  handle: JointHandle,
+  limits?: NumericInput
+): void {
+  const joint = liveJoint(world, handle);
+  if (!joint.axle) throw new RangeError('steering requires a 3D wheel');
+  const { steeringLimits: _old, ...axle } = joint.axle;
+  const steeringLimits = angularLimits(driveRow(joint), 'steeringLimits', limits);
+  replaceJoint(world, handle, {
+    ...joint,
+    axle: { ...axle, ...(steeringLimits ? { steeringLimits } : {}) },
+  });
+}
+
+/** Signed suspension travel (m), steering angle (rad) and relative axle speed (rad/s). */
+export function getWheelState(world: World, handle: JointHandle) {
+  const joint = liveJoint(world, handle);
+  if (joint.type !== 'wheel') throw new RangeError('expected a wheel');
+  const a = bodyPose(world, joint.bodyA);
+  const b = bodyPose(world, joint.bodyB);
+  const d = sub(pointToWorld(b, joint.localAnchorB), pointToWorld(a, joint.localAnchorA));
+  const travel = dot(directionToWorld(a, joint.localAxisA), d);
+  const spin = (body: BodyHandle) =>
+    readColumn(world.bodies, 'angularVelocity', requireSlot(world.bodies, body), [0, 0, 0]);
+  const relative = sub(spin(joint.bodyB), spin(joint.bodyA));
+  if (!joint.axle) return { travel, steeringAngle: 0, spinSpeed: relative[2]! };
+  const { axle, steeringAngle } = wheelCoordinates(joint, a, b);
+  return { travel, steeringAngle, spinSpeed: dot(relative, axle) };
 }
 
 /** Change travel or angular bounds, or omit the limits to remove both stops. */
@@ -319,9 +511,13 @@ export function setJointLimits(world: World, handle: JointHandle, limits?: Numer
 /** Last step's mean force (N) and pure couple (N m) on B at its anchor, world frame. */
 export function getJointReaction(
   world: World,
-  handle: JointHandle
+  handle: JointHandle,
+  source?: 'motor' | 'spring' | 'steering'
 ): { force: number[]; torque: number[] } {
-  const { reaction } = liveJoint(world, handle);
+  if (source !== undefined && source !== 'motor' && source !== 'spring' && source !== 'steering')
+    throw new RangeError('unknown joint reaction source');
+  const total = liveJoint(world, handle).reaction;
+  const reaction = source === undefined ? total : total?.[source];
   const force = reaction?.force ?? [0, 0, 0];
   const torque = reaction?.torque ?? [0, 0, 0];
   return world.dims === 2

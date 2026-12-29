@@ -1,5 +1,6 @@
 /** Collider geometry, material and interaction settings. */
 
+import type { CombineRule, MaterialFieldName } from '../catalog/materials';
 import type { NumericInput } from './numeric';
 import type { BodyHandle } from './body';
 import type { ShapeDescriptor } from './shape';
@@ -13,7 +14,13 @@ export interface InteractionGroups {
   readonly filter: number;
 }
 
+export type MaterialRules = Partial<Readonly<Record<MaterialFieldName, CombineRule>>>;
+
 interface InteractionSettings {
+  /** Optional combination rule per coefficient. */
+  readonly combine?: MaterialRules;
+  /** For segment2d only. The front faces right when travelling from vertex 0 to vertex 1. */
+  readonly oneSided?: boolean;
   /** Maximum rolling angular impulse per unit normal impulse, metres. */
   readonly rollingFriction?: number;
   /** Maximum twisting angular impulse per unit normal impulse, metres. */
@@ -32,6 +39,11 @@ interface InteractionSettings {
 
 /** What `addCollider` takes. */
 export interface ColliderDescriptor extends InteractionSettings {
+  /** Velocity of the surface in collider-local coordinates, m/s. Only tangential motion drives contact. */
+  readonly surfaceVelocity?: NumericInput;
+  /** Neighboring vertices in segment-local coordinates for one-sided endpoint filtering. */
+  readonly ghostBefore?: NumericInput;
+  readonly ghostAfter?: NumericInput;
   /** Displacement in body coordinates in metres. */
   readonly offset?: NumericInput;
   /** Local orientation, [w,x,y,z] in 3D or [angle] in 2D. */
@@ -48,6 +60,10 @@ export interface ColliderDescriptor extends InteractionSettings {
 
 /** A stored collider and its mass properties from MathTS `massProperties`. */
 export interface ColliderRecord extends InteractionSettings {
+  readonly surfaceVelocity?: readonly [number, number, number];
+  /** Signed changes in edge direction at the start and end of a one-sided chain segment. */
+  readonly previousTurn?: number;
+  readonly nextTurn?: number;
   /** Body the collider is attached to. */
   readonly body: BodyHandle;
   /** Validated copy of the shape. */

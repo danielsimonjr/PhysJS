@@ -26,7 +26,9 @@ import { colliderPose, directionToLocal, directionToWorld, makePose, pointToLoca
 import { pointProxy, shapeProxy, type Proxy } from './proxy';
 import { copyShape, requireWorldShape } from '../world/colliders';
 import { validateShape } from './shapes';
+import { acceptChainContact, acceptChainRay } from './chain';
 import { sweep } from './sweep';
+import { rigidMotion, castMotion, rigidSweep } from './rigid-sweep';
 import { add, scale, length, neg, unit } from './vector';
 
 import { getBodyType } from '../world/bodies';
@@ -126,7 +128,7 @@ export function raycastAll(
       pointToLocal(pose, o),
       directionToLocal(pose, d)
     );
-    if (hit === undefined || hit.t > limit) {
+    if (hit === undefined || hit.t > limit || !acceptChainRay(collider, hit.normal)) {
       continue;
     }
     hits.push({
@@ -149,7 +151,15 @@ function touching(
 ): ColliderHandle[] {
   return [...candidates(world, filter)]
     .filter(([, collider]) => aabbOverlap(colliderAabb(world, collider), box))
-    .filter(([, collider]) => proximity(probe, colliderProxy(world, collider)).separation <= 0)
+    .filter(([, collider]) => {
+      const target = colliderProxy(world, collider);
+      const near = proximity(probe, target);
+      return (
+        near.separation <= 0 &&
+        ((probe.core === 'point' && probe.radius === 0) ||
+          acceptChainContact(collider, target, near, false))
+      );
+    })
     .map(([handle]) => handle)
     .sort((a, b) => a - b);
 }
@@ -248,6 +258,10 @@ export interface ShapeHit extends RayHit {
 }
 
 export interface CastOptions extends QueryFilter {
+  /** Total world rotation in radians, [angle] in 2D or axis times angle in 3D. */
+  readonly angularDisplacement?: NumericInput;
+  /** World centre of rotation at the start. Defaults to the shape origin. */
+  readonly pivot?: NumericInput;
   readonly rotation?: NumericInput;
   /** Stop this many metres before touching. */
   readonly skin?: number;
@@ -263,30 +277,22 @@ export function shapeCast(
   displacement: NumericInput,
   options: CastOptions = {}
 ): ShapeHit | undefined {
-  validateShape(shape);
-  requireWorldShape(world, shape);
-  const local = copyShape(shape);
-  const p = readWorldVector(world, 'origin', origin);
-  const v = readWorldVector(world, 'displacement', displacement);
-  const q =
-    options.rotation === undefined
-      ? [...BODY_FIELDS.rotation.initial]
-      : readWorldRotation(world, 'rotation', options.rotation);
-  const pose = makePose(p, q);
-  const skin = options.skin ?? 0;
-  if (!Number.isFinite(skin) || skin < 0)
-    throw new RangeError('skin must be finite and nonnegative');
+  const { motion, box, skin } = castMotion(world, shape, origin, displacement, options);
+  const { shape: local, pose, move: v } = motion;
   const { tolerance } = COLLISION_DEFAULTS;
-  const start = poseAabb(pose, kernelOf(local).halfExtents(local), skin + tolerance);
-  const box = {
-    min: triple(start.min.map((x, i) => x + Math.min(0, v[i]!))),
-    max: triple(start.max.map((x, i) => x + Math.max(0, v[i]!))),
-  };
   let best: ShapeHit | undefined;
   for (const [handle, c] of candidates(world, options)) {
     if (!aabbOverlap(box, colliderAabb(world, c))) continue;
-    const hit = sweep(local, pose, v, colliderProxy(world, c), skin, best?.fraction);
-    if (!hit) continue;
+    const hit = motion.angle
+      ? rigidSweep(
+          motion,
+          rigidMotion(c.shape, colliderPose(world, c), [0, 0, 0]),
+          skin,
+          best?.fraction,
+          options.slide
+        )
+      : sweep(local, pose, v, colliderProxy(world, c), skin, best?.fraction);
+    if (!hit || !acceptChainContact(c, hit.proxyB, hit.near, false)) continue;
     const { near, fraction, closing } = hit;
     if (options.slide && fraction === 0 && closing <= tolerance) continue;
     if (best && fraction === best.fraction && handle > best.collider) continue;

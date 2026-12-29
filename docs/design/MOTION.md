@@ -27,9 +27,39 @@ addCollider(w, ball, { shape, density: 1 });
 stepContinuous(w, 0.01); // split at impact
 ```
 
-`raycastAll` sorts by distance and then collider handle. `queryAabb` returns broadphase candidates. `projectPoint` finds the nearest closed solid, returning the input point inside. `pointQuery`, `overlap`, `raycast` and casts accept a final filter with optional excluded body or collider, sensor exclusion, groups, body types and predicate. `shapeCast` accepts a displacement and a fixed rotation, with optional skin in metres. `moveCharacter` returns a proposed position, actual translation, ground flag and slide hits. Supply a character body exclusion and apply the result with `setKinematicTarget` if appropriate.
+`raycastAll` sorts by distance and then collider handle. `queryAabb` returns broadphase candidates. `projectPoint` finds the nearest closed solid, returning the input point inside. `pointQuery`, `overlap`, `raycast` and casts accept a final filter with optional excluded body or collider, sensor exclusion, groups, body types and predicate.
 
-`stepContinuous` sweeps relative translations after a trial solve, including secondary impacts after a bounce. Trial states use `structuredClone`. Each accepted slice counts toward `world.steps`. The total elapsed time is the original dt. The same external loads act over all slices. Supply either built-in stepper as `advance`. It may run repeatedly on trial worlds. The method restores the initial state if it cannot finish within `maxSubsteps` (default `substeps + 32`). CCD costs extra memory and pair checks. Large accelerations and fast rotation require short fixed intervals or additional regular `substeps`. Rotation between poses is not swept. Sensors detect discrete overlaps.
+### Rotating casts
+
+`shapeCast` accepts an initial `rotation`, an optional `skin` in metres and an optional `angularDisplacement` in radians. Use a single angle in 2D and a world axis times an angle in 3D. The default pivot is the shape origin. If supplied, the world `pivot` translates by the displacement and the shape orbits it. Use `fraction` to locate the first contact on a turn. The `distance` field measures pivot travel and is zero during pure rotation.
+
+```ts
+const rotor = { type: 'rectangle', halfExtents: [2, 0.01] } as const;
+const hit = shapeCast(w, rotor, [0, 0], [0, 0], {
+  angularDisplacement: [2 * Math.PI],
+  excludeSensors: true,
+});
+```
+
+`stepContinuous` sweeps the solved translation and rotation of both bodies, including off-centre colliders and secondary impacts after a bounce. It preserves whole turns from integrated velocities and uses the shortest rotation for position targets. A rotating support-plane bound accounts for changes in the leading vertex. An orbiting ball uses a squared-distance bound to handle narrow, nearly concentric clearances.
+
+Trial states use `structuredClone`. Each accepted slice counts toward `world.steps`. The total elapsed time is the original dt. The same external loads act over all slices. Supply either built-in stepper as `advance`. It may run repeatedly on trial worlds. The method restores the initial state if it cannot finish within `maxSubsteps` (default `substeps + 32`). CCD costs extra memory and pair checks. Motion is interpolated with constant velocity per trial. Use shorter regular `substeps` for highly accelerated motion, changes of spin axis and long-lived contacts. Sensors detect discrete overlaps.
+
+### Characters
+
+`moveCharacter` proposes a position, actual translation, ground flag and slide hits without changing the world. Use `excludeBody` for a character already represented in the world. Set `maxSlope` in radians and `snapToGround` in metres. The optional stair check requires ground support, head clearance, a clear path and a walkable tread. It only consumes requested horizontal motion. Dynamic stairs require `includeDynamicBodies: true`.
+
+```ts
+const move = moveCharacter(w, shape, [0, 0.251], [0.05, 0], {
+  excludeBody: character,
+  autostep: { maxHeight: 0.3, minWidth: 0.25 },
+  snapToGround: 0.1,
+});
+const velocity = solveCharacterCollisionImpulses(w, move, [3, 0], 75);
+setKinematicTarget(w, character, move.position);
+```
+
+The optional impulse step takes the attempted velocity in m/s and finite character mass in kg. It applies inelastic normal impulses at the hit points on movable bodies and returns the character velocity after recoil. This accounts for inertia and locked degrees of freedom. Apply it once per proposal if the controller is responsible for pushing. Avoid applying a second response for the same contact in the world solver.
 
 ## Integration and contacts
 
@@ -46,3 +76,6 @@ step(w, dt, {
 ```
 
 The optional hooks run on both backends. Keep filters and material callbacks pure. A false filter suppresses events and solving. A false pre-solve result suppresses impulse response and preserves detection. Post-solve runs after the step, once per solved point, reporting the world impulse on body B and average normal force.
+
+
+When warm starting is active, `postSolve` reports `persisted` for a point matched against the previous step. Each cached point can be used once. Matching uses positions relative to both bodies so a shared translation preserves a resting pair. Opposed normals discard the match. Tangential impulses are reprojected when the basis rotates.

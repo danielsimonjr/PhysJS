@@ -131,3 +131,31 @@ it('reads recorded angular masks and subscribes to impacts at the recorded speed
     expect(hits[0]!.approachSpeed).toBeCloseTo(4, 10);
   }
 });
+
+for (const dims of [2, 3] as const) {
+  it(
+    'matches native Box' + dims + 'D distance drive, reversal and release on both steppers',
+    () => {
+      const data = load(dims, 'tether');
+      const initial = createWorld({ dims, gravity: Array(dims).fill(0) });
+      for (const advance of [step, createWasmStepper()]) {
+        const { world, bodies, joints, history } = replayBoxCommands(data, initial, { advance });
+        const body = [...bodies.values()][1]!;
+        expect(joints.size).toBe(0);
+        const x = [3, 2.974999905, 2.987499952, 3, 3.012500048];
+        const velocity = [0, -0.5, 0.25, 0.25, 0.25];
+        for (let index = 0; index < 5; index++) {
+          seekFrame(world, history, index + 1);
+          const joint = [...world.joints.byHandle.values()][0];
+          if (index < 3) {
+            expect(joint?.localAnchorA).toEqual([1, 0, 0]);
+            expect(joint?.restLength).toBeCloseTo(index === 2 ? 1.975 : 2, 6);
+            if (index > 0) expect(joint?.motor?.speed).toBe(velocity[index]!);
+          } else expect(joint).toBeUndefined();
+          expect(Math.abs(getPosition(world, body)[0]! - x[index]!)).toBeLessThan(1e-7);
+          expect(getLinearVelocity(world, body)[0]).toBeCloseTo(velocity[index]!, 10);
+        }
+      }
+    }
+  );
+}

@@ -75,7 +75,7 @@ Supported streams use little-endian single-precision positions, metres, and the 
 
 - Supported operations include gravity, motion locks, hit thresholds and recycling changes, active body creation and destruction, transforms, velocities, damping, gravity scale, forces, torques, impulses, sleep, shape creation and removal, positive density changes on mass-bearing shapes, friction, restitution, stationary surface materials, hit subscriptions and filter changes. Each frame can request 1–1024 substeps.
 - Native solver internals, state hashes, per-body sleeping thresholds, safety factors, native overlap subscriptions, custom data and display metadata do not drive PhysJS. The returned `hashes` contain the recorded values for comparison with native tools. Use PhysJS checksums for PhysJS replay.
-- Default all-bit masks map to all 32 PhysJS bits. Other masks must fit 32 bits. Unsupported filters, deferred mass updates, native bullet bodies, unsupported opcodes such as joint creation and malformed payloads cause a diagnostic with the opcode and byte offset. Commands are evaluated with PhysJS contact, mass and integration rules. Dynamic bodies must keep their origin at the mass centroid and axes aligned to principal inertia. General deferred mass edits, moving materials, standalone per-face materials and snapshot restoration remain open.
+- Default all-bit masks map to all 32 PhysJS bits. Other masks must fit 32 bits. Unsupported filters, deferred mass updates, native bullet bodies, unsupported opcodes such as wheel joint creation and malformed payloads cause a diagnostic with the opcode and byte offset. Commands are evaluated with PhysJS contact, mass and integration rules. Dynamic bodies must keep their origin at the mass centroid and axes aligned to principal inertia. General deferred mass edits, moving materials, standalone per-face materials and snapshot restoration remain open.
 
 ### Supported geometry
 
@@ -106,3 +106,10 @@ The following closest rays start at y = 3 m and travel down 10 m after frame one
 | Box3D compressed grid | 20.5, 0.25 | 2.62500954 | 2.62500954 |
 | Box3D hole | 23, 0.25 | miss | miss |
 | Box2D and Box3D moving box | 30, 0 | 2 | 2 |
+
+
+### Distance joint recordings
+
+The decoder handles creating and removing distance joints, changing their length, and enabling and retuning springs, travel limits and motors. It converts the two recorded local anchors to world anchors at creation. The native spring switch selects variable-length behavior. While disabled, the motor and limit settings are retained for later activation. The result's `joints` map contains live joint handles by stored ID. Start recording before the joint is created. Constraint tuning, event thresholds and native wake flags use PhysJS defaults. Other joint types and native joint snapshot data are unsupported.
+
+The [planar](../../functions/tests/fixtures/tether.b2rec) and [spatial](../../functions/tests/fixtures/tether.b3rec) captures fix the first anchor at x = 1 m and start a radius 0.5 m ball at x = 3 m. Gravity is zero. The first frame holds a rigid length of 2 m. In frame two, a zero-hertz spring permits changing the length with a −0.5 m/s drive capped at 100 N. Frame three switches the rest length to 1.975 m and reverses the drive to 0.25 m/s. Frame four removes the joint. Using 50 ms frames and two substeps, both native engines measured x positions of 3, 2.974999905, 2.987499952, 3 and 3.012500048 m. [Both PhysJS steppers](../../functions/tests/box-recording.test.ts) matched to 0.1 μm. This experiment checks switching and velocity control without spring oscillation.

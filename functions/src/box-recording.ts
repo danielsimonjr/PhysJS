@@ -23,6 +23,7 @@ import {
   setCollisionGroups,
 } from './world/colliders';
 import { boxGeometry, boxRegistry } from './box-geometry';
+import { BoxJoints } from './box-joints';
 import { requireSlot } from './world/handles';
 import {
   setAxisLocks,
@@ -398,6 +399,8 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
   if (file.dims !== initial.dims) throw new RangeError('wrong Box recording dimension');
   const world = structuredClone(initial);
   const bodies = new Map(options.bodies);
+  const joints = new BoxJoints(world);
+  const createDistance = world.dims === 2 ? 0x98 : 0x91;
   const chains = new Map(options.chains);
   if (new Set(chains.values()).size !== chains.size)
     throw new RangeError('duplicate chain binding');
@@ -431,7 +434,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
       if (op === 0xf2) {
         r.vec();
         r.vec();
-      } else if (op <= 0x10 || op === 0x80 || op === 0xf1) {
+      } else if (op <= 0x10 || op === createDistance || op === 0x80 || op === 0xf1) {
         const id = r.int();
         worldId ??= id;
         if (worldId !== id) throw new RangeError('multiple native worlds');
@@ -450,12 +453,14 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
         } else if (op === 0x06) setGravity(world, r.vec());
         else if (op === 0x09) setContactRecycleDistance(world, r.number());
         else if (op === 0x10) newBody(world, r, bodies);
+        else if (op === createDistance) joints.create(r, bodies);
         else if (op === 0x80) {
           frame(world, r.number(), r.int(), options.advance ?? step);
           recordFrame(world, history);
         } else if (op === 0xf1) hashes.push(r.id());
         else throw new RangeError('unsupported world command');
-      } else if (op === (world.dims === 2 ? 0x45 : 0x46) || (op >= 0x50 && op < 0x70)) {
+      } else if (op >= 0x90 && op < 0xe0) joints.command(op, r);
+      else if (op === (world.dims === 2 ? 0x45 : 0x46) || (op >= 0x50 && op < 0x70)) {
         const id = r.id(),
           handles = shapeParts.get(id);
         if (!handles) throw new RangeError('unbound native shape ' + id);
@@ -479,6 +484,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
         if (op === 0x11) {
           removeBody(world, body);
           bodies.delete(id);
+          joints.prune();
           for (const [key, h] of chains) if (!hasChain(world, h)) chains.delete(key);
           for (const [key, handles] of shapeParts)
             if (!world.colliders.byHandle.has(handles[0]!)) shapeParts.delete(key);
@@ -498,5 +504,5 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
   if (!closed) throw new RangeError('missing Box end marker');
   // Preserve the single-collider lookup. Use shapeParts for a complete surface.
   const shapes = new Map([...shapeParts].map(([key, handles]) => [key, handles[0]!] as const));
-  return { world, bodies, shapes, shapeParts, chains, history, hashes };
+  return { world, bodies, shapes, shapeParts, chains, joints: joints.handles, history, hashes };
 }

@@ -16,6 +16,7 @@ import {
   getTrackSuspensionState,
   removeBody,
   restore,
+  setBodyEnabled,
   setJointMotor,
   setTrackPreload,
   snapshot,
@@ -176,6 +177,31 @@ it('applies opposite roll moments for two physical belts on one grid and rejects
       near([c.normalForce, c.sinkage, c.pressure], [90, 0.005, 1250]);
   }
 }, 15000);
+
+it('rejects the entire shoe batch if a later track has a paused chassis', () => {
+  const w = createWorld({ ...input.world, dims: 3 });
+  const tracks = [-0.32, 0.32].map((x) => {
+    const chassis = addBody(w, { ...input.chassis, type: 'dynamic' });
+    return createArticulatedTrack(w, chassis, { ...options, center: [x, 0, 0] });
+  });
+  const soil = createSoil({ ...input.soil, columns: 36, origin: [-0.72, 0, -1] });
+  const last = tracks[1]!;
+  setBodyEnabled(w, last.chassis, false);
+  const before = checksum(w),
+    terrain = structuredClone(soil);
+  expect(() => applyArticulatedTrackSoil(w, soil, tracks, dt)).toThrow('disabled vehicle chassis');
+  expect(checksum(w)).toBe(before);
+  expect(soil).toEqual(terrain);
+  setBodyEnabled(w, last.chassis, true);
+  // Each shoe still uses ordinary collider filtering independently of its chassis.
+  setBodyEnabled(w, last.shoes[0]!, false);
+  const reports = applyArticulatedTrackSoil(w, soil, tracks, dt);
+  near(
+    reports.map((r) => r.area),
+    [0.36, 0.288]
+  );
+  expect(reports[1]!.shoes[0]!.normalForce).toBe(0);
+});
 
 it('balances shoe soil impulses against whole-vehicle momentum during suspension and pin motion', () => {
   const world = createWorld({ ...input.world, dims: 3 });

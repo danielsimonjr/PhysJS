@@ -115,7 +115,7 @@ export function explode(
     throw new RangeError('invalid explosion parameters');
   const affected: BodyHandle[] = [];
   for (const body of bodyHandles(world)) {
-    if (getBodyType(world, body) !== 'dynamic') continue;
+    if (world.bodies.disabled?.has(body) || getBodyType(world, body) !== 'dynamic') continue;
     const r = sub(bodyPose(world, body).position, p);
     const d = length(r);
     if (d >= radius || d === 0) continue;

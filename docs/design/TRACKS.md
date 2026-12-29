@@ -2,6 +2,8 @@
 
 Use the [pin-linked track](#articulated-track) to study individual shoe impacts, sprocket engagement and hinge loads. The distributed controller below provides a lower-cost suspension and traction model for driving on rigid or deformable ground.
 
+Skip `applyTrackedVehicle` and `applyArticulatedTrackSoil` while the [chassis is paused](MOTION.md#pausing-a-body). A single disabled chassis causes a `RangeError` for the entire batch, leaving belt motion, ground loads and soil history unchanged. Articulated shoes and wheels are separate bodies. Pause them individually to freeze the whole assembly. A paused shoe contributes no soil contact while its chassis remains enabled.
+
 ## Distributed belts
 
 The [tracked vehicle example](../../examples/tracks.json) drives a dynamic 3D chassis over rigid ground or [deformable soil](SOIL.md). The left and right belts each have their own sprocket speed, travel, drive torque and brakes. Call `applyTrackedVehicle` once before each matching world step.

@@ -2,10 +2,15 @@
 import type { BodyHandle, World } from '@danielsimonjr/physjs-core';
 import { bodyPose } from '../collision/pose';
 import { cross, neg, sub, type Vec } from '../collision/vector';
-import { getBodyType } from '../world/bodies';
+import { getBodyType, isBodyEnabled } from '../world/bodies';
 import { requireSlot } from '../world/handles';
 import { readColumn } from '../world/storage';
 import { applyForce, applyTorque } from './loads';
+
+// A paused chassis can still be configured, but must not load a live road or soil.
+export function requireEnabledChassis(world: World, chassis: BodyHandle): void {
+  if (!isBodyEnabled(world, chassis)) throw new RangeError('disabled vehicle chassis');
+}
 
 export class PendingLoads {
   private readonly totals = new Map<BodyHandle, { force: number[]; torque: number[] }>();

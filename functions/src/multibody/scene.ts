@@ -330,6 +330,9 @@ function advance(
     const coupled: ContactManifold[] = [];
     const ordinary: ContactManifold[] = [];
     let contacts: MultibodyContact[] = [];
+    // In staggered mode the ordinary solver has already replaced its cache
+    // by the time the position callback assembles the link constraints.
+    const previous = world.solver.cache;
     let reportLinks: (() => MultibodyContact[]) | undefined;
     const sharedSlots = coupleRigidBodies ? new Set<number>() : undefined;
     const pending = beginStep(
@@ -342,7 +345,15 @@ function advance(
         integrate(world, dt, 'velocity');
       },
       () => {
-        reportLinks ??= solveLinkContacts(world, groups.mechanisms, links, coupled, dt, iterations);
+        reportLinks ??= solveLinkContacts(
+          world,
+          groups.mechanisms,
+          links,
+          coupled,
+          dt,
+          iterations,
+          previous
+        );
         contacts = reportLinks();
         integrate(world, dt, 'position');
       },
@@ -406,6 +417,7 @@ function advance(
         coupled,
         dt,
         iterations + extra,
+        previous,
         {
           batch: shared,
           bodies: pending.bodies,

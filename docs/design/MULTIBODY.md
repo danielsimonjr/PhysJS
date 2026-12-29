@@ -214,7 +214,15 @@ The solver factors the mechanism's mass matrix once, then projects each trial ve
 
 The world's `solver.frictionModel` applies to link contacts. The default `'coulomb'` mode bounds friction by the current normal impulse including rebound. With `'compression'`, the solver freezes the sliding and rolling budgets at maximum compression. Rebound may add normal impulse at each contact point and cannot withdraw the compression impulse at a neighbouring point. With `'cone'`, the solver projects the normal and tangential impulses together using the joint and rigid-body effective masses. This associated friction law can add separation speed during sliding. The solver uses the unconstrained inverse mass matrix to bound each update, then reapplies joint stops and drives. Strong drives, active stops and large mass ratios can require extra iterations.
 
-Both sweep and tree broadphases include mapped colliders directly. A nearby sleeping body stays asleep until a link is predicted to close its gap, requires penetration correction, or transfers an impulse. Geometry recycling retains contact points at unchanged poses while rechecking self-contact and solver filters. The ordinary rigid-body impulse cache remains separate.
+Both sweep and tree broadphases include mapped colliders directly. A nearby sleeping body stays asleep until a link is predicted to close its gap, requires penetration correction, or transfers an impulse. Geometry recycling retains contact points at unchanged poses while rechecking self-contact and solver filters.
+
+### Reusing contact impulses
+
+The world's `solver.warmStart` setting defaults to true. Both scene steppers warm start normal and sliding impulses for link contacts, including self-contact, contacts between mechanisms, and contacts against ordinary bodies. Rolling and twisting resistance start at zero. Read `point.persisted` to see whether a point matched the previous step. This flag can be true even when the old reaction was zero or a joint stop absorbed the old load.
+
+The pair key and participating link IDs must agree. Both body-local anchors must lie within `solver.warmStartRadius` (default 0.05 m), and the two normals must point into the same hemisphere. Each old point can match only once. Reordering the mechanisms keeps these bindings intact. A proxy switching to ordinary rigid contact starts cold. Link impulses scale by the ratio of the new and old time steps. The solver projects the previous world-space sliding impulse onto the current tangent directions and clamps it to the current friction budget.
+
+A world snapshot includes the link impulse cache, and `worldCounters(world).cachedPoints` includes its points. Disabling a body, toggling a sensor, changing collision masks or replacing a shape clears affected impulses. Filtered pairs leave the cache at the next solve. A saved impulse alone cannot wake an inactive support. Set `solver.warmStart` to false for cold solves. Geometry recycling remains independent.
 
 Use a single scene step per time increment. Additional calls to `step` or `stepMultibody` would advance those records again. Mapped proxies cannot also have pending kinematic targets or ordinary world joints. A failed step restores the world and leaves all participating mechanisms unchanged. World snapshots alone omit the mechanisms, so save each state separately for replay.
 
@@ -376,7 +384,7 @@ for (const event of drainEvents(world))
     console.log(event.totalForceMagnitude); // 60 N at the floor
 ```
 
-Each sweep solves ordinary joints and contacts in the connected stack, followed by the link contacts. Both passes update the same linear and angular velocities. Changes reach the next sweep before any poses advance. In compression mode, rebound at either kind of contact can add impulse through neighbours while their friction budgets remain fixed. Ordinary impulses still warm start when enabled. The solver measures approach speeds before applying those cached impulses.
+Each sweep solves ordinary joints and contacts in the connected stack, followed by the link contacts. Both passes update the same linear and angular velocities. Changes reach the next sweep before any poses advance. In compression mode, rebound at either kind of contact can add impulse through neighbours while their friction budgets remain fixed. The solver measures approach speeds and restitution targets before warm-start impulses change the shared velocities.
 
 `iterations` controls the number of shared sweeps and defaults to the world solver count. Raise it for longer chains, large mass ratios or tight force tolerances. The stack includes dynamic bodies reachable from a link through responding contacts or ordinary joints. A common floor or prescribed support does not connect separate stacks. Unrelated rigid islands use the world count. Loads such as explicit springs still apply once per step. The returned array covers the link contacts. Set `contactForceThreshold` on participating colliders and use `drainEvents` for rigid contact loads, or `getJointReaction` for ordinary joints.
 
@@ -390,6 +398,18 @@ Both runs used frictionless spheres of radius 0.5 m, zero restitution, sleeping 
 | Slider (N) | 30.000000 | 29.990514 | 30.000000 | 29.996115 |
 
 A second run put the 1, 2 and 3 kg spheres at X = 0, 1 and 2 m, aligned the slider with X, disabled gravity and moved the floor out of reach. Only the slider started in motion at −3 m/s. Conservation of linear momentum and zero relative speed predict −1.5 m/s for each sphere. After one step, PhysJS matched that value within 10⁻⁸ m/s and Chrono measured −1.499991, −1.499998 and −1.500004 m/s.
+
+#### Warm starting with fewer shared sweeps
+
+The same [press example](../../examples/articulation-stack.json) ran for 120 steps with fewer sweeps. The [independent measurements](../../functions/tests/fixtures/chrono-press.json) used Chrono 10.0.0 `ChSolverPSOR` at the listed iteration caps with `EnableWarmStart` off and on. PhysJS used `coupleRigidBodies: true` with `solver.warmStart` off and on. The table gives peak absolute vertical displacement across all three bodies. The engines use different iteration schedules and convergence criteria.
+
+| Iterations | PhysJS cold (mm) | PhysJS warm (mm) | Chrono cold (mm) | Chrono warm (mm) |
+| --- | ---: | ---: | ---: | ---: |
+| 4 | 14.506 | 1.176 | 8.644 | 6.413 |
+| 8 | 11.621 | 0.381 | 3.759 | 2.813 |
+| 16 | 7.468 | 0.085 | 1.499 | 1.151 |
+
+At four iterations PhysJS reported 13.075 N on the slider at step one in both modes. At step two it reported 20.451 N cold and 27.828 N warm. Chrono measured 1.888 N at step one, then 8.006 and 9.194 N. Warm starting can overshoot transiently. For example, PhysJS reached 39.234 N on step four of the warm run. At step 120 all six PhysJS cases were within 0.055 N of their corresponding Chrono slider loads. Use more sweeps for accurate impact and startup loads.
 
 #### Reduced slider checks against Rapier 2D and 3D
 
@@ -421,7 +441,7 @@ The [regression tests](../../functions/tests/reference-mixed.test.ts) check the 
 
 ### Scope and numerical limits
 
-Mechanisms can exchange contact impulses with one another and with ordinary static, kinematic and dynamic bodies. Only point and fixed-distance joints connect separate models. Ordinary world joints cannot use mapped link proxies. By default the world solves ordinary contacts and joints first, so a subsequent link impulse reaches the rest of a stack on later steps. Enable `coupleRigidBodies` for same-step propagation. Link contacts use discrete detection with a speculative margin and start each step with zero impulse. Fast motion can tunnel, and crowded contact patches may need more sweeps. Use shorter scene steps to check convergence. Dense joint solves and the rollback snapshot make this path best suited to small mechanisms.
+Mechanisms can exchange contact impulses with one another and with ordinary static, kinematic and dynamic bodies. Scene joints can constrain translation, rotation and travel between separate models. Ordinary world joints cannot use mapped link proxies. By default the world solves ordinary contacts and joints first, so a subsequent link impulse reaches the rest of a stack on later steps. Enable `coupleRigidBodies` for same-step propagation. Link contacts use discrete detection with a speculative margin. Fast motion can tunnel, and crowded contact patches may need more sweeps. Use shorter scene steps to check convergence. Dense joint solves and the rollback snapshot make this path best suited to small mechanisms.
 
 ## URDF and prescribed motion
 

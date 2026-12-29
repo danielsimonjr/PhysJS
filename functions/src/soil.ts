@@ -11,18 +11,8 @@ import { readValue } from './world/validate';
 export type { SoilColliderFootprint } from './soil-geometry';
 export type { BulldozingOptions } from './soil-flow';
 
-export interface SoilOptions {
-  /** Optional deposition at the edges of ruts, followed by local slope relaxation. */
-  readonly bulldozing?: BulldozingOptions;
-  /** Minimum X, reference surface Y, minimum Z in m. */
-  readonly origin: readonly number[];
-  readonly columns: number;
-  readonly rows: number;
-  readonly cellSize: number;
-  /** Collider rays along each horizontal axis of one cell, 1–8. Defaults to 1. */
-  readonly samplesPerAxis?: number;
-  /** Initial elevations relative to origin Y, in row-major order with X fastest. */
-  readonly heights?: readonly number[];
+/** Properties of a vertical soil column. */
+export interface SoilMaterial {
   /** Bekker moduli. Pressure = (Kc / width + Kphi) * sinkage ** exponent. */
   readonly bekkerKc: number;
   readonly bekkerKphi: number;
@@ -38,8 +28,28 @@ export interface SoilOptions {
   readonly shearLength: number;
 }
 
+export interface SoilOptions extends SoilMaterial {
+  /** Optional deposition at the edges of ruts, followed by local slope relaxation. */
+  readonly bulldozing?: BulldozingOptions;
+  /** Minimum X, reference surface Y, minimum Z in m. */
+  readonly origin: readonly number[];
+  readonly columns: number;
+  readonly rows: number;
+  readonly cellSize: number;
+  /** Collider rays along each horizontal axis of one cell, 1–8. Defaults to 1. */
+  readonly samplesPerAxis?: number;
+  /** Initial elevations relative to origin Y, in row-major order with X fastest. */
+  readonly heights?: readonly number[];
+  /** Additional materials. Each entry inherits unspecified properties from the base soil. */
+  readonly materials?: readonly Partial<SoilMaterial>[];
+  /** Row-major palette indices. Zero selects the base soil, one the first override. */
+  readonly materialIndices?: readonly number[];
+}
+
 export interface Soil {
   readonly options: SoilOptions;
+  /** Validated material palette, with the base soil at index zero. */
+  readonly materials: readonly SoilMaterial[];
   /** Absolute reference elevations including transported material, total sinkage and permanent rut depth, in m. */
   readonly rest: Float64Array;
   readonly sinkage: Float64Array;
@@ -53,6 +63,8 @@ export interface Soil {
 }
 
 export interface SoilSample {
+  /** Index into soil.materials for this cell. */
+  materialIndex: number;
   height: number;
   /** Surface normal from finite differences of deformed cell heights. */
   normal: number[];
@@ -99,6 +111,48 @@ export interface SoilContact {
   sinkage: number;
 }
 
+const materialFields = [
+  'bekkerKc',
+  'bekkerKphi',
+  'exponent',
+  'elasticStiffness',
+  'damping',
+  'cohesion',
+  'frictionAngle',
+  'shearLength',
+];
+
+function material(input: SoilMaterial): SoilMaterial {
+  for (const key of ['exponent', 'elasticStiffness', 'shearLength'] as const)
+    scalar(key, input[key]);
+  for (const key of ['bekkerKc', 'bekkerKphi', 'cohesion', 'frictionAngle'] as const)
+    scalar(key, input[key], 'nonNegative');
+  if (input.bekkerKc === 0 && input.bekkerKphi === 0)
+    throw new RangeError('Expected a nonzero Bekker modulus');
+  if (input.frictionAngle >= Math.PI / 2) throw new RangeError('Friction angle must be below π/2');
+  if (input.damping !== undefined) scalar('damping', input.damping, 'nonNegative');
+  const {
+    bekkerKc,
+    bekkerKphi,
+    exponent,
+    elasticStiffness,
+    damping = 0,
+    cohesion,
+    frictionAngle,
+    shearLength,
+  } = input;
+  return Object.freeze({
+    bekkerKc,
+    bekkerKphi,
+    exponent,
+    elasticStiffness,
+    damping,
+    cohesion,
+    frictionAngle,
+    shearLength,
+  });
+}
+
 export function createSoil(input: SoilOptions): Soil {
   fields('soil', input, [
     'origin',
@@ -108,14 +162,9 @@ export function createSoil(input: SoilOptions): Soil {
     'samplesPerAxis',
     'bulldozing',
     'heights',
-    'bekkerKc',
-    'bekkerKphi',
-    'exponent',
-    'elasticStiffness',
-    'damping',
-    'cohesion',
-    'frictionAngle',
-    'shearLength',
+    ...materialFields,
+    'materials',
+    'materialIndices',
   ]);
   const bulldozing = input.bulldozing === undefined ? undefined : checkFlow(input.bulldozing);
   const { columns, rows, cellSize, samplesPerAxis = 1 } = input;
@@ -130,17 +179,30 @@ export function createSoil(input: SoilOptions): Soil {
   )
     throw new RangeError('Expected positive integer soil dimensions');
   const origin = Object.freeze(vector('origin', input.origin));
-  for (const key of ['cellSize', 'exponent', 'elasticStiffness', 'shearLength'] as const)
-    scalar(key, input[key]);
-  for (const key of ['bekkerKc', 'bekkerKphi', 'cohesion', 'frictionAngle'] as const)
-    scalar(key, input[key], 'nonNegative');
-  if (input.bekkerKc === 0 && input.bekkerKphi === 0)
-    throw new RangeError('Expected a nonzero Bekker modulus');
-  if (input.frictionAngle >= Math.PI / 2) throw new RangeError('Friction angle must be below π/2');
-  if (input.damping !== undefined) scalar('damping', input.damping, 'nonNegative');
+  scalar('cellSize', cellSize);
+  const base = material(input);
+  const materials: SoilMaterial[] = [base];
+  const count = columns * rows;
+  let map: Pick<SoilOptions, 'materials' | 'materialIndices'> = {};
+  if (input.materials !== undefined || input.materialIndices !== undefined) {
+    if (!Array.isArray(input.materials) || !input.materials.length)
+      throw new TypeError('Expected a non-empty soil material palette');
+    const overrides = Array.from(input.materials, (entry: Partial<SoilMaterial>) => {
+      fields('soil material', entry, materialFields);
+      const copy = Object.freeze({ ...entry });
+      materials.push(material({ ...base, ...copy }));
+      return copy;
+    });
+    const indices = readValue('materialIndices', input.materialIndices, {
+      components: count,
+      rule: 'nonNegative',
+    });
+    if (!indices.every((i) => Number.isInteger(i) && i < materials.length))
+      throw new RangeError('Invalid soil material index');
+    map = { materials: Object.freeze(overrides), materialIndices: Object.freeze(indices) };
+  }
   scalar('grid X extent', origin[0]! + columns * cellSize, 'finite');
   scalar('grid Z extent', origin[2]! + rows * cellSize, 'finite');
-  const count = columns * rows;
   const heights =
     input.heights === undefined
       ? undefined
@@ -150,10 +212,12 @@ export function createSoil(input: SoilOptions): Soil {
   return {
     options: Object.freeze({
       ...input,
+      ...map,
       origin,
       ...(heights ? { heights } : {}),
       ...(bulldozing ? { bulldozing } : {}),
     }),
+    materials: Object.freeze(materials),
     rest: finite(rest),
     sinkage: new Float64Array(count),
     rut: new Float64Array(count),
@@ -195,6 +259,7 @@ export function soilSample(soil: Soil, x: number, z: number): SoilSample | undef
   const dx = gradient(k % columns, columns, 1),
     dz = gradient(Math.floor(k / columns), rows, columns);
   return {
+    materialIndex: soil.options.materialIndices?.[k] ?? 0,
     height: elevation(soil, k),
     normal: unit([-dx, 1, -dz])!,
     pressure: soil.pressure[k]!,
@@ -204,7 +269,7 @@ export function soilSample(soil: Soil, x: number, z: number): SoilSample | undef
   };
 }
 
-function resistance(o: SoilOptions, depth: number, width: number, rut: number): number {
+function resistance(o: SoilMaterial, depth: number, width: number, rut: number): number {
   return Math.min(
     o.elasticStiffness * (depth - rut),
     ((width > 0 ? o.bekkerKc / width : 0) + o.bekkerKphi) * depth ** o.exponent
@@ -217,25 +282,31 @@ export function soilPressure(
   depth: number,
   width: number,
   rut = 0,
-  verticalVelocity = 0
+  verticalVelocity = 0,
+  materialIndex = 0
 ): number {
   scalar('depth', depth, 'finite');
   scalar('width', width);
   scalar('rut', rut, 'nonNegative');
   scalar('verticalVelocity', verticalVelocity, 'finite');
-  return pressureAt(soil, depth, width, rut, verticalVelocity);
+  if (
+    !Number.isInteger(materialIndex) ||
+    materialIndex < 0 ||
+    materialIndex >= soil.materials.length
+  )
+    throw new RangeError('Invalid soil material index');
+  return pressureAt(soil.materials[materialIndex]!, depth, width, rut, verticalVelocity);
 }
 
 // Width zero denotes a degenerate sampled patch, with no cohesive contribution.
 function pressureAt(
-  soil: Soil,
+  o: SoilMaterial,
   depth: number,
   width: number,
   rut: number,
   verticalVelocity: number
 ) {
   if (depth <= rut) return 0;
-  const o = soil.options;
   return scalar(
     'pressure',
     Math.max(0, resistance(o, depth, width, rut) - (o.damping ?? 0) * verticalVelocity),
@@ -491,7 +562,6 @@ function integrate(
 ): SoilContact[] {
   scalar('dt', dt);
   const time = scalar('time', soil.time + dt);
-  const o = soil.options;
   const contacts: SoilContact[] = pads.map(() => ({
     point: [0, 0, 0],
     normal: [0, 1, 0],
@@ -504,6 +574,7 @@ function integrate(
   }));
   const updates = new Map<number, Update>();
   for (const [k, list] of patches(soil, pads, world)) {
+    const o = soil.materials[soil.options.materialIndices?.[k] ?? 0]!;
     const rut = soil.rut[k]!;
     const u: Update = { area: 0, sinkage: 0, rut, pressure: 0, shearX: 0, shearZ: 0 };
     for (const { index, point, area, width } of exposed(list)) {
@@ -513,7 +584,7 @@ function integrate(
       if (depth <= rut) continue;
       const arm = sub(point, p.anchor);
       const v = add(p.velocity, cross(p.spin, arm));
-      const pressure = pressureAt(soil, depth, width, rut, v[1]!);
+      const pressure = pressureAt(o, depth, width, rut, v[1]!);
       const support = pressure * area;
       const jx = soil.shear[2 * k]! + v[0]! * dt,
         jz = soil.shear[2 * k + 1]! + v[2]! * dt;
@@ -556,7 +627,8 @@ function integrate(
     )
       throw new RangeError('Non-finite footprint response');
   }
-  const shifted = o.bulldozing ? transportSoil(soil, updates, o.bulldozing) : undefined;
+  const { bulldozing } = soil.options;
+  const shifted = bulldozing ? transportSoil(soil, updates, bulldozing) : undefined;
   if (!commit) return contacts;
   prepare?.(contacts);
   // Commit only after the entire batch has been validated. Released cells rebound elastically.

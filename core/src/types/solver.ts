@@ -14,6 +14,12 @@ export interface CachedImpulse {
   readonly localB?: readonly number[];
   /** Previous world contact normal, used to transport tangential impulses. */
   readonly direction?: readonly number[];
+  /** Participating reduced-coordinate endpoints and step length, absent on rigid pairs. */
+  readonly articulation?: {
+    readonly linkA: string | undefined;
+    readonly linkB: string | undefined;
+    readonly dt: number;
+  };
   /** Accumulated normal impulse, N s. */
   readonly normal: number;
   /** Accumulated impulses along the two tangents, N s. */

@@ -13,6 +13,7 @@ import {
   getAngularVelocity,
   getLinearVelocity,
   getPosition,
+  setBodyEnabled,
   setLinearVelocity,
   step,
   stepSoil,
@@ -337,6 +338,25 @@ it('preserves terrain history and both belt states if a rigid-only torque calcul
   expect(checksum(world)).toBe(before);
   expect(soil).toEqual(terrain);
   expect(v).toEqual(state);
+});
+
+it('rejects a paused belt drive before changing the moving support, tracks or soil', () => {
+  const { world, b, v } = setup(0.65, 'moving');
+  const soil = createSoil({ ...soilOptions, origin: [-2, 0.03, -2], rows: 16, columns: 8 });
+  applyTrackedVehicle(world, v, drive, dt, soil);
+  expect(soil.active.size).toBeGreaterThan(0);
+  setBodyEnabled(world, b, false);
+  const terrain = structuredClone(soil),
+    state = structuredClone(v),
+    before = checksum(world);
+  for (const surface of [undefined, soil]) {
+    expect(() => applyTrackedVehicle(world, v, drive, dt, surface)).toThrow(
+      'disabled vehicle chassis'
+    );
+    expect(checksum(world)).toBe(before);
+    expect(soil).toEqual(terrain);
+    expect(v).toEqual(state);
+  }
 });
 
 it('validates mixed rigid and deformable loads before changing the world or terrain', () => {

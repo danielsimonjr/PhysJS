@@ -16,7 +16,7 @@ import {
 } from '../collision/queries';
 import { add, dot, sub, scale, unit, length, cross } from '../collision/vector';
 import { applyImpulse, velocityAtPoint } from './actions';
-import { PendingLoads } from './pending-loads';
+import { PendingLoads, requireEnabledChassis } from './pending-loads';
 import { bodyPose, directionToWorld, pointToWorld } from '../collision/pose';
 import { getBodyType } from '../world/bodies';
 import { requireSlot, activeCollider } from '../world/handles';
@@ -378,6 +378,7 @@ export function applyRayWheel(
   chassis: BodyHandle,
   wheel: RayWheel
 ): WheelContact | undefined {
+  requireEnabledChassis(world, chassis);
   const contact = previewRayWheel(world, chassis, wheel);
   if (!contact) return;
   const loads = new PendingLoads(world);

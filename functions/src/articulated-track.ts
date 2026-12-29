@@ -12,6 +12,7 @@ import { bodyPose, directionToWorld, pointToWorld } from './collision/pose';
 import { add, cross, dot, length, scale, sub, unit } from './collision/vector';
 import { fields, scalar, vector } from './continuum/common';
 import { velocityAtPoint } from './dynamics/actions';
+import { requireEnabledChassis } from './dynamics/pending-loads';
 import {
   addJoint,
   getJoint,
@@ -472,6 +473,7 @@ export function applyArticulatedTrackSoil(
   // the motion of each shoe, so no virtual belt speed is added.
   const byBody = new Map<BodyHandle, ColliderHandle[]>();
   const groups = tracks.map((track: ArticulatedTrack) => {
+    requireEnabledChassis(world, track.chassis);
     const origin = bodyPose(world, track.chassis).position;
     const offset = byBody.size;
     const arms = track.shoes.map((body) => {

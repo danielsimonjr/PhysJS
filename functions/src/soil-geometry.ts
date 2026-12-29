@@ -198,6 +198,8 @@ export function sampleSoilGeometry(
       }
     }
   }
-  if (soil.options.bekkerKc) widths(hits, nx, h);
+  // Width belongs to the connected contact patch, including adjacent samples
+  // on material with Kc = 0. Use the local Kc only after grouping the hits.
+  if (soil.materials.some((m) => m.bekkerKc > 0)) widths(hits, nx, h);
   return hits;
 }

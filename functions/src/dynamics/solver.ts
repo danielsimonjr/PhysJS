@@ -355,10 +355,17 @@ function anchor(body: SolverBody, position: Vec) {
 }
 
 /** An old contact can seed at most one new point, even on a narrow face. */
-function cachedFor(previous: CachedImpulse[], current: CachedImpulse, radius: number) {
+export function cachedFor(previous: CachedImpulse[], current: CachedImpulse, radius: number) {
   let best = -1;
   let bestDistance = radius;
   for (const [i, c] of previous.entries()) {
+    // The same proxy can participate as a reduced link or as a prescribed
+    // rigid obstacle. Only transfer impulses between matching roles.
+    if (
+      c.articulation?.linkA !== current.articulation?.linkA ||
+      c.articulation?.linkB !== current.articulation?.linkB
+    )
+      continue;
     if (c.direction && dot(c.direction, current.direction!) <= 0) continue;
     const d =
       c.localA && c.localB

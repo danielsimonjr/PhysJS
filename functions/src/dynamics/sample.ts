@@ -45,8 +45,8 @@ export function worldInverseInertia(
   inverseInertia: readonly number[],
   x: readonly number[]
 ): number[] {
-  const local = quaternionRotate(quaternionConjugate(q), x);
-  return quaternionRotate(q, dotMultiply(local, inverseInertia) as number[]);
+  const local = quaternionRotate(quaternionConjugate(q), x as number[]);
+  return quaternionRotate(q as number[], dotMultiply(local, inverseInertia) as number[]);
 }
 
 /**

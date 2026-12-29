@@ -31,10 +31,8 @@ import {
   type SolverBody,
 } from '../dynamics/solver';
 
-type Quat = Parameters<typeof quaternionRotate>[0];
-type Vec3 = Parameters<typeof quaternionRotate>[1];
 const rotate = (q: readonly number[], v: readonly number[]): number[] =>
-  quaternionRotate(q as unknown as Quat, v as unknown as Vec3);
+  quaternionRotate(q as number[], v as number[]);
 
 const MODES = new Map<string, { linear: LinearMode; angular: AngularMode }>(
   JOINT_TYPES.map((row) => [row.name, { linear: row.linear, angular: row.angular }])
@@ -85,16 +83,8 @@ const angularRow = (a: SolverBody, b: SolverBody, d: number[], target: number) =
 const ANGULAR_ROWS: Readonly<Record<AngularMode, RowsFn>> = {
   locked: (joint, a, b, dt) => {
     // Error: the rotation from B's target orientation qA * reference to qB, world frame.
-    const target = quaternionMultiply(
-      a.rotation as unknown as Quat,
-      joint.reference as unknown as Quat
-    );
-    const error = rotationVector(
-      quaternionMultiply(
-        b.rotation as unknown as Quat,
-        quaternionConjugate(target as unknown as Quat) as unknown as Quat
-      ) as unknown as number[]
-    );
+    const target = quaternionMultiply([...a.rotation], [...joint.reference]);
+    const error = rotationVector(quaternionMultiply([...b.rotation], quaternionConjugate(target)));
     const beta = SOLVER_DEFAULTS.jointBaumgarte / dt;
     return AXES.map((axis, k) => angularRow(a, b, [...axis], -beta * error[k]!));
   },

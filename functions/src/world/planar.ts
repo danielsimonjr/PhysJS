@@ -31,12 +31,10 @@ export interface PlanarViewFns {
 }
 
 const Z_AXIS = [0, 0, 1];
-type Axis = Parameters<typeof quaternionFromAxisAngle>[0];
-type Quat = Parameters<typeof quaternionLog>[0];
 
 /** Angle about +z of a rotation about +z, in (-pi, pi]. */
 function angleOf(q: readonly number[]): number {
-  const log = quaternionLog(q as unknown as Quat) as unknown as number[];
+  const log = quaternionLog(q);
   const angle = 2 * log[3]!;
   return angle - 2 * Math.PI * Math.round(angle / (2 * Math.PI));
 }
@@ -62,7 +60,7 @@ export const PLANAR_VIEWS: Readonly<Record<PlanarView, PlanarViewFns>> = Object.
   },
   angle: {
     schema: (): ValueSchema => ({ components: 1, rule: 'finite' }),
-    lift: (v) => quaternionFromAxisAngle(Z_AXIS as unknown as Axis, v[0]!) as unknown as number[],
+    lift: (v) => quaternionFromAxisAngle(Z_AXIS, v[0]!),
     project: (v) => [angleOf(v)],
   },
   moment: {

@@ -30,7 +30,6 @@ const BY_NAME = new Map<string, { row: JointTypeRecord; keys: ReadonlySet<string
   ])
 );
 
-type Quat = Parameters<typeof quaternionMultiply>[0];
 const triple = (v: readonly number[]): [number, number, number] => [v[0]!, v[1]!, v[2]!];
 
 /** Reads parameter `name` of `row`, or `undefined` when it is optional and omitted. */
@@ -89,10 +88,7 @@ export function addJoint(world: World, descriptor: JointDescriptor): JointHandle
   }
   const poseA = bodyPose(world, bodyA);
   const poseB = bodyPose(world, bodyB);
-  const reference = quaternionMultiply(
-    quaternionConjugate(poseA.rotation as unknown as Quat) as unknown as Quat,
-    poseB.rotation as unknown as Quat
-  ) as unknown as number[];
+  const reference = quaternionMultiply(quaternionConjugate(poseA.rotation), [...poseB.rotation]);
   const record: JointRecord = {
     type: row.name as JointRecord['type'],
     bodyA,

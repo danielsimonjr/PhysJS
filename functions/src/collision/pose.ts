@@ -27,17 +27,14 @@ export interface Pose {
   readonly matrix: readonly (readonly number[])[];
 }
 
-type Quat = Parameters<typeof quaternionRotate>[0];
-type Vec3 = Parameters<typeof quaternionRotate>[1];
-
 /** A pose from a position and a quaternion, which is normalized. */
 export function makePose(position: Vec, rotation: Vec): Pose {
-  const q = quaternionNormalize(rotation as unknown as Quat) as unknown as number[];
+  const q = quaternionNormalize(rotation);
   return {
     position: Array.from(position),
     rotation: q,
-    inverse: quaternionConjugate(q as unknown as Quat) as unknown as number[],
-    matrix: quaternionToRotationMatrix(q as unknown as Quat) as unknown as number[][],
+    inverse: quaternionConjugate(q),
+    matrix: quaternionToRotationMatrix(q),
   };
 }
 
@@ -52,10 +49,10 @@ export function bodyPose(world: World, body: BodyHandle): Pose {
 
 /** A local direction in the world frame. */
 export const directionToWorld = (pose: Pose, d: Vec): number[] =>
-  quaternionRotate(pose.rotation as unknown as Quat, d as unknown as Vec3);
+  quaternionRotate(pose.rotation as number[], d as number[]);
 /** A world direction in the local frame. */
 export const directionToLocal = (pose: Pose, d: Vec): number[] =>
-  quaternionRotate(pose.inverse as unknown as Quat, d as unknown as Vec3);
+  quaternionRotate(pose.inverse as number[], d as number[]);
 /** A local point in the world frame. */
 export const pointToWorld = (pose: Pose, p: Vec): number[] =>
   add(directionToWorld(pose, p), pose.position);

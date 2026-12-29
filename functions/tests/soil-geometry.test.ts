@@ -1,5 +1,6 @@
 import { expect, it } from 'bun:test';
 import measured from './fixtures/scm-geometry.json';
+import probes from './fixtures/scm-sphere-rays.json';
 import {
   createWorld,
   addBody,
@@ -10,6 +11,7 @@ import {
   createSoil,
   applySoil,
   soilSample,
+  stepSoil,
   soilHeight,
 } from '../src/index';
 
@@ -119,3 +121,59 @@ for (const key of ['sphere', 'dome', 'ridge', 'eroded'] as const) {
     }
   });
 }
+
+it('isolates the native sphere discrepancy by replaying PyChrono ray depths through PhysJS columns', () => {
+  const actual = createSoil(param),
+    ideal = createSoil(param),
+    sampled = createSoil(param);
+  const world = createWorld({ dims: 3 });
+  const body = addBody(world, { type: 'static' });
+  addCollider(world, body, { density: 1000, shape: { type: 'sphere', radius: 0.25 } });
+  const h = param.cellSize;
+  const rays = new Map(probes.rays.map(([i, j, ...values]) => [11 * i! + j!, values]));
+  // Retain the complete positive quadrant of the potential contact. Negative
+  // coordinates had bitwise identical depths to their reflected partners.
+  const cells = Array.from({ length: 121 }, (_, k) => {
+    const i = Math.floor(k / 11),
+      j = k % 11;
+    const x = i * h,
+      z = j * h;
+    const weight = (i ? 2 : 1) * (j ? 2 : 1);
+    return { x, z, weight, offset: 0.25 - Math.sqrt(Math.max(0, 0.25 ** 2 - x * x - z * z)) };
+  });
+  for (const [t, row] of measured.sphere.entries()) {
+    const d = row[0]!;
+    const replay = (s: typeof actual, bullet: boolean) => {
+      const pads = cells.map(({ x, z, offset }, k) => {
+        const depth = bullet ? (rays.get(k)?.[t] ?? 0) : Math.max(0, d - offset);
+        // Stay inside each cell to avoid overlap at rounded boundaries. Kc
+        // is zero here. Integrate each measured pressure over a full h².
+        return { center: [x, -depth, z], width: 0.95 * h, length: 0.95 * h };
+      });
+      const contacts = stepSoil(s, pads, 0.001);
+      let force = 0,
+        loaded = 0,
+        maxDepthError = 0;
+      for (const [k, c] of contacts.entries()) {
+        if (!c.pressure) continue;
+        const { weight, offset } = cells[k]!;
+        loaded += weight;
+        force += weight * h * h * c.pressure;
+        maxDepthError = Math.max(maxDepthError, Math.abs(c.sinkage - (d - offset)));
+      }
+      return { force, loaded, maxDepthError };
+    };
+    const native = replay(actual, true),
+      analytic = replay(ideal, false);
+    expect(Math.abs(native.force - row[4]!)).toBeLessThan(1e-7);
+    setPosition(world, body, [0, 0.25 - d, 0]);
+    const c = applySoil(world, sampled, [{ body, colliders: 'all' }], 0.001)[0]!;
+    expect(Math.abs(c.normalForce - analytic.force)).toBeLessThan(1e-7);
+    if (t === 6) {
+      expect(native.loaded).toBe(129);
+      expect(analytic.loaded).toBe(97);
+      expect(native.maxDepthError).toBeCloseTo(0.004003005794328, 11);
+      expect(analytic.force).toBeCloseTo(883.359599375, 6);
+    }
+  }
+});

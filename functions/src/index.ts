@@ -255,6 +255,8 @@ export {
   isBodyContactRecyclingEnabled,
 } from './collision/recycle';
 export { inspectBoxRecording, replayBoxCommands, type BoxReplayOptions } from './box-recording';
+export type { BoxQuery } from './box-queries';
+export type { BoxQueryTag } from './box-geometry';
 export type { BoxJointState } from './box-joint-image';
 export { decodeBoxSnapshot, replayBoxRecording } from './box-snapshot';
 export * from './ros2/messages';

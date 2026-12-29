@@ -1,0 +1,286 @@
+import { fields, scalar } from './common';
+import { InvalidDeformation } from './nonlinear';
+import type { Facet } from './shell';
+
+/** Pair the upper face of one panel with the lower face of another. */
+export interface CohesiveInterface {
+  /** Zero-based panel indices. The four corner pairs must coincide at the interface. */
+  readonly lower: number;
+  readonly upper: number;
+  /** Initial traction per metre of opening and of tangential slip (Pa/m). */
+  readonly normalStiffness: number;
+  readonly shearStiffness: number;
+  /** Peak tensile traction in Pa. */
+  readonly strength: number;
+  /** Work per reference area for complete separation in J/m². */
+  readonly fractureEnergy: number;
+  /** Fraction of tensile and shear stiffness already lost, in [0, 1]. */
+  readonly initialDamage?: number;
+}
+
+/** Resolved tensile envelope. Derived openings are in metres. */
+export interface CohesiveLaw extends CohesiveInterface {
+  readonly onset: number;
+  readonly failure: number;
+}
+
+export interface CohesivePoint {
+  /** Weight in reference m². */
+  area: number;
+  /** World upper minus lower face displacement in m and current mean unit normal. */
+  gap: number[];
+  normal: number[];
+  /** Signed normal separation in m, positive in tension. */
+  opening: number;
+  /** Tangential separation in world components, m. */
+  slip: number[];
+  /** Internal traction on the upper side per reference area in world Pa. */
+  traction: number[];
+  /** Largest effective separation to date in m, including this trial. */
+  peak: number;
+  damage: number;
+  /** Stored and dissipated energy densities in J/m². */
+  elastic: number;
+  dissipated: number;
+}
+
+export interface CohesiveResponse {
+  lower: number;
+  upper: number;
+  /** Integrated energies in J. */
+  elastic: number;
+  dissipated: number;
+  /** Two-by-two Gauss points, in element corner order. */
+  points: CohesivePoint[];
+}
+
+interface Panel {
+  section: Facet;
+  nodes: number[];
+  gauss: { n: number[]; jacobian: number }[];
+}
+
+function halfThickness(e: Panel) {
+  return -e.section.layers[0]!.bottom;
+}
+
+export function cohesiveInterfaces(
+  input: readonly CohesiveInterface[] = [],
+  panels: Panel[],
+  rest: Float64Array
+) {
+  if (!Array.isArray(input)) throw new TypeError('Expected cohesive interfaces');
+  const bottom = new Set<number>(),
+    top = new Set<number>();
+  const history = new Float64Array(input.length * 4);
+  const interfaces = Array.from(input, (c: CohesiveInterface, i): CohesiveLaw => {
+    fields('cohesive interface', c, [
+      'lower',
+      'upper',
+      'normalStiffness',
+      'shearStiffness',
+      'strength',
+      'fractureEnergy',
+      'initialDamage',
+    ]);
+    const { lower, upper, initialDamage = 0 } = c;
+    if (
+      ![lower, upper].every((id) => Number.isInteger(id) && id >= 0 && id < panels.length) ||
+      lower === upper
+    )
+      throw new RangeError('Expected two distinct shell elements');
+    if (top.has(lower) || bottom.has(upper))
+      throw new RangeError('Shell face already assigned to a cohesive interface');
+    top.add(lower);
+    bottom.add(upper);
+    const lo = panels[lower]!,
+      hi = panels[upper]!;
+    const h0 = halfThickness(lo),
+      h1 = halfThickness(hi);
+    if (dot(lo.section.z, hi.section.z) < 1 - 1e-12)
+      throw new RangeError('Cohesive panels require matching orientations');
+    for (let a = 0; a < 4; a++)
+      for (let k = 0; k < 3; k++) {
+        const offset = rest[3 * hi.nodes[a]! + k]! - rest[3 * lo.nodes[a]! + k]!;
+        if (Math.abs(offset - h0 * lo.section.z[k]! - h1 * hi.section.z[k]!) > 1e-9 * (h0 + h1))
+          throw new RangeError('Cohesive faces must coincide in matching corner order');
+      }
+    for (const key of ['normalStiffness', 'shearStiffness', 'strength', 'fractureEnergy'] as const)
+      scalar(key, c[key]);
+    const onset = scalar('damage onset', c.strength / c.normalStiffness);
+    const failure = scalar('failure opening', (2 * c.fractureEnergy) / c.strength);
+    if (onset >= failure) throw new RangeError('Failure opening must exceed damage onset');
+    if (scalar('initialDamage', initialDamage, 'nonNegative') > 1)
+      throw new RangeError('Expected initialDamage at most one');
+    if (initialDamage > 0) {
+      const peak =
+        initialDamage === 1 ? failure : onset / (1 - initialDamage * (1 - onset / failure));
+      history.fill(peak, 4 * i, 4 * i + 4);
+    }
+    return { ...c, onset, failure };
+  });
+  return { interfaces, separationHistory: history };
+}
+
+function dot(a: number[], b: number[]) {
+  return a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!;
+}
+
+// Differentiate the incremental potential in the six variables (gap, mean
+// director). Damage evolves only on the increasing effective-opening envelope.
+// Psi + D is continuous and has the physical traction as its gap derivative.
+function constitutive(law: CohesiveLaw, gap: number[], mean: number[], old: number, area: number) {
+  const { normalStiffness: kn, shearStiffness: ks, onset, failure } = law;
+  const length = Math.hypot(...mean);
+  if (!(length > 1e-8)) throw new InvalidDeformation('Opposed cohesive face directors');
+  const normal = mean.map((v) => v / length);
+  const opening = dot(gap, normal);
+  const slip = gap.map((v, i) => v - opening * normal[i]!);
+  const effective = Math.hypot(
+    Math.max(0, opening),
+    (Math.sqrt(ks) / Math.sqrt(kn)) * Math.hypot(...slip)
+  );
+  const peak = Math.max(old, effective);
+  const fraction = Math.min(1, Math.max(0, (peak - onset) / (failure - onset)));
+  const remaining =
+    peak <= onset
+      ? 1
+      : peak >= failure
+        ? 0
+        : (onset / peak) * ((failure - peak) / (failure - onset));
+  const dissipated = law.fractureEnergy * fraction;
+  const elastic = 0.5 * kn * (remaining * effective ** 2 + Math.min(0, opening) ** 2);
+  // The compression penalty is undamaged even after complete separation.
+  const shear = remaining * ks;
+  const contrast = (opening >= 0 ? remaining * kn : kn) - shear;
+  const dn = slip.map((v) => v / length);
+  const dg = [...normal, ...dn];
+  const gradient = dg.map((v, i) => contrast * opening * v + (i < 3 ? shear * gap[i]! : 0));
+  const traction = gradient.slice(0, 3);
+  const point = {
+    area,
+    gap,
+    normal,
+    opening,
+    slip,
+    traction,
+    peak,
+    damage: 1 - remaining,
+    elastic,
+    dissipated,
+  };
+
+  // d²(g · n) for n = a / |a|. Include changes in the direction of the
+  // interface, so that off-axis slip and compression conserve angular momentum.
+  const hessian = new Float64Array(36);
+  for (let i = 0; i < 3; i++)
+    for (let j = 0; j < 3; j++) {
+      const p = (i === j ? 1 : 0) - normal[i]! * normal[j]!;
+      hessian[6 * i + j + 3] = hessian[6 * (j + 3) + i] = p / length;
+      hessian[6 * (i + 3) + j + 3] =
+        -(opening * p + slip[i]! * normal[j]! + slip[j]! * normal[i]!) / (length * length);
+    }
+  for (let i = 0; i < 6; i++)
+    for (let j = 0; j < 6; j++)
+      hessian[6 * i + j] =
+        (i === j && i < 3 ? shear : 0) +
+        contrast * (dg[i]! * dg[j]! + opening * hessian[6 * i + j]!);
+  if (effective > old && peak > onset && peak < failure) {
+    const c = (opening >= 0 ? kn : 0) - ks;
+    const driver = dg.map((v, i) => c * opening * v + (i < 3 ? ks * gap[i]! : 0));
+    // The evolving scalar damage subtracts a rank-one softening term.
+    const slope = ((failure / (failure - onset)) * (onset / peak)) / (kn * peak ** 2);
+    for (let i = 0; i < 6; i++)
+      for (let j = 0; j < 6; j++) hessian[6 * i + j]! -= slope * driver[i]! * driver[j]!;
+  }
+  return { point, gradient, hessian };
+}
+
+export function assembleCohesive(
+  law: CohesiveLaw,
+  panels: readonly Panel[],
+  directors: number[][][],
+  u: Float64Array,
+  history: Float64Array,
+  index: number,
+  internal: Float64Array,
+  tangent: number[][]
+): CohesiveResponse {
+  const { lower, upper } = law;
+  const faces = [panels[lower]!, panels[upper]!];
+  const dofs = faces.flatMap((f) => f.section.dofs);
+  const axes = [...directors[lower]!, ...directors[upper]!];
+  const points: CohesivePoint[] = [];
+  let elastic = 0,
+    dissipated = 0;
+  for (const [p, { n, jacobian: area }] of faces[0]!.gauss.entries()) {
+    const gap = [0, 0, 0],
+      mean = [0, 0, 0];
+    // Subtract paired displacements before interpolation. At rest the two
+    // face offsets cancel the midsurface separation exactly.
+    for (let a = 0; a < 4; a++)
+      for (let k = 0; k < 3; k++)
+        gap[k]! += n[a]! * (u[3 * faces[1]!.nodes[a]! + k]! - u[3 * faces[0]!.nodes[a]! + k]!);
+    // Columns of the gap and mean-director Jacobian, in element DOF order.
+    const b = new Float64Array(48 * 6);
+    for (const [i, d] of axes.entries()) {
+      const f = faces[i < 4 ? 0 : 1]!;
+      const a = i % 4,
+        w = n[a]!,
+        signed = i < 4 ? -w : w;
+      const arm = -halfThickness(f) * w;
+      for (let k = 0; k < 3; k++) {
+        gap[k]! += arm * (d[k]! - f.section.z[k]!);
+        mean[k]! += 0.5 * w * d[k]!;
+        b[(6 * i + k) * 6 + k] = signed;
+        const j = (k + 1) % 3,
+          l = (k + 2) % 3;
+        // delta d = delta theta cross d
+        const r = (6 * i + 3 + k) * 6;
+        b[r + j] = -arm * d[l]!;
+        b[r + l] = arm * d[j]!;
+        b[r + 3 + j] = -0.5 * w * d[l]!;
+        b[r + 3 + l] = 0.5 * w * d[j]!;
+      }
+    }
+    const { point, gradient, hessian } = constitutive(
+      law,
+      gap,
+      mean,
+      history[4 * index + p]!,
+      area
+    );
+    points.push(point);
+    elastic += area * point.elastic;
+    dissipated += area * point.dissipated;
+    const row = new Float64Array(6);
+    for (const [a, i] of dofs.entries()) {
+      row.fill(0);
+      for (let k = 0; k < 6; k++) {
+        const x = area * b[6 * a + k]!;
+        if (!x) continue;
+        internal[i]! += x * gradient[k]!;
+        for (let j = 0; j < 6; j++) row[j]! += x * hessian[6 * k + j]!;
+      }
+      for (const [c, j] of dofs.entries()) {
+        let value = 0;
+        for (let k = 0; k < 6; k++) value += row[k]! * b[6 * c + k]!;
+        tangent[i]![j]! += value;
+      }
+    }
+    // Derivative of each spatial moment d × f with respect to d itself,
+    // in addition to Bᵀ H B. (delta theta × d) × f = (d fᵀ − (d · f)I) delta theta.
+    for (const [a, d] of axes.entries()) {
+      const h = halfThickness(faces[a < 4 ? 0 : 1]!);
+      const force = point.traction.map(
+        (t, k) => area * n[a % 4]! * (0.5 * gradient[3 + k]! - h * t)
+      );
+      const projection = dot(d, force),
+        r = dofs[6 * a + 3]!;
+      for (let k = 0; k < 3; k++)
+        for (let j = 0; j < 3; j++)
+          tangent[r + k]![r + j]! += d[k]! * force[j]! - (k === j ? projection : 0);
+    }
+  }
+  return { lower, upper, points, elastic, dissipated };
+}

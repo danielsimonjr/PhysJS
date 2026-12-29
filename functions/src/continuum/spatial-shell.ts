@@ -1,5 +1,13 @@
 import { quaternionRotate } from '@danielsimonjr/mathts-functions';
 import { fields, finite, scalar } from './common';
+import {
+  cohesiveInterfaces,
+  assembleCohesive,
+  type CohesiveInterface,
+  type CohesiveLaw,
+  type CohesiveResponse,
+} from './cohesive';
+export type { CohesiveInterface, CohesiveLaw, CohesivePoint, CohesiveResponse } from './cohesive';
 import { InvalidDeformation } from './nonlinear';
 import {
   corners,
@@ -23,6 +31,8 @@ import type { SolidSolveResult, SolidSolverOptions } from './solid';
 export type SpatialShellNode = SpatialNode;
 export interface SpatialShellOptions extends Omit<ShellOptions, 'nodes'> {
   readonly nodes: readonly SpatialShellNode[];
+  /** Optional damageable connections between matching panel faces. */
+  readonly interfaces?: readonly CohesiveInterface[];
 }
 interface Point {
   n: number[];
@@ -46,11 +56,17 @@ export interface SpatialShell extends SpatialState {
   /** Follower pressure in Pa, one value per element. Positive follows the current normal. */
   readonly pressure: Float64Array;
   readonly previousPressure: Float64Array;
+  readonly interfaces: readonly CohesiveLaw[];
+  /** Accepted peak effective separation in m, four Gauss points per interface. */
+  readonly separationHistory: Float64Array;
 }
 
 export interface SpatialShellResponse {
   elastic: number;
   kinetic: number;
+  /** Cumulative cohesive dissipation in J including this trial. */
+  dissipated: number;
+  interfaces: CohesiveResponse[];
   /** Elastic forces and moments in global components, before external loads. */
   internal: Float64Array;
   tangent: number[][];
@@ -100,7 +116,7 @@ function panel(e: Facet): Panel {
 }
 
 export function createSpatialShell(options: SpatialShellOptions): SpatialShell {
-  fields('spatial shell', options, ['nodes', 'elements', 'gravity', 'damping']);
+  fields('spatial shell', options, ['nodes', 'elements', 'gravity', 'damping', 'interfaces']);
   const { nodes, elements } = options;
   if (!Array.isArray(nodes) || nodes.length < 4 || nodes.length > 256)
     throw new RangeError('Dense spatial shell solver requires 4 to 256 nodes');
@@ -124,6 +140,7 @@ export function createSpatialShell(options: SpatialShellOptions): SpatialShell {
   });
   return {
     ...state,
+    ...cohesiveInterfaces(options.interfaces, panels, state.rest),
     type: 'spatial-shell',
     elements: panels,
     pressure,
@@ -336,22 +353,43 @@ export function spatialShellResponse(
   const size = s.mass.length,
     internal = new Float64Array(size),
     tangent = Array.from({ length: size }, () => new Array<number>(size).fill(0));
-  let elastic = 0;
+  let elastic = 0,
+    dissipated = 0;
+  const directors: number[][][] = [];
   const elements = s.elements.map((e) => {
     const geo = geometry(s, e, displacement, rotation);
+    directors.push(geo.d);
     elastic += element(e, geo, internal, tangent);
     const v = strains(quadrature(e.section, r, t), geo).map((c) => c.value);
     return resultants(e.section, v.slice(0, 3), v.slice(3, 6), v.slice(6, 8));
+  });
+  if (!s.separationHistory.every((v) => Number.isFinite(v) && v >= 0))
+    throw new RangeError('Invalid cohesive separation history');
+  const interfaces = s.interfaces.map((law, i) => {
+    const response = assembleCohesive(
+      law,
+      s.elements,
+      directors,
+      displacement,
+      s.separationHistory,
+      i,
+      internal,
+      tangent
+    );
+    elastic += response.elastic;
+    dissipated += response.dissipated;
+    return response;
   });
   const kinetic = s.velocity.reduce((sum, v, i) => sum + 0.5 * s.mass[i]! * v * v, 0);
   finite(internal);
   if (
     !Number.isFinite(elastic) ||
     !Number.isFinite(kinetic) ||
+    !Number.isFinite(dissipated) ||
     !tangent.every((row) => row.every(Number.isFinite))
   )
     throw new RangeError('Non-finite spatial shell response');
-  return { elastic, kinetic, internal, tangent, elements };
+  return { elastic, kinetic, dissipated, internal, tangent, elements, interfaces };
 }
 
 // Current pressure traction times area equals p (F_x × F_y) per reference
@@ -396,11 +434,24 @@ function solve(s: SpatialShell, options: SolidSolverOptions, dt?: number): Solid
   finite(s.pressure);
   finite(s.previousPressure);
   const active = s.pressure.some(Boolean) || s.previousPressure.some(Boolean);
+  // Trial evaluations use only the last converged substep's damage. Keep the
+  // working history private until the entire load or time interval succeeds.
+  const work = { ...s, separationHistory: s.separationHistory.slice() };
   const report = solveSpatial(
     s,
     options,
     {
-      evaluate: (u, q) => spatialShellResponse(s, u, q),
+      evaluate: (u, q) => {
+        const response = spatialShellResponse(work, u, q);
+        return {
+          ...response,
+          accept: () => {
+            for (const [i, link] of response.interfaces.entries())
+              for (const [j, point] of link.points.entries())
+                work.separationHistory[4 * i + j] = point.peak;
+          },
+        };
+      },
       ...(active && {
         surface: (u: Float64Array, t: number, tangent?: number[][]) =>
           pressureLoad(s, u, t, tangent),
@@ -408,6 +459,7 @@ function solve(s: SpatialShell, options: SolidSolverOptions, dt?: number): Solid
     },
     dt
   );
+  s.separationHistory.set(work.separationHistory);
   s.previousPressure.set(s.pressure);
   return report;
 }

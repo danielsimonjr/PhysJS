@@ -41,8 +41,7 @@ import {
 } from '@danielsimonjr/physjs-core';
 import { isHalfSpace } from '../collision/half-space';
 import { chainSettings } from '../collision/chain';
-import { voxelFaces } from '../collision/voxel-contact';
-import { acceptSurfaceContact } from '../collision/surface-contact';
+import { contactFaces, acceptSurfaceContact } from '../collision/surface-contact';
 import { pairSkin, skinRoundoff } from '../collision/skin';
 import { contactAabb, groupsMatch } from '../collision/broadphase';
 import { createDynamicTree } from '../collision/dynamic-tree';
@@ -74,6 +73,7 @@ const DESCRIPTOR_KEYS: ReadonlySet<string> = new Set([
   'offset',
   'rotation',
   'massModel',
+  'fixInternalEdges',
   'contributesMass',
   'oneSided',
   'ghostBefore',
@@ -175,6 +175,12 @@ function centreOffset(c: {
   return add(o, shift).map((x) => (Math.abs(x) <= roundoff ? 0 : x));
 }
 
+function faceted(type: ShapeDescriptor['type']) {
+  return (
+    type === 'rectangle' || type === 'box' || type === 'polygon' || type === 'convexPolyhedron'
+  );
+}
+
 function buildRecord(
   world: World,
   descriptor: ColliderDescriptor,
@@ -196,6 +202,12 @@ function buildRecord(
       (descriptor.massModel !== 'core' && descriptor.massModel !== 'full'))
   )
     throw new RangeError('massModel must be full or core on a rounded shape');
+  const fixInternalEdges =
+    descriptor.fixInternalEdges === undefined
+      ? false
+      : flag('fixInternalEdges', descriptor.fixInternalEdges);
+  if (fixInternalEdges && !faceted(shape.type))
+    throw new RangeError('fixInternalEdges needs a box, rectangle, polygon or convex polyhedron');
   const core = descriptor.massModel === 'core';
   const surface = SURFACES.has(shape.type) || (core && shape.type === 'roundedTriangle');
   if (surface && descriptor.contributesMass !== undefined && descriptor.contributesMass !== false)
@@ -277,6 +289,7 @@ function buildRecord(
     shape,
     density,
     mass: props.mass,
+    ...(fixInternalEdges && { fixInternalEdges }),
     ...(core && { massModel: 'core' as const }),
     ...(centroidOffset && { centroidOffset }),
     inertia,
@@ -722,6 +735,7 @@ export type ColliderShapeEdit = Pick<
   | 'offset'
   | 'rotation'
   | 'massModel'
+  | 'fixInternalEdges'
   | 'contributesMass'
   | 'oneSided'
   | 'ghostBefore'
@@ -734,6 +748,7 @@ const EDIT_KEYS = new Set([
   'offset',
   'rotation',
   'massModel',
+  'fixInternalEdges',
   'contributesMass',
   'oneSided',
   'ghostBefore',
@@ -778,6 +793,9 @@ function editedRecord(
     world,
     {
       ...geometry,
+      ...(geometry.fixInternalEdges === undefined &&
+        previous.fixInternalEdges &&
+        faceted(edit.shape.type) && { fixInternalEdges: true }),
       ...(massModel !== undefined && { massModel }),
       density: previous.density,
       ...(contributesMass !== undefined && { contributesMass }),
@@ -883,8 +901,8 @@ function editWakeList(
       const near = proximity(a, b);
       if (
         near.separation <= skin + skinRoundoff(skin) &&
-        acceptSurfaceContact(voxelFaces(world, c, other.body), a, near, true) &&
-        acceptSurfaceContact(voxelFaces(world, other, c.body), b, near, false)
+        acceptSurfaceContact(contactFaces(world, c, other.body), a, near, true) &&
+        acceptSurfaceContact(contactFaces(world, other, c.body), b, near, false)
       )
         wake.add(other.body);
     }

@@ -14,8 +14,7 @@ import { readValue, rejectUnknownKeys, requireRecord } from '../world/validate';
 import { requireSlot } from '../world/handles';
 import { isPlanar } from '../world/planar';
 import { transport, getContactRecycleDistance } from './recycle';
-import { voxelFaces } from './voxel-contact';
-import { acceptSurfaceContact } from './surface-contact';
+import { contactFaces, acceptSurfaceContact } from './surface-contact';
 import { pairSkin, skinRoundoff } from './skin';
 import { sweepAndPrune, treePairs } from './broadphase';
 import { manifoldPoints, proximity } from './narrowphase';
@@ -169,6 +168,8 @@ export function planContacts(
   const eligible = (a: ColliderHandle, b: ColliderHandle) =>
     // A third body's participation can change a seam without moving either
     // member of the pair. Never recycle a manifold on those boxes.
+    !byHandle.get(a)!.fixInternalEdges &&
+    !byHandle.get(b)!.fixInternalEdges &&
     !byHandle.get(a)!.voxel?.adjacent &&
     !byHandle.get(b)!.voxel?.adjacent &&
     (!excluded || (!excluded.has(byHandle.get(a)!.body) && !excluded.has(byHandle.get(b)!.body)));
@@ -180,7 +181,7 @@ export function planContacts(
       const prediction = predict && world.solver.bodyOptions?.get(record.body)?.softCcdPrediction;
       shape = {
         handle,
-        record,
+        record: record.fixInternalEdges ? contactFaces(world, record) : record,
         pose: colliderPose(world, record),
         ...(prediction && { prediction }),
       };
@@ -190,7 +191,7 @@ export function planContacts(
   }
   function forPair(shape: ContactShape, other: ContactShape): ContactShape {
     if (!shape.record.voxel?.adjacent) return shape;
-    return { ...shape, record: voxelFaces(world, shape.record, other.record.body) };
+    return { ...shape, record: contactFaces(world, shape.record, other.record.body) };
   }
   for (let index = 0; index < candidates.length; index++) {
     const [ha, hb] = candidates[index]!;

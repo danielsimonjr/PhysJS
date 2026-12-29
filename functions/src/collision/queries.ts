@@ -28,8 +28,7 @@ import { colliderPose, directionToLocal, directionToWorld, makePose, pointToLoca
 import { pointProxy, shapeProxy, type Proxy } from './proxy';
 import { copyShape, requireWorldShape } from '../world/colliders';
 import { validateShape } from './shapes';
-import { voxelFaces } from './voxel-contact';
-import { acceptSurfaceContact } from './surface-contact';
+import { contactFaces, acceptSurfaceContact } from './surface-contact';
 import { acceptChainContact, acceptChainRay } from './chain';
 import { sweep } from './sweep';
 import { rigidMotion, castMotion, rigidSweep } from './rigid-sweep';
@@ -300,7 +299,6 @@ export function shapeCast(
   let best: ShapeCastHit | undefined;
   const filterLinks =
     options.slide &&
-    world.colliders.voxels?.byHandle.size &&
     (options.predicate ||
       options.types ||
       options.excludeBody !== undefined ||
@@ -323,7 +321,7 @@ export function shapeCast(
     if (
       options.slide
         ? !acceptSurfaceContact(
-            voxelFaces(world, c, undefined, undefined, filtered),
+            contactFaces(world, c, undefined, undefined, filtered),
             hit.proxyB,
             hit.near,
             false

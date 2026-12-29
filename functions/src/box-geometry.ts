@@ -95,7 +95,13 @@ function centered(vertices: number[][], dims: 2 | 3, radius = 0): Geometry {
     return { shape, offset: origin.map((x, i) => x - shape.vertices[0]![i]!) };
   }
   const { centroid } = massProperties({ type, vertices: local } as MassPropertyShape, 1);
-  const offset = origin.map((x, i) => x + centroid[i]!);
+  // Translation to the first vertex and back can leave an apparent first
+  // moment even on symmetric solids exactly centred at the body origin.
+  const tolerance = local.reduce((s, v) => Math.max(s, ...v.map(Math.abs)), 0) * 1e-14;
+  const offset = origin.map((x, i) => {
+    const center = x + centroid[i]!;
+    return Math.abs(center) <= tolerance ? 0 : center;
+  });
   return { shape: { type, vertices: local.map((v) => v.map((x, i) => x - centroid[i]!)) }, offset };
 }
 

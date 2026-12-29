@@ -19,6 +19,7 @@ import {
 } from '@danielsimonjr/physjs-core';
 import { groupsMatch } from '../collision/broadphase';
 import { partition } from '../dynamics/islands';
+import { validateResponse } from '../dynamics/contact-response';
 import { planContacts } from '../collision/contacts';
 import { INTEGRATORS, positionModel } from '../dynamics/integrators';
 import { SAMPLE_LAYOUT, loadSample } from '../dynamics/sample';
@@ -109,6 +110,9 @@ export function beginDetection(
   if (!VALUE_RULES.positive.test(dt)) {
     throw new RangeError(`dt must be ${VALUE_RULES.positive.description}; got ${dt}`);
   }
+  if (hooks?.maxLinearSpeed !== undefined && !VALUE_RULES.positive.test(hooks.maxLinearSpeed))
+    throw new RangeError('invalid maximum linear speed');
+  if (hooks?.contactResponse !== undefined) validateResponse(hooks.contactResponse);
   const settings = world.solver.options;
   const start = hooks?.profile ? performance.now() : 0;
   const plan = planContacts(
@@ -176,15 +180,41 @@ export function beginStep(
   beforeConstraints?.();
   wakeTouched(world, [...solving, ...jointLinks(world)]);
   updateTouching(world, manifolds);
-  const solve = prepareConstraints(world, solving, jointRows, dt, overrides, results, coupledSlots);
+  const solve = prepareConstraints(
+    world,
+    solving,
+    jointRows,
+    dt,
+    overrides,
+    results,
+    coupledSlots,
+    hooks?.contactResponse
+  );
   const prepared = hooks?.profile ? performance.now() : 0;
   return { batch: solve.batch, bodies: solve.bodies, bodyOf: solve.bodyOf, finish };
+  function move() {
+    if (hooks?.maxLinearSpeed !== undefined) {
+      const cap = hooks.maxLinearSpeed;
+      const v = store.fields.linearVelocity;
+      for (const [slot] of integrating(world)) {
+        const i = slot * 3;
+        const speed = Math.hypot(v[i]!, v[i + 1]!, v[i + 2]!);
+        if (speed > cap) for (let k = i; k < i + 3; k++) v[k]! *= cap / speed;
+      }
+    }
+    position(world, dt);
+  }
   function finish(jobs = 0) {
     const solved = hooks?.profile ? performance.now() : 0;
     if (detection.next) world.solver.manifolds = detection.next;
+    const relax = hooks?.contactResponse && solve.batch.points.length;
+    if (relax) {
+      solve.writeVelocities();
+      move();
+    }
     solve.finish();
     queueContactReports(world, solve.batch.points, dt);
-    position(world, dt);
+    if (!relax) move();
     finishTargets(world);
     flattenBodies(world);
     updateHingeAngles(world);

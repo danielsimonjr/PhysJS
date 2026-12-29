@@ -48,6 +48,7 @@ import {
   totalResistance,
   type RollingBlock,
 } from './rolling';
+import { NormalResponse, type ContactResponse } from './contact-response';
 
 /** One combine function per `CombineRule`. */
 export const COMBINERS: Readonly<Record<CombineRule, (a: number, b: number) => number>> =
@@ -324,6 +325,10 @@ export interface StepProfile {
   readonly integrationMs: number;
 }
 export interface StepHooks {
+  /** Cap linear speed in m/s after the solve and before advancing positions. */
+  readonly maxLinearSpeed?: number;
+  /** Use a frequency-based normal spring, relax after motion, then apply restitution. */
+  readonly contactResponse?: ContactResponse;
   /** Called once after a committed step, including empty scenes. */
   readonly profile?: (profile: StepProfile) => void;
   /** Exclude a detected pair from both events and solving. */
@@ -406,11 +411,13 @@ export function prepareConstraints(
   dt: number,
   overrides: Map<ContactManifold, ContactMaterial>,
   results?: SolvedContact[],
-  coupledSlots?: ReadonlySet<number>
+  coupledSlots?: ReadonlySet<number>,
+  response?: ContactResponse
 ) {
   const { iterations, baumgarte, slop, restitutionThreshold, warmStartRadius } =
     world.solver.options ?? SOLVER_DEFAULTS;
   const warmStart = world.solver.options?.warmStart ?? true;
+  const relaxation = response && new NormalResponse(dt, response, world.dims);
   const bodies = new Map<number, SolverBody>();
   const bodyOf = (handle: BodyHandle) => {
     const slot = requireSlot(world.bodies, handle);
@@ -467,6 +474,7 @@ export function prepareConstraints(
       let approachSpeed = 0;
       const normalTarget = (speed: number) => {
         approachSpeed = Math.max(0, -speed);
+        if (relaxation) return Math.min(0, point.depth / dt);
         if (stiffness !== undefined && point.depth >= 0)
           return (stiffness * point.depth) / (damping + dt * stiffness);
         if (point.depth < 0) return point.depth / dt;
@@ -479,8 +487,15 @@ export function prepareConstraints(
         return Math.max(bounce, recovery);
       };
       const unilateral = pointRow(a, b, normal, point.position, normalTarget);
-      const compliant =
-        compliance > 0 && unilateral.mass > 0
+      const compliant = relaxation
+        ? relaxation.prepare(
+            unilateral,
+            point.depth,
+            restitution,
+            approachSpeed,
+            restitutionThreshold
+          )
+        : compliance > 0 && unilateral.mass > 0
           ? { ...unilateral, mass: 1 / (1 / unilateral.mass + compliance), softness: compliance }
           : unilateral;
       let warm: CachedImpulse | undefined;
@@ -589,9 +604,19 @@ export function prepareConstraints(
     else row.impulse = 0;
   }
   const batch: SolverBatch = { iterations, joints: joints.rows, points };
-  return { batch, bodies, bodyOf, finish };
+  return { batch, bodies, bodyOf, finish, writeVelocities };
+
+  function writeVelocities() {
+    const { linearVelocity, angularVelocity } = world.bodies.fields;
+    for (const body of bodies.values()) {
+      if (body.inverseMass === 0) continue;
+      linearVelocity.set(body.v, body.slot * BODY_FIELDS.linearVelocity.components);
+      angularVelocity.set(body.w, body.slot * BODY_FIELDS.angularVelocity.components);
+    }
+  }
 
   function finish() {
+    if (points.length) relaxation?.relax(world, bodies);
     // Cache this step's impulses for the next step's warm start, pair by pair.
     let i = 0;
     for (const entries of cache.values()) {
@@ -607,12 +632,7 @@ export function prepareConstraints(
       });
     }
     world.solver.cache = cache;
-    const { linearVelocity, angularVelocity } = world.bodies.fields;
-    for (const body of bodies.values()) {
-      if (body.inverseMass === 0) continue;
-      linearVelocity.set(body.v, body.slot * BODY_FIELDS.linearVelocity.components);
-      angularVelocity.set(body.w, body.slot * BODY_FIELDS.angularVelocity.components);
-    }
+    writeVelocities();
     joints.finish();
     if (results)
       for (const p of points) {

@@ -222,3 +222,24 @@ On each axis, let e be target position minus measured position, or the rotation 
 [Tests](../../functions/tests/pid.test.ts) replay [measurements](../../functions/tests/fixtures/rapier-pid.json) from the separate Rapier 2D and 3D 0.21.0 JavaScript builds. The initial pose, velocity and targets are given by the test's `rig` function. A zero-gravity dynamic ball has radius 0.5 m and density 1. The sampled corrections use gains (2, 3, 4), 0.125 s intervals, a two-axis mask on the third reading, then a reset and per-axis gain changes. During the 60-step run, gains are (0.4, 0.03, 0.5) and dt is 1/120 s. Each PhysJS stepper agrees at steps 1, 10, 30 and 60 within 2 × 10⁻⁵ in each measured position, velocity and spin component.
 
 Use separate Rapier controllers for translation and rotation in this comparison. With one shared Rapier controller, requesting angular correction also affected the next linear integral. The second x increment changed from 9.5 to 9.125 m/s. PhysJS keeps the channels independent. Rapier 3D also follows the quaternion sign. For a 5 radian target about X with proportional gain 1, reversing the target sign changed its correction from 5 to −1.28318524 rad/s. The signed path reproduces this behavior. It matters in the 60-step run when angular error passes π.
+
+## Speed and contact response
+
+`step` and the WebAssembly stepper accept two optional controls on each call. They also apply during [Box command playback](DIAGNOSTICS.md#explosions-and-world-settings). A custom replay stepper should forward these hooks to its underlying integrator.
+
+```ts
+step(world, 1 / 60, {
+  maxLinearSpeed: 40,
+  contactResponse: {
+    hertz: 15,
+    dampingRatio: 1,
+    maxSpeed: 2,
+    restitutionIterations: 2,
+    propagate: false,
+  },
+});
+```
+
+`maxLinearSpeed` is a positive limit in m/s applied after forces and constraints, before advancing positions. Explicit position targets still resolve to their destinations. Restitution in the optional relaxation pass can produce larger post-step speeds.
+
+`contactResponse` replaces the ordinary normal bias and stiffness law for that call. Penetration drives an implicit spring relative to each contact's effective mass. The solver limits frequency to 1 / (8 × timestep), doubles it against fixed supports and halves the damping ratio against fixed supports in 3D. `maxSpeed` caps the recovery contribution in m/s. The three continuous parameters must be finite and nonnegative. After moving, the solver estimates the new gap along the original normal, removes the recovery bias and applies 0–63 restitution sweeps. `propagate` includes non-bouncing support contacts in those sweeps. Joint rows and tangential friction are solved before relaxation. The hooks are per-call inputs and are not stored in snapshots.

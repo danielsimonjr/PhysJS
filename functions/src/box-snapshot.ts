@@ -327,6 +327,7 @@ function readShapes(
   hitSpeedThreshold: number
 ) {
   const l = r.layout;
+  const explosionScales = new Map<bigint, number>();
   const shapes = new Map<number, SnapshotShape>();
   const sensors = new Map<number, number>();
   const segments = new Map<number, ChainSegment>();
@@ -365,6 +366,10 @@ function readShapes(
     if (op === undefined || kind !== r.i32(base + l.shapeType))
       throw new RangeError('invalid shape geometry kind');
     const id = storedId(worldIndex, i, generation);
+    if (!r.planar) {
+      const multiplier = r.atOffset(base + l.density + 4).number();
+      if (multiplier !== 1) explosionScales.set(id, multiplier);
+    }
     const owner = r.i32(base + 4);
     const chain = r.planar && kind === 4 ? r.i32(base + 160) : -1;
     if (chain !== -1) {
@@ -404,7 +409,7 @@ function readShapes(
       })),
     });
   }
-  return { shapes, sensors, segments };
+  return { shapes, sensors, segments, explosionScales };
 }
 
 // Check even the arrays that PhysJS regenerates. A corrupt count must never move the
@@ -743,7 +748,7 @@ function restore(r: Image, worldIndex: number, registry: Registry) {
     setPool = r.pool();
   const sets = solverSets(r, setPool, bodyPool);
   const rows = r.array(r.layout.bodySize, bodyPool.size);
-  const { shapes, sensors, segments } = readShapes(
+  const { shapes, sensors, segments, explosionScales } = readShapes(
     r,
     shapePool,
     worldIndex,
@@ -802,6 +807,7 @@ function restore(r: Image, worldIndex: number, registry: Registry) {
     ...jointData,
     shapeParts,
     shapes: new Map([...shapeParts].map(([key, value]) => [key, value[0]!] as const)),
+    explosionScales,
     continuous: config.continuous,
     hitSpeedThreshold: config.hitSpeedThreshold,
     config,
@@ -844,6 +850,8 @@ export function replayBoxRecording(
   const { world, bodies, chains, jointState, shapeParts, continuous, hitSpeedThreshold } = initial;
   return replayBoxCommands(source, world, {
     ...options,
+    config: initial.config,
+    explosionScales: initial.explosionScales,
     bodies,
     chains,
     jointState,

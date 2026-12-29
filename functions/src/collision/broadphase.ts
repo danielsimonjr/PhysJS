@@ -190,6 +190,11 @@ const caches = new WeakMap<
   World,
   { tree: DynamicTree<ColliderHandle>; ids: Set<ColliderHandle> }
 >();
+/** Discard the derived broadphase. Rebuild from the live colliders on its next use. */
+export function resetBroadphaseTree(world: World): void {
+  caches.delete(world);
+}
+
 export function treePairs(
   world: World,
   margin: number,

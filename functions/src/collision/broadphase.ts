@@ -11,6 +11,7 @@ import {
   BODY_TYPES,
   type Aabb,
   type ColliderHandle,
+  type BodyHandle,
   type ColliderRecord,
   type InteractionGroups,
   type World,
@@ -75,7 +76,11 @@ function sweepAxis(boxes: readonly Aabb[]): number {
  * Candidate collider pairs, each `[lower handle, higher handle]`, sorted.
  * Boxes are grown by `margin` so pairs within the contact margin are found.
  */
-export function sweepAndPrune(world: World, margin: number): [ColliderHandle, ColliderHandle][] {
+export function sweepAndPrune(
+  world: World,
+  margin: number,
+  extra?: ReadonlySet<BodyHandle>
+): [ColliderHandle, ColliderHandle][] {
   const { byHandle } = world.colliders;
   const known = new Set(world.broadphase.order);
   const order = [
@@ -100,7 +105,10 @@ export function sweepAndPrune(world: World, margin: number): [ColliderHandle, Co
     const box = boxes.get(h)!;
     active = active.filter((a) => boxes.get(a)!.max[axis]! >= box.min[axis]!);
     for (const a of active) {
-      if (aabbOverlap(boxes.get(a)!, box) && eligible(world, byHandle.get(a)!, byHandle.get(h)!))
+      if (
+        aabbOverlap(boxes.get(a)!, box) &&
+        eligible(world, byHandle.get(a)!, byHandle.get(h)!, extra)
+      )
         pairs.push(a < h ? [a, h] : [h, a]);
     }
     active.push(h);
@@ -110,15 +118,22 @@ export function sweepAndPrune(world: World, margin: number): [ColliderHandle, Co
 
 type Pair = [ColliderHandle, ColliderHandle];
 const compare = (p: Pair, q: Pair) => p[0] - q[0] || p[1] - q[1];
-function initiator(world: World, c: ColliderRecord) {
+/** Reduced-coordinate links have prescribed collision proxies and a separate
+ * finite-mass velocity solve. Include these links without changing body types. */
+function initiator(world: World, c: ColliderRecord, extra?: ReadonlySet<BodyHandle>) {
   const slot = requireSlot(world.bodies, c.body);
-  return !!c.sensor || BODY_TYPES[world.bodies.typeIndex[slot]!]!.dynamic;
+  return !!c.sensor || !!extra?.has(c.body) || BODY_TYPES[world.bodies.typeIndex[slot]!]!.dynamic;
 }
-function eligible(world: World, a: ColliderRecord, b: ColliderRecord) {
+function eligible(
+  world: World,
+  a: ColliderRecord,
+  b: ColliderRecord,
+  extra?: ReadonlySet<BodyHandle>
+) {
   return (
     a.body !== b.body &&
     groupsMatch(a.collisionGroups, b.collisionGroups) &&
-    (initiator(world, a) || initiator(world, b)) &&
+    (initiator(world, a, extra) || initiator(world, b, extra)) &&
     !jointExcludes(world, a.body, b.body)
   );
 }
@@ -129,7 +144,7 @@ const caches = new WeakMap<
   World,
   { tree: DynamicTree<ColliderHandle>; ids: Set<ColliderHandle> }
 >();
-export function treePairs(world: World, margin: number): Pair[] {
+export function treePairs(world: World, margin: number, extra?: ReadonlySet<BodyHandle>): Pair[] {
   const { byHandle } = world.colliders;
   let cache = caches.get(world);
   if (!cache) {
@@ -150,14 +165,14 @@ export function treePairs(world: World, margin: number): Pair[] {
     const box = colliderAabb(world, c, margin);
     tree.upsert(h, box, c.collisionGroups?.membership);
     ids.add(h);
-    if (initiator(world, c)) active.set(h, box);
+    if (initiator(world, c, extra)) active.set(h, box);
   }
   const result: Pair[] = [];
   for (const [h, box] of active) {
     const a = byHandle.get(h)!;
     for (const other of tree.query(box, a.collisionGroups?.filter)) {
       if (other === h || (other < h && active.has(other))) continue;
-      if (eligible(world, a, byHandle.get(other)!))
+      if (eligible(world, a, byHandle.get(other)!, extra))
         result.push(other < h ? [other, h] : [h, other]);
     }
   }

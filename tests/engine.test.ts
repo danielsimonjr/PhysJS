@@ -57,3 +57,33 @@ describe('built PhysJS package', () => {
     expect(p.checksum(w)).toBe(reference);
   });
 });
+
+it('exercises layered and sparse example files using the built MathTS kernels', () => {
+  const load = (file: string) =>
+    p.loadContinuum(readFileSync(new URL('../examples/' + file, import.meta.url), 'utf8'), 'yaml');
+  const strip = load('laminate.yaml');
+  const bar = load('sparse.yaml');
+  if (strip.type !== 'shell' || bar.type !== 'sparse-structure')
+    throw Error('expected a shell and sparse structure');
+  p.solveShell(strip);
+  expect(strip.displacement[8]).toBeCloseTo(0.006, 9);
+  expect(p.solveSparseStatic(bar).converged).toBe(true);
+  expect(bar.displacement[6]).toBeCloseTo(0.0001, 10);
+});
+
+it('replays named vehicle state through the built entry point', () => {
+  const scene = p.loadScenario(
+    readFileSync(new URL('../examples/mixed-vehicles.yaml', import.meta.url), 'utf8'),
+    'yaml'
+  );
+  for (const controller of scene.controllers.values()) {
+    const cmd = { throttle: 0.5, steering: 0 };
+    if (controller.type === 'wheeled')
+      p.applyVehicle(scene.world, controller.vehicle, { ...cmd, brake: 0, gear: 1 }, 1 / 120);
+    else p.applyTrackedVehicle(scene.world, controller.vehicle, cmd, 1 / 120, controller.soil);
+  }
+  p.createWasmStepper()(scene.world, 1 / 120);
+  const restored = p.restoreScenario(p.snapshotScenario(scene));
+  expect(p.checksum(restored.world)).toBe(p.checksum(scene.world));
+  expect(restored.controllers).toEqual(scene.controllers);
+});

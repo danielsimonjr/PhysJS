@@ -20,6 +20,7 @@ import {
   multibodyEnergy,
   setKinematicTarget,
   stepMultibodyScene,
+  step,
   type MultibodyLink,
   type ColliderDescriptor,
 } from '../src/index';
@@ -386,5 +387,153 @@ describe('coupled reduced-coordinate collisions', () => {
     expect(p!.angularImpulse[1]).toBeCloseTo(0.2, 10);
     expect(m.velocity[3]).toBeCloseTo(3, 10);
     expect(m.velocity[4]).toBeCloseTo(4, 10);
+  });
+});
+
+describe('world solver options in articulated scenes', () => {
+  for (const frictionModel of ['compression', 'cone'] as const)
+    it('matches the rigid ' + frictionModel + ' response for a free base', () => {
+      const settings = { dims: 3, gravity, solver: { frictionModel, broadphase: 'tree' } } as const;
+      const world = createWorld(settings),
+        rigid = createWorld(settings);
+      const shape = { ...ball, friction: 0.3 };
+      const initial = { ...mass, position: [0, 1, 0], linearVelocity: [8, -2, 0] };
+      for (const w of [world, rigid]) addCollider(w, addBody(w, { type: 'static' }), shape);
+      const m = createMultibody({ gravity, links: [], floatingBase: { id: 'link', ...initial } });
+      const scene = createMultibodyScene(world, m, new Map([['link', [shape]]]));
+      const h = addBody(rigid, { type: 'dynamic', ...initial });
+      addCollider(rigid, h, shape);
+      step(rigid, 0.01);
+      const [pt] = stepMultibodyScene(scene, 0.01);
+      const equivalent = [...getLinearVelocity(rigid, h), ...getAngularVelocity(rigid, h)];
+      for (const [i, value] of equivalent.entries()) expect(m.velocity[i]).toBeCloseTo(value, 10);
+      if (frictionModel === 'compression') {
+        expect(pt!.normalImpulse).toBeCloseTo(8, 10);
+        expect(pt!.impulse[0]).toBeCloseTo(-1.2, 10);
+      } else {
+        expect(pt!.normalImpulse).toBeGreaterThan(9);
+        expect(pt!.impulse[0]).toBeCloseTo(-0.3 * pt!.normalImpulse, 10);
+      }
+    });
+  it('preserves each compression impulse when neighbouring points rebound unevenly', () => {
+    const simulate = (bounce: boolean) => {
+      const world = createWorld({
+        dims: 2,
+        gravity: [0, 0],
+        solver: { frictionModel: 'compression', iterations: 100 },
+      });
+      const m = createMultibody({
+        gravity,
+        links: [],
+        floatingBase: {
+          id: 'link',
+          ...mass,
+          inertia: [4, 4, 4],
+          position: [0, 2.25, 0],
+          linearVelocity: [10, -3, 0],
+        },
+      });
+      const scene = createMultibodyScene(
+        world,
+        m,
+        new Map<string, ColliderDescriptor[]>([
+          [
+            'link',
+            [
+              {
+                shape: { type: 'roundedRectangle', halfExtents: [1, 2], borderRadius: 0.25 },
+                friction: 0.1,
+                density: 1,
+                restitution: 0,
+              },
+            ],
+          ],
+        ])
+      );
+      for (const sign of [-1, 1])
+        addCollider(world, addBody(world, { type: 'static', position: [0.5 * sign, -0.25] }), {
+          shape: { type: 'circle', radius: 0.25 },
+          density: 1,
+          friction: 0.1,
+          restitution: bounce ? (sign < 0 ? 0.95 : 0.1) : 0,
+        });
+      return stepMultibodyScene(scene, 1 / 120);
+    };
+    const compressed = simulate(false),
+      rebounded = simulate(true);
+    expect(rebounded).toHaveLength(2);
+    for (const [i, point] of rebounded.entries()) {
+      expect(compressed[i]!.normalImpulse).toBeGreaterThan(0);
+      expect(point.normalImpulse).toBeGreaterThanOrEqual(compressed[i]!.normalImpulse - 1e-10);
+      expect(point.impulse[0]).toBeCloseTo(compressed[i]!.impulse[0]!, 10);
+    }
+  });
+  for (const broadphase of ['sweep', 'tree'] as const)
+    it('keeps inactive neighbours asleep and filters recycled geometry with ' + broadphase, () => {
+      const world = createWorld({
+        dims: 3,
+        gravity,
+        solver: { broadphase, recycleContacts: true, warmStart: true },
+      });
+      const m = createMultibody({
+        gravity,
+        links: [slider, { ...slider, id: 'other', origin: [0, 1, 0] }],
+      });
+      const scene = createMultibodyScene(
+        world,
+        m,
+        new Map([
+          ['slide', [ball]],
+          ['other', [ball]],
+        ])
+      );
+      const body = addBody(world, { type: 'dynamic', position: [1.019, 0, 0], mass: 1 });
+      addCollider(world, body, ball);
+      sleepBody(world, body);
+      addCollider(world, addBody(world, { type: 'static', position: [-1, 0, 0] }), {
+        ...ball,
+        solverGroups: { membership: 1, filter: 0 },
+      });
+      addCollider(world, addBody(world, { type: 'static', position: [0, -1, 0] }), {
+        ...ball,
+        collisionGroups: { membership: 1, filter: 0 },
+      });
+      addCollider(world, addBody(world, { type: 'dynamic', position: [5, 0, 0], mass: 1 }), ball);
+      addCollider(world, addBody(world, { type: 'static', position: [6, 0, 0] }), ball);
+      drainEvents(world);
+      expect(stepMultibodyScene(scene, 0.01, { selfCollision: 'none' })).toHaveLength(1);
+      expect(isSleeping(world, body)).toBe(true);
+      expect(drainEvents(world).map((e) => e.type)).toEqual(['contactBegin', 'contactBegin']);
+      expect(world.solver.cache.size).toBe(1);
+      expect(world.solver.manifolds!.size).toBe(4);
+      expect(stepMultibodyScene(scene, 0.01)).toHaveLength(2);
+      expect(isSleeping(world, body)).toBe(true);
+      expect(drainEvents(world).map((e) => e.type)).toEqual(['contactBegin']);
+      m.velocity[0] = 3;
+      const [impact] = stepMultibodyScene(scene, 0.01, { selfCollision: 'none' });
+      expect(impact!.normalImpulse).toBeGreaterThan(0);
+      expect(isSleeping(world, body)).toBe(false);
+      expect(getLinearVelocity(world, body)[0]).toBeGreaterThan(0);
+      expect(getBodyType(world, scene.bodies.get('slide')!)).toBe('kinematic-position');
+    });
+  it('restores caches and pending motion after an invalid final step', () => {
+    const world = createWorld({
+      dims: 2,
+      gravity: [0, 0],
+      solver: { broadphase: 'tree', recycleContacts: true },
+    });
+    const m = createMultibody({ gravity, links: [{ ...slider, axis: [0, 0, 1] }] });
+    const scene = createMultibodyScene(world, m, new Map([['slide', [disk]]]));
+    const target = addBody(world, { type: 'kinematic-position', position: [1, 0] });
+    addCollider(world, target, disk);
+    stepMultibodyScene(scene, 0.01);
+    setKinematicTarget(world, target, [2, 0]);
+    const before = checksum(world);
+    m.velocity[0] = 1;
+    expect(() => stepMultibodyScene(scene, 0.01)).toThrow(/XY/);
+    expect(checksum(world)).toBe(before);
+    m.velocity[0] = 0;
+    stepMultibodyScene(scene, 0.01);
+    expect(getPosition(world, target)).toEqual([2, 0]);
   });
 });

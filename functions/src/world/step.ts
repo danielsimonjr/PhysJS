@@ -13,6 +13,7 @@ import {
   SOLVER_DEFAULTS,
   VALUE_RULES,
   type BodyTypeRecord,
+  type BodyHandle,
   type World,
 } from '@danielsimonjr/physjs-core';
 import { groupsMatch } from '../collision/broadphase';
@@ -86,9 +87,10 @@ export function stepWithPhases(
   dt: number,
   velocity: typeof step,
   position: typeof step,
-  hooks?: StepHooks
+  hooks?: StepHooks,
+  initiators?: ReadonlySet<BodyHandle>
 ): void {
-  const pending = beginStep(world, dt, velocity, position, hooks);
+  const pending = beginStep(world, dt, velocity, position, hooks, initiators);
   solveRows(pending.batch);
   const report = pending.finish();
   report();
@@ -100,7 +102,8 @@ export function beginStep(
   dt: number,
   velocity: typeof step = advanceVelocity,
   position: typeof step = advancePosition,
-  hooks?: StepHooks
+  hooks?: StepHooks,
+  initiators?: ReadonlySet<BodyHandle>
 ) {
   if (!VALUE_RULES.positive.test(dt)) {
     throw new RangeError(`dt must be ${VALUE_RULES.positive.description}; got ${dt}`);
@@ -112,7 +115,8 @@ export function beginStep(
   const detection = detectContacts(
     world,
     settings?.contactMargin ?? SOLVER_DEFAULTS.contactMargin,
-    settings?.recycleContacts ?? false
+    settings?.recycleContacts ?? false,
+    initiators
   );
   const contacts = detection.manifolds;
   const detected = hooks?.profile ? performance.now() : 0;

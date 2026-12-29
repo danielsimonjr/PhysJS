@@ -36,6 +36,7 @@ import { locksAt } from '../world/mobility';
 import { requireSlot } from '../world/handles';
 import { readColumn } from '../world/storage';
 import { worldInverseInertia } from './sample';
+import { projectFrictionCone } from './friction-cone';
 
 /** One combine function per `CombineRule`. */
 export const COMBINERS: Readonly<Record<CombineRule, (a: number, b: number) => number>> =
@@ -561,29 +562,19 @@ function solveCone(p: PointRows, metric: ConeMetric) {
       ? 0
       : row.impulse +
         relaxation * m * (row.target - rowSpeed(row) - (row.softness ?? 0) * row.impulse);
-  let normal = next(n, n.mass),
-    tx = next(x, tangentMass),
+  const tx = next(x, tangentMass),
     ty = next(y, tangentMass);
-  const radius = Math.hypot(tx, ty);
-  if (!tangentMass || !radius) normal = Math.max(0, normal);
-  else if (radius > mu * normal) {
-    // Normalize the weights and use reciprocal friction above one to avoid overflow.
-    const scale = Math.max(tangentMass, n.mass);
-    const a = tangentMass / scale,
-      b = n.mass / scale;
-    const boundary =
-      mu > 1
-        ? ((a * normal) / mu + b * radius) / (a / mu / mu + b) / mu
-        : (a * normal + b * mu * radius) / (a + b * mu * mu);
-    normal = Math.max(0, boundary);
-    const shrink = Math.min(1, (mu * normal) / radius);
-    tx *= shrink;
-    ty *= shrink;
-  }
+  const { normal, shrink } = projectFrictionCone(
+    next(n, n.mass),
+    Math.hypot(tx, ty),
+    mu,
+    n.mass,
+    tangentMass
+  );
   for (const [row, value] of [
     [n, normal],
-    [x, tx],
-    [y, ty],
+    [x, tx * shrink],
+    [y, ty * shrink],
   ] as const) {
     applyImpulse(row, value - row.impulse);
     row.impulse = value;
@@ -635,8 +626,12 @@ export function solveRows({ iterations, joints, points }: SolverBatch) {
   }
   // Only contacts with a compressive impulse can return energy. Keep the
   // friction and resistance budgets at their end-of-compression values.
-  const rebounds = points.filter((p) => p.rebound !== undefined && p.normal.impulse > 0);
+  const rebounds = points
+    .filter((p) => p.rebound !== undefined && p.normal.impulse > 0)
+    .map((p) => ({ normal: p.normal, compression: p.normal.impulse, speed: p.rebound! }));
+  // Neighbouring rebounds can increase this point's separation speed. Never
+  // retract the compression impulse that supported its tangential response.
   if (rebounds.length)
     for (let sweep = 0; sweep < iterations; sweep++)
-      for (const p of rebounds) project(p.normal, 0, Infinity, p.rebound);
+      for (const p of rebounds) project(p.normal, p.compression, Infinity, p.speed);
 }

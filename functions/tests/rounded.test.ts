@@ -360,3 +360,59 @@ for (const dims of [2, 3] as const) {
     }
   });
 }
+
+for (const broadphase of ['sweep', 'tree'] as const) {
+  it('uses one witness for crossed rounded edges with ' + broadphase, () => {
+    const w = createWorld({ dims: 3, solver: { broadphase } });
+    const shape = { type: 'roundedBox', halfExtents: [1, 1, 1], borderRadius: 0.25 } as const;
+    const a = solid(w, shape);
+    // A quarter turn about the separating normal crosses the two core edges
+    // at their midpoints. The gap between the cores is 0.49 m.
+    const k = 2 + 0.49 * Math.SQRT1_2;
+    const b = addBody(w, {
+      type: 'static',
+      position: [k, k, 0],
+      rotation: [Math.SQRT1_2, 0.5, 0.5, 0],
+    });
+    const handle = addCollider(w, b, { shape, density: 1 });
+    const manifold = findContacts(w)[0]!;
+    near(manifold.normal, [Math.SQRT1_2, Math.SQRT1_2, 0]);
+    expect(manifold.points).toHaveLength(1);
+    const point = manifold.points[0]!;
+    near(point.position, [k / 2, k / 2, 0]);
+    expect(point.depth).toBeCloseTo(0.01, 9);
+    expect(pointQuery(w, point.position)).toEqual([a.handle, handle]);
+  });
+}
+
+it('preserves the overlapping portion of parallel rounded edges', () => {
+  const w = createWorld({ dims: 3 });
+  const shape = { type: 'roundedBox', halfExtents: [1, 1, 1], borderRadius: 0.25 } as const;
+  solid(w, shape);
+  const k = 2 + 0.49 * Math.SQRT1_2;
+  const b = addBody(w, { type: 'static', position: [k, k, 0.75] });
+  addCollider(w, b, { shape, density: 1 });
+  const { points } = findContacts(w)[0]!;
+  expect(points).toHaveLength(2);
+  near(
+    points.map((p) => p.position[2]).sort((a, b) => a - b),
+    [-0.25, 1]
+  );
+  for (const point of points) expect(point.depth).toBeCloseTo(0.01, 9);
+});
+
+it('uses the closest pair of crossed capsule axes even off centre', () => {
+  const w = createWorld({ dims: 3 });
+  const shape = { type: 'capsule', halfHeight: 1, radius: 0.25 } as const;
+  solid(w, shape);
+  const b = addBody(w, {
+    type: 'static',
+    position: [0.3, 0.4, 0.49],
+    rotation: [Math.SQRT1_2, 0, 0, Math.SQRT1_2],
+  });
+  addCollider(w, b, { shape, density: 1 });
+  const { points } = findContacts(w)[0]!;
+  expect(points).toHaveLength(1);
+  near(points[0]!.position, [0, 0.4, 0.245]);
+  expect(points[0]!.depth).toBeCloseTo(0.01, 9);
+});

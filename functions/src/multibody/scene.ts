@@ -11,13 +11,11 @@ import {
 import { fields, scalar } from '../continuum/common';
 import { INTEGRATORS } from '../dynamics/integrators';
 import { SAMPLE_LAYOUT, loadSample } from '../dynamics/sample';
-import { wakeSlot } from '../dynamics/sleep';
 import { addBody, getBodyType, setPosition, setRotation } from '../world/bodies';
 import { addColliders } from '../world/colliders';
-import { requireSlot } from '../world/handles';
 import { snapshot, restore } from '../world/snapshot';
 import { stepWithPhases } from '../world/step';
-import { solveLinkContacts, type MultibodyContact } from './contact';
+import { solveLinkContacts, wakeLinkContacts, type MultibodyContact } from './contact';
 import { forwardKinematics, jointValues } from './dynamics';
 import { linkPoses, validateMapping } from './integration';
 import type { Multibody } from './model';
@@ -135,26 +133,13 @@ export function stepMultibodyScene(
   const saved = snapshot(world);
   try {
     sync(scene, frames);
-    // Include proxy/static and proxy/proxy pairs in broadphase. Only the
-    // detection pass sees dynamic type flags. Keep inverse mass zero and
-    // restore the original type before integrating any rigid body.
-    const types = world.bodies.typeIndex;
-    const slots = Array.from(indices.keys(), (body) => requireSlot(world.bodies, body));
-    const dynamic = BODY_TYPES.findIndex((t) => t.dynamic);
-    const prescribed = BODY_TYPES.findIndex((t) => t.name === 'kinematic-position');
-    for (const slot of slots) types[slot] = dynamic;
     const coupled: ContactManifold[] = [];
     let results: MultibodyContact[] = [];
     stepWithPhases(
       world,
       dt,
       () => {
-        for (const slot of slots) types[slot] = prescribed;
-        for (const contact of coupled)
-          for (const handle of [contact.bodyA, contact.bodyB]) {
-            const slot = requireSlot(world.bodies, handle);
-            if (world.bodies.fields.asleep[slot]) wakeSlot(world, slot);
-          }
+        wakeLinkContacts(world, trial, indices, frames, motion, coupled, dt);
         integrate(world, dt, 'velocity');
       },
       () => {
@@ -174,7 +159,8 @@ export function stepMultibodyScene(
           coupled.push(contact);
           return false;
         },
-      }
+      },
+      new Set(indices.keys())
     );
     sync(scene, forwardKinematics(trial));
     commitStep(m, trial, dt);

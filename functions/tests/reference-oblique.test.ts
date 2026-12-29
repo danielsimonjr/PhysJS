@@ -91,3 +91,35 @@ it('distinguishes total-impulse friction from the two alternate laws', () => {
   }
   expect(() => createWorld({ dims: 2, solver: { frictionModel: 'invalid' as 'cone' } })).toThrow();
 });
+
+it('retains the compression budget at every support during uneven rebound', () => {
+  const w = createWorld({
+    dims: 2,
+    gravity: [0, 0],
+    solver: { frictionModel: 'compression', broadphase: 'tree', iterations: 100 },
+  });
+  const friction = 0.1;
+  const body = addBody(w, { type: 'dynamic', position: [0, 2.25], linearVelocity: [10, -3] });
+  addCollider(w, body, {
+    shape: { type: 'roundedRectangle', halfExtents: [1, 2], borderRadius: 0.25 },
+    density: 1,
+    friction,
+    restitution: 0,
+  });
+  for (const sign of [-1, 1]) {
+    const support = addBody(w, { type: 'static', position: [0.5 * sign, -0.25] });
+    addCollider(w, support, {
+      shape: { type: 'circle', radius: 0.25 },
+      density: 1,
+      friction,
+      restitution: sign < 0 ? 0.95 : 0.1,
+    });
+  }
+  const contacts: SolvedContact[] = [];
+  step(w, 1 / 120, { postSolve: (c) => contacts.push(c) });
+  expect(contacts).toHaveLength(2);
+  for (const c of contacts) {
+    expect(c.normalImpulse).toBeGreaterThan(0);
+    expect(Math.abs(c.impulse[0]!)).toBeLessThanOrEqual(friction * c.normalImpulse + 1e-12);
+  }
+});

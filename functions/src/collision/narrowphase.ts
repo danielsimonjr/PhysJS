@@ -144,6 +144,10 @@ const toPoint = (p: Vec, depth: number): ContactPoint => ({
   depth,
 });
 
+function witnessPoint(near: Proximity): ContactPoint {
+  return toPoint(scale(add(near.pointA, near.pointB), 0.5), -near.separation);
+}
+
 /**
  * Contact points of two proxies within `margin`: the incident feature clipped
  * against the reference feature's side planes (the feature with more points is
@@ -165,9 +169,17 @@ export function manifoldPoints(
     edgeB &&
     Math.max(edgeA.alignment, edgeB.alignment) < 1 - COLLISION_DEFAULTS.tolerance
   )
-    return [toPoint(scale(add(near.pointA, near.pointB), 0.5), -near.separation)];
+    return [witnessPoint(near)];
   const featureA = edgeA?.points ?? A.feature(normal);
   const featureB = edgeB?.points ?? B.feature(neg(normal));
+  // In 3D only parallel segments can share an extended contact. Clipping
+  // against the ends of a crossed edge would admit points far off that edge.
+  if (!edgeA && featureA.length === 2 && featureB.length === 2) {
+    const u = sub(featureA[1]!, featureA[0]!);
+    const v = sub(featureB[1]!, featureB[0]!);
+    if (length(cross(u, v)) > COLLISION_DEFAULTS.tolerance * length(u) * length(v))
+      return [witnessPoint(near)];
+  }
   const referenceIsA =
     edgeA && edgeB ? edgeA.alignment >= edgeB.alignment : featureA.length >= featureB.length;
   const [ref, inc] = referenceIsA ? [featureA, featureB] : [featureB, featureA];
@@ -195,7 +207,7 @@ export function manifoldPoints(
     }
   }
   if (points.length === 0) {
-    points.push(toPoint(scale(add(near.pointA, near.pointB), 0.5), -near.separation));
+    points.push(witnessPoint(near));
   }
   return reduce(points, COLLISION_DEFAULTS.maxManifoldPoints);
 }

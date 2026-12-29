@@ -136,3 +136,25 @@ Run `cd functions && bun test tests/solid.test.ts tests/frame.test.ts tests/shel
 The prestressed bar test checks the transverse frequency against its tension and current length. Shell tests check constant membrane strain, thin-strip pure bending, a rigid rotation of a skew facet and mesh convergence to a cantilever deflection that includes transverse shear.
 
 Laminate tests compare isotropic and rotated-ply stiffnesses, balanced and symmetric stacks, the analytical strip solution, off-axis shear and face stresses. Dynamics tests check the moments from eccentric mass, rigid free fall, second-order time convergence of a membrane oscillator and energy conservation at midpoint.
+
+## Independent static comparisons with Chrono
+
+The [finite-element regression](../../functions/tests/reference-fea.test.ts) uses two sets of recorded solutions from the [Chrono 10.0.0 build](REFERENCE_IMPACT.md#capture-settings). Both runs used PyChrono FEA in a `ChSystemSMC` with one thread, no gravity, no automatic mesh gravity, `ChSolverSparseQR` and `DoStaticLinear`. PhysJS evaluates the same loads with its own solvers. All lengths are in metres, forces in N and moments in N m.
+
+### Cantilever
+
+The [beam measurements](../../functions/tests/fixtures/chrono-beam.json) use the 2 m cantilever and section constants in [frame.json](../../examples/frame.json). Divide it into n = 1 or 4 equal elements along X with the origin clamped. In Chrono use `ChNodeFEAxyzrot` with identity initial orientations, `ChBeamSectionEulerSimple` without Rayleigh damping and `ChElementBeamEuler` with corotation and geometric stiffness disabled. Apply the six-component tip load in force XYZ then moment XYZ order. Subtract the initial tip position from the resulting position and read the rotation vector in radians.
+
+| Tip force | Tip moment | Chrono displacement Y (mm), one element | Chrono rotation Z (mrad), one element |
+| --- | --- | ---: | ---: |
+| (0, −300, 0) | (0, 0, 0) | −4.0 | −3.0 |
+| (200, −300, 100) | (400, 0, 0) | −4.0 | −3.0 |
+| (0, 0, 0) | (0, 50, 150) | 1.5 | 1.5 |
+
+The test compares all six displacement and rotation components for all six solutions. The maximum absolute differences observed were 2.84e−16 m and 1.73e−16 rad.
+
+### Tetrahedral mesh
+
+Use five `ChNodeFEAxyz` nodes at (0,0,0), (1,0,0), (0,1,0), (0,0,1), (1,1,1). Fix the first three. Apply forces (2,−3,5) and (−1,4,−2) to the fourth and fifth nodes. Connect zero-based node sets (0,1,2,3) and (1,2,3,4) using `ChElementTetraCorot_4` and a `ChContinuumElastic` material with Young's modulus 1 MPa, Poisson ratio 0.3 and density 1000 kg/m³.
+
+Both the dense and [sparse solver](CONTINUUM.md) reproduced the [measured displacements](../../functions/tests/fixtures/chrono-tetra.json) within 9.62e−17 m per component. The sparse solution took six iterations and the final residual norm was 1.41e−13 N. The regression allows 1e−13 absolute displacement or rotation error to accommodate floating-point variation. These cases validate small linear static loads only.

@@ -207,3 +207,43 @@ it('runs over the Web Worker event API and reports the committed solve', async (
     for (const worker of workers) worker.terminate();
   }
 }, 30000);
+
+it('replays both friction models on independent rounded impacts with tree search', async () => {
+  const make = () => local((job, reply) => reply(solveIslandJob(job))).worker;
+  const parallel = createParallelStepper([make(), make()], { wasm: true });
+  for (const frictionModel of ['compression', 'cone'] as const) {
+    const w = createWorld({
+      dims: 3,
+      gravity: [0, 0, 0],
+      solver: { frictionModel, broadphase: 'tree', recycleContacts: true },
+    });
+    for (const x of [-4, 4]) {
+      const floor = addBody(w, { type: 'static', position: [x, -0.25, 0] });
+      addCollider(w, floor, {
+        shape: { type: 'roundedBox', halfExtents: [1, 0.2, 1], borderRadius: 0.05 },
+        density: 1,
+        restitution: 0.5,
+        friction: 0.2,
+      });
+      const ball = addBody(w, {
+        type: 'dynamic',
+        position: [x, 0.5, 0],
+        linearVelocity: [2, -3, 1],
+      });
+      addCollider(w, ball, {
+        shape: { type: 'sphere', radius: 0.5 },
+        density: 1,
+        restitution: 0.5,
+        friction: 0.2,
+      });
+    }
+    const serial = structuredClone(w);
+    const advance = createWasmStepper();
+    for (let frame = 0; frame < 3; frame++) {
+      advance(serial, 1 / 120);
+      const report = await parallel(w, 1 / 120);
+      if (!frame) expect(report.jobs).toBe(2);
+      expect(checksum(w)).toBe(checksum(serial));
+    }
+  }
+});

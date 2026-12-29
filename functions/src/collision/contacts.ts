@@ -3,6 +3,7 @@
 import {
   COLLISION_DEFAULTS,
   type ColliderRecord,
+  type BodyHandle,
   type CachedManifold,
   type ContactManifold,
   type ContactPoint,
@@ -74,15 +75,20 @@ const unchanged = (pose: readonly number[], now: number[]) =>
   pose.every((x, k) => Object.is(x, now[k]));
 
 /** Only the stepping pipeline writes the optional geometry cache. Query calls are independent. */
-export function detectContacts(world: World, margin: number, recycle: boolean) {
+export function detectContacts(
+  world: World,
+  margin: number,
+  recycle: boolean,
+  initiators?: ReadonlySet<BodyHandle>
+) {
   const next = recycle ? new Map<string, CachedManifold>() : undefined;
   let recycled = 0;
   const { byHandle } = world.colliders;
   const manifolds: ContactManifold[] = [];
   const candidates =
     world.solver.options?.broadphase === 'tree'
-      ? treePairs(world, margin)
-      : sweepAndPrune(world, margin);
+      ? treePairs(world, margin, initiators)
+      : sweepAndPrune(world, margin, initiators);
   for (const [ha, hb] of candidates) {
     const a = byHandle.get(ha)!;
     const b = byHandle.get(hb)!;

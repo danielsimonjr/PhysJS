@@ -14,6 +14,8 @@ import { bodyPose, colliderPose, directionToWorld } from '../collision/pose';
 import { add, cross, dot, neg, scale, sub, type Vec } from '../collision/vector';
 import { scalar } from '../continuum/common';
 import { worldInverseInertia } from '../dynamics/sample';
+import { wakeSlot } from '../dynamics/sleep';
+import { projectFrictionCone } from '../dynamics/friction-cone';
 import { COMBINERS, tangents, type SolvedContact } from '../dynamics/solver';
 import { requireSlot } from '../world/handles';
 import { columns, type MultibodyFrame } from './dynamics';
@@ -70,6 +72,11 @@ function rigidPart(
       : zero;
   return {
     inverse: dot(linear, dv) + dot(angular, dw),
+    dv,
+    dw,
+    coupling(other: { dv: Vec; dw: Vec }) {
+      return dot(linear, other.dv) + dot(angular, other.dw);
+    },
     speed() {
       let sum = 0;
       for (let i = 0; i < 3; i++) sum += linear[i]! * v[i]! + angular[i]! * w[i]!;
@@ -77,6 +84,9 @@ function rigidPart(
     },
     apply(amount: number) {
       if (!inv) return;
+      // Another point can set a previously stationary link in motion
+      // midway through the solve, after the initial wake pass.
+      if (amount && state.asleep[slot]) wakeSlot(world, slot);
       for (let i = 0; i < 3; i++) {
         v[i] = scalar('linear velocity', v[i]! + amount * dv[i]!, 'finite');
         w[i] = scalar('angular velocity', w[i]! + amount * dw[i]!, 'finite');
@@ -119,6 +129,11 @@ function row(
     direction,
     inverse,
     rigidInverse,
+    response,
+    rigid,
+    coupling(other: { response: number[]; rigid: typeof rigid }) {
+      return jointSpeed(other.response) + (rigid && other.rigid ? rigid.coupling(other.rigid) : 0);
+    },
     // Find the greatest feasible separation velocity along this row. In
     // particular, a rebound against a static wall can run into a joint stop.
     maxSpeed(dt: number) {
@@ -156,12 +171,13 @@ function normalChange(
   motion: Motion,
   target: number,
   compliance: number,
-  capped: boolean
+  capped: boolean,
+  minimum = 0
 ) {
   if (r.inverse <= 1e-15) return 0;
   const current = r.speed(velocity) + compliance * r.impulse - target;
-  if ((!r.impulse && current >= 0) || Math.abs(current) < 1e-12) return 0;
-  const lower = -r.impulse;
+  if ((r.impulse <= minimum && current >= 0) || Math.abs(current) < 1e-12) return 0;
+  const lower = minimum - r.impulse;
   let change = Math.max(lower, -current / (r.inverse + compliance));
   if (!motion.constrained) return change;
   let a = 0,
@@ -196,6 +212,71 @@ function normalChange(
     else change *= 2;
   }
   throw new RangeError('multibody contact response did not converge');
+}
+
+/** Test only sleeping counterparts. A contact in the margin does not by
+ * itself imply motion. Check the velocity after drives and stops, so that
+ * a motor starting from rest can wake an obstacle before force integration. */
+export function wakeLinkContacts(
+  world: World,
+  m: Multibody,
+  indices: ReadonlyMap<BodyHandle, number>,
+  frames: MultibodyFrame[],
+  motion: Motion,
+  manifolds: ContactManifold[],
+  dt: number
+) {
+  let velocity: Float64Array | undefined;
+  const options = world.solver.options;
+  const slop = options?.contactStiffness ? 0 : (options?.slop ?? SOLVER_DEFAULTS.slop);
+  for (const contact of manifolds) {
+    const linkA = indices.get(contact.bodyA);
+    const body = linkA === undefined ? contact.bodyA : contact.bodyB;
+    if (indices.has(body)) continue;
+    const slot = requireSlot(world.bodies, body);
+    if (!world.bodies.fields.asleep[slot]) continue;
+    const link = linkA ?? indices.get(contact.bodyB)!;
+    const axis = linkA === undefined ? contact.normal : neg(contact.normal);
+    velocity ??= motion.project(motion.free).velocity;
+    for (const point of contact.points) {
+      let speed = 0;
+      for (const c of columns(m, frames, link, Array.from(point.position)))
+        speed += dot(c.linear, axis) * velocity[c.dof]!;
+      if (point.depth > slop || speed < Math.min(0, point.depth / dt) - 1e-12) {
+        wakeSlot(world, slot);
+        break;
+      }
+    }
+  }
+}
+
+/** The inverse response of a contact block is J H⁻¹ Jᵀ plus the other
+ * body's point mobility. A uniform tangential mass keeps the cone circular.
+ * The maximum absolute row sum of the scaled matrix bounds the gradient
+ * step even when projecting back through joint stops reduces mobility. */
+function coneMetric(normal: Row, tangents: Row[], compliance: number) {
+  const largest = Math.max(...tangents.map((r) => r.inverse));
+  if (normal.inverse <= 1e-15 || largest <= 1e-15) return;
+  const normalMass = 1 / (normal.inverse + compliance),
+    tangentMass = 1 / largest;
+  const rows = [normal, ...tangents];
+  const weight = (r: Row) => Math.sqrt(r === normal ? normalMass : tangentMass);
+  const offDiagonal = rows.map((r) =>
+    rows.reduce((s, t) => (r === t ? s : s + Math.abs(r.coupling(t)) * weight(r) * weight(t)), 0)
+  );
+  const relax = 1 / (1 + Math.max(...offDiagonal));
+  return (velocity: Float64Array, target: number, belt: Vec, mu: number) => {
+    const n =
+      normal.impulse +
+      relax * normalMass * (target - normal.speed(velocity) - compliance * normal.impulse);
+    const t = tangents.map((r) =>
+      r.inverse <= 1e-15
+        ? 0
+        : r.impulse + relax * tangentMass * (dot(r.direction, belt) - r.speed(velocity))
+    );
+    const result = projectFrictionCone(n, Math.hypot(...t), mu, normalMass, tangentMass);
+    return [result.normal, ...t.map((value) => value * result.shrink)];
+  };
 }
 
 export function solveLinkContacts(
@@ -233,11 +314,16 @@ export function solveLinkContacts(
         stiffness !== undefined && depth >= 0 ? dt * stiffness + (options?.contactDamping ?? 0) : 0;
       const compliance = gain ? 1 / (dt * gain) : 0;
       const rebound = speed < -restitutionThreshold ? -restitution * speed : 0;
+      const recovery = (baumgarte * Math.max(0, depth - slop)) / dt;
+      const compression =
+        !gain && depth >= 0 && options?.frictionModel === 'compression' && rebound > recovery;
       const target = gain
         ? (stiffness! * depth) / gain
         : depth < -COLLISION_DEFAULTS.tolerance
           ? depth / dt
-          : Math.max(rebound, (baumgarte * Math.max(0, depth - slop)) / dt);
+          : compression
+            ? recovery
+            : Math.max(rebound, recovery);
       const cap = compliance || !motion.constrained ? Infinity : normal.maxSpeed(dt);
       const frictionRows = friction ? tangentAxes.map((d) => axis(d)) : [];
       const resistance: { row: Row; scale: number }[] = [];
@@ -249,6 +335,12 @@ export function solveLinkContacts(
         position,
         normal,
         target: Math.min(target, cap),
+        rebound: compression ? Math.min(rebound, cap) : undefined,
+        reboundCapped: rebound >= cap,
+        cone:
+          depth >= 0 && friction && options?.frictionModel === 'cone'
+            ? coneMetric(normal, frictionRows, compliance)
+            : undefined,
         capped: target >= cap,
         compliance,
         friction,
@@ -267,18 +359,27 @@ export function solveLinkContacts(
   for (let i = 0; i < iterations; i++)
     for (const p of points) {
       const normal = p.normal;
-      apply(normal, normalChange(normal, state.velocity, motion, p.target, p.compliance, p.capped));
-      const bound = p.friction * normal.impulse;
-      // One projected gradient update in the tangent plane. The trace bounds
-      // its spectral radius even for a rank-deficient joint Jacobian.
-      const trace = p.frictionRows.reduce((sum, r) => sum + r.inverse, 0);
-      if (trace > 1e-15) {
-        const desired = p.frictionRows.map(
-          (r) => r.impulse + (dot(r.direction, p.belt) - r.speed(state.velocity)) / trace
+      if (p.cone) {
+        const next = p.cone(state.velocity, p.target, p.belt, p.friction);
+        // All components use the same pre-update velocity.
+        [normal, ...p.frictionRows].forEach((r, i) => apply(r, next[i]! - r.impulse));
+      } else {
+        apply(
+          normal,
+          normalChange(normal, state.velocity, motion, p.target, p.compliance, p.capped)
         );
-        const norm = Math.hypot(...desired);
-        const factor = norm > bound ? bound / norm : 1;
-        p.frictionRows.forEach((r, j) => apply(r, factor * desired[j]! - r.impulse));
+        const bound = p.friction * normal.impulse;
+        // One projected gradient update in the tangent plane. The trace bounds
+        // its spectral radius even for a rank-deficient joint Jacobian.
+        const trace = p.frictionRows.reduce((sum, r) => sum + r.inverse, 0);
+        if (trace > 1e-15) {
+          const desired = p.frictionRows.map(
+            (r) => r.impulse + (dot(r.direction, p.belt) - r.speed(state.velocity)) / trace
+          );
+          const norm = Math.hypot(...desired);
+          const factor = norm > bound ? bound / norm : 1;
+          p.frictionRows.forEach((r, j) => apply(r, factor * desired[j]! - r.impulse));
+        }
       }
       for (const { row: r, scale: coefficient } of p.resistance) {
         if (r.inverse <= 1e-15) continue;
@@ -289,6 +390,20 @@ export function solveLinkContacts(
         );
       }
     }
+  // Rebound can add normal impulse but cannot withdraw the compression
+  // impulse that already supplied the tangential and angular budgets.
+  const rebounds = points.flatMap((p) =>
+    p.rebound !== undefined && p.normal.impulse > 0
+      ? [{ normal: p.normal, speed: p.rebound, capped: p.reboundCapped, minimum: p.normal.impulse }]
+      : []
+  );
+  if (rebounds.length)
+    for (let i = 0; i < iterations; i++)
+      for (const p of rebounds)
+        apply(
+          p.normal,
+          normalChange(p.normal, state.velocity, motion, p.speed, 0, p.capped, p.minimum)
+        );
   motion.commit(state);
   const total = (rows: Row[]) =>
     rows.reduce((sum, r) => add(sum, scale(r.direction, r.impulse)), [0, 0, 0]);

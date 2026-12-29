@@ -253,6 +253,7 @@ export function getChainMaterial(
   return {
     friction: segment.friction,
     restitution: segment.restitution,
+    rollingResistance: segment.rollingResistance ?? 0,
     rollingFriction: segment.rollingFriction ?? 0,
     spinningFriction: segment.spinningFriction ?? 0,
   };

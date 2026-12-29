@@ -132,6 +132,7 @@ it('keeps segment settings with start vertices through insertions, deletions and
   expect(getChainMaterial(w, chain, 2)).toEqual({
     friction: 0.4,
     restitution: 0.2,
+    rollingResistance: 0,
     rollingFriction: 0.03,
     spinningFriction: 0,
   });

@@ -37,6 +37,7 @@ import { requireSlot } from '../world/handles';
 import { readColumn } from '../world/storage';
 import { worldInverseInertia } from './sample';
 import { projectFrictionCone } from './friction-cone';
+import { rollingBlock, rollingLength, sweepRolling, type RollingBlock } from './rolling';
 
 /** One combine function per `CombineRule`. */
 export const COMBINERS: Readonly<Record<CombineRule, (a: number, b: number) => number>> =
@@ -94,6 +95,8 @@ interface PointRows {
   rebound?: number;
   cone?: ConeMetric;
   readonly resistance: { row: Row; scale: number }[];
+  /** Stored once on the last contact point so all normal impulses are available. */
+  rolling?: RollingBlock<Row>;
 }
 
 const ZERO3 = (): number[] => [0, 0, 0];
@@ -483,6 +486,26 @@ export function prepareConstraints(
       }
       return p;
     });
+    // A direct rollingFriction override specifies the final length in metres.
+    const coefficient =
+      mix?.rollingFriction === undefined ? material(world, m, 'rollingResistance', mix) : 0;
+    if (coefficient && rows.length) {
+      const length = rollingLength(
+        world.colliders.byHandle.get(m.colliderA)!.shape,
+        world.colliders.byHandle.get(m.colliderB)!.shape,
+        coefficient
+      );
+      if (length)
+        rows[rows.length - 1]!.rolling = rollingBlock(
+          world.dims,
+          length,
+          rows.map((p) => p.normal),
+          (axis) => makeRow(a, b, ZERO3(), axis, axis, () => 0),
+          (x, y) =>
+            dot(x.angularA, applyInverseInertia(a, y.angularA)) +
+            dot(x.angularB, applyInverseInertia(b, y.angularB))
+        );
+    }
     points.push(...rows);
     if (warmStart) cache.set(pairKey(m), entries);
   }
@@ -645,6 +668,11 @@ export function rigidSweeps({ joints, points }: SolverBatch) {
         const limit = p.normal.impulse * r.scale;
         project(r.row, -limit, limit);
       }
+      if (p.rolling)
+        sweepRolling(p.rolling, rowSpeed, (row, delta) => {
+          row.impulse += delta;
+          applyImpulse(row, delta);
+        });
     }
   }
   // Freeze the friction budget at the end of compression. When a link

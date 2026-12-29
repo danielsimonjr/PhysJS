@@ -41,6 +41,8 @@ interface InteractionSettings extends ContactEventThresholds {
   readonly combine?: MaterialRules;
   /** For segment2d only. The front faces right when travelling from vertex 0 to vertex 1. */
   readonly oneSided?: boolean;
+  /** Dimensionless rolling resistance using the larger contact radius. Includes twist in 3D. */
+  readonly rollingResistance?: number;
   /** Maximum rolling angular impulse per unit normal impulse, metres. */
   readonly rollingFriction?: number;
   /** Maximum twisting angular impulse per unit normal impulse, metres. */

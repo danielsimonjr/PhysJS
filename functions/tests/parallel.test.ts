@@ -32,6 +32,7 @@ function scene(dims: 2 | 3) {
         ? { type: 'rectangle', halfExtents: [40, 1] }
         : { type: 'box', halfExtents: [40, 1, 5] },
     rollingFriction: 0.03,
+    rollingResistance: 0.015,
   });
   const items = [-12, -4, 4, 12].map((x) => {
     const ball = addBody(w, { type: 'dynamic', position: vec(x, 0.5) });

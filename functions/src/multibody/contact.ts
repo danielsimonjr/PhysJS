@@ -16,6 +16,7 @@ import { scalar } from '../continuum/common';
 import { worldInverseInertia } from '../dynamics/sample';
 import { wakeSlot } from '../dynamics/sleep';
 import { projectFrictionCone } from '../dynamics/friction-cone';
+import { rollingBlock, rollingLength, sweepRolling, type RollingBlock } from '../dynamics/rolling';
 import {
   COMBINERS,
   tangents,
@@ -380,7 +381,7 @@ export function solveLinkContacts(
     const belt = sub(surface(a), surface(b));
     const n = Array.from(contact.normal);
     const tangentAxes = world.dims === 2 ? [[-n[1]!, n[0]!, 0]] : tangents(n);
-    return contact.points.map(({ position, depth }) => {
+    const patch = contact.points.map(({ position, depth }) => {
       const axis = (d: number[], angular = false) =>
         row(world, links, contact, position, d, angular, shared?.bodies);
       const normal = axis(n);
@@ -424,8 +425,21 @@ export function solveLinkContacts(
         frictionRows,
         resistance,
         belt,
+        rolling: undefined as RollingBlock<Row> | undefined,
       };
     });
+    const length = rollingLength(a.shape, b.shape, coefficient(a, b, 'rollingResistance'));
+    if (length && patch.length) {
+      const block = rollingBlock(
+        world.dims,
+        length,
+        patch.map((p) => p.normal),
+        (axis) => row(world, links, contact, patch[0]!.position, axis, true, shared?.bodies),
+        (x, y) => x.coupling(y)
+      );
+      for (const point of patch) point.rolling = block;
+    }
+    return patch;
   });
 
   const apply = (r: Row, amount: number) => {
@@ -461,6 +475,8 @@ export function solveLinkContacts(
         const max = normal.impulse * coefficient;
         apply(r, Math.max(-max, Math.min(max, r.impulse - r.speed() / r.inverse)) - r.impulse);
       }
+      if (p.rolling && p.rolling.normals.at(-1) === normal)
+        sweepRolling(p.rolling, (r) => r.speed(), apply);
     }
   }
   // Compression freezes friction. A rebound at either kind of contact
@@ -497,6 +513,13 @@ export function solveLinkContacts(
       const link = links.get(body);
       return link?.mechanism.model.links[link.index]!.id;
     };
+    // Report each point's share of the common rolling couple so the sum is exact.
+    const angularImpulse = (p: (typeof points)[number]) => {
+      const torque = total(p.resistance.map((r) => r.row));
+      if (!p.rolling) return torque;
+      const load = p.rolling.normals.reduce((sum, r) => sum + r.impulse, 0);
+      return load ? add(torque, scale(total(p.rolling.rows), p.normal.impulse / load)) : torque;
+    };
     return points.map((p) => ({
       contact: p.contact,
       linkA: id(p.contact.bodyA),
@@ -505,7 +528,7 @@ export function solveLinkContacts(
       normalImpulse: p.normal.impulse,
       normalForce: p.normal.impulse / dt,
       impulse: total([p.normal, ...p.frictionRows]),
-      angularImpulse: total(p.resistance.map((r) => r.row)),
+      angularImpulse: angularImpulse(p),
     }));
   };
 }

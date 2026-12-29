@@ -44,7 +44,7 @@ export function partition(batch: SolverBatch) {
   for (const point of batch.points) {
     const item = group(point.normal);
     item.points.push(point);
-    item.cost += 3 + point.resistance.length;
+    item.cost += 3 + point.resistance.length + (point.rolling?.rows.length ?? 0);
   }
   return [...islands.values()];
 }
@@ -72,6 +72,7 @@ function layout(batch: SolverBatch) {
   for (const p of batch.points) {
     rows.push(p.normal, ...p.tangents);
     for (const r of p.resistance) rows.push(r.row);
+    if (p.rolling) rows.push(...p.rolling.rows);
   }
   const bodies = new Set<SolverBody>();
   for (const row of rows) {

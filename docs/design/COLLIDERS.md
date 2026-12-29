@@ -234,9 +234,50 @@ The 2D distance test merges ordered convex edges in the plane. Its nearest bound
 
 ## Material mixing and surface velocity
 
-For each of `friction`, `restitution`, `rollingFriction` and `spinningFriction`, an optional `combine` entry selects how two coefficients mix. With no explicit rule the catalog uses geometric mean for friction and maximum for the other coefficients. A single explicit rule overrides the default. When both colliders supply different rules, the later rule in `COMBINE_RULES` wins. The order is geometric mean, average, minimum, multiplication and maximum. For example, `combine: { friction: 'min', restitution: 'multiply' }` selects the lower friction and the product of the two restitution coefficients. A `preSolve` override wins for that step.
+For each of `friction`, `restitution`, `rollingResistance`, `rollingFriction` and `spinningFriction`, an optional `combine` entry selects how two coefficients mix. With no explicit rule the catalog uses geometric mean for friction and maximum for the other coefficients. A single explicit rule overrides the default. When both colliders supply different rules, the later rule in `COMBINE_RULES` wins. The order is geometric mean, average, minimum, multiplication and maximum. For example, `combine: { friction: 'min', restitution: 'multiply' }` selects the lower friction and the product of the two restitution coefficients. A `preSolve` override wins for that step.
 
 Use `setMaterialRules(world, handle, rules)` to replace the entire rule object. An empty object restores the defaults. Use `surfaceVelocity` at creation or `setSurfaceVelocity(world, handle, [2, 0])` at runtime for a conveyor moving at 2 m/s in the collider's local X direction. Only the velocity difference tangent to the contact affects the friction rows, and the Coulomb bound still applies. Geometry remains in place. A zero vector stops the belt.
+
+### Rolling resistance and angular impulse
+
+Set `rollingResistance` to a nonnegative dimensionless coefficient on either collider or on a chain segment. Its default is zero. For example, a 0.25 m wheel with coefficient 0.04 on a flat segment can resist rotation with up to 0.01 N m of torque per newton of normal force.
+
+```ts
+const wheel = addCollider(world, body, {
+  shape: { type: 'circle', radius: 0.25 },
+  density: 1,
+  rollingResistance: 0.04,
+});
+setColliderMaterial(world, wheel, { rollingResistance: 0.02 });
+```
+
+The solver first mixes the coefficients, taking their maximum by default. It then multiplies the result by the larger contact radius. The larger coefficient and radius can belong to different colliders. For contact radii Rₐ and Rᵦ, mixed coefficient c and nonnegative normal impulses Jᵢ at the contact points, the bound on the magnitude of the angular impulse is c max(Rₐ, Rᵦ) Σ Jᵢ. A contact with zero normal impulse provides no resistance.
+
+| Collider | Contact radius in metres |
+| --- | --- |
+| Circle, sphere, capsule in either dimension | `radius` |
+| Rounded polygon, rounded rectangle | `borderRadius` |
+| Sharp box in 3D | One quarter of the minimum half-extent |
+| Convex polyhedron | One quarter of the shortest distance from the volume centroid to a face |
+| Sharp rectangle, polygon, segment or triangle | 0 |
+| Other rounded shapes | `borderRadius` |
+| Sharp cylinder or cone | `radius` |
+
+The first five rows follow the shape conventions in [Box2D 3.2.0](https://github.com/erincatto/box2d/blob/v3.2.0/src/contact.c) and [Box3D 0.1.0](https://github.com/erincatto/box3d/blob/v0.1.0/src/contact.c). The last two specify PhysJS extensions. Compound colliders use each contacting part's geometry. Each manifold has one bounded angular impulse. In 2D it acts about Z. In 3D its three components share a Euclidean norm bound, including twist about the contact normal. The solver uses the relative angular velocity and joint or body mobility to compute a stopping impulse and projects it onto that bound. The 3D calculation excludes locked directions using the MathTS symmetric eigensolver. Reduced-coordinate contact reports divide the shared angular impulse among points in proportion to their normal impulses.
+
+The existing `rollingFriction` and `spinningFriction` fields use metres. They independently cap the two tangential and one normal angular impulse components per contact point. Setting these together with `rollingResistance` activates both mechanisms. Use only one formulation to avoid doubling resistance. A `preSolve` override of `rollingResistance` replaces the dimensionless coefficient for the step. An explicit `preSolve` override of `rollingFriction`, including zero, takes precedence and disables the radius-scaled constraint for that contact. The separate `spinningFriction` setting still applies.
+
+#### Native angular velocity comparisons
+
+The [regression](../../functions/tests/rolling-resistance.test.ts) compares four 10 ms frames with one substep per frame against local runs of Box2D 3.2.0 and Box3D 0.1.0. Disable gravity, sleep, sliding friction and restitution. Start a unit-density ball of radius 0.25 m at y = 0.25 m moving down at 1 m/s, with angular velocity 10 rad/s in 2D or (3, 4, 0) rad/s in 3D. The stationary support has coefficient 0.05 and touches the ball at the origin. Use a radius 0.75 m ball at y = −0.75 m or a box at y = −1.5 m with half-extents (3, 1.5) or (3, 1.5, 2) m.
+
+| Support | Moving coefficient | Box2D ω | PhysJS 2D ω | Box3D ω (x, y) | PhysJS 3D ω (x, y) |
+| --- | ---: | ---: | ---: | --- | --- |
+| Ball | 0.10 | 7.599999905 | 7.6 | 1.200026155, 1.600034952 | 1.2, 1.6 |
+| Ball | 0 | 8.800000191 | 8.8 | 2.100013018, 2.800017357 | 2.1, 2.8 |
+| Box | 0.10 | 9.199999809 | 9.2 | 2.100013018, 2.800017357 | 2.1, 2.8 |
+
+Angular velocities are in rad/s. The omitted Z component was below 2 × 10⁻⁸ rad/s in magnitude. For the first row, the impulse bound is 0.075 m times the normal impulse. The disk and sphere have mass-to-inertia ratios of 32 and 40 m⁻² respectively. Stopping the downward motion therefore reduces their angular speeds by 2.4 and 3 rad/s. These comparisons check final velocities after impact. The native engines can distribute the normal impulse differently across frames. PhysJS rebuilds the angular constraint at each step and retains its own contact generation and solver ordering.
 
 ## Contact reports
 

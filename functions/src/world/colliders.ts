@@ -204,12 +204,18 @@ function buildRecord(
   const inertia: [number, number, number] =
     props.dims === 3 ? [tensor[0]!, tensor[4]!, tensor[8]!] : [Infinity, Infinity, tensor[8]!];
   const materials = Object.fromEntries(
-    MATERIAL_NAMES.map((name) => {
+    // Keep snapshots of worlds that never opted into radius scaling byte-compatible.
+    MATERIAL_NAMES.filter(
+      (name) =>
+        name !== 'rollingResistance' ||
+        descriptor.rollingResistance !== undefined ||
+        previous?.rollingResistance !== undefined
+    ).map((name) => {
       const { initial, rule } = MATERIAL_FIELDS[name];
       const value = descriptor[name] ?? previous?.[name] ?? initial;
       return [name, readValue(name, value, { components: 1, scalar: true, rule })[0]!];
     })
-  ) as Record<MaterialFieldName, number>;
+  ) as Pick<ColliderRecord, MaterialFieldName>;
   const { sensor, enabled, collisionGroups, solverGroups, combine } = previous ?? descriptor;
   const velocity =
     descriptor.surfaceVelocity === undefined

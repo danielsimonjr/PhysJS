@@ -52,6 +52,8 @@ type ContactMap = ReadonlyMap<BodyHandle, ContactLink>;
 
 /** A positive normal impulse acts on B along contact.normal. The other side receives its opposite. */
 export interface MultibodyContact extends SolvedContact {
+  /** Time from the start of a continuous scene step and duration of this contact solve, in seconds. */
+  readonly substep?: { readonly offset: number; readonly dt: number };
   /** A missing link ID denotes an ordinary world body. */
   readonly linkA: string | undefined;
   readonly linkB: string | undefined;

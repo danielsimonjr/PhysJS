@@ -4,7 +4,13 @@ import {
   quaternionMultiply,
   quaternionExp,
 } from '@danielsimonjr/mathts-functions';
-import { BODY_TYPES, COLLISION_DEFAULTS, type World } from '@danielsimonjr/physjs-core';
+import {
+  BODY_TYPES,
+  COLLISION_DEFAULTS,
+  type BodyHandle,
+  type ColliderRecord,
+  type World,
+} from '@danielsimonjr/physjs-core';
 import { isHalfSpace } from '../collision/half-space';
 import { createDynamicTree } from '../collision/dynamic-tree';
 import { groupsMatch, aabbOverlap } from '../collision/broadphase';
@@ -15,7 +21,7 @@ import { voxelFaces } from '../collision/voxel-contact';
 import { acceptSurfaceContact } from '../collision/surface-contact';
 import { contactPadding, pairSkin } from '../collision/skin';
 import { sweep } from '../collision/sweep';
-import { rigidMotion, motionBounds, rigidSweep } from '../collision/rigid-sweep';
+import { rigidMotion, motionBounds, rigidSweep, type Motion } from '../collision/rigid-sweep';
 import { worldInverseInertia } from '../dynamics/sample';
 import { positionModel } from '../dynamics/integrators';
 import { jointExcludes } from '../joints/joints';
@@ -61,7 +67,16 @@ function rotationStep(trial: World, slot: number, start: Pose, end: Pose, second
 }
 
 /** Sweep actual solved displacements, including any rebound or joint impulse. */
-function firstImpact(world: World, trial: World, seconds: number, onlyEnabled: boolean) {
+export function firstImpact(
+  world: World,
+  trial: World,
+  seconds: number,
+  onlyEnabled: boolean,
+  scene?: {
+    motion(c: ColliderRecord): Motion | undefined;
+    accepts(a: BodyHandle, b: BodyHandle): boolean;
+  }
+) {
   const { typeIndex } = world.bodies;
   const proxies = [...world.colliders.byHandle.values()]
     .filter((c) => activeCollider(world, c) && !c.sensor)
@@ -69,19 +84,22 @@ function firstImpact(world: World, trial: World, seconds: number, onlyEnabled: b
       const slot = requireSlot(world.bodies, c.body);
       const start = bodyPose(world, c.body),
         end = bodyPose(trial, c.body);
-      const spin = rotationStep(trial, slot, start, end, seconds);
-      const motion = rigidMotion(
-        c.shape,
-        colliderPose(world, c),
-        sub(end.position, start.position),
-        spin,
-        start.position
-      );
+      const link = scene?.motion(c);
+      const motion: Motion =
+        link ??
+        rigidMotion(
+          c.shape,
+          colliderPose(world, c),
+          sub(end.position, start.position),
+          rotationStep(trial, slot, start, end, seconds),
+          start.position
+        );
       return {
         c,
         motion,
         box: motionBounds(motion, contactPadding(c)),
-        dynamic: BODY_TYPES[typeIndex[slot]!]!.dynamic,
+        link: !!link,
+        dynamic: !!link || BODY_TYPES[typeIndex[slot]!]!.dynamic,
         selected: !onlyEnabled || world.solver.bodyOptions?.get(c.body)?.ccdEnabled,
       };
     });
@@ -111,13 +129,14 @@ function firstImpact(world: World, trial: World, seconds: number, onlyEnabled: b
         (!a.selected && !b.selected) ||
         a.c.body === b.c.body ||
         (!a.dynamic && !b.dynamic) ||
+        (scene && ((!a.link && !b.link) || !scene.accepts(a.c.body, b.c.body))) ||
         !groupsMatch(a.c.collisionGroups, b.c.collisionGroups) ||
         !groupsMatch(a.c.solverGroups, b.c.solverGroups)
       )
         continue;
       if (!aabbOverlap(a.box, b.box) || jointExcludes(world, a.c.body, b.c.body)) continue;
       const delta = sub(a.motion.move, b.motion.move);
-      const distance = length(delta);
+      const distance = length(delta) + (a.motion.curve?.speed ?? 0) + (b.motion.curve?.speed ?? 0);
       const turning = a.motion.angle + b.motion.angle;
       if (!turning && !distance) continue;
       const skin = pairSkin(a.c, b.c);
@@ -135,7 +154,12 @@ function firstImpact(world: World, trial: World, seconds: number, onlyEnabled: b
         !acceptSurfaceContact(voxelFaces(world, b.c, a.c.body, trial), hit.proxyB, hit.near, false)
       )
         continue;
-      if (hit.fraction > 0) {
+      // With a zero detection margin a small, strictly positive gap has
+      // no contact row yet. A sweep can still round its TOI to zero.
+      if (
+        hit.fraction > 0 ||
+        (hit.near.separation > skin && hit.closing > COLLISION_DEFAULTS.tolerance)
+      ) {
         // Cross the numerical tolerance so restitution sees a touching pair.
         // Near a grazing impact the centres can move much faster than
         // the gap closes. Use the witness velocity along the separating
@@ -155,7 +179,8 @@ function firstImpact(world: World, trial: World, seconds: number, onlyEnabled: b
         const candidate = hit.fraction + (2 * tolerance) / rate;
         // Repeated sweeps can return the same near-end fraction due to TOI
         // rounding. Only retry if the bound on extra travel exceeds tolerance.
-        if ((fraction - candidate) * travel > tolerance) fraction = candidate;
+        if (candidate < 1 - 8 * Number.EPSILON && (fraction - candidate) * travel > tolerance)
+          fraction = candidate;
       } else if (turning > Math.PI / 2) {
         // Revisit existing contacts before the bodies can turn a full revolution.
         fraction = Math.min(fraction, Math.PI / (2 * turning));
@@ -167,14 +192,35 @@ function firstImpact(world: World, trial: World, seconds: number, onlyEnabled: b
 
 /** Adaptive translational and rotational CCD with deterministic substeps. Each accepted substep counts in world.steps. */
 export function stepContinuous(world: World, dt: number, options: ContinuousOptions = {}): number {
-  const {
-    advance = step,
+  const { advance = step, onlyEnabled = false } = options;
+  if (typeof onlyEnabled !== 'boolean') throw new RangeError('invalid continuous step parameters');
+  const sweepPairs =
+    !onlyEnabled || [...(world.solver.bodyOptions?.values() ?? [])].some((o) => o.ccdEnabled);
+  return continuousSlices(world, dt, options, (slice) => {
+    if (sweepPairs && world.colliders.byHandle.size > 1) {
+      const trial = structuredClone(world);
+      advance(trial, slice);
+      const fraction = firstImpact(world, trial, slice, onlyEnabled);
+      if (fraction < 1) return fraction;
+    }
+    advance(world, slice);
+    return 1;
+  });
+}
+
+/** The callback commits a slice and returns 1 or requests a shorter retry
+ * without publishing any change. The same loads and target velocities
+ * apply across all retries and accepted intervals. */
+export function continuousSlices(
+  world: World,
+  dt: number,
+  {
     substeps = 1,
     maxSubsteps = substeps + 32,
-    onlyEnabled = false,
-  } = options;
+  }: Pick<ContinuousOptions, 'substeps' | 'maxSubsteps'>,
+  attempt: (slice: number, offset: number, final: boolean) => number
+) {
   if (
-    typeof onlyEnabled !== 'boolean' ||
     !(dt > 0 && Number.isFinite(dt)) ||
     !Number.isSafeInteger(substeps) ||
     substeps < 1 ||
@@ -182,12 +228,9 @@ export function stepContinuous(world: World, dt: number, options: ContinuousOpti
     maxSubsteps < substeps
   )
     throw new RangeError('invalid continuous step parameters');
-  const sweepPairs =
-    !onlyEnabled || [...(world.solver.bodyOptions?.values() ?? [])].some((o) => o.ccdEnabled);
   const initial = snapshot(world);
-  const { force, torque } = world.bodies.fields;
-  const forces = force.slice(),
-    torques = torque.slice();
+  const forces = world.bodies.fields.force.slice(),
+    torques = world.bodies.fields.torque.slice();
   const targets = world.targets;
   const startTime = world.time;
   let count = 0,
@@ -214,28 +257,20 @@ export function stepContinuous(world: World, dt: number, options: ContinuousOpti
       const boundary = dt * ((substeps - index) / substeps);
       while (remaining > boundary) {
         if (++count > maxSubsteps) throw new RangeError('CCD substep budget exhausted');
-        force.set(forces);
-        torque.set(torques);
         const window = remaining - boundary;
         let slice = window;
-        // A contact at the beginning of the interval can reverse direction.
-        // Probe the actual solver on a copy, then retry shorter candidate intervals.
-        if (sweepPairs && world.colliders.byHandle.size > 1) {
-          for (let attempt = 0; ; attempt++) {
-            if (attempt >= COLLISION_DEFAULTS.maxIterations)
-              throw new RangeError('CCD impact refinement failed');
-            const trial = structuredClone(world);
-            interpolate(trial, slice);
-            advance(trial, slice);
-            const fraction = firstImpact(world, trial, slice, onlyEnabled);
-            if (fraction >= 1 - 8 * Number.EPSILON) break;
-            slice *= fraction;
-          }
+        for (let retry = 0; ; retry++) {
+          if (retry >= COLLISION_DEFAULTS.maxIterations)
+            throw new RangeError('CCD impact refinement failed');
+          if (slice <= 0 || remaining - slice === remaining)
+            throw new RangeError('CCD step too small');
+          world.bodies.fields.force.set(forces);
+          world.bodies.fields.torque.set(torques);
+          interpolate(world, slice);
+          const fraction = attempt(slice, dt - remaining, slice === remaining);
+          if (fraction === 1) break;
+          slice *= fraction;
         }
-        if (slice <= 0 || remaining - slice === remaining)
-          throw new RangeError('CCD step too small');
-        interpolate(world, slice);
-        advance(world, slice);
         remaining = slice === window ? boundary : remaining - slice;
       }
     }

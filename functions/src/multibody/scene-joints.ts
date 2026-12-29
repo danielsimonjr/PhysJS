@@ -83,6 +83,12 @@ export function createMultibodySceneJoint(
   });
 }
 
+/** Reaction storage for aggregating or rolling back adaptive substeps. */
+export function sceneRule(joint: MultibodySceneJoint) {
+  if (!joint?.[binding]) throw new TypeError('expected a multibody scene joint');
+  return joint[binding].closure;
+}
+
 export function multibodySceneJointState(joint: MultibodySceneJoint): MultibodySceneJointState {
   const { closure, modelA, modelB } = joint[binding];
   return sceneState(

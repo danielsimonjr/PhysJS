@@ -46,6 +46,7 @@ export {
   type MultibodyScene,
   type MultibodySceneOptions,
 } from './scene';
+export type { MultibodyContinuousOptions } from './continuous';
 export type { MultibodyContact } from './contact';
 export { multibodyLoopState, type MultibodyLoopState } from './loops';
 

@@ -29,6 +29,7 @@ import {
   type SolvedContact,
   type ContactMaterial,
 } from '../dynamics/solver';
+import { updateHingeAngles } from '../joints/joints';
 import { applySpringLoads, jointLinks, jointRows } from '../joints/rows';
 import { updateTouching, queueContactReports } from './events';
 import { flattenBodies } from './planar';
@@ -179,6 +180,7 @@ export function beginStep(
     position(world, dt);
     finishTargets(world);
     flattenBodies(world);
+    updateHingeAngles(world);
     updateSleep(world, dt);
     for (const name of ACCUMULATORS) {
       store.fields[name].fill(0, 0, store.size * BODY_FIELDS[name].components);

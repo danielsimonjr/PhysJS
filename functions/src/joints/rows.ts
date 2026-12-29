@@ -7,7 +7,13 @@
  */
 
 import { angularAxes, axisGeometry, linearAxes } from './axes';
-import { rotate, rotationError, twist, sphereCoordinates, wheelCoordinates } from './coordinates';
+import {
+  rotate,
+  rotationError,
+  hingeAngle,
+  sphereCoordinates,
+  wheelCoordinates,
+} from './coordinates';
 import {
   BODY_FIELDS,
   JOINT_TYPES,
@@ -183,7 +189,11 @@ function coordinateRows(
   const rows: Row[] = [];
   if (spring) {
     let error = coordinate - (joint.type === 'distance' ? joint.restLength : spring.target);
-    if (MODES.get(joint.type)!.drive === 'angular' && !joint.limits)
+    if (
+      MODES.get(joint.type)!.drive === 'angular' &&
+      !joint.limits &&
+      joint.unwrappedAngle === undefined
+    )
       error = Math.atan2(Math.sin(error), Math.cos(error));
     for (const soft of frequencyRows(spring, error, dt, row)) {
       rows.push({
@@ -472,9 +482,7 @@ const ANGULAR_ROWS: Readonly<Record<AngularMode, RowsFn>> = {
       (joint.motor || joint.limits || joint.servo || joint.axisSpring)
     ) {
       const angle =
-        joint.limits || joint.servo || joint.axisSpring
-          ? twist(rotationError(joint, a, b), axisA)
-          : 0;
+        joint.limits || joint.servo || joint.axisSpring ? hingeAngle(joint, a, b, axisA) : 0;
       const axisRow = angularRow(a, b, axisA, 0);
       rows.push(...coordinateRows(joint, angle, dt, correction, axisRow));
     }

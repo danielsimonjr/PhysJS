@@ -27,6 +27,8 @@ import {
   type PlasticOptions,
 } from './plastic';
 import { createPlanarBeam, type PlanarBeam, type PlanarBeamOptions } from './planar-beam';
+import { createSpatialBeam, type SpatialBeam, type SpatialBeamOptions } from './spatial-beam';
+export * from './spatial-beam';
 export * from './adaptive';
 export * from './planar-beam';
 export * from './plastic';
@@ -59,9 +61,11 @@ export type Continuum =
   | Shell
   | Plastic
   | SparsePlastic
+  | SpatialBeam
   | PlanarBeam;
 
 export type ContinuumScenario =
+  | { readonly version: 1; readonly type: 'spatial-beam'; readonly options: SpatialBeamOptions }
   | { readonly version: 1; readonly type: 'sparse-solid'; readonly options: SolidOptions }
   | { readonly version: 1; readonly type: 'planar-beam'; readonly options: PlanarBeamOptions }
   | { readonly version: 1; readonly type: 'plastic'; readonly options: PlasticOptions }
@@ -79,6 +83,7 @@ export function createContinuum(scenario: ContinuumScenario): Continuum {
   fields('continuum', scenario, ['version', 'type', 'options']);
   if (scenario.version !== 1) throw new RangeError('Expected continuum version 1');
   if (scenario.type === 'peridynamics') return createPeridynamics(scenario.options);
+  if (scenario.type === 'spatial-beam') return createSpatialBeam(scenario.options);
   if (scenario.type === 'planar-beam') return createPlanarBeam(scenario.options);
   if (scenario.type === 'sparse-plastic') return createSparsePlastic(scenario.options);
   if (scenario.type === 'plastic') return createPlastic(scenario.options);
@@ -91,7 +96,7 @@ export function createContinuum(scenario: ContinuumScenario): Continuum {
   if (scenario.type === 'fluid') return createFluid(scenario.options);
   if (scenario.type === 'granular') return createGranular(scenario.options);
   throw new RangeError(
-    'Expected structure, sparse-structure, frame, planar-beam, shell, solid, sparse-solid, plastic, sparse-plastic, peridynamics, fluid or granular'
+    'Expected structure, sparse-structure, frame, planar-beam, spatial-beam, shell, solid, sparse-solid, plastic, sparse-plastic, peridynamics, fluid or granular'
   );
 }
 

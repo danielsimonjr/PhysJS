@@ -20,17 +20,24 @@ import { tearSoftEdges, type SoftTear } from './soft-cut';
 import { simplex, enclosed, softPair } from './soft-volume';
 
 import {
+  movingFacets,
   surfaceHits,
   surfaceOptions,
   type SurfaceHit,
   type SoftSurfaceContact,
   type SoftSurfaceContactOptions,
 } from './soft-surface';
-import { surfaceConstraint } from './soft-contact';
-export type { SoftSurfaceContact, SoftSurfaceContactOptions } from './soft-surface';
+import { surfaceConstraint, deformableConstraint } from './soft-contact';
+import { deformableHits, type DeformableHit, type SoftDeformableContact } from './soft-deformable';
+export type { SoftDeformableContact } from './soft-deformable';
+export type {
+  SoftSurfaceContact,
+  SoftSurfaceContactOptions,
+  SoftSurfaceLocation,
+} from './soft-surface';
 
 export interface SoftStepOptions {
-  /** Couple live boundary segments and triangles to rigid colliders. Off by default. */
+  /** Couple live segments and triangles to rigid colliders and optionally each other. Off by default. */
   readonly surfaceContacts?: boolean | SoftSurfaceContactOptions;
   /** Number of coupled sweeps, defaults to the world's solver iterations. */
   readonly iterations?: number;
@@ -40,6 +47,8 @@ export interface SoftStepOptions {
 export interface SoftStepReport {
   /** One record per boundary reaction row, only when surfaceContacts is enabled. */
   surfaceContacts?: SoftSurfaceContact[];
+  /** Deformable pairs, including self contact. Only when surfaceContacts.deformable is enabled. */
+  deformableContacts?: SoftDeformableContact[];
   iterations: number;
   /** Mobile elastic rows, excluding rigid contacts and joints. */
   constraints: number;
@@ -296,10 +305,14 @@ function advanceSoft(
   const slots = new Set<number>();
   for (const h of owner.keys()) slots.add(requireSlot(world.bodies, h));
   let hits: SurfaceHit[] = [];
+  let pairs: DeformableHit[] = [];
   const detect =
     surface &&
     (() => {
-      hits = surfaceHits(world, bodies, slots, dt, surface);
+      const pairSearch = surface.deformable && (bodies.length > 1 || bodies[0]?.selfContacts);
+      const facets = pairSearch ? [...movingFacets(world, bodies, dt, surface)] : undefined;
+      hits = surfaceHits(world, bodies, slots, dt, surface, facets);
+      if (facets) pairs = deformableHits(world, facets, adjacent, dt, surface);
       // Static supports cannot couple two dynamic islands.
       for (const hit of hits)
         if (getBodyType(world, hit.rigidBody) === 'dynamic')
@@ -331,6 +344,9 @@ function advanceSoft(
   for (const h of owner.keys()) {
     extra = Math.max(extra, world.solver.bodyOptions?.get(h)?.additionalPgsIterations ?? 0);
   }
+  const deformable = pairs.map((hit) =>
+    deformableConstraint(world, bodies, hit, pending.bodyOf, dt, surface!)
+  );
   const touchesParticle = (row: RigidRow) => slots.has(row.a.slot) || slots.has(row.b.slot);
   for (const island of partition(pending.batch)) {
     if (
@@ -363,6 +379,7 @@ function advanceSoft(
     for (const row of rows) sweep(row);
     rigid.sweep();
     for (const contact of boundary) contact.sweep();
+    for (const contact of deformable) contact.sweep();
   }
   const rebound = rigid.rebound(true);
   if (rebound.active)
@@ -370,11 +387,13 @@ function advanceSoft(
       for (const row of rows) sweep(row);
       rebound.sweep();
       for (const contact of boundary) contact.sweep();
+      for (const contact of deformable) contact.sweep();
     }
   for (const row of rows) if (row.edge) row.edge.impulse = row.impulse;
   const notify = pending.finish();
   const report: SoftStepReport = { iterations, constraints: rows.length, maxStrain: 0, tears: [] };
   if (surface) report.surfaceContacts = boundary.map((c) => c.report());
+  if (surface?.deformable) report.deformableContacts = deformable.map((c) => c.report());
   bodies.forEach((s, i) => finishMaterial(s, i, dt, report));
   notify();
   return report;

@@ -65,10 +65,32 @@ Run `bun run build` and `bun examples/soft-surface.ts` to send a small sphere th
 
 - The contact geometry follows the current `body.surface`, including newly exposed cell facets. On lattices authored with edges alone, such as 3D ropes, it follows the active structural edges. Bending links never catch an object. Faces and strands are two-sided. Collapsed elements are skipped. A tear during a step takes effect on the next step.
 - `radius` sets the soft stand-off in metres on either side, default zero. The rigid collider's `contactSkin` adds to this clearance. The soft-side `friction` and `restitution` default to the interpolated particle collider values, or the authored collider material when there are no particle colliders. The fallback values are 0.5 and 0. The rigid collider's combination rules and tangential surface velocity apply. At zero particle radius, the authored groups and sensor flag also apply to the boundary. The step options can override groups and material values.
-- `collisionGroups` and `solverGroups` override the corresponding particle masks. All nodes of a face must pass both group tests. A disabled or sensor collider on either side, or an excluding joint from a node to the target, suppresses the pair. The boundary ignores particles belonging to any lattice passed in this step. Soft-to-soft and self contacts still require particle colliders.
+- `collisionGroups` and `solverGroups` override the corresponding particle masks. All nodes of a face must pass both group tests. A disabled or sensor collider on either side, or an excluding joint from a node to the target, suppresses the pair. The boundary ignores particles belonging to any lattice passed in this step. Enable [deformable pairs](#deformable-pairs-and-self-contact) separately for contact between boundaries.
 - New contact rows use the same evolving velocities as the elastic constraints, rigid contacts and joints. They wake the rigid participant before the usual wake propagation. Friction uses a Coulomb disk. Normal recovery follows the world's penetration slop, Baumgarte coefficient and restitution threshold. Surface rows use no persistent impulse cache, dominance overrides, compliant contact, alternative friction laws or rolling resistance.
 - With surface contact enabled, `report.surfaceContacts` includes each tested contact row, even those with zero impulse. `body` indexes the input array and `face` indexes the pre-tear surface or, on edge-only lattices, `body.edges`. The record includes the rigid body and collider handles, point on the lattice, normal toward the rigid shape, depth including both stand-offs, predicted time fraction, and impulse on the rigid body in N s. Multiply by the negative of each barycentric weight to get the corresponding reaction at that particle or pin. Divide by the step duration for mean force.
 - These transient constraints do not create world colliders. Ordinary contact hooks, events, profiles and world queries retain their rigid and particle semantics. Use [deformable skins](SOFT_SKINS.md) for explicit surface queries. Pass the same step options again after restoring a scenario checkpoint.
+
+### Deformable pairs and self contact
+
+Set `surfaceContacts.deformable` to `true` to solve pairs of deforming boundaries. Pass [embedded skins](SOFT_SKINS.md#collision-with-rigid-bodies) for either or both sides through `surfaceContacts.skins`. To let distant parts of one body collide, also set its `selfContacts` flag. For example, use the following step with two lattices created with `particleRadius: 0`.
+
+```ts
+const report = stepSoftBodies(world, [cloth, rope], dt, {
+  iterations: 20,
+  surfaceContacts: { deformable: true, radius: 0.005, friction: 0.4 },
+});
+for (const hit of report.deformableContacts ?? []) {
+  console.log(hit.a.body, hit.a.face, hit.b.body, hit.b.face, hit.normalImpulse);
+}
+```
+
+Here the target separation is 10 mm. Each side contributes one `radius`. A positive particle radius adds separate particle contacts and can change the effective thickness. Each material point interpolates its host friction and restitution, unless the step overrides them. The pair uses geometric mean friction and maximum restitution. The same group, sensor, enabled and joint checks as for rigid contact apply across all host particle pairs. For self contact, any shared host or live structural or bending link between the two support sets excludes the entire pair. This conservative filter can suppress close folds within the same cell or its immediate neighbors. Adjacent pieces can collide after their connecting springs break.
+
+The solver builds a tree of swept segment and triangle bounds, then checks vertices against the opposite element in both directions and edge pairs in 3D. Each feature search follows the independent free motion of its vertices. The largest closing displacement along the current separating direction bounds each advance. Coincident witnesses with matching particle supports are merged across mesh seams. The [swept motion limits](#swept-motion-and-limits) also apply here. Use a positive radius for resting contact and start with separated surfaces. At zero separation the side can be ambiguous, especially for coincident sheets. Existing intersections can go undetected. The solver does not untangle them.
+
+Each entry in `deformableContacts` gives two locations, `a` and `b`, on the moving segments or triangles before adding the stand-off. Each location reports `body`, `face`, `point`, `nodes`, `weights` and, for an embedded element, `skin` and `barycentric`. Equal body indices indicate self contact. The normal points from A to B. `fraction` and `depth` follow the rigid report convention. Multiply `impulse` by each B weight for the nodal impulse and by the negative of each A weight for the reaction. For a pin, this share is a support reaction.
+
+Both sides contribute `Σ wᵢ² / mᵢ` to the inverse effective mass. Contributions from common hosts within each skin location are combined before squaring the weights. The solver applies the rows alongside springs, rigid contacts and joints. Equal and opposite impulses preserve linear momentum on free lattices. Frictionless initial contact also preserves angular momentum because the normal joins the two points. Tangential impulses across a finite stand-off and impulses evaluated at a predicted future position can introduce a couple.
 
 ### Swept motion and limits
 
@@ -102,7 +124,7 @@ g = θ (θ + 2 ζ)
 
 Edge error is rest length minus current length, so positive `edge.impulse` means tension. Signed simplex and boundary gradients are evaluated at the current geometry. A greedy edge coloring groups disjoint springs for deterministic projected Gauss–Seidel sweeps. Each sweep alternates the elastic rows with rigid joints and contacts sharing the same staged velocities. The default sweep count follows the world solver. Use smaller time steps for rapid impacts or large strains, and increase sweeps for tightly coupled lattices.
 
-Particle-only collision can miss small objects between samples. Optional surface contacts cover those gaps for rigid targets. Intersection-volume response and automatic untangling are unavailable. Second-neighbor chords approximate bending. This model has no dihedral, cluster or coupled finite-element solver. [Deformable skins](SOFT_SKINS.md) support rendering, rigid collision, explicit surface queries and transferring loads to the lattice. Inversion reporting does not guarantee recovery. Cuts delete elements without inserting intersection particles or remeshing. Each lattice uses one body slot per particle, keeps its particles awake and runs on the serial CPU path.
+Particle-only collision can miss small objects between samples. Optional surface contacts cover those gaps for rigid and deformable targets. Intersection-volume response and automatic untangling are unavailable. Second-neighbor chords approximate bending. This model has no dihedral, cluster or coupled finite-element solver. [Deformable skins](SOFT_SKINS.md) support rendering, rigid and deformable collision, explicit surface queries and transferring loads to the lattice. Inversion reporting does not guarantee recovery. Cuts delete elements without inserting intersection particles or remeshing. Each lattice uses one body slot per particle, keeps its particles awake and runs on the serial CPU path.
 
 ## Reproducing the Rapier 0.21.0 measurements
 
@@ -130,3 +152,37 @@ Differences use unrounded scalar values or Euclidean tip distances. Both rope ca
 **Rigid impact.** Disable gravity. Create a 2 kg rigid ball at (−0.5, 0) moving at (3, 0) m/s and a unit-mass-per-particle rope from (0, 0) to (0, 1). Both collision radii are 0.25 m, friction and restitution zero. Set the native rigid collider density to zero and the PhysJS collider's `contributesMass` to false. Enable the native ball surface collider with `setParticleRadius(0.25)`, retain the default three extra PGS sweeps and run four PhysJS sweeps. The two engines in both dimensions gave exactly 2 m/s in X to the projectile and first particle at frame 1, as conservation of momentum predicts. Their X positions differed. Rapier gave −0.4832831621 m and 0.0165663511 m. PhysJS gave −0.4833333333 m and 0.0166666667 m, absolute errors of 0.0502 and 0.1003 mm.
 
 **Attachment.** With gravity and particle contacts off, attach the second particle of a horizontal two-particle 5 Hz rope from (0, 0) to (1, 0) to a 2 kg body at (1, 0) moving at 3 m/s. The native step gave 1.876028776 m/s to both attached bodies. PhysJS alternates elasticity then rigid joints, giving 2 m/s after one sweep and 1.876028793 m/s after two. After those two sweeps the shared X coordinate was 1.015633573 m. Native particle and rigid X were 1.013567328 and 1.016666651 m. This case illustrates the effect of differing constraint and position update order.
+
+### Parallel deformable faces
+
+Run `bun examples/soft-deformable.ts` for the 3D scene and `cd functions && bun test tests/soft-deformable.test.ts` for both dimensions, conservation checks, cuts, deforming skins and fast crossings. The example uses the default springs. The comparison test disables edge elasticity to isolate contact.
+
+Use these lower faces with zero gravity and 1 kg per vertex. Make the upper face by scaling X and Z by ¼, setting Y to 0.5 m and reversing the winding. Give every upper vertex a Y velocity of −2 m/s and leave the lower face at rest.
+
+- In 2D use points (−2, 0), (2, 0) and segment [1, 0].
+- In 3D use points (−2, 0, −1), (0, 0, 2), (2, 0, −1) and triangle [0, 1, 2].
+
+For the separate bodies use one face each. For self contact put both faces into one descriptor with upper indices offset by the lower vertex count, then enable self contact. In Rapier JS 0.21.0 set `World.numSolverIterations = 1`, `timestep = 1 / 240`, and use `SoftBodyDesc.setSurface` with the flattened indices, `setParticleMass(1)`, `setParticleRadius(0.05)`, `setLinearDamping(0)`, `setCanSleep(false)` and a frictionless, inelastic `setSurfaceCollider(ColliderDesc.ball(0.1))` template. Keep other solver settings at their defaults. In PhysJS use 20 sweeps, zero particle radius and `surfaceContacts: { deformable: true, radius: 0.05, friction: 0 }`. Both surfaces then have the same 0.1 m total clearance. The table gives mean Y coordinates in metres and Y velocities in m/s after 120 steps.
+
+| Engine and setup | Lower Y | Lower Y velocity | Upper Y | Upper Y velocity |
+| --- | ---: | ---: | ---: | ---: |
+| Rapier 2D, separate | −0.30002446 | −1.00008184 | −0.19997529 | −0.99991816 |
+| Rapier 2D, self | −0.30002443 | −1.00008178 | −0.19997528 | −0.99991816 |
+| Rapier 3D, separate | −0.30001356 | −1.00004542 | −0.19998618 | −0.99995432 |
+| Rapier 3D, self | −0.30001365 | −1.00004510 | −0.19998618 | −0.99995432 |
+| PhysJS, all four | −0.30000000 | −1.00000000 | −0.20000000 | −1.00000000 |
+
+The expected perfectly inelastic velocity is −1 m/s from equal masses. PhysJS transfers 2 N s in 2D and 3 N s in 3D. The largest differences from the native captures are below 25 µm in position and 0.000082 m/s in velocity. With the lower face pinned, both engines ended within 2 nm of 0.1 m for the upper face and at rest. With self contact disabled in the single-body case the upper face passed through to −0.5 m. At zero native particle radius the parallel faces also passed through in these Rapier probes. At zero stand-off PhysJS brought both free faces to −0.25 m at −1 m/s by step 120 in both dimensions.
+
+### Embedded skin pairs
+
+A second capture used the same separate-body protocol with default elasticity and one simplex per body. For the lower cell, move the lower face's particles to Y = −1 m and add an apex on the Y axis at 2 m in 2D or 3 m in 3D. List the cell indices in particle order. Copy the same cell upward by 0.5 m for the second body. Bind the two faces from the previous comparison with X and Z additionally multiplied by ¼ on both faces. Keep the specified Y coordinates and winding. In Rapier use `setCells`, `setSkin` and `setSkinCollision(true)`. In PhysJS supply the two results of `bindSoftSkin` in `surfaceContacts.skins`. Only the skins collide, even though the cells overlap. In the pinned runs fix every lower particle.
+
+| Case | Upper cell mean Y at step 120, Rapier (m) | PhysJS (m) | Upper mean Y velocity, Rapier (m/s) | PhysJS (m/s) |
+| --- | ---: | ---: | ---: | ---: |
+| 2D, free | −0.19882580 | −0.19909883 | −0.99608618 | −0.99699611 |
+| 2D, pinned lower cell | 0.10234803 | 0.10180233 | 0.00782586 | 0.00600777 |
+| 3D, free | −0.19917718 | −0.19903151 | −0.99726455 | −0.99677169 |
+| 3D, pinned lower cell | 0.10187468 | 0.10193699 | 0.00624084 | 0.00645662 |
+
+These runs include elastic deformation and finite solver iteration effects. The largest upper-cell mean differences were 0.546 mm and 0.00182 m/s. The [analytical skin tests](../../functions/tests/soft-deformable.test.ts) isolate the impulse calculation with unequal particle masses and no elastic constraints.

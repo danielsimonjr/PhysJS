@@ -30,13 +30,15 @@ import { facetNormal, interpolate, liveSkinElements, skinWeights } from './soft-
 import { nearest } from './soft-skin-query';
 
 export interface SoftSurfaceContactOptions {
+  /** Also couple pairs of deformable faces. Within one lattice requires selfContacts. */
+  readonly deformable?: boolean;
   /** Substitute an embedded collision mesh for the owning body's boundary. At most one per body. */
   readonly skins?: readonly SoftSkin[];
   /** Stand-off on either side of the particle surface, in metres. Default 0. */
   readonly radius?: number;
   /** Search ahead along the free motion during this step. Default true. */
   readonly sweep?: boolean;
-  /** Soft-side material values, combined with the rigid collider's values. */
+  /** Override the material on each deformable side before combining the two materials. */
   readonly friction?: number;
   readonly restitution?: number;
   /** Override the corresponding particle masks for the boundary. */
@@ -44,7 +46,7 @@ export interface SoftSurfaceContactOptions {
   readonly solverGroups?: InteractionGroups;
 }
 
-export interface SurfacePoint {
+export interface SoftSurfaceLocation {
   /** Soft body index in the call, face index and particle indices before any end-of-step tears. */
   readonly body: number;
   /** Stable skin element ID, or index in the lattice surface or structural edges. */
@@ -54,10 +56,14 @@ export interface SurfacePoint {
   readonly barycentric?: readonly number[];
   readonly nodes: readonly number[];
   readonly weights: readonly number[];
+  /** World point on the particle surface. */
+  readonly point: readonly number[];
+}
+
+export interface SurfacePoint extends SoftSurfaceLocation {
   readonly collider: ColliderHandle;
   readonly rigidBody: BodyHandle;
-  /** World point on the particle surface and direction toward the rigid shape. */
-  readonly point: readonly number[];
+  /** Direction toward the rigid shape. */
   readonly normal: readonly number[];
   /** Predicted time of impact divided by dt. Zero for initial contacts. */
   readonly fraction: number;
@@ -79,6 +85,7 @@ export function surfaceOptions(
   const options = value === true ? {} : value;
   fields('soft surface contacts', options, [
     'skins',
+    'deformable',
     'radius',
     'sweep',
     'friction',
@@ -87,6 +94,7 @@ export function surfaceOptions(
     'solverGroups',
   ]);
   const {
+    deformable = false,
     radius = 0,
     sweep = true,
     friction,
@@ -95,6 +103,9 @@ export function surfaceOptions(
     solverGroups,
   } = options;
   scalar('radius', radius, 'nonNegative');
+  if (typeof deformable !== 'boolean') throw new TypeError('expected boolean deformable');
+  if (deformable && !Number.isFinite(2 * radius))
+    throw new RangeError('invalid combined surface radius');
   if (typeof sweep !== 'boolean') throw new TypeError('expected boolean sweep');
   if (friction !== undefined) scalar('friction', friction, 'nonNegative');
   if (restitution !== undefined) scalar('restitution', restitution, 'unitInterval');
@@ -110,7 +121,7 @@ export function surfaceOptions(
       meshes.set(skin.body, { skin, index });
     }
   }
-  return { ...options, radius, sweep, meshes };
+  return { ...options, deformable, radius, sweep, meshes };
 }
 export type SurfaceOptions = NonNullable<ReturnType<typeof surfaceOptions>>;
 
@@ -286,13 +297,87 @@ function* samples(
   }
 }
 
+/** One active lattice or embedded element in the free motion of this step. */
+export function* movingFacets(
+  world: World,
+  bodies: readonly SoftBody[],
+  dt: number,
+  options: SurfaceOptions
+): Generator<MovingFacet> {
+  const margin = Math.max(
+    tolerance,
+    world.solver.options?.contactMargin ?? SOLVER_DEFAULTS.contactMargin
+  );
+  const step = options.sweep ? dt : 0;
+  const { position, linearVelocity } = world.bodies.fields;
+  const read = (data: Float64Array, i: number) => Array.from(data.subarray(3 * i, 3 * i + 3));
+  for (const [body, s] of bodies.entries()) {
+    const mesh = options.meshes.get(s);
+    if (!mesh && !s.edgeSurface && !s.surface.length) continue;
+    const slots = s.particles.map((h) => requireSlot(world.bodies, h));
+    // Sample after the world has staged external loads and target velocities.
+    // Interpolate at solver precision, including the world-space Z padding in 2D.
+    const bind = (data: number[][]) =>
+      mesh
+        ? mesh.skin.vertices.map((v) => interpolate(data, v.particles, v.weights, [0, 0, 0]))
+        : data;
+    const x = bind(slots.map((i) => read(position, i)));
+    const move = bind(slots.map((i) => scale(read(linearVelocity, i), step)));
+    const end = x.map((p, i) => add(p, move[i]!));
+    const facets = mesh ? liveSkinElements(mesh.skin) : boundary(s);
+    for (const [face, vertices] of facets) {
+      const start = vertices.map((i) => x[i]!);
+      const moves = vertices.map((i) => move[i]!);
+      const box = bounds(
+        start,
+        vertices.map((i) => end[i]!),
+        options.radius + margin
+      );
+      const support = mesh
+        ? [...new Set(vertices.flatMap((i) => mesh.skin.vertices[i]!.particles))]
+        : vertices;
+      yield { s, body, mesh, face, vertices, support, start, moves, box };
+    }
+  }
+}
+
+export interface MovingFacet {
+  s: SoftBody;
+  body: number;
+  mesh: { skin: SoftSkin; index: number } | undefined;
+  face: number;
+  vertices: readonly number[];
+  support: readonly number[];
+  start: number[][];
+  moves: number[][];
+  box: Aabb;
+}
+
+export function location(
+  facet: MovingFacet,
+  weights: number[],
+  point: number[]
+): SoftSurfaceLocation {
+  const { body, face, mesh, vertices } = facet;
+  const binding = mesh && skinWeights(mesh.skin, vertices, weights);
+  return {
+    body,
+    face,
+    ...(mesh && { skin: mesh.index, barycentric: weights }),
+    nodes: binding?.particles ?? [...vertices],
+    weights: binding?.weights ?? weights,
+    point,
+  };
+}
+
 /** Run after gravity and kinematic targets, before rigid warm starting. */
 export function surfaceHits(
   world: World,
   bodies: readonly SoftBody[],
   particles: ReadonlySet<number>,
   dt: number,
-  options: SurfaceOptions
+  options: SurfaceOptions,
+  facets: Iterable<MovingFacet> = movingFacets(world, bodies, dt, options)
 ): SurfaceHit[] {
   const hits: SurfaceHit[] = [];
   const tree = createDynamicTree<ColliderHandle>();
@@ -320,88 +405,56 @@ export function surfaceHits(
     else tree.upsert(h, motionBounds(motion, c.contactSkin ?? 0));
   }
   if (!motions.size) return hits;
-  for (const [body, s] of bodies.entries()) {
-    const mesh = options.meshes.get(s);
-    if (!mesh && !s.edgeSurface && !s.surface.length) continue;
-    const shared = new Map<string, SurfaceHit[]>();
-    const slots = s.particles.map((h) => requireSlot(world.bodies, h));
-    // Sample after the world has staged external loads and target velocities.
-    // Interpolate at solver precision, including the world-space Z padding in 2D.
-    const bind = (data: number[][]) =>
-      mesh
-        ? mesh.skin.vertices.map((v) => interpolate(data, v.particles, v.weights, [0, 0, 0]))
-        : data;
-    const x = bind(slots.map((i) => read(position, i)));
-    const move = bind(slots.map((i) => scale(read(linearVelocity, i), step)));
-    const end = x.map((p, i) => add(p, move[i]!));
-    const facets = mesh ? liveSkinElements(mesh.skin) : boundary(s);
-    for (const [face, vertices] of facets) {
-      const start = vertices.map((i) => x[i]!);
-      const moves = vertices.map((i) => move[i]!);
-      const box = bounds(
+  const shared = new Map<string, SurfaceHit[]>();
+  for (const f of facets) {
+    const { s, vertices, support, start, moves, box } = f;
+    const candidates = tree.query(box);
+    if (planes.length) candidates.push(...planes);
+    if (!candidates.length) continue;
+    for (const collider of candidates) {
+      const c = world.colliders.byHandle.get(collider)!;
+      if (!eligible(s, support, c, options)) continue;
+      const skin = options.radius + (c.contactSkin ?? 0);
+      for (const sample of samples(
         start,
-        vertices.map((i) => end[i]!),
-        options.radius + margin
-      );
-      const candidates = tree.query(box);
-      if (planes.length) candidates.push(...planes);
-      if (!candidates.length) continue;
-      const support = mesh
-        ? [...new Set(vertices.flatMap((i) => mesh.skin.vertices[i]!.particles))]
-        : vertices;
-      for (const collider of candidates) {
-        const c = world.colliders.byHandle.get(collider)!;
-        if (!eligible(s, support, c, options)) continue;
-        const skin = options.radius + (c.contactSkin ?? 0);
-        for (const sample of samples(
-          start,
-          moves,
-          motions.get(collider)!,
-          skin,
-          margin,
-          world.dims === 2
-        )) {
-          const { hit, point, normal, weights, travel } = sample;
-          if (!acceptSurfaceContact(voxelFaces(world, c), hit.b, hit.near, false)) continue;
-          const binding = mesh ? skinWeights(mesh.skin, vertices, weights) : undefined;
-          const record = {
-            body,
-            face,
-            ...(mesh && { skin: mesh.index, barycentric: weights }),
-            nodes: binding?.particles ?? [...vertices],
-            weights: binding?.weights ?? weights,
-            collider,
-            rigidBody: c.body,
-            point,
-            normal,
-            fraction: sample.fraction,
-            depth: sample.depth,
-            lever: sample.lever,
-            speed: travel / dt,
-          };
-          // An edge or vertex shared by several faces has only one reaction.
-          const active = vertices.filter((_, i) => weights[i]! > tolerance);
-          if (active.length < vertices.length) {
-            // Display seams can duplicate mesh vertices while representing
-            // the same physical point. Match on positive particle supports.
-            const support = binding
-              ? binding.particles.filter((_, i) => binding.weights[i]! > tolerance)
-              : active;
-            const key = collider + ':' + support.sort((i, j) => i - j).join(',');
-            const prior = shared.get(key) ?? [];
-            if (
-              prior.some(
-                (p) =>
-                  length(sub(p.point, point)) <= tolerance && dot(p.normal, normal) > 1 - tolerance
-              )
+        moves,
+        motions.get(collider)!,
+        skin,
+        margin,
+        world.dims === 2
+      )) {
+        const { hit, point, normal, weights, travel } = sample;
+        if (!acceptSurfaceContact(voxelFaces(world, c), hit.b, hit.near, false)) continue;
+        const record = {
+          ...location(f, weights, point),
+          collider,
+          rigidBody: c.body,
+          normal,
+          fraction: sample.fraction,
+          depth: sample.depth,
+          lever: sample.lever,
+          speed: travel / dt,
+        };
+        // An edge or vertex shared by several faces has only one reaction.
+        const active = vertices.filter((_, i) => weights[i]! > tolerance);
+        if (active.length < vertices.length) {
+          // Display seams can duplicate mesh vertices while representing
+          // the same physical point. Match on positive particle supports.
+          const ids = record.nodes.filter((_, i) => record.weights[i]! > tolerance);
+          const key = f.body + ':' + collider + ':' + ids.sort((i, j) => i - j).join(',');
+          const prior = shared.get(key) ?? [];
+          if (
+            prior.some(
+              (p) =>
+                length(sub(p.point, point)) <= tolerance && dot(p.normal, normal) > 1 - tolerance
             )
-              continue;
-            prior.push(record);
-            shared.set(key, prior);
-          }
-          hits.push(record);
-          wakeBody(world, c.body);
+          )
+            continue;
+          prior.push(record);
+          shared.set(key, prior);
         }
+        hits.push(record);
+        wakeBody(world, c.body);
       }
     }
   }

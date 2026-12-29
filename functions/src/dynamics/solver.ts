@@ -276,6 +276,7 @@ export interface StepProfile {
   readonly islands: number;
   readonly rows: number;
   readonly jobs: number;
+  readonly collisionJobs: number;
   readonly collisionMs: number;
   readonly preparationMs: number;
   readonly solveMs: number;

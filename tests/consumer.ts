@@ -5,6 +5,12 @@ import {
   addJoint,
   createWasmSoftStepper,
   createWorld,
+  getTransmissionState,
+  replayBoxRecording,
+  type BoxQuery,
+  type ScenarioVoxelLink,
+  type MultibodyContinuousOptions,
+  type SoftDeformableContact,
   isBodyEnabled,
   loadScenario,
   setBodyEnabled,
@@ -53,3 +59,23 @@ export type LinkCache = CachedImpulse['articulation'];
 // Reject accidental loss of handle branding while bundling the declarations.
 type Distinct<A, B> = [A] extends [B] ? false : true;
 export const branded: Distinct<ReturnType<typeof addJoint>, BodyHandle> = true;
+
+export const terrain: ScenarioVoxelLink = {
+  instanceA: 'west',
+  gridA: 'ground',
+  instanceB: 'east',
+  gridB: 'ground',
+  shift: [2, 0],
+};
+export const continuous: MultibodyContinuousOptions = { maxSubsteps: 40 };
+export const queries = (data: Uint8Array): readonly BoxQuery[] => replayBoxRecording(data).queries;
+export function firstPair(input: string): SoftDeformableContact | undefined {
+  const scene = loadScenario(input);
+  return createWasmSoftStepper()(scene.world, [...scene.softBodies.values()], 0.01, {
+    surfaceContacts: { deformable: true, radius: 0.01 },
+  }).deformableContacts?.[0];
+}
+export function beltSpeed(input: string): number | undefined {
+  const scene = loadScenario(input, 'yaml');
+  return getTransmissionState(scene.world, scene.joints.get('belt')!)?.speedB;
+}

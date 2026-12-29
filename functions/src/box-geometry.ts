@@ -34,8 +34,18 @@ interface BlobEntry {
   data: DataView;
 }
 
-/** Registry IDs are zero-based. Ignore the optional query-tag table after the last object. */
-export function boxRegistry(source: DataView, offset: number): BlobEntry[] {
+export interface BoxQueryTag {
+  readonly key: bigint;
+  readonly id: bigint;
+  readonly name: string;
+}
+
+/** Registry IDs are zero-based. A Box3D recording may append a query-tag table. */
+export function boxRegistry(
+  source: DataView,
+  offset: number,
+  tags?: Map<bigint, BoxQueryTag>
+): BlobEntry[] {
   const entries: BlobEntry[] = [];
   if (offset === source.byteLength) return entries;
   const count = source.getUint32(offset, true);
@@ -50,6 +60,25 @@ export function boxRegistry(source: DataView, offset: number): BlobEntry[] {
     if (size > source.byteLength - offset) throw new RangeError('truncated Box geometry');
     entries.push({ kind, data: new DataView(source.buffer, source.byteOffset + offset, size) });
     offset += size;
+  }
+  if (tags && offset < source.byteLength) {
+    const decoder = new TextDecoder();
+    const count = source.getUint32(offset, true);
+    offset += 4;
+    for (let i = 0; i < count; i++) {
+      const key = source.getBigUint64(offset, true);
+      const id = source.getBigUint64(offset + 8, true);
+      const length = source.getUint16(offset + 16, true);
+      offset += 18;
+      if (!key || tags.has(key) || length > source.byteLength - offset)
+        throw new RangeError('invalid Box query tag');
+      const name = decoder.decode(
+        new Uint8Array(source.buffer, source.byteOffset + offset, length)
+      );
+      offset += length;
+      tags.set(key, { key, id, name });
+    }
+    if (offset !== source.byteLength) throw new RangeError('unexpected Box tag table length');
   }
   return entries;
 }

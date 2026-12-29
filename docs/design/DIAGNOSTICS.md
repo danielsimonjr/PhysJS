@@ -146,13 +146,62 @@ The planar scene also contains an open chain and a triangle loop. In Box2D and P
 
 For bodies that already exist when recording starts, pass `bodies: new Map([[storedId, handle]])` in the options. Use the full unsigned 64-bit value from the native `StoreBodyId` as a bigint. New body and shape IDs are mapped automatically. For shapes already present, supply `shapeParts: new Map([[storedShapeId, [colliderHandle]]])`. A surface can have multiple handles. Each must belong to the same body. In the result, `shapes` gives the first collider per native shape and `shapeParts` gives all of them. Material edits and destruction apply to every part. The returned maps describe the final world. Rewinding the history does not rewind these maps. Frame zero precedes the first command. Each native step adds one sample after all its substeps. Applied loads persist across those substeps. Set `advance` to use a custom synchronous PhysJS stepper. By default the history retains up to 600 frames.
 
-Supported streams use little-endian single-precision positions, metres, and the command framing from [Box2D 3.2.0 format 3.13](https://github.com/erincatto/box2d/blob/v3.2.0/src/recording_ops.inl) or [Box3D 0.1.0 format 2.2](https://github.com/erincatto/box3d/blob/v0.1.0/src/recording_ops.inl). Both have a one-byte opcode and a three-byte payload length. The reader bounds each payload separately. For Box3D, it also indexes the trailing geometry registry. `inspectBoxRecording` reports the ordered `geometryKinds` array. Kinds 0, 1, 2 and 3 denote convex hulls, triangle meshes, height fields and static compounds. The reader checks the native layout version and array bounds before unpacking referenced geometry. It ignores the optional query-tag table.
+Supported streams use little-endian single-precision positions, metres, and the command framing from [Box2D 3.2.0 format 3.13](https://github.com/erincatto/box2d/blob/v3.2.0/src/recording_ops.inl) or [Box3D 0.1.0 format 2.2](https://github.com/erincatto/box3d/blob/v0.1.0/src/recording_ops.inl). Both have a one-byte opcode and a three-byte payload length. The reader bounds each payload separately. For Box3D, it also indexes the trailing geometry registry. `inspectBoxRecording` reports the ordered `geometryKinds` array. Kinds 0, 1, 2 and 3 denote convex hulls, triangle meshes, height fields and static compounds. The reader checks the native layout version and array bounds before unpacking referenced geometry. It also reads the optional query-tag table.
 
 - Supported operations include gravity, motion locks, hit thresholds and recycling changes, body creation and destruction, disabling and enabling bodies, transforms, velocities, damping, gravity scale, forces, torques, impulses, sleep, shape creation and removal, positive density changes on mass-bearing shapes, friction, restitution, stationary surface materials, hit subscriptions and filter changes. Each frame can request 1–1024 substeps.
 - Native solver internals, state hashes, safety factors, native overlap subscriptions, custom data and display metadata do not drive PhysJS. The returned `hashes` contain the recorded values for comparison with native tools. Use PhysJS checksums for PhysJS replay.
-- Default all-bit masks map to all 32 PhysJS bits. Other masks must fit 32 bits. Unsupported filters, deferred mass updates, unsupported opcodes such as live joint event threshold edits and malformed payloads cause a diagnostic with the opcode and byte offset. Commands are evaluated with PhysJS contact, mass and integration rules. Dynamic bodies must keep their origin at the mass centroid and axes aligned to principal inertia. General deferred mass edits and moving materials remain unsupported.
+- Default all-bit masks map to all 32 PhysJS bits. Other masks must fit 32 bits. Unsupported filters, unsupported opcodes such as live joint event threshold edits and malformed payloads cause a diagnostic with the opcode and byte offset. Commands are evaluated with PhysJS contact, mass and integration rules. Dynamic bodies must keep their origin at the mass centroid and axes aligned to principal inertia. Moving surface materials remain unsupported.
 
 Native rolling coefficients map to dimensionless [rolling resistance](COLLIDERS.md#rolling-resistance-and-angular-impulse). The [2D](../../functions/tests/fixtures/rolling.b2rec) and [3D](../../functions/tests/fixtures/rolling.b3rec) captures use a moving ball of radius 0.25 m on a static ball of radius 0.75 m. Their coefficients are 0.1 and 0.05. After four 10 ms frames, both steppers match the measured angular velocity components within 3 × 10⁻⁷ rad/s in 2D and 4 × 10⁻⁵ rad/s in 3D.
+
+### Native opcode coverage
+
+The two pinned `recording_ops.inl` manifests above declare 154 Box2D and 159 Box3D opcodes. The [recording fixtures](../../functions/tests/fixtures/) contain all 138 and 147 opcodes respectively that the reader currently accepts. To reproduce the count, union the keys of `inspectBoxRecording(bytes).operations` across the 14 `.b2rec` files and separately across the 15 `.b3rec` files. Compare each set with the opcode column in the corresponding manifest. Each distinct command counts once, including metadata, markers and commands with restricted arguments. The counts describe command coverage. They do not measure numerical agreement.
+
+| Group | Box2D accepted / declared | Box3D accepted / declared | Commands that still raise a diagnostic |
+| --- | ---: | ---: | --- |
+| World | 8 / 14 | 8 / 13 | Both reject explosions, contact tuning, maximum speed and static tree rebuilds. Box2D also rejects restitution iterations and propagation. Box3D rejects speculative collision switching. |
+| Bodies | 29 / 32 | 28 / 28 | Box2D wake-touching, contact subscription and safety factor edits |
+| Shapes | 18 / 22 | 15 / 19 | Sensor, contact and pre-solve subscription edits, and wind loading |
+| Chains | 4 / 4 | — | — |
+| Steps | 1 / 1 | 1 / 1 | — |
+| Joints | 69 / 72 | 85 / 88 | Common constraint tuning, force and torque threshold edits |
+| Spatial queries | 7 / 7 | 8 / 8 | — |
+| Hash and bounds markers | 2 / 2 | 2 / 2 | — |
+
+### Query results at command time
+
+Both replay functions return `queries` in stream order. Each `BoxQuery` carries its kind, filter groups and `afterFrame`, the number of completed recorded steps at the command. Queries before the first step have index zero. This array persists even when the frame history reaches capacity. `inspectBoxRecording(bytes).queryTags` maps each recorded Box3D key to its original ID and label. A tagged query also has a `tag` field.
+
+```ts
+import { readFileSync } from 'node:fs';
+import { replayBoxRecording } from '@danielsimonjr/physjs';
+
+const bytes = readFileSync('functions/tests/fixtures/queries.b3rec');
+const { queries } = replayBoxRecording(bytes);
+for (const q of queries) {
+  if (q.kind !== 'castMover') continue;
+  console.log(q.tag?.name, q.native.fraction, q.evaluated.fraction);
+}
+```
+
+- `native` contains the recorded results. Overlaps, ray casts, shape casts and mover planes retain the callback order and return values. Closest-ray misses have no hits. For `castMover`, read the final fraction directly. Box3D also records a list of per-shape filter decisions in `native.hits`.
+- `evaluated` runs a fresh PhysJS query on the world at that command. Hits have PhysJS collider handles, plus a native `shapeId` where a binding exists. One native mesh or compound can produce several PhysJS hits. Multi-hit casts sort by travel fraction and include all intersections, even when the original callback stopped early. Replay never invokes user callbacks. Mover casts exclude native IDs explicitly rejected by their recorded filter.
+- Positions and translations are in metres. Bounds are absolute. Proxy points and mover plane points are relative to the query origin. A point cloud can have zero radius or be flat. Box3D can record multiple planes per shape. PhysJS evaluates the closest plane of each collider at overlap. Native enlarged tree bounds, speculative contacts and initial-overlap rules can yield different results.
+
+The [Box2D](../../functions/tests/fixtures/queries.b2rec) and [Box3D](../../functions/tests/fixtures/queries.b3rec) captures start with three fixed balls of radius 0.5 m at X = 4, 7 and 10 m. The filter excludes the third. A 10 m ray from X = 1 m first hits at fractions 0.25 and 0.55. The second closest-ray probe at Y = 2 m misses. A square cloud with half-width 0.25 m and radius 0.125 m first hits at 0.2125 in PhysJS and 0.213000014 in each native engine. A vertical capsule with endpoints at Y = ±0.3 m and radius 0.25 m reaches 0.225 and 0.225500017 respectively. Excluding the first ball in Box3D changes these to 0.525 and 0.5255. The 5 mm difference matches the native contact tolerance. Placing the capsule at X = 3.35 m yields the same plane penetration of 0.1 m to within 0.1 μm. The [tests](../../functions/tests/box-queries.test.ts) also compare the ray results after each live geometry replacement.
+
+### Live geometry, mass and target transforms
+
+The geometry setters replace planar circles, capsules, segments, polygons and standalone chain segments, or spatial spheres and capsules. The native ID stays bound to the first collider. Replacing a split surface retires the other parts. Individual edits to segments owned by a chain are rejected. Body hit switches affect the shapes attached at command time.
+
+Geometry setters retain the existing body mass and inertia. The same applies to shape creation, removal and density changes when the recorded update flag is false. An explicit mass-from-shapes command or a later immediate update rebuilds mass from the current shapes. Every intermediate collider arrangement on a dynamic body must still satisfy the PhysJS centroid and principal-axis checks. The loader rejects an initial image with a pending mass update. A mass override needs positive mass, positive principal inertia and a centre within 1 μm of the origin. In 3D an off-diagonal term may be at most one part per million of the geometric mean of the corresponding diagonal terms.
+
+A recorded target transform writes velocities for the specified duration. Those velocities persist until changed. Static and disabled bodies ignore it. Planar spin uses the shortest signed angle. Spatial spin uses twice the vector part of the shortest relative quaternion divided by the duration. Wake decisions use PhysJS linear and angular thresholds. Native code uses the fastest point on the body.
+
+The same captures track a fourth ball at X = 20 m for nine 50 ms frames with two substeps and zero gravity. [Native rows](../../functions/tests/fixtures/queries.json) contain X position, X velocity, Z angular velocity, mass and Z inertia. The target moves it 0.25 m and rotates it 0.25 rad. Frame 2 overrides mass and inertia to 4 kg and 0.5 kg m² before a 1 N s impulse. Frame 3 changes its radius from 0.5 to 0.75 m, retaining that override. Frames 4, 6 and 8 recompute mass. Frame 5 adds a concentric radius 0.5 m ball and increases the larger ball's density from 2 to 3. Frame 7 removes the smaller ball. Both edits defer mass updates.
+
+Across the first eight frames both PhysJS steppers agree with native X positions within 5.4 μm and X speeds within 8 × 10⁻⁸ m/s. The maximum spin errors are below 0.00018 rad/s in 2D and 1.1 × 10⁻⁷ rad/s in 3D. Frame 9 attaches an 18 m, 2 Hz spring to the first body with damping ratio 0.375, applies damping, a 2 N force and a 0.25 N s impulse 0.5 m above the centre. Both native engines reach X = 22.231741 m and 1.900500 m/s. PhysJS reaches 22.236887 m and 2.258333 m/s. The spring response differs substantially at this step size.
 
 ### Supported geometry
 

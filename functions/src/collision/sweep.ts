@@ -13,10 +13,27 @@ export function sweep(
   skin = 0,
   limit = 1
 ) {
+  return sweepProxy(
+    (fraction) => shapeProxy(shape, { ...pose, position: add(pose.position, scale(v, fraction)) }),
+    v,
+    target,
+    skin,
+    limit
+  );
+}
+
+/** The same translational sweep for query point clouds without mass or a solid shape. */
+export function sweepProxy(
+  probeAt: (fraction: number) => Proxy,
+  v: number[],
+  target: Proxy,
+  skin = 0,
+  limit = 1
+) {
   let fraction = 0;
   const { maxIterations, tolerance } = COLLISION_DEFAULTS;
   for (let i = 0; i < maxIterations; i++) {
-    const probe = shapeProxy(shape, { ...pose, position: add(pose.position, scale(v, fraction)) });
+    const probe = probeAt(fraction);
     const near = proximity(probe, target);
     const closing = dot(v, near.normal);
     const gap = near.separation - skin;

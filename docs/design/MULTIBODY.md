@@ -202,7 +202,7 @@ console.log(points[0]?.normalImpulse, mechanism.velocity[0], getLinearVelocity(w
 
 `stepMultibodyScene(scene, dt, options?)` advances both clocks once and updates the mapped poses. Pass generalized `efforts` in velocity order, a positive integer `iterations` for contact sweeps, or a `selfCollision` policy. Efforts default to zero and sweeps default to the world's solver iteration count. The default `'nonAdjacent'` policy skips collisions between parents and children and between the endpoints of each loop. Choose `'all'` to include those pairs or `'none'` to suppress all self contact. Collider groups, sensors and the normal world event queue still apply. Read link velocities through `forwardKinematics` and use `drainEvents(world)` to consume queued contact and sensor events.
 
-Each returned point identifies its `contact` manifold, world `position` and optional `linkA` and `linkB` IDs. An undefined ID indicates an ordinary world body, including a static URDF root. The vector `impulse` acts on body B and its opposite on A. It includes the tangential impulse. The scalar `normalImpulse` divided by dt gives `normalForce` in N. The separate `angularImpulse` on B captures rolling and twisting resistance. Contact points within the speculative margin can have zero impulse.
+Each returned point identifies its `contact` manifold, world `position` and optional `linkA` and `linkB` IDs. An undefined ID indicates an ordinary world body, including a static URDF root. The vector `impulse` acts on body B and its opposite on A. It includes the tangential impulse. The scalar `normalImpulse` divided by the contact solve duration (`substep.dt` in continuous mode, otherwise dt) gives `normalForce` in N. The separate `angularImpulse` on B captures rolling and twisting resistance. Contact points within the speculative margin can have zero impulse.
 
 Both scene steppers honor the collider [contact report thresholds](COLLIDERS.md#contact-reports). A hit uses the approach speed before the articulated contact sweeps. Force reports include the final normal impulse after rebound. A contact loaded indirectly through another mechanism can therefore report a force without a hit. Rigid contacts report first, then articulated contacts.
 
@@ -225,6 +225,54 @@ The pair key and participating link IDs must agree. Both body-local anchors must
 A world snapshot includes the link impulse cache, and `worldCounters(world).cachedPoints` includes its points. Disabling a body, toggling a sensor, changing collision masks or replacing a shape clears affected impulses. Filtered pairs leave the cache at the next solve. A saved impulse alone cannot wake an inactive support. Set `solver.warmStart` to false for cold solves. Geometry recycling remains independent.
 
 Use a single scene step per time increment. Additional calls to `step` or `stepMultibody` would advance those records again. Mapped proxies cannot also have pending kinematic targets or ordinary world joints. A failed step restores the world and leaves all participating mechanisms unchanged. World snapshots alone omit the mechanisms, so save each state separately for replay.
+
+### Continuous link contacts
+
+Set `continuous: true` in either scene stepper to split the requested interval at impacts involving a mapped link. This includes self-contact, other mechanisms and moving rigid bodies. In the [thin-wall example](../../examples/articulation-continuous.json), a 100 m/s slider would cross the entire wall in one discrete step. Its 5 cm radius and the wall's 1 cm half-width leave a gap of 0.94 m. At 9.4 ms the slider rebounds and travels another 1.06 m in the opposite direction.
+
+```ts
+import { readFileSync } from 'node:fs';
+import {
+  addBody,
+  addCollider,
+  createMultibody,
+  createMultibodyScene,
+  createWorld,
+  getPosition,
+  stepMultibodyScene,
+} from '@danielsimonjr/physjs';
+
+const input = JSON.parse(readFileSync('examples/articulation-continuous.json', 'utf8'));
+const world = createWorld(input.world);
+const model = createMultibody(input.model);
+const scene = createMultibodyScene(world, model, new Map([['slider', [input.collider]]]));
+addCollider(world, addBody(world, { type: 'static' }), input.wall);
+const [impact] = stepMultibodyScene(scene, input.dt, input.options);
+console.log(impact?.substep?.offset, impact?.normalImpulse); // about 0.0094 s and 200 N s
+console.log(getPosition(world, scene.bodies.get('slider')!)[0]); // about -1.12 m
+```
+
+Use `continuous: { substeps: 4, maxSubsteps: 40 }` for four regular intervals and room for up to 36 extra collision splits. The defaults are one regular interval and up to 32 extra splits. Both values must be positive integers with `maxSubsteps >= substeps`. Each accepted interval increments `world.steps` and advances the warm-start cache. A rejected trial publishes no events or reactions. Exceeding the budget or failing to converge restores the whole call, including all mechanisms, scene joints, pending targets and loads.
+
+The stepper first solves the forces, drives, limits, loops, scene joints and existing contacts for a trial duration. It sweeps the resulting motion against eligible colliders and retries for a shorter duration when necessary. Link sweeps follow the generalized rates through forward kinematics, including whole turns, translating pivots and collider offsets. At a compound joint the sweep bounds angular and linear accelerations along the chain. The solver leaves separated speculative link pairs to the sweep so they retain their incoming speed until impact. Contact skins, solver groups, disabled bodies, self-contact and joint exclusions apply. Use `coupleRigidBodies: true` as usual to transmit a link impact through an ordinary stack in the same solve.
+
+Applied forces, torques and generalized efforts act over the full requested duration. Queued kinematic poses interpolate over that duration. Returned contacts appear in chronological order and include `substep.offset` in seconds from the start of the call and `substep.dt` for that interval. A contact can appear several times. Sum its impulses and divide by the requested duration for the mean force. Mechanism and scene-joint reactions already report total impulses and time-averaged efforts for the call. Ordinary rigid joint readback covers the final accepted interval.
+
+Only pairs involving a mapped link trigger splits. Ordinary rigid pairs and sensors still use discrete detection at accepted interval boundaries. The link sweep is independent of per-body `ccdEnabled`. An impact at the very end can be resolved at the start of the next call. Rates are constant along each trial path. Increase `substeps` for strong acceleration, rapid changes at spherical stops, compliant contact or repeated contact with an already touching surface. Each trial repeats the shared solve and stores a world copy, so use this option selectively.
+
+#### High-speed slider checks
+
+The table reports the left slider's final x position in metres and x velocity in m/s after 20 ms. Each slider has mass 1 kg, radius 0.05 m and an X prismatic joint to a separate fixed support. Gravity and friction are zero and restitution is one. The wall uses the example dimensions. In the pair test the wall is absent and a second slider starts at +1 m travelling at −100 m/s. The expected impact times are 9.4 ms and 9.5 ms, respectively.
+
+| Solver | Wall (x, v) | Pair (x, v) |
+| --- | --- | --- |
+| Elastic solution | −1.12, −100 | −1.10, −100 |
+| PhysJS 2D and 3D, one continuous call | −1.120000, −100 | −1.100000, −100 |
+| Rapier 2D 0.21.0, one step | −0.905375, −100 | +1.000000, +100 |
+| Rapier 3D 0.21.0, one step | +0.010246, −1.312294 | +1.000000, +100 |
+| Rapier 2D and 3D 0.21.0, 800 steps | −1.1200006, −100 | −1.1000004, −100.0000153 |
+
+Independent Rapier JS runs used `createMultibodyJoint`, CCD enabled on each slider, four solver iterations, `maxCcdSubsteps = 16` and sleeping disabled. To initialize the reduced velocities, each slider started at rest at ±1.01625 m, received a 1 MN force toward zero for 0.1 ms and coasted for 0.1 ms. The measured starting states for the timed step were (−1, +100) and (+1, −100). The coarse Rapier pair passed through in both builds. With 25 µs steps both reference builds agreed with the single PhysJS call to within 1 µm and 0.00002 m/s in these cases. The tests also check a full turn of a floating base and an elbow whose counterrotating tool keeps a fixed orientation.
 
 ### Contacts between mechanisms
 
@@ -441,7 +489,7 @@ The [regression tests](../../functions/tests/reference-mixed.test.ts) check the 
 
 ### Scope and numerical limits
 
-Mechanisms can exchange contact impulses with one another and with ordinary static, kinematic and dynamic bodies. Scene joints can constrain translation, rotation and travel between separate models. Ordinary world joints cannot use mapped link proxies. By default the world solves ordinary contacts and joints first, so a subsequent link impulse reaches the rest of a stack on later steps. Enable `coupleRigidBodies` for same-step propagation. Link contacts use discrete detection with a speculative margin. Fast motion can tunnel, and crowded contact patches may need more sweeps. Use shorter scene steps to check convergence. Dense joint solves and the rollback snapshot make this path best suited to small mechanisms.
+Mechanisms can exchange contact impulses with one another and with ordinary static, kinematic and dynamic bodies. Scene joints can constrain translation, rotation and travel between separate models. Ordinary world joints cannot use mapped link proxies. By default the world solves ordinary contacts and joints first, so a subsequent link impulse reaches the rest of a stack on later steps. Enable `coupleRigidBodies` for same-step propagation. Discrete link detection with a speculative margin is the default. Fast motion can tunnel. Enable [continuous link contacts](#continuous-link-contacts) for fast links and increase solver sweeps for crowded contact patches. Use shorter scene steps to check convergence. Dense joint solves and the rollback snapshot make this path best suited to small mechanisms.
 
 ## URDF and prescribed motion
 

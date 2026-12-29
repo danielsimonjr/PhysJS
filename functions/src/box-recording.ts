@@ -1,6 +1,7 @@
 /** Decode the framed command sections of local Box2D and Box3D recordings. */
 import { SOLVER_DEFAULTS } from '@danielsimonjr/physjs-core';
-import { setBodySolverOptions } from './world/body-solver';
+import { quaternionConjugate, quaternionMultiply } from '@danielsimonjr/mathts-functions';
+import { getBodySolverOptions, setBodySolverOptions } from './world/body-solver';
 import { stepContinuous } from './world/continuous';
 import { wakeSlot } from './dynamics/sleep';
 import { addChain, hasChain, removeChain, setChainMaterial } from './world/chains';
@@ -12,7 +13,12 @@ import { applyForce, applyTorque } from './dynamics/loads';
 import { isSleeping, wakeBody } from './dynamics/sleep';
 import {
   addBody,
+  getBodyType,
+  getPosition,
+  getRotation,
   isBodyEnabled,
+  refreshDerived,
+  writeMassProperties,
   removeBody,
   setBodyEnabled,
   setAngularVelocity,
@@ -23,12 +29,15 @@ import {
 import {
   addColliders,
   removeColliders,
+  recomputeMass,
+  setColliderShapes,
   setColliderEventThresholds,
   setDensity,
   setColliderMaterial,
   setCollisionGroups,
 } from './world/colliders';
-import { boxGeometry, boxRegistry } from './box-geometry';
+import { boxGeometry, boxRegistry, type BoxQueryTag } from './box-geometry';
+import { queryKind, readBoxQuery, type BoxQuery } from './box-queries';
 import type { BoxJointState } from './box-joint-image';
 import { BoxJoints } from './box-joints';
 import { requireSlot } from './world/handles';
@@ -38,6 +47,7 @@ import {
   setDamping,
   setGravity,
   setGravityScale,
+  setMassProperties,
   sleepBody,
 } from './world/mobility';
 import { step } from './world/step';
@@ -110,14 +120,24 @@ function* records(file: ReturnType<typeof open>) {
 export function inspectBoxRecording(source: Source) {
   const file = open(source);
   const { dims, version, snapshotBytes, registryBytes } = file;
-  const geometryKinds = boxRegistry(file.data, file.end).map((entry) => entry.kind);
+  const queryTags = new Map<bigint, BoxQueryTag>();
+  const geometryKinds = boxRegistry(file.data, file.end, queryTags).map((entry) => entry.kind);
   const operations = new Map<number, number>();
   let frames = 0;
   for (const { opcode } of records(file)) {
     operations.set(opcode, (operations.get(opcode) ?? 0) + 1);
     if (opcode === 0x80) frames++;
   }
-  return { dims, version, snapshotBytes, registryBytes, frames, operations, geometryKinds };
+  return {
+    dims,
+    version,
+    snapshotBytes,
+    registryBytes,
+    frames,
+    operations,
+    geometryKinds,
+    queryTags,
+  };
 }
 
 class Payload {
@@ -273,6 +293,20 @@ function newChain(world: World, body: BodyHandle, r: Payload, chains: Map<bigint
   );
 }
 
+// Native shape setters leave the body mass in force until a later rebuild.
+// Use the regular collider edits for validation, wakes and cache invalidation.
+function withMassPolicy<T>(world: World, body: BodyHandle, update: boolean, edit: () => T) {
+  if (update || getBodyType(world, body) !== 'dynamic') return edit();
+  const slot = requireSlot(world.bodies, body);
+  const { fields } = world.bodies;
+  const mass = fields.mass[slot]!;
+  const inertia = Array.from(fields.inertia.subarray(3 * slot, 3 * slot + 3));
+  const result = edit();
+  writeMassProperties(world, slot, mass, inertia);
+  refreshDerived(world, slot);
+  return result;
+}
+
 function newShape(
   world: World,
   body: BodyHandle,
@@ -297,25 +331,35 @@ function newShape(
   r.skip(2); // Native sensor and overlap subscriptions.
   const hits = r.flag();
   r.skip(2); // Pre-solve and contact initialization flags.
-  if (!r.flag()) throw new RangeError('deferred mass update');
+  const update = r.flag();
   const geometry = boxGeometry(r, op, registry, palette);
   const id = r.id();
   if (parts.has(id) || !id) throw new RangeError('invalid new shape ID');
-  const handles = addColliders(
-    world,
-    body,
-    geometry.map((part) => ({
-      ...properties,
-      ...part,
-      density: density === 0 ? 1 : density,
-      contributesMass:
-        density !== 0 && part.shape.type !== 'segment2d' && part.shape.type !== 'triangle',
-      sensor,
-      ...(hits && { hitSpeedThreshold }),
-      collisionGroups,
-    }))
+  const handles = withMassPolicy(world, body, update, () =>
+    addColliders(
+      world,
+      body,
+      geometry.map((part) => ({
+        ...properties,
+        ...part,
+        density: density === 0 ? 1 : density,
+        contributesMass:
+          density !== 0 && part.shape.type !== 'segment2d' && part.shape.type !== 'triangle',
+        sensor,
+        ...(hits && { hitSpeedThreshold }),
+        collisionGroups,
+      }))
+    )
   );
   parts.set(id, handles);
+}
+
+function setHits(world: World, h: ColliderHandle, hits: boolean, hitSpeedThreshold: number) {
+  const { contactForceThreshold } = world.colliders.byHandle.get(h)!;
+  setColliderEventThresholds(world, h, {
+    ...(hits && { hitSpeedThreshold }),
+    ...(contactForceThreshold !== undefined && { contactForceThreshold }),
+  });
 }
 
 function shapeCommand(
@@ -326,19 +370,46 @@ function shapeCommand(
   hitSpeedThreshold: number
 ) {
   const planar = world.dims === 2;
-  if (op === 0x50) {
+  const first = handles[0]!;
+  const previous = world.colliders.byHandle.get(first)!;
+  const edit = op - (planar ? 0x5a : 0x59);
+  if (edit >= 0 && edit <= (planar ? 4 : 1)) {
+    const part = boxGeometry(r, 0x40 + edit, [], [])[0]!;
+    const { shape, offset, rotation, ghostBefore, ghostAfter } = part;
+    const surface = previous.shape.type === 'segment2d' || previous.shape.type === 'triangle';
+    withMassPolicy(world, previous.body, false, () => {
+      // A native mesh or compound has a single ID. Keep its first handle.
+      if (handles.length > 1) removeColliders(world, handles.splice(1));
+      setColliderShapes(world, [
+        {
+          handle: first,
+          shape,
+          offset: offset ?? (planar ? [0, 0] : [0, 0, 0]),
+          rotation: rotation ?? (planar ? [0] : [1, 0, 0, 0]),
+          ...(shape.type === 'segment2d'
+            ? {
+                oneSided: part.oneSided ?? false,
+                ...(ghostBefore && { ghostBefore }),
+                ...(ghostAfter && { ghostAfter }),
+              }
+            : { contributesMass: surface || previous.contributesMass !== false }),
+        },
+      ]);
+    });
+  } else if (op === 0x50) {
     const density = r.number();
-    if (!r.flag()) throw new RangeError('deferred mass update');
-    for (const h of handles) {
-      const record = world.colliders.byHandle.get(h)!;
-      if (
-        record.contributesMass === false &&
-        record.shape.type !== 'triangle' &&
-        record.shape.type !== 'segment2d'
-      )
-        throw new RangeError('cannot change a massless solid to a massive one');
-      setDensity(world, h, density);
-    }
+    withMassPolicy(world, previous.body, r.flag(), () => {
+      for (const h of handles) {
+        const record = world.colliders.byHandle.get(h)!;
+        if (
+          record.contributesMass === false &&
+          record.shape.type !== 'triangle' &&
+          record.shape.type !== 'segment2d'
+        )
+          throw new RangeError('cannot change a massless solid to a massive one');
+        setDensity(world, h, density);
+      }
+    });
   } else if (op === 0x51 || op === 0x52) {
     const value = r.number();
     for (const h of handles)
@@ -354,13 +425,7 @@ function shapeCommand(
     for (const h of handles) setCollisionGroups(world, h, filter);
   } else if (op === (planar ? 0x59 : 0x58)) {
     const hits = r.flag();
-    for (const h of handles) {
-      const { contactForceThreshold } = world.colliders.byHandle.get(h)!;
-      setColliderEventThresholds(world, h, {
-        ...(hits && { hitSpeedThreshold }),
-        ...(contactForceThreshold !== undefined && { contactForceThreshold }),
-      });
-    }
+    for (const h of handles) setHits(world, h, hits, hitSpeedThreshold);
   } else throw new RangeError('unsupported shape command');
 }
 
@@ -382,7 +447,46 @@ function frame(world: World, dt: number, count: number, advance: typeof step, co
   }
 }
 
-function bodyCommand(world: World, body: BodyHandle, op: number, r: Payload) {
+function targetTransform(world: World, body: BodyHandle, r: Payload) {
+  const destination = r.vec(),
+    rotation = r.rotation(),
+    dt = r.number(),
+    wake = r.flag();
+  if (dt <= 0 || !isBodyEnabled(world, body) || getBodyType(world, body) === 'static') return;
+  const from = getPosition(world, body),
+    current = getRotation(world, body);
+  const velocity = destination.map((x, i) => (x - from[i]!) / dt);
+  let spin: number[];
+  if (world.dims === 2) {
+    const delta = rotation[0]! - current[0]!;
+    spin = [Math.atan2(Math.sin(delta), Math.cos(delta)) / dt];
+  } else {
+    if (Math.abs(Math.hypot(...rotation) - 1) > 1e-4)
+      throw new RangeError('invalid target rotation');
+    // Box3D uses the vector part of the shortest relative quaternion, not its logarithm.
+    const delta = quaternionMultiply(rotation, quaternionConjugate(current));
+    spin = delta.slice(1).map((x) => (x * (delta[0]! < 0 ? -2 : 2)) / dt);
+  }
+  if (isSleeping(world, body)) {
+    const limits = getBodySolverOptions(world, body);
+    if (
+      !wake ||
+      (Math.hypot(...velocity) < limits.sleepLinearSpeed &&
+        Math.hypot(...spin) < limits.sleepAngularSpeed)
+    )
+      return;
+  }
+  setLinearVelocity(world, body, velocity);
+  setAngularVelocity(world, body, spin);
+}
+
+function bodyCommand(
+  world: World,
+  body: BodyHandle,
+  op: number,
+  r: Payload,
+  hitSpeedThreshold: number
+) {
   const planar = world.dims === 2;
   const slot = requireSlot(world.bodies, body);
   const fields = world.bodies.fields;
@@ -428,6 +532,13 @@ function bodyCommand(world: World, body: BodyHandle, op: number, r: Payload) {
     if (enabled) setAngularVelocity(world, body, velocity);
     return;
   }
+  if (op === 0x25) return targetTransform(world, body, r);
+  if (op === (planar ? 0x3c : 0x39)) {
+    const hits = r.flag();
+    for (const [h, c] of world.colliders.byHandle)
+      if (c.body === body) setHits(world, h, hits, hitSpeedThreshold);
+    return;
+  }
   if (planar && op === 0x29) {
     fields.force.fill(0, 3 * slot, 3 * slot + 3);
     fields.torque.fill(0, 3 * slot, 3 * slot + 3);
@@ -445,6 +556,24 @@ function bodyCommand(world: World, body: BodyHandle, op: number, r: Payload) {
     if (code === 0x2b) return applyAngularImpulse(world, body, value);
     return applyImpulse(world, body, value, point);
   }
+  if (code === 0x2c) {
+    const mass = r.number(),
+      center = r.vec();
+    if (center.some((x) => Math.abs(x) > 1e-6)) throw new RangeError('off-centre mass');
+    const tensor = Array.from({ length: planar ? 1 : 9 }, () => r.number());
+    const inertia = planar ? tensor : [tensor[0]!, tensor[4]!, tensor[8]!];
+    if (
+      tensor.some(
+        (x, k) =>
+          k % 4 !== 0 &&
+          Math.abs(x) > 1e-6 * Math.sqrt(inertia[k % 3]! * inertia[Math.floor(k / 3)]!)
+      )
+    )
+      throw new RangeError('non-principal inertia');
+    if (getBodyType(world, body) === 'dynamic') setMassProperties(world, body, mass, inertia);
+    return;
+  }
+  if (code === 0x2d) return recomputeMass(world, body);
   if (code === 0x2e) return setDamping(world, body, r.number(), fields.angularDamping[slot]!);
   if (code === 0x2f) return setDamping(world, body, fields.linearDamping[slot]!, r.number());
   if (code === 0x30) return setGravityScale(world, body, r.number());
@@ -472,7 +601,11 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
   for (const [key, handle] of chains)
     if (world.dims !== 2 || !key || !hasChain(world, handle))
       throw new RangeError('invalid chain binding');
-  const registry = boxRegistry(file.data, file.end);
+  const tags = new Map<bigint, BoxQueryTag>();
+  const registry = boxRegistry(file.data, file.end, tags);
+  const queries: BoxQuery[] = [];
+  let pendingTag: BoxQueryTag | undefined;
+  let afterFrame = 0;
   const shapeParts = new Map<bigint, ColliderHandle[]>();
   const bound = new Set<ColliderHandle>();
   for (const [key, handles] of options.shapeParts ?? []) {
@@ -515,14 +648,22 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
     const r = new Payload(payload, world.dims);
     try {
       if (closed) throw new RangeError('operation after end marker');
-      if (op === 0xf2) {
+      const kind = queryKind(world.dims, op);
+      if (pendingTag && !kind) throw new RangeError('query tag without following query');
+      if (op === 0xef && world.dims === 3) {
+        pendingTag = tags.get(r.id());
+        if (!pendingTag) throw new RangeError('unknown query tag');
+      } else if (op === 0xf2) {
         r.vec();
         r.vec();
-      } else if (op <= 0x10 || joints.creates(op) || op === 0x80 || op === 0xf1) {
+      } else if (kind || op <= 0x10 || joints.creates(op) || op === 0x80 || op === 0xf1) {
         const id = r.int();
         worldId ??= id;
         if (worldId !== id) throw new RangeError('multiple native worlds');
-        if (op === 0x01) closed = true;
+        if (kind) {
+          queries.push(readBoxQuery(world, r, kind, afterFrame, shapeParts, pendingTag));
+          pendingTag = undefined;
+        } else if (op === 0x01) closed = true;
         else if (op === 0x02) tune({ sleeping: r.flag() });
         else if (op === 0x03) continuous = r.flag();
         else if (op === 0x04) {
@@ -548,6 +689,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
         else if (op === 0x80) {
           frame(world, r.number(), r.int(), options.advance ?? step, continuous);
           recordFrame(world, history);
+          afterFrame++;
         } else if (op === 0xf1) hashes.push(r.id());
         else throw new RangeError('unsupported world command');
       } else if (op >= 0x90 && op <= 0xe7) joints.command(op, r);
@@ -556,8 +698,8 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
           handles = shapeParts.get(id);
         if (!handles) throw new RangeError('unbound native shape ' + id);
         if (op < 0x50) {
-          if (!r.flag()) throw new RangeError('deferred mass update');
-          removeColliders(world, handles);
+          const body = world.colliders.byHandle.get(handles[0]!)!.body;
+          withMassPolicy(world, body, r.flag(), () => removeColliders(world, handles));
           shapeParts.delete(id);
         } else shapeCommand(world, handles, op, r, hitSpeedThreshold);
       } else if (world.dims === 2 && op >= 0x71 && op <= 0x73) {
@@ -585,7 +727,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
         } else if (op >= 0x40 && op <= 0x45)
           newShape(world, body, r, op, registry, shapeParts, hitSpeedThreshold);
         else if (world.dims === 2 && op === 0x70) newChain(world, body, r, chains);
-        else bodyCommand(world, body, op, r);
+        else bodyCommand(world, body, op, r, hitSpeedThreshold);
       }
       if (r.at !== payload.byteLength) throw new RangeError('unexpected payload length');
     } catch (cause) {
@@ -607,6 +749,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
     joints: joints.handles,
     history,
     hashes,
+    queries,
     continuous,
   };
 }

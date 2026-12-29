@@ -23,6 +23,7 @@ export * from './peridynamics';
 export * from './solid';
 export * from './frame';
 export * from './structure';
+export * from './sparse-modes';
 export {
   createFluid,
   stepFluid,

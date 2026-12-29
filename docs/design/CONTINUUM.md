@@ -70,7 +70,54 @@ Both calls use MathTS preconditioned conjugate gradients. The initial guess is t
 
 The solver recomputes the Euclidean norm of b − A x before accepting a result. The larger of the absolute and relative bounds is the acceptance threshold. The returned report includes `iterations`, `residual`, `rhsNorm`, `tolerance`, `freeDofs`, reduced `nonzeros`, `converged` and `reason`. A nonpositive diagonal, solver breakdown, iteration limit or excessive recomputed residual raises `SparseSolveError` with a `report`. A failed solve leaves displacement, velocity, reactions and simulation time unchanged.
 
-PCG assumes a symmetric positive-definite free system. Constrain rigid modes and mechanisms before a static solve. A small residual alone cannot certify uniqueness, especially under balanced loads. Jacobi scaling may converge slowly on slender meshes, large stiffness contrasts or near-incompressible material. Check both the residual and mesh convergence. `structureModes` still requires a dense structure. This sparse path covers small-strain trusses and tetrahedra only.
+PCG assumes a symmetric positive-definite free system. Constrain rigid modes and mechanisms before a static solve. A small residual alone cannot certify uniqueness, especially under balanced loads. Jacobi scaling may converge slowly on slender meshes, large stiffness contrasts or near-incompressible material. Check both the residual and mesh convergence. The sparse formulation covers small-strain trusses and tetrahedra.
+
+### Sparse vibration modes
+
+Use `sparseStructureModes(mesh, count, options)` to find the lowest undamped frequencies of a sparse structure. Request at least one mode and at most the number of free axes. The [steel bar](../../examples/sparse.yaml) has two free axes.
+
+```ts
+import { readFileSync } from 'node:fs';
+import { loadContinuum, sparseStructureModes, SparseModeError } from '@danielsimonjr/physjs';
+
+const mesh = loadContinuum(readFileSync('examples/sparse.yaml', 'utf8'), 'yaml');
+if (mesh.type !== 'sparse-structure') throw Error('Expected a sparse structure');
+try {
+  const { modes, report } = sparseStructureModes(mesh, 2);
+  console.log(modes.map(mode => mode.frequency)); // 614.851 and 1484.382 Hz
+  console.log(report.iterations, report.residuals, report.tolerances);
+} catch (error) {
+  if (error instanceof SparseModeError) console.error(error.report);
+  throw error;
+}
+```
+
+The solver extracts the free equations of K φ = λ M φ and applies the symmetric scaling A = M⁻¹ᐟ² K M⁻¹ᐟ² with lumped masses. It finds low eigenpairs of A using locally optimal block preconditioned conjugate gradients (LOBPCG). Each iteration combines current approximations, preconditioned residuals and previous search directions. Two passes of modified Gram–Schmidt remove dependent directions. MathTS `eigh` solves the small projected eigenproblem. For n free axes and block size b, working storage scales as O(nnz + nb + b²). The largest dense eigenproblem has dimension at most min(n, 3b). Keep b small compared with n on large models. Asking for the entire spectrum incurs dense costs.
+
+Frequencies are √λ / (2π) in Hz. Shapes are mutually mass orthonormal with zeros on fixed axes. Their signs are arbitrary. Repeated frequencies admit multiple equivalent bases. Rigid modes and mechanisms count toward the requested total. Values within 32 machine epsilons times the infinity norm of A are treated as zero, so check scaling when resolving very soft modes. External loads, damping and the current deformed state do not affect these linear modes.
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `blockSize` | min(n, count + min(3, count)) | Number of retained vectors. Increase it to capture a cluster. |
+| `maxIterations` | 160 | Maximum number of subspace expansions. |
+| `relativeTolerance` | 1e−7 | Relative to λ. |
+| `absoluteTolerance` | 128 machine epsilons times ‖A‖∞ | Absolute residual bound in s⁻², particularly important for zero modes. |
+| `preconditioner` | `'ic0'` | Incomplete Cholesky with zero fill. Alternatives are `'jacobi'` and `'none'`. |
+
+For each mass-normalized shape, the solver recomputes ‖M⁻¹ᐟ²(K φ − λ M φ)‖₂ on the free axes and requires it to be at most max(absoluteTolerance, relativeTolerance × λ). The report includes these `residuals`, their `tolerances`, the iteration count, block and largest subspace sizes, free dimension and reduced nonzero count. If incomplete Cholesky encounters a nonpositive or tiny pivot, it retries with a diagonal shift. The report gives that `shift` in s⁻². It affects only the preconditioner and preserves the original eigenproblem.
+
+An iteration limit, rank breakdown or materially negative eigenvalue raises `SparseModeError` with a report. A converged residual measures accuracy of an approximate eigenpair. It cannot prove a particular eigenvalue was never missed. Increase the block size and compare results for closely spaced frequencies. The analysis leaves the structure unchanged in all cases.
+
+### Sparse modal verification
+
+The [regression tests](../../functions/tests/sparse-modes.test.ts) compare dense and sparse solutions, fixed and free chains, and two meshes from the [Chrono 10.0.0 build](REFERENCE_IMPACT.md#capture-settings). A fixed-free 1 m bar with E = 1000 Pa and ρ = 2 kg/m³ has discrete frequencies n √(E/ρ) sin((2j + 1)π/(4n)) / π for n equal members and j starting at zero. With 4096 members the first three frequencies agree within 10⁻⁹ relative error. The test checks the sine shapes as well. The free cube case verifies six rigid modes followed by a repeated positive frequency.
+
+The [reference data](../../functions/tests/fixtures/chrono-modes.json) contain six frequencies and mass-normalized free shapes for each supported mesh. PyChrono supplied the mass and stiffness matrices. SciPy 1.17 `eigh(K, M)` computed the reference eigenpairs offline. To reproduce them, use the [two-tetrahedron setup](SOLID_MECHANICS.md#tetrahedral-mesh) with zero nodal loads. For the second case, use the same material and element on a 1 m cube split into 2 × 2 × 2 cells. Clamp the x = 0 face. Number nodes with x varying fastest, then y, then z. Split each cell into the six positively oriented tetrahedra along all permutations of coordinate steps from its lowest to highest corner. Use one thread, zero gravity, disabled mesh gravity, `ChSolverSparseQR` and a zero-load `DoStaticLinear` initialization. Export the free matrices with `WriteSystemMatrices(True, True, False, False, prefix, True)` and read the one-based row, column, value entries. The tests check all free components via the absolute mass inner product and allow 5 × 10⁻⁹ Hz error per frequency.
+
+| Mesh | Free axes | First six frequencies in Hz, rounded |
+| --- | ---: | --- |
+| Two tetrahedra | 6 | 3.088647, 4.767842, 6.242570, 7.187953, 8.768742, 11.813627 |
+| Clamped cube, 48 tetrahedra | 54 | 3.740773, 3.947786, 5.519532, 7.984263, 8.758075, 8.916461 |
 
 ## Finite strain, frame and shell structures
 

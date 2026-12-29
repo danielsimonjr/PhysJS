@@ -76,7 +76,13 @@ export type {
   HitEvent,
   PhysicsEvent,
 } from './types/events';
-export type { CachedImpulse, CachedManifold, SolverState, TouchingPair } from './types/solver';
+export type {
+  BodySolverOptions,
+  CachedImpulse,
+  CachedManifold,
+  SolverState,
+  TouchingPair,
+} from './types/solver';
 export type { JointDescriptor, JointHandle, JointRecord, JointStore } from './types/joint';
 export type { NumericInput, NumericOutput } from './types/numeric';
 export type {

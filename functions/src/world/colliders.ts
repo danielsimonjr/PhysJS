@@ -780,7 +780,7 @@ export function setColliderShapes(world: World, edits: readonly ColliderShapeEdi
   invalidateGeometry(world, stale, (h) => replacements.has(h));
 }
 
-function invalidateGeometry(world: World, stale: (h: ColliderHandle) => boolean, geometry = stale) {
+export function clearContactImpulses(world: World, stale: (h: ColliderHandle) => boolean) {
   for (const key of world.solver.cache.keys()) {
     const split = key.indexOf(':');
     if (
@@ -789,6 +789,10 @@ function invalidateGeometry(world: World, stale: (h: ColliderHandle) => boolean,
     )
       world.solver.cache.delete(key);
   }
+}
+
+function invalidateGeometry(world: World, stale: (h: ColliderHandle) => boolean, geometry = stale) {
+  clearContactImpulses(world, stale);
   const cached = world.solver.manifolds;
   if (cached)
     for (const [key, { manifold }] of cached)

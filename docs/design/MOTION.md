@@ -38,6 +38,31 @@ setAxisLocks(world, rotor, { ...locks, rotation: false }); // keep the centre fi
 - When rotation is constrained, the `angular-momentum` integrator uses the solved world angular velocity throughout each turn, including CCD trials. Free-flight precession resumes when all angular axes are released. The method does not compute reaction torques at a lock. Use a joint when you need a measured reaction.
 - Save the current settings in a world snapshot or define initial `axisLocks` on [scenario assets and instances](SCENARIOS.md#document-contract).
 
+### Body dominance and extra solver iterations
+
+`setBodySolverOptions(world, body, options)` updates the supplied fields on a dynamic body. Read the resolved values with `getBodySolverOptions`. Type changes reset the settings. Snapshots preserve them. In [dominance.yaml](../../examples/dominance.yaml), both instances inherit three extra sweeps and the follower overrides the asset's group.
+
+- `dominanceGroup` is an integer from −127 to 127, default 0. Equal groups react to one another. When the groups differ, only the lower group receives the contact impulses, including friction, rolling and restitution. This intentional one-way interaction can change overall momentum. Static and kinematic surfaces still take precedence. Joints still act on both partners. Dominance applies to ordinary rigid contacts, including ones in a coupled stack. Direct contacts on articulated links keep their reduced-coordinate response.
+- `dominanceMotion: 'moving'` uses the dominant body's live linear and angular velocity. This default lets a moving body push a follower and still respond to a floor or a joint during the same sweep. The `'stationary'` option uses zero velocity in lower-group contacts to match the measured Rapier behavior. The dominant body continues to integrate in either mode.
+- `additionalPgsIterations` defaults to zero. The largest request among bodies connected by rigid contact or joint rows adds that many projected Gauss-Seidel sweeps to the island. Multiple islands assigned to one worker keep their individual budgets. Shared static floors and kinematic platforms do not link islands. With `coupleRigidBodies`, the joint rigid and articulated block takes the maximum request of the participating rigid bodies. Extra sweeps leave the integration timestep unchanged.
+
+#### Rapier dominance and convergence measurements
+
+[Captured data](../../functions/tests/fixtures/rapier-body-solver.json) come from separate Rapier 2D and 3D 0.21.0 builds. The [tests](../../functions/tests/body-solver.test.ts) use touching balls of radius 0.5 m and mass 1 kg, no gravity or friction, and one 1/120 s step. The first two centres are at x = ±0.5 m in PhysJS. Shifting all centres by the same amount has no effect on the test.
+
+For an impact at 3 and −1 m/s with restitution 0.5, equal groups left at 0 and 2 m/s. A dominant left ball gave 3 and 0.5 m/s in both Rapier builds. A dominant right ball gave −1.5 and −1 m/s. The stationary option matched these speeds within 1e−6 m/s with the restitution threshold set to zero. The moving option gave 3 and 5 m/s with the left ball dominant, accounting for the relative closing speed of 4 m/s.
+
+For the convergence check, place three balls in a row with initial speeds 3, 0 and 0 m/s and restitution zero. Request the extra iterations on the last ball with `setAdditionalPgsIterations`. Rapier used one outer and one internal PGS iteration. PhysJS used two base sweeps to match the measured stiff-contact update. The table gives the first ball's speed after one step in m/s.
+
+| Extra sweeps | Rapier default stiffness | Rapier contact_natural_frequency = 1e7 | PhysJS |
+| --- | --- | --- | --- |
+| 0 | 1.146192 | 1.125 | 1.125 |
+| 1 | 1.062739 | 1.03125 | 1.03125 |
+| 2 | 1.043054 | 1.0078125 | 1.0078125 |
+| 8 | 1.036979 | 1.00000191 | 1.00000191 |
+
+The default stiffness left a speed difference of up to 0.03698 m/s. The tests also check both follower speeds, worker checksums, live group changes, joint reactions and restart. The comparison covers internal sweeps. Rapier's separate per-body request for extra integration substeps remains a difference.
+
 ## Sweeps and continuous motion
 
 ```ts

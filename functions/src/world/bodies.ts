@@ -142,6 +142,7 @@ export function removeBody(world: World, handle: BodyHandle): void {
   world.targets?.delete(handle);
   world.locks?.delete(handle);
   world.solver.freshContacts?.delete(handle);
+  world.solver.bodyOptions?.delete(handle);
   removeBodyColliders(world, handle);
   removeBodyJoints(world, handle);
   releaseSlot(world.bodies, slot);

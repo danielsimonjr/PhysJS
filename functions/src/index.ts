@@ -32,6 +32,7 @@ export {
 export type {
   Aabb,
   BodyDescriptor,
+  BodySolverOptions,
   BodyEvent,
   BodyHandle,
   BodyTypeName,
@@ -170,6 +171,7 @@ export { setKinematicTarget } from './world/targets';
 export * from './continuum';
 export * from './dynamics/controller';
 export * from './world/continuous';
+export * from './world/body-solver';
 export type { ContactMaterial, SolvedContact, StepHooks, StepProfile } from './dynamics/solver';
 export { principalCompound, type PrincipalCompound } from './world/colliders';
 export {

@@ -40,6 +40,16 @@ export interface CachedManifold {
   readonly margin: number;
 }
 
+/** Contact response and constraint solver work requested by a dynamic body. */
+export interface BodySolverOptions {
+  /** Higher groups impose one-way contact on lower groups. Integer in [-127, 127]. */
+  readonly dominanceGroup?: number;
+  /** Velocity of this body seen by lower groups. Defaults to the current point velocity. */
+  readonly dominanceMotion?: 'moving' | 'stationary';
+  /** Additional projected Gauss-Seidel sweeps. The highest request in a connected island wins. */
+  readonly additionalPgsIterations?: number;
+}
+
 /** What the solver carries from one step to the next. */
 export interface SolverState {
   /** Resolved per-world settings. Absent in earlier snapshots. */
@@ -58,6 +68,8 @@ export interface SolverState {
     readonly warmStart: boolean;
     readonly sleeping: boolean;
   };
+  /** Non-default settings keyed by complete generation-tagged handles. */
+  bodyOptions?: Map<BodyHandle, Required<BodySolverOptions>>;
   /** Body handles that always request fresh contact geometry. */
   freshContacts?: Map<BodyHandle, true>;
   /** Previous narrowphase results, present only when recycling contacts. */

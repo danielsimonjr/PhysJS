@@ -392,10 +392,24 @@ function advance(
       for (const joint of pending.batch.joints) rows(joint).joints.push(joint);
       for (const point of pending.batch.points) rows(point.normal).points.push(point);
       solveRows(ordinaryRows);
-      reportLinks = solveLinkContacts(world, groups.mechanisms, links, coupled, dt, iterations, {
-        batch: shared,
-        bodies: pending.bodies,
-      });
+      // The coupled solve advances all participating links in a single block.
+      let extra = 0;
+      if (world.solver.bodyOptions)
+        for (const [body, settings] of world.solver.bodyOptions)
+          if (sharedSlots.has(requireSlot(world.bodies, body)))
+            extra = Math.max(extra, settings.additionalPgsIterations);
+      reportLinks = solveLinkContacts(
+        world,
+        groups.mechanisms,
+        links,
+        coupled,
+        dt,
+        iterations + extra,
+        {
+          batch: shared,
+          bodies: pending.bodies,
+        }
+      );
     } else solveRows(pending.batch);
     const report = pending.finish();
     report();

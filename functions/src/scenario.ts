@@ -2,6 +2,7 @@
 import type {
   BodyDescriptor,
   BodyHandle,
+  BodySolverOptions,
   ChainHandle,
   ColliderDescriptor,
   JointDescriptor,
@@ -15,6 +16,7 @@ import { addJoint } from './joints/joints';
 import { createSoil, type Soil, type SoilOptions } from './soil';
 import { createTrackedVehicle, type TrackedVehicle, type TrackedVehicleOptions } from './tracks';
 import { createVehicle, type Vehicle, type VehicleOptions } from './vehicle';
+import { setBodySolverOptions } from './world/body-solver';
 import { addBody, removeBody, getMass } from './world/bodies';
 import { addChain, type AttachedChainOptions } from './world/chains';
 import { addColliders } from './world/colliders';
@@ -35,6 +37,7 @@ export interface ScenarioAsset {
   readonly body: BodyDescriptor;
   /** Initial constraints in world coordinates for dynamic instances. */
   readonly axisLocks?: AxisLocks;
+  readonly solver?: BodySolverOptions;
   readonly colliders?: readonly ColliderDescriptor[];
   /** Chain IDs are local to this asset. Every instance owns separate segments. */
   readonly chains?: readonly ScenarioChain[];
@@ -48,6 +51,7 @@ export interface ScenarioInstance extends Pick<
   readonly asset: string;
   /** Replace the asset's locks, or pass an empty object to clear them. */
   readonly axisLocks?: AxisLocks;
+  readonly solver?: BodySolverOptions;
 }
 
 export interface ScenarioJoint extends Omit<JointDescriptor, 'bodyA' | 'bodyB'> {
@@ -99,7 +103,7 @@ export interface LoadedScenario {
 const rootKeys = new Set(['version', 'world', 'assets', 'instances', 'joints', 'controllers']);
 const wheeledKeys = new Set(['id', 'type', 'chassis', 'options']);
 const trackedKeys = new Set([...wheeledKeys, 'soil']);
-const assetKeys = new Set(['id', 'body', 'colliders', 'chains', 'axisLocks']);
+const assetKeys = new Set(['id', 'body', 'colliders', 'chains', 'axisLocks', 'solver']);
 const instanceKeys = new Set([
   'id',
   'asset',
@@ -108,6 +112,7 @@ const instanceKeys = new Set([
   'linearVelocity',
   'angularVelocity',
   'axisLocks',
+  'solver',
 ]);
 
 function rows<T extends { readonly id: string }>(
@@ -146,11 +151,13 @@ export function getScenarioChain(scene: LoadedScenario, instance: string, id: st
 function instantiate(
   world: World,
   asset: ScenarioAsset,
-  overrides: Partial<BodyDescriptor> & { readonly axisLocks?: AxisLocks }
+  overrides: Partial<BodyDescriptor> & Pick<ScenarioInstance, 'axisLocks' | 'solver'>
 ) {
-  const { axisLocks = asset.axisLocks, ...state } = overrides;
+  const { axisLocks = asset.axisLocks, solver, ...state } = overrides;
   const body = addBody(world, { ...asset.body, ...state });
   if (axisLocks !== undefined) setAxisLocks(world, body, axisLocks);
+  if (asset.solver !== undefined) setBodySolverOptions(world, body, asset.solver);
+  if (solver !== undefined) setBodySolverOptions(world, body, solver);
   addColliders(world, body, asset.colliders ?? []);
   if (asset.body.type === 'dynamic' && !Number.isFinite(getMass(world, body)))
     throw new TypeError('dynamic asset requires mass or mass-bearing colliders');

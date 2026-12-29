@@ -7,6 +7,7 @@ import {
   createWasmStepper,
   decomposePolygon,
   getTrackBogieState,
+  getBoxBodyPose,
   setBodySolverOptions,
   type HydraulicState,
   type MultibodyCableGuide,
@@ -138,4 +139,10 @@ export function rigidOverlap(source: string): SoftRigidOverlapContact | undefine
   return createWasmSoftStepper()(scene.world, [...scene.softBodies.values()], 0.001, {
     surfaceContacts: { recovery: { rigid: true } },
   }).recovery?.rigidOverlaps[0];
+}
+
+export function nativePose(bytes: Uint8Array, key: bigint) {
+  const frame = replayBoxRecording(bytes, { integrator: 'angular-momentum' });
+  const h = frame.bodies.get(key);
+  return h === undefined ? undefined : getBoxBodyPose(frame.world, h, frame.bodyFrames);
 }

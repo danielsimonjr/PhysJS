@@ -49,6 +49,8 @@ export interface SolverState {
     readonly contactDamping?: number;
     /** Reuse contact geometry for unchanged collider pairs. Off by default. */
     readonly recycleContacts?: boolean;
+    /** Candidate search for discrete contacts and continuous sweeps. Defaults to sweep. */
+    readonly broadphase?: 'sweep' | 'tree';
     readonly warmStart: boolean;
     readonly sleeping: boolean;
   };

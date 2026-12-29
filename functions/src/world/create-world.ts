@@ -26,6 +26,7 @@ const SOLVER_KEYS = new Set([
   ...Object.keys(SOLVER_DEFAULTS),
   'warmStart',
   'recycleContacts',
+  'broadphase',
   'sleeping',
   'contactStiffness',
   'contactDamping',
@@ -38,6 +39,11 @@ function solverOptions(input: WorldOptions['solver'] = {}) {
   for (const [name, value] of Object.entries(input)) {
     if (name === 'warmStart' || name === 'sleeping' || name === 'recycleContacts') {
       if (typeof value !== 'boolean') throw new TypeError(`solver.${name} must be a boolean`);
+      continue;
+    }
+    if (name === 'broadphase') {
+      if (value !== 'sweep' && value !== 'tree')
+        throw new RangeError('expected sweep or tree broadphase');
       continue;
     }
     if (name === 'contactStiffness') {

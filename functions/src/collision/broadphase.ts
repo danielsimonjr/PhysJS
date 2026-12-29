@@ -1,5 +1,5 @@
 /**
- * Broadphase: sweep-and-prune on world-frame bounding boxes. Colliders are
+ * Broadphase with sweep-and-prune or a dynamic AABB tree. In the sweep, colliders are
  * sorted by their lower bound on the axis where their centres spread most;
  * the order is kept in `world.broadphase`, so the insertion sort of the next
  * call starts nearly sorted. Pairs whose boxes overlap on all three axes are
@@ -15,10 +15,13 @@ import {
   type InteractionGroups,
   type World,
 } from '@danielsimonjr/physjs-core';
+import { createDynamicTree, aabbOverlap, type DynamicTree } from './dynamic-tree';
 import { jointExcludes } from '../joints/joints';
 import { requireSlot } from '../world/handles';
 import { kernelOf } from './shape-kernels';
 import { colliderPose, type Pose } from './pose';
+
+export { aabbOverlap };
 
 /** Two-way mask test used by collision detection, the solver and scene queries. */
 export function groupsMatch(a?: InteractionGroups, b?: InteractionGroups): boolean {
@@ -47,10 +50,6 @@ export function colliderAabb(world: World, collider: ColliderRecord, margin = 0)
     margin
   );
 }
-
-/** Whether two boxes overlap (touching counts). */
-export const aabbOverlap = (a: Aabb, b: Aabb): boolean =>
-  a.min.every((lo, k) => lo <= b.max[k]! && b.min[k]! <= a.max[k]!);
 
 /** The axis along which the box centres spread most. */
 function sweepAxis(boxes: readonly Aabb[]): number {
@@ -84,25 +83,73 @@ export function sweepAndPrune(world: World, margin: number): [ColliderHandle, Co
     order[j + 1] = h;
   }
   world.broadphase.order = order;
-  const dynamic = (h: ColliderHandle) => {
-    const slot = requireSlot(world.bodies, byHandle.get(h)!.body);
-    return BODY_TYPES[world.bodies.typeIndex[slot]!]!.dynamic;
-  };
+
   const pairs: [ColliderHandle, ColliderHandle][] = [];
   let active: ColliderHandle[] = [];
   for (const h of order) {
     const box = boxes.get(h)!;
     active = active.filter((a) => boxes.get(a)!.max[axis]! >= box.min[axis]!);
     for (const a of active) {
-      const left = byHandle.get(a)!;
-      const right = byHandle.get(h)!;
-      if (left.body === right.body || !groupsMatch(left.collisionGroups, right.collisionGroups))
-        continue;
-      if (!left.sensor && !right.sensor && !dynamic(a) && !dynamic(h)) continue;
-      if (jointExcludes(world, left.body, right.body)) continue;
-      if (aabbOverlap(boxes.get(a)!, box)) pairs.push(a < h ? [a, h] : [h, a]);
+      if (aabbOverlap(boxes.get(a)!, box) && eligible(world, byHandle.get(a)!, byHandle.get(h)!))
+        pairs.push(a < h ? [a, h] : [h, a]);
     }
     active.push(h);
   }
-  return pairs.sort((p, q) => p[0] - q[0] || p[1] - q[1]);
+  return pairs.sort(compare);
+}
+
+type Pair = [ColliderHandle, ColliderHandle];
+const compare = (p: Pair, q: Pair) => p[0] - q[0] || p[1] - q[1];
+function initiator(world: World, c: ColliderRecord) {
+  const slot = requireSlot(world.bodies, c.body);
+  return !!c.sensor || BODY_TYPES[world.bodies.typeIndex[slot]!]!.dynamic;
+}
+function eligible(world: World, a: ColliderRecord, b: ColliderRecord) {
+  return (
+    a.body !== b.body &&
+    groupsMatch(a.collisionGroups, b.collisionGroups) &&
+    (initiator(world, a) || initiator(world, b)) &&
+    !jointExcludes(world, a.body, b.body)
+  );
+}
+
+// This derived cache is always synchronized before use, even after a restore.
+// Balancing decisions and proxy padding never enter a snapshot or pair ordering.
+const caches = new WeakMap<
+  World,
+  { tree: DynamicTree<ColliderHandle>; ids: Set<ColliderHandle> }
+>();
+export function treePairs(world: World, margin: number): Pair[] {
+  const { byHandle } = world.colliders;
+  let cache = caches.get(world);
+  if (!cache) {
+    cache = { tree: createDynamicTree<ColliderHandle>(0.05), ids: new Set() };
+    caches.set(world, cache);
+  }
+  const { tree, ids } = cache;
+  for (const h of ids) {
+    const c = byHandle.get(h);
+    if (!c || c.enabled === false) {
+      tree.remove(h);
+      ids.delete(h);
+    }
+  }
+  const active = new Map<ColliderHandle, Aabb>();
+  for (const [h, c] of byHandle) {
+    if (c.enabled === false) continue;
+    const box = colliderAabb(world, c, margin);
+    tree.upsert(h, box, c.collisionGroups?.membership);
+    ids.add(h);
+    if (initiator(world, c)) active.set(h, box);
+  }
+  const result: Pair[] = [];
+  for (const [h, box] of active) {
+    const a = byHandle.get(h)!;
+    for (const other of tree.query(box, a.collisionGroups?.filter)) {
+      if (other === h || (other < h && active.has(other))) continue;
+      if (eligible(world, a, byHandle.get(other)!))
+        result.push(other < h ? [other, h] : [h, other]);
+    }
+  }
+  return result.sort(compare);
 }

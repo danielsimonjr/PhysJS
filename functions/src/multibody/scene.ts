@@ -35,7 +35,7 @@ export interface MultibodySceneOptions {
   readonly efforts?: NumericInput;
   /** Contact sweeps. Defaults to the world solver iteration count. */
   readonly iterations?: number;
-  /** By default skip direct parent-child pairs. */
+  /** By default skip direct parent-child and loop-connected pairs. */
   readonly selfCollision?: 'none' | 'nonAdjacent' | 'all';
 }
 
@@ -151,7 +151,15 @@ export function stepMultibodyScene(
           const a = owner(contact.bodyA),
             b = owner(contact.bodyB);
           if (a === undefined || b === undefined || selfCollision === 'all') return true;
-          return selfCollision !== 'none' && m.links[a]?.parent !== b && m.links[b]?.parent !== a;
+          return (
+            selfCollision !== 'none' &&
+            m.links[a]?.parent !== b &&
+            m.links[b]?.parent !== a &&
+            !m.loops?.some(
+              (loop) =>
+                loop.b >= 0 && ((loop.a === a && loop.b === b) || (loop.a === b && loop.b === a))
+            )
+          );
         },
         preSolve(contact) {
           if (!indices.has(contact.bodyA) && !indices.has(contact.bodyB)) return;

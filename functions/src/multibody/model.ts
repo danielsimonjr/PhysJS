@@ -67,10 +67,41 @@ export interface MultibodyBase {
   readonly angularVelocity?: NumericInput;
 }
 
+/** A bilateral constraint between two link points or a link point and the world. */
+export interface MultibodyLoop {
+  readonly id: string;
+  readonly type: 'point' | 'distance';
+  readonly linkA: string;
+  /** Leave out to fix anchorB in the world frame. */
+  readonly linkB?: string;
+  /** Offsets in each link's COM frame, defaulting to the origin. */
+  readonly anchorA?: NumericInput;
+  readonly anchorB?: NumericInput;
+  /** Positive separation in metres, required only for distance loops. */
+  readonly length?: number;
+  /** Fraction of closure error to remove per substep, in [0,1]. Defaults to 0.25. */
+  readonly stabilization?: number;
+}
+
+/** Compiled loop and the last step's world reaction on endpoint B. */
+export interface MultibodyClosure {
+  readonly id: string;
+  readonly type: MultibodyLoop['type'];
+  readonly a: number;
+  readonly b: number;
+  readonly anchorA: number[];
+  readonly anchorB: number[];
+  readonly length: number;
+  readonly stabilization: number;
+  readonly impulse: Float64Array;
+  readonly force: Float64Array;
+}
+
 export interface MultibodyDescriptor {
   readonly gravity?: NumericInput;
   readonly floatingBase?: MultibodyBase;
   readonly links: readonly MultibodyLink[];
+  readonly loops?: readonly MultibodyLoop[];
 }
 
 export interface MultibodyNode {
@@ -101,6 +132,7 @@ export interface MultibodyNode {
 
 export interface Multibody {
   readonly links: readonly MultibodyNode[];
+  readonly loops?: readonly MultibodyClosure[];
   readonly gravity: number[];
   /** A quaternion per spherical joint and one value per scalar joint, preceded by [x,y,z,w,qx,qy,qz] for a floating base. */
   readonly position: Float64Array;
@@ -187,9 +219,55 @@ function sphericalState(link: MultibodyLink, axis: number[], q: number[]) {
   };
 }
 
+function compileLoops(
+  input: readonly MultibodyLoop[],
+  ids: ReadonlyMap<string, number>
+): MultibodyClosure[] {
+  if (!Array.isArray(input)) throw new TypeError('expected an array of loops');
+  const names = new Set<string>();
+  return Array.from(input as readonly MultibodyLoop[], (loop) => {
+    fields('loop', loop, [
+      'id',
+      'type',
+      'linkA',
+      'linkB',
+      'anchorA',
+      'anchorB',
+      'length',
+      'stabilization',
+    ]);
+    if (typeof loop.id !== 'string' || !loop.id.trim() || names.has(loop.id))
+      throw new TypeError('expected a unique nonempty loop id');
+    names.add(loop.id);
+    if (loop.type !== 'point' && loop.type !== 'distance')
+      throw new TypeError('expected a point or distance loop');
+    const a = ids.get(loop.linkA),
+      b = loop.linkB === undefined ? -1 : ids.get(loop.linkB);
+    if (a === undefined || b === undefined || a === b)
+      throw new RangeError('expected distinct existing loop endpoints');
+    if (loop.type === 'point' && loop.length !== undefined)
+      throw new TypeError('point loops have no length');
+    return {
+      id: loop.id,
+      type: loop.type,
+      a,
+      b,
+      anchorA: optionalVector('anchorA', loop.anchorA),
+      anchorB: optionalVector('anchorB', loop.anchorB),
+      length: loop.type === 'point' ? 0 : scalar('length', loop.length),
+      stabilization:
+        loop.stabilization === undefined
+          ? 0.25
+          : scalar('stabilization', loop.stabilization, 'unitInterval'),
+      impulse: new Float64Array(3),
+      force: new Float64Array(3),
+    };
+  });
+}
+
 /** Compile a parent-before-child tree and copy all inputs. */
 export function createMultibody(descriptor: MultibodyDescriptor): Multibody {
-  fields('multibody', descriptor, ['links', 'gravity', 'floatingBase']);
+  fields('multibody', descriptor, ['links', 'gravity', 'floatingBase', 'loops']);
   const root = descriptor.floatingBase;
   if (!Array.isArray(descriptor.links) || (!descriptor.links.length && root === undefined))
     throw new TypeError('expected a links array and at least one body');
@@ -332,8 +410,10 @@ export function createMultibody(descriptor: MultibodyDescriptor): Multibody {
       drive: link.drive === undefined ? undefined : driveParameters(link.drive),
     });
   }
+  const loops = descriptor.loops === undefined ? [] : compileLoops(descriptor.loops, indices);
   return {
     links,
+    ...(loops.length > 0 && { loops }),
     gravity: gravity(descriptor.gravity),
     position: Float64Array.from(position),
     velocity: Float64Array.from(velocity),

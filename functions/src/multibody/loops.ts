@@ -1,0 +1,150 @@
+/** Bilateral point and fixed-length constraints on a reduced-coordinate tree. */
+import { quaternionRotate, svd } from '@danielsimonjr/mathts-functions';
+import { AXES, add, cross, dot, length, scale, sub, type Vec } from '../collision/vector';
+import { finite, scalar } from '../continuum/common';
+import { columns, forwardKinematics, type MultibodyFrame } from './dynamics';
+import type { Multibody, MultibodyClosure } from './model';
+
+const zero = [0, 0, 0];
+
+function endpoint(m: Multibody, frames: MultibodyFrame[], index: number, offset: number[]) {
+  if (index < 0) return { point: offset.slice(), velocity: zero, acceleration: zero, jac: [] };
+  const frame = frames[index]!;
+  const arm = quaternionRotate(frame.rotation, offset);
+  const point = add(frame.position, arm);
+  const swing = cross(frame.angularVelocity, arm);
+  return {
+    point,
+    velocity: add(frame.linearVelocity, swing),
+    acceleration: add(
+      frame.linearAcceleration,
+      add(cross(frame.angularAcceleration, arm), cross(frame.angularVelocity, swing))
+    ),
+    jac: columns(m, frames, index, point),
+  };
+}
+
+/** Signed error, velocity Jacobian and acceleration bias for each independent direction. */
+export function loopGeometry(m: Multibody, frames: MultibodyFrame[], loop: MultibodyClosure) {
+  const a = endpoint(m, frames, loop.a, loop.anchorA),
+    b = endpoint(m, frames, loop.b, loop.anchorB);
+  const separation = sub(b.point, a.point),
+    relative = sub(b.velocity, a.velocity);
+  const distance = length(separation);
+  if (loop.type === 'distance' && !(distance > 0))
+    throw new RangeError('coincident distance anchors on loop ' + loop.id);
+  const directions: readonly Vec[] =
+    loop.type === 'point' ? AXES : [scale(separation, 1 / distance)];
+  const rows = directions.map((direction) => {
+    const jac = new Array<number>(m.velocity.length).fill(0);
+    for (const c of a.jac) jac[c.dof]! -= dot(direction, c.linear);
+    for (const c of b.jac) jac[c.dof]! += dot(direction, c.linear);
+    const speed = dot(direction, relative);
+    const error = dot(direction, separation) - loop.length;
+    // The radial acceleration of a distance includes the curvature of its
+    // moving normal. The frame accelerations already include centripetal bias.
+    const tangent = sub(relative, scale(direction, speed));
+    const bias =
+      dot(direction, sub(b.acceleration, a.acceleration)) +
+      (loop.type === 'distance' ? dot(tangent, tangent) / distance : 0);
+    if (![error, speed, bias, ...jac].every(Number.isFinite))
+      throw new RangeError('nonfinite loop geometry');
+    return { loop, direction, jac, error, speed, bias };
+  });
+  return { pointA: a.point, pointB: b.point, rows };
+}
+
+export interface MultibodyLoopState {
+  readonly pointA: number[];
+  readonly pointB: number[];
+  /** Signed extension in metres for a distance, separation norm for a point. */
+  readonly error: number;
+  /** Extension rate, or norm of the point velocity difference, in m/s. */
+  readonly speed: number;
+  /** Total world-space impulse on endpoint B over the last step, N s. */
+  readonly impulse: number[];
+  /** Mean world-space force on endpoint B over the last step, N. */
+  readonly force: number[];
+}
+
+export function multibodyLoopState(m: Multibody, id: string): MultibodyLoopState {
+  const loop = m.loops?.find((c) => c.id === id);
+  if (!loop) throw new RangeError('unknown multibody loop ' + id);
+  const { pointA, pointB, rows } = loopGeometry(m, forwardKinematics(m), loop);
+  const result = (key: 'error' | 'speed') =>
+    loop.type === 'point' ? Math.hypot(...rows.map((r) => r[key])) : rows[0]![key];
+  return {
+    pointA,
+    pointB,
+    error: result('error'),
+    speed: result('speed'),
+    impulse: Array.from(loop.impulse),
+    force: Array.from(loop.force),
+  };
+}
+
+/** A point closure on a planar mechanism has a structurally zero Z row.
+ * Redundant constraints and toggle positions also lose rank. Resolve the
+ * attainable components and choose the minimum-norm reaction for the rest. */
+export function pseudoSolve(matrix: number[][]) {
+  const { U, S, V } = svd(matrix) as { U: number[][]; S: number[]; V: number[][] };
+  const threshold = Math.max(1e-24, Math.max(...S) * 1e-12);
+  return (rhs: number[]) => {
+    const y = S.map((s, i) =>
+      s > threshold ? rhs.reduce((sum, x, j) => sum + U[j]![i]! * x, 0) / s : 0
+    );
+    return V.map((row) => row.reduce((sum, x, i) => sum + x * y[i]!, 0));
+  };
+}
+
+export function loopProjection(
+  m: Multibody,
+  frames: MultibodyFrame[],
+  inverse: (j: number[]) => number[]
+) {
+  if (!m.loops?.length) return;
+  const rows = m.loops.flatMap((loop) => loopGeometry(m, frames, loop).rows);
+  const columns = rows.map((r) => inverse(r.jac));
+  const product = (a: number[], b: ArrayLike<number>) =>
+    a.reduce((sum, x, k) => sum + x * b[k]!, 0);
+  const matrix = rows.map((r) => columns.map((c) => product(r.jac, c)));
+  const solve = pseudoSolve(matrix);
+  const correct = (values: ArrayLike<number>, target: number[]) => {
+    const impulse = solve(rows.map((r, i) => target[i]! - product(r.jac, values)));
+    const value = Float64Array.from(values);
+    for (const [i, c] of columns.entries())
+      for (let j = 0; j < c.length; j++) value[j]! += impulse[i]! * c[j]!;
+    return { value: finite(value), impulse };
+  };
+  const homogeneous = rows.map(() => 0);
+  return {
+    // H^-1 minus H^-1 J^T (J H^-1 J^T)^+ J H^-1.
+    mobility(raw: number[]) {
+      const projected = correct(raw, homogeneous).value;
+      // A fully constrained direction must have zero effective mobility.
+      // Remove cancellation noise before the contact solver inverts it.
+      const tolerance = 1e-12 * Math.max(0, ...raw.map(Math.abs));
+      if (projected.every((x) => Math.abs(x) <= tolerance)) projected.fill(0);
+      return Array.from(projected);
+    },
+    acceleration: (raw: number[]) =>
+      correct(
+        raw,
+        rows.map((r) => -r.bias)
+      ).value,
+    velocity: (raw: Float64Array, h: number) =>
+      correct(
+        raw,
+        rows.map((r) => (-r.loop.stabilization * r.error) / h)
+      ),
+    record(impulse: number[]) {
+      for (const [i, { loop, direction }] of rows.entries())
+        for (let k = 0; k < 3; k++)
+          loop.impulse[k] = scalar(
+            'loop impulse',
+            loop.impulse[k]! + direction[k]! * impulse[i]!,
+            'finite'
+          );
+    },
+  };
+}

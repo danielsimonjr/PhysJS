@@ -18,6 +18,7 @@ import { checkedRotation, type Multibody } from './model';
 import { advanceOrientation, projectOrientation, sphericalError, swingTwist } from './spherical';
 import { cross, dot, unit } from '../collision/vector';
 import { tangents } from '../dynamics/solver';
+import { loopProjection, pseudoSolve } from './loops';
 
 interface Row {
   dof: number;
@@ -98,7 +99,8 @@ function constraints(m: Multibody, h: number) {
 export function solveBox(
   rows: Pick<Row, 'lower' | 'upper'>[],
   matrix: number[][],
-  rhs: number[]
+  rhs: number[],
+  allowRedundant = false
 ): number[] {
   const x = rows.map(() => 0);
   const active = rows.map((r) => r.lower === 0 || r.upper === 0);
@@ -109,7 +111,10 @@ export function solveBox(
       const b = free.map((i) =>
         matrix[i]!.reduce((r, m, j) => (active[j] ? r - m * x[j]! : r), rhs[i]!)
       );
-      const y = choSolve(choFactor(a), b);
+      // Closing the tree can make two independently assembled stops
+      // linearly dependent. A tiny positive Cholesky pivot cannot reliably
+      // distinguish duplicate stops from independent ones.
+      const y = allowRedundant ? pseudoSolve(a)(b) : choSolve(choFactor(a), b);
       let fraction = 1;
       let blocker = -1;
       let limit = 0;
@@ -158,6 +163,8 @@ export function prepareMotion(m: Multibody, h: number, effort: number[], frames:
   const bias = subtreeEfforts(m, frames);
   const factor = effort.length ? choFactor(assembleMass(m, frames)) : undefined;
   const response = (impulse: number[]) => (factor ? choSolve(factor, impulse) : []);
+  const closure = loopProjection(m, frames, response);
+  const mobility = (raw: number[]) => closure?.mobility(raw) ?? raw;
   const acceleration = response(effort.map((f, i) => f - bias[i]!));
   const free = m.velocity.map((u, i) => u + h * acceleration[i]!);
   const { rows, cones } = constraints(m, h);
@@ -172,7 +179,7 @@ export function prepareMotion(m: Multibody, h: number, effort: number[], frames:
   };
   // The two bounds of a stop share the same response column.
   const columns = new Map<number | number[], number[]>();
-  const responses = rows.map((row) => {
+  const rawResponses = rows.map((row) => {
     const key = row.direction ?? row.dof;
     let column = columns.get(key);
     if (!column) {
@@ -183,6 +190,7 @@ export function prepareMotion(m: Multibody, h: number, effort: number[], frames:
     }
     return column;
   });
+  const responses = closure ? rawResponses.map(mobility) : rawResponses;
   const matrix = rows.map((r, i) =>
     responses.map((column, j) => measure(r, column) + (i === j ? r.compliance : 0))
   );
@@ -208,13 +216,14 @@ export function prepareMotion(m: Multibody, h: number, effort: number[], frames:
     const tolerance = 1e-12 * Math.max(1, ...jac.map(Math.abs));
     return remaining.some((x) => Math.abs(x) > tolerance) ? Infinity : bound;
   };
-  const project = (velocity: Float64Array) => {
+  const project = (input: Float64Array) => {
+    const velocity = closure?.velocity(input, h).value ?? input;
     if (!rows.length) return { velocity, impulse: [] };
     const rhs = rows.map((r) => r.target - measure(r, velocity));
     const bounds = cones.length ? rows.map(({ lower, upper }) => ({ lower, upper })) : rows;
     const system = cones.length ? matrix.map((row) => row.slice()) : matrix;
     const solve = () => {
-      const impulse = solveBox(bounds, system, rhs);
+      const impulse = solveBox(bounds, system, rhs, !!closure);
       const constrained = velocity.slice();
       for (const [i, column] of responses.entries()) {
         for (let k = 0; k < velocity.length; k++) constrained[k]! += column[k]! * impulse[i]!;
@@ -281,14 +290,51 @@ export function prepareMotion(m: Multibody, h: number, effort: number[], frames:
     }
     throw new RangeError('spherical stop solve did not converge');
   };
+  // Closure can transmit a hard stop to another coordinate. If increasing
+  // the contact load leaves all velocities unchanged while every unilateral
+  // stop reaction grows in its allowed direction, the same solution extends
+  // to every larger load. Decreasing a stop's load can release it instead.
+  const stopped = (a: ReturnType<typeof project>, b: ReturnType<typeof project>) => {
+    if (!closure || !a.velocity.every((v, i) => Math.abs(v - b.velocity[i]!) <= 1e-11))
+      return false;
+    return (
+      rows.every((r, i) => {
+        const change = b.impulse[i]! - a.impulse[i]!;
+        if (r.compliance) return Math.abs(change) < 1e-10;
+        if (r.lower === 0) return change >= -1e-10;
+        if (r.upper === 0) return change <= 1e-10;
+        return true;
+      }) &&
+      cones.every(({ first }) =>
+        [first, first + 1].every((i) => Math.abs(b.impulse[i]!) >= Math.abs(a.impulse[i]!) - 1e-10)
+      )
+    );
+  };
   const commit = ({ velocity, impulse }: ReturnType<typeof project>) => {
     for (const [i, row] of rows.entries()) {
       accumulate(row, row.compliance > 0 ? m.motorEffort : m.limitImpulse, impulse[i]!);
     }
+    if (closure) {
+      // Include actuator and world-contact contributions in the recorded
+      // reaction. The mobility projection in the solve did not retain them.
+      const raw = free.slice();
+      for (const [i, c] of rawResponses.entries())
+        for (let k = 0; k < c.length; k++) raw[k]! += c[k]! * impulse[i]!;
+      closure.record(closure.velocity(raw, h).impulse);
+    }
     m.velocity.set(finite(velocity));
     moveCoordinates(m, frames, velocity, h);
   };
-  return { free, response, project, commit, maxSpeed, constrained: rows.length > 0 };
+  return {
+    free,
+    response,
+    mobility,
+    project,
+    commit,
+    maxSpeed,
+    stopped,
+    constrained: rows.length > 0,
+  };
 }
 
 /** Advance a configuration along a tangent vector, exponentiating angular increments. */
@@ -346,6 +392,13 @@ export function stepMultibody(
 export function trialState(m: Multibody): Multibody {
   return {
     ...m,
+    ...(m.loops && {
+      loops: m.loops.map((loop) => ({
+        ...loop,
+        impulse: new Float64Array(3),
+        force: new Float64Array(3),
+      })),
+    }),
     position: m.position.slice(),
     velocity: m.velocity.slice(),
     motorEffort: new Float64Array(m.velocity.length),
@@ -357,6 +410,13 @@ export function commitStep(m: Multibody, trial: Multibody, dt: number) {
   const time = scalar('time', m.time + dt, 'finite');
   const motor = finite(trial.motorEffort.map((x) => x / dt));
   finite(trial.limitImpulse);
+  if (m.loops && trial.loops) {
+    for (const loop of trial.loops) loop.force.set(finite(loop.impulse.map((x) => x / dt)));
+    for (const [i, loop] of m.loops.entries()) {
+      loop.impulse.set(trial.loops[i]!.impulse);
+      loop.force.set(trial.loops[i]!.force);
+    }
+  }
   m.motorEffort.set(motor);
   m.limitImpulse.set(trial.limitImpulse);
   m.position.set(trial.position);

@@ -11,6 +11,7 @@ import type { NumericInput } from '@danielsimonjr/physjs-core';
 import { AXES, add, cross, dot, scale, sub } from '../collision/vector';
 import { finite, vector, scalar } from '../continuum/common';
 import { readValue } from '../world/validate';
+import { loopProjection } from './loops';
 import { checkedRotation, type Multibody, type MultibodyNode } from './model';
 
 /** World-space motion of the principal frame at a link's centre of mass. */
@@ -288,20 +289,16 @@ export function multibodyGeneralizedForce(
   return finite(result);
 }
 
-/** Unconstrained acceleration, excluding servo efforts and stop impulses. */
+/** Acceleration with loop reactions, excluding servo efforts and stop impulses. */
 export function forwardDynamics(m: Multibody, efforts: NumericInput): Float64Array {
   const rhs = jointValues(m, 'efforts', efforts);
   const frames = forwardKinematics(m);
   const bias = subtreeEfforts(m, frames);
   if (!rhs.length) return bias;
-  return finite(
-    Float64Array.from(
-      choSolve(
-        choFactor(assembleMass(m, frames)),
-        rhs.map((t, i) => t - bias[i]!)
-      )
-    )
-  );
+  const factor = choFactor(assembleMass(m, frames));
+  const inverse = (j: number[]) => choSolve(factor, j);
+  const raw = inverse(rhs.map((t, i) => t - bias[i]!));
+  return loopProjection(m, frames, inverse)?.acceleration(raw) ?? finite(Float64Array.from(raw));
 }
 
 /** Apply a world-space impulse at a point and an optional angular impulse. */
@@ -314,7 +311,11 @@ export function applyMultibodyImpulse(
 ): void {
   const rhs = multibodyGeneralizedForce(m, id, impulse, point, angularImpulse);
   if (!rhs.length) return;
-  const delta = choSolve(choFactor(multibodyMassMatrix(m)), Array.from(rhs));
+  const frames = forwardKinematics(m);
+  const factor = choFactor(assembleMass(m, frames));
+  const inverse = (j: number[]) => choSolve(factor, j);
+  const raw = inverse(Array.from(rhs));
+  const delta = loopProjection(m, frames, inverse)?.mobility(raw) ?? raw;
   m.velocity.set(finite(m.velocity.map((v, i) => v + delta[i]!)));
 }
 

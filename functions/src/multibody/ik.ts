@@ -11,6 +11,7 @@ import { checkedRotation, type Multibody } from './model';
 import { forwardKinematics, columns } from './dynamics';
 import { moveCoordinates, solveBox } from './step';
 import { projectOrientation } from './spherical';
+import { loopGeometry } from './loops';
 
 export interface MultibodyTarget {
   readonly id: string;
@@ -146,6 +147,18 @@ export function inverseKinematics(
           goal.rotationWeight,
           jac.map((c) => ({ dof: c.dof, direction: tangent(c.angular) }))
         );
+      }
+    }
+    for (const loop of state.loops ?? []) {
+      const { rows } = loopGeometry(state, frames, loop);
+      positionError = Math.max(positionError, Math.hypot(...rows.map((r) => r.error)));
+      for (const { error, jac } of rows) {
+        cost += error * error;
+        if (!linearize) continue;
+        for (const [i, a] of jac.entries()) {
+          rhs[i]! -= a * error;
+          for (const [j, b] of jac.entries()) matrix[i]![j]! += a * b;
+        }
       }
     }
     return {

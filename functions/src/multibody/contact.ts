@@ -121,7 +121,8 @@ function row(
       for (const c of columns(m, frames, index, Array.from(point)))
         J[c.dof]! += dot(axis, couple ? c.angular : c.linear);
   }
-  const response = motion.response(J);
+  const raw = motion.response(J);
+  const response = motion.mobility(raw);
   const jointSpeed = (v: ArrayLike<number>) => J.reduce((s, j, k) => s + j * v[k]!, 0);
   const rigidInverse = rigid?.inverse ?? 0;
   const inverse = scalar('contact inverse mass', jointSpeed(response) + rigidInverse, 'finite');
@@ -140,11 +141,12 @@ function row(
       return rigidInverse > 0 ? Infinity : (rigid?.speed() ?? 0) + motion.maxSpeed(J);
     },
     impulse: 0,
+    stopSpeed: Infinity,
     speed: (v: Float64Array) => jointSpeed(v) + (rigid?.speed() ?? 0),
-    shifted: (amount: number) => motion.free.map((v, i) => v + amount * response[i]!),
+    shifted: (amount: number) => motion.free.map((v, i) => v + amount * raw[i]!),
     apply(amount: number) {
       this.impulse += amount;
-      for (let k = 0; k < J.length; k++) motion.free[k]! += amount * response[k]!;
+      for (let k = 0; k < J.length; k++) motion.free[k]! += amount * raw[k]!;
       rigid?.apply(amount);
     },
   };
@@ -166,6 +168,10 @@ function normalChange(
   minimum = 0
 ) {
   if (r.inverse <= 1e-15) return 0;
+  if (target >= r.stopSpeed) {
+    target = r.stopSpeed;
+    capped = true;
+  }
   const current = r.speed(velocity) + compliance * r.impulse - target;
   if ((r.impulse <= minimum && current >= 0) || Math.abs(current) < 1e-12) return 0;
   const lower = minimum - r.impulse;
@@ -177,6 +183,7 @@ function normalChange(
     // The ordinary body's response and the normal compliance always
     // contribute to the slope, even if every joint is stopped.
     hi = current < 0 ? -current / (r.rigidInverse + compliance) : 0;
+  let previous: ReturnType<Motion['project']> | undefined;
   for (let i = 0; i < 64; i++) {
     const projected = motion.project(r.shifted(change));
     const value =
@@ -184,6 +191,23 @@ function normalChange(
       change * r.rigidInverse +
       compliance * (r.impulse + change) -
       target;
+    if (
+      value < -1e-10 &&
+      !Number.isFinite(r.stopSpeed) &&
+      !compliance &&
+      r.rigidInverse === 0 &&
+      previous &&
+      change > a &&
+      change > 0 &&
+      motion.stopped(previous, projected)
+    ) {
+      const reachable = r.speed(projected.velocity);
+      if (reachable < target - 1e-10) {
+        r.stopSpeed = reachable;
+        return normalChange(r, velocity, motion, reachable, 0, true, minimum);
+      }
+    }
+    previous = projected;
     if (value >= 0 && change === lower) return change;
     // At a hard limit there can be an interval of valid impulses. Seek its
     // first point, avoiding opposing and arbitrarily large stop reactions.

@@ -6,6 +6,8 @@ export {
   type Multibody,
   type MultibodyBase,
   type MultibodyLink,
+  type MultibodyLoop,
+  type MultibodyClosure,
   type MultibodyDescriptor,
   type MultibodyDrive,
   type MultibodyNode,
@@ -41,3 +43,4 @@ export {
   type MultibodySceneOptions,
 } from './scene';
 export type { MultibodyContact } from './contact';
+export { multibodyLoopState, type MultibodyLoopState } from './loops';

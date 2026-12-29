@@ -4,6 +4,7 @@ import type {
   BodyHandle,
   BodySolverOptions,
   ChainHandle,
+  VoxelGridHandle,
   ColliderDescriptor,
   JointDescriptor,
   JointHandle,
@@ -20,6 +21,7 @@ import { createTrackedVehicle, type TrackedVehicle, type TrackedVehicleOptions }
 import { createVehicle, type Vehicle, type VehicleOptions } from './vehicle';
 import { setBodySolverOptions } from './world/body-solver';
 import { addBody, removeBody, getMass } from './world/bodies';
+import { addVoxelGrid, combineVoxelStates, type VoxelOptions } from './world/voxels';
 import { addChain, type AttachedChainOptions } from './world/chains';
 import { addColliders } from './world/colliders';
 import { createWorld } from './world/create-world';
@@ -35,6 +37,15 @@ export interface ScenarioChain extends AttachedChainOptions {
   readonly vertices: readonly NumericInput[];
 }
 
+/** A sparse editable grid in asset-local coordinates. */
+export interface ScenarioVoxelGrid extends VoxelOptions {
+  readonly id: string;
+  readonly cells: readonly NumericInput[];
+  readonly voxelSize: NumericInput;
+  /** Adjacent grids on the same instance. Coupling is bidirectional. */
+  readonly neighbors?: readonly string[];
+}
+
 export interface ScenarioAsset {
   readonly id: string;
   readonly body: BodyDescriptor;
@@ -44,6 +55,7 @@ export interface ScenarioAsset {
   readonly colliders?: readonly ColliderDescriptor[];
   /** Chain IDs are local to this asset. Every instance owns separate segments. */
   readonly chains?: readonly ScenarioChain[];
+  readonly voxelGrids?: readonly ScenarioVoxelGrid[];
 }
 
 export interface ScenarioInstance extends Pick<
@@ -99,6 +111,7 @@ export interface LoadedScenario {
   readonly bodies: ReadonlyMap<string, BodyHandle>;
   /** Instance ID to local chain ID to live handle. Only populated groups appear. */
   readonly chains: ReadonlyMap<string, ReadonlyMap<string, ChainHandle>>;
+  readonly voxelGrids: ReadonlyMap<string, ReadonlyMap<string, VoxelGridHandle>>;
   readonly joints: ReadonlyMap<string, JointHandle>;
   readonly controllers: ReadonlyMap<string, LoadedController>;
   /** Advance these together with stepSoftBodies on the same world. */
@@ -117,7 +130,15 @@ const rootKeys = new Set([
 ]);
 const wheeledKeys = new Set(['id', 'type', 'chassis', 'options']);
 const trackedKeys = new Set([...wheeledKeys, 'soil']);
-const assetKeys = new Set(['id', 'body', 'colliders', 'chains', 'axisLocks', 'solver']);
+const assetKeys = new Set([
+  'id',
+  'body',
+  'colliders',
+  'chains',
+  'voxelGrids',
+  'axisLocks',
+  'solver',
+]);
 const instanceKeys = new Set([
   'id',
   'asset',
@@ -162,6 +183,21 @@ export function getScenarioChain(scene: LoadedScenario, instance: string, id: st
   return handle;
 }
 
+/** Resolve a named grid after cell, neighbor or material edits. */
+export function getScenarioVoxelGrid(
+  scene: LoadedScenario,
+  instance: string,
+  id: string
+): VoxelGridHandle {
+  const body = resolve(scene.bodies, instance, 'instance');
+  const handle = scene.voxelGrids.get(instance)?.get(id);
+  if (handle === undefined)
+    throw new RangeError(`unknown voxel grid "${id}" on instance "${instance}"`);
+  if (scene.world.colliders.voxels?.byHandle.get(handle)?.body !== body)
+    throw new RangeError(`stale voxel grid "${id}" on instance "${instance}"`);
+  return handle;
+}
+
 function instantiate(
   world: World,
   asset: ScenarioAsset,
@@ -173,6 +209,23 @@ function instantiate(
   if (asset.solver !== undefined) setBodySolverOptions(world, body, asset.solver);
   if (solver !== undefined) setBodySolverOptions(world, body, solver);
   addColliders(world, body, asset.colliders ?? []);
+  const voxelGrids = new Map<string, VoxelGridHandle>();
+  if (asset.voxelGrids !== undefined) {
+    const grids = rows('voxel grids', asset.voxelGrids);
+    for (const { id, cells, voxelSize, neighbors = [], ...settings } of grids.values()) {
+      if (!Array.isArray(neighbors) || new Set(neighbors).size !== neighbors.length)
+        throw new TypeError('expected distinct voxel grid neighbors');
+      if (!Array.isArray(cells)) throw new TypeError('expected voxel coordinate rows');
+      voxelGrids.set(id, addVoxelGrid(world, body, cells, voxelSize, settings));
+    }
+    for (const { id, neighbors = [] } of grids.values())
+      for (const other of neighbors)
+        combineVoxelStates(
+          world,
+          voxelGrids.get(id)!,
+          resolve(voxelGrids, other, 'voxel neighbor')
+        );
+  }
   if (asset.body.type === 'dynamic' && !Number.isFinite(getMass(world, body)))
     throw new TypeError('dynamic asset requires mass or mass-bearing colliders');
   const chains = new Map<string, ChainHandle>();
@@ -180,7 +233,7 @@ function instantiate(
     for (const { id, vertices, ...options } of rows('chains', asset.chains).values())
       chains.set(id, addChain(world, body, vertices, options));
   }
-  return { body, chains };
+  return { body, chains, voxelGrids };
 }
 
 /** Validate and instantiate the entire document in a fresh world. */
@@ -200,9 +253,12 @@ function build(scenario: Scenario): LoadedScenario {
     requireRecord('asset body', asset.body);
     if (asset.colliders !== undefined && !Array.isArray(asset.colliders))
       throw new TypeError('colliders must be an array');
+    if (asset.voxelGrids !== undefined && !Array.isArray(asset.voxelGrids))
+      throw new TypeError('voxelGrids must be an array');
     if (
       asset.body.type === 'dynamic' &&
       !asset.colliders?.some((c) => c.contributesMass !== false) &&
+      !asset.voxelGrids?.some((g) => g.contributesMass !== false && g.cells?.length) &&
       asset.body.mass === undefined
     )
       throw new TypeError('dynamic asset requires mass or colliders');
@@ -210,11 +266,13 @@ function build(scenario: Scenario): LoadedScenario {
   }
   const bodies = new Map<string, BodyHandle>();
   const chains = new Map<string, ReadonlyMap<string, ChainHandle>>();
+  const voxelGrids = new Map<string, ReadonlyMap<string, VoxelGridHandle>>();
   for (const instance of rows('instances', scenario.instances).values()) {
     rejectUnknownKeys('instance', instance, instanceKeys);
     const { id, asset, ...overrides } = instance;
     const attached = instantiate(world, resolve(assets, asset, 'asset'), overrides);
     bodies.set(id, attached.body);
+    if (attached.voxelGrids.size) voxelGrids.set(id, attached.voxelGrids);
     if (attached.chains.size) chains.set(id, attached.chains);
   }
   const joints = new Map<string, JointHandle>();
@@ -248,7 +306,7 @@ function build(scenario: Scenario): LoadedScenario {
   const softBodies = new Map<string, SoftBody>();
   for (const spec of rows('soft bodies', scenario.softBodies ?? []).values())
     softBodies.set(spec.id, instantiateSoftBody(world, spec, bodies));
-  return { world, bodies, chains, joints, controllers, softBodies, scenario };
+  return { world, bodies, chains, voxelGrids, joints, controllers, softBodies, scenario };
 }
 
 function parseYaml(text: string): unknown {

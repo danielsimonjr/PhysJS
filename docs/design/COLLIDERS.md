@@ -184,7 +184,7 @@ The contact filter rejects a normal that points through a face patch covered by 
 
 Density defaults to 1. The mass and inertia of occupied boxes add exactly as for ordinary compound solids. A dynamic body's origin must remain the centre of mass and its axes must remain principal. A batch can change symmetric parts together to preserve that frame. A change that violates those conditions fails atomically. For arbitrary asymmetric edits with fixed dynamics, set `contributesMass: false` and specify the body's mass and inertia.
 
-Use `voxels(data, voxelSize, options)` to generate plain collider descriptors for `principalCompound` or an asset's `colliders` array in JSON or YAML. This exports the packed geometry. For live occupancy, shared-face filtering and further edits, attach a grid with `addVoxelGrid` after loading the scenario and save a checkpoint.
+Use `voxels(data, voxelSize, options)` to generate plain collider descriptors for `principalCompound` or an asset's `colliders` array in JSON or YAML. This exports the packed geometry. For live occupancy, shared-face filtering and further edits, use [named voxel grids](SCENARIOS.md#named-voxel-grids) or attach a grid with `addVoxelGrid` after loading the scenario and save a checkpoint.
 
 ### Rapier voxel measurements
 

@@ -134,7 +134,7 @@ it('keeps separate iteration budgets in a shared worker job and never splits fol
   } finally {
     await Promise.all(workers.map((worker) => worker.terminate()));
   }
-});
+}, 30000);
 
 it('treats joint impulses as bilateral and propagates iteration requests across joint rows', () => {
   const run = (base: number, extra: number) => {

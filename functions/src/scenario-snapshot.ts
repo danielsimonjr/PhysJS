@@ -2,6 +2,7 @@
 import {
   createScenario,
   getScenarioChain,
+  getScenarioVoxelGrid,
   type LoadedController,
   type LoadedScenario,
   type Scenario,
@@ -28,6 +29,7 @@ interface Checkpoint {
   controllers: Map<string, State>;
   /** Omitted for documents without named chains, as in original v1 checkpoints. */
   chains?: LoadedScenario['chains'];
+  voxelGrids?: LoadedScenario['voxelGrids'];
   softBodies?: ReturnType<typeof packSoftBodies>;
 }
 
@@ -140,6 +142,47 @@ function checkChains(scene: LoadedScenario, bindings: LoadedScenario['chains'] |
   if (groups !== scene.chains.size) throw new RangeError('checkpoint chain group mismatch');
 }
 
+function checkVoxelGrids(
+  scene: LoadedScenario,
+  bindings: LoadedScenario['voxelGrids'] | undefined
+) {
+  if (
+    (bindings !== undefined && !(bindings instanceof Map)) ||
+    (bindings?.size ?? 0) !== scene.voxelGrids.size
+  )
+    throw new RangeError('invalid voxel grid bindings');
+  const assets = new Map(scene.scenario.assets.map((a) => [a.id, a.voxelGrids]));
+  const { colliders } = scene.world,
+    grids = colliders.voxels?.byHandle;
+  let groupCount = 0;
+  for (const instance of scene.scenario.instances) {
+    const specs = assets.get(instance.asset);
+    if (!specs?.length) continue;
+    groupCount++;
+    const saved = bindings?.get(instance.id);
+    if (!(saved instanceof Map) || saved.size !== specs.length)
+      throw new RangeError('checkpoint voxel grid count mismatch');
+    for (const { id } of specs) {
+      const h = getScenarioVoxelGrid(scene, instance.id, id);
+      const record = grids!.get(h)!;
+      if (saved.get(id) !== h || new Set(record.handles).size !== record.handles.length)
+        throw new RangeError('checkpoint voxel grid mismatch');
+      for (const child of record.handles) {
+        const shape = colliders.byHandle.get(child);
+        if (shape?.voxel?.grid !== h || shape.body !== record.body)
+          throw new RangeError('invalid checkpoint voxel child');
+      }
+      for (const neighbor of record.neighbors) {
+        const other = grids!.get(neighbor);
+        if (other?.body !== record.body || !other.neighbors.includes(h))
+          throw new RangeError('invalid checkpoint voxel neighbor');
+      }
+    }
+  }
+  if (groupCount !== scene.voxelGrids.size)
+    throw new RangeError('checkpoint voxel binding mismatch');
+}
+
 function checkBindings(scene: LoadedScenario, chains: LoadedScenario['chains'] | undefined) {
   checkChains(scene, chains);
   for (const h of scene.bodies.values()) getBodyType(scene.world, h);
@@ -152,6 +195,7 @@ function checkBindings(scene: LoadedScenario, chains: LoadedScenario['chains'] |
  * The initial document and named body and chain bindings must remain intact. */
 export function snapshotScenario(scene: LoadedScenario): ArrayBuffer {
   checkBindings(scene, scene.chains);
+  checkVoxelGrids(scene, scene.voxelGrids);
   const specs = scene.scenario.softBodies ?? [];
   if (scene.softBodies.size !== specs.length || specs.some((s) => !scene.softBodies.has(s.id)))
     throw new RangeError('checkpoint soft bindings changed');
@@ -164,6 +208,7 @@ export function snapshotScenario(scene: LoadedScenario): ArrayBuffer {
     world: new Uint8Array(snapshot(scene.world)),
     controllers,
     ...(scene.chains.size && { chains: scene.chains }),
+    ...(scene.voxelGrids.size && { voxelGrids: scene.voxelGrids }),
     ...(scene.softBodies.size && { softBodies: packSoftBodies(scene.world, scene.softBodies) }),
   } satisfies Checkpoint);
 }
@@ -181,6 +226,7 @@ export function restoreScenario(data: ArrayBuffer | Uint8Array): LoadedScenario 
   const scene = createScenario(saved.scenario);
   restore(scene.world, saved.world);
   checkBindings(scene, saved.chains);
+  checkVoxelGrids(scene, saved.voxelGrids);
   unpackSoftBodies(scene.world, scene.softBodies, saved.softBodies);
   if (saved.controllers.size !== scene.controllers.size)
     throw new RangeError('checkpoint controller count mismatch');

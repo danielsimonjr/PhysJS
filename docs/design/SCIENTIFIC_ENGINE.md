@@ -45,6 +45,23 @@ channel.onmessage = ({ data }) => {
 
 Begin a new stream on topology change or rewind. Signalling, authentication, correction of divergent simulations and GPU physics are outside this protocol.
 
+### Native pose transfer check
+
+An isolated Node 24.22.3 consumer installed the PhysJS and Core tarballs and ran a local pair of WebRTC connections with `@roamhq/wrtc` 0.10.0. The channel used unordered delivery, zero retransmissions and no external ICE servers. The sender waited for each message before injecting the next sequence number. Compare the complete buffer with a separately constructed little-endian header and the original Float32 bytes. The first five frames held three poses each. The final frame held 511.
+
+| Sequence sent | Message bytes | Receiver | WebGL2 bytes read back |
+| ---: | ---: | --- | ---: |
+| 0 | 112 | Accepted | 96 |
+| 2 | 112 | Accepted | 96 |
+| 1 | 112 | Late | — |
+| 2 | 112 | Duplicate | — |
+| 4294967299 | 112 | Accepted | 96 |
+| 9007199254740991 | 16368 | Accepted | 16352 |
+
+All six messages matched byte for byte. A 512-pose send exceeded the default budget. The receiver rejected five malformed buffers. Each accepted payload survived `uploadWebGL` followed by `getBufferSubData` unchanged on ANGLE 2.1.29183 with Mesa llvmpipe and `node-gles-webgl2` 0.5.2. Separate uploads used 1, 3, 511 and 1024 poses, a source view at a 16-byte offset, and a 32-byte guard at the end of the GPU buffer. All guards remained intact. Allocate the full destination size before submitting data. In this binding an undersized buffer stayed unchanged without reporting an error.
+
+This verifies local binary transport and software buffer transfers. Browser interoperability, hardware rendering, packet loss, NAT traversal and long-distance network behavior require separate validation. The native test libraries are external to the PhysJS workspace.
+
 ## Acceptance and follow-up
 
 - Run the build, type checks, tests, lint and formatting. The test command rebuilds the embedded kernel for comparison. Exercise both example files and invalid references.

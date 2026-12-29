@@ -43,7 +43,27 @@ World **+X is east, +Y is up and −Z is north**. The two conversion helpers acc
 
 A `GnssSample` includes the fix, simulation `time` and `velocityEnu` in m/s in the tangent frame at the fix. Velocity includes the rigid body's angular motion at the mount. The optional fourth argument to `readGnss` adds a position error in reference ENU metres. There is no satellite constellation or signal propagation model.
 
-`readMagnetometer` returns `time` and `magneticField` in instrument axes, in tesla. Supply a uniform field in world axes. The example uses a 45 µT downward and 20 µT northward field. The magnetic model does not infer the field from the GNSS fix.
+`readMagnetometer` returns `time` and `magneticField` in instrument axes, in tesla. Supply a uniform field in world axes. The example uses a 45 µT downward and 20 µT northward field.
+
+### Geographic magnetometers
+
+For a field that varies with position, provide the same reference used by GNSS and select a model. The [moving compass example](../../examples/geomagnetic.mjs) takes readings twice a second.
+
+```ts
+const model = { type: 'wmm2025', decimalYear: 2027.5 } as const;
+const field = geomagneticField(reference, model);
+const compass = readGeomagneticField(world, mount, { reference, model });
+const sensors = createSensorManager(world, [
+  { type: 'magnetometer', id: 'compass', mount, rateHz: 10, geomagnetic: { reference, model } },
+]);
+```
+
+`geomagneticField` accepts a WGS84 position or GNSS sample. It returns `north`, `east`, `down`, `horizontal` and `total` in tesla, `declination` east of north and `inclination` below the horizon in degrees. The mounted sensor uses the physical instrument origin. It resolves that position's local field through Earth-centered Earth-fixed axes into the reference tangent plane, then into the instrument. GNSS noise does not move the magnetometer. Clocked measurements support sensor noise, drift, lag, checkpoints and the existing ROS 2 magnetic field message.
+
+- `wmm2025` evaluates the degree-12 [World Magnetic Model](https://www.ncei.noaa.gov/products/world-magnetic-model) with secular variation. The specified decimal year stays fixed throughout acquisition. Valid years run from 2025.0 through 2030.0 and ellipsoid heights from −1,000 to 850,000 m. The model describes the Earth's main field. It excludes local interference, crustal anomalies and magnetic storms. Declination becomes unreliable near a magnetic pole.
+- `{ type: 'dipole' }` follows the location-dependent angular convention, 0.305 G equatorial intensity and 6,371 km radius of the [Chrono 10 filter](https://github.com/projectchrono/chrono/blob/10.0.0/src/chrono_sensor/filters/ChFilterIMUUpdate.cpp#L123-L169). PhysJS interprets the filter's three unrotated components as north, east and down. At locations where its bearing has no real solution, this model throws. Chrono's keyframe averaging, GPS approximation and rotation conventions can produce differences for moving sensors.
+
+[Regression tests](../../functions/tests/geomagnetic.test.ts) compare six single-position evaluations of the C++ filter equations with identity rotation and noise disabled. Maximum difference was below 5 × 10⁻¹⁴ G per component. The separate WMM2025 checks use all 100 points from the [NOAA NCEI and British Geological Survey archive](https://www.ncei.noaa.gov/sites/default/files/2024-12/WMM2025COF.zip). The coefficient rows are from `WMM.COF` and the fixture contains columns 1 through 11 of `WMM2025_TestValues.txt`. Maximum differences in one run were 0.00072 nT per component and 0.005° for the published, rounded angles. These are computational comparisons only.
 
 ## Clocked acquisition
 
@@ -84,7 +104,7 @@ Each stream has a unique `id`, a body `mount` and a positive `rateHz`. The manag
 | --- | --- | --- | --- |
 | `imu` | None | `accelerometerNoise`, `gyroscopeNoise` | m/s², rad/s in sensor axes |
 | `gnss` | `reference` | `positionNoise` | m in reference ENU axes |
-| `magnetometer` | `fieldWorld` | `noise` | T in sensor axes |
+| `magnetometer` | `fieldWorld` or `geomagnetic` | `noise` | T in sensor axes |
 | `lidar`, `radar` | `options` as in the corresponding scan | `rangeNoise` | m along each beam |
 | `depth` | `options` as in `captureDepth` | `depthNoise` | m along the optical axis |
 

@@ -1,11 +1,33 @@
 /** Joint records. Anchors and axes are given in world frame and stored per body. */
 
-import type { JointTypeName } from '../catalog/joints';
+import type { JointAxis, JointTypeName } from '../catalog/joints';
 import type { BodyHandle } from './body';
 import type { NumericInput } from './numeric';
 
 /** Opaque joint handle, unique within its world. */
 export type JointHandle = number & { readonly __physjsBrand: 'JointHandle' };
+
+/** A bounded speed command or implicit spring-damper for one coordinate. */
+export interface JointAxisMotor {
+  /** Metres or radians. Requires positive stiffness. */
+  readonly target?: number;
+  /** Metres per second or radians per second. Defaults to zero for a position drive. */
+  readonly speed?: number;
+  readonly stiffness?: number;
+  readonly damping?: number;
+  /** Physical force (N) or torque (N m) cap for this motor alone. */
+  readonly maxEffort: number;
+  /** Acceleration gains are scaled by the row effective mass. Defaults to force. */
+  readonly model?: 'force' | 'acceleration';
+}
+
+export interface JointAxisControl {
+  readonly motor?: JointAxisMotor;
+  /** Lower and upper coordinate stops, in metres or radians. */
+  readonly limits?: NumericInput;
+}
+
+export type JointAxisControls = Readonly<Partial<Record<JointAxis, JointAxisControl>>>;
 
 /** What `addJoint` takes. */
 export interface JointDescriptor {
@@ -21,7 +43,16 @@ export interface JointDescriptor {
   readonly anchorB?: NumericInput;
   /** Whether the two bodies still collide with each other. Defaults to false. */
   readonly collideConnected?: boolean;
-  /** World axis for hinge, slider, wheel, pogo (default +y) or spherical (default +z). */
+  /** Generic joint lock mask, the bitwise OR of JointAxesMask entries. Defaults to zero. */
+  readonly lockedAxes?: number;
+  /** Per-axis controls for generic joints or the angular axes of spherical joints. */
+  readonly axisControls?: JointAxisControls;
+  /** Track turns on this generic or spherical angular coordinate. The other
+   * angular coordinates measure swing. Only AngZ is available in 2D. */
+  readonly continuousAxis?: 'AngX' | 'AngY' | 'AngZ';
+  /** Optional perpendicular world Y direction of a spatial generic joint frame. */
+  readonly secondaryAxis?: NumericInput;
+  /** World axis for generic (X), hinge, slider, wheel, pogo (default +y) or spherical (default +z). */
   readonly axis?: NumericInput;
   /** Spin axis of a 3D wheel. Perpendicular to the suspension axis. */
   readonly axle?: NumericInput;
@@ -85,6 +116,8 @@ export interface JointDescriptor {
   readonly restLength?: number;
   /** Rope length in metres. Defaults to the initial anchor separation. */
   readonly maxLength?: number;
+  /** Track complete turns on a hinge or revolute joint. Defaults to false. */
+  readonly continuousAngle?: boolean;
   /** Lower and upper bounds, in metres for sliders and radians for hinges. */
   readonly limits?: NumericInput;
   /** Speed of B relative to A. Linear drives use m/s, rotary and wheel drives use rad/s. */
@@ -125,8 +158,16 @@ export interface JointRecord {
   readonly localAxisA: readonly [number, number, number];
   /** Joint axis in body B's frame (unit), or zeros. */
   readonly localAxisB: readonly [number, number, number];
+  /** Generic joint frame Y direction in body A. */
+  readonly localSecondaryA?: readonly number[];
+  readonly lockedAxes?: number;
+  readonly axisControls?: JointAxisControls;
   /** Relative rotation `conj(qA) qB` when the joint was added. */
   readonly reference: readonly [number, number, number, number];
+  /** Selected generic or spherical twist coordinate, if any. */
+  readonly continuousAxis?: 'AngX' | 'AngY' | 'AngZ';
+  /** Last completed step's continuous hinge angle or twist. */
+  readonly unwrappedAngle?: number;
   /** Whether the bodies collide with each other. */
   readonly collideConnected: boolean;
   /** Spring or wheel stiffness in N/m. */

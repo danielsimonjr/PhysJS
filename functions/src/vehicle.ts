@@ -8,7 +8,7 @@ import { bodyPose, colliderPose, directionToWorld, pointToWorld } from './collis
 import { add, cross, dot, neg, scale, sub, unit } from './collision/vector';
 import { raycast } from './collision/queries';
 import { COMBINERS } from './dynamics/solver';
-import { PendingLoads } from './dynamics/pending-loads';
+import { PendingLoads, requireEnabledChassis } from './dynamics/pending-loads';
 import { checkedTire, patchForces, type TireInput, type TireModel, type TireForces } from './tires';
 import { fields, scalar } from './continuum/common';
 import { velocityAtPoint } from './dynamics/actions';
@@ -430,6 +430,7 @@ export function applyVehicle(
   dt: number
 ): VehicleTelemetry {
   const { options: o, chassis } = vehicle;
+  requireEnabledChassis(world, chassis);
   const mass = chassisMass(world, chassis);
   scalar('dt', dt);
   fields('vehicle input', input, ['throttle', 'brake', 'steering', 'gear']);

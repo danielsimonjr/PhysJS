@@ -1,6 +1,12 @@
 import { lusolve } from '@danielsimonjr/mathts-functions';
 import { fields, finite, scalar } from './common';
-import type { SolidSolverOptions, SolidSolveResult } from './solid';
+import type {
+  SolidSolverOptions,
+  SolidSolveResult,
+  SparseSolidSolveResult,
+  SparseSolidSolverOptions,
+} from './solid';
+import { Triplets, solveTangent, sparseControls, type SparseSolveReport } from './sparse-solver';
 import type { Structure } from './structure';
 
 export class InvalidDeformation extends RangeError {}
@@ -16,11 +22,21 @@ interface IncrementLaw<History> {
     history: History
   ): {
     internal: Float64Array;
-    tangent: number[][];
+    /** A sparse law solves the reduced correction directly, adding the given inertia. */
+    tangent: number[][] | ((inertia: readonly number[], rhs: number[]) => number[]);
     /** For conservative laws, a second line search criterion based on total potential. */
     strainEnergy?: number;
     history: History;
   };
+}
+
+// Avoid passing large sparse residuals through the engine's argument stack.
+function residualNorm(values: number[]): number {
+  if (values.length <= 4096) return Math.hypot(...values);
+  let norm = 0;
+  for (let i = 0; i < values.length; i += 4096)
+    norm = Math.hypot(norm, ...values.slice(i, i + 4096));
+  return norm;
 }
 
 function count(name: string, value: number): number {
@@ -89,7 +105,7 @@ export function solveNonlinear<History>(
           : 0;
         return response.internal[i]! - applied[i]! + dynamic;
       });
-      const norm = scalar('residual norm', Math.hypot(...residual), 'nonNegative');
+      const norm = scalar('residual norm', residualNorm(residual), 'nonNegative');
       let potential = response.strainEnergy;
       if (potential !== undefined) {
         for (const [k, i] of free.entries()) {
@@ -104,15 +120,17 @@ export function solveNonlinear<History>(
     const tolerance = absoluteTolerance + relativeTolerance * state.norm;
     for (let iteration = 0; state.norm > tolerance; iteration++) {
       if (iteration === limit) throw new NewtonFailure('Solid Newton iteration limit exceeded');
-      const k = free.map((i, a) =>
-        free.map((j) => state.response.tangent[i]![j]! + (i === j ? inertia[a]! : 0))
-      );
-      let direction: number[][];
+      const { tangent } = state.response;
+      const rhs = state.residual.map((r) => -r);
+      let direction: number[];
       try {
-        direction = lusolve(
-          k,
-          state.residual.map((r) => -r)
-        ) as number[][];
+        if (typeof tangent === 'function') direction = tangent(inertia, rhs);
+        else {
+          const k = free.map((i, a) =>
+            free.map((j) => tangent[i]![j]! + (i === j ? inertia[a]! : 0))
+          );
+          direction = (lusolve(k, rhs) as number[][]).map((row) => row[0]!);
+        }
       } catch (cause) {
         if (!(cause instanceof Error) || cause.name !== 'NumericError') throw cause;
         throw new NewtonFailure(cause.message, { cause });
@@ -122,11 +140,11 @@ export function solveNonlinear<History>(
       const slope =
         state.potential === undefined
           ? 0
-          : state.residual.reduce((sum, r, k) => sum + r * direction[k]![0]!, 0);
+          : state.residual.reduce((sum, r, k) => sum + r * direction[k]!, 0);
       let accepted = false;
       for (let alpha = 1; alpha >= 2 ** -20; alpha *= 0.5) {
         const trial = u.slice();
-        for (const [a, i] of free.entries()) trial[i]! += alpha * direction[a]![0]!;
+        for (const [a, i] of free.entries()) trial[i]! += alpha * direction[a]!;
         try {
           const candidate = evaluate(trial);
           const descent =
@@ -171,4 +189,60 @@ export function solveNonlinear<History>(
   s.reaction.set(reaction);
   if (dt !== undefined) s.time += dt;
   return { report, history };
+}
+
+interface SparseIncrementLaw<History> extends Omit<IncrementLaw<History>, 'evaluate'> {
+  evaluate(
+    u: Float64Array,
+    history: History,
+    add: (row: number, column: number, value: number) => void
+  ): Omit<ReturnType<IncrementLaw<History>['evaluate']>, 'tangent'>;
+}
+
+/** Assemble only free rows and columns while preserving full internal forces
+ * for reaction recovery. The material owns its trial history in either path. */
+export function solveSparseNonlinear<History>(
+  s: Omit<Structure, 'type' | 'stiffness' | 'elements' | 'rest'>,
+  law: SparseIncrementLaw<History>,
+  options: SparseSolidSolverOptions,
+  dt?: number
+): { report: SparseSolidSolveResult; history: History } {
+  fields('sparse solver', options, [
+    'steps',
+    'maxIterations',
+    'relativeTolerance',
+    'absoluteTolerance',
+    'linear',
+  ]);
+  const { linear = {}, ...newton } = options;
+  const controls = sparseControls(linear, s.free.length);
+  const index = new Int32Array(s.displacement.length).fill(-1);
+  for (const [k, i] of s.free.entries()) index[i] = k;
+  const reports: SparseSolveReport[] = [];
+  const { report, history } = solveNonlinear(
+    s,
+    {
+      ...law,
+      evaluate(u, prior) {
+        const entries = new Triplets(s.free.length);
+        const response = law.evaluate(u, prior, (row, col, value) => {
+          const i = index[row]!,
+            j = index[col]!;
+          if (i >= 0 && j >= 0) entries.add(i, j, value);
+        });
+        return {
+          ...response,
+          tangent(inertia, rhs) {
+            for (const [i, v] of inertia.entries()) entries.add(i, i, v);
+            const result = solveTangent(entries.finish(), rhs, controls);
+            reports.push(result.report);
+            return result.x;
+          },
+        };
+      },
+    },
+    newton,
+    dt
+  );
+  return { report: { ...report, linear: reports }, history };
 }

@@ -31,6 +31,8 @@ export interface MaterialFieldRecord {
 export const MATERIAL_FIELDS = deepFreeze({
   /** Coulomb friction coefficient. */
   friction: { initial: 0.5, rule: 'nonNegative', combine: 'geometricMean' },
+  /** Dimensionless coefficient times the larger contact radius. */
+  rollingResistance: { initial: 0, rule: 'nonNegative', combine: 'max' },
   rollingFriction: { initial: 0, rule: 'nonNegative', combine: 'max' },
   spinningFriction: { initial: 0, rule: 'nonNegative', combine: 'max' },
   /** Coefficient of restitution: 0 is perfectly inelastic, 1 perfectly elastic. */

@@ -6,7 +6,8 @@ A joint connects two different bodies. Both anchors are world points at creation
 | --- | --- | --- |
 | `fixed` | 2, 3 | Welded frames with optional independent linear and angular compliance |
 | `filter` | 2, 3 | Suppress collisions while leaving every degree of freedom unconstrained |
-| `spherical` | 2, 3 | Coincident anchors, optional 3D swing and twist limits, spring and angular drive |
+| [`generic`](GENERIC_JOINTS.md) | 2, 3 | Lock individual joint axes and give the remaining axes independent limits and motors |
+| `spherical` | 2, 3 | Coincident anchors, [per-axis angular controls](GENERIC_JOINTS.md), optional 3D swing and twist limits, spring and angular drive |
 | `distance` | 2, 3 | Fixed `restLength` by default, optional axial spring, limits and motor |
 | `rope` | 2, 3 | Tension only up to `maxLength`, defaulting to the initial anchor separation |
 | `spring` | 2, 3 | Explicit force along the anchor line using `stiffness`, optional `damping` and `restLength` |
@@ -47,13 +48,21 @@ setJointLimits(world, axle, [-0.4, 0.1]);
 ```
 
 - `motorSpeed` sets B's velocity relative to A. Supply `maxMotorForce` in N for prismatic, cylindrical and distance drives (m/s), or `maxMotorTorque` in N m for hinges, revolute joints and wheels (rad/s). Zero speed with a positive cap brakes. Omit both arguments to `setJointMotor(world, handle)` to disengage.
-- `limits: [lower, upper]` bounds the signed projection of B's anchor relative to A's onto A's axis in metres for sliders and wheel travel. For revolute and hinge joints it bounds twist relative to the initial orientation in radians. Angular stops must lie strictly inside (−π, π). Omit the final argument to `setJointLimits(world, handle)` to disengage the stops.
+- `limits: [lower, upper]` bounds the signed projection of B's anchor relative to A's onto A's axis in metres for sliders and wheel travel. For revolute and hinge joints it bounds twist relative to the initial orientation in radians. Angular stops must lie strictly inside (−π, π) unless `continuousAngle` is enabled. Omit the final argument to `setJointLimits(world, handle)` to disengage the stops.
 - A wheel's `restLength` is the signed suspension offset in metres, defaulting to its initial axial projection. `stiffness` and `damping` default to zero. A backward Euler spring row solves suspension forces together with contact impulses. Motors and stops bound accumulated impulses across all solver sweeps.
 - In 3D, set a wheel's `axle` perpendicular to its suspension axis. `steeringAngle` and `setWheelSteering(world, handle, radians)` turn the alignment target around the suspension axis. The solver applies drift correction to steering. `maxMotorTorque` controls the spin drive alone.
 - To drive a prismatic, cylindrical, hinge or revolute coordinate toward a position, supply `motorTarget`, `motorStiffness` and optional `motorDamping` in place of `motorSpeed`. Keep the same force or torque cap. Use `setJointServo(world, handle, target, stiffness, damping, maxEffort)` to switch modes or change target. Angular targets use the same interval as angular stops. The servo is an implicit damped spring with a force or torque limit.
 - A parallel joint aligns axes rigidly by default. Specify `stiffness` in N m/rad and `damping` in N m s/rad to soften the alignment. `maxTorque` optionally caps the resulting torque magnitude.
 - For a vector motor velocity drive, provide `linearVelocity` with `maxMotorForce`, `angularVelocity` with `maxMotorTorque`, or both pairs. Linear velocity is measured at the anchors. A planar angular velocity is a one-element array. The solver divides each impulse budget among the orthogonal component rows in proportion to their initial impulse requests.
 - `getJointReaction` returns world force (N) and pure couple (N m) on B at its anchor averaged over the last solve. A planar torque has one component. Pass `'motor'`, `'spring'` or `'steering'` as a third argument for that contribution alone. For example, `getJointReaction(world, axle, 'motor')` isolates the spin drive even while the steering spring and travel stops are active. Position servos count as motors and steering springs count as steering. Sleeping or immovable pairs receive no new impulses. Positive `breakForce` and `breakTorque` thresholds remove a joint once exceeded. The breaking impulse or spring load still acts during that step. Check `getJoint(world, handle)` for removal before requesting a reaction.
+
+## Counting complete revolutions
+
+The [two-turn winch](../../examples/winch.yaml) sets `continuousAngle: true` on a planar revolute joint and drives it to 4π radians. The same option works for a 3D hinge. The initial relative angle is zero. Read the accumulated value with `getJointCoordinate`. Motor targets, spring targets and stops all use this signed angle, including when changed at runtime. For example, after reaching 4π a new target of zero requests two turns back.
+
+The world records the equivalent twist nearest the last accepted angle after each step, including kinematic targets, and stores it in snapshots. Keep the relative angular change strictly below π per step. A larger jump or teleport cannot be distinguished from a shorter turn in the opposite direction. Use substeps for fast rotors. Generic and spherical joint coordinates keep their existing angle conventions.
+
+[Tests](../../functions/tests/turns.test.ts) measure the 2D and 3D motion of a driven rotor against Rapier JS 0.21.0. The independent reference uses a fixed pivot, a radius 0.5 ball of density 2, gravity and sleep off, one solver iteration, and a revolute velocity motor with damping 10⁷. It runs 180 steps at 9.5 rad/s then 300 steps at −10.25 rad/s at 120 Hz. Summing the signed shortest orientation differences of the reference rotor gives −11.34261 rad in 2D and −11.36687 rad in 3D. PhysJS gives the analytical −11.375 rad. Across eight samples per dimension the maximum discrepancies are below 0.033 rad and 0.009 rad, respectively. This compares measured travel, independently of either engine's internal angle representation.
 
 ## Independent springs and travel limits
 
@@ -65,7 +74,7 @@ setJointLimits(world, axle, [-0.4, 0.1]);
 | --- | --- |
 | `distance` | The default rigid length equals the initial anchor separation unless `restLength` is specified. A spring, motor or pair of `limits` switches to variable length. Use `hertz`, `dampingRatio` and optional signed bounds `lowerSpringForce` (tension ≤ 0) and `upperSpringForce` (compression ≥ 0) in N. Travel limits are nonnegative lengths. Setting `hertz` to zero lets the anchors move freely between stops. Removing all three controls restores the rigid length. |
 | `prismatic`, `cylindrical` | Set `hertz`, `dampingRatio` and an optional `targetTranslation` in metres. |
-| `revolute`, `hinge` | Set `hertz`, `dampingRatio` and an optional `targetAngle` in radians within (−π, π). |
+| `revolute`, `hinge` | Set `hertz`, `dampingRatio` and an optional `targetAngle` in radians. Its default range is (−π, π). |
 | `parallel` | Use `hertz` and `dampingRatio` as an alternative to absolute stiffness and damping. Zero Hz restores rigid alignment. |
 | `fixed` | Set `linearHertz` and `linearDampingRatio` for anchor alignment, `angularHertz` and `angularDampingRatio` for orientation. Zero Hz or an omitted frequency makes that part rigid. |
 | `motor` | Use the same frame settings as a fixed joint. Supply `maxSpringForce` or `maxSpringTorque` for each enabled spring. Omitted springs leave the corresponding axes free. `setMotorDrive(world, handle, commands)` replaces the separate velocity drives. |

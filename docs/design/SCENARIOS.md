@@ -23,12 +23,17 @@ A document is a single JSON object or YAML mapping. The root accepts only the fo
 | --- | --- |
 | `version` | Integer 1 |
 | `world` | Required `dims` (2 or 3), optional `gravity`, [`solver`](CONSTRAINTS.md) and `integrator` per `createWorld` |
-| `assets` | Array of objects with `id`, a `body` descriptor and optional `colliders` and `axisLocks` |
+| `assets` | Array of objects with `id`, a `body` descriptor and optional `colliders`, `chains`, `voxelGrids`, `axisLocks` and `solver` |
 | `instances` | Array of objects with `id`, an `asset` ID and optional initial state overrides |
 | `joints` | Optional array of joint descriptors with an `id` and instance IDs in `bodyA` and `bodyB` |
+| `soils` | Optional [named soil beds](#named-soil-beds) with terrain options and loads attached to instances |
+| `softBodies` | Optional [named deformable bodies](#named-deformable-bodies) with meshes, material and particle attachments |
+| `softSkins` | Optional [named collision and display meshes](#named-deformable-skins) bound to soft bodies |
 | `controllers` | Optional [wheeled and tracked controllers](VEHICLE_SCENARIOS.md) with a chassis instance ID |
 
 IDs are case-sensitive strings with at least one non-whitespace character, unique within each array. Array order fixes insertion order. An instance may override `position`, `rotation`, `linearVelocity` and `angularVelocity`. These fields replace the corresponding values on the template. Each instance gets independent body and collider storage.
+
+The optional [body solver settings](MOTION.md#body-dominance-and-extra-solver-iterations) on a dynamic asset are defaults for every instance. Each instance can override individual fields. For example, [dominance.yaml](../../examples/dominance.yaml) gives one ball priority during contact. The world's `solver` continues to set the base iteration count and global options.
 
 A dynamic asset may include [`axisLocks`](MOTION.md#world-axis-locks) beside `body`. An instance can replace that object or use `axisLocks: {}` to release all axes. Initial velocities respect the selected locks. For example, the first rotor below spins only about world Y and the second retains its full initial angular velocity.
 
@@ -46,9 +51,110 @@ instances:
 
 Use SI units and finite numbers. In 3D, orientations are quaternions in `[w, x, y, z]` order. In 2D, use two-component positions and velocities and a one-component angle in radians. Joint anchors are world coordinates. A dynamic body requires a positive mass or at least one mass-bearing collider. [Colliders](COLLIDERS.md) supply density and shape, and their derived mass and inertia take precedence over explicit values. See the [shape](../../core/src/catalog/shapes.ts) and [joint](../../core/src/catalog/joints.ts) catalogs for dimensions and parameters.
 
+## Named voxel grids
+
+The [voxel bridge](../../examples/voxel-bridge.yaml) loads two copies of one bridge, each made of two editable chunks. Add `voxelGrids` beside `body` on a 2D or 3D asset. Each entry has a local `id`, `voxelSize`, signed integer coordinate rows in `cells` and optional [grid settings](COLLIDERS.md#editable-voxel-grids). Coordinates are relative to the grid's body-local `origin`. Use `neighbors` to link disjoint, aligned chunks within an instance. A single declaration links both directions and can name a grid defined later.
+
+```ts
+const scene = loadScenario(source, 'yaml');
+const deck = getScenarioVoxelGrid(scene, 'lower', 'west');
+setVoxel(scene.world, deck, [0, -1], false);
+const resumed = restoreScenario(snapshotScenario(scene));
+```
+
+The upper bridge retains its original cells. A checkpoint preserves edits, shared boundaries and named handles. Serializing the scenario definition alone reproduces its initial cells. A dynamic grid must keep a centered mass frame with principal inertia axes after each edit. Use a batch of symmetric edits or explicit body mass and inertia with `contributesMass: false` for arbitrary changes.
+
+## Named chains in 2D assets
+
+[Two adjoining lanes](../../examples/chain.yaml) reuse an asset with an open floor and a closed obstacle. Add `chains` beside `body` and `colliders` on a 2D asset. Each entry needs a local `id` and body-local `vertices`. Supply [one-sided chain options](COLLIDERS.md#one-sided-chains) directly on the entry. For instance, the following floor has two friction coefficients and neighbours at the ends of the adjoining sections.
+
+```yaml
+chains:
+  - id: floor
+    vertices: [[4, 0], [0, 0], [-4, 0]]
+    ghostBefore: [8, 0]
+    ghostAfter: [-8, 0]
+    materials: [{ friction: 0.2 }, { friction: 0.7 }]
+```
+
+Set `closed: true` for a loop and omit endpoint ghosts and the repeated start vertex. Chains are always one-sided and massless. Provide mass or a mass-bearing collider for a dynamic parent. Existing independent `segment2d` colliders remain independent.
+
+Each asset's chain IDs must be unique within that asset. Instantiating the same asset twice creates independent chain and segment handles. Lookup uses two keys, so names can contain punctuation. `scene.chains.get('west')?.get('floor')` reads the original binding. `getScenarioChain` also checks that the live chain still belongs to the named body and throws on a missing or expired binding.
+
+```ts
+import {
+  getChainSegments, getScenarioChain, loadScenario, restoreScenario,
+  serializeScenario, snapshotScenario, spliceChainVertices,
+} from '@danielsimonjr/physjs';
+
+const source = await (await fetch('/examples/chain.yaml')).text();
+const scene = loadScenario(source, 'yaml');
+const west = getScenarioChain(scene, 'west', 'floor');
+spliceChainVertices(scene.world, west, 1, 0, [[1, 0.25]]);
+
+const initial = loadScenario(serializeScenario(scene.scenario, 'json'));
+const resumed = restoreScenario(snapshotScenario(scene));
+for (const state of [initial, resumed]) {
+  const handle = getScenarioChain(state, 'west', 'floor');
+  console.log(getChainSegments(state.world, handle).length); // 2, then 3
+}
+```
+
+JSON and YAML preserve the initial definitions. A scenario checkpoint includes the current topology, bindings, segment handles and materials. Edits may open or close a chain or change its point count. Removing a named chain invalidates that binding, even if another chain takes its place. Additional chains created at runtime remain in the world without acquiring scenario names. Files and checkpoints without named chains keep their original version 1 representation.
+
 ## Loading and saving
 
 - `loadScenario(text, format)` accepts `'json'` (default) or `'yaml'`. YAML aliases, parser warnings and multiple documents are rejected. Omit optional fields instead of supplying null. No file references, scripts or network requests are evaluated. Bound the input size when accepting external files.
 - `createScenario(data)` accepts a typed `Scenario`, copying typed vectors into ordinary arrays. Both entry points validate every asset, including unused ones, build a fresh world and resolve joint and controller references after body creation. If validation fails, no partial world is returned.
-- Both return the initial `scenario`, a live `world` and maps named `bodies`, `joints` and `controllers` for lookup by ID. Handles belong to that world.
+- Both return the initial `scenario`, a live `world` and maps named `bodies`, `chains`, `voxelGrids`, `joints`, `soils`, `softBodies` and `controllers` for lookup by ID. Handles belong to that world.
 - `serializeScenario(scenario, format)` validates and encodes the initial document. Use `snapshot(world)` and `restore` to continue a rigid world after stepping. Use [`snapshotScenario` and `restoreScenario`](VEHICLE_SCENARIOS.md#running-and-replaying) for a complete checkpoint including vehicle and soil state.
+
+## Named soil beds
+
+Each entry in `soils` has an `id`, [grid and material options](SOIL.md) in `options` and an array of `loads`. Use an instance ID in `body`. Select its full collider set with `colliders: all` or describe a body-local rectangular pad with `center`, `width` and `length`. Use one batch per bed per step. The [roller](../../examples/soil-roller.yaml) demonstrates sampled contact and erosion.
+
+```ts
+for (const { soil, loads } of scene.soils.values()) {
+  applySoil(scene.world, soil, loads, dt);
+}
+step(scene.world, dt);
+```
+
+Use `snapshotScenario` and `restoreScenario` to recover bed elevations, permanent ruts, pressure, shear, active cells and clocks. `serializeScenario` preserves initial conditions. A tracked controller's private bed remains independent of the named beds.
+
+## Named deformable bodies
+
+Use `softBodies` for [deformable particle lattices](SOFT_BODIES.md). The [suspended load](../../examples/soft-suspension.yaml) uses a rope attached to a rigid body above a cloth net. The [planar sheet](../../examples/soft-sheet.json) uses a triangular grid with plastic springs and an inflated ring.
+
+Each entry has a unique `id`, a `mesh`, optional attachments and the material, mass, pin, self-contact and collider options of `addSoftBody`. Mesh coordinates are in world space. `particleRadius` on the entry overrides the generated radius. An attachment such as `{ particle: 8, body: payload }` creates a spherical joint at the free particle's position with the named rigid instance. Particle indices start at zero.
+
+| `mesh.type` | Fields | Dimensions |
+| --- | --- | --- |
+| `rope` | `start`, `end`, `particles` | 2 or 3 |
+| `cloth` | `origin`, increment vectors `du`, `dv` and counts `nu`, `nv` | 3 |
+| `grid` | `center`, `halfExtents`, `counts` | 2 or 3 |
+| `disk` | `center`, `radius`, `particles` | 2 |
+| `mesh` | `positions` and optional `edges`, `bendEdges`, `cells`, `surface`, `particleRadius` | 2 or 3 |
+
+```ts
+import {
+  createWasmSoftStepper, loadScenario, restoreScenario, snapshotScenario,
+  stepSoftBodies, tearSoftEdges,
+} from '@danielsimonjr/physjs';
+
+const scene = loadScenario(yamlText, 'yaml');
+stepSoftBodies(scene.world, [...scene.softBodies.values()], 1 / 120);
+tearSoftEdges(scene.softBodies.get('tether')!, [3]);
+const saved = snapshotScenario(scene);
+const resumed = restoreScenario(saved);
+const advance = createWasmSoftStepper();
+advance(resumed.world, [...resumed.softBodies.values()], 1 / 120);
+```
+
+A coupled step advances the whole world once. Submit the complete set in insertion order. The portable document represents the initial scene. For a trusted binary checkpoint, `snapshotScenario` retains the active particle, collider and joint handles, pending targets, live material and per-edge overrides, impulses, plastic rest lengths, removed springs and topology version. Restore recreates the original mesh, reapplies the removed edges to derive the exposed surface and remaining cells, and verifies the restored bindings. Removing a named particle or its collider invalidates that binding. A world-only snapshot omits the separate deformable history.
+
+## Named deformable skins
+
+Each entry in `softSkins` has a unique `id`, a soft `body` ID and a `binding`. Supply [skin options](SOFT_SKINS.md#bind-once-and-refresh-after-motion) for cell, direct or nearest binding. A binding such as `{ mode: refine, subdivisions: 3 }` refines each edge of the initial boundary into three intervals. Multiple meshes can share one body. Serializing a cell binding with a Float32 vertex buffer adds `precision: float32` to retain the vertex rounding allowance when reopening a JSON or YAML array.
+
+Use `scene.softSkins.get(id)` for rendering, queries, loads, or [rigid collision](SOFT_SKINS.md#collision-with-rigid-bodies). Choose at most one collision surface per owner in the step options. The initial document retains every binding. Restore reconstructs skins before applying lattice cuts. Retrieve fresh skin objects from the restored scene. Run `node examples/skin-impact.mjs` after building for a complete [YAML case](../../examples/skin-impact.yaml).

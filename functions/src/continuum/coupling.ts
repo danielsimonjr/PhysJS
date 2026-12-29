@@ -6,7 +6,7 @@ import { proximity } from '../collision/narrowphase';
 import { bodyPose } from '../collision/pose';
 import { applyImpulse, velocityAtPoint } from '../dynamics/actions';
 import { worldInverseInertia } from '../dynamics/sample';
-import { requireSlot } from '../world/handles';
+import { requireSlot, activeCollider } from '../world/handles';
 import { getBodyType } from '../world/bodies';
 import { cross, sub, dot, scale, add, neg } from '../collision/vector';
 import { scalar } from './common';
@@ -29,7 +29,7 @@ export function coupleFluid(
   const { position: x, velocity: v, particleMass: m } = fluid;
   for (const c of world.colliders.byHandle.values()) {
     if (
-      c.enabled === false ||
+      !activeCollider(world, c) ||
       c.sensor ||
       !groupsMatch(groups, c.collisionGroups) ||
       !groupsMatch(groups, c.solverGroups)

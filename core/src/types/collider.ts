@@ -8,6 +8,19 @@ import type { ShapeDescriptor } from './shape';
 /** Opaque collider handle, unique within its world. */
 export type ColliderHandle = number & { readonly __physjsBrand: 'ColliderHandle' };
 
+/** An attached one-sided chain. Handles are unique within their world. */
+export type ChainHandle = number & { readonly __physjsBrand: 'ChainHandle' };
+
+/** Body-local chain topology. Segment i starts at vertex i. */
+export interface ChainRecord {
+  readonly body: BodyHandle;
+  readonly closed: boolean;
+  readonly vertices: readonly (readonly number[])[];
+  readonly ghostBefore?: readonly number[];
+  readonly ghostAfter?: readonly number[];
+  readonly handles: readonly ColliderHandle[];
+}
+
 /** Both unsigned 32-bit masks must accept the other collider's membership. */
 export interface InteractionGroups {
   readonly membership: number;
@@ -28,10 +41,14 @@ interface InteractionSettings extends ContactEventThresholds {
   readonly combine?: MaterialRules;
   /** For segment2d only. The front faces right when travelling from vertex 0 to vertex 1. */
   readonly oneSided?: boolean;
+  /** Dimensionless rolling resistance using the larger contact radius. Includes twist in 3D. */
+  readonly rollingResistance?: number;
   /** Maximum rolling angular impulse per unit normal impulse, metres. */
   readonly rollingFriction?: number;
   /** Maximum twisting angular impulse per unit normal impulse, metres. */
   readonly spinningFriction?: number;
+  /** Outward distance in metres added to physical contacts only. Defaults to zero. */
+  readonly contactSkin?: number;
   /** Request sensor events instead of force-producing contacts. Defaults to false. */
   readonly sensor?: boolean;
   /** Include in queries, contacts and overlap events. Defaults to true. */
@@ -65,8 +82,40 @@ export interface ColliderDescriptor extends InteractionSettings {
   readonly restitution?: number;
 }
 
+/** Signed integer grid coordinates are relative to a body-local origin. */
+export type VoxelGridHandle = number & { readonly __physjsBrand: 'VoxelGridHandle' };
+
+/** Shared material and interaction settings for a sparse grid's packed solids. */
+export type VoxelSettings = Omit<
+  ColliderDescriptor,
+  'shape' | 'offset' | 'rotation' | 'oneSided' | 'ghostBefore' | 'ghostAfter'
+>;
+
+export interface VoxelGridRecord {
+  readonly body: BodyHandle;
+  readonly origin: readonly number[];
+  readonly voxelSize: readonly number[];
+  readonly cells: readonly (readonly number[])[];
+  readonly settings: VoxelSettings;
+  readonly neighbors: readonly VoxelGridHandle[];
+  readonly handles: readonly ColliderHandle[];
+}
+
+/** A packed box. The integer upper bound is exclusive. Each hidden face
+ * patch is an axis, a sign and two bounding corners in box-local metres. */
+export interface VoxelBlock {
+  readonly grid: VoxelGridHandle;
+  readonly min: readonly number[];
+  readonly max: readonly number[];
+  readonly hidden: readonly (readonly [number, number, readonly number[], readonly number[]])[];
+}
+
 /** A stored collider and its mass properties from MathTS `massProperties`. */
 export interface ColliderRecord extends InteractionSettings {
+  /** Present only on a packed solid owned by a sparse grid. */
+  readonly voxel?: VoxelBlock;
+  /** Present only on segments whose topology belongs to an attached chain. */
+  readonly parentChain?: ChainHandle;
   readonly surfaceVelocity?: readonly [number, number, number];
   /** Signed changes in edge direction at the start and end of a one-sided chain segment. */
   readonly previousTurn?: number;
@@ -95,6 +144,10 @@ export interface ColliderRecord extends InteractionSettings {
 
 /** Colliders of a world, keyed by handle. */
 export interface ColliderStore {
+  /** Sparse grids and neighbor links participate in world snapshots. */
+  voxels?: { next: number; byHandle: Map<VoxelGridHandle, VoxelGridRecord> };
+  /** Present after the first attached chain. Included in world snapshots. */
+  chains?: { next: number; byHandle: Map<ChainHandle, ChainRecord> };
   /** Next handle to hand out. */
   next: number;
   /** Live colliders. */

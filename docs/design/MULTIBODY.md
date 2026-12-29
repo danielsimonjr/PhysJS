@@ -214,7 +214,15 @@ The solver factors the mechanism's mass matrix once, then projects each trial ve
 
 The world's `solver.frictionModel` applies to link contacts. The default `'coulomb'` mode bounds friction by the current normal impulse including rebound. With `'compression'`, the solver freezes the sliding and rolling budgets at maximum compression. Rebound may add normal impulse at each contact point and cannot withdraw the compression impulse at a neighbouring point. With `'cone'`, the solver projects the normal and tangential impulses together using the joint and rigid-body effective masses. This associated friction law can add separation speed during sliding. The solver uses the unconstrained inverse mass matrix to bound each update, then reapplies joint stops and drives. Strong drives, active stops and large mass ratios can require extra iterations.
 
-Both sweep and tree broadphases include mapped colliders directly. A nearby sleeping body stays asleep until a link is predicted to close its gap, requires penetration correction, or transfers an impulse. Geometry recycling retains contact points at unchanged poses while rechecking self-contact and solver filters. The ordinary rigid-body impulse cache remains separate.
+Both sweep and tree broadphases include mapped colliders directly. A nearby sleeping body stays asleep until a link is predicted to close its gap, requires penetration correction, or transfers an impulse. Geometry recycling retains contact points at unchanged poses while rechecking self-contact and solver filters.
+
+### Reusing contact impulses
+
+The world's `solver.warmStart` setting defaults to true. Both scene steppers warm start normal and sliding impulses for link contacts, including self-contact, contacts between mechanisms, and contacts against ordinary bodies. Rolling and twisting resistance start at zero. Read `point.persisted` to see whether a point matched the previous step. This flag can be true even when the old reaction was zero or a joint stop absorbed the old load.
+
+The pair key and participating link IDs must agree. Both body-local anchors must lie within `solver.warmStartRadius` (default 0.05 m), and the two normals must point into the same hemisphere. Each old point can match only once. Reordering the mechanisms keeps these bindings intact. A proxy switching to ordinary rigid contact starts cold. Link impulses scale by the ratio of the new and old time steps. The solver projects the previous world-space sliding impulse onto the current tangent directions and clamps it to the current friction budget.
+
+A world snapshot includes the link impulse cache, and `worldCounters(world).cachedPoints` includes its points. Disabling a body, toggling a sensor, changing collision masks or replacing a shape clears affected impulses. Filtered pairs leave the cache at the next solve. A saved impulse alone cannot wake an inactive support. Set `solver.warmStart` to false for cold solves. Geometry recycling remains independent.
 
 Use a single scene step per time increment. Additional calls to `step` or `stepMultibody` would advance those records again. Mapped proxies cannot also have pending kinematic targets or ordinary world joints. A failed step restores the world and leaves all participating mechanisms unchanged. World snapshots alone omit the mechanisms, so save each state separately for replay.
 
@@ -244,7 +252,7 @@ console.log(scenes.map((s) => s.multibody.velocity[2])); // 1.5 and 3 rad/s
 
 Each point includes `sceneA` and `sceneB`, zero-based indices into the submitted array. An ordinary body outside the submitted scenes has an undefined index. A static URDF root has its scene's index and an undefined link ID. Self-contact filtering applies within each scene. Collisions between different mechanisms still follow the world's collider and solver filters.
 
-Each mechanism factors its own mass matrix. At a contact between two mechanisms, their inverse responses add. Applying the impulse updates both sets of joint velocities through their respective closed loops, drives and stops before the next contact is solved. This lets impulses propagate along chains of mechanisms during the same step. Read the final motor, limit and loop reactions from the corresponding models.
+Each mechanism factors its own mass matrix. At a contact between independently moving mechanisms, their inverse responses add. For mechanisms joined by a bilateral constraint, the solver projects their combined Jacobian through that constraint. Applying the impulse updates both sets of joint velocities through their respective closed loops, drives and stops before the next contact is solved. This lets impulses propagate along chains of mechanisms during the same step. Read the final motor, limit and loop reactions from the corresponding models.
 
 Include every participating mechanism in one call. An omitted mechanism's proxies remain ordinary kinematic obstacles. Supply at least one scene and use distinct models and body handles. The world and each participating mechanism advance once. All final poses, reactions and clocks must validate before the states are published.
 
@@ -262,9 +270,178 @@ The table reports measured COM X velocities in m/s, left and right, after one 1/
 
 Angular velocity differs across solvers on this step. PhysJS and Chrono agree within 0.00001 rad/s in these runs. Rapier reported about 1.989255 and 2.021429 rad/s at all three restitution settings. For the fully elastic impact its right sphere differs from PhysJS by about 1.979 rad/s. These measurements cover the first impact only.
 
+### Joints between mechanisms
+
+Use `createMultibodySceneJoint(a, b, descriptor)` to connect two different mechanisms in the same world. The [floating pair example](../../examples/articulation-joint.json) pins two bodies together at a shared point. Both use the link ID `base`. A link can carry an anchor without having a collider or a proxy body.
+
+```ts
+import { readFileSync } from 'node:fs';
+import {
+  createMultibody,
+  createMultibodyScene,
+  createMultibodySceneJoint,
+  createWorld,
+  multibodySceneJointState,
+  stepMultibodyScenes,
+} from '@danielsimonjr/physjs';
+
+const input = JSON.parse(readFileSync('examples/articulation-joint.json', 'utf8'));
+const world = createWorld(input.world);
+const a = createMultibodyScene(world, createMultibody(input.a), new Map());
+const b = createMultibodyScene(world, createMultibody(input.b), new Map());
+const pin = createMultibodySceneJoint(a, b, input.joint);
+stepMultibodyScenes([a, b], input.dt, { joints: [pin] });
+const result = multibodySceneJointState(pin);
+console.log(result.impulse, result.error); // [0, 8/9, 0] N s and about 0.000027 m
+```
+
+Give every active joint a unique `id`. Name the two links with `linkA` and `linkB`. The optional `anchorA` and `anchorB` offsets use the corresponding principal COM frames and default to zero. Both fixed-base and floating-base mechanisms are supported. A fixed link in a fixed-base tree can serve as a stationary attachment.
+
+- `type: 'point'` constrains all three components of the anchor separation and allows relative rotation.
+- `type: 'distance'` holds the anchors a positive `length` apart in metres. Supply distinct initial anchor positions so the line of action is defined.
+- `stabilization` is between zero and one, defaulting to 0.25. For signed error `e`, the target relative speed is `−stabilization × e / dt`. A point joint applies this rule along each world axis. A distance joint uses the current separation direction. Start near closure to avoid a large correction impulse.
+- By default the two linked colliders are excluded from collision detection. Set `collideConnected: true` to allow ordinary filtering and contact. This setting only affects that pair of links.
+
+Include the joint in `options.joints` on each shared step that should enforce it. Binding follows model identity if you change scene order. Omit a joint to disconnect it. `multibodySceneJointState` returns current world points, `error` and `speed`, plus the world impulse and mean force on B from its last successful active step. A receives the opposite impulse. Point errors and speeds are magnitudes. Distance errors are signed extensions and speeds are signed rates. A failed step preserves the previous reactions. To replay from a saved world and model states, retain the joint descriptors and reconstruct handles for the restored models.
+
+The solver groups connected trees and concatenates their velocity coordinates. Each tree retains its gravity, bias and mass factor. Local loops and joints between trees are projected together for each contact, servo and stop trial. The minimum-norm solve shares reaction across duplicate bilateral constraints. It can leave residual error for conflicting constraints or immobile directions. Inspect the measured error as well as the reaction. The joint handles apply during `stepMultibodyScenes` only. Single-model dynamics and inverse kinematics queries consider the model's own loops.
+
+#### Angular locks, travel limits and ropes
+
+The [driven carriage](../../examples/articulation-travel.json) uses the same setup as the floating pair. Load `examples/articulation-travel.json` as `input` and construct `world`, `a` and `b` as above. Then run the carriage to its upper stop.
+
+```ts
+const carriage = createMultibodySceneJoint(a, b, input.joint);
+for (let i = 0; i < input.steps; i++) {
+  stepMultibodyScenes([a, b], input.dt, { joints: [carriage] });
+}
+const state = multibodySceneJointState(carriage);
+console.log(state.coordinate, state.driveEffort, state.limitImpulse); // 1.1 m, 10 N, −0.1 N s
+```
+
+The 10 N drive and opposing stop reaction cancel over the last 0.01 s step. Both bodies stay at rest and their combined centre of mass remains at X = 0.5 m.
+
+| `type` | Constrained motion | Measured `coordinate` |
+| --- | --- | --- |
+| `angular` | Relative rotation only. Omit both anchors. | None |
+| `fixed` | Coincident anchors and locked relative rotation | None |
+| `revolute` | Coincident anchors and aligned hinge axes | Signed twist about A's local `axis`, default +Z, in radians |
+| `prismatic` | Locked relative rotation and zero transverse separation | Projection of B's anchor minus A's onto A's local `axis`, default +X, in metres |
+| `rope` | Separation at most `length` metres. Slack permits free motion. | Anchor separation in metres |
+
+The first four types capture B's orientation in A's principal frame at creation. Set `referenceRotation` to a quaternion `[w, x, y, z]` to specify a different rest orientation or reproduce the original zero angle when rebuilding handles. Set `anchorA` and `anchorB` explicitly for offset attachments. A fixed joint with zero offsets joins the centres of mass.
+
+Revolute and prismatic joints accept `limits: [lower, upper]` and a scalar `drive` with `target`, optional `speed`, `stiffness`, `damping` and `maxEffort`. Equal limits hold one coordinate. The drive uses the same implicit PD law as a local joint. Call `setMultibodySceneJointDrive(joint, drive)` between steps to replace it or omit the second argument to disable it. A hinge without limits takes the shortest angular path. Hinge limits must lie strictly inside (−π, π). Twist uses a principal angle and cannot count turns. At exact axis reversal the twist is undefined and the solver assigns the rotation to swing.
+
+The solver predicts a stop crossing using the current velocity Jacobian, then corrects existing excess travel by the configured `stabilization` fraction per step. A rope pulls only. Its force acts along the current separation, falling back to the relative velocity direction or A's +X at coincident anchors. The controls and local limits share one bounded solve during each contact trial. A contact can make a slack connector taut or release an existing stop. Large transverse movements and rotating axes can cause residual drift because the rows are linearized once per step. Reduce the step size for rapid motion. These joints provide ideal stops without restitution, cable elasticity or pulley routing.
+
+`multibodySceneJointState` reports `coordinate` and its signed derivative `rate` where available. For a slider, `error` and `speed` describe transverse displacement and velocity in the rotating rail frame. For a rope, they give excess length and signed radial speed. For an angular lock both linear residuals are zero. The fields `angularError` and `angularSpeed` measure the constrained rotation and angular speed. The signed `limitError` is positive above the upper stop and negative below the lower one.
+
+`impulse` and `force` include both motor and limit contributions. The world-space `angularImpulse` and mean `torque` on B exclude the moment of the anchor force. A receives the opposite couple. The slider applies both forces at B's anchor to account for the rotating rail's moment arm. The signed `limitImpulse` is negative at an upper stop or under rope tension. The signed `driveEffort` is the mean motor torque in N m or force in N.
+
+#### Moving rail check
+
+Two free bodies each have mass 1 kg and isotropic inertia 1 kg m². A starts at the origin and B at X = 1 m. A prismatic joint runs along +X. Only B moves initially, at 1 m/s along +Y. For common spin `ω` about +Z, the rail requires `vB − vA = ω`. Conservation of linear and angular momentum gives `vA + vB = 1` and `vB + 2ω = 1`. The first step gives 0.4 and 0.6 m/s and 0.2 rad/s. The transverse impulse on B is −0.4 N s and its angular impulse is +0.2 N m s.
+
+An independent Chrono 10.0.0 run used `ChSystemNSC` with default solver settings, zero gravity, no collisions, sleeping disabled and `ChLinkLockPrismatic` initialized at B with its local Z axis along world +X. Both engines match the analytical first step. At 240 Hz after 1 s, B's Y position measured 0.6010554163 m in PhysJS and 0.6010555805 m in Chrono. The corresponding spin rates were 0.1984027158 and 0.1984026312 rad/s. Peak transverse drift over one second in PhysJS fell from 2.141 µm at 120 Hz to 0.544 µm at 240 Hz. These measurements cover free rail motion. The motor, stop and rope tests use analytical reactions and momentum checks.
+
+#### Floating pair check
+
+The two masses are 2 kg and 1 kg, with isotropic moments of 0.4 and 0.2 kg m². Their centres start at X = −0.5 and +0.5 m. The first body moves at 3 m/s along +Y, and the second starts at rest. Both anchors start at the origin. The inverse point mass in Y is `1/2 + 1 + 0.5²/0.4 + 0.5²/0.2 = 3.375` kg⁻¹. The first impulse on B is `3/3.375 = 8/9` N s. The resulting Z spin rates are −10/9 and −20/9 rad/s. Total linear momentum remains 6 kg m/s along +Y.
+
+An independent Chrono 10.0.0 run used `ChSystemNSC`, `ChLinkLockSpherical`, no gravity, sleeping or collisions, and PSOR with a 300-iteration cap and tolerance 10⁻¹². The initial velocities agreed with the analytical solution. At 240 Hz the maximum difference between PhysJS and Chrono COM positions at 0.25, 0.5, 0.75 and 1 s was below 0.112 mm. Maximum PhysJS pin separation over one second fell from 0.424 mm at 120 Hz to 0.107 mm at 240 Hz.
+
+### Rigid stacks supporting a mechanism
+
+Set `coupleRigidBodies: true` in the options to `stepMultibodyScene` or `stepMultibodyScenes` when a mechanism loads several bodies in contact. The [stack example](../../examples/articulation-stack.json) places a 3 kg vertical slider on two free spheres of masses 2 and 1 kg. Gravity is 10 m/s². The floor must carry all 60 N from the first step.
+
+```ts
+import { readFileSync } from 'node:fs';
+import {
+  addBody,
+  addCollider,
+  createMultibody,
+  createMultibodyScene,
+  createWorld,
+  drainEvents,
+  stepMultibodyScene,
+} from '@danielsimonjr/physjs';
+
+const input = JSON.parse(readFileSync('examples/articulation-stack.json', 'utf8'));
+const world = createWorld(input.world);
+const floor = addBody(world, { type: 'static', position: [0, -1, 0] });
+addCollider(world, floor, input.ground);
+for (const body of input.bodies) addCollider(world, addBody(world, body), input.ball);
+const scene = createMultibodyScene(
+  world,
+  createMultibody(input.mechanism),
+  new Map([['press', [input.ball]]])
+);
+const [point] = stepMultibodyScene(scene, input.dt, input.options);
+console.log(point?.normalForce); // 30 N at the slider
+for (const event of drainEvents(world))
+  if (event.type === 'contactForce' && event.bodyA === floor)
+    console.log(event.totalForceMagnitude); // 60 N at the floor
+```
+
+Each sweep solves ordinary joints and contacts in the connected stack, followed by the link contacts. Both passes update the same linear and angular velocities. Changes reach the next sweep before any poses advance. In compression mode, rebound at either kind of contact can add impulse through neighbours while their friction budgets remain fixed. The solver measures approach speeds and restitution targets before warm-start impulses change the shared velocities.
+
+`iterations` controls the number of shared sweeps and defaults to the world solver count. Raise it for longer chains, large mass ratios or tight force tolerances. The stack includes dynamic bodies reachable from a link through responding contacts or ordinary joints. A common floor or prescribed support does not connect separate stacks. Unrelated rigid islands use the world count. Loads such as explicit springs still apply once per step. The returned array covers the link contacts. Set `contactForceThreshold` on participating colliders and use `drainEvents` for rigid contact loads, or `getJointReaction` for ordinary joints.
+
+#### Stack checks against Chrono
+
+Both runs used frictionless spheres of radius 0.5 m, zero restitution, sleeping disabled and steps of 1/120 s. Chrono 10.0.0 used `ChSystemNSC`, Bullet collision detection, `ChLinkLockPrismatic` for the 3 kg sphere and PSOR with at most 300 iterations and tolerance 10⁻¹². Chrono forces come from `ComputeContactForces` and `GetContactForce`. PhysJS used 160 shared sweeps. Over 120 steps, PhysJS retained the 60, 50 and 30 N loads at the three interfaces with less than 10⁻⁸ m of vertical drift.
+
+| Vertical contact load | PhysJS step 1 | Chrono step 1 | PhysJS step 120 | Chrono step 120 |
+| --- | ---: | ---: | ---: | ---: |
+| Floor (N) | 60.000000 | 59.984873 | 60.000000 | 59.993955 |
+| Slider (N) | 30.000000 | 29.990514 | 30.000000 | 29.996115 |
+
+A second run put the 1, 2 and 3 kg spheres at X = 0, 1 and 2 m, aligned the slider with X, disabled gravity and moved the floor out of reach. Only the slider started in motion at −3 m/s. Conservation of linear momentum and zero relative speed predict −1.5 m/s for each sphere. After one step, PhysJS matched that value within 10⁻⁸ m/s and Chrono measured −1.499991, −1.499998 and −1.500004 m/s.
+
+#### Warm starting with fewer shared sweeps
+
+The same [press example](../../examples/articulation-stack.json) ran for 120 steps with fewer sweeps. The [independent measurements](../../functions/tests/fixtures/chrono-press.json) used Chrono 10.0.0 `ChSolverPSOR` at the listed iteration caps with `EnableWarmStart` off and on. PhysJS used `coupleRigidBodies: true` with `solver.warmStart` off and on. The table gives peak absolute vertical displacement across all three bodies. The engines use different iteration schedules and convergence criteria.
+
+| Iterations | PhysJS cold (mm) | PhysJS warm (mm) | Chrono cold (mm) | Chrono warm (mm) |
+| --- | ---: | ---: | ---: | ---: |
+| 4 | 14.506 | 1.176 | 8.644 | 6.413 |
+| 8 | 11.621 | 0.381 | 3.759 | 2.813 |
+| 16 | 7.468 | 0.085 | 1.499 | 1.151 |
+
+At four iterations PhysJS reported 13.075 N on the slider at step one in both modes. At step two it reported 20.451 N cold and 27.828 N warm. Chrono measured 1.888 N at step one, then 8.006 and 9.194 N. Warm starting can overshoot transiently. For example, PhysJS reached 39.234 N on step four of the warm run. At step 120 all six PhysJS cases were within 0.055 N of their corresponding Chrono slider loads. Use more sweeps for accurate impact and startup loads.
+
+#### Reduced slider checks against Rapier 2D and 3D
+
+The [measured samples](../../functions/tests/fixtures/rapier-mixed.json) come from independent runs of the Rapier 2D and 3D 0.21.0 compatibility packages. Each run used a fixed parent at the origin and `createMultibodyJoint(JointData.prismatic(...), parent, slider, true)` for the 3 kg body. The parent anchor was at the initial slider centre and the child anchor at local zero. The 1 and 2 kg bodies were free. The tests use the same masses, radii, floor dimensions, timestep and material settings as the Chrono stack above, with circles and a rectangular floor in 2D. Each Rapier ball collider used `setMass` and each dynamic body had sleeping disabled.
+
+The default Rapier run used four solver iterations and one internal PGS iteration. A second run tested the stiff contact limit by keeping four solver iterations and setting `integrationParameters.numInternalPgsIterations = 40` and `integrationParameters.contact_natural_frequency = 100000`. PhysJS used the same 160 shared sweeps as the preceding example in both dimensions. These runs compare physical outcomes at the stated settings. Iterations in the two solvers have different costs and integration schedules.
+
+Forces are magnitudes from contact events with threshold zero, using `totalForceMagnitude()` in Rapier. The fixture orders stack forces from the floor upwards. Drift is the largest absolute vertical displacement of any body over all 120 steps. Peak speed covers steps 91–120.
+
+| Engine and settings | Floor at step 1 (N) | Floor at step 120 (N) | Drift (mm) | Peak speed (mm/s) |
+| --- | ---: | ---: | ---: | ---: |
+| PhysJS 2D and 3D | 60.000000 | 60.000000 | <0.00001 | <0.00001 |
+| Rapier 2D default | 40.886703 | 60.004314 | 4.454136 | 0.649304 |
+| Rapier 3D default | 40.879887 | 60.004311 | 4.454374 | 0.649308 |
+| Rapier 2D stiff | 59.999756 | 59.999996 | 0 | 0.000189 |
+| Rapier 3D stiff | 59.999813 | 59.999996 | 0 | 0.000188 |
+
+Rapier's default floor reaction differed from PhysJS by up to 19.13 N on the first step and less than 0.0044 N on the last. The stiff runs agreed within 0.00025 N on the first step. Zero drift means the sampled single-precision positions stayed at their initial values.
+
+The second check drives the assembly from the free end. With no floor or gravity and the slider along X, place the centres at 0, 1 and 2 m. Launch only the 1 kg body at +3 m/s. The perfectly inelastic solution has all three bodies moving at 0.5 m/s. Measure the first step and multiply the two event forces by 1/120 s to obtain impulses in order from the striking body to the slider. Both dimensions gave the same results at the precision shown.
+
+| Engine and settings | X velocities in mass order (m/s) | Impulses (N s) |
+| --- | --- | --- |
+| PhysJS | 0.500000, 0.500000, 0.500000 | 2.500000, 1.500000 |
+| Rapier default | 0.437993, 0.512401, 0.513914 | 2.562007, 1.537204 |
+| Rapier stiff | 0.499995, 0.500001, 0.500005 | 2.500005, 1.500002 |
+
+The [regression tests](../../functions/tests/reference-mixed.test.ts) check the analytical loads, drift, impact speeds and impulses separately from the differences to both captures. The largest impulse difference was 0.062007 N s at default Rapier settings and below 0.000005 N s in the stiff runs.
+
 ### Scope and numerical limits
 
-Mechanisms can exchange contact impulses with one another and with ordinary static, kinematic and dynamic bodies. Joints and loop closures must belong to a single mechanism. Ordinary world contacts and joints are solved first. Their response to subsequent link impacts propagates through rigid stacks on later steps. Link contacts use discrete detection with a speculative margin and start each step with zero impulse. Fast motion can tunnel, and crowded contact patches may need more sweeps. Use shorter scene steps to check convergence. Dense joint solves and the rollback snapshot make this path best suited to small mechanisms.
+Mechanisms can exchange contact impulses with one another and with ordinary static, kinematic and dynamic bodies. Scene joints can constrain translation, rotation and travel between separate models. Ordinary world joints cannot use mapped link proxies. By default the world solves ordinary contacts and joints first, so a subsequent link impulse reaches the rest of a stack on later steps. Enable `coupleRigidBodies` for same-step propagation. Link contacts use discrete detection with a speculative margin. Fast motion can tunnel, and crowded contact patches may need more sweeps. Use shorter scene steps to check convergence. Dense joint solves and the rollback snapshot make this path best suited to small mechanisms.
 
 ## URDF and prescribed motion
 

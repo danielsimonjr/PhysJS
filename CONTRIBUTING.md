@@ -12,7 +12,7 @@ bun run build
 bun run test
 ```
 
-`bun run test` runs `bun test` in each package through turbo, then the root vitest suites in `tests/`.
+`bun run test` runs `bun test` in each package through turbo, checks the built public types with NodeNext and bundler resolution, then runs the root vitest suites in `tests/`. Run `bun run test:types` after a build to check the declaration bundles independently.
 
 ## Rules
 

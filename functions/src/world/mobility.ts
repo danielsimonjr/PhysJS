@@ -8,7 +8,7 @@ import {
 } from '@danielsimonjr/physjs-core';
 import { emit } from './events';
 import { getBodyType, refreshDerived, writeMassProperties } from './bodies';
-import { recomputeMass } from './colliders';
+import { clearBodyImpulses, recomputeMass } from './colliders';
 import { packHandle, requireSlot } from './handles';
 import { readWorldValue, readWorldVector } from './planar';
 import { readValue, rejectUnknownKeys, requireRecord } from './validate';
@@ -51,6 +51,7 @@ export function setAxisLocks(world: World, body: BodyHandle, locks: AxisLocks): 
   if (!rotation && !translation.some(Boolean)) world.locks?.delete(body);
   else (world.locks ??= new Map()).set(body, { translation, rotation });
   constrainVelocity(world, body);
+  clearBodyImpulses(world, body);
   wakeSlot(world, slot);
 }
 
@@ -117,8 +118,10 @@ export function setBodyType(world: World, body: BodyHandle, type: BodyTypeName):
     typeIndex[slot] = before;
     throw error;
   }
+  clearBodyImpulses(world, body);
   world.locks?.delete(body);
   world.targets?.delete(body);
+  world.solver.bodyOptions?.delete(body);
   for (const v of [fields.force, fields.torque]) v.fill(0, 3 * slot, 3 * slot + 3);
   if (!BODY_TYPES[index]!.integrates) {
     fields.linearVelocity.fill(0, 3 * slot, 3 * slot + 3);
@@ -140,6 +143,7 @@ export function setMassProperties(
   if (!writeMassProperties(world, slot, mass, moments))
     throw new RangeError('expected dynamic body');
   refreshDerived(world, slot);
+  clearBodyImpulses(world, body);
   wakeSlot(world, slot);
 }
 

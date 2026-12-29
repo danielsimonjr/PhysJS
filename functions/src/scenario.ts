@@ -2,31 +2,75 @@
 import type {
   BodyDescriptor,
   BodyHandle,
+  BodySolverOptions,
+  ChainHandle,
+  VoxelGridHandle,
   ColliderDescriptor,
   JointDescriptor,
   JointHandle,
+  NumericInput,
   World,
   WorldOptions,
 } from '@danielsimonjr/physjs-core';
 import { parseDocument, stringify } from 'yaml';
+import { skinNames, instantiateSoftBody, type ScenarioSoftBody } from './soft-scenario';
+import {
+  bindSoftSkin,
+  refineSoftSurface,
+  type DirectSkinOptions,
+  type SoftSkin,
+  type SoftSkinOptions,
+} from './continuum/soft-binding';
+import type { SoftBody } from './continuum/soft-body';
 import { addJoint } from './joints/joints';
-import { createSoil, type Soil, type SoilOptions } from './soil';
+import {
+  createSoil,
+  validateSoilLoads,
+  type Soil,
+  type SoilOptions,
+  type SoilLoad,
+  type SoilFootprint,
+  type SoilColliderFootprint,
+} from './soil';
 import { createTrackedVehicle, type TrackedVehicle, type TrackedVehicleOptions } from './tracks';
 import { createVehicle, type Vehicle, type VehicleOptions } from './vehicle';
+import { setBodySolverOptions } from './world/body-solver';
 import { addBody, removeBody, getMass } from './world/bodies';
+import { addVoxelGrid, combineVoxelStates, type VoxelOptions } from './world/voxels';
+import { addChain, type AttachedChainOptions } from './world/chains';
 import { addColliders } from './world/colliders';
 import { createWorld } from './world/create-world';
 import { setAxisLocks, type AxisLocks } from './world/mobility';
 import { rejectUnknownKeys, requireRecord } from './world/validate';
 
+export type { ScenarioSoftBody, ScenarioSoftMesh } from './soft-scenario';
 export type ScenarioFormat = 'json' | 'yaml';
+
+/** One named, one-sided planar chain in the asset's local coordinates. */
+export interface ScenarioChain extends AttachedChainOptions {
+  readonly id: string;
+  readonly vertices: readonly NumericInput[];
+}
+
+/** A sparse editable grid in asset-local coordinates. */
+export interface ScenarioVoxelGrid extends VoxelOptions {
+  readonly id: string;
+  readonly cells: readonly NumericInput[];
+  readonly voxelSize: NumericInput;
+  /** Adjacent grids on the same instance. Coupling is bidirectional. */
+  readonly neighbors?: readonly string[];
+}
 
 export interface ScenarioAsset {
   readonly id: string;
   readonly body: BodyDescriptor;
   /** Initial constraints in world coordinates for dynamic instances. */
   readonly axisLocks?: AxisLocks;
+  readonly solver?: BodySolverOptions;
   readonly colliders?: readonly ColliderDescriptor[];
+  /** Chain IDs are local to this asset. Every instance owns separate segments. */
+  readonly chains?: readonly ScenarioChain[];
+  readonly voxelGrids?: readonly ScenarioVoxelGrid[];
 }
 
 export interface ScenarioInstance extends Pick<
@@ -37,6 +81,7 @@ export interface ScenarioInstance extends Pick<
   readonly asset: string;
   /** Replace the asset's locks, or pass an empty object to clear them. */
   readonly axisLocks?: AxisLocks;
+  readonly solver?: BodySolverOptions;
 }
 
 export interface ScenarioJoint extends Omit<JointDescriptor, 'bodyA' | 'bodyB'> {
@@ -66,6 +111,30 @@ export type LoadedController =
   | { readonly type: 'wheeled'; readonly vehicle: Vehicle }
   | { readonly type: 'tracked'; readonly vehicle: TrackedVehicle; readonly soil?: Soil };
 
+/** Select instance-local pads or a body's complete evolving collider set. */
+export type ScenarioSoilLoad = { readonly body: string } & (
+  | Omit<SoilFootprint, 'body'>
+  | (Omit<SoilColliderFootprint, 'body' | 'colliders'> & { readonly colliders: 'all' })
+);
+export interface ScenarioSoil {
+  readonly id: string;
+  readonly options: SoilOptions;
+  readonly loads: readonly ScenarioSoilLoad[];
+}
+export interface LoadedSoil {
+  readonly soil: Soil;
+  readonly loads: readonly SoilLoad[];
+}
+
+export interface ScenarioSoftSkin {
+  readonly id: string;
+  readonly body: string;
+  readonly binding:
+    | SoftSkinOptions
+    | DirectSkinOptions
+    | { readonly mode: 'refine'; readonly subdivisions?: number };
+}
+
 export interface Scenario {
   readonly version: 1;
   readonly world: Omit<WorldOptions, 'initialBodyCapacity'>;
@@ -73,20 +142,48 @@ export interface Scenario {
   readonly instances: readonly ScenarioInstance[];
   readonly joints?: readonly ScenarioJoint[];
   readonly controllers?: readonly ScenarioController[];
+  readonly softBodies?: readonly ScenarioSoftBody[];
+  readonly softSkins?: readonly ScenarioSoftSkin[];
+  readonly soils?: readonly ScenarioSoil[];
 }
 
 export interface LoadedScenario {
   readonly world: World;
   readonly bodies: ReadonlyMap<string, BodyHandle>;
+  /** Instance ID to local chain ID to live handle. Only populated groups appear. */
+  readonly chains: ReadonlyMap<string, ReadonlyMap<string, ChainHandle>>;
+  readonly voxelGrids: ReadonlyMap<string, ReadonlyMap<string, VoxelGridHandle>>;
   readonly joints: ReadonlyMap<string, JointHandle>;
   readonly controllers: ReadonlyMap<string, LoadedController>;
+  /** Advance these together with stepSoftBodies on the same world. */
+  readonly softBodies: ReadonlyMap<string, SoftBody>;
+  readonly softSkins: ReadonlyMap<string, SoftSkin>;
+  readonly soils: ReadonlyMap<string, LoadedSoil>;
   readonly scenario: Scenario;
 }
 
-const rootKeys = new Set(['version', 'world', 'assets', 'instances', 'joints', 'controllers']);
+const rootKeys = new Set([
+  'version',
+  'world',
+  'assets',
+  'instances',
+  'joints',
+  'controllers',
+  'softBodies',
+  'softSkins',
+  'soils',
+]);
 const wheeledKeys = new Set(['id', 'type', 'chassis', 'options']);
 const trackedKeys = new Set([...wheeledKeys, 'soil']);
-const assetKeys = new Set(['id', 'body', 'colliders', 'axisLocks']);
+const assetKeys = new Set([
+  'id',
+  'body',
+  'colliders',
+  'chains',
+  'voxelGrids',
+  'axisLocks',
+  'solver',
+]);
 const instanceKeys = new Set([
   'id',
   'asset',
@@ -95,6 +192,7 @@ const instanceKeys = new Set([
   'linearVelocity',
   'angularVelocity',
   'axisLocks',
+  'solver',
 ]);
 
 function rows<T extends { readonly id: string }>(
@@ -120,18 +218,67 @@ function resolve<T>(table: ReadonlyMap<string, T>, id: string, label: string): T
   return value;
 }
 
+/** Resolve an instance-local chain ID, rejecting unknown or removed bindings. */
+export function getScenarioChain(scene: LoadedScenario, instance: string, id: string): ChainHandle {
+  const body = resolve(scene.bodies, instance, 'instance');
+  const handle = scene.chains.get(instance)?.get(id);
+  if (handle === undefined) throw new RangeError(`unknown chain "${id}" on instance "${instance}"`);
+  if (scene.world.colliders.chains?.byHandle.get(handle)?.body !== body)
+    throw new RangeError(`stale chain "${id}" on instance "${instance}"`);
+  return handle;
+}
+
+/** Resolve a named grid after cell, neighbor or material edits. */
+export function getScenarioVoxelGrid(
+  scene: LoadedScenario,
+  instance: string,
+  id: string
+): VoxelGridHandle {
+  const body = resolve(scene.bodies, instance, 'instance');
+  const handle = scene.voxelGrids.get(instance)?.get(id);
+  if (handle === undefined)
+    throw new RangeError(`unknown voxel grid "${id}" on instance "${instance}"`);
+  if (scene.world.colliders.voxels?.byHandle.get(handle)?.body !== body)
+    throw new RangeError(`stale voxel grid "${id}" on instance "${instance}"`);
+  return handle;
+}
+
 function instantiate(
   world: World,
   asset: ScenarioAsset,
-  overrides: Partial<BodyDescriptor> & { readonly axisLocks?: AxisLocks }
-): BodyHandle {
-  const { axisLocks = asset.axisLocks, ...state } = overrides;
+  overrides: Partial<BodyDescriptor> & Pick<ScenarioInstance, 'axisLocks' | 'solver'>
+) {
+  const { axisLocks = asset.axisLocks, solver, ...state } = overrides;
   const body = addBody(world, { ...asset.body, ...state });
   if (axisLocks !== undefined) setAxisLocks(world, body, axisLocks);
+  if (asset.solver !== undefined) setBodySolverOptions(world, body, asset.solver);
+  if (solver !== undefined) setBodySolverOptions(world, body, solver);
   addColliders(world, body, asset.colliders ?? []);
+  const voxelGrids = new Map<string, VoxelGridHandle>();
+  if (asset.voxelGrids !== undefined) {
+    const grids = rows('voxel grids', asset.voxelGrids);
+    for (const { id, cells, voxelSize, neighbors = [], ...settings } of grids.values()) {
+      if (!Array.isArray(neighbors) || new Set(neighbors).size !== neighbors.length)
+        throw new TypeError('expected distinct voxel grid neighbors');
+      if (!Array.isArray(cells)) throw new TypeError('expected voxel coordinate rows');
+      voxelGrids.set(id, addVoxelGrid(world, body, cells, voxelSize, settings));
+    }
+    for (const { id, neighbors = [] } of grids.values())
+      for (const other of neighbors)
+        combineVoxelStates(
+          world,
+          voxelGrids.get(id)!,
+          resolve(voxelGrids, other, 'voxel neighbor')
+        );
+  }
   if (asset.body.type === 'dynamic' && !Number.isFinite(getMass(world, body)))
     throw new TypeError('dynamic asset requires mass or mass-bearing colliders');
-  return body;
+  const chains = new Map<string, ChainHandle>();
+  if (asset.chains !== undefined) {
+    for (const { id, vertices, ...options } of rows('chains', asset.chains).values())
+      chains.set(id, addChain(world, body, vertices, options));
+  }
+  return { body, chains, voxelGrids };
 }
 
 /** Validate and instantiate the entire document in a fresh world. */
@@ -151,19 +298,27 @@ function build(scenario: Scenario): LoadedScenario {
     requireRecord('asset body', asset.body);
     if (asset.colliders !== undefined && !Array.isArray(asset.colliders))
       throw new TypeError('colliders must be an array');
+    if (asset.voxelGrids !== undefined && !Array.isArray(asset.voxelGrids))
+      throw new TypeError('voxelGrids must be an array');
     if (
       asset.body.type === 'dynamic' &&
       !asset.colliders?.some((c) => c.contributesMass !== false) &&
+      !asset.voxelGrids?.some((g) => g.contributesMass !== false && g.cells?.length) &&
       asset.body.mass === undefined
     )
       throw new TypeError('dynamic asset requires mass or colliders');
-    removeBody(scratch, instantiate(scratch, asset, {}));
+    removeBody(scratch, instantiate(scratch, asset, {}).body);
   }
   const bodies = new Map<string, BodyHandle>();
+  const chains = new Map<string, ReadonlyMap<string, ChainHandle>>();
+  const voxelGrids = new Map<string, ReadonlyMap<string, VoxelGridHandle>>();
   for (const instance of rows('instances', scenario.instances).values()) {
     rejectUnknownKeys('instance', instance, instanceKeys);
     const { id, asset, ...overrides } = instance;
-    bodies.set(id, instantiate(world, resolve(assets, asset, 'asset'), overrides));
+    const attached = instantiate(world, resolve(assets, asset, 'asset'), overrides);
+    bodies.set(id, attached.body);
+    if (attached.voxelGrids.size) voxelGrids.set(id, attached.voxelGrids);
+    if (attached.chains.size) chains.set(id, attached.chains);
   }
   const joints = new Map<string, JointHandle>();
   for (const joint of rows('joints', scenario.joints ?? []).values()) {
@@ -193,7 +348,46 @@ function build(scenario: Scenario): LoadedScenario {
       });
     }
   }
-  return { world, bodies, joints, controllers, scenario };
+  const softBodies = new Map<string, SoftBody>();
+  for (const spec of rows('soft bodies', scenario.softBodies ?? []).values())
+    softBodies.set(spec.id, instantiateSoftBody(world, spec, bodies));
+  const softSkins = new Map<string, SoftSkin>();
+  for (const spec of rows('soft skins', scenario.softSkins ?? []).values()) {
+    rejectUnknownKeys('soft skin', spec, new Set(['id', 'body', 'binding']));
+    const body = resolve(softBodies, spec.body, 'soft body');
+    const { binding } = spec;
+    requireRecord('skin binding', binding);
+    if (binding.mode === 'refine') {
+      rejectUnknownKeys('refined skin', binding, new Set(['mode', 'subdivisions']));
+      softSkins.set(spec.id, refineSoftSurface(body, binding.subdivisions));
+    } else softSkins.set(spec.id, bindSoftSkin(body, binding));
+    skinNames.set(softSkins.get(spec.id)!, spec.id);
+  }
+  const soils = new Map<string, LoadedSoil>();
+  for (const spec of rows('soils', scenario.soils ?? []).values()) {
+    rejectUnknownKeys('soil', spec, new Set(['id', 'options', 'loads']));
+    if (!Array.isArray(spec.loads)) throw new TypeError('expected soil loads');
+    const loads: SoilLoad[] = spec.loads.map((load: ScenarioSoilLoad) => {
+      requireRecord('soil load', load);
+      if ('colliders' in load && load.colliders !== 'all')
+        throw new RangeError('scenario collider selection must be all');
+      return { ...structuredClone(load), body: resolve(bodies, load.body, 'soil body') };
+    });
+    validateSoilLoads(world, loads);
+    soils.set(spec.id, { soil: createSoil(spec.options), loads });
+  }
+  return {
+    world,
+    bodies,
+    chains,
+    voxelGrids,
+    joints,
+    controllers,
+    softBodies,
+    softSkins,
+    soils,
+    scenario,
+  };
 }
 
 function parseYaml(text: string): unknown {
@@ -215,6 +409,15 @@ function portable(_key: string, value: unknown): unknown {
     (typeof value === 'number' && !Number.isFinite(value))
   )
     throw new TypeError('scenario values must be defined, non-null and finite');
+  if (
+    _key === 'binding' &&
+    typeof value === 'object' &&
+    'vertices' in value &&
+    value.vertices instanceof Float32Array &&
+    (!('mode' in value) || value.mode === 'cells') &&
+    !('precision' in value)
+  )
+    return { ...value, precision: 'float32' };
   if (ArrayBuffer.isView(value) && !(value instanceof DataView))
     return Array.from(value as unknown as ArrayLike<number>);
   return value;

@@ -55,30 +55,208 @@ World vectors use xyz and rotations use wxyz, even for planar worlds. Curves are
 
 ## Box command recordings
 
-`inspectBoxRecording(bytes)` reads the header and counts framed commands and steps. `replayBoxCommands(bytes, initial, options)` executes supported commands on a private copy of a matching PhysJS world. Both accept a Uint8Array (including a Node Buffer) or ArrayBuffer. Use trusted local recordings only. A large file can request significant amounts of computation and memory.
+`inspectBoxRecording(bytes)` reads the header and counts framed commands and steps. `decodeBoxSnapshot(bytes)` reconstructs the initial world from a supported recording. `replayBoxRecording(bytes, options)` reconstructs it and runs the commands. These functions accept a Uint8Array (including a Node Buffer) or ArrayBuffer containing the complete recording. Use trusted local recordings only. A large file can request significant amounts of computation and memory.
 
 ```ts
 import { readFileSync } from 'node:fs';
-import { createWorld, inspectBoxRecording, replayBoxCommands, seekFrame } from '@danielsimonjr/physjs';
+import { decodeBoxSnapshot, getPosition, replayBoxRecording, seekFrame } from '@danielsimonjr/physjs';
 
-const bytes = readFileSync('functions/tests/fixtures/capture.b3rec');
-const { dims, frames } = inspectBoxRecording(bytes);
-const initial = createWorld({ dims, solver: { sleeping: false } });
-const { world, history, bodies } = replayBoxCommands(bytes, initial, { capacity: frames + 1 });
+const bytes = readFileSync('functions/tests/fixtures/populated.b3rec');
+const initial = decodeBoxSnapshot(bytes);
+const ball = initial.bodies.get(8590000130n)!;
+console.log(initial.config.stepIndex, getPosition(initial.world, ball));
+
+const { world, history } = replayBoxRecording(bytes, { capacity: 6 });
 seekFrame(world, history, 3);
-console.log(world.time, bodies.get(4294967297n));
+console.log(world.time, getPosition(world, ball));
 ```
 
-The native snapshot at the start of the file is opaque. Supply the corresponding starting poses, geometry and world settings in `initial`. For bodies that already exist when recording starts, pass `bodies: new Map([[storedId, handle]])` in the options. Use the full unsigned 64-bit value from the native `StoreBodyId` as a bigint. New body IDs and circle or sphere shape IDs are mapped automatically. The returned maps describe the final world. Rewinding the history does not rewind these maps. Frame zero precedes the first command. Each native step adds one sample after all its substeps. Applied loads persist across those substeps. Set `advance` to use a custom synchronous PhysJS stepper. By default the history retains up to 600 frames.
+### Embedded initial worlds
 
-Supported streams use little-endian single-precision positions, metres, and the command framing from [Box2D 3.2.0 format 3.13](https://github.com/erincatto/box2d/blob/v3.2.0/src/recording_ops.inl) or [Box3D 0.1.0 format 2.2](https://github.com/erincatto/box3d/blob/v0.1.0/src/recording_ops.inl). Both have a one-byte opcode and a three-byte payload length. The reader bounds each payload separately and stops before the Box3D geometry registry.
+| Recording | Embedded image | Layout hash | Body, simulation, state and shape sizes in bytes |
+| --- | --- | --- | --- |
+| Box2D 3.13 | BNS2 version 13 | `0x8ed8d0ce` | 104, 96, 32, 280 |
+| Box3D 2.2 | BNS3 version 1 | `0x8d583da6` | 144, 220, 56, 240 |
 
-- Supported operations include gravity, motion locks, hit thresholds and recycling changes, active body creation and destruction, transforms, velocities, damping, gravity scale, forces, torques, impulses, sleep, and creating or removing circles and spheres. Each frame can request 1–1024 substeps.
-- Native solver internals, state hashes, per-body sleeping thresholds, safety factors, native overlap subscriptions, custom data and display metadata do not drive PhysJS. The returned `hashes` contain the recorded values for comparison with native tools. Use PhysJS checksums for PhysJS replay.
-- Default all-bit masks map to all 32 PhysJS bits. Other masks must fit 32 bits. Unsupported filters, deferred mass updates, native bullet bodies, unsupported opcodes such as joint creation and malformed payloads cause a diagnostic with the opcode and byte offset. Commands are evaluated with PhysJS contact, mass and integration rules. Full native snapshot restoration and general geometry registry import remain open.
+These layouts were measured on 64-bit, little-endian, single-precision builds with metres as the length unit. Both formats store raw structures. The reader checks the recording and image versions, pointer width, layout hash, precision, nested array bounds and exact image length. It checks sparse IDs, free slots, solver indices and body ownership of each shape. The initial state-hash command supplies the world slot used in native IDs. Box3D may also require geometry from the recording's trailing registry. A bare image lacks these parts.
+
+- The imported world starts at time and step zero. `config.stepIndex` gives the native step counter as a bigint. Gravity, sleep and warm start switches, restitution and hit thresholds, contact recycling and continuous motion settings carry over. Bullet bodies use PhysJS sweeps when continuous motion is enabled. `config` also reports native speed caps, contact tuning, restitution iterations and propagation in 2D and speculative contacts in 3D. These last settings are informational.
+- Static, velocity-controlled kinematic and awake or sleeping dynamic bodies retain their poses, velocities, damping and gravity scale. Dynamic bodies also retain mass, principal moments, axis locks, bullet flags, pending force and torque, sleep policy and timer. The native sleep threshold supplies both PhysJS speed thresholds. A fully locked native body with zero rotational inertia keeps its locks and uses geometric moments for a later unlock.
+- Initial geometry supports the shapes below, including owned Box2D chains. This includes shape filters, sensors, material coefficients and per-face mesh and height field materials. Geometry and broadphase structures are rebuilt. Native collision caches, warm-start impulses, island topology, prior overlap events and host callbacks are discarded. An existing contact can generate a fresh start event on the first PhysJS step.
+- [Disabled bodies](#disabled-bodies-in-box-recordings) keep their type, geometry and joint bindings. Sleeping kinematic bodies and locks on non-dynamic bodies are rejected. Dynamic bodies require positive mass and principal inertia about their origin. Small centroid residuals up to 1 μm on a single centred solid are treated as zero. The reconstructed compound must also pass PhysJS mass and alignment checks. Later density or geometry edits recompute mass using PhysJS rules.
+
+The [2D](../../functions/tests/fixtures/populated.b2rec) and [3D](../../functions/tests/fixtures/populated.b3rec) recordings start after a 10 ms native step in the second world slot. They include six live bodies, recycled IDs, deleted slots, a sleeping body, a moving sensor, a locked bullet and a ball touching a static capsule. The tracked ball is in free flight. Its radius is 0.5 m, density 2, gravity scale 0.5 and initial spin 0.75 rad/s around Z in 2D or X in 3D. Gravity is −3 m/s² along Y. Before recording, the generator applies force (2.5, −0.5) N and torque 0.25 N m along the spin axis. It then runs five 20 ms frames with two substeps each. Frames 2–5 respectively raise friction, apply a +X impulse of 1 N s, remove the sensor shape and destroy the bullet body.
+
+[Sample rows](../../functions/tests/fixtures/populated.json) include the initial state and each completed frame. Columns give position, angle or wxyz quaternion, linear and angular velocity, mass and principal moments. [Both steppers](../../functions/tests/box-snapshot.test.ts) produced identical PhysJS checksums. The largest absolute component differences from native samples for the tracked ball were as follows.
+
+| Quantity | Box2D | Box3D |
+| --- | ---: | ---: |
+| Position | 0.239 μm | 0.202 μm |
+| Angle or quaternion component | 1.54 × 10⁻⁶ rad | 1.53 × 10⁻⁷ |
+| Linear velocity | 9.04 × 10⁻⁸ m/s | 1.03 × 10⁻⁷ m/s |
+| Angular velocity | 1.65 × 10⁻⁸ rad/s | 6.07 × 10⁻⁸ rad/s |
+
+These measurements cover the free-flight ball. They do not measure the effect of rebuilding contacts on stacks or bouncing bodies.
+
+### Existing joints and chains
+
+Use `decodeBoxSnapshot` to inspect joints and chains before any commands run. `initial.joints` and `initial.chains` resolve native IDs against that world. Keep the whole result if you intend to replay it. Its `jointState` map also holds the settings of disabled controls. Treat those arrays as read-only. The data supports `structuredClone`, and each replay uses a fresh copy of the controls.
+
+```ts
+import { readFileSync } from 'node:fs';
+import { decodeBoxSnapshot, getJoint, replayBoxCommands, seekFrame } from '@danielsimonjr/physjs';
+
+const bytes = readFileSync('functions/tests/fixtures/embedded.b2rec');
+const initial = decodeBoxSnapshot(bytes);
+const slider = initial.joints.get(30064771073n)!;
+const { world, history } = replayBoxCommands(bytes, initial.world, initial);
+for (const frame of [0, 1, 4]) {
+  seekFrame(world, history, frame);
+  console.log(frame, getJoint(world, slider)?.motor);
+}
+```
+
+The motor is off at frame zero. Its original target of 0.75 m/s and force cap of 50 N return at frame 1. Frame 4 shows the reverse target of −0.6 m/s with a cap of 35 N. For direct playback `replayBoxRecording(bytes)` supplies all bindings automatically.
+
+The importer pairs each 72-byte joint row with a simulation record of 252 bytes in 2D or 444 bytes in 3D. Awake joints are located by constraint graph color and local index. Other joints use the corresponding solver set. The importer checks each ID, type, owner and body link before installing the joint. It restores both local frames, collision policy, switches and control settings, including the Box2D pogo's persistent spring velocity and impulse. It leaves sleeping bodies asleep. Native warm-start rows, reaction reporting, per-joint solver tuning and event thresholds are discarded.
+
+Box2D stores ordered segment IDs in each chain. Segment slots may have been recycled out of order. The importer recovers shared vertices and endpoint ghosts, checks adjacent segments and records the handle for every original segment in `shapeParts`. The image has no loop flag. Matching start and end points with consistent wraparound neighbours identify a loop. Broken ownership, inconsistent ghosts and self-intersections are rejected. Removing a chain retires its segment bindings.
+
+The [planar](../../functions/tests/fixtures/embedded.b2rec) and [spatial](../../functions/tests/fixtures/embedded.b3rec) recordings begin after two native 1/60 s frames with two substeps each, in zero gravity. Each has all nine joint families, a recycled filter ID and a free joint slot. A rail and hinge are moving at capture. The distance joint connects a sleeping ball at X = 22 m to a fixed anchor at X = 20 m. Frame 2 wakes it and enables the spring with its previously inactive motor set to −0.5 m/s. Frame 4 changes the target to +0.25 m/s. Frame 7 removes the joint. The remaining commands include actuator changes, local frame edits, a filter removal and destruction of a body with a weld.
+
+[Measured samples](../../functions/tests/fixtures/embedded.json) give the initial frame and 13 further frames. Columns are slider position and speed, hinge angle and speed, tethered body X and X speed, vector motor body X speed and wheel Z angular speed. The [replay tests](../../functions/tests/box-embedded.test.ts) check both steppers. Maximum absolute differences from native samples are rounded up below.
+
+| Quantity | Box2D | Box3D |
+| --- | ---: | ---: |
+| Slider position | 1.538 mm | 1.680 mm |
+| Hinge angle | 0.005381 rad | 0.007484 rad |
+| Tethered body X | 9.16 μm | 9.16 μm |
+| Tethered and motor body X speeds | < 10⁻⁷ m/s | < 10⁻⁷ m/s |
+| Wheel Z angular speed | < 10⁻⁷ rad/s | 0.002414 rad/s |
+| Slider speed on stop entry | 0.670 m/s | 0.450 m/s |
+| Hinge speed on stop entry | 0.715 rad/s | 0.647 rad/s |
+
+Both stops engage at frame 1. The native relaxation pass removes approach speed on that frame. PhysJS settles on the next frame. Excluding frame 1, slider and hinge speed errors stayed below 0.019 m/s and 0.05 rad/s in both runs.
+
+The planar scene also contains an open chain and a triangle loop. In Box2D and PhysJS, downward rays from Y = −2 m at X = 1.5, −1.5 and 9 m hit Y = −3.5, −3.5 and −5 m. Initial friction was 0.25, 0.5 and 0.25. After frame 2 it was 0.25, 0.875 and 0.5. Removing the loop at frame 5 left the final ray with no hit.
+
+### Supplying a world and replaying commands
+
+`replayBoxCommands(bytes, initial, options)` executes supported commands on a private copy of a matching PhysJS world and skips the embedded image. This is useful for manually constructed starting states. With a decoded image, use `replayBoxCommands(bytes, initial.world, initial)` to reuse its native bindings and initial hit and continuous motion settings.
+
+For bodies that already exist when recording starts, pass `bodies: new Map([[storedId, handle]])` in the options. Use the full unsigned 64-bit value from the native `StoreBodyId` as a bigint. New body and shape IDs are mapped automatically. For shapes already present, supply `shapeParts: new Map([[storedShapeId, [colliderHandle]]])`. A surface can have multiple handles. Each must belong to the same body. In the result, `shapes` gives the first collider per native shape and `shapeParts` gives all of them. Material edits and destruction apply to every part. The returned maps describe the final world. Rewinding the history does not rewind these maps. Frame zero precedes the first command. Each native step adds one sample after all its substeps. Applied loads persist across those substeps. Set `advance` to use a custom synchronous PhysJS stepper. By default the history retains up to 600 frames.
+
+Supported streams use little-endian single-precision positions, metres, and the command framing from [Box2D 3.2.0 format 3.13](https://github.com/erincatto/box2d/blob/v3.2.0/src/recording_ops.inl) or [Box3D 0.1.0 format 2.2](https://github.com/erincatto/box3d/blob/v0.1.0/src/recording_ops.inl). Both have a one-byte opcode and a three-byte payload length. The reader bounds each payload separately. For Box3D, it also indexes the trailing geometry registry. `inspectBoxRecording` reports the ordered `geometryKinds` array. Kinds 0, 1, 2 and 3 denote convex hulls, triangle meshes, height fields and static compounds. The reader checks the native layout version and array bounds before unpacking referenced geometry. It ignores the optional query-tag table.
+
+- Supported operations include gravity, motion locks, hit thresholds and recycling changes, body creation and destruction, disabling and enabling bodies, transforms, velocities, damping, gravity scale, forces, torques, impulses, sleep, shape creation and removal, positive density changes on mass-bearing shapes, friction, restitution, stationary surface materials, hit subscriptions and filter changes. Each frame can request 1–1024 substeps.
+- Native solver internals, state hashes, safety factors, native overlap subscriptions, custom data and display metadata do not drive PhysJS. The returned `hashes` contain the recorded values for comparison with native tools. Use PhysJS checksums for PhysJS replay.
+- Default all-bit masks map to all 32 PhysJS bits. Other masks must fit 32 bits. Unsupported filters, deferred mass updates, unsupported opcodes such as live joint event threshold edits and malformed payloads cause a diagnostic with the opcode and byte offset. Commands are evaluated with PhysJS contact, mass and integration rules. Dynamic bodies must keep their origin at the mass centroid and axes aligned to principal inertia. General deferred mass edits and moving materials remain unsupported.
+
+Native rolling coefficients map to dimensionless [rolling resistance](COLLIDERS.md#rolling-resistance-and-angular-impulse). The [2D](../../functions/tests/fixtures/rolling.b2rec) and [3D](../../functions/tests/fixtures/rolling.b3rec) captures use a moving ball of radius 0.25 m on a static ball of radius 0.75 m. Their coefficients are 0.1 and 0.05. After four 10 ms frames, both steppers match the measured angular velocity components within 3 × 10⁻⁷ rad/s in 2D and 4 × 10⁻⁵ rad/s in 3D.
+
+### Supported geometry
+
+Both dimensions support arbitrarily oriented capsules and their degenerate ball case. Planar recordings also support circles, segments, standalone chain segments with ghost vertices and convex polygons with optional rounded borders. The planar decoder also restores complete open and loop chains, per-segment materials and chain removal. Supply a `chains` map for chains present at recording start. Returned `chains` maps stored chain IDs to live PhysJS chain handles. The [chain capture](../../functions/tests/fixtures/chain.b2rec) has a 6 m open chain with two segments and endpoint ghosts plus a triangular loop. Across three frames, segment friction changes from 0.5 to 0.875, all loop frictions change from 0.25 to 0.5, and the loop is removed. Seeking the history restores the segment materials and topology in each frame.
+
+Box3D recordings support spheres and registry hulls, scaled meshes and quantized height fields. PhysJS rebuilds the convex hull from points. Meshes and grid cells become individual two-sided triangles with the recorded winding and diagonal. Hole cells contribute no faces. Negative scale along an odd number of axes reverses the mesh winding. The [material capture](../../functions/tests/fixtures/materials.b3rec) uses a reflected two-triangle mesh, a height field and one sphere with a single material override. Five downward rays selected the recorded friction sequence of 0.25, 0.75, 0.25, 0.75 and 0.25. Mesh indices select individual triangles and height-field indices select both triangles in each cell. Native adjacency, edge flags, tree topology and contact caches are not transferred. A grid with no surface is rejected.
+
+Box3D static compounds use the 64-bit layout. Each compound becomes one group of colliders for its capsules, hulls, meshes and spheres. The decoder applies each local transform, nonuniform mesh scale and child material, including shared hull and mesh references. It discards the native tree and rebuilds the geometry in PhysJS. A [compound capture](../../functions/tests/fixtures/compound.b3rec) checks a horizontal capsule, two instances of the same box hull with one rotated by 90 degrees, a sphere and a scaled twelve-triangle mesh. Downward rays from y = 3 m at z = 0.125 m and x = 0, 4, 8, 12 and 16 m hit heights of 0.21650624, 0.5, 1, 0.61237240 and 1.25 m in Box3D. PhysJS agreed within 0.2 μm for each ray.
 
 ### Independent captures
 
-[Tests](../../functions/tests/box-recording.test.ts) read six binary files produced directly by the native libraries. The two `impact` captures repeat the [hit experiment](COLLIDERS.md#impact-comparisons) with a 2.5 m/s threshold and a Z-axis rotation lock on the second body. In 3D the first body also has its X rotation locked at creation. Both engines and PhysJS report one hit at 4 m/s. The `capture` pair starts before creating a body. The `bound` pair starts after creation. The [measured positions and velocities](../../functions/tests/fixtures/box-frames.json) are identical between the two runs of each engine.
+[Tests](../../functions/tests/box-recording.test.ts) read six motion and impact files produced directly by the native libraries. The two `impact` captures repeat the [hit experiment](COLLIDERS.md#impact-comparisons) with a 2.5 m/s threshold and a Z-axis rotation lock on the second body. In 3D the first body also has its X rotation locked at creation. Both engines and PhysJS report one hit at 4 m/s. The `capture` pair starts before creating a body. The `bound` pair starts after creation. The [measured positions and velocities](../../functions/tests/fixtures/box-frames.json) are identical between the two runs of each engine.
 
 To reproduce the captures, disable sleep and start with zero gravity. Use one dynamic circle or sphere of radius 0.5 m and density 2 at the origin with +X speed 1 m/s and zero friction. Set gravity to −2 m/s² along Y, set the recycling distance to 0.02 m and disable recycling on the body. Step five times at 0.02 s with two substeps. Before steps 2–5 respectively, set velocity to (2, −1), apply +1.75 N s along X at the centre, set gravity scale to 0.5, then apply +4 N along Y at the centre. Leave all Z components zero. Save the recording after the fifth step. The tests check each X and Y sample within 3e−8 m and 2e−7 m/s on both PhysJS backends. This experiment exercises command translation and free motion. It does not compare constrained trajectories.
+
+
+[Geometry tests](../../functions/tests/box-geometry.test.ts) use two more native captures. With gravity disabled, create a dynamic box at x = 30 m with half-extents (0.5, 1) in 2D or (0.5, 1, 1.5) in 3D. Change density to 2 and restitution to 0.625. Move along +X at 2 m/s for two 50 ms frames with two substeps each. The measured masses were 4 and 12 kg. Both native libraries reported x = 30.1000004 and 30.2000008 m. Both PhysJS steppers matched within 1 μm.
+
+The following closest rays start at y = 3 m and travel down 10 m after frame one. Distances are metres. The rounded planar face is 5 mm closer in the geometric PhysJS ray test. The recorded mesh has scale (2, 1, 0.5) and the height field has scale (2, 2, 1) with the second cell omitted. The tests check that friction reaches all twelve mesh triangles, then verify that removing the mesh before frame two removes every face.
+
+| Engine and target | Start x, z | Native | PhysJS |
+| --- | --- | ---: | ---: |
+| Box2D diagonal capsule | 0 | 2.64644670 | 2.64644661 |
+| Box2D segment | 3 | 6 | 6 |
+| Box2D rounded polygon | 10 | 2.63000011 | 2.625 |
+| Box3D diagonal capsule | 0, 0 | 2.75 | 2.75 |
+| Box3D scaled box mesh | 11.5, 0.25 | 2 | 2 |
+| Box3D compressed grid | 20.5, 0.25 | 2.62500954 | 2.62500954 |
+| Box3D hole | 23, 0.25 | miss | miss |
+| Box2D and Box3D moving box | 30, 0 | 2 | 2 |
+
+
+### Disabled bodies in Box recordings
+
+The decoder accepts disabled static, kinematic and dynamic bodies in the initial image and the `isEnabled` flag on creation. It restores disabled joints from solver set 1 and checks that at least one endpoint is disabled. Use `isBodyEnabled(world, body)` after `seekFrame` to inspect the recorded state. Body, shape and joint handles survive a disable. A joint resumes when both endpoints are enabled.
+
+Replay handles `BodyDisable` and `BodyEnable` (0x36 and 0x37 in Box2D, 0x34 and 0x35 in Box3D). Box stores no velocities for disabled bodies. Replay therefore drops initial velocities on disabled creation and clears both velocities on each state transition. Repeating a command in the same state preserves the current motion. Direct PhysJS calls to `setBodyEnabled` preserve paused velocities.
+
+While a body is disabled, replay validates but ignores velocity, awake, force, torque and impulse commands for that body. Pending loads from before deactivation stay on the body until it resumes or a recorded clear-forces command removes them. Shape queries omit the body, and its attached joints exert no forces while disabled.
+
+The [Box2D](../../functions/tests/fixtures/disabled.b2rec) and [Box3D](../../functions/tests/fixtures/disabled.b3rec) captures use gravity zero, radius 0.5 m, density 2, and six 50 ms frames of two substeps each. [Native samples](../../functions/tests/fixtures/disabled.json) record enabled state, X position, X velocity and Z angular velocity in body creation order. The initial world contains a disabled static anchor at X = 10 m, its welded dynamic follower, a disabled dynamic ball at the origin with 8 N pending along X, and a disabled kinematic ball at X = 20 m. The first commands create another disabled dynamic ball at X = 30 m and request motion and loads on disabled bodies.
+
+On frame 2 the original dynamic ball resumes with the pending force. Its measured X speed was 0.25464791 m/s in Box2D and 0.38197187 m/s in Box3D. A 3 N load applied before disabling it again survives frames 3 and 4. On frame 5 its speeds were 0.09549297 and 0.14323945 m/s. The weld releases when the anchor is disabled on frame 3. On frame 4 the follower is disabled, the anchor is enabled and moved to the measured follower position. On frame 5 the follower resumes under a 10 N load.
+
+[Replay tests](../../functions/tests/box-disabled.test.ts) compare all samples on the TypeScript and WASM steppers. The free and kinematic trajectories agree within 1.2 μm and 2 × 10⁻⁷ m/s. The native solvers allow a small weld displacement after the frame 2 impulse. PhysJS holds the initial position and later corrects the offset to the recorded anchor. The follower differs by up to 1.22 mm and 0.0122 m/s in 2D, and 1.83 mm and 0.0183 m/s in 3D.
+
+### Bullet switches and sleep policy
+
+Replay accepts dynamic body bullet flags at creation and later edits. The world continuous switch defaults to true and can be initialized with `options.continuous`. While enabled, a bullet triggers a [selective time-of-impact sweep](MOTION.md#selective-sweeps-and-predictive-contacts). One recorded substep may advance several shorter intervals. Only one history frame is saved per recorded step. Ordinary non-bullet pairs remain discrete in this reader. PhysJS also tests pairs of two selected bullets, which the native bullet policy excludes.
+
+[Captured bullet tests](../../functions/tests/box-body.test.ts) use matching 2D and 3D recordings. Fire a dynamic ball of radius 0.1 m from x = −1 m at 100 m/s toward a stationary kinematic ball of the same radius at the origin. Set gravity, friction and restitution to zero. Before each new 0.02 s frame reset the projectile's position and velocity. On frames 1 and 4 both switches are on, on frame 2 the projectile flag is off, and on frame 3 only the world switch is off. With either switch off both engines passed through to x = 1 m. With both on, Box2D 3.2.0 and Box3D 0.1.0 reported x = −0.195 m at 100 m/s. PhysJS resolved the collision at x = −0.2 m with zero final speed in the same frame.
+
+The reader also applies recorded warm starting, sleeping and restitution threshold switches. A disabled global sleep switch wakes resting bodies. A dynamic body's native sleep flag and threshold map to `canSleep` and the two speed thresholds. PhysJS compares linear and angular speeds independently. Box combines the speed of the fastest point with a position-correction estimate. The transition times may differ.
+
+### Joint recordings
+
+The decoder handles all nine joint creation commands in each of these two recording versions. It also reads type-specific setters, changes to either local frame, collision between the attached bodies, explicit wake requests and removal. The returned `joints` map resolves stored IDs for surviving joints. A body removal drops its attached joints from the map. Automatic import reads the same nine families from the initial snapshot.
+
+| Native joints | PhysJS representation and settings |
+| --- | --- |
+| Prismatic and revolute | `prismatic`, planar `revolute` or spatial `hinge`. Independent spring, limit and motor switches, frequency, damping, target, bounds, speed and force or torque cap. |
+| Wheel | Suspension frequency and damping, travel stops, spin speed and torque. Box3D also records steering switches, spring, target, torque and stops. |
+| Motor and weld | Vector drives and compliant frame springs with caps on `motor`. Independent linear and angular spring frequencies and damping on `fixed`. |
+| Distance and filter | Rigid or compliant length, force range, stops and drive on `distance`. Collision filtering on `filter`. |
+| Box2D mover and pogo | Centre velocity and component caps on `mover`. Spring, rest length, contact normal, force caps and persistent spring state on `pogo`. |
+| Box3D spherical and parallel | Swing cone, twist stops, orientation spring and velocity motor on `spherical`. Alignment spring and torque cap on `parallel`. |
+
+Frame orientations matter even if both anchor points coincide. The reference body rotation is the local rotation of frame A times the inverse local rotation of frame B. A rail or suspension follows frame A's X direction. A spatial hinge turns around its Z direction. The two wheel frames define independent Z axle directions. PhysJS converts a spherical target from the joint frame into body A coordinates. A settings edit preserves the reference and handle. Disabling a control retains its recorded values, including subsequent changes, for the next enable command.
+
+Use `seekFrame` to inspect the control state at earlier steps. The example below reads the third and sixth samples from the [spatial capture](../../functions/tests/fixtures/slider-hinge.b3rec).
+
+```ts
+import { readFileSync } from 'node:fs';
+import { createWorld, getJointCoordinate, replayBoxCommands, seekFrame } from '@danielsimonjr/physjs';
+
+const bytes = readFileSync('functions/tests/fixtures/slider-hinge.b3rec');
+const initial = createWorld({ dims: 3, gravity: [0, 0, 0] });
+const { world, history, joints } = replayBoxCommands(bytes, initial);
+const [slider, hinge] = joints.values();
+for (const frame of [3, 6]) {
+  seekFrame(world, history, frame);
+  console.log(getJointCoordinate(world, slider!), getJointCoordinate(world, hinge!));
+}
+```
+
+The [playback tests](../../functions/tests/box-joints.test.ts) run both PhysJS steppers against 15-frame [Box2D](../../functions/tests/fixtures/slider-hinge.b2rec) and [Box3D](../../functions/tests/fixtures/slider-hinge.b3rec) recordings. The [native sample rows](../../functions/tests/fixtures/slider-hinge.json) contain slider travel (m), slider speed (m/s), hinge angle (rad) and hinge body angular speed (rad/s) after each step. The angular speed is the planar scalar or the X component in 3D. The native programs use a fixed parent, balls of radius 0.5 m and density 1 at X = 0 and 3 m, zero gravity and two substeps per 1/60 s frame. The rails point up and the hinge starts with a nominal 0.15 rad offset. In 3D a quarter-turn about Y turns the hinge axis toward X.
+
+The initial commands are 0.75 m/s capped at 50 N and 1.5 rad/s capped at 30 N m. Both reach their upper stops on frame 3. Frame 5 disables both motors and limits and edits their settings. Frame 6 restores the switches and reverses motion at −0.6 m/s and −1.2 rad/s. Frames 9–12 engage 2 Hz springs with damping ratio 0.7 and targets of −0.06 m and −0.1 rad. Frame 13 brakes both motors. Frames 14 and 15 change and restore the rail anchor, hinge frame and collision flag.
+
+| Maximum absolute difference from native samples | Box2D | Box3D |
+| --- | ---: | ---: |
+| Rail travel, all frames | 1.538 mm | 1.680 mm |
+| Hinge angle, all frames | 0.005381 rad | 0.007484 rad |
+| Rail speed on frame 3 | 0.669484 m/s | 0.450000 m/s |
+| Angular speed on frame 3 | 0.713842 rad/s | 0.646266 rad/s |
+| Rail speed outside frame 3 | <0.019 m/s | <0.017 m/s |
+| Angular speed outside frame 3 | <0.050 rad/s | <0.033 rad/s |
+
+On frame 3 both native solvers report near-zero final speeds after relaxation. PhysJS reaches 0.035 m and 0.22 rad using the remaining travel divided by the substep duration, then stops on the next frame. The native solutions move slightly beyond those stops on frame 4. Expect differences from spring integration and finite solver iterations. The [planar](../../functions/tests/fixtures/link-controls.b2rec) and [spatial](../../functions/tests/fixtures/link-controls.b3rec) five-frame captures exercise the remaining families apart from distance. Both measured vector motors reached 1 m/s and 2 rad/s. Spatial wheel Z speed differed by under 0.0005 rad/s. On the frame with the spherical motor disabled the native Z speed was 1.654996 rad/s and PhysJS gave 1.711587 rad/s.
+
+Joint creation ignores native constraint tuning, event thresholds, drawing scale and user data. Live edits to common constraint tuning and force or torque event thresholds are unsupported and raise a diagnostic. Full PhysJS settings, including the solver's own stabilization and motor budgets, apply during replay. Changes and removals use PhysJS wake behavior. These captures check command and control behavior for the documented configurations. They do not establish identical trajectories for other mechanisms.
+
+### Distance joint recordings
+
+The decoder handles creating and removing distance joints, changing their length, and enabling and retuning springs, travel limits and motors. It converts the two recorded local anchors to world anchors at creation. The native spring switch selects variable-length behavior. While disabled, the motor and limit settings are retained for later activation.
+
+The [planar](../../functions/tests/fixtures/tether.b2rec) and [spatial](../../functions/tests/fixtures/tether.b3rec) captures fix the first anchor at x = 1 m and start a radius 0.5 m ball at x = 3 m. Gravity is zero. The first frame holds a rigid length of 2 m. In frame two, the recorded limits (3, 1) are reordered to [1, 3] m by both native engines and PhysJS. A zero-hertz spring with bounds of −40 and 30 N permits changing the length with a −0.5 m/s drive capped at 100 N. Frame three switches the rest length to 1.975 m and reverses the drive to 0.25 m/s. Frame four removes the joint. Using 50 ms frames and two substeps, both native engines measured x positions of 3, 2.974999905, 2.987499952, 3 and 3.012500048 m. [Both PhysJS steppers](../../functions/tests/box-recording.test.ts) matched to 0.1 μm. This experiment checks switching and velocity control without spring oscillation.

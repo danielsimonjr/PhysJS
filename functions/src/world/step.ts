@@ -4,6 +4,7 @@
  * integrator's position phase moves the bodies; resting bodies fall asleep.
  */
 
+import { disabledSlot } from './handles';
 import {
   BODY_FIELDS,
   BODY_TYPES,
@@ -29,6 +30,7 @@ import {
   type SolvedContact,
   type ContactMaterial,
 } from '../dynamics/solver';
+import { updateHingeAngles } from '../joints/joints';
 import { applySpringLoads, jointLinks, jointRows } from '../joints/rows';
 import { updateTouching, queueContactReports } from './events';
 import { flattenBodies } from './planar';
@@ -45,7 +47,8 @@ const sample = new Float64Array(SAMPLE_LAYOUT.length);
 function* integrating(world: World): Generator<[number, BodyTypeRecord]> {
   const store = world.bodies;
   for (let slot = 0; slot < store.size; slot++) {
-    if (store.alive[slot] !== 1 || store.fields.asleep[slot] === 1) continue;
+    if (store.alive[slot] !== 1 || store.fields.asleep[slot] === 1 || disabledSlot(store, slot))
+      continue;
     const row: BodyTypeRecord = BODY_TYPES[store.typeIndex[slot]!]!;
     if (row.integrates) yield [slot, row];
   }
@@ -112,7 +115,8 @@ export function beginDetection(
     world,
     settings?.contactMargin ?? SOLVER_DEFAULTS.contactMargin,
     settings?.recycleContacts ?? (settings?.contactRecycleDistance ?? 0) > 0,
-    initiators
+    initiators,
+    true
   );
   return { start, plan };
 }
@@ -135,7 +139,11 @@ export function beginStep(
   position: typeof step = advancePosition,
   hooks?: StepHooks,
   initiators?: ReadonlySet<BodyHandle>,
-  collision = localDetection(world, dt, hooks, initiators)
+  collision = localDetection(world, dt, hooks, initiators),
+  coupledSlots?: ReadonlySet<number>,
+  // Coupled models can inspect free velocities and wake participants before
+  // rigid effective masses and cached impulses are computed.
+  beforeConstraints?: () => void
 ) {
   const store = world.bodies;
   const overrides = new Map<ContactManifold, ContactMaterial>();
@@ -163,12 +171,14 @@ export function beginStep(
   startTargets(world, dt);
   applySpringLoads(world);
   velocity(world, dt);
-  if (world.locks) for (const h of world.locks.keys()) constrainVelocity(world, h);
+  if (world.locks)
+    for (const h of world.locks.keys()) if (!store.disabled?.has(h)) constrainVelocity(world, h);
+  beforeConstraints?.();
   wakeTouched(world, [...solving, ...jointLinks(world)]);
   updateTouching(world, manifolds);
-  const solve = prepareConstraints(world, solving, jointRows, dt, overrides, results);
+  const solve = prepareConstraints(world, solving, jointRows, dt, overrides, results, coupledSlots);
   const prepared = hooks?.profile ? performance.now() : 0;
-  return { batch: solve.batch, finish };
+  return { batch: solve.batch, bodies: solve.bodies, bodyOf: solve.bodyOf, finish };
   function finish(jobs = 0) {
     const solved = hooks?.profile ? performance.now() : 0;
     if (detection.next) world.solver.manifolds = detection.next;
@@ -177,9 +187,16 @@ export function beginStep(
     position(world, dt);
     finishTargets(world);
     flattenBodies(world);
+    updateHingeAngles(world);
     updateSleep(world, dt);
     for (const name of ACCUMULATORS) {
-      store.fields[name].fill(0, 0, store.size * BODY_FIELDS[name].components);
+      const width = BODY_FIELDS[name].components;
+      if (!store.disabled) store.fields[name].fill(0, 0, store.size * width);
+      else
+        for (let slot = 0; slot < store.size; slot++) {
+          if (!disabledSlot(store, slot))
+            store.fields[name].fill(0, slot * width, (slot + 1) * width);
+        }
     }
     world.time += dt;
     world.steps += 1;

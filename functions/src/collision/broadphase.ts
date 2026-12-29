@@ -18,7 +18,9 @@ import {
 } from '@danielsimonjr/physjs-core';
 import { createDynamicTree, aabbOverlap, type DynamicTree } from './dynamic-tree';
 import { jointExcludes } from '../joints/joints';
-import { requireSlot } from '../world/handles';
+import { requireSlot, activeCollider } from '../world/handles';
+import { halfSpaceBounds, isHalfSpace, planeAt, touchesPlane } from './half-space';
+import { contactPadding } from './skin';
 import { kernelOf } from './shape-kernels';
 import { dot, neg } from './vector';
 import { colliderPose, type Pose } from './pose';
@@ -48,6 +50,7 @@ export function poseAabb(pose: Pose, half: readonly number[], margin: number): A
 export function colliderAabb(world: World, collider: ColliderRecord, margin = 0): Aabb {
   const pose = colliderPose(world, collider);
   const shape = collider.shape;
+  if (isHalfSpace(shape)) return halfSpaceBounds(shape, pose, margin);
   const kernel = kernelOf(shape);
   if ('borderRadius' in shape) {
     // Project the core onto each world axis before growing by the isotropic
@@ -60,6 +63,13 @@ export function colliderAabb(world: World, collider: ColliderRecord, margin = 0)
     return { min: at(-1), max: at(1) };
   }
   return poseAabb(pose, kernel.halfExtents(shape), margin);
+}
+
+/** Contact candidates include the physical skin. Keep public query bounds geometric. */
+export function contactAabb(world: World, c: ColliderRecord, margin = 0, predict = false) {
+  const range =
+    predict && !c.sensor ? (world.solver.bodyOptions?.get(c.body)?.softCcdPrediction ?? 0) : 0;
+  return colliderAabb(world, c, Math.max(range, margin) + contactPadding(c));
 }
 
 /** The axis along which the box centres spread most. */
@@ -79,15 +89,25 @@ function sweepAxis(boxes: readonly Aabb[]): number {
 export function sweepAndPrune(
   world: World,
   margin: number,
-  extra?: ReadonlySet<BodyHandle>
+  extra?: ReadonlySet<BodyHandle>,
+  predict = false
 ): [ColliderHandle, ColliderHandle][] {
   const { byHandle } = world.colliders;
   const known = new Set(world.broadphase.order);
+  const planes: ColliderHandle[] = [];
   const order = [
     ...world.broadphase.order.filter((h) => byHandle.has(h)),
     ...[...byHandle.keys()].filter((h) => !known.has(h)).sort((a, b) => a - b),
-  ].filter((h) => byHandle.get(h)!.enabled !== false);
-  const boxes = new Map(order.map((h) => [h, colliderAabb(world, byHandle.get(h)!, margin)]));
+  ].filter((h) => {
+    const c = byHandle.get(h)!;
+    if (!activeCollider(world, c)) return false;
+    if (!isHalfSpace(c.shape)) return true;
+    planes.push(h);
+    return false;
+  });
+  const boxes = new Map(
+    order.map((h) => [h, contactAabb(world, byHandle.get(h)!, margin, predict)])
+  );
   const axis = sweepAxis([...boxes.values()]);
   const low = (h: ColliderHandle) => boxes.get(h)!.min[axis]!;
   // Insertion sort: linear on the nearly sorted order of the last call.
@@ -113,6 +133,7 @@ export function sweepAndPrune(
     }
     active.push(h);
   }
+  appendPlanePairs(world, planes, boxes, pairs, margin, extra);
   return pairs.sort(compare);
 }
 
@@ -138,13 +159,43 @@ function eligible(
   );
 }
 
+// Keep infinite extents out of sweep centroids and dynamic-tree cost estimates.
+// Test each finite partner's most negative AABB corner against the plane.
+function appendPlanePairs(
+  world: World,
+  planes: ColliderHandle[],
+  boxes: ReadonlyMap<ColliderHandle, Aabb>,
+  pairs: Pair[],
+  margin: number,
+  extra?: ReadonlySet<BodyHandle>
+) {
+  const { byHandle } = world.colliders;
+  for (const h of planes) {
+    const a = byHandle.get(h)!;
+    if (!isHalfSpace(a.shape)) continue;
+    const plane = planeAt(a.shape, colliderPose(world, a));
+    for (const [other, b] of byHandle) {
+      if (!activeCollider(world, b) || isHalfSpace(b.shape) || !eligible(world, a, b, extra))
+        continue;
+      const box = boxes.get(other) ?? contactAabb(world, b, margin);
+      if (touchesPlane(plane, box, margin + contactPadding(a)))
+        pairs.push(other < h ? [other, h] : [h, other]);
+    }
+  }
+}
+
 // This derived cache is always synchronized before use, even after a restore.
 // Balancing decisions and proxy padding never enter a snapshot or pair ordering.
 const caches = new WeakMap<
   World,
   { tree: DynamicTree<ColliderHandle>; ids: Set<ColliderHandle> }
 >();
-export function treePairs(world: World, margin: number, extra?: ReadonlySet<BodyHandle>): Pair[] {
+export function treePairs(
+  world: World,
+  margin: number,
+  extra?: ReadonlySet<BodyHandle>,
+  predict = false
+): Pair[] {
   const { byHandle } = world.colliders;
   let cache = caches.get(world);
   if (!cache) {
@@ -154,15 +205,20 @@ export function treePairs(world: World, margin: number, extra?: ReadonlySet<Body
   const { tree, ids } = cache;
   for (const h of ids) {
     const c = byHandle.get(h);
-    if (!c || c.enabled === false) {
+    if (!c || !activeCollider(world, c) || isHalfSpace(c.shape)) {
       tree.remove(h);
       ids.delete(h);
     }
   }
   const active = new Map<ColliderHandle, Aabb>();
+  const planes: ColliderHandle[] = [];
   for (const [h, c] of byHandle) {
-    if (c.enabled === false) continue;
-    const box = colliderAabb(world, c, margin);
+    if (!activeCollider(world, c)) continue;
+    if (isHalfSpace(c.shape)) {
+      planes.push(h);
+      continue;
+    }
+    const box = contactAabb(world, c, margin, predict);
     tree.upsert(h, box, c.collisionGroups?.membership);
     ids.add(h);
     if (initiator(world, c, extra)) active.set(h, box);
@@ -176,5 +232,6 @@ export function treePairs(world: World, margin: number, extra?: ReadonlySet<Body
         result.push(other < h ? [other, h] : [h, other]);
     }
   }
+  appendPlanePairs(world, planes, active, result, margin, extra);
   return result.sort(compare);
 }

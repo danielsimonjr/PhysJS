@@ -34,9 +34,10 @@ export type {
 } from './catalog/events';
 export { INTEGRATOR_CATALOG } from './catalog/integrators';
 export type { IntegratorName, IntegratorRecord } from './catalog/integrators';
-export { JOINT_TYPES } from './catalog/joints';
+export { JOINT_TYPES, JointAxesMask } from './catalog/joints';
 export type {
   AngularMode,
+  JointAxis,
   JointParamRecord,
   JointTypeName,
   JointTypeRecord,
@@ -56,6 +57,12 @@ export type {
   ContactEventThresholds,
   ColliderHandle,
   ColliderRecord,
+  ChainHandle,
+  ChainRecord,
+  VoxelBlock,
+  VoxelGridHandle,
+  VoxelGridRecord,
+  VoxelSettings,
   InteractionGroups,
   MaterialRules,
   ColliderStore,
@@ -74,8 +81,22 @@ export type {
   HitEvent,
   PhysicsEvent,
 } from './types/events';
-export type { CachedImpulse, CachedManifold, SolverState, TouchingPair } from './types/solver';
-export type { JointDescriptor, JointHandle, JointRecord, JointStore } from './types/joint';
+export type {
+  BodySolverOptions,
+  CachedImpulse,
+  CachedManifold,
+  SolverState,
+  TouchingPair,
+} from './types/solver';
+export type {
+  JointAxisControl,
+  JointAxisControls,
+  JointAxisMotor,
+  JointDescriptor,
+  JointHandle,
+  JointRecord,
+  JointStore,
+} from './types/joint';
 export type { NumericInput, NumericOutput } from './types/numeric';
 export type {
   BoxShape,
@@ -90,6 +111,8 @@ export type {
   CylinderShape,
   ConeShape,
   Segment2dShape,
+  HalfSpaceShape,
+  HalfSpace2dShape,
   TriangleShape,
   Capsule2dShape,
   CapsuleShape,

@@ -1,0 +1,33 @@
+{
+  "world": { "dims": 3, "gravity": [0, 0, 0] },
+  "dt": 0.004166666666666667,
+  "a": {
+    "gravity": [0, 0, 0],
+    "floatingBase": {
+      "id": "base",
+      "mass": 2,
+      "inertia": [0.4, 0.4, 0.4],
+      "position": [-0.5, 0, 0],
+      "linearVelocity": [0, 3, 0]
+    },
+    "links": []
+  },
+  "b": {
+    "gravity": [0, 0, 0],
+    "floatingBase": {
+      "id": "base",
+      "mass": 1,
+      "inertia": [0.2, 0.2, 0.2],
+      "position": [0.5, 0, 0]
+    },
+    "links": []
+  },
+  "joint": {
+    "id": "pin",
+    "type": "point",
+    "linkA": "base",
+    "linkB": "base",
+    "anchorA": [0.5, 0, 0],
+    "anchorB": [-0.5, 0, 0]
+  }
+}

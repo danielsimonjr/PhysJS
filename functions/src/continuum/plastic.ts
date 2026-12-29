@@ -1,9 +1,17 @@
+import type { CsrMatrix } from '@danielsimonjr/mathts-functions';
 import { dot, sub } from '../collision/vector';
 import { fields, finite, scalar, vector } from './common';
-import { solveNonlinear } from './nonlinear';
-import type { SolidSolveResult, SolidSolverOptions } from './solid';
+import { solveNonlinear, solveSparseNonlinear } from './nonlinear';
+import { Triplets } from './sparse-solver';
+import type {
+  SolidSolveResult,
+  SolidSolverOptions,
+  SparseSolidSolveResult,
+  SparseSolidSolverOptions,
+} from './solid';
 import {
   createStructure,
+  createSparseStructure,
   type StructuralElement,
   type Structure,
   type StructureNode,
@@ -44,6 +52,10 @@ export interface Plastic extends Omit<Structure, 'type' | 'stiffness'> {
   history: readonly PlasticHistory[];
 }
 
+export interface SparsePlastic extends Omit<Plastic, 'type'> {
+  readonly type: 'sparse-plastic';
+}
+
 export type PlasticElementResponse = PlasticHistory & {
   /** Updated yield stress and equivalent stress in Pa. */
   yieldStress: number;
@@ -66,11 +78,23 @@ export interface PlasticResponse {
   elements: PlasticElementResponse[];
 }
 
+export interface SparsePlasticResponse extends Omit<PlasticResponse, 'tangent'> {
+  /** Consistent full tangent at the trial state, including supported axes. */
+  tangent: CsrMatrix;
+}
+
+interface Assembly extends Omit<PlasticResponse, 'tangent'> {
+  add: (row: number, column: number, value: number) => void;
+}
+
 const axes = [0, 1, 2];
 const tensor = (entry: (i: number, j: number) => number): number[][] =>
   axes.map((i) => axes.map((j) => entry(i, j)));
 
-export function createPlastic(options: PlasticOptions): Plastic {
+function initialize(
+  options: PlasticOptions,
+  create: typeof createStructure | typeof createSparseStructure
+): Omit<Plastic, 'type'> {
   fields('plastic', options, ['nodes', 'elements', 'gravity', 'damping']);
   if (!Array.isArray(options.elements)) throw new TypeError('Expected plastic elements');
   const materials: Required<PlasticMaterial>[] = [];
@@ -83,7 +107,7 @@ export function createPlastic(options: PlasticOptions): Plastic {
   });
   if (!Array.isArray(options.nodes)) throw new TypeError('Expected plastic nodes');
   const nodes = options.nodes.map(({ prescribed: _target, ...node }) => node);
-  const { stiffness: _elastic, ...state } = createStructure({ ...options, nodes, elements });
+  const { stiffness: _elastic, type: _type, ...state } = create({ ...options, nodes, elements });
   const prescribed = new Float64Array(state.rest.length);
   for (const [a, node] of options.nodes.entries())
     if (node.prescribed !== undefined) prescribed.set(vector('prescribed', node.prescribed), 3 * a);
@@ -96,12 +120,19 @@ export function createPlastic(options: PlasticOptions): Plastic {
   );
   return {
     ...state,
-    type: 'plastic',
     materials,
     history,
     prescribed,
     previousLoad: new Float64Array(state.rest.length),
   };
+}
+
+export function createPlastic(options: PlasticOptions): Plastic {
+  return { ...initialize(options, createStructure), type: 'plastic' };
+}
+
+export function createSparsePlastic(options: PlasticOptions): SparsePlastic {
+  return { ...initialize(options, createSparseStructure), type: 'sparse-plastic' };
 }
 
 // A trial exactly on the current yield surface uses the elastic unloading branch.
@@ -115,7 +146,7 @@ function trussResponse(
   old: Extract<PlasticHistory, { type: 'truss' }>,
   material: Required<PlasticMaterial>,
   u: number[][],
-  out: PlasticResponse
+  out: Assembly
 ): void {
   const { young, area, axis, length, nodes } = e;
   const { yieldStress: initial, hardening: h } = material;
@@ -139,8 +170,11 @@ function trussResponse(
       out.internal[row]! += (a === 0 ? -force : force) * axis[i]!;
       for (const [b, other] of nodes.entries()) {
         for (const j of axes)
-          out.tangent[row]![3 * other + j]! +=
-            (((a === b ? 1 : -1) * area) / length) * modulus * axis[i]! * axis[j]!;
+          out.add(
+            row,
+            3 * other + j,
+            (((a === b ? 1 : -1) * area) / length) * modulus * axis[i]! * axis[j]!
+          );
       }
     }
   }
@@ -164,7 +198,7 @@ function tetraResponse(
   old: Extract<PlasticHistory, { type: 'tetra' }>,
   material: Required<PlasticMaterial>,
   u: number[][],
-  out: PlasticResponse
+  out: Assembly
 ): void {
   const { nodes, volume, gradients, mu, lambda } = e;
   const { yieldStress: initial, hardening: h } = material;
@@ -204,13 +238,16 @@ function tetraResponse(
       const y = gradients[b]!,
         xy = dot(x, y);
       for (const i of axes) {
-        const row = out.tangent[3 * node + i]!;
+        const row = 3 * node + i;
         for (const j of axes)
-          row[3 * other + j]! +=
+          out.add(
+            row,
+            3 * other + j,
             volume *
-            ((bulk - (2 * shear) / 3) * x[i]! * y[j]! +
-              shear * (x[j]! * y[i]! + (i === j ? xy : 0)) -
-              correction * projections[a]![i]! * projections[b]![j]!);
+              ((bulk - (2 * shear) / 3) * x[i]! * y[j]! +
+                shear * (x[j]! * y[i]! + (i === j ? xy : 0)) -
+                correction * projections[a]![i]! * projections[b]![j]!)
+          );
       }
     }
   }
@@ -228,17 +265,18 @@ function tetraResponse(
   });
 }
 
-function evaluate(
-  s: Plastic,
+function assemble(
+  s: Plastic | SparsePlastic,
   u: Float64Array,
-  history: readonly PlasticHistory[]
-): PlasticResponse {
+  history: readonly PlasticHistory[],
+  add: Assembly['add']
+): Omit<PlasticResponse, 'tangent'> {
   if (u.length !== s.rest.length)
     throw new RangeError('Expected one displacement per degree of freedom');
   finite(u);
-  const out: PlasticResponse = {
+  const out: Assembly = {
     internal: new Float64Array(u.length),
-    tangent: Array.from({ length: u.length }, () => new Array<number>(u.length).fill(0)),
+    add,
     elastic: 0,
     hardening: 0,
     dissipated: 0,
@@ -257,12 +295,25 @@ function evaluate(
     out.dissipated += e.volume * material.yieldStress * alpha;
   }
   finite(out.internal);
-  if (
-    ![out.elastic, out.dissipated, out.hardening].every(Number.isFinite) ||
-    !out.tangent.every((row) => row.every(Number.isFinite))
-  )
+  if (![out.elastic, out.dissipated, out.hardening].every(Number.isFinite))
     throw new RangeError('Non-finite plastic response');
-  return out;
+  const { internal, elements, elastic, hardening, dissipated } = out;
+  return { internal, elements, elastic, hardening, dissipated };
+}
+
+function evaluate(
+  s: Plastic,
+  u: Float64Array,
+  history: readonly PlasticHistory[]
+): PlasticResponse {
+  const n = s.rest.length;
+  const tangent = Array.from({ length: n }, () => new Array<number>(n).fill(0));
+  const response = assemble(s, u, history, (i, j, value) => {
+    tangent[i]![j]! += value;
+  });
+  if (!tangent.every((row) => row.every(Number.isFinite)))
+    throw new RangeError('Non-finite plastic response');
+  return { ...response, tangent };
 }
 
 /** Trial stress, strain, energy and tangent without advancing history. */
@@ -271,6 +322,16 @@ export function plasticResponse(
   displacement: Float64Array = s.displacement
 ): PlasticResponse {
   return evaluate(s, displacement, s.history);
+}
+
+/** Trial return mapping and full CSR tangent without advancing plastic history. */
+export function sparsePlasticResponse(
+  s: SparsePlastic,
+  displacement: Float64Array = s.displacement
+): SparsePlasticResponse {
+  const entries = new Triplets(s.rest.length);
+  const response = assemble(s, displacement, s.history, (i, j, value) => entries.add(i, j, value));
+  return { ...response, tangent: entries.finish() };
 }
 
 function solve(s: Plastic, options: SolidSolverOptions, dt?: number): SolidSolveResult {
@@ -292,6 +353,11 @@ function solve(s: Plastic, options: SolidSolverOptions, dt?: number): SolidSolve
     options,
     dt
   );
+  commit(s, history);
+  return report;
+}
+
+function commit(s: Plastic | SparsePlastic, history: readonly PlasticHistory[]): void {
   s.history = history.map((e) =>
     e.type === 'truss'
       ? {
@@ -306,7 +372,6 @@ function solve(s: Plastic, options: SolidSolverOptions, dt?: number): SolidSolve
         }
   );
   s.previousLoad.set(s.load);
-  return report;
 }
 
 /** Ramp from the last converged loads and supports to the current targets. */
@@ -323,4 +388,46 @@ export function stepPlastic(
   scalar('dt', dt);
   scalar('time', s.time + dt);
   return solve(s, options, dt);
+}
+
+function solveSparse(
+  s: SparsePlastic,
+  options: SparseSolidSolverOptions,
+  dt?: number
+): SparseSolidSolveResult {
+  const { report, history } = solveSparseNonlinear<readonly PlasticHistory[]>(
+    s,
+    {
+      initial: s.history,
+      previousLoad: s.previousLoad,
+      prescribed: s.prescribed,
+      evaluate(trial, prior, add) {
+        const { internal, elements } = assemble(s, trial, prior, add);
+        return { internal, history: elements };
+      },
+    },
+    options,
+    dt
+  );
+  commit(s, history);
+  return report;
+}
+
+/** Ramp loads and support targets from the previous accepted state using sparse tangents. */
+export function solveSparsePlastic(
+  s: SparsePlastic,
+  options: SparseSolidSolverOptions = {}
+): SparseSolidSolveResult {
+  return solveSparse(s, options);
+}
+
+/** Sparse backward Euler dynamics with rate-independent plastic flow. */
+export function stepSparsePlastic(
+  s: SparsePlastic,
+  dt: number,
+  options: SparseSolidSolverOptions = {}
+): SparseSolidSolveResult {
+  scalar('dt', dt);
+  scalar('time', s.time + dt);
+  return solveSparse(s, options, dt);
 }

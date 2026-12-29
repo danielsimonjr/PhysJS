@@ -1,0 +1,22 @@
+version: 1
+world:
+  dims: 3
+  gravity: [0, -10, 0]
+  solver: { broadphase: tree }
+assets:
+  - id: terrain
+    body: { type: static }
+    colliders:
+      - shape: { type: halfSpace, normal: [0, 1, 0] }
+        offset: [0, -1, 0]
+        density: 1
+        friction: 0.7
+  - id: crate
+    body: { type: dynamic }
+    colliders:
+      - shape: { type: box, halfExtents: [1, 0.5, 0.5] }
+        density: 2
+instances:
+  - { id: ground, asset: terrain }
+  - { id: near, asset: crate, position: [0, 1, 0] }
+  - { id: far, asset: crate, position: [1000000, 1, 0] }

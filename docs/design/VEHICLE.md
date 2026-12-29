@@ -23,7 +23,9 @@ for (let i = 0; i < 120; i++) {
 
 Call `applyVehicle` once before each fixed step. Supply throttle and brake in [0,1], steering in [−1,1], and an integer gear. Select −1 for reverse, 0 for neutral or a one-based forward gear. Positive steering turns toward +X. Ackermann geometry gives the front inner wheel a sharper steering angle. Reports list front −X, front +X, rear −X and rear +X.
 
-For a single wheel, `previewRayWheel(world, chassis, wheel)` returns the same contact as `applyRayWheel` without waking bodies or adding forces. Both return `undefined` when unsupported. For a complete vehicle, `applyVehicle` checks the four wheel loads and all dynamic road reactions against the forces and torques already queued on the bodies. A non-finite result leaves the world and wheel state unchanged.
+Skip `applyVehicle` and `applyRayWheel` while the [chassis is paused](MOTION.md#pausing-a-body). Both throw a `RangeError` before updating wheel state or applying forces to either body. You can still configure the vehicle, edit its wheel state and preview contacts.
+
+For a single wheel on an enabled chassis, `previewRayWheel(world, chassis, wheel)` returns the same contact as `applyRayWheel` without waking bodies or adding forces. Both return `undefined` when unsupported. For a complete vehicle, `applyVehicle` checks the four wheel loads and all dynamic road reactions against the forces and torques already queued on the bodies. A non-finite result leaves the world and wheel state unchanged.
 
 ## Default rolling model
 

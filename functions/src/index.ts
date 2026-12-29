@@ -19,6 +19,7 @@ export {
   EVENT_TYPES,
   INTEGRATOR_CATALOG,
   JOINT_TYPES,
+  JointAxesMask,
   COMBINE_RULES,
   MATERIAL_FIELDS,
   PACKAGE_NAME as CORE_PACKAGE_NAME,
@@ -32,6 +33,7 @@ export {
 export type {
   Aabb,
   BodyDescriptor,
+  BodySolverOptions,
   BodyEvent,
   BodyHandle,
   BodyTypeName,
@@ -47,6 +49,8 @@ export type {
   CylinderShape,
   ConeShape,
   Segment2dShape,
+  HalfSpaceShape,
+  HalfSpace2dShape,
   TriangleShape,
   CapsuleShape,
   Capsule2dShape,
@@ -61,12 +65,22 @@ export type {
   ContactEventThresholds,
   ColliderHandle,
   ColliderRecord,
+  ChainHandle,
+  ChainRecord,
+  VoxelBlock,
+  VoxelGridHandle,
+  VoxelGridRecord,
+  VoxelSettings,
   InteractionGroups,
   CollisionCoreName,
   CollisionDefaults,
   ContactManifold,
   ContactPoint,
   IntegratorName,
+  JointAxis,
+  JointAxisControl,
+  JointAxisControls,
+  JointAxisMotor,
   JointDescriptor,
   JointHandle,
   JointRecord,
@@ -112,6 +126,8 @@ export {
   getPosition,
   getRotation,
   hasBody,
+  isBodyEnabled,
+  setBodyEnabled,
   removeBody,
   setAngularVelocity,
   setLinearVelocity,
@@ -143,6 +159,10 @@ export {
   setJointSpring,
   setMotorDrive,
   getJointCoordinate,
+  getJointAxisCoordinate,
+  setJointLockedAxes,
+  setJointAxisMotor,
+  setJointAxisLimits,
   setJointMotor,
   setJointLimits,
   getJointReaction,
@@ -166,6 +186,7 @@ export { setKinematicTarget } from './world/targets';
 export * from './continuum';
 export * from './dynamics/controller';
 export * from './world/continuous';
+export * from './world/body-solver';
 export type { ContactMaterial, SolvedContact, StepHooks, StepProfile } from './dynamics/solver';
 export { principalCompound, type PrincipalCompound } from './world/colliders';
 export {
@@ -184,12 +205,17 @@ export {
   setColliderShapes,
   type ColliderShapeEdit,
   setColliderMaterial,
+  getColliderContactSkin,
+  setColliderContactSkin,
   setColliderEventThresholds,
   setSurfaceVelocity,
   setMaterialRules,
   setDensity,
 } from './world/colliders';
 export * from './collision/terrain';
+export * from './collision/decomposition';
+export * from './world/chains';
+export * from './world/voxels';
 export * from './diagnostics';
 export * from './vehicle';
 export { setJointServo, setWheelSteering } from './joints/joints';
@@ -203,6 +229,7 @@ export {
   type GnssSample,
   type MagnetometerSample,
 } from './navigation';
+export * from './geomagnetic';
 export * from './acquisition';
 export * from './urdf';
 export * from './collision/query-index';
@@ -226,6 +253,9 @@ export {
   setBodyContactRecycling,
   isBodyContactRecyclingEnabled,
 } from './collision/recycle';
-export * from './box-recording';
+export { inspectBoxRecording, replayBoxCommands, type BoxReplayOptions } from './box-recording';
+export type { BoxJointState } from './box-joint-image';
+export { decodeBoxSnapshot, replayBoxRecording } from './box-snapshot';
 export * from './ros2/messages';
 export * from './ros2/mcap';
+export * from './pid';

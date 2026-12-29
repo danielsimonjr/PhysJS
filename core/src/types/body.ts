@@ -1,6 +1,6 @@
 /**
  * Body records. Field names follow fourJS's `RigidBodyDescriptor` so the fourJS
- * adapter passes descriptors through. Every field is described by a row of
+ * adapter passes descriptors through. Each numeric column is described by a row of
  * `BODY_FIELDS`, and a type test keeps this interface and that table in step.
  */
 
@@ -12,6 +12,8 @@ export type BodyHandle = number & { readonly __physjsBrand: 'BodyHandle' };
 
 /** What `addBody` takes. Every field but `type` is optional. */
 export interface BodyDescriptor {
+  /** Participate in stepping, collision detection and live queries. Default true. */
+  enabled?: boolean;
   /** Simulation model of the body. */
   type: BodyTypeName;
   /** World position of the centre of mass, metres. */

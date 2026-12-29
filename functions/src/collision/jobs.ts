@@ -3,7 +3,9 @@ import {
   type ContactPoint,
   type ContactManifold,
 } from '@danielsimonjr/physjs-core';
-import { testContact, type ContactPair } from './contacts';
+import { pairMargin, testContact, type ContactPair } from './contacts';
+import { isHalfSpace } from './half-space';
+import { pairSkin } from './skin';
 import { kernelOf } from './shape-kernels';
 
 export interface CollisionJob {
@@ -52,7 +54,9 @@ export function readCollisionResult(
     let r = radii.get(c);
     if (r === undefined) {
       const { shape } = c.record;
-      r = Math.hypot(...kernelOf(shape).halfExtents(shape));
+      // A plane witness is a projection of the finite partner. Its depth
+      // cannot exceed centre distance plus the finite partner's radius.
+      r = isHalfSpace(shape) ? 0 : Math.hypot(...kernelOf(shape).halfExtents(shape));
       radii.set(c, r);
     }
     return r;
@@ -80,23 +84,25 @@ export function readCollisionResult(
     const ra = radius(a),
       rb = radius(b);
     const span = distance + ra + rb;
+    const skin = pairSkin(a.record, b.record);
     const x = u[0]! / 2 + v[0]! / 2,
       y = u[1]! / 2 + v[1]! / 2,
       z = u[2]! / 2 + v[2]! / 2;
     const slack =
       COLLISION_DEFAULTS.tolerance +
-      64 * Number.EPSILON * Math.max(span, Math.abs(x), Math.abs(y), Math.abs(z));
+      64 * Number.EPSILON * Math.max(span, skin, Math.abs(x), Math.abs(y), Math.abs(z));
     const extent = distance / 2 + Math.max(ra, rb) + slack;
     const points: ContactPoint[] = [];
     for (let p = 0; p < count; p++) {
       k += 4;
       const depth = values[k + 3]!;
+      // Witness positions and bounding radii describe the unpadded shapes.
+      const geometric = Math.abs(depth - skin);
       if (
-        depth < -job.margin ||
-        Math.abs(depth) > span + slack ||
+        depth < -pairMargin(a, b, job.margin) ||
+        geometric > span + slack ||
         (job.planar && values[k + 2] !== 0) ||
-        Math.hypot(values[k]! - x, values[k + 1]! - y, values[k + 2]! - z) >
-          extent + Math.abs(depth) / 2
+        Math.hypot(values[k]! - x, values[k + 1]! - y, values[k + 2]! - z) > extent + geometric / 2
       )
         throw new RangeError('invalid contact point');
       points.push({ position: [values[k]!, values[k + 1]!, values[k + 2]!], depth });

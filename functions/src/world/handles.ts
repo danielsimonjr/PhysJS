@@ -4,7 +4,7 @@
  * every handle to the removed body stops resolving.
  */
 
-import type { BodyHandle, BodyStore } from '@danielsimonjr/physjs-core';
+import type { BodyHandle, BodyStore, ColliderRecord, World } from '@danielsimonjr/physjs-core';
 
 const INDEX_SPAN = 2 ** 24;
 
@@ -33,4 +33,13 @@ export function requireSlot(store: BodyStore, handle: BodyHandle): number {
   const slot = slotOf(store, handle);
   if (slot < 0) throw new RangeError(`body handle ${handle} is stale or not from this world`);
   return slot;
+}
+
+/** Slot variant for integration loops which already verified liveness. */
+export function disabledSlot(store: BodyStore, slot: number): boolean {
+  return store.disabled?.has(packHandle(slot, store.generation[slot]!)) ?? false;
+}
+
+export function activeCollider(world: World, c: ColliderRecord): boolean {
+  return c.enabled !== false && !world.bodies.disabled?.has(c.body);
 }

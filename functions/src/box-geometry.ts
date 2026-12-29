@@ -1,0 +1,320 @@
+/** Geometry records for Box2D 3.2.0 and Box3D 0.1.0 (float, little endian). */
+import {
+  quaternionNormalize,
+  quaternionRotate,
+  massProperties,
+  type MassPropertyShape,
+} from '@danielsimonjr/mathts-functions';
+import type { ColliderDescriptor } from '@danielsimonjr/physjs-core';
+import { chain2d, triangleMesh } from './collision/terrain';
+import { roundedPolygon } from './collision/shapes';
+
+type Geometry = Pick<
+  ColliderDescriptor,
+  | 'shape'
+  | 'offset'
+  | 'rotation'
+  | 'ghostBefore'
+  | 'ghostAfter'
+  | 'oneSided'
+  | 'friction'
+  | 'restitution'
+  | 'rollingResistance'
+>;
+interface Reader {
+  readonly dims: 2 | 3;
+  readonly view: DataView;
+  int(): number;
+  vec(): number[];
+  number(): number;
+  skip(size: number): number;
+}
+interface BlobEntry {
+  kind: number;
+  data: DataView;
+}
+
+/** Registry IDs are zero-based. Ignore the optional query-tag table after the last object. */
+export function boxRegistry(source: DataView, offset: number): BlobEntry[] {
+  const entries: BlobEntry[] = [];
+  if (offset === source.byteLength) return entries;
+  const count = source.getUint32(offset, true);
+  offset += 4;
+  if (count > (source.byteLength - offset) / 5) throw new RangeError('invalid Box geometry count');
+  for (let i = 0; i < count; i++) {
+    const kind = source.getUint8(offset),
+      size = source.getUint32(offset + 1, true);
+    if (kind === 3 && source.getUint8(8) !== 8)
+      throw new RangeError('expected a 64-bit Box3D compound');
+    offset += 5;
+    if (size > source.byteLength - offset) throw new RangeError('truncated Box geometry');
+    entries.push({ kind, data: new DataView(source.buffer, source.byteOffset + offset, size) });
+    offset += size;
+  }
+  return entries;
+}
+
+function centered(vertices: number[][], dims: 2 | 3, radius = 0): Geometry {
+  if (radius < 0) throw new RangeError('negative polygon radius');
+  if (vertices.some((v) => !v.every(Number.isFinite)))
+    throw new RangeError('invalid geometry vertex');
+  const type = dims === 2 ? 'polygon' : 'convexPolyhedron';
+  const origin = vertices[0]!;
+  const local = vertices.map((v) => v.map((x, i) => x - origin[i]!));
+  if (radius > 0) {
+    const shape = roundedPolygon(local, radius);
+    return { shape, offset: origin.map((x, i) => x - shape.vertices[0]![i]!) };
+  }
+  const { centroid } = massProperties({ type, vertices: local } as MassPropertyShape, 1);
+  const offset = origin.map((x, i) => x + centroid[i]!);
+  return { shape: { type, vertices: local.map((v) => v.map((x, i) => x - centroid[i]!)) }, offset };
+}
+
+function capsule(a: number[], b: number[], radius: number): Geometry {
+  const offset = a.map((x, i) => (x + b[i]!) / 2);
+  const delta = a.map((x, i) => b[i]! - x);
+  const length = Math.hypot(...delta);
+  if (length === 0)
+    return { shape: { type: a.length === 2 ? 'circle' : 'sphere', radius }, offset };
+  const shape = {
+    type: a.length === 2 ? 'capsule2d' : 'capsule',
+    radius,
+    halfHeight: length / 2,
+  } as const;
+  // The two ends are interchangeable. Choose the direction in the +Y hemisphere
+  // to keep the shortest-arc quaternion well conditioned even on vertical axes.
+  const sign = delta[1]! < 0 ? -1 : 1;
+  const rotation =
+    a.length === 2
+      ? [Math.atan2(-delta[0]!, delta[1]!)]
+      : [length + Math.abs(delta[1]!), sign * delta[2]!, 0, -sign * delta[0]!];
+  return { shape, offset, rotation };
+}
+
+function planar(r: Reader, op: number): Geometry {
+  if (op === 0x43) {
+    // b2Polygon stores eight slots each for vertices and precomputed normals.
+    const start = r.skip(8 * 8 + 8 * 8 + 8);
+    const radius = r.number(),
+      count = r.int();
+    if (count < 3 || count > 8) throw new RangeError('invalid polygon count');
+    // Slots beyond count may contain arbitrary bytes.
+    const vertices = Array.from({ length: count }, (_, i) => [
+      r.view.getFloat32(start + i * 8, true),
+      r.view.getFloat32(start + i * 8 + 4, true),
+    ]);
+    return centered(vertices, 2, radius);
+  }
+  const before = op === 0x44 ? r.vec() : undefined;
+  const { shape, offset } = chain2d([r.vec(), r.vec()])[0]!;
+  if (!before) return { shape, offset: offset! };
+  const after = r.vec();
+  r.skip(4); // Native owner index.
+  const relative = (p: number[]) => p.map((x, i) => x - offset![i]!);
+  return {
+    shape,
+    offset: offset!,
+    oneSided: true,
+    ghostBefore: relative(before),
+    ghostAfter: relative(after),
+  };
+}
+
+// Magic versions and field offsets in b3HullData, b3MeshData and b3HeightFieldData.
+const layouts = [
+  { version: 0x9d4716ce3793900en, header: 136 },
+  { version: 0xabd11ab62a6e886dn, header: 88 },
+  { version: 0x8b18cbd138a6bc84n, header: 88 },
+  { version: 0x267cdb2b85267d9dn, header: 144 },
+];
+
+interface Instance {
+  transform?: (point: number[]) => number[];
+  material: (index: number) => Pick<Geometry, 'friction' | 'restitution' | 'rollingResistance'>;
+}
+
+function spatial(
+  data: DataView,
+  kind: number,
+  scaleMesh?: number[],
+  instance?: Instance
+): Geometry[] {
+  const layout = layouts[kind];
+  if (!layout) throw new RangeError('invalid geometry kind');
+  const int = (offset: number) => data.getInt32(offset, true);
+  const scalar = (offset: number) => data.getFloat32(offset, true);
+  const vector = (offset: number) => [scalar(offset), scalar(offset + 4), scalar(offset + 8)];
+  if (
+    data.byteLength < layout.header ||
+    data.getBigUint64(0, true) !== layout.version ||
+    int(8) !== data.byteLength
+  )
+    throw new RangeError('invalid geometry version or size');
+  function checked(start: number, count: number, stride: number) {
+    if (
+      start < layout!.header ||
+      !Number.isSafeInteger(count) ||
+      count < 1 ||
+      count > (data.byteLength - start) / stride
+    )
+      throw new RangeError('invalid geometry array');
+    return start;
+  }
+  if (kind === 3) {
+    const result: Geometry[] = [];
+    const materialCount = int(100),
+      materials = checked(int(96), materialCount, 40);
+    function material(index: number) {
+      if (index < 0 || index >= materialCount) throw new RangeError('invalid compound material');
+      const start = materials + index * 40;
+      if (vector(start + 12).some((x) => x !== 0)) throw new RangeError('moving native material');
+      return {
+        friction: scalar(start),
+        restitution: scalar(start + 4),
+        rollingResistance: scalar(start + 8),
+      };
+    }
+    function children(field: number, stride: number, read: (offset: number) => void) {
+      const count = int(field + 4);
+      if (count === 0) return;
+      const start = checked(int(field), count, stride);
+      for (let i = 0; i < count; i++) read(start + i * stride);
+    }
+    // Child hull and mesh data use compound-relative offsets and may be shared.
+    function addInstance(start: number, type: 0 | 1) {
+      const ref = start + (type === 0 ? 28 : 40);
+      const offset = int(ref);
+      checked(offset, 12, 1);
+      const size = int(offset + 8);
+      checked(offset, size, 1);
+      const child = new DataView(data.buffer, data.byteOffset + offset, size);
+      const p = vector(start),
+        q = [scalar(start + 24), ...vector(start + 12)];
+      if (!q.every(Number.isFinite) || Math.abs(Math.hypot(...q) - 1) > 1e-4)
+        throw new RangeError('invalid compound rotation');
+      const rotation = quaternionNormalize(q);
+      const parts = spatial(child, type, type === 1 ? vector(start + 28) : undefined, {
+        transform(point) {
+          const v = quaternionRotate(rotation, point);
+          return p.map((x, i) => x + v[i]!);
+        },
+        material(index) {
+          if (index >= 4) throw new RangeError('invalid compound mesh material');
+          return material(int(ref + 4 * (index + 1)));
+        },
+      });
+      for (const part of parts) result.push(part);
+    }
+    children(104, 32, (o) =>
+      result.push({
+        ...capsule(vector(o), vector(o + 12), scalar(o + 24)),
+        ...material(int(o + 28)),
+      })
+    );
+    children(112, 36, (o) => addInstance(o, 0));
+    children(124, 60, (o) => addInstance(o, 1));
+    children(136, 20, (o) =>
+      result.push({
+        shape: { type: 'sphere', radius: scalar(o + 12) },
+        offset: vector(o),
+        ...material(int(o + 16)),
+      })
+    );
+    if (!result.length) throw new RangeError('empty compound');
+    return result;
+  }
+  if (kind === 0) {
+    const count = int(100),
+      start = checked(int(108), count, 12);
+    if (count < 4 || count > 255) throw new RangeError('invalid hull vertex count');
+    const points = Array.from({ length: count }, (_, i) => vector(start + 12 * i));
+    return [
+      {
+        ...centered(instance?.transform ? points.map(instance.transform) : points, 3),
+        ...instance?.material(0),
+      },
+    ];
+  }
+  if (kind === 1) {
+    const count = int(64),
+      faces = int(72);
+    const start = checked(int(60), count, 12),
+      triangles = checked(int(68), faces, 12);
+    const scale = scaleMesh!;
+    if (scale.some((x) => !Number.isFinite(x) || x === 0))
+      throw new RangeError('invalid mesh scale');
+    const vertices = Array.from({ length: count }, (_, i) =>
+      vector(start + 12 * i).map((x, k) => x * scale[k]!)
+    );
+    const reversed = scale[0]! * scale[1]! * scale[2]! < 0;
+    const indices = Array.from({ length: 3 * faces }, (_, i) => int(triangles + 4 * i));
+    if (reversed)
+      for (let i = 0; i < indices.length; i += 3)
+        [indices[i + 1], indices[i + 2]] = [indices[i + 2]!, indices[i + 1]!];
+    const parts = triangleMesh(
+      instance?.transform ? vertices.map(instance.transform) : vertices,
+      indices
+    );
+    if (!instance) return parts;
+    const materials = checked(int(76), faces, 1);
+    return parts.map((part, i) => ({
+      ...part,
+      ...instance.material(data.getUint8(materials + i)),
+    }));
+  }
+  const columns = int(64),
+    rows = int(68),
+    min = scalar(40),
+    spacing = scalar(48),
+    scale = vector(52);
+  const clockwise = data.getUint8(84);
+  if (columns < 2 || rows < 2 || clockwise > 1 || spacing < 0 || scale.some((x) => x <= 0))
+    throw new RangeError('invalid height field');
+  const heights = checked(int(72), columns * rows, 2);
+  const materials = checked(int(76), (columns - 1) * (rows - 1), 1);
+  const vertices = Array.from({ length: columns * rows }, (_, i) => [
+    scale[0]! * (i % columns),
+    scale[1]! * (min + spacing * data.getUint16(heights + 2 * i, true)),
+    scale[2]! * Math.floor(i / columns),
+  ]);
+  const indices: number[] = [],
+    cells: number[] = [];
+  for (let z = 0; z < rows - 1; z++)
+    for (let x = 0; x < columns - 1; x++) {
+      const material = data.getUint8(materials + z * (columns - 1) + x);
+      if (material === 255) continue;
+      if (instance) cells.push(material);
+      const a = z * columns + x,
+        b = a + 1,
+        c = a + columns,
+        d = c + 1;
+      if (clockwise) indices.push(a, b, c, d, c, b);
+      else indices.push(a, c, b, d, b, c);
+    }
+  if (!indices.length) throw new RangeError('empty height field');
+  const parts = triangleMesh(vertices, indices);
+  if (!instance) return parts;
+  return parts.map((part, i) => ({ ...part, ...instance.material(cells[Math.floor(i / 2)]!) }));
+}
+
+export function boxGeometry(
+  r: Reader,
+  op: number,
+  registry: readonly BlobEntry[],
+  materials: readonly ReturnType<Instance['material']>[]
+): Geometry[] {
+  if (op === 0x40)
+    return [
+      { offset: r.vec(), shape: { type: r.dims === 2 ? 'circle' : 'sphere', radius: r.number() } },
+    ];
+  if (op === 0x41) return [capsule(r.vec(), r.vec(), r.number())];
+  if (r.dims === 2) return [planar(r, op)];
+  const kind = op - 0x42;
+  const entry = registry[r.int()];
+  if (!entry || entry.kind !== kind) throw new RangeError('invalid geometry reference');
+  const instance =
+    materials.length > 1
+      ? { material: (i: number) => materials[Math.min(i, materials.length - 1)]! }
+      : undefined;
+  return spatial(entry.data, kind, kind === 1 ? r.vec() : undefined, instance);
+}

@@ -14,7 +14,8 @@ import { readValue, rejectUnknownKeys, requireRecord } from '../world/validate';
 import { requireSlot } from '../world/handles';
 import { isPlanar } from '../world/planar';
 import { transport, getContactRecycleDistance } from './recycle';
-import { acceptChainContact } from './chain';
+import { acceptSurfaceContact } from './surface-contact';
+import { pairSkin, skinRoundoff } from './skin';
 import { sweepAndPrune, treePairs } from './broadphase';
 import { manifoldPoints, proximity } from './narrowphase';
 import { colliderPose, type Pose } from './pose';
@@ -22,7 +23,7 @@ import { shapeProxy, type Proxy } from './proxy';
 
 /** What `findContacts` takes. */
 export interface ContactOptions {
-  /** Report pairs whose surfaces are at most this far apart, metres, >= 0. */
+  /** Report pairs within this additional distance beyond their contact skins, metres, >= 0. */
   readonly margin?: number;
 }
 
@@ -80,10 +81,19 @@ interface ContactShape {
   readonly handle: ColliderHandle;
   readonly record: ColliderRecord;
   readonly pose: Pose;
+  readonly prediction?: number;
 }
 
 /** Serializable input. Sharing a shape between pairs avoids cloning it repeatedly per job. */
 export type ContactPair = readonly [ContactShape, ContactShape];
+
+/** A predictive pair extends the search horizon without inflating either shape.
+ * The shared range is part of the cache key and of worker reply validation. */
+export function pairMargin(a: ContactShape, b: ContactShape, margin: number): number {
+  return a.record.sensor || b.record.sensor
+    ? margin
+    : Math.max(margin, a.prediction ?? 0, b.prediction ?? 0);
+}
 
 export function testContact(
   [a, b]: ContactPair,
@@ -93,13 +103,29 @@ export function testContact(
   const A = shapeProxy(a.record.shape, a.pose);
   const B = shapeProxy(b.record.shape, b.pose);
   const near = proximity(A, B);
+  margin = pairMargin(a, b, margin);
+  const skin = pairSkin(a.record, b.record);
+  const slack = skinRoundoff(skin);
+  const limit = margin + skin + slack;
   if (
-    near.separation > margin ||
-    !acceptChainContact(a.record, A, near, true) ||
-    !acceptChainContact(b.record, B, near, false)
+    near.separation > limit ||
+    !acceptSurfaceContact(a.record, A, near, true, b.record) ||
+    !acceptSurfaceContact(b.record, B, near, false, a.record)
   )
     return;
-  const points = manifoldPoints(A, B, near, margin);
+  // Keep the geometric witnesses for clipping, sensor tests and the
+  // application point. Only the normal constraint uses effective penetration.
+  const geometric = manifoldPoints(A, B, near, limit);
+  const points =
+    skin === 0
+      ? geometric
+      : geometric.map(({ position, depth }) => {
+          const effective = depth + skin;
+          return {
+            position,
+            depth: Math.abs(effective) <= slack ? 0 : Math.max(-margin, effective),
+          };
+        });
   const [nx, ny, nz] = near.normal;
   return {
     colliderA: a.handle,
@@ -126,13 +152,14 @@ export function planContacts(
   world: World,
   margin: number,
   recycle: boolean,
-  initiators?: ReadonlySet<BodyHandle>
+  initiators?: ReadonlySet<BodyHandle>,
+  predict = false
 ) {
   const { byHandle } = world.colliders;
   const candidates =
     world.solver.options?.broadphase === 'tree'
-      ? treePairs(world, margin, initiators)
-      : sweepAndPrune(world, margin, initiators);
+      ? treePairs(world, margin, initiators, predict)
+      : sweepAndPrune(world, margin, initiators, predict);
   const planar = isPlanar(world);
   const pending: ContactPair[] = [];
   const hits = new Map<number, { original: CachedManifold; current: ContactManifold }>();
@@ -145,7 +172,13 @@ export function planContacts(
     let shape = inputs.get(handle);
     if (!shape) {
       const record = byHandle.get(handle)!;
-      shape = { handle, record, pose: colliderPose(world, record) };
+      const prediction = predict && world.solver.bodyOptions?.get(record.body)?.softCcdPrediction;
+      shape = {
+        handle,
+        record,
+        pose: colliderPose(world, record),
+        ...(prediction && { prediction }),
+      };
       inputs.set(handle, shape);
     }
     return shape;
@@ -153,7 +186,7 @@ export function planContacts(
   for (let index = 0; index < candidates.length; index++) {
     const [ha, hb] = candidates[index]!;
     const old = recycle && world.solver.manifolds?.get(ha + ':' + hb);
-    if (old && old.margin === margin && eligible(ha, hb)) {
+    if (old && old.margin === pairMargin(input(ha), input(hb), margin) && eligible(ha, hb)) {
       const a = byHandle.get(ha)!,
         b = byHandle.get(hb)!;
       const nowA = transform(world, a),
@@ -194,7 +227,7 @@ export function planContacts(
             manifold: structuredClone(manifold),
             poseA: transform(world, byHandle.get(ha)!),
             poseB: transform(world, byHandle.get(hb)!),
-            margin,
+            margin: pairMargin(input(ha), input(hb), margin),
           }
         );
       }

@@ -1,5 +1,5 @@
 import { multiply, transpose } from '@danielsimonjr/mathts-functions';
-import { cross, length, sub, unit } from '../collision/vector';
+import { beamGeometry } from './beam-geometry';
 import { readValue } from '../world/validate';
 import { fields, finite, gravity, scalar, vector } from './common';
 import { advance, energy, product } from './linear';
@@ -154,22 +154,7 @@ export function createFrame(options: FrameOptions): Frame {
   }
   const assembled: BeamData[] = [];
   for (const beam of elements) {
-    const properties = ['area', 'density', 'young', 'shear', 'iy', 'iz', 'torsion'] as const;
-    fields('beam', beam, ['nodes', 'up', ...properties]);
-    for (const key of properties) scalar(key, beam[key]);
-    const ids = beam.nodes;
-    if (!Array.isArray(ids) || ids.length !== 2 || ids[0] === ids[1])
-      throw new RangeError('Expected two distinct beam nodes');
-    for (const id of ids)
-      if (!Number.isInteger(id) || id < 0 || id >= points.length)
-        throw new RangeError('Invalid beam node');
-    const edge = sub(points[ids[1]!]!, points[ids[0]!]!);
-    const l = scalar('beam length', length(edge));
-    const x = unit(edge)!;
-    const up = unit(vector('up', beam.up));
-    const z = up && unit(cross(x, up), 1e-12);
-    if (!z) throw new RangeError('Beam up must be transverse to its axis');
-    const basis = [x, cross(z, x), z];
+    const { ids, length: l, basis } = beamGeometry(beam, points);
     const transform = zeros(12);
     const dofs = Array.from({ length: 12 }, (_, i) => 6 * ids[Math.floor(i / 6)]! + (i % 6));
     for (let offset = 0; offset < 12; offset += 3) {

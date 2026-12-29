@@ -6,10 +6,19 @@
  * velocity phase instead.
  */
 
-import { rotate, rotationError, twist, sphereCoordinates, wheelCoordinates } from './coordinates';
+import { angularAxes, axisGeometry, linearAxes } from './axes';
+import {
+  rotate,
+  rotationError,
+  hingeAngle,
+  sphereCoordinates,
+  wheelCoordinates,
+} from './coordinates';
 import {
   BODY_FIELDS,
   JOINT_TYPES,
+  JointAxesMask,
+  type JointAxisMotor,
   SOLVER_DEFAULTS,
   type AngularMode,
   type JointRecord,
@@ -180,7 +189,11 @@ function coordinateRows(
   const rows: Row[] = [];
   if (spring) {
     let error = coordinate - (joint.type === 'distance' ? joint.restLength : spring.target);
-    if (MODES.get(joint.type)!.drive === 'angular' && !joint.limits)
+    if (
+      MODES.get(joint.type)!.drive === 'angular' &&
+      !joint.limits &&
+      joint.unwrappedAngle === undefined
+    )
       error = Math.atan2(Math.sin(error), Math.cos(error));
     for (const soft of frequencyRows(spring, error, dt, row)) {
       rows.push({
@@ -241,8 +254,73 @@ function frameRows(
   return rows;
 }
 
+/** Implicit per-axis drive with a moving position target. With gain
+ * g = d + h*k the desired row speed is speed + k/g*(target-position).
+ * Acceleration gains multiply the effective row mass before clipping. */
+function axisMotor(
+  motor: JointAxisMotor,
+  row: Row,
+  position: number,
+  dt: number,
+  angular: boolean,
+  wrap: boolean
+): Row[] {
+  if (!row.mass || !motor.maxEffort) return [];
+  const k = motor.stiffness ?? 0;
+  const gain = (motor.damping ?? 0) + dt * k;
+  let error = (motor.target ?? 0) - position;
+  if (wrap) error = Math.atan2(Math.sin(error), Math.cos(error));
+  const target = (motor.speed ?? 0) + (gain ? (k / gain) * error : 0);
+  const scaleMass = motor.model === 'acceleration' ? row.mass : 1;
+  const softness = gain ? 1 / (dt * gain * scaleMass) : 0;
+  if (!Number.isFinite(softness)) return [];
+  const mass = softness ? 1 / (1 / row.mass + softness) : row.mass;
+  // Log, tilt and twist gradients can all have non-unit length.
+  const cap = (dt * motor.maxEffort) / (angular ? length(row.angularB) : 1);
+  return [{ ...row, mass, softness, target, lower: -cap, upper: cap, component: 'motor' }];
+}
+
+function axes(angular: boolean): RowsFn {
+  return (joint, a, b, dt, correction) => {
+    const mask = joint.lockedAxes ?? 0;
+    if (!angular && (mask & 7) === 7) return frameRows(joint, a, b, dt, correction, false, true);
+    const rows: Row[] = [];
+    for (const name of angular ? angularAxes : linearAxes) {
+      const locked = mask & JointAxesMask[name];
+      const control = joint.axisControls?.[name];
+      if (!locked && !control) continue;
+      const { direction, position, point } = axisGeometry(joint, a, b, name);
+      const continuous = name === joint.continuousAxis;
+      if (continuous && !length(direction)) continue;
+      // A newly locked shaft or an edited stop can be many turns away.
+      // Keep the recovery displacement below the winding ambiguity.
+      let recovery = correction;
+      if (continuous && (locked || control?.limits)) {
+        const bounds = control?.limits;
+        const error = bounds
+          ? Math.max(0, bounds[0]! - position, position - bounds[1]!)
+          : Math.abs(position);
+        if (error > 0) recovery = Math.min(correction, Math.PI / (2 * error));
+      }
+      const target = locked ? (-recovery * position) / dt : 0;
+      const row = point
+        ? pointRow(a, b, direction, point, () => target)
+        : angularRow(a, b, direction, target);
+      if (locked) rows.push(row);
+      else if (control) {
+        const { motor, limits } = control;
+        const wrap = angular && !limits && !continuous;
+        if (motor) rows.push(...axisMotor(motor, row, position, dt, angular, wrap));
+        if (limits) rows.push(...stopRows([limits[0]!, limits[1]!], position, dt, recovery, row));
+      }
+    }
+    return rows;
+  };
+}
+
 /** Rows of each linear mode. */
 const LINEAR_ROWS: Readonly<Record<LinearMode, RowsFn>> = {
+  generic: axes(false),
   mover: (joint, a, b, dt) => {
     const { velocity, cap } = joint.mover!;
     return velocity.map((target, k) => {
@@ -323,6 +401,7 @@ function alignment(desired: number[], actual: number[]): number[] {
 
 /** Rows of each angular mode. */
 const ANGULAR_ROWS: Readonly<Record<AngularMode, RowsFn>> = {
+  generic: axes(true),
   motor: (joint, a, b, dt, correction) => frameRows(joint, a, b, dt, correction, true, false),
   spherical: (joint, a, b, dt, correction) => {
     const rows: Row[] = [];
@@ -339,6 +418,7 @@ const ANGULAR_ROWS: Readonly<Record<AngularMode, RowsFn>> = {
       }
     }
     rows.push(...ANGULAR_ROWS.motor(joint, a, b, dt, correction));
+    if (joint.axisControls) rows.push(...ANGULAR_ROWS.generic(joint, a, b, dt, correction));
     if (!joint.twistLimits && joint.coneAngle === undefined) return rows;
     const { axisA, axisB, swing, cosine, coneAngle, twistAngle } = sphereCoordinates(joint, a, b);
     if (joint.twistLimits && cosine > -1 + 1e-10) {
@@ -415,9 +495,7 @@ const ANGULAR_ROWS: Readonly<Record<AngularMode, RowsFn>> = {
       (joint.motor || joint.limits || joint.servo || joint.axisSpring)
     ) {
       const angle =
-        joint.limits || joint.servo || joint.axisSpring
-          ? twist(rotationError(joint, a, b), axisA)
-          : 0;
+        joint.limits || joint.servo || joint.axisSpring ? hingeAngle(joint, a, b, axisA) : 0;
       const axisRow = angularRow(a, b, axisA, 0);
       rows.push(...coordinateRows(joint, angle, dt, correction, axisRow));
     }
@@ -452,6 +530,8 @@ export const jointRows: JointRowBuilder = (world, bodyOf, dt) => {
   const finish: (() => void)[] = [];
   const correction = world.solver.options?.jointBaumgarte ?? SOLVER_DEFAULTS.jointBaumgarte;
   for (const [handle, joint] of world.joints.byHandle) {
+    if (world.bodies.disabled?.has(joint.bodyA) || world.bodies.disabled?.has(joint.bodyB))
+      continue;
     const modes = MODES.get(joint.type)!;
     if (modes.linear === 'spring' || joint.type === 'filter') continue;
     const a = bodyOf(joint.bodyA);
@@ -510,9 +590,12 @@ export function applySpringLoads(world: World): void {
   const { fields } = world.bodies;
   const LINEAR = BODY_FIELDS.force.components;
   for (const [handle, joint] of world.joints.byHandle) {
+    if (world.bodies.disabled?.has(joint.bodyA) || world.bodies.disabled?.has(joint.bodyB))
+      continue;
     // A deliberately slow motor can move below the sleep speed.
     if (
       (joint.motor && joint.motor.speed !== 0 && joint.motor.maxEffort > 0) ||
+      (joint.axisControls && Object.values(joint.axisControls).some((c) => c.motor?.maxEffort)) ||
       joint.mover ||
       joint.rotationSpring?.hertz ||
       joint.servo ||
@@ -575,5 +658,10 @@ export function applySpringLoads(world: World): void {
 /** Joint links as body pairs, for waking: a moving body wakes the bodies jointed to it. */
 export const jointLinks = (world: World) =>
   [...world.joints.byHandle.values()]
-    .filter((j) => j.type !== 'filter')
+    .filter(
+      (j) =>
+        j.type !== 'filter' &&
+        !world.bodies.disabled?.has(j.bodyA) &&
+        !world.bodies.disabled?.has(j.bodyB)
+    )
     .map(({ bodyA, bodyB }) => ({ bodyA, bodyB }));

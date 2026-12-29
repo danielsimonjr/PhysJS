@@ -1,0 +1,130 @@
+import type { NumericInput } from '@danielsimonjr/physjs-core';
+import { cross, dot, length, sub } from '../collision/vector';
+import { getPosition } from '../world/bodies';
+import { readValue } from '../world/validate';
+import type { SoftBody } from './soft-body';
+import { enclosed, exterior, isClosed, softPair } from './soft-volume';
+
+export interface SoftTear {
+  readonly edges: number[];
+  readonly cells: number[];
+  readonly topologyVersion: number;
+}
+
+function components(s: SoftBody) {
+  const id = s.particles.map((_, i) => i);
+  function root(i: number) {
+    while (id[i] !== i) {
+      id[i] = id[id[i]!]!;
+      i = id[i]!;
+    }
+    return i;
+  }
+  for (const e of s.edges) if (e.active && !e.bend) id[root(e.b)] = root(e.a);
+  return root;
+}
+
+/** Structural components as particle indices. Cuts preserve all original handles and masses. */
+export function softPieces(s: SoftBody): number[][] {
+  const root = components(s),
+    groups = new Map<number, number[]>();
+  for (let i = 0; i < s.particles.length; i++) {
+    const key = root(i);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key)!.push(i);
+  }
+  return [...groups.values()];
+}
+
+/** Remove selected springs, incident cells and facets, and bending links spanning a split. */
+export function tearSoftEdges(s: SoftBody, indices: NumericInput): SoftTear {
+  const selected = Array.from(indices);
+  for (const i of selected)
+    if (!Number.isInteger(i) || !s.edges[i]) throw new RangeError('invalid soft edge');
+  const removed = new Set<string>(),
+    edges: number[] = [],
+    cells: number[] = [];
+  function remove(i: number) {
+    const e = s.edges[i]!;
+    if (!e.active) return;
+    e.active = false;
+    e.impulse = 0;
+    edges.push(i);
+    if (!e.bend) removed.add(softPair(e.a, e.b));
+  }
+  for (const i of selected) remove(i);
+  if (removed.size) {
+    const touches = (nodes: readonly number[]) =>
+      nodes.some((a, i) => nodes.some((b, j) => i < j && removed.has(softPair(a, b))));
+    for (const [i, c] of s.cells.entries())
+      if (c.active && touches(c.nodes)) {
+        c.active = false;
+        cells.push(i);
+      }
+    const root = components(s);
+    // A slit in a ring can break a local bend even while the remaining
+    // structural path connects the entire ring. Remove second-neighbour
+    // chords that have lost their last supporting two-edge path.
+    const links = s.particles.map(() => new Set<number>());
+    for (const e of s.edges) {
+      if (e.bend || (!e.active && !removed.has(softPair(e.a, e.b)))) continue;
+      links[e.a]!.add(e.b);
+      links[e.b]!.add(e.a);
+    }
+    function unsupported(a: number, b: number) {
+      let lost = false;
+      for (const k of links[a]!) {
+        if (!links[b]!.has(k)) continue;
+        if (!removed.has(softPair(a, k)) && !removed.has(softPair(k, b))) return false;
+        lost = true;
+      }
+      return lost;
+    }
+    for (const [i, e] of s.edges.entries())
+      if (e.active && e.bend && (root(e.a) !== root(e.b) || unsupported(e.a, e.b))) remove(i);
+    s.surface = s.cells.length
+      ? exterior(s.cells.filter((c) => c.active).map((c) => c.nodes))
+      : s.surface.filter((f) => !touches(f));
+    s.restVolume = isClosed(s.surface) ? Math.abs(enclosed([...s.rest], s.surface).value) : 0;
+    if (!s.restVolume) s.volumeFactor = 0;
+  }
+  if (edges.length) s.topologyVersion++;
+  return { edges, cells, topologyVersion: s.topologyVersion };
+}
+
+/** Cut across existing edges in world space. Blade endpoints count. Edges touching
+ * only at a particle or lying in the blade plane are left intact. */
+export function cutSoftBody(s: SoftBody, blade: readonly NumericInput[]): SoftTear {
+  const dims = s.world.dims;
+  if (blade.length !== dims) throw new RangeError('expected a segment in 2D or triangle in 3D');
+  const p = blade.map((v) => readValue('blade', v, { components: dims, rule: 'finite' }));
+  const a = p[0]!,
+    u = sub(p[1]!, a);
+  const v = dims === 3 ? sub(p[2]!, a) : [];
+  const normal = dims === 2 ? [u[1]!, -u[0]!] : cross(u, v);
+  if (!length(normal)) throw new RangeError('degenerate blade');
+  const points = s.particles.map((h) => Array.from(getPosition(s.world, h)));
+  const inside = (point: number[]) => {
+    const f = sub(point, a);
+    if (dims === 2) {
+      const t = dot(u, f) / dot(u, u);
+      return t >= -1e-12 && t <= 1 + 1e-12;
+    }
+    const n2 = dot(normal, normal);
+    const x = dot(normal, cross(f, v)) / n2,
+      y = dot(normal, cross(u, f)) / n2;
+    return x >= -1e-12 && y >= -1e-12 && x + y <= 1 + 1e-12;
+  };
+  const edges: number[] = [];
+  for (const [i, e] of s.edges.entries()) {
+    if (!e.active) continue;
+    const x = points[e.a]!,
+      y = points[e.b]!;
+    const dx = dot(normal, sub(x, a)),
+      dy = dot(normal, sub(y, a));
+    if (!((dx > 0 && dy < 0) || (dx < 0 && dy > 0))) continue;
+    const t = dx / (dx - dy);
+    if (inside(x.map((q, k) => q + t * (y[k]! - q)))) edges.push(i);
+  }
+  return tearSoftEdges(s, edges);
+}

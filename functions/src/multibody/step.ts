@@ -18,16 +18,23 @@ import { checkedRotation, type Multibody } from './model';
 import { advanceOrientation, projectOrientation, sphericalError, swingTwist } from './spherical';
 import { cross, dot, unit } from '../collision/vector';
 import { tangents } from '../dynamics/solver';
-import { loopProjection, pseudoSolve } from './loops';
+import { loopProjection, pseudoSolve, type ProjectionRow } from './loops';
 
 interface Row {
   dof: number;
-  /** Optional three-component angular gradient beginning at dof. */
+  /** Optional gradient beginning at dof. */
   direction?: number[];
+  /** Scene constraints store world reactions separately from local joints. */
+  record?: (amount: number) => void;
   target: number;
   compliance: number;
   lower: number;
   upper: number;
+}
+
+export interface SceneRows {
+  bilateral: ProjectionRow[];
+  controls: Required<Omit<Row, 'dof'>>[];
 }
 
 /** A stop supplies only a compressive impulse. A motor supplies a bounded
@@ -132,6 +139,29 @@ export function solveBox(
       }
       for (const [k, i] of free.entries())
         x[i] = blocker < 0 ? y[k]! : x[i]! + fraction * (y[k]! - x[i]!);
+      if (allowRedundant && blocker < 0 && free.length > 1) {
+        // Different stops may bound the same motion after projecting the
+        // bilateral constraints. With incompatible free targets the SVD
+        // residual lies in the null space. Moving along it lowers the dual
+        // objective without changing velocity until a looser stop releases.
+        const tolerance = 1e-10 * Math.max(1, ...b.map(Math.abs));
+        const residual = a.map((row, k) => row.reduce((s, v, j) => s - v * y[j]!, b[k]!));
+        let distance = Infinity;
+        for (const [k, i] of free.entries()) {
+          const change = residual[k]!;
+          if (Math.abs(change) <= tolerance) continue;
+          const bound = change > 0 ? rows[i]!.upper : rows[i]!.lower;
+          const step = (bound - x[i]!) / change;
+          if (step < distance) {
+            blocker = i;
+            limit = bound;
+            distance = step;
+          }
+        }
+        if (blocker >= 0)
+          for (const [k, i] of free.entries())
+            if (Math.abs(residual[k]!) > tolerance) x[i]! += distance * residual[k]!;
+      }
       if (blocker >= 0) {
         x[blocker] = limit;
         active[blocker] = true;
@@ -155,19 +185,48 @@ export function solveBox(
   throw new RangeError('multibody constraint solve did not converge');
 }
 
-/**
- * Factor H once per substep. Contacts can change the unconstrained velocity
- * several times before committing the final stop and drive reactions.
- */
+export interface MotionPart {
+  readonly model: Multibody;
+  readonly frames: MultibodyFrame[];
+  readonly effort: number[];
+}
+
 export function prepareMotion(m: Multibody, h: number, effort: number[], frames: MultibodyFrame[]) {
-  const bias = subtreeEfforts(m, frames);
-  const factor = effort.length ? choFactor(assembleMass(m, frames)) : undefined;
-  const response = (impulse: number[]) => (factor ? choSolve(factor, impulse) : []);
-  const closure = loopProjection(m, frames, response);
+  return prepareGroupMotion(m, h, frames, [{ model: m, frames, effort }]);
+}
+
+/**
+ * Keep each tree's gravity, bias and Cholesky factor local. Only the closure
+ * and drive solves couple blocks. The velocity and joint indices in m span
+ * the concatenated trees, including separate floating roots.
+ */
+export function prepareGroupMotion(
+  m: Multibody,
+  h: number,
+  frames: MultibodyFrame[],
+  parts: MotionPart[],
+  extra?: SceneRows
+) {
+  const free = m.velocity.slice();
+  let offset = 0;
+  const blocks = parts.map(({ model, frames, effort }) => {
+    const bias = subtreeEfforts(model, frames);
+    const factor = effort.length ? choFactor(assembleMass(model, frames)) : undefined;
+    const solve = (impulse: number[]) => (factor ? choSolve(factor, impulse) : []);
+    const acceleration = solve(effort.map((f, i) => f - bias[i]!));
+    const start = offset;
+    for (const a of acceleration) free[offset++]! += h * a;
+    return { solve, start, end: offset };
+  });
+  const response =
+    blocks.length === 1
+      ? blocks[0]!.solve
+      : (impulse: number[]) =>
+          blocks.flatMap(({ solve, start, end }) => solve(impulse.slice(start, end)));
+  const closure = loopProjection(m, frames, response, extra?.bilateral);
   const mobility = (raw: number[]) => closure?.mobility(raw) ?? raw;
-  const acceleration = response(effort.map((f, i) => f - bias[i]!));
-  const free = m.velocity.map((u, i) => u + h * acceleration[i]!);
   const { rows, cones } = constraints(m, h);
+  for (const control of extra?.controls ?? []) rows.push({ ...control, dof: 0 });
   const measure = ({ dof, direction }: Row, values: ArrayLike<number>) =>
     direction ? direction.reduce((s, x, i) => s + x * values[dof + i]!, 0) : values[dof]!;
   const accumulate = ({ dof, direction }: Row, values: Float64Array | number[], amount: number) => {
@@ -183,7 +242,7 @@ export function prepareMotion(m: Multibody, h: number, effort: number[], frames:
     const key = row.direction ?? row.dof;
     let column = columns.get(key);
     if (!column) {
-      const impulse = effort.map(() => 0);
+      const impulse = new Array<number>(free.length).fill(0);
       accumulate(row, impulse, 1);
       column = response(impulse);
       columns.set(key, column);
@@ -203,7 +262,9 @@ export function prepareMotion(m: Multibody, h: number, effort: number[], frames:
     for (const { first, radius } of cones)
       bound += radius * Math.hypot(measure(rows[first]!, jac), measure(rows[first + 1]!, jac));
     for (const r of rows) {
-      if (r.compliance) continue;
+      // Scene gradients can overlap local coordinates. Omitting them
+      // here yields a conservative bound. project() still enforces them.
+      if (r.compliance || r.record) continue;
       const coefficient = measure(r, remaining) / (r.direction ? dot(r.direction, r.direction) : 1);
       if (
         (coefficient > 0 && r.upper > 0 && r.lower === 0) ||
@@ -223,7 +284,7 @@ export function prepareMotion(m: Multibody, h: number, effort: number[], frames:
     const bounds = cones.length ? rows.map(({ lower, upper }) => ({ lower, upper })) : rows;
     const system = cones.length ? matrix.map((row) => row.slice()) : matrix;
     const solve = () => {
-      const impulse = solveBox(bounds, system, rhs, !!closure);
+      const impulse = solveBox(bounds, system, rhs, !!closure || !!extra?.controls.length);
       const constrained = velocity.slice();
       for (const [i, column] of responses.entries()) {
         for (let k = 0; k < velocity.length; k++) constrained[k]! += column[k]! * impulse[i]!;
@@ -311,7 +372,8 @@ export function prepareMotion(m: Multibody, h: number, effort: number[], frames:
   };
   const commit = ({ velocity, impulse }: ReturnType<typeof project>) => {
     for (const [i, row] of rows.entries()) {
-      accumulate(row, row.compliance > 0 ? m.motorEffort : m.limitImpulse, impulse[i]!);
+      if (row.record) row.record(impulse[i]!);
+      else accumulate(row, row.compliance > 0 ? m.motorEffort : m.limitImpulse, impulse[i]!);
     }
     if (closure) {
       // Include actuator and world-contact contributions in the recorded
@@ -343,13 +405,21 @@ export function moveCoordinates(
   v: NumericInput,
   h: number
 ) {
-  for (const link of m.links) {
+  for (const [index, link] of m.links.entries()) {
     const { dof, qIndex, floating, limits } = link;
     if (dof < 0) continue;
     if (floating) {
-      for (let i = 0; i < 3; i++) m.position[i]! += h * v[i]!;
-      const delta = quaternionExp([0, (h * v[3]!) / 2, (h * v[4]!) / 2, (h * v[5]!) / 2]);
-      m.position.set(quaternionNormalize(quaternionMultiply(delta, frames[0]!.rotation)), 3);
+      for (let i = 0; i < 3; i++) m.position[qIndex + i]! += h * v[dof + i]!;
+      const delta = quaternionExp([
+        0,
+        (h * v[dof + 3]!) / 2,
+        (h * v[dof + 4]!) / 2,
+        (h * v[dof + 5]!) / 2,
+      ]);
+      m.position.set(
+        quaternionNormalize(quaternionMultiply(delta, frames[index]!.rotation)),
+        qIndex + 3
+      );
     } else if (link.spherical) {
       const q = checkedRotation(m.position.subarray(qIndex, qIndex + 4));
       const advanced = advanceOrientation(q, [v[dof]!, v[dof + 1]!, v[dof + 2]!], h);

@@ -70,14 +70,37 @@ export interface MultibodyLoopState {
 export function multibodyLoopState(m: Multibody, id: string): MultibodyLoopState {
   const loop = m.loops?.find((c) => c.id === id);
   if (!loop) throw new RangeError('unknown multibody loop ' + id);
-  const { pointA, pointB, rows } = loopGeometry(m, forwardKinematics(m), loop);
-  const result = (key: 'error' | 'speed') =>
-    loop.type === 'point' ? Math.hypot(...rows.map((r) => r[key])) : rows[0]![key];
+  return closureState(loop, m, m);
+}
+
+/** Current anchor residuals with the reactions recorded by the previous solve. */
+export function closureState(
+  loop: MultibodyClosure,
+  modelA: Multibody,
+  modelB: Multibody
+): MultibodyLoopState {
+  const framesA = forwardKinematics(modelA);
+  const a = endpoint(modelA, framesA, loop.a, loop.anchorA);
+  const b = endpoint(
+    modelB,
+    modelA === modelB ? framesA : forwardKinematics(modelB),
+    loop.b,
+    loop.anchorB
+  );
+  const relative = sub(b.velocity, a.velocity);
+  const separation = sub(b.point, a.point);
+  const distance = length(separation);
+  if (loop.type === 'distance' && !(distance > 0))
+    throw new RangeError('coincident distance anchors on loop ' + loop.id);
   return {
-    pointA,
-    pointB,
-    error: result('error'),
-    speed: result('speed'),
+    pointA: a.point,
+    pointB: b.point,
+    error: scalar('closure error', distance - loop.length, 'finite'),
+    speed: scalar(
+      'closure speed',
+      loop.type === 'distance' ? dot(relative, scale(separation, 1 / distance)) : length(relative),
+      'finite'
+    ),
     impulse: Array.from(loop.impulse),
     force: Array.from(loop.force),
   };
@@ -97,13 +120,26 @@ export function pseudoSolve(matrix: number[][]) {
   };
 }
 
+/** One bilateral direction, including the destination for the recovered reaction. */
+export interface ProjectionRow {
+  loop: Pick<MultibodyClosure, 'stabilization' | 'impulse'>;
+  direction: Vec;
+  jac: number[];
+  error: number;
+  bias: number;
+}
+
 export function loopProjection(
   m: Multibody,
   frames: MultibodyFrame[],
-  inverse: (j: number[]) => number[]
+  inverse: (j: number[]) => number[],
+  extra: readonly ProjectionRow[] = []
 ) {
-  if (!m.loops?.length) return;
-  const rows = m.loops.flatMap((loop) => loopGeometry(m, frames, loop).rows);
+  if (!m.loops?.length && !extra.length) return;
+  const rows: ProjectionRow[] = (m.loops ?? []).flatMap(
+    (loop) => loopGeometry(m, frames, loop).rows
+  );
+  rows.push(...extra);
   const columns = rows.map((r) => inverse(r.jac));
   const product = (a: number[], b: ArrayLike<number>) =>
     a.reduce((sum, x, k) => sum + x * b[k]!, 0);

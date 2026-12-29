@@ -1,0 +1,443 @@
+import type {
+  BodyHandle,
+  ColliderDescriptor,
+  ColliderHandle,
+  JointHandle,
+  NumericInput,
+  World,
+} from '@danielsimonjr/physjs-core';
+import {
+  addBody,
+  getBodyType,
+  getPosition,
+  getLinearVelocity,
+  hasBody,
+  removeBody,
+} from '../world/bodies';
+import { createWorld } from '../world/create-world';
+import { addCollider } from '../world/colliders';
+import { setAxisLocks, setBodyType, setMassProperties } from '../world/mobility';
+import { setKinematicTarget } from '../world/targets';
+import { addJoint, getJoint, removeJoint } from '../joints/joints';
+import { MAX_BODIES } from '../world/handles';
+import { readValue } from '../world/validate';
+import { length, sub } from '../collision/vector';
+import { fields, scalar } from './common';
+import type { SoftMesh } from './soft-mesh';
+import { enclosed, exterior, isClosed, simplex, softPair } from './soft-volume';
+
+export interface SoftMaterial {
+  /** Natural frequencies in Hz. Zero disables a family of constraints. */
+  readonly edgeHertz?: number;
+  readonly bendHertz?: number;
+  readonly volumeHertz?: number;
+  readonly dampingRatio?: number;
+  /** Slack edges may shorten without pushing their endpoints apart. */
+  readonly tensionOnly?: boolean;
+  /** Relative stretch and force in N. Positive thresholds enable tearing. */
+  readonly tearStrain?: number;
+  readonly tearForce?: number;
+  /** Edge plastic flow, relative yield strain, rate per second and relative limit. */
+  readonly plasticYield?: number;
+  readonly plasticCreep?: number;
+  readonly plasticMax?: number;
+}
+
+export interface SoftBodyOptions extends SoftMesh {
+  /** Specify one mass convention. Default 1 kg per particle. */
+  readonly mass?: number;
+  readonly particleMass?: number;
+  readonly masses?: NumericInput;
+  readonly pinned?: readonly number[];
+  readonly material?: SoftMaterial;
+  readonly selfContacts?: boolean;
+  readonly linearDamping?: number;
+  readonly gravityScale?: number;
+  /** Additional global area or volume constraint on a closed oriented boundary. */
+  readonly volumeFactor?: number;
+  readonly collider?: Pick<
+    ColliderDescriptor,
+    | 'friction'
+    | 'contactSkin'
+    | 'restitution'
+    | 'collisionGroups'
+    | 'solverGroups'
+    | 'sensor'
+    | 'contactForceThreshold'
+    | 'hitSpeedThreshold'
+  >;
+}
+
+export interface SoftEdge {
+  readonly a: number;
+  readonly b: number;
+  readonly bend: boolean;
+  readonly originalLength: number;
+  restLength: number;
+  /** Per-edge override. Null follows the material. */
+  hertz: number | null;
+  /** Last signed impulse in N s, positive for tension. */
+  impulse: number;
+  active: boolean;
+}
+
+export interface SoftCell {
+  readonly nodes: readonly number[];
+  readonly restVolume: number;
+  active: boolean;
+}
+
+/** Geometry and material state reside here. Motion resides in the world's particle bodies. */
+export interface SoftBody {
+  readonly world: World;
+  readonly particles: readonly BodyHandle[];
+  readonly colliders: readonly ColliderHandle[];
+  /** Boundary defaults for a lattice without particle colliders. */
+  readonly surfaceMaterial?: SoftBodyOptions['collider'];
+  readonly masses: readonly number[];
+  readonly rest: readonly number[][];
+  readonly edges: readonly SoftEdge[];
+  readonly cells: readonly SoftCell[];
+  readonly attachments: Map<number, JointHandle>;
+  material: Required<SoftMaterial>;
+  selfContacts: boolean;
+  surface: readonly number[][];
+  /** A strand keeps using its active structural edges. A torn sheet never becomes a strand. */
+  readonly edgeSurface?: boolean;
+  /** Absolute rest measure of the intact closed boundary. */
+  restVolume: number;
+  /** Zero disables the additional global constraint. */
+  volumeFactor: number;
+  topologyVersion: number;
+}
+
+function bool(name: string, value: boolean) {
+  if (typeof value !== 'boolean') throw new TypeError('expected boolean ' + name);
+  return value;
+}
+
+function material(input: SoftMaterial): Required<SoftMaterial> {
+  fields('soft material', input, [
+    'edgeHertz',
+    'bendHertz',
+    'volumeHertz',
+    'dampingRatio',
+    'tensionOnly',
+    'tearStrain',
+    'tearForce',
+    'plasticYield',
+    'plasticCreep',
+    'plasticMax',
+  ]);
+  const {
+    edgeHertz = 30,
+    bendHertz = 10,
+    volumeHertz = 30,
+    dampingRatio = 1,
+    tensionOnly = false,
+    tearStrain = 0,
+    tearForce = 0,
+    plasticYield = 0,
+    plasticCreep = 0,
+    plasticMax = 1,
+  } = input;
+  const m = {
+    edgeHertz,
+    bendHertz,
+    volumeHertz,
+    dampingRatio,
+    tearStrain,
+    tearForce,
+    plasticYield,
+    plasticCreep,
+    plasticMax,
+  };
+  for (const [name, value] of Object.entries(m)) scalar(name, value, 'nonNegative');
+  return { ...m, tensionOnly: bool('tensionOnly', tensionOnly) };
+}
+
+/** Replace selected material parameters without discarding edge history. */
+export function setSoftMaterial(s: SoftBody, patch: SoftMaterial) {
+  s.material = material({ ...s.material, ...patch });
+}
+
+export function setSoftVolumeFactor(s: SoftBody, factor: number) {
+  scalar('volumeFactor', factor, 'nonNegative');
+  if (factor && !s.restVolume)
+    throw new RangeError('volume preservation requires a closed surface');
+  s.volumeFactor = factor;
+}
+
+function index(n: number, i: number) {
+  if (!Number.isInteger(i) || i < 0 || i >= n)
+    throw new RangeError('particle index outside soft body');
+  return i;
+}
+
+function list(nodes: NumericInput, count: number, n: number) {
+  const ids = readValue('connectivity', nodes, { components: count, rule: 'finite' });
+  if (new Set(ids).size !== count) throw new RangeError('repeated particle');
+  return ids.map((i) => index(n, i));
+}
+
+/** Override a single structural or bending spring, for example a cloth warp. */
+export function setSoftEdgeHertz(s: SoftBody, i: number, hertz: number | null) {
+  if (!Number.isInteger(i) || !s.edges[i]?.active)
+    throw new RangeError('expected active soft edge');
+  s.edges[i]!.hertz = hertz === null ? null : scalar('hertz', hertz, 'nonNegative');
+}
+
+/** Validate the complete lattice before inserting any particle into the world. */
+export function addSoftBody(world: World, options: SoftBodyOptions): SoftBody {
+  fields('soft body', options, [
+    'positions',
+    'edges',
+    'bendEdges',
+    'cells',
+    'surface',
+    'particleRadius',
+    'mass',
+    'particleMass',
+    'masses',
+    'pinned',
+    'material',
+    'selfContacts',
+    'linearDamping',
+    'gravityScale',
+    'volumeFactor',
+    'collider',
+  ]);
+  const dims = world.dims;
+  const {
+    positions,
+    material: input = {},
+    pinned = [],
+    particleRadius = 0,
+    selfContacts = false,
+    linearDamping = 0,
+    gravityScale = 1,
+    volumeFactor = 0,
+    collider = {},
+  } = options;
+  if (!Array.isArray(positions) || positions.length === 0)
+    throw new RangeError('expected particles');
+  const n = positions.length;
+  if (n > MAX_BODIES - world.bodies.size + world.bodies.freeSlots.length)
+    throw new RangeError('too many soft particles');
+  const rest = Array.from(positions, (p) =>
+    readValue('position', p, { components: dims, rule: 'finite' })
+  );
+  const config = material(input);
+  bool('selfContacts', selfContacts);
+  scalar('linearDamping', linearDamping, 'nonNegative');
+  scalar('gravityScale', gravityScale, 'finite');
+  scalar('particleRadius', particleRadius, 'nonNegative');
+  scalar('volumeFactor', volumeFactor, 'nonNegative');
+  const pins = new Set(Array.from(pinned, (i) => index(n, i)));
+  if (pins.size !== pinned.length) throw new RangeError('duplicate pin');
+  const { particleMass, mass, masses: given } = options;
+  if ([particleMass, mass, given].filter((v) => v !== undefined).length > 1)
+    throw new RangeError('multiple particle mass specifications');
+  const masses =
+    given !== undefined
+      ? readValue('masses', given, { components: n, rule: 'positive' })
+      : new Array<number>(n).fill(
+          scalar(
+            'particle mass',
+            mass !== undefined
+              ? scalar('mass', mass) / n
+              : particleMass === undefined
+                ? 1
+                : particleMass
+          )
+        );
+  if (
+    masses.some((m) => !Number.isFinite(1 / m)) ||
+    !Number.isFinite(masses.reduce((a, b) => a + b))
+  )
+    throw new RangeError('invalid mass scale');
+  const edges: SoftEdge[] = [];
+  const pairs = new Set<string>();
+  function edge(a: number, b: number, bend: boolean, generated = false) {
+    const key = softPair(a, b);
+    if (pairs.has(key)) {
+      if (generated) return;
+      throw new RangeError('duplicate soft edge');
+    }
+    pairs.add(key);
+    const originalLength = scalar('edge length', length(sub(rest[b]!, rest[a]!)));
+    edges.push({
+      a,
+      b,
+      bend,
+      originalLength,
+      restLength: originalLength,
+      hertz: null,
+      impulse: 0,
+      active: true,
+    });
+  }
+  for (const ids of options.edges ?? []) {
+    const pair = list(ids, 2, n);
+    edge(pair[0]!, pair[1]!, false);
+  }
+  const addPairs = (ids: number[]) => {
+    for (let i = 0; i < ids.length; i++)
+      for (let j = i + 1; j < ids.length; j++)
+        edge(Math.min(ids[i]!, ids[j]!), Math.max(ids[i]!, ids[j]!), false, true);
+  };
+  const cells: SoftCell[] = [];
+  for (const raw of options.cells ?? []) {
+    const nodes = list(raw, dims + 1, n);
+    const { value } = simplex(nodes.map((i) => rest[i]!));
+    if (value < 0) [nodes[1], nodes[2]] = [nodes[2]!, nodes[1]!];
+    addPairs(nodes);
+    cells.push({ nodes, restVolume: scalar('cell measure', Math.abs(value)), active: true });
+  }
+  if (cells.length && options.surface !== undefined)
+    throw new RangeError('surface is inferred from cells');
+  const surface = cells.length
+    ? exterior(cells.map((c) => c.nodes))
+    : (options.surface ?? []).map((face) => list(face, dims, n));
+  for (const face of surface) addPairs(face);
+  for (const ids of options.bendEdges ?? []) {
+    const pair = list(ids, 2, n);
+    edge(pair[0]!, pair[1]!, true);
+  }
+  const restVolume = isClosed(surface)
+    ? scalar('rest volume', Math.abs(enclosed(rest, surface).value), 'nonNegative')
+    : 0;
+  if (volumeFactor && !restVolume)
+    throw new RangeError('volume preservation requires a closed surface');
+  fields('soft collider', collider, [
+    'friction',
+    'contactSkin',
+    'restitution',
+    'collisionGroups',
+    'solverGroups',
+    'sensor',
+    'contactForceThreshold',
+    'hitSpeedThreshold',
+  ]);
+  const descriptor: ColliderDescriptor = {
+    ...collider,
+    shape: { type: dims === 2 ? 'circle' : 'sphere', radius: particleRadius || 1 },
+    density: 1,
+    contributesMass: false,
+  };
+  if (particleRadius || options.collider !== undefined) {
+    const scratch = createWorld({ dims });
+    addCollider(scratch, addBody(scratch, { type: 'static' }), descriptor);
+  }
+  const colliders: ColliderHandle[] = [];
+  const particles = rest.map((position, i) => {
+    const body = addBody(world, {
+      type: pins.has(i) ? 'kinematic-position' : 'dynamic',
+      position,
+      mass: masses[i]!,
+      linearDamping,
+      gravityScale,
+    });
+    if (!pins.has(i)) setAxisLocks(world, body, { rotation: true });
+    if (particleRadius) colliders.push(addCollider(world, body, descriptor));
+    return body;
+  });
+  return {
+    world,
+    particles,
+    colliders,
+    ...(!particleRadius && options.collider && { surfaceMaterial: structuredClone(collider) }),
+    masses,
+    rest,
+    edges,
+    cells,
+    surface,
+    ...(!surface.length && !cells.length && { edgeSurface: true }),
+    selfContacts,
+    restVolume,
+    volumeFactor,
+    material: config,
+    attachments: new Map(),
+    topologyVersion: 0,
+  };
+}
+
+function particle(s: SoftBody, i: number): BodyHandle {
+  const body = s.particles[index(s.particles.length, i)]!;
+  if (!hasBody(s.world, body)) throw new RangeError('missing soft particle');
+  return body;
+}
+
+// Removing an external body also removes the joint from the world.
+function attached(s: SoftBody, i: number) {
+  const handle = s.attachments.get(i);
+  if (handle === undefined) return false;
+  if (getJoint(s.world, handle)) return true;
+  s.attachments.delete(i);
+  return false;
+}
+
+export function setSoftPinned(s: SoftBody, i: number, pinned: boolean): void {
+  const body = particle(s, i);
+  if (bool('pinned', pinned) === (getBodyType(s.world, body) === 'kinematic-position')) return;
+  if (pinned && attached(s, i)) throw new RangeError('detach the particle before pinning it');
+  setBodyType(s.world, body, pinned ? 'kinematic-position' : 'dynamic');
+  if (!pinned) {
+    setMassProperties(s.world, body, s.masses[i]!, s.world.dims === 2 ? [1] : [1, 1, 1]);
+    setAxisLocks(s.world, body, { rotation: true });
+  }
+}
+
+/** A pinned particle moves over the next step and then holds its new position. */
+export function setSoftTarget(s: SoftBody, i: number, target: NumericInput) {
+  setKinematicTarget(s.world, particle(s, i), target);
+}
+
+/** Bind a free particle at its current world position. The rigid body receives the reaction. */
+export function attachSoftParticle(s: SoftBody, i: number, body: BodyHandle): JointHandle {
+  const node = particle(s, i);
+  if (s.particles.includes(body) || attached(s, i) || getBodyType(s.world, node) !== 'dynamic')
+    throw new RangeError('expected a free particle and an external body');
+  const h = addJoint(s.world, {
+    type: 'spherical',
+    bodyA: node,
+    bodyB: body,
+    anchorA: getPosition(s.world, node),
+  });
+  s.attachments.set(i, h);
+  return h;
+}
+
+export function detachSoftParticle(s: SoftBody, i: number): boolean {
+  particle(s, i);
+  const handle = s.attachments.get(i);
+  if (handle === undefined) return false;
+  if (getJoint(s.world, handle)) removeJoint(s.world, handle);
+  return s.attachments.delete(i);
+}
+
+/** Remove every particle, its collider and any attached joints. */
+export function removeSoftBody(s: SoftBody) {
+  for (const node of s.particles) if (hasBody(s.world, node)) removeBody(s.world, node);
+  s.attachments.clear();
+}
+
+/** Read a copy suitable for rendering or quantitative diagnostics. */
+export function softState(s: SoftBody) {
+  const positions = s.particles.map((h) => Array.from(getPosition(s.world, h)));
+  const velocities = s.particles.map((h) => Array.from(getLinearVelocity(s.world, h)));
+  const mass = s.masses.reduce((a, b) => a + b);
+  const center = positions[0]!.map((_, k) =>
+    positions.reduce((sum, p, i) => sum + p[k]! * (s.masses[i]! / mass), 0)
+  );
+  const volume = s.restVolume ? Math.abs(enclosed(positions, s.surface).value) : 0;
+  const invertedCells: number[] = [];
+  for (const [i, cell] of s.cells.entries())
+    if (cell.active && simplex(cell.nodes.map((j) => positions[j]!)).value <= 0)
+      invertedCells.push(i);
+  return { positions, velocities, mass, center, volume, invertedCells };
+}
+
+export function resetSoftPlasticity(s: SoftBody) {
+  for (const e of s.edges) e.restLength = e.originalLength;
+}

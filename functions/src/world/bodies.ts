@@ -21,7 +21,7 @@ import {
 import { constrainVelocity } from './mobility';
 import { wakeSlot } from '../dynamics/sleep';
 import { removeBodyJoints } from '../joints/joints';
-import { removeBodyColliders } from './colliders';
+import { refreshBodyCollisions, removeBodyColliders } from './colliders';
 import { packHandle, requireSlot, slotOf } from './handles';
 import { FIELD_NAMES, allocateSlot, readColumn, releaseSlot, writeColumn } from './storage';
 import { isPlanar, PLANAR_VIEWS, readWorldValue } from './planar';
@@ -30,7 +30,7 @@ import { rejectUnknownKeys, requireRecord } from './validate';
 const DESCRIPTOR_FIELDS = FIELD_NAMES.filter(
   (name) => BODY_FIELDS[name].descriptor
 ) as DescriptorFieldName[];
-const DESCRIPTOR_KEYS: ReadonlySet<string> = new Set(['type', ...DESCRIPTOR_FIELDS]);
+const DESCRIPTOR_KEYS: ReadonlySet<string> = new Set(['type', 'enabled', ...DESCRIPTOR_FIELDS]);
 /** Each derived column with the column it is the reciprocal of. */
 const DERIVED_FIELDS = FIELD_NAMES.flatMap((name) => {
   const field: BodyFieldRecord = BODY_FIELDS[name];
@@ -112,6 +112,8 @@ export function writeMassProperties(
 export function addBody(world: World, descriptor: BodyDescriptor): BodyHandle {
   requireRecord('body descriptor', descriptor);
   rejectUnknownKeys('body descriptor', descriptor, DESCRIPTOR_KEYS);
+  if (descriptor.enabled !== undefined && typeof descriptor.enabled !== 'boolean')
+    throw new TypeError('body enabled must be boolean');
   const typeIndex = TYPE_INDEX.get(descriptor.type);
   if (typeIndex === undefined) {
     const known = BODY_TYPES.map((row) => row.name).join(', ');
@@ -133,15 +135,49 @@ export function addBody(world: World, descriptor: BodyDescriptor): BodyHandle {
     writeColumn(store, name, slot, given.get(name) ?? BODY_FIELDS[name].initial);
   }
   refreshDerived(world, slot);
-  return packHandle(slot, store.generation[slot]!);
+  const h = packHandle(slot, store.generation[slot]!);
+  if (descriptor.enabled === false) (store.disabled ??= new Map()).set(h, true);
+  return h;
+}
+
+function forgetDisabled(world: World, h: BodyHandle) {
+  const paused = world.bodies.disabled;
+  if (paused?.delete(h) && paused.size === 0) delete world.bodies.disabled;
+}
+
+/** A sleeping body participates in collision detection. A disabled body does not. */
+export function isBodyEnabled(world: World, body: BodyHandle): boolean {
+  requireSlot(world.bodies, body);
+  return !world.bodies.disabled?.has(body);
+}
+
+/** Pause or resume one rigid body without destroying its colliders, constraints or motion. */
+export function setBodyEnabled(world: World, body: BodyHandle, enabled: boolean): void {
+  if (typeof enabled !== 'boolean') throw new TypeError('body enabled must be boolean');
+  if (isBodyEnabled(world, body) === enabled) return;
+  refreshBodyCollisions(world, body);
+  if (enabled) forgetDisabled(world, body);
+  else (world.bodies.disabled ??= new Map()).set(body, true);
+  wakeSlot(world, requireSlot(world.bodies, body));
+  for (const [id, joint] of world.joints.byHandle) {
+    if (joint.bodyA !== body && joint.bodyB !== body) continue;
+    const other = joint.bodyA === body ? joint.bodyB : joint.bodyA;
+    if (!world.bodies.disabled?.has(other)) wakeSlot(world, requireSlot(world.bodies, other));
+    if (joint.reaction) {
+      const { reaction: _reaction, ...rest } = joint;
+      world.joints.byHandle.set(id, rest);
+    }
+  }
 }
 
 /** Removes a body. Its handle, and every copy of it, becomes invalid. */
 export function removeBody(world: World, handle: BodyHandle): void {
   const slot = requireSlot(world.bodies, handle);
+  forgetDisabled(world, handle);
   world.targets?.delete(handle);
   world.locks?.delete(handle);
   world.solver.freshContacts?.delete(handle);
+  world.solver.bodyOptions?.delete(handle);
   removeBodyColliders(world, handle);
   removeBodyJoints(world, handle);
   releaseSlot(world.bodies, slot);

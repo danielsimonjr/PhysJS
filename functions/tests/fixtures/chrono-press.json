@@ -1,0 +1,45 @@
+{
+  "engine": "Chrono 10.0.0 ChSystemNSC",
+  "solver": "ChSolverPSOR",
+  "tolerance": 1e-12,
+  "dt": 0.008333333333333333,
+  "sampleSteps": [1, 2, 120],
+  "rows": [
+    {
+      "iterations": 4,
+      "warmStart": false,
+      "drift": 0.008644209179551776,
+      "sliderForces": [1.8884435561863941, 8.005952645997194, 30.001878083812404]
+    },
+    {
+      "iterations": 4,
+      "warmStart": true,
+      "drift": 0.006412610444904043,
+      "sliderForces": [1.8884435561863941, 9.194262875640668, 29.946499688663838]
+    },
+    {
+      "iterations": 8,
+      "warmStart": false,
+      "drift": 0.0037589001063906835,
+      "sliderForces": [4.947938804984838, 16.13870870301807, 30.000700609521413]
+    },
+    {
+      "iterations": 8,
+      "warmStart": true,
+      "drift": 0.002812772641351824,
+      "sliderForces": [4.947938804984838, 18.29883454783458, 30.00053568179562]
+    },
+    {
+      "iterations": 16,
+      "warmStart": false,
+      "drift": 0.0014989907555968962,
+      "sliderForces": [10.542964674802883, 26.105803570555075, 29.997886545263835]
+    },
+    {
+      "iterations": 16,
+      "warmStart": true,
+      "drift": 0.0011505209017688145,
+      "sliderForces": [10.542964674802883, 28.891110840823682, 29.997192621497565]
+    }
+  ]
+}

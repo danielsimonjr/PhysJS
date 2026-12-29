@@ -50,7 +50,7 @@ Custom meshes accept `positions`, pairs in `edges` and `bendEdges`, and optional
 
 ## Surface contacts
 
-Set `surfaceContacts: true` in the step options to solve rigid contact anywhere along a segment or across a triangle. This works with both `stepSoftBodies` and the function returned by `createWasmSoftStepper`. The default remains particle-only collision. To use the boundary alone, set `particleRadius: 0` when building the lattice. With a positive particle radius both collision geometries are active.
+Set `surfaceContacts: true` in the step options to solve rigid contact anywhere along a segment or across a triangle. This works with both `stepSoftBodies` and the function returned by `createWasmSoftStepper`. Use `surfaceContacts: { skins: [skin] }` to replace one lattice boundary with a [bound mesh](SOFT_SKINS.md#collision-with-rigid-bodies). The default remains particle-only collision. To use the boundary alone, set `particleRadius: 0` when building the lattice. With a positive particle radius both collision geometries are active.
 
 ```ts
 const report = stepSoftBodies(world, [rope], 1 / 120, {
@@ -102,7 +102,7 @@ g = θ (θ + 2 ζ)
 
 Edge error is rest length minus current length, so positive `edge.impulse` means tension. Signed simplex and boundary gradients are evaluated at the current geometry. A greedy edge coloring groups disjoint springs for deterministic projected Gauss–Seidel sweeps. Each sweep alternates the elastic rows with rigid joints and contacts sharing the same staged velocities. The default sweep count follows the world solver. Use smaller time steps for rapid impacts or large strains, and increase sweeps for tightly coupled lattices.
 
-Particle-only collision can miss small objects between samples. Optional surface contacts cover those gaps for rigid targets. Intersection-volume response and automatic untangling are unavailable. Second-neighbor chords approximate bending. This model has no dihedral, cluster or coupled finite-element solver. [Deformable skins](SOFT_SKINS.md) support rendering, explicit surface queries and transferring loads to the lattice. Inversion reporting does not guarantee recovery. Cuts delete elements without inserting intersection particles or remeshing. Each lattice uses one body slot per particle, keeps its particles awake and runs on the serial CPU path.
+Particle-only collision can miss small objects between samples. Optional surface contacts cover those gaps for rigid targets. Intersection-volume response and automatic untangling are unavailable. Second-neighbor chords approximate bending. This model has no dihedral, cluster or coupled finite-element solver. [Deformable skins](SOFT_SKINS.md) support rendering, rigid collision, explicit surface queries and transferring loads to the lattice. Inversion reporting does not guarantee recovery. Cuts delete elements without inserting intersection particles or remeshing. Each lattice uses one body slot per particle, keeps its particles awake and runs on the serial CPU path.
 
 ## Reproducing the Rapier 0.21.0 measurements
 

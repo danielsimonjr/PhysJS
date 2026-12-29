@@ -112,6 +112,7 @@ export function surfaceConstraint(
     return {
       body: hit.body,
       face: hit.face,
+      ...(hit.skin !== undefined && { skin: hit.skin, barycentric: hit.barycentric }),
       nodes,
       weights,
       collider: hit.collider,

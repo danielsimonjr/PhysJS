@@ -67,7 +67,40 @@ Every selection includes `point`, `velocity`, element coordinates, and the contr
 
 `applySoftSkinForce(selection, force)` adds a force for the next step. `applySoftSkinImpulse(selection, impulse)` changes velocities immediately. Both return the portions of the input carried by `mobile` and `pinned` particles. Supports absorb the pinned share. Let the combined interpolation weights be `wᵢ`. A point has position `x = Σ wᵢ xᵢ` and velocity `v = Σ wᵢ vᵢ`. Assigning `wᵢ F` to each host preserves the total force, moment `x × F` and power `F · v`, counting supports. The same map preserves linear and angular impulse. This remains true for unequal particle masses.
 
-**Limits.** Picking and projection scan the surviving surface, so each query costs linear time in mesh size. The skin is a piecewise linear surface interpolating its embedded vertices. Refine large faces that cross cell boundaries to capture changes of slope. Queries do not register a mesh collider with the world. For automatic rigid response, [surface contacts](SOFT_BODIES.md#surface-contacts) sweep the underlying lattice boundary. The detailed embedded mesh remains a query and load-transfer surface. Self-contact and world queries use particle colliders when enabled. Recreate the binding from the authored arrays and the corresponding soft body when reconstructing a scene.
+**Limits.** Picking and projection scan the surviving surface, so each query costs linear time in mesh size. The skin is a piecewise linear surface interpolating its embedded vertices. Refine large faces that cross cell boundaries to capture changes of slope. Queries do not register a mesh collider with the world. For automatic rigid response, choose the embedded mesh or underlying lattice boundary as described below. Self-contact and world queries use particle colliders when enabled. Recreate the binding from the authored arrays and the corresponding soft body when reconstructing a scene.
+
+## Collision with rigid bodies
+
+Choose one skin per soft body for rigid contact. Other stepped bodies retain their lattice boundaries. The [YAML example](../../examples/skin-impact.yaml) names a membrane inside a tetrahedron and a refined exterior. The [runner](../../examples/skin-impact.mjs) selects the membrane, checkpoints the falling ball and resumes with the WebAssembly stepper.
+
+```ts
+const membrane = scene.softSkins.get('membrane')!;
+const report = stepSoftBodies(scene.world, [...scene.softBodies.values()], 1 / 240, {
+  surfaceContacts: { skins: [membrane], friction: 0 },
+});
+for (const hit of report.surfaceContacts ?? []) {
+  console.log(hit.skin, hit.face, hit.barycentric, hit.nodes, hit.weights, hit.impulse);
+}
+```
+
+Pass the same choice each step. Bindings must come from a stepped body in the current world. With positive particle radius both particle and mesh contacts remain active. Set it to zero to use only the selected mesh. All particle supports of the element must allow the collision. Pin targets and loads affect predictions in the same step. The [surface solver](SOFT_BODIES.md#surface-contacts) uses double precision for motion and contact, independently of the graphics buffers.
+
+For a skin hit, `skin` indexes the supplied list and `face` is the original element ID. `barycentric` gives the contact coordinates on that segment or triangle. Each vertex can depend on several particles, often with common supports. The solver sums contributions to each host particle **before** squaring the weights in the inverse mass. The unique particle indices and resulting coefficients appear in `nodes` and `weights`. A particle receives the negative of its weight times the reported impulse on the rigid body. Pinned shares are support reactions. If a skin loses support after a tear, the next step skips the affected elements. Selecting an entirely torn skin leaves no active mesh for that body.
+
+Self-contact and contact with another lattice still use particle colliders. The predictive solver can miss changes of direction caused by other constraints later in a step. Use smaller steps for strongly deforming or rapidly spinning geometry.
+
+## Pinned impact comparison
+
+The [impact tests](../../functions/tests/soft-skin-contact.test.ts) use the example and a planar counterpart. With Rapier JS 0.21.0 use a single `SoftBodyDesc` cell with all particles pinned, zero particle radius, the given mesh via `setSkin`, and `setSkinCollision(true)`. The 2D triangle has vertices (−2, −1), (2, −1), (0, 2). Its skin connects (0.5, 0.25) and (−0.5, 0.25). In either dimension use zero gravity, one solver iteration, 240 Hz, sleeping off and a frictionless ball of radius 0.1 m travelling at −2 m/s on Y from height 1 m. The native ball uses default density and the PhysJS example specifies 1 kg. The pinned supports have no mobility. Compare heights, independently of impulse units.
+
+| Step | Rapier 2D height (m) | Rapier 3D height (m) | PhysJS 2D and 3D height (m) |
+| ---: | ---: | ---: | ---: |
+| 60 | 0.500000477 | 0.500000477 | 0.500000000 |
+| 78 | 0.350000620 | 0.350000620 | 0.350000000 |
+| 80 | 0.340350211 | 0.350000054 | 0.350000000 |
+| 120 | 0.374055684 | 0.350000054 | 0.350000000 |
+
+PhysJS reaches rest on the pinned skin. Rapier 2D allows penetration followed by rebound at 0.254412 m/s. Reversing element winding yielded the same final height and increasing native solver iterations to four reduced the 2D final height to 0.363558 m. Separate analytical tests release all pins, vary the particle masses, and check the exact impulse and conservation of linear momentum.
 
 ## Rapier 0.21.0 measurements
 

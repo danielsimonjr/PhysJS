@@ -216,6 +216,12 @@ export function snapshotScenario(scene: LoadedScenario): ArrayBuffer {
   const specs = scene.scenario.softBodies ?? [];
   if (scene.softBodies.size !== specs.length || specs.some((s) => !scene.softBodies.has(s.id)))
     throw new RangeError('checkpoint soft bindings changed');
+  const skins = scene.scenario.softSkins ?? [];
+  if (
+    scene.softSkins.size !== skins.length ||
+    skins.some((s) => scene.softSkins.get(s.id)?.body !== scene.softBodies.get(s.body))
+  )
+    throw new RangeError('checkpoint skin bindings changed');
   const controllers = new Map<string, State>();
   for (const [name, c] of scene.controllers) controllers.set(name, pack(c));
   return encodeEnvelope({

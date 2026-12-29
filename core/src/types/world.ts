@@ -30,6 +30,8 @@ export interface WorldOptions {
 
 /** Struct-of-arrays body storage. Index `i` of every column is one body slot. */
 export interface BodyStore {
+  /** Paused bodies retain their slots and component state. */
+  disabled?: Map<BodyHandle, true>;
   /** Slots allocated in every column. */
   capacity: number;
   /** Slots ever handed out: the high-water mark that `step` scans. */

@@ -15,6 +15,20 @@ function planes(shape: ConvexPolyhedronShape) {
   });
 }
 
+// Shapes held by the world are immutable. A geometry edit replaces the
+// shape object and the derived radius is recomputed on its first contact.
+const innerRadius = new WeakMap<ConvexPolyhedronShape, number>();
+
+/** Distance from the volume centroid (the shape origin) to its nearest face. */
+export function hullInnerRadius(shape: ConvexPolyhedronShape) {
+  let radius = innerRadius.get(shape);
+  if (radius === undefined) {
+    radius = planes(shape).reduce((r, p) => Math.min(r, Math.abs(p.offset)), Infinity);
+    innerRadius.set(shape, radius);
+  }
+  return radius;
+}
+
 function support(shape: ConvexPolyhedronShape, d: Vec) {
   let max = -Infinity;
   let best = shape.vertices[0]!;

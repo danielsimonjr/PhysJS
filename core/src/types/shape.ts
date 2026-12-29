@@ -130,8 +130,22 @@ export interface RoundedConvexPolyhedronShape extends Omit<ConvexPolyhedronShape
   readonly borderRadius: number;
 }
 
+/** Closed half-space through the local origin. The normal points into free space. */
+export interface HalfSpaceShape {
+  readonly type: 'halfSpace';
+  readonly normal: NumericInput;
+}
+
+/** Closed half-plane through the local origin, with a two-component outward normal. */
+export interface HalfSpace2dShape {
+  readonly type: 'halfSpace2d';
+  readonly normal: NumericInput;
+}
+
 /** Any shape in the `SHAPES` catalog. */
 export type ShapeDescriptor =
+  | HalfSpaceShape
+  | HalfSpace2dShape
   | RoundedBoxShape
   | RoundedRectangleShape
   | RoundedPolygonShape

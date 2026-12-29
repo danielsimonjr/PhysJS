@@ -33,10 +33,12 @@ import {
 import { AXES, add, cross, dot, length, scale, sub, unit, type Vec } from '../collision/vector';
 import { colliderPose, directionToWorld } from '../collision/pose';
 import { locksAt } from '../world/mobility';
-import { requireSlot } from '../world/handles';
+import { partition } from './partition';
+import { requireSlot, disabledSlot } from '../world/handles';
 import { readColumn } from '../world/storage';
 import { worldInverseInertia } from './sample';
 import { projectFrictionCone } from './friction-cone';
+import { rollingBlock, rollingLength, sweepRolling, type RollingBlock } from './rolling';
 
 /** One combine function per `CombineRule`. */
 export const COMBINERS: Readonly<Record<CombineRule, (a: number, b: number) => number>> =
@@ -52,6 +54,9 @@ export const COMBINERS: Readonly<Record<CombineRule, (a: number, b: number) => n
 /** A body's velocities, pose and inverse mass properties during the solve. */
 export interface SolverBody {
   readonly slot: number;
+  /** Original body when this contact sees a one-way, infinite-mass view. */
+  readonly source?: SolverBody;
+  readonly extra?: number;
   readonly locked?: boolean[] | undefined;
   readonly angularLocked?: boolean | boolean[] | undefined;
   readonly v: number[];
@@ -94,6 +99,8 @@ interface PointRows {
   rebound?: number;
   cone?: ConeMetric;
   readonly resistance: { row: Row; scale: number }[];
+  /** Stored once on the last contact point so all normal impulses are available. */
+  rolling?: RollingBlock<Row>;
 }
 
 const ZERO3 = (): number[] => [0, 0, 0];
@@ -107,7 +114,11 @@ const applyInverseInertia = (body: SolverBody, x: Vec): number[] =>
 /** Whether a body takes impulses: dynamic and awake. */
 export function responds(world: World, slot: number): boolean {
   const { fields, typeIndex } = world.bodies;
-  return BODY_TYPES[typeIndex[slot]!]!.dynamic && fields.asleep[slot] === 0;
+  return (
+    BODY_TYPES[typeIndex[slot]!]!.dynamic &&
+    fields.asleep[slot] === 0 &&
+    !disabledSlot(world.bodies, slot)
+  );
 }
 
 function solverBody(world: World, slot: number): SolverBody {
@@ -130,11 +141,25 @@ function solverBody(world: World, slot: number): SolverBody {
   };
 }
 
+/** A contact-local view retains the live velocity arrays, so impulses from a
+ * floor or a joint are still visible to lower groups during the same sweep.
+ * Never zero the source inverse mass as it may respond to other constraints. */
+function dominantView(source: SolverBody, motion: 'moving' | 'stationary' = 'moving'): SolverBody {
+  const fixed = motion === 'stationary';
+  return {
+    ...source,
+    source,
+    inverseMass: 0,
+    v: fixed ? ZERO3() : source.v,
+    w: fixed ? ZERO3() : source.w,
+  };
+}
+
 /** Current speed of a row. */
 export const rowSpeed = (row: Row): number =>
   dot(row.linear, sub(row.b.v, row.a.v)) + dot(row.angularB, row.b.w) - dot(row.angularA, row.a.w);
 
-function applyImpulse(row: Row, amount: number): void {
+export function applyImpulse(row: Row, amount: number): void {
   if (amount === 0) return;
   const update = (body: SolverBody, angular: Vec, sign: number) => {
     if (body.inverseMass === 0) return;
@@ -330,10 +355,17 @@ function anchor(body: SolverBody, position: Vec) {
 }
 
 /** An old contact can seed at most one new point, even on a narrow face. */
-function cachedFor(previous: CachedImpulse[], current: CachedImpulse, radius: number) {
+export function cachedFor(previous: CachedImpulse[], current: CachedImpulse, radius: number) {
   let best = -1;
   let bestDistance = radius;
   for (const [i, c] of previous.entries()) {
+    // The same proxy can participate as a reduced link or as a prescribed
+    // rigid obstacle. Only transfer impulses between matching roles.
+    if (
+      c.articulation?.linkA !== current.articulation?.linkA ||
+      c.articulation?.linkB !== current.articulation?.linkB
+    )
+      continue;
     if (c.direction && dot(c.direction, current.direction!) <= 0) continue;
     const d =
       c.localA && c.localB
@@ -362,7 +394,8 @@ export function prepareConstraints(
   jointRows: JointRowBuilder,
   dt: number,
   overrides: Map<ContactManifold, ContactMaterial>,
-  results?: SolvedContact[]
+  results?: SolvedContact[],
+  coupledSlots?: ReadonlySet<number>
 ) {
   const { iterations, baumgarte, slop, restitutionThreshold, warmStartRadius } =
     world.solver.options ?? SOLVER_DEFAULTS;
@@ -371,14 +404,29 @@ export function prepareConstraints(
   const bodyOf = (handle: BodyHandle) => {
     const slot = requireSlot(world.bodies, handle);
     let body = bodies.get(slot);
-    if (body === undefined) bodies.set(slot, (body = solverBody(world, slot)));
+    if (body === undefined) {
+      body = solverBody(world, slot);
+      const extra = world.solver.bodyOptions?.get(handle)?.additionalPgsIterations;
+      if (extra) body = { ...body, extra };
+      bodies.set(slot, body);
+    }
     return body;
   };
   const cache = new Map<string, CachedImpulse[]>();
   const points: PointRows[] = [];
+  // Do not let a cached support impulse become a neighbour's measured
+  // approach speed or restitution target in a coupled rigid stack.
+  const deferred: Row[] = [];
   for (const m of manifolds) {
-    const a = bodyOf(m.bodyA);
-    const b = bodyOf(m.bodyB);
+    let a = bodyOf(m.bodyA);
+    let b = bodyOf(m.bodyB);
+    if (a.inverseMass && b.inverseMass && world.solver.bodyOptions?.size) {
+      const left = world.solver.bodyOptions.get(m.bodyA);
+      const right = world.solver.bodyOptions.get(m.bodyB);
+      const difference = (left?.dominanceGroup ?? 0) - (right?.dominanceGroup ?? 0);
+      if (difference > 0) a = dominantView(a, left?.dominanceMotion);
+      if (difference < 0) b = dominantView(b, right?.dominanceMotion);
+    }
     if (a.inverseMass === 0 && b.inverseMass === 0) continue;
     const mix = overrides.get(m);
     const friction = material(world, m, 'friction', mix);
@@ -473,14 +521,36 @@ export function prepareConstraints(
         // A newly locked degree of freedom can remove the entire response.
         for (const row of [p.normal, ...p.tangents]) {
           if (row.mass === 0) row.impulse = 0;
+          else if (coupledSlots?.has(a.slot) || coupledSlots?.has(b.slot)) deferred.push(row);
           else applyImpulse(row, row.impulse);
         }
       }
       return p;
     });
+    // A direct rollingFriction override specifies the final length in metres.
+    const coefficient =
+      mix?.rollingFriction === undefined ? material(world, m, 'rollingResistance', mix) : 0;
+    if (coefficient && rows.length) {
+      const length = rollingLength(
+        world.colliders.byHandle.get(m.colliderA)!.shape,
+        world.colliders.byHandle.get(m.colliderB)!.shape,
+        coefficient
+      );
+      if (length)
+        rows[rows.length - 1]!.rolling = rollingBlock(
+          world.dims,
+          length,
+          rows.map((p) => p.normal),
+          (axis) => makeRow(a, b, ZERO3(), axis, axis, () => 0),
+          (x, y) =>
+            dot(x.angularA, applyInverseInertia(a, y.angularA)) +
+            dot(x.angularB, applyInverseInertia(b, y.angularB))
+        );
+    }
     points.push(...rows);
     if (warmStart) cache.set(pairKey(m), entries);
   }
+  for (const row of deferred) applyImpulse(row, row.impulse);
   const joints = jointRows(world, bodyOf, dt);
   // A persistent joint row may carry an impulse from the previous step.
   for (const row of joints.rows) {
@@ -488,7 +558,7 @@ export function prepareConstraints(
     else row.impulse = 0;
   }
   const batch: SolverBatch = { iterations, joints: joints.rows, points };
-  return { batch, finish };
+  return { batch, bodies, bodyOf, finish };
 
   function finish() {
     // Cache this step's impulses for the next step's warm start, pair by pair.
@@ -594,8 +664,9 @@ function solveCone(p: PointRows, metric: ConeMetric) {
   }
 }
 
-/** The same ordered projected Gauss-Seidel sweeps run in either execution mode. */
-export function solveRows({ iterations, joints, points }: SolverBatch) {
+/** One ordinary sweep can also alternate with reduced-coordinate contacts.
+ * The same row objects retain their impulses until final readback. */
+export function rigidSweeps({ joints, points }: SolverBatch) {
   const project = (row: Row, lo: number, hi: number, target = row.target) => {
     const next = Math.min(
       hi,
@@ -607,7 +678,7 @@ export function solveRows({ iterations, joints, points }: SolverBatch) {
     applyImpulse(row, next - row.impulse);
     row.impulse = next;
   };
-  for (let sweep = 0; sweep < iterations; sweep++) {
+  function solveJoints() {
     for (let i = 0; i < joints.length; i++) {
       const row = joints[i]!;
       if (row.block) {
@@ -615,6 +686,9 @@ export function solveRows({ iterations, joints, points }: SolverBatch) {
         i += 2;
       } else project(row, row.lower ?? -Infinity, row.upper ?? Infinity);
     }
+  }
+  function sweep() {
+    solveJoints();
     for (const p of points) {
       if (p.cone) solveCone(p, p.cone);
       else {
@@ -635,16 +709,49 @@ export function solveRows({ iterations, joints, points }: SolverBatch) {
         const limit = p.normal.impulse * r.scale;
         project(r.row, -limit, limit);
       }
+      if (p.rolling)
+        sweepRolling(p.rolling, rowSpeed, (row, delta) => {
+          row.impulse += delta;
+          applyImpulse(row, delta);
+        });
     }
   }
-  // Only contacts with a compressive impulse can return energy. Keep the
-  // friction and resistance budgets at their end-of-compression values.
-  const rebounds = points
-    .filter((p) => p.rebound !== undefined && p.normal.impulse > 0)
-    .map((p) => ({ normal: p.normal, compression: p.normal.impulse, speed: p.rebound! }));
-  // Neighbouring rebounds can increase this point's separation speed. Never
-  // retract the compression impulse that supported its tangential response.
-  if (rebounds.length)
-    for (let sweep = 0; sweep < iterations; sweep++)
-      for (const p of rebounds) project(p.normal, p.compression, Infinity, p.speed);
+  // Freeze the friction budget at the end of compression. When a link
+  // can generate rebound, passive rigid supports must still transmit the
+  // added normal load. Never withdraw a point's compression impulse.
+  function rebound(coupled = false) {
+    let active = false;
+    const rows: { normal: Row; compression: number; speed: number }[] = [];
+    for (const { normal, rebound } of points) {
+      const bounce = rebound !== undefined && normal.impulse > 0;
+      if (bounce) active = true;
+      if (bounce || coupled)
+        rows.push({ normal, compression: normal.impulse, speed: bounce ? rebound : normal.target });
+    }
+    return {
+      active,
+      sweep() {
+        if (coupled) solveJoints();
+        for (const p of rows) project(p.normal, p.compression, Infinity, p.speed);
+      },
+    };
+  }
+  return { sweep, rebound };
+}
+
+/** The same ordered projected Gauss-Seidel sweeps run in either execution mode. */
+export function solveRows(batch: SolverBatch) {
+  // A worker may own several islands with different budgets. Repartition
+  // only jobs that request extra sweeps and keep a single order otherwise.
+  const requested = ({ a, b }: Row) => a.extra || b.extra;
+  if (batch.joints.some(requested) || batch.points.some((p) => requested(p.normal))) {
+    for (const island of partition(batch)) solveIsland(island, island.iterations + island.extra);
+  } else solveIsland(batch, batch.iterations);
+}
+
+function solveIsland(batch: SolverBatch, iterations: number) {
+  const solver = rigidSweeps(batch);
+  for (let i = 0; i < iterations; i++) solver.sweep();
+  const rebound = solver.rebound();
+  if (rebound.active) for (let i = 0; i < iterations; i++) rebound.sweep();
 }

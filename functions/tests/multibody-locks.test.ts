@@ -92,7 +92,7 @@ it('transmits a slider impact through a closed loop to an angularly locked tilte
   expect(forces.find((e) => e.bodyB === rotor)!.totalForce[0]).toBeCloseTo(100 * impulse, 8);
 });
 
-it('isolates the rigid warm cache and suppresses stale reports after the last responsive axis locks', () => {
+it('shares the warm cache and suppresses stale reports after the last responsive axis locks', () => {
   const world = createWorld({
     dims: 3,
     gravity,
@@ -111,16 +111,18 @@ it('isolates the rigid warm cache and suppresses stale reports after the last re
   const translation = [true, true, true];
   setAxisLocks(world, rotor, { translation, rotation: [true, true, false] });
   stepMultibodyScenes(pair, 0.01);
-  expect(worldCounters(world).cachedPoints).toBe(1);
+  expect(worldCounters(world).cachedPoints).toBe(2);
   const reports = drainEvents(world);
   expect(reports.filter((e) => e.type === 'hit')).toHaveLength(2);
   const forces = reports.filter((e) => e.type === 'contactForce');
   expect(forces).toHaveLength(2);
   expect(forces.find((e) => e.bodyA === rotor)!.totalForceMagnitude).toBeCloseTo(300, 9);
   setAxisLocks(world, rotor, { translation, rotation: [false, false, true] });
+  expect(worldCounters(world).cachedPoints).toBe(1); // Only the unaffected link pair.
   const [p] = stepMultibodyScenes([{ ...pair[0]!, efforts: [40] }, pair[1]!], 0.01);
+  expect(p!.persisted).toBe(true);
   expect(p!.normalImpulse).toBeCloseTo(0.2, 10);
-  expect(worldCounters(world).cachedPoints).toBe(1);
+  expect(worldCounters(world).cachedPoints).toBe(2);
   expect(getAngularVelocity(world, rotor)).toEqual([0, 0, 0]);
   const fresh = drainEvents(world);
   expect(fresh.map((e) => e.type)).toEqual(['contactForce']);

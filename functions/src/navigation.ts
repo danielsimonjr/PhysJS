@@ -41,7 +41,7 @@ export function validateGnssReference(point: GnssReference) {
   return { lat, lon, h };
 }
 
-function frame(point: GnssReference) {
+export function frame(point: GnssReference) {
   const { lat, lon, h } = validateGnssReference(point);
   const sin = Math.sin(lat * rad),
     cos = Math.cos(lat * rad);

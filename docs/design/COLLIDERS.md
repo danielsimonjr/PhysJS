@@ -1,6 +1,6 @@
 # Colliders, sensors and terrain
 
-Every collider has a shape and positive density. The optional `offset` and `rotation` are relative to the body. Use metres for offsets, a one-element array of radians in a planar world and a unit quaternion in wxyz order in 3D. Bounds, contacts, queries and ray hits use the same composed transform. The origin of each solid shape must coincide with its own centroid.
+Every collider has a shape and positive density. The optional `offset` and `rotation` are relative to the body. Use metres for offsets, a one-element array of radians in a planar world and a unit quaternion in wxyz order in 3D. Bounds, contacts, queries and ray hits use the same composed transform. The origin of each finite solid shape must coincide with its own centroid.
 
 ## Interaction controls
 
@@ -8,6 +8,7 @@ Every collider has a shape and positive density. The optional `offset` and `rota
 | --- | --- | --- | --- |
 | `enabled` | `setColliderEnabled` | true | Disabled shapes leave the broadphase and scene queries. They retain their mass. |
 | `sensor` | `setSensor` | false | A sensor pair emits overlap events and applies no impulses. |
+| `contactSkin` | `setColliderContactSkin` | 0 m | Add this distance to the separation maintained by physical contacts. |
 | `collisionGroups` | `setCollisionGroups` | all bits | Reject a pair before narrowphase detection. |
 | `solverGroups` | `setSolverGroups` | all bits | Keep detected contacts and events but skip impulses for rejected pairs. |
 | `contributesMass` | Set at creation | true for solids | Set to false to attach geometry without changing mass or inertia. |
@@ -18,7 +19,85 @@ Pass each setter the world, collider handle and new value. Both group fields tak
 
 `findContacts` reports detected manifolds, including sensors and pairs excluded from solving. Pairs on the same body and pairs suppressed by a joint remain excluded. With a sensor present, even two non-dynamic bodies can generate an overlap. During each step the engine compares actual contacts with the last set of touching pairs. Read `sensorBegin` and `sensorEnd` through `drainEvents`. Each event names both collider and body handles. If the kind of a pair changes, the old kind ends before the new one begins. Removal, disabling and separation produce an end event at the next step. Sensor events use discrete overlap checks, so a fast object can cross an entire trigger between samples.
 
+## Contact skins
+
+Use a small `contactSkin` to keep a visible clearance between two rigid surfaces. The pair's target gap is the sum of its skins. For example, this ball should settle near y = 0.4 m above a floor at y = 0 in a world with downward gravity.
+
+```ts
+const floor = addCollider(world, addBody(world, { type: 'static' }), {
+  shape: { type: 'halfSpace2d', normal: [0, 1] },
+  density: 1,
+  contactSkin: 0.1,
+});
+const ball = addBody(world, { type: 'dynamic', position: [0, 1] });
+addCollider(world, ball, {
+  shape: { type: 'circle', radius: 0.25 },
+  density: 1,
+  contactSkin: 0.05,
+});
+for (let i = 0; i < 240; i++) step(world, 1 / 120);
+setColliderContactSkin(world, floor, 0); // The new target centre height is 0.3 m.
+```
+
+Read the distance with `getColliderContactSkin(world, handle)`. Values are nonnegative metres and must remain finite when doubled. Zero removes the stored setting. The field works on JSON and YAML collider descriptors and owned chains. A live edit keeps the handle, geometry, mass and inertia. It wakes affected physical bodies, including sleepers reached by an expanded skin. It clears the edited collider's cached impulses and manifolds. Unrelated contacts keep their warm starts. The next step reports any contact transitions.
+
+- Both broadphases, the serial and parallel solvers, and `stepContinuous` use the combined skin. Contact depth equals the sum of the skins minus the signed geometric separation. The point stays midway between the original surface witnesses. For two physical colliders, subtract both skins from the reported depth to recover geometric penetration.
+- `findContacts(world, { margin })` and the solver's `contactMargin` extend detection beyond that gap. Speculative points have negative depth. Contact events start at zero depth. Actual resting clearance depends on solver settings, compliance, timestep and load.
+- If either collider is a sensor, the pair ignores both skins. Direct and indexed queries, `colliderAabb`, debug geometry, rays and shape casts use the original surfaces. A cast's own `skin` option specifies an independent clearance. Ray-based wheel and instrument samples also use geometric distances.
+- A large skin can greatly increase candidate counts and separate the rendered geometry from the point of force application. The solver still uses the original features, contact radii and lever arms to the geometric midpoint. Skin cannot add volume to a surface or enable a half-space pair that the engine otherwise excludes.
+
+### Reference measurements for contact skins
+
+[Rapier 2D and 3D 0.21.0 measurements](../../functions/tests/fixtures/rapier-contact-skin.json) use the ball and skins above on either an upward half-space or a box 0.5 m thick with its top at y = 0. [The regression suite](../../functions/tests/contact-skin.test.ts) reads these values without loading an external engine.
+
+| Probe | Rapier in both dimensions | PhysJS |
+| --- | --- | --- |
+| Ball centred at y = 0.35 m | Geometric distance 0.10 m and solver distance −0.05 m | Depth 0.05 m and midpoint at y = 0.05 m |
+| Sensor at the same gap, then ball centred at y = 0.20 m | Separate, then overlapping | Same |
+| Downward 4 m ray and ball cast from y = 2 m | Fractions 0.5 and approximately 0.4375 | Fractions 0.5 and 0.4375 |
+| Ball released from y = 1 m at 10 m/s² downward for 240 steps of 1/120 s | Centre y ≈ 0.39993 m | Within 0.002 m of the measured height |
+| One CCD step of 1/30 s from y = 2 m at −120 m/s in zero gravity | Centre y ≈ 0.245 m on the box and −2 m on the half-space | `stepContinuous` resolves both at y ≈ 0.4 m |
+
+The last row records a difference in high-speed behavior. PhysJS sweeps to the combined skin even when neither original surface touches during the interval. These measurements check specific distances and events. They do not establish identical contact points, trajectories or solver impulses.
+
+## Infinite half-spaces
+
+Use `halfSpace2d` for a closed half-plane or `halfSpace` for the corresponding 3D solid. Each boundary passes through the collider origin. Its nonzero local `normal` points into free space and is normalized for distance tests. A world point `p` is inside when `dot(p - origin, normal) <= 0` using the transformed origin and normal. The ordinary collider `offset` and `rotation` move that boundary relative to its body.
+
+```ts
+const floor = addBody(world, { type: 'static' });
+addCollider(world, floor, {
+  shape: { type: 'halfSpace2d', normal: [0, 1] },
+  offset: [0, -1],
+  density: 1,
+});
+```
+
+This floor occupies every point at or below y = −1 m. [Two crates on a 3D floor](../../examples/half-space.yaml) uses the same convention for a pair of bodies a million metres apart. Both JSON and YAML accept these descriptors.
+
+- A static or kinematic body can own an infinite solid. The usual positive density is required, with zero mass contribution. Attaching one to a dynamic body, requesting mass contribution or converting the owner to dynamic throws before the edit commits.
+- A finite object contacts the plane at its most deeply projected feature. The contact normal points out of the half-space when the half-space is the first collider. A two-point edge or a four-point face can support a resting crate.
+- `colliderAabb` exposes infinite coordinates. An axis-aligned plane has one finite bound in the active dimensions. The built-in broadphases keep these shapes outside their finite trees and sweeps, checking the most negative corner of each finite candidate's bounding box. The public dynamic tree still expects finite boxes. Debug lines mark the local tangent directions and outward normal.
+- Direct and indexed queries support infinite targets. Both linear casts and rotating casts also accept an infinite probe against finite targets. `stepContinuous` accounts for kinematic planes translating and rotating relative to finite bodies. A rotating plane is bounded for each pair using the distance between the two pivots and the finite body's extent.
+- Two half-spaces can have an unbounded intersection. `overlap` tests it geometrically. The solver skips infinite/infinite pairs, including sensor pairs. Casting one half-space against another throws. Filter out the other plane or restrict the cast to finite targets.
+
+### Rapier measurements
+
+[Captured 2D and 3D values](../../functions/tests/fixtures/rapier-half-space.json) came from the external Rapier compatibility packages at version 0.21.0. [The tests](../../functions/tests/half-space.test.ts) use the recorded numbers without loading another engine. In 2D the probe plane had outward normal `[0.6, 0.8]`. In 3D the same test used the YZ plane coordinates with x = 0.
+
+| Test | Rapier | PhysJS |
+| --- | --- | --- |
+| Ray from `[1.2, 1.6]` along `[-2.4, -3.2]` | Fraction 0.5 | Fraction 0.5 |
+| Radius 0.25 m ball along the same translation | Fraction 0.4375 | Fraction 0.4375 |
+| Ball centred at `[0.12, 0.16]` | Separation −0.050000012 m | Separation −0.05 m |
+| Project `[2, 1]` onto the solid | Approximately `[0.8, -0.6]` | `[0.8, -0.6]` |
+| Solid ray starting inside | Distance zero, zero normal | Distance zero, normal opposite the ray |
+
+For an axis-aligned floor at y = 0, a ball started at y = 2 m with velocity −120 m/s, zero gravity and a timestep of 1/30 s. With CCD enabled in each Rapier build, the ball reached y = −2 m on the first step. PhysJS splits the step at first touch and stops at y = 0.25 m. After resetting to y = 1 m at rest under −10 m/s² for 240 steps of 1/120 s, both Rapier builds settled at y ≈ 0.24993 m. The PhysJS regression requires agreement within 2 mm.
+
 ## Compound rigid bodies
+
+For concave geometry, [convex decomposition](DECOMPOSITION.md) builds a non-overlapping compound from a polygon with holes, indexed closed loops or a closed triangle mesh. See the [window and bracket example](../../examples/decomposition.ts).
 
 `addColliders(world, body, descriptors)` attaches a whole set and returns handles in input order. `removeColliders(world, handles)` checks all affected bodies before removing any part. A dynamic body uses the combined mass, centre of mass and principal moments of its contributing solids. Volumes add, including overlapping regions. Sensors have mass unless explicitly excluded. For a body with explicit inertia, set `contributesMass: false` on every fixture to keep those values. Removing the last mass-bearing solid restores infinite mass and inertia, the engine defaults.
 
@@ -65,6 +144,62 @@ A rejected batch leaves the world unchanged, including masses, caches, queued ev
 
 Live queries see the new shapes immediately. A previously captured [query index](QUERY_INDEX.md) keeps its old geometry until `refresh()`. The broadphase updates bounds on its next search. Edits discard recycled geometry for the changed handles and clear corresponding warm impulses, including other contacts on bodies whose mass was recomputed. Physical edits wake the owners, previous supports and sleepers newly contacted by the edited shapes. Sensor overlaps never wake a sleeping counterpart. The next step compares the new contacts with the previous touching pairs and emits begin or end events for transitions.
 
+## Editable voxel grids
+
+`addVoxelGrid` attaches occupied cells to a body in 2D or 3D. The cells become a non-overlapping set of solid rectangles or boxes. Adjacent cells with a rectangular footprint can share one collider. Empty space between distant cells costs no extra storage. The [runnable scenario](../../examples/voxels.ts) edits two floor chunks, slides a crate across their boundary and restores a checkpoint.
+
+```ts
+const base = addBody(world, { type: 'static' });
+const tiles = [[0, -1], [1, -1]];
+const west = addVoxelGrid(world, base, tiles, [1, 1], { origin: [-2, 0] });
+const east = addVoxelGrid(world, base, tiles, [1, 1]);
+combineVoxelStates(world, west, east, [2, 0]);
+setVoxel(world, east, [0, -1], false);
+setVoxels(world, west, [
+  { cell: [1, -1], filled: false },
+  { cell: [0, 0], filled: true },
+]);
+```
+
+The lower corner of cell `i` is `origin + i * voxelSize`, component by component, in body-local metres. A grid follows the body's translation and rotation. The origin defaults to zero and every cell dimension must be positive.
+
+| Cell input | Interpretation |
+| --- | --- |
+| Coordinate rows such as `[[-1, 0], [0, 0]]` | Signed 32-bit integer indices in each dimension |
+| `Int32Array` | Packed pairs or triples of integer indices |
+| `Float32Array` or `Float64Array` | Packed sample points relative to the grid origin, mapped to `floor(point / voxelSize)` |
+
+Duplicate cells contribute volume once. An empty grid can receive cells later. `getVoxel` checks one index, and `getVoxelGrid` returns a copy with sorted occupied cells, settings, neighbors and current collider handles. `setVoxel` edits one cell. `setVoxels` validates a whole batch and uses the last value for each index. Edits repack the affected grids and recompute shared boundaries, so batch related changes together. These are sparse rebuilds with a cost dependent on the occupied cells and the linked chunks.
+
+### Neighboring chunks and contact behavior
+
+`combineVoxelStates(world, a, b, shift)` links two disjoint grids on the same body. Match their cell sizes, sensor and enabled flags, contact skins and collision and solver masks. Their origins must differ by whole cells. The optional shift is the origin of B relative to A in cell units. PhysJS checks a supplied shift against those origins. A link is bidirectional. Editing either chunk updates the other's covered faces automatically. Use `separateVoxelStates` to break a link. Removing a grid with `removeVoxelGrid` also exposes its neighbors' boundary faces. Removing the owner body removes all its grids.
+
+The contact filter rejects a normal that points through a face patch covered by a neighbor. It also rejects a diagonal normal using that patch at a shared edge. Exposed portions of a partially covered face stay active. Both broadphases, worker jobs, `stepContinuous` and sliding shape casts use this filter. As with other packed solids, deeply embedded objects can require repositioning after terrain edits. The filter cannot compute a minimum escape direction for the entire union.
+
+- Rays, point tests, ordinary shape casts, overlap queries and sensors use the solid boxes. A hit gives a collider handle. `getParentVoxelGrid` maps it back to its grid. Multiple boxes can report hits or events for one grid. Query indices retain the old geometry until `refresh()`.
+- Use `getBodyVoxelGrids` and `getVoxelColliders` for ownership lookup. A packed box keeps its handle while its lower corner remains the start of a box. Keep the grid handle across edits and look up its current parts again after splits and merges.
+- `setVoxelGridSettings` patches material, density and interaction settings for the whole grid. Direct changes to an owned collider are rejected. Separate linked chunks before changing a shared interaction setting to an incompatible value. After applying matching settings to both, link them again.
+- A successful edit retires affected contact geometry and impulses, wakes affected physical bodies and preserves pair history for the next event update. Invalid edits leave the world unchanged. World and scenario checkpoints include the occupied cells, packed solids and links.
+
+### Mass and scenario authoring
+
+Density defaults to 1. The mass and inertia of occupied boxes add exactly as for ordinary compound solids. A dynamic body's origin must remain the centre of mass and its axes must remain principal. A batch can change symmetric parts together to preserve that frame. A change that violates those conditions fails atomically. For arbitrary asymmetric edits with fixed dynamics, set `contributesMass: false` and specify the body's mass and inertia.
+
+Use `voxels(data, voxelSize, options)` to generate plain collider descriptors for `principalCompound` or an asset's `colliders` array in JSON or YAML. This exports the packed geometry. For live occupancy, shared-face filtering and further edits, use [named voxel grids](SCENARIOS.md#named-voxel-grids) or attach a grid with `addVoxelGrid` after loading the scenario and save a checkpoint.
+
+### Rapier voxel measurements
+
+[Reference data](../../functions/tests/fixtures/rapier-voxels.json) came from Rapier 2D and 3D 0.21.0 outside the dependency tree. [Regression tests](../../functions/tests/voxels.test.ts) check mass, centroid, principal moments, ray hits, point containment and motion. The initial cells have X indices −1 and 0 with other indices zero. The input repeats the second cell. Cell dimensions are 2 × 1 m in 2D and 2 × 1 × 1.5 m in 3D, with density 3.
+
+| Occupancy along X | 2D mass and polar moment | 3D mass and principal moments |
+| --- | --- | --- |
+| −1, 0 | 12 and 17 | 18 and [4.875, 25.5, 27.375] |
+| Add 1 | 18 and 55.5 | 27 and [7.3125, 83.25, 86.0625] |
+| Then remove 0 | 12 and 53 | 18 and [4.875, 79.5, 81.375] |
+
+The motion test used two adjacent 4 × 4 chunks of unit cells, five cells deep in 3D. It removed and replaced a boundary cell before releasing a frictionless 0.5 m box at x = −1.25 m and y = 0.25 m. After 60 steps of 1/60 s at 10 m/s² downward, both Rapier builds reported x ≈ 0.749999 m and horizontal speed 2 m/s. PhysJS matched the final positions within 0.1 mm. The same probe using a ball hit a WebAssembly `unreachable` trap in the pinned builds. The ball regressions check conservation of horizontal speed in PhysJS independently.
+
 ## Surface geometry
 
 Zero-thickness `segment2d` and `triangle` shapes support contacts and raycasts on both sides by default. They have no mass. Use the following helpers to produce an array for `addColliders` or for a JSON or YAML asset's `colliders` field.
@@ -105,17 +240,47 @@ setTriangleMeshVertices(world, mesh, vertices);
 
 World snapshots include the current face geometry. Keep the binding alongside the snapshot for later edits. Its numeric handles belong to the originating world. Restoring that world to a snapshot containing the same mesh restores the faces behind those handles.
 
-For faces created with `addColliders`, call `setTerrainGeometry(world, handles, descriptors)` with the same number of segments or triangles on one body in their original order. Regenerate the descriptors with `heightfield`, `triangleMesh` or `chain2d`. Only the new geometry, local poses and one-sided settings are used. Material and interaction settings stay with the live handles. Regenerate an entire one-sided chain when changing shared vertices so both adjacent segments receive updated ghost angles. If using `setColliderShapes` directly for a chain segment, supply its new ghost vertices or set `oneSided` explicitly to replace its adjacency.
+For faces created with `addColliders`, call `setTerrainGeometry(world, handles, descriptors)` with the same number of segments or triangles on one body in their original order. Regenerate the descriptors with `heightfield`, `triangleMesh` or `chain2d`. Only the new geometry, local poses and one-sided settings are used. Material and interaction settings stay with the live handles. Regenerate an entire one-sided chain when changing shared vertices so both adjacent segments receive updated ghost angles. If using `setColliderShapes` directly for an independent chain segment, supply its new ghost vertices or set `oneSided` explicitly to replace its adjacency.
 
 Geometry changes take effect between simulation steps. They do not sweep the vertices through intermediate positions or impart a deformation velocity. Use small updates for moving terrain.
 
 ### One-sided chains
 
-Pass `oneSided: true` to `chain2d` for contacts on the **right** of each directed edge. For example, `chain2d([[4, 0], [0, 0], [-4, 0]], { oneSided: true })` supports a character above the floor. Reversing the vertices reverses the active side. A counterclockwise closed loop faces outward. The same orientation applies to overlap, ray and shape casts and continuous collision detection. Point queries on a segment, nearest-point projection and broadphase bounds remain geometric.
+An ordered edge faces to the **right** as you travel from its first vertex to its second. For example, `[[4, 0], [0, 0], [-4, 0]]` supports a body above the floor. A counterclockwise loop faces outward. Reversing the vertices reverses the active side. Contacts, overlaps, ray and shape casts and continuous collision detection observe this winding. Point queries, nearest-point projection and broadphase bounds remain geometric.
 
-The helper includes neighboring vertices on each segment. These ghost vertices suppress false radial normals at internal seams. At a convex corner, each edge accepts the nearer half of the outward normal directions. A concave corner can support two distinct face contacts. Open chain endpoints have no neighbor on the exposed end. Each segment keeps its initial adjacency if another segment is removed or disabled. Rebuild the affected chain when changing its topology.
+Use `addChain` for a live one-sided chain owned by a body. Pass at least two body-local vertices for an open chain or three for a loop. A loop closes automatically, so omit the repeated start vertex. An open chain can have `ghostBefore` and `ghostAfter` neighbours beyond its endpoints in body coordinates. Use the actual adjoining points from the next section of terrain when joining multiple open chains. Omitting a neighbour leaves that end exposed. A loop computes both neighbours automatically.
 
-For individual `segment2d` collider descriptors, set `oneSided: true` and optionally supply `ghostBefore` and `ghostAfter` in the segment's local frame. Ghost vertices must be distinct from the corresponding endpoint and the path must never reverse by exactly π. Geometry, including these fields, can be stored in scenarios.
+```ts
+const ground = addBody(world, { type: 'static' });
+const floor = addChain(world, ground, [[4, 0], [0, 0], [-4, 0]], {
+  ghostBefore: [8, 0],
+  ghostAfter: [-8, 0],
+  materials: [{ friction: 0.2 }, { friction: 0.7 }],
+});
+const [first, last] = getChainSegments(world, floor);
+spliceChainVertices(world, floor, 1, 0, [[2, 0.5]]);
+// The new slope is segment 1. The original last segment is now segment 2.
+setChainMaterial(world, floor, { friction: 0.4 }, 1);
+```
+
+- `getChain` returns a copy of the body handle, topology and ordered segment handles. Use `getParentChain` on a collider to look up its owner, `getBodyChains` to list a body's chains and `hasChain` to test a handle. A non-chain collider or expired segment has no parent.
+- `setChainVertices(world, floor, vertices, options)` replaces the path. Handles and collider settings follow segment indices. Extra segments inherit the last segment's settings. Pass `{ closed: true }` to close a path and remove its endpoint ghosts. Use `{ closed: false }` to open it, or `{ ghostAfter: null }` to clear a neighbour.
+- `spliceChainVertices(world, floor, start, deleteCount, inserted)` keeps the handle of each surviving start vertex with its outgoing edge. Replacements reuse deleted slots. Extra inserted edges inherit the preceding edge's settings, or the first edge's at index zero. Indices are zero-based. The range must lie inside the vertex array.
+- The optional `materials` array contains one patch shared by all segments or one patch per segment. A patch overrides any of the four friction and restitution coefficients supplied at the top level. Read coefficients with `getChainMaterial(world, floor, index)`. Omit the index in `setChainMaterial` to update every segment. Ordinary collider controls for masks, sensor mode, surface velocity, events and materials remain available on each segment.
+- `removeChain` retires every segment. Removing the parent body also removes its chains. Direct removal or shape replacement of owned segments throws. Disabling a segment leaves its neighbours' ghost geometry in place.
+- Topology edits reject non-finite points, degenerate or reversing edges, crossings and non-adjacent touches before committing. A successful edit rebuilds adjacency, wakes changed solid supports and invalidates their cached impulses and manifolds. Unchanged segments keep their caches. Contact and sensor transitions are reported on the next step. Refresh captured query indices explicitly. Snapshots include the topology, segment ownership and handle counters.
+
+See [the runnable chain example](../../examples/chain.ts) for a sweep, loop conversion, deletion and restore. Run `bun examples/chain.ts` after building the packages. [Named chains in 2D assets](SCENARIOS.md#named-chains-in-2d-assets) covers JSON, YAML and checkpoints.
+
+For reusable scenario descriptors or independent edges, `chain2d(vertices, options)` still defaults to two-sided segments. Pass `oneSided: true` for the same right-facing convention and optional body-local endpoint ghosts on an open path. The resulting loose colliders keep their initial adjacency until you regenerate them. On an individual `segment2d` descriptor the ghost points use the segment's **local** frame. Each ghost must be distinct from its associated endpoint.
+
+#### Box2D chain measurements
+
+[Captured data](../../functions/tests/fixtures/box2d-chain.json) and [regressions](../../functions/tests/owned-chain.test.ts) cover an open line and square loops of both windings. The native Box2D 3.2.0 run used an identity static body in a separate default world per chain. `b2CreateChain` received the listed points, explicit open ghosts and one default surface material per segment with friction `0.1f * (i + 1)`. The run checked `b2Chain_GetSegments`, `b2Shape_GetParentChain`, `b2Chain_GetSurfaceMaterial` and handle invalidation after `b2DestroyChain`. The tests use recorded numbers, so running them requires no native engine.
+
+For the listed circle centres, `b2CollideChainSegmentAndCircle` used radius 0.25 m and the identity transform. Each contact row records the segment index and the x and y components of its normal. PhysJS matches distinct normals within 10⁻⁶ and the 0.05 m penetration within 10⁻⁷ m. The incoming segment owns an exact flat seam. In an inward corner both useful face normals remain. At an outward corner Box2D produced the same radial normal twice. PhysJS splits the outward directions at the bisector and emits that normal once.
+
+For each front sign `s`, the native run cast from `[1, s]` through displacement `[0, -2*s]` using `b2World_CastRayClosest` and `b2World_CastShape` with a single-point proxy of radius 0.25 m. Both engines returned ray fraction 0.5 and missed from the reverse side. The native shape fraction was 0.3774999976. PhysJS reports first touch at 0.375, 5 mm earlier along this 2 m path.
 
 ## Convex solids
 
@@ -204,9 +369,50 @@ The 2D distance test merges ordered convex edges in the plane. Its nearest bound
 
 ## Material mixing and surface velocity
 
-For each of `friction`, `restitution`, `rollingFriction` and `spinningFriction`, an optional `combine` entry selects how two coefficients mix. With no explicit rule the catalog uses geometric mean for friction and maximum for the other coefficients. A single explicit rule overrides the default. When both colliders supply different rules, the later rule in `COMBINE_RULES` wins. The order is geometric mean, average, minimum, multiplication and maximum. For example, `combine: { friction: 'min', restitution: 'multiply' }` selects the lower friction and the product of the two restitution coefficients. A `preSolve` override wins for that step.
+For each of `friction`, `restitution`, `rollingResistance`, `rollingFriction` and `spinningFriction`, an optional `combine` entry selects how two coefficients mix. With no explicit rule the catalog uses geometric mean for friction and maximum for the other coefficients. A single explicit rule overrides the default. When both colliders supply different rules, the later rule in `COMBINE_RULES` wins. The order is geometric mean, average, minimum, multiplication and maximum. For example, `combine: { friction: 'min', restitution: 'multiply' }` selects the lower friction and the product of the two restitution coefficients. A `preSolve` override wins for that step.
 
 Use `setMaterialRules(world, handle, rules)` to replace the entire rule object. An empty object restores the defaults. Use `surfaceVelocity` at creation or `setSurfaceVelocity(world, handle, [2, 0])` at runtime for a conveyor moving at 2 m/s in the collider's local X direction. Only the velocity difference tangent to the contact affects the friction rows, and the Coulomb bound still applies. Geometry remains in place. A zero vector stops the belt.
+
+### Rolling resistance and angular impulse
+
+Set `rollingResistance` to a nonnegative dimensionless coefficient on either collider or on a chain segment. Its default is zero. For example, a 0.25 m wheel with coefficient 0.04 on a flat segment can resist rotation with up to 0.01 N m of torque per newton of normal force.
+
+```ts
+const wheel = addCollider(world, body, {
+  shape: { type: 'circle', radius: 0.25 },
+  density: 1,
+  rollingResistance: 0.04,
+});
+setColliderMaterial(world, wheel, { rollingResistance: 0.02 });
+```
+
+The solver first mixes the coefficients, taking their maximum by default. It then multiplies the result by the larger contact radius. The larger coefficient and radius can belong to different colliders. For contact radii Rₐ and Rᵦ, mixed coefficient c and nonnegative normal impulses Jᵢ at the contact points, the bound on the magnitude of the angular impulse is c max(Rₐ, Rᵦ) Σ Jᵢ. A contact with zero normal impulse provides no resistance.
+
+| Collider | Contact radius in metres |
+| --- | --- |
+| Circle, sphere, capsule in either dimension | `radius` |
+| Rounded polygon, rounded rectangle | `borderRadius` |
+| Sharp box in 3D | One quarter of the minimum half-extent |
+| Convex polyhedron | One quarter of the shortest distance from the volume centroid to a face |
+| Sharp rectangle, polygon, segment or triangle | 0 |
+| Other rounded shapes | `borderRadius` |
+| Sharp cylinder or cone | `radius` |
+
+The first five rows follow the shape conventions in [Box2D 3.2.0](https://github.com/erincatto/box2d/blob/v3.2.0/src/contact.c) and [Box3D 0.1.0](https://github.com/erincatto/box3d/blob/v0.1.0/src/contact.c). The last two specify PhysJS extensions. Compound colliders use each contacting part's geometry. Each manifold has one bounded angular impulse. In 2D it acts about Z. In 3D its three components share a Euclidean norm bound, including twist about the contact normal. The solver uses the relative angular velocity and joint or body mobility to compute a stopping impulse and projects it onto that bound. The 3D calculation excludes locked directions using the MathTS symmetric eigensolver. Reduced-coordinate contact reports divide the shared angular impulse among points in proportion to their normal impulses.
+
+The existing `rollingFriction` and `spinningFriction` fields use metres. They independently cap the two tangential and one normal angular impulse components per contact point. Setting these together with `rollingResistance` activates both mechanisms. Use only one formulation to avoid doubling resistance. A `preSolve` override of `rollingResistance` replaces the dimensionless coefficient for the step. An explicit `preSolve` override of `rollingFriction`, including zero, takes precedence and disables the radius-scaled constraint for that contact. The separate `spinningFriction` setting still applies.
+
+#### Native angular velocity comparisons
+
+The [regression](../../functions/tests/rolling-resistance.test.ts) compares four 10 ms frames with one substep per frame against local runs of Box2D 3.2.0 and Box3D 0.1.0. Disable gravity, sleep, sliding friction and restitution. Start a unit-density ball of radius 0.25 m at y = 0.25 m moving down at 1 m/s, with angular velocity 10 rad/s in 2D or (3, 4, 0) rad/s in 3D. The stationary support has coefficient 0.05 and touches the ball at the origin. Use a radius 0.75 m ball at y = −0.75 m or a box at y = −1.5 m with half-extents (3, 1.5) or (3, 1.5, 2) m.
+
+| Support | Moving coefficient | Box2D ω | PhysJS 2D ω | Box3D ω (x, y) | PhysJS 3D ω (x, y) |
+| --- | ---: | ---: | ---: | --- | --- |
+| Ball | 0.10 | 7.599999905 | 7.6 | 1.200026155, 1.600034952 | 1.2, 1.6 |
+| Ball | 0 | 8.800000191 | 8.8 | 2.100013018, 2.800017357 | 2.1, 2.8 |
+| Box | 0.10 | 9.199999809 | 9.2 | 2.100013018, 2.800017357 | 2.1, 2.8 |
+
+Angular velocities are in rad/s. The omitted Z component was below 2 × 10⁻⁸ rad/s in magnitude. For the first row, the impulse bound is 0.075 m times the normal impulse. The disk and sphere have mass-to-inertia ratios of 32 and 40 m⁻² respectively. Stopping the downward motion therefore reduces their angular speeds by 2.4 and 3 rad/s. These comparisons check final velocities after impact. The native engines can distribute the normal impulse differently across frames. PhysJS rebuilds the angular constraint at each step and retains its own contact generation and solver ordering.
 
 ## Contact reports
 

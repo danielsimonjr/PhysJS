@@ -4,6 +4,7 @@
  * kernels and narrowphase as `findContacts`.
  */
 
+import { activeCollider } from '../world/handles';
 import type {
   BodyHandle,
   BodyTypeName,
@@ -20,12 +21,14 @@ import { readWorldRotation, readWorldVector } from '../world/planar';
 import { readValue } from '../world/validate';
 import { groupsMatch, aabbOverlap, colliderAabb, poseAabb } from './broadphase';
 import { colliderProxy } from './contacts';
+import { halfSpaceBounds, isHalfSpace, planeAt, sharedSpace, touchesPlane } from './half-space';
 import { kernelOf } from './shape-kernels';
 import { proximity } from './narrowphase';
 import { colliderPose, directionToLocal, directionToWorld, makePose, pointToLocal } from './pose';
 import { pointProxy, shapeProxy, type Proxy } from './proxy';
 import { copyShape, requireWorldShape } from '../world/colliders';
 import { validateShape } from './shapes';
+import { acceptSurfaceContact } from './surface-contact';
 import { acceptChainContact, acceptChainRay } from './chain';
 import { sweep } from './sweep';
 import { rigidMotion, castMotion, rigidSweep } from './rigid-sweep';
@@ -45,7 +48,7 @@ export interface QueryFilter {
 function* candidates(world: World, filter: QueryFilter = {}) {
   for (const [handle, c] of world.colliders.byHandle) {
     if (
-      c.enabled === false ||
+      !activeCollider(world, c) ||
       filter.excludeBody === c.body ||
       filter.excludeCollider === handle ||
       (filter.excludeSensors && c.sensor) ||
@@ -153,6 +156,8 @@ function touching(
     .filter(([, collider]) => aabbOverlap(colliderAabb(world, collider), box))
     .filter(([, collider]) => {
       const target = colliderProxy(world, collider);
+      if (probe.halfSpace && target.halfSpace)
+        return sharedSpace(probe.center, probe.halfSpace, target.center, target.halfSpace);
       const near = proximity(probe, target);
       return (
         near.separation <= 0 &&
@@ -188,7 +193,9 @@ export function overlap(
       ? [...BODY_FIELDS.rotation.initial]
       : readWorldRotation(world, 'rotation', rotation)
   );
-  const box = poseAabb(pose, kernelOf(local).halfExtents(local), 0);
+  const box = isHalfSpace(local)
+    ? halfSpaceBounds(local, pose, 0)
+    : poseAabb(pose, kernelOf(local).halfExtents(local), 0);
   return touching(world, shapeProxy(local, pose), box, filter);
 }
 
@@ -216,7 +223,11 @@ export function queryAabb(
   };
   if (box.min.some((x, k) => x > box.max[k]!)) throw new RangeError('min must not exceed max');
   return [...candidates(world, filter)]
-    .filter(([, c]) => aabbOverlap(box, colliderAabb(world, c)))
+    .filter(([, c]) =>
+      isHalfSpace(c.shape)
+        ? touchesPlane(planeAt(c.shape, colliderPose(world, c)), box)
+        : aabbOverlap(box, colliderAabb(world, c))
+    )
     .map(([h]) => h)
     .sort((a, b) => a - b);
 }
@@ -257,6 +268,11 @@ export interface ShapeHit extends RayHit {
   readonly initialOverlap: boolean;
 }
 
+export interface ShapeCastHit extends ShapeHit {
+  /** World-space witness on the swept shape. The obstacle witness is point. */
+  readonly shapePoint: readonly [number, number, number];
+}
+
 export interface CastOptions extends QueryFilter {
   /** Total world rotation in radians, [angle] in 2D or axis times angle in 3D. */
   readonly angularDisplacement?: NumericInput;
@@ -276,12 +292,14 @@ export function shapeCast(
   origin: NumericInput,
   displacement: NumericInput,
   options: CastOptions = {}
-): ShapeHit | undefined {
+): ShapeCastHit | undefined {
   const { motion, box, skin } = castMotion(world, shape, origin, displacement, options);
   const { shape: local, pose, move: v } = motion;
   const { tolerance } = COLLISION_DEFAULTS;
-  let best: ShapeHit | undefined;
+  let best: ShapeCastHit | undefined;
   for (const [handle, c] of candidates(world, options)) {
+    if (isHalfSpace(local) && isHalfSpace(c.shape))
+      throw new RangeError('cannot cast one half-space against another');
     if (!aabbOverlap(box, colliderAabb(world, c))) continue;
     const hit = motion.angle
       ? rigidSweep(
@@ -292,7 +310,9 @@ export function shapeCast(
           options.slide
         )
       : sweep(local, pose, v, colliderProxy(world, c), skin, best?.fraction);
-    if (!hit || !acceptChainContact(c, hit.proxyB, hit.near, false)) continue;
+    if (!hit) continue;
+    const accept = options.slide ? acceptSurfaceContact : acceptChainContact;
+    if (!accept(c, hit.proxyB, hit.near, false)) continue;
     const { near, fraction, closing } = hit;
     if (options.slide && fraction === 0 && closing <= tolerance) continue;
     if (best && fraction === best.fraction && handle > best.collider) continue;
@@ -306,6 +326,7 @@ export function shapeCast(
       body: c.body,
       collider: handle,
       point: triple(point),
+      shapePoint: [near.pointA[0]!, near.pointA[1]!, world.dims === 2 ? 0 : near.pointA[2]!],
       normal: triple(unit(normal) ?? normal),
       initialOverlap: fraction === 0 && near.separation < 0,
       fraction,

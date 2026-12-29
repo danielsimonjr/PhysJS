@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "world": { "dims": 3, "gravity": [0, 0, 0] },
+  "assets": [
+    { "id": "support", "body": { "type": "static" } },
+    { "id": "tool", "body": { "type": "dynamic", "mass": 2, "inertia": [0.2, 0.2, 0.2] } }
+  ],
+  "instances": [
+    { "id": "base", "asset": "support" },
+    { "id": "head", "asset": "tool" }
+  ],
+  "joints": [
+    {
+      "id": "feed",
+      "type": "generic",
+      "bodyA": "base",
+      "bodyB": "head",
+      "anchorA": [0, 0, 0],
+      "axis": [1, 0, 0],
+      "lockedAxes": 54,
+      "axisControls": {
+        "LinX": { "limits": [0, 0.25], "motor": { "speed": 0.5, "maxEffort": 12 } },
+        "AngX": {
+          "limits": [-1.2, 1.2],
+          "motor": {
+            "target": 0.8,
+            "stiffness": 64,
+            "damping": 16,
+            "model": "acceleration",
+            "maxEffort": 6
+          }
+        }
+      }
+    }
+  ]
+}

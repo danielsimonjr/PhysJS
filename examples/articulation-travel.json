@@ -1,0 +1,24 @@
+{
+  "world": { "dims": 3, "gravity": [0, 0, 0] },
+  "a": {
+    "gravity": [0, 0, 0],
+    "floatingBase": { "id": "base", "mass": 1, "inertia": [1, 1, 1] },
+    "links": []
+  },
+  "b": {
+    "gravity": [0, 0, 0],
+    "floatingBase": { "id": "base", "mass": 1, "inertia": [1, 1, 1], "position": [1, 0, 0] },
+    "links": []
+  },
+  "joint": {
+    "id": "carriage",
+    "linkA": "base",
+    "linkB": "base",
+    "type": "prismatic",
+    "axis": [1, 0, 0],
+    "limits": [0.8, 1.1],
+    "drive": { "target": 1.4, "stiffness": 200, "damping": 15, "maxEffort": 10 }
+  },
+  "dt": 0.01,
+  "steps": 40
+}

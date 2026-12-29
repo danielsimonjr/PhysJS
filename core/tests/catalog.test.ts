@@ -24,8 +24,9 @@ import {
 // fields the catalog tables declare. `bun run typecheck` fails if they drift.
 type Equals<A, B> =
   (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
+// Type indices and optional disabled handles are stored outside the numeric columns.
 const descriptorKeysMatch: Equals<
-  Exclude<keyof BodyDescriptor, 'type'>,
+  Exclude<keyof BodyDescriptor, 'type' | 'enabled'>,
   DescriptorFieldName
 > = true;
 const shapeTypesMatch: Equals<ShapeDescriptor['type'], ShapeType> = true;
@@ -139,6 +140,8 @@ describe('SHAPES', () => {
       'cone',
       'convexPolyhedron',
       'cylinder',
+      'halfSpace',
+      'halfSpace2d',
       'polygon',
       'rectangle',
       'roundedBox',
@@ -160,6 +163,7 @@ describe('SHAPES', () => {
       'roundedRectangle',
       'roundedPolygon',
       'segment2d',
+      'halfSpace2d',
     ]);
     const polygon = byType['polygon']!.params as Record<string, { points?: unknown }>;
     expect(polygon['vertices']!.points).toEqual({ min: 3 });
@@ -171,8 +175,8 @@ describe('SHAPES', () => {
   it('gives every size parameter a positive rule and a component count', () => {
     for (const shape of SHAPES) {
       expect(SUPPORTED_DIMS as readonly number[]).toContain(shape.dims);
-      for (const param of Object.values(shape.params)) {
-        expect(param.rule).toBe(param.points ? 'finite' : 'positive');
+      for (const [name, param] of Object.entries(shape.params)) {
+        expect(param.rule).toBe(param.points || name === 'normal' ? 'finite' : 'positive');
         expect(param.components).toBeGreaterThan(0);
       }
     }

@@ -1,0 +1,24 @@
+import { cross, length, sub, unit } from '../collision/vector';
+import { fields, scalar, vector } from './common';
+import type { BeamElement } from './frame';
+
+/** Validate section data and construct a right-handed reference basis. */
+export function beamGeometry(beam: BeamElement, points: number[][]) {
+  const properties = ['area', 'density', 'young', 'shear', 'iy', 'iz', 'torsion'] as const;
+  fields('beam', beam, ['nodes', 'up', ...properties]);
+  for (const key of properties) scalar(key, beam[key]);
+  const ids = beam.nodes;
+  if (!Array.isArray(ids) || ids.length !== 2 || ids[0] === ids[1])
+    throw new RangeError('Expected two distinct beam nodes');
+  for (const id of ids)
+    if (!Number.isInteger(id) || id < 0 || id >= points.length)
+      throw new RangeError('Invalid beam node');
+  const edge = sub(points[ids[1]!]!, points[ids[0]!]!);
+  const l = scalar('beam length', length(edge));
+  const x = unit(edge)!;
+  const up = unit(vector('up', beam.up));
+  const z = up && unit(cross(x, up), 1e-12);
+  if (!z) throw new RangeError('Beam up must be transverse to its axis');
+  const basis = [x, cross(z, x), z];
+  return { ids, edge, length: l, basis };
+}

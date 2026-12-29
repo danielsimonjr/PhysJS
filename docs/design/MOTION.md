@@ -5,11 +5,38 @@ Use SI units and right-handed axes. World vectors have two components in a plana
 ## Body controls
 
 - `applyImpulse(world, body, impulse, point?)` changes velocity immediately. An optional world application point also adds angular impulse. `applyAngularImpulse` accepts N m s. `applyForceAtPoint` adds a load for the next step.
-- Transform positions with `worldPoint` and `localPoint`. Use `velocityAtPoint` for the material velocity including the angular term. `applyDrag` accepts flow velocity, density, area and drag coefficient. `applyBuoyancy` expects a known displaced volume and its centre. `explode` applies attenuated radial impulses at centres of mass.
+- Transform positions with `worldPoint` and `localPoint`. Use `velocityAtPoint` for the material velocity including the angular term. `applyDrag` accepts flow velocity, density, area and drag coefficient. `applyBuoyancy` expects a known displaced volume and its centre. `explode` applies attenuated radial impulses to enabled dynamic bodies at their centres of mass. A direct `applyImpulse` call can also edit a paused body.
 - `setAxisLocks(w, b, { translation: [false, true], rotation: true })` restricts a planar body to horizontal motion. See [world-axis locks](#world-axis-locks) for individual 3D rotation controls.
 - `setBodyType` derives mass from attached shapes when returning to dynamic motion. Use `setMassProperties` after the switch for a body without mass-bearing shapes. Changes to contributing shapes replace manual mass properties. `setDensity` updates one shape and validates the resulting compound.
 - `setKinematicTarget` moves a position-driven body during the next step. Velocities follow the position difference and shortest rotation, then reset at the destination. Pending targets survive snapshots.
 - `sleepBody`, `wakeBody`, `setGravity`, `setGravityScale` and `setDamping` control rest and response at runtime.
+
+### Pausing a body
+
+Set `enabled: false` in a body descriptor, including in a JSON or YAML scenario, to start a rigid body outside simulation. Call `setBodyEnabled(world, body, enabled)` to switch participation and `isBodyEnabled(world, body)` to read it. This works for static, kinematic and dynamic bodies. A sleeping body can support a stack. A paused body cannot.
+
+```ts
+import {
+  addBody, addCollider, createWorld, getPosition, setBodyEnabled, step,
+} from '@danielsimonjr/physjs';
+
+const world = createWorld({ dims: 2, gravity: [0, -10] });
+const body = addBody(world, {
+  type: 'dynamic', position: [1, 2], linearVelocity: [3, 0], enabled: false,
+});
+addCollider(world, body, { shape: { type: 'circle', radius: 0.5 }, density: 1 });
+for (let i = 0; i < 60; ++i) step(world, 1 / 120);
+console.log(getPosition(world, body)); // [1, 2]
+setBodyEnabled(world, body, true);
+for (let i = 0; i < 60; ++i) step(world, 1 / 120);
+console.log(getPosition(world, body)); // approximately [2.5, 0.729167]
+```
+
+The body keeps its handle and counts toward `bodyCount`. Its colliders retain their individual flags and mass contributions. Paused colliders drop out of world queries, swept collision tests and contacts. Rebuild any previously captured query index to reflect changes. A joint only solves with both endpoints enabled. Pausing releases supported sleepers and invalidates cached forces. The next step reports ended overlaps if the bodies are still apart. Reactivation also checks sleeping neighbors at the current pose.
+
+Direct edits remain available. Velocities, accumulated loads and kinematic targets survive a pause and a checkpoint. The next active step consumes one-step loads and targets. [Box recording playback](DIAGNOSTICS.md#disabled-bodies-in-box-recordings) follows the native velocity and force rules. Individual particles of an active soft body and proxies of an active multibody scene must stay enabled. An explicit soil pad also needs an enabled owner.
+
+For an independent comparison, use Rapier JS 0.21.0 in each dimension with one solver iteration and sleeping off. Start the same ball with Z components zero in 3D. Call `setEnabled(false)` immediately after setting its velocity. After 60 steps the position and velocity were unchanged and a +X ray from x = −2 m at the centre height missed. After enabling and stepping another 60 times, both native runs returned (2.500000954, 0.729167044) m, (3, −5) m/s and a ray distance of 4.000000954 m. [Regression tests](../../functions/tests/body-enabled.test.ts) check the position and distance to 1 μm. They also exercise both broad phases, the scalar and SIMD WebAssembly paths, two workers, named restarts and slot reuse.
 
 ### World-axis locks
 
@@ -38,6 +65,32 @@ setAxisLocks(world, rotor, { ...locks, rotation: false }); // keep the centre fi
 - When rotation is constrained, the `angular-momentum` integrator uses the solved world angular velocity throughout each turn, including CCD trials. Free-flight precession resumes when all angular axes are released. The method does not compute reaction torques at a lock. Use a joint when you need a measured reaction.
 - Save the current settings in a world snapshot or define initial `axisLocks` on [scenario assets and instances](SCENARIOS.md#document-contract).
 
+### Body dominance and extra solver iterations
+
+`setBodySolverOptions(world, body, options)` updates the supplied fields on a dynamic body. Read the resolved values with `getBodySolverOptions`. Type changes reset the settings. Snapshots preserve them. In [dominance.yaml](../../examples/dominance.yaml), both instances inherit three extra sweeps and the follower overrides the asset's group.
+
+- `dominanceGroup` is an integer from −127 to 127, default 0. Equal groups react to one another. When the groups differ, only the lower group receives the contact impulses, including friction, rolling and restitution. This intentional one-way interaction can change overall momentum. Static and kinematic surfaces still take precedence. Joints still act on both partners. Dominance applies to ordinary rigid contacts, including ones in a coupled stack. Direct contacts on articulated links keep their reduced-coordinate response.
+- `dominanceMotion: 'moving'` uses the dominant body's live linear and angular velocity. This default lets a moving body push a follower and still respond to a floor or a joint during the same sweep. The `'stationary'` option uses zero velocity in lower-group contacts to match the measured Rapier behavior. The dominant body continues to integrate in either mode.
+- `additionalPgsIterations` defaults to zero. The largest request among bodies connected by rigid contact or joint rows adds that many projected Gauss-Seidel sweeps to the island. Multiple islands assigned to one worker keep their individual budgets. Shared static floors and kinematic platforms do not link islands. With `coupleRigidBodies`, the joint rigid and articulated block takes the maximum request of the participating rigid bodies. Extra sweeps leave the integration timestep unchanged.
+- `canSleep: false` keeps the body awake during automatic sleep checks. The global switch still controls the entire world. `sleepLinearSpeed`, `sleepAngularSpeed` and `sleepTime` inherit world defaults in m/s, rad/s and seconds. Motion above either threshold resets the rest timer. Changing a setting wakes the body.
+
+#### Rapier dominance and convergence measurements
+
+[Captured data](../../functions/tests/fixtures/rapier-body-solver.json) come from separate Rapier 2D and 3D 0.21.0 builds. The [tests](../../functions/tests/body-solver.test.ts) use touching balls of radius 0.5 m and mass 1 kg, no gravity or friction, and one 1/120 s step. The first two centres are at x = ±0.5 m in PhysJS. Shifting all centres by the same amount has no effect on the test.
+
+For an impact at 3 and −1 m/s with restitution 0.5, equal groups left at 0 and 2 m/s. A dominant left ball gave 3 and 0.5 m/s in both Rapier builds. A dominant right ball gave −1.5 and −1 m/s. The stationary option matched these speeds within 1e−6 m/s with the restitution threshold set to zero. The moving option gave 3 and 5 m/s with the left ball dominant, accounting for the relative closing speed of 4 m/s.
+
+For the convergence check, place three balls in a row with initial speeds 3, 0 and 0 m/s and restitution zero. Request the extra iterations on the last ball with `setAdditionalPgsIterations`. Rapier used one outer and one internal PGS iteration. PhysJS used two base sweeps to match the measured stiff-contact update. The table gives the first ball's speed after one step in m/s.
+
+| Extra sweeps | Rapier default stiffness | Rapier contact_natural_frequency = 1e7 | PhysJS |
+| --- | --- | --- | --- |
+| 0 | 1.146192 | 1.125 | 1.125 |
+| 1 | 1.062739 | 1.03125 | 1.03125 |
+| 2 | 1.043054 | 1.0078125 | 1.0078125 |
+| 8 | 1.036979 | 1.00000191 | 1.00000191 |
+
+The default stiffness left a speed difference of up to 0.03698 m/s. The tests also check both follower speeds, worker checksums, live group changes, joint reactions and restart. The comparison covers internal sweeps. Rapier's separate per-body request for extra integration substeps remains a difference.
+
 ## Sweeps and continuous motion
 
 ```ts
@@ -55,6 +108,27 @@ stepContinuous(w, 0.01); // split at impact
 ```
 
 `raycastAll` sorts by distance and then collider handle. `queryAabb` returns broadphase candidates. `projectPoint` finds the nearest closed solid, returning the input point inside. `pointQuery`, `overlap`, `raycast` and casts accept a final filter with optional excluded body or collider, sensor exclusion, groups, body types and predicate.
+
+### Selective sweeps and predictive contacts
+
+Use the body solver settings to mark fast dynamic bodies for time-of-impact tests.
+
+```ts
+setBodySolverOptions(world, projectile, { ccdEnabled: true });
+stepContinuous(world, 1 / 60, { onlyEnabled: true });
+```
+
+If either member is marked, its pair can split the timestep. Every body advances over the same sequence of accepted time intervals. With `onlyEnabled` omitted, `stepContinuous` retains its global sweeps. The plain `step` and WASM stepper perform discrete steps. To use WASM in the adaptive loop, pass a reusable `createWasmStepper()` as `advance`.
+
+For speculative constraints, set `softCcdPrediction` in metres on a dynamic body. This works in the ordinary, WASM and worker steppers. The larger prediction distance of the two partners can extend the world's contact margin. Both broadphases expand their candidate search, then the contact solver caps the closing speed at the current effective gap divided by the step duration. [Contact skins](COLLIDERS.md#contact-skins) count towards the protected gap. Prediction leaves geometric queries and sensor ranges unchanged. Longer ranges may introduce speculative rows and link islands earlier. Prediction can miss large turns and glancing impacts. Choose sweeps for these cases. Both settings default to off and can be specified on JSON or YAML assets or instances.
+
+#### CCD measurements
+
+The [Rapier 2D and 3D 0.21.0 samples](../../functions/tests/fixtures/rapier-ccd.json) and [comparison tests](../../functions/tests/body-ccd.test.ts) use a frictionless ball of radius 0.1 m approaching a fixed wall from the left. The wall extends from −0.02 to 0.02 m. Gravity and restitution are zero, the timestep is 1/60 s and Rapier uses one solver iteration. Compare x and horizontal velocity for the first two steps from (−1 m, 120 m/s) or (−0.4 m, 60 m/s).
+
+- With a predictive range covering the initial gap, both engines end the first step at −0.12 m and the second at rest. PhysJS carries the average approach speed for one step (52.8 or 16.8 m/s). Rapier reports zero velocity immediately.
+- With hard CCD enabled, PhysJS reaches −0.12 m and stops in the first step. In the measured builds Rapier reached −0.115 m with the incoming speed and stopped during the next step. This also occurred when the native CCD flag was false and the prediction distance was insufficient. The experiment checked both native flag and distance getters before stepping.
+- An unselected PhysJS projectile with insufficient prediction can cross the wall in a single step. The tests retain this difference and verify that a selected target protects the same pair.
 
 ### Rotating casts
 
@@ -88,6 +162,16 @@ setKinematicTarget(w, character, move.position);
 
 The optional impulse step takes the attempted velocity in m/s and finite character mass in kg. It applies inelastic normal impulses at the hit points on movable bodies and returns the character velocity after recoil. This accounts for inertia and locked degrees of freedom. Apply it once per proposal if the controller is responsible for pushing. Avoid applying a second response for the same contact in the world solver.
 
+#### Character slopes and impact data
+
+Set `slide: false` to stop at the first blocking hit. The default slides along the surface. `minSlideSlope` is the minimum angle in radians where a downward displacement can produce automatic downhill motion. The default of zero preserves sliding on any incline. A requested downhill step and any sideways motion along the contour stay available. `maxSlope` independently limits uphill movement. `supported` detects an upward-facing surface, while `grounded` also requires it to be walkable.
+
+`normalNudge` adds an outward displacement in metres to the next slide segment. It defaults to zero. The controller sweeps this displacement so it can meet another obstacle. Each hit reports `point` on the obstacle, `shapePoint` on the moving shape, and local segment displacements `applied` and `remaining` before slide projection. `distance` is travel in metres along the segment and `fraction` is the proportion travelled. Witness points are world triples in both dimensions.
+
+[Rapier 0.21.0 samples](../../functions/tests/fixtures/rapier-character.json) use a ball of radius 0.5 m, offset 0.01 m, unit Y up, and a fixed half-space. For a wall at x = 1.51 m the requested displacement [2, 1] m produced [1, 0.5] m with sliding off and [0.998, 1] m with a 2 mm nudge and sliding on. For slopes of 30° and 60° the ball starts at x = 0, y = 0.51 / cos(angle) above a plane through the origin rising to the right. Both engines suppress downhill drift on a 30° slope under vertical input with the minimum slide angle at 45°. Lowering it to 15° produces about [−0.433, −0.250] m per metre of downward input.
+
+The [character tests](../../functions/tests/character-reference.test.ts) check 28 translations, applied and remaining segments and both witnesses to 2 μm per component. Rapier's ground flag matches `supported` in these cases. Its zero-nudge behavior at exact tangency can repeatedly report the same hit. The comparisons use positive nudges and do not establish identical behavior in corners or on moving platforms.
+
 ## Integration and contacts
 
 Choose `integrator: 'angular-momentum'` for free precession of an asymmetric rigid body with finite principal moments. This variant transports spatial angular momentum through the orientation update, estimating angular velocity at the midpoint. Its translational update remains first-order semi-implicit Euler. The WASM factory delegates this integrator to the TypeScript path.
@@ -106,3 +190,35 @@ The optional hooks run on both backends. Keep filters and material callbacks pur
 
 
 When warm starting is active, `postSolve` reports `persisted` for a point matched against the previous step. Each cached point can be used once. Matching uses positions relative to both bodies so a shared translation preserves a resting pair. Opposed normals discard the match. Tangential impulses are reprojected when the basis rotates.
+
+## PID body control
+
+A controller tracks a dynamic body's world pose and velocity. Apply its correction once per control sample, before stepping the world. The returned linear and angular vectors are velocity increments in m/s and rad/s. They are independent of body mass.
+
+```ts
+import { addBody, applyPidCorrection, createPidController, createWorld, step } from '@danielsimonjr/physjs';
+
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const body = addBody(world, { type: 'dynamic' });
+const controller = createPidController(world, body, {
+  kp: 3, ki: 0.1, kd: 0.8, integralLimit: 2, maxCorrection: 0.5,
+});
+for (let i = 0; i < 120; i++) {
+  applyPidCorrection(world, controller, { position: [3, 2], rotation: [0.5] }, 1 / 120);
+  step(world, 1 / 120);
+}
+```
+
+On each axis, let e be target position minus measured position, or the rotation vector of target orientation times inverse measured orientation. The controller adds e dt to the integral and then returns kp e + ki integral + kd (target velocity − measured velocity). The optional symmetric caps apply to the accumulated error and to the returned increment. Only the integral term uses dt. Gains depend on the control rate. Feedback can inject energy and does not impose a physical actuator force limit. Use a motorized joint for a torque or force budget.
+
+- Supply position or rotation to track a pose. Omitting its velocity targets rest. Supplying only velocity preserves the accumulated pose error and adds no new error. Omitting a whole channel leaves its history and velocity alone.
+- Use `pidCorrection` to sample and advance the integral without writing the velocities. Calling `applyPidCorrection` as well would sample twice.
+- `setPidAxes` selects outputs from `x`, `y`, `angZ` in 2D and also `z`, `angX`, `angY` in 3D. Masked outputs accumulate error. Body locks suspend integration and correction on the locked axes. Use `resetPidIntegrals(controller, axes?)` before re-enabling an axis if old error should be discarded.
+- `setPidGains(controller, gains, axes?)` replaces the gains and optional caps on selected axes. Without a selection, resets and gain changes apply to every axis. For deterministic restart, copy the controller with `structuredClone` when snapshotting its world and restore the pair together.
+- Rotations use [angle] or [w, x, y, z]. The default shortest turn treats a quaternion and its negative as the same target. In 3D, select `rotationPath: 'quaternion'` to follow the signed quaternion arc, with angles up to 2π. Use continuous quaternion signs for that mode. A zero vector part has no defined turn axis and gives zero correction.
+
+### Rapier PID comparison
+
+[Tests](../../functions/tests/pid.test.ts) replay [measurements](../../functions/tests/fixtures/rapier-pid.json) from the separate Rapier 2D and 3D 0.21.0 JavaScript builds. The initial pose, velocity and targets are given by the test's `rig` function. A zero-gravity dynamic ball has radius 0.5 m and density 1. The sampled corrections use gains (2, 3, 4), 0.125 s intervals, a two-axis mask on the third reading, then a reset and per-axis gain changes. During the 60-step run, gains are (0.4, 0.03, 0.5) and dt is 1/120 s. Each PhysJS stepper agrees at steps 1, 10, 30 and 60 within 2 × 10⁻⁵ in each measured position, velocity and spin component.
+
+Use separate Rapier controllers for translation and rotation in this comparison. With one shared Rapier controller, requesting angular correction also affected the next linear integral. The second x increment changed from 9.5 to 9.125 m/s. PhysJS keeps the channels independent. Rapier 3D also follows the quaternion sign. For a 5 radian target about X with proportional gain 1, reversing the target sign changed its correction from 5 to −1.28318524 rad/s. The signed path reproduces this behavior. It matters in the 60-step run when angular error passes π.

@@ -23,13 +23,13 @@ export function param(
   return readValue(`${row.name}.${name}`, value, schema);
 }
 
-export function stops(row: JointTypeRecord, values: NumericInput | undefined) {
+export function stops(row: JointTypeRecord, values: NumericInput | undefined, continuous = false) {
   if (values === undefined) return {};
   const [lower, upper] = readValue('limits', values, row.params.limits!) as [number, number];
   if (row.linear === 'distance' && lower < 0)
     throw new RangeError('distance limits cannot be negative');
   if (lower > upper) throw new RangeError('lower joint limit must not exceed upper limit');
-  if (row.drive === 'angular' && (lower <= -Math.PI || upper >= Math.PI)) {
+  if (!continuous && row.drive === 'angular' && (lower <= -Math.PI || upper >= Math.PI)) {
     throw new RangeError('angular limits must be strictly between -pi and pi');
   }
   return { limits: [lower, upper] as const };
@@ -52,14 +52,15 @@ export function servo(
   target: number,
   stiffness: number,
   damping: number,
-  maxEffort: number
+  maxEffort: number,
+  continuous = false
 ) {
   if (!row.params.motorTarget) throw new RangeError('joint has no position drive');
   readValue('motorTarget', target, row.params.motorTarget);
   readValue('motorStiffness', stiffness, row.params.motorStiffness!);
   readValue('motorDamping', damping, row.params.motorDamping!);
   readValue('maxEffort', maxEffort, { components: 1, scalar: true, rule: 'nonNegative' });
-  if (row.drive === 'angular' && Math.abs(target) >= Math.PI)
+  if (!continuous && row.drive === 'angular' && Math.abs(target) >= Math.PI)
     throw new RangeError('angular target must lie between -pi and pi');
   return { servo: { target, stiffness, damping, maxEffort } };
 }
@@ -109,7 +110,8 @@ export function drives(world: World, row: JointTypeRecord, d: JointDescriptor) {
       d.motorTarget!,
       d.motorStiffness!,
       d.motorDamping === undefined ? 0 : d.motorDamping,
-      cap!
+      cap!,
+      d.continuousAngle
     );
   }
   return motor(row, d.motorSpeed, cap);
@@ -219,7 +221,7 @@ export type MotorDrive = Pick<
 >;
 
 /** Axial, alignment and frame springs are independent of velocity motors. */
-export function springSettings(row: JointTypeRecord, d: JointSpring) {
+export function springSettings(row: JointTypeRecord, d: JointSpring, continuous = false) {
   if (row.params.linearHertz) {
     const frame = (mode: 'linear' | 'angular') => {
       const spring = frequency(row, d, mode);
@@ -245,7 +247,7 @@ export function springSettings(row: JointTypeRecord, d: JointSpring) {
       throw new TypeError('spring targets and force bounds require hertz');
     return {};
   }
-  if (row.drive === 'angular' && target !== undefined && Math.abs(target) >= Math.PI)
+  if (!continuous && row.drive === 'angular' && target !== undefined && Math.abs(target) >= Math.PI)
     throw new RangeError('targetAngle must lie between -pi and pi');
   if (lower !== undefined && lower > 0)
     throw new RangeError('lowerSpringForce must be nonpositive');
@@ -259,7 +261,11 @@ export function springSettings(row: JointTypeRecord, d: JointSpring) {
   };
 }
 
-export function checkedSpringSettings(row: JointTypeRecord, input: JointSpring) {
+export function checkedSpringSettings(
+  row: JointTypeRecord,
+  input: JointSpring,
+  continuous = false
+) {
   if (
     !row.params.linearHertz &&
     (!row.params.hertz || row.linear === 'pogo' || row.angular === 'spherical')
@@ -269,7 +275,7 @@ export function checkedSpringSettings(row: JointTypeRecord, input: JointSpring) 
   rejectUnknownKeys('spring settings', input, new Set(springKeys.filter((key) => row.params[key])));
   const restLength = param(row, input, 'restLength')?.[0];
   return {
-    ...springSettings(row, input),
+    ...springSettings(row, input, continuous),
     ...(restLength !== undefined ? { restLength } : {}),
   };
 }
@@ -298,7 +304,7 @@ export function specialControls(row: JointTypeRecord, world: World, d: JointDesc
   if (row.params.hertz || row.params.linearHertz) {
     if (d.hertz !== undefined && (d.stiffness !== undefined || d.damping !== undefined))
       throw new TypeError('choose either hertz or stiffness and damping');
-    return springSettings(row, d);
+    return springSettings(row, d, d.continuousAngle);
   }
   if (row.drive === 'wheel') {
     const suspension = frequency(row, d, 'suspension');

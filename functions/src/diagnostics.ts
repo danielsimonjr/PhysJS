@@ -14,11 +14,12 @@ import {
 import { colliderAabb } from './collision/broadphase';
 import { coneProfile } from './collision/rounded-cone';
 import { roundedMesh } from './collision/rounded-hull';
-import { add, scale } from './collision/vector';
+import { add, scale, cross, neg, unit } from './collision/vector';
+import { halfSpaceNormal } from './collision/half-space';
 import { findContacts } from './collision/contacts';
 import { bodyPose, colliderPose, pointToWorld } from './collision/pose';
 import { copyShape } from './world/colliders';
-import { packHandle } from './world/handles';
+import { packHandle, activeCollider } from './world/handles';
 import { snapshot, restore } from './world/snapshot';
 import { step } from './world/step';
 
@@ -143,7 +144,7 @@ export function worldCounters(world: World) {
     if (store.fields.asleep[i]) sleeping++;
   }
   for (const c of world.colliders.byHandle.values()) {
-    if (c.enabled !== false) enabled++;
+    if (activeCollider(world, c)) enabled++;
     if (c.sensor) sensors++;
   }
   for (const key of world.solver.touching.keys()) if (key.startsWith('sensor:')) overlaps++;
@@ -392,6 +393,19 @@ function wire(shape: ShapeDescriptor, edge: Edge) {
       }
       break;
     }
+    case 'halfSpace':
+    case 'halfSpace2d': {
+      // A finite basis marker and an outward tick denote an infinite plane.
+      const n = halfSpaceNormal(shape);
+      const u = unit(cross(n, Math.abs(n[2]!) < 0.9 ? [0, 0, 1] : [0, 1, 0]))!;
+      edge(neg(u), u);
+      if (shape.type === 'halfSpace') {
+        const v = cross(n, u);
+        edge(neg(v), v);
+      }
+      edge([0, 0, 0], scale(n, 0.5));
+      break;
+    }
     case 'segment2d':
     case 'triangle':
     case 'polygon': {
@@ -421,7 +435,7 @@ export function debugDraw(world: World, draw: DebugDrawCallbacks): void {
     }
   if (draw.line || draw.shape || draw.aabb)
     for (const [h, c] of world.colliders.byHandle) {
-      if (c.enabled === false) continue;
+      if (!activeCollider(world, c)) continue;
       draw.aabb?.(h, colliderAabb(world, c));
       if (draw.line || draw.shape) {
         const pose = colliderPose(world, c);

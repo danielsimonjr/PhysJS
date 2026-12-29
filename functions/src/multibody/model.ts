@@ -144,7 +144,7 @@ export interface Multibody {
   time: number;
 }
 
-function driveParameters(drive: MultibodyDrive): MultibodyDrive {
+export function driveParameters(drive: MultibodyDrive): MultibodyDrive {
   fields('drive', drive, ['target', 'speed', 'stiffness', 'damping', 'maxEffort']);
   const stiffness = scalar('stiffness', drive.stiffness, 'nonNegative');
   const damping = scalar('damping', drive.damping, 'nonNegative');
@@ -239,30 +239,35 @@ function compileLoops(
     if (typeof loop.id !== 'string' || !loop.id.trim() || names.has(loop.id))
       throw new TypeError('expected a unique nonempty loop id');
     names.add(loop.id);
-    if (loop.type !== 'point' && loop.type !== 'distance')
-      throw new TypeError('expected a point or distance loop');
     const a = ids.get(loop.linkA),
       b = loop.linkB === undefined ? -1 : ids.get(loop.linkB);
     if (a === undefined || b === undefined || a === b)
       throw new RangeError('expected distinct existing loop endpoints');
-    if (loop.type === 'point' && loop.length !== undefined)
-      throw new TypeError('point loops have no length');
-    return {
-      id: loop.id,
-      type: loop.type,
-      a,
-      b,
-      anchorA: optionalVector('anchorA', loop.anchorA),
-      anchorB: optionalVector('anchorB', loop.anchorB),
-      length: loop.type === 'point' ? 0 : scalar('length', loop.length),
-      stabilization:
-        loop.stabilization === undefined
-          ? 0.25
-          : scalar('stabilization', loop.stabilization, 'unitInterval'),
-      impulse: new Float64Array(3),
-      force: new Float64Array(3),
-    };
+    return compileClosure(loop, a, b);
   });
+}
+
+/** Endpoint indices can refer to different trees for shared scene joints. */
+export function compileClosure(loop: MultibodyLoop, a: number, b: number): MultibodyClosure {
+  if (loop.type !== 'point' && loop.type !== 'distance')
+    throw new TypeError('expected a point or distance loop');
+  if (loop.type === 'point' && loop.length !== undefined)
+    throw new TypeError('point loops have no length');
+  return {
+    id: loop.id,
+    type: loop.type,
+    a,
+    b,
+    anchorA: optionalVector('anchorA', loop.anchorA),
+    anchorB: optionalVector('anchorB', loop.anchorB),
+    length: loop.type === 'point' ? 0 : scalar('length', loop.length),
+    stabilization:
+      loop.stabilization === undefined
+        ? 0.25
+        : scalar('stabilization', loop.stabilization, 'unitInterval'),
+    impulse: new Float64Array(3),
+    force: new Float64Array(3),
+  };
 }
 
 /** Compile a parent-before-child tree and copy all inputs. */

@@ -14,7 +14,7 @@ import {
   type World,
 } from '@danielsimonjr/physjs-core';
 import { emit } from '../world/events';
-import { packHandle, requireSlot } from '../world/handles';
+import { packHandle, requireSlot, disabledSlot } from '../world/handles';
 import { length } from '../collision/vector';
 
 const LINEAR = BODY_FIELDS.linearVelocity.components;
@@ -81,16 +81,24 @@ export function updateSleep(world: World, dt: number): void {
   const store = world.bodies;
   const { fields } = store;
   for (let slot = 0; slot < store.size; slot++) {
-    if (store.alive[slot] !== 1 || fields.asleep[slot] === 1) continue;
+    if (store.alive[slot] !== 1 || disabledSlot(store, slot) || fields.asleep[slot] === 1) continue;
     if (!BODY_TYPES[store.typeIndex[slot]!]!.dynamic) continue;
+    const local = world.solver.bodyOptions?.get(handleOf(world, slot));
+    if (local?.canSleep === false) {
+      fields.sleepTimer[slot] = 0;
+      continue;
+    }
     const v = Array.from(fields.linearVelocity.subarray(slot * LINEAR, (slot + 1) * LINEAR));
     const w = Array.from(fields.angularVelocity.subarray(slot * ANGULAR, (slot + 1) * ANGULAR));
-    if (length(v) > sleepLinearSpeed || length(w) > sleepAngularSpeed) {
+    if (
+      length(v) > (local?.sleepLinearSpeed ?? sleepLinearSpeed) ||
+      length(w) > (local?.sleepAngularSpeed ?? sleepAngularSpeed)
+    ) {
       fields.sleepTimer[slot] = 0;
       continue;
     }
     fields.sleepTimer[slot] = fields.sleepTimer[slot]! + dt;
-    if (fields.sleepTimer[slot]! < sleepTime) continue;
+    if (fields.sleepTimer[slot]! < (local?.sleepTime ?? sleepTime)) continue;
     fields.asleep[slot] = 1;
     fields.linearVelocity.fill(0, slot * LINEAR, (slot + 1) * LINEAR);
     fields.angularVelocity.fill(0, slot * ANGULAR, (slot + 1) * ANGULAR);

@@ -62,6 +62,19 @@ to mass times that sample. The free-particle law and the match to the trajectory
 are explicit hypotheses. The exporter neither proves those hypotheses for a
 simulation nor verifies floating-point integration, impacts, damping, or forces.
 
+### Independent Lean check
+
+An isolated Lake project used Lean 4.36.0, the pinned Physlib sources above and [Mathlib fc4f59e5](https://github.com/leanprover-community/mathlib4/tree/fc4f59e577feb1a4956671bc04ac18aaaf8cd842). The nine Physlib modules needed for the import were compiled from source against the official Mathlib cache. Each unmodified export compiled separately to an `.olean` file. These are the inputs to `addBody` in zero gravity and the axis passed to `physlibLean`.
+
+| Module | Mass (kg) | Velocity (m/s) | Axis |
+| --- | ---: | --- | ---: |
+| Sample | 2 | `[-3, 4]` | 0 |
+| Rational | 0.1 | `[0, Number.MIN_VALUE, -1.25]` | 2 |
+| Subnormal | 0.1 | `[0, Number.MIN_VALUE, -1.25]` | 1 |
+| Zero | 0.1 | `[-0, Number.MIN_VALUE, -1.25]` | 0 |
+
+The example also passed `lake env lean Sample.lean`. In a module importing the compiled sample, `#print axioms PhysJS.momentum` reported `propext`, `Classical.choice` and `Quot.sound`. No admitted proof was used. The result depends on the free trajectory and regularity hypotheses above.
+
 ## Spin and orbital motion
 
 `uptRotation(world, body, origin?)` samples a dynamic body about a fixed point in the world. The origin defaults to zero. Supply two coordinates in a planar world and three in a spatial world. Each active principal moment of inertia must be finite and positive. The result includes world xyz vectors for spin, orbital and total angular momentum in kg m²/s, the rotational energy in J and applied torque about the origin in N m. Planar angular quantities use component 2 (Z).

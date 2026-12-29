@@ -1,67 +1,22 @@
-import { solveRows, type SolverBatch, type Row, type SolverBody } from './solver';
+import { solveRows, type SolverBatch, type SolverBody } from './solver';
+import type { Island } from './partition';
+export { partition } from './partition';
 
-interface Island extends SolverBatch {
-  cost: number;
-}
-
-/** Each dynamic body belongs to exactly one island of constraint rows.
- * Sharing a static floor or a prescribed platform does not couple two islands. */
-export function partition(batch: SolverBatch) {
-  const parent = new Map<SolverBody, SolverBody>();
-  function root(body: SolverBody) {
-    let result = body;
-    while (parent.has(result)) result = parent.get(result)!;
-    while (body !== result) {
-      const next = parent.get(body)!;
-      parent.set(body, result);
-      body = next;
-    }
-    return result;
-  }
-  function connect({ a, b }: Row) {
-    if (!a.inverseMass || !b.inverseMass) return;
-    const x = root(a),
-      y = root(b);
-    if (x !== y) parent.set(y, x);
-  }
-  for (const row of batch.joints) connect(row);
-  for (const p of batch.points) connect(p.normal);
-  const islands = new Map<SolverBody, Island>();
-  function group(row: Row) {
-    const key = root(row.a.inverseMass ? row.a : row.b);
-    let item = islands.get(key);
-    if (!item) {
-      item = { joints: [], points: [], iterations: batch.iterations, cost: 0 };
-      islands.set(key, item);
-    }
-    return item;
-  }
-  for (const row of batch.joints) {
-    const item = group(row);
-    item.joints.push(row);
-    item.cost++;
-  }
-  for (const point of batch.points) {
-    const item = group(point.normal);
-    item.points.push(point);
-    item.cost += 3 + point.resistance.length;
-  }
-  return [...islands.values()];
-}
-
-/** Greedy balancing by row count. Ordering within each island stays fixed. */
+/** Greedy balancing by total row updates. Ordering within each island stays fixed. */
 export function distribute(islands: Island[], count: number) {
   const jobs: Island[] = Array.from({ length: Math.min(count, islands.length) }, () => ({
     cost: 0,
+    extra: 0,
     iterations: islands[0]!.iterations,
     joints: [],
     points: [],
   }));
-  for (const item of [...islands].sort((a, b) => b.cost - a.cost)) {
+  const work = (item: Island) => item.cost * (item.iterations + item.extra);
+  for (const item of [...islands].sort((a, b) => work(b) - work(a))) {
     const job = jobs.reduce((a, b) => (a.cost <= b.cost ? a : b));
     for (const row of item.joints) job.joints.push(row);
     for (const p of item.points) job.points.push(p);
-    job.cost += item.cost;
+    job.cost += work(item);
   }
   return jobs;
 }
@@ -72,6 +27,7 @@ function layout(batch: SolverBatch) {
   for (const p of batch.points) {
     rows.push(p.normal, ...p.tangents);
     for (const r of p.resistance) rows.push(r.row);
+    if (p.rolling) rows.push(...p.rolling.rows);
   }
   const bodies = new Set<SolverBody>();
   for (const row of rows) {

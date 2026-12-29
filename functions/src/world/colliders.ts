@@ -30,15 +30,20 @@ import {
   SHAPES,
   type MaterialFieldName,
   type BodyHandle,
+  type ChainHandle,
   type ColliderDescriptor,
   type ContactEventThresholds,
   type ColliderHandle,
   type ColliderRecord,
+  type VoxelBlock,
   type ShapeDescriptor,
   type World,
 } from '@danielsimonjr/physjs-core';
-import { chainSettings, acceptChainContact } from '../collision/chain';
-import { colliderAabb, groupsMatch } from '../collision/broadphase';
+import { isHalfSpace } from '../collision/half-space';
+import { chainSettings } from '../collision/chain';
+import { acceptSurfaceContact } from '../collision/surface-contact';
+import { pairSkin, skinRoundoff } from '../collision/skin';
+import { contactAabb, groupsMatch } from '../collision/broadphase';
 import { createDynamicTree } from '../collision/dynamic-tree';
 import { proximity } from '../collision/narrowphase';
 import { colliderPose } from '../collision/pose';
@@ -61,6 +66,7 @@ const DESCRIPTOR_KEYS: ReadonlySet<string> = new Set([
   'surfaceVelocity',
   'combine',
   'sensor',
+  'contactSkin',
   'contactForceThreshold',
   'hitSpeedThreshold',
   'enabled',
@@ -108,7 +114,7 @@ export function setColliderEventThresholds(
   handle: ColliderHandle,
   settings: ContactEventThresholds
 ) {
-  const record = live(world, handle);
+  const record = editable(world, handle);
   requireRecord('event thresholds', settings);
   rejectUnknownKeys('event thresholds', settings, EVENT_KEYS);
   const { hitSpeedThreshold: _hit, contactForceThreshold: _force, ...rest } = record;
@@ -122,7 +128,7 @@ function flag(label: string, value: boolean): boolean {
   return value;
 }
 
-function groups(label: string, value: InteractionGroups): InteractionGroups {
+export function groups(label: string, value: InteractionGroups): InteractionGroups {
   requireRecord(label, value);
   rejectUnknownKeys(label, value, GROUP_KEYS);
   for (const mask of [value.membership, value.filter]) {
@@ -142,6 +148,16 @@ function materialRules(rules: MaterialRules): MaterialRules {
 
 function surfaceVelocity(world: World, velocity: NumericInput) {
   return readWorldVector(world, 'surfaceVelocity', velocity) as [number, number, number];
+}
+
+function readSkin(value: number) {
+  const skin = readValue('contactSkin', value, {
+    components: 1,
+    scalar: true,
+    rule: 'nonNegative',
+  })[0]!;
+  if (!Number.isFinite(2 * skin)) throw new RangeError('contactSkin pair sum would overflow');
+  return skin;
 }
 
 function buildRecord(
@@ -203,13 +219,21 @@ function buildRecord(
   const inertia: [number, number, number] =
     props.dims === 3 ? [tensor[0]!, tensor[4]!, tensor[8]!] : [Infinity, Infinity, tensor[8]!];
   const materials = Object.fromEntries(
-    MATERIAL_NAMES.map((name) => {
+    // Keep snapshots of worlds that never opted into radius scaling byte-compatible.
+    MATERIAL_NAMES.filter(
+      (name) =>
+        name !== 'rollingResistance' ||
+        descriptor.rollingResistance !== undefined ||
+        previous?.rollingResistance !== undefined
+    ).map((name) => {
       const { initial, rule } = MATERIAL_FIELDS[name];
       const value = descriptor[name] ?? previous?.[name] ?? initial;
       return [name, readValue(name, value, { components: 1, scalar: true, rule })[0]!];
     })
-  ) as Record<MaterialFieldName, number>;
-  const { sensor, enabled, collisionGroups, solverGroups, combine } = previous ?? descriptor;
+  ) as Pick<ColliderRecord, MaterialFieldName>;
+  const { sensor, enabled, collisionGroups, solverGroups, combine, contactSkin } =
+    previous ?? descriptor;
+  const skin = contactSkin === undefined ? 0 : readSkin(contactSkin);
   const velocity =
     descriptor.surfaceVelocity === undefined
       ? previous?.surfaceVelocity
@@ -229,6 +253,7 @@ function buildRecord(
     ...(rotation && { rotation }),
     ...((tensor[3] !== 0 || tensor[6] !== 0 || tensor[7] !== 0) &&
       props.dims === 3 && { crossInertia: [tensor[3]!, tensor[6]!, tensor[7]!] as const }),
+    ...(skin > 0 && { contactSkin: skin }),
     ...(sensor !== undefined && { sensor: flag('sensor', sensor) }),
     ...(enabled !== undefined && { enabled: flag('enabled', enabled) }),
     ...(contributesMass !== undefined && {
@@ -289,6 +314,7 @@ function aggregate(
       writeMassProperties(world, slot, BODY_FIELDS.mass.initial[0]!, BODY_FIELDS.inertia.initial);
     else writeMassProperties(world, slot, mass, inertia);
     refreshDerived(world, slot);
+    clearBodyImpulses(world, body);
   };
 }
 
@@ -357,6 +383,14 @@ export function principalCompound(
   };
 }
 
+function requireHalfSpaceOwner(world: World, body: BodyHandle, shape: ShapeDescriptor) {
+  if (
+    isHalfSpace(shape) &&
+    BODY_TYPES[world.bodies.typeIndex[requireSlot(world.bodies, body)]!]!.dynamic
+  )
+    throw new RangeError('a half-space requires a static or kinematic body');
+}
+
 /** Attach a set of shapes atomically. Its combined mass must keep the body's centre and principal axes. */
 export function addColliders(
   world: World,
@@ -365,9 +399,20 @@ export function addColliders(
 ): ColliderHandle[] {
   requireSlot(world.bodies, body);
   if (!Array.isArray(descriptors)) throw new TypeError('colliders must be an array');
-  const records = Array.from(descriptors, (d) => ({ body, ...buildRecord(world, d) }));
+  // A bare new support can reach the skin of a sleeping collider.
+  const checkSleepers = world.bodies.fields.asleep.includes(1);
+  const additions = new Map<ColliderHandle, ColliderRecord>();
+  const records = Array.from(descriptors, (d, i) => {
+    const record = { body, ...buildRecord(world, d) };
+    requireHalfSpaceOwner(world, body, record.shape);
+    if (checkSleepers && physical(record))
+      additions.set((world.colliders.next + i) as ColliderHandle, record);
+    return record;
+  });
+  const wake = additions.size ? editWakeList(world, additions, 'activate') : [];
   if (records.some((c) => c.contributesMass !== false))
     aggregate(world, body, records, new Set())();
+  for (const other of wake) wakeBody(world, other);
   if (records.some((c) => c.enabled !== false && !c.sensor)) wakeBody(world, body);
   return records.map((c) => {
     const handle = world.colliders.next++ as ColliderHandle;
@@ -389,6 +434,12 @@ function live(world: World, handle: ColliderHandle): ColliderRecord {
   const record = world.colliders.byHandle.get(handle);
   if (!record) throw new RangeError(`collider handle ${handle} is not live in this world`);
   return record;
+}
+
+function editable(world: World, handle: ColliderHandle) {
+  const c = live(world, handle);
+  if (c.voxel) throw new RangeError('edit the parent voxel grid instead of its packed collider');
+  return c;
 }
 
 /** Wake the existing support pair before disabling or removing a collision. */
@@ -413,11 +464,14 @@ export function removeColliders(world: World, handles: readonly ColliderHandle[]
   const removed = new Set(handles);
   const bodies = new Set<BodyHandle>();
   for (const h of removed) {
-    const c = live(world, h);
+    const c = editable(world, h);
+    if (c.parentChain !== undefined)
+      throw new RangeError('remove the parent chain instead of its segment');
     if (c.contributesMass !== false) bodies.add(c.body);
   }
   const updates = Array.from(bodies, (body) => aggregate(world, body, [], removed));
   for (const update of updates) update();
+  if (removed.size) invalidateGeometry(world, (h) => removed.has(h));
   for (const h of removed) {
     wakeDependents(world, h, live(world, h));
     world.colliders.byHandle.delete(h);
@@ -430,11 +484,60 @@ export function removeCollider(world: World, handle: ColliderHandle): void {
 }
 
 function replace(world: World, handle: ColliderHandle, patch: Partial<ColliderRecord>): void {
-  const record = live(world, handle);
+  const record = editable(world, handle);
   const next = { ...record, ...patch };
+  const wake =
+    physical(next) && !physical(record)
+      ? editWakeList(world, new Map([[handle, next]]), 'activate')
+      : [];
   wakeDependents(world, handle, record);
   world.colliders.byHandle.set(handle, next);
-  if (next.enabled !== false && !next.sensor) wakeBody(world, next.body);
+  for (const other of wake) wakeBody(world, other);
+  if (physical(next)) wakeBody(world, next.body);
+  // A pair disabled and restored between solves must start cold. Retain
+  // the touching pairs used to emit transitions at the next step.
+  if (
+    (next.enabled ?? true) !== (record.enabled ?? true) ||
+    !!next.sensor !== !!record.sensor ||
+    next.collisionGroups !== record.collisionGroups ||
+    next.solverGroups !== record.solverGroups
+  )
+    clearContactImpulses(world, (h) => h === handle);
+  // Sensor pairs ignore both skins. Unpadded contacts remain reusable.
+  const cache = world.solver.manifolds;
+  if (cache && !!next.sensor !== !!record.sensor) {
+    for (const [key, { manifold: m }] of cache) {
+      if (m.colliderA !== handle && m.colliderB !== handle) continue;
+      const other = world.colliders.byHandle.get(
+        m.colliderA === handle ? m.colliderB : m.colliderA
+      );
+      if (other && pairSkin(record, other) !== pairSkin(next, other)) cache.delete(key);
+    }
+  }
+}
+
+/** Read the physical stand-off in metres. A sensor retains its setting for later use. */
+export function getColliderContactSkin(world: World, handle: ColliderHandle): number {
+  return live(world, handle).contactSkin ?? 0;
+}
+
+/** Set the physical stand-off in metres without changing geometry or mass.
+ * Wake existing and newly supported bodies and retire only this collider's caches. */
+export function setColliderContactSkin(
+  world: World,
+  handle: ColliderHandle,
+  distance: number
+): void {
+  const record = editable(world, handle);
+  const skin = readSkin(distance);
+  if (skin === (record.contactSkin ?? 0)) return;
+  const next = { ...record };
+  if (skin === 0) delete next.contactSkin;
+  else next.contactSkin = skin;
+  const wake = editWakeList(world, new Map([[handle, next]]));
+  world.colliders.byHandle.set(handle, next);
+  for (const body of wake) wakeBody(world, body);
+  invalidateGeometry(world, (h) => h === handle);
 }
 
 /** Temporarily exclude a collider from contacts and queries, retaining its mass. */
@@ -472,6 +575,27 @@ export function getCollider(world: World, handle: ColliderHandle): ColliderRecor
 
 /** Removes every collider attached to `body` (used by `removeBody`). */
 export function removeBodyColliders(world: World, body: BodyHandle): void {
+  invalidateGeometry(world, (h) => world.colliders.byHandle.get(h)?.body === body);
+  const grids = world.colliders.voxels?.byHandle;
+  if (grids) {
+    const removed = new Set<ColliderHandle>();
+    for (const [id, grid] of grids) {
+      if (grid.body !== body) continue;
+      for (const h of grid.handles) removed.add(h);
+      grids.delete(id);
+    }
+    if (removed.size) invalidateGeometry(world, (h) => removed.has(h));
+  }
+  const chains = world.colliders.chains?.byHandle;
+  if (chains) {
+    const removed = new Set<ColliderHandle>();
+    for (const [handle, chain] of chains) {
+      if (chain.body !== body) continue;
+      for (const segment of chain.handles) removed.add(segment);
+      chains.delete(handle);
+    }
+    if (removed.size) invalidateGeometry(world, (h) => removed.has(h));
+  }
   for (const [handle, collider] of world.colliders.byHandle) {
     if (collider.body === body) {
       wakeDependents(world, handle, collider);
@@ -490,6 +614,8 @@ export function requireWorldShape(world: World, shape: ShapeDescriptor): void {
 
 /** Rebuild the mass properties of a newly dynamic body. */
 export function recomputeMass(world: World, body: BodyHandle): void {
+  for (const c of world.colliders.byHandle.values())
+    if (c.body === body) requireHalfSpaceOwner(world, body, c.shape);
   aggregate(world, body, [], new Set())();
 }
 
@@ -509,21 +635,27 @@ export function setColliderMaterial(
   handle: ColliderHandle,
   material: Partial<Record<MaterialFieldName, number>>
 ): void {
+  replace(world, handle, readMaterial(material));
+}
+
+/** Copy only validated coefficients for collider and chain material patches. */
+export function readMaterial(material: Partial<Record<MaterialFieldName, number>>) {
+  const patch: Partial<Record<MaterialFieldName, number>> = {};
   requireRecord('material', material);
   rejectUnknownKeys('material', material, new Set(MATERIAL_NAMES));
   for (const key of MATERIAL_NAMES)
     if (key in material)
-      readValue(key, material[key], {
+      patch[key] = readValue(key, material[key], {
         components: 1,
         scalar: true,
         rule: MATERIAL_FIELDS[key].rule,
-      });
-  replace(world, handle, material);
+      })[0]!;
+  return patch;
 }
 
 /** Recompute mass properties and reject edits that unbalance a compound. */
 export function setDensity(world: World, handle: ColliderHandle, density: number): void {
-  const old = live(world, handle);
+  const old = editable(world, handle);
   readValue('density', density, { components: 1, scalar: true, rule: 'positive' });
   const ratio = density / old.density;
   const scaled = (values: readonly number[]) =>
@@ -609,6 +741,7 @@ function editedRecord(
       next.inertia.slice(world.dims === 2 ? 2 : 0).some((x) => !(x > 0) || !Number.isFinite(1 / x)))
   )
     throw new RangeError('collider mass properties out of range');
+  requireHalfSpaceOwner(world, previous.body, next.shape);
   return { body: previous.body, ...next };
 }
 
@@ -616,11 +749,20 @@ const physical = (record: ColliderRecord) => record.enabled !== false && !record
 
 /** A stationary shape can grow into a sleeper without either body moving.
  * Stage the wake list against the complete new geometry before committing. */
-function editWakeList(world: World, edits: ReadonlyMap<ColliderHandle, ColliderRecord>) {
+function editWakeList(
+  world: World,
+  edits: ReadonlyMap<ColliderHandle, ColliderRecord>,
+  mode: 'edit' | 'activate' | 'resume' = 'edit'
+) {
+  const ignored = (c: ColliderRecord) => mode !== 'resume' && world.bodies.disabled?.has(c.body);
   const wake = new Set<BodyHandle>();
   const { byHandle } = world.colliders;
   const after = (h: ColliderHandle) => edits.get(h) ?? byHandle.get(h)!;
-  for (const [h, c] of edits) if (physical(c) || physical(byHandle.get(h)!)) wake.add(c.body);
+  for (const [h, c] of edits) {
+    if (ignored(c)) continue;
+    const previous = byHandle.get(h);
+    if (physical(c) || (previous && physical(previous))) wake.add(c.body);
+  }
   if (!wake.size) return wake;
   for (const [key, pair] of world.solver.touching) {
     if (key.startsWith('sensor:')) continue;
@@ -633,6 +775,8 @@ function editWakeList(world: World, edits: ReadonlyMap<ColliderHandle, ColliderR
       const prior = byHandle.get(h)!;
       if (
         dependent &&
+        !ignored(prior) &&
+        !world.bodies.disabled?.has(dependent.body) &&
         physical(dependent) &&
         physical(prior) &&
         groupsMatch(prior.solverGroups, dependent.solverGroups)
@@ -641,37 +785,54 @@ function editWakeList(world: World, edits: ReadonlyMap<ColliderHandle, ColliderR
     }
   }
   if (!world.bodies.fields.asleep.includes(1)) return wake;
+  // When installing bare finite solids, avoid indexing ordinary sleeping
+  // shapes. Only an existing skin can cause an early wake in that case.
+  const onlySkinned =
+    mode === 'activate' &&
+    [...edits.values()].every((c) => !c.contactSkin && !isHalfSpace(c.shape));
   const sleepers = createDynamicTree<ColliderHandle>();
   for (const h of byHandle.keys()) {
     const c = after(h);
     if (
+      world.bodies.disabled?.has(c.body) ||
+      (onlySkinned && !c.contactSkin) ||
       !physical(c) ||
       wake.has(c.body) ||
       !world.bodies.fields.asleep[requireSlot(world.bodies, c.body)]
     )
       continue;
-    sleepers.upsert(h, colliderAabb(world, c), c.collisionGroups?.membership);
+    sleepers.upsert(h, contactAabb(world, c), c.collisionGroups?.membership);
   }
   if (!sleepers.size) return wake;
   for (const c of edits.values()) {
-    if (!physical(c)) continue;
-    const box = colliderAabb(world, c);
+    if (ignored(c) || !physical(c)) continue;
+    const box = contactAabb(world, c);
     const a = shapeProxy(c.shape, colliderPose(world, c));
-    for (const h of sleepers.query(box, c.collisionGroups?.filter)) {
+    const candidates = isHalfSpace(c.shape)
+      ? byHandle.keys()
+      : sleepers.query(box, c.collisionGroups?.filter);
+    for (const h of candidates) {
       const other = after(h);
       if (
+        world.bodies.disabled?.has(other.body) ||
+        !physical(other) ||
+        !world.bodies.fields.asleep[requireSlot(world.bodies, other.body)] ||
         wake.has(other.body) ||
         !groupsMatch(c.collisionGroups, other.collisionGroups) ||
         !groupsMatch(c.solverGroups, other.solverGroups) ||
         jointExcludes(world, c.body, other.body)
       )
         continue;
+      const skin = pairSkin(c, other);
+      // Ordinary unpadded finite insertions defer wake propagation to the
+      // velocity phase. Retain that order unless a skin or plane is involved.
+      if (mode === 'activate' && !skin && !isHalfSpace(c.shape)) continue;
       const b = shapeProxy(other.shape, colliderPose(world, other));
       const near = proximity(a, b);
       if (
-        near.separation <= 0 &&
-        acceptChainContact(c, a, near, true) &&
-        acceptChainContact(other, b, near, false)
+        near.separation <= skin + skinRoundoff(skin) &&
+        acceptSurfaceContact(c, a, near, true) &&
+        acceptSurfaceContact(other, b, near, false)
       )
         wake.add(other.body);
     }
@@ -690,7 +851,9 @@ export function setColliderShapes(world: World, edits: readonly ColliderShapeEdi
     const edit: ColliderShapeEdit = edits[index]!;
     requireRecord('collider edit', edit);
     rejectUnknownKeys('collider edit', edit, EDIT_KEYS);
-    const previous = live(world, edit.handle);
+    const previous = editable(world, edit.handle);
+    if (previous.parentChain !== undefined)
+      throw new RangeError('edit the parent chain instead of its segment');
     if (replacements.has(edit.handle)) throw new RangeError('duplicate collider edit');
     const next = editedRecord(world, edit, previous);
     const slot = requireSlot(world.bodies, previous.body);
@@ -715,6 +878,15 @@ export function setColliderShapes(world: World, edits: readonly ColliderShapeEdi
     const body = world.colliders.byHandle.get(h)?.body;
     return replacements.has(h) || (body !== undefined && massBodies.has(body));
   };
+  invalidateGeometry(world, stale, (h) => replacements.has(h));
+}
+
+/** Retire old inverse-mass responses after changing a body's mobility. */
+export function clearBodyImpulses(world: World, body: BodyHandle) {
+  clearContactImpulses(world, (h) => world.colliders.byHandle.get(h)?.body === body);
+}
+
+export function clearContactImpulses(world: World, stale: (h: ColliderHandle) => boolean) {
   for (const key of world.solver.cache.keys()) {
     const split = key.indexOf(':');
     if (
@@ -723,11 +895,24 @@ export function setColliderShapes(world: World, edits: readonly ColliderShapeEdi
     )
       world.solver.cache.delete(key);
   }
+}
+
+/** Preserve pair history for end events but discard solver and geometric caches.
+ * Re-evaluate supports even when a paused body moved into a sleeping island. */
+export function refreshBodyCollisions(world: World, body: BodyHandle) {
+  const edits = new Map<ColliderHandle, ColliderRecord>();
+  for (const [h, c] of world.colliders.byHandle) if (c.body === body) edits.set(h, c);
+  const wake = editWakeList(world, edits, world.bodies.disabled?.has(body) ? 'resume' : 'edit');
+  for (const h of wake) if (!world.bodies.disabled?.has(h)) wakeBody(world, h);
+  invalidateGeometry(world, (h) => edits.has(h));
+}
+
+function invalidateGeometry(world: World, stale: (h: ColliderHandle) => boolean, geometry = stale) {
+  clearContactImpulses(world, stale);
   const cached = world.solver.manifolds;
   if (cached)
     for (const [key, { manifold }] of cached)
-      if (replacements.has(manifold.colliderA) || replacements.has(manifold.colliderB))
-        cached.delete(key);
+      if (geometry(manifold.colliderA) || geometry(manifold.colliderB)) cached.delete(key);
 }
 
 /** Replace just the shape of a live collider, preserving its local pose. */
@@ -737,4 +922,119 @@ export function setColliderShape(
   shape: ShapeDescriptor
 ): void {
   setColliderShapes(world, [{ handle, shape }]);
+}
+
+// A distant splice need not disturb a sleeping body or its contact cache.
+// Reused segment handles keep all settings except geometry and ghost angles.
+function sameSegment(old: ColliderRecord, next: Omit<ColliderRecord, 'body'>) {
+  const a = old.shape,
+    b = next.shape;
+  return (
+    a.type === 'segment2d' &&
+    b.type === 'segment2d' &&
+    old.previousTurn === next.previousTurn &&
+    old.nextTurn === next.nextTurn &&
+    old.offset?.every((v, k) => v === next.offset?.[k]) &&
+    a.vertices.every((p, i) => p[0] === b.vertices[i]![0] && p[1] === b.vertices[i]![1])
+  );
+}
+
+/** Stage an owned chain as a single surface edit, including inserted and deleted
+ * segments. All geometric checks and queries finish before counters advance. */
+export function commitChainSegments(
+  world: World,
+  body: BodyHandle,
+  owner: ChainHandle,
+  old: readonly ColliderHandle[],
+  parts: readonly ColliderDescriptor[],
+  keep: readonly (ColliderHandle | undefined)[]
+): ColliderHandle[] {
+  requireSlot(world.bodies, body);
+  const { byHandle } = world.colliders;
+  const removed = new Set(old);
+  for (const h of removed) {
+    const c = live(world, h);
+    if (c.parentChain !== owner || c.body !== body || c.shape.type !== 'segment2d')
+      throw new RangeError('invalid chain segment ownership');
+  }
+  let next = world.colliders.next;
+  let source = old[0] === undefined ? undefined : byHandle.get(old[0]);
+  const records = new Map<ColliderHandle, ColliderRecord>();
+  const handles = parts.map((part, i) => {
+    const prior = keep[i];
+    if (prior !== undefined) {
+      if (!removed.delete(prior)) throw new RangeError('invalid chain segment order');
+      source = byHandle.get(prior);
+    }
+    const h = prior ?? (next++ as ColliderHandle);
+    const record = buildRecord(world, source ? { ...part, density: source.density } : part, source);
+    if (prior === undefined || !sameSegment(source!, record))
+      records.set(h, { ...record, body, parentChain: owner });
+    return h;
+  });
+  const wake = editWakeList(world, records);
+  for (const h of removed) {
+    wakeDependents(world, h, byHandle.get(h)!);
+    byHandle.delete(h);
+  }
+  world.colliders.next = next;
+  for (const [h, record] of records) byHandle.set(h, record);
+  for (const h of wake) wakeBody(world, h);
+  if (old.length && (removed.size || records.size))
+    invalidateGeometry(world, (h) => removed.has(h) || records.has(h));
+  return handles;
+}
+
+/** Check an empty grid's template before it can become live. */
+export function validateVoxelTemplate(world: World, part: ColliderDescriptor) {
+  buildRecord(world, part);
+}
+
+/** Atomically replace packed voxel boxes and all affected adjacency patches.
+ * Handles are reserved by the caller without advancing the world's counter. */
+export function commitVoxelBoxes(
+  world: World,
+  body: BodyHandle,
+  next: number,
+  removed: ReadonlySet<ColliderHandle>,
+  parts: ReadonlyMap<ColliderHandle, { descriptor: ColliderDescriptor; voxel: VoxelBlock }>
+) {
+  const { byHandle } = world.colliders;
+  const records = new Map<ColliderHandle, ColliderRecord>();
+  const stale = new Set(removed);
+  let massChanged = false;
+  for (const h of removed) {
+    if (live(world, h).contributesMass !== false) massChanged = true;
+  }
+  for (const [h, { descriptor, voxel }] of parts) {
+    const old = byHandle.get(h);
+    const fresh = { ...buildRecord(world, descriptor), body, voxel };
+    records.set(h, fresh);
+    stale.add(h);
+    if ((old && old.contributesMass !== false) || fresh.contributesMass !== false) {
+      if (
+        old?.mass !== fresh.mass ||
+        old?.contributesMass !== fresh.contributesMass ||
+        old?.voxel?.max.some((x, k) => x !== voxel.max[k])
+      )
+        massChanged = true;
+    }
+  }
+  const mass = massChanged ? aggregate(world, body, [...records.values()], stale) : undefined;
+  const wake = editWakeList(world, records);
+  mass?.();
+  for (const h of removed) {
+    wakeDependents(world, h, live(world, h));
+    byHandle.delete(h);
+  }
+  for (const [h, record] of records) byHandle.set(h, record);
+  world.colliders.next = next;
+  for (const who of wake) wakeBody(world, who);
+  const invalidateBody =
+    massChanged && BODY_TYPES[world.bodies.typeIndex[requireSlot(world.bodies, body)]!]!.dynamic;
+  invalidateGeometry(
+    world,
+    (h) => stale.has(h) || (invalidateBody && byHandle.get(h)?.body === body),
+    (h) => stale.has(h)
+  );
 }

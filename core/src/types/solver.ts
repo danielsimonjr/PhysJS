@@ -14,6 +14,12 @@ export interface CachedImpulse {
   readonly localB?: readonly number[];
   /** Previous world contact normal, used to transport tangential impulses. */
   readonly direction?: readonly number[];
+  /** Participating reduced-coordinate endpoints and step length, absent on rigid pairs. */
+  readonly articulation?: {
+    readonly linkA: string | undefined;
+    readonly linkB: string | undefined;
+    readonly dt: number;
+  };
   /** Accumulated normal impulse, N s. */
   readonly normal: number;
   /** Accumulated impulses along the two tangents, N s. */
@@ -40,6 +46,26 @@ export interface CachedManifold {
   readonly margin: number;
 }
 
+/** Contact response and constraint solver work requested by a dynamic body. */
+export interface BodySolverOptions {
+  /** Higher groups impose one-way contact on lower groups. Integer in [-127, 127]. */
+  readonly dominanceGroup?: number;
+  /** Velocity of this body seen by lower groups. Defaults to the current point velocity. */
+  readonly dominanceMotion?: 'moving' | 'stationary';
+  /** Additional projected Gauss-Seidel sweeps. The highest request in a connected island wins. */
+  readonly additionalPgsIterations?: number;
+  /** Include this body in selective time-of-impact sweeps. Default false. */
+  readonly ccdEnabled?: boolean;
+  /** Speculative contact range in metres, in addition to the usual skin. Default zero. */
+  readonly softCcdPrediction?: number;
+  /** Allow automatic sleep whenever the world also permits it. */
+  readonly canSleep?: boolean;
+  /** Per-body rest thresholds in m/s, rad/s and seconds. Default to the world values. */
+  readonly sleepLinearSpeed?: number;
+  readonly sleepAngularSpeed?: number;
+  readonly sleepTime?: number;
+}
+
 /** What the solver carries from one step to the next. */
 export interface SolverState {
   /** Resolved per-world settings. Absent in earlier snapshots. */
@@ -58,6 +84,8 @@ export interface SolverState {
     readonly warmStart: boolean;
     readonly sleeping: boolean;
   };
+  /** Non-default settings keyed by complete generation-tagged handles. */
+  bodyOptions?: Map<BodyHandle, Required<BodySolverOptions>>;
   /** Body handles that always request fresh contact geometry. */
   freshContacts?: Map<BodyHandle, true>;
   /** Previous narrowphase results, present only when recycling contacts. */

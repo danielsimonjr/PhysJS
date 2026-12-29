@@ -7,13 +7,19 @@ import type {
   RayHit,
 } from '@danielsimonjr/physjs-core';
 import { readWorldVector } from '../world/planar';
-import { shapeCast, raycast, type CastOptions, type ShapeHit } from '../collision/queries';
+import {
+  shapeCast,
+  raycast,
+  type CastOptions,
+  type ShapeHit,
+  type ShapeCastHit,
+} from '../collision/queries';
 import { add, dot, sub, scale, unit, length, cross } from '../collision/vector';
 import { applyImpulse, velocityAtPoint } from './actions';
-import { PendingLoads } from './pending-loads';
+import { PendingLoads, requireEnabledChassis } from './pending-loads';
 import { bodyPose, directionToWorld, pointToWorld } from '../collision/pose';
 import { getBodyType } from '../world/bodies';
-import { requireSlot } from '../world/handles';
+import { requireSlot, activeCollider } from '../world/handles';
 import { worldInverseInertia } from './sample';
 
 export interface CharacterAutostep {
@@ -29,6 +35,12 @@ export interface CharacterOptions extends Omit<CastOptions, 'pivot' | 'angularDi
   readonly maxSlides?: number;
   /** Steepest walkable slope from horizontal, radians. */
   readonly maxSlope?: number;
+  /** Minimum slope in radians where a downward input induces sliding. Default zero. */
+  readonly minSlideSlope?: number;
+  /** Separate the next slide from the surface by this many metres. Defaults to zero. */
+  readonly normalNudge?: number;
+  /** Continue sliding after contact. False stops at the first blocking hit. */
+  readonly slide?: boolean;
   /** Maximum downward search distance after moving. */
   readonly snapToGround?: number;
   readonly up?: NumericInput;
@@ -41,6 +53,19 @@ export interface CharacterMove {
   readonly hits: ShapeHit[];
 }
 
+export interface CharacterHit extends ShapeCastHit {
+  /** Displacement of this segment up to impact. */
+  readonly applied: number[];
+  /** Displacement left on this segment, before projection. */
+  readonly remaining: number[];
+}
+
+export interface CharacterProposal extends CharacterMove {
+  /** An upward-facing surface supports the character, even if too steep to climb. */
+  readonly supported: boolean;
+  readonly hits: CharacterHit[];
+}
+
 /** Sweep and slide a convex character. Returns a proposal without mutating the world. */
 export function moveCharacter(
   world: World,
@@ -48,7 +73,7 @@ export function moveCharacter(
   position: NumericInput,
   displacement: NumericInput,
   options: CharacterOptions = {}
-): CharacterMove {
+): CharacterProposal {
   const start = readWorldVector(world, 'position', position);
   let delta = readWorldVector(world, 'displacement', displacement);
   const up = options.up ? unit(readWorldVector(world, 'up', options.up)) : [0, 1, 0];
@@ -62,6 +87,8 @@ export function moveCharacter(
     throw new RangeError('invalid autostep options');
   const limit = options.maxSlides ?? 5,
     slope = options.maxSlope ?? Math.PI / 4,
+    slideSlope = options.minSlideSlope ?? 0,
+    nudge = options.normalNudge ?? 0,
     snap = options.snapToGround ?? 0;
   if (
     !up ||
@@ -69,14 +96,25 @@ export function moveCharacter(
     limit < 1 ||
     limit > 64 ||
     !(snap >= 0 && Number.isFinite(snap)) ||
-    !(slope >= 0 && slope <= Math.PI / 2)
+    !(Number.isFinite(nudge) && nudge >= 0) ||
+    !(Number.isFinite(slideSlope) && slideSlope >= 0 && slideSlope <= Math.PI / 2) ||
+    (options.slide !== undefined && typeof options.slide !== 'boolean') ||
+    !(Number.isFinite(slope) && slope >= 0 && slope <= Math.PI / 2)
   )
     throw new RangeError('invalid character options');
   const cast = { excludeSensors: true, ...options, skin: options.skin ?? 0.001, slide: true };
   const trim = (v: number[]) => v.slice(0, world.dims);
-  const hits: ShapeHit[] = [];
+  const hits: CharacterHit[] = [];
+  function record(hit: ShapeCastHit, travel: number[]) {
+    const applied = scale(travel, hit.fraction);
+    const remaining = scale(travel, 1 - hit.fraction);
+    hits.push({ ...hit, applied: trim(applied), remaining: trim(remaining) });
+    return { applied, remaining };
+  }
   let p = start,
-    grounded = false;
+    grounded = false,
+    supported = false;
+  let supportProbe = 1e-7;
   const jumping = dot(delta, up) > 0;
   const walkable = Math.cos(slope);
   const probe = (origin: number[], direction: number[]) =>
@@ -143,11 +181,12 @@ export function moveCharacter(
       p = add(p, delta);
       break;
     }
-    hits.push(hit);
-    p = add(p, scale(delta, hit.fraction));
+    const { applied, remaining: rest } = record(hit, delta);
+    p = add(p, applied);
     const alignment = dot(up, hit.normal);
     if (alignment >= walkable) grounded = true;
-    const rest = scale(delta, 1 - hit.fraction);
+    if (alignment > COLLISION_DEFAULTS.tolerance) supported = true;
+    if (options.slide === false) break;
     if (stairs && alignment >= -1e-6 && alignment < 1 - COLLISION_DEFAULTS.tolerance) {
       const stepUp = climb(hit, rest, up);
       if (stepUp) {
@@ -162,18 +201,42 @@ export function moveCharacter(
       const horizontal = unit(sub(hit.normal, scale(up, alignment)));
       if (horizontal) delta = sub(rest, scale(horizontal, Math.min(0, dot(rest, horizontal))));
     }
+    // Suppress only downhill drift caused by pushing into a gentle slope.
+    // A requested downhill step and the independent cross-slope component survive.
+    if (slideSlope > 0 && alignment > Math.cos(slideSlope) && dot(delta, up) < 0) {
+      const downhill = unit(sub(scale(hit.normal, alignment), up), 1e-9);
+      const horizontal = sub(hit.normal, scale(up, alignment));
+      if (downhill && dot(rest, horizontal) <= 0)
+        delta = sub(delta, scale(downhill, dot(delta, downhill)));
+    }
+    // Sweep the nudge with the next segment to respect nearby obstacles.
+    if (nudge) {
+      delta = add(delta, scale(hit.normal, nudge));
+      if (alignment > COLLISION_DEFAULTS.tolerance)
+        supportProbe = Math.max(supportProbe, nudge / alignment + COLLISION_DEFAULTS.tolerance);
+    }
     if (length(delta) < 1e-9) break;
   }
   if (!jumping) {
-    const down = scale(up, -Math.max(snap, 1e-7));
-    const hit = probe(p, down);
+    // Account for an outward nudge without increasing the requested snap.
+    const down = scale(up, -Math.max(snap, supportProbe));
+    const support = probe(p, down);
+    // Only the face that supplied the nudge can use its extra separation.
+    const hit =
+      support &&
+      (support.distance <= Math.max(1e-7, snap) ||
+        (hits.some((h) => h.collider === support.collider) &&
+          support.distance * dot(up, support.normal) <= nudge + COLLISION_DEFAULTS.tolerance))
+        ? support
+        : undefined;
+    supported = !!hit && dot(up, hit.normal) > COLLISION_DEFAULTS.tolerance;
     grounded = !!hit && dot(up, hit.normal) >= walkable;
     if (hit && grounded && snap > 0 && hit.distance <= snap) {
       p = add(p, scale(down, hit.fraction));
-      hits.push(hit);
+      record(hit, down);
     }
   }
-  return { position: trim(p), translation: trim(sub(p, start)), grounded, hits };
+  return { position: trim(p), translation: trim(sub(p, start)), grounded, supported, hits };
 }
 
 /**
@@ -195,7 +258,7 @@ export function solveCharacterCollisionImpulses(
       !c ||
       c.body !== hit.body ||
       c.sensor ||
-      c.enabled === false ||
+      !activeCollider(world, c) ||
       getBodyType(world, c.body) !== 'dynamic'
     )
       continue;
@@ -315,6 +378,7 @@ export function applyRayWheel(
   chassis: BodyHandle,
   wheel: RayWheel
 ): WheelContact | undefined {
+  requireEnabledChassis(world, chassis);
   const contact = previewRayWheel(world, chassis, wheel);
   if (!contact) return;
   const loads = new PendingLoads(world);

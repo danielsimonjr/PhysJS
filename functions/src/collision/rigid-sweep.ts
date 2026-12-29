@@ -18,6 +18,7 @@ import {
 import { poseAabb } from './broadphase';
 import { makePose, type Pose } from './pose';
 import { shapeProxy, type Proxy } from './proxy';
+import { isHalfSpace, halfSpaceBounds } from './half-space';
 import { kernelOf } from './shape-kernels';
 import { proximity } from './narrowphase';
 import { add, cross, dot, length, neg, scale, sub, type Vec } from './vector';
@@ -33,9 +34,11 @@ export function rigidMotion(
   const offset = sub(pose.position, pivot);
   const half = kernelOf(shape).halfExtents(shape);
   // A point core's radius is invariant, even when its centre orbits the pivot.
+  const plane = isHalfSpace(shape);
   const radius =
-    length(offset) + (shape.type === 'circle' || shape.type === 'sphere' ? 0 : length(half));
-  const angle = radius ? length(spin) : 0;
+    length(offset) +
+    (plane || shape.type === 'circle' || shape.type === 'sphere' ? 0 : length(half));
+  const angle = radius || plane ? length(spin) : 0;
   if (!Number.isFinite(angle * radius)) throw new RangeError('angular sweep overflow');
   return { shape, pose, move, spin, pivot, offset, half, radius, angle };
 }
@@ -43,7 +46,9 @@ type Motion = ReturnType<typeof rigidMotion>;
 
 /** No core point moves farther under rotation than its arc length or the diameter. */
 export function motionBounds(m: Motion, margin = 0): Aabb {
-  const box = poseAabb(m.pose, m.half, margin + m.radius * Math.min(m.angle, 2));
+  const box = isHalfSpace(m.shape)
+    ? halfSpaceBounds(m.shape, m.pose, margin, m.angle !== 0)
+    : poseAabb(m.pose, m.half, margin + m.radius * Math.min(m.angle, 2));
   return {
     min: box.min.map((x, i) => x + Math.min(0, m.move[i]!)) as [number, number, number],
     max: box.max.map((x, i) => x + Math.max(0, m.move[i]!)) as [number, number, number],
@@ -88,7 +93,7 @@ export function castMotion(
   return { motion, box, skin };
 }
 
-function sample(m: Motion, t: number) {
+export function sample(m: Motion, t: number) {
   const center = add(m.pivot, scale(m.move, t));
   if (!t || !m.angle)
     return { center, proxy: shapeProxy(m.shape, { ...m.pose, position: add(center, m.offset) }) };
@@ -139,6 +144,33 @@ function orbitBound(
   return { distance: length(r), advance: (dt: number) => dt * (dt * curvature - derivative) };
 }
 
+/** A rotating half-space has no finite support radius. In the plane's frame
+ * the gap depends on the distance between pivots, the finite body's radius
+ * and their relative rotation. The plane's own local offset is constant.
+ * Taylor-bound n(t)·(r+t v) and support in direction -R(t)^T n(t). */
+function rotatingPlaneBound(
+  plane: Motion,
+  solid: Motion,
+  P: ReturnType<typeof sample>,
+  S: ReturnType<typeof sample>
+) {
+  const n = P.proxy.halfSpace!;
+  const r = sub(S.center, P.center),
+    v = sub(solid.move, plane.move);
+  const rate = cross(plane.spin, n);
+  const derivative = dot(rate, r) + dot(n, v);
+  const speed = length(v);
+  const curvature =
+    length(rate) * (plane.angle * (length(r) + speed) + 2 * speed) +
+    (plane.angle + solid.angle) ** 2 * solid.radius;
+  const d = neg(n);
+  const turn = sub(cross(solid.spin, n), rate);
+  const height = (axis: Vec) => dot(sub(S.proxy.support(axis), S.center), axis);
+  const initial = height(d);
+  return (dt: number) =>
+    height(add(d, scale(turn, dt))) - initial - dt * derivative + 0.5 * curvature * dt * dt;
+}
+
 /** Conservative advancement for two convex bodies with independent finite rotations. */
 export function rigidSweep(a: Motion, b: Motion, skin = 0, limit = 1, slide = false) {
   const v = sub(a.move, b.move);
@@ -159,10 +191,15 @@ export function rigidSweep(a: Motion, b: Motion, skin = 0, limit = 1, slide = fa
       departing = slide && !fraction && closing <= tolerance;
       if (!departing) return { fraction, near, proxyA: A.proxy, proxyB: B.proxy, closing };
     }
-    const boundA = angularBound(a, A.proxy, A.center, n);
-    const boundB = angularBound(b, B.proxy, B.center, neg(n));
     const orbital = orbitBound(a, b, A, B, v);
-    const advance = orbital?.advance ?? ((dt: number) => speed * dt + boundA(dt) + boundB(dt));
+    let advance: (dt: number) => number;
+    if (A.proxy.halfSpace && a.angle) advance = rotatingPlaneBound(a, b, A, B);
+    else if (B.proxy.halfSpace && b.angle) advance = rotatingPlaneBound(b, a, B, A);
+    else {
+      const boundA = angularBound(a, A.proxy, A.center, n);
+      const boundB = angularBound(b, B.proxy, B.center, neg(n));
+      advance = orbital?.advance ?? ((dt: number) => speed * dt + boundA(dt) + boundB(dt));
+    }
     const factor = orbital ? orbital.distance + A.proxy.radius + B.proxy.radius + skin : 1;
     const target = Math.max(0, gap) * factor;
     // This bound is convex and zero at dt=0, so its sublevel set is an interval.

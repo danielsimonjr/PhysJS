@@ -1,0 +1,56 @@
+import type { SolverBatch, Row, SolverBody } from './solver';
+
+export interface Island extends SolverBatch {
+  extra: number;
+  cost: number;
+}
+
+/** Each dynamic body belongs to exactly one island of constraint rows.
+ * Sharing a static floor or a prescribed platform does not couple two islands. */
+export function partition(batch: SolverBatch) {
+  const parent = new Map<SolverBody, SolverBody>();
+  function root(body: SolverBody) {
+    let result = body;
+    while (parent.has(result)) result = parent.get(result)!;
+    while (body !== result) {
+      const next = parent.get(body)!;
+      parent.set(body, result);
+      body = next;
+    }
+    return result;
+  }
+  function connect(row: Row) {
+    const a = row.a.source ?? row.a;
+    const b = row.b.source ?? row.b;
+    if (!a.inverseMass || !b.inverseMass) return;
+    const x = root(a),
+      y = root(b);
+    if (x !== y) parent.set(y, x);
+  }
+  for (const row of batch.joints) connect(row);
+  for (const p of batch.points) connect(p.normal);
+  const islands = new Map<SolverBody, Island>();
+  function group(row: Row) {
+    const a = row.a.source ?? row.a;
+    const b = row.b.source ?? row.b;
+    const key = root(a.inverseMass ? a : b);
+    let item = islands.get(key);
+    if (!item) {
+      item = { joints: [], points: [], iterations: batch.iterations, cost: 0, extra: 0 };
+      islands.set(key, item);
+    }
+    item.extra = Math.max(item.extra, a.extra ?? 0, b.extra ?? 0);
+    return item;
+  }
+  for (const row of batch.joints) {
+    const item = group(row);
+    item.joints.push(row);
+    item.cost++;
+  }
+  for (const point of batch.points) {
+    const item = group(point.normal);
+    item.points.push(point);
+    item.cost += 3 + point.resistance.length + (point.rolling?.rows.length ?? 0);
+  }
+  return [...islands.values()];
+}

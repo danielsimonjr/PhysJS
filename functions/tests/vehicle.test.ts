@@ -5,6 +5,7 @@ import {
   addBody,
   getLinearVelocity,
   getAngularVelocity,
+  setBodyEnabled,
   setLinearVelocity,
 } from '../src/world/bodies';
 import { addCollider } from '../src/world/colliders';
@@ -12,7 +13,13 @@ import { applyRayWheel, previewRayWheel } from '../src/dynamics/controller';
 import { applyForce } from '../src/dynamics/loads';
 import { checksum } from '../src/world/snapshot';
 import { step } from '../src/world/step';
-import { createVehicle, applyVehicle, type VehicleInput } from '../src/vehicle';
+import {
+  createVehicle,
+  applyVehicle,
+  getVehicleState,
+  setVehicleState,
+  type VehicleInput,
+} from '../src/vehicle';
 const dt = 1 / 120;
 const drive = { throttle: 1, gear: 1, steering: 0, brake: 0 };
 function setup(height = 0.62) {
@@ -112,30 +119,62 @@ it('previews a wheel without waking or applying loads, then applies the same for
     friction: 1,
     drive: 500,
   };
+  setBodyEnabled(world, body, false);
   const before = checksum(world);
   const contact = previewRayWheel(world, body, wheel);
   expect(contact!.normalLoad).toBeCloseTo(3000, 8);
+  expect(() => applyRayWheel(world, body, wheel)).toThrow('disabled vehicle chassis');
   expect(checksum(world)).toBe(before);
+  setBodyEnabled(world, body, true);
   expect(applyRayWheel(world, body, wheel)).toEqual(contact);
   step(world, dt);
   expect(getLinearVelocity(world, body)[2]).toBeCloseTo((500 * dt) / 1200, 10);
 });
 
+function onDynamicRoad(enabled = true) {
+  const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
+  const road = addBody(world, { type: 'dynamic', mass: 8000, position: [0, -1, 0] });
+  addCollider(world, road, {
+    shape: { type: 'box', halfExtents: [10, 1, 10] },
+    density: 1,
+    contributesMass: false,
+  });
+  const body = addBody(world, {
+    type: 'dynamic',
+    mass: 1200,
+    inertia: [800, 1500, 600],
+    position: [0, 0.62, 0],
+    enabled,
+  });
+  return { world, body, road };
+}
+
+it('leaves a paused vehicle, its wheel state and the dynamic road unchanged', () => {
+  const { world, body, road } = onDynamicRoad(false);
+  const basic = createVehicle(world, body, options);
+  const vehicle = createVehicle(world, body, {
+    ...options,
+    wheelInertia: 1.2,
+    tire: { model: 'fiala', longitudinalStiffness: 80000, lateralStiffness: 60000 },
+  });
+  const state = { wheelSpeeds: [3, 3, 3, 3], wheelAngles: [1, 1, 1, 1] };
+  setVehicleState(vehicle, state);
+  const before = checksum(world);
+  for (const car of [basic, vehicle]) {
+    expect(() => applyVehicle(world, car, drive, dt)).toThrow('disabled vehicle chassis');
+    expect(checksum(world)).toBe(before);
+  }
+  expect(getVehicleState(vehicle)).toEqual(state);
+  setBodyEnabled(world, body, true);
+  applyVehicle(world, vehicle, drive, dt);
+  step(world, dt);
+  expect(getLinearVelocity(world, road)[1]).toBeLessThan(0);
+  expect(getVehicleState(vehicle)).not.toEqual(state);
+});
+
 it('does not partly apply either rolling model when a dynamic road reaction overflows', () => {
   for (const inertial of [false, true]) {
-    const world = createWorld({ dims: 3 });
-    const road = addBody(world, { type: 'dynamic', mass: 8000, position: [0, -1, 0] });
-    addCollider(world, road, {
-      shape: { type: 'box', halfExtents: [10, 1, 10] },
-      density: 1,
-      contributesMass: false,
-    });
-    const body = addBody(world, {
-      type: 'dynamic',
-      mass: 1200,
-      inertia: [800, 1500, 600],
-      position: [0, 0.62, 0],
-    });
+    const { world, body, road } = onDynamicRoad();
     const vehicle = createVehicle(world, body, {
       ...options,
       friction: 0,

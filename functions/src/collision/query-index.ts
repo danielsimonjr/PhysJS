@@ -1,4 +1,5 @@
 /** A fixed scene snapshot for workloads with many queries per world update. */
+import { activeCollider } from '../world/handles';
 import {
   BODY_FIELDS,
   COLLISION_DEFAULTS,
@@ -14,6 +15,7 @@ import { readWorldRotation, readWorldVector } from '../world/planar';
 import { aabbOverlap, colliderAabb, poseAabb } from './broadphase';
 import { makePose } from './pose';
 import { castMotion } from './rigid-sweep';
+import { halfSpaceBounds, isHalfSpace } from './half-space';
 import { kernelOf } from './shape-kernels';
 import { validateShape } from './shapes';
 import { unit } from './vector';
@@ -89,12 +91,19 @@ function capture(world: World) {
     colliders: structuredClone(world.colliders),
   };
   const items: Leaf[] = [];
+  const planes: Leaf[] = [];
   for (const [handle, record] of scene.colliders.byHandle) {
-    if (record.enabled === false) continue;
+    if (!activeCollider(scene, record)) continue;
     freeze(record);
-    items.push({ handle, box: colliderAabb(scene, record) });
+    const leaves = isHalfSpace(record.shape) ? planes : items;
+    leaves.push({ handle, box: colliderAabb(scene, record) });
   }
-  return { scene, root: items.length ? tree(items) : undefined, size: items.length };
+  return {
+    scene,
+    planes,
+    root: items.length ? tree(items) : undefined,
+    size: items.length + planes.length,
+  };
 }
 
 function rayTest(world: World, origin: NumericInput, direction: NumericInput, limit = Infinity) {
@@ -136,7 +145,9 @@ function bounds(
       ? BODY_FIELDS.rotation.initial
       : readWorldRotation(world, 'rotation', rotation);
   const pose = makePose(readWorldVector(world, 'position', position), q);
-  return poseAabb(pose, kernelOf(local).halfExtents(local), margin);
+  return isHalfSpace(local)
+    ? halfSpaceBounds(local, pose, margin)
+    : poseAabb(pose, kernelOf(local).halfExtents(local), margin);
 }
 
 /** Capture now and retain this state until refresh. Results identify captured handles. */
@@ -148,7 +159,8 @@ export function createQueryIndex(world: World): QueryIndex {
   // They receive only leaves that survived all ancestor box tests.
   function select(test: (box: Aabb) => boolean): World {
     const { root, scene } = data;
-    const handles: ColliderHandle[] = [];
+    // Unbounded leaves have no finite centroid for the median split.
+    const handles: ColliderHandle[] = data.planes.map((p) => p.handle);
     function visit(node: Node) {
       if (!test(node.box)) return;
       if ('handle' in node) handles.push(node.handle);
@@ -224,6 +236,7 @@ export function createQueryIndex(world: World): QueryIndex {
           visit(node.left, a);
         }
       }
+      for (const plane of data.planes) visit(plane, distance(plane.box));
       if (root) visit(root, distance(root.box));
       return best;
     },

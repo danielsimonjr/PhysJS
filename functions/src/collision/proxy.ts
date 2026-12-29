@@ -10,12 +10,15 @@ import {
   type CollisionCoreName,
   type ShapeDescriptor,
 } from '@danielsimonjr/physjs-core';
+import { isHalfSpace, planeAt } from './half-space';
 import { kernelOf } from './shape-kernels';
 import { directionToLocal, directionToWorld, pointToWorld, type Pose } from './pose';
 import { cross, sub, unit, type Vec } from './vector';
 
 /** A shape in the world frame. */
 export interface Proxy {
+  /** Collider transform for local feature filters. Absent on point probes. */
+  readonly pose?: Pose;
   /** The core kind, from the `SHAPES` row. */
   readonly core: CollisionCoreName;
   /** Radius swept around the core. */
@@ -28,6 +31,8 @@ export interface Proxy {
   feature(d: Vec): number[][];
   /** Counter-clockwise convex core in a planar world, in world coordinates. */
   readonly planar?: number[][] | undefined;
+  /** Unit outward normal of an unbounded solid through center. */
+  readonly halfSpace?: number[] | undefined;
   /** Plane normal for an exactly flat 3D core during deep overlap. */
   readonly planeNormal?: number[] | undefined;
   /** Ends of an analytic core, world frame. */
@@ -80,7 +85,9 @@ export function shapeProxy(shape: ShapeDescriptor, pose: Pose): Proxy {
   }
   return {
     core,
+    pose,
     planeNormal,
+    halfSpace: isHalfSpace(shape) ? planeAt(shape, pose).normal : undefined,
     radius: kernel.radius(shape),
     center: pose.position,
     support: (d) => pointToWorld(pose, kernel.support(shape, directionToLocal(pose, d))),

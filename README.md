@@ -2,27 +2,40 @@
 
 **A TypeScript physics engine built on [MathTS](https://github.com/danielsimonjr/MathTS).**
 
+**Website** [PhysJS](https://danielsimonjr.com/PhysJS/) · [API reference](https://danielsimonjr.com/PhysJS/api/) · [Build the site](docs/README.md#website) · [Buy me a coffee](https://buymeacoffee.com/danielsimonjr)
+
+[![npm version](https://img.shields.io/npm/v/@danielsimonjr/physjs.svg)](https://www.npmjs.com/package/@danielsimonjr/physjs)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 PhysJS simulates 2D and 3D rigid bodies with collision detection, friction, restitution, joints, queries and snapshot replay. Use the TypeScript stepper or opt into an AssemblyScript WebAssembly kernel. MathTS supplies physical constants, shape properties and quaternion operations.
 
 The [engine comparison](docs/design/ENGINE_COMPARISON.md) tracks supported features, tests and remaining differences from Chrono, Rapier, Box2D and Box3D. PhysJS has no dependency on those engines.
 
-| Task                                             | API and examples                                                                                                         |
-| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
-| Move bodies, cast shapes and handle fast impacts | [Motion, CCD and contact callbacks](docs/design/MOTION.md)                                                               |
-| Build compounds, sensors and terrain             | [Collider geometry and groups](docs/design/COLLIDERS.md)                                                                 |
-| Select a broadphase or query an AABB tree        | [Dynamic and captured trees](docs/design/QUERY_INDEX.md)                                                                 |
-| Drive a mechanism                                | [Joints and solver settings](docs/design/CONSTRAINTS.md), [URDF robot import](docs/design/URDF.md)                       |
-| Control a fixed or floating robot                | [Spherical joints, loop closures, inverse kinematics and contact](docs/design/MULTIBODY.md)                              |
-| Simulate a vehicle and take measurements         | [Vehicle dynamics](docs/design/VEHICLE.md), [instruments](docs/design/INSTRUMENTS.md)                                    |
-| Record robot telemetry                           | [Clocked acquisition](docs/design/INSTRUMENTS.md#clocked-acquisition), [ROS 2 and MCAP](docs/design/ROS2.md)             |
-| Simulate wheels and tracks on soil               | [Tires](docs/design/VEHICLE.md), [tracks](docs/design/TRACKS.md), [soil](docs/design/SOIL.md)                            |
-| Parallelize collisions and constraint solving    | [Workers and contact recycling](docs/design/PARALLEL.md)                                                                 |
-| Analyze structures and simulate particles        | [Adaptive structural dynamics, SPH and DEM](docs/design/CONTINUUM.md), [WebGPU compute](docs/design/WEBGPU_PARTICLES.md) |
-| Model deformation and fracture                   | [Plasticity, beams and layered shells](docs/design/SOLID_MECHANICS.md), [peridynamics](docs/design/PERIDYNAMICS.md)      |
-| Compare experimental results                     | [Impacts](docs/design/REFERENCE_IMPACT.md), [pendulums and stacks](docs/design/REFERENCE_MECHANISMS.md)                  |
-| Record and inspect a run                         | [Recordings, Box command replay and diagnostic drawing](docs/design/DIAGNOSTICS.md)                                      |
+| Task                                             | API and examples                                                                                                                               |
+| ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Move bodies, cast shapes and handle fast impacts | [Motion, CCD and contact callbacks](docs/design/MOTION.md)                                                                                     |
+| Build compounds, sensors and terrain             | [Collider geometry and groups](docs/design/COLLIDERS.md)                                                                                       |
+| Split concave shapes and edit voxel grids        | [Convex decomposition](docs/design/DECOMPOSITION.md), [voxel terrain](docs/design/COLLIDERS.md#editable-voxel-grids)                           |
+| Select a broadphase or query an AABB tree        | [Dynamic and captured trees](docs/design/QUERY_INDEX.md)                                                                                       |
+| Drive a mechanism                                | [Joints and solver settings](docs/design/CONSTRAINTS.md), [URDF robot import](docs/design/URDF.md)                                             |
+| Set up a multi-axis joint or a rotating winch    | [Generic joints](docs/design/GENERIC_JOINTS.md), [winch example](examples/winch.yaml)                                                          |
+| Control a fixed or floating robot                | [Spherical joints, loop closures, inverse kinematics and contact](docs/design/MULTIBODY.md)                                                    |
+| Simulate a vehicle and take measurements         | [Vehicle dynamics](docs/design/VEHICLE.md), [instruments](docs/design/INSTRUMENTS.md)                                                          |
+| Record robot telemetry                           | [Clocked acquisition](docs/design/INSTRUMENTS.md#clocked-acquisition), [ROS 2 and MCAP](docs/design/ROS2.md)                                   |
+| Simulate wheels and tracks on soil               | [Tires](docs/design/VEHICLE.md), [tracks](docs/design/TRACKS.md), [soil](docs/design/SOIL.md)                                                  |
+| Parallelize collisions and constraint solving    | [Workers and contact recycling](docs/design/PARALLEL.md)                                                                                       |
+| Analyze structures and simulate particles        | [Adaptive structural dynamics, SPH and DEM](docs/design/CONTINUUM.md), [WebGPU compute](docs/design/WEBGPU_PARTICLES.md)                       |
+| Model deformation and fracture                   | [Plasticity, beams and layered shells](docs/design/SOLID_MECHANICS.md), [peridynamics](docs/design/PERIDYNAMICS.md)                            |
+| Solve large rotations of 3D beams and shells     | [Spatial beams](docs/design/SPATIAL_BEAMS.md), [nonlinear shells](docs/design/SPATIAL_SHELLS.md), [peel tests](docs/design/COHESIVE_SHELLS.md) |
+| Simulate rope, cloth and deformable solids       | [Soft bodies](docs/design/SOFT_BODIES.md), [mesh binding and picking](docs/design/SOFT_SKINS.md)                                               |
+| Compare experimental results                     | [Impacts](docs/design/REFERENCE_IMPACT.md), [pendulums and stacks](docs/design/REFERENCE_MECHANISMS.md)                                        |
+| Record and inspect a run                         | [Populated Box recordings, command replay and diagnostic drawing](docs/design/DIAGNOSTICS.md)                                                  |
+
+## Quick start
+
+```sh
+bun add @danielsimonjr/physjs
+```
 
 ```ts
 import { addBody, applyForce, createWorld, getPosition, step } from '@danielsimonjr/physjs';
@@ -75,14 +88,22 @@ The Lean 4 proofs of the Universal Physics Tensor bridge dictionaries that used 
 ```sh
 bun install
 bun run build
+bun run docs:site
 bun run test        # bun test in each package, then the root vitest suites
 bun run typecheck
 bun run lint
 bun run format:check
 ```
 
-Releases use [changesets](https://github.com/changesets/changesets): add a changeset with `bun run changeset`, and CI opens the "chore: release packages" PR. Nobody publishes by hand.
+## Contributing
+
+Read the [contribution guide](CONTRIBUTING.md) before you change the engine.
+For changes to a published package, run `bun run changeset` to add a [changeset](.changeset/README.md).
+CI opens the release pull request.
+
+See the [project changelog](CHANGELOG.md) for repository changes.
+The [engine changelog](functions/CHANGELOG.md) and [core changelog](core/CHANGELOG.md) list package releases.
 
 ## License
 
-MIT
+[MIT](LICENSE)

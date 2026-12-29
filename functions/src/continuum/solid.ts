@@ -1,10 +1,13 @@
-import { det, inv } from '@danielsimonjr/mathts-functions';
+import { type CsrMatrix, det, inv } from '@danielsimonjr/mathts-functions';
 import { add, dot, length, scale, sub } from '../collision/vector';
 import { eigenmodes } from './modes';
-import { InvalidDeformation, solveNonlinear } from './nonlinear';
+import { sparseStructureModes, type SparseModeOptions } from './sparse-modes';
+import { Triplets, type SparseSolverOptions, type SparseSolveReport } from './sparse-solver';
+import { InvalidDeformation, solveNonlinear, solveSparseNonlinear } from './nonlinear';
 import { fields, finite, scalar } from './common';
 import {
   createStructure,
+  createSparseStructure,
   type StructuralElement,
   type StructuralMode,
   type Structure,
@@ -24,14 +27,29 @@ export interface Solid extends Omit<Structure, 'type' | 'stiffness'> {
   readonly material: SolidMaterial;
 }
 
-export function createSolid(options: SolidOptions): Solid {
+export interface SparseSolid extends Omit<Solid, 'type'> {
+  readonly type: 'sparse-solid';
+}
+
+function validateSolid(options: SolidOptions) {
   fields('solid', options, ['material', 'nodes', 'elements', 'gravity', 'damping']);
   const { material = 'neo-hookean', ...mesh } = options;
   if (material !== 'neo-hookean' && material !== 'stvk')
     throw new RangeError('Unknown hyperelastic material');
+  return { material, mesh };
+}
+
+export function createSolid(options: SolidOptions): Solid {
+  const { material, mesh } = validateSolid(options);
   // Share mesh validation, shape gradients, gravity and lumped mass with linear structures.
   const { stiffness: _linear, ...state } = createStructure(mesh);
   return { ...state, type: 'solid', material };
+}
+
+export function createSparseSolid(options: SolidOptions): SparseSolid {
+  const { material, mesh } = validateSolid(options);
+  const { stiffness: _linear, ...state } = createSparseStructure(mesh);
+  return { ...state, type: 'sparse-solid', material };
 }
 
 export type SolidElementResponse =
@@ -57,6 +75,15 @@ export interface SolidResponse {
   elements: SolidElementResponse[];
 }
 
+export interface SparseSolidResponse extends Omit<SolidResponse, 'tangent'> {
+  /** Full Cartesian tangent in N/m, including supported axes. */
+  tangent: CsrMatrix;
+}
+
+interface Assembly extends Omit<SolidResponse, 'tangent'> {
+  add: (row: number, column: number, value: number) => void;
+}
+
 const axes = [0, 1, 2];
 const tensor = (entry: (i: number, j: number) => number): number[][] =>
   axes.map((i) => axes.map((j) => entry(i, j)));
@@ -66,7 +93,7 @@ const apply = (matrix: number[][], x: readonly number[]): number[] =>
 function trussResponse(
   element: Extract<StructuralElement, { type: 'truss' }>,
   u: number[][],
-  result: SolidResponse
+  result: Assembly
 ): void {
   const { nodes, axis, length: initial, young, area } = element;
   const edge = add(scale(axis, initial), sub(u[1]!, u[0]!));
@@ -89,8 +116,7 @@ function trussResponse(
       const row = 3 * node + i;
       result.internal[row]! += (a === 0 ? -force : force) * direction[i]!;
       for (const [b, other] of nodes.entries()) {
-        for (const j of axes)
-          result.tangent[row]![3 * other + j]! += (a === b ? 1 : -1) * block[i]![j]!;
+        for (const j of axes) result.add(row, 3 * other + j, (a === b ? 1 : -1) * block[i]![j]!);
       }
     }
   }
@@ -100,7 +126,7 @@ function tetraResponse(
   element: Extract<StructuralElement, { type: 'tetra' }>,
   u: number[][],
   material: SolidMaterial,
-  result: SolidResponse
+  result: Assembly
 ): void {
   const { gradients, nodes, lambda, mu, volume } = element;
   const f = tensor((i, j) =>
@@ -162,22 +188,25 @@ function tetraResponse(
     for (const [b, other] of nodes.entries()) {
       const k = block(a, b);
       for (const i of axes) {
-        const row = result.tangent[3 * node + i]!;
-        for (const j of axes) row[3 * other + j]! += volume * k[i]![j]!;
+        const row = 3 * node + i;
+        for (const j of axes) result.add(row, 3 * other + j, volume * k[i]![j]!);
       }
     }
   }
 }
 
-/** Evaluate energy, stresses, residual forces and the exact tangent without modifying the mesh. */
-export function solidResponse(s: Solid, u: Float64Array = s.displacement): SolidResponse {
+function assemble(
+  s: Solid | SparseSolid,
+  u: Float64Array,
+  add: Assembly['add']
+): Omit<SolidResponse, 'tangent'> {
   if (u.length !== s.rest.length)
     throw new RangeError('Expected one displacement per degree of freedom');
   finite(u);
-  const result: SolidResponse = {
+  const result: Assembly = {
     elastic: 0,
     internal: new Float64Array(u.length),
-    tangent: Array.from({ length: u.length }, () => new Array<number>(u.length).fill(0)),
+    add,
     elements: [],
   };
   for (const element of s.elements) {
@@ -186,12 +215,31 @@ export function solidResponse(s: Solid, u: Float64Array = s.displacement): Solid
     else tetraResponse(element, local, s.material, result);
   }
   finite(result.internal);
-  if (
-    !Number.isFinite(result.elastic) ||
-    !result.tangent.every((row) => row.every(Number.isFinite))
-  )
+  if (!Number.isFinite(result.elastic)) throw new RangeError('Non-finite hyperelastic response');
+  return { elastic: result.elastic, internal: result.internal, elements: result.elements };
+}
+
+/** Evaluate energy, stresses, residual forces and the exact tangent without modifying the mesh. */
+export function solidResponse(s: Solid, u: Float64Array = s.displacement): SolidResponse {
+  const tangent = Array.from({ length: s.rest.length }, () =>
+    new Array<number>(s.rest.length).fill(0)
+  );
+  const result = assemble(s, u, (i, j, value) => {
+    tangent[i]![j]! += value;
+  });
+  if (!tangent.every((row) => row.every(Number.isFinite)))
     throw new RangeError('Non-finite hyperelastic response');
-  return result;
+  return { ...result, tangent };
+}
+
+/** Evaluate the same energy and stress law with a sparse full tangent. */
+export function sparseSolidResponse(
+  s: SparseSolid,
+  u: Float64Array = s.displacement
+): SparseSolidResponse {
+  const entries = new Triplets(s.rest.length);
+  const result = assemble(s, u, (i, j, value) => entries.add(i, j, value));
+  return { ...result, tangent: entries.finish() };
 }
 
 export interface SolidSolverOptions {
@@ -246,4 +294,59 @@ export function stepSolid(
 export function solidModes(s: Solid): StructuralMode[] {
   const { tangent } = solidResponse(s);
   return eigenmodes(s.free, tangent, (i, j) => (i === j ? s.mass[Math.floor(i / 3)]! : 0));
+}
+
+export interface SparseSolidSolverOptions extends SolidSolverOptions {
+  /** Inner MINRES controls, separate from the outer Newton convergence tolerances. */
+  readonly linear?: SparseSolverOptions;
+}
+export interface SparseSolidSolveResult extends SolidSolveResult {
+  /** One residual report per accepted Newton correction, in chronological order. */
+  readonly linear: readonly SparseSolveReport[];
+}
+
+function solveSparse(
+  s: SparseSolid,
+  options: SparseSolidSolverOptions,
+  dt?: number
+): SparseSolidSolveResult {
+  return solveSparseNonlinear(
+    s,
+    {
+      initial: null,
+      evaluate(u, _, add) {
+        const { internal } = assemble(s, u, add);
+        return { internal, history: null };
+      },
+    },
+    options,
+    dt
+  ).report;
+}
+
+export function solveSparseSolid(
+  s: SparseSolid,
+  options: SparseSolidSolverOptions = {}
+): SparseSolidSolveResult {
+  return solveSparse(s, options);
+}
+
+export function stepSparseSolid(
+  s: SparseSolid,
+  dt: number,
+  options: SparseSolidSolverOptions = {}
+): SparseSolidSolveResult {
+  scalar('dt', dt);
+  scalar('time', s.time + dt);
+  return solveSparse(s, options, dt);
+}
+
+/** Lowest undamped modes about the current finite-strain configuration. */
+export function sparseSolidModes(s: SparseSolid, count: number, options: SparseModeOptions = {}) {
+  const { tangent } = sparseSolidResponse(s);
+  return sparseStructureModes(
+    { ...s, type: 'sparse-structure', stiffness: tangent },
+    count,
+    options
+  );
 }

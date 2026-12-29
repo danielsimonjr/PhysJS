@@ -1,0 +1,32 @@
+version: 1
+world:
+  dims: 2
+  gravity: [0, -10]
+  solver: { broadphase: tree }
+assets:
+  - id: bridge
+    body: { type: static }
+    voxelGrids:
+      - id: west
+        origin: [-2, 0]
+        voxelSize: [1, 1]
+        cells: [[0, -1], [1, -1]]
+        neighbors: [east]
+        friction: 0
+      - id: east
+        voxelSize: [1, 1]
+        cells: [[0, -1], [1, -1]]
+        friction: 0
+  - id: crate
+    body: { type: dynamic }
+    voxelGrids:
+      - id: frame
+        origin: [-0.25, -0.25]
+        voxelSize: [0.25, 0.5]
+        cells: [[0, 0], [1, 0]]
+        density: 4
+        friction: 0
+instances:
+  - { id: lower, asset: bridge }
+  - { id: upper, asset: bridge, position: [0, 5] }
+  - { id: slider, asset: crate, position: [-1.25, 0.25], linearVelocity: [2, 0] }

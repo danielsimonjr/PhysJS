@@ -1,3 +1,4 @@
+import { disabledSlot } from './world/handles';
 import { BODY_TYPES, type World } from '@danielsimonjr/physjs-core';
 import { INTEGRATORS } from './dynamics/integrators';
 import { loadSample, SAMPLE_LAYOUT } from './dynamics/sample';
@@ -72,7 +73,7 @@ export function createWasmPhases(options: WasmOptions = {}) {
       count = 0;
     }
     for (let slot = 0; slot < bodies.size; slot++) {
-      if (!bodies.alive[slot] || fields.asleep[slot]) continue;
+      if (!bodies.alive[slot] || disabledSlot(bodies, slot) || fields.asleep[slot]) continue;
       const row = BODY_TYPES[bodies.typeIndex[slot]!]!;
       if (!row.integrates) continue;
       const j = 3 * slot;
@@ -110,7 +111,12 @@ export function createWasmPhases(options: WasmOptions = {}) {
       count = 0;
     }
     for (let slot = 0; slot < bodies.size; slot++) {
-      if (!bodies.alive[slot] || asleep[slot] || !BODY_TYPES[bodies.typeIndex[slot]!]!.integrates)
+      if (
+        !bodies.alive[slot] ||
+        disabledSlot(bodies, slot) ||
+        asleep[slot] ||
+        !BODY_TYPES[bodies.typeIndex[slot]!]!.integrates
+      )
         continue;
       const j = 3 * slot;
       if (w[j] !== 0 || w[j + 1] !== 0 || w[j + 2] !== 0) {

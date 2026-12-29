@@ -31,6 +31,9 @@ export interface ChainOptions extends SurfaceOptions {
   readonly oneSided?: boolean;
   /** Add a segment from the final vertex back to the first. */
   readonly closed?: boolean;
+  /** Optional body-space neighbours beyond the ends of an open one-sided chain. */
+  readonly ghostBefore?: NumericInput;
+  readonly ghostAfter?: NumericInput;
 }
 export interface HeightfieldOptions extends SurfaceOptions {
   /** Local [x,y,z] of the grid origin. Heights are displacements along +y. */
@@ -68,11 +71,19 @@ export function chain2d(
   vertices: readonly NumericInput[],
   options: ChainOptions = {}
 ): ColliderDescriptor[] {
-  const { closed = false, oneSided = false, ...surface } = options;
+  const { closed = false, oneSided = false, ghostBefore, ghostAfter, ...surface } = options;
+  if ((ghostBefore !== undefined || ghostAfter !== undefined) && (closed || !oneSided))
+    throw new RangeError('endpoint ghosts require an open one-sided chain');
   if (typeof oneSided !== 'boolean') throw new TypeError('oneSided must be boolean');
   if (typeof closed !== 'boolean') throw new TypeError('closed must be boolean');
   const p = points(vertices, 2, closed ? 3 : 2);
-  const at = (i: number) => p[(i + p.length) % p.length]!;
+  const at = (i: number) => {
+    if (i < 0 && ghostBefore !== undefined)
+      return readValue('ghostBefore', ghostBefore, { components: 2, rule: 'finite' });
+    if (i === p.length && ghostAfter !== undefined)
+      return readValue('ghostAfter', ghostAfter, { components: 2, rule: 'finite' });
+    return p[(i + p.length) % p.length]!;
+  };
   return Array.from({ length: closed ? p.length : p.length - 1 }, (_, i) => {
     const segment = face([at(i), at(i + 1)], surface);
     if (!oneSided) return segment;
@@ -80,8 +91,8 @@ export function chain2d(
     return {
       ...segment,
       oneSided,
-      ...((closed || i > 0) && { ghostBefore: local(i - 1) }),
-      ...((closed || i + 2 < p.length) && { ghostAfter: local(i + 2) }),
+      ...((closed || i > 0 || ghostBefore !== undefined) && { ghostBefore: local(i - 1) }),
+      ...((closed || i + 2 < p.length || ghostAfter !== undefined) && { ghostAfter: local(i + 2) }),
     };
   });
 }

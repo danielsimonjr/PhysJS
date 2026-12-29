@@ -16,7 +16,7 @@ import { raycast } from './collision/queries';
 import { add, cross, dot, neg, scale, sub, unit } from './collision/vector';
 import { fields, scalar, vector } from './continuum/common';
 import { COMBINERS } from './dynamics/solver';
-import { PendingLoads } from './dynamics/pending-loads';
+import { PendingLoads, requireEnabledChassis } from './dynamics/pending-loads';
 import { velocityAtPoint } from './dynamics/actions';
 import { getBodyType, getMass } from './world/bodies';
 import {
@@ -463,7 +463,14 @@ function soilShoe(
   if (depth <= sample.rut) hi = 0;
   for (let i = 0; i < 40 && hi > lo; i++) {
     const mid = (lo + hi) / 2;
-    const pressure = soilPressure(soil, depth - vertical * mid, o.width, sample.rut, speed);
+    const pressure = soilPressure(
+      soil,
+      depth - vertical * mid,
+      o.width,
+      sample.rut,
+      speed,
+      sample.materialIndex
+    );
     // Project patch area into XZ and vertical support onto the suspension axis.
     const force = pressure * o.width * o.wheelbase * vertical * vertical;
     const spring = Math.max(0, o.stiffness * mid - o.damping * speed * vertical);
@@ -596,6 +603,7 @@ export function applyTrackedVehicle(
   dt: number,
   soil?: Soil
 ): TrackedVehicleTelemetry {
+  requireEnabledChassis(world, v.chassis);
   const mass = chassisMass(world, v.chassis);
   scalar('dt', dt);
   const time = scalar('track time', v.time + dt, 'finite');

@@ -49,7 +49,14 @@ import {
   type SteeringDrive,
 } from './settings';
 import { sphereCoordinates, wheelCoordinates, hingeAngle } from './coordinates';
-import { axisGeometry, checkedControls, checkedMask, checkAxis, secondary } from './axes';
+import {
+  angularAxes,
+  axisGeometry,
+  checkedControls,
+  checkedMask,
+  checkAxis,
+  secondary,
+} from './axes';
 import { wakeSlot } from '../dynamics/sleep';
 import { requireSlot } from '../world/handles';
 import { readWorldVector } from '../world/planar';
@@ -73,7 +80,7 @@ const BY_NAME = new Map<string, { row: JointTypeRecord; keys: ReadonlySet<string
       keys: new Set([
         ...SHARED_KEYS,
         ...Object.keys(row.params),
-        ...(row.axisControls ? ['axisControls'] : []),
+        ...(row.axisControls ? ['axisControls', 'continuousAxis'] : []),
         ...(row.drive === 'angular' ? ['continuousAngle'] : []),
       ]),
     },
@@ -139,6 +146,12 @@ export function buildJointRecord(world: World, descriptor: JointDescriptor): Joi
   }
   if (descriptor.continuousAngle !== undefined && typeof descriptor.continuousAngle !== 'boolean')
     throw new TypeError('continuousAngle must be a boolean');
+  const { continuousAxis } = descriptor;
+  if (continuousAxis !== undefined) {
+    if (!angularAxes.includes(continuousAxis))
+      throw new RangeError('continuousAxis needs an angular axis');
+    checkAxis(world, row.name, continuousAxis);
+  }
   const controls = specialControls(row, world, descriptor);
   const axisInput = row.params.axis
     ? descriptor.axis === undefined && row.params.axis.optional
@@ -209,9 +222,10 @@ export function buildJointRecord(world: World, descriptor: JointDescriptor): Joi
       : {}),
     ...(descriptor.axisControls === undefined
       ? {}
-      : checkedControls(world, row.name, lockedAxes, descriptor.axisControls)),
+      : checkedControls(world, row.name, lockedAxes, descriptor.axisControls, continuousAxis)),
     ...breaking(descriptor),
-    ...(descriptor.continuousAngle ? { unwrappedAngle: 0 } : {}),
+    ...(continuousAxis && { continuousAxis }),
+    ...(descriptor.continuousAngle || continuousAxis ? { unwrappedAngle: 0 } : {}),
     ...stops(row, descriptor.limits, descriptor.continuousAngle),
     ...drives(world, row, descriptor),
     ...(descriptor.maxTorque === undefined
@@ -265,7 +279,9 @@ export function updateHingeAngles(world: World): void {
       continue;
     const a = bodyPose(world, joint.bodyA),
       b = bodyPose(world, joint.bodyB);
-    const angle = hingeAngle(joint, a, b, directionToWorld(a, joint.localAxisA));
+    const angle = joint.continuousAxis
+      ? axisGeometry(joint, a, b, joint.continuousAxis).position
+      : hingeAngle(joint, a, b, directionToWorld(a, joint.localAxisA));
     if (angle !== joint.unwrappedAngle)
       world.joints.byHandle.set(id, { ...joint, unwrappedAngle: angle });
   }
@@ -294,7 +310,8 @@ export function setJointLockedAxes(world: World, handle: JointHandle, mask: numb
   const joint = liveJoint(world, handle);
   if (joint.type !== 'generic') throw new RangeError('expected a generic joint');
   const lockedAxes = checkedMask(world, mask);
-  if (joint.axisControls) checkedControls(world, joint.type, lockedAxes, joint.axisControls);
+  if (joint.axisControls)
+    checkedControls(world, joint.type, lockedAxes, joint.axisControls, joint.continuousAxis);
   replaceJoint(world, handle, { ...joint, lockedAxes });
 }
 
@@ -315,7 +332,7 @@ function changeAxis(
   else delete controls[axis];
   replaceJoint(world, handle, {
     ...joint,
-    ...checkedControls(world, joint.type, joint.lockedAxes ?? 0, controls),
+    ...checkedControls(world, joint.type, joint.lockedAxes ?? 0, controls, joint.continuousAxis),
   });
 }
 

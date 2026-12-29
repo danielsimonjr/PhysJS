@@ -226,6 +226,7 @@ export {
   type GnssSample,
   type MagnetometerSample,
 } from './navigation';
+export * from './geomagnetic';
 export * from './acquisition';
 export * from './urdf';
 export * from './collision/query-index';

@@ -27,6 +27,11 @@ import {
   type GnssSample,
   type MagnetometerSample,
 } from './navigation';
+import {
+  geomagneticField,
+  readGeomagneticField,
+  type GeographicMagneticField,
+} from './geomagnetic';
 import { channel, errors, type Channel, type SensorNoise } from './sensor-noise';
 import { requireSlot } from './world/handles';
 import { checksum, decodeEnvelope, encodeEnvelope } from './world/snapshot';
@@ -61,6 +66,13 @@ export type SensorDescriptor = Timing &
     | {
         readonly type: 'magnetometer';
         readonly fieldWorld: NumericInput;
+        readonly geomagnetic?: never;
+        readonly noise?: SensorNoise;
+      }
+    | {
+        readonly type: 'magnetometer';
+        readonly fieldWorld?: never;
+        readonly geomagnetic: GeographicMagneticField;
         readonly noise?: SensorNoise;
       }
     | {
@@ -129,7 +141,7 @@ export interface SensorManager {
 const configKeys: Record<SensorDescriptor['type'], string[]> = {
   imu: ['accelerometerNoise', 'gyroscopeNoise'],
   gnss: ['reference', 'positionNoise'],
-  magnetometer: ['fieldWorld', 'noise'],
+  magnetometer: ['fieldWorld', 'geomagnetic', 'noise'],
   lidar: ['options', 'rangeNoise'],
   radar: ['options', 'rangeNoise'],
   depth: ['options', 'depthNoise'],
@@ -143,7 +155,13 @@ function channels(d: SensorDescriptor): (Channel | undefined)[] {
       validateGnssReference(d.reference);
       return [channel(d.positionNoise, 3)];
     case 'magnetometer':
-      vector('world field', d.fieldWorld);
+      if (d.geomagnetic === undefined) vector('world field', d.fieldWorld);
+      else {
+        if (d.fieldWorld !== undefined) throw new TypeError('expected one magnetic field source');
+        fields('geographic field', d.geomagnetic, ['reference', 'model']);
+        validateGnssReference(d.geomagnetic.reference);
+        geomagneticField(d.geomagnetic.reference, d.geomagnetic.model);
+      }
       return [channel(d.noise, 3)];
     case 'lidar':
     case 'radar':
@@ -253,7 +271,10 @@ function capture(world: World, stream: Stream, h: History): Reading {
     case 'gnss':
       return { type: d.type, sample: readGnss(world, d.mount, d.reference, noise(0, 3)) };
     case 'magnetometer': {
-      const reading = readMagnetometer(world, d.mount, d.fieldWorld);
+      const reading =
+        d.geomagnetic === undefined
+          ? readMagnetometer(world, d.mount, d.fieldWorld)
+          : readGeomagneticField(world, d.mount, d.geomagnetic);
       return { type: d.type, sample: { ...reading, magneticField: noisy(reading.magneticField) } };
     }
     case 'lidar':

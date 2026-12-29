@@ -12,8 +12,10 @@ The [engine comparison](docs/design/ENGINE_COMPARISON.md) tracks supported featu
 | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
 | Move bodies, cast shapes and handle fast impacts | [Motion, CCD and contact callbacks](docs/design/MOTION.md)                                                               |
 | Build compounds, sensors and terrain             | [Collider geometry and groups](docs/design/COLLIDERS.md)                                                                 |
+| Split concave shapes and edit voxel grids        | [Convex decomposition](docs/design/DECOMPOSITION.md), [voxel terrain](docs/design/COLLIDERS.md#editable-voxel-grids)     |
 | Select a broadphase or query an AABB tree        | [Dynamic and captured trees](docs/design/QUERY_INDEX.md)                                                                 |
 | Drive a mechanism                                | [Joints and solver settings](docs/design/CONSTRAINTS.md), [URDF robot import](docs/design/URDF.md)                       |
+| Set up a multi-axis joint or a rotating winch    | [Generic joints](docs/design/GENERIC_JOINTS.md), [winch example](examples/winch.yaml)                                    |
 | Control a fixed or floating robot                | [Spherical joints, loop closures, inverse kinematics and contact](docs/design/MULTIBODY.md)                              |
 | Simulate a vehicle and take measurements         | [Vehicle dynamics](docs/design/VEHICLE.md), [instruments](docs/design/INSTRUMENTS.md)                                    |
 | Record robot telemetry                           | [Clocked acquisition](docs/design/INSTRUMENTS.md#clocked-acquisition), [ROS 2 and MCAP](docs/design/ROS2.md)             |
@@ -21,8 +23,10 @@ The [engine comparison](docs/design/ENGINE_COMPARISON.md) tracks supported featu
 | Parallelize collisions and constraint solving    | [Workers and contact recycling](docs/design/PARALLEL.md)                                                                 |
 | Analyze structures and simulate particles        | [Adaptive structural dynamics, SPH and DEM](docs/design/CONTINUUM.md), [WebGPU compute](docs/design/WEBGPU_PARTICLES.md) |
 | Model deformation and fracture                   | [Plasticity, beams and layered shells](docs/design/SOLID_MECHANICS.md), [peridynamics](docs/design/PERIDYNAMICS.md)      |
+| Solve large rotations of 3D beams                | [Spatial beams](docs/design/SPATIAL_BEAMS.md), [loaded frame example](examples/spatial-beam.ts)                          |
+| Simulate rope, cloth and deformable solids       | [Soft bodies](docs/design/SOFT_BODIES.md), [mesh binding and picking](docs/design/SOFT_SKINS.md)                         |
 | Compare experimental results                     | [Impacts](docs/design/REFERENCE_IMPACT.md), [pendulums and stacks](docs/design/REFERENCE_MECHANISMS.md)                  |
-| Record and inspect a run                         | [Recordings, Box command replay and diagnostic drawing](docs/design/DIAGNOSTICS.md)                                      |
+| Record and inspect a run                         | [Populated Box recordings, command replay and diagnostic drawing](docs/design/DIAGNOSTICS.md)                            |
 
 ```ts
 import { addBody, applyForce, createWorld, getPosition, step } from '@danielsimonjr/physjs';

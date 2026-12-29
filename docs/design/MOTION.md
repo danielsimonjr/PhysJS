@@ -106,3 +106,35 @@ The optional hooks run on both backends. Keep filters and material callbacks pur
 
 
 When warm starting is active, `postSolve` reports `persisted` for a point matched against the previous step. Each cached point can be used once. Matching uses positions relative to both bodies so a shared translation preserves a resting pair. Opposed normals discard the match. Tangential impulses are reprojected when the basis rotates.
+
+## PID body control
+
+A controller tracks a dynamic body's world pose and velocity. Apply its correction once per control sample, before stepping the world. The returned linear and angular vectors are velocity increments in m/s and rad/s. They are independent of body mass.
+
+```ts
+import { addBody, applyPidCorrection, createPidController, createWorld, step } from '@danielsimonjr/physjs';
+
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const body = addBody(world, { type: 'dynamic' });
+const controller = createPidController(world, body, {
+  kp: 3, ki: 0.1, kd: 0.8, integralLimit: 2, maxCorrection: 0.5,
+});
+for (let i = 0; i < 120; i++) {
+  applyPidCorrection(world, controller, { position: [3, 2], rotation: [0.5] }, 1 / 120);
+  step(world, 1 / 120);
+}
+```
+
+On each axis, let e be target position minus measured position, or the rotation vector of target orientation times inverse measured orientation. The controller adds e dt to the integral and then returns kp e + ki integral + kd (target velocity − measured velocity). The optional symmetric caps apply to the accumulated error and to the returned increment. Only the integral term uses dt. Gains depend on the control rate. Feedback can inject energy and does not impose a physical actuator force limit. Use a motorized joint for a torque or force budget.
+
+- Supply position or rotation to track a pose. Omitting its velocity targets rest. Supplying only velocity preserves the accumulated pose error and adds no new error. Omitting a whole channel leaves its history and velocity alone.
+- Use `pidCorrection` to sample and advance the integral without writing the velocities. Calling `applyPidCorrection` as well would sample twice.
+- `setPidAxes` selects outputs from `x`, `y`, `angZ` in 2D and also `z`, `angX`, `angY` in 3D. Masked outputs accumulate error. Body locks suspend integration and correction on the locked axes. Use `resetPidIntegrals(controller, axes?)` before re-enabling an axis if old error should be discarded.
+- `setPidGains(controller, gains, axes?)` replaces the gains and optional caps on selected axes. Without a selection, resets and gain changes apply to every axis. For deterministic restart, copy the controller with `structuredClone` when snapshotting its world and restore the pair together.
+- Rotations use [angle] or [w, x, y, z]. The default shortest turn treats a quaternion and its negative as the same target. In 3D, select `rotationPath: 'quaternion'` to follow the signed quaternion arc, with angles up to 2π. Use continuous quaternion signs for that mode. A zero vector part has no defined turn axis and gives zero correction.
+
+### Rapier PID comparison
+
+[Tests](../../functions/tests/pid.test.ts) replay [measurements](../../functions/tests/fixtures/rapier-pid.json) from the separate Rapier 2D and 3D 0.21.0 JavaScript builds. The initial pose, velocity and targets are given by the test's `rig` function. A zero-gravity dynamic ball has radius 0.5 m and density 1. The sampled corrections use gains (2, 3, 4), 0.125 s intervals, a two-axis mask on the third reading, then a reset and per-axis gain changes. During the 60-step run, gains are (0.4, 0.03, 0.5) and dt is 1/120 s. Each PhysJS stepper agrees at steps 1, 10, 30 and 60 within 2 × 10⁻⁵ in each measured position, velocity and spin component.
+
+Use separate Rapier controllers for translation and rotation in this comparison. With one shared Rapier controller, requesting angular correction also affected the next linear integral. The second x increment changed from 9.5 to 9.125 m/s. PhysJS keeps the channels independent. Rapier 3D also follows the quaternion sign. For a 5 radian target about X with proportional gain 1, reversing the target sign changed its correction from 5 to −1.28318524 rad/s. The signed path reproduces this behavior. It matters in the 60-step run when angular error passes π.

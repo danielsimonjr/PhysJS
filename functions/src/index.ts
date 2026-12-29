@@ -232,3 +232,4 @@ export {
 export * from './box-recording';
 export * from './ros2/messages';
 export * from './ros2/mcap';
+export * from './pid';

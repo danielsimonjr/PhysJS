@@ -51,7 +51,7 @@ import { colliderPose } from '../collision/pose';
 import { shapeProxy } from '../collision/proxy';
 import { jointExcludes } from '../joints/joints';
 import { roundMass } from '../collision/round';
-import { roundedMass } from '../collision/rounded-mass';
+import { roundedCoreMass, roundedMass } from '../collision/rounded-mass';
 import { validateShape } from '../collision/shapes';
 import { refreshDerived, writeMassProperties } from './bodies';
 import { requireSlot } from './handles';
@@ -73,6 +73,7 @@ const DESCRIPTOR_KEYS: ReadonlySet<string> = new Set([
   'enabled',
   'offset',
   'rotation',
+  'massModel',
   'contributesMass',
   'oneSided',
   'ghostBefore',
@@ -161,6 +162,19 @@ function readSkin(value: number) {
   return skin;
 }
 
+// Subtract the reference point before applying a local centroid shift.
+// This retains small core offsets when authoring distant compounds.
+function centreOffset(c: {
+  offset?: readonly number[] | undefined;
+  centroidOffset?: readonly number[] | undefined;
+}) {
+  const o = c.offset ?? [0, 0, 0];
+  if (!c.centroidOffset) return o;
+  const shift = c.centroidOffset;
+  const roundoff = 32 * Number.EPSILON * Math.max(length(o), length(shift));
+  return add(o, shift).map((x) => (Math.abs(x) <= roundoff ? 0 : x));
+}
+
 function buildRecord(
   world: World,
   descriptor: ColliderDescriptor,
@@ -176,17 +190,26 @@ function buildRecord(
     scalar: true,
     rule: 'positive',
   })[0]!;
-  const surface = SURFACES.has(shape.type);
+  if (
+    descriptor.massModel !== undefined &&
+    (!('borderRadius' in shape) ||
+      (descriptor.massModel !== 'core' && descriptor.massModel !== 'full'))
+  )
+    throw new RangeError('massModel must be full or core on a rounded shape');
+  const core = descriptor.massModel === 'core';
+  const surface = SURFACES.has(shape.type) || (core && shape.type === 'roundedTriangle');
   if (surface && descriptor.contributesMass !== undefined && descriptor.contributesMass !== false)
     throw new RangeError('a surface collider cannot contribute mass');
   const props = surface
     ? { dims: world.dims, centroid: [0, 0, 0], mass: 0, inertia: 0 }
     : 'borderRadius' in shape
-      ? roundedMass(shape, density)
+      ? core
+        ? roundedCoreMass(shape, density)
+        : roundedMass(shape, density)
       : shape.type === 'cylinder' || shape.type === 'cone'
         ? roundMass(shape, density)
         : massProperties(shape as MassPropertyShape, density);
-  if (length(props.centroid) > 1e-9 * Math.max(1, Math.sqrt(props.mass / density))) {
+  if (!core && length(props.centroid) > 1e-9 * Math.max(1, Math.sqrt(props.mass / density))) {
     throw new RangeError(
       `${shape.type} must be centred on its centroid; it is at [${props.centroid}]`
     );
@@ -214,7 +237,17 @@ function buildRecord(
     // Rows of the inverse rotation are the columns of the forward rotation.
     rotateTensor(tensor, quaternionToRotationMatrix(quaternionConjugate(rotation)).flat(), tensor);
   }
-  if (offset) parallelAxis(tensor, tensor, props.mass, offset);
+  const centroid = [props.centroid[0]!, props.centroid[1]!, props.centroid[2] ?? 0];
+  const centroidOffset =
+    core && centroid.some(Boolean)
+      ? ((rotation ? quaternionRotate([...rotation], centroid) : centroid) as [
+          number,
+          number,
+          number,
+        ])
+      : undefined;
+  if (offset || centroidOffset)
+    parallelAxis(tensor, tensor, props.mass, centreOffset({ offset, centroidOffset }));
   if (!tensor.every(Number.isFinite) || !Number.isFinite(props.mass))
     throw new RangeError('non-finite collider mass properties');
   const inertia: [number, number, number] =
@@ -244,6 +277,8 @@ function buildRecord(
     shape,
     density,
     mass: props.mass,
+    ...(core && { massModel: 'core' as const }),
+    ...(centroidOffset && { centroidOffset }),
     inertia,
     ...materials,
     ...thresholds(previous ?? descriptor),
@@ -285,8 +320,9 @@ function aggregate(
   function include(c: ColliderRecord) {
     if (c.body !== body || c.contributesMass === false) return;
     mass += c.mass;
+    const centroid = centreOffset(c);
     for (let k = 0; k < 3; k++) {
-      const moment = c.mass * (c.offset?.[k] ?? 0);
+      const moment = c.mass * centroid[k]!;
       first[k]! += moment;
       magnitude += Math.abs(moment);
       inertia[k]! += c.inertia[k]!;
@@ -345,7 +381,7 @@ export function principalCompound(
   const origin = solid[0]!.offset ?? zero;
   const centre = [0, 0, 0];
   for (const c of solid) {
-    const offset = sub(c.offset ?? zero, origin);
+    const offset = centreOffset({ ...c, offset: sub(c.offset ?? zero, origin) });
     for (let k = 0; k < 3; k++) centre[k]! += offset[k]! * (c.mass / mass);
   }
   const translated = parts.map((c) => sub(sub(c.offset ?? zero, origin), centre));
@@ -682,7 +718,14 @@ export function setDensity(world: World, handle: ColliderHandle, density: number
  * Omit offset or rotation to keep that component of the current local pose. */
 export type ColliderShapeEdit = Pick<
   ColliderDescriptor,
-  'shape' | 'offset' | 'rotation' | 'contributesMass' | 'oneSided' | 'ghostBefore' | 'ghostAfter'
+  | 'shape'
+  | 'offset'
+  | 'rotation'
+  | 'massModel'
+  | 'contributesMass'
+  | 'oneSided'
+  | 'ghostBefore'
+  | 'ghostAfter'
 > & { readonly handle: ColliderHandle };
 
 const EDIT_KEYS = new Set([
@@ -690,6 +733,7 @@ const EDIT_KEYS = new Set([
   'shape',
   'offset',
   'rotation',
+  'massModel',
   'contributesMass',
   'oneSided',
   'ghostBefore',
@@ -719,16 +763,22 @@ function editedRecord(
       (previous.nextTurn !== undefined && geometry.ghostAfter === undefined))
   )
     throw new RangeError('supply updated ghost vertices or explicitly replace oneSided settings');
+  const massModel =
+    geometry.massModel === undefined && edit.shape && 'borderRadius' in edit.shape
+      ? previous.massModel
+      : geometry.massModel;
+  const masslessCore = massModel === 'core' && edit.shape.type === 'roundedTriangle';
   const contributesMass =
     geometry.contributesMass !== undefined
       ? flag('contributesMass', geometry.contributesMass)
-      : SURFACES.has(edit.shape?.type)
+      : masslessCore || SURFACES.has(edit.shape?.type)
         ? false
         : previous.contributesMass;
   const next = buildRecord(
     world,
     {
       ...geometry,
+      ...(massModel !== undefined && { massModel }),
       density: previous.density,
       ...(contributesMass !== undefined && { contributesMass }),
       ...(oneSided !== undefined && { oneSided }),
@@ -736,6 +786,7 @@ function editedRecord(
     previous
   );
   if (
+    !masslessCore &&
     !SURFACES.has(next.shape.type) &&
     (!(next.mass > 0) ||
       !Number.isFinite(1 / next.mass) ||

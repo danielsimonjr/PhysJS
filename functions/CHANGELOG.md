@@ -1,5 +1,17 @@
 # @danielsimonjr/physjs
 
+## 0.7.0
+
+### Minor Changes
+
+- 2ee9756: Expand the 2D and 3D solver with compound colliders, terrain, sensors, groups, motorized joints, limits, compliant contacts, angular momentum integration, continuous stepping, motion controls and replay. Add scientific simulation and vehicle APIs, validated scenario examples and comparison documentation.
+
+### Patch Changes
+
+- 3309480: Update MathTS Functions from 0.69.0 to 0.94.3 and adapt quaternion calls to its array and matrix overloads.
+- Updated dependencies [2ee9756]
+  - @danielsimonjr/physjs-core@0.6.0
+
 ## 0.6.0
 
 ### Minor Changes

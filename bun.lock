@@ -19,11 +19,11 @@
     },
     "core": {
       "name": "@danielsimonjr/physjs-core",
-      "version": "0.5.0",
+      "version": "0.6.0",
     },
     "functions": {
       "name": "@danielsimonjr/physjs",
-      "version": "0.6.0",
+      "version": "0.7.0",
       "dependencies": {
         "@danielsimonjr/mathts-functions": "^0.94.3",
         "@danielsimonjr/physjs-core": "^0.5.0",

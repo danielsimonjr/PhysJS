@@ -119,3 +119,20 @@ export * from './soft-mesh';
 export * from './soft-body';
 export * from './soft-cut';
 export * from './soft-step';
+export {
+  bindSoftSkin,
+  refineSoftSurface,
+  type SoftSkin,
+  type SoftSkinOptions,
+  type DirectSkinOptions,
+} from './soft-binding';
+export {
+  updateSoftSkin,
+  sampleSoftSkin,
+  softSkinVertex,
+  applySoftSkinImpulse,
+  applySoftSkinForce,
+  type SoftSkinPoint,
+  type SoftSkinBuffers,
+} from './soft-skin';
+export * from './soft-skin-query';

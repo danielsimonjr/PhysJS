@@ -184,7 +184,7 @@ export interface MultibodySceneEntry
 export interface MultibodyScenesOptions {
   /** Alternate link sweeps with the rigid contact and joint islands they touch. Defaults to false. */
   readonly coupleRigidBodies?: boolean;
-  /** Active point and distance joints between the submitted mechanisms. */
+  /** Active joints between the submitted mechanisms. */
   readonly joints?: readonly MultibodySceneJoint[];
   /** Common contact sweeps, defaulting to the world solver iteration count. */
   readonly iterations?: number;

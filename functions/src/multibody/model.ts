@@ -144,7 +144,7 @@ export interface Multibody {
   time: number;
 }
 
-function driveParameters(drive: MultibodyDrive): MultibodyDrive {
+export function driveParameters(drive: MultibodyDrive): MultibodyDrive {
   fields('drive', drive, ['target', 'speed', 'stiffness', 'damping', 'maxEffort']);
   const stiffness = scalar('stiffness', drive.stiffness, 'nonNegative');
   const damping = scalar('damping', drive.damping, 'nonNegative');

@@ -1,29 +1,28 @@
-/** Bilateral constraints spanning independently constructed reduced-coordinate trees. */
+/** Constraints spanning independently constructed reduced-coordinate trees. */
 import { fields, finite } from '../continuum/common';
 import type { ContactMechanism } from './contact';
-import { closureState, type MultibodyLoopState } from './loops';
+import { forwardKinematics } from './dynamics';
 import {
-  compileClosure,
-  type Multibody,
-  type MultibodyNode,
-  type MultibodyClosure,
-  type MultibodyLoop,
-} from './model';
+  compileRule,
+  sceneDrive,
+  sceneRows,
+  sceneState,
+  type SceneRule,
+  type MultibodySceneJointState,
+  type MultibodySceneJointDescriptor,
+} from './scene-rows';
+import type { MultibodyDrive, Multibody, MultibodyNode, MultibodyClosure } from './model';
 import type { MultibodyScene } from './scene';
 import { prepareGroupMotion, type MotionPart } from './step';
 
-export interface MultibodySceneJointDescriptor extends MultibodyLoop {
-  readonly linkB: string;
-  /** Include collisions between these two links. Defaults to false. */
-  readonly collideConnected?: boolean;
-}
+export type { MultibodySceneJointDescriptor, MultibodySceneJointState } from './scene-rows';
 
 const binding = Symbol('scene joint');
 
 /** Reuse this handle on each shared step. Its endpoints are bound by model identity. */
 export interface MultibodySceneJoint {
   readonly id: string;
-  readonly type: MultibodyLoop['type'];
+  readonly type: MultibodySceneJointDescriptor['type'];
   readonly linkA: string;
   readonly linkB: string;
   readonly collideConnected: boolean;
@@ -31,7 +30,7 @@ export interface MultibodySceneJoint {
     world: MultibodyScene['world'];
     modelA: Multibody;
     modelB: Multibody;
-    closure: MultibodyClosure;
+    closure: SceneRule;
   };
 }
 
@@ -52,6 +51,10 @@ export function createMultibodySceneJoint(
     'length',
     'stabilization',
     'collideConnected',
+    'referenceRotation',
+    'axis',
+    'limits',
+    'drive',
   ]);
   const { id, type, linkA, linkB, collideConnected = false } = descriptor;
   if (typeof id !== 'string' || !id.trim())
@@ -63,8 +66,13 @@ export function createMultibodySceneJoint(
   const i = modelA.links.findIndex((link) => link.id === linkA),
     j = modelB.links.findIndex((link) => link.id === linkB);
   if (i < 0 || j < 0) throw new RangeError('unknown scene joint link');
-  const closure = compileClosure(descriptor, i, j);
-  closureState(closure, modelA, modelB);
+  const closure = compileRule(
+    descriptor,
+    i,
+    j,
+    forwardKinematics(modelA)[i]!,
+    forwardKinematics(modelB)[j]!
+  );
   return Object.freeze({
     id,
     type,
@@ -75,13 +83,22 @@ export function createMultibodySceneJoint(
   });
 }
 
-export function multibodySceneJointState(joint: MultibodySceneJoint): MultibodyLoopState {
+export function multibodySceneJointState(joint: MultibodySceneJoint): MultibodySceneJointState {
   const { closure, modelA, modelB } = joint[binding];
-  return closureState(closure, modelA, modelB);
+  return sceneState(
+    closure,
+    forwardKinematics(modelA)[closure.a]!,
+    forwardKinematics(modelB)[closure.b]!
+  );
+}
+
+/** Replace a hinge or rail drive between steps. Omit to disconnect the actuator. */
+export function setMultibodySceneJointDrive(joint: MultibodySceneJoint, drive?: MultibodyDrive) {
+  joint[binding].closure.drive = sceneDrive(joint.type, drive);
 }
 
 type Owner = { scene: number; index: number };
-type Edge = { a: Owner; b: Owner; closure: MultibodyClosure; collideConnected: boolean };
+type Edge = { a: Owner; b: Owner; closure: SceneRule; collideConnected: boolean };
 
 /**
  * Assign disjoint coordinate ranges to the trees in one connected component.
@@ -92,9 +109,11 @@ function assemble(
   parts: MotionPart[],
   offsets: number[],
   edges: Edge[],
-  reactions: { target: MultibodyClosure; trial: MultibodyClosure }[]
+  reactions: { target: SceneRule; trial: SceneRule }[]
 ) {
-  if (parts.length === 1) return { model: parts[0]!.model, frames: parts[0]!.frames, split() {} };
+  const rules: SceneRule[] = [];
+  if (parts.length === 1)
+    return { rules, model: parts[0]!.model, frames: parts[0]!.frames, split() {} };
   const links: MultibodyNode[] = [],
     loops: MultibodyClosure[] = [];
   const size = parts.reduce((sum, p) => sum + p.model.velocity.length, 0);
@@ -134,12 +153,17 @@ function assemble(
       b: offsets[b.scene]! + b.index,
       impulse: new Float64Array(3),
       force: new Float64Array(3),
+      angularImpulse: new Float64Array(3),
+      torque: new Float64Array(3),
+      driveEffort: 0,
+      limitImpulse: 0,
     };
-    loops.push(trial);
+    rules.push(trial);
     reactions.push({ target: closure, trial });
   }
   return {
     model,
+    rules,
     frames: parts.flatMap((p) => p.frames),
     split() {
       let q = 0,
@@ -155,8 +179,8 @@ function assemble(
   };
 }
 
-/** Form one contact block per connected component. Each added edge contributes
- * exact signed loop rows to the mass projection used by every contact trial. */
+/** Form one contact block per connected component. Every contact trial
+ * includes both the bilateral projection and the bounded controls. */
 export function sceneGroups(
   scenes: readonly MultibodyScene[],
   parts: MotionPart[],
@@ -201,7 +225,7 @@ export function sceneGroups(
   }
   const byScene: ContactMechanism[] = [],
     offsets: number[] = [];
-  const reactions: { target: MultibodyClosure; trial: MultibodyClosure }[] = [];
+  const reactions: { target: SceneRule; trial: SceneRule }[] = [];
   const split: (() => void)[] = [];
   const mechanisms = Array.from(groups, ([key, indices]) => {
     let first = 0;
@@ -217,7 +241,13 @@ export function sceneGroups(
       reactions
     );
     const { model, frames } = block;
-    const motion = prepareGroupMotion(model, dt, frames, members);
+    const motion = prepareGroupMotion(
+      model,
+      dt,
+      frames,
+      members,
+      sceneRows(model, frames, block.rules, dt)
+    );
     const mechanism = { model, frames, motion, state: motion.project(motion.free) };
     for (const i of indices) byScene[i] = mechanism;
     split.push(block.split);
@@ -237,11 +267,18 @@ export function sceneGroups(
     },
     prepareCommit() {
       for (const apply of split) apply();
-      for (const { trial } of reactions) trial.force.set(finite(trial.impulse.map((x) => x / dt)));
+      for (const { trial } of reactions) {
+        trial.force.set(finite(trial.impulse.map((x) => x / dt)));
+        trial.torque.set(finite(trial.angularImpulse.map((x) => x / dt)));
+      }
       return () => {
         for (const { target, trial } of reactions) {
           target.impulse.set(trial.impulse);
           target.force.set(trial.force);
+          target.angularImpulse.set(trial.angularImpulse);
+          target.torque.set(trial.torque);
+          target.driveEffort = trial.driveEffort;
+          target.limitImpulse = trial.limitImpulse;
         }
       };
     },

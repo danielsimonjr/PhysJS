@@ -119,3 +119,25 @@ it('bounds registry reads by each native blob and rejects unknown versions and m
     expect(checksum(initial)).toBe(before);
   }
 });
+
+it('imports shared Box3D compound hulls, scale, materials and child poses', () => {
+  const data = readFileSync(new URL('./fixtures/compound.b3rec', import.meta.url));
+  expect(inspectBoxRecording(data).geometryKinds).toEqual([3]);
+  const { world, shapeParts } = replayBoxCommands(data, createWorld({ dims: 3 }));
+  expect(shapeParts.size).toBe(1);
+  expect([...shapeParts.values()][0]).toHaveLength(16);
+  const heights = [0.2165062428, 0.5, 1, 0.6123723984, 1.25];
+  const friction = [0.125, 0.25, 0.25, 0.25, 0.5];
+  for (const [i, y] of heights.entries()) {
+    const hit = raycast(world, [4 * i, 3, 0.125], [0, -1, 0])!;
+    expect(Math.abs(hit.point[1]! - y)).toBeLessThan(2e-7);
+    expect(getCollider(world, hit.collider)!.friction).toBe(friction[i]!);
+  }
+  const blob = Number(data.readBigUInt64LE(32)) + 9;
+  const hull = blob + data.readUInt32LE(blob + 112);
+  for (const offset of [hull + 28, hull + 32, blob + 96, blob + 140]) {
+    const bad = Buffer.from(data);
+    bad.writeInt32LE(-1, offset);
+    expect(() => replayBoxCommands(bad, world)).toThrow();
+  }
+});

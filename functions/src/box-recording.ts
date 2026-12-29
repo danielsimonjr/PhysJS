@@ -244,8 +244,8 @@ function newShape(
     world,
     body,
     geometry.map((part) => ({
-      ...part,
       ...properties,
+      ...part,
       density: density === 0 ? 1 : density,
       contributesMass:
         density !== 0 && part.shape.type !== 'segment2d' && part.shape.type !== 'triangle',
@@ -436,7 +436,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
           bodies.delete(id);
           for (const [key, handles] of shapeParts)
             if (!world.colliders.byHandle.has(handles[0]!)) shapeParts.delete(key);
-        } else if (op >= 0x40 && op <= 0x44)
+        } else if (op >= 0x40 && op <= 0x45)
           newShape(world, body, r, op, registry, shapeParts, hitSpeedThreshold);
         else bodyCommand(world, body, op, r);
       }

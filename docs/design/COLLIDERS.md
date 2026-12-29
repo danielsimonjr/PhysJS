@@ -88,6 +88,9 @@ A positive `borderRadius` in metres sweeps a disc or sphere around the entire co
 | `roundedPolygon` | 2D | `vertices` of a strictly convex counterclockwise polygon |
 | `roundedBox` | 3D | `halfExtents` with three positive numbers |
 | `roundedCylinder` | 3D | Positive `radius` and `halfHeight` along local Y |
+| `roundedCone` | 3D | Positive base `radius` and `halfHeight` with tip along local +Y |
+| `roundedTriangle` | 3D | Exactly three non-collinear `vertices` in either winding |
+| `roundedConvexPolyhedron` | 3D | At least four noncoplanar `vertices` defining a solid convex hull |
 
 For an asymmetric polygon, rounding may shift its centroid. The `roundedPolygon` helper copies and translates the supplied core vertices to put the **finished solid** at the origin. Use the returned descriptor in a collider or scenario.
 
@@ -102,7 +105,51 @@ addCollider(world, body, { shape, density: 5 });
 
 The border contributes to mass, centroid and inertia. Boxes integrate flat slabs and circular or spherical sectors. Polygons add edge strips and vertex sectors to the MathTS core moments. Cylinders integrate discs through the rounded rims. The same border participates in contact witnesses, raycasts, projections, shape casts and continuous collision detection. Box rays solve for the distance to each relevant face, edge or corner. Cylinder rays use iterative distance refinement at the curved rims. Cylinder caps retain the ordinary cylinder's sampled contact patch.
 
-The [rounded block scenario](../../examples/rounded.yaml) drops a rounded box onto a rounded cylinder. Load it with `loadScenario(text, 'yaml')`.
+### Rounded cones, triangles and hulls
+
+A `roundedTriangle` has two flat faces separated by twice the border radius. A `triangle` has zero thickness and zero mass. `roundedTriangle(vertices, borderRadius)` and `roundedConvexHull(vertices, borderRadius)` copy and translate the input to centre the finished volume. Both preserve the input orientation. Raw descriptors in a scenario must already use that centre. Use `principalCompound` to align a dynamic body's inertia axes when the solid is asymmetric.
+
+```ts
+import {
+  addBody, addColliders, createWorld, principalCompound, roundedConvexHull,
+} from '@danielsimonjr/physjs';
+
+const world = createWorld({ dims: 3 });
+const shape = roundedConvexHull([[0, 0, 0], [1, 0, 0], [0, 2, 0], [0, 0, 3]], 0.05);
+const frame = principalCompound(world, [{ shape, density: 750 }]);
+const body = addBody(world, { type: 'dynamic', rotation: frame.rotation });
+addColliders(world, body, frame.colliders);
+```
+
+Hull and triangle mass properties integrate the core volume, face prisms, circular edge sectors and spherical vertex patches. Cone mass properties use MathTS Gaussian quadrature over horizontal discs spanning the base rim, straight side and spherical tip. A rounded cone's origin follows its finished volume centroid. The cone's total height is `2 * (halfHeight + borderRadius)`. Rays use distance to the core, so edge and vertex hits follow the curved surface. The cone base uses a sampled contact patch.
+
+The [rounded block scenario](../../examples/rounded.yaml) drops a rounded box onto a rounded cylinder. The [rounded solids scenario](../../examples/rounded-solids.yaml) drops a cone and an octahedron onto a rounded triangle. Load either file with `loadScenario(text, 'yaml')`.
+
+### Matching core-only mass
+
+PhysJS includes the entire border in mass and inertia. Rapier 3D 0.21.0 measured only the core for the rounded cone and hull tested here and assigned zero mass to the rounded triangle. To use core-only dynamics, supply the body's explicit mass and principal inertias and set `contributesMass: false` on the rounded collider. This preserves the curved contact geometry and excludes the border's contribution to angular and linear momentum.
+
+For example, a cone of radius 1 m, half-height 2 m, border radius 0.5 m and unit density has a core centroid 1 m above its base. Its rounded volume centroid is about 1.1485019477 m above the same base. This setup places the core base at y = −2 m and matches Rapier's core mass and inertia.
+
+```ts
+import { addBody, addCollider, createWorld } from '@danielsimonjr/physjs';
+
+const world = createWorld({ dims: 3 });
+const body = addBody(world, {
+  type: 'dynamic',
+  position: [0, -1, 0],
+  mass: 4 * Math.PI / 3,
+  inertia: [Math.PI, 0.4 * Math.PI, Math.PI],
+});
+addCollider(world, body, {
+  shape: { type: 'roundedCone', radius: 1, halfHeight: 2, borderRadius: 0.5 },
+  density: 1,
+  offset: [0, 0.1485019477075156, 0],
+  contributesMass: false,
+});
+```
+
+The [geometry regressions](../../functions/tests/rounded-solids.test.ts) compare independent shell and slice integrals, the six entries of a rotated box tensor and selected ray distances captured from Rapier 3D 0.21.0. Eight sampled distances agree within 0.0001 m. At the rounded cone's curved rim and tip the captured distances differ from the analytic circular sections by up to 0.00472 m. The tests check PhysJS against the analytic values as well.
 
 ## Planar contacts
 

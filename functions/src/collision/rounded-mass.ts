@@ -2,13 +2,23 @@
 import { massProperties } from '@danielsimonjr/mathts-functions';
 import type {
   RoundedBoxShape,
+  RoundedConeShape,
   RoundedCylinderShape,
   RoundedPolygonShape,
   RoundedRectangleShape,
 } from '@danielsimonjr/physjs-core';
+import { roundedConeMass } from './rounded-cone';
+import { roundedHullMass } from './rounded-hull-mass';
+import type { RoundedHull } from './rounded-hull';
 import { add, dot, length, scale, sub } from './vector';
 
-type Rounded = RoundedBoxShape | RoundedCylinderShape | RoundedRectangleShape | RoundedPolygonShape;
+type Rounded =
+  | RoundedHull
+  | RoundedConeShape
+  | RoundedBoxShape
+  | RoundedCylinderShape
+  | RoundedRectangleShape
+  | RoundedPolygonShape;
 
 function central3d(mass: number, x: number, y: number, z: number) {
   return {
@@ -123,6 +133,9 @@ export function polygonMass(shape: RoundedPolygonShape, density: number) {
 }
 
 export function roundedMass(shape: Rounded, density: number) {
+  if (shape.type === 'roundedTriangle' || shape.type === 'roundedConvexPolyhedron')
+    return roundedHullMass(shape, density);
+  if (shape.type === 'roundedCone') return roundedConeMass(shape, density);
   if (shape.type === 'roundedPolygon') return polygonMass(shape, density);
   if (shape.type === 'roundedCylinder') return cylinderMass(shape, density);
   return boxMass(shape, density);

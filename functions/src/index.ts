@@ -40,6 +40,9 @@ export type {
   RoundedRectangleShape,
   RoundedPolygonShape,
   RoundedCylinderShape,
+  RoundedConeShape,
+  RoundedTriangleShape,
+  RoundedConvexPolyhedronShape,
   ConvexPolyhedronShape,
   CylinderShape,
   ConeShape,
@@ -87,7 +90,12 @@ export { colliderAabb } from './collision/broadphase';
 export { findContacts } from './collision/contacts';
 export type { ContactOptions } from './collision/contacts';
 export * from './collision/queries';
-export { roundedPolygon, validateShape } from './collision/shapes';
+export {
+  roundedPolygon,
+  roundedTriangle,
+  roundedConvexHull,
+  validateShape,
+} from './collision/shapes';
 export { applyForce, applyTorque } from './dynamics/loads';
 export type { LoadAdder } from './dynamics/loads';
 export { isSleeping, wakeBody } from './dynamics/sleep';

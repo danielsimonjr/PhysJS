@@ -109,12 +109,36 @@ export interface RoundedCylinderShape extends Omit<CylinderShape, 'type'> {
   readonly borderRadius: number;
 }
 
+/** A sphere-swept cone on local Y, centred on its rounded volume centroid. */
+export interface RoundedConeShape extends Omit<ConeShape, 'type'> {
+  readonly type: 'roundedCone';
+  /** Positive radius added outside the cone, in metres. */
+  readonly borderRadius: number;
+}
+
+/** A solid obtained by sweeping a sphere over a non-collinear triangular core. */
+export interface RoundedTriangleShape extends Omit<TriangleShape, 'type'> {
+  readonly type: 'roundedTriangle';
+  /** Positive radius added on both sides of the triangle, in metres. */
+  readonly borderRadius: number;
+}
+
+/** A sphere-swept convex hull with vertices relative to the final centroid. */
+export interface RoundedConvexPolyhedronShape extends Omit<ConvexPolyhedronShape, 'type'> {
+  readonly type: 'roundedConvexPolyhedron';
+  /** Positive radius added outside the hull, in metres. */
+  readonly borderRadius: number;
+}
+
 /** Any shape in the `SHAPES` catalog. */
 export type ShapeDescriptor =
   | RoundedBoxShape
   | RoundedRectangleShape
   | RoundedPolygonShape
   | RoundedCylinderShape
+  | RoundedConeShape
+  | RoundedTriangleShape
+  | RoundedConvexPolyhedronShape
   | CylinderShape
   | ConeShape
   | Segment2dShape

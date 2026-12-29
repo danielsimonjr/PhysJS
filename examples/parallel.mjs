@@ -24,11 +24,12 @@ const workers = Array.from(
   { length: 2 },
   () => new Worker(new URL('./solver-worker.mjs', import.meta.url))
 );
-const advance = createParallelStepper(workers);
+const advance = createParallelStepper(workers, { minPairs: 2 });
 try {
   for (let frame = 1; frame <= 10; frame++) {
     step(reference, 1 / 60);
     const report = await advance(world, 1 / 60);
+    if (frame === 1) assert.equal(report.collisionJobs, 2);
     assert.equal(checksum(world), checksum(reference));
     if (frame === 10) console.log({ frame, ...report, checksum: checksum(world) });
   }

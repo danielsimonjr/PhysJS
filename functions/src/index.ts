@@ -40,6 +40,9 @@ export type {
   RoundedRectangleShape,
   RoundedPolygonShape,
   RoundedCylinderShape,
+  RoundedConeShape,
+  RoundedTriangleShape,
+  RoundedConvexPolyhedronShape,
   ConvexPolyhedronShape,
   CylinderShape,
   ConeShape,
@@ -55,6 +58,7 @@ export type {
   MaterialRules,
   MaterialFieldName,
   ColliderDescriptor,
+  ContactEventThresholds,
   ColliderHandle,
   ColliderRecord,
   InteractionGroups,
@@ -70,6 +74,8 @@ export type {
   NumericInput,
   NumericOutput,
   PairEvent,
+  ContactForceEvent,
+  HitEvent,
   PhysicsEvent,
   RayHit,
   ShapeDescriptor,
@@ -87,7 +93,12 @@ export { colliderAabb } from './collision/broadphase';
 export { findContacts } from './collision/contacts';
 export type { ContactOptions } from './collision/contacts';
 export * from './collision/queries';
-export { roundedPolygon, validateShape } from './collision/shapes';
+export {
+  roundedPolygon,
+  roundedTriangle,
+  roundedConvexHull,
+  validateShape,
+} from './collision/shapes';
 export { applyForce, applyTorque } from './dynamics/loads';
 export type { LoadAdder } from './dynamics/loads';
 export { isSleeping, wakeBody } from './dynamics/sleep';
@@ -148,7 +159,7 @@ export * from './poses';
 export * from './scenario';
 export * from './scenario-snapshot';
 export * from './tensor';
-export { createWasmStepper } from './wasm';
+export { createWasmStepper, type WasmOptions, type WasmStepper } from './wasm';
 export { frustumHull } from './collision/hull';
 export * from './dynamics/actions';
 export { setKinematicTarget } from './world/targets';
@@ -158,6 +169,7 @@ export * from './world/continuous';
 export type { ContactMaterial, SolvedContact, StepHooks, StepProfile } from './dynamics/solver';
 export { principalCompound, type PrincipalCompound } from './world/colliders';
 export {
+  getAxisLocks,
   setAxisLocks,
   setMassProperties,
   setBodyType,
@@ -168,7 +180,11 @@ export {
   type AxisLocks,
 } from './world/mobility';
 export {
+  setColliderShape,
+  setColliderShapes,
+  type ColliderShapeEdit,
   setColliderMaterial,
+  setColliderEventThresholds,
   setSurfaceVelocity,
   setMaterialRules,
   setDensity,
@@ -178,6 +194,16 @@ export * from './diagnostics';
 export * from './vehicle';
 export { setJointServo, setWheelSteering } from './joints/joints';
 export * from './instruments';
+export {
+  enuToGeodetic,
+  geodeticToEnu,
+  readGnss,
+  readMagnetometer,
+  type GnssReference,
+  type GnssSample,
+  type MagnetometerSample,
+} from './navigation';
+export * from './acquisition';
 export * from './urdf';
 export * from './collision/query-index';
 export * from './multibody';
@@ -193,3 +219,13 @@ export * from './world/parallel';
 export * from './soil';
 export * from './tracks';
 export { evaluateTire, type TireModel, type TireInput, type TireForces } from './tires';
+export * from './continuum/webgpu';
+export {
+  setContactRecycleDistance,
+  getContactRecycleDistance,
+  setBodyContactRecycling,
+  isBodyContactRecyclingEnabled,
+} from './collision/recycle';
+export * from './box-recording';
+export * from './ros2/messages';
+export * from './ros2/mcap';

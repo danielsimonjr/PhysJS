@@ -14,47 +14,81 @@ import {
   subtreeEfforts,
   type MultibodyFrame,
 } from './dynamics';
-import type { Multibody } from './model';
+import { checkedRotation, type Multibody } from './model';
+import { advanceOrientation, projectOrientation, sphericalError, swingTwist } from './spherical';
+import { cross, dot, unit } from '../collision/vector';
+import { tangents } from '../dynamics/solver';
+import { loopProjection, pseudoSolve } from './loops';
 
 interface Row {
   dof: number;
+  /** Optional three-component angular gradient beginning at dof. */
+  direction?: number[];
   target: number;
   compliance: number;
   lower: number;
   upper: number;
 }
 
-/**
- * In joint space each constraint acts on a single component. A stop supplies
- * only a compressive impulse. A motor supplies a bounded signed impulse with
- * compliance chosen for a backward Euler PD drive at the end of the step.
- */
-function constraints(m: Multibody, h: number): Row[] {
+/** A stop supplies only a compressive impulse. A motor supplies a bounded
+ * signed impulse using a backward Euler linearization of its PD law. */
+function constraints(m: Multibody, h: number) {
   const rows: Row[] = [];
-  for (const { dof, qIndex, drive, limits } of m.links) {
+  const cones: { first: number; radius: number }[] = [];
+  function stop(dof: number, lo: number, hi: number, direction?: number[]) {
+    const common = { dof, compliance: 0, ...(direction && { direction }) };
+    if (lo === hi) rows.push({ ...common, target: lo, lower: -Infinity, upper: Infinity });
+    else {
+      rows.push({ ...common, target: lo, lower: 0, upper: Infinity });
+      rows.push({ ...common, target: hi, lower: -Infinity, upper: 0 });
+    }
+  }
+  function motor(
+    dof: number,
+    error: number,
+    speed: number,
+    drive: { stiffness: number; damping: number; maxEffort: number }
+  ) {
+    const gain = drive.damping + h * drive.stiffness;
+    const target = (drive.stiffness * error + drive.damping * speed) / gain;
+    const bound = h * drive.maxEffort;
+    if (bound) rows.push({ dof, target, compliance: 1 / (h * gain), lower: -bound, upper: bound });
+  }
+  for (const { dof, qIndex, drive, limits, spherical, axis } of m.links) {
     if (dof < 0) continue;
-    const q = m.position[qIndex]!;
-    if (drive && drive.maxEffort > 0) {
-      const gain = drive.damping + h * drive.stiffness;
-      const target =
-        (drive.stiffness * (drive.target - q) + drive.damping * (drive.speed ?? 0)) / gain;
-      const bound = h * drive.maxEffort;
-      rows.push({ dof, target, compliance: 1 / (h * gain), lower: -bound, upper: bound });
-    }
-    if (limits) {
-      const lo = (limits[0]! - q) / h,
-        hi = (limits[1]! - q) / h;
-      if (lo === hi)
-        rows.push({ dof, target: lo, compliance: 0, lower: -Infinity, upper: Infinity });
-      else {
-        rows.push({ dof, target: lo, compliance: 0, lower: 0, upper: Infinity });
-        rows.push({ dof, target: hi, compliance: 0, lower: -Infinity, upper: 0 });
+    if (spherical) {
+      const q = checkedRotation(m.position.subarray(qIndex, qIndex + 4));
+      const servo = spherical.drive;
+      if (servo && servo.maxEffort > 0) {
+        const error = sphericalError(Array.from(servo.target), q);
+        error.forEach((x, i) => motor(dof + i, x, servo.speed?.[i] ?? 0, servo));
       }
+      const { coneAngle, twistLimits } = spherical;
+      if (coneAngle === undefined && !twistLimits) continue;
+      const { swing, direction, angle, gradient } = swingTwist(q, axis);
+      if (coneAngle === 0) {
+        for (const tangent of tangents(axis)) stop(dof, 0, 0, tangent);
+      } else if (coneAngle !== undefined && coneAngle < Math.PI) {
+        // Bound the complete swing velocity in a tangent disk. Its radial
+        // derivative is exact. Choose the second tangent perpendicular to
+        // both the swing normal and the twist gradient. At zero swing the
+        // circular bound is independent of the chosen basis.
+        const [u, v] = direction ? [direction, unit(cross(gradient, direction))!] : tangents(axis);
+        cones.push({ first: rows.length, radius: coneAngle / h });
+        stop(dof, -swing / h, -swing / h, u);
+        stop(dof, 0, 0, v);
+      }
+      if (twistLimits)
+        stop(dof, (twistLimits[0]! - angle) / h, (twistLimits[1]! - angle) / h, gradient);
+      continue;
     }
+    const q = m.position[qIndex]!;
+    if (drive && drive.maxEffort > 0) motor(dof, drive.target - q, drive.speed ?? 0, drive);
+    if (limits) stop(dof, (limits[0]! - q) / h, (limits[1]! - q) / h);
   }
   if (rows.some((r) => !Number.isFinite(r.target) || !Number.isFinite(r.compliance)))
     throw new RangeError('invalid joint constraint');
-  return rows;
+  return { rows, cones };
 }
 
 /**
@@ -65,7 +99,8 @@ function constraints(m: Multibody, h: number): Row[] {
 export function solveBox(
   rows: Pick<Row, 'lower' | 'upper'>[],
   matrix: number[][],
-  rhs: number[]
+  rhs: number[],
+  allowRedundant = false
 ): number[] {
   const x = rows.map(() => 0);
   const active = rows.map((r) => r.lower === 0 || r.upper === 0);
@@ -76,7 +111,10 @@ export function solveBox(
       const b = free.map((i) =>
         matrix[i]!.reduce((r, m, j) => (active[j] ? r - m * x[j]! : r), rhs[i]!)
       );
-      const y = choSolve(choFactor(a), b);
+      // Closing the tree can make two independently assembled stops
+      // linearly dependent. A tiny positive Cholesky pivot cannot reliably
+      // distinguish duplicate stops from independent ones.
+      const y = allowRedundant ? pseudoSolve(a)(b) : choSolve(choFactor(a), b);
       let fraction = 1;
       let blocker = -1;
       let limit = 0;
@@ -125,53 +163,197 @@ export function prepareMotion(m: Multibody, h: number, effort: number[], frames:
   const bias = subtreeEfforts(m, frames);
   const factor = effort.length ? choFactor(assembleMass(m, frames)) : undefined;
   const response = (impulse: number[]) => (factor ? choSolve(factor, impulse) : []);
+  const closure = loopProjection(m, frames, response);
+  const mobility = (raw: number[]) => closure?.mobility(raw) ?? raw;
   const acceleration = response(effort.map((f, i) => f - bias[i]!));
   const free = m.velocity.map((u, i) => u + h * acceleration[i]!);
-  const rows = constraints(m, h);
-  const columns = new Map<number, number[]>();
-  for (const { dof } of rows)
-    if (!columns.has(dof)) columns.set(dof, response(effort.map((_, j) => (j === dof ? 1 : 0))));
-  const matrix = rows.map((r, i) =>
-    rows.map((s, j) => columns.get(s.dof)![r.dof]! + (i === j ? r.compliance : 0))
-  );
-  const project = (velocity: Float64Array) => {
-    if (!rows.length) return { velocity, impulse: [] };
-    const impulse = solveBox(
-      rows,
-      matrix,
-      rows.map((r) => r.target - velocity[r.dof]!)
-    );
-    const constrained = velocity.slice();
-    for (const [i, row] of rows.entries()) {
-      const column = columns.get(row.dof)!;
-      for (let k = 0; k < velocity.length; k++) constrained[k]! += column[k]! * impulse[i]!;
+  const { rows, cones } = constraints(m, h);
+  const measure = ({ dof, direction }: Row, values: ArrayLike<number>) =>
+    direction ? direction.reduce((s, x, i) => s + x * values[dof + i]!, 0) : values[dof]!;
+  const accumulate = ({ dof, direction }: Row, values: Float64Array | number[], amount: number) => {
+    if (direction)
+      direction.forEach((x, i) => {
+        values[dof + i]! += x * amount;
+      });
+    else values[dof]! += amount;
+  };
+  // The two bounds of a stop share the same response column.
+  const columns = new Map<number | number[], number[]>();
+  const rawResponses = rows.map((row) => {
+    const key = row.direction ?? row.dof;
+    let column = columns.get(key);
+    if (!column) {
+      const impulse = effort.map(() => 0);
+      accumulate(row, impulse, 1);
+      column = response(impulse);
+      columns.set(key, column);
     }
-    return { velocity: constrained, impulse };
+    return column;
+  });
+  const responses = closure ? rawResponses.map(mobility) : rawResponses;
+  const matrix = rows.map((r, i) =>
+    responses.map((column, j) => measure(r, column) + (i === j ? r.compliance : 0))
+  );
+  // Support function of the admissible velocity region. Bound gradients
+  // for a given joint are mutually orthogonal (swing, twist or a scalar).
+  const maxSpeed = (jac: number[]) => {
+    const remaining = jac.slice();
+    let bound = 0;
+    // A disk adds its support radius to the contribution of its centre.
+    for (const { first, radius } of cones)
+      bound += radius * Math.hypot(measure(rows[first]!, jac), measure(rows[first + 1]!, jac));
+    for (const r of rows) {
+      if (r.compliance) continue;
+      const coefficient = measure(r, remaining) / (r.direction ? dot(r.direction, r.direction) : 1);
+      if (
+        (coefficient > 0 && r.upper > 0 && r.lower === 0) ||
+        (coefficient < 0 && r.lower < 0 && r.upper === 0)
+      )
+        continue;
+      bound += coefficient * r.target;
+      accumulate(r, remaining, -coefficient);
+    }
+    const tolerance = 1e-12 * Math.max(1, ...jac.map(Math.abs));
+    return remaining.some((x) => Math.abs(x) > tolerance) ? Infinity : bound;
+  };
+  const project = (input: Float64Array) => {
+    const velocity = closure?.velocity(input, h).value ?? input;
+    if (!rows.length) return { velocity, impulse: [] };
+    const rhs = rows.map((r) => r.target - measure(r, velocity));
+    const bounds = cones.length ? rows.map(({ lower, upper }) => ({ lower, upper })) : rows;
+    const system = cones.length ? matrix.map((row) => row.slice()) : matrix;
+    const solve = () => {
+      const impulse = solveBox(bounds, system, rhs, !!closure);
+      const constrained = velocity.slice();
+      for (const [i, column] of responses.entries()) {
+        for (let k = 0; k < velocity.length; k++) constrained[k]! += column[k]! * impulse[i]!;
+      }
+      return { velocity: constrained, impulse };
+    };
+    if (!cones.length) return solve();
+
+    // For a disk |u| <= radius the stop impulse is -lambda u, lambda >= 0.
+    // A fixed multiplier is just a pair of free rows with compliance 1/lambda.
+    // Each trial includes all other drives and active stops in the mass solve.
+    const setMultiplier = (first: number, lambda: number) => {
+      for (const i of [first, first + 1]) {
+        bounds[i] = lambda ? { lower: -Infinity, upper: Infinity } : { lower: 0, upper: 0 };
+        system[i]![i] = matrix[i]![i]! + (lambda ? 1 / lambda : 0);
+      }
+    };
+    for (const cone of cones) setMultiplier(cone.first, 0);
+    let state = solve();
+    for (let sweep = 0; sweep < 64; sweep++) {
+      let changed = false;
+      for (const { first, radius } of cones) {
+        const speed = () =>
+          Math.hypot(
+            measure(rows[first]!, state.velocity) - rows[first]!.target,
+            measure(rows[first + 1]!, state.velocity) - rows[first + 1]!.target
+          );
+        const tol = 1e-11 * Math.max(1, radius);
+        const active = bounds[first]!.upper !== 0;
+        const gap = speed() - radius;
+        if (gap <= tol && (!active || gap >= -tol)) continue;
+        changed = true;
+        if (active) {
+          setMultiplier(first, 0);
+          state = solve();
+        }
+        const excess = speed() - radius;
+        if (excess <= tol) continue;
+        // A hard lock gives an upper bound on the required impulse. For
+        // isotropic mobility the first interpolated multiplier is exact.
+        setMultiplier(first, Infinity);
+        state = solve();
+        let hi = Math.hypot(state.impulse[first]!, state.impulse[first + 1]!) / radius,
+          lo = 0;
+        let lambda = hi * (excess / (excess + radius));
+        let previous = 0,
+          previousGap = excess;
+        for (let iteration = 0; iteration < 60; iteration++) {
+          setMultiplier(first, lambda);
+          state = solve();
+          const residual = speed() - radius;
+          if (Math.abs(residual) <= tol) break;
+          if (residual > 0) lo = lambda;
+          else hi = lambda;
+          // A secant step usually avoids dozens of dense solves. Keep
+          // bisection as a safeguard across changes of the active set.
+          const next = lambda - (residual * (lambda - previous)) / (residual - previousGap);
+          previous = lambda;
+          previousGap = residual;
+          lambda = iteration < 12 && next > lo && next < hi ? next : 0.5 * (lo + hi);
+        }
+      }
+      if (!changed) return state;
+    }
+    throw new RangeError('spherical stop solve did not converge');
+  };
+  // Closure can transmit a hard stop to another coordinate. If increasing
+  // the contact load leaves all velocities unchanged while every unilateral
+  // stop reaction grows in its allowed direction, the same solution extends
+  // to every larger load. Decreasing a stop's load can release it instead.
+  const stopped = (a: ReturnType<typeof project>, b: ReturnType<typeof project>) => {
+    if (!a.velocity.every((v, i) => Math.abs(v - b.velocity[i]!) <= 1e-11)) return false;
+    return (
+      rows.every((r, i) => {
+        const change = b.impulse[i]! - a.impulse[i]!;
+        if (r.compliance) return Math.abs(change) < 1e-10;
+        if (r.lower === 0) return change >= -1e-10;
+        if (r.upper === 0) return change <= 1e-10;
+        return true;
+      }) &&
+      cones.every(({ first }) =>
+        [first, first + 1].every((i) => Math.abs(b.impulse[i]!) >= Math.abs(a.impulse[i]!) - 1e-10)
+      )
+    );
   };
   const commit = ({ velocity, impulse }: ReturnType<typeof project>) => {
     for (const [i, row] of rows.entries()) {
-      if (row.compliance > 0) m.motorEffort[row.dof]! += impulse[i]!;
-      else m.limitImpulse[row.dof]! += impulse[i]!;
+      accumulate(row, row.compliance > 0 ? m.motorEffort : m.limitImpulse, impulse[i]!);
+    }
+    if (closure) {
+      // Include actuator and world-contact contributions in the recorded
+      // reaction. The mobility projection in the solve did not retain them.
+      const raw = free.slice();
+      for (const [i, c] of rawResponses.entries())
+        for (let k = 0; k < c.length; k++) raw[k]! += c[k]! * impulse[i]!;
+      closure.record(closure.velocity(raw, h).impulse);
     }
     m.velocity.set(finite(velocity));
     moveCoordinates(m, frames, velocity, h);
   };
-  return { free, response, project, commit, constrained: rows.length > 0 };
+  return {
+    free,
+    response,
+    mobility,
+    project,
+    commit,
+    maxSpeed,
+    stopped,
+    constrained: rows.length > 0,
+  };
 }
 
-/** Advance a configuration along a tangent vector, exponentiating the base rotation. */
+/** Advance a configuration along a tangent vector, exponentiating angular increments. */
 export function moveCoordinates(
   m: Multibody,
   frames: MultibodyFrame[],
   v: NumericInput,
   h: number
 ) {
-  for (const { dof, qIndex, floating, limits } of m.links) {
+  for (const link of m.links) {
+    const { dof, qIndex, floating, limits } = link;
     if (dof < 0) continue;
     if (floating) {
       for (let i = 0; i < 3; i++) m.position[i]! += h * v[i]!;
       const delta = quaternionExp([0, (h * v[3]!) / 2, (h * v[4]!) / 2, (h * v[5]!) / 2]);
       m.position.set(quaternionNormalize(quaternionMultiply(delta, frames[0]!.rotation)), 3);
+    } else if (link.spherical) {
+      const q = checkedRotation(m.position.subarray(qIndex, qIndex + 4));
+      const advanced = advanceOrientation(q, [v[dof]!, v[dof + 1]!, v[dof + 2]!], h);
+      m.position.set(projectOrientation(link, advanced), qIndex);
     } else {
       const value = scalar('coordinate', m.position[qIndex]! + h * v[dof]!, 'finite');
       m.position[qIndex] = limits ? Math.max(limits[0]!, Math.min(limits[1]!, value)) : value;
@@ -209,6 +391,13 @@ export function stepMultibody(
 export function trialState(m: Multibody): Multibody {
   return {
     ...m,
+    ...(m.loops && {
+      loops: m.loops.map((loop) => ({
+        ...loop,
+        impulse: new Float64Array(3),
+        force: new Float64Array(3),
+      })),
+    }),
     position: m.position.slice(),
     velocity: m.velocity.slice(),
     motorEffort: new Float64Array(m.velocity.length),
@@ -217,12 +406,27 @@ export function trialState(m: Multibody): Multibody {
 }
 
 export function commitStep(m: Multibody, trial: Multibody, dt: number) {
+  prepareCommit(m, trial, dt)();
+}
+
+/** Validate all derived values before publishing any mechanism in a shared scene. */
+export function prepareCommit(m: Multibody, trial: Multibody, dt: number) {
   const time = scalar('time', m.time + dt, 'finite');
   const motor = finite(trial.motorEffort.map((x) => x / dt));
   finite(trial.limitImpulse);
-  m.motorEffort.set(motor);
-  m.limitImpulse.set(trial.limitImpulse);
-  m.position.set(trial.position);
-  m.velocity.set(trial.velocity);
-  m.time = time;
+  if (trial.loops)
+    for (const loop of trial.loops) loop.force.set(finite(loop.impulse.map((x) => x / dt)));
+  return () => {
+    if (m.loops && trial.loops) {
+      for (const [i, loop] of m.loops.entries()) {
+        loop.impulse.set(trial.loops[i]!.impulse);
+        loop.force.set(trial.loops[i]!.force);
+      }
+    }
+    m.motorEffort.set(motor);
+    m.limitImpulse.set(trial.limitImpulse);
+    m.position.set(trial.position);
+    m.velocity.set(trial.velocity);
+    m.time = time;
+  };
 }

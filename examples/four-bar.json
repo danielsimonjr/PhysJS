@@ -1,0 +1,49 @@
+{
+  "gravity": [0, 0, 0],
+  "links": [
+    {
+      "id": "crank",
+      "type": "revolute",
+      "center": [0.3, 0, 0],
+      "mass": 1,
+      "inertia": [0.001, 0.03, 0.03],
+      "drive": {
+        "target": 0,
+        "speed": 2,
+        "stiffness": 0,
+        "damping": 40,
+        "maxEffort": 30
+      }
+    },
+    {
+      "id": "coupler",
+      "type": "revolute",
+      "parent": "crank",
+      "origin": [0.3, 0, 0],
+      "center": [1.05, 0, 0],
+      "mass": 1,
+      "inertia": [0.001, 0.3675, 0.3675],
+      "coordinate": 0.5763903439513175
+    },
+    {
+      "id": "rocker",
+      "type": "revolute",
+      "origin": [2, 0, 0],
+      "center": [0.6, 0, 0],
+      "mass": 1,
+      "inertia": [0.001, 0.12, 0.12],
+      "coordinate": 1.26547963243506
+    }
+  ],
+  "loops": [
+    {
+      "id": "pin",
+      "type": "point",
+      "linkA": "coupler",
+      "anchorA": [1.05, 0, 0],
+      "linkB": "rocker",
+      "anchorB": [0.6, 0, 0],
+      "stabilization": 0.5
+    }
+  ]
+}

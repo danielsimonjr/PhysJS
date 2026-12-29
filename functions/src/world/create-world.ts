@@ -26,6 +26,7 @@ const SOLVER_KEYS = new Set([
   ...Object.keys(SOLVER_DEFAULTS),
   'warmStart',
   'recycleContacts',
+  'contactRecycleDistance',
   'broadphase',
   'frictionModel',
   'sleeping',

@@ -61,3 +61,40 @@ matching the sampled component at a reference time has constant momentum equal
 to mass times that sample. The free-particle law and the match to the trajectory
 are explicit hypotheses. The exporter neither proves those hypotheses for a
 simulation nor verifies floating-point integration, impacts, damping, or forces.
+
+## Spin and orbital motion
+
+`uptRotation(world, body, origin?)` samples a dynamic body about a fixed point in the world. The origin defaults to zero. Supply two coordinates in a planar world and three in a spatial world. Each active principal moment of inertia must be finite and positive. The result includes world xyz vectors for spin, orbital and total angular momentum in kg m²/s, the rotational energy in J and applied torque about the origin in N m. Planar angular quantities use component 2 (Z).
+
+```ts
+import { addBody, applyForceAtPoint, createWorld, uptRotation } from '@danielsimonjr/physjs';
+
+const world = createWorld({ dims: 2 });
+const body = addBody(world, {
+  type: 'dynamic', mass: 2, inertia: [3], position: [5, 6],
+  linearVelocity: [-1, 4], angularVelocity: [-2],
+});
+applyForceAtPoint(world, body, [2, 5], [6, 6]);
+const result = uptRotation(world, body, [2, 2]);
+console.log(result.spin[2], result.orbital[2], result.angularMomentum[2]); // -6, 32, 26
+console.log(result.rotationalEnergy, result.torque[2]); // 6, 12
+```
+
+Evaluate each entry of `result.rows` with the same UPT loop as above. The `axis` field has different meanings for the two coordinate frames.
+
+| UPT equation | Frame | Meaning |
+| --- | --- | --- |
+| CE-rotational-kinetic-energy | Body | ½ Iᵢ ωᵢ² for a principal axis. Sum these rows for spin energy. |
+| CE-moment-of-inertia | World | Parallel-axis contribution m r⊥² from the centre of mass, excluding intrinsic inertia. |
+| CE-angular-momentum | World | Signed orbital component (r × mv)ᵢ. The `p` input is the signed tangential momentum. |
+| CE-torque | World | Moment of the force accumulator about the origin. The `force` input is its signed tangential component. |
+
+Here r runs from the supplied origin to the centre of mass. The tangential projection is zero on the axis. The `torque` vector also includes the applied torque accumulator. Gravity, damping and solver impulses are outside this load measurement. Sample it after applying loads and before the step clears them.
+
+A separate installation of UPT 18.3.0 evaluated the 7 planar and 16 spatial rows from both adapters on moving, rotating bodies with applied forces. Across these two examples the largest absolute numerical difference after applying the prefactor was 1.43e−14 in the corresponding SI units.
+
+### Asymmetric free rotation
+
+[Captured samples](../../functions/tests/fixtures/chrono-spin.json) use Chrono 10.0.0 ChSystemNSC with no gravity, a free 2 kg ChBody, initial position (2, 1, −1) m, velocity (−0.25, 2, −0.5) m/s, diagonal inertia (1, 2, 2.5) kg m², identity orientation and angular velocity (1, 2, 3) rad/s. Record the parent-frame angular velocity every 0.125 s for half a second. Compute spin momentum by multiplying local angular velocity by the local inertia tensor and rotating the result to the world frame. Use half its dot product with world angular velocity for spin energy.
+
+The [test](../../functions/tests/rotation-observations.test.ts) runs the PhysJS angular-momentum integrator at 1 ms and 0.25 ms. The maximum component difference in angular velocity stays below 0.003 and 0.00075 rad/s respectively. It checks both the sampled Chrono energies and conservation of total angular momentum independently.

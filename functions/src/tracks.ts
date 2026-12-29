@@ -632,3 +632,5 @@ export function applyTrackedVehicle(
   v.time = time;
   return telemetry;
 }
+
+export * from './articulated-track';

@@ -53,6 +53,7 @@ export const COMBINERS: Readonly<Record<CombineRule, (a: number, b: number) => n
 export interface SolverBody {
   readonly slot: number;
   readonly locked?: boolean[] | undefined;
+  readonly angularLocked?: boolean | boolean[] | undefined;
   readonly v: number[];
   readonly w: number[];
   readonly position: number[];
@@ -82,6 +83,7 @@ export interface Row {
 
 /** The rows of one contact point: normal, then two tangents. */
 interface PointRows {
+  readonly approachSpeed: number;
   readonly persisted: boolean;
   readonly position: readonly [number, number, number];
   readonly normal: Row;
@@ -98,7 +100,9 @@ const ZERO3 = (): number[] => [0, 0, 0];
 
 /** `R I^-1 R^T x` for a solver body; zero when the body does not respond. */
 const applyInverseInertia = (body: SolverBody, x: Vec): number[] =>
-  body.inverseMass === 0 ? ZERO3() : worldInverseInertia(body.rotation, body.inverseInertia, x);
+  body.inverseMass === 0
+    ? ZERO3()
+    : worldInverseInertia(body.rotation, body.inverseInertia, x, body.angularLocked);
 
 /** Whether a body takes impulses: dynamic and awake. */
 export function responds(world: World, slot: number): boolean {
@@ -121,7 +125,8 @@ function solverBody(world: World, slot: number): SolverBody {
     rotation: read('rotation'),
     inverseMass: active ? store.fields.inverseMass[slot]! : 0,
     locked: lock?.translation,
-    inverseInertia: active && !lock?.rotation ? read('inverseInertia') : ZERO3(),
+    angularLocked: lock?.rotation,
+    inverseInertia: active ? read('inverseInertia') : ZERO3(),
   };
 }
 
@@ -276,6 +281,7 @@ export interface StepProfile {
   readonly islands: number;
   readonly rows: number;
   readonly jobs: number;
+  readonly collisionJobs: number;
   readonly collisionMs: number;
   readonly preparationMs: number;
   readonly solveMs: number;
@@ -390,7 +396,9 @@ export function prepareConstraints(
       const compliance =
         stiffness !== undefined && point.depth >= 0 ? 1 / (dt * (damping + dt * stiffness)) : 0;
       let rebound: number | undefined;
+      let approachSpeed = 0;
       const normalTarget = (speed: number) => {
+        approachSpeed = Math.max(0, -speed);
         if (stiffness !== undefined && point.depth >= 0)
           return (stiffness * point.depth) / (damping + dt * stiffness);
         if (point.depth < 0) return point.depth / dt;
@@ -429,6 +437,7 @@ export function prepareConstraints(
         entries.push(current);
       }
       const p: PointRows = {
+        approachSpeed,
         persisted: warm !== undefined,
         contact: m,
         resistance,
@@ -461,7 +470,11 @@ export function prepareConstraints(
           p.tangents[0].impulse = warm.tangent[0];
           p.tangents[1].impulse = warm.tangent[1];
         }
-        for (const row of [p.normal, ...p.tangents]) applyImpulse(row, row.impulse);
+        // A newly locked degree of freedom can remove the entire response.
+        for (const row of [p.normal, ...p.tangents]) {
+          if (row.mass === 0) row.impulse = 0;
+          else applyImpulse(row, row.impulse);
+        }
       }
       return p;
     });
@@ -471,7 +484,7 @@ export function prepareConstraints(
   const joints = jointRows(world, bodyOf, dt);
   // A persistent joint row may carry an impulse from the previous step.
   for (const row of joints.rows) {
-    if (warmStart) applyImpulse(row, row.impulse);
+    if (warmStart && row.mass > 0) applyImpulse(row, row.impulse);
     else row.impulse = 0;
   }
   const batch: SolverBatch = { iterations, joints: joints.rows, points };

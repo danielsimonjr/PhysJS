@@ -32,7 +32,7 @@ export interface TouchingPair {
   readonly bodyB: BodyHandle;
 }
 
-/** Immutable geometry for exact pose-based contact recycling. */
+/** Immutable geometry and reference poses from the last full narrowphase test. */
 export interface CachedManifold {
   readonly manifold: ContactManifold;
   readonly poseA: readonly number[];
@@ -47,8 +47,10 @@ export interface SolverState {
     /** Normal compliance as an implicit unilateral spring (N/m) and damper (N s/m). */
     readonly contactStiffness?: number;
     readonly contactDamping?: number;
-    /** Reuse contact geometry for unchanged collider pairs. Off by default. */
+    /** Reuse contact geometry. Defaults to true when contactRecycleDistance is positive. */
     readonly recycleContacts?: boolean;
+    /** Maximum relative motion for transporting a manifold, in metres. Defaults to exact poses only. */
+    readonly contactRecycleDistance?: number;
     /** Candidate search for discrete contacts and continuous sweeps. Defaults to sweep. */
     readonly broadphase?: 'sweep' | 'tree';
     /** Coulomb disk on total impulse, compression-only friction, or associated cone projection. */
@@ -56,6 +58,8 @@ export interface SolverState {
     readonly warmStart: boolean;
     readonly sleeping: boolean;
   };
+  /** Body handles that always request fresh contact geometry. */
+  freshContacts?: Map<BodyHandle, true>;
   /** Previous narrowphase results, present only when recycling contacts. */
   manifolds?: Map<string, CachedManifold>;
   /** Impulses of the last step, keyed by collider pair. */

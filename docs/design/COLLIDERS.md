@@ -39,6 +39,32 @@ const handles = addColliders(world, body, colliders);
 
 When attaching directly, the mass-weighted offsets must sum to zero and the combined off-diagonal inertia terms must vanish within relative tolerance 1e-12. Invalid edits throw before changing the world. Static and kinematic bodies do not require this balance.
 
+## Editing live geometry
+
+Call `setColliderShape(world, handle, shape)` between steps to replace one collider's shape while preserving its handle, owner and local pose. Density, material, surface velocity, masks, sensor state and enabled flag carry over. The setter copies input geometry. Read the new record with `getCollider` after the edit.
+
+Use `setColliderShapes(world, edits)` to change several colliders together. Each entry supplies `handle` and `shape`. Optional `offset` and `rotation` replace the corresponding local pose components. Validation checks each affected dynamic body's **final** mass balance, so two offset parts can grow together.
+
+```ts
+import { addBody, addColliders, createWorld, setColliderShapes } from '@danielsimonjr/physjs';
+
+const world = createWorld({ dims: 3 });
+const body = addBody(world, { type: 'dynamic' });
+const handles = addColliders(world, body, [-1, 1].map(x => ({
+  shape: { type: 'sphere' as const, radius: 0.2 },
+  offset: [x, 0, 0],
+  density: 800,
+})));
+setColliderShapes(world, handles.map(handle => ({
+  handle,
+  shape: { type: 'sphere' as const, radius: 0.3 },
+})));
+```
+
+A rejected batch leaves the world unchanged, including masses, caches, queued events and sleeping state. Handles must be live and distinct. An edit preserves velocities and recomputes the contributing mass and principal inertia. The body's momentum can therefore change. Set `contributesMass` on a batch entry to change its mass mode. A surface always has `contributesMass: false`, and that setting carries over when the surface becomes a solid unless explicitly overridden. Removing the last mass contribution restores infinite mass and inertia.
+
+Live queries see the new shapes immediately. A previously captured [query index](QUERY_INDEX.md) keeps its old geometry until `refresh()`. The broadphase updates bounds on its next search. Edits discard recycled geometry for the changed handles and clear corresponding warm impulses, including other contacts on bodies whose mass was recomputed. Physical edits wake the owners, previous supports and sleepers newly contacted by the edited shapes. Sensor overlaps never wake a sleeping counterpart. The next step compares the new contacts with the previous touching pairs and emits begin or end events for transitions.
+
 ## Surface geometry
 
 Zero-thickness `segment2d` and `triangle` shapes support contacts and raycasts on both sides by default. They have no mass. Use the following helpers to produce an array for `addColliders` or for a JSON or YAML asset's `colliders` field.
@@ -61,6 +87,27 @@ addColliders(world, ground, faces);
 ```
 
 Each face or segment has a separate handle and runs through the normal sweep-and-prune broadphase. Adjacent pieces can return multiple hits at seams. Ray tests ignore rays parallel to the surface. Use small enough timesteps for thin geometry.
+
+### Updating terrain vertices
+
+`addTriangleMesh` attaches the faces in index order and returns a binding containing the owning body, face handles, vertex count and a frozen copy of the index triples. Pass the binding to `setTriangleMeshVertices` with a complete replacement vertex array in body coordinates. The vertex count and connectivity remain fixed. Per-face settings and handles survive the update. A missing face, changed owner or degenerate triangle rejects the entire operation.
+
+```ts
+import { addBody, addTriangleMesh, createWorld, setTriangleMeshVertices } from '@danielsimonjr/physjs';
+
+const world = createWorld({ dims: 3 });
+const ground = addBody(world, { type: 'static' });
+const vertices = [[0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1]];
+const mesh = addTriangleMesh(world, ground, vertices, [0, 2, 1, 0, 3, 2]);
+vertices[2] = [1, 0.4, 1];
+setTriangleMeshVertices(world, mesh, vertices);
+```
+
+World snapshots include the current face geometry. Keep the binding alongside the snapshot for later edits. Its numeric handles belong to the originating world. Restoring that world to a snapshot containing the same mesh restores the faces behind those handles.
+
+For faces created with `addColliders`, call `setTerrainGeometry(world, handles, descriptors)` with the same number of segments or triangles on one body in their original order. Regenerate the descriptors with `heightfield`, `triangleMesh` or `chain2d`. Only the new geometry, local poses and one-sided settings are used. Material and interaction settings stay with the live handles. Regenerate an entire one-sided chain when changing shared vertices so both adjacent segments receive updated ghost angles. If using `setColliderShapes` directly for a chain segment, supply its new ghost vertices or set `oneSided` explicitly to replace its adjacency.
+
+Geometry changes take effect between simulation steps. They do not sweep the vertices through intermediate positions or impart a deformation velocity. Use small updates for moving terrain.
 
 ### One-sided chains
 
@@ -88,6 +135,9 @@ A positive `borderRadius` in metres sweeps a disc or sphere around the entire co
 | `roundedPolygon` | 2D | `vertices` of a strictly convex counterclockwise polygon |
 | `roundedBox` | 3D | `halfExtents` with three positive numbers |
 | `roundedCylinder` | 3D | Positive `radius` and `halfHeight` along local Y |
+| `roundedCone` | 3D | Positive base `radius` and `halfHeight` with tip along local +Y |
+| `roundedTriangle` | 3D | Exactly three non-collinear `vertices` in either winding |
+| `roundedConvexPolyhedron` | 3D | At least four noncoplanar `vertices` defining a solid convex hull |
 
 For an asymmetric polygon, rounding may shift its centroid. The `roundedPolygon` helper copies and translates the supplied core vertices to put the **finished solid** at the origin. Use the returned descriptor in a collider or scenario.
 
@@ -102,7 +152,51 @@ addCollider(world, body, { shape, density: 5 });
 
 The border contributes to mass, centroid and inertia. Boxes integrate flat slabs and circular or spherical sectors. Polygons add edge strips and vertex sectors to the MathTS core moments. Cylinders integrate discs through the rounded rims. The same border participates in contact witnesses, raycasts, projections, shape casts and continuous collision detection. Box rays solve for the distance to each relevant face, edge or corner. Cylinder rays use iterative distance refinement at the curved rims. Cylinder caps retain the ordinary cylinder's sampled contact patch.
 
-The [rounded block scenario](../../examples/rounded.yaml) drops a rounded box onto a rounded cylinder. Load it with `loadScenario(text, 'yaml')`.
+### Rounded cones, triangles and hulls
+
+A `roundedTriangle` has two flat faces separated by twice the border radius. A `triangle` has zero thickness and zero mass. `roundedTriangle(vertices, borderRadius)` and `roundedConvexHull(vertices, borderRadius)` copy and translate the input to centre the finished volume. Both preserve the input orientation. Raw descriptors in a scenario must already use that centre. Use `principalCompound` to align a dynamic body's inertia axes when the solid is asymmetric.
+
+```ts
+import {
+  addBody, addColliders, createWorld, principalCompound, roundedConvexHull,
+} from '@danielsimonjr/physjs';
+
+const world = createWorld({ dims: 3 });
+const shape = roundedConvexHull([[0, 0, 0], [1, 0, 0], [0, 2, 0], [0, 0, 3]], 0.05);
+const frame = principalCompound(world, [{ shape, density: 750 }]);
+const body = addBody(world, { type: 'dynamic', rotation: frame.rotation });
+addColliders(world, body, frame.colliders);
+```
+
+Hull and triangle mass properties integrate the core volume, face prisms, circular edge sectors and spherical vertex patches. Cone mass properties use MathTS Gaussian quadrature over horizontal discs spanning the base rim, straight side and spherical tip. A rounded cone's origin follows its finished volume centroid. The cone's total height is `2 * (halfHeight + borderRadius)`. Rays use distance to the core, so edge and vertex hits follow the curved surface. The cone base uses a sampled contact patch.
+
+The [rounded block scenario](../../examples/rounded.yaml) drops a rounded box onto a rounded cylinder. The [rounded solids scenario](../../examples/rounded-solids.yaml) drops a cone and an octahedron onto a rounded triangle. Load either file with `loadScenario(text, 'yaml')`.
+
+### Matching core-only mass
+
+PhysJS includes the entire border in mass and inertia. Rapier 3D 0.21.0 measured only the core for the rounded cone and hull tested here and assigned zero mass to the rounded triangle. To use core-only dynamics, supply the body's explicit mass and principal inertias and set `contributesMass: false` on the rounded collider. This preserves the curved contact geometry and excludes the border's contribution to angular and linear momentum.
+
+For example, a cone of radius 1 m, half-height 2 m, border radius 0.5 m and unit density has a core centroid 1 m above its base. Its rounded volume centroid is about 1.1485019477 m above the same base. This setup places the core base at y = −2 m and matches Rapier's core mass and inertia.
+
+```ts
+import { addBody, addCollider, createWorld } from '@danielsimonjr/physjs';
+
+const world = createWorld({ dims: 3 });
+const body = addBody(world, {
+  type: 'dynamic',
+  position: [0, -1, 0],
+  mass: 4 * Math.PI / 3,
+  inertia: [Math.PI, 0.4 * Math.PI, Math.PI],
+});
+addCollider(world, body, {
+  shape: { type: 'roundedCone', radius: 1, halfHeight: 2, borderRadius: 0.5 },
+  density: 1,
+  offset: [0, 0.1485019477075156, 0],
+  contributesMass: false,
+});
+```
+
+The [geometry regressions](../../functions/tests/rounded-solids.test.ts) compare independent shell and slice integrals, the six entries of a rotated box tensor and selected ray distances captured from Rapier 3D 0.21.0. Eight sampled distances agree within 0.0001 m. At the rounded cone's curved rim and tip the captured distances differ from the analytic circular sections by up to 0.00472 m. The tests check PhysJS against the analytic values as well.
 
 ## Planar contacts
 
@@ -113,3 +207,24 @@ The 2D distance test merges ordered convex edges in the plane. Its nearest bound
 For each of `friction`, `restitution`, `rollingFriction` and `spinningFriction`, an optional `combine` entry selects how two coefficients mix. With no explicit rule the catalog uses geometric mean for friction and maximum for the other coefficients. A single explicit rule overrides the default. When both colliders supply different rules, the later rule in `COMBINE_RULES` wins. The order is geometric mean, average, minimum, multiplication and maximum. For example, `combine: { friction: 'min', restitution: 'multiply' }` selects the lower friction and the product of the two restitution coefficients. A `preSolve` override wins for that step.
 
 Use `setMaterialRules(world, handle, rules)` to replace the entire rule object. An empty object restores the defaults. Use `surfaceVelocity` at creation or `setSurfaceVelocity(world, handle, [2, 0])` at runtime for a conveyor moving at 2 m/s in the collider's local X direction. Only the velocity difference tangent to the contact affects the friction rows, and the Coulomb bound still applies. Geometry remains in place. A zero vector stops the belt.
+
+## Contact reports
+
+Pass `contactForceThreshold` in newtons or `hitSpeedThreshold` in metres per second when creating a collider, including in JSON and YAML. Both are optional and nonnegative. The lower requested threshold for a pair wins. The threshold comparison is strict. `setColliderEventThresholds` replaces both subscriptions without waking bodies. Pass an empty object to disable them on that collider.
+
+```ts
+setColliderEventThresholds(world, wheel, { contactForceThreshold: 100, hitSpeedThreshold: 2.5 });
+step(world, 1 / 120);
+for (const event of drainEvents(world)) {
+  if (event.type === 'hit') console.log(event.point, event.normal, event.approachSpeed);
+  if (event.type === 'contactForce') console.log(event.totalForce, event.maxForceMagnitude);
+}
+```
+
+Each solved manifold can emit one `hit` followed by one `contactForce` event per step. The hit is the contact point with the fastest pre-solve closing speed among those receiving a positive normal impulse. The point is the initial surface midpoint. This includes speculative impacts that apply an impulse before penetration. Force reports sum the normal impulses and divide by the timestep. They include the vector acting on collider B, its magnitude, the peak point force magnitude and direction, and the manifold point count. Friction is excluded. Normals point from the lower handle toward the higher handle. Positions and directions use world xyz in both dimensions. Sensors and disabled solver pairs produce no impulse reports. Overlap transitions retain their separate semantics.
+
+### Impact comparisons
+
+[Event tests](../../functions/tests/reference-events.test.ts) use a centred collision of two unit-density circles or spheres of radius 0.5 m with centres at x = ±0.5 m, velocities ∓2 m/s along X, no gravity, zero friction, restitution 0.75 and a timestep of 1/120 s. Rapier JS 0.21.0 returned a single force event with both force thresholds set to 0 or 100 N and none at 400 N. The measured force on the second body was 329.867218 N in 2D and 219.911484 N in 3D. PhysJS agrees within 0.00005 N.
+
+With hit events enabled on both shapes and one substep, Box2D 3.2.0 and Box3D 0.1.0 each reported a single impact at 4 m/s for thresholds of 0 and 2.5 m/s and none at 5 m/s. PhysJS reports the midpoint at x = 0, as did Box3D. Box2D returned x = 0.000962019 m. Box3D ordered the two shapes in reverse, flipping the normal. The tests compare the signed force in handle order and bound the point difference by 1 mm.

@@ -1,4 +1,4 @@
-# Finite-strain solids, three-dimensional beams and flat shells
+# Elastic and plastic solids, beams and flat shells
 
 These models use SI units and the version 1 [continuum file format](CONTINUUM.md). Their clocks advance only during time integration. External loads remain constant until you change the load buffer. The dense systems are intended for small meshes.
 
@@ -33,6 +33,99 @@ stepSolid(s, 0.001, { steps: 4 });
 Each increment stops once the free force residual norm falls below `absoluteTolerance` in N plus `relativeTolerance` times its initial norm. Both default to 1e−9. The default limit is 30 Newton corrections per increment. A report gives total accepted corrections, rejected trial steps and the final residual norm. Inverted tetrahedra and collapsed elements are inadmissible. Failure leaves the input state unchanged. Retry with smaller load increments or time steps and check supports. Load control may fail at buckling or a limit point. Linear tetrahedra can lock close to incompressibility. These elastic elements lack plasticity and self-contact.
 
 `solidModes(s)` solves the undamped eigenproblem at the current configuration, including geometric stiffness. First equilibrate the mesh to study small vibrations under prestress. Negative eigenvalues beyond roundoff indicate instability and cause a range error.
+
+## Small-strain J2 plasticity
+
+The [two-bar example](../../examples/plastic.yaml) pulls two bars in series to 110 N. Both stretch elastically. Only the first yields, leaving a permanent 1 mm extension when unloaded.
+
+```ts
+import { readFileSync } from 'node:fs';
+import { loadContinuum, solvePlastic, plasticResponse } from '@danielsimonjr/physjs';
+
+const s = loadContinuum(readFileSync('examples/plastic.yaml', 'utf8'), 'yaml');
+if (s.type !== 'plastic') throw Error('Expected a plasticity model');
+solvePlastic(s, { steps: 5 });
+console.log(s.displacement[6], plasticResponse(s).dissipated); // 0.0032 m, 0.1 J
+s.load.fill(0);
+solvePlastic(s, { steps: 4 });
+console.log(s.displacement[6]); // 0.001 m
+```
+
+`createPlastic` accepts the same geometry, supports, loads and masses as `createStructure`. Add a positive `yieldStress` σ₀ and optional nonnegative `hardening` H to each truss or tetrahedron, both in Pa. H measures the increase in yield stress per unit equivalent plastic strain α. Omit H for perfect plasticity. New models begin stress free. Version 1 JSON and YAML scenarios of type `plastic` describe initial conditions. Reuse the same model to retain the converged plastic history between calls.
+
+Set a node's optional `prescribed` xyz displacement in metres on fixed axes. Change the corresponding entries in `s.prescribed` to move supports after creation. The [shear example](../../examples/plastic-shear.json) imposes 3 mm of lateral displacement over 1 m. Its shear stress reaches 100 / √3 Pa. Setting `s.prescribed[6] = -0.003` and solving again reverses the yield direction.
+
+- `solvePlastic(s, { steps })` ramps from the last accepted loads and displacements to the new load and support targets. Static equilibrium clears velocities.
+- `stepPlastic(s, dt, { steps })` uses backward Euler with lumped mass and mass-proportional damping. Loads remain constant during dt and support targets interpolate linearly. Dynamic support reactions include inertia and damping.
+- Both return the Newton report described above. Each trial uses the history of the preceding converged increment. The solver commits the complete sequence together. On failure, time, displacements, velocities, reactions, accepted loads and plastic history stay unchanged. The caller's targets remain available for retry.
+
+Each linear tetrahedron has one constant strain tensor ε = sym ∇u. The trial deviatoric stress is s = 2μ dev(ε − εᵖ), with equivalent stress q = √(3 s ∶ s / 2). The yield radius is σ₀ + Hα. If q exceeds the radius, the return increment Δα is the excess divided by 3μ + H. The plastic strain increases by 3 Δα s / (2q). The corrected stress keeps the trial hydrostatic part. The truss uses signed axial plastic strain and divides the excess absolute stress by E + H. Its post-yield axial modulus is E H / (E + H).
+
+`plasticResponse(s, displacement)` evaluates a trial without changing the model. It returns internal nodal forces, the consistent tangent and per-element total, elastic and plastic strains, stress, equivalent stress, updated yield stress and equivalent plastic strain. Tensor entries use world axes and tensorial shear. Truss force and stress are positive in tension. The optional displacement defaults to the converged state, where the trial `increment` vanishes and points on the yield surface use the elastic unloading tangent. `elastic`, `hardening` and `dissipated` are volume integrals of recoverable elastic energy density, Hα²/2 and σ₀α respectively, in joules.
+
+Use small strains and rotations. This rate-independent model uses linear isotropic hardening and a dense solver limited to 512 nodes. It omits kinematic hardening, damage and finite-strain plastic flow. A perfectly plastic member can lose stiffness under force control. Prescribe displacement to follow a yield plateau. Use smaller increments to resolve changes in loading direction.
+
+### Verification
+
+[Plasticity tests](../../functions/tests/plastic.test.ts) exercise cyclic yielding, transient axial and shear motion, a 48-tetrahedron constant-stress patch, finite differences of the tangent and rollback after yielding. Four independent stress targets come from the published [MOOSE J2 regression tables](https://github.com/idaholab/moose/tree/5c358bfd900d49d32734012f541f61d419a518f1/modules/solid_mechanics/test/tests/j2_plasticity/gold). The comparison reproduces their affine displacement gradients on one tetrahedron with E = 2 MPa, ν = 0 and H = 0. The small-strain results agree with the printed normal stresses from the finite-strain tests at these tiny increments. All shear stresses are zero.
+
+| MOOSE table | Normal strains (µε) | σ₀ (Pa) | Normal stresses (Pa) |
+| --- | --- | --- | --- |
+| `small_deform1` | 1, 1, 1 | 1 | 2, 2, 2 |
+| `small_deform2` | 0, 0, 3.5 | 1 | 2, 2, 3 |
+| `small_deform3` | −3.5, 0, 0 | 1 | −3, −2, −2 |
+| `hard1` | −2.5, 0, 0 | 2 | −3, −1, −1 |
+
+## Planar beams with finite rotation
+
+The [rolling cantilever](../../examples/planar-beam.yaml) has length 1 m and bending rigidity EI = 1 N m². A 2π N m tip moment turns its tip through one complete revolution. The exact centerline is a circle. With eight elements the nodes trace a regular octagon with the same total turning angle.
+
+```ts
+import { readFileSync } from 'node:fs';
+import { loadContinuum, planarBeamResponse, solvePlanarBeam } from '@danielsimonjr/physjs';
+
+const s = loadContinuum(readFileSync('examples/planar-beam.yaml', 'utf8'), 'yaml');
+if (s.type !== 'planar-beam') throw Error('Expected a planar beam');
+solvePlanarBeam(s, { steps: 24 });
+console.log(s.displacement.slice(-3)); // about [−1 m, 0 m, 6.283 rad]
+console.log(planarBeamResponse(s).elastic); // about 19.74 J
+s.load.fill(0);
+solvePlanarBeam(s, { steps: 24 }); // straighten
+```
+
+Use `createPlanarBeam` or a version 1 JSON or YAML scenario with type `planar-beam`. Supply each `position` as an x, y pair in metres. Each node has three degrees of freedom, x translation, y translation and counterclockwise rotation about z. Give `load` as two world force components in N and a moment in N m. A true entry in `fixed` imposes the corresponding `prescribed` displacement in metres or radians, defaulting to zero. Shared nodes form rigid connections. Optional `mass` and `inertia` add point mass in kg and rotary inertia in kg m².
+
+Each member joins two node indices. Supply `young` in Pa, `area` in m², `iz` in m⁴ and `density` in kg/m³. The default Euler–Bernoulli member neglects transverse shear. Supply `shearRigidity` S = κGA in N for a Timoshenko shear correction. The current chord defines a rotating local frame. Its rotation φ from the reference orientation is unwrapped to the branch nearest the average nodal rotation. For reference length L and current length l, the stored energy consists of
+
+- axial stretch EA (l − L)² / (2L),
+- bending EI (θ₂ − θ₁)² / (2L),
+- relative rotation 6EI ((θ₁ + θ₂)/2 − φ)² / (L (1 + ψ)), with ψ = 12EI / (SL²) for the shear correction and zero otherwise.
+
+`planarBeamResponse(s, displacement)` returns that energy, its gradient and its full Cartesian Hessian, including geometric stiffness. Omit the trial displacement to evaluate the current model. The element results include chord rotation, length, axial strain, tension, shear, end section moments and curvatures. Positive shear points along the chord's left normal at the first node. Section moments are positive for increasing section angle along the member. The internal nodal moments equal the negative first section moment and positive second section moment.
+
+Change the `load` or `prescribed` buffers between calls. `solvePlanarBeam(s, { steps })` increments from the previous accepted loads and positions. `stepPlanarBeam(s, dt, { steps })` uses backward Euler under constant applied loads with linearly moving supports. Each member assigns half of ρAL and ρIL to each end as translational mass and rotary inertia. Optional `gravity` is an x, y acceleration pair. `damping` is mass proportional in s⁻¹.
+
+Newton backtracking accepts sufficient decrease in the residual norm or in total potential along a descent direction. This permits some temporary axial residual while bending a slender member. The convergence test still requires force and moment equilibrium. It takes the Euclidean norm of the numerical components in N and N m, so use tolerances appropriate to the model's scale. Failure rolls back all increments. Retry with smaller increments or a finer mesh.
+
+Use small local strains and refine the mesh to resolve curvature. Each end's rotation relative to its chord must stay below π/2 in magnitude. A collapsed chord is invalid. This dense model supports 2 to 512 nodes and planar motion. It omits self-contact, plastic bending, torsion, follower loads and continuation through limit points.
+
+### Planar beam verification
+
+The [beam tests](../../functions/tests/planar-beam.test.ts) check rigid rotations beyond one revolution, the energy gradient and tangent by central differences, closed-loop bending, unloading, dynamic inertia and rollback. Both small-deflection targets in [Project Chrono 10's static beam test](https://github.com/projectchrono/chrono/blob/10.0.0/src/tests/unit_tests/fea/utest_FEA_beams_static.cpp) are reproduced across its five loads from −2 to −10 N and meshes of three to seven members. The largest relative error against the published Euler–Bernoulli and shear-corrected formulas is below 6 × 10⁻⁷. These comparisons use the analytical targets in the test source.
+
+For an independent large-rotation check, a clamped 1 m beam with EA = 1000 N and EI = 1 N m carries tip force (Fₓ, Fᵧ) and moment M. With reference arc length r and stretch λ = 1 + (Fₓ cos θ + Fᵧ sin θ) / EA, the extensible elastica satisfies
+
+- dx/dr = λ cos θ and dy/dr = λ sin θ,
+- EI d²θ/dr² = λ (Fₓ sin θ − Fᵧ cos θ),
+- x(0) = y(0) = θ(0) = 0 and EI dθ/dr at r = 1 equals M.
+
+The reference values below were computed separately with SciPy 1.17 `solve_bvp`, tolerance 10⁻¹¹, starting from 10 uniform points with θ = r and other fields zero. The tests store the resulting coordinates and angles. PhysJS uses 16 members and eight increments between consecutive loads.
+
+| Fₓ, Fᵧ, M (N, N, N m) | Reference tip x, y, θ (m, m, rad) | PhysJS tip x, y, θ (m, m, rad) |
+| --- | --- | --- |
+| 0, 3, 0 | 0.746307, 0.605014, 0.987074 | 0.746379, 0.605215, 0.987364 |
+| 0, 3, 1 | 0.549107, 0.724739, 1.555645 | 0.549173, 0.725072, 1.556279 |
+| −1, 2, −0.5 | 0.867568, 0.459292, 0.603180 | 0.867693, 0.459311, 0.603169 |
 
 ## Three-dimensional frames
 

@@ -18,8 +18,8 @@ import {
 } from '@danielsimonjr/physjs-core';
 import { groupsMatch } from '../collision/broadphase';
 import { partition } from '../dynamics/islands';
-import { detectContacts } from '../collision/contacts';
-import { INTEGRATORS } from '../dynamics/integrators';
+import { planContacts } from '../collision/contacts';
+import { INTEGRATORS, positionModel } from '../dynamics/integrators';
 import { SAMPLE_LAYOUT, loadSample } from '../dynamics/sample';
 import { updateSleep, wakeTouched } from '../dynamics/sleep';
 import {
@@ -30,7 +30,7 @@ import {
   type ContactMaterial,
 } from '../dynamics/solver';
 import { applySpringLoads, jointLinks, jointRows } from '../joints/rows';
-import { updateTouching } from './events';
+import { updateTouching, queueContactReports } from './events';
 import { flattenBodies } from './planar';
 import { startTargets, finishTargets } from './targets';
 import { constrainVelocity } from './mobility';
@@ -77,8 +77,8 @@ function advanceVelocity(world: World, dt: number): void {
 }
 
 function advancePosition(world: World, dt: number): void {
-  const integrator = INTEGRATORS[world.integrator];
-  for (const [slot] of integrating(world)) integrator.position(world.bodies, slot, dt);
+  for (const [slot] of integrating(world))
+    INTEGRATORS[positionModel(world, slot)].position(world.bodies, slot, dt);
 }
 
 /** Shared pipeline. The solver can wake bodies between the two integration phases. */
@@ -96,6 +96,37 @@ export function stepWithPhases(
   report();
 }
 
+/** Start collision timing and prepare the same candidate list for both execution paths. */
+export function beginDetection(
+  world: World,
+  dt: number,
+  hooks?: StepHooks,
+  initiators?: ReadonlySet<BodyHandle>
+) {
+  if (!VALUE_RULES.positive.test(dt)) {
+    throw new RangeError(`dt must be ${VALUE_RULES.positive.description}; got ${dt}`);
+  }
+  const settings = world.solver.options;
+  const start = hooks?.profile ? performance.now() : 0;
+  const plan = planContacts(
+    world,
+    settings?.contactMargin ?? SOLVER_DEFAULTS.contactMargin,
+    settings?.recycleContacts ?? (settings?.contactRecycleDistance ?? 0) > 0,
+    initiators
+  );
+  return { start, plan };
+}
+
+function localDetection(
+  world: World,
+  dt: number,
+  hooks?: StepHooks,
+  initiators?: ReadonlySet<BodyHandle>
+) {
+  const { start, plan } = beginDetection(world, dt, hooks, initiators);
+  return { start, detection: plan.finish(), collisionJobs: 0 };
+}
+
 /** Assemble a step and defer integration of positions until the velocity solve completes. */
 export function beginStep(
   world: World,
@@ -103,21 +134,12 @@ export function beginStep(
   velocity: typeof step = advanceVelocity,
   position: typeof step = advancePosition,
   hooks?: StepHooks,
-  initiators?: ReadonlySet<BodyHandle>
+  initiators?: ReadonlySet<BodyHandle>,
+  collision = localDetection(world, dt, hooks, initiators)
 ) {
-  if (!VALUE_RULES.positive.test(dt)) {
-    throw new RangeError(`dt must be ${VALUE_RULES.positive.description}; got ${dt}`);
-  }
   const store = world.bodies;
   const overrides = new Map<ContactManifold, ContactMaterial>();
-  const settings = world.solver.options;
-  const start = hooks?.profile ? performance.now() : 0;
-  const detection = detectContacts(
-    world,
-    settings?.contactMargin ?? SOLVER_DEFAULTS.contactMargin,
-    settings?.recycleContacts ?? false,
-    initiators
-  );
+  const { start, detection, collisionJobs } = collision;
   const contacts = detection.manifolds;
   const detected = hooks?.profile ? performance.now() : 0;
   const manifolds = hooks?.filter ? contacts.filter(hooks.filter) : contacts;
@@ -151,6 +173,7 @@ export function beginStep(
     const solved = hooks?.profile ? performance.now() : 0;
     if (detection.next) world.solver.manifolds = detection.next;
     solve.finish();
+    queueContactReports(world, solve.batch.points, dt);
     position(world, dt);
     finishTargets(world);
     flattenBodies(world);
@@ -174,6 +197,7 @@ export function beginStep(
           islands: groups.length,
           rows: groups.reduce((n, g) => n + g.cost, 0),
           jobs,
+          collisionJobs,
           collisionMs: detected - start,
           preparationMs: prepared - detected,
           solveMs: solved - prepared,

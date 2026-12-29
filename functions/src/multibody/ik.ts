@@ -10,6 +10,8 @@ import { fields, scalar, vector } from '../continuum/common';
 import { checkedRotation, type Multibody } from './model';
 import { forwardKinematics, columns } from './dynamics';
 import { moveCoordinates, solveBox } from './step';
+import { projectOrientation } from './spherical';
+import { loopGeometry } from './loops';
 
 export interface MultibodyTarget {
   readonly id: string;
@@ -97,9 +99,16 @@ export function inverseKinematics(
   if (typeof lockBase !== 'boolean') throw new TypeError('lockBase must be boolean');
   const n = m.velocity.length;
   let work = { ...m, position: m.position.slice(), velocity: new Float64Array(n) };
-  for (const { limits, qIndex } of work.links)
+  for (const link of work.links) {
+    const { limits, qIndex } = link;
     if (limits)
       work.position[qIndex] = Math.max(limits[0]!, Math.min(limits[1]!, work.position[qIndex]!));
+    if (link.spherical)
+      work.position.set(
+        projectOrientation(link, checkedRotation(work.position.subarray(qIndex, qIndex + 4))),
+        qIndex
+      );
+  }
 
   function evaluate(state: Multibody, linearize: boolean) {
     const frames = forwardKinematics(state);
@@ -138,6 +147,18 @@ export function inverseKinematics(
           goal.rotationWeight,
           jac.map((c) => ({ dof: c.dof, direction: tangent(c.angular) }))
         );
+      }
+    }
+    for (const loop of state.loops ?? []) {
+      const { rows } = loopGeometry(state, frames, loop);
+      positionError = Math.max(positionError, Math.hypot(...rows.map((r) => r.error)));
+      for (const { error, jac } of rows) {
+        cost += error * error;
+        if (!linearize) continue;
+        for (const [i, a] of jac.entries()) {
+          rhs[i]! -= a * error;
+          for (const [j, b] of jac.entries()) matrix[i]![j]! += a * b;
+        }
       }
     }
     return {
@@ -182,17 +203,17 @@ export function inverseKinematics(
     // At a straight elbow the first derivative of reach vanishes. Probe weak
     // directions of the damped system, retaining only cost-decreasing steps.
     let escaped = false;
-    for (const { rotary, dof } of work.links) {
+    probes: for (const { rotary, dof, spherical } of work.links) {
       if (!rotary) continue;
-      for (const sign of [1, -1]) {
-        const probe = new Array<number>(n).fill(0);
-        probe[dof] = sign * maxStep * damping * damping;
-        if (improve(solveBox(bounds, matrix, probe))) {
-          escaped = true;
-          break;
+      for (let index = dof; index < dof + (spherical ? 3 : 1); index++)
+        for (const sign of [1, -1]) {
+          const probe = new Array<number>(n).fill(0);
+          probe[index] = sign * maxStep * damping * damping;
+          if (improve(solveBox(bounds, matrix, probe))) {
+            escaped = true;
+            break probes;
+          }
         }
-      }
-      if (escaped) break;
     }
     if (!escaped) return result;
   }

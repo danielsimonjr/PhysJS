@@ -3,6 +3,7 @@
 import {
   COLLISION_DEFAULTS,
   type ColliderRecord,
+  type ColliderHandle,
   type BodyHandle,
   type CachedManifold,
   type ContactManifold,
@@ -12,10 +13,11 @@ import {
 import { readValue, rejectUnknownKeys, requireRecord } from '../world/validate';
 import { requireSlot } from '../world/handles';
 import { isPlanar } from '../world/planar';
+import { transport, getContactRecycleDistance } from './recycle';
 import { acceptChainContact } from './chain';
 import { sweepAndPrune, treePairs } from './broadphase';
 import { manifoldPoints, proximity } from './narrowphase';
-import { colliderPose } from './pose';
+import { colliderPose, type Pose } from './pose';
 import { shapeProxy, type Proxy } from './proxy';
 
 /** What `findContacts` takes. */
@@ -74,6 +76,41 @@ function transform(world: World, c: ColliderRecord) {
 const unchanged = (pose: readonly number[], now: number[]) =>
   pose.every((x, k) => Object.is(x, now[k]));
 
+interface ContactShape {
+  readonly handle: ColliderHandle;
+  readonly record: ColliderRecord;
+  readonly pose: Pose;
+}
+
+/** Serializable input. Sharing a shape between pairs avoids cloning it repeatedly per job. */
+export type ContactPair = readonly [ContactShape, ContactShape];
+
+export function testContact(
+  [a, b]: ContactPair,
+  margin: number,
+  planar: boolean
+): ContactManifold | undefined {
+  const A = shapeProxy(a.record.shape, a.pose);
+  const B = shapeProxy(b.record.shape, b.pose);
+  const near = proximity(A, B);
+  if (
+    near.separation > margin ||
+    !acceptChainContact(a.record, A, near, true) ||
+    !acceptChainContact(b.record, B, near, false)
+  )
+    return;
+  const points = manifoldPoints(A, B, near, margin);
+  const [nx, ny, nz] = near.normal;
+  return {
+    colliderA: a.handle,
+    colliderB: b.handle,
+    bodyA: a.record.body,
+    bodyB: b.record.body,
+    normal: [nx!, ny!, planar ? 0 : nz!],
+    points: planar ? planarPoints(points) : points,
+  };
+}
+
 /** Only the stepping pipeline writes the optional geometry cache. Query calls are independent. */
 export function detectContacts(
   world: World,
@@ -81,61 +118,89 @@ export function detectContacts(
   recycle: boolean,
   initiators?: ReadonlySet<BodyHandle>
 ) {
-  const next = recycle ? new Map<string, CachedManifold>() : undefined;
-  let recycled = 0;
+  return planContacts(world, margin, recycle, initiators).finish();
+}
+
+/** Keep cache hits in broadphase order, even when fresh pairs are tested concurrently. */
+export function planContacts(
+  world: World,
+  margin: number,
+  recycle: boolean,
+  initiators?: ReadonlySet<BodyHandle>
+) {
   const { byHandle } = world.colliders;
-  const manifolds: ContactManifold[] = [];
   const candidates =
     world.solver.options?.broadphase === 'tree'
       ? treePairs(world, margin, initiators)
       : sweepAndPrune(world, margin, initiators);
-  for (const [ha, hb] of candidates) {
-    const a = byHandle.get(ha)!;
-    const b = byHandle.get(hb)!;
-    // Shape and local transform are fixed over a collider handle's lifetime.
-    // Masks and disabled pairs have already been rejected by the broadphase.
-    const key = next ? ha + ':' + hb : '';
-    const old = next && world.solver.manifolds?.get(key);
-    if (
-      old &&
-      old.margin === margin &&
-      unchanged(old.poseA, transform(world, a)) &&
-      unchanged(old.poseB, transform(world, b))
-    ) {
-      manifolds.push(structuredClone(old.manifold));
-      next!.set(key, old);
-      recycled++;
-      continue;
+  const planar = isPlanar(world);
+  const pending: ContactPair[] = [];
+  const hits = new Map<number, { original: CachedManifold; current: ContactManifold }>();
+  const limit = getContactRecycleDistance(world);
+  const excluded = world.solver.freshContacts;
+  const eligible = (a: ColliderHandle, b: ColliderHandle) =>
+    !excluded || (!excluded.has(byHandle.get(a)!.body) && !excluded.has(byHandle.get(b)!.body));
+  const inputs = new Map<ColliderHandle, ContactShape>();
+  function input(handle: ColliderHandle) {
+    let shape = inputs.get(handle);
+    if (!shape) {
+      const record = byHandle.get(handle)!;
+      shape = { handle, record, pose: colliderPose(world, record) };
+      inputs.set(handle, shape);
     }
-    const A = colliderProxy(world, a);
-    const B = colliderProxy(world, b);
-    const near = proximity(A, B);
-    if (
-      near.separation > margin ||
-      !acceptChainContact(a, A, near, true) ||
-      !acceptChainContact(b, B, near, false)
-    )
-      continue;
-    const planar = isPlanar(world);
-    const points = manifoldPoints(A, B, near, margin);
-    const [nx, ny, nz] = near.normal;
-    manifolds.push({
-      colliderA: ha,
-      colliderB: hb,
-      bodyA: a.body,
-      bodyB: b.body,
-      normal: [nx!, ny!, planar ? 0 : nz!],
-      points: planar ? planarPoints(points) : points,
-    });
-    if (next)
-      next.set(key, {
-        manifold: structuredClone(manifolds.at(-1)!),
-        poseA: transform(world, a),
-        poseB: transform(world, b),
-        margin,
-      });
+    return shape;
   }
-  return { manifolds, next, recycled, pairs: candidates.length };
+  for (let index = 0; index < candidates.length; index++) {
+    const [ha, hb] = candidates[index]!;
+    const old = recycle && world.solver.manifolds?.get(ha + ':' + hb);
+    if (old && old.margin === margin && eligible(ha, hb)) {
+      const a = byHandle.get(ha)!,
+        b = byHandle.get(hb)!;
+      const nowA = transform(world, a),
+        nowB = transform(world, b);
+      let current: ContactManifold | undefined;
+      if (unchanged(old.poseA, nowA) && unchanged(old.poseB, nowB))
+        current = structuredClone(old.manifold);
+      else if (limit > 0 && !a.sensor && !b.sensor && !a.oneSided && !b.oneSided)
+        current = transport(old, nowA, nowB, limit);
+      if (current) {
+        hits.set(index, { original: old, current });
+        continue;
+      }
+    }
+    pending.push([input(ha), input(hb)]);
+  }
+  return { pending, margin, planar, finish };
+
+  function finish(results?: readonly (ContactManifold | undefined)[]) {
+    const next = recycle ? new Map<string, CachedManifold>() : undefined;
+    const manifolds: ContactManifold[] = [];
+    let slot = 0;
+    for (let index = 0; index < candidates.length; index++) {
+      const old = hits.get(index);
+      const manifold = old
+        ? old.current
+        : results
+          ? results[slot++]
+          : testContact(pending[slot++]!, margin, planar);
+      if (!manifold) continue;
+      manifolds.push(manifold);
+      if (next) {
+        const [ha, hb] = candidates[index]!;
+        if (!eligible(ha, hb)) continue;
+        next.set(
+          ha + ':' + hb,
+          old?.original ?? {
+            manifold: structuredClone(manifold),
+            poseA: transform(world, byHandle.get(ha)!),
+            poseB: transform(world, byHandle.get(hb)!),
+            margin,
+          }
+        );
+      }
+    }
+    return { manifolds, next, recycled: hits.size, pairs: candidates.length };
+  }
 }
 
 /** Points closer than this in the plane are one 2-D contact, metres. */

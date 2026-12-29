@@ -70,7 +70,7 @@ export class SparseSolveError extends RangeError {
 }
 
 // Extract the free equations and add the diagonal inertia without forming M or K densely.
-function reduced(s: SparseStructure, spring: number, inertia: number): CsrMatrix {
+export function reduced(s: SparseStructure, spring: number, inertia: number): CsrMatrix {
   const { free, stiffness, mass } = s;
   const index = new Int32Array(stiffness.rows).fill(-1);
   const entries = new Triplets(free.length);

@@ -24,8 +24,15 @@ export interface Proximity {
   readonly pointB: number[];
 }
 
-/** A normal for coincident cores: centre to centre, else across A's segment, else +Y. */
+/** A stable separating direction for coincident cores. */
 function fallbackNormal(A: Proxy, B: Proxy): number[] {
+  // A flat Minkowski difference cannot seed an EPA tetrahedron. A point
+  // inside a triangular core exits through a face even when off centre.
+  const plane = A.planeNormal ?? (B.planeNormal && neg(B.planeNormal));
+  if (plane) {
+    const delta = sub(B.support(neg(plane)), A.support(plane));
+    return dot(delta, plane) < 0 ? neg(plane) : plane;
+  }
   const { tolerance } = COLLISION_DEFAULTS;
   const across = A.ends && sub(A.ends[1], A.ends[0]);
   const perpendicular =

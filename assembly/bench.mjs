@@ -23,10 +23,22 @@ function runner(advance) {
 }
 
 const ts = runner(step);
-const wasm = runner(createWasmStepper());
+const scalar = runner(createWasmStepper({ simd: 'off' }));
+const selected = createWasmStepper();
+const wasm = runner(selected);
 for (let i = 0; i < 9; i++) {
-  const order = i % 2 === 0 ? [ts, wasm] : [wasm, ts];
+  const order = [
+    [ts, scalar, wasm],
+    [scalar, wasm, ts],
+    [wasm, ts, scalar],
+  ][i % 3];
   for (const trial of order) trial.run();
 }
-if (ts.checksum() !== wasm.checksum()) throw new Error('World checksums differ');
-console.table({ 'TypeScript (ms)': ts.median(), 'WASM (ms)': wasm.median() });
+if (ts.checksum() !== wasm.checksum() || ts.checksum() !== scalar.checksum())
+  throw new Error('World checksums differ');
+console.table({
+  'TypeScript (ms)': ts.median(),
+  'Scalar WASM (ms)': scalar.median(),
+  'Auto WASM (ms)': wasm.median(),
+  SIMD: selected.simd,
+});

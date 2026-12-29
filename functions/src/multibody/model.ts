@@ -2,6 +2,7 @@ import { JOINT_TYPES, type JointTypeName, type NumericInput } from '@danielsimon
 import { unit } from '../collision/vector';
 import { fields, gravity, scalar, vector } from '../continuum/common';
 import { readValue } from '../world/validate';
+import { swingTwist } from './spherical';
 
 /** Joint-space PD servo. Target and speed use radians or metres. */
 export interface MultibodyDrive {
@@ -13,11 +14,23 @@ export interface MultibodyDrive {
   readonly maxEffort: number;
 }
 
+/** Quaternion PD drive with independent torque bounds along the parent axes. */
+export interface MultibodySphericalDrive {
+  /** Target joint rotation, [w,x,y,z], relative to the rest pose. */
+  readonly target: NumericInput;
+  /** Relative angular velocity in parent axes, in rad/s. */
+  readonly speed?: NumericInput;
+  readonly stiffness: number;
+  readonly damping: number;
+  /** Torque bound per component, N m. */
+  readonly maxEffort: number;
+}
+
 /** A principal-axis rigid body and its joint to an earlier link or the fixed base. */
 export interface MultibodyLink {
   readonly id: string;
   readonly parent?: string;
-  readonly type: Extract<JointTypeName, 'fixed' | 'revolute' | 'hinge' | 'prismatic'>;
+  readonly type: Extract<JointTypeName, 'fixed' | 'revolute' | 'hinge' | 'prismatic' | 'spherical'>;
   /** Position of the joint at zero displacement, in the parent's COM frame. */
   readonly origin?: NumericInput;
   /** Orientation of this body's principal axes in the parent frame at zero. */
@@ -32,6 +45,15 @@ export interface MultibodyLink {
   readonly coordinate?: number;
   readonly speed?: number;
   readonly drive?: MultibodyDrive;
+  /** Spherical only. Relative rotation from the rest orientation, [w,x,y,z]. */
+  readonly orientation?: NumericInput;
+  /** Spherical only. Relative angular velocity resolved in the parent axes. */
+  readonly angularVelocity?: NumericInput;
+  /** Spherical swing half-angle in radians, about the given axis (default +X). */
+  readonly coneAngle?: number;
+  /** Spherical signed twist interval in radians about the same axis. */
+  readonly twistLimits?: NumericInput;
+  readonly sphericalDrive?: MultibodySphericalDrive;
 }
 
 /** An optional unconstrained root. All velocities are world-frame vectors. */
@@ -45,10 +67,41 @@ export interface MultibodyBase {
   readonly angularVelocity?: NumericInput;
 }
 
+/** A bilateral constraint between two link points or a link point and the world. */
+export interface MultibodyLoop {
+  readonly id: string;
+  readonly type: 'point' | 'distance';
+  readonly linkA: string;
+  /** Leave out to fix anchorB in the world frame. */
+  readonly linkB?: string;
+  /** Offsets in each link's COM frame, defaulting to the origin. */
+  readonly anchorA?: NumericInput;
+  readonly anchorB?: NumericInput;
+  /** Positive separation in metres, required only for distance loops. */
+  readonly length?: number;
+  /** Fraction of closure error to remove per substep, in [0,1]. Defaults to 0.25. */
+  readonly stabilization?: number;
+}
+
+/** Compiled loop and the last step's world reaction on endpoint B. */
+export interface MultibodyClosure {
+  readonly id: string;
+  readonly type: MultibodyLoop['type'];
+  readonly a: number;
+  readonly b: number;
+  readonly anchorA: number[];
+  readonly anchorB: number[];
+  readonly length: number;
+  readonly stabilization: number;
+  readonly impulse: Float64Array;
+  readonly force: Float64Array;
+}
+
 export interface MultibodyDescriptor {
   readonly gravity?: NumericInput;
   readonly floatingBase?: MultibodyBase;
   readonly links: readonly MultibodyLink[];
+  readonly loops?: readonly MultibodyLoop[];
 }
 
 export interface MultibodyNode {
@@ -61,6 +114,12 @@ export interface MultibodyNode {
   readonly qIndex: number;
   readonly floating: boolean;
   readonly rotary: boolean;
+  /** Present on three-degree-of-freedom spherical joints. */
+  readonly spherical?: {
+    readonly coneAngle: number | undefined;
+    readonly twistLimits: number[] | undefined;
+    drive: MultibodySphericalDrive | undefined;
+  };
   readonly origin: number[];
   readonly rotation: number[];
   readonly axis: number[];
@@ -73,8 +132,9 @@ export interface MultibodyNode {
 
 export interface Multibody {
   readonly links: readonly MultibodyNode[];
+  readonly loops?: readonly MultibodyClosure[];
   readonly gravity: number[];
-  /** One entry per movable joint, preceded by [x,y,z,w,qx,qy,qz] for a floating base. */
+  /** A quaternion per spherical joint and one value per scalar joint, preceded by [x,y,z,w,qx,qy,qz] for a floating base. */
   readonly position: Float64Array;
   /** Movable joint speeds, preceded by base linear and angular velocity when floating. */
   readonly velocity: Float64Array;
@@ -118,9 +178,96 @@ function principalFrame(body: MultibodyBase | MultibodyLink) {
 const optionalVector = (name: string, value: NumericInput | undefined) =>
   value === undefined ? zero.slice() : vector(name, value);
 
+function sphereDrive(drive: MultibodySphericalDrive): MultibodySphericalDrive {
+  fields('sphericalDrive', drive, ['target', 'speed', 'stiffness', 'damping', 'maxEffort']);
+  const stiffness = scalar('stiffness', drive.stiffness, 'nonNegative');
+  const damping = scalar('damping', drive.damping, 'nonNegative');
+  if (stiffness === 0 && damping === 0) throw new RangeError('drive needs stiffness or damping');
+  return {
+    stiffness,
+    damping,
+    target: checkedRotation(drive.target),
+    speed: optionalVector('speed', drive.speed),
+    maxEffort: scalar('maxEffort', drive.maxEffort, 'nonNegative'),
+  };
+}
+
+function sphericalState(link: MultibodyLink, axis: number[], q: number[]) {
+  const coneAngle =
+    link.coneAngle === undefined ? undefined : scalar('coneAngle', link.coneAngle, 'nonNegative');
+  if (coneAngle !== undefined && coneAngle > Math.PI)
+    throw new RangeError('expected coneAngle in [0, pi]');
+  const twistLimits =
+    link.twistLimits === undefined
+      ? undefined
+      : readValue('twistLimits', link.twistLimits, { components: 2, rule: 'finite' });
+  if (
+    twistLimits &&
+    (twistLimits[0]! > twistLimits[1]! || twistLimits[0]! <= -Math.PI || twistLimits[1]! >= Math.PI)
+  )
+    throw new RangeError('expected ordered twist limits strictly inside (-pi, pi)');
+  const { swing, angle } = swingTwist(q, axis);
+  if (
+    (coneAngle !== undefined && swing > coneAngle + 1e-12) ||
+    (twistLimits && (angle < twistLimits[0]! - 1e-12 || angle > twistLimits[1]! + 1e-12))
+  )
+    throw new RangeError('initial orientation outside spherical limits');
+  return {
+    coneAngle,
+    twistLimits,
+    drive: link.sphericalDrive === undefined ? undefined : sphereDrive(link.sphericalDrive),
+  };
+}
+
+function compileLoops(
+  input: readonly MultibodyLoop[],
+  ids: ReadonlyMap<string, number>
+): MultibodyClosure[] {
+  if (!Array.isArray(input)) throw new TypeError('expected an array of loops');
+  const names = new Set<string>();
+  return Array.from(input as readonly MultibodyLoop[], (loop) => {
+    fields('loop', loop, [
+      'id',
+      'type',
+      'linkA',
+      'linkB',
+      'anchorA',
+      'anchorB',
+      'length',
+      'stabilization',
+    ]);
+    if (typeof loop.id !== 'string' || !loop.id.trim() || names.has(loop.id))
+      throw new TypeError('expected a unique nonempty loop id');
+    names.add(loop.id);
+    if (loop.type !== 'point' && loop.type !== 'distance')
+      throw new TypeError('expected a point or distance loop');
+    const a = ids.get(loop.linkA),
+      b = loop.linkB === undefined ? -1 : ids.get(loop.linkB);
+    if (a === undefined || b === undefined || a === b)
+      throw new RangeError('expected distinct existing loop endpoints');
+    if (loop.type === 'point' && loop.length !== undefined)
+      throw new TypeError('point loops have no length');
+    return {
+      id: loop.id,
+      type: loop.type,
+      a,
+      b,
+      anchorA: optionalVector('anchorA', loop.anchorA),
+      anchorB: optionalVector('anchorB', loop.anchorB),
+      length: loop.type === 'point' ? 0 : scalar('length', loop.length),
+      stabilization:
+        loop.stabilization === undefined
+          ? 0.25
+          : scalar('stabilization', loop.stabilization, 'unitInterval'),
+      impulse: new Float64Array(3),
+      force: new Float64Array(3),
+    };
+  });
+}
+
 /** Compile a parent-before-child tree and copy all inputs. */
 export function createMultibody(descriptor: MultibodyDescriptor): Multibody {
-  fields('multibody', descriptor, ['links', 'gravity', 'floatingBase']);
+  fields('multibody', descriptor, ['links', 'gravity', 'floatingBase', 'loops']);
   const root = descriptor.floatingBase;
   if (!Array.isArray(descriptor.links) || (!descriptor.links.length && root === undefined))
     throw new TypeError('expected a links array and at least one body');
@@ -178,6 +325,11 @@ export function createMultibody(descriptor: MultibodyDescriptor): Multibody {
       'coordinate',
       'speed',
       'drive',
+      'orientation',
+      'angularVelocity',
+      'coneAngle',
+      'twistLimits',
+      'sphericalDrive',
     ]);
     if (typeof link.id !== 'string' || !link.id.trim() || indices.has(link.id))
       throw new TypeError('expected a unique nonempty link id');
@@ -185,9 +337,28 @@ export function createMultibody(descriptor: MultibodyDescriptor): Multibody {
     if (parent === undefined) throw new RangeError('expected an earlier parent for ' + link.id);
     indices.set(link.id, links.length);
     const joint = JOINT_TYPES.find((row) => row.name === link.type);
-    if (!joint || !['fixed', 'hinge', 'revolute', 'prismatic'].includes(joint.name))
-      throw new TypeError('expected a fixed, hinge, revolute or prismatic joint');
+    if (!joint || !['fixed', 'hinge', 'revolute', 'prismatic', 'spherical'].includes(joint.name))
+      throw new TypeError('expected a fixed, hinge, revolute, prismatic or spherical joint');
     const fixed = joint.name === 'fixed';
+    const spherical = joint.name === 'spherical';
+    if (
+      spherical &&
+      [link.limits, link.coordinate, link.speed, link.drive].some((v) => v !== undefined)
+    )
+      throw new TypeError(
+        'use orientation, angularVelocity, coneAngle, twistLimits or sphericalDrive for a spherical joint'
+      );
+    if (
+      !spherical &&
+      [
+        link.orientation,
+        link.angularVelocity,
+        link.coneAngle,
+        link.twistLimits,
+        link.sphericalDrive,
+      ].some((v) => v !== undefined)
+    )
+      throw new TypeError('expected a spherical joint for spherical parameters');
     if (
       fixed &&
       [link.limits, link.coordinate, link.speed, link.drive].some((v) => v !== undefined)
@@ -199,7 +370,9 @@ export function createMultibody(descriptor: MultibodyDescriptor): Multibody {
       ? zero.slice()
       : link.type === 'revolute'
         ? [0, 0, 1]
-        : unit(vector('axis', link.axis));
+        : spherical && link.axis === undefined
+          ? [1, 0, 0]
+          : unit(vector('axis', link.axis));
     if (!axis || !axis.every(Number.isFinite) || (!fixed && !axis.some((x) => x !== 0)))
       throw new RangeError('invalid joint axis');
     const limits =
@@ -208,7 +381,13 @@ export function createMultibody(descriptor: MultibodyDescriptor): Multibody {
         : readValue('limits', link.limits, { components: 2, rule: 'finite' });
     const dof = fixed ? -1 : velocity.length;
     const qIndex = fixed ? -1 : position.length;
-    if (!fixed) {
+    let sphere: MultibodyNode['spherical'];
+    if (spherical) {
+      const q = link.orientation === undefined ? [1, 0, 0, 0] : checkedRotation(link.orientation);
+      sphere = sphericalState(link, axis, q);
+      position.push(...q);
+      velocity.push(...optionalVector('angularVelocity', link.angularVelocity));
+    } else if (!fixed) {
       const q = link.coordinate === undefined ? 0 : scalar('coordinate', link.coordinate, 'finite');
       if (limits && (q < limits[0]! || q > limits[1]!))
         throw new RangeError('coordinate outside joint limits');
@@ -221,7 +400,8 @@ export function createMultibody(descriptor: MultibodyDescriptor): Multibody {
       dof,
       qIndex,
       floating: false,
-      rotary: joint.angular === 'hinge',
+      rotary: spherical || joint.angular === 'hinge',
+      ...(sphere && { spherical: sphere }),
       axis,
       origin: optionalVector('origin', link.origin),
       center: optionalVector('center', link.center),
@@ -230,8 +410,10 @@ export function createMultibody(descriptor: MultibodyDescriptor): Multibody {
       drive: link.drive === undefined ? undefined : driveParameters(link.drive),
     });
   }
+  const loops = descriptor.loops === undefined ? [] : compileLoops(descriptor.loops, indices);
   return {
     links,
+    ...(loops.length > 0 && { loops }),
     gravity: gravity(descriptor.gravity),
     position: Float64Array.from(position),
     velocity: Float64Array.from(velocity),
@@ -245,6 +427,18 @@ export function createMultibody(descriptor: MultibodyDescriptor): Multibody {
 export function setMultibodyDrive(m: Multibody, id: string, drive?: MultibodyDrive): void {
   const node = m.links.find((link) => link.id === id);
   if (!node) throw new RangeError('unknown link ' + id);
-  if (node.dof < 0 || node.floating) throw new RangeError('expected a movable joint');
+  if (node.dof < 0 || node.floating || node.spherical)
+    throw new RangeError('expected a movable scalar joint');
   node.drive = drive === undefined ? undefined : driveParameters(drive);
+}
+
+/** Replace a spherical servo, or omit the last argument to disable it. */
+export function setMultibodySphericalDrive(
+  m: Multibody,
+  id: string,
+  drive?: MultibodySphericalDrive
+): void {
+  const joint = m.links.find((link) => link.id === id)?.spherical;
+  if (!joint) throw new RangeError('expected a spherical joint');
+  joint.drive = drive === undefined ? undefined : sphereDrive(drive);
 }

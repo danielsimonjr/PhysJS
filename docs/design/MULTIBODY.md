@@ -1,6 +1,6 @@
 # Reduced-coordinate multibodies
 
-A multibody represents a branched rigid mechanism with a fixed or freely moving base. Joints share one generalized position and speed each. The [articulation example](../../examples/articulation.json) drives a turntable, pivot and extension carrying a rigid tool.
+A multibody represents a branched rigid mechanism with a fixed or freely moving base. Additional point and distance constraints can close kinematic loops between branches. Scalar joints have one coordinate and one speed each. A spherical joint has one quaternion and three angular speeds. The [articulation example](../../examples/articulation.json) drives a turntable, pivot and extension carrying a rigid tool.
 
 ```ts
 import { readFileSync } from 'node:fs';
@@ -25,7 +25,8 @@ List each link after its parent. Use unique string IDs and supply positive `mass
 
 - `origin` is the joint position in the parent frame at zero displacement. `rotation` is the child-to-parent quaternion [w, x, y, z] at zero displacement. `center` runs from the joint to the child COM in child axes. Offsets default to zero and rotations to identity.
 - A `hinge` turns about an `axis` in the parent frame. A `revolute` turns about parent +Z. A `prismatic` slides along the parent-frame `axis`. Axes are normalized on input.
-- Set initial `coordinate` and `speed` in radians and rad/s, or metres and m/s. Both default to zero. The initial coordinate must satisfy any `limits` pair [lower, upper]. Equal limits lock the coordinate. Angular coordinates are unwrapped.
+- For a scalar joint, set initial `coordinate` and `speed` in radians and rad/s, or metres and m/s. Both default to zero. The initial coordinate must satisfy any `limits` pair [lower, upper]. Equal limits lock the coordinate. Angular coordinates are unwrapped.
+- A `spherical` joint holds the pivot fixed in the parent and can turn in three dimensions. Set its initial `orientation` and `angularVelocity` as described below.
 - A `fixed` joint moves with its parent and contributes physical mass and inertia. It has no coordinate, speed, axis, limits or drive.
 
 `model.position` and `model.velocity` are mutable Float64Arrays in movable-link order. A floating base prepends seven positions [x, y, z, w, qx, qy, qz] and six velocities [vx, vy, vz, ωx, ωy, ωz]. The base velocities are expressed in world axes at the base COM. Each entry of `model.links` gives the indices `qIndex` and `dof` into the two arrays, or −1 for fixed joints. Accelerations, impulses and efforts follow the velocity order, including the world force and torque about the floating root COM.
@@ -40,13 +41,100 @@ stepMultibody(free, 0.1, [0, 0, 0, 0, 0, 0, 1]);
 // Hub angular speed is −0.1 rad/s. The rotor turns at +0.3 rad/s relative to the hub.
 ```
 
+## Spherical joints
+
+The [spatial pendulum](../../examples/spherical-pendulum.json) starts with its centre 0.6 m to the right and 0.8 m below a fixed pivot. An angular velocity of [−0.8, −0.6, 0] rad/s gives an initial velocity of 1 m/s along +Z. Gravity then swings the bob through three dimensions.
+
+```ts
+import { readFileSync } from 'node:fs';
+import { createMultibody, forwardKinematics, stepMultibody } from '@danielsimonjr/physjs';
+
+const pendulum = createMultibody(
+  JSON.parse(readFileSync('examples/spherical-pendulum.json', 'utf8'))
+);
+for (let i = 0; i < 4; i++) {
+  stepMultibody(pendulum, 0.25, undefined, 60);
+  console.log(pendulum.time, forwardKinematics(pendulum)[0]!.position);
+}
+```
+
+Set `type: 'spherical'` to give one link a three-axis pivot. The optional `orientation` quaternion [w, x, y, z] defaults to identity. It occupies four entries of `position` starting at `qIndex`. The optional `angularVelocity` defaults to zero and occupies three entries of `velocity` starting at `dof`. Use those same three slots for angular acceleration, torque, motor effort and angular impulse. The joint quantities are expressed in **parent principal axes**, or world axes for a fixed-base joint with no parent.
+
+The world orientation is the product of the parent's world rotation, the joint's `orientation` and the link's rest `rotation`, in that order. The integrator left-multiplies the relative quaternion by the incremental rotation and renormalizes. The three Jacobian columns rotate with the parent. The acceleration includes the cross product of the parent's angular velocity and the relative rate in world coordinates. This convention also applies when a spherical link is mounted on a floating base.
+
+### Limits and orientation control
+
+The optional `axis` gives the twist axis in the rest pose and defaults to parent +X. Set `coneAngle` to the maximum swing away from that axis in radians, between zero and π. A zero cone permits pure twist. Supply `twistLimits` as an ordered pair of signed angles strictly inside (−π, π). Equal endpoints hold a constant twist. At a 180° reversal there is no unique twist and the solver reads it as zero. Use a smaller swing limit for applications that require continuous twist control. The initial orientation must satisfy the supplied bounds.
+
+```ts
+import { createMultibody, setMultibodySphericalDrive } from '@danielsimonjr/physjs';
+
+const shoulder = createMultibody({
+  links: [{
+    id: 'arm', type: 'spherical', mass: 2, inertia: [0.1, 0.3, 0.3],
+    center: [0.5, 0, 0], axis: [1, 0, 0], coneAngle: 1.2, twistLimits: [-0.5, 0.5],
+  }],
+});
+setMultibodySphericalDrive(shoulder, 'arm', {
+  target: [Math.cos(0.3), 0, 0, Math.sin(0.3)],
+  stiffness: 100, damping: 15, maxEffort: 20,
+});
+```
+
+A `sphericalDrive` uses a relative quaternion `target`, optional three-component `speed` in rad/s, nonnegative `stiffness` and `damping`, and `maxEffort` in N m **per parent axis**. The controller uses the shortest rotation vector to the target and an implicit linearization of the error over the substep. Set stiffness to zero for rate control. Omit the last argument of `setMultibodySphericalDrive` to disable the servo.
+
+Swing speed is constrained in a two-dimensional tangent disk. The radius is the cone angle divided by the substep duration, and the centre accounts for the current swing. The solver finds the compressive disk reaction together with the twist stop, motors and contact impulses. It projects the resulting quaternion onto the permitted angular range to correct curvature error. IK applies the same orientation bounds to its trial poses. Reduce the step near a stop when swing and twist change quickly. Several simultaneously active cones can require repeated dense solves.
+
+### Reference measurements
+
+The [spherical regression tests](../../functions/tests/multibody-spherical.test.ts) compare the spatial pendulum against Chrono 10.0.0 and Rapier 3D 0.21.0. Both runs used a solid sphere of radius 0.1 m and density 10 kg/m³, gravity [0, −9.81, 0] m/s², the initial pose and rates above, a fixed support and a spherical joint at the world origin. Sleeping was disabled and the time step was 1/240 s. Chrono used `ChSystemNSC` and `ChLinkLockSpherical`. Rapier used `JointData.spherical` with its default solver settings. The largest centre-position differences at 0.25, 0.5, 0.75 and 1 s were below 0.25 mm against Chrono and 3.2 mm against Rapier. The tests also compare a planar release against the recorded periods for Box3D, Chrono and Rapier 3D.
+
+## Closed mechanisms
+
+Keep the parent list acyclic. Use `loops` to join two points after defining the links. The [four-bar example](../../examples/four-bar.json) has a 0.6 m crank, a 2.1 m coupler and a 1.2 m rocker. The crank and rocker pivot on a fixed support 2 m apart. A point constraint joins the far end of the coupler to the tip of the rocker. A speed drive on the crank turns the linkage.
+
+```ts
+import { readFileSync } from 'node:fs';
+import { createMultibody, multibodyLoopState, stepMultibody } from '@danielsimonjr/physjs';
+
+const fourBar = createMultibody(JSON.parse(readFileSync('examples/four-bar.json', 'utf8')));
+let largestGap = 0;
+for (let i = 0; i < 840; i++) {
+  stepMultibody(fourBar, 1 / 240);
+  largestGap = Math.max(largestGap, multibodyLoopState(fourBar, 'pin').error);
+}
+console.log(largestGap, multibodyLoopState(fourBar, 'pin').force);
+```
+
+Each loop has a unique `id` and a `linkA`. Omit `linkB` to hold the second point fixed in the world. Both `anchorA` and `anchorB` default to [0, 0, 0]. Specify them in the corresponding link's principal axes relative to its COM. With no `linkB`, supply `anchorB` in world coordinates. All anchors use three components.
+
+- A `'point'` loop makes the two anchors coincide. Their relative orientation remains free.
+- A `'distance'` loop maintains a positive `length` in metres. It can pull or push. Keep the two anchors distinct so that the direction is defined. For example, `{ id: 'rod', type: 'distance', linkA: 'bob', length: 1 }` constrains the bob's COM to a unit sphere around the world origin.
+
+The scalar `stabilization` ranges from 0 to 1 and defaults to 0.25. For a closure error C and substep duration h, the target relative speed is −stabilization × C / h. Start close to a feasible pose. A large initial mismatch can generate a large corrective impulse. Zero stabilization constrains velocity alone. Curved trajectories retain some position drift. Reduce h to improve closure.
+
+`multibodyLoopState(model, id)` returns the current world points `pointA` and `pointB`, `error` in metres and `speed` in m/s. For a point loop the latter two are the norms of separation and relative velocity. For a distance loop they are signed extension and extension rate. The returned `impulse` and `force` are the total world impulse and mean world force over the most recent step, acting on endpoint B. Endpoint A receives the opposite reaction.
+
+For the stacked closure Jacobian J, the solver factors J H⁻¹ Jᵀ with a MathTS singular value decomposition. It uses the minimum-norm reaction for redundant rows, including the redundant out-of-plane direction of a planar pin. The solver projects the responses of drives, stops, impulses and scene contacts into the same admissible velocity space. At singular configurations or with incompatible geometry it can only correct the accessible components of the error. Monitor `error` to detect an infeasible assembly. The root and link arrays retain the coordinates of the underlying tree.
+
+### Four-bar checks
+
+The [closed-loop tests](../../functions/tests/multibody-loops.test.ts) reconstruct the coupler pin independently by intersecting circles about the moving crank tip and the fixed rocker pivot. They compare both simulated pin positions with this construction over 3.5 s, more than one crank revolution.
+
+| Step frequency | Largest gap between the two anchors | Largest error from the geometric solution |
+| --- | ---: | ---: |
+| 120 Hz | 0.280 mm | 0.359 mm |
+| 240 Hz | 0.070 mm | 0.090 mm |
+
+A separate gravity release uses the same masses, inertias, initial geometry and four pins, with the crank drive disabled and gravity [0, −9.81, 0] m/s². Chrono 10.0.0 used `ChSystemNSC`, four `ChLinkLockRevolute` joints about +Z, sleeping disabled and `ChSolverPSOR` with at most 300 iterations and tolerance 1e−12. With both engines at 240 Hz, the largest difference between corresponding COM positions of the three moving links at 0.25, 0.5, 0.75 and 1 s was below 1.5 mm.
+
 ## Motion and loads
 
 `forwardKinematics(model, accelerations?)` returns world COM poses, linear and angular velocities and accelerations, joint origins and axes in link order. Joint accelerations default to zero, retaining all velocity-dependent terms. `multibodyJacobian(model, id, point?)` returns the six world velocity rows of a point on the chosen link, linear first. Supply a world point or omit it for the link COM.
 
 `multibodyGeneralizedForce(model, id, force, point?, torque?)` returns the joint efforts Jᵀ [force, torque]. The point defaults to the COM and the optional torque is a free couple. `applyMultibodyImpulse` takes equivalent impulse arguments, changes the coupled velocities immediately and leaves positions unchanged. Stops and drives act during the next step.
 
-`inverseDynamics(model, accelerations)` computes H a + b by recursively propagating each subtree's Newton–Euler wrench. The bias b includes gravity, Coriolis, centrifugal and gyroscopic terms. `multibodyMassMatrix(model)` assembles H from the COM Jacobians and world inertias. `forwardDynamics(model, efforts)` solves H a = efforts − b using MathTS Cholesky factorization. Both dynamics queries exclude drive and stop efforts.
+`inverseDynamics(model, accelerations)` computes H a + b by recursively propagating each subtree's Newton–Euler wrench. With loops, this is the total required tree effort before distributing it between actuators and loop reactions. The bias b includes gravity, Coriolis, centrifugal and gyroscopic terms. `multibodyMassMatrix(model)` assembles H from the COM Jacobians and world inertias. `forwardDynamics(model, efforts)` solves H a = efforts − b using MathTS Cholesky factorization, then imposes the loop acceleration conditions including the changing normal of a distance constraint. This query omits position stabilization. `applyMultibodyImpulse` projects the instantaneous change in velocity through the same loops. Both dynamics queries exclude drive and stop efforts.
 
 `multibodyEnergy(model)` reports kinetic energy, gravitational potential energy relative to the world origin, and their sum, in joules. This excludes work supplied by actuators and external loads.
 
@@ -55,27 +143,32 @@ stepMultibody(free, 0.1, [0, 0, 0, 0, 0, 0, 1]);
 `inverseKinematics(model, targets, options?)` finds a configuration using damped least squares and joint bounds. It starts at the current pose and leaves the model unchanged. Each target names a link by `id` and requests a world `position`, world quaternion `rotation` or both. An optional `offset` expresses a point relative to the COM in principal axes. Positive `positionWeight` and `rotationWeight` scale the squared residuals. They default to one.
 
 ```ts
-import { inverseKinematics, setMultibodyDrive } from '@danielsimonjr/physjs';
+import { inverseKinematics, setMultibodyDrive, setMultibodySphericalDrive } from '@danielsimonjr/physjs';
 
 const fit = inverseKinematics(model, [{ id: 'tool', position: [1.2, 1, -0.4] }]);
 if (fit.converged) {
   for (const link of model.links) {
-    if (link.drive) {
+    if (link.spherical?.drive) {
+      setMultibodySphericalDrive(model, link.id, {
+        ...link.spherical.drive,
+        target: fit.position.slice(link.qIndex, link.qIndex + 4),
+      });
+    } else if (link.drive) {
       setMultibodyDrive(model, link.id, { ...link.drive, target: fit.position[link.qIndex]! });
     }
   }
 }
 ```
 
-The solver uses the shortest quaternion error and a backtracking line search. It checks weak directions when the first derivative vanishes near a straight elbow. This local method can stall at a local minimum. Inspect `converged`, `iterations`, `positionError` (metres) and `rotationError` (radians) before using the returned `position`. The two errors are maxima across targets. Defaults are `maxIterations: 64`, `tolerance: 1e-6` for both errors, `damping: 1e-3` and `maxStep: 0.35` per coordinate per iteration. Set `lockBase: true` to hold a floating root fixed during fitting. The result enforces position stops only. It does not plan a collision-free path or check actuator capacity.
+The solver uses the shortest quaternion error and a backtracking line search. It checks weak directions when the first derivative vanishes near a straight elbow. This local method can stall at a local minimum. Inspect `converged`, `iterations`, `positionError` (metres) and `rotationError` (radians) before using the returned `position`. The two errors are maxima across targets. Loop residuals also contribute to the fit and the maximum position error. Inspect `converged` before using a result with conflicting targets or loop geometry. Defaults are `maxIterations: 64`, `tolerance: 1e-6` for both errors, `damping: 1e-3` and `maxStep: 0.35` per coordinate per iteration. Set `lockBase: true` to hold a floating root fixed during fitting. The result enforces position stops only. It does not plan a collision-free path or check actuator capacity.
 
 ## Time stepping and control
 
-`stepMultibody(model, dt, efforts?, substeps?)` advances by dt seconds and holds the supplied generalized efforts constant across the substeps. The defaults are zero effort and one substep. It updates velocity before position, using a quaternion exponential for the floating base. The state and clock are committed after all substeps succeed.
+`stepMultibody(model, dt, efforts?, substeps?)` advances by dt seconds and holds the supplied generalized efforts constant across the substeps. The defaults are zero effort and one substep. It updates velocity before position, using a quaternion exponential for the floating base and each spherical joint. The state and clock are committed after all substeps succeed.
 
-A movable link may specify `drive` with `target`, optional `speed`, nonnegative `stiffness`, `damping` and `maxEffort` in N or N m. At least one of stiffness and damping must be positive. A drive requests stiffness × (target − coordinate) + damping × (speed − velocity), evaluated at the end of the substep and clipped to ±maxEffort. For speed control, set stiffness to zero. Use `setMultibodyDrive(model, id, drive)` to update a controller and omit the last argument to switch it off.
+A scalar joint may specify `drive` with `target`, optional `speed`, nonnegative `stiffness`, `damping` and `maxEffort` in N or N m. At least one of stiffness and damping must be positive. A drive requests stiffness × (target − coordinate) + damping × (speed − velocity), evaluated at the end of the substep and clipped to ±maxEffort. For speed control, set stiffness to zero. Use `setMultibodyDrive(model, id, drive)` to update a controller and omit the last argument to switch it off.
 
-Each substep solves all drive and stop impulses together through the relevant columns of H⁻¹. An active-set solve enforces motor bounds and unilateral stops. It limits velocity so that no coordinate passes a stop during the substep. Read `model.motorEffort` for mean actuator efforts and `model.limitImpulse` for total signed stop impulses over the most recent step. Reduce dt or use more substeps to check convergence. Dense solves suit small mechanisms and can become expensive for long chains. Closed loops and spherical joints are outside this tree formulation.
+Each substep solves all drive and stop impulses together through the relevant columns of H⁻¹. An active-set solve enforces motor bounds and unilateral stops. It bounds the speed of each scalar joint by the remaining distance to its stops divided by the substep duration. Read `model.motorEffort` for mean actuator efforts and `model.limitImpulse` for total signed stop impulses over the most recent step. Reduce dt or use more substeps to check convergence. Dense solves suit small mechanisms and can become expensive for long chains.
 
 ## Contact with a PhysJS world
 
@@ -107,9 +200,11 @@ console.log(points[0]?.normalImpulse, mechanism.velocity[0], getLinearVelocity(w
 
 `createMultibodyScene(world, mechanism, shapes)` adds a kinematic-position proxy for each link ID in the map. Supply collider descriptors in the link's COM frame. Unmapped links still contribute inertia. Link mass and inertia come from the mechanism. The example uses `contributesMass: false` on the ordinary sphere to retain its explicit mass and inertia. Set gravity on both the mechanism and the world. In a 2D world use planar collider descriptors and keep the mapped poses in the XY plane. The mechanism continues to use three-component vectors.
 
-`stepMultibodyScene(scene, dt, options?)` advances both clocks once and updates the mapped poses. Pass generalized `efforts` in velocity order, a positive integer `iterations` for contact sweeps, or a `selfCollision` policy. Efforts default to zero and sweeps default to the world's solver iteration count. The default `'nonAdjacent'` policy skips direct parent-child collisions. Choose `'all'` to include those pairs or `'none'` to suppress all self contact. Collider groups, sensors and the normal world event queue still apply. Read link velocities through `forwardKinematics` and use `drainEvents(world)` to consume queued contact and sensor events.
+`stepMultibodyScene(scene, dt, options?)` advances both clocks once and updates the mapped poses. Pass generalized `efforts` in velocity order, a positive integer `iterations` for contact sweeps, or a `selfCollision` policy. Efforts default to zero and sweeps default to the world's solver iteration count. The default `'nonAdjacent'` policy skips collisions between parents and children and between the endpoints of each loop. Choose `'all'` to include those pairs or `'none'` to suppress all self contact. Collider groups, sensors and the normal world event queue still apply. Read link velocities through `forwardKinematics` and use `drainEvents(world)` to consume queued contact and sensor events.
 
 Each returned point identifies its `contact` manifold, world `position` and optional `linkA` and `linkB` IDs. An undefined ID indicates an ordinary world body, including a static URDF root. The vector `impulse` acts on body B and its opposite on A. It includes the tangential impulse. The scalar `normalImpulse` divided by dt gives `normalForce` in N. The separate `angularImpulse` on B captures rolling and twisting resistance. Contact points within the speculative margin can have zero impulse.
+
+Both scene steppers honor the collider [contact report thresholds](COLLIDERS.md#contact-reports). A hit uses the approach speed before the articulated contact sweeps. Force reports include the final normal impulse after rebound. A contact loaded indirectly through another mechanism can therefore report a force without a hit. Rigid contacts report first, then articulated contacts.
 
 ### How the solve works
 
@@ -121,11 +216,55 @@ The world's `solver.frictionModel` applies to link contacts. The default `'coulo
 
 Both sweep and tree broadphases include mapped colliders directly. A nearby sleeping body stays asleep until a link is predicted to close its gap, requires penetration correction, or transfers an impulse. Geometry recycling retains contact points at unchanged poses while rechecking self-contact and solver filters. The ordinary rigid-body impulse cache remains separate.
 
-Use a single scene step per time increment. Additional calls to `step` or `stepMultibody` would advance those records again. Mapped proxies cannot also have pending kinematic targets or ordinary world joints. A failed step restores both state records. World snapshots alone omit the mechanism, so save its state separately for replay.
+Use a single scene step per time increment. Additional calls to `step` or `stepMultibody` would advance those records again. Mapped proxies cannot also have pending kinematic targets or ordinary world joints. A failed step restores the world and leaves all participating mechanisms unchanged. World snapshots alone omit the mechanisms, so save each state separately for replay.
+
+### Contacts between mechanisms
+
+Use `stepMultibodyScenes(scenes, dt, options?)` to advance multiple mechanisms in one world. Each entry can be a scene or a scene with its own `efforts` and `selfCollision` settings. Set the common `iterations` in the last argument. The [two-pendulum example](../../examples/articulation-pair.json) uses a pair of spherical joints with the same link ID.
+
+```ts
+import { readFileSync } from 'node:fs';
+import {
+  createMultibody,
+  createMultibodyScene,
+  createWorld,
+  stepMultibodyScenes,
+  type MultibodyDescriptor,
+} from '@danielsimonjr/physjs';
+
+const input = JSON.parse(readFileSync('examples/articulation-pair.json', 'utf8'));
+const world = createWorld(input.world);
+const scenes = (input.models as MultibodyDescriptor[]).map((model) =>
+  createMultibodyScene(world, createMultibody(model), new Map([['bob', [input.collider]]]))
+);
+const points = stepMultibodyScenes(scenes, input.dt, { iterations: 12 });
+console.log(points[0]?.sceneA, points[0]?.sceneB, points[0]?.normalImpulse); // 0, 1, 3.3 N s
+console.log(scenes.map((s) => s.multibody.velocity[2])); // 1.5 and 3 rad/s
+```
+
+Each point includes `sceneA` and `sceneB`, zero-based indices into the submitted array. An ordinary body outside the submitted scenes has an undefined index. A static URDF root has its scene's index and an undefined link ID. Self-contact filtering applies within each scene. Collisions between different mechanisms still follow the world's collider and solver filters.
+
+Each mechanism factors its own mass matrix. At a contact between two mechanisms, their inverse responses add. Applying the impulse updates both sets of joint velocities through their respective closed loops, drives and stops before the next contact is solved. This lets impulses propagate along chains of mechanisms during the same step. Read the final motor, limit and loop reactions from the corresponding models.
+
+Include every participating mechanism in one call. An omitted mechanism's proxies remain ordinary kinematic obstacles. Supply at least one scene and use distinct models and body handles. The world and each participating mechanism advance once. All final poses, reactions and clocks must validate before the states are published.
+
+#### Pendulum impact check
+
+The 2 kg and 1 kg spheres start in contact with their centres 1 m below fixed spherical pivots. Their initial angular speeds are 3 and 0 rad/s about +Z. Gravity and friction are zero. The inertias about the pivots are 2.2 and 1.1 kg m². With restitution `e`, the impulse is `2.2 (1 + e)` N s. The outgoing angular speeds are `2 − e` and `2 + 2e` rad/s. PhysJS evaluates the final COM velocities at the advanced joint angles, so the X speed is `ω cos(ω dt)` in m/s for each 1 m arm.
+
+The table reports measured COM X velocities in m/s, left and right, after one 1/240 s step. The independent runs used sphere radius 0.5 m, density `6 mass / π`, no sleeping, and matching initial COM and angular velocities. Chrono 10.0.0 used `ChSystemNSC`, Bullet collision detection, `ChLinkLockSpherical` and PSOR with a 300-iteration cap and tolerance 10⁻¹². Rapier 3D 0.21.0 used spherical impulse joints with its default solver settings.
+
+| Restitution | PhysJS | Chrono | Rapier 3D |
+| --- | --- | --- | --- |
+| 0 | 1.999931, 1.999931 | 2.000004, 1.999991 | 1.989215, 2.021392 |
+| 0.5 | 1.499971, 2.999766 | 1.500000, 3.000000 | 1.499941, 2.999941 |
+| 1 | 0.999991, 3.999444 | 1.000000, 4.000000 | 0.999941, 3.999941 |
+
+Angular velocity differs across solvers on this step. PhysJS and Chrono agree within 0.00001 rad/s in these runs. Rapier reported about 1.989255 and 2.021429 rad/s at all three restitution settings. For the fully elastic impact its right sphere differs from PhysJS by about 1.979 rad/s. These measurements cover the first impact only.
 
 ### Scope and numerical limits
 
-The coupled step supports one articulated tree and ordinary static, kinematic and dynamic bodies. Ordinary world contacts and joints are solved first. Their response to subsequent link impacts propagates through rigid stacks on later steps. Link contacts use discrete detection with a speculative margin and start each step with zero impulse. Fast motion can tunnel, and crowded contact patches may need more sweeps. Use shorter scene steps to check convergence. Dense joint solves and the rollback snapshot make this path best suited to small mechanisms.
+Mechanisms can exchange contact impulses with one another and with ordinary static, kinematic and dynamic bodies. Joints and loop closures must belong to a single mechanism. Ordinary world contacts and joints are solved first. Their response to subsequent link impacts propagates through rigid stacks on later steps. Link contacts use discrete detection with a speculative margin and start each step with zero impulse. Fast motion can tunnel, and crowded contact patches may need more sweeps. Use shorter scene steps to check convergence. Dense joint solves and the rollback snapshot make this path best suited to small mechanisms.
 
 ## URDF and prescribed motion
 

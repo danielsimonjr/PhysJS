@@ -27,6 +27,7 @@ import { colliderPose, directionToLocal, directionToWorld, makePose, pointToLoca
 import { pointProxy, shapeProxy, type Proxy } from './proxy';
 import { copyShape, requireWorldShape } from '../world/colliders';
 import { validateShape } from './shapes';
+import { acceptSurfaceContact } from './surface-contact';
 import { acceptChainContact, acceptChainRay } from './chain';
 import { sweep } from './sweep';
 import { rigidMotion, castMotion, rigidSweep } from './rigid-sweep';
@@ -308,7 +309,9 @@ export function shapeCast(
           options.slide
         )
       : sweep(local, pose, v, colliderProxy(world, c), skin, best?.fraction);
-    if (!hit || !acceptChainContact(c, hit.proxyB, hit.near, false)) continue;
+    if (!hit) continue;
+    const accept = options.slide ? acceptSurfaceContact : acceptChainContact;
+    if (!accept(c, hit.proxyB, hit.near, false)) continue;
     const { near, fraction, closing } = hit;
     if (options.slide && fraction === 0 && closing <= tolerance) continue;
     if (best && fraction === best.fraction && handle > best.collider) continue;

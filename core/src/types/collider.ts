@@ -82,8 +82,38 @@ export interface ColliderDescriptor extends InteractionSettings {
   readonly restitution?: number;
 }
 
+/** Signed integer grid coordinates are relative to a body-local origin. */
+export type VoxelGridHandle = number & { readonly __physjsBrand: 'VoxelGridHandle' };
+
+/** Shared material and interaction settings for a sparse grid's packed solids. */
+export type VoxelSettings = Omit<
+  ColliderDescriptor,
+  'shape' | 'offset' | 'rotation' | 'oneSided' | 'ghostBefore' | 'ghostAfter'
+>;
+
+export interface VoxelGridRecord {
+  readonly body: BodyHandle;
+  readonly origin: readonly number[];
+  readonly voxelSize: readonly number[];
+  readonly cells: readonly (readonly number[])[];
+  readonly settings: VoxelSettings;
+  readonly neighbors: readonly VoxelGridHandle[];
+  readonly handles: readonly ColliderHandle[];
+}
+
+/** A packed box. The integer upper bound is exclusive. Each hidden face
+ * patch is an axis, a sign and two bounding corners in box-local metres. */
+export interface VoxelBlock {
+  readonly grid: VoxelGridHandle;
+  readonly min: readonly number[];
+  readonly max: readonly number[];
+  readonly hidden: readonly (readonly [number, number, readonly number[], readonly number[]])[];
+}
+
 /** A stored collider and its mass properties from MathTS `massProperties`. */
 export interface ColliderRecord extends InteractionSettings {
+  /** Present only on a packed solid owned by a sparse grid. */
+  readonly voxel?: VoxelBlock;
   /** Present only on segments whose topology belongs to an attached chain. */
   readonly parentChain?: ChainHandle;
   readonly surfaceVelocity?: readonly [number, number, number];
@@ -114,6 +144,8 @@ export interface ColliderRecord extends InteractionSettings {
 
 /** Colliders of a world, keyed by handle. */
 export interface ColliderStore {
+  /** Sparse grids and neighbor links participate in world snapshots. */
+  voxels?: { next: number; byHandle: Map<VoxelGridHandle, VoxelGridRecord> };
   /** Present after the first attached chain. Included in world snapshots. */
   chains?: { next: number; byHandle: Map<ChainHandle, ChainRecord> };
   /** Next handle to hand out. */

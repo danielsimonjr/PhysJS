@@ -14,7 +14,7 @@ import { readValue, rejectUnknownKeys, requireRecord } from '../world/validate';
 import { requireSlot } from '../world/handles';
 import { isPlanar } from '../world/planar';
 import { transport, getContactRecycleDistance } from './recycle';
-import { acceptChainContact } from './chain';
+import { acceptSurfaceContact } from './surface-contact';
 import { pairSkin, skinRoundoff } from './skin';
 import { sweepAndPrune, treePairs } from './broadphase';
 import { manifoldPoints, proximity } from './narrowphase';
@@ -109,8 +109,8 @@ export function testContact(
   const limit = margin + skin + slack;
   if (
     near.separation > limit ||
-    !acceptChainContact(a.record, A, near, true) ||
-    !acceptChainContact(b.record, B, near, false)
+    !acceptSurfaceContact(a.record, A, near, true, b.record) ||
+    !acceptSurfaceContact(b.record, B, near, false, a.record)
   )
     return;
   // Keep the geometric witnesses for clipping, sensor tests and the

@@ -67,6 +67,10 @@ export type {
   ColliderRecord,
   ChainHandle,
   ChainRecord,
+  VoxelBlock,
+  VoxelGridHandle,
+  VoxelGridRecord,
+  VoxelSettings,
   InteractionGroups,
   CollisionCoreName,
   CollisionDefaults,
@@ -208,6 +212,7 @@ export {
 } from './world/colliders';
 export * from './collision/terrain';
 export * from './world/chains';
+export * from './world/voxels';
 export * from './diagnostics';
 export * from './vehicle';
 export { setJointServo, setWheelSteering } from './joints/joints';

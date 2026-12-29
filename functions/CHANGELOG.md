@@ -1,5 +1,43 @@
 # @danielsimonjr/physjs
 
+## 0.11.0
+
+### Minor Changes
+
+- 4bfe649: Use named embedded skins for swept rigid contact in JSON and YAML scenes. Track full turns, servo targets and travel stops on a selected angular coordinate of a generic or spherical joint.
+- 4bfe649: Reuse persistent contact impulses between rigid bodies and articulated links, including changes in time step and contact orientation. Assign different pressure and shear properties to individual soil columns and preserve them through scenario checkpoints.
+
+  Reject coupled vehicle and track loads on a paused chassis and skip paused bodies in radial explosions. Direct impulses addressed to a body remain available.
+- 4bfe649: Sample the WMM2025 or dipole magnetic field at a WGS84 location. Use a moving, clocked magnetometer with mounting offsets, noise and replay.
+- 4bfe649: Add independent joint axis masks, motors and limits, editable contact skins, selective continuous collision detection and per-body prediction distances. Control wall slides and downhill drift and inspect both witnesses during character movement.
+- 4bfe649: Read the nine native joint creation commands in each supported recording version, preserve local frames, and apply live motor and limit changes. Replay bullet, continuous motion, restitution threshold, sleep and warm start controls. Set sleep thresholds and duration on individual bodies.
+- 4bfe649: Simulate delamination between bonded shell faces and measure dissipated fracture energy. Add sprung track rollers, an adjustable idler tensioner and terrain loads applied to individual track shoes.
+- 4bfe649: Solve finite rotations and follower pressure on layered shells. Connect reduced mechanisms with angular and fixed locks, driven hinges, sliders and tension-only ropes. Enable swept soft surface contacts to catch rigid objects between particles.
+- 4bfe649: Simulate ropes, cloth and deformable solids with rigid contacts, joint attachments, volume constraints, plastic flow and cutting. Name them in JSON or YAML scenarios, restart after tears, and select TypeScript or AssemblyScript integration.
+- 4bfe649: Add per-axis PID control, radius-scaled rolling resistance and named editable chains in JSON and YAML scenarios. Extend native Box command playback to include chain and distance-joint operations, material edits, polygons and Box3D geometry registries. Connect independent multibody mechanisms with point and distance joints and opt into shared velocity solving for rigid and articulated stacks. Add sparse nonlinear and plastic truss and tetrahedron models for static, dynamic and adaptive analysis.
+- 4bfe649: Add infinite half-spaces in two and three dimensions, one-way contact dominance and per-island solver iterations. Configure body settings on JSON and YAML assets and instances or change them at runtime.
+- 4bfe649: Create editable 2D and 3D voxel grids, link neighboring chunks and restore named grids from scenario checkpoints. Bind render meshes to soft bodies, query their deformed surfaces and transfer loads to the supporting particles.
+- 4bfe649: Load deformable terrain with rigid body colliders, sample pressure and traction on curved surfaces and displace material into ridges beside ruts. Save named soil beds and loads in JSON or YAML and restore their deformation from checkpoints.
+- 4bfe649: Pause individual rigid bodies without losing their handles, velocities, deferred motion or collider settings. Read and replay disabled bodies, their joints and enable commands from Box2D and Box3D recordings with native velocity reset behavior.
+- 4bfe649: Partition polygons with holes and closed concave meshes into convex colliders. Restore initial joints, dormant drive settings and Box2D chains from supported Box recordings.
+- 4bfe649: Track complete revolutions on planar revolute and spatial hinge joints, including motor targets, springs, stops and checkpoints. Solve finite rotations of spatial Euler–Bernoulli beams with fixed or rotating loads in static and transient analyses.
+- 4bfe649: Decode supported Box2D and Box3D recording images into initial worlds with native ID mappings and replay commands directly from those recordings.
+
+### Patch Changes
+
+- 4bfe649: Bundle each public package's TypeScript declarations into one entry point. Consumers using NodeNext can resolve the API without extensionless internal imports.
+- Updated dependencies [4bfe649]
+- Updated dependencies [4bfe649]
+- Updated dependencies [4bfe649]
+- Updated dependencies [4bfe649]
+- Updated dependencies [4bfe649]
+- Updated dependencies [4bfe649]
+- Updated dependencies [4bfe649]
+- Updated dependencies [4bfe649]
+- Updated dependencies [4bfe649]
+- Updated dependencies [4bfe649]
+  - @danielsimonjr/physjs-core@0.10.0
+
 ## 0.10.0
 
 ### Minor Changes

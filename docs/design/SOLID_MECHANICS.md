@@ -63,7 +63,7 @@ The outer Newton controls and residual reports match the dense path. Each Newton
 
 The result's `linear` array gives a [sparse solve report](CONTINUUM.md#sparse-structural-finite-elements) for each accepted Newton correction. An unsuccessful linear solve raises `SparseSolveError` with its residual report. A failed increment leaves the whole call uncommitted. [Adaptive integration](CONTINUUM.md#adaptive-implicit-dynamics) also accepts sparse solids. Use `stepAdaptive(s, dt, { newton: { linear: { maxIterations: 500 } } })` to control its stage solves. The controller retries failed linear solves at a smaller time step.
 
-A small residual does not establish uniqueness or stability. Constrain mechanisms and inspect the tangent near buckling. The dense formulation remains useful for small problems and as a reference. The sparse path has the same element limitations, including volumetric locking near incompressibility. It does not implement sparse plasticity or sparse beam and shell bending.
+A small residual does not establish uniqueness or stability. Constrain mechanisms and inspect the tangent near buckling. The dense formulation remains useful for small problems and as a reference. The sparse path has the same element limitations, including volumetric locking near incompressibility. Sparse beam and shell bending are outside this model. The [sparse J2 model](#sparse-j2-plasticity) supports small-strain plastic flow.
 
 #### Accuracy and workload
 
@@ -110,7 +110,53 @@ Each linear tetrahedron has one constant strain tensor ε = sym ∇u. The trial 
 
 `plasticResponse(s, displacement)` evaluates a trial without changing the model. It returns internal nodal forces, the consistent tangent and per-element total, elastic and plastic strains, stress, equivalent stress, updated yield stress and equivalent plastic strain. Tensor entries use world axes and tensorial shear. Truss force and stress are positive in tension. The optional displacement defaults to the converged state, where the trial `increment` vanishes and points on the yield surface use the elastic unloading tangent. `elastic`, `hardening` and `dissipated` are volume integrals of recoverable elastic energy density, Hα²/2 and σ₀α respectively, in joules.
 
-Use small strains and rotations. This rate-independent model uses linear isotropic hardening and a dense solver limited to 512 nodes. It omits kinematic hardening, damage and finite-strain plastic flow. A perfectly plastic member can lose stiffness under force control. Prescribe displacement to follow a yield plateau. Use smaller increments to resolve changes in loading direction.
+Use small strains and rotations. This rate-independent model uses linear isotropic hardening. The dense solver accepts up to 512 nodes. It omits kinematic hardening, damage and finite-strain plastic flow. A perfectly plastic member can lose stiffness under force control. Prescribe displacement to follow a yield plateau. Use smaller increments to resolve changes in loading direction.
+
+### Sparse J2 plasticity
+
+Use `createSparsePlastic` with the same `PlasticOptions` as `createPlastic`, or choose `sparse-plastic` in a version 1 JSON or YAML scenario. The [example tetrahedron](../../examples/sparse-plastic.yaml) has a 1 m edge on each coordinate axis. Applying 110 / 6 N at the x tip gives 110 Pa uniaxial tension.
+
+```ts
+import { readFileSync } from 'node:fs';
+import { loadContinuum, solveSparsePlastic, sparsePlasticResponse } from '@danielsimonjr/physjs';
+
+const s = loadContinuum(readFileSync('examples/sparse-plastic.yaml', 'utf8'), 'yaml');
+if (s.type !== 'sparse-plastic') throw Error('Expected a sparse plastic model');
+const report = solveSparsePlastic(s, { steps: 3, linear: { relativeTolerance: 1e-10 } });
+console.log(report.linear.map(r => r.residual)); // free force residuals in N
+console.log(s.displacement[3], s.history[0]!.equivalentPlasticStrain); // 0.0021 m, 0.001
+s.load.fill(0);
+solveSparsePlastic(s, { steps: 3 });
+console.log(s.displacement[3], sparsePlasticResponse(s).dissipated); // 0.001 m, about 0.01667 J
+```
+
+`sparsePlasticResponse(s, displacement)` evaluates the same return mapping and energy terms as `plasticResponse` and returns a full CSR tangent. The optional displacement defaults to the current one. Trial responses leave the committed plastic strain and hardening unchanged. Both `solveSparsePlastic(s, options)` and `stepSparsePlastic(s, dt, options)` assemble only the free tangent entries, including the derivative of the radial return during plastic loading. They use the same [MINRES controls and residual reports](#sparse-finite-strain-solids) as sparse hyperelastic solids. A singular tangent can prevent a load-controlled solve even when a displacement-controlled equilibrium exists. A failed solve discards every increment in the call.
+
+`stepSparsePlastic` integrates with backward Euler. For adaptive backward Euler, use `stepAdaptive(s, dt, { strainTolerance: 1e-7, newton: { linear: { maxIterations: 500 } } })`. Each full step and pair of half steps starts from the last accepted material history. The error estimate includes every component of plastic strain and the equivalent plastic strain, even on elements where all displacements are prescribed. Rejected trials contribute no permanent deformation or dissipation. SDIRK2 remains unavailable for plasticity.
+
+#### Sparse verification
+
+The [sparse tests](../../functions/tests/sparse-plastic.test.ts) reproduce the four MOOSE cases below under mixed control. For each case, one axial coordinate is free. The test applies the corresponding published stress as a nodal force and solves for the missing strain. The resulting axial strains agree within 10⁻¹⁴, and the three normal stresses within 10⁻¹¹ Pa. A separate mixed truss and tetrahedron test compares the consistent tangent with finite differences after yielding. Changing load direction and moving a support also reproduce the dense static and transient histories.
+
+A 1 m cube divided into 8³ cells with six tetrahedra per cell tests the sparse path beyond the dense limit. The three planes through the origin restrain their normal displacements. The positive x face carries uniform axial traction. For E = 100000 Pa, ν = 0.25, σ₀ = 100 Pa and H = 10000 Pa, the axial plastic strain p gives total axial strain σ/E + p and transverse strain −νσ/E − p/2.
+
+| Traction (Pa) | Axial strain | Transverse strain | Axial plastic strain p | Accumulated strain α |
+| ---: | ---: | ---: | ---: | ---: |
+| 110 | 0.0021 | −0.000775 | 0.001 | 0.001 |
+| 0 | 0.001 | −0.0005 | 0.001 | 0.001 |
+| −120 | −0.0012 | 0.0003 | 0 | 0.002 |
+| 0 | 0 | 0 | 0 | 0.002 |
+
+A Bun run with the default controls gave maximum absolute errors of 3.1 × 10⁻¹³ m in displacement and 6.5 × 10⁻¹³ in α over this cycle. The largest reduced tangent stored 69570 entries for 1944 free axes. The equivalent dense matrix has 3779136 slots. The regression allows absolute errors of 10⁻¹⁰ in displacement and α.
+
+For a transient reference, a 1 m long bar with unit area, a 1 kg free tip mass and the same material starts at rest under a 131 N step load. The elastic angular frequency is √100000 rad/s. The exact elastic solution first reaches yield at 4.211802532 ms. Continuing from that displacement and velocity with the post-yield stiffness 100000 / 11 N/m gives the following values at 10 ms. The adaptive runs use the default absolute tolerances.
+
+| Method | Tip displacement (m) | Tip velocity (m/s) | α |
+| --- | ---: | ---: | ---: |
+| Analytical | 0.003719484 | 0.5132011 | 0.002472258 |
+| Relative tolerance 10⁻² | 0.003666691 | 0.4947378 | 0.002424264 |
+| Relative tolerance 10⁻⁴ | 0.003709325 | 0.5101907 | 0.002463023 |
+| Relative tolerance 10⁻⁵ | 0.003715192 | 0.5119434 | 0.002468357 |
 
 ### Verification
 

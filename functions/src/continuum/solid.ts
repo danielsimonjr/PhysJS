@@ -2,14 +2,8 @@ import { type CsrMatrix, det, inv } from '@danielsimonjr/mathts-functions';
 import { add, dot, length, scale, sub } from '../collision/vector';
 import { eigenmodes } from './modes';
 import { sparseStructureModes, type SparseModeOptions } from './sparse-modes';
-import {
-  Triplets,
-  solveTangent,
-  sparseControls,
-  type SparseSolverOptions,
-  type SparseSolveReport,
-} from './sparse-solver';
-import { InvalidDeformation, solveNonlinear } from './nonlinear';
+import { Triplets, type SparseSolverOptions, type SparseSolveReport } from './sparse-solver';
+import { InvalidDeformation, solveNonlinear, solveSparseNonlinear } from './nonlinear';
 import { fields, finite, scalar } from './common';
 import {
   createStructure,
@@ -316,47 +310,18 @@ function solveSparse(
   options: SparseSolidSolverOptions,
   dt?: number
 ): SparseSolidSolveResult {
-  fields('sparse solid solver', options, [
-    'steps',
-    'maxIterations',
-    'relativeTolerance',
-    'absoluteTolerance',
-    'linear',
-  ]);
-  const { linear = {}, ...newton } = options;
-  const controls = sparseControls(linear, s.free.length);
-  const index = new Int32Array(s.rest.length).fill(-1);
-  for (const [k, i] of s.free.entries()) index[i] = k;
-  const reports: SparseSolveReport[] = [];
-  const { report } = solveNonlinear(
+  return solveSparseNonlinear(
     s,
     {
       initial: null,
-      evaluate(u) {
-        // Eliminate fixed axes while assembling. The full internal force is
-        // retained for reaction recovery, including prescribed support offsets.
-        const entries = new Triplets(s.free.length);
-        const response = assemble(s, u, (row, col, value) => {
-          const i = index[row]!,
-            j = index[col]!;
-          if (i >= 0 && j >= 0) entries.add(i, j, value);
-        });
-        return {
-          history: null,
-          internal: response.internal,
-          tangent(inertia, rhs) {
-            for (const [i, v] of inertia.entries()) entries.add(i, i, v);
-            const result = solveTangent(entries.finish(), rhs, controls);
-            reports.push(result.report);
-            return result.x;
-          },
-        };
+      evaluate(u, _, add) {
+        const { internal } = assemble(s, u, add);
+        return { internal, history: null };
       },
     },
-    newton,
+    options,
     dt
-  );
-  return { ...report, linear: reports };
+  ).report;
 }
 
 export function solveSparseSolid(

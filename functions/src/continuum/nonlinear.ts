@@ -1,6 +1,12 @@
 import { lusolve } from '@danielsimonjr/mathts-functions';
 import { fields, finite, scalar } from './common';
-import type { SolidSolverOptions, SolidSolveResult } from './solid';
+import type {
+  SolidSolverOptions,
+  SolidSolveResult,
+  SparseSolidSolveResult,
+  SparseSolidSolverOptions,
+} from './solid';
+import { Triplets, solveTangent, sparseControls, type SparseSolveReport } from './sparse-solver';
 import type { Structure } from './structure';
 
 export class InvalidDeformation extends RangeError {}
@@ -183,4 +189,60 @@ export function solveNonlinear<History>(
   s.reaction.set(reaction);
   if (dt !== undefined) s.time += dt;
   return { report, history };
+}
+
+interface SparseIncrementLaw<History> extends Omit<IncrementLaw<History>, 'evaluate'> {
+  evaluate(
+    u: Float64Array,
+    history: History,
+    add: (row: number, column: number, value: number) => void
+  ): Omit<ReturnType<IncrementLaw<History>['evaluate']>, 'tangent'>;
+}
+
+/** Assemble only free rows and columns while preserving full internal forces
+ * for reaction recovery. The material owns its trial history in either path. */
+export function solveSparseNonlinear<History>(
+  s: Omit<Structure, 'type' | 'stiffness' | 'elements' | 'rest'>,
+  law: SparseIncrementLaw<History>,
+  options: SparseSolidSolverOptions,
+  dt?: number
+): { report: SparseSolidSolveResult; history: History } {
+  fields('sparse solver', options, [
+    'steps',
+    'maxIterations',
+    'relativeTolerance',
+    'absoluteTolerance',
+    'linear',
+  ]);
+  const { linear = {}, ...newton } = options;
+  const controls = sparseControls(linear, s.free.length);
+  const index = new Int32Array(s.displacement.length).fill(-1);
+  for (const [k, i] of s.free.entries()) index[i] = k;
+  const reports: SparseSolveReport[] = [];
+  const { report, history } = solveNonlinear(
+    s,
+    {
+      ...law,
+      evaluate(u, prior) {
+        const entries = new Triplets(s.free.length);
+        const response = law.evaluate(u, prior, (row, col, value) => {
+          const i = index[row]!,
+            j = index[col]!;
+          if (i >= 0 && j >= 0) entries.add(i, j, value);
+        });
+        return {
+          ...response,
+          tangent(inertia, rhs) {
+            for (const [i, v] of inertia.entries()) entries.add(i, i, v);
+            const result = solveTangent(entries.finish(), rhs, controls);
+            reports.push(result.report);
+            return result.x;
+          },
+        };
+      },
+    },
+    newton,
+    dt
+  );
+  return { report: { ...report, linear: reports }, history };
 }

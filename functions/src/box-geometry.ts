@@ -44,6 +44,8 @@ export function boxRegistry(source: DataView, offset: number): BlobEntry[] {
   for (let i = 0; i < count; i++) {
     const kind = source.getUint8(offset),
       size = source.getUint32(offset + 1, true);
+    if (kind === 3 && source.getUint8(8) !== 8)
+      throw new RangeError('expected a 64-bit Box3D compound');
     offset += 5;
     if (size > source.byteLength - offset) throw new RangeError('truncated Box geometry');
     entries.push({ kind, data: new DataView(source.buffer, source.byteOffset + offset, size) });
@@ -127,7 +129,7 @@ const layouts = [
 ];
 
 interface Instance {
-  transform: (point: number[]) => number[];
+  transform?: (point: number[]) => number[];
   material: (index: number) => Pick<Geometry, 'friction' | 'restitution' | 'rollingFriction'>;
 }
 
@@ -228,7 +230,7 @@ function spatial(
     const points = Array.from({ length: count }, (_, i) => vector(start + 12 * i));
     return [
       {
-        ...centered(instance ? points.map(instance.transform) : points, 3),
+        ...centered(instance?.transform ? points.map(instance.transform) : points, 3),
         ...instance?.material(0),
       },
     ];
@@ -244,9 +246,14 @@ function spatial(
     const vertices = Array.from({ length: count }, (_, i) =>
       vector(start + 12 * i).map((x, k) => x * scale[k]!)
     );
+    const reversed = scale[0]! * scale[1]! * scale[2]! < 0;
+    const indices = Array.from({ length: 3 * faces }, (_, i) => int(triangles + 4 * i));
+    if (reversed)
+      for (let i = 0; i < indices.length; i += 3)
+        [indices[i + 1], indices[i + 2]] = [indices[i + 2]!, indices[i + 1]!];
     const parts = triangleMesh(
-      instance ? vertices.map(instance.transform) : vertices,
-      Array.from({ length: 3 * faces }, (_, i) => int(triangles + 4 * i))
+      instance?.transform ? vertices.map(instance.transform) : vertices,
+      indices
     );
     if (!instance) return parts;
     const materials = checked(int(76), faces, 1);
@@ -270,10 +277,13 @@ function spatial(
     scale[1]! * (min + spacing * data.getUint16(heights + 2 * i, true)),
     scale[2]! * Math.floor(i / columns),
   ]);
-  const indices: number[] = [];
+  const indices: number[] = [],
+    cells: number[] = [];
   for (let z = 0; z < rows - 1; z++)
     for (let x = 0; x < columns - 1; x++) {
-      if (data.getUint8(materials + z * (columns - 1) + x) === 255) continue;
+      const material = data.getUint8(materials + z * (columns - 1) + x);
+      if (material === 255) continue;
+      if (instance) cells.push(material);
       const a = z * columns + x,
         b = a + 1,
         c = a + columns,
@@ -282,10 +292,17 @@ function spatial(
       else indices.push(a, c, b, d, b, c);
     }
   if (!indices.length) throw new RangeError('empty height field');
-  return triangleMesh(vertices, indices);
+  const parts = triangleMesh(vertices, indices);
+  if (!instance) return parts;
+  return parts.map((part, i) => ({ ...part, ...instance.material(cells[Math.floor(i / 2)]!) }));
 }
 
-export function boxGeometry(r: Reader, op: number, registry: readonly BlobEntry[]): Geometry[] {
+export function boxGeometry(
+  r: Reader,
+  op: number,
+  registry: readonly BlobEntry[],
+  materials: readonly ReturnType<Instance['material']>[]
+): Geometry[] {
   if (op === 0x40)
     return [
       { offset: r.vec(), shape: { type: r.dims === 2 ? 'circle' : 'sphere', radius: r.number() } },
@@ -295,5 +312,9 @@ export function boxGeometry(r: Reader, op: number, registry: readonly BlobEntry[
   const kind = op - 0x42;
   const entry = registry[r.int()];
   if (!entry || entry.kind !== kind) throw new RangeError('invalid geometry reference');
-  return spatial(entry.data, kind, kind === 1 ? r.vec() : undefined);
+  const instance =
+    materials.length > 1
+      ? { material: (i: number) => materials[Math.min(i, materials.length - 1)]! }
+      : undefined;
+  return spatial(entry.data, kind, kind === 1 ? r.vec() : undefined, instance);
 }

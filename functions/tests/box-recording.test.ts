@@ -150,7 +150,11 @@ for (const dims of [2, 3] as const) {
           if (index < 3) {
             expect(joint?.localAnchorA).toEqual([1, 0, 0]);
             expect(joint?.restLength).toBeCloseTo(index === 2 ? 1.975 : 2, 6);
-            if (index > 0) expect(joint?.motor?.speed).toBe(velocity[index]!);
+            if (index > 0) {
+              expect(joint?.motor?.speed).toBe(velocity[index]!);
+              expect(joint?.limits).toEqual([1, 3]);
+              expect(joint?.axisSpring).toMatchObject({ lower: -40, upper: 30 });
+            }
           } else expect(joint).toBeUndefined();
           expect(Math.abs(getPosition(world, body)[0]! - x[index]!)).toBeLessThan(1e-7);
           expect(getLinearVelocity(world, body)[0]).toBeCloseTo(velocity[index]!, 10);

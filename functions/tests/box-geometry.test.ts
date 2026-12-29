@@ -136,6 +136,9 @@ it('imports shared Box3D compound hulls, scale, materials and child poses', () =
     expect(Math.abs(hit.point[1]! - y)).toBeLessThan(2e-7);
     expect(getCollider(world, hit.collider)!.friction).toBe(friction[i]!);
   }
+  const narrow = Buffer.from(data);
+  narrow[8] = 4;
+  expect(() => replayBoxCommands(narrow, createWorld({ dims: 3 }))).toThrow('64-bit');
   const blob = Number(data.readBigUInt64LE(32)) + 9;
   const hull = blob + data.readUInt32LE(blob + 112);
   for (const offset of [hull + 28, hull + 32, blob + 96, blob + 140]) {
@@ -169,4 +172,29 @@ it('replays native open and closed chains, material edits and destruction across
   for (let i = 0; i < 3; i++) expect(getChainMaterial(world, loop, i).friction).toBe(0.5);
   seekFrame(world, history, 3);
   expect(getChain(world, loop)).toBeUndefined();
+});
+
+it('retains mirrored mesh winding, per-face and per-cell materials and single overrides', () => {
+  const source = readFileSync(new URL('./fixtures/materials.b3rec', import.meta.url));
+  const { world } = replayBoxCommands(source, createWorld({ dims: 3 }));
+  // Native ray material IDs are 25,75,25,75,25 for friction 0.25 and 0.75.
+  const samples = [
+    [-0.5, 0.25, 0.25],
+    [-1.5, 0.75, 0.75],
+    [0.5, 0.25, 0.25],
+    [1.5, 0.25, 0.75],
+    [4, 0, 0.25],
+  ] as const;
+  for (const [x, z, expected] of samples) {
+    const hit = raycast(world, [x, 2, z], [0, -1, 0])!;
+    expect(hit.normal[1]).toBeCloseTo(1, 10);
+    const collider = getCollider(world, hit.collider)!;
+    expect(collider.friction).toBe(expected);
+    if (collider.shape.type === 'triangle') {
+      const [a, b, c] = collider.shape.vertices;
+      expect((b[2]! - a[2]!) * (c[0]! - a[0]!) - (b[0]! - a[0]!) * (c[2]! - a[2]!)).toBeGreaterThan(
+        0
+      );
+    }
+  }
 });

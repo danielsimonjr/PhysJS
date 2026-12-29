@@ -258,8 +258,12 @@ function newShape(
   hitSpeedThreshold: number
 ) {
   r.skip(8);
-  if (world.dims === 3 && r.int() !== 0) throw new RangeError('per-face materials');
-  const properties = material(r);
+  const count = world.dims === 3 ? r.int() : 0;
+  if (count < 0 || count > (r.view.byteLength - r.at) / 36)
+    throw new RangeError('invalid material count');
+  const palette = Array.from({ length: count }, () => material(r));
+  const base = material(r);
+  const properties = palette[0] ?? base;
   const density = r.number();
   if (world.dims === 3) r.skip(4); // Explosion multiplier.
   const collisionGroups = groups(r);
@@ -269,7 +273,7 @@ function newShape(
   const hits = r.flag();
   r.skip(2); // Pre-solve and contact initialization flags.
   if (!r.flag()) throw new RangeError('deferred mass update');
-  const geometry = boxGeometry(r, op, registry);
+  const geometry = boxGeometry(r, op, registry, palette);
   const id = r.id();
   if (parts.has(id) || !id) throw new RangeError('invalid new shape ID');
   const handles = addColliders(

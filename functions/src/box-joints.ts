@@ -34,7 +34,7 @@ interface Distance {
   maxMotorForce: number;
   motorSpeed: number;
 }
-function length(value: number) {
+function editedLength(value: number) {
   return Math.max(0.005, Math.min(value, 100000));
 }
 
@@ -81,7 +81,7 @@ export class BoxJoints {
       anchorB = anchor(bodyB);
     r.skip(20); // Native event thresholds, contact tuning and drawing scale.
     const collideConnected = r.flag();
-    const restLength = length(r.number());
+    const restLength = Math.max(0.005, r.number());
     const settings = {
       restLength,
       spring: r.flag(),
@@ -90,12 +90,19 @@ export class BoxJoints {
       hertz: r.number(),
       dampingRatio: r.number(),
       limit: r.flag(),
-      min: length(r.number()),
-      max: length(r.number()),
+      min: r.number(),
+      max: r.number(),
       motor: r.flag(),
       maxMotorForce: r.number(),
       motorSpeed: r.number(),
     };
+    settings.max = Math.max(settings.min, settings.max);
+    settings.min = Math.max(0.005, settings.min);
+    if (world.dims === 2 && settings.lowerSpringForce > settings.upperSpringForce)
+      [settings.lowerSpringForce, settings.upperSpringForce] = [
+        settings.upperSpringForce,
+        settings.lowerSpringForce,
+      ];
     const id = r.id();
     if (!id || this.handles.has(id)) throw new RangeError('invalid native joint ID');
     const handle = addJoint(world, {
@@ -128,7 +135,7 @@ export class BoxJoints {
     // Both manifests group the ten distance edits in the same order.
     switch (op - (planar ? 0x99 : 0xa4)) {
       case 0:
-        d.restLength = length(r.number());
+        d.restLength = editedLength(r.number());
         break;
       case 1:
         d.spring = r.flag();
@@ -136,6 +143,8 @@ export class BoxJoints {
       case 2:
         d.lowerSpringForce = r.number();
         d.upperSpringForce = r.number();
+        if (planar && d.lowerSpringForce > d.upperSpringForce)
+          [d.lowerSpringForce, d.upperSpringForce] = [d.upperSpringForce, d.lowerSpringForce];
         break;
       case 3:
         d.hertz = r.number();
@@ -147,8 +156,9 @@ export class BoxJoints {
         d.limit = r.flag();
         break;
       case 6:
-        d.min = length(r.number());
-        d.max = length(r.number());
+        d.min = editedLength(r.number());
+        d.max = editedLength(r.number());
+        if (d.min > d.max) [d.min, d.max] = [d.max, d.min];
         break;
       case 7:
         d.motor = r.flag();

@@ -149,7 +149,7 @@ export { setKinematicTarget } from './world/targets';
 export * from './continuum';
 export * from './dynamics/controller';
 export * from './world/continuous';
-export type { ContactMaterial, SolvedContact, StepHooks } from './dynamics/solver';
+export type { ContactMaterial, SolvedContact, StepHooks, StepProfile } from './dynamics/solver';
 export { principalCompound, type PrincipalCompound } from './world/colliders';
 export {
   setAxisLocks,
@@ -182,3 +182,8 @@ export type {
   JointSpring,
   MotorDrive,
 } from './joints/settings';
+export { solveIslandJob, type IslandJob, type IslandResult } from './dynamics/islands';
+export * from './world/parallel';
+export * from './soil';
+export * from './tracks';
+export { evaluateTire, type TireModel, type TireInput, type TireForces } from './tires';

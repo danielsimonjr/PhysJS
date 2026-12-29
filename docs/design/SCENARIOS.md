@@ -26,6 +26,7 @@ A document is a single JSON object or YAML mapping. The root accepts only the fo
 | `assets` | Array of objects with `id`, a `body` descriptor and optional `colliders` array |
 | `instances` | Array of objects with `id`, an `asset` ID and optional initial state overrides |
 | `joints` | Optional array of joint descriptors with an `id` and instance IDs in `bodyA` and `bodyB` |
+| `controllers` | Optional [wheeled and tracked controllers](VEHICLE_SCENARIOS.md) with a chassis instance ID |
 
 IDs are case-sensitive strings with at least one non-whitespace character, unique within each array. Array order fixes insertion order. An instance may override `position`, `rotation`, `linearVelocity` and `angularVelocity`. These fields replace the corresponding values on the template. Each instance gets independent body and collider storage.
 
@@ -34,6 +35,6 @@ Use SI units and finite numbers. In 3D, orientations are quaternions in `[w, x, 
 ## Loading and saving
 
 - `loadScenario(text, format)` accepts `'json'` (default) or `'yaml'`. YAML aliases, parser warnings and multiple documents are rejected. Omit optional fields instead of supplying null. No file references, scripts or network requests are evaluated. Bound the input size when accepting external files.
-- `createScenario(data)` accepts a typed `Scenario`, copying typed vectors into ordinary arrays. Both entry points validate every asset, including unused ones, build a fresh world and resolve joints last. If validation fails, no partial world is returned.
-- Both return the initial `scenario`, a live `world` and `bodies` and `joints` maps for finding handles by ID. Handles belong to that world.
-- `serializeScenario(scenario, format)` validates and encodes the initial document. Use `snapshot(world)` and `restore` to continue a simulation after stepping.
+- `createScenario(data)` accepts a typed `Scenario`, copying typed vectors into ordinary arrays. Both entry points validate every asset, including unused ones, build a fresh world and resolve joint and controller references after body creation. If validation fails, no partial world is returned.
+- Both return the initial `scenario`, a live `world` and maps named `bodies`, `joints` and `controllers` for lookup by ID. Handles belong to that world.
+- `serializeScenario(scenario, format)` validates and encodes the initial document. Use `snapshot(world)` and `restore` to continue a rigid world after stepping. Save vehicle and soil state separately for mid-run restart.

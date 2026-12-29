@@ -25,6 +25,7 @@ const OPTION_KEYS: ReadonlySet<string> = new Set([
 const SOLVER_KEYS = new Set([
   ...Object.keys(SOLVER_DEFAULTS),
   'warmStart',
+  'recycleContacts',
   'sleeping',
   'contactStiffness',
   'contactDamping',
@@ -35,7 +36,7 @@ function solverOptions(input: WorldOptions['solver'] = {}) {
   if (input.contactDamping !== undefined && input.contactStiffness === undefined)
     throw new RangeError('contactDamping requires contactStiffness');
   for (const [name, value] of Object.entries(input)) {
-    if (name === 'warmStart' || name === 'sleeping') {
+    if (name === 'warmStart' || name === 'sleeping' || name === 'recycleContacts') {
       if (typeof value !== 'boolean') throw new TypeError(`solver.${name} must be a boolean`);
       continue;
     }

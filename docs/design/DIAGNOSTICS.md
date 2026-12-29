@@ -158,6 +158,8 @@ Native rolling coefficients map to dimensionless [rolling resistance](COLLIDERS.
 
 The two pinned `recording_ops.inl` manifests above declare 154 Box2D and 159 Box3D opcodes. The [recording fixtures](../../functions/tests/fixtures/) contain all 144 and 152 opcodes respectively that the reader currently accepts. To reproduce the count, union the keys of `inspectBoxRecording(bytes).operations` across the 16 `.b2rec` files and separately across the 17 `.b3rec` files. Compare each set with the opcode column in the corresponding manifest. Each distinct command counts once, including metadata, markers and commands with restricted arguments. The counts describe command coverage. They do not measure numerical agreement.
 
+The [automated inventory](../../functions/tests/box-opcodes.test.ts) replays each capture from its embedded snapshot through both steppers and compares final world checksums. It checks the union of replayed identifiers against the [pinned command lists](../../functions/tests/fixtures/box-opcodes.json). Each list contains the source URL, byte-level SHA-256 digest and the numeric identifier and name of each command. The test names every uncovered operation and fails on unknown identifiers, missing fixtures or unexpected changes to coverage.
+
 | Group | Box2D accepted / declared | Box3D accepted / declared | Commands that still raise a diagnostic |
 | --- | ---: | ---: | --- |
 | World | 14 / 14 | 13 / 13 | — |

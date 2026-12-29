@@ -6,6 +6,9 @@ import {
   createWasmSoftStepper,
   createWorld,
   getTransmissionState,
+  getScenarioSoftClusterMesh,
+  type ScenarioSoftCluster,
+  type SoftClusterMesh,
   replayBoxRecording,
   type BoxQuery,
   type ScenarioVoxelLink,
@@ -78,4 +81,24 @@ export function firstPair(input: string): SoftDeformableContact | undefined {
 export function beltSpeed(input: string): number | undefined {
   const scene = loadScenario(input, 'yaml');
   return getTransmissionState(scene.world, scene.joints.get('belt')!)?.speedB;
+}
+
+export const patch: ScenarioSoftCluster = {
+  id: 'patch',
+  body: 'sheet',
+  particles: new Uint32Array([0, 1]),
+  meshes: [
+    {
+      id: 'edge',
+      binding: { mode: 'direct', particles: [0, 1], indices: [0, 1] },
+      selfContacts: true,
+    },
+  ],
+};
+export function clusterMesh(source: string): SoftClusterMesh {
+  const scene = loadScenario(source);
+  createWasmSoftStepper()(scene.world, [...scene.softBodies.values()], 0.01, {
+    surfaceContacts: { clusters: [...scene.softClusters.values()], deformable: true },
+  });
+  return getScenarioSoftClusterMesh(scene, patch.id, 'edge');
 }

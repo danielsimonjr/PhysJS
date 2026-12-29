@@ -22,6 +22,8 @@ import {
   type SoftSkinOptions,
 } from './continuum/soft-binding';
 import type { SoftBody } from './continuum/soft-body';
+import { setSoftClusterTarget, type SoftCluster } from './continuum/soft-cluster';
+import { instantiateSoftCluster, type ScenarioSoftCluster } from './soft-cluster-scenario';
 import { addJoint } from './joints/joints';
 import {
   createSoil,
@@ -44,6 +46,11 @@ import { setAxisLocks, type AxisLocks } from './world/mobility';
 import { rejectUnknownKeys, requireRecord } from './world/validate';
 
 export type { ScenarioSoftBody, ScenarioSoftMesh } from './soft-scenario';
+export {
+  getScenarioSoftClusterMesh,
+  type ScenarioSoftCluster,
+  type ScenarioSoftClusterMesh,
+} from './soft-cluster-scenario';
 export type ScenarioFormat = 'json' | 'yaml';
 
 /** One named, one-sided planar chain in the asset's local coordinates. */
@@ -154,6 +161,7 @@ export interface Scenario {
   readonly controllers?: readonly ScenarioController[];
   readonly softBodies?: readonly ScenarioSoftBody[];
   readonly softSkins?: readonly ScenarioSoftSkin[];
+  readonly softClusters?: readonly ScenarioSoftCluster[];
   readonly soils?: readonly ScenarioSoil[];
 }
 
@@ -168,6 +176,7 @@ export interface LoadedScenario {
   /** Advance these together with stepSoftBodies on the same world. */
   readonly softBodies: ReadonlyMap<string, SoftBody>;
   readonly softSkins: ReadonlyMap<string, SoftSkin>;
+  readonly softClusters: ReadonlyMap<string, SoftCluster>;
   readonly soils: ReadonlyMap<string, LoadedSoil>;
   readonly scenario: Scenario;
 }
@@ -182,6 +191,7 @@ const rootKeys = new Set([
   'controllers',
   'softBodies',
   'softSkins',
+  'softClusters',
   'soils',
 ]);
 const wheeledKeys = new Set(['id', 'type', 'chassis', 'options']);
@@ -391,6 +401,17 @@ function build(scenario: Scenario): LoadedScenario {
     } else softSkins.set(spec.id, bindSoftSkin(body, binding));
     skinNames.set(softSkins.get(spec.id)!, spec.id);
   }
+  const softClusters = new Map<string, SoftCluster>();
+  const clusters = rows('soft clusters', scenario.softClusters ?? []);
+  for (const spec of clusters.values()) {
+    const body = resolve(softBodies, spec.body, 'soft body');
+    const meshes = rows('soft cluster meshes', spec.meshes ?? []);
+    softClusters.set(spec.id, instantiateSoftCluster(body, spec, meshes));
+  }
+  // Membership can overlap. Finish every pin override before validating
+  // and assigning targets so no later release silently cancels a target.
+  for (const { id, target } of clusters.values())
+    if (target) setSoftClusterTarget(softClusters.get(id)!, target.position, target.rotation);
   const soils = new Map<string, LoadedSoil>();
   for (const spec of rows('soils', scenario.soils ?? []).values()) {
     rejectUnknownKeys('soil', spec, new Set(['id', 'options', 'loads']));
@@ -413,6 +434,7 @@ function build(scenario: Scenario): LoadedScenario {
     controllers,
     softBodies,
     softSkins,
+    softClusters,
     soils,
     scenario,
   };

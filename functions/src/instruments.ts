@@ -20,7 +20,8 @@ import {
 } from './collision/pose';
 import { kernelOf } from './collision/shape-kernels';
 import { add, cross, dot, scale, sub } from './collision/vector';
-import { fields, scalar, vector } from './continuum/common';
+import { scalar, vector, fields } from './continuum/common';
+import { readScanOptions, readDepthOptions } from './instrument-options';
 import { velocityAtPoint } from './dynamics/actions';
 import { getLinearVelocity, getAngularVelocity } from './world/bodies';
 import { readValue } from './world/validate';
@@ -49,6 +50,12 @@ function compose(parent: Pose, local: Pose): Pose {
     pointToWorld(parent, local.position),
     quaternionMultiply([...parent.rotation], [...local.rotation])
   );
+}
+
+/** Sensor pose in world coordinates, including the fixed mount transform. */
+export function instrumentPose(world: World, mount: InstrumentMount): Pose {
+  const local = localPose(world, mount);
+  return compose(bodyPose(world, mount.body), local);
 }
 
 export interface ImuSample {
@@ -146,21 +153,10 @@ export interface ScanFrame<T> {
   readonly returns: (T | undefined)[];
 }
 
-function mask(groups?: InteractionGroups): void {
-  if (groups === undefined) return;
-  fields('groups', groups, ['membership', 'filter']);
-  for (const value of [groups.membership, groups.filter]) {
-    if (!Number.isInteger(value) || value < 0 || value > 0xffffffff)
-      throw new RangeError('Expected unsigned 32-bit masks');
-  }
-}
-
 // Cache the common origin and relative orientations for a whole frame. Use
 // the same local ray kernels and nearest-hit ordering as world.raycast.
 function prepare(world: World, mount: InstrumentMount, groups?: InteractionGroups) {
-  mask(groups);
-  const local = localPose(world, mount);
-  const pose = compose(bodyPose(world, mount.body), local);
+  const pose = instrumentPose(world, mount);
   const targets = Array.from(world.colliders.byHandle)
     .filter(
       ([, c]) =>
@@ -201,32 +197,13 @@ function prepare(world: World, mount: InstrumentMount, groups?: InteractionGroup
   return { pose, ray };
 }
 
-function dimensions(width: number, height: number): void {
-  if (
-    !Number.isSafeInteger(width) ||
-    !Number.isSafeInteger(height) ||
-    width < 1 ||
-    height < 1 ||
-    width * height > 4194304
-  )
-    throw new RangeError('Expected 1 to 4194304 rays per frame');
-}
-
 function scan<T>(
   world: World,
   mount: InstrumentMount,
-  options: ScanOptions,
+  options: ReturnType<typeof readScanOptions>,
   map: (hit: LidarReturn, direction: number[], pose: Pose) => T
 ): ScanFrame<T> {
-  const { azimuths, elevations = [0], minRange = 0, maxRange, groups } = options;
-  dimensions(azimuths.length, elevations.length);
-  scalar('maxRange', maxRange);
-  scalar('minRange', minRange, 'nonNegative');
-  if (minRange > maxRange) throw new RangeError('minRange exceeds maxRange');
-  const az = readValue('azimuths', azimuths, { components: azimuths.length, rule: 'finite' });
-  const el = readValue('elevations', elevations, { components: elevations.length, rule: 'finite' });
-  if (el.some((angle) => Math.abs(angle) > Math.PI / 2))
-    throw new RangeError('Elevation outside [-π/2, π/2]');
+  const { azimuths: az, elevations: el, minRange, maxRange, groups } = options;
   const { pose, ray } = prepare(world, mount, groups);
   const returns: (T | undefined)[] = [];
   for (const e of el)
@@ -246,15 +223,12 @@ function scan<T>(
   return { time: world.time, width: az.length, height: el.length, returns };
 }
 
-const SCAN_FIELDS = ['azimuths', 'elevations', 'minRange', 'maxRange', 'groups'];
-
 export function scanLidar(
   world: World,
   mount: InstrumentMount,
   options: ScanOptions
 ): ScanFrame<LidarReturn> {
-  fields('lidar', options, SCAN_FIELDS);
-  return scan(world, mount, options, (hit) => hit);
+  return scan(world, mount, readScanOptions(options, false), (hit) => hit);
 }
 
 export function scanRadar(
@@ -262,12 +236,12 @@ export function scanRadar(
   mount: InstrumentMount,
   options: RadarOptions
 ): ScanFrame<RadarReturn> {
-  fields('radar', options, [...SCAN_FIELDS, 'carrierHz']);
-  const carrier = scalar('carrierHz', options.carrierHz);
+  const config = readScanOptions(options, true);
+  const carrier = options.carrierHz;
   const c = speedOfLight.toNumeric('m/s');
   if (typeof c !== 'number') throw new TypeError('Expected speed of light in m/s');
   let receiver: number[] | undefined;
-  return scan(world, mount, options, (hit, direction, pose) => {
+  return scan(world, mount, config, (hit, direction, pose) => {
     receiver ??= velocityAtPoint(world, mount.body, pose.position);
     const target = velocityAtPoint(world, hit.body, pointToWorld(pose, hit.point));
     const relativeVelocity = directionToLocal(pose, sub(target, receiver));
@@ -304,13 +278,7 @@ export function captureDepth(
   mount: InstrumentMount,
   options: DepthOptions
 ): DepthFrame {
-  fields('depth', options, ['width', 'height', 'verticalFov', 'near', 'far', 'groups']);
-  const { width, height, verticalFov, near = 0, far, groups } = options;
-  dimensions(width, height);
-  scalar('verticalFov', verticalFov);
-  scalar('near', near, 'nonNegative');
-  scalar('far', far);
-  if (verticalFov >= Math.PI || near >= far) throw new RangeError('Invalid pinhole frustum');
+  const { width, height, verticalFov, near, far, groups } = readDepthOptions(options);
   const { ray } = prepare(world, mount, groups);
   const depth = new Float64Array(width * height).fill(Infinity);
   const colliders = new Float64Array(width * height).fill(-1);

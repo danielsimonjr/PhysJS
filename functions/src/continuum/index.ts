@@ -15,6 +15,7 @@ import { createPeridynamics, type Peridynamics, type PeridynamicsOptions } from 
 import { createShell, type Shell, type ShellOptions } from './shell';
 import { createPlastic, type Plastic, type PlasticOptions } from './plastic';
 import { createPlanarBeam, type PlanarBeam, type PlanarBeamOptions } from './planar-beam';
+export * from './adaptive';
 export * from './planar-beam';
 export * from './plastic';
 export * from './shell';

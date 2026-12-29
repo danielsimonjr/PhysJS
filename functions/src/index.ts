@@ -194,6 +194,16 @@ export * from './diagnostics';
 export * from './vehicle';
 export { setJointServo, setWheelSteering } from './joints/joints';
 export * from './instruments';
+export {
+  enuToGeodetic,
+  geodeticToEnu,
+  readGnss,
+  readMagnetometer,
+  type GnssReference,
+  type GnssSample,
+  type MagnetometerSample,
+} from './navigation';
+export * from './acquisition';
 export * from './urdf';
 export * from './collision/query-index';
 export * from './multibody';
@@ -217,3 +227,5 @@ export {
   isBodyContactRecyclingEnabled,
 } from './collision/recycle';
 export * from './box-recording';
+export * from './ros2/messages';
+export * from './ros2/mcap';

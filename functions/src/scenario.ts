@@ -16,6 +16,7 @@ import { createVehicle, type Vehicle, type VehicleOptions } from './vehicle';
 import { addBody, removeBody, getMass } from './world/bodies';
 import { addColliders } from './world/colliders';
 import { createWorld } from './world/create-world';
+import { setAxisLocks, type AxisLocks } from './world/mobility';
 import { rejectUnknownKeys, requireRecord } from './world/validate';
 
 export type ScenarioFormat = 'json' | 'yaml';
@@ -23,6 +24,8 @@ export type ScenarioFormat = 'json' | 'yaml';
 export interface ScenarioAsset {
   readonly id: string;
   readonly body: BodyDescriptor;
+  /** Initial constraints in world coordinates for dynamic instances. */
+  readonly axisLocks?: AxisLocks;
   readonly colliders?: readonly ColliderDescriptor[];
 }
 
@@ -32,6 +35,8 @@ export interface ScenarioInstance extends Pick<
 > {
   readonly id: string;
   readonly asset: string;
+  /** Replace the asset's locks, or pass an empty object to clear them. */
+  readonly axisLocks?: AxisLocks;
 }
 
 export interface ScenarioJoint extends Omit<JointDescriptor, 'bodyA' | 'bodyB'> {
@@ -81,7 +86,7 @@ export interface LoadedScenario {
 const rootKeys = new Set(['version', 'world', 'assets', 'instances', 'joints', 'controllers']);
 const wheeledKeys = new Set(['id', 'type', 'chassis', 'options']);
 const trackedKeys = new Set([...wheeledKeys, 'soil']);
-const assetKeys = new Set(['id', 'body', 'colliders']);
+const assetKeys = new Set(['id', 'body', 'colliders', 'axisLocks']);
 const instanceKeys = new Set([
   'id',
   'asset',
@@ -89,6 +94,7 @@ const instanceKeys = new Set([
   'rotation',
   'linearVelocity',
   'angularVelocity',
+  'axisLocks',
 ]);
 
 function rows<T extends { readonly id: string }>(
@@ -117,9 +123,11 @@ function resolve<T>(table: ReadonlyMap<string, T>, id: string, label: string): T
 function instantiate(
   world: World,
   asset: ScenarioAsset,
-  overrides: Partial<BodyDescriptor>
+  overrides: Partial<BodyDescriptor> & { readonly axisLocks?: AxisLocks }
 ): BodyHandle {
-  const body = addBody(world, { ...asset.body, ...overrides });
+  const { axisLocks = asset.axisLocks, ...state } = overrides;
+  const body = addBody(world, { ...asset.body, ...state });
+  if (axisLocks !== undefined) setAxisLocks(world, body, axisLocks);
   addColliders(world, body, asset.colliders ?? []);
   if (asset.body.type === 'dynamic' && !Number.isFinite(getMass(world, body)))
     throw new TypeError('dynamic asset requires mass or mass-bearing colliders');

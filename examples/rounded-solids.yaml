@@ -1,0 +1,32 @@
+version: 1
+world:
+  dims: 3
+  solver:
+    broadphase: tree
+assets:
+  - id: cone
+    body: { type: dynamic }
+    colliders:
+      - shape: { type: roundedCone, radius: 0.4, halfHeight: 0.6, borderRadius: 0.08 }
+        density: 750
+  - id: octahedron
+    body: { type: dynamic }
+    colliders:
+      - shape:
+          type: roundedConvexPolyhedron
+          vertices:
+            [[0.5, 0, 0], [-0.5, 0, 0], [0, 0.5, 0], [0, -0.5, 0], [0, 0, 0.5], [0, 0, -0.5]]
+          borderRadius: 0.08
+        density: 750
+  - id: platform
+    body: { type: static }
+    colliders:
+      - shape:
+          type: roundedTriangle
+          vertices: [[0, 0, 4], [-3.4641016151377544, 0, -2], [3.4641016151377544, 0, -2]]
+          borderRadius: 0.15
+        density: 2400
+instances:
+  - { id: left, asset: cone, position: [-0.85, 2, 0] }
+  - { id: right, asset: octahedron, position: [0.85, 2.5, 0] }
+  - { id: floor, asset: platform, position: [0, -0.15, 0] }

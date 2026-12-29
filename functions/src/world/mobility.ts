@@ -11,35 +11,58 @@ import { getBodyType, refreshDerived, writeMassProperties } from './bodies';
 import { recomputeMass } from './colliders';
 import { packHandle, requireSlot } from './handles';
 import { readWorldValue, readWorldVector } from './planar';
-import { readValue } from './validate';
+import { readValue, rejectUnknownKeys, requireRecord } from './validate';
 import { wakeSlot } from '../dynamics/sleep';
 
 export interface AxisLocks {
   /** One flag per world axis. */
   readonly translation?: readonly boolean[];
-  /** Prevent all rotation. Use principal inertia Infinity for individual local axes. */
-  readonly rotation?: boolean;
+  /** Lock every rotation or select world axes [x, y, z] in 3D, [z] in 2D. */
+  readonly rotation?: boolean | readonly boolean[];
 }
 
+const lockKeys = new Set(['translation', 'rotation']);
+
+function flags(input: unknown, length: number): boolean[] {
+  if (!Array.isArray(input) || input.length !== length)
+    throw new RangeError('invalid motion locks');
+  const copy = [...input];
+  if (copy.some((x) => typeof x !== 'boolean')) throw new RangeError('invalid motion locks');
+  return copy;
+}
+
+/** Replace the body's world-axis locks, clearing omitted axes. */
 export function setAxisLocks(world: World, body: BodyHandle, locks: AxisLocks): void {
   const slot = requireSlot(world.bodies, body);
   if (getBodyType(world, body) !== 'dynamic') throw new RangeError('expected dynamic body');
-  const translation = locks.translation ?? Array<boolean>(world.dims).fill(false);
-  if (
-    !Array.isArray(translation) ||
-    translation.length !== world.dims ||
-    Array.from(translation).some((x) => typeof x !== 'boolean') ||
-    (locks.rotation !== undefined && typeof locks.rotation !== 'boolean')
-  )
-    throw new RangeError('invalid motion locks');
-  if (!locks.rotation && !translation.some(Boolean)) world.locks?.delete(body);
-  else
-    (world.locks ??= new Map()).set(body, {
-      translation: [...translation],
-      rotation: locks.rotation ?? false,
-    });
+  requireRecord('motion locks', locks);
+  rejectUnknownKeys('motion locks', locks, lockKeys);
+  const translation =
+    locks.translation === undefined
+      ? Array<boolean>(world.dims).fill(false)
+      : flags(locks.translation, world.dims);
+  let rotation: boolean | boolean[] = false;
+  if (typeof locks.rotation === 'boolean') rotation = locks.rotation;
+  else if (locks.rotation !== undefined) {
+    const axes = flags(locks.rotation, world.dims === 3 ? 3 : 1);
+    if (axes.every(Boolean)) rotation = true;
+    else if (axes.some(Boolean)) rotation = axes;
+  }
+  if (!rotation && !translation.some(Boolean)) world.locks?.delete(body);
+  else (world.locks ??= new Map()).set(body, { translation, rotation });
   constrainVelocity(world, body);
   wakeSlot(world, slot);
+}
+
+/** Read a copy. Fully locked and fully free rotation use the boolean form. */
+export function getAxisLocks(world: World, body: BodyHandle): Required<AxisLocks> {
+  requireSlot(world.bodies, body);
+  const lock = world.locks?.get(body);
+  if (!lock) return { translation: Array<boolean>(world.dims).fill(false), rotation: false };
+  return {
+    translation: [...lock.translation],
+    rotation: typeof lock.rotation === 'boolean' ? lock.rotation : [...lock.rotation],
+  };
 }
 
 export function constrainVelocity(world: World, body: BodyHandle): void {
@@ -47,7 +70,11 @@ export function constrainVelocity(world: World, body: BodyHandle): void {
   if (!lock) return;
   const i = 3 * requireSlot(world.bodies, body);
   const { angularVelocity, linearVelocity } = world.bodies.fields;
-  if (lock.rotation) angularVelocity.fill(0, i, i + 3);
+  if (lock.rotation === true) angularVelocity.fill(0, i, i + 3);
+  else if (lock.rotation)
+    lock.rotation.forEach((x, k) => {
+      if (x) angularVelocity[i + k] = 0;
+    });
   lock.translation.forEach((x, k) => {
     if (x) linearVelocity[i + k] = 0;
   });

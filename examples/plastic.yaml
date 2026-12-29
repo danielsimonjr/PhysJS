@@ -1,0 +1,25 @@
+version: 1
+type: plastic
+options:
+  nodes:
+    - position: [0, 0, 0]
+      fixed: [true, true, true]
+    - position: [1, 0, 0]
+      fixed: [false, true, true]
+    - position: [2, 0, 0]
+      fixed: [false, true, true]
+      load: [110, 0, 0]
+  elements:
+    - type: truss
+      nodes: [0, 1]
+      young: 100000
+      area: 1
+      density: 2
+      yieldStress: 100
+      hardening: 10000
+    - type: truss
+      nodes: [1, 2]
+      young: 100000
+      area: 1
+      density: 2
+      yieldStress: 200

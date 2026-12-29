@@ -1,6 +1,6 @@
 import { parentPort } from 'node:worker_threads';
-import { solveIslandJob, type IslandJob } from '../../src/dynamics/islands';
-parentPort!.on('message', (job: IslandJob) => {
-  const result = solveIslandJob(job);
+import { runPhysicsJob, type PhysicsJob } from '../../src/world/parallel';
+parentPort!.on('message', (job: PhysicsJob) => {
+  const result = runPhysicsJob(job);
   parentPort!.postMessage(result);
 });

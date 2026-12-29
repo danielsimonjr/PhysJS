@@ -1,0 +1,326 @@
+import { dot, sub } from '../collision/vector';
+import { fields, finite, scalar, vector } from './common';
+import { solveNonlinear } from './nonlinear';
+import type { SolidSolveResult, SolidSolverOptions } from './solid';
+import {
+  createStructure,
+  type StructuralElement,
+  type Structure,
+  type StructureNode,
+  type StructureOptions,
+  type TetraElement,
+  type TrussElement,
+} from './structure';
+
+export interface PlasticMaterial {
+  /** Initial uniaxial yield stress in Pa. */
+  readonly yieldStress: number;
+  /** Increase of yield stress per unit equivalent plastic strain in Pa. Default zero. */
+  readonly hardening?: number;
+}
+
+export interface PlasticNode extends StructureNode {
+  /** Initial target displacements in metres. Nonzero entries require a fixed axis. */
+  readonly prescribed?: readonly number[];
+}
+
+export interface PlasticOptions extends Omit<StructureOptions, 'nodes' | 'elements'> {
+  readonly nodes: readonly PlasticNode[];
+  readonly elements: readonly ((TetraElement | TrussElement) & PlasticMaterial)[];
+}
+
+export type PlasticHistory =
+  | { type: 'truss'; plasticStrain: number; equivalentPlasticStrain: number }
+  | { type: 'tetra'; plasticStrain: number[][]; equivalentPlasticStrain: number };
+
+export interface Plastic extends Omit<Structure, 'type' | 'stiffness'> {
+  readonly type: 'plastic';
+  readonly materials: readonly Required<PlasticMaterial>[];
+  /** Target displacements at fixed coordinates for the next solve. */
+  readonly prescribed: Float64Array;
+  /** Last accepted loads, used as the start of the next static ramp. */
+  readonly previousLoad: Float64Array;
+  /** Last converged internal variables, one integration point per element. */
+  history: readonly PlasticHistory[];
+}
+
+export type PlasticElementResponse = PlasticHistory & {
+  /** Updated yield stress and equivalent stress in Pa. */
+  yieldStress: number;
+  vonMises: number;
+  /** Increase of equivalent plastic strain during this trial. */
+  increment: number;
+} & (
+    | { type: 'truss'; strain: number; elasticStrain: number; stress: number; force: number }
+    | { type: 'tetra'; strain: number[][]; elasticStrain: number[][]; stress: number[][] }
+  );
+
+export interface PlasticResponse {
+  /** Recoverable elastic energy, stored hardening energy and accumulated dissipation in J. */
+  elastic: number;
+  hardening: number;
+  dissipated: number;
+  internal: Float64Array;
+  /** Consistent tangent at the trial displacement for the committed history. */
+  tangent: number[][];
+  elements: PlasticElementResponse[];
+}
+
+const axes = [0, 1, 2];
+const tensor = (entry: (i: number, j: number) => number): number[][] =>
+  axes.map((i) => axes.map((j) => entry(i, j)));
+
+export function createPlastic(options: PlasticOptions): Plastic {
+  fields('plastic', options, ['nodes', 'elements', 'gravity', 'damping']);
+  if (!Array.isArray(options.elements)) throw new TypeError('Expected plastic elements');
+  const materials: Required<PlasticMaterial>[] = [];
+  const elements = options.elements.map(({ yieldStress, hardening = 0, ...element }) => {
+    materials.push({
+      yieldStress: scalar('yieldStress', yieldStress),
+      hardening: scalar('hardening', hardening, 'nonNegative'),
+    });
+    return element;
+  });
+  if (!Array.isArray(options.nodes)) throw new TypeError('Expected plastic nodes');
+  const nodes = options.nodes.map(({ prescribed: _target, ...node }) => node);
+  const { stiffness: _elastic, ...state } = createStructure({ ...options, nodes, elements });
+  const prescribed = new Float64Array(state.rest.length);
+  for (const [a, node] of options.nodes.entries())
+    if (node.prescribed !== undefined) prescribed.set(vector('prescribed', node.prescribed), 3 * a);
+  if (state.free.some((i) => prescribed[i] !== 0))
+    throw new RangeError('Prescribed displacement requires a fixed axis');
+  const history: PlasticHistory[] = state.elements.map((e) =>
+    e.type === 'truss'
+      ? { type: 'truss', plasticStrain: 0, equivalentPlasticStrain: 0 }
+      : { type: 'tetra', plasticStrain: tensor(() => 0), equivalentPlasticStrain: 0 }
+  );
+  return {
+    ...state,
+    type: 'plastic',
+    materials,
+    history,
+    prescribed,
+    previousLoad: new Float64Array(state.rest.length),
+  };
+}
+
+// A trial exactly on the current yield surface uses the elastic unloading branch.
+function plasticIncrement(trial: number, radius: number, denominator: number): number {
+  const excess = trial - radius;
+  return excess > 32 * Number.EPSILON * Math.max(trial, radius) ? excess / denominator : 0;
+}
+
+function trussResponse(
+  e: Extract<StructuralElement, { type: 'truss' }>,
+  old: Extract<PlasticHistory, { type: 'truss' }>,
+  material: Required<PlasticMaterial>,
+  u: number[][],
+  out: PlasticResponse
+): void {
+  const { young, area, axis, length, nodes } = e;
+  const { yieldStress: initial, hardening: h } = material;
+  const strain = dot(sub(u[1]!, u[0]!), axis) / length;
+  const trial = young * (strain - old.plasticStrain);
+  const increment = plasticIncrement(
+    Math.abs(trial),
+    initial + h * old.equivalentPlasticStrain,
+    young + h
+  );
+  const equivalentPlasticStrain = old.equivalentPlasticStrain + increment;
+  const plasticStrain = old.plasticStrain + Math.sign(trial) * increment;
+  const elasticStrain = strain - plasticStrain;
+  const yieldStress = initial + h * equivalentPlasticStrain;
+  const stress = increment ? Math.sign(trial) * yieldStress : trial;
+  const force = area * stress;
+  const modulus = increment ? young * (h / (young + h)) : young;
+  for (const [a, node] of nodes.entries()) {
+    for (const i of axes) {
+      const row = 3 * node + i;
+      out.internal[row]! += (a === 0 ? -force : force) * axis[i]!;
+      for (const [b, other] of nodes.entries()) {
+        for (const j of axes)
+          out.tangent[row]![3 * other + j]! +=
+            (((a === b ? 1 : -1) * area) / length) * modulus * axis[i]! * axis[j]!;
+      }
+    }
+  }
+  out.elastic += 0.5 * e.volume * stress * elasticStrain;
+  out.elements.push({
+    type: 'truss',
+    strain,
+    elasticStrain,
+    plasticStrain,
+    stress,
+    force,
+    increment,
+    equivalentPlasticStrain,
+    yieldStress,
+    vonMises: Math.abs(stress),
+  });
+}
+
+function tetraResponse(
+  e: Extract<StructuralElement, { type: 'tetra' }>,
+  old: Extract<PlasticHistory, { type: 'tetra' }>,
+  material: Required<PlasticMaterial>,
+  u: number[][],
+  out: PlasticResponse
+): void {
+  const { nodes, volume, gradients, mu, lambda } = e;
+  const { yieldStress: initial, hardening: h } = material;
+  const strain = tensor((i, j) =>
+    u.reduce((sum, ua, a) => {
+      const g = gradients[a]!;
+      return sum + 0.5 * (ua[i]! * g[j]! + ua[j]! * g[i]!);
+    }, 0)
+  );
+  const trial = tensor((i, j) => strain[i]![j]! - old.plasticStrain[i]![j]!);
+  const trace = axes.reduce((sum, i) => sum + trial[i]![i]!, 0);
+  const bulk = lambda + (2 * mu) / 3;
+  const deviator = tensor((i, j) => 2 * mu * (trial[i]![j]! - (i === j ? trace / 3 : 0)));
+  const flat = deviator.flat();
+  const q = Math.sqrt(1.5 * dot(flat, flat));
+  const radius = initial + h * old.equivalentPlasticStrain;
+  const increment = plasticIncrement(q, radius, 3 * mu + h);
+  const equivalentPlasticStrain = old.equivalentPlasticStrain + increment;
+  const yieldStress = initial + h * equivalentPlasticStrain;
+  // Radial return leaves the pressure unchanged. Direction here is s_trial/q_trial.
+  const direction = tensor((i, j) => (increment ? deviator[i]![j]! / q : 0));
+  const factor = increment ? yieldStress / q : 1;
+  const plasticStrain = tensor(
+    (i, j) => old.plasticStrain[i]![j]! + 1.5 * increment * direction[i]![j]!
+  );
+  const elasticStrain = tensor((i, j) => strain[i]![j]! - plasticStrain[i]![j]!);
+  const stress = tensor((i, j) => factor * deviator[i]![j]! + (i === j ? bulk * trace : 0));
+
+  // Differentiate the radial return, including rotation of the deviatoric direction.
+  const shear = mu * factor;
+  const correction = increment ? 3 * mu * ((3 * mu) / (3 * mu + h)) * (radius / q) : 0;
+  const projections = gradients.map((g) => direction.map((row) => dot(row, g)));
+  for (const [a, node] of nodes.entries()) {
+    const x = gradients[a]!;
+    for (const i of axes) out.internal[3 * node + i]! += volume * dot(stress[i]!, x);
+    for (const [b, other] of nodes.entries()) {
+      const y = gradients[b]!,
+        xy = dot(x, y);
+      for (const i of axes) {
+        const row = out.tangent[3 * node + i]!;
+        for (const j of axes)
+          row[3 * other + j]! +=
+            volume *
+            ((bulk - (2 * shear) / 3) * x[i]! * y[j]! +
+              shear * (x[j]! * y[i]! + (i === j ? xy : 0)) -
+              correction * projections[a]![i]! * projections[b]![j]!);
+      }
+    }
+  }
+  out.elastic += 0.5 * volume * dot(stress.flat(), elasticStrain.flat());
+  out.elements.push({
+    type: 'tetra',
+    strain,
+    elasticStrain,
+    plasticStrain,
+    stress,
+    increment,
+    equivalentPlasticStrain,
+    yieldStress,
+    vonMises: factor * q,
+  });
+}
+
+function evaluate(
+  s: Plastic,
+  u: Float64Array,
+  history: readonly PlasticHistory[]
+): PlasticResponse {
+  if (u.length !== s.rest.length)
+    throw new RangeError('Expected one displacement per degree of freedom');
+  finite(u);
+  const out: PlasticResponse = {
+    internal: new Float64Array(u.length),
+    tangent: Array.from({ length: u.length }, () => new Array<number>(u.length).fill(0)),
+    elastic: 0,
+    hardening: 0,
+    dissipated: 0,
+    elements: [],
+  };
+  for (const [k, e] of s.elements.entries()) {
+    const local = e.nodes.map((i) => Array.from(u.subarray(3 * i, 3 * i + 3)));
+    const prior = history[k]!,
+      material = s.materials[k]!;
+    if (e.type === 'truss' && prior.type === 'truss') trussResponse(e, prior, material, local, out);
+    else if (e.type === 'tetra' && prior.type === 'tetra')
+      tetraResponse(e, prior, material, local, out);
+    else throw new TypeError('Mismatched plastic history');
+    const alpha = out.elements[k]!.equivalentPlasticStrain;
+    out.hardening += 0.5 * e.volume * material.hardening * alpha ** 2;
+    out.dissipated += e.volume * material.yieldStress * alpha;
+  }
+  finite(out.internal);
+  if (
+    ![out.elastic, out.dissipated, out.hardening].every(Number.isFinite) ||
+    !out.tangent.every((row) => row.every(Number.isFinite))
+  )
+    throw new RangeError('Non-finite plastic response');
+  return out;
+}
+
+/** Trial stress, strain, energy and tangent without advancing history. */
+export function plasticResponse(
+  s: Plastic,
+  displacement: Float64Array = s.displacement
+): PlasticResponse {
+  return evaluate(s, displacement, s.history);
+}
+
+function solve(s: Plastic, options: SolidSolverOptions, dt?: number): SolidSolveResult {
+  const { report, history } = solveNonlinear<readonly PlasticHistory[]>(
+    s,
+    {
+      initial: s.history,
+      previousLoad: s.previousLoad,
+      prescribed: s.prescribed,
+      evaluate: (trial, prior) => {
+        const response = evaluate(s, trial, prior);
+        return {
+          internal: response.internal,
+          tangent: response.tangent,
+          history: response.elements,
+        };
+      },
+    },
+    options,
+    dt
+  );
+  s.history = history.map((e) =>
+    e.type === 'truss'
+      ? {
+          type: 'truss',
+          plasticStrain: e.plasticStrain,
+          equivalentPlasticStrain: e.equivalentPlasticStrain,
+        }
+      : {
+          type: 'tetra',
+          plasticStrain: e.plasticStrain,
+          equivalentPlasticStrain: e.equivalentPlasticStrain,
+        }
+  );
+  s.previousLoad.set(s.load);
+  return report;
+}
+
+/** Ramp from the last converged loads and supports to the current targets. */
+export function solvePlastic(s: Plastic, options: SolidSolverOptions = {}): SolidSolveResult {
+  return solve(s, options);
+}
+
+/** Backward Euler dynamics with rate-independent plastic flow and constant applied loads. */
+export function stepPlastic(
+  s: Plastic,
+  dt: number,
+  options: SolidSolverOptions = {}
+): SolidSolveResult {
+  scalar('dt', dt);
+  scalar('time', s.time + dt);
+  return solve(s, options, dt);
+}

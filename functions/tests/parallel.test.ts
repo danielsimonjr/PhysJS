@@ -12,10 +12,11 @@ import {
   getJointReaction,
   setPosition,
   setKinematicTarget,
+  setAxisLocks,
   applyForce,
-  solveIslandJob,
-  type IslandJob,
-  type IslandResult,
+  runPhysicsJob,
+  type PhysicsJob,
+  type PhysicsResult,
   type SolverWorker,
   type SolvedContact,
 } from '../src/index';
@@ -62,10 +63,11 @@ it('solves independent islands on worker threads with the serial order of reacti
   try {
     for (const dims of [2, 3] as const) {
       const { w, items } = scene(dims);
+      if (dims === 3) setAxisLocks(w, items[0]!.ball, { rotation: [false, true, true] });
       const serial = structuredClone(w);
       const wasm = dims === 3;
       const reference = wasm ? createWasmStepper() : step;
-      const parallel = createParallelStepper(workers, { wasm });
+      const parallel = createParallelStepper(workers, { wasm, minPairs: 2 });
       for (let i = 0; i < 8; i++) {
         const regular: SolvedContact[] = [],
           concurrent: SolvedContact[] = [];
@@ -78,6 +80,7 @@ it('solves independent islands on worker threads with the serial order of reacti
         reference(serial, 1 / 120, hooks(regular));
         const report = await parallel(w, 1 / 120, hooks(concurrent));
         expect(report.islands).toBe(4);
+        expect(report.collisionJobs).toBe(2);
         expect(report.jobs).toBe(2);
         expect(report.rows).toBeGreaterThan(16);
         expect(concurrent).toEqual(regular);
@@ -93,7 +96,7 @@ it('solves independent islands on worker threads with the serial order of reacti
 }, 30000);
 
 type Reply = (result: unknown) => void;
-function local(run: (job: IslandJob, reply: Reply) => void) {
+function local(run: (job: PhysicsJob, reply: Reply) => void) {
   const listeners = new Set<(e: { data: unknown }) => void>();
   const worker: SolverWorker = {
     postMessage(job) {
@@ -115,7 +118,7 @@ it('merges dynamic connections and skips dispatch below the cost threshold', asy
   const { w, items } = scene(2);
   const make = () =>
     local((job, respond) => {
-      respond(solveIslandJob(job));
+      respond(runPhysicsJob(job));
     }).worker;
   const pool = [make(), make(), make(), make()];
   addJoint(w, {
@@ -146,9 +149,9 @@ it('keeps the original world and releases every listener on failed or stalled jo
   let reports = 0;
   const silent = local(() => {});
   const invalid = local(({ id }, reply) =>
-    reply({ id, values: new Float64Array([NaN]) } satisfies IslandResult)
+    reply({ id, values: new Float64Array([NaN]) } satisfies PhysicsResult)
   );
-  const success = local((job, reply) => reply(solveIslandJob(job)));
+  const success = local((job, reply) => reply(runPhysicsJob(job)));
   for (const other of [silent, success]) {
     const failed = createParallelStepper([other.worker, invalid.worker], { timeoutMs: 20 });
     await expect(
@@ -168,7 +171,7 @@ it('rejects overlapping steps and never overwrites edits made while workers solv
   const { w, items } = scene(2);
   const make = () =>
     local((job, reply) => {
-      queueMicrotask(() => reply(solveIslandJob(job)));
+      queueMicrotask(() => reply(runPhysicsJob(job)));
     }).worker;
   const parallel = createParallelStepper([make(), make()]);
   const first = parallel(w, 0.01);
@@ -190,7 +193,7 @@ it('runs over the Web Worker event API and reports the committed solve', async (
   try {
     const { w } = scene(2);
     const reference = structuredClone(w);
-    const parallel = createParallelStepper(workers);
+    const parallel = createParallelStepper(workers, { minPairs: 2 });
     step(reference, 1 / 120);
     const profiles: unknown[] = [];
     const report = await parallel(w, 1 / 120, {
@@ -200,6 +203,7 @@ it('runs over the Web Worker event API and reports the committed solve', async (
       },
     });
     expect(profiles).toHaveLength(1);
+    expect(report.collisionJobs).toBe(2);
     expect(profiles[0]).toMatchObject(report);
     expect(report.jobs).toBe(2);
     expect(checksum(w)).toBe(checksum(reference));
@@ -209,8 +213,8 @@ it('runs over the Web Worker event API and reports the committed solve', async (
 }, 30000);
 
 it('replays both friction models on independent rounded impacts with tree search', async () => {
-  const make = () => local((job, reply) => reply(solveIslandJob(job))).worker;
-  const parallel = createParallelStepper([make(), make()], { wasm: true });
+  const make = () => local((job, reply) => reply(runPhysicsJob(job))).worker;
+  const parallel = createParallelStepper([make(), make()], { wasm: true, minPairs: 0 });
   for (const frictionModel of ['compression', 'cone'] as const) {
     const w = createWorld({
       dims: 3,
@@ -245,5 +249,133 @@ it('replays both friction models on independent rounded impacts with tree search
       if (!frame) expect(report.jobs).toBe(2);
       expect(checksum(w)).toBe(checksum(serial));
     }
+  }
+});
+
+it('merges out-of-order contact batches around cache hits, sensor filters and negative pairs', async () => {
+  const w = createWorld({
+    dims: 3,
+    gravity: [0, 0, 0],
+    solver: { recycleContacts: true, broadphase: 'tree' },
+  });
+  const bodies = [-6, -2, 2, 6].map((x) => {
+    const base = addBody(w, { type: 'static', position: [x, 0, 0] });
+    addCollider(w, base, {
+      shape: { type: 'box', halfExtents: [1, 1, 1] },
+      density: 1,
+      sensor: true,
+    });
+    const body = addBody(w, { type: 'dynamic', position: [x, 1.4, 0] });
+    addCollider(w, body, { shape: { type: 'sphere', radius: 0.5 }, density: 1 });
+    return body;
+  });
+  const ref = structuredClone(w);
+  const sizes: number[] = [];
+  const make = (delay: number) =>
+    local((job, reply) => {
+      if (!('pairs' in job)) throw Error('no sensor constraints expected');
+      sizes.push(job.pairs.length);
+      setTimeout(() => reply(runPhysicsJob(job)), delay);
+    }).worker;
+  const workers = [make(6), make(1), make(3)];
+  const advance = createParallelStepper(workers, { minPairs: 2 });
+  const run = async (jobs: number, recycled: number) => {
+    const seen: number[] = [],
+      reference: number[] = [];
+    step(ref, 0.01, { filter: (m) => !!reference.push(m.colliderB) });
+    const report = await advance(w, 0.01, {
+      filter: (m) => !!seen.push(m.colliderB),
+      profile: (p) => expect(p.recycledManifolds).toBe(recycled),
+    });
+    expect(report).toMatchObject({ jobs: 0, collisionJobs: jobs });
+    expect(seen).toEqual(reference);
+    expect(checksum(w)).toEqual(checksum(ref));
+  };
+  await run(3, 0);
+  await run(0, 4);
+  for (const world of [w, ref]) {
+    setPosition(world, bodies[0]!, [-6, 1.35, 0]);
+    // Broad phase overlaps at a corner. Actual shapes are separated.
+    setPosition(world, bodies[2]!, [3.4, 1.4, 0]);
+  }
+  await run(2, 2);
+  await run(0, 3);
+  expect(sizes).toEqual([1, 1, 2, 1, 1]);
+  expect(() => createParallelStepper(workers, { minPairs: -1 })).toThrow();
+  expect(() => createParallelStepper(workers, { minPairs: NaN })).toThrow();
+});
+
+it('validates narrowphase counts, normals, coordinates and depth before callbacks or commit', async () => {
+  const { w } = scene(2);
+  const before = checksum(w);
+  const good = local((job, reply) => reply(runPhysicsJob(job)));
+  let callbacks = 0;
+  for (const [slot, value] of [
+    [0, 5],
+    [0, 1.5],
+    [0, 0], // Hides a populated contact and its normal.
+    [1, NaN],
+    [2, 3],
+    [4, 1e20],
+    [6, 0.25],
+    [7, -100],
+    [7, 1e20],
+    [19, 1], // Last field in a slot with unused points.
+  ] as const) {
+    const bad = local((job, reply) => {
+      const response = runPhysicsJob(job);
+      response.values[slot] = value;
+      reply(response);
+    });
+    const advance = createParallelStepper([good.worker, bad.worker], { minPairs: 0 });
+    await expect(
+      advance(w, 0.01, {
+        filter: () => {
+          callbacks++;
+          return true;
+        },
+      })
+    ).rejects.toThrow('invalid');
+    expect(good.listeners.size + bad.listeners.size).toBe(0);
+    expect(checksum(w)).toBe(before);
+  }
+  expect(callbacks).toBe(0);
+});
+
+it('accepts deep and speculative worker contacts at large collider offsets', async () => {
+  const w = createWorld({ dims: 3, gravity: [0, 0, 0] });
+  const fixed = addBody(w, { type: 'static' });
+  const shape = { type: 'sphere', radius: 1 } as const;
+  for (const x of [-1e10, 1e10]) {
+    addCollider(w, fixed, { shape, density: 1, sensor: true, offset: [x, 0, 0] });
+    const b = addBody(w, { type: 'dynamic', position: [x, x < 0 ? 0 : 2.01, 0] });
+    addCollider(w, b, { shape, density: 1 });
+  }
+  const make = () => local((job, reply) => reply(runPhysicsJob(job))).worker;
+  const advance = createParallelStepper([make(), make()], { minPairs: 2 });
+  const reference = structuredClone(w);
+  step(reference, 0.01);
+  const depths: number[] = [];
+  const report = await advance(w, 0.01, {
+    filter: (m) => !!depths.push(m.points[0]!.depth),
+  });
+  expect(report.collisionJobs).toBe(2);
+  expect(depths).toHaveLength(2);
+  expect(depths[0]).toBeCloseTo(2, 10);
+  expect(depths[1]).toBeCloseTo(-0.01, 10);
+  expect(checksum(w)).toBe(checksum(reference));
+});
+
+it('uses the original island-only worker protocol unless contact generation is requested', async () => {
+  const { w } = scene(2);
+  const make = () =>
+    local((job, reply) => {
+      if (!('batch' in job)) throw Error('unexpected job');
+      reply(runPhysicsJob(job));
+    }).worker;
+  const workers = [make(), make()];
+  for (const options of [{}, { minPairs: 1000 }]) {
+    const advance = createParallelStepper(workers, options);
+    await expect(advance(w, 0.01)).resolves.toMatchObject({ jobs: 2, collisionJobs: 0 });
   }
 });

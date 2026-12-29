@@ -16,7 +16,14 @@ export interface InteractionGroups {
 
 export type MaterialRules = Partial<Readonly<Record<MaterialFieldName, CombineRule>>>;
 
-interface InteractionSettings {
+export interface ContactEventThresholds {
+  /** Report pair forces above this magnitude (N). Omit to opt out. */
+  readonly contactForceThreshold?: number;
+  /** Report impacts faster than this approach speed (m/s). Omit to opt out. */
+  readonly hitSpeedThreshold?: number;
+}
+
+interface InteractionSettings extends ContactEventThresholds {
   /** Optional combination rule per coefficient. */
   readonly combine?: MaterialRules;
   /** For segment2d only. The front faces right when travelling from vertex 0 to vertex 1. */

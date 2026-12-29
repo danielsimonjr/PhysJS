@@ -211,9 +211,10 @@ export function solveCharacterCollisionImpulses(
     const pose = bodyPose(world, c.body);
     const rCrossN = cross(sub(hit.point, pose.position), n);
     const principal = Array.from(inverseInertia.subarray(3 * slot, 3 * slot + 3));
-    const spin = lock?.rotation
-      ? 0
-      : dot(rCrossN, worldInverseInertia(pose.rotation, principal, rCrossN));
+    const spin = dot(
+      rCrossN,
+      worldInverseInertia(pose.rotation, principal, rCrossN, lock?.rotation)
+    );
     const response = dot(free, free) * inverseMass[slot]! + spin;
     if (response <= 0) continue;
     const impulse = scale(n, closing / (1 / mass + response));

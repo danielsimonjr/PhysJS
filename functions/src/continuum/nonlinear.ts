@@ -1,0 +1,174 @@
+import { lusolve } from '@danielsimonjr/mathts-functions';
+import { fields, finite, scalar } from './common';
+import type { SolidSolverOptions, SolidSolveResult } from './solid';
+import type { Structure } from './structure';
+
+export class InvalidDeformation extends RangeError {}
+export class NewtonFailure extends RangeError {}
+
+interface IncrementLaw<History> {
+  initial: History;
+  massPerDof?: boolean;
+  previousLoad?: Float64Array;
+  prescribed?: Float64Array;
+  evaluate(
+    u: Float64Array,
+    history: History
+  ): {
+    internal: Float64Array;
+    tangent: number[][];
+    /** For conservative laws, a second line search criterion based on total potential. */
+    strainEnergy?: number;
+    history: History;
+  };
+}
+
+function count(name: string, value: number): number {
+  if (!Number.isSafeInteger(value) || value <= 0) throw new RangeError('Invalid ' + name);
+  return value;
+}
+
+/** A material update always starts at the last converged increment, even across rejected trials. */
+export function solveNonlinear<History>(
+  s: Omit<Structure, 'type' | 'stiffness' | 'elements' | 'rest'>,
+  law: IncrementLaw<History>,
+  options: SolidSolverOptions,
+  dt?: number
+): { report: SolidSolveResult; history: History } {
+  fields('solver', options, ['steps', 'maxIterations', 'relativeTolerance', 'absoluteTolerance']);
+  const steps = count('steps', options.steps === undefined ? 1 : options.steps);
+  const limit = count(
+    'maxIterations',
+    options.maxIterations === undefined ? 30 : options.maxIterations
+  );
+  const { relativeTolerance = 1e-9, absoluteTolerance = 1e-9 } = options;
+  scalar('relativeTolerance', relativeTolerance, 'nonNegative');
+  scalar('absoluteTolerance', absoluteTolerance, 'nonNegative');
+  if (relativeTolerance >= 1) throw new RangeError('Expected relativeTolerance < 1');
+  const h = dt === undefined ? 0 : scalar('time increment', dt / steps);
+  const { free, load, mass, damping } = s;
+  let u: Float64Array = s.displacement.slice();
+  const velocity = new Float64Array(u.length);
+  let history = law.initial;
+  const { previousLoad, prescribed } = law;
+  const fixed: number[] = [];
+  if (prescribed) {
+    finite(prescribed);
+    const isFixed = new Uint8Array(u.length).fill(1);
+    for (const i of free) {
+      isFixed[i] = 0;
+      if (prescribed[i] !== 0)
+        throw new RangeError('Prescribed displacement requires a fixed axis');
+    }
+    for (let i = 0; i < u.length; i++) if (isFixed[i]) fixed.push(i);
+  }
+  if (h) {
+    for (const i of free) velocity[i] = s.velocity[i]!;
+    for (const i of fixed) velocity[i] = s.velocity[i]!;
+  }
+  const report = { iterations: 0, backtracks: 0, residual: 0 };
+  const reaction = new Float64Array(u.length);
+  const massAt = (i: number) => mass[law.massPerDof ? i : Math.floor(i / 3)]!;
+  const inertia = free.map((i) => (h ? (massAt(i) * (1 / h + damping)) / h : 0));
+  for (let step = 1; step <= steps; step++) {
+    const initial = u;
+    const fraction = step / steps;
+    if (prescribed && fixed.length) {
+      u = initial.slice();
+      for (const i of fixed) u[i] = fraction * prescribed[i]! + (1 - fraction) * s.displacement[i]!;
+    }
+    const applied = h
+      ? load
+      : load.map((target, i) => fraction * target + (1 - fraction) * (previousLoad?.[i] ?? 0));
+    // Backward Euler eliminates v_next = (u_next − u_previous)/h.
+    const evaluate = (trial: Float64Array) => {
+      const response = law.evaluate(trial, history);
+      const residual = free.map((i, k) => {
+        const dynamic = h
+          ? inertia[k]! * (trial[i]! - initial[i]!) - (massAt(i) * velocity[i]!) / h
+          : 0;
+        return response.internal[i]! - applied[i]! + dynamic;
+      });
+      const norm = scalar('residual norm', Math.hypot(...residual), 'nonNegative');
+      let potential = response.strainEnergy;
+      if (potential !== undefined) {
+        for (const [k, i] of free.entries()) {
+          const du = trial[i]! - initial[i]!;
+          potential -= applied[i]! * du;
+          if (h) potential += du * (0.5 * inertia[k]! * du - (massAt(i) * velocity[i]!) / h);
+        }
+      }
+      return { response, residual, norm, potential };
+    };
+    let state = evaluate(u);
+    const tolerance = absoluteTolerance + relativeTolerance * state.norm;
+    for (let iteration = 0; state.norm > tolerance; iteration++) {
+      if (iteration === limit) throw new NewtonFailure('Solid Newton iteration limit exceeded');
+      const k = free.map((i, a) =>
+        free.map((j) => state.response.tangent[i]![j]! + (i === j ? inertia[a]! : 0))
+      );
+      let direction: number[][];
+      try {
+        direction = lusolve(
+          k,
+          state.residual.map((r) => -r)
+        ) as number[][];
+      } catch (cause) {
+        if (!(cause instanceof Error) || cause.name !== 'NumericError') throw cause;
+        throw new NewtonFailure(cause.message, { cause });
+      }
+      // A conservative bending step can reduce the potential even as second-order
+      // stretching increases the residual in a stiff axial mode.
+      const slope =
+        state.potential === undefined
+          ? 0
+          : state.residual.reduce((sum, r, k) => sum + r * direction[k]![0]!, 0);
+      let accepted = false;
+      for (let alpha = 1; alpha >= 2 ** -20; alpha *= 0.5) {
+        const trial = u.slice();
+        for (const [a, i] of free.entries()) trial[i]! += alpha * direction[a]![0]!;
+        try {
+          const candidate = evaluate(trial);
+          const descent =
+            slope < 0 &&
+            state.potential !== undefined &&
+            candidate.potential !== undefined &&
+            candidate.potential - state.potential <= 1e-4 * alpha * slope;
+          if (descent || candidate.norm <= (1 - 1e-4 * alpha) * state.norm) {
+            state = candidate;
+            u = trial;
+            accepted = true;
+            report.iterations++;
+            break;
+          }
+        } catch (error) {
+          if (!(error instanceof InvalidDeformation)) throw error;
+        }
+        report.backtracks++;
+      }
+      if (!accepted) throw new NewtonFailure('Solid Newton line search failed');
+    }
+    history = state.response.history;
+    if (h) {
+      for (const i of free) velocity[i] = (u[i]! - initial[i]!) / h;
+      for (const i of fixed) {
+        const next = (u[i]! - initial[i]!) / h;
+        reaction[i] = massAt(i) * ((next - velocity[i]!) / h + damping * next);
+        velocity[i] = next;
+      }
+    }
+    if (step === steps) {
+      report.residual = state.norm;
+      for (let i = 0; i < u.length; i++) reaction[i]! += state.response.internal[i]! - load[i]!;
+      for (const i of free) reaction[i] = 0;
+    }
+  }
+  // Commit after all increments converge, so a failed step can be retried.
+  finite(velocity);
+  finite(reaction);
+  s.displacement.set(u);
+  s.velocity.set(velocity);
+  s.reaction.set(reaction);
+  if (dt !== undefined) s.time += dt;
+  return { report, history };
+}

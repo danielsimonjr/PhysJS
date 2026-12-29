@@ -1,0 +1,368 @@
+/** Decode the framed command sections of local Box2D and Box3D recordings. */
+import type { BodyHandle, ColliderHandle, World } from '@danielsimonjr/physjs-core';
+import { setBodyContactRecycling, setContactRecycleDistance } from './collision/recycle';
+import { createRecording, recordFrame } from './diagnostics';
+import { applyAngularImpulse, applyForceAtPoint, applyImpulse } from './dynamics/actions';
+import { applyForce, applyTorque } from './dynamics/loads';
+import { isSleeping, wakeBody } from './dynamics/sleep';
+import {
+  addBody,
+  removeBody,
+  setAngularVelocity,
+  setLinearVelocity,
+  setPosition,
+  setRotation,
+} from './world/bodies';
+import { addCollider, removeCollider, setColliderEventThresholds } from './world/colliders';
+import { requireSlot } from './world/handles';
+import {
+  setAxisLocks,
+  setBodyType,
+  setDamping,
+  setGravity,
+  setGravityScale,
+  sleepBody,
+} from './world/mobility';
+import { step } from './world/step';
+
+export interface BoxReplayOptions {
+  /** Native stored IDs for bodies present when recording started. */
+  readonly bodies?: ReadonlyMap<bigint, BodyHandle>;
+  /** Maximum retained frames, including the starting state. Default 600. */
+  readonly capacity?: number;
+  /** PhysJS stepper for each substep, for example createWasmStepper(). */
+  readonly advance?: typeof step;
+}
+
+type Source = Uint8Array | ArrayBuffer;
+function open(source: Source) {
+  const data =
+    source instanceof Uint8Array
+      ? new DataView(source.buffer, source.byteOffset, source.byteLength)
+      : new DataView(source);
+  const magic = data.getUint32(0, true);
+  const planar = magic === 0x43523242;
+  if (!planar && magic !== 0x43523342) throw new RangeError('expected B2RC or B3RC recording');
+  const version = data.getUint16(4, true) + '.' + data.getUint16(6, true);
+  if (
+    version !== (planar ? '3.13' : '2.2') ||
+    data.getUint8(planar ? 18 : 9) !== 0 ||
+    data.getFloat32(12, true) !== 1
+  )
+    throw new RangeError('unsupported Box recording version, byte order or length scale');
+  const snapshotBytes = Number(data.getBigUint64(24, true));
+  const begin = (planar ? 32 : 48) + snapshotBytes;
+  const end = planar ? data.byteLength : Number(data.getBigUint64(32, true));
+  const registryBytes = planar ? 0 : Number(data.getBigUint64(40, true));
+  if (begin > end || end + registryBytes !== data.byteLength)
+    throw new RangeError('invalid Box recording bounds');
+  const dims = planar ? 2 : 3;
+  return { data, begin, end, dims, version, snapshotBytes, registryBytes } as const;
+}
+
+function* records(file: ReturnType<typeof open>) {
+  const { data, begin, end } = file;
+  let offset = begin;
+  while (offset < end) {
+    if (offset + 4 > end) throw new RangeError('truncated Box record header');
+    const header = data.getUint32(offset, true);
+    const opcode = header & 255;
+    const size = header >>> 8;
+    const next = offset + 4 + size;
+    if (next > end) throw new RangeError('truncated Box record payload');
+    yield {
+      opcode,
+      offset,
+      payload: new DataView(data.buffer, data.byteOffset + offset + 4, size),
+    };
+    offset = next;
+  }
+}
+
+/** Inspect framing without executing commands or interpreting native world memory. */
+export function inspectBoxRecording(source: Source) {
+  const file = open(source);
+  const { dims, version, snapshotBytes, registryBytes } = file;
+  const operations = new Map<number, number>();
+  let frames = 0;
+  for (const { opcode } of records(file)) {
+    operations.set(opcode, (operations.get(opcode) ?? 0) + 1);
+    if (opcode === 0x80) frames++;
+  }
+  return { dims, version, snapshotBytes, registryBytes, frames, operations };
+}
+
+class Payload {
+  at = 0;
+  constructor(
+    readonly view: DataView,
+    readonly dims: 2 | 3
+  ) {}
+  skip(size: number) {
+    const start = this.at;
+    this.at += size;
+    if (this.at > this.view.byteLength) throw new RangeError('short command');
+    return start;
+  }
+  id() {
+    return this.view.getBigUint64(this.skip(8), true);
+  }
+  int() {
+    return this.view.getInt32(this.skip(4), true);
+  }
+  flag() {
+    const x = this.view.getUint8(this.skip(1));
+    if (x > 1) throw new RangeError('invalid flag');
+    return x === 1;
+  }
+  number() {
+    const value = this.view.getFloat32(this.skip(4), true);
+    if (!Number.isFinite(value)) throw new RangeError('non-finite value');
+    return value;
+  }
+  vec() {
+    return Array.from({ length: this.dims }, () => this.number());
+  }
+  angular() {
+    return this.dims === 2 ? [this.number()] : this.vec();
+  }
+  rotation() {
+    const v = this.vec();
+    if (this.dims === 3) return [this.number(), ...v];
+    if (!v[0] && !v[1]) throw new RangeError('invalid rotation');
+    return [Math.atan2(v[1]!, v[0]!)];
+  }
+  skipName() {
+    const length = this.view.getUint16(this.skip(2), true);
+    if (length !== 65535) this.skip(length);
+  }
+  bodyType() {
+    const type = (['static', 'kinematic-velocity', 'dynamic'] as const)[this.int()];
+    if (!type) throw new RangeError('invalid body type');
+    return type;
+  }
+}
+
+function newBody(world: World, r: Payload, bodies: Map<bigint, BodyHandle>) {
+  const type = r.bodyType();
+  const position = r.vec(),
+    rotation = r.rotation(),
+    linearVelocity = r.vec(),
+    angularVelocity = r.angular();
+  const linearDamping = r.number(),
+    angularDamping = r.number(),
+    gravityScale = r.number();
+  r.skip(world.dims === 2 ? 8 : 4); // Per-body sleep threshold and planar safety factor.
+  r.skipName();
+  r.skip(8); // Native user data.
+  const translation = Array.from({ length: world.dims }, () => r.flag());
+  const angular = Array.from({ length: world.dims === 2 ? 1 : 3 }, () => r.flag());
+  r.flag(); // Per-body sleep policy.
+  const awake = r.flag(),
+    bullet = r.flag(),
+    enabled = r.flag();
+  if (bullet || !enabled) throw new RangeError('bullet or disabled body');
+  r.flag(); // Native fast rotation flag.
+  const recycle = r.flag();
+  const id = r.id();
+  if (bodies.has(id) || !id) throw new RangeError('invalid new body ID');
+  const handle = addBody(world, {
+    type,
+    position,
+    rotation,
+    linearVelocity,
+    angularVelocity,
+    linearDamping,
+    angularDamping,
+    gravityScale,
+  });
+  if (translation.some(Boolean) || angular.some(Boolean))
+    setAxisLocks(world, handle, { translation, rotation: angular });
+  if (!awake) sleepBody(world, handle);
+  if (!recycle) setBodyContactRecycling(world, handle, false);
+  bodies.set(id, handle);
+}
+
+function newRoundShape(
+  world: World,
+  body: BodyHandle,
+  r: Payload,
+  shapes: Map<bigint, ColliderHandle>,
+  hitSpeedThreshold: number
+) {
+  r.skip(8);
+  if (world.dims === 3 && r.int() !== 0) throw new RangeError('per-face materials');
+  const friction = r.number(),
+    restitution = r.number(),
+    rollingFriction = r.number();
+  if (r.angular().some(Boolean)) throw new RangeError('moving native material');
+  r.skip(12); // User material ID and display colour.
+  const density = r.number();
+  if (world.dims === 3) r.skip(4); // Explosion multiplier.
+  const membership = r.id(),
+    filter = r.id();
+  if (
+    (membership !== 0xffffffffffffffffn && membership > 0xffffffffn) ||
+    (filter !== 0xffffffffffffffffn && filter > 0xffffffffn) ||
+    r.int() !== 0 ||
+    r.flag()
+  )
+    throw new RangeError('unsupported shape filter');
+  const sensor = r.flag();
+  r.skip(2); // Native sensor and overlap subscriptions.
+  const hits = r.flag();
+  r.skip(2); // Pre-solve and contact initialization flags.
+  if (!r.flag()) throw new RangeError('deferred mass update');
+  const offset = r.vec(),
+    radius = r.number(),
+    id = r.id();
+  if (shapes.has(id) || !id) throw new RangeError('invalid new shape ID');
+  const shape = addCollider(world, body, {
+    shape: { type: world.dims === 2 ? 'circle' : 'sphere', radius },
+    density: density === 0 ? 1 : density,
+    contributesMass: density !== 0,
+    friction,
+    restitution,
+    rollingFriction,
+    sensor,
+    ...(hits && { hitSpeedThreshold }),
+    offset,
+    collisionGroups: {
+      membership: Number(membership & 0xffffffffn),
+      filter: Number(filter & 0xffffffffn),
+    },
+  });
+  shapes.set(id, shape);
+}
+
+// PhysJS resets accumulators each step. The recorded force acts over the whole frame.
+function frame(world: World, dt: number, count: number, advance: typeof step) {
+  if (dt <= 0 || count < 1 || count > 1024)
+    throw new RangeError('invalid frame time or substep count');
+  const { force, torque } = world.bodies.fields;
+  const loads = count > 1 ? ([force.slice(), torque.slice()] as const) : undefined;
+  for (let i = 0; i < count; i++) {
+    if (i && loads) {
+      force.set(loads[0]);
+      torque.set(loads[1]);
+    }
+    advance(world, dt / count);
+  }
+}
+
+function bodyCommand(world: World, body: BodyHandle, op: number, r: Payload) {
+  const planar = world.dims === 2;
+  const slot = requireSlot(world.bodies, body);
+  if (op === (planar ? 0x38 : 0x36))
+    return setAxisLocks(world, body, {
+      translation: Array.from({ length: world.dims }, () => r.flag()),
+      rotation: Array.from({ length: planar ? 1 : 3 }, () => r.flag()),
+    });
+  if (op === (planar ? 0x3a : 0x38)) return setBodyContactRecycling(world, body, r.flag());
+  if (op === 0x20) {
+    setPosition(world, body, r.vec());
+    return setRotation(world, body, r.rotation());
+  }
+  if (op === 0x21) return setLinearVelocity(world, body, r.vec());
+  if (op === 0x22) return setBodyType(world, body, r.bodyType());
+  if (op === 0x23) return r.skipName();
+  if (op === 0x24) return setAngularVelocity(world, body, r.angular());
+  const fields = world.bodies.fields;
+  if (planar && op === 0x29) {
+    fields.force.fill(0, 3 * slot, 3 * slot + 3);
+    fields.torque.fill(0, 3 * slot, 3 * slot + 3);
+    return;
+  }
+  const code = planar && op >= 0x2a ? op - 1 : op;
+  if (code >= 0x26 && code <= 0x2b) {
+    const value = code === 0x28 || code === 0x2b ? r.angular() : r.vec();
+    const point = code === 0x26 || code === 0x29 ? r.vec() : undefined;
+    if (!r.flag() && isSleeping(world, body)) return;
+    if (code === 0x26) return applyForceAtPoint(world, body, value, point!);
+    if (code === 0x27) return applyForce(world, body, value);
+    if (code === 0x28) return applyTorque(world, body, value);
+    if (code === 0x2b) return applyAngularImpulse(world, body, value);
+    return applyImpulse(world, body, value, point);
+  }
+  if (code === 0x2e) return setDamping(world, body, r.number(), fields.angularDamping[slot]!);
+  if (code === 0x2f) return setDamping(world, body, fields.linearDamping[slot]!, r.number());
+  if (code === 0x30) return setGravityScale(world, body, r.number());
+  if (code === 0x31) return r.flag() ? wakeBody(world, body) : sleepBody(world, body);
+  throw new RangeError('unsupported body command');
+}
+
+/** Replay supported native commands on a private copy of the matching initial PhysJS world.
+ * Only use trusted recordings. Native solver snapshots and state hashes stay opaque.
+ */
+export function replayBoxCommands(source: Source, initial: World, options: BoxReplayOptions = {}) {
+  const file = open(source);
+  if (file.dims !== initial.dims) throw new RangeError('wrong Box recording dimension');
+  const world = structuredClone(initial);
+  const bodies = new Map(options.bodies);
+  const shapes = new Map<bigint, ColliderHandle>();
+  const history = createRecording(world, options.capacity);
+  for (const handle of bodies.values()) requireSlot(world.bodies, handle);
+  if (new Set(bodies.values()).size !== bodies.size) throw new RangeError('duplicate body binding');
+  const hashes: bigint[] = [];
+  let hitSpeedThreshold = 1;
+  let closed = false;
+  let worldId: number | undefined;
+  for (const { opcode: op, offset, payload } of records(file)) {
+    const r = new Payload(payload, world.dims);
+    try {
+      if (closed) throw new RangeError('operation after end marker');
+      if (op === 0xf2) {
+        r.vec();
+        r.vec();
+      } else if (op <= 0x10 || op === 0x80 || op === 0xf1) {
+        const id = r.int();
+        worldId ??= id;
+        if (worldId !== id) throw new RangeError('multiple native worlds');
+        if (op === 0x01) closed = true;
+        else if (op === 0x05) {
+          hitSpeedThreshold = r.number();
+          if (hitSpeedThreshold < 0) throw new RangeError('invalid hit threshold');
+          for (const [handle, collider] of world.colliders.byHandle) {
+            if (collider.hitSpeedThreshold === undefined) continue;
+            const { contactForceThreshold } = collider;
+            setColliderEventThresholds(world, handle, {
+              hitSpeedThreshold,
+              ...(contactForceThreshold !== undefined && { contactForceThreshold }),
+            });
+          }
+        } else if (op === 0x06) setGravity(world, r.vec());
+        else if (op === 0x09) setContactRecycleDistance(world, r.number());
+        else if (op === 0x10) newBody(world, r, bodies);
+        else if (op === 0x80) {
+          frame(world, r.number(), r.int(), options.advance ?? step);
+          recordFrame(world, history);
+        } else if (op === 0xf1) hashes.push(r.id());
+        else throw new RangeError('unsupported world command');
+      } else if (op === (world.dims === 2 ? 0x45 : 0x46)) {
+        const id = r.id(),
+          handle = shapes.get(id);
+        if (handle === undefined || !r.flag()) throw new RangeError('invalid shape destruction');
+        removeCollider(world, handle);
+        shapes.delete(id);
+      } else {
+        const id = r.id(),
+          body = bodies.get(id);
+        if (body === undefined) throw new RangeError('unbound native body ' + id);
+        if (op === 0x11) {
+          removeBody(world, body);
+          bodies.delete(id);
+          for (const [key, h] of shapes) if (!world.colliders.byHandle.has(h)) shapes.delete(key);
+        } else if (op === 0x40) newRoundShape(world, body, r, shapes, hitSpeedThreshold);
+        else bodyCommand(world, body, op, r);
+      }
+      if (r.at !== payload.byteLength) throw new RangeError('unexpected payload length');
+    } catch (cause) {
+      throw new RangeError(
+        `Box opcode 0x${op.toString(16)} at byte ${offset}: ${cause instanceof Error ? cause.message : String(cause)}`,
+        { cause }
+      );
+    }
+  }
+  if (!closed) throw new RangeError('missing Box end marker');
+  return { world, bodies, shapes, history, hashes };
+}

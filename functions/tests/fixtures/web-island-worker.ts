@@ -1,7 +1,7 @@
-import { solveIslandJob, type IslandJob, type IslandResult } from '../../src/dynamics/islands';
+import { runPhysicsJob, type PhysicsJob, type PhysicsResult } from '../../src/world/parallel';
 
 const port = globalThis as unknown as {
-  onmessage: (message: { data: IslandJob }) => void;
-  postMessage(result: IslandResult): void;
+  onmessage: (message: { data: PhysicsJob }) => void;
+  postMessage(result: PhysicsResult): void;
 };
-port.onmessage = ({ data }) => port.postMessage(solveIslandJob(data));
+port.onmessage = ({ data }) => port.postMessage(runPhysicsJob(data));

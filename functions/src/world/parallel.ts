@@ -1,21 +1,32 @@
 import type { World } from '@danielsimonjr/physjs-core';
-import { beginStep } from './step';
+import { solveCollisionJob, readCollisionResult, type CollisionJob } from '../collision/jobs';
+import { beginStep, beginDetection } from './step';
 import { snapshot } from './snapshot';
 import { createWasmPhases } from '../wasm';
 import { solveRows, type StepHooks } from '../dynamics/solver';
 import {
   applyIslandResult,
+  solveIslandJob,
   distribute,
   partition,
   type IslandJob,
   type IslandResult,
 } from '../dynamics/islands';
 
+export type { CollisionJob };
+export type PhysicsJob = IslandJob | CollisionJob;
+export type PhysicsResult = IslandResult;
+
+/** Worker entry point for both contact generation and constraint sweeps. */
+export function runPhysicsJob(job: PhysicsJob): PhysicsResult {
+  return 'pairs' in job ? solveCollisionJob(job) : solveIslandJob(job);
+}
+
 type Receiver = (value: unknown) => void;
 type MessageReceiver = (event: { data: unknown }) => void;
 
 /** A dedicated Worker or MessagePort using either web or Node messaging. */
-export type SolverWorker = { postMessage(value: IslandJob): void } & (
+export type SolverWorker = { postMessage(value: PhysicsJob): void } & (
   | {
       addEventListener(type: 'message', fn: MessageReceiver): void;
       removeEventListener(type: 'message', fn: MessageReceiver): void;
@@ -31,6 +42,8 @@ export interface ParallelOptions {
   readonly wasm?: boolean;
   /** Use the local solver below this many constraint rows. Defaults to 0. */
   readonly minRows?: number;
+  /** Offload narrowphase at or above this many uncached pairs. Omit for local detection. */
+  readonly minPairs?: number;
   /** Reject a stalled job after this many milliseconds. Defaults to 30 s. */
   readonly timeoutMs?: number;
 }
@@ -40,14 +53,16 @@ export interface SolverReport {
   readonly islands: number;
   /** Projected rows per solver iteration. */
   readonly rows: number;
-  /** Number of worker messages. Zero for a local solve. */
+  /** Worker messages for constraint solving. Zero for a local solve. */
   readonly jobs: number;
+  /** Worker messages for contact generation. */
+  readonly collisionJobs: number;
 }
 
 let sequence = 0;
 const inFlight = new WeakSet<World>();
 
-function dispatch(worker: SolverWorker, job: IslandJob, timeout: number, signal: AbortSignal) {
+function dispatch(worker: SolverWorker, job: PhysicsJob, timeout: number, signal: AbortSignal) {
   return new Promise<Float64Array>((resolve, reject) => {
     function receive(message: unknown) {
       const result = message as IslandResult | undefined;
@@ -58,9 +73,9 @@ function dispatch(worker: SolverWorker, job: IslandJob, timeout: number, signal:
     const event: MessageReceiver = (e) => receive(e.data);
     const fail = (error: unknown) => {
       detach();
-      reject(error instanceof Error ? error : new Error('island worker stopped'));
+      reject(error instanceof Error ? error : new Error('physics worker stopped'));
     };
-    const timer = setTimeout(() => fail(new Error('island worker timed out')), timeout);
+    const timer = setTimeout(() => fail(new Error('physics worker timed out')), timeout);
     function detach() {
       clearTimeout(timer);
       signal.removeEventListener('abort', fail);
@@ -89,13 +104,14 @@ export function createParallelStepper(
   workers: readonly SolverWorker[],
   options: ParallelOptions = {}
 ) {
-  const { timeoutMs = 30000, minRows = 0 } = options;
+  const { timeoutMs = 30000, minRows = 0, minPairs } = options;
   const pool = [...workers];
   if (
     !pool.length ||
     new Set(pool).size !== pool.length ||
     !Number.isSafeInteger(minRows) ||
     minRows < 0 ||
+    (minPairs !== undefined && (!Number.isSafeInteger(minPairs) || minPairs < 0)) ||
     !Number.isSafeInteger(timeoutMs) ||
     timeoutMs < 1 ||
     timeoutMs > 2147483647
@@ -110,7 +126,34 @@ export function createParallelStepper(
       const initial = new Uint8Array(snapshot(world));
       const trial = structuredClone(world);
       const phases = world.integrator === 'semi-implicit-euler' ? wasm : undefined;
-      const pending = beginStep(trial, dt, phases?.velocity, phases?.position, hooks);
+      const { start, plan } = beginDetection(trial, dt, hooks);
+      const { pending: pairs, margin, planar } = plan;
+      const collisionJobs =
+        minPairs === undefined || pairs.length < minPairs || pool.length < 2 || pairs.length < 2
+          ? 0
+          : Math.min(pool.length, pairs.length);
+      const ranges = Array.from({ length: collisionJobs }, (_, i) => {
+        const begin = Math.floor((i * pairs.length) / collisionJobs);
+        const end = Math.floor(((i + 1) * pairs.length) / collisionJobs);
+        return { id: ++sequence, pairs: pairs.slice(begin, end), margin, planar };
+      });
+      const detection = collisionJobs
+        ? plan.finish(
+            (
+              await Promise.all(
+                ranges.map(async (job, i) => {
+                  const result = await dispatch(pool[i]!, job, timeoutMs, abort.signal);
+                  return readCollisionResult(job, result);
+                })
+              )
+            ).flat()
+          )
+        : plan.finish();
+      const pending = beginStep(trial, dt, phases?.velocity, phases?.position, hooks, undefined, {
+        start,
+        detection,
+        collisionJobs,
+      });
       const islands = partition(pending.batch);
       const rows = islands.reduce((s, item) => s + item.cost, 0);
       const jobs =
@@ -133,7 +176,7 @@ export function createParallelStepper(
       delete world.targets;
       Object.assign(world, trial);
       report();
-      return { rows, islands: islands.length, jobs: jobs.length };
+      return { rows, islands: islands.length, jobs: jobs.length, collisionJobs };
     } finally {
       abort.abort();
       inFlight.delete(world);

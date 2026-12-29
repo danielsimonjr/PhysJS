@@ -11,8 +11,8 @@ import {
   type ShapeDescriptor,
 } from '@danielsimonjr/physjs-core';
 import { kernelOf } from './shape-kernels';
-import { directionToLocal, pointToWorld, type Pose } from './pose';
-import type { Vec } from './vector';
+import { directionToLocal, directionToWorld, pointToWorld, type Pose } from './pose';
+import { cross, sub, unit, type Vec } from './vector';
 
 /** A shape in the world frame. */
 export interface Proxy {
@@ -28,6 +28,8 @@ export interface Proxy {
   feature(d: Vec): number[][];
   /** Counter-clockwise convex core in a planar world, in world coordinates. */
   readonly planar?: number[][] | undefined;
+  /** Plane normal for an exactly flat 3D core during deep overlap. */
+  readonly planeNormal?: number[] | undefined;
   /** Ends of an analytic core, world frame. */
   readonly ends?: readonly [number[], number[]] | undefined;
 }
@@ -70,8 +72,15 @@ export function shapeProxy(shape: ShapeDescriptor, pose: Pose): Proxy {
     pointToWorld(pose, ends[0]),
     pointToWorld(pose, ends[1]),
   ];
+  let planeNormal: number[] | undefined;
+  if (shape.type === 'roundedTriangle') {
+    const [a, b, c] = shape.vertices;
+    const n = unit(cross(sub(Array.from(b), Array.from(a)), sub(Array.from(c), Array.from(a))))!;
+    planeNormal = directionToWorld(pose, n);
+  }
   return {
     core,
+    planeNormal,
     radius: kernel.radius(shape),
     center: pose.position,
     support: (d) => pointToWorld(pose, kernel.support(shape, directionToLocal(pose, d))),

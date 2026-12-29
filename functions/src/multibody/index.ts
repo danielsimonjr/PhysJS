@@ -1,9 +1,13 @@
 export {
   createMultibody,
   setMultibodyDrive,
+  setMultibodySphericalDrive,
+  type MultibodySphericalDrive,
   type Multibody,
   type MultibodyBase,
   type MultibodyLink,
+  type MultibodyLoop,
+  type MultibodyClosure,
   type MultibodyDescriptor,
   type MultibodyDrive,
   type MultibodyNode,
@@ -35,7 +39,12 @@ export {
 export {
   createMultibodyScene,
   stepMultibodyScene,
+  stepMultibodyScenes,
+  type MultibodySceneContact,
+  type MultibodySceneEntry,
+  type MultibodyScenesOptions,
   type MultibodyScene,
   type MultibodySceneOptions,
 } from './scene';
 export type { MultibodyContact } from './contact';
+export { multibodyLoopState, type MultibodyLoopState } from './loops';

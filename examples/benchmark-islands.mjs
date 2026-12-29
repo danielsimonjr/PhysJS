@@ -9,7 +9,10 @@ import {
 } from '@danielsimonjr/physjs';
 import { Worker } from 'node:worker_threads';
 const workers = [1, 2].map(() => new Worker(new URL('./solver-worker.mjs', import.meta.url)));
-const advance = createParallelStepper(workers);
+const advance = createParallelStepper(
+  workers,
+  process.argv.includes('--collisions') ? { minPairs: 2 } : {}
+);
 try {
   for (const [name, n, h] of [
     ['small', 4, 3],
@@ -26,13 +29,17 @@ try {
       }
     const copy = structuredClone(w);
     const times = [[], []],
-      solve = [[], []];
+      solve = [[], []],
+      collisions = [[], []];
     for (let j = 0; j < 13; j++) {
       for (const k of [0, 1]) {
         const start = performance.now(),
           hooks = {
             profile: (r) => {
-              if (j >= 3) solve[k].push(r.solveMs);
+              if (j >= 3) {
+                solve[k].push(r.solveMs);
+                collisions[k].push(r.collisionMs);
+              }
             },
           };
         if (k === 0) step(w, 1 / 120, hooks);
@@ -47,6 +54,7 @@ try {
       bodies: n * h,
       stepMs: times.map(average),
       solveMs: solve.map(average),
+      collisionMs: collisions.map(average),
       checksum: checksum(w),
     });
   }

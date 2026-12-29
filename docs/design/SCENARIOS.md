@@ -23,12 +23,26 @@ A document is a single JSON object or YAML mapping. The root accepts only the fo
 | --- | --- |
 | `version` | Integer 1 |
 | `world` | Required `dims` (2 or 3), optional `gravity`, [`solver`](CONSTRAINTS.md) and `integrator` per `createWorld` |
-| `assets` | Array of objects with `id`, a `body` descriptor and optional `colliders` array |
+| `assets` | Array of objects with `id`, a `body` descriptor and optional `colliders` and `axisLocks` |
 | `instances` | Array of objects with `id`, an `asset` ID and optional initial state overrides |
 | `joints` | Optional array of joint descriptors with an `id` and instance IDs in `bodyA` and `bodyB` |
 | `controllers` | Optional [wheeled and tracked controllers](VEHICLE_SCENARIOS.md) with a chassis instance ID |
 
 IDs are case-sensitive strings with at least one non-whitespace character, unique within each array. Array order fixes insertion order. An instance may override `position`, `rotation`, `linearVelocity` and `angularVelocity`. These fields replace the corresponding values on the template. Each instance gets independent body and collider storage.
+
+A dynamic asset may include [`axisLocks`](MOTION.md#world-axis-locks) beside `body`. An instance can replace that object or use `axisLocks: {}` to release all axes. Initial velocities respect the selected locks. For example, the first rotor below spins only about world Y and the second retains its full initial angular velocity.
+
+```yaml
+version: 1
+world: { dims: 3, gravity: [0, 0, 0] }
+assets:
+  - id: rotor
+    body: { type: dynamic, mass: 2, inertia: [1, 2, 3], angularVelocity: [1, 2, 3] }
+    axisLocks: { rotation: [true, false, true] }
+instances:
+  - { id: guided, asset: rotor }
+  - { id: free, asset: rotor, axisLocks: {} }
+```
 
 Use SI units and finite numbers. In 3D, orientations are quaternions in `[w, x, y, z]` order. In 2D, use two-component positions and velocities and a one-component angle in radians. Joint anchors are world coordinates. A dynamic body requires a positive mass or at least one mass-bearing collider. [Colliders](COLLIDERS.md) supply density and shape, and their derived mass and inertia take precedence over explicit values. See the [shape](../../core/src/catalog/shapes.ts) and [joint](../../core/src/catalog/joints.ts) catalogs for dimensions and parameters.
 

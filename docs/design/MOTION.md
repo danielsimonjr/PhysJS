@@ -6,10 +6,37 @@ Use SI units and right-handed axes. World vectors have two components in a plana
 
 - `applyImpulse(world, body, impulse, point?)` changes velocity immediately. An optional world application point also adds angular impulse. `applyAngularImpulse` accepts N m s. `applyForceAtPoint` adds a load for the next step.
 - Transform positions with `worldPoint` and `localPoint`. Use `velocityAtPoint` for the material velocity including the angular term. `applyDrag` accepts flow velocity, density, area and drag coefficient. `applyBuoyancy` expects a known displaced volume and its centre. `explode` applies attenuated radial impulses at centres of mass.
-- `setAxisLocks(w, b, { translation: [false, true], rotation: true })` restricts a planar body to horizontal motion. Pass an empty object to release locks. For individual body-frame angular locks use infinite principal moments in the typed API.
+- `setAxisLocks(w, b, { translation: [false, true], rotation: true })` restricts a planar body to horizontal motion. See [world-axis locks](#world-axis-locks) for individual 3D rotation controls.
 - `setBodyType` derives mass from attached shapes when returning to dynamic motion. Use `setMassProperties` after the switch for a body without mass-bearing shapes. Changes to contributing shapes replace manual mass properties. `setDensity` updates one shape and validates the resulting compound.
 - `setKinematicTarget` moves a position-driven body during the next step. Velocities follow the position difference and shortest rotation, then reset at the destination. Pending targets survive snapshots.
 - `sleepBody`, `wakeBody`, `setGravity`, `setGravityScale` and `setDamping` control rest and response at runtime.
+
+### World-axis locks
+
+Use `setAxisLocks` on a dynamic body to zero selected velocity components immediately and wake the body. Each call replaces the previous settings. Omit a field to free that motion or pass `{}` to release everything. Switching body types clears the locks.
+
+```ts
+import {
+  addBody, applyAngularImpulse, createWorld, getAngularVelocity, getAxisLocks, setAxisLocks,
+} from '@danielsimonjr/physjs';
+
+const world = createWorld({ dims: 3 });
+const rotor = addBody(world, { type: 'dynamic', mass: 2, inertia: [1, 2, 3] });
+setAxisLocks(world, rotor, {
+  translation: [true, true, true],
+  rotation: [true, false, true],
+});
+applyAngularImpulse(world, rotor, [50, 4, 0]);
+console.log(getAngularVelocity(world, rotor)); // [0, 2, 0] rad/s
+const locks = getAxisLocks(world, rotor);
+setAxisLocks(world, rotor, { ...locks, rotation: false }); // keep the centre fixed
+```
+
+- Use `true` for a locked axis. Translation takes `[x, y, z]` in 3D or `[x, y]` in 2D. Rotation takes `[x, y, z]` in 3D or `[z]` in 2D. The boolean form still locks all rotation (`true`) or frees all rotation (`false`). The getter returns a copy and uses booleans for those two cases.
+- The axes stay fixed in world space. With two free spin axes, successive rotations can change all three Euler angles. Explicit pose edits with `setRotation` still work. To suppress torque response along a principal axis that turns with the body, set that body-frame inertia to `Infinity` in the typed API.
+- Let `P` zero the locked world axes. Torques, impulses, contact rows and joint rows use `P R I⁻¹ Rᵀ P`, with `R` the body orientation and `I` its principal inertia. This matches Rapier 3D's impulse response on a tilted asymmetric cuboid. A torque on a locked axis cannot drive a free axis. Damping acts on the allowed spin.
+- When rotation is constrained, the `angular-momentum` integrator uses the solved world angular velocity throughout each turn, including CCD trials. Free-flight precession resumes when all angular axes are released. The method does not compute reaction torques at a lock. Use a joint when you need a measured reaction.
+- Save the current settings in a world snapshot or define initial `axisLocks` on [scenario assets and instances](SCENARIOS.md#document-contract).
 
 ## Sweeps and continuous motion
 

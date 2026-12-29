@@ -1,0 +1,56 @@
+version: 1
+type: planar-beam
+options:
+  nodes:
+    - position: [0, 0]
+      fixed: [true, true, true]
+    - position: [0.125, 0]
+    - position: [0.25, 0]
+    - position: [0.375, 0]
+    - position: [0.5, 0]
+    - position: [0.625, 0]
+    - position: [0.75, 0]
+    - position: [0.875, 0]
+    - position: [1, 0]
+      load: [0, 0, 6.283185307179586]
+  elements:
+    - nodes: [0, 1]
+      young: 1000
+      area: 1
+      iz: 0.001
+      density: 1
+    - nodes: [1, 2]
+      young: 1000
+      area: 1
+      iz: 0.001
+      density: 1
+    - nodes: [2, 3]
+      young: 1000
+      area: 1
+      iz: 0.001
+      density: 1
+    - nodes: [3, 4]
+      young: 1000
+      area: 1
+      iz: 0.001
+      density: 1
+    - nodes: [4, 5]
+      young: 1000
+      area: 1
+      iz: 0.001
+      density: 1
+    - nodes: [5, 6]
+      young: 1000
+      area: 1
+      iz: 0.001
+      density: 1
+    - nodes: [6, 7]
+      young: 1000
+      area: 1
+      iz: 0.001
+      density: 1
+    - nodes: [7, 8]
+      young: 1000
+      area: 1
+      iz: 0.001
+      density: 1

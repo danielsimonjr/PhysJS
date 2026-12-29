@@ -1,4 +1,4 @@
-# Ideal 3D instruments
+# 3D instruments and clocked acquisition
 
 A mount follows one rigid body. Its optional `offset` is the sensor origin in body coordinates in metres. Its optional `rotation` is a quaternion [w, x, y, z] from sensor axes to body axes. The default is an identity mount at the body origin. In the sensor frame +Z points forward, +X right and +Y up.
 
@@ -25,6 +25,89 @@ const depth = captureDepth(world, mount, {
 - Radar subtracts receiver point velocity from target surface velocity, accounting for rotation at both offsets. The relative velocity vector uses instrument axes. `radialVelocity` is its projection along the outbound beam in m/s, positive for recession. The low-speed monostatic Doppler shift is −2 times the range rate times the carrier frequency divided by the MathTS speed of light. A positive `dopplerHz` means approach.
 - The depth camera samples square pixel centres with a centred principal point. `verticalFov` is in radians. Each `depth` value gives the optical-axis component in metres. The near and far limits apply along that same axis. Pixels run left to right, top to bottom. Missing values are Infinity in `depth` and −1 in `colliders`.
 
-Scans and depth maps use current collision geometry and world time. They skip the mounting body, disabled colliders and trigger sensors. Optional `groups` apply collision masks. Each ray returns the nearest surface, breaking ties by collider handle. The CPU implementation caches relative transforms for the frame and tests each candidate with its PhysJS ray kernel. Work scales with the number of rays times the number of eligible colliders. The frame limit is 4,194,304 rays. Measurements are instantaneous and ideal. Noise, latency, time-of-flight motion, reflectance, multiple returns, multipath and optical distortion are outside this model.
+Scans and depth maps use current collision geometry and world time. They skip the mounting body, disabled colliders and trigger sensors. Optional `groups` apply collision masks. Each ray returns the nearest surface, breaking ties by collider handle. The CPU implementation caches relative transforms for the frame and tests each candidate with its PhysJS ray kernel. Work scales with the number of rays times the number of eligible colliders. The frame limit is 4,194,304 rays. Direct reads are instantaneous and ideal. The acquisition manager can add noise and delay delivery. Time-of-flight motion, reflectance, multiple returns, multipath and optical distortion remain outside the model.
 
-Run `cd functions && bun test tests/instruments.test.ts` to check coordinates, gravity compensation, offset acceleration, occlusion, masks, rotational Doppler and off-axis depth.
+## GNSS and magnetic field
+
+`readGnss(world, mount, reference)` measures the antenna at the mount origin. Set `reference` to the WGS84 coordinates of the simulation origin. Latitude and longitude are in degrees within [−90, 90] and [−180, 180]. Altitude is height above the WGS84 ellipsoid in metres. A terrain height measured from mean sea level needs a separate geoid correction.
+
+```ts
+const reference = { latitude: 43.0731, longitude: -89.4012, altitude: 264 };
+const fix = readGnss(world, mount, reference);
+const [east, north, up] = geodeticToEnu(reference, fix);
+const recovered = enuToGeodetic(reference, [east, north, up]);
+const compass = readMagnetometer(world, mount, [0, -45e-6, -20e-6]);
+```
+
+World **+X is east, +Y is up and −Z is north**. The two conversion helpers accept east, north, up (ENU) triples in metres. They use a fixed tangent frame at the reference, a WGS84 semi-major axis of 6,378,137 m and inverse flattening of 298.257223563. The conversion goes through Earth-centred, Earth-fixed Cartesian coordinates. Large horizontal translations along a tangent plane increase ellipsoidal altitude. At a pole the reference longitude defines the meridian. Positions near the centre of Earth can be ambiguous and are rejected.
+
+A `GnssSample` includes the fix, simulation `time` and `velocityEnu` in m/s in the tangent frame at the fix. Velocity includes the rigid body's angular motion at the mount. The optional fourth argument to `readGnss` adds a position error in reference ENU metres. There is no satellite constellation or signal propagation model.
+
+`readMagnetometer` returns `time` and `magneticField` in instrument axes, in tesla. Supply a uniform field in world axes. The example uses a 45 µT downward and 20 µT northward field. The magnetic model does not infer the field from the GNSS fix.
+
+## Clocked acquisition
+
+Run `bun run build` and `node examples/instruments.mjs` for a [moving receiver with three sample rates and checkpoint replay](../../examples/instruments.mjs).
+
+```ts
+import {
+  createSensorManager, drainSensorPackets, getSensorStatus, step, updateSensors,
+} from '@danielsimonjr/physjs';
+
+const manager = createSensorManager(world, [
+  { type: 'imu', id: 'imu', mount, rateHz: 100, lag: 0.02, capacity: 8, seed: 7,
+    accelerometerNoise: { standardDeviation: 0.02, randomWalk: 0.001 } },
+  { type: 'gnss', id: 'fix', mount, rateHz: 10, reference, lag: 0.05 },
+  { type: 'lidar', id: 'front', mount, rateHz: 20, options: beams },
+]);
+for (let i = 0; i < 200; i++) {
+  step(world, 0.005);
+  updateSensors(manager);
+  for (const p of drainSensorPackets(manager)) {
+    if (p.type === 'gnss') console.log(p.sample.time, p.sample.latitude);
+  }
+}
+console.log(getSensorStatus(manager, 'imu'));
+```
+
+Each stream has a unique `id`, a body `mount` and a positive `rateHz`. The manager copies its configuration. Call `updateSensors` after each completed world advance. It returns the number of new packets, leaves the physics state alone and commits all streams together. A failed read leaves clocks, IMU history, drift and queues unchanged.
+
+- The first deadline is one period after creation. Deadline `sequence` is one-based. Its `scheduledTime` is the start time plus `sequence / rateHz`. Repeated updates at the same simulation time produce no duplicates.
+- `sample.time` is the actual capture time. If several deadlines passed, only the latest due sample is taken. The earlier deadlines contribute to `missed`. For exact sample times use a physics step that divides every period or split steps at the earliest `nextTime`. No pose interpolation or synthetic backfill occurs.
+- `availableTime` equals `sample.time + lag`. Lag defaults to zero simulation seconds. `drainSensorPackets(manager)` removes all available packets in delivery order, breaking ties by stream declaration order. Pass an ID as a second argument to drain one stream.
+- Each queue retains up to `capacity` packets, default 16, including packets in transit. Overflow evicts the oldest packet. Allow room for the delay and time between drains, for example at least `1 + ceil(rateHz * lag)` if draining every update. Frame memory scales with the ray count and queue capacity.
+- `getSensorStatus(manager, id)` reports `captured`, `missed`, `dropped` by eviction, `queued`, `ready` and the next deadline `nextTime`. A queued hit can still refer to a body or collider already removed from the world.
+
+## Noise
+
+| Stream type | Additional inputs | Optional noise fields | Units |
+| --- | --- | --- | --- |
+| `imu` | None | `accelerometerNoise`, `gyroscopeNoise` | m/s², rad/s in sensor axes |
+| `gnss` | `reference` | `positionNoise` | m in reference ENU axes |
+| `magnetometer` | `fieldWorld` | `noise` | T in sensor axes |
+| `lidar`, `radar` | `options` as in the corresponding scan | `rangeNoise` | m along each beam |
+| `depth` | `options` as in `captureDepth` | `depthNoise` | m along the optical axis |
+
+Each noise field accepts `bias` (constant), `standardDeviation` (white Gaussian per reading), and `randomWalk` (drifting bias standard deviation per √s). All default to zero. Use one number or, for vector instruments, a triple of per-axis values. At each capture the drift increases by `randomWalk * sqrt(elapsed) * Z`, where `Z` is a unit normal draw and elapsed is time since the preceding capture. The reading adds the current drift, constant bias and a separate white draw scaled by `standardDeviation`.
+
+Each frame shares a single drifting calibration error across its beams, with independent white draws at every index. Range errors move the reported hit point along the beam. Normals and radar velocity and Doppler retain the physical hit values. Misses remain missing, zero-range hits stay at the origin, and samples outside the range or depth limits become misses.
+
+The manager uses MathTS PCG64 with an unsigned 32-bit `seed`, defaulting to the one-based declaration index. Set distinct explicit seeds to keep independent streams stable across configuration reordering. Each channel and deadline has its own draws. The gyroscope is channel 1 and the other readings use channel 0. Repeated runs on the same runtime with the same clock history and seeds reproduce the same readings.
+
+## Checkpoints
+
+Save the world and manager together between operations. The manager checkpoint includes pending frames, drift, dropped and missed counts and IMU velocity history. The world checksum detects a mismatched restore. Use trusted local data and restore the world before restoring its sensors.
+
+```ts
+const physics = snapshot(world);
+const acquisition = snapshotSensors(manager);
+// Later, with the same dimensions and integrator
+restore(world, physics);
+const resumed = restoreSensors(world, acquisition);
+```
+
+## Independent checks
+
+The [navigation tests](../../functions/tests/navigation.test.ts) use six inverse topocentric conversions from pyproj 3.7.1 with PROJ 9.6.0. They cover both hemispheres, the antimeridian, polar regions and a horizontal offset over 220 km. For a reference `lat`, `lon`, `h`, the PROJ pipeline is `+proj=pipeline +step +proj=cart +ellps=WGS84 +step +proj=topocentric +ellps=WGS84 +lat_0=lat +lon_0=lon +h_0=h`, run in the inverse direction on ENU inputs. In one local run the largest absolute differences were 1.05 × 10⁻¹² degrees latitude, 2.0 × 10⁻¹³ degrees longitude and 4.94 × 10⁻⁸ m altitude. These figures measure agreement between calculations, independent of the accuracy of any real receiver.
+
+The [acquisition tests](../../functions/tests/acquisition.test.ts) compare three IMU readings with NumPy 2.3.5 `default_rng([7, 0, sequence, 0]).standard_normal(6)`. The first three draws drive the random walk and the remaining three the white noise. The tests also cover late sampling, lag, overflow, invalid input and exact replay of six streams. Run `cd functions && bun test tests/instruments.test.ts tests/acquisition.test.ts tests/navigation.test.ts` for all instrument checks. The reference tools are not runtime or test dependencies.

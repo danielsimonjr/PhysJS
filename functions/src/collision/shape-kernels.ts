@@ -8,6 +8,8 @@ import { BOX_KERNEL, CAPSULE_KERNEL, SPHERE_KERNEL, type ShapeKernel } from './k
 import { TRIANGLE_KERNEL, SEGMENT_KERNEL } from './surface-kernels';
 import { HULL_KERNEL } from './hull';
 import { ROUND_KERNEL } from './round';
+import { ROUNDED_HULL_KERNEL } from './rounded-hull';
+import { ROUNDED_CONE_KERNEL } from './rounded-cone';
 import { ROUNDED_KERNELS } from './rounded';
 import { KERNELS_2D } from './kernels2d';
 
@@ -25,6 +27,9 @@ export const SHAPE_KERNELS: {
   box: BOX_KERNEL,
   ...KERNELS_2D,
   ...ROUNDED_KERNELS,
+  roundedCone: ROUNDED_CONE_KERNEL,
+  roundedConvexPolyhedron: ROUNDED_HULL_KERNEL,
+  roundedTriangle: ROUNDED_HULL_KERNEL,
 };
 
 /** The kernel of a shape, typed for that shape. */

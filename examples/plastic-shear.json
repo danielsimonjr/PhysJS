@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "type": "plastic",
+  "options": {
+    "nodes": [
+      { "position": [0, 0, 0], "fixed": [true, true, true] },
+      { "position": [1, 0, 0], "fixed": [true, true, true] },
+      { "position": [0, 1, 0], "fixed": [true, true, true], "prescribed": [0.003, 0, 0] },
+      { "position": [0, 0, 1], "fixed": [true, true, true] }
+    ],
+    "elements": [
+      {
+        "type": "tetra",
+        "nodes": [0, 1, 2, 3],
+        "young": 100000,
+        "poisson": 0.25,
+        "density": 2,
+        "yieldStress": 100
+      }
+    ]
+  }
+}

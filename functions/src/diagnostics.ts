@@ -12,6 +12,9 @@ import {
   type World,
 } from '@danielsimonjr/physjs-core';
 import { colliderAabb } from './collision/broadphase';
+import { coneProfile } from './collision/rounded-cone';
+import { roundedMesh } from './collision/rounded-hull';
+import { add, scale } from './collision/vector';
 import { findContacts } from './collision/contacts';
 import { bodyPose, colliderPose, pointToWorld } from './collision/pose';
 import { copyShape } from './world/colliders';
@@ -227,6 +230,55 @@ function wire(shape: ShapeDescriptor, edge: Edge) {
     loop(outline);
   }
   switch (shape.type) {
+    case 'roundedTriangle':
+    case 'roundedConvexPolyhedron': {
+      const { points, edges } = roundedMesh(shape);
+      for (const { i, j, normal, tangent, angle } of edges) {
+        const count = Math.max(1, Math.ceil((angle * 12) / Math.PI));
+        let a = points[i]!,
+          b = points[j]!;
+        for (let k = 0; k <= count; k++) {
+          const t = (angle * k) / count;
+          const shift = scale(
+            add(scale(normal, Math.cos(t)), scale(tangent, Math.sin(t))),
+            shape.borderRadius
+          );
+          const p = add(points[i]!, shift),
+            q = add(points[j]!, shift);
+          if (k === 0 || k === count) edge(p, q);
+          if (k > 0) {
+            edge(a, p);
+            edge(b, q);
+          }
+          a = p;
+          b = q;
+        }
+      }
+      break;
+    }
+    case 'roundedCone': {
+      const { height, center, angle, r, a } = coneProfile(shape);
+      arc(a, 1, -center - r);
+      arc(a + r * Math.cos(angle), 1, -center + r * Math.sin(angle));
+      arc(r * Math.cos(angle), 1, height - center + r * Math.sin(angle));
+      for (const axis of [0, 2])
+        for (const sign of [-1, 1]) {
+          let previous: number[] | undefined;
+          for (const [radial, y, lo, hi] of [
+            [a, 0, -Math.PI / 2, angle],
+            [0, height, angle, Math.PI / 2],
+          ] as const) {
+            for (let i = 0; i <= 12; i++) {
+              const t = lo + ((hi - lo) * i) / 12;
+              const p = [0, y - center + r * Math.sin(t), 0];
+              p[axis] = sign * (radial + r * Math.cos(t));
+              if (previous) edge(previous, p);
+              previous = p;
+            }
+          }
+        }
+      break;
+    }
     case 'roundedPolygon':
       roundedLoop(shape.vertices, shape.borderRadius, (x, y) => [x, y, 0]);
       break;

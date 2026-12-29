@@ -9,6 +9,7 @@ import {
 import { BOX_KERNEL, type LocalHit, type ShapeKernel } from './kernels';
 import { KERNELS_2D } from './kernels2d';
 import { ROUND_KERNEL } from './round';
+import { offsetRay } from './offset-ray';
 import { add, dot, length, neg, scale, sub, unit, type Vec } from './vector';
 
 type Box = RoundedBoxShape | RoundedRectangleShape;
@@ -163,38 +164,12 @@ const roundedCylinder: ShapeKernel<RoundedCylinderShape> = {
   },
   halfExtents: (s) => ROUND_KERNEL.halfExtents(coreCylinder(s)).map((x) => x + s.borderRadius),
   raycast(s, o, d) {
-    // Begin at the enclosing box to retain precision for distant rays. The
-    // distance to the convex core is convex along the ray. Its tangent
-    // supplies a lower bound on travel to the first root, even at grazing.
     const { radius, halfHeight, borderRadius: r } = s;
-    const bound = BOX_KERNEL.raycast(
-      { type: 'box', halfExtents: [radius + r, halfHeight + r, radius + r] },
-      o,
-      d
-    );
-    if (!bound) return;
-    const start = add(o, scale(d, bound.t));
-    let travel = 0;
-    const tolerance = 16 * Number.EPSILON * Math.max(radius + r, halfHeight + r);
-    for (let i = 0; i < 64; i++) {
-      const p = add(start, scale(d, travel));
+    return offsetRay(o, d, roundedCylinder.halfExtents(s), r, (p) => {
       const rho = Math.hypot(p[0]!, p[2]!);
       const k = rho > radius ? (rho - radius) / rho : 0;
-      const delta = [
-        p[0]! * k,
-        Math.sign(p[1]!) * Math.max(0, Math.abs(p[1]!) - halfHeight),
-        p[2]! * k,
-      ];
-      const gap = length(delta) - r;
-      if (gap <= tolerance) {
-        const t = bound.t + travel;
-        return { t, normal: t === 0 ? neg(d) : (unit(delta) ?? neg(d)) };
-      }
-      const closing = -dot(delta, d) / (gap + r);
-      if (closing <= 0) return;
-      travel += gap / closing;
-    }
-    return;
+      return [p[0]! * k, Math.sign(p[1]!) * Math.max(0, Math.abs(p[1]!) - halfHeight), p[2]! * k];
+    });
   },
 };
 

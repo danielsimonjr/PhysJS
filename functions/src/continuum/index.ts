@@ -13,12 +13,18 @@ import { createFluid, type Fluid, type FluidOptions } from './fluid';
 import { createGranular, type Granular, type GranularOptions } from './granular';
 import { createPeridynamics, type Peridynamics, type PeridynamicsOptions } from './peridynamics';
 import { createShell, type Shell, type ShellOptions } from './shell';
+import { createPlastic, type Plastic, type PlasticOptions } from './plastic';
+import { createPlanarBeam, type PlanarBeam, type PlanarBeamOptions } from './planar-beam';
+export * from './adaptive';
+export * from './planar-beam';
+export * from './plastic';
 export * from './shell';
 export * from './granular';
 export * from './peridynamics';
 export * from './solid';
 export * from './frame';
 export * from './structure';
+export * from './sparse-modes';
 export {
   createFluid,
   stepFluid,
@@ -30,9 +36,20 @@ export {
 export { coupleFluid } from './coupling';
 
 export type Continuum =
-  Structure | SparseStructure | Solid | Frame | Fluid | Granular | Peridynamics | Shell;
+  | Structure
+  | SparseStructure
+  | Solid
+  | Frame
+  | Fluid
+  | Granular
+  | Peridynamics
+  | Shell
+  | Plastic
+  | PlanarBeam;
 
 export type ContinuumScenario =
+  | { readonly version: 1; readonly type: 'planar-beam'; readonly options: PlanarBeamOptions }
+  | { readonly version: 1; readonly type: 'plastic'; readonly options: PlasticOptions }
   | { readonly version: 1; readonly type: 'sparse-structure'; readonly options: StructureOptions }
   | { readonly version: 1; readonly type: 'shell'; readonly options: ShellOptions }
   | { readonly version: 1; readonly type: 'peridynamics'; readonly options: PeridynamicsOptions }
@@ -46,6 +63,8 @@ export function createContinuum(scenario: ContinuumScenario): Continuum {
   fields('continuum', scenario, ['version', 'type', 'options']);
   if (scenario.version !== 1) throw new RangeError('Expected continuum version 1');
   if (scenario.type === 'peridynamics') return createPeridynamics(scenario.options);
+  if (scenario.type === 'planar-beam') return createPlanarBeam(scenario.options);
+  if (scenario.type === 'plastic') return createPlastic(scenario.options);
   if (scenario.type === 'shell') return createShell(scenario.options);
   if (scenario.type === 'frame') return createFrame(scenario.options);
   if (scenario.type === 'sparse-structure') return createSparseStructure(scenario.options);
@@ -54,7 +73,7 @@ export function createContinuum(scenario: ContinuumScenario): Continuum {
   if (scenario.type === 'fluid') return createFluid(scenario.options);
   if (scenario.type === 'granular') return createGranular(scenario.options);
   throw new RangeError(
-    'Expected structure, sparse-structure, frame, shell, solid, peridynamics, fluid or granular'
+    'Expected structure, sparse-structure, frame, planar-beam, shell, solid, plastic, peridynamics, fluid or granular'
   );
 }
 

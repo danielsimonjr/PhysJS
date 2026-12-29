@@ -63,7 +63,12 @@ function impulse(world: World, body: BodyHandle, linear: number[], angular: numb
   const i = 3 * slot;
   const vec = (a: Float64Array) => Array.from(a.subarray(i, i + 3));
   const dv = scale(linear, inverseMass[slot]!);
-  const dw = worldInverseInertia(bodyPose(world, body).rotation, vec(inverseInertia), angular);
+  const dw = worldInverseInertia(
+    bodyPose(world, body).rotation,
+    vec(inverseInertia),
+    angular,
+    world.locks?.get(body)?.rotation
+  );
   const velocity = add(vec(v), dv),
     spin = add(vec(w), dw);
   if (![...velocity, ...spin].every(Number.isFinite)) throw new RangeError('impulse overflow');

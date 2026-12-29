@@ -141,6 +141,7 @@ export function removeBody(world: World, handle: BodyHandle): void {
   const slot = requireSlot(world.bodies, handle);
   world.targets?.delete(handle);
   world.locks?.delete(handle);
+  world.solver.freshContacts?.delete(handle);
   removeBodyColliders(world, handle);
   removeBodyJoints(world, handle);
   releaseSlot(world.bodies, slot);

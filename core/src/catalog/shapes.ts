@@ -118,6 +118,24 @@ export const SHAPES = deepFreeze([
     params: { ...roundParams, borderRadius },
   },
   {
+    type: 'roundedCone',
+    dims: 3,
+    core: 'polytope',
+    params: { ...roundParams, borderRadius },
+  },
+  {
+    type: 'roundedTriangle',
+    dims: 3,
+    core: 'polytope',
+    params: { vertices: { components: 3, rule: 'finite', points: { min: 3 } }, borderRadius },
+  },
+  {
+    type: 'roundedConvexPolyhedron',
+    dims: 3,
+    core: 'polytope',
+    params: { vertices: { components: 3, rule: 'finite', points: { min: 4 } }, borderRadius },
+  },
+  {
     type: 'roundedRectangle',
     dims: 2,
     core: 'polytope',

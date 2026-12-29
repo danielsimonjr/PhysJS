@@ -10,6 +10,7 @@ import {
   quaternionRotate,
 } from '@danielsimonjr/mathts-functions';
 import { BODY_FIELDS, type BodyTypeRecord, type World } from '@danielsimonjr/physjs-core';
+import { locksAt } from '../world/mobility';
 
 const LINEAR = BODY_FIELDS.linearVelocity.components;
 const ANGULAR = BODY_FIELDS.angularVelocity.components;
@@ -38,15 +39,24 @@ function anyNonZero(column: Float64Array, start: number, count: number): boolean
 /**
  * `R I^-1 R^T x` for a body with orientation `q` and principal inverse inertia
  * `inverseInertia` (body frame): the angular acceleration of a torque, or the
- * angular velocity change of an angular impulse.
+ * angular velocity change of an angular impulse. Project both input and
+ * output onto the free world axes. For a tilted asymmetric body, dropping
+ * only the output would let a locked-axis load influence free rotation.
  */
 export function worldInverseInertia(
   q: readonly number[],
   inverseInertia: readonly number[],
-  x: readonly number[]
+  x: readonly number[],
+  locked?: boolean | readonly boolean[]
 ): number[] {
-  const local = quaternionRotate(quaternionConjugate(q), x as number[]);
-  return quaternionRotate(q as number[], dotMultiply(local, inverseInertia) as number[]);
+  if (locked === true) return [0, 0, 0];
+  const input = locked ? x.map((v, k) => (locked[k] ? 0 : v)) : x;
+  const local = quaternionRotate(quaternionConjugate(q), input as number[]);
+  const result = quaternionRotate(q as number[], dotMultiply(local, inverseInertia) as number[]);
+  if (locked) {
+    for (let k = 0; k < ANGULAR; k++) if (locked[k]) result[k] = 0;
+  }
+  return result;
 }
 
 /**
@@ -76,7 +86,10 @@ export function loadSample(
     const q = Array.from(fields.rotation.subarray(slot * ORIENTATION, (slot + 1) * ORIENTATION));
     const inverseInertia = Array.from(fields.inverseInertia.subarray(at, at + ANGULAR));
     const torque = Array.from(fields.torque.subarray(at, at + ANGULAR));
-    out.set(worldInverseInertia(q, inverseInertia, torque), SAMPLE_LAYOUT.angular);
+    out.set(
+      worldInverseInertia(q, inverseInertia, torque, locksAt(world, slot)?.rotation),
+      SAMPLE_LAYOUT.angular
+    );
   }
   out[SAMPLE_LAYOUT.linearFactor] = 1 / (1 + dt * fields.linearDamping[slot]!);
   out[SAMPLE_LAYOUT.angularFactor] = 1 / (1 + dt * fields.angularDamping[slot]!);

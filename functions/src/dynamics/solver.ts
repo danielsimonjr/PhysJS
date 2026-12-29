@@ -38,7 +38,16 @@ import { requireSlot, disabledSlot } from '../world/handles';
 import { readColumn } from '../world/storage';
 import { worldInverseInertia } from './sample';
 import { projectFrictionCone } from './friction-cone';
-import { rollingBlock, rollingLength, sweepRolling, type RollingBlock } from './rolling';
+import {
+  rollingBlock,
+  rollingLength,
+  pointResistance,
+  seedResistance,
+  sweepResistance,
+  cacheResistance,
+  totalResistance,
+  type RollingBlock,
+} from './rolling';
 
 /** One combine function per `CombineRule`. */
 export const COMBINERS: Readonly<Record<CombineRule, (a: number, b: number) => number>> =
@@ -98,8 +107,8 @@ interface PointRows {
   /** Optional second-stage separating speed, after compression and friction. */
   rebound?: number;
   cone?: ConeMetric;
-  readonly resistance: { row: Row; scale: number }[];
-  /** Stored once on the last contact point so all normal impulses are available. */
+  readonly resistance: RollingBlock<Row>[];
+  /** One block shared across the manifold, solved after the last point. */
   rolling?: RollingBlock<Row>;
 }
 
@@ -294,6 +303,8 @@ export interface SolvedContact {
   /** World impulse applied to body B in N s, including tangential friction. */
   readonly impulse: readonly number[];
   readonly normalForce: number;
+  /** World rolling and twisting impulse on B, N m s. Excludes moment from point force. */
+  readonly angularImpulse?: readonly number[];
 }
 
 /** Optional wall-clock diagnostics. Durations are in milliseconds, outside the snapshot. */
@@ -438,6 +449,15 @@ export function prepareConstraints(
     const belt = conveyor(world, m);
     const previous = warmStart ? [...(world.solver.cache.get(pairKey(m)) ?? [])] : [];
     const entries: CachedImpulse[] = [];
+    // A direct rollingFriction override specifies the final length in metres.
+    const coefficient =
+      mix?.rollingFriction === undefined ? material(world, m, 'rollingResistance', mix) : 0;
+    const angular = (axis: number[]) => makeRow(a, b, ZERO3(), axis, axis, () => 0);
+    const coupling = (x: Row, y: Row) =>
+      dot(x.angularA, applyInverseInertia(a, y.angularA)) +
+      dot(x.angularB, applyInverseInertia(b, y.angularB));
+    const matched: (CachedImpulse | undefined)[] | undefined =
+      warmStart && (rolling || spinning || coefficient) ? [] : undefined;
     const rows = m.points.map((point): PointRows => {
       const stiffness = world.solver.options?.contactStiffness;
       const damping = world.solver.options?.contactDamping ?? 0;
@@ -458,14 +478,6 @@ export function prepareConstraints(
         }
         return Math.max(bounce, recovery);
       };
-      const resistance: PointRows['resistance'] = [];
-      const resist = (axis: number[], coefficient: number) => {
-        if (coefficient > 0)
-          resistance.push({ row: makeRow(a, b, ZERO3(), axis, axis, () => 0), scale: coefficient });
-      };
-      resist(t1, rolling);
-      resist(t2, rolling);
-      resist(normal, spinning);
       const unilateral = pointRow(a, b, normal, point.position, normalTarget);
       const compliant =
         compliance > 0 && unilateral.mass > 0
@@ -484,6 +496,17 @@ export function prepareConstraints(
         warm = cachedFor(previous, current, warmStartRadius);
         entries.push(current);
       }
+      const resistance = pointResistance(
+        world.dims,
+        compliant,
+        normal,
+        [t1, t2],
+        rolling,
+        spinning,
+        angular,
+        coupling
+      );
+      matched?.push(warm);
       const p: PointRows = {
         approachSpeed,
         persisted: warm !== undefined,
@@ -527,25 +550,33 @@ export function prepareConstraints(
       }
       return p;
     });
-    // A direct rollingFriction override specifies the final length in metres.
-    const coefficient =
-      mix?.rollingFriction === undefined ? material(world, m, 'rollingResistance', mix) : 0;
     if (coefficient && rows.length) {
       const length = rollingLength(
         world.colliders.byHandle.get(m.colliderA)!.shape,
         world.colliders.byHandle.get(m.colliderB)!.shape,
         coefficient
       );
-      if (length)
-        rows[rows.length - 1]!.rolling = rollingBlock(
+      if (length) {
+        const block = rollingBlock(
           world.dims,
           length,
           rows.map((p) => p.normal),
-          (axis) => makeRow(a, b, ZERO3(), axis, axis, () => 0),
-          (x, y) =>
-            dot(x.angularA, applyInverseInertia(a, y.angularA)) +
-            dot(x.angularB, applyInverseInertia(b, y.angularB))
+          angular,
+          coupling
         );
+        for (const point of rows) point.rolling = block;
+      }
+    }
+    if (matched) {
+      // Defer every couple until all pre-impact speeds have been measured.
+      for (const [i, point] of rows.entries()) {
+        seedResistance(point, matched[i], dt, (r, amount) => {
+          r.impulse += amount;
+        });
+        for (const block of point.resistance) deferred.push(...block.rows);
+      }
+      const shared = rows.at(-1)?.rolling;
+      if (shared) deferred.push(...shared.rows);
     }
     points.push(...rows);
     if (warmStart) cache.set(pairKey(m), entries);
@@ -566,8 +597,10 @@ export function prepareConstraints(
     for (const entries of cache.values()) {
       entries.forEach((entry, k) => {
         const p = points[i++]!;
+        const angular = cacheResistance(p, dt);
         entries[k] = {
           ...entry,
+          ...(angular && { angular }),
           normal: p.normal.impulse,
           tangent: [p.tangents[0].impulse, p.tangents[1].impulse],
         };
@@ -594,6 +627,9 @@ export function prepareConstraints(
           normalImpulse: p.normal.impulse,
           normalForce: p.normal.impulse / dt,
           impulse,
+          ...((p.rolling || p.resistance.length) && {
+            angularImpulse: totalResistance(cacheResistance(p, dt)),
+          }),
         });
       }
   }
@@ -705,12 +741,8 @@ export function rigidSweeps({ joints, points }: SolverBatch) {
           }
         }
       }
-      for (const r of p.resistance) {
-        const limit = p.normal.impulse * r.scale;
-        project(r.row, -limit, limit);
-      }
-      if (p.rolling)
-        sweepRolling(p.rolling, rowSpeed, (row, delta) => {
+      if (p.rolling || p.resistance.length)
+        sweepResistance(p, rowSpeed, (row, delta) => {
           row.impulse += delta;
           applyImpulse(row, delta);
         });

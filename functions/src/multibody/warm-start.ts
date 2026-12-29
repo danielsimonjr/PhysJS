@@ -8,6 +8,7 @@ import {
 import { bodyPose, pointToLocal } from '../collision/pose';
 import { add, dot, scale, type Vec } from '../collision/vector';
 import { cachedFor, pairKey, tangents } from '../dynamics/solver';
+import { cacheResistance, type RollingBlock } from '../dynamics/rolling';
 import { requireSlot } from '../world/handles';
 
 export function contactTangents(dims: number, n: Vec) {
@@ -61,6 +62,8 @@ interface Point {
   normal: Direction;
   frictionRows: Direction[];
   friction: number;
+  resistance: RollingBlock<Direction>[];
+  rolling: RollingBlock<Direction> | undefined;
 }
 
 /** Carry forces across step-size changes. Reconstruct the old world tangent
@@ -86,10 +89,13 @@ export function linkSeed(p: Point, dims: number) {
 /** Called after the ordinary solver has replaced the previous cache. */
 export function cacheLinkPoints(world: World, points: Point[]) {
   const cache = world.solver.cache;
-  for (const { entry, normal, frictionRows } of points) {
+  for (const p of points) {
+    const { entry, normal, frictionRows } = p;
     if (!entry) continue;
+    const angular = cacheResistance(p, entry.current.articulation!.dt);
     const next: CachedImpulse = {
       ...entry.current,
+      ...(angular && { angular }),
       normal: normal.impulse,
       tangent: [frictionRows[0]?.impulse ?? 0, frictionRows[1]?.impulse ?? 0],
     };

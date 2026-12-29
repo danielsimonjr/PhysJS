@@ -20,6 +20,14 @@ export interface CachedImpulse {
     readonly linkB: string | undefined;
     readonly dt: number;
   };
+  /** Free angular impulses on body B in world coordinates (N m s). The
+   * radius-scaled manifold impulse is shared according to normal load. */
+  readonly angular?: {
+    readonly dt: number;
+    readonly rolling?: readonly number[];
+    readonly spinning?: readonly number[];
+    readonly radius?: readonly number[];
+  };
   /** Accumulated normal impulse, N s. */
   readonly normal: number;
   /** Accumulated impulses along the two tangents, N s. */

@@ -78,6 +78,31 @@ A `cylinder` or `cone` takes `radius` and `halfHeight`. Both extend along local 
 
 The [query index](QUERY_INDEX.md) accelerates repeated casts and overlap checks against a fixed scene capture, including terrain.
 
+## Rounded solids
+
+A positive `borderRadius` in metres sweeps a disc or sphere around the entire core. All other dimensions describe the **inner core**. For example, half extents of [0.4, 0.2, 0.3] and a radius of 0.05 make a box with outer dimensions of 0.9 × 0.5 × 0.7 m. To match a specified outside size, subtract the radius from each outside half extent. For zero rounding, use the ordinary shape.
+
+| Type | World | Core parameters |
+| --- | --- | --- |
+| `roundedRectangle` | 2D | `halfExtents` with two positive numbers |
+| `roundedPolygon` | 2D | `vertices` of a strictly convex counterclockwise polygon |
+| `roundedBox` | 3D | `halfExtents` with three positive numbers |
+| `roundedCylinder` | 3D | Positive `radius` and `halfHeight` along local Y |
+
+For an asymmetric polygon, rounding may shift its centroid. The `roundedPolygon` helper copies and translates the supplied core vertices to put the **finished solid** at the origin. Use the returned descriptor in a collider or scenario.
+
+```ts
+import { addBody, addCollider, createWorld, roundedPolygon } from '@danielsimonjr/physjs';
+
+const world = createWorld({ dims: 2 });
+const body = addBody(world, { type: 'dynamic' });
+const shape = roundedPolygon([[0, 0], [3, 0], [0, 4]], 0.2);
+addCollider(world, body, { shape, density: 5 });
+```
+
+The border contributes to mass, centroid and inertia. Boxes integrate flat slabs and circular or spherical sectors. Polygons add edge strips and vertex sectors to the MathTS core moments. Cylinders integrate discs through the rounded rims. The same border participates in contact witnesses, raycasts, projections, shape casts and continuous collision detection. Box rays solve for the distance to each relevant face, edge or corner. Cylinder rays use iterative distance refinement at the curved rims. Cylinder caps retain the ordinary cylinder's sampled contact patch.
+
+The [rounded block scenario](../../examples/rounded.yaml) drops a rounded box onto a rounded cylinder. Load it with `loadScenario(text, 'yaml')`.
 
 ## Planar contacts
 

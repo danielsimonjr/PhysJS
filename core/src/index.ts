@@ -72,6 +72,10 @@ export type { JointDescriptor, JointHandle, JointRecord, JointStore } from './ty
 export type { NumericInput, NumericOutput } from './types/numeric';
 export type {
   BoxShape,
+  RoundedBoxShape,
+  RoundedRectangleShape,
+  RoundedPolygonShape,
+  RoundedCylinderShape,
   ConvexPolyhedronShape,
   CylinderShape,
   ConeShape,

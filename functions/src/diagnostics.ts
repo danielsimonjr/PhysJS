@@ -205,7 +205,71 @@ function wire(shape: ShapeDescriptor, edge: Edge) {
     }
     for (let i = 1; i < points.length; i++) edge(points[i - 1]!, points[i]!);
   }
+  function roundedLoop(
+    points: readonly ArrayLike<number>[],
+    radius: number,
+    place: (x: number, y: number) => number[]
+  ) {
+    const angles = points.map((p, i) => {
+      const q = points[(i + 1) % points.length]!;
+      return Math.atan2(p[0]! - q[0]!, q[1]! - p[1]!);
+    });
+    const outline: number[][] = [];
+    points.forEach((p, i) => {
+      const start = angles[(i + points.length - 1) % points.length]!;
+      const turn = (angles[i]! - start + 2 * Math.PI) % (2 * Math.PI);
+      const count = Math.max(1, Math.ceil((turn * 12) / Math.PI));
+      for (let j = 0; j <= count; j++) {
+        const a = start + (turn * j) / count;
+        outline.push(place(p[0]! + radius * Math.cos(a), p[1]! + radius * Math.sin(a)));
+      }
+    });
+    loop(outline);
+  }
   switch (shape.type) {
+    case 'roundedPolygon':
+      roundedLoop(shape.vertices, shape.borderRadius, (x, y) => [x, y, 0]);
+      break;
+    case 'roundedBox':
+    case 'roundedRectangle':
+    case 'roundedCylinder': {
+      const cylinder = shape.type === 'roundedCylinder';
+      const h = cylinder
+        ? [shape.radius, shape.halfHeight, shape.radius]
+        : Array.from(shape.halfExtents);
+      const r = shape.borderRadius;
+      if (cylinder) {
+        for (const sign of [-1, 1]) {
+          arc(shape.radius, 1, (shape.halfHeight + r) * sign);
+          arc(shape.radius + r, 1, shape.halfHeight * sign);
+        }
+      }
+      for (const axis of h.length === 2 ? [2] : cylinder ? [0, 2] : [0, 1, 2]) {
+        const i = (axis + 1) % 3,
+          j = (axis + 2) % 3;
+        const x = h[i]!,
+          y = h[j]!;
+        for (const z of h.length === 2 || cylinder ? [0] : [-h[axis]!, h[axis]!]) {
+          roundedLoop(
+            [
+              [-x, -y],
+              [x, -y],
+              [x, y],
+              [-x, y],
+            ],
+            r,
+            (a, b) => {
+              const p = [0, 0, 0];
+              p[i] = a;
+              p[j] = b;
+              p[axis] = z;
+              return p;
+            }
+          );
+        }
+      }
+      break;
+    }
     case 'cylinder':
     case 'cone': {
       const base = shape.type === 'cone' ? -shape.halfHeight / 2 : -shape.halfHeight;

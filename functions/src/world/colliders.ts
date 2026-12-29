@@ -1,8 +1,7 @@
 /**
  * Colliders: a shape plus a density, attached to a body. A dynamic body's mass
- * and principal inertia are the sums over its colliders, computed by MathTS
- * `massProperties` (MathTS #378); the `SHAPES` catalog names are the MathTS
- * shape types, so shapes pass straight through.
+ * and principal inertia are sums over its colliders. MathTS supplies the
+ * base shapes and analytic integrals account for curved borders.
  *
  * Mass-bearing compounds share a central, principal body frame.
  */
@@ -39,6 +38,7 @@ import {
 } from '@danielsimonjr/physjs-core';
 import { chainSettings } from '../collision/chain';
 import { roundMass } from '../collision/round';
+import { roundedMass } from '../collision/rounded-mass';
 import { validateShape } from '../collision/shapes';
 import { refreshDerived, writeMassProperties } from './bodies';
 import { requireSlot } from './handles';
@@ -126,9 +126,11 @@ function buildRecord(world: World, descriptor: ColliderDescriptor): Omit<Collide
     throw new RangeError('a surface collider cannot contribute mass');
   const props = surface
     ? { dims: world.dims, centroid: [0, 0, 0], mass: 0, inertia: 0 }
-    : shape.type === 'cylinder' || shape.type === 'cone'
-      ? roundMass(shape, density)
-      : massProperties(shape as MassPropertyShape, density);
+    : 'borderRadius' in shape
+      ? roundedMass(shape, density)
+      : shape.type === 'cylinder' || shape.type === 'cone'
+        ? roundMass(shape, density)
+        : massProperties(shape as MassPropertyShape, density);
   if (length(props.centroid) > 1e-9 * Math.max(1, Math.sqrt(props.mass / density))) {
     throw new RangeError(
       `${shape.type} must be centred on its centroid; it is at [${props.centroid}]`

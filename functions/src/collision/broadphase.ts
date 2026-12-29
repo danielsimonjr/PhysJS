@@ -19,6 +19,7 @@ import { createDynamicTree, aabbOverlap, type DynamicTree } from './dynamic-tree
 import { jointExcludes } from '../joints/joints';
 import { requireSlot } from '../world/handles';
 import { kernelOf } from './shape-kernels';
+import { dot, neg } from './vector';
 import { colliderPose, type Pose } from './pose';
 
 export { aabbOverlap };
@@ -44,11 +45,20 @@ export function poseAabb(pose: Pose, half: readonly number[], margin: number): A
 
 /** The world bounding box of a collider, grown by `margin`. */
 export function colliderAabb(world: World, collider: ColliderRecord, margin = 0): Aabb {
-  return poseAabb(
-    colliderPose(world, collider),
-    kernelOf(collider.shape).halfExtents(collider.shape),
-    margin
-  );
+  const pose = colliderPose(world, collider);
+  const shape = collider.shape;
+  const kernel = kernelOf(shape);
+  if ('borderRadius' in shape) {
+    // Project the core onto each world axis before growing by the isotropic
+    // radius. Rotating the expanded local box would overestimate the border.
+    const at = (sign: number) =>
+      pose.matrix.map((axis, i) => {
+        const support = kernel.support(shape, sign > 0 ? axis : neg(axis));
+        return pose.position[i]! + dot(axis, support) + sign * (shape.borderRadius + margin);
+      }) as [number, number, number];
+    return { min: at(-1), max: at(1) };
+  }
+  return poseAabb(pose, kernel.halfExtents(shape), margin);
 }
 
 /** The axis along which the box centres spread most. */

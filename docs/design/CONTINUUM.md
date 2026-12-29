@@ -1,6 +1,6 @@
 # Structural, fluid and granular simulation
 
-These CPU solvers use SI units and double precision. Each solver owns an independent state and clock. JSON and YAML documents contain version 1, a type (`structure`, `solid`, `frame`, `shell`, `peridynamics`, `fluid` or `granular`) and the corresponding options. Use `createContinuum` for typed initial conditions, `serializeContinuum` to save those conditions and `loadContinuum` for text. Runtime vectors use consecutive xyz triples. Frame and shell nodes also have three rotations. The rigid-body snapshot codec covers rigid worlds only.
+These CPU solvers use SI units and double precision. Each solver owns an independent state and clock. JSON and YAML documents contain version 1, a type (`structure`, `sparse-structure`, `solid`, `frame`, `shell`, `peridynamics`, `fluid` or `granular`) and the corresponding options. Use `createContinuum` for typed initial conditions, `serializeContinuum` to save those conditions and `loadContinuum` for text. Runtime vectors use consecutive xyz triples. Frame and shell nodes also have three rotations. The rigid-body snapshot codec covers rigid worlds only.
 
 ## Structural finite elements
 
@@ -24,6 +24,53 @@ A node supplies its reference `position`, optional `fixed` booleans for each axi
 `createStructure` assembles the dense stiffness matrix K and a diagonal mass matrix M by distributing element mass equally to its nodes. Trusses use axial strain. Tetrahedra use constant strain with linear isotropic elasticity. `solveStatic` uses MathTS Cholesky factorization on free axes, resets velocities, and recovers the support reactions K u − f. The model needs enough supports to eliminate rigid motion and mechanisms. `stepStructure` applies backward Euler to M u″ + α M u′ + K u = f, where `damping` sets α in s⁻¹. This method damps high frequencies numerically. To preserve quadratic energy in undamped, unforced systems, use the second-order implicit midpoint rule with `stepStructure(mesh, dt, 'implicit-midpoint')`. Refine the time step until the response converges.
 
 `structureEnergy` returns kinetic and elastic energy. `elementStress` recovers axial force and stress for trusses and Cartesian strain, stress and von Mises stress for tetrahedra. `structureModes` solves K φ = ω² M φ for undamped vibration and returns mass-normalized shapes and frequencies in Hz. This small-strain model supports up to 512 nodes because of dense storage and cubic factorization cost. Large rotations, buckling, plasticity, nonlinear contact and mesh generation require other formulations.
+
+## Sparse structural finite elements
+
+The [two-element steel bar](../../examples/sparse.yaml) has the same extension as the single-element dense example. The middle node contributes to both elements. Assembly combines the shared stiffness entries in a MathTS compressed sparse row matrix.
+
+```ts
+import { readFileSync } from 'node:fs';
+import {
+  loadContinuum, solveSparseStatic, stepSparseStructure,
+  structureEnergy, elementStress, SparseSolveError
+} from '@danielsimonjr/physjs';
+
+const mesh = loadContinuum(readFileSync('examples/sparse.yaml', 'utf8'), 'yaml');
+if (mesh.type !== 'sparse-structure') throw Error('Expected a sparse structure');
+try {
+  const report = solveSparseStatic(mesh, { relativeTolerance: 1e-10 });
+  console.log(report.iterations, report.residual, mesh.stiffness.nnz);
+  console.log(mesh.displacement[6], mesh.reaction[0]); // 0.0001 m, −10000 N
+  mesh.load.fill(0);
+  stepSparseStructure(mesh, 1e-5, 'implicit-midpoint', { maxIterations: 200 });
+  console.log(structureEnergy(mesh), elementStress(mesh));
+} catch (error) {
+  if (error instanceof SparseSolveError) console.error(error.report);
+  throw error;
+}
+```
+
+`createSparseStructure` uses the same nodes, zero-displacement supports, linear trusses, tetrahedra, gravity, point masses and damping as `createStructure`. The sparse path collects local contributions as coordinate triplets and directly assembles `stiffness` as a MathTS `CsrMatrix`. It keeps full rows for support reactions and extracts a free-axis sparse matrix for each solve. Diagonal inertia enters the free equations directly. No dense global stiffness, mass or reduced system is allocated. Peak storage depends on the number of element contributions as well as the final nonzero count. The CSR indices are 32-bit signed integers.
+
+`solveSparseStatic(mesh, options)` solves K u = f on free components and clears velocity on success. `stepSparseStructure(mesh, dt, method, options)` defaults to backward Euler and also accepts `'implicit-midpoint'`. The unknown is the end or average velocity respectively. With h equal to dt for backward Euler and dt/2 for midpoint, the dynamic equations are
+
+```text
+[(1 + h α) M + h² K] x = M v + h (f − K u).
+```
+
+Both calls use MathTS preconditioned conjugate gradients. The initial guess is the current displacement for statics or velocity for dynamics, with zero used when the right hand side vanishes. Options are
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `preconditioner` | `'jacobi'` | Diagonal scaling. Use `'none'` to disable it. |
+| `relativeTolerance` | 1e−9 | Relative to the free right hand side norm. |
+| `absoluteTolerance` | 1e−12 | Absolute tolerance in N for statics and N s for dynamics. |
+| `maxIterations` | twice the free DOF count, bounded to 100–10,000 | Maximum PCG iterations per call. |
+
+The solver recomputes the Euclidean norm of b − A x before accepting a result. The larger of the absolute and relative bounds is the acceptance threshold. The returned report includes `iterations`, `residual`, `rhsNorm`, `tolerance`, `freeDofs`, reduced `nonzeros`, `converged` and `reason`. A nonpositive diagonal, solver breakdown, iteration limit or excessive recomputed residual raises `SparseSolveError` with a `report`. A failed solve leaves displacement, velocity, reactions and simulation time unchanged.
+
+PCG assumes a symmetric positive-definite free system. Constrain rigid modes and mechanisms before a static solve. A small residual alone cannot certify uniqueness, especially under balanced loads. Jacobi scaling may converge slowly on slender meshes, large stiffness contrasts or near-incompressible material. Check both the residual and mesh convergence. `structureModes` still requires a dense structure. This sparse path covers small-strain trusses and tetrahedra only.
 
 ## Finite strain, frame and shell structures
 
@@ -64,4 +111,6 @@ Density uses the 3D Poly6 kernel including the self term. Pressure is c² max(ρ
 
 ## Validation
 
-Run `cd functions && bun test tests/continuum.test.ts tests/solid.test.ts tests/frame.test.ts tests/shell.test.ts tests/laminate.test.ts tests/peridynamics.test.ts`. The tests check the analytic bar extension and fundamental frequency, oscillator convergence, constant-stress tetrahedra in opposite orientations, pairwise momentum, viscous dissipation, off-centre fluid impacts, granular torque balance and equilibrium on a floor.
+Run `cd functions && bun test tests/continuum.test.ts tests/sparse-structure.test.ts tests/solid.test.ts tests/frame.test.ts tests/shell.test.ts tests/laminate.test.ts tests/peridynamics.test.ts`. The tests check the analytic bar extension and fundamental frequency, oscillator convergence, constant-stress tetrahedra in opposite orientations, pairwise momentum, viscous dissipation, off-centre fluid impacts, granular torque balance and equilibrium on a floor.
+
+Sparse regressions compare both time integrators and static equilibrium to dense solves on mixed meshes. They also verify the displacement and energy of a 3,072-tetrahedron cube under uniform traction, a connected 1,024-element chain and a 49,152-degree-of-freedom set of parallel bars with 32,768 nonzero stiffness entries.

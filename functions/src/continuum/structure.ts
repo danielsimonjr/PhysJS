@@ -1,7 +1,19 @@
-import { choFactor, choSolve, det, inv } from '@danielsimonjr/mathts-functions';
+import { type CsrMatrix, choFactor, choSolve, det, inv } from '@danielsimonjr/mathts-functions';
 import { eigenmodes } from './modes';
 import { dot, length, neg, scale, sub, unit, add } from '../collision/vector';
 import { fields, finite, gravity, scalar, vector } from './common';
+
+import {
+  Triplets,
+  solveFree,
+  type SparseSolverOptions,
+  type SparseSolveReport,
+} from './sparse-solver';
+export {
+  SparseSolveError,
+  type SparseSolverOptions,
+  type SparseSolveReport,
+} from './sparse-solver';
 
 export interface StructureNode {
   readonly position: readonly number[];
@@ -54,6 +66,11 @@ export interface Structure {
   readonly reaction: Float64Array;
   readonly damping: number;
   time: number;
+}
+
+export interface SparseStructure extends Omit<Structure, 'type' | 'stiffness'> {
+  readonly type: 'sparse-structure';
+  readonly stiffness: CsrMatrix;
 }
 
 interface ElasticData {
@@ -114,15 +131,18 @@ function truss(points: number[][], young: number, area: number): { data: TrussDa
   };
 }
 
-/** Assemble the small-strain stiffness matrix and lumped masses once. */
-export function createStructure(options: StructureOptions): Structure {
+function assemble(options: StructureOptions, sparse: false): Structure;
+function assemble(options: StructureOptions, sparse: true): SparseStructure;
+function assemble(options: StructureOptions, sparse: boolean): Structure | SparseStructure {
   fields('structure', options, ['nodes', 'elements', 'gravity', 'damping']);
   const { nodes, elements } = options;
-  if (!Array.isArray(nodes) || !nodes.length || nodes.length > 512)
+  if (!Array.isArray(nodes) || !nodes.length) throw new RangeError('Expected at least one node');
+  if (!sparse && nodes.length > 512)
     throw new RangeError('Dense structure solver requires 1 to 512 nodes');
   if (!Array.isArray(elements) || !elements.length)
     throw new RangeError('Expected at least one element');
   const n = 3 * nodes.length;
+  const entries = sparse ? new Triplets(n) : undefined;
   const rest = new Float64Array(n),
     load = new Float64Array(n),
     mass = new Float64Array(nodes.length);
@@ -143,7 +163,9 @@ export function createStructure(options: StructureOptions): Structure {
       if (!node.fixed?.[i]) free.push(3 * a + i);
     }
   }
-  const stiffness = Array.from({ length: n }, () => new Array<number>(n).fill(0));
+  const stiffness = sparse
+    ? undefined
+    : Array.from({ length: n }, () => new Array<number>(n).fill(0));
   const assembled: StructuralElement[] = [];
   for (const element of elements) {
     fields('element', element, [
@@ -176,16 +198,18 @@ export function createStructure(options: StructureOptions): Structure {
       mass[id] = mass[id]! + share;
       for (let b = 0; b < count; b++) {
         for (let i = 0; i < 3; i++) {
-          const row = stiffness[3 * id + i]!;
+          const row = 3 * id + i;
           for (let j = 0; j < 3; j++) {
             const col = 3 * ids[b]! + j;
-            row[col] = row[col]! + block(a, b, i, j);
+            const value = block(a, b, i, j);
+            if (entries) entries.add(row, col, value);
+            else stiffness![row]![col]! += value;
           }
         }
       }
     }
   }
-  if (!stiffness.every((row) => row.every(Number.isFinite)))
+  if (stiffness && !stiffness.every((row) => row.every(Number.isFinite)))
     throw new RangeError('Non-finite stiffness');
   const g = options.gravity === undefined ? [0, 0, 0] : gravity(options.gravity);
   for (let a = 0; a < nodes.length; a++) {
@@ -193,9 +217,7 @@ export function createStructure(options: StructureOptions): Structure {
     const weight = scale(g, mass[a]!);
     for (let i = 0; i < 3; i++) load[3 * a + i] = load[3 * a + i]! + weight[i]!;
   }
-  return {
-    type: 'structure',
-    stiffness,
+  const state = {
     free,
     elements: assembled,
     rest,
@@ -207,17 +229,36 @@ export function createStructure(options: StructureOptions): Structure {
     velocity: new Float64Array(n),
     reaction: new Float64Array(n),
   };
+  return entries
+    ? { ...state, type: 'sparse-structure', stiffness: entries.finish() }
+    : { ...state, type: 'structure', stiffness: stiffness! };
 }
 
-function internal(s: Structure, u: Float64Array): Float64Array {
+/** Assemble the small-strain dense stiffness matrix and lumped masses once. */
+export function createStructure(options: StructureOptions): Structure {
+  return assemble(options, false);
+}
+
+/** Assemble trusses and tetrahedra directly into a compressed sparse row matrix. */
+export function createSparseStructure(options: StructureOptions): SparseStructure {
+  return assemble(options, true);
+}
+
+function internal(s: Structure | SparseStructure, u: Float64Array): Float64Array {
   const values = Array.from(u);
+  if (s.type === 'sparse-structure') return Float64Array.from(s.stiffness.matvec(values));
   return Float64Array.from(s.stiffness, (row) => dot(row, values));
 }
 
 export type StructureIntegrator = 'backward-euler' | 'implicit-midpoint';
 
-function solve(s: Structure, dt?: number, method?: StructureIntegrator): void {
-  const { free, stiffness, load, mass, displacement, velocity, damping } = s;
+function solve(
+  s: Structure | SparseStructure,
+  dt?: number,
+  method?: StructureIntegrator,
+  options: SparseSolverOptions = {}
+): SparseSolveReport | undefined {
+  const { free, load, mass, displacement, velocity, damping } = s;
   const u = new Float64Array(load.length),
     v = new Float64Array(load.length);
   const dynamic = dt !== undefined;
@@ -227,19 +268,25 @@ function solve(s: Structure, dt?: number, method?: StructureIntegrator): void {
   const spring = dynamic ? h * h : 1;
   const inertia = dynamic ? 1 + damping * h : 0;
   const restoring = dynamic ? internal(s, displacement) : undefined;
-  const matrix = free.map((i) =>
-    free.map((j) => spring * stiffness[i]![j]! + (i === j ? inertia * mass[Math.floor(i / 3)]! : 0))
-  );
   const rhs = free.map((i) =>
     restoring ? velocity[i]! * mass[Math.floor(i / 3)]! + h * (load[i]! - restoring[i]!) : load[i]!
   );
-  if (free.length) {
-    const factor = choFactor(matrix);
-    const x = choSolve(factor, rhs);
-    for (const [k, i] of free.entries()) {
-      v[i] = midpoint ? 2 * x[k]! - velocity[i]! : dynamic ? x[k]! : 0;
-      u[i] = dt !== undefined ? displacement[i]! + dt * x[k]! : x[k]!;
-    }
+  let x: number[] = [];
+  let report: SparseSolveReport | undefined;
+  if (s.type === 'sparse-structure') {
+    ({ x, report } = solveFree(s, spring, inertia, rhs, options));
+  } else if (free.length) {
+    const { stiffness } = s;
+    const matrix = free.map((i) =>
+      free.map(
+        (j) => spring * stiffness[i]![j]! + (i === j ? inertia * mass[Math.floor(i / 3)]! : 0)
+      )
+    );
+    x = choSolve(choFactor(matrix), rhs);
+  }
+  for (const [k, i] of free.entries()) {
+    v[i] = midpoint ? 2 * x[k]! - velocity[i]! : dynamic ? x[k]! : 0;
+    u[i] = dt !== undefined ? displacement[i]! + dt * x[k]! : x[k]!;
   }
   const reaction = internal(s, u).map((f, i) => f - load[i]!);
   for (const i of free) reaction[i] = 0;
@@ -249,6 +296,7 @@ function solve(s: Structure, dt?: number, method?: StructureIntegrator): void {
   s.displacement.set(u);
   s.velocity.set(v);
   s.reaction.set(reaction);
+  return report;
 }
 
 /** Solve K u = f on free axes. Reject mechanisms without a unique equilibrium. */
@@ -270,8 +318,35 @@ export function stepStructure(
   s.time += dt;
 }
 
+/** Solve sparse static equilibrium and clear velocities after convergence. */
+export function solveSparseStatic(
+  s: SparseStructure,
+  options: SparseSolverOptions = {}
+): SparseSolveReport {
+  return solve(s, undefined, undefined, options)!;
+}
+
+/** Implicit dynamics on the reduced sparse system. A rejected solve leaves time and state intact. */
+export function stepSparseStructure(
+  s: SparseStructure,
+  dt: number,
+  method: StructureIntegrator = 'backward-euler',
+  options: SparseSolverOptions = {}
+): SparseSolveReport {
+  if (method !== 'backward-euler' && method !== 'implicit-midpoint')
+    throw new RangeError('Unknown structure integrator');
+  scalar('dt', dt);
+  scalar('time', s.time + dt);
+  const result = solve(s, dt, method, options)!;
+  s.time += dt;
+  return result;
+}
+
 /** Elastic and kinetic energy in joules. */
-export function structureEnergy(s: Structure): { elastic: number; kinetic: number } {
+export function structureEnergy(s: Structure | SparseStructure): {
+  elastic: number;
+  kinetic: number;
+} {
   const elastic = dot(Array.from(s.displacement), Array.from(internal(s, s.displacement))) / 2;
   const kinetic = s.velocity.reduce(
     (sum, v, i) => sum + (s.mass[Math.floor(i / 3)]! * v * v) / 2,
@@ -285,7 +360,7 @@ export type ElementStress =
   | { type: 'tetra'; stress: number[][]; strain: number[][]; vonMises: number };
 
 /** Recover small strain and Cauchy stress (Pa) in element order. */
-export function elementStress(s: Structure): ElementStress[] {
+export function elementStress(s: Structure | SparseStructure): ElementStress[] {
   return s.elements.map((element) => {
     const u = element.nodes.map((i) => Array.from(s.displacement.subarray(3 * i, 3 * i + 3)));
     if (element.type === 'truss') {

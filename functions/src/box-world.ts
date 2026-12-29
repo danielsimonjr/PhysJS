@@ -1,6 +1,7 @@
 /** Recorded world controls, including shape-dependent explosion impulses. */
-import { convexHull3D } from '@danielsimonjr/mathts-functions';
-import type { ColliderHandle, ColliderRecord, World } from '@danielsimonjr/physjs-core';
+import { convexHull3D, quaternionRotate } from '@danielsimonjr/mathts-functions';
+import type { BodyHandle, ColliderHandle, ColliderRecord, World } from '@danielsimonjr/physjs-core';
+import { getBoxBodyPose, type BoxBodyFrame } from './box-mass';
 import type { Payload } from './box-recording';
 import { resetBroadphaseTree } from './collision/broadphase';
 import { colliderProxy } from './collision/contacts';
@@ -49,7 +50,8 @@ function explode(
   world: World,
   r: Payload,
   scales: ReadonlyMap<bigint, number>,
-  parts: ReadonlyMap<bigint, ColliderHandle[]>
+  parts: ReadonlyMap<bigint, ColliderHandle[]>,
+  frames: ReadonlyMap<BodyHandle, BoxBodyFrame>
 ) {
   const maskBits = r.id();
   if (maskBits > 0xffffffffn && maskBits !== 0xffffffffffffffffn)
@@ -82,7 +84,9 @@ function explode(
     const direction =
       distance > 10 * 2 ** -23
         ? scale(offset, 1 / distance)
-        : directionToWorld(bodyPose(world, c.body), [1, 0, 0]);
+        : world.dims === 3
+          ? quaternionRotate(getBoxBodyPose(world, c.body, frames).rotation, [1, 0, 0])
+          : directionToWorld(bodyPose(world, c.body), [1, 0, 0]);
     const attenuation =
       hit.separation <= radius ? 1 : (radius + falloff - hit.separation) / falloff;
     const magnitude = intensity * projected(world, c, p, direction) * attenuation * weight;
@@ -103,6 +107,7 @@ export class BoxWorldControl {
   constructor(
     private readonly world: World,
     private readonly parts: Map<bigint, ColliderHandle[]>,
+    private readonly frames: ReadonlyMap<BodyHandle, BoxBodyFrame>,
     config?: Readonly<BoxWorldSettings>,
     scales?: ReadonlyMap<bigint, number>
   ) {
@@ -149,7 +154,7 @@ export class BoxWorldControl {
 
   command(op: number, r: Payload) {
     const s = this.settings;
-    if (op === 0x07) explode(this.world, r, this.scales, this.parts);
+    if (op === 0x07) explode(this.world, r, this.scales, this.parts, this.frames);
     else if (op === 0x08) {
       s.contactHertz = Math.max(0, r.number());
       s.contactDampingRatio = Math.max(0, r.number());

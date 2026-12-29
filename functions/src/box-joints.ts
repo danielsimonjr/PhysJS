@@ -16,6 +16,7 @@ import type {
   World,
 } from '@danielsimonjr/physjs-core';
 import { bodyPose, pointToWorld } from './collision/pose';
+import { localFrame, type BoxBodyFrame } from './box-mass';
 import { buildJointRecord, getJoint, removeJoint, replaceJoint } from './joints/joints';
 
 import { isSleeping } from './dynamics/sleep';
@@ -458,8 +459,14 @@ interface Binding extends Controls {
   collideConnected: boolean;
 }
 
-function record(world: World, j: Binding): JointRecord {
-  const { bodyA, bodyB, a, b, collideConnected } = j;
+function record(
+  world: World,
+  j: Binding,
+  frames: ReadonlyMap<BodyHandle, BoxBodyFrame>
+): JointRecord {
+  const { bodyA, bodyB, collideConnected } = j;
+  const a = localFrame(frames.get(bodyA), j.a);
+  const b = localFrame(frames.get(bodyB), j.b);
   const settings = j.settings(a.q);
   const joint = buildJointRecord(world, {
     ...settings,
@@ -549,7 +556,21 @@ export class BoxJoints {
       }
     }
   }
-  constructor(private readonly world: World) {
+  refresh(body: BodyHandle) {
+    const changed = new Set<JointHandle>();
+    for (const j of this.definitions.values())
+      if (j.bodyA === body || j.bodyB === body) {
+        replaceJoint(this.world, j.handle, record(this.world, j, this.frames));
+        changed.add(j.handle);
+      }
+    for (const [handle, j] of this.world.joints.byHandle)
+      if ((j.bodyA === body || j.bodyB === body) && !changed.has(handle))
+        throw new RangeError('moving the mass frame requires native joint bindings');
+  }
+  constructor(
+    private readonly world: World,
+    private readonly frames: ReadonlyMap<BodyHandle, BoxBodyFrame>
+  ) {
     this.ops = world.dims === 2 ? planarOps : spatialOps;
   }
 
@@ -596,7 +617,7 @@ export class BoxJoints {
         ...commonSettings(state.settings),
       };
       r.finish();
-      const joint = record(this.world, binding);
+      const joint = record(this.world, binding, this.frames);
       if (initial) {
         if (handle !== this.world.joints.next) throw new RangeError('invalid initial joint index');
         this.world.joints.next++;
@@ -638,7 +659,7 @@ export class BoxJoints {
     if (!id || this.handles.has(id)) throw new RangeError('invalid native joint ID');
     const handle = this.world.joints.next as JointHandle;
     const joint = { ...state, ...common, bodyA, bodyB, a, b, collideConnected, handle, firstEdit };
-    const initial = record(this.world, joint);
+    const initial = record(this.world, joint, this.frames);
     this.world.joints.next++;
     replaceJoint(this.world, handle, initial);
     this.handles.set(id, handle);
@@ -681,6 +702,6 @@ export class BoxJoints {
       if (!edit) throw new RangeError('unsupported or mismatched joint command');
       edit(r);
     }
-    replaceJoint(this.world, j.handle, record(this.world, j));
+    replaceJoint(this.world, j.handle, record(this.world, j, this.frames));
   }
 }

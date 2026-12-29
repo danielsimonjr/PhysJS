@@ -266,6 +266,11 @@ export interface ShapeHit extends RayHit {
   readonly initialOverlap: boolean;
 }
 
+export interface ShapeCastHit extends ShapeHit {
+  /** World-space witness on the swept shape. The obstacle witness is point. */
+  readonly shapePoint: readonly [number, number, number];
+}
+
 export interface CastOptions extends QueryFilter {
   /** Total world rotation in radians, [angle] in 2D or axis times angle in 3D. */
   readonly angularDisplacement?: NumericInput;
@@ -285,11 +290,11 @@ export function shapeCast(
   origin: NumericInput,
   displacement: NumericInput,
   options: CastOptions = {}
-): ShapeHit | undefined {
+): ShapeCastHit | undefined {
   const { motion, box, skin } = castMotion(world, shape, origin, displacement, options);
   const { shape: local, pose, move: v } = motion;
   const { tolerance } = COLLISION_DEFAULTS;
-  let best: ShapeHit | undefined;
+  let best: ShapeCastHit | undefined;
   for (const [handle, c] of candidates(world, options)) {
     if (isHalfSpace(local) && isHalfSpace(c.shape))
       throw new RangeError('cannot cast one half-space against another');
@@ -317,6 +322,7 @@ export function shapeCast(
       body: c.body,
       collider: handle,
       point: triple(point),
+      shapePoint: [near.pointA[0]!, near.pointA[1]!, world.dims === 2 ? 0 : near.pointA[2]!],
       normal: triple(unit(normal) ?? normal),
       initialOverlap: fraction === 0 && near.separation < 0,
       fraction,

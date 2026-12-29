@@ -1,5 +1,6 @@
 /** Decode the framed command sections of local Box2D and Box3D recordings. */
-import type { BodyHandle, ColliderHandle, World } from '@danielsimonjr/physjs-core';
+import { addChain, hasChain, removeChain, setChainMaterial } from './world/chains';
+import type { BodyHandle, ChainHandle, ColliderHandle, World } from '@danielsimonjr/physjs-core';
 import { setBodyContactRecycling, setContactRecycleDistance } from './collision/recycle';
 import { createRecording, recordFrame } from './diagnostics';
 import { applyAngularImpulse, applyForceAtPoint, applyImpulse } from './dynamics/actions';
@@ -36,6 +37,8 @@ import { step } from './world/step';
 export interface BoxReplayOptions {
   /** Native stored IDs for bodies present when recording started. */
   readonly bodies?: ReadonlyMap<bigint, BodyHandle>;
+  /** Native chain IDs already present in the planar world. */
+  readonly chains?: ReadonlyMap<bigint, ChainHandle>;
   /** IDs for native shapes already in the initial world, including multi-collider surfaces. */
   readonly shapeParts?: ReadonlyMap<bigint, readonly ColliderHandle[]>;
   /** Maximum retained frames, including the starting state. Default 600. */
@@ -216,6 +219,34 @@ function groups(r: Payload) {
   return { membership: Number(membership & 0xffffffffn), filter: Number(filter & 0xffffffffn) };
 }
 
+function newChain(world: World, body: BodyHandle, r: Payload, chains: Map<bigint, ChainHandle>) {
+  r.skip(8);
+  const count = r.int();
+  if (count < 2 || count > (r.view.byteLength - r.at) / 8)
+    throw new RangeError('invalid chain point count');
+  const points = Array.from({ length: count }, () => r.vec());
+  const ghostBefore = r.vec(),
+    ghostAfter = r.vec();
+  const n = r.int();
+  if (n !== 1 && n !== count && n !== count - 1)
+    throw new RangeError('invalid chain material count');
+  const materials = Array.from({ length: n }, () => material(r));
+  const collisionGroups = groups(r),
+    closed = r.flag();
+  r.flag(); // Native sensor subscription.
+  const id = r.id();
+  if (!id || chains.has(id)) throw new RangeError('invalid native chain ID');
+  chains.set(
+    id,
+    addChain(world, body, points, {
+      materials,
+      collisionGroups,
+      closed,
+      ...(!closed && { ghostBefore, ghostAfter }),
+    })
+  );
+}
+
 function newShape(
   world: World,
   body: BodyHandle,
@@ -367,6 +398,12 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
   if (file.dims !== initial.dims) throw new RangeError('wrong Box recording dimension');
   const world = structuredClone(initial);
   const bodies = new Map(options.bodies);
+  const chains = new Map(options.chains);
+  if (new Set(chains.values()).size !== chains.size)
+    throw new RangeError('duplicate chain binding');
+  for (const [key, handle] of chains)
+    if (world.dims !== 2 || !key || !hasChain(world, handle))
+      throw new RangeError('invalid chain binding');
   const registry = boxRegistry(file.data, file.end);
   const shapeParts = new Map<bigint, ColliderHandle[]>();
   const bound = new Set<ColliderHandle>();
@@ -427,6 +464,14 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
           removeColliders(world, handles);
           shapeParts.delete(id);
         } else shapeCommand(world, handles, op, r, hitSpeedThreshold);
+      } else if (world.dims === 2 && op >= 0x71 && op <= 0x73) {
+        const id = r.id(),
+          chain = chains.get(id);
+        if (chain === undefined) throw new RangeError('unbound native chain ' + id);
+        if (op === 0x71) {
+          removeChain(world, chain);
+          chains.delete(id);
+        } else setChainMaterial(world, chain, material(r), op === 0x72 ? r.int() : undefined);
       } else {
         const id = r.id(),
           body = bodies.get(id);
@@ -434,10 +479,12 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
         if (op === 0x11) {
           removeBody(world, body);
           bodies.delete(id);
+          for (const [key, h] of chains) if (!hasChain(world, h)) chains.delete(key);
           for (const [key, handles] of shapeParts)
             if (!world.colliders.byHandle.has(handles[0]!)) shapeParts.delete(key);
         } else if (op >= 0x40 && op <= 0x45)
           newShape(world, body, r, op, registry, shapeParts, hitSpeedThreshold);
+        else if (world.dims === 2 && op === 0x70) newChain(world, body, r, chains);
         else bodyCommand(world, body, op, r);
       }
       if (r.at !== payload.byteLength) throw new RangeError('unexpected payload length');
@@ -451,5 +498,5 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
   if (!closed) throw new RangeError('missing Box end marker');
   // Preserve the single-collider lookup. Use shapeParts for a complete surface.
   const shapes = new Map([...shapeParts].map(([key, handles]) => [key, handles[0]!] as const));
-  return { world, bodies, shapes, shapeParts, history, hashes };
+  return { world, bodies, shapes, shapeParts, chains, history, hashes };
 }

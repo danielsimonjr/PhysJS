@@ -5,6 +5,9 @@ import {
   createWorld,
   createWasmStepper,
   getCollider,
+  getBodyChains,
+  getChain,
+  getChainMaterial,
   getMass,
   getPosition,
   inspectBoxRecording,
@@ -140,4 +143,30 @@ it('imports shared Box3D compound hulls, scale, materials and child poses', () =
     bad.writeInt32LE(-1, offset);
     expect(() => replayBoxCommands(bad, world)).toThrow();
   }
+});
+
+it('replays native open and closed chains, material edits and destruction across seeks', () => {
+  const bytes = readFileSync(new URL('./fixtures/chain.b2rec', import.meta.url));
+  const initial = createWorld({ dims: 2 });
+  const { world, history, chains, bodies } = replayBoxCommands(bytes, initial);
+  expect(chains.size).toBe(1);
+  const open = [...chains.values()][0]!;
+  const body = [...bodies.values()][0]!;
+  expect(getChain(world, open)).toMatchObject({
+    closed: false,
+    ghostBefore: [4, 0],
+    ghostAfter: [-4, 0],
+  });
+  expect(getChainMaterial(world, open, 0).friction).toBe(0.25);
+  expect(getChainMaterial(world, open, 1).friction).toBe(0.875);
+  expect(getBodyChains(world, body)).toEqual([open]);
+  seekFrame(world, history, 1);
+  const loop = getBodyChains(world, body).find((h) => h !== open)!;
+  expect(getChain(world, loop)?.closed).toBe(true);
+  expect(getChainMaterial(world, open, 1).friction).toBe(0.5);
+  expect(getChainMaterial(world, loop, 2).friction).toBe(0.25);
+  seekFrame(world, history, 2);
+  for (let i = 0; i < 3; i++) expect(getChainMaterial(world, loop, i).friction).toBe(0.5);
+  seekFrame(world, history, 3);
+  expect(getChain(world, loop)).toBeUndefined();
 });

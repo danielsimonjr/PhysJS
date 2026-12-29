@@ -208,3 +208,4 @@ export {
   setBodyContactRecycling,
   isBodyContactRecyclingEnabled,
 } from './collision/recycle';
+export * from './box-recording';

@@ -1,0 +1,100 @@
+# Deformable bodies in a rigid world
+
+Use `addSoftBody` to create a lattice of particles and `stepSoftBodies` to solve its springs and volume constraints together with world contacts and joints. Each free particle is an ordinary dynamic body with rotation locked. Its handle works with `applyForce`, `setPosition`, `setLinearVelocity`, collision queries and rigid-body joints.
+
+```ts
+import {
+  addSoftBody,
+  createWorld,
+  setSoftTarget,
+  softRope,
+  softState,
+  stepSoftBodies,
+} from '@danielsimonjr/physjs';
+
+const world = createWorld({ dims: 2, gravity: [0, -10] });
+const rope = addSoftBody(world, {
+  ...softRope([0, 1], [2, 1], 5),
+  pinned: [0],
+  particleMass: 1,
+  particleRadius: 0.06,
+  material: { edgeHertz: 30, bendHertz: 10 },
+});
+setSoftTarget(rope, 0, [0, 1.01]);
+for (let i = 0; i < 60; i++) stepSoftBodies(world, [rope], 1 / 120);
+console.log(softState(rope).positions[4]);
+```
+
+**Advance the entire world once per time step.** Include all its soft bodies in the same call to `stepSoftBodies(world, bodies, dt, { iterations, hooks })`. Calling `step` as well advances time again and bypasses the elastic constraints and self-contact exclusions. Supply the usual rigid contact hooks through `hooks`. The returned report counts the mobile elastic rows, sweeps, maximum tensile strain and tears. The ordinary profiling hook counts the rigid contact and joint rows.
+
+For a reusable AssemblyScript integrator, call `createWasmSoftStepper({ simd: 'auto' })` once and use the returned function in place of `stepSoftBodies`. The regular and SIMD kernels advance eligible semi-implicit Euler velocities and positions. Elastic constraints, contact, topology and the other integrators run in TypeScript. A rigid island with no particles keeps its own iteration budget. All lattices and the rigid constraints touching their particles share the largest extra PGS iteration request among those bodies.
+
+Run `bun run build` and `bun examples/soft-body.ts` for a complete 3D scene. A rope holds a 1 kg payload above a net. At 0.5 s a triangle cuts the rope. The net catches the payload and the hook measures the total normal impulse transmitted by the net.
+
+## Geometry and material
+
+| Generator | Mesh and indexing |
+| --- | --- |
+| `softRope(start, end, n)` | 2D or 3D strand with `n` particles including endpoints. Structural links join neighbors and bending links span two intervals. |
+| `softCloth(origin, du, dv, nu, nv)` | 3D sheet with warp, weft, both shear diagonals, bending links and alternating surface triangles. Index `i * nv + j` starts at `origin + i * du + j * dv`. |
+| `softGrid(center, halfExtents, counts)` | Filled 2D rectangle or 3D box. The last axis varies fastest. Alternating diagonals give two triangles per rectangle or five conforming tetrahedra per box. |
+| `softDisk(center, radius, n)` | 2D regular polygon with springs around the rim and a global area constraint. The reference area is the polygon area. |
+
+Custom meshes accept `positions`, pairs in `edges` and `bendEdges`, and optionally `cells` (2D triangles or 3D tetrahedra). The solver normalizes cell orientation, infers the boundary, adds missing structural edges and deduplicates shared edges. For an unfilled surface use consistently oriented segments or triangles in `surface` instead of cells. Closed surfaces can preserve volume by setting `volumeFactor` to 1 or target another multiple of their initial volume. Zero disables this global constraint. In 2D “volume” always means area.
+
+- Choose one mass convention. `mass` distributes the specified total uniformly, `particleMass` sets each particle individually to the same value, and `masses` supplies a positive value for every particle. The default is 1 kg per particle. Pins retain their authored mass in the reported total and center, but have zero inverse mass during the solve.
+- `particleRadius` defaults to half the smallest generator spacing, or zero on a custom mesh. A positive value adds a circle or sphere at every particle. Set `collider` for friction, restitution, sensor, groups or reporting thresholds. Different soft bodies can collide. With `selfContacts: true`, particles in one body can also collide unless a live structural or bending spring joins them.
+- `material` defaults to 30 Hz for `edgeHertz`, 10 Hz for `bendHertz`, 30 Hz for `volumeHertz` and 1 for `dampingRatio`. Zero frequency disables that family. Use `setSoftMaterial` for patches and `setSoftEdgeHertz(body, index, hz)` for an individual override, such as a warp yarn. Passing `null` clears the override. `tensionOnly` clamps compressive spring impulses to zero.
+- `volumeHertz` controls both local simplex preservation and any global pressure constraint. Inflation can oppose local volume and edge constraints. For a freely inflating 3D bladder use a closed triangle surface with no cells. `setSoftVolumeFactor` changes its target during motion.
+- `softState` copies positions, velocities, mass, center, absolute enclosed measure and indices of inverted or collapsed cells. Open surfaces report zero volume. The ordinary world snapshot covers particle motion and joint records. Use [named JSON or YAML scenarios](SCENARIOS.md#named-deformable-bodies) and `snapshotScenario` to preserve topology, plastic history and attachments alongside the world.
+
+## Editing and fracture
+
+Use zero-based particle and edge indices. `setSoftPinned` switches between free and position-controlled motion, and `setSoftTarget` moves a pin over the next step. `attachSoftParticle(body, index, rigidHandle)` joins a free particle to its current world point on a rigid body. The joint transmits both force and the resulting moment. Call `detachSoftParticle` before pinning. `removeSoftBody` removes all its particles and their colliders and joints.
+
+- A positive `tearStrain` breaks a structural link when its extension divided by its current rest length exceeds the threshold. `tearForce` compares tensile impulse divided by step duration with a force in newtons. The step reports body indices in input order and the edge and cell indices removed in that body.
+- Enable permanent deformation with both `plasticYield` (relative strain) and `plasticCreep` (per second). Each step relaxes excess extension or compression by a fraction `1 − exp(−plasticCreep * dt)`, capped by `plasticMax` times the original length. `resetSoftPlasticity` restores original lengths. Broken links stay broken.
+- `tearSoftEdges(body, indices)` removes selected springs. `cutSoftBody(body, blade)` cuts spring interiors crossed by a world-space segment in 2D or triangle in 3D. Coplanar links and links only touching the blade at a particle remain intact. Incident cells and facets disappear and the remaining cell boundary is rebuilt. A surface that opens loses its global pressure. Bending links across splits or without a surviving local support path are removed.
+- `softPieces` returns connected components of structural links as lists of the original particle indices. Particle handles and masses survive cutting. Render active links and `body.surface` again when `topologyVersion` changes.
+
+## Solver and limits
+
+For each scalar constraint with signed error `C`, gradient `J`, effective mass `m = 1 / (J M⁻¹ Jᵀ)`, angular frequency `ω = 2π f` and damping ratio `ζ`, the spring and dashpot constants are `m ω²` and `2 m ζ ω`. Linearizing the end-of-step error as `C + h Jv` gives the implicit accumulated impulse update
+
+```text
+θ = h ω
+g = θ (θ + 2 ζ)
+λnew = g / (1 + g) · [λ + m (−C / (h (1 + 2 ζ / θ)) − Jv)]
+Δv = M⁻¹ Jᵀ (λnew − λ)
+```
+
+Edge error is rest length minus current length, so positive `edge.impulse` means tension. Signed simplex and boundary gradients are evaluated at the current geometry. A greedy edge coloring groups disjoint springs for deterministic projected Gauss–Seidel sweeps. Each sweep alternates the elastic rows with rigid joints and contacts sharing the same staged velocities. The default sweep count follows the world solver. Use smaller time steps for rapid impacts or large strains, and increase sweeps for tightly coupled lattices.
+
+Collision geometry consists of particle circles or spheres. A small obstacle can pass between samples. There is no continuous edge or face contact, intersection-volume response or automatic untangling. Second-neighbor chords approximate bending. This model has no dihedral, cluster, skin-binding or coupled finite-element solver. Inversion reporting does not guarantee recovery. Cuts delete elements without inserting intersection particles or remeshing. Each lattice uses one body slot per particle, keeps its particles awake and runs on the serial CPU path.
+
+## Reproducing the Rapier 0.21.0 measurements
+
+The reference runs used the 2D and 3D Rapier JavaScript 0.21.0 distributions outside the workspace. No reference engine is needed by the package or tests. Run `cd functions && bun test tests/soft-body.test.ts` after building to repeat the PhysJS comparisons against the captured numbers.
+
+For the free lattices use `World` with gravity −10 m/s² in Y, `timestep = 1 / 120`, and set `integrationParameters.numSolverIterations` and `numInternalPgsIterations` to 1. On the native `SoftBodyDesc`, use `setParticleMass(1)`, `setCanSleep(false)`, `setAdditionalPgsIterations(0)` and `setNoSurfaceCollider()`. Use one PhysJS sweep and `particleRadius: 0`. All omitted Z coordinates are zero.
+
+1. Hang a two-particle rope from (0, 1) to (0, 0). Pin 0 and set softness to 5 Hz, damping ratio 1. The equilibrium extension is `10 / (2π · 5)² = 0.0101321183642 m`. For the moving pin case disable gravity and set the first kinematic target to (0, 1.01).
+2. Swing a five-particle rope from (0, 1) to (2, 1) with particle 0 pinned. Use default stiffness here and below.
+3. Hang a 3×3 cloth from (0, 0, 0) with increments (0.5, 0, 0) and (0, 0, 0.5). Pin indices 0 and 6.
+4. Center a unit square or cube at the origin with two particles along each axis. Pin the upper row [1, 3] for the native `grid` or upper face [2, 3, 6, 7] for the native `cuboid`.
+
+| Quantity | Frame | Rapier | PhysJS | Absolute difference |
+| --- | ---: | ---: | ---: | ---: |
+| Hanging tip Y, m | 1 | −0.0004361711035 | −0.0004361710966 | 6.87e−12 |
+| Hanging tip Y, m | 120 | −0.01013213396 | −0.01013211836 | 1.56e−8 |
+| Moving pin, free tip Y, m | 10 | 0.01105056610 | 0.01105057857 | 1.25e−8 |
+| Swing tip XY, m | 60 | (1.39989924, −0.29141542) | (1.39989909, −0.29141552) | 1.81e−7 |
+| Cloth tip XYZ, m | 60 | (1.00039792, −0.99438518, 0.14141627) | (1.00039796, −0.99438517, 0.14141632) | 7.09e−8 |
+| Square area, m² | 60 | 1.00003612041 | 1.00003621329 | 9.29e−8 |
+| Cube volume, m³ | 60 | 0.99983435869 | 0.99983435458 | 4.11e−9 |
+
+Differences use unrounded scalar values or Euclidean tip distances. Both rope cases and the moving pin gave the same XY readings in 2D and 3D.
+
+**Rigid impact.** Disable gravity. Create a 2 kg rigid ball at (−0.5, 0) moving at (3, 0) m/s and a unit-mass-per-particle rope from (0, 0) to (0, 1). Both collision radii are 0.25 m, friction and restitution zero. Set the native rigid collider density to zero and the PhysJS collider's `contributesMass` to false. Enable the native ball surface collider with `setParticleRadius(0.25)`, retain the default three extra PGS sweeps and run four PhysJS sweeps. The two engines in both dimensions gave exactly 2 m/s in X to the projectile and first particle at frame 1, as conservation of momentum predicts. Their X positions differed. Rapier gave −0.4832831621 m and 0.0165663511 m. PhysJS gave −0.4833333333 m and 0.0166666667 m, absolute errors of 0.0502 and 0.1003 mm.
+
+**Attachment.** With gravity and particle contacts off, attach the second particle of a horizontal two-particle 5 Hz rope from (0, 0) to (1, 0) to a 2 kg body at (1, 0) moving at 3 m/s. The native step gave 1.876028776 m/s to both attached bodies. PhysJS alternates elasticity then rigid joints, giving 2 m/s after one sweep and 1.876028793 m/s after two. After those two sweeps the shared X coordinate was 1.015633573 m. Native particle and rigid X were 1.013567328 and 1.016666651 m. This case illustrates the effect of differing constraint and position update order.

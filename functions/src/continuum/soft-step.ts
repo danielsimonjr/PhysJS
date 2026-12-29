@@ -1,0 +1,335 @@
+/** Implicit scalar elasticity rows solved alongside world contacts and joints. */
+import type { BodyHandle, World } from '@danielsimonjr/physjs-core';
+import { getPosition, getBodyType } from '../world/bodies';
+import { requireSlot } from '../world/handles';
+import { beginStep } from '../world/step';
+import { createWasmPhases, type WasmOptions } from '../wasm';
+import { partition } from '../dynamics/partition';
+import {
+  rigidSweeps,
+  solveRows,
+  type SolverBatch,
+  type Row as RigidRow,
+  type StepHooks,
+} from '../dynamics/solver';
+import { wakeBody } from '../dynamics/sleep';
+import { length, sub } from '../collision/vector';
+import { fields, scalar } from './common';
+import type { SoftBody, SoftEdge } from './soft-body';
+import { tearSoftEdges, type SoftTear } from './soft-cut';
+import { simplex, enclosed, softPair } from './soft-volume';
+
+export interface SoftStepOptions {
+  /** Number of coupled sweeps, defaults to the world's solver iterations. */
+  readonly iterations?: number;
+  readonly hooks?: StepHooks;
+}
+
+export interface SoftStepReport {
+  iterations: number;
+  /** Mobile elastic rows, excluding rigid contacts and joints. */
+  constraints: number;
+  /** Largest tensile strain across the active structural edges before tearing. */
+  maxStrain: number;
+  /** Body indices refer to the input order. */
+  tears: (SoftTear & { body: number })[];
+}
+
+interface Particle {
+  position: number[];
+  velocity: number[] | Float64Array;
+  inverse: number;
+}
+
+interface Row {
+  particles: Particle[];
+  gradient: number[][];
+  effectiveMass: number;
+  target: number;
+  strength: number;
+  tensionOnly: boolean;
+  impulse: number;
+  edge?: SoftEdge;
+}
+
+// Linearize C(q + h v) at the start of the step. Eliminate the implicit
+// spring-damper force to obtain an accumulated-impulse update.
+function constraint(
+  rows: Row[],
+  particles: Particle[],
+  gradient: number[][],
+  error: number,
+  dt: number,
+  hertz: number,
+  damping: number,
+  tensionOnly = false,
+  edge?: SoftEdge
+) {
+  if (!hertz) return;
+  let inverse = 0;
+  for (const [i, g] of gradient.entries())
+    for (const v of g) inverse += particles[i]!.inverse * v * v;
+  if (!inverse) return;
+  const theta = 2 * Math.PI * (dt * hertz);
+  if (!theta) return;
+  const gain = theta * (theta + 2 * damping);
+  const strength = 1 / (1 + 1 / gain);
+  const target = -error / (dt * (1 + 2 * (damping / theta)));
+  rows.push({
+    particles,
+    gradient,
+    effectiveMass: 1 / inverse,
+    target,
+    strength,
+    tensionOnly,
+    impulse: 0,
+    ...(edge && { edge }),
+  });
+}
+
+function sweep(row: Row) {
+  const { particles, gradient, target, strength, effectiveMass } = row;
+  let speed = 0;
+  for (let i = 0; i < particles.length; i++) {
+    const v = particles[i]!.velocity,
+      g = gradient[i]!;
+    for (let j = 0; j < g.length; j++) speed += v[j]! * g[j]!;
+  }
+  const desired = strength * (row.impulse + effectiveMass * (target - speed));
+  const next = row.tensionOnly ? Math.max(0, desired) : desired;
+  const delta = next - row.impulse;
+  row.impulse = next;
+  if (delta === 0) return;
+  for (let i = 0; i < particles.length; i++) {
+    const { inverse, velocity } = particles[i]!,
+      g = gradient[i]!;
+    if (!inverse) continue;
+    for (let j = 0; j < g.length; j++) velocity[j]! += inverse * delta * g[j]!;
+  }
+}
+
+// Greedy edge coloring puts mutually independent springs in the same sweep
+// group. A long strand then has no preferred end for impulse propagation.
+// Keep original edge IDs for edits, tear events and reported impulses.
+const schedules = new WeakMap<SoftBody, { version: number; edges: SoftEdge[] }>();
+
+function schedule(s: SoftBody): SoftEdge[] {
+  const cached = schedules.get(s);
+  if (cached?.version === s.topologyVersion) return cached.edges;
+  const used = s.particles.map(() => new Set<number>());
+  const groups: SoftEdge[][] = [];
+  for (const edge of s.edges) {
+    if (!edge.active) continue;
+    const a = used[edge.a]!,
+      b = used[edge.b]!;
+    let index = 0;
+    while (a.has(index) || b.has(index)) index++;
+    a.add(index);
+    b.add(index);
+    (groups[index] ??= []).push(edge);
+  }
+  const edges = groups.flat();
+  schedules.set(s, { version: s.topologyVersion, edges });
+  return edges;
+}
+
+function assemble(s: SoftBody, nodes: Particle[], dt: number, rows: Row[]) {
+  const m = s.material;
+  for (const edge of schedule(s)) {
+    edge.impulse = 0;
+    const a = nodes[edge.a]!,
+      b = nodes[edge.b]!;
+    const d = sub(b.position, a.position),
+      l = length(d);
+    const axis = l
+      ? d.map((x) => x / l)
+      : sub(s.rest[edge.b]!, s.rest[edge.a]!).map((x) => x / edge.originalLength);
+    constraint(
+      rows,
+      [a, b],
+      [axis, axis.map((x) => -x)],
+      edge.restLength - l,
+      dt,
+      edge.hertz ?? (edge.bend ? m.bendHertz : m.edgeHertz),
+      m.dampingRatio,
+      m.tensionOnly,
+      edge
+    );
+  }
+  if (m.volumeHertz) {
+    for (const cell of s.cells) {
+      if (!cell.active) continue;
+      const local = cell.nodes.map((i) => nodes[i]!);
+      const { value, gradient } = simplex(local.map((n) => n.position));
+      constraint(rows, local, gradient, value - cell.restVolume, dt, m.volumeHertz, m.dampingRatio);
+    }
+    if (s.volumeFactor) {
+      const { value, gradient } = enclosed(
+        nodes.map((n) => n.position),
+        s.surface
+      );
+      const target = enclosed([...s.rest], s.surface).value * s.volumeFactor;
+      constraint(rows, nodes, gradient, value - target, dt, m.volumeHertz, m.dampingRatio);
+    }
+  }
+}
+
+function finishMaterial(s: SoftBody, body: number, dt: number, report: SoftStepReport) {
+  const x = s.particles.map((h) => Array.from(getPosition(s.world, h)));
+  const m = s.material;
+  const torn: number[] = [];
+  for (const [i, e] of s.edges.entries()) {
+    if (!e.active || e.bend) continue;
+    const current = length(sub(x[e.b]!, x[e.a]!));
+    const strain = current / e.restLength - 1;
+    report.maxStrain = Math.max(report.maxStrain, strain);
+    if ((m.tearStrain && strain > m.tearStrain) || (m.tearForce && e.impulse > m.tearForce * dt)) {
+      torn.push(i);
+    } else if (
+      m.plasticYield &&
+      m.plasticCreep &&
+      Math.abs(strain) > m.plasticYield &&
+      (!m.tensionOnly || strain > 0)
+    ) {
+      // Flow toward the nearest point on the elastic interval, capped relative
+      // to the authored length, and never allow a nonpositive rest length.
+      const flow = -Math.expm1(-dt * m.plasticCreep);
+      const increment = (strain - Math.sign(strain) * m.plasticYield) * e.restLength * flow;
+      const min = e.originalLength * Math.max(1e-9, 1 - m.plasticMax),
+        max = e.originalLength * (1 + m.plasticMax);
+      e.restLength = Math.min(max, Math.max(min, e.restLength + increment));
+    }
+  }
+  if (torn.length) report.tears.push({ body, ...tearSoftEdges(s, torn) });
+}
+
+/** Advance the whole world once. Include every soft body in this world in the same call. */
+export function stepSoftBodies(
+  world: World,
+  bodies: readonly SoftBody[],
+  dt: number,
+  options: SoftStepOptions = {}
+): SoftStepReport {
+  return advanceSoft(world, bodies, dt, options);
+}
+
+/** Compile the AssemblyScript integrator once and reuse it for coupled steps. */
+export function createWasmSoftStepper(
+  options: WasmOptions = {}
+): typeof stepSoftBodies & { readonly simd: boolean } {
+  const phases = createWasmPhases(options);
+  const advance: typeof stepSoftBodies = (world, bodies, dt, settings = {}) =>
+    advanceSoft(
+      world,
+      bodies,
+      dt,
+      settings,
+      world.integrator === 'semi-implicit-euler' ? phases : undefined
+    );
+  return Object.assign(advance, { simd: phases.simd });
+}
+
+function advanceSoft(
+  world: World,
+  bodies: readonly SoftBody[],
+  dt: number,
+  options: SoftStepOptions,
+  phases?: ReturnType<typeof createWasmPhases>
+): SoftStepReport {
+  fields('soft step', options, ['iterations', 'hooks']);
+  scalar('dt', dt);
+  if (
+    options.iterations !== undefined &&
+    (!Number.isSafeInteger(options.iterations) || options.iterations < 1)
+  )
+    throw new RangeError('invalid soft iteration count');
+  const owner = new Map<BodyHandle, { s: SoftBody; index: number }>();
+  const adjacent = new Map<SoftBody, Set<string>>();
+  for (const s of bodies) {
+    if (s.world !== world) throw new RangeError('soft body belongs to another world');
+    const links = new Set<string>();
+    if (s.selfContacts) for (const e of s.edges) if (e.active) links.add(softPair(e.a, e.b));
+    adjacent.set(s, links);
+    for (const [index, h] of s.particles.entries()) {
+      if (owner.has(h)) throw new RangeError('duplicate soft particle');
+      const type = getBodyType(world, h);
+      if (type !== 'dynamic' && type !== 'kinematic-position')
+        throw new RangeError('unexpected soft particle type');
+      if (type === 'dynamic' && world.locks?.get(h)?.translation.some(Boolean))
+        throw new RangeError('pin whole particles instead of individual axes');
+      owner.set(h, { s, index });
+    }
+  }
+  // A particle may be set in motion by an elastic neighbour during the solve.
+  for (const h of owner.keys()) wakeBody(world, h);
+  const hooks: StepHooks = {
+    ...options.hooks,
+    filter(contact) {
+      const a = owner.get(contact.bodyA),
+        b = owner.get(contact.bodyB);
+      if (
+        a &&
+        b &&
+        a.s === b.s &&
+        (!a.s.selfContacts || adjacent.get(a.s)!.has(softPair(a.index, b.index)))
+      )
+        return false;
+      return options.hooks?.filter?.(contact) ?? true;
+    },
+  };
+  const pending = beginStep(world, dt, phases?.velocity, phases?.position, hooks);
+  const base = options.iterations ?? pending.batch.iterations;
+  let extra = 0;
+  // Keep ordinary islands on their own budgets. Soft edges can couple
+  // multiple rigid islands, so all particle-connected rows share one budget.
+  const coupled: SolverBatch = { iterations: base, joints: [], points: [] };
+  const slots = new Set<number>();
+  for (const h of owner.keys()) {
+    slots.add(requireSlot(world.bodies, h));
+    extra = Math.max(extra, world.solver.bodyOptions?.get(h)?.additionalPgsIterations ?? 0);
+  }
+  const touchesParticle = (row: RigidRow) => slots.has(row.a.slot) || slots.has(row.b.slot);
+  for (const island of partition(pending.batch)) {
+    if (
+      !island.joints.some(touchesParticle) &&
+      !island.points.some((p) => touchesParticle(p.normal))
+    ) {
+      solveRows(island);
+      continue;
+    }
+    extra = Math.max(extra, island.extra);
+    for (const joint of island.joints) coupled.joints.push(joint);
+    for (const point of island.points) coupled.points.push(point);
+  }
+  const rigid = rigidSweeps(coupled);
+  const iterations = base + extra;
+  const rows: Row[] = [];
+  const { linearVelocity, inverseMass } = world.bodies.fields;
+  for (const s of bodies) {
+    const nodes = s.particles.map((h) => {
+      const slot = requireSlot(world.bodies, h);
+      // Contact and joint participants have staged velocities. Use those very
+      // same objects so impulses propagate in both directions in each sweep.
+      const velocity =
+        pending.bodies.get(slot)?.v ?? linearVelocity.subarray(3 * slot, 3 * slot + 3);
+      return { position: Array.from(getPosition(world, h)), velocity, inverse: inverseMass[slot]! };
+    });
+    assemble(s, nodes, dt, rows);
+  }
+  for (let i = 0; i < iterations; i++) {
+    for (const row of rows) sweep(row);
+    rigid.sweep();
+  }
+  const rebound = rigid.rebound(true);
+  if (rebound.active)
+    for (let i = 0; i < iterations; i++) {
+      for (const row of rows) sweep(row);
+      rebound.sweep();
+    }
+  for (const row of rows) if (row.edge) row.edge.impulse = row.impulse;
+  const notify = pending.finish();
+  const report: SoftStepReport = { iterations, constraints: rows.length, maxStrain: 0, tears: [] };
+  bodies.forEach((s, i) => finishMaterial(s, i, dt, report));
+  notify();
+  return report;
+}

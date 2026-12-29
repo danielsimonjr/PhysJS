@@ -26,6 +26,7 @@ A document is a single JSON object or YAML mapping. The root accepts only the fo
 | `assets` | Array of objects with `id`, a `body` descriptor and optional `colliders`, `chains`, `axisLocks` and `solver` |
 | `instances` | Array of objects with `id`, an `asset` ID and optional initial state overrides |
 | `joints` | Optional array of joint descriptors with an `id` and instance IDs in `bodyA` and `bodyB` |
+| `softBodies` | Optional [named deformable bodies](#named-deformable-bodies) with meshes, material and particle attachments |
 | `controllers` | Optional [wheeled and tracked controllers](VEHICLE_SCENARIOS.md) with a chassis instance ID |
 
 IDs are case-sensitive strings with at least one non-whitespace character, unique within each array. Array order fixes insertion order. An instance may override `position`, `rotation`, `linearVelocity` and `angularVelocity`. These fields replace the corresponding values on the template. Each instance gets independent body and collider storage.
@@ -92,3 +93,34 @@ JSON and YAML preserve the initial definitions. A scenario checkpoint includes t
 - `createScenario(data)` accepts a typed `Scenario`, copying typed vectors into ordinary arrays. Both entry points validate every asset, including unused ones, build a fresh world and resolve joint and controller references after body creation. If validation fails, no partial world is returned.
 - Both return the initial `scenario`, a live `world` and maps named `bodies`, `chains`, `joints` and `controllers` for lookup by ID. Handles belong to that world.
 - `serializeScenario(scenario, format)` validates and encodes the initial document. Use `snapshot(world)` and `restore` to continue a rigid world after stepping. Use [`snapshotScenario` and `restoreScenario`](VEHICLE_SCENARIOS.md#running-and-replaying) for a complete checkpoint including vehicle and soil state.
+
+## Named deformable bodies
+
+Use `softBodies` for [deformable particle lattices](SOFT_BODIES.md). The [suspended load](../../examples/soft-suspension.yaml) uses a rope attached to a rigid body above a cloth net. The [planar sheet](../../examples/soft-sheet.json) uses a triangular grid with plastic springs and an inflated ring.
+
+Each entry has a unique `id`, a `mesh`, optional attachments and the material, mass, pin, self-contact and collider options of `addSoftBody`. Mesh coordinates are in world space. `particleRadius` on the entry overrides the generated radius. An attachment such as `{ particle: 8, body: payload }` creates a spherical joint at the free particle's position with the named rigid instance. Particle indices start at zero.
+
+| `mesh.type` | Fields | Dimensions |
+| --- | --- | --- |
+| `rope` | `start`, `end`, `particles` | 2 or 3 |
+| `cloth` | `origin`, increment vectors `du`, `dv` and counts `nu`, `nv` | 3 |
+| `grid` | `center`, `halfExtents`, `counts` | 2 or 3 |
+| `disk` | `center`, `radius`, `particles` | 2 |
+| `mesh` | `positions` and optional `edges`, `bendEdges`, `cells`, `surface`, `particleRadius` | 2 or 3 |
+
+```ts
+import {
+  createWasmSoftStepper, loadScenario, restoreScenario, snapshotScenario,
+  stepSoftBodies, tearSoftEdges,
+} from '@danielsimonjr/physjs';
+
+const scene = loadScenario(yamlText, 'yaml');
+stepSoftBodies(scene.world, [...scene.softBodies.values()], 1 / 120);
+tearSoftEdges(scene.softBodies.get('tether')!, [3]);
+const saved = snapshotScenario(scene);
+const resumed = restoreScenario(saved);
+const advance = createWasmSoftStepper();
+advance(resumed.world, [...resumed.softBodies.values()], 1 / 120);
+```
+
+A coupled step advances the whole world once. Submit the complete set in insertion order. The portable document represents the initial scene. For a trusted binary checkpoint, `snapshotScenario` retains the active particle, collider and joint handles, pending targets, live material and per-edge overrides, impulses, plastic rest lengths, removed springs and topology version. Restore recreates the original mesh, reapplies the removed edges to derive the exposed surface and remaining cells, and verifies the restored bindings. Removing a named particle or its collider invalidates that binding. A world-only snapshot omits the separate deformable history.

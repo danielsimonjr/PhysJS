@@ -1,4 +1,4 @@
-/** Exact restart of a named scenario and its coupled vehicle and soil state. */
+/** Exact restart of a named scenario and its coupled vehicles, soil and soft bodies. */
 import {
   createScenario,
   getScenarioChain,
@@ -6,6 +6,7 @@ import {
   type LoadedScenario,
   type Scenario,
 } from './scenario';
+import { packSoftBodies, unpackSoftBodies } from './soft-scenario';
 import { getVehicleState, setVehicleState, type VehicleState } from './vehicle';
 import type { TrackState } from './tracks';
 import type { Soil } from './soil';
@@ -27,6 +28,7 @@ interface Checkpoint {
   controllers: Map<string, State>;
   /** Omitted for documents without named chains, as in original v1 checkpoints. */
   chains?: LoadedScenario['chains'];
+  softBodies?: ReturnType<typeof packSoftBodies>;
 }
 
 function pack(c: LoadedController): State {
@@ -150,6 +152,9 @@ function checkBindings(scene: LoadedScenario, chains: LoadedScenario['chains'] |
  * The initial document and named body and chain bindings must remain intact. */
 export function snapshotScenario(scene: LoadedScenario): ArrayBuffer {
   checkBindings(scene, scene.chains);
+  const specs = scene.scenario.softBodies ?? [];
+  if (scene.softBodies.size !== specs.length || specs.some((s) => !scene.softBodies.has(s.id)))
+    throw new RangeError('checkpoint soft bindings changed');
   const controllers = new Map<string, State>();
   for (const [name, c] of scene.controllers) controllers.set(name, pack(c));
   return encodeEnvelope({
@@ -159,6 +164,7 @@ export function snapshotScenario(scene: LoadedScenario): ArrayBuffer {
     world: new Uint8Array(snapshot(scene.world)),
     controllers,
     ...(scene.chains.size && { chains: scene.chains }),
+    ...(scene.softBodies.size && { softBodies: packSoftBodies(scene.world, scene.softBodies) }),
   } satisfies Checkpoint);
 }
 
@@ -175,6 +181,7 @@ export function restoreScenario(data: ArrayBuffer | Uint8Array): LoadedScenario 
   const scene = createScenario(saved.scenario);
   restore(scene.world, saved.world);
   checkBindings(scene, saved.chains);
+  unpackSoftBodies(scene.world, scene.softBodies, saved.softBodies);
   if (saved.controllers.size !== scene.controllers.size)
     throw new RangeError('checkpoint controller count mismatch');
   for (const [name, c] of scene.controllers) {

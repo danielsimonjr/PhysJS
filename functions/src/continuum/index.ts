@@ -114,3 +114,8 @@ export function serializeContinuum(
     ? JSON.stringify(scenario, null, 2)
     : stringify(scenario, { aliasDuplicateObjects: false });
 }
+
+export * from './soft-mesh';
+export * from './soft-body';
+export * from './soft-cut';
+export * from './soft-step';

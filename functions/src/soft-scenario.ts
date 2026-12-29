@@ -1,0 +1,226 @@
+import type { BodyHandle, JointHandle, NumericInput, World } from '@danielsimonjr/physjs-core';
+import {
+  addSoftBody,
+  attachSoftParticle,
+  setSoftEdgeHertz,
+  setSoftMaterial,
+  setSoftVolumeFactor,
+  type SoftBody,
+  type SoftBodyOptions,
+} from './continuum/soft-body';
+import { softCloth, softDisk, softGrid, softRope, type SoftMesh } from './continuum/soft-mesh';
+import { tearSoftEdges } from './continuum/soft-cut';
+import { getBodyType } from './world/bodies';
+import { getJoint } from './joints/joints';
+import { fields } from './continuum/common';
+import { requireRecord } from './world/validate';
+
+export type ScenarioSoftMesh =
+  | {
+      readonly type: 'rope';
+      readonly start: NumericInput;
+      readonly end: NumericInput;
+      readonly particles: number;
+    }
+  | {
+      readonly type: 'grid';
+      readonly center: NumericInput;
+      readonly halfExtents: NumericInput;
+      readonly counts: NumericInput;
+    }
+  | {
+      readonly type: 'cloth';
+      readonly origin: NumericInput;
+      readonly du: NumericInput;
+      readonly dv: NumericInput;
+      readonly nu: number;
+      readonly nv: number;
+    }
+  | {
+      readonly type: 'disk';
+      readonly center: NumericInput;
+      readonly radius: number;
+      readonly particles: number;
+    }
+  | ({ readonly type: 'mesh' } & SoftMesh);
+
+export interface ScenarioSoftBody extends Omit<SoftBodyOptions, keyof SoftMesh> {
+  readonly id: string;
+  readonly mesh: ScenarioSoftMesh;
+  /** Override the generator's radius, or use zero for no particle contacts. */
+  readonly particleRadius?: number;
+  readonly attachments?: readonly { readonly particle: number; readonly body: string }[];
+}
+
+function generate(mesh: ScenarioSoftMesh): SoftMesh & { volumeFactor?: number } {
+  const input: unknown = mesh;
+  requireRecord('soft mesh', input);
+  const check = (...names: string[]) => fields('soft mesh', mesh, ['type', ...names]);
+  switch (mesh.type) {
+    case 'rope':
+      check('start', 'end', 'particles');
+      return softRope(mesh.start, mesh.end, mesh.particles);
+    case 'grid':
+      check('center', 'halfExtents', 'counts');
+      return softGrid(mesh.center, mesh.halfExtents, mesh.counts);
+    case 'cloth':
+      check('origin', 'du', 'dv', 'nu', 'nv');
+      return softCloth(mesh.origin, mesh.du, mesh.dv, mesh.nu, mesh.nv);
+    case 'disk':
+      check('center', 'radius', 'particles');
+      return softDisk(mesh.center, mesh.radius, mesh.particles);
+    case 'mesh': {
+      check('positions', 'edges', 'bendEdges', 'cells', 'surface', 'particleRadius');
+      const { type: _, ...geometry } = mesh;
+      return geometry;
+    }
+    default:
+      throw new RangeError('unknown soft mesh generator');
+  }
+}
+
+export function instantiateSoftBody(
+  world: World,
+  spec: ScenarioSoftBody,
+  bodies: ReadonlyMap<string, BodyHandle>
+) {
+  const { id: _, mesh, attachments = [], ...options } = spec;
+  if (!Array.isArray(attachments)) throw new TypeError('expected soft attachments');
+  // Keep generator defaults, but reject stray connectivity outside the mesh.
+  for (const name of ['positions', 'edges', 'cells', 'surface', 'bendEdges'])
+    if (Object.hasOwn(options, name)) throw new TypeError('put ' + name + ' inside the soft mesh');
+  const s = addSoftBody(world, { ...generate(mesh), ...options });
+  for (const attachment of attachments) {
+    requireRecord('soft attachment', attachment);
+    fields('soft attachment', attachment, ['particle', 'body']);
+    if (typeof attachment.body !== 'string' || typeof attachment.particle !== 'number')
+      throw new TypeError('expected attachment body and particle');
+    const body = bodies.get(attachment.body);
+    if (body === undefined) throw new RangeError('unknown attachment instance ' + attachment.body);
+    attachSoftParticle(s, attachment.particle, body);
+  }
+  return s;
+}
+
+/** Save only mutable history. Handles, connectivity and rest geometry are
+ * regenerated from the portable document. The world owns velocities and poses. */
+interface SoftHistory {
+  readonly particles: SoftBody['particles'];
+  readonly colliders: SoftBody['colliders'];
+  readonly material: SoftBody['material'];
+  readonly selfContacts: boolean;
+  readonly volumeFactor: number;
+  readonly version: number;
+  readonly attachments: Map<number, JointHandle>;
+  readonly edges: { rest: number; impulse: number; hertz?: number; active: boolean }[];
+}
+type SoftBindings = ReadonlyMap<string, SoftBody>;
+
+function verifyBindings(world: World, s: SoftBody) {
+  if (s.world !== world) throw new RangeError('soft body belongs to a different world');
+  for (const [i, node] of s.particles.entries()) {
+    const type = getBodyType(world, node);
+    if (type !== 'dynamic' && type !== 'kinematic-position')
+      throw new RangeError('invalid checkpoint particle type');
+    if (s.colliders.length && world.colliders.byHandle.get(s.colliders[i]!)?.body !== node)
+      throw new RangeError('invalid checkpoint soft collider');
+  }
+  for (const [i, h] of s.attachments) {
+    const joint = getJoint(world, h);
+    if (
+      !Number.isInteger(i) ||
+      !joint ||
+      joint.type !== 'spherical' ||
+      joint.bodyA !== s.particles[i] ||
+      s.particles.includes(joint.bodyB)
+    )
+      throw new RangeError('invalid checkpoint soft attachment');
+  }
+}
+
+export function packSoftBodies(world: World, bodies: SoftBindings): Map<string, SoftHistory> {
+  const states = new Map<string, SoftHistory>();
+  for (const [id, s] of bodies) {
+    verifyBindings(world, s);
+    states.set(id, {
+      particles: s.particles,
+      colliders: s.colliders,
+      material: s.material,
+      selfContacts: s.selfContacts,
+      volumeFactor: s.volumeFactor,
+      version: s.topologyVersion,
+      attachments: s.attachments,
+      edges: s.edges.map((e) => ({
+        rest: e.restLength,
+        impulse: e.impulse,
+        active: e.active,
+        ...(e.hertz !== null && { hertz: e.hertz }),
+      })),
+    });
+  }
+  return states;
+}
+
+export function unpackSoftBodies(
+  world: World,
+  bodies: SoftBindings,
+  states?: Map<string, SoftHistory>
+) {
+  if (states === undefined && !bodies.size) return;
+  if (!(states instanceof Map) || states.size !== bodies.size)
+    throw new RangeError('invalid soft body count');
+  for (const [id, s] of bodies) {
+    const data = states.get(id);
+    if (
+      !data ||
+      !Array.isArray(data.edges) ||
+      data.edges.length !== s.edges.length ||
+      !Number.isSafeInteger(data.version) ||
+      data.version < 0 ||
+      typeof data.selfContacts !== 'boolean' ||
+      !(data.attachments instanceof Map)
+    )
+      throw new RangeError('invalid soft checkpoint');
+    for (const name of ['particles', 'colliders'] as const) {
+      const expected = s[name],
+        actual = data[name];
+      if (
+        !Array.isArray(actual) ||
+        expected.length !== actual.length ||
+        expected.some((h, i) => h !== actual[i])
+      )
+        throw new RangeError('checkpoint soft binding mismatch');
+    }
+    const removed: number[] = [];
+    for (const [i, edge] of data.edges.entries()) {
+      if (
+        !Number.isFinite(edge.rest) ||
+        edge.rest <= 0 ||
+        !Number.isFinite(edge.impulse) ||
+        typeof edge.active !== 'boolean' ||
+        (!edge.active && edge.impulse !== 0)
+      )
+        throw new RangeError('invalid soft edge state');
+      if (edge.hertz !== undefined) setSoftEdgeHertz(s, i, edge.hertz);
+      s.edges[i]!.restLength = edge.rest;
+      s.edges[i]!.impulse = edge.impulse;
+      if (!edge.active) removed.push(i);
+    }
+    // Cuts are monotone. Rebuild cells, exposed faces and the reference volume
+    // from the union of tears while checking required bending link removals.
+    if (
+      data.version > 0 !== !!removed.length ||
+      data.version > removed.length ||
+      (removed.length && tearSoftEdges(s, removed).edges.length !== removed.length)
+    )
+      throw new RangeError('invalid soft body topology');
+    s.topologyVersion = data.version;
+    s.selfContacts = data.selfContacts;
+    requireRecord('soft material', data.material);
+    setSoftMaterial(s, data.material);
+    setSoftVolumeFactor(s, data.volumeFactor);
+    s.attachments.clear();
+    for (const [i, handle] of data.attachments) s.attachments.set(i, handle);
+    verifyBindings(world, s);
+  }
+}

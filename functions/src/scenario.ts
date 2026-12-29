@@ -12,6 +12,8 @@ import type {
   WorldOptions,
 } from '@danielsimonjr/physjs-core';
 import { parseDocument, stringify } from 'yaml';
+import { instantiateSoftBody, type ScenarioSoftBody } from './soft-scenario';
+import type { SoftBody } from './continuum/soft-body';
 import { addJoint } from './joints/joints';
 import { createSoil, type Soil, type SoilOptions } from './soil';
 import { createTrackedVehicle, type TrackedVehicle, type TrackedVehicleOptions } from './tracks';
@@ -24,6 +26,7 @@ import { createWorld } from './world/create-world';
 import { setAxisLocks, type AxisLocks } from './world/mobility';
 import { rejectUnknownKeys, requireRecord } from './world/validate';
 
+export type { ScenarioSoftBody, ScenarioSoftMesh } from './soft-scenario';
 export type ScenarioFormat = 'json' | 'yaml';
 
 /** One named, one-sided planar chain in the asset's local coordinates. */
@@ -88,6 +91,7 @@ export interface Scenario {
   readonly instances: readonly ScenarioInstance[];
   readonly joints?: readonly ScenarioJoint[];
   readonly controllers?: readonly ScenarioController[];
+  readonly softBodies?: readonly ScenarioSoftBody[];
 }
 
 export interface LoadedScenario {
@@ -97,10 +101,20 @@ export interface LoadedScenario {
   readonly chains: ReadonlyMap<string, ReadonlyMap<string, ChainHandle>>;
   readonly joints: ReadonlyMap<string, JointHandle>;
   readonly controllers: ReadonlyMap<string, LoadedController>;
+  /** Advance these together with stepSoftBodies on the same world. */
+  readonly softBodies: ReadonlyMap<string, SoftBody>;
   readonly scenario: Scenario;
 }
 
-const rootKeys = new Set(['version', 'world', 'assets', 'instances', 'joints', 'controllers']);
+const rootKeys = new Set([
+  'version',
+  'world',
+  'assets',
+  'instances',
+  'joints',
+  'controllers',
+  'softBodies',
+]);
 const wheeledKeys = new Set(['id', 'type', 'chassis', 'options']);
 const trackedKeys = new Set([...wheeledKeys, 'soil']);
 const assetKeys = new Set(['id', 'body', 'colliders', 'chains', 'axisLocks', 'solver']);
@@ -231,7 +245,10 @@ function build(scenario: Scenario): LoadedScenario {
       });
     }
   }
-  return { world, bodies, chains, joints, controllers, scenario };
+  const softBodies = new Map<string, SoftBody>();
+  for (const spec of rows('soft bodies', scenario.softBodies ?? []).values())
+    softBodies.set(spec.id, instantiateSoftBody(world, spec, bodies));
+  return { world, bodies, chains, joints, controllers, softBodies, scenario };
 }
 
 function parseYaml(text: string): unknown {

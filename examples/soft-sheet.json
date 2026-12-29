@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "world": { "dims": 2, "gravity": [0, -9.81] },
+  "assets": [],
+  "instances": [],
+  "softBodies": [
+    {
+      "id": "sheet",
+      "mesh": { "type": "grid", "center": [0, 1], "halfExtents": [1, 0.5], "counts": [5, 3] },
+      "pinned": [2, 14],
+      "mass": 2,
+      "material": { "edgeHertz": 20, "volumeHertz": 35, "plasticYield": 0.03, "plasticCreep": 2 }
+    },
+    {
+      "id": "ring",
+      "mesh": { "type": "disk", "center": [0, 2.5], "radius": 0.3, "particles": 10 },
+      "mass": 0.5
+    }
+  ]
+}

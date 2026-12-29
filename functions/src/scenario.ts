@@ -16,7 +16,15 @@ import { parseDocument, stringify } from 'yaml';
 import { instantiateSoftBody, type ScenarioSoftBody } from './soft-scenario';
 import type { SoftBody } from './continuum/soft-body';
 import { addJoint } from './joints/joints';
-import { createSoil, type Soil, type SoilOptions } from './soil';
+import {
+  createSoil,
+  validateSoilLoads,
+  type Soil,
+  type SoilOptions,
+  type SoilLoad,
+  type SoilFootprint,
+  type SoilColliderFootprint,
+} from './soil';
 import { createTrackedVehicle, type TrackedVehicle, type TrackedVehicleOptions } from './tracks';
 import { createVehicle, type Vehicle, type VehicleOptions } from './vehicle';
 import { setBodySolverOptions } from './world/body-solver';
@@ -96,6 +104,21 @@ export type LoadedController =
   | { readonly type: 'wheeled'; readonly vehicle: Vehicle }
   | { readonly type: 'tracked'; readonly vehicle: TrackedVehicle; readonly soil?: Soil };
 
+/** Select instance-local pads or a body's complete evolving collider set. */
+export type ScenarioSoilLoad = { readonly body: string } & (
+  | Omit<SoilFootprint, 'body'>
+  | (Omit<SoilColliderFootprint, 'body' | 'colliders'> & { readonly colliders: 'all' })
+);
+export interface ScenarioSoil {
+  readonly id: string;
+  readonly options: SoilOptions;
+  readonly loads: readonly ScenarioSoilLoad[];
+}
+export interface LoadedSoil {
+  readonly soil: Soil;
+  readonly loads: readonly SoilLoad[];
+}
+
 export interface Scenario {
   readonly version: 1;
   readonly world: Omit<WorldOptions, 'initialBodyCapacity'>;
@@ -104,6 +127,7 @@ export interface Scenario {
   readonly joints?: readonly ScenarioJoint[];
   readonly controllers?: readonly ScenarioController[];
   readonly softBodies?: readonly ScenarioSoftBody[];
+  readonly soils?: readonly ScenarioSoil[];
 }
 
 export interface LoadedScenario {
@@ -116,6 +140,7 @@ export interface LoadedScenario {
   readonly controllers: ReadonlyMap<string, LoadedController>;
   /** Advance these together with stepSoftBodies on the same world. */
   readonly softBodies: ReadonlyMap<string, SoftBody>;
+  readonly soils: ReadonlyMap<string, LoadedSoil>;
   readonly scenario: Scenario;
 }
 
@@ -127,6 +152,7 @@ const rootKeys = new Set([
   'joints',
   'controllers',
   'softBodies',
+  'soils',
 ]);
 const wheeledKeys = new Set(['id', 'type', 'chassis', 'options']);
 const trackedKeys = new Set([...wheeledKeys, 'soil']);
@@ -306,7 +332,20 @@ function build(scenario: Scenario): LoadedScenario {
   const softBodies = new Map<string, SoftBody>();
   for (const spec of rows('soft bodies', scenario.softBodies ?? []).values())
     softBodies.set(spec.id, instantiateSoftBody(world, spec, bodies));
-  return { world, bodies, chains, voxelGrids, joints, controllers, softBodies, scenario };
+  const soils = new Map<string, LoadedSoil>();
+  for (const spec of rows('soils', scenario.soils ?? []).values()) {
+    rejectUnknownKeys('soil', spec, new Set(['id', 'options', 'loads']));
+    if (!Array.isArray(spec.loads)) throw new TypeError('expected soil loads');
+    const loads: SoilLoad[] = spec.loads.map((load: ScenarioSoilLoad) => {
+      requireRecord('soil load', load);
+      if ('colliders' in load && load.colliders !== 'all')
+        throw new RangeError('scenario collider selection must be all');
+      return { ...structuredClone(load), body: resolve(bodies, load.body, 'soil body') };
+    });
+    validateSoilLoads(world, loads);
+    soils.set(spec.id, { soil: createSoil(spec.options), loads });
+  }
+  return { world, bodies, chains, voxelGrids, joints, controllers, softBodies, soils, scenario };
 }
 
 function parseYaml(text: string): unknown {

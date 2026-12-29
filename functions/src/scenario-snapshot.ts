@@ -10,7 +10,7 @@ import {
 import { packSoftBodies, unpackSoftBodies } from './soft-scenario';
 import { getVehicleState, setVehicleState, type VehicleState } from './vehicle';
 import type { TrackState } from './tracks';
-import type { Soil } from './soil';
+import { validateSoilLoads, type Soil } from './soil';
 import { getBodyType } from './world/bodies';
 import { decodeEnvelope, encodeEnvelope, restore, snapshot } from './world/snapshot';
 
@@ -31,6 +31,12 @@ interface Checkpoint {
   chains?: LoadedScenario['chains'];
   voxelGrids?: LoadedScenario['voxelGrids'];
   softBodies?: ReturnType<typeof packSoftBodies>;
+  soils?: Map<string, Grid>;
+}
+
+function packGrid(s: Soil): Grid {
+  const { time, rest, sinkage, rut, pressure, shear } = s;
+  return { time, rest, sinkage, rut, pressure, shear, active: [...s.active] };
 }
 
 function pack(c: LoadedController): State {
@@ -39,13 +45,12 @@ function pack(c: LoadedController): State {
   const { left, right, time } = c.vehicle;
   const s = c.soil;
   if (!s) return { type: c.type, left, right, time };
-  const { rest, sinkage, rut, pressure, shear } = s;
   return {
     type: c.type,
     left,
     right,
     time,
-    soil: { time: s.time, rest, sinkage, rut, pressure, shear, active: [...s.active] },
+    soil: packGrid(s),
   };
 }
 
@@ -185,6 +190,18 @@ function checkVoxelGrids(
 
 function checkBindings(scene: LoadedScenario, chains: LoadedScenario['chains'] | undefined) {
   checkChains(scene, chains);
+  if (scene.soils.size !== (scene.scenario.soils?.length ?? 0))
+    throw new RangeError('soil binding count mismatch');
+  for (const spec of scene.scenario.soils ?? []) {
+    const binding = scene.soils.get(spec.id);
+    if (
+      !binding ||
+      binding.loads.length !== spec.loads.length ||
+      binding.loads.some((load, i) => load.body !== scene.bodies.get(spec.loads[i]!.body))
+    )
+      throw new RangeError('soil binding mismatch');
+    validateSoilLoads(scene.world, binding.loads);
+  }
   for (const h of scene.bodies.values()) getBodyType(scene.world, h);
   for (const c of scene.controllers.values())
     if (getBodyType(scene.world, c.vehicle.chassis) !== 'dynamic')
@@ -207,6 +224,9 @@ export function snapshotScenario(scene: LoadedScenario): ArrayBuffer {
     scenario: scene.scenario,
     world: new Uint8Array(snapshot(scene.world)),
     controllers,
+    ...(scene.soils.size && {
+      soils: new Map([...scene.soils].map(([name, binding]) => [name, packGrid(binding.soil)])),
+    }),
     ...(scene.chains.size && { chains: scene.chains }),
     ...(scene.voxelGrids.size && { voxelGrids: scene.voxelGrids }),
     ...(scene.softBodies.size && { softBodies: packSoftBodies(scene.world, scene.softBodies) }),
@@ -228,6 +248,16 @@ export function restoreScenario(data: ArrayBuffer | Uint8Array): LoadedScenario 
   checkBindings(scene, saved.chains);
   checkVoxelGrids(scene, saved.voxelGrids);
   unpackSoftBodies(scene.world, scene.softBodies, saved.softBodies);
+  if (
+    (saved.soils !== undefined && !(saved.soils instanceof Map)) ||
+    (saved.soils?.size ?? 0) !== scene.soils.size
+  )
+    throw new RangeError('checkpoint soil count mismatch');
+  for (const [name, binding] of scene.soils) {
+    const grid = saved.soils?.get(name);
+    if (!grid) throw new RangeError('missing soil ' + name);
+    restoreGrid(binding.soil, grid);
+  }
   if (saved.controllers.size !== scene.controllers.size)
     throw new RangeError('checkpoint controller count mismatch');
   for (const [name, c] of scene.controllers) {

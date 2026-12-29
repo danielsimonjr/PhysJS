@@ -26,6 +26,7 @@ A document is a single JSON object or YAML mapping. The root accepts only the fo
 | `assets` | Array of objects with `id`, a `body` descriptor and optional `colliders`, `chains`, `voxelGrids`, `axisLocks` and `solver` |
 | `instances` | Array of objects with `id`, an `asset` ID and optional initial state overrides |
 | `joints` | Optional array of joint descriptors with an `id` and instance IDs in `bodyA` and `bodyB` |
+| `soils` | Optional [named soil beds](#named-soil-beds) with terrain options and loads attached to instances |
 | `softBodies` | Optional [named deformable bodies](#named-deformable-bodies) with meshes, material and particle attachments |
 | `controllers` | Optional [wheeled and tracked controllers](VEHICLE_SCENARIOS.md) with a chassis instance ID |
 
@@ -104,8 +105,21 @@ JSON and YAML preserve the initial definitions. A scenario checkpoint includes t
 
 - `loadScenario(text, format)` accepts `'json'` (default) or `'yaml'`. YAML aliases, parser warnings and multiple documents are rejected. Omit optional fields instead of supplying null. No file references, scripts or network requests are evaluated. Bound the input size when accepting external files.
 - `createScenario(data)` accepts a typed `Scenario`, copying typed vectors into ordinary arrays. Both entry points validate every asset, including unused ones, build a fresh world and resolve joint and controller references after body creation. If validation fails, no partial world is returned.
-- Both return the initial `scenario`, a live `world` and maps named `bodies`, `chains`, `joints` and `controllers` for lookup by ID. Handles belong to that world.
+- Both return the initial `scenario`, a live `world` and maps named `bodies`, `chains`, `voxelGrids`, `joints`, `soils`, `softBodies` and `controllers` for lookup by ID. Handles belong to that world.
 - `serializeScenario(scenario, format)` validates and encodes the initial document. Use `snapshot(world)` and `restore` to continue a rigid world after stepping. Use [`snapshotScenario` and `restoreScenario`](VEHICLE_SCENARIOS.md#running-and-replaying) for a complete checkpoint including vehicle and soil state.
+
+## Named soil beds
+
+Each entry in `soils` has an `id`, [grid and material options](SOIL.md) in `options` and an array of `loads`. Use an instance ID in `body`. Select its full collider set with `colliders: all` or describe a body-local rectangular pad with `center`, `width` and `length`. Use one batch per bed per step. The [roller](../../examples/soil-roller.yaml) demonstrates sampled contact and erosion.
+
+```ts
+for (const { soil, loads } of scene.soils.values()) {
+  applySoil(scene.world, soil, loads, dt);
+}
+step(scene.world, dt);
+```
+
+Use `snapshotScenario` and `restoreScenario` to recover bed elevations, permanent ruts, pressure, shear, active cells and clocks. `serializeScenario` preserves initial conditions. A tracked controller's private bed remains independent of the named beds.
 
 ## Named deformable bodies
 

@@ -1,0 +1,113 @@
+import { BODY_TYPES, type World } from '@danielsimonjr/physjs-core';
+import { INTEGRATORS } from './dynamics/integrators';
+import { loadSample, SAMPLE_LAYOUT } from './dynamics/sample';
+import { step, stepWithPhases } from './world/step';
+import { kernelBytes } from './wasm-bytes';
+
+// Keep the public types usable in ES2022 projects without the DOM library.
+interface Kernel {
+  memory: { buffer: ArrayBuffer };
+  start(): number;
+  velocity(n: number, dt: number, gx: number, gy: number, gz: number): void;
+  position(n: number, dt: number): void;
+}
+
+declare const WebAssembly: {
+  Module: new (bytes: Uint8Array) => object;
+  Instance: new (module: object) => { exports: Kernel };
+};
+
+const BATCH = 256;
+const VELOCITY_WIDTH = 13;
+const POSITION_WIDTH = 6;
+
+/**
+ * Compiles the embedded AssemblyScript integrator once. Reuse the returned
+ * function like step(world, dt). Use step directly if the runtime blocks WASM.
+ */
+export function createWasmStepper(): typeof step {
+  const kernel = new WebAssembly.Instance(new WebAssembly.Module(kernelBytes)).exports;
+  const data = new Float64Array(kernel.memory.buffer, kernel.start(), BATCH * VELOCITY_WIDTH);
+  const slots = new Uint32Array(BATCH);
+  const sample = new Float64Array(SAMPLE_LAYOUT.length);
+  const euler = INTEGRATORS['semi-implicit-euler'];
+
+  function velocity(world: World, dt: number): void {
+    const { bodies, gravity } = world;
+    const fields = bodies.fields;
+    const { linearVelocity: v, angularVelocity: w, torque, force } = fields;
+    let count = 0;
+    function flush(): void {
+      kernel.velocity(count, dt, gravity[0]!, gravity[1]!, gravity[2]!);
+      for (let i = 0; i < count; i++) {
+        const offset = i * VELOCITY_WIDTH;
+        const j = slots[i]!;
+        for (let k = 0; k < 3; k++) {
+          v[j + k] = data[offset + k]!;
+          w[j + k] = data[offset + 9 + k]!;
+        }
+      }
+      count = 0;
+    }
+    for (let slot = 0; slot < bodies.size; slot++) {
+      if (!bodies.alive[slot] || fields.asleep[slot]) continue;
+      const row = BODY_TYPES[bodies.typeIndex[slot]!]!;
+      if (!row.integrates) continue;
+      const j = 3 * slot;
+      // Retain the MathTS inertia transform for torque and reference semantics for kinematics.
+      if (!row.dynamic || torque[j] !== 0 || torque[j + 1] !== 0 || torque[j + 2] !== 0) {
+        loadSample(world, slot, row, dt, sample);
+        euler.velocity(bodies, slot, sample, dt);
+        continue;
+      }
+      const offset = count * VELOCITY_WIDTH;
+      slots[count++] = j;
+      for (let k = 0; k < 3; k++) {
+        data[offset + k] = v[j + k]!;
+        data[offset + 3 + k] = force[j + k]!;
+        data[offset + 9 + k] = w[j + k]!;
+      }
+      data[offset + 6] = fields.inverseMass[slot]!;
+      data[offset + 7] = fields.gravityScale[slot]!;
+      data[offset + 8] = fields.linearDamping[slot]!;
+      data[offset + 12] = fields.angularDamping[slot]!;
+      if (count === BATCH) flush();
+    }
+    if (count) flush();
+  }
+
+  function position({ bodies }: World, dt: number): void {
+    const { linearVelocity: v, angularVelocity: w, position: x, asleep } = bodies.fields;
+    let count = 0;
+    function flush(): void {
+      kernel.position(count, dt);
+      for (let i = 0; i < count; i++) {
+        const j = slots[i]!;
+        for (let k = 0; k < 3; k++) x[j + k] = data[i * POSITION_WIDTH + k]!;
+      }
+      count = 0;
+    }
+    for (let slot = 0; slot < bodies.size; slot++) {
+      if (!bodies.alive[slot] || asleep[slot] || !BODY_TYPES[bodies.typeIndex[slot]!]!.integrates)
+        continue;
+      const j = 3 * slot;
+      if (w[j] !== 0 || w[j + 1] !== 0 || w[j + 2] !== 0) {
+        euler.position(bodies, slot, dt);
+        continue;
+      }
+      const offset = count * POSITION_WIDTH;
+      slots[count++] = j;
+      for (let k = 0; k < 3; k++) {
+        data[offset + k] = x[j + k]!;
+        data[offset + 3 + k] = v[j + k]!;
+      }
+      if (count === BATCH) flush();
+    }
+    if (count) flush();
+  }
+
+  return (world, dt) => {
+    if (world.integrator !== 'semi-implicit-euler') return step(world, dt);
+    stepWithPhases(world, dt, velocity, position);
+  };
+}

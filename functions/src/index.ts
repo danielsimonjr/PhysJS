@@ -95,3 +95,7 @@ export { drainEvents } from './world/events';
 export { MAX_BODIES } from './world/handles';
 export { SNAPSHOT_FORMAT, checksum, restore, snapshot } from './world/snapshot';
 export { step } from './world/step';
+export * from './poses';
+export * from './scenario';
+export * from './tensor';
+export { createWasmStepper } from './wasm';

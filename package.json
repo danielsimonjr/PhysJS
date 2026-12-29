@@ -15,8 +15,10 @@
     "bun": ">=1.4.2"
   },
   "scripts": {
+    "build:wasm": "node assembly/build.mjs",
+    "check:wasm": "node assembly/build.mjs --check",
     "build": "turbo run build",
-    "test": "turbo run test && vitest run",
+    "test": "bun run check:wasm && turbo run test && vitest run",
     "typecheck": "turbo run typecheck",
     "lint": "oxlint --deny-warnings core/src functions/src tests",
     "format": "prettier --write .",
@@ -28,6 +30,7 @@
     "@changesets/cli": "^3.0.3",
     "@types/bun": "^1.4.2",
     "@types/node": "^26.4.0",
+    "assemblyscript": "0.28.21",
     "oxlint": "^1.86.0",
     "prettier": "^3.9.9",
     "tsdown": "^0.23.0",

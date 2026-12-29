@@ -1,0 +1,39 @@
+# PhysJS scenario format v1
+
+A scenario describes the initial conditions for a simulation. As in [Project Chrono](https://github.com/projectchrono/chrono), a scene can be assembled from reusable assets. This schema follows PhysJS descriptors and has no Chrono file importer.
+
+[Two falling spheres](../../examples/drop.yaml) uses the same ball at two heights. [Planar spring](../../examples/spring.json) attaches a mass to a fixed support. Both files run in the test suite.
+
+```ts
+import { getPosition, loadScenario, serializeScenario, step } from '@danielsimonjr/physjs';
+
+const source = await (await fetch('/examples/drop.yaml')).text();
+const { world, bodies, scenario } = loadScenario(source, 'yaml');
+const left = bodies.get('left')!;
+for (let i = 0; i < 120; i++) step(world, 1 / 120);
+console.log(getPosition(world, left));
+const initialJSON = serializeScenario(scenario);
+```
+
+## Document contract
+
+A document is a single JSON object or YAML mapping. The root accepts only the following fields.
+
+| Field | Meaning |
+| --- | --- |
+| `version` | Integer 1 |
+| `world` | Required `dims` (2 or 3), optional `gravity` and `integrator` per `createWorld` |
+| `assets` | Array of objects with `id`, a `body` descriptor and optional `colliders` array |
+| `instances` | Array of objects with `id`, an `asset` ID and optional initial state overrides |
+| `joints` | Optional array of joint descriptors with an `id` and instance IDs in `bodyA` and `bodyB` |
+
+IDs are case-sensitive strings with at least one non-whitespace character, unique within each array. Array order fixes insertion order. An instance may override `position`, `rotation`, `linearVelocity` and `angularVelocity`. These fields replace the corresponding values on the template. Each instance gets independent body and collider storage.
+
+Use SI units and finite numbers. In 3D, orientations are quaternions in `[w, x, y, z]` order. In 2D, use two-component positions and velocities and a one-component angle in radians. Joint anchors are world coordinates. A dynamic body requires a positive mass or at least one collider. Colliders supply density and shape, and their derived mass and inertia take precedence over explicit values. See the [shape](../../core/src/catalog/shapes.ts) and [joint](../../core/src/catalog/joints.ts) catalogs for dimensions and parameters.
+
+## Loading and saving
+
+- `loadScenario(text, format)` accepts `'json'` (default) or `'yaml'`. YAML aliases, parser warnings and multiple documents are rejected. Omit optional fields instead of supplying null. No file references, scripts or network requests are evaluated. Bound the input size when accepting external files.
+- `createScenario(data)` accepts a typed `Scenario`, copying typed vectors into ordinary arrays. Both entry points validate every asset, including unused ones, build a fresh world and resolve joints last. If validation fails, no partial world is returned.
+- Both return the initial `scenario`, a live `world` and `bodies` and `joints` maps for finding handles by ID. Handles belong to that world.
+- `serializeScenario(scenario, format)` validates and encodes the initial document. Use `snapshot(world)` and `restore` to continue a simulation after stepping.

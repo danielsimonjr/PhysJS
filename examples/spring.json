@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "world": { "dims": 2 },
+  "assets": [
+    { "id": "pin", "body": { "type": "static" } },
+    { "id": "bob", "body": { "type": "dynamic", "mass": 1 } }
+  ],
+  "instances": [
+    { "id": "support", "asset": "pin", "position": [0, 2] },
+    { "id": "weight", "asset": "bob" }
+  ],
+  "joints": [
+    {
+      "id": "link",
+      "type": "spring",
+      "bodyA": "support",
+      "bodyB": "weight",
+      "anchorA": [0, 2],
+      "anchorB": [0, 0],
+      "stiffness": 50,
+      "damping": 1
+    }
+  ]
+}

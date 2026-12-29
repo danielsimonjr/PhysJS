@@ -27,6 +27,7 @@ import {
   setCollisionGroups,
 } from './world/colliders';
 import { boxGeometry, boxRegistry } from './box-geometry';
+import type { BoxJointState } from './box-joint-image';
 import { BoxJoints } from './box-joints';
 import { requireSlot } from './world/handles';
 import {
@@ -42,6 +43,8 @@ import { step } from './world/step';
 export interface BoxReplayOptions {
   /** Native stored IDs for bodies present when recording started. */
   readonly bodies?: ReadonlyMap<bigint, BodyHandle>;
+  /** Dormant settings and IDs of pre-existing joints returned by decodeBoxSnapshot. */
+  readonly jointState?: ReadonlyMap<bigint, BoxJointState>;
   /** Native chain IDs already present in the planar world. */
   readonly chains?: ReadonlyMap<bigint, ChainHandle>;
   /** IDs for native shapes already in the initial world, including multi-collider surfaces. */
@@ -434,6 +437,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
   const world = structuredClone(initial);
   const bodies = new Map(options.bodies);
   const joints = new BoxJoints(world);
+  if (options.jointState) joints.restore(options.jointState, false);
   const chains = new Map(options.chains);
   if (new Set(chains.values()).size !== chains.size)
     throw new RangeError('duplicate chain binding');
@@ -535,6 +539,9 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
         if (op === 0x71) {
           removeChain(world, chain);
           chains.delete(id);
+          // An initial chain also has native bindings for its individual segments.
+          for (const [key, handles] of shapeParts)
+            if (!world.colliders.byHandle.has(handles[0]!)) shapeParts.delete(key);
         } else setChainMaterial(world, chain, material(r), op === 0x72 ? r.int() : undefined);
       } else {
         const id = r.id(),

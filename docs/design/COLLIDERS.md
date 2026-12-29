@@ -97,6 +97,8 @@ For an axis-aligned floor at y = 0, a ball started at y = 2 m with velocity −1
 
 ## Compound rigid bodies
 
+For concave geometry, [convex decomposition](DECOMPOSITION.md) builds a non-overlapping compound from a polygon with holes, indexed closed loops or a closed triangle mesh. See the [window and bracket example](../../examples/decomposition.ts).
+
 `addColliders(world, body, descriptors)` attaches a whole set and returns handles in input order. `removeColliders(world, handles)` checks all affected bodies before removing any part. A dynamic body uses the combined mass, centre of mass and principal moments of its contributing solids. Volumes add, including overlapping regions. Sensors have mass unless explicitly excluded. For a body with explicit inertia, set `contributesMass: false` on every fixture to keep those values. Removing the last mass-bearing solid restores infinite mass and inertia, the engine defaults.
 
 The solver stores the centre of mass at the body origin, with axes along principal moments. To author solids in another frame, `principalCompound` computes the translation and principal rotation with MathTS. The returned pose preserves the authored geometry if supplied to the new body. Repeated moments can admit multiple equivalent orientations. The planar version only recentres the parts.

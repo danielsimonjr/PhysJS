@@ -211,6 +211,7 @@ export {
   setDensity,
 } from './world/colliders';
 export * from './collision/terrain';
+export * from './collision/decomposition';
 export * from './world/chains';
 export * from './world/voxels';
 export * from './diagnostics';
@@ -251,6 +252,7 @@ export {
   isBodyContactRecyclingEnabled,
 } from './collision/recycle';
 export { inspectBoxRecording, replayBoxCommands, type BoxReplayOptions } from './box-recording';
+export type { BoxJointState } from './box-joint-image';
 export { decodeBoxSnapshot, replayBoxRecording } from './box-snapshot';
 export * from './ros2/messages';
 export * from './ros2/mcap';

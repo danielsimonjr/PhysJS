@@ -18,14 +18,19 @@ import type {
 import { bodyPose, pointToWorld } from './collision/pose';
 import { buildJointRecord, getJoint, removeJoint, replaceJoint } from './joints/joints';
 
+import { JointImageReader, type BoxJointState } from './box-joint-image';
+
 interface Reader {
-  id(): bigint;
-  skip(n: number): number;
   flag(): boolean;
   number(): number;
   vec(): number[];
   angular(): number[];
   rotation(): number[];
+}
+
+interface CommandReader extends Reader {
+  id(): bigint;
+  skip(n: number): number;
 }
 
 type Settings = Omit<JointDescriptor, 'bodyA' | 'bodyB' | 'anchorA'>;
@@ -492,7 +497,58 @@ export class BoxJoints {
       }
   }
 
-  create(op: number, r: Reader, bodies: ReadonlyMap<bigint, BodyHandle>) {
+  /** A fresh world needs the joint itself. A replay clone already has it and
+   * only needs independent edit state. Neither operation wakes sleeping bodies. */
+  restore(states: ReadonlyMap<bigint, BoxJointState>, initial: boolean) {
+    const bound = new Set<JointHandle>();
+    for (const [id, state] of states) {
+      const { handle, bodyA, bodyB, collideConnected, opcode } = state;
+      const op = this.ops.get(opcode);
+      if (
+        typeof id !== 'bigint' ||
+        id <= 0n ||
+        !op ||
+        bound.has(handle) ||
+        typeof collideConnected !== 'boolean'
+      )
+        throw new RangeError('invalid initial joint binding');
+      const [kind, firstEdit] = op;
+      const r = new JointImageReader(state, this.world.dims);
+      const a = frame(r),
+        b = frame(r);
+      const binding = {
+        handle,
+        bodyA,
+        bodyB,
+        collideConnected,
+        firstEdit,
+        a,
+        b,
+        ...controls(kind, r, this.world.dims === 2),
+      };
+      r.finish();
+      const joint = record(this.world, binding);
+      if (initial) {
+        if (handle !== this.world.joints.next) throw new RangeError('invalid initial joint index');
+        this.world.joints.next++;
+        this.world.joints.byHandle.set(handle, joint);
+      } else {
+        const existing = getJoint(this.world, handle);
+        if (
+          !existing ||
+          existing.bodyA !== bodyA ||
+          existing.bodyB !== bodyB ||
+          existing.type !== joint.type
+        )
+          throw new RangeError('mismatched initial joint binding');
+      }
+      bound.add(handle);
+      this.handles.set(id, handle);
+      this.definitions.set(id, binding);
+    }
+  }
+
+  create(op: number, r: CommandReader, bodies: ReadonlyMap<bigint, BodyHandle>) {
     const [kind, firstEdit] = this.ops.get(op)!;
     r.skip(8); // user data
     const bodyA = bodies.get(r.id()),
@@ -514,7 +570,7 @@ export class BoxJoints {
     this.definitions.set(id, joint);
   }
 
-  command(op: number, r: Reader) {
+  command(op: number, r: CommandReader) {
     const planar = this.world.dims === 2;
     const id = r.id();
     const j = this.definitions.get(id);

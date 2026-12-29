@@ -82,8 +82,8 @@ These layouts were measured on 64-bit, little-endian, single-precision builds wi
 
 - The imported world starts at time and step zero. `config.stepIndex` gives the native step counter as a bigint. Gravity, sleep and warm start switches, restitution and hit thresholds, contact recycling and continuous motion settings carry over. Bullet bodies use PhysJS sweeps when continuous motion is enabled. `config` also reports native speed caps, contact tuning, restitution iterations and propagation in 2D and speculative contacts in 3D. These last settings are informational.
 - Static, velocity-controlled kinematic and awake or sleeping dynamic bodies retain their poses, velocities, damping and gravity scale. Dynamic bodies also retain mass, principal moments, axis locks, bullet flags, pending force and torque, sleep policy and timer. The native sleep threshold supplies both PhysJS speed thresholds. A fully locked native body with zero rotational inertia keeps its locks and uses geometric moments for a later unlock.
-- Initial geometry supports the shapes below except owned chains. This includes shape filters, sensors, material coefficients and per-face mesh and height field materials. Geometry and broadphase structures are rebuilt. Native collision caches, accumulated constraint impulses, island topology, prior overlap events and host callbacks are discarded. An existing contact can generate a fresh start event on the first PhysJS step.
-- Live joints, owned chains, disabled bodies, sleeping kinematic bodies and locks on non-dynamic bodies are rejected. Start recording before creating joints or chains. Dynamic bodies require positive mass and principal inertia about their origin. Small centroid residuals up to 1 μm on a single centred solid are treated as zero. The reconstructed compound must also pass PhysJS mass and alignment checks. Later density or geometry edits recompute mass using PhysJS rules.
+- Initial geometry supports the shapes below, including owned Box2D chains. This includes shape filters, sensors, material coefficients and per-face mesh and height field materials. Geometry and broadphase structures are rebuilt. Native collision caches, warm-start impulses, island topology, prior overlap events and host callbacks are discarded. An existing contact can generate a fresh start event on the first PhysJS step.
+- Disabled bodies, sleeping kinematic bodies and locks on non-dynamic bodies are rejected. Dynamic bodies require positive mass and principal inertia about their origin. Small centroid residuals up to 1 μm on a single centred solid are treated as zero. The reconstructed compound must also pass PhysJS mass and alignment checks. Later density or geometry edits recompute mass using PhysJS rules.
 
 The [2D](../../functions/tests/fixtures/populated.b2rec) and [3D](../../functions/tests/fixtures/populated.b3rec) recordings start after a 10 ms native step in the second world slot. They include six live bodies, recycled IDs, deleted slots, a sleeping body, a moving sensor, a locked bullet and a ball touching a static capsule. The tracked ball is in free flight. Its radius is 0.5 m, density 2, gravity scale 0.5 and initial spin 0.75 rad/s around Z in 2D or X in 3D. Gravity is −3 m/s² along Y. Before recording, the generator applies force (2.5, −0.5) N and torque 0.25 N m along the spin axis. It then runs five 20 ms frames with two substeps each. Frames 2–5 respectively raise friction, apply a +X impulse of 1 N s, remove the sensor shape and destroy the bullet body.
 
@@ -97,6 +97,48 @@ The [2D](../../functions/tests/fixtures/populated.b2rec) and [3D](../../function
 | Angular velocity | 1.65 × 10⁻⁸ rad/s | 6.07 × 10⁻⁸ rad/s |
 
 These measurements cover the free-flight ball. They do not measure the effect of rebuilding contacts on stacks or bouncing bodies.
+
+### Existing joints and chains
+
+Use `decodeBoxSnapshot` to inspect joints and chains before any commands run. `initial.joints` and `initial.chains` resolve native IDs against that world. Keep the whole result if you intend to replay it. Its `jointState` map also holds the settings of disabled controls. Treat those arrays as read-only. The data supports `structuredClone`, and each replay uses a fresh copy of the controls.
+
+```ts
+import { readFileSync } from 'node:fs';
+import { decodeBoxSnapshot, getJoint, replayBoxCommands, seekFrame } from '@danielsimonjr/physjs';
+
+const bytes = readFileSync('functions/tests/fixtures/embedded.b2rec');
+const initial = decodeBoxSnapshot(bytes);
+const slider = initial.joints.get(30064771073n)!;
+const { world, history } = replayBoxCommands(bytes, initial.world, initial);
+for (const frame of [0, 1, 4]) {
+  seekFrame(world, history, frame);
+  console.log(frame, getJoint(world, slider)?.motor);
+}
+```
+
+The motor is off at frame zero. Its original target of 0.75 m/s and force cap of 50 N return at frame 1. Frame 4 shows the reverse target of −0.6 m/s with a cap of 35 N. For direct playback `replayBoxRecording(bytes)` supplies all bindings automatically.
+
+The importer pairs each 72-byte joint row with a simulation record of 252 bytes in 2D or 444 bytes in 3D. Awake joints are located by constraint graph color and local index. Other joints use the corresponding solver set. The importer checks each ID, type, owner and body link before installing the joint. It restores both local frames, collision policy, switches and control settings, including the Box2D pogo's persistent spring velocity and impulse. It leaves sleeping bodies asleep. Native warm-start rows, reaction reporting, per-joint solver tuning and event thresholds are discarded.
+
+Box2D stores ordered segment IDs in each chain. Segment slots may have been recycled out of order. The importer recovers shared vertices and endpoint ghosts, checks adjacent segments and records the handle for every original segment in `shapeParts`. The image has no loop flag. Matching start and end points with consistent wraparound neighbours identify a loop. Broken ownership, inconsistent ghosts and self-intersections are rejected. Removing a chain retires its segment bindings.
+
+The [planar](../../functions/tests/fixtures/embedded.b2rec) and [spatial](../../functions/tests/fixtures/embedded.b3rec) recordings begin after two native 1/60 s frames with two substeps each, in zero gravity. Each has all nine joint families, a recycled filter ID and a free joint slot. A rail and hinge are moving at capture. The distance joint connects a sleeping ball at X = 22 m to a fixed anchor at X = 20 m. Frame 2 wakes it and enables the spring with its previously inactive motor set to −0.5 m/s. Frame 4 changes the target to +0.25 m/s. Frame 7 removes the joint. The remaining commands include actuator changes, local frame edits, a filter removal and destruction of a body with a weld.
+
+[Measured samples](../../functions/tests/fixtures/embedded.json) give the initial frame and 13 further frames. Columns are slider position and speed, hinge angle and speed, tethered body X and X speed, vector motor body X speed and wheel Z angular speed. The [replay tests](../../functions/tests/box-embedded.test.ts) check both steppers. Maximum absolute differences from native samples are rounded up below.
+
+| Quantity | Box2D | Box3D |
+| --- | ---: | ---: |
+| Slider position | 1.538 mm | 1.680 mm |
+| Hinge angle | 0.005381 rad | 0.007484 rad |
+| Tethered body X | 9.16 μm | 9.16 μm |
+| Tethered and motor body X speeds | < 10⁻⁷ m/s | < 10⁻⁷ m/s |
+| Wheel Z angular speed | < 10⁻⁷ rad/s | 0.002414 rad/s |
+| Slider speed on stop entry | 0.670 m/s | 0.450 m/s |
+| Hinge speed on stop entry | 0.715 rad/s | 0.647 rad/s |
+
+Both stops engage at frame 1. The native relaxation pass removes approach speed on that frame. PhysJS settles on the next frame. Excluding frame 1, slider and hinge speed errors stayed below 0.019 m/s and 0.05 rad/s in both runs.
+
+The planar scene also contains an open chain and a triangle loop. In Box2D and PhysJS, downward rays from Y = −2 m at X = 1.5, −1.5 and 9 m hit Y = −3.5, −3.5 and −5 m. Initial friction was 0.25, 0.5 and 0.25. After frame 2 it was 0.25, 0.875 and 0.5. Removing the loop at frame 5 left the final ray with no hit.
 
 ### Supplying a world and replaying commands
 
@@ -153,7 +195,7 @@ The reader also applies recorded warm starting, sleeping and restitution thresho
 
 ### Joint recordings
 
-The decoder handles all nine joint creation commands in each of these two recording versions. It also reads type-specific setters, changes to either local frame, collision between the attached bodies, explicit wake requests and removal. The returned `joints` map resolves stored IDs for surviving joints. A body removal drops its attached joints from the map. Begin recording before creating the joints. Automatic import rejects images with live joints.
+The decoder handles all nine joint creation commands in each of these two recording versions. It also reads type-specific setters, changes to either local frame, collision between the attached bodies, explicit wake requests and removal. The returned `joints` map resolves stored IDs for surviving joints. A body removal drops its attached joints from the map. Automatic import reads the same nine families from the initial snapshot.
 
 | Native joints | PhysJS representation and settings |
 | --- | --- |

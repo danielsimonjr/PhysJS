@@ -3,10 +3,15 @@
  * caches are never installed in PhysJS. All offsets are relative to the image or struct. */
 import type {
   BodyHandle,
+  ChainHandle,
+  JointHandle,
   ColliderDescriptor,
   ColliderHandle,
   World,
 } from '@danielsimonjr/physjs-core';
+import { jointImage, type BoxJointState } from './box-joint-image';
+import { BoxJoints } from './box-joints';
+import { addChain, getChainSegments } from './world/chains';
 import { boxGeometry, boxRegistry } from './box-geometry';
 import {
   boxGroups,
@@ -19,7 +24,7 @@ import {
 import { setBodyContactRecycling } from './collision/recycle';
 import { addBody, refreshDerived, writeMassProperties } from './world/bodies';
 import { setBodySolverOptions } from './world/body-solver';
-import { addColliders } from './world/colliders';
+import { addColliders, setCollisionGroups, setColliderEventThresholds } from './world/colliders';
 import { createWorld } from './world/create-world';
 import { requireSlot } from './world/handles';
 import { setAxisLocks } from './world/mobility';
@@ -189,10 +194,13 @@ function solverSets(r: Image, pool: Pool, bodies: Pool) {
     const states = r.array(stateSize, index === 2 ? sims.count : 0);
     if (!live && sims.count) throw new RangeError('inactive solver set has bodies');
     if (index === 1 && sims.count) throw new RangeError('disabled body');
-    r.array(r.planar ? 252 : 444, 0); // Joint simulations.
+    const joints = r.array(
+      r.planar ? 252 : 444,
+      live && index !== 1 && index !== 2 ? undefined : 0
+    );
     r.array(r.planar ? 200 : 4); // Contact simulations or contact indices.
     r.array(4); // Island indices.
-    return { sims, states };
+    return { sims, states, joints };
   });
   if (total !== bodies.live) throw new RangeError('invalid solver body count');
   return sets;
@@ -288,6 +296,19 @@ function bodyState(r: Image, sets: ReturnType<typeof solverSets>, index: number,
   };
 }
 
+interface ChainSegment {
+  id: bigint;
+  owner: number;
+  chain: number;
+  a: number[];
+  b: number[];
+  before: number[];
+  after: number[];
+  material: ReturnType<typeof boxMaterial>;
+  collisionGroups: ReturnType<typeof boxGroups>;
+  hitSpeedThreshold?: number;
+}
+
 interface SnapshotShape {
   id: bigint;
   owner: number;
@@ -306,6 +327,7 @@ function readShapes(
   const l = r.layout;
   const shapes = new Map<number, SnapshotShape>();
   const sensors = new Map<number, number>();
+  const segments = new Map<number, ChainSegment>();
   const count = r.count(l.shapeSize, pool.size);
   for (let i = 0; i < count; i++) {
     const base = r.skip(l.shapeSize);
@@ -340,11 +362,32 @@ function readShapes(
     ];
     if (op === undefined || kind !== r.i32(base + l.shapeType))
       throw new RangeError('invalid shape geometry kind');
-    if (r.planar && kind === 4 && r.i32(base + 160) !== -1) throw new RangeError('initial chain');
-    const geometry = boxGeometry(r.planar ? r.atOffset(base + 128) : r, op, registry, materials);
+    const id = storedId(worldIndex, i, generation);
+    const owner = r.i32(base + 4);
+    const chain = r.planar && kind === 4 ? r.i32(base + 160) : -1;
+    if (chain !== -1) {
+      if (sensor !== -1) throw new RangeError('chain segment marked as a sensor');
+      const segment = r.atOffset(base + 128);
+      segments.set(i, {
+        id,
+        owner,
+        chain,
+        before: segment.vec(),
+        a: segment.vec(),
+        b: segment.vec(),
+        after: segment.vec(),
+        material,
+        collisionGroups,
+        ...(hits && { hitSpeedThreshold }),
+      });
+    }
+    const geometry =
+      chain !== -1
+        ? []
+        : boxGeometry(r.planar ? r.atOffset(base + 128) : r, op, registry, materials);
     shapes.set(i, {
-      id: storedId(worldIndex, i, generation),
-      owner: r.i32(base + 4),
+      id,
+      owner,
       previous: r.i32(base + 8),
       next: r.i32(base + 12),
       parts: geometry.map((part) => ({
@@ -359,7 +402,7 @@ function readShapes(
       })),
     });
   }
-  return { shapes, sensors };
+  return { shapes, sensors, segments };
 }
 
 // Check even the arrays that PhysJS regenerates. A corrupt count must never move the
@@ -382,14 +425,8 @@ function tail(
       if (live && r.i32(base + 68) & 0x400000) r.array(20); // Triangle cache.
     }
   }
-  r.array(72, joints.size);
-  if (chains) {
-    r.count(18, chains.size);
-    for (let i = 0; i < chains.size; i++) {
-      chains.check(i, r.int());
-      r.skip(14);
-    }
-  }
+  const jointRows = r.array(72, joints.size);
+  const chainRows = chains ? readChains(r, chains) : [];
   const sensorCount = r.count(16, sensors.size);
   for (let i = 0; i < sensorCount; i++) {
     if (sensors.get(i) !== r.int()) throw new RangeError('invalid sensor shape');
@@ -401,7 +438,7 @@ function tail(
     islands.check(i, r.i32(base + 8));
     r.array(4);
     r.array(12);
-    r.array(12, 0);
+    r.array(12); // Joint island links.
   }
   for (let t = 0; t < 3; t++) {
     const start = r.skip(28);
@@ -422,18 +459,20 @@ function tail(
   if (count < 0 || capacity < count || capacity & (capacity - 1))
     throw new RangeError('invalid pair set');
   r.skip(capacity * (r.planar ? 8 : 16));
+  const colors: ReturnType<Image['array']>[] = [];
   for (let color = 0; color < 24; color++) {
     if (color !== 23) r.array(8);
     if (r.planar) {
       r.array(200);
-      r.array(252, 0);
+      colors.push(r.array(252));
     } else {
-      r.array(444, 0);
+      colors.push(r.array(444));
       r.array(4);
       r.array(12);
     }
   }
   if (r.at !== r.view.byteLength) throw new RangeError('unexpected trailing bytes');
+  return { jointRows, colors, chainRows, liveJoints: joints.live };
 }
 
 function attachBody(
@@ -475,7 +514,7 @@ function attachBody(
   const handles = addColliders(world, handle, descriptors);
   let start = 0;
   for (const item of ordered) {
-    parts.set(item.id, handles.slice(start, start + item.parts.length));
+    if (item.parts.length) parts.set(item.id, handles.slice(start, start + item.parts.length));
     start += item.parts.length;
   }
   if (!body.recycle) setBodyContactRecycling(world, handle, false);
@@ -502,8 +541,191 @@ function attachBody(
     setAxisLocks(world, handle, { translation: body.translation, rotation: body.angular });
   fields.force.set(body.force, slot * 3);
   fields.torque.set(body.torque, slot * 3 + (world.dims === 2 ? 2 : 0));
-  fields.sleepTimer[slot] = body.sleepTimer;
-  fields.asleep[slot] = Number(body.asleep);
+}
+
+// Cross-check both directions of the intrusive per-body lists. A corrupt
+// handle must not silently transfer a valid joint or chain to another body.
+function checkLinks(
+  r: Image,
+  bodies: Map<number, BodyHandle>,
+  start: number,
+  data: ReturnType<typeof tail>
+) {
+  const chains = new Map(data.chainRows.map((row) => [row.index, row]));
+  const { jointRows } = data;
+  let seen = 0;
+  for (const i of bodies.keys()) {
+    const body = start + i * r.layout.bodySize;
+    for (let chain = r.i32(body + 32); chain !== -1;) {
+      const row = chains.get(chain);
+      if (!row || row.owner !== i) throw new RangeError('invalid body chain list');
+      chains.delete(chain);
+      chain = row.next;
+    }
+    let key = r.i32(body + 36),
+      prior = -1,
+      count = 0;
+    while (key !== -1) {
+      const joint = key >>> 1,
+        base = jointRows.start + joint * 72;
+      const edge = base + 20 + 12 * (key & 1);
+      if (
+        joint >= jointRows.count ||
+        r.i32(base + 44) !== joint ||
+        r.i32(edge) !== i ||
+        r.i32(edge + 4) !== prior
+      )
+        throw new RangeError('invalid body joint list');
+      prior = key;
+      key = r.i32(edge + 8);
+      count++;
+    }
+    if (count !== r.i32(body + 40)) throw new RangeError('invalid attached joint count');
+    seen += count;
+  }
+  if (chains.size || seen !== 2 * data.liveJoints) throw new RangeError('unclaimed chain or joint');
+}
+
+/** Rejoin the sparse joint table with the appropriate simulation array. Sleeping
+ * and static joints live in solver sets, awake joints in graph colors. */
+function restoreJoints(
+  r: Image,
+  world: World,
+  worldIndex: number,
+  bodies: Map<number, BodyHandle>,
+  pool: Pool,
+  sets: ReturnType<typeof solverSets>,
+  data: ReturnType<typeof tail>
+) {
+  const { jointRows, colors } = data;
+  const total =
+    sets.reduce((n, s) => n + s.joints.count, 0) + colors.reduce((n, c) => n + c.count, 0);
+  if (total !== pool.live) throw new RangeError('inconsistent initial joint count');
+  const jointState = new Map<bigint, BoxJointState>();
+  for (let i = 0; i < jointRows.count; i++) {
+    const row = jointRows.start + 72 * i;
+    if (!pool.check(i, r.i32(row + 44))) continue;
+    const set = r.i32(row + 8),
+      color = r.i32(row + 12),
+      local = r.i32(row + 16);
+    const sims = set === 2 ? colors[color] : color === -1 ? sets[set]?.joints : undefined;
+    if (!sims || local < 0 || local >= sims.count)
+      throw new RangeError('invalid joint solver index');
+    const sim = sims.start + local * (r.planar ? 252 : 444);
+    const a = r.i32(row + 20),
+      b = r.i32(row + 32);
+    const bodyA = bodies.get(a),
+      bodyB = bodies.get(b);
+    if (
+      bodyA === undefined ||
+      bodyB === undefined ||
+      a === b ||
+      r.i32(sim) !== i ||
+      r.i32(sim + 4) !== a ||
+      r.i32(sim + 8) !== b ||
+      r.i32(sim + 12) !== r.i32(row + 60)
+    )
+      throw new RangeError('inconsistent joint or body IDs');
+    const id = storedId(worldIndex, i, r.u16(row + 64));
+    jointState.set(id, {
+      handle: (world.joints.next + jointState.size) as JointHandle,
+      bodyA,
+      bodyB,
+      collideConnected: r.atOffset(row + 66).flag(),
+      ...jointImage(r.view, sim, r.dims),
+    });
+  }
+  const bindings = new BoxJoints(world);
+  bindings.restore(jointState, true);
+  return { joints: bindings.handles, jointState };
+}
+
+interface ChainRow {
+  index: number;
+  owner: number;
+  next: number;
+  generation: number;
+  segments: number[];
+}
+function readChains(r: Image, pool: Pool) {
+  const rows: ChainRow[] = [];
+  r.count(18, pool.size);
+  for (let i = 0; i < pool.size; i++) {
+    const row = r.skip(18);
+    if (!pool.check(i, r.i32(row))) continue;
+    const count = r.i32(row + 12);
+    if (count < 1 || count > (r.view.byteLength - r.at) / 4)
+      throw new RangeError('invalid chain segment count');
+    const segments = Array.from({ length: count }, () => r.int());
+    rows.push({
+      index: i,
+      owner: r.i32(row + 4),
+      next: r.i32(row + 8),
+      generation: r.u16(row + 16),
+      segments,
+    });
+  }
+  return rows;
+}
+
+/** A native chain stores a list of shape indices. Endpoints and ghost neighbours
+ * are recoverable from those segment shapes even though no loop bit is stored. */
+function restoreChains(
+  world: World,
+  worldIndex: number,
+  bodies: Map<number, BodyHandle>,
+  rows: ChainRow[],
+  segments: Map<number, ChainSegment>,
+  shapeParts: Map<bigint, ColliderHandle[]>
+) {
+  const bindings = new Map<bigint, ChainHandle>();
+  const same = (a: number[], b: number[]) => a[0] === b[0] && a[1] === b[1];
+  for (const row of rows) {
+    const owner = bodies.get(row.owner);
+    if (owner === undefined) throw new RangeError('invalid chain body');
+    const list = row.segments.map((index) => {
+      const segment = segments.get(index);
+      if (!segment || segment.chain !== row.index || segment.owner !== row.owner)
+        throw new RangeError('invalid chain segment ownership');
+      segments.delete(index);
+      return segment;
+    });
+    const first = list[0]!,
+      last = list[list.length - 1]!;
+    const closed = same(first.a, last.b);
+    const vertices = list.map((s) => s.a);
+    if (!closed) vertices.push(last.b);
+    for (const [i, s] of list.entries()) {
+      const prev = list[i - 1] ?? (closed ? last : undefined);
+      const next = list[i + 1] ?? (closed ? first : undefined);
+      if (
+        (prev && (!same(prev.b, s.a) || !same(prev.a, s.before))) ||
+        (next && !same(next.b, s.after))
+      )
+        throw new RangeError('inconsistent chain vertices or ghosts');
+    }
+    const chain = addChain(world, owner, vertices, {
+      closed,
+      ...(!closed && { ghostBefore: first.before, ghostAfter: last.after }),
+      materials: list.map((s) => s.material),
+      collisionGroups: first.collisionGroups,
+    });
+    const handles = getChainSegments(world, chain);
+    for (const [i, s] of list.entries()) {
+      const handle = handles[i]!;
+      if (
+        s.collisionGroups.membership !== first.collisionGroups.membership ||
+        s.collisionGroups.filter !== first.collisionGroups.filter
+      )
+        setCollisionGroups(world, handle, s.collisionGroups);
+      if (s.hitSpeedThreshold !== undefined)
+        setColliderEventThresholds(world, handle, { hitSpeedThreshold: s.hitSpeedThreshold });
+      shapeParts.set(s.id, [handle]);
+    }
+    bindings.set(storedId(worldIndex, row.index, row.generation), chain);
+  }
+  if (segments.size) throw new RangeError('unclaimed chain segments');
+  return bindings;
 }
 
 function restore(r: Image, worldIndex: number, registry: Registry) {
@@ -515,11 +737,9 @@ function restore(r: Image, worldIndex: number, registry: Registry) {
     jointPool = r.pool(),
     islandPool = r.pool(),
     setPool = r.pool();
-  if (jointPool.live || chainPool?.live)
-    throw new RangeError('initial joints and chains are unsupported');
   const sets = solverSets(r, setPool, bodyPool);
   const rows = r.array(r.layout.bodySize, bodyPool.size);
-  const { shapes, sensors } = readShapes(
+  const { shapes, sensors, segments } = readShapes(
     r,
     shapePool,
     worldIndex,
@@ -527,7 +747,7 @@ function restore(r: Image, worldIndex: number, registry: Registry) {
     config.hitSpeedThreshold
   );
   if (r.planar) r.array(16, shapePool.size); // Fat shape AABBs.
-  tail(r, contactPool, jointPool, chainPool, islandPool, sensors);
+  const data = tail(r, contactPool, jointPool, chainPool, islandPool, sensors);
 
   const { gravity, sleeping, warmStart, restitutionThreshold, contactRecycleDistance } = config;
   const world = createWorld({
@@ -542,6 +762,8 @@ function restore(r: Image, worldIndex: number, registry: Registry) {
     },
   });
   const bodies = new Map<bigint, BodyHandle>();
+  const bodySlots = new Map<number, BodyHandle>();
+  const sleepStates: { slot: number; timer: number; asleep: boolean }[] = [];
   const shapeParts = new Map<bigint, ColliderHandle[]>();
   for (let i = 0; i < rows.count; i++) {
     const base = rows.start + i * r.layout.bodySize;
@@ -549,13 +771,31 @@ function restore(r: Image, worldIndex: number, registry: Registry) {
     if (!bodyPool.check(i, r.i32(idAt))) continue;
     const body = bodyState(r, sets, i, base);
     const handle = addBody(world, body.descriptor);
+    bodySlots.set(i, handle);
+    if (body.descriptor.type === 'dynamic')
+      sleepStates.push({
+        slot: requireSlot(world.bodies, handle),
+        timer: body.sleepTimer,
+        asleep: body.asleep,
+      });
     bodies.set(storedId(worldIndex, i, r.u16(idAt + 12)), handle);
     attachBody(world, handle, i, body, shapes, shapeParts);
   }
   if (shapes.size) throw new RangeError('orphaned shape');
+  const chains = restoreChains(world, worldIndex, bodySlots, data.chainRows, segments, shapeParts);
+  checkLinks(r, bodySlots, rows.start, data);
+  const jointData = restoreJoints(r, world, worldIndex, bodySlots, jointPool, sets, data);
+  // Geometry edits, especially chain insertion, can wake neighbouring bodies.
+  // Apply the original sleep state once all topology has been installed.
+  for (const { slot, timer, asleep } of sleepStates) {
+    world.bodies.fields.sleepTimer[slot] = timer;
+    world.bodies.fields.asleep[slot] = Number(asleep);
+  }
   return {
     world,
     bodies,
+    chains,
+    ...jointData,
     shapeParts,
     shapes: new Map([...shapeParts].map(([key, value]) => [key, value[0]!] as const)),
     continuous: config.continuous,
@@ -597,10 +837,12 @@ export function replayBoxRecording(
   options: Pick<BoxReplayOptions, 'capacity' | 'advance'> = {}
 ) {
   const initial = decodeBoxSnapshot(source);
-  const { world, bodies, shapeParts, continuous, hitSpeedThreshold } = initial;
+  const { world, bodies, chains, jointState, shapeParts, continuous, hitSpeedThreshold } = initial;
   return replayBoxCommands(source, world, {
     ...options,
     bodies,
+    chains,
+    jointState,
     shapeParts,
     continuous,
     hitSpeedThreshold,

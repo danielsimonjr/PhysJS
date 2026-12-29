@@ -23,7 +23,7 @@
     },
     "functions": {
       "name": "@danielsimonjr/physjs",
-      "version": "0.5.0",
+      "version": "0.6.0",
       "dependencies": {
         "@danielsimonjr/mathts-functions": "^0.69.0",
         "@danielsimonjr/physjs-core": "^0.5.0",

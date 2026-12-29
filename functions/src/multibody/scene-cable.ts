@@ -1,20 +1,29 @@
-/** A massless cable sliding through frictionless point guides. Every span
+/** A massless cable sliding through frictionless points and pulley guides. Every span
  * shares one scalar tension, including spans returning to the same tree. */
 import { quaternionRotate as rotate } from '@danielsimonjr/mathts-functions';
 import type { NumericInput } from '@danielsimonjr/physjs-core';
-import { add, cross, dot, length, scale, sub, unit } from '../collision/vector';
+import { add, cross, dot, scale, sub } from '../collision/vector';
 import { fields, finite, vector } from '../continuum/common';
 import { columns, forwardKinematics, type MultibodyFrame } from './dynamics';
 import type { Multibody, MultibodyClosure } from './model';
 import type { MultibodyScene } from './scene';
+import {
+  cablePath,
+  checkWrapStep,
+  pulley,
+  type PulleyOptions,
+  type PulleyArc,
+} from './cable-pulley';
 
 /** A fixed world point or a guide attached to a link at a local COM offset. */
-export type MultibodyCableGuide =
-  | { readonly point: NumericInput }
-  | { readonly scene: MultibodyScene; readonly link: string; readonly anchor?: NumericInput };
+export type MultibodyCableGuide = PulleyOptions &
+  (
+    | { readonly point: NumericInput }
+    | { readonly scene: MultibodyScene; readonly link: string; readonly anchor?: NumericInput }
+  );
 
 export interface MultibodyCableState {
-  /** Current excess free length and individual span lengths, in metres. */
+  /** Current slack and individual straight span lengths, excluding arcs, in metres. */
   readonly slack: number;
   readonly lengths: number[];
   /** Nonnegative tension impulse (N s) and mean tension (N) in each span. */
@@ -30,15 +39,37 @@ export interface MultibodyCableState {
     /** Moment about the link COM, zero for a fixed world point. */
     readonly angularImpulse: number[];
     readonly torque: number[];
+    /** Current tangent points, wrap angle in radians and arc length in
+     * metres. Entry and exit loads use solve-time directions. */
+    readonly pulley?: PulleyArc & {
+      readonly entryImpulse: number[];
+      readonly exitImpulse: number[];
+      readonly entryForce: number[];
+      readonly exitForce: number[];
+    };
   }[];
 }
 
-type Node = { model?: Multibody; index: number; anchor: number[] };
+type Node = {
+  model?: Multibody;
+  index: number;
+  anchor: number[];
+  wheel?: ReturnType<typeof pulley>;
+};
 
 function cable(nodes: Node[]) {
   // Slot zero carries scalar tension, then one wrench per attachment.
-  const size = 1 + 6 * nodes.length;
-  return { nodes, impulses: new Float64Array(size), means: new Float64Array(size) };
+  // Pulleys additionally record the incoming pull for CCD aggregation.
+  const hasPulleys = nodes.some((p) => p.wheel !== undefined);
+  const stride = hasPulleys ? 9 : 6;
+  const size = 1 + stride * nodes.length;
+  return {
+    nodes,
+    hasPulleys,
+    stride,
+    impulses: new Float64Array(size),
+    means: new Float64Array(size),
+  };
 }
 export type Cable = ReturnType<typeof cable>;
 
@@ -52,10 +83,12 @@ export function bindCable(
     throw new TypeError('expected a nonempty array of cable guides');
   const nodes: Node[] = [{ model: a.multibody, index: rule.a, anchor: rule.anchorA }];
   for (const guide of guides as readonly MultibodyCableGuide[]) {
-    fields('cable guide', guide, ['point', 'scene', 'link', 'anchor']);
+    const options = ['radius', 'axis', 'winding'];
+    fields('cable guide', guide, ['point', 'scene', 'link', 'anchor', ...options]);
+    const wheel = pulley(guide, a.world.dims === 2);
     if ('point' in guide) {
-      fields('world guide', guide, ['point']);
-      nodes.push({ index: -1, anchor: vector('guide point', guide.point) });
+      fields('world guide', guide, ['point', ...options]);
+      nodes.push({ wheel, index: -1, anchor: vector('guide point', guide.point) });
     } else {
       if (guide.scene?.world !== a.world)
         throw new RangeError('expected guide scene in same world');
@@ -63,6 +96,7 @@ export function bindCable(
       const index = model.links.findIndex((l) => l.id === guide.link);
       if (index < 0) throw new RangeError('unknown cable guide link');
       nodes.push({
+        wheel,
         model,
         index,
         anchor: guide.anchor === undefined ? [0, 0, 0] : vector('guide anchor', guide.anchor),
@@ -83,10 +117,11 @@ export function trialCable(bound: Cable, offset: (model: Multibody) => number) {
 export function cableGeometry(route: Cable, frames?: MultibodyFrame[]) {
   const current = new Map<Multibody, MultibodyFrame[]>();
   const zero = [0, 0, 0];
-  const points = route.nodes.map(({ model, index, anchor }) => {
+  const points = route.nodes.map(({ model, index, anchor, wheel }) => {
     if (!model)
       return {
         index,
+        wheel,
         position: [...anchor],
         velocity: zero.slice(),
         arm: zero,
@@ -101,35 +136,38 @@ export function cableGeometry(route: Cable, frames?: MultibodyFrame[]) {
     const arm = rotate(f.rotation, anchor);
     return {
       index,
+      wheel: wheel && { ...wheel, axis: rotate(f.rotation, wheel.axis) },
       position: add(f.position, arm),
       velocity: add(f.linearVelocity, cross(f.angularVelocity, arm)),
       arm,
       gradient: zero.slice(),
     };
   });
-  const lengths: number[] = [];
+  const { spans, arcs } = cablePath(points);
+  const lengths = spans.map((s) => s.distance);
   let distance = 0,
     rate = 0;
-  for (let i = 1; i < points.length; i++) {
-    const a = points[i - 1]!,
-      b = points[i]!;
-    const span = sub(b.position, a.position);
-    const relative = sub(b.velocity, a.velocity);
-    const size = length(span);
-    lengths.push(size);
-    distance += size;
-    // At a collapsed span, the outgoing velocity defines the one-sided
-    // length derivative. Choose the zero subgradient when stationary.
-    const u = size > 0 ? scale(span, 1 / size) : (unit(relative) ?? zero);
-    rate += dot(u, relative);
+  // The derivative of each arc cancels the change in tangent offsets.
+  // Equal span pulls exert opposite moments about the wheel centre, so
+  // the exact length Jacobian needs only the centre's point velocity.
+  for (const [i, span] of spans.entries()) {
+    const a = points[i]!,
+      b = points[i + 1]!;
+    const u = span.direction;
+    distance += span.distance + (arcs[i]?.arcLength ?? 0);
+    rate += dot(u, sub(b.velocity, a.velocity));
     a.gradient = sub(a.gradient, u);
     b.gradient = add(b.gradient, u);
   }
   if (!Number.isFinite(distance) || !Number.isFinite(rate))
     throw new RangeError('nonfinite cable geometry');
-  return { points, lengths, distance, rate };
+  return { points, spans, arcs, lengths, distance, rate };
 }
 type Path = ReturnType<typeof cableGeometry>;
+
+export function checkCableStep(route: Cable, start: MultibodyFrame[], end: MultibodyFrame[]) {
+  checkWrapStep(cableGeometry(route, start), cableGeometry(route, end));
+}
 
 export function cableJacobian(m: Multibody, frames: MultibodyFrame[], path: Path) {
   const jac = new Array<number>(m.velocity.length).fill(0);
@@ -147,8 +185,10 @@ export function recordCable(route: Cable, path: Path, amount: number, h: number)
   route.impulses[0] = Math.max(0, -amount);
   path.points.forEach(({ gradient, arm }, i) => {
     const impulse = scale(gradient, amount);
-    route.impulses.set(impulse, 1 + 6 * i);
-    route.impulses.set(cross(arm, impulse), 4 + 6 * i);
+    const at = 1 + route.stride * i;
+    route.impulses.set(impulse, at);
+    route.impulses.set(cross(arm, impulse), at + 3);
+    if (path.arcs[i]) route.impulses.set(scale(path.spans[i - 1]!.direction, amount), at + 6);
   });
   route.means.set(finite(route.impulses.map((x) => x / h)));
 }
@@ -161,13 +201,32 @@ export function cableState(route: Cable, path: Path, rest: number): MultibodyCab
     lengths: path.lengths,
     tensionImpulse: route.impulses[0]!,
     tension: route.means[0]!,
-    points: path.points.map(({ position, velocity }, i) => ({
-      position,
-      velocity,
-      impulse: read(route.impulses, 1 + 6 * i),
-      force: read(route.means, 1 + 6 * i),
-      angularImpulse: read(route.impulses, 4 + 6 * i),
-      torque: read(route.means, 4 + 6 * i),
-    })),
+    points: path.points.map(({ position, velocity }, i) => {
+      const at = 1 + route.stride * i;
+      const impulse = read(route.impulses, at),
+        force = read(route.means, at);
+      const point = {
+        position,
+        velocity,
+        impulse,
+        force,
+        angularImpulse: read(route.impulses, at + 3),
+        torque: read(route.means, at + 3),
+      };
+      const arc = path.arcs[i];
+      if (!arc) return point;
+      const entryImpulse = read(route.impulses, at + 6),
+        entryForce = read(route.means, at + 6);
+      return {
+        ...point,
+        pulley: {
+          ...arc,
+          entryImpulse,
+          entryForce,
+          exitImpulse: sub(impulse, entryImpulse),
+          exitForce: sub(force, entryForce),
+        },
+      };
+    }),
   };
 }

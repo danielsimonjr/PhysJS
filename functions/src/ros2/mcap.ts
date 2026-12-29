@@ -1,0 +1,144 @@
+import type { Ros2Message, Ros2Type } from './messages';
+import { Writer } from './writer';
+
+const definitions: Record<string, string> = {
+  'builtin_interfaces/Time': 'int32 sec\nuint32 nanosec',
+  'std_msgs/Header': 'builtin_interfaces/Time stamp\nstring frame_id',
+  'geometry_msgs/Point': 'float64 x\nfloat64 y\nfloat64 z',
+  'geometry_msgs/Vector3': 'float64 x\nfloat64 y\nfloat64 z',
+  'geometry_msgs/Quaternion': 'float64 x\nfloat64 y\nfloat64 z\nfloat64 w',
+  'geometry_msgs/Transform': 'geometry_msgs/Vector3 translation\ngeometry_msgs/Quaternion rotation',
+  'geometry_msgs/TransformStamped':
+    'std_msgs/Header header\nstring child_frame_id\ngeometry_msgs/Transform transform',
+  'geometry_msgs/Pose': 'geometry_msgs/Point position\ngeometry_msgs/Quaternion orientation',
+  'geometry_msgs/PoseWithCovariance': 'geometry_msgs/Pose pose\nfloat64[36] covariance',
+  'geometry_msgs/Twist': 'geometry_msgs/Vector3 linear\ngeometry_msgs/Vector3 angular',
+  'geometry_msgs/TwistWithCovariance': 'geometry_msgs/Twist twist\nfloat64[36] covariance',
+  'tf2_msgs/TFMessage': 'geometry_msgs/TransformStamped[] transforms',
+  'nav_msgs/Odometry':
+    'std_msgs/Header header\nstring child_frame_id\ngeometry_msgs/PoseWithCovariance pose\ngeometry_msgs/TwistWithCovariance twist',
+  'rosgraph_msgs/Clock': 'builtin_interfaces/Time clock',
+  'sensor_msgs/Imu':
+    'std_msgs/Header header\ngeometry_msgs/Quaternion orientation\nfloat64[9] orientation_covariance\ngeometry_msgs/Vector3 angular_velocity\nfloat64[9] angular_velocity_covariance\ngeometry_msgs/Vector3 linear_acceleration\nfloat64[9] linear_acceleration_covariance',
+  'sensor_msgs/MagneticField':
+    'std_msgs/Header header\ngeometry_msgs/Vector3 magnetic_field\nfloat64[9] magnetic_field_covariance',
+  'sensor_msgs/NavSatStatus':
+    'int8 STATUS_NO_FIX=-1\nint8 STATUS_FIX=0\nint8 STATUS_SBAS_FIX=1\nint8 STATUS_GBAS_FIX=2\nuint16 SERVICE_GPS=1\nuint16 SERVICE_GLONASS=2\nuint16 SERVICE_COMPASS=4\nuint16 SERVICE_GALILEO=8\nint8 status\nuint16 service',
+  'sensor_msgs/NavSatFix':
+    'uint8 COVARIANCE_TYPE_UNKNOWN=0\nuint8 COVARIANCE_TYPE_APPROXIMATED=1\nuint8 COVARIANCE_TYPE_DIAGONAL_KNOWN=2\nuint8 COVARIANCE_TYPE_KNOWN=3\nstd_msgs/Header header\nsensor_msgs/NavSatStatus status\nfloat64 latitude\nfloat64 longitude\nfloat64 altitude\nfloat64[9] position_covariance\nuint8 position_covariance_type',
+  'sensor_msgs/PointField':
+    'uint8 INT8=1\nuint8 UINT8=2\nuint8 INT16=3\nuint8 UINT16=4\nuint8 INT32=5\nuint8 UINT32=6\nuint8 FLOAT32=7\nuint8 FLOAT64=8\nstring name\nuint32 offset\nuint8 datatype\nuint32 count',
+  'sensor_msgs/PointCloud2':
+    'std_msgs/Header header\nuint32 height\nuint32 width\nsensor_msgs/PointField[] fields\nbool is_bigendian\nuint32 point_step\nuint32 row_step\nuint8[] data\nbool is_dense',
+  'sensor_msgs/Image':
+    'std_msgs/Header header\nuint32 height\nuint32 width\nstring encoding\nuint8 is_bigendian\nuint32 step\nuint8[] data',
+  'sensor_msgs/JointState':
+    'std_msgs/Header header\nstring[] name\nfloat64[] position\nfloat64[] velocity\nfloat64[] effort',
+};
+
+/** ROS message definition with transitive field definitions for a self-contained MCAP schema. */
+function definition(type: Ros2Type) {
+  const root = type.replace('/msg/', '/');
+  if (!Object.hasOwn(definitions, root)) throw new RangeError('unsupported ROS 2 type');
+  const seen = new Set([root]);
+  let result = definitions[root] + '\n';
+  for (const name of seen)
+    for (const field of definitions[name]!.split('\n')) {
+      const inner = field.split(' ', 1)[0]!.split('[', 1)[0]!;
+      if (!inner.includes('/') || seen.has(inner)) continue;
+      seen.add(inner);
+      result += '='.repeat(80) + '\nMSG: ' + inner + '\n' + definitions[inner] + '\n';
+    }
+  return result;
+}
+
+export interface Ros2Record {
+  readonly topic: string;
+  readonly message: Ros2Message;
+  /** Time of receipt, seconds. Omit to use the acquisition stamp. */
+  readonly received?: number;
+}
+
+const magic = new Uint8Array([0x89, 0x4d, 0x43, 0x41, 0x50, 0x30, 0x0d, 0x0a]);
+
+/** ROS 2 profile, uncompressed unchunked MCAP with inline schemas, no optional indexes or CRC. */
+export function encodeRos2Mcap(records: Iterable<Ros2Record>): Uint8Array {
+  const file = new Writer();
+  file.raw(magic);
+  function record(opcode: number, write: (w: Writer) => void) {
+    const w = new Writer();
+    write(w);
+    const payload = w.finish();
+    file.byte(opcode);
+    file.u64(BigInt(payload.byteLength));
+    file.raw(payload);
+  }
+  record(1, (w) => {
+    w.text('ros2');
+    w.text('PhysJS');
+  });
+  const schemas = new Map<Ros2Type, number>();
+  const channels = new Map<string, { id: number; type: Ros2Type; seq: number }>();
+  for (const { topic, message, received } of records) {
+    if (!/^\/(?:[A-Za-z_]\w*\/)*[A-Za-z_]\w*$/.test(topic))
+      throw new RangeError('expected fully qualified ROS topic');
+    const { type, stamp, data } = message;
+    if (
+      stamp < 0n ||
+      stamp > 0xffffffffffffffffn ||
+      data.byteLength < 4 ||
+      data[0] !== 0 ||
+      data[1] !== 1
+    )
+      throw new RangeError('invalid ROS stamp or CDR encoding');
+    let schema = schemas.get(type);
+    if (!schema) {
+      schema = schemas.size + 1;
+      schemas.set(type, schema);
+      record(3, (w) => {
+        w.u16(schema!);
+        w.text(type);
+        w.text('ros2msg');
+        w.text(definition(type));
+      });
+    }
+    let channel = channels.get(topic);
+    if (!channel) {
+      const id = channels.size + 1;
+      if (id > 65535) throw new RangeError('too many MCAP topics');
+      channel = { id, type, seq: 0 };
+      channels.set(topic, channel);
+      record(4, (w) => {
+        w.u16(id);
+        w.u16(schema);
+        w.text(topic);
+        w.text('cdr');
+        w.u32(0);
+      });
+    }
+    if (channel.type !== type) throw new RangeError('inconsistent ROS type for topic ' + topic);
+    let logTime = stamp;
+    if (received !== undefined) {
+      if (!Number.isFinite(received) || received < 0 || received >= 0x80000000)
+        throw new RangeError('invalid receipt time');
+      const sec = Math.floor(received);
+      logTime = BigInt(sec) * 1000000000n + BigInt(Math.round((received - sec) * 1e9));
+      if (logTime < stamp) throw new RangeError('receipt precedes acquisition');
+    }
+    record(5, (w) => {
+      w.u16(channel.id);
+      w.u32(channel.seq++);
+      w.u64(logTime);
+      w.u64(stamp);
+      w.raw(data);
+    });
+  }
+  record(0x0f, (w) => w.u32(0));
+  record(2, (w) => {
+    w.u64(0n);
+    w.u64(0n);
+    w.u32(0);
+  });
+  file.raw(magic);
+  return file.finish();
+}

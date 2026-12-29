@@ -211,6 +211,7 @@ export {
   setDensity,
 } from './world/colliders';
 export * from './collision/terrain';
+export * from './collision/decomposition';
 export * from './world/chains';
 export * from './world/voxels';
 export * from './diagnostics';

@@ -4,7 +4,7 @@
  */
 
 import type { ContactManifold, PhysicsEvent, World } from '@danielsimonjr/physjs-core';
-import { pairKey } from '../dynamics/solver';
+import { pairKey, type SolverBatch } from '../dynamics/solver';
 
 /** Queues an event. */
 export function emit(world: World, event: PhysicsEvent): void {
@@ -54,4 +54,63 @@ export function updateTouching(world: World, manifolds: readonly ContactManifold
     if (!before.has(key))
       emit(world, { type: key.startsWith('sensor:') ? 'sensorBegin' : 'contactBegin', ...pair });
   world.solver.touching = now;
+}
+
+/** The solver emits all rows for a manifold contiguously. Read them after any worker solve. */
+export function queueContactReports(world: World, points: SolverBatch['points'], dt: number) {
+  let i = 0;
+  while (i < points.length) {
+    const first = points[i]!;
+    const contact = first.contact;
+    const { colliderA, colliderB, bodyA, bodyB, normal } = contact;
+    const a = world.colliders.byHandle.get(colliderA)!;
+    const b = world.colliders.byHandle.get(colliderB)!;
+    const speed = Math.min(a.hitSpeedThreshold ?? Infinity, b.hitSpeedThreshold ?? Infinity);
+    const threshold = Math.min(
+      a.contactForceThreshold ?? Infinity,
+      b.contactForceThreshold ?? Infinity
+    );
+    const count = contact.points.length;
+    if (speed === Infinity && threshold === Infinity) {
+      i += count;
+      continue;
+    }
+    let fastest: typeof first | undefined,
+      total = 0,
+      peak = 0;
+    for (const end = i + count; i < end; i++) {
+      const point = points[i]!;
+      const impulse = point.normal.impulse;
+      if (impulse <= 0) continue;
+      if (point.approachSpeed > (fastest?.approachSpeed ?? speed)) fastest = point;
+      total += impulse;
+      peak = Math.max(peak, impulse);
+    }
+    if (fastest)
+      emit(world, {
+        type: 'hit',
+        colliderA,
+        colliderB,
+        bodyA,
+        bodyB,
+        normal: [...normal],
+        point: [...fastest.position],
+        approachSpeed: fastest.approachSpeed,
+        normalImpulse: fastest.normal.impulse,
+      });
+    const force = total / dt;
+    if (force > threshold)
+      emit(world, {
+        type: 'contactForce',
+        colliderA,
+        colliderB,
+        bodyA,
+        bodyB,
+        totalForce: [normal[0] * force, normal[1] * force, normal[2] * force],
+        totalForceMagnitude: force,
+        maxForceDirection: [...normal],
+        maxForceMagnitude: peak / dt,
+        pointCount: count,
+      });
+  }
 }

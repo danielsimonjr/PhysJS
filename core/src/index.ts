@@ -53,6 +53,7 @@ export type { CollisionDefaults, SolverDefaults, SupportedDims, WorldDefaults } 
 export type { BodyDescriptor, BodyHandle } from './types/body';
 export type {
   ColliderDescriptor,
+  ContactEventThresholds,
   ColliderHandle,
   ColliderRecord,
   InteractionGroups,
@@ -66,7 +67,13 @@ export type {
   ContactPoint,
   RayHit,
 } from './types/collision';
-export type { BodyEvent, PairEvent, PhysicsEvent } from './types/events';
+export type {
+  BodyEvent,
+  PairEvent,
+  ContactForceEvent,
+  HitEvent,
+  PhysicsEvent,
+} from './types/events';
 export type { CachedImpulse, CachedManifold, SolverState, TouchingPair } from './types/solver';
 export type { JointDescriptor, JointHandle, JointRecord, JointStore } from './types/joint';
 export type { NumericInput, NumericOutput } from './types/numeric';

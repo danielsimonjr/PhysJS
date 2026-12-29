@@ -22,6 +22,16 @@ export const EVENT_TYPES = deepFreeze([
   { name: 'contactEnd', subject: 'pair', description: 'two colliders stopped touching' },
   { name: 'sensorBegin', subject: 'pair', description: 'a sensor overlap started' },
   { name: 'sensorEnd', subject: 'pair', description: 'a sensor overlap ended' },
+  {
+    name: 'hit',
+    subject: 'pair',
+    description: 'an impulse stopped an approach above the selected speed',
+  },
+  {
+    name: 'contactForce',
+    subject: 'pair',
+    description: 'the sum of normal forces exceeded the selected threshold',
+  },
   { name: 'wake', subject: 'body', description: 'a sleeping body woke up' },
   { name: 'sleep', subject: 'body', description: 'a body came to rest and fell asleep' },
 ] as const satisfies readonly EventTypeRecord[]);

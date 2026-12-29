@@ -31,6 +31,7 @@ import {
   type MaterialFieldName,
   type BodyHandle,
   type ColliderDescriptor,
+  type ContactEventThresholds,
   type ColliderHandle,
   type ColliderRecord,
   type ShapeDescriptor,
@@ -60,6 +61,8 @@ const DESCRIPTOR_KEYS: ReadonlySet<string> = new Set([
   'surfaceVelocity',
   'combine',
   'sensor',
+  'contactForceThreshold',
+  'hitSpeedThreshold',
   'enabled',
   'offset',
   'rotation',
@@ -85,6 +88,31 @@ export function copyShape(shape: ShapeDescriptor): ShapeDescriptor {
     out[name] = 'scalar' in schema && schema.scalar ? values[0] : values;
   }
   return out as unknown as ShapeDescriptor;
+}
+
+const EVENT_KEYS = new Set(['contactForceThreshold', 'hitSpeedThreshold']);
+function thresholds(input: ContactEventThresholds) {
+  const read = (name: keyof ContactEventThresholds) =>
+    readValue(name, input[name], { components: 1, scalar: true, rule: 'nonNegative' })[0]!;
+  return {
+    ...(input.hitSpeedThreshold !== undefined && { hitSpeedThreshold: read('hitSpeedThreshold') }),
+    ...(input.contactForceThreshold !== undefined && {
+      contactForceThreshold: read('contactForceThreshold'),
+    }),
+  };
+}
+
+/** Replace both event subscriptions. Empty settings disable them without waking a body. */
+export function setColliderEventThresholds(
+  world: World,
+  handle: ColliderHandle,
+  settings: ContactEventThresholds
+) {
+  const record = live(world, handle);
+  requireRecord('event thresholds', settings);
+  rejectUnknownKeys('event thresholds', settings, EVENT_KEYS);
+  const { hitSpeedThreshold: _hit, contactForceThreshold: _force, ...rest } = record;
+  world.colliders.byHandle.set(handle, { ...rest, ...thresholds(settings) });
 }
 
 const GROUP_KEYS = new Set(['membership', 'filter']);
@@ -193,6 +221,7 @@ function buildRecord(
     mass: props.mass,
     inertia,
     ...materials,
+    ...thresholds(previous ?? descriptor),
     ...(combine !== undefined && { combine: materialRules(combine) }),
     ...(velocity !== undefined && { surfaceVelocity: velocity }),
     ...chainSettings(descriptor),

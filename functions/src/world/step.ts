@@ -30,7 +30,7 @@ import {
   type ContactMaterial,
 } from '../dynamics/solver';
 import { applySpringLoads, jointLinks, jointRows } from '../joints/rows';
-import { updateTouching } from './events';
+import { updateTouching, queueContactReports } from './events';
 import { flattenBodies } from './planar';
 import { startTargets, finishTargets } from './targets';
 import { constrainVelocity } from './mobility';
@@ -173,6 +173,7 @@ export function beginStep(
     const solved = hooks?.profile ? performance.now() : 0;
     if (detection.next) world.solver.manifolds = detection.next;
     solve.finish();
+    queueContactReports(world, solve.batch.points, dt);
     position(world, dt);
     finishTargets(world);
     flattenBodies(world);

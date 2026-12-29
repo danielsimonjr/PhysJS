@@ -207,3 +207,24 @@ The 2D distance test merges ordered convex edges in the plane. Its nearest bound
 For each of `friction`, `restitution`, `rollingFriction` and `spinningFriction`, an optional `combine` entry selects how two coefficients mix. With no explicit rule the catalog uses geometric mean for friction and maximum for the other coefficients. A single explicit rule overrides the default. When both colliders supply different rules, the later rule in `COMBINE_RULES` wins. The order is geometric mean, average, minimum, multiplication and maximum. For example, `combine: { friction: 'min', restitution: 'multiply' }` selects the lower friction and the product of the two restitution coefficients. A `preSolve` override wins for that step.
 
 Use `setMaterialRules(world, handle, rules)` to replace the entire rule object. An empty object restores the defaults. Use `surfaceVelocity` at creation or `setSurfaceVelocity(world, handle, [2, 0])` at runtime for a conveyor moving at 2 m/s in the collider's local X direction. Only the velocity difference tangent to the contact affects the friction rows, and the Coulomb bound still applies. Geometry remains in place. A zero vector stops the belt.
+
+## Contact reports
+
+Pass `contactForceThreshold` in newtons or `hitSpeedThreshold` in metres per second when creating a collider, including in JSON and YAML. Both are optional and nonnegative. The lower requested threshold for a pair wins. The threshold comparison is strict. `setColliderEventThresholds` replaces both subscriptions without waking bodies. Pass an empty object to disable them on that collider.
+
+```ts
+setColliderEventThresholds(world, wheel, { contactForceThreshold: 100, hitSpeedThreshold: 2.5 });
+step(world, 1 / 120);
+for (const event of drainEvents(world)) {
+  if (event.type === 'hit') console.log(event.point, event.normal, event.approachSpeed);
+  if (event.type === 'contactForce') console.log(event.totalForce, event.maxForceMagnitude);
+}
+```
+
+Each solved manifold can emit one `hit` followed by one `contactForce` event per step. The hit is the contact point with the fastest pre-solve closing speed among those receiving a positive normal impulse. The point is the initial surface midpoint. This includes speculative impacts that apply an impulse before penetration. Force reports sum the normal impulses and divide by the timestep. They include the vector acting on collider B, its magnitude, the peak point force magnitude and direction, and the manifold point count. Friction is excluded. Normals point from the lower handle toward the higher handle. Positions and directions use world xyz in both dimensions. Sensors and disabled solver pairs produce no impulse reports. Overlap transitions retain their separate semantics.
+
+### Impact comparisons
+
+[Event tests](../../functions/tests/reference-events.test.ts) use a centred collision of two unit-density circles or spheres of radius 0.5 m with centres at x = ±0.5 m, velocities ∓2 m/s along X, no gravity, zero friction, restitution 0.75 and a timestep of 1/120 s. Rapier JS 0.21.0 returned a single force event with both force thresholds set to 0 or 100 N and none at 400 N. The measured force on the second body was 329.867218 N in 2D and 219.911484 N in 3D. PhysJS agrees within 0.00005 N.
+
+With hit events enabled on both shapes and one substep, Box2D 3.2.0 and Box3D 0.1.0 each reported a single impact at 4 m/s for thresholds of 0 and 2.5 m/s and none at 5 m/s. PhysJS reports the midpoint at x = 0, as did Box3D. Box2D returned x = 0.000962019 m. Box3D ordered the two shapes in reverse, flipping the normal. The tests compare the signed force in handle order and bound the point difference by 1 mm.

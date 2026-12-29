@@ -82,6 +82,7 @@ export interface Row {
 
 /** The rows of one contact point: normal, then two tangents. */
 interface PointRows {
+  readonly approachSpeed: number;
   readonly persisted: boolean;
   readonly position: readonly [number, number, number];
   readonly normal: Row;
@@ -391,7 +392,9 @@ export function prepareConstraints(
       const compliance =
         stiffness !== undefined && point.depth >= 0 ? 1 / (dt * (damping + dt * stiffness)) : 0;
       let rebound: number | undefined;
+      let approachSpeed = 0;
       const normalTarget = (speed: number) => {
+        approachSpeed = Math.max(0, -speed);
         if (stiffness !== undefined && point.depth >= 0)
           return (stiffness * point.depth) / (damping + dt * stiffness);
         if (point.depth < 0) return point.depth / dt;
@@ -430,6 +433,7 @@ export function prepareConstraints(
         entries.push(current);
       }
       const p: PointRows = {
+        approachSpeed,
         persisted: warm !== undefined,
         contact: m,
         resistance,

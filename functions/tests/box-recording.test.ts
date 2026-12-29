@@ -8,6 +8,7 @@ import {
   createWasmStepper,
   createWorld,
   getLinearVelocity,
+  getAngularVelocity,
   getAxisLocks,
   drainEvents,
   getPosition,
@@ -163,3 +164,21 @@ for (const dims of [2, 3] as const) {
     }
   );
 }
+
+it('converts native rolling coefficients to radius-scaled manifold impulses', () => {
+  for (const dims of [2, 3] as const) {
+    const initial = createWorld({
+      dims,
+      gravity: Array(dims).fill(0),
+      solver: { sleeping: false },
+    });
+    const data = load(dims, 'rolling');
+    const expected = dims === 2 ? [7.599999905] : [1.200026155, 1.600034952, 4.268867926e-9];
+    for (const advance of [step, createWasmStepper()]) {
+      const { world, bodies } = replayBoxCommands(data, initial, { advance });
+      const omega = getAngularVelocity(world, [...bodies.values()][1]!);
+      for (const [i, ref] of expected.entries())
+        expect(Math.abs(omega[i]! - ref)).toBeLessThan(dims === 2 ? 3e-7 : 4e-5);
+    }
+  }
+});

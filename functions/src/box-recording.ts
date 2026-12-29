@@ -201,11 +201,11 @@ function newBody(world: World, r: Payload, bodies: Map<bigint, BodyHandle>) {
 function material(r: Payload) {
   const friction = r.number(),
     restitution = r.number(),
-    rollingFriction = r.number();
+    rollingResistance = r.number();
   if (r.angular().some(Boolean)) throw new RangeError('moving native material');
   r.skip(12); // User material ID and display colour.
 
-  return { friction, restitution, rollingFriction };
+  return { friction, restitution, rollingResistance };
 }
 
 function groups(r: Payload) {

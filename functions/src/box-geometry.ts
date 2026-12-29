@@ -19,7 +19,7 @@ type Geometry = Pick<
   | 'oneSided'
   | 'friction'
   | 'restitution'
-  | 'rollingFriction'
+  | 'rollingResistance'
 >;
 interface Reader {
   readonly dims: 2 | 3;
@@ -130,7 +130,7 @@ const layouts = [
 
 interface Instance {
   transform?: (point: number[]) => number[];
-  material: (index: number) => Pick<Geometry, 'friction' | 'restitution' | 'rollingFriction'>;
+  material: (index: number) => Pick<Geometry, 'friction' | 'restitution' | 'rollingResistance'>;
 }
 
 function spatial(
@@ -171,7 +171,7 @@ function spatial(
       return {
         friction: scalar(start),
         restitution: scalar(start + 4),
-        rollingFriction: scalar(start + 8),
+        rollingResistance: scalar(start + 8),
       };
     }
     function children(field: number, stride: number, read: (offset: number) => void) {

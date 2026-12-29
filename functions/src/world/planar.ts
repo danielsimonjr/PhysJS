@@ -9,6 +9,7 @@
  * plane, so nothing leaves it.
  */
 
+import { disabledSlot } from './handles';
 import { quaternionFromAxisAngle, quaternionLog } from '@danielsimonjr/mathts-functions';
 import {
   BODY_FIELDS,
@@ -114,7 +115,7 @@ export function flattenBodies(world: World): void {
     const view = PLANAR_VIEWS[BODY_FIELDS[name].planar];
     const column = store.fields[name];
     for (let slot = 0; slot < store.size; slot++) {
-      if (store.alive[slot] !== 1) continue;
+      if (store.alive[slot] !== 1 || disabledSlot(store, slot)) continue;
       const at = slot * components;
       column.set(view.lift(view.project(Array.from(column.subarray(at, at + components)))), at);
     }

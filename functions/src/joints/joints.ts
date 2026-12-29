@@ -257,7 +257,12 @@ export function getJoint(world: World, handle: JointHandle): JointRecord | undef
  * Queries and trial constraint assembly leave the committed branch unchanged. */
 export function updateHingeAngles(world: World): void {
   for (const [id, joint] of world.joints.byHandle) {
-    if (joint.unwrappedAngle === undefined) continue;
+    if (
+      joint.unwrappedAngle === undefined ||
+      world.bodies.disabled?.has(joint.bodyA) ||
+      world.bodies.disabled?.has(joint.bodyB)
+    )
+      continue;
     const a = bodyPose(world, joint.bodyA),
       b = bodyPose(world, joint.bodyB);
     const angle = hingeAngle(joint, a, b, directionToWorld(a, joint.localAxisA));

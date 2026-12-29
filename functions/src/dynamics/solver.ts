@@ -34,7 +34,7 @@ import { AXES, add, cross, dot, length, scale, sub, unit, type Vec } from '../co
 import { colliderPose, directionToWorld } from '../collision/pose';
 import { locksAt } from '../world/mobility';
 import { partition } from './partition';
-import { requireSlot } from '../world/handles';
+import { requireSlot, disabledSlot } from '../world/handles';
 import { readColumn } from '../world/storage';
 import { worldInverseInertia } from './sample';
 import { projectFrictionCone } from './friction-cone';
@@ -114,7 +114,11 @@ const applyInverseInertia = (body: SolverBody, x: Vec): number[] =>
 /** Whether a body takes impulses: dynamic and awake. */
 export function responds(world: World, slot: number): boolean {
   const { fields, typeIndex } = world.bodies;
-  return BODY_TYPES[typeIndex[slot]!]!.dynamic && fields.asleep[slot] === 0;
+  return (
+    BODY_TYPES[typeIndex[slot]!]!.dynamic &&
+    fields.asleep[slot] === 0 &&
+    !disabledSlot(world.bodies, slot)
+  );
 }
 
 function solverBody(world: World, slot: number): SolverBody {

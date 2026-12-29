@@ -1,4 +1,5 @@
 /** Vertical SCM probes against each enabled solid on the specified body. */
+import { activeCollider } from './world/handles';
 import type { BodyHandle, ColliderHandle, ColliderRecord, World } from '@danielsimonjr/physjs-core';
 import { colliderAabb } from './collision/broadphase';
 import { isHalfSpace } from './collision/half-space';
@@ -30,7 +31,7 @@ export function soilShapes(
 ): ColliderRecord[] {
   const shapes: ColliderRecord[] = [];
   const add = (c: ColliderRecord) => {
-    if (c.enabled === false || c.sensor) return;
+    if (!activeCollider(world, c) || c.sensor) return;
     if (isHalfSpace(c.shape)) throw new RangeError('soil contact needs bounded colliders');
     shapes.push(c);
   };

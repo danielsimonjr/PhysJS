@@ -41,7 +41,10 @@ export function setKinematicTarget(
 export function startTargets(world: World, dt: number): void {
   if (!world.targets) return;
   const { typeIndex, fields } = world.bodies;
-  const updates = Array.from(world.targets, ([h, target]) => {
+  const targets = world.bodies.disabled
+    ? [...world.targets].filter(([body]) => !world.bodies.disabled!.has(body))
+    : world.targets;
+  const updates = Array.from(targets, ([h, target]) => {
     const slot = requireSlot(world.bodies, h);
     const pose = bodyPose(world, h);
     const delta = quaternionMultiply(target.rotation, quaternionConjugate(pose.rotation));
@@ -62,12 +65,14 @@ export function finishTargets(world: World): void {
   if (!world.targets) return;
   const { typeIndex, fields } = world.bodies;
   for (const [h, target] of world.targets) {
+    if (world.bodies.disabled?.has(h)) continue;
     const slot = requireSlot(world.bodies, h);
     typeIndex[slot] = prescribed;
     fields.position.set(target.position, 3 * slot);
     fields.rotation.set(target.rotation, 4 * slot);
     fields.linearVelocity.fill(0, 3 * slot, 3 * slot + 3);
     fields.angularVelocity.fill(0, 3 * slot, 3 * slot + 3);
+    world.targets.delete(h);
   }
-  delete world.targets;
+  if (!world.targets.size) delete world.targets;
 }

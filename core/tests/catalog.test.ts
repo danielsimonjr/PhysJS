@@ -24,8 +24,9 @@ import {
 // fields the catalog tables declare. `bun run typecheck` fails if they drift.
 type Equals<A, B> =
   (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
+// Type indices and optional disabled handles are stored outside the numeric columns.
 const descriptorKeysMatch: Equals<
-  Exclude<keyof BodyDescriptor, 'type'>,
+  Exclude<keyof BodyDescriptor, 'type' | 'enabled'>,
   DescriptorFieldName
 > = true;
 const shapeTypesMatch: Equals<ShapeDescriptor['type'], ShapeType> = true;

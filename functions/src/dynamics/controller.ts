@@ -19,7 +19,7 @@ import { applyImpulse, velocityAtPoint } from './actions';
 import { PendingLoads } from './pending-loads';
 import { bodyPose, directionToWorld, pointToWorld } from '../collision/pose';
 import { getBodyType } from '../world/bodies';
-import { requireSlot } from '../world/handles';
+import { requireSlot, activeCollider } from '../world/handles';
 import { worldInverseInertia } from './sample';
 
 export interface CharacterAutostep {
@@ -258,7 +258,7 @@ export function solveCharacterCollisionImpulses(
       !c ||
       c.body !== hit.body ||
       c.sensor ||
-      c.enabled === false ||
+      !activeCollider(world, c) ||
       getBodyType(world, c.body) !== 'dynamic'
     )
       continue;

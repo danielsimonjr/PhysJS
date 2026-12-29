@@ -16,7 +16,7 @@ import { addColliders } from '../world/colliders';
 import { snapshot, restore } from '../world/snapshot';
 import { beginStep } from '../world/step';
 import { solveRows, type Row, type SolverBatch } from '../dynamics/solver';
-import { requireSlot } from '../world/handles';
+import { requireSlot, disabledSlot } from '../world/handles';
 import { wakeSlot } from '../dynamics/sleep';
 import { jointLinks } from '../joints/rows';
 import {
@@ -92,7 +92,7 @@ function integrate(world: World, dt: number, phase: 'velocity' | 'position') {
   const integrator = INTEGRATORS[world.integrator];
   const sample = new Float64Array(SAMPLE_LAYOUT.length);
   for (let slot = 0; slot < store.size; slot++) {
-    if (!store.alive[slot] || store.fields.asleep[slot]) continue;
+    if (!store.alive[slot] || disabledSlot(store, slot) || store.fields.asleep[slot]) continue;
     const row = BODY_TYPES[store.typeIndex[slot]!]!;
     if (!row.integrates) continue;
     if (phase === 'velocity') {
@@ -305,6 +305,7 @@ function advance(
     for (const [index, link] of m.links.entries()) {
       const body = bodies.get(link.id);
       if (body === undefined) continue;
+      if (world.bodies.disabled?.has(body)) throw new RangeError('disabled multibody proxy');
       if (owners.has(body)) throw new RangeError('body belongs to multiple mechanisms');
       if (world.targets?.has(body)) throw new RangeError('link already has a kinematic target');
       owners.set(body, { scene: i, index });

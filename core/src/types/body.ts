@@ -1,6 +1,6 @@
 /**
  * Body records. Field names follow fourJS's `RigidBodyDescriptor` so the fourJS
- * adapter passes descriptors through. Every field is described by a row of
+ * adapter passes descriptors through. Each numeric column is described by a row of
  * `BODY_FIELDS`, and a type test keeps this interface and that table in step.
  */
 

@@ -18,7 +18,7 @@ import { rigidMotion, motionBounds, rigidSweep } from '../collision/rigid-sweep'
 import { worldInverseInertia } from '../dynamics/sample';
 import { positionModel } from '../dynamics/integrators';
 import { jointExcludes } from '../joints/joints';
-import { requireSlot } from './handles';
+import { requireSlot, activeCollider } from './handles';
 import { step } from './step';
 import { restore, snapshot } from './snapshot';
 
@@ -63,7 +63,7 @@ function rotationStep(trial: World, slot: number, start: Pose, end: Pose, second
 function firstImpact(world: World, trial: World, seconds: number, onlyEnabled: boolean) {
   const { typeIndex } = world.bodies;
   const proxies = [...world.colliders.byHandle.values()]
-    .filter((c) => c.enabled !== false && !c.sensor)
+    .filter((c) => activeCollider(world, c) && !c.sensor)
     .map((c) => {
       const slot = requireSlot(world.bodies, c.body);
       const start = bodyPose(world, c.body),

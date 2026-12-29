@@ -1,4 +1,5 @@
 /** A fixed scene snapshot for workloads with many queries per world update. */
+import { activeCollider } from '../world/handles';
 import {
   BODY_FIELDS,
   COLLISION_DEFAULTS,
@@ -92,7 +93,7 @@ function capture(world: World) {
   const items: Leaf[] = [];
   const planes: Leaf[] = [];
   for (const [handle, record] of scene.colliders.byHandle) {
-    if (record.enabled === false) continue;
+    if (!activeCollider(scene, record)) continue;
     freeze(record);
     const leaves = isHalfSpace(record.shape) ? planes : items;
     leaves.push({ handle, box: colliderAabb(scene, record) });

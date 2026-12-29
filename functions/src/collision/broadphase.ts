@@ -18,7 +18,7 @@ import {
 } from '@danielsimonjr/physjs-core';
 import { createDynamicTree, aabbOverlap, type DynamicTree } from './dynamic-tree';
 import { jointExcludes } from '../joints/joints';
-import { requireSlot } from '../world/handles';
+import { requireSlot, activeCollider } from '../world/handles';
 import { halfSpaceBounds, isHalfSpace, planeAt, touchesPlane } from './half-space';
 import { contactPadding } from './skin';
 import { kernelOf } from './shape-kernels';
@@ -100,7 +100,7 @@ export function sweepAndPrune(
     ...[...byHandle.keys()].filter((h) => !known.has(h)).sort((a, b) => a - b),
   ].filter((h) => {
     const c = byHandle.get(h)!;
-    if (c.enabled === false) return false;
+    if (!activeCollider(world, c)) return false;
     if (!isHalfSpace(c.shape)) return true;
     planes.push(h);
     return false;
@@ -175,7 +175,8 @@ function appendPlanePairs(
     if (!isHalfSpace(a.shape)) continue;
     const plane = planeAt(a.shape, colliderPose(world, a));
     for (const [other, b] of byHandle) {
-      if (b.enabled === false || isHalfSpace(b.shape) || !eligible(world, a, b, extra)) continue;
+      if (!activeCollider(world, b) || isHalfSpace(b.shape) || !eligible(world, a, b, extra))
+        continue;
       const box = boxes.get(other) ?? contactAabb(world, b, margin);
       if (touchesPlane(plane, box, margin + contactPadding(a)))
         pairs.push(other < h ? [other, h] : [h, other]);
@@ -204,7 +205,7 @@ export function treePairs(
   const { tree, ids } = cache;
   for (const h of ids) {
     const c = byHandle.get(h);
-    if (!c || c.enabled === false || isHalfSpace(c.shape)) {
+    if (!c || !activeCollider(world, c) || isHalfSpace(c.shape)) {
       tree.remove(h);
       ids.delete(h);
     }
@@ -212,7 +213,7 @@ export function treePairs(
   const active = new Map<ColliderHandle, Aabb>();
   const planes: ColliderHandle[] = [];
   for (const [h, c] of byHandle) {
-    if (c.enabled === false) continue;
+    if (!activeCollider(world, c)) continue;
     if (isHalfSpace(c.shape)) {
       planes.push(h);
       continue;

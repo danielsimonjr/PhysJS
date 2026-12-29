@@ -266,6 +266,7 @@ function advanceSoft(
     if (s.selfContacts) for (const e of s.edges) if (e.active) links.add(softPair(e.a, e.b));
     adjacent.set(s, links);
     for (const [index, h] of s.particles.entries()) {
+      if (world.bodies.disabled?.has(h)) throw new RangeError('disabled soft particle');
       if (owner.has(h)) throw new RangeError('duplicate soft particle');
       const type = getBodyType(world, h);
       if (type !== 'dynamic' && type !== 'kinematic-position')

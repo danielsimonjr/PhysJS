@@ -19,7 +19,7 @@ import { halfSpaceNormal } from './collision/half-space';
 import { findContacts } from './collision/contacts';
 import { bodyPose, colliderPose, pointToWorld } from './collision/pose';
 import { copyShape } from './world/colliders';
-import { packHandle } from './world/handles';
+import { packHandle, activeCollider } from './world/handles';
 import { snapshot, restore } from './world/snapshot';
 import { step } from './world/step';
 
@@ -144,7 +144,7 @@ export function worldCounters(world: World) {
     if (store.fields.asleep[i]) sleeping++;
   }
   for (const c of world.colliders.byHandle.values()) {
-    if (c.enabled !== false) enabled++;
+    if (activeCollider(world, c)) enabled++;
     if (c.sensor) sensors++;
   }
   for (const key of world.solver.touching.keys()) if (key.startsWith('sensor:')) overlaps++;
@@ -435,7 +435,7 @@ export function debugDraw(world: World, draw: DebugDrawCallbacks): void {
     }
   if (draw.line || draw.shape || draw.aabb)
     for (const [h, c] of world.colliders.byHandle) {
-      if (c.enabled === false) continue;
+      if (!activeCollider(world, c)) continue;
       draw.aabb?.(h, colliderAabb(world, c));
       if (draw.line || draw.shape) {
         const pose = colliderPose(world, c);

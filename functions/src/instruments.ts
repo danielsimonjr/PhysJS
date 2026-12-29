@@ -1,4 +1,5 @@
 /** Ideal synchronous 3D instruments. +Z is forward, +Y up and +X image right. */
+import { activeCollider } from './world/handles';
 import { quaternionMultiply, quatRotate, speedOfLight } from '@danielsimonjr/mathts-functions';
 import type {
   BodyHandle,
@@ -162,7 +163,7 @@ function prepare(world: World, mount: InstrumentMount, groups?: InteractionGroup
       ([, c]) =>
         c.body !== mount.body &&
         !c.sensor &&
-        c.enabled !== false &&
+        activeCollider(world, c) &&
         (!groups || groupsMatch(groups, c.collisionGroups))
     )
     .sort(([a], [b]) => a - b)

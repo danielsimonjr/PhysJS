@@ -368,7 +368,8 @@ function advanceOnce(
       const a = owners.get(bodyA),
         b = owners.get(bodyB);
       if (!a || !b) return true;
-      if (a.scene !== b.scene) return !groups.excludes(a, b);
+      if (groups.excludes(a, b)) return false;
+      if (a.scene !== b.scene) return true;
       const { selfCollision, multibody: m } = scenes[a.scene]!;
       if (selfCollision === 'all') return true;
       return (

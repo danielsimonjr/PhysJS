@@ -1,9 +1,17 @@
 /** Coupled, velocity-level recovery for intersecting deformable components. */
-import type { BodyHandle } from '@danielsimonjr/physjs-core';
+import type { BodyHandle, ColliderHandle } from '@danielsimonjr/physjs-core';
 import { createDynamicTree } from '../collision/dynamic-tree';
 import { add, cross, dot, neg, scale, sub } from '../collision/vector';
 import { getPosition } from '../world/bodies';
-import type { SolverBody } from '../dynamics/solver';
+import { rigidRecovery } from './soft-rigid-overlap';
+import {
+  makeRow,
+  applyImpulse,
+  rowSpeed,
+  dominantView,
+  type Row,
+  type SolverBody,
+} from '../dynamics/solver';
 import type { SoftBody } from './soft-body';
 import { eligible } from './soft-deformable';
 import { components, convexShell, intersection, selfCrossing, type Shell } from './soft-overlap';
@@ -37,7 +45,17 @@ export interface SoftOverlapContact {
   readonly normalImpulse: number;
 }
 
+export interface SoftRigidOverlapContact extends Omit<SoftOverlapContact, 'b'> {
+  /** The rigid collider is side B, the soft surface side A. */
+  readonly collider: ColliderHandle;
+  readonly rigidBody: BodyHandle;
+  /** Reaction about the rigid body's origin before integration, in N m s. */
+  readonly angularImpulse: readonly number[];
+}
+
 export interface SoftRecoveryReport {
+  /** Convex soft components against rigid volumes. */
+  readonly rigidOverlaps: SoftRigidOverlapContact[];
   readonly overlaps: SoftOverlapContact[];
   /** Closed convex components available for overlap tests. */
   readonly shells: number;
@@ -64,6 +82,11 @@ interface RecoveryHit {
   measure: number;
   depth: number;
   targetSpeed: number;
+}
+
+export interface RigidRecoveryHit extends Omit<RecoveryHit, 'b'> {
+  collider: ColliderHandle;
+  rigidBody: BodyHandle;
 }
 
 export function recoveryHits(
@@ -133,7 +156,9 @@ export function recoveryHits(
     stats.selfCrossings++;
     return true;
   }
-  return { hits, stats, skip };
+  const rigid =
+    options.rigid && shells.length ? rigidRecovery(tree, shells, owner, options, dt) : undefined;
+  return { hits, stats, skip, rigid };
 }
 
 type BodyOf = (handle: BodyHandle) => SolverBody;
@@ -178,39 +203,43 @@ function jacobian(side: Side, point: number[], n: number[], bodyOf: BodyOf) {
   return nodes.map(({ p, mass }, i) => ({ p, g: scale(add(linear, cross(spin, r[i]!)), mass) }));
 }
 
-export function recoveryConstraint(hit: RecoveryHit, bodyOf: BodyOf) {
-  const { a, b, point, normal, measure, depth, targetSpeed } = hit;
+type Gradients = ReturnType<typeof jacobian>;
+
+function side({ source, component }: Side, rows: Gradients, impulse: number): SoftOverlapSide {
+  const { mesh, body, support } = source;
+  const dims = source.s.world.dims;
+  return {
+    body,
+    component,
+    ...(mesh?.index !== undefined && { skin: mesh.index }),
+    ...(mesh?.collider && { cluster: mesh.cluster!, mesh: mesh.collider.index }),
+    nodes: support,
+    impulses: support.map((_, i) => scale(rows?.[i]?.g ?? [0, 0, 0], impulse).slice(0, dims)),
+  };
+}
+
+function solveOverlap(hit: Omit<RecoveryHit, 'b'>, ga: Gradients, gb: Gradients, rigid?: Row) {
+  const { a, normal, point, measure, depth, targetSpeed } = hit;
   const dims = a.source.s.world.dims;
-  const ga = jacobian(a, point, neg(normal), bodyOf);
-  const gb = jacobian(b, point, normal, bodyOf);
   const all = ga && gb ? [...ga, ...gb] : [];
-  const inverse = all.reduce((sum, { p, g }) => sum + p.inverseMass * dot(g, g), 0);
+  const inverse =
+    all.reduce((sum, { p, g }) => sum + p.inverseMass * dot(g, g), 0) +
+    (ga && rigid?.mass ? 1 / rigid.mass : 0);
   let impulse = 0;
   function sweep() {
     if (!(inverse > 0) || !Number.isFinite(inverse)) return;
-    const speed = all.reduce((sum, { p, g }) => sum + dot(g, p.v), 0);
+    const speed = all.reduce((sum, { p, g }) => sum + dot(g, p.v), rigid ? rowSpeed(rigid) : 0);
     const next = Math.max(0, impulse + (targetSpeed - speed) / inverse);
     const delta = next - impulse;
     impulse = next;
     if (!delta) return;
+    if (rigid) applyImpulse(rigid, delta);
     for (const { p, g } of all)
       for (let i = 0; i < dims; i++) p.v[i]! += delta * p.inverseMass * g[i]!;
   }
-  function side({ source, component }: Side, rows: ReturnType<typeof jacobian>): SoftOverlapSide {
-    const { mesh, body, support } = source;
+  function result() {
     return {
-      body,
-      component,
-      ...(mesh?.index !== undefined && { skin: mesh.index }),
-      ...(mesh?.collider && { cluster: mesh.cluster!, mesh: mesh.collider.index }),
-      nodes: support,
-      impulses: support.map((_, i) => scale(rows?.[i]?.g ?? [0, 0, 0], impulse).slice(0, dims)),
-    };
-  }
-  function report(): SoftOverlapContact {
-    return {
-      a: side(a, ga),
-      b: side(b, gb),
+      a: side(a, ga, impulse),
       measure,
       depth,
       targetSpeed,
@@ -218,6 +247,65 @@ export function recoveryConstraint(hit: RecoveryHit, bodyOf: BodyOf) {
       normal: normal.slice(0, dims),
       normalImpulse: impulse,
       impulse: scale(normal, impulse).slice(0, dims),
+    };
+  }
+  return { sweep, result };
+}
+
+export function recoveryConstraint(hit: RecoveryHit, bodyOf: BodyOf) {
+  const { a, b, point, normal } = hit;
+  const ga = jacobian(a, point, neg(normal), bodyOf);
+  const gb = jacobian(b, point, normal, bodyOf);
+  const { sweep, result } = solveOverlap(hit, ga, gb);
+  function report(): SoftOverlapContact {
+    const contact = result();
+    return { ...contact, b: side(b, gb, contact.normalImpulse) };
+  }
+  return { sweep, report };
+}
+
+export function rigidRecoveryConstraint(hit: RigidRecoveryHit, bodyOf: BodyOf) {
+  const { a, point, normal, rigidBody, collider } = hit;
+  const { s, support } = a.source;
+  const ga = jacobian(a, point, neg(normal), bodyOf);
+  let rigid = bodyOf(rigidBody);
+  const settings = s.world.solver.bodyOptions;
+  // Pins and immobile targets always retain their prescribed velocities.
+  // The shell is one participant. Its highest dynamic group sets priority.
+  if (ga && rigid.inverseMass && settings?.size) {
+    const other = settings.get(rigidBody);
+    let group = -Infinity;
+    for (const [k, { p }] of ga.entries())
+      if (p.inverseMass)
+        group = Math.max(group, settings.get(s.particles[support[k]!]!)?.dominanceGroup ?? 0);
+    const right = other?.dominanceGroup ?? 0;
+    if (Number.isFinite(group) && right > group)
+      rigid = dominantView(rigid, other?.dominanceMotion);
+    else if (right < group)
+      for (const [k, node] of ga.entries())
+        if (node.p.inverseMass)
+          node.p = dominantView(node.p, settings.get(s.particles[support[k]!]!)?.dominanceMotion);
+  }
+  // The soft Jacobian contributes to the shared scalar row separately.
+  // A zero-mobility reference isolates the rigid part of the row, preserving
+  // the engine's world-space inertia, axis locks and kinematic velocities.
+  const angular = cross(sub(point, rigid.position), normal);
+  const row = makeRow(
+    dominantView(rigid, 'stationary'),
+    rigid,
+    normal,
+    [0, 0, 0],
+    angular,
+    () => 0
+  );
+  const { sweep, result } = solveOverlap(hit, ga, [], row);
+  function report(): SoftRigidOverlapContact {
+    const contact = result();
+    return {
+      ...contact,
+      collider,
+      rigidBody,
+      angularImpulse: scale(angular, contact.normalImpulse).slice(s.world.dims === 2 ? 2 : 0),
     };
   }
   return { sweep, report };

@@ -155,7 +155,10 @@ function solverBody(world: World, slot: number): SolverBody {
 /** A contact-local view retains the live velocity arrays, so impulses from a
  * floor or a joint are still visible to lower groups during the same sweep.
  * Never zero the source inverse mass as it may respond to other constraints. */
-function dominantView(source: SolverBody, motion: 'moving' | 'stationary' = 'moving'): SolverBody {
+export function dominantView(
+  source: SolverBody,
+  motion: 'moving' | 'stationary' = 'moving'
+): SolverBody {
   const fixed = motion === 'stationary';
   return {
     ...source,

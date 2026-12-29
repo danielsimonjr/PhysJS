@@ -14,6 +14,7 @@ import type { TrackState } from './tracks';
 import { validateSoilLoads, type Soil } from './soil';
 import { getBodyType } from './world/bodies';
 import { decodeEnvelope, encodeEnvelope, restore, snapshot } from './world/snapshot';
+import { hydraulicResponse, type HydraulicState } from './hydraulics';
 
 type Grid = Pick<Soil, 'time' | 'rest' | 'sinkage' | 'rut' | 'pressure' | 'shear'> & {
   active: number[];
@@ -28,6 +29,7 @@ interface Checkpoint {
   scenario: Scenario;
   world: Uint8Array;
   controllers: Map<string, State>;
+  hydraulics?: Map<string, HydraulicState>;
   /** Omitted for documents without named chains, as in original v1 checkpoints. */
   chains?: LoadedScenario['chains'];
   voxelGrids?: LoadedScenario['voxelGrids'];
@@ -239,6 +241,31 @@ function checkBindings(scene: LoadedScenario, chains: LoadedScenario['chains'] |
       throw new RangeError('checkpoint requires a dynamic chassis');
 }
 
+function hydraulicStates(scene: LoadedScenario, saved?: Map<string, HydraulicState>) {
+  const specs = scene.scenario.hydraulics ?? [];
+  const states = new Map<string, HydraulicState>();
+  if (
+    scene.hydraulics.size !== specs.length ||
+    (saved !== undefined && (!(saved instanceof Map) || saved.size !== specs.length))
+  )
+    throw new RangeError('checkpoint hydraulic count mismatch');
+  for (const spec of specs) {
+    const binding = scene.hydraulics.get(spec.id);
+    if (
+      !binding ||
+      binding.attachment.bodyA !== scene.bodies.get(spec.bodyA) ||
+      binding.attachment.bodyB !== scene.bodies.get(spec.bodyB)
+    )
+      throw new RangeError('checkpoint hydraulic bindings changed');
+    const state = saved ? saved.get(spec.id) : binding.state;
+    if (!state) throw new RangeError('missing hydraulic state ' + spec.id);
+    hydraulicResponse(binding.options, state, { stroke: 0, speed: 0, command: 0 });
+    if (saved) binding.state = state;
+    states.set(spec.id, state);
+  }
+  return states;
+}
+
 /** Record the initial document, world and every named controller in one binary envelope.
  * The initial document and named body and chain bindings must remain intact. */
 export function snapshotScenario(scene: LoadedScenario): ArrayBuffer {
@@ -257,6 +284,7 @@ export function snapshotScenario(scene: LoadedScenario): ArrayBuffer {
   )
     throw new RangeError('checkpoint skin bindings changed');
   const softClusters = packSoftClusters(scene);
+  const hydraulics = hydraulicStates(scene);
   const controllers = new Map<string, State>();
   for (const [name, c] of scene.controllers) controllers.set(name, pack(c));
   return encodeEnvelope({
@@ -265,6 +293,7 @@ export function snapshotScenario(scene: LoadedScenario): ArrayBuffer {
     scenario: scene.scenario,
     world: new Uint8Array(snapshot(scene.world)),
     controllers,
+    ...(hydraulics.size && { hydraulics }),
     ...(scene.soils.size && {
       soils: new Map([...scene.soils].map(([name, binding]) => [name, packGrid(binding.soil)])),
     }),
@@ -288,6 +317,9 @@ export function restoreScenario(data: ArrayBuffer | Uint8Array): LoadedScenario 
   const scene = createScenario(saved.scenario);
   restore(scene.world, saved.world);
   checkBindings(scene, saved.chains);
+  if (saved.hydraulics === undefined && scene.hydraulics.size)
+    throw new RangeError('missing hydraulic states');
+  hydraulicStates(scene, saved.hydraulics);
   checkVoxelGrids(scene, saved.voxelGrids);
   unpackSoftBodies(scene.world, scene.softBodies, saved.softBodies);
   unpackSoftClusters(scene, saved.softClusters);

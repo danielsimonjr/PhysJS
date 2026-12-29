@@ -9,6 +9,7 @@ import type {
   ColliderHandle,
   World,
 } from '@danielsimonjr/physjs-core';
+import { restoreContacts } from './box-contacts';
 import type { BoxSubscriptions } from './box-events';
 import { jointImage, type BoxJointState } from './box-joint-image';
 import { BoxJoints } from './box-joints';
@@ -78,7 +79,7 @@ const layouts = {
   },
 };
 
-class Image extends Payload {
+export class Image extends Payload {
   get layout() {
     return layouts[this.dims];
   }
@@ -151,10 +152,13 @@ function configuration(r: Image) {
     contactDampingRatio = r.number(),
     contactRecycleDistance = r.number();
   const stepIndex = r.id();
-  r.skip(16 + layout.capacitySize); // Split island, inverse step lengths, end event buffer, allocator capacities.
+  r.skip(4); // Split island.
+  const inverseSubstep = r.number();
+  r.skip(8 + layout.capacitySize); // Inverse step length, end event buffer, allocator capacities.
   const flags = r.view.getUint8(r.skip(1));
   if (
     flags & ~(r.planar ? 0x1b : 0x0f) ||
+    inverseSubstep < 0 ||
     hitSpeedThreshold < 0 ||
     (restitutionIterations ?? 0) < 0 ||
     maxLinearSpeed < 0 ||
@@ -174,6 +178,7 @@ function configuration(r: Image) {
     contactDampingRatio,
     contactRecycleDistance,
     stepIndex,
+    inverseSubstep,
     sleeping: !!(flags & 1),
     warmStart: !!(flags & 2),
     continuous: !!(flags & (r.planar ? 8 : 4)),
@@ -195,9 +200,9 @@ function solverSets(r: Image, pool: Pool, bodies: Pool) {
     const states = r.array(stateSize, index === 2 ? sims.count : 0);
     if (!live && sims.count) throw new RangeError('inactive solver set has bodies');
     const joints = r.array(r.planar ? 252 : 444, live && index !== 2 ? undefined : 0);
-    r.array(r.planar ? 200 : 4); // Contact simulations or contact indices.
+    const contacts = r.array(r.planar ? 200 : 4); // Contact simulations or contact indices.
     r.array(4); // Island indices.
-    return { sims, states, joints };
+    return { sims, states, joints, contacts };
   });
   if (total !== bodies.live) throw new RangeError('invalid solver body count');
   return sets;
@@ -431,22 +436,27 @@ function tail(
   islands: Pool,
   sensors: Map<number, number>
 ) {
+  const contactRows: { index: number; base: number; start: number; count: number }[] = [];
   const stride = r.planar ? 64 : 216;
   r.count(stride, contacts.size);
   for (let i = 0; i < contacts.size; i++) {
     const base = r.skip(stride);
     const live = contacts.check(i, r.i32(base + (r.planar ? 52 : 56)));
-    if (!r.planar) {
-      r.array(268, live ? r.i32(base + 80) : 0); // Manifolds.
-      if (live && r.i32(base + 68) & 0x400000) r.array(20); // Triangle cache.
-    }
+    const manifolds = r.planar ? { start: 0, count: 1 } : r.array(268, live ? r.i32(base + 80) : 0);
+    const flags = r.i32(base + (r.planar ? 56 : 68));
+    if (live && flags & 1) contactRows.push({ index: i, base, ...manifolds });
+    if (!r.planar && live && flags & 0x400000) r.array(20); // Triangle cache.
   }
   const jointRows = r.array(72, joints.size);
   const chainRows = chains ? readChains(r, chains) : [];
+  const visitors: { sensor: number; start: number; count: number }[] = [];
   const sensorCount = r.count(16, sensors.size);
   for (let i = 0; i < sensorCount; i++) {
-    if (sensors.get(i) !== r.int()) throw new RangeError('invalid sensor shape');
-    for (let v = 0; v < 3; v++) r.array(8);
+    const sensor = r.int();
+    if (sensors.get(i) !== sensor) throw new RangeError('invalid sensor shape');
+    r.array(8); // Transient swept hits.
+    r.array(8); // Previous overlap buffer.
+    visitors.push({ sensor, ...r.array(8) }); // Current visitors with generations.
   }
   r.count(28, islands.size);
   for (let i = 0; i < islands.size; i++) {
@@ -475,11 +485,12 @@ function tail(
   if (count < 0 || capacity < count || capacity & (capacity - 1))
     throw new RangeError('invalid pair set');
   r.skip(capacity * (r.planar ? 8 : 16));
+  const contactColors: ReturnType<Image['array']>[] = [];
   const colors: ReturnType<Image['array']>[] = [];
   for (let color = 0; color < 24; color++) {
     if (color !== 23) r.array(8);
     if (r.planar) {
-      r.array(200);
+      contactColors.push(r.array(200));
       colors.push(r.array(252));
     } else {
       colors.push(r.array(444));
@@ -488,7 +499,15 @@ function tail(
     }
   }
   if (r.at !== r.view.byteLength) throw new RangeError('unexpected trailing bytes');
-  return { jointRows, colors, chainRows, liveJoints: joints.live };
+  return {
+    jointRows,
+    colors,
+    chainRows,
+    liveJoints: joints.live,
+    contactRows,
+    visitors,
+    contactColors,
+  };
 }
 
 function attachBody(
@@ -766,6 +785,7 @@ function restore(r: Image, worldIndex: number, registry: Registry) {
   );
   if (r.planar) r.array(16, shapePool.size); // Fat shape AABBs.
   const data = tail(r, contactPool, jointPool, chainPool, islandPool, sensors);
+  const shapeIds = new Map([...shapes].map(([i, s]) => [i, { id: s.id, owner: s.owner }] as const));
 
   const { gravity, sleeping, warmStart, restitutionThreshold, contactRecycleDistance } = config;
   const world = createWorld({
@@ -806,6 +826,16 @@ function restore(r: Image, worldIndex: number, registry: Registry) {
   const chains = restoreChains(world, worldIndex, bodySlots, data.chainRows, segments, shapeParts);
   checkLinks(r, bodySlots, rows.start, data);
   const jointData = restoreJoints(r, world, worldIndex, bodySlots, jointPool, sets, data);
+  restoreContacts(
+    r,
+    world,
+    shapeIds,
+    shapeParts,
+    sets,
+    data,
+    config.inverseSubstep,
+    shapePool.size
+  );
   // Geometry edits, especially chain insertion, can wake neighbouring bodies.
   // Apply the original sleep state once all topology has been installed.
   for (const { slot, timer, asleep } of sleepStates) {

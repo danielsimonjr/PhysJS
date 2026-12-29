@@ -1,4 +1,4 @@
-/** Validate a batch of 3D loads, including previously accumulated loads, before waking any body. */
+/** Validate a batch of loads, including previously accumulated loads, before waking any body. */
 import type { BodyHandle, World } from '@danielsimonjr/physjs-core';
 import { bodyPose } from '../collision/pose';
 import { cross, neg, sub, type Vec } from '../collision/vector';
@@ -16,8 +16,11 @@ export class PendingLoads {
   private readonly totals = new Map<BodyHandle, { force: number[]; torque: number[] }>();
   private readonly entries: { body: BodyHandle; force: Vec; torque: Vec }[] = [];
 
-  constructor(private readonly world: World) {
-    if (world.dims !== 3) throw new RangeError('expected a 3D world');
+  constructor(
+    private readonly world: World,
+    options: { planar?: boolean } = {}
+  ) {
+    if (!options.planar && world.dims !== 3) throw new RangeError('expected a 3D world');
   }
 
   /** Include an earlier load that another subsystem will commit first. */
@@ -57,8 +60,8 @@ export class PendingLoads {
 
   commit() {
     for (const { body, force, torque } of this.entries) {
-      applyForce(this.world, body, force);
-      applyTorque(this.world, body, torque);
+      applyForce(this.world, body, this.world.dims === 2 ? force.slice(0, 2) : force);
+      applyTorque(this.world, body, this.world.dims === 2 ? [torque[2]!] : torque);
     }
   }
 }

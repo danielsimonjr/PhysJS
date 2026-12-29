@@ -29,8 +29,18 @@ import {
 } from './soft-surface';
 import { surfaceConstraint, deformableConstraint } from './soft-contact';
 import { deformableHits, type DeformableHit, type SoftDeformableContact } from './soft-deformable';
-import { recoveryHits, recoveryConstraint, type SoftRecoveryReport } from './soft-recovery';
-export type { SoftRecoveryReport, SoftOverlapContact, SoftOverlapSide } from './soft-recovery';
+import {
+  recoveryHits,
+  rigidRecoveryConstraint,
+  recoveryConstraint,
+  type SoftRecoveryReport,
+} from './soft-recovery';
+export type {
+  SoftRecoveryReport,
+  SoftRigidOverlapContact,
+  SoftOverlapContact,
+  SoftOverlapSide,
+} from './soft-recovery';
 export type { SoftDeformableContact } from './soft-deformable';
 export type {
   SoftSurfaceContact,
@@ -319,11 +329,14 @@ function advanceSoft(
       const pairSearch = surface.deformable && (bodies.length > 1 || surface.selfBodies.size > 0);
       const facets =
         pairSearch || surface.recovery ? [...movingFacets(world, bodies, dt, surface)] : undefined;
-      hits = surfaceHits(world, bodies, slots, dt, surface, facets);
       if (facets && surface.recovery)
         recovery = recoveryHits(facets, adjacent, surface.recovery, dt);
+      hits = surfaceHits(world, bodies, slots, dt, surface, facets, recovery?.rigid);
       if (facets && pairSearch) pairs = deformableHits(world, facets, adjacent, dt, recovery?.skip);
       // Static supports cannot couple two dynamic islands.
+      for (const hit of recovery?.rigid?.hits ?? [])
+        if (getBodyType(world, hit.rigidBody) === 'dynamic')
+          slots.add(requireSlot(world.bodies, hit.rigidBody));
       for (const hit of hits)
         if (getBodyType(world, hit.rigidBody) === 'dynamic')
           slots.add(requireSlot(world.bodies, hit.rigidBody));
@@ -358,6 +371,14 @@ function advanceSoft(
     deformableConstraint(world, bodies, hit, pending.bodyOf, dt, surface!)
   );
   const overlaps = recovery?.hits.map((hit) => recoveryConstraint(hit, pending.bodyOf)) ?? [];
+  const rigidOverlaps =
+    recovery?.rigid?.hits.map((hit) => {
+      extra = Math.max(
+        extra,
+        world.solver.bodyOptions?.get(hit.rigidBody)?.additionalPgsIterations ?? 0
+      );
+      return rigidRecoveryConstraint(hit, pending.bodyOf);
+    }) ?? [];
   const touchesParticle = (row: RigidRow) => slots.has(row.a.slot) || slots.has(row.b.slot);
   for (const island of partition(pending.batch)) {
     if (
@@ -392,6 +413,7 @@ function advanceSoft(
     for (const contact of boundary) contact.sweep();
     for (const contact of deformable) contact.sweep();
     for (const contact of overlaps) contact.sweep();
+    for (const contact of rigidOverlaps) contact.sweep();
   }
   const rebound = rigid.rebound(true);
   if (rebound.active)
@@ -401,13 +423,19 @@ function advanceSoft(
       for (const contact of boundary) contact.sweep();
       for (const contact of deformable) contact.sweep();
       for (const contact of overlaps) contact.sweep();
+      for (const contact of rigidOverlaps) contact.sweep();
     }
   for (const row of rows) if (row.edge) row.edge.impulse = row.impulse;
   const notify = pending.finish();
   const report: SoftStepReport = { iterations, constraints: rows.length, maxStrain: 0, tears: [] };
   if (surface) report.surfaceContacts = boundary.map((c) => c.report());
   if (surface?.deformable) report.deformableContacts = deformable.map((c) => c.report());
-  if (recovery) report.recovery = { ...recovery.stats, overlaps: overlaps.map((c) => c.report()) };
+  if (recovery)
+    report.recovery = {
+      ...recovery.stats,
+      rigidOverlaps: rigidOverlaps.map((c) => c.report()),
+      overlaps: overlaps.map((c) => c.report()),
+    };
   bodies.forEach((s, i) => finishMaterial(s, i, dt, report));
   notify();
   return report;

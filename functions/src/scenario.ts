@@ -13,6 +13,14 @@ import type {
   WorldOptions,
 } from '@danielsimonjr/physjs-core';
 import { parseDocument, stringify } from 'yaml';
+import {
+  applyHydraulicActuator,
+  getHydraulicMotion,
+  hydraulicResponse,
+  type HydraulicAttachment,
+  type HydraulicOptions,
+  type HydraulicState,
+} from './hydraulics';
 import { skinNames, instantiateSoftBody, type ScenarioSoftBody } from './soft-scenario';
 import {
   bindSoftSkin,
@@ -91,6 +99,40 @@ export interface ScenarioInstance extends Pick<
   readonly solver?: BodySolverOptions;
 }
 
+export interface ScenarioHydraulic extends Omit<HydraulicAttachment, 'bodyA' | 'bodyB'> {
+  readonly id: string;
+  readonly bodyA: string;
+  readonly bodyB: string;
+  readonly options: HydraulicOptions;
+  readonly state: HydraulicState;
+}
+
+export interface LoadedHydraulic {
+  readonly attachment: HydraulicAttachment;
+  readonly options: HydraulicOptions;
+  state: HydraulicState;
+}
+
+/** Queue one named actuator load and retain its pressure and spool state. */
+export function applyScenarioHydraulic(
+  scene: LoadedScenario,
+  id: string,
+  command: number,
+  dt: number
+) {
+  const binding = resolve(scene.hydraulics, id, 'hydraulic actuator');
+  const result = applyHydraulicActuator(
+    scene.world,
+    binding.attachment,
+    binding.options,
+    binding.state,
+    command,
+    dt
+  );
+  binding.state = result.next;
+  return result;
+}
+
 export interface ScenarioJoint extends Omit<JointDescriptor, 'bodyA' | 'bodyB'> {
   readonly id: string;
   readonly bodyA: string;
@@ -159,6 +201,7 @@ export interface Scenario {
   readonly voxelLinks?: readonly ScenarioVoxelLink[];
   readonly joints?: readonly ScenarioJoint[];
   readonly controllers?: readonly ScenarioController[];
+  readonly hydraulics?: readonly ScenarioHydraulic[];
   readonly softBodies?: readonly ScenarioSoftBody[];
   readonly softSkins?: readonly ScenarioSoftSkin[];
   readonly softClusters?: readonly ScenarioSoftCluster[];
@@ -173,6 +216,7 @@ export interface LoadedScenario {
   readonly voxelGrids: ReadonlyMap<string, ReadonlyMap<string, VoxelGridHandle>>;
   readonly joints: ReadonlyMap<string, JointHandle>;
   readonly controllers: ReadonlyMap<string, LoadedController>;
+  readonly hydraulics: ReadonlyMap<string, LoadedHydraulic>;
   /** Advance these together with stepSoftBodies on the same world. */
   readonly softBodies: ReadonlyMap<string, SoftBody>;
   readonly softSkins: ReadonlyMap<string, SoftSkin>;
@@ -189,6 +233,7 @@ const rootKeys = new Set([
   'voxelLinks',
   'joints',
   'controllers',
+  'hydraulics',
   'softBodies',
   'softSkins',
   'softClusters',
@@ -370,6 +415,18 @@ function build(scenario: Scenario): LoadedScenario {
       })
     );
   }
+  const hydraulics = new Map<string, LoadedHydraulic>();
+  for (const [id, spec] of rows('hydraulics', scenario.hydraulics ?? [])) {
+    const { id: _, bodyA, bodyB, state, options, ...pins } = spec;
+    const attachment = {
+      ...pins,
+      bodyA: resolve(bodies, bodyA, 'instance'),
+      bodyB: resolve(bodies, bodyB, 'instance'),
+    };
+    const { stroke, speed } = getHydraulicMotion(world, attachment);
+    hydraulicResponse(options, state, { stroke, speed, command: 0 });
+    hydraulics.set(id, { attachment, options, state: structuredClone(state) });
+  }
   const controllers = new Map<string, LoadedController>();
   for (const c of rows('controllers', scenario.controllers ?? []).values()) {
     if (c.type !== 'wheeled' && c.type !== 'tracked')
@@ -432,6 +489,7 @@ function build(scenario: Scenario): LoadedScenario {
     voxelGrids,
     joints,
     controllers,
+    hydraulics,
     softBodies,
     softSkins,
     softClusters,

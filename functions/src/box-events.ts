@@ -35,6 +35,7 @@ export class BoxEvents {
         throw new RangeError('invalid shape event binding');
       this.edit(handles, settings);
     }
+    this.active = this.current();
   }
   edit(handles: readonly ColliderHandle[], patch: Partial<BoxSubscriptions>) {
     for (const h of handles)
@@ -62,8 +63,7 @@ export class BoxEvents {
         }
       : {};
   }
-  /** Track subscription transitions independently of the ordinary PhysJS queue. */
-  commit(frame: number) {
+  private current() {
     const now = new Map<string, PairEvent>();
     for (const [key, pair] of this.world.solver.touching) {
       const a = this.subscriptions.get(pair.colliderA),
@@ -73,6 +73,11 @@ export class BoxEvents {
         now.set(key, { ...pair, type: sensor ? 'sensorBegin' : 'contactBegin' });
       }
     }
+    return now;
+  }
+  /** Track subscription transitions independently of the ordinary PhysJS queue. */
+  commit(frame: number) {
+    const now = this.current();
     for (const [key, pair] of this.active)
       if (!now.has(key))
         this.reports.push({

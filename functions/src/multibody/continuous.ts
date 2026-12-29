@@ -171,6 +171,10 @@ function reactions(scenes: readonly MultibodySceneEntry[], joints: readonly Mult
     return m.time;
   });
   const controls = joints.map(sceneRule).map((rule) => {
+    if (rule.cable) {
+      keep(rule.cable.impulses, 'sum');
+      keep(rule.cable.means, 'average');
+    }
     keep(rule.impulse, 'sum');
     keep(rule.angularImpulse, 'sum');
     keep(rule.force, 'average');

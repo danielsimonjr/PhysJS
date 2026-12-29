@@ -243,7 +243,11 @@ export function softClusterReaction(report: SoftStepReport, cluster: number, abo
   if (d !== 2 && d !== 3) throw new RangeError('expected a 2D or 3D moment center');
   const impulse = new Array<number>(d).fill(0),
     moment = [0, 0, 0];
-  function collect(side: SoftSurfaceLocation, j: readonly number[], sign: number) {
+  function collect(
+    side: Pick<SoftSurfaceLocation, 'point' | 'cluster'>,
+    j: readonly number[],
+    sign: number
+  ) {
     if (side.cluster !== cluster) return;
     if (j.length !== d) throw new RangeError('moment center dimension mismatch');
     for (let k = 0; k < d; k++) {
@@ -259,6 +263,10 @@ export function softClusterReaction(report: SoftStepReport, cluster: number, abo
   for (const hit of report.deformableContacts ?? []) {
     collect(hit.a, hit.impulse, -1);
     collect(hit.b, hit.impulse, 1);
+  }
+  for (const hit of report.recovery?.overlaps ?? []) {
+    collect({ ...hit.a, point: hit.point }, hit.impulse, -1);
+    collect({ ...hit.b, point: hit.point }, hit.impulse, 1);
   }
   return { impulse, angularImpulse: d === 2 ? [moment[2]!] : moment };
 }

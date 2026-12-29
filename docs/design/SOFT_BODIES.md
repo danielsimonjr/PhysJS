@@ -86,11 +86,36 @@ for (const hit of report.deformableContacts ?? []) {
 
 Here the target separation is 10 mm. Each side contributes one `radius`. A positive particle radius adds separate particle contacts and can change the effective thickness. Each material point interpolates its host friction and restitution, unless the step overrides them. The pair uses geometric mean friction and maximum restitution. The same group, sensor, enabled and joint checks as for rigid contact apply across all host particle pairs. For self contact, any shared host or live structural or bending link between the two support sets excludes the entire pair. This conservative filter can suppress close folds within the same cell or its immediate neighbors. Adjacent pieces can collide after their connecting springs break.
 
-The solver builds a tree of swept segment and triangle bounds, then checks vertices against the opposite element in both directions and edge pairs in 3D. Each feature search follows the independent free motion of its vertices. The largest closing displacement along the current separating direction bounds each advance. Coincident witnesses with matching particle supports are merged across mesh seams. The [swept motion limits](#swept-motion-and-limits) also apply here. Use a positive radius for resting contact and start with separated surfaces. At zero separation the side can be ambiguous, especially for coincident sheets. Existing intersections can go undetected. The solver does not untangle them.
+The solver builds a tree of swept segment and triangle bounds, then checks vertices against the opposite element in both directions and edge pairs in 3D. Each feature search follows the independent free motion of its vertices. The largest closing displacement along the current separating direction bounds each advance. Coincident witnesses with matching particle supports are merged across mesh seams. The [swept motion limits](#swept-motion-and-limits) also apply here. Use a positive radius for resting contact and start with separated surfaces. At zero separation the side can be ambiguous, especially for coincident sheets. The default feature tests can miss existing intersections. For closed convex surfaces enable [recovery](#recovery-from-initial-intersections).
 
 Each entry in `deformableContacts` gives two locations, `a` and `b`, on the moving segments or triangles before adding the stand-off. Each location reports `body`, `face`, `point`, `nodes`, `weights` and, for an embedded element, `skin` and `barycentric`. Equal body indices indicate self contact. The normal points from A to B. `fraction` and `depth` follow the rigid report convention. Multiply `impulse` by each B weight for the nodal impulse and by the negative of each A weight for the reaction. For a pin, this share is a support reaction.
 
 Both sides contribute `Σ wᵢ² / mᵢ` to the inverse effective mass. Contributions from common hosts within each skin location are combined before squaring the weights. The solver applies the rows alongside springs, rigid contacts and joints. Equal and opposite impulses preserve linear momentum on free lattices. Frictionless initial contact also preserves angular momentum because the normal joins the two points. Tangential impulses across a finite stand-off and impulses evaluated at a predicted future position can introduce a couple.
+
+### Recovery from initial intersections
+
+Enable `surfaceContacts.recovery` when closed meshes may start inside one another. It implies `deformable: true`. Pass `true` for the settings below, or supply any subset. The default without this option is ordinary feature contact. The recovery pass has no persistent state. Supply the same options after checkpoint restoration.
+
+```ts
+const report = stepSoftBodies(world, [left, right], dt, {
+  surfaceContacts: {
+    recovery: { pace: 0.5, correction: 0.2, selfStandDown: true },
+  },
+});
+for (const hit of report.recovery?.overlaps ?? []) {
+  console.log(hit.a.body, hit.b.body, hit.point, hit.measure, hit.normalImpulse);
+}
+```
+
+The pass separates connected components of each live lattice, skin or cluster mesh. It accepts convex closed loops in 2D and convex closed triangle meshes in 3D. Orient the faces consistently in either direction. Each boundary vertex in 2D or edge in 3D must have two incident faces. After a cut the pass tests the surviving components again. `report.recovery.shells` counts eligible geometries. `skipped` counts open, degenerate, concave or inconsistently wound components and those supported on inverted cells. The host filters described above apply to the entire pair of components. A single excluded particle pair vetoes the overlap constraint. Two disconnected components of one body can recover from each other when self contact is enabled and no live spring joins their supports.
+
+The solver clips both boundaries against the opposite half-spaces and integrates their patches to obtain intersection area or volume `measure` and its centroid `point`. Coplanar outward patches count half on each boundary. The integral of the first surface's outward normal over its clipped patches gives the translation derivative `g` of the overlap. The direction for B is `g / |g|` and the linearized `depth` is `measure / |g|`. At vanishing derivative, including full containment, the nearest exit along a supporting face normal supplies both direction and distance. Geometry uses the current surfaces before integration, excluding any contact radius.
+
+Each overlapping pair receives one unilateral normal row with `targetSpeed = min(pace, correction * depth / dt)`. Choose a positive pace in m/s and a correction fraction in (0, 1]. During overlap the row replaces ordinary deformable feature contacts for that pair, including friction and restitution. Those contacts return when the overlap clears. Particle colliders and rigid contacts remain active. The row can add kinetic energy to bodies initially at rest. It never brakes existing separating motion. A lower pace reduces the speed added in a single step. Pins, constraints and multiple contacts can prevent separation.
+
+The solver distributes equal and opposite impulses at the centroid over each side's supporting particles. For unit impulse `n`, host mass center `c`, offsets `rᵢ`, total mass `M` and inertia `I`, the impulse share is `mᵢ (n / M + ω × rᵢ)` with `I ω = (point − c) × n`. This preserves linear and angular momentum of a free pair. A singular support or two immobile sides yield zero impulse. Each report side lists `nodes` and corresponding signed `impulses` including pin reactions, plus optional skin or cluster identifiers. The `component` number applies only to this step. `softClusterReaction` includes these impulses.
+
+With `selfStandDown` enabled, the solver also suspends ordinary self-contact rows between properly crossed facets or involving inverted cells so elastic forces can act. `selfCrossings` and `invertedPairs` count those suspended facet pairs. `invertedCells` counts active cells with nonpositive signed measure on bodies with live surfaces. This cannot guarantee untangling of a single folded mesh, a knotted strand or an inverted element. Open and concave surfaces still use ordinary feature contact. Recovery against rigid volumes, multi-patch pressure and remeshing are outside this model. The optional convexity check scales with the product of vertex and facet counts. Clipping compares faces across each candidate pair, so prefer modest collision meshes.
 
 ### Swept motion and limits
 
@@ -124,7 +149,7 @@ g = θ (θ + 2 ζ)
 
 Edge error is rest length minus current length, so positive `edge.impulse` means tension. Signed simplex and boundary gradients are evaluated at the current geometry. A greedy edge coloring groups disjoint springs for deterministic projected Gauss–Seidel sweeps. Each sweep alternates the elastic rows with rigid joints and contacts sharing the same staged velocities. The default sweep count follows the world solver. Use smaller time steps for rapid impacts or large strains, and increase sweeps for tightly coupled lattices.
 
-Particle-only collision can miss small objects between samples. Optional surface contacts cover those gaps for rigid and deformable targets. Intersection-volume response and automatic untangling are unavailable. Second-neighbor chords approximate bending. This model has no dihedral, cluster shape matching or coupled finite-element solver. [Deformable skins](SOFT_SKINS.md) support rendering, rigid and deformable collision, explicit surface queries and transferring loads to the lattice. Inversion reporting does not guarantee recovery. Cuts delete elements without inserting intersection particles or remeshing. Each lattice uses one body slot per particle, keeps its particles awake and runs on the serial CPU path.
+Particle-only collision can miss small objects between samples. Optional surface contacts cover those gaps for rigid and deformable targets. Intersection-volume recovery is limited to convex deformable components. Second-neighbor chords approximate bending. This model has no dihedral, cluster shape matching or coupled finite-element solver. [Deformable skins](SOFT_SKINS.md) support rendering, rigid and deformable collision, explicit surface queries and transferring loads to the lattice. Inversion reporting does not guarantee recovery. Cuts delete elements without inserting intersection particles or remeshing. Each lattice uses one body slot per particle, keeps its particles awake and runs on the serial CPU path.
 
 ## Reproducing the Rapier 0.21.0 measurements
 
@@ -186,3 +211,18 @@ A second capture used the same separate-body protocol with default elasticity an
 | 3D, pinned lower cell | 0.10187468 | 0.10193699 | 0.00624084 | 0.00645662 |
 
 These runs include elastic deformation and finite solver iteration effects. The largest upper-cell mean differences were 0.546 mm and 0.00182 m/s. The [analytical skin tests](../../functions/tests/soft-deformable.test.ts) isolate the impulse calculation with unequal particle masses and no elastic constraints.
+
+### Initially overlapping boxes
+
+Run `bun run build` and `bun examples/soft-recovery.ts`. The two boxes have X half-length 0.5 m. Fix the first at the origin with transverse half-extents 0.5 m. Start the second at X = 0.8 m with transverse half-extents 0.3 m. Use the example's exact vertex and triangle order, stationary 1 kg particles, zero gravity, zero particle radius, no damping, no friction or restitution, one solver iteration and a 1/120 s step. The initial intrusion is 0.2 m, so the exact area is 0.12 m² in 2D and the exact volume is 0.072 m³ in 3D. PhysJS reports both within 10⁻¹², with centroid X = 0.4 m.
+
+The independent Rapier JS 0.21.0 runs used the 2D and 3D compatibility packages. Construct each `SoftBodyDesc` from the flattened vertices with `setSurface` on the flattened faces, `setParticleMass(1)`, `setParticleRadius(0)`, `setCanSleep(false)`, `setLinearDamping(0)`, `setPinnedParticles` and `setSurfaceCollider(ColliderDesc.ball(0.1).setFriction(0).setRestitution(0))`. Read `world.integrationParameters.softBodiesRecovery`, set `overlapConstraints` and assign the settings back. Use the default `recoveryPace` of 0.5. PhysJS uses the same surface geometry, disables edge springs and switches `surfaceContacts.recovery` while keeping `deformable: true`. The table gives the moving box's particle means.
+
+| Dimension and overlap response | Rapier X speed at step 1 (m/s) | PhysJS (m/s) | Rapier X at step 60 (m) | PhysJS (m) |
+| --- | ---: | ---: | ---: | ---: |
+| 2D, off | 0 | 0 | 0.79999998 | 0.8 |
+| 2D, on | 1.97434130 | 0.5 | 1.80501020 | 1.05 |
+| 3D, off | 0 | 0 | 0.79999998 | 0.8 |
+| 3D, on | 1.60015072 | 0.5 | 1.61191922 | 1.05 |
+
+Both engines separated these boxes with recovery enabled. Rapier produced different velocities at different corners. Setting its pace to 0.1 gave the same first-step means in this probe. PhysJS limits the centroid correction directly and gives uniform translation in this centered case. Widening the moving box to transverse half-extents 0.5 m produced coincident side faces. Rapier then reported zero first-step X speed in both dimensions. PhysJS still measured an overlap of 0.2 m² or 0.2 m³ and applied 0.5 m/s. The [recovery tests](../../functions/tests/soft-recovery.test.ts) also cover oblique clipping, containment, pin reactions and momentum balance.

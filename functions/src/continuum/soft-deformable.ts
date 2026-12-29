@@ -35,7 +35,11 @@ export interface DeformableHit extends Pair {
 
 const { tolerance, maxIterations } = COLLISION_DEFAULTS;
 
-function eligible(a: MovingFacet, b: MovingFacet, adjacent: ReadonlyMap<SoftBody, Set<string>>) {
+export function eligible(
+  a: MovingFacet,
+  b: MovingFacet,
+  adjacent: ReadonlyMap<SoftBody, Set<string>>
+) {
   const same = a.s === b.s;
   if (same && (!a.selfContacts || !b.selfContacts)) return false;
   const world = a.s.world;
@@ -229,7 +233,8 @@ export function deformableHits(
   world: World,
   facets: readonly MovingFacet[],
   adjacent: ReadonlyMap<SoftBody, Set<string>>,
-  dt: number
+  dt: number,
+  skip?: (a: MovingFacet, b: MovingFacet) => boolean
 ) {
   const hits: DeformableHit[] = [];
   const margin = Math.max(
@@ -241,7 +246,7 @@ export function deformableHits(
   for (const [i, b] of facets.entries()) {
     for (const j of tree.query(b.box)) {
       const a = facets[j]!;
-      if (!eligible(a, b, adjacent)) continue;
+      if (!eligible(a, b, adjacent) || skip?.(a, b)) continue;
       for (const [u, v] of features(a, b, world.dims === 3)) {
         const hit = crossing(u, v, dt, a.radius + b.radius, margin);
         if (!hit) continue;

@@ -1,5 +1,11 @@
 # @danielsimonjr/physjs
 
+## 0.6.0
+
+### Minor Changes
+
+- 3a21ad2: Load reusable rigid-body assets and scenarios from JSON or YAML. Add an opt-in AssemblyScript WebAssembly stepper, fourJS transform synchronization, WebGL and WebGPU pose uploads, WebRTC pose streaming, UPT mechanics observations and a Physlib Lean theorem generator.
+
 ## 0.5.0
 
 ### Minor Changes

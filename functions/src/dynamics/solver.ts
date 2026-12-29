@@ -616,7 +616,16 @@ export function prepareConstraints(
   }
 
   function finish() {
-    if (points.length) relaxation?.relax(world, bodies);
+    if (points.length && relaxation) {
+      relaxation.relax(world, bodies);
+      // Recovery bias may have supported friction during position integration.
+      // Remove the excess before publishing velocities, reports or warm impulses.
+      // A larger rebound load must not increase the compression-phase friction.
+      for (const p of points) {
+        limitTangents(p);
+        if (p.rolling || p.resistance.length) sweepResistance(p, undefined, applyResistance);
+      }
+    }
     // Cache this step's impulses for the next step's warm start, pair by pair.
     let i = 0;
     for (const entries of cache.values()) {
@@ -720,6 +729,24 @@ function solveCone(p: PointRows, metric: ConeMetric) {
   }
 }
 
+/** Keep diagonal sliding inside the Coulomb disk for the current load. */
+function limitTangents(p: PointRows) {
+  const limit = p.friction * p.normal.impulse;
+  const norm = Math.hypot(p.tangents[0].impulse, p.tangents[1].impulse);
+  if (norm > limit) {
+    for (const t of p.tangents) {
+      const clipped = t.impulse * (limit / norm);
+      applyImpulse(t, clipped - t.impulse);
+      t.impulse = clipped;
+    }
+  }
+}
+
+function applyResistance(row: Row, delta: number) {
+  row.impulse += delta;
+  applyImpulse(row, delta);
+}
+
 /** One ordinary sweep can also alternate with reduced-coordinate contacts.
  * The same row objects retain their impulses until final readback. */
 export function rigidSweeps({ joints, points }: SolverBatch) {
@@ -749,23 +776,10 @@ export function rigidSweeps({ joints, points }: SolverBatch) {
       if (p.cone) solveCone(p, p.cone);
       else {
         project(p.normal, 0, Infinity);
-        const limit = p.friction * p.normal.impulse;
-        // Project the pair onto the Coulomb disk, including diagonal sliding.
         for (const t of p.tangents) project(t, -Infinity, Infinity);
-        const norm = Math.hypot(p.tangents[0].impulse, p.tangents[1].impulse);
-        if (norm > limit) {
-          for (const t of p.tangents) {
-            const clipped = t.impulse * (limit / norm);
-            applyImpulse(t, clipped - t.impulse);
-            t.impulse = clipped;
-          }
-        }
+        limitTangents(p);
       }
-      if (p.rolling || p.resistance.length)
-        sweepResistance(p, rowSpeed, (row, delta) => {
-          row.impulse += delta;
-          applyImpulse(row, delta);
-        });
+      if (p.rolling || p.resistance.length) sweepResistance(p, rowSpeed, applyResistance);
     }
   }
   // Freeze the friction budget at the end of compression. When a link

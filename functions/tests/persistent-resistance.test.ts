@@ -9,6 +9,7 @@ import {
   createWasmStepper,
   createWorld,
   getAngularVelocity,
+  getLinearVelocity,
   restore,
   setAxisLocks,
   setBodySolverOptions,
@@ -329,4 +330,57 @@ it('retains a world rolling couple when a tilting contact switches its tangent b
   }
   near(upper.multibody.velocity.slice(3), [0, 0, 0]);
   near(lower.multibody.velocity.slice(3), [0, 0, 0]);
+});
+
+it('reduces sliding, rolling and spin budgets when normal relaxation removes a recovery impulse', () => {
+  const contactResponse = {
+    hertz: 30,
+    dampingRatio: 1,
+    maxSpeed: 3,
+    restitutionIterations: 1,
+    propagate: false,
+  };
+  for (const acceleration of [0, -10])
+    for (const settings of [dimensional, { rollingResistance: 0.02 }]) {
+      const states = steppers.map((advance) => {
+        const w = createWorld({
+          dims: 3,
+          gravity: [0, acceleration, 0],
+          solver: { sleeping: false },
+        });
+        const fixed = addBody(w, { type: 'static', position: [0, -0.75, 0] });
+        const material = { ...ball, friction: 0.5, ...settings };
+        addCollider(w, fixed, { ...material, shape: { type: 'sphere', radius: 0.75 } });
+        const b = addBody(w, {
+          type: 'dynamic',
+          ...mass,
+          position: [0, 0.23, 0],
+          linearVelocity: [2, 0, 0],
+          angularVelocity: [3, 2, 4],
+        });
+        addCollider(w, b, material);
+        const out: SolvedContact[] = [];
+        advance(w, 0.01, { contactResponse, postSolve: (p) => out.push(p) });
+        const point = out[0]!;
+        const load = point.normalImpulse;
+        const [x, y, z] = point.angularImpulse!;
+        expect(load).toBeCloseTo(-acceleration * 0.01, 12);
+        expect(Math.hypot(point.impulse[0]!, point.impulse[2]!)).toBeCloseTo(load * 0.5, 10);
+        if ('rollingResistance' in settings)
+          expect(Math.hypot(x!, y!, z!)).toBeCloseTo(load * 0.02 * 0.75, 10);
+        else {
+          expect(Math.hypot(x!, z!)).toBeCloseTo(load * 0.015, 10);
+          expect(Math.abs(y!)).toBeCloseTo(load * 0.01, 10);
+        }
+        const cache = [...w.solver.cache.values()][0]![0]!;
+        expect(Math.hypot(...cache.tangent)).toBeCloseTo(load * 0.5, 10);
+        if (acceleration === 0) {
+          near(getLinearVelocity(w, b), [2, 0, 0]);
+          near(getAngularVelocity(w, b), [3, 2, 4]);
+          expect(cache.angular).toBeUndefined();
+        }
+        return checksum(w);
+      });
+      expect(new Set(states).size).toBe(1);
+    }
 });

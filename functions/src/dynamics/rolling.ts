@@ -183,19 +183,20 @@ export function seedResistance<R extends Impulse>(
 /** Apply the projected change. The caller updates each row's accumulated impulse. */
 function sweep<R extends Impulse>(
   b: RollingBlock<R>,
-  speed: (row: R) => number,
+  speed: ((row: R) => number) | undefined,
   apply: (row: R, delta: number) => void
 ) {
   const load = b.normals.reduce((sum, r) => sum + r.impulse, 0);
-  const correction = multiply(b.mass, b.rows.map(speed));
-  const requested = b.rows.map((r, i) => r.impulse - correction[i]!);
+  const correction = speed && multiply(b.mass, b.rows.map(speed));
+  const requested = b.rows.map((r, i) => r.impulse - (correction?.[i] ?? 0));
   const next = bound(requested, b.length * load);
   b.rows.forEach((r, i) => apply(r, next[i]! - r.impulse));
 }
 
+/** Omit speed to clip the existing impulse after a change in normal load. */
 export function sweepResistance<R extends Impulse>(
   p: Point<R>,
-  speed: (row: R) => number,
+  speed: ((row: R) => number) | undefined,
   apply: (row: R, delta: number) => void
 ) {
   for (const b of p.resistance) sweep(b, speed, apply);

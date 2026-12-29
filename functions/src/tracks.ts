@@ -16,7 +16,7 @@ import { raycast } from './collision/queries';
 import { add, cross, dot, neg, scale, sub, unit } from './collision/vector';
 import { fields, scalar, vector } from './continuum/common';
 import { COMBINERS } from './dynamics/solver';
-import { PendingLoads } from './dynamics/pending-loads';
+import { PendingLoads, requireEnabledChassis } from './dynamics/pending-loads';
 import { velocityAtPoint } from './dynamics/actions';
 import { getBodyType, getMass } from './world/bodies';
 import {
@@ -603,6 +603,7 @@ export function applyTrackedVehicle(
   dt: number,
   soil?: Soil
 ): TrackedVehicleTelemetry {
+  requireEnabledChassis(world, v.chassis);
   const mass = chassisMass(world, v.chassis);
   scalar('dt', dt);
   const time = scalar('track time', v.time + dt, 'finite');

@@ -5,6 +5,7 @@ import {
   addCollider,
   addJoint,
   applyForce,
+  applyImpulse,
   applyTorque,
   bodyCount,
   checksum,
@@ -14,6 +15,7 @@ import {
   createWasmStepper,
   createWorld,
   drainEvents,
+  explode,
   getAngularVelocity,
   getCollider,
   getJointReaction,
@@ -43,6 +45,18 @@ const ball = { shape: { type: 'sphere' as const, radius: 0.5 }, density: 1 };
 for (const dims of [2, 3] as const) {
   const v = (x = 0, y = 0, z = 0) => [x, y, z].slice(0, dims);
   const collider = dims === 2 ? disc : ball;
+  it(`excludes paused ${dims}D bodies from explosions while accepting direct impulses`, () => {
+    const w = createWorld({ dims, gravity: v() });
+    const paused = addBody(w, { type: 'dynamic', mass: 2, position: v(1), enabled: false });
+    const active = addBody(w, { type: 'dynamic', mass: 2, position: v(-1) });
+    applyImpulse(w, paused, v(2));
+    expect(explode(w, v(), 2, 8)).toEqual([active]);
+    expect(getLinearVelocity(w, active)).toEqual(v(-2));
+    expect(getLinearVelocity(w, paused)).toEqual(v(1));
+    setBodyEnabled(w, paused, true);
+    expect(explode(w, v(), 2, 8, false)).toContain(paused);
+    expect(getLinearVelocity(w, paused)).toEqual(v(3));
+  });
   it(`retains motion and pending loads in ${dims}D through scalar, SIMD and TypeScript suspension`, () => {
     const w = createWorld({ dims, gravity: v(0, -10) });
     const h = addBody(w, {

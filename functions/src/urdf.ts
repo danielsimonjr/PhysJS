@@ -1,0 +1,294 @@
+/** Read a parsed URDF tree using the structural subset of XML DOM needed here. */
+import {
+  eigSym3,
+  gravity as standardGravity,
+  mat3ToQuat,
+  quaternionConjugate,
+  quaternionFromEuler,
+  quaternionMultiply,
+  quaternionNormalize,
+  quaternionRotate,
+} from '@danielsimonjr/mathts-functions';
+import type { ColliderDescriptor, NumericInput, ShapeDescriptor } from '@danielsimonjr/physjs-core';
+import { frustumHull } from './collision/hull';
+import { add, neg, scale, unit } from './collision/vector';
+import {
+  createScenario,
+  type LoadedScenario,
+  type ScenarioAsset,
+  type ScenarioJoint,
+} from './scenario';
+import { getPosition, getRotation } from './world/bodies';
+import { readValue, rejectUnknownKeys } from './world/validate';
+
+export interface UrdfNode {
+  readonly nodeName: string;
+  readonly nodeType: number;
+  readonly childNodes: ArrayLike<UrdfNode>;
+  getAttribute?(name: string): string | null;
+}
+
+export interface UrdfOptions {
+  /** Root is static by default. A floating base must supply an inertial element. */
+  readonly fixedBase?: boolean;
+  /** Gravity in the authored coordinate frame. Defaults to standard gravity along -Z. */
+  readonly gravity?: NumericInput;
+  /** Explicitly opt into polygonal cylinders with this many sides. */
+  readonly cylinderSides?: number;
+}
+
+export interface UrdfPose {
+  readonly position: number[];
+  readonly rotation: number[];
+}
+
+export interface UrdfRobot extends LoadedScenario {
+  readonly name: string;
+  readonly root: string;
+  /** Link frame expressed in the body's principal frame. */
+  readonly linkFrames: ReadonlyMap<string, UrdfPose>;
+  /** Actuator ratings, available to controllers. Joint stops are applied separately. */
+  readonly ratings: ReadonlyMap<string, { effort?: number; velocity?: number }>;
+}
+
+const identity = (): UrdfPose => ({ position: [0, 0, 0], rotation: [1, 0, 0, 0] });
+const compose = (a: UrdfPose, b: UrdfPose): UrdfPose => ({
+  position: add(a.position, quaternionRotate(a.rotation, b.position)),
+  rotation: quaternionNormalize(quaternionMultiply(a.rotation, b.rotation)),
+});
+function inverse(p: UrdfPose) {
+  const rotation = quaternionConjugate(p.rotation);
+  return { position: quaternionRotate(rotation, neg(p.position)), rotation };
+}
+
+function children(node: UrdfNode, name?: string) {
+  return Array.from(node.childNodes).filter(
+    (c) => c.nodeType === 1 && (name === undefined || c.nodeName === name)
+  );
+}
+function only(node: UrdfNode, allowed: readonly string[]) {
+  for (const child of children(node))
+    if (!allowed.includes(child.nodeName))
+      throw new TypeError(`unsupported URDF <${child.nodeName}> on <${node.nodeName}>`);
+}
+function one(node: UrdfNode, name: string) {
+  const found = children(node, name);
+  if (found.length > 1) throw new TypeError(`duplicate URDF <${name}> on <${node.nodeName}>`);
+  return found[0];
+}
+function required(node: UrdfNode, name: string) {
+  const found = one(node, name);
+  if (!found) throw new TypeError(`missing URDF <${name}> on <${node.nodeName}>`);
+  return found;
+}
+function attr(node: UrdfNode, name: string) {
+  const value = node.getAttribute?.(name)?.trim();
+  if (!value) throw new TypeError(`missing ${node.nodeName}.${name}`);
+  return value;
+}
+function decimal(value: string) {
+  if (
+    !/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(value) ||
+    !Number.isFinite(Number(value))
+  )
+    throw new TypeError('invalid URDF number ' + value);
+  return Number(value);
+}
+const scalar = (node: UrdfNode, key: string) => decimal(attr(node, key));
+function vector(node: UrdfNode, key: string) {
+  const v = attr(node, key).split(/\s+/).map(decimal);
+  if (v.length !== 3) throw new RangeError(`expected three values for ${node.nodeName}.${key}`);
+  return v;
+}
+function origin(node: UrdfNode): UrdfPose {
+  const o = one(node, 'origin');
+  if (!o) return identity();
+  return {
+    position: o.getAttribute?.('xyz') != null ? vector(o, 'xyz') : [0, 0, 0],
+    rotation:
+      o.getAttribute?.('rpy') != null ? quaternionFromEuler(vector(o, 'rpy')) : [1, 0, 0, 0],
+  };
+}
+
+function inertial(node: UrdfNode) {
+  only(node, ['origin', 'mass', 'inertia']);
+  const mass = scalar(required(node, 'mass'), 'value');
+  if (mass <= 0) throw new RangeError('URDF link mass must be positive');
+  const tensor = required(node, 'inertia');
+  const entry = (i: string, j: string) => scalar(tensor, 'i' + [i, j].sort().join(''));
+  const axes = ['x', 'y', 'z'];
+  const matrix = axes.flatMap((i) => axes.map((j) => entry(i, j)));
+  const moments = new Array<number>(3);
+  const basis = new Array<number>(9);
+  eigSym3(moments, basis, matrix);
+  if (
+    !moments.every((x) => Number.isFinite(x) && x > 0) ||
+    moments[2]! > (moments[0]! + moments[1]!) * (1 + 1e-12)
+  )
+    throw new RangeError('invalid URDF inertia tensor');
+  const frame = origin(node);
+  const rotation = quaternionNormalize(
+    quaternionMultiply(frame.rotation, mat3ToQuat(new Array<number>(4), basis))
+  );
+  return { mass, inertia: moments, frame: { position: frame.position, rotation } };
+}
+
+function collision(node: UrdfNode, frame: UrdfPose, options: UrdfOptions): ColliderDescriptor {
+  only(node, ['origin', 'geometry']);
+  const geometry = children(required(node, 'geometry'));
+  if (geometry.length !== 1) throw new TypeError('URDF collision expects one geometry');
+  const g = geometry[0]!;
+  const local = compose(frame, origin(node));
+  let rotation = local.rotation;
+  let shape: ShapeDescriptor;
+  switch (g.nodeName) {
+    case 'sphere':
+      shape = { type: 'sphere', radius: scalar(g, 'radius') };
+      break;
+    case 'box':
+      shape = { type: 'box', halfExtents: scale(vector(g, 'size'), 0.5) };
+      break;
+    case 'capsule':
+    case 'cylinder': {
+      const radius = scalar(g, 'radius'),
+        height = scalar(g, 'length');
+      if (g.nodeName === 'capsule') shape = { type: 'capsule', radius, halfHeight: height / 2 };
+      else {
+        if (options.cylinderSides === undefined)
+          throw new TypeError('URDF cylinders require cylinderSides for a polygonal approximation');
+        shape = frustumHull(radius, radius, height, options.cylinderSides);
+      }
+      rotation = quaternionMultiply(rotation, quaternionFromEuler([Math.PI / 2, 0, 0]));
+      break;
+    }
+    default:
+      throw new TypeError('unsupported URDF collision geometry ' + g.nodeName);
+  }
+  return { shape, offset: local.position, rotation, density: 1, contributesMass: false };
+}
+
+function rating(node: UrdfNode | undefined) {
+  const result: { velocity?: number; effort?: number } = {};
+  for (const key of ['velocity', 'effort'] as const) {
+    if (node && node.getAttribute?.(key) != null) {
+      const value = scalar(node, key);
+      if (value < 0) throw new RangeError('negative joint rating ' + key);
+      result[key] = value;
+    }
+  }
+  return result;
+}
+
+/** Import a single, connected rigid-link tree at zero joint displacement. */
+export function importUrdf(
+  document: { readonly documentElement: UrdfNode | null },
+  options: UrdfOptions = {}
+): UrdfRobot {
+  const robot = document.documentElement;
+  if (!robot || robot.nodeName !== 'robot') throw new TypeError('expected a URDF <robot> document');
+  const name = attr(robot, 'name');
+  only(robot, ['link', 'joint', 'material']);
+  rejectUnknownKeys('URDF options', options, new Set(['fixedBase', 'gravity', 'cylinderSides']));
+  const fixed = options.fixedBase === undefined ? true : options.fixedBase;
+  if (typeof fixed !== 'boolean') throw new TypeError('fixedBase must be boolean');
+  const links = new Map<string, UrdfNode>();
+  for (const link of children(robot, 'link')) {
+    only(link, ['visual', 'collision', 'inertial']);
+    const id = attr(link, 'name');
+    if (links.has(id)) throw new TypeError('duplicate link ' + id);
+    links.set(id, link);
+  }
+  const branches = new Map<string, Array<{ child: string; node: UrdfNode }>>();
+  const parented = new Set<string>();
+  for (const node of children(robot, 'joint')) {
+    only(node, ['origin', 'axis', 'parent', 'child', 'limit']);
+    const parent = attr(required(node, 'parent'), 'link');
+    const child = attr(required(node, 'child'), 'link');
+    if (!links.has(parent) || !links.has(child)) throw new RangeError('unknown joint link');
+    if (parented.has(child)) throw new RangeError('multiple parents for ' + child);
+    parented.add(child);
+    const edges = branches.get(parent) ?? [];
+    edges.push({ child, node });
+    branches.set(parent, edges);
+  }
+  const roots = [...links.keys()].filter((k) => !parented.has(k));
+  if (roots.length !== 1) throw new RangeError('expected a single URDF root');
+  const root = roots[0]!;
+  const poses = new Map([[root, identity()]]);
+  const assets: ScenarioAsset[] = [];
+  const joints: ScenarioJoint[] = [];
+  const linkFrames = new Map<string, UrdfPose>();
+  const ratings = new Map<string, { velocity?: number; effort?: number }>();
+  // Insertion-ordered traversal resolves child transforms independently of file order.
+  for (const [id, pose] of poses) {
+    const link = links.get(id)!;
+    const dynamic = id !== root || !fixed;
+    const massNode = one(link, 'inertial');
+    if (dynamic && !massNode) throw new TypeError('missing inertial for dynamic link ' + id);
+    const mass = massNode ? inertial(massNode) : undefined;
+    const principal = dynamic ? mass!.frame : identity();
+    const frame = inverse(principal);
+    linkFrames.set(id, frame);
+    const body = compose(pose, principal);
+    const colliders = children(link, 'collision').map((c) => collision(c, frame, options));
+    assets.push({
+      id,
+      colliders,
+      body: dynamic
+        ? { type: 'dynamic', ...body, mass: mass!.mass, inertia: mass!.inertia }
+        : { type: 'static', ...body },
+    });
+    for (const { child, node } of branches.get(id) ?? []) {
+      const type = attr(node, 'type');
+      const joint = attr(node, 'name');
+      const childPose = compose(pose, origin(node));
+      poses.set(child, childPose);
+      const base = { id: joint, bodyA: id, bodyB: child, anchorA: childPose.position };
+      if (type === 'fixed') {
+        joints.push({ ...base, type: 'fixed' });
+        continue;
+      }
+      if (type !== 'revolute' && type !== 'continuous' && type !== 'prismatic')
+        throw new TypeError('unsupported URDF joint ' + type);
+      const axisNode = one(node, 'axis');
+      const axis = unit(axisNode ? vector(axisNode, 'xyz') : [1, 0, 0]);
+      if (!axis) throw new RangeError('zero joint axis');
+      const limit = type === 'continuous' ? one(node, 'limit') : required(node, 'limit');
+      ratings.set(joint, rating(limit));
+      joints.push({
+        ...base,
+        type: type === 'prismatic' ? 'prismatic' : 'hinge',
+        axis: quaternionRotate(childPose.rotation, axis),
+        ...(type !== 'continuous' && {
+          limits: [scalar(limit!, 'lower'), scalar(limit!, 'upper')],
+        }),
+      });
+    }
+  }
+  if (poses.size !== links.size) throw new RangeError('URDF contains disconnected cycle');
+  const g = standardGravity.toNumeric('m/s^2');
+  if (typeof g !== 'number') throw new TypeError('invalid gravity conversion');
+  const gravity =
+    options.gravity === undefined
+      ? [0, 0, -g]
+      : readValue('gravity', options.gravity, { components: 3, rule: 'finite' });
+  const loaded = createScenario({
+    version: 1,
+    world: { dims: 3, gravity },
+    assets,
+    instances: assets.map((a) => ({ id: a.id, asset: a.id })),
+    joints,
+  });
+  return { ...loaded, name, root, linkFrames, ratings };
+}
+
+/** Resolve the authored link frame from its current centre-of-mass pose. */
+export function urdfLinkPose(robot: UrdfRobot, id: string): UrdfPose {
+  const handle = robot.bodies.get(id),
+    frame = robot.linkFrames.get(id);
+  if (handle === undefined || frame === undefined) throw new RangeError('unknown URDF link ' + id);
+  return compose(
+    { position: getPosition(robot.world, handle), rotation: getRotation(robot.world, handle) },
+    frame
+  );
+}

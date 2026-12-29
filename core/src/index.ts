@@ -55,6 +55,7 @@ export type {
   ColliderDescriptor,
   ColliderHandle,
   ColliderRecord,
+  InteractionGroups,
   ColliderStore,
 } from './types/collider';
 export type {
@@ -70,6 +71,9 @@ export type { JointDescriptor, JointHandle, JointRecord, JointStore } from './ty
 export type { NumericInput, NumericOutput } from './types/numeric';
 export type {
   BoxShape,
+  ConvexPolyhedronShape,
+  Segment2dShape,
+  TriangleShape,
   Capsule2dShape,
   CapsuleShape,
   CircleShape,

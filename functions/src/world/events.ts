@@ -25,8 +25,8 @@ export function drainEvents(world: World): PhysicsEvent[] {
 }
 
 /**
- * Queues `contactBegin` for pairs that touch now and did not before, and
- * `contactEnd` for pairs that touched before and no longer do. A pair touches
+ * Queues `contactBegin` (or `sensorBegin` for sensors) for pairs that touch now and did not before, and
+ * `contactEnd` (or `sensorEnd`) for pairs that touched before and no longer do. A pair touches
  * when any of its manifold points has depth >= 0 (points inside the margin
  * only do not count).
  */
@@ -36,12 +36,22 @@ export function updateTouching(world: World, manifolds: readonly ContactManifold
       .filter((m) => m.points.some((p) => p.depth >= 0))
       .map((m) => {
         const { colliderA, colliderB, bodyA, bodyB } = m;
-        return [pairKey(m), { colliderA, colliderB, bodyA, bodyB }] as const;
+        // Preserve the event kind even if either collider is removed or changed.
+        const sensor =
+          world.colliders.byHandle.get(colliderA)!.sensor ||
+          world.colliders.byHandle.get(colliderB)!.sensor;
+        return [
+          (sensor ? 'sensor:' : '') + pairKey(m),
+          { colliderA, colliderB, bodyA, bodyB },
+        ] as const;
       })
   );
   const before = world.solver.touching;
-  for (const [key, pair] of before) if (!now.has(key)) emit(world, { type: 'contactEnd', ...pair });
+  for (const [key, pair] of before)
+    if (!now.has(key))
+      emit(world, { type: key.startsWith('sensor:') ? 'sensorEnd' : 'contactEnd', ...pair });
   for (const [key, pair] of now)
-    if (!before.has(key)) emit(world, { type: 'contactBegin', ...pair });
+    if (!before.has(key))
+      emit(world, { type: key.startsWith('sensor:') ? 'sensorBegin' : 'contactBegin', ...pair });
   world.solver.touching = now;
 }

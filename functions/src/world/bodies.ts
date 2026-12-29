@@ -18,6 +18,7 @@ import {
   type NumericOutput,
   type World,
 } from '@danielsimonjr/physjs-core';
+import { constrainVelocity } from './mobility';
 import { wakeSlot } from '../dynamics/sleep';
 import { removeBodyJoints } from '../joints/joints';
 import { removeBodyColliders } from './colliders';
@@ -138,6 +139,8 @@ export function addBody(world: World, descriptor: BodyDescriptor): BodyHandle {
 /** Removes a body. Its handle, and every copy of it, becomes invalid. */
 export function removeBody(world: World, handle: BodyHandle): void {
   const slot = requireSlot(world.bodies, handle);
+  world.targets?.delete(handle);
+  world.locks?.delete(handle);
   removeBodyColliders(world, handle);
   removeBodyJoints(world, handle);
   releaseSlot(world.bodies, slot);
@@ -198,6 +201,7 @@ function fieldSetter(name: DescriptorFieldName): FieldSetter {
   return (world, handle, value) => {
     const slot = requireSlot(world.bodies, handle);
     writeColumn(world.bodies, name, slot, readField(world, name, value, typeRow(world, slot)));
+    constrainVelocity(world, handle);
     wakeSlot(world, slot);
   };
 }

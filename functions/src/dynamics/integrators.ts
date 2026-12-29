@@ -9,7 +9,7 @@ import {
   quaternionNormalize,
 } from '@danielsimonjr/mathts-functions';
 import { BODY_FIELDS, type BodyStore, type IntegratorName } from '@danielsimonjr/physjs-core';
-import { SAMPLE_LAYOUT } from './sample';
+import { SAMPLE_LAYOUT, worldInverseInertia } from './sample';
 
 const LINEAR = BODY_FIELDS.linearVelocity.components;
 const ANGULAR = BODY_FIELDS.angularVelocity.components;
@@ -78,7 +78,44 @@ const semiImplicitEuler: IntegratorFns = {
   },
 };
 
+/**
+ * Torque and contact updates occur at fixed orientation. During the free turn,
+ * transport world angular momentum L, evaluating ω = R I⁻¹ Rᵀ L at a predicted
+ * midpoint orientation. This captures gyroscopic precession without inverting
+ * a general tensor. Infinite moments (locked axes) keep the basic turn.
+ */
+const momentum: IntegratorFns = {
+  velocity: semiImplicitEuler.velocity,
+  position(store, slot, dt) {
+    const { inertia, inverseInertia, angularVelocity, rotation } = store.fields;
+    const j = slot * ANGULAR;
+    const triple = (field: Float64Array) => Array.from(field.subarray(j, j + 3));
+    const moments = triple(inertia);
+    const w = triple(angularVelocity);
+    if (
+      !moments.every(Number.isFinite) ||
+      !w.some((x) => x !== 0) ||
+      moments.every((x) => x === moments[0])
+    ) {
+      semiImplicitEuler.position(store, slot, dt);
+      return;
+    }
+    const k = slot * ORIENTATION;
+    const q = Array.from(rotation.subarray(k, k + 4));
+    // The tensor transform accepts any diagonal, including the moments themselves.
+    const L = worldInverseInertia(q, moments, w);
+    const inverse = triple(inverseInertia);
+    turn(store, slot, w, dt / 2);
+    const omega = () => worldInverseInertia(Array.from(rotation.subarray(k, k + 4)), inverse, L);
+    angularVelocity.set(omega(), j);
+    rotation.set(q, k);
+    semiImplicitEuler.position(store, slot, dt);
+    angularVelocity.set(omega(), j);
+  },
+};
+
 /** Every integrator, keyed by its catalog name. */
 export const INTEGRATORS: Readonly<Record<IntegratorName, IntegratorFns>> = Object.freeze({
   'semi-implicit-euler': semiImplicitEuler,
+  'angular-momentum': momentum,
 });

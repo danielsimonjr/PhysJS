@@ -3,6 +3,7 @@
  * `BODY_FIELDS`, plus the settings `createWorld` resolved.
  */
 
+import type { BodyHandle } from './body';
 import type { BodyFieldName } from '../catalog/body-fields';
 import type { IntegratorName } from '../catalog/integrators';
 import type { SupportedDims } from '../config';
@@ -21,6 +22,8 @@ export interface WorldOptions {
   gravity?: NumericInput;
   /** Integrator name. Defaults to `WORLD_DEFAULTS.integrator`. */
   integrator?: IntegratorName;
+  /** Overrides for this world's contact solver, joints and sleeping. */
+  solver?: Partial<NonNullable<SolverState['options']>>;
   /** Bodies the store holds before it first grows. A positive integer. */
   initialBodyCapacity?: number;
 }
@@ -59,6 +62,10 @@ export interface World {
   steps: number;
   /** Body storage. */
   readonly bodies: BodyStore;
+  /** World-axis translation constraints and fixed rotation flags. */
+  locks?: Map<BodyHandle, { translation: boolean[]; rotation: boolean }>;
+  /** One-step prescribed motion, keyed by live kinematic-position handles. */
+  targets?: Map<BodyHandle, { position: number[]; rotation: number[] }>;
   /** Colliders, keyed by handle. */
   readonly colliders: ColliderStore;
   /** Sweep-and-prune order kept between `findContacts` calls. */

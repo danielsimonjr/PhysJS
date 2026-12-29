@@ -106,8 +106,8 @@ export function createWasmStepper(): typeof step {
     if (count) flush();
   }
 
-  return (world, dt) => {
-    if (world.integrator !== 'semi-implicit-euler') return step(world, dt);
-    stepWithPhases(world, dt, velocity, position);
+  return (world, dt, hooks) => {
+    if (world.integrator !== 'semi-implicit-euler') return step(world, dt, hooks);
+    stepWithPhases(world, dt, velocity, position, hooks);
   };
 }

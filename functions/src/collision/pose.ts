@@ -1,16 +1,21 @@
 /**
- * Body poses for collision. 0.2 colliders sit at their body's origin, aligned
- * with its axes, so a collider's pose is its body's position and rotation.
+ * Rigid body and collider poses for collision.
  * Rotations are MathTS `[w, x, y, z]` unit quaternions.
  */
 
 import {
   quaternionConjugate,
+  quaternionMultiply,
   quaternionNormalize,
   quaternionRotate,
   quaternionToRotationMatrix,
 } from '@danielsimonjr/mathts-functions';
-import { BODY_FIELDS, type BodyHandle, type World } from '@danielsimonjr/physjs-core';
+import {
+  BODY_FIELDS,
+  type BodyHandle,
+  type ColliderRecord,
+  type World,
+} from '@danielsimonjr/physjs-core';
 import { requireSlot } from '../world/handles';
 import { readColumn } from '../world/storage';
 import { add, sub, type Vec } from './vector';
@@ -59,3 +64,13 @@ export const pointToWorld = (pose: Pose, p: Vec): number[] =>
 /** A world point in the local frame. */
 export const pointToLocal = (pose: Pose, p: Vec): number[] =>
   directionToLocal(pose, sub(p, pose.position));
+
+/** Compose the local collider transform with its parent body transform. */
+export function colliderPose(world: World, collider: ColliderRecord): Pose {
+  const parent = bodyPose(world, collider.body);
+  if (!collider.offset && !collider.rotation) return parent;
+  const position = collider.offset ? pointToWorld(parent, collider.offset) : parent.position;
+  return collider.rotation
+    ? makePose(position, quaternionMultiply([...parent.rotation], [...collider.rotation]))
+    : { ...parent, position };
+}

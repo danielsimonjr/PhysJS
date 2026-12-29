@@ -21,14 +21,41 @@ export interface JointDescriptor {
   readonly anchorB?: NumericInput;
   /** Whether the two bodies still collide with each other. Defaults to false. */
   readonly collideConnected?: boolean;
-  /** Hinge axis, world frame (hinge only); normalized. */
+  /** World axis for hinge, prismatic, cylindrical and wheel joints. Normalized on input. */
   readonly axis?: NumericInput;
-  /** Spring stiffness, N/m (spring only). */
+  /** Spin axis of a 3D wheel. Perpendicular to the suspension axis. */
+  readonly axle?: NumericInput;
+  /** World-frame velocity commands on a motor joint, m/s and rad/s. */
+  readonly linearVelocity?: NumericInput;
+  readonly angularVelocity?: NumericInput;
+  /** Steering target in radians around the 3D suspension axis. */
+  readonly steeringAngle?: number;
+  /** Maximum alignment torque in N m for a parallel joint. */
+  readonly maxTorque?: number;
+  /** Servo target (metres or radians), stiffness and optional damping. */
+  readonly motorTarget?: number;
+  readonly motorStiffness?: number;
+  readonly motorDamping?: number;
+  /** Spring stiffness, N/m for spring or wheel and N m/rad for parallel. */
   readonly stiffness?: number;
-  /** Spring damping, N s/m (spring only). Defaults to 0. */
+  /** Spring damping, N s/m (spring or wheel). Defaults to 0. */
   readonly damping?: number;
-  /** Spring rest length, metres (spring only). Defaults to the anchor distance. */
+  /** Spring or distance rest length in metres, or signed wheel offset along its axis. */
   readonly restLength?: number;
+  /** Rope length in metres. Defaults to the initial anchor separation. */
+  readonly maxLength?: number;
+  /** Lower and upper bounds, in metres for sliders and radians for hinges. */
+  readonly limits?: NumericInput;
+  /** Speed of B relative to A. Linear drives use m/s, rotary and wheel drives use rad/s. */
+  readonly motorSpeed?: number;
+  /** Required with motorSpeed on prismatic and cylindrical joints, N. */
+  readonly maxMotorForce?: number;
+  /** Required with motorSpeed on hinge, wheel and revolute joints, N m. */
+  readonly maxMotorTorque?: number;
+  /** Remove this joint after a step exceeding this reaction force, N. */
+  readonly breakForce?: number;
+  /** Remove this joint after a step exceeding this reaction couple, N m. */
+  readonly breakTorque?: number;
 }
 
 /** A stored joint. Local vectors are in each body's frame. */
@@ -43,20 +70,43 @@ export interface JointRecord {
   readonly localAnchorA: readonly [number, number, number];
   /** Anchor in body B's frame. */
   readonly localAnchorB: readonly [number, number, number];
-  /** Hinge axis in body A's frame (unit), or zeros. */
+  /** Joint axis in body A's frame (unit), or zeros. */
   readonly localAxisA: readonly [number, number, number];
-  /** Hinge axis in body B's frame (unit), or zeros. */
+  /** Joint axis in body B's frame (unit), or zeros. */
   readonly localAxisB: readonly [number, number, number];
   /** Relative rotation `conj(qA) qB` when the joint was added. */
   readonly reference: readonly [number, number, number, number];
   /** Whether the bodies collide with each other. */
   readonly collideConnected: boolean;
-  /** Spring stiffness, N/m; 0 for other types. */
+  /** Spring or wheel stiffness in N/m. */
   readonly stiffness: number;
   /** Spring damping, N s/m. */
   readonly damping: number;
-  /** Spring rest length, metres. */
+  /** Spring, distance, maximum rope length or signed wheel rest offset in metres. */
   readonly restLength: number;
+  /** Wheel spin axes in body frames and steering command in radians. */
+  readonly axle?: {
+    readonly a: readonly number[];
+    readonly b: readonly number[];
+    readonly steeringAngle: number;
+  };
+  readonly maxTorque?: number;
+  readonly linearDrive?: { readonly velocity: readonly number[]; readonly cap: number };
+  readonly angularDrive?: { readonly velocity: readonly number[]; readonly cap: number };
+  readonly servo?: {
+    readonly target: number;
+    readonly stiffness: number;
+    readonly damping: number;
+    readonly maxEffort: number;
+  };
+  /** Lower and upper slider or angular stops. */
+  readonly limits?: readonly [number, number];
+  /** Relative velocity motor and absolute force or torque cap. */
+  readonly motor?: { readonly speed: number; readonly maxEffort: number };
+  readonly breakForce?: number;
+  readonly breakTorque?: number;
+  /** World reaction force and pure couple applied to B at its anchor. */
+  readonly reaction?: { readonly force: readonly number[]; readonly torque: readonly number[] };
 }
 
 /** Joints of a world, keyed by handle. */

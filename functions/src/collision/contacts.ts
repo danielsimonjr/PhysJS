@@ -11,7 +11,7 @@ import { readValue, rejectUnknownKeys, requireRecord } from '../world/validate';
 import { isPlanar } from '../world/planar';
 import { sweepAndPrune } from './broadphase';
 import { manifoldPoints, proximity } from './narrowphase';
-import { bodyPose } from './pose';
+import { colliderPose } from './pose';
 import { shapeProxy, type Proxy } from './proxy';
 
 /** What `findContacts` takes. */
@@ -24,7 +24,7 @@ const OPTION_KEYS: ReadonlySet<string> = new Set(['margin']);
 
 /** The proxy of a collider in its body's current pose. */
 export const colliderProxy = (world: World, collider: ColliderRecord): Proxy =>
-  shapeProxy(collider.shape, bodyPose(world, collider.body));
+  shapeProxy(collider.shape, colliderPose(world, collider));
 
 /** Reads the contact margin from options, defaulting to `COLLISION_DEFAULTS.margin`. */
 function readMargin(options: ContactOptions | undefined): number {
@@ -51,7 +51,7 @@ function readMargin(options: ContactOptions | undefined): number {
  * findContacts(world); // one manifold, normal [0, 1, 0], depth 0.1
  * ```
  *
- * Pairs come from sweep-and-prune; pairs on one body and pairs of two
+ * Pairs come from sweep-and-prune; pairs on one body and non-sensor pairs of two
  * non-dynamic bodies are skipped. Normals point from `colliderA` to `colliderB`.
  */
 export function findContacts(world: World, options?: ContactOptions): ContactManifold[] {

@@ -1,17 +1,42 @@
-/**
- * Collider records. Field names follow fourJS's `ColliderDescriptor`; 0.1
- * colliders sit at the body origin, aligned with the body axes.
- */
+/** Collider geometry, material and interaction settings. */
 
+import type { NumericInput } from './numeric';
 import type { BodyHandle } from './body';
 import type { ShapeDescriptor } from './shape';
 
 /** Opaque collider handle, unique within its world. */
 export type ColliderHandle = number & { readonly __physjsBrand: 'ColliderHandle' };
 
+/** Both unsigned 32-bit masks must accept the other collider's membership. */
+export interface InteractionGroups {
+  readonly membership: number;
+  readonly filter: number;
+}
+
+interface InteractionSettings {
+  /** Maximum rolling angular impulse per unit normal impulse, metres. */
+  readonly rollingFriction?: number;
+  /** Maximum twisting angular impulse per unit normal impulse, metres. */
+  readonly spinningFriction?: number;
+  /** Request sensor events instead of force-producing contacts. Defaults to false. */
+  readonly sensor?: boolean;
+  /** Include in queries, contacts and overlap events. Defaults to true. */
+  readonly enabled?: boolean;
+  /** Detection stage. Defaults to all bits set. */
+  readonly collisionGroups?: InteractionGroups;
+  /** Impulse stage. Defaults to all bits set. */
+  readonly solverGroups?: InteractionGroups;
+  /** Include mass and inertia even while disabled. Defaults to true. */
+  readonly contributesMass?: boolean;
+}
+
 /** What `addCollider` takes. */
-export interface ColliderDescriptor {
-  /** Collision shape, centred on the body origin. */
+export interface ColliderDescriptor extends InteractionSettings {
+  /** Displacement in body coordinates in metres. */
+  readonly offset?: NumericInput;
+  /** Local orientation, [w,x,y,z] in 3D or [angle] in 2D. */
+  readonly rotation?: NumericInput;
+  /** Collision shape, centred on its local origin. */
   readonly shape: ShapeDescriptor;
   /** Mass per unit volume, kg/m^3, > 0. */
   readonly density: number;
@@ -22,7 +47,7 @@ export interface ColliderDescriptor {
 }
 
 /** A stored collider and its mass properties from MathTS `massProperties`. */
-export interface ColliderRecord {
+export interface ColliderRecord extends InteractionSettings {
   /** Body the collider is attached to. */
   readonly body: BodyHandle;
   /** Validated copy of the shape. */
@@ -31,7 +56,13 @@ export interface ColliderRecord {
   readonly density: number;
   /** Mass, kg. */
   readonly mass: number;
-  /** Principal moments about the body origin, kg m^2. */
+  /** Body-relative displacement as a 3-vector, metres. */
+  readonly offset?: readonly [number, number, number];
+  /** Body-relative unit quaternion in wxyz order. */
+  readonly rotation?: readonly [number, number, number, number];
+  /** Upper off-diagonal entries xy, xz and yz of the inertia tensor about the body origin. */
+  readonly crossInertia?: readonly [number, number, number];
+  /** Diagonal entries of inertia about the body origin, kg m^2. */
   readonly inertia: readonly [number, number, number];
   /** Friction coefficient. */
   readonly friction: number;

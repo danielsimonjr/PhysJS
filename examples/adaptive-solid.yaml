@@ -1,0 +1,21 @@
+version: 1
+type: solid
+options:
+  material: neo-hookean
+  damping: 10
+  nodes:
+    - position: [0, 0, 0]
+      fixed: [true, true, true]
+    - position: [1, 0, 0]
+      fixed: [false, true, true]
+      load: [-1500, 0, 0]
+    - position: [0, 1, 0]
+      fixed: [true, true, true]
+    - position: [0, 0, 1]
+      fixed: [true, true, true]
+  elements:
+    - type: tetra
+      nodes: [0, 1, 2, 3]
+      density: 24
+      young: 6000
+      poisson: 0.25

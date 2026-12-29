@@ -123,6 +123,75 @@ The [reference data](../../functions/tests/fixtures/chrono-modes.json) contain s
 
 [Finite-strain solids, beams and flat shells](SOLID_MECHANICS.md) covers hyperelastic tetrahedra, geometric trusses, beam bending and torsion, orthotropic laminates, membrane and plate response, implicit dynamics and how to check convergence. The example inputs are [solid.yaml](../../examples/solid.yaml), [frame.json](../../examples/frame.json), [shell.yaml](../../examples/shell.yaml) and [laminate.yaml](../../examples/laminate.yaml).
 
+## Adaptive implicit dynamics
+
+`stepAdaptive(model, dt, options)` integrates an entire interval in seconds on existing version 1 `solid`, `planar-beam` and `plastic` models. The [compression example](../../examples/adaptive-solid.yaml) applies −1500 N to one free axis of a neo-Hookean tetrahedron with mass-proportional damping. The first large time step exceeds the chosen Newton iteration budget. The controller shortens the step and retries.
+
+```ts
+import { readFileSync } from 'node:fs';
+import { loadContinuum, stepAdaptive, AdaptiveStepError } from '@danielsimonjr/physjs';
+
+const s = loadContinuum(readFileSync('examples/adaptive-solid.yaml', 'utf8'), 'yaml');
+if (s.type !== 'solid') throw Error('Expected a solid');
+try {
+  const report = stepAdaptive(s, 0.035, {
+    relativeTolerance: 1e-5,
+    newton: { maxIterations: 3 },
+  });
+  console.log(s.time, s.displacement[3], s.velocity[3]); // 0.035 s, −0.68205 m, −25.348 m/s
+  console.log(report.accepted, report.rejected, report.maxError);
+} catch (error) {
+  if (error instanceof AdaptiveStepError) console.error(error.report, error.cause);
+  throw error;
+}
+```
+
+### Implicit stages and error control
+
+The default elastic method `'sdirk2'` is a second-order, L-stable singly diagonally implicit Runge–Kutta method. For the combined displacement and velocity state y with time derivative f, set γ = 1 − 1/√2. Each trial of duration h uses two implicit stages
+
+1. Y₁ = y + γ h f(Y₁)
+2. Y₂ = y + (1 − γ) h f(Y₁) + γ h f(Y₂).
+
+The value at the end of the trial is Y₂. Both stages reuse the nonlinear backward Euler equations with the existing material tangents and line search. The scalar stability function (1 + (1 − 2γ) z) / (1 − γz)² tends to zero for very stiff decaying modes. The first-order `'backward-euler'` method is also available for elastic models. Plastic models always use backward Euler so every stress update follows a chronological sequence of return mappings.
+
+A proposed step of size h is solved once in full and again as two half steps from the same starting state. For each component with full-step value a and two-half-step value b, the estimated local error ratio is
+
+```
+|b − a| / ((2ᵖ − 1) × (absoluteTolerance + relativeTolerance × max(|a|, |b|)))
+```
+
+Here p is the method order. The controller takes the maximum over free displacements and velocities, including beam angles and angular rates. For plasticity it also checks the equivalent plastic strain and every component of plastic strain, including elements with imposed motion on all axes. The two-half-step state is accepted when the ratio e is at most one. The next trial multiplies h by `0.9 × e^(−1/(p+1))`, bounded between 0.1 and 3. An inadmissible deformation, singular Newton system, iteration limit or failed line search halves the step. Each retry starts from the last accepted state.
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `initialStep` | min(dt, maxStep) | First proposed interval in seconds. |
+| `maxStep` | dt | Upper bound in seconds. |
+| `minStep` | min(dt, maxStep) × 2⁻²⁴ | Lower bound for retries. The final interval may be shorter to reach dt. |
+| `maxAttempts` | 10000 | Combined limit on accepted and rejected trials. |
+| `relativeTolerance` | 1e−3 | Dimensionless. Set to zero for purely absolute control. |
+| `displacementTolerance` | 1e−7 | Positive absolute tolerance in m or rad. |
+| `velocityTolerance` | 1e−6 | Positive absolute tolerance in m/s or rad/s. |
+| `strainTolerance` | 1e−8 | Positive absolute tolerance for plastic history. |
+| `newton` | Existing stage defaults | Per-stage `maxIterations`, `absoluteTolerance` and `relativeTolerance` control force equilibrium. |
+
+The report counts `accepted` and `rejected` trials, `solverFailures` among those rejections and all attempted stage `solves`. It gives `elapsed`, `minAcceptedStep`, `maxAcceptedStep`, `maxError` over accepted trials and `lastError` for the latest attempt. Use `nextStep` as the next call's `initialStep` for smooth loading. A complete call advances the clock to its original value plus dt. Failure to progress, exhaustion of attempts or rejection at the step floor raises `AdaptiveStepError`. Its report records trial progress. The caller's motion, clock, reactions, previously accepted loads and plastic history remain unchanged after failure.
+
+External forces remain constant over the requested interval. Prescribed beam and plastic support coordinates interpolate linearly to their targets over that same interval. Split calls at changes of loading or direction. The estimate controls local time error. Mesh error, accumulated drift, imperfect Newton convergence and unresolved yield transitions can still affect the solution. Refine tolerances and the step ceiling to check sensitive results. A successful trial requires six implicit stage solves for SDIRK2 or three for backward Euler.
+
+### Adaptive integration checks
+
+The [tests](../../functions/tests/adaptive.test.ts) measure both time convergence orders on a harmonic oscillator, resolve the fast mode of u″ + 1001 u′ + 1000 u = 0 and check angular dynamics, imposed support motion, nonproportional plastic flow, failed trials and complete rollback.
+
+For the compression example the free mass is 1 kg. With initial conditions u = u′ = 0 and stretch J = 1 + u, the reduced equation is u″ = −1500 − 400 (J + (ln J − 1) / J) − 10 u′ in SI units. Independent SciPy 1.17 `solve_ivp` integrations with Radau and DOP853, relative tolerance 10⁻¹² and absolute tolerance 10⁻¹⁴, give u ≈ −0.682099916324 m and u′ ≈ −25.34607063 m/s at 35 ms. The following PhysJS runs use the example above, varying only the relative tolerance.
+
+| Relative tolerance | Accepted | Rejected | Displacement (m) | Velocity (m/s) |
+| ---: | ---: | ---: | ---: | ---: |
+| 1e−2 | 3 | 1 | −0.675498 | −25.515262 |
+| 1e−3 | 7 | 5 | −0.681072 | −25.376272 |
+| 1e−4 | 16 | 5 | −0.681836 | −25.354008 |
+| 1e−5 | 29 | 3 | −0.682047 | −25.347952 |
+
 ## Peridynamics
 
 [Bond-based peridynamics](PERIDYNAMICS.md) covers the three-dimensional prototype microelastic brittle law, reference neighborhoods, support reactions, damage and irreversible fracture. Try the [tension example](../../examples/fracture.yaml).

@@ -1,0 +1,293 @@
+import { fields, finite, scalar } from './common';
+import { InvalidDeformation, NewtonFailure } from './nonlinear';
+import { stepPlanarBeam, type PlanarBeam } from './planar-beam';
+import { stepPlastic, type Plastic } from './plastic';
+import { stepSolid, type Solid, type SolidSolverOptions } from './solid';
+
+export type AdaptiveModel = Solid | Plastic | PlanarBeam;
+export type AdaptiveMethod = 'sdirk2' | 'backward-euler';
+
+export interface AdaptiveStepOptions {
+  /** Elastic models default to L-stable SDIRK2. Plastic models require backward Euler. */
+  readonly method?: AdaptiveMethod;
+  /** Proposed macro step and limits in seconds. */
+  readonly initialStep?: number;
+  readonly minStep?: number;
+  readonly maxStep?: number;
+  /** Maximum number of accepted and rejected macro steps together. */
+  readonly maxAttempts?: number;
+  /** Dimensionless local error tolerance. Defaults to 1e-3. */
+  readonly relativeTolerance?: number;
+  /** Absolute floors in m or rad, m/s or rad/s, and dimensionless plastic strain. */
+  readonly displacementTolerance?: number;
+  readonly velocityTolerance?: number;
+  readonly strainTolerance?: number;
+  /** Force equilibrium within each implicit stage. */
+  readonly newton?: Omit<SolidSolverOptions, 'steps'>;
+}
+
+export interface AdaptiveStepReport {
+  method: AdaptiveMethod;
+  reason: 'completed' | 'minimum-step' | 'attempt-limit' | 'no-progress';
+  accepted: number;
+  rejected: number;
+  /** Rejections caused by failed implicit solves, included in rejected. */
+  solverFailures: number;
+  /** Implicit stage solves attempted, including discarded trials. */
+  solves: number;
+  /** Interval covered by accepted trials in seconds, even when the call rolls back. */
+  elapsed: number;
+  minAcceptedStep: number;
+  maxAcceptedStep: number;
+  /** Largest accepted scaled local error. */
+  maxError: number;
+  /** Most recent trial error, or infinity if an implicit solve failed. */
+  lastError: number;
+  /** Proposed next macro step in seconds. */
+  nextStep: number;
+}
+
+export class AdaptiveStepError extends RangeError {
+  constructor(
+    readonly report: AdaptiveStepReport,
+    cause?: unknown
+  ) {
+    super(
+      `Adaptive step failed (${report.reason}) after ${report.accepted} accepted and ${report.rejected} rejected steps`,
+      { cause }
+    );
+    this.name = 'AdaptiveStepError';
+  }
+}
+
+// Geometry and material data are shared. The plastic driver replaces history
+// with a fresh array on convergence and never writes through to earlier entries.
+function fork(s: AdaptiveModel): AdaptiveModel {
+  const motion = {
+    displacement: s.displacement.slice(),
+    velocity: s.velocity.slice(),
+    reaction: s.reaction.slice(),
+  };
+  if (s.type === 'solid') return { ...s, ...motion };
+  return {
+    ...s,
+    ...motion,
+    prescribed: s.prescribed.slice(),
+    previousLoad: s.previousLoad.slice(),
+  };
+}
+
+interface Tolerances {
+  relative: number;
+  displacement: number;
+  velocity: number;
+  strain: number;
+}
+
+// A componentwise maximum avoids diluting a local yielding event in a large mesh.
+function difference(coarse: AdaptiveModel, fine: AdaptiveModel, tol: Tolerances): number {
+  let error = 0;
+  function measure(a: number, b: number, absolute: number) {
+    const scale = absolute + tol.relative * Math.max(Math.abs(a), Math.abs(b));
+    error = Math.max(error, Math.abs(a - b) / scale);
+  }
+  for (const i of fine.free) {
+    measure(coarse.displacement[i]!, fine.displacement[i]!, tol.displacement);
+    measure(coarse.velocity[i]!, fine.velocity[i]!, tol.velocity);
+  }
+  if (fine.type === 'plastic' && coarse.type === 'plastic') {
+    for (const [i, a] of fine.history.entries()) {
+      const b = coarse.history[i]!;
+      measure(a.equivalentPlasticStrain, b.equivalentPlasticStrain, tol.strain);
+      if (a.type === 'truss' && b.type === 'truss')
+        measure(a.plasticStrain, b.plasticStrain, tol.strain);
+      else if (a.type === 'tetra' && b.type === 'tetra') {
+        for (let j = 0; j < 3; j++)
+          for (let k = 0; k < 3; k++)
+            measure(a.plasticStrain[j]![k]!, b.plasticStrain[j]![k]!, tol.strain);
+      }
+    }
+  }
+  return error;
+}
+
+const gamma = 1 - 1 / Math.SQRT2;
+
+/** Adapt the time step of a nonlinear structure using step doubling. The
+ * complete requested interval commits atomically, including any plastic flow. */
+export function stepAdaptive(
+  s: AdaptiveModel,
+  dt: number,
+  options: AdaptiveStepOptions = {}
+): AdaptiveStepReport {
+  if (s.type !== 'solid' && s.type !== 'planar-beam' && s.type !== 'plastic')
+    throw new TypeError('Expected a solid, planar beam or plastic model');
+  scalar('dt', dt);
+  const end = scalar('time', s.time + dt);
+  if (end <= s.time) throw new RangeError('Time interval below clock resolution');
+  fields('adaptive solver', options, [
+    'method',
+    'initialStep',
+    'minStep',
+    'maxStep',
+    'maxAttempts',
+    'relativeTolerance',
+    'displacementTolerance',
+    'velocityTolerance',
+    'strainTolerance',
+    'newton',
+  ]);
+  const {
+    method = s.type === 'plastic' ? 'backward-euler' : 'sdirk2',
+    maxStep = dt,
+    minStep = Math.min(dt, maxStep) * 2 ** -24,
+    initialStep = Math.min(dt, maxStep),
+    maxAttempts = 10000,
+    relativeTolerance = 1e-3,
+    displacementTolerance = 1e-7,
+    velocityTolerance = 1e-6,
+    strainTolerance = 1e-8,
+    newton = {},
+  } = options;
+  if (method !== 'sdirk2' && method !== 'backward-euler')
+    throw new RangeError('Unknown adaptive method');
+  if (method === 'sdirk2' && s.type === 'plastic')
+    throw new RangeError('Plastic history requires backward Euler');
+  fields('newton', newton, ['maxIterations', 'relativeTolerance', 'absoluteTolerance']);
+  scalar('minStep', minStep);
+  scalar('maxStep', maxStep);
+  scalar('initialStep', initialStep);
+  if (minStep > maxStep) throw new RangeError('minStep exceeds maxStep');
+  if (!Number.isSafeInteger(maxAttempts) || maxAttempts <= 0)
+    throw new RangeError('Invalid maxAttempts');
+  scalar('relativeTolerance', relativeTolerance, 'nonNegative');
+  if (relativeTolerance >= 1) throw new RangeError('Expected relativeTolerance < 1');
+  const tol = {
+    relative: relativeTolerance,
+    displacement: scalar('displacementTolerance', displacementTolerance),
+    velocity: scalar('velocityTolerance', velocityTolerance),
+    strain: scalar('strainTolerance', strainTolerance),
+  };
+  finite(s.displacement);
+  finite(s.velocity);
+  finite(s.load);
+  const fixed: number[] = [];
+  if (s.type !== 'solid') {
+    finite(s.prescribed);
+    const free = new Set(s.free);
+    for (let i = 0; i < s.displacement.length; i++) {
+      if (!free.has(i)) fixed.push(i);
+      else if (s.prescribed[i] !== 0)
+        throw new RangeError('Prescribed displacement requires a fixed axis');
+    }
+  }
+  const clamp = (h: number) => Math.min(maxStep, Math.max(minStep, h));
+  const report: AdaptiveStepReport = {
+    method,
+    reason: 'completed',
+    accepted: 0,
+    rejected: 0,
+    solverFailures: 0,
+    solves: 0,
+    elapsed: 0,
+    minAcceptedStep: 0,
+    maxAcceptedStep: 0,
+    maxError: 0,
+    lastError: 0,
+    nextStep: clamp(initialStep),
+  };
+
+  // Every trial follows the same linear support path over the entire call.
+  function stage(work: AdaptiveModel, h: number, target: number) {
+    if (work.type !== 'solid' && s.type !== 'solid') {
+      const fraction = target / dt;
+      for (const i of fixed)
+        work.prescribed[i] = (1 - fraction) * s.displacement[i]! + fraction * s.prescribed[i]!;
+    }
+    report.solves++;
+    if (work.type === 'solid') stepSolid(work, h, newton);
+    else if (work.type === 'plastic') stepPlastic(work, h, newton);
+    else stepPlanarBeam(work, h, newton);
+  }
+
+  function integrate(start: AdaptiveModel, h: number, target: number) {
+    const work = fork(start);
+    if (method === 'backward-euler') {
+      stage(work, h, target);
+    } else {
+      // Alexander SDIRK2. Both diagonal stages are backward Euler solves
+      // of duration γh. Stage two starts at y_n + (1−γ) h f(Y_1).
+      const diagonal = gamma * h;
+      stage(work, diagonal, target - (1 - gamma) * h);
+      const ratio = (1 - gamma) / gamma;
+      for (const i of start.free) {
+        const u = start.displacement[i]!,
+          v = start.velocity[i]!;
+        work.displacement[i] = u + ratio * (work.displacement[i]! - u);
+        work.velocity[i] = v + ratio * (work.velocity[i]! - v);
+      }
+      // Prescribed motion has constant velocity throughout the ramp.
+      for (const i of fixed) {
+        const u = start.displacement[i]!;
+        work.displacement[i] = u + ratio * (work.displacement[i]! - u);
+      }
+      stage(work, diagonal, target);
+    }
+    work.time = start.time + h;
+    return work;
+  }
+
+  const order = method === 'sdirk2' ? 2 : 1;
+  let accepted = s;
+  let correction = 0;
+  function fail(reason: AdaptiveStepReport['reason'], cause?: unknown): never {
+    report.reason = reason;
+    throw new AdaptiveStepError(report, cause);
+  }
+  while (report.elapsed < dt) {
+    if (report.accepted + report.rejected >= maxAttempts) fail('attempt-limit');
+    const remaining = dt - report.elapsed;
+    const h = Math.min(report.nextStep, remaining);
+    // Compensate accepted time sums and absorb a roundoff-sized final gap.
+    // Otherwise ten nominal 0.1 s steps can trigger a singular 1e−16 s solve.
+    const increment = h - correction;
+    const sum = report.elapsed + increment;
+    const target = dt - sum <= 4 * Number.EPSILON * dt ? dt : sum;
+    if (target <= report.elapsed || (gamma * h) / 2 === 0) fail('no-progress');
+    let fine: AdaptiveModel | undefined;
+    let error = Infinity;
+    let failure: unknown;
+    try {
+      const coarse = integrate(accepted, h, target);
+      const mid = integrate(accepted, h / 2, report.elapsed + h / 2);
+      fine = integrate(mid, h / 2, target);
+      error = difference(coarse, fine, tol) / (2 ** order - 1);
+    } catch (cause) {
+      if (!(cause instanceof NewtonFailure || cause instanceof InvalidDeformation)) throw cause;
+      report.solverFailures++;
+      failure = cause;
+    }
+    report.lastError = error;
+    if (fine && error <= 1) {
+      accepted = fine;
+      correction = sum - report.elapsed - increment;
+      report.elapsed = target;
+      report.accepted++;
+      report.minAcceptedStep = Math.min(report.minAcceptedStep || h, h);
+      report.maxAcceptedStep = Math.max(report.maxAcceptedStep, h);
+      report.maxError = Math.max(report.maxError, error);
+    } else {
+      report.rejected++;
+      if (h <= minStep) fail('minimum-step', failure);
+    }
+    const factor = failure ? 0.5 : Math.min(3, Math.max(0.1, 0.9 * error ** (-1 / (order + 1))));
+    report.nextStep = clamp(h * factor);
+  }
+  s.displacement.set(accepted.displacement);
+  s.velocity.set(accepted.velocity);
+  s.reaction.set(accepted.reaction);
+  if (s.type !== 'solid' && accepted.type !== 'solid') s.previousLoad.set(accepted.previousLoad);
+  if (s.type === 'plastic' && accepted.type === 'plastic') s.history = accepted.history;
+  s.time = end;
+  return report;
+}

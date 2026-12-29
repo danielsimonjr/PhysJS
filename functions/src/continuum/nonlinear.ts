@@ -4,6 +4,7 @@ import type { SolidSolverOptions, SolidSolveResult } from './solid';
 import type { Structure } from './structure';
 
 export class InvalidDeformation extends RangeError {}
+export class NewtonFailure extends RangeError {}
 
 interface IncrementLaw<History> {
   initial: History;
@@ -102,14 +103,20 @@ export function solveNonlinear<History>(
     let state = evaluate(u);
     const tolerance = absoluteTolerance + relativeTolerance * state.norm;
     for (let iteration = 0; state.norm > tolerance; iteration++) {
-      if (iteration === limit) throw new RangeError('Solid Newton iteration limit exceeded');
+      if (iteration === limit) throw new NewtonFailure('Solid Newton iteration limit exceeded');
       const k = free.map((i, a) =>
         free.map((j) => state.response.tangent[i]![j]! + (i === j ? inertia[a]! : 0))
       );
-      const direction = lusolve(
-        k,
-        state.residual.map((r) => -r)
-      ) as number[][];
+      let direction: number[][];
+      try {
+        direction = lusolve(
+          k,
+          state.residual.map((r) => -r)
+        ) as number[][];
+      } catch (cause) {
+        if (!(cause instanceof Error) || cause.name !== 'NumericError') throw cause;
+        throw new NewtonFailure(cause.message, { cause });
+      }
       // A conservative bending step can reduce the potential even as second-order
       // stretching increases the residual in a stiff axial mode.
       const slope =
@@ -139,7 +146,7 @@ export function solveNonlinear<History>(
         }
         report.backtracks++;
       }
-      if (!accepted) throw new RangeError('Solid Newton line search failed');
+      if (!accepted) throw new NewtonFailure('Solid Newton line search failed');
     }
     history = state.response.history;
     if (h) {

@@ -117,47 +117,46 @@ export function solveBox(
   throw new RangeError('multibody constraint solve did not converge');
 }
 
-/** Semi-implicit free motion, then simultaneous coupled impulses for drives and joint stops. */
-function advance(m: Multibody, h: number, effort: number[]): void {
-  const frames = forwardKinematics(m);
-  if (!m.velocity.length) return;
+/**
+ * Factor H once per substep. Contacts can change the unconstrained velocity
+ * several times before committing the final stop and drive reactions.
+ */
+export function prepareMotion(m: Multibody, h: number, effort: number[], frames: MultibodyFrame[]) {
   const bias = subtreeEfforts(m, frames);
-  const factor = choFactor(assembleMass(m, frames));
-  const acceleration = choSolve(
-    factor,
-    effort.map((f, i) => f - bias[i]!)
-  );
-  const v = m.velocity.map((u, i) => u + h * acceleration[i]!);
+  const factor = effort.length ? choFactor(assembleMass(m, frames)) : undefined;
+  const response = (impulse: number[]) => (factor ? choSolve(factor, impulse) : []);
+  const acceleration = response(effort.map((f, i) => f - bias[i]!));
+  const free = m.velocity.map((u, i) => u + h * acceleration[i]!);
   const rows = constraints(m, h);
-  if (rows.length) {
-    // Only solve columns of H^-1 that correspond to controlled coordinates.
-    const columns = new Map<number, number[]>();
-    for (const { dof } of rows)
-      if (!columns.has(dof))
-        columns.set(
-          dof,
-          choSolve(
-            factor,
-            effort.map((_, j) => (j === dof ? 1 : 0))
-          )
-        );
-    const matrix = rows.map((r, i) =>
-      rows.map((s, j) => columns.get(s.dof)![r.dof]! + (i === j ? r.compliance : 0))
-    );
+  const columns = new Map<number, number[]>();
+  for (const { dof } of rows)
+    if (!columns.has(dof)) columns.set(dof, response(effort.map((_, j) => (j === dof ? 1 : 0))));
+  const matrix = rows.map((r, i) =>
+    rows.map((s, j) => columns.get(s.dof)![r.dof]! + (i === j ? r.compliance : 0))
+  );
+  const project = (velocity: Float64Array) => {
+    if (!rows.length) return { velocity, impulse: [] };
     const impulse = solveBox(
       rows,
       matrix,
-      rows.map((r) => r.target - v[r.dof]!)
+      rows.map((r) => r.target - velocity[r.dof]!)
     );
+    const constrained = velocity.slice();
     for (const [i, row] of rows.entries()) {
       const column = columns.get(row.dof)!;
-      for (let k = 0; k < v.length; k++) v[k]! += column[k]! * impulse[i]!;
+      for (let k = 0; k < velocity.length; k++) constrained[k]! += column[k]! * impulse[i]!;
+    }
+    return { velocity: constrained, impulse };
+  };
+  const commit = ({ velocity, impulse }: ReturnType<typeof project>) => {
+    for (const [i, row] of rows.entries()) {
       if (row.compliance > 0) m.motorEffort[row.dof]! += impulse[i]!;
       else m.limitImpulse[row.dof]! += impulse[i]!;
     }
-  }
-  m.velocity.set(finite(v));
-  moveCoordinates(m, frames, v, h);
+    m.velocity.set(finite(velocity));
+    moveCoordinates(m, frames, velocity, h);
+  };
+  return { free, response, project, commit, constrained: rows.length > 0 };
 }
 
 /** Advance a configuration along a tangent vector, exponentiating the base rotation. */
@@ -199,14 +198,25 @@ export function stepMultibody(
     efforts === undefined
       ? new Array<number>(m.velocity.length).fill(0)
       : jointValues(m, 'efforts', efforts);
-  const trial = {
+  const trial = trialState(m);
+  for (let i = 0; i < substeps; i++) {
+    const motion = prepareMotion(trial, h, effort, forwardKinematics(trial));
+    motion.commit(motion.project(motion.free));
+  }
+  commitStep(m, trial, dt);
+}
+
+export function trialState(m: Multibody): Multibody {
+  return {
     ...m,
     position: m.position.slice(),
     velocity: m.velocity.slice(),
-    motorEffort: new Float64Array(effort.length),
-    limitImpulse: new Float64Array(effort.length),
+    motorEffort: new Float64Array(m.velocity.length),
+    limitImpulse: new Float64Array(m.velocity.length),
   };
-  for (let i = 0; i < substeps; i++) advance(trial, h, effort);
+}
+
+export function commitStep(m: Multibody, trial: Multibody, dt: number) {
   const time = scalar('time', m.time + dt, 'finite');
   const motor = finite(trial.motorEffort.map((x) => x / dt));
   finite(trial.limitImpulse);

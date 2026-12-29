@@ -77,28 +77,64 @@ A movable link may specify `drive` with `target`, optional `speed`, nonnegative 
 
 Each substep solves all drive and stop impulses together through the relevant columns of H⁻¹. An active-set solve enforces motor bounds and unilateral stops. It limits velocity so that no coordinate passes a stop during the substep. Read `model.motorEffort` for mean actuator efforts and `model.limitImpulse` for total signed stop impulses over the most recent step. Reduce dt or use more substeps to check convergence. Dense solves suit small mechanisms and can become expensive for long chains. Closed loops and spherical joints are outside this tree formulation.
 
-## URDF and contact
+## Contact with a PhysJS world
+
+Use `stepMultibodyScene` when an impact should change the motion of the mechanism and its surroundings in the same step. In the [elastic impact example](../../examples/articulation-contact.json), a 2 kg slider moving at 3 m/s strikes a stationary 1 kg sphere. The two bodies leave at 1 and 4 m/s. The contact transfers 4 N s and preserves the original 9 J of kinetic energy.
+
+```ts
+import { readFileSync } from 'node:fs';
+import {
+  addBody,
+  addCollider,
+  createMultibody,
+  createMultibodyScene,
+  createWorld,
+  getLinearVelocity,
+  stepMultibodyScene,
+  type ColliderDescriptor,
+} from '@danielsimonjr/physjs';
+
+const input = JSON.parse(readFileSync('examples/articulation-contact.json', 'utf8'));
+const world = createWorld(input.world);
+const mechanism = createMultibody(input.model);
+const shapes = new Map(Object.entries<ColliderDescriptor[]>(input.colliders));
+const scene = createMultibodyScene(world, mechanism, shapes);
+const sphere = addBody(world, input.obstacle.body);
+addCollider(world, sphere, input.obstacle.collider);
+const points = stepMultibodyScene(scene, 0.01);
+console.log(points[0]?.normalImpulse, mechanism.velocity[0], getLinearVelocity(world, sphere)[0]);
+```
+
+`createMultibodyScene(world, mechanism, shapes)` adds a kinematic-position proxy for each link ID in the map. Supply collider descriptors in the link's COM frame. Unmapped links still contribute inertia. Link mass and inertia come from the mechanism. The example uses `contributesMass: false` on the ordinary sphere to retain its explicit mass and inertia. Set gravity on both the mechanism and the world. In a 2D world use planar collider descriptors and keep the mapped poses in the XY plane. The mechanism continues to use three-component vectors.
+
+`stepMultibodyScene(scene, dt, options?)` advances both clocks once and updates the mapped poses. Pass generalized `efforts` in velocity order, a positive integer `iterations` for contact sweeps, or a `selfCollision` policy. Efforts default to zero and sweeps default to the world's solver iteration count. The default `'nonAdjacent'` policy skips direct parent-child collisions. Choose `'all'` to include those pairs or `'none'` to suppress all self contact. Collider groups, sensors and the normal world event queue still apply. Read link velocities through `forwardKinematics` and use `drainEvents(world)` to consume queued contact and sensor events.
+
+Each returned point identifies its `contact` manifold, world `position` and optional `linkA` and `linkB` IDs. An undefined ID indicates an ordinary world body, including a static URDF root. The vector `impulse` acts on body B and its opposite on A. It includes the tangential impulse. The scalar `normalImpulse` divided by dt gives `normalForce` in N. The separate `angularImpulse` on B captures rolling and twisting resistance. Contact points within the speculative margin can have zero impulse.
+
+### How the solve works
+
+For each contact direction, the solver subtracts the two link point Jacobians, so motion shared by both links cancels. Applying the inverse mass matrix to this row gives the change in generalized velocity per unit impulse. The ordinary body's inverse mass and world inverse inertia add their response at the same point. A static or prescribed obstacle contributes its point speed and zero inverse mass.
+
+The solver factors the mechanism's mass matrix once, then projects each trial velocity through the active joint stops and bounded implicit drives. It searches for the normal impulse that achieves the requested separation speed, limiting rebound to the speed the stops allow. Each sweep also projects the tangential impulse onto the Coulomb friction disk. The scene uses the world's restitution threshold, penetration correction, contact margin, optional spring and damper, collider material combination rules and prescribed surface velocities. Final drive efforts and stop impulses are available on the mechanism.
+
+Use a single scene step per time increment. Additional calls to `step` or `stepMultibody` would advance those records again. Mapped proxies cannot also have pending kinematic targets or ordinary world joints. A failed step restores both state records. World snapshots alone omit the mechanism, so save its state separately for replay.
+
+### Scope and numerical limits
+
+The coupled step supports one articulated tree and ordinary static, kinematic and dynamic bodies. Ordinary world contacts and joints are solved first. Their response to subsequent link impacts propagates through rigid stacks on later steps. Link contacts use discrete detection with a speculative margin and start each step with zero impulse. Fast motion can tunnel, and crowded contact patches may need more sweeps. Use shorter scene steps to check convergence. Dense joint solves and the rollback snapshot make this path best suited to small mechanisms.
+
+## URDF and prescribed motion
 
 `multibodyFromUrdf(robot)` reads a [URDF import](URDF.md) at its authored zero pose, converts principal frames and axes, and retains gravity, stop bounds and fixed or floating root choice. Initial coordinates are clamped to the nearest allowed value if zero lies outside the limits. Actuator ratings remain available on `robot.ratings`.
 
 ```ts
-import {
-  createUrdfMultibodyScene,
-  importUrdf,
-  multibodyContactFeedback,
-  setMultibodyTargets,
-  step,
-} from '@danielsimonjr/physjs';
+import { createUrdfMultibodyScene, importUrdf, stepMultibodyScene } from '@danielsimonjr/physjs';
 
 const robot = importUrdf(documentWithRobotElement);
-const { world, multibody, bodies } = createUrdfMultibodyScene(robot);
-const postSolve = multibodyContactFeedback(multibody, bodies);
-const dt = 1 / 240;
-stepMultibody(multibody, dt);
-setMultibodyTargets(world, multibody, bodies);
-step(world, dt, { postSolve });
+const scene = createUrdfMultibodyScene(robot);
+const contacts = stepMultibodyScene(scene, 1 / 240);
 ```
 
-The scene creates a fresh world with the imported collision geometry, a root handle and a map of link IDs to kinematic-position bodies. A fixed root remains static and is omitted from the map. You can provide a partial map for your own 3D world or an XY mechanism in a 2D world. Queue targets before each rigid-world step.
+The scene creates a fresh world with the imported collision geometry, a root handle and a map of link IDs to kinematic-position bodies. A fixed root remains static and is omitted from the map. Keep the scene's `root` field for self-contact filtering between the fixed base and its descendants.
 
-The optional post-solve callback returns the signed contact impulse, including friction, to the mechanism for the next step. This is staggered coupling. The contact solver treats the proxies as prescribed motion, so it cannot account for the mechanism's finite effective mass during impact. Light links and large steps can gain spurious energy. Omit feedback for purely prescribed motion. Continuous joint-space contact, simultaneous contact and joint impulse solves, and collisions between prescribed links are unsupported.
+For a prescribed animation, call `stepMultibody(mechanism, dt)`, then `setMultibodyTargets(world, mechanism, bodies)`, then `step(world, dt)`. You can supply a partial map of your own kinematic-position bodies. The optional `postSolve` callback from `multibodyContactFeedback(mechanism, bodies)` transfers the signed contact impulse to the mechanism for the next step. This staggered path treats the links as prescribed motion during collisions and can inject energy into light links. Use the coupled step above for finite-mass impacts and self contact.

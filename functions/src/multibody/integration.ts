@@ -11,7 +11,7 @@ import type { UrdfRobot } from '../urdf';
 import { getBodyType } from '../world/bodies';
 import { isPlanar, PLANAR_VIEWS } from '../world/planar';
 import { setKinematicTarget } from '../world/targets';
-import { applyMultibodyImpulse, forwardKinematics } from './dynamics';
+import { applyMultibodyImpulse, forwardKinematics, type MultibodyFrame } from './dynamics';
 import { createMultibody, type Multibody, type MultibodyLink } from './model';
 
 /** Build from the imported zero pose, independent of the current state of the URDF world. */
@@ -83,7 +83,7 @@ export function createUrdfMultibodyScene(robot: UrdfRobot) {
   return { multibody, world: loaded.world, bodies, root };
 }
 
-function validateMapping(m: Multibody, bodies: ReadonlyMap<string, BodyHandle>) {
+export function validateMapping(m: Multibody, bodies: ReadonlyMap<string, BodyHandle>) {
   const ids = new Set(m.links.map((link) => link.id));
   const mapped = new Map<BodyHandle, string>();
   for (const [id, handle] of bodies) {
@@ -101,8 +101,18 @@ export function setMultibodyTargets(
   bodies: ReadonlyMap<string, BodyHandle>
 ): void {
   validateMapping(m, bodies);
+  for (const { handle, position, rotation } of linkPoses(world, forwardKinematics(m), bodies))
+    setKinematicTarget(world, handle, position, rotation);
+}
+
+/** Validate all projections before publishing the new poses. */
+export function linkPoses(
+  world: World,
+  frames: MultibodyFrame[],
+  bodies: ReadonlyMap<string, BodyHandle>
+) {
   const targets = [];
-  for (const { id, position, rotation } of forwardKinematics(m)) {
+  for (const { id, position, rotation } of frames) {
     const handle = bodies.get(id);
     if (handle === undefined) continue;
     if (getBodyType(world, handle) !== 'kinematic-position')
@@ -117,8 +127,7 @@ export function setMultibodyTargets(
       });
     } else targets.push({ handle, position, rotation });
   }
-  for (const { handle, position, rotation } of targets)
-    setKinematicTarget(world, handle, position, rotation);
+  return targets;
 }
 
 /** Optional postSolve hook. Feeds solved proxy reactions into the *next* multibody step. */

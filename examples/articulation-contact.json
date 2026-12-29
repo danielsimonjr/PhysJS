@@ -1,0 +1,36 @@
+{
+  "world": { "dims": 3, "gravity": [0, 0, 0] },
+  "model": {
+    "gravity": [0, 0, 0],
+    "links": [
+      {
+        "id": "slide",
+        "type": "prismatic",
+        "axis": [1, 0, 0],
+        "mass": 2,
+        "inertia": [0.2, 0.2, 0.2],
+        "speed": 3
+      }
+    ]
+  },
+  "colliders": {
+    "slide": [
+      {
+        "shape": { "type": "sphere", "radius": 0.5 },
+        "density": 1,
+        "friction": 0,
+        "restitution": 1
+      }
+    ]
+  },
+  "obstacle": {
+    "body": { "type": "dynamic", "mass": 1, "inertia": [0.1, 0.1, 0.1], "position": [1, 0, 0] },
+    "collider": {
+      "shape": { "type": "sphere", "radius": 0.5 },
+      "density": 1,
+      "contributesMass": false,
+      "friction": 0,
+      "restitution": 1
+    }
+  }
+}

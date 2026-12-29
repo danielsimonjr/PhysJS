@@ -4,6 +4,7 @@
  * integrator's position phase moves the bodies; resting bodies fall asleep.
  */
 
+import { hasIslandSubsteps, integrateIslands } from './island-step';
 import { disabledSlot } from './handles';
 import {
   BODY_FIELDS,
@@ -89,15 +90,60 @@ function advancePosition(world: World, dt: number): void {
 export function stepWithPhases(
   world: World,
   dt: number,
-  velocity: typeof step,
-  position: typeof step,
+  velocity: typeof step = advanceVelocity,
+  position: typeof step = advancePosition,
   hooks?: StepHooks,
   initiators?: ReadonlySet<BodyHandle>
 ): void {
+  if (!initiators && hasIslandSubsteps(world)) {
+    const trial = structuredClone(world);
+    const report = beginIslandStep(trial, dt, velocity, position, hooks);
+    delete world.targets;
+    Object.assign(world, trial);
+    report();
+    return;
+  }
   const pending = beginStep(world, dt, velocity, position, hooks, initiators);
   solveRows(pending.batch);
   const report = pending.finish();
   report();
+}
+
+/** Solve on a private world and defer callbacks until the outer step commits. */
+export function beginIslandStep(
+  trial: World,
+  dt: number,
+  velocity: typeof step = advanceVelocity,
+  position: typeof step = advancePosition,
+  hooks?: StepHooks,
+  collision = localDetection(trial, dt, hooks)
+) {
+  const { detection } = collision;
+  const selected = selectContacts(trial, detection.manifolds, hooks);
+  updateTouching(trial, selected.manifolds);
+  if (detection.next) trial.solver.manifolds = detection.next;
+  return integrateIslands(
+    trial,
+    dt,
+    selected,
+    collision,
+    hooks,
+    (view, h, local, contacts, begin) => {
+      const pending = beginStep(view, h, velocity, position, local, undefined, {
+        start: begin,
+        detection: {
+          manifolds: contacts.manifolds,
+          pairs: contacts.manifolds.length,
+          next: undefined,
+          recycled: 0,
+        },
+        collisionJobs: 0,
+        selected: contacts,
+      });
+      solveRows(pending.batch);
+      pending.finish()();
+    }
+  );
 }
 
 /** Start collision timing and prepare the same candidate list for both execution paths. */
@@ -143,25 +189,8 @@ function localDetection(
   return { start, detection: plan.finish(), collisionJobs: 0 };
 }
 
-/** Assemble a step and defer integration of positions until the velocity solve completes. */
-export function beginStep(
-  world: World,
-  dt: number,
-  velocity: typeof step = advanceVelocity,
-  position: typeof step = advancePosition,
-  hooks?: StepHooks,
-  initiators?: ReadonlySet<BodyHandle>,
-  collision = localDetection(world, dt, hooks, initiators),
-  coupledSlots?: ReadonlySet<number>,
-  // Coupled models can inspect free velocities and wake participants before
-  // rigid effective masses and cached impulses are computed.
-  beforeConstraints?: () => void
-) {
-  const store = world.bodies;
+function selectContacts(world: World, contacts: ContactManifold[], hooks?: StepHooks) {
   const overrides = new Map<ContactManifold, ContactMaterial>();
-  const { start, detection, collisionJobs } = collision;
-  const contacts = detection.manifolds;
-  const detected = hooks?.profile ? performance.now() : 0;
   const manifolds = hooks?.filter ? contacts.filter(hooks.filter) : contacts;
   const solving = manifolds.filter((m) => {
     const a = world.colliders.byHandle.get(m.colliderA)!;
@@ -179,6 +208,31 @@ export function beginStep(
     }
     return true;
   });
+  return { manifolds, solving, overrides };
+}
+
+/** Assemble a step and defer integration of positions until the velocity solve completes. */
+export function beginStep(
+  world: World,
+  dt: number,
+  velocity: typeof step = advanceVelocity,
+  position: typeof step = advancePosition,
+  hooks?: StepHooks,
+  initiators?: ReadonlySet<BodyHandle>,
+  collision: ReturnType<typeof localDetection> & {
+    selected?: ReturnType<typeof selectContacts>;
+  } = localDetection(world, dt, hooks, initiators),
+  coupledSlots?: ReadonlySet<number>,
+  // Coupled models can inspect free velocities and wake participants before
+  // rigid effective masses and cached impulses are computed.
+  beforeConstraints?: () => void
+) {
+  const store = world.bodies;
+  const { start, detection, collisionJobs } = collision;
+  const contacts = detection.manifolds;
+  const detected = hooks?.profile ? performance.now() : 0;
+  const { overrides, manifolds, solving } =
+    collision.selected ?? selectContacts(world, contacts, hooks);
   const results: SolvedContact[] | undefined = hooks?.postSolve ? [] : undefined;
   startTargets(world, dt);
   applySpringLoads(world);
@@ -187,7 +241,7 @@ export function beginStep(
     for (const h of world.locks.keys()) if (!store.disabled?.has(h)) constrainVelocity(world, h);
   beforeConstraints?.();
   wakeTouched(world, [...solving, ...jointLinks(world)]);
-  updateTouching(world, manifolds);
+  if (!collision.selected) updateTouching(world, manifolds);
   const solve = prepareConstraints(
     world,
     solving,
@@ -227,7 +281,7 @@ export function beginStep(
     finishTargets(world);
     flattenBodies(world);
     updateHingeAngles(world);
-    updateSleep(world, dt);
+    if (!collision.selected) updateSleep(world, dt);
     for (const name of ACCUMULATORS) {
       const width = BODY_FIELDS[name].components;
       if (!store.disabled) store.fields[name].fill(0, 0, store.size * width);

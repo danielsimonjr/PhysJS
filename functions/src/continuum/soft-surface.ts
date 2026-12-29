@@ -29,7 +29,30 @@ import { boundSkin, type SoftSkin } from './soft-binding';
 import { facetNormal, interpolate, liveSkinElements, skinWeights } from './soft-skin';
 import { nearest } from './soft-skin-query';
 
+export interface SoftRecoveryOptions {
+  /** Maximum target separation speed (m/s) for an overlap. Default 0.5. */
+  readonly pace?: number;
+  /** Fraction of linearized intrusion to correct per step in (0, 1]. Default 0.2. */
+  readonly correction?: number;
+  /** Suppress self contact on crossed facets and inverted cells. Default true. */
+  readonly selfStandDown?: boolean;
+}
+
+function recoveryOptions(value?: boolean | SoftRecoveryOptions) {
+  if (value === false || value === undefined) return;
+  const options = value === true ? {} : value;
+  fields('soft recovery', options, ['pace', 'correction', 'selfStandDown']);
+  const { pace = 0.5, correction = 0.2, selfStandDown = true } = options;
+  scalar('pace', pace);
+  scalar('correction', correction);
+  if (correction > 1) throw new RangeError('correction cannot exceed one');
+  if (typeof selfStandDown !== 'boolean') throw new TypeError('expected boolean selfStandDown');
+  return { pace, correction, selfStandDown };
+}
+
 export interface SoftSurfaceContactOptions {
+  /** Activate automatic recovery of overlapping convex shells. Implies deformable. */
+  readonly recovery?: boolean | SoftRecoveryOptions;
   /** Also couple pairs of deformable faces. Within one lattice requires selfContacts. */
   readonly deformable?: boolean;
   /** Substitute an embedded collision mesh for the owning body's boundary. At most one per body. */
@@ -102,6 +125,7 @@ export function surfaceOptions(
     'clusters',
     'includeBoundary',
     'deformable',
+    'recovery',
     'radius',
     'sweep',
     'friction',
@@ -109,8 +133,9 @@ export function surfaceOptions(
     'collisionGroups',
     'solverGroups',
   ]);
+  const recovery = recoveryOptions(options.recovery);
   const {
-    deformable = false,
+    deformable = recovery !== undefined,
     radius = 0,
     sweep = true,
     friction,
@@ -120,6 +145,7 @@ export function surfaceOptions(
   } = options;
   scalar('radius', radius, 'nonNegative');
   if (typeof deformable !== 'boolean') throw new TypeError('expected boolean deformable');
+  if (recovery && !deformable) throw new RangeError('recovery requires deformable contacts');
   if (deformable && !Number.isFinite(2 * radius))
     throw new RangeError('invalid combined surface radius');
   if (typeof sweep !== 'boolean') throw new TypeError('expected boolean sweep');
@@ -163,7 +189,7 @@ export function surfaceOptions(
       meshes.set(cluster.body, selected);
     }
   }
-  return { ...options, deformable, radius, sweep, meshes, clusterSets, selfBodies };
+  return { ...options, recovery, deformable, radius, sweep, meshes, clusterSets, selfBodies };
 }
 export type SurfaceOptions = NonNullable<ReturnType<typeof surfaceOptions>>;
 

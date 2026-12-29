@@ -25,6 +25,7 @@ import { groups } from '../world/colliders';
 import { requireSlot, activeCollider } from '../world/handles';
 import { fields, scalar } from './common';
 import type { SoftBody } from './soft-body';
+import { softClusterMeshes, type SoftCluster, type SoftClusterMesh } from './soft-cluster';
 import { boundSkin, type SoftSkin } from './soft-binding';
 import { facetNormal, interpolate, liveSkinElements, skinWeights } from './soft-skin';
 import { nearest } from './soft-skin-query';
@@ -34,6 +35,10 @@ export interface SoftSurfaceContactOptions {
   readonly deformable?: boolean;
   /** Substitute an embedded collision mesh for the owning body's boundary. At most one per body. */
   readonly skins?: readonly SoftSkin[];
+  /** Use the enabled collision meshes of these clusters on their respective bodies. */
+  readonly clusters?: readonly SoftCluster[];
+  /** Keep each clustered body's lattice boundary alongside the cluster meshes. Default false. */
+  readonly includeBoundary?: boolean;
   /** Stand-off on either side of the particle surface, in metres. Default 0. */
   readonly radius?: number;
   /** Search ahead along the free motion during this step. Default true. */
@@ -53,6 +58,9 @@ export interface SoftSurfaceLocation {
   readonly face: number;
   /** When present, index into options.skins and coordinates on that element before host interpolation. */
   readonly skin?: number;
+  /** Index in options.clusters and stable mesh slot, for a cluster contact. */
+  readonly cluster?: number;
+  readonly mesh?: number;
   readonly barycentric?: readonly number[];
   readonly nodes: readonly number[];
   readonly weights: readonly number[];
@@ -77,6 +85,13 @@ export interface SoftSurfaceContact extends SurfacePoint {
   readonly normalImpulse: number;
 }
 
+interface SurfaceMesh {
+  skin: SoftSkin;
+  index?: number;
+  cluster?: number;
+  collider?: SoftClusterMesh;
+}
+
 export function surfaceOptions(
   bodies: readonly SoftBody[],
   value?: boolean | SoftSurfaceContactOptions
@@ -85,6 +100,8 @@ export function surfaceOptions(
   const options = value === true ? {} : value;
   fields('soft surface contacts', options, [
     'skins',
+    'clusters',
+    'includeBoundary',
     'deformable',
     'radius',
     'sweep',
@@ -111,17 +128,43 @@ export function surfaceOptions(
   if (restitution !== undefined) scalar('restitution', restitution, 'unitInterval');
   if (collisionGroups !== undefined) groups('collisionGroups', collisionGroups);
   if (solverGroups !== undefined) groups('solverGroups', solverGroups);
-  const meshes = new Map<SoftBody, { skin: SoftSkin; index: number }>();
+  if (options.includeBoundary !== undefined && typeof options.includeBoundary !== 'boolean')
+    throw new TypeError('expected boolean includeBoundary');
+  const meshes = new Map<SoftBody, (SurfaceMesh | undefined)[]>();
   if (options.skins !== undefined) {
     if (!Array.isArray(options.skins)) throw new TypeError('expected an array of collision skins');
     for (const [index, skin] of options.skins.entries()) {
       if (!boundSkin(skin) || !bodies.includes(skin.body))
         throw new RangeError('collision skin must belong to a stepped soft body');
       if (meshes.has(skin.body)) throw new RangeError('duplicate collision skin for soft body');
-      meshes.set(skin.body, { skin, index });
+      meshes.set(skin.body, [{ skin, index }]);
     }
   }
-  return { ...options, deformable, radius, sweep, meshes };
+  const clusterSets: (readonly (SoftClusterMesh | null)[])[] = [];
+  const selfBodies = new Set(bodies.filter((s) => s.selfContacts));
+  if (options.clusters !== undefined) {
+    if (!Array.isArray(options.clusters)) throw new TypeError('expected collision clusters');
+    const seen = new Set<SoftCluster>();
+    for (const [index, cluster] of options.clusters.entries()) {
+      const list = softClusterMeshes(cluster);
+      if (!bodies.includes(cluster.body))
+        throw new RangeError('cluster must belong to a stepped soft body');
+      if (seen.has(cluster)) throw new RangeError('duplicate collision cluster');
+      seen.add(cluster);
+      clusterSets.push(list);
+      // The optional ordinary skin already stands in for the lattice.
+      const selected = meshes.get(cluster.body) ?? (options.includeBoundary ? [undefined] : []);
+      for (const collider of list)
+        if (collider?.enabled) {
+          if (selected.some((m) => m?.skin === collider.skin))
+            throw new RangeError('duplicate cluster collision skin');
+          selected.push({ cluster: index, collider, skin: collider.skin });
+          if (collider.selfContacts) selfBodies.add(cluster.body);
+        }
+      meshes.set(cluster.body, selected);
+    }
+  }
+  return { ...options, deformable, radius, sweep, meshes, clusterSets, selfBodies };
 }
 export type SurfaceOptions = NonNullable<ReturnType<typeof surfaceOptions>>;
 
@@ -204,21 +247,17 @@ function crossing(
   return;
 }
 
-function eligible(
-  s: SoftBody,
-  nodes: readonly number[],
-  c: ColliderRecord,
-  options: SurfaceOptions
-) {
-  return nodes.every((i) => {
+function eligible(f: MovingFacet, c: ColliderRecord) {
+  const { s, support } = f;
+  return support.every((i) => {
     const h = s.colliders[i];
     const p = h === undefined ? undefined : s.world.colliders.byHandle.get(h);
     const material = p ?? s.surfaceMaterial;
     return (
       !material?.sensor &&
       p?.enabled !== false &&
-      groupsMatch(options.collisionGroups ?? material?.collisionGroups, c.collisionGroups) &&
-      groupsMatch(options.solverGroups ?? material?.solverGroups, c.solverGroups) &&
+      groupsMatch(f.collisionGroups ?? material?.collisionGroups, c.collisionGroups) &&
+      groupsMatch(f.solverGroups ?? material?.solverGroups, c.solverGroups) &&
       !jointExcludes(s.world, s.particles[i]!, c.body)
     );
   });
@@ -312,31 +351,53 @@ export function* movingFacets(
   const { position, linearVelocity } = world.bodies.fields;
   const read = (data: Float64Array, i: number) => Array.from(data.subarray(3 * i, 3 * i + 3));
   for (const [body, s] of bodies.entries()) {
-    const mesh = options.meshes.get(s);
-    if (!mesh && !s.edgeSurface && !s.surface.length) continue;
+    const selected = options.meshes.get(s);
+    if (!selected && !s.edgeSurface && !s.surface.length) continue;
     const slots = s.particles.map((h) => requireSlot(world.bodies, h));
     // Sample after the world has staged external loads and target velocities.
     // Interpolate at solver precision, including the world-space Z padding in 2D.
-    const bind = (data: number[][]) =>
-      mesh
-        ? mesh.skin.vertices.map((v) => interpolate(data, v.particles, v.weights, [0, 0, 0]))
-        : data;
-    const x = bind(slots.map((i) => read(position, i)));
-    const move = bind(slots.map((i) => scale(read(linearVelocity, i), step)));
-    const end = x.map((p, i) => add(p, move[i]!));
-    const facets = mesh ? liveSkinElements(mesh.skin) : boundary(s);
-    for (const [face, vertices] of facets) {
-      const start = vertices.map((i) => x[i]!);
-      const moves = vertices.map((i) => move[i]!);
-      const box = bounds(
-        start,
-        vertices.map((i) => end[i]!),
-        options.radius + margin
-      );
-      const support = mesh
-        ? [...new Set(vertices.flatMap((i) => mesh.skin.vertices[i]!.particles))]
-        : vertices;
-      yield { s, body, mesh, face, vertices, support, start, moves, box };
+    const positions = slots.map((i) => read(position, i));
+    const motion = slots.map((i) => scale(read(linearVelocity, i), step));
+    for (const mesh of selected ?? [undefined]) {
+      const radius = mesh?.collider?.radius ?? options.radius;
+      const selfContacts = mesh?.collider?.selfContacts ?? s.selfContacts;
+      const collisionGroups = options.collisionGroups ?? mesh?.collider?.collisionGroups;
+      const solverGroups = options.solverGroups ?? mesh?.collider?.solverGroups;
+      const bind = (data: number[][]) =>
+        mesh
+          ? mesh.skin.vertices.map((v) => interpolate(data, v.particles, v.weights, [0, 0, 0]))
+          : data;
+      const x = bind(positions);
+      const move = bind(motion);
+      const end = x.map((p, i) => add(p, move[i]!));
+      const facets = mesh ? liveSkinElements(mesh.skin) : boundary(s);
+      for (const [face, vertices] of facets) {
+        const start = vertices.map((i) => x[i]!);
+        const moves = vertices.map((i) => move[i]!);
+        const box = bounds(
+          start,
+          vertices.map((i) => end[i]!),
+          radius + margin
+        );
+        const support = mesh
+          ? [...new Set(vertices.flatMap((i) => mesh.skin.vertices[i]!.particles))]
+          : vertices;
+        yield {
+          s,
+          body,
+          mesh,
+          face,
+          vertices,
+          support,
+          start,
+          moves,
+          box,
+          radius,
+          selfContacts,
+          collisionGroups,
+          solverGroups,
+        };
+      }
     }
   }
 }
@@ -344,7 +405,11 @@ export function* movingFacets(
 export interface MovingFacet {
   s: SoftBody;
   body: number;
-  mesh: { skin: SoftSkin; index: number } | undefined;
+  mesh: SurfaceMesh | undefined;
+  radius: number;
+  selfContacts: boolean;
+  collisionGroups: InteractionGroups | undefined;
+  solverGroups: InteractionGroups | undefined;
   face: number;
   vertices: readonly number[];
   support: readonly number[];
@@ -363,7 +428,9 @@ export function location(
   return {
     body,
     face,
-    ...(mesh && { skin: mesh.index, barycentric: weights }),
+    ...(mesh && { barycentric: weights }),
+    ...(mesh?.index !== undefined && { skin: mesh.index }),
+    ...(mesh?.collider && { cluster: mesh.cluster!, mesh: mesh.collider.index }),
     nodes: binding?.particles ?? [...vertices],
     weights: binding?.weights ?? weights,
     point,
@@ -407,14 +474,14 @@ export function surfaceHits(
   if (!motions.size) return hits;
   const shared = new Map<string, SurfaceHit[]>();
   for (const f of facets) {
-    const { s, vertices, support, start, moves, box } = f;
+    const { vertices, start, moves, box } = f;
     const candidates = tree.query(box);
     if (planes.length) candidates.push(...planes);
     if (!candidates.length) continue;
     for (const collider of candidates) {
       const c = world.colliders.byHandle.get(collider)!;
-      if (!eligible(s, support, c, options)) continue;
-      const skin = options.radius + (c.contactSkin ?? 0);
+      if (!eligible(f, c)) continue;
+      const skin = f.radius + (c.contactSkin ?? 0);
       for (const sample of samples(
         start,
         moves,
@@ -441,7 +508,13 @@ export function surfaceHits(
           // Display seams can duplicate mesh vertices while representing
           // the same physical point. Match on positive particle supports.
           const ids = record.nodes.filter((_, i) => record.weights[i]! > tolerance);
-          const key = f.body + ':' + collider + ':' + ids.sort((i, j) => i - j).join(',');
+          const key = [
+            f.body,
+            record.cluster,
+            record.mesh,
+            collider,
+            ...ids.sort((i, j) => i - j),
+          ].join(':');
           const prior = shared.get(key) ?? [];
           if (
             prior.some(

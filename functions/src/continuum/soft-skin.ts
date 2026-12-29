@@ -46,7 +46,7 @@ function topology(skin: SoftSkin): State {
       typeof f.support === 'string'
         ? surface.has(f.support)
         : f.support.every((group) => group.some((j) => body.cells[j]!.active));
-    if (!exists) continue;
+    if (!exists || f.links?.some((id) => !body.edges[id]!.active)) continue;
     for (const v of f.vertices) {
       activeVertices[v] = 1;
       if (first[v] === -1) first[v] = i;

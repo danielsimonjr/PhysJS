@@ -153,13 +153,16 @@ export function planContacts(
   margin: number,
   recycle: boolean,
   initiators?: ReadonlySet<BodyHandle>,
-  predict = false
+  predict = false,
+  // Refresh geometry on a solver island without discovering new pairs.
+  selected?: readonly (readonly [ColliderHandle, ColliderHandle])[]
 ) {
   const { byHandle } = world.colliders;
   const candidates =
-    world.solver.options?.broadphase === 'tree'
+    selected ??
+    (world.solver.options?.broadphase === 'tree'
       ? treePairs(world, margin, initiators, predict)
-      : sweepAndPrune(world, margin, initiators, predict);
+      : sweepAndPrune(world, margin, initiators, predict));
   const planar = isPlanar(world);
   const pending: ContactPair[] = [];
   const hits = new Map<number, { original: CachedManifold; current: ContactManifold }>();

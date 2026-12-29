@@ -62,6 +62,9 @@ export interface BodySolverOptions {
   readonly dominanceMotion?: 'moving' | 'stationary';
   /** Additional projected Gauss-Seidel sweeps. The highest request in a connected island wins. */
   readonly additionalPgsIterations?: number;
+  /** Extra integration and constraint substeps for this body's rigid island.
+   * The maximum connected request is added to the default one substep. */
+  readonly additionalSolverIterations?: number;
   /** Include this body in selective time-of-impact sweeps. Default false. */
   readonly ccdEnabled?: boolean;
   /** Speculative contact range in metres, in addition to the usual skin. Default zero. */

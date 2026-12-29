@@ -14,6 +14,7 @@ const defaults: Required<BodySolverOptions> = {
   dominanceGroup: 0,
   dominanceMotion: 'moving',
   additionalPgsIterations: 0,
+  additionalSolverIterations: 0,
   ccdEnabled: false,
   softCcdPrediction: 0,
   canSleep: true,
@@ -51,6 +52,7 @@ export function setBodySolverOptions(
     dominanceGroup,
     dominanceMotion,
     additionalPgsIterations,
+    additionalSolverIterations,
     ccdEnabled,
     softCcdPrediction,
   } = next;
@@ -74,8 +76,16 @@ export function setBodySolverOptions(
   )
     throw new RangeError('additionalPgsIterations must be a nonnegative safe integer');
 
+  if (
+    !Number.isSafeInteger(additionalSolverIterations) ||
+    additionalSolverIterations < 0 ||
+    !Number.isSafeInteger(1 + additionalSolverIterations)
+  )
+    throw new RangeError('additionalSolverIterations must give a positive safe substep count');
   const changed =
-    previous.dominanceGroup !== dominanceGroup || previous.dominanceMotion !== dominanceMotion;
+    previous.dominanceGroup !== dominanceGroup ||
+    previous.dominanceMotion !== dominanceMotion ||
+    previous.additionalSolverIterations !== additionalSolverIterations;
   if (keys.every((k) => next[k] === previous[k])) return;
   const initial = baseline(world);
   if (keys.every((k) => next[k] === initial[k])) {

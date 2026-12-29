@@ -72,6 +72,7 @@ setAxisLocks(world, rotor, { ...locks, rotation: false }); // keep the centre fi
 - `dominanceGroup` is an integer from −127 to 127, default 0. Equal groups react to one another. When the groups differ, only the lower group receives the contact impulses, including friction, rolling and restitution. This intentional one-way interaction can change overall momentum. Static and kinematic surfaces still take precedence. Joints still act on both partners. Dominance applies to ordinary rigid contacts, including ones in a coupled stack. Direct contacts on articulated links keep their reduced-coordinate response.
 - `dominanceMotion: 'moving'` uses the dominant body's live linear and angular velocity. This default lets a moving body push a follower and still respond to a floor or a joint during the same sweep. The `'stationary'` option uses zero velocity in lower-group contacts to match the measured Rapier behavior. The dominant body continues to integrate in either mode.
 - `additionalPgsIterations` defaults to zero. The largest request among bodies connected by rigid contact or joint rows adds that many projected Gauss-Seidel sweeps to the island. Multiple islands assigned to one worker keep their individual budgets. Shared static floors and kinematic platforms do not link islands. With `coupleRigidBodies`, the joint rigid and articulated block takes the maximum request of the participating rigid bodies. Extra sweeps leave the integration timestep unchanged.
+- `additionalSolverIterations` defaults to zero. A positive request splits the rigid island's integration interval into `1 + max(requests)` equal substeps. Each substep runs the velocity solve with the usual sweep count, including any `additionalPgsIterations`. Both requests accept nonnegative integers.
 - `canSleep: false` keeps the body awake during automatic sleep checks. The global switch still controls the entire world. `sleepLinearSpeed`, `sleepAngularSpeed` and `sleepTime` inherit world defaults in m/s, rad/s and seconds. Motion above either threshold resets the rest timer. Changing a setting wakes the body.
 
 #### Rapier dominance and convergence measurements
@@ -89,7 +90,29 @@ For the convergence check, place three balls in a row with initial speeds 3, 0 a
 | 2 | 1.043054 | 1.0078125 | 1.0078125 |
 | 8 | 1.036979 | 1.00000191 | 1.00000191 |
 
-The default stiffness left a speed difference of up to 0.03698 m/s. The tests also check both follower speeds, worker checksums, live group changes, joint reactions and restart. The comparison covers internal sweeps. Rapier's separate per-body request for extra integration substeps remains a difference.
+The default stiffness left a speed difference of up to 0.03698 m/s. The tests also check both follower speeds, worker checksums, live group changes, joint reactions and restart.
+
+#### Local integration substeps
+
+```ts
+// Use four local substeps for the bob and its dynamic neighbours.
+setBodySolverOptions(world, bob, { additionalSolverIterations: 3 });
+step(world, 1 / 60, {
+  postSolve(point) {
+    if (point.substep) console.log(point.substep.offset, point.substep.dt, point.impulse);
+  },
+});
+```
+
+The rigid stepper groups enabled dynamic bodies connected by responding contacts and non-filter joints, including springs. Sensor overlaps, contacts suppressed by solver masks or hooks, and shared static or kinematic supports leave unrelated groups independent. A queued kinematic pose follows the same translation and shortest rotation at each group's local times. A force or torque acts over the entire requested interval. Spring loads, motor impulses and contact geometry are recomputed for each local solve.
+
+The graph is chosen at the start of each `step`. The broadphase, contact begin/end events, `filter` and `preSolve` use that initial detection. Later solves revisit only the selected pairs. Use [continuous stepping](#sweeps-and-continuous-motion) for new impacts during an interval. Each accepted CCD slice can run its own island substeps. The TypeScript and WASM steppers share this path. The parallel stepper can dispatch initial collision jobs and solves the local trajectories on the caller. Coupled soft-body and reduced-coordinate scene steppers retain their own integration schedules.
+
+One call advances `world.steps` once and updates sleep timers from the final velocities over the outer interval. The solver can wake sleepers during local solves. `postSolve` receives the solved points in time order after commit. Each `substep` gives the offset and duration in seconds, including for single-step groups when another group requests subdivision. Sum impulses for the frame. Hit and force thresholds use each local solve, and joint reactions show the last local solve. Profiles count detected manifolds and initial constrained islands once and sum solved points and row work over all substeps.
+
+[Recorded samples](../../functions/tests/fixtures/rapier-island-substeps.json) from Rapier 2D and 3D 0.21.0 were identical across dimensions. The [regression tests](../../functions/tests/island-substeps.test.ts) use one 0.1 s step, one outer solver iteration, one internal sweep, sleep disabled and two frictionless, nonbouncing 1 kg balls of radius 0.5 m. Each state is `[x, y, vx, vy]`. Starting from rest in gravity −10 m/s², the measured falls for 0, 3 and 7 extra iterations were 0.1, 0.0625 and 0.05625 m. In both engines a touching or rope-connected pair requesting 1 and 3 extra iterations fell 0.0625 m together. With a 5 N horizontal force and 3 extra iterations the displacement was 0.03125 m. PhysJS matched within 1e−7 m.
+
+Two cases used zero gravity. At initial contact with speeds 3 and 0 m/s, both engines reached 1.5 m/s with a position difference below 0.171 mm. On a shared platform rising 0.2 m, Rapier moved the four-step passenger by 0.199773 m and the single-step passenger by 0.296634 m. PhysJS moved both by 0.2 m at 2 m/s and reset the position-driven platform's velocity at the target. Rapier retained about 2 m/s on the platform.
 
 ## Sweeps and continuous motion
 

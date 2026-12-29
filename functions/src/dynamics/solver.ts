@@ -297,6 +297,8 @@ export const pairKey = (m: { colliderA: number; colliderB: number }): string =>
 export type ContactMaterial = Partial<Record<MaterialFieldName, number>>;
 
 export interface SolvedContact {
+  /** Offset and local solve duration in seconds for a substepped island. */
+  readonly substep?: { readonly offset: number; readonly dt: number };
   /** Matched a persistent contact in the previous impulse cache. */
   readonly persisted: boolean;
   readonly contact: ContactManifold;

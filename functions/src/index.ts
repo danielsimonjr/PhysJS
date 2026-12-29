@@ -252,6 +252,7 @@ export { solveIslandJob, type IslandJob, type IslandResult } from './dynamics/is
 export * from './world/parallel';
 export * from './soil';
 export * from './tracks';
+export * from './hydraulics';
 export { evaluateTire, type TireModel, type TireInput, type TireForces } from './tires';
 export * from './continuum/webgpu';
 export {

@@ -1,5 +1,6 @@
 /** Contact solver state kept between steps. */
 
+import type { SolverDefaults } from '../config';
 import type { BodyHandle } from './body';
 import type { ColliderHandle } from './collider';
 
@@ -27,6 +28,14 @@ export interface TouchingPair {
 
 /** What the solver carries from one step to the next. */
 export interface SolverState {
+  /** Resolved per-world settings. Absent in earlier snapshots. */
+  readonly options?: SolverDefaults & {
+    /** Normal compliance as an implicit unilateral spring (N/m) and damper (N s/m). */
+    readonly contactStiffness?: number;
+    readonly contactDamping?: number;
+    readonly warmStart: boolean;
+    readonly sleeping: boolean;
+  };
   /** Impulses of the last step, keyed by collider pair. */
   cache: Map<string, CachedImpulse[]>;
   /** Pairs touching at the end of the last step, keyed by collider pair. */

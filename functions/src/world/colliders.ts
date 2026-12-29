@@ -4,13 +4,26 @@
  * `massProperties` (MathTS #378); the `SHAPES` catalog names are the MathTS
  * shape types, so shapes pass straight through.
  *
- * 0.1 colliders are centred on the body origin and aligned with the body axes,
- * so every collider's inertia is diagonal in the body frame and sums directly.
+ * Mass-bearing compounds share a central, principal body frame.
  */
 
-import { massProperties, type MassPropertyShape } from '@danielsimonjr/mathts-functions';
+import {
+  massProperties,
+  eigSym3,
+  mat3ToQuat,
+  quaternionMultiply,
+  quaternionRotate,
+  parallelAxis,
+  quaternionConjugate,
+  quaternionNormalize,
+  quaternionToRotationMatrix,
+  rotateTensor,
+  type MassPropertyShape,
+} from '@danielsimonjr/mathts-functions';
 import {
   BODY_FIELDS,
+  BODY_TYPES,
+  type InteractionGroups,
   MATERIAL_FIELDS,
   SHAPES,
   type MaterialFieldName,
@@ -21,15 +34,32 @@ import {
   type ShapeDescriptor,
   type World,
 } from '@danielsimonjr/physjs-core';
+import { roundMass } from '../collision/round';
 import { validateShape } from '../collision/shapes';
 import { refreshDerived, writeMassProperties } from './bodies';
 import { requireSlot } from './handles';
 import { readParam, readValue, rejectUnknownKeys, requireRecord } from './validate';
-import { length } from '../collision/vector';
+import { readWorldRotation, readWorldVector } from './planar';
+import { wakeBody } from '../dynamics/sleep';
+import { length, add, sub } from '../collision/vector';
 
 const MATERIAL_NAMES = Object.keys(MATERIAL_FIELDS) as MaterialFieldName[];
-const DESCRIPTOR_KEYS: ReadonlySet<string> = new Set(['shape', 'density', ...MATERIAL_NAMES]);
+const DESCRIPTOR_KEYS: ReadonlySet<string> = new Set([
+  'shape',
+  'density',
+  'sensor',
+  'enabled',
+  'offset',
+  'rotation',
+  'contributesMass',
+  'collisionGroups',
+  'solverGroups',
+  ...MATERIAL_NAMES,
+]);
 const PARAMS = new Map(SHAPES.map((row) => [row.type as string, row.params]));
+const SURFACES = new Set<string>(
+  SHAPES.filter((row) => 'surface' in row && row.surface).map((row) => row.type)
+);
 const SHAPE_DIMS = new Map<string, number>(SHAPES.map((row) => [row.type, row.dims]));
 
 /** A plain-array copy of a validated shape, in the MathTS shape form. */
@@ -42,67 +72,75 @@ export function copyShape(shape: ShapeDescriptor): ShapeDescriptor {
   return out as unknown as ShapeDescriptor;
 }
 
-/** Sums the colliders of `body` into its mass and inertia columns. */
-function recomputeBody(world: World, body: BodyHandle): void {
-  const slot = requireSlot(world.bodies, body);
-  let mass = 0;
-  const inertia = [0, 0, 0];
-  let any = false;
-  for (const collider of world.colliders.byHandle.values()) {
-    if (collider.body !== body) continue;
-    any = true;
-    mass += collider.mass;
-    for (let k = 0; k < 3; k++) inertia[k]! += collider.inertia[k]!;
-  }
-  // With no colliders left the body returns to the BODY_FIELDS defaults (infinite).
-  const written = any
-    ? writeMassProperties(world, slot, mass, inertia)
-    : writeMassProperties(world, slot, BODY_FIELDS.mass.initial[0]!, BODY_FIELDS.inertia.initial);
-  if (written) refreshDerived(world, slot);
+const GROUP_KEYS = new Set(['membership', 'filter']);
+
+function flag(label: string, value: boolean): boolean {
+  if (typeof value !== 'boolean') throw new TypeError(`${label} must be boolean`);
+  return value;
 }
 
-/**
- * Attaches a collider to a body and returns its handle. `friction` and
- * `restitution` default to their `MATERIAL_FIELDS` rows.
- *
- * ```ts
- * const ball = addBody(world, { type: 'dynamic', position: [0, 5, 0] });
- * addCollider(world, ball, { shape: { type: 'sphere', radius: 0.5 }, density: 1000 });
- * getMass(world, ball); // 523.6 kg
- * ```
- *
- * On a dynamic body the colliders' masses and inertias replace any explicit
- * `mass` and `inertia`. Static and kinematic bodies keep infinite mass.
- */
-export function addCollider(
-  world: World,
-  body: BodyHandle,
-  descriptor: ColliderDescriptor
-): ColliderHandle {
-  requireSlot(world.bodies, body);
+function groups(label: string, value: InteractionGroups): InteractionGroups {
+  requireRecord(label, value);
+  rejectUnknownKeys(label, value, GROUP_KEYS);
+  for (const mask of [value.membership, value.filter]) {
+    if (!Number.isInteger(mask) || mask < 0 || mask > 0xffffffff)
+      throw new RangeError(`${label} masks must be unsigned 32-bit integers`);
+  }
+  return { membership: value.membership, filter: value.filter };
+}
+
+function buildRecord(world: World, descriptor: ColliderDescriptor): Omit<ColliderRecord, 'body'> {
   requireRecord('collider descriptor', descriptor);
   rejectUnknownKeys('collider descriptor', descriptor, DESCRIPTOR_KEYS);
   validateShape(descriptor.shape);
   requireWorldShape(world, descriptor.shape);
   const shape = copyShape(descriptor.shape);
-  const [density] = readValue('density', descriptor.density, {
+  const density = readValue('density', descriptor.density, {
     components: 1,
     scalar: true,
     rule: 'positive',
-  });
-  const props = massProperties(shape as MassPropertyShape, density);
-  // 0.x colliders sit at the body origin, so the shape's centroid must too.
-  if (length(props.centroid) > 1e-9 * Math.max(1, Math.sqrt(props.mass / density!))) {
+  })[0]!;
+  const surface = SURFACES.has(shape.type);
+  if (surface && descriptor.contributesMass !== undefined && descriptor.contributesMass !== false)
+    throw new RangeError('a surface collider cannot contribute mass');
+  const props = surface
+    ? { dims: world.dims, centroid: [0, 0, 0], mass: 0, inertia: 0 }
+    : shape.type === 'cylinder' || shape.type === 'cone'
+      ? roundMass(shape, density)
+      : massProperties(shape as MassPropertyShape, density);
+  if (length(props.centroid) > 1e-9 * Math.max(1, Math.sqrt(props.mass / density))) {
     throw new RangeError(
       `${shape.type} must be centred on its centroid; it is at [${props.centroid}]`
     );
   }
-  // A 2-D polar moment is the z moment; the x and y axes are locked (infinite).
+  const offset =
+    descriptor.offset === undefined
+      ? undefined
+      : (readWorldVector(world, 'offset', descriptor.offset) as [number, number, number]);
+  const rotation =
+    descriptor.rotation === undefined
+      ? undefined
+      : (quaternionNormalize(readWorldRotation(world, 'rotation', descriptor.rotation)) as [
+          number,
+          number,
+          number,
+          number,
+        ]);
+  // MathTS's tensor kernels consume column-major matrices. Planar bodies
+  // need only the polar moment, so the other axes are locked afterwards.
+  const tensor =
+    typeof props.inertia === 'number'
+      ? [0, 0, 0, 0, 0, 0, 0, 0, props.inertia]
+      : props.inertia.flat();
+  if (rotation && props.dims === 3) {
+    // Rows of the inverse rotation are the columns of the forward rotation.
+    rotateTensor(tensor, quaternionToRotationMatrix(quaternionConjugate(rotation)).flat(), tensor);
+  }
+  if (offset) parallelAxis(tensor, tensor, props.mass, offset);
+  if (!tensor.every(Number.isFinite) || !Number.isFinite(props.mass))
+    throw new RangeError('non-finite collider mass properties');
   const inertia: [number, number, number] =
-    props.dims === 3
-      ? [props.inertia[0][0], props.inertia[1][1], props.inertia[2][2]]
-      : [Infinity, Infinity, props.inertia];
-  // Each material field from its MATERIAL_FIELDS row: default, then rule.
+    props.dims === 3 ? [tensor[0]!, tensor[4]!, tensor[8]!] : [Infinity, Infinity, tensor[8]!];
   const materials = Object.fromEntries(
     MATERIAL_NAMES.map((name) => {
       const { initial, rule } = MATERIAL_FIELDS[name];
@@ -110,27 +148,250 @@ export function addCollider(
       return [name, readValue(name, value, { components: 1, scalar: true, rule })[0]!];
     })
   ) as Record<MaterialFieldName, number>;
-  const record: ColliderRecord = {
-    body,
+  const { sensor, enabled, collisionGroups, solverGroups } = descriptor;
+  const contributesMass = surface ? false : descriptor.contributesMass;
+  return {
     shape,
-    density: density!,
+    density,
     mass: props.mass,
     inertia,
     ...materials,
+    ...(offset && { offset }),
+    ...(rotation && { rotation }),
+    ...((tensor[3] !== 0 || tensor[6] !== 0 || tensor[7] !== 0) &&
+      props.dims === 3 && { crossInertia: [tensor[3]!, tensor[6]!, tensor[7]!] as const }),
+    ...(sensor !== undefined && { sensor: flag('sensor', sensor) }),
+    ...(enabled !== undefined && { enabled: flag('enabled', enabled) }),
+    ...(contributesMass !== undefined && {
+      contributesMass: flag('contributesMass', contributesMass),
+    }),
+    ...(collisionGroups !== undefined && {
+      collisionGroups: groups('collisionGroups', collisionGroups),
+    }),
+    ...(solverGroups !== undefined && { solverGroups: groups('solverGroups', solverGroups) }),
   };
-  const handle = world.colliders.next++ as ColliderHandle;
-  world.colliders.byHandle.set(handle, record);
-  recomputeBody(world, body);
-  return handle;
 }
 
-/** Detaches a collider. The body's mass properties are recomputed from the rest. */
-export function removeCollider(world: World, handle: ColliderHandle): void {
+/** Validate the sum before changing the world, including when removing one part. */
+function aggregate(
+  world: World,
+  body: BodyHandle,
+  added: readonly ColliderRecord[],
+  removed: ReadonlySet<ColliderHandle>
+): () => void {
+  const slot = requireSlot(world.bodies, body);
+  if (!BODY_TYPES[world.bodies.typeIndex[slot]!]!.dynamic) return () => {};
+  const inertia = [0, 0, 0];
+  const first = [0, 0, 0];
+  const cross = [0, 0, 0];
+  let mass = 0;
+  let magnitude = 0;
+  function include(c: ColliderRecord) {
+    if (c.body !== body || c.contributesMass === false) return;
+    mass += c.mass;
+    for (let k = 0; k < 3; k++) {
+      const moment = c.mass * (c.offset?.[k] ?? 0);
+      first[k]! += moment;
+      magnitude += Math.abs(moment);
+      inertia[k]! += c.inertia[k]!;
+      cross[k]! += c.crossInertia?.[k] ?? 0;
+    }
+  }
+  for (const [h, c] of world.colliders.byHandle) if (!removed.has(h)) include(c);
+  for (const c of added) include(c);
+  if (
+    !Number.isFinite(mass) ||
+    !Number.isFinite(magnitude) ||
+    !inertia.slice(world.dims === 2 ? 2 : 0).every(Number.isFinite)
+  )
+    throw new RangeError('compound mass properties overflow');
+  if (first.some((x) => Math.abs(x) > 1e-12 * magnitude))
+    throw new RangeError(
+      'compound centre of mass must be the body origin; use addColliders or contributesMass: false'
+    );
+  if (world.dims === 3 && cross.some((x) => Math.abs(x) > 1e-12 * Math.max(...inertia)))
+    throw new RangeError(
+      'compound axes must be principal inertia axes; use contributesMass: false for explicit inertia'
+    );
+  return () => {
+    if (mass === 0)
+      writeMassProperties(world, slot, BODY_FIELDS.mass.initial[0]!, BODY_FIELDS.inertia.initial);
+    else writeMassProperties(world, slot, mass, inertia);
+    refreshDerived(world, slot);
+  };
+}
+
+/** Body pose and shape descriptors in a common centre-of-mass, principal-axis frame. */
+export interface PrincipalCompound {
+  readonly position: number[];
+  readonly rotation: number[];
+  readonly colliders: ColliderDescriptor[];
+}
+
+/**
+ * Fit a centre-of-mass frame to authored local transforms. Pass position and
+ * rotation to addBody, then attach colliders with addColliders. World is read
+ * only for dimensionality. Repeated principal moments have non-unique axes.
+ */
+export function principalCompound(
+  world: World,
+  descriptors: readonly ColliderDescriptor[]
+): PrincipalCompound {
+  const parts = descriptors.map((d) => buildRecord(world, d));
+  const zero = [0, 0, 0];
+  const solid = parts.filter((c) => c.contributesMass !== false);
+  const mass = solid.reduce((m, c) => m + c.mass, 0);
+  if (!Number.isFinite(mass) || mass <= 0)
+    throw new RangeError('compound needs finite positive mass');
+  // Form first moments relative to a nearby point to retain local precision.
+  const origin = solid[0]!.offset ?? zero;
+  const centre = [0, 0, 0];
+  for (const c of solid) {
+    const offset = sub(c.offset ?? zero, origin);
+    for (let k = 0; k < 3; k++) centre[k]! += offset[k]! * (c.mass / mass);
+  }
+  const translated = parts.map((c) => sub(sub(c.offset ?? zero, origin), centre));
+  const rotation = [1, 0, 0, 0];
+  if (world.dims === 3) {
+    const tensor = new Float64Array(9);
+    parts.forEach((c, i) => {
+      if (c.contributesMass === false) return;
+      // Accumulate about the centroid directly. Shifting a large world
+      // tensor back to the centroid would lose the intrinsic moments.
+      const shifted = buildRecord(world, { ...descriptors[i]!, offset: translated[i]! });
+      const [ix, iy, iz] = shifted.inertia;
+      const [xy, xz, yz] = shifted.crossInertia ?? [0, 0, 0];
+      const cells = [ix, xy, xz, xy, iy, yz, xz, yz, iz];
+      for (let j = 0; j < 9; j++) tensor[j]! += cells[j]!;
+    });
+    const axes = new Float64Array(9);
+    eigSym3(new Float64Array(3), axes, tensor);
+    mat3ToQuat(rotation, axes);
+    if (!rotation.every(Number.isFinite)) throw new RangeError('invalid principal axes');
+  }
+  const inverse = quaternionConjugate(rotation);
+  return {
+    position: add(origin, centre).slice(0, world.dims),
+    rotation: world.dims === 3 ? rotation : [0],
+    colliders: descriptors.map((d, i) => {
+      const offset = translated[i]!;
+      if (world.dims === 2) return { ...d, offset: offset.slice(0, 2) };
+      const local = parts[i]!.rotation ?? [1, 0, 0, 0];
+      return {
+        ...d,
+        offset: quaternionRotate(inverse, offset),
+        rotation: quaternionMultiply(inverse, [...local]),
+      };
+    }),
+  };
+}
+
+/** Attach a set of shapes atomically. Its combined mass must keep the body's centre and principal axes. */
+export function addColliders(
+  world: World,
+  body: BodyHandle,
+  descriptors: readonly ColliderDescriptor[]
+): ColliderHandle[] {
+  requireSlot(world.bodies, body);
+  if (!Array.isArray(descriptors)) throw new TypeError('colliders must be an array');
+  const records = Array.from(descriptors, (d) => ({ body, ...buildRecord(world, d) }));
+  if (records.some((c) => c.contributesMass !== false))
+    aggregate(world, body, records, new Set())();
+  if (records.some((c) => c.enabled !== false && !c.sensor)) wakeBody(world, body);
+  return records.map((c) => {
+    const handle = world.colliders.next++ as ColliderHandle;
+    world.colliders.byHandle.set(handle, c);
+    return handle;
+  });
+}
+
+/** Attach one shape. A mass-bearing collider replaces explicit mass and inertia on a dynamic body. */
+export function addCollider(
+  world: World,
+  body: BodyHandle,
+  descriptor: ColliderDescriptor
+): ColliderHandle {
+  return addColliders(world, body, [descriptor])[0]!;
+}
+
+function live(world: World, handle: ColliderHandle): ColliderRecord {
   const record = world.colliders.byHandle.get(handle);
-  if (record === undefined)
-    throw new RangeError(`collider handle ${handle} is not live in this world`);
-  world.colliders.byHandle.delete(handle);
-  recomputeBody(world, record.body);
+  if (!record) throw new RangeError(`collider handle ${handle} is not live in this world`);
+  return record;
+}
+
+/** Wake the existing support pair before disabling or removing a collision. */
+function wakeDependents(world: World, handle: ColliderHandle, record: ColliderRecord): void {
+  if (record.sensor || record.enabled === false) return;
+  wakeBody(world, record.body);
+  for (const pair of world.solver.touching.values()) {
+    const other =
+      pair.colliderA === handle
+        ? pair.colliderB
+        : pair.colliderB === handle
+          ? pair.colliderA
+          : undefined;
+    if (other === undefined) continue;
+    const collider = world.colliders.byHandle.get(other);
+    if (collider && !collider.sensor) wakeBody(world, collider.body);
+  }
+}
+
+/** Remove compound parts atomically, rejecting an unbalanced remainder. */
+export function removeColliders(world: World, handles: readonly ColliderHandle[]): void {
+  const removed = new Set(handles);
+  const bodies = new Set<BodyHandle>();
+  for (const h of removed) {
+    const c = live(world, h);
+    if (c.contributesMass !== false) bodies.add(c.body);
+  }
+  const updates = Array.from(bodies, (body) => aggregate(world, body, [], removed));
+  for (const update of updates) update();
+  for (const h of removed) {
+    wakeDependents(world, h, live(world, h));
+    world.colliders.byHandle.delete(h);
+  }
+}
+
+/** Detach one collider. */
+export function removeCollider(world: World, handle: ColliderHandle): void {
+  removeColliders(world, [handle]);
+}
+
+function replace(world: World, handle: ColliderHandle, patch: Partial<ColliderRecord>): void {
+  const record = live(world, handle);
+  const next = { ...record, ...patch };
+  wakeDependents(world, handle, record);
+  world.colliders.byHandle.set(handle, next);
+  if (next.enabled !== false && !next.sensor) wakeBody(world, next.body);
+}
+
+/** Temporarily exclude a collider from contacts and queries, retaining its mass. */
+export function setColliderEnabled(world: World, handle: ColliderHandle, enabled: boolean): void {
+  replace(world, handle, { enabled: flag('enabled', enabled) });
+}
+
+/** Switch between contact and sensor events at the next step. */
+export function setSensor(world: World, handle: ColliderHandle, sensor: boolean): void {
+  replace(world, handle, { sensor: flag('sensor', sensor) });
+}
+
+/** Update detection masks. */
+export function setCollisionGroups(
+  world: World,
+  handle: ColliderHandle,
+  value: InteractionGroups
+): void {
+  replace(world, handle, { collisionGroups: groups('collisionGroups', value) });
+}
+
+/** Update impulse masks without changing contact detection. */
+export function setSolverGroups(
+  world: World,
+  handle: ColliderHandle,
+  value: InteractionGroups
+): void {
+  replace(world, handle, { solverGroups: groups('solverGroups', value) });
 }
 
 /** The stored collider record, or `undefined` for a handle that is not live. */
@@ -141,7 +402,10 @@ export function getCollider(world: World, handle: ColliderHandle): ColliderRecor
 /** Removes every collider attached to `body` (used by `removeBody`). */
 export function removeBodyColliders(world: World, body: BodyHandle): void {
   for (const [handle, collider] of world.colliders.byHandle) {
-    if (collider.body === body) world.colliders.byHandle.delete(handle);
+    if (collider.body === body) {
+      wakeDependents(world, handle, collider);
+      world.colliders.byHandle.delete(handle);
+    }
   }
 }
 
@@ -151,4 +415,51 @@ export function requireWorldShape(world: World, shape: ShapeDescriptor): void {
   if (dims !== world.dims) {
     throw new RangeError(`${shape.type} is a ${dims}-D shape; this world is ${world.dims}-D`);
   }
+}
+
+/** Rebuild the mass properties of a newly dynamic body. */
+export function recomputeMass(world: World, body: BodyHandle): void {
+  aggregate(world, body, [], new Set())();
+}
+
+/** Change a single collider's material without recreating its handle. */
+export function setColliderMaterial(
+  world: World,
+  handle: ColliderHandle,
+  material: Partial<Record<MaterialFieldName, number>>
+): void {
+  requireRecord('material', material);
+  rejectUnknownKeys('material', material, new Set(MATERIAL_NAMES));
+  for (const key of MATERIAL_NAMES)
+    if (key in material)
+      readValue(key, material[key], {
+        components: 1,
+        scalar: true,
+        rule: MATERIAL_FIELDS[key].rule,
+      });
+  replace(world, handle, material);
+}
+
+/** Recompute mass properties and reject edits that unbalance a compound. */
+export function setDensity(world: World, handle: ColliderHandle, density: number): void {
+  const old = live(world, handle);
+  readValue('density', density, { components: 1, scalar: true, rule: 'positive' });
+  const ratio = density / old.density;
+  const scaled = (values: readonly number[]) =>
+    values.map((x) => x * ratio) as [number, number, number];
+  const next = {
+    ...old,
+    density,
+    mass: old.mass * ratio,
+    inertia: scaled(old.inertia),
+    ...(old.crossInertia && { crossInertia: scaled(old.crossInertia) }),
+  };
+  if (
+    !Number.isFinite(next.mass) ||
+    !next.inertia.slice(world.dims === 2 ? 2 : 0).every(Number.isFinite) ||
+    (!next.mass && old.mass > 0)
+  )
+    throw new RangeError('density out of range');
+  if (old.contributesMass !== false) aggregate(world, old.body, [next], new Set([handle]))();
+  replace(world, handle, next);
 }

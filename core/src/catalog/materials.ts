@@ -24,6 +24,8 @@ export interface MaterialFieldRecord {
 export const MATERIAL_FIELDS = deepFreeze({
   /** Coulomb friction coefficient. */
   friction: { initial: 0.5, rule: 'nonNegative', combine: 'geometricMean' },
+  rollingFriction: { initial: 0, rule: 'nonNegative', combine: 'max' },
+  spinningFriction: { initial: 0, rule: 'nonNegative', combine: 'max' },
   /** Coefficient of restitution: 0 is perfectly inelastic, 1 perfectly elastic. */
   restitution: { initial: 0, rule: 'unitInterval', combine: 'max' },
 } as const satisfies Readonly<Record<string, MaterialFieldRecord>>);

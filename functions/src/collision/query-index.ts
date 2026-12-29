@@ -1,0 +1,257 @@
+/** A fixed scene snapshot for workloads with many queries per world update. */
+import {
+  BODY_FIELDS,
+  COLLISION_DEFAULTS,
+  type Aabb,
+  type ColliderHandle,
+  type ColliderRecord,
+  type NumericInput,
+  type ShapeDescriptor,
+  type World,
+} from '@danielsimonjr/physjs-core';
+import { copyShape, requireWorldShape } from '../world/colliders';
+import { readWorldRotation, readWorldVector } from '../world/planar';
+import { aabbOverlap, colliderAabb, poseAabb } from './broadphase';
+import { makePose } from './pose';
+import { kernelOf } from './shape-kernels';
+import { validateShape } from './shapes';
+import { unit } from './vector';
+import * as queries from './queries';
+
+type Indexed<F> = F extends (world: World, ...args: infer A) => infer R ? (...args: A) => R : never;
+export interface QueryIndex {
+  /** Counts complete captures. Creation captures revision one. */
+  readonly revision: number;
+  /** Captured simulation time, in seconds. */
+  readonly time: number;
+  /** Captured step count. */
+  readonly steps: number;
+  /** Number of enabled colliders in this capture. */
+  readonly size: number;
+  /** Atomically replace the tree with a new capture of the same source world. */
+  refresh(): void;
+  raycast: Indexed<typeof queries.raycast>;
+  raycastAll: Indexed<typeof queries.raycastAll>;
+  pointQuery: Indexed<typeof queries.pointQuery>;
+  projectPoint: Indexed<typeof queries.projectPoint>;
+  queryAabb: Indexed<typeof queries.queryAabb>;
+  overlap: Indexed<typeof queries.overlap>;
+  shapeCast: Indexed<typeof queries.shapeCast>;
+}
+
+type Leaf = { box: Aabb; handle: ColliderHandle };
+type Node = Leaf | { box: Aabb; left: Node; right: Node };
+type Triple = [number, number, number];
+const center = (item: Leaf, k: number) => item.box.min[k]! / 2 + item.box.max[k]! / 2;
+
+/** Split by the widest spread of centroids. A median split keeps coincident boxes balanced. */
+function tree(items: Leaf[]): Node {
+  if (items.length === 1) return items[0]!;
+  const min: Triple = [Infinity, Infinity, Infinity];
+  const max: Triple = [-Infinity, -Infinity, -Infinity];
+  let axis = 0,
+    spread = -1;
+  for (let k = 0; k < 3; k++) {
+    let lo = Infinity,
+      hi = -Infinity;
+    for (const item of items) {
+      min[k] = Math.min(min[k]!, item.box.min[k]!);
+      max[k] = Math.max(max[k]!, item.box.max[k]!);
+      const x = center(item, k);
+      lo = Math.min(lo, x);
+      hi = Math.max(hi, x);
+    }
+    if (hi - lo > spread) {
+      axis = k;
+      spread = hi - lo;
+    }
+  }
+  items.sort((a, b) => center(a, axis) - center(b, axis) || a.handle - b.handle);
+  const mid = Math.floor(items.length / 2);
+  return { box: { min, max }, left: tree(items.slice(0, mid)), right: tree(items.slice(mid)) };
+}
+
+/** Filter callbacks see these records. Protect both geometry and nested masks. */
+function freeze(record: object): void {
+  for (const field of Object.values(record)) {
+    if (field !== null && typeof field === 'object' && !Object.isFrozen(field)) freeze(field);
+  }
+  Object.freeze(record);
+}
+
+function capture(world: World) {
+  // Queries read only the body store, dimensions and colliders. Leave solver
+  // caches and application state out of the copy, even on large simulations.
+  const scene = {
+    ...world,
+    bodies: structuredClone(world.bodies),
+    colliders: structuredClone(world.colliders),
+  };
+  const items: Leaf[] = [];
+  for (const [handle, record] of scene.colliders.byHandle) {
+    if (record.enabled === false) continue;
+    freeze(record);
+    items.push({ handle, box: colliderAabb(scene, record) });
+  }
+  return { scene, root: items.length ? tree(items) : undefined, size: items.length };
+}
+
+function rayTest(world: World, origin: NumericInput, direction: NumericInput, limit = Infinity) {
+  const p = readWorldVector(world, 'origin', origin);
+  const v = unit(readWorldVector(world, 'direction', direction));
+  if (!v) throw new RangeError('direction must not be the zero vector');
+  return (box: Aabb) => {
+    let start = 0,
+      end = limit;
+    for (let k = 0; k < 3; k++) {
+      const x = p[k]!,
+        d = v[k]!;
+      if (d === 0) {
+        if (x < box.min[k]! || x > box.max[k]!) return false;
+      } else {
+        const near = (box.min[k]! - x) / d,
+          far = (box.max[k]! - x) / d;
+        start = Math.max(start, Math.min(near, far));
+        end = Math.min(end, Math.max(near, far));
+        if (start > end) return false;
+      }
+    }
+    return true;
+  };
+}
+
+function bounds(
+  world: World,
+  shape: ShapeDescriptor,
+  position: NumericInput,
+  rotation?: NumericInput,
+  margin = 0
+) {
+  validateShape(shape);
+  requireWorldShape(world, shape);
+  const local = copyShape(shape);
+  const q =
+    rotation === undefined
+      ? BODY_FIELDS.rotation.initial
+      : readWorldRotation(world, 'rotation', rotation);
+  const pose = makePose(readWorldVector(world, 'position', position), q);
+  return poseAabb(pose, kernelOf(local).halfExtents(local), margin);
+}
+
+/** Capture now and retain this state until refresh. Results identify captured handles. */
+export function createQueryIndex(world: World): QueryIndex {
+  let data = capture(world),
+    revision = 1;
+
+  // Use the standard scene queries for filtering, tie-breaking and narrowphase.
+  // They receive only leaves that survived all ancestor box tests.
+  function select(test: (box: Aabb) => boolean): World {
+    const { root, scene } = data;
+    const handles: ColliderHandle[] = [];
+    function visit(node: Node) {
+      if (!test(node.box)) return;
+      if ('handle' in node) handles.push(node.handle);
+      else {
+        visit(node.left);
+        visit(node.right);
+      }
+    }
+    if (root) visit(root);
+    handles.sort((a, b) => a - b);
+    const byHandle = new Map<ColliderHandle, ColliderRecord>();
+    for (const h of handles) byHandle.set(h, scene.colliders.byHandle.get(h)!);
+    return { ...scene, colliders: { next: scene.colliders.next, byHandle } };
+  }
+  const around = (bounds: Aabb) => select((box) => aabbOverlap(box, bounds));
+  const index: QueryIndex = {
+    get revision() {
+      return revision;
+    },
+    get time() {
+      return data.scene.time;
+    },
+    get steps() {
+      return data.scene.steps;
+    },
+    get size() {
+      return data.size;
+    },
+    refresh() {
+      data = capture(world);
+      revision++;
+    },
+    raycast(origin, direction, limit, filter) {
+      const scene = select(rayTest(data.scene, origin, direction, limit));
+      return queries.raycast(scene, origin, direction, limit, filter);
+    },
+    raycastAll(origin, direction, limit, filter) {
+      const scene = select(rayTest(data.scene, origin, direction, limit));
+      return queries.raycastAll(scene, origin, direction, limit, filter);
+    },
+    projectPoint(point, filter) {
+      // Traverse nearer branches first, using point-box distance to prune
+      // subtrees once an exact projection has set an upper bound.
+      const { scene, root } = data;
+      const p = readWorldVector(scene, 'point', point);
+      const distance = (box: Aabb) =>
+        Math.hypot(...p.map((x, k) => Math.max(0, box.min[k]! - x, x - box.max[k]!)));
+      let best: queries.PointProjection | undefined;
+      const byHandle = new Map<ColliderHandle, ColliderRecord>();
+      const leafScene = { ...scene, colliders: { next: scene.colliders.next, byHandle } };
+      function visit(node: Node, bound: number) {
+        if (best && bound > best.distance + COLLISION_DEFAULTS.tolerance) return;
+        if ('handle' in node) {
+          byHandle.clear();
+          byHandle.set(node.handle, scene.colliders.byHandle.get(node.handle)!);
+          const hit = queries.projectPoint(leafScene, point, filter);
+          if (
+            hit &&
+            (!best ||
+              hit.distance < best.distance ||
+              (hit.distance === best.distance && hit.collider < best.collider))
+          )
+            best = hit;
+          return;
+        }
+        const a = distance(node.left.box),
+          b = distance(node.right.box);
+        if (a <= b) {
+          visit(node.left, a);
+          visit(node.right, b);
+        } else {
+          visit(node.right, b);
+          visit(node.left, a);
+        }
+      }
+      if (root) visit(root, distance(root.box));
+      return best;
+    },
+    pointQuery(point, filter) {
+      const p = readWorldVector(data.scene, 'point', point) as Triple;
+      return queries.pointQuery(around({ min: p, max: p }), point, filter);
+    },
+    queryAabb(min, max, filter) {
+      const lo = readWorldVector(data.scene, 'min', min) as Triple;
+      const hi = readWorldVector(data.scene, 'max', max) as Triple;
+      return queries.queryAabb(around({ min: lo, max: hi }), min, max, filter);
+    },
+    overlap(shape, position, rotation, filter) {
+      const box = bounds(data.scene, shape, position, rotation);
+      return queries.overlap(around(box), shape, position, rotation, filter);
+    },
+    shapeCast(shape, origin, displacement, options = {}) {
+      const v = readWorldVector(data.scene, 'displacement', displacement);
+      const start = bounds(
+        data.scene,
+        shape,
+        origin,
+        options.rotation,
+        (options.skin ?? 0) + COLLISION_DEFAULTS.tolerance
+      );
+      const min = start.min.map((x, k) => x + Math.min(0, v[k]!)) as Triple;
+      const max = start.max.map((x, k) => x + Math.max(0, v[k]!)) as Triple;
+      return queries.shapeCast(around({ min, max }), shape, origin, displacement, options);
+    },
+  };
+  return Object.freeze(index);
+}

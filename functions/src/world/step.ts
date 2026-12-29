@@ -7,19 +7,30 @@
 import {
   BODY_FIELDS,
   BODY_TYPES,
+  MATERIAL_FIELDS,
+  type MaterialFieldName,
+  type ContactManifold,
   SOLVER_DEFAULTS,
   VALUE_RULES,
   type BodyTypeRecord,
   type World,
 } from '@danielsimonjr/physjs-core';
+import { groupsMatch } from '../collision/broadphase';
 import { findContacts } from '../collision/contacts';
 import { INTEGRATORS } from '../dynamics/integrators';
 import { SAMPLE_LAYOUT, loadSample } from '../dynamics/sample';
 import { updateSleep, wakeTouched } from '../dynamics/sleep';
-import { solveConstraints } from '../dynamics/solver';
+import {
+  solveConstraints,
+  type StepHooks,
+  type SolvedContact,
+  type ContactMaterial,
+} from '../dynamics/solver';
 import { applySpringLoads, jointLinks, jointRows } from '../joints/rows';
 import { updateTouching } from './events';
 import { flattenBodies } from './planar';
+import { startTargets, finishTargets } from './targets';
+import { constrainVelocity } from './mobility';
 import { FIELD_NAMES } from './storage';
 
 const ACCUMULATORS = FIELD_NAMES.filter((name) => BODY_FIELDS[name].role === 'accumulator');
@@ -50,8 +61,8 @@ function* integrating(world: World): Generator<[number, BodyTypeRecord]> {
  *
  * The result depends only on the world state and `dt`.
  */
-export function step(world: World, dt: number): void {
-  stepWithPhases(world, dt, advanceVelocity, advancePosition);
+export function step(world: World, dt: number, hooks?: StepHooks): void {
+  stepWithPhases(world, dt, advanceVelocity, advancePosition, hooks);
 }
 
 function advanceVelocity(world: World, dt: number): void {
@@ -72,19 +83,44 @@ export function stepWithPhases(
   world: World,
   dt: number,
   velocity: typeof step,
-  position: typeof step
+  position: typeof step,
+  hooks?: StepHooks
 ): void {
   if (!VALUE_RULES.positive.test(dt)) {
     throw new RangeError(`dt must be ${VALUE_RULES.positive.description}; got ${dt}`);
   }
   const store = world.bodies;
+  const overrides = new Map<ContactManifold, ContactMaterial>();
+  const contacts = findContacts(world, {
+    margin: world.solver.options?.contactMargin ?? SOLVER_DEFAULTS.contactMargin,
+  });
+  const manifolds = hooks?.filter ? contacts.filter(hooks.filter) : contacts;
+  const solving = manifolds.filter((m) => {
+    const a = world.colliders.byHandle.get(m.colliderA)!;
+    const b = world.colliders.byHandle.get(m.colliderB)!;
+    if (a.sensor || b.sensor || !groupsMatch(a.solverGroups, b.solverGroups)) return false;
+    const mix = hooks?.preSolve?.(m);
+    if (mix === false) return false;
+    if (mix) {
+      for (const [key, v] of Object.entries(mix)) {
+        const field = MATERIAL_FIELDS[key as MaterialFieldName];
+        if (!Object.hasOwn(MATERIAL_FIELDS, key) || !VALUE_RULES[field.rule].test(v))
+          throw new RangeError('invalid contact coefficient ' + key);
+      }
+      overrides.set(m, { ...mix });
+    }
+    return true;
+  });
+  const results: SolvedContact[] | undefined = hooks?.postSolve ? [] : undefined;
+  startTargets(world, dt);
   applySpringLoads(world);
   velocity(world, dt);
-  const manifolds = findContacts(world, { margin: SOLVER_DEFAULTS.contactMargin });
-  wakeTouched(world, [...manifolds, ...jointLinks(world)]);
+  if (world.locks) for (const h of world.locks.keys()) constrainVelocity(world, h);
+  wakeTouched(world, [...solving, ...jointLinks(world)]);
   updateTouching(world, manifolds);
-  solveConstraints(world, manifolds, jointRows, dt);
+  solveConstraints(world, solving, jointRows, dt, overrides, results);
   position(world, dt);
+  finishTargets(world);
   flattenBodies(world);
   updateSleep(world, dt);
   for (const name of ACCUMULATORS) {
@@ -92,4 +128,5 @@ export function stepWithPhases(
   }
   world.time += dt;
   world.steps += 1;
+  if (results && hooks?.postSolve) for (const result of results) hooks.postSolve(result);
 }

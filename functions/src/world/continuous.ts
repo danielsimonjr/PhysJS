@@ -11,7 +11,7 @@ import { groupsMatch, aabbOverlap } from '../collision/broadphase';
 import { bodyPose, colliderPose, type Pose } from '../collision/pose';
 import { colliderProxy } from '../collision/contacts';
 import { add, length, scale, sub, neg } from '../collision/vector';
-import { acceptChainContact } from '../collision/chain';
+import { acceptSurfaceContact } from '../collision/surface-contact';
 import { contactPadding, pairSkin } from '../collision/skin';
 import { sweep } from '../collision/sweep';
 import { rigidMotion, motionBounds, rigidSweep } from '../collision/rigid-sweep';
@@ -125,8 +125,8 @@ function firstImpact(world: World, trial: World, seconds: number, onlyEnabled: b
         : sweep(a.c.shape, a.motion.pose, delta, colliderProxy(world, b.c), skin, fraction);
       if (
         !hit ||
-        !acceptChainContact(a.c, hit.proxyA, hit.near, true) ||
-        !acceptChainContact(b.c, hit.proxyB, hit.near, false)
+        !acceptSurfaceContact(a.c, hit.proxyA, hit.near, true) ||
+        !acceptSurfaceContact(b.c, hit.proxyB, hit.near, false)
       )
         continue;
       if (hit.fraction > 0) {

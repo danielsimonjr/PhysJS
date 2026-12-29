@@ -23,7 +23,7 @@ A document is a single JSON object or YAML mapping. The root accepts only the fo
 | --- | --- |
 | `version` | Integer 1 |
 | `world` | Required `dims` (2 or 3), optional `gravity`, [`solver`](CONSTRAINTS.md) and `integrator` per `createWorld` |
-| `assets` | Array of objects with `id`, a `body` descriptor and optional `colliders`, `chains`, `axisLocks` and `solver` |
+| `assets` | Array of objects with `id`, a `body` descriptor and optional `colliders`, `chains`, `voxelGrids`, `axisLocks` and `solver` |
 | `instances` | Array of objects with `id`, an `asset` ID and optional initial state overrides |
 | `joints` | Optional array of joint descriptors with an `id` and instance IDs in `bodyA` and `bodyB` |
 | `softBodies` | Optional [named deformable bodies](#named-deformable-bodies) with meshes, material and particle attachments |
@@ -48,6 +48,19 @@ instances:
 ```
 
 Use SI units and finite numbers. In 3D, orientations are quaternions in `[w, x, y, z]` order. In 2D, use two-component positions and velocities and a one-component angle in radians. Joint anchors are world coordinates. A dynamic body requires a positive mass or at least one mass-bearing collider. [Colliders](COLLIDERS.md) supply density and shape, and their derived mass and inertia take precedence over explicit values. See the [shape](../../core/src/catalog/shapes.ts) and [joint](../../core/src/catalog/joints.ts) catalogs for dimensions and parameters.
+
+## Named voxel grids
+
+The [voxel bridge](../../examples/voxel-bridge.yaml) loads two copies of one bridge, each made of two editable chunks. Add `voxelGrids` beside `body` on a 2D or 3D asset. Each entry has a local `id`, `voxelSize`, signed integer coordinate rows in `cells` and optional [grid settings](COLLIDERS.md#editable-voxel-grids). Coordinates are relative to the grid's body-local `origin`. Use `neighbors` to link disjoint, aligned chunks within an instance. A single declaration links both directions and can name a grid defined later.
+
+```ts
+const scene = loadScenario(source, 'yaml');
+const deck = getScenarioVoxelGrid(scene, 'lower', 'west');
+setVoxel(scene.world, deck, [0, -1], false);
+const resumed = restoreScenario(snapshotScenario(scene));
+```
+
+The upper bridge retains its original cells. A checkpoint preserves edits, shared boundaries and named handles. Serializing the scenario definition alone reproduces its initial cells. A dynamic grid must keep a centered mass frame with principal inertia axes after each edit. Use a batch of symmetric edits or explicit body mass and inertia with `contributesMass: false` for arbitrary changes.
 
 ## Named chains in 2D assets
 

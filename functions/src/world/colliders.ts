@@ -35,11 +35,13 @@ import {
   type ContactEventThresholds,
   type ColliderHandle,
   type ColliderRecord,
+  type VoxelBlock,
   type ShapeDescriptor,
   type World,
 } from '@danielsimonjr/physjs-core';
 import { isHalfSpace } from '../collision/half-space';
-import { chainSettings, acceptChainContact } from '../collision/chain';
+import { chainSettings } from '../collision/chain';
+import { acceptSurfaceContact } from '../collision/surface-contact';
 import { pairSkin, skinRoundoff } from '../collision/skin';
 import { contactAabb, groupsMatch } from '../collision/broadphase';
 import { createDynamicTree } from '../collision/dynamic-tree';
@@ -112,7 +114,7 @@ export function setColliderEventThresholds(
   handle: ColliderHandle,
   settings: ContactEventThresholds
 ) {
-  const record = live(world, handle);
+  const record = editable(world, handle);
   requireRecord('event thresholds', settings);
   rejectUnknownKeys('event thresholds', settings, EVENT_KEYS);
   const { hitSpeedThreshold: _hit, contactForceThreshold: _force, ...rest } = record;
@@ -433,6 +435,12 @@ function live(world: World, handle: ColliderHandle): ColliderRecord {
   return record;
 }
 
+function editable(world: World, handle: ColliderHandle) {
+  const c = live(world, handle);
+  if (c.voxel) throw new RangeError('edit the parent voxel grid instead of its packed collider');
+  return c;
+}
+
 /** Wake the existing support pair before disabling or removing a collision. */
 function wakeDependents(world: World, handle: ColliderHandle, record: ColliderRecord): void {
   if (record.sensor || record.enabled === false) return;
@@ -455,7 +463,7 @@ export function removeColliders(world: World, handles: readonly ColliderHandle[]
   const removed = new Set(handles);
   const bodies = new Set<BodyHandle>();
   for (const h of removed) {
-    const c = live(world, h);
+    const c = editable(world, h);
     if (c.parentChain !== undefined)
       throw new RangeError('remove the parent chain instead of its segment');
     if (c.contributesMass !== false) bodies.add(c.body);
@@ -474,7 +482,7 @@ export function removeCollider(world: World, handle: ColliderHandle): void {
 }
 
 function replace(world: World, handle: ColliderHandle, patch: Partial<ColliderRecord>): void {
-  const record = live(world, handle);
+  const record = editable(world, handle);
   const next = { ...record, ...patch };
   const wake =
     physical(next) && !physical(record)
@@ -509,7 +517,7 @@ export function setColliderContactSkin(
   handle: ColliderHandle,
   distance: number
 ): void {
-  const record = live(world, handle);
+  const record = editable(world, handle);
   const skin = readSkin(distance);
   if (skin === (record.contactSkin ?? 0)) return;
   const next = { ...record };
@@ -556,6 +564,16 @@ export function getCollider(world: World, handle: ColliderHandle): ColliderRecor
 
 /** Removes every collider attached to `body` (used by `removeBody`). */
 export function removeBodyColliders(world: World, body: BodyHandle): void {
+  const grids = world.colliders.voxels?.byHandle;
+  if (grids) {
+    const removed = new Set<ColliderHandle>();
+    for (const [id, grid] of grids) {
+      if (grid.body !== body) continue;
+      for (const h of grid.handles) removed.add(h);
+      grids.delete(id);
+    }
+    if (removed.size) invalidateGeometry(world, (h) => removed.has(h));
+  }
   const chains = world.colliders.chains?.byHandle;
   if (chains) {
     const removed = new Set<ColliderHandle>();
@@ -625,7 +643,7 @@ export function readMaterial(material: Partial<Record<MaterialFieldName, number>
 
 /** Recompute mass properties and reject edits that unbalance a compound. */
 export function setDensity(world: World, handle: ColliderHandle, density: number): void {
-  const old = live(world, handle);
+  const old = editable(world, handle);
   readValue('density', density, { components: 1, scalar: true, rule: 'positive' });
   const ratio = density / old.density;
   const scaled = (values: readonly number[]) =>
@@ -795,8 +813,8 @@ function editWakeList(
       const near = proximity(a, b);
       if (
         near.separation <= skin + skinRoundoff(skin) &&
-        acceptChainContact(c, a, near, true) &&
-        acceptChainContact(other, b, near, false)
+        acceptSurfaceContact(c, a, near, true) &&
+        acceptSurfaceContact(other, b, near, false)
       )
         wake.add(other.body);
     }
@@ -815,7 +833,7 @@ export function setColliderShapes(world: World, edits: readonly ColliderShapeEdi
     const edit: ColliderShapeEdit = edits[index]!;
     requireRecord('collider edit', edit);
     rejectUnknownKeys('collider edit', edit, EDIT_KEYS);
-    const previous = live(world, edit.handle);
+    const previous = editable(world, edit.handle);
     if (previous.parentChain !== undefined)
       throw new RangeError('edit the parent chain instead of its segment');
     if (replacements.has(edit.handle)) throw new RangeError('duplicate collider edit');
@@ -932,4 +950,58 @@ export function commitChainSegments(
   if (old.length && (removed.size || records.size))
     invalidateGeometry(world, (h) => removed.has(h) || records.has(h));
   return handles;
+}
+
+/** Check an empty grid's template before it can become live. */
+export function validateVoxelTemplate(world: World, part: ColliderDescriptor) {
+  buildRecord(world, part);
+}
+
+/** Atomically replace packed voxel boxes and all affected adjacency patches.
+ * Handles are reserved by the caller without advancing the world's counter. */
+export function commitVoxelBoxes(
+  world: World,
+  body: BodyHandle,
+  next: number,
+  removed: ReadonlySet<ColliderHandle>,
+  parts: ReadonlyMap<ColliderHandle, { descriptor: ColliderDescriptor; voxel: VoxelBlock }>
+) {
+  const { byHandle } = world.colliders;
+  const records = new Map<ColliderHandle, ColliderRecord>();
+  const stale = new Set(removed);
+  let massChanged = false;
+  for (const h of removed) {
+    if (live(world, h).contributesMass !== false) massChanged = true;
+  }
+  for (const [h, { descriptor, voxel }] of parts) {
+    const old = byHandle.get(h);
+    const fresh = { ...buildRecord(world, descriptor), body, voxel };
+    records.set(h, fresh);
+    stale.add(h);
+    if ((old && old.contributesMass !== false) || fresh.contributesMass !== false) {
+      if (
+        old?.mass !== fresh.mass ||
+        old?.contributesMass !== fresh.contributesMass ||
+        old?.voxel?.max.some((x, k) => x !== voxel.max[k])
+      )
+        massChanged = true;
+    }
+  }
+  const mass = massChanged ? aggregate(world, body, [...records.values()], stale) : undefined;
+  const wake = editWakeList(world, records);
+  mass?.();
+  for (const h of removed) {
+    wakeDependents(world, h, live(world, h));
+    byHandle.delete(h);
+  }
+  for (const [h, record] of records) byHandle.set(h, record);
+  world.colliders.next = next;
+  for (const who of wake) wakeBody(world, who);
+  const invalidateBody =
+    massChanged && BODY_TYPES[world.bodies.typeIndex[requireSlot(world.bodies, body)]!]!.dynamic;
+  invalidateGeometry(
+    world,
+    (h) => stale.has(h) || (invalidateBody && byHandle.get(h)?.body === body),
+    (h) => stale.has(h)
+  );
 }

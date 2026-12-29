@@ -142,6 +142,62 @@ A rejected batch leaves the world unchanged, including masses, caches, queued ev
 
 Live queries see the new shapes immediately. A previously captured [query index](QUERY_INDEX.md) keeps its old geometry until `refresh()`. The broadphase updates bounds on its next search. Edits discard recycled geometry for the changed handles and clear corresponding warm impulses, including other contacts on bodies whose mass was recomputed. Physical edits wake the owners, previous supports and sleepers newly contacted by the edited shapes. Sensor overlaps never wake a sleeping counterpart. The next step compares the new contacts with the previous touching pairs and emits begin or end events for transitions.
 
+## Editable voxel grids
+
+`addVoxelGrid` attaches occupied cells to a body in 2D or 3D. The cells become a non-overlapping set of solid rectangles or boxes. Adjacent cells with a rectangular footprint can share one collider. Empty space between distant cells costs no extra storage. The [runnable scenario](../../examples/voxels.ts) edits two floor chunks, slides a crate across their boundary and restores a checkpoint.
+
+```ts
+const base = addBody(world, { type: 'static' });
+const tiles = [[0, -1], [1, -1]];
+const west = addVoxelGrid(world, base, tiles, [1, 1], { origin: [-2, 0] });
+const east = addVoxelGrid(world, base, tiles, [1, 1]);
+combineVoxelStates(world, west, east, [2, 0]);
+setVoxel(world, east, [0, -1], false);
+setVoxels(world, west, [
+  { cell: [1, -1], filled: false },
+  { cell: [0, 0], filled: true },
+]);
+```
+
+The lower corner of cell `i` is `origin + i * voxelSize`, component by component, in body-local metres. A grid follows the body's translation and rotation. The origin defaults to zero and every cell dimension must be positive.
+
+| Cell input | Interpretation |
+| --- | --- |
+| Coordinate rows such as `[[-1, 0], [0, 0]]` | Signed 32-bit integer indices in each dimension |
+| `Int32Array` | Packed pairs or triples of integer indices |
+| `Float32Array` or `Float64Array` | Packed sample points relative to the grid origin, mapped to `floor(point / voxelSize)` |
+
+Duplicate cells contribute volume once. An empty grid can receive cells later. `getVoxel` checks one index, and `getVoxelGrid` returns a copy with sorted occupied cells, settings, neighbors and current collider handles. `setVoxel` edits one cell. `setVoxels` validates a whole batch and uses the last value for each index. Edits repack the affected grids and recompute shared boundaries, so batch related changes together. These are sparse rebuilds with a cost dependent on the occupied cells and the linked chunks.
+
+### Neighboring chunks and contact behavior
+
+`combineVoxelStates(world, a, b, shift)` links two disjoint grids on the same body. Match their cell sizes, sensor and enabled flags, contact skins and collision and solver masks. Their origins must differ by whole cells. The optional shift is the origin of B relative to A in cell units. PhysJS checks a supplied shift against those origins. A link is bidirectional. Editing either chunk updates the other's covered faces automatically. Use `separateVoxelStates` to break a link. Removing a grid with `removeVoxelGrid` also exposes its neighbors' boundary faces. Removing the owner body removes all its grids.
+
+The contact filter rejects a normal that points through a face patch covered by a neighbor. It also rejects a diagonal normal using that patch at a shared edge. Exposed portions of a partially covered face stay active. Both broadphases, worker jobs, `stepContinuous` and sliding shape casts use this filter. As with other packed solids, deeply embedded objects can require repositioning after terrain edits. The filter cannot compute a minimum escape direction for the entire union.
+
+- Rays, point tests, ordinary shape casts, overlap queries and sensors use the solid boxes. A hit gives a collider handle. `getParentVoxelGrid` maps it back to its grid. Multiple boxes can report hits or events for one grid. Query indices retain the old geometry until `refresh()`.
+- Use `getBodyVoxelGrids` and `getVoxelColliders` for ownership lookup. A packed box keeps its handle while its lower corner remains the start of a box. Keep the grid handle across edits and look up its current parts again after splits and merges.
+- `setVoxelGridSettings` patches material, density and interaction settings for the whole grid. Direct changes to an owned collider are rejected. Separate linked chunks before changing a shared interaction setting to an incompatible value. After applying matching settings to both, link them again.
+- A successful edit retires affected contact geometry and impulses, wakes affected physical bodies and preserves pair history for the next event update. Invalid edits leave the world unchanged. World and scenario checkpoints include the occupied cells, packed solids and links.
+
+### Mass and scenario authoring
+
+Density defaults to 1. The mass and inertia of occupied boxes add exactly as for ordinary compound solids. A dynamic body's origin must remain the centre of mass and its axes must remain principal. A batch can change symmetric parts together to preserve that frame. A change that violates those conditions fails atomically. For arbitrary asymmetric edits with fixed dynamics, set `contributesMass: false` and specify the body's mass and inertia.
+
+Use `voxels(data, voxelSize, options)` to generate plain collider descriptors for `principalCompound` or an asset's `colliders` array in JSON or YAML. This exports the packed geometry. For live occupancy, shared-face filtering and further edits, use [named voxel grids](SCENARIOS.md#named-voxel-grids) or attach a grid with `addVoxelGrid` after loading the scenario and save a checkpoint.
+
+### Rapier voxel measurements
+
+[Reference data](../../functions/tests/fixtures/rapier-voxels.json) came from Rapier 2D and 3D 0.21.0 outside the dependency tree. [Regression tests](../../functions/tests/voxels.test.ts) check mass, centroid, principal moments, ray hits, point containment and motion. The initial cells have X indices −1 and 0 with other indices zero. The input repeats the second cell. Cell dimensions are 2 × 1 m in 2D and 2 × 1 × 1.5 m in 3D, with density 3.
+
+| Occupancy along X | 2D mass and polar moment | 3D mass and principal moments |
+| --- | --- | --- |
+| −1, 0 | 12 and 17 | 18 and [4.875, 25.5, 27.375] |
+| Add 1 | 18 and 55.5 | 27 and [7.3125, 83.25, 86.0625] |
+| Then remove 0 | 12 and 53 | 18 and [4.875, 79.5, 81.375] |
+
+The motion test used two adjacent 4 × 4 chunks of unit cells, five cells deep in 3D. It removed and replaced a boundary cell before releasing a frictionless 0.5 m box at x = −1.25 m and y = 0.25 m. After 60 steps of 1/60 s at 10 m/s² downward, both Rapier builds reported x ≈ 0.749999 m and horizontal speed 2 m/s. PhysJS matched the final positions within 0.1 mm. The same probe using a ball hit a WebAssembly `unreachable` trap in the pinned builds. The ball regressions check conservation of horizontal speed in PhysJS independently.
+
 ## Surface geometry
 
 Zero-thickness `segment2d` and `triangle` shapes support contacts and raycasts on both sides by default. They have no mass. Use the following helpers to produce an array for `addColliders` or for a JSON or YAML asset's `colliders` field.

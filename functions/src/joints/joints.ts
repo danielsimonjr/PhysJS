@@ -104,6 +104,14 @@ function breaking(descriptor: JointDescriptor) {
  * call. Unless `collideConnected` is true the two bodies stop colliding.
  */
 export function addJoint(world: World, descriptor: JointDescriptor): JointHandle {
+  const record = buildJointRecord(world, descriptor);
+  const handle = world.joints.next++ as JointHandle;
+  replaceJoint(world, handle, record);
+  return handle;
+}
+
+/** Validate the descriptor without creating a new handle or waking either body. */
+export function buildJointRecord(world: World, descriptor: JointDescriptor): JointRecord {
   requireRecord('joint descriptor', descriptor);
   const entry = BY_NAME.get(descriptor.type);
   if (entry === undefined) {
@@ -221,11 +229,7 @@ export function addJoint(world: World, descriptor: JointDescriptor): JointHandle
         }
       : {}),
   };
-  const handle = world.joints.next++ as JointHandle;
-  world.joints.byHandle.set(handle, record);
-  wakeSlot(world, requireSlot(world.bodies, bodyA));
-  wakeSlot(world, requireSlot(world.bodies, bodyB));
-  return handle;
+  return record;
 }
 
 /** Removes a joint and wakes its bodies. */
@@ -257,7 +261,7 @@ function driveRow(joint: JointRecord) {
   return row;
 }
 
-function replaceJoint(world: World, handle: JointHandle, joint: JointRecord) {
+export function replaceJoint(world: World, handle: JointHandle, joint: JointRecord) {
   world.joints.byHandle.set(handle, joint);
   wakeSlot(world, requireSlot(world.bodies, joint.bodyA));
   wakeSlot(world, requireSlot(world.bodies, joint.bodyB));

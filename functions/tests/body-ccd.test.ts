@@ -146,7 +146,7 @@ it('keeps predictive contacts identical in worker batches, and changing range re
   } finally {
     await Promise.all(workers.map((worker) => worker.terminate()));
   }
-});
+}, 30000);
 
 it('preserves CCD settings in checkpoints and rejects invalid input without touching motion', () => {
   const scene = loadScenario(

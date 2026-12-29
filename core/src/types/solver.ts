@@ -52,6 +52,12 @@ export interface BodySolverOptions {
   readonly ccdEnabled?: boolean;
   /** Speculative contact range in metres, in addition to the usual skin. Default zero. */
   readonly softCcdPrediction?: number;
+  /** Allow automatic sleep whenever the world also permits it. */
+  readonly canSleep?: boolean;
+  /** Per-body rest thresholds in m/s, rad/s and seconds. Default to the world values. */
+  readonly sleepLinearSpeed?: number;
+  readonly sleepAngularSpeed?: number;
+  readonly sleepTime?: number;
 }
 
 /** What the solver carries from one step to the next. */

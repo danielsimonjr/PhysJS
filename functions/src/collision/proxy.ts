@@ -17,6 +17,8 @@ import { cross, sub, unit, type Vec } from './vector';
 
 /** A shape in the world frame. */
 export interface Proxy {
+  /** Collider transform for local feature filters. Absent on point probes. */
+  readonly pose?: Pose;
   /** The core kind, from the `SHAPES` row. */
   readonly core: CollisionCoreName;
   /** Radius swept around the core. */
@@ -83,6 +85,7 @@ export function shapeProxy(shape: ShapeDescriptor, pose: Pose): Proxy {
   }
   return {
     core,
+    pose,
     planeNormal,
     halfSpace: isHalfSpace(shape) ? planeAt(shape, pose).normal : undefined,
     radius: kernel.radius(shape),

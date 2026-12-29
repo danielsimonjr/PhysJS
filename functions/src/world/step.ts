@@ -112,7 +112,8 @@ export function beginDetection(
     world,
     settings?.contactMargin ?? SOLVER_DEFAULTS.contactMargin,
     settings?.recycleContacts ?? (settings?.contactRecycleDistance ?? 0) > 0,
-    initiators
+    initiators,
+    true
   );
   return { start, plan };
 }

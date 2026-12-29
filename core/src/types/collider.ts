@@ -47,6 +47,8 @@ interface InteractionSettings extends ContactEventThresholds {
   readonly rollingFriction?: number;
   /** Maximum twisting angular impulse per unit normal impulse, metres. */
   readonly spinningFriction?: number;
+  /** Outward distance in metres added to physical contacts only. Defaults to zero. */
+  readonly contactSkin?: number;
   /** Request sensor events instead of force-producing contacts. Defaults to false. */
   readonly sensor?: boolean;
   /** Include in queries, contacts and overlap events. Defaults to true. */

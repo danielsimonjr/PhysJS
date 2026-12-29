@@ -81,6 +81,27 @@ stepContinuous(w, 0.01); // split at impact
 
 `raycastAll` sorts by distance and then collider handle. `queryAabb` returns broadphase candidates. `projectPoint` finds the nearest closed solid, returning the input point inside. `pointQuery`, `overlap`, `raycast` and casts accept a final filter with optional excluded body or collider, sensor exclusion, groups, body types and predicate.
 
+### Selective sweeps and predictive contacts
+
+Use the body solver settings to mark fast dynamic bodies for time-of-impact tests.
+
+```ts
+setBodySolverOptions(world, projectile, { ccdEnabled: true });
+stepContinuous(world, 1 / 60, { onlyEnabled: true });
+```
+
+If either member is marked, its pair can split the timestep. Every body advances over the same sequence of accepted time intervals. With `onlyEnabled` omitted, `stepContinuous` retains its global sweeps. The plain `step` and WASM stepper perform discrete steps. To use WASM in the adaptive loop, pass a reusable `createWasmStepper()` as `advance`.
+
+For speculative constraints, set `softCcdPrediction` in metres on a dynamic body. This works in the ordinary, WASM and worker steppers. The larger prediction distance of the two partners can extend the world's contact margin. Both broadphases expand their candidate search, then the contact solver caps the closing speed at the current effective gap divided by the step duration. [Contact skins](COLLIDERS.md#contact-skins) count towards the protected gap. Prediction leaves geometric queries and sensor ranges unchanged. Longer ranges may introduce speculative rows and link islands earlier. Prediction can miss large turns and glancing impacts. Choose sweeps for these cases. Both settings default to off and can be specified on JSON or YAML assets or instances.
+
+#### CCD measurements
+
+The [Rapier 2D and 3D 0.21.0 samples](../../functions/tests/fixtures/rapier-ccd.json) and [comparison tests](../../functions/tests/body-ccd.test.ts) use a frictionless ball of radius 0.1 m approaching a fixed wall from the left. The wall extends from −0.02 to 0.02 m. Gravity and restitution are zero, the timestep is 1/60 s and Rapier uses one solver iteration. Compare x and horizontal velocity for the first two steps from (−1 m, 120 m/s) or (−0.4 m, 60 m/s).
+
+- With a predictive range covering the initial gap, both engines end the first step at −0.12 m and the second at rest. PhysJS carries the average approach speed for one step (52.8 or 16.8 m/s). Rapier reports zero velocity immediately.
+- With hard CCD enabled, PhysJS reaches −0.12 m and stops in the first step. In the measured builds Rapier reached −0.115 m with the incoming speed and stopped during the next step. This also occurred when the native CCD flag was false and the prediction distance was insufficient. The experiment checked both native flag and distance getters before stepping.
+- An unselected PhysJS projectile with insufficient prediction can cross the wall in a single step. The tests retain this difference and verify that a selected target protects the same pair.
+
 ### Rotating casts
 
 `shapeCast` accepts an initial `rotation`, an optional `skin` in metres and an optional `angularDisplacement` in radians. Use a single angle in 2D and a world axis times an angle in 3D. The default pivot is the shape origin. If supplied, the world `pivot` translates by the displacement and the shape orbits it. Use `fraction` to locate the first contact on a turn. The `distance` field measures pivot travel and is zero during pure rotation.
@@ -112,6 +133,16 @@ setKinematicTarget(w, character, move.position);
 ```
 
 The optional impulse step takes the attempted velocity in m/s and finite character mass in kg. It applies inelastic normal impulses at the hit points on movable bodies and returns the character velocity after recoil. This accounts for inertia and locked degrees of freedom. Apply it once per proposal if the controller is responsible for pushing. Avoid applying a second response for the same contact in the world solver.
+
+#### Character slopes and impact data
+
+Set `slide: false` to stop at the first blocking hit. The default slides along the surface. `minSlideSlope` is the minimum angle in radians where a downward displacement can produce automatic downhill motion. The default of zero preserves sliding on any incline. A requested downhill step and any sideways motion along the contour stay available. `maxSlope` independently limits uphill movement. `supported` detects an upward-facing surface, while `grounded` also requires it to be walkable.
+
+`normalNudge` adds an outward displacement in metres to the next slide segment. It defaults to zero. The controller sweeps this displacement so it can meet another obstacle. Each hit reports `point` on the obstacle, `shapePoint` on the moving shape, and local segment displacements `applied` and `remaining` before slide projection. `distance` is travel in metres along the segment and `fraction` is the proportion travelled. Witness points are world triples in both dimensions.
+
+[Rapier 0.21.0 samples](../../functions/tests/fixtures/rapier-character.json) use a ball of radius 0.5 m, offset 0.01 m, unit Y up, and a fixed half-space. For a wall at x = 1.51 m the requested displacement [2, 1] m produced [1, 0.5] m with sliding off and [0.998, 1] m with a 2 mm nudge and sliding on. For slopes of 30° and 60° the ball starts at x = 0, y = 0.51 / cos(angle) above a plane through the origin rising to the right. Both engines suppress downhill drift on a 30° slope under vertical input with the minimum slide angle at 45°. Lowering it to 15° produces about [−0.433, −0.250] m per metre of downward input.
+
+The [character tests](../../functions/tests/character-reference.test.ts) check 28 translations, applied and remaining segments and both witnesses to 2 μm per component. Rapier's ground flag matches `supported` in these cases. Its zero-nudge behavior at exact tangency can repeatedly report the same hit. The comparisons use positive nudges and do not establish identical behavior in corners or on moving platforms.
 
 ## Integration and contacts
 

@@ -8,6 +8,7 @@ Every collider has a shape and positive density. The optional `offset` and `rota
 | --- | --- | --- | --- |
 | `enabled` | `setColliderEnabled` | true | Disabled shapes leave the broadphase and scene queries. They retain their mass. |
 | `sensor` | `setSensor` | false | A sensor pair emits overlap events and applies no impulses. |
+| `contactSkin` | `setColliderContactSkin` | 0 m | Add this distance to the separation maintained by physical contacts. |
 | `collisionGroups` | `setCollisionGroups` | all bits | Reject a pair before narrowphase detection. |
 | `solverGroups` | `setSolverGroups` | all bits | Keep detected contacts and events but skip impulses for rejected pairs. |
 | `contributesMass` | Set at creation | true for solids | Set to false to attach geometry without changing mass or inertia. |
@@ -17,6 +18,47 @@ Use `setColliderMaterial` to edit friction, restitution, rolling friction or spi
 Pass each setter the world, collider handle and new value. Both group fields take `{ membership, filter }` with unsigned 32-bit integer masks. Each side's membership must share a bit with the other side's filter. For example, two layers with memberships 1 and 2 and filters 2 and 1 interact only across layers. A filter of zero rejects every pair.
 
 `findContacts` reports detected manifolds, including sensors and pairs excluded from solving. Pairs on the same body and pairs suppressed by a joint remain excluded. With a sensor present, even two non-dynamic bodies can generate an overlap. During each step the engine compares actual contacts with the last set of touching pairs. Read `sensorBegin` and `sensorEnd` through `drainEvents`. Each event names both collider and body handles. If the kind of a pair changes, the old kind ends before the new one begins. Removal, disabling and separation produce an end event at the next step. Sensor events use discrete overlap checks, so a fast object can cross an entire trigger between samples.
+
+## Contact skins
+
+Use a small `contactSkin` to keep a visible clearance between two rigid surfaces. The pair's target gap is the sum of its skins. For example, this ball should settle near y = 0.4 m above a floor at y = 0 in a world with downward gravity.
+
+```ts
+const floor = addCollider(world, addBody(world, { type: 'static' }), {
+  shape: { type: 'halfSpace2d', normal: [0, 1] },
+  density: 1,
+  contactSkin: 0.1,
+});
+const ball = addBody(world, { type: 'dynamic', position: [0, 1] });
+addCollider(world, ball, {
+  shape: { type: 'circle', radius: 0.25 },
+  density: 1,
+  contactSkin: 0.05,
+});
+for (let i = 0; i < 240; i++) step(world, 1 / 120);
+setColliderContactSkin(world, floor, 0); // The new target centre height is 0.3 m.
+```
+
+Read the distance with `getColliderContactSkin(world, handle)`. Values are nonnegative metres and must remain finite when doubled. Zero removes the stored setting. The field works on JSON and YAML collider descriptors and owned chains. A live edit keeps the handle, geometry, mass and inertia. It wakes affected physical bodies, including sleepers reached by an expanded skin. It clears the edited collider's cached impulses and manifolds. Unrelated contacts keep their warm starts. The next step reports any contact transitions.
+
+- Both broadphases, the serial and parallel solvers, and `stepContinuous` use the combined skin. Contact depth equals the sum of the skins minus the signed geometric separation. The point stays midway between the original surface witnesses. For two physical colliders, subtract both skins from the reported depth to recover geometric penetration.
+- `findContacts(world, { margin })` and the solver's `contactMargin` extend detection beyond that gap. Speculative points have negative depth. Contact events start at zero depth. Actual resting clearance depends on solver settings, compliance, timestep and load.
+- If either collider is a sensor, the pair ignores both skins. Direct and indexed queries, `colliderAabb`, debug geometry, rays and shape casts use the original surfaces. A cast's own `skin` option specifies an independent clearance. Ray-based wheel and instrument samples also use geometric distances.
+- A large skin can greatly increase candidate counts and separate the rendered geometry from the point of force application. The solver still uses the original features, contact radii and lever arms to the geometric midpoint. Skin cannot add volume to a surface or enable a half-space pair that the engine otherwise excludes.
+
+### Reference measurements for contact skins
+
+[Rapier 2D and 3D 0.21.0 measurements](../../functions/tests/fixtures/rapier-contact-skin.json) use the ball and skins above on either an upward half-space or a box 0.5 m thick with its top at y = 0. [The regression suite](../../functions/tests/contact-skin.test.ts) reads these values without loading an external engine.
+
+| Probe | Rapier in both dimensions | PhysJS |
+| --- | --- | --- |
+| Ball centred at y = 0.35 m | Geometric distance 0.10 m and solver distance −0.05 m | Depth 0.05 m and midpoint at y = 0.05 m |
+| Sensor at the same gap, then ball centred at y = 0.20 m | Separate, then overlapping | Same |
+| Downward 4 m ray and ball cast from y = 2 m | Fractions 0.5 and approximately 0.4375 | Fractions 0.5 and 0.4375 |
+| Ball released from y = 1 m at 10 m/s² downward for 240 steps of 1/120 s | Centre y ≈ 0.39993 m | Within 0.002 m of the measured height |
+| One CCD step of 1/30 s from y = 2 m at −120 m/s in zero gravity | Centre y ≈ 0.245 m on the box and −2 m on the half-space | `stepContinuous` resolves both at y ≈ 0.4 m |
+
+The last row records a difference in high-speed behavior. PhysJS sweeps to the combined skin even when neither original surface touches during the interval. These measurements check specific distances and events. They do not establish identical contact points, trajectories or solver impulses.
 
 ## Infinite half-spaces
 

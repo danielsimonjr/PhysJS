@@ -9,6 +9,18 @@
 import { deepFreeze } from './freeze';
 import type { ValueRule } from './value-rules';
 
+/** Bitwise OR selects the locked degrees of freedom in a generic joint. */
+export const JointAxesMask = deepFreeze({
+  LinX: 1,
+  LinY: 2,
+  LinZ: 4,
+  AngX: 8,
+  AngY: 16,
+  AngZ: 32,
+} as const);
+
+export type JointAxis = keyof typeof JointAxesMask;
+
 /** What a joint does to the anchor separation. */
 export type LinearMode =
   /** The anchors coincide: three velocity rows. */
@@ -27,6 +39,8 @@ export type LinearMode =
   | 'mover'
   /** Character suspension along a contact normal. */
   | 'pogo'
+  /** Per-axis locks, motors and limits. */
+  | 'generic'
   /** Nothing. */
   | 'free';
 
@@ -42,6 +56,8 @@ export type AngularMode =
   | 'axle'
   /** Bounded world velocity drive. */
   | 'motor'
+  /** Per-axis locks, motors and limits. */
+  | 'generic'
   /** Nothing. */
   | 'free';
 
@@ -69,6 +85,8 @@ export interface JointTypeRecord {
   readonly dims: readonly number[];
   /** Optional controlled coordinate, measured in metres or radians. */
   readonly drive?: 'linear' | 'angular' | 'wheel';
+  /** Optional axisControls map, validated separately from flat numeric fields. */
+  readonly axisControls?: 'all' | 'angular';
   /** Type-specific parameters, keyed by descriptor field. */
   readonly params: Readonly<Record<string, JointParamRecord>>;
 }
@@ -110,6 +128,18 @@ const linear = {
 /** Every joint type. */
 export const JOINT_TYPES = deepFreeze([
   { name: 'fixed', linear: 'locked', angular: 'locked', dims: [2, 3], params: frameSpring },
+  {
+    name: 'generic',
+    linear: 'generic',
+    angular: 'generic',
+    dims: [2, 3],
+    axisControls: 'all',
+    params: {
+      axis: { ...axis, optional: true },
+      secondaryAxis: { ...axis, optional: true },
+      lockedAxes: optionalNonNegative,
+    },
+  },
   { name: 'filter', linear: 'free', angular: 'free', dims: [2, 3], params: {} },
   {
     name: 'hinge',
@@ -246,6 +276,7 @@ export const JOINT_TYPES = deepFreeze([
     name: 'spherical',
     linear: 'locked',
     angular: 'spherical',
+    axisControls: 'angular',
     dims: [2, 3],
     params: {
       axis: { ...axis, optional: true },

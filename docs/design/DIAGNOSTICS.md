@@ -55,27 +55,60 @@ World vectors use xyz and rotations use wxyz, even for planar worlds. Curves are
 
 ## Box command recordings
 
-`inspectBoxRecording(bytes)` reads the header and counts framed commands and steps. `replayBoxCommands(bytes, initial, options)` executes supported commands on a private copy of a matching PhysJS world. Both accept a Uint8Array (including a Node Buffer) or ArrayBuffer. Use trusted local recordings only. A large file can request significant amounts of computation and memory.
+`inspectBoxRecording(bytes)` reads the header and counts framed commands and steps. `decodeBoxSnapshot(bytes)` reconstructs the initial world from a supported recording. `replayBoxRecording(bytes, options)` reconstructs it and runs the commands. These functions accept a Uint8Array (including a Node Buffer) or ArrayBuffer containing the complete recording. Use trusted local recordings only. A large file can request significant amounts of computation and memory.
 
 ```ts
 import { readFileSync } from 'node:fs';
-import { createWorld, inspectBoxRecording, replayBoxCommands, seekFrame } from '@danielsimonjr/physjs';
+import { decodeBoxSnapshot, getPosition, replayBoxRecording, seekFrame } from '@danielsimonjr/physjs';
 
-const bytes = readFileSync('functions/tests/fixtures/capture.b3rec');
-const { dims, frames } = inspectBoxRecording(bytes);
-const initial = createWorld({ dims, solver: { sleeping: false } });
-const { world, history, bodies } = replayBoxCommands(bytes, initial, { capacity: frames + 1 });
+const bytes = readFileSync('functions/tests/fixtures/populated.b3rec');
+const initial = decodeBoxSnapshot(bytes);
+const ball = initial.bodies.get(8590000130n)!;
+console.log(initial.config.stepIndex, getPosition(initial.world, ball));
+
+const { world, history } = replayBoxRecording(bytes, { capacity: 6 });
 seekFrame(world, history, 3);
-console.log(world.time, bodies.get(4294967297n));
+console.log(world.time, getPosition(world, ball));
 ```
 
-The native snapshot at the start of the file is opaque. Supply the corresponding starting poses, geometry and world settings in `initial`. For bodies that already exist when recording starts, pass `bodies: new Map([[storedId, handle]])` in the options. Use the full unsigned 64-bit value from the native `StoreBodyId` as a bigint. New body and shape IDs are mapped automatically. For shapes already present, supply `shapeParts: new Map([[storedShapeId, [colliderHandle]]])`. A surface can have multiple handles. Each must belong to the same body. In the result, `shapes` gives the first collider per native shape and `shapeParts` gives all of them. Material edits and destruction apply to every part. The returned maps describe the final world. Rewinding the history does not rewind these maps. Frame zero precedes the first command. Each native step adds one sample after all its substeps. Applied loads persist across those substeps. Set `advance` to use a custom synchronous PhysJS stepper. By default the history retains up to 600 frames.
+### Embedded initial worlds
+
+| Recording | Embedded image | Layout hash | Body, simulation, state and shape sizes in bytes |
+| --- | --- | --- | --- |
+| Box2D 3.13 | BNS2 version 13 | `0x8ed8d0ce` | 104, 96, 32, 280 |
+| Box3D 2.2 | BNS3 version 1 | `0x8d583da6` | 144, 220, 56, 240 |
+
+These layouts were measured on 64-bit, little-endian, single-precision builds with metres as the length unit. Both formats store raw structures. The reader checks the recording and image versions, pointer width, layout hash, precision, nested array bounds and exact image length. It checks sparse IDs, free slots, solver indices and body ownership of each shape. The initial state-hash command supplies the world slot used in native IDs. Box3D may also require geometry from the recording's trailing registry. A bare image lacks these parts.
+
+- The imported world starts at time and step zero. `config.stepIndex` gives the native step counter as a bigint. Gravity, sleep and warm start switches, restitution and hit thresholds, contact recycling and continuous motion settings carry over. Bullet bodies use PhysJS sweeps when continuous motion is enabled. `config` also reports native speed caps, contact tuning, restitution iterations and propagation in 2D and speculative contacts in 3D. These last settings are informational.
+- Static, velocity-controlled kinematic and awake or sleeping dynamic bodies retain their poses, velocities, damping and gravity scale. Dynamic bodies also retain mass, principal moments, axis locks, bullet flags, pending force and torque, sleep policy and timer. The native sleep threshold supplies both PhysJS speed thresholds. A fully locked native body with zero rotational inertia keeps its locks and uses geometric moments for a later unlock.
+- Initial geometry supports the shapes below except owned chains. This includes shape filters, sensors, material coefficients and per-face mesh and height field materials. Geometry and broadphase structures are rebuilt. Native collision caches, accumulated constraint impulses, island topology, prior overlap events and host callbacks are discarded. An existing contact can generate a fresh start event on the first PhysJS step.
+- Live joints, owned chains, disabled bodies, sleeping kinematic bodies and locks on non-dynamic bodies are rejected. Start recording before creating joints or chains. Dynamic bodies require positive mass and principal inertia about their origin. Small centroid residuals up to 1 μm on a single centred solid are treated as zero. The reconstructed compound must also pass PhysJS mass and alignment checks. Later density or geometry edits recompute mass using PhysJS rules.
+
+The [2D](../../functions/tests/fixtures/populated.b2rec) and [3D](../../functions/tests/fixtures/populated.b3rec) recordings start after a 10 ms native step in the second world slot. They include six live bodies, recycled IDs, deleted slots, a sleeping body, a moving sensor, a locked bullet and a ball touching a static capsule. The tracked ball is in free flight. Its radius is 0.5 m, density 2, gravity scale 0.5 and initial spin 0.75 rad/s around Z in 2D or X in 3D. Gravity is −3 m/s² along Y. Before recording, the generator applies force (2.5, −0.5) N and torque 0.25 N m along the spin axis. It then runs five 20 ms frames with two substeps each. Frames 2–5 respectively raise friction, apply a +X impulse of 1 N s, remove the sensor shape and destroy the bullet body.
+
+[Sample rows](../../functions/tests/fixtures/populated.json) include the initial state and each completed frame. Columns give position, angle or wxyz quaternion, linear and angular velocity, mass and principal moments. [Both steppers](../../functions/tests/box-snapshot.test.ts) produced identical PhysJS checksums. The largest absolute component differences from native samples for the tracked ball were as follows.
+
+| Quantity | Box2D | Box3D |
+| --- | ---: | ---: |
+| Position | 0.239 μm | 0.202 μm |
+| Angle or quaternion component | 1.54 × 10⁻⁶ rad | 1.53 × 10⁻⁷ |
+| Linear velocity | 9.04 × 10⁻⁸ m/s | 1.03 × 10⁻⁷ m/s |
+| Angular velocity | 1.65 × 10⁻⁸ rad/s | 6.07 × 10⁻⁸ rad/s |
+
+These measurements cover the free-flight ball. They do not measure the effect of rebuilding contacts on stacks or bouncing bodies.
+
+### Supplying a world and replaying commands
+
+`replayBoxCommands(bytes, initial, options)` executes supported commands on a private copy of a matching PhysJS world and skips the embedded image. This is useful for manually constructed starting states. With a decoded image, use `replayBoxCommands(bytes, initial.world, initial)` to reuse its native bindings and initial hit and continuous motion settings.
+
+For bodies that already exist when recording starts, pass `bodies: new Map([[storedId, handle]])` in the options. Use the full unsigned 64-bit value from the native `StoreBodyId` as a bigint. New body and shape IDs are mapped automatically. For shapes already present, supply `shapeParts: new Map([[storedShapeId, [colliderHandle]]])`. A surface can have multiple handles. Each must belong to the same body. In the result, `shapes` gives the first collider per native shape and `shapeParts` gives all of them. Material edits and destruction apply to every part. The returned maps describe the final world. Rewinding the history does not rewind these maps. Frame zero precedes the first command. Each native step adds one sample after all its substeps. Applied loads persist across those substeps. Set `advance` to use a custom synchronous PhysJS stepper. By default the history retains up to 600 frames.
 
 Supported streams use little-endian single-precision positions, metres, and the command framing from [Box2D 3.2.0 format 3.13](https://github.com/erincatto/box2d/blob/v3.2.0/src/recording_ops.inl) or [Box3D 0.1.0 format 2.2](https://github.com/erincatto/box3d/blob/v0.1.0/src/recording_ops.inl). Both have a one-byte opcode and a three-byte payload length. The reader bounds each payload separately. For Box3D, it also indexes the trailing geometry registry. `inspectBoxRecording` reports the ordered `geometryKinds` array. Kinds 0, 1, 2 and 3 denote convex hulls, triangle meshes, height fields and static compounds. The reader checks the native layout version and array bounds before unpacking referenced geometry. It ignores the optional query-tag table.
 
 - Supported operations include gravity, motion locks, hit thresholds and recycling changes, active body creation and destruction, transforms, velocities, damping, gravity scale, forces, torques, impulses, sleep, shape creation and removal, positive density changes on mass-bearing shapes, friction, restitution, stationary surface materials, hit subscriptions and filter changes. Each frame can request 1–1024 substeps.
 - Native solver internals, state hashes, safety factors, native overlap subscriptions, custom data and display metadata do not drive PhysJS. The returned `hashes` contain the recorded values for comparison with native tools. Use PhysJS checksums for PhysJS replay.
-- Default all-bit masks map to all 32 PhysJS bits. Other masks must fit 32 bits. Unsupported filters, deferred mass updates, disabled bodies, unsupported opcodes such as live joint event threshold edits and malformed payloads cause a diagnostic with the opcode and byte offset. Commands are evaluated with PhysJS contact, mass and integration rules. Dynamic bodies must keep their origin at the mass centroid and axes aligned to principal inertia. General deferred mass edits, moving materials and snapshot restoration remain open.
+- Default all-bit masks map to all 32 PhysJS bits. Other masks must fit 32 bits. Unsupported filters, deferred mass updates, disabled bodies, unsupported opcodes such as live joint event threshold edits and malformed payloads cause a diagnostic with the opcode and byte offset. Commands are evaluated with PhysJS contact, mass and integration rules. Dynamic bodies must keep their origin at the mass centroid and axes aligned to principal inertia. General deferred mass edits and moving materials remain unsupported.
 
 Native rolling coefficients map to dimensionless [rolling resistance](COLLIDERS.md#rolling-resistance-and-angular-impulse). The [2D](../../functions/tests/fixtures/rolling.b2rec) and [3D](../../functions/tests/fixtures/rolling.b3rec) captures use a moving ball of radius 0.25 m on a static ball of radius 0.75 m. Their coefficients are 0.1 and 0.05. After four 10 ms frames, both steppers match the measured angular velocity components within 3 × 10⁻⁷ rad/s in 2D and 4 × 10⁻⁵ rad/s in 3D.
 
@@ -120,7 +153,7 @@ The reader also applies recorded warm starting, sleeping and restitution thresho
 
 ### Joint recordings
 
-The decoder handles all nine joint creation commands in each of these two recording versions. It also reads type-specific setters, changes to either local frame, collision between the attached bodies, explicit wake requests and removal. The returned `joints` map resolves stored IDs for surviving joints. A body removal drops its attached joints from the map. Begin recording before creating the joints. Initial native joint snapshots remain opaque.
+The decoder handles all nine joint creation commands in each of these two recording versions. It also reads type-specific setters, changes to either local frame, collision between the attached bodies, explicit wake requests and removal. The returned `joints` map resolves stored IDs for surviving joints. A body removal drops its attached joints from the map. Begin recording before creating the joints. Automatic import rejects images with live joints.
 
 | Native joints | PhysJS representation and settings |
 | --- | --- |

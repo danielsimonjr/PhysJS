@@ -46,6 +46,8 @@ export interface BoxReplayOptions {
   readonly chains?: ReadonlyMap<bigint, ChainHandle>;
   /** IDs for native shapes already in the initial world, including multi-collider surfaces. */
   readonly shapeParts?: ReadonlyMap<bigint, readonly ColliderHandle[]>;
+  /** Speed above which enabled shapes report hit events. Default 1 m/s. */
+  readonly hitSpeedThreshold?: number;
   /** Initial native continuous-motion switch. Replay sweeps bodies marked as bullets. */
   readonly continuous?: boolean;
   /** Maximum retained frames, including the starting state. Default 600. */
@@ -233,6 +235,9 @@ function groups(r: Payload) {
     throw new RangeError('unsupported shape filter');
   return { membership: Number(membership & 0xffffffffn), filter: Number(filter & 0xffffffffn) };
 }
+
+// Shared binary readers for the embedded snapshot. Not part of the public barrel.
+export { open as openBoxFile, Payload, groups as boxGroups, material as boxMaterial };
 
 function newChain(world: World, body: BodyHandle, r: Payload, chains: Map<bigint, ChainHandle>) {
   r.skip(8);
@@ -452,7 +457,9 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
   for (const handle of bodies.values()) requireSlot(world.bodies, handle);
   if (new Set(bodies.values()).size !== bodies.size) throw new RangeError('duplicate body binding');
   const hashes: bigint[] = [];
-  let hitSpeedThreshold = 1;
+  let hitSpeedThreshold = options.hitSpeedThreshold ?? 1;
+  if (!Number.isFinite(hitSpeedThreshold) || hitSpeedThreshold < 0)
+    throw new RangeError('invalid hit threshold');
   let continuous = options.continuous ?? true;
   if (typeof continuous !== 'boolean') throw new TypeError('expected a boolean continuous flag');
   function tune(

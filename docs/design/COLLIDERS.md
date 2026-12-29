@@ -173,7 +173,11 @@ Duplicate cells contribute volume once. An empty grid can receive cells later. `
 
 ### Neighboring chunks and contact behavior
 
-`combineVoxelStates(world, a, b, shift)` links two disjoint grids on the same body. Match their cell sizes, sensor and enabled flags, contact skins and collision and solver masks. Their origins must differ by whole cells. The optional shift is the origin of B relative to A in cell units. PhysJS checks a supplied shift against those origins. A link is bidirectional. Editing either chunk updates the other's covered faces automatically. Use `separateVoxelStates` to break a link. Removing a grid with `removeVoxelGrid` also exposes its neighbors' boundary faces. Removing the owner body removes all its grids.
+`combineVoxelStates(world, a, b, shift)` links two disjoint grids on one body or on separate bodies with parallel, equally oriented local axes. Match their cell sizes, sensor and enabled flags, contact skins and collision and solver masks. Their world origins must differ by whole cells measured along those axes. The optional shift is the origin of B relative to A in cell units. PhysJS checks a supplied shift against those origins. A link is bidirectional. Editing either chunk updates the other's covered faces automatically. Use `separateVoxelStates` to break a link. Removing a grid with `removeVoxelGrid` also exposes its neighbors' boundary faces. Removing the owner body removes all its grids and releases their neighbors.
+
+Each owner keeps its own mass, inertia, collider handles and motion. A link records the relative alignment and has no mechanical effect on the two bodies. They can still collide with each other. A gap, relative rotation or disabled neighbor exposes the shared patches to other objects. Returning the bodies to the saved relative pose covers those patches again. While the chunks are apart, edits still use the saved lattice. To join at a different offset, separate and recombine the grids.
+
+Sliding casts respect exclusions when deciding which neighboring boxes cover the face. Continuous collision detection requires alignment at both ends of the trial step. Subdivide large rotations or relative accelerations if the chunks can separate and return during one step.
 
 The contact filter rejects a normal that points through a face patch covered by a neighbor. It also rejects a diagonal normal using that patch at a shared edge. Exposed portions of a partially covered face stay active. Both broadphases, worker jobs, `stepContinuous` and sliding shape casts use this filter. As with other packed solids, deeply embedded objects can require repositioning after terrain edits. The filter cannot compute a minimum escape direction for the entire union.
 
@@ -434,3 +438,13 @@ Each solved manifold can emit one `hit` followed by one `contactForce` event per
 [Event tests](../../functions/tests/reference-events.test.ts) use a centred collision of two unit-density circles or spheres of radius 0.5 m with centres at x = ±0.5 m, velocities ∓2 m/s along X, no gravity, zero friction, restitution 0.75 and a timestep of 1/120 s. Rapier JS 0.21.0 returned a single force event with both force thresholds set to 0 or 100 N and none at 400 N. The measured force on the second body was 329.867218 N in 2D and 219.911484 N in 3D. PhysJS agrees within 0.00005 N.
 
 With hit events enabled on both shapes and one substep, Box2D 3.2.0 and Box3D 0.1.0 each reported a single impact at 4 m/s for thresholds of 0 and 2.5 m/s and none at 5 m/s. PhysJS reports the midpoint at x = 0, as did Box3D. Box2D returned x = 0.000962019 m. Box3D ordered the two shapes in reverse, flipping the normal. The tests compare the signed force in handle order and bound the point difference by 1 mm.
+
+
+[Separate-owner samples](../../functions/tests/fixtures/rapier-voxel-owners.json) repeat the box crossing with two independent fixed bodies and two independent velocity-driven bodies. Both chunks travel at the indicated speed. The box starts 2 m/s faster. The reference combines the chunks with shift (4, 0) or (4, 0, 0), then propagates a removal and reinsertion at (3, 3) or (3, 3, 2). The [tests](../../functions/tests/voxel-owners.test.ts) compare steps 15, 30, 36, 38, 40, 45 and 60 within 10 µm horizontally, 0.4 mm vertically and 0.00005 m/s in velocity.
+
+| Rapier 0.21.0 | Ground speed (m/s) | Final x (m) | Final y (m) |
+| --- | ---: | ---: | ---: |
+| 2D | 0 | 0.749999 | 0.249912 |
+| 2D | 1 | 1.750002 | 0.249649 |
+| 3D | 0 | 0.749999 | 0.249930 |
+| 3D | 1 | 1.750002 | 0.249721 |

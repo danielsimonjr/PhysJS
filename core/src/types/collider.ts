@@ -98,6 +98,8 @@ export interface VoxelGridRecord {
   readonly cells: readonly (readonly number[])[];
   readonly settings: VoxelSettings;
   readonly neighbors: readonly VoxelGridHandle[];
+  /** Rest offsets in cells for links to grids on other bodies, keyed by grid. */
+  readonly neighborShifts?: ReadonlyMap<VoxelGridHandle, readonly number[]>;
   readonly handles: readonly ColliderHandle[];
 }
 
@@ -108,6 +110,13 @@ export interface VoxelBlock {
   readonly min: readonly number[];
   readonly max: readonly number[];
   readonly hidden: readonly (readonly [number, number, readonly number[], readonly number[]])[];
+  /** Faces covered only while a separate chunk remains aligned and active. */
+  readonly adjacent?: readonly {
+    readonly body: BodyHandle;
+    readonly collider: ColliderHandle;
+    readonly offset: readonly number[];
+    readonly patch: VoxelBlock['hidden'][number];
+  }[];
 }
 
 /** A stored collider and its mass properties from MathTS `massProperties`. */

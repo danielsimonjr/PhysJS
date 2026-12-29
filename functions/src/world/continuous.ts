@@ -11,6 +11,7 @@ import { groupsMatch, aabbOverlap } from '../collision/broadphase';
 import { bodyPose, colliderPose, type Pose } from '../collision/pose';
 import { colliderProxy } from '../collision/contacts';
 import { add, length, scale, sub, neg } from '../collision/vector';
+import { voxelFaces } from '../collision/voxel-contact';
 import { acceptSurfaceContact } from '../collision/surface-contact';
 import { contactPadding, pairSkin } from '../collision/skin';
 import { sweep } from '../collision/sweep';
@@ -125,8 +126,13 @@ function firstImpact(world: World, trial: World, seconds: number, onlyEnabled: b
         : sweep(a.c.shape, a.motion.pose, delta, colliderProxy(world, b.c), skin, fraction);
       if (
         !hit ||
-        !acceptSurfaceContact(a.c, hit.proxyA, hit.near, true) ||
-        !acceptSurfaceContact(b.c, hit.proxyB, hit.near, false)
+        !acceptSurfaceContact(
+          voxelFaces(world, a.c, b.c.body, trial),
+          hit.proxyA,
+          hit.near,
+          true
+        ) ||
+        !acceptSurfaceContact(voxelFaces(world, b.c, a.c.body, trial), hit.proxyB, hit.near, false)
       )
         continue;
       if (hit.fraction > 0) {

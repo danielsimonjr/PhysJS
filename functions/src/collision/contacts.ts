@@ -14,6 +14,7 @@ import { readValue, rejectUnknownKeys, requireRecord } from '../world/validate';
 import { requireSlot } from '../world/handles';
 import { isPlanar } from '../world/planar';
 import { transport, getContactRecycleDistance } from './recycle';
+import { voxelFaces } from './voxel-contact';
 import { acceptSurfaceContact } from './surface-contact';
 import { pairSkin, skinRoundoff } from './skin';
 import { sweepAndPrune, treePairs } from './broadphase';
@@ -166,7 +167,11 @@ export function planContacts(
   const limit = getContactRecycleDistance(world);
   const excluded = world.solver.freshContacts;
   const eligible = (a: ColliderHandle, b: ColliderHandle) =>
-    !excluded || (!excluded.has(byHandle.get(a)!.body) && !excluded.has(byHandle.get(b)!.body));
+    // A third body's participation can change a seam without moving either
+    // member of the pair. Never recycle a manifold on those boxes.
+    !byHandle.get(a)!.voxel?.adjacent &&
+    !byHandle.get(b)!.voxel?.adjacent &&
+    (!excluded || (!excluded.has(byHandle.get(a)!.body) && !excluded.has(byHandle.get(b)!.body)));
   const inputs = new Map<ColliderHandle, ContactShape>();
   function input(handle: ColliderHandle) {
     let shape = inputs.get(handle);
@@ -182,6 +187,10 @@ export function planContacts(
       inputs.set(handle, shape);
     }
     return shape;
+  }
+  function forPair(shape: ContactShape, other: ContactShape): ContactShape {
+    if (!shape.record.voxel?.adjacent) return shape;
+    return { ...shape, record: voxelFaces(world, shape.record, other.record.body) };
   }
   for (let index = 0; index < candidates.length; index++) {
     const [ha, hb] = candidates[index]!;
@@ -201,7 +210,9 @@ export function planContacts(
         continue;
       }
     }
-    pending.push([input(ha), input(hb)]);
+    const a = input(ha),
+      b = input(hb);
+    pending.push([forPair(a, b), forPair(b, a)]);
   }
   return { pending, margin, planar, finish };
 

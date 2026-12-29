@@ -41,6 +41,7 @@ import {
 } from '@danielsimonjr/physjs-core';
 import { isHalfSpace } from '../collision/half-space';
 import { chainSettings } from '../collision/chain';
+import { voxelFaces } from '../collision/voxel-contact';
 import { acceptSurfaceContact } from '../collision/surface-contact';
 import { pairSkin, skinRoundoff } from '../collision/skin';
 import { contactAabb, groupsMatch } from '../collision/broadphase';
@@ -831,8 +832,8 @@ function editWakeList(
       const near = proximity(a, b);
       if (
         near.separation <= skin + skinRoundoff(skin) &&
-        acceptSurfaceContact(c, a, near, true) &&
-        acceptSurfaceContact(other, b, near, false)
+        acceptSurfaceContact(voxelFaces(world, c, other.body), a, near, true) &&
+        acceptSurfaceContact(voxelFaces(world, other, c.body), b, near, false)
       )
         wake.add(other.body);
     }
@@ -994,19 +995,22 @@ export function validateVoxelTemplate(world: World, part: ColliderDescriptor) {
  * Handles are reserved by the caller without advancing the world's counter. */
 export function commitVoxelBoxes(
   world: World,
-  body: BodyHandle,
   next: number,
   removed: ReadonlySet<ColliderHandle>,
-  parts: ReadonlyMap<ColliderHandle, { descriptor: ColliderDescriptor; voxel: VoxelBlock }>
+  parts: ReadonlyMap<
+    ColliderHandle,
+    { body: BodyHandle; descriptor: ColliderDescriptor; voxel: VoxelBlock }
+  >
 ) {
   const { byHandle } = world.colliders;
   const records = new Map<ColliderHandle, ColliderRecord>();
   const stale = new Set(removed);
-  let massChanged = false;
+  const massChanged = new Set<BodyHandle>();
   for (const h of removed) {
-    if (live(world, h).contributesMass !== false) massChanged = true;
+    const record = live(world, h);
+    if (record.contributesMass !== false) massChanged.add(record.body);
   }
-  for (const [h, { descriptor, voxel }] of parts) {
+  for (const [h, { body, descriptor, voxel }] of parts) {
     const old = byHandle.get(h);
     const fresh = { ...buildRecord(world, descriptor), body, voxel };
     records.set(h, fresh);
@@ -1017,12 +1021,18 @@ export function commitVoxelBoxes(
         old?.contributesMass !== fresh.contributesMass ||
         old?.voxel?.max.some((x, k) => x !== voxel.max[k])
       )
-        massChanged = true;
+        massChanged.add(body);
     }
   }
-  const mass = massChanged ? aggregate(world, body, [...records.values()], stale) : undefined;
+  // Validate every owner's complete mass balance before mutating any of them.
+  const dynamic = new Set(
+    [...massChanged].filter(
+      (b) => BODY_TYPES[world.bodies.typeIndex[requireSlot(world.bodies, b)]!]!.dynamic
+    )
+  );
+  const mass = [...dynamic].map((body) => aggregate(world, body, [...records.values()], stale));
   const wake = editWakeList(world, records);
-  mass?.();
+  for (const commit of mass) commit();
   for (const h of removed) {
     wakeDependents(world, h, live(world, h));
     byHandle.delete(h);
@@ -1030,11 +1040,12 @@ export function commitVoxelBoxes(
   for (const [h, record] of records) byHandle.set(h, record);
   world.colliders.next = next;
   for (const who of wake) wakeBody(world, who);
-  const invalidateBody =
-    massChanged && BODY_TYPES[world.bodies.typeIndex[requireSlot(world.bodies, body)]!]!.dynamic;
   invalidateGeometry(
     world,
-    (h) => stale.has(h) || (invalidateBody && byHandle.get(h)?.body === body),
+    (h) => {
+      const record = byHandle.get(h);
+      return stale.has(h) || (!!record && dynamic.has(record.body));
+    },
     (h) => stale.has(h)
   );
 }

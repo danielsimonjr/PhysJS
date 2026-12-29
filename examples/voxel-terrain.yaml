@@ -1,0 +1,25 @@
+version: 1
+world:
+  dims: 2
+  gravity: [0, -10]
+  solver: { broadphase: tree, recycleContacts: true }
+assets:
+  - id: tile
+    body: { type: kinematic-velocity, linearVelocity: [1, 0] }
+    voxelGrids:
+      - id: ground
+        voxelSize: [1, 1]
+        cells: [[0, -1], [1, -1]]
+        friction: 0
+  - id: marble
+    body: { type: dynamic }
+    colliders:
+      - shape: { type: circle, radius: 0.25 }
+        density: 1
+        friction: 0
+instances:
+  - { id: west, asset: tile, position: [-2, 0] }
+  - { id: east, asset: tile }
+  - { id: slider, asset: marble, position: [-1.25, 0.25], linearVelocity: [3, 0] }
+voxelLinks:
+  - { instanceA: west, gridA: ground, instanceB: east, gridB: ground, shift: [2, 0] }

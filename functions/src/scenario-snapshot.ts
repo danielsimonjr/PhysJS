@@ -176,11 +176,40 @@ function checkVoxelGrids(
         const shape = colliders.byHandle.get(child);
         if (shape?.voxel?.grid !== h || shape.body !== record.body)
           throw new RangeError('invalid checkpoint voxel child');
+        for (const link of shape.voxel.adjacent ?? []) {
+          const target = colliders.byHandle.get(link.collider);
+          const id = target?.voxel?.grid;
+          if (
+            id === undefined ||
+            target?.body !== link.body ||
+            !record.neighborShifts?.has(id) ||
+            grids!.get(id)?.body !== link.body ||
+            !target.voxel!.adjacent?.some(
+              (other) => other.collider === child && other.body === record.body
+            )
+          )
+            throw new RangeError('invalid checkpoint voxel face');
+        }
       }
+      for (const id of record.neighborShifts?.keys() ?? [])
+        if (!record.neighbors.includes(id) || grids!.get(id)?.body === record.body)
+          throw new RangeError('invalid checkpoint voxel link');
       for (const neighbor of record.neighbors) {
         const other = grids!.get(neighbor);
-        if (other?.body !== record.body || !other.neighbors.includes(h))
+        if (!other || !other.neighbors.includes(h))
           throw new RangeError('invalid checkpoint voxel neighbor');
+        if (other.body !== record.body) {
+          const shift = record.neighborShifts?.get(neighbor);
+          const inverse = other.neighborShifts?.get(h);
+          if (
+            !shift ||
+            !inverse ||
+            shift.length !== scene.world.dims ||
+            inverse.length !== shift.length ||
+            !shift.every((x, i) => Number.isSafeInteger(x) && x === -inverse[i]!)
+          )
+            throw new RangeError('invalid checkpoint voxel shift');
+        }
       }
     }
   }

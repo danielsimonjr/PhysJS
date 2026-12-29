@@ -135,11 +135,21 @@ export interface ScenarioSoftSkin {
     | { readonly mode: 'refine'; readonly subdivisions?: number };
 }
 
+/** Join grids after their instance poses have been resolved. */
+export interface ScenarioVoxelLink {
+  readonly instanceA: string;
+  readonly gridA: string;
+  readonly instanceB: string;
+  readonly gridB: string;
+  readonly shift?: NumericInput;
+}
+
 export interface Scenario {
   readonly version: 1;
   readonly world: Omit<WorldOptions, 'initialBodyCapacity'>;
   readonly assets: readonly ScenarioAsset[];
   readonly instances: readonly ScenarioInstance[];
+  readonly voxelLinks?: readonly ScenarioVoxelLink[];
   readonly joints?: readonly ScenarioJoint[];
   readonly controllers?: readonly ScenarioController[];
   readonly softBodies?: readonly ScenarioSoftBody[];
@@ -167,6 +177,7 @@ const rootKeys = new Set([
   'world',
   'assets',
   'instances',
+  'voxelLinks',
   'joints',
   'controllers',
   'softBodies',
@@ -319,6 +330,23 @@ function build(scenario: Scenario): LoadedScenario {
     bodies.set(id, attached.body);
     if (attached.voxelGrids.size) voxelGrids.set(id, attached.voxelGrids);
     if (attached.chains.size) chains.set(id, attached.chains);
+  }
+  if (scenario.voxelLinks !== undefined) {
+    if (!Array.isArray(scenario.voxelLinks))
+      throw new TypeError('expected an array of voxel links');
+    const grid = (instance: string, id: string) =>
+      resolve(resolve(voxelGrids, instance, 'voxel instance'), id, 'voxel grid');
+    const keys = new Set(['instanceA', 'gridA', 'instanceB', 'gridB', 'shift']);
+    for (const link of scenario.voxelLinks as readonly ScenarioVoxelLink[]) {
+      requireRecord('voxel link', link);
+      rejectUnknownKeys('voxel link', link, keys);
+      combineVoxelStates(
+        world,
+        grid(link.instanceA, link.gridA),
+        grid(link.instanceB, link.gridB),
+        link.shift
+      );
+    }
   }
   const joints = new Map<string, JointHandle>();
   for (const joint of rows('joints', scenario.joints ?? []).values()) {

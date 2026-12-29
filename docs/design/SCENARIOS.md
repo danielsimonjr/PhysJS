@@ -25,6 +25,7 @@ A document is a single JSON object or YAML mapping. The root accepts only the fo
 | `world` | Required `dims` (2 or 3), optional `gravity`, [`solver`](CONSTRAINTS.md) and `integrator` per `createWorld` |
 | `assets` | Array of objects with `id`, a `body` descriptor and optional `colliders`, `chains`, `voxelGrids`, `axisLocks` and `solver` |
 | `instances` | Array of objects with `id`, an `asset` ID and optional initial state overrides |
+| `voxelLinks` | Optional [voxel grid links](#named-voxel-grids) between named instances |
 | `joints` | Optional array of joint descriptors with an `id` and instance IDs in `bodyA` and `bodyB` |
 | `soils` | Optional [named soil beds](#named-soil-beds) with terrain options and loads attached to instances |
 | `softBodies` | Optional [named deformable bodies](#named-deformable-bodies) with meshes, material and particle attachments |
@@ -63,6 +64,13 @@ const resumed = restoreScenario(snapshotScenario(scene));
 ```
 
 The upper bridge retains its original cells. A checkpoint preserves edits, shared boundaries and named handles. Serializing the scenario definition alone reproduces its initial cells. A dynamic grid must keep a centered mass frame with principal inertia axes after each edit. Use a batch of symmetric edits or explicit body mass and inertia with `contributesMass: false` for arbitrary changes.
+
+The [moving terrain](../../examples/voxel-terrain.yaml) uses a root-level link between two copies of a tile. The loader resolves both grid names after instantiation and checks the optional shift in integer cells. Omitting the shift computes it from the initial poses. The link stays in the checkpoint even when the tiles move apart. Shared faces reappear while their relative position or orientation differs from the initial alignment.
+
+```yaml
+voxelLinks:
+  - { instanceA: west, gridA: ground, instanceB: east, gridB: ground, shift: [2, 0] }
+```
 
 ## Named chains in 2D assets
 
@@ -106,7 +114,7 @@ JSON and YAML preserve the initial definitions. A scenario checkpoint includes t
 
 - `loadScenario(text, format)` accepts `'json'` (default) or `'yaml'`. YAML aliases, parser warnings and multiple documents are rejected. Omit optional fields instead of supplying null. No file references, scripts or network requests are evaluated. Bound the input size when accepting external files.
 - `createScenario(data)` accepts a typed `Scenario`, copying typed vectors into ordinary arrays. Both entry points validate every asset, including unused ones, build a fresh world and resolve joint and controller references after body creation. If validation fails, no partial world is returned.
-- Both return the initial `scenario`, a live `world` and maps named `bodies`, `chains`, `voxelGrids`, `joints`, `soils`, `softBodies` and `controllers` for lookup by ID. Handles belong to that world.
+- Both return the initial `scenario`, a live `world` and maps named `bodies`, `chains`, `voxelGrids`, `joints`, `soils`, `softBodies`, `softSkins` and `controllers` for lookup by ID. Handles belong to that world.
 - `serializeScenario(scenario, format)` validates and encodes the initial document. Use `snapshot(world)` and `restore` to continue a rigid world after stepping. Use [`snapshotScenario` and `restoreScenario`](VEHICLE_SCENARIOS.md#running-and-replaying) for a complete checkpoint including vehicle and soil state.
 
 ## Named soil beds

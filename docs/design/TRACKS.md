@@ -1,5 +1,9 @@
 # Tracked vehicles
 
+Use the [pin-linked track](#articulated-track) to study individual shoe impacts, sprocket engagement and hinge loads. The distributed controller below provides a lower-cost suspension and traction model for driving on rigid or deformable ground.
+
+## Distributed belts
+
 The [tracked vehicle example](../../examples/tracks.json) drives a dynamic 3D chassis over rigid ground or [deformable soil](SOIL.md). The left and right belts each have their own sprocket speed, travel, drive torque and brakes. Call `applyTrackedVehicle` once before each matching world step.
 
 ```ts
@@ -68,6 +72,59 @@ A rigid ray hit at or above the unloaded soil surface takes precedence. Outside 
 
 Before advancing the terrain, the controller checks the belt solution and complete sequence of body loads, including forces and torques already queued for the next world step. Invalid commands, a failed belt solve or a non-finite load leave the controller, grid and world unchanged. Save the soil grid with the world and belt states for deterministic restart.
 
-## Scope
+## Distributed belt limitations
 
 This model resolves the motion of the belt and a distributed contact load. It omits individual shoe inertia, pin forces, derailment, impacts on the return run, and drivetrain reaction torque on the chassis. Rigid-ground sampling uses the centreline of each shoe. Soil sampling assumes a +Y vertical grid. The centre-based suspension estimate can differ from the integrated footprint response near steps or grid boundaries. Add ordinary chassis colliders for body impacts. Reduce the step and refine the shoe count and soil grid to check convergence.
+
+## Articulated track
+
+The [single-track example](../../examples/articulated-track.json) has 18 dynamic shoes, a toothed drive sprocket, a free idler and one road wheel on a moving chassis. All contacts and hinges are ordinary PhysJS world constraints. Calling `step` alone advances the motor, bearings, pins, tread and ground contacts together.
+
+```ts
+import { readFileSync } from 'node:fs';
+import {
+  addBody, addCollider, createArticulatedTrack, createWorld,
+  getArticulatedTrackState, getPosition, setJointMotor, step,
+} from '@danielsimonjr/physjs';
+
+const input = JSON.parse(readFileSync('examples/articulated-track.json', 'utf8'));
+const world = createWorld(input.world);
+const chassis = addBody(world, input.chassis);
+const floor = addBody(world, { type: 'static', position: [0, -1, 0] });
+addCollider(world, floor, {
+  shape: { type: 'box', halfExtents: [5, 1, 5] }, density: 1, friction: 0.8,
+});
+const track = createArticulatedTrack(world, chassis, input.track);
+setJointMotor(world, track.sprocket.axle, input.speed, input.maxTorque);
+let maxGap = 0;
+for (let i = 0; i < 60; i++) {
+  step(world, input.dt);
+  maxGap = Math.max(maxGap, getArticulatedTrackState(world, track).maxPinGap);
+}
+const result = getArticulatedTrackState(world, track);
+console.log(getPosition(world, chassis), result.angularVelocity, result.speed, maxGap);
+```
+
+### Geometry and drive
+
+One call builds one complete track. Set `center` to the midpoint of its axles in the chassis frame. For a two-track vehicle call the builder twice with opposite X offsets on the same chassis. Use independent speeds or torque caps for skid steering. Leave lateral room for both tracks and for any colliders you add to the chassis. The builder checks the track's internal spacing. Check clearances to neighbouring bodies yourself.
+
+- A positive motor speed rotates about chassis +X, moving the lower run toward −Z. A dynamic chassis receives the opposing torque. A static chassis works for a bench test. Brake with `setJointMotor(world, track.sprocket.axle, 0, maxBrakeTorque)` or release the motor with `setJointMotor(world, track.sprocket.axle)`. Speeds use rad/s and torque limits use N m.
+- Choose pitch `p` in metres, even `teeth` count `n ≥ 8`, and positive integer `straightShoes` count `m`. Axles sit at ±`mp/2` along Z. Each end wrap has `n/2` chords of length `p` on the pitch circle of radius `R = p/(2 sin(π/n))`. The last of the `2m + n` hinges closes the loop without stretching a link. New bodies inherit chassis angular velocity and the linear velocity at each centre.
+- Each shoe has mass `shoeMass` and the inertia of a uniform box of dimensions `width × thickness × 0.96p` along local X, Y and Z. Pins sit at ±`p/2` on Z. Shoe 0 starts at the front of the lower run. The inward spherical lug is a collision feature included in the shoe's prescribed total mass. Each wheel's `wheelMass` is assigned equally to its two cylindrical rims. The sprocket teeth are collision features with no extra mass.
+- The split rims support the inner tread faces. The end rim radius is `R cos(π/n) − thickness/2`. Optional `roadWheels` have radius `R − thickness/2` and equal axle spacing. Adjacent rims must clear one another. The central channel leaves room for a lug of radius `0.22p` at an inward offset `0.28p`. The tooth centres run `0.17p` inside the wrapped lug orbit, halfway between successive lugs. Tooth radius leaves `0.01p` initial clearance. The builder rejects tread thickness that blocks the teeth and widths smaller than four times the larger feature radius.
+- The rear sprocket and lugs have zero friction. Drive is transmitted by tooth contact with a lug. The idler and road wheels use `rollerFriction` (default 0.45). The tread uses `friction`. Ordinary collider material combination rules apply to all contacts.
+
+### Measurements and checks
+
+`getArticulatedTrackState(world, track)` reports sprocket speed relative to the chassis, motor torque along the axle and mean belt speed. Speed averages the shoe COM velocities relative to the chassis projected onto each shoe's actual −Z tangent. It can differ from the commanded speed times the pitch radius, especially during acceleration and tooth engagement.
+
+Pin `i` connects shoe `i` to its successor. Read its centre separation in metres, last world force in N and last world couple in N m from `result.pins[i]`. Forces act on the successor. Optional `pinBreakForce` removes the hinge after a step above that load. Its state then reports `connected: false`, the gap and zero reaction. `maxPinGap` includes connected pins only. Use `getJointReaction(world, track.idler.axle)` for bearing loads or the world's `postSolve` hook for tread impulses. A world snapshot includes the entire physical assembly and motor commands. Retain the returned handle lists for replay.
+
+The assembly has a total mass of 47 kg including the chassis. Over 60 steps at 240 Hz with 25 solver sweeps it travelled 0.08479 m along +Z. Final sprocket speed was 1.99983 rad/s and measured belt speed was 0.51866 m/s. The largest pin gap was 1.08 mm. Tests sum the individual momenta of the chassis, wheels and shoes against gravity and the measured floor contact impulses. A separate frictionless bench check compares integrated belt travel with `np/(2π)` metres per radian of sprocket rotation.
+
+The free axle check uses the same end rims, 0.6 m axle spacing, no road wheel, zero gravity and a 1 ms step. A −6 N m drive torque acts before tooth engagement. With axial inertia `I = wheelMass × rimRadius² / 2`, the predicted absolute spin is −0.08158700264 rad/s. PhysJS and an independent Chrono 10.0.0 run agree within 10⁻¹⁰ rad/s. The Chrono reference isolated the wheels and 20 kg chassis using `ChSystemNSC`, a rear `ChLinkMotorRotationTorque`, a front `ChLinkLockRevolute` and PSOR with 300 iterations and tolerance 10⁻¹². It omitted the shoe chain. Its chassis pitch rate was 0.001083 rad/s compared with 0.000989 rad/s with the belt in PhysJS. This comparison covers the unloaded drive inertia only.
+
+### Numerical limits
+
+These are single-pin links with simple rounded teeth, fixed axle positions and rigid rims. This model omits bushings, tensioners, spring-mounted bogies and automatic deformable-soil coupling. Pins can separate under load and shoes can lose engagement. Check `maxPinGap`, reduce the step and increase solver sweeps before interpreting a failure. Fast motion can skip tooth contact. Many contact points and coupled hinges make this model considerably more expensive than distributed belts. Use one representation per physical belt to avoid applying traction twice.

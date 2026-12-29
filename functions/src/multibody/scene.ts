@@ -19,13 +19,13 @@ import {
   solveLinkContacts,
   wakeLinkContacts,
   type MultibodyContact,
-  type ContactMechanism,
   type ContactLink,
 } from './contact';
 import { forwardKinematics, jointValues } from './dynamics';
 import { linkPoses, validateMapping } from './integration';
 import type { Multibody } from './model';
-import { prepareCommit, prepareMotion, trialState } from './step';
+import { prepareCommit, trialState } from './step';
+import { sceneGroups, type MultibodySceneJoint } from './scene-joints';
 
 export interface MultibodyScene {
   readonly world: World;
@@ -100,6 +100,8 @@ export interface MultibodySceneEntry
   extends MultibodyScene, Pick<MultibodySceneOptions, 'efforts' | 'selfCollision'> {}
 
 export interface MultibodyScenesOptions {
+  /** Active point and distance joints between the submitted mechanisms. */
+  readonly joints?: readonly MultibodySceneJoint[];
   /** Common contact sweeps, defaulting to the world solver iteration count. */
   readonly iterations?: number;
 }
@@ -140,7 +142,7 @@ export function stepMultibodyScenes(
   dt: number,
   options: MultibodyScenesOptions = {}
 ): MultibodySceneContact[] {
-  fields('multibody scenes step', options, ['iterations']);
+  fields('multibody scenes step', options, ['iterations', 'joints']);
   if (!Array.isArray(scenes) || !scenes.length)
     throw new TypeError('expected at least one multibody scene');
   for (const entry of scenes)
@@ -152,7 +154,7 @@ export function stepMultibodyScenes(
       'efforts',
       'selfCollision',
     ]);
-  const { contacts, owners } = advance(scenes, dt, options.iterations);
+  const { contacts, owners } = advance(scenes, dt, options.iterations, options.joints);
   return contacts.map((point) => ({
     ...point,
     sceneA: owners.get(point.contact.bodyA)?.scene,
@@ -160,7 +162,12 @@ export function stepMultibodyScenes(
   }));
 }
 
-function advance(scenes: readonly MultibodySceneEntry[], dt: number, sweeps: number | undefined) {
+function advance(
+  scenes: readonly MultibodySceneEntry[],
+  dt: number,
+  sweeps: number | undefined,
+  joints: readonly MultibodySceneJoint[] = []
+) {
   scalar('dt', dt);
   const world = scenes[0]!.world;
   const iterations =
@@ -172,7 +179,7 @@ function advance(scenes: readonly MultibodySceneEntry[], dt: number, sweeps: num
   const links = new Map<BodyHandle, ContactLink>();
   const owners = new Map<BodyHandle, { scene: number; index: number }>();
   const states = new Set<Float64Array>();
-  const mechanisms = scenes.map((scene, i): ContactMechanism => {
+  const parts = scenes.map((scene, i) => {
     const { multibody: m, bodies, selfCollision = 'nonAdjacent' } = scene;
     if (scene.world !== world) throw new RangeError('all mechanisms must share one world');
     if (!['none', 'nonAdjacent', 'all'].includes(selfCollision))
@@ -196,14 +203,11 @@ function advance(scenes: readonly MultibodySceneEntry[], dt: number, sweeps: num
     const mapped = validateMapping(m, bodies);
     const model = trialState(m);
     const frames = forwardKinematics(model);
-    const motion = prepareMotion(model, dt, effort, frames);
-    const mechanism = { model, frames, motion, state: motion.project(motion.free) };
     for (const [index, link] of m.links.entries()) {
       const body = bodies.get(link.id);
       if (body === undefined) continue;
       if (owners.has(body)) throw new RangeError('body belongs to multiple mechanisms');
       if (world.targets?.has(body)) throw new RangeError('link already has a kinematic target');
-      links.set(body, { mechanism, index });
       owners.set(body, { scene: i, index });
     }
     if (scene.root !== undefined && !mapped.has(scene.root)) {
@@ -212,15 +216,17 @@ function advance(scenes: readonly MultibodySceneEntry[], dt: number, sweeps: num
         throw new RangeError('expected a static root or a mapped floating base');
       owners.set(scene.root, { scene: i, index: -1 });
     }
-    return mechanism;
+    return { model, frames, effort };
   });
+  const groups = sceneGroups(scenes, parts, joints, dt);
+  for (const [body, owner] of owners) if (owner.index >= 0) links.set(body, groups.link(owner));
   for (const joint of world.joints.byHandle.values())
     if (links.has(joint.bodyA) || links.has(joint.bodyB))
       throw new RangeError('cannot attach a world joint to a mapped link');
 
   const saved = snapshot(world);
   try {
-    mechanisms.forEach(({ frames }, i) => sync(scenes[i]!, frames));
+    parts.forEach(({ frames }, i) => sync(scenes[i]!, frames));
     const coupled: ContactManifold[] = [];
     let contacts: MultibodyContact[] = [];
     stepWithPhases(
@@ -231,14 +237,15 @@ function advance(scenes: readonly MultibodySceneEntry[], dt: number, sweeps: num
         integrate(world, dt, 'velocity');
       },
       () => {
-        contacts = solveLinkContacts(world, mechanisms, links, coupled, dt, iterations);
+        contacts = solveLinkContacts(world, groups.mechanisms, links, coupled, dt, iterations);
         integrate(world, dt, 'position');
       },
       {
         filter(contact) {
           const a = owners.get(contact.bodyA),
             b = owners.get(contact.bodyB);
-          if (!a || !b || a.scene !== b.scene) return true;
+          if (!a || !b) return true;
+          if (a.scene !== b.scene) return !groups.excludes(a, b);
           const { selfCollision, multibody: m } = scenes[a.scene]!;
           if (selfCollision === 'all') return true;
           return (
@@ -262,12 +269,14 @@ function advance(scenes: readonly MultibodySceneEntry[], dt: number, sweeps: num
       },
       new Set(links.keys())
     );
-    const publish = mechanisms.map(({ model }, i) => {
+    const publishJoints = groups.prepareCommit();
+    const publish = parts.map(({ model }, i) => {
       const scene = scenes[i]!;
       sync(scene, forwardKinematics(model));
       return prepareCommit(scene.multibody, model, dt);
     });
     for (const commit of publish) commit();
+    publishJoints();
     return { contacts, owners };
   } catch (error) {
     restore(world, saved);

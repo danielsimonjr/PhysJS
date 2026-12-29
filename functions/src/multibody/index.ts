@@ -48,3 +48,10 @@ export {
 } from './scene';
 export type { MultibodyContact } from './contact';
 export { multibodyLoopState, type MultibodyLoopState } from './loops';
+
+export {
+  createMultibodySceneJoint,
+  multibodySceneJointState,
+  type MultibodySceneJoint,
+  type MultibodySceneJointDescriptor,
+} from './scene-joints';

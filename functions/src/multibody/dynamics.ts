@@ -199,8 +199,8 @@ export function columns(m: Multibody, frames: MultibodyFrame[], index: number, p
     if (floating) {
       const arm = sub(point, origin);
       for (const [i, direction] of AXES.entries()) {
-        result.push({ dof: i, linear: direction, angular: zero });
-        result.push({ dof: i + 3, linear: cross(direction, arm), angular: direction });
+        result.push({ dof: dof + i, linear: direction, angular: zero });
+        result.push({ dof: dof + i + 3, linear: cross(direction, arm), angular: direction });
       }
       continue;
     }

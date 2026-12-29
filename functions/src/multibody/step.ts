@@ -155,18 +155,45 @@ export function solveBox(
   throw new RangeError('multibody constraint solve did not converge');
 }
 
-/**
- * Factor H once per substep. Contacts can change the unconstrained velocity
- * several times before committing the final stop and drive reactions.
- */
+export interface MotionPart {
+  readonly model: Multibody;
+  readonly frames: MultibodyFrame[];
+  readonly effort: number[];
+}
+
 export function prepareMotion(m: Multibody, h: number, effort: number[], frames: MultibodyFrame[]) {
-  const bias = subtreeEfforts(m, frames);
-  const factor = effort.length ? choFactor(assembleMass(m, frames)) : undefined;
-  const response = (impulse: number[]) => (factor ? choSolve(factor, impulse) : []);
+  return prepareGroupMotion(m, h, frames, [{ model: m, frames, effort }]);
+}
+
+/**
+ * Keep each tree's gravity, bias and Cholesky factor local. Only the closure
+ * and drive solves couple blocks. The velocity and joint indices in m span
+ * the concatenated trees, including separate floating roots.
+ */
+export function prepareGroupMotion(
+  m: Multibody,
+  h: number,
+  frames: MultibodyFrame[],
+  parts: MotionPart[]
+) {
+  const free = m.velocity.slice();
+  let offset = 0;
+  const blocks = parts.map(({ model, frames, effort }) => {
+    const bias = subtreeEfforts(model, frames);
+    const factor = effort.length ? choFactor(assembleMass(model, frames)) : undefined;
+    const solve = (impulse: number[]) => (factor ? choSolve(factor, impulse) : []);
+    const acceleration = solve(effort.map((f, i) => f - bias[i]!));
+    const start = offset;
+    for (const a of acceleration) free[offset++]! += h * a;
+    return { solve, start, end: offset };
+  });
+  const response =
+    blocks.length === 1
+      ? blocks[0]!.solve
+      : (impulse: number[]) =>
+          blocks.flatMap(({ solve, start, end }) => solve(impulse.slice(start, end)));
   const closure = loopProjection(m, frames, response);
   const mobility = (raw: number[]) => closure?.mobility(raw) ?? raw;
-  const acceleration = response(effort.map((f, i) => f - bias[i]!));
-  const free = m.velocity.map((u, i) => u + h * acceleration[i]!);
   const { rows, cones } = constraints(m, h);
   const measure = ({ dof, direction }: Row, values: ArrayLike<number>) =>
     direction ? direction.reduce((s, x, i) => s + x * values[dof + i]!, 0) : values[dof]!;
@@ -183,7 +210,7 @@ export function prepareMotion(m: Multibody, h: number, effort: number[], frames:
     const key = row.direction ?? row.dof;
     let column = columns.get(key);
     if (!column) {
-      const impulse = effort.map(() => 0);
+      const impulse = new Array<number>(free.length).fill(0);
       accumulate(row, impulse, 1);
       column = response(impulse);
       columns.set(key, column);
@@ -343,13 +370,21 @@ export function moveCoordinates(
   v: NumericInput,
   h: number
 ) {
-  for (const link of m.links) {
+  for (const [index, link] of m.links.entries()) {
     const { dof, qIndex, floating, limits } = link;
     if (dof < 0) continue;
     if (floating) {
-      for (let i = 0; i < 3; i++) m.position[i]! += h * v[i]!;
-      const delta = quaternionExp([0, (h * v[3]!) / 2, (h * v[4]!) / 2, (h * v[5]!) / 2]);
-      m.position.set(quaternionNormalize(quaternionMultiply(delta, frames[0]!.rotation)), 3);
+      for (let i = 0; i < 3; i++) m.position[qIndex + i]! += h * v[dof + i]!;
+      const delta = quaternionExp([
+        0,
+        (h * v[dof + 3]!) / 2,
+        (h * v[dof + 4]!) / 2,
+        (h * v[dof + 5]!) / 2,
+      ]);
+      m.position.set(
+        quaternionNormalize(quaternionMultiply(delta, frames[index]!.rotation)),
+        qIndex + 3
+      );
     } else if (link.spherical) {
       const q = checkedRotation(m.position.subarray(qIndex, qIndex + 4));
       const advanced = advanceOrientation(q, [v[dof]!, v[dof + 1]!, v[dof + 2]!], h);

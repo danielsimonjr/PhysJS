@@ -105,17 +105,47 @@ setTriangleMeshVertices(world, mesh, vertices);
 
 World snapshots include the current face geometry. Keep the binding alongside the snapshot for later edits. Its numeric handles belong to the originating world. Restoring that world to a snapshot containing the same mesh restores the faces behind those handles.
 
-For faces created with `addColliders`, call `setTerrainGeometry(world, handles, descriptors)` with the same number of segments or triangles on one body in their original order. Regenerate the descriptors with `heightfield`, `triangleMesh` or `chain2d`. Only the new geometry, local poses and one-sided settings are used. Material and interaction settings stay with the live handles. Regenerate an entire one-sided chain when changing shared vertices so both adjacent segments receive updated ghost angles. If using `setColliderShapes` directly for a chain segment, supply its new ghost vertices or set `oneSided` explicitly to replace its adjacency.
+For faces created with `addColliders`, call `setTerrainGeometry(world, handles, descriptors)` with the same number of segments or triangles on one body in their original order. Regenerate the descriptors with `heightfield`, `triangleMesh` or `chain2d`. Only the new geometry, local poses and one-sided settings are used. Material and interaction settings stay with the live handles. Regenerate an entire one-sided chain when changing shared vertices so both adjacent segments receive updated ghost angles. If using `setColliderShapes` directly for an independent chain segment, supply its new ghost vertices or set `oneSided` explicitly to replace its adjacency.
 
 Geometry changes take effect between simulation steps. They do not sweep the vertices through intermediate positions or impart a deformation velocity. Use small updates for moving terrain.
 
 ### One-sided chains
 
-Pass `oneSided: true` to `chain2d` for contacts on the **right** of each directed edge. For example, `chain2d([[4, 0], [0, 0], [-4, 0]], { oneSided: true })` supports a character above the floor. Reversing the vertices reverses the active side. A counterclockwise closed loop faces outward. The same orientation applies to overlap, ray and shape casts and continuous collision detection. Point queries on a segment, nearest-point projection and broadphase bounds remain geometric.
+An ordered edge faces to the **right** as you travel from its first vertex to its second. For example, `[[4, 0], [0, 0], [-4, 0]]` supports a body above the floor. A counterclockwise loop faces outward. Reversing the vertices reverses the active side. Contacts, overlaps, ray and shape casts and continuous collision detection observe this winding. Point queries, nearest-point projection and broadphase bounds remain geometric.
 
-The helper includes neighboring vertices on each segment. These ghost vertices suppress false radial normals at internal seams. At a convex corner, each edge accepts the nearer half of the outward normal directions. A concave corner can support two distinct face contacts. Open chain endpoints have no neighbor on the exposed end. Each segment keeps its initial adjacency if another segment is removed or disabled. Rebuild the affected chain when changing its topology.
+Use `addChain` for a live one-sided chain owned by a body. Pass at least two body-local vertices for an open chain or three for a loop. A loop closes automatically, so omit the repeated start vertex. An open chain can have `ghostBefore` and `ghostAfter` neighbours beyond its endpoints in body coordinates. Use the actual adjoining points from the next section of terrain when joining multiple open chains. Omitting a neighbour leaves that end exposed. A loop computes both neighbours automatically.
 
-For individual `segment2d` collider descriptors, set `oneSided: true` and optionally supply `ghostBefore` and `ghostAfter` in the segment's local frame. Ghost vertices must be distinct from the corresponding endpoint and the path must never reverse by exactly π. Geometry, including these fields, can be stored in scenarios.
+```ts
+const ground = addBody(world, { type: 'static' });
+const floor = addChain(world, ground, [[4, 0], [0, 0], [-4, 0]], {
+  ghostBefore: [8, 0],
+  ghostAfter: [-8, 0],
+  materials: [{ friction: 0.2 }, { friction: 0.7 }],
+});
+const [first, last] = getChainSegments(world, floor);
+spliceChainVertices(world, floor, 1, 0, [[2, 0.5]]);
+// The new slope is segment 1. The original last segment is now segment 2.
+setChainMaterial(world, floor, { friction: 0.4 }, 1);
+```
+
+- `getChain` returns a copy of the body handle, topology and ordered segment handles. Use `getParentChain` on a collider to look up its owner, `getBodyChains` to list a body's chains and `hasChain` to test a handle. A non-chain collider or expired segment has no parent.
+- `setChainVertices(world, floor, vertices, options)` replaces the path. Handles and collider settings follow segment indices. Extra segments inherit the last segment's settings. Pass `{ closed: true }` to close a path and remove its endpoint ghosts. Use `{ closed: false }` to open it, or `{ ghostAfter: null }` to clear a neighbour.
+- `spliceChainVertices(world, floor, start, deleteCount, inserted)` keeps the handle of each surviving start vertex with its outgoing edge. Replacements reuse deleted slots. Extra inserted edges inherit the preceding edge's settings, or the first edge's at index zero. Indices are zero-based. The range must lie inside the vertex array.
+- The optional `materials` array contains one patch shared by all segments or one patch per segment. A patch overrides any of the four friction and restitution coefficients supplied at the top level. Read coefficients with `getChainMaterial(world, floor, index)`. Omit the index in `setChainMaterial` to update every segment. Ordinary collider controls for masks, sensor mode, surface velocity, events and materials remain available on each segment.
+- `removeChain` retires every segment. Removing the parent body also removes its chains. Direct removal or shape replacement of owned segments throws. Disabling a segment leaves its neighbours' ghost geometry in place.
+- Topology edits reject non-finite points, degenerate or reversing edges, crossings and non-adjacent touches before committing. A successful edit rebuilds adjacency, wakes changed solid supports and invalidates their cached impulses and manifolds. Unchanged segments keep their caches. Contact and sensor transitions are reported on the next step. Refresh captured query indices explicitly. Snapshots include the topology, segment ownership and handle counters.
+
+See [the runnable chain example](../../examples/chain.ts) for a sweep, loop conversion, deletion and restore. Run `bun examples/chain.ts` after building the packages.
+
+For reusable scenario descriptors or independent edges, `chain2d(vertices, options)` still defaults to two-sided segments. Pass `oneSided: true` for the same right-facing convention and optional body-local endpoint ghosts on an open path. The resulting loose colliders keep their initial adjacency until you regenerate them. On an individual `segment2d` descriptor the ghost points use the segment's **local** frame. Each ghost must be distinct from its associated endpoint.
+
+#### Box2D chain measurements
+
+[Captured data](../../functions/tests/fixtures/box2d-chain.json) and [regressions](../../functions/tests/owned-chain.test.ts) cover an open line and square loops of both windings. The native Box2D 3.2.0 run used an identity static body in a separate default world per chain. `b2CreateChain` received the listed points, explicit open ghosts and one default surface material per segment with friction `0.1f * (i + 1)`. The run checked `b2Chain_GetSegments`, `b2Shape_GetParentChain`, `b2Chain_GetSurfaceMaterial` and handle invalidation after `b2DestroyChain`. The tests use recorded numbers, so running them requires no native engine.
+
+For the listed circle centres, `b2CollideChainSegmentAndCircle` used radius 0.25 m and the identity transform. Each contact row records the segment index and the x and y components of its normal. PhysJS matches distinct normals within 10⁻⁶ and the 0.05 m penetration within 10⁻⁷ m. The incoming segment owns an exact flat seam. In an inward corner both useful face normals remain. At an outward corner Box2D produced the same radial normal twice. PhysJS splits the outward directions at the bisector and emits that normal once.
+
+For each front sign `s`, the native run cast from `[1, s]` through displacement `[0, -2*s]` using `b2World_CastRayClosest` and `b2World_CastShape` with a single-point proxy of radius 0.25 m. Both engines returned ray fraction 0.5 and missed from the reverse side. The native shape fraction was 0.3774999976. PhysJS reports first touch at 0.375, 5 mm earlier along this 2 m path.
 
 ## Convex solids
 

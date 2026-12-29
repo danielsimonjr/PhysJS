@@ -56,6 +56,8 @@ export type {
   ContactEventThresholds,
   ColliderHandle,
   ColliderRecord,
+  ChainHandle,
+  ChainRecord,
   InteractionGroups,
   MaterialRules,
   ColliderStore,

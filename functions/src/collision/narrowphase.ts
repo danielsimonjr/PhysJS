@@ -14,6 +14,8 @@ import { AXES, add, cross, dot, length, neg, scale, sub, unit, type Vec } from '
 
 /** How two proxies sit relative to each other. */
 export interface Proximity {
+  /** Signed gap before adding the two rounding radii, in metres. */
+  readonly coreGap: number;
   /** Gap between the surfaces, metres; negative when they overlap. */
   readonly separation: number;
   /** Unit normal from A to B. */
@@ -75,6 +77,7 @@ export function proximity(A: Proxy, B: Proxy): Proximity {
         : supportCores(A, B);
   const { normal } = cores;
   return {
+    coreGap: cores.gap,
     separation: cores.gap - A.radius - B.radius,
     normal,
     pointA: add(cores.coreA, scale(normal, A.radius)),

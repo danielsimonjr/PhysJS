@@ -30,6 +30,7 @@ import {
   SHAPES,
   type MaterialFieldName,
   type BodyHandle,
+  type ChainHandle,
   type ColliderDescriptor,
   type ContactEventThresholds,
   type ColliderHandle,
@@ -414,6 +415,8 @@ export function removeColliders(world: World, handles: readonly ColliderHandle[]
   const bodies = new Set<BodyHandle>();
   for (const h of removed) {
     const c = live(world, h);
+    if (c.parentChain !== undefined)
+      throw new RangeError('remove the parent chain instead of its segment');
     if (c.contributesMass !== false) bodies.add(c.body);
   }
   const updates = Array.from(bodies, (body) => aggregate(world, body, [], removed));
@@ -472,6 +475,16 @@ export function getCollider(world: World, handle: ColliderHandle): ColliderRecor
 
 /** Removes every collider attached to `body` (used by `removeBody`). */
 export function removeBodyColliders(world: World, body: BodyHandle): void {
+  const chains = world.colliders.chains?.byHandle;
+  if (chains) {
+    const removed = new Set<ColliderHandle>();
+    for (const [handle, chain] of chains) {
+      if (chain.body !== body) continue;
+      for (const segment of chain.handles) removed.add(segment);
+      chains.delete(handle);
+    }
+    if (removed.size) invalidateGeometry(world, (h) => removed.has(h));
+  }
   for (const [handle, collider] of world.colliders.byHandle) {
     if (collider.body === body) {
       wakeDependents(world, handle, collider);
@@ -509,16 +522,22 @@ export function setColliderMaterial(
   handle: ColliderHandle,
   material: Partial<Record<MaterialFieldName, number>>
 ): void {
+  replace(world, handle, readMaterial(material));
+}
+
+/** Copy only validated coefficients for collider and chain material patches. */
+export function readMaterial(material: Partial<Record<MaterialFieldName, number>>) {
+  const patch: Partial<Record<MaterialFieldName, number>> = {};
   requireRecord('material', material);
   rejectUnknownKeys('material', material, new Set(MATERIAL_NAMES));
   for (const key of MATERIAL_NAMES)
     if (key in material)
-      readValue(key, material[key], {
+      patch[key] = readValue(key, material[key], {
         components: 1,
         scalar: true,
         rule: MATERIAL_FIELDS[key].rule,
-      });
-  replace(world, handle, material);
+      })[0]!;
+  return patch;
 }
 
 /** Recompute mass properties and reject edits that unbalance a compound. */
@@ -620,7 +639,10 @@ function editWakeList(world: World, edits: ReadonlyMap<ColliderHandle, ColliderR
   const wake = new Set<BodyHandle>();
   const { byHandle } = world.colliders;
   const after = (h: ColliderHandle) => edits.get(h) ?? byHandle.get(h)!;
-  for (const [h, c] of edits) if (physical(c) || physical(byHandle.get(h)!)) wake.add(c.body);
+  for (const [h, c] of edits) {
+    const previous = byHandle.get(h);
+    if (physical(c) || (previous && physical(previous))) wake.add(c.body);
+  }
   if (!wake.size) return wake;
   for (const [key, pair] of world.solver.touching) {
     if (key.startsWith('sensor:')) continue;
@@ -691,6 +713,8 @@ export function setColliderShapes(world: World, edits: readonly ColliderShapeEdi
     requireRecord('collider edit', edit);
     rejectUnknownKeys('collider edit', edit, EDIT_KEYS);
     const previous = live(world, edit.handle);
+    if (previous.parentChain !== undefined)
+      throw new RangeError('edit the parent chain instead of its segment');
     if (replacements.has(edit.handle)) throw new RangeError('duplicate collider edit');
     const next = editedRecord(world, edit, previous);
     const slot = requireSlot(world.bodies, previous.body);
@@ -715,6 +739,10 @@ export function setColliderShapes(world: World, edits: readonly ColliderShapeEdi
     const body = world.colliders.byHandle.get(h)?.body;
     return replacements.has(h) || (body !== undefined && massBodies.has(body));
   };
+  invalidateGeometry(world, stale, (h) => replacements.has(h));
+}
+
+function invalidateGeometry(world: World, stale: (h: ColliderHandle) => boolean, geometry = stale) {
   for (const key of world.solver.cache.keys()) {
     const split = key.indexOf(':');
     if (
@@ -726,8 +754,7 @@ export function setColliderShapes(world: World, edits: readonly ColliderShapeEdi
   const cached = world.solver.manifolds;
   if (cached)
     for (const [key, { manifold }] of cached)
-      if (replacements.has(manifold.colliderA) || replacements.has(manifold.colliderB))
-        cached.delete(key);
+      if (geometry(manifold.colliderA) || geometry(manifold.colliderB)) cached.delete(key);
 }
 
 /** Replace just the shape of a live collider, preserving its local pose. */
@@ -737,4 +764,65 @@ export function setColliderShape(
   shape: ShapeDescriptor
 ): void {
   setColliderShapes(world, [{ handle, shape }]);
+}
+
+// A distant splice need not disturb a sleeping body or its contact cache.
+// Reused segment handles keep all settings except geometry and ghost angles.
+function sameSegment(old: ColliderRecord, next: Omit<ColliderRecord, 'body'>) {
+  const a = old.shape,
+    b = next.shape;
+  return (
+    a.type === 'segment2d' &&
+    b.type === 'segment2d' &&
+    old.previousTurn === next.previousTurn &&
+    old.nextTurn === next.nextTurn &&
+    old.offset?.every((v, k) => v === next.offset?.[k]) &&
+    a.vertices.every((p, i) => p[0] === b.vertices[i]![0] && p[1] === b.vertices[i]![1])
+  );
+}
+
+/** Stage an owned chain as a single surface edit, including inserted and deleted
+ * segments. All geometric checks and queries finish before counters advance. */
+export function commitChainSegments(
+  world: World,
+  body: BodyHandle,
+  owner: ChainHandle,
+  old: readonly ColliderHandle[],
+  parts: readonly ColliderDescriptor[],
+  keep: readonly (ColliderHandle | undefined)[]
+): ColliderHandle[] {
+  requireSlot(world.bodies, body);
+  const { byHandle } = world.colliders;
+  const removed = new Set(old);
+  for (const h of removed) {
+    const c = live(world, h);
+    if (c.parentChain !== owner || c.body !== body || c.shape.type !== 'segment2d')
+      throw new RangeError('invalid chain segment ownership');
+  }
+  let next = world.colliders.next;
+  let source = old[0] === undefined ? undefined : byHandle.get(old[0]);
+  const records = new Map<ColliderHandle, ColliderRecord>();
+  const handles = parts.map((part, i) => {
+    const prior = keep[i];
+    if (prior !== undefined) {
+      if (!removed.delete(prior)) throw new RangeError('invalid chain segment order');
+      source = byHandle.get(prior);
+    }
+    const h = prior ?? (next++ as ColliderHandle);
+    const record = buildRecord(world, source ? { ...part, density: source.density } : part, source);
+    if (prior === undefined || !sameSegment(source!, record))
+      records.set(h, { ...record, body, parentChain: owner });
+    return h;
+  });
+  const wake = editWakeList(world, records);
+  for (const h of removed) {
+    wakeDependents(world, h, byHandle.get(h)!);
+    byHandle.delete(h);
+  }
+  world.colliders.next = next;
+  for (const [h, record] of records) byHandle.set(h, record);
+  for (const h of wake) wakeBody(world, h);
+  if (old.length && (removed.size || records.size))
+    invalidateGeometry(world, (h) => removed.has(h) || records.has(h));
+  return handles;
 }

@@ -8,6 +8,19 @@ import type { ShapeDescriptor } from './shape';
 /** Opaque collider handle, unique within its world. */
 export type ColliderHandle = number & { readonly __physjsBrand: 'ColliderHandle' };
 
+/** An attached one-sided chain. Handles are unique within their world. */
+export type ChainHandle = number & { readonly __physjsBrand: 'ChainHandle' };
+
+/** Body-local chain topology. Segment i starts at vertex i. */
+export interface ChainRecord {
+  readonly body: BodyHandle;
+  readonly closed: boolean;
+  readonly vertices: readonly (readonly number[])[];
+  readonly ghostBefore?: readonly number[];
+  readonly ghostAfter?: readonly number[];
+  readonly handles: readonly ColliderHandle[];
+}
+
 /** Both unsigned 32-bit masks must accept the other collider's membership. */
 export interface InteractionGroups {
   readonly membership: number;
@@ -67,6 +80,8 @@ export interface ColliderDescriptor extends InteractionSettings {
 
 /** A stored collider and its mass properties from MathTS `massProperties`. */
 export interface ColliderRecord extends InteractionSettings {
+  /** Present only on segments whose topology belongs to an attached chain. */
+  readonly parentChain?: ChainHandle;
   readonly surfaceVelocity?: readonly [number, number, number];
   /** Signed changes in edge direction at the start and end of a one-sided chain segment. */
   readonly previousTurn?: number;
@@ -95,6 +110,8 @@ export interface ColliderRecord extends InteractionSettings {
 
 /** Colliders of a world, keyed by handle. */
 export interface ColliderStore {
+  /** Present after the first attached chain. Included in world snapshots. */
+  chains?: { next: number; byHandle: Map<ChainHandle, ChainRecord> };
   /** Next handle to hand out. */
   next: number;
   /** Live colliders. */

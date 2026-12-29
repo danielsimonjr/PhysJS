@@ -13,11 +13,16 @@ import { cross, dot, length, neg, sub, type Vec } from './vector';
 const { tolerance } = COLLISION_DEFAULTS;
 const crossZ = (a: Vec, b: Vec) => cross(a, b)[2]!;
 const lift = (a: NumericInput) => [a[0]!, a[1]!, 0];
+// Adjacent segments rotate around different local origins. Allow a few
+// rounding units at their shared world endpoint before switching ownership.
+const seamRoundoff = (p: Vec) =>
+  16 * Number.EPSILON * Math.max(1, Math.abs(p[0]!), Math.abs(p[1]!));
 
 function turn(incoming: Vec, outgoing: Vec) {
   if (!length(incoming) || !length(outgoing))
     throw new RangeError('ghost vertices must be distinct from their associated endpoint');
   const angle = Math.atan2(crossZ(incoming, outgoing), dot(incoming, outgoing));
+  if (!Number.isFinite(angle)) throw new RangeError('chain turn is out of range');
   if (Math.abs(angle) === Math.PI) throw new RangeError('a one-sided chain cannot double back');
   return angle;
 }
@@ -75,14 +80,26 @@ export function acceptChainContact(
   if (front < -tolerance * size) return false;
   const witness = isA ? near.pointA : near.pointB;
   const location = dot(sub(witness, a), edge) / size;
-  const angle = Math.atan2(dot(normal, edge), front);
+  const along = dot(normal, edge);
+  const angle = Math.atan2(along, front);
   if (location <= tolerance && c.previousTurn !== undefined) {
+    // Project the other core witness into the same length units on each
+    // side of a flat seam. The incoming segment owns the shared endpoint.
+    if (c.parentChain !== undefined && Math.abs(c.previousTurn) <= tolerance)
+      return (
+        near.coreGap > 0 &&
+        dot(sub(witness, a), edge) + near.coreGap * along > size * seamRoundoff(a)
+      );
     if (c.previousTurn <= 0) return Math.abs(angle) <= tolerance;
     return angle >= -0.5 * c.previousTurn - tolerance && angle <= tolerance;
   }
   if (location >= size - tolerance && c.nextTurn !== undefined) {
+    if (c.parentChain !== undefined && Math.abs(c.nextTurn) <= tolerance)
+      return near.coreGap > 0
+        ? dot(sub(witness, b), edge) + near.coreGap * along <= size * seamRoundoff(b)
+        : Math.abs(angle) <= tolerance;
     if (c.nextTurn < 0) return Math.abs(angle) <= tolerance;
-    // The outgoing edge owns the bisector and exact shared collinear face.
+    // The outgoing edge owns the bisector and flat seams of loose colliders.
     return angle >= -tolerance && angle < 0.5 * c.nextTurn - tolerance;
   }
   return true;

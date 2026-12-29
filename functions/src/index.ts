@@ -61,6 +61,8 @@ export type {
   ContactEventThresholds,
   ColliderHandle,
   ColliderRecord,
+  ChainHandle,
+  ChainRecord,
   InteractionGroups,
   CollisionCoreName,
   CollisionDefaults,
@@ -190,6 +192,7 @@ export {
   setDensity,
 } from './world/colliders';
 export * from './collision/terrain';
+export * from './world/chains';
 export * from './diagnostics';
 export * from './vehicle';
 export { setJointServo, setWheelSteering } from './joints/joints';

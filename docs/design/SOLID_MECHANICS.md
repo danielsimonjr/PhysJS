@@ -34,6 +34,53 @@ Each increment stops once the free force residual norm falls below `absoluteTole
 
 `solidModes(s)` solves the undamped eigenproblem at the current configuration, including geometric stiffness. First equilibrate the mesh to study small vibrations under prestress. Negative eigenvalues beyond roundoff indicate instability and cause a range error.
 
+### Sparse finite-strain solids
+
+Use `createSparseSolid` with the same options as `createSolid`, or set the version 1 JSON or YAML scenario type to `sparse-solid`. Both paths support the same truss and tetrahedron elements, neo-Hookean and Saint Venant–Kirchhoff materials, load stepping and support offsets. The [mixed example](../../examples/sparse-solid.yaml) combines two tetrahedra and an axial member. Its last node carries a point mass.
+
+```ts
+import { readFileSync } from 'node:fs';
+import {
+  loadContinuum, solveSparseSolid, sparseSolidResponse, sparseSolidModes, stepSparseSolid,
+} from '@danielsimonjr/physjs';
+
+const s = loadContinuum(readFileSync('examples/sparse-solid.yaml', 'utf8'), 'yaml');
+if (s.type !== 'sparse-solid') throw Error('Expected a sparse solid');
+const report = solveSparseSolid(s);
+console.log(report.iterations, report.linear.map(r => r.iterations)); // 3, [6, 6, 6]
+console.log(s.displacement[11]); // about 0.022555 m
+console.log(sparseSolidResponse(s).tangent.nnz); // full tangent with supported axes
+console.log(sparseSolidModes(s, 2).modes.map(m => m.frequency)); // about 1.435 and 2.480 Hz
+s.load.fill(0);
+stepSparseSolid(s, 0.01, { steps: 2, linear: { relativeTolerance: 1e-10 } });
+```
+
+`sparseSolidResponse(s, displacement)` evaluates the elastic energy, nodal force vector and element stresses at the supplied displacement or current state. Its full tangent is a MathTS compressed sparse row (CSR) matrix. `sparseSolidModes` applies the [sparse modal solver](CONTINUUM.md#sparse-vibration-modes) to that tangent at the current configuration, including geometric stiffness. Equilibrate the mesh before interpreting prestressed frequencies.
+
+During a solve, the element routines accumulate tangent entries only for free rows and columns. They evaluate internal forces on all axes for reaction recovery. If h is a backward Euler step, each free diagonal also receives m (1/h + α) / h for mass m and mass-proportional damping α. The sparse path avoids global dense matrices and keeps the reduced tangent sparse throughout the Newton solve. Assembly storage includes the element contributions before duplicate entries are combined. Connectivity, sparsity pattern, the number of free axes and the iteration count all affect runtime.
+
+The outer Newton controls and residual reports match the dense path. Each Newton correction uses MathTS MINRES on the symmetric tangent A. This permits indefinite geometric stiffness in compression. The default `linear.preconditioner` is `'jacobi'`, with Dᵢᵢ = 1/√|Aᵢᵢ| or 1 on a zero diagonal. The solver computes (DAD)y = D b and returns Δu = Dy. Set `linear.preconditioner` to `'none'` for unit scaling. The solver recomputes ‖b − A Δu‖₂ in N and requires it to be at most the larger of `linear.absoluteTolerance` (default 10⁻¹² N) and `linear.relativeTolerance` (default 10⁻⁹) times ‖b‖₂. The default `linear.maxIterations` is twice the free dimension bounded to 100–10000.
+
+The result's `linear` array gives a [sparse solve report](CONTINUUM.md#sparse-structural-finite-elements) for each accepted Newton correction. An unsuccessful linear solve raises `SparseSolveError` with its residual report. A failed increment leaves the whole call uncommitted. [Adaptive integration](CONTINUUM.md#adaptive-implicit-dynamics) also accepts sparse solids. Use `stepAdaptive(s, dt, { newton: { linear: { maxIterations: 500 } } })` to control its stage solves. The controller retries failed linear solves at a smaller time step.
+
+A small residual does not establish uniqueness or stability. Constrain mechanisms and inspect the tangent near buckling. The dense formulation remains useful for small problems and as a reference. The sparse path has the same element limitations, including volumetric locking near incompressibility. It does not implement sparse plasticity or sparse beam and shell bending.
+
+#### Accuracy and workload
+
+The [regression tests](../../functions/tests/sparse-solid.test.ts) compare element forces and stresses, every tangent entry, finite differences, static and transient displacements, reactions and prestressed frequencies for both material laws. On the [35 ms compression benchmark](CONTINUUM.md#adaptive-integration-checks) with relative time tolerance 10⁻⁵, the sparse and dense displacements differed by less than 4 × 10⁻¹⁵ m. Both were within 0.054 mm of the independent Radau and DOP853 solution.
+
+For a larger analytical check, divide a unit cube into n³ cells with six tetrahedra per cell. Restrain the normal component on each coordinate plane through the origin. Apply uniform outward nominal traction on the other three faces. With μ = λ = 2400 Pa and stretch a = 1.1, the neo-Hookean traction is 2400 (a − 1/a + 3 ln(a)/a) Pa. The exact displacement is 0.1 times each reference coordinate and the volume ratio is a³.
+
+The following counts come from one Bun run with the default settings. Each sparse solve took four Newton corrections. The MINRES counts are the iterations per correction. The dense column gives the square of the free dimension, including the theoretical count for the largest case, which exceeds the dense 512-node limit.
+
+| n | Tetrahedra | Free axes | Dense entries | Peak reduced CSR entries | MINRES iterations | Largest displacement error (m) |
+| ---: | ---: | ---: | ---: | ---: | --- | ---: |
+| 2 | 48 | 54 | 2916 | 1026 | 12, 12, 12, 13 | 6.94 × 10⁻¹⁷ |
+| 4 | 384 | 300 | 90000 | 8652 | 33, 32, 33, 29 | 5.56 × 10⁻¹⁷ |
+| 8 | 3072 | 1944 | 3779136 | 69552 | 71, 67, 67, 57 | 1.12 × 10⁻¹⁶ |
+
+The dense and sparse solutions on the first two meshes agreed within 7 × 10⁻¹⁷ m. The largest sparse mesh had a final free residual of 6.90 × 10⁻¹³ N or less. The tests allow 10⁻¹⁰ m displacement error on that mesh to accommodate floating-point variation.
+
 ## Small-strain J2 plasticity
 
 The [two-bar example](../../examples/plastic.yaml) pulls two bars in series to 110 N. Both stretch elastically. Only the first yields, leaving a permanent 1 mm extension when unloaded.

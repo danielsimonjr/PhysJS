@@ -1,6 +1,12 @@
 import { parseDocument, stringify } from 'yaml';
 import { fields } from './common';
-import { createSolid, type Solid, type SolidOptions } from './solid';
+import {
+  createSolid,
+  createSparseSolid,
+  type Solid,
+  type SparseSolid,
+  type SolidOptions,
+} from './solid';
 import { createFrame, type Frame, type FrameOptions } from './frame';
 import {
   createStructure,
@@ -39,6 +45,7 @@ export type Continuum =
   | Structure
   | SparseStructure
   | Solid
+  | SparseSolid
   | Frame
   | Fluid
   | Granular
@@ -48,6 +55,7 @@ export type Continuum =
   | PlanarBeam;
 
 export type ContinuumScenario =
+  | { readonly version: 1; readonly type: 'sparse-solid'; readonly options: SolidOptions }
   | { readonly version: 1; readonly type: 'planar-beam'; readonly options: PlanarBeamOptions }
   | { readonly version: 1; readonly type: 'plastic'; readonly options: PlasticOptions }
   | { readonly version: 1; readonly type: 'sparse-structure'; readonly options: StructureOptions }
@@ -69,11 +77,12 @@ export function createContinuum(scenario: ContinuumScenario): Continuum {
   if (scenario.type === 'frame') return createFrame(scenario.options);
   if (scenario.type === 'sparse-structure') return createSparseStructure(scenario.options);
   if (scenario.type === 'structure') return createStructure(scenario.options);
+  if (scenario.type === 'sparse-solid') return createSparseSolid(scenario.options);
   if (scenario.type === 'solid') return createSolid(scenario.options);
   if (scenario.type === 'fluid') return createFluid(scenario.options);
   if (scenario.type === 'granular') return createGranular(scenario.options);
   throw new RangeError(
-    'Expected structure, sparse-structure, frame, planar-beam, shell, solid, plastic, peridynamics, fluid or granular'
+    'Expected structure, sparse-structure, frame, planar-beam, shell, solid, sparse-solid, plastic, peridynamics, fluid or granular'
   );
 }
 

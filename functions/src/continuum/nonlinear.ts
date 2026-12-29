@@ -16,11 +16,21 @@ interface IncrementLaw<History> {
     history: History
   ): {
     internal: Float64Array;
-    tangent: number[][];
+    /** A sparse law solves the reduced correction directly, adding the given inertia. */
+    tangent: number[][] | ((inertia: readonly number[], rhs: number[]) => number[]);
     /** For conservative laws, a second line search criterion based on total potential. */
     strainEnergy?: number;
     history: History;
   };
+}
+
+// Avoid passing large sparse residuals through the engine's argument stack.
+function residualNorm(values: number[]): number {
+  if (values.length <= 4096) return Math.hypot(...values);
+  let norm = 0;
+  for (let i = 0; i < values.length; i += 4096)
+    norm = Math.hypot(norm, ...values.slice(i, i + 4096));
+  return norm;
 }
 
 function count(name: string, value: number): number {
@@ -89,7 +99,7 @@ export function solveNonlinear<History>(
           : 0;
         return response.internal[i]! - applied[i]! + dynamic;
       });
-      const norm = scalar('residual norm', Math.hypot(...residual), 'nonNegative');
+      const norm = scalar('residual norm', residualNorm(residual), 'nonNegative');
       let potential = response.strainEnergy;
       if (potential !== undefined) {
         for (const [k, i] of free.entries()) {
@@ -104,15 +114,17 @@ export function solveNonlinear<History>(
     const tolerance = absoluteTolerance + relativeTolerance * state.norm;
     for (let iteration = 0; state.norm > tolerance; iteration++) {
       if (iteration === limit) throw new NewtonFailure('Solid Newton iteration limit exceeded');
-      const k = free.map((i, a) =>
-        free.map((j) => state.response.tangent[i]![j]! + (i === j ? inertia[a]! : 0))
-      );
-      let direction: number[][];
+      const { tangent } = state.response;
+      const rhs = state.residual.map((r) => -r);
+      let direction: number[];
       try {
-        direction = lusolve(
-          k,
-          state.residual.map((r) => -r)
-        ) as number[][];
+        if (typeof tangent === 'function') direction = tangent(inertia, rhs);
+        else {
+          const k = free.map((i, a) =>
+            free.map((j) => tangent[i]![j]! + (i === j ? inertia[a]! : 0))
+          );
+          direction = (lusolve(k, rhs) as number[][]).map((row) => row[0]!);
+        }
       } catch (cause) {
         if (!(cause instanceof Error) || cause.name !== 'NumericError') throw cause;
         throw new NewtonFailure(cause.message, { cause });
@@ -122,11 +134,11 @@ export function solveNonlinear<History>(
       const slope =
         state.potential === undefined
           ? 0
-          : state.residual.reduce((sum, r, k) => sum + r * direction[k]![0]!, 0);
+          : state.residual.reduce((sum, r, k) => sum + r * direction[k]!, 0);
       let accepted = false;
       for (let alpha = 1; alpha >= 2 ** -20; alpha *= 0.5) {
         const trial = u.slice();
-        for (const [a, i] of free.entries()) trial[i]! += alpha * direction[a]![0]!;
+        for (const [a, i] of free.entries()) trial[i]! += alpha * direction[a]!;
         try {
           const candidate = evaluate(trial);
           const descent =

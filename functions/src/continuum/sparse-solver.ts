@@ -1,4 +1,4 @@
-import { CsrMatrix, pcg } from '@danielsimonjr/mathts-functions';
+import { CsrMatrix, minres, pcg } from '@danielsimonjr/mathts-functions';
 import { length } from '../collision/vector';
 import { fields, scalar } from './common';
 import type { SparseStructure } from './structure';
@@ -86,13 +86,7 @@ export function reduced(s: SparseStructure, spring: number, inertia: number): Cs
   return entries.finish();
 }
 
-export function solveFree(
-  s: SparseStructure,
-  spring: number,
-  inertia: number,
-  rhs: number[],
-  options: SparseSolverOptions
-): { x: number[]; report: SparseSolveReport } {
+export function sparseControls(options: SparseSolverOptions, n: number) {
   fields('sparse solver', options, [
     'preconditioner',
     'relativeTolerance',
@@ -103,7 +97,7 @@ export function solveFree(
     preconditioner = 'jacobi',
     relativeTolerance = 1e-9,
     absoluteTolerance = 1e-12,
-    maxIterations = Math.min(10000, Math.max(100, 2 * rhs.length)),
+    maxIterations = Math.min(10000, Math.max(100, 2 * n)),
   } = options;
   if (preconditioner !== 'jacobi' && preconditioner !== 'none')
     throw new RangeError('Unknown sparse preconditioner');
@@ -113,6 +107,20 @@ export function solveFree(
     throw new RangeError('Invalid sparse tolerances');
   if (!Number.isSafeInteger(maxIterations) || maxIterations < 1)
     throw new RangeError('Invalid maxIterations');
+  return { preconditioner, relativeTolerance, absoluteTolerance, maxIterations };
+}
+
+export function solveFree(
+  s: SparseStructure,
+  spring: number,
+  inertia: number,
+  rhs: number[],
+  options: SparseSolverOptions
+): { x: number[]; report: SparseSolveReport } {
+  const { preconditioner, relativeTolerance, absoluteTolerance, maxIterations } = sparseControls(
+    options,
+    rhs.length
+  );
   if (!rhs.length)
     return {
       x: [],
@@ -166,4 +174,52 @@ export function solveFree(
     throw new SparseSolveError({ ...info, converged: false, reason, iterations, residual });
   }
   return { x, report: { ...info, converged: true, reason: 'converged', iterations, residual } };
+}
+
+// Geometric stiffness can make the Newton tangent indefinite. Use the
+// short-recurrence symmetric solver with a positive diagonal congruence DAD.
+export function solveTangent(
+  matrix: CsrMatrix,
+  rhs: number[],
+  controls: ReturnType<typeof sparseControls>
+): { x: number[]; report: SparseSolveReport } {
+  const { preconditioner, relativeTolerance, absoluteTolerance, maxIterations } = controls;
+  const rhsNorm = scalar('right hand side norm', length(rhs), 'nonNegative');
+  const tolerance = Math.max(absoluteTolerance, relativeTolerance * rhsNorm);
+  let smallest = Infinity;
+  const scale = rhs.map((_, i) => {
+    const diag = preconditioner === 'jacobi' ? Math.abs(matrix.get(i, i)) : 1;
+    const d = diag ? 1 / Math.sqrt(diag) : 1;
+    smallest = Math.min(smallest, d);
+    return d;
+  });
+  const scaled = (x: number[]) => x.map((v, i) => v * scale[i]!);
+  const b = scaled(rhs);
+  // ||D r|| >= min(D) ||r||. Require a little margin for Lanczos roundoff.
+  const tol = Math.min(0.5, (0.5 * tolerance * smallest) / length(b));
+  const result = minres((v: number[]) => scaled(matrix.matvec(scaled(v))), b, {
+    tol,
+    maxIter: maxIterations,
+  });
+  const x = scaled(result.x);
+  const applied = matrix.matvec(x);
+  const residual = length(rhs.map((v, i) => v - applied[i]!));
+  const info = {
+    iterations: result.iterations,
+    residual,
+    rhsNorm,
+    tolerance,
+    freeDofs: rhs.length,
+    nonzeros: matrix.nnz,
+  };
+  if (!Number.isFinite(residual) || residual > tolerance || !x.every(Number.isFinite)) {
+    const reason =
+      !Number.isFinite(residual) || !x.every(Number.isFinite)
+        ? 'breakdown'
+        : result.iterations >= maxIterations
+          ? 'iteration-limit'
+          : 'residual';
+    throw new SparseSolveError({ ...info, converged: false, reason });
+  }
+  return { x, report: { ...info, converged: true, reason: 'converged' } };
 }

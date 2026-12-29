@@ -1,0 +1,33 @@
+version: 1
+type: sparse-solid
+options:
+  material: neo-hookean
+  damping: 0.3
+  nodes:
+    - position: [0, 0, 0]
+      fixed: [true, true, true]
+    - position: [1, 0, 0]
+      fixed: [true, true, true]
+    - position: [0, 1, 0]
+      fixed: [true, true, true]
+    - position: [0, 0, 1]
+      load: [10, -15, 25]
+    - position: [1, 1, 1]
+      mass: 1
+      load: [-5, 20, -10]
+  elements:
+    - type: tetra
+      nodes: [0, 1, 2, 3]
+      density: 24
+      young: 6000
+      poisson: 0.25
+    - type: tetra
+      nodes: [1, 2, 3, 4]
+      density: 18
+      young: 9000
+      poisson: 0.31
+    - type: truss
+      nodes: [3, 4]
+      area: 0.05
+      density: 12
+      young: 5000

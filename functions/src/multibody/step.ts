@@ -295,8 +295,7 @@ export function prepareMotion(m: Multibody, h: number, effort: number[], frames:
   // stop reaction grows in its allowed direction, the same solution extends
   // to every larger load. Decreasing a stop's load can release it instead.
   const stopped = (a: ReturnType<typeof project>, b: ReturnType<typeof project>) => {
-    if (!closure || !a.velocity.every((v, i) => Math.abs(v - b.velocity[i]!) <= 1e-11))
-      return false;
+    if (!a.velocity.every((v, i) => Math.abs(v - b.velocity[i]!) <= 1e-11)) return false;
     return (
       rows.every((r, i) => {
         const change = b.impulse[i]! - a.impulse[i]!;
@@ -407,19 +406,27 @@ export function trialState(m: Multibody): Multibody {
 }
 
 export function commitStep(m: Multibody, trial: Multibody, dt: number) {
+  prepareCommit(m, trial, dt)();
+}
+
+/** Validate all derived values before publishing any mechanism in a shared scene. */
+export function prepareCommit(m: Multibody, trial: Multibody, dt: number) {
   const time = scalar('time', m.time + dt, 'finite');
   const motor = finite(trial.motorEffort.map((x) => x / dt));
   finite(trial.limitImpulse);
-  if (m.loops && trial.loops) {
+  if (trial.loops)
     for (const loop of trial.loops) loop.force.set(finite(loop.impulse.map((x) => x / dt)));
-    for (const [i, loop] of m.loops.entries()) {
-      loop.impulse.set(trial.loops[i]!.impulse);
-      loop.force.set(trial.loops[i]!.force);
+  return () => {
+    if (m.loops && trial.loops) {
+      for (const [i, loop] of m.loops.entries()) {
+        loop.impulse.set(trial.loops[i]!.impulse);
+        loop.force.set(trial.loops[i]!.force);
+      }
     }
-  }
-  m.motorEffort.set(motor);
-  m.limitImpulse.set(trial.limitImpulse);
-  m.position.set(trial.position);
-  m.velocity.set(trial.velocity);
-  m.time = time;
+    m.motorEffort.set(motor);
+    m.limitImpulse.set(trial.limitImpulse);
+    m.position.set(trial.position);
+    m.velocity.set(trial.velocity);
+    m.time = time;
+  };
 }

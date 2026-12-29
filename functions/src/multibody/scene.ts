@@ -15,11 +15,17 @@ import { addBody, getBodyType, setPosition, setRotation } from '../world/bodies'
 import { addColliders } from '../world/colliders';
 import { snapshot, restore } from '../world/snapshot';
 import { stepWithPhases } from '../world/step';
-import { solveLinkContacts, wakeLinkContacts, type MultibodyContact } from './contact';
+import {
+  solveLinkContacts,
+  wakeLinkContacts,
+  type MultibodyContact,
+  type ContactMechanism,
+  type ContactLink,
+} from './contact';
 import { forwardKinematics, jointValues } from './dynamics';
 import { linkPoses, validateMapping } from './integration';
 import type { Multibody } from './model';
-import { commitStep, prepareMotion, trialState } from './step';
+import { prepareCommit, prepareMotion, trialState } from './step';
 
 export interface MultibodyScene {
   readonly world: World;
@@ -89,90 +95,180 @@ function integrate(world: World, dt: number, phase: 'velocity' | 'position') {
   }
 }
 
-/** Step both state records once. Return the impulses at solved link contact points.
- * Any failed solve or invalid final pose rolls back both records. */
+/** One participant in a shared world step. Inputs apply only to this mechanism. */
+export interface MultibodySceneEntry
+  extends MultibodyScene, Pick<MultibodySceneOptions, 'efforts' | 'selfCollision'> {}
+
+export interface MultibodyScenesOptions {
+  /** Common contact sweeps, defaulting to the world solver iteration count. */
+  readonly iterations?: number;
+}
+
+/** Scene indices disambiguate repeated link IDs. Ordinary rigid bodies have no index. */
+export interface MultibodySceneContact extends MultibodyContact {
+  readonly sceneA: number | undefined;
+  readonly sceneB: number | undefined;
+}
+
+/** Advance one mechanism and its rigid surroundings. */
 export function stepMultibodyScene(
   scene: MultibodyScene,
   dt: number,
   options: MultibodySceneOptions = {}
 ): MultibodyContact[] {
-  const { world, multibody: m, bodies } = scene;
-  scalar('dt', dt);
   fields('multibody step', options, ['efforts', 'iterations', 'selfCollision']);
-  const {
-    selfCollision = 'nonAdjacent',
-    iterations = world.solver.options?.iterations ?? SOLVER_DEFAULTS.iterations,
-  } = options;
-  if (!['none', 'nonAdjacent', 'all'].includes(selfCollision))
-    throw new RangeError('invalid selfCollision');
+  const { efforts, selfCollision, iterations } = options;
+  return advance(
+    [
+      {
+        world: scene.world,
+        multibody: scene.multibody,
+        bodies: scene.bodies,
+        ...(scene.root !== undefined && { root: scene.root }),
+        ...(efforts !== undefined && { efforts }),
+        ...(selfCollision !== undefined && { selfCollision }),
+      },
+    ],
+    dt,
+    iterations
+  ).contacts;
+}
+
+/** Advance all listed mechanisms and their common world once, atomically. */
+export function stepMultibodyScenes(
+  scenes: readonly MultibodySceneEntry[],
+  dt: number,
+  options: MultibodyScenesOptions = {}
+): MultibodySceneContact[] {
+  fields('multibody scenes step', options, ['iterations']);
+  if (!Array.isArray(scenes) || !scenes.length)
+    throw new TypeError('expected at least one multibody scene');
+  for (const entry of scenes)
+    fields('multibody scene entry', entry, [
+      'world',
+      'multibody',
+      'bodies',
+      'root',
+      'efforts',
+      'selfCollision',
+    ]);
+  const { contacts, owners } = advance(scenes, dt, options.iterations);
+  return contacts.map((point) => ({
+    ...point,
+    sceneA: owners.get(point.contact.bodyA)?.scene,
+    sceneB: owners.get(point.contact.bodyB)?.scene,
+  }));
+}
+
+function advance(scenes: readonly MultibodySceneEntry[], dt: number, sweeps: number | undefined) {
+  scalar('dt', dt);
+  const world = scenes[0]!.world;
+  const iterations =
+    sweeps === undefined
+      ? (world.solver.options?.iterations ?? SOLVER_DEFAULTS.iterations)
+      : sweeps;
   if (!Number.isSafeInteger(iterations) || iterations < 1)
     throw new RangeError('expected positive integer iterations');
-  const effort =
-    options.efforts === undefined
-      ? new Array<number>(m.velocity.length).fill(0)
-      : jointValues(m, 'efforts', options.efforts);
-  validateMapping(m, bodies);
-  const indices = new Map<BodyHandle, number>();
-  for (const [i, link] of m.links.entries()) {
-    const body = bodies.get(link.id);
-    if (body === undefined) continue;
-    if (world.targets?.has(body)) throw new RangeError('link already has a kinematic target');
-    indices.set(body, i);
-  }
-  const fixedRoot = scene.root !== undefined && !indices.has(scene.root) ? scene.root : undefined;
-  if (fixedRoot !== undefined && getBodyType(world, fixedRoot) !== 'static')
-    throw new RangeError('expected a static root or a mapped floating base');
-  const owner = (body: BodyHandle) => (body === fixedRoot ? -1 : indices.get(body));
-  for (const joint of world.joints.byHandle.values()) {
-    if (indices.has(joint.bodyA) || indices.has(joint.bodyB))
+  const links = new Map<BodyHandle, ContactLink>();
+  const owners = new Map<BodyHandle, { scene: number; index: number }>();
+  const states = new Set<Float64Array>();
+  const mechanisms = scenes.map((scene, i): ContactMechanism => {
+    const { multibody: m, bodies, selfCollision = 'nonAdjacent' } = scene;
+    if (scene.world !== world) throw new RangeError('all mechanisms must share one world');
+    if (!['none', 'nonAdjacent', 'all'].includes(selfCollision))
+      throw new RangeError('invalid selfCollision');
+    // Distinct wrappers can still share an underlying model. Reject these
+    // before computing forces, even if their collider maps are disjoint.
+    for (const field of [
+      m.position,
+      m.velocity,
+      m.motorEffort,
+      m.limitImpulse,
+      ...(m.loops ?? []).flatMap((l) => [l.impulse, l.force]),
+    ]) {
+      if (states.has(field)) throw new RangeError('expected distinct multibody states');
+      states.add(field);
+    }
+    const effort =
+      scene.efforts === undefined
+        ? new Array<number>(m.velocity.length).fill(0)
+        : jointValues(m, 'efforts', scene.efforts);
+    const mapped = validateMapping(m, bodies);
+    const model = trialState(m);
+    const frames = forwardKinematics(model);
+    const motion = prepareMotion(model, dt, effort, frames);
+    const mechanism = { model, frames, motion, state: motion.project(motion.free) };
+    for (const [index, link] of m.links.entries()) {
+      const body = bodies.get(link.id);
+      if (body === undefined) continue;
+      if (owners.has(body)) throw new RangeError('body belongs to multiple mechanisms');
+      if (world.targets?.has(body)) throw new RangeError('link already has a kinematic target');
+      links.set(body, { mechanism, index });
+      owners.set(body, { scene: i, index });
+    }
+    if (scene.root !== undefined && !mapped.has(scene.root)) {
+      if (owners.has(scene.root)) throw new RangeError('body belongs to multiple mechanisms');
+      if (getBodyType(world, scene.root) !== 'static')
+        throw new RangeError('expected a static root or a mapped floating base');
+      owners.set(scene.root, { scene: i, index: -1 });
+    }
+    return mechanism;
+  });
+  for (const joint of world.joints.byHandle.values())
+    if (links.has(joint.bodyA) || links.has(joint.bodyB))
       throw new RangeError('cannot attach a world joint to a mapped link');
-  }
-  const trial = trialState(m);
-  const frames = forwardKinematics(trial);
-  const motion = prepareMotion(trial, dt, effort, frames);
+
   const saved = snapshot(world);
   try {
-    sync(scene, frames);
+    mechanisms.forEach(({ frames }, i) => sync(scenes[i]!, frames));
     const coupled: ContactManifold[] = [];
-    let results: MultibodyContact[] = [];
+    let contacts: MultibodyContact[] = [];
     stepWithPhases(
       world,
       dt,
       () => {
-        wakeLinkContacts(world, trial, indices, frames, motion, coupled, dt);
+        wakeLinkContacts(world, links, coupled, dt);
         integrate(world, dt, 'velocity');
       },
       () => {
-        results = solveLinkContacts(world, trial, indices, frames, motion, coupled, dt, iterations);
+        contacts = solveLinkContacts(world, mechanisms, links, coupled, dt, iterations);
         integrate(world, dt, 'position');
       },
       {
         filter(contact) {
-          const a = owner(contact.bodyA),
-            b = owner(contact.bodyB);
-          if (a === undefined || b === undefined || selfCollision === 'all') return true;
+          const a = owners.get(contact.bodyA),
+            b = owners.get(contact.bodyB);
+          if (!a || !b || a.scene !== b.scene) return true;
+          const { selfCollision, multibody: m } = scenes[a.scene]!;
+          if (selfCollision === 'all') return true;
           return (
             selfCollision !== 'none' &&
-            m.links[a]?.parent !== b &&
-            m.links[b]?.parent !== a &&
+            m.links[a.index]?.parent !== b.index &&
+            m.links[b.index]?.parent !== a.index &&
             !m.loops?.some(
               (loop) =>
-                loop.b >= 0 && ((loop.a === a && loop.b === b) || (loop.a === b && loop.b === a))
+                loop.b >= 0 &&
+                ((loop.a === a.index && loop.b === b.index) ||
+                  (loop.a === b.index && loop.b === a.index))
             )
           );
         },
         preSolve(contact) {
-          if (!indices.has(contact.bodyA) && !indices.has(contact.bodyB)) return;
-          // Retain normal contact events but avoid a second, infinite-mass response.
+          if (!links.has(contact.bodyA) && !links.has(contact.bodyB)) return;
+          // Keep the ordinary event queue, with exactly one finite-mass response.
           coupled.push(contact);
           return false;
         },
       },
-      new Set(indices.keys())
+      new Set(links.keys())
     );
-    sync(scene, forwardKinematics(trial));
-    commitStep(m, trial, dt);
-    return results;
+    const publish = mechanisms.map(({ model }, i) => {
+      const scene = scenes[i]!;
+      sync(scene, forwardKinematics(model));
+      return prepareCommit(scene.multibody, model, dt);
+    });
+    for (const commit of publish) commit();
+    return { contacts, owners };
   } catch (error) {
     restore(world, saved);
     throw error;

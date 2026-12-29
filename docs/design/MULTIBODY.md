@@ -214,11 +214,55 @@ The world's `solver.frictionModel` applies to link contacts. The default `'coulo
 
 Both sweep and tree broadphases include mapped colliders directly. A nearby sleeping body stays asleep until a link is predicted to close its gap, requires penetration correction, or transfers an impulse. Geometry recycling retains contact points at unchanged poses while rechecking self-contact and solver filters. The ordinary rigid-body impulse cache remains separate.
 
-Use a single scene step per time increment. Additional calls to `step` or `stepMultibody` would advance those records again. Mapped proxies cannot also have pending kinematic targets or ordinary world joints. A failed step restores both state records. World snapshots alone omit the mechanism, so save its state separately for replay.
+Use a single scene step per time increment. Additional calls to `step` or `stepMultibody` would advance those records again. Mapped proxies cannot also have pending kinematic targets or ordinary world joints. A failed step restores the world and leaves all participating mechanisms unchanged. World snapshots alone omit the mechanisms, so save each state separately for replay.
+
+### Contacts between mechanisms
+
+Use `stepMultibodyScenes(scenes, dt, options?)` to advance multiple mechanisms in one world. Each entry can be a scene or a scene with its own `efforts` and `selfCollision` settings. Set the common `iterations` in the last argument. The [two-pendulum example](../../examples/articulation-pair.json) uses a pair of spherical joints with the same link ID.
+
+```ts
+import { readFileSync } from 'node:fs';
+import {
+  createMultibody,
+  createMultibodyScene,
+  createWorld,
+  stepMultibodyScenes,
+  type MultibodyDescriptor,
+} from '@danielsimonjr/physjs';
+
+const input = JSON.parse(readFileSync('examples/articulation-pair.json', 'utf8'));
+const world = createWorld(input.world);
+const scenes = (input.models as MultibodyDescriptor[]).map((model) =>
+  createMultibodyScene(world, createMultibody(model), new Map([['bob', [input.collider]]]))
+);
+const points = stepMultibodyScenes(scenes, input.dt, { iterations: 12 });
+console.log(points[0]?.sceneA, points[0]?.sceneB, points[0]?.normalImpulse); // 0, 1, 3.3 N s
+console.log(scenes.map((s) => s.multibody.velocity[2])); // 1.5 and 3 rad/s
+```
+
+Each point includes `sceneA` and `sceneB`, zero-based indices into the submitted array. An ordinary body outside the submitted scenes has an undefined index. A static URDF root has its scene's index and an undefined link ID. Self-contact filtering applies within each scene. Collisions between different mechanisms still follow the world's collider and solver filters.
+
+Each mechanism factors its own mass matrix. At a contact between two mechanisms, their inverse responses add. Applying the impulse updates both sets of joint velocities through their respective closed loops, drives and stops before the next contact is solved. This lets impulses propagate along chains of mechanisms during the same step. Read the final motor, limit and loop reactions from the corresponding models.
+
+Include every participating mechanism in one call. An omitted mechanism's proxies remain ordinary kinematic obstacles. Supply at least one scene and use distinct models and body handles. The world and each participating mechanism advance once. All final poses, reactions and clocks must validate before the states are published.
+
+#### Pendulum impact check
+
+The 2 kg and 1 kg spheres start in contact with their centres 1 m below fixed spherical pivots. Their initial angular speeds are 3 and 0 rad/s about +Z. Gravity and friction are zero. The inertias about the pivots are 2.2 and 1.1 kg m². With restitution `e`, the impulse is `2.2 (1 + e)` N s. The outgoing angular speeds are `2 − e` and `2 + 2e` rad/s. PhysJS evaluates the final COM velocities at the advanced joint angles, so the X speed is `ω cos(ω dt)` in m/s for each 1 m arm.
+
+The table reports measured COM X velocities in m/s, left and right, after one 1/240 s step. The independent runs used sphere radius 0.5 m, density `6 mass / π`, no sleeping, and matching initial COM and angular velocities. Chrono 10.0.0 used `ChSystemNSC`, Bullet collision detection, `ChLinkLockSpherical` and PSOR with a 300-iteration cap and tolerance 10⁻¹². Rapier 3D 0.21.0 used spherical impulse joints with its default solver settings.
+
+| Restitution | PhysJS | Chrono | Rapier 3D |
+| --- | --- | --- | --- |
+| 0 | 1.999931, 1.999931 | 2.000004, 1.999991 | 1.989215, 2.021392 |
+| 0.5 | 1.499971, 2.999766 | 1.500000, 3.000000 | 1.499941, 2.999941 |
+| 1 | 0.999991, 3.999444 | 1.000000, 4.000000 | 0.999941, 3.999941 |
+
+Angular velocity differs across solvers on this step. PhysJS and Chrono agree within 0.00001 rad/s in these runs. Rapier reported about 1.989255 and 2.021429 rad/s at all three restitution settings. For the fully elastic impact its right sphere differs from PhysJS by about 1.979 rad/s. These measurements cover the first impact only.
 
 ### Scope and numerical limits
 
-The coupled step supports one articulated tree and ordinary static, kinematic and dynamic bodies. Ordinary world contacts and joints are solved first. Their response to subsequent link impacts propagates through rigid stacks on later steps. Link contacts use discrete detection with a speculative margin and start each step with zero impulse. Fast motion can tunnel, and crowded contact patches may need more sweeps. Use shorter scene steps to check convergence. Dense joint solves and the rollback snapshot make this path best suited to small mechanisms.
+Mechanisms can exchange contact impulses with one another and with ordinary static, kinematic and dynamic bodies. Joints and loop closures must belong to a single mechanism. Ordinary world contacts and joints are solved first. Their response to subsequent link impacts propagates through rigid stacks on later steps. Link contacts use discrete detection with a speculative margin and start each step with zero impulse. Fast motion can tunnel, and crowded contact patches may need more sweeps. Use shorter scene steps to check convergence. Dense joint solves and the rollback snapshot make this path best suited to small mechanisms.
 
 ## URDF and prescribed motion
 

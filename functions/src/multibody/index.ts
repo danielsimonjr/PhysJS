@@ -39,6 +39,10 @@ export {
 export {
   createMultibodyScene,
   stepMultibodyScene,
+  stepMultibodyScenes,
+  type MultibodySceneContact,
+  type MultibodySceneEntry,
+  type MultibodyScenesOptions,
   type MultibodyScene,
   type MultibodySceneOptions,
 } from './scene';

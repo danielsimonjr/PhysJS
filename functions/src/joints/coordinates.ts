@@ -31,6 +31,21 @@ export function twist(q: number[], axis: number[]): number {
   return theta > Math.PI ? theta - 2 * Math.PI : theta <= -Math.PI ? theta + 2 * Math.PI : theta;
 }
 
+/** Pick the equivalent twist nearest to the previous accepted angle, even
+ * when the quaternion representation of one or both bodies changes sign. */
+export function hingeAngle(
+  joint: JointRecord,
+  a: Orientation,
+  b: Orientation,
+  axis: number[]
+): number {
+  const principal = twist(rotationError(joint, a, b), axis);
+  const previous = joint.unwrappedAngle;
+  if (previous === undefined) return principal;
+  const period = 2 * Math.PI;
+  return principal + period * Math.round((previous - principal) / period);
+}
+
 export function sphereCoordinates(joint: JointRecord, a: Orientation, b: Orientation) {
   const axisA = rotate(a.rotation, joint.localAxisA);
   const axisB = rotate(b.rotation, joint.localAxisB);

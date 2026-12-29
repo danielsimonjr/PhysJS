@@ -113,6 +113,8 @@ export interface JointDescriptor {
   readonly restLength?: number;
   /** Rope length in metres. Defaults to the initial anchor separation. */
   readonly maxLength?: number;
+  /** Track complete turns on a hinge or revolute joint. Defaults to false. */
+  readonly continuousAngle?: boolean;
   /** Lower and upper bounds, in metres for sliders and radians for hinges. */
   readonly limits?: NumericInput;
   /** Speed of B relative to A. Linear drives use m/s, rotary and wheel drives use rad/s. */
@@ -159,6 +161,8 @@ export interface JointRecord {
   readonly axisControls?: JointAxisControls;
   /** Relative rotation `conj(qA) qB` when the joint was added. */
   readonly reference: readonly [number, number, number, number];
+  /** Last completed step's continuous hinge angle. Absent for principal-angle controls. */
+  readonly unwrappedAngle?: number;
   /** Whether the bodies collide with each other. */
   readonly collideConnected: boolean;
   /** Spring or wheel stiffness in N/m. */

@@ -48,7 +48,7 @@ import {
   type SphericalLimits,
   type SteeringDrive,
 } from './settings';
-import { sphereCoordinates, wheelCoordinates, rotationError, twist } from './coordinates';
+import { sphereCoordinates, wheelCoordinates, hingeAngle } from './coordinates';
 import { axisGeometry, checkedControls, checkedMask, checkAxis, secondary } from './axes';
 import { wakeSlot } from '../dynamics/sleep';
 import { requireSlot } from '../world/handles';
@@ -74,6 +74,7 @@ const BY_NAME = new Map<string, { row: JointTypeRecord; keys: ReadonlySet<string
         ...SHARED_KEYS,
         ...Object.keys(row.params),
         ...(row.axisControls ? ['axisControls'] : []),
+        ...(row.drive === 'angular' ? ['continuousAngle'] : []),
       ]),
     },
   ])
@@ -136,6 +137,8 @@ export function buildJointRecord(world: World, descriptor: JointDescriptor): Joi
   if (typeof collideConnected !== 'boolean') {
     throw new TypeError('collideConnected must be a boolean');
   }
+  if (descriptor.continuousAngle !== undefined && typeof descriptor.continuousAngle !== 'boolean')
+    throw new TypeError('continuousAngle must be a boolean');
   const controls = specialControls(row, world, descriptor);
   const axisInput = row.params.axis
     ? descriptor.axis === undefined && row.params.axis.optional
@@ -208,7 +211,8 @@ export function buildJointRecord(world: World, descriptor: JointDescriptor): Joi
       ? {}
       : checkedControls(world, row.name, lockedAxes, descriptor.axisControls)),
     ...breaking(descriptor),
-    ...stops(row, descriptor.limits),
+    ...(descriptor.continuousAngle ? { unwrappedAngle: 0 } : {}),
+    ...stops(row, descriptor.limits, descriptor.continuousAngle),
     ...drives(world, row, descriptor),
     ...(descriptor.maxTorque === undefined
       ? {}
@@ -247,6 +251,19 @@ export function removeJoint(world: World, handle: JointHandle): void {
 /** The stored joint, or `undefined` for a handle that is not live. */
 export function getJoint(world: World, handle: JointHandle): JointRecord | undefined {
   return world.joints.byHandle.get(handle);
+}
+
+/** Store winding only after positions and kinematic targets have been accepted.
+ * Queries and trial constraint assembly leave the committed branch unchanged. */
+export function updateHingeAngles(world: World): void {
+  for (const [id, joint] of world.joints.byHandle) {
+    if (joint.unwrappedAngle === undefined) continue;
+    const a = bodyPose(world, joint.bodyA),
+      b = bodyPose(world, joint.bodyB);
+    const angle = hingeAngle(joint, a, b, directionToWorld(a, joint.localAxisA));
+    if (angle !== joint.unwrappedAngle)
+      world.joints.byHandle.set(id, { ...joint, unwrappedAngle: angle });
+  }
 }
 
 function liveJoint(world: World, handle: JointHandle): JointRecord {
@@ -371,7 +388,14 @@ export function setJointServo(
   const { motor: _motor, ...rest } = joint;
   replaceJoint(world, handle, {
     ...rest,
-    ...servo(driveRow(joint), target, stiffness, damping, maxEffort),
+    ...servo(
+      driveRow(joint),
+      target,
+      stiffness,
+      damping,
+      maxEffort,
+      joint.unwrappedAngle !== undefined
+    ),
   });
 }
 
@@ -387,7 +411,11 @@ export function setJointSpring(
     linearSpring: _linear,
     ...joint
   } = liveJoint(world, handle);
-  const options = checkedSpringSettings(BY_NAME.get(joint.type)!.row, settings);
+  const options = checkedSpringSettings(
+    BY_NAME.get(joint.type)!.row,
+    settings,
+    joint.unwrappedAngle !== undefined
+  );
   replaceJoint(world, handle, {
     ...joint,
     ...options,
@@ -427,7 +455,7 @@ export function getJointCoordinate(
   const axis = directionToWorld(a, joint.localAxisA);
   if (row.drive === 'angular')
     return {
-      position: twist(rotationError(joint, a, b), axis),
+      position: hingeAngle(joint, a, b, axis),
       speed: dot(sub(wb, wa), axis),
     };
   const ra = directionToWorld(a, joint.localAnchorA),
@@ -616,7 +644,10 @@ export function getWheelState(world: World, handle: JointHandle) {
 export function setJointLimits(world: World, handle: JointHandle, limits?: NumericInput): void {
   const joint = liveJoint(world, handle);
   const { limits: _old, ...rest } = joint;
-  replaceJoint(world, handle, { ...rest, ...stops(driveRow(joint), limits) });
+  replaceJoint(world, handle, {
+    ...rest,
+    ...stops(driveRow(joint), limits, joint.unwrappedAngle !== undefined),
+  });
 }
 
 /** Last step's mean force (N) and pure couple (N m) on B at its anchor, world frame. */

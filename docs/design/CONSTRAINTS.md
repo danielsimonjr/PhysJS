@@ -6,7 +6,8 @@ A joint connects two different bodies. Both anchors are world points at creation
 | --- | --- | --- |
 | `fixed` | 2, 3 | Welded frames with optional independent linear and angular compliance |
 | `filter` | 2, 3 | Suppress collisions while leaving every degree of freedom unconstrained |
-| `spherical` | 2, 3 | Coincident anchors, optional 3D swing and twist limits, spring and angular drive |
+| [`generic`](GENERIC_JOINTS.md) | 2, 3 | Lock individual joint axes and give the remaining axes independent limits and motors |
+| `spherical` | 2, 3 | Coincident anchors, [per-axis angular controls](GENERIC_JOINTS.md), optional 3D swing and twist limits, spring and angular drive |
 | `distance` | 2, 3 | Fixed `restLength` by default, optional axial spring, limits and motor |
 | `rope` | 2, 3 | Tension only up to `maxLength`, defaulting to the initial anchor separation |
 | `spring` | 2, 3 | Explicit force along the anchor line using `stiffness`, optional `damping` and `restLength` |

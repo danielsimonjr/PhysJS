@@ -34,9 +34,10 @@ export type {
 } from './catalog/events';
 export { INTEGRATOR_CATALOG } from './catalog/integrators';
 export type { IntegratorName, IntegratorRecord } from './catalog/integrators';
-export { JOINT_TYPES } from './catalog/joints';
+export { JOINT_TYPES, JointAxesMask } from './catalog/joints';
 export type {
   AngularMode,
+  JointAxis,
   JointParamRecord,
   JointTypeName,
   JointTypeRecord,
@@ -83,7 +84,15 @@ export type {
   SolverState,
   TouchingPair,
 } from './types/solver';
-export type { JointDescriptor, JointHandle, JointRecord, JointStore } from './types/joint';
+export type {
+  JointAxisControl,
+  JointAxisControls,
+  JointAxisMotor,
+  JointDescriptor,
+  JointHandle,
+  JointRecord,
+  JointStore,
+} from './types/joint';
 export type { NumericInput, NumericOutput } from './types/numeric';
 export type {
   BoxShape,

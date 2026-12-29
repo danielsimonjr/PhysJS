@@ -33,9 +33,13 @@ console.log(s.time, s.displacement.slice(-3));
 - `s.rest` and `s.displacement` hold XYZ triples. The `s.rotation` quaternions have the scalar component first and act on reference directors. `spatialShellRotation(s, i)` gives the principal rotation vector of node `i`. The velocity, reaction, load and mass arrays have six components per node.
 - The solver ramps prescribed targets across all equal increments. Statics also ramps forces, torques and pressures from their last accepted values. Dynamics holds the requested loads constant over equal backward Euler substeps. The Newton controls, stopping criterion and reaction convention match the spatial beam. After a failed solve the accepted load history, motion, time and reactions remain unchanged. Inputs can be edited for a retry.
 
+## Delamination
+
+Use the optional [cohesive interfaces](COHESIVE_SHELLS.md) to transfer loads between independently meshed stacks. The four quadrature points on each paired face carry irreversible damage. They can lose tensile and shear strength and still resist compression. Layers within one element remain perfectly bonded.
+
 ## Reading results
 
-`spatialShellResponse(s, displacement, rotation, r, t)` defaults to the current state and panel centers. Natural coordinates `r, t` range from −1 to 1. The call evaluates the global elastic energy, kinetic energy, internal action vector and elastic tangent at the supplied configuration. Kinetic energy uses the model's current velocities. Each entry of `elements` reports the following material-axis quantities at the requested point.
+`spatialShellResponse(s, displacement, rotation, r, t)` defaults to the current state and panel centers. Natural coordinates `r, t` range from −1 to 1. The call evaluates global stored energy, kinetic energy, cumulative cohesive dissipation, internal actions and the algorithmic tangent at the supplied configuration. Kinetic energy uses the model's current velocities. Each entry of `elements` reports the following material-axis quantities at the requested point.
 
 | Field | Components and units |
 | --- | --- |
@@ -45,7 +49,7 @@ console.log(s.time, s.displacement.slice(-3));
 | `membrane`, `moment`, `shear` | Force in N/m, bending moment in N m/m and transverse force in N/m |
 | `layers` | Top and bottom ply strains and material stresses in Pa, including effective transverse shear |
 
-These stresses are work-conjugate to the material strain measure. The section law is linear elastic. `spatialShellPressure(s)` returns the equivalent nodal forces for the requested pressure in the current pose. The returned elastic `internal` and `tangent` exclude external loads. The equilibrium solver includes pressure and its derivative.
+These stresses are work-conjugate to the material strain measure. The section law is linear elastic. `spatialShellPressure(s)` returns the equivalent nodal forces for the requested pressure in the current pose. The returned `internal` and `tangent` include any cohesive interfaces and exclude external loads. The equilibrium solver includes pressure and its derivative.
 
 ## Formulation
 
@@ -100,6 +104,6 @@ For transient measurements start from rest with 1 or 4 panels, apply a constant 
 
 ## Scope
 
-This formulation uses initially flat convex quadrilaterals and a small-material-strain elastic section law. Refine until local shape changes and relative director rotations are modest. A collapsed or reversed corner or excessive drilling rotation raises a deformation error. The check does not detect global self-intersection. Thickness stretch, delamination, plasticity, automatic contact and remeshing are outside this model.
+This formulation uses initially flat convex quadrilaterals and a small-material-strain elastic section law. Refine until local shape changes and relative director rotations are modest. A collapsed or reversed corner or excessive drilling rotation raises a deformation error. The check does not detect global self-intersection. Thickness stretch, plasticity, automatic contact and remeshing are outside this model.
 
 The dynamics use diagonal masses from the section mass per area and isotropic rotary inertia from its second mass moment. The approximation omits translation–rotation coupling from an off-center density distribution, anisotropic gyroscopic effects and consistent mass. Gravity acts at the midsurface. Damping is mass proportional. The dense solver supports 4 to 256 nodes with prescribed increments and no adaptive or arc-length continuation.

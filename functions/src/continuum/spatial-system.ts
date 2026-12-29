@@ -207,7 +207,16 @@ interface SpatialLaw<Result> {
   evaluate(
     u: Float64Array,
     q: Float64Array
-  ): { elastic: number; internal: Float64Array; tangent: number[][]; elements: Result[] };
+  ): {
+    elastic: number;
+    /** Irreversible work added to the potential for the Newton line search. */
+    dissipated?: number;
+    /** Advance private material history after a converged substep. */
+    accept?(): void;
+    internal: Float64Array;
+    tangent: number[][];
+    elements: Result[];
+  };
   checkBranch?(a: Result[], b: Result[]): void;
   /** Add the negative load derivative to the tangent, return the current load. */
   surface?(u: Float64Array, t: number, tangent?: number[][]): Float64Array;
@@ -274,7 +283,14 @@ export function solveSpatial<Result>(
       : s.localTorque.map((m, i) => m * t + (1 - t) * s.previousTorque[i]!);
     pose = enforce(s, base, locked, t);
     function evaluate(trial: Pose) {
-      const { internal, tangent, elastic, elements } = law.evaluate(trial.u, trial.q);
+      const {
+        internal,
+        tangent,
+        elastic,
+        elements,
+        dissipated = 0,
+        accept,
+      } = law.evaluate(trial.u, trial.q);
       const external = applied.slice();
       const pressure = law.surface?.(trial.u, h ? 1 : t, tangent);
       if (pressure) for (let k = 0; k < n; k++) external[k]! += pressure[k]!;
@@ -292,7 +308,7 @@ export function solveSpatial<Result>(
           tangent[l]![j]! += world[k]!;
         }
       }
-      let potential = elastic;
+      let potential = elastic + dissipated;
       const motion = new Float64Array(n);
       if (h)
         for (let i = 0; i < n; i += 6) {
@@ -317,7 +333,18 @@ export function solveSpatial<Result>(
       }
       const residual = s.free.map((i) => internal[i]!);
       const norm = scalar('residual norm', Math.hypot(...residual), 'nonNegative');
-      return { norm, residual, tangent, internal, motion, potential, external, elements, pressure };
+      return {
+        norm,
+        residual,
+        tangent,
+        internal,
+        motion,
+        potential,
+        external,
+        elements,
+        pressure,
+        accept,
+      };
     }
     let state = evaluate(pose);
     if (previous) law.checkBranch?.(previous, state.elements);
@@ -380,6 +407,7 @@ export function solveSpatial<Result>(
       }
       if (!accepted) throw new NewtonFailure('Spatial line search failed');
     }
+    state.accept?.();
     previous = state.elements;
     if (h) velocity = state.motion.map((x) => x / h);
     report.residual = state.norm;

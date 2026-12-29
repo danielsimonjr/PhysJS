@@ -7,6 +7,7 @@ export class InvalidDeformation extends RangeError {}
 
 interface IncrementLaw<History> {
   initial: History;
+  massPerDof?: boolean;
   previousLoad?: Float64Array;
   prescribed?: Float64Array;
   evaluate(
@@ -15,6 +16,8 @@ interface IncrementLaw<History> {
   ): {
     internal: Float64Array;
     tangent: number[][];
+    /** For conservative laws, a second line search criterion based on total potential. */
+    strainEnergy?: number;
     history: History;
   };
 }
@@ -26,7 +29,7 @@ function count(name: string, value: number): number {
 
 /** A material update always starts at the last converged increment, even across rejected trials. */
 export function solveNonlinear<History>(
-  s: Omit<Structure, 'type' | 'stiffness'>,
+  s: Omit<Structure, 'type' | 'stiffness' | 'elements' | 'rest'>,
   law: IncrementLaw<History>,
   options: SolidSolverOptions,
   dt?: number
@@ -64,7 +67,8 @@ export function solveNonlinear<History>(
   }
   const report = { iterations: 0, backtracks: 0, residual: 0 };
   const reaction = new Float64Array(u.length);
-  const inertia = free.map((i) => (h ? (mass[Math.floor(i / 3)]! * (1 / h + damping)) / h : 0));
+  const massAt = (i: number) => mass[law.massPerDof ? i : Math.floor(i / 3)]!;
+  const inertia = free.map((i) => (h ? (massAt(i) * (1 / h + damping)) / h : 0));
   for (let step = 1; step <= steps; step++) {
     const initial = u;
     const fraction = step / steps;
@@ -80,12 +84,20 @@ export function solveNonlinear<History>(
       const response = law.evaluate(trial, history);
       const residual = free.map((i, k) => {
         const dynamic = h
-          ? inertia[k]! * (trial[i]! - initial[i]!) - (mass[Math.floor(i / 3)]! * velocity[i]!) / h
+          ? inertia[k]! * (trial[i]! - initial[i]!) - (massAt(i) * velocity[i]!) / h
           : 0;
         return response.internal[i]! - applied[i]! + dynamic;
       });
       const norm = scalar('residual norm', Math.hypot(...residual), 'nonNegative');
-      return { response, residual, norm };
+      let potential = response.strainEnergy;
+      if (potential !== undefined) {
+        for (const [k, i] of free.entries()) {
+          const du = trial[i]! - initial[i]!;
+          potential -= applied[i]! * du;
+          if (h) potential += du * (0.5 * inertia[k]! * du - (massAt(i) * velocity[i]!) / h);
+        }
+      }
+      return { response, residual, norm, potential };
     };
     let state = evaluate(u);
     const tolerance = absoluteTolerance + relativeTolerance * state.norm;
@@ -98,14 +110,24 @@ export function solveNonlinear<History>(
         k,
         state.residual.map((r) => -r)
       ) as number[][];
-      // Backtrack on the residual norm, retaining the last admissible configuration.
+      // A conservative bending step can reduce the potential even as second-order
+      // stretching increases the residual in a stiff axial mode.
+      const slope =
+        state.potential === undefined
+          ? 0
+          : state.residual.reduce((sum, r, k) => sum + r * direction[k]![0]!, 0);
       let accepted = false;
       for (let alpha = 1; alpha >= 2 ** -20; alpha *= 0.5) {
         const trial = u.slice();
         for (const [a, i] of free.entries()) trial[i]! += alpha * direction[a]![0]!;
         try {
           const candidate = evaluate(trial);
-          if (candidate.norm <= (1 - 1e-4 * alpha) * state.norm) {
+          const descent =
+            slope < 0 &&
+            state.potential !== undefined &&
+            candidate.potential !== undefined &&
+            candidate.potential - state.potential <= 1e-4 * alpha * slope;
+          if (descent || candidate.norm <= (1 - 1e-4 * alpha) * state.norm) {
             state = candidate;
             u = trial;
             accepted = true;
@@ -124,7 +146,7 @@ export function solveNonlinear<History>(
       for (const i of free) velocity[i] = (u[i]! - initial[i]!) / h;
       for (const i of fixed) {
         const next = (u[i]! - initial[i]!) / h;
-        reaction[i] = mass[Math.floor(i / 3)]! * ((next - velocity[i]!) / h + damping * next);
+        reaction[i] = massAt(i) * ((next - velocity[i]!) / h + damping * next);
         velocity[i] = next;
       }
     }

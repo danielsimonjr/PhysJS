@@ -1,4 +1,4 @@
-# Elastic and plastic solids, three-dimensional beams and flat shells
+# Elastic and plastic solids, beams and flat shells
 
 These models use SI units and the version 1 [continuum file format](CONTINUUM.md). Their clocks advance only during time integration. External loads remain constant until you change the load buffer. The dense systems are intended for small meshes.
 
@@ -75,6 +75,57 @@ Use small strains and rotations. This rate-independent model uses linear isotrop
 | `small_deform2` | 0, 0, 3.5 | 1 | 2, 2, 3 |
 | `small_deform3` | −3.5, 0, 0 | 1 | −3, −2, −2 |
 | `hard1` | −2.5, 0, 0 | 2 | −3, −1, −1 |
+
+## Planar beams with finite rotation
+
+The [rolling cantilever](../../examples/planar-beam.yaml) has length 1 m and bending rigidity EI = 1 N m². A 2π N m tip moment turns its tip through one complete revolution. The exact centerline is a circle. With eight elements the nodes trace a regular octagon with the same total turning angle.
+
+```ts
+import { readFileSync } from 'node:fs';
+import { loadContinuum, planarBeamResponse, solvePlanarBeam } from '@danielsimonjr/physjs';
+
+const s = loadContinuum(readFileSync('examples/planar-beam.yaml', 'utf8'), 'yaml');
+if (s.type !== 'planar-beam') throw Error('Expected a planar beam');
+solvePlanarBeam(s, { steps: 24 });
+console.log(s.displacement.slice(-3)); // about [−1 m, 0 m, 6.283 rad]
+console.log(planarBeamResponse(s).elastic); // about 19.74 J
+s.load.fill(0);
+solvePlanarBeam(s, { steps: 24 }); // straighten
+```
+
+Use `createPlanarBeam` or a version 1 JSON or YAML scenario with type `planar-beam`. Supply each `position` as an x, y pair in metres. Each node has three degrees of freedom, x translation, y translation and counterclockwise rotation about z. Give `load` as two world force components in N and a moment in N m. A true entry in `fixed` imposes the corresponding `prescribed` displacement in metres or radians, defaulting to zero. Shared nodes form rigid connections. Optional `mass` and `inertia` add point mass in kg and rotary inertia in kg m².
+
+Each member joins two node indices. Supply `young` in Pa, `area` in m², `iz` in m⁴ and `density` in kg/m³. The default Euler–Bernoulli member neglects transverse shear. Supply `shearRigidity` S = κGA in N for a Timoshenko shear correction. The current chord defines a rotating local frame. Its rotation φ from the reference orientation is unwrapped to the branch nearest the average nodal rotation. For reference length L and current length l, the stored energy consists of
+
+- axial stretch EA (l − L)² / (2L),
+- bending EI (θ₂ − θ₁)² / (2L),
+- relative rotation 6EI ((θ₁ + θ₂)/2 − φ)² / (L (1 + ψ)), with ψ = 12EI / (SL²) for the shear correction and zero otherwise.
+
+`planarBeamResponse(s, displacement)` returns that energy, its gradient and its full Cartesian Hessian, including geometric stiffness. Omit the trial displacement to evaluate the current model. The element results include chord rotation, length, axial strain, tension, shear, end section moments and curvatures. Positive shear points along the chord's left normal at the first node. Section moments are positive for increasing section angle along the member. The internal nodal moments equal the negative first section moment and positive second section moment.
+
+Change the `load` or `prescribed` buffers between calls. `solvePlanarBeam(s, { steps })` increments from the previous accepted loads and positions. `stepPlanarBeam(s, dt, { steps })` uses backward Euler under constant applied loads with linearly moving supports. Each member assigns half of ρAL and ρIL to each end as translational mass and rotary inertia. Optional `gravity` is an x, y acceleration pair. `damping` is mass proportional in s⁻¹.
+
+Newton backtracking accepts sufficient decrease in the residual norm or in total potential along a descent direction. This permits some temporary axial residual while bending a slender member. The convergence test still requires force and moment equilibrium. It takes the Euclidean norm of the numerical components in N and N m, so use tolerances appropriate to the model's scale. Failure rolls back all increments. Retry with smaller increments or a finer mesh.
+
+Use small local strains and refine the mesh to resolve curvature. Each end's rotation relative to its chord must stay below π/2 in magnitude. A collapsed chord is invalid. This dense model supports 2 to 512 nodes and planar motion. It omits self-contact, plastic bending, torsion, follower loads and continuation through limit points.
+
+### Planar beam verification
+
+The [beam tests](../../functions/tests/planar-beam.test.ts) check rigid rotations beyond one revolution, the energy gradient and tangent by central differences, closed-loop bending, unloading, dynamic inertia and rollback. Both small-deflection targets in [Project Chrono 10's static beam test](https://github.com/projectchrono/chrono/blob/10.0.0/src/tests/unit_tests/fea/utest_FEA_beams_static.cpp) are reproduced across its five loads from −2 to −10 N and meshes of three to seven members. The largest relative error against the published Euler–Bernoulli and shear-corrected formulas is below 6 × 10⁻⁷. These comparisons use the analytical targets in the test source.
+
+For an independent large-rotation check, a clamped 1 m beam with EA = 1000 N and EI = 1 N m carries tip force (Fₓ, Fᵧ) and moment M. With reference arc length r and stretch λ = 1 + (Fₓ cos θ + Fᵧ sin θ) / EA, the extensible elastica satisfies
+
+- dx/dr = λ cos θ and dy/dr = λ sin θ,
+- EI d²θ/dr² = λ (Fₓ sin θ − Fᵧ cos θ),
+- x(0) = y(0) = θ(0) = 0 and EI dθ/dr at r = 1 equals M.
+
+The reference values below were computed separately with SciPy 1.17 `solve_bvp`, tolerance 10⁻¹¹, starting from 10 uniform points with θ = r and other fields zero. The tests store the resulting coordinates and angles. PhysJS uses 16 members and eight increments between consecutive loads.
+
+| Fₓ, Fᵧ, M (N, N, N m) | Reference tip x, y, θ (m, m, rad) | PhysJS tip x, y, θ (m, m, rad) |
+| --- | --- | --- |
+| 0, 3, 0 | 0.746307, 0.605014, 0.987074 | 0.746379, 0.605215, 0.987364 |
+| 0, 3, 1 | 0.549107, 0.724739, 1.555645 | 0.549173, 0.725072, 1.556279 |
+| −1, 2, −0.5 | 0.867568, 0.459292, 0.603180 | 0.867693, 0.459311, 0.603169 |
 
 ## Three-dimensional frames
 

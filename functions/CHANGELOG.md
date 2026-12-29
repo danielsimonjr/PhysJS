@@ -1,5 +1,18 @@
 # @danielsimonjr/physjs
 
+## 0.9.0
+
+### Minor Changes
+
+- 286f01b: Solve independent contact and joint islands on workers with transactional stepping, report phase timings and reuse unchanged contact geometry. Add soil sinkage and shear, tracked vehicle suspension and traction, and optional Fiala and simplified Pacejka tire forces with independent wheel spin. Load wheeled and tracked controllers in JSON or YAML scenarios. Reduce pivot drift with coupled anchor rows and compare pendulums and load-bearing contacts against five reference engines.
+- 8cd0f5d: Add a dynamic AABB tree, rounded boxes, rectangles, polygons and cylinders, compression and cone friction laws, coupled articulation contacts, and complete scenario checkpoints. Support transient layered shells and sparse truss and tetrahedral systems. Compare sliding impacts against five engines and static finite elements against Chrono.
+
+### Patch Changes
+
+- Updated dependencies [286f01b]
+- Updated dependencies [8cd0f5d]
+  - @danielsimonjr/physjs-core@0.8.0
+
 ## 0.8.0
 
 ### Minor Changes

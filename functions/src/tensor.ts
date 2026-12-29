@@ -1,4 +1,8 @@
-import type { BodyHandle, World } from '@danielsimonjr/physjs-core';
+import { bodyPose, directionToWorld, directionToLocal } from './collision/pose';
+import { add, cross, scale, sub } from './collision/vector';
+import { requireSlot } from './world/handles';
+import { readWorldVector } from './world/planar';
+import type { BodyHandle, World, NumericInput } from '@danielsimonjr/physjs-core';
 import { getLinearVelocity, getMass } from './world/bodies';
 
 /** SI bindings for UPT evaluateNumerical and the physical target including its prefactor. */
@@ -60,6 +64,87 @@ export function uptMechanics(world: World, body: BodyHandle): UptObservation[] {
     throw new RangeError('mechanics observation overflow');
   }
   return rows;
+}
+
+export interface UptRotationObservation {
+  readonly id:
+    'CE-rotational-kinetic-energy' | 'CE-angular-momentum' | 'CE-torque' | 'CE-moment-of-inertia';
+  /** Principal axis for spin energy, world axis for the other rows. Planar rotation uses Z (2). */
+  readonly axis: number;
+  readonly inputs: UptObservation['inputs'];
+  readonly prefactor: number;
+  readonly target: number;
+}
+
+/** Current spin and orbital observables about a fixed world origin, in SI units.
+ * The torque rows include only the moment of accumulated force at the mass centre.
+ * Total torque also includes the torque accumulator. Gravity and solver impulses are excluded.
+ */
+export function uptRotation(world: World, body: BodyHandle, origin?: NumericInput) {
+  const { mass, velocity } = sample(world, body);
+  const pose = bodyPose(world, body);
+  const r =
+    origin === undefined
+      ? [...pose.position]
+      : sub(pose.position, readWorldVector(world, 'origin', origin));
+  const { fields } = world.bodies;
+  const i = 3 * requireSlot(world.bodies, body);
+  const triple = (field: Float64Array) => Array.from(field.subarray(i, i + 3));
+  const moments = triple(fields.inertia);
+  const omega = directionToLocal(pose, triple(fields.angularVelocity));
+  const force = triple(fields.force);
+  const momentum = scale(world.dims === 2 ? [...velocity, 0] : velocity, mass);
+  const orbital = cross(r, momentum),
+    forceMoment = cross(r, force);
+  const rows: UptRotationObservation[] = [];
+  const localSpin = [0, 0, 0];
+  let rotationalEnergy = 0;
+  for (const axis of world.dims === 2 ? [2] : [0, 1, 2]) {
+    const inertia = moments[axis]!,
+      speed = omega[axis]!;
+    if (!(inertia > 0 && Number.isFinite(inertia)))
+      throw new RangeError('expected finite principal inertia');
+    localSpin[axis] = inertia * speed;
+    const energy = localSpin[axis]! * (speed / 2);
+    rotationalEnergy += energy;
+    const j = (axis + 1) % 3,
+      k = (axis + 2) % 3;
+    const radius = Math.hypot(r[j]!, r[k]!);
+    // Signed projection on the unit tangent to the circle about this world axis.
+    const tangent = (v: number[]) =>
+      radius === 0 ? 0 : (r[j]! / radius) * v[k]! - (r[k]! / radius) * v[j]!;
+    function bind(
+      id: UptRotationObservation['id'],
+      target: number,
+      tensors: Record<string, number>,
+      prefactor = 1
+    ) {
+      if (!Number.isFinite(target) || !Object.values(tensors).every(Number.isFinite))
+        throw new RangeError('rotational observation overflow');
+      rows.push({
+        id,
+        axis,
+        inputs: { dimension: world.dims, tensors: new Map(Object.entries(tensors)) },
+        prefactor,
+        target,
+      });
+    }
+    bind(
+      'CE-rotational-kinetic-energy',
+      energy,
+      { 'moment-of-inertia': inertia, 'angular-velocity': speed, '2': 2 },
+      0.5
+    );
+    bind('CE-moment-of-inertia', mass * radius * radius, { mass, radius, '2': 2 });
+    bind('CE-angular-momentum', orbital[axis]!, { radius, p: tangent(momentum) });
+    bind('CE-torque', forceMoment[axis]!, { radius, force: tangent(force) });
+  }
+  const spin = directionToWorld(pose, localSpin);
+  const angularMomentum = add(orbital, spin);
+  const torque = add(forceMoment, triple(fields.torque));
+  if (![...angularMomentum, ...torque, rotationalEnergy].every(Number.isFinite))
+    throw new RangeError('rotational observation overflow');
+  return { rows, spin, orbital, angularMomentum, rotationalEnergy, torque };
 }
 
 // Decode binary64 directly so even subnormal samples retain their exact real value.

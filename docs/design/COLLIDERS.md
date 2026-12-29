@@ -41,7 +41,7 @@ When attaching directly, the mass-weighted offsets must sum to zero and the comb
 
 ## Surface geometry
 
-Two-sided, zero-thickness `segment2d` and `triangle` shapes support contacts and raycasts. They have no mass. Use the following helpers to produce an array for `addColliders` or for a JSON or YAML asset's `colliders` field.
+Zero-thickness `segment2d` and `triangle` shapes support contacts and raycasts on both sides by default. They have no mass. Use the following helpers to produce an array for `addColliders` or for a JSON or YAML asset's `colliders` field.
 
 - `chain2d(vertices, { closed: true })` builds a closed planar outline. For an open chain omit `closed`. Each vertex has two components. Supply the first point only once for closed outlines.
 - `triangleMesh(vertices, indices)` builds a face per flat triple of zero-based indices. Each vertex has three components. Degenerate faces are rejected.
@@ -60,7 +60,15 @@ const faces = heightfield([[0, 0, 1], [0, 0, 1]], {
 addColliders(world, ground, faces);
 ```
 
-Each face or segment has a separate handle and runs through the normal sweep-and-prune broadphase. Adjacent pieces can return multiple hits at seams. There is no shared-edge manifold welding, mesh BVH or backface culling. Ray tests ignore rays parallel to the surface. Use small enough timesteps for thin geometry.
+Each face or segment has a separate handle and runs through the normal sweep-and-prune broadphase. Adjacent pieces can return multiple hits at seams. Ray tests ignore rays parallel to the surface. Use small enough timesteps for thin geometry.
+
+### One-sided chains
+
+Pass `oneSided: true` to `chain2d` for contacts on the **right** of each directed edge. For example, `chain2d([[4, 0], [0, 0], [-4, 0]], { oneSided: true })` supports a character above the floor. Reversing the vertices reverses the active side. A counterclockwise closed loop faces outward. The same orientation applies to overlap, ray and shape casts and continuous collision detection. Point queries on a segment, nearest-point projection and broadphase bounds remain geometric.
+
+The helper includes neighboring vertices on each segment. These ghost vertices suppress false radial normals at internal seams. At a convex corner, each edge accepts the nearer half of the outward normal directions. A concave corner can support two distinct face contacts. Open chain endpoints have no neighbor on the exposed end. Each segment keeps its initial adjacency if another segment is removed or disabled. Rebuild the affected chain when changing its topology.
+
+For individual `segment2d` collider descriptors, set `oneSided: true` and optionally supply `ghostBefore` and `ghostAfter` in the segment's local frame. Ghost vertices must be distinct from the corresponding endpoint and the path must never reverse by exactly π. Geometry, including these fields, can be stored in scenarios.
 
 ## Convex solids
 
@@ -69,3 +77,14 @@ A `convexPolyhedron` takes at least four noncoplanar local vertices. MathTS comp
 A `cylinder` or `cone` takes `radius` and `halfHeight`. Both extend along local +Y. For half-height h the cylinder extends from −h to +h. The cone's base is at −h/2 and the tip is at 3h/2. This puts its mass centroid at the origin. The engine uses analytic support and ray functions, with a sampled rim for finite cap contact patches. MathTS integrates the inertia of each unit solid on first use. Subsequent shapes scale the cached second moments. Use `frustumHull(bottomRadius, topRadius, height, sides)` for a polygonal frustum.
 
 The [query index](QUERY_INDEX.md) accelerates repeated casts and overlap checks against a fixed scene capture, including terrain.
+
+
+## Planar contacts
+
+The 2D distance test merges ordered convex edges in the plane. Its nearest boundary point gives separation or minimum translation depth, including deep containment. Disks and capsules add their radii to point and line cores. The solver clips incident edges to produce at most two contact points. The planar motion and contact results retain the world storage convention of a zero Z component.
+
+## Material mixing and surface velocity
+
+For each of `friction`, `restitution`, `rollingFriction` and `spinningFriction`, an optional `combine` entry selects how two coefficients mix. With no explicit rule the catalog uses geometric mean for friction and maximum for the other coefficients. A single explicit rule overrides the default. When both colliders supply different rules, the later rule in `COMBINE_RULES` wins. The order is geometric mean, average, minimum, multiplication and maximum. For example, `combine: { friction: 'min', restitution: 'multiply' }` selects the lower friction and the product of the two restitution coefficients. A `preSolve` override wins for that step.
+
+Use `setMaterialRules(world, handle, rules)` to replace the entire rule object. An empty object restores the defaults. Use `surfaceVelocity` at creation or `setSurfaceVelocity(world, handle, [2, 0])` at runtime for a conveyor moving at 2 m/s in the collider's local X direction. Only the velocity difference tangent to the contact affects the friction rows, and the Coulomb bound still applies. Geometry remains in place. A zero vector stops the belt.

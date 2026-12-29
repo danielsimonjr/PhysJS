@@ -19,6 +19,7 @@ export {
   EVENT_TYPES,
   INTEGRATOR_CATALOG,
   JOINT_TYPES,
+  COMBINE_RULES,
   MATERIAL_FIELDS,
   PACKAGE_NAME as CORE_PACKAGE_NAME,
   SHAPES,
@@ -46,6 +47,8 @@ export type {
   RectangleShape,
   PolygonShape,
   ShapeType,
+  CombineRule,
+  MaterialRules,
   MaterialFieldName,
   ColliderDescriptor,
   ColliderHandle,
@@ -112,6 +115,18 @@ export {
   removeCollider,
 } from './world/colliders';
 export {
+  setMoverDrive,
+  setPogoSpring,
+  getPogoState,
+  setSphericalDrive,
+  setSphericalLimits,
+  getSphericalAngles,
+  setWheelSuspension,
+  setWheelSteeringLimits,
+  getWheelState,
+  setJointSpring,
+  setMotorDrive,
+  getJointCoordinate,
   setJointMotor,
   setJointLimits,
   getJointReaction,
@@ -146,7 +161,12 @@ export {
   setGravityScale,
   type AxisLocks,
 } from './world/mobility';
-export { setColliderMaterial, setDensity } from './world/colliders';
+export {
+  setColliderMaterial,
+  setSurfaceVelocity,
+  setMaterialRules,
+  setDensity,
+} from './world/colliders';
 export * from './collision/terrain';
 export * from './diagnostics';
 export * from './vehicle';
@@ -154,3 +174,11 @@ export { setJointServo, setWheelSteering } from './joints/joints';
 export * from './instruments';
 export * from './urdf';
 export * from './collision/query-index';
+export * from './multibody';
+export type {
+  SphericalDrive,
+  SphericalLimits,
+  SteeringDrive,
+  JointSpring,
+  MotorDrive,
+} from './joints/settings';

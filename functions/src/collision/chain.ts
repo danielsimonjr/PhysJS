@@ -1,0 +1,89 @@
+/** One-sided planar segments. All normals here point away from the segment. */
+import {
+  COLLISION_DEFAULTS,
+  type ColliderDescriptor,
+  type ColliderRecord,
+  type NumericInput,
+} from '@danielsimonjr/physjs-core';
+import { readValue } from '../world/validate';
+import type { Proximity } from './narrowphase';
+import type { Proxy } from './proxy';
+import { cross, dot, length, neg, sub, type Vec } from './vector';
+
+const { tolerance } = COLLISION_DEFAULTS;
+const crossZ = (a: Vec, b: Vec) => cross(a, b)[2]!;
+const lift = (a: NumericInput) => [a[0]!, a[1]!, 0];
+
+function turn(incoming: Vec, outgoing: Vec) {
+  if (!length(incoming) || !length(outgoing))
+    throw new RangeError('ghost vertices must be distinct from their associated endpoint');
+  const angle = Math.atan2(crossZ(incoming, outgoing), dot(incoming, outgoing));
+  if (Math.abs(angle) === Math.PI) throw new RangeError('a one-sided chain cannot double back');
+  return angle;
+}
+
+/** Store the two signed corner angles. They remain valid under any rigid motion. */
+export function chainSettings(d: ColliderDescriptor) {
+  if (d.oneSided === undefined && d.ghostBefore === undefined && d.ghostAfter === undefined)
+    return {};
+  if (d.shape.type !== 'segment2d') throw new TypeError('chain settings require a segment2d');
+  if (d.oneSided !== undefined && typeof d.oneSided !== 'boolean')
+    throw new TypeError('oneSided must be boolean');
+  if (!d.oneSided) {
+    if (d.ghostBefore !== undefined || d.ghostAfter !== undefined)
+      throw new TypeError('ghost vertices require a one-sided segment');
+    return { oneSided: false };
+  }
+  const start = lift(d.shape.vertices[0]),
+    end = lift(d.shape.vertices[1]);
+  const edge = sub(end, start);
+  const ghost = (key: 'ghostBefore' | 'ghostAfter') =>
+    lift(readValue(key, d[key], { components: 2, rule: 'finite' }));
+  return {
+    oneSided: true,
+    ...(d.ghostBefore !== undefined && {
+      previousTurn: turn(sub(start, ghost('ghostBefore')), edge),
+    }),
+    ...(d.ghostAfter !== undefined && { nextTurn: turn(edge, sub(ghost('ghostAfter'), end)) }),
+  };
+}
+
+/** The two-sided ray kernel returns the local face opposing the incoming ray. */
+export function acceptChainRay(c: ColliderRecord, normal: Vec): boolean {
+  if (!c.oneSided || c.shape.type !== 'segment2d') return true;
+  const [a, b] = c.shape.vertices;
+  return crossZ(normal, sub(lift(b), lift(a))) > 0;
+}
+
+/**
+ * A right-facing convex corner has a fan of possible outward normals. Split
+ * that fan at its bisector so adjacent segments cannot both claim a radial
+ * contact. A flat or concave junction has no exposed radial directions.
+ */
+export function acceptChainContact(
+  c: ColliderRecord,
+  proxy: Proxy,
+  near: Proximity,
+  isA: boolean
+): boolean {
+  if (!c.oneSided) return true;
+  const [a, b] = proxy.ends!;
+  const edge = sub(b, a);
+  const size = length(edge);
+  const normal = isA ? near.normal : neg(near.normal);
+  const front = crossZ(normal, edge);
+  if (front < -tolerance * size) return false;
+  const witness = isA ? near.pointA : near.pointB;
+  const location = dot(sub(witness, a), edge) / size;
+  const angle = Math.atan2(dot(normal, edge), front);
+  if (location <= tolerance && c.previousTurn !== undefined) {
+    if (c.previousTurn <= 0) return Math.abs(angle) <= tolerance;
+    return angle >= -0.5 * c.previousTurn - tolerance && angle <= tolerance;
+  }
+  if (location >= size - tolerance && c.nextTurn !== undefined) {
+    if (c.nextTurn < 0) return Math.abs(angle) <= tolerance;
+    // The outgoing edge owns the bisector and exact shared collinear face.
+    return angle >= -tolerance && angle < 0.5 * c.nextTurn - tolerance;
+  }
+  return true;
+}

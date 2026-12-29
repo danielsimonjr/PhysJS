@@ -13,6 +13,7 @@ import { copyShape, requireWorldShape } from '../world/colliders';
 import { readWorldRotation, readWorldVector } from '../world/planar';
 import { aabbOverlap, colliderAabb, poseAabb } from './broadphase';
 import { makePose } from './pose';
+import { castMotion } from './rigid-sweep';
 import { kernelOf } from './shape-kernels';
 import { validateShape } from './shapes';
 import { unit } from './vector';
@@ -240,17 +241,8 @@ export function createQueryIndex(world: World): QueryIndex {
       return queries.overlap(around(box), shape, position, rotation, filter);
     },
     shapeCast(shape, origin, displacement, options = {}) {
-      const v = readWorldVector(data.scene, 'displacement', displacement);
-      const start = bounds(
-        data.scene,
-        shape,
-        origin,
-        options.rotation,
-        (options.skin ?? 0) + COLLISION_DEFAULTS.tolerance
-      );
-      const min = start.min.map((x, k) => x + Math.min(0, v[k]!)) as Triple;
-      const max = start.max.map((x, k) => x + Math.max(0, v[k]!)) as Triple;
-      return queries.shapeCast(around({ min, max }), shape, origin, displacement, options);
+      const { box } = castMotion(data.scene, shape, origin, displacement, options);
+      return queries.shapeCast(around(box), shape, origin, displacement, options);
     },
   };
   return Object.freeze(index);

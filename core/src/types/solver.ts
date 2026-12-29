@@ -8,6 +8,11 @@ import type { ColliderHandle } from './collider';
 export interface CachedImpulse {
   /** Contact position, world frame, metres. */
   readonly position: readonly [number, number, number];
+  /** Contact positions in both body frames. Legacy cache entries only have a world position. */
+  readonly localA?: readonly number[];
+  readonly localB?: readonly number[];
+  /** Previous world contact normal, used to transport tangential impulses. */
+  readonly direction?: readonly number[];
   /** Accumulated normal impulse, N s. */
   readonly normal: number;
   /** Accumulated impulses along the two tangents, N s. */

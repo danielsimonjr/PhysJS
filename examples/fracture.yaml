@@ -1,0 +1,15 @@
+version: 1
+type: peridynamics
+options:
+  horizon: 1.1
+  density: 1
+  bulkModulus: 1
+  criticalStretch: 0.05
+  nodes:
+    - position: [0, 0, 0]
+      volume: 1
+      fixed: [true, true, true]
+    - position: [1, 0, 0]
+      volume: 1
+      fixed: [false, true, true]
+      load: [1, 0, 0]

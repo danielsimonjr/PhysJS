@@ -1,0 +1,183 @@
+import {
+  quaternionExp,
+  quaternionMultiply,
+  quaternionRotate,
+} from '@danielsimonjr/mathts-functions';
+import type { CastOptions } from './queries';
+import { copyShape, requireWorldShape } from '../world/colliders';
+import { readWorldVector, readWorldValue, readWorldRotation } from '../world/planar';
+import { validateShape } from './shapes';
+import {
+  COLLISION_DEFAULTS,
+  BODY_FIELDS,
+  type ShapeDescriptor,
+  type Aabb,
+  type World,
+  type NumericInput,
+} from '@danielsimonjr/physjs-core';
+import { poseAabb } from './broadphase';
+import { makePose, type Pose } from './pose';
+import { shapeProxy, type Proxy } from './proxy';
+import { kernelOf } from './shape-kernels';
+import { proximity } from './narrowphase';
+import { add, cross, dot, length, neg, scale, sub, type Vec } from './vector';
+
+/** The pivot translates by move while the shape rotates about it by spin (world radians). */
+export function rigidMotion(
+  shape: ShapeDescriptor,
+  pose: Pose,
+  move: number[],
+  spin = [0, 0, 0],
+  pivot: Vec = pose.position
+) {
+  const offset = sub(pose.position, pivot);
+  const half = kernelOf(shape).halfExtents(shape);
+  // A point core's radius is invariant, even when its centre orbits the pivot.
+  const radius =
+    length(offset) + (shape.type === 'circle' || shape.type === 'sphere' ? 0 : length(half));
+  const angle = radius ? length(spin) : 0;
+  if (!Number.isFinite(angle * radius)) throw new RangeError('angular sweep overflow');
+  return { shape, pose, move, spin, pivot, offset, half, radius, angle };
+}
+type Motion = ReturnType<typeof rigidMotion>;
+
+/** No core point moves farther under rotation than its arc length or the diameter. */
+export function motionBounds(m: Motion, margin = 0): Aabb {
+  const box = poseAabb(m.pose, m.half, margin + m.radius * Math.min(m.angle, 2));
+  return {
+    min: box.min.map((x, i) => x + Math.min(0, m.move[i]!)) as [number, number, number],
+    max: box.max.map((x, i) => x + Math.max(0, m.move[i]!)) as [number, number, number],
+  };
+}
+
+/** Shared validation and swept bounds for direct and indexed scene queries. */
+export function castMotion(
+  world: World,
+  shape: ShapeDescriptor,
+  origin: NumericInput,
+  displacement: NumericInput,
+  options: CastOptions
+) {
+  validateShape(shape);
+  requireWorldShape(world, shape);
+  const local = copyShape(shape);
+  const p = readWorldVector(world, 'origin', origin);
+  const v = readWorldVector(world, 'displacement', displacement);
+  const q =
+    options.rotation === undefined
+      ? [...BODY_FIELDS.rotation.initial]
+      : readWorldRotation(world, 'rotation', options.rotation);
+  const pose = makePose(p, q);
+  const skin = options.skin ?? 0;
+  if (!Number.isFinite(skin) || skin < 0)
+    throw new RangeError('skin must be finite and nonnegative');
+  const { tolerance } = COLLISION_DEFAULTS;
+  const spin =
+    options.angularDisplacement === undefined
+      ? undefined
+      : readWorldValue(
+          world,
+          'angularDisplacement',
+          options.angularDisplacement,
+          BODY_FIELDS.angularVelocity,
+          'axial'
+        );
+  const pivot = options.pivot === undefined ? p : readWorldVector(world, 'pivot', options.pivot);
+  const motion = rigidMotion(local, pose, v, spin, pivot);
+  const box = motionBounds(motion, skin + tolerance);
+  return { motion, box, skin };
+}
+
+function sample(m: Motion, t: number) {
+  const center = add(m.pivot, scale(m.move, t));
+  if (!t || !m.angle)
+    return { center, proxy: shapeProxy(m.shape, { ...m.pose, position: add(center, m.offset) }) };
+  const turn = quaternionExp([0, ...scale(m.spin, t / 2)]);
+  const pose = makePose(
+    add(center, quaternionRotate(turn, m.offset)),
+    quaternionMultiply(turn, [...m.pose.rotation])
+  );
+  return { center, proxy: shapeProxy(m.shape, pose) };
+}
+
+/**
+ * Bound the advance of a rotating support plane, including changes of the
+ * support vertex. Taylor-expand R(t)^T n. The omitted term in the support
+ * function is bounded by |n × ω| |ω| r t² / 2 for every point of the core.
+ */
+function angularBound(m: Motion, proxy: Proxy, center: Vec, n: number[]) {
+  if (!m.angle) return () => 0;
+  const rate = cross(n, m.spin);
+  const curvature = length(rate) * m.angle * m.radius;
+  const height = (d: Vec) => dot(sub(proxy.support(d), center), d);
+  const initial = height(n);
+  return (dt: number) => height(add(n, scale(rate, dt))) - initial + 0.5 * curvature * dt * dt;
+}
+
+/**
+ * When a sphere orbits close to a concentric target, a fixed separating
+ * plane loses clearance every time the line of centres turns. Instead,
+ * bound the change of squared distance |c + t v + R(t)u|². The |R(t)u|²
+ * term is constant. Only the two cross terms need a curvature allowance.
+ */
+function orbitBound(
+  a: Motion,
+  b: Motion,
+  A: ReturnType<typeof sample>,
+  B: ReturnType<typeof sample>,
+  v: Vec
+) {
+  if (A.proxy.core !== 'point' || B.proxy.core !== 'point' || (a.angle && b.angle)) return;
+  const { angle, spin } = a.angle ? a : b;
+  const r = sub(A.proxy.center, B.proxy.center);
+  const offset = a.angle ? sub(A.proxy.center, A.center) : sub(B.center, B.proxy.center);
+  const u = sub(offset, scale(spin, dot(offset, spin) / (angle * angle)));
+  const c = sub(r, u);
+  const velocity = length(v);
+  const derivative = 2 * (dot(r, v) + dot(c, cross(spin, u)));
+  const curvature = angle * length(u) * (angle * length(c) + 2 * velocity);
+  return { distance: length(r), advance: (dt: number) => dt * (dt * curvature - derivative) };
+}
+
+/** Conservative advancement for two convex bodies with independent finite rotations. */
+export function rigidSweep(a: Motion, b: Motion, skin = 0, limit = 1, slide = false) {
+  const v = sub(a.move, b.move);
+  const { maxIterations, tolerance } = COLLISION_DEFAULTS;
+  let fraction = 0;
+  for (let i = 0; i < 4 * maxIterations; i++) {
+    const A = sample(a, fraction),
+      B = sample(b, fraction);
+    const near = proximity(A.proxy, B.proxy);
+    const n = near.normal;
+    const gap = near.separation - skin;
+    const speed = dot(v, n);
+    let departing = false;
+    if (gap <= tolerance) {
+      const wa = cross(a.spin, sub(near.pointA, A.center));
+      const wb = cross(b.spin, sub(near.pointB, B.center));
+      const closing = speed + dot(n, sub(wa, wb));
+      departing = slide && !fraction && closing <= tolerance;
+      if (!departing) return { fraction, near, proxyA: A.proxy, proxyB: B.proxy, closing };
+    }
+    const boundA = angularBound(a, A.proxy, A.center, n);
+    const boundB = angularBound(b, B.proxy, B.center, neg(n));
+    const orbital = orbitBound(a, b, A, B, v);
+    const advance = orbital?.advance ?? ((dt: number) => speed * dt + boundA(dt) + boundB(dt));
+    const factor = orbital ? orbital.distance + A.proxy.radius + B.proxy.radius + skin : 1;
+    const target = Math.max(0, gap) * factor;
+    // This bound is convex and zero at dt=0, so its sublevel set is an interval.
+    let hi = limit - fraction;
+    if (advance(hi) < target - tolerance * factor) return undefined;
+    let lo = 0;
+    for (let k = 0; k < maxIterations; k++) {
+      const mid = (lo + hi) / 2;
+      if (advance(mid) < target) lo = mid;
+      else hi = mid;
+      if (hi - lo <= 0.001 * lo) break;
+    }
+    if (departing && lo === 0) return undefined;
+    if (lo === 0 || fraction + lo <= fraction) break;
+    fraction += lo;
+  }
+  throw new RangeError('rotating sweep failed to converge');
+}

@@ -1,0 +1,43 @@
+{
+  "gravity": [0, -9.81, 0],
+  "links": [
+    {
+      "id": "turntable",
+      "type": "hinge",
+      "axis": [0, 1, 0],
+      "mass": 4,
+      "inertia": [0.25, 0.4, 0.25],
+      "drive": { "target": 1, "stiffness": 25, "damping": 7, "maxEffort": 12 }
+    },
+    {
+      "id": "boom",
+      "parent": "turntable",
+      "type": "revolute",
+      "origin": [0, 0.5, 0],
+      "center": [0.5, 0, 0],
+      "mass": 2,
+      "inertia": [0.01, 0.17, 0.17],
+      "limits": [-0.5, 1.4],
+      "drive": { "target": 0.75, "stiffness": 170, "damping": 32, "maxEffort": 75 }
+    },
+    {
+      "id": "extension",
+      "parent": "boom",
+      "type": "prismatic",
+      "axis": [1, 0, 0],
+      "origin": [0.5, 0, 0],
+      "mass": 0.8,
+      "inertia": [0.01, 0.04, 0.04],
+      "limits": [0, 0.6],
+      "drive": { "target": 0.3, "stiffness": 100, "damping": 15, "maxEffort": 30 }
+    },
+    {
+      "id": "tool",
+      "parent": "extension",
+      "type": "fixed",
+      "center": [0.1, 0, 0],
+      "mass": 0.4,
+      "inertia": [0.002, 0.002, 0.002]
+    }
+  ]
+}

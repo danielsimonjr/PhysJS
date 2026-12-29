@@ -5,9 +5,18 @@ import { validateShape } from './shapes';
 
 export type SurfaceOptions = Omit<
   ColliderDescriptor,
-  'shape' | 'offset' | 'rotation' | 'density' | 'contributesMass'
+  | 'shape'
+  | 'offset'
+  | 'rotation'
+  | 'density'
+  | 'contributesMass'
+  | 'ghostBefore'
+  | 'ghostAfter'
+  | 'oneSided'
 >;
 export interface ChainOptions extends SurfaceOptions {
+  /** Keep the right side of each directed edge and suppress internal seam contacts. */
+  readonly oneSided?: boolean;
   /** Add a segment from the final vertex back to the first. */
   readonly closed?: boolean;
 }
@@ -47,12 +56,22 @@ export function chain2d(
   vertices: readonly NumericInput[],
   options: ChainOptions = {}
 ): ColliderDescriptor[] {
-  const { closed = false, ...surface } = options;
+  const { closed = false, oneSided = false, ...surface } = options;
+  if (typeof oneSided !== 'boolean') throw new TypeError('oneSided must be boolean');
   if (typeof closed !== 'boolean') throw new TypeError('closed must be boolean');
   const p = points(vertices, 2, closed ? 3 : 2);
-  return Array.from({ length: closed ? p.length : p.length - 1 }, (_, i) =>
-    face([p[i]!, p[(i + 1) % p.length]!], surface)
-  );
+  const at = (i: number) => p[(i + p.length) % p.length]!;
+  return Array.from({ length: closed ? p.length : p.length - 1 }, (_, i) => {
+    const segment = face([at(i), at(i + 1)], surface);
+    if (!oneSided) return segment;
+    const local = (index: number) => at(index).map((x, k) => x - segment.offset![k]!);
+    return {
+      ...segment,
+      oneSided,
+      ...((closed || i > 0) && { ghostBefore: local(i - 1) }),
+      ...((closed || i + 2 < p.length) && { ghostAfter: local(i + 2) }),
+    };
+  });
 }
 
 /** An indexed triangle soup. Indices are flat zero-based triples. */

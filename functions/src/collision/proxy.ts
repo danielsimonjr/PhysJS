@@ -26,6 +26,8 @@ export interface Proxy {
   support(d: Vec): number[];
   /** The core feature facing world direction `d`, world frame. */
   feature(d: Vec): number[][];
+  /** Counter-clockwise convex core in a planar world, in world coordinates. */
+  readonly planar?: number[][] | undefined;
   /** Ends of an analytic core, world frame. */
   readonly ends?: readonly [number[], number[]] | undefined;
 }
@@ -36,11 +38,38 @@ const ANALYTIC = new Map<string, boolean>(COLLISION_CORES.map((row) => [row.name
 /** Whether a core kind is handled by the analytic narrowphase. */
 export const isAnalytic = (core: CollisionCoreName): boolean => ANALYTIC.get(core)!;
 
+/** World-space vertices of the planar core, excluding any sweep radius. */
+function planarVertices(
+  shape: ShapeDescriptor,
+  pose: Pose,
+  ends: [number[], number[]] | undefined
+) {
+  if (shape.type === 'circle') return [[...pose.position]];
+  if (shape.type === 'capsule2d' || shape.type === 'segment2d') return ends;
+  if (shape.type === 'rectangle') {
+    const x = shape.halfExtents[0]!,
+      y = shape.halfExtents[1]!;
+    return [
+      [-x, -y, 0],
+      [x, -y, 0],
+      [x, y, 0],
+      [-x, y, 0],
+    ].map((p) => pointToWorld(pose, p));
+  }
+  if (shape.type === 'polygon')
+    return shape.vertices.map((p) => pointToWorld(pose, [p[0]!, p[1]!, 0]));
+  return undefined;
+}
+
 /** The proxy of `shape` placed at `pose`. */
 export function shapeProxy(shape: ShapeDescriptor, pose: Pose): Proxy {
   const kernel = kernelOf(shape);
   const core = CORE_OF.get(shape.type)!;
   const ends = isAnalytic(core) ? kernel.ends?.(shape) : undefined;
+  const worldEnds: [number[], number[]] | undefined = ends && [
+    pointToWorld(pose, ends[0]),
+    pointToWorld(pose, ends[1]),
+  ];
   return {
     core,
     radius: kernel.radius(shape),
@@ -48,7 +77,8 @@ export function shapeProxy(shape: ShapeDescriptor, pose: Pose): Proxy {
     support: (d) => pointToWorld(pose, kernel.support(shape, directionToLocal(pose, d))),
     feature: (d) =>
       kernel.feature(shape, directionToLocal(pose, d)).map((p) => pointToWorld(pose, p)),
-    ends: ends && [pointToWorld(pose, ends[0]), pointToWorld(pose, ends[1])],
+    ends: worldEnds,
+    planar: planarVertices(shape, pose, worldEnds),
   };
 }
 
@@ -62,5 +92,6 @@ export function pointProxy(point: Vec): Proxy {
     support: () => [...p],
     feature: () => [[...p]],
     ends: [[...p], [...p]],
+    planar: [p],
   };
 }

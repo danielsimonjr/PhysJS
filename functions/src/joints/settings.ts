@@ -1,0 +1,310 @@
+/** Catalog validation shared by joint construction and live control updates. */
+import { quaternionNormalize } from '@danielsimonjr/mathts-functions';
+import type {
+  JointDescriptor,
+  JointTypeRecord,
+  NumericInput,
+  World,
+} from '@danielsimonjr/physjs-core';
+import { unit } from '../collision/vector';
+import { readWorldVector } from '../world/planar';
+import { readValue, rejectUnknownKeys, requireRecord } from '../world/validate';
+
+/** Reads parameter `name` of `row`, or `undefined` when it is optional and omitted. */
+export function param(
+  row: JointTypeRecord,
+  descriptor: Partial<JointDescriptor>,
+  name: string
+): number[] | undefined {
+  const schema = row.params[name];
+  if (schema === undefined) return undefined;
+  const value = (descriptor as unknown as Record<string, unknown>)[name];
+  if (value === undefined && schema.optional === true) return undefined;
+  return readValue(`${row.name}.${name}`, value, schema);
+}
+
+export function stops(row: JointTypeRecord, values: NumericInput | undefined) {
+  if (values === undefined) return {};
+  const [lower, upper] = readValue('limits', values, row.params.limits!) as [number, number];
+  if (row.linear === 'distance' && lower < 0)
+    throw new RangeError('distance limits cannot be negative');
+  if (lower > upper) throw new RangeError('lower joint limit must not exceed upper limit');
+  if (row.drive === 'angular' && (lower <= -Math.PI || upper >= Math.PI)) {
+    throw new RangeError('angular limits must be strictly between -pi and pi');
+  }
+  return { limits: [lower, upper] as const };
+}
+
+export function motor(
+  row: JointTypeRecord,
+  speed: number | undefined,
+  maxEffort: number | undefined
+) {
+  if (speed === undefined && maxEffort === undefined) return {};
+  const name = row.drive === 'linear' ? 'maxMotorForce' : 'maxMotorTorque';
+  readValue('motorSpeed', speed, row.params.motorSpeed!);
+  readValue(name, maxEffort, row.params[name]!);
+  return { motor: { speed: speed!, maxEffort: maxEffort! } };
+}
+
+export function servo(
+  row: JointTypeRecord,
+  target: number,
+  stiffness: number,
+  damping: number,
+  maxEffort: number
+) {
+  if (!row.params.motorTarget) throw new RangeError('joint has no position drive');
+  readValue('motorTarget', target, row.params.motorTarget);
+  readValue('motorStiffness', stiffness, row.params.motorStiffness!);
+  readValue('motorDamping', damping, row.params.motorDamping!);
+  readValue('maxEffort', maxEffort, { components: 1, scalar: true, rule: 'nonNegative' });
+  if (row.drive === 'angular' && Math.abs(target) >= Math.PI)
+    throw new RangeError('angular target must lie between -pi and pi');
+  return { servo: { target, stiffness, damping, maxEffort } };
+}
+
+export function vectorDrive(world: World, row: JointTypeRecord, d: MotorDrive) {
+  const command = (angular: boolean) => {
+    const value = angular ? d.angularVelocity : d.linearVelocity;
+    const label = angular ? 'angularVelocity' : 'linearVelocity';
+    const cap = param(row, d, angular ? 'maxMotorTorque' : 'maxMotorForce')?.[0];
+    if (value === undefined && cap === undefined) return;
+    if (value === undefined || cap === undefined)
+      throw new TypeError(label + ' and its effort cap are both required');
+    const velocity =
+      angular && world.dims === 2
+        ? [0, 0, readValue(label, value, { components: 1, rule: 'finite' })[0]!]
+        : readWorldVector(world, label, value);
+    return { velocity, cap };
+  };
+  const linearDrive = command(false),
+    angularDrive = command(true);
+
+  return { ...(linearDrive ? { linearDrive } : {}), ...(angularDrive ? { angularDrive } : {}) };
+}
+
+export function drives(world: World, row: JointTypeRecord, d: JointDescriptor) {
+  if (row.linear === 'motor') {
+    const v = vectorDrive(world, row, d);
+    if (
+      !v.linearDrive &&
+      !v.angularDrive &&
+      d.linearHertz === undefined &&
+      d.angularHertz === undefined
+    )
+      throw new TypeError('motor requires a velocity command or frame spring');
+    return v;
+  }
+  if (!row.drive) return {};
+  const cap = row.drive === 'linear' ? d.maxMotorForce : d.maxMotorTorque;
+  if (
+    d.motorTarget !== undefined ||
+    d.motorStiffness !== undefined ||
+    d.motorDamping !== undefined
+  ) {
+    if (d.motorSpeed !== undefined) throw new TypeError('choose one motor mode');
+    return servo(
+      row,
+      d.motorTarget!,
+      d.motorStiffness!,
+      d.motorDamping === undefined ? 0 : d.motorDamping,
+      cap!
+    );
+  }
+  return motor(row, d.motorSpeed, cap);
+}
+
+export function angularLimits(
+  row: JointTypeRecord,
+  name: 'steeringLimits' | 'twistLimits',
+  input?: NumericInput
+) {
+  if (input === undefined) return;
+  const pair = readValue(name, input, row.params[name]!) as [number, number];
+  const max = name === 'twistLimits' ? 0.99 * Math.PI : Math.PI;
+  if (pair[0] > pair[1] || pair[0] < -max || pair[1] > max)
+    throw new RangeError(name + ' must be ordered within [' + -max + ', ' + max + ']');
+  return pair;
+}
+
+export type SphericalDrive = Pick<
+  JointDescriptor,
+  'hertz' | 'dampingRatio' | 'targetRotation' | 'motorVelocity' | 'maxMotorTorque'
+>;
+export type SphericalLimits = Pick<JointDescriptor, 'coneAngle' | 'twistLimits'>;
+export type SteeringDrive = Pick<
+  JointDescriptor,
+  'steeringHertz' | 'steeringDampingRatio' | 'maxSteeringTorque'
+>;
+
+export function frequency(
+  row: JointTypeRecord,
+  d: Partial<JointDescriptor>,
+  mode: 'spring' | 'steering' | 'suspension' | 'linear' | 'angular'
+) {
+  const hertz = param(row, d, mode === 'spring' ? 'hertz' : mode + 'Hertz')?.[0];
+  const ratio = param(row, d, mode === 'spring' ? 'dampingRatio' : mode + 'DampingRatio')?.[0];
+  if (hertz === undefined) {
+    if (ratio !== undefined) throw new TypeError(mode + ' damping ratio requires a frequency');
+    return;
+  }
+  return { hertz, dampingRatio: ratio ?? 0 };
+}
+
+export function sphericalDrive(row: JointTypeRecord, d: SphericalDrive) {
+  const velocity = param(row, d, 'motorVelocity');
+  const cap = param(row, d, 'maxMotorTorque')?.[0];
+  if ((velocity === undefined) !== (cap === undefined))
+    throw new TypeError('motorVelocity and maxMotorTorque are both required');
+  const spec = frequency(row, d, 'spring');
+  const target = param(row, d, 'targetRotation');
+  if (target && !spec) throw new TypeError('targetRotation requires hertz');
+  if (target && Math.hypot(...target) === 0) throw new RangeError('targetRotation cannot be zero');
+  return {
+    ...(velocity ? { angularDrive: { velocity, cap: cap! } } : {}),
+    ...(spec
+      ? { rotationSpring: { ...spec, target: quaternionNormalize(target ?? [1, 0, 0, 0]) } }
+      : {}),
+  };
+}
+
+export function sphericalLimits(row: JointTypeRecord, d: SphericalLimits) {
+  const coneAngle = param(row, d, 'coneAngle')?.[0];
+  if (coneAngle !== undefined && coneAngle > Math.PI)
+    throw new RangeError('coneAngle must be in [0, pi]');
+  const twistLimits = angularLimits(row, 'twistLimits', d.twistLimits);
+  return {
+    ...(coneAngle !== undefined ? { coneAngle } : {}),
+    ...(twistLimits ? { twistLimits } : {}),
+  };
+}
+
+export function steeringDrive(row: JointTypeRecord, d: SteeringDrive) {
+  const steeringSpring = frequency(row, d, 'steering');
+  const maxSteeringTorque = param(row, d, 'maxSteeringTorque')?.[0];
+  return {
+    ...(steeringSpring ? { steeringSpring } : {}),
+    ...(maxSteeringTorque !== undefined ? { maxSteeringTorque } : {}),
+  };
+}
+
+export function moverDrive(
+  row: JointTypeRecord,
+  d: Pick<JointDescriptor, 'linearVelocity' | 'maxVelocityForce'>
+) {
+  return { velocity: param(row, d, 'linearVelocity')!, cap: param(row, d, 'maxVelocityForce')! };
+}
+
+const springKeys = [
+  'hertz',
+  'dampingRatio',
+  'targetTranslation',
+  'targetAngle',
+  'restLength',
+  'lowerSpringForce',
+  'upperSpringForce',
+  'linearHertz',
+  'linearDampingRatio',
+  'angularHertz',
+  'angularDampingRatio',
+  'maxSpringForce',
+  'maxSpringTorque',
+] as const;
+
+export type JointSpring = Pick<JointDescriptor, (typeof springKeys)[number]>;
+export type MotorDrive = Pick<
+  JointDescriptor,
+  'linearVelocity' | 'angularVelocity' | 'maxMotorForce' | 'maxMotorTorque'
+>;
+
+/** Axial, alignment and frame springs are independent of velocity motors. */
+export function springSettings(row: JointTypeRecord, d: JointSpring) {
+  if (row.params.linearHertz) {
+    const frame = (mode: 'linear' | 'angular') => {
+      const spring = frequency(row, d, mode);
+      const limit = mode === 'linear' ? 'maxSpringForce' : 'maxSpringTorque';
+      const cap = param(row, d, limit)?.[0];
+      if (row.linear === 'motor' && (spring === undefined) !== (cap === undefined))
+        throw new TypeError(mode + 'Hertz and ' + limit + ' are both required');
+      return spring && { ...spring, ...(cap === undefined ? {} : { cap }) };
+    };
+    const linearSpring = frame('linear');
+    const angularSpring = frame('angular');
+    return {
+      ...(linearSpring ? { linearSpring } : {}),
+      ...(angularSpring ? { angularSpring } : {}),
+    };
+  }
+  const spec = frequency(row, d, 'spring');
+  const target = param(row, d, row.drive === 'angular' ? 'targetAngle' : 'targetTranslation')?.[0];
+  const lower = param(row, d, 'lowerSpringForce')?.[0];
+  const upper = param(row, d, 'upperSpringForce')?.[0];
+  if (!spec) {
+    if (target !== undefined || lower !== undefined || upper !== undefined)
+      throw new TypeError('spring targets and force bounds require hertz');
+    return {};
+  }
+  if (row.drive === 'angular' && target !== undefined && Math.abs(target) >= Math.PI)
+    throw new RangeError('targetAngle must lie between -pi and pi');
+  if (lower !== undefined && lower > 0)
+    throw new RangeError('lowerSpringForce must be nonpositive');
+  return {
+    axisSpring: {
+      ...spec,
+      target: target ?? 0,
+      ...(lower !== undefined ? { lower } : {}),
+      ...(upper !== undefined ? { upper } : {}),
+    },
+  };
+}
+
+export function checkedSpringSettings(row: JointTypeRecord, input: JointSpring) {
+  if (
+    !row.params.linearHertz &&
+    (!row.params.hertz || row.linear === 'pogo' || row.angular === 'spherical')
+  )
+    throw new RangeError('setJointSpring does not apply to ' + row.name);
+  requireRecord('spring settings', input);
+  rejectUnknownKeys('spring settings', input, new Set(springKeys.filter((key) => row.params[key])));
+  const restLength = param(row, input, 'restLength')?.[0];
+  return {
+    ...springSettings(row, input),
+    ...(restLength !== undefined ? { restLength } : {}),
+  };
+}
+
+export function specialControls(row: JointTypeRecord, world: World, d: JointDescriptor) {
+  if (row.linear === 'mover') return { mover: moverDrive(row, d) };
+  if (row.linear === 'pogo') {
+    const normal = unit([...param(row, d, 'normal')!, 0]);
+    if (!normal) throw new RangeError('pogo.normal must be nonzero');
+    return {
+      pogo: {
+        normal,
+        ...frequency(row, d, 'spring')!,
+        maxTensionForce: param(row, d, 'maxTensionForce')?.[0] ?? 0,
+        maxCompressionForce: param(row, d, 'maxCompressionForce')![0]!,
+        impulse: param(row, d, 'impulse')?.[0] ?? 0,
+        velocity: param(row, d, 'velocity')?.[0] ?? 0,
+      },
+    };
+  }
+  if (row.angular === 'spherical') {
+    if (world.dims === 2 && Object.keys(row.params).some((key) => Object.hasOwn(d, key)))
+      throw new TypeError('spherical controls require a 3D world');
+    return { ...sphericalLimits(row, d), ...sphericalDrive(row, d) };
+  }
+  if (row.params.hertz || row.params.linearHertz) {
+    if (d.hertz !== undefined && (d.stiffness !== undefined || d.damping !== undefined))
+      throw new TypeError('choose either hertz or stiffness and damping');
+    return springSettings(row, d);
+  }
+  if (row.drive === 'wheel') {
+    const suspension = frequency(row, d, 'suspension');
+    if (suspension && (d.stiffness !== undefined || d.damping !== undefined))
+      throw new TypeError('choose either suspensionHertz or stiffness and damping');
+    if (suspension) return { suspension };
+  }
+  return {};
+}

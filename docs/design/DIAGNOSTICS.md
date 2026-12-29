@@ -75,7 +75,7 @@ Supported streams use little-endian single-precision positions, metres, and the 
 
 - Supported operations include gravity, motion locks, hit thresholds and recycling changes, active body creation and destruction, transforms, velocities, damping, gravity scale, forces, torques, impulses, sleep, shape creation and removal, positive density changes on mass-bearing shapes, friction, restitution, stationary surface materials, hit subscriptions and filter changes. Each frame can request 1–1024 substeps.
 - Native solver internals, state hashes, per-body sleeping thresholds, safety factors, native overlap subscriptions, custom data and display metadata do not drive PhysJS. The returned `hashes` contain the recorded values for comparison with native tools. Use PhysJS checksums for PhysJS replay.
-- Default all-bit masks map to all 32 PhysJS bits. Other masks must fit 32 bits. Unsupported filters, deferred mass updates, native bullet bodies, unsupported opcodes such as wheel joint creation and malformed payloads cause a diagnostic with the opcode and byte offset. Commands are evaluated with PhysJS contact, mass and integration rules. Dynamic bodies must keep their origin at the mass centroid and axes aligned to principal inertia. General deferred mass edits, moving materials and snapshot restoration remain open.
+- Default all-bit masks map to all 32 PhysJS bits. Other masks must fit 32 bits. Unsupported filters, deferred mass updates, native bullet bodies, unsupported opcodes such as live joint event threshold edits and malformed payloads cause a diagnostic with the opcode and byte offset. Commands are evaluated with PhysJS contact, mass and integration rules. Dynamic bodies must keep their origin at the mass centroid and axes aligned to principal inertia. General deferred mass edits, moving materials and snapshot restoration remain open.
 
 Native rolling coefficients map to dimensionless [rolling resistance](COLLIDERS.md#rolling-resistance-and-angular-impulse). The [2D](../../functions/tests/fixtures/rolling.b2rec) and [3D](../../functions/tests/fixtures/rolling.b3rec) captures use a moving ball of radius 0.25 m on a static ball of radius 0.75 m. Their coefficients are 0.1 and 0.05. After four 10 ms frames, both steppers match the measured angular velocity components within 3 × 10⁻⁷ rad/s in 2D and 4 × 10⁻⁵ rad/s in 3D.
 
@@ -110,8 +110,56 @@ The following closest rays start at y = 3 m and travel down 10 m after frame one
 | Box2D and Box3D moving box | 30, 0 | 2 | 2 |
 
 
+### Joint recordings
+
+The decoder handles all nine joint creation commands in each of these two recording versions. It also reads type-specific setters, changes to either local frame, collision between the attached bodies, explicit wake requests and removal. The returned `joints` map resolves stored IDs for surviving joints. A body removal drops its attached joints from the map. Begin recording before creating the joints. Initial native joint snapshots remain opaque.
+
+| Native joints | PhysJS representation and settings |
+| --- | --- |
+| Prismatic and revolute | `prismatic`, planar `revolute` or spatial `hinge`. Independent spring, limit and motor switches, frequency, damping, target, bounds, speed and force or torque cap. |
+| Wheel | Suspension frequency and damping, travel stops, spin speed and torque. Box3D also records steering switches, spring, target, torque and stops. |
+| Motor and weld | Vector drives and compliant frame springs with caps on `motor`. Independent linear and angular spring frequencies and damping on `fixed`. |
+| Distance and filter | Rigid or compliant length, force range, stops and drive on `distance`. Collision filtering on `filter`. |
+| Box2D mover and pogo | Centre velocity and component caps on `mover`. Spring, rest length, contact normal, force caps and persistent spring state on `pogo`. |
+| Box3D spherical and parallel | Swing cone, twist stops, orientation spring and velocity motor on `spherical`. Alignment spring and torque cap on `parallel`. |
+
+Frame orientations matter even if both anchor points coincide. The reference body rotation is the local rotation of frame A times the inverse local rotation of frame B. A rail or suspension follows frame A's X direction. A spatial hinge turns around its Z direction. The two wheel frames define independent Z axle directions. PhysJS converts a spherical target from the joint frame into body A coordinates. A settings edit preserves the reference and handle. Disabling a control retains its recorded values, including subsequent changes, for the next enable command.
+
+Use `seekFrame` to inspect the control state at earlier steps. The example below reads the third and sixth samples from the [spatial capture](../../functions/tests/fixtures/slider-hinge.b3rec).
+
+```ts
+import { readFileSync } from 'node:fs';
+import { createWorld, getJointCoordinate, replayBoxCommands, seekFrame } from '@danielsimonjr/physjs';
+
+const bytes = readFileSync('functions/tests/fixtures/slider-hinge.b3rec');
+const initial = createWorld({ dims: 3, gravity: [0, 0, 0] });
+const { world, history, joints } = replayBoxCommands(bytes, initial);
+const [slider, hinge] = joints.values();
+for (const frame of [3, 6]) {
+  seekFrame(world, history, frame);
+  console.log(getJointCoordinate(world, slider!), getJointCoordinate(world, hinge!));
+}
+```
+
+The [playback tests](../../functions/tests/box-joints.test.ts) run both PhysJS steppers against 15-frame [Box2D](../../functions/tests/fixtures/slider-hinge.b2rec) and [Box3D](../../functions/tests/fixtures/slider-hinge.b3rec) recordings. The [native sample rows](../../functions/tests/fixtures/slider-hinge.json) contain slider travel (m), slider speed (m/s), hinge angle (rad) and hinge body angular speed (rad/s) after each step. The angular speed is the planar scalar or the X component in 3D. The native programs use a fixed parent, balls of radius 0.5 m and density 1 at X = 0 and 3 m, zero gravity and two substeps per 1/60 s frame. The rails point up and the hinge starts with a nominal 0.15 rad offset. In 3D a quarter-turn about Y turns the hinge axis toward X.
+
+The initial commands are 0.75 m/s capped at 50 N and 1.5 rad/s capped at 30 N m. Both reach their upper stops on frame 3. Frame 5 disables both motors and limits and edits their settings. Frame 6 restores the switches and reverses motion at −0.6 m/s and −1.2 rad/s. Frames 9–12 engage 2 Hz springs with damping ratio 0.7 and targets of −0.06 m and −0.1 rad. Frame 13 brakes both motors. Frames 14 and 15 change and restore the rail anchor, hinge frame and collision flag.
+
+| Maximum absolute difference from native samples | Box2D | Box3D |
+| --- | ---: | ---: |
+| Rail travel, all frames | 1.538 mm | 1.680 mm |
+| Hinge angle, all frames | 0.005381 rad | 0.007484 rad |
+| Rail speed on frame 3 | 0.669484 m/s | 0.450000 m/s |
+| Angular speed on frame 3 | 0.713842 rad/s | 0.646266 rad/s |
+| Rail speed outside frame 3 | <0.019 m/s | <0.017 m/s |
+| Angular speed outside frame 3 | <0.050 rad/s | <0.033 rad/s |
+
+On frame 3 both native solvers report near-zero final speeds after relaxation. PhysJS reaches 0.035 m and 0.22 rad using the remaining travel divided by the substep duration, then stops on the next frame. The native solutions move slightly beyond those stops on frame 4. Expect differences from spring integration and finite solver iterations. The [planar](../../functions/tests/fixtures/link-controls.b2rec) and [spatial](../../functions/tests/fixtures/link-controls.b3rec) five-frame captures exercise the remaining families apart from distance. Both measured vector motors reached 1 m/s and 2 rad/s. Spatial wheel Z speed differed by under 0.0005 rad/s. On the frame with the spherical motor disabled the native Z speed was 1.654996 rad/s and PhysJS gave 1.711587 rad/s.
+
+Joint creation ignores native constraint tuning, event thresholds, drawing scale and user data. Live edits to common constraint tuning and force or torque event thresholds are unsupported and raise a diagnostic. Full PhysJS settings, including the solver's own stabilization and motor budgets, apply during replay. Changes and removals use PhysJS wake behavior. These captures check command and control behavior for the documented configurations. They do not establish identical trajectories for other mechanisms.
+
 ### Distance joint recordings
 
-The decoder handles creating and removing distance joints, changing their length, and enabling and retuning springs, travel limits and motors. It converts the two recorded local anchors to world anchors at creation. The native spring switch selects variable-length behavior. While disabled, the motor and limit settings are retained for later activation. The result's `joints` map contains live joint handles by stored ID. Start recording before the joint is created. Constraint tuning, event thresholds and native wake flags use PhysJS defaults. Other joint types and native joint snapshot data are unsupported.
+The decoder handles creating and removing distance joints, changing their length, and enabling and retuning springs, travel limits and motors. It converts the two recorded local anchors to world anchors at creation. The native spring switch selects variable-length behavior. While disabled, the motor and limit settings are retained for later activation.
 
 The [planar](../../functions/tests/fixtures/tether.b2rec) and [spatial](../../functions/tests/fixtures/tether.b3rec) captures fix the first anchor at x = 1 m and start a radius 0.5 m ball at x = 3 m. Gravity is zero. The first frame holds a rigid length of 2 m. In frame two, the recorded limits (3, 1) are reordered to [1, 3] m by both native engines and PhysJS. A zero-hertz spring with bounds of −40 and 30 N permits changing the length with a −0.5 m/s drive capped at 100 N. Frame three switches the rest length to 1.975 m and reverses the drive to 0.25 m/s. Frame four removes the joint. Using 50 ms frames and two substeps, both native engines measured x positions of 3, 2.974999905, 2.987499952, 3 and 3.012500048 m. [Both PhysJS steppers](../../functions/tests/box-recording.test.ts) matched to 0.1 μm. This experiment checks switching and velocity control without spring oscillation.

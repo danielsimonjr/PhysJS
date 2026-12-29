@@ -404,7 +404,6 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
   const world = structuredClone(initial);
   const bodies = new Map(options.bodies);
   const joints = new BoxJoints(world);
-  const createDistance = world.dims === 2 ? 0x98 : 0x91;
   const chains = new Map(options.chains);
   if (new Set(chains.values()).size !== chains.size)
     throw new RangeError('duplicate chain binding');
@@ -438,7 +437,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
       if (op === 0xf2) {
         r.vec();
         r.vec();
-      } else if (op <= 0x10 || op === createDistance || op === 0x80 || op === 0xf1) {
+      } else if (op <= 0x10 || joints.creates(op) || op === 0x80 || op === 0xf1) {
         const id = r.int();
         worldId ??= id;
         if (worldId !== id) throw new RangeError('multiple native worlds');
@@ -457,13 +456,13 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
         } else if (op === 0x06) setGravity(world, r.vec());
         else if (op === 0x09) setContactRecycleDistance(world, r.number());
         else if (op === 0x10) newBody(world, r, bodies);
-        else if (op === createDistance) joints.create(r, bodies);
+        else if (joints.creates(op)) joints.create(op, r, bodies);
         else if (op === 0x80) {
           frame(world, r.number(), r.int(), options.advance ?? step);
           recordFrame(world, history);
         } else if (op === 0xf1) hashes.push(r.id());
         else throw new RangeError('unsupported world command');
-      } else if (op >= 0x90 && op < 0xe0) joints.command(op, r);
+      } else if (op >= 0x90 && op <= 0xe7) joints.command(op, r);
       else if (op === (world.dims === 2 ? 0x45 : 0x46) || (op >= 0x50 && op < 0x70)) {
         const id = r.id(),
           handles = shapeParts.get(id);

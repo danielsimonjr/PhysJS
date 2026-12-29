@@ -1,14 +1,22 @@
-/** Recorded joint settings persist even when the associated control is disabled. */
-import type { BodyHandle, JointHandle, World } from '@danielsimonjr/physjs-core';
-import { bodyPose, pointToWorld } from './collision/pose';
+/** Replay the joint command sections of Box2D 3.13 and Box3D 2.2 recordings.
+ * Native settings persist independently of their enable flags. Only active
+ * controls enter the solver. Rebuilding a record preserves the handle. */
 import {
-  addJoint,
-  getJoint,
-  removeJoint,
-  setJointLimits,
-  setJointMotor,
-  setJointSpring,
-} from './joints/joints';
+  quaternionConjugate,
+  quaternionFromAxisAngle,
+  quaternionMultiply,
+  quaternionNormalize,
+  quaternionRotate,
+} from '@danielsimonjr/mathts-functions';
+import type {
+  BodyHandle,
+  JointDescriptor,
+  JointHandle,
+  JointRecord,
+  World,
+} from '@danielsimonjr/physjs-core';
+import { bodyPose, pointToWorld } from './collision/pose';
+import { buildJointRecord, getJoint, removeJoint, replaceJoint } from './joints/joints';
 
 interface Reader {
   id(): bigint;
@@ -16,162 +24,521 @@ interface Reader {
   flag(): boolean;
   number(): number;
   vec(): number[];
+  angular(): number[];
   rotation(): number[];
 }
 
-interface Distance {
-  handle: JointHandle;
-  restLength: number;
-  spring: boolean;
-  lowerSpringForce: number;
-  upperSpringForce: number;
-  hertz: number;
-  dampingRatio: number;
-  limit: boolean;
-  min: number;
-  max: number;
-  motor: boolean;
-  maxMotorForce: number;
-  motorSpeed: number;
+type Settings = Omit<JointDescriptor, 'bodyA' | 'bodyB' | 'anchorA'>;
+type Edit = (r: Reader) => void;
+interface Controls {
+  settings: (frameA: number[]) => Settings;
+  edits: Edit[];
+}
+
+type Kind =
+  | 'filter'
+  | 'distance'
+  | 'prismatic'
+  | 'revolute'
+  | 'weld'
+  | 'motor'
+  | 'mover'
+  | 'pogo'
+  | 'wheel'
+  | 'parallel'
+  | 'spherical';
+type Catalog = ReadonlyMap<number, readonly [Kind, number]>;
+
+// Creation opcode -> native type and first type-specific setter. The
+// setters for a given type are contiguous in both operation manifests.
+const planarOps: Catalog = new Map([
+  [0x98, ['distance', 0x99]],
+  [0xa3, ['filter', 0]],
+  [0xa4, ['motor', 0xa5]],
+  [0xaf, ['mover', 0xb0]],
+  [0xb2, ['pogo', 0xb3]],
+  [0xb6, ['prismatic', 0xb7]],
+  [0xc0, ['revolute', 0xc1]],
+  [0xca, ['weld', 0xcb]],
+  [0xcf, ['wheel', 0xd0]],
+]);
+const spatialOps: Catalog = new Map([
+  [0x90, ['parallel', 0xa1]],
+  [0x91, ['distance', 0xa4]],
+  [0x92, ['filter', 0]],
+  [0x93, ['motor', 0xae]],
+  [0x94, ['prismatic', 0xb8]],
+  [0x95, ['revolute', 0xc1]],
+  [0x96, ['spherical', 0xca]],
+  [0x97, ['weld', 0xd5]],
+  [0x98, ['wheel', 0xd9]],
+]);
+
+function ordered(a: number, b: number) {
+  return [Math.min(a, b), Math.max(a, b)];
+}
+function angleLimits(r: Reader) {
+  const bound = 0.99 * Math.PI;
+  return ordered(r.number(), r.number()).map((x) => Math.max(-bound, Math.min(x, bound)));
+}
+function targetAngle(value: number) {
+  // A recorded f32 pi lies just outside the open PhysJS target interval.
+  const bound = Math.PI - Number.EPSILON * Math.PI;
+  return Math.max(-bound, Math.min(value, bound));
 }
 function editedLength(value: number) {
   return Math.max(0.005, Math.min(value, 100000));
 }
 
-function configure(world: World, d: Distance) {
-  // Both native solvers use the rigid row while the spring is disabled,
-  // including when dormant limit or motor settings are present.
-  const flexible = d.spring && (!d.limit || d.min < d.max);
-  const { hertz, dampingRatio, lowerSpringForce, upperSpringForce } = d;
-  setJointSpring(world, d.handle, {
-    restLength: d.restLength,
-    ...(flexible && { hertz, dampingRatio, lowerSpringForce, upperSpringForce }),
+function distance(input: Reader, planar: boolean): Controls {
+  const range = (r: Reader) => {
+    const lo = r.number(),
+      hi = r.number();
+    return planar ? ordered(lo, hi) : [lo, hi];
+  };
+  let restLength = Math.max(0.005, input.number()),
+    spring = input.flag(),
+    forces = range(input),
+    hertz = input.number(),
+    dampingRatio = input.number(),
+    limit = input.flag();
+  const min = input.number(),
+    max = input.number();
+  let limits = [Math.max(0.005, min), Math.max(min, max)],
+    motor = input.flag(),
+    maxMotorForce = input.number(),
+    motorSpeed = input.number();
+  return {
+    settings() {
+      // In both engines disabling the spring selects a rigid distance,
+      // even when the dormant motor and limit switches are on.
+      const flexible = spring && (!limit || limits[0]! < limits[1]!);
+      return {
+        type: 'distance',
+        restLength,
+        ...(flexible && {
+          hertz,
+          dampingRatio,
+          lowerSpringForce: forces[0]!,
+          upperSpringForce: forces[1]!,
+        }),
+        ...(flexible && limit && { limits }),
+        ...(flexible && motor && maxMotorForce > 0 && { motorSpeed, maxMotorForce }),
+      };
+    },
+    edits: [
+      (r) => (restLength = editedLength(r.number())),
+      (r) => (spring = r.flag()),
+      (r) => (forces = range(r)),
+      (r) => (hertz = r.number()),
+      (r) => (dampingRatio = r.number()),
+      (r) => (limit = r.flag()),
+      (r) => (limits = ordered(editedLength(r.number()), editedLength(r.number()))),
+      (r) => (motor = r.flag()),
+      (r) => (motorSpeed = r.number()),
+      (r) => (maxMotorForce = r.number()),
+    ],
+  };
+}
+
+/** Revolute puts the target before the spring flag, prismatic after
+ * the damping ratio. Wheel omits it and adds steering in 3D. */
+function axial(input: Reader, kind: 'prismatic' | 'revolute' | 'wheel', planar: boolean): Controls {
+  const wheel = kind === 'wheel',
+    hinge = kind === 'revolute';
+  let target = hinge ? targetAngle(input.number()) : 0;
+  let spring = input.flag(),
+    hertz = input.number(),
+    dampingRatio = input.number();
+  if (kind === 'prismatic') target = input.number();
+  const bounds = (r: Reader) => (hinge ? angleLimits(r) : ordered(r.number(), r.number()));
+  let limit = input.flag(),
+    limits = bounds(input),
+    motor = input.flag(),
+    effort = input.number(),
+    motorSpeed = input.number();
+  const edits: Edit[] = [
+    (r) => (spring = r.flag()),
+    (r) => (hertz = r.number()),
+    (r) => (dampingRatio = r.number()),
+  ];
+  if (!wheel)
+    edits.push((r) => {
+      const value = r.number();
+      // Box2D unwinds a retuned spring angle before evaluating its error.
+      const wrapped =
+        hinge && planar && Math.abs(value) > Math.fround(Math.PI)
+          ? Math.atan2(Math.sin(value), Math.cos(value))
+          : value;
+      target = hinge ? targetAngle(wrapped) : wrapped;
+    });
+  edits.push(
+    (r) => (limit = r.flag()),
+    (r) => (limits = bounds(r)),
+    (r) => (motor = r.flag()),
+    (r) => (motorSpeed = r.number()),
+    (r) => (effort = r.number())
+  );
+  const steer = wheel && !planar ? steering(input, edits) : undefined;
+  return {
+    edits,
+    settings() {
+      const common = {
+        ...(limit && { limits }),
+        ...(motor && {
+          motorSpeed,
+          ...(kind === 'prismatic' ? { maxMotorForce: effort } : { maxMotorTorque: effort }),
+        }),
+      };
+      const axis = planar ? [1, 0] : [1, 0, 0];
+      if (wheel)
+        return {
+          type: 'wheel',
+          axis,
+          restLength: 0,
+          ...common,
+          ...(spring && { suspensionHertz: hertz, suspensionDampingRatio: dampingRatio }),
+          ...steer?.(),
+        };
+      const controls = {
+        ...common,
+        ...(spring && {
+          hertz,
+          dampingRatio,
+          ...(hinge ? { targetAngle: target } : { targetTranslation: target }),
+        }),
+      };
+      if (!hinge) return { type: 'prismatic', axis, ...controls };
+      return planar
+        ? { type: 'revolute', ...controls }
+        : { type: 'hinge', axis: [0, 0, 1], ...controls };
+    },
+  };
+}
+
+function steering(input: Reader, edits: Edit[]) {
+  let enabled = input.flag(),
+    steeringHertz = input.number(),
+    steeringDampingRatio = input.number(),
+    steeringAngle = input.number(),
+    maxSteeringTorque = input.number(),
+    limit = input.flag(),
+    steeringLimits = [input.number(), input.number()];
+  edits.push(
+    (r) => (enabled = r.flag()),
+    (r) => (steeringHertz = r.number()),
+    (r) => (steeringDampingRatio = r.number()),
+    (r) => (maxSteeringTorque = r.number()),
+    (r) => (limit = r.flag()),
+    (r) => (steeringLimits = [r.number(), r.number()]),
+    (r) => (steeringAngle = r.number())
+  );
+  return () => ({
+    axle: [0, 0, 1],
+    ...(enabled && {
+      steeringHertz,
+      steeringDampingRatio,
+      steeringAngle,
+      maxSteeringTorque,
+      ...(limit && { steeringLimits }),
+    }),
   });
-  setJointLimits(world, d.handle, flexible && d.limit ? [d.min, d.max] : undefined);
-  if (flexible && d.motor && d.maxMotorForce > 0)
-    setJointMotor(world, d.handle, d.motorSpeed, d.maxMotorForce);
-  else setJointMotor(world, d.handle);
+}
+
+function vectorMotor(input: Reader): Controls {
+  const d = {
+    linearVelocity: input.vec(),
+    maxMotorForce: input.number(),
+    angularVelocity: input.angular(),
+    maxMotorTorque: input.number(),
+    linearHertz: input.number(),
+    linearDampingRatio: input.number(),
+    maxSpringForce: input.number(),
+    angularHertz: input.number(),
+    angularDampingRatio: input.number(),
+    maxSpringTorque: input.number(),
+  };
+  return {
+    settings: () => ({ type: 'motor', ...d }),
+    edits: [
+      (r) => (d.linearVelocity = r.vec()),
+      (r) => (d.angularVelocity = r.angular()),
+      (r) => (d.maxMotorForce = r.number()),
+      (r) => (d.maxMotorTorque = r.number()),
+      (r) => (d.linearHertz = r.number()),
+      (r) => (d.linearDampingRatio = r.number()),
+      (r) => (d.angularHertz = r.number()),
+      (r) => (d.angularDampingRatio = r.number()),
+      (r) => (d.maxSpringForce = Math.max(0, r.number())),
+      (r) => (d.maxSpringTorque = Math.max(0, r.number())),
+    ],
+  };
+}
+
+function rotation(r: Reader) {
+  const q = r.rotation();
+  if (q.length === 1) return quaternionFromAxisAngle([0, 0, 1], q[0]!);
+  if (!Math.hypot(...q)) throw new RangeError('invalid joint rotation');
+  return quaternionNormalize(q);
+}
+
+function spherical(input: Reader): Controls {
+  let spring = input.flag(),
+    hertz = input.number(),
+    dampingRatio = input.number(),
+    target = rotation(input),
+    cone = input.flag(),
+    coneAngle = Math.max(0, Math.min(Math.PI / 2, input.number())),
+    twist = input.flag(),
+    twistLimits = angleLimits(input),
+    motor = input.flag(),
+    maxMotorTorque = input.number(),
+    motorVelocity = input.vec();
+  return {
+    settings(q) {
+      // Native spring offsets are expressed in joint frame A. PhysJS
+      // stores offsets in body A and applies them before the reference.
+      const targetRotation = quaternionMultiply(
+        quaternionMultiply(q, target),
+        quaternionConjugate(q)
+      );
+      return {
+        type: 'spherical',
+        axis: [0, 0, 1],
+        ...(spring && { hertz, dampingRatio, targetRotation }),
+        ...(cone && { coneAngle }),
+        ...(twist && { twistLimits }),
+        ...(motor && { motorVelocity, maxMotorTorque }),
+      };
+    },
+    edits: [
+      (r) => (cone = r.flag()),
+      (r) => (coneAngle = r.number()),
+      (r) => (twist = r.flag()),
+      (r) => (twistLimits = angleLimits(r)),
+      (r) => (spring = r.flag()),
+      (r) => (hertz = r.number()),
+      (r) => (dampingRatio = r.number()),
+      (r) => (target = rotation(r)),
+      (r) => (motor = r.flag()),
+      (r) => (motorVelocity = r.vec()),
+      (r) => (maxMotorTorque = r.number()),
+    ],
+  };
+}
+
+function controls(kind: Kind, input: Reader, planar: boolean): Controls {
+  switch (kind) {
+    case 'distance':
+      return distance(input, planar);
+    case 'prismatic':
+    case 'revolute':
+    case 'wheel':
+      return axial(input, kind, planar);
+    case 'motor':
+      return vectorMotor(input);
+    case 'spherical':
+      return spherical(input);
+    case 'filter':
+      return { settings: () => ({ type: 'filter' }), edits: [] };
+    case 'weld': {
+      let linearHertz = input.number(),
+        angularHertz = input.number(),
+        linearDampingRatio = input.number(),
+        angularDampingRatio = input.number();
+      return {
+        settings: () => ({
+          type: 'fixed',
+          linearHertz,
+          angularHertz,
+          linearDampingRatio,
+          angularDampingRatio,
+        }),
+        edits: [
+          (r) => (linearHertz = r.number()),
+          (r) => (linearDampingRatio = r.number()),
+          (r) => (angularHertz = r.number()),
+          (r) => (angularDampingRatio = r.number()),
+        ],
+      };
+    }
+    case 'parallel': {
+      let hertz = input.number(),
+        dampingRatio = input.number(),
+        maxTorque = input.number();
+      return {
+        settings: () => ({ type: 'parallel', axis: [0, 0, 1], hertz, dampingRatio, maxTorque }),
+        edits: [
+          (r) => (hertz = r.number()),
+          (r) => (dampingRatio = r.number()),
+          (r) => (maxTorque = r.number()),
+        ],
+      };
+    }
+    case 'mover': {
+      let linearVelocity = input.vec(),
+        maxVelocityForce = input.vec();
+      return {
+        settings: () => ({ type: 'mover', linearVelocity, maxVelocityForce }),
+        edits: [(r) => (linearVelocity = r.vec()), (r) => (maxVelocityForce = r.vec())],
+      };
+    }
+    case 'pogo': {
+      const normal = input.vec();
+      let hertz = input.number(),
+        dampingRatio = input.number(),
+        restLength = input.number();
+      const maxTensionForce = input.number(),
+        maxCompressionForce = input.number(),
+        impulse = input.number(),
+        velocity = input.number();
+      return {
+        settings: () => ({
+          type: 'pogo',
+          normal,
+          hertz,
+          dampingRatio,
+          restLength,
+          maxTensionForce,
+          maxCompressionForce,
+          impulse,
+          velocity,
+        }),
+        edits: [
+          (r) => (restLength = r.number()),
+          (r) => (hertz = r.number()),
+          (r) => (dampingRatio = r.number()),
+        ],
+      };
+    }
+  }
+}
+
+function frame(r: Reader) {
+  const p = r.vec();
+  return { anchor: [p[0]!, p[1]!, p[2] ?? 0] as const, q: rotation(r) };
+}
+interface Binding extends Controls {
+  handle: JointHandle;
+  firstEdit: number;
+  bodyA: BodyHandle;
+  bodyB: BodyHandle;
+  a: ReturnType<typeof frame>;
+  b: ReturnType<typeof frame>;
+  collideConnected: boolean;
+}
+
+function record(world: World, j: Binding): JointRecord {
+  const { bodyA, bodyB, a, b, collideConnected } = j;
+  const settings = j.settings(a.q);
+  const joint = buildJointRecord(world, {
+    ...settings,
+    bodyA,
+    bodyB,
+    collideConnected,
+    anchorA: pointToWorld(bodyPose(world, bodyA), a.anchor).slice(0, world.dims),
+    anchorB: pointToWorld(bodyPose(world, bodyB), b.anchor).slice(0, world.dims),
+  });
+  // Matching frames satisfy bodyA * localA = bodyB * localB. Using the
+  // current body orientations instead would move zero on every retune.
+  const reference = quaternionMultiply(a.q, quaternionConjugate(b.q));
+  const axis =
+    settings.type === 'pogo'
+      ? [0, 1, 0]
+      : settings.type === 'prismatic' || settings.type === 'wheel'
+        ? [1, 0, 0]
+        : [0, 0, 1];
+  const oriented =
+    settings.axis !== undefined || settings.type === 'revolute' || settings.type === 'pogo';
+  const direction = (q: number[], v: number[]) => {
+    const d = quaternionRotate(q, v);
+    return [d[0]!, d[1]!, d[2]!] as const;
+  };
+  const previous = getJoint(world, j.handle);
+  return {
+    ...joint,
+    localAnchorA: a.anchor,
+    localAnchorB: b.anchor,
+    reference: [reference[0]!, reference[1]!, reference[2]!, reference[3]!],
+    ...(oriented && { localAxisA: direction(a.q, axis), localAxisB: direction(b.q, axis) }),
+    ...(joint.axle && {
+      axle: { ...joint.axle, a: direction(a.q, [0, 0, 1]), b: direction(b.q, [0, 0, 1]) },
+    }),
+    ...(previous?.pogo &&
+      joint.pogo && {
+        pogo: { ...joint.pogo, impulse: previous.pogo.impulse, velocity: previous.pogo.velocity },
+      }),
+    ...(previous?.reaction && { reaction: previous.reaction }),
+  };
 }
 
 export class BoxJoints {
-  private readonly distance = new Map<bigint, Distance>();
+  private readonly definitions = new Map<bigint, Binding>();
   readonly handles = new Map<bigint, JointHandle>();
-  constructor(private readonly world: World) {}
+  private readonly ops: Catalog;
+  constructor(private readonly world: World) {
+    this.ops = world.dims === 2 ? planarOps : spatialOps;
+  }
+
+  creates(op: number) {
+    return this.ops.has(op);
+  }
 
   prune() {
     for (const [id, handle] of this.handles)
       if (!getJoint(this.world, handle)) {
         this.handles.delete(id);
-        this.distance.delete(id);
+        this.definitions.delete(id);
       }
   }
-  create(r: Reader, bodies: ReadonlyMap<bigint, BodyHandle>) {
-    const world = this.world;
-    r.skip(8);
+
+  create(op: number, r: Reader, bodies: ReadonlyMap<bigint, BodyHandle>) {
+    const [kind, firstEdit] = this.ops.get(op)!;
+    r.skip(8); // user data
     const bodyA = bodies.get(r.id()),
       bodyB = bodies.get(r.id());
     if (bodyA === undefined || bodyB === undefined) throw new RangeError('unbound joint body');
-    function anchor(body: BodyHandle) {
-      const local = r.vec();
-      r.rotation(); // A distance link acts only at the two frame origins.
-      if (world.dims === 2) local.push(0);
-      return pointToWorld(bodyPose(world, body), local).slice(0, world.dims);
-    }
-    const anchorA = anchor(bodyA),
-      anchorB = anchor(bodyB);
-    r.skip(20); // Native event thresholds, contact tuning and drawing scale.
+    const a = frame(r),
+      b = frame(r);
+    r.skip(20); // Native event thresholds, constraint tuning and drawing scale.
     const collideConnected = r.flag();
-    const restLength = Math.max(0.005, r.number());
-    const settings = {
-      restLength,
-      spring: r.flag(),
-      lowerSpringForce: r.number(),
-      upperSpringForce: r.number(),
-      hertz: r.number(),
-      dampingRatio: r.number(),
-      limit: r.flag(),
-      min: r.number(),
-      max: r.number(),
-      motor: r.flag(),
-      maxMotorForce: r.number(),
-      motorSpeed: r.number(),
-    };
-    settings.max = Math.max(settings.min, settings.max);
-    settings.min = Math.max(0.005, settings.min);
-    if (world.dims === 2 && settings.lowerSpringForce > settings.upperSpringForce)
-      [settings.lowerSpringForce, settings.upperSpringForce] = [
-        settings.upperSpringForce,
-        settings.lowerSpringForce,
-      ];
+    const state = controls(kind, r, this.world.dims === 2);
     const id = r.id();
     if (!id || this.handles.has(id)) throw new RangeError('invalid native joint ID');
-    const handle = addJoint(world, {
-      type: 'distance',
-      bodyA,
-      bodyB,
-      anchorA,
-      anchorB,
-      collideConnected,
-      restLength,
-    });
-    const d = { handle, ...settings };
-    configure(world, d);
-    this.distance.set(id, d);
+    const handle = this.world.joints.next as JointHandle;
+    const joint = { ...state, bodyA, bodyB, a, b, collideConnected, handle, firstEdit };
+    const initial = record(this.world, joint);
+    this.world.joints.next++;
+    replaceJoint(this.world, handle, initial);
     this.handles.set(id, handle);
+    this.definitions.set(id, joint);
   }
 
   command(op: number, r: Reader) {
     const planar = this.world.dims === 2;
     const id = r.id();
-    const d = this.distance.get(id);
-    if (!d) throw new RangeError('unbound or unsupported native joint ' + id);
-    if (op === (planar ? 0x90 : 0x99)) {
-      if (!planar) r.flag(); // PhysJS wakes both attached bodies on removal.
-      removeJoint(this.world, d.handle);
-      this.distance.delete(id);
+    const j = this.definitions.get(id);
+    if (!j) throw new RangeError('unbound native joint ' + id);
+    const common = op - (planar ? 0x90 : 0x99);
+    if (common === 0) {
+      if (!planar) r.flag(); // PhysJS wakes both bodies when removing the joint.
+      removeJoint(this.world, j.handle);
+      this.definitions.delete(id);
       this.handles.delete(id);
       return;
     }
-    // Both manifests group the ten distance edits in the same order.
-    switch (op - (planar ? 0x99 : 0xa4)) {
-      case 0:
-        d.restLength = editedLength(r.number());
-        break;
-      case 1:
-        d.spring = r.flag();
-        break;
-      case 2:
-        d.lowerSpringForce = r.number();
-        d.upperSpringForce = r.number();
-        if (planar && d.lowerSpringForce > d.upperSpringForce)
-          [d.lowerSpringForce, d.upperSpringForce] = [d.upperSpringForce, d.lowerSpringForce];
-        break;
-      case 3:
-        d.hertz = r.number();
-        break;
-      case 4:
-        d.dampingRatio = r.number();
-        break;
-      case 5:
-        d.limit = r.flag();
-        break;
-      case 6:
-        d.min = editedLength(r.number());
-        d.max = editedLength(r.number());
-        if (d.min > d.max) [d.min, d.max] = [d.max, d.min];
-        break;
-      case 7:
-        d.motor = r.flag();
-        break;
-      case 8:
-        d.motorSpeed = r.number();
-        break;
-      case 9:
-        d.maxMotorForce = r.number();
-        break;
-      default:
-        throw new RangeError('unsupported joint command');
+    if (common === 4) {
+      replaceJoint(this.world, j.handle, getJoint(this.world, j.handle)!);
+      return;
     }
-    configure(this.world, d);
+    if (common === 1) j.a = frame(r);
+    else if (common === 2) j.b = frame(r);
+    else if (common === 3) j.collideConnected = r.flag();
+    else {
+      const edit = j.edits[op - j.firstEdit];
+      if (!edit) throw new RangeError('unsupported or mismatched joint command');
+      edit(r);
+    }
+    replaceJoint(this.world, j.handle, record(this.world, j));
   }
 }

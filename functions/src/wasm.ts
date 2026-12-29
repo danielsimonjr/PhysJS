@@ -2,7 +2,7 @@ import { BODY_TYPES, type World } from '@danielsimonjr/physjs-core';
 import { INTEGRATORS } from './dynamics/integrators';
 import { loadSample, SAMPLE_LAYOUT } from './dynamics/sample';
 import { step, stepWithPhases } from './world/step';
-import { kernelBytes } from './wasm-bytes';
+import { kernelBytes, simdKernelBytes } from './wasm-bytes';
 
 // Keep the public types usable in ES2022 projects without the DOM library.
 interface Kernel {
@@ -13,6 +13,7 @@ interface Kernel {
 }
 
 declare const WebAssembly: {
+  validate(bytes: Uint8Array): boolean;
   Module: new (bytes: Uint8Array) => object;
   Instance: new (module: object) => { exports: Kernel };
 };
@@ -21,20 +22,33 @@ const BATCH = 256;
 const VELOCITY_WIDTH = 13;
 const POSITION_WIDTH = 6;
 
+export interface WasmOptions {
+  /** Auto-select SIMD where the runtime validates the embedded kernel. */
+  readonly simd?: 'auto' | 'required' | 'off';
+}
+export type WasmStepper = typeof step & { readonly simd: boolean };
+
 /**
  * Compiles the embedded AssemblyScript integrator once. Reuse the returned
  * function like step(world, dt). Use step directly if the runtime blocks WASM.
  */
-export function createWasmStepper(): typeof step {
-  const { velocity, position } = createWasmPhases();
-  return (world, dt, hooks) => {
+export function createWasmStepper(options: WasmOptions = {}): WasmStepper {
+  const { velocity, position, simd } = createWasmPhases(options);
+  const advance: typeof step = (world, dt, hooks) => {
     if (world.integrator !== 'semi-implicit-euler') return step(world, dt, hooks);
     stepWithPhases(world, dt, velocity, position, hooks);
   };
+  return Object.assign(advance, { simd });
 }
 
-export function createWasmPhases() {
-  const kernel = new WebAssembly.Instance(new WebAssembly.Module(kernelBytes)).exports;
+export function createWasmPhases(options: WasmOptions = {}) {
+  const { simd: mode = 'auto' } = options;
+  if (!['auto', 'required', 'off'].includes(mode)) throw new RangeError('invalid SIMD option');
+  const simd = mode !== 'off' && WebAssembly.validate(simdKernelBytes);
+  if (!simd && mode === 'required') throw new Error('WebAssembly SIMD unavailable');
+  const kernel = new WebAssembly.Instance(
+    new WebAssembly.Module(simd ? simdKernelBytes : kernelBytes)
+  ).exports;
   const data = new Float64Array(kernel.memory.buffer, kernel.start(), BATCH * VELOCITY_WIDTH);
   const slots = new Uint32Array(BATCH);
   const sample = new Float64Array(SAMPLE_LAYOUT.length);
@@ -114,5 +128,5 @@ export function createWasmPhases() {
     if (count) flush();
   }
 
-  return { velocity, position };
+  return { velocity, position, simd };
 }

@@ -148,7 +148,7 @@ export * from './poses';
 export * from './scenario';
 export * from './scenario-snapshot';
 export * from './tensor';
-export { createWasmStepper } from './wasm';
+export { createWasmStepper, type WasmOptions, type WasmStepper } from './wasm';
 export { frustumHull } from './collision/hull';
 export * from './dynamics/actions';
 export { setKinematicTarget } from './world/targets';

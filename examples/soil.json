@@ -1,0 +1,13 @@
+{
+  "origin": [-1, 0, -1],
+  "columns": 8,
+  "rows": 8,
+  "cellSize": 0.25,
+  "bekkerKc": 1000,
+  "bekkerKphi": 8000,
+  "exponent": 1,
+  "elasticStiffness": 100000,
+  "cohesion": 100,
+  "frictionAngle": 0.4636476090008061,
+  "shearLength": 0.05
+}

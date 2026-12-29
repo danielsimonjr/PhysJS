@@ -1,0 +1,18 @@
+version: 1
+world:
+  dims: 3
+assets:
+  - id: block
+    body: { type: dynamic }
+    colliders:
+      - shape: { type: roundedBox, halfExtents: [0.4, 0.2, 0.3], borderRadius: 0.05 }
+        density: 720
+        friction: 0.45
+  - id: base
+    body: { type: static }
+    colliders:
+      - shape: { type: roundedCylinder, radius: 1.8, halfHeight: 0.2, borderRadius: 0.1 }
+        density: 2400
+instances:
+  - { id: falling, asset: block, position: [0, 1, 0] }
+  - { id: platform, asset: base, position: [0, -0.3, 0] }

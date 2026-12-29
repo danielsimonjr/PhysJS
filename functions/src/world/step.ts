@@ -13,15 +13,18 @@ import {
   SOLVER_DEFAULTS,
   VALUE_RULES,
   type BodyTypeRecord,
+  type BodyHandle,
   type World,
 } from '@danielsimonjr/physjs-core';
 import { groupsMatch } from '../collision/broadphase';
-import { findContacts } from '../collision/contacts';
+import { partition } from '../dynamics/islands';
+import { detectContacts } from '../collision/contacts';
 import { INTEGRATORS } from '../dynamics/integrators';
 import { SAMPLE_LAYOUT, loadSample } from '../dynamics/sample';
 import { updateSleep, wakeTouched } from '../dynamics/sleep';
 import {
-  solveConstraints,
+  prepareConstraints,
+  solveRows,
   type StepHooks,
   type SolvedContact,
   type ContactMaterial,
@@ -84,16 +87,39 @@ export function stepWithPhases(
   dt: number,
   velocity: typeof step,
   position: typeof step,
-  hooks?: StepHooks
+  hooks?: StepHooks,
+  initiators?: ReadonlySet<BodyHandle>
 ): void {
+  const pending = beginStep(world, dt, velocity, position, hooks, initiators);
+  solveRows(pending.batch);
+  const report = pending.finish();
+  report();
+}
+
+/** Assemble a step and defer integration of positions until the velocity solve completes. */
+export function beginStep(
+  world: World,
+  dt: number,
+  velocity: typeof step = advanceVelocity,
+  position: typeof step = advancePosition,
+  hooks?: StepHooks,
+  initiators?: ReadonlySet<BodyHandle>
+) {
   if (!VALUE_RULES.positive.test(dt)) {
     throw new RangeError(`dt must be ${VALUE_RULES.positive.description}; got ${dt}`);
   }
   const store = world.bodies;
   const overrides = new Map<ContactManifold, ContactMaterial>();
-  const contacts = findContacts(world, {
-    margin: world.solver.options?.contactMargin ?? SOLVER_DEFAULTS.contactMargin,
-  });
+  const settings = world.solver.options;
+  const start = hooks?.profile ? performance.now() : 0;
+  const detection = detectContacts(
+    world,
+    settings?.contactMargin ?? SOLVER_DEFAULTS.contactMargin,
+    settings?.recycleContacts ?? false,
+    initiators
+  );
+  const contacts = detection.manifolds;
+  const detected = hooks?.profile ? performance.now() : 0;
   const manifolds = hooks?.filter ? contacts.filter(hooks.filter) : contacts;
   const solving = manifolds.filter((m) => {
     const a = world.colliders.byHandle.get(m.colliderA)!;
@@ -118,15 +144,42 @@ export function stepWithPhases(
   if (world.locks) for (const h of world.locks.keys()) constrainVelocity(world, h);
   wakeTouched(world, [...solving, ...jointLinks(world)]);
   updateTouching(world, manifolds);
-  solveConstraints(world, solving, jointRows, dt, overrides, results);
-  position(world, dt);
-  finishTargets(world);
-  flattenBodies(world);
-  updateSleep(world, dt);
-  for (const name of ACCUMULATORS) {
-    store.fields[name].fill(0, 0, store.size * BODY_FIELDS[name].components);
+  const solve = prepareConstraints(world, solving, jointRows, dt, overrides, results);
+  const prepared = hooks?.profile ? performance.now() : 0;
+  return { batch: solve.batch, finish };
+  function finish(jobs = 0) {
+    const solved = hooks?.profile ? performance.now() : 0;
+    if (detection.next) world.solver.manifolds = detection.next;
+    solve.finish();
+    position(world, dt);
+    finishTargets(world);
+    flattenBodies(world);
+    updateSleep(world, dt);
+    for (const name of ACCUMULATORS) {
+      store.fields[name].fill(0, 0, store.size * BODY_FIELDS[name].components);
+    }
+    world.time += dt;
+    world.steps += 1;
+    const integrated = hooks?.profile ? performance.now() : 0;
+    return function report() {
+      if (results && hooks?.postSolve) for (const result of results) hooks.postSolve(result);
+      if (hooks?.profile) {
+        const groups = partition(solve.batch);
+        hooks.profile({
+          candidatePairs: detection.pairs,
+          manifolds: contacts.length,
+          recycledManifolds: detection.recycled,
+          solvedPoints: solve.batch.points.length,
+          persistedPoints: solve.batch.points.filter((p) => p.persisted).length,
+          islands: groups.length,
+          rows: groups.reduce((n, g) => n + g.cost, 0),
+          jobs,
+          collisionMs: detected - start,
+          preparationMs: prepared - detected,
+          solveMs: solved - prepared,
+          integrationMs: integrated - solved,
+        });
+      }
+    };
   }
-  world.time += dt;
-  world.steps += 1;
-  if (results && hooks?.postSolve) for (const result of results) hooks.postSolve(result);
 }

@@ -25,6 +25,9 @@ const OPTION_KEYS: ReadonlySet<string> = new Set([
 const SOLVER_KEYS = new Set([
   ...Object.keys(SOLVER_DEFAULTS),
   'warmStart',
+  'recycleContacts',
+  'broadphase',
+  'frictionModel',
   'sleeping',
   'contactStiffness',
   'contactDamping',
@@ -35,8 +38,18 @@ function solverOptions(input: WorldOptions['solver'] = {}) {
   if (input.contactDamping !== undefined && input.contactStiffness === undefined)
     throw new RangeError('contactDamping requires contactStiffness');
   for (const [name, value] of Object.entries(input)) {
-    if (name === 'warmStart' || name === 'sleeping') {
+    if (name === 'warmStart' || name === 'sleeping' || name === 'recycleContacts') {
       if (typeof value !== 'boolean') throw new TypeError(`solver.${name} must be a boolean`);
+      continue;
+    }
+    if (name === 'frictionModel') {
+      if (value !== 'coulomb' && value !== 'compression' && value !== 'cone')
+        throw new RangeError('expected coulomb, compression or cone friction');
+      continue;
+    }
+    if (name === 'broadphase') {
+      if (value !== 'sweep' && value !== 'tree')
+        throw new RangeError('expected sweep or tree broadphase');
       continue;
     }
     if (name === 'contactStiffness') {

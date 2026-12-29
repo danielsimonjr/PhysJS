@@ -2,8 +2,8 @@
  * Collision shapes, as data: one record per shape type with its parameter
  * schema. Names and parameters follow fourJS's `CollisionShape` union.
  *
- * Mass properties come from MathTS `massProperties` (MathTS #378); support,
- * bounds, features and ray tests are the shape kernels in PhysJS collision.
+ * Mass properties use MathTS and analytic integrals for rounded solids.
+ * Shape kernels supply support, bounds, features and ray tests.
  */
 
 import type { CollisionCoreName } from './collision-cores';
@@ -45,6 +45,8 @@ const roundParams = {
   radius: { components: 1, scalar: true, rule: 'positive' },
   halfHeight: { components: 1, scalar: true, rule: 'positive' },
 } as const;
+
+const borderRadius = { components: 1, scalar: true, rule: 'positive' } as const;
 
 export const SHAPES = deepFreeze([
   { type: 'cylinder', dims: 3, core: 'polytope', params: roundParams },
@@ -102,6 +104,30 @@ export const SHAPES = deepFreeze([
     dims: 2,
     core: 'polytope',
     params: { vertices: { components: 2, rule: 'finite', points: { min: 3 } } },
+  },
+  {
+    type: 'roundedBox',
+    dims: 3,
+    core: 'polytope',
+    params: { halfExtents: { components: 3, rule: 'positive' }, borderRadius },
+  },
+  {
+    type: 'roundedCylinder',
+    dims: 3,
+    core: 'polytope',
+    params: { ...roundParams, borderRadius },
+  },
+  {
+    type: 'roundedRectangle',
+    dims: 2,
+    core: 'polytope',
+    params: { halfExtents: { components: 2, rule: 'positive' }, borderRadius },
+  },
+  {
+    type: 'roundedPolygon',
+    dims: 2,
+    core: 'polytope',
+    params: { vertices: { components: 2, rule: 'finite', points: { min: 3 } }, borderRadius },
   },
   {
     type: 'triangle',

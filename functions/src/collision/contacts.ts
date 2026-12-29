@@ -3,14 +3,17 @@
 import {
   COLLISION_DEFAULTS,
   type ColliderRecord,
+  type BodyHandle,
+  type CachedManifold,
   type ContactManifold,
   type ContactPoint,
   type World,
 } from '@danielsimonjr/physjs-core';
 import { readValue, rejectUnknownKeys, requireRecord } from '../world/validate';
+import { requireSlot } from '../world/handles';
 import { isPlanar } from '../world/planar';
 import { acceptChainContact } from './chain';
-import { sweepAndPrune } from './broadphase';
+import { sweepAndPrune, treePairs } from './broadphase';
 import { manifoldPoints, proximity } from './narrowphase';
 import { colliderPose } from './pose';
 import { shapeProxy, type Proxy } from './proxy';
@@ -52,16 +55,58 @@ function readMargin(options: ContactOptions | undefined): number {
  * findContacts(world); // one manifold, normal [0, 1, 0], depth 0.1
  * ```
  *
- * Pairs come from sweep-and-prune; pairs on one body and non-sensor pairs of two
+ * Pairs come from the configured broadphase; pairs on one body and non-sensor pairs of two
  * non-dynamic bodies are skipped. Normals point from `colliderA` to `colliderB`.
  */
 export function findContacts(world: World, options?: ContactOptions): ContactManifold[] {
-  const margin = readMargin(options);
+  return detectContacts(world, readMargin(options), false).manifolds;
+}
+
+function transform(world: World, c: ColliderRecord) {
+  const slot = requireSlot(world.bodies, c.body);
+  const { position, rotation } = world.bodies.fields;
+  return [
+    ...position.subarray(3 * slot, 3 * slot + 3),
+    ...rotation.subarray(4 * slot, 4 * slot + 4),
+  ];
+}
+
+const unchanged = (pose: readonly number[], now: number[]) =>
+  pose.every((x, k) => Object.is(x, now[k]));
+
+/** Only the stepping pipeline writes the optional geometry cache. Query calls are independent. */
+export function detectContacts(
+  world: World,
+  margin: number,
+  recycle: boolean,
+  initiators?: ReadonlySet<BodyHandle>
+) {
+  const next = recycle ? new Map<string, CachedManifold>() : undefined;
+  let recycled = 0;
   const { byHandle } = world.colliders;
   const manifolds: ContactManifold[] = [];
-  for (const [ha, hb] of sweepAndPrune(world, margin)) {
+  const candidates =
+    world.solver.options?.broadphase === 'tree'
+      ? treePairs(world, margin, initiators)
+      : sweepAndPrune(world, margin, initiators);
+  for (const [ha, hb] of candidates) {
     const a = byHandle.get(ha)!;
     const b = byHandle.get(hb)!;
+    // Shape and local transform are fixed over a collider handle's lifetime.
+    // Masks and disabled pairs have already been rejected by the broadphase.
+    const key = next ? ha + ':' + hb : '';
+    const old = next && world.solver.manifolds?.get(key);
+    if (
+      old &&
+      old.margin === margin &&
+      unchanged(old.poseA, transform(world, a)) &&
+      unchanged(old.poseB, transform(world, b))
+    ) {
+      manifolds.push(structuredClone(old.manifold));
+      next!.set(key, old);
+      recycled++;
+      continue;
+    }
     const A = colliderProxy(world, a);
     const B = colliderProxy(world, b);
     const near = proximity(A, B);
@@ -82,8 +127,15 @@ export function findContacts(world: World, options?: ContactOptions): ContactMan
       normal: [nx!, ny!, planar ? 0 : nz!],
       points: planar ? planarPoints(points) : points,
     });
+    if (next)
+      next.set(key, {
+        manifold: structuredClone(manifolds.at(-1)!),
+        poseA: transform(world, a),
+        poseB: transform(world, b),
+        margin,
+      });
   }
-  return manifolds;
+  return { manifolds, next, recycled, pairs: candidates.length };
 }
 
 /** Points closer than this in the plane are one 2-D contact, metres. */

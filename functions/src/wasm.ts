@@ -26,6 +26,14 @@ const POSITION_WIDTH = 6;
  * function like step(world, dt). Use step directly if the runtime blocks WASM.
  */
 export function createWasmStepper(): typeof step {
+  const { velocity, position } = createWasmPhases();
+  return (world, dt, hooks) => {
+    if (world.integrator !== 'semi-implicit-euler') return step(world, dt, hooks);
+    stepWithPhases(world, dt, velocity, position, hooks);
+  };
+}
+
+export function createWasmPhases() {
   const kernel = new WebAssembly.Instance(new WebAssembly.Module(kernelBytes)).exports;
   const data = new Float64Array(kernel.memory.buffer, kernel.start(), BATCH * VELOCITY_WIDTH);
   const slots = new Uint32Array(BATCH);
@@ -106,8 +114,5 @@ export function createWasmStepper(): typeof step {
     if (count) flush();
   }
 
-  return (world, dt, hooks) => {
-    if (world.integrator !== 'semi-implicit-euler') return step(world, dt, hooks);
-    stepWithPhases(world, dt, velocity, position, hooks);
-  };
+  return { velocity, position };
 }

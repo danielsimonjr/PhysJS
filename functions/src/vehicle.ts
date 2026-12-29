@@ -1,9 +1,18 @@
-import type { BodyHandle, World } from '@danielsimonjr/physjs-core';
-import { bodyPose, directionToWorld, pointToWorld } from './collision/pose';
-import { dot } from './collision/vector';
+import {
+  COMBINE_RULES,
+  type BodyHandle,
+  type CombineRule,
+  type World,
+} from '@danielsimonjr/physjs-core';
+import { bodyPose, colliderPose, directionToWorld, pointToWorld } from './collision/pose';
+import { add, cross, dot, neg, scale, sub, unit } from './collision/vector';
+import { raycast } from './collision/queries';
+import { COMBINERS } from './dynamics/solver';
+import { PendingLoads } from './dynamics/pending-loads';
+import { checkedTire, patchForces, type TireInput, type TireModel, type TireForces } from './tires';
 import { fields, scalar } from './continuum/common';
 import { velocityAtPoint } from './dynamics/actions';
-import { applyRayWheel, type WheelContact } from './dynamics/controller';
+import { previewRayWheel, type WheelContact } from './dynamics/controller';
 import { getBodyType, getMass } from './world/bodies';
 import { readValue } from './world/validate';
 
@@ -19,6 +28,14 @@ export interface VehicleOptions {
   readonly damping: number;
   readonly friction: number;
   readonly cornering: number;
+  /** Configure a combined-slip model and independent wheel state. */
+  readonly tire?: TireModel;
+  /** Optional tire/road friction mixing for the inertial model. */
+  readonly frictionRule?: CombineRule;
+  /** Inertia of each wheel (kg m²), required with tire. */
+  readonly wheelInertia?: number;
+  /** Input-shaft inertia (kg m²), reflected through the selected ratio. */
+  readonly drivetrainInertia?: number;
   /** Centre steering limit in radians. */
   readonly maxSteer: number;
   /** Combined torque of all four service brakes in N m. */
@@ -37,6 +54,8 @@ export interface VehicleOptions {
 export interface Vehicle {
   readonly chassis: BodyHandle;
   readonly options: VehicleOptions;
+  /** Present only when an inertial tire model was selected. */
+  readonly state?: { readonly wheelSpeeds: Float64Array; readonly wheelAngles: Float64Array };
 }
 
 export interface VehicleInput {
@@ -56,6 +75,14 @@ export interface VehicleWheel {
   /** Requested torque before traction clipping in N m. */
   readonly driveTorque: number;
   readonly contact: WheelContact | undefined;
+  /** End-of-step spin rate and unwrapped angle, rad/s and rad. */
+  readonly angularSpeed?: number;
+  readonly angle?: number;
+  /** Signed resisting torques, N m. */
+  readonly brakeTorque?: number;
+  readonly rollingTorque?: number;
+  /** Absent while airborne and in the default ideal rolling model. */
+  readonly tire?: TireForces;
 }
 
 export interface VehicleTelemetry {
@@ -64,6 +91,45 @@ export interface VehicleTelemetry {
   readonly ratio: number;
   /** Front -X, front +X, rear -X, rear +X. */
   readonly wheels: readonly VehicleWheel[];
+}
+
+/** A detached, JSON-serializable controller checkpoint. Save alongside the world snapshot. */
+export interface VehicleState {
+  readonly wheelSpeeds: readonly number[];
+  readonly wheelAngles: readonly number[];
+}
+
+export function getVehicleState(vehicle: Vehicle): VehicleState {
+  if (!vehicle.state) throw new RangeError('wheel state requires an inertial vehicle');
+  return {
+    wheelSpeeds: Array.from(vehicle.state.wheelSpeeds),
+    wheelAngles: Array.from(vehicle.state.wheelAngles),
+  };
+}
+
+/** Replace all four signed wheel speeds (rad/s) and accumulated angles (rad) atomically. */
+export function setVehicleState(vehicle: Vehicle, state: VehicleState): void {
+  if (!vehicle.state) throw new RangeError('wheel state requires an inertial vehicle');
+  fields('vehicle state', state, ['wheelSpeeds', 'wheelAngles']);
+  const vector = (key: keyof VehicleState) =>
+    readValue(key, state[key], { components: 4, rule: 'finite' });
+  const speeds = vector('wheelSpeeds'),
+    angles = vector('wheelAngles');
+  vehicle.state.wheelSpeeds.set(speeds);
+  vehicle.state.wheelAngles.set(angles);
+}
+
+function initialSpeeds(world: World, chassis: BodyHandle, o: VehicleOptions) {
+  const pose = bodyPose(world, chassis);
+  const forward = directionToWorld(pose, [0, 0, 1]);
+  return Float64Array.from([0, 1, 2, 3], (i) => {
+    const hub = pointToWorld(pose, [
+      ((i % 2 === 0 ? -1 : 1) * o.track) / 2,
+      o.anchorY - o.restLength,
+      ((i < 2 ? 1 : -1) * o.wheelbase) / 2,
+    ]);
+    return dot(velocityAtPoint(world, chassis, hub), forward) / o.radius;
+  });
 }
 
 function chassisMass(world: World, chassis: BodyHandle): number {
@@ -94,6 +160,10 @@ export function createVehicle(world: World, chassis: BodyHandle, options: Vehicl
     'anchorY',
     'torqueCurve',
     'gears',
+    'tire',
+    'frictionRule',
+    'wheelInertia',
+    'drivetrainInertia',
   ]);
   for (const name of positive) scalar(name, options[name]);
   for (const name of nonnegative) scalar(name, options[name], 'nonNegative');
@@ -115,6 +185,29 @@ export function createVehicle(world: World, chassis: BodyHandle, options: Vehicl
       return Object.freeze(sample);
     })
   );
+  if (options.tire !== undefined) {
+    const tire = checkedTire(options.tire);
+    if (options.frictionRule !== undefined && !COMBINE_RULES.includes(options.frictionRule))
+      throw new RangeError('unknown tire friction rule');
+    scalar('wheelInertia', options.wheelInertia);
+    if (options.drivetrainInertia !== undefined)
+      scalar('drivetrainInertia', options.drivetrainInertia, 'nonNegative');
+    const state = {
+      wheelSpeeds: initialSpeeds(world, chassis, options),
+      wheelAngles: new Float64Array(4),
+    };
+    return Object.freeze({
+      chassis,
+      options: Object.freeze({ ...options, gears, torqueCurve, tire }),
+      state: Object.freeze(state),
+    });
+  }
+  if (
+    options.wheelInertia !== undefined ||
+    options.drivetrainInertia !== undefined ||
+    options.frictionRule !== undefined
+  )
+    throw new TypeError('inertia and a tire friction rule require a tire model');
   return Object.freeze({ chassis, options: Object.freeze({ ...options, gears, torqueCurve }) });
 }
 
@@ -129,6 +222,204 @@ function engineTorque(options: VehicleOptions, rpm: number): number {
     }
   }
   return 0;
+}
+
+interface WheelCommand {
+  anchor: number[];
+  steering: number;
+  forward: number[];
+  speed: number;
+  share: number;
+  brakeShare: number;
+}
+
+/** Solve the bounded wheel torque, including static brake lock. */
+function wheelSpin(
+  initial: number,
+  drive: number,
+  brake: number,
+  rolling: number,
+  dt: number,
+  inertia: number
+) {
+  const freeTorque = (initial * inertia) / dt + drive;
+  const brakeTorque = -Math.sign(freeTorque) * Math.min(Math.abs(freeTorque), brake);
+  const remaining = freeTorque + brakeTorque;
+  const rollingTorque = -Math.sign(remaining) * Math.min(Math.abs(remaining), rolling);
+  const angularSpeed = ((remaining + rollingTorque) * dt) / inertia;
+  return { angularSpeed, brakeTorque, rollingTorque };
+}
+
+/**
+ * Implicit Euler for slip, wheel momentum and a quarter-car estimate of
+ * relative road acceleration. Bracket each reaction within the traction
+ * circle's bounding square. The tire law supplies the actual disk projection.
+ */
+function solveTire(
+  model: TireModel,
+  input: TireInput,
+  response: number,
+  spin: (force: number) => ReturnType<typeof wheelSpin>
+) {
+  const bound = input.normalLoad * input.friction;
+  const tol = 1e-10 * Math.max(1, bound);
+  const lateralStop = -input.lateralSpeed / response;
+  let lo = -bound,
+    hi = bound;
+  for (let i = 0; ; i++) {
+    const x = (lo + hi) / 2;
+    const longitudinalSpeed = input.longitudinalSpeed + response * x;
+    const { angularSpeed } = spin(x);
+    let left = Math.max(-bound, Math.min(0, lateralStop)),
+      right = Math.min(bound, Math.max(0, lateralStop));
+    let tire: TireForces;
+    for (let j = 0; ; j++) {
+      const y = (left + right) / 2;
+      const lateralSpeed = input.lateralSpeed + response * y;
+      tire = patchForces(model, { ...input, longitudinalSpeed, lateralSpeed, angularSpeed });
+      const residual = tire.lateralForce - y;
+      if (j === 40 || Math.abs(residual) <= tol || left === right) break;
+      if (residual > 0) left = y;
+      else right = y;
+    }
+    const residual = tire.longitudinalForce - x;
+    if (i === 40 || Math.abs(residual) <= tol || lo === hi) return tire;
+    if (residual > 0) lo = x;
+    else hi = x;
+  }
+}
+
+function inertialWheels(
+  world: World,
+  vehicle: Vehicle,
+  wheels: WheelCommand[],
+  mass: number,
+  ratio: number,
+  axleTorque: number,
+  brake: number,
+  dt: number
+): VehicleWheel[] {
+  const { options: o, chassis } = vehicle;
+  const state = vehicle.state!,
+    model = o.tire!;
+  const pose = bodyPose(world, chassis);
+  const down = directionToWorld(pose, [0, -1, 0]);
+  const reflected = (o.drivetrainInertia ?? 0) * ratio * ratio;
+  // Calculate all four contacts before adding loads or changing wheel state.
+  const solved = wheels.map((wheel, i) => {
+    const { anchor, steering, speed, share, brakeShare } = wheel;
+    const inertia = scalar('reflected wheel inertia', o.wheelInertia! + reflected * share);
+    const initial = state.wheelSpeeds[i]!;
+    const driveTorque = axleTorque * share;
+    const service = brake * o.maxBrakeTorque * brakeShare;
+    const heading = directionToWorld(pose, wheel.forward);
+    const hit = raycast(world, pointToWorld(pose, anchor), down, o.restLength + o.radius, {
+      excludeBody: chassis,
+      excludeSensors: true,
+    });
+    const tangent =
+      hit && dot(hit.normal, down) < -1e-6 ? unit(cross(hit.normal, heading), 1e-9) : undefined;
+    const side = tangent ?? cross(heading, down);
+    let contact: WheelContact | undefined;
+    let tire: TireForces | undefined;
+    let rolling = 0;
+    const spin = (force: number) =>
+      wheelSpin(initial, driveTorque - o.radius * force, service, rolling, dt, inertia);
+    if (hit && tangent) {
+      const n = hit.normal,
+        forward = cross(side, n);
+      const surface = world.colliders.byHandle.get(hit.collider)!;
+      const road = velocityAtPoint(world, hit.body, hit.point);
+      const relative = sub(velocityAtPoint(world, chassis, hit.point), road);
+      const velocity = surface.surfaceVelocity
+        ? sub(relative, directionToWorld(colliderPose(world, surface), surface.surfaceVelocity))
+        : relative;
+      const compression = Math.min(o.restLength, o.radius + o.restLength - hit.distance);
+      const normalLoad = Math.max(0, o.stiffness * compression - o.damping * dot(relative, n));
+      rolling = (model.rollingResistance ?? 0) * normalLoad * o.radius;
+      const roadRule = surface.combine?.friction;
+      const rule =
+        COMBINE_RULES[
+          Math.max(
+            o.frictionRule ? COMBINE_RULES.indexOf(o.frictionRule) : -1,
+            roadRule ? COMBINE_RULES.indexOf(roadRule) : -1
+          )
+        ];
+      const friction = rule ? COMBINERS[rule](o.friction, surface.friction) : o.friction;
+      const roadInverse =
+        getBodyType(world, hit.body) === 'dynamic' ? 1 / getMass(world, hit.body) : 0;
+      tire = solveTire(
+        model,
+        {
+          radius: o.radius,
+          normalLoad,
+          friction,
+          longitudinalSpeed: dot(velocity, forward),
+          lateralSpeed: dot(velocity, side),
+          angularSpeed: initial,
+        },
+        4 * dt * (1 / mass + roadInverse),
+        spin
+      );
+      const force = add(
+        scale(n, normalLoad),
+        add(scale(forward, tire.longitudinalForce), scale(side, tire.lateralForce))
+      );
+      contact = { hit, compression, normalLoad, force };
+    }
+    const { angularSpeed, brakeTorque, rollingTorque } = spin(tire?.longitudinalForce ?? 0);
+    const angle = state.wheelAngles[i]! + dt * angularSpeed;
+    // The tire force already acts at the patch. Remove the part of its
+    // moment stored as wheel angular momentum from the chassis reaction.
+    const spinTorque = (-o.wheelInertia! * (angularSpeed - initial)) / dt;
+    const couple = add(
+      scale(side, rollingTorque),
+      scale(hit?.normal ?? down, tire?.aligningMoment ?? 0)
+    );
+    const reaction = add(couple, scale(side, spinTorque));
+    if (
+      ![
+        angle,
+        angularSpeed,
+        brakeTorque,
+        rollingTorque,
+        ...reaction,
+        ...couple,
+        ...(contact?.force ?? []),
+        ...Object.values(tire ?? {}),
+      ].every(Number.isFinite)
+    )
+      throw new RangeError('wheel dynamics overflow');
+    const report = {
+      anchor,
+      steering,
+      speed,
+      driveTorque,
+      contact,
+      angularSpeed,
+      angle,
+      brakeTorque,
+      rollingTorque,
+      ...(tire ? { tire } : {}),
+    };
+    return { report, couple, reaction };
+  });
+  const loads = new PendingLoads(world);
+  for (const { report, reaction, couple } of solved) {
+    if (report.contact) {
+      const { hit, force } = report.contact;
+      loads.contact(chassis, hit.body, force, hit.point);
+      if (getBodyType(world, hit.body) === 'dynamic') loads.add(hit.body, [0, 0, 0], neg(couple));
+    }
+    loads.add(chassis, [0, 0, 0], reaction);
+  }
+  loads.commit();
+  return solved.map(({ report }, i) => {
+    const { angle, angularSpeed } = report;
+    state.wheelSpeeds[i] = angularSpeed;
+    state.wheelAngles[i] = angle;
+    return report;
+  });
 }
 
 /** Apply suspension, drive, steering and braking loads once before each fixed step. */
@@ -169,7 +460,9 @@ export function applyVehicle(
     const brakeShare = (front ? o.frontBrake : 1 - o.frontBrake) / 2;
     return { anchor, steering: angle, forward, speed, share, brakeShare };
   });
-  const road = wheels.reduce((speed, w) => speed + w.speed * w.share, 0);
+  const road = vehicle.state
+    ? wheels.reduce((speed, w, i) => speed + vehicle.state!.wheelSpeeds[i]! * o.radius * w.share, 0)
+    : wheels.reduce((speed, w) => speed + w.speed * w.share, 0);
   const rpm = scalar(
     'engine rpm',
     Math.max(o.torqueCurve[0]![0]!, (Math.abs(road * ratio) * 30) / (Math.PI * o.radius)),
@@ -177,6 +470,13 @@ export function applyVehicle(
   );
   const torque = engineTorque(o, rpm) * throttle;
   const axleTorque = scalar('axle torque', torque * ratio * o.efficiency, 'finite');
+  if (vehicle.state)
+    return {
+      rpm,
+      engineTorque: torque,
+      ratio,
+      wheels: inertialWheels(world, vehicle, wheels, mass, ratio, axleTorque, brake, dt),
+    };
   const commands = wheels.map((w) => {
     const driveTorque = axleTorque * w.share;
     // Limit the viscous coefficient near rest to avoid reversing a rolling chassis.
@@ -191,12 +491,10 @@ export function applyVehicle(
       resistance: scalar('brake resistance', resistance, 'nonNegative'),
     };
   });
-  return {
-    rpm,
-    engineTorque: torque,
-    ratio,
-    wheels: commands.map(({ anchor, steering, forward, speed, driveTorque, drive, resistance }) => {
-      const contact = applyRayWheel(world, chassis, {
+  const loads = new PendingLoads(world);
+  const reports = commands.map(
+    ({ anchor, steering, forward, speed, driveTorque, drive, resistance }) => {
+      const contact = previewRayWheel(world, chassis, {
         anchor,
         forward,
         direction: [0, -1, 0],
@@ -209,7 +507,10 @@ export function applyVehicle(
         drive,
         brake: resistance,
       });
+      if (contact) loads.contact(chassis, contact.hit.body, contact.force, contact.hit.point);
       return { anchor, steering, speed, driveTorque, contact };
-    }),
-  };
+    }
+  );
+  loads.commit();
+  return { rpm, engineTorque: torque, ratio, wheels: reports };
 }

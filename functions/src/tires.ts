@@ -1,0 +1,184 @@
+/** Steady-state tire forces in a road tangent frame. No external engine state. */
+import { fields, scalar } from './continuum/common';
+
+interface TireParameters {
+  /** Initial driving force gradient in N per unit slip ratio. */
+  readonly longitudinalStiffness: number;
+  /** Initial cornering stiffness in N/rad. */
+  readonly lateralStiffness: number;
+  /** Low-speed denominator in m/s, default 0.5. */
+  readonly slipSpeed?: number;
+  /** Dimensionless coefficient of rolling resistance, default zero. */
+  readonly rollingResistance?: number;
+}
+
+export type TireModel = TireParameters &
+  (
+    | {
+        readonly model: 'fiala';
+        /** Contact width in metres for the aligning moment. Defaults to zero. */
+        readonly width?: number;
+        /** Sliding grip as a fraction of static grip. Defaults to one. */
+        readonly slidingFraction?: number;
+      }
+    | {
+        readonly model: 'pacejka';
+        /** Magic Formula C and E factors for the two pure-slip curves. */
+        readonly longitudinalShape?: number;
+        readonly longitudinalCurvature?: number;
+        readonly lateralShape?: number;
+        readonly lateralCurvature?: number;
+        /** Small-slip pneumatic trail in metres, default zero. */
+        readonly trail?: number;
+      }
+  );
+
+export interface TireInput {
+  /** Positive normal force in N and coefficient of friction. */
+  readonly normalLoad: number;
+  readonly friction: number;
+  readonly radius: number;
+  /** Forward and rightward speeds relative to the road, m/s. */
+  readonly longitudinalSpeed: number;
+  readonly lateralSpeed: number;
+  /** Positive when rolling forward, rad/s. */
+  readonly angularSpeed: number;
+}
+
+export interface TireForces {
+  readonly slipRatio: number;
+  /** Radians. Positive for rightward slip. */
+  readonly slipAngle: number;
+  /** Force on the vehicle in the forward and right directions, N. */
+  readonly longitudinalForce: number;
+  readonly lateralForce: number;
+  /** Moment about the road normal, N m. */
+  readonly aligningMoment: number;
+  /** Fraction of the available tangential force used, [0,1]. */
+  readonly utilization: number;
+}
+
+/** Validate once when attaching a tire to a driveline. */
+export function checkedTire(tire: TireModel): TireModel {
+  const common = [
+    'model',
+    'longitudinalStiffness',
+    'lateralStiffness',
+    'rollingResistance',
+    'slipSpeed',
+  ];
+  if (tire?.model === 'fiala') {
+    fields('tire', tire, [...common, 'width', 'slidingFraction']);
+    if (tire.width !== undefined) scalar('width', tire.width, 'nonNegative');
+    if (tire.slidingFraction !== undefined)
+      scalar('slidingFraction', tire.slidingFraction, 'unitInterval');
+  } else if (tire?.model === 'pacejka') {
+    fields('tire', tire, [
+      ...common,
+      'longitudinalShape',
+      'longitudinalCurvature',
+      'lateralShape',
+      'lateralCurvature',
+      'trail',
+    ]);
+    if (tire.trail !== undefined) scalar('trail', tire.trail, 'nonNegative');
+    for (const key of ['longitudinalShape', 'lateralShape'] as const) {
+      if (tire[key] !== undefined && scalar(key, tire[key]) > 2)
+        throw new RangeError(key + ' must not exceed 2');
+    }
+    for (const key of ['longitudinalCurvature', 'lateralCurvature'] as const) {
+      if (tire[key] !== undefined && scalar(key, tire[key], 'finite') > 1)
+        throw new RangeError(key + ' must not exceed 1');
+    }
+  } else throw new RangeError('tire model must be fiala or pacejka');
+  scalar('longitudinalStiffness', tire.longitudinalStiffness);
+  scalar('lateralStiffness', tire.lateralStiffness);
+  if (tire.rollingResistance !== undefined)
+    scalar('rollingResistance', tire.rollingResistance, 'nonNegative');
+  if (tire.slipSpeed !== undefined) scalar('slipSpeed', tire.slipSpeed);
+  return Object.freeze({ ...tire });
+}
+
+/** B is determined from dF/ds at zero = B*C*D. */
+function magic(slip: number, stiffness: number, peak: number, shape: number, curvature: number) {
+  const z = (stiffness * slip) / (shape * peak);
+  return peak * Math.sin(shape * Math.atan((1 - curvature) * z + curvature * Math.atan(z)));
+}
+
+/** Internal evaluation with detached parameters and validated input. */
+export function patchForces(tire: TireModel, input: TireInput): TireForces {
+  const { longitudinalSpeed: vx, lateralSpeed: vy, angularSpeed, radius } = input;
+  const denominator = Math.max(Math.abs(vx), tire.slipSpeed ?? 0.5);
+  const slipRatio = (radius * angularSpeed - vx) / denominator;
+  const slope = vy / denominator;
+  const slipAngle = Math.atan2(vy, denominator);
+  let peak = input.normalLoad * input.friction;
+  let fx = 0,
+    fy = 0,
+    moment = 0;
+  if (peak > 0 && tire.model === 'fiala') {
+    peak *= 1 - (1 - (tire.slidingFraction ?? 1)) * Math.min(1, Math.hypot(slipRatio, slope));
+    const grip = peak;
+    if (grip > 0) {
+      // The longitudinal branch joins its linear tangent at half the limiting force.
+      const demand = tire.longitudinalStiffness * slipRatio;
+      fx =
+        Math.abs(demand) <= grip / 2
+          ? demand
+          : Math.sign(demand) * grip * (1 - grip / (4 * Math.abs(demand)));
+      // Fraction of the contact patch still adhering to the road.
+      const h = Math.max(0, 1 - (tire.lateralStiffness * Math.abs(slope)) / (3 * grip));
+      fy = -Math.sign(slope) * grip * (1 - h * h * h);
+      moment = Math.sign(slope) * grip * (tire.width ?? 0) * (1 - h) * h * h * h;
+    }
+  } else if (peak > 0 && tire.model === 'pacejka') {
+    fx = magic(
+      slipRatio,
+      tire.longitudinalStiffness,
+      peak,
+      tire.longitudinalShape ?? 1.65,
+      tire.longitudinalCurvature ?? 0.97
+    );
+    fy = -magic(
+      slipAngle,
+      tire.lateralStiffness,
+      peak,
+      tire.lateralShape ?? 1.3,
+      tire.lateralCurvature ?? 0.9
+    );
+    moment = -fy * (tire.trail ?? 0) * (1 - Math.abs(fy) / peak);
+  }
+  // Share a single Coulomb disk. Projecting both forces by the same ratio
+  // preserves their direction and reduces the aligning moment consistently.
+  const demand = Math.hypot(fx, fy);
+  const scale = demand > peak ? peak / demand : 1;
+  return {
+    slipRatio,
+    slipAngle,
+    longitudinalForce: fx * scale,
+    lateralForce: fy * scale,
+    aligningMoment: moment * scale,
+    utilization: peak > 0 ? Math.min(1, demand / peak) : 0,
+  };
+}
+
+/** Evaluate the pure and combined slip response for one prescribed wheel state. */
+export function evaluateTire(tire: TireModel, input: TireInput): TireForces {
+  const model = checkedTire(tire);
+  fields('tire input', input, [
+    'radius',
+    'normalLoad',
+    'friction',
+    'angularSpeed',
+    'longitudinalSpeed',
+    'lateralSpeed',
+  ]);
+  scalar('radius', input.radius);
+  for (const key of ['normalLoad', 'friction'] as const) scalar(key, input[key], 'nonNegative');
+  for (const key of ['angularSpeed', 'longitudinalSpeed', 'lateralSpeed'] as const)
+    scalar(key, input[key], 'finite');
+  scalar('peak traction', input.normalLoad * input.friction, 'nonNegative');
+  const result = patchForces(model, input);
+  if (!Object.values(result).every(Number.isFinite)) throw new RangeError('tire force overflow');
+  return result;
+}

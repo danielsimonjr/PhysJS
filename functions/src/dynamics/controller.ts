@@ -9,7 +9,8 @@ import type {
 import { readWorldVector } from '../world/planar';
 import { shapeCast, raycast, type CastOptions, type ShapeHit } from '../collision/queries';
 import { add, dot, sub, scale, unit, length, cross } from '../collision/vector';
-import { applyForceAtPoint, applyImpulse, velocityAtPoint } from './actions';
+import { applyImpulse, velocityAtPoint } from './actions';
+import { PendingLoads } from './pending-loads';
 import { bodyPose, directionToWorld, pointToWorld } from '../collision/pose';
 import { getBodyType } from '../world/bodies';
 import { requireSlot } from '../world/handles';
@@ -246,8 +247,8 @@ export interface WheelContact {
   readonly force: number[];
 }
 
-/** Apply a spring-damper suspension and friction-limited tyre forces before each chassis step. */
-export function applyRayWheel(
+/** Sample a wheel's suspension and traction without applying loads or waking either body. */
+export function previewRayWheel(
   world: World,
   chassis: BodyHandle,
   wheel: RayWheel
@@ -302,8 +303,21 @@ export function applyRayWheel(
     scale(n, normalLoad),
     scale(traction, demand > 0 ? Math.min(1, (friction * normalLoad) / demand) : 0)
   );
-  applyForceAtPoint(world, chassis, force, hit.point);
-  if (getBodyType(world, hit.body) === 'dynamic')
-    applyForceAtPoint(world, hit.body, scale(force, -1), hit.point);
+  if (!Number.isFinite(normalLoad) || !force.every(Number.isFinite))
+    throw new RangeError('wheel force overflow');
   return { hit, compression, normalLoad, force };
+}
+
+/** Apply a spring-damper suspension and friction-limited tyre forces before each chassis step. */
+export function applyRayWheel(
+  world: World,
+  chassis: BodyHandle,
+  wheel: RayWheel
+): WheelContact | undefined {
+  const contact = previewRayWheel(world, chassis, wheel);
+  if (!contact) return;
+  const loads = new PendingLoads(world);
+  loads.contact(chassis, contact.hit.body, contact.force, contact.hit.point);
+  loads.commit();
+  return contact;
 }

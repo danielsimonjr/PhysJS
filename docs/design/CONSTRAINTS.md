@@ -20,6 +20,8 @@ A joint connects two different bodies. Both anchors are world points at creation
 | `mover` | 2 | Relative centre velocity with independent horizontal and vertical force caps |
 | `pogo` | 2 | Spring between anchors with separate compression and tension caps |
 
+Hard anchor constraints solve the Cartesian velocity error as a coupled three-row system on each sweep. This accounts for the rotational response of off-centre attachments. Diagonal and nearly singular systems retain scalar projection. Motors, unilateral stops and compliant rows keep their individual bounds and softness. See the [measured pivot drift](REFERENCE_MECHANISMS.md) and [parallel solver](PARALLEL.md).
+
 ## Controls
 
 The following wheel hangs under gravity from a fixed frame. The vertical displacement approaches −0.2 m because the 2 kg mass experiences 20 N of weight and the spring stiffness is 100 N/m.
@@ -100,3 +102,7 @@ Pass a partial `solver` object to `createWorld` or include it in the scenario's 
 | `sleepLinearSpeed`, `sleepAngularSpeed`, `sleepTime` | Speed and duration thresholds in m/s, rad/s and seconds |
 
 Distance and rope constraints act on the instantaneous line between anchors. Tangential motion and rapid rotations can introduce drift during a finite step. Use smaller timesteps for fast mechanisms, stiff explicit springs and near-stop motion. The solver uses a finite iteration budget, so reaction estimates depend on timestep and convergence.
+
+### Contact search and friction
+
+Select `solver.broadphase` for [sweep or tree collision search](QUERY_INDEX.md#dynamic-broadphase) and `solver.frictionModel` for [total-impulse Coulomb friction, compression-only friction or associated cone projection](REFERENCE_IMPACT.md#oblique-impact-with-sticking-and-sliding). Existing worlds keep the sweep and total-impulse law.

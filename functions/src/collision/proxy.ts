@@ -46,7 +46,7 @@ function planarVertices(
 ) {
   if (shape.type === 'circle') return [[...pose.position]];
   if (shape.type === 'capsule2d' || shape.type === 'segment2d') return ends;
-  if (shape.type === 'rectangle') {
+  if (shape.type === 'rectangle' || shape.type === 'roundedRectangle') {
     const x = shape.halfExtents[0]!,
       y = shape.halfExtents[1]!;
     return [
@@ -56,7 +56,7 @@ function planarVertices(
       [-x, y, 0],
     ].map((p) => pointToWorld(pose, p));
   }
-  if (shape.type === 'polygon')
+  if (shape.type === 'polygon' || shape.type === 'roundedPolygon')
     return shape.vertices.map((p) => pointToWorld(pose, [p[0]!, p[1]!, 0]));
   return undefined;
 }

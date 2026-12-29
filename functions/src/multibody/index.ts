@@ -32,3 +32,10 @@ export {
   type InverseKinematicsOptions,
   type InverseKinematicsResult,
 } from './ik';
+export {
+  createMultibodyScene,
+  stepMultibodyScene,
+  type MultibodyScene,
+  type MultibodySceneOptions,
+} from './scene';
+export type { MultibodyContact } from './contact';

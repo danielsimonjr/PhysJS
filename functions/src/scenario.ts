@@ -10,6 +10,9 @@ import type {
 } from '@danielsimonjr/physjs-core';
 import { parseDocument, stringify } from 'yaml';
 import { addJoint } from './joints/joints';
+import { createSoil, type Soil, type SoilOptions } from './soil';
+import { createTrackedVehicle, type TrackedVehicle, type TrackedVehicleOptions } from './tracks';
+import { createVehicle, type Vehicle, type VehicleOptions } from './vehicle';
 import { addBody, removeBody, getMass } from './world/bodies';
 import { addColliders } from './world/colliders';
 import { createWorld } from './world/create-world';
@@ -37,22 +40,47 @@ export interface ScenarioJoint extends Omit<JointDescriptor, 'bodyA' | 'bodyB'> 
   readonly bodyB: string;
 }
 
+interface ChassisBinding {
+  readonly id: string;
+  /** Instance ID of the dynamic 3D chassis. */
+  readonly chassis: string;
+}
+
+export type ScenarioController = ChassisBinding &
+  (
+    | { readonly type: 'wheeled'; readonly options: VehicleOptions }
+    | {
+        readonly type: 'tracked';
+        readonly options: TrackedVehicleOptions;
+        readonly soil?: SoilOptions;
+      }
+  );
+
+/** Runtime state is separate from the initial document. Advance explicitly before stepping the world. */
+export type LoadedController =
+  | { readonly type: 'wheeled'; readonly vehicle: Vehicle }
+  | { readonly type: 'tracked'; readonly vehicle: TrackedVehicle; readonly soil?: Soil };
+
 export interface Scenario {
   readonly version: 1;
   readonly world: Omit<WorldOptions, 'initialBodyCapacity'>;
   readonly assets: readonly ScenarioAsset[];
   readonly instances: readonly ScenarioInstance[];
   readonly joints?: readonly ScenarioJoint[];
+  readonly controllers?: readonly ScenarioController[];
 }
 
 export interface LoadedScenario {
   readonly world: World;
   readonly bodies: ReadonlyMap<string, BodyHandle>;
   readonly joints: ReadonlyMap<string, JointHandle>;
+  readonly controllers: ReadonlyMap<string, LoadedController>;
   readonly scenario: Scenario;
 }
 
-const rootKeys = new Set(['version', 'world', 'assets', 'instances', 'joints']);
+const rootKeys = new Set(['version', 'world', 'assets', 'instances', 'joints', 'controllers']);
+const wheeledKeys = new Set(['id', 'type', 'chassis', 'options']);
+const trackedKeys = new Set([...wheeledKeys, 'soil']);
 const assetKeys = new Set(['id', 'body', 'colliders']);
 const instanceKeys = new Set([
   'id',
@@ -141,7 +169,23 @@ function build(scenario: Scenario): LoadedScenario {
       })
     );
   }
-  return { world, bodies, joints, scenario };
+  const controllers = new Map<string, LoadedController>();
+  for (const c of rows('controllers', scenario.controllers ?? []).values()) {
+    if (c.type !== 'wheeled' && c.type !== 'tracked')
+      throw new TypeError('expected wheeled or tracked controller');
+    rejectUnknownKeys('controller', c, c.type === 'wheeled' ? wheeledKeys : trackedKeys);
+    const chassis = resolve(bodies, c.chassis, 'chassis instance');
+    if (c.type === 'wheeled') {
+      controllers.set(c.id, { type: c.type, vehicle: createVehicle(world, chassis, c.options) });
+    } else {
+      controllers.set(c.id, {
+        type: c.type,
+        vehicle: createTrackedVehicle(world, chassis, c.options),
+        ...(c.soil !== undefined && { soil: createSoil(c.soil) }),
+      });
+    }
+  }
+  return { world, bodies, joints, controllers, scenario };
 }
 
 function parseYaml(text: string): unknown {

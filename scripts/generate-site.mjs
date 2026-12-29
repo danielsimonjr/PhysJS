@@ -1,0 +1,80 @@
+/** Generate the PhysJS landing page and public API index from the current checkout. */
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { writeSite } from './site.mjs';
+
+const json = (path) => JSON.parse(readFileSync(path, 'utf8'));
+const { workspaces, repository } = json('package.json');
+const github = repository.url.replace(/^git\+|\.git$/g, '');
+const pkg = json('functions/package.json');
+const readme = readFileSync('README.md', 'utf8').replaceAll('\r\n', '\n');
+const example = readme.match(/## Quick start\n+```sh\n([\s\S]+?)\n```\n+```ts\n([\s\S]+?)\n```/);
+if (!example) throw new Error('Missing install or TypeScript example in README.md');
+
+/** Use the same source analysis as the architecture reports, without changing those files. */
+function publicEntries(directory) {
+  const group = json(`${directory}/package.json`).name;
+  const entry = `${directory}/src/index.ts`;
+  const scratch = mkdtempSync(join(tmpdir(), 'physjs-api-'));
+  const out = relative(process.cwd(), scratch);
+  try {
+    execFileSync(process.execPath, [
+      fileURLToPath(import.meta.resolve('@danielsimonjr/repo-tools/dist/cli.js')),
+      'map',
+      '.',
+      `--api-entry=${entry}`,
+      `--api-surface=${out}/api.json`,
+      `--out=${out}`,
+    ]);
+    const { symbols, unresolved } = json(join(scratch, 'api.json'));
+    if (unresolved.length || !symbols.length) throw new Error(`Incomplete API for ${entry}`);
+    const entries = symbols.map(
+      ({ name, kind, typeParams, params, returnType, summary, declaredIn, line }) => ({
+        group,
+        name,
+        description: summary,
+        signature:
+          kind === 'function'
+            ? `${name}${typeParams ?? ''}(${params})${returnType ? ': ' + returnType : ''}`
+            : `${kind} ${name}`,
+        href: `${github}/blob/main/${declaredIn}#L${line}`,
+      })
+    );
+
+    // The API report follows relative exports. The graph also lists named exports
+    // from a package specifier, including aliases such as CORE_VERSION.
+    const graph = json(join(scratch, 'dependency-graph.json'));
+    const local = new Set(symbols.map((symbol) => symbol.name));
+    for (const name of graph.modules.src[entry].exports) {
+      if (!local.has(name)) entries.push({ group, name, href: `${github}/blob/main/${entry}` });
+    }
+    return entries;
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+  }
+}
+
+writeSite(process.argv[2] ?? 'site', {
+  name: 'PhysJS',
+  pitch: pkg.description,
+  github,
+  docs: `${github}/tree/main/docs`,
+  npm: `https://www.npmjs.com/package/${pkg.name}`,
+  features: [
+    [
+      'Rigid bodies',
+      'Simulate 2D and 3D motion with collisions, friction, restitution and joints.',
+    ],
+    [
+      'Scenarios',
+      'Load bodies, colliders and joints from JSON or YAML. Replay a run from a snapshot.',
+    ],
+    ['Integration', 'Step the world in TypeScript or use the AssemblyScript WebAssembly kernel.'],
+  ],
+  install: example[1],
+  quickStart: example[2],
+  entries: workspaces.flatMap(publicEntries),
+});

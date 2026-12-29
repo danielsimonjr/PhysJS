@@ -6,6 +6,7 @@
       "name": "physjs",
       "devDependencies": {
         "@changesets/cli": "^3.0.3",
+        "@danielsimonjr/repo-tools": "2.17.0",
         "@types/bun": "^1.4.2",
         "@types/node": "^26.4.0",
         "assemblyscript": "0.28.21",
@@ -97,6 +98,8 @@
     "@danielsimonjr/physjs": ["@danielsimonjr/physjs@workspace:functions"],
 
     "@danielsimonjr/physjs-core": ["@danielsimonjr/physjs-core@workspace:core"],
+
+    "@danielsimonjr/repo-tools": ["@danielsimonjr/repo-tools@2.17.0", "", { "bin": { "repo-tools": "dist/cli.js" } }, "sha512-hc9HuEFaKSq5Uf3x/gMeecxhRDZNp+h6EgWbcExLG3Ono3cVCVYGrtXPvcD64qCSjBkpF1rldovKSAGebgg2sQ=="],
 
     "@jridgewell/resolve-uri": ["@jridgewell/resolve-uri@3.1.2", "", {}, "sha512-bRISgCIjP20/tbWSPWMEi54QVPRZExkuD9lJL+UIxUKtwVJA8wW1Trb1jMs1RFXo1CBTNZ/5hpC9QvmKWdopKw=="],
 

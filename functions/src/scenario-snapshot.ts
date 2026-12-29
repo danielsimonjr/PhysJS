@@ -14,7 +14,6 @@ import type { TrackState } from './tracks';
 import { validateSoilLoads, type Soil } from './soil';
 import { getBodyType } from './world/bodies';
 import { decodeEnvelope, encodeEnvelope, restore, snapshot } from './world/snapshot';
-
 import { hydraulicResponse, type HydraulicState } from './hydraulics';
 
 type Grid = Pick<Soil, 'time' | 'rest' | 'sinkage' | 'rut' | 'pressure' | 'shear'> & {

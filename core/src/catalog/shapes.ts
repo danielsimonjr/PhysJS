@@ -41,7 +41,14 @@ export interface ShapeRecord {
  * shapes (MathTS `massProperties` names) live in `dims: 2` worlds; a polygon is
  * convex, counter-clockwise and centred on its centroid.
  */
+const roundParams = {
+  radius: { components: 1, scalar: true, rule: 'positive' },
+  halfHeight: { components: 1, scalar: true, rule: 'positive' },
+} as const;
+
 export const SHAPES = deepFreeze([
+  { type: 'cylinder', dims: 3, core: 'polytope', params: roundParams },
+  { type: 'cone', dims: 3, core: 'polytope', params: roundParams },
   {
     type: 'convexPolyhedron',
     dims: 3,

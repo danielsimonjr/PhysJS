@@ -34,6 +34,7 @@ import {
   type ShapeDescriptor,
   type World,
 } from '@danielsimonjr/physjs-core';
+import { roundMass } from '../collision/round';
 import { validateShape } from '../collision/shapes';
 import { refreshDerived, writeMassProperties } from './bodies';
 import { requireSlot } from './handles';
@@ -104,7 +105,9 @@ function buildRecord(world: World, descriptor: ColliderDescriptor): Omit<Collide
     throw new RangeError('a surface collider cannot contribute mass');
   const props = surface
     ? { dims: world.dims, centroid: [0, 0, 0], mass: 0, inertia: 0 }
-    : massProperties(shape as MassPropertyShape, density);
+    : shape.type === 'cylinder' || shape.type === 'cone'
+      ? roundMass(shape, density)
+      : massProperties(shape as MassPropertyShape, density);
   if (length(props.centroid) > 1e-9 * Math.max(1, Math.sqrt(props.mass / density))) {
     throw new RangeError(
       `${shape.type} must be centred on its centroid; it is at [${props.centroid}]`

@@ -154,9 +154,10 @@ function collision(node: UrdfNode, frame: UrdfPose, options: UrdfOptions): Colli
         height = scalar(g, 'length');
       if (g.nodeName === 'capsule') shape = { type: 'capsule', radius, halfHeight: height / 2 };
       else {
-        if (options.cylinderSides === undefined)
-          throw new TypeError('URDF cylinders require cylinderSides for a polygonal approximation');
-        shape = frustumHull(radius, radius, height, options.cylinderSides);
+        shape =
+          options.cylinderSides === undefined
+            ? { type: 'cylinder', radius, halfHeight: height / 2 }
+            : frustumHull(radius, radius, height, options.cylinderSides);
       }
       rotation = quaternionMultiply(rotation, quaternionFromEuler([Math.PI / 2, 0, 0]));
       break;

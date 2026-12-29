@@ -36,9 +36,17 @@ export type {
   BodyTypeName,
   BoxShape,
   ConvexPolyhedronShape,
+  CylinderShape,
+  ConeShape,
   Segment2dShape,
   TriangleShape,
   CapsuleShape,
+  Capsule2dShape,
+  CircleShape,
+  RectangleShape,
+  PolygonShape,
+  ShapeType,
+  MaterialFieldName,
   ColliderDescriptor,
   ColliderHandle,
   ColliderRecord,
@@ -145,3 +153,4 @@ export * from './vehicle';
 export { setJointServo, setWheelSteering } from './joints/joints';
 export * from './instruments';
 export * from './urdf';
+export * from './collision/query-index';

@@ -89,7 +89,8 @@ describe('URDF physical model import', () => {
     const xml = doc(
       el('link', { name: 'tool' }, inertial(), shape('cylinder', { radius: '.125', length: '1' }))
     );
-    expect(() => importUrdf(xml)).toThrow(/cylinderSides/);
+    const exact = importUrdf(xml);
+    expect(raycast(exact.world, [0, 0, 2], [0, 0, -1])?.distance).toBeCloseTo(1.5, 9);
     const robot = importUrdf(xml, { fixedBase: false, cylinderSides: 12 });
     expect(raycast(robot.world, [0, 0, 2], [0, 0, -1])?.distance).toBeCloseTo(1.5, 9);
     step(robot.world, 0.1);

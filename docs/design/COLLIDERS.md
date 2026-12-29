@@ -61,3 +61,11 @@ addColliders(world, ground, faces);
 ```
 
 Each face or segment has a separate handle and runs through the normal sweep-and-prune broadphase. Adjacent pieces can return multiple hits at seams. There is no shared-edge manifold welding, mesh BVH or backface culling. Ray tests ignore rays parallel to the surface. Use small enough timesteps for thin geometry.
+
+## Convex solids
+
+A `convexPolyhedron` takes at least four noncoplanar local vertices. MathTS computes the hull and volume moments. Supply vertices centred at the mass centroid. A dynamic body must use its principal frame. Use `principalCompound` to reorient a set of mass-bearing parts.
+
+A `cylinder` or `cone` takes `radius` and `halfHeight`. Both extend along local +Y. For half-height h the cylinder extends from −h to +h. The cone's base is at −h/2 and the tip is at 3h/2. This puts its mass centroid at the origin. The engine uses analytic support and ray functions, with a sampled rim for finite cap contact patches. MathTS integrates the inertia of each unit solid on first use. Subsequent shapes scale the cached second moments. Use `frustumHull(bottomRadius, topRadius, height, sides)` for a polygonal frustum.
+
+The [query index](QUERY_INDEX.md) accelerates repeated casts and overlap checks against a fixed scene capture, including terrain.

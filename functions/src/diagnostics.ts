@@ -206,6 +206,22 @@ function wire(shape: ShapeDescriptor, edge: Edge) {
     for (let i = 1; i < points.length; i++) edge(points[i - 1]!, points[i]!);
   }
   switch (shape.type) {
+    case 'cylinder':
+    case 'cone': {
+      const base = shape.type === 'cone' ? -shape.halfHeight / 2 : -shape.halfHeight;
+      const top = base + 2 * shape.halfHeight;
+      arc(shape.radius, 1, base);
+      if (shape.type === 'cylinder') arc(shape.radius, 1, top);
+      for (const sign of [-1, 1])
+        for (const i of [0, 2]) {
+          const a = [0, base, 0],
+            b = [0, top, 0];
+          a[i] = sign * shape.radius;
+          if (shape.type === 'cylinder') b[i] = a[i]!;
+          edge(a, b);
+        }
+      break;
+    }
     case 'sphere':
     case 'circle':
       arc(shape.radius, 2);

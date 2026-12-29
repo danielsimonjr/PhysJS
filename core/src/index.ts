@@ -72,6 +72,8 @@ export type { NumericInput, NumericOutput } from './types/numeric';
 export type {
   BoxShape,
   ConvexPolyhedronShape,
+  CylinderShape,
+  ConeShape,
   Segment2dShape,
   TriangleShape,
   Capsule2dShape,

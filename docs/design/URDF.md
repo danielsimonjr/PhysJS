@@ -33,7 +33,7 @@ XML parsing belongs to the caller. In other environments provide a compatible do
 | Prismatic | Slider with required lower and upper stops |
 | Box, sphere | Native solid collider |
 | Capsule extension | Native capsule aligned with the authored local Z axis |
-| Cylinder | Set `cylinderSides` explicitly to request an inscribed polygonal hull |
+| Cylinder | Circular cylinder by default. Set `cylinderSides` to request an inscribed polygonal hull. |
 
 Velocity and effort ratings, when present, appear in `robot.ratings` for controllers. The passive solver enforces the position stops. Applications must enforce actuator speed and effort commands. The scenario export contains physics state and joint descriptors. Retain the separate frame and actuator maps for URDF-specific lookup.
 

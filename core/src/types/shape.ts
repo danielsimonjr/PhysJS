@@ -82,6 +82,8 @@ export interface TriangleShape {
 
 /** Any shape in the `SHAPES` catalog. */
 export type ShapeDescriptor =
+  | CylinderShape
+  | ConeShape
   | Segment2dShape
   | TriangleShape
   | ConvexPolyhedronShape
@@ -92,3 +94,16 @@ export type ShapeDescriptor =
   | RectangleShape
   | Capsule2dShape
   | PolygonShape;
+
+/** Local +Y axis, centred on its mass centroid. */
+export interface CylinderShape {
+  readonly type: 'cylinder';
+  readonly radius: number;
+  readonly halfHeight: number;
+}
+/** Apex at +1.5 half-heights and base at -0.5 half-heights, with mass centroid at the origin. */
+export interface ConeShape {
+  readonly type: 'cone';
+  readonly radius: number;
+  readonly halfHeight: number;
+}

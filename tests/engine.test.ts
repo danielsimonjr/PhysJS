@@ -1,0 +1,59 @@
+import { readFileSync } from 'node:fs';
+import { describe, it, expect } from 'vitest';
+import * as p from '@danielsimonjr/physjs';
+
+describe('built PhysJS package', () => {
+  it('contains no direct or transitive dependency on a reference engine', () => {
+    const lock = readFileSync(new URL('../bun.lock', import.meta.url), 'utf8');
+    const packages = [...lock.matchAll(/^\s*"([^"]+)":\s*\["([^"]+)"/gm)].map((m) => m[2]!);
+    expect(packages.some((pkg) => pkg.startsWith('@danielsimonjr/mathts-functions@'))).toBe(true);
+    expect(
+      packages.filter((pkg) =>
+        /(?:^|[/@-])(?:rapier(?:[23]d)?|box[23]d|projectchrono|chrono)(?:[-.@/]|$)/i.test(pkg)
+      )
+    ).toEqual([]);
+  });
+  it('runs every continuum scenario through the public entry point', () => {
+    const load = (name: string) =>
+      p.loadContinuum(
+        readFileSync(new URL('../examples/' + name, import.meta.url), 'utf8'),
+        name.endsWith('.yaml') ? 'yaml' : 'json'
+      );
+    const truss = load('truss.yaml'),
+      fluid = load('fluid.json'),
+      grains = load('grains.yaml');
+    if (truss.type !== 'structure' || fluid.type !== 'fluid' || grains.type !== 'granular')
+      throw new Error('expected examples');
+    p.solveStatic(truss);
+    expect(truss.displacement[3]).toBeCloseTo(0.0001, 10);
+    p.stepFluid(fluid, 1e-5);
+    p.stepGranular(grains, 1e-5);
+    expect([...fluid.position, ...grains.position].every(Number.isFinite)).toBe(true);
+  });
+  it('casts against a mesh and replays a continuous step with both backends', () => {
+    const w = p.createWorld({ dims: 3, gravity: [0, 0, 0] });
+    const floor = p.addBody(w, { type: 'static' });
+    p.addColliders(
+      w,
+      floor,
+      p.heightfield(
+        [
+          [0, 0],
+          [0, 0],
+        ],
+        { spacing: [10, 10] }
+      )
+    );
+    const index = p.createQueryIndex(w);
+    expect(index.raycast([2, 3, 4], [0, -1, 0])?.distance).toBeCloseTo(3);
+    const b = p.addBody(w, { type: 'dynamic', position: [2, 3, 4], linearVelocity: [0, -500, 0] });
+    p.addCollider(w, b, { shape: { type: 'sphere', radius: 0.2 }, density: 1000 });
+    const history = p.createRecording(w);
+    p.stepContinuous(w, 0.01);
+    const reference = p.checksum(w);
+    expect(p.getPosition(w, b)[1]).toBeCloseTo(0.2, 5);
+    p.seekFrame(w, history, 0);
+    p.stepContinuous(w, 0.01, { advance: p.createWasmStepper() });
+    expect(p.checksum(w)).toBe(reference);
+  });
+});

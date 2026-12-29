@@ -94,12 +94,12 @@ Both sides contribute `Σ wᵢ² / mᵢ` to the inverse effective mass. Contribu
 
 ### Recovery from initial intersections
 
-Enable `surfaceContacts.recovery` when closed meshes may start inside one another. It implies `deformable: true`. Pass `true` for the settings below, or supply any subset. The default without this option is ordinary feature contact. The recovery pass has no persistent state. Supply the same options after checkpoint restoration.
+Enable `surfaceContacts.recovery` when closed meshes may start inside one another or [rigid solids](#recovery-against-rigid-solids). It implies `deformable: true`. Pass `true` for the settings below, or supply any subset. The default without this option is ordinary feature contact. The recovery pass has no persistent state. Supply the same options after checkpoint restoration.
 
 ```ts
 const report = stepSoftBodies(world, [left, right], dt, {
   surfaceContacts: {
-    recovery: { pace: 0.5, correction: 0.2, selfStandDown: true },
+    recovery: { pace: 0.5, correction: 0.2, selfStandDown: true, rigid: true },
   },
 });
 for (const hit of report.recovery?.overlaps ?? []) {
@@ -111,11 +111,30 @@ The pass separates connected components of each live lattice, skin or cluster me
 
 The solver clips both boundaries against the opposite half-spaces and integrates their patches to obtain intersection area or volume `measure` and its centroid `point`. Coplanar outward patches count half on each boundary. The integral of the first surface's outward normal over its clipped patches gives the translation derivative `g` of the overlap. The direction for B is `g / |g|` and the linearized `depth` is `measure / |g|`. At vanishing derivative, including full containment, the nearest exit along a supporting face normal supplies both direction and distance. Geometry uses the current surfaces before integration, excluding any contact radius.
 
-Each overlapping pair receives one unilateral normal row with `targetSpeed = min(pace, correction * depth / dt)`. Choose a positive pace in m/s and a correction fraction in (0, 1]. During overlap the row replaces ordinary deformable feature contacts for that pair, including friction and restitution. Those contacts return when the overlap clears. Particle colliders and rigid contacts remain active. The row can add kinetic energy to bodies initially at rest. It never brakes existing separating motion. A lower pace reduces the speed added in a single step. Pins, constraints and multiple contacts can prevent separation.
+Each overlapping pair receives one unilateral normal row with `targetSpeed = min(pace, correction * depth / dt)`. Choose a positive pace in m/s and a correction fraction in (0, 1]. During overlap the row replaces ordinary deformable feature contacts for that pair, including friction and restitution. Those contacts return when the overlap clears. Particle colliders and unrelated contacts remain active. The row can add kinetic energy to bodies initially at rest. It never brakes existing separating motion. A lower pace reduces the speed added in a single step. Pins, constraints and multiple contacts can prevent separation.
 
 The solver distributes equal and opposite impulses at the centroid over each side's supporting particles. For unit impulse `n`, host mass center `c`, offsets `rᵢ`, total mass `M` and inertia `I`, the impulse share is `mᵢ (n / M + ω × rᵢ)` with `I ω = (point − c) × n`. This preserves linear and angular momentum of a free pair. A singular support or two immobile sides yield zero impulse. Each report side lists `nodes` and corresponding signed `impulses` including pin reactions, plus optional skin or cluster identifiers. The `component` number applies only to this step. `softClusterReaction` includes these impulses.
 
-With `selfStandDown` enabled, the solver also suspends ordinary self-contact rows between properly crossed facets or involving inverted cells so elastic forces can act. `selfCrossings` and `invertedPairs` count those suspended facet pairs. `invertedCells` counts active cells with nonpositive signed measure on bodies with live surfaces. This cannot guarantee untangling of a single folded mesh, a knotted strand or an inverted element. Open and concave surfaces still use ordinary feature contact. Recovery against rigid volumes, multi-patch pressure and remeshing are outside this model. The optional convexity check scales with the product of vertex and facet counts. Clipping compares faces across each candidate pair, so prefer modest collision meshes.
+With `selfStandDown` enabled, the solver also suspends ordinary self-contact rows between properly crossed facets or involving inverted cells so elastic forces can act. `selfCrossings` and `invertedPairs` count those suspended facet pairs. `invertedCells` counts active cells with nonpositive signed measure on bodies with live surfaces. This cannot guarantee untangling of a single folded mesh, a knotted strand or an inverted element. Open and concave surfaces still use ordinary feature contact. Multi-patch pressure and remeshing are outside this model. The optional convexity check scales with the product of vertex and facet counts. Clipping compares faces across each candidate pair, so prefer modest collision meshes.
+
+### Recovery against rigid solids
+
+With recovery enabled, `rigid` defaults to `true`. Supported rigid solids are circles, rectangles and convex polygons in 2D, spheres, boxes and convex polyhedra in 3D, and half-spaces in both. Set `recovery: { rigid: false }` to keep ordinary rigid feature contacts alongside soft-to-soft recovery. Capsules, rounded shapes, cones, cylinders, triangle surfaces and voxel blocks keep their ordinary contacts. This preserves voxel seam filtering. A compound body is tested per collider so overlapping pieces can generate multiple rows.
+
+```ts
+const report = stepSoftBodies(world, [soft], dt, {
+  surfaceContacts: { recovery: true },
+});
+for (const hit of report.recovery?.rigidOverlaps ?? []) {
+  console.log(hit.rigidBody, hit.collider, hit.impulse, hit.angularImpulse);
+}
+```
+
+A rigid overlap uses the soft component as side A and the rigid body as side B. The solver shares the soft rows' centroid and impulse distribution. On B, `impulse` acts at `point` and `angularImpulse` is its moment about the body's initial center of mass. These are the contact reactions including any portion carried by an immovable support. The effective mass includes the rigid body's rotational response with its world orientation and locked axes. A freely moving pair conserves both linear and angular momentum. A fixed collider takes no velocity change. Kinematic point velocities include the angular part. A recovering dynamic body wakes even when the rigid volume is wholly inside the soft mesh.
+
+The same sensor, enabled, group and joint filters apply as for rigid feature contact. The overlap row requires every supporting particle to pass. If that test fails, locally eligible faces still use ordinary contact. For dynamic pairs, the largest `dominanceGroup` among mobile supporting particles sets the priority of the whole shell. Give them a common group to avoid treating lower-priority members as dominant. Only the lower-priority side responds when priorities differ. Each dominant dynamic body contributes its live velocity for `dominanceMotion: 'moving'` or zero velocity for `'stationary'`. Pins keep their prescribed motion. These rules apply to the rigid overlap row. Ordinary soft feature contacts retain their existing behavior.
+
+Half-spaces use the deepest submerged vertex for `depth` and the centroid of the clipped portion for the reaction point. For a circle or sphere, the solver integrates clipped segments or triangles and the signed angular extent of the curved boundary. A single cutting plane uses a circular segment or spherical cap formula to avoid cancellation at shallow penetration. A multi-plane cut with an invalid numerical centroid falls back to ordinary contact. Geometry uses the physical radius of a ball, excluding the extra contact skin.
 
 ### Swept motion and limits
 
@@ -149,7 +168,7 @@ g = θ (θ + 2 ζ)
 
 Edge error is rest length minus current length, so positive `edge.impulse` means tension. Signed simplex and boundary gradients are evaluated at the current geometry. A greedy edge coloring groups disjoint springs for deterministic projected Gauss–Seidel sweeps. Each sweep alternates the elastic rows with rigid joints and contacts sharing the same staged velocities. The default sweep count follows the world solver. Use smaller time steps for rapid impacts or large strains, and increase sweeps for tightly coupled lattices.
 
-Particle-only collision can miss small objects between samples. Optional surface contacts cover those gaps for rigid and deformable targets. Intersection-volume recovery is limited to convex deformable components. Second-neighbor chords approximate bending. This model has no dihedral, cluster shape matching or coupled finite-element solver. [Deformable skins](SOFT_SKINS.md) support rendering, rigid and deformable collision, explicit surface queries and transferring loads to the lattice. Inversion reporting does not guarantee recovery. Cuts delete elements without inserting intersection particles or remeshing. Each lattice uses one body slot per particle, keeps its particles awake and runs on the serial CPU path.
+Particle-only collision can miss small objects between samples. Optional surface contacts cover those gaps for rigid and deformable targets. Intersection-volume recovery requires convex deformable components. Second-neighbor chords approximate bending. This model has no dihedral, cluster shape matching or coupled finite-element solver. [Deformable skins](SOFT_SKINS.md) support rendering, rigid and deformable collision, explicit surface queries and transferring loads to the lattice. Inversion reporting does not guarantee recovery. Cuts delete elements without inserting intersection particles or remeshing. Each lattice uses one body slot per particle, keeps its particles awake and runs on the serial CPU path.
 
 ## Reproducing the Rapier 0.21.0 measurements
 
@@ -226,3 +245,20 @@ The independent Rapier JS 0.21.0 runs used the 2D and 3D compatibility packages.
 | 3D, on | 1.60015072 | 0.5 | 1.61191922 | 1.05 |
 
 Both engines separated these boxes with recovery enabled. Rapier produced different velocities at different corners. Setting its pace to 0.1 gave the same first-step means in this probe. PhysJS limits the centroid correction directly and gives uniform translation in this centered case. Widening the moving box to transverse half-extents 0.5 m produced coincident side faces. Rapier then reported zero first-step X speed in both dimensions. PhysJS still measured an overlap of 0.2 m² or 0.2 m³ and applied 0.5 m/s. The [recovery tests](../../functions/tests/soft-recovery.test.ts) also cover oblique clipping, containment, pin reactions and momentum balance.
+
+### Initially overlapping rigid and soft solids
+
+The same [example](../../examples/soft-recovery.ts) replaces the first pinned shell by a rigid square or cube. Keep the other box and step settings above. In Rapier JS 0.21.0 use `RigidBodyDesc.fixed()`, `dynamic()` or `kinematicVelocityBased()` with X velocity 0.25 m/s on the kinematic body. Use `ColliderDesc.cuboid` with half-extents 0.5 m, zero friction and restitution, and `setMass` of 4 kg in 2D or 8 kg in 3D. Enable `overlapConstraints` and `overlapRigid`. The table gives first-step X velocities in m/s. Soft velocities are arithmetic means across particles.
+
+| Rigid body | Rapier rigid | PhysJS rigid | Rapier soft | PhysJS soft |
+| --- | ---: | ---: | ---: | ---: |
+| 2D, fixed | 0 | 0 | 1.97434095 | 0.5 |
+| 2D, dynamic | −1.90879130 | −0.25 | 1.90879127 | 0.25 |
+| 2D, kinematic | 0.25 | 0.25 | 1.57461962 | 0.75 |
+| 3D, fixed | 0 | 0 | 0.93527361 | 0.5 |
+| 3D, dynamic | −1.60015070 | −0.25 | 1.60015085 | 0.25 |
+| 3D, kinematic | 0.25 | 0.25 | 0.58015463 | 0.75 |
+
+Both engines produced equal and opposite velocities within 0.000001 m/s in the equal-mass free cases. PhysJS targets 0.5 m/s of relative speed with one normal row. Rapier applies different per-particle velocities. With `overlapRigid` disabled its fixed boxes still displaced the soft particles, which ended step 1 with zero mean X velocity. Replacing the box collider with `ColliderDesc.ball(0.5)` on the fixed rigid body gave mean X speeds below 0.000001 m/s in both dimensions with either setting. PhysJS produced 0.5 m/s with recovery enabled for those balls.
+
+For an independent geometry check, intersect a ball of radius 0.5 m at the origin with a box bounded below by (0.15, 0.1, 0.12) m and above by (1, 1, 1) m. Drop Z in 2D. At each X, integrate from Y = 0.1 to the circular boundary. In 3D use the interval from Z = 0.12 to `sqrt(0.25 − X² − Y²)`, discarding intervals with negative length. Integrate each coordinate as well and divide its first moment by the measure. Independent adaptive quadrature with SciPy 1.17.0 yielded 0.08782560151768 m² and 0.01460891900439 m³. PhysJS matched the measures within 10⁻¹² and the centroid coordinates within 10⁻⁹ m. The [tests](../../functions/tests/soft-recovery.test.ts) also verify the translation derivative by central differences, 1 µm caps, full immersion in a half-space, rigid angular velocity, axis locks and dominance.

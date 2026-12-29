@@ -8,14 +8,17 @@ import { softPair } from './soft-volume';
 
 const { tolerance } = COLLISION_DEFAULTS;
 
-interface Face {
+export interface Face {
   n: number[];
   x: number[][];
 }
 
-export interface Shell {
+export interface Polytope {
   faces: Face[];
   points: number[][];
+}
+
+export interface Shell extends Polytope {
   box: Aabb;
   /** Representative facet with the entire component's host support for filtering. */
   source: MovingFacet;
@@ -169,11 +172,11 @@ function clip(points: number[][], plane: Face, d: number) {
 /** Clip both boundaries. Integrate the resulting line/triangle patches by
  * coning them to a nearby origin. Their oriented areas on A also give the
  * derivative of the intersection measure under translations of A. */
-export function intersection(a: Shell, b: Shell) {
+export function intersection(a: Shell, b: Polytope) {
   const d = a.source.s.world.dims;
   let escape = Infinity,
     axis = [0, 0, 0];
-  const patches: { x: number[][]; n: number[]; weight: number; fromA: boolean }[] = [];
+  const patches: Patch[] = [];
   for (const [s, t] of [
     [a, b],
     [b, a],
@@ -203,7 +206,22 @@ export function intersection(a: Shell, b: Shell) {
     }
   }
   if (!patches.length) return;
-  const origin = patches[0]!.x[0]!;
+  const overlap = integrate(patches, d, patches[0]!.x[0]!);
+  if (!overlap) return;
+  const { point, measure, area, gradient } = overlap;
+  const slope = length(gradient);
+  // Full containment or coincident bodies can have zero shape derivative.
+  // In that case move B toward its nearest supporting-plane exit.
+  if (slope <= 1e-10 * area) return { point, measure, normal: axis, depth: escape };
+  return { point, measure, normal: scale(gradient, 1 / slope), depth: measure / slope };
+}
+
+interface Patch extends Face {
+  weight: number;
+  fromA: boolean;
+}
+
+function integrate(patches: Patch[], d: number, origin: number[]) {
   let measure = 0,
     area = 0,
     moment = [0, 0, 0],
@@ -225,9 +243,33 @@ export function intersection(a: Shell, b: Shell) {
   }
   if (!(measure > (tolerance * area) / d)) return;
   const point = add(origin, scale(moment, 1 / measure));
-  const slope = length(gradient);
-  // Full containment or coincident bodies can have zero shape derivative.
-  // In that case move B toward its nearest supporting-plane exit.
-  if (slope <= 1e-10 * area) return { point, measure, normal: axis, depth: escape };
-  return { point, measure, normal: scale(gradient, 1 / slope), depth: measure / slope };
+  return { point, measure, area, gradient };
+}
+
+export function shellMoments(a: Shell) {
+  const patches = a.faces.map((f) => ({ ...f, fromA: true, weight: 1 }));
+  return integrate(patches, a.source.s.world.dims, a.points[0]!);
+}
+
+/** The clipped boundary is missing its planar cap. With an origin on
+ * that plane, the cap contributes zero to volume and first moment. */
+export function planeIntersection(a: Shell, position: readonly number[], n: number[]) {
+  const d = a.source.s.world.dims;
+  const plane = { x: [[...position]], n };
+  let depth = -Infinity;
+  for (const p of a.points) depth = Math.max(depth, -distance(plane, p));
+  if (depth <= tolerance) return;
+  const patches: Patch[] = [];
+  let origin: number[] | undefined;
+  for (const f of a.faces) {
+    const x = clip(f.x, plane, d);
+    if (x.length < d) continue;
+    for (const p of x) if (Math.abs(distance(plane, p)) <= tolerance) origin = p;
+    patches.push({ x, n: f.n, weight: 1, fromA: true });
+  }
+  if (!patches.length) return;
+  // For full immersion the shell already provides the complete boundary.
+  const overlap = integrate(patches, d, origin ?? patches[0]!.x[0]!);
+  if (!overlap) return;
+  return { point: overlap.point, measure: overlap.measure, normal: neg(n), depth };
 }

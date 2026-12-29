@@ -30,6 +30,8 @@ import { facetNormal, interpolate, liveSkinElements, skinWeights } from './soft-
 import { nearest } from './soft-skin-query';
 
 export interface SoftRecoveryOptions {
+  /** Also recover against supported solid rigid colliders. Default true. */
+  readonly rigid?: boolean;
   /** Maximum target separation speed (m/s) for an overlap. Default 0.5. */
   readonly pace?: number;
   /** Fraction of linearized intrusion to correct per step in (0, 1]. Default 0.2. */
@@ -41,13 +43,14 @@ export interface SoftRecoveryOptions {
 function recoveryOptions(value?: boolean | SoftRecoveryOptions) {
   if (value === false || value === undefined) return;
   const options = value === true ? {} : value;
-  fields('soft recovery', options, ['pace', 'correction', 'selfStandDown']);
-  const { pace = 0.5, correction = 0.2, selfStandDown = true } = options;
+  fields('soft recovery', options, ['pace', 'correction', 'selfStandDown', 'rigid']);
+  const { pace = 0.5, correction = 0.2, selfStandDown = true, rigid = true } = options;
   scalar('pace', pace);
   scalar('correction', correction);
   if (correction > 1) throw new RangeError('correction cannot exceed one');
   if (typeof selfStandDown !== 'boolean') throw new TypeError('expected boolean selfStandDown');
-  return { pace, correction, selfStandDown };
+  if (typeof rigid !== 'boolean') throw new TypeError('expected boolean rigid');
+  return { pace, correction, selfStandDown, rigid };
 }
 
 export interface SoftSurfaceContactOptions {
@@ -272,7 +275,7 @@ function crossing(
   return;
 }
 
-function eligible(f: MovingFacet, c: ColliderRecord) {
+export function eligibleSurface(f: MovingFacet, c: ColliderRecord) {
   const { s, support } = f;
   return support.every((i) => {
     const h = s.colliders[i];
@@ -469,7 +472,11 @@ export function surfaceHits(
   particles: ReadonlySet<number>,
   dt: number,
   options: SurfaceOptions,
-  facets: Iterable<MovingFacet> = movingFacets(world, bodies, dt, options)
+  facets: Iterable<MovingFacet> = movingFacets(world, bodies, dt, options),
+  recovery?: {
+    visit(h: ColliderHandle, c: ColliderRecord, motion: Motion, box?: Aabb): void;
+    skip(f: MovingFacet, h: ColliderHandle): boolean;
+  }
 ): SurfaceHit[] {
   const hits: SurfaceHit[] = [];
   const tree = createDynamicTree<ColliderHandle>();
@@ -493,8 +500,14 @@ export function surfaceHits(
       read(position, slot)
     );
     motions.set(h, motion);
-    if (isHalfSpace(c.shape)) planes.push(h);
-    else tree.upsert(h, motionBounds(motion, c.contactSkin ?? 0));
+    if (isHalfSpace(c.shape)) {
+      planes.push(h);
+      recovery?.visit(h, c, motion);
+    } else {
+      const box = motionBounds(motion, c.contactSkin ?? 0);
+      tree.upsert(h, box);
+      recovery?.visit(h, c, motion, box);
+    }
   }
   if (!motions.size) return hits;
   const shared = new Map<string, SurfaceHit[]>();
@@ -505,7 +518,7 @@ export function surfaceHits(
     if (!candidates.length) continue;
     for (const collider of candidates) {
       const c = world.colliders.byHandle.get(collider)!;
-      if (!eligible(f, c)) continue;
+      if (recovery?.skip(f, collider) || !eligibleSurface(f, c)) continue;
       const skin = f.radius + (c.contactSkin ?? 0);
       for (const sample of samples(
         start,

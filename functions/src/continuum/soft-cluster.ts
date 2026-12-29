@@ -264,6 +264,8 @@ export function softClusterReaction(report: SoftStepReport, cluster: number, abo
     collect(hit.a, hit.impulse, -1);
     collect(hit.b, hit.impulse, 1);
   }
+  for (const hit of report.recovery?.rigidOverlaps ?? [])
+    collect({ ...hit.a, point: hit.point }, hit.impulse, -1);
   for (const hit of report.recovery?.overlaps ?? []) {
     collect({ ...hit.a, point: hit.point }, hit.impulse, -1);
     collect({ ...hit.b, point: hit.point }, hit.impulse, 1);

@@ -62,8 +62,31 @@ export interface PolygonShape {
   readonly vertices: readonly NumericInput[];
 }
 
+/** Solid convex hull of at least four noncoplanar local points. */
+export interface ConvexPolyhedronShape {
+  readonly type: 'convexPolyhedron';
+  readonly vertices: readonly NumericInput[];
+}
+
+/** A two-sided line segment without thickness (2-D). */
+export interface Segment2dShape {
+  readonly type: 'segment2d';
+  readonly vertices: readonly [NumericInput, NumericInput];
+}
+
+/** One two-sided triangle without thickness (3-D). */
+export interface TriangleShape {
+  readonly type: 'triangle';
+  readonly vertices: readonly [NumericInput, NumericInput, NumericInput];
+}
+
 /** Any shape in the `SHAPES` catalog. */
 export type ShapeDescriptor =
+  | CylinderShape
+  | ConeShape
+  | Segment2dShape
+  | TriangleShape
+  | ConvexPolyhedronShape
   | SphereShape
   | BoxShape
   | CapsuleShape
@@ -71,3 +94,16 @@ export type ShapeDescriptor =
   | RectangleShape
   | Capsule2dShape
   | PolygonShape;
+
+/** Local +Y axis, centred on its mass centroid. */
+export interface CylinderShape {
+  readonly type: 'cylinder';
+  readonly radius: number;
+  readonly halfHeight: number;
+}
+/** Apex at +1.5 half-heights and base at -0.5 half-heights, with mass centroid at the origin. */
+export interface ConeShape {
+  readonly type: 'cone';
+  readonly radius: number;
+  readonly halfHeight: number;
+}

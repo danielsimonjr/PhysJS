@@ -35,10 +35,22 @@ export type {
   BodyHandle,
   BodyTypeName,
   BoxShape,
+  ConvexPolyhedronShape,
+  CylinderShape,
+  ConeShape,
+  Segment2dShape,
+  TriangleShape,
   CapsuleShape,
+  Capsule2dShape,
+  CircleShape,
+  RectangleShape,
+  PolygonShape,
+  ShapeType,
+  MaterialFieldName,
   ColliderDescriptor,
   ColliderHandle,
   ColliderRecord,
+  InteractionGroups,
   CollisionCoreName,
   CollisionDefaults,
   ContactManifold,
@@ -66,7 +78,7 @@ export const VERSION: string = __PKG_VERSION__;
 export { colliderAabb } from './collision/broadphase';
 export { findContacts } from './collision/contacts';
 export type { ContactOptions } from './collision/contacts';
-export { overlap, pointQuery, raycast } from './collision/queries';
+export * from './collision/queries';
 export { validateShape } from './collision/shapes';
 export { applyForce, applyTorque } from './dynamics/loads';
 export type { LoadAdder } from './dynamics/loads';
@@ -88,8 +100,25 @@ export {
   setRotation,
 } from './world/bodies';
 export type { FieldGetter, FieldSetter } from './world/bodies';
-export { addCollider, getCollider, removeCollider } from './world/colliders';
-export { addJoint, getJoint, removeJoint } from './joints/joints';
+export {
+  addColliders,
+  removeColliders,
+  setColliderEnabled,
+  setSensor,
+  setCollisionGroups,
+  setSolverGroups,
+  addCollider,
+  getCollider,
+  removeCollider,
+} from './world/colliders';
+export {
+  setJointMotor,
+  setJointLimits,
+  getJointReaction,
+  addJoint,
+  getJoint,
+  removeJoint,
+} from './joints/joints';
 export { createWorld } from './world/create-world';
 export { drainEvents } from './world/events';
 export { MAX_BODIES } from './world/handles';
@@ -99,3 +128,29 @@ export * from './poses';
 export * from './scenario';
 export * from './tensor';
 export { createWasmStepper } from './wasm';
+export { frustumHull } from './collision/hull';
+export * from './dynamics/actions';
+export { setKinematicTarget } from './world/targets';
+export * from './continuum';
+export * from './dynamics/controller';
+export * from './world/continuous';
+export type { ContactMaterial, SolvedContact, StepHooks } from './dynamics/solver';
+export { principalCompound, type PrincipalCompound } from './world/colliders';
+export {
+  setAxisLocks,
+  setMassProperties,
+  setBodyType,
+  sleepBody,
+  setGravity,
+  setDamping,
+  setGravityScale,
+  type AxisLocks,
+} from './world/mobility';
+export { setColliderMaterial, setDensity } from './world/colliders';
+export * from './collision/terrain';
+export * from './diagnostics';
+export * from './vehicle';
+export { setJointServo, setWheelSteering } from './joints/joints';
+export * from './instruments';
+export * from './urdf';
+export * from './collision/query-index';

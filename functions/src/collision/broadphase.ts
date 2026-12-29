@@ -3,7 +3,7 @@
  * sorted by their lower bound on the axis where their centres spread most;
  * the order is kept in `world.broadphase`, so the insertion sort of the next
  * call starts nearly sorted. Pairs whose boxes overlap on all three axes are
- * reported, except pairs on one body, pairs with no dynamic body and pairs
+ * reported, except pairs on one body, non-sensor pairs with no dynamic body and pairs
  * linked by a joint without `collideConnected`.
  */
 
@@ -12,12 +12,21 @@ import {
   type Aabb,
   type ColliderHandle,
   type ColliderRecord,
+  type InteractionGroups,
   type World,
 } from '@danielsimonjr/physjs-core';
 import { jointExcludes } from '../joints/joints';
 import { requireSlot } from '../world/handles';
 import { kernelOf } from './shape-kernels';
-import { bodyPose, type Pose } from './pose';
+import { colliderPose, type Pose } from './pose';
+
+/** Two-way mask test used by collision detection, the solver and scene queries. */
+export function groupsMatch(a?: InteractionGroups, b?: InteractionGroups): boolean {
+  return (
+    ((a?.membership ?? 0xffffffff) & (b?.filter ?? 0xffffffff)) !== 0 &&
+    ((b?.membership ?? 0xffffffff) & (a?.filter ?? 0xffffffff)) !== 0
+  );
+}
 
 /** The world bounding box of `shape`'s local box with half sizes `half` at `pose`, grown by `margin`. */
 export function poseAabb(pose: Pose, half: readonly number[], margin: number): Aabb {
@@ -33,7 +42,7 @@ export function poseAabb(pose: Pose, half: readonly number[], margin: number): A
 /** The world bounding box of a collider, grown by `margin`. */
 export function colliderAabb(world: World, collider: ColliderRecord, margin = 0): Aabb {
   return poseAabb(
-    bodyPose(world, collider.body),
+    colliderPose(world, collider),
     kernelOf(collider.shape).halfExtents(collider.shape),
     margin
   );
@@ -63,7 +72,7 @@ export function sweepAndPrune(world: World, margin: number): [ColliderHandle, Co
   const order = [
     ...world.broadphase.order.filter((h) => byHandle.has(h)),
     ...[...byHandle.keys()].filter((h) => !known.has(h)).sort((a, b) => a - b),
-  ];
+  ].filter((h) => byHandle.get(h)!.enabled !== false);
   const boxes = new Map(order.map((h) => [h, colliderAabb(world, byHandle.get(h)!, margin)]));
   const axis = sweepAxis([...boxes.values()]);
   const low = (h: ColliderHandle) => boxes.get(h)!.min[axis]!;
@@ -85,9 +94,12 @@ export function sweepAndPrune(world: World, margin: number): [ColliderHandle, Co
     const box = boxes.get(h)!;
     active = active.filter((a) => boxes.get(a)!.max[axis]! >= box.min[axis]!);
     for (const a of active) {
-      if (byHandle.get(a)!.body === byHandle.get(h)!.body) continue;
-      if (!dynamic(a) && !dynamic(h)) continue;
-      if (jointExcludes(world, byHandle.get(a)!.body, byHandle.get(h)!.body)) continue;
+      const left = byHandle.get(a)!;
+      const right = byHandle.get(h)!;
+      if (left.body === right.body || !groupsMatch(left.collisionGroups, right.collisionGroups))
+        continue;
+      if (!left.sensor && !right.sensor && !dynamic(a) && !dynamic(h)) continue;
+      if (jointExcludes(world, left.body, right.body)) continue;
       if (aabbOverlap(boxes.get(a)!, box)) pairs.push(a < h ? [a, h] : [h, a]);
     }
     active.push(h);

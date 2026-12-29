@@ -28,6 +28,8 @@ export interface ShapeRecord {
   readonly type: string;
   /** World dimension the shape belongs to. */
   readonly dims: number;
+  /** A surface has no volume and contributes no mass. */
+  readonly surface?: boolean;
   /** Collision core swept by the shape's radius: one of `COLLISION_CORES`. */
   readonly core: CollisionCoreName;
   /** Parameters, keyed by their descriptor field name. */
@@ -39,7 +41,20 @@ export interface ShapeRecord {
  * shapes (MathTS `massProperties` names) live in `dims: 2` worlds; a polygon is
  * convex, counter-clockwise and centred on its centroid.
  */
+const roundParams = {
+  radius: { components: 1, scalar: true, rule: 'positive' },
+  halfHeight: { components: 1, scalar: true, rule: 'positive' },
+} as const;
+
 export const SHAPES = deepFreeze([
+  { type: 'cylinder', dims: 3, core: 'polytope', params: roundParams },
+  { type: 'cone', dims: 3, core: 'polytope', params: roundParams },
+  {
+    type: 'convexPolyhedron',
+    dims: 3,
+    core: 'polytope',
+    params: { vertices: { components: 3, rule: 'finite', points: { min: 4 } } },
+  },
   {
     type: 'sphere',
     dims: 3,
@@ -87,6 +102,20 @@ export const SHAPES = deepFreeze([
     dims: 2,
     core: 'polytope',
     params: { vertices: { components: 2, rule: 'finite', points: { min: 3 } } },
+  },
+  {
+    type: 'triangle',
+    dims: 3,
+    surface: true,
+    core: 'polytope',
+    params: { vertices: { components: 3, rule: 'finite', points: { min: 3 } } },
+  },
+  {
+    type: 'segment2d',
+    dims: 2,
+    surface: true,
+    core: 'segment',
+    params: { vertices: { components: 2, rule: 'finite', points: { min: 2 } } },
   },
 ] as const satisfies readonly ShapeRecord[]);
 

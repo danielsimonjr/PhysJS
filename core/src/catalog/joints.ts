@@ -13,8 +13,16 @@ import type { ValueRule } from './value-rules';
 export type LinearMode =
   /** The anchors coincide: three velocity rows. */
   | 'locked'
+  /** A fixed separation between anchors. */
+  | 'distance'
+  /** An upper bound on the anchor separation. */
+  | 'rope'
+  /** Translation along the axis attached to body A. */
+  | 'slider'
   /** A damped spring along the anchor line, applied as a load. */
   | 'spring'
+  /** Bounded world velocity drive. */
+  | 'motor'
   /** Nothing. */
   | 'free';
 
@@ -24,6 +32,10 @@ export type AngularMode =
   | 'locked'
   /** Only rotation about the hinge axis is free: two rows. */
   | 'hinge'
+  /** Wheel rotation about the axle. */
+  | 'axle'
+  /** Bounded world velocity drive. */
+  | 'motor'
   /** Nothing. */
   | 'free';
 
@@ -49,9 +61,30 @@ export interface JointTypeRecord {
   readonly angular: AngularMode;
   /** World dimensions the joint type works in. */
   readonly dims: readonly number[];
+  /** Optional controlled coordinate, measured in metres or radians. */
+  readonly drive?: 'linear' | 'angular' | 'wheel';
   /** Type-specific parameters, keyed by descriptor field. */
   readonly params: Readonly<Record<string, JointParamRecord>>;
 }
+
+const axis = { components: 3, rule: 'finite' } as const;
+const optionalNonNegative = {
+  components: 1,
+  scalar: true,
+  rule: 'nonNegative',
+  optional: true,
+} as const;
+const drive = {
+  limits: { components: 2, rule: 'finite', optional: true },
+  motorSpeed: { components: 1, scalar: true, rule: 'finite', optional: true },
+} as const;
+const servo = {
+  motorTarget: { components: 1, scalar: true, rule: 'finite', optional: true },
+  motorStiffness: { components: 1, scalar: true, rule: 'positive', optional: true },
+  motorDamping: optionalNonNegative,
+} as const;
+const rotary = { ...drive, maxMotorTorque: optionalNonNegative } as const;
+const linear = { ...drive, ...servo, axis, maxMotorForce: optionalNonNegative } as const;
 
 /** Every joint type. */
 export const JOINT_TYPES = deepFreeze([
@@ -61,7 +94,86 @@ export const JOINT_TYPES = deepFreeze([
     linear: 'locked',
     angular: 'hinge',
     dims: [3],
-    params: { axis: { components: 3, rule: 'finite' } },
+    drive: 'angular',
+    params: { axis, ...rotary, ...servo },
+  },
+  {
+    name: 'revolute',
+    linear: 'locked',
+    angular: 'hinge',
+    dims: [2],
+    drive: 'angular',
+    params: { ...rotary, ...servo },
+  },
+  {
+    name: 'prismatic',
+    linear: 'slider',
+    angular: 'locked',
+    dims: [2, 3],
+    drive: 'linear',
+    params: linear,
+  },
+  {
+    name: 'cylindrical',
+    linear: 'slider',
+    angular: 'hinge',
+    dims: [3],
+    drive: 'linear',
+    params: linear,
+  },
+  {
+    name: 'parallel',
+    linear: 'free',
+    angular: 'hinge',
+    dims: [3],
+    params: {
+      axis,
+      stiffness: optionalNonNegative,
+      damping: optionalNonNegative,
+      maxTorque: optionalNonNegative,
+    },
+  },
+  {
+    name: 'motor',
+    linear: 'motor',
+    angular: 'motor',
+    dims: [2, 3],
+    params: {
+      linearVelocity: { ...axis, optional: true },
+      angularVelocity: { ...axis, optional: true },
+      maxMotorForce: optionalNonNegative,
+      maxMotorTorque: optionalNonNegative,
+    },
+  },
+  {
+    name: 'wheel',
+    linear: 'slider',
+    angular: 'axle',
+    dims: [2, 3],
+    drive: 'wheel',
+    params: {
+      axis,
+      ...rotary,
+      axle: { ...axis, optional: true },
+      steeringAngle: { components: 1, scalar: true, rule: 'finite', optional: true },
+      stiffness: optionalNonNegative,
+      damping: optionalNonNegative,
+      restLength: { components: 1, scalar: true, rule: 'finite', optional: true },
+    },
+  },
+  {
+    name: 'distance',
+    linear: 'distance',
+    angular: 'free',
+    dims: [2, 3],
+    params: { restLength: optionalNonNegative },
+  },
+  {
+    name: 'rope',
+    linear: 'rope',
+    angular: 'free',
+    dims: [2, 3],
+    params: { maxLength: optionalNonNegative },
   },
   { name: 'spherical', linear: 'locked', angular: 'free', dims: [2, 3], params: {} },
   {
@@ -72,7 +184,7 @@ export const JOINT_TYPES = deepFreeze([
     params: {
       stiffness: { components: 1, scalar: true, rule: 'positive' },
       damping: { components: 1, scalar: true, rule: 'nonNegative', optional: true },
-      restLength: { components: 1, scalar: true, rule: 'nonNegative', optional: true },
+      restLength: optionalNonNegative,
     },
   },
 ] as const satisfies readonly JointTypeRecord[]);

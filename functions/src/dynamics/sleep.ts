@@ -75,7 +75,9 @@ export function wakeTouched(
 
 /** Advances the sleep timers after a step of `dt` and puts resting bodies to sleep. */
 export function updateSleep(world: World, dt: number): void {
-  const { sleepLinearSpeed, sleepAngularSpeed, sleepTime } = SOLVER_DEFAULTS;
+  if (world.solver.options?.sleeping === false) return;
+  const { sleepLinearSpeed, sleepAngularSpeed, sleepTime } =
+    world.solver.options ?? SOLVER_DEFAULTS;
   const store = world.bodies;
   const { fields } = store;
   for (let slot = 0; slot < store.size; slot++) {

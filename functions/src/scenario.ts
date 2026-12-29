@@ -10,8 +10,8 @@ import type {
 } from '@danielsimonjr/physjs-core';
 import { parseDocument, stringify } from 'yaml';
 import { addJoint } from './joints/joints';
-import { addBody, removeBody } from './world/bodies';
-import { addCollider } from './world/colliders';
+import { addBody, removeBody, getMass } from './world/bodies';
+import { addColliders } from './world/colliders';
 import { createWorld } from './world/create-world';
 import { rejectUnknownKeys, requireRecord } from './world/validate';
 
@@ -92,7 +92,9 @@ function instantiate(
   overrides: Partial<BodyDescriptor>
 ): BodyHandle {
   const body = addBody(world, { ...asset.body, ...overrides });
-  for (const collider of asset.colliders ?? []) addCollider(world, body, collider);
+  addColliders(world, body, asset.colliders ?? []);
+  if (asset.body.type === 'dynamic' && !Number.isFinite(getMass(world, body)))
+    throw new TypeError('dynamic asset requires mass or mass-bearing colliders');
   return body;
 }
 
@@ -113,7 +115,11 @@ function build(scenario: Scenario): LoadedScenario {
     requireRecord('asset body', asset.body);
     if (asset.colliders !== undefined && !Array.isArray(asset.colliders))
       throw new TypeError('colliders must be an array');
-    if (asset.body.type === 'dynamic' && !asset.colliders?.length && asset.body.mass === undefined)
+    if (
+      asset.body.type === 'dynamic' &&
+      !asset.colliders?.some((c) => c.contributesMass !== false) &&
+      asset.body.mass === undefined
+    )
       throw new TypeError('dynamic asset requires mass or colliders');
     removeBody(scratch, instantiate(scratch, asset, {}));
   }

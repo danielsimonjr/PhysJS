@@ -6,7 +6,16 @@
 
 PhysJS simulates 2D and 3D rigid bodies with collision detection, friction, restitution, joints, queries and snapshot replay. Use the TypeScript stepper or opt into an AssemblyScript WebAssembly kernel. MathTS supplies physical constants, shape properties and quaternion operations.
 
-See the [scientific engine design and validation plan](docs/design/SCIENTIFIC_ENGINE.md) for the simulation and presentation interfaces.
+The [engine comparison](docs/design/ENGINE_COMPARISON.md) tracks supported features, tests and remaining differences from Chrono, Rapier, Box2D and Box3D. PhysJS has no dependency on those engines.
+
+| Task                                             | API and examples                                                                                   |
+| ------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
+| Move bodies, cast shapes and handle fast impacts | [Motion, CCD and contact callbacks](docs/design/MOTION.md)                                         |
+| Build compounds, sensors and terrain             | [Collider geometry and groups](docs/design/COLLIDERS.md)                                           |
+| Drive a mechanism                                | [Joints and solver settings](docs/design/CONSTRAINTS.md), [URDF robot import](docs/design/URDF.md) |
+| Simulate a vehicle and take measurements         | [Vehicle dynamics](docs/design/VEHICLE.md), [instruments](docs/design/INSTRUMENTS.md)              |
+| Analyze a structure or simulate particles        | [Finite elements, SPH and DEM](docs/design/CONTINUUM.md)                                           |
+| Record and inspect a run                         | [Replay and diagnostic drawing](docs/design/DIAGNOSTICS.md)                                        |
 
 ```ts
 import { addBody, applyForce, createWorld, getPosition, step } from '@danielsimonjr/physjs';

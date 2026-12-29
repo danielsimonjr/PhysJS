@@ -3,6 +3,7 @@
 import { gravity as standardGravity } from '@danielsimonjr/mathts-functions';
 import {
   INTEGRATOR_CATALOG,
+  SOLVER_DEFAULTS,
   SUPPORTED_DIMS,
   WORLD_DEFAULTS,
   type World,
@@ -18,7 +19,40 @@ const OPTION_KEYS: ReadonlySet<string> = new Set([
   'gravity',
   'integrator',
   'initialBodyCapacity',
+  'solver',
 ]);
+
+const SOLVER_KEYS = new Set([
+  ...Object.keys(SOLVER_DEFAULTS),
+  'warmStart',
+  'sleeping',
+  'contactStiffness',
+  'contactDamping',
+]);
+function solverOptions(input: WorldOptions['solver'] = {}) {
+  requireRecord('solver', input);
+  rejectUnknownKeys('solver', input, SOLVER_KEYS);
+  if (input.contactDamping !== undefined && input.contactStiffness === undefined)
+    throw new RangeError('contactDamping requires contactStiffness');
+  for (const [name, value] of Object.entries(input)) {
+    if (name === 'warmStart' || name === 'sleeping') {
+      if (typeof value !== 'boolean') throw new TypeError(`solver.${name} must be a boolean`);
+      continue;
+    }
+    if (name === 'contactStiffness') {
+      readValue(name, value, { components: 1, scalar: true, rule: 'positive' });
+      continue;
+    }
+    if (name === 'iterations') {
+      if (!Number.isSafeInteger(value) || Number(value) < 1)
+        throw new RangeError('solver.iterations must be a positive safe integer');
+      continue;
+    }
+    const rule = name === 'baumgarte' || name === 'jointBaumgarte' ? 'unitInterval' : 'nonNegative';
+    readValue('solver.' + name, value, { components: 1, scalar: true, rule });
+  }
+  return { ...SOLVER_DEFAULTS, warmStart: true, sleeping: true, ...input };
+}
 
 /** MathTS standard gravity along `-WORLD_DEFAULTS.up`, m/s^2. */
 function defaultGravity(): number[] {
@@ -62,6 +96,7 @@ export function createWorld(options: WorldOptions): World {
       `initialBodyCapacity must be an integer from 1 to ${MAX_BODIES}; got ${capacity}`
     );
   }
+  const settings = solverOptions(options.solver);
   return {
     dims,
     gravity: Float64Array.from(gravity),
@@ -72,7 +107,7 @@ export function createWorld(options: WorldOptions): World {
     colliders: { next: 1, byHandle: new Map() },
     broadphase: { order: [] },
     joints: { next: 1, byHandle: new Map() },
-    solver: { cache: new Map(), touching: new Map() },
+    solver: { options: settings, cache: new Map(), touching: new Map() },
     events: [],
   };
 }

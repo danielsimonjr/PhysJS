@@ -136,15 +136,21 @@ describe('SHAPES', () => {
       'capsule',
       'capsule2d',
       'circle',
+      'cone',
+      'convexPolyhedron',
+      'cylinder',
       'polygon',
       'rectangle',
+      'segment2d',
       'sphere',
+      'triangle',
     ]);
     expect(SHAPES.filter((s) => s.dims === 2).map((s) => s.type)).toEqual([
       'circle',
       'rectangle',
       'capsule2d',
       'polygon',
+      'segment2d',
     ]);
     const polygon = byType['polygon']!.params as Record<string, { points?: unknown }>;
     expect(polygon['vertices']!.points).toEqual({ min: 3 });

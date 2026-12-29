@@ -1,16 +1,21 @@
 /**
- * Body poses for collision. 0.2 colliders sit at their body's origin, aligned
- * with its axes, so a collider's pose is its body's position and rotation.
+ * Rigid body and collider poses for collision.
  * Rotations are MathTS `[w, x, y, z]` unit quaternions.
  */
 
 import {
   quaternionConjugate,
+  quaternionMultiply,
   quaternionNormalize,
   quaternionRotate,
   quaternionToRotationMatrix,
 } from '@danielsimonjr/mathts-functions';
-import { BODY_FIELDS, type BodyHandle, type World } from '@danielsimonjr/physjs-core';
+import {
+  BODY_FIELDS,
+  type BodyHandle,
+  type ColliderRecord,
+  type World,
+} from '@danielsimonjr/physjs-core';
 import { requireSlot } from '../world/handles';
 import { readColumn } from '../world/storage';
 import { add, sub, type Vec } from './vector';
@@ -27,17 +32,14 @@ export interface Pose {
   readonly matrix: readonly (readonly number[])[];
 }
 
-type Quat = Parameters<typeof quaternionRotate>[0];
-type Vec3 = Parameters<typeof quaternionRotate>[1];
-
 /** A pose from a position and a quaternion, which is normalized. */
 export function makePose(position: Vec, rotation: Vec): Pose {
-  const q = quaternionNormalize(rotation as unknown as Quat) as unknown as number[];
+  const q = quaternionNormalize(rotation);
   return {
     position: Array.from(position),
     rotation: q,
-    inverse: quaternionConjugate(q as unknown as Quat) as unknown as number[],
-    matrix: quaternionToRotationMatrix(q as unknown as Quat) as unknown as number[][],
+    inverse: quaternionConjugate(q),
+    matrix: quaternionToRotationMatrix(q),
   };
 }
 
@@ -52,13 +54,23 @@ export function bodyPose(world: World, body: BodyHandle): Pose {
 
 /** A local direction in the world frame. */
 export const directionToWorld = (pose: Pose, d: Vec): number[] =>
-  quaternionRotate(pose.rotation as unknown as Quat, d as unknown as Vec3);
+  quaternionRotate(pose.rotation as number[], d as number[]);
 /** A world direction in the local frame. */
 export const directionToLocal = (pose: Pose, d: Vec): number[] =>
-  quaternionRotate(pose.inverse as unknown as Quat, d as unknown as Vec3);
+  quaternionRotate(pose.inverse as number[], d as number[]);
 /** A local point in the world frame. */
 export const pointToWorld = (pose: Pose, p: Vec): number[] =>
   add(directionToWorld(pose, p), pose.position);
 /** A world point in the local frame. */
 export const pointToLocal = (pose: Pose, p: Vec): number[] =>
   directionToLocal(pose, sub(p, pose.position));
+
+/** Compose the local collider transform with its parent body transform. */
+export function colliderPose(world: World, collider: ColliderRecord): Pose {
+  const parent = bodyPose(world, collider.body);
+  if (!collider.offset && !collider.rotation) return parent;
+  const position = collider.offset ? pointToWorld(parent, collider.offset) : parent.position;
+  return collider.rotation
+    ? makePose(position, quaternionMultiply([...parent.rotation], [...collider.rotation]))
+    : { ...parent, position };
+}

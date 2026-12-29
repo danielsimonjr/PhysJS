@@ -5,24 +5,56 @@
  */
 
 import type {
+  BodyHandle,
+  BodyTypeName,
+  ColliderRecord,
+  InteractionGroups,
   ColliderHandle,
   NumericInput,
   RayHit,
   ShapeDescriptor,
   World,
 } from '@danielsimonjr/physjs-core';
-import { BODY_FIELDS } from '@danielsimonjr/physjs-core';
+import { BODY_FIELDS, COLLISION_DEFAULTS } from '@danielsimonjr/physjs-core';
 import { readWorldRotation, readWorldVector } from '../world/planar';
 import { readValue } from '../world/validate';
-import { aabbOverlap, colliderAabb, poseAabb } from './broadphase';
+import { groupsMatch, aabbOverlap, colliderAabb, poseAabb } from './broadphase';
 import { colliderProxy } from './contacts';
 import { kernelOf } from './shape-kernels';
 import { proximity } from './narrowphase';
-import { bodyPose, directionToLocal, directionToWorld, makePose, pointToLocal } from './pose';
+import { colliderPose, directionToLocal, directionToWorld, makePose, pointToLocal } from './pose';
 import { pointProxy, shapeProxy, type Proxy } from './proxy';
 import { copyShape, requireWorldShape } from '../world/colliders';
 import { validateShape } from './shapes';
-import { add, scale, unit } from './vector';
+import { sweep } from './sweep';
+import { add, scale, length, neg, unit } from './vector';
+
+import { getBodyType } from '../world/bodies';
+
+export interface QueryFilter {
+  readonly excludeBody?: BodyHandle;
+  readonly excludeCollider?: ColliderHandle;
+  readonly excludeSensors?: boolean;
+  readonly groups?: InteractionGroups;
+  readonly types?: readonly BodyTypeName[];
+  readonly predicate?: (handle: ColliderHandle, collider: ColliderRecord) => boolean;
+}
+
+function* candidates(world: World, filter: QueryFilter = {}) {
+  for (const [handle, c] of world.colliders.byHandle) {
+    if (
+      c.enabled === false ||
+      filter.excludeBody === c.body ||
+      filter.excludeCollider === handle ||
+      (filter.excludeSensors && c.sensor) ||
+      (filter.groups && !groupsMatch(filter.groups, c.collisionGroups)) ||
+      (filter.types && !filter.types.includes(getBodyType(world, c.body))) ||
+      (filter.predicate && !filter.predicate(handle, c))
+    )
+      continue;
+    yield [handle, c] as const;
+  }
+}
 
 const triple = (v: readonly number[]): [number, number, number] => [v[0]!, v[1]!, v[2]!];
 
@@ -62,8 +94,20 @@ export function raycast(
   world: World,
   origin: NumericInput,
   direction: NumericInput,
-  maxDistance = Infinity
+  maxDistance = Infinity,
+  filter?: QueryFilter
 ): RayHit | undefined {
+  return raycastAll(world, origin, direction, maxDistance, filter)[0];
+}
+
+/** All ray intersections sorted by distance then collider handle. */
+export function raycastAll(
+  world: World,
+  origin: NumericInput,
+  direction: NumericInput,
+  maxDistance = Infinity,
+  filter?: QueryFilter
+): RayHit[] {
   const o = readWorldVector(world, 'origin', origin);
   const d = unit(readWorldVector(world, 'direction', direction));
   if (d === undefined) throw new RangeError('direction must not be the zero vector');
@@ -72,37 +116,38 @@ export function raycast(
     scalar: true,
     rule: 'positiveOrInfinite',
   });
-  let best: RayHit | undefined;
-  for (const [handle, collider] of [...world.colliders.byHandle].sort((p, q) => p[0] - q[0])) {
-    const limit = best?.distance ?? maxDistance;
+  const hits: RayHit[] = [];
+  for (const [handle, collider] of candidates(world, filter)) {
+    const limit = maxDistance;
     if (rayAabb(o, d, colliderAabb(world, collider), limit) === undefined) continue;
-    const pose = bodyPose(world, collider.body);
+    const pose = colliderPose(world, collider);
     const hit = kernelOf(collider.shape).raycast(
       collider.shape,
       pointToLocal(pose, o),
       directionToLocal(pose, d)
     );
-    if (hit === undefined || hit.t > limit || (best !== undefined && hit.t >= best.distance)) {
+    if (hit === undefined || hit.t > limit) {
       continue;
     }
-    best = {
+    hits.push({
       collider: handle,
       body: collider.body,
       distance: hit.t,
       point: triple(add(o, scale(d, hit.t))),
       normal: triple(directionToWorld(pose, hit.normal)),
-    };
+    });
   }
-  return best;
+  return hits.sort((a, b) => a.distance - b.distance || a.collider - b.collider);
 }
 
 /** Colliders overlapping `probe`, whose bounding box is `box`, in handle order. */
 function touching(
   world: World,
   probe: Proxy,
-  box: ReturnType<typeof colliderAabb>
+  box: ReturnType<typeof colliderAabb>,
+  filter?: QueryFilter
 ): ColliderHandle[] {
-  return [...world.colliders.byHandle]
+  return [...candidates(world, filter)]
     .filter(([, collider]) => aabbOverlap(colliderAabb(world, collider), box))
     .filter(([, collider]) => proximity(probe, colliderProxy(world, collider)).separation <= 0)
     .map(([handle]) => handle)
@@ -121,7 +166,8 @@ export function overlap(
   world: World,
   shape: ShapeDescriptor,
   position: NumericInput,
-  rotation?: NumericInput
+  rotation?: NumericInput,
+  filter?: QueryFilter
 ): ColliderHandle[] {
   validateShape(shape);
   requireWorldShape(world, shape);
@@ -133,12 +179,132 @@ export function overlap(
       : readWorldRotation(world, 'rotation', rotation)
   );
   const box = poseAabb(pose, kernelOf(local).halfExtents(local), 0);
-  return touching(world, shapeProxy(local, pose), box);
+  return touching(world, shapeProxy(local, pose), box, filter);
 }
 
 /** Colliders containing `point` (boundary included), in handle order. */
-export function pointQuery(world: World, point: NumericInput): ColliderHandle[] {
+export function pointQuery(
+  world: World,
+  point: NumericInput,
+  filter?: QueryFilter
+): ColliderHandle[] {
   const p = readWorldVector(world, 'point', point);
   const at = triple(p);
-  return touching(world, pointProxy(p), { min: at, max: at });
+  return touching(world, pointProxy(p), { min: at, max: at }, filter);
+}
+
+/** Broadphase query. May include false positives near rotated and curved shapes. */
+export function queryAabb(
+  world: World,
+  min: NumericInput,
+  max: NumericInput,
+  filter?: QueryFilter
+): ColliderHandle[] {
+  const box = {
+    min: triple(readWorldVector(world, 'min', min)),
+    max: triple(readWorldVector(world, 'max', max)),
+  };
+  if (box.min.some((x, k) => x > box.max[k]!)) throw new RangeError('min must not exceed max');
+  return [...candidates(world, filter)]
+    .filter(([, c]) => aabbOverlap(box, colliderAabb(world, c)))
+    .map(([h]) => h)
+    .sort((a, b) => a - b);
+}
+
+export interface PointProjection extends RayHit {
+  readonly inside: boolean;
+}
+
+/** Nearest point of the closed solid. Points inside project to themselves. */
+export function projectPoint(
+  world: World,
+  point: NumericInput,
+  filter?: QueryFilter
+): PointProjection | undefined {
+  const p = readWorldVector(world, 'point', point);
+  const probe = pointProxy(p);
+  let best: PointProjection | undefined;
+  for (const [handle, c] of candidates(world, filter)) {
+    const near = proximity(probe, colliderProxy(world, c));
+    const distance = Math.max(0, near.separation);
+    if (best && best.distance <= distance) continue;
+    const inside = near.separation <= 0;
+    best = {
+      collider: handle,
+      body: c.body,
+      distance,
+      inside,
+      point: triple(inside ? p : near.pointB),
+      normal: triple(inside ? [0, 0, 0] : neg(near.normal)),
+    };
+  }
+  return best;
+}
+
+export interface ShapeHit extends RayHit {
+  /** Fraction along the supplied displacement, from 0 to 1. */
+  readonly fraction: number;
+  readonly initialOverlap: boolean;
+}
+
+export interface CastOptions extends QueryFilter {
+  readonly rotation?: NumericInput;
+  /** Stop this many metres before touching. */
+  readonly skin?: number;
+  /** Ignore initial touches when travelling away from or tangent to the surface. */
+  readonly slide?: boolean;
+}
+
+/** Conservative advancement using the current separating plane as a lower bound on travel. */
+export function shapeCast(
+  world: World,
+  shape: ShapeDescriptor,
+  origin: NumericInput,
+  displacement: NumericInput,
+  options: CastOptions = {}
+): ShapeHit | undefined {
+  validateShape(shape);
+  requireWorldShape(world, shape);
+  const local = copyShape(shape);
+  const p = readWorldVector(world, 'origin', origin);
+  const v = readWorldVector(world, 'displacement', displacement);
+  const q =
+    options.rotation === undefined
+      ? [...BODY_FIELDS.rotation.initial]
+      : readWorldRotation(world, 'rotation', options.rotation);
+  const pose = makePose(p, q);
+  const skin = options.skin ?? 0;
+  if (!Number.isFinite(skin) || skin < 0)
+    throw new RangeError('skin must be finite and nonnegative');
+  const { tolerance } = COLLISION_DEFAULTS;
+  const start = poseAabb(pose, kernelOf(local).halfExtents(local), skin + tolerance);
+  const box = {
+    min: triple(start.min.map((x, i) => x + Math.min(0, v[i]!))),
+    max: triple(start.max.map((x, i) => x + Math.max(0, v[i]!))),
+  };
+  let best: ShapeHit | undefined;
+  for (const [handle, c] of candidates(world, options)) {
+    if (!aabbOverlap(box, colliderAabb(world, c))) continue;
+    const hit = sweep(local, pose, v, colliderProxy(world, c), skin, best?.fraction);
+    if (!hit) continue;
+    const { near, fraction, closing } = hit;
+    if (options.slide && fraction === 0 && closing <= tolerance) continue;
+    if (best && fraction === best.fraction && handle > best.collider) continue;
+    const normal = neg(near.normal);
+    const point = [...near.pointB];
+    if (world.dims === 2) {
+      normal[2] = 0;
+      point[2] = 0;
+    }
+    best = {
+      body: c.body,
+      collider: handle,
+      point: triple(point),
+      normal: triple(unit(normal) ?? normal),
+      initialOverlap: fraction === 0 && near.separation < 0,
+      fraction,
+      distance: fraction * length(v),
+    };
+  }
+  return best;
 }

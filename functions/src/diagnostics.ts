@@ -1,0 +1,330 @@
+/** Trusted local state recordings and renderer-independent diagnostics. */
+import { convexHull3D } from '@danielsimonjr/mathts-functions';
+import {
+  BODY_TYPES,
+  type Aabb,
+  type BodyHandle,
+  type BodyTypeName,
+  type ColliderHandle,
+  type ContactManifold,
+  type JointHandle,
+  type ShapeDescriptor,
+  type World,
+} from '@danielsimonjr/physjs-core';
+import { colliderAabb } from './collision/broadphase';
+import { findContacts } from './collision/contacts';
+import { bodyPose, colliderPose, pointToWorld } from './collision/pose';
+import { copyShape } from './world/colliders';
+import { packHandle } from './world/handles';
+import { snapshot, restore } from './world/snapshot';
+import { step } from './world/step';
+
+export interface RecordedFrame {
+  readonly index: number;
+  readonly time: number;
+  readonly steps: number;
+  readonly state: ArrayBuffer;
+}
+
+export interface WorldRecording {
+  readonly dims: World['dims'];
+  readonly integrator: World['integrator'];
+  readonly capacity: number;
+  /** Oldest to newest, retaining original indices after eviction. Treat the buffers as read-only. */
+  readonly frames: RecordedFrame[];
+}
+
+/** Create a bounded timeline containing the current world as frame 0. */
+export function createRecording(world: World, capacity = 600): WorldRecording {
+  if (!Number.isSafeInteger(capacity) || capacity <= 0)
+    throw new RangeError('capacity must be a positive safe integer');
+  const recording: WorldRecording = {
+    dims: world.dims,
+    integrator: world.integrator,
+    capacity,
+    frames: [],
+  };
+  recordFrame(world, recording);
+  return recording;
+}
+
+function checkAppend(world: World, recording: WorldRecording): void {
+  if (world.dims !== recording.dims || world.integrator !== recording.integrator)
+    throw new RangeError('incompatible recording');
+  const last = recording.frames.at(-1);
+  if (last && (world.time < last.time || world.steps < last.steps))
+    throw new RangeError('cannot append after rewind; start a new recording');
+}
+
+/** Append an exact snapshot including handles, solver caches, events and queued loads. */
+export function recordFrame(world: World, recording: WorldRecording): RecordedFrame {
+  checkAppend(world, recording);
+  const { frames } = recording;
+  const index = (frames.at(-1)?.index ?? -1) + 1;
+  const frame = { index, time: world.time, steps: world.steps, state: snapshot(world) };
+  frames.push(frame);
+  if (frames.length > recording.capacity) frames.shift();
+  return frame;
+}
+
+/** Advance once using a chosen backend and record the result. */
+export function recordStep(
+  world: World,
+  recording: WorldRecording,
+  dt: number,
+  advance: (world: World, dt: number) => void = step
+): RecordedFrame {
+  checkAppend(world, recording);
+  advance(world, dt);
+  return recordFrame(world, recording);
+}
+
+function at(recording: WorldRecording, index: number): RecordedFrame {
+  const frame = recording.frames[index - recording.frames[0]!.index];
+  if (!Number.isSafeInteger(index) || !frame || frame.index !== index)
+    throw new RangeError('frame outside retained history');
+  return frame;
+}
+
+/** Restore a retained frame by its original index. Only use trusted state. */
+export function seekFrame(world: World, recording: WorldRecording, index: number): RecordedFrame {
+  const frame = at(recording, index);
+  restore(world, frame.state);
+  return frame;
+}
+
+/** Restore the most recent sample at or before a retained time in seconds. */
+export function seekTime(world: World, recording: WorldRecording, time: number): RecordedFrame {
+  const frames = recording.frames;
+  if (!Number.isFinite(time) || time < frames[0]!.time || time > frames.at(-1)!.time)
+    throw new RangeError('time outside retained history');
+  let lo = 0,
+    hi = frames.length;
+  while (lo + 1 < hi) {
+    const mid = lo + Math.floor((hi - lo) / 2);
+    if (frames[mid]!.time <= time) lo = mid;
+    else hi = mid;
+  }
+  return seekFrame(world, recording, frames[lo]!.index);
+}
+
+/** Visit restored states in either direction, inclusive. Leaves world at the last visited frame. */
+export function replay(
+  world: World,
+  recording: WorldRecording,
+  visit: (world: World, frame: RecordedFrame) => void,
+  from = recording.frames[0]!.index,
+  to = recording.frames.at(-1)!.index
+): void {
+  at(recording, from);
+  at(recording, to);
+  for (let i = from; ; i += from < to ? 1 : -1) {
+    const frame = seekFrame(world, recording, i);
+    visit(world, frame);
+    if (i === to) break;
+  }
+}
+
+/** Current storage and previous step counters. Does not run collision detection. */
+export function worldCounters(world: World) {
+  const store = world.bodies;
+  let dynamic = 0,
+    sleeping = 0,
+    enabled = 0,
+    sensors = 0,
+    overlaps = 0,
+    points = 0;
+  for (let i = 0; i < store.size; i++) {
+    if (!store.alive[i]) continue;
+    if (BODY_TYPES[store.typeIndex[i]!]!.dynamic) dynamic++;
+    if (store.fields.asleep[i]) sleeping++;
+  }
+  for (const c of world.colliders.byHandle.values()) {
+    if (c.enabled !== false) enabled++;
+    if (c.sensor) sensors++;
+  }
+  for (const key of world.solver.touching.keys()) if (key.startsWith('sensor:')) overlaps++;
+  for (const rows of world.solver.cache.values()) points += rows.length;
+  return {
+    time: world.time,
+    steps: world.steps,
+    bodies: store.live,
+    bodyCapacity: store.capacity,
+    dynamic,
+    sleeping,
+    colliders: world.colliders.byHandle.size,
+    enabled,
+    sensors,
+    joints: world.joints.byHandle.size,
+    touchingPairs: world.solver.touching.size - overlaps,
+    sensorPairs: overlaps,
+    cachedPoints: points,
+    queuedEvents: world.events.length,
+  };
+}
+
+export type DebugVector = readonly number[];
+export interface DebugDrawCallbacks {
+  /** Positions and lines are always world xyz, rotations are wxyz. */
+  body?(
+    body: BodyHandle,
+    type: BodyTypeName,
+    position: DebugVector,
+    rotation: DebugVector,
+    sleeping: boolean
+  ): void;
+  shape?(
+    handle: ColliderHandle,
+    shape: ShapeDescriptor,
+    position: DebugVector,
+    rotation: DebugVector,
+    sensor: boolean
+  ): void;
+  line?(handle: ColliderHandle, a: DebugVector, b: DebugVector): void;
+  aabb?(handle: ColliderHandle, bounds: Aabb): void;
+  joint?(handle: JointHandle, a: DebugVector, b: DebugVector): void;
+  contact?(manifold: ContactManifold): void;
+}
+
+type Edge = (a: number[], b: number[]) => void;
+
+/** Approximate round surfaces with planar rings for visualization only. */
+function wire(shape: ShapeDescriptor, edge: Edge) {
+  function loop(points: number[][]) {
+    points.forEach((p, i) => edge(p, points[(i + 1) % points.length]!));
+  }
+  function arc(r: number, axis: number, center = 0, sign = 0) {
+    const points: number[][] = [];
+    const count = sign === 0 ? 24 : 12;
+    for (let i = 0; i <= count; i++) {
+      const a = (i * Math.PI) / 12;
+      const x = r * Math.cos(a),
+        y = r * Math.sin(a);
+      const h = center + (sign || 1) * y;
+      points.push(axis === 0 ? [0, h, x] : axis === 1 ? [x, center, y] : [x, h, 0]);
+    }
+    for (let i = 1; i < points.length; i++) edge(points[i - 1]!, points[i]!);
+  }
+  switch (shape.type) {
+    case 'cylinder':
+    case 'cone': {
+      const base = shape.type === 'cone' ? -shape.halfHeight / 2 : -shape.halfHeight;
+      const top = base + 2 * shape.halfHeight;
+      arc(shape.radius, 1, base);
+      if (shape.type === 'cylinder') arc(shape.radius, 1, top);
+      for (const sign of [-1, 1])
+        for (const i of [0, 2]) {
+          const a = [0, base, 0],
+            b = [0, top, 0];
+          a[i] = sign * shape.radius;
+          if (shape.type === 'cylinder') b[i] = a[i]!;
+          edge(a, b);
+        }
+      break;
+    }
+    case 'sphere':
+    case 'circle':
+      arc(shape.radius, 2);
+      if (shape.type === 'sphere') {
+        arc(shape.radius, 1);
+        arc(shape.radius, 0);
+      }
+      break;
+    case 'capsule':
+    case 'capsule2d':
+      for (const s of [-1, 1]) {
+        const r = shape.radius,
+          h = shape.halfHeight;
+        arc(r, 2, h * s, s);
+        edge([s * r, -h, 0], [s * r, h, 0]);
+        if (shape.type === 'capsule') {
+          arc(r, 0, h * s, s);
+          arc(r, 1, h * s);
+          edge([0, -h, s * r], [0, h, s * r]);
+        }
+      }
+      break;
+    case 'box':
+    case 'rectangle': {
+      const [x, y, z] = Array.from(shape.halfExtents) as [number, number, number?];
+      const ring = (h: number) => [
+        [x, y, h],
+        [-x, y, h],
+        [-x, -y, h],
+        [x, -y, h],
+      ];
+      const lower = ring(-(z ?? 0));
+      loop(lower);
+      if (z !== undefined) {
+        const upper = ring(z);
+        loop(upper);
+        upper.forEach((p, i) => edge(p, lower[i]!));
+      }
+      break;
+    }
+    case 'convexPolyhedron': {
+      const vertices = shape.vertices.map((p) => Array.from(p));
+      const seen = new Set<string>();
+      for (const face of convexHull3D(vertices)) {
+        for (let i = 0; i < 3; i++) {
+          const a = face[i]!,
+            b = face[(i + 1) % 3]!;
+          const key = Math.min(a, b) + ':' + Math.max(a, b);
+          if (!seen.has(key)) edge(vertices[a]!, vertices[b]!);
+          seen.add(key);
+        }
+      }
+      break;
+    }
+    case 'segment2d':
+    case 'triangle':
+    case 'polygon': {
+      const points = shape.vertices.map((p) => [p[0]!, p[1]!, p[2] ?? 0]);
+      if (points.length === 2) edge(points[0]!, points[1]!);
+      else loop(points);
+      break;
+    }
+  }
+}
+
+/** Emit enabled collider outlines and optional diagnostics without advancing or modifying the world. */
+export function debugDraw(world: World, draw: DebugDrawCallbacks): void {
+  const store = world.bodies;
+  if (draw.body)
+    for (let i = 0; i < store.size; i++) {
+      if (!store.alive[i]) continue;
+      const h = packHandle(i, store.generation[i]!);
+      const pose = bodyPose(world, h);
+      draw.body(
+        h,
+        BODY_TYPES[store.typeIndex[i]!]!.name,
+        pose.position,
+        pose.rotation,
+        !!store.fields.asleep[i]
+      );
+    }
+  if (draw.line || draw.shape || draw.aabb)
+    for (const [h, c] of world.colliders.byHandle) {
+      if (c.enabled === false) continue;
+      draw.aabb?.(h, colliderAabb(world, c));
+      if (draw.line || draw.shape) {
+        const pose = colliderPose(world, c);
+        if (draw.line)
+          wire(c.shape, (a, b) => draw.line!(h, pointToWorld(pose, a), pointToWorld(pose, b)));
+        draw.shape?.(h, copyShape(c.shape), pose.position, pose.rotation, c.sensor === true);
+      }
+    }
+  if (draw.joint)
+    for (const [h, j] of world.joints.byHandle) {
+      draw.joint(
+        h,
+        pointToWorld(bodyPose(world, j.bodyA), j.localAnchorA),
+        pointToWorld(bodyPose(world, j.bodyB), j.localAnchorB)
+      );
+    }
+  // findContacts retains a sorted sweep order. Give the query a private copy.
+  if (draw.contact) {
+    const query = { ...world, broadphase: { order: [...world.broadphase.order] } };
+    for (const m of findContacts(query)) draw.contact(m);
+  }
+}

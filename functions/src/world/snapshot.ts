@@ -247,6 +247,8 @@ export function restore(world: World, data: ArrayBuffer | Uint8Array): void {
   }
   const state = read(r) as Record<string, unknown>;
   if (!r.done) throw new RangeError('snapshot has trailing bytes');
+  delete world.targets;
+  delete world.locks;
   Object.assign(world, state);
 }
 

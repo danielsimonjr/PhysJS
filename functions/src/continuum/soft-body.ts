@@ -100,6 +100,8 @@ export interface SoftBody {
   material: Required<SoftMaterial>;
   selfContacts: boolean;
   surface: readonly number[][];
+  /** A strand keeps using its active structural edges. A torn sheet never becomes a strand. */
+  readonly edgeSurface?: boolean;
   /** Absolute rest measure of the intact closed boundary. */
   restVolume: number;
   /** Zero disables the additional global constraint. */
@@ -347,6 +349,7 @@ export function addSoftBody(world: World, options: SoftBodyOptions): SoftBody {
     edges,
     cells,
     surface,
+    ...(!surface.length && !cells.length && { edgeSurface: true }),
     selfContacts,
     restVolume,
     volumeFactor,

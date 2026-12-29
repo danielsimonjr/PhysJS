@@ -160,4 +160,9 @@ export {
   type SoftSkinPoint,
   type SoftSkinBuffers,
 } from './soft-skin';
-export * from './soft-skin-query';
+export {
+  raycastSoftSkin,
+  projectSoftSkin,
+  type SoftSkinHit,
+  type SoftSkinProjection,
+} from './soft-skin-query';

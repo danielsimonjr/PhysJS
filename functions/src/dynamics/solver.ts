@@ -155,7 +155,7 @@ function dominantView(source: SolverBody, motion: 'moving' | 'stationary' = 'mov
 export const rowSpeed = (row: Row): number =>
   dot(row.linear, sub(row.b.v, row.a.v)) + dot(row.angularB, row.b.w) - dot(row.angularA, row.a.w);
 
-function applyImpulse(row: Row, amount: number): void {
+export function applyImpulse(row: Row, amount: number): void {
   if (amount === 0) return;
   const update = (body: SolverBody, angular: Vec, sign: number) => {
     if (body.inverseMass === 0) return;
@@ -547,7 +547,7 @@ export function prepareConstraints(
     else row.impulse = 0;
   }
   const batch: SolverBatch = { iterations, joints: joints.rows, points };
-  return { batch, bodies, finish };
+  return { batch, bodies, bodyOf, finish };
 
   function finish() {
     // Cache this step's impulses for the next step's warm start, pair by pair.

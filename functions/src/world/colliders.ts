@@ -128,7 +128,7 @@ function flag(label: string, value: boolean): boolean {
   return value;
 }
 
-function groups(label: string, value: InteractionGroups): InteractionGroups {
+export function groups(label: string, value: InteractionGroups): InteractionGroups {
   requireRecord(label, value);
   rejectUnknownKeys(label, value, GROUP_KEYS);
   for (const mask of [value.membership, value.filter]) {

@@ -8,10 +8,8 @@ import manifests from './fixtures/box-opcodes.json';
 
 const directory = new URL('./fixtures/', import.meta.url);
 const wasm = createWasmStepper();
-const untested = ['JointSetConstraintTuning', 'JointSetForceThreshold', 'JointSetTorqueThreshold'];
 for (const dims of [2, 3] as const) {
   const manifest = manifests[dims - 2]!;
-  const missing = [...untested];
   const commands = new Map(
     Object.entries(manifest.commands).map(([id, name]) => [Number(id), name])
   );
@@ -34,7 +32,7 @@ for (const dims of [2, 3] as const) {
         }
       }
       const uncovered = [...commands].flatMap(([id, name]) => (exercised.has(id) ? [] : [name]));
-      expect(uncovered.sort(), manifest.source).toEqual(missing.sort());
+      expect(uncovered, manifest.source).toEqual([]);
     },
     30000
   );

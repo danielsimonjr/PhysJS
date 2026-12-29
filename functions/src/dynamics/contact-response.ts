@@ -1,6 +1,5 @@
 /** Optional frequency-based normal constraints with a separate relaxation pass. */
-import type { World } from '@danielsimonjr/physjs-core';
-import { applyImpulse, rowSpeed, type Row, type SolverBody } from './solver';
+import { applyImpulse, rowSpeed, type Row } from './solver';
 
 export interface ContactResponse {
   readonly hertz: number;
@@ -66,13 +65,7 @@ export class NormalResponse {
     return normal;
   }
 
-  relax(world: World, bodies: Map<number, SolverBody>) {
-    // The position phase may have capped speed or advanced an asymmetric spin.
-    const f = world.bodies.fields;
-    for (const { slot, v, w } of bodies.values()) {
-      v.splice(0, 3, ...f.linearVelocity.subarray(3 * slot, 3 * slot + 3));
-      w.splice(0, 3, ...f.angularVelocity.subarray(3 * slot, 3 * slot + 3));
-    }
+  relax() {
     function project(row: Row, mass: number, target: number) {
       const impulse = Math.max(0, row.impulse + mass * (target - rowSpeed(row)));
       applyImpulse(row, impulse - row.impulse);

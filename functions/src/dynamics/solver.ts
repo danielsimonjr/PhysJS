@@ -24,6 +24,7 @@ import {
   MATERIAL_FIELDS,
   SOLVER_DEFAULTS,
   type BodyHandle,
+  type JointHandle,
   type CachedImpulse,
   type CombineRule,
   type ContactManifold,
@@ -324,7 +325,14 @@ export interface StepProfile {
   readonly solveMs: number;
   readonly integrationMs: number;
 }
+/** Per-step tuning of rigid joint constraints without modifying their drives. */
+export interface JointResponse {
+  readonly hertz: number;
+  readonly dampingRatio: number;
+}
 export interface StepHooks {
+  /** Implicit recovery and post-motion velocity relaxation on selected rigid joint axes. */
+  readonly jointResponse?: ReadonlyMap<JointHandle, JointResponse>;
   /** Cap linear speed in m/s after the solve and before advancing positions. */
   readonly maxLinearSpeed?: number;
   /** Use a frequency-based normal spring, relax after motion, then apply restitution. */
@@ -397,8 +405,9 @@ export function cachedFor(previous: CachedImpulse[], current: CachedImpulse, rad
 export type JointRowBuilder = (
   world: World,
   bodyOf: (handle: BodyHandle) => SolverBody,
-  dt: number
-) => { rows: Row[]; finish: () => void };
+  dt: number,
+  response?: StepHooks['jointResponse']
+) => { rows: Row[]; finish: () => void; relax?: () => void };
 
 /**
  * Assemble and warm start rows. After solveRows, finish() records velocities,
@@ -412,7 +421,8 @@ export function prepareConstraints(
   overrides: Map<ContactManifold, ContactMaterial>,
   results?: SolvedContact[],
   coupledSlots?: ReadonlySet<number>,
-  response?: ContactResponse
+  response?: ContactResponse,
+  jointResponse?: StepHooks['jointResponse']
 ) {
   const { iterations, baumgarte, slop, restitutionThreshold, warmStartRadius } =
     world.solver.options ?? SOLVER_DEFAULTS;
@@ -597,14 +607,15 @@ export function prepareConstraints(
     if (warmStart) cache.set(pairKey(m), entries);
   }
   for (const row of deferred) applyImpulse(row, row.impulse);
-  const joints = jointRows(world, bodyOf, dt);
+  const joints = jointRows(world, bodyOf, dt, jointResponse);
   // A persistent joint row may carry an impulse from the previous step.
   for (const row of joints.rows) {
     if (warmStart && row.mass > 0) applyImpulse(row, row.impulse);
     else row.impulse = 0;
   }
   const batch: SolverBatch = { iterations, joints: joints.rows, points };
-  return { batch, bodies, bodyOf, finish, writeVelocities };
+  const needsRelaxation = !!joints.relax || (!!relaxation && !!points.length);
+  return { batch, bodies, bodyOf, finish, writeVelocities, needsRelaxation };
 
   function writeVelocities() {
     const { linearVelocity, angularVelocity } = world.bodies.fields;
@@ -616,14 +627,23 @@ export function prepareConstraints(
   }
 
   function finish() {
-    if (points.length && relaxation) {
-      relaxation.relax(world, bodies);
-      // Recovery bias may have supported friction during position integration.
-      // Remove the excess before publishing velocities, reports or warm impulses.
-      // A larger rebound load must not increase the compression-phase friction.
-      for (const p of points) {
-        limitTangents(p);
-        if (p.rolling || p.resistance.length) sweepResistance(p, undefined, applyResistance);
+    if (needsRelaxation) {
+      // Integration may have capped the speed or advanced an asymmetric spin.
+      const f = world.bodies.fields;
+      for (const { slot, v, w } of bodies.values()) {
+        v.splice(0, 3, ...f.linearVelocity.subarray(3 * slot, 3 * slot + 3));
+        w.splice(0, 3, ...f.angularVelocity.subarray(3 * slot, 3 * slot + 3));
+      }
+      joints.relax?.();
+      relaxation?.relax();
+      if (relaxation) {
+        // Recovery bias may have supported friction during position integration.
+        // Remove the excess before publishing velocities, reports or warm impulses.
+        // A larger rebound load must not increase the compression-phase friction.
+        for (const p of points) {
+          limitTangents(p);
+          if (p.rolling || p.resistance.length) sweepResistance(p, undefined, applyResistance);
+        }
       }
     }
     // Cache this step's impulses for the next step's warm start, pair by pair.

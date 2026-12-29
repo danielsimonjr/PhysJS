@@ -34,6 +34,7 @@ import { removeJoint } from './joints';
 import { wakeSlot } from '../dynamics/sleep';
 import {
   makeRow,
+  applyImpulse,
   coupleAnchorRows,
   pointRow,
   rowSpeed,
@@ -553,7 +554,8 @@ function reaction(
 
 /** Share rows between the solver and the reaction readback. Linear rows
  * already act at B's anchor so only pure angular rows contribute a couple. */
-export const jointRows: JointRowBuilder = (world, bodyOf, dt) => {
+export const jointRows: JointRowBuilder = (world, bodyOf, dt, response) => {
+  const relaxed: { row: Row; mass: number }[] = [];
   const rows: Row[] = [];
   const finish: (() => void)[] = [];
   const correction = world.solver.options?.jointBaumgarte ?? SOLVER_DEFAULTS.jointBaumgarte;
@@ -568,8 +570,35 @@ export const jointRows: JointRowBuilder = (world, bodyOf, dt) => {
       if (joint.reaction) reaction(world, handle, joint, [0, 0, 0], [0, 0, 0]);
       continue;
     }
-    const linear = LINEAR_ROWS[modes.linear](joint, a, b, dt, correction);
-    const angular = ANGULAR_ROWS[modes.angular](joint, a, b, dt, correction);
+    const tuning = response?.get(handle);
+    const spring =
+      tuning &&
+      gains({ hertz: Math.min(tuning.hertz, 0.25 / dt), dampingRatio: tuning.dampingRatio }, dt);
+    const beta = spring?.bias ?? correction;
+    const linear = LINEAR_ROWS[modes.linear](joint, a, b, dt, beta);
+    const angular = ANGULAR_ROWS[modes.angular](joint, a, b, dt, beta);
+    if (spring) {
+      // Only the bilateral locking rows take this compliance. Discard the
+      // hard-anchor inverse block because the diagonal has changed.
+      for (const group of [linear, angular])
+        for (const [index, row] of group.entries()) {
+          if (
+            !row.mass ||
+            row.component ||
+            row.softness !== undefined ||
+            row.lower !== undefined ||
+            row.upper !== undefined
+          )
+            continue;
+          const softness = 1 / (row.mass * spring.gain);
+          const tuned = Number.isFinite(softness)
+            ? { ...row, softness, mass: 1 / (1 / row.mass + softness) }
+            : { ...row, mass: 0, target: 0 };
+          delete tuned.block;
+          group[index] = tuned;
+          relaxed.push({ row: tuned, mass: row.mass });
+        }
+    }
     rows.push(...linear, ...angular);
     finish.push(() => {
       const parts: Partial<Record<Component, { force: number[]; torque: number[] }>> = {};
@@ -613,6 +642,13 @@ export const jointRows: JointRowBuilder = (world, bodyOf, dt) => {
   }
   return {
     rows,
+    // Preserve the positional solve impulse for reaction reports. The
+    // second projection removes its bias from the outgoing velocities.
+    ...(relaxed.length && {
+      relax() {
+        for (const { row, mass } of relaxed) applyImpulse(row, -mass * rowSpeed(row));
+      },
+    }),
     finish: () => {
       for (const record of finish) record();
     },

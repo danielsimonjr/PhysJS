@@ -696,8 +696,11 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
   const control = new BoxWorldControl(world, shapeParts, options.config, options.explosionScales);
   const advance = options.advance ?? step;
   const substep: typeof step = (destination, dt) => {
-    advance(destination, dt, { ...control.hooks(), ...events.hooks() });
-    if (destination === world) events.commit(afterFrame + 1);
+    advance(destination, dt, { ...control.hooks(), ...events.hooks(), ...joints.hooks() });
+    if (destination === world) {
+      events.commit(afterFrame + 1);
+      joints.report(afterFrame + 1);
+    }
   };
   const history = createRecording(world, options.capacity);
   for (const handle of bodies.values()) requireSlot(world.bodies, handle);
@@ -855,6 +858,8 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
     hashes,
     queries,
     settings: control.settings,
+    jointSettings: joints.settings(),
+    jointEvents: joints.events,
     subscriptions: events.bindings(),
     pairEvents: events.reports,
     safetyFactors: new Map(

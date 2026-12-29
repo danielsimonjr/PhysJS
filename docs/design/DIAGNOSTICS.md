@@ -118,7 +118,7 @@ for (const frame of [0, 1, 4]) {
 
 The motor is off at frame zero. Its original target of 0.75 m/s and force cap of 50 N return at frame 1. Frame 4 shows the reverse target of −0.6 m/s with a cap of 35 N. For direct playback `replayBoxRecording(bytes)` supplies all bindings automatically.
 
-The importer pairs each 72-byte joint row with a simulation record of 252 bytes in 2D or 444 bytes in 3D. Awake joints are located by constraint graph color and local index. Other joints use the corresponding solver set. The importer checks each ID, type, owner and body link before installing the joint. It restores both local frames, collision policy, switches and control settings, including the Box2D pogo's persistent spring velocity and impulse. It leaves sleeping bodies asleep. Native warm-start rows, reaction reporting, per-joint solver tuning and event thresholds are discarded.
+The importer pairs each 72-byte joint row with a simulation record of 252 bytes in 2D or 444 bytes in 3D. Awake joints are located by constraint graph color and local index. Other joints use the corresponding solver set. The importer checks each ID, type, owner and body link before installing the joint. It restores both local frames, collision policy, switches and control settings, including the Box2D pogo's persistent spring velocity and impulse. It leaves sleeping bodies asleep. The image retains common constraint tuning and event thresholds in each joint binding. Warm-start rows and prior reaction reports are discarded.
 
 Box2D stores ordered segment IDs in each chain. Segment slots may have been recycled out of order. The importer recovers shared vertices and endpoint ghosts, checks adjacent segments and records the handle for every original segment in `shapeParts`. The image has no loop flag. Matching start and end points with consistent wraparound neighbours identify a loop. Broken ownership, inconsistent ghosts and self-intersections are rejected. Removing a chain retires its segment bindings.
 
@@ -150,26 +150,26 @@ Supported streams use little-endian single-precision positions, metres, and the 
 
 - Supported operations include gravity, motion locks, hit thresholds and recycling changes, body creation and destruction, disabling and enabling bodies, transforms, velocities, damping, gravity scale, forces, torques, impulses, sleep, shape creation and removal, positive density changes on mass-bearing shapes, friction, restitution, stationary surface materials, hit subscriptions and filter changes. Each frame can request 1–1024 substeps.
 - Native solver internals, state hashes, custom data and display metadata do not drive PhysJS. The returned `hashes` contain the recorded values for comparison with native tools. Use PhysJS checksums for PhysJS replay.
-- Default all-bit masks map to all 32 PhysJS bits. Other masks must fit 32 bits. Unsupported filters, unsupported opcodes such as live joint event threshold edits and malformed payloads cause a diagnostic with the opcode and byte offset. Commands are evaluated with PhysJS contact, mass and integration rules. Dynamic bodies must keep their origin at the mass centroid and axes aligned to principal inertia. Moving surface materials remain unsupported.
+- Default all-bit masks map to all 32 PhysJS bits. Other masks must fit 32 bits. Unsupported filters, unknown opcodes and malformed payloads cause a diagnostic with the opcode and byte offset. Commands are evaluated with PhysJS contact, mass and integration rules. Dynamic bodies must keep their origin at the mass centroid and axes aligned to principal inertia. Moving surface materials remain unsupported.
 
 Native rolling coefficients map to dimensionless [rolling resistance](COLLIDERS.md#rolling-resistance-and-angular-impulse). The [2D](../../functions/tests/fixtures/rolling.b2rec) and [3D](../../functions/tests/fixtures/rolling.b3rec) captures use a moving ball of radius 0.25 m on a static ball of radius 0.75 m. Their coefficients are 0.1 and 0.05. After four 10 ms frames, both steppers match the measured angular velocity components within 3 × 10⁻⁷ rad/s in 2D and 4 × 10⁻⁵ rad/s in 3D.
 
 ### Native opcode coverage
 
-The two pinned `recording_ops.inl` manifests above declare 154 Box2D and 159 Box3D opcodes. The [recording fixtures](../../functions/tests/fixtures/) contain all 151 and 156 opcodes respectively that the reader currently accepts. To reproduce the count, union the keys of `inspectBoxRecording(bytes).operations` across the 19 `.b2rec` files and separately across the 19 `.b3rec` files. Compare each set with the opcode column in the corresponding manifest. Each distinct command counts once, including metadata, markers and commands with restricted arguments. The counts describe command coverage. They do not measure numerical agreement.
+The two pinned `recording_ops.inl` manifests above declare 154 Box2D and 159 Box3D opcodes. The [recording fixtures](../../functions/tests/fixtures/) exercise all 154 and 159 opcodes respectively. To reproduce the count, union the keys of `inspectBoxRecording(bytes).operations` across the 20 `.b2rec` files and separately across the 20 `.b3rec` files. Compare each set with the opcode column in the corresponding manifest. Each distinct command counts once, including metadata, markers and commands with restricted arguments. The counts describe command coverage. They do not measure numerical agreement.
 
 The [automated inventory](../../functions/tests/box-opcodes.test.ts) replays each capture from its embedded snapshot through both steppers and compares final world checksums. It checks the union of replayed identifiers against the [pinned command lists](../../functions/tests/fixtures/box-opcodes.json). Each list contains the source URL, byte-level SHA-256 digest and the numeric identifier and name of each command. The test names every uncovered operation and fails on unknown identifiers, missing fixtures or unexpected changes to coverage.
 
-| Group | Box2D accepted / declared | Box3D accepted / declared | Commands that still raise a diagnostic |
+| Group | Box2D accepted / declared | Box3D accepted / declared | Scope of playback |
 | --- | ---: | ---: | --- |
-| World | 14 / 14 | 13 / 13 | — |
-| Bodies | 32 / 32 | 28 / 28 | — |
-| Shapes | 22 / 22 | 19 / 19 | — |
-| Chains | 4 / 4 | — | — |
-| Steps | 1 / 1 | 1 / 1 | — |
-| Joints | 69 / 72 | 85 / 88 | Common constraint tuning, force and torque threshold edits |
-| Spatial queries | 7 / 7 | 8 / 8 | — |
-| Hash and bounds markers | 2 / 2 | 2 / 2 | — |
+| World | 14 / 14 | 13 / 13 | PhysJS integration and contact recovery. Box3D stores its speculative switch. |
+| Bodies | 32 / 32 | 28 / 28 | Centred mass and principal inertia. Sweep timing differs. |
+| Shapes | 22 / 22 | 19 / 19 | Supported materials and 32-bit masks. Host callback code is absent. |
+| Chains | 4 / 4 | — | PhysJS owned chains and per-edge materials. |
+| Steps | 1 / 1 | 1 / 1 | One history sample per native step, up to 1024 substeps. |
+| Joints | 72 / 72 | 88 / 88 | PhysJS rows and reaction reports. See the tuning and threshold notes below. |
+| Spatial queries | 7 / 7 | 8 / 8 | Native results and independent PhysJS evaluation. |
+| Hash and bounds markers | 2 / 2 | 2 / 2 | Metadata. Native hashes cannot verify the PhysJS state. |
 
 ### Explosions and world settings
 
@@ -333,7 +333,15 @@ The initial commands are 0.75 m/s capped at 50 N and 1.5 rad/s capped at 30 N m.
 
 On frame 3 both native solvers report near-zero final speeds after relaxation. PhysJS reaches 0.035 m and 0.22 rad using the remaining travel divided by the substep duration, then stops on the next frame. The native solutions move slightly beyond those stops on frame 4. Expect differences from spring integration and finite solver iterations. The [planar](../../functions/tests/fixtures/link-controls.b2rec) and [spatial](../../functions/tests/fixtures/link-controls.b3rec) five-frame captures exercise the remaining families apart from distance. Both measured vector motors reached 1 m/s and 2 rad/s. Spatial wheel Z speed differed by under 0.0005 rad/s. On the frame with the spherical motor disabled the native Z speed was 1.654996 rad/s and PhysJS gave 1.711587 rad/s.
 
-Joint creation ignores native constraint tuning, event thresholds, drawing scale and user data. Live edits to common constraint tuning and force or torque event thresholds are unsupported and raise a diagnostic. Full PhysJS settings, including the solver's own stabilization and motor budgets, apply during replay. Changes and removals use PhysJS wake behavior. These captures check command and control behavior for the documented configurations. They do not establish identical trajectories for other mechanisms.
+### Common joint tuning and threshold events
+
+`jointSettings` maps each remaining native joint ID to its final `hertz`, `dampingRatio`, `forceThreshold` and `torqueThreshold`. The reader recovers these fields from the initial image and joint creation commands. Live edits preserve the joint and its dormant drives. Drawing scale and native user data have no effect.
+
+`jointEvents` contains at most one entry per joint per recorded step. Each entry includes `frame` (one-based), `jointId` (native), `joint` (PhysJS handle) and the measured force and torque magnitudes in N and N m. Meeting either threshold triggers a notification. A zero threshold reports even zero load on an awake solved joint. The joint remains connected. This is separate from PhysJS `breakForce` and `breakTorque` which remove a joint. PhysJS samples the reaction from each committed velocity solve. The native solver can also catch transient peaks during its internal iterations. Near a threshold the event sets can differ.
+
+The default 60 Hz and damping ratio 2 at creation preserve ordinary PhysJS stabilization. Other initial values or any explicit tuning command select [frequency-based joint recovery](MOTION.md#speed-and-contact-response). Motor budgets and travel limits still follow the PhysJS solver. Reaction reports include the recovery impulse before relaxation. Constrained stacks, changing axes and coupled motors can yield different final loads from a native simulation.
+
+The [Box2D](../../functions/tests/fixtures/joint-response.b2rec) and [Box3D](../../functions/tests/fixtures/joint-response.b3rec) captures start a radius 0.5 m ball at x = 2.1 m on a 2 m rigid tether. Gravity is zero. The embedded joint starts at 2 Hz with a damping ratio of 0.5. Over five 20 ms steps the commands switch to 1 Hz at ratio 2, then 0 Hz, then 20 Hz at ratio 1. A second ball on a weld receives 2 N m except on the zero-load third frame. Tether force thresholds are 1, 40, 0, 1 and 300 N. Weld torque thresholds are 1, 10, 0, 10 and 1 N m. The [native rows](../../functions/tests/fixtures/joint-response.json) give tether X position and speed, welded Z spin, then event counts for each joint. [Both PhysJS steppers](../../functions/tests/box-joints.test.ts) match all six event notifications in each capture, with position differences below 10⁻⁷ m and speed differences below 1.3 × 10⁻⁷ m/s.
 
 ### Distance joint recordings
 

@@ -5,6 +5,7 @@ import {
   quaternionRotate,
 } from '@danielsimonjr/mathts-functions';
 import {
+  COLLISION_DEFAULTS,
   SOLVER_DEFAULTS,
   type BodyHandle,
   type CachedManifold,
@@ -62,8 +63,6 @@ function motion(from: Vec, to: Vec) {
   return { rotation, rotate, move: (p: Vec) => add(position, rotate(sub(p, origin))) };
 }
 
-// Bound the difference between the two body rotations, even at a stationary contact.
-const MIN_ALIGNMENT = Math.cos(0.05 / 2);
 export function transport(
   old: CachedManifold,
   nowA: Vec,
@@ -72,7 +71,10 @@ export function transport(
 ): ContactManifold | undefined {
   const a = motion(old.poseA, nowA),
     b = motion(old.poseB, nowB);
-  if (Math.abs(dot(a.rotation, b.rotation)) < MIN_ALIGNMENT) return;
+  // A long offset collider can sweep through its partner while a contact near
+  // the rotation centre barely moves. Only a common rigid turn is reusable.
+  const sign = dot(a.rotation, b.rotation) < 0 ? -1 : 1;
+  if (a.rotation.some((x, i) => Math.abs(x - sign * b.rotation[i]!) > 8 * Number.EPSILON)) return;
   // Test both origins in the opposite body's frame. Common rigid motion cancels.
   if (
     length(sub(a.move(old.poseB.slice(0, 3)), nowB.slice(0, 3))) > limit ||
@@ -92,9 +94,14 @@ export function transport(
     const separation = sub(pa, pb);
     const depth = dot(separation, normal);
     if (depth < -old.margin || length(sub(separation, scale(normal, point.depth))) > limit) return;
-    // Recheck grazing contacts whose sign may be affected by lateral slip.
+    // A small sideways motion may invalidate an arbitrarily narrow face patch.
+    // Retest it, and any grazing witness whose sign is sensitive to roundoff.
     const slip = length(sub(separation, scale(normal, depth)));
-    if (slip > 1e-12 && Math.abs(depth) <= slip) return;
+    if (
+      slip > 8 * Number.EPSILON * Math.max(1, Math.abs(depth)) ||
+      Math.abs(depth) <= COLLISION_DEFAULTS.tolerance
+    )
+      return;
     const p = scale(add(pa, pb), 0.5);
     points.push({ position: [p[0]!, p[1]!, p[2]!], depth });
   }

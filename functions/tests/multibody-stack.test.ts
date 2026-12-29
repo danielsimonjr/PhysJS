@@ -98,7 +98,7 @@ it('transmits gravity to terrain in one step and matches a resting Chrono stack 
     );
   }
   expect(maxDrift).toBeLessThan(1e-8);
-  expect(worldCounters(world).cachedPoints).toBe(2);
+  expect(worldCounters(world).cachedPoints).toBe(3); // Two rigid points and the slider.
 }, 15000);
 
 it('conserves linear momentum and transmits an impact through two free bodies, with and without compression rebound', () => {

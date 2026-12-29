@@ -314,6 +314,7 @@ function aggregate(
       writeMassProperties(world, slot, BODY_FIELDS.mass.initial[0]!, BODY_FIELDS.inertia.initial);
     else writeMassProperties(world, slot, mass, inertia);
     refreshDerived(world, slot);
+    clearBodyImpulses(world, body);
   };
 }
 
@@ -470,6 +471,7 @@ export function removeColliders(world: World, handles: readonly ColliderHandle[]
   }
   const updates = Array.from(bodies, (body) => aggregate(world, body, [], removed));
   for (const update of updates) update();
+  if (removed.size) invalidateGeometry(world, (h) => removed.has(h));
   for (const h of removed) {
     wakeDependents(world, h, live(world, h));
     world.colliders.byHandle.delete(h);
@@ -492,6 +494,15 @@ function replace(world: World, handle: ColliderHandle, patch: Partial<ColliderRe
   world.colliders.byHandle.set(handle, next);
   for (const other of wake) wakeBody(world, other);
   if (physical(next)) wakeBody(world, next.body);
+  // A pair disabled and restored between solves must start cold. Retain
+  // the touching pairs used to emit transitions at the next step.
+  if (
+    (next.enabled ?? true) !== (record.enabled ?? true) ||
+    !!next.sensor !== !!record.sensor ||
+    next.collisionGroups !== record.collisionGroups ||
+    next.solverGroups !== record.solverGroups
+  )
+    clearContactImpulses(world, (h) => h === handle);
   // Sensor pairs ignore both skins. Unpadded contacts remain reusable.
   const cache = world.solver.manifolds;
   if (cache && !!next.sensor !== !!record.sensor) {
@@ -564,6 +575,7 @@ export function getCollider(world: World, handle: ColliderHandle): ColliderRecor
 
 /** Removes every collider attached to `body` (used by `removeBody`). */
 export function removeBodyColliders(world: World, body: BodyHandle): void {
+  invalidateGeometry(world, (h) => world.colliders.byHandle.get(h)?.body === body);
   const grids = world.colliders.voxels?.byHandle;
   if (grids) {
     const removed = new Set<ColliderHandle>();
@@ -867,6 +879,11 @@ export function setColliderShapes(world: World, edits: readonly ColliderShapeEdi
     return replacements.has(h) || (body !== undefined && massBodies.has(body));
   };
   invalidateGeometry(world, stale, (h) => replacements.has(h));
+}
+
+/** Retire old inverse-mass responses after changing a body's mobility. */
+export function clearBodyImpulses(world: World, body: BodyHandle) {
+  clearContactImpulses(world, (h) => world.colliders.byHandle.get(h)?.body === body);
 }
 
 export function clearContactImpulses(world: World, stale: (h: ColliderHandle) => boolean) {

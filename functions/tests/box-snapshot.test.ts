@@ -177,7 +177,7 @@ for (const dims of [2, 3] as const) {
     invalid(12, 2, 'precision');
     invalid(16, 0x7fc00000, 'non-finite');
     invalid(planar ? 113 : 109, 999, 'free ID');
-    invalid(planar ? 145 : 133, 1, 'initial joints');
+    invalid(planar ? 145 : 133, 1, 'array count');
     invalid(planar ? 325 : 437, 0x7fffffff, 'array count');
     invalid(planar ? 329 : 441, 0x7f800000, 'non-finite');
     invalid(planar ? 369 : 509, 0x3f800000, 'off-centre');

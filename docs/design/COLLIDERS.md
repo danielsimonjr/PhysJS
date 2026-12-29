@@ -39,6 +39,32 @@ const handles = addColliders(world, body, colliders);
 
 When attaching directly, the mass-weighted offsets must sum to zero and the combined off-diagonal inertia terms must vanish within relative tolerance 1e-12. Invalid edits throw before changing the world. Static and kinematic bodies do not require this balance.
 
+## Editing live geometry
+
+Call `setColliderShape(world, handle, shape)` between steps to replace one collider's shape while preserving its handle, owner and local pose. Density, material, surface velocity, masks, sensor state and enabled flag carry over. The setter copies input geometry. Read the new record with `getCollider` after the edit.
+
+Use `setColliderShapes(world, edits)` to change several colliders together. Each entry supplies `handle` and `shape`. Optional `offset` and `rotation` replace the corresponding local pose components. Validation checks each affected dynamic body's **final** mass balance, so two offset parts can grow together.
+
+```ts
+import { addBody, addColliders, createWorld, setColliderShapes } from '@danielsimonjr/physjs';
+
+const world = createWorld({ dims: 3 });
+const body = addBody(world, { type: 'dynamic' });
+const handles = addColliders(world, body, [-1, 1].map(x => ({
+  shape: { type: 'sphere' as const, radius: 0.2 },
+  offset: [x, 0, 0],
+  density: 800,
+})));
+setColliderShapes(world, handles.map(handle => ({
+  handle,
+  shape: { type: 'sphere' as const, radius: 0.3 },
+})));
+```
+
+A rejected batch leaves the world unchanged, including masses, caches, queued events and sleeping state. Handles must be live and distinct. An edit preserves velocities and recomputes the contributing mass and principal inertia. The body's momentum can therefore change. Set `contributesMass` on a batch entry to change its mass mode. A surface always has `contributesMass: false`, and that setting carries over when the surface becomes a solid unless explicitly overridden. Removing the last mass contribution restores infinite mass and inertia.
+
+Live queries see the new shapes immediately. A previously captured [query index](QUERY_INDEX.md) keeps its old geometry until `refresh()`. The broadphase updates bounds on its next search. Edits discard recycled geometry for the changed handles and clear corresponding warm impulses, including other contacts on bodies whose mass was recomputed. Physical edits wake the owners, previous supports and sleepers newly contacted by the edited shapes. Sensor overlaps never wake a sleeping counterpart. The next step compares the new contacts with the previous touching pairs and emits begin or end events for transitions.
+
 ## Surface geometry
 
 Zero-thickness `segment2d` and `triangle` shapes support contacts and raycasts on both sides by default. They have no mass. Use the following helpers to produce an array for `addColliders` or for a JSON or YAML asset's `colliders` field.
@@ -61,6 +87,27 @@ addColliders(world, ground, faces);
 ```
 
 Each face or segment has a separate handle and runs through the normal sweep-and-prune broadphase. Adjacent pieces can return multiple hits at seams. Ray tests ignore rays parallel to the surface. Use small enough timesteps for thin geometry.
+
+### Updating terrain vertices
+
+`addTriangleMesh` attaches the faces in index order and returns a binding containing the owning body, face handles, vertex count and a frozen copy of the index triples. Pass the binding to `setTriangleMeshVertices` with a complete replacement vertex array in body coordinates. The vertex count and connectivity remain fixed. Per-face settings and handles survive the update. A missing face, changed owner or degenerate triangle rejects the entire operation.
+
+```ts
+import { addBody, addTriangleMesh, createWorld, setTriangleMeshVertices } from '@danielsimonjr/physjs';
+
+const world = createWorld({ dims: 3 });
+const ground = addBody(world, { type: 'static' });
+const vertices = [[0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1]];
+const mesh = addTriangleMesh(world, ground, vertices, [0, 2, 1, 0, 3, 2]);
+vertices[2] = [1, 0.4, 1];
+setTriangleMeshVertices(world, mesh, vertices);
+```
+
+World snapshots include the current face geometry. Keep the binding alongside the snapshot for later edits. Its numeric handles belong to the originating world. Restoring that world to a snapshot containing the same mesh restores the faces behind those handles.
+
+For faces created with `addColliders`, call `setTerrainGeometry(world, handles, descriptors)` with the same number of segments or triangles on one body in their original order. Regenerate the descriptors with `heightfield`, `triangleMesh` or `chain2d`. Only the new geometry, local poses and one-sided settings are used. Material and interaction settings stay with the live handles. Regenerate an entire one-sided chain when changing shared vertices so both adjacent segments receive updated ghost angles. If using `setColliderShapes` directly for a chain segment, supply its new ghost vertices or set `oneSided` explicitly to replace its adjacency.
+
+Geometry changes take effect between simulation steps. They do not sweep the vertices through intermediate positions or impart a deformation velocity. Use small updates for moving terrain.
 
 ### One-sided chains
 

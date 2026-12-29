@@ -1,6 +1,18 @@
 /** Construct reusable collider arrays for addColliders or scenario assets. */
-import type { ColliderDescriptor, NumericInput } from '@danielsimonjr/physjs-core';
-import { readValue } from '../world/validate';
+import type {
+  BodyHandle,
+  ColliderDescriptor,
+  ColliderHandle,
+  NumericInput,
+  World,
+} from '@danielsimonjr/physjs-core';
+import { readValue, requireRecord } from '../world/validate';
+import {
+  addColliders,
+  getCollider,
+  setColliderShapes,
+  type ColliderShapeEdit,
+} from '../world/colliders';
 import { validateShape } from './shapes';
 
 export type SurfaceOptions = Omit<
@@ -117,4 +129,97 @@ export function heightfield(
     }
   }
   return triangleMesh(vertices, indices, surface);
+}
+
+/**
+ * Replace an ordered set of triangle or segment geometries on one body.
+ * Retain per-face material, mass mode, masks, sensors and enabled flags.
+ * Regenerate the descriptors with triangleMesh, heightfield or chain2d.
+ */
+export function setTerrainGeometry(
+  world: World,
+  handles: readonly ColliderHandle[],
+  descriptors: readonly ColliderDescriptor[]
+): void {
+  if (
+    !Array.isArray(handles) ||
+    !Array.isArray(descriptors) ||
+    handles.length !== descriptors.length
+  )
+    throw new RangeError('expected one terrain descriptor per handle');
+  if (!handles.length) return;
+  const owner = getCollider(world, handles[0]!)?.body;
+  const edits = Array.from(handles, (handle, i): ColliderShapeEdit => {
+    const old = getCollider(world, handle);
+    const d: ColliderDescriptor = descriptors[i]!;
+    requireRecord('terrain descriptor', d);
+    if (
+      !old ||
+      old.body !== owner ||
+      (old.shape.type !== 'triangle' && old.shape.type !== 'segment2d') ||
+      old.shape.type !== d.shape.type
+    )
+      throw new RangeError('expected live matching terrain on one body');
+    const segment = d.shape.type === 'segment2d';
+    return {
+      handle,
+      shape: d.shape,
+      offset: d.offset !== undefined ? d.offset : segment ? [0, 0] : [0, 0, 0],
+      rotation: d.rotation !== undefined ? d.rotation : segment ? [0] : [1, 0, 0, 0],
+      ...(segment && { oneSided: d.oneSided !== undefined ? d.oneSided : false }),
+      ...(d.ghostBefore !== undefined && { ghostBefore: d.ghostBefore }),
+      ...(d.ghostAfter !== undefined && { ghostAfter: d.ghostAfter }),
+    };
+  });
+  setColliderShapes(world, edits);
+}
+
+/** Fixed index triples and face handles of an attached triangle mesh. */
+export interface TriangleMeshBinding {
+  readonly body: BodyHandle;
+  readonly handles: readonly ColliderHandle[];
+  readonly indices: readonly number[];
+  readonly vertexCount: number;
+}
+
+/** Attach an indexed mesh and retain a private copy of the connectivity for vertex edits. */
+export function addTriangleMesh(
+  world: World,
+  body: BodyHandle,
+  vertices: readonly NumericInput[],
+  indices: NumericInput,
+  options: SurfaceOptions = {}
+): TriangleMeshBinding {
+  const faces = triangleMesh(vertices, indices, options);
+  const connectivity = Object.freeze(Array.from(indices));
+  const handles = addColliders(world, body, faces);
+  return Object.freeze({
+    body,
+    handles: Object.freeze(handles),
+    indices: connectivity,
+    vertexCount: vertices.length,
+  });
+}
+
+/** Move the vertices of a bound mesh in body coordinates, preserving topology and face IDs. */
+export function setTriangleMeshVertices(
+  world: World,
+  mesh: TriangleMeshBinding,
+  vertices: readonly NumericInput[]
+): void {
+  requireRecord('triangle mesh binding', mesh);
+  if (!Array.isArray(vertices) || vertices.length !== mesh.vertexCount)
+    throw new RangeError('mesh vertex count must be unchanged');
+  if (
+    !Array.isArray(mesh.handles) ||
+    !Array.isArray(mesh.indices) ||
+    mesh.handles.length * 3 !== mesh.indices.length
+  )
+    throw new RangeError('invalid triangle mesh connectivity');
+  for (const h of mesh.handles) {
+    const c = getCollider(world, h);
+    if (!c || c.body !== mesh.body || c.shape.type !== 'triangle')
+      throw new RangeError('expected live mesh triangles on the original body');
+  }
+  setTerrainGeometry(world, mesh.handles, triangleMesh(vertices, mesh.indices));
 }

@@ -176,6 +176,9 @@ export {
   type AxisLocks,
 } from './world/mobility';
 export {
+  setColliderShape,
+  setColliderShapes,
+  type ColliderShapeEdit,
   setColliderMaterial,
   setSurfaceVelocity,
   setMaterialRules,

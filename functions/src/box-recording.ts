@@ -12,7 +12,9 @@ import { applyForce, applyTorque } from './dynamics/loads';
 import { isSleeping, wakeBody } from './dynamics/sleep';
 import {
   addBody,
+  isBodyEnabled,
   removeBody,
+  setBodyEnabled,
   setAngularVelocity,
   setLinearVelocity,
   setPosition,
@@ -188,7 +190,6 @@ function newBody(world: World, r: Payload, bodies: Map<bigint, BodyHandle>) {
   const awake = r.flag(),
     bullet = r.flag(),
     enabled = r.flag();
-  if (!enabled) throw new RangeError('disabled body');
   r.flag(); // Native fast rotation flag.
   const recycle = r.flag();
   const id = r.id();
@@ -197,8 +198,10 @@ function newBody(world: World, r: Payload, bodies: Map<bigint, BodyHandle>) {
     type,
     position,
     rotation,
-    linearVelocity,
-    angularVelocity,
+    // Native disabled bodies have no velocity state, even if the
+    // creation command supplied a nonzero initial velocity.
+    enabled,
+    ...(enabled && { linearVelocity, angularVelocity }),
     linearDamping,
     angularDamping,
     gravityScale,
@@ -212,7 +215,7 @@ function newBody(world: World, r: Payload, bodies: Map<bigint, BodyHandle>) {
       sleepLinearSpeed: sleepThreshold,
       sleepAngularSpeed: sleepThreshold,
     });
-  if (!awake && canSleep) sleepBody(world, handle);
+  if (enabled && !awake && canSleep) sleepBody(world, handle);
   if (!recycle) setBodyContactRecycling(world, handle, false);
   bodies.set(id, handle);
 }
@@ -382,6 +385,19 @@ function frame(world: World, dt: number, count: number, advance: typeof step, co
 function bodyCommand(world: World, body: BodyHandle, op: number, r: Payload) {
   const planar = world.dims === 2;
   const slot = requireSlot(world.bodies, body);
+  const fields = world.bodies.fields;
+  const enabled = isBodyEnabled(world, body);
+  const disable = planar ? 0x36 : 0x34;
+  if (op === disable || op === disable + 1) {
+    const next = op !== disable;
+    if (next === enabled) return;
+    // Box discards its velocity state on disable and creates a zero
+    // state on enable. The simulation record retains pending loads.
+    setBodyEnabled(world, body, next);
+    fields.linearVelocity.fill(0, 3 * slot, 3 * slot + 3);
+    fields.angularVelocity.fill(0, 3 * slot, 3 * slot + 3);
+    return;
+  }
   if (op === (planar ? 0x38 : 0x36))
     return setAxisLocks(world, body, {
       translation: Array.from({ length: world.dims }, () => r.flag()),
@@ -400,11 +416,18 @@ function bodyCommand(world: World, body: BodyHandle, op: number, r: Payload) {
     setPosition(world, body, r.vec());
     return setRotation(world, body, r.rotation());
   }
-  if (op === 0x21) return setLinearVelocity(world, body, r.vec());
+  if (op === 0x21) {
+    const velocity = r.vec();
+    if (enabled) setLinearVelocity(world, body, velocity);
+    return;
+  }
   if (op === 0x22) return setBodyType(world, body, r.bodyType());
   if (op === 0x23) return r.skipName();
-  if (op === 0x24) return setAngularVelocity(world, body, r.angular());
-  const fields = world.bodies.fields;
+  if (op === 0x24) {
+    const velocity = r.angular();
+    if (enabled) setAngularVelocity(world, body, velocity);
+    return;
+  }
   if (planar && op === 0x29) {
     fields.force.fill(0, 3 * slot, 3 * slot + 3);
     fields.torque.fill(0, 3 * slot, 3 * slot + 3);
@@ -414,7 +437,8 @@ function bodyCommand(world: World, body: BodyHandle, op: number, r: Payload) {
   if (code >= 0x26 && code <= 0x2b) {
     const value = code === 0x28 || code === 0x2b ? r.angular() : r.vec();
     const point = code === 0x26 || code === 0x29 ? r.vec() : undefined;
-    if (!r.flag() && isSleeping(world, body)) return;
+    const wake = r.flag();
+    if (!enabled || (!wake && isSleeping(world, body))) return;
     if (code === 0x26) return applyForceAtPoint(world, body, value, point!);
     if (code === 0x27) return applyForce(world, body, value);
     if (code === 0x28) return applyTorque(world, body, value);
@@ -424,7 +448,11 @@ function bodyCommand(world: World, body: BodyHandle, op: number, r: Payload) {
   if (code === 0x2e) return setDamping(world, body, r.number(), fields.angularDamping[slot]!);
   if (code === 0x2f) return setDamping(world, body, fields.linearDamping[slot]!, r.number());
   if (code === 0x30) return setGravityScale(world, body, r.number());
-  if (code === 0x31) return r.flag() ? wakeBody(world, body) : sleepBody(world, body);
+  if (code === 0x31) {
+    const awake = r.flag();
+    if (!enabled) return;
+    return awake ? wakeBody(world, body) : sleepBody(world, body);
+  }
   throw new RangeError('unsupported body command');
 }
 

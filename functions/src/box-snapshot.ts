@@ -22,7 +22,7 @@ import {
   type BoxReplayOptions,
 } from './box-recording';
 import { setBodyContactRecycling } from './collision/recycle';
-import { addBody, refreshDerived, writeMassProperties } from './world/bodies';
+import { addBody, isBodyEnabled, refreshDerived, writeMassProperties } from './world/bodies';
 import { setBodySolverOptions } from './world/body-solver';
 import { addColliders, setCollisionGroups, setColliderEventThresholds } from './world/colliders';
 import { createWorld } from './world/create-world';
@@ -193,11 +193,7 @@ function solverSets(r: Image, pool: Pool, bodies: Pool) {
     total += sims.count;
     const states = r.array(stateSize, index === 2 ? sims.count : 0);
     if (!live && sims.count) throw new RangeError('inactive solver set has bodies');
-    if (index === 1 && sims.count) throw new RangeError('disabled body');
-    const joints = r.array(
-      r.planar ? 252 : 444,
-      live && index !== 1 && index !== 2 ? undefined : 0
-    );
+    const joints = r.array(r.planar ? 252 : 444, live && index !== 2 ? undefined : 0);
     r.array(r.planar ? 200 : 4); // Contact simulations or contact indices.
     r.array(4); // Island indices.
     return { sims, states, joints };
@@ -224,7 +220,12 @@ function bodyState(r: Image, sets: ReturnType<typeof solverSets>, index: number,
     type = b.bodyType();
   if (flags & ~(r.planar ? 0x1fff : 0x7fff) || (r.planar && flags & 0x400))
     throw new RangeError('unknown body flags or deferred mass update');
-  if ((type === 'static') !== (setIndex === 0) || (setIndex >= 3 && type !== 'dynamic'))
+  // Set 1 holds disabled bodies of every type. Only awake set 2 has
+  // velocity states. Sleep sets 3 and higher support dynamic bodies.
+  if (
+    setIndex !== 1 &&
+    ((type === 'static') !== (setIndex === 0) || (setIndex >= 3 && type !== 'dynamic'))
+  )
     throw new RangeError('unsupported body solver set');
   if (type !== 'dynamic' && flags & (r.planar ? 0x7 : 0x3f))
     throw new RangeError('axis locks on a non-dynamic body');
@@ -271,6 +272,7 @@ function bodyState(r: Image, sets: ReturnType<typeof solverSets>, index: number,
   return {
     descriptor: {
       type,
+      enabled: setIndex !== 1,
       position,
       rotation,
       ...(state && { linearVelocity: state.vec(), angularVelocity: state.angular() }),
@@ -586,8 +588,8 @@ function checkLinks(
   if (chains.size || seen !== 2 * data.liveJoints) throw new RangeError('unclaimed chain or joint');
 }
 
-/** Rejoin the sparse joint table with the appropriate simulation array. Sleeping
- * and static joints live in solver sets, awake joints in graph colors. */
+/** Rejoin the sparse joint table with the appropriate simulation array. Sleeping,
+ * static and disabled joints live in solver sets, awake joints in graph colors. */
 function restoreJoints(
   r: Image,
   world: World,
@@ -626,6 +628,8 @@ function restoreJoints(
       r.i32(sim + 12) !== r.i32(row + 60)
     )
       throw new RangeError('inconsistent joint or body IDs');
+    const disabled = !isBodyEnabled(world, bodyA) || !isBodyEnabled(world, bodyB);
+    if ((set === 1) !== disabled) throw new RangeError('inconsistent disabled joint set');
     const id = storedId(worldIndex, i, r.u16(row + 64));
     jointState.set(id, {
       handle: (world.joints.next + jointState.size) as JointHandle,

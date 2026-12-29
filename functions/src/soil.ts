@@ -296,6 +296,7 @@ function pad(rectangle: Rectangle, world?: World): Pad {
   const z = scale([Math.sin(yaw), 0, Math.cos(yaw)], length / 2);
   if (world) {
     const { body } = rectangle as SoilFootprint;
+    if (world.bodies.disabled?.has(body)) throw new RangeError('disabled soil pad owner');
     if (getBodyType(world, body) !== 'dynamic')
       throw new RangeError('Expected a dynamic soil body');
     const pose = bodyPose(world, body);

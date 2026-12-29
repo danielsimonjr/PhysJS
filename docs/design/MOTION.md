@@ -11,6 +11,33 @@ Use SI units and right-handed axes. World vectors have two components in a plana
 - `setKinematicTarget` moves a position-driven body during the next step. Velocities follow the position difference and shortest rotation, then reset at the destination. Pending targets survive snapshots.
 - `sleepBody`, `wakeBody`, `setGravity`, `setGravityScale` and `setDamping` control rest and response at runtime.
 
+### Pausing a body
+
+Set `enabled: false` in a body descriptor, including in a JSON or YAML scenario, to start a rigid body outside simulation. Call `setBodyEnabled(world, body, enabled)` to switch participation and `isBodyEnabled(world, body)` to read it. This works for static, kinematic and dynamic bodies. A sleeping body can support a stack. A paused body cannot.
+
+```ts
+import {
+  addBody, addCollider, createWorld, getPosition, setBodyEnabled, step,
+} from '@danielsimonjr/physjs';
+
+const world = createWorld({ dims: 2, gravity: [0, -10] });
+const body = addBody(world, {
+  type: 'dynamic', position: [1, 2], linearVelocity: [3, 0], enabled: false,
+});
+addCollider(world, body, { shape: { type: 'circle', radius: 0.5 }, density: 1 });
+for (let i = 0; i < 60; ++i) step(world, 1 / 120);
+console.log(getPosition(world, body)); // [1, 2]
+setBodyEnabled(world, body, true);
+for (let i = 0; i < 60; ++i) step(world, 1 / 120);
+console.log(getPosition(world, body)); // approximately [2.5, 0.729167]
+```
+
+The body keeps its handle and counts toward `bodyCount`. Its colliders retain their individual flags and mass contributions. Paused colliders drop out of world queries, swept collision tests and contacts. Rebuild any previously captured query index to reflect changes. A joint only solves with both endpoints enabled. Pausing releases supported sleepers and invalidates cached forces. The next step reports ended overlaps if the bodies are still apart. Reactivation also checks sleeping neighbors at the current pose.
+
+Direct edits remain available. Velocities, accumulated loads and kinematic targets survive a pause and a checkpoint. The next active step consumes one-step loads and targets. [Box recording playback](DIAGNOSTICS.md#disabled-bodies-in-box-recordings) follows the native velocity and force rules. Individual particles of an active soft body and proxies of an active multibody scene must stay enabled. An explicit soil pad also needs an enabled owner.
+
+For an independent comparison, use Rapier JS 0.21.0 in each dimension with one solver iteration and sleeping off. Start the same ball with Z components zero in 3D. Call `setEnabled(false)` immediately after setting its velocity. After 60 steps the position and velocity were unchanged and a +X ray from x = −2 m at the centre height missed. After enabling and stepping another 60 times, both native runs returned (2.500000954, 0.729167044) m, (3, −5) m/s and a ray distance of 4.000000954 m. [Regression tests](../../functions/tests/body-enabled.test.ts) check the position and distance to 1 μm. They also exercise both broad phases, the scalar and SIMD WebAssembly paths, two workers, named restarts and slot reuse.
+
 ### World-axis locks
 
 Use `setAxisLocks` on a dynamic body to zero selected velocity components immediately and wake the body. Each call replaces the previous settings. Omit a field to free that motion or pass `{}` to release everything. Switching body types clears the locks.

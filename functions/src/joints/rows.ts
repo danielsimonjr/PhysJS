@@ -517,6 +517,8 @@ export const jointRows: JointRowBuilder = (world, bodyOf, dt) => {
   const finish: (() => void)[] = [];
   const correction = world.solver.options?.jointBaumgarte ?? SOLVER_DEFAULTS.jointBaumgarte;
   for (const [handle, joint] of world.joints.byHandle) {
+    if (world.bodies.disabled?.has(joint.bodyA) || world.bodies.disabled?.has(joint.bodyB))
+      continue;
     const modes = MODES.get(joint.type)!;
     if (modes.linear === 'spring' || joint.type === 'filter') continue;
     const a = bodyOf(joint.bodyA);
@@ -575,6 +577,8 @@ export function applySpringLoads(world: World): void {
   const { fields } = world.bodies;
   const LINEAR = BODY_FIELDS.force.components;
   for (const [handle, joint] of world.joints.byHandle) {
+    if (world.bodies.disabled?.has(joint.bodyA) || world.bodies.disabled?.has(joint.bodyB))
+      continue;
     // A deliberately slow motor can move below the sleep speed.
     if (
       (joint.motor && joint.motor.speed !== 0 && joint.motor.maxEffort > 0) ||
@@ -641,5 +645,10 @@ export function applySpringLoads(world: World): void {
 /** Joint links as body pairs, for waking: a moving body wakes the bodies jointed to it. */
 export const jointLinks = (world: World) =>
   [...world.joints.byHandle.values()]
-    .filter((j) => j.type !== 'filter')
+    .filter(
+      (j) =>
+        j.type !== 'filter' &&
+        !world.bodies.disabled?.has(j.bodyA) &&
+        !world.bodies.disabled?.has(j.bodyB)
+    )
     .map(({ bodyA, bodyB }) => ({ bodyA, bodyB }));

@@ -4,6 +4,7 @@
  * kernels and narrowphase as `findContacts`.
  */
 
+import { activeCollider } from '../world/handles';
 import type {
   BodyHandle,
   BodyTypeName,
@@ -47,7 +48,7 @@ export interface QueryFilter {
 function* candidates(world: World, filter: QueryFilter = {}) {
   for (const [handle, c] of world.colliders.byHandle) {
     if (
-      c.enabled === false ||
+      !activeCollider(world, c) ||
       filter.excludeBody === c.body ||
       filter.excludeCollider === handle ||
       (filter.excludeSensors && c.sensor) ||

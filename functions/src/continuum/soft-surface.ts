@@ -21,7 +21,7 @@ import { add, cross, dot, length, scale, sub, unit } from '../collision/vector';
 import { wakeBody } from '../dynamics/sleep';
 import { jointExcludes } from '../joints/joints';
 import { groups } from '../world/colliders';
-import { requireSlot } from '../world/handles';
+import { requireSlot, activeCollider } from '../world/handles';
 import { fields, scalar } from './common';
 import type { SoftBody } from './soft-body';
 import { facetNormal } from './soft-skin';
@@ -274,7 +274,7 @@ export function surfaceHits(
   const read = (data: Float64Array, i: number) => Array.from(data.subarray(3 * i, 3 * i + 3));
   for (const [h, c] of world.colliders.byHandle) {
     const slot = requireSlot(world.bodies, c.body);
-    if (particles.has(slot) || c.sensor || c.enabled === false) continue;
+    if (particles.has(slot) || c.sensor || !activeCollider(world, c)) continue;
     const motion = rigidMotion(
       c.shape,
       colliderPose(world, c),

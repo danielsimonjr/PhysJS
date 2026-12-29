@@ -740,12 +740,14 @@ const physical = (record: ColliderRecord) => record.enabled !== false && !record
 function editWakeList(
   world: World,
   edits: ReadonlyMap<ColliderHandle, ColliderRecord>,
-  mode: 'edit' | 'activate' = 'edit'
+  mode: 'edit' | 'activate' | 'resume' = 'edit'
 ) {
+  const ignored = (c: ColliderRecord) => mode !== 'resume' && world.bodies.disabled?.has(c.body);
   const wake = new Set<BodyHandle>();
   const { byHandle } = world.colliders;
   const after = (h: ColliderHandle) => edits.get(h) ?? byHandle.get(h)!;
   for (const [h, c] of edits) {
+    if (ignored(c)) continue;
     const previous = byHandle.get(h);
     if (physical(c) || (previous && physical(previous))) wake.add(c.body);
   }
@@ -761,6 +763,8 @@ function editWakeList(
       const prior = byHandle.get(h)!;
       if (
         dependent &&
+        !ignored(prior) &&
+        !world.bodies.disabled?.has(dependent.body) &&
         physical(dependent) &&
         physical(prior) &&
         groupsMatch(prior.solverGroups, dependent.solverGroups)
@@ -778,6 +782,7 @@ function editWakeList(
   for (const h of byHandle.keys()) {
     const c = after(h);
     if (
+      world.bodies.disabled?.has(c.body) ||
       (onlySkinned && !c.contactSkin) ||
       !physical(c) ||
       wake.has(c.body) ||
@@ -788,7 +793,7 @@ function editWakeList(
   }
   if (!sleepers.size) return wake;
   for (const c of edits.values()) {
-    if (!physical(c)) continue;
+    if (ignored(c) || !physical(c)) continue;
     const box = contactAabb(world, c);
     const a = shapeProxy(c.shape, colliderPose(world, c));
     const candidates = isHalfSpace(c.shape)
@@ -797,6 +802,7 @@ function editWakeList(
     for (const h of candidates) {
       const other = after(h);
       if (
+        world.bodies.disabled?.has(other.body) ||
         !physical(other) ||
         !world.bodies.fields.asleep[requireSlot(world.bodies, other.body)] ||
         wake.has(other.body) ||
@@ -872,6 +878,16 @@ export function clearContactImpulses(world: World, stale: (h: ColliderHandle) =>
     )
       world.solver.cache.delete(key);
   }
+}
+
+/** Preserve pair history for end events but discard solver and geometric caches.
+ * Re-evaluate supports even when a paused body moved into a sleeping island. */
+export function refreshBodyCollisions(world: World, body: BodyHandle) {
+  const edits = new Map<ColliderHandle, ColliderRecord>();
+  for (const [h, c] of world.colliders.byHandle) if (c.body === body) edits.set(h, c);
+  const wake = editWakeList(world, edits, world.bodies.disabled?.has(body) ? 'resume' : 'edit');
+  for (const h of wake) if (!world.bodies.disabled?.has(h)) wakeBody(world, h);
+  invalidateGeometry(world, (h) => edits.has(h));
 }
 
 function invalidateGeometry(world: World, stale: (h: ColliderHandle) => boolean, geometry = stale) {

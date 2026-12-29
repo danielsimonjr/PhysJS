@@ -166,6 +166,7 @@ export {
   setJointMotor,
   setJointLimits,
   getJointReaction,
+  getTransmissionState,
   addJoint,
   getJoint,
   removeJoint,

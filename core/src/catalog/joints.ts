@@ -25,6 +25,8 @@ export type JointAxis = keyof typeof JointAxesMask;
 export type LinearMode =
   /** The anchors coincide: three velocity rows. */
   | 'locked'
+  /** Equal tangential velocity at a pair of pitch points. */
+  | 'transmission'
   /** A fixed separation between anchors. */
   | 'distance'
   /** An upper bound on the anchor separation. */
@@ -92,6 +94,7 @@ export interface JointTypeRecord {
 }
 
 const axis = { components: 3, rule: 'finite' } as const;
+const positiveScalar = { components: 1, scalar: true, rule: 'positive' } as const;
 const optionalNonNegative = {
   components: 1,
   scalar: true,
@@ -139,6 +142,20 @@ export const JOINT_TYPES = deepFreeze([
       secondaryAxis: { ...axis, optional: true },
       lockedAxes: optionalNonNegative,
     },
+  },
+  {
+    name: 'pulley',
+    linear: 'transmission',
+    angular: 'free',
+    dims: [2, 3],
+    params: { axis: { ...axis, optional: true }, radiusA: positiveScalar, radiusB: positiveScalar },
+  },
+  {
+    name: 'gear',
+    linear: 'transmission',
+    angular: 'free',
+    dims: [2, 3],
+    params: { axis: { ...axis, optional: true }, ratio: positiveScalar },
   },
   { name: 'filter', linear: 'free', angular: 'free', dims: [2, 3], params: {} },
   {
@@ -270,7 +287,11 @@ export const JOINT_TYPES = deepFreeze([
     linear: 'rope',
     angular: 'free',
     dims: [2, 3],
-    params: { maxLength: optionalNonNegative },
+    params: {
+      maxLength: optionalNonNegative,
+      stiffness: { ...positiveScalar, optional: true },
+      damping: optionalNonNegative,
+    },
   },
   {
     name: 'spherical',

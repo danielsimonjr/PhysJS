@@ -362,7 +362,8 @@ export function prepareConstraints(
   jointRows: JointRowBuilder,
   dt: number,
   overrides: Map<ContactManifold, ContactMaterial>,
-  results?: SolvedContact[]
+  results?: SolvedContact[],
+  coupledSlots?: ReadonlySet<number>
 ) {
   const { iterations, baumgarte, slop, restitutionThreshold, warmStartRadius } =
     world.solver.options ?? SOLVER_DEFAULTS;
@@ -376,6 +377,9 @@ export function prepareConstraints(
   };
   const cache = new Map<string, CachedImpulse[]>();
   const points: PointRows[] = [];
+  // Do not let a cached support impulse become a neighbour's measured
+  // approach speed or restitution target in a coupled rigid stack.
+  const deferred: Row[] = [];
   for (const m of manifolds) {
     const a = bodyOf(m.bodyA);
     const b = bodyOf(m.bodyB);
@@ -473,6 +477,7 @@ export function prepareConstraints(
         // A newly locked degree of freedom can remove the entire response.
         for (const row of [p.normal, ...p.tangents]) {
           if (row.mass === 0) row.impulse = 0;
+          else if (coupledSlots?.has(a.slot) || coupledSlots?.has(b.slot)) deferred.push(row);
           else applyImpulse(row, row.impulse);
         }
       }
@@ -481,6 +486,7 @@ export function prepareConstraints(
     points.push(...rows);
     if (warmStart) cache.set(pairKey(m), entries);
   }
+  for (const row of deferred) applyImpulse(row, row.impulse);
   const joints = jointRows(world, bodyOf, dt);
   // A persistent joint row may carry an impulse from the previous step.
   for (const row of joints.rows) {
@@ -488,7 +494,7 @@ export function prepareConstraints(
     else row.impulse = 0;
   }
   const batch: SolverBatch = { iterations, joints: joints.rows, points };
-  return { batch, finish };
+  return { batch, bodies, finish };
 
   function finish() {
     // Cache this step's impulses for the next step's warm start, pair by pair.
@@ -594,8 +600,9 @@ function solveCone(p: PointRows, metric: ConeMetric) {
   }
 }
 
-/** The same ordered projected Gauss-Seidel sweeps run in either execution mode. */
-export function solveRows({ iterations, joints, points }: SolverBatch) {
+/** One ordinary sweep can also alternate with reduced-coordinate contacts.
+ * The same row objects retain their impulses until final readback. */
+export function rigidSweeps({ joints, points }: SolverBatch) {
   const project = (row: Row, lo: number, hi: number, target = row.target) => {
     const next = Math.min(
       hi,
@@ -607,7 +614,7 @@ export function solveRows({ iterations, joints, points }: SolverBatch) {
     applyImpulse(row, next - row.impulse);
     row.impulse = next;
   };
-  for (let sweep = 0; sweep < iterations; sweep++) {
+  function solveJoints() {
     for (let i = 0; i < joints.length; i++) {
       const row = joints[i]!;
       if (row.block) {
@@ -615,6 +622,9 @@ export function solveRows({ iterations, joints, points }: SolverBatch) {
         i += 2;
       } else project(row, row.lower ?? -Infinity, row.upper ?? Infinity);
     }
+  }
+  function sweep() {
+    solveJoints();
     for (const p of points) {
       if (p.cone) solveCone(p, p.cone);
       else {
@@ -637,14 +647,33 @@ export function solveRows({ iterations, joints, points }: SolverBatch) {
       }
     }
   }
-  // Only contacts with a compressive impulse can return energy. Keep the
-  // friction and resistance budgets at their end-of-compression values.
-  const rebounds = points
-    .filter((p) => p.rebound !== undefined && p.normal.impulse > 0)
-    .map((p) => ({ normal: p.normal, compression: p.normal.impulse, speed: p.rebound! }));
-  // Neighbouring rebounds can increase this point's separation speed. Never
-  // retract the compression impulse that supported its tangential response.
-  if (rebounds.length)
-    for (let sweep = 0; sweep < iterations; sweep++)
-      for (const p of rebounds) project(p.normal, p.compression, Infinity, p.speed);
+  // Freeze the friction budget at the end of compression. When a link
+  // can generate rebound, passive rigid supports must still transmit the
+  // added normal load. Never withdraw a point's compression impulse.
+  function rebound(coupled = false) {
+    let active = false;
+    const rows: { normal: Row; compression: number; speed: number }[] = [];
+    for (const { normal, rebound } of points) {
+      const bounce = rebound !== undefined && normal.impulse > 0;
+      if (bounce) active = true;
+      if (bounce || coupled)
+        rows.push({ normal, compression: normal.impulse, speed: bounce ? rebound : normal.target });
+    }
+    return {
+      active,
+      sweep() {
+        if (coupled) solveJoints();
+        for (const p of rows) project(p.normal, p.compression, Infinity, p.speed);
+      },
+    };
+  }
+  return { sweep, rebound };
+}
+
+/** The same ordered projected Gauss-Seidel sweeps run in either execution mode. */
+export function solveRows(batch: SolverBatch) {
+  const solver = rigidSweeps(batch);
+  for (let i = 0; i < batch.iterations; i++) solver.sweep();
+  const rebound = solver.rebound();
+  if (rebound.active) for (let i = 0; i < batch.iterations; i++) rebound.sweep();
 }

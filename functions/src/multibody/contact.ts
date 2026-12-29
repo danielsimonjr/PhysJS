@@ -16,7 +16,14 @@ import { scalar } from '../continuum/common';
 import { worldInverseInertia } from '../dynamics/sample';
 import { wakeSlot } from '../dynamics/sleep';
 import { projectFrictionCone } from '../dynamics/friction-cone';
-import { COMBINERS, tangents, type SolvedContact } from '../dynamics/solver';
+import {
+  COMBINERS,
+  tangents,
+  rigidSweeps,
+  type SolverBatch,
+  type SolverBody,
+  type SolvedContact,
+} from '../dynamics/solver';
 import { queueContactReports } from '../world/events';
 import { requireSlot } from '../world/handles';
 import { columns, type MultibodyFrame } from './dynamics';
@@ -66,7 +73,8 @@ function rigidPart(
   handle: BodyHandle,
   point: Vec,
   direction: number[],
-  couple: boolean
+  couple: boolean,
+  bodies?: ReadonlyMap<number, SolverBody>
 ) {
   const pose = bodyPose(world, handle);
   const slot = requireSlot(world.bodies, handle);
@@ -75,8 +83,13 @@ function rigidPart(
   const at = slot * 3;
   const linear = couple ? zero : direction;
   const angular = couple ? direction : cross(sub(point, pose.position), direction);
-  const v = state.linearVelocity.subarray(at, at + 3),
-    w = state.angularVelocity.subarray(at, at + 3);
+  const originalV = state.linearVelocity.subarray(at, at + 3),
+    originalW = state.angularVelocity.subarray(at, at + 3);
+  // Awake participants of ordinary constraints have staged velocities.
+  // The world arrays still hold post-load, pre-warm-start velocities.
+  const staged = bodies?.get(slot);
+  const v = staged?.inverseMass ? staged.v : originalV,
+    w = staged?.inverseMass ? staged.w : originalW;
   const inv = state.inverseMass[slot]!;
   const dv = linear.map((x, i) => (lock?.translation[i] ? 0 : inv * x));
   const dw = inv
@@ -94,9 +107,11 @@ function rigidPart(
     coupling(other: { dv: Vec; dw: Vec }) {
       return dot(linear, other.dv) + dot(angular, other.dw);
     },
-    speed() {
+    speed(initial = false) {
       let sum = 0;
-      for (let i = 0; i < 3; i++) sum += linear[i]! * v[i]! + angular[i]! * w[i]!;
+      const linearSpeed = initial ? originalV : v,
+        spin = initial ? originalW : w;
+      for (let i = 0; i < 3; i++) sum += linear[i]! * linearSpeed[i]! + angular[i]! * spin[i]!;
       return sum;
     },
     apply(amount: number) {
@@ -123,7 +138,8 @@ function row(
   contact: ContactManifold,
   point: Vec,
   direction: number[],
-  couple = false
+  couple = false,
+  bodies?: ReadonlyMap<number, SolverBody>
 ) {
   const jacobians = new Map<ContactMechanism, number[]>();
   let rigid: ReturnType<typeof rigidPart> | undefined;
@@ -131,7 +147,7 @@ function row(
     const link = links.get(body);
     const axis = body === contact.bodyA ? neg(direction) : direction;
     if (!link) {
-      rigid = rigidPart(world, body, point, axis, couple);
+      rigid = rigidPart(world, body, point, axis, couple, bodies);
       continue;
     }
     const { mechanism, index } = link;
@@ -165,10 +181,10 @@ function row(
     (s, p) => s + (p.motion.constrained ? 0 : p.inverse),
     rigidInverse
   );
-  const measure = (states?: State[]) =>
+  const measure = (states?: State[], initial = false) =>
     parts.reduce(
       (s, p, i) => s + p.measure((states?.[i] ?? p.mechanism.state).velocity),
-      rigid?.speed() ?? 0
+      rigid?.speed(initial) ?? 0
     );
   return {
     direction,
@@ -191,6 +207,7 @@ function row(
     impulse: 0,
     stopSpeed: Infinity,
     speed: () => measure(),
+    initialSpeed: () => measure(undefined, true),
     trial(amount: number) {
       const states = parts.map(({ motion, raw }) =>
         motion.project(motion.free.map((v, i) => v + amount * raw[i]!))
@@ -346,8 +363,9 @@ export function solveLinkContacts(
   links: ContactMap,
   manifolds: ContactManifold[],
   dt: number,
-  iterations: number
-): MultibodyContact[] {
+  iterations: number,
+  shared?: { batch: SolverBatch; bodies: ReadonlyMap<number, SolverBody> }
+): () => MultibodyContact[] {
   const options = world.solver.options;
   const { slop, baumgarte, restitutionThreshold } = options ?? SOLVER_DEFAULTS;
   const points = manifolds.flatMap((contact) => {
@@ -364,9 +382,9 @@ export function solveLinkContacts(
     const tangentAxes = world.dims === 2 ? [[-n[1]!, n[0]!, 0]] : tangents(n);
     return contact.points.map(({ position, depth }) => {
       const axis = (d: number[], angular = false) =>
-        row(world, links, contact, position, d, angular);
+        row(world, links, contact, position, d, angular, shared?.bodies);
       const normal = axis(n);
-      const speed = normal.speed();
+      const speed = normal.initialSpeed();
       const stiffness = options?.contactStiffness;
       const gain =
         stiffness !== undefined && depth >= 0 ? dt * stiffness + (options?.contactDamping ?? 0) : 0;
@@ -414,7 +432,9 @@ export function solveLinkContacts(
     if (amount === 0) return;
     r.apply(scalar('contact impulse', amount, 'finite'));
   };
-  for (let i = 0; i < iterations; i++)
+  const rigid = shared && rigidSweeps(shared.batch);
+  for (let i = 0; i < iterations; i++) {
+    rigid?.sweep();
     for (const p of points) {
       const normal = p.normal;
       if (p.cone) {
@@ -442,35 +462,50 @@ export function solveLinkContacts(
         apply(r, Math.max(-max, Math.min(max, r.impulse - r.speed() / r.inverse)) - r.impulse);
       }
     }
-  // Rebound can add normal impulse but cannot withdraw the compression
-  // impulse that already supplied the tangential and angular budgets.
-  const rebounds = points.flatMap((p) =>
-    p.rebound !== undefined && p.normal.impulse > 0
-      ? [{ normal: p.normal, speed: p.rebound, capped: p.reboundCapped, minimum: p.normal.impulse }]
-      : []
-  );
-  if (rebounds.length)
-    for (let i = 0; i < iterations; i++)
+  }
+  // Compression freezes friction. A rebound at either kind of contact
+  // can be transmitted through an otherwise passive supporting stack.
+  const rigidRebound = options?.frictionModel === 'compression' ? rigid?.rebound(true) : undefined;
+  const active = points.some((p) => p.rebound !== undefined && p.normal.impulse > 0);
+  if (active || rigidRebound?.active) {
+    const rebounds = points.flatMap((p) => {
+      const bounce = p.rebound !== undefined && p.normal.impulse > 0;
+      if (!bounce && !rigid) return [];
+      return [
+        {
+          normal: p.normal,
+          speed: bounce ? p.rebound! : p.target,
+          capped: bounce ? p.reboundCapped : p.capped,
+          minimum: p.normal.impulse,
+        },
+      ];
+    });
+    for (let i = 0; i < iterations; i++) {
+      rigidRebound?.sweep();
       for (const p of rebounds)
         apply(p.normal, normalChange(p.normal, p.speed, 0, p.capped, p.minimum));
+    }
+  }
   for (const { motion, state } of mechanisms) motion.commit(state);
-  // These manifolds bypass the ordinary rigid-body solver. Report their
-  // initial approach speeds with the final impulses, including rebound.
-  queueContactReports(world, points, dt);
-  const total = (rows: Row[]) =>
-    rows.reduce((sum, r) => add(sum, scale(r.direction, r.impulse)), [0, 0, 0]);
-  const id = (body: BodyHandle) => {
-    const link = links.get(body);
-    return link?.mechanism.model.links[link.index]!.id;
+  return () => {
+    // These manifolds bypass the ordinary rigid-body solver. Report their
+    // initial approach speeds with the final impulses, including rebound.
+    queueContactReports(world, points, dt);
+    const total = (rows: Row[]) =>
+      rows.reduce((sum, r) => add(sum, scale(r.direction, r.impulse)), [0, 0, 0]);
+    const id = (body: BodyHandle) => {
+      const link = links.get(body);
+      return link?.mechanism.model.links[link.index]!.id;
+    };
+    return points.map((p) => ({
+      contact: p.contact,
+      linkA: id(p.contact.bodyA),
+      linkB: id(p.contact.bodyB),
+      position: p.position,
+      normalImpulse: p.normal.impulse,
+      normalForce: p.normal.impulse / dt,
+      impulse: total([p.normal, ...p.frictionRows]),
+      angularImpulse: total(p.resistance.map((r) => r.row)),
+    }));
   };
-  return points.map((p) => ({
-    contact: p.contact,
-    linkA: id(p.contact.bodyA),
-    linkB: id(p.contact.bodyB),
-    position: p.position,
-    normalImpulse: p.normal.impulse,
-    normalForce: p.normal.impulse / dt,
-    impulse: total([p.normal, ...p.frictionRows]),
-    angularImpulse: total(p.resistance.map((r) => r.row)),
-  }));
 }

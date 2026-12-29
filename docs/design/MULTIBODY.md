@@ -304,9 +304,57 @@ The two masses are 2 kg and 1 kg, with isotropic moments of 0.4 and 0.2 kg m². 
 
 An independent Chrono 10.0.0 run used `ChSystemNSC`, `ChLinkLockSpherical`, no gravity, sleeping or collisions, and PSOR with a 300-iteration cap and tolerance 10⁻¹². The initial velocities agreed with the analytical solution. At 240 Hz the maximum difference between PhysJS and Chrono COM positions at 0.25, 0.5, 0.75 and 1 s was below 0.112 mm. Maximum PhysJS pin separation over one second fell from 0.424 mm at 120 Hz to 0.107 mm at 240 Hz.
 
+### Rigid stacks supporting a mechanism
+
+Set `coupleRigidBodies: true` in the options to `stepMultibodyScene` or `stepMultibodyScenes` when a mechanism loads several bodies in contact. The [stack example](../../examples/articulation-stack.json) places a 3 kg vertical slider on two free spheres of masses 2 and 1 kg. Gravity is 10 m/s². The floor must carry all 60 N from the first step.
+
+```ts
+import { readFileSync } from 'node:fs';
+import {
+  addBody,
+  addCollider,
+  createMultibody,
+  createMultibodyScene,
+  createWorld,
+  drainEvents,
+  stepMultibodyScene,
+} from '@danielsimonjr/physjs';
+
+const input = JSON.parse(readFileSync('examples/articulation-stack.json', 'utf8'));
+const world = createWorld(input.world);
+const floor = addBody(world, { type: 'static', position: [0, -1, 0] });
+addCollider(world, floor, input.ground);
+for (const body of input.bodies) addCollider(world, addBody(world, body), input.ball);
+const scene = createMultibodyScene(
+  world,
+  createMultibody(input.mechanism),
+  new Map([['press', [input.ball]]])
+);
+const [point] = stepMultibodyScene(scene, input.dt, input.options);
+console.log(point?.normalForce); // 30 N at the slider
+for (const event of drainEvents(world))
+  if (event.type === 'contactForce' && event.bodyA === floor)
+    console.log(event.totalForceMagnitude); // 60 N at the floor
+```
+
+Each sweep solves ordinary joints and contacts in the connected stack, followed by the link contacts. Both passes update the same linear and angular velocities. Changes reach the next sweep before any poses advance. In compression mode, rebound at either kind of contact can add impulse through neighbours while their friction budgets remain fixed. Ordinary impulses still warm start when enabled. The solver measures approach speeds before applying those cached impulses.
+
+`iterations` controls the number of shared sweeps and defaults to the world solver count. Raise it for longer chains, large mass ratios or tight force tolerances. The stack includes dynamic bodies reachable from a link through responding contacts or ordinary joints. A common floor or prescribed support does not connect separate stacks. Unrelated rigid islands use the world count. Loads such as explicit springs still apply once per step. The returned array covers the link contacts. Set `contactForceThreshold` on participating colliders and use `drainEvents` for rigid contact loads, or `getJointReaction` for ordinary joints.
+
+#### Stack checks against Chrono
+
+Both runs used frictionless spheres of radius 0.5 m, zero restitution, sleeping disabled and steps of 1/120 s. Chrono 10.0.0 used `ChSystemNSC`, Bullet collision detection, `ChLinkLockPrismatic` for the 3 kg sphere and PSOR with at most 300 iterations and tolerance 10⁻¹². Chrono forces come from `ComputeContactForces` and `GetContactForce`. PhysJS used 160 shared sweeps. Over 120 steps, PhysJS retained the 60, 50 and 30 N loads at the three interfaces with less than 10⁻⁸ m of vertical drift.
+
+| Vertical contact load | PhysJS step 1 | Chrono step 1 | PhysJS step 120 | Chrono step 120 |
+| --- | ---: | ---: | ---: | ---: |
+| Floor (N) | 60.000000 | 59.984873 | 60.000000 | 59.993955 |
+| Slider (N) | 30.000000 | 29.990514 | 30.000000 | 29.996115 |
+
+A second run put the 1, 2 and 3 kg spheres at X = 0, 1 and 2 m, aligned the slider with X, disabled gravity and moved the floor out of reach. Only the slider started in motion at −3 m/s. Conservation of linear momentum and zero relative speed predict −1.5 m/s for each sphere. After one step, PhysJS matched that value within 10⁻⁸ m/s and Chrono measured −1.499991, −1.499998 and −1.500004 m/s.
+
 ### Scope and numerical limits
 
-Mechanisms can exchange contact impulses with one another and with ordinary static, kinematic and dynamic bodies. Only point and fixed-distance joints connect separate models. Ordinary world joints cannot use mapped link proxies. Ordinary world contacts and joints are solved first. Their response to subsequent link impacts propagates through rigid stacks on later steps. Link contacts use discrete detection with a speculative margin and start each step with zero impulse. Fast motion can tunnel, and crowded contact patches may need more sweeps. Use shorter scene steps to check convergence. Dense joint solves and the rollback snapshot make this path best suited to small mechanisms.
+Mechanisms can exchange contact impulses with one another and with ordinary static, kinematic and dynamic bodies. Only point and fixed-distance joints connect separate models. Ordinary world joints cannot use mapped link proxies. By default the world solves ordinary contacts and joints first, so a subsequent link impulse reaches the rest of a stack on later steps. Enable `coupleRigidBodies` for same-step propagation. Link contacts use discrete detection with a speculative margin and start each step with zero impulse. Fast motion can tunnel, and crowded contact patches may need more sweeps. Use shorter scene steps to check convergence. Dense joint solves and the rollback snapshot make this path best suited to small mechanisms.
 
 ## URDF and prescribed motion
 

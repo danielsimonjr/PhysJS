@@ -1,0 +1,39 @@
+{
+  "world": {
+    "dims": 3,
+    "gravity": [0, -10, 0],
+    "solver": {
+      "sleeping": false,
+      "warmStart": true,
+      "recycleContacts": true,
+      "broadphase": "tree"
+    }
+  },
+  "mechanism": {
+    "gravity": [0, -10, 0],
+    "links": [
+      {
+        "id": "press",
+        "type": "prismatic",
+        "mass": 3,
+        "inertia": [0.3, 0.3, 0.3],
+        "axis": [0, 1, 0],
+        "origin": [0, 2.5, 0]
+      }
+    ]
+  },
+  "ball": {
+    "shape": { "type": "sphere", "radius": 0.5 },
+    "density": 1,
+    "contributesMass": false,
+    "friction": 0,
+    "contactForceThreshold": 0
+  },
+  "ground": { "shape": { "type": "box", "halfExtents": [2, 1, 2] }, "density": 1, "friction": 0 },
+  "bodies": [
+    { "type": "dynamic", "mass": 1, "inertia": [0.1, 0.1, 0.1], "position": [0, 0.5, 0] },
+    { "type": "dynamic", "mass": 2, "inertia": [0.2, 0.2, 0.2], "position": [0, 1.5, 0] }
+  ],
+  "options": { "coupleRigidBodies": true, "iterations": 160 },
+  "dt": 0.008333333333333333
+}

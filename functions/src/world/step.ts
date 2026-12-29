@@ -135,7 +135,8 @@ export function beginStep(
   position: typeof step = advancePosition,
   hooks?: StepHooks,
   initiators?: ReadonlySet<BodyHandle>,
-  collision = localDetection(world, dt, hooks, initiators)
+  collision = localDetection(world, dt, hooks, initiators),
+  coupledSlots?: ReadonlySet<number>
 ) {
   const store = world.bodies;
   const overrides = new Map<ContactManifold, ContactMaterial>();
@@ -166,9 +167,9 @@ export function beginStep(
   if (world.locks) for (const h of world.locks.keys()) constrainVelocity(world, h);
   wakeTouched(world, [...solving, ...jointLinks(world)]);
   updateTouching(world, manifolds);
-  const solve = prepareConstraints(world, solving, jointRows, dt, overrides, results);
+  const solve = prepareConstraints(world, solving, jointRows, dt, overrides, results, coupledSlots);
   const prepared = hooks?.profile ? performance.now() : 0;
-  return { batch: solve.batch, finish };
+  return { batch: solve.batch, bodies: solve.bodies, finish };
   function finish(jobs = 0) {
     const solved = hooks?.profile ? performance.now() : 0;
     if (detection.next) world.solver.manifolds = detection.next;

@@ -352,6 +352,34 @@ Both runs used frictionless spheres of radius 0.5 m, zero restitution, sleeping 
 
 A second run put the 1, 2 and 3 kg spheres at X = 0, 1 and 2 m, aligned the slider with X, disabled gravity and moved the floor out of reach. Only the slider started in motion at −3 m/s. Conservation of linear momentum and zero relative speed predict −1.5 m/s for each sphere. After one step, PhysJS matched that value within 10⁻⁸ m/s and Chrono measured −1.499991, −1.499998 and −1.500004 m/s.
 
+#### Reduced slider checks against Rapier 2D and 3D
+
+The [measured samples](../../functions/tests/fixtures/rapier-mixed.json) come from independent runs of the Rapier 2D and 3D 0.21.0 compatibility packages. Each run used a fixed parent at the origin and `createMultibodyJoint(JointData.prismatic(...), parent, slider, true)` for the 3 kg body. The parent anchor was at the initial slider centre and the child anchor at local zero. The 1 and 2 kg bodies were free. The tests use the same masses, radii, floor dimensions, timestep and material settings as the Chrono stack above, with circles and a rectangular floor in 2D. Each Rapier ball collider used `setMass` and each dynamic body had sleeping disabled.
+
+The default Rapier run used four solver iterations and one internal PGS iteration. A second run tested the stiff contact limit by keeping four solver iterations and setting `integrationParameters.numInternalPgsIterations = 40` and `integrationParameters.contact_natural_frequency = 100000`. PhysJS used the same 160 shared sweeps as the preceding example in both dimensions. These runs compare physical outcomes at the stated settings. Iterations in the two solvers have different costs and integration schedules.
+
+Forces are magnitudes from contact events with threshold zero, using `totalForceMagnitude()` in Rapier. The fixture orders stack forces from the floor upwards. Drift is the largest absolute vertical displacement of any body over all 120 steps. Peak speed covers steps 91–120.
+
+| Engine and settings | Floor at step 1 (N) | Floor at step 120 (N) | Drift (mm) | Peak speed (mm/s) |
+| --- | ---: | ---: | ---: | ---: |
+| PhysJS 2D and 3D | 60.000000 | 60.000000 | <0.00001 | <0.00001 |
+| Rapier 2D default | 40.886703 | 60.004314 | 4.454136 | 0.649304 |
+| Rapier 3D default | 40.879887 | 60.004311 | 4.454374 | 0.649308 |
+| Rapier 2D stiff | 59.999756 | 59.999996 | 0 | 0.000189 |
+| Rapier 3D stiff | 59.999813 | 59.999996 | 0 | 0.000188 |
+
+Rapier's default floor reaction differed from PhysJS by up to 19.13 N on the first step and less than 0.0044 N on the last. The stiff runs agreed within 0.00025 N on the first step. Zero drift means the sampled single-precision positions stayed at their initial values.
+
+The second check drives the assembly from the free end. With no floor or gravity and the slider along X, place the centres at 0, 1 and 2 m. Launch only the 1 kg body at +3 m/s. The perfectly inelastic solution has all three bodies moving at 0.5 m/s. Measure the first step and multiply the two event forces by 1/120 s to obtain impulses in order from the striking body to the slider. Both dimensions gave the same results at the precision shown.
+
+| Engine and settings | X velocities in mass order (m/s) | Impulses (N s) |
+| --- | --- | --- |
+| PhysJS | 0.500000, 0.500000, 0.500000 | 2.500000, 1.500000 |
+| Rapier default | 0.437993, 0.512401, 0.513914 | 2.562007, 1.537204 |
+| Rapier stiff | 0.499995, 0.500001, 0.500005 | 2.500005, 1.500002 |
+
+The [regression tests](../../functions/tests/reference-mixed.test.ts) check the analytical loads, drift, impact speeds and impulses separately from the differences to both captures. The largest impulse difference was 0.062007 N s at default Rapier settings and below 0.000005 N s in the stiff runs.
+
 ### Scope and numerical limits
 
 Mechanisms can exchange contact impulses with one another and with ordinary static, kinematic and dynamic bodies. Only point and fixed-distance joints connect separate models. Ordinary world joints cannot use mapped link proxies. By default the world solves ordinary contacts and joints first, so a subsequent link impulse reaches the rest of a stack on later steps. Enable `coupleRigidBodies` for same-step propagation. Link contacts use discrete detection with a speculative margin and start each step with zero impulse. Fast motion can tunnel, and crowded contact patches may need more sweeps. Use shorter scene steps to check convergence. Dense joint solves and the rollback snapshot make this path best suited to small mechanisms.

@@ -4,9 +4,9 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-PhysJS is being rebuilt as a rigid-body physics engine (bodies, shapes, collision, constraints, queries) with the same monorepo layout and API style as MathTS. It takes all units, physical constants and mathematics from MathTS and defines none of its own. The design, scope and 0.x milestones are in [docs/design/PHYSICS_ENGINE_PLAN.md](docs/design/PHYSICS_ENGINE_PLAN.md). The end goal is for [fourJS](https://github.com/danielsimonjr/fourJS) to replace its physics and math layers with PhysJS and MathTS, through a `@fourjs/physics-physjs` adapter.
+PhysJS simulates 2D and 3D rigid bodies with collision detection, friction, restitution, joints, queries and snapshot replay. Use the TypeScript stepper or opt into an AssemblyScript WebAssembly kernel. MathTS supplies physical constants, shape properties and quaternion operations.
 
-**Status: 0.1 milestone, bodies and integration.** A 3D world holds static, dynamic and kinematic bodies in struct-of-arrays storage and steps them with semi-implicit Euler under MathTS standard gravity, applied forces and torques, and damping. Collision, contacts and joints are later milestones. Mass from a collider's shape and density waits on MathTS [#378](https://github.com/danielsimonjr/MathTS/issues/378); until then a dynamic body takes an explicit `mass` and principal `inertia`.
+See the [scientific engine design and validation plan](docs/design/SCIENTIFIC_ENGINE.md) for the simulation and presentation interfaces.
 
 ```ts
 import { addBody, applyForce, createWorld, getPosition, step } from '@danielsimonjr/physjs';
@@ -25,12 +25,30 @@ getPosition(world, ball); // [x, y, z] in metres
 
 Rotations are unit quaternions `[w, x, y, z]`, the MathTS convention. Body types, per-body fields, integrators and shapes are data tables in `core/src/catalog/`.
 
+## Run a scenario
+
+```ts
+import { readFileSync } from 'node:fs';
+import { createWasmStepper, loadScenario, uptMechanics } from '@danielsimonjr/physjs';
+
+const source = readFileSync('examples/drop.yaml', 'utf8');
+const { world, bodies } = loadScenario(source, 'yaml');
+const advance = createWasmStepper();
+for (let i = 0; i < 60; i++) advance(world, 1 / 120);
+console.log(uptMechanics(world, bodies.get('left')!));
+```
+
+- [JSON and YAML scenarios](docs/design/SCENARIOS.md) compose reusable bodies and colliders into named instances with joints.
+- [AssemblyScript integration](docs/design/WASM.md) preserves the TypeScript contact and joint solver.
+- [fourJS, WebGL, WebGPU and WebRTC](docs/design/SCIENTIFIC_ENGINE.md) consume poses without changing the world.
+- [UPT and Physlib](docs/design/TENSOR.md) expose classical observables and generate a conditional Lean theorem for a free particle.
+
 ## Packages
 
-| Package                      | Directory    | Contents                                                                             |
-| ---------------------------- | ------------ | ------------------------------------------------------------------------------------ |
-| `@danielsimonjr/physjs`      | `functions/` | The public API: worlds, bodies, loads, `step`; later collision, constraints, queries |
-| `@danielsimonjr/physjs-core` | `core/`      | Types, data catalogs (body types, body fields, integrators, shapes), world defaults  |
+| Package                      | Directory    | Contents                                                                            |
+| ---------------------------- | ------------ | ----------------------------------------------------------------------------------- |
+| `@danielsimonjr/physjs`      | `functions/` | The public API: worlds, collisions, constraints, queries, scenarios and adapters    |
+| `@danielsimonjr/physjs-core` | `core/`      | Types, data catalogs (body types, body fields, integrators, shapes), world defaults |
 
 ## The Lean proofs moved to UPT
 

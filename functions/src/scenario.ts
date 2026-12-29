@@ -1,0 +1,184 @@
+/** Portable, declarative initial conditions. Runtime state uses snapshot/restore. */
+import type {
+  BodyDescriptor,
+  BodyHandle,
+  ColliderDescriptor,
+  JointDescriptor,
+  JointHandle,
+  World,
+  WorldOptions,
+} from '@danielsimonjr/physjs-core';
+import { parseDocument, stringify } from 'yaml';
+import { addJoint } from './joints/joints';
+import { addBody, removeBody } from './world/bodies';
+import { addCollider } from './world/colliders';
+import { createWorld } from './world/create-world';
+import { rejectUnknownKeys, requireRecord } from './world/validate';
+
+export type ScenarioFormat = 'json' | 'yaml';
+
+export interface ScenarioAsset {
+  readonly id: string;
+  readonly body: BodyDescriptor;
+  readonly colliders?: readonly ColliderDescriptor[];
+}
+
+export interface ScenarioInstance extends Pick<
+  BodyDescriptor,
+  'position' | 'rotation' | 'linearVelocity' | 'angularVelocity'
+> {
+  readonly id: string;
+  readonly asset: string;
+}
+
+export interface ScenarioJoint extends Omit<JointDescriptor, 'bodyA' | 'bodyB'> {
+  readonly id: string;
+  readonly bodyA: string;
+  readonly bodyB: string;
+}
+
+export interface Scenario {
+  readonly version: 1;
+  readonly world: Omit<WorldOptions, 'initialBodyCapacity'>;
+  readonly assets: readonly ScenarioAsset[];
+  readonly instances: readonly ScenarioInstance[];
+  readonly joints?: readonly ScenarioJoint[];
+}
+
+export interface LoadedScenario {
+  readonly world: World;
+  readonly bodies: ReadonlyMap<string, BodyHandle>;
+  readonly joints: ReadonlyMap<string, JointHandle>;
+  readonly scenario: Scenario;
+}
+
+const rootKeys = new Set(['version', 'world', 'assets', 'instances', 'joints']);
+const assetKeys = new Set(['id', 'body', 'colliders']);
+const instanceKeys = new Set([
+  'id',
+  'asset',
+  'position',
+  'rotation',
+  'linearVelocity',
+  'angularVelocity',
+]);
+
+function rows<T extends { readonly id: string }>(
+  name: string,
+  values: readonly T[]
+): Map<string, T> {
+  if (!Array.isArray(values)) throw new TypeError(`${name} must be an array`);
+  const result = new Map<string, T>();
+  for (const item of values as readonly T[]) {
+    requireRecord(name, item);
+    const id = item.id;
+    if (typeof id !== 'string' || !id.trim())
+      throw new TypeError(`${name} needs a non-empty string id`);
+    if (result.has(id)) throw new RangeError(`duplicate ${name} id "${id}"`);
+    result.set(id, item);
+  }
+  return result;
+}
+
+function resolve<T>(table: ReadonlyMap<string, T>, id: string, label: string): T {
+  const value = table.get(id);
+  if (value === undefined) throw new RangeError(`unknown ${label} reference "${id}"`);
+  return value;
+}
+
+function instantiate(
+  world: World,
+  asset: ScenarioAsset,
+  overrides: Partial<BodyDescriptor>
+): BodyHandle {
+  const body = addBody(world, { ...asset.body, ...overrides });
+  for (const collider of asset.colliders ?? []) addCollider(world, body, collider);
+  return body;
+}
+
+/** Validate and instantiate the entire document in a fresh world. */
+function build(scenario: Scenario): LoadedScenario {
+  requireRecord('scenario', scenario);
+  rejectUnknownKeys('scenario', scenario, rootKeys);
+  if (scenario.version !== 1) throw new RangeError('expected scenario version 1');
+  requireRecord('world', scenario.world);
+  if ('initialBodyCapacity' in scenario.world)
+    throw new TypeError('initialBodyCapacity is not a scenario field');
+  const world = createWorld(scenario.world);
+  const assets = rows('assets', scenario.assets);
+  // Check even unused templates and values that an instance might override.
+  const scratch = createWorld(scenario.world);
+  for (const asset of assets.values()) {
+    rejectUnknownKeys('asset', asset, assetKeys);
+    requireRecord('asset body', asset.body);
+    if (asset.colliders !== undefined && !Array.isArray(asset.colliders))
+      throw new TypeError('colliders must be an array');
+    if (asset.body.type === 'dynamic' && !asset.colliders?.length && asset.body.mass === undefined)
+      throw new TypeError('dynamic asset requires mass or colliders');
+    removeBody(scratch, instantiate(scratch, asset, {}));
+  }
+  const bodies = new Map<string, BodyHandle>();
+  for (const instance of rows('instances', scenario.instances).values()) {
+    rejectUnknownKeys('instance', instance, instanceKeys);
+    const { id, asset, ...overrides } = instance;
+    bodies.set(id, instantiate(world, resolve(assets, asset, 'asset'), overrides));
+  }
+  const joints = new Map<string, JointHandle>();
+  for (const joint of rows('joints', scenario.joints ?? []).values()) {
+    const { id, bodyA, bodyB, ...descriptor } = joint;
+    joints.set(
+      id,
+      addJoint(world, {
+        ...descriptor,
+        bodyA: resolve(bodies, bodyA, 'instance'),
+        bodyB: resolve(bodies, bodyB, 'instance'),
+      })
+    );
+  }
+  return { world, bodies, joints, scenario };
+}
+
+function parseYaml(text: string): unknown {
+  const doc = parseDocument(text, { schema: 'core', resolveKnownTags: false });
+  const error = doc.errors[0] ?? doc.warnings[0];
+  if (error) throw error;
+  return doc.toJS({ maxAliasCount: 0 });
+}
+
+function checkFormat(format: ScenarioFormat): void {
+  if (format !== 'json' && format !== 'yaml') throw new RangeError('expected json or yaml');
+}
+
+/** Reject values that JSON would silently replace with null or drop. */
+function portable(_key: string, value: unknown): unknown {
+  if (
+    value === null ||
+    value === undefined ||
+    (typeof value === 'number' && !Number.isFinite(value))
+  )
+    throw new TypeError('scenario values must be defined, non-null and finite');
+  if (ArrayBuffer.isView(value) && !(value instanceof DataView))
+    return Array.from(value as unknown as ArrayLike<number>);
+  return value;
+}
+
+/** Parse a single document and resolve its named references. */
+export function loadScenario(text: string, format: ScenarioFormat = 'json'): LoadedScenario {
+  checkFormat(format);
+  if (format === 'json') return build(JSON.parse(text, portable) as Scenario);
+  return createScenario(parseYaml(text) as Scenario);
+}
+
+/** Normalize typed vectors and keep an independent copy of the initial conditions. */
+export function createScenario(scenario: Scenario): LoadedScenario {
+  return build(JSON.parse(JSON.stringify(scenario, portable)) as Scenario);
+}
+
+/** Encode validated initial conditions, including unused assets. */
+export function serializeScenario(scenario: Scenario, format: ScenarioFormat = 'json'): string {
+  checkFormat(format);
+  const json = JSON.stringify(scenario, portable, 2);
+  const data = JSON.parse(json) as Scenario;
+  build(data);
+  return format === 'json' ? json : stringify(data);
+}

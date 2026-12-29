@@ -51,21 +51,40 @@ function* integrating(world: World): Generator<[number, BodyTypeRecord]> {
  * The result depends only on the world state and `dt`.
  */
 export function step(world: World, dt: number): void {
+  stepWithPhases(world, dt, advanceVelocity, advancePosition);
+}
+
+function advanceVelocity(world: World, dt: number): void {
+  const integrator = INTEGRATORS[world.integrator];
+  for (const [slot, row] of integrating(world)) {
+    loadSample(world, slot, row, dt, sample);
+    integrator.velocity(world.bodies, slot, sample, dt);
+  }
+}
+
+function advancePosition(world: World, dt: number): void {
+  const integrator = INTEGRATORS[world.integrator];
+  for (const [slot] of integrating(world)) integrator.position(world.bodies, slot, dt);
+}
+
+/** Shared pipeline. The solver can wake bodies between the two integration phases. */
+export function stepWithPhases(
+  world: World,
+  dt: number,
+  velocity: typeof step,
+  position: typeof step
+): void {
   if (!VALUE_RULES.positive.test(dt)) {
     throw new RangeError(`dt must be ${VALUE_RULES.positive.description}; got ${dt}`);
   }
-  const integrator = INTEGRATORS[world.integrator];
   const store = world.bodies;
   applySpringLoads(world);
-  for (const [slot, row] of integrating(world)) {
-    loadSample(world, slot, row, dt, sample);
-    integrator.velocity(store, slot, sample, dt);
-  }
+  velocity(world, dt);
   const manifolds = findContacts(world, { margin: SOLVER_DEFAULTS.contactMargin });
   wakeTouched(world, [...manifolds, ...jointLinks(world)]);
   updateTouching(world, manifolds);
   solveConstraints(world, manifolds, jointRows, dt);
-  for (const [slot] of integrating(world)) integrator.position(store, slot, dt);
+  position(world, dt);
   flattenBodies(world);
   updateSleep(world, dt);
   for (const name of ACCUMULATORS) {

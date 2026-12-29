@@ -194,6 +194,16 @@ export * from './diagnostics';
 export * from './vehicle';
 export { setJointServo, setWheelSteering } from './joints/joints';
 export * from './instruments';
+export {
+  enuToGeodetic,
+  geodeticToEnu,
+  readGnss,
+  readMagnetometer,
+  type GnssReference,
+  type GnssSample,
+  type MagnetometerSample,
+} from './navigation';
+export * from './acquisition';
 export * from './urdf';
 export * from './collision/query-index';
 export * from './multibody';

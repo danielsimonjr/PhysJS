@@ -272,7 +272,8 @@ function advanceSoft(
   for (const s of bodies) {
     if (s.world !== world) throw new RangeError('soft body belongs to another world');
     const links = new Set<string>();
-    if (s.selfContacts) for (const e of s.edges) if (e.active) links.add(softPair(e.a, e.b));
+    if (s.selfContacts || surface?.selfBodies.has(s))
+      for (const e of s.edges) if (e.active) links.add(softPair(e.a, e.b));
     adjacent.set(s, links);
     for (const [index, h] of s.particles.entries()) {
       if (world.bodies.disabled?.has(h)) throw new RangeError('disabled soft particle');
@@ -309,10 +310,10 @@ function advanceSoft(
   const detect =
     surface &&
     (() => {
-      const pairSearch = surface.deformable && (bodies.length > 1 || bodies[0]?.selfContacts);
+      const pairSearch = surface.deformable && (bodies.length > 1 || surface.selfBodies.size > 0);
       const facets = pairSearch ? [...movingFacets(world, bodies, dt, surface)] : undefined;
       hits = surfaceHits(world, bodies, slots, dt, surface, facets);
-      if (facets) pairs = deformableHits(world, facets, adjacent, dt, surface);
+      if (facets) pairs = deformableHits(world, facets, adjacent, dt);
       // Static supports cannot couple two dynamic islands.
       for (const hit of hits)
         if (getBodyType(world, hit.rigidBody) === 'dynamic')

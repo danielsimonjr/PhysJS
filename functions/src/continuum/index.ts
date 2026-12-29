@@ -166,3 +166,4 @@ export {
   type SoftSkinHit,
   type SoftSkinProjection,
 } from './soft-skin-query';
+export * from './soft-cluster';

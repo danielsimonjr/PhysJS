@@ -1,0 +1,173 @@
+/** Recorded world controls, including shape-dependent explosion impulses. */
+import { convexHull3D } from '@danielsimonjr/mathts-functions';
+import type { ColliderHandle, ColliderRecord, World } from '@danielsimonjr/physjs-core';
+import type { Payload } from './box-recording';
+import { resetBroadphaseTree } from './collision/broadphase';
+import { colliderProxy } from './collision/contacts';
+import { proximity } from './collision/narrowphase';
+import { bodyPose, directionToLocal, directionToWorld } from './collision/pose';
+import { pointProxy, type Proxy } from './collision/proxy';
+import { cross, dot, length, neg, scale, sub } from './collision/vector';
+import { applyImpulse } from './dynamics/actions';
+import type { StepHooks } from './dynamics/solver';
+import { getBodyType } from './world/bodies';
+import { activeCollider } from './world/handles';
+
+export interface BoxWorldSettings {
+  maxLinearSpeed: number;
+  contactHertz: number;
+  contactDampingRatio: number;
+  contactSpeed: number;
+  restitutionIterations?: number | undefined;
+  restitutionPropagation?: boolean | undefined;
+  speculative?: boolean | undefined;
+}
+
+function projected(world: World, c: ColliderRecord, p: Proxy, n: number[]) {
+  if (world.dims === 2) {
+    const transverse = [-n[1]!, n[0]!, 0];
+    const span = sub(p.support(transverse), p.support(neg(transverse)));
+    return dot(span, transverse) + 2 * p.radius;
+  }
+  if (p.ends) {
+    const axis = sub(p.ends[0], p.ends[1]);
+    return Math.PI * p.radius ** 2 + 2 * p.radius * length(cross(axis, n));
+  }
+  if (c.shape.type === 'convexPolyhedron') {
+    const points = c.shape.vertices.map((v) => Array.from(v));
+    const d = directionToLocal(p.pose!, n);
+    // Integrating absolute projected face area counts both sides of a closed hull.
+    let area = 0;
+    for (const [i, j, k] of convexHull3D(points))
+      area += Math.abs(dot(d, cross(sub(points[j]!, points[i]!), sub(points[k]!, points[i]!)))) / 4;
+    return area;
+  }
+  return 0;
+}
+
+function explode(
+  world: World,
+  r: Payload,
+  scales: ReadonlyMap<bigint, number>,
+  parts: ReadonlyMap<bigint, ColliderHandle[]>
+) {
+  const maskBits = r.id();
+  if (maskBits > 0xffffffffn && maskBits !== 0xffffffffffffffffn)
+    throw new RangeError('unsupported explosion mask');
+  const mask = Number(maskBits & 0xffffffffn);
+  const origin = r.vec();
+  if (world.dims === 2) origin.push(0);
+  const radius = r.number(),
+    falloff = r.number(),
+    intensity = r.number();
+  if (radius < 0 || falloff < 0) throw new RangeError('invalid explosion radii');
+  const target = pointProxy(origin);
+  const weights = new Map<ColliderHandle, number>();
+  for (const [id, weight] of scales) for (const h of parts.get(id) ?? []) weights.set(h, weight);
+  for (const [handle, c] of world.colliders.byHandle) {
+    const weight = weights.get(handle) ?? 1;
+    if (
+      !weight ||
+      !(mask & (c.collisionGroups?.membership ?? 0xffffffff)) ||
+      !activeCollider(world, c) ||
+      getBodyType(world, c.body) !== 'dynamic'
+    )
+      continue;
+    const p = colliderProxy(world, c);
+    const hit = proximity(p, target);
+    if (hit.separation > radius + falloff) continue;
+    const contact = hit.separation > 0 ? hit.pointA : p.center;
+    const offset = sub(contact, origin);
+    const distance = length(offset);
+    const direction =
+      distance > 10 * 2 ** -23
+        ? scale(offset, 1 / distance)
+        : directionToWorld(bodyPose(world, c.body), [1, 0, 0]);
+    const attenuation =
+      hit.separation <= radius ? 1 : (radius + falloff - hit.separation) / falloff;
+    const magnitude = intensity * projected(world, c, p, direction) * attenuation * weight;
+    applyImpulse(
+      world,
+      c.body,
+      scale(direction, magnitude).slice(0, world.dims),
+      contact.slice(0, world.dims)
+    );
+  }
+}
+
+export class BoxWorldControl {
+  readonly settings: BoxWorldSettings;
+  readonly scales: Map<bigint, number>;
+  private tuned: boolean;
+
+  constructor(
+    private readonly world: World,
+    private readonly parts: Map<bigint, ColliderHandle[]>,
+    config?: Readonly<BoxWorldSettings>,
+    scales?: ReadonlyMap<bigint, number>
+  ) {
+    this.scales = new Map(scales);
+    for (const [id, scale] of this.scales)
+      if (!parts.has(id) || world.dims !== 3 || !Number.isFinite(scale))
+        throw new RangeError('invalid explosion scale binding');
+    const planar = world.dims === 2;
+    const settings: BoxWorldSettings = (this.settings = {
+      maxLinearSpeed: config?.maxLinearSpeed ?? 400,
+      contactSpeed: config?.contactSpeed ?? 3,
+      contactHertz: config?.contactHertz ?? 30,
+      contactDampingRatio: config?.contactDampingRatio ?? 10,
+      ...(planar
+        ? {
+            restitutionIterations: config?.restitutionIterations ?? 2,
+            restitutionPropagation: config?.restitutionPropagation ?? false,
+          }
+        : { speculative: config?.speculative ?? true }),
+    });
+    // Retain conventional PhysJS response for legacy recordings with no tuning request.
+    this.tuned =
+      settings.contactSpeed !== 3 ||
+      settings.contactHertz !== 30 ||
+      settings.contactDampingRatio !== 10 ||
+      (planar && (settings.restitutionIterations !== 2 || !!settings.restitutionPropagation));
+  }
+
+  hooks(): StepHooks {
+    const s = this.settings;
+    return {
+      maxLinearSpeed: s.maxLinearSpeed,
+      ...(this.tuned && {
+        contactResponse: {
+          hertz: s.contactHertz,
+          dampingRatio: s.contactDampingRatio,
+          maxSpeed: s.contactSpeed,
+          restitutionIterations: s.restitutionIterations ?? 1,
+          propagate: s.restitutionPropagation ?? false,
+        },
+      }),
+    };
+  }
+
+  command(op: number, r: Payload) {
+    const s = this.settings;
+    if (op === 0x07) explode(this.world, r, this.scales, this.parts);
+    else if (op === 0x08) {
+      s.contactHertz = Math.max(0, r.number());
+      s.contactDampingRatio = Math.max(0, r.number());
+      s.contactSpeed = Math.max(0, r.number());
+      this.tuned = true;
+    } else if (op === 0x0a) {
+      s.maxLinearSpeed = r.number();
+      if (!(s.maxLinearSpeed > 0)) throw new RangeError('invalid maximum linear speed');
+    } else if (op === 0x0c) resetBroadphaseTree(this.world);
+    else if (op === 0x0d && this.world.dims === 3) {
+      // Box3D 0.1.0 stores this switch but never consults it during contact generation.
+      s.speculative = r.flag();
+    } else if (op === 0x0d && this.world.dims === 2) {
+      s.restitutionIterations = Math.min(63, Math.max(0, r.int()));
+      this.tuned = true;
+    } else if (op === 0x0e && this.world.dims === 2) {
+      s.restitutionPropagation = r.flag();
+      this.tuned = true;
+    } else throw new RangeError('unsupported world command');
+  }
+}

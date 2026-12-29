@@ -38,6 +38,7 @@ function materialPoint(
   options: SurfaceOptions
 ) {
   const { nodes, weights } = hit;
+  const mesh = hit.cluster === undefined ? undefined : options.clusterSets[hit.cluster]![hit.mesh!];
   const particles = nodes.map((i) => bodyOf(s.particles[i]!));
   const point: SolverBody = {
     slot: -1,
@@ -64,6 +65,7 @@ function materialPoint(
   function material(name: Property) {
     return (
       options[name] ??
+      mesh?.[name] ??
       nodes.reduce((v, i, k) => {
         const h = s.colliders[i];
         const p = h === undefined ? undefined : s.world.colliders.byHandle.get(h);
@@ -174,6 +176,11 @@ export function surfaceConstraint(
       body: hit.body,
       face: hit.face,
       ...(hit.skin !== undefined && { skin: hit.skin, barycentric: hit.barycentric }),
+      ...(hit.cluster !== undefined && {
+        cluster: hit.cluster,
+        mesh: hit.mesh,
+        barycentric: hit.barycentric,
+      }),
       nodes: hit.nodes,
       weights: hit.weights,
       collider: hit.collider,

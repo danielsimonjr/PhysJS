@@ -8,12 +8,7 @@ import { jointExcludes } from '../joints/joints';
 import type { SoftBody } from './soft-body';
 import { facetNormal } from './soft-skin';
 import { nearest } from './soft-skin-query';
-import {
-  location,
-  type MovingFacet,
-  type SoftSurfaceLocation,
-  type SurfaceOptions,
-} from './soft-surface';
+import { location, type MovingFacet, type SoftSurfaceLocation } from './soft-surface';
 import { softPair } from './soft-volume';
 
 interface Pair {
@@ -40,14 +35,9 @@ export interface DeformableHit extends Pair {
 
 const { tolerance, maxIterations } = COLLISION_DEFAULTS;
 
-function eligible(
-  a: MovingFacet,
-  b: MovingFacet,
-  adjacent: ReadonlyMap<SoftBody, Set<string>>,
-  options: SurfaceOptions
-) {
+function eligible(a: MovingFacet, b: MovingFacet, adjacent: ReadonlyMap<SoftBody, Set<string>>) {
   const same = a.s === b.s;
-  if (same && !a.s.selfContacts) return false;
+  if (same && (!a.selfContacts || !b.selfContacts)) return false;
   const world = a.s.world;
   for (const i of a.support) {
     const ca = world.colliders.byHandle.get(a.s.colliders[i]!);
@@ -61,13 +51,10 @@ function eligible(
         cb?.enabled === false ||
         mb?.sensor ||
         !groupsMatch(
-          options.collisionGroups ?? ma?.collisionGroups,
-          options.collisionGroups ?? mb?.collisionGroups
+          a.collisionGroups ?? ma?.collisionGroups,
+          b.collisionGroups ?? mb?.collisionGroups
         ) ||
-        !groupsMatch(
-          options.solverGroups ?? ma?.solverGroups,
-          options.solverGroups ?? mb?.solverGroups
-        ) ||
+        !groupsMatch(a.solverGroups ?? ma?.solverGroups, b.solverGroups ?? mb?.solverGroups) ||
         jointExcludes(world, a.s.particles[i]!, b.s.particles[j]!)
       )
         return false;
@@ -235,15 +222,14 @@ function crossing(
 // positions, including the case of reversed order during self contact.
 function key(p: SoftSurfaceLocation) {
   const ids = p.nodes.filter((_, i) => p.weights[i]! > tolerance).sort((x, y) => x - y);
-  return p.body + ':' + ids.join(',');
+  return [p.body, p.cluster, p.mesh, ...ids].join(':');
 }
 
 export function deformableHits(
   world: World,
   facets: readonly MovingFacet[],
   adjacent: ReadonlyMap<SoftBody, Set<string>>,
-  dt: number,
-  options: SurfaceOptions
+  dt: number
 ) {
   const hits: DeformableHit[] = [];
   const margin = Math.max(
@@ -255,9 +241,9 @@ export function deformableHits(
   for (const [i, b] of facets.entries()) {
     for (const j of tree.query(b.box)) {
       const a = facets[j]!;
-      if (!eligible(a, b, adjacent, options)) continue;
+      if (!eligible(a, b, adjacent)) continue;
       for (const [u, v] of features(a, b, world.dims === 3)) {
-        const hit = crossing(u, v, dt, 2 * options.radius, margin);
+        const hit = crossing(u, v, dt, a.radius + b.radius, margin);
         if (!hit) continue;
         const ka = key(hit.a),
           kb = key(hit.b);

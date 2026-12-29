@@ -2,6 +2,7 @@
 import { SOLVER_DEFAULTS } from '@danielsimonjr/physjs-core';
 import { quaternionConjugate, quaternionMultiply } from '@danielsimonjr/mathts-functions';
 import { getBodySolverOptions, setBodySolverOptions } from './world/body-solver';
+import { BoxWorldControl, type BoxWorldSettings } from './box-world';
 import { stepContinuous } from './world/continuous';
 import { wakeSlot } from './dynamics/sleep';
 import { addChain, hasChain, removeChain, setChainMaterial } from './world/chains';
@@ -53,6 +54,10 @@ import {
 import { step } from './world/step';
 
 export interface BoxReplayOptions {
+  /** Initial world response settings from the recording image. */
+  readonly config?: Readonly<BoxWorldSettings>;
+  /** Non-unit Box3D explosion multipliers keyed by native shape ID. */
+  readonly explosionScales?: ReadonlyMap<bigint, number>;
   /** Native stored IDs for bodies present when recording started. */
   readonly bodies?: ReadonlyMap<bigint, BodyHandle>;
   /** Dormant settings and IDs of pre-existing joints returned by decodeBoxSnapshot. */
@@ -314,6 +319,7 @@ function newShape(
   op: number,
   registry: ReturnType<typeof boxRegistry>,
   parts: Map<bigint, ColliderHandle[]>,
+  scales: Map<bigint, number>,
   hitSpeedThreshold: number
 ) {
   r.skip(8);
@@ -324,7 +330,7 @@ function newShape(
   const base = material(r);
   const properties = palette[0] ?? base;
   const density = r.number();
-  if (world.dims === 3) r.skip(4); // Explosion multiplier.
+  const explosionScale = world.dims === 3 ? r.number() : 1;
   const collisionGroups = groups(r);
   if (r.flag()) throw new RangeError('unsupported shape filter');
   const sensor = r.flag();
@@ -351,6 +357,7 @@ function newShape(
       }))
     )
   );
+  if (explosionScale !== 1) scales.set(id, explosionScale);
   parts.set(id, handles);
 }
 
@@ -618,6 +625,9 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
     }
     shapeParts.set(key, [...handles]);
   }
+  const control = new BoxWorldControl(world, shapeParts, options.config, options.explosionScales);
+  const advance = options.advance ?? step;
+  const substep: typeof step = (destination, dt) => advance(destination, dt, control.hooks());
   const history = createRecording(world, options.capacity);
   for (const handle of bodies.values()) requireSlot(world.bodies, handle);
   if (new Set(bodies.values()).size !== bodies.size) throw new RangeError('duplicate body binding');
@@ -687,11 +697,11 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
         else if (op === 0x10) newBody(world, r, bodies);
         else if (joints.creates(op)) joints.create(op, r, bodies);
         else if (op === 0x80) {
-          frame(world, r.number(), r.int(), options.advance ?? step, continuous);
+          frame(world, r.number(), r.int(), substep, continuous);
           recordFrame(world, history);
           afterFrame++;
         } else if (op === 0xf1) hashes.push(r.id());
-        else throw new RangeError('unsupported world command');
+        else control.command(op, r);
       } else if (op >= 0x90 && op <= 0xe7) joints.command(op, r);
       else if (op === (world.dims === 2 ? 0x45 : 0x46) || (op >= 0x50 && op < 0x70)) {
         const id = r.id(),
@@ -701,6 +711,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
           const body = world.colliders.byHandle.get(handles[0]!)!.body;
           withMassPolicy(world, body, r.flag(), () => removeColliders(world, handles));
           shapeParts.delete(id);
+          control.scales.delete(id);
         } else shapeCommand(world, handles, op, r, hitSpeedThreshold);
       } else if (world.dims === 2 && op >= 0x71 && op <= 0x73) {
         const id = r.id(),
@@ -711,7 +722,10 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
           chains.delete(id);
           // An initial chain also has native bindings for its individual segments.
           for (const [key, handles] of shapeParts)
-            if (!world.colliders.byHandle.has(handles[0]!)) shapeParts.delete(key);
+            if (!world.colliders.byHandle.has(handles[0]!)) {
+              shapeParts.delete(key);
+              control.scales.delete(key);
+            }
         } else setChainMaterial(world, chain, material(r), op === 0x72 ? r.int() : undefined);
       } else {
         const id = r.id(),
@@ -723,9 +737,12 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
           joints.prune();
           for (const [key, h] of chains) if (!hasChain(world, h)) chains.delete(key);
           for (const [key, handles] of shapeParts)
-            if (!world.colliders.byHandle.has(handles[0]!)) shapeParts.delete(key);
+            if (!world.colliders.byHandle.has(handles[0]!)) {
+              shapeParts.delete(key);
+              control.scales.delete(key);
+            }
         } else if (op >= 0x40 && op <= 0x45)
-          newShape(world, body, r, op, registry, shapeParts, hitSpeedThreshold);
+          newShape(world, body, r, op, registry, shapeParts, control.scales, hitSpeedThreshold);
         else if (world.dims === 2 && op === 0x70) newChain(world, body, r, chains);
         else bodyCommand(world, body, op, r, hitSpeedThreshold);
       }
@@ -750,6 +767,8 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
     history,
     hashes,
     queries,
+    settings: control.settings,
+    explosionScales: control.scales,
     continuous,
   };
 }

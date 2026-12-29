@@ -402,9 +402,11 @@ The solver first mixes the coefficients, taking their maximum by default. It the
 | Other rounded shapes | `borderRadius` |
 | Sharp cylinder or cone | `radius` |
 
-The first five rows follow the shape conventions in [Box2D 3.2.0](https://github.com/erincatto/box2d/blob/v3.2.0/src/contact.c) and [Box3D 0.1.0](https://github.com/erincatto/box3d/blob/v0.1.0/src/contact.c). The last two specify PhysJS extensions. Compound colliders use each contacting part's geometry. Each manifold has one bounded angular impulse. In 2D it acts about Z. In 3D its three components share a Euclidean norm bound, including twist about the contact normal. The solver uses the relative angular velocity and joint or body mobility to compute a stopping impulse and projects it onto that bound. The 3D calculation excludes locked directions using the MathTS symmetric eigensolver. Reduced-coordinate contact reports divide the shared angular impulse among points in proportion to their normal impulses.
+The first five rows follow the shape conventions in [Box2D 3.2.0](https://github.com/erincatto/box2d/blob/v3.2.0/src/contact.c) and [Box3D 0.1.0](https://github.com/erincatto/box3d/blob/v0.1.0/src/contact.c). The last two specify PhysJS extensions. Compound colliders use each contacting part's geometry. Each manifold has one bounded angular impulse. In 2D it acts about Z. In 3D its three components share a Euclidean norm bound, including twist about the contact normal. The solver uses the relative angular velocity and joint or body mobility to compute a stopping impulse and projects it onto that bound. The 3D calculation excludes locked directions using the MathTS symmetric eigensolver. The rigid `postSolve` callback exposes `angularImpulse` when angular resistance is active. Reduced-coordinate reports always include it. The vector acts on B in world coordinates, in N m s. It excludes the moment of the contact force. Each point receives its share of the manifold couple in proportion to its normal impulse.
 
-The existing `rollingFriction` and `spinningFriction` fields use metres. They independently cap the two tangential and one normal angular impulse components per contact point. Setting these together with `rollingResistance` activates both mechanisms. Use only one formulation to avoid doubling resistance. A `preSolve` override of `rollingResistance` replaces the dimensionless coefficient for the step. An explicit `preSolve` override of `rollingFriction`, including zero, takes precedence and disables the radius-scaled constraint for that contact. The separate `spinningFriction` setting still applies.
+The `rollingFriction` and `spinningFriction` fields use metres. At each point with normal impulse J, the two tangential components of the rolling impulse share a circular bound of `rollingFriction × J`. This corrects the previous independent axis caps, which allowed up to √2 times the specified maximum during diagonal rolling. The twist about the normal has its own absolute bound of `spinningFriction × J`. In 2D only rolling about Z is available. The compression friction model fixes these budgets at the end of compression. Setting these together with `rollingResistance` activates both mechanisms. Use only one formulation to avoid doubling resistance. A `preSolve` override of `rollingResistance` replaces the dimensionless coefficient for the step. An explicit `preSolve` override of `rollingFriction`, including zero, takes precedence and disables the radius-scaled constraint for that contact. The separate `spinningFriction` setting still applies.
+
+With `solver.warmStart` enabled, a matched point stores its world rolling, twist and radius-scaled impulses separately. The next solve rescales them by the ratio of time steps, projects each onto its new axes and mobile directions, and clamps each by its current load bound. A departing point loses its share. A single manifold never receives the full radius-scaled impulse once per vertex. Snapshots retain these values. Old snapshots without angular entries start with zero angular impulse. Disable warm starting to recompute the impulses from zero on every step.
 
 #### Native angular velocity comparisons
 
@@ -417,6 +419,20 @@ The [regression](../../functions/tests/rolling-resistance.test.ts) compares four
 | Box | 0.10 | 9.199999809 | 9.2 | 2.100013018, 2.800017357 | 2.1, 2.8 |
 
 Angular velocities are in rad/s. The omitted Z component was below 2 × 10⁻⁸ rad/s in magnitude. For the first row, the impulse bound is 0.075 m times the normal impulse. The disk and sphere have mass-to-inertia ratios of 32 and 40 m⁻² respectively. Stopping the downward motion therefore reduces their angular speeds by 2.4 and 3 rad/s. These comparisons check final velocities after impact. The native engines can distribute the normal impulse differently across frames. PhysJS rebuilds the angular constraint at each step and retains its own contact generation and solver ordering.
+
+#### Sustained rolling and twist
+
+The [persistence tests](../../functions/tests/persistent-resistance.test.ts) also measure the response under gravity. The smaller body starts at rest in translation on the same 0.75 m ball. Gravity is −10 m/s² along Y. Use a moving coefficient of 0.02 and a stationary coefficient of zero, with the other material and time-step settings above. The effective rolling length is 0.015 m. Under a steady normal force the expected angular decelerations are 4.8 rad/s² in 2D and 6 rad/s² in 3D.
+
+| Frame | Box2D ω | PhysJS 2D ω | Box3D ω (x, y) | PhysJS 3D ω (x, y) |
+| ---: | ---: | ---: | --- | --- |
+| 1 | 10 | 9.952 | 2.966170, 3.954893 | 2.964, 3.952 |
+| 5 | 9.856130 | 9.760 | 2.820003, 3.760003 | 2.820, 3.760 |
+| 20 | 9.088004 | 9.040 | 2.280013, 3.040016 | 2.280, 3.040 |
+
+At frame 20 the Box2D run retains 0.048004 rad/s more spin. The largest component difference in the Box3D result is below 0.000017 rad/s. The TypeScript, scalar WASM and auto-selected WASM integrators use the same contact solver.
+
+For a separate check of the length-based laws use a 3D sphere with initial angular velocity (3, 2, 4) rad/s, `rollingFriction: 0.015`, `spinningFriction: 0.01` and zero `rollingResistance`. The gravity-loaded ball geometry, zero sliding friction and 20 steps of 10 ms are unchanged. PhysJS rigid and floating-base spheres both end at (2.28, 1.20, 3.04) rad/s. Their mass is 1 kg and their isotropic inertia is 0.025 kg m². An independent Chrono 10 NSC run used unit-density `ChBodyEasySphere` bodies, the same inertia-to-mass ratio, both material lengths on both bodies, Bullet collision and the default PSOR solver. It ended at (1.754228, 0.624917, 2.338970) rad/s. This comparison shows the numerical difference between the two solvers under combined rolling and spin loads. PhysJS retains the two independent bounds above.
 
 ## Contact reports
 

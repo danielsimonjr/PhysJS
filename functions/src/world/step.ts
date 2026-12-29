@@ -113,6 +113,14 @@ export function beginDetection(
   if (hooks?.maxLinearSpeed !== undefined && !VALUE_RULES.positive.test(hooks.maxLinearSpeed))
     throw new RangeError('invalid maximum linear speed');
   if (hooks?.contactResponse !== undefined) validateResponse(hooks.contactResponse);
+  if (hooks?.jointResponse)
+    for (const [handle, response] of hooks.jointResponse) {
+      if (
+        !world.joints.byHandle.has(handle) ||
+        ![response.hertz, response.dampingRatio].every((x) => Number.isFinite(x) && x >= 0)
+      )
+        throw new RangeError('invalid joint response');
+    }
   const settings = world.solver.options;
   const start = hooks?.profile ? performance.now() : 0;
   const plan = planContacts(
@@ -188,7 +196,8 @@ export function beginStep(
     overrides,
     results,
     coupledSlots,
-    hooks?.contactResponse
+    hooks?.contactResponse,
+    hooks?.jointResponse
   );
   const prepared = hooks?.profile ? performance.now() : 0;
   return { batch: solve.batch, bodies: solve.bodies, bodyOf: solve.bodyOf, finish };
@@ -207,7 +216,7 @@ export function beginStep(
   function finish(jobs = 0) {
     const solved = hooks?.profile ? performance.now() : 0;
     if (detection.next) world.solver.manifolds = detection.next;
-    const relax = hooks?.contactResponse && solve.batch.points.length;
+    const relax = solve.needsRelaxation;
     if (relax) {
       solve.writeVelocities();
       move();

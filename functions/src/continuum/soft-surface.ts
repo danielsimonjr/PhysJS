@@ -16,8 +16,7 @@ import { manifoldPoints, proximity } from '../collision/narrowphase';
 import { colliderPose } from '../collision/pose';
 import { pointProxy, type Proxy } from '../collision/proxy';
 import { motionBounds, rigidMotion, sample } from '../collision/rigid-sweep';
-import { voxelFaces } from '../collision/voxel-contact';
-import { acceptSurfaceContact } from '../collision/surface-contact';
+import { contactFaces, acceptSurfaceContact } from '../collision/surface-contact';
 import { add, cross, dot, length, scale, sub, unit } from '../collision/vector';
 import { wakeBody } from '../dynamics/sleep';
 import { jointExcludes } from '../joints/joints';
@@ -491,7 +490,7 @@ export function surfaceHits(
         world.dims === 2
       )) {
         const { hit, point, normal, weights, travel } = sample;
-        if (!acceptSurfaceContact(voxelFaces(world, c), hit.b, hit.near, false)) continue;
+        if (!acceptSurfaceContact(contactFaces(world, c), hit.b, hit.near, false)) continue;
         const record = {
           ...location(f, weights, point),
           collider,

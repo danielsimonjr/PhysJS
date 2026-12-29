@@ -17,8 +17,7 @@ import { groupsMatch, aabbOverlap } from '../collision/broadphase';
 import { bodyPose, colliderPose, type Pose } from '../collision/pose';
 import { colliderProxy } from '../collision/contacts';
 import { add, length, scale, sub, neg } from '../collision/vector';
-import { voxelFaces } from '../collision/voxel-contact';
-import { acceptSurfaceContact } from '../collision/surface-contact';
+import { contactFaces, acceptSurfaceContact } from '../collision/surface-contact';
 import { contactPadding, pairSkin } from '../collision/skin';
 import { sweep } from '../collision/sweep';
 import { rigidMotion, motionBounds, rigidSweep, type Motion } from '../collision/rigid-sweep';
@@ -149,12 +148,17 @@ export function firstImpact(
       if (
         !hit ||
         !acceptSurfaceContact(
-          voxelFaces(world, a.c, b.c.body, trial),
+          contactFaces(world, a.c, b.c.body, trial),
           hit.proxyA,
           hit.near,
           true
         ) ||
-        !acceptSurfaceContact(voxelFaces(world, b.c, a.c.body, trial), hit.proxyB, hit.near, false)
+        !acceptSurfaceContact(
+          contactFaces(world, b.c, a.c.body, trial),
+          hit.proxyB,
+          hit.near,
+          false
+        )
       )
         continue;
       // With a zero detection margin a small, strictly positive gap has

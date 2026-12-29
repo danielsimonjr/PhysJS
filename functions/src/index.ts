@@ -188,7 +188,13 @@ export * from './continuum';
 export * from './dynamics/controller';
 export { stepContinuous, type ContinuousOptions } from './world/continuous';
 export * from './world/body-solver';
-export type { ContactMaterial, SolvedContact, StepHooks, StepProfile } from './dynamics/solver';
+export type {
+  ContactMaterial,
+  JointResponse,
+  SolvedContact,
+  StepHooks,
+  StepProfile,
+} from './dynamics/solver';
 export { principalCompound, type PrincipalCompound } from './world/colliders';
 export {
   getAxisLocks,
@@ -260,7 +266,7 @@ export type { BoxWorldSettings } from './box-world';
 export type { ContactResponse } from './dynamics/contact-response';
 export type { BoxQuery } from './box-queries';
 export type { BoxQueryTag } from './box-geometry';
-export type { BoxJointState } from './box-joint-image';
+export type { BoxJointState, BoxJointSettings } from './box-joint-image';
 export { decodeBoxSnapshot, replayBoxRecording } from './box-snapshot';
 export * from './ros2/messages';
 export * from './ros2/mcap';

@@ -225,7 +225,7 @@ Use separate Rapier controllers for translation and rotation in this comparison.
 
 ## Speed and contact response
 
-`step` and the WebAssembly stepper accept two optional controls on each call. They also apply during [Box command playback](DIAGNOSTICS.md#explosions-and-world-settings). A custom replay stepper should forward these hooks to its underlying integrator.
+`step` and the WebAssembly stepper accept optional controls on each call. They also apply during [Box command playback](DIAGNOSTICS.md#explosions-and-world-settings). A custom replay stepper should forward these hooks to its underlying integrator.
 
 ```ts
 step(world, 1 / 60, {
@@ -243,3 +243,5 @@ step(world, 1 / 60, {
 `maxLinearSpeed` is a positive limit in m/s applied after forces and constraints, before advancing positions. Explicit position targets still resolve to their destinations. Restitution in the optional relaxation pass can produce larger post-step speeds.
 
 `contactResponse` replaces the ordinary normal bias and stiffness law for that call. Penetration drives an implicit spring relative to each contact's effective mass. The solver limits frequency to 1 / (8 × timestep), doubles it against fixed supports and halves the damping ratio against fixed supports in 3D. `maxSpeed` caps the recovery contribution in m/s. The three continuous parameters must be finite and nonnegative. After moving, the solver estimates the new gap along the original normal, removes the recovery bias and applies 0–63 restitution sweeps. `propagate` includes non-bouncing support contacts in those sweeps. Joint rows and tangential friction are solved before relaxation. If the normal impulse decreases, the solver clips sliding, rolling and twist impulses to their reduced limits before recording velocities and contact reports. A larger restitution impulse does not increase those friction budgets. The hooks are per-call inputs and are not stored in snapshots.
+
+For rigid joint recovery, use `jointResponse: new Map([[handle, { hertz: 2, dampingRatio: 0.5 }]])`. Both values must be finite and nonnegative. Each key must identify a live joint. A selected joint uses an implicit spring on its bilateral locking constraints, followed by one velocity projection after moving. Frequency is limited to 1 / (4 × timestep). A zero frequency disables positional recovery while preserving the velocity projection. Reaction readback includes the impulse before this projection. The bias also affects correction of violated stops. Bounded rows, motors and independent springs keep their own impulse laws. A tuned multi-axis anchor uses separate scalar rows. Omit the map for ordinary stabilization.

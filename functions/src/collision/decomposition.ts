@@ -14,6 +14,8 @@ import type { SurfaceOptions } from './terrain';
 
 export type DecompositionVertices = readonly NumericInput[] | NumericInput;
 export interface DecompositionOptions extends SurfaceOptions {
+  /** Filter internal face normals against compatible parts on the same body. */
+  readonly fixInternalEdges?: boolean;
   readonly density?: number;
   readonly contributesMass?: boolean;
   /** Fail instead of overfilling a gap when a partition needs more pieces. */
@@ -35,6 +37,7 @@ const keys = new Set([
   ...Object.keys(MATERIAL_FIELDS),
   'density',
   'contributesMass',
+  'fixInternalEdges',
   'contactSkin',
   'combine',
   'surfaceVelocity',
@@ -48,6 +51,8 @@ const keys = new Set([
 ]);
 function settings(options: DecompositionOptions) {
   rejectUnknownKeys('decomposition options', options, keys);
+  if (options.fixInternalEdges !== undefined && typeof options.fixInternalEdges !== 'boolean')
+    throw new TypeError('fixInternalEdges must be boolean');
   const { maxConvexHulls: limit = 4096, density = 1, ...rest } = options;
   if (!Number.isSafeInteger(limit) || limit < 1)
     throw new RangeError('maxConvexHulls must be a positive integer');

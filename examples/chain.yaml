@@ -1,0 +1,29 @@
+version: 1
+world:
+  dims: 2
+  gravity: [0, -10]
+  solver: { broadphase: tree, recycleContacts: true }
+assets:
+  - id: lane
+    body: { type: static }
+    chains:
+      - id: floor
+        vertices: [[4, 0], [0, 0], [-4, 0]]
+        ghostBefore: [8, 0]
+        ghostAfter: [-8, 0]
+        materials:
+          - { friction: 0.2 }
+          - { friction: 0.7 }
+      - id: block
+        closed: true
+        vertices: [[2, 0], [3, 0], [3, 0.5], [2, 0.5]]
+        restitution: 0.4
+  - id: ball
+    body: { type: dynamic }
+    colliders:
+      - shape: { type: circle, radius: 0.25 }
+        density: 1
+instances:
+  - { id: west, asset: lane, position: [-4, 0] }
+  - { id: east, asset: lane, position: [4, 0] }
+  - { id: marble, asset: ball, position: [-4, 1.25] }

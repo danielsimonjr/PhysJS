@@ -1,6 +1,7 @@
 /** Exact restart of a named scenario and its coupled vehicle and soil state. */
 import {
   createScenario,
+  getScenarioChain,
   type LoadedController,
   type LoadedScenario,
   type Scenario,
@@ -24,6 +25,8 @@ interface Checkpoint {
   scenario: Scenario;
   world: Uint8Array;
   controllers: Map<string, State>;
+  /** Omitted for documents without named chains, as in original v1 checkpoints. */
+  chains?: LoadedScenario['chains'];
 }
 
 function pack(c: LoadedController): State {
@@ -83,7 +86,60 @@ function unpack(c: LoadedController, s: State) {
   } else throw new RangeError('checkpoint controller mismatch');
 }
 
-function checkBindings(scene: LoadedScenario) {
+function checkChains(scene: LoadedScenario, bindings: LoadedScenario['chains'] | undefined) {
+  if (bindings !== undefined && !(bindings instanceof Map))
+    throw new TypeError('invalid chain bindings');
+  if ((bindings?.size ?? 0) !== scene.chains.size)
+    throw new RangeError('checkpoint chain group mismatch');
+  if (!scene.chains.size && !scene.scenario.assets.some((a) => a.chains?.length)) return;
+  const { colliders } = scene.world;
+  const assets = new Map(scene.scenario.assets.map((asset) => [asset.id, asset.chains]));
+  let groups = 0;
+  // Named handles are allocated in instance and declaration order. Runtime
+  // additions may follow them, but never replace a removed named binding.
+  const order = colliders.chains?.byHandle.keys();
+  for (const instance of scene.scenario.instances) {
+    const declared = assets.get(instance.asset);
+    if (!declared?.length) continue;
+    groups++;
+    const saved = bindings?.get(instance.id);
+    if (!(saved instanceof Map) || saved.size !== declared.length)
+      throw new RangeError('checkpoint chain count mismatch');
+    for (const { id } of declared) {
+      const handle = getScenarioChain(scene, instance.id, id);
+      if (saved.get(id) !== handle || order?.next().value !== handle)
+        throw new RangeError('checkpoint chain binding mismatch');
+      const record = colliders.chains!.byHandle.get(handle)!;
+      // An edit can change the number of segments and every collider handle.
+      // Validate the live path independently of the initial point count.
+      const { body, closed, vertices, handles } = record;
+      if (
+        typeof closed !== 'boolean' ||
+        !Array.isArray(vertices) ||
+        vertices.some((v) => !Array.isArray(v) || v.length !== 2 || !v.every(Number.isFinite)) ||
+        !Array.isArray(handles) ||
+        vertices.length < (closed ? 3 : 2) ||
+        handles.length !== vertices.length - (closed ? 0 : 1) ||
+        new Set(handles).size !== handles.length
+      )
+        throw new RangeError('invalid checkpoint chain topology');
+      for (const h of handles) {
+        const c = colliders.byHandle.get(h);
+        if (
+          c?.parentChain !== handle ||
+          c.body !== body ||
+          c.shape.type !== 'segment2d' ||
+          !c.oneSided
+        )
+          throw new RangeError('invalid checkpoint chain segment');
+      }
+    }
+  }
+  if (groups !== scene.chains.size) throw new RangeError('checkpoint chain group mismatch');
+}
+
+function checkBindings(scene: LoadedScenario, chains: LoadedScenario['chains'] | undefined) {
+  checkChains(scene, chains);
   for (const h of scene.bodies.values()) getBodyType(scene.world, h);
   for (const c of scene.controllers.values())
     if (getBodyType(scene.world, c.vehicle.chassis) !== 'dynamic')
@@ -91,9 +147,9 @@ function checkBindings(scene: LoadedScenario) {
 }
 
 /** Record the initial document, world and every named controller in one binary envelope.
- * The initial document and named body bindings must remain intact. */
+ * The initial document and named body and chain bindings must remain intact. */
 export function snapshotScenario(scene: LoadedScenario): ArrayBuffer {
-  checkBindings(scene);
+  checkBindings(scene, scene.chains);
   const controllers = new Map<string, State>();
   for (const [name, c] of scene.controllers) controllers.set(name, pack(c));
   return encodeEnvelope({
@@ -102,6 +158,7 @@ export function snapshotScenario(scene: LoadedScenario): ArrayBuffer {
     scenario: scene.scenario,
     world: new Uint8Array(snapshot(scene.world)),
     controllers,
+    ...(scene.chains.size && { chains: scene.chains }),
   } satisfies Checkpoint);
 }
 
@@ -117,7 +174,7 @@ export function restoreScenario(data: ArrayBuffer | Uint8Array): LoadedScenario 
     throw new RangeError('invalid scenario checkpoint');
   const scene = createScenario(saved.scenario);
   restore(scene.world, saved.world);
-  checkBindings(scene);
+  checkBindings(scene, saved.chains);
   if (saved.controllers.size !== scene.controllers.size)
     throw new RangeError('checkpoint controller count mismatch');
   for (const [name, c] of scene.controllers) {

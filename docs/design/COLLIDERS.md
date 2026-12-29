@@ -135,7 +135,7 @@ setChainMaterial(world, floor, { friction: 0.4 }, 1);
 - `removeChain` retires every segment. Removing the parent body also removes its chains. Direct removal or shape replacement of owned segments throws. Disabling a segment leaves its neighbours' ghost geometry in place.
 - Topology edits reject non-finite points, degenerate or reversing edges, crossings and non-adjacent touches before committing. A successful edit rebuilds adjacency, wakes changed solid supports and invalidates their cached impulses and manifolds. Unchanged segments keep their caches. Contact and sensor transitions are reported on the next step. Refresh captured query indices explicitly. Snapshots include the topology, segment ownership and handle counters.
 
-See [the runnable chain example](../../examples/chain.ts) for a sweep, loop conversion, deletion and restore. Run `bun examples/chain.ts` after building the packages.
+See [the runnable chain example](../../examples/chain.ts) for a sweep, loop conversion, deletion and restore. Run `bun examples/chain.ts` after building the packages. [Named chains in 2D assets](SCENARIOS.md#named-chains-in-2d-assets) covers JSON, YAML and checkpoints.
 
 For reusable scenario descriptors or independent edges, `chain2d(vertices, options)` still defaults to two-sided segments. Pass `oneSided: true` for the same right-facing convention and optional body-local endpoint ghosts on an open path. The resulting loose colliders keep their initial adjacency until you regenerate them. On an individual `segment2d` descriptor the ghost points use the segment's **local** frame. Each ghost must be distinct from its associated endpoint.
 

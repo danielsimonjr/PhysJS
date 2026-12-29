@@ -2,9 +2,11 @@
 import type {
   BodyDescriptor,
   BodyHandle,
+  ChainHandle,
   ColliderDescriptor,
   JointDescriptor,
   JointHandle,
+  NumericInput,
   World,
   WorldOptions,
 } from '@danielsimonjr/physjs-core';
@@ -14,6 +16,7 @@ import { createSoil, type Soil, type SoilOptions } from './soil';
 import { createTrackedVehicle, type TrackedVehicle, type TrackedVehicleOptions } from './tracks';
 import { createVehicle, type Vehicle, type VehicleOptions } from './vehicle';
 import { addBody, removeBody, getMass } from './world/bodies';
+import { addChain, type AttachedChainOptions } from './world/chains';
 import { addColliders } from './world/colliders';
 import { createWorld } from './world/create-world';
 import { setAxisLocks, type AxisLocks } from './world/mobility';
@@ -21,12 +24,20 @@ import { rejectUnknownKeys, requireRecord } from './world/validate';
 
 export type ScenarioFormat = 'json' | 'yaml';
 
+/** One named, one-sided planar chain in the asset's local coordinates. */
+export interface ScenarioChain extends AttachedChainOptions {
+  readonly id: string;
+  readonly vertices: readonly NumericInput[];
+}
+
 export interface ScenarioAsset {
   readonly id: string;
   readonly body: BodyDescriptor;
   /** Initial constraints in world coordinates for dynamic instances. */
   readonly axisLocks?: AxisLocks;
   readonly colliders?: readonly ColliderDescriptor[];
+  /** Chain IDs are local to this asset. Every instance owns separate segments. */
+  readonly chains?: readonly ScenarioChain[];
 }
 
 export interface ScenarioInstance extends Pick<
@@ -78,6 +89,8 @@ export interface Scenario {
 export interface LoadedScenario {
   readonly world: World;
   readonly bodies: ReadonlyMap<string, BodyHandle>;
+  /** Instance ID to local chain ID to live handle. Only populated groups appear. */
+  readonly chains: ReadonlyMap<string, ReadonlyMap<string, ChainHandle>>;
   readonly joints: ReadonlyMap<string, JointHandle>;
   readonly controllers: ReadonlyMap<string, LoadedController>;
   readonly scenario: Scenario;
@@ -86,7 +99,7 @@ export interface LoadedScenario {
 const rootKeys = new Set(['version', 'world', 'assets', 'instances', 'joints', 'controllers']);
 const wheeledKeys = new Set(['id', 'type', 'chassis', 'options']);
 const trackedKeys = new Set([...wheeledKeys, 'soil']);
-const assetKeys = new Set(['id', 'body', 'colliders', 'axisLocks']);
+const assetKeys = new Set(['id', 'body', 'colliders', 'chains', 'axisLocks']);
 const instanceKeys = new Set([
   'id',
   'asset',
@@ -120,18 +133,33 @@ function resolve<T>(table: ReadonlyMap<string, T>, id: string, label: string): T
   return value;
 }
 
+/** Resolve an instance-local chain ID, rejecting unknown or removed bindings. */
+export function getScenarioChain(scene: LoadedScenario, instance: string, id: string): ChainHandle {
+  const body = resolve(scene.bodies, instance, 'instance');
+  const handle = scene.chains.get(instance)?.get(id);
+  if (handle === undefined) throw new RangeError(`unknown chain "${id}" on instance "${instance}"`);
+  if (scene.world.colliders.chains?.byHandle.get(handle)?.body !== body)
+    throw new RangeError(`stale chain "${id}" on instance "${instance}"`);
+  return handle;
+}
+
 function instantiate(
   world: World,
   asset: ScenarioAsset,
   overrides: Partial<BodyDescriptor> & { readonly axisLocks?: AxisLocks }
-): BodyHandle {
+) {
   const { axisLocks = asset.axisLocks, ...state } = overrides;
   const body = addBody(world, { ...asset.body, ...state });
   if (axisLocks !== undefined) setAxisLocks(world, body, axisLocks);
   addColliders(world, body, asset.colliders ?? []);
   if (asset.body.type === 'dynamic' && !Number.isFinite(getMass(world, body)))
     throw new TypeError('dynamic asset requires mass or mass-bearing colliders');
-  return body;
+  const chains = new Map<string, ChainHandle>();
+  if (asset.chains !== undefined) {
+    for (const { id, vertices, ...options } of rows('chains', asset.chains).values())
+      chains.set(id, addChain(world, body, vertices, options));
+  }
+  return { body, chains };
 }
 
 /** Validate and instantiate the entire document in a fresh world. */
@@ -157,13 +185,16 @@ function build(scenario: Scenario): LoadedScenario {
       asset.body.mass === undefined
     )
       throw new TypeError('dynamic asset requires mass or colliders');
-    removeBody(scratch, instantiate(scratch, asset, {}));
+    removeBody(scratch, instantiate(scratch, asset, {}).body);
   }
   const bodies = new Map<string, BodyHandle>();
+  const chains = new Map<string, ReadonlyMap<string, ChainHandle>>();
   for (const instance of rows('instances', scenario.instances).values()) {
     rejectUnknownKeys('instance', instance, instanceKeys);
     const { id, asset, ...overrides } = instance;
-    bodies.set(id, instantiate(world, resolve(assets, asset, 'asset'), overrides));
+    const attached = instantiate(world, resolve(assets, asset, 'asset'), overrides);
+    bodies.set(id, attached.body);
+    if (attached.chains.size) chains.set(id, attached.chains);
   }
   const joints = new Map<string, JointHandle>();
   for (const joint of rows('joints', scenario.joints ?? []).values()) {
@@ -193,7 +224,7 @@ function build(scenario: Scenario): LoadedScenario {
       });
     }
   }
-  return { world, bodies, joints, controllers, scenario };
+  return { world, bodies, chains, joints, controllers, scenario };
 }
 
 function parseYaml(text: string): unknown {

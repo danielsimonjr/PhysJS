@@ -8,21 +8,10 @@ import manifests from './fixtures/box-opcodes.json';
 
 const directory = new URL('./fixtures/', import.meta.url);
 const wasm = createWasmStepper();
-const untested = [
-  'ShapeEnableSensorEvents',
-  'ShapeEnableContactEvents',
-  'ShapeEnablePreSolveEvents',
-  'ShapeApplyWind',
-  'JointSetConstraintTuning',
-  'JointSetForceThreshold',
-  'JointSetTorqueThreshold',
-];
+const untested = ['JointSetConstraintTuning', 'JointSetForceThreshold', 'JointSetTorqueThreshold'];
 for (const dims of [2, 3] as const) {
   const manifest = manifests[dims - 2]!;
-  const missing = [
-    ...untested,
-    ...(dims === 2 ? ['BodyWakeTouching', 'BodyEnableContactEvents', 'BodySetSafetyFactor'] : []),
-  ];
+  const missing = [...untested];
   const commands = new Map(
     Object.entries(manifest.commands).map(([id, name]) => [Number(id), name])
   );

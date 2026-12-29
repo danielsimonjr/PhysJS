@@ -352,7 +352,7 @@ Give every active joint a unique `id`. Name the two links with `linkA` and `link
 - `stabilization` is between zero and one, defaulting to 0.25. For signed error `e`, the target relative speed is `−stabilization × e / dt`. A point joint applies this rule along each world axis. A distance joint uses the current separation direction. Start near closure to avoid a large correction impulse.
 - By default the two linked colliders are excluded from collision detection. Set `collideConnected: true` to allow ordinary filtering and contact. This setting only affects that pair of links.
 
-Include the joint in `options.joints` on each shared step that should enforce it. Binding follows model identity if you change scene order. Omit a joint to disconnect it. `multibodySceneJointState` returns current world points, `error` and `speed`, plus the world impulse and mean force on B from its last successful active step. A receives the opposite impulse. Point errors and speeds are magnitudes. Distance errors are signed extensions and speeds are signed rates. A failed step preserves the previous reactions. To replay from a saved world and model states, retain the joint descriptors and reconstruct handles for the restored models.
+Include the joint in `options.joints` on each shared step that should enforce it. Binding follows model identity if you change scene order. Omit a joint to disconnect it. `multibodySceneJointState` returns current world points, `error` and `speed`, plus the world impulse and mean force on B from its last successful active step. For a two-point connector A receives the opposite impulse. Point errors and speeds are magnitudes. Distance errors are signed extensions and speeds are signed rates. A failed step preserves the previous reactions. To replay from a saved world and model states, retain the joint descriptors and reconstruct handles for the restored models.
 
 The solver groups connected trees and concatenates their velocity coordinates. Each tree retains its gravity, bias and mass factor. Local loops and joints between trees are projected together for each contact, servo and stop trial. The minimum-norm solve shares reaction across duplicate bilateral constraints. It can leave residual error for conflicting constraints or immobile directions. Inspect the measured error as well as the reaction. The joint handles apply during `stepMultibodyScenes` only. Single-model dynamics and inverse kinematics queries consider the model's own loops.
 
@@ -377,15 +377,15 @@ The 10 N drive and opposing stop reaction cancel over the last 0.01 s step. Both
 | `fixed` | Coincident anchors and locked relative rotation | None |
 | `revolute` | Coincident anchors and aligned hinge axes | Signed twist about A's local `axis`, default +Z, in radians |
 | `prismatic` | Locked relative rotation and zero transverse separation | Projection of B's anchor minus A's onto A's local `axis`, default +X, in metres |
-| `rope` | Tension above `length` or `maxLength`. Slack permits free motion. | Anchor separation in metres |
+| `rope` | Tension above `length` or `maxLength`. Slack permits free motion. | Total path length in metres |
 
 The first four types capture B's orientation in A's principal frame at creation. Set `referenceRotation` to a quaternion `[w, x, y, z]` to specify a different rest orientation or reproduce the original zero angle when rebuilding handles. Set `anchorA` and `anchorB` explicitly for offset attachments. A fixed joint with zero offsets joins the centres of mass.
 
 Revolute and prismatic joints accept `limits: [lower, upper]` and a scalar `drive` with `target`, optional `speed`, `stiffness`, `damping` and `maxEffort`. Equal limits hold one coordinate. The drive uses the same implicit PD law as a local joint. Call `setMultibodySceneJointDrive(joint, drive)` between steps to replace it or omit the second argument to disable it. A hinge without limits takes the shortest angular path. Hinge limits must lie strictly inside (−π, π). Twist uses a principal angle and cannot count turns. At exact axis reversal the twist is undefined and the solver assigns the rotation to swing.
 
-The solver predicts a stop crossing using the current velocity Jacobian, then corrects existing excess travel by the configured `stabilization` fraction per step. A rope pulls only. Its force acts along the current separation, falling back to the relative velocity direction or A's +X at coincident anchors. The controls and local limits share one bounded solve during each contact trial. A contact can make a slack connector taut or release an existing stop. Large transverse movements and rotating axes can cause residual drift because the rows are linearized once per step. Reduce the step size for rapid motion. Hard stops omit restitution. The rope is a straight two-anchor segment without mass, sag or wrapping.
+The solver predicts a stop crossing using the current velocity Jacobian, then corrects existing excess travel by the configured `stabilization` fraction per step. A rope pulls only. A direct rope acts along the current separation, falling back to the relative velocity direction or A's +X at coincident anchors. The controls and local limits share one bounded solve during each contact trial. A contact can make a slack connector taut or release an existing stop. Large transverse movements and rotating axes can cause residual drift because the rows are linearized once per step. Reduce the step size for rapid motion. Hard stops omit restitution. Without [guides](#guided-cables) the rope runs straight between the two anchors.
 
-`multibodySceneJointState` reports `coordinate` and its signed derivative `rate` where available. For a slider, `error` and `speed` describe transverse displacement and velocity in the rotating rail frame. For a rope, they give excess length and signed radial speed. For an angular lock both linear residuals are zero. The fields `angularError` and `angularSpeed` measure the constrained rotation and angular speed. The signed `limitError` is positive above the upper stop and negative below the lower one.
+`multibodySceneJointState` reports `coordinate` and its signed derivative `rate` where available. For a slider, `error` and `speed` describe transverse displacement and velocity in the rotating rail frame. For a rope, they give excess length and the signed change in length per second. For an angular lock both linear residuals are zero. The fields `angularError` and `angularSpeed` measure the constrained rotation and angular speed. The signed `limitError` is positive above the upper stop and negative below the lower one.
 
 `impulse` and `force` include both motor and limit contributions. The world-space `angularImpulse` and mean `torque` on B exclude the moment of the anchor force. A receives the opposite couple. The slider applies both forces at B's anchor to account for the rotating rail's moment arm. The signed `limitImpulse` is negative at an upper stop or under rope tension. The signed `driveEffort` is the mean motor torque in N m or force in N.
 
@@ -408,6 +408,47 @@ const tension = -multibodySceneJointState(cable).limitImpulse / 0.01; // N
 ```
 
 The implicit [tension law](TRANSMISSIONS.md#tension-only-compliance) replaces position stabilization for an elastic rope. The damper acts on changes in positive extension. Rapid shortening can release the rope even when stretched. At 0.8 m separation with a fixed support, a 2 kg mass moving outwards at 3 m/s takes up 0.2 m of slack during a 0.1 s step. The settings above give a mean tension of 13 / 1.65 ≈ 7.879 N. The signed `limitImpulse` is about −0.788 N s. Rope tension contributes no `driveEffort`.
+
+#### Guided cables
+
+Add `guides` to a scene `rope` to route it through frictionless points in order from A to B. The [hoist example](../../examples/articulation-cable.json) passes a 3 m cable down through a moving hook, up to a fixed point and horizontally to a sliding carriage. Use the imports from [Joints between mechanisms](#joints-between-mechanisms).
+
+```ts
+const input = JSON.parse(readFileSync('examples/articulation-cable.json', 'utf8'));
+const world = createWorld(input.world);
+const fixed = createMultibodyScene(world, createMultibody(input.fixed), new Map());
+const carriage = createMultibodyScene(world, createMultibody(input.carriage), new Map());
+const load = createMultibodyScene(world, createMultibody(input.load), new Map());
+const hoist = createMultibodySceneJoint(fixed, carriage, {
+  ...input.rope,
+  guides: [{ scene: load, link: 'hook' }, { point: [0, 0, 0] }],
+});
+stepMultibodyScenes([fixed, load, carriage], input.dt, { joints: [hoist] });
+const result = multibodySceneJointState(hoist);
+console.log(result.cable?.tension); // 10 N
+console.log(result.cable?.points[1]?.force); // [0, 20, 0] N on the moving hook
+```
+
+Each guide names a fixed world `point` or a `scene` and `link` with an optional `anchor` offset in the link's principal COM frame. Use three components in metres even in planar scenes. Supply every participating model to `stepMultibodyScenes` exactly once. A route may revisit a link or return to the starting mechanism. The `collideConnected` setting affects only the two endpoints. The guide links retain their normal collision policy.
+
+All spans share one nonnegative tension. A cable slides freely through the guides. The solver adds the span lengths and applies the hard stop or [elastic tension law](#elastic-ropes) to this total. Only the total extension takes up slack. The derivative of each span is the relative attachment velocity projected along the span. A guide receives the vector sum of the two pulls toward its neighbours. The resulting forces and moments enter the same reduced-coordinate solve as contacts, motors and travel stops.
+
+In the example, length increases at carriage speed minus twice the upward hook speed. The 1 kg carriage and 2 kg load give an inverse effective mass of 1 + 4/2 = 3 kg⁻¹. An initial 3 m/s carriage speed requires 1 N s of tension impulse. The carriage slows to 2 m/s and the load rises at 1 m/s. A fixed guide carries the reaction where the rope changes direction. With all attachments on free bodies, the cable conserves total linear and angular momentum. Taking up slack can dissipate kinetic energy.
+
+`coordinate` and `rate` give the current total length and its derivative. The `cable` field is present for guided ropes. It gives current span `lengths` and `slack` in metres, nonnegative `tensionImpulse` in N s and mean `tension` in N. The `points` array lists A, the guides and B. Each entry gives current world position and velocity, the impulse and mean force from the last successful step, and their moments `angularImpulse` and `torque` about the attached link's COM. A world point has zero local moment. The top-level `force` is the force on B. The signed `limitImpulse` equals the negative tension impulse. Continuous steps sum impulses and average forces over accepted slices, including slack intervals.
+
+The cable has no mass, bending stiffness, sag, friction, finite pulley radius or collision geometry. It follows the supplied points without automatic wrapping. A collapsed span uses its outgoing relative velocity to choose a direction, or contributes zero if stationary. Avoid coincident points where a unique load direction matters. The solver linearizes directions at the start of a slice. Reduce the step size for rapid transverse motion.
+
+[Chrono measurements](../../functions/tests/fixtures/chrono-guided-cable.json) and [regression tests](../../functions/tests/multibody-cable.test.ts) cover a symmetric V with fixed ends at X = ±1 m and a 2 kg guide initially at (0, −1, 0) m. Gravity, collisions and sleep were off. PhysJS used a 2.4 m rope with stiffness 100 N/m and damping 3 N s/m. Both spans stay equally extended and in tension throughout the first 0.1 s. That symmetry permits a comparison with two independent Chrono 10.0.0 `ChLinkTSDA` springs of rest length 1.2 m, stiffness 200 N/m and damping 6 N s/m in `ChSystemNSC`. The comparison covers this symmetric motion only. Tension samples use the magnitude of one spring's force after the last step.
+
+| Step rate | Chrono guide Y (m) | PhysJS guide Y (m) | Chrono tension (N) | PhysJS tension (N) |
+| --- | --- | --- | --- | --- |
+| 120 Hz | −0.863647 | −0.870036 | 15.60564 | 16.76678 |
+| 240 Hz | −0.868947 | −0.871965 | 16.31244 | 16.87175 |
+| 480 Hz | −0.871569 | −0.873033 | 16.66143 | 16.93573 |
+| 960 Hz | −0.872873 | −0.873594 | 16.83488 | 16.97069 |
+
+At 960 Hz both 2D and 3D PhysJS runs differed from Chrono by 0.721 mm in height, 0.01466 m/s in speed and 0.00553 N s in accumulated tension impulse.
 
 #### Belts and gears
 

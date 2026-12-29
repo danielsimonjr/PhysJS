@@ -14,6 +14,7 @@ import {
 } from './scene-rows';
 import type { MultibodyDrive, Multibody, MultibodyNode, MultibodyClosure } from './model';
 import type { MultibodyScene } from './scene';
+import { bindCable, trialCable } from './scene-cable';
 import { prepareGroupMotion, type MotionPart } from './step';
 
 export type { MultibodySceneJointDescriptor, MultibodySceneJointState } from './scene-rows';
@@ -40,8 +41,7 @@ export function createMultibodySceneJoint(
   b: MultibodyScene,
   descriptor: MultibodySceneJointDescriptor
 ): MultibodySceneJoint {
-  if (a.world !== b.world || a.multibody === b.multibody)
-    throw new RangeError('expected distinct mechanisms in one world');
+  if (a.world !== b.world) throw new RangeError('expected mechanisms in one world');
   fields('scene joint', descriptor, [
     'id',
     'type',
@@ -53,6 +53,7 @@ export function createMultibodySceneJoint(
     'maxLength',
     'stiffness',
     'damping',
+    'guides',
     'radiusA',
     'radiusB',
     'ratio',
@@ -70,6 +71,8 @@ export function createMultibodySceneJoint(
     throw new TypeError('expected boolean collideConnected');
   if ((type === 'gear' || type === 'pulley') && a.world.dims === 2 && descriptor.axis !== undefined)
     throw new RangeError('planar shafts use the fixed +Z axis');
+  if (a.multibody === b.multibody && descriptor.guides === undefined)
+    throw new RangeError('expected distinct mechanisms in one world');
   const modelA = a.multibody,
     modelB = b.multibody;
   const i = modelA.links.findIndex((link) => link.id === linkA),
@@ -82,6 +85,7 @@ export function createMultibodySceneJoint(
     forwardKinematics(modelA)[i]!,
     forwardKinematics(modelB)[j]!
   );
+  if (descriptor.guides !== undefined) closure.cable = bindCable(a, b, closure, descriptor.guides);
   return Object.freeze({
     id,
     type,
@@ -123,11 +127,12 @@ type Edge = { a: Owner; b: Owner; closure: SceneRule; collideConnected: boolean 
 function assemble(
   parts: MotionPart[],
   offsets: number[],
+  byModel: Map<Multibody, number>,
   edges: Edge[],
   reactions: { target: SceneRule; trial: SceneRule }[]
 ) {
   const rules: SceneRule[] = [];
-  if (parts.length === 1)
+  if (parts.length === 1 && !edges.length)
     return { rules, model: parts[0]!.model, frames: parts[0]!.frames, split() {} };
   const links: MultibodyNode[] = [],
     loops: MultibodyClosure[] = [];
@@ -164,6 +169,9 @@ function assemble(
   for (const { a, b, closure } of edges) {
     const trial = {
       ...closure,
+      ...(closure.cable && {
+        cable: trialCable(closure.cable, (model) => offsets[byModel.get(model)!]!),
+      }),
       a: offsets[a.scene]! + a.index,
       b: offsets[b.scene]! + b.index,
       impulse: new Float64Array(3),
@@ -224,6 +232,12 @@ export function sceneGroups(
       b = byModel.get(modelB);
     if (a === undefined || b === undefined) throw new RangeError('missing scene joint participant');
     parent[root(a)] = root(b);
+    for (const { model } of closure.cable?.nodes ?? []) {
+      if (!model) continue;
+      const guide = byModel.get(model);
+      if (guide === undefined) throw new RangeError('missing cable guide participant');
+      parent[root(a)] = root(guide);
+    }
     edges.push({
       a: { scene: a, index: closure.a },
       b: { scene: b, index: closure.b },
@@ -252,6 +266,7 @@ export function sceneGroups(
     const block = assemble(
       members,
       offsets,
+      byModel,
       edges.filter((e) => root(e.a.scene) === key),
       reactions
     );
@@ -292,6 +307,10 @@ export function sceneGroups(
       }
       return () => {
         for (const { target, trial } of reactions) {
+          if (target.cable && trial.cable) {
+            target.cable.impulses.set(trial.cable.impulses);
+            target.cable.means.set(trial.cable.means);
+          }
           target.impulse.set(trial.impulse);
           target.force.set(trial.force);
           target.angularImpulse.set(trial.angularImpulse);

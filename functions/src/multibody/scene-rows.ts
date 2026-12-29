@@ -23,6 +23,15 @@ import {
 } from './model';
 import { rotationVector, swingTwist } from './spherical';
 import type { SceneRows } from './step';
+import {
+  cableGeometry,
+  cableJacobian,
+  cableState,
+  recordCable,
+  type Cable,
+  type MultibodyCableGuide,
+  type MultibodyCableState,
+} from './scene-cable';
 
 export interface MultibodySceneJointDescriptor extends Omit<
   MultibodyLoop,
@@ -38,7 +47,7 @@ export interface MultibodySceneJointDescriptor extends Omit<
     | 'gear'
     | 'pulley';
   readonly linkB: string;
-  /** Positive target separation for a distance, maximum separation for a rope, in metres. */
+  /** Target separation for a distance or maximum total path length for a rope, in metres. */
   readonly length?: number;
   /** Alias for a rope's length. An elastic rope can have zero rest length. */
   readonly maxLength?: number;
@@ -46,6 +55,8 @@ export interface MultibodySceneJointDescriptor extends Omit<
   readonly stiffness?: number;
   /** Damping of positive extension, N s/m. Requires stiffness. */
   readonly damping?: number;
+  /** Optional ordered frictionless points along a rope, from A to B. */
+  readonly guides?: readonly MultibodyCableGuide[];
   /** Positive gear pitch-radius ratio A/B. */
   readonly ratio?: number;
   /** Positive pulley pitch radii, metres. */
@@ -67,6 +78,7 @@ type Kind = MultibodySceneJointDescriptor['type'];
 
 export interface SceneRule extends MultibodyClosure {
   kind: Kind;
+  cable?: Cable;
   spring: { stiffness: number; damping: number } | undefined;
   shaft: ShaftMount | undefined;
   /** Lever from B's shaft centre to its current pitch contact, for readback. */
@@ -98,6 +110,8 @@ export interface MultibodySceneJointState extends MultibodyLoopState {
   readonly limitImpulse: number;
   /** Mean motor force or torque on B over the last step. */
   readonly driveEffort: number;
+  /** Present for a rope routed through one or more points. */
+  readonly cable?: MultibodyCableState;
   /** World pitch geometry and speeds in m/s. Absent for a disengaged transmission. */
   readonly transmission?: {
     readonly pointA: number[];
@@ -142,6 +156,7 @@ export function compileRule(
     (d.stiffness !== undefined || d.damping !== undefined || d.maxLength !== undefined)
   )
     throw new TypeError('only ropes accept stiffness, damping and maxLength');
+  if (kind !== 'rope' && d.guides !== undefined) throw new TypeError('only ropes accept guides');
   if (d.maxLength !== undefined && d.length !== undefined)
     throw new TypeError('specify a single rope length');
   if (d.stiffness === undefined && d.damping !== undefined)
@@ -230,7 +245,7 @@ function anchor(f: MultibodyFrame, offset: number[]) {
 }
 
 const zero = [0, 0, 0];
-function geometry(r: SceneRule, a: MultibodyFrame, b: MultibodyFrame) {
+function geometry(r: SceneRule, a: MultibodyFrame, b: MultibodyFrame, frames?: MultibodyFrame[]) {
   const left = anchor(a, r.anchorA),
     right = anchor(b, r.anchorB);
   const delta = sub(right.point, left.point);
@@ -250,7 +265,13 @@ function geometry(r: SceneRule, a: MultibodyFrame, b: MultibodyFrame) {
     speed = length(velocity),
     limitError = 0;
   let transmission: MultibodySceneJointState['transmission'];
-  if (r.shaft) {
+  const path = r.cable ? cableGeometry(r.cable, frames) : undefined;
+  if (path) {
+    coordinate = path.distance;
+    speed = rate = path.rate;
+    error = limitError = Math.max(0, coordinate - r.length);
+    gradient = path.points[path.points.length - 1]!.gradient;
+  } else if (r.shaft) {
     error = speed = 0;
     const contact = transmissionGeometry(r.shaft, a, b);
     if (contact) {
@@ -319,7 +340,7 @@ function geometry(r: SceneRule, a: MultibodyFrame, b: MultibodyFrame) {
     ...(transmission && { transmission }),
     ...(coordinate !== undefined && rate !== undefined ? { coordinate, rate } : {}),
   };
-  return { state, delta, axis, angular, gradient };
+  return { state, delta, axis, angular, gradient, path };
 }
 
 export function sceneState(
@@ -327,8 +348,10 @@ export function sceneState(
   a: MultibodyFrame,
   b: MultibodyFrame
 ): MultibodySceneJointState {
+  const { state, path } = geometry(r, a, b);
   return {
-    ...geometry(r, a, b).state,
+    ...state,
+    ...(r.cable && path && { cable: cableState(r.cable, path, r.length) }),
     impulse: Array.from(r.impulse),
     force: Array.from(r.force),
     angularImpulse: Array.from(r.angularImpulse),
@@ -346,15 +369,22 @@ export function sceneRows(
 ) {
   const rows: SceneRows = { bilateral: [], controls: [] };
   for (const r of rules) {
-    const { state, delta, axis, angular, gradient } = geometry(r, frames[r.a]!, frames[r.b]!);
+    const { state, delta, axis, angular, gradient, path } = geometry(
+      r,
+      frames[r.a]!,
+      frames[r.b]!,
+      frames
+    );
     const rail = r.kind === 'prismatic',
       hinge = r.kind === 'revolute';
     // Differentiating the rail's basis adds -omegaA x delta. Evaluating
     // both linear Jacobians at B gives that term and balances the moment.
     const pitch = state.transmission;
     if (r.shaft && !pitch) continue;
-    const ca = columns(model, frames, r.a, pitch?.pointA ?? (rail ? state.pointB : state.pointA));
-    const cb = columns(model, frames, r.b, pitch?.pointB ?? state.pointB);
+    const ca = path
+      ? []
+      : columns(model, frames, r.a, pitch?.pointA ?? (rail ? state.pointB : state.pointA));
+    const cb = path ? [] : columns(model, frames, r.b, pitch?.pointB ?? state.pointB);
     function jacobian(direction: Vec, torque: boolean) {
       const jac = new Array<number>(model.velocity.length).fill(0);
       for (const c of ca) jac[c.dof]! -= dot(direction, torque ? c.angular : c.linear);
@@ -387,7 +417,7 @@ export function sceneRows(
 
     const q = state.coordinate;
     if (q === undefined || (!r.drive && !r.limits && r.kind !== 'rope')) continue;
-    const direction = jacobian(gradient, hinge);
+    const direction = path ? cableJacobian(model, frames, path) : jacobian(gradient, hinge);
     function control(target: number, lower: number, upper: number, compliance = 0) {
       if (![target, compliance].every(Number.isFinite))
         throw new RangeError('invalid scene joint constraint');
@@ -398,6 +428,7 @@ export function sceneRows(
         upper,
         compliance,
         record(amount) {
+          if (r.cable && path) recordCable(r.cable, path, amount, h);
           const result = hinge ? r.angularImpulse : r.impulse;
           for (let i = 0; i < 3; i++) result[i]! += amount * gradient[i]!;
           if (compliance && r.kind !== 'rope')

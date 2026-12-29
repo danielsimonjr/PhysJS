@@ -74,16 +74,32 @@ export function forwardKinematics(m: Multibody, accelerations?: NumericInput): M
     const origin = add(p.position, arm);
     const rest = quaternionMultiply(p.rotation, link.rotation);
     const rotation = quaternionNormalize(
-      rotary ? quaternionMultiply(quaternionFromAxisAngle(axis, q), rest) : rest
+      link.spherical
+        ? quaternionMultiply(
+            p.rotation,
+            quaternionMultiply(
+              checkedRotation(m.position.subarray(qIndex, qIndex + 4)),
+              link.rotation
+            )
+          )
+        : rotary
+          ? quaternionMultiply(quaternionFromAxisAngle(axis, q), rest)
+          : rest
     );
     const offset = rotate(rotation, link.center);
     const w = p.angularVelocity,
       alpha = p.angularAcceleration;
     const axisRate = cross(w, axis);
-    const angularVelocity = rotary ? add(w, scale(axis, rate)) : w.slice();
-    const angularAcceleration = rotary
-      ? add(alpha, add(scale(axis, acc), scale(axisRate, rate)))
-      : alpha.slice();
+    // A spherical joint has a spatial angular rate expressed in the parent
+    // frame. Differentiating its rotating basis contributes w_parent × rate.
+    const relative = link.spherical
+      ? rotate(p.rotation, Array.from(m.velocity.subarray(dof, dof + 3)))
+      : scale(axis, rate);
+    const relativeAcceleration = link.spherical
+      ? add(rotate(p.rotation, qdd?.slice(dof, dof + 3) ?? zero), cross(w, relative))
+      : add(scale(axis, acc), scale(axisRate, rate));
+    const angularVelocity = rotary ? add(w, relative) : w.slice();
+    const angularAcceleration = rotary ? add(alpha, relativeAcceleration) : alpha.slice();
     const swing = cross(w, arm);
     const pivotVelocity = add(add(p.linearVelocity, swing), scale(axis, rotary ? 0 : rate));
     let pivotAcceleration = add(p.linearAcceleration, add(cross(alpha, arm), cross(w, swing)));
@@ -150,7 +166,15 @@ export function subtreeEfforts(m: Multibody, frames: MultibodyFrame[]): Float64A
     }
     const { position, axis, origin } = frames[i]!;
     const moment = (point: number[]) => add(torque[i]!, cross(sub(position, point), force[i]!));
-    if (dof >= 0) effort[dof] = dot(axis, rotary ? moment(origin) : force[i]!);
+    if (m.links[i]!.spherical) {
+      const worldTorque = moment(origin);
+      effort.set(
+        parent < 0
+          ? worldTorque
+          : rotate(quaternionConjugate(frames[parent]!.rotation), worldTorque),
+        dof
+      );
+    } else if (dof >= 0) effort[dof] = dot(axis, rotary ? moment(origin) : force[i]!);
     if (parent >= 0) {
       force[parent] = add(force[parent]!, force[i]!);
       torque[parent] = add(torque[parent]!, moment(frames[parent]!.position));
@@ -168,7 +192,7 @@ export function inverseDynamics(m: Multibody, accelerations: NumericInput): Floa
 export function columns(m: Multibody, frames: MultibodyFrame[], index: number, point: number[]) {
   const result = [];
   for (let k = index; k >= 0; k = m.links[k]!.parent) {
-    const { dof, rotary, floating } = m.links[k]!;
+    const { dof, rotary, floating, spherical, parent } = m.links[k]!;
     if (dof < 0) continue;
     const { axis, origin } = frames[k]!;
     if (floating) {
@@ -176,6 +200,14 @@ export function columns(m: Multibody, frames: MultibodyFrame[], index: number, p
       for (const [i, direction] of AXES.entries()) {
         result.push({ dof: i, linear: direction, angular: zero });
         result.push({ dof: i + 3, linear: cross(direction, arm), angular: direction });
+      }
+      continue;
+    }
+    if (spherical) {
+      const arm = sub(point, origin);
+      for (const [i, local] of AXES.entries()) {
+        const direction = parent < 0 ? local : rotate(frames[parent]!.rotation, Array.from(local));
+        result.push({ dof: dof + i, linear: cross(direction, arm), angular: direction });
       }
       continue;
     }

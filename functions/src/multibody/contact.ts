@@ -136,17 +136,8 @@ function row(
     },
     // Find the greatest feasible separation velocity along this row. In
     // particular, a rebound against a static wall can run into a joint stop.
-    maxSpeed(dt: number) {
-      if (rigidInverse > 0) return Infinity;
-      let bound = rigid?.speed() ?? 0;
-      for (const { dof, qIndex, floating, limits } of m.links) {
-        if (floating && J.slice(0, 6).some(Boolean)) return Infinity;
-        const j = J[dof];
-        if (!j) continue;
-        if (!limits) return Infinity;
-        bound += j * ((limits[j > 0 ? 1 : 0]! - m.position[qIndex]!) / dt);
-      }
-      return bound;
+    maxSpeed() {
+      return rigidInverse > 0 ? Infinity : (rigid?.speed() ?? 0) + motion.maxSpeed(J);
     },
     impulse: 0,
     speed: (v: Float64Array) => jointSpeed(v) + (rigid?.speed() ?? 0),
@@ -324,7 +315,7 @@ export function solveLinkContacts(
           : compression
             ? recovery
             : Math.max(rebound, recovery);
-      const cap = compliance || !motion.constrained ? Infinity : normal.maxSpeed(dt);
+      const cap = compliance || !motion.constrained ? Infinity : normal.maxSpeed();
       const frictionRows = friction ? tangentAxes.map((d) => axis(d)) : [];
       const resistance: { row: Row; scale: number }[] = [];
       if (rolling)

@@ -1,6 +1,6 @@
 # Reduced-coordinate multibodies
 
-A multibody represents a branched rigid mechanism with a fixed or freely moving base. Joints share one generalized position and speed each. The [articulation example](../../examples/articulation.json) drives a turntable, pivot and extension carrying a rigid tool.
+A multibody represents a branched rigid mechanism with a fixed or freely moving base. Scalar joints have one coordinate and one speed each. A spherical joint has one quaternion and three angular speeds. The [articulation example](../../examples/articulation.json) drives a turntable, pivot and extension carrying a rigid tool.
 
 ```ts
 import { readFileSync } from 'node:fs';
@@ -25,7 +25,8 @@ List each link after its parent. Use unique string IDs and supply positive `mass
 
 - `origin` is the joint position in the parent frame at zero displacement. `rotation` is the child-to-parent quaternion [w, x, y, z] at zero displacement. `center` runs from the joint to the child COM in child axes. Offsets default to zero and rotations to identity.
 - A `hinge` turns about an `axis` in the parent frame. A `revolute` turns about parent +Z. A `prismatic` slides along the parent-frame `axis`. Axes are normalized on input.
-- Set initial `coordinate` and `speed` in radians and rad/s, or metres and m/s. Both default to zero. The initial coordinate must satisfy any `limits` pair [lower, upper]. Equal limits lock the coordinate. Angular coordinates are unwrapped.
+- For a scalar joint, set initial `coordinate` and `speed` in radians and rad/s, or metres and m/s. Both default to zero. The initial coordinate must satisfy any `limits` pair [lower, upper]. Equal limits lock the coordinate. Angular coordinates are unwrapped.
+- A `spherical` joint holds the pivot fixed in the parent and can turn in three dimensions. Set its initial `orientation` and `angularVelocity` as described below.
 - A `fixed` joint moves with its parent and contributes physical mass and inertia. It has no coordinate, speed, axis, limits or drive.
 
 `model.position` and `model.velocity` are mutable Float64Arrays in movable-link order. A floating base prepends seven positions [x, y, z, w, qx, qy, qz] and six velocities [vx, vy, vz, ωx, ωy, ωz]. The base velocities are expressed in world axes at the base COM. Each entry of `model.links` gives the indices `qIndex` and `dof` into the two arrays, or −1 for fixed joints. Accelerations, impulses and efforts follow the velocity order, including the world force and torque about the floating root COM.
@@ -39,6 +40,54 @@ const free = createMultibody({
 stepMultibody(free, 0.1, [0, 0, 0, 0, 0, 0, 1]);
 // Hub angular speed is −0.1 rad/s. The rotor turns at +0.3 rad/s relative to the hub.
 ```
+
+## Spherical joints
+
+The [spatial pendulum](../../examples/spherical-pendulum.json) starts with its centre 0.6 m to the right and 0.8 m below a fixed pivot. An angular velocity of [−0.8, −0.6, 0] rad/s gives an initial velocity of 1 m/s along +Z. Gravity then swings the bob through three dimensions.
+
+```ts
+import { readFileSync } from 'node:fs';
+import { createMultibody, forwardKinematics, stepMultibody } from '@danielsimonjr/physjs';
+
+const pendulum = createMultibody(
+  JSON.parse(readFileSync('examples/spherical-pendulum.json', 'utf8'))
+);
+for (let i = 0; i < 4; i++) {
+  stepMultibody(pendulum, 0.25, undefined, 60);
+  console.log(pendulum.time, forwardKinematics(pendulum)[0]!.position);
+}
+```
+
+Set `type: 'spherical'` to give one link a three-axis pivot. The optional `orientation` quaternion [w, x, y, z] defaults to identity. It occupies four entries of `position` starting at `qIndex`. The optional `angularVelocity` defaults to zero and occupies three entries of `velocity` starting at `dof`. Use those same three slots for angular acceleration, torque, motor effort and angular impulse. The joint quantities are expressed in **parent principal axes**, or world axes for a fixed-base joint with no parent.
+
+The world orientation is the product of the parent's world rotation, the joint's `orientation` and the link's rest `rotation`, in that order. The integrator left-multiplies the relative quaternion by the incremental rotation and renormalizes. The three Jacobian columns rotate with the parent. The acceleration includes the cross product of the parent's angular velocity and the relative rate in world coordinates. This convention also applies when a spherical link is mounted on a floating base.
+
+### Limits and orientation control
+
+The optional `axis` gives the twist axis in the rest pose and defaults to parent +X. Set `coneAngle` to the maximum swing away from that axis in radians, between zero and π. A zero cone permits pure twist. Supply `twistLimits` as an ordered pair of signed angles strictly inside (−π, π). Equal endpoints hold a constant twist. At a 180° reversal there is no unique twist and the solver reads it as zero. Use a smaller swing limit for applications that require continuous twist control. The initial orientation must satisfy the supplied bounds.
+
+```ts
+import { createMultibody, setMultibodySphericalDrive } from '@danielsimonjr/physjs';
+
+const shoulder = createMultibody({
+  links: [{
+    id: 'arm', type: 'spherical', mass: 2, inertia: [0.1, 0.3, 0.3],
+    center: [0.5, 0, 0], axis: [1, 0, 0], coneAngle: 1.2, twistLimits: [-0.5, 0.5],
+  }],
+});
+setMultibodySphericalDrive(shoulder, 'arm', {
+  target: [Math.cos(0.3), 0, 0, Math.sin(0.3)],
+  stiffness: 100, damping: 15, maxEffort: 20,
+});
+```
+
+A `sphericalDrive` uses a relative quaternion `target`, optional three-component `speed` in rad/s, nonnegative `stiffness` and `damping`, and `maxEffort` in N m **per parent axis**. The controller uses the shortest rotation vector to the target and an implicit linearization of the error over the substep. Set stiffness to zero for rate control. Omit the last argument of `setMultibodySphericalDrive` to disable the servo.
+
+Swing speed is constrained in a two-dimensional tangent disk. The radius is the cone angle divided by the substep duration, and the centre accounts for the current swing. The solver finds the compressive disk reaction together with the twist stop, motors and contact impulses. It projects the resulting quaternion onto the permitted angular range to correct curvature error. IK applies the same orientation bounds to its trial poses. Reduce the step near a stop when swing and twist change quickly. Several simultaneously active cones can require repeated dense solves.
+
+### Reference measurements
+
+The [spherical regression tests](../../functions/tests/multibody-spherical.test.ts) compare the spatial pendulum against Chrono 10.0.0 and Rapier 3D 0.21.0. Both runs used a solid sphere of radius 0.1 m and density 10 kg/m³, gravity [0, −9.81, 0] m/s², the initial pose and rates above, a fixed support and a spherical joint at the world origin. Sleeping was disabled and the time step was 1/240 s. Chrono used `ChSystemNSC` and `ChLinkLockSpherical`. Rapier used `JointData.spherical` with its default solver settings. The largest centre-position differences at 0.25, 0.5, 0.75 and 1 s were below 0.25 mm against Chrono and 3.2 mm against Rapier. The tests also compare a planar release against the recorded periods for Box3D, Chrono and Rapier 3D.
 
 ## Motion and loads
 
@@ -55,12 +104,17 @@ stepMultibody(free, 0.1, [0, 0, 0, 0, 0, 0, 1]);
 `inverseKinematics(model, targets, options?)` finds a configuration using damped least squares and joint bounds. It starts at the current pose and leaves the model unchanged. Each target names a link by `id` and requests a world `position`, world quaternion `rotation` or both. An optional `offset` expresses a point relative to the COM in principal axes. Positive `positionWeight` and `rotationWeight` scale the squared residuals. They default to one.
 
 ```ts
-import { inverseKinematics, setMultibodyDrive } from '@danielsimonjr/physjs';
+import { inverseKinematics, setMultibodyDrive, setMultibodySphericalDrive } from '@danielsimonjr/physjs';
 
 const fit = inverseKinematics(model, [{ id: 'tool', position: [1.2, 1, -0.4] }]);
 if (fit.converged) {
   for (const link of model.links) {
-    if (link.drive) {
+    if (link.spherical?.drive) {
+      setMultibodySphericalDrive(model, link.id, {
+        ...link.spherical.drive,
+        target: fit.position.slice(link.qIndex, link.qIndex + 4),
+      });
+    } else if (link.drive) {
       setMultibodyDrive(model, link.id, { ...link.drive, target: fit.position[link.qIndex]! });
     }
   }
@@ -71,11 +125,11 @@ The solver uses the shortest quaternion error and a backtracking line search. It
 
 ## Time stepping and control
 
-`stepMultibody(model, dt, efforts?, substeps?)` advances by dt seconds and holds the supplied generalized efforts constant across the substeps. The defaults are zero effort and one substep. It updates velocity before position, using a quaternion exponential for the floating base. The state and clock are committed after all substeps succeed.
+`stepMultibody(model, dt, efforts?, substeps?)` advances by dt seconds and holds the supplied generalized efforts constant across the substeps. The defaults are zero effort and one substep. It updates velocity before position, using a quaternion exponential for the floating base and each spherical joint. The state and clock are committed after all substeps succeed.
 
-A movable link may specify `drive` with `target`, optional `speed`, nonnegative `stiffness`, `damping` and `maxEffort` in N or N m. At least one of stiffness and damping must be positive. A drive requests stiffness × (target − coordinate) + damping × (speed − velocity), evaluated at the end of the substep and clipped to ±maxEffort. For speed control, set stiffness to zero. Use `setMultibodyDrive(model, id, drive)` to update a controller and omit the last argument to switch it off.
+A scalar joint may specify `drive` with `target`, optional `speed`, nonnegative `stiffness`, `damping` and `maxEffort` in N or N m. At least one of stiffness and damping must be positive. A drive requests stiffness × (target − coordinate) + damping × (speed − velocity), evaluated at the end of the substep and clipped to ±maxEffort. For speed control, set stiffness to zero. Use `setMultibodyDrive(model, id, drive)` to update a controller and omit the last argument to switch it off.
 
-Each substep solves all drive and stop impulses together through the relevant columns of H⁻¹. An active-set solve enforces motor bounds and unilateral stops. It limits velocity so that no coordinate passes a stop during the substep. Read `model.motorEffort` for mean actuator efforts and `model.limitImpulse` for total signed stop impulses over the most recent step. Reduce dt or use more substeps to check convergence. Dense solves suit small mechanisms and can become expensive for long chains. Closed loops and spherical joints are outside this tree formulation.
+Each substep solves all drive and stop impulses together through the relevant columns of H⁻¹. An active-set solve enforces motor bounds and unilateral stops. It bounds the speed of each scalar joint by the remaining distance to its stops divided by the substep duration. Read `model.motorEffort` for mean actuator efforts and `model.limitImpulse` for total signed stop impulses over the most recent step. Reduce dt or use more substeps to check convergence. Dense solves suit small mechanisms and can become expensive for long chains. Closed loops are outside this tree formulation.
 
 ## Contact with a PhysJS world
 

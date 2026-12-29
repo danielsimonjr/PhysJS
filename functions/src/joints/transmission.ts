@@ -3,6 +3,16 @@ import type { JointRecord } from '@danielsimonjr/physjs-core';
 import { add, cross, dot, length, scale, sub, type Vec } from '../collision/vector';
 import { rotate } from './coordinates';
 
+/** Both rigid joints and mechanism links bind the same world shaft to
+ * their own local axes at creation. */
+export interface ShaftMount {
+  readonly transmission?: JointRecord['transmission'];
+  readonly localAxisA: Vec;
+  readonly localAxisB: Vec;
+  readonly localAnchorA: Vec;
+  readonly localAnchorB: Vec;
+}
+
 interface Frame {
   position: Vec;
   rotation: Vec;
@@ -10,7 +20,7 @@ interface Frame {
 
 /** Tangency points and the common direction of positive line speed.
  * A collapsed or misaligned pair has no well-defined contact line. */
-export function transmissionGeometry(joint: JointRecord, a: Frame, b: Frame) {
+export function transmissionGeometry(joint: ShaftMount, a: Frame, b: Frame) {
   const drive = joint.transmission!;
   const axis = rotate(a.rotation, joint.localAxisA);
   const other = rotate(b.rotation, joint.localAxisB);

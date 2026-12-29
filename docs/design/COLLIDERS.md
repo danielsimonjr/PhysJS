@@ -343,27 +343,32 @@ The [rounded block scenario](../../examples/rounded.yaml) drops a rounded box on
 
 ### Matching core-only mass
 
-PhysJS includes the entire border in mass and inertia. Rapier 3D 0.21.0 measured only the core for the rounded cone and hull tested here and assigned zero mass to the rounded triangle. To use core-only dynamics, supply the body's explicit mass and principal inertias and set `contributesMass: false` on the rounded collider. This preserves the curved contact geometry and excludes the border's contribution to angular and linear momentum.
+By default, rounded colliders include the border in mass and inertia. Choose `massModel: 'core'` on a rounded collider to compute these from its inner shape. This keeps the full border for contacts and queries. `contributesMass: false` still excludes the entire collider from the body mass. The core of a 3D triangle has zero volume and automatically contributes no mass, so provide other mass-bearing parts or explicit body mass and inertia.
 
-For example, a cone of radius 1 m, half-height 2 m, border radius 0.5 m and unit density has a core centroid 1 m above its base. Its rounded volume centroid is about 1.1485019477 m above the same base. This setup places the core base at y = −2 m and matches Rapier's core mass and inertia.
+For cones and asymmetric hulls the core centroid can lie away from the geometry origin. The stored `centroidOffset` measures that shift in body axes. Use `principalCompound` to translate and rotate the colliders into the aggregate principal frame. The caller's `offset` always places the geometry origin.
 
 ```ts
-import { addBody, addCollider, createWorld } from '@danielsimonjr/physjs';
+import { addBody, addColliders, createWorld, principalCompound } from '@danielsimonjr/physjs';
 
 const world = createWorld({ dims: 3 });
-const body = addBody(world, {
-  type: 'dynamic',
-  position: [0, -1, 0],
-  mass: 4 * Math.PI / 3,
-  inertia: [Math.PI, 0.4 * Math.PI, Math.PI],
-});
-addCollider(world, body, {
+const frame = principalCompound(world, [{
   shape: { type: 'roundedCone', radius: 1, halfHeight: 2, borderRadius: 0.5 },
   density: 1,
-  offset: [0, 0.1485019477075156, 0],
-  contributesMass: false,
+  massModel: 'core',
+}]);
+const body = addBody(world, {
+  type: 'dynamic',
+  position: frame.position,
+  rotation: frame.rotation,
 });
+addColliders(world, body, frame.colliders);
 ```
+
+The core centroid in this example is 1 m above its base. The rounded volume centroid is about 1.1485019477 m above that base. PhysJS places the body about 0.148502 m below the geometry origin. The core has mass 4π/3 kg and principal moments 0.4π, π and π kg m².
+
+The same option works in JSON and YAML collider entries. An edit that replaces one rounded shape with another retains its mass model. Pass `massModel: 'full'` to `setColliderShapes` to restore the default. Switching to an ordinary shape clears the option. Changing a dynamic body's mass model must preserve the centred principal frame. A failed edit leaves the previous mass and geometry intact.
+
+[Rapier 0.21.0 samples](../../functions/tests/fixtures/rapier-rounded-mass.json) compare borders of 0.125 and 0.5 m at unit density. The [tests](../../functions/tests/rounded-core-mass.test.ts) check a rectangle, a three-point convex polygon, a box, a cylinder, a cone, a tetrahedron and a spatial triangle. For these shapes the sampled masses agree within 0.000005 kg and principal moments within 0.00005 kg m². Rapier 2D's dedicated `roundTriangle` constructor gave 6.5 kg m² for (0, 0), (3, 0), (0, 2). Its `roundConvexHull` constructor and the analytical polygon integral give 13/6 kg m². PhysJS uses the polygon integral for this shape.
 
 The [geometry regressions](../../functions/tests/rounded-solids.test.ts) compare independent shell and slice integrals, the six entries of a rotated box tensor and selected ray distances captured from Rapier 3D 0.21.0. Eight sampled distances agree within 0.0001 m. At the rounded cone's curved rim and tip the captured distances differ from the analytic circular sections by up to 0.00472 m. The tests check PhysJS against the analytic values as well.
 

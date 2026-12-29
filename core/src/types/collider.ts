@@ -63,6 +63,8 @@ interface InteractionSettings extends ContactEventThresholds {
 
 /** What `addCollider` takes. */
 export interface ColliderDescriptor extends InteractionSettings {
+  /** Rounded shapes only. The default full model includes the outer border. */
+  readonly massModel?: 'full' | 'core';
   /** Velocity of the surface in collider-local coordinates, m/s. Only tangential motion drives contact. */
   readonly surfaceVelocity?: NumericInput;
   /** Neighboring vertices in segment-local coordinates for one-sided endpoint filtering. */
@@ -88,7 +90,7 @@ export type VoxelGridHandle = number & { readonly __physjsBrand: 'VoxelGridHandl
 /** Shared material and interaction settings for a sparse grid's packed solids. */
 export type VoxelSettings = Omit<
   ColliderDescriptor,
-  'shape' | 'offset' | 'rotation' | 'oneSided' | 'ghostBefore' | 'ghostAfter'
+  'shape' | 'offset' | 'rotation' | 'massModel' | 'oneSided' | 'ghostBefore' | 'ghostAfter'
 >;
 
 export interface VoxelGridRecord {
@@ -121,6 +123,10 @@ export interface VoxelBlock {
 
 /** A stored collider and its mass properties from MathTS `massProperties`. */
 export interface ColliderRecord extends InteractionSettings {
+  /** Omitted for the default full-volume model. */
+  readonly massModel?: 'core';
+  /** Shift from the geometry origin to the core centroid, in body axes (m). */
+  readonly centroidOffset?: readonly [number, number, number];
   /** Present only on a packed solid owned by a sparse grid. */
   readonly voxel?: VoxelBlock;
   /** Present only on segments whose topology belongs to an attached chain. */

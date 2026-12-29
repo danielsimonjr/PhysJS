@@ -1,4 +1,5 @@
 /** Constraints spanning independently constructed reduced-coordinate trees. */
+import { cross } from '../collision/vector';
 import { fields, finite } from '../continuum/common';
 import type { ContactMechanism } from './contact';
 import { forwardKinematics } from './dynamics';
@@ -49,6 +50,12 @@ export function createMultibodySceneJoint(
     'anchorA',
     'anchorB',
     'length',
+    'maxLength',
+    'stiffness',
+    'damping',
+    'radiusA',
+    'radiusB',
+    'ratio',
     'stabilization',
     'collideConnected',
     'referenceRotation',
@@ -61,6 +68,8 @@ export function createMultibodySceneJoint(
     throw new TypeError('expected a nonempty scene joint id');
   if (typeof collideConnected !== 'boolean')
     throw new TypeError('expected boolean collideConnected');
+  if ((type === 'gear' || type === 'pulley') && a.world.dims === 2 && descriptor.axis !== undefined)
+    throw new RangeError('planar shafts use the fixed +Z axis');
   const modelA = a.multibody,
     modelB = b.multibody;
   const i = modelA.links.findIndex((link) => link.id === linkA),
@@ -274,6 +283,10 @@ export function sceneGroups(
     prepareCommit() {
       for (const apply of split) apply();
       for (const { trial } of reactions) {
+        // Pitch-line force acts at the contact point. Report its moment
+        // about the shaft centre at the beginning of this solve.
+        if (trial.pitchArm)
+          trial.angularImpulse.set(cross(trial.pitchArm, Array.from(trial.impulse)));
         trial.force.set(finite(trial.impulse.map((x) => x / dt)));
         trial.torque.set(finite(trial.angularImpulse.map((x) => x / dt)));
       }

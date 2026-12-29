@@ -3,10 +3,25 @@ import { SOLVER_DEFAULTS } from '@danielsimonjr/physjs-core';
 import { quaternionConjugate, quaternionMultiply } from '@danielsimonjr/mathts-functions';
 import { getBodySolverOptions, setBodySolverOptions } from './world/body-solver';
 import { BoxWorldControl, type BoxWorldSettings } from './box-world';
-import { stepContinuous } from './world/continuous';
+import { applyBoxWind } from './box-wind';
+import { boxSweeps, wakeTouching } from './box-safety';
+import { BoxEvents, type BoxSubscriptions } from './box-events';
+import { stepContinuous, stepSelected } from './world/continuous';
 import { wakeSlot } from './dynamics/sleep';
-import { addChain, hasChain, removeChain, setChainMaterial } from './world/chains';
-import type { BodyHandle, ChainHandle, ColliderHandle, World } from '@danielsimonjr/physjs-core';
+import {
+  addChain,
+  getChainSegments,
+  hasChain,
+  removeChain,
+  setChainMaterial,
+} from './world/chains';
+import type {
+  BodyHandle,
+  ChainHandle,
+  ColliderHandle,
+  ContactManifold,
+  World,
+} from '@danielsimonjr/physjs-core';
 import { setBodyContactRecycling, setContactRecycleDistance } from './collision/recycle';
 import { createRecording, recordFrame } from './diagnostics';
 import { applyAngularImpulse, applyForceAtPoint, applyImpulse } from './dynamics/actions';
@@ -54,6 +69,12 @@ import {
 import { step } from './world/step';
 
 export interface BoxReplayOptions {
+  /** Per-shape event settings from a native image. */
+  readonly subscriptions?: ReadonlyMap<bigint, BoxSubscriptions>;
+  /** A pure predicate on subscribed nonsensor pairs. CCD may repeat trial calls. */
+  readonly preSolve?: (contact: ContactManifold) => boolean;
+  /** Optional Box2D motion thresholds by native body ID. */
+  readonly safetyFactors?: ReadonlyMap<bigint, number>;
   /** Initial world response settings from the recording image. */
   readonly config?: Readonly<BoxWorldSettings>;
   /** Non-unit Box3D explosion multipliers keyed by native shape ID. */
@@ -196,7 +217,12 @@ class Payload {
   }
 }
 
-function newBody(world: World, r: Payload, bodies: Map<bigint, BodyHandle>) {
+function newBody(
+  world: World,
+  r: Payload,
+  bodies: Map<bigint, BodyHandle>,
+  safety: Map<BodyHandle, number>
+) {
   const type = r.bodyType();
   const position = r.vec(),
     rotation = r.rotation(),
@@ -206,7 +232,8 @@ function newBody(world: World, r: Payload, bodies: Map<bigint, BodyHandle>) {
     angularDamping = r.number(),
     gravityScale = r.number();
   const sleepThreshold = r.number();
-  if (world.dims === 2) r.skip(4); // Native safety factor.
+  const factor = world.dims === 2 ? r.number() : undefined;
+  if (factor !== undefined && factor < 0) throw new RangeError('invalid safety factor');
   r.skipName();
   r.skip(8); // Native user data.
   const translation = Array.from({ length: world.dims }, () => r.flag());
@@ -243,6 +270,7 @@ function newBody(world: World, r: Payload, bodies: Map<bigint, BodyHandle>) {
   if (enabled && !awake && canSleep) sleepBody(world, handle);
   if (!recycle) setBodyContactRecycling(world, handle, false);
   bodies.set(id, handle);
+  if (factor !== undefined) safety.set(handle, factor);
 }
 
 function material(r: Payload) {
@@ -270,7 +298,13 @@ function groups(r: Payload) {
 // Shared binary readers for the embedded snapshot. Not part of the public barrel.
 export { open as openBoxFile, Payload, groups as boxGroups, material as boxMaterial };
 
-function newChain(world: World, body: BodyHandle, r: Payload, chains: Map<bigint, ChainHandle>) {
+function newChain(
+  world: World,
+  body: BodyHandle,
+  r: Payload,
+  chains: Map<bigint, ChainHandle>,
+  events: BoxEvents
+) {
   r.skip(8);
   const count = r.int();
   if (count < 2 || count > (r.view.byteLength - r.at) / 8)
@@ -284,7 +318,7 @@ function newChain(world: World, body: BodyHandle, r: Payload, chains: Map<bigint
   const materials = Array.from({ length: n }, () => material(r));
   const collisionGroups = groups(r),
     closed = r.flag();
-  r.flag(); // Native sensor subscription.
+  const sensor = r.flag();
   const id = r.id();
   if (!id || chains.has(id)) throw new RangeError('invalid native chain ID');
   chains.set(
@@ -296,6 +330,7 @@ function newChain(world: World, body: BodyHandle, r: Payload, chains: Map<bigint
       ...(!closed && { ghostBefore, ghostAfter }),
     })
   );
+  events.edit(getChainSegments(world, chains.get(id)!), { sensor });
 }
 
 // Native shape setters leave the body mass in force until a later rebuild.
@@ -320,6 +355,7 @@ function newShape(
   registry: ReturnType<typeof boxRegistry>,
   parts: Map<bigint, ColliderHandle[]>,
   scales: Map<bigint, number>,
+  events: BoxEvents,
   hitSpeedThreshold: number
 ) {
   r.skip(8);
@@ -334,13 +370,16 @@ function newShape(
   const collisionGroups = groups(r);
   if (r.flag()) throw new RangeError('unsupported shape filter');
   const sensor = r.flag();
-  r.skip(2); // Native sensor and overlap subscriptions.
+  const sensorEvents = r.flag(),
+    contactEvents = r.flag();
   const hits = r.flag();
-  r.skip(2); // Pre-solve and contact initialization flags.
+  const preSolve = r.flag();
+  r.flag(); // Initial broadphase policy.
   const update = r.flag();
   const geometry = boxGeometry(r, op, registry, palette);
   const id = r.id();
   if (parts.has(id) || !id) throw new RangeError('invalid new shape ID');
+  const asleep = isSleeping(world, body);
   const handles = withMassPolicy(world, body, update, () =>
     addColliders(
       world,
@@ -357,8 +396,10 @@ function newShape(
       }))
     )
   );
+  if (asleep && !isSleeping(world, body)) sleepBody(world, body);
   if (explosionScale !== 1) scales.set(id, explosionScale);
   parts.set(id, handles);
+  events.edit(handles, { sensor: sensorEvents, contact: contactEvents, preSolve });
 }
 
 function setHits(world: World, h: ColliderHandle, hits: boolean, hitSpeedThreshold: number) {
@@ -372,6 +413,7 @@ function setHits(world: World, h: ColliderHandle, hits: boolean, hitSpeedThresho
 function shapeCommand(
   world: World,
   handles: ColliderHandle[],
+  events: BoxEvents,
   op: number,
   r: Payload,
   hitSpeedThreshold: number
@@ -379,6 +421,12 @@ function shapeCommand(
   const planar = world.dims === 2;
   const first = handles[0]!;
   const previous = world.colliders.byHandle.get(first)!;
+  if (op === (planar ? 0x5f : 0x5b)) return applyBoxWind(world, previous, r);
+  const event = op - (planar ? 0x56 : 0x55);
+  if (event >= 0 && event <= 2) {
+    const key = (['sensor', 'contact', 'preSolve'] as const)[event]!;
+    return events.edit(handles, { [key]: r.flag() });
+  }
   const edit = op - (planar ? 0x5a : 0x59);
   if (edit >= 0 && edit <= (planar ? 4 : 1)) {
     const part = boxGeometry(r, 0x40 + edit, [], [])[0]!;
@@ -437,19 +485,31 @@ function shapeCommand(
 }
 
 // PhysJS resets accumulators each step. The recorded force acts over the whole frame.
-function frame(world: World, dt: number, count: number, advance: typeof step, continuous: boolean) {
+function frame(
+  world: World,
+  dt: number,
+  count: number,
+  advance: typeof step,
+  continuous: boolean,
+  safety: ReadonlyMap<BodyHandle, number>
+) {
   if (dt <= 0 || count < 1 || count > 1024)
     throw new RangeError('invalid frame time or substep count');
   const { force, torque } = world.bodies.fields;
   const bullets =
     continuous && [...(world.solver.bodyOptions?.values() ?? [])].some((b) => b.ccdEnabled);
+  const sweeps =
+    continuous && safety.size && world.colliders.byHandle.size > 1
+      ? boxSweeps(world, safety)
+      : undefined;
   const loads = count > 1 ? ([force.slice(), torque.slice()] as const) : undefined;
   for (let i = 0; i < count; i++) {
     if (i && loads) {
       force.set(loads[0]);
       torque.set(loads[1]);
     }
-    if (bullets) stepContinuous(world, dt / count, { onlyEnabled: true, advance });
+    if (sweeps) stepSelected(world, dt / count, { advance }, sweeps);
+    else if (bullets) stepContinuous(world, dt / count, { onlyEnabled: true, advance });
     else advance(world, dt / count);
   }
 }
@@ -625,9 +685,20 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
     }
     shapeParts.set(key, [...handles]);
   }
+  const events = new BoxEvents(world, shapeParts, options.subscriptions, options.preSolve);
+  const safety = new Map<BodyHandle, number>();
+  for (const [id, factor] of options.safetyFactors ?? []) {
+    const body = bodies.get(id);
+    if (world.dims !== 2 || body === undefined || !Number.isFinite(factor) || factor < 0)
+      throw new RangeError('invalid safety factor binding');
+    safety.set(body, factor);
+  }
   const control = new BoxWorldControl(world, shapeParts, options.config, options.explosionScales);
   const advance = options.advance ?? step;
-  const substep: typeof step = (destination, dt) => advance(destination, dt, control.hooks());
+  const substep: typeof step = (destination, dt) => {
+    advance(destination, dt, { ...control.hooks(), ...events.hooks() });
+    if (destination === world) events.commit(afterFrame + 1);
+  };
   const history = createRecording(world, options.capacity);
   for (const handle of bodies.values()) requireSlot(world.bodies, handle);
   if (new Set(bodies.values()).size !== bodies.size) throw new RangeError('duplicate body binding');
@@ -694,10 +765,10 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
           }
         } else if (op === 0x06) setGravity(world, r.vec());
         else if (op === 0x09) setContactRecycleDistance(world, r.number());
-        else if (op === 0x10) newBody(world, r, bodies);
+        else if (op === 0x10) newBody(world, r, bodies, safety);
         else if (joints.creates(op)) joints.create(op, r, bodies);
         else if (op === 0x80) {
-          frame(world, r.number(), r.int(), substep, continuous);
+          frame(world, r.number(), r.int(), substep, continuous, safety);
           recordFrame(world, history);
           afterFrame++;
         } else if (op === 0xf1) hashes.push(r.id());
@@ -712,7 +783,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
           withMassPolicy(world, body, r.flag(), () => removeColliders(world, handles));
           shapeParts.delete(id);
           control.scales.delete(id);
-        } else shapeCommand(world, handles, op, r, hitSpeedThreshold);
+        } else shapeCommand(world, handles, events, op, r, hitSpeedThreshold);
       } else if (world.dims === 2 && op >= 0x71 && op <= 0x73) {
         const id = r.id(),
           chain = chains.get(id);
@@ -741,9 +812,25 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
               shapeParts.delete(key);
               control.scales.delete(key);
             }
+        } else if (world.dims === 2 && op === 0x33) wakeTouching(world, body);
+        else if (world.dims === 2 && op === 0x3b) events.onBody(body, r.flag());
+        else if (world.dims === 2 && op === 0x3d) {
+          const factor = r.number();
+          if (factor < 0) throw new RangeError('invalid safety factor');
+          safety.set(body, factor);
         } else if (op >= 0x40 && op <= 0x45)
-          newShape(world, body, r, op, registry, shapeParts, control.scales, hitSpeedThreshold);
-        else if (world.dims === 2 && op === 0x70) newChain(world, body, r, chains);
+          newShape(
+            world,
+            body,
+            r,
+            op,
+            registry,
+            shapeParts,
+            control.scales,
+            events,
+            hitSpeedThreshold
+          );
+        else if (world.dims === 2 && op === 0x70) newChain(world, body, r, chains, events);
         else bodyCommand(world, body, op, r, hitSpeedThreshold);
       }
       if (r.at !== payload.byteLength) throw new RangeError('unexpected payload length');
@@ -768,6 +855,13 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
     hashes,
     queries,
     settings: control.settings,
+    subscriptions: events.bindings(),
+    pairEvents: events.reports,
+    safetyFactors: new Map(
+      [...bodies].flatMap(([id, body]) =>
+        safety.has(body) ? [[id, safety.get(body)!] as const] : []
+      )
+    ),
     explosionScales: control.scales,
     continuous,
   };

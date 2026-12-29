@@ -66,6 +66,7 @@ function rotationStep(trial: World, slot: number, start: Pose, end: Pose, second
   return scale(w, seconds);
 }
 
+type SweepFilter = (a: BodyHandle, b: BodyHandle, motionA: Motion, motionB: Motion) => boolean;
 /** Sweep actual solved displacements, including any rebound or joint impulse. */
 export function firstImpact(
   world: World,
@@ -75,7 +76,8 @@ export function firstImpact(
   scene?: {
     motion(c: ColliderRecord): Motion | undefined;
     accepts(a: BodyHandle, b: BodyHandle): boolean;
-  }
+  },
+  filter?: SweepFilter
 ) {
   const { typeIndex } = world.bodies;
   const proxies = [...world.colliders.byHandle.values()]
@@ -135,6 +137,7 @@ export function firstImpact(
       )
         continue;
       if (!aabbOverlap(a.box, b.box) || jointExcludes(world, a.c.body, b.c.body)) continue;
+      if (filter && !filter(a.c.body, b.c.body, a.motion, b.motion)) continue;
       const delta = sub(a.motion.move, b.motion.move);
       const distance = length(delta) + (a.motion.curve?.speed ?? 0) + (b.motion.curve?.speed ?? 0);
       const turning = a.motion.angle + b.motion.angle;
@@ -192,6 +195,16 @@ export function firstImpact(
 
 /** Adaptive translational and rotational CCD with deterministic substeps. Each accepted substep counts in world.steps. */
 export function stepContinuous(world: World, dt: number, options: ContinuousOptions = {}): number {
+  return stepSelected(world, dt, options);
+}
+
+/** Internal pair policy applied after motion prediction and broadphase, before a sweep. */
+export function stepSelected(
+  world: World,
+  dt: number,
+  options: ContinuousOptions,
+  filter?: SweepFilter
+) {
   const { advance = step, onlyEnabled = false } = options;
   if (typeof onlyEnabled !== 'boolean') throw new RangeError('invalid continuous step parameters');
   const sweepPairs =
@@ -200,7 +213,7 @@ export function stepContinuous(world: World, dt: number, options: ContinuousOpti
     if (sweepPairs && world.colliders.byHandle.size > 1) {
       const trial = structuredClone(world);
       advance(trial, slice);
-      const fraction = firstImpact(world, trial, slice, onlyEnabled);
+      const fraction = firstImpact(world, trial, slice, onlyEnabled, undefined, filter);
       if (fraction < 1) return fraction;
     }
     advance(world, slice);

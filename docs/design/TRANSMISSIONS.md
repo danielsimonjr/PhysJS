@@ -1,6 +1,6 @@
 # Gears, open belts and elastic ropes
 
-The [three-shaft example](../../examples/transmission.yaml) couples an input flywheel to an intermediate wheel by a belt and drives an output gear in reverse. Load it with `loadScenario(text, 'yaml')` or use the same fields in a JSON scenario. Every transmission is a joint in the rigid contact solver. Use revolute joints in 2D or hinges in 3D to mount the shafts. Without these bearings, belt and gear forces can move the shaft centres.
+The [three-shaft example](../../examples/transmission.yaml) couples an input flywheel to an intermediate wheel by a belt and drives an output gear in reverse. Load it with `loadScenario(text, 'yaml')` or use the same fields in a JSON scenario. The example uses rigid joints. For separate reduced-coordinate mechanisms use [scene gears and belts](MULTIBODY.md#belts-and-gears) or [elastic scene ropes](MULTIBODY.md#elastic-ropes) with the same pitch geometry and tension law. Use revolute joints in 2D or hinges in 3D to mount the shafts. Without these bearings, belt and gear forces can move the shaft centres.
 
 ```ts
 const belt = addJoint(world, {

@@ -8,6 +8,7 @@ import type { NumericInput } from '@danielsimonjr/physjs-core';
 import { AXES, add, cross, dot, length, scale, sub, unit, type Vec } from '../collision/vector';
 import { scalar, vector } from '../continuum/common';
 import { tangents } from '../dynamics/solver';
+import { transmissionGeometry, type ShaftMount } from '../joints/transmission';
 import { readValue } from '../world/validate';
 import { columns, type MultibodyFrame } from './dynamics';
 import type { MultibodyLoopState } from './loops';
@@ -27,13 +28,33 @@ export interface MultibodySceneJointDescriptor extends Omit<
   MultibodyLoop,
   'type' | 'linkB' | 'length'
 > {
-  readonly type: MultibodyLoop['type'] | 'angular' | 'fixed' | 'revolute' | 'prismatic' | 'rope';
+  readonly type:
+    | MultibodyLoop['type']
+    | 'angular'
+    | 'fixed'
+    | 'revolute'
+    | 'prismatic'
+    | 'rope'
+    | 'gear'
+    | 'pulley';
   readonly linkB: string;
   /** Positive target separation for a distance, maximum separation for a rope, in metres. */
   readonly length?: number;
+  /** Alias for a rope's length. An elastic rope can have zero rest length. */
+  readonly maxLength?: number;
+  /** Rope stiffness in N/m. Omit for a hard upper bound. */
+  readonly stiffness?: number;
+  /** Damping of positive extension, N s/m. Requires stiffness. */
+  readonly damping?: number;
+  /** Positive gear pitch-radius ratio A/B. */
+  readonly ratio?: number;
+  /** Positive pulley pitch radii, metres. */
+  readonly radiusA?: number;
+  readonly radiusB?: number;
   /** Zero displacement orientation of B in A axes, [w,x,y,z]. Captured by default. */
   readonly referenceRotation?: NumericInput;
-  /** In A axes. Default +Z for revolute, +X for prismatic. */
+  /** In A axes for revolute (+Z) and prismatic (+X). For a gear or
+   * pulley the initial common shaft axis is in world coordinates (+Z). */
   readonly axis?: NumericInput;
   /** Revolute or prismatic travel [minimum,maximum] in radians or metres. */
   readonly limits?: NumericInput;
@@ -46,6 +67,10 @@ type Kind = MultibodySceneJointDescriptor['type'];
 
 export interface SceneRule extends MultibodyClosure {
   kind: Kind;
+  spring: { stiffness: number; damping: number } | undefined;
+  shaft: ShaftMount | undefined;
+  /** Lever from B's shaft centre to its current pitch contact, for readback. */
+  pitchArm?: number[];
   axis: number[];
   reference: number[] | undefined;
   limits: number[] | undefined;
@@ -60,7 +85,8 @@ export interface MultibodySceneJointState extends MultibodyLoopState {
   /** Magnitudes of the constrained rotation and relative angular velocity, rad and rad/s. */
   readonly angularError: number;
   readonly angularSpeed: number;
-  /** Couple on B, excluding the moment of the anchor impulse, in world axes. */
+  /** Free couple on B in world axes. Includes the pitch force's moment
+   * about shaft B for gears and pulleys. */
   readonly angularImpulse: number[];
   readonly torque: number[];
   /** Signed hinge angle, rail displacement or rope separation, and its derivative. */
@@ -72,6 +98,15 @@ export interface MultibodySceneJointState extends MultibodyLoopState {
   readonly limitImpulse: number;
   /** Mean motor force or torque on B over the last step. */
   readonly driveEffort: number;
+  /** World pitch geometry and speeds in m/s. Absent for a disengaged transmission. */
+  readonly transmission?: {
+    readonly pointA: number[];
+    readonly pointB: number[];
+    readonly direction: number[];
+    readonly speedA: number;
+    readonly speedB: number;
+    readonly slip: number;
+  };
 }
 
 export function sceneDrive(kind: Kind, drive?: MultibodyDrive) {
@@ -99,15 +134,31 @@ export function compileRule(
     hinge = kind === 'revolute';
   const oriented = rail || hinge || kind === 'angular' || kind === 'fixed';
   const radial = kind === 'distance' || kind === 'rope';
-  if (!oriented && !radial && kind !== 'point') throw new TypeError('unknown scene joint type');
+  const shaft = kind === 'gear' || kind === 'pulley';
+  if (!oriented && !radial && !shaft && kind !== 'point')
+    throw new TypeError('unknown scene joint type');
+  if (
+    kind !== 'rope' &&
+    (d.stiffness !== undefined || d.damping !== undefined || d.maxLength !== undefined)
+  )
+    throw new TypeError('only ropes accept stiffness, damping and maxLength');
+  if (d.maxLength !== undefined && d.length !== undefined)
+    throw new TypeError('specify a single rope length');
+  if (d.stiffness === undefined && d.damping !== undefined)
+    throw new TypeError('rope damping requires positive stiffness');
+  if (kind !== 'gear' && d.ratio !== undefined) throw new TypeError('only gears accept ratio');
+  if (kind !== 'pulley' && (d.radiusA !== undefined || d.radiusB !== undefined))
+    throw new TypeError('only pulleys accept pitch radii');
+  if (shaft && d.stabilization !== undefined)
+    throw new TypeError('velocity transmissions have no position stabilization');
   if (!oriented && d.referenceRotation !== undefined)
     throw new TypeError('unexpected reference rotation');
-  if (!hinge && !rail && (d.axis !== undefined || d.limits !== undefined))
-    throw new TypeError('only revolute and prismatic scene joints have axes and limits');
+  if (!hinge && !rail && (d.limits !== undefined || (!shaft && d.axis !== undefined)))
+    throw new TypeError('unexpected scene joint axis or limits');
   if (kind === 'angular' && (d.anchorA !== undefined || d.anchorB !== undefined))
     throw new TypeError('angular locks have no anchors');
   const axis =
-    d.axis === undefined ? (hinge ? [0, 0, 1] : [1, 0, 0]) : unit(vector('axis', d.axis));
+    d.axis === undefined ? (hinge || shaft ? [0, 0, 1] : [1, 0, 0]) : unit(vector('axis', d.axis));
   if (!axis?.every(Number.isFinite) || !axis.some((x) => x !== 0))
     throw new RangeError('invalid scene joint axis');
   const limits =
@@ -119,8 +170,41 @@ export function compileRule(
   const reference = oriented
     ? checkedRotation(d.referenceRotation ?? relativeRotation(a, b))
     : undefined;
-  const rule = {
-    ...compileClosure({ ...d, type: radial ? 'distance' : 'point' }, i, j),
+  const closure = compileClosure(
+    {
+      ...d,
+      ...(d.maxLength !== undefined && { length: d.maxLength }),
+      type: radial ? 'distance' : 'point',
+    },
+    i,
+    j,
+    kind === 'rope' && d.stiffness !== undefined
+  );
+  const rule: SceneRule = {
+    ...closure,
+    spring:
+      d.stiffness === undefined
+        ? undefined
+        : {
+            stiffness: scalar('stiffness', d.stiffness),
+            damping: d.damping === undefined ? 0 : scalar('damping', d.damping, 'nonNegative'),
+          },
+    shaft: shaft
+      ? {
+          transmission:
+            kind === 'gear'
+              ? { kind, ratio: scalar('ratio', d.ratio) }
+              : {
+                  kind: 'pulley',
+                  radiusA: scalar('radiusA', d.radiusA),
+                  radiusB: scalar('radiusB', d.radiusB),
+                },
+          localAxisA: rotate(quaternionConjugate(a.rotation), axis),
+          localAxisB: rotate(quaternionConjugate(b.rotation), axis),
+          localAnchorA: closure.anchorA,
+          localAnchorB: closure.anchorB,
+        }
+      : undefined,
     kind,
     axis,
     reference,
@@ -131,7 +215,9 @@ export function compileRule(
     driveEffort: 0,
     limitImpulse: 0,
   };
-  geometry(rule, a, b);
+  const initial = geometry(rule, a, b);
+  if (shaft && !initial.state.transmission)
+    throw new RangeError('invalid initial transmission geometry');
   return rule;
 }
 
@@ -163,7 +249,20 @@ function geometry(r: SceneRule, a: MultibodyFrame, b: MultibodyFrame) {
   let error = length(delta),
     speed = length(velocity),
     limitError = 0;
-  if (r.reference) {
+  let transmission: MultibodySceneJointState['transmission'];
+  if (r.shaft) {
+    error = speed = 0;
+    const contact = transmissionGeometry(r.shaft, a, b);
+    if (contact) {
+      const { pointA, pointB, direction } = contact;
+      const surface = (f: MultibodyFrame, p: number[]) =>
+        dot(direction, add(f.linearVelocity, cross(f.angularVelocity, sub(p, f.position))));
+      const speedA = surface(a, pointA),
+        speedB = surface(b, pointB);
+      speed = speedB - speedA;
+      transmission = { pointA, pointB, direction, speedA, speedB, slip: speed };
+    }
+  } else if (r.reference) {
     const q = quaternionMultiply(relativeRotation(a, b), quaternionConjugate(r.reference));
     if (hinge) {
       const twist = swingTwist(q, r.axis);
@@ -217,6 +316,7 @@ function geometry(r: SceneRule, a: MultibodyFrame, b: MultibodyFrame) {
     angularSpeed,
     angularError,
     limitError,
+    ...(transmission && { transmission }),
     ...(coordinate !== undefined && rate !== undefined ? { coordinate, rate } : {}),
   };
   return { state, delta, axis, angular, gradient };
@@ -251,8 +351,10 @@ export function sceneRows(
       hinge = r.kind === 'revolute';
     // Differentiating the rail's basis adds -omegaA x delta. Evaluating
     // both linear Jacobians at B gives that term and balances the moment.
-    const ca = columns(model, frames, r.a, rail ? state.pointB : state.pointA);
-    const cb = columns(model, frames, r.b, state.pointB);
+    const pitch = state.transmission;
+    if (r.shaft && !pitch) continue;
+    const ca = columns(model, frames, r.a, pitch?.pointA ?? (rail ? state.pointB : state.pointA));
+    const cb = columns(model, frames, r.b, pitch?.pointB ?? state.pointB);
     function jacobian(direction: Vec, torque: boolean) {
       const jac = new Array<number>(model.velocity.length).fill(0);
       for (const c of ca) jac[c.dof]! -= dot(direction, torque ? c.angular : c.linear);
@@ -268,6 +370,13 @@ export function sceneRows(
         error,
         bias: 0,
       });
+    }
+    if (pitch) {
+      // One bilateral line-speed row, including centre translation and
+      // the pitch arms. There is no gear tooth or belt phase error.
+      r.pitchArm = sub(pitch.pointB, state.pointB);
+      lock(pitch.direction, 0);
+      continue;
     }
     if (r.kind === 'distance') lock(gradient, state.error);
     else if (r.kind !== 'rope' && r.kind !== 'angular')
@@ -291,7 +400,8 @@ export function sceneRows(
         record(amount) {
           const result = hinge ? r.angularImpulse : r.impulse;
           for (let i = 0; i < 3; i++) result[i]! += amount * gradient[i]!;
-          if (compliance) r.driveEffort = scalar('drive effort', amount / h, 'finite');
+          if (compliance && r.kind !== 'rope')
+            r.driveEffort = scalar('drive effort', amount / h, 'finite');
           else r.limitImpulse = scalar('stop impulse', r.limitImpulse + amount, 'finite');
         },
       });
@@ -299,7 +409,17 @@ export function sceneRows(
     // Predict crossing within h. Correct any existing overshoot gradually.
     const stop = (distance: number, sign: number) =>
       ((distance * sign > 0 ? r.stabilization : 1) * distance) / h;
-    if (r.kind === 'rope') control(stop(r.length - q, -1), -Infinity, 0);
+    if (r.kind === 'rope') {
+      const gap = r.length - q;
+      if (r.spring) {
+        // Backward Euler on positive extension. While slack, only the
+        // part of the step extending beyond the free length loads the damper.
+        const { stiffness, damping } = r.spring;
+        const gain = damping + h * stiffness;
+        const compliance = scalar('rope compliance', 1 / (h * gain));
+        control(gap > 0 ? gap / h : (stiffness / gain) * gap, -Infinity, 0, compliance);
+      } else control(stop(gap, -1), -Infinity, 0);
+    }
     if (r.limits) {
       const lo = r.limits[0]!,
         hi = r.limits[1]!;

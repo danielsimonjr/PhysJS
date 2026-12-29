@@ -3,7 +3,7 @@ import {
   type ContactPoint,
   type ContactManifold,
 } from '@danielsimonjr/physjs-core';
-import { testContact, type ContactPair } from './contacts';
+import { pairMargin, testContact, type ContactPair } from './contacts';
 import { isHalfSpace } from './half-space';
 import { pairSkin } from './skin';
 import { kernelOf } from './shape-kernels';
@@ -99,7 +99,7 @@ export function readCollisionResult(
       // Witness positions and bounding radii describe the unpadded shapes.
       const geometric = Math.abs(depth - skin);
       if (
-        depth < -job.margin ||
+        depth < -pairMargin(a, b, job.margin) ||
         geometric > span + slack ||
         (job.planar && values[k + 2] !== 0) ||
         Math.hypot(values[k]! - x, values[k + 1]! - y, values[k + 2]! - z) > extent + geometric / 2

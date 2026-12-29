@@ -27,6 +27,8 @@ export interface ContinuousOptions {
   readonly maxSubsteps?: number;
   /** Optional minimum number of regular substeps for angular and accelerated motion. */
   readonly substeps?: number;
+  /** Only split on pairs involving at least one body with ccdEnabled. Defaults to all pairs. */
+  readonly onlyEnabled?: boolean;
   /** Reference or WASM stepper. */
   readonly advance?: typeof step;
 }
@@ -58,7 +60,7 @@ function rotationStep(trial: World, slot: number, start: Pose, end: Pose, second
 }
 
 /** Sweep actual solved displacements, including any rebound or joint impulse. */
-function firstImpact(world: World, trial: World, seconds: number) {
+function firstImpact(world: World, trial: World, seconds: number, onlyEnabled: boolean) {
   const { typeIndex } = world.bodies;
   const proxies = [...world.colliders.byHandle.values()]
     .filter((c) => c.enabled !== false && !c.sensor)
@@ -79,6 +81,7 @@ function firstImpact(world: World, trial: World, seconds: number) {
         motion,
         box: motionBounds(motion, contactPadding(c)),
         dynamic: BODY_TYPES[typeIndex[slot]!]!.dynamic,
+        selected: !onlyEnabled || world.solver.bodyOptions?.get(c.body)?.ccdEnabled,
       };
     });
   // Rebuild from swept bounds, which include the full angular trajectory.
@@ -104,6 +107,7 @@ function firstImpact(world: World, trial: World, seconds: number) {
       if (j <= i) continue;
       const b = proxies[j]!;
       if (
+        (!a.selected && !b.selected) ||
         a.c.body === b.c.body ||
         (!a.dynamic && !b.dynamic) ||
         !groupsMatch(a.c.collisionGroups, b.c.collisionGroups) ||
@@ -157,8 +161,14 @@ function firstImpact(world: World, trial: World, seconds: number) {
 
 /** Adaptive translational and rotational CCD with deterministic substeps. Each accepted substep counts in world.steps. */
 export function stepContinuous(world: World, dt: number, options: ContinuousOptions = {}): number {
-  const { advance = step, substeps = 1, maxSubsteps = substeps + 32 } = options;
+  const {
+    advance = step,
+    substeps = 1,
+    maxSubsteps = substeps + 32,
+    onlyEnabled = false,
+  } = options;
   if (
+    typeof onlyEnabled !== 'boolean' ||
     !(dt > 0 && Number.isFinite(dt)) ||
     !Number.isSafeInteger(substeps) ||
     substeps < 1 ||
@@ -166,6 +176,8 @@ export function stepContinuous(world: World, dt: number, options: ContinuousOpti
     maxSubsteps < substeps
   )
     throw new RangeError('invalid continuous step parameters');
+  const sweepPairs =
+    !onlyEnabled || [...(world.solver.bodyOptions?.values() ?? [])].some((o) => o.ccdEnabled);
   const initial = snapshot(world);
   const { force, torque } = world.bodies.fields;
   const forces = force.slice(),
@@ -202,14 +214,14 @@ export function stepContinuous(world: World, dt: number, options: ContinuousOpti
         let slice = window;
         // A contact at the beginning of the interval can reverse direction.
         // Probe the actual solver on a copy, then retry shorter candidate intervals.
-        if (world.colliders.byHandle.size > 1) {
+        if (sweepPairs && world.colliders.byHandle.size > 1) {
           for (let attempt = 0; ; attempt++) {
             if (attempt >= COLLISION_DEFAULTS.maxIterations)
               throw new RangeError('CCD impact refinement failed');
             const trial = structuredClone(world);
             interpolate(trial, slice);
             advance(trial, slice);
-            const fraction = firstImpact(world, trial, slice);
+            const fraction = firstImpact(world, trial, slice, onlyEnabled);
             if (fraction >= 1 - 8 * Number.EPSILON) break;
             slice *= fraction;
           }

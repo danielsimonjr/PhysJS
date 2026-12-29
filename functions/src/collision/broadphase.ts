@@ -66,8 +66,10 @@ export function colliderAabb(world: World, collider: ColliderRecord, margin = 0)
 }
 
 /** Contact candidates include the physical skin. Keep public query bounds geometric. */
-export function contactAabb(world: World, c: ColliderRecord, margin = 0) {
-  return colliderAabb(world, c, margin + contactPadding(c));
+export function contactAabb(world: World, c: ColliderRecord, margin = 0, predict = false) {
+  const range =
+    predict && !c.sensor ? (world.solver.bodyOptions?.get(c.body)?.softCcdPrediction ?? 0) : 0;
+  return colliderAabb(world, c, Math.max(range, margin) + contactPadding(c));
 }
 
 /** The axis along which the box centres spread most. */
@@ -87,7 +89,8 @@ function sweepAxis(boxes: readonly Aabb[]): number {
 export function sweepAndPrune(
   world: World,
   margin: number,
-  extra?: ReadonlySet<BodyHandle>
+  extra?: ReadonlySet<BodyHandle>,
+  predict = false
 ): [ColliderHandle, ColliderHandle][] {
   const { byHandle } = world.colliders;
   const known = new Set(world.broadphase.order);
@@ -102,7 +105,9 @@ export function sweepAndPrune(
     planes.push(h);
     return false;
   });
-  const boxes = new Map(order.map((h) => [h, contactAabb(world, byHandle.get(h)!, margin)]));
+  const boxes = new Map(
+    order.map((h) => [h, contactAabb(world, byHandle.get(h)!, margin, predict)])
+  );
   const axis = sweepAxis([...boxes.values()]);
   const low = (h: ColliderHandle) => boxes.get(h)!.min[axis]!;
   // Insertion sort: linear on the nearly sorted order of the last call.
@@ -184,7 +189,12 @@ const caches = new WeakMap<
   World,
   { tree: DynamicTree<ColliderHandle>; ids: Set<ColliderHandle> }
 >();
-export function treePairs(world: World, margin: number, extra?: ReadonlySet<BodyHandle>): Pair[] {
+export function treePairs(
+  world: World,
+  margin: number,
+  extra?: ReadonlySet<BodyHandle>,
+  predict = false
+): Pair[] {
   const { byHandle } = world.colliders;
   let cache = caches.get(world);
   if (!cache) {
@@ -207,7 +217,7 @@ export function treePairs(world: World, margin: number, extra?: ReadonlySet<Body
       planes.push(h);
       continue;
     }
-    const box = contactAabb(world, c, margin);
+    const box = contactAabb(world, c, margin, predict);
     tree.upsert(h, box, c.collisionGroups?.membership);
     ids.add(h);
     if (initiator(world, c, extra)) active.set(h, box);

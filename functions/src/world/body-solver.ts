@@ -14,6 +14,8 @@ const defaults: Required<BodySolverOptions> = {
   dominanceGroup: 0,
   dominanceMotion: 'moving',
   additionalPgsIterations: 0,
+  ccdEnabled: false,
+  softCcdPrediction: 0,
 };
 
 const fields = new Set(Object.keys(defaults));
@@ -21,7 +23,7 @@ const fields = new Set(Object.keys(defaults));
 /** Return a copy. Bodies without overrides use group zero and the world's sweep count. */
 export function getBodySolverOptions(world: World, body: BodyHandle): Required<BodySolverOptions> {
   requireSlot(world.bodies, body);
-  return { ...(world.solver.bodyOptions?.get(body) ?? defaults) };
+  return { ...defaults, ...world.solver.bodyOptions?.get(body) };
 }
 
 /** Update the supplied options on a dynamic body. Omitted options keep their current values. */
@@ -35,7 +37,16 @@ export function setBodySolverOptions(
   requireRecord('body solver options', options);
   rejectUnknownKeys('body solver options', options, fields);
   const next = { ...previous, ...options };
-  const { dominanceGroup, dominanceMotion, additionalPgsIterations } = next;
+  const {
+    dominanceGroup,
+    dominanceMotion,
+    additionalPgsIterations,
+    ccdEnabled,
+    softCcdPrediction,
+  } = next;
+  if (typeof ccdEnabled !== 'boolean') throw new TypeError('expected a boolean ccdEnabled');
+  if (!(Number.isFinite(softCcdPrediction) && softCcdPrediction >= 0))
+    throw new RangeError('expected nonnegative softCcdPrediction');
   if (!Number.isInteger(dominanceGroup) || dominanceGroup < -127 || dominanceGroup > 127)
     throw new RangeError('dominanceGroup must be an integer in [-127, 127]');
   if (dominanceMotion !== 'moving' && dominanceMotion !== 'stationary')
@@ -51,10 +62,23 @@ export function setBodySolverOptions(
 
   const changed =
     previous.dominanceGroup !== dominanceGroup || previous.dominanceMotion !== dominanceMotion;
-  if (!changed && additionalPgsIterations === previous.additionalPgsIterations) return;
-  if (!dominanceGroup && !additionalPgsIterations && dominanceMotion === 'moving') {
+  if (
+    !changed &&
+    additionalPgsIterations === previous.additionalPgsIterations &&
+    ccdEnabled === previous.ccdEnabled &&
+    softCcdPrediction === previous.softCcdPrediction
+  )
+    return;
+  if (
+    !dominanceGroup &&
+    !additionalPgsIterations &&
+    dominanceMotion === 'moving' &&
+    !ccdEnabled &&
+    !softCcdPrediction
+  ) {
     world.solver.bodyOptions?.delete(body);
   } else (world.solver.bodyOptions ??= new Map()).set(body, next);
-  if (changed) clearContactImpulses(world, (h) => world.colliders.byHandle.get(h)?.body === body);
+  if (changed || softCcdPrediction !== previous.softCcdPrediction)
+    clearContactImpulses(world, (h) => world.colliders.byHandle.get(h)?.body === body);
   wakeSlot(world, requireSlot(world.bodies, body));
 }

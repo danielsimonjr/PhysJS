@@ -6,6 +6,7 @@
  * velocity phase instead.
  */
 
+import { transmissionGeometry } from './transmission';
 import { angularAxes, axisGeometry, linearAxes } from './axes';
 import {
   rotate,
@@ -151,7 +152,9 @@ function radial(
   rope: boolean
 ): Row[] {
   const driven = joint.motor || joint.axisSpring || joint.limits;
-  if (!driven && joint.restLength === 0) return frameRows(joint, a, b, dt, correction, false, true);
+  const elastic = rope && joint.stiffness > 0;
+  if (!driven && !elastic && joint.restLength === 0)
+    return frameRows(joint, a, b, dt, correction, false, true);
   const [pA, pB] = anchors(joint, a, b);
   const offset = sub(pB, pA);
   const rA = sub(pA, a.position),
@@ -163,6 +166,16 @@ function radial(
     rope ? stopSpeed(gap, dt, correction) : (correction * gap) / dt
   );
   if (driven) return coordinateRows(joint, length(offset), dt, correction, row);
+  if (elastic) {
+    // Extension is max(0, length - maxLength). In a slack interval the
+    // damper starts at zero extension and engages only after taking up
+    // the slack. Project the total impulse to prevent compression.
+    return suspension(joint, length(offset), dt, row).map((spring) => ({
+      ...spring,
+      target: gap > 0 ? gap / dt : spring.target,
+      upper: 0,
+    }));
+  }
   return [rope ? { ...row, upper: 0 } : row];
 }
 
@@ -355,6 +368,21 @@ const LINEAR_ROWS: Readonly<Record<LinearMode, RowsFn>> = {
   },
   motor: (joint, a, b, dt, correction) => frameRows(joint, a, b, dt, correction, false, false),
   locked: (joint, a, b, dt, correction) => frameRows(joint, a, b, dt, correction, false, true),
+  transmission: (joint, a, b) => {
+    const geometry = transmissionGeometry(joint, a, b);
+    if (!geometry) return [];
+    const { pointA, pointB, direction } = geometry;
+    return [
+      makeRow(
+        a,
+        b,
+        direction,
+        cross(sub(pointA, a.position), direction),
+        cross(sub(pointB, b.position), direction),
+        () => 0
+      ),
+    ];
+  },
   distance: (joint, a, b, dt, correction) => radial(joint, a, b, dt, correction, false),
   rope: (joint, a, b, dt, correction) => radial(joint, a, b, dt, correction, true),
   slider: (joint, a, b, dt, correction) => {
@@ -570,7 +598,17 @@ export const jointRows: JointRowBuilder = (world, bodyOf, dt) => {
             },
           }
         : joint;
-      reaction(world, handle, state, sum(linear, 'force'), sum(angular, 'torque'), parts);
+      const force = sum(linear, 'force');
+      // The pitch point is offset from the output shaft anchor. Report
+      // the equivalent wrench there, including the moment of this force.
+      const torque =
+        joint.transmission && linear.length
+          ? sub(
+              scale(linear[0]!.angularB, linear[0]!.impulse / dt),
+              cross(rotate(b.rotation, joint.localAnchorB), force)
+            )
+          : sum(angular, 'torque');
+      reaction(world, handle, state, force, torque, parts);
     });
   }
   return {

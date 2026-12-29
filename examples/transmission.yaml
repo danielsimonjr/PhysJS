@@ -1,0 +1,30 @@
+version: 1
+world: { dims: 2, gravity: [0, 0] }
+assets:
+  - { id: housing, body: { type: static } }
+  - { id: flywheel, body: { type: dynamic, mass: 2, inertia: [3] } }
+  - { id: wheel, body: { type: dynamic, mass: 4, inertia: [1] } }
+instances:
+  - { id: frame, asset: housing }
+  - { id: input, asset: flywheel, angularVelocity: [5] }
+  - { id: middle, asset: wheel, position: [3, 0] }
+  - { id: output, asset: wheel, position: [6, 0] }
+joints:
+  - { id: bearing1, type: revolute, bodyA: frame, bodyB: input, anchorA: [0, 0] }
+  - { id: bearing2, type: revolute, bodyA: frame, bodyB: middle, anchorA: [3, 0] }
+  - { id: bearing3, type: revolute, bodyA: frame, bodyB: output, anchorA: [6, 0] }
+  - id: belt
+    type: pulley
+    bodyA: input
+    bodyB: middle
+    anchorA: [0, 0]
+    anchorB: [3, 0]
+    radiusA: 0.5
+    radiusB: 1
+  - id: pair
+    type: gear
+    bodyA: middle
+    bodyB: output
+    anchorA: [3, 0]
+    anchorB: [6, 0]
+    ratio: 2

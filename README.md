@@ -2,6 +2,9 @@
 
 **A TypeScript physics engine built on [MathTS](https://github.com/danielsimonjr/MathTS).**
 
+**Website** [PhysJS](https://danielsimonjr.com/PhysJS/) · [API reference](https://danielsimonjr.com/PhysJS/api/) · [Build the site](docs/README.md#website) · [Buy me a coffee](https://buymeacoffee.com/danielsimonjr)
+
+[![npm version](https://img.shields.io/npm/v/@danielsimonjr/physjs.svg)](https://www.npmjs.com/package/@danielsimonjr/physjs)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 PhysJS simulates 2D and 3D rigid bodies with collision detection, friction, restitution, joints, queries and snapshot replay. Use the TypeScript stepper or opt into an AssemblyScript WebAssembly kernel. MathTS supplies physical constants, shape properties and quaternion operations.
@@ -23,6 +26,12 @@ The [engine comparison](docs/design/ENGINE_COMPARISON.md) tracks supported featu
 | Model deformation and fracture                   | [Plasticity, beams and layered shells](docs/design/SOLID_MECHANICS.md), [peridynamics](docs/design/PERIDYNAMICS.md)      |
 | Compare experimental results                     | [Impacts](docs/design/REFERENCE_IMPACT.md), [pendulums and stacks](docs/design/REFERENCE_MECHANISMS.md)                  |
 | Record and inspect a run                         | [Recordings, Box command replay and diagnostic drawing](docs/design/DIAGNOSTICS.md)                                      |
+
+## Quick start
+
+```sh
+bun add @danielsimonjr/physjs
+```
 
 ```ts
 import { addBody, applyForce, createWorld, getPosition, step } from '@danielsimonjr/physjs';
@@ -75,14 +84,22 @@ The Lean 4 proofs of the Universal Physics Tensor bridge dictionaries that used 
 ```sh
 bun install
 bun run build
+bun run docs:site
 bun run test        # bun test in each package, then the root vitest suites
 bun run typecheck
 bun run lint
 bun run format:check
 ```
 
-Releases use [changesets](https://github.com/changesets/changesets): add a changeset with `bun run changeset`, and CI opens the "chore: release packages" PR. Nobody publishes by hand.
+## Contributing
+
+Read the [contribution guide](CONTRIBUTING.md) before you change the engine.
+For changes to a published package, run `bun run changeset` to add a [changeset](.changeset/README.md).
+CI opens the release pull request.
+
+See the [project changelog](CHANGELOG.md) for repository changes.
+The [engine changelog](functions/CHANGELOG.md) and [core changelog](core/CHANGELOG.md) list package releases.
 
 ## License
 
-MIT
+[MIT](LICENSE)

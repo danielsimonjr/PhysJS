@@ -19,6 +19,7 @@ import {
   hydraulicResponse,
   stepHydraulicActuator,
 } from '../src/index';
+import measured from './fixtures/chrono-hydraulic-motion.json';
 import native from './fixtures/chrono-hydraulic.json';
 const pump = { supply: 12e6, tank: 1e5 };
 function near(x: number, y: number) {
@@ -42,7 +43,11 @@ const still = { stroke: 0, speed: 0, command: 0.75 };
 const initial = { spool: 0, pressures: [3.3e6, 4.4e6] };
 it('converges to independent RK4 integration of the two Chrono actuators', () => {
   for (const third of [false, true]) {
-    const options = { ...pump, ...(third && { throttle: { volume: 4.71e-5 } }) };
+    const options = {
+      ...pump,
+      spoolIntegration: 'exact' as const,
+      ...(third && { throttle: { volume: 4.71e-5 } }),
+    };
     let forceError = Infinity,
       pressureError = Infinity;
     for (const hz of [1000, 4000, 16000, 64000]) {
@@ -163,4 +168,20 @@ it('rejects invalid cylinder, hose, valve and chamber data before advancing', ()
     expect(() => hydraulicResponse(pump, initial, { ...still, stroke })).toThrow();
   expect(() => stepHydraulicActuator(pump, initial, still, 0)).toThrow();
   expect(() => stepHydraulicActuator(pump, initial, still, NaN)).toThrow();
+});
+
+it('reproduces fully implicit Chrono system pressure and force trajectories', () => {
+  for (const row of measured) {
+    const third = row.pressures.length === 3;
+    const options = { ...pump, ...(third && { throttle: { volume: 4.71e-5 } }) };
+    let state = third ? { spool: 0, pressures: [...initial.pressures, 0] } : initial;
+    for (let i = 0; i < row.hz / 100; i++)
+      state = stepHydraulicActuator(options, state, still, 1 / row.hz).next;
+    const error = state.pressures.map((p, i) => Math.abs(p - row.pressures[i]!));
+    const difference = Math.abs(hydraulicResponse(options, state, still).force - row.force);
+
+    expect(Math.abs(state.spool - row.spool)).toBeLessThan(1e-8);
+    expect(difference).toBeLessThan(0.001);
+    expect(Math.max(...error)).toBeLessThan(0.1);
+  }
 });

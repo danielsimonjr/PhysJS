@@ -27,6 +27,8 @@ export interface HydraulicOptions {
   readonly cushion?: NumericInput;
   /** Valve bandwidth in Hz, dimensionless spool dead zone, and linear transition pressure in Pa. */
   readonly frequency?: number;
+  /** Use backward Euler with both pressure equations (default), or exact spool relaxation. */
+  readonly spoolIntegration?: 'implicit' | 'exact';
   readonly deadZone?: number;
   readonly transition?: number;
   /** Volume flow in m³/s at full opening and the rated pressure difference in Pa. */
@@ -86,12 +88,19 @@ function circuit(o: HydraulicOptions) {
     'damping',
     'cushion',
     'frequency',
+    'spoolIntegration',
     'deadZone',
     'transition',
     'ratedFlow',
     'ratedPressure',
     'throttle',
   ]);
+  if (
+    o.spoolIntegration !== undefined &&
+    o.spoolIntegration !== 'implicit' &&
+    o.spoolIntegration !== 'exact'
+  )
+    throw new RangeError('invalid spool integration');
   const {
     supply,
     tank,
@@ -257,7 +266,7 @@ export function hydraulicResponse(
   return hydraulics(options, state, motion).report;
 }
 
-/** Exact spool step and backward Euler port flows at the given piston kinematics.
+/** Backward Euler port flows at the given piston kinematics.
  * Returns a fresh state. The caller can commit it with its mechanical step. */
 export function stepHydraulicActuator(
   options: HydraulicOptions,
@@ -267,7 +276,9 @@ export function stepHydraulicActuator(
 ) {
   scalar('hydraulic timestep', dt);
   const { c, ports, p, u, command, swept, compliance, report } = hydraulics(options, state, motion);
-  const spool = u + (command - u) * -Math.expm1(-dt * c.rate);
+  const fraction =
+    options.spoolIntegration === 'exact' ? -Math.expm1(-dt * c.rate) : 1 / (1 + 1 / (dt * c.rate));
+  const spool = u + (command - u) * fraction;
   const { heads, valve } = ports(spool);
   const pressures = swept.map((q, i) => {
     const factor = dt / compliance[i]!;

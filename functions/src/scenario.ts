@@ -13,6 +13,14 @@ import type {
   WorldOptions,
 } from '@danielsimonjr/physjs-core';
 import { parseDocument, stringify } from 'yaml';
+import {
+  applyHydraulicActuator,
+  getHydraulicMotion,
+  hydraulicResponse,
+  type HydraulicAttachment,
+  type HydraulicOptions,
+  type HydraulicState,
+} from './hydraulics';
 import { skinNames, instantiateSoftBody, type ScenarioSoftBody } from './soft-scenario';
 import {
   bindSoftSkin,
@@ -51,14 +59,6 @@ export {
   type ScenarioSoftCluster,
   type ScenarioSoftClusterMesh,
 } from './soft-cluster-scenario';
-import {
-  applyHydraulicActuator,
-  getHydraulicMotion,
-  hydraulicResponse,
-  type HydraulicAttachment,
-  type HydraulicOptions,
-  type HydraulicState,
-} from './hydraulics';
 export type ScenarioFormat = 'json' | 'yaml';
 
 /** One named, one-sided planar chain in the asset's local coordinates. */

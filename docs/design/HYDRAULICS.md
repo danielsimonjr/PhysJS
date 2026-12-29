@@ -42,6 +42,7 @@ Supply `supply` and `tank` in Pa with supply greater than return. Initialize `st
 | `lengths`, `hoses` | Oil lengths [0.15, 0.15] m and hose volumes [3.14e−5, 7.85e−5] m³ |
 | `bulk` | Oil, hose and cylinder bulk moduli [1.5e9, 1.5e8, 3.15e10] Pa |
 | `damping`, `cushion` | 100000 N s/m and [0.008 m clearance, 1e7 N/m, 5000 N s/m] |
+| `spoolIntegration` | `implicit` for backward Euler on all fluid states. Use `exact` for exponential spool relaxation |
 | `frequency`, `deadZone` | 35 Hz and 0.000001 of full travel |
 | `ratedFlow`, `ratedPressure`, `transition` | 0.0004 m³/s at 3.5 MPa with linear flow below 0.2 MPa |
 | `throttle` | Omit for two hoses. Supply `volume` in m³. Optional `diameter`, `density`, `discharge`, `transition` default to 0.006 m, 850 kg/m³, 0.8 and 0.2 MPa |
@@ -54,13 +55,13 @@ Each chamber's compliance in m³/Pa sums oil compressibility over the total volu
 
 The [32 native samples](../../functions/tests/fixtures/chrono-hydraulic.json) were collected with the Chrono 10.0.0 C++ library. For each of `ChHydraulicActuator2` and `ChHydraulicActuator3`, use a 12 MPa pump, 0.1 MPa return, 0.5 m initial pin spacing, and otherwise default component settings. Set the initial spool, chamber pressures and constant command to each row before initialization. The third pressure starts at zero. Set length to 0.5 m plus stroke and supply the speed. Update the actuator and record force, the two directional valve flows and the differential equation right-hand side. The [tests](../../functions/tests/hydraulics.test.ts) compare all 208 quantities including clipped commands, reversed flow, closed ports and both cushion directions.
 
-For a fixed piston, start at [3.3, 4.4] MPa with zero spool and a constant 0.75 command. Classic fourth-order Runge–Kutta integration of Chrono's right-hand side at 64 and 128 kHz yielded 22529.555324 N after 10 ms. This compares the equations independently of the system integrator. A separate standalone `ChSystemNSC` experiment using sparse QR gave 1077.36 N at 1 kHz and 0.378 N at 64 kHz. Those results did not converge to the integrated equation values. Agreement with that system stepping path remains unresolved.
+For a fixed piston, start at [3.3, 4.4] MPa with zero spool and a constant 0.75 command. Classic fourth-order Runge–Kutta integration of Chrono's right-hand side at 64 and 128 kHz yielded 22529.555324 N after 10 ms. This compares the equations independently of the system integrator. Chrono's timestepper setting is significant. The default `ChSystemNSC` stepper with sparse QR gave 1077.36 N at 1 kHz and 0.378 N at 64 kHz. Select `EULER_IMPLICIT` as in the [Chrono actuator example](https://github.com/projectchrono/chrono/blob/10.0.0/src/demos/mbs/demo_MBS_hydraulic_actuator.cpp) with 50 maximum iterations and absolute tolerances 1e−4 and 1e2. With that change, `ChSystemNSC` and `ChSystemSMC` produced identical [transient measurements](../../functions/tests/fixtures/chrono-hydraulic-motion.json) at the recorded precision. The default PhysJS backward Euler update matches all eight fully implicit measurements within 0.001 N, 0.1 Pa and 1e−8 of full spool travel. It does not reproduce the default NSC stepper's trajectory.
 
-PhysJS integrates the spool exactly for constant command, holds the sampled chamber geometry and velocity, and solves each backward Euler pressure equation on the linear or square-root branch of its port law.
+PhysJS holds the sampled chamber geometry and velocity and solves each backward Euler pressure equation on the linear or square-root branch of its port law. The table shows the default fully implicit result and the optional `exact` spool setting for the same fixed piston. Both use end-of-step valve flow.
 
-| PhysJS rate | Force after 10 ms | Absolute difference from integrated Chrono equations |
-| ---: | ---: | ---: |
-| 1 kHz | 23688.95 N | 1159.40 N |
-| 4 kHz | 22836.74 N | 307.19 N |
-| 16 kHz | 22607.46 N | 77.90 N |
-| 64 kHz | 22549.10 N | 19.54 N |
+| Rate | Fully implicit force after 10 ms | Exact spool force after 10 ms | Fully implicit difference from RK4 |
+| ---: | ---: | ---: | ---: |
+| 1 kHz | 22642.86 N | 23688.95 N | 113.31 N |
+| 4 kHz | 22559.31 N | 22836.74 N | 29.76 N |
+| 16 kHz | 22537.06 N | 22607.46 N | 7.51 N |
+| 64 kHz | 22531.44 N | 22549.10 N | 1.88 N |

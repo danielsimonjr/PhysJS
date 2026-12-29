@@ -1,6 +1,6 @@
 # Colliders, sensors and terrain
 
-Every collider has a shape and positive density. The optional `offset` and `rotation` are relative to the body. Use metres for offsets, a one-element array of radians in a planar world and a unit quaternion in wxyz order in 3D. Bounds, contacts, queries and ray hits use the same composed transform. The origin of each solid shape must coincide with its own centroid.
+Every collider has a shape and positive density. The optional `offset` and `rotation` are relative to the body. Use metres for offsets, a one-element array of radians in a planar world and a unit quaternion in wxyz order in 3D. Bounds, contacts, queries and ray hits use the same composed transform. The origin of each finite solid shape must coincide with its own centroid.
 
 ## Interaction controls
 
@@ -17,6 +17,41 @@ Use `setColliderMaterial` to edit friction, restitution, rolling friction or spi
 Pass each setter the world, collider handle and new value. Both group fields take `{ membership, filter }` with unsigned 32-bit integer masks. Each side's membership must share a bit with the other side's filter. For example, two layers with memberships 1 and 2 and filters 2 and 1 interact only across layers. A filter of zero rejects every pair.
 
 `findContacts` reports detected manifolds, including sensors and pairs excluded from solving. Pairs on the same body and pairs suppressed by a joint remain excluded. With a sensor present, even two non-dynamic bodies can generate an overlap. During each step the engine compares actual contacts with the last set of touching pairs. Read `sensorBegin` and `sensorEnd` through `drainEvents`. Each event names both collider and body handles. If the kind of a pair changes, the old kind ends before the new one begins. Removal, disabling and separation produce an end event at the next step. Sensor events use discrete overlap checks, so a fast object can cross an entire trigger between samples.
+
+## Infinite half-spaces
+
+Use `halfSpace2d` for a closed half-plane or `halfSpace` for the corresponding 3D solid. Each boundary passes through the collider origin. Its nonzero local `normal` points into free space and is normalized for distance tests. A world point `p` is inside when `dot(p - origin, normal) <= 0` using the transformed origin and normal. The ordinary collider `offset` and `rotation` move that boundary relative to its body.
+
+```ts
+const floor = addBody(world, { type: 'static' });
+addCollider(world, floor, {
+  shape: { type: 'halfSpace2d', normal: [0, 1] },
+  offset: [0, -1],
+  density: 1,
+});
+```
+
+This floor occupies every point at or below y = −1 m. [Two crates on a 3D floor](../../examples/half-space.yaml) uses the same convention for a pair of bodies a million metres apart. Both JSON and YAML accept these descriptors.
+
+- A static or kinematic body can own an infinite solid. The usual positive density is required, with zero mass contribution. Attaching one to a dynamic body, requesting mass contribution or converting the owner to dynamic throws before the edit commits.
+- A finite object contacts the plane at its most deeply projected feature. The contact normal points out of the half-space when the half-space is the first collider. A two-point edge or a four-point face can support a resting crate.
+- `colliderAabb` exposes infinite coordinates. An axis-aligned plane has one finite bound in the active dimensions. The built-in broadphases keep these shapes outside their finite trees and sweeps, checking the most negative corner of each finite candidate's bounding box. The public dynamic tree still expects finite boxes. Debug lines mark the local tangent directions and outward normal.
+- Direct and indexed queries support infinite targets. Both linear casts and rotating casts also accept an infinite probe against finite targets. `stepContinuous` accounts for kinematic planes translating and rotating relative to finite bodies. A rotating plane is bounded for each pair using the distance between the two pivots and the finite body's extent.
+- Two half-spaces can have an unbounded intersection. `overlap` tests it geometrically. The solver skips infinite/infinite pairs, including sensor pairs. Casting one half-space against another throws. Filter out the other plane or restrict the cast to finite targets.
+
+### Rapier measurements
+
+[Captured 2D and 3D values](../../functions/tests/fixtures/rapier-half-space.json) came from the external Rapier compatibility packages at version 0.21.0. [The tests](../../functions/tests/half-space.test.ts) use the recorded numbers without loading another engine. In 2D the probe plane had outward normal `[0.6, 0.8]`. In 3D the same test used the YZ plane coordinates with x = 0.
+
+| Test | Rapier | PhysJS |
+| --- | --- | --- |
+| Ray from `[1.2, 1.6]` along `[-2.4, -3.2]` | Fraction 0.5 | Fraction 0.5 |
+| Radius 0.25 m ball along the same translation | Fraction 0.4375 | Fraction 0.4375 |
+| Ball centred at `[0.12, 0.16]` | Separation −0.050000012 m | Separation −0.05 m |
+| Project `[2, 1]` onto the solid | Approximately `[0.8, -0.6]` | `[0.8, -0.6]` |
+| Solid ray starting inside | Distance zero, zero normal | Distance zero, normal opposite the ray |
+
+For an axis-aligned floor at y = 0, a ball started at y = 2 m with velocity −120 m/s, zero gravity and a timestep of 1/30 s. With CCD enabled in each Rapier build, the ball reached y = −2 m on the first step. PhysJS splits the step at first touch and stops at y = 0.25 m. After resetting to y = 1 m at rest under −10 m/s² for 240 steps of 1/120 s, both Rapier builds settled at y ≈ 0.24993 m. The PhysJS regression requires agreement within 2 mm.
 
 ## Compound rigid bodies
 

@@ -4,7 +4,7 @@
  * box a polytope with radius 0. The narrowphase picks its algorithm from the
  * cores of a pair: two `analytic` cores use closest points between segments
  * (MathTS `segmentSegmentClosest`); any other pair uses GJK, with EPA when the
- * cores overlap.
+ * cores overlap. Unbounded half-spaces use the signed distance to their plane.
  */
 
 import { deepFreeze } from './freeze';
@@ -24,6 +24,7 @@ export const COLLISION_CORES = deepFreeze([
   { name: 'point', analytic: true, description: 'one point (a degenerate segment)' },
   { name: 'segment', analytic: true, description: 'a line segment' },
   { name: 'polytope', analytic: false, description: 'a convex polytope given by its support' },
+  { name: 'halfSpace', analytic: false, description: 'a closed half-space through the origin' },
 ] as const satisfies readonly CollisionCoreRecord[]);
 
 /** A collision core name: one of {@link COLLISION_CORES}. */

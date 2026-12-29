@@ -69,6 +69,25 @@ function supportCores(A: Proxy, B: Proxy) {
 
 /** Separation, normal and surface points of two proxies. */
 export function proximity(A: Proxy, B: Proxy): Proximity {
+  if (A.halfSpace || B.halfSpace) {
+    if (A.halfSpace && B.halfSpace)
+      throw new RangeError('two half-spaces have no finite contact manifold');
+    const plane = A.halfSpace ? A : B;
+    const solid = A.halfSpace ? B : A;
+    const n = plane.halfSpace!;
+    const core = solid.support(neg(n));
+    if (solid.planar && solid.planar.length > 1) core[2] = 0;
+    const coreGap = dot(n, sub(core, plane.center));
+    const projected = sub(core, scale(n, coreGap));
+    const surface = sub(core, scale(n, solid.radius));
+    return {
+      coreGap,
+      separation: coreGap - solid.radius,
+      normal: A.halfSpace ? n : neg(n),
+      pointA: A.halfSpace ? projected : surface,
+      pointB: A.halfSpace ? surface : projected,
+    };
+  }
   const cores =
     A.planar && B.planar
       ? planarCores(A.planar, B.planar)
@@ -170,6 +189,23 @@ export function manifoldPoints(
   margin: number
 ): ContactPoint[] {
   const { normal } = near;
+  if (A.halfSpace || B.halfSpace) {
+    const plane = A.halfSpace ? A : B;
+    const solid = A.halfSpace ? B : A;
+    const n = plane.halfSpace!;
+    const toward = neg(n);
+    const feature = solid.planar
+      ? planarFeature(solid.planar, toward).points
+      : solid.feature(toward);
+    const points: ContactPoint[] = [];
+    for (const p of feature) {
+      const gap = dot(n, sub(p, plane.center)) - solid.radius;
+      if (gap <= margin) points.push(toPoint(sub(p, scale(n, solid.radius + gap / 2)), -gap));
+    }
+    return points.length
+      ? reduce(points, COLLISION_DEFAULTS.maxManifoldPoints)
+      : [witnessPoint(near)];
+  }
   const edgeA = A.planar && B.planar && planarFeature(A.planar, normal);
   const edgeB = A.planar && B.planar && planarFeature(B.planar, neg(normal));
   // Rounded corners meet at a unique witness unless an edge is normal

@@ -4,6 +4,7 @@ import {
   type ContactManifold,
 } from '@danielsimonjr/physjs-core';
 import { testContact, type ContactPair } from './contacts';
+import { isHalfSpace } from './half-space';
 import { kernelOf } from './shape-kernels';
 
 export interface CollisionJob {
@@ -52,7 +53,9 @@ export function readCollisionResult(
     let r = radii.get(c);
     if (r === undefined) {
       const { shape } = c.record;
-      r = Math.hypot(...kernelOf(shape).halfExtents(shape));
+      // A plane witness is a projection of the finite partner. Its depth
+      // cannot exceed centre distance plus the finite partner's radius.
+      r = isHalfSpace(shape) ? 0 : Math.hypot(...kernelOf(shape).halfExtents(shape));
       radii.set(c, r);
     }
     return r;

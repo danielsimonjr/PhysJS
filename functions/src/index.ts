@@ -47,6 +47,8 @@ export type {
   CylinderShape,
   ConeShape,
   Segment2dShape,
+  HalfSpaceShape,
+  HalfSpace2dShape,
   TriangleShape,
   CapsuleShape,
   Capsule2dShape,

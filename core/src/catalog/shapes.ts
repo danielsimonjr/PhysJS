@@ -28,7 +28,7 @@ export interface ShapeRecord {
   readonly type: string;
   /** World dimension the shape belongs to. */
   readonly dims: number;
-  /** A surface has no volume and contributes no mass. */
+  /** A surface has no finite mass integral and contributes no mass. */
   readonly surface?: boolean;
   /** Collision core swept by the shape's radius: one of `COLLISION_CORES`. */
   readonly core: CollisionCoreName;
@@ -160,6 +160,20 @@ export const SHAPES = deepFreeze([
     surface: true,
     core: 'segment',
     params: { vertices: { components: 2, rule: 'finite', points: { min: 2 } } },
+  },
+  {
+    type: 'halfSpace',
+    dims: 3,
+    core: 'halfSpace',
+    surface: true,
+    params: { normal: { components: 3, rule: 'finite' } },
+  },
+  {
+    type: 'halfSpace2d',
+    dims: 2,
+    core: 'halfSpace',
+    surface: true,
+    params: { normal: { components: 2, rule: 'finite' } },
   },
 ] as const satisfies readonly ShapeRecord[]);
 

@@ -27,7 +27,7 @@ A node supplies its reference `position`, optional `fixed` booleans for each axi
 
 ## Finite strain, frame and shell structures
 
-[Finite-strain solids, beams and flat shells](SOLID_MECHANICS.md) covers hyperelastic tetrahedra, geometric trusses, beam bending and torsion, membrane and plate response, implicit dynamics and how to check convergence. The example inputs are [solid.yaml](../../examples/solid.yaml), [frame.json](../../examples/frame.json) and [shell.yaml](../../examples/shell.yaml).
+[Finite-strain solids, beams and flat shells](SOLID_MECHANICS.md) covers hyperelastic tetrahedra, geometric trusses, beam bending and torsion, orthotropic laminates, membrane and plate response, implicit dynamics and how to check convergence. The example inputs are [solid.yaml](../../examples/solid.yaml), [frame.json](../../examples/frame.json), [shell.yaml](../../examples/shell.yaml) and [laminate.yaml](../../examples/laminate.yaml).
 
 ## Peridynamics
 
@@ -64,4 +64,4 @@ Density uses the 3D Poly6 kernel including the self term. Pressure is c² max(ρ
 
 ## Validation
 
-Run `cd functions && bun test tests/continuum.test.ts tests/solid.test.ts tests/frame.test.ts tests/shell.test.ts tests/peridynamics.test.ts`. The tests check the analytic bar extension and fundamental frequency, oscillator convergence, constant-stress tetrahedra in opposite orientations, pairwise momentum, viscous dissipation, off-centre fluid impacts, granular torque balance and equilibrium on a floor.
+Run `cd functions && bun test tests/continuum.test.ts tests/solid.test.ts tests/frame.test.ts tests/shell.test.ts tests/laminate.test.ts tests/peridynamics.test.ts`. The tests check the analytic bar extension and fundamental frequency, oscillator convergence, constant-stress tetrahedra in opposite orientations, pairwise momentum, viscous dissipation, off-centre fluid impacts, granular torque balance and equilibrium on a floor.

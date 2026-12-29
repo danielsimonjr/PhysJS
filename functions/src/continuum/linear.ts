@@ -1,0 +1,76 @@
+import { choFactor, choSolve } from '@danielsimonjr/mathts-functions';
+import { dot } from '../collision/vector';
+import { finite } from './common';
+import type { StructureIntegrator } from './structure';
+
+type Matrix = readonly (readonly number[])[];
+interface LinearSystem {
+  readonly mass: Matrix;
+  readonly stiffness: Matrix;
+  readonly damping: number;
+  readonly free: readonly number[];
+  readonly displacement: Float64Array;
+  readonly velocity: Float64Array;
+  readonly load: Float64Array;
+  readonly reaction: Float64Array;
+  time: number;
+}
+
+export function product(matrix: Matrix, x: Float64Array): Float64Array {
+  const values = Array.from(x);
+  return Float64Array.from(matrix, (row) => dot(row, values));
+}
+
+export function advance(model: LinearSystem, dt?: number, method?: StructureIntegrator): void {
+  const { mass, stiffness, damping, free, load } = model;
+  const dynamic = dt !== undefined;
+  const h = dt === undefined ? 0 : method === 'implicit-midpoint' ? dt / 2 : dt;
+  // Solve for average/end velocity in dynamics or free displacement in statics.
+  const u = model.displacement.slice(),
+    v = new Float64Array(u.length);
+  if (dynamic) for (const i of free) v[i] = model.velocity[i]!;
+  else for (const i of free) u[i] = 0;
+  const force = product(stiffness, u);
+  const momentum = product(mass, v);
+  const system = free.map((i) =>
+    free.map((j) =>
+      dynamic ? (1 + damping * h) * mass[i]![j]! + h * h * stiffness[i]![j]! : stiffness[i]![j]!
+    )
+  );
+  const rhs = free.map((i) => {
+    const residual = load[i]! - force[i]!;
+    return dynamic ? momentum[i]! + h * residual : residual;
+  });
+  const x = free.length ? choSolve(choFactor(system), rhs) : [];
+  const rate = new Float64Array(u.length);
+  for (const [a, i] of free.entries()) {
+    const solution = x[a]!;
+    if (dynamic) {
+      u[i]! += h * solution;
+      rate[i] = (solution - v[i]!) / h + damping * solution;
+      v[i] = method === 'implicit-midpoint' ? 2 * solution - v[i]! : solution;
+    } else u[i] = solution;
+  }
+  // Consistent mass couples free motion to support reactions, including moments.
+  const inertia = product(mass, rate);
+  const reaction = product(stiffness, u).map((f, i) => f + inertia[i]! - load[i]!);
+  for (const [a, i] of free.entries()) {
+    if (method === 'implicit-midpoint') u[i]! += h * x[a]!;
+    reaction[i] = 0;
+  }
+  finite(u);
+  finite(v);
+  finite(reaction);
+  model.displacement.set(u);
+  model.velocity.set(v);
+  model.reaction.set(reaction);
+  if (dt !== undefined) model.time += dt;
+}
+
+export function energy(model: LinearSystem): { kinetic: number; elastic: number } {
+  const { velocity: v, displacement: u } = model;
+  return {
+    kinetic: dot(Array.from(v), Array.from(product(model.mass, v))) / 2,
+    elastic: dot(Array.from(u), Array.from(product(model.stiffness, u))) / 2,
+  };
+}

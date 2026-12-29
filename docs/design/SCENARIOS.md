@@ -155,6 +155,6 @@ A coupled step advances the whole world once. Submit the complete set in inserti
 
 ## Named deformable skins
 
-Each entry in `softSkins` has a unique `id`, a soft `body` ID and a `binding`. Supply [skin options](SOFT_SKINS.md#bind-once-and-refresh-after-motion) for cell, direct or nearest binding. A binding such as `{ mode: refine, subdivisions: 3 }` refines each edge of the initial boundary into three intervals. Multiple meshes can share one body.
+Each entry in `softSkins` has a unique `id`, a soft `body` ID and a `binding`. Supply [skin options](SOFT_SKINS.md#bind-once-and-refresh-after-motion) for cell, direct or nearest binding. A binding such as `{ mode: refine, subdivisions: 3 }` refines each edge of the initial boundary into three intervals. Multiple meshes can share one body. Serializing a cell binding with a Float32 vertex buffer adds `precision: float32` to retain the vertex rounding allowance when reopening a JSON or YAML array.
 
 Use `scene.softSkins.get(id)` for rendering, queries, loads, or [rigid collision](SOFT_SKINS.md#collision-with-rigid-bodies). Choose at most one collision surface per owner in the step options. The initial document retains every binding. Restore reconstructs skins before applying lattice cuts. Retrieve fresh skin objects from the restored scene. Run `node examples/skin-impact.mjs` after building for a complete [YAML case](../../examples/skin-impact.yaml).

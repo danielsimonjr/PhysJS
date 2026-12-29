@@ -13,7 +13,7 @@ import type {
   WorldOptions,
 } from '@danielsimonjr/physjs-core';
 import { parseDocument, stringify } from 'yaml';
-import { instantiateSoftBody, type ScenarioSoftBody } from './soft-scenario';
+import { skinNames, instantiateSoftBody, type ScenarioSoftBody } from './soft-scenario';
 import {
   bindSoftSkin,
   refineSoftSurface,
@@ -361,6 +361,7 @@ function build(scenario: Scenario): LoadedScenario {
       rejectUnknownKeys('refined skin', binding, new Set(['mode', 'subdivisions']));
       softSkins.set(spec.id, refineSoftSurface(body, binding.subdivisions));
     } else softSkins.set(spec.id, bindSoftSkin(body, binding));
+    skinNames.set(softSkins.get(spec.id)!, spec.id);
   }
   const soils = new Map<string, LoadedSoil>();
   for (const spec of rows('soils', scenario.soils ?? []).values()) {
@@ -408,6 +409,15 @@ function portable(_key: string, value: unknown): unknown {
     (typeof value === 'number' && !Number.isFinite(value))
   )
     throw new TypeError('scenario values must be defined, non-null and finite');
+  if (
+    _key === 'binding' &&
+    typeof value === 'object' &&
+    'vertices' in value &&
+    value.vertices instanceof Float32Array &&
+    (!('mode' in value) || value.mode === 'cells') &&
+    !('precision' in value)
+  )
+    return { ...value, precision: 'float32' };
   if (ArrayBuffer.isView(value) && !(value instanceof DataView))
     return Array.from(value as unknown as ArrayLike<number>);
   return value;

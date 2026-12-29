@@ -24,7 +24,7 @@ import { groups } from '../world/colliders';
 import { requireSlot, activeCollider } from '../world/handles';
 import { fields, scalar } from './common';
 import type { SoftBody } from './soft-body';
-import type { SoftSkin } from './soft-binding';
+import { boundSkin, type SoftSkin } from './soft-binding';
 import { facetNormal, interpolate, liveSkinElements, skinWeights } from './soft-skin';
 import { nearest } from './soft-skin-query';
 
@@ -103,12 +103,7 @@ export function surfaceOptions(
   if (options.skins !== undefined) {
     if (!Array.isArray(options.skins)) throw new TypeError('expected an array of collision skins');
     for (const [index, skin] of options.skins.entries()) {
-      if (
-        !skin ||
-        !bodies.includes(skin.body) ||
-        !Array.isArray(skin.vertices) ||
-        !Array.isArray(skin.elements)
-      )
+      if (!boundSkin(skin) || !bodies.includes(skin.body))
         throw new RangeError('collision skin must belong to a stepped soft body');
       if (meshes.has(skin.body)) throw new RangeError('duplicate collision skin for soft body');
       meshes.set(skin.body, { skin, index });
@@ -206,11 +201,12 @@ function eligible(
   return nodes.every((i) => {
     const h = s.colliders[i];
     const p = h === undefined ? undefined : s.world.colliders.byHandle.get(h);
+    const material = p ?? s.surfaceMaterial;
     return (
-      !p?.sensor &&
+      !material?.sensor &&
       p?.enabled !== false &&
-      groupsMatch(options.collisionGroups ?? p?.collisionGroups, c.collisionGroups) &&
-      groupsMatch(options.solverGroups ?? p?.solverGroups, c.solverGroups) &&
+      groupsMatch(options.collisionGroups ?? material?.collisionGroups, c.collisionGroups) &&
+      groupsMatch(options.solverGroups ?? material?.solverGroups, c.solverGroups) &&
       !jointExcludes(s.world, s.particles[i]!, c.body)
     );
   });
@@ -249,6 +245,12 @@ function* samples(
     );
     if (!hit) continue;
     const { a, b, near, n, vertices, center, fraction } = hit;
+    // Plane tests sweep one vertex at a time, but a collapsed parent
+    // element still has no contact surface at the sampled time.
+    if (plane) {
+      const x = fraction ? start.map((p, j) => add(p, scale(moves[j]!, fraction))) : start;
+      if (!unit(x.length === 2 ? sub(x[1]!, x[0]!) : facetNormal(x, []))) continue;
+    }
     const normal = near.normal;
     const limit = skin + (fraction ? tolerance : margin);
     for (const p of manifoldPoints(a, b, near, limit)) {
@@ -379,7 +381,12 @@ export function surfaceHits(
           // An edge or vertex shared by several faces has only one reaction.
           const active = vertices.filter((_, i) => weights[i]! > tolerance);
           if (active.length < vertices.length) {
-            const key = collider + ':' + active.sort((i, j) => i - j).join(',');
+            // Display seams can duplicate mesh vertices while representing
+            // the same physical point. Match on positive particle supports.
+            const support = binding
+              ? binding.particles.filter((_, i) => binding.weights[i]! > tolerance)
+              : active;
+            const key = collider + ':' + support.sort((i, j) => i - j).join(',');
             const prior = shared.get(key) ?? [];
             if (
               prior.some(

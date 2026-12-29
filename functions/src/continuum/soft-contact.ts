@@ -38,7 +38,7 @@ export function surfaceConstraint(
       nodes.reduce((v, i, k) => {
         const h = s.colliders[i];
         const p = h === undefined ? undefined : world.colliders.byHandle.get(h);
-        return v + weights[k]! * (p?.[name] ?? field.initial);
+        return v + weights[k]! * (p?.[name] ?? s.surfaceMaterial?.[name] ?? field.initial);
       }, 0);
     return COMBINERS[c.combine?.[name] ?? field.combine](soft, c[name]);
   }

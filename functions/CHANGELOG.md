@@ -1,5 +1,16 @@
 # @danielsimonjr/physjs
 
+## 0.8.0
+
+### Minor Changes
+
+- 99a4bf0: Add native planar convex contacts, one-sided chains, rotating shape casts and continuous collision detection, character stair climbing and pushing, per-surface motion and material mixing. Expand joint controls and add fixed and floating reduced-coordinate mechanisms with URDF integration. Add finite-strain solids, beams, static shells and brittle fracture models with scenario examples. Check both rigid-body steppers against recorded impact data from five independent engine runs.
+
+### Patch Changes
+
+- Updated dependencies [99a4bf0]
+  - @danielsimonjr/physjs-core@0.7.0
+
 ## 0.7.0
 
 ### Minor Changes

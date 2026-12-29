@@ -313,10 +313,14 @@ it('validates narrowphase counts, normals, coordinates and depth before callback
   for (const [slot, value] of [
     [0, 5],
     [0, 1.5],
+    [0, 0], // Hides a populated contact and its normal.
     [1, NaN],
     [2, 3],
+    [4, 1e20],
     [6, 0.25],
     [7, -100],
+    [7, 1e20],
+    [19, 1], // Last field in a slot with unused points.
   ] as const) {
     const bad = local((job, reply) => {
       const response = runPhysicsJob(job);
@@ -336,6 +340,30 @@ it('validates narrowphase counts, normals, coordinates and depth before callback
     expect(checksum(w)).toBe(before);
   }
   expect(callbacks).toBe(0);
+});
+
+it('accepts deep and speculative worker contacts at large collider offsets', async () => {
+  const w = createWorld({ dims: 3, gravity: [0, 0, 0] });
+  const fixed = addBody(w, { type: 'static' });
+  const shape = { type: 'sphere', radius: 1 } as const;
+  for (const x of [-1e10, 1e10]) {
+    addCollider(w, fixed, { shape, density: 1, sensor: true, offset: [x, 0, 0] });
+    const b = addBody(w, { type: 'dynamic', position: [x, x < 0 ? 0 : 2.01, 0] });
+    addCollider(w, b, { shape, density: 1 });
+  }
+  const make = () => local((job, reply) => reply(runPhysicsJob(job))).worker;
+  const advance = createParallelStepper([make(), make()], { minPairs: 2 });
+  const reference = structuredClone(w);
+  step(reference, 0.01);
+  const depths: number[] = [];
+  const report = await advance(w, 0.01, {
+    filter: (m) => !!depths.push(m.points[0]!.depth),
+  });
+  expect(report.collisionJobs).toBe(2);
+  expect(depths).toHaveLength(2);
+  expect(depths[0]).toBeCloseTo(2, 10);
+  expect(depths[1]).toBeCloseTo(-0.01, 10);
+  expect(checksum(w)).toBe(checksum(reference));
 });
 
 it('uses the original island-only worker protocol unless contact generation is requested', async () => {

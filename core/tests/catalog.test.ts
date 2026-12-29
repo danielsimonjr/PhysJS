@@ -139,6 +139,8 @@ describe('SHAPES', () => {
       'cone',
       'convexPolyhedron',
       'cylinder',
+      'halfSpace',
+      'halfSpace2d',
       'polygon',
       'rectangle',
       'roundedBox',
@@ -160,6 +162,7 @@ describe('SHAPES', () => {
       'roundedRectangle',
       'roundedPolygon',
       'segment2d',
+      'halfSpace2d',
     ]);
     const polygon = byType['polygon']!.params as Record<string, { points?: unknown }>;
     expect(polygon['vertices']!.points).toEqual({ min: 3 });
@@ -171,8 +174,8 @@ describe('SHAPES', () => {
   it('gives every size parameter a positive rule and a component count', () => {
     for (const shape of SHAPES) {
       expect(SUPPORTED_DIMS as readonly number[]).toContain(shape.dims);
-      for (const param of Object.values(shape.params)) {
-        expect(param.rule).toBe(param.points ? 'finite' : 'positive');
+      for (const [name, param] of Object.entries(shape.params)) {
+        expect(param.rule).toBe(param.points || name === 'normal' ? 'finite' : 'positive');
         expect(param.components).toBeGreaterThan(0);
       }
     }

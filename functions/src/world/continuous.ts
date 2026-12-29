@@ -5,6 +5,7 @@ import {
   quaternionExp,
 } from '@danielsimonjr/mathts-functions';
 import { BODY_TYPES, COLLISION_DEFAULTS, type World } from '@danielsimonjr/physjs-core';
+import { isHalfSpace } from '../collision/half-space';
 import { createDynamicTree } from '../collision/dynamic-tree';
 import { groupsMatch, aabbOverlap } from '../collision/broadphase';
 import { bodyPose, colliderPose, type Pose } from '../collision/pose';
@@ -81,11 +82,22 @@ function firstImpact(world: World, trial: World, seconds: number) {
     });
   // Rebuild from swept bounds, which include the full angular trajectory.
   const tree = world.solver.options?.broadphase === 'tree' ? createDynamicTree() : undefined;
-  if (tree) proxies.forEach((p, i) => tree.upsert(i, p.box, p.c.collisionGroups?.membership));
+  const planes: number[] = [];
+  if (tree)
+    proxies.forEach((p, i) => {
+      if (isHalfSpace(p.c.shape)) planes.push(i);
+      else tree.upsert(i, p.box, p.c.collisionGroups?.membership);
+    });
   let fraction = 1;
   for (let i = 0; i < proxies.length; i++) {
     const a = proxies[i]!;
-    const hits = tree?.query(a.box, a.c.collisionGroups?.filter);
+    const hits = isHalfSpace(a.c.shape)
+      ? undefined
+      : tree?.query(a.box, a.c.collisionGroups?.filter);
+    if (hits && planes.length) {
+      for (const j of planes) hits.push(j);
+      hits.sort((x, y) => x - y);
+    }
     for (let k = hits ? 0 : i + 1; k < (hits?.length ?? proxies.length); k++) {
       const j = hits ? hits[k]! : k;
       if (j <= i) continue;
@@ -116,8 +128,16 @@ function firstImpact(world: World, trial: World, seconds: number) {
         // Near a grazing impact the centres can move much faster than
         // the gap closes. Use the witness velocity along the separating
         // normal, retaining a finite bound at an exact tangency.
-        const travel =
-          distance + a.motion.angle * a.motion.radius + b.motion.angle * b.motion.radius;
+        let travel = distance + a.motion.angle * a.motion.radius + b.motion.angle * b.motion.radius;
+        // The relevant plane rotation is measured at the finite partner,
+        // which can be arbitrarily far from the plane's local origin.
+        if (turning && (isHalfSpace(a.c.shape) || isHalfSpace(b.c.shape))) {
+          const [plane, solid] = isHalfSpace(a.c.shape)
+            ? [a.motion, b.motion]
+            : [b.motion, a.motion];
+          travel +=
+            plane.angle * (length(sub(a.motion.pivot, b.motion.pivot)) + distance + solid.radius);
+        }
         const tolerance = COLLISION_DEFAULTS.tolerance;
         const rate = Math.max(hit.closing, Math.sqrt(tolerance * travel));
         const candidate = hit.fraction + (2 * tolerance) / rate;

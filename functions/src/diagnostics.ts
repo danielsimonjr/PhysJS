@@ -14,7 +14,8 @@ import {
 import { colliderAabb } from './collision/broadphase';
 import { coneProfile } from './collision/rounded-cone';
 import { roundedMesh } from './collision/rounded-hull';
-import { add, scale } from './collision/vector';
+import { add, scale, cross, neg, unit } from './collision/vector';
+import { halfSpaceNormal } from './collision/half-space';
 import { findContacts } from './collision/contacts';
 import { bodyPose, colliderPose, pointToWorld } from './collision/pose';
 import { copyShape } from './world/colliders';
@@ -390,6 +391,19 @@ function wire(shape: ShapeDescriptor, edge: Edge) {
           seen.add(key);
         }
       }
+      break;
+    }
+    case 'halfSpace':
+    case 'halfSpace2d': {
+      // A finite basis marker and an outward tick denote an infinite plane.
+      const n = halfSpaceNormal(shape);
+      const u = unit(cross(n, Math.abs(n[2]!) < 0.9 ? [0, 0, 1] : [0, 1, 0]))!;
+      edge(neg(u), u);
+      if (shape.type === 'halfSpace') {
+        const v = cross(n, u);
+        edge(neg(v), v);
+      }
+      edge([0, 0, 0], scale(n, 0.5));
       break;
     }
     case 'segment2d':

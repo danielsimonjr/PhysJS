@@ -23,12 +23,14 @@ A document is a single JSON object or YAML mapping. The root accepts only the fo
 | --- | --- |
 | `version` | Integer 1 |
 | `world` | Required `dims` (2 or 3), optional `gravity`, [`solver`](CONSTRAINTS.md) and `integrator` per `createWorld` |
-| `assets` | Array of objects with `id`, a `body` descriptor and optional `colliders`, `chains` and `axisLocks` |
+| `assets` | Array of objects with `id`, a `body` descriptor and optional `colliders`, `chains`, `axisLocks` and `solver` |
 | `instances` | Array of objects with `id`, an `asset` ID and optional initial state overrides |
 | `joints` | Optional array of joint descriptors with an `id` and instance IDs in `bodyA` and `bodyB` |
 | `controllers` | Optional [wheeled and tracked controllers](VEHICLE_SCENARIOS.md) with a chassis instance ID |
 
 IDs are case-sensitive strings with at least one non-whitespace character, unique within each array. Array order fixes insertion order. An instance may override `position`, `rotation`, `linearVelocity` and `angularVelocity`. These fields replace the corresponding values on the template. Each instance gets independent body and collider storage.
+
+The optional [body solver settings](MOTION.md#body-dominance-and-extra-solver-iterations) on a dynamic asset are defaults for every instance. Each instance can override individual fields. For example, [dominance.yaml](../../examples/dominance.yaml) gives one ball priority during contact. The world's `solver` continues to set the base iteration count and global options.
 
 A dynamic asset may include [`axisLocks`](MOTION.md#world-axis-locks) beside `body`. An instance can replace that object or use `axisLocks: {}` to release all axes. Initial velocities respect the selected locks. For example, the first rotor below spins only about world Y and the second retains its full initial angular velocity.
 

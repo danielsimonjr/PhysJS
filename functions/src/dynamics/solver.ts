@@ -33,6 +33,7 @@ import {
 import { AXES, add, cross, dot, length, scale, sub, unit, type Vec } from '../collision/vector';
 import { colliderPose, directionToWorld } from '../collision/pose';
 import { locksAt } from '../world/mobility';
+import { partition } from './partition';
 import { requireSlot } from '../world/handles';
 import { readColumn } from '../world/storage';
 import { worldInverseInertia } from './sample';
@@ -53,6 +54,9 @@ export const COMBINERS: Readonly<Record<CombineRule, (a: number, b: number) => n
 /** A body's velocities, pose and inverse mass properties during the solve. */
 export interface SolverBody {
   readonly slot: number;
+  /** Original body when this contact sees a one-way, infinite-mass view. */
+  readonly source?: SolverBody;
+  readonly extra?: number;
   readonly locked?: boolean[] | undefined;
   readonly angularLocked?: boolean | boolean[] | undefined;
   readonly v: number[];
@@ -130,6 +134,20 @@ function solverBody(world: World, slot: number): SolverBody {
     locked: lock?.translation,
     angularLocked: lock?.rotation,
     inverseInertia: active ? read('inverseInertia') : ZERO3(),
+  };
+}
+
+/** A contact-local view retains the live velocity arrays, so impulses from a
+ * floor or a joint are still visible to lower groups during the same sweep.
+ * Never zero the source inverse mass as it may respond to other constraints. */
+function dominantView(source: SolverBody, motion: 'moving' | 'stationary' = 'moving'): SolverBody {
+  const fixed = motion === 'stationary';
+  return {
+    ...source,
+    source,
+    inverseMass: 0,
+    v: fixed ? ZERO3() : source.v,
+    w: fixed ? ZERO3() : source.w,
   };
 }
 
@@ -375,7 +393,12 @@ export function prepareConstraints(
   const bodyOf = (handle: BodyHandle) => {
     const slot = requireSlot(world.bodies, handle);
     let body = bodies.get(slot);
-    if (body === undefined) bodies.set(slot, (body = solverBody(world, slot)));
+    if (body === undefined) {
+      body = solverBody(world, slot);
+      const extra = world.solver.bodyOptions?.get(handle)?.additionalPgsIterations;
+      if (extra) body = { ...body, extra };
+      bodies.set(slot, body);
+    }
     return body;
   };
   const cache = new Map<string, CachedImpulse[]>();
@@ -384,8 +407,15 @@ export function prepareConstraints(
   // approach speed or restitution target in a coupled rigid stack.
   const deferred: Row[] = [];
   for (const m of manifolds) {
-    const a = bodyOf(m.bodyA);
-    const b = bodyOf(m.bodyB);
+    let a = bodyOf(m.bodyA);
+    let b = bodyOf(m.bodyB);
+    if (a.inverseMass && b.inverseMass && world.solver.bodyOptions?.size) {
+      const left = world.solver.bodyOptions.get(m.bodyA);
+      const right = world.solver.bodyOptions.get(m.bodyB);
+      const difference = (left?.dominanceGroup ?? 0) - (right?.dominanceGroup ?? 0);
+      if (difference > 0) a = dominantView(a, left?.dominanceMotion);
+      if (difference < 0) b = dominantView(b, right?.dominanceMotion);
+    }
     if (a.inverseMass === 0 && b.inverseMass === 0) continue;
     const mix = overrides.get(m);
     const friction = material(world, m, 'friction', mix);
@@ -700,8 +730,17 @@ export function rigidSweeps({ joints, points }: SolverBatch) {
 
 /** The same ordered projected Gauss-Seidel sweeps run in either execution mode. */
 export function solveRows(batch: SolverBatch) {
+  // A worker may own several islands with different budgets. Repartition
+  // only jobs that request extra sweeps and keep a single order otherwise.
+  const requested = ({ a, b }: Row) => a.extra || b.extra;
+  if (batch.joints.some(requested) || batch.points.some((p) => requested(p.normal))) {
+    for (const island of partition(batch)) solveIsland(island, island.iterations + island.extra);
+  } else solveIsland(batch, batch.iterations);
+}
+
+function solveIsland(batch: SolverBatch, iterations: number) {
   const solver = rigidSweeps(batch);
-  for (let i = 0; i < batch.iterations; i++) solver.sweep();
+  for (let i = 0; i < iterations; i++) solver.sweep();
   const rebound = solver.rebound();
-  if (rebound.active) for (let i = 0; i < batch.iterations; i++) rebound.sweep();
+  if (rebound.active) for (let i = 0; i < iterations; i++) rebound.sweep();
 }

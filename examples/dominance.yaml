@@ -1,0 +1,18 @@
+version: 1
+world:
+  dims: 2
+  gravity: [0, 0]
+  solver: { iterations: 2, restitutionThreshold: 0 }
+assets:
+  - id: ball
+    body: { type: dynamic }
+    solver: { dominanceGroup: 2, additionalPgsIterations: 3 }
+    colliders:
+      - { density: 1, shape: { type: circle, radius: 0.5 }, restitution: 0.5 }
+instances:
+  - { id: driver, asset: ball, position: [-0.5, 0], linearVelocity: [3, 0] }
+  - id: follower
+    asset: ball
+    position: [0.5, 0]
+    linearVelocity: [-1, 0]
+    solver: { dominanceGroup: 0 }

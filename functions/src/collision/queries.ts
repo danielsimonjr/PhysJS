@@ -20,6 +20,7 @@ import { readWorldRotation, readWorldVector } from '../world/planar';
 import { readValue } from '../world/validate';
 import { groupsMatch, aabbOverlap, colliderAabb, poseAabb } from './broadphase';
 import { colliderProxy } from './contacts';
+import { halfSpaceBounds, isHalfSpace, planeAt, sharedSpace, touchesPlane } from './half-space';
 import { kernelOf } from './shape-kernels';
 import { proximity } from './narrowphase';
 import { colliderPose, directionToLocal, directionToWorld, makePose, pointToLocal } from './pose';
@@ -153,6 +154,8 @@ function touching(
     .filter(([, collider]) => aabbOverlap(colliderAabb(world, collider), box))
     .filter(([, collider]) => {
       const target = colliderProxy(world, collider);
+      if (probe.halfSpace && target.halfSpace)
+        return sharedSpace(probe.center, probe.halfSpace, target.center, target.halfSpace);
       const near = proximity(probe, target);
       return (
         near.separation <= 0 &&
@@ -188,7 +191,9 @@ export function overlap(
       ? [...BODY_FIELDS.rotation.initial]
       : readWorldRotation(world, 'rotation', rotation)
   );
-  const box = poseAabb(pose, kernelOf(local).halfExtents(local), 0);
+  const box = isHalfSpace(local)
+    ? halfSpaceBounds(local, pose, 0)
+    : poseAabb(pose, kernelOf(local).halfExtents(local), 0);
   return touching(world, shapeProxy(local, pose), box, filter);
 }
 
@@ -216,7 +221,11 @@ export function queryAabb(
   };
   if (box.min.some((x, k) => x > box.max[k]!)) throw new RangeError('min must not exceed max');
   return [...candidates(world, filter)]
-    .filter(([, c]) => aabbOverlap(box, colliderAabb(world, c)))
+    .filter(([, c]) =>
+      isHalfSpace(c.shape)
+        ? touchesPlane(planeAt(c.shape, colliderPose(world, c)), box)
+        : aabbOverlap(box, colliderAabb(world, c))
+    )
     .map(([h]) => h)
     .sort((a, b) => a - b);
 }
@@ -282,6 +291,8 @@ export function shapeCast(
   const { tolerance } = COLLISION_DEFAULTS;
   let best: ShapeHit | undefined;
   for (const [handle, c] of candidates(world, options)) {
+    if (isHalfSpace(local) && isHalfSpace(c.shape))
+      throw new RangeError('cannot cast one half-space against another');
     if (!aabbOverlap(box, colliderAabb(world, c))) continue;
     const hit = motion.angle
       ? rigidSweep(

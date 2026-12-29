@@ -92,6 +92,8 @@ export interface SoftBody {
   readonly world: World;
   readonly particles: readonly BodyHandle[];
   readonly colliders: readonly ColliderHandle[];
+  /** Boundary defaults for a lattice without particle colliders. */
+  readonly surfaceMaterial?: SoftBodyOptions['collider'];
   readonly masses: readonly number[];
   readonly rest: readonly number[][];
   readonly edges: readonly SoftEdge[];
@@ -344,6 +346,7 @@ export function addSoftBody(world: World, options: SoftBodyOptions): SoftBody {
     world,
     particles,
     colliders,
+    ...(!particleRadius && options.collider && { surfaceMaterial: structuredClone(collider) }),
     masses,
     rest,
     edges,

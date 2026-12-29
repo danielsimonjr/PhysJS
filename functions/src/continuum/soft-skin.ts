@@ -71,7 +71,7 @@ function topology(skin: SoftSkin): State {
   return state;
 }
 
-function interpolate(
+export function interpolate(
   x: readonly number[][],
   particles: readonly number[],
   weights: readonly number[],
@@ -170,13 +170,34 @@ export interface SoftSkinPoint {
   readonly weights: readonly number[];
 }
 
+/** Use the private activity mask rather than caller-writable render indices. */
+export function* liveSkinElements(skin: SoftSkin): Generator<[number, readonly number[]]> {
+  const { active } = topology(skin);
+  for (const [i, face] of skin.elements.entries()) if (active[i]) yield [i, face.vertices];
+}
+
+/** Compose facet and host coordinates before evaluating mass or transferring impulse. */
+export function skinWeights(skin: SoftSkin, face: readonly number[], b: readonly number[]) {
+  const { vertices } = skin;
+  const contributions = new Map<number, number>();
+  for (const [i, id] of face.entries()) {
+    const v = vertices[id]!;
+    if (!b[i]) continue;
+    for (const [j, p] of v.particles.entries())
+      contributions.set(p, (contributions.get(p) ?? 0) + b[i]! * v.weights[j]!);
+  }
+  const particles = [...contributions.keys()],
+    weights = [...contributions.values()];
+  return { particles, weights };
+}
+
 /** Evaluate an element material point, combining shared host particle weights. */
 export function sampleSoftSkin(
   skin: SoftSkin,
   element: number,
   barycentric: NumericInput
 ): SoftSkinPoint {
-  const { body, vertices } = skin;
+  const { body } = skin;
   const d = body.world.dims;
   if (!Number.isInteger(element) || !topology(skin).active[element])
     throw new RangeError('inactive skin element');
@@ -184,16 +205,8 @@ export function sampleSoftSkin(
   const b = readValue('barycentric', barycentric, { components: d, rule: 'nonNegative' });
   const sum = b.reduce((x, y) => x + y, 0);
   if (Math.abs(sum - 1) > 1e-6) throw new RangeError('skin weights must sum to one');
-  const contributions = new Map<number, number>();
-  for (const [i, id] of face.entries()) {
-    const v = vertices[id]!;
-    b[i]! /= sum;
-    if (!b[i]) continue;
-    for (const [j, p] of v.particles.entries())
-      contributions.set(p, (contributions.get(p) ?? 0) + b[i]! * v.weights[j]!);
-  }
-  const particles = [...contributions.keys()],
-    weights = [...contributions.values()];
+  for (let i = 0; i < b.length; i++) b[i]! /= sum;
+  const { particles, weights } = skinWeights(skin, face, b);
   const point = new Array<number>(d).fill(0),
     velocity = [...point];
   for (const [i, id] of particles.entries()) {

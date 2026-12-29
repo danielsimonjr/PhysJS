@@ -263,19 +263,19 @@ function axisMotor(
   position: number,
   dt: number,
   angular: boolean,
-  hasStops: boolean
+  wrap: boolean
 ): Row[] {
   if (!row.mass || !motor.maxEffort) return [];
   const k = motor.stiffness ?? 0;
   const gain = (motor.damping ?? 0) + dt * k;
   let error = (motor.target ?? 0) - position;
-  if (angular && !hasStops) error = Math.atan2(Math.sin(error), Math.cos(error));
+  if (wrap) error = Math.atan2(Math.sin(error), Math.cos(error));
   const target = (motor.speed ?? 0) + (gain ? (k / gain) * error : 0);
   const scaleMass = motor.model === 'acceleration' ? row.mass : 1;
   const softness = gain ? 1 / (dt * gain * scaleMass) : 0;
   if (!Number.isFinite(softness)) return [];
   const mass = softness ? 1 / (1 / row.mass + softness) : row.mass;
-  // The log gradient has non-unit length for coupled angular motion.
+  // Log, tilt and twist gradients can all have non-unit length.
   const cap = (dt * motor.maxEffort) / (angular ? length(row.angularB) : 1);
   return [{ ...row, mass, softness, target, lower: -cap, upper: cap, component: 'motor' }];
 }
@@ -290,15 +290,28 @@ function axes(angular: boolean): RowsFn {
       const control = joint.axisControls?.[name];
       if (!locked && !control) continue;
       const { direction, position, point } = axisGeometry(joint, a, b, name);
-      const target = locked ? (-correction * position) / dt : 0;
+      const continuous = name === joint.continuousAxis;
+      if (continuous && !length(direction)) continue;
+      // A newly locked shaft or an edited stop can be many turns away.
+      // Keep the recovery displacement below the winding ambiguity.
+      let recovery = correction;
+      if (continuous && (locked || control?.limits)) {
+        const bounds = control?.limits;
+        const error = bounds
+          ? Math.max(0, bounds[0]! - position, position - bounds[1]!)
+          : Math.abs(position);
+        if (error > 0) recovery = Math.min(correction, Math.PI / (2 * error));
+      }
+      const target = locked ? (-recovery * position) / dt : 0;
       const row = point
         ? pointRow(a, b, direction, point, () => target)
         : angularRow(a, b, direction, target);
       if (locked) rows.push(row);
       else if (control) {
         const { motor, limits } = control;
-        if (motor) rows.push(...axisMotor(motor, row, position, dt, angular, !!limits));
-        if (limits) rows.push(...stopRows([limits[0]!, limits[1]!], position, dt, correction, row));
+        const wrap = angular && !limits && !continuous;
+        if (motor) rows.push(...axisMotor(motor, row, position, dt, angular, wrap));
+        if (limits) rows.push(...stopRows([limits[0]!, limits[1]!], position, dt, recovery, row));
       }
     }
     return rows;

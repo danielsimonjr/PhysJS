@@ -13,6 +13,8 @@ export interface SoftSkinOptions {
   readonly indices: NumericInput;
   /** Cell embedding by default. Nearest matches a particle within tolerance. */
   readonly mode?: 'cells' | 'nearest';
+  /** Preserve Float32 coordinate rounding tolerance through portable array formats. */
+  readonly precision?: 'float32';
   /** Absolute matching distance in metres for nearest binding. */
   readonly tolerance?: number;
 }
@@ -39,6 +41,18 @@ export interface SoftSkin {
   readonly body: SoftBody;
   readonly vertices: readonly Binding[];
   readonly elements: readonly Element[];
+}
+
+// The stepper can verify provenance before applying any forces without rescanning a
+// large immutable index buffer or accepting an unvalidated structural lookalike.
+const meshes = new WeakSet<SoftSkin>();
+function register(skin: SoftSkin) {
+  meshes.add(skin);
+  return skin;
+}
+
+export function boundSkin(skin: SoftSkin) {
+  return meshes.has(skin);
 }
 
 export function faceKey(ids: readonly number[]) {
@@ -260,7 +274,7 @@ export function bindSoftSkin(
       ? ['mode', 'particles', 'indices']
       : mode === 'nearest'
         ? ['mode', 'vertices', 'indices', 'tolerance']
-        : ['mode', 'vertices', 'indices']
+        : ['mode', 'vertices', 'indices', 'precision']
   );
   if (mode !== 'cells' && mode !== 'direct' && mode !== 'nearest')
     throw new RangeError('unknown skin binding');
@@ -278,7 +292,10 @@ export function bindSoftSkin(
     if (!data.length || data.length % d) throw new RangeError('invalid skin vertex length');
     p = Array.from({ length: data.length / d }, (_, i) => data.slice(d * i, d * (i + 1)));
     if (mode === 'cells') {
-      vertices = p.map((x) => embed(root!, x, options.vertices instanceof Float32Array));
+      if (options.precision !== undefined && options.precision !== 'float32')
+        throw new RangeError('invalid skin vertex precision');
+      const f32 = options.vertices instanceof Float32Array || options.precision === 'float32';
+      vertices = p.map((x) => embed(root!, x, f32));
       // Use the actual embedded positions when establishing host coverage.
       p = vertices.map(({ particles, weights }) => {
         const base = body.rest[particles[0]!]!;
@@ -320,7 +337,7 @@ export function bindSoftSkin(
       throw new RangeError('missing direct surface element');
     elements.push({ vertices: face, support: host });
   }
-  return { body, vertices, elements };
+  return register({ body, vertices, elements });
 }
 
 /** Uniformly refine segments or triangles with welded seams and stable material IDs. */
@@ -360,5 +377,5 @@ export function refineSoftSurface(body: SoftBody, subdivisions = 1): SoftSkin {
         }
     }
   }
-  return { body, vertices, elements };
+  return register({ body, vertices, elements });
 }

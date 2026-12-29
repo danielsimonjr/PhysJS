@@ -13,7 +13,14 @@ import type {
   WorldOptions,
 } from '@danielsimonjr/physjs-core';
 import { parseDocument, stringify } from 'yaml';
-import { instantiateSoftBody, type ScenarioSoftBody } from './soft-scenario';
+import { skinNames, instantiateSoftBody, type ScenarioSoftBody } from './soft-scenario';
+import {
+  bindSoftSkin,
+  refineSoftSurface,
+  type DirectSkinOptions,
+  type SoftSkin,
+  type SoftSkinOptions,
+} from './continuum/soft-binding';
 import type { SoftBody } from './continuum/soft-body';
 import { addJoint } from './joints/joints';
 import {
@@ -119,6 +126,15 @@ export interface LoadedSoil {
   readonly loads: readonly SoilLoad[];
 }
 
+export interface ScenarioSoftSkin {
+  readonly id: string;
+  readonly body: string;
+  readonly binding:
+    | SoftSkinOptions
+    | DirectSkinOptions
+    | { readonly mode: 'refine'; readonly subdivisions?: number };
+}
+
 export interface Scenario {
   readonly version: 1;
   readonly world: Omit<WorldOptions, 'initialBodyCapacity'>;
@@ -127,6 +143,7 @@ export interface Scenario {
   readonly joints?: readonly ScenarioJoint[];
   readonly controllers?: readonly ScenarioController[];
   readonly softBodies?: readonly ScenarioSoftBody[];
+  readonly softSkins?: readonly ScenarioSoftSkin[];
   readonly soils?: readonly ScenarioSoil[];
 }
 
@@ -140,6 +157,7 @@ export interface LoadedScenario {
   readonly controllers: ReadonlyMap<string, LoadedController>;
   /** Advance these together with stepSoftBodies on the same world. */
   readonly softBodies: ReadonlyMap<string, SoftBody>;
+  readonly softSkins: ReadonlyMap<string, SoftSkin>;
   readonly soils: ReadonlyMap<string, LoadedSoil>;
   readonly scenario: Scenario;
 }
@@ -152,6 +170,7 @@ const rootKeys = new Set([
   'joints',
   'controllers',
   'softBodies',
+  'softSkins',
   'soils',
 ]);
 const wheeledKeys = new Set(['id', 'type', 'chassis', 'options']);
@@ -332,6 +351,18 @@ function build(scenario: Scenario): LoadedScenario {
   const softBodies = new Map<string, SoftBody>();
   for (const spec of rows('soft bodies', scenario.softBodies ?? []).values())
     softBodies.set(spec.id, instantiateSoftBody(world, spec, bodies));
+  const softSkins = new Map<string, SoftSkin>();
+  for (const spec of rows('soft skins', scenario.softSkins ?? []).values()) {
+    rejectUnknownKeys('soft skin', spec, new Set(['id', 'body', 'binding']));
+    const body = resolve(softBodies, spec.body, 'soft body');
+    const { binding } = spec;
+    requireRecord('skin binding', binding);
+    if (binding.mode === 'refine') {
+      rejectUnknownKeys('refined skin', binding, new Set(['mode', 'subdivisions']));
+      softSkins.set(spec.id, refineSoftSurface(body, binding.subdivisions));
+    } else softSkins.set(spec.id, bindSoftSkin(body, binding));
+    skinNames.set(softSkins.get(spec.id)!, spec.id);
+  }
   const soils = new Map<string, LoadedSoil>();
   for (const spec of rows('soils', scenario.soils ?? []).values()) {
     rejectUnknownKeys('soil', spec, new Set(['id', 'options', 'loads']));
@@ -345,7 +376,18 @@ function build(scenario: Scenario): LoadedScenario {
     validateSoilLoads(world, loads);
     soils.set(spec.id, { soil: createSoil(spec.options), loads });
   }
-  return { world, bodies, chains, voxelGrids, joints, controllers, softBodies, soils, scenario };
+  return {
+    world,
+    bodies,
+    chains,
+    voxelGrids,
+    joints,
+    controllers,
+    softBodies,
+    softSkins,
+    soils,
+    scenario,
+  };
 }
 
 function parseYaml(text: string): unknown {
@@ -367,6 +409,15 @@ function portable(_key: string, value: unknown): unknown {
     (typeof value === 'number' && !Number.isFinite(value))
   )
     throw new TypeError('scenario values must be defined, non-null and finite');
+  if (
+    _key === 'binding' &&
+    typeof value === 'object' &&
+    'vertices' in value &&
+    value.vertices instanceof Float32Array &&
+    (!('mode' in value) || value.mode === 'cells') &&
+    !('precision' in value)
+  )
+    return { ...value, precision: 'float32' };
   if (ArrayBuffer.isView(value) && !(value instanceof DataView))
     return Array.from(value as unknown as ArrayLike<number>);
   return value;

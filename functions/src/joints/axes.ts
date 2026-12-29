@@ -1,5 +1,5 @@
 /** Validation and frame kinematics shared by generic and spherical joint controls. */
-import { quaternionFromAxisAngle } from '@danielsimonjr/mathts-functions';
+import { quaternionFromAxisAngle, quaternionMultiply } from '@danielsimonjr/mathts-functions';
 import {
   JointAxesMask,
   type JointAxis,
@@ -12,7 +12,7 @@ import {
 import { add, AXES, cross, dot, length, scale, sub, unit, type Vec } from '../collision/vector';
 import { readWorldVector } from '../world/planar';
 import { readValue, rejectUnknownKeys, requireRecord } from '../world/validate';
-import { rotate, rotationError } from './coordinates';
+import { rotate, rotationError, twist, unwrap } from './coordinates';
 
 export const linearAxes = ['LinX', 'LinY', 'LinZ'] as const;
 export const angularAxes = ['AngX', 'AngY', 'AngZ'] as const;
@@ -73,7 +73,8 @@ export function checkedControls(
   world: World,
   type: string,
   lock: number,
-  input: JointAxisControls
+  input: JointAxisControls,
+  continuousAxis?: JointRecord['continuousAxis']
 ) {
   requireRecord('axisControls', input);
   rejectUnknownKeys('axisControls', input, names);
@@ -90,17 +91,17 @@ export function checkedControls(
     const { limits, motor } = control;
     if (motor === undefined && limits === undefined)
       throw new TypeError('axis control needs limits or motor');
-    const angular = bit >= JointAxesMask.AngX;
+    const boundedAngle = bit >= JointAxesMask.AngX && axis !== continuousAxis;
     const c: { limits?: number[]; motor?: JointAxisMotor } = {};
     if (limits !== undefined) {
       const values = readValue('limits', limits, { components: 2, rule: 'finite' });
       if (values[0]! > values[1]!)
         throw new RangeError('lower joint limit must not exceed upper limit');
-      if (angular && (values[0]! <= -Math.PI || values[1]! >= Math.PI))
+      if (boundedAngle && (values[0]! <= -Math.PI || values[1]! >= Math.PI))
         throw new RangeError('angular limits must be strictly between -pi and pi');
       c.limits = values;
     }
-    if (motor !== undefined) c.motor = checkedMotor(motor, angular);
+    if (motor !== undefined) c.motor = checkedMotor(motor, boundedAngle);
     out[axis] = c;
   }
   return Object.keys(out).length ? { axisControls: out } : {};
@@ -127,9 +128,7 @@ interface Frame {
   readonly position: Vec;
 }
 
-/** Position gradient in world coordinates. Both linear moment arms reach
- * B's anchor because the basis in which the displacement is measured turns with A. */
-export function axisGeometry(joint: JointRecord, a: Frame, b: Frame, axis: JointAxis) {
+function worldAxis(joint: JointRecord, a: Frame, axis: JointAxis) {
   const bit = JointAxesMask[axis];
   const angular = bit >= JointAxesMask.AngX;
   const k = Math.log2(bit) - (angular ? 3 : 0);
@@ -141,15 +140,45 @@ export function axisGeometry(joint: JointRecord, a: Frame, b: Frame, axis: Joint
         : k === 1
           ? joint.localSecondaryA!
           : cross(joint.localAxisA, joint.localSecondaryA!);
-  const d = rotate(a.rotation, local);
+  return rotate(a.rotation, local);
+}
+
+/** Position gradient in world coordinates. Both linear moment arms reach
+ * B's anchor because the basis in which the displacement is measured turns with A. */
+export function axisGeometry(joint: JointRecord, a: Frame, b: Frame, axis: JointAxis) {
+  const angular = JointAxesMask[axis] >= JointAxesMask.AngX;
+  const d = worldAxis(joint, a, axis);
   if (!angular) {
     const pa = add(a.position, rotate(a.rotation, joint.localAnchorA));
     const pb = add(b.position, rotate(b.rotation, joint.localAnchorB));
     return { position: dot(sub(pb, pa), d), direction: d, point: pb };
   }
-  // The angular coordinate is a component of the shortest rotation log in
-  // A's frame. J_l(log(R))^-T maps its gradient to a world torque direction.
   const q = rotationError(joint, a, b);
+  if (!joint.continuousAxis) return logComponent(q, d);
+  // Write the relative rotation as S * T, with T about the selected
+  // axis n and S the shortest swing from n to e. The twist gradient
+  // (n + e) / (1 + n.e) becomes singular when e is opposite n.
+  const selected = joint.continuousAxis === axis;
+  const n = selected ? d : worldAxis(joint, a, joint.continuousAxis);
+  const e = rotate(q, n);
+  const denominator = 1 + dot(n, e);
+  const singular = denominator <= 1e-10;
+  const angle = singular ? joint.unwrappedAngle! : twist(q, n);
+  const gradient = singular ? [0, 0, 0] : scale(add(n, e), 1 / denominator);
+  if (selected)
+    return {
+      position: singular ? angle : unwrap(angle, joint.unwrappedAngle),
+      direction: gradient,
+    };
+  // In A's rotating frame, swing velocity is relative spin minus
+  // e * twistRate. Freeze T at the pole to keep swing rows available.
+  const swing = quaternionMultiply(q, quaternionFromAxisAngle(n, -angle));
+  const { position, direction } = logComponent(swing, d);
+  return { position, direction: sub(direction, scale(gradient, dot(direction, e))) };
+}
+
+/** J_l(log(R))^-T maps a log component's gradient to a world torque direction. */
+function logComponent(q: number[], d: number[]) {
   const v = q.slice(1),
     sine = length(v);
   const angle = 2 * Math.atan2(sine, Math.abs(q[0]!));

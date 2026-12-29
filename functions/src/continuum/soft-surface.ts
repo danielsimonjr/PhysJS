@@ -24,10 +24,13 @@ import { groups } from '../world/colliders';
 import { requireSlot, activeCollider } from '../world/handles';
 import { fields, scalar } from './common';
 import type { SoftBody } from './soft-body';
-import { facetNormal } from './soft-skin';
+import { boundSkin, type SoftSkin } from './soft-binding';
+import { facetNormal, interpolate, liveSkinElements, skinWeights } from './soft-skin';
 import { nearest } from './soft-skin-query';
 
 export interface SoftSurfaceContactOptions {
+  /** Substitute an embedded collision mesh for the owning body's boundary. At most one per body. */
+  readonly skins?: readonly SoftSkin[];
   /** Stand-off on either side of the particle surface, in metres. Default 0. */
   readonly radius?: number;
   /** Search ahead along the free motion during this step. Default true. */
@@ -43,8 +46,11 @@ export interface SoftSurfaceContactOptions {
 export interface SurfacePoint {
   /** Soft body index in the call, face index and particle indices before any end-of-step tears. */
   readonly body: number;
-  /** On an edge-only lattice, face indexes the structural edge in s.edges. */
+  /** Stable skin element ID, or index in the lattice surface or structural edges. */
   readonly face: number;
+  /** When present, index into options.skins and coordinates on that element before host interpolation. */
+  readonly skin?: number;
+  readonly barycentric?: readonly number[];
   readonly nodes: readonly number[];
   readonly weights: readonly number[];
   readonly collider: ColliderHandle;
@@ -64,10 +70,14 @@ export interface SoftSurfaceContact extends SurfacePoint {
   readonly normalImpulse: number;
 }
 
-export function surfaceOptions(value?: boolean | SoftSurfaceContactOptions) {
+export function surfaceOptions(
+  bodies: readonly SoftBody[],
+  value?: boolean | SoftSurfaceContactOptions
+) {
   if (value === false || value === undefined) return;
   const options = value === true ? {} : value;
   fields('soft surface contacts', options, [
+    'skins',
     'radius',
     'sweep',
     'friction',
@@ -89,7 +99,17 @@ export function surfaceOptions(value?: boolean | SoftSurfaceContactOptions) {
   if (restitution !== undefined) scalar('restitution', restitution, 'unitInterval');
   if (collisionGroups !== undefined) groups('collisionGroups', collisionGroups);
   if (solverGroups !== undefined) groups('solverGroups', solverGroups);
-  return { ...options, radius, sweep };
+  const meshes = new Map<SoftBody, { skin: SoftSkin; index: number }>();
+  if (options.skins !== undefined) {
+    if (!Array.isArray(options.skins)) throw new TypeError('expected an array of collision skins');
+    for (const [index, skin] of options.skins.entries()) {
+      if (!boundSkin(skin) || !bodies.includes(skin.body))
+        throw new RangeError('collision skin must belong to a stepped soft body');
+      if (meshes.has(skin.body)) throw new RangeError('duplicate collision skin for soft body');
+      meshes.set(skin.body, { skin, index });
+    }
+  }
+  return { ...options, radius, sweep, meshes };
 }
 export type SurfaceOptions = NonNullable<ReturnType<typeof surfaceOptions>>;
 
@@ -172,15 +192,21 @@ function crossing(
   return;
 }
 
-function eligible(s: SoftBody, nodes: number[], c: ColliderRecord, options: SurfaceOptions) {
+function eligible(
+  s: SoftBody,
+  nodes: readonly number[],
+  c: ColliderRecord,
+  options: SurfaceOptions
+) {
   return nodes.every((i) => {
     const h = s.colliders[i];
     const p = h === undefined ? undefined : s.world.colliders.byHandle.get(h);
+    const material = p ?? s.surfaceMaterial;
     return (
-      !p?.sensor &&
+      !material?.sensor &&
       p?.enabled !== false &&
-      groupsMatch(options.collisionGroups ?? p?.collisionGroups, c.collisionGroups) &&
-      groupsMatch(options.solverGroups ?? p?.solverGroups, c.solverGroups) &&
+      groupsMatch(options.collisionGroups ?? material?.collisionGroups, c.collisionGroups) &&
+      groupsMatch(options.solverGroups ?? material?.solverGroups, c.solverGroups) &&
       !jointExcludes(s.world, s.particles[i]!, c.body)
     );
   });
@@ -219,6 +245,12 @@ function* samples(
     );
     if (!hit) continue;
     const { a, b, near, n, vertices, center, fraction } = hit;
+    // Plane tests sweep one vertex at a time, but a collapsed parent
+    // element still has no contact surface at the sampled time.
+    if (plane) {
+      const x = fraction ? start.map((p, j) => add(p, scale(moves[j]!, fraction))) : start;
+      if (!unit(x.length === 2 ? sub(x[1]!, x[0]!) : facetNormal(x, []))) continue;
+    }
     const normal = near.normal;
     const limit = skin + (fraction ? tolerance : margin);
     for (const p of manifoldPoints(a, b, near, limit)) {
@@ -288,25 +320,37 @@ export function surfaceHits(
   }
   if (!motions.size) return hits;
   for (const [body, s] of bodies.entries()) {
-    if (!s.edgeSurface && !s.surface.length) continue;
+    const mesh = options.meshes.get(s);
+    if (!mesh && !s.edgeSurface && !s.surface.length) continue;
     const shared = new Map<string, SurfaceHit[]>();
     const slots = s.particles.map((h) => requireSlot(world.bodies, h));
-    const x = slots.map((i) => read(position, i));
-    const move = slots.map((i) => scale(read(linearVelocity, i), step));
+    // Sample after the world has staged external loads and target velocities.
+    // Interpolate at solver precision, including the world-space Z padding in 2D.
+    const bind = (data: number[][]) =>
+      mesh
+        ? mesh.skin.vertices.map((v) => interpolate(data, v.particles, v.weights, [0, 0, 0]))
+        : data;
+    const x = bind(slots.map((i) => read(position, i)));
+    const move = bind(slots.map((i) => scale(read(linearVelocity, i), step)));
     const end = x.map((p, i) => add(p, move[i]!));
-    for (const [face, nodes] of boundary(s)) {
-      const start = nodes.map((i) => x[i]!);
-      const moves = nodes.map((i) => move[i]!);
+    const facets = mesh ? liveSkinElements(mesh.skin) : boundary(s);
+    for (const [face, vertices] of facets) {
+      const start = vertices.map((i) => x[i]!);
+      const moves = vertices.map((i) => move[i]!);
       const box = bounds(
         start,
-        nodes.map((i) => end[i]!),
+        vertices.map((i) => end[i]!),
         options.radius + margin
       );
       const candidates = tree.query(box);
       if (planes.length) candidates.push(...planes);
+      if (!candidates.length) continue;
+      const support = mesh
+        ? [...new Set(vertices.flatMap((i) => mesh.skin.vertices[i]!.particles))]
+        : vertices;
       for (const collider of candidates) {
         const c = world.colliders.byHandle.get(collider)!;
-        if (!eligible(s, nodes, c, options)) continue;
+        if (!eligible(s, support, c, options)) continue;
         const skin = options.radius + (c.contactSkin ?? 0);
         for (const sample of samples(
           start,
@@ -318,11 +362,13 @@ export function surfaceHits(
         )) {
           const { hit, point, normal, weights, travel } = sample;
           if (!acceptSurfaceContact(c, hit.b, hit.near, false)) continue;
+          const binding = mesh ? skinWeights(mesh.skin, vertices, weights) : undefined;
           const record = {
             body,
             face,
-            nodes: [...nodes],
-            weights,
+            ...(mesh && { skin: mesh.index, barycentric: weights }),
+            nodes: binding?.particles ?? [...vertices],
+            weights: binding?.weights ?? weights,
             collider,
             rigidBody: c.body,
             point,
@@ -333,9 +379,14 @@ export function surfaceHits(
             speed: travel / dt,
           };
           // An edge or vertex shared by several faces has only one reaction.
-          const active = nodes.filter((_, i) => weights[i]! > tolerance);
-          if (active.length < nodes.length) {
-            const key = collider + ':' + active.sort((i, j) => i - j).join(',');
+          const active = vertices.filter((_, i) => weights[i]! > tolerance);
+          if (active.length < vertices.length) {
+            // Display seams can duplicate mesh vertices while representing
+            // the same physical point. Match on positive particle supports.
+            const support = binding
+              ? binding.particles.filter((_, i) => binding.weights[i]! > tolerance)
+              : active;
+            const key = collider + ':' + support.sort((i, j) => i - j).join(',');
             const prior = shared.get(key) ?? [];
             if (
               prior.some(

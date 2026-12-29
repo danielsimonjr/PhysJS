@@ -40,7 +40,10 @@ export function hingeAngle(
   axis: number[]
 ): number {
   const principal = twist(rotationError(joint, a, b), axis);
-  const previous = joint.unwrappedAngle;
+  return unwrap(principal, joint.unwrappedAngle);
+}
+
+export function unwrap(principal: number, previous?: number) {
   if (previous === undefined) return principal;
   const period = 2 * Math.PI;
   return principal + period * Math.round((previous - principal) / period);

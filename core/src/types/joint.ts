@@ -47,6 +47,9 @@ export interface JointDescriptor {
   readonly lockedAxes?: number;
   /** Per-axis controls for generic joints or the angular axes of spherical joints. */
   readonly axisControls?: JointAxisControls;
+  /** Track turns on this generic or spherical angular coordinate. The other
+   * angular coordinates measure swing. Only AngZ is available in 2D. */
+  readonly continuousAxis?: 'AngX' | 'AngY' | 'AngZ';
   /** Optional perpendicular world Y direction of a spatial generic joint frame. */
   readonly secondaryAxis?: NumericInput;
   /** World axis for generic (X), hinge, slider, wheel, pogo (default +y) or spherical (default +z). */
@@ -161,7 +164,9 @@ export interface JointRecord {
   readonly axisControls?: JointAxisControls;
   /** Relative rotation `conj(qA) qB` when the joint was added. */
   readonly reference: readonly [number, number, number, number];
-  /** Last completed step's continuous hinge angle. Absent for principal-angle controls. */
+  /** Selected generic or spherical twist coordinate, if any. */
+  readonly continuousAxis?: 'AngX' | 'AngY' | 'AngZ';
+  /** Last completed step's continuous hinge angle or twist. */
   readonly unwrappedAngle?: number;
   /** Whether the bodies collide with each other. */
   readonly collideConnected: boolean;

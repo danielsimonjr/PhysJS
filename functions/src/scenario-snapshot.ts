@@ -7,7 +7,7 @@ import {
   type LoadedScenario,
   type Scenario,
 } from './scenario';
-import { packSoftBodies, unpackSoftBodies } from './soft-scenario';
+import { skinNames, packSoftBodies, unpackSoftBodies } from './soft-scenario';
 import { getVehicleState, setVehicleState, type VehicleState } from './vehicle';
 import type { TrackState } from './tracks';
 import { validateSoilLoads, type Soil } from './soil';
@@ -216,6 +216,15 @@ export function snapshotScenario(scene: LoadedScenario): ArrayBuffer {
   const specs = scene.scenario.softBodies ?? [];
   if (scene.softBodies.size !== specs.length || specs.some((s) => !scene.softBodies.has(s.id)))
     throw new RangeError('checkpoint soft bindings changed');
+  const skins = scene.scenario.softSkins ?? [];
+  if (
+    scene.softSkins.size !== skins.length ||
+    skins.some((s) => {
+      const skin = scene.softSkins.get(s.id);
+      return !skin || skin.body !== scene.softBodies.get(s.body) || skinNames.get(skin) !== s.id;
+    })
+  )
+    throw new RangeError('checkpoint skin bindings changed');
   const controllers = new Map<string, State>();
   for (const [name, c] of scene.controllers) controllers.set(name, pack(c));
   return encodeEnvelope({

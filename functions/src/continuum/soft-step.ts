@@ -251,7 +251,7 @@ function advanceSoft(
   phases?: ReturnType<typeof createWasmPhases>
 ): SoftStepReport {
   fields('soft step', options, ['iterations', 'hooks', 'surfaceContacts']);
-  const surface = surfaceOptions(options.surfaceContacts);
+  const surface = surfaceOptions(bodies, options.surfaceContacts);
   scalar('dt', dt);
   if (
     options.iterations !== undefined &&

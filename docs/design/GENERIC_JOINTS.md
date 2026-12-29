@@ -47,11 +47,46 @@ For example, mask 34 in 2D or 62 in 3D leaves only X translation. Mask 3 in 2D o
 
 Supply anchors in world coordinates. B's anchor defaults to A's. The generic frame turns with A. Its X direction starts at the normalized world `axis`, default +X. In 2D the Y direction is X rotated 90° counterclockwise. In 3D supply an optional perpendicular world `secondaryAxis` for Y. Otherwise the shortest rotation from +X to `axis` carries +Y to its new direction. At −X the frame turns 180° about +Y. Spherical controls use body A's local axes. The existing spherical `axis` field independently sets the swing and twist direction.
 
-Linear positions are components of B's anchor displacement from A's in metres. Their derivatives include the frame's angular velocity. Angular positions are components of the shortest rotation vector from the initial relative orientation, expressed in the moving frame. The derivative of the rotation logarithm converts relative spin to coordinate rates. This accounts for the interaction of different rotation axes at large angles. The coordinates use a single branch with a discontinuity at a relative half-turn. Avoid position control through this branch or multi-turn angle targets. Use smaller timesteps near stops, especially when several angular coordinates move together.
+Linear positions are components of B's anchor displacement from A's in metres. Their derivatives include the frame's angular velocity. By default angular positions are components of the shortest rotation vector from the initial relative orientation, expressed in the moving frame. The derivative of the rotation logarithm converts relative spin to coordinate rates. This accounts for the interaction of different rotation axes at large angles. The coordinates use a single branch with a discontinuity at a relative half-turn. For position control through this branch or a multi-turn target, select one continuous axis. Use smaller timesteps near stops, especially when several angular coordinates move together.
+
+## Tracking complete turns
+
+Set `continuousAxis` when creating a generic or spherical joint. In 2D use `'AngZ'`. In 3D choose `'AngX'`, `'AngY'` or `'AngZ'` in the joint frame. The selected coordinate measures signed twist relative to the creation pose, including full revolutions. Its targets and stops are absolute, even with the motor or the limits switched off. For example, a target of zero after two turns requests two turns back.
+
+```ts
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const base = addBody(world, { type: 'static' });
+const rotor = addBody(world, { type: 'dynamic', mass: 2, inertia: [0.25] });
+const shaft = addJoint(world, {
+  type: 'generic', bodyA: base, bodyB: rotor, anchorA: [0, 0],
+  lockedAxes: M.LinX | M.LinY,
+  continuousAxis: 'AngZ',
+  axisControls: {
+    AngZ: {
+      limits: [-2 * Math.PI, 2 * Math.PI + 0.25],
+      motor: { speed: 7.25, damping: 20, maxEffort: 4.5 },
+    },
+  },
+});
+for (let i = 0; i < 240; i++) step(world, 1 / 120);
+console.log(getJointAxisCoordinate(world, shaft, 'AngZ')); // 6.5331853 rad, 0 rad/s
+```
+
+The angle is updated once per accepted step using the equivalent twist nearest the previous angle. Queries leave this history unchanged. Scenarios, checkpoints and live changes to motors, limits and lock masks retain the winding. Disabling either body pauses tracking. Motion while disabled cannot be reconstructed. On resuming, the nearest equivalent angle is used.
+
+Keep the relative twist change strictly below π per step. Teleports, fast motors and motion close to an opposing-axis singularity can make a complete turn indistinguishable from a smaller one. Reduce the step size in those cases. When a newly applied lock or stop is several turns away, the solver caps its positional correction at π/2 per step. A unilateral stop still allows motion away from it. Use equal stops to hold one angle. Hinge and revolute joints retain their separate `continuousAngle: true` setting.
+
+### Spatial swing and twist
+
+The other two angular coordinates are components of the shortest swing vector. They stay independent of shaft winding. For example, select `'AngX'` and lock `AngY` and `AngZ` to build a shaft about an oblique world `axis`. Spherical joint `axisControls` use the axes of body A. Its separate cone, `twistLimits` and `getSphericalAngles` still follow the spherical joint's own axis and principal-angle conventions.
+
+Let `n` be the selected axis carried by A and `e` the corresponding axis carried by B. The relative rotation factors as `R = S T`, where the twist `T` rotates about `n` and the swing `S` carries `n` to `e`. The twist rate is the dot product of relative spin with `g = (n + e) / (1 + n · e)`. The swing rate comes from applying the inverse left Jacobian of the swing rotation vector to relative spin minus `e` times twist rate. The solver uses the same derivatives for readback and reaction torques.
+
+At opposing axes the twist is undefined. When `1 + n · e ≤ 1e−10`, PhysJS holds the last accepted twist, reports zero twist speed and suspends the selected motor, stop and lock rows. The remaining swing controls use that held twist to remove spin before measuring swing. Tracking resumes on the nearest branch once the axes leave this region. The swing vector itself has a half-turn ambiguity at the pole. Avoid relying on a unique path through it.
 
 ## Motor settings and live changes
 
-Each entry in `axisControls` contains a `motor`, a pair of `limits`, or both. Lower and upper stops are signed metres or radians, in ascending order. Angular stops and targets must lie strictly inside (−π, π). The solver restricts approach speed to the remaining travel per step. An already violated stop recovers using `solver.jointBaumgarte`.
+Each entry in `axisControls` contains a `motor`, a pair of `limits`, or both. Lower and upper stops are signed metres or radians, in ascending order. Angular stops and targets must lie strictly inside (−π, π) except on the selected continuous axis, which accepts any finite value. The solver restricts approach speed to the remaining travel per step. An already violated stop recovers using `solver.jointBaumgarte`.
 
 - Set `speed` in m/s or rad/s to request a bounded velocity. Add positive `damping` for a gradual response. A zero speed with no damping applies a brake.
 - For a servo set `target` and positive `stiffness`. Optional `damping` and `speed` default to zero. With a nonzero speed the implicit step predicts the target at `target + dt × speed`. The stored target stays unchanged between steps.
@@ -81,3 +116,15 @@ Starting from rest, each position drive used `configureMotor(0.5, 0.1, 64, 16)` 
 | Spherical Z servo, 3D | <2.40 × 10⁻⁶ rad | <9.48 × 10⁻⁶ rad/s |
 
 These comparisons cover isolated axis motion and one-step mask projections. The [additional tests](../../functions/tests/generic-joints.test.ts) check moving-frame derivatives, offset anchor momentum, loading against a wall, simultaneous angular drives, all planar and spatial masks, and checkpoint replay.
+
+### Multi-turn measurements
+
+The [turn captures](../../functions/tests/fixtures/rapier-turns.json) come from independent Rapier 0.21.0 runs using the same mass, shape, timestep and one solver iteration. For 2D use a revolute joint. For 3D use `JointData.generic` with direction [0.6, 0.8, 0] and mask 55. The spatial trials used the raw impulse joint set's `jointConfigureMotorModel`, `jointSetMotorMaxForce`, `jointConfigureMotorVelocity`, `jointConfigureMotorPosition` and `jointSetLimits` on `JointAxis.AngX`. All trials used the force model with a 4.5 N m cap. Sum the signed incremental rotations from each frame to measure native winding. For a spatial rotor, first compute twice the two-argument arctangent of the quaternion vector projected on the shaft and the quaternion scalar.
+
+- Drive at 7.25 rad/s with damping 20. Before step 211, command −8.5 rad/s. Across ten samples ending at step 540, the maximum differences were below 0.01468 rad in 2D, 0.00413 rad in 3D and 7.6 × 10⁻⁶ rad/s in either dimension.
+- In a separate trial drive at 7.25 rad/s with limits [−2π, 2π + 0.25]. Both Rapier builds accepted the limits and passed the requested upper stop. A third trial used a position target of 4π + 0.5 rad, stiffness 10 and damping 4 with no limits. Both native rotors continued past the target. PhysJS tracks absolute turns with `continuousAxis`, so the [regressions](../../functions/tests/generic-turns.test.ts) check those results against the specified angles. The table shows accumulated radians after 540 steps.
+
+| Trial | Rapier 2D | PhysJS 2D | Rapier 3D | PhysJS 3D |
+| --- | ---: | ---: | ---: | ---: |
+| Upper stop at 6.5331853 | 31.155729 | 6.533185 | 31.475501 | 6.533185 |
+| Target of 13.0663706 | 60.288788 | 13.066537 | 60.199828 | 13.066320 |

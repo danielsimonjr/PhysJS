@@ -28,6 +28,7 @@ A document is a single JSON object or YAML mapping. The root accepts only the fo
 | `joints` | Optional array of joint descriptors with an `id` and instance IDs in `bodyA` and `bodyB` |
 | `soils` | Optional [named soil beds](#named-soil-beds) with terrain options and loads attached to instances |
 | `softBodies` | Optional [named deformable bodies](#named-deformable-bodies) with meshes, material and particle attachments |
+| `softSkins` | Optional [named collision and display meshes](#named-deformable-skins) bound to soft bodies |
 | `controllers` | Optional [wheeled and tracked controllers](VEHICLE_SCENARIOS.md) with a chassis instance ID |
 
 IDs are case-sensitive strings with at least one non-whitespace character, unique within each array. Array order fixes insertion order. An instance may override `position`, `rotation`, `linearVelocity` and `angularVelocity`. These fields replace the corresponding values on the template. Each instance gets independent body and collider storage.
@@ -151,3 +152,9 @@ advance(resumed.world, [...resumed.softBodies.values()], 1 / 120);
 ```
 
 A coupled step advances the whole world once. Submit the complete set in insertion order. The portable document represents the initial scene. For a trusted binary checkpoint, `snapshotScenario` retains the active particle, collider and joint handles, pending targets, live material and per-edge overrides, impulses, plastic rest lengths, removed springs and topology version. Restore recreates the original mesh, reapplies the removed edges to derive the exposed surface and remaining cells, and verifies the restored bindings. Removing a named particle or its collider invalidates that binding. A world-only snapshot omits the separate deformable history.
+
+## Named deformable skins
+
+Each entry in `softSkins` has a unique `id`, a soft `body` ID and a `binding`. Supply [skin options](SOFT_SKINS.md#bind-once-and-refresh-after-motion) for cell, direct or nearest binding. A binding such as `{ mode: refine, subdivisions: 3 }` refines each edge of the initial boundary into three intervals. Multiple meshes can share one body. Serializing a cell binding with a Float32 vertex buffer adds `precision: float32` to retain the vertex rounding allowance when reopening a JSON or YAML array.
+
+Use `scene.softSkins.get(id)` for rendering, queries, loads, or [rigid collision](SOFT_SKINS.md#collision-with-rigid-bodies). Choose at most one collision surface per owner in the step options. The initial document retains every binding. Restore reconstructs skins before applying lattice cuts. Retrieve fresh skin objects from the restored scene. Run `node examples/skin-impact.mjs` after building for a complete [YAML case](../../examples/skin-impact.yaml).

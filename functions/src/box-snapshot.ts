@@ -9,6 +9,7 @@ import type {
   ColliderHandle,
   World,
 } from '@danielsimonjr/physjs-core';
+import type { BoxSubscriptions } from './box-events';
 import { jointImage, type BoxJointState } from './box-joint-image';
 import { BoxJoints } from './box-joints';
 import { addChain, getChainSegments } from './world/chains';
@@ -246,6 +247,8 @@ function bodyState(r: Image, sets: ReturnType<typeof solverSets>, index: number,
   const sleep = r.atOffset(base + l.sleep);
   const sleepThreshold = sleep.number(),
     sleepTimer = sleep.number();
+  const safetyFactor = r.planar ? sleep.number() : undefined;
+  if (safetyFactor !== undefined && safetyFactor < 0) throw new RangeError('invalid safety factor');
   if (sleepThreshold < 0 || sleepTimer < 0)
     throw new RangeError('invalid sleep timer or threshold');
   const massData = r.atOffset(base + l.mass);
@@ -290,6 +293,7 @@ function bodyState(r: Image, sets: ReturnType<typeof solverSets>, index: number,
     canSleep: !!(flags & (r.planar ? 0x800 : 0x2000)),
     sleepThreshold,
     sleepTimer,
+    safetyFactor,
     asleep: setIndex >= 3,
     bullet: !!(flags & (r.planar ? 0x10 : 0x80)),
     recycle: !!(flags & (r.planar ? 0x1000 : 0x4000)),
@@ -330,6 +334,7 @@ function readShapes(
   const explosionScales = new Map<bigint, number>();
   const shapes = new Map<number, SnapshotShape>();
   const sensors = new Map<number, number>();
+  const subscriptions = new Map<bigint, BoxSubscriptions>();
   const segments = new Map<number, ChainSegment>();
   const count = r.count(l.shapeSize, pool.size);
   for (let i = 0; i < count; i++) {
@@ -342,9 +347,12 @@ function readShapes(
       continue;
     }
     const generation = r.u16(base + l.generation);
-    const report = r.atOffset(base + l.generation + 4);
+    const report = r.atOffset(base + l.generation + 2);
+    const sensorEvents = report.flag(),
+      contactEvents = report.flag();
     if (report.flag()) throw new RangeError('custom shape filtering');
-    const hits = report.flag();
+    const hits = report.flag(),
+      preSolve = report.flag();
     const density = r.atOffset(base + l.density).number();
     if (density < 0) throw new RangeError('negative density');
     const collisionGroups = boxGroups(r.atOffset(base + l.filter));
@@ -366,6 +374,7 @@ function readShapes(
     if (op === undefined || kind !== r.i32(base + l.shapeType))
       throw new RangeError('invalid shape geometry kind');
     const id = storedId(worldIndex, i, generation);
+    subscriptions.set(id, { sensor: sensorEvents, contact: contactEvents, preSolve });
     if (!r.planar) {
       const multiplier = r.atOffset(base + l.density + 4).number();
       if (multiplier !== 1) explosionScales.set(id, multiplier);
@@ -409,7 +418,7 @@ function readShapes(
       })),
     });
   }
-  return { shapes, sensors, segments, explosionScales };
+  return { shapes, sensors, segments, explosionScales, subscriptions };
 }
 
 // Check even the arrays that PhysJS regenerates. A corrupt count must never move the
@@ -748,7 +757,7 @@ function restore(r: Image, worldIndex: number, registry: Registry) {
     setPool = r.pool();
   const sets = solverSets(r, setPool, bodyPool);
   const rows = r.array(r.layout.bodySize, bodyPool.size);
-  const { shapes, sensors, segments, explosionScales } = readShapes(
+  const { shapes, sensors, segments, explosionScales, subscriptions } = readShapes(
     r,
     shapePool,
     worldIndex,
@@ -771,6 +780,7 @@ function restore(r: Image, worldIndex: number, registry: Registry) {
     },
   });
   const bodies = new Map<bigint, BodyHandle>();
+  const safetyFactors = new Map<bigint, number>();
   const bodySlots = new Map<number, BodyHandle>();
   const sleepStates: { slot: number; timer: number; asleep: boolean }[] = [];
   const shapeParts = new Map<bigint, ColliderHandle[]>();
@@ -787,7 +797,9 @@ function restore(r: Image, worldIndex: number, registry: Registry) {
         timer: body.sleepTimer,
         asleep: body.asleep,
       });
-    bodies.set(storedId(worldIndex, i, r.u16(idAt + 12)), handle);
+    const id = storedId(worldIndex, i, r.u16(idAt + 12));
+    bodies.set(id, handle);
+    if (body.safetyFactor !== undefined) safetyFactors.set(id, body.safetyFactor);
     attachBody(world, handle, i, body, shapes, shapeParts);
   }
   if (shapes.size) throw new RangeError('orphaned shape');
@@ -808,6 +820,8 @@ function restore(r: Image, worldIndex: number, registry: Registry) {
     shapeParts,
     shapes: new Map([...shapeParts].map(([key, value]) => [key, value[0]!] as const)),
     explosionScales,
+    subscriptions,
+    safetyFactors,
     continuous: config.continuous,
     hitSpeedThreshold: config.hitSpeedThreshold,
     config,
@@ -844,7 +858,7 @@ export function decodeBoxSnapshot(source: Source) {
 /** Decode and replay a complete, trusted recording without a caller-supplied world. */
 export function replayBoxRecording(
   source: Source,
-  options: Pick<BoxReplayOptions, 'capacity' | 'advance'> = {}
+  options: Pick<BoxReplayOptions, 'capacity' | 'advance' | 'preSolve'> = {}
 ) {
   const initial = decodeBoxSnapshot(source);
   const { world, bodies, chains, jointState, shapeParts, continuous, hitSpeedThreshold } = initial;
@@ -852,6 +866,8 @@ export function replayBoxRecording(
     ...options,
     config: initial.config,
     explosionScales: initial.explosionScales,
+    subscriptions: initial.subscriptions,
+    safetyFactors: initial.safetyFactors,
     bodies,
     chains,
     jointState,

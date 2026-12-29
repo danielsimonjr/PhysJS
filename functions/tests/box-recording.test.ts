@@ -8,6 +8,8 @@ import {
   createWasmStepper,
   createWorld,
   getLinearVelocity,
+  getAxisLocks,
+  drainEvents,
   getPosition,
   inspectBoxRecording,
   isBodyContactRecyclingEnabled,
@@ -92,8 +94,8 @@ for (const dims of [2, 3] as const) {
     );
     const begin = parsed.snapshotBytes + (dims === 2 ? 32 : 48);
     const bad = view.slice();
-    bad[begin + 16] = 0x05;
-    expect(() => replayBoxCommands(bad, initial)).toThrow('opcode 0x5');
+    bad[begin + 16] = 0x07;
+    expect(() => replayBoxCommands(bad, initial)).toThrow('opcode 0x7');
     const badSize = view.slice();
     badSize[begin + 3] = 255;
     expect(() => inspectBoxRecording(badSize)).toThrow('truncated');
@@ -112,4 +114,20 @@ it('rejects a non-representable 64-bit membership instead of changing interactio
   while (view.getUint8(pos) !== 0x40) pos += 4 + (view.getUint32(pos, true) >>> 8);
   view.setBigUint64(pos + 4 + 64, 1n << 45n, true);
   expect(() => replayBoxCommands(data, createWorld({ dims: 3 }))).toThrow('filter');
+});
+
+it('reads recorded angular masks and subscribes to impacts at the recorded speed threshold', () => {
+  for (const dims of [2, 3] as const) {
+    const initial = createWorld({ dims, gravity: [0, 0, 0].slice(0, dims) });
+    const { world, bodies } = replayBoxCommands(load(dims, 'impact'), initial);
+    const [a, b] = bodies.values();
+    expect(getAxisLocks(world, a!).rotation).toEqual(dims === 2 ? false : [true, false, false]);
+    expect(getAxisLocks(world, b!).rotation).toEqual(dims === 2 ? true : [false, false, true]);
+    expect(Array.from(world.colliders.byHandle.values(), (c) => c.hitSpeedThreshold)).toEqual([
+      2.5, 2.5,
+    ]);
+    const hits = drainEvents(world).filter((e) => e.type === 'hit');
+    expect(hits).toHaveLength(1);
+    expect(hits[0]!.approachSpeed).toBeCloseTo(4, 10);
+  }
 });

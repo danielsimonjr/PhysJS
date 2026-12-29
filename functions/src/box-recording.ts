@@ -13,7 +13,7 @@ import {
   setPosition,
   setRotation,
 } from './world/bodies';
-import { addCollider, removeCollider } from './world/colliders';
+import { addCollider, removeCollider, setColliderEventThresholds } from './world/colliders';
 import { requireSlot } from './world/handles';
 import {
   setAxisLocks,
@@ -157,7 +157,6 @@ function newBody(world: World, r: Payload, bodies: Map<bigint, BodyHandle>) {
   r.skip(8); // Native user data.
   const translation = Array.from({ length: world.dims }, () => r.flag());
   const angular = Array.from({ length: world.dims === 2 ? 1 : 3 }, () => r.flag());
-  if (angular.some((x) => x !== angular[0])) throw new RangeError('partial angular locks');
   r.flag(); // Per-body sleep policy.
   const awake = r.flag(),
     bullet = r.flag(),
@@ -177,8 +176,8 @@ function newBody(world: World, r: Payload, bodies: Map<bigint, BodyHandle>) {
     angularDamping,
     gravityScale,
   });
-  if (translation.some(Boolean) || angular[0])
-    setAxisLocks(world, handle, { translation, rotation: angular[0]! });
+  if (translation.some(Boolean) || angular.some(Boolean))
+    setAxisLocks(world, handle, { translation, rotation: angular });
   if (!awake) sleepBody(world, handle);
   if (!recycle) setBodyContactRecycling(world, handle, false);
   bodies.set(id, handle);
@@ -188,7 +187,8 @@ function newRoundShape(
   world: World,
   body: BodyHandle,
   r: Payload,
-  shapes: Map<bigint, ColliderHandle>
+  shapes: Map<bigint, ColliderHandle>,
+  hitSpeedThreshold: number
 ) {
   r.skip(8);
   if (world.dims === 3 && r.int() !== 0) throw new RangeError('per-face materials');
@@ -209,7 +209,9 @@ function newRoundShape(
   )
     throw new RangeError('unsupported shape filter');
   const sensor = r.flag();
-  r.skip(5); // Native event and contact initialization flags.
+  r.skip(2); // Native sensor and overlap subscriptions.
+  const hits = r.flag();
+  r.skip(2); // Pre-solve and contact initialization flags.
   if (!r.flag()) throw new RangeError('deferred mass update');
   const offset = r.vec(),
     radius = r.number(),
@@ -223,6 +225,7 @@ function newRoundShape(
     restitution,
     rollingFriction,
     sensor,
+    ...(hits && { hitSpeedThreshold }),
     offset,
     collisionGroups: {
       membership: Number(membership & 0xffffffffn),
@@ -250,6 +253,11 @@ function frame(world: World, dt: number, count: number, advance: typeof step) {
 function bodyCommand(world: World, body: BodyHandle, op: number, r: Payload) {
   const planar = world.dims === 2;
   const slot = requireSlot(world.bodies, body);
+  if (op === (planar ? 0x38 : 0x36))
+    return setAxisLocks(world, body, {
+      translation: Array.from({ length: world.dims }, () => r.flag()),
+      rotation: Array.from({ length: planar ? 1 : 3 }, () => r.flag()),
+    });
   if (op === (planar ? 0x3a : 0x38)) return setBodyContactRecycling(world, body, r.flag());
   if (op === 0x20) {
     setPosition(world, body, r.vec());
@@ -296,6 +304,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
   for (const handle of bodies.values()) requireSlot(world.bodies, handle);
   if (new Set(bodies.values()).size !== bodies.size) throw new RangeError('duplicate body binding');
   const hashes: bigint[] = [];
+  let hitSpeedThreshold = 1;
   let closed = false;
   let worldId: number | undefined;
   for (const { opcode: op, offset, payload } of records(file)) {
@@ -305,12 +314,23 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
       if (op === 0xf2) {
         r.vec();
         r.vec();
-      } else if (op < 0x10 || op === 0x80 || op === 0xf1 || op === 0x10) {
+      } else if (op <= 0x10 || op === 0x80 || op === 0xf1) {
         const id = r.int();
         worldId ??= id;
         if (worldId !== id) throw new RangeError('multiple native worlds');
         if (op === 0x01) closed = true;
-        else if (op === 0x06) setGravity(world, r.vec());
+        else if (op === 0x05) {
+          hitSpeedThreshold = r.number();
+          if (hitSpeedThreshold < 0) throw new RangeError('invalid hit threshold');
+          for (const [handle, collider] of world.colliders.byHandle) {
+            if (collider.hitSpeedThreshold === undefined) continue;
+            const { contactForceThreshold } = collider;
+            setColliderEventThresholds(world, handle, {
+              hitSpeedThreshold,
+              ...(contactForceThreshold !== undefined && { contactForceThreshold }),
+            });
+          }
+        } else if (op === 0x06) setGravity(world, r.vec());
         else if (op === 0x09) setContactRecycleDistance(world, r.number());
         else if (op === 0x10) newBody(world, r, bodies);
         else if (op === 0x80) {
@@ -332,7 +352,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
           removeBody(world, body);
           bodies.delete(id);
           for (const [key, h] of shapes) if (!world.colliders.byHandle.has(h)) shapes.delete(key);
-        } else if (op === 0x40) newRoundShape(world, body, r, shapes);
+        } else if (op === 0x40) newRoundShape(world, body, r, shapes, hitSpeedThreshold);
         else bodyCommand(world, body, op, r);
       }
       if (r.at !== payload.byteLength) throw new RangeError('unexpected payload length');

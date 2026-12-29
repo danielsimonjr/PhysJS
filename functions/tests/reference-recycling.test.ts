@@ -10,6 +10,8 @@ import {
   drainEvents,
   getPosition,
   setPosition,
+  setLinearVelocity,
+  getLinearVelocity,
   setRotation,
   setSensor,
   removeBody,
@@ -253,5 +255,29 @@ it('rechecks a narrow face patch when moving sideways around a corner', () => {
       },
     });
     expect(drainEvents(w)).toHaveLength(0);
+  }
+});
+
+it('retests a compressed patch if an adjacent face can take over the contact normal', () => {
+  for (const dims of [2, 3] as const) {
+    const vec = (x: number, y: number, z = 0) => [x, y, z].slice(0, dims);
+    const w = createWorld({ dims, gravity: vec(0, 0), solver: { contactRecycleDistance: 0.0035 } });
+    const a = addBody(w, { type: 'static' }),
+      b = addBody(w, { type: 'dynamic', position: vec(1.9999, 1.99999) });
+    for (const body of [a, b])
+      addCollider(w, body, {
+        shape: { type: dims === 2 ? 'rectangle' : 'box', halfExtents: vec(1, 1, 1) },
+        density: 1,
+        friction: 0,
+      });
+    step(w, 1 / 120);
+    setPosition(w, b, vec(1.9999, 1.99799));
+    setLinearVelocity(w, b, vec(0, -2));
+    step(w, 1 / 120, {
+      profile(p) {
+        expect(p.recycledManifolds).toBe(0);
+      },
+    });
+    expect(getLinearVelocity(w, b)[1]).toBeCloseTo(-2, 10);
   }
 });

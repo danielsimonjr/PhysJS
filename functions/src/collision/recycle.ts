@@ -93,6 +93,8 @@ export function transport(
       pb = b.move(sub(point.position, half));
     const separation = sub(pa, pb);
     const depth = dot(separation, normal);
+    // A different face may become the least-penetrating axis on compression.
+    if (depth > 0 && depth > point.depth + COLLISION_DEFAULTS.tolerance) return;
     if (depth < -old.margin || length(sub(separation, scale(normal, point.depth))) > limit) return;
     // A small sideways motion may invalidate an arbitrarily narrow face patch.
     // Retest it, and any grazing witness whose sign is sensitive to roundoff.

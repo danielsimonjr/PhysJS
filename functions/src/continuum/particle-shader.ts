@@ -15,7 +15,7 @@ function neighbors(body: string) {
           let other = source[j];
           if (any(cell(other.x.xyz) != targetCell)) { continue; }
           let delta = p.x.xyz - other.x.xyz;
-          let r = length(delta);
+          let r = safeLength(delta);
           if (r < params.grid.x) {
             ${body}
           }
@@ -43,6 +43,16 @@ struct Particle { x: vec4f, v: vec4f, w: vec4f }
 @group(0) @binding(4) var<storage,read_write> heads: array<atomic<u32>>;
 @group(0) @binding(5) var<storage,read_write> links: array<u32>;
 
+// Keep the squared components in range even for very large or very small
+// separations. The ordinary path uses a single built-in vector length.
+fn safeLength(v: vec3f) -> f32 {
+  let a = abs(v);
+  let scale = max(a.x, max(a.y,a.z));
+  if (scale > 1e18 || (scale > 0.0 && scale < 1e-18)) {
+    return scale * length(v / scale);
+  }
+  return length(v);
+}
 fn cell(x: vec3f) -> vec3i { return vec3i(floor(x / params.grid.x)); }
 fn bucket(c: vec3i) -> u32 {
   let k = bitcast<vec3u>(c) * vec3u(73856093u, 19349663u, 83492791u);
@@ -97,8 +107,10 @@ fn advanceFluid(@builtin(global_invocation_id) index: vec3u) {
     let b = samples[j];
     let q = 1.0 - r / params.grid.x;
     if (r > 0.0) {
-      let term = a.y / a.x / a.x + b.y / b.x / b.x;
-      acceleration += term * params.grid.z * q*q * (delta / r);
+      // Divide the Spiky factor and pressure by density separately. Forming
+      // p / rho² can overflow before the small kernel factor is applied.
+      let term = (a.y / a.x) * (params.grid.z / a.x) + (b.y / b.x) * (params.grid.z / b.x);
+      acceleration += term * q*q * (delta / r);
     }
     acceleration += (params.grid.w * q / a.x / b.x) * (other.v.xyz - p.v.xyz);
   `)}
@@ -123,10 +135,10 @@ fn reaction(p: Particle, other: Particle, normal: vec3f, depth: f32, pair: bool)
   let speed = dot(normal,relative);
   let pressure = max(0.0, params.material.z * depth - params.material.w * speed);
   let slip = relative - speed * normal;
-  let tangent = length(slip);
+  let tangent = safeLength(slip);
   var drag = 0.0;
   if (tangent > 0.0) {
-    let inverse = count * (1.0 / params.material.y + arm*arm / params.extra.w);
+    let inverse = count * (1.0 / params.material.y + arm * (arm / params.extra.w));
     drag = min(params.extra.z * pressure / tangent, 1.0 / (params.gravityDt.w * inverse));
   }
   let f = pressure * normal - drag * slip;
@@ -155,8 +167,13 @@ fn advanceGranular(@builtin(global_invocation_id) index: vec3u) {
       axis[d] = 1.0;
       let lo = params.lower[d] + params.material.x - p.x[d];
       let hi = p.x[d] + params.material.x - params.upper[d];
-      if (lo > 0.0 || hi > 0.0) {
-        let load = reaction(p,p,select(-axis,axis,lo>0.0),max(lo,hi),false);
+      if (lo > 0.0) {
+        let load = reaction(p,p,axis,lo,false);
+        f += load.force;
+        torque += load.moment;
+      }
+      if (hi > 0.0) {
+        let load = reaction(p,p,-axis,hi,false);
         f += load.force;
         torque += load.moment;
       }

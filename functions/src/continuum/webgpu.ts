@@ -91,31 +91,35 @@ function parameters(state: State, dt: number) {
   const { radius: r, particleMass: m, bounds } = state;
   const fluid = state.type === 'fluid';
   const factor = fluid ? (45 * m) / (Math.PI * r ** 4) : 0;
-  const constants = new Float32Array(
-    [
-      ...state.gravity,
-      dt,
-      r,
-      m,
-      state.stiffness,
-      fluid ? state.viscosity : state.damping,
-      fluid ? state.restDensity : 0,
-      fluid ? (state.bounds?.restitution ?? 0) : 0,
-      fluid ? 0 : state.friction,
-      fluid ? 0 : state.inertia,
-      ...(bounds?.min ?? [0, 0, 0]),
-      bounds ? 1 : 0,
-      ...(bounds?.max ?? [0, 0, 0]),
-      0,
-      fluid ? r : 2 * r,
-      fluid ? (315 * m) / (64 * Math.PI * r ** 3) : 0,
-      factor,
-      fluid ? (factor * state.viscosity) / r : 0,
-    ].map(float)
-  );
-  if (bounds)
+  return [
+    ...state.gravity,
+    dt,
+    r,
+    m,
+    state.stiffness,
+    fluid ? state.viscosity : state.damping,
+    fluid ? state.restDensity : 0,
+    fluid ? (state.bounds?.restitution ?? 0) : 0,
+    fluid ? 0 : state.friction,
+    fluid ? 0 : state.inertia,
+    ...(bounds?.min ?? [0, 0, 0]),
+    bounds ? 1 : 0,
+    ...(bounds?.max ?? [0, 0, 0]),
+    0,
+    fluid ? r : 2 * r,
+    fluid ? (315 * m) / (64 * Math.PI * r ** 3) : 0,
+    factor,
+    fluid ? (factor * state.viscosity) / r : 0,
+  ];
+}
+
+function encodeParameters(values: number[], granular: boolean) {
+  if (values.length !== 24) throw new RangeError('Expected xyz gravity and bounds');
+  const constants = new Float32Array(values.map(float));
+  if (constants[15])
     for (let d = 0; d < 3; d++) {
-      if (!(constants[12 + d]! < constants[16 + d]!))
+      const width = Math.fround(constants[16 + d]! - constants[12 + d]!);
+      if (!(width > 0) || (granular && width < constants[20]!))
         throw new RangeError('bounds collapse at GPU precision');
     }
   return constants;
@@ -195,7 +199,8 @@ export async function createWebGPUParticleStepper(device: ParticleDevice) {
     if (state.type !== 'fluid' && state.type !== 'granular')
       throw new TypeError('expected fluid or granular particles');
     scalar('dt', dt);
-    const time = state.time;
+    const time = state.time,
+      kind = state.type;
     scalar('time', time + dt);
     if (!Number.isSafeInteger(substeps) || substeps < 1)
       throw new RangeError('expected a positive integer substep count');
@@ -214,9 +219,16 @@ export async function createWebGPUParticleStepper(device: ParticleDevice) {
     const passes = substeps + (state.type === 'fluid' ? 1 : 0);
     if (passes >= 2 ** 30) throw new RangeError('too many WebGPU grid builds for status counter');
     const h = scalar('substep dt', dt / substeps);
-    const constants = parameters(state, h);
-    const data = pack(state, constants[20]!);
+    // Keep the unrounded values for the stale-input check. Distinct caller
+    // values can produce identical binary32 constants.
+    const inputs = parameters(state, h);
+    const constants = encodeParameters(inputs, kind === 'granular');
+    if (constants.byteLength > device.limits.maxBufferSize)
+      throw new RangeError('particle uniform exceeds device limits');
     const fields = arrays(state);
+    if (fields.some((v, i) => v.length !== (i < 2 || kind === 'granular' ? 3 * count : count)))
+      throw new RangeError('Invalid particle buffer lengths');
+    const data = pack(state, constants[20]!);
     const initial = fields.map((v) => v.slice());
     const buffers: BufferHandle[] = [];
     function allocate(size: number, usage: number) {
@@ -276,9 +288,12 @@ export async function createWebGPUParticleStepper(device: ParticleDevice) {
       if (flags & 2) throw new RangeError('particle result outside WebGPU numeric range');
       const out = new Float32Array(bytes, 0, total / 4 - 1);
       if (!out.every(Number.isFinite)) throw new RangeError('non-finite WebGPU particle result');
+      const current = parameters(state, h);
       if (
         time !== state.time ||
-        !parameters(state, h).every((x, i) => Object.is(x, constants[i])) ||
+        kind !== state.type ||
+        current.length !== inputs.length ||
+        !current.every((x, i) => Object.is(x, inputs[i])) ||
         fields.some((v, i) => v.length !== initial[i]!.length) ||
         arrays(state).some(
           (v, k) => v !== fields[k] || !v.every((x, j) => Object.is(x, initial[k]![j]))

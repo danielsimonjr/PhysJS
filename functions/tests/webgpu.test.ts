@@ -217,3 +217,39 @@ it('rejects unrepresentable input scales and limits before allocating buffers', 
   expect(mock.calls).toHaveLength(0);
   mock.check();
 });
+
+it('rejects edits that round to exactly the same shader constants', async () => {
+  const mock = recorder();
+  const s = createGranular(options);
+  const advance = await createWebGPUParticleStepper(mock.device);
+  const pending = advance(s, 0.01);
+  const stiffness = s.stiffness + 1e-8;
+  expect(Math.fround(stiffness)).toBe(Math.fround(s.stiffness));
+  Object.assign(s, { stiffness });
+  await expect(pending).rejects.toThrow('changed');
+  expect(s.time).toBe(0);
+  expect(s.stiffness).toBe(stiffness);
+  expect([...s.velocity]).toEqual([0, 0, 0]);
+  mock.check();
+});
+
+it('checks the uniform size, buffer lengths and grain diameter after rounding before dispatch', async () => {
+  const mock = recorder();
+  const advance = await createWebGPUParticleStepper(mock.device);
+  const narrow = createGranular({
+    ...options,
+    positions: [[100000.104, 0, 0]],
+    radius: 0.1,
+    // True width is 0.2001 m. Float32 endpoints leave only 0.1953125 m.
+    bounds: { min: [100000.004, -1, -1], max: [100000.2041, 1, 1] },
+  });
+  await expect(advance(narrow, 0.01)).rejects.toThrow('bounds');
+  const fluid = createFluid({ ...options, restDensity: 1000 });
+  Object.assign(fluid, { density: new Float64Array(0) });
+  await expect(advance(fluid, 0.01)).rejects.toThrow('lengths');
+  const grain = createGranular(options);
+  Object.assign(mock.device.limits, { maxBufferSize: 80 });
+  await expect(advance(grain, 0.01)).rejects.toThrow('limits');
+  expect(mock.calls).toHaveLength(0);
+  mock.check();
+});

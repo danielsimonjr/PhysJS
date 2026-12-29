@@ -8,7 +8,7 @@ import {
   stepGranular,
 } from '@danielsimonjr/physjs';
 
-function compare(actual, expected) {
+function compare(actual, expected, minimumScale = 1) {
   const errors = {};
   for (const key of Object.keys(expected)) {
     if (!(expected[key] instanceof Float64Array)) continue;
@@ -18,7 +18,7 @@ function compare(actual, expected) {
       absolute = Math.max(absolute, Math.abs(actual[key][i] - expected[key][i]));
       peak = Math.max(peak, Math.abs(expected[key][i]));
     }
-    if (!(absolute <= 0.00005 * Math.max(1, peak)))
+    if (!(absolute <= 0.00005 * Math.max(minimumScale, peak)))
       throw Error(key + ' error ' + absolute + ' at peak ' + peak);
     errors[key] = absolute;
   }
@@ -81,6 +81,50 @@ export async function verifyWebGPUParticles(device) {
       });
     }
   }
+  // Length squared can overflow or flush to zero for representable particle
+  // separations. Use relative tolerances here, including on tiny spin rates.
+  for (const [radius, particleMass, stiffness, dt] of [
+    [1e20, 1e-8, 1e-23, 0.001],
+    [1e-20, 1e10, 1e30, 1e-11],
+  ]) {
+    const scaled = createGranular({
+      positions: [
+        [0, 0, 0],
+        [radius, 0, 0],
+      ],
+      velocities: [
+        [0, radius > 1 ? 1 : 0, 0],
+        [0, 0, 0],
+      ],
+      radius,
+      particleMass,
+      stiffness,
+      friction: 0.25,
+      gravity: [0, 0, 0],
+    });
+    const cpu = structuredClone(scaled);
+    stepGranular(cpu, dt);
+    await advance(scaled, dt);
+    compare(scaled, cpu, 0);
+  }
+  // Dividing pressure by density twice before applying the kernel factor
+  // overflows in binary32 even though the resulting acceleration is modest.
+  const dilute = createFluid({
+    positions: [
+      [0, 0, 0],
+      [1.9e19, 0, 0],
+    ],
+    radius: 2e19,
+    particleMass: 2e38,
+    restDensity: 1e-20,
+    stiffness: 1e20,
+    gravity: [0, 0, 0],
+  });
+  const cpu = structuredClone(dilute);
+  stepFluid(cpu, 0.1);
+  await advance(dilute, 0.1);
+  compare(dilute, cpu, 0);
+
   // A device-side error must leave the state and clock intact.
   const bad = createGranular({
     positions: [

@@ -21,11 +21,11 @@ Each call uploads the current xyz positions, velocities and any grain spins. One
 
 The SPH path computes Poly6 density, clamped pressure, Spiky pressure gradients, dynamic viscosity and wall restitution. A final sampling pass updates pressure and density after the last move. DEM uses sphere normal springs and damping, shared-point tangential friction, angular momentum and six optional boundary planes. Both use semi-implicit Euler. Position and velocity buffers alternate between substeps in a single queue submission. The result returns through one mapped buffer. Scratch buffers are destroyed after the call. The device remains with the caller.
 
-Do not modify the state until the promise settles. Concurrent submissions for one state are rejected. The stepper validates the device limits, dispatch count, status word, numerical range and source buffers before updating state in place. Device loss, a failed map or a detected intervening edit prevents the step from committing. Use only validated `createFluid`, `createGranular` or `loadContinuum` states.
+Do not modify the state until the promise settles. The stepper compares input parameters at their original precision, including edits smaller than one binary32 rounding unit. Concurrent submissions for one state are rejected. The stepper validates the device limits, dispatch count, status word, numerical range and source buffers before updating state in place. Device loss, a failed map or a detected intervening edit prevents the step from committing. Use only validated `createFluid`, `createGranular` or `loadContinuum` states.
 
 ## Precision and scope
 
-GPU storage and arithmetic use 32-bit floats. Returning to a Float64Array does not recover precision lost on upload. Each nonzero uploaded value must fit a normal finite binary32 number. Keep coordinates within 2²⁰ cell widths of the origin. Grain centres that collapse to the same point are rejected. Avoid extreme stiffness, scale ratios and time increments. WebGPU floating-point overflow is implementation dependent and can escape detection. Thread order can change the order of a sum. Expect small numerical differences between runs, especially over long trajectories. Use CPU stepping for reproducible binary64 work.
+GPU storage and arithmetic use 32-bit floats. Returning to a Float64Array does not recover precision lost on upload. Each nonzero uploaded value must fit a normal finite binary32 number. Keep coordinates within 2²⁰ cell widths of the origin. Grain centres that collapse to the same point are rejected. Each rounded wall interval must still accommodate the rounded grain diameter. Avoid extreme stiffness, scale ratios and time increments. WebGPU floating-point overflow is implementation dependent and can escape detection. Thread order can change the order of a sum. Expect small numerical differences between runs, especially over long trajectories. Use CPU stepping for reproducible binary64 work.
 
 The kernels run equal-mass, uniform-radius particles and axis-aligned walls on a single device. Rigid-fluid coupling via `coupleFluid` remains a host operation after readback. Multiple devices, distributed domains, viscous boundary layers and GPU rigid contacts are outside this implementation. Queueing, packing and readback can dominate small workloads.
 
@@ -44,5 +44,7 @@ The example compares one, four and seven consecutive substeps of 0.5 ms each. Th
 | --- | ---: | ---: | ---: | ---: | ---: |
 | SPH | 6.19e−8 | 1.67e−7 | 4.43e−4 | 0.00316 | — |
 | DEM | 6.29e−8 | 1.06e−6 | — | — | 1.11e−5 |
+
+The example also checks two grain pairs with separations of 10²⁰ m and 10⁻²⁰ m and a low-density SPH pair whose intermediate pressure divided by squared density would overflow binary32. These numerical stress cases use a relative bound of 5e−5 times the peak CPU magnitude of each field, including the small angular velocities.
 
 These measurements verify shader execution on a software adapter. Physical GPU performance and long-run convergence require separate measurements. The automated [host protocol tests](../../functions/tests/webgpu.test.ts) also cover submission order, error scopes, stale input, invalid ranges and resource cleanup without requiring a WebGPU adapter in CI.

@@ -1,0 +1,88 @@
+version: 1
+world: { dims: 3, gravity: [0, -10, 0] }
+assets:
+  - id: pavement
+    body: { type: static }
+    colliders:
+      - shape: { type: box, halfExtents: [2, 0.5, 15] }
+        density: 1
+  - id: car
+    body: { type: dynamic, mass: 1200, inertia: [800, 1500, 600] }
+    colliders:
+      - shape: { type: box, halfExtents: [0.75, 0.25, 1.6] }
+        density: 1
+        contributesMass: false
+  - id: tractor
+    body: { type: dynamic, mass: 2000, inertia: [2000, 2500, 1200] }
+    colliders:
+      - shape: { type: box, halfExtents: [0.8, 0.25, 1.6] }
+        density: 1
+        contributesMass: false
+instances:
+  - { id: lane, asset: pavement, position: [-2, -0.5, 0] }
+  - { id: road-car, asset: car, position: [-2, 0.62, 0] }
+  - { id: field-tractor, asset: tractor, position: [2, 0.6, 0] }
+controllers:
+  - id: road
+    type: wheeled
+    chassis: road-car
+    options:
+      wheelbase: 2.6
+      track: 1.6
+      anchorY: 0
+      radius: 0.32
+      restLength: 0.4
+      stiffness: 30000
+      damping: 3000
+      friction: 1
+      cornering: 6000
+      maxSteer: 0.5
+      maxBrakeTorque: 3600
+      frontBrake: 0.6
+      frontDrive: 0.5
+      torqueCurve: [[800, 150], [3000, 250], [6000, 180], [7000, 0]]
+      gears: [3.2, 2.1, 1.4, 1, 0.8]
+      reverseRatio: 3
+      finalDrive: 3.5
+      efficiency: 0.9
+      wheelInertia: 1.2
+      drivetrainInertia: 0.18
+      tire:
+        model: fiala
+        longitudinalStiffness: 80000
+        lateralStiffness: 60000
+        rollingResistance: 0.012
+        slipSpeed: 0.5
+        width: 0.2
+        slidingFraction: 0.85
+  - id: field
+    type: tracked
+    chassis: field-tractor
+    options:
+      track: 1.8
+      wheelbase: 3
+      anchorY: 0
+      radius: 0.3
+      width: 0.4
+      shoeCount: 32
+      restLength: 0.45
+      stiffness: 100000
+      damping: 8000
+      friction: 0.8
+      longitudinal: 20000
+      lateral: 9000
+      inertia: 30
+      maxDriveTorque: 3000
+      maxBrakeTorque: 4500
+    soil:
+      origin: [0, 0, -3]
+      columns: 16
+      rows: 48
+      cellSize: 0.25
+      bekkerKc: 0
+      bekkerKphi: 100000
+      exponent: 1
+      elasticStiffness: 200000
+      cohesion: 0
+      frictionAngle: 0.46
+      shearLength: 0.01

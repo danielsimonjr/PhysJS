@@ -24,6 +24,7 @@ import { removeJoint } from './joints';
 import { wakeSlot } from '../dynamics/sleep';
 import {
   makeRow,
+  coupleAnchorRows,
   pointRow,
   rowSpeed,
   responds,
@@ -228,6 +229,7 @@ function frameRows(
   } else if (locked) {
     const beta = correction / dt;
     rows.push(...AXES.map((axis, k) => make(axis, -beta * error[k]!)));
+    if (!angular) coupleAnchorRows(rows);
   }
   if (drive)
     rows.push(

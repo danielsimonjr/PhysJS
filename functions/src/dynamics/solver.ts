@@ -68,6 +68,8 @@ export interface Row {
   readonly angularA: number[];
   readonly angularB: number[];
   readonly mass: number;
+  /** First row of three consecutive Cartesian anchor constraints only. */
+  block?: AnchorBlock;
   readonly target: number;
   /** Implicit spring regularization, inverse mass. */
   readonly softness?: number;
@@ -174,6 +176,54 @@ export function makeRow(
   return { ...row, target: targetOf(rowSpeed(row)) };
 }
 
+/** Inverse of the symmetric 3x3 anchor response in packed upper-triangle order. */
+type AnchorBlock = [number, number, number, number, number, number];
+
+/** Solve a hard anchor as a unit. Scalar sweeps can converge very slowly for
+ * light, small bodies with long moment arms. Linear Jacobians are orthogonal
+ * world axes, so only the inverse inertias contribute off the diagonal. */
+export function coupleAnchorRows(rows: Row[]): void {
+  const [x, y, z] = rows;
+  if (!x || !y || !z || !x.mass || !y.mass || !z.mass) return;
+  const coupling = (a: Row, b: Row) =>
+    dot(a.angularA, applyInverseInertia(a.a, b.angularA)) +
+    dot(a.angularB, applyInverseInertia(a.b, b.angularB));
+  // Normalize J M^-1 J^T to unit diagonal before computing its cofactors.
+  const i = Math.sqrt(x.mass),
+    j = Math.sqrt(y.mass),
+    k = Math.sqrt(z.mass);
+  const a = coupling(x, y) * i * j,
+    b = coupling(x, z) * i * k,
+    c = coupling(y, z) * j * k;
+  if (a === 0 && b === 0 && c === 0) return;
+  const det = 1 - a * a - b * b - c * c + 2 * a * b * c;
+  // Redundant constraints, including locked axes, retain scalar projection.
+  if (!(det > 1e-10)) return;
+  const inverse: AnchorBlock = [
+    ((1 - c * c) * i * i) / det,
+    ((b * c - a) * i * j) / det,
+    ((a * c - b) * i * k) / det,
+    ((1 - b * b) * j * j) / det,
+    ((a * b - c) * j * k) / det,
+    ((1 - a * a) * k * k) / det,
+  ];
+  if (inverse.every(Number.isFinite)) x.block = inverse;
+}
+
+function solveAnchor(x: Row, y: Row, z: Row, block: AnchorBlock): void {
+  const [xx, xy, xz, yy, yz, zz] = block;
+  const rx = x.target - rowSpeed(x),
+    ry = y.target - rowSpeed(y),
+    rz = z.target - rowSpeed(z);
+  const update = (row: Row, delta: number) => {
+    row.impulse += delta;
+    applyImpulse(row, delta);
+  };
+  update(x, xx * rx + xy * ry + xz * rz);
+  update(y, xy * rx + yy * ry + yz * rz);
+  update(z, xz * rx + yz * ry + zz * rz);
+}
+
 /** A row along `direction` through the world point `point` (contacts, linear joint rows). */
 export function pointRow(
   a: SolverBody,
@@ -212,7 +262,24 @@ export interface SolvedContact {
   readonly normalForce: number;
 }
 
+/** Optional wall-clock diagnostics. Durations are in milliseconds, outside the snapshot. */
+export interface StepProfile {
+  readonly candidatePairs: number;
+  readonly manifolds: number;
+  readonly recycledManifolds: number;
+  readonly solvedPoints: number;
+  readonly persistedPoints: number;
+  readonly islands: number;
+  readonly rows: number;
+  readonly jobs: number;
+  readonly collisionMs: number;
+  readonly preparationMs: number;
+  readonly solveMs: number;
+  readonly integrationMs: number;
+}
 export interface StepHooks {
+  /** Called once after a committed step, including empty scenes. */
+  readonly profile?: (profile: StepProfile) => void;
   /** Exclude a detected pair from both events and solving. */
   readonly filter?: (contact: ContactManifold) => boolean;
   /** Return false to suppress response only, or override combined coefficients for this step. */
@@ -276,18 +343,17 @@ export type JointRowBuilder = (
 ) => { rows: Row[]; finish: () => void };
 
 /**
- * Solves the contacts of `manifolds` and the joint rows of `jointRows` for one
- * step of `dt` seconds, and writes the new velocities of the responding bodies
- * back to the world.
+ * Assemble and warm start rows. After solveRows, finish() records velocities,
+ * reaction forces, post-solve reports and cached impulses in the original order.
  */
-export function solveConstraints(
+export function prepareConstraints(
   world: World,
   manifolds: readonly ContactManifold[],
   jointRows: JointRowBuilder,
   dt: number,
   overrides: Map<ContactManifold, ContactMaterial>,
   results?: SolvedContact[]
-): void {
+) {
   const { iterations, baumgarte, slop, restitutionThreshold, warmStartRadius } =
     world.solver.options ?? SOLVER_DEFAULTS;
   const warmStart = world.solver.options?.warmStart ?? true;
@@ -390,6 +456,56 @@ export function solveConstraints(
     if (warmStart) applyImpulse(row, row.impulse);
     else row.impulse = 0;
   }
+  const batch: SolverBatch = { iterations, joints: joints.rows, points };
+  return { batch, finish };
+
+  function finish() {
+    // Cache this step's impulses for the next step's warm start, pair by pair.
+    let i = 0;
+    for (const entries of cache.values()) {
+      entries.forEach((entry, k) => {
+        const p = points[i++]!;
+        entries[k] = {
+          ...entry,
+          normal: p.normal.impulse,
+          tangent: [p.tangents[0].impulse, p.tangents[1].impulse],
+        };
+      });
+    }
+    world.solver.cache = cache;
+    const { linearVelocity, angularVelocity } = world.bodies.fields;
+    for (const body of bodies.values()) {
+      if (body.inverseMass === 0) continue;
+      linearVelocity.set(body.v, body.slot * BODY_FIELDS.linearVelocity.components);
+      angularVelocity.set(body.w, body.slot * BODY_FIELDS.angularVelocity.components);
+    }
+    joints.finish();
+    if (results)
+      for (const p of points) {
+        const impulse = [p.normal, ...p.tangents].reduce(
+          (v, row) => add(v, scale(row.linear, row.impulse)),
+          ZERO3()
+        );
+        results.push({
+          persisted: p.persisted,
+          contact: p.contact,
+          position: p.position,
+          normalImpulse: p.normal.impulse,
+          normalForce: p.normal.impulse / dt,
+          impulse,
+        });
+      }
+  }
+}
+
+export interface SolverBatch {
+  readonly iterations: number;
+  readonly joints: Row[];
+  readonly points: PointRows[];
+}
+
+/** The same ordered projected Gauss-Seidel sweeps run in either execution mode. */
+export function solveRows({ iterations, joints, points }: SolverBatch) {
   const project = (row: Row, lo: number, hi: number) => {
     const next = Math.min(
       hi,
@@ -402,7 +518,13 @@ export function solveConstraints(
     row.impulse = next;
   };
   for (let sweep = 0; sweep < iterations; sweep++) {
-    for (const row of joints.rows) project(row, row.lower ?? -Infinity, row.upper ?? Infinity);
+    for (let i = 0; i < joints.length; i++) {
+      const row = joints[i]!;
+      if (row.block) {
+        solveAnchor(row, joints[i + 1]!, joints[i + 2]!, row.block);
+        i += 2;
+      } else project(row, row.lower ?? -Infinity, row.upper ?? Infinity);
+    }
     for (const p of points) {
       project(p.normal, 0, Infinity);
       const limit = p.friction * p.normal.impulse;
@@ -422,39 +544,4 @@ export function solveConstraints(
       }
     }
   }
-  // Cache this step's impulses for the next step's warm start, pair by pair.
-  let i = 0;
-  for (const entries of cache.values()) {
-    entries.forEach((entry, k) => {
-      const p = points[i++]!;
-      entries[k] = {
-        ...entry,
-        normal: p.normal.impulse,
-        tangent: [p.tangents[0].impulse, p.tangents[1].impulse],
-      };
-    });
-  }
-  world.solver.cache = cache;
-  const { linearVelocity, angularVelocity } = world.bodies.fields;
-  for (const body of bodies.values()) {
-    if (body.inverseMass === 0) continue;
-    linearVelocity.set(body.v, body.slot * BODY_FIELDS.linearVelocity.components);
-    angularVelocity.set(body.w, body.slot * BODY_FIELDS.angularVelocity.components);
-  }
-  joints.finish();
-  if (results)
-    for (const p of points) {
-      const impulse = [p.normal, ...p.tangents].reduce(
-        (v, row) => add(v, scale(row.linear, row.impulse)),
-        ZERO3()
-      );
-      results.push({
-        persisted: p.persisted,
-        contact: p.contact,
-        position: p.position,
-        normalImpulse: p.normal.impulse,
-        normalForce: p.normal.impulse / dt,
-        impulse,
-      });
-    }
 }

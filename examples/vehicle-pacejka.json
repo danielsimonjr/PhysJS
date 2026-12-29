@@ -1,0 +1,39 @@
+{
+  "wheelbase": 2.6,
+  "track": 1.6,
+  "anchorY": 0,
+  "radius": 0.32,
+  "restLength": 0.4,
+  "stiffness": 30000,
+  "damping": 3000,
+  "friction": 1,
+  "cornering": 6000,
+  "maxSteer": 0.5,
+  "maxBrakeTorque": 3600,
+  "frontBrake": 0.6,
+  "frontDrive": 0.5,
+  "torqueCurve": [
+    [800, 150],
+    [3000, 250],
+    [6000, 180],
+    [7000, 0]
+  ],
+  "gears": [3.2, 2.1, 1.4, 1, 0.8],
+  "reverseRatio": 3,
+  "finalDrive": 3.5,
+  "efficiency": 0.9,
+  "wheelInertia": 1.2,
+  "drivetrainInertia": 0.18,
+  "tire": {
+    "model": "pacejka",
+    "longitudinalStiffness": 80000,
+    "lateralStiffness": 60000,
+    "rollingResistance": 0.012,
+    "slipSpeed": 0.5,
+    "longitudinalShape": 1.65,
+    "longitudinalCurvature": 0.97,
+    "lateralShape": 1.3,
+    "lateralCurvature": 0.9,
+    "trail": 0.05
+  }
+}

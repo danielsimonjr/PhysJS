@@ -8,6 +8,9 @@ import {
   setLinearVelocity,
 } from '../src/world/bodies';
 import { addCollider } from '../src/world/colliders';
+import { applyRayWheel, previewRayWheel } from '../src/dynamics/controller';
+import { applyForce } from '../src/dynamics/loads';
+import { checksum } from '../src/world/snapshot';
 import { step } from '../src/world/step';
 import { createVehicle, applyVehicle, type VehicleInput } from '../src/vehicle';
 const dt = 1 / 120;
@@ -93,4 +96,66 @@ it('rejects malformed inputs before applying wheel forces', () => {
   expect(() => tick({ ...drive, throttle: NaN })).toThrow();
   step(world, dt);
   expect(getLinearVelocity(world, body)[1]).toBeCloseTo(-10 * dt, 10);
+});
+
+it('previews a wheel without waking or applying loads, then applies the same force once', () => {
+  const { world, body } = setup();
+  const wheel = {
+    anchor: [0, 0, 0],
+    forward: [0, 0, 1],
+    direction: [0, -1, 0],
+    radius: 0.32,
+    restLength: 0.4,
+    stiffness: 30000,
+    damping: 3000,
+    cornering: 6000,
+    friction: 1,
+    drive: 500,
+  };
+  const before = checksum(world);
+  const contact = previewRayWheel(world, body, wheel);
+  expect(contact!.normalLoad).toBeCloseTo(3000, 8);
+  expect(checksum(world)).toBe(before);
+  expect(applyRayWheel(world, body, wheel)).toEqual(contact);
+  step(world, dt);
+  expect(getLinearVelocity(world, body)[2]).toBeCloseTo((500 * dt) / 1200, 10);
+});
+
+it('does not partly apply either rolling model when a dynamic road reaction overflows', () => {
+  for (const inertial of [false, true]) {
+    const world = createWorld({ dims: 3 });
+    const road = addBody(world, { type: 'dynamic', mass: 8000, position: [0, -1, 0] });
+    addCollider(world, road, {
+      shape: { type: 'box', halfExtents: [10, 1, 10] },
+      density: 1,
+      contributesMass: false,
+    });
+    const body = addBody(world, {
+      type: 'dynamic',
+      mass: 1200,
+      inertia: [800, 1500, 600],
+      position: [0, 0.62, 0],
+    });
+    const vehicle = createVehicle(world, body, {
+      ...options,
+      friction: 0,
+      stiffness: 1e300,
+      ...(inertial
+        ? {
+            wheelInertia: 1.2,
+            tire: {
+              model: 'fiala' as const,
+              longitudinalStiffness: 80000,
+              lateralStiffness: 60000,
+            },
+          }
+        : {}),
+    });
+    applyForce(world, road, [0, -Number.MAX_VALUE, 0]);
+    const before = checksum(world),
+      state = structuredClone(vehicle);
+    expect(() => applyVehicle(world, vehicle, drive, dt)).toThrow('body load overflow');
+    expect(checksum(world)).toBe(before);
+    expect(vehicle).toEqual(state);
+  }
 });

@@ -1,4 +1,4 @@
-/** Exact clipping against the geometry at the beginning of the step. */
+/** Volume clipping against the geometry at the beginning of the step. */
 import { convexHull3D } from '@danielsimonjr/mathts-functions';
 import type {
   Aabb,
@@ -12,6 +12,7 @@ import { pointToWorld, type Pose } from '../collision/pose';
 import { shapeProxy } from '../collision/proxy';
 import { neg, dot, sub, unit } from '../collision/vector';
 import { wakeBody } from '../dynamics/sleep';
+import { axialIntersection } from './soft-axial-overlap';
 import { ballIntersection } from './soft-ball-overlap';
 import { facetNormal } from './soft-skin';
 import { eligibleSurface, type MovingFacet, type SurfaceOptions } from './soft-surface';
@@ -79,6 +80,13 @@ function probe(c: ColliderRecord, pose: Pose) {
   }
   if (shape.type === 'circle' || shape.type === 'sphere')
     return (shell: Shell) => ballIntersection(shell, pose.position, shape.radius);
+  if (
+    shape.type === 'capsule' ||
+    shape.type === 'capsule2d' ||
+    shape.type === 'cylinder' ||
+    shape.type === 'cone'
+  )
+    return (shell: Shell) => axialIntersection(shell, shape, pose);
   const poly = rigidPolytope(shape, pose);
   if (poly) return (shell: Shell) => intersection(shell, poly);
   return;

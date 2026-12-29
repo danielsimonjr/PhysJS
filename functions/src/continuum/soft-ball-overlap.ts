@@ -9,20 +9,24 @@ const { tolerance } = COLLISION_DEFAULTS;
 // Coordinates below are relative to the ball center, in units of its radius.
 // A planar patch contributes its measure and first moment inside the ball.
 // Its exterior contributes a signed angle on the circle or unit sphere.
-function segment(x: number[][], n: number[], h: number) {
-  const tangent = [-n[1]!, n[0]!, 0];
-  const u = dot(x[0]!, tangent),
-    v = dot(x[1]!, tangent);
+/** Oriented circular section integral for an edge in tangent coordinates.
+ * h is the signed distance along the outward normal. */
+export function diskEdge(h: number, u: number, v: number, radius: number) {
   const a = Math.min(u, v),
     b = Math.max(u, v);
-  const rho = Math.sqrt(Math.max(0, 1 - h * h));
+  const rho = Math.sqrt(Math.max(0, (radius - h) * (radius + h)));
   const lo = Math.max(a, -rho),
     hi = Math.min(b, rho);
   const turn = (i: number, j: number) => Math.atan2(h * (j - i), h * h + i * j);
-  if (lo >= hi) return { size: 0, moment: [0, 0, 0], angle: turn(a, b) };
-  const size = hi - lo;
-  const moment = scale(add(scale(n, h), scale(tangent, (lo + hi) / 2)), size);
-  return { size, moment, angle: turn(a, lo) + turn(hi, b) };
+  if (lo >= hi) return { size: 0, midpoint: 0, angle: turn(a, b) };
+  return { size: hi - lo, midpoint: (lo + hi) / 2, angle: turn(a, lo) + turn(hi, b) };
+}
+
+function segment(x: number[][], n: number[], h: number) {
+  const tangent = [-n[1]!, n[0]!, 0];
+  const { size, midpoint, angle } = diskEdge(h, dot(x[0]!, tangent), dot(x[1]!, tangent), 1);
+  const moment = scale(add(scale(n, h), scale(tangent, midpoint)), size);
+  return { size, moment, angle };
 }
 
 function triangle(x: number[][], n: number[], h: number) {

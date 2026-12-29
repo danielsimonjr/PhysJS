@@ -62,14 +62,14 @@ function rigidPart(
     w = state.angularVelocity.subarray(at, at + 3);
   const inv = state.inverseMass[slot]!;
   const dv = linear.map((x, i) => (lock?.translation[i] ? 0 : inv * x));
-  const dw =
-    inv && !lock?.rotation
-      ? worldInverseInertia(
-          pose.rotation,
-          Array.from(state.inverseInertia.subarray(at, at + 3)),
-          angular
-        )
-      : zero;
+  const dw = inv
+    ? worldInverseInertia(
+        pose.rotation,
+        Array.from(state.inverseInertia.subarray(at, at + 3)),
+        angular,
+        lock?.rotation
+      )
+    : zero;
   return {
     inverse: dot(linear, dv) + dot(angular, dw),
     dv,

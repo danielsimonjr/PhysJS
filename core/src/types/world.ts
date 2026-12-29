@@ -62,8 +62,8 @@ export interface World {
   steps: number;
   /** Body storage. */
   readonly bodies: BodyStore;
-  /** World-axis translation constraints and fixed rotation flags. */
-  locks?: Map<BodyHandle, { translation: boolean[]; rotation: boolean }>;
+  /** World-axis locks. Partial angular constraints store three flags in x, y, z order. */
+  locks?: Map<BodyHandle, { translation: boolean[]; rotation: boolean | boolean[] }>;
   /** One-step prescribed motion, keyed by live kinematic-position handles. */
   targets?: Map<BodyHandle, { position: number[]; rotation: number[] }>;
   /** Colliders, keyed by handle. */

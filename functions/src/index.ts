@@ -169,6 +169,7 @@ export * from './world/continuous';
 export type { ContactMaterial, SolvedContact, StepHooks, StepProfile } from './dynamics/solver';
 export { principalCompound, type PrincipalCompound } from './world/colliders';
 export {
+  getAxisLocks,
   setAxisLocks,
   setMassProperties,
   setBodyType,

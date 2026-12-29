@@ -9,7 +9,7 @@ import {
   type ContactManifold,
 } from '@danielsimonjr/physjs-core';
 import { fields, scalar } from '../continuum/common';
-import { INTEGRATORS } from '../dynamics/integrators';
+import { INTEGRATORS, positionModel } from '../dynamics/integrators';
 import { SAMPLE_LAYOUT, loadSample } from '../dynamics/sample';
 import { addBody, getBodyType, setPosition, setRotation } from '../world/bodies';
 import { addColliders } from '../world/colliders';
@@ -85,7 +85,7 @@ function integrate(world: World, dt: number, phase: 'velocity' | 'position') {
     if (phase === 'velocity') {
       loadSample(world, slot, row, dt, sample);
       integrator.velocity(store, slot, sample, dt);
-    } else integrator.position(store, slot, dt);
+    } else INTEGRATORS[positionModel(world, slot)].position(store, slot, dt);
   }
 }
 

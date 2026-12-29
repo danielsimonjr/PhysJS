@@ -14,6 +14,7 @@ import { acceptChainContact } from '../collision/chain';
 import { sweep } from '../collision/sweep';
 import { rigidMotion, motionBounds, rigidSweep } from '../collision/rigid-sweep';
 import { worldInverseInertia } from '../dynamics/sample';
+import { positionModel } from '../dynamics/integrators';
 import { jointExcludes } from '../joints/joints';
 import { requireSlot } from './handles';
 import { step } from './step';
@@ -39,7 +40,7 @@ function rotationStep(trial: World, slot: number, start: Pose, end: Pose, second
   if (!type.integrates || fields.asleep[slot]) return [0, 0, 0];
   const triple = (field: Float64Array) => Array.from(field.subarray(3 * slot, 3 * slot + 3));
   const w = triple(fields.angularVelocity);
-  if (trial.integrator === 'angular-momentum') {
+  if (positionModel(trial, slot) === 'angular-momentum') {
     const inertia = triple(fields.inertia);
     if (inertia.every(Number.isFinite) && inertia.some((x) => x !== inertia[0])) {
       // Recover the conserved momentum and the midpoint velocity used in turn().
@@ -119,7 +120,10 @@ function firstImpact(world: World, trial: World, seconds: number) {
           distance + a.motion.angle * a.motion.radius + b.motion.angle * b.motion.radius;
         const tolerance = COLLISION_DEFAULTS.tolerance;
         const rate = Math.max(hit.closing, Math.sqrt(tolerance * travel));
-        fraction = Math.min(fraction, hit.fraction + (2 * tolerance) / rate);
+        const candidate = hit.fraction + (2 * tolerance) / rate;
+        // Repeated sweeps can return the same near-end fraction due to TOI
+        // rounding. Only retry if the bound on extra travel exceeds tolerance.
+        if ((fraction - candidate) * travel > tolerance) fraction = candidate;
       } else if (turning > Math.PI / 2) {
         // Revisit existing contacts before the bodies can turn a full revolution.
         fraction = Math.min(fraction, Math.PI / (2 * turning));

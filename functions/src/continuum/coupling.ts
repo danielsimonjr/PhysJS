@@ -42,6 +42,7 @@ export function coupleFluid(
     const slot = requireSlot(world.bodies, c.body);
     const { inverseMass, inverseInertia } = world.bodies.fields;
     const inverse = Array.from(inverseInertia.subarray(3 * slot, 3 * slot + 3));
+    const lock = world.locks?.get(c.body);
     for (let offset = 0; offset < x.length; offset += 3) {
       if (
         box.min.some(
@@ -69,8 +70,12 @@ export function coupleFluid(
       let effectiveInverse = 1 / m;
       if (dynamic) {
         const arm = cross(sub(pointA, body.position), normal);
+        const free = lock
+          ? normal.reduce((sum, x, i) => sum + (lock.translation[i] ? 0 : x * x), 0)
+          : 1;
         effectiveInverse +=
-          inverseMass[slot]! + dot(arm, worldInverseInertia(body.rotation, inverse, arm));
+          free * inverseMass[slot]! +
+          dot(arm, worldInverseInertia(body.rotation, inverse, arm, lock?.rotation));
       }
       const impulse = scale(normal, ((1 + c.restitution) * approach) / effectiveInverse);
       applyImpulse(world, c.body, neg(impulse), pointA);

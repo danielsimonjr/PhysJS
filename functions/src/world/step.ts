@@ -19,7 +19,7 @@ import {
 import { groupsMatch } from '../collision/broadphase';
 import { partition } from '../dynamics/islands';
 import { planContacts } from '../collision/contacts';
-import { INTEGRATORS } from '../dynamics/integrators';
+import { INTEGRATORS, positionModel } from '../dynamics/integrators';
 import { SAMPLE_LAYOUT, loadSample } from '../dynamics/sample';
 import { updateSleep, wakeTouched } from '../dynamics/sleep';
 import {
@@ -77,8 +77,8 @@ function advanceVelocity(world: World, dt: number): void {
 }
 
 function advancePosition(world: World, dt: number): void {
-  const integrator = INTEGRATORS[world.integrator];
-  for (const [slot] of integrating(world)) integrator.position(world.bodies, slot, dt);
+  for (const [slot] of integrating(world))
+    INTEGRATORS[positionModel(world, slot)].position(world.bodies, slot, dt);
 }
 
 /** Shared pipeline. The solver can wake bodies between the two integration phases. */

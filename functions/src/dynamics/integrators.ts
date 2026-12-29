@@ -8,7 +8,13 @@ import {
   quaternionMultiply,
   quaternionNormalize,
 } from '@danielsimonjr/mathts-functions';
-import { BODY_FIELDS, type BodyStore, type IntegratorName } from '@danielsimonjr/physjs-core';
+import {
+  BODY_FIELDS,
+  type BodyStore,
+  type IntegratorName,
+  type World,
+} from '@danielsimonjr/physjs-core';
+import { locksAt } from '../world/mobility';
 import { SAMPLE_LAYOUT, worldInverseInertia } from './sample';
 
 const LINEAR = BODY_FIELDS.linearVelocity.components;
@@ -113,6 +119,15 @@ const momentum: IntegratorFns = {
     angularVelocity.set(omega(), j);
   },
 };
+
+/** Locked axes exert external reaction torques, so the free-flight angular
+ * momentum update no longer applies. Turn with the projected solved velocity,
+ * as for infinite principal moments. CCD must use the same angular path. */
+export function positionModel(world: World, slot: number): IntegratorName {
+  return world.integrator === 'angular-momentum' && locksAt(world, slot)?.rotation
+    ? 'semi-implicit-euler'
+    : world.integrator;
+}
 
 /** Every integrator, keyed by its catalog name. */
 export const INTEGRATORS: Readonly<Record<IntegratorName, IntegratorFns>> = Object.freeze({

@@ -12,6 +12,7 @@ import {
   getJointReaction,
   setPosition,
   setKinematicTarget,
+  setAxisLocks,
   applyForce,
   runPhysicsJob,
   type PhysicsJob,
@@ -62,6 +63,7 @@ it('solves independent islands on worker threads with the serial order of reacti
   try {
     for (const dims of [2, 3] as const) {
       const { w, items } = scene(dims);
+      if (dims === 3) setAxisLocks(w, items[0]!.ball, { rotation: [false, true, true] });
       const serial = structuredClone(w);
       const wasm = dims === 3;
       const reference = wasm ? createWasmStepper() : step;

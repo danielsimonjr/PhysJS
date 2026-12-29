@@ -1,5 +1,17 @@
 # @danielsimonjr/physjs
 
+## 0.10.0
+
+### Minor Changes
+
+- 32d525b: Add rounded cones, triangles and convex hulls, editable collider and terrain geometry, per-axis rotational locks, contact force and hit events, bounded contact recycling, parallel narrowphase and a reader for supported Box command recordings. Add spherical multibody joints, loop closures and contact between mechanisms, J2 plasticity, sparse vibration modes and finite-rotation planar beams. Export spin and orbital observations for UPT. Enable optional WebGPU particle stepping and automatic SIMD selection for AssemblyScript integration.
+- 32d525b: Add clocked acquisition, reproducible sensor noise, WGS84 navigation, ROS 2 message encoding and streaming MCAP recordings. Build articulated tracks with physical tread shoes and breakable pins. Add adaptive implicit stepping with error control and rollback for nonlinear solids, planar beams and plasticity.
+
+### Patch Changes
+
+- Updated dependencies [32d525b]
+  - @danielsimonjr/physjs-core@0.9.0
+
 ## 0.9.0
 
 ### Minor Changes

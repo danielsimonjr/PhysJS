@@ -19,14 +19,14 @@
     },
     "core": {
       "name": "@danielsimonjr/physjs-core",
-      "version": "0.8.0",
+      "version": "0.9.0",
     },
     "functions": {
       "name": "@danielsimonjr/physjs",
-      "version": "0.9.0",
+      "version": "0.10.0",
       "dependencies": {
         "@danielsimonjr/mathts-functions": "^0.94.3",
-        "@danielsimonjr/physjs-core": "^0.7.0",
+        "@danielsimonjr/physjs-core": "^0.9.0",
         "yaml": "^2.9.1",
       },
     },

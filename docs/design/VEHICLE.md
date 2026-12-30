@@ -85,12 +85,13 @@ Supply `tire.model: 'tmeasy'`, `'tmsimple'`, `'pac89'`, `'pac02'` or `'chronoFia
 | `lossCurve`, `governor` | Optional [shaft engine](POWERTRAIN.md#combustion-engines-on-physical-shafts) drag map and idle, firing and starter settings. Drag starts at [0, 0] with nonpositive torques at positive speeds. Driver `ignition` defaults to true. `starter` defaults to false and requires a governor when on. |
 | `converter`, `lockupTorque` | Required [fluid map](TRANSMISSIONS.md#hydrodynamic-torque-converters) between crank and turbine. An optional positive N m capacity adds a parallel lockup clutch. Command its pressure with `clutch` in [0, 1], default zero. |
 | `gearbox` | [Shift bands, torque limits and ramp times](POWERTRAIN.md#stepped-shaft-gearboxes). Uses the vehicle's decreasing `gears` and `reverseRatio`, multiplied by `finalDrive`. Select `gear: 'auto'` with bands measured at the turbine, or request a gear directly. |
-| `axleInertia` | Positive inertia of each driven axle carrier, required only for all-wheel drive, where 0 < `frontDrive` < 1. With only front or rear drive, the output shaft itself is the driven carrier. |
+| `axleInertia` | Positive inertia of each driven axle carrier in the default transverse layout, required only for all-wheel drive, where 0 < `frontDrive` < 1. With only front or rear drive, the output shaft itself is the driven carrier. |
 | `limitedSlipTorque` | Optional positive N m friction capacity between the two wheels of each driven axle. Both clutches use this value in all-wheel drive. |
+| `driveline` | Optional [longitudinal shafts and conical reductions](#longitudinal-driveline-and-selectable-differential-locks) with separate axle and center lock commands. Replaces the two settings above. |
 
-Each driven axle imposes twice carrier speed equal to the sum of its wheel speeds. The open center differential imposes output speed equal to `frontDrive` times front carrier speed plus the remaining fraction times rear carrier speed. Its torque distribution follows the same fractions. Wheel torques also account for carrier acceleration and the signed limited-slip reactions. The four service brakes are separate clutches against the case with capacities set by `brake`, `frontBrake` and `maxBrakeTorque`. A stopped wheel can hold torque until friction capacity runs out.
+Each driven axle imposes twice carrier speed equal to the sum of its wheel speeds. In the default transverse layout, the open center differential imposes output speed equal to `frontDrive` times front carrier speed plus the remaining fraction times rear carrier speed. Its torque distribution follows the same fractions. Wheel torques also account for carrier acceleration and the signed limited-slip reactions. The four service brakes are separate clutches against the case with capacities set by `brake`, `frontBrake` and `maxBrakeTorque`. A stopped wheel can hold torque until friction capacity runs out.
 
-One reduced-coordinate solve per call advances seven shafts, or nine in all-wheel drive. All four road moments enter this solve, including rolling resistance, width-resolved tread and any [soil contribution](SOIL.md). The solve couples engine losses, the converter, friction packs, differential constraints and wheel inertia. `wheelInertia × Δω / dt` equals `wheel.driveTorque + wheel.brakeTorque + shaftDrive.roadTorques[i]`. `shaftDrive.front`, `rear` and `center` report carrier and two side reactions. `engineTorque` includes drag and starter torque. `rpm` is the signed crank rate in rpm and `ratio` is the current signed reduction, even if the active pack slips.
+The default layout advances seven shafts, or nine in all-wheel drive, in one reduced-coordinate solve per call. All four road moments enter this solve, including rolling resistance, width-resolved tread and any [soil contribution](SOIL.md). The solve couples engine losses, the converter, friction packs, differential constraints and wheel inertia. `wheelInertia × Δω / dt` equals `wheel.driveTorque + wheel.brakeTorque + shaftDrive.roadTorques[i]`. `shaftDrive.front`, `rear` and `center` report carrier and two side reactions. `engineTorque` includes drag and starter torque. `rpm` is the signed crank rate in rpm and `ratio` is the current signed reduction, even if the active pack slips.
 
 The chassis or upright receives each road wrench less the change in its wheel's spin angular momentum per second. The chassis also receives `shaftDrive.housingTorque`, the negative sum of non-wheel rotor momentum changes per second along local +X. This convention conserves transverse angular momentum for aligned shafts. By default it treats the rotor axes as fixed during a step. [Spin transport](#spin-angular-momentum-in-a-turn) adds the bearing reactions from changing axes. The scalar solve omits feedback of housing angular acceleration. Tyre forces use entering speeds and rigid motion advances separately. Use short timesteps and check convergence. The drivetrain uses ideal gear teeth and lumped shaft inertias. Individual clutch and fluid loads can be nonunique at lockup.
 
@@ -103,6 +104,55 @@ Enable [per-gear heat, fade and wear](POWERTRAIN.md#gearbox-heat-fade-and-wear) 
 An independent Chrono 10.0.0 control combined four `ChTMeasyTire` instances, a 1,200 kg translating body, thermal engine and loss maps, a torque converter, clutch packs, four meshed idlers and a rear `ChShaftsPlanetary` differential. Both cars start at 6.4 m/s on lanes with friction 0.50 and 0.75. The reference spindle centres maintain 15 mm deflection for 3,000 N per tyre. The example fixes chassis height and attitude with 100 mm compression of its 30 kN/m suspension. The independent host selector uses the same bands and pressure schedule. The native output inertia of 0.30 kg m² plus four 0.004 kg m² idlers reflected through [8, 5, 3, −7] gives 0.888 kg m². The housing comparison uses that equivalent inertia and measured rotor rates.
 
 At 1 ms per step, first gear started releasing at step 151, second began synchronizing at 185 and reached full engagement at 617. The first locked converter sample was 662. The engine then absorbed wheel power. Each rear shaft applied −54.1834 N m at step 940 immediately before the service brakes. At step 1,150 the car had travelled 8.42901537 m at 7.41945892 m/s. Across all 1,150 frames the largest absolute errors were 5.03 × 10⁻¹³ m/s chassis speed, 1.01 × 10⁻¹¹ rad/s shaft speed, 2.47 × 10⁻⁹ N longitudinal force and 5.20 × 10⁻¹⁰ N m rear differential reaction. The TypeScript run and the Wasm rigid stepper with five restores produced identical samples. [Tests](../../functions/tests/vehicle-shafts.test.ts) retain short native windows and check free-chassis momentum, differential slip, reverse and mixed terrain separately. The native trace covers prescribed vertical support and a straight path. It excludes steering, suspension travel and transient load transfer.
+
+#### Longitudinal driveline and selectable differential locks
+
+[vehicle-driveline.json](../../examples/vehicle-driveline.json) drives four Chrono Fiala tyres over split friction. Its longitudinal engine, turbine and transmission output feed a center differential, two propeller shafts, right-angle reductions and two transverse axle carriers. The rigid gearbox teeth, differential constraints, service brakes, fluid converter and lock clutches share one impulse solve. The two-wheel version uses eight rotor coordinates including the wheels. The all-wheel version uses eleven.
+
+Use `shaftDrive.driveline` in place of `axleInertia` and `limitedSlipTorque`. For example, the following stand has the same differential hardware as the scenario. All inertias are in kg m².
+
+```ts
+import { stepShaftDriveline } from '@danielsimonjr/physjs';
+
+const axle = { ratio: 0.2, shaftInertia: 0.5, carrierInertia: 0.6, lockingTorque: 100 };
+const stand = {
+  frontDrive: 0.5,
+  wheelInertia: 1.2,
+  outputInertia: 0.5,
+  driveline: { front: axle, rear: axle, centerLockingTorque: 100 },
+};
+const control = stepShaftDriveline(
+  stand,
+  {
+    wheelSpeeds: [0, 0, 0, 0],
+    inputTorque: 380,
+    roadTorques: [-420, -90, -35, 130],
+    differentialLocks: { front: 0.35, center: 1 },
+  },
+  0.001
+);
+console.log(control.frontClutch?.status, control.driveTorques);
+```
+
+- `frontDrive` specifies the front share of the open center differential. A value of 0 drives only the rear axle, 1 only the front. Supply exactly the driven axles. Each requires a positive `carrierInertia` and a conical `ratio` strictly between 0 and 1. The ratio is carrier speed divided by propeller speed. A value of 0.2 gives 5:1 reduction. The vehicle's `finalDrive` remains upstream, so set it to 1 when these reductions provide the entire final drive.
+- For two driven axles, each requires a positive `shaftInertia` for its longitudinal branch. `outputInertia` includes any center box rigidly attached to the input. For one driven axle the transmission output itself is the propeller shaft. Omit branch inertias and the center lock. `wheelInertia` includes each wheel's coupled half shaft.
+- Each carrier turns at the mean speed of its two wheels. With two axles, the transmission output turns at the weighted mean of the two propeller rates. The center lock acts between these propellers. Equal propeller rates can still produce unequal axle rates when the reductions differ.
+- `lockingTorque` acts between left and right wheels. `centerLockingTorque` acts between front and rear shafts. Each optional positive capacity is in N m. Use the same `differentialLocks` object in `applyVehicle` or the stand. Commands in [0, 1] scale those capacities for the current tick. Omit a command to release its pack. Commands for absent locks are rejected. A fully commanded lock can slip when the required torque exceeds capacity. Re-engagement has no angle target.
+- `stepShaftDriveline` isolates the assembly on a fixed stand. Supply torques in N m and speeds in rad/s in front-left, front-right, rear-left, rear-right order. Feed the returned `wheelSpeeds` into the next call. The ideal gear equations determine all remaining speeds. Each stand call starts its angle readings at zero. The vehicle keeps unwrapped rotor angles and rates across steps.
+
+The stand result and vehicle's `shaftDrive` report include fitted `frontConical` and `rearConical` reactions as well as the differentials and `frontClutch`, `rearClutch` and `centerClutch`. Each gear reports signed mean shaft and carrier torques. Power sums to zero across the two ports. Its `housingMoment` in chassis coordinates is [−carrierTorque, 0, −shaftTorque]. This is a diagnostic contribution already accounted for in the vehicle's angular momentum balance. Applying it again would double count it.
+
+The chassis receives `housingTorque` about local +X from the transverse carriers and `longitudinalHousingTorque` about +Z from longitudinal rotor acceleration. Each wheel reacts at its own bearing. With `spinTransport: true`, the additional `spinTransport.longitudinal` channel handles changes of the longitudinal axis. Checkpoints then contain six predicted axes. The non-wheel shaft state is ordered crank, turbine, output, any front and rear branch shafts, then driven carriers in front-to-rear order. Restore on the same topology.
+
+#### Independent HMMWV driveline measurements
+
+A fixed stand used Project Chrono Vehicle 10.0.0 `HMMWV_Driveline2WD` driving the rear axle, `HMMWV_Driveline4WD` and an unequal-ratio 4WD variant. Four `ChRigidSuspension` spindles each supplied 1.15 kg m² plus a 0.05 kg m² axle. Each assembly ran from rest for 36 steps at 1 ms using NSC and PSOR with tolerance 10⁻¹². Input torque changed from 380 to 120 to −430 to 0 N m. Independent spindle loads reached 420 N m. Front, center and rear locks engaged at steps 7, 10 and 13, then released at steps 19, 25 and 30 where fitted. The [native measurements](../../functions/tests/fixtures/chrono-driveline.csv) include the commands and reported gear housing moments. Transform native axial vectors to [Y, −Z, −X] for the PhysJS right, up, forward frame.
+
+The stock carriers measured 0.6 kg m², input and each 4WD branch 0.5 kg m², both reductions 0.2 and each lock 100 N m. The variant used ratios 0.25 and 0.2, branches of 0.25 and 0.32 kg m², axle locks of 80 N m and a 60 N m center lock. Its front and rear carrier getters returned 0.73 and 0.54 kg m². The native system actually assembled two 0.54 kg m² carriers. PhysJS retains each specified inertia. Using the requested 0.73 in front gave peak differences of 0.0119 rad/s wheel speed and 8.54 N m spindle torque.
+
+With the **assembled** inertias, peak errors across all 108 continuous samples were 4.30 × 10⁻¹³ rad/s input speed, 5.16 × 10⁻¹³ rad/s wheel speed, 1.07 × 10⁻⁹ N m spindle torque and 2.75 × 10⁻⁹ N m summed gear housing moment per component. The [tests](../../functions/tests/vehicle-driveline.test.ts) also check free-chassis angular momentum and loaded gearbox reactions, plus JSON, YAML and Wasm restart. The native stand isolates the driveline. It excludes engine, tyre and chassis dynamics. The vehicle uses lumped rotor inertias and rigid reductions without shaft flex, universal-joint phasing or housing angular acceleration feedback.
+
+A separate PhysJS check ran the split-friction scenario for 140 steps at 1 ms, requesting second gear after 65 ms and applying the brakes after 110 ms. It reached synchronization with peak chassis yaw rate 0.21674 rad/s. Replaying the measured gearbox output and summed brake and tyre torques through the stand reproduced spindle torques within 1.14 × 10⁻¹¹ N m. The TypeScript and Wasm rigid steppers with the same JavaScript vehicle controller produced identical readings and final checkpoints across four restores. This checks internal coupling and replay independently of the native stand.
 
 #### Oil circulation between converter and gear packs
 
@@ -157,7 +207,7 @@ For a rotor with scalar momentum H = Jω and world bearing direction a, the stor
 H₀ (previous predicted axis − measured axis) + H₁ (measured axis − new predicted axis)
 ```
 
-The sum telescopes over successive calls, even if a collision changed the carrier motion. The new prediction rotates the commanded end axis at the measured angular velocity of its supporting frame for one step. Each wheel reacts at its own upright or the chassis. The transverse crank and other shaft rotors share the chassis axis. The `spinTransport` report supplies individual `wheels` and `drive` vectors plus total predicted `angularMomentum` in kg m²/s and additional `transportTorque` in N m, all in world coordinates. `shaftDrive.housingTorque` remains the separate axial acceleration reaction. Use `getVehicleState` or `snapshotScenario` to retain the five predicted unit vectors in `spinAxes`.
+The sum telescopes over successive calls, even if a collision changed the carrier motion. The new prediction rotates the commanded end axis at the measured angular velocity of its supporting frame for one step. Each wheel reacts at its own upright or the chassis. By default the crank and other shaft rotors share the transverse chassis axis. The conical drive adds a longitudinal axis. The `spinTransport` report supplies individual `wheels` and `drive` vectors plus total predicted `angularMomentum` in kg m²/s and additional `transportTorque` in N m, all in world coordinates. `shaftDrive.housingTorque` remains the separate axial acceleration reaction. Use `getVehicleState` or `snapshotScenario` to retain the five predicted unit vectors in `spinAxes`, or six with a longitudinal driveline.
 
 The reaction conserves the discrete momentum of these predicted spins and their supports. The actual end axes can differ from the predictions until the next correction. Small steps reduce energy and orientation error. Supply the nonspinning transverse inertia of the wheels and rotors in the chassis or carriers. The model omits feedback of the support's angular acceleration into the scalar shafts. For a free body with different principal moments, the world's [angular momentum integrator](MOTION.md) also accounts for precession of the body itself.
 

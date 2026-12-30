@@ -36,6 +36,7 @@ import {
   spinTransport,
   type VehicleSpinTransport,
 } from './vehicle-spin';
+import type { DifferentialLocks } from './vehicle-driveline';
 import { PendingLoads, requireEnabledChassis } from './dynamics/pending-loads';
 import { trailingHeading } from './vehicle-trailing';
 import { pac02Transport, readRelaxedSlip } from './pac02';
@@ -96,6 +97,17 @@ export {
   type VehicleSuspensionState,
 } from './vehicle-suspension';
 
+export {
+  stepShaftDriveline,
+  type DrivenAxleOptions,
+  type ShaftDrivelineOptions,
+  type DifferentialLocks,
+  type ConicalGearState,
+  type ShaftDrivelineTelemetry,
+  type ShaftDrivelineStand,
+  type ShaftDrivelineInput,
+  type ShaftDrivelineResult,
+} from './vehicle-driveline';
 export * from './vehicle-powertrain';
 export type { VehicleSpinReaction, VehicleSpinTransport } from './vehicle-spin';
 export type {
@@ -261,6 +273,8 @@ export interface VehicleInput {
   /** Shaft engine commands. Ignition defaults on and starter defaults off. */
   readonly ignition?: boolean;
   readonly starter?: boolean;
+  /** Independent axle and center clutch commands for shaftDrive.driveline. */
+  readonly differentialLocks?: DifferentialLocks;
 }
 
 /** Wheel attached to a vehicle. */
@@ -326,7 +340,7 @@ export interface VehicleState {
   /** Previous map exchange and optional flywheel and clutch state. */
   readonly powertrain?: PowertrainState;
   readonly shaftDrive?: VehicleShaftDriveState;
-  /** Four predicted wheel spin directions then the transverse drive direction, flat xyz triples. */
+  /** Four wheel axes followed by transverse and optional longitudinal drive axes, flat xyz triples. */
   readonly spinAxes?: readonly number[];
   readonly wheelSpeeds: readonly number[];
   readonly wheelAngles: readonly number[];
@@ -365,7 +379,9 @@ export function setVehicleState(vehicle: Vehicle, state: VehicleState): void {
   const relaxedSlip = vehicle.state.relaxedSlip
     ? readRelaxedSlip(state.relaxedSlip, vehicle.state.relaxedSlip.length)
     : undefined;
-  const axes = vehicle.state.spinAxes ? checkedSpinAxes(state.spinAxes) : undefined;
+  const axes = vehicle.state.spinAxes
+    ? checkedSpinAxes(state.spinAxes, vehicle.state.spinAxes.length)
+    : undefined;
   const bristles = vehicle.state.bristles
     ? readValue('bristles', state.bristles, {
         components: vehicle.state.bristles.length,
@@ -1246,7 +1262,15 @@ function inertialWheels(
         s.reaction = add(s.reaction, scale(s.shaft!.axis, change));
         s.report = { ...s.report, ...w };
       }
-      loads.add(chassis, [0, 0, 0], directionToWorld(pose, [shaft.report.housingTorque, 0, 0]));
+      loads.add(
+        chassis,
+        [0, 0, 0],
+        directionToWorld(pose, [
+          shaft.report.housingTorque,
+          0,
+          shaft.report.longitudinalHousingTorque ?? 0,
+        ])
+      );
     }
     if (state.spinAxes) {
       const history = state.spinAxes;
@@ -1266,8 +1290,9 @@ function inertialWheels(
         s.reaction = add(s.reaction, w.transportTorque);
         return w;
       });
+      const momentum = shaft?.momentum();
       const { old, next } =
-        shaft?.momentum() ??
+        momentum ??
         (rotorSpeed === undefined
           ? { old: 0, next: 0 }
           : {
@@ -1283,7 +1308,19 @@ function inertialWheels(
         next,
         dt
       );
-      transport = spinTransport(wheels, drive);
+      const longitudinal =
+        momentum?.longitudinal &&
+        spinReaction(
+          history,
+          5,
+          directionToWorld(pose, [0, 0, 1]),
+          getAngularVelocity(world, chassis),
+          momentum.longitudinal.old,
+          momentum.longitudinal.next,
+          dt
+        );
+      transport = spinTransport(wheels, drive, longitudinal);
+      if (longitudinal) loads.add(chassis, [0, 0, 0], longitudinal.transportTorque);
       loads.add(chassis, [0, 0, 0], drive.transportTorque);
     }
     for (const { report, reaction, couple, loadedBody } of solved) {
@@ -1336,6 +1373,7 @@ function inertialWheels(
   if (transport) {
     for (const [i, w] of transport.wheels.entries()) state.spinAxes!.set(w.predictedAxis, i * 3);
     state.spinAxes!.set(transport.drive.predictedAxis, 12);
+    if (transport.longitudinal) state.spinAxes!.set(transport.longitudinal.predictedAxis, 15);
   }
   // Commit only loaded patches. Uncovered strips, including those now
   // supported entirely by soil, release their previous slip history.
@@ -1390,6 +1428,7 @@ export function applyVehicle(
       ? ['clutch']
       : []),
     ...(vehicle.shaftDrive ? ['starter', 'ignition'] : []),
+    ...(vehicle.shaftDrive?.longitudinalCount ? ['differentialLocks'] : []),
     ...(vehicle.state?.spinAxes && !vehicle.rack ? ['nextSteering'] : []),
   ]);
   const { throttle, brake, steering, gear } = input;

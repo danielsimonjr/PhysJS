@@ -20,6 +20,8 @@ export interface VehicleSpinTransport {
   readonly wheels: readonly VehicleSpinReaction[];
   /** Combined reaction of the transverse drive rotors on the chassis. */
   readonly drive: VehicleSpinReaction;
+  /** Longitudinal crank, turbine, input and branch shafts where fitted. */
+  readonly longitudinal?: VehicleSpinReaction;
   /** Sum of the four wheel and drive rotor vectors. */
   readonly angularMomentum: Vec;
   readonly transportTorque: Vec;
@@ -34,18 +36,19 @@ export function steeredAxis(pose: Pose, heading: number, camber: number) {
 /** The assembly pose includes static toe and camber. A new steering command
  * can change the direction immediately, even on the very first step. */
 export function initialSpinAxes(pose: Pose, o: VehicleOptions) {
-  const axes = new Float64Array(15);
+  const axes = new Float64Array(o.shaftDrive?.driveline ? 18 : 15);
   for (let i = 0; i < 4; i++) {
     const heading = i < 2 ? (i === 0 ? 1 : -1) * (o.suspension?.steering?.toe ?? 0) : 0;
     axes.set(steeredAxis(pose, heading, o.camber?.[i] ?? 0), 3 * i);
   }
   axes.set(directionToWorld(pose, [1, 0, 0]), 12);
+  if (axes.length === 18) axes.set(directionToWorld(pose, [0, 0, 1]), 15);
   return axes;
 }
 
-export function checkedSpinAxes(value: unknown) {
-  const a = readValue('spinAxes', value, { components: 15, rule: 'finite' });
-  for (let i = 0; i < 15; i += 3) {
+export function checkedSpinAxes(value: unknown, components: number) {
+  const a = readValue('spinAxes', value, { components, rule: 'finite' });
+  for (let i = 0; i < components; i += 3) {
     if (Math.abs(Math.hypot(a[i]!, a[i + 1]!, a[i + 2]!) - 1) > 1e-9)
       throw new RangeError('expected unit spin axes');
   }
@@ -82,13 +85,17 @@ export function spinReaction(
 
 export function spinTransport(
   wheels: VehicleSpinReaction[],
-  drive: VehicleSpinReaction
+  drive: VehicleSpinReaction,
+  longitudinal?: VehicleSpinReaction
 ): VehicleSpinTransport {
   const sum = (field: 'angularMomentum' | 'transportTorque') =>
-    wheels.reduce<Vec>((total, w) => add(total, w[field]), drive[field]);
+    wheels.reduce<Vec>(
+      (total, w) => add(total, w[field]),
+      longitudinal ? add(drive[field], longitudinal[field]) : drive[field]
+    );
   const angularMomentum = sum('angularMomentum'),
     transportTorque = sum('transportTorque');
   if (![...angularMomentum, ...transportTorque].every(Number.isFinite))
     throw new RangeError('spin transport overflow');
-  return { wheels, drive, angularMomentum, transportTorque };
+  return { wheels, drive, ...(longitudinal && { longitudinal }), angularMomentum, transportTorque };
 }

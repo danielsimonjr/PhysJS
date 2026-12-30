@@ -588,6 +588,7 @@ export function setVehicleEnabled(world: World, vehicle: Vehicle, enabled: boole
   if (vehicle.rack?.column) {
     for (const body of columnBodies(vehicle.rack.column)) setBodyEnabled(world, body, enabled);
   }
+  if (vehicle.rack?.pitman) setBodyEnabled(world, vehicle.rack.pitman.arm, enabled);
   if (vehicle.rack) setBodyEnabled(world, vehicle.rack.body, enabled);
   for (const body of new Set(vehicle.struts?.flatMap(suspensionBodies)))
     setBodyEnabled(world, body, enabled);
@@ -600,6 +601,7 @@ export function detachVehicleSuspension(world: World, vehicle: Vehicle) {
   if (vehicle.rack?.column) {
     for (const body of columnBodies(vehicle.rack.column).reverse()) removeBody(world, body);
   }
+  if (vehicle.rack?.pitman) removeBody(world, vehicle.rack.pitman.arm);
   if (vehicle.rack) removeBody(world, vehicle.rack.body);
   for (const body of new Set(vehicle.struts.flatMap(suspensionBodies))) removeBody(world, body);
 }

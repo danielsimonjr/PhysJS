@@ -138,6 +138,7 @@ export type {
   VehicleColumnState,
   VehicleSteeringRotor,
 } from './vehicle-column';
+export type { VehiclePitman, VehiclePitmanState, VehiclePitmanOptions } from './vehicle-pitman';
 export type {
   VehicleSteeringOptions,
   VehicleSteeringRack,
@@ -825,11 +826,13 @@ function inertialWheels(
   const struts = vehicle.struts;
   const suspension = struts && new Set(struts.flatMap(suspensionBodies));
   if (vehicle.rack) suspension!.add(vehicle.rack.body);
+  if (vehicle.rack?.pitman) suspension!.add(vehicle.rack.pitman.arm);
   const column = vehicle.rack?.column;
   const shafts = column ? columnBodies(column) : [];
   for (const body of shafts) suspension!.add(body);
   const frontMass = vehicle.rack
     ? (getMass(world, vehicle.rack.body) +
+        (vehicle.rack.pitman ? getMass(world, vehicle.rack.pitman.arm) : 0) +
         shafts.reduce((sum, body) => sum + getMass(world, body), 0)) /
       2
     : 0;

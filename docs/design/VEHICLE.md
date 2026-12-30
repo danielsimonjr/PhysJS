@@ -1112,9 +1112,10 @@ Add `suspension.steering` to a physical TMeasy, TMsimple, PAC89, PAC02 or Chrono
 | `toe` | Initial toe-in per wheel, in radians. The left wheel starts at +toe and the right at −toe. Defaults to zero. The eyes and pivots above refer to this assembled orientation. |
 | `mass`, `inertia` | Rack mass in kg and three principal moments at the rack centre in kg m², all positive. Exclude the rack mass from the chassis. |
 | `stiffness`, `damping`, `maxForce` | Positive actuator stiffness in N/m, nonnegative damping in N s/m and positive bound on actuator force in N. |
+| `pitman` | Optional [Pitman arm and centre link](#pitman-arm-and-centre-link) in place of rack translation. |
 | `pinionRadius` | Positive pitch radius for converting rack displacement, speed and force to equivalent driver rotation, rate and torque. |
 
-A prismatic joint guides the rack along chassis X. Two rigid distance constraints join its eyes to the moving uprights. In a sliding suspension, the two front guides become cylindrical joints with translation and rotation along the kingpin. On a wishbone, both spherical joints and their arms move by the specified kingpin offset at assembly. The line through the balls is the steering axis. Removing the front yaw locks leaves steering to the tie rods. Rear suspension geometry stays unchanged.
+By default a prismatic joint guides the rack along chassis X. Two rigid distance constraints join its eyes to the moving uprights. In a sliding suspension, the two front guides become cylindrical joints with translation and rotation along the kingpin. On a wishbone, both spherical joints and their arms move by the specified kingpin offset at assembly. The line through the balls is the steering axis. Removing the front yaw locks leaves steering to the tie rods. Rear suspension geometry stays unchanged.
 
 For guided and wishbone suspensions, the solver projects the tie rods and steering arms onto the XZ plane. It follows the triangle containing the initial pose and finds the signed rack displacement that gives the requested **mean** front heading `maxSteer`. Both inner eyes must lie inboard of the matching outer eye and kingpin. Invalid geometry, zero steering leverage, unreachable lock or excessive initial toe raises an error before assembly. The physical rack has symmetric travel stops. For the trailing geometry in the measurements below, 0.5 rad mean heading requires −67.9522 mm of rack travel and gives 0.43183 and 0.56817 rad left and right wheel angles.
 
@@ -1131,6 +1132,61 @@ Input `steering` in [−1, 1] selects a fraction of this signed displacement. As
 The rack and bearings participate in controller enable, detach and checkpoint operations. Tyre queries ignore the rack and any column bodies. Removing a tie rod, replacing the actuator with a velocity drive or locking the front steering freedom invalidates the controller. Both public steering accessors require a physical rack. Omitting `suspension.steering` keeps the original prescribed steering model.
 
 This model has one front rack, rigid massless tie rods and optional column dynamics. Guided carriers and wishbones start with vertical kingpins. The [MacPherson strut](#macpherson-front-suspension) uses the top mount and lower ball to set inclination and caster, with separate three-dimensional rack calibration. It requires the default `kingpin` offset. Tie-rod joint play is omitted. The nominal geometry check covers the initial suspension height. Verify reachable travel and clearance under combined steering, suspension and bushing motion. Monitor tie-rod errors, avoid linkage toggles and increase solver iterations when transient steering forces matter.
+
+### Pitman arm and centre link
+
+[vehicle-pitman.json](../../examples/vehicle-pitman.json) replaces the translating rack with a four-bar steering linkage. A sector shaft swings a massive Pitman arm about a vertical bearing. A universal joint joins the arm to a separate centre link. At the other end a massless idler holds a spherical eye at constant distance from its chassis pivot and in the plane perpendicular to the pivot axis. The two independent constraints transmit radial and vertical loads. This leaves a free circular path with no reaction along its tangent. Both tie rods follow the moving centre link.
+
+Add `pitman` to `suspension.steering`. The steering `mount`, `mass` and `inertia` now describe the centre link. Keep `span` as the distance between the inner tie rod eyes. The example has an 8 kg link and a 0.80 m eye spacing.
+
+| Field in `steering.pitman` | Meaning | Example |
+| --- | --- | --- |
+| `lever` | Length L of both arms in m. Both pivots lie L ahead of the neutral centre link. | 0.185 |
+| `width` | Transverse spacing of the sector and idler pivots in m, centred on the chassis. | 0.70 |
+| `side` | `left` (default) or `right` selects the massive arm. The other side carries the idler. | `left` |
+| `mass`, `inertia` | Arm mass in kg and principal moments in kg m² at its midpoint, in initial chassis axes. | 3, [0.035, 0.035, 0.035] |
+
+For output angle θ about chassis −Y, an ideal parallel linkage moves both eyes laterally by L sin θ and forward by L (1 − cos θ). Positive θ moves the link towards +X. The actual poses come from the joint solver. At assembly PhysJS uses both components of this path to solve for the signed stroke that gives mean wheel heading `maxSteer`. This includes the eye height change caused by [inclined kingpins](#macpherson-front-suspension). The stroke stays short of the straight-arm toggle at |θ| = π/2.
+
+The steering interface uses **signed arc length** q = L θ in metres. The fields `travel`, `position`, `speed` and `target` refer to q and its rate. As before, input `steering` in [−1, 1] commands the corresponding fraction of `travel`. A positive steering command for the trailing arms in this example moves the link left and steers the wheels right.
+
+- The direct drive converts `stiffness` and `damping` to rotary gains by multiplying each by L². Peak torque is `maxForce` × L. In `getVehicleSteeringState`, drive `force` and `stopForce` are torques divided by L, so drive power equals `force × speed`. The measured `tieForce` remains the sum of the tie rod loads on the centre link along chassis +X.
+- With a [steering column](#handwheel-pinion-and-electric-assist), the pinion drives the sector with signed angular ratio sign(travel) × `pinionRadius` / L. A backlash of b metres permits b / L radians on each side. The input shaft centre lies one pinion radius above the sector pivot, with `column.offset` measured laterally from that pivot. The existing torsion bar and assist act through the gear mesh.
+- `vehicle.rack.body` identifies the centre link and `vehicle.rack.joint` the sector **hinge**. Live servo and limit edits on this joint use radians and N m. `vehicle.rack.pitman` exposes the `arm`, universal `journal`, idler distance `idler` and idler plane `plane`. Enable, detach, tyre filtering and scenario checkpoints include the extra body and constraints.
+- The steering state's `pitman` reports sector angle, speed, drive and stop torque, arm and link centres and velocities, and world forces on the arm at the pivot and on the link at the two ends. `displacement` gives actual link motion in chassis axes. Monitor `journalGap`, `idlerError` and `heightError` in metres.
+
+For the loaded stand, run the [MacPherson script](#macpherson-front-suspension) with `examples/vehicle-pitman.json` and replace 0.018 with 0.039 in the steering command. At the native 2 kHz reference rate the sector reached 4.630°, the link moved forward by 0.604 mm and the wheel heading reached 6.083°. Peak native drive torque was 270.83 N m, with a 1447 N peak universal reaction.
+
+#### Chrono 10 steering measurements
+
+The external control mounts a native `ChPitmanArm` on the preceding MacPherson test stands. The link, arm, universal joint and `ChLinkRevoluteSpherical` idler are native. On the fixed and vertically guided stands the probe disables the prescribed angle motor and fits a revolute bearing and `ChLinkRSDA` at the same location. This reproduces finite actuator stiffness and damping, 1232.1 N m/rad and 78.7175 N m s/rad. The target is 39 mm of sector arc times sin(2πt / 0.16). The original force cap remains inactive. A third run on the fixed stand retains Chrono's angle motor set to zero. The matching PhysJS run sets the sector limits to [0, 0] and compares the combined motor and stop moment to the negative of the native reaction on the chassis.
+
+At each frequency the table shows maximum absolute differences over both wheels after one step and every 10 ms to 160 ms. Vector differences use Euclidean norms. PhysJS used 144 iterations. The native solver, four radial contacts and three-axis hub loads match the MacPherson controls.
+
+| Maximum difference | 2 ms | 1 ms | 0.5 ms |
+| --- | ---: | ---: | ---: |
+| Fixed hub position (µm) | 58.79 | 31.75 | 18.02 |
+| Fixed centre link position (µm) | 34.89 | 16.85 | 7.591 |
+| Fixed sector torque (N m) | 0.6367 | 0.3753 | 0.2407 |
+| Fixed journal force (N) | 3.641 | 2.12 | 1.335 |
+| Loaded hub position (µm) | 20.81 | 11.16 | 6.19 |
+| Loaded centre link position (µm) | 38.33 | 20.75 | 11.68 |
+| Loaded arm position (µm) | 19.17 | 10.39 | 5.868 |
+| Loaded sector torque (N m) | 0.4485 | 0.257 | 0.1527 |
+| Loaded journal force (N) | 2.5 | 1.431 | 0.8414 |
+| Loaded idler force (N) | 1.667 | 0.8454 | 0.4241 |
+| Loaded tie rod force (N) | 2.083 | 1.083 | 1.048 |
+| Loaded wheel heading (µrad) | 272.5 | 147.2 | 82.55 |
+| Loaded radial force (N) | 1.762 | 0.8543 | 0.4046 |
+| Locked centre link position (µm) | 4.161 | 0.9936 | 0.242 |
+| Locked sector reaction (N m) | 0.4025 | 0.2042 | 0.204 |
+| Locked wheel heading (µrad) | 40.96 | 10.53 | 3.868 |
+
+At 1 kHz, the direct TypeScript and resumed Wasm runs agreed on all samples, final wheel states and world checksums. The repeats used the same JavaScript vehicle controller, loaded the scenario through YAML and restored checkpoints at 25, 93 and 126 ms.
+
+The locked sector reaction remains sensitive to the solver iteration count. At 500 Hz, increasing the iteration count from 48 through 96, 144, 192, 288 and 432 changed the first-step torque discrepancy from 0.4112 N m through 0.2599, 0.2045, 0.1555 and 0.0851 N m to 0.0336 N m. Small constraint gaps alone do not establish load convergence. At 144 iterations, loaded chassis height differences rose from 0.835 to 1.130 and 1.323 µm as step size fell from 2 to 1 and 0.5 ms. Check the signals of interest under refinement.
+
+The model assumes parallel vertical steering pivots, equal arms, a centred link at assembly, ideal bearings and a massless idler. It omits unequal-arm steering trapezoids and flexible link joints. The direct reference covers parked spindles, symmetric mounting and a left-side sector. Separate tests check both arm sides, nonlinear stroke calibration, inertia and force balance, and a rolling vehicle with column assistance and backlash. The native comparisons do not establish powered cornering or assisted gearbox accuracy.
 
 ### Handwheel, pinion and electric assist
 
@@ -1171,7 +1227,7 @@ The car starts at 11.2 m/s on a level road. At 100 ms the handwheel has turned 0
 
 #### Geometry and control
 
-Set `suspension.steering.column` on a rack with sliding or wishbone suspension. By default the two shafts spin in chassis bearings on a common longitudinal axis. Their masses add to that of the vehicle. The pinion centre sits one pitch radius above the rack. For a trailing rack, positive steering rotates both shafts about chassis −Z. For a leading rack with positive travel the axis is +Z.
+Set `suspension.steering.column` on a rack or Pitman steering gear with guided, wishbone or MacPherson suspension. By default the two shafts spin in chassis bearings on a common longitudinal axis. Their masses add to that of the vehicle. The pinion centre sits one pitch radius above the rack. For a trailing rack, positive steering rotates both shafts about chassis −Z. For a leading rack with positive travel the axis is +Z.
 
 | Field | Meaning |
 | --- | --- |

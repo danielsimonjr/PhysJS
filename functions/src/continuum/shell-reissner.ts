@@ -9,6 +9,8 @@ import { dot } from '../collision/vector';
 import { InvalidDeformation } from './nonlinear';
 import { shape, type Facet, type ShellResponse } from './shell';
 import { weighted } from './shell-reference';
+import type { SplineWorkspace } from './spline-rotation';
+import { logarithmicShell, actualOffset, mixedOffset } from './shell-log';
 
 /** Six-field resultants and strains resolved in the interpolated material triad.
  * U and V are the reference X and Y derivatives. Vector components follow
@@ -106,7 +108,7 @@ function zero() {
   return new Float64Array(size);
 }
 function accumulate(out: Jet, a: Jet, scale = 1) {
-  if (scale !== 0) for (let i = 0; i < size; i++) out[i]! += scale * a[i]!;
+  if (scale !== 0) for (let i = 0; i < out.length; i++) out[i]! += scale * a[i]!;
   return out;
 }
 function multiply(out: Jet, a: Jet, b: Jet, scale = 1) {
@@ -135,7 +137,7 @@ function reciprocal(v: Jet) {
   return out;
 }
 function project(v: Vector, direction: number[]) {
-  const z = zero();
+  const z = new Float64Array(v[0]!.length);
   for (let k = 0; k < 3; k++) accumulate(z, v[k]!, direction[k]!);
   return z;
 }
@@ -231,14 +233,31 @@ function frame(nodes: Vector[], weights: number[], reference?: number[][]) {
   return { rotated, gradient };
 }
 
-function field() {
+/** A shell strain component, its virtual gradient and its derivative with
+ * respect to the actual pose. The actual gradient defaults to the virtual one. */
+export interface ShellField {
+  value: number;
+  g: Float64Array;
+  actual?: Float64Array;
+  h: Float64Array;
+}
+export function shellField(): ShellField {
   return { value: 0, g: new Float64Array(24), h: new Float64Array(24 * 24) };
 }
-type Field = ReturnType<typeof field>;
 const index = Array.from({ length: 12 }, (_, i) => 6 * Math.floor(i / 3) + 3 + (i % 3));
 
-function rotationPart(out: Field, z: Jet, scale: number) {
+function rotationPart(out: ShellField, z: Jet, scale: number) {
   out.value += z[0]! * scale;
+  if (z.length !== size) {
+    const actual = (out.actual ??= new Float64Array(24));
+    for (const [a, i] of index.entries()) {
+      out.g[i]! += z[1 + a]! * scale;
+      actual[i]! += z[actualOffset + a]! * scale;
+      for (const [b, j] of index.entries())
+        out.h[24 * i + j]! += z[mixedOffset + 12 * a + b]! * scale;
+    }
+    return;
+  }
   let k = offset;
   for (const [a, i] of index.entries()) {
     out.g[i]! += z[a + 1]! * scale;
@@ -251,7 +270,7 @@ function rotationPart(out: Field, z: Jet, scale: number) {
   }
 }
 // axis · x_,i with its exact mixed translation-rotation Hessian.
-function translation(out: Field, axis: Vector, dx: number[], fx: number[], scale = 1) {
+function translation(out: ShellField, axis: Vector, dx: number[], fx: number[], scale = 1) {
   rotationPart(out, project(axis, fx), scale);
   for (let a = 0; a < 4; a++)
     for (let k = 0; k < 3; k++) {
@@ -259,9 +278,10 @@ function translation(out: Field, axis: Vector, dx: number[], fx: number[], scale
         w = scale * dx[a]!,
         z = axis[k]!;
       out.g[i]! += w * z[0]!;
+      if (out.actual) out.actual[i]! += w * z[0]!;
       for (const [b, j] of index.entries()) {
         const v = w * z[b + 1]!;
-        out.h[24 * i + j]! += v;
+        out.h[24 * i + j]! += out.actual ? w * z[actualOffset + b]! : v;
         out.h[24 * j + i]! += v;
       }
     }
@@ -298,7 +318,7 @@ type Point = {
   shearWeights: number[][];
 };
 
-/** Build a normalized bilinear orientation field and tie the transverse
+/** Build the selected material orientation field and tie the transverse
  * shear at edge midpoints before evaluating the in-plane stations. */
 export function reissnerGeometry(
   section: Facet,
@@ -306,25 +326,34 @@ export function reissnerGeometry(
   positions: number[][],
   quaternions: number[][],
   chrono = false,
-  reference?: number[][]
+  reference?: number[][],
+  interpolation: 'normalized' | 'logarithmic' | 'chrono-10' = 'normalized',
+  work: SplineWorkspace = new Map()
 ) {
   const sign = chrono ? 1 : -1;
-  const nodes = rotations(
-    reference ? quaternions.map((q, i) => quaternionMultiply(q, reference[i]!)) : quaternions
-  );
+  function normalized() {
+    const nodes = rotations(
+      reference ? quaternions.map((q, i) => quaternionMultiply(q, reference[i]!)) : quaternions
+    );
+    return (n: number[]) => frame(nodes, n, reference);
+  }
+  const interpolate =
+    interpolation === 'normalized'
+      ? normalized()
+      : logarithmicShell(section, quaternions, reference, interpolation === 'chrono-10', work);
   const transverse = ties.map(({ gradient, values }) => {
-    const d = frame(nodes, values, reference).rotated(section.z);
-    const out = field();
+    const d = interpolate(values).rotated(section.z);
+    const out = shellField();
     translation(out, d, gradient, weighted(gradient, positions));
     return out;
   });
   return ({ n, dx, dy, shearWeights, axes = section }: Point) => {
-    const state = frame(nodes, n, reference);
+    const state = interpolate(n);
     const a = state.rotated(axes.x),
       b = state.rotated(axes.y);
     const fx = weighted(dx, positions),
       fy = weighted(dy, positions);
-    const data = Array.from({ length: 12 }, field);
+    const data = Array.from({ length: 12 }, shellField);
     translation(data[0]!, a, dx, fx);
     translation(data[1]!, b, dy, fy);
     data[0]!.value -= 1;
@@ -350,6 +379,10 @@ export function reissnerGeometry(
         const w = shearWeights[k]![i]!,
           out = data[6 + k]!;
         out.value += w * tie.value;
+        if (tie.actual) {
+          const actual = (out.actual ??= new Float64Array(24));
+          for (let j = 0; j < 24; j++) actual[j]! += w * tie.actual[j]!;
+        }
         for (let j = 0; j < 24; j++) out.g[j]! += w * tie.g[j]!;
         for (let j = 0; j < 24 * 24; j++) out.h[j]! += w * tie.h[j]!;
       }

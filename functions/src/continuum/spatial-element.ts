@@ -1,3 +1,6 @@
+import type { SplineSpan } from './spline-geometry';
+import type { SplineStation } from './spline-element';
+import { beamDifferential, type Jet, type Vector } from './beam-differential';
 import { quaternionRotate } from '@danielsimonjr/mathts-functions';
 import { cosseratTrial, type CosseratLaw, type CosseratResponse } from './cosserat';
 import type { BeamProfile } from './tapered-beam';
@@ -17,6 +20,8 @@ export interface SpatialMember {
   readonly transverse?: BeamShear;
   readonly profile?: BeamProfile;
   readonly cosserat?: CosseratLaw;
+  /** Local support of one higher-order spline span. */
+  readonly spline?: SplineSpan;
 }
 
 /** Local result for a spatial member. */
@@ -26,82 +31,36 @@ export interface SpatialMemberResult {
   strain: number;
   /** Material response in the midpoint axes for a Cosserat member. */
   cosserat?: CosseratResponse;
+  /** Gauss data in increasing span coordinate for a spline. Scalars above
+   * and below are arc-length means, except for the integrated twist. */
+  stations?: SplineStation[];
   axialForce: number;
   /** End B minus end A about the corotated X axis. */
   twist: number;
   torsionMoment: number;
   /** Corotating X, Y, Z axes in world space. */
   axes: number[][];
-  /** Section rotation vectors at both ends in the corotating axes. */
+  /** Section rotation vectors at both ends, or relative control rotations for a spline. */
   localRotations: number[][];
-  /** World-frame nodal forces and moments at A, then at B. */
+  /** World-frame nodal forces and moments, in element control order. */
   endActions: number[];
 }
 
-// Second derivatives with respect to the 12 instantaneous Cartesian increments.
-// A jet packs value, gradient and lower-triangular Hessian in that order.
-// Differentiating the frame as well as the material law retains geometric stiffness.
-type Jet = Float64Array;
-type Vector = Jet[];
-const n = 12,
-  offset = n + 1,
-  size = offset + (n * (n + 1)) / 2;
-
-function variable(x: number, i = -1) {
-  const z = new Float64Array(size);
-  z[0] = x;
-  if (i >= 0) z[1 + i] = 1;
-  return z;
-}
-
-function linear(a: Jet, b: Jet, factor = 1) {
-  const z = new Float64Array(size);
-  for (let i = 0; i < size; i++) z[i] = a[i]! + factor * b[i]!;
-  return z;
-}
-
-function product(a: Jet, b: Jet) {
-  const z = new Float64Array(size);
-  const x = a[0]!,
-    y = b[0]!;
-  z[0] = x * y;
-  let k = offset;
-  for (let i = 1; i <= n; i++) {
-    z[i] = a[i]! * y + x * b[i]!;
-    for (let j = 1; j <= i; j++, k++) z[k] = a[k]! * y + x * b[k]! + a[i]! * b[j]! + a[j]! * b[i]!;
-  }
-  return z;
-}
-
-function unary(a: Jet, value: number, first: number, second: number) {
-  const z = new Float64Array(size);
-  z[0] = value;
-  let k = offset;
-  for (let i = 1; i <= n; i++) {
-    z[i] = first * a[i]!;
-    for (let j = 1; j <= i; j++, k++) z[k] = first * a[k]! + second * a[i]! * a[j]!;
-  }
-  return z;
-}
-
-const combine = (a: Vector, b: Vector, factor = 1) => a.map((v, i) => linear(v, b[i]!, factor));
-const scale = (v: Vector, a: Jet) => v.map((x) => product(x, a));
-const dot = (v: Vector, w: Vector) =>
-  linear(linear(product(v[0]!, w[0]!), product(v[1]!, w[1]!)), product(v[2]!, w[2]!));
-function cross(v: Vector, w: Vector) {
-  return v.map((_, k) => {
-    const i = (k + 1) % 3,
-      j = (k + 2) % 3;
-    return linear(product(v[i]!, w[j]!), product(v[j]!, w[i]!), -1);
-  });
-}
-const values = (v: Vector) => v.map((x) => x[0]!);
-
-function inverseLength(squared: Jet) {
-  const x = squared[0]!,
-    v = 1 / Math.sqrt(x);
-  return unary(squared, v, (-0.5 * v) / x, (0.75 * v) / (x * x));
-}
+const {
+  variable,
+  linear,
+  product,
+  unary,
+  combine,
+  scale,
+  dot,
+  cross,
+  values,
+  inverseLength,
+  orientationJet,
+  actionsFromEnergy,
+  offset,
+} = beamDifferential(12);
 
 // At the zero increment, the first three terms of exp([dθ]×) give its exact
 // value, gradient and Hessian. The actual Newton motion uses full quaternions.
@@ -149,18 +108,6 @@ function localRotation(frame: Vector[], section: Vector[]): Vector {
       j = (k + 2) % 3;
     return product(half, linear(r[j]![i]!, r[i]![j]!, -1));
   });
-}
-
-// In a small neighborhood of the current pose, the unit quaternion of
-// a left spatial increment is [1-|d|²/8,d/2] to second order.
-function orientationJet(q: number[], first: number) {
-  const d = [0, 1, 2].map((i) => variable(0, first + i));
-  const r = q.slice(1).map((x) => variable(x));
-  const half = linear(variable(1), dot(d, d), -0.125);
-  return [
-    linear(product(half, variable(q[0]!)), dot(d, r), -0.5),
-    ...combine(combine(scale(r, half), d, 0.5 * q[0]!), cross(d, r), 0.5),
-  ];
 }
 
 // The normalized sum of the two quaternions is the geodesic midpoint.
@@ -333,23 +280,4 @@ export function spatialElement(
     endActions,
   };
   return { elastic: 0.5 * energy[0]!, tangent, result, extension };
-}
-
-function actionsFromEnergy(energy: Jet, factor: number) {
-  const endActions = Array.from(energy.slice(1, offset), (v) => v * factor);
-  const tangent = Array.from({ length: n }, () => new Array<number>(n));
-  let index = offset;
-  for (let i = 0; i < n; i++)
-    for (let j = 0; j <= i; j++) tangent[i]![j] = tangent[j]![i] = factor * energy[index++]!;
-  // The pullback Hessian is symmetric. Convert to the derivative of
-  // physical world moments under left increments, H - [M]× / 2.
-  for (const start of [3, 9])
-    for (let i = 0; i < 3; i++) {
-      const j = start + ((i + 1) % 3),
-        l = start + ((i + 2) % 3);
-      const h = 0.5 * endActions[start + i]!;
-      tangent[j]![l]! += h;
-      tangent[l]![j]! -= h;
-    }
-  return { endActions, tangent };
 }

@@ -1,3 +1,4 @@
+import type { BeamSpline } from './spline-geometry';
 import { readValue } from '../world/validate';
 import { fields } from './common';
 import { InvalidDeformation } from './nonlinear';
@@ -12,11 +13,13 @@ export interface CosseratPlasticity {
   readonly kinematicHardening?: readonly number[];
 }
 
-/** One-point linear Cosserat member. Shear rigidities are required. */
+/** Cosserat member, linear at one point unless a spline is requested. Shear rigidities are required. */
 export interface CosseratBeam {
+  /** Use a clamped higher-order control net instead of two endpoints. */
+  readonly spline?: BeamSpline;
   readonly plasticity?: CosseratPlasticity;
-  /** Exact derivatives of midpoint strain energy by default. 'average'
-   * distributes the force couple equally as in an order-one Chrono beam. */
+  /** Exact derivatives of section strain energy by default. 'average'
+   * distributes the force couple by basis value as in Chrono 10. */
   readonly momentRule?: 'variational' | 'average';
   /** By default only converged states advance the material. Select 'velocity-predictor'
    * to include a free-flight excursion before each converged dynamic substep. */
@@ -66,7 +69,7 @@ export function cosseratLaw(
   input: CosseratBeam,
   offset: number
 ): CosseratLaw {
-  fields('cosserat', input, ['plasticity', 'momentRule', 'historyRule']);
+  fields('cosserat', input, ['plasticity', 'momentRule', 'historyRule', 'spline']);
   const { plasticity, momentRule = 'variational', historyRule = 'converged' } = input;
   if (
     historyRule !== 'converged' &&
@@ -108,7 +111,8 @@ export function validateCosseratHistory(history: Float64Array) {
 export function cosseratTrial(
   law: CosseratLaw,
   strain: number[],
-  history: Float64Array
+  history: Float64Array,
+  station = 0
 ): CosseratResponse {
   const { rigidity, plasticity: m } = law;
   const stress = zeros(),
@@ -127,8 +131,9 @@ export function cosseratTrial(
       a = 0,
       D = K;
     if (m) {
-      p = history[m.offset + i]!;
-      a = history[m.offset + 6 + i]!;
+      const offset = m.offset + 12 * station;
+      p = history[offset + i]!;
+      a = history[offset + 6 + i]!;
       const Y = m.yield[i]!,
         H = m.hardening[i]!,
         B = m.kinematicHardening[i]!;

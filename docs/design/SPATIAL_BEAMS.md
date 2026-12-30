@@ -1,6 +1,6 @@
 # Spatial corotational beams
 
-Use `spatial-beam` for three-dimensional frames that undergo large rigid rotations while each member bends, stretches and twists. The default member is elastic. Use a [Cosserat member](COSSERAT_BEAMS.md) for finite relative rotations, independent yield thresholds, combined hardening and load reversals. Multiple members can share one joint orientation, including at corners. Run `bun run build` and `bun examples/spatial-beam.ts` for a cantilever under combined force and rotating torque. The example also releases the loads and integrates the return motion.
+Use `spatial-beam` for three-dimensional frames that undergo large rigid rotations while each member bends, stretches and twists. The default member is elastic. Use a [Cosserat member](COSSERAT_BEAMS.md) for finite relative rotations, independent yield thresholds, combined hardening and load reversals. For curved members or smooth higher-order interpolation, use a [B-spline control net](BEAM_SPLINES.md) inside a Cosserat member. Multiple members can share one joint orientation, including at corners. Run `bun run build` and `bun examples/spatial-beam.ts` for a cantilever under combined force and rotating torque. The example also releases the loads and integrates the return motion.
 
 Set [`shearRigidity`](TIMOSHENKO.md) on a member to include transverse shear and anisotropic rotary inertia. Supply [endSection and offset centers](TAPERED_BEAMS.md) for a variable or eccentric section. Use `spatialBeamSection` for local section fields.
 

@@ -109,7 +109,7 @@ import {
 import { BoxJoints } from './box-joints';
 import { requireSlot } from './world/handles';
 import { getAxisLocks, setAxisLocks, setDamping, setGravity, sleepBody } from './world/mobility';
-import { step } from './world/step';
+import { refreshBoxContacts, step } from './world/step';
 
 /** Continuous impact with additional Box recovery data. */
 export interface BoxContinuousImpact extends ContinuousImpact {
@@ -282,7 +282,7 @@ export interface BoxReplayOptions {
   readonly continuous?: boolean;
   /** Maximum retained frames, including the starting state. Default 600. */
   readonly capacity?: number;
-  /** PhysJS stepper for each substep or ordered frame, e.g. createWasmStepper(). */
+  /** PhysJS stepper for positive-duration substeps or ordered frames, e.g. createWasmStepper(). */
   readonly advance?: typeof step;
 }
 
@@ -937,8 +937,14 @@ function frame(
   refine = false,
   callbacks?: { readonly filter: boolean }
 ) {
-  if (dt <= 0 || count < 1 || count > 1024)
+  if (dt < 0 || count < 1 || count > 1024)
     throw new RangeError('invalid frame time or substep count');
+  // Native Step(0) updates pairs once without integrating, even if the
+  // recording requests multiple substeps. Never run a zero-time sweep.
+  if (dt === 0) {
+    advance(world, dt);
+    return [];
+  }
   const { force, torque } = world.bodies.fields;
   const clip =
     continuous && (mixed || response === 'deferred')
@@ -1401,13 +1407,15 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
       transitions?.prepare(afterFrame + 1);
       events.prepare(afterFrame + 1, mixed);
     }
-    if (!mixed || passes === 1) masses.inertia.beforeSubstep(destination, dt);
-    advance(destination, dt, {
+    if (dt > 0 && (!mixed || passes === 1)) masses.inertia.beforeSubstep(destination, dt);
+    const run = dt === 0 ? refreshBoxContacts : advance;
+    run(destination, dt, {
       ...timing,
       ...control.hooks(options.useContactDefaults, mixed ? passes : undefined),
-      ...(boxTurn && {
-        [normalizedRotation]: { maxSpeed: Math.PI / (4 * frameDuration), fastRotation },
-      }),
+      ...(dt > 0 &&
+        boxTurn && {
+          [normalizedRotation]: { maxSpeed: Math.PI / (4 * frameDuration), fastRotation },
+        }),
       ...(masses.inertia.pending.size && { [cachedConstraintInertia]: masses.inertia.pending }),
       ...events.hooks(),
       ...(destination === world &&
@@ -1441,10 +1449,10 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
       ),
     });
     if (destination === world) {
-      if (mixed) joints.disabledReactions(passes / dt);
+      if (mixed && dt > 0) joints.disabledReactions(passes / dt);
       events.commit(afterFrame + 1, frameSensors);
       transitions?.commit(afterFrame + 1);
-      joints.report(afterFrame + 1, mixed);
+      if (dt > 0) joints.report(afterFrame + 1, mixed);
     }
   };
   const history = createRecording(world, options.capacity);
@@ -1575,12 +1583,12 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
           awake?.update(body);
         } else if (joints.creates(op)) joints.create(op, r, bodies, islands);
         else if (op === 0x80) {
-          islands?.begin();
+          frameDuration = r.number();
+          passes = r.int();
+          if (frameDuration > 0) islands?.begin();
           proxies?.refresh();
           discovery?.prepare();
           if (afterFrame) hints?.nextFrame();
-          frameDuration = r.number();
-          passes = r.int();
           const crossings = frame(
             world,
             frameDuration,
@@ -1602,7 +1610,8 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
             callbacks
           );
           hits?.finish(afterFrame + 1);
-          islands?.finish(frameDuration);
+          if (frameDuration === 0) islands?.refresh();
+          else islands?.finish(frameDuration);
           discovery?.finish();
           if (frameSensors)
             events.sampleSensors(
@@ -1622,7 +1631,8 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
             contactImpulseHistory.set(index, impulses.finish());
             contactImpulseHistory.delete(index - history.capacity);
           }
-          if (options.reportJointReactions) joints.sampleReactions(passes / frameDuration);
+          if (options.reportJointReactions)
+            joints.sampleReactions(frameDuration > 0 ? passes / frameDuration : 0);
           jointHistory.set(index, joints.checkpoint());
           jointHistory.delete(index - history.capacity);
           subscriptionHistory.set(index, events.bindings());

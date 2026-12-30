@@ -92,6 +92,16 @@ seekFrame(world, history, 3);
 console.log(world.time, getPosition(world, ball));
 ```
 
+### Collision-only frames
+
+A recorded Box2D or Box3D `World_Step(0, count)` refreshes contacts and sensors once. A teleport, filter edit or disabled body can produce an entry or exit while paused. Replay saves a new history frame and leaves `world.time` and `world.steps` unchanged. Use the frame index when seeking or resuming. The `advance` callback runs only on positive durations. Both direct PhysJS steppers still require a positive time step. Recording playback rejects negative or nonfinite durations and substep counts outside 1–1024.
+
+The refresh preserves pending loads and skips sweeps, motion, sleep timers and velocity solving. With `constraintOrder: 'box'`, surviving contacts keep their cached impulses and graph slots. Separating and then bringing the same two shapes back together starts a cold contact. `contactImpulseHistory` contains no new samples during a pause, even though a native manifold can still show the last solved impulse. With `reportJointReactions: true`, the native force readback uses zero inverse duration on these frames.
+
+The [regression tests](../../functions/tests/box-refresh.test.ts) replay Box2D 3.2.0 and Box3D 0.1.0 recordings from both construction and populated images. They use [directed sensor callbacks](#directional-sensor-filters) and restore a paused frame across the TypeScript and WASM backends. The four streams match 54 filter calls, 68 visitor lists, 39 sensor transitions and 22 solid contact transitions. A distance link reports −12 N and +9 N on the two 15 ms frames. In the separate [planar](../../functions/tests/fixtures/refresh-cache-b2.csv) and [spatial](../../functions/tests/fixtures/refresh-cache-b3.csv) controls the paused cache retains 0.06 N·s, clears on separation and later retains 0.09 N·s. The total normal impulse difference on solved frames is below 0.000001 N·s.
+
+The sensor controls reject a single Box2D chain edge and a whole Box3D visitor mesh before child tests. Box3D 0.1.0 provides no convex proxy for a visiting mesh. PhysJS tests individual children when the callback accepts a nonconvex visitor. The controls cover a single worker without sweeps or sleeping.
+
 ### Embedded initial worlds
 
 | Recording | Embedded image | Layout hash | Body, simulation, state and shape sizes in bytes |

@@ -30,7 +30,10 @@ import {
   type HydraulicOptions,
   type HydraulicState,
   type HydraulicLink,
+  type HydraulicRail,
+  type HydraulicRailState,
 } from './hydraulics';
+import { checkRail } from './hydraulic-rail';
 import { linkEdges, resolveHydraulicLinks } from './hydraulic-links';
 import { skinNames, instantiateSoftBody, type ScenarioSoftBody } from './soft-scenario';
 import {
@@ -174,6 +177,8 @@ export function applyScenarioHydraulic(
   dt: number
 ) {
   const binding = resolve(scene.hydraulics, id, 'hydraulic actuator');
+  if (scene.hydraulicRail)
+    throw new RangeError('rail-fed actuators require stepScenarioHydraulics');
   if (scene.scenario.hydraulicLinks?.some((l) => l.driveA === id || l.driveB === id))
     throw new RangeError('linked actuators require stepScenarioHydraulics');
   const result = applyHydraulicActuator(
@@ -275,6 +280,8 @@ export interface Scenario {
   readonly hydraulics?: readonly ScenarioHydraulic[];
   /** Bidirectional connections between named cylinder chambers. */
   readonly hydraulicLinks?: readonly HydraulicLink<string>[];
+  /** One shared pressure line feeding all named actuators. */
+  readonly hydraulicRail?: HydraulicRail;
   readonly shellTires?: readonly ScenarioShellTire[];
   readonly softBodies?: readonly ScenarioSoftBody[];
   readonly softSkins?: readonly ScenarioSoftSkin[];
@@ -298,6 +305,10 @@ export interface LoadedScenario {
   readonly joints: ReadonlyMap<string, JointHandle>;
   readonly controllers: ReadonlyMap<string, LoadedController>;
   readonly hydraulics: ReadonlyMap<string, LoadedHydraulic>;
+  readonly hydraulicRail?: {
+    readonly options: HydraulicRail['options'];
+    state: HydraulicRailState;
+  };
   /** Call applyShellTire for each tire before advancing the world. */
   readonly shellTires: ReadonlyMap<string, ShellTire>;
   /** Advance these together with stepSoftBodies on the same world. */
@@ -325,6 +336,7 @@ const rootKeys = new Set([
   'controllers',
   'hydraulics',
   'hydraulicLinks',
+  'hydraulicRail',
   'shellTires',
   'softBodies',
   'softSkins',
@@ -590,6 +602,12 @@ function build(scenario: Scenario): LoadedScenario {
       resolveHydraulicLinks(scenario.hydraulicLinks, [...hydraulics.keys()]),
       hydraulics.size
     );
+  const rail = scenario.hydraulicRail;
+  if (rail !== undefined) {
+    requireRecord('hydraulic rail', rail);
+    rejectUnknownKeys('hydraulic rail', rail, new Set(['options', 'state']));
+    checkRail([...hydraulics.values()], rail);
+  }
   const shellTires = new Map<string, ShellTire>();
   const tireKeys = new Set(['id', 'rim', 'options']);
   for (const [id, spec] of rows('shell tires', scenario.shellTires ?? [])) {
@@ -678,6 +696,7 @@ function build(scenario: Scenario): LoadedScenario {
     joints,
     controllers,
     hydraulics,
+    ...(rail && { hydraulicRail: { options: rail.options, state: structuredClone(rail.state) } }),
     shellTires,
     softBodies,
     softSkins,

@@ -65,7 +65,7 @@ function slope(dp: number, port: Orifice) {
     : (0.5 * port.coefficient) / Math.sqrt(magnitude);
 }
 
-interface Edge {
+export interface Edge {
   a: number;
   b: number;
   port: Orifice;
@@ -129,6 +129,8 @@ export interface ChamberEquation {
   factor: number;
   head: number;
   valve: Orifice;
+  /** An inlet spool can expose both reservoirs in one reversal step. */
+  drain?: { head: number; port: Orifice };
   relief: { threshold: number; conductance: number } | undefined;
 }
 
@@ -149,7 +151,7 @@ export function solveLinks(
   function evaluate(p: number[]) {
     const jacobian = nodes.map(() => new Array<number>(nodes.length).fill(0));
     const inflows = p.map(() => 0);
-    const terms = nodes.map(({ base, factor, head, valve, relief }, i) => {
+    const terms = nodes.map(({ base, factor, head, valve, drain, relief }, i) => {
       const pressure = p[i]!,
         dp = pressure - head;
       const open = relief && pressure > relief.threshold;
@@ -158,12 +160,19 @@ export function solveLinks(
       jacobian[i]![i] = 1 / factor + derivative + vent;
       const directional = flow(dp, valve);
       const discharge = open ? vent * (pressure - relief.threshold) : 0;
-      const residual = (pressure - base) / factor + directional + discharge;
+      let residual = (pressure - base) / factor + directional + discharge;
       // Quantities close to equal pressure can lose digits in the subtraction.
-      const scale =
+      let scale =
         (Math.abs(pressure) + Math.abs(base)) / factor +
         derivative * (Math.abs(pressure) + Math.abs(head)) +
         vent * Math.abs(pressure);
+      if (drain) {
+        const drop = pressure - drain.head;
+        const gain = slope(drop, drain.port);
+        jacobian[i]![i]! += gain;
+        residual += flow(drop, drain.port);
+        scale += gain * (Math.abs(pressure) + Math.abs(drain.head));
+      }
       return { residual, scale };
     });
     const links = edges.map(({ a, b, port }) => {

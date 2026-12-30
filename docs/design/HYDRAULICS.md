@@ -59,6 +59,74 @@ An optional final argument accepts `forceTolerance` in N (default 1e−7), `maxI
 
 Each Newton update typically costs one trial rigid step per cylinder plus a step to check the correction. This is intended for small groups of actuators. Prefer the queued API above when cost matters more than resolving fluid feedback in the same step. The sweep check uses straight segments between pin positions and rejects travel through full compression even if both final chamber lengths would be positive. Large rotations and fast changes of contact or cushion state require smaller dt. If the initial trials overtravel, the Jacobian is singular or no correction reduces the residual, the step can fail. Reduce dt or use an appropriate force tolerance at the world’s length scale.
 
+## Shared pressure supply
+
+Use a `hydraulicRail` when several loaded cylinders draw from a finite oil volume. The inlet valve meters oil between the rail and either the pump or the tank. Opening one cylinder's valve can lower the pressure available to all the others. A load can also force oil back into the line. Without a rail, each actuator retains its constant supply pressure.
+
+The [two-strut example](../../examples/hydraulic-rail.json) charges, holds, vents and recharges a shared line while two loaded valves reverse. The piston chambers also exchange oil through a 1.5 mm [cross-link](#cross-linked-suspension).
+
+```ts
+import { readFileSync } from 'node:fs';
+import { loadScenario, stepScenarioHydraulics } from '@danielsimonjr/physjs';
+
+const s = loadScenario(readFileSync('examples/hydraulic-rail.json', 'utf8'));
+let heat = 0;
+for (let ms = 0; ms < 48; ms++) {
+  const L = ms < 12 ? 0.75 : ms < 32 ? -0.55 : 0.5;
+  const R = ms < 8 ? 0 : ms < 24 ? 0.8 : ms < 36 ? -0.65 : 0.2;
+  const railCommand = ms < 12 ? 0.85 : ms < 20 ? 0 : ms < 28 ? -0.6 : ms < 44 ? 1 : 0;
+  const out = stepScenarioHydraulics(s, { L, R }, 0.001, { railCommand });
+  const rail = out.rail!;
+  heat += (rail.valvePower + rail.reliefPower) * 0.001;
+  if (ms === 27) console.log(rail.next.pressure / 1e6); // about 6.17 MPa
+}
+console.log(heat); // about 89.43 J
+```
+
+All cylinder settings must have the same nominal `supply` and `tank` pressures. The rail supplies all cylinders in the call. Each directional valve uses the current rail pressure on its supply side, including the rod side after reversal. The other side still returns to tank. The solver couples all chamber and rail pressures in the same implicit trial with the end motion of the actuator pins. It also supports relief and the optional third hose.
+
+| Call | Inputs and restart |
+| --- | --- |
+| `stepHydraulicNetwork(cylinders, links, dt, rail)` | Prescribed piston motion. Supply `rail` as `{ options, state, command }`. Pass `[]` if no cross-links are present. |
+| `stepHydraulicWorld(world, drives, dt, { rail, links })` | Coupled motion. As in the prescribed call, retain `out.rail.next` and every `out.results[i].next` for the next step. |
+| `stepScenarioHydraulics(scene, commands, dt, { railCommand })` | Set `hydraulicRail: { options, state }` in JSON or YAML. A signed `railCommand` is required exactly when this binding is present. The call updates `scene.hydraulicRail.state`. Use `snapshotScenario` to capture it with the cylinder and mechanical states. |
+
+The state is `{ pressure, spool }` in Pa and signed normalized travel. Set `options.volume` in m³ and optionally `bulk` in Pa, default 1.5e9, for effective line compliance C = volume / bulk. Inlet settings `frequency`, `deadZone`, `ratedFlow`, `ratedPressure` and `transition` use the cylinder valve defaults. The optional rail `relief` accepts a tank-relative `crackingPressure` in Pa and a `conductance` in m³/(s Pa). Return paths bypass that relief.
+
+The command is clamped to [−1, 1]. Positive spool connects pump to rail, negative spool connects rail to tank, and the dead zone closes both ports. A zero command lets the spool decay toward the center. Flow can reverse before or after a command change as the load changes. With a constant command c, the first-order solution at time t is `c + (u₀ − c) exp(−2πft)`. Choose the rail's `spoolIntegration` independently of the actuator spools.
+
+- `implicit` (default) uses backward Euler and the final opening.
+- `exact` uses the exponential solution and the final opening.
+- `average` uses the exponential solution and integrates the positive and negative opening separately over the interval, excluding time inside the dead zone. It can account for both pumping and draining within one reversal. Flow and power use these average openings at the final rail pressure. This option applies only to the inlet.
+
+### Volume and energy
+
+The rail report gives `pumpFlow` from pump to rail, `drainFlow` from rail to tank, `flow` equal to their difference, `demandFlows` toward each actuator in drive order, their sum `demand` and discharge `reliefFlow`, all in m³/s. Negative demand returns oil. All these rates use the same pressure and spool solution. Chamber `linkInflows` count only explicit cross-links. Check `C × (pEnd − pStart) / dt = flow − demand − reliefFlow`. The reported `pressureRate` uses this net inflow and `spoolRate` is the final spool derivative.
+
+Power uses tank pressure as the reference. `pumpPower` is signed input, `deliveryPower` is signed output to the cylinder valves and `valvePower` and `reliefPower` are losses in the inlet and rail relief. These losses exclude the actuator valves and cross-links. For tank-relative pressure P, storage is C P² / 2. Over one backward Euler step, input minus delivery and losses times dt equals the storage change plus C (ΔP)² / 2. This last term is numerical dissipation. The [tests](../../functions/tests/hydraulic-rail.test.ts) check this balance with reverse pump work and simultaneous charge and drain exposure.
+
+### Native pressure and motion controls
+
+The [144 samples](../../functions/tests/fixtures/chrono-hydraulic-rail.csv) use a composed Chrono 10.0.0 ODE. A `ChHydraulicDirectionalValve4x3` provides the inlet spool derivative and the signed flow at its first outlet. Two `ChHydraulicActuator2` instances receive the current rail pressure at every evaluation. Use native chamber derivatives, valve flows and cylinder force. The test adds the common compliance and a linear relief law because stock actuators assume a fixed supply. The third case also uses a native `ChHydraulicThrottleValve` between the piston chambers.
+
+Each strut moves 900 kg on a 200000 N/m spring and 2500 N s/m damper against 1.25 m/s². Use the example for initial pressures, the 0.4 L rail with 250 MPa effective bulk modulus and the 55 Hz inlet rated at 0.6 L/s at 3.5 MPa. The 12 MPa source and 0.1 MPa return are fixed. Run the commands above and sample every 4 ms. Cases 0 and 1 omit the relief and cross-link. Case 0 holds R at zero. The native implicit solution uses `ChSystemSMC`, sparse QR and `EULER_IMPLICIT` with 60 iterations and tolerances 1e−11 and 1e−10. Independent RK4 integrations of the same component equations at 128 and 256 kHz agreed within 4e−6 J of inlet and relief loss.
+
+| Case | Pressure at 28 ms, 1 kHz | Loss at 48 ms, 1 kHz | Loss at 48 ms, 4 kHz | Loss at 48 ms, RK4 256 kHz |
+| --- | ---: | ---: | ---: | ---: |
+| 0. L commanded | 7.61 MPa | 59.048 J | 61.773 J | 62.905 J |
+| 1. Both commanded | 6.44 MPa | 65.999 J | 68.144 J | 69.018 J |
+| 2. Both with relief and cross-link | 6.17 MPa | 89.425 J | 92.682 J | 94.018 J |
+
+At matching implicit steps, PhysJS differed from Chrono by less than 0.0002 Pa across all pressures, 2e−6 N in force, 8e−14 m in stroke and 2e−9 J in loss. In case 1 at 28 ms, L returned oil while R drew a smaller flow. Net demand at 1 kHz was −29.9 mL/s. At 4 kHz the following peaks compare case 1 with 256 kHz RK4.
+
+| Inlet integration | Spool | Rail pressure | Cumulative metered volume | Cylinder force |
+| --- | ---: | ---: | ---: | ---: |
+| Implicit | 0.0213 | 24.79 kPa | 62.2 µL | 1003 N |
+| Exact endpoint | < 2e−14 | 38.57 kPa | 65.3 µL | 994 N |
+| Average opening | < 2e−14 | 18.11 kPa | 8.05 µL | 1022 N |
+
+The averaged opening reduced the pressure and volume errors in this case. Peak cylinder force still requires timestep refinement. The model represents a single lumped volume with a fixed-pressure upstream source. It omits pump shaft torque, line wave propagation, vapor formation, flow saturation beyond the valve law and thermal feedback. Pressures use a common gauge and can cross the return pressure.
+
 ## Cross-linked suspension
 
 A loaded cylinder can displace oil into a second cylinder with both directional valves shut. The [paired bogie example](../../examples/hydraulic-bogies.yaml) connects the piston chambers with a 3 mm orifice and the rod chambers with a 2 mm orifice. Pressing the left bogie upward raises its piston pressure. The right bogie then extends. Swapping the two receiving chambers makes a crossed circuit. These connections can also bridge two chambers of one cylinder or form a network with several branches.

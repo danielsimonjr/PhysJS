@@ -1,5 +1,12 @@
 # @danielsimonjr/physjs-core
 
+## 0.12.0
+
+### Minor Changes
+
+- 83cd69e: Hold collider mass or local principal inertia fixed across geometry edits. Add an optional first-vertex polar moment for planar triangles.
+- 83cd69e: Couple URDF mimic joints with signed ratios and offsets in rigid and reduced systems. Integrate spatial beams and shells adaptively, including sparse systems and cohesive damage. Retry zero-time collisions in deferred Box replay using the moving shape and the target geometry.
+
 ## 0.11.0
 
 ### Minor Changes

@@ -8,6 +8,7 @@ import {
   createWorld,
   createParallelStepper,
   createWasmStepper,
+  stepWithReports,
   checksum,
   getJointReaction,
   setPosition,
@@ -90,6 +91,12 @@ it('solves independent islands on worker threads with the serial order of reacti
           expect(getJointReaction(w, joint)).toEqual(getJointReaction(serial, joint));
         expect(checksum(w)).toBe(checksum(serial));
       }
+      const expected = stepWithReports(serial, 1 / 120, reference);
+      const measured = await stepWithReports(w, 1 / 120, parallel);
+      expect(measured).toEqual(expected);
+      expect(measured.moves.length).toBeGreaterThan(0);
+      expect(measured.contacts.length).toBeGreaterThan(0);
+      expect(checksum(w)).toBe(checksum(serial));
     }
   } finally {
     await Promise.all(workers.map((worker) => worker.terminate()));

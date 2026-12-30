@@ -454,6 +454,46 @@ for (const event of drainEvents(world)) {
 
 Each solved manifold can emit one `hit` followed by one `contactForce` event per step. The hit is the contact point with the fastest pre-solve closing speed among those receiving a positive normal impulse. The point is the initial surface midpoint. This includes speculative impacts that apply an impulse before penetration. Force reports sum the normal impulses and divide by the timestep. They include the vector acting on collider B, its magnitude, the peak point force magnitude and direction, and the manifold point count. Friction is excluded. Normals point from the lower handle toward the higher handle. Positions and directions use world xyz in both dimensions. Sensors and disabled solver pairs produce no impulse reports. Overlap transitions retain their separate semantics.
 
+### Body motion and pair inspection
+
+`stepWithReports` returns the final frame poses, newly queued events and per-point solver results. It accepts the usual stepper and optional hooks. With `createParallelStepper`, await the result. Reports own copies of the data and do not drain the existing event queue. Read or drain the regular queue outside the hooks.
+
+```ts
+import {
+  createWasmStepper,
+  getBodyContacts,
+  querySensorOverlaps,
+  stepWithReports,
+  type ColliderHandle,
+  type World,
+} from '@danielsimonjr/physjs';
+
+const advance = createWasmStepper();
+export function observe(world: World, sensor: ColliderHandle) {
+  const report = stepWithReports(world, 1 / 60, advance);
+  for (const move of report.moves) {
+    const contacts = getBodyContacts(world, move.body);
+    console.log(move.position, move.rotation, move.fellAsleep, contacts.length);
+  }
+  return querySensorOverlaps(world, sensor);
+}
+```
+
+Each enabled, awake dynamic or kinematic body appears once in slot order, including stationary bodies. A body going to sleep produces a final pose with `fellAsleep` set. The position and rotation use PhysJS body coordinates. For an offset centre in a native recording, use [getBoxBodyPose](DIAGNOSTICS.md#body-origins-and-mass-frames) to recover the authored origin.
+
+| Inspection | Meaning |
+| --- | --- |
+| `report.contacts` | Solved points for the complete step, including substeps and any applied impulses, even when warm starting is off |
+| `getBodyContacts(world, body)`, `getColliderContacts(world, shape)` | Non-sensor pairs touching at the last detection pass and the available warm-start data. A suppressed response can have no impulses. |
+| `getSensorOverlaps(world, sensor)` | Visitors accepted in the last detection pass, respecting the filter used then |
+| `querySensorOverlaps(world, sensor, filter?)` | Visitors at the current poses. Supply the same application filter for the same exclusions. |
+
+The inspection functions omit removed or disabled colliders. A teleport can change the current geometry before the next detection pass. A pair key identifies the collider handles and can repeat on re-entry. These queries scan the corresponding pair or collider collection. Request one report per step when a complete set of point forces is needed.
+
+[Native samples](../../functions/tests/fixtures/box-body-moves.json) use Box2D 3.2.0 and Box3D 0.1.0 with 22 steps of 0.125 s, no gravity, a stationary sensor at the origin, and all radii 0.5 m. One dynamic visitor moves at 1 m/s from X = −1.125 m. A kinematic body travels at −0.5 m/s. Another dynamic body stays disabled. A stationary body sleeps on frame 4. A second stationary body wakes on frame 4 and sleeps on frame 7. Each row holds the frame, visitor count and sorted triples of body index, X position and sleep flag. Both native runs produced the same values.
+
+[Tests](../../functions/tests/observations.test.ts) compare those values in 2D and 3D with TypeScript and scalar and SIMD WASM. Current-pose queries match native sensor occupancy on frames 1 through 17. The normal pre-integration detection pass observes the same visitor on frames 2 through 18. [Worker tests](../../functions/tests/parallel.test.ts) compare report ordering and event delivery with the serial path.
+
 ### Impact comparisons
 
 [Event tests](../../functions/tests/reference-events.test.ts) use a centred collision of two unit-density circles or spheres of radius 0.5 m with centres at x = ±0.5 m, velocities ∓2 m/s along X, no gravity, zero friction, restitution 0.75 and a timestep of 1/120 s. Rapier JS 0.21.0 returned a single force event with both force thresholds set to 0 or 100 N and none at 400 N. The measured force on the second body was 329.867218 N in 2D and 219.911484 N in 3D. PhysJS agrees within 0.00005 N.

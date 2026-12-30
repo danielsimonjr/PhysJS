@@ -173,6 +173,7 @@ export {
 } from './joints/joints';
 export { createWorld } from './world/create-world';
 export { drainEvents } from './world/events';
+export * from './world/observations';
 export { MAX_BODIES } from './world/handles';
 export { SNAPSHOT_FORMAT, checksum, restore, snapshot } from './world/snapshot';
 export { step } from './world/step';

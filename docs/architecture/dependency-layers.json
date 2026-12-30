@@ -3884,9 +3884,9 @@
           {
             "file": "./box-recycle",
             "imports": [
+              "checkedContactMaterial",
               "BoxSeparation"
-            ],
-            "typeOnly": true
+            ]
           },
           {
             "file": "./box-contact-events",
@@ -16048,6 +16048,61 @@
       }
     },
     "functions/collision": {
+      "functions/src/collision/box-cylinder.ts": {
+        "description": "box-cylinder module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./contacts",
+            "imports": [
+              "ContactPair"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./gjk",
+            "imports": [
+              "GjkSampling"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./proxy",
+            "imports": [
+              "Proxy"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./pose",
+            "imports": [
+              "directionToLocal",
+              "pointToWorld"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "ColliderRecord",
+              "ShapeDescriptor"
+            ]
+          }
+        ],
+        "exports": [
+          "boxCylinderPair",
+          "rollerContactShape",
+          "rollerSampling"
+        ],
+        "functions": [
+          "boxCylinderPair",
+          "rollerContactShape",
+          "rollerSampling"
+        ]
+      },
       "functions/src/collision/box-plane.ts": {
         "description": "box-plane module",
         "externalDependencies": [],
@@ -16600,7 +16655,8 @@
             "file": "./narrowphase",
             "imports": [
               "manifoldPoints",
-              "proximity"
+              "proximity",
+              "witnessPoint"
             ]
           },
           {
@@ -16622,6 +16678,14 @@
             "imports": [
               "pocketContact",
               "trackPair"
+            ]
+          },
+          {
+            "file": "./box-cylinder",
+            "imports": [
+              "boxCylinderPair",
+              "rollerContactShape",
+              "rollerSampling"
             ]
           },
           {
@@ -16971,7 +17035,8 @@
         ],
         "interfaces": [
           "GjkResult",
-          "EpaResult"
+          "EpaResult",
+          "GjkSampling"
         ],
         "functions": [
           "gjk",
@@ -17408,7 +17473,8 @@
             "file": "./gjk",
             "imports": [
               "epa",
-              "gjk"
+              "gjk",
+              "GjkSampling"
             ]
           },
           {
@@ -17454,6 +17520,7 @@
         "exports": [
           "proximity",
           "clip",
+          "witnessPoint",
           "manifoldPoints"
         ],
         "interfaces": [
@@ -17462,6 +17529,7 @@
         "functions": [
           "proximity",
           "clip",
+          "witnessPoint",
           "manifoldPoints"
         ]
       },
@@ -23138,6 +23206,12 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "./beam-wrench",
+            "imports": [
+              "validateWrenchPositions"
+            ]
+          },
+          {
             "file": "./spatial-face-tie",
             "imports": [
               "validateFaceTies"
@@ -23702,6 +23776,127 @@
           "validateSliderPose",
           "spatialBeamSlider",
           "sliderLaw"
+        ]
+      },
+      "functions/src/continuum/beam-wrench.ts": {
+        "description": "Point and line loads in material coordinates. Use the same interpolated",
+        "externalDependencies": [
+          {
+            "package": "@danielsimonjr/mathts-functions",
+            "imports": [
+              "quaternionMultiply",
+              "quaternionRotate"
+            ]
+          }
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../world/validate",
+            "imports": [
+              "readValue"
+            ]
+          },
+          {
+            "file": "./common",
+            "imports": [
+              "fields",
+              "finite",
+              "scalar",
+              "vector"
+            ]
+          },
+          {
+            "file": "./nonlinear",
+            "imports": [
+              "InvalidDeformation"
+            ]
+          },
+          {
+            "file": "./ancf-beam-kinematics",
+            "imports": [
+              "cross"
+            ]
+          },
+          {
+            "file": "./shell-distance",
+            "imports": [
+              "inner"
+            ]
+          },
+          {
+            "file": "./spline-geometry",
+            "imports": [
+              "weighted",
+              "splineShape",
+              "quadrature",
+              "SplineSpan"
+            ]
+          },
+          {
+            "file": "./spline-rotation",
+            "imports": [
+              "differential",
+              "splineFrame",
+              "Differential",
+              "SplineWorkspace"
+            ]
+          },
+          {
+            "file": "./spline-inertia",
+            "imports": [
+              "spinMap"
+            ]
+          },
+          {
+            "file": "./spatial-system",
+            "imports": [
+              "validateSpatial",
+              "SpatialLaw"
+            ]
+          },
+          {
+            "file": "./spatial-linear",
+            "imports": [
+              "SpatialAdd"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./spatial-element",
+            "imports": [
+              "SpatialMember"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./spatial-beam",
+            "imports": [
+              "SpatialBeam",
+              "SparseSpatialBeam"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "wrenchState",
+          "setSpatialBeamWrench",
+          "validateWrenchPositions",
+          "spatialBeamWrench",
+          "wrenchLaw"
+        ],
+        "interfaces": [
+          "SpatialWrenchState",
+          "SpatialWrenchStation",
+          "SpatialWrenchResult"
+        ],
+        "functions": [
+          "wrenchState",
+          "setSpatialBeamWrench",
+          "validateWrenchPositions",
+          "spatialBeamWrench",
+          "wrenchLaw"
         ]
       },
       "functions/src/continuum/bernstein.ts": {
@@ -29805,6 +30000,13 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "./soft-pressure-grid",
+            "imports": [
+              "pressureGrid",
+              "PressureSample"
+            ]
+          },
+          {
             "file": "../collision/vector",
             "imports": [
               "add",
@@ -30258,6 +30460,30 @@
           "restoreCellFlow",
           "cellGradient",
           "trialFlow"
+        ]
+      },
+      "functions/src/continuum/soft-pressure-grid.ts": {
+        "description": "Split an area estimate in its tangent plane. Each sample belongs to",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../collision/vector",
+            "imports": [
+              "dot",
+              "length"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "pressureGrid"
+        ],
+        "interfaces": [
+          "PressureSample"
+        ],
+        "functions": [
+          "pressureGrid"
         ]
       },
       "functions/src/continuum/soft-proxy-store.ts": {
@@ -31730,6 +31956,27 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "./beam-wrench",
+            "imports": [
+              "wrenchState",
+              "wrenchLaw",
+              "SpatialBeamWrench",
+              "SpatialWrenchState"
+            ]
+          },
+          {
+            "file": "./beam-wrench",
+            "imports": [
+              "setSpatialBeamWrench",
+              "spatialBeamWrench",
+              "SpatialBeamWrench",
+              "SpatialWrenchStation",
+              "SpatialWrenchResult",
+              "SpatialWrenchState"
+            ],
+            "reExport": true
+          },
+          {
             "file": "./spatial-face-tie",
             "imports": [
               "faceLaw",
@@ -32085,6 +32332,12 @@
         ],
         "workspaceDependencies": [],
         "exports": [
+          "setSpatialBeamWrench",
+          "spatialBeamWrench",
+          "SpatialBeamWrench",
+          "SpatialWrenchStation",
+          "SpatialWrenchResult",
+          "SpatialWrenchState",
           "spatialFaceTie",
           "SpatialFaceTie",
           "SpatialFaceTieResult",
@@ -32149,6 +32402,12 @@
           "spatialBeamSection"
         ],
         "reExported": [
+          "setSpatialBeamWrench",
+          "spatialBeamWrench",
+          "SpatialBeamWrench",
+          "SpatialWrenchStation",
+          "SpatialWrenchResult",
+          "SpatialWrenchState",
           "spatialFaceTie",
           "SpatialFaceTie",
           "SpatialFaceTieResult",
@@ -33163,6 +33422,7 @@
         ],
         "workspaceDependencies": [],
         "exports": [
+          "quadrature",
           "weighted",
           "regular",
           "splineShape",
@@ -33180,6 +33440,9 @@
           "splineShape",
           "splineSpans",
           "splineMass"
+        ],
+        "constants": [
+          "quadrature"
         ]
       },
       "functions/src/continuum/spline-inertia.ts": {
@@ -33283,6 +33546,7 @@
           "lineInertia",
           "lumpSpline",
           "nodalInertias",
+          "spinMap",
           "beamKinetic",
           "spatialBeamMass",
           "stageBeamMomenta",
@@ -33297,6 +33561,7 @@
           "lineInertia",
           "lumpSpline",
           "nodalInertias",
+          "spinMap",
           "beamKinetic",
           "spatialBeamMass",
           "stageBeamMomenta",
@@ -44410,6 +44675,7 @@
           "functions/src/box-transitions.ts",
           "functions/src/box-wind.ts",
           "functions/src/box-world.ts",
+          "functions/src/collision/box-cylinder.ts",
           "functions/src/collision/box-plane.ts",
           "functions/src/collision/broadphase.ts",
           "functions/src/collision/contact-simplex.ts",
@@ -44567,6 +44833,7 @@
           "functions/src/continuum/beam-geometry.ts",
           "functions/src/continuum/beam-rotor.ts",
           "functions/src/continuum/beam-slider.ts",
+          "functions/src/continuum/beam-wrench.ts",
           "functions/src/continuum/cosserat-fiber.ts",
           "functions/src/continuum/cosserat-matrix.ts",
           "functions/src/continuum/cosserat.ts",
@@ -45005,6 +45272,7 @@
     {
       "name": "Functions/collision",
       "files": [
+        "functions/src/collision/box-cylinder.ts",
         "functions/src/collision/box-plane.ts",
         "functions/src/collision/broadphase.ts",
         "functions/src/collision/chain-patch.ts",
@@ -45106,6 +45374,7 @@
         "functions/src/continuum/beam-geometry.ts",
         "functions/src/continuum/beam-rotor.ts",
         "functions/src/continuum/beam-slider.ts",
+        "functions/src/continuum/beam-wrench.ts",
         "functions/src/continuum/bernstein.ts",
         "functions/src/continuum/cohesive.ts",
         "functions/src/continuum/common.ts",
@@ -45188,6 +45457,7 @@
         "functions/src/continuum/soft-pending.ts",
         "functions/src/continuum/soft-pieces.ts",
         "functions/src/continuum/soft-plastic.ts",
+        "functions/src/continuum/soft-pressure-grid.ts",
         "functions/src/continuum/soft-proxy-store.ts",
         "functions/src/continuum/soft-recovery.ts",
         "functions/src/continuum/soft-rigid-overlap.ts",

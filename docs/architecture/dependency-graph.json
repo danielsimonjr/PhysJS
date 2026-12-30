@@ -3,9 +3,9 @@
     "name": "physjs",
     "schemaVersion": "2.0.0",
     "language": "typescript",
-    "totalFiles": 1148,
+    "totalFiles": 1156,
     "totalModules": 5,
-    "totalExports": 4620
+    "totalExports": 4644
   },
   "modules": {
     "src": {
@@ -3422,9 +3422,10 @@
           {
             "file": "functions/src/box-recycle.ts",
             "imports": [
+              "checkedContactMaterial",
               "BoxSeparation"
             ],
-            "typeOnly": true
+            "typeOnly": false
           },
           {
             "file": "functions/src/box-contact-events.ts",
@@ -5405,6 +5406,54 @@
           "loadFialaTireJson"
         ]
       },
+      "functions/src/collision/box-cylinder.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "core/src/index.ts",
+            "imports": [
+              "ColliderRecord",
+              "ShapeDescriptor"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "functions/src/collision/contacts.ts",
+            "imports": [
+              "ContactPair"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "functions/src/collision/gjk.ts",
+            "imports": [
+              "GjkSampling"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "functions/src/collision/proxy.ts",
+            "imports": [
+              "Proxy"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "functions/src/collision/pose.ts",
+            "imports": [
+              "directionToLocal",
+              "pointToWorld"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "boxCylinderPair",
+          "rollerContactShape",
+          "rollerSampling"
+        ]
+      },
       "functions/src/collision/box-plane.ts": {
         "externalDependencies": [],
         "nodeDependencies": [],
@@ -5932,7 +5981,8 @@
             "file": "functions/src/collision/narrowphase.ts",
             "imports": [
               "manifoldPoints",
-              "proximity"
+              "proximity",
+              "witnessPoint"
             ],
             "typeOnly": false
           },
@@ -5957,6 +6007,15 @@
             "imports": [
               "pocketContact",
               "trackPair"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/box-cylinder.ts",
+            "imports": [
+              "boxCylinderPair",
+              "rollerContactShape",
+              "rollerSampling"
             ],
             "typeOnly": false
           },
@@ -6231,6 +6290,7 @@
         "exports": [
           "GjkResult",
           "EpaResult",
+          "GjkSampling",
           "gjk",
           "epa"
         ]
@@ -6600,7 +6660,8 @@
             "file": "functions/src/collision/gjk.ts",
             "imports": [
               "epa",
-              "gjk"
+              "gjk",
+              "GjkSampling"
             ],
             "typeOnly": false
           },
@@ -6640,6 +6701,7 @@
           "Proximity",
           "proximity",
           "clip",
+          "witnessPoint",
           "manifoldPoints"
         ]
       },
@@ -11787,6 +11849,13 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "functions/src/continuum/beam-wrench.ts",
+            "imports": [
+              "validateWrenchPositions"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "functions/src/continuum/spatial-face-tie.ts",
             "imports": [
               "validateFaceTies"
@@ -12297,6 +12366,120 @@
           "validateSliderPose",
           "spatialBeamSlider",
           "sliderLaw"
+        ]
+      },
+      "functions/src/continuum/beam-wrench.ts": {
+        "externalDependencies": [
+          "@danielsimonjr/mathts-functions"
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "functions/src/world/validate.ts",
+            "imports": [
+              "readValue"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/common.ts",
+            "imports": [
+              "fields",
+              "finite",
+              "scalar",
+              "vector"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/nonlinear.ts",
+            "imports": [
+              "InvalidDeformation"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/ancf-beam-kinematics.ts",
+            "imports": [
+              "cross"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/shell-distance.ts",
+            "imports": [
+              "inner"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/spline-geometry.ts",
+            "imports": [
+              "weighted",
+              "splineShape",
+              "quadrature",
+              "SplineSpan"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/spline-rotation.ts",
+            "imports": [
+              "differential",
+              "splineFrame",
+              "Differential",
+              "SplineWorkspace"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/spline-inertia.ts",
+            "imports": [
+              "spinMap"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/spatial-system.ts",
+            "imports": [
+              "validateSpatial",
+              "SpatialLaw"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/spatial-linear.ts",
+            "imports": [
+              "SpatialAdd"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "functions/src/continuum/spatial-element.ts",
+            "imports": [
+              "SpatialMember"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "functions/src/continuum/spatial-beam.ts",
+            "imports": [
+              "SpatialBeam",
+              "SparseSpatialBeam"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "exports": [
+          "SpatialBeamWrench",
+          "SpatialWrenchState",
+          "SpatialWrenchStation",
+          "SpatialWrenchResult",
+          "wrenchState",
+          "setSpatialBeamWrench",
+          "validateWrenchPositions",
+          "spatialBeamWrench",
+          "wrenchLaw"
         ]
       },
       "functions/src/continuum/bernstein.ts": {
@@ -13901,11 +14084,15 @@
               "SpatialBeamResponse",
               "SpatialBeamSlider",
               "SpatialBeamSliderResult",
+              "SpatialBeamWrench",
               "SpatialFaceTie",
               "SpatialFaceTieResult",
               "SpatialFaceTies",
               "SpatialMember",
               "SpatialMemberResult",
+              "SpatialWrenchResult",
+              "SpatialWrenchState",
+              "SpatialWrenchStation",
               "SplineFrame",
               "SplineShape",
               "SplineSpan",
@@ -13918,6 +14105,7 @@
               "createSpatialBeam",
               "restoreSpatialBeam",
               "setSpatialBeamSlider",
+              "setSpatialBeamWrench",
               "solveSparseSpatialBeam",
               "solveSpatialBeam",
               "sparseSpatialBeamResponse",
@@ -13932,6 +14120,7 @@
               "spatialBeamSlider",
               "spatialBeamSplineFrame",
               "spatialBeamSplineLoad",
+              "spatialBeamWrench",
               "spatialFaceTie",
               "stepSparseSpatialBeam",
               "stepSpatialBeam"
@@ -18188,6 +18377,14 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "functions/src/continuum/soft-pressure-grid.ts",
+            "imports": [
+              "pressureGrid",
+              "PressureSample"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "functions/src/collision/vector.ts",
             "imports": [
               "add",
@@ -18601,6 +18798,24 @@
           "restoreCellFlow",
           "cellGradient",
           "trialFlow"
+        ]
+      },
+      "functions/src/continuum/soft-pressure-grid.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "functions/src/collision/vector.ts",
+            "imports": [
+              "dot",
+              "length"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "PressureSample",
+          "pressureGrid"
         ]
       },
       "functions/src/continuum/soft-proxy-store.ts": {
@@ -19982,6 +20197,28 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "functions/src/continuum/beam-wrench.ts",
+            "imports": [
+              "wrenchState",
+              "wrenchLaw",
+              "SpatialBeamWrench",
+              "SpatialWrenchState"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/beam-wrench.ts",
+            "imports": [
+              "setSpatialBeamWrench",
+              "spatialBeamWrench",
+              "SpatialBeamWrench",
+              "SpatialWrenchStation",
+              "SpatialWrenchResult",
+              "SpatialWrenchState"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "functions/src/continuum/spatial-face-tie.ts",
             "imports": [
               "faceLaw",
@@ -20356,6 +20593,12 @@
           }
         ],
         "exports": [
+          "setSpatialBeamWrench",
+          "spatialBeamWrench",
+          "SpatialBeamWrench",
+          "SpatialWrenchStation",
+          "SpatialWrenchResult",
+          "SpatialWrenchState",
           "spatialFaceTie",
           "SpatialFaceTie",
           "SpatialFaceTieResult",
@@ -21247,6 +21490,7 @@
           "BeamSpline",
           "SplineShape",
           "SplineSpan",
+          "quadrature",
           "weighted",
           "regular",
           "splineShape",
@@ -21356,6 +21600,7 @@
           "lineInertia",
           "lumpSpline",
           "nodalInertias",
+          "spinMap",
           "beamKinetic",
           "SpatialBeamMass",
           "spatialBeamMass",
@@ -26788,6 +27033,7 @@
               "SpatialBeamResponse",
               "SpatialBeamSlider",
               "SpatialBeamSliderResult",
+              "SpatialBeamWrench",
               "SpatialFaceTie",
               "SpatialFaceTieResult",
               "SpatialFaceTies",
@@ -26804,6 +27050,9 @@
               "SpatialShellOptions",
               "SpatialShellResponse",
               "SpatialShellSection",
+              "SpatialWrenchResult",
+              "SpatialWrenchState",
+              "SpatialWrenchStation",
               "SplineFrame",
               "SplineShape",
               "SplineSpan",
@@ -27031,6 +27280,7 @@
               "setSoftVolumeFactor",
               "setSoftVolumePreservation",
               "setSpatialBeamSlider",
+              "setSpatialBeamWrench",
               "setWagnerFrameLoads",
               "setWarpingFrameLoads",
               "shellEnergy",
@@ -27124,6 +27374,7 @@
               "spatialBeamSlider",
               "spatialBeamSplineFrame",
               "spatialBeamSplineLoad",
+              "spatialBeamWrench",
               "spatialFaceTie",
               "spatialShellPressure",
               "spatialShellResponse",
@@ -43651,6 +43902,49 @@
         ],
         "exports": []
       },
+      "functions/tests/beam-wrench.test.ts": {
+        "externalDependencies": [
+          "@danielsimonjr/mathts-functions",
+          "bun:test"
+        ],
+        "nodeDependencies": [
+          "node:fs"
+        ],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "createSpatialBeam",
+              "createSparseSpatialBeam",
+              "stepSpatialBeam",
+              "stepSparseSpatialBeam",
+              "solveSpatialBeam",
+              "solveSparseSpatialBeam",
+              "spatialBeamCheckpoint",
+              "restoreSpatialBeam",
+              "spatialBeamWrench",
+              "setSpatialBeamWrench",
+              "spatialBeamSplineLoad",
+              "stepAdaptive",
+              "loadContinuum",
+              "serializeContinuum",
+              "SpatialBeamInput",
+              "SpatialBeamWrench",
+              "SpatialBeam",
+              "SparseSpatialBeam"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/beam-wrench.ts",
+            "imports": [
+              "wrenchLaw"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "functions/tests/body-ccd.test.ts": {
         "externalDependencies": [
           "bun:test"
@@ -44194,6 +44488,45 @@
         ],
         "exports": []
       },
+      "functions/tests/box-cylinder.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [
+          "node:fs"
+        ],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "addBody",
+              "addCollider",
+              "checksum",
+              "createWorld",
+              "createContactSimplexCache",
+              "createParallelStepper",
+              "createWasmStepper",
+              "findContacts",
+              "getAngularVelocity",
+              "getLinearVelocity",
+              "getMass",
+              "getPosition",
+              "getRotation",
+              "restore",
+              "runPhysicsJob",
+              "setBodySolverOptions",
+              "setLinearVelocity",
+              "snapshot",
+              "step",
+              "SolverWorker",
+              "SolvedContact",
+              "World"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "functions/tests/box-deferred-mass.test.ts": {
         "externalDependencies": [
           "bun:test"
@@ -44499,6 +44832,41 @@
               "replayBoxCommands",
               "seekFrame",
               "step"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "functions/tests/box-held-seam.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [
+          "node:fs"
+        ],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "checksum",
+              "createWasmStepper",
+              "decodeBoxSnapshot",
+              "getLinearVelocity",
+              "replayBoxCommands",
+              "replayBoxRecording",
+              "restore",
+              "seekFrame",
+              "snapshot",
+              "step",
+              "BoxMixCallback"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/tests/box-frame.ts",
+            "imports": [
+              "commandsAfterFrame"
             ],
             "typeOnly": false
           }
@@ -55911,6 +56279,31 @@
         ],
         "exports": []
       },
+      "functions/tests/soft-pressure-grid.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [
+          "node:fs"
+        ],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "addSoftBody",
+              "refineSoftSurface",
+              "checksum",
+              "createWorld",
+              "createWasmSoftStepper",
+              "softState",
+              "stepSoftBodies",
+              "SoftRecoveryOptions"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "functions/tests/soft-pressure.test.ts": {
         "externalDependencies": [
           "bun:test"
@@ -61830,6 +62223,28 @@
         ],
         "exports": []
       },
+      "examples/beam-wrench.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "createSpatialBeam",
+              "createSparseSpatialBeam",
+              "setSpatialBeamWrench",
+              "solveSpatialBeam",
+              "spatialBeamCheckpoint",
+              "spatialBeamWrench",
+              "stepSparseSpatialBeam",
+              "SpatialBeamInput",
+              "SpatialBeamWrench"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "examples/benchmark-broadphase.mjs": {
         "externalDependencies": [],
         "nodeDependencies": [
@@ -63781,40 +64196,40 @@
     }
   },
   "statistics": {
-    "totalTypeScriptFiles": 1148,
-    "totalSourceFiles": 1148,
+    "totalTypeScriptFiles": 1156,
+    "totalSourceFiles": 1156,
     "totalModules": 5,
-    "totalLinesOfCode": 274607,
-    "totalExports": 4620,
+    "totalLinesOfCode": 276609,
+    "totalExports": 4644,
     "entryRoots": 2,
-    "reachableFiles": 472,
+    "reachableFiles": 475,
     "dormantFiles": 6,
     "orphanedFiles": 6,
     "testOnlyFiles": 0,
     "runtimeCircularDeps": 1365,
-    "typeOnlyCircularDeps": 828,
-    "totalTypeOnlyImports": 776,
+    "typeOnlyCircularDeps": 820,
+    "totalTypeOnlyImports": 782,
     "noImporterFileCount": 6,
     "unusedExportsCount": 15,
     "circularDepsTruncated": true,
     "runtimeCyclicComponents": 4,
     "typeOnlyCyclicComponents": 21,
     "runtimeFilesInCycles": 43,
-    "typeOnlyFilesInCycles": 272,
+    "typeOnlyFilesInCycles": 274,
     "totalClasses": 33,
-    "totalInterfaces": 1010,
-    "totalFunctions": 2080,
+    "totalInterfaces": 1015,
+    "totalFunctions": 2091,
     "totalTypeGuards": 16,
     "totalEnums": 0,
-    "totalConstants": 155,
-    "totalReExports": 1199
+    "totalConstants": 156,
+    "totalReExports": 1205
   },
   "reachability": {
     "roots": [
       "core/src/index.ts",
       "functions/src/index.ts"
     ],
-    "reachableCount": 472,
+    "reachableCount": 475,
     "dormantCount": 6,
     "orphaned": [
       "assembly/bench-constraints.mjs",
@@ -63827,6 +64242,6 @@
     "testOnly": []
   },
   "warnings": [
-    "find_cycles: simple-cycle enumeration hit its safety cap (found 828 cycles / 2000001 backtracking steps) and stopped early -- the returned cycle count is a FLOOR (at least this many simple cycles exist), not an exact total. This repo's internal-dependency graph has a strongly-connected component dense enough that exhaustive simple-cycle enumeration became impractical."
+    "find_cycles: simple-cycle enumeration hit its safety cap (found 820 cycles / 2000001 backtracking steps) and stopped early -- the returned cycle count is a FLOOR (at least this many simple cycles exist), not an exact total. This repo's internal-dependency graph has a strongly-connected component dense enough that exhaustive simple-cycle enumeration became impractical."
   ]
 }

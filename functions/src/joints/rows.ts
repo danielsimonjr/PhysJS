@@ -115,6 +115,7 @@ const stopSpeed = (gap: number, dt: number, correction: number) =>
 function motorRows(joint: JointRecord, dt: number, row: Row, coordinate = 0): Row[] {
   if (joint.servo) {
     const cap = joint.servo.maxEffort * dt;
+    if (joint.servo.sampled) return []; // Supplied separately from the entering velocity.
     const spring = { ...joint.servo, restLength: joint.servo.target };
     return suspension(spring, coordinate, dt, row).map((r) => ({
       ...r,
@@ -903,6 +904,21 @@ function activeSource(world: World, joint: JointRecord) {
 /** Sample velocity-dependent maps at the start of a step, before external
  * torques, cached contacts or another device perturb the shaft speeds. */
 export function prepareJointRows(world: World, dt: number): JointRowBuilder {
+  let sampled: Map<JointHandle, number> | undefined;
+  for (const [handle, joint] of world.joints.byHandle) {
+    if (
+      !joint.servo?.sampled ||
+      world.bodies.disabled?.has(joint.bodyA) ||
+      world.bodies.disabled?.has(joint.bodyB)
+    )
+      continue;
+    const { position, speed } = getJointCoordinate(world, handle);
+    const { target, stiffness, damping, maxEffort } = joint.servo;
+    const torque = stiffness * (target - position) - damping * speed;
+    const impulse = dt * Math.max(-maxEffort, Math.min(maxEffort, torque));
+    if (!Number.isFinite(impulse)) throw new RangeError('non-finite sampled pin impulse');
+    (sampled ??= new Map()).set(handle, impulse);
+  }
   let slips: Map<string, number> | undefined;
   for (const c of world.joints.clutches?.values() ?? []) {
     if (c.thermal && heatedByRows(world, c))
@@ -914,6 +930,7 @@ export function prepareJointRows(world: World, dt: number): JointRowBuilder {
   if (
     !world.joints.torqueConverters?.size &&
     !slips &&
+    !sampled &&
     !world.joints.shaftEngines?.size &&
     !world.joints.shaftGearboxes?.size
   )
@@ -945,7 +962,18 @@ export function prepareJointRows(world: World, dt: number): JointRowBuilder {
     );
   }
   return (world, bodyOf, dt, response, deferCorrection) =>
-    jointRows(world, bodyOf, dt, response, deferCorrection, loads, slips, engines, gearboxes);
+    jointRows(
+      world,
+      bodyOf,
+      dt,
+      response,
+      deferCorrection,
+      loads,
+      slips,
+      engines,
+      gearboxes,
+      sampled
+    );
 }
 
 /** Share rows between the solver and the reaction readback. Linear rows
@@ -959,7 +987,8 @@ function jointRows(
   loads?: ReadonlyMap<string, ReturnType<typeof converterLoad>>,
   slips?: ReadonlyMap<string, number>,
   engines?: ReadonlyMap<string, ReturnType<typeof engineLoad>>,
-  gearboxes?: ReadonlyMap<string, ReturnType<typeof gearboxLoad>>
+  gearboxes?: ReadonlyMap<string, ReturnType<typeof gearboxLoad>>,
+  sampled?: ReadonlyMap<JointHandle, number>
 ) {
   let welds: WeldPass | undefined;
   const relaxed: { row: Row; mass: number }[] = [];
@@ -1224,6 +1253,13 @@ function jointRows(
       motor?.angular ?? ANGULAR_ROWS[modes.angular](joint, a, b, dt, beta, spatial, drive);
     const pogoVelocity =
       ordered && joint.pogo ? (linear[0]?.target ?? joint.pogo.velocity) : undefined;
+    const impulse = sampled?.get(handle);
+    if (impulse !== undefined) {
+      // Both bounds are equal, so further sweeps cannot accumulate more
+      // bending torque. The usual reaction and breakage paths still apply.
+      const row = angularRow(a, b, rotate(a.rotation, joint.localAxisA), 0);
+      angular.push({ ...row, lower: impulse, upper: impulse, component: 'motor' });
+    }
     if (spring && !weld && !ordered) {
       // Only the bilateral locking rows take this compliance. Discard the
       // hard-anchor inverse block because the diagonal has changed.

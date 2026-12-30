@@ -256,6 +256,8 @@ export interface JointRecord {
   readonly linearDrive?: { readonly velocity: readonly number[]; readonly cap: number };
   readonly angularDrive?: { readonly velocity: readonly number[]; readonly cap: number };
   readonly servo?: {
+    /** Hold a track pin's torque at the value sampled before external loads. */
+    readonly sampled?: true;
     readonly target: number;
     readonly stiffness: number;
     readonly damping: number;

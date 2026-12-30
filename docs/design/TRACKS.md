@@ -209,7 +209,49 @@ Apply 400 N along the initial chain and successively +1250, −1750, +500 and �
 
 An independent straight-chain inertia calculation gives a first tip angular acceleration of −421.234 rad/s² about native +Y. The PhysJS first step matches the entering-geometry prediction to 10⁻¹² rad/s. Chrono updates geometry within the implicit step. Its peak first-step angular speed difference from this prediction drops from 9.27 × 10⁻⁵ to 1.45 × 10⁻⁶ rad/s on refinement.
 
-The reference isolates the linked bodies and excludes sprocket, idler and ground contact. Separately, the full PhysJS example used 14 shoes and 14 connectors on a fixed chassis. Through 24 steps of 2.5 ms with 24 solver sweeps, the drive rotated 0.11266 rad, the measured belt travel was 19.43 mm and ideal pitch travel was 21.86 mm. This short transient includes clearance take-up and acceleration. Peak pin gap was 0.508 mm and peak tensile load was 4.274 kN. A checkpoint before step seven gave identical bytes after TypeScript and Wasm advancement. This layout omits independent left and right connector motion, pin bushings and bending springs.
+The reference isolates the linked bodies and excludes sprocket, idler and ground contact. Separately, the full PhysJS example used 14 shoes and 14 connectors on a fixed chassis. Through 24 steps of 2.5 ms with 24 solver sweeps, the drive rotated 0.11266 rad, the measured belt travel was 19.43 mm and ideal pitch travel was 21.86 mm. This short transient includes clearance take-up and acceleration. Peak pin gap was 0.508 mm and peak tensile load was 4.274 kN. A checkpoint before step seven gave identical bytes after TypeScript and Wasm advancement.
+
+### Independent connectors and pin bending
+
+Run the preceding loop with [the paired example](../../examples/articulated-track-paired.json) for the two-connector layout. Set `doublePin.connectorCount` to 2. Each outboard bar has its own mass, inertia, two hinge joints and two rounded contact ends. Supply `doublePin.mass` and `doublePin.inertia` **per bar**. This example uses 2 kg and [0.1, 0.1, 0.1] kg m². The default count of 1 keeps the spanning connector, including its original ordering and inertia convention.
+
+For shoe `i`, the left and right bars are `belt.doublePin.connectors[2*i]` and `[2*i+1]`, at local X offsets −spacing/2 and +spacing/2. Starting at `belt.pins[4*i]`, the four hinges connect shoe to left bar, left bar to next shoe, shoe to right bar and right bar to next shoe. Each can disconnect independently. All bars inherit chassis motion at their own centres.
+
+`getArticulatedTrackState` also returns `pinPairs` in this layout. Stations `2*i` and `2*i+1` are the incoming and outgoing ends of the pair of bars following shoe `i`. Each reports the midpoint of the two following-link anchors, the number of surviving pins, summed tension, net force and net moment about the midpoint. The moment includes the lever arms of unequal forces. A detached side contributes zero. The two hinge paths impose redundant constraints, so the side reactions depend on solver order and convergence. Use paired reactions for load transfer. Check per-pin convergence before interpreting a break threshold.
+
+#### Bending model
+
+Set `pinBending` on the track for any pin layout. Omit it for free hinges. Specify positive `stiffness` in N m/rad and optional nonnegative `damping` in N m s/rad **per physical hinge**. Set `restAngle` in radians strictly inside (−π, π), measured about the preceding link's +X from straight to the following link. A straight rest angle is the default. Pins on the wrap start preloaded. Each side of a paired station supplies a torque, so halve both coefficients per side if replacing one equivalent spring.
+
+```ts
+const options = {
+  ...cfg.track,
+  pinBending: { stiffness: 1200, damping: 12, integration: 'sampled' as const },
+};
+```
+
+- The default `integration: 'implicit'` solves a backward Euler spring with the contact and constraint impulses. This is preferable for stiff pins.
+- `integration: 'sampled'` holds `−k q − c v` from the beginning of each solve, before external loading, where `q` is the unwrapped angle minus rest angle and `v` the relative angular rate. The solver fixes the impulse at that torque times the step size. Iteration count cannot multiply the applied torque. The modes are mutually exclusive and need no separate update call.
+- `pins[i].bending` reports the mode, deflection, speed, last mean torque on the following link, current spring energy `k q²/2` in J and damping power `c v²` in W. The pin's total couple already includes the bending torque. The bending report disappears if that pin breaks. Keep the returned track handles with the world checkpoint. The solver retains the mode, unwrapped angle and reactions. Replacing the pin's joint motor overrides the bending drive.
+
+For a sampled linear spring and a single effective inertia `I`, the semi-implicit velocity and position update requires `k h² + 2 c h < 4 I` for a step of length `h`. For multiple coupled pins with equal rates, use the reciprocal of the largest eigenvalue of `M⁻¹ Dᵀ D` for `I`, where `M` is the constrained inertia matrix and `D` maps generalized rates to all pin rates. The linearized straight stand below gives 2.655 ms as the upper bound. A closed belt, changes of geometry and tooth or floor contacts change the modes. Leave margin and check by reducing the step.
+
+#### Chrono two-connector comparison
+
+The [paired fixture](../../functions/tests/fixtures/chrono-track-paired.csv) captures a subset of the native `M113_TrackShoeDoublePin` stand in `TWO_CONNECTORS` mode. Three shoes and four active bars give eight five-constraint revolutes. The first shoe is fixed. In the bending case all eight native rotational springs use `TrackBendingFunctor(1200, 12)`. Gravity and contact are disabled. Native +X, +Y and +Z map to PhysJS −Z, −X and +Y. Apply 400 N along the run and successively +1250, −1750, +500 and −250 N upward for 5 ms each on the final shoe, 70 mm left of its centre. Add 200 N along the run and 600 N upward at the second left connector's centre. The initial resultant about the first station includes 170.93 N m about PhysJS +Z and 55.81 N m about +Y.
+
+Chrono 10.0.0 uses NSC and PSOR with relaxation 1, tolerance 10⁻¹¹ and up to 1500 iterations. PhysJS uses 240 sweeps. The table shows maximum component differences over the six moving bodies and all hinge stations at initialization, after step one and every 5 ms through 20 ms. Moment compares the two axes perpendicular to the pin. The bending column compares the force law at the reported end angle and rate with Chrono's updated spring reading. Sampled torque actually applied over the step comes from the entering state.
+
+| Pin model | Rate | Position (µm) | Spin (rad/s) | Side force (N) | Pair force (N) | Pair moment (N m) | Bending (N m) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Free | 1 kHz | 1.899 | 0.000160 | 2.730 | 3.842 | 0.340 | — |
+| Free | 4 kHz | 0.137 | 0.000040 | 0.914 | 0.967 | 0.085 | — |
+| Implicit | 1 kHz | 51.66 | 0.135 | 69.93 | 138.87 | 0.224 | 2.757 |
+| Implicit | 4 kHz | 12.95 | 0.01985 | 22.76 | 45.19 | 0.056 | 0.521 |
+| Sampled | 1 kHz | 0.087 | 0.000160 | 0.727 | 0.922 | 0.224 | 0.00218 |
+| Sampled | 4 kHz | 0.0093 | 0.000040 | 0.296 | 0.266 | 0.056 | 0.000507 |
+
+The [short tests](../../functions/tests/track-paired.test.ts) check the first-step convergence of implicit bending through 16 kHz, side and paired reactions, per-pin release and replay with pending loads. A separate PhysJS test of the 14-shoe example with implicit bending, locked chassis, 24 sweeps and 16 steps of 1 ms measured 2.038 mm of belt travel during startup and 0.314 mm peak pin gap. Sprocket contacts with the pins transferred 110.98 N s in summed impulse magnitudes. A checkpoint before step seven reproduced the same bytes under TypeScript and Wasm. This closed-belt check excludes a floor. The native control excludes the drive, tooth profile, ground interaction and compliance in the other five pin directions.
 
 ### Differential drive and individual brakes
 
@@ -518,4 +560,4 @@ The 47 kg suspended example ran for 24 steps at 240 Hz with 25 solver sweeps. Me
 
 ### Numerical limits
 
-The links use one or two hinges per pitch, rounded teeth and rigid rims. Each pair shares one rigid rocker with an optional sprung pivot. For a pressure-driven idler, add a [hydraulic cylinder](HYDRAULICS.md#control-and-attachment) between the chassis and the sprung axle. The bearings omit compliant bushings. Soil loads use start-of-step geometry and can oscillate for stiff ground or coarse steps. Check terrain resolution and time-step convergence separately. Pins can separate under load and shoes can lose engagement. Check `maxPinGap`, reduce the step and increase solver sweeps before interpreting a failure. Fast motion can skip tooth contact. Many contact points and coupled hinges make this model considerably more expensive than distributed belts. Use one representation per physical belt to avoid applying traction twice.
+The links use one, two or four hinges per pitch, rounded teeth and rigid rims. Each pair shares one rigid rocker with an optional sprung pivot. For a pressure-driven idler, add a [hydraulic cylinder](HYDRAULICS.md#control-and-attachment) between the chassis and the sprung axle. The bearings omit compliant bushings. Soil loads use start-of-step geometry and can oscillate for stiff ground or coarse steps. Check terrain resolution and time-step convergence separately. Pins can separate under load and shoes can lose engagement. Check `maxPinGap`, reduce the step and increase solver sweeps before interpreting a failure. Fast motion can skip tooth contact. Many contact points and coupled hinges make this model considerably more expensive than distributed belts. Use one representation per physical belt to avoid applying traction twice.

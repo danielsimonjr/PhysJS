@@ -1,0 +1,8 @@
+<robot name="fixture">
+  <link name="base">
+    <collision>
+      <origin xyz="4 5 6" rpy="0 0 1.5707963267948966"/>
+      <geometry><mesh filename="unit-box.obj" scale="2 3 4"/></geometry>
+    </collision>
+  </link>
+</robot>

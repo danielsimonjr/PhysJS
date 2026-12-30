@@ -12,7 +12,7 @@ bun run build
 bun run test
 ```
 
-`bun run test` runs `bun test` in each package through turbo, checks the built public types with NodeNext and bundler resolution, then runs the root vitest suites in `tests/`. The physics package splits files between two Bun processes. Each process keeps its module registry across files so it can reuse compiled code. Its default limit is 30 seconds per test. Individual long simulations specify their own limits. Compact test output keeps failure details visible in CI logs. To investigate order-dependent failures, run `bun test --timeout=30000` in `functions/` after building. Run `bun run test:types` after a build to check the declaration bundles independently.
+`bun run test` runs `bun test` in each package through turbo, checks the built public types with NodeNext and bundler resolution, then runs the root vitest suites in `tests/`. The physics package runs non-worker test files across three Bun processes with shared module registries, then runs the worker-spawning test files serially in a separate process. Its default limit is 30 seconds per test. Individual long simulations specify their own limits. Compact test output keeps failure details visible in CI logs. To investigate order-dependent failures, run `bun test --timeout=30000` in `functions/` after building. Run `bun run test:types` after a build to check the declaration bundles independently.
 
 ## Rules
 

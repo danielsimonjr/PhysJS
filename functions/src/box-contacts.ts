@@ -1,5 +1,6 @@
 /** Restore ongoing pairs and solver impulses from trusted native Box snapshots. */
 import { quaternionMultiply } from '@danielsimonjr/mathts-functions';
+import { meshRestOffset } from './box-patch';
 import type { BoxBodyFrame } from './box-mass';
 import type {
   BodyHandle,
@@ -27,7 +28,15 @@ interface ContactData {
   contactColors: Block[];
   visitors: (Block & { sensor: number })[];
 }
-type ShapeTable = Map<number, { id: bigint; owner: number }>;
+/** Each child occupies one contiguous range in shapeParts. Only height
+ * fields need a native triangle lookup, as holes consume IDs. */
+export type ContactParts = {
+  first: number;
+  count: number;
+  mesh: boolean;
+  heightTriangles?: readonly number[];
+}[];
+type ShapeTable = ReadonlyMap<number, { id: bigint; owner: number; contactParts?: ContactParts }>;
 
 // A recycled manifold keeps its original world-axis anchor offsets. Use
 // the saved rotations, rather than the final body angles, to recover local anchors.
@@ -57,7 +66,8 @@ function unpack(
   world: World,
   pair: TouchingPair,
   reverse: boolean,
-  inverseSubstep: number
+  inverseSubstep: number,
+  mesh: boolean
 ) {
   const n = vector(r, at + (r.planar ? 0 : 224));
   const count = r.i32(at + (r.planar ? 100 : 264));
@@ -82,23 +92,47 @@ function unpack(
     return { position, localA, localB, normal, start };
   });
   const load = points.reduce((sum, p) => sum + p.normal, 0);
-  // Box3D stores one tangential impulse at the manifold centre. Distribute
-  // that vector and the shared rolling couple in proportion to normal load.
+  // Mesh friction is applied at the centroid. Equal shares at the retained
+  // points recover that moment. Convex pairs and shared angular impulses
+  // use load-weighted shares.
   const friction = r.planar ? undefined : vector(r, at + 240);
+  const twist = r.planar ? 0 : r.atOffset(at + 236).number();
   const rolling = r.planar ? [0, 0, r.atOffset(at + 8).number()] : vector(r, at + 252);
-  return points.map(({ start, ...point }): CachedImpulse => {
+  const rotationA = frames[reverse ? 1 : 0].rotation;
+  const rotationB = frames[reverse ? 0 : 1].rotation;
+  return points.map(({ start, ...point }, index): CachedImpulse => {
     const share = (reverse ? -1 : 1) * (load ? point.normal / load : 1 / count);
     const impulse = friction
-      ? scale(friction, share)
+      ? scale(friction, mesh ? (reverse ? -1 : 1) / count : share)
       : scale([direction[1]!, -direction[0]!, 0], r.atOffset(start + 24).number());
     const radius = scale(rolling, share);
+    // Reversing the pair reverses both the normal and the applied couple.
+    const spinning = scale(direction, twist * Math.abs(share));
+    if (mesh) r.atOffset(start + 24).number(); // validate the current separation
+    const meshAnchor = mesh
+      ? {
+          index,
+          count,
+          depth: -r.atOffset(start + 28).number() - meshRestOffset,
+          rotationA,
+          rotationB,
+          imported: true as const,
+        }
+      : undefined;
     return {
       ...point,
       direction,
       tangent: [dot(u, impulse), dot(v, impulse)],
+      ...(meshAnchor && { meshAnchor }),
       ...(inverseSubstep > 0 &&
         point.normal > 0 &&
-        radius.some(Boolean) && { angular: { radius, dt: 1 / inverseSubstep } }),
+        (twist || radius.some(Boolean)) && {
+          angular: {
+            ...(radius.some(Boolean) && { radius }),
+            ...(twist && { spinning }),
+            dt: 1 / inverseSubstep,
+          },
+        }),
     };
   });
 }
@@ -153,14 +187,18 @@ export function restoreContacts(
       split.set(a, matches);
       return;
     }
-    const reverse = left[0]! > right[0]!;
-    const [colliderA, colliderB] = reverse ? [right[0]!, left[0]!] : [left[0]!, right[0]!];
+    const result = ordered(left[0]!, right[0]!, sensor);
+    world.solver.touching.set((sensor ? 'sensor:' : '') + pairKey(result.pair), result.pair);
+    return result;
+  }
+  function ordered(left: ColliderHandle, right: ColliderHandle, sensor: boolean) {
+    const reverse = left > right;
+    const [colliderA, colliderB] = reverse ? [right, left] : [left, right];
     const ca = world.colliders.byHandle.get(colliderA)!,
       cb = world.colliders.byHandle.get(colliderB)!;
     if (ca.body === cb.body || !!(ca.sensor || cb.sensor) !== sensor)
       throw new RangeError('invalid contact pair');
     const pair = { colliderA, colliderB, bodyA: ca.body, bodyB: cb.body };
-    world.solver.touching.set((sensor ? 'sensor:' : '') + pairKey(pair), pair);
     return { pair, reverse };
   }
   for (const c of data.contactRows) {
@@ -172,10 +210,33 @@ export function restoreContacts(
       b = shapes.get(j);
     if (!a || !b || a.owner === b.owner || a.owner !== r.i32(edge) || b.owner !== r.i32(edge + 12))
       throw new RangeError('invalid contact ownership');
-    const target = register(a.id, b.id, false);
-    if (!target) continue;
-    const { pair, reverse } = target;
     const { frames: saved, start } = source(r, c, sets, data.contactColors, i, j);
+    const single = register(a.id, b.id, false);
+    const left = parts.get(a.id)!;
+    const right = parts.get(b.id)!;
+    const flags = r.planar ? 0 : r.i32(c.base + 68);
+    const mesh = !!(flags & 0x400000);
+    const child = r.planar ? 0 : r.i32(c.base + 44);
+    const slots = a.contactParts?.[child];
+    if (
+      b.contactParts ||
+      (a.contactParts && !slots) ||
+      (!a.contactParts && !r.planar && child !== 0)
+    )
+      throw new RangeError('invalid contact child');
+    if (mesh !== !!slots?.mesh) throw new RangeError('inconsistent mesh contact');
+    function target(at: number) {
+      if (!slots) {
+        if (!single) throw new RangeError('missing contact binding');
+        return single;
+      }
+      const triangle = mesh ? r.i32(at + 48) : 0;
+      const slot = slots.heightTriangles ? slots.heightTriangles[triangle] : triangle;
+      if (slot === undefined || slot < 0 || slot >= slots.count)
+        throw new RangeError('invalid contact triangle');
+      return ordered(left[slots.first + slot]!, right[0]!, false);
+    }
+    const { pair, reverse } = target(start);
     const axes = (index: 0 | 1, body: BodyHandle) => {
       const f = bodyFrames.get(body);
       const native = saved[index];
@@ -187,10 +248,19 @@ export function restoreContacts(
       axes(0, reverse ? pair.bodyB : pair.bodyA),
       axes(1, reverse ? pair.bodyA : pair.bodyB),
     ] as const;
-    const cache: CachedImpulse[] = [];
-    for (let m = 0; m < c.count; m++)
-      cache.push(...unpack(r, start + 268 * m, frames, world, pair, reverse, inverseSubstep));
-    if (world.solver.options?.warmStart !== false) world.solver.cache.set(pairKey(pair), cache);
+    for (let m = 0; m < c.count; m++) {
+      const offset = start + 268 * m;
+      const impulses = unpack(r, offset, frames, world, pair, reverse, inverseSubstep, mesh);
+      for (const [index, point] of impulses.entries()) {
+        const owner = target(offset + 56 * index);
+        if (owner.reverse !== reverse) throw new RangeError('inconsistent contact order');
+        if (world.solver.options?.warmStart === false) continue;
+        const key = pairKey(owner.pair);
+        const cache = world.solver.cache.get(key) ?? [];
+        cache.push(point);
+        world.solver.cache.set(key, cache);
+      }
+    }
   }
   for (const { sensor, start, count } of data.visitors) {
     const owner = shapes.get(sensor)!;
@@ -206,7 +276,7 @@ export function restoreContacts(
     }
   }
   // One native mesh, terrain or compound may map to several colliders.
-  // Resolve only geometrically confirmed parts, without guessing impulse ownership.
+  // Transition history follows geometric overlap independently of the solver cache.
   if (split.size) {
     const ids = new Map<ColliderHandle, bigint>();
     for (const [id, handles] of parts) for (const h of handles) ids.set(h, id);

@@ -397,6 +397,7 @@ export type ContactMaterial = Partial<Record<MaterialFieldName, number>> & {
     | {
         readonly contact: ContactManifold;
         readonly sources: readonly ContactManifold[];
+        readonly recycled?: readonly CachedImpulse[];
         readonly vertexFrames: readonly ('localA' | 'localB' | undefined)[];
         readonly restOffset: number;
       };
@@ -514,7 +515,7 @@ export function cachedFor(
   let best = -1;
   // An original hull vertex retains its solid-local position while sliding
   // across a mesh face. The pair key still forbids transfer across a seam.
-  let bestDistance = vertex ? Math.min(radius, 1e-8) : radius;
+  let bestDistance = radius;
   for (const [i, c] of previous.entries()) {
     // The same proxy can participate as a reduced link or as a prescribed
     // rigid obstacle. Only transfer impulses between matching roles.
@@ -531,6 +532,13 @@ export function cachedFor(
       : c.localA && c.localB
         ? Math.max(length(sub(c.localA, current.localA!)), length(sub(c.localB, current.localB!)))
         : length(sub(c.position, current.position));
+    // Imported anchors are single-precision vectors rotated into a local
+    // frame. Give them a few ulps while still requiring the same corner.
+    if (
+      vertex &&
+      d > (c.meshAnchor?.imported ? 1e-6 * Math.max(1, length(current[vertex]!)) : 1e-8)
+    )
+      continue;
     if (d <= bestDistance) [best, bestDistance] = [i, d];
   }
   if (best < 0) return;
@@ -615,7 +623,7 @@ export function prepareConstraints(
     const belt = localBelt && extra ? add(localBelt, extra) : (localBelt ?? extra);
     const prior = warmStart && !patch ? previous(m) : [];
     const priorByFace =
-      warmStart && patch
+      warmStart && patch && !patch.recycled
         ? new Map(Array.from(new Set(patch.sources), (source) => [source, previous(source)]))
         : undefined;
     const center = patch
@@ -665,20 +673,32 @@ export function prepareConstraints(
           : unilateral;
       let warm: CachedImpulse | undefined;
       if (warmStart) {
+        const recycled = patch?.recycled?.[index];
         const current: CachedImpulse = {
           position: point.position,
-          localA: anchor(a, point.position),
-          localB: anchor(b, point.position),
+          localA: recycled?.localA ?? anchor(a, point.position),
+          localB: recycled?.localB ?? anchor(b, point.position),
+          ...(patch && {
+            meshAnchor: recycled?.meshAnchor ?? {
+              index,
+              count: m.points.length,
+              depth: point.depth,
+              rotationA: a.rotation,
+              rotationB: b.rotation,
+            },
+          }),
           direction: normal,
           normal: 0,
           tangent: [0, 0],
         };
-        warm = cachedFor(
-          priorByFace?.get(source) ?? prior,
-          current,
-          warmStartRadius,
-          patch?.vertexFrames[index]
-        );
+        warm =
+          recycled ??
+          cachedFor(
+            priorByFace?.get(source) ?? prior,
+            current,
+            warmStartRadius,
+            patch?.vertexFrames[index]
+          );
         entries.push(current);
       }
       const resistance = pointResistance(

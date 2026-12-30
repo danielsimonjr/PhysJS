@@ -1,18 +1,33 @@
 /** Box3D mixes one material for a native mesh contact. PhysJS stores a
  * separate collider for each triangle, so collect the admitted pieces here. */
-import { convexHull3D } from '@danielsimonjr/mathts-functions';
+import {
+  convexHull3D,
+  quaternionConjugate,
+  quaternionMultiply,
+  quaternionRotate,
+} from '@danielsimonjr/mathts-functions';
 import {
   SOLVER_DEFAULTS,
+  type CachedImpulse,
   type ColliderHandle,
   type ContactManifold,
   type ContactPoint,
   type ConvexPolyhedronShape,
   type World,
 } from '@danielsimonjr/physjs-core';
+import { getContactRecycleDistance } from './collision/recycle';
+import { getBodyType } from './world/bodies';
 import { clip } from './collision/narrowphase';
-import { colliderPose, directionToWorld, directionToLocal, pointToWorld } from './collision/pose';
-import { add, cross, dot, scale, sub, unit, type Vec } from './collision/vector';
 import {
+  bodyPose,
+  colliderPose,
+  directionToWorld,
+  directionToLocal,
+  pointToWorld,
+} from './collision/pose';
+import { add, cross, dot, length, scale, sub, unit, type Vec } from './collision/vector';
+import {
+  pairKey,
   deferRollingResistance,
   retainedMeshPatch,
   material as contactCoefficient,
@@ -21,6 +36,9 @@ import {
 } from './dynamics/solver';
 import type { BoxShapeFilter } from './box-filters';
 import type { BoxSurface } from './box-material';
+
+/** Native mesh separation includes a fixed 5 mm surface offset. */
+export const meshRestOffset = 0.005;
 
 interface Face {
   contact: ContactManifold;
@@ -34,6 +52,7 @@ interface Face {
 interface Point {
   point: ContactPoint;
   vertex: boolean;
+  recycled?: CachedImpulse;
   face: Face;
   x: number;
   y: number;
@@ -212,7 +231,107 @@ function incidentPoints(
   return candidates.length ? candidates : points;
 }
 
+/**
+ * Transport an entire Box3D footprint while the solid moves less than the
+ * world recycling distance, measured from the last fresh clip. Keep the
+ * original moment arms for the solver and rotate them only to measure the
+ * current separation. This is local to tuned replay of a static mesh.
+ */
+function recycle(world: World, faces: Face[]) {
+  const distance = getContactRecycleDistance(world);
+  if (!(distance > 0) || world.solver.options?.warmStart === false) return;
+  const { contact, sign } = faces[0]!;
+  const mesh = sign === 1 ? contact.bodyA : contact.bodyB;
+  const body = sign === 1 ? contact.bodyB : contact.bodyA;
+  if (
+    world.solver.freshContacts?.has(mesh) ||
+    world.solver.freshContacts?.has(body) ||
+    getBodyType(world, mesh) !== 'static'
+  )
+    return;
+  const solid = world.colliders.byHandle.get(sign === 1 ? contact.colliderB : contact.colliderA)!;
+  if (solid.shape.type !== 'convexPolyhedron') return;
+  // Require all points from one footprint. A missing owner (for example
+  // after filtering one triangle) must force a new geometric clip.
+  const cached: { entry: CachedImpulse; face: Face }[] = [];
+  for (const face of faces) {
+    for (const entry of world.solver.cache.get(pairKey(face.contact)) ?? []) {
+      if (!entry.meshAnchor || cached.length === 4) return;
+      cached.push({ entry, face });
+    }
+  }
+  const first = cached[0]?.entry;
+  if (!first?.meshAnchor || !first.direction || first.meshAnchor.count !== cached.length) return;
+  const direction = first.direction;
+  if (faces.some((f) => f.sign !== sign || dot(f.contact.normal, direction) < 0.996)) return;
+  const floor = bodyPose(world, mesh);
+  const pose = bodyPose(world, body);
+  const { rotationA, rotationB } = first.meshAnchor;
+  const fixed = sign === 1 ? rotationA : rotationB;
+  const reference = sign === 1 ? rotationB : rotationA;
+  // A fixed normal is valid for up to ten degrees of relative rotation.
+  if (
+    Math.abs(dot(floor.rotation, fixed)) < 1 - 1e-12 ||
+    dot(pose.rotation, reference) ** 2 <= 0.99240388
+  )
+    return;
+  const relative = quaternionMultiply(quaternionConjugate([...reference]), [...pose.rotation]);
+  // Bound all corner arcs by componentwise extent times 2 sin(angle/2).
+  const extent = [0, 0, 0];
+  for (const vertex of solid.shape.vertices) {
+    const local = solid.rotation
+      ? quaternionRotate([...solid.rotation], Array.from(vertex))
+      : vertex;
+    for (let k = 0; k < 3; k++)
+      extent[k] = Math.max(extent[k]!, Math.abs(local[k]! + (solid.offset?.[k] ?? 0)));
+  }
+  const arc =
+    2 *
+    length(
+      extent.map((_, i) => {
+        const j = (i + 1) % 3,
+          k = (i + 2) % 3;
+        return Math.abs(relative[1 + j]!) * extent[k]! + Math.abs(relative[1 + k]!) * extent[j]!;
+      })
+    );
+  if (arc >= distance) return;
+  const points: Point[] = [];
+  for (const { face, entry } of cached) {
+    const base = entry.meshAnchor;
+    if (
+      !base ||
+      base.count !== cached.length ||
+      !entry.localA ||
+      !entry.localB ||
+      !entry.direction ||
+      dot(entry.direction, direction) < 0.999999 ||
+      !Number.isInteger(base.index) ||
+      !Number.isFinite(base.depth) ||
+      base.index < 0 ||
+      base.index >= cached.length ||
+      points[base.index]
+    )
+      return;
+    const localSolid = sign === 1 ? entry.localB : entry.localA;
+    const localFloor = sign === 1 ? entry.localA : entry.localB;
+    const arm = quaternionRotate([...reference], [...localSolid]);
+    const anchor = pointToWorld(floor, localFloor);
+    const position = add(pose.position, arm);
+    if (length(sub(anchor, position)) + arc >= distance) return;
+    const displacement = sub(pointToWorld(pose, localSolid), anchor);
+    const depth = base.depth - sign * dot(displacement, direction);
+    const point: ContactPoint = { position: [position[0]!, position[1]!, position[2]!], depth };
+    points[base.index] = { point, face, vertex: false, x: 0, y: 0, depth, recycled: entry };
+  }
+  const normal: ContactManifold['normal'] = [direction[0]!, direction[1]!, direction[2]!];
+  return [{ normal, points }];
+}
+
 function samples(world: World, faces: Face[], order: boolean) {
+  if (order) {
+    const previous = recycle(world, faces);
+    if (previous) return previous;
+  }
   const clusters: Cluster[] = [];
   const vertices = new Set<ContactPoint>();
   for (const face of faces) {
@@ -294,13 +413,13 @@ function retain(
         });
     }
     overrides.get(original)![retainedMeshPatch] = {
+      ...(points[0]!.recycled && { recycled: points.map((p) => p.recycled!) }),
       vertexFrames: points.map(({ vertex, face }) =>
         vertex ? (face.sign === 1 ? 'localB' : 'localA') : undefined
       ),
       contact: { ...original, normal, points: points.map((p) => p.point) },
       sources: points.map((p) => sources.get(p.face)!),
-      // Box3D 0.1.0 measures the mesh rest gap 5 mm above the triangles.
-      restOffset: 0.005,
+      restOffset: meshRestOffset,
     };
   }
 }

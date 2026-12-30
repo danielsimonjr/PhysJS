@@ -79,12 +79,10 @@ for (const mode of ['fresh', 'drift'] as const)
   it(
     'preserves sliding hull corners through seam crossings and snapshot restart (' + mode + ')',
     () => {
-      const fresh = mode === 'fresh';
       let expected: string | undefined;
       for (const [run, advance] of steppers.entries()) {
         let t = 0;
         let persisted = 0;
-        let ownershipDifferences = 0;
         const replay = replayBoxRecording(load(mode), {
           useContactDefaults: true,
           advance(w, dt, hooks) {
@@ -99,21 +97,12 @@ for (const mode of ['fresh', 'drift'] as const)
               const matched = points.filter((p) => p.persisted).length;
               const count = points.filter((p) => contact(w, p).index === 0).length;
               persisted += matched;
-              // Native pose recycling can delay the material transition at
-              // the diagonal until a later step. The fresh run has no delay.
-              if (count !== row[12]) ownershipDifferences++;
-              expect(Math.abs(matched - row[11]!)).toBeLessThanOrEqual(fresh ? 0 : 1);
-              expect(Math.abs(count - row[12]!)).toBeLessThanOrEqual(fresh ? 0 : 1);
+              expect(matched).toBe(row[11]!);
+              expect(count).toBe(row[12]!);
               const { body } = contact(w, points[0]!);
-              expect(error(getLinearVelocity(w, body), row.slice(2, 5))).toBeLessThan(
-                fresh ? 0.0001 : 0.0037
-              );
-              expect(error(getAngularVelocity(w, body), row.slice(5, 8))).toBeLessThan(
-                fresh ? 0.00016 : 0.02
-              );
-              expect(error(getPosition(w, body), row.slice(8, 11))).toBeLessThan(
-                fresh ? 0.000012 : 0.0002
-              );
+              expect(error(getLinearVelocity(w, body), row.slice(2, 5))).toBeLessThan(0.0001);
+              expect(error(getAngularVelocity(w, body), row.slice(5, 8))).toBeLessThan(0.00016);
+              expect(error(getPosition(w, body), row.slice(8, 11))).toBeLessThan(0.000012);
             }
             // Warm entries and reports stay grouped by the source triangle
             // even when its anchors were interleaved during the normal solve.
@@ -134,7 +123,6 @@ for (const mode of ['fresh', 'drift'] as const)
         });
         expect(t).toBe(40);
         expect(persisted).toBe(462);
-        expect(ownershipDifferences).toBeLessThanOrEqual(fresh ? 0 : 5);
         expected ??= checksum(replay.world);
         expect(checksum(replay.world)).toBe(expected);
       }

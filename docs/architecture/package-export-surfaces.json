@@ -158,6 +158,7 @@
       "AncfCableFrame",
       "AncfCableFrameBinding",
       "AncfCableFrameReaction",
+      "AncfCableGuide",
       "AncfCableLineContact",
       "AncfCableLineOptions",
       "AncfCableLineReport",

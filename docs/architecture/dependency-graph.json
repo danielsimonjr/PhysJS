@@ -3,9 +3,9 @@
     "name": "physjs",
     "schemaVersion": "2.0.0",
     "language": "typescript",
-    "totalFiles": 1071,
+    "totalFiles": 1077,
     "totalModules": 5,
-    "totalExports": 4462
+    "totalExports": 4473
   },
   "modules": {
     "src": {
@@ -3115,6 +3115,13 @@
             "typeOnly": false
           },
           {
+            "file": "functions/src/dynamics/box-topology.ts",
+            "imports": [
+              "dropBoxProxies"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "functions/src/collision/vector.ts",
             "imports": [
               "add",
@@ -3171,6 +3178,7 @@
               "clearBodyImpulses",
               "principalCompound",
               "recomputeMass",
+              "reframeBoxColliders",
               "setColliderShapes",
               "setDensity"
             ],
@@ -3521,6 +3529,20 @@
               "isBodyEnabled"
             ],
             "typeOnly": false
+          },
+          {
+            "file": "functions/src/box-discovery.ts",
+            "imports": [
+              "SpatialDiscovery"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "functions/src/box-sensors.ts",
+            "imports": [
+              "BoxSweepState"
+            ],
+            "typeOnly": true
           },
           {
             "file": "functions/src/box-filters.ts",
@@ -5310,6 +5332,13 @@
             "typeOnly": false
           },
           {
+            "file": "functions/src/collision/pocket.ts",
+            "imports": [
+              "trackPair"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "functions/src/collision/shape-kernels.ts",
             "imports": [
               "kernelOf"
@@ -5724,6 +5753,14 @@
             "imports": [
               "shapeProxy",
               "Proxy"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/pocket.ts",
+            "imports": [
+              "pocketContact",
+              "trackPair"
             ],
             "typeOnly": false
           }
@@ -6507,6 +6544,55 @@
           "moverSlop",
           "solvePlanes",
           "clipVector"
+        ]
+      },
+      "functions/src/collision/pocket.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "core/src/index.ts",
+            "imports": [
+              "ColliderRecord",
+              "ContactManifold"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "functions/src/collision/contacts.ts",
+            "imports": [
+              "ContactPair"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "functions/src/collision/pose.ts",
+            "imports": [
+              "directionToLocal",
+              "directionToWorld",
+              "pointToLocal",
+              "pointToWorld"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/skin.ts",
+            "imports": [
+              "pairSkin"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/vector.ts",
+            "imports": [
+              "neg"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "trackPair",
+          "pocketContact"
         ]
       },
       "functions/src/collision/pose.ts": {
@@ -9259,8 +9345,11 @@
           }
         ],
         "exports": [
+          "AncfCableGuide",
           "AncfCableFrame",
           "AncfCableFrameReaction",
+          "guideAxis",
+          "guideInput",
           "frameInput",
           "setAncfCableFrames",
           "ancfCableFrameReactions",
@@ -9325,7 +9414,8 @@
           {
             "file": "functions/src/continuum/ancf-cable-frame.ts",
             "imports": [
-              "frameInput"
+              "frameInput",
+              "guideAxis"
             ],
             "typeOnly": false
           },
@@ -9424,7 +9514,8 @@
               "setAncfCableFrames",
               "ancfCableFrameReactions",
               "AncfCableFrame",
-              "AncfCableFrameReaction"
+              "AncfCableFrameReaction",
+              "AncfCableGuide"
             ],
             "typeOnly": false
           },
@@ -9536,6 +9627,7 @@
           "ancfCableFrameReactions",
           "AncfCableFrame",
           "AncfCableFrameReaction",
+          "AncfCableGuide",
           "discoverAncfCablePairs",
           "AncfCableCandidate",
           "AncfCableDiscovery",
@@ -9977,6 +10069,9 @@
             "file": "functions/src/continuum/ancf-cable-frame.ts",
             "imports": [
               "frameInput",
+              "guideInput",
+              "guideAxis",
+              "AncfCableGuide",
               "ancfCableFrameReactions",
               "AncfCableFrame",
               "AncfCableFrameReaction"
@@ -12893,6 +12988,7 @@
               "AncfCableElement",
               "AncfCableFrame",
               "AncfCableFrameReaction",
+              "AncfCableGuide",
               "AncfCableLineContact",
               "AncfCableLineOptions",
               "AncfCableLineReport",
@@ -16303,6 +16399,14 @@
             "typeOnly": false
           },
           {
+            "file": "functions/src/world/colliders.ts",
+            "imports": [
+              "getColliderPose",
+              "setColliderPoses"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "functions/src/world/handles.ts",
             "imports": [
               "requireSlot"
@@ -16359,6 +16463,9 @@
           "getSoftClusterProxy",
           "removeSoftClusterProxy",
           "bindScenarioProxy",
+          "restoreGeneratedProxy",
+          "canTransferProxy",
+          "prepareProxyTransfer",
           "addSoftClusterProxy",
           "syncSoftClusterProxy",
           "prepareClusterProxies"
@@ -17443,6 +17550,13 @@
               "isClosed"
             ],
             "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/soft-cluster.ts",
+            "imports": [
+              "SoftCluster"
+            ],
+            "typeOnly": true
           }
         ],
         "exports": [
@@ -24876,6 +24990,7 @@
               "AncfCableFrame",
               "AncfCableFrameBinding",
               "AncfCableFrameReaction",
+              "AncfCableGuide",
               "AncfCableLineContact",
               "AncfCableLineOptions",
               "AncfCableLineReport",
@@ -27517,6 +27632,7 @@
           "addClutch",
           "removeClutch",
           "setClutch",
+          "setTrackBrake",
           "getClutchState"
         ]
       },
@@ -32477,7 +32593,11 @@
           {
             "file": "functions/src/continuum/soft-cluster-proxy.ts",
             "imports": [
-              "getSoftClusterProxy"
+              "addSoftClusterProxy",
+              "canTransferProxy",
+              "getSoftClusterProxy",
+              "prepareProxyTransfer",
+              "restoreGeneratedProxy"
             ],
             "typeOnly": false
           },
@@ -33992,6 +34112,7 @@
               "addClutch",
               "getClutchState",
               "setClutch",
+              "setTrackBrake",
               "ClutchState"
             ],
             "typeOnly": false
@@ -38347,6 +38468,13 @@
             "typeOnly": false
           },
           {
+            "file": "functions/src/collision/pocket.ts",
+            "imports": [
+              "trackPair"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "functions/src/collision/interaction.ts",
             "imports": [
               "acceptsBodyTypes",
@@ -38554,6 +38682,7 @@
           "setColliderMass",
           "ColliderShapeEdit",
           "setColliderShapes",
+          "reframeBoxColliders",
           "clearBodyImpulses",
           "clearContactImpulses",
           "refreshBodyCollisions",
@@ -38649,6 +38778,13 @@
               "sub",
               "neg",
               "cross"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/pocket.ts",
+            "imports": [
+              "trackPair"
             ],
             "typeOnly": false
           },
@@ -40496,6 +40632,45 @@
               "restoreAncfCableCoupling",
               "AncfCableFrameBinding",
               "AncfCableCouplingOptions",
+              "AncfCableOptions"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "functions/tests/ancf-guide.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [
+          "node:fs"
+        ],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "addBody",
+              "createWorld",
+              "createWasmStepper",
+              "step",
+              "setKinematicTarget",
+              "getPosition",
+              "getAngularVelocity",
+              "createAncfCable",
+              "createSparseAncfCable",
+              "solveAncfCable",
+              "solveSparseAncfCable",
+              "stepAdaptive",
+              "loadContinuum",
+              "serializeContinuum",
+              "createAncfCableFrameCoupling",
+              "stepCoupledAncfCable",
+              "snapshotAncfCableCoupling",
+              "restoreAncfCableCoupling",
+              "ancfCableFrameReactions",
+              "setAncfCableFrames",
+              "AncfCableGuide",
               "AncfCableOptions"
             ],
             "typeOnly": false
@@ -43042,6 +43217,41 @@
               "getLinearVelocity",
               "seekFrame",
               "step"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "functions/tests/box-proxy-slots.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [
+          "node:fs"
+        ],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "checksum",
+              "createWasmStepper",
+              "decodeBoxSnapshot",
+              "getAngularVelocity",
+              "getLinearVelocity",
+              "replayBoxCommands",
+              "replayBoxRecording",
+              "restore",
+              "seekFrame",
+              "snapshot",
+              "step"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/tests/box-frame.ts",
+            "imports": [
+              "commandsAfterFrame"
             ],
             "typeOnly": false
           }
@@ -52961,6 +53171,38 @@
         ],
         "exports": []
       },
+      "functions/tests/soft-proxy-transfer.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [
+          "node:fs"
+        ],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "createScenario",
+              "addBody",
+              "addJoint",
+              "stepScenarioSoftBodies",
+              "createWasmSoftStepper",
+              "getSoftClusterProxy",
+              "getPosition",
+              "getColliderPose",
+              "snapshotScenario",
+              "restoreScenario",
+              "stepSoftBodies",
+              "ShapeDescriptor",
+              "Scenario",
+              "setPendingSoftTears",
+              "addCollider"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "functions/tests/soft-recovery.test.ts": {
         "externalDependencies": [
           "bun:test"
@@ -54936,6 +55178,51 @@
               "step",
               "velocityAtPoint",
               "ArticulatedTrackOptions"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "functions/tests/track-pocket.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [
+          "node:fs"
+        ],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "addBody",
+              "addCollider",
+              "stepContinuous",
+              "applyTrackDrive",
+              "createArticulatedTrack",
+              "createTrackDrive",
+              "createWasmStepper",
+              "createWorld",
+              "createParallelStepper",
+              "runPhysicsJob",
+              "SolverWorker",
+              "findContacts",
+              "getAngularVelocity",
+              "getCollider",
+              "setColliderShapes",
+              "setColliderEnabled",
+              "setColliderMaterial",
+              "getLinearVelocity",
+              "getMass",
+              "getTrackDriveState",
+              "removeBody",
+              "restore",
+              "setAngularVelocity",
+              "setPosition",
+              "setRotation",
+              "snapshot",
+              "step",
+              "SolvedContact"
             ],
             "typeOnly": false
           }
@@ -58008,6 +58295,24 @@
         ],
         "exports": []
       },
+      "examples/ancf-guide.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "createSparseAncfCable",
+              "solveSparseAncfCable",
+              "ancfCableFrameReactions",
+              "setAncfCableFrames",
+              "AncfCableGuide"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "examples/ancf-impact.ts": {
         "externalDependencies": [],
         "nodeDependencies": [],
@@ -60180,40 +60485,40 @@
     }
   },
   "statistics": {
-    "totalTypeScriptFiles": 1071,
-    "totalSourceFiles": 1071,
+    "totalTypeScriptFiles": 1077,
+    "totalSourceFiles": 1077,
     "totalModules": 5,
-    "totalLinesOfCode": 258765,
-    "totalExports": 4462,
+    "totalLinesOfCode": 260232,
+    "totalExports": 4473,
     "entryRoots": 2,
-    "reachableFiles": 452,
+    "reachableFiles": 453,
     "dormantFiles": 6,
     "orphanedFiles": 6,
     "testOnlyFiles": 0,
     "runtimeCircularDeps": 1365,
-    "typeOnlyCircularDeps": 985,
-    "totalTypeOnlyImports": 734,
+    "typeOnlyCircularDeps": 856,
+    "totalTypeOnlyImports": 739,
     "noImporterFileCount": 6,
     "unusedExportsCount": 16,
     "circularDepsTruncated": true,
     "runtimeCyclicComponents": 4,
     "typeOnlyCyclicComponents": 21,
     "runtimeFilesInCycles": 43,
-    "typeOnlyFilesInCycles": 257,
+    "typeOnlyFilesInCycles": 258,
     "totalClasses": 32,
     "totalInterfaces": 978,
-    "totalFunctions": 1987,
+    "totalFunctions": 1996,
     "totalTypeGuards": 11,
     "totalEnums": 0,
     "totalConstants": 155,
-    "totalReExports": 1167
+    "totalReExports": 1168
   },
   "reachability": {
     "roots": [
       "core/src/index.ts",
       "functions/src/index.ts"
     ],
-    "reachableCount": 452,
+    "reachableCount": 453,
     "dormantCount": 6,
     "orphaned": [
       "assembly/bench-constraints.mjs",
@@ -60226,6 +60531,6 @@
     "testOnly": []
   },
   "warnings": [
-    "find_cycles: simple-cycle enumeration hit its safety cap (found 985 cycles / 2000001 backtracking steps) and stopped early -- the returned cycle count is a FLOOR (at least this many simple cycles exist), not an exact total. This repo's internal-dependency graph has a strongly-connected component dense enough that exhaustive simple-cycle enumeration became impractical."
+    "find_cycles: simple-cycle enumeration hit its safety cap (found 856 cycles / 2000001 backtracking steps) and stopped early -- the returned cycle count is a FLOOR (at least this many simple cycles exist), not an exact total. This repo's internal-dependency graph has a strongly-connected component dense enough that exhaustive simple-cycle enumeration became impractical."
   ]
 }

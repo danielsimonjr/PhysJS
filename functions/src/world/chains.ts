@@ -4,6 +4,7 @@ import {
   COLLISION_DEFAULTS,
   MATERIAL_FIELDS,
   type BodyHandle,
+  type ChainCornerPolicy,
   type ChainHandle,
   type ChainRecord,
   type ColliderHandle,
@@ -22,6 +23,8 @@ export type ChainMaterial = Partial<Record<MaterialFieldName, number>>;
 /** Options for a chain attached to a body. */
 export interface AttachedChainOptions extends SurfaceOptions {
   readonly closed?: boolean;
+  /** Use independent Box2D-style segment contacts or unique radial ownership. */
+  readonly cornerPolicy?: ChainCornerPolicy;
   /** Optional body-space neighbours for the first and last open endpoints. */
   readonly ghostBefore?: NumericInput;
   readonly ghostAfter?: NumericInput;
@@ -33,12 +36,14 @@ export interface AttachedChainOptions extends SurfaceOptions {
 export interface ChainTopology {
   /** Closing a chain removes previously configured endpoint ghosts. */
   readonly closed?: boolean;
+  /** Use independent Box2D-style segment contacts or unique radial ownership. */
+  readonly cornerPolicy?: ChainCornerPolicy;
   /** Omit to preserve an open endpoint's neighbour, or pass null to clear it. */
   readonly ghostBefore?: NumericInput | null;
   readonly ghostAfter?: NumericInput | null;
 }
 
-const topologyKeys = new Set(['closed', 'ghostBefore', 'ghostAfter']);
+const topologyKeys = new Set(['closed', 'cornerPolicy', 'ghostBefore', 'ghostAfter']);
 const optionKeys = new Set([
   ...topologyKeys,
   ...Object.keys(MATERIAL_FIELDS),
@@ -142,9 +147,10 @@ function writeChain(
 ) {
   if (!Array.isArray(input)) throw new TypeError('expected an array of vertices');
   const vertices = Array.from(input, (v, i) => point(`vertices[${i}]`, v));
-  const { closed = false, ghostBefore, ghostAfter, materials, ...surface } = options;
+  const { closed = false, ghostBefore, ghostAfter, materials, cornerPolicy, ...surface } = options;
   const topology = {
     closed,
+    ...(cornerPolicy !== undefined && { cornerPolicy }),
     ...(ghostBefore !== undefined && { ghostBefore: point('ghostBefore', ghostBefore) }),
     ...(ghostAfter !== undefined && { ghostAfter: point('ghostAfter', ghostAfter) }),
   };
@@ -187,6 +193,8 @@ export function setChainVertices(
   const old = live(world, handle);
   checkOptions('chain topology', topology, topologyKeys);
   const closed = topology.closed === undefined ? old.closed : topology.closed;
+  const cornerPolicy =
+    topology.cornerPolicy === undefined ? old.cornerPolicy : topology.cornerPolicy;
   const before =
     topology.ghostBefore === undefined && !closed ? old.ghostBefore : topology.ghostBefore;
   const after = topology.ghostAfter === undefined && !closed ? old.ghostAfter : topology.ghostAfter;
@@ -197,6 +205,7 @@ export function setChainVertices(
     vertices,
     {
       closed,
+      ...(cornerPolicy !== undefined && { cornerPolicy }),
       ...(before != null && { ghostBefore: before }),
       ...(after != null && { ghostAfter: after }),
     },
@@ -235,13 +244,18 @@ export function spliceChainVertices(
     ...inserted.map((_, i) => (i < deleteCount ? keep[start + i] : undefined)),
     ...keep.slice(start + deleteCount),
   ];
-  const { closed, ghostBefore, ghostAfter } = old;
+  const { closed, ghostBefore, ghostAfter, cornerPolicy } = old;
   writeChain(
     world,
     old.body,
     handle,
     vertices,
-    { closed, ...(ghostBefore && { ghostBefore }), ...(ghostAfter && { ghostAfter }) },
+    {
+      closed,
+      ...(cornerPolicy !== undefined && { cornerPolicy }),
+      ...(ghostBefore && { ghostBefore }),
+      ...(ghostAfter && { ghostAfter }),
+    },
     old,
     keys
   );

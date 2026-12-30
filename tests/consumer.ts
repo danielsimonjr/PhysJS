@@ -106,6 +106,13 @@ import {
   type SoftClusterMesh,
   replayBoxRecording,
   type BoxQuery,
+  type BoxMaterialEdit,
+  type ChainCornerPolicy,
+  type BoxProxyState,
+  createContactSimplexCache,
+  getContactSimplexStats,
+  setContactSimplexCaching,
+  findContacts,
   type ScenarioVoxelLink,
   type MultibodyContinuousOptions,
   type SoftDeformableContact,
@@ -291,11 +298,12 @@ export function differential(
     id: 'axle',
     ports: [carrier, left, right],
     ratios: [-2, 1, 1],
+    mesh: { stiffness: 1000, damping: 1, backlash: 0.02, pitchRadius: 0.1 },
   };
   addPlanetary(world, drive);
   const shaft: PlanetaryRecord | undefined = world.joints.planetaries?.get(drive.id);
   const state: PlanetaryState = getPlanetaryState(world, drive.id);
-  return { ports: shaft?.ports, torques: state.torques };
+  return { ports: shaft?.ports, torques: state.torques, energy: state.mesh?.elasticEnergy };
 }
 
 export function releaseFrame(yaml: string) {
@@ -328,6 +336,12 @@ export function fitBrake(world: World, shaft: JointHandle, modulation: number): 
     id: 'brake',
     ports: [shaft, { fixed: true }],
     torqueLimit: [-12, 8],
+    thermal: {
+      heatCapacity: 20,
+      cooling: 40,
+      fade: { start: 23, end: 29, minimumFactor: 0.2 },
+      wearEnergy: 1600,
+    },
   };
   addClutch(world, brake);
   setClutch(world, brake.id, { modulation });
@@ -460,4 +474,27 @@ export function shellFace(yaml: string) {
   const shell = loadContinuum(yaml, 'yaml');
   if (shell.type !== 'sparse-spatial-shell') throw Error('expected a sparse shell');
   return sparseSpatialShellResponse(shell).interfaces[0]?.points[0]?.sliding?.panel;
+}
+
+export function compareProxyState(
+  bytes: Uint8Array,
+  edit: BoxMaterialEdit,
+  cornerPolicy: ChainCornerPolicy = 'box2d'
+): BoxProxyState | undefined {
+  const result = replayBoxRecording(bytes, {
+    cornerPolicy,
+    pairDiscovery: 'proxy',
+    materialEdits: [edit],
+  });
+  return result.proxyHistory.get(1);
+}
+export function cacheScene(world: World) {
+  const simplexCache = createContactSimplexCache();
+  setContactSimplexCaching(world, true);
+  return { contacts: findContacts(world, { simplexCache }), stats: getContactSimplexStats(world) };
+}
+export function readPlasticState(yaml: string) {
+  const mesh = loadContinuum(yaml, 'yaml');
+  if (mesh.type !== 'sparse-finite-plastic') throw Error('unexpected model');
+  return { mass: mesh.massMatrix, history: mesh.elements[0]?.quadratic?.integration };
 }

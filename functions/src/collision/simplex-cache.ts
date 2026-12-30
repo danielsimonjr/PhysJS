@@ -65,9 +65,13 @@ export function createSimplexCache(): SimplexCache {
 }
 
 /** A transaction spans all the distance evaluations inside a single sweep. */
-export interface SimplexWork {
+interface BoundWork extends SimplexWork {
   readonly cache: SimplexCache;
   readonly key: string;
+}
+
+/** Reprojection data shared by pair queries and scene contact passes. */
+export interface SimplexWork {
   readonly a: ShapeDescriptor;
   readonly b: ShapeDescriptor;
   readonly stats: { -readonly [K in keyof SimplexCacheStats]: SimplexCacheStats[K] };
@@ -79,7 +83,7 @@ export function beginSimplex(
   cache: SimplexCache | undefined,
   a: ShapeDescriptor,
   b: ShapeDescriptor
-): SimplexWork | undefined {
+): BoundWork | undefined {
   if (cache === undefined) return;
   const previous = states.get(cache);
   if (!previous) throw new TypeError('expected a cache from createSimplexCache');
@@ -103,7 +107,7 @@ export function rememberSimplex(work: SimplexWork, seed: Seed) {
   work.result = work.seed = seed;
 }
 
-export function finishSimplex(work: SimplexWork | undefined) {
+export function finishSimplex(work: BoundWork | undefined) {
   if (!work) return;
   states.set(work.cache, {
     key: work.key,

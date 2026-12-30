@@ -11,7 +11,8 @@ import type { NumericInput } from '@danielsimonjr/physjs-core';
 import { AXES, add, cross, dot, scale, sub } from '../collision/vector';
 import { finite, vector, scalar } from '../continuum/common';
 import { readValue } from '../world/validate';
-import { loopProjection } from './loops';
+import { loopProjection, planetaryGeometry } from './loops';
+import { toothDeflection } from '../joints/planetary';
 import { checkedRotation, type Multibody, type MultibodyNode } from './model';
 
 /** World-space motion of the principal frame at a link's centre of mass. */
@@ -320,7 +321,7 @@ export function applyMultibodyImpulse(
   m.velocity.set(finite(m.velocity.map((v, i) => v + delta[i]!)));
 }
 
-/** Kinetic and gravitational potential energies in joules, with zero potential at world origin. */
+/** Kinetic, gravitational and optional planetary tooth energies in joules. Gravity uses the world origin. */
 export function multibodyEnergy(m: Multibody) {
   let kinetic = 0,
     potential = 0;
@@ -332,5 +333,17 @@ export function multibodyEnergy(m: Multibody) {
         dot(f.angularVelocity, inertia(link, f, f.angularVelocity)));
     potential -= link.mass * dot(m.gravity, f.position);
   }
-  return { kinetic, potential, total: scalar('energy', kinetic + potential, 'finite') };
+  let elastic: number | undefined;
+  for (const p of m.planetaries ?? []) {
+    if (!p.mesh?.stiffness) continue;
+    const x = planetaryGeometry(m, p).error / p.coefficients[2]!;
+    const strain = toothDeflection(x, p.mesh.backlash);
+    elastic = (elastic ?? 0) + 0.5 * p.mesh.stiffness * strain ** 2;
+  }
+  return {
+    kinetic,
+    potential,
+    ...(elastic !== undefined && { elastic }),
+    total: scalar('energy', kinetic + potential + (elastic ?? 0), 'finite'),
+  };
 }

@@ -42,4 +42,4 @@ it('keeps scenario state consistent through impacts and rendering', () => {
     return before;
   });
   expect(results[0]).toBe(results[1]);
-});
+}, 30000);

@@ -5,7 +5,7 @@ import { requireSlot } from '../world/handles';
 import type { ContactLink, ContactMechanism } from './contact';
 import { columns, type MultibodyFrame } from './dynamics';
 import type { Multibody } from './model';
-import { mimicGeometry } from './loops';
+import { mimicGeometry, planetaryGeometry } from './loops';
 import { moveCoordinates } from './step';
 
 const triple = (v: Float64Array, i: number) => Array.from(v.subarray(i, i + 3));
@@ -78,12 +78,10 @@ export function limitProbe(mechanisms: ContactMechanism[], dt: number, impact: n
         limits
           ? [
               {
-                dof,
                 limits,
                 q: model.position[qIndex]!,
                 speed: model.velocity[dof]!,
-                source: dof,
-                multiplier: 0,
+                rate: (velocity: Float64Array) => velocity[dof]!,
               },
             ]
           : []
@@ -93,14 +91,21 @@ export function limitProbe(mechanisms: ContactMechanism[], dt: number, impact: n
         const { error, speed } = mimicGeometry(model, loop);
         return [
           {
-            dof: model.links[loop.b]!.dof,
-            source: model.links[loop.a]!.dof,
-            multiplier: loop.multiplier,
+            rate: (velocity: Float64Array) =>
+              velocity[model.links[loop.b]!.dof]! -
+              loop.multiplier * velocity[model.links[loop.a]!.dof]!,
             limits: [-loop.backlash, loop.backlash],
             q: error,
             speed,
           },
         ];
+      }),
+      ...(model.planetaries ?? []).flatMap((p) => {
+        if (!p.mesh || p.mesh.stiffness) return [];
+        const { error, jac } = planetaryGeometry(model, p);
+        const gap = Math.abs(p.coefficients[2]!) * p.mesh.backlash;
+        const rate = (velocity: Float64Array) => jac.reduce((a, x, i) => a + x * velocity[i]!, 0);
+        return [{ q: error, limits: [-gap, gap], speed: rate(model.velocity), rate }];
       }),
     ],
   }));
@@ -111,11 +116,11 @@ export function limitProbe(mechanisms: ContactMechanism[], dt: number, impact: n
     for (const { motion, stops } of probes) {
       if (!stops.length) continue;
       const forecast = motion.project(motion.free, true).velocity;
-      for (const { dof, limits, q, speed, source, multiplier } of stops) {
+      for (const { limits, q, speed, rate } of stops) {
         for (const sign of [-1, 1]) {
           const gap = sign * (limits[sign < 0 ? 0 : 1]! - q);
           const v = sign * speed * dt;
-          const dv = sign * (forecast[dof]! - multiplier * forecast[source]! - speed) * dt;
+          const dv = sign * (rate(forecast) - speed) * dt;
           if (gap <= 0 && v >= 0) {
             if (v > 1e-10 * dt) fraction = Math.min(fraction, impact / dt);
             continue;

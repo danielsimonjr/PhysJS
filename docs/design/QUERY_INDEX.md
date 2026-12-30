@@ -176,6 +176,62 @@ Each evaluation places the saved core features at the current poses and recomput
 - `stats` is an immutable snapshot of the last completed query, including a miss. `evaluations` counts distance samples. `warmStarts` counts accepted projections and `fallbacks` counts rejected projections. `iterations` counts projection attempts plus ordinary planar edge visits or GJK loop passes. It excludes supporting vertex scans and EPA. `geometryChanged` flags a change from the previous ordered geometry.
 - A thrown query preserves the prior cache. `clear()` resets the geometry, simplex and statistics. The cache belongs to the caller and only affects these direct pair queries. It is absent from world snapshots. Create a new one after serialization or in another worker.
 
+## Reusing simplices across a scene
+
+For repeated contact detection, `createContactSimplexCache()` manages one hint per eligible collider pair. A hint stores indices into the two local convex cores. Each query places these vertices at their current poses and verifies the resulting distance against the support planes. The search still computes fresh contact points and runs the usual surface filters.
+
+```ts
+import {
+  addBody, addCollider, createContactSimplexCache, createWorld, findContacts,
+  getContactSimplexStats, setContactSimplexCaching, setPosition, step,
+} from '@danielsimonjr/physjs';
+
+const world = createWorld({
+  dims: 2, gravity: [0, 0], solver: { cacheContactSimplices: true },
+});
+const wall = addBody(world, { type: 'static' });
+addCollider(world, wall, { density: 1, shape: { type: 'rectangle', halfExtents: [0.9, 0.65] } });
+const ball = addBody(world, { type: 'dynamic', position: [1.1, -0.4] });
+addCollider(world, ball, { density: 1, shape: { type: 'circle', radius: 0.22 } });
+
+const simplexCache = createContactSimplexCache();
+findContacts(world, { simplexCache });
+setPosition(world, ball, [1.1, -0.39]);
+findContacts(world, { simplexCache });
+console.log(simplexCache.stats.warmStarts); // 1
+step(world, 0.001);
+console.log(getContactSimplexStats(world).warmStarts); // 0 on the first solver pass
+setContactSimplexCaching(world, false);
+simplexCache.clear();
+```
+
+The two caches have independent lifetimes.
+
+- `findContacts(world, { simplexCache })` updates that caller-owned cache on success. It checks shape identities at the next pass, so restored or replaced stores start cold. It stays outside snapshots. Omit the option for a fresh search.
+- Simulation steps start with caching off. Enable `solver.cacheContactSimplices` in a world or JSON/YAML scenario, or call `setContactSimplexCaching(world, true)`. Check the flag with `isContactSimplexCachingEnabled(world)`. The indices and counters participate in snapshots and replay. Disabling removes them. Live edits that invalidate impulses, such as replacing geometry, disabling a collider or editing its contact skin, also evict affected solver hints.
+- The cache retains only useful pairs from the last broadphase pass, including separating candidates. Each entry holds at most two index pairs in 2D or three in 3D. A changed pose can reuse an entry if its support test succeeds. Filters and broadphase selection still run each time.
+
+Read `simplexCache.stats` or `getContactSimplexStats(world)` for the last call or outer step. `entries` is the current stored count. `evaluations` counts eligible distance evaluations, including cold rechecks at contact thresholds and multi-point patches. `warmStarts` counts hints that provided the final answer and `fallbacks` counts attempts that required a new search. `iterations` counts planar edges, GJK loop passes and verification attempts. It excludes vertex scans, EPA and contact clipping.
+
+### Scope and precision
+
+- Scene caching supports finite vertex cores including rounded polygons, boxes, triangle faces and convex hulls. Half-spaces, point pairs, analytical 3D segment combinations and smooth cone or cylinder cores bypass it. The solver checks only the outer discrete pass. Private island refreshes, continuous collision sweeps and direct pair queries keep their own paths.
+- A failed support check or core overlap runs the ordinary search. Close to a touching or speculative threshold the solver repeats the ordinary search to preserve the contact decision. It also rechecks multi-point patches and drops their hints because a small normal difference can reorder equally deep points. For a unique closest pair the result can differ by floating-point roundoff. Use the same setting when comparing replay checksums.
+- [Contact recycling](PARALLEL.md#profiling-and-contact-recycling) takes precedence. A recycled manifold carries its previous indices forward without counting a search. Impulse warm starting is independent. The extra indexing work can outweigh the benefit for rapidly changing features, simple shapes or mostly penetrating cores.
+
+### Native scene measurements
+
+The [Box captures](../../functions/tests/fixtures/box-contact-simplices.csv) and [tests](../../functions/tests/contact-simplices.test.ts) track a ball of radius 0.22 m across two box faces, the intervening rim, separation and re-entry. Half extents are 0.9, 0.65 and, in 3D, 0.75 m. The native probes set zero gravity, disable manifold recycling, reset pose and velocity before each 1 ms step and read `Body_GetContactData`. PhysJS samples the same poses with a margin of 0.08 m so the four separated samples remain candidates. Across 24 poses per engine, all touch decisions agree. Gaps and reported normal components agree within 0.5 μm and 5 × 10⁻⁷, respectively.
+
+| Reference | Touches | Native distance iterations, cold → warm | PhysJS scene iterations, cold → warm | Accepted hints |
+| --- | ---: | ---: | ---: | ---: |
+| Box2D 3.2.0 | 20 | 66 → 27 | 96 → 31 | 22 |
+| Box3D 0.1.0 | 20 | 42 → 4 | 66 → 40 | 18 |
+
+The native iteration counts come from separate calls to `b2ComputeShapeDistance` and `b3ShapeDistance` on each pose, with a fresh or persistent simplex cache. Both use the box vertices and point core, then subtract the ball radius from the measured distance. Native world contacts can use specialized routines. Compare counts within each implementation since the algorithms count different work.
+
+After building, run [`node examples/benchmark-contact-simplices.mjs`](../../examples/benchmark-contact-simplices.mjs) with Node 24.22.3 or newer. The script alternates cached and uncached tree queries for 48 moving pairs. One local run recorded median thread CPU times of 11.94 → 4.01 ms for 32-sided polygons and circles, 7.81 → 4.93 ms for boxes and spheres, and 26.86 → 7.98 ms for boxes and rotated rounded boxes. The medians use 61 scans after 20 warmups per mode, excluding pose updates. Hardware, motion and runtime affect these timings.
+
 ## Rays from inside a solid
 
 `raycast` and `raycastAll` count a solid containing the ray origin as a hit at distance zero by default. To find the exit, pass `{ solid: false }` in the filter object. The same option works on a captured index.

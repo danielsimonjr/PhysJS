@@ -190,3 +190,69 @@ it('restores indexed Box3D changes to active and unused materials made before re
     expect(result.world.colliders.byHandle.get(h)!.friction).toBe(0.625);
   }
 });
+
+const indexed = {
+  afterFrame: 1,
+  materialIndex: 1,
+  friction: 0.25,
+  restitution: 0,
+  rollingResistance: 0,
+  userMaterialId: 123n,
+  tangentVelocity: [0, 0, 1.5],
+};
+it('replays separately supplied native mesh assignments in a single pass and keeps earlier samples intact', () => {
+  const bytes = load('indexed'),
+    control = replayBoxRecording(bytes);
+  const shapeId = [...control.shapes.keys()][0]!;
+  for (const advance of [step, wasm]) {
+    const r = replayBoxRecording(bytes, { advance, materialEdits: [{ ...indexed, shapeId }] });
+    expect(r.queries.map((q) => q.evaluated.hits[0]!.userMaterialId)).toEqual([75n, 123n, 123n]);
+    for (const h of r.shapeParts.get(shapeId)!) {
+      expect(r.world.colliders.byHandle.get(h)!.friction).toBe(0.25);
+      expect(r.surfaces.get(h)!.tangentVelocity).toEqual([0, 0, 1.5]);
+      expect(r.surfaceHistory.get(1)!.get(h)!.userMaterialId).toBe(75n);
+      expect(r.surfaceHistory.get(2)!.get(h)!.userMaterialId).toBe(123n);
+    }
+  }
+});
+it('replays two sequential assignments to an unused slot before geometry replacement', () => {
+  const bytes = load('mesh-image');
+  const image = decodeBoxSnapshot(bytes);
+  const shapeId = [...image.shapeParts.keys()][0]!;
+  const edit = { ...indexed, shapeId, materialIndex: 0, afterFrame: 0, afterCommands: 1 };
+  const r = replayBoxRecording(bytes, {
+    materialEdits: [edit, { ...edit, userMaterialId: high, friction: 0.875 }],
+  });
+  expect(r.queries.map((q) => q.evaluated.hits[0]!.userMaterialId)).toEqual([75n, 75n, high]);
+  expect(r.world.colliders.byHandle.get(r.shapes.get(shapeId)!)!.friction).toBe(0.875);
+});
+it('rejects invalid host palette assignments without changing the caller or recording', () => {
+  const bytes = load('mesh-image'),
+    initial = decodeBoxSnapshot(bytes),
+    shapeId = [...initial.shapeParts.keys()][0]!;
+  const source = checksum(initial.world);
+  const before = structuredClone(initial.surfaces);
+  for (const bad of [
+    { shapeId: 10n },
+    { afterFrame: -1 },
+    { afterFrame: 10 },
+    { afterCommands: 999 },
+    { materialIndex: 90 },
+    { friction: -1 },
+    { rollingResistance: Infinity },
+    { tangentVelocity: [1, 0] },
+    { userMaterialId: 1n << 64n },
+  ]) {
+    expect(() =>
+      replayBoxCommands(bytes, initial.world, {
+        ...initial,
+        materialEdits: [
+          { ...indexed, shapeId },
+          { ...indexed, shapeId, ...bad },
+        ],
+      })
+    ).toThrow();
+    expect(checksum(initial.world)).toBe(source);
+    expect(initial.surfaces).toEqual(before);
+  }
+});

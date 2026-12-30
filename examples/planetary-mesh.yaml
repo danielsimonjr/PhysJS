@@ -1,0 +1,18 @@
+version: 1
+world: { dims: 2, gravity: [0, 0] }
+assets:
+  - { id: support, body: { type: static } }
+  - { id: pinion, body: { type: dynamic, mass: 1, inertia: [1] } }
+  - { id: wheel, body: { type: dynamic, mass: 1, inertia: [3] } }
+instances:
+  - { id: frame, asset: support }
+  - { id: input, asset: pinion, position: [-2, 0] }
+  - { id: output, asset: wheel, position: [2, 0] }
+joints:
+  - { id: a, type: revolute, bodyA: frame, bodyB: input, anchorA: [-2, 0] }
+  - { id: b, type: revolute, bodyA: frame, bodyB: output, anchorA: [2, 0] }
+planetaries:
+  - id: reduction
+    ports: [{ fixed: true }, a, b]
+    ordinaryRatio: -0.5
+    mesh: { stiffness: 240, damping: 8, pitchRadius: 0.15 }

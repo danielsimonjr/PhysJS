@@ -3,6 +3,7 @@ import { dot, sub } from '../collision/vector';
 import { fields, finite, scalar, vector } from './common';
 import { solveNonlinear, solveSparseNonlinear } from './nonlinear';
 import { Triplets } from './sparse-solver';
+import { initializeSites, integratePlastic, type PlasticAssembly } from './plastic-quadrature';
 import { solveSparseLU } from './sparse-lu';
 import {
   nonAssociated,
@@ -28,6 +29,7 @@ import {
   type StructureNode,
   type StructureOptions,
   type TetraElement,
+  type QuadraticTetraElement,
   type TrussElement,
 } from './structure';
 
@@ -60,19 +62,26 @@ export interface PlasticOptions extends Omit<
   'nodes' | 'elements' | 'quadraticConvention'
 > {
   readonly nodes: readonly PlasticNode[];
-  readonly elements: readonly ((TetraElement | TrussElement) & PlasticMaterial)[];
+  readonly elements: readonly ((TetraElement | QuadraticTetraElement | TrussElement) &
+    PlasticMaterial)[];
+}
+
+/** Plastic strain and hardening at one tetrahedral material point. */
+export interface TetraPlasticHistory {
+  type: 'tetra';
+  plasticStrain: number[][];
+  equivalentPlasticStrain: number;
+  /** Non-associated flow stores the accumulated q Δλ per reference volume in Pa. */
+  readonly deviatoricPlasticWork?: number;
 }
 
 /** Internal variables retained between plastic load steps. */
 export type PlasticHistory =
   | { type: 'truss'; plasticStrain: number; equivalentPlasticStrain: number }
-  | {
-      type: 'tetra';
-      plasticStrain: number[][];
-      equivalentPlasticStrain: number;
-      /** Non-associated flow stores the accumulated q Δλ per reference volume in Pa. */
-      readonly deviatoricPlasticWork?: number;
-    };
+  | (TetraPlasticHistory & {
+      /** Ten-node cells retain all integration sites in addition to the center diagnostic. */
+      readonly points?: readonly TetraPlasticHistory[];
+    });
 
 /** Dense structural model with plastic history. */
 export interface Plastic extends Omit<Structure, 'type' | 'stiffness'> {
@@ -82,7 +91,7 @@ export interface Plastic extends Omit<Structure, 'type' | 'stiffness'> {
   readonly prescribed: Float64Array;
   /** Last accepted loads, used as the start of the next static ramp. */
   readonly previousLoad: Float64Array;
-  /** Last converged internal variables, one integration point per element. */
+  /** Last converged internal variables, one entry per element. */
   history: readonly PlasticHistory[];
 }
 
@@ -91,18 +100,32 @@ export interface SparsePlastic extends Omit<Plastic, 'type'> {
   readonly type: 'sparse-plastic';
 }
 
-/** Plastic response of an individual mesh element. */
-export type PlasticElementResponse = PlasticHistory & {
+interface PlasticStress {
   /** Updated yield stress and equivalent stress in Pa. */
   yieldStress: number;
   vonMises: number;
   /** Increase of equivalent plastic strain during this trial. */
   increment: number;
   druckerPrager?: DruckerPragerResponse;
-} & (
-    | { type: 'truss'; strain: number; elasticStrain: number; stress: number; force: number }
-    | { type: 'tetra'; strain: number[][]; elasticStrain: number[][]; stress: number[][] }
-  );
+}
+
+/** Trial stress and history at one tetrahedral material point. */
+export interface TetraPlasticResponse extends TetraPlasticHistory, PlasticStress {
+  strain: number[][];
+  elasticStrain: number[][];
+  stress: number[][];
+}
+
+/** Plastic response of one element. Quadratic tetrahedra also report each integration point. */
+export type PlasticElementResponse =
+  | (Extract<PlasticHistory, { type: 'truss' }> &
+      PlasticStress & {
+        strain: number;
+        elasticStrain: number;
+        stress: number;
+        force: number;
+      })
+  | (TetraPlasticResponse & { readonly points?: readonly TetraPlasticResponse[] });
 
 /** Assembled response of the dense plasticity model. */
 export interface PlasticResponse {
@@ -122,8 +145,8 @@ export interface SparsePlasticResponse extends Omit<PlasticResponse, 'tangent'> 
   tangent: CsrMatrix;
 }
 
-interface Assembly extends Omit<PlasticResponse, 'tangent'> {
-  add: (row: number, column: number, value: number) => void;
+interface Assembly extends PlasticAssembly {
+  elements: PlasticElementResponse[];
 }
 
 const axes = [0, 1, 2];
@@ -134,13 +157,11 @@ function initialize(
   options: PlasticOptions,
   create: typeof createStructure | typeof createSparseStructure
 ): Omit<Plastic, 'type'> {
-  fields('plastic', options, ['nodes', 'elements', 'gravity', 'damping']);
+  fields('plastic', options, ['nodes', 'elements', 'gravity', 'damping', 'massModel']);
   if (!Array.isArray(options.elements)) throw new TypeError('Expected plastic elements');
   const materials: ResolvedPlasticMaterial[] = [];
   const elements = options.elements.map(
     ({ yieldStress, hardening = 0, druckerPrager, ...element }) => {
-      if (element.type === 'tetra' && element.order !== undefined && element.order !== 1)
-        throw new RangeError('Plasticity requires four-node tetrahedra');
       if (druckerPrager !== undefined && element.type !== 'tetra')
         throw new RangeError('Drucker-Prager requires tetrahedra');
       materials.push({
@@ -162,12 +183,12 @@ function initialize(
   const history: PlasticHistory[] = state.elements.map((e, i) =>
     e.type === 'truss'
       ? { type: 'truss', plasticStrain: 0, equivalentPlasticStrain: 0 }
-      : {
+      : initializeSites<TetraPlasticHistory>(e, () => ({
           type: 'tetra',
           plasticStrain: tensor(() => 0),
           equivalentPlasticStrain: 0,
           ...(nonAssociated(materials[i]!) && { deviatoricPlasticWork: 0 }),
-        }
+        }))
   );
   return {
     ...state,
@@ -248,16 +269,17 @@ function trussResponse(
 
 function tetraResponse(
   e: Extract<StructuralElement, { type: 'tetra' }>,
-  old: Extract<PlasticHistory, { type: 'tetra' }>,
+  old: TetraPlasticHistory,
   material: ResolvedPlasticMaterial,
   u: number[][],
-  out: Assembly
-): void {
+  out?: PlasticAssembly
+): TetraPlasticResponse {
   const { nodes, volume, gradients, mu, lambda } = e;
   const { yieldStress: initial, hardening: h } = material;
-  if (material.druckerPrager) {
+  if (old.type !== 'tetra') throw new RangeError('Expected tetrahedral plastic history');
+  if (material.druckerPrager || e.quadratic) {
     const alpha = scalar('equivalentPlasticStrain', old.equivalentPlasticStrain, 'nonNegative');
-    const dilation = plasticDilation(material.druckerPrager, alpha);
+    const dilation = material.druckerPrager ? plasticDilation(material.druckerPrager, alpha) : 0;
     const p = old.plasticStrain;
     if (
       !Array.isArray(p) ||
@@ -314,6 +336,21 @@ function tetraResponse(
   const mean = cone?.diagnostic.meanStress ?? bulk * trace;
   const stress = tensor((i, j) => factor * deviator[i]![j]! + (i === j ? mean : 0));
 
+  const result: TetraPlasticResponse = {
+    type: 'tetra',
+    strain,
+    elasticStrain,
+    plasticStrain,
+    stress,
+    increment,
+    equivalentPlasticStrain,
+    yieldStress,
+    vonMises: factor * q,
+    ...(cone && { druckerPrager: cone.diagnostic }),
+    ...(cone?.work !== undefined && { deviatoricPlasticWork: cone.work }),
+  };
+  if (!out) return result;
+
   // Differentiate pressure and deviator together on the cone. The two
   // mixed terms coincide under associated flow, preserving symmetry.
   const shear = mu * factor;
@@ -346,19 +383,7 @@ function tetraResponse(
     }
   }
   out.elastic += 0.5 * volume * dot(stress.flat(), elasticStrain.flat());
-  out.elements.push({
-    type: 'tetra',
-    strain,
-    elasticStrain,
-    plasticStrain,
-    stress,
-    increment,
-    equivalentPlasticStrain,
-    yieldStress,
-    vonMises: factor * q,
-    ...(cone && { druckerPrager: cone.diagnostic }),
-    ...(cone?.work !== undefined && { deviatoricPlasticWork: cone.work }),
-  });
+  return result;
 }
 
 function assemble(
@@ -369,6 +394,7 @@ function assemble(
 ): Omit<PlasticResponse, 'tangent'> {
   if (u.length !== s.rest.length)
     throw new RangeError('Expected one displacement per degree of freedom');
+  if (history.length !== s.elements.length) throw new RangeError('Mismatched plastic history');
   finite(u);
   const out: Assembly = {
     internal: new Float64Array(u.length),
@@ -382,13 +408,28 @@ function assemble(
     const local = e.nodes.map((i) => Array.from(u.subarray(3 * i, 3 * i + 3)));
     const prior = history[k]!,
       material = s.materials[k]!;
-    if (e.type === 'truss' && prior.type === 'truss') trussResponse(e, prior, material, local, out);
-    else if (e.type === 'tetra' && prior.type === 'tetra')
-      tetraResponse(e, prior, material, local, out);
-    else throw new TypeError('Mismatched plastic history');
-    const energy = plasticEnergy(material, out.elements[k]!, e.volume);
-    out.hardening += energy.hardening;
-    out.dissipated += energy.dissipated;
+    if (e.type === 'truss' && prior?.type === 'truss') {
+      trussResponse(e, prior, material, local, out);
+      const energy = plasticEnergy(material, out.elements[k]!, e.volume);
+      out.hardening += energy.hardening;
+      out.dissipated += energy.dissipated;
+    } else if (e.type === 'tetra' && prior?.type === 'tetra') {
+      // Remove a common translation once before evaluating all shape gradients.
+      if (e.quadratic) {
+        const origin = local[0]!;
+        for (let a = 1; a < local.length; a++) local[a] = sub(local[a]!, origin);
+        origin.fill(0);
+      }
+      out.elements.push(
+        integratePlastic<TetraPlasticHistory, TetraPlasticResponse>(
+          e,
+          material,
+          prior,
+          out,
+          (cell, old, target) => tetraResponse(cell, old, material, local, target)
+        )
+      );
+    } else throw new TypeError('Mismatched plastic history');
   }
   finite(out.internal);
   if (![out.elastic, out.dissipated, out.hardening].every(Number.isFinite))
@@ -453,6 +494,17 @@ function solve(s: Plastic, options: SolidSolverOptions, dt?: number): SolidSolve
   return report;
 }
 
+function tetraHistory(e: TetraPlasticHistory): TetraPlasticHistory {
+  return {
+    type: 'tetra',
+    ...(e.deviatoricPlasticWork !== undefined && {
+      deviatoricPlasticWork: e.deviatoricPlasticWork,
+    }),
+    plasticStrain: e.plasticStrain,
+    equivalentPlasticStrain: e.equivalentPlasticStrain,
+  };
+}
+
 function commit(s: Plastic | SparsePlastic, history: readonly PlasticHistory[]): void {
   s.history = history.map((e) =>
     e.type === 'truss'
@@ -461,14 +513,7 @@ function commit(s: Plastic | SparsePlastic, history: readonly PlasticHistory[]):
           plasticStrain: e.plasticStrain,
           equivalentPlasticStrain: e.equivalentPlasticStrain,
         }
-      : {
-          type: 'tetra',
-          ...(e.deviatoricPlasticWork !== undefined && {
-            deviatoricPlasticWork: e.deviatoricPlasticWork,
-          }),
-          plasticStrain: e.plasticStrain,
-          equivalentPlasticStrain: e.equivalentPlasticStrain,
-        }
+      : { ...tetraHistory(e), ...(e.points && { points: e.points.map(tetraHistory) }) }
   );
   s.previousLoad.set(s.load);
 }

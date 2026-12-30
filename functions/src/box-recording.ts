@@ -1,4 +1,6 @@
 /** Decode the framed command sections of local Box2D and Box3D recordings. */
+import { proxyDiscovery, type BoxProxyState } from './box-proxies';
+export type { BoxProxy, BoxProxyState } from './box-proxies';
 import { boxPatchMixer } from './box-patch';
 import { cachedConstraintInertia, mixContactPatches } from './dynamics/solver';
 import { SOLVER_DEFAULTS } from '@danielsimonjr/physjs-core';
@@ -29,6 +31,7 @@ import {
 import type {
   BodyHandle,
   ChainHandle,
+  ChainCornerPolicy,
   ColliderHandle,
   ContactManifold,
   World,
@@ -66,6 +69,8 @@ import {
   withUnusedSlotZero,
   boxSurface,
   boxMixer,
+  boxMaterialEdits,
+  type BoxMaterialEdit,
   coefficients,
   type BoxSurface,
   type BoxMixCallback,
@@ -87,6 +92,14 @@ export interface BoxContinuousImpact extends ContinuousImpact {
 
 /** Settings for replaying a box recording. */
 export interface BoxReplayOptions {
+  /** Indexed Box3D palette assignments captured separately by the host. */
+  readonly materialEdits?: readonly BoxMaterialEdit[];
+  /** Corner ownership for Box2D chains created during replay. Existing bindings are unchanged. */
+  readonly cornerPolicy?: ChainCornerPolicy;
+  /** Box3D positive groups honor all overrides by default. Set 'proxy' to model native target pruning. */
+  readonly pairDiscovery?: 'groups' | 'proxy';
+  /** Optional Box3D broadphase state supplied by a decoded image or a retained frame. */
+  readonly proxyState?: BoxProxyState;
   /** Clip motion after a recorded frame and resolve contacts on the next frame, or split immediately (default). */
   readonly continuousResponse?: 'deferred' | 'immediate';
   /** Report sensor transitions at each detection pass (default) or after each recorded frame. */
@@ -332,6 +345,11 @@ function material(r: Payload, materialIndex = 0) {
 // Shared binary readers for the embedded snapshot. Not part of the public barrel.
 export { open as openBoxFile, Payload, material as boxMaterial };
 
+export function checkBoxCorners(value: ChainCornerPolicy | undefined) {
+  if (value !== undefined && value !== 'unique' && value !== 'box2d')
+    throw new RangeError('invalid Box2D corner policy');
+}
+
 function newChain(
   masses: BoxMass,
   filters: Map<ColliderHandle, BoxShapeFilter>,
@@ -340,7 +358,8 @@ function newChain(
   body: BodyHandle,
   r: Payload,
   chains: Map<bigint, ChainHandle>,
-  events: BoxEvents
+  events: BoxEvents,
+  cornerPolicy?: ChainCornerPolicy
 ) {
   r.skip(8);
   const count = r.int();
@@ -363,6 +382,7 @@ function newChain(
   chains.set(
     id,
     addChain(world, body, points, {
+      ...(cornerPolicy !== undefined && { cornerPolicy }),
       materials: materials.map(coefficients),
       collisionGroups,
       closed,
@@ -832,9 +852,23 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
   for (const callback of [options.frictionCallback, options.restitutionCallback])
     if (callback !== undefined && typeof callback !== 'function')
       throw new TypeError('expected a Box material callback');
+  checkBoxCorners(options.cornerPolicy);
   const shapeFilters = bindBoxFilters(world, shapeParts, options.shapeFilters);
   const surfaces = bindSurfaces(world, options.surfaces, shapeParts, shapeFilters);
-  const accepts = boxContactFilter(world, shapeFilters, options.customFilter);
+  const filtered = boxContactFilter(world, shapeFilters, options.customFilter);
+  if (
+    options.pairDiscovery !== undefined &&
+    options.pairDiscovery !== 'groups' &&
+    options.pairDiscovery !== 'proxy'
+  )
+    throw new RangeError('invalid Box pair discovery');
+  const proxies =
+    options.pairDiscovery === 'proxy'
+      ? proxyDiscovery(world, shapeParts, shapeFilters, options.proxyState)
+      : undefined;
+  const accepts: typeof filtered = proxies
+    ? (pair) => proxies.admits(pair.colliderA, pair.colliderB) && filtered(pair)
+    : filtered;
   if (
     options.sensorTiming !== undefined &&
     options.sensorTiming !== 'detection' &&
@@ -912,6 +946,8 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
   const history = createRecording(world, options.capacity);
   const subscriptionHistory = new Map([[0, events.bindings()]]);
   const sensorHistory = new Map([[0, events.visitors()]]);
+  const proxyHistory = new Map<number, BoxProxyState>();
+  if (proxies) proxyHistory.set(0, proxies.checkpoint());
   const filterHistory = new Map([[0, new Map(shapeFilters)]]);
   const surfaceHistory = new Map([[0, new Map(surfaces)]]);
   const initialMass = masses.checkpoint();
@@ -939,12 +975,19 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
       for (let slot = 0; slot < world.bodies.size; slot++)
         if (world.bodies.alive[slot] && world.bodies.fields.asleep[slot]) wakeSlot(world, slot);
   }
+  const edits =
+    options.materialEdits === undefined
+      ? undefined
+      : boxMaterialEdits(world, shapeParts, surfaces, options.materialEdits);
+  let commandsSinceStep = 0;
   let closed = false;
   let worldId: number | undefined;
   for (const { opcode: op, offset, payload } of records(file)) {
     const r = new Payload(payload, world.dims);
     try {
       if (closed) throw new RangeError('operation after end marker');
+      edits?.before(afterFrame, commandsSinceStep++);
+
       const kind = queryKind(world.dims, op);
       if (pendingTag && !kind) throw new RangeError('query tag without following query');
       if (op === 0xef && world.dims === 3) {
@@ -986,6 +1029,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
         else if (op === 0x10) masses.sync(newBody(world, r, bodies, safety));
         else if (joints.creates(op)) joints.create(op, r, bodies);
         else if (op === 0x80) {
+          proxies?.refresh();
           const crossings = frame(
             world,
             r.number(),
@@ -993,7 +1037,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
             substep,
             continuous,
             safety,
-            accepts,
+            filtered,
             options.continuousResponse,
             preContinuous,
             shapeFilters,
@@ -1006,6 +1050,10 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
           subscriptionHistory.delete(index - history.capacity);
           sensorHistory.set(index, events.visitors());
           sensorHistory.delete(index - history.capacity);
+          if (proxies) {
+            proxyHistory.set(index, proxies.checkpoint());
+            proxyHistory.delete(index - history.capacity);
+          }
           filterHistory.set(index, new Map(shapeFilters));
           filterHistory.delete(index - history.capacity);
           surfaceHistory.set(index, new Map(surfaces));
@@ -1016,6 +1064,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
           bodyFrameHistory.set(index, state.bodyFrames);
           bodyFrameHistory.delete(index - history.capacity);
           afterFrame++;
+          commandsSinceStep = 0;
         } else if (op === 0xf1) hashes.push(r.id());
         else control.command(op, r);
       } else if (op >= 0x90 && op <= 0xe7) joints.command(op, r);
@@ -1023,6 +1072,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
         const id = r.id(),
           handles = shapeParts.get(id);
         if (!handles) throw new RangeError('unbound native shape ' + id);
+        if (op === 0x54 || op === 0x59 || op === 0x5a) proxies?.changed.add(id);
         if (op < 0x50) {
           const body = world.colliders.byHandle.get(handles[0]!)!.body;
           masses.edit(body, r.flag(), () => removeColliders(world, handles));
@@ -1112,8 +1162,33 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
             hitSpeedThreshold
           );
         else if (world.dims === 2 && op === 0x70) {
-          newChain(masses, shapeFilters, surfaces, world, body, r, chains, events);
-        } else bodyCommand(masses, world, body, op, r, hitSpeedThreshold);
+          newChain(
+            masses,
+            shapeFilters,
+            surfaces,
+            world,
+            body,
+            r,
+            chains,
+            events,
+            options.cornerPolicy
+          );
+        } else {
+          const previous =
+            proxies && (op === 0x22 || op === 0x34 || op === 0x35)
+              ? [isBodyEnabled(world, body), getBodyType(world, body)]
+              : undefined;
+          bodyCommand(masses, world, body, op, r, hitSpeedThreshold);
+          if (
+            proxies &&
+            previous &&
+            (previous[0] !== isBodyEnabled(world, body) || previous[1] !== getBodyType(world, body))
+          ) {
+            for (const [key, handles] of shapeParts)
+              if (world.colliders.byHandle.get(handles[0]!)?.body === body)
+                proxies.changed.add(key);
+          }
+        }
       }
       if (r.at !== payload.byteLength) throw new RangeError('unexpected payload length');
     } catch (cause) {
@@ -1124,6 +1199,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
     }
   }
   if (!closed) throw new RangeError('missing Box end marker');
+  edits?.finish();
   // Preserve the single-collider lookup. Use shapeParts for a complete surface.
   const shapes = new Map([...shapeParts].map(([key, handles]) => [key, handles[0]!] as const));
   return {
@@ -1133,6 +1209,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
     shapeParts,
     shapeFilters,
     filterHistory,
+    proxyHistory,
     surfaces,
     surfaceHistory,
     chains,

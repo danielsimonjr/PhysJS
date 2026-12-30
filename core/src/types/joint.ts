@@ -265,7 +265,7 @@ export interface JointRecord {
   };
 }
 
-/** One bilateral angular constraint on three ports. A false entry denotes a grounded port.
+/** Angular coupling on three ports. A false entry denotes a grounded port.
  * Normalize the coefficients for the mass solve and retain the authored ratios
  * for position and speed readback. */
 export interface PlanetaryRecord<Port = JointHandle> {
@@ -274,6 +274,13 @@ export interface PlanetaryRecord<Port = JointHandle> {
   readonly ratios: readonly number[];
   readonly coefficients: readonly number[];
   readonly phase: number;
+  /** Gear tooth properties measured at the last port. */
+  readonly mesh?: {
+    readonly stiffness?: number;
+    readonly damping: number;
+    readonly backlash: number;
+    readonly pitchRadius?: number;
+  };
   readonly stabilization: number;
   readonly impulse: Float64Array;
   readonly force: Float64Array;
@@ -285,6 +292,21 @@ export interface ClutchRecord<Port = JointHandle> {
   readonly ports: readonly (Port | false)[];
   limits: readonly [number, number];
   modulation: number;
+  /** Optional lumped clutch pack. State stores sensible energy relative
+   * to ambient, total generated heat and net rejected heat, in joules. */
+  readonly thermal?: {
+    readonly heatCapacity: number;
+    readonly ambientTemperature: number;
+    readonly cooling: number;
+    readonly fade?: {
+      readonly start: number;
+      readonly end: number;
+      readonly minimumFactor: number;
+    };
+    readonly wearEnergy?: number;
+    readonly initialWear: number;
+    readonly state: Float64Array;
+  };
   readonly impulse: Float64Array;
   readonly force: Float64Array;
 }

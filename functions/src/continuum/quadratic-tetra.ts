@@ -29,11 +29,13 @@ export interface TetraGeometry {
   readonly maps: MapVertices;
   /** Alternate reference Jacobian columns for the Chrono 10 linear convention. */
   readonly stiffnessMaps?: MapVertices;
-  /** Volume in the lumped mass calculation. */
+  /** Reference volume in the selected mass calculation. */
   readonly massVolume: number;
   readonly sign: number;
   readonly integration: readonly {
     volume: number;
+    /** Parametric (r,s,t) in tetraPoint order. */
+    coordinates?: Vec;
     gradients: Matrix;
     /** Physical map remains distinct from the Chrono 10 strain geometry. */
     physicalGradients?: Matrix;
@@ -113,6 +115,51 @@ function coefficients(j: MapVertices) {
   const mixed = triples.map(([a, b, c]) => dot(j[a]![0]!, products[b]![c]!));
   return basis.map((ids) => ids.reduce((sum, i) => sum + mixed[i]!, 0) / ids.length);
 }
+// N_a N_b det(J) has degree seven on a curved cell. Integrate the product
+// analytically for each cubic Bernstein basis function of the determinant.
+// The reference simplex moment of ∏ λ_i^n_i is ∏ n_i! / (3 + ∑ n_i)!.
+function massMoments() {
+  type Term = [number, number[]];
+  const shapes: Term[][] = [
+    ...corners.map((i): Term[] => [
+      [2, [i, i]],
+      [-1, [i]],
+    ]),
+    ...edges.map(([i, j]): Term[] => [[4, [i, j]]]),
+  ];
+  const factorial = [1, 1, 2, 6, 24, 120, 720, 5040, 40320, 362880, 3628800];
+  return basis.map((ids) => {
+    const triple = triples[ids[0]!]!;
+    return shapes.map((a, i) =>
+      shapes.slice(0, i + 1).map((b) => {
+        let value = 0;
+        for (const [p, x] of a)
+          for (const [q, y] of b) {
+            const count = [0, 0, 0, 0];
+            for (const k of [...triple, ...x, ...y]) count[k]!++;
+            value +=
+              (p * q * count.reduce((v, n) => v * factorial[n]!, 1)) /
+              factorial[6 + x.length + y.length]!;
+          }
+        return ids.length * value;
+      })
+    );
+  });
+}
+let moments: ReturnType<typeof massMoments> | undefined;
+
+/** Lower triangle of ∫ Nᵀ N dV on the physical reference map, including
+ * when a different mapping has been selected for linear stiffness. */
+export function quadraticMass(geometry: TetraGeometry) {
+  const weights = (moments ??= massMoments());
+  const jacobian = coefficients(geometry.maps);
+  return weights[0]!.map((row, i) =>
+    row.map(
+      (_, j) => geometry.sign * jacobian.reduce((sum, c, k) => sum + c * weights[k]![i]![j]!, 0)
+    )
+  );
+}
+
 function bisect(maps: MapVertices, a: number, b: number) {
   const midpoint = axes.map((i) => scale(add(maps[a]![i]!, maps[b]![i]!), 0.5));
   return [a, b].map((k) => maps.map((m, i) => (i === k ? midpoint : m)));
@@ -181,6 +228,7 @@ export function quadraticTetra(points: Matrix, convention: 'isoparametric' | 'ch
       const { determinant, gradients } = point(j, l);
       return {
         volume: (sign * determinant * w) / 6,
+        coordinates: l.slice(1),
         gradients,
         ...(j !== maps && { physicalGradients: point(maps, l).gradients }),
       };

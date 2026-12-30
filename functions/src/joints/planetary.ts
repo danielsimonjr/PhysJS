@@ -1,9 +1,34 @@
-/** Three-shaft ideal epicyclic gears and open differentials. */
+/** Three-shaft epicyclic gears and open differentials. */
 import type { JointHandle, NumericInput, PlanetaryRecord, World } from '@danielsimonjr/physjs-core';
 import { dot } from '../collision/vector';
 import { fields, scalar, vector } from '../continuum/common';
 import { rotaryPort, shaftPorts, wakeShafts } from './shafts';
 import { getJointCoordinate } from './joints';
+
+/** Tooth law referred to the second wheel (last port). */
+export interface PlanetaryMesh {
+  /** Torsional stiffness in N m/rad. Omit for hard flanks with clearance. */
+  readonly stiffness?: number;
+  /** Viscous damping in N m s/rad for compliant teeth. Default zero. */
+  readonly damping?: number;
+  /** Angular clearance on either side of the assembly phase, in radians. */
+  readonly backlash?: number;
+  /** Optional pitch radius in metres for tangential force readback. */
+  readonly pitchRadius?: number;
+}
+
+export interface PlanetaryMeshState {
+  /** Relative angle (rad) and speed (rad/s), referred to the last port. */
+  readonly displacement: number;
+  readonly speed: number;
+  /** Signed compression beyond the clearance in radians. */
+  readonly deflection: number;
+  readonly elasticEnergy: number;
+  /** Instantaneous constitutive dissipation in W, excluding impacts and integration losses. */
+  readonly dampingPower: number;
+  /** Signed force on the mating tooth in N, when pitchRadius is specified. */
+  readonly tangentialForce?: number;
+}
 
 export interface PlanetaryDescriptor<Port = string> {
   readonly id: string;
@@ -15,6 +40,8 @@ export interface PlanetaryDescriptor<Port = string> {
   readonly ordinaryRatio?: number;
   /** Preserve the phase at assembly as well as the speed relation. Default true. */
   readonly avoidPhaseDrift?: boolean;
+  /** Optional clearance and tooth compliance. Requires assembly phase tracking. */
+  readonly mesh?: PlanetaryMesh;
 }
 
 export interface PlanetaryState {
@@ -28,13 +55,14 @@ export interface PlanetaryState {
   /** Signed port angular impulses (N m s) and torques (N m), including any grounded port. */
   readonly impulses: number[];
   readonly torques: number[];
+  readonly mesh?: PlanetaryMeshState;
 }
 
 export function compilePlanetary<T extends string | number, P extends string | number>(
   spec: PlanetaryDescriptor<T>,
   resolve: (id: T) => { port: P; position: number }
 ): PlanetaryRecord<P> {
-  fields('planetary', spec, ['id', 'ports', 'ratios', 'ordinaryRatio', 'avoidPhaseDrift']);
+  fields('planetary', spec, ['id', 'ports', 'ratios', 'ordinaryRatio', 'avoidPhaseDrift', 'mesh']);
   const { id, ordinaryRatio, avoidPhaseDrift = true } = spec;
   const endpoints = shaftPorts('planetary', spec, resolve);
   if (typeof avoidPhaseDrift !== 'boolean') throw new TypeError('expected boolean avoidPhaseDrift');
@@ -54,6 +82,24 @@ export function compilePlanetary<T extends string | number, P extends string | n
     Math.abs(coefficients.reduce((s, x) => s + x, 0)) > 1e-12
   )
     throw new RangeError('planetary ratios must be finite and nonzero and sum to zero');
+  let mesh: PlanetaryRecord['mesh'];
+  if (spec.mesh !== undefined) {
+    fields('planetary mesh', spec.mesh, ['stiffness', 'damping', 'backlash', 'pitchRadius']);
+    if (!avoidPhaseDrift) throw new RangeError('planetary mesh requires phase tracking');
+    const { stiffness, damping = 0, backlash = 0, pitchRadius } = spec.mesh;
+    if (stiffness !== undefined) scalar('mesh stiffness', stiffness);
+    if (pitchRadius !== undefined) scalar('pitchRadius', pitchRadius);
+    scalar('mesh damping', damping, 'nonNegative');
+    scalar('mesh backlash', backlash, 'nonNegative');
+    if (damping && !stiffness) throw new RangeError('mesh damping requires stiffness');
+    if (!stiffness && !backlash) throw new RangeError('mesh needs stiffness or backlash');
+    mesh = {
+      damping,
+      backlash,
+      ...(stiffness && { stiffness }),
+      ...(pitchRadius && { pitchRadius }),
+    };
+  }
   const phase = scalar(
     'planetary phase',
     dot(
@@ -68,9 +114,67 @@ export function compilePlanetary<T extends string | number, P extends string | n
     ratios,
     coefficients,
     phase,
+    ...(mesh && { mesh }),
     stabilization: avoidPhaseDrift ? 1 : 0,
     impulse: new Float64Array(3),
     force: new Float64Array(3),
+  };
+}
+
+/** Normalized angular equation y = coefficient[2] * displacement. Use
+ * compliance scaled by coefficient[2]^2 to preserve the physical spring
+ * and damping torques under any common rescaling of the authored ratios. */
+export function planetaryMeshRows<P>(
+  p: PlanetaryRecord<P>,
+  error: number,
+  h: number,
+  correction: number,
+  initialSpeed?: number
+) {
+  const { stiffness: k = 0, damping, backlash } = p.mesh!;
+  const scale = p.coefficients[2]!;
+  const gap = Math.abs(scale) * backlash;
+  const gain = k * h + damping;
+  // Smooth CCD slices integrate mean velocity. Evaluate both the spring
+  // displacement and damper travel with that same quadrature.
+  const factor = initialSpeed === undefined ? 1 : 2;
+  const compliance = k ? scalar('mesh compliance', (factor * scale ** 2) / (h * gain)) : 0;
+  function flank(side: -1 | 0 | 1) {
+    const distance = side * gap - error;
+    // From inside the gap, charge only travel beyond the engaged tooth.
+    // On release the unilateral impulse bound clips any tensile load.
+    const rate = side * distance > 0 ? 1 / h : k ? k / gain : correction / h;
+    const target = scalar('mesh target', factor * rate * distance - (initialSpeed ?? 0), 'finite');
+    return { target, compliance, lower: side < 0 ? 0 : -Infinity, upper: side > 0 ? 0 : Infinity };
+  }
+  return gap ? [flank(-1), flank(1)] : [flank(0)];
+}
+
+export function toothDeflection(x: number, gap: number) {
+  return x < -gap ? x + gap : x > gap ? x - gap : 0;
+}
+
+function meshState<P>(p: PlanetaryRecord<P>, error: number, rate: number): PlanetaryMeshState {
+  const { stiffness = 0, damping, backlash, pitchRadius } = p.mesh!;
+  const displacement = error / p.coefficients[2]!;
+  const speed = rate / p.coefficients[2]!;
+  const deflection = toothDeflection(displacement, backlash);
+  const outputTorque = p.force[2]!;
+  const elasticTorque = stiffness * deflection;
+  const lossTorque = !backlash
+    ? damping * speed
+    : displacement >= backlash
+      ? Math.max(-elasticTorque, damping * speed)
+      : displacement <= -backlash
+        ? Math.min(-elasticTorque, damping * speed)
+        : 0;
+  return {
+    displacement,
+    speed,
+    deflection,
+    elasticEnergy: 0.5 * elasticTorque * deflection,
+    dampingPower: Math.max(0, lossTorque * speed),
+    ...(pitchRadius && { tangentialForce: -outputTorque / pitchRadius }),
   };
 }
 
@@ -82,10 +186,12 @@ export function planetaryState<P>(
   const positions = values.map((v) => v.position),
     speeds = values.map((v) => v.speed);
   const factor = Math.max(...p.ratios.map(Math.abs));
+  const error = dot(p.coefficients, positions) - p.phase;
   return {
+    ...(p.mesh && { mesh: meshState(p, error, dot(p.coefficients, speeds)) }),
     ratios: [...p.ratios],
     phase: p.phase * factor,
-    error: (dot(p.coefficients, positions) - p.phase) * factor,
+    error: error * factor,
     speed: dot(p.ratios, speeds),
     positions,
     speeds,

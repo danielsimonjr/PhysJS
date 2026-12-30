@@ -39,7 +39,7 @@ export interface SolidTangentOptions {
 export interface SolidOptions extends Omit<StructureOptions, 'quadraticConvention'> {
   /** Compressible neo-Hookean (default), Saint Venant–Kirchhoff or corotational tetrahedra. */
   readonly material?: SolidMaterial;
-  /** Only for corotational materials. The Chrono convention uses its own linear quadrature and mass. */
+  /** Only for corotational materials. The Chrono convention uses its own linear quadrature and default lumped mass. */
   readonly corotation?: SolidCorotation;
 }
 
@@ -56,7 +56,15 @@ export interface SparseSolid extends Omit<Solid, 'type'> {
 }
 
 function validateSolid(options: SolidOptions) {
-  fields('solid', options, ['material', 'corotation', 'nodes', 'elements', 'gravity', 'damping']);
+  fields('solid', options, [
+    'material',
+    'corotation',
+    'nodes',
+    'elements',
+    'gravity',
+    'damping',
+    'massModel',
+  ]);
   const { material = 'neo-hookean', corotation, ...mesh } = options;
   if (material !== 'neo-hookean' && material !== 'stvk' && material !== 'corotational')
     throw new RangeError('Unknown hyperelastic material');
@@ -76,7 +84,7 @@ function validateSolid(options: SolidOptions) {
 /** Initialize the dense solid model from its material and mesh. */
 export function createSolid(options: SolidOptions): Solid {
   const { material, corotation, mesh } = validateSolid(options);
-  // Share mesh validation, shape gradients, gravity and lumped mass with linear structures.
+  // Share mesh validation, shape gradients, gravity and inertia with linear structures.
   const { stiffness: _linear, ...state } = createStructure(mesh);
   return { ...state, type: 'solid', material, ...(corotation && { corotation }) };
 }
@@ -472,7 +480,11 @@ export function solidModes(s: Solid): StructuralMode[] {
   const { tangent } = solidResponse(s, s.displacement, {
     freezeRotation: s.corotation === 'chrono-10',
   });
-  return eigenmodes(s.free, tangent, (i, j) => (i === j ? s.mass[Math.floor(i / 3)]! : 0));
+  return eigenmodes(
+    s.free,
+    tangent,
+    (i, j) => s.massMatrix?.get(i, j) ?? (i === j ? s.mass[Math.floor(i / 3)]! : 0)
+  );
 }
 
 /** Controls for the sparse solid solver. */

@@ -170,6 +170,18 @@ for (const dims of [2, 3] as const) {
   });
 }
 
+it('selects independent corner contacts on restored open and closed chains', () => {
+  const data = load(2);
+  const initial = decodeBoxSnapshot(data, { cornerPolicy: 'box2d' });
+  expect(initial.cornerPolicy).toBe('box2d');
+  expect(initial.chains.size).toBe(2);
+  for (const handle of initial.chains.values())
+    expect(getChain(initial.world, handle)?.cornerPolicy).toBe('box2d');
+  const result = replayBoxRecording(data, { cornerPolicy: 'box2d' });
+  expect(getChain(result.world, result.chains.get(4294967298n)!)?.cornerPolicy).toBe('box2d');
+  expect(() => decodeBoxSnapshot(data, { cornerPolicy: null as never })).toThrow('corner policy');
+});
+
 it('recovers native chain order, ghosts and ray materials across edits and loop destruction', () => {
   const data = load(2);
   const initial = decodeBoxSnapshot(data);

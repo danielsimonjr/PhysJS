@@ -58,12 +58,12 @@ In a [named scenario](SCENARIOS.md) use joint IDs for `ports`. For a live world,
 
 - `ratios` defaults to [−2, 1, 1]. Each entry must be finite and nonzero. The three coefficients must sum to zero within a relative tolerance of 10⁻¹² to admit uniform rotation.
 - Instead of `ratios`, set `ordinaryRatio` to the speed of wheel 2 divided by that of wheel 1 when the carrier is fixed. For a ratio t, the coefficients are [1 − t, t, −1]. For example, `ports: [carrier, sun, { fixed: true }]` and `ordinaryRatio: -0.25` give a fixed-ring reducer with a carrier speed one fifth of the sun speed.
-- The constraint enforces r₁ω₁ + r₂ω₂ + r₃ω₃ = 0. The three reaction torques are proportional to the coefficients. Their instantaneous power sums to zero for compatible speeds. Starting with inconsistent speeds can dissipate kinetic energy on the first solve.
+- The default ideal constraint enforces r₁ω₁ + r₂ω₂ + r₃ω₃ = 0. The three reaction torques are proportional to the coefficients. Their instantaneous power sums to zero for compatible speeds. Starting with inconsistent speeds can dissipate kinetic energy on the first solve.
 - The initial weighted angle sets the assembly phase. The rigid solver uses `solver.jointBaumgarte` for position recovery. Set `avoidPhaseDrift: false` to constrain speeds alone. To resolve full turns, keep rigid hinge travel below π rad per substep.
 - `getPlanetaryState(world, id)` returns port `positions`, `speeds`, signed angular `impulses` and `torques` in port order. Its `phase`, `error` and `speed` use the original weighted equation. Use `getJointReaction(world, joint, 'planetary')` for a bearing's net planetary reaction in world axes. Rigid reactions describe the latest solver substep.
 - Disabling a participating body suspends the constraint and clears its reactions. Removing a bearing removes the constraint. Use `removePlanetary(world, id)` to release the shafts while retaining their bearings. A scenario checkpoint preserves phase, winding and reactions.
 
-This model describes an ideal gear train with no additional inertia. Assign inertia to the shafts. It omits tooth geometry, backlash and internal losses. For limited slip, connect a [clutch](#shaft-clutches-and-brakes) between the two output shafts. In a rigid world, competing drives, contacts or extreme inertia ratios may require extra sweeps. The vehicle wheel controller retains its existing torque distribution.
+Assign inertia to the shafts. The default ideal model adds no inertia or internal loss. Use the [optional tooth model](#tooth-compliance-damping-and-backlash) for compliance and clearance. For limited slip, connect a [clutch](#shaft-clutches-and-brakes) between the two output shafts. In a rigid world, competing drives, contacts or extreme inertia ratios may require extra sweeps. The vehicle wheel controller retains its existing torque distribution.
 
 ### Independent planetary measurements
 
@@ -76,6 +76,49 @@ This model describes an ideal gear train with no additional inertia. Assign iner
 | Initial spin | Differential starting at [0, 2, 0] rad/s with no applied load | First step gives [0.6, 1.4, −0.2] rad/s and [288, −144, −144] N m |
 
 Maximum absolute differences in the [regression tests](../../functions/tests/planetary.test.ts) over these 12 samples were 3.22e−15 rad, 2.09e−14 rad/s and 2.22e−12 N m on both rigid steppers. The reduced solver differed by at most 3.11e−15 rad, 2.31e−14 rad/s and 2.79e−12 N m. These measurements cover isolated coaxial shaft dynamics. The tests separately exercise a six-body worker solve and an offset wheel impact.
+
+### Tooth compliance, damping and backlash
+
+The [compliant reducer](../../examples/planetary-mesh.yaml) holds the carrier fixed. The input and output wheels have inertias of 1 and 3 kg m². Apply +12 N m to the input for one step at 240 Hz. The output receives −0.220183 N m and the teeth carry about 1.46789 N of tangential force.
+
+```yaml
+planetaries:
+  - id: reduction
+    ports: [{ fixed: true }, a, b]
+    ordinaryRatio: -0.5
+    mesh: { stiffness: 240, damping: 8, pitchRadius: 0.15 }
+```
+
+Use the same `mesh` settings with a free carrier or a [reduced mechanism](MULTIBODY.md#planetary-gears). Omit `mesh` to retain the ideal transmission. A mesh requires phase tracking. Its displacement x is the weighted angle error divided by the **third** coefficient, in radians at the second wheel. Multiplying all three ratios by a common factor leaves tooth forces unchanged. With a stationary carrier and ordinary ratio t, x is the change in output angle minus t times the change in input angle. Positive x loads the output in the negative direction. Every tooth torque acts on all three ports in proportion to their coefficients, including the housing when grounded.
+
+- `stiffness` k is positive in N m/rad. Optional `damping` c is nonnegative in N m s/rad and defaults to zero. With no clearance, the output torque is −k x − c ẋ. Ordinary steps evaluate both terms at the end of the step using backward Euler. A large step introduces additional numerical damping even when c is zero.
+- `backlash` b is the nonnegative clearance **on each side** in radians. Set `mesh: { backlash: 0.025 }` for hard, inelastic stops with 0.05 rad of total free travel. Hard stops require positive clearance and no damping. The ordinary step bounds travel over the current interval. For accurate contact timing, subdivide the motion or use acceleration-aware reduced scene stepping.
+- Combine positive stiffness and backlash to give each flank a spring with its own compressive impulse bound. The signed deflection z is zero inside the gap and x − sign(x) b outside. On take-up, the solver charges damping only for the distance traveled beyond the contacting flank. When unloading, the torque clips to zero before it would pull on a separating tooth. The solver can engage the opposite flank on reversal. Use short steps to resolve multiple impacts and reversals.
+- Optional positive `pitchRadius` in metres gives the signed tangential force on the mating tooth, −T₃ / radius, using the applied output torque. Changing this radius only affects the force conversion.
+
+`getPlanetaryState(world, id).mesh` and `multibodyPlanetaryState(model, id).mesh` report `displacement`, `speed`, `deflection`, `elasticEnergy` (½ k z² in J), `dampingPower` (W) and optional `tangentialForce` (N). Energy and power describe the current angle and speed. Power is c ẋ² for a bilateral spring. It vanishes in free travel and accounts for the clipped unloading torque on a unilateral flank. The instantaneous power excludes hard impact loss and numerical dissipation. For partial-step engagement, subdivisions or a disabled bearing it can differ from the mean applied power. Read the signed impulse and torque arrays for the actual step reaction.
+
+This model represents one equivalent torsional mesh. Damping dissipates energy during relative tooth motion. It omits speed-dependent drag in synchronized motion, detailed tooth geometry, bearing losses, wear and heat transfer.
+
+### Independent tooth measurements
+
+The [compliance captures](../../functions/tests/fixtures/chrono-tooth-gear.csv) use Chrono 10.0.0 `ChShaftsGear` with `SetCompliant(true, k, c)`, `ChSystemSMC`, sparse QR and fully implicit Euler. Use the example inertias and pitch radius. Start at zero angles and speeds. Set each load before `Update()` and `DoStepDynamics(1./240)`. Apply +12 N m at the input for steps 1–60, −10 N m at the output for steps 61–120 and no load for steps 121–180. Sample steps 1, 2, 3, 30, 60, 61, 90, 120, 121, 150 and 180. Mode 0 uses the example settings. Each other mode changes one condition from mode 0.
+
+| Mode | Change |
+| ---: | --- |
+| 1 | Undamped teeth |
+| 2 | Ordinary ratio +0.25 |
+| 3 | Stiffness 10,000 N m/rad |
+| 4 | Initial input and output angles 0.5 and −0.75 rad, speeds 2 and −0.5 rad/s |
+
+For these compliant rows Chrono's `GetReaction1()` and `GetReaction2()` expose constraint multipliers. In mode 0 at step 2 the output multiplier is −0.214946 N m. The physical output torque inferred from inertia times the speed change per second is −0.459595 N m. This agrees with −0.15 times `GetContactForceTangential(0.15)`. The CSV retains both readings. The [tests](../../functions/tests/planetary-mesh.test.ts) compare torques inferred from each speed change after subtracting the external load. Peak absolute differences across 55 samples were as follows.
+
+| Solver | Shaft angle (rad) | Speed (rad/s) | Gear torque (N m) | Tangential force (N) |
+| --- | ---: | ---: | ---: | ---: |
+| Rigid TS and Wasm | 8.00e−15 | 1.69e−14 | 1.87e−12 | 1.43e−11 |
+| Reduced | 4.45e−15 | 1.51e−14 | 1.41e−12 | 1.12e−11 |
+
+Chrono's gear class lacks a backlash option. The [clearance check](../../functions/tests/fixtures/chrono-tooth-gap.csv) uses an equivalent `ChLinkLockPrismatic` between 4 and 3 kg masses in a gravity-free `ChSystemNSC`, with Z limits ±0.025 m. At unit radius the input coordinate is −0.5 times the input angle, so the reflected mass is 1 / (−0.5)² = 4 kg. Use PSOR with at most 300 iterations, relaxation 1 and tolerance 10⁻¹³. From zero displacement, set the input speed to 1 m/s before step 1 and −10/7 m/s before step 21. At 240 Hz the output receives +12/7 and −24/7 N s on steps 7 and 27. Across 40 steps the largest differences over all three PhysJS solvers were below 9e−16 m, 1.6e−14 m/s and 4.6e−14 N s in these equivalent coordinates. The check covers impacts aligned with step boundaries. Separate analytical tests cover partial-step engagement and damping in a free differential.
 
 ## Shaft clutches and brakes
 
@@ -99,11 +142,11 @@ console.log(pack.speeds, pack.torques); // approximately [1.25, 1.25] rad/s and 
 Name two distinct rotary joints in `ports` in a JSON or YAML scenario. For live setup use `addClutch(world, { id, ports, torqueLimit, modulation })` with existing continuous-angle revolute or hinge handles. A scenario enables winding automatically. [Reduced mechanisms](MULTIBODY.md#shaft-clutches) take link IDs. Each port measures rotation relative to its own support, so orient both axes for the same positive rotation. Replace either port by `{ fixed: true }` to brake the other and read the stationary support torque.
 
 - `torqueLimit` accepts a finite nonnegative magnitude or a signed pair [minimum, maximum] in N m containing zero. It bounds the torque on **port 1**. Port 2 receives the opposite torque. With [0, 10] port 1 can overrun port 2 freely. When port 2 leads, it can drive port 1 with up to 10 N m.
-- `modulation` defaults to 1. Finite values clamp to [0, 1]. The solver bounds the **total** impulse over a slice of duration h by h × modulation × each torque limit. The impulse opposes relative speed until the ports synchronize or the bound is reached. A locked clutch can carry a nonzero load. It has no stored phase target or spring energy. Releasing and re-engaging after relative rotation preserves the new angular offset.
+- `modulation` defaults to 1. Finite values clamp to [0, 1]. The solver bounds the **total** impulse over a slice of duration h by h × modulation × each torque limit, with an additional capacity factor when thermal feedback is enabled. The impulse opposes relative speed until the ports synchronize or the bound is reached. A locked clutch can carry a nonzero load. It has no stored phase target or spring energy. Releasing and re-engaging after relative rotation preserves the new angular offset.
 - `getClutchState(world, id)` reports `positions`, `speeds`, `impulses`, `torques` in port order, unscaled `limits`, and `modulation`. Both `slipAngle` and `slipSpeed` subtract port 2 from port 1, including any initial angle offset. Keep rigid travel under π rad per substep for accurate turn counting. `status` describes the current motion. At zero capacity it is `released`. With capacity it is `locked` within 10⁻¹⁰ rad/s, `overrunning` in a free direction or `slipping` under load. Disabling a participating body suspends the pack and reports `disabled`.
-- Rigid reactions describe the latest solver substep. `getJointReaction(world, handle, 'clutch')` gives the net clutch couple at a bearing in world axes. The separate `'planetary'` channel gives the differential load. A full scenario checkpoint preserves settings, winding and reactions. A change to `torqueLimit` or `modulation` clears the old clutch reaction and wakes both branches. A released clutch does not join solver islands. `removeClutch(world, id)` frees the shafts. Removing either bearing also removes its clutch.
+- Rigid reactions describe the latest solver substep. `getJointReaction(world, handle, 'clutch')` gives the net clutch couple at a bearing in world axes. The separate `'planetary'` channel gives the differential load. A full scenario checkpoint preserves settings, winding and reactions. A change to `torqueLimit` or `modulation` clears the old clutch reaction and wakes both branches. Setting modulation to zero disconnects the pack from solver islands. `removeClutch(world, id)` frees the shafts. Removing either bearing also removes its clutch.
 
-This is an ideal dry clutch with equal static and sliding torque limits in each direction. It omits speed-dependent friction, plate inertia, wear, heat, and engagement hydraulics. Assign inertia to the shafts themselves. The clutch controls physical joints independently of the raycast vehicle controller. Rigid constraints converge iteratively. Increase `solver.iterations` for interacting stops, high inertia ratios or several packs on one train. Redundant locked couplings can have nonunique individual reactions.
+The dry clutch uses equal static and sliding torque limits in each direction. Enable [heat, fade and wear](#clutch-heat-fade-and-wear) to let slip work change those limits. The model omits speed-dependent friction, plate inertia and engagement hydraulics. Assign inertia to the shafts themselves. The clutch controls physical joints independently of the raycast vehicle controller. Rigid constraints converge iteratively. Increase `solver.iterations` for interacting stops, high inertia ratios or several packs on one train. Redundant locked couplings can have nonunique individual reactions.
 
 ### Independent clutch measurements
 
@@ -125,6 +168,57 @@ The [tests](../../functions/tests/clutch.test.ts) use 32 rigid solver iterations
 | Reduced | 2.34e−15 | 5.11e−15 | 1.08e−12 | 4.06e−12 |
 
 These measurements cover isolated shaft trajectories. Separate analytical tests cover contact, stops and momentum exchange with moving supports.
+
+### Clutch heat, fade and wear
+
+The [brake example](../../examples/thermal-clutch.yaml) starts a 1 kg m² shaft at 40 rad/s. As the brake slips, the pack heats up and its torque limit falls. Release it after 0.5 s to observe cooling. Re-engagement after another second shows which part of the loss is permanent.
+
+```ts
+import { readFileSync } from 'node:fs';
+import { getClutchState, loadScenario, setClutch, step } from '@danielsimonjr/physjs';
+
+const { world } = loadScenario(readFileSync('examples/thermal-clutch.yaml', 'utf8'), 'yaml');
+for (let n = 1; n <= 300; n++) {
+  if (n === 61) setClutch(world, 'pack', { modulation: 0 });
+  if (n === 181) setClutch(world, 'pack', { modulation: 1 });
+  step(world, 1 / 120);
+  if (n % 60 === 0) console.log(n, getClutchState(world, 'pack').thermal);
+}
+```
+
+Add `thermal` to the descriptor of a rigid or [reduced clutch](MULTIBODY.md#shaft-clutches), including in a named JSON or YAML scenario. Omit it to retain constant dry friction and the existing state shape.
+
+| Field | Meaning and default |
+| --- | --- |
+| `heatCapacity` | Required positive heat capacity C of the whole pack in J/K |
+| `ambientTemperature`, `initialTemperature` | Reservoir and initial pack temperatures in °C, each at least −273.15. Defaults are 20 and the chosen ambient temperature |
+| `cooling` | Nonnegative heat loss coefficient G in W/K, zero for an insulated pack |
+| `fade` | Optional `{ start, end, minimumFactor }`. The reversible factor falls linearly from 1 at `start` °C to `minimumFactor` in [0,1] at `end` °C. Require `start < end`. Outside the interval it stays at the nearest endpoint value |
+| `wearEnergy`, `initialWear` | Optional positive joules per unit of wear and initial worn fraction in [0,1], default zero. Omit `wearEnergy` to freeze wear |
+
+Each accepted solver slice uses the starting temperature and wear. Multiply both signed torque bounds by modulation × fade × (1 − wear). After the solve let J be the signed angular impulse on the first shaft. With slip speeds s₀ and s₁ at the beginning and end of the slice, the generated heat is `Q = max(0, −J (s₀ + s₁) / 2)` joules. This gives the exact kinetic energy loss of two otherwise free shafts with constant inertias, including a final partial impulse at lock. A static holding torque produces no heat.
+
+Use `E = C (T − ambientTemperature)` as the stored energy. During a slice of length h, integrate Newton cooling with uniform input Q/h. For x = G h / C, the new energy is `E exp(−x) + Q (1 − exp(−x)) / x`. At G = 0 it is E + Q. Wear increases by Q / wearEnergy up to one. Heat rejection, release and modulation changes preserve wear.
+
+- `getClutchState(...).thermal` reports `temperature`, `wear`, `capacityFactor` before modulation and `availableLimits` including modulation. These describe the **next** solve. `torques` and `impulses` report the completed solve. A fully faded pack can recover by cooling. A fully worn pack remains released.
+- `generatedHeat` and `rejectedHeat` accumulate joules since creation. Rejected heat is negative for net heating by the reservoir. The change in `storedEnergy` equals generated heat minus rejected heat. Released and disabled packs continue exchanging heat with the reservoir. Disabled bearings report zero available torque.
+- Checkpoints retain all heat and wear. A portable scenario recreates the initial conditions. With a thermal clutch, ordinary rigid TS and Wasm steps make a private copy of the world so a failed pack update rolls back shaft motion and earlier pack updates together. This adds time and temporary storage proportional to world size. Step reports run after publication. Local substeps recompute capacity on each active slice. Setting modulation to zero disconnects the pack from island scheduling. Modulated packs at zero thermal capacity stay grouped so cooling can restore torque during the step.
+
+These are lumped parameters. The pack has one temperature and a prescribed wear law. There is no distribution among plates, oil or housing, and no material calibration. Loads, repeated impacts and direction changes within a slice make midpoint work approximate. Reduce the step to resolve rapid heating, reversals and wear-out. Capacity changes take effect on the next slice.
+
+### Clutch thermal measurements
+
+The [51 samples](../../functions/tests/fixtures/chrono-clutch-thermal.csv) use native Chrono 10.0.0 `ChShaftsClutch` for the shaft mechanics. A separate reference calculation supplies temperature-dependent limits. Chrono's clutch has no native temperature or wear state. The C++ probe measures heat from loss of kinetic energy and integrates the heat equation in long double with 32 fourth-order Runge–Kutta subdivisions per mechanical step. An independent analytical calculation of the bounded locking impulse and exact cooling agrees with the probe within 1.07e−13 K and 1.74e−12 J.
+
+Use `ChSystemNSC` and PSOR with 300 maximum iterations, relaxation 1 and tolerance 10⁻¹³. Start at angle zero with shaft inertias 1 and 3 kg m². The second shaft is fixed in the brake case. Use a 20 °C reservoir and no external torques. Apply the faded and worn torque limits before each step at 120 Hz. Capture steps 1, 2, 44, 45, 46, 61, 181 and every multiple of 30 through 300.
+
+| Mode | Parameters | Result |
+| ---: | --- | --- |
+| 0 | Speeds 12 and 0 rad/s, limit 24 N m, 12 J/K, insulated, no fade or wear | At step 45 both shafts reach 3 rad/s. Slip generated 54 J and the temperature reached 24.5 °C |
+| 1 | Example above, limit 80 N m, 20 J/K, 40 W/K, fade 23–29 °C to 0.2, wear life 1600 J | At step 60 the pack reached 29.602 °C. After release through step 180 it cooled to 21.299 °C. Wear remained 0.22731 and the capacity factor recovered from 0.15454 to 0.77269 |
+| 2 | Speeds −20 and 12 rad/s, bounds [−14, 32] N m, 24 J/K, 10 W/K, initially 50 °C, fade 25–35 °C to 0.25, wear life 180 J, initial wear 0.1 | The first torque was +7.2 N m. At step 300 cumulative heat was 154.284 J, wear 0.95713 and torque +0.48101 N m |
+
+Across the [rigid TS, Wasm and reduced tests](../../functions/tests/clutch-thermal.test.ts), peak absolute differences from the probe were below 2.14e−13 rad, 1.36e−13 rad/s, 7.20e−13 N m, 9.24e−14 K, 2.05e−12 J and 9.66e−15 in worn fraction. The parameters illustrate model behavior. These checks do not establish performance of a particular production clutch.
 
 ## Hydrodynamic torque converters
 

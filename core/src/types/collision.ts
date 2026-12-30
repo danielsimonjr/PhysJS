@@ -16,9 +16,11 @@ export interface Aabb {
 
 /** One point of a contact manifold. */
 export interface ContactPoint {
-  /** Midpoint between the two geometric surfaces before contact skins, metres. */
+  /** Contact between the geometric surfaces before contact skins, metres.
+   * Usually the midpoint. A Box2D chain vertex pair uses the segment endpoint. */
   readonly position: readonly [number, number, number];
-  /** Penetration including both contact skins, metres. Negative only within the margin. */
+  /** Penetration including both contact skins, metres. A negative value
+   * denotes separation. A Box2D chain patch may clip beyond the pair margin. */
   readonly depth: number;
 }
 

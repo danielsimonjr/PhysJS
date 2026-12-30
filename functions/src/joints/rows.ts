@@ -1113,6 +1113,17 @@ function jointRows(
             !spin[0]!.component
           )
             coupleAnchorRows(spin);
+          // The spatial distance solver projects its stops before the
+          // motor. This matters when a drive re-engages at a loaded stop.
+          if (joint.type === 'distance' && joint.limits && joint.motor) {
+            const drive = translation.findIndex((r) => r.component === 'motor');
+            if (drive >= 0)
+              return [
+                ...translation.slice(0, drive),
+                ...translation.slice(drive + 1),
+                translation[drive]!,
+              ];
+          }
           if (joint.type === 'prismatic' || joint.type === 'wheel') {
             pair(translation);
             if (joint.type === 'wheel') {

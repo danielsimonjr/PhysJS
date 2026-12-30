@@ -6,6 +6,13 @@ import {
   type JointHandle,
   type World,
 } from '@danielsimonjr/physjs-core';
+import {
+  axisPass,
+  rememberAxis,
+  seedAxis,
+  type AxisPass,
+  type AxisResponse,
+} from '../box-axis-impulse';
 import { weldPass, weldComponent, type WeldResponse } from '../joints/weld-pass';
 import type { BoxFrame } from '../world/box-frame';
 import { validateResponse, type ContactResponse } from './contact-response';
@@ -176,6 +183,7 @@ type JointBlock = {
   readonly handle: JointHandle;
   readonly key: string;
   readonly rebuild: (a: SolverBody, b: SolverBody) => Row[];
+  readonly axis?: AxisPass;
   readonly weld?: NonNullable<WeldResponse[typeof weldPass]>;
 };
 /** Geometry held fixed through the substeps of a single ordered frame. */
@@ -286,17 +294,21 @@ export class OrderedGraph {
     const warm = !!this.frame?.index || this.world.solver.options?.warmStart !== false;
     // Native snapshots retain a six-component world-axis weld wrench,
     // while the graph keeps the compact row order of the active axes.
-    const tuning: WeldResponse | undefined = this.tuning?.get(handle);
+    const tuning: (WeldResponse & AxisResponse) | undefined = this.tuning?.get(handle);
     const weld = joint.type === 'fixed' ? tuning?.[weldPass] : undefined;
+    const axis = tuning?.[axisPass];
+    const restored = warm && joint.reaction && axis ? seedAxis(axis, joint, rows) : undefined;
     const carry = warm && previous?.key === key ? previous.impulses : undefined;
     for (const [i, row] of rows.entries()) {
       // Motors and explicit springs already have their own bounds or softness.
       // A speculative stop can reach the limit in exactly one step.
       // A predicted spatial slide can end exactly on its stop. Subtracting
       // the two world anchors may round through zero. Keep that boundary
-      // hard, switching to position recovery only for actual overtravel.
+      // hard within the same frame. At the start of a recorded step
+      // the native slider uses recovery at equality and beyond.
       const onSlideStop =
         this.world.dims === 3 &&
+        (!axis || !!this.frame?.index) &&
         (joint.type === 'prismatic' || joint.type === 'wheel') &&
         row.linear.some(Boolean) &&
         (row.lower === 0 || row.upper === 0) &&
@@ -314,10 +326,16 @@ export class OrderedGraph {
       };
       if (!warm) row.impulse = 0;
       const impulse =
+        restored?.[i] ??
         carry?.[i] ??
         (warm && joint.reaction && weld?.previous ? weld.previous[weldComponent(row)] : undefined);
+      // A native axis warms with its full previous impulse even when
+      // the pass duration changes. Its first projection applies the new
+      // spring and motor caps to the accumulated impulse before motion.
       if (impulse !== undefined && Number.isFinite(impulse) && row.mass)
-        row.impulse = Math.max(row.lower ?? -Infinity, Math.min(row.upper ?? Infinity, impulse));
+        row.impulse = restored
+          ? impulse
+          : Math.max(row.lower ?? -Infinity, Math.min(row.upper ?? Infinity, impulse));
     }
     if (this.world.dims === 3 && carry)
       for (const [i, r] of rows.entries()) {
@@ -330,7 +348,7 @@ export class OrderedGraph {
     this.groups.push({
       key: 'j' + handle,
       rows,
-      joint: { handle, key, rebuild, ...(weld && { weld }) },
+      joint: { handle, key, rebuild, ...(axis && { axis }), ...(weld && { weld }) },
       start: 0,
       color: -1,
     });
@@ -440,7 +458,8 @@ export class OrderedGraph {
         tx = 0,
         ty = 0,
         tz = 0;
-      const kind = this.world.joints.byHandle.get(joint.handle)?.type;
+      const record = this.world.joints.byHandle.get(joint.handle);
+      const kind = record?.type;
       let bearing = 0,
         axial = 0,
         hasBearing = false;
@@ -470,6 +489,7 @@ export class OrderedGraph {
       for (const [i, r] of next.entries()) r.impulse = rows[i]?.impulse ?? 0;
       solve(next);
       for (const [i, r] of rows.entries()) r.impulse = next[i]?.impulse ?? 0;
+      if (joint.axis && record) rememberAxis(this.world.dims, joint.axis, record, next);
       if (joint.weld?.remember) {
         const impulse = [0, 0, 0, 0, 0, 0];
         for (const row of next) impulse[weldComponent(row)] = row.impulse;

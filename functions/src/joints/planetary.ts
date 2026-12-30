@@ -159,6 +159,7 @@ function meshState<P>(p: PlanetaryRecord<P>, error: number, rate: number): Plane
   const displacement = error / p.coefficients[2]!;
   const speed = rate / p.coefficients[2]!;
   const deflection = toothDeflection(displacement, backlash);
+  const outputTorque = p.force[2]!;
   const elasticTorque = stiffness * deflection;
   const lossTorque = !backlash
     ? damping * speed
@@ -173,7 +174,7 @@ function meshState<P>(p: PlanetaryRecord<P>, error: number, rate: number): Plane
     deflection,
     elasticEnergy: 0.5 * elasticTorque * deflection,
     dampingPower: Math.max(0, lossTorque * speed),
-    ...(pitchRadius && { tangentialForce: -p.force[2]! / pitchRadius }),
+    ...(pitchRadius && { tangentialForce: -outputTorque / pitchRadius }),
   };
 }
 

@@ -290,7 +290,7 @@ This report lists each source file that the map census finds, with a disposition
 | `functions/src/joints/coordinates.ts` | @danielsimonjr/physjs | src | reachable | 72 |
 | `functions/src/joints/joints.ts` | @danielsimonjr/physjs | src | reachable | 791 |
 | `functions/src/joints/mimic.ts` | @danielsimonjr/physjs | src | reachable | 136 |
-| `functions/src/joints/planetary.ts` | @danielsimonjr/physjs | src | reachable | 220 |
+| `functions/src/joints/planetary.ts` | @danielsimonjr/physjs | src | reachable | 221 |
 | `functions/src/joints/rows.ts` | @danielsimonjr/physjs | src | reachable | 1004 |
 | `functions/src/joints/settings.ts` | @danielsimonjr/physjs | src | reachable | 334 |
 | `functions/src/joints/shafts.ts` | @danielsimonjr/physjs | src | reachable | 138 |

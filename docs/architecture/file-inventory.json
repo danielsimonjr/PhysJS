@@ -1730,7 +1730,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 220
+      "loc": 221
     },
     {
       "file": "functions/src/joints/rows.ts",

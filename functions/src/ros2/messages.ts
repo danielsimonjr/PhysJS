@@ -2,11 +2,18 @@ import type { BodyHandle, World } from '@danielsimonjr/physjs-core';
 import type { DepthFrame, ImuSample, LidarReturn, RadarReturn, ScanFrame } from '../instruments';
 import { bodyPose, directionToLocal } from '../collision/pose';
 import { getLinearVelocity, getAngularVelocity } from '../world/bodies';
-import { Writer } from './writer';
+import type { Writer } from './writer';
+import { encode, frame, stamped, vector, writePose } from './encoding';
 
 /** Supported ROS 2 message type. */
 export type Ros2Type =
   | 'rosgraph_msgs/msg/Clock'
+  | 'geometry_msgs/msg/PoseStamped'
+  | 'geometry_msgs/msg/TwistStamped'
+  | 'geometry_msgs/msg/AccelStamped'
+  | 'chrono_ros_interfaces/msg/Body'
+  | 'chrono_ros_interfaces/msg/DriverInputs'
+  | 'std_msgs/msg/Float64MultiArray'
   | 'geometry_msgs/msg/Twist'
   | 'tf2_msgs/msg/TFMessage'
   | 'nav_msgs/msg/Odometry'
@@ -26,43 +33,6 @@ export interface Ros2Message {
   readonly data: Uint8Array;
 }
 
-function encode(
-  type: Ros2Type,
-  time: number,
-  write: (w: Writer, stamp: () => void) => void
-): Ros2Message {
-  if (!Number.isFinite(time) || time < 0) throw new RangeError('invalid ROS time');
-  let seconds = Math.floor(time);
-  let nanoseconds = Math.round((time - seconds) * 1e9);
-  if (nanoseconds === 1e9) {
-    seconds++;
-    nanoseconds = 0;
-  }
-  if (seconds > 0x7fffffff) throw new RangeError('ROS seconds out of range');
-  const w = new Writer(true);
-  write(w, () => {
-    w.u32(seconds);
-    w.u32(nanoseconds);
-  });
-  return { type, stamp: BigInt(seconds) * 1000000000n + BigInt(nanoseconds), data: w.finish() };
-}
-
-function frame(w: Writer, name: string) {
-  if (!name || name.startsWith('/') || /\s/.test(name))
-    throw new RangeError('invalid ROS frame ID');
-  w.text(name);
-}
-function stamped(type: Ros2Type, frameId: string, time: number, write: (w: Writer) => void) {
-  return encode(type, time, (w, stamp) => {
-    stamp();
-    frame(w, frameId);
-    write(w);
-  });
-}
-function vector(w: Writer, values: ArrayLike<number>) {
-  if (values.length !== 3) throw new RangeError('expected three ROS components');
-  for (let i = 0; i < 3; i++) w.f64(values[i]!);
-}
 function zeros(w: Writer, n: number) {
   for (let i = 0; i < n; i++) w.f64(0);
 }
@@ -217,9 +187,7 @@ function pose(w: Writer, world: World, link: Ros2Transform) {
   if (world.dims !== 3 || link.child === link.parent)
     throw new RangeError('expected a 3D pose and two different frames');
   const p = bodyPose(world, link.body);
-  vector(w, p.position);
-  const [s, x, y, z] = p.rotation;
-  for (const component of [x, y, z, s]) w.f64(component!);
+  writePose(w, p);
   return p;
 }
 

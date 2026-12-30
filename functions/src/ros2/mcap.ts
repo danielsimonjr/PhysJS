@@ -23,6 +23,17 @@ const definitions: Record<string, string> = {
   'geometry_msgs/Pose': 'geometry_msgs/Point position\ngeometry_msgs/Quaternion orientation',
   'geometry_msgs/PoseWithCovariance': 'geometry_msgs/Pose pose\nfloat64[36] covariance',
   'geometry_msgs/Twist': 'geometry_msgs/Vector3 linear\ngeometry_msgs/Vector3 angular',
+  'geometry_msgs/Accel': 'geometry_msgs/Vector3 linear\ngeometry_msgs/Vector3 angular',
+  'geometry_msgs/PoseStamped': 'std_msgs/Header header\ngeometry_msgs/Pose pose',
+  'geometry_msgs/TwistStamped': 'std_msgs/Header header\ngeometry_msgs/Twist twist',
+  'geometry_msgs/AccelStamped': 'std_msgs/Header header\ngeometry_msgs/Accel accel',
+  'chrono_ros_interfaces/Body':
+    'std_msgs/Header header\ngeometry_msgs/Pose pose\ngeometry_msgs/Twist twist\ngeometry_msgs/Accel accel',
+  'chrono_ros_interfaces/DriverInputs':
+    'std_msgs/Header header\nfloat64 steering\nfloat64 throttle\nfloat64 braking\nfloat64 clutch',
+  'std_msgs/MultiArrayDimension': 'string label\nuint32 size\nuint32 stride',
+  'std_msgs/MultiArrayLayout': 'std_msgs/MultiArrayDimension[] dim\nuint32 data_offset',
+  'std_msgs/Float64MultiArray': 'std_msgs/MultiArrayLayout layout\nfloat64[] data',
   'geometry_msgs/TwistWithCovariance': 'geometry_msgs/Twist twist\nfloat64[36] covariance',
   'tf2_msgs/TFMessage': 'geometry_msgs/TransformStamped[] transforms',
   'nav_msgs/Odometry':

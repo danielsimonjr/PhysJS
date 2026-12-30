@@ -35,6 +35,16 @@ Use distinct frame names without leading slashes. The adapter preserves instrume
 
 A missed beam keeps its place in the cloud, fills its fields with NaN and clears the dense flag. Unknown sensor covariance and unused pose and twist covariance fields contain zero. Do not treat these values as calibrated uncertainty estimates.
 
+### Chrono body and vehicle messages
+
+`ros2BodyState(world, body, name, acceleration)` returns `pose`, `twist` and `accel` samples for the three [Chrono 10 body topics](https://github.com/projectchrono/chrono/blob/10.0.0/src/chrono_ros/handlers/ChROSBodyHandler.cpp). Its `body` field combines them as [chrono_ros_interfaces/Body](https://github.com/projectchrono/chrono_ros_interfaces/blob/a15959da579a653694fedde18ce8759674a8ab10/msg/Body.msg). The header uses simulation time and the supplied body name. The external Chrono node uses its own ROS clock. To match its convention the position, orientation, linear velocity and linear acceleration refer to the world. Angular velocity and angular acceleration are in body axes. Supply `{linear, angular}` in world axes at the centre of mass, in m/s² and rad/s². Use kinematic acceleration, including gravity during free fall. IMU specific force has a different meaning.
+
+For [DriverInputs](https://github.com/projectchrono/chrono_ros_interfaces/blob/a15959da579a653694fedde18ce8759674a8ab10/msg/vehicle/DriverInputs.msg), `ros2DriverInputs(time, controls, frameId)` writes steering in [−1, 1], with positive steering to the right, and throttle, braking and clutch in [0, 1]. The frame defaults to an empty string. The header still carries the supplied time. `readRos2DriverInputs` returns those four values, the frame ID and the signed nanosecond stamp. Validate freshness on the application clock before each command. For a wheeled vehicle, `applyVehicle(world, vehicle, ros2VehicleInput(data, 'auto'), dt)` applies steering, throttle and braking, matching [the ROS driver handler](https://github.com/projectchrono/chrono/blob/10.0.0/src/chrono_ros/handlers/vehicle/ChROSDriverInputsHandler_ros.cpp). Select a gear explicitly for manual shifting. With a clutch-capable powertrain a third argument of `'engagement'` copies the clutch field and `'pedal'` inverts it. A shaft converter interprets that fraction as lockup.
+
+`ros2ActuatorState(time, state, force, command)` writes a one-dimensional `actuator_state` with force in N, normalized spool, the first two chamber pressures in Pa and valve command. `ros2CraneState(time, motion)` writes `crane_state` with stroke in m and speed in m/s. Both match the [multibody ROS handlers](https://github.com/projectchrono/chrono/tree/10.0.0/src/chrono_ros/handlers/mbs). These Float64MultiArray payloads have no header. Their time travels in the recording metadata.
+
+The [regression](../../functions/tests/ros2-chrono.test.ts) uses [11 Jazzy samples](../../functions/tests/fixtures/ros2-chrono.json). A native Chrono 10 ChBody supplied the reference fields for a rotated body. Jazzy generated the two custom interfaces from revision `a15959da`. A separate MCAP reader extracted all 11 PhysJS records. They matched rclpy serialization byte for byte, including five driver headers of different byte lengths. Both rigid steppers replayed a driver command on a shaft vehicle. This checks the wire format and frame conversion. It leaves DDS scheduling and the native handler's IPC path untested.
+
 ## Live ROS 2 topics
 
 Use a dedicated WebSocket connected to a [ROS 2 Foxglove bridge](https://docs.foxglove.dev/docs/getting-started/frameworks/ros2). The TypeScript client uses the [Foxglove WebSocket v1 protocol](https://github.com/foxglove/ws-protocol/blob/main/docs/spec.md) and sends serialized CDR samples directly. The external ROS node owns the DDS domain, QoS and discovery. The physics package needs no ROS installation. The application chooses the server and owns the connection.
@@ -90,7 +100,7 @@ For other interfaces, supply the encapsulated XCDR1 request and decode the retur
 
 ### Independent live checks
 
-With ROS 2 Jazzy, Cyclone DDS, Foxglove bridge 3.6.0 and Node 24 on Linux, an rclpy subscriber decoded and reserialized 22 distinct payloads on 11 topics with identical bytes. The batch covered the payload table with a separate lidar and radar topic. The subscriber returned a Twist command that PhysJS decoded. Messages were repeated during discovery. This measurement covers content and delivery in both directions. It does not establish throughput or loss rates.
+With ROS 2 Jazzy, Cyclone DDS, Foxglove bridge 3.6.0 and Node 24 on Linux, an rclpy subscriber decoded and reserialized 22 distinct payloads on 11 topics with identical bytes. The batch covered the original topic table with a separate lidar and radar topic. The subscriber returned a Twist command that PhysJS decoded. Messages were repeated during discovery. This measurement covers content and delivery in both directions. It does not establish throughput or loss rates.
 
 In separate runs of the live example on TypeScript and WASM, the monitor published a 1 m/s command until motion began. It matched the timestamps of the three streams and compared TF and odometry X coordinates at each matched stamp. It observed 25 moving samples and then ten stationary samples on each backend.
 
@@ -98,7 +108,7 @@ The [drive regression](../../functions/tests/ros2-drive.test.ts) replays four [J
 
 On the same stack, a fresh rclpy LifecycleNode accepted six transitions. The client made concurrent pairs of GetState calls before the first change and after each change. All 14 reads and six writes matched rclpy serialization. The test advanced two rigid worlds only when the node reported state 3. TypeScript and WASM both traveled 0.02 m in two steps at 1 m/s.
 
-The bridge supplies a service client. Hosting services, actions, parameter discovery, graph queries, custom Chrono message types and direct DDS access remain outside its scope.
+The bridge supplies a service client. Hosting services, actions, parameter discovery, graph queries and direct DDS access remain outside its scope.
 
 ## Recording and transport
 

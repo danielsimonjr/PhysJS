@@ -429,6 +429,7 @@ export { getBoxBodyPose, type BoxBodyFrame } from './box-mass';
 export type { BoxJointState, BoxJointSettings } from './box-joint-image';
 export { decodeBoxSnapshot, replayBoxRecording } from './box-snapshot';
 export * from './ros2/messages';
+export * from './ros2/chrono';
 export * from './ros2/mcap';
 export * from './ros2/bridge';
 export * from './ros2/lifecycle';

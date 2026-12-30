@@ -5,7 +5,7 @@
  */
 
 import { hasIslandSubsteps, integrateIslands } from './island-step';
-import { disabledSlot } from './handles';
+import { disabledSlot, packHandle } from './handles';
 import {
   BODY_FIELDS,
   BODY_TYPES,
@@ -20,6 +20,7 @@ import {
 } from '@danielsimonjr/physjs-core';
 import { groupsMatch } from '../collision/broadphase';
 import { partition } from '../dynamics/islands';
+import { validatePlanar } from '../dynamics/box-planar';
 import { validateResponse } from '../dynamics/contact-response';
 import { planContacts } from '../collision/contacts';
 import { INTEGRATORS, positionModel } from '../dynamics/integrators';
@@ -27,6 +28,7 @@ import { SAMPLE_LAYOUT, loadSample } from '../dynamics/sample';
 import { updateSleep, wakeTouched } from '../dynamics/sleep';
 import {
   prepareConstraints,
+  normalizedRotation,
   cachedConstraintInertia,
   mixContactPatches,
   solveRows,
@@ -170,7 +172,10 @@ export function beginDetection(
   }
   if (hooks?.maxLinearSpeed !== undefined && !VALUE_RULES.positive.test(hooks.maxLinearSpeed))
     throw new RangeError('invalid maximum linear speed');
-  if (hooks?.contactResponse !== undefined) validateResponse(hooks.contactResponse);
+  if (hooks?.contactResponse !== undefined) {
+    validateResponse(hooks.contactResponse);
+    validatePlanar(world, hooks.contactResponse);
+  }
   if (hooks?.jointResponse)
     for (const [handle, response] of hooks.jointResponse) {
       if (
@@ -270,6 +275,19 @@ export function beginStep(
   if (!collision.selected) coolDetachedClutches(world, dt);
   applySpringLoads(world);
   velocity(world, dt);
+  // Native speed limits use the entire recorded frame, including on a
+  // refined CCD slice. Constraint impulses may subsequently add spin.
+  const rotation = hooks?.[normalizedRotation];
+  if (rotation) {
+    const w = store.fields.angularVelocity;
+    for (const [slot] of integrating(world)) {
+      if (rotation.fastRotation.has(packHandle(slot, store.generation[slot]!))) continue;
+      const i = 3 * slot;
+      const speed = Math.hypot(w[i]!, w[i + 1]!, w[i + 2]!);
+      if (speed > rotation.maxSpeed)
+        for (let k = i; k < i + 3; k++) w[k] = w[k]! * (rotation.maxSpeed / speed);
+    }
+  }
   if (world.locks)
     for (const h of world.locks.keys()) if (!store.disabled?.has(h)) constrainVelocity(world, h);
   beforeConstraints?.();
@@ -300,7 +318,26 @@ export function beginStep(
         if (speed > cap) for (let k = i; k < i + 3; k++) v[k]! *= cap / speed;
       }
     }
-    position(world, dt);
+    if (!hooks?.[normalizedRotation]) return position(world, dt);
+    // Box advances a unit complex number (2D) or unit quaternion (3D)
+    // by a normalized Euler increment. Feed the equivalent finite turn to
+    // either exponential-map stepper without modifying the solved speeds.
+    const w = store.fields.angularVelocity;
+    const solved = w.slice();
+    const scale = world.dims === 2 ? dt : dt / 2;
+    for (const [slot] of integrating(world)) {
+      const i = slot * 3;
+      const angle = scale * Math.hypot(w[i]!, w[i + 1]!, w[i + 2]!);
+      if (angle > 0) {
+        const factor = Math.atan(angle) / angle;
+        for (let k = i; k < i + 3; ++k) w[k] = w[k]! * factor;
+      }
+    }
+    try {
+      position(world, dt);
+    } finally {
+      w.set(solved);
+    }
   }
   function finish(jobs = 0) {
     const solved = hooks?.profile ? performance.now() : 0;

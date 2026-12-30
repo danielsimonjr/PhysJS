@@ -3,6 +3,7 @@ import {
   quaternionMultiply,
   quaternionRotate,
 } from '@danielsimonjr/mathts-functions';
+import { curvedMotion } from './cubic-motion';
 import type { CastOptions } from './queries';
 import { copyShape, requireWorldShape } from '../world/colliders';
 import { readWorldVector, readWorldValue, readWorldRotation } from '../world/planar';
@@ -53,6 +54,7 @@ export type Motion = ReturnType<typeof rigidMotion> & {
     acceleration: number;
     angularAcceleration: number;
     rotation?: RotationCurve;
+    distance?(fraction: number): number;
     at(t: number): { center: number[]; pose: Pose; move: number[]; spin: number[] };
   };
 };
@@ -138,8 +140,12 @@ export function castMotion(
   const base = rigidMotion(local, pose, v, spin, pivot);
   if (options.endRotation !== undefined && spin !== undefined)
     throw new RangeError('supply endRotation or angularDisplacement, only one is allowed');
-  const motion =
-    options.endRotation === undefined
+  const curved = options.tangents !== undefined || options.trajectory !== undefined;
+  if (curved && options.endRotation !== undefined)
+    throw new RangeError('trajectory or tangents cannot be combined with endRotation');
+  const motion: Motion = curved
+    ? curvedMotion(base, world.dims, options.tangents, options.trajectory)
+    : options.endRotation === undefined
       ? base
       : blendMotion(
           base,
@@ -149,7 +155,7 @@ export function castMotion(
             world.dims === 2
           )
         );
-  if (options.canEncroach && (options.linearSlop === undefined || motion.angle))
+  if (options.canEncroach && (options.linearSlop === undefined || motion.angle || curved))
     throw new RangeError('canEncroach requires a translation with linearSlop');
   const box = motionBounds(motion, skin + tolerance + 1.25 * (options.linearSlop ?? 0));
   return { motion, box, skin };

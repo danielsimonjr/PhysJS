@@ -1,4 +1,5 @@
 /** Portable, declarative initial conditions. Runtime state uses snapshot/restore. */
+import { createShellTire, type ShellTire, type ShellTireOptions } from './shell-tire';
 import { createFluid, type FluidOptions } from './continuum/fluid';
 import {
   createFluidCoupling,
@@ -120,6 +121,13 @@ export interface ScenarioInstance extends Pick<
   readonly solver?: BodySolverOptions;
 }
 
+/** A deformable tire attached to a named rim body. */
+export interface ScenarioShellTire {
+  readonly id: string;
+  readonly rim: string;
+  readonly options: ShellTireOptions;
+}
+
 /** Named actuator with body references, settings and initial state. */
 export interface ScenarioHydraulic extends Omit<HydraulicAttachment, 'bodyA' | 'bodyB'> {
   readonly id: string;
@@ -239,6 +247,7 @@ export interface Scenario {
   readonly torqueConverters?: readonly TorqueConverterDescriptor[];
   readonly controllers?: readonly ScenarioController[];
   readonly hydraulics?: readonly ScenarioHydraulic[];
+  readonly shellTires?: readonly ScenarioShellTire[];
   readonly softBodies?: readonly ScenarioSoftBody[];
   readonly softSkins?: readonly ScenarioSoftSkin[];
   readonly softClusters?: readonly ScenarioSoftCluster[];
@@ -261,6 +270,8 @@ export interface LoadedScenario {
   readonly joints: ReadonlyMap<string, JointHandle>;
   readonly controllers: ReadonlyMap<string, LoadedController>;
   readonly hydraulics: ReadonlyMap<string, LoadedHydraulic>;
+  /** Call applyShellTire for each tire before advancing the world. */
+  readonly shellTires: ReadonlyMap<string, ShellTire>;
   /** Advance these together with stepSoftBodies on the same world. */
   readonly softBodies: ReadonlyMap<string, SoftBody>;
   readonly softSkins: ReadonlyMap<string, SoftSkin>;
@@ -285,6 +296,7 @@ const rootKeys = new Set([
   'torqueConverters',
   'controllers',
   'hydraulics',
+  'shellTires',
   'softBodies',
   'softSkins',
   'softClusters',
@@ -521,6 +533,15 @@ function build(scenario: Scenario): LoadedScenario {
     hydraulicResponse(options, state, { stroke, speed, command: 0 });
     hydraulics.set(id, { attachment, options, state: structuredClone(state) });
   }
+  const shellTires = new Map<string, ShellTire>();
+  const tireKeys = new Set(['id', 'rim', 'options']);
+  for (const [id, spec] of rows('shell tires', scenario.shellTires ?? [])) {
+    rejectUnknownKeys('shell tire', spec, tireKeys);
+    shellTires.set(
+      id,
+      createShellTire(world, resolve(bodies, spec.rim, 'rim instance'), spec.options)
+    );
+  }
   const controllers = new Map<string, LoadedController>();
   for (const c of rows('controllers', scenario.controllers ?? []).values()) {
     if (c.type !== 'wheeled' && c.type !== 'tracked')
@@ -600,6 +621,7 @@ function build(scenario: Scenario): LoadedScenario {
     joints,
     controllers,
     hydraulics,
+    shellTires,
     softBodies,
     softSkins,
     softClusters,

@@ -2,7 +2,7 @@
 import { proxyDiscovery, type BoxProxyState } from './box-proxies';
 export type { BoxProxy, BoxProxyState } from './box-proxies';
 import { boxPatchMixer } from './box-patch';
-import { cachedConstraintInertia, mixContactPatches } from './dynamics/solver';
+import { normalizedRotation, cachedConstraintInertia, mixContactPatches } from './dynamics/solver';
 import { SOLVER_DEFAULTS } from '@danielsimonjr/physjs-core';
 import { quaternionConjugate, quaternionMultiply } from '@danielsimonjr/mathts-functions';
 import { getBodySolverOptions, setBodySolverOptions } from './world/body-solver';
@@ -18,6 +18,7 @@ import {
   type BoxCustomFilter,
 } from './box-filters';
 import { BoxEvents, type BoxSubscriptions } from './box-events';
+import { sweepPass, type SweepPass } from './collision/contact-simplex';
 import { deferredSweeps } from './box-continuous';
 import { stepSelected, type ContinuousImpact, type ContinuousOptions } from './world/continuous';
 import { wakeSlot } from './dynamics/sleep';
@@ -92,6 +93,12 @@ export interface BoxContinuousImpact extends ContinuousImpact {
 
 /** Settings for replaying a box recording. */
 export interface BoxReplayOptions {
+  /** Normalized Euler for native turns or the default exponential map. */
+  readonly rotationIntegration?: 'exponential' | 'box';
+  /** Native IDs exempt from the angular speed cap at the start of replay. */
+  readonly fastRotation?: ReadonlySet<bigint>;
+  /** Reuse verified sweep features during replay, independent of saved impulses. */
+  readonly simplexCache?: NonNullable<ContinuousOptions['simplexCache']>;
   /** Indexed Box3D palette assignments captured separately by the host. */
   readonly materialEdits?: readonly BoxMaterialEdit[];
   /** Opt into a single biased weld sweep and post-motion relaxation for both dimensions. */
@@ -281,7 +288,8 @@ function newBody(
   world: World,
   r: Payload,
   bodies: Map<bigint, BodyHandle>,
-  safety: Map<BodyHandle, number>
+  safety: Map<BodyHandle, number>,
+  fastRotation: Set<BodyHandle>
 ) {
   const type = r.bodyType();
   const position = r.vec(),
@@ -302,7 +310,7 @@ function newBody(
   const awake = r.flag(),
     bullet = r.flag(),
     enabled = r.flag();
-  r.flag(); // Native fast rotation flag.
+  const allowFastRotation = r.flag();
   const recycle = r.flag();
   const id = r.id();
   if (bodies.has(id) || !id) throw new RangeError('invalid new body ID');
@@ -330,6 +338,7 @@ function newBody(
   if (enabled && !awake && canSleep) sleepBody(world, handle);
   if (!recycle) setBodyContactRecycling(world, handle, false);
   bodies.set(id, handle);
+  if (allowFastRotation) fastRotation.add(handle);
   if (factor !== undefined) safety.set(handle, factor);
   return handle;
 }
@@ -631,14 +640,16 @@ function frame(
   response: BoxReplayOptions['continuousResponse'],
   preContinuous: ContinuousOptions['preContinuous'],
   bindings: ReadonlyMap<ColliderHandle, BoxShapeFilter>,
-  sensors?: BoxEvents
+  sensors?: BoxEvents,
+  hints?: SweepPass,
+  boxTurn = false
 ) {
   if (dt <= 0 || count < 1 || count > 1024)
     throw new RangeError('invalid frame time or substep count');
   const { force, torque } = world.bodies.fields;
   const clip =
     continuous && response === 'deferred'
-      ? deferredSweeps(world, dt, safety, accepts, preContinuous, sensors, bindings)
+      ? deferredSweeps(world, dt, safety, accepts, preContinuous, sensors, bindings, hints)
       : undefined;
   const bullets =
     !clip &&
@@ -660,7 +671,9 @@ function frame(
         dt / count,
         { advance, onlyEnabled: !sweeps, ...(preContinuous && { preContinuous }) },
         (a, b, ma, mb, colliderA, colliderB) =>
-          (!sweeps || sweeps(a, b, ma, mb)) && accepts({ colliderA, colliderB })
+          (!sweeps || sweeps(a, b, ma, mb)) && accepts({ colliderA, colliderB }),
+        hints,
+        boxTurn
       );
     else advance(world, dt / count);
   }
@@ -838,6 +851,16 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
   const registry = boxRegistry(file.data, file.end, tags);
   const queries: BoxQuery[] = [];
   let pendingTag: BoxQueryTag | undefined;
+  if (
+    options.rotationIntegration !== undefined &&
+    options.rotationIntegration !== 'box' &&
+    options.rotationIntegration !== 'exponential'
+  )
+    throw new RangeError('invalid Box rotation integration');
+  const boxTurn = options.rotationIntegration === 'box';
+  if (boxTurn && world.integrator !== 'semi-implicit-euler')
+    throw new RangeError('Box rotation integration requires semi-implicit Euler');
+  const hints = sweepPass(options.simplexCache, world.dims === 2);
   let afterFrame = 0;
   const shapeParts = new Map<bigint, ColliderHandle[]>();
   const bound = new Set<ColliderHandle>();
@@ -913,6 +936,13 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
       if (typeof accept !== 'boolean') throw new TypeError('preContinuous must return a boolean');
       return accept;
     });
+  const fastRotation = new Set<BodyHandle>();
+  for (const id of options.fastRotation ?? []) {
+    const handle = bodies.get(id);
+    if (handle === undefined) throw new RangeError('invalid fast rotation binding');
+    fastRotation.add(handle);
+  }
+  let frameDuration = 0;
   const safety = new Map<BodyHandle, number>();
   for (const [id, factor] of options.safetyFactors ?? []) {
     const body = bodies.get(id);
@@ -934,6 +964,9 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
     masses.inertia.beforeSubstep(destination, dt);
     advance(destination, dt, {
       ...control.hooks(options.useContactDefaults),
+      ...(boxTurn && {
+        [normalizedRotation]: { maxSpeed: Math.PI / (4 * frameDuration), fastRotation },
+      }),
       ...(masses.inertia.pending.size && { [cachedConstraintInertia]: masses.inertia.pending }),
       ...events.hooks(),
       ...(patches && { [mixContactPatches]: patches }),
@@ -1034,13 +1067,15 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
           }
         } else if (op === 0x06) setGravity(world, r.vec());
         else if (op === 0x09) setContactRecycleDistance(world, r.number());
-        else if (op === 0x10) masses.sync(newBody(world, r, bodies, safety));
+        else if (op === 0x10) masses.sync(newBody(world, r, bodies, safety, fastRotation));
         else if (joints.creates(op)) joints.create(op, r, bodies);
         else if (op === 0x80) {
           proxies?.refresh();
+          if (afterFrame) hints?.nextFrame();
+          frameDuration = r.number();
           const crossings = frame(
             world,
-            r.number(),
+            frameDuration,
             r.int(),
             substep,
             continuous,
@@ -1049,7 +1084,9 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
             options.continuousResponse,
             preContinuous,
             shapeFilters,
-            frameSensors ? events : undefined
+            frameSensors ? events : undefined,
+            hints,
+            boxTurn
           );
           if (frameSensors) events.sampleSensors(afterFrame + 1, crossings);
           masses.inertia.finishFrame();
@@ -1140,6 +1177,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
           masses.inactiveGravityScales.delete(body);
           masses.inertia.pending.delete(body);
           masses.prune();
+          fastRotation.delete(body);
           bodies.delete(id);
           joints.prune();
           for (const [key, h] of chains) if (!hasChain(world, h)) chains.delete(key);
@@ -1208,6 +1246,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
   }
   if (!closed) throw new RangeError('missing Box end marker');
   edits?.finish();
+  hints?.finish();
   // Preserve the single-collider lookup. Use shapeParts for a complete surface.
   const shapes = new Map([...shapeParts].map(([key, handles]) => [key, handles[0]!] as const));
   return {
@@ -1242,6 +1281,9 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
     pairEvents: events.reports,
     subscriptionHistory,
     sensorHistory,
+    fastRotation: new Set(
+      [...bodies].filter(([, body]) => fastRotation.has(body)).map(([id]) => id)
+    ),
     safetyFactors: new Map(
       [...bodies].flatMap(([id, body]) =>
         safety.has(body) ? [[id, safety.get(body)!] as const] : []

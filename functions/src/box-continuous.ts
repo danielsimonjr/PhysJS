@@ -15,6 +15,8 @@ import { continuousImpact, type ContinuousOptions } from './world/continuous';
 import { activeCollider, requireSlot } from './world/handles';
 import { getAngularVelocity, getBodyType, getLinearVelocity } from './world/bodies';
 import { writeColumn } from './world/storage';
+import type { SweepPass } from './collision/contact-simplex';
+import type { SimplexWork } from './collision/simplex-cache';
 import { createDynamicTree } from './collision/dynamic-tree';
 import { eligiblePair, colliderAabb, groupsMatch } from './collision/broadphase';
 import { bodyPose, colliderPose, pointToLocal, pointToWorld, type Pose } from './collision/pose';
@@ -34,10 +36,10 @@ import { contactFaces, acceptSurfaceContact } from './collision/surface-contact'
 // The native TOI routines target max(slop, rA + rB - slop) between
 // the two cores. PhysJS sweeps measure the surface gap. Cap positive
 // clearance at the host detection margin for ordinary contacts only.
-function sweep(a: Motion, b: Motion, limit: number, margin: number) {
+function sweep(a: Motion, b: Motion, limit: number, margin: number, work?: SimplexWork) {
   const target = sweepTarget(a.shape, b.shape, slop);
   const skin = Math.min(margin, target);
-  return rigidSweep(a, b, skin, limit, false, target - skin + slop * 0.25);
+  return rigidSweep(a, b, skin, limit, false, target - skin + slop * 0.25, work);
 }
 
 interface MovingShape {
@@ -54,7 +56,8 @@ function boxImpact(
   other: Motion,
   target: ColliderRecord,
   limit: number,
-  compound: boolean
+  compound: boolean,
+  work?: SimplexWork
 ) {
   const { mover, extent, endCenter, planar, margin, chainDistance } = moving;
   const mesh = other.shape.type === 'triangle';
@@ -86,7 +89,7 @@ function boxImpact(
       if (start < 0 || (start - end < chainDistance && end > chainDistance)) return;
     }
   }
-  const first = sweep(mover, other, limit, margin);
+  const first = sweep(mover, other, limit, margin, work);
   if (!first || first.fraction >= limit) return;
   if (first.fraction > 0 || (sensor && !mesh && !compound)) return { hit: first };
   // Box3D explicitly omits this retry for convex pairs. Mesh triangles
@@ -137,7 +140,8 @@ export function deferredSweeps(
   accepts: ReturnType<typeof boxContactFilter>,
   preContinuous?: ContinuousOptions['preContinuous'],
   sensors?: Pick<BoxEvents, 'wantsSensor'>,
-  bindings?: ReadonlyMap<ColliderHandle, BoxShapeFilter>
+  bindings?: ReadonlyMap<ColliderHandle, BoxShapeFilter>,
+  hints?: SweepPass
 ) {
   const parts = new Map<ColliderHandle, BoxExtent>();
   const extents = boxExtents(world, parts);
@@ -243,7 +247,8 @@ export function deferredSweeps(
               other,
               cb,
               closest?.hit.fraction ?? track.fraction,
-              !!bindings?.get(b)?.compound
+              !!bindings?.get(b)?.compound,
+              hints?.search(a, b, mover.shape, other.shape)
             );
             if (!impact) continue;
             const { hit } = impact;

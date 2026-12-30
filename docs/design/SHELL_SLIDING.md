@@ -1,6 +1,6 @@
 # Sliding and friction after shell delamination
 
-Add `sliding` to a [cohesive interface](COHESIVE_SHELLS.md) to let a failed upper ply slide over the current lower surface, contact another panel and leave a free edge. The material points switch independently at complete damage. By default an interface without this option retains its paired compression law. To find frictionless contact automatically on either side after release, use [shell self-contact](SHELL_CONTACT.md). Both `spatial-shell` and `sparse-spatial-shell` use the same version 1 JSON and YAML inputs.
+Add `sliding` to a [cohesive interface](COHESIVE_SHELLS.md) to let a failed upper ply slide over the current lower surface, contact another panel and leave a free edge. The material points switch independently at complete damage. By default an interface without this option retains its paired compression law. For automatic two-sided contact after full release, use [shell self-contact](SHELL_CONTACT.md) with optional [friction and damping](SHELL_FRICTION.md). Both `spatial-shell` and `sparse-spatial-shell` use the same version 1 JSON and YAML inputs.
 
 ## Try a release and a moving brake
 

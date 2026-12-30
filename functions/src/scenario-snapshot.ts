@@ -20,6 +20,7 @@ import { checkStruts } from './vehicle-suspension';
 import { validateSoilLoads, type Soil } from './soil';
 import { getBodyType } from './world/bodies';
 import { decodeEnvelope, encodeEnvelope, restore, snapshot } from './world/snapshot';
+import { getShellTireState, setShellTireState, type ShellTireState } from './shell-tire';
 import { hydraulicResponse, type HydraulicState } from './hydraulics';
 
 type Grid = Pick<Soil, 'time' | 'rest' | 'sinkage' | 'rut' | 'pressure' | 'shear'> & {
@@ -46,6 +47,7 @@ interface Checkpoint {
   world: Uint8Array;
   controllers: Map<string, State>;
   hydraulics?: Map<string, HydraulicState>;
+  shellTires?: Map<string, ShellTireState>;
   /** Omitted for documents without named chains, as in original v1 checkpoints. */
   chains?: LoadedScenario['chains'];
   voxelGrids?: LoadedScenario['voxelGrids'];
@@ -309,6 +311,27 @@ function checkBindings(scene: LoadedScenario, chains: LoadedScenario['chains'] |
   }
 }
 
+function tireStates(scene: LoadedScenario, saved?: Map<string, ShellTireState>) {
+  const specs = scene.scenario.shellTires ?? [];
+  if (
+    scene.shellTires.size !== specs.length ||
+    (saved !== undefined && (!(saved instanceof Map) || saved.size !== specs.length))
+  )
+    throw new RangeError('checkpoint shell tire count mismatch');
+  const states = new Map<string, ShellTireState>();
+  for (const { id, rim } of specs) {
+    const tire = scene.shellTires.get(id);
+    if (!tire || tire.rim !== scene.bodies.get(rim))
+      throw new RangeError('checkpoint shell tire binding changed');
+    if (saved) {
+      const state = saved.get(id);
+      if (!state) throw new RangeError('missing shell tire state');
+      setShellTireState(tire, state);
+    } else states.set(id, getShellTireState(tire));
+  }
+  return states;
+}
+
 function hydraulicStates(scene: LoadedScenario, saved?: Map<string, HydraulicState>) {
   const specs = scene.scenario.hydraulics ?? [];
   const states = new Map<string, HydraulicState>();
@@ -354,6 +377,7 @@ export function snapshotScenario(scene: LoadedScenario): ArrayBuffer {
   const softClusters = packSoftClusters(scene);
   const softClusterJoints = packSoftClusterJoints(scene);
   const hydraulics = hydraulicStates(scene);
+  const shellTires = tireStates(scene);
   const fluid = fluidState(scene);
   const controllers = new Map<string, State>();
   for (const [name, c] of scene.controllers) controllers.set(name, pack(c));
@@ -364,6 +388,7 @@ export function snapshotScenario(scene: LoadedScenario): ArrayBuffer {
     world: new Uint8Array(snapshot(scene.world)),
     controllers,
     ...(hydraulics.size && { hydraulics }),
+    ...(shellTires.size && { shellTires }),
     ...(fluid && { fluid }),
     ...(scene.soils.size && {
       soils: new Map([...scene.soils].map(([name, binding]) => [name, packGrid(binding.soil)])),
@@ -392,6 +417,9 @@ export function restoreScenario(data: ArrayBuffer | Uint8Array): LoadedScenario 
   if (saved.hydraulics === undefined && scene.hydraulics.size)
     throw new RangeError('missing hydraulic states');
   hydraulicStates(scene, saved.hydraulics);
+  if (saved.shellTires === undefined && scene.shellTires.size)
+    throw new RangeError('missing shell tire states');
+  tireStates(scene, saved.shellTires);
   if (!!saved.fluid !== !!scene.fluid) throw new RangeError('checkpoint fluid state mismatch');
   fluidState(scene, saved.fluid);
   checkVoxelGrids(scene, saved.voxelGrids);

@@ -48,6 +48,11 @@ import {
   createSimplexCache,
   shapeDistance,
   type ShapeMotion,
+  type MotionTangents,
+  type MotionTrajectory,
+  applyShellTire,
+  createShellCoupling,
+  stepCoupledShell,
   type SimplexCache,
   sampleTireEnvelope,
   type TireEnvelopeContact,
@@ -118,6 +123,12 @@ import {
   type ChainCornerPolicy,
   type BoxProxyState,
   createContactSimplexCache,
+  box3DContactHooks,
+  box2DContactHooks,
+  box2DJointEvents,
+  step,
+  type Box3DContactOptions,
+  stepContinuous,
   getContactSimplexStats,
   setContactSimplexCaching,
   findContacts,
@@ -534,6 +545,7 @@ export function readFrontAxle(world: World, vehicle: Vehicle, input: number) {
   setVehicleSteering(world, vehicle, input);
   return {
     torque: getVehicleSteeringState(world, vehicle).pinionTorque,
+    assist: getVehicleSteeringState(world, vehicle).column?.assistTorque,
     bar: getVehicleAntiRollState(world, vehicle).front,
   };
 }
@@ -562,4 +574,45 @@ export function castAtTetrahedron() {
     1,
     { features: true, rayConvention: 'rapier' }
   )?.timeOfImpact;
+}
+
+export function continuousSearch(world: World, bytes: Uint8Array, options: Box3DContactOptions) {
+  const simplexCache = createContactSimplexCache();
+  stepContinuous(world, 1 / 120, { simplexCache });
+  const stats = simplexCache.stats;
+  const { fastRotation } = replayBoxRecording(bytes, { rotationIntegration: 'box', simplexCache });
+  return {
+    stats,
+    fastRotation,
+    replay: simplexCache.stats,
+    hooks: box3DContactHooks(world, options),
+  };
+}
+
+export function prescribedProbe(trajectory: MotionTrajectory) {
+  return sampleShapeMotion({ shape: { type: 'circle', radius: 0.1 }, trajectory }, 0.25);
+}
+
+export function curvedProbe(tangents: MotionTangents) {
+  return sampleShapeMotion({ shape: { type: 'sphere', radius: 0.2 }, tangents }, 0.5);
+}
+
+export function sampleTireLoads(source: string) {
+  const scene = loadScenario(source, 'yaml');
+  const tread = scene.shellTires.get('tread');
+  if (tread) return applyShellTire(scene.world, tread, 0.0005).force;
+}
+
+export function integrateShellProbe(world: World, body: BodyHandle, source: string) {
+  const model = loadContinuum(source, 'yaml');
+  if (model.type !== 'sparse-spatial-shell') return;
+  const probe = model.sphereContact?.spheres[0];
+  if (!probe) return;
+  const coupling = createShellCoupling(world, model, [{ body, node: probe.node }]);
+  return stepCoupledShell(coupling, 0.0005).loads[0]?.force;
+}
+
+export function planarLoadEvents(world: World) {
+  step(world, 0.01, box2DContactHooks(world));
+  return box2DJointEvents(world).map((event) => [event.joint, event.force, event.torque]);
 }

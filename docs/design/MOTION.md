@@ -159,6 +159,26 @@ stepContinuous(w, 0.01); // split at impact
 
 `raycastAll` sorts by distance and then collider handle. `queryAabb` returns broadphase candidates. `projectPoint` finds the nearest closed solid, returning the input point inside. `pointQuery`, `overlap`, `raycast` and casts accept a final filter with optional excluded body or collider, sensor exclusion, groups, body types and predicate.
 
+### Reusing a search during a continuous step
+
+Pass a caller-owned `simplexCache` to `stepContinuous`, to the `continuous` options of `stepMultibodyScene` or `stepMultibodyScenes`, or to Box replay. The same cache type works with [discrete queries](QUERY_INDEX.md#reusing-simplices-across-a-scene). Use separate instances to measure the two paths independently.
+
+```ts
+import { createContactSimplexCache, stepContinuous } from '@danielsimonjr/physjs';
+
+const simplexCache = createContactSimplexCache();
+stepContinuous(world, 1 / 60, { simplexCache });
+const { warmStarts, evaluations, fallbacks, entries } = simplexCache.stats;
+```
+
+A moving pair can reuse separating vertices at the next time sample or when a shorter trial revisits the same feature. Each search reprojects the vertices and checks their support in the new configuration. A change of geometry or an incompatible feature starts a fresh search. Half-spaces, smooth cores without a finite vertex set and analytical point or segment pairs bypass this pass. The reduced-radius recovery probe in a recording always starts cold.
+
+The counters cover one complete step including retries, or a whole replay. Only the last recorded frame's swept pairs remain available at the end of playback. A rejected step or failed replay leaves the previous caller-owned cache intact. Restoring a world replaces shape objects, so the next search on those handles starts cold. The cache contains no impulses, stays outside snapshots and has no effect unless passed to a call. A different search path can change roundoff near tied witnesses.
+
+A speculative contact can produce a normal impulse before actual impact. Repeating a shorter trial changes the impulse and sometimes leaves the same rotating contact just before the new endpoint. After two refinements, PhysJS accepts that solved contact if its remaining linear and angular travel fits within one quarter of solver slop and less than one sixteenth of both inner radii. This bound excludes unbounded, unsupported and zero-thickness shapes and curved link paths. The time budget and rollback still apply. Smaller tolerances can require more refinements.
+
+The [continuous search tests](../../functions/tests/sweep-cache.test.ts) include callback rejection, budget exhaustion, a multibody slider, edits, and [64 recorded projectile sweeps](DIAGNOSTICS.md#angular-integration-during-playback).
+
 ### Selective sweeps and predictive contacts
 
 Use the body solver settings to mark fast dynamic bodies for time-of-impact tests.
@@ -335,3 +355,64 @@ step(world, 1 / 60, {
 `contactResponse` replaces the ordinary normal bias and stiffness law for that call. Penetration drives an implicit spring relative to each contact's effective mass. The solver limits frequency to 1 / (8 × timestep), doubles it against fixed supports and halves the damping ratio against fixed supports in 3D. `maxSpeed` caps the recovery contribution in m/s. The three continuous parameters must be finite and nonnegative. After moving, the solver estimates the new gap along the original normal, removes the recovery bias and applies 0–63 restitution sweeps. `propagate` includes non-bouncing support contacts in those sweeps. Joint rows and tangential friction are solved before relaxation. If the normal impulse decreases, the solver clips sliding, rolling and twist impulses to their reduced limits before recording velocities and contact reports. A larger restitution impulse does not increase those friction budgets. The hooks are per-call inputs and are not stored in snapshots.
 
 For rigid joint recovery, use `jointResponse: new Map([[handle, { hertz: 2, dampingRatio: 0.5 }]])`. Both values must be finite and nonnegative. Each key must identify a live joint. A selected joint uses an implicit spring on its bilateral locking constraints, followed by one velocity projection after moving. Frequency is limited to 1 / (4 × timestep). A zero frequency disables positional recovery while preserving the velocity projection. Reaction readback includes the impulse before this projection. The bias also affects correction of violated stops. Bounded rows, motors and independent springs keep their own impulse laws. A tuned multi-axis anchor uses separate scalar rows. Omit the map for ordinary stabilization.
+
+## Ordered Box2D contacts and joint events
+
+`box2DContactHooks(world)` puts rigid contacts and planar joints in the same ordered solve. Use it when an impact transmits a load through a tether, pivot or weld. An impact can briefly exceed a joint's load threshold even when the final constraint reaction is small.
+
+```ts
+import {
+  addBody, addCollider, addJoint, box2DContactHooks, box2DJointEvents,
+  createWorld, getJointReaction, step,
+} from '@danielsimonjr/physjs';
+
+const world = createWorld({ dims: 2, gravity: [0, 0], solver: { sleeping: false } });
+const ground = addBody(world, { type: 'static' });
+const support = addBody(world, { type: 'dynamic', mass: 1, position: [1, 0] });
+const striker = addBody(world, {
+  type: 'dynamic', mass: 1, position: [2, 0], linearVelocity: [-4, 0],
+});
+for (const body of [ground, support, striker]) {
+  addCollider(world, body, {
+    shape: { type: 'circle', radius: 0.5 }, density: 1, friction: 0, restitution: 0,
+  });
+}
+const weld = addJoint(world, {
+  type: 'fixed', bodyA: ground, bodyB: support, anchorA: [1, 0],
+});
+const hooks = box2DContactHooks(world);
+const limits = new Map([[weld, { forceThreshold: 20 }]]);
+for (let frame = 0; frame < 3; frame++) step(world, 0.01, hooks);
+
+const impact = box2DJointEvents(world, limits)[0]; // step 3, about 46.38 N
+const relaxed = getJointReaction(world, weld);    // force X about 11.09 N
+```
+
+- `box2DJointEvents` reads a snapshot of the last completed ordered step. It returns one record per qualifying joint in handle order with `step`, `joint`, `force` in N and `torque` in N·m. The two loads are magnitudes. A joint qualifies when either supplied threshold is met or exceeded. Thresholds must be finite and nonnegative. Omit the map to inspect all solved joints, including zero loads. An empty map selects none. Calling this function leaves the reports available. It is separate from `drainEvents` and does not detach a joint.
+- `getJointReaction` gives the final signed force and couple after the velocity correction. The ordinary `breakForce` and `breakTorque` checks still use this reaction. Box2D's revolute event torque excludes the independent angular spring. Reaction readback can include the spring contribution.
+- Pass the hooks on each step. The default contact response uses 30 Hz, damping ratio 10, a recovery speed cap of 3 m/s, two restitution passes and propagation off. Override these with `hertz`, `dampingRatio`, `maxSpeed`, `restitutionIterations` and `propagate`. Joint recovery defaults to 60 Hz and damping ratio 2. The step's `jointResponse` map can override them per joint.
+- Snapshots preserve the assignments, compression loads and relaxed joint impulses. Reapply the hooks after restoring. Skipping the hooks returns to ordinary PhysJS scheduling and clears the ordered reports. The recording importer keeps its own [joint event and weld policies](DIAGNOSTICS.md#common-joint-tuning-and-threshold-events).
+
+### Scheduling and scope
+
+Each manifold or joint is one item in a 24-colour graph. Items in a regular colour cannot share a dynamic body. The solver reserves surviving assignments before inserting new items. Dynamic pairs take the first available colour from 0 through 19. A pair with a static or kinematic endpoint takes the last free colour from 22 down to 1. Overflow uses colour 23 and runs first. This follows the [Box2D 3.2.0 constraint graph](https://github.com/erincatto/box2d/blob/v3.2.0/src/constraint_graph.c). New joints precede new contacts, which use PhysJS detection order. Group assignments can differ when native allocation, sleeping or filtering changes insertion order.
+
+One ordered call performs one biased sweep, integrates motion and relaxes the constraints in the same order. It replaces the ordinary iteration count for that call. Each manifold relaxes its normal loads before rolling and sliding friction. Joint anchors use the integrated poses in the second sweep. Restitution limits the returned impulse to the coefficient times the available compression, including any additional compression during propagation. Warm starting reuses compatible relaxed impulses. Turning it off retains the graph order.
+
+This mode targets discrete 2D rigid worlds with `fixed`, `distance` and `revolute` joints. `filter` joints and external `spring` loads can coexist. Other joint families, mimic and shaft couplings, cone friction and extra per-body sweeps or substeps are rejected. The tests cover velocity motors and rigid locks. Servo, stop and explicit spring settings retain PhysJS row construction. The graph uses scalar arithmetic and individual calls refresh collision geometry. A sequence of calls can therefore differ from one native step with several internal substeps. Sensor timing and continuous impact scheduling keep their existing PhysJS behavior.
+
+### Box2D 3.2.0 impact measurements
+
+The [mixed impact tests](../../functions/tests/box2d-graph.test.ts) compare [public C API measurements](../../functions/tests/fixtures/box2d-graph.txt) from 16 scenes. Disks have radius 0.5 m and density 1. Each scene starts with touching disks on the X axis, zero gravity, sleeping and continuous motion off, and ten 10 ms steps with one substep each. The tests cover fixed and moving supports, off-centre anchors, velocity motors, two-joint chains, warm and cold starts and simultaneous impacts with restitution 0.65. Thresholds are 20 N and, for motorized pivots, 2.1 N·m.
+
+All 160 occupied-colour masks and all 180 subscription decisions agreed, including 75 notifications. For comparison, applying those thresholds to ordinary PhysJS reactions gave 40 different decisions. Box2D's public joint events identify the joint. The comparison uses the separate post-step force and torque getters for numerical reaction bounds. The example above shows the difference in timing. TypeScript, scalar WASM and automatic WASM runs agreed on final world checksums including a midpoint restore on the WASM runs.
+
+| Upper bound on absolute component differences | Moving offset pivot | Other 15 scenes |
+| --- | ---: | ---: |
+| Position | 12 µm | 2 µm |
+| Linear velocity | 0.00012 m/s | 0.00002 m/s |
+| Angular speed | 0.00016 rad/s | 0.00004 rad/s |
+| Joint force | 0.009 N | 0.001 N |
+| Joint torque | 0.0004 N·m | 0.0004 N·m |
+
+The largest position difference occurs with the pivot 0.15 m above the line through two moving disk centres. These results measure short impacts. Large turns, long contact chains, multiple points per manifold and mixed loading can amplify differences in collision geometry and integration.

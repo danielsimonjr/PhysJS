@@ -8,13 +8,16 @@ import {
 } from '@danielsimonjr/mathts-functions';
 import {
   SOLVER_DEFAULTS,
+  type BoxShape,
   type CachedImpulse,
+  type ColliderRecord,
   type ColliderHandle,
   type ContactManifold,
   type ContactPoint,
   type ConvexPolyhedronShape,
   type World,
 } from '@danielsimonjr/physjs-core';
+import { activeFaces } from './box-mesh-edges';
 import { getContactRecycleDistance } from './collision/recycle';
 import { getBodyType } from './world/bodies';
 import { clip } from './collision/narrowphase';
@@ -24,39 +27,49 @@ import {
   directionToWorld,
   directionToLocal,
   pointToWorld,
+  pointToLocal,
 } from './collision/pose';
 import { add, cross, dot, length, scale, sub, unit, type Vec } from './collision/vector';
 import {
   pairKey,
+  conveyor,
   deferRollingResistance,
-  retainedMeshPatch,
+  retainedContactPatch,
+  mixContactPatches,
+  type StepHooks,
   material as contactCoefficient,
   tangents,
   type ContactMaterial,
 } from './dynamics/solver';
+import { validateResponse } from './dynamics/contact-response';
 import type { BoxShapeFilter } from './box-filters';
 import type { BoxSurface } from './box-material';
 
 /** Native mesh separation includes a fixed 5 mm surface offset. */
 export const meshRestOffset = 0.005;
 
-interface Face {
+export interface Face {
   contact: ContactManifold;
   mesh: ColliderHandle;
   sign: 1 | -1;
   friction: number;
   restitution: number;
   belt: Vec;
+  localBelt?: Vec;
 }
 
-interface Point {
-  point: ContactPoint;
-  vertex: boolean;
-  recycled?: CachedImpulse;
-  face: Face;
+interface Sample {
   x: number;
   y: number;
   depth: number;
+}
+
+interface Point extends Sample {
+  point: ContactPoint;
+  vertex: boolean;
+  recycled?: CachedImpulse;
+
+  face: Face;
 }
 
 const areaTolerance = 0.00125 ** 2;
@@ -67,13 +80,13 @@ function better(score: number, depth: number, best: number, deepest: number) {
   );
 }
 
-function area(a: Point, b: Point, c: Point) {
+function area(a: Sample, b: Sample, c: Sample) {
   return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
 }
 
 /** Sample the extremal footprint. Keep each sample's source material even
  * when several triangles contribute a point on a shared edge. */
-function footprint(points: Point[]) {
+function footprint<T extends Sample>(points: T[]) {
   if (points.length < 2) return points;
   let first = 0,
     last = 1;
@@ -111,7 +124,7 @@ function footprint(points: Point[]) {
   take(Math.max(first, last));
   take(Math.min(first, last));
   if (!rest.length) return [a, b];
-  function select(score: (point: Point) => number) {
+  function select(score: (point: T) => number) {
     let index = -1,
       best = 0,
       deepest = -Infinity;
@@ -143,6 +156,22 @@ interface Cluster {
   points: Point[];
 }
 
+type Hull = ConvexPolyhedronShape | BoxShape;
+function isHull(s: ColliderRecord['shape']): s is Hull {
+  return s.type === 'convexPolyhedron' || s.type === 'box';
+}
+
+function hullVertices(s: Hull) {
+  if (s.type === 'convexPolyhedron') return s.vertices.map((p) => Array.from(p));
+  const [x, y, z] = [s.halfExtents[0]!, s.halfExtents[1]!, s.halfExtents[2]!];
+  return [z, -z].flatMap((h) => [
+    [x, y, h],
+    [-x, y, h],
+    [-x, -y, h],
+    [x, -y, h],
+  ]);
+}
+
 interface HullFace {
   normal: Vec;
   polygon: Vec[];
@@ -151,11 +180,11 @@ interface HullFace {
 // Imported hulls retain their vertex order but have no half-edge table.
 // Reconstruct the face winding once per immutable hull, starting at the
 // first recorded corner on each plane to break diagonal ties consistently.
-const hullFaces = new WeakMap<ConvexPolyhedronShape, { faces: HullFace[]; corners: Vec[] }>();
-function incidentFace(hull: ConvexPolyhedronShape, direction: Vec) {
+const hullFaces = new WeakMap<Hull, { faces: HullFace[]; corners: Vec[] }>();
+function geometryOf(hull: Hull) {
   let geometry = hullFaces.get(hull);
   if (!geometry) {
-    const vertices = hull.vertices.map((v) => Array.from(v));
+    const vertices = hullVertices(hull);
     const triangles = convexHull3D(vertices);
     const corners = [...new Set(triangles.flat())].sort((i, j) => i - j).map((i) => vertices[i]!);
     const faces: HullFace[] = [];
@@ -179,11 +208,16 @@ function incidentFace(hull: ConvexPolyhedronShape, direction: Vec) {
     geometry = { faces, corners };
     hullFaces.set(hull, geometry);
   }
+  return geometry;
+}
+
+function incidentFace(hull: Hull, direction: Vec, minimum = 0.996) {
+  const geometry = geometryOf(hull);
   // A nearly parallel but distant facet must not introduce a new contact.
   const support = geometry.corners.reduce((a, b) =>
     dot(b, direction) > dot(a, direction) ? b : a
   );
-  let best = 0.996;
+  let best = minimum;
   let incident: HullFace | undefined;
   for (const candidate of geometry.faces) {
     const alignment = dot(candidate.normal, direction);
@@ -204,13 +238,55 @@ function incidentPoints(
   normal: Vec,
   winding: Vec,
   triangle: Vec[],
-  vertices: Set<ContactPoint>
+  vertices: Set<ContactPoint>,
+  live: boolean
 ) {
   const { colliderA, colliderB, points } = face.contact;
   const solid = world.colliders.byHandle.get(face.sign === 1 ? colliderB : colliderA)!;
-  if (solid.shape.type !== 'convexPolyhedron' || dot(normal, winding) < 0.996) return points;
+  const alignment = dot(normal, winding);
   const pose = colliderPose(world, solid);
-  const incident = incidentFace(solid.shape, directionToLocal(pose, scale(winding, -1)));
+  const skin =
+    (solid.contactSkin ?? 0) + (world.colliders.byHandle.get(face.mesh)!.contactSkin ?? 0);
+  const margin = world.solver.options?.contactMargin ?? SOLVER_DEFAULTS.contactMargin;
+  if (live && solid.shape.type === 'capsule' && alignment > 0.2) {
+    const { halfHeight, radius } = solid.shape;
+    let ends = [-halfHeight, halfHeight].map((y) => pointToWorld(pose, [0, y, 0]));
+    for (let i = 0; i < 3 && ends.length === 2; i++) {
+      const a = triangle[i]!;
+      ends = clip(ends, a, cross(winding, sub(triangle[(i + 1) % 3]!, a)));
+    }
+    if (ends.length !== 2) return points;
+    const pair = ends.map((end): ContactPoint => {
+      const d = dot(winding, sub(end, triangle[0]!));
+      const p = sub(end, scale(winding, (d + radius) * 0.5));
+      return { position: [p[0]!, p[1]!, p[2]!], depth: radius + skin - d };
+    });
+    return pair.some((p) => p.depth >= -margin) ? pair : points;
+  }
+  // At a convex ridge a hull face can be the reference. Clip the
+  // triangle against it and retain speculative corners on that face.
+  if (live && isHull(solid.shape) && alignment > 0.5 && alignment < 0.996) {
+    const plane = incidentFace(solid.shape, directionToLocal(pose, scale(normal, -1)), 0.999999);
+    if (!plane) return points;
+    const ref = plane.polygon.map((p) => pointToWorld(pose, p));
+    let poly = triangle.map((p) => [...p]);
+    for (let i = 0; i < ref.length && poly.length; i++) {
+      const a = ref[i]!;
+      poly = clip(poly, a, cross(sub(ref[(i + 1) % ref.length]!, a), normal));
+    }
+    const clipped = poly.map((q): ContactPoint => {
+      const overlap = dot(normal, sub(q, ref[0]!));
+      const p = sub(q, scale(normal, overlap * 0.5));
+      return { position: [p[0]!, p[1]!, p[2]!], depth: skin + overlap };
+    });
+    return clipped.some((p) => p.depth >= -margin) ? clipped : points;
+  }
+  if (!isHull(solid.shape) || alignment < 0.996) return points;
+  const incident = incidentFace(
+    solid.shape,
+    directionToLocal(pose, scale(winding, -1)),
+    live ? 0.5 : 0.996
+  );
   if (!incident) return points;
   let polygon = incident.polygon.map((p) => pointToWorld(pose, p));
   const corners = new Set(polygon);
@@ -219,25 +295,50 @@ function incidentPoints(
     const inward = cross(winding, sub(triangle[(i + 1) % 3]!, a));
     polygon = clip(polygon, a, inward);
   }
-  const margin = world.solver.options?.contactMargin ?? SOLVER_DEFAULTS.contactMargin;
   const candidates: ContactPoint[] = [];
   for (const q of polygon) {
-    const depth = dot(winding, sub(triangle[0]!, q));
-    if (depth < -margin) continue;
+    const depth = dot(winding, sub(triangle[0]!, q)) + skin;
+    if (!live && depth < -margin) continue;
     const point: ContactPoint = { position: [q[0]!, q[1]!, q[2]!], depth };
     candidates.push(point);
     if (corners.has(q)) vertices.add(point);
   }
+  if (live && !candidates.some((p) => p.depth >= -margin)) return points;
   return candidates.length ? candidates : points;
+}
+
+// Extents in body coordinates. Bound the swept arc of every corner,
+// including triangle corners outside the current contact footprint.
+function extend(extent: number[], record: ColliderRecord, vertices: readonly Vec[], radius = 0) {
+  for (const v of vertices) {
+    const p = record.rotation ? quaternionRotate([...record.rotation], [...v]) : v;
+    for (let i = 0; i < 3; i++)
+      extent[i] = Math.max(extent[i]!, Math.abs(p[i]! + (record.offset?.[i] ?? 0)) + radius);
+  }
+}
+
+function meshExtent(world: World, handles: readonly ColliderHandle[]) {
+  const extent = [0, 0, 0];
+  for (const h of handles) {
+    const c = world.colliders.byHandle.get(h);
+    if (!c || c.shape.type !== 'triangle') return;
+    extend(
+      extent,
+      c,
+      c.shape.vertices.map((v) => Array.from(v))
+    );
+  }
+  return extent;
 }
 
 /**
  * Transport an entire Box3D footprint while the solid moves less than the
  * world recycling distance, measured from the last fresh clip. Keep the
  * original moment arms for the solver and rotate them only to measure the
- * current separation. This is local to tuned replay of a static mesh.
+ * current separation. With a moving support, measure translation in its
+ * local frame. See Box3D 0.1.0, physics_world.c, contact recycling.
  */
-function recycle(world: World, faces: Face[]) {
+function recycle(world: World, faces: Face[], supportExtent?: Vec, cluster?: Vec) {
   const distance = getContactRecycleDistance(world);
   if (!(distance > 0) || world.solver.options?.warmStart === false) return;
   const { contact, sign } = faces[0]!;
@@ -246,11 +347,15 @@ function recycle(world: World, faces: Face[]) {
   if (
     world.solver.freshContacts?.has(mesh) ||
     world.solver.freshContacts?.has(body) ||
-    getBodyType(world, mesh) !== 'static'
+    (!supportExtent && getBodyType(world, mesh) === 'dynamic')
   )
     return;
   const solid = world.colliders.byHandle.get(sign === 1 ? contact.colliderB : contact.colliderA)!;
-  if (solid.shape.type !== 'convexPolyhedron') return;
+  if (
+    !isHull(solid.shape) &&
+    (!supportExtent || (solid.shape.type !== 'sphere' && solid.shape.type !== 'capsule'))
+  )
+    return;
   // Require all points from one footprint. A missing owner (for example
   // after filtering one triangle) must force a new geometric clip.
   const cached: { entry: CachedImpulse; face: Face }[] = [];
@@ -263,7 +368,8 @@ function recycle(world: World, faces: Face[]) {
   const first = cached[0]?.entry;
   if (!first?.meshAnchor || !first.direction || first.meshAnchor.count !== cached.length) return;
   const direction = first.direction;
-  if (faces.some((f) => f.sign !== sign || dot(f.contact.normal, direction) < 0.996)) return;
+  if (faces.some((f) => f.sign !== sign || dot(cluster ?? f.contact.normal, direction) < 0.996))
+    return;
   const floor = bodyPose(world, mesh);
   const pose = bodyPose(world, body);
   const { rotationA, rotationB } = first.meshAnchor;
@@ -271,20 +377,32 @@ function recycle(world: World, faces: Face[]) {
   const reference = sign === 1 ? rotationB : rotationA;
   // A fixed normal is valid for up to ten degrees of relative rotation.
   if (
-    Math.abs(dot(floor.rotation, fixed)) < 1 - 1e-12 ||
+    (supportExtent
+      ? dot(floor.rotation, fixed) ** 2 <= 0.99240388
+      : Math.abs(dot(floor.rotation, fixed)) < 1 - 1e-12) ||
     dot(pose.rotation, reference) ** 2 <= 0.99240388
   )
     return;
-  const relative = quaternionMultiply(quaternionConjugate([...reference]), [...pose.rotation]);
-  // Bound all corner arcs by componentwise extent times 2 sin(angle/2).
-  const extent = [0, 0, 0];
-  for (const vertex of solid.shape.vertices) {
-    const local = solid.rotation
-      ? quaternionRotate([...solid.rotation], Array.from(vertex))
-      : vertex;
-    for (let k = 0; k < 3; k++)
-      extent[k] = Math.max(extent[k]!, Math.abs(local[k]! + (solid.offset?.[k] ?? 0)));
-  }
+  const inverse = (q: Vec) => quaternionConjugate([...q]);
+  const oldRelative = quaternionMultiply(inverse(fixed), [...reference]);
+  const newRelative = quaternionMultiply(inverse(floor.rotation), [...pose.rotation]);
+  const relative = supportExtent
+    ? quaternionMultiply(inverse(oldRelative), newRelative)
+    : quaternionMultiply(inverse(reference), [...pose.rotation]);
+  const extent = supportExtent ? [...supportExtent] : [0, 0, 0];
+  const shape = solid.shape;
+  if (isHull(shape)) extend(extent, solid, geometryOf(shape).corners);
+  else if (shape.type === 'sphere') extend(extent, solid, [[0, 0, 0]], shape.radius);
+  else if (shape.type === 'capsule')
+    extend(
+      extent,
+      solid,
+      [
+        [0, shape.halfHeight, 0],
+        [0, -shape.halfHeight, 0],
+      ],
+      shape.radius
+    );
   const arc =
     2 *
     length(
@@ -317,7 +435,15 @@ function recycle(world: World, faces: Face[]) {
     const arm = quaternionRotate([...reference], [...localSolid]);
     const anchor = pointToWorld(floor, localFloor);
     const position = add(pose.position, arm);
-    if (length(sub(anchor, position)) + arc >= distance) return;
+    // The two local anchors coincided at the last clip. Their difference
+    // reconstructs the previous relative origin without storing another pose.
+    const delta = supportExtent
+      ? sub(
+          pointToLocal(floor, pose.position),
+          sub(localFloor, quaternionRotate(oldRelative, [...localSolid]))
+        )
+      : sub(anchor, position);
+    if (length(delta) + arc >= distance) return;
     const displacement = sub(pointToWorld(pose, localSolid), anchor);
     const depth = base.depth - sign * dot(displacement, direction);
     const point: ContactPoint = { position: [position[0]!, position[1]!, position[2]!], depth };
@@ -327,8 +453,15 @@ function recycle(world: World, faces: Face[]) {
   return [{ normal, points }];
 }
 
-function samples(world: World, faces: Face[], order: boolean) {
-  if (order) {
+function samples(
+  world: World,
+  faces: Face[],
+  order: boolean,
+  live: boolean,
+  supportExtent?: Vec,
+  admitted = faces
+) {
+  if (order && !supportExtent) {
     const previous = recycle(world, faces);
     if (previous) return previous;
   }
@@ -349,10 +482,17 @@ function samples(world: World, faces: Face[], order: boolean) {
           source,
           winding,
           [a!, b!, c!].map((p) => pointToWorld(pose, p)),
-          vertices
+          vertices,
+          live
         )
       : face.contact.points;
-    const normal = candidates === face.contact.points ? source : winding;
+    const owner = world.colliders.byHandle.get(
+      face.sign === 1 ? face.contact.colliderB : face.contact.colliderA
+    )!;
+    const normal =
+      candidates === face.contact.points || (isHull(owner.shape) && dot(source, winding) < 0.996)
+        ? source
+        : winding;
     let cluster = clusters.find(
       (g) =>
         g.sign === face.sign && dot(g.normal, normal) > 0.996 && dot(g.winding, winding) > 0.996
@@ -382,6 +522,33 @@ function samples(world: World, faces: Face[], order: boolean) {
       });
     }
   }
+  if (supportExtent) {
+    // An admitted face can lose a corner to its coplanar neighbor during
+    // the current clip. A short transport keeps the previous owner until
+    // the next refresh, but never revives a filtered or removed triangle.
+    const activeSet = new Set(faces);
+    const extras = admitted.filter(
+      (face) => !activeSet.has(face) && world.solver.cache.has(pairKey(face.contact))
+    );
+    const claimed = new Set<Face>();
+    const retained = clusters.map((g) => {
+      const members = [...new Set(g.points.map((p) => p.face))];
+      for (const face of extras) {
+        if (face.sign !== g.sign) continue;
+        const c = world.colliders.byHandle.get(face.mesh)!;
+        if (c.shape.type !== 'triangle') continue;
+        const [a, b, d] = c.shape.vertices.map((v) => Array.from(v));
+        const n = directionToWorld(colliderPose(world, c), unit(cross(sub(b!, a!), sub(d!, a!)))!);
+        if (dot(n, g.winding) > 0.9962 && dot(n, g.normal) > 0.996) {
+          if (claimed.has(face)) return;
+          claimed.add(face);
+          members.push(face);
+        }
+      }
+      return recycle(world, members, supportExtent, scale(g.normal, g.sign))?.[0];
+    });
+    if (retained.every((p) => p !== undefined)) return retained;
+  }
   return clusters.map((g) => {
     const n = scale(g.normal, g.sign);
     const normal: ContactManifold['normal'] = [n[0]!, n[1]!, n[2]!];
@@ -395,9 +562,11 @@ function samples(world: World, faces: Face[], order: boolean) {
 function retain(
   group: Face[],
   clusters: ReturnType<typeof samples>,
-  overrides: Map<ContactManifold, ContactMaterial>
+  overrides: Map<ContactManifold, ContactMaterial>,
+  interleave: boolean,
+  movingSupports: boolean
 ) {
-  for (const { contact } of group) overrides.get(contact)![retainedMeshPatch] = false;
+  for (const { contact } of group) overrides.get(contact)![retainedContactPatch] = false;
   for (const { normal, points } of clusters) {
     const original = points[0]!.face.contact;
     const sources = new Map<Face, ContactManifold>();
@@ -412,7 +581,8 @@ function retain(
             .sort((a, b) => b.depth - a.depth),
         });
     }
-    overrides.get(original)![retainedMeshPatch] = {
+    overrides.get(original)![retainedContactPatch] = {
+      ...(movingSupports && { moving: true as const }),
       ...(points[0]!.recycled && { recycled: points.map((p) => p.recycled!) }),
       vertexFrames: points.map(({ vertex, face }) =>
         vertex ? (face.sign === 1 ? 'localB' : 'localA') : undefined
@@ -420,6 +590,7 @@ function retain(
       contact: { ...original, normal, points: points.map((p) => p.point) },
       sources: points.map((p) => sources.get(p.face)!),
       restOffset: meshRestOffset,
+      interleave,
     };
   }
 }
@@ -444,11 +615,26 @@ function sameMaterial(a: Face, b: Face) {
 }
 
 /** Apply the per-point means after filtering and validating any host mixers.
- * Only native triangle contacts participate. Manifolds stay separate for
+ * Only registered triangles participate. Manifolds stay separate for
  * warm starts, per-collider events and inspection. */
 export function boxPatchMixer(
   bindings: ReadonlyMap<ColliderHandle, BoxShapeFilter>,
   surfaces: ReadonlyMap<ColliderHandle, BoxSurface>
+) {
+  return patchMixer((mesh) => {
+    const binding = bindings.get(mesh);
+    const child = surfaces.get(mesh)?.compoundChild;
+    if (!binding?.shapeId || (binding.compound && !child)) return;
+    return binding.shapeId + ':' + (child?.ordinal ?? 0);
+  }, false);
+}
+
+function patchMixer(
+  owner: (handle: ColliderHandle) => string | undefined,
+  live: boolean,
+  identifyEdges = false,
+  oneSided = false,
+  movingGroups?: ReadonlyMap<string, readonly ColliderHandle[]>
 ) {
   return (
     world: World,
@@ -456,46 +642,87 @@ export function boxPatchMixer(
     overrides: Map<ContactManifold, ContactMaterial>,
     solve = true
   ) => {
+    if (live && (world.dims !== 3 || !solve))
+      throw new RangeError('expected a live 3D sequential contact response');
     const patches = new Map<string, Face[]>();
     for (const contact of contacts) {
       const { colliderA: a, colliderB: b } = contact;
       const left = world.colliders.byHandle.get(a)!,
         right = world.colliders.byHandle.get(b)!;
+      if (live && solve && isHull(left.shape) && isHull(right.shape)) {
+        const material = overrides.get(contact) ?? {};
+        const m = hullContact(world, contact, left, right, left.shape, right.shape);
+        material[retainedContactPatch] = {
+          contact: m,
+          sources: m.points.map(() => m),
+          vertexFrames: [],
+          restOffset: 0,
+          interleave: true,
+        };
+        overrides.set(contact, material);
+        continue;
+      }
       const sign = left.shape.type === 'triangle' ? 1 : -1;
       if ((left.shape.type === 'triangle') === (right.shape.type === 'triangle')) continue;
       const mesh = sign === 1 ? a : b;
       const solid = sign === 1 ? right : left;
-      const binding = bindings.get(mesh);
-      const child = surfaces.get(mesh)?.compoundChild;
-      if (!binding?.shapeId || (binding.compound && !child)) continue;
-      const key = binding.shapeId + ':' + (child?.ordinal ?? 0) + ':' + (sign === 1 ? b : a);
+      const groupId = owner(mesh);
+      if (groupId === undefined) continue;
+      const key = groupId + ':' + (sign === 1 ? b : a);
       const material = overrides.get(contact) ?? {};
       // Only the opposing solid contributes rolling resistance. Mesh contacts
       // use a hull's full inscribed radius, four times the convex pair scale.
       const hull = solid.shape.type === 'convexPolyhedron' || solid.shape.type === 'box';
-      material.rollingResistance = Math.min(
-        Number.MAX_VALUE,
-        (solid.rollingResistance ?? 0) * (hull ? 4 : 1)
-      );
+      if (!live || material.rollingResistance === undefined)
+        material.rollingResistance = Math.min(
+          Number.MAX_VALUE,
+          (solid.rollingResistance ?? 0) * (hull ? 4 : 1)
+        );
       if (material.rollingResistance) material[deferRollingResistance] = true;
       overrides.set(contact, material);
       const group = patches.get(key) ?? [];
+      const localBelt = live ? conveyor(world, contact) : undefined;
+      const belt = material.relativeSurfaceVelocity ?? stationary;
       group.push({
         contact,
         sign,
         mesh,
         friction: contactCoefficient(world, contact, 'friction', material),
         restitution: contactCoefficient(world, contact, 'restitution', material),
-        belt: material.relativeSurfaceVelocity ?? stationary,
+        belt: localBelt ? add(localBelt, belt) : belt,
+        ...(localBelt && { localBelt }),
       });
       patches.set(key, group);
     }
+    const bounds = new Map<string, Vec | undefined>();
     for (const group of patches.values()) {
       const uniform = group.length < 2 || group.every((face) => sameMaterial(face, group[0]!));
       if (uniform && !solve) continue;
-      const clusters = samples(world, group, solve);
-      if (solve) retain(group, clusters, overrides);
-      if (uniform) continue;
+      const { active, admitted } = live
+        ? activeFaces(world, group, identifyEdges, oneSided)
+        : { active: group, admitted: group };
+      let extent: Vec | undefined;
+      if (
+        active.length &&
+        movingGroups &&
+        getContactRecycleDistance(world) > 0 &&
+        world.solver.options?.warmStart !== false
+      ) {
+        const first = active[0]!;
+        const key = owner(first.mesh)!;
+        const handles = movingGroups.get(key);
+        if (handles && !bounds.has(key)) {
+          const support = first.sign === 1 ? first.contact.bodyA : first.contact.bodyB;
+          bounds.set(
+            key,
+            getBodyType(world, support) === 'static' ? [0, 0, 0] : meshExtent(world, handles)
+          );
+        }
+        extent = bounds.get(key);
+      }
+      const clusters = active.length ? samples(world, active, solve, live, extent, admitted) : [];
+      if (solve) retain(group, clusters, overrides, live, !!movingGroups);
+      if (uniform || !clusters.length) continue;
       const points = clusters.flatMap((group) => group.points);
       let friction = 0,
         restitution = 0;
@@ -506,12 +733,142 @@ export function boxPatchMixer(
         restitution = mean(restitution, face.restitution, count);
         for (let i = 0; i < 3; i++) belt[i] = mean(belt[i]!, face.sign * face.belt[i]!, count);
       }
-      for (const { contact, sign } of group) {
+      for (const { contact, sign, localBelt } of group) {
         const material = overrides.get(contact)!;
         material.friction = friction;
         material.restitution = restitution;
-        overrides.set(contact, { ...material, relativeSurfaceVelocity: scale(belt, sign) });
+        // The solver will still add this owner's local conveyor speed.
+        const average = scale(belt, sign);
+        overrides.set(contact, {
+          ...material,
+          relativeSurfaceVelocity: localBelt ? sub(average, localBelt) : average,
+        });
       }
     }
+  };
+}
+
+/** Reconstruct the incident face for nearly aligned hulls. Small angular
+ * changes can otherwise reduce an entire resting face to one corner. */
+function hullContact(
+  world: World,
+  contact: ContactManifold,
+  a: ColliderRecord,
+  b: ColliderRecord,
+  first: Hull,
+  second: Hull
+): ContactManifold {
+  const n = contact.normal;
+  const pa = colliderPose(world, a),
+    pb = colliderPose(world, b);
+  const fa = incidentFace(first, directionToLocal(pa, n)),
+    fb = incidentFace(second, directionToLocal(pb, scale(n, -1)));
+  if (!fa || !fb) return contact;
+  const na = directionToWorld(pa, fa.normal),
+    nb = directionToWorld(pb, fb.normal);
+  if (dot(na, nb) > -0.996) return contact;
+  // Prefer the fixed support as reference, otherwise keep the lower
+  // handle's incident face order for a consistent dynamic stack.
+  const fixed = getBodyType(world, contact.bodyA) !== 'dynamic';
+  const reference = (fixed ? fa : fb).polygon.map((p) => pointToWorld(fixed ? pa : pb, p));
+  const normal = fixed ? na : nb;
+  let poly = (fixed ? fb : fa).polygon.map((p) => pointToWorld(fixed ? pb : pa, p));
+  for (let i = 0; i < reference.length && poly.length; i++) {
+    const p = reference[i]!;
+    poly = clip(poly, p, cross(normal, sub(reference[(i + 1) % reference.length]!, p)));
+  }
+  const skin = (a.contactSkin ?? 0) + (b.contactSkin ?? 0);
+  const margin = world.solver.options?.contactMargin ?? SOLVER_DEFAULTS.contactMargin;
+  const [u, v] = tangents(normal);
+  const points: (Sample & { point: ContactPoint })[] = [];
+  for (const q of poly) {
+    const d = sub(q, reference[0]!);
+    const gap = dot(normal, d);
+    if (gap > margin + skin) continue;
+    const p = sub(q, scale(normal, gap * 0.5));
+    if (points.some((x) => length(sub(x.point.position, p)) < 1e-8)) continue;
+    const depth = skin - gap;
+    points.push({
+      x: dot(u, d),
+      y: dot(v, d),
+      depth,
+      point: { position: [p[0]!, p[1]!, p[2]!], depth },
+    });
+  }
+  if (!points.length) return contact;
+  const out = fixed ? normal : scale(normal, -1);
+  return {
+    ...contact,
+    normal: [out[0]!, out[1]!, out[2]!],
+    points: (points.length > 4 ? footprint(points) : points).map((p) => p.point),
+  };
+}
+
+/** Live Box3D rigid contact controls. A mesh is one group of triangle handles. */
+export interface Box3DContactOptions {
+  /** Each nonempty mesh belongs to one body. A triangle can only occur once. */
+  readonly meshes?: readonly (readonly ColliderHandle[])[];
+  /** Use Box3D's moving-support compliance and allow rotating and multi-patch
+   * anchor reuse within the world contact recycling distance. Default false. */
+  readonly movingSupports?: boolean;
+  /** Cull contacts on the back of registered triangles in the solve only. Default false. */
+  readonly oneSided?: boolean;
+  /** Resolve shared sphere features and near-flat lateral edge contacts. Default true. */
+  readonly identifyEdges?: boolean;
+  /** Normal spring frequency in Hz. Default 30. */
+  readonly hertz?: number;
+  /** Normal damping ratio. Default 10. */
+  readonly dampingRatio?: number;
+  /** Maximum overlap recovery speed in m/s. Default 3. */
+  readonly maxSpeed?: number;
+}
+
+/** Create step hooks for Box3D-style hull and terrain contact patches.
+ * Rebuild after adding or removing mesh members. Vertex edits preserve membership. */
+export function box3DContactHooks(world: World, options: Box3DContactOptions = {}): StepHooks {
+  if (world.dims !== 3 || world.solver.options?.frictionModel === 'cone')
+    throw new RangeError('expected a 3D sequential contact solver');
+  const contactResponse = {
+    frictionAfterMotion: true,
+    hertz: options.hertz ?? 30,
+    dampingRatio: options.dampingRatio ?? 10,
+    maxSpeed: options.maxSpeed ?? 3,
+    restitutionIterations: 1,
+    propagate: false,
+  };
+  validateResponse(contactResponse);
+  const meshes = options.meshes ?? [];
+  if (!Array.isArray(meshes)) throw new TypeError('expected mesh groups');
+  const groups = new Map<ColliderHandle, string>();
+  const movingGroups = options.movingSupports
+    ? new Map<string, readonly ColliderHandle[]>()
+    : undefined;
+  for (const [i, handles] of meshes.entries()) {
+    if (!Array.isArray(handles) || !handles.length)
+      throw new RangeError('expected a nonempty mesh');
+    const body = world.colliders.byHandle.get(handles[0]!)?.body;
+    movingGroups?.set(String(i), [...handles]);
+    for (const h of handles) {
+      const c = world.colliders.byHandle.get(h);
+      if (!c || c.shape.type !== 'triangle' || c.body !== body || groups.has(h))
+        throw new RangeError('expected distinct live mesh triangles on one body');
+      groups.set(h, String(i));
+    }
+  }
+  if (options.identifyEdges !== undefined && typeof options.identifyEdges !== 'boolean')
+    throw new TypeError('expected a boolean edge setting');
+  if (options.movingSupports !== undefined && typeof options.movingSupports !== 'boolean')
+    throw new TypeError('expected a boolean moving support setting');
+  if (options.oneSided !== undefined && typeof options.oneSided !== 'boolean')
+    throw new TypeError('expected a boolean one-sided setting');
+  return {
+    contactResponse,
+    [mixContactPatches]: patchMixer(
+      (h) => groups.get(h),
+      true,
+      options.identifyEdges ?? true,
+      options.oneSided ?? false,
+      movingGroups
+    ),
   };
 }

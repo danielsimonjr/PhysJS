@@ -68,6 +68,8 @@ export interface AdaptiveStepOptions {
   /** Cohesive peak opening in m and dimensionless damage. */
   readonly separationTolerance?: number;
   readonly damageTolerance?: number;
+  /** Absolute floor in J for shell contact stored energy and losses. */
+  readonly contactEnergyTolerance?: number;
   /** Force equilibrium within each implicit stage. */
   readonly newton?: Omit<SparseSolidSolverOptions, 'steps'> &
     Omit<SparseSpatialSolverOptions, 'steps'>;
@@ -232,12 +234,20 @@ export function stepAdaptive(
     'velocityTolerance',
     'strainTolerance',
     ...(isSpatial(s)
-      ? ['rotationTolerance', 'angularVelocityTolerance', 'separationTolerance', 'damageTolerance']
+      ? [
+          'rotationTolerance',
+          'angularVelocityTolerance',
+          'separationTolerance',
+          'damageTolerance',
+          'contactEnergyTolerance',
+        ]
       : []),
     'newton',
   ]);
+  if (options.contactEnergyTolerance !== undefined)
+    scalar('contactEnergyTolerance', options.contactEnergyTolerance);
   const shellPlastic = isSpatial(s) && 'plasticHistory' in s && s.plasticHistory.length > 0;
-  const selfContact = isSpatial(s) && 'selfContact' in s && !!s.selfContact;
+  const selfContact = isSpatial(s) && 'interfaces' in s && !!(s.selfContact || s.sphereContact);
   const cohesive = isSpatial(s) && 'interfaces' in s && s.interfaces.length > 0;
   const {
     method = plasticModel(s) || shellPlastic || cohesive || selfContact

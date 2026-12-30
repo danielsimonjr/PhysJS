@@ -6,6 +6,7 @@
  * velocity phase instead.
  */
 
+import { planarJoint, type PlanarResponse } from '../dynamics/box-planar';
 import { WeldPass, weldPass, type WeldResponse } from './weld-pass';
 import { takesImpulse } from '../dynamics/partition';
 import { activeClutch, shaftJoints, shaftDevices } from './shafts';
@@ -779,7 +780,8 @@ function jointRows(
       if (joint.reaction) reaction(world, handle, joint, [0, 0, 0], [0, 0, 0]);
       continue;
     }
-    const tuning: WeldResponse | undefined = response?.get(handle);
+    const tuning: (WeldResponse & PlanarResponse) | undefined = response?.get(handle);
+    const ordered = tuning?.[planarJoint];
     const weld = tuning?.[weldPass];
     const spring =
       tuning &&
@@ -787,7 +789,7 @@ function jointRows(
     const beta = spring?.bias ?? correction;
     const linear = LINEAR_ROWS[modes.linear](joint, a, b, dt, beta);
     const angular = ANGULAR_ROWS[modes.angular](joint, a, b, dt, beta);
-    if (spring && !weld) {
+    if (spring && !weld && !ordered) {
       // Only the bilateral locking rows take this compliance. Discard the
       // hard-anchor inverse block because the diagonal has changed.
       for (const group of [linear, angular])
@@ -809,7 +811,20 @@ function jointRows(
           relaxed.push({ row: tuned, mass: row.mass });
         }
     }
-    if (weld && spring) (welds ??= new WeldPass()).add([...angular, ...linear], weld, spring.gain);
+    if (ordered && spring) {
+      const block = [...angular, ...linear];
+      ordered.addJoint(handle, joint, block, spring.gain, (nextA, nextB) => {
+        // Read the final wrench in the moved frame. In particular, a tether
+        // force acts along the new separation of its two local anchors.
+        const nextLinear = LINEAR_ROWS[modes.linear](joint, nextA, nextB, dt, 0);
+        const nextAngular = ANGULAR_ROWS[modes.angular](joint, nextA, nextB, dt, 0);
+        linear.splice(0, linear.length, ...nextLinear);
+        angular.splice(0, angular.length, ...nextAngular);
+        return [...nextAngular, ...nextLinear];
+      });
+      rows.push(...block);
+    } else if (weld && spring)
+      (welds ??= new WeldPass()).add([...angular, ...linear], weld, spring.gain);
     else rows.push(...linear, ...angular);
     finish.push(() => {
       const parts: Partial<

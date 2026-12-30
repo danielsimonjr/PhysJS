@@ -57,6 +57,7 @@ import {
   totalResistance,
   type RollingBlock,
 } from './rolling';
+import { isPlanar, PlanarGraph } from './box-planar';
 import { NormalResponse, type ContactResponse } from './contact-response';
 
 /** One combine function per `CombineRule`. */
@@ -102,6 +103,8 @@ export interface Row {
   readonly mass: number;
   /** Another (already scaled) Jacobian pair sharing this row's impulse. */
   readonly coupled?: Row;
+  /** A plain ordinal survives island partitioning and worker cloning. */
+  planar?: { order: number; gain?: number; normal?: true };
   /** First row of three consecutive Cartesian anchor constraints only. */
   block?: AnchorBlock;
   readonly target: number;
@@ -127,7 +130,9 @@ interface PointRows {
   cone?: ConeMetric;
   frictionAfterMotion?: boolean;
   rollingAfterMotion?: boolean;
-  meshPatch?: true;
+  centralPatch?: true;
+  arms?: Arms;
+  recycled?: true;
   readonly resistance: RollingBlock<Row>[];
   /** One block shared across the manifold, solved after the last point. */
   rolling?: RollingBlock<Row>;
@@ -350,12 +355,33 @@ function solveAnchor(x: Row, y: Row, z: Row, block: AnchorBlock): void {
     ry = y.target - rowSpeed(y),
     rz = z.target - rowSpeed(z);
   const update = (row: Row, delta: number) => {
+    if (row.planar?.gain !== undefined) delta = biasedDelta(delta, row.impulse, row.planar.gain);
     row.impulse += delta;
     applyImpulse(row, delta);
   };
   update(x, xx * rx + xy * ry + xz * rz);
   update(y, xy * rx + yy * ry + yz * rz);
   update(z, xz * rx + yz * ry + zz * rz);
+}
+
+interface Arms {
+  a: Vec;
+  b: Vec;
+}
+
+// The world offsets of a moving mesh and a sliding solid evolve separately.
+// The force pair is equal and opposite, with one moment arm per body.
+function patchRow(
+  a: SolverBody,
+  b: SolverBody,
+  direction: number[],
+  point: Vec,
+  target: (speed: number) => number,
+  arms?: Arms
+) {
+  return arms
+    ? makeRow(a, b, direction, cross(arms.a, direction), cross(arms.b, direction), target)
+    : pointRow(a, b, direction, point, target);
 }
 
 /** A row along `direction` through the world point `point` (contacts, linear joint rows). */
@@ -385,14 +411,14 @@ export const pairKey = (m: { colliderA: number; colliderB: number }): string =>
 /** Internal marker for a rolling limit evaluated on the relaxed normal load. */
 export const deferRollingResistance = Symbol('defer rolling resistance');
 
-/** Internal marker for an ordered mesh footprint. False retires a triangle
+/** Internal marker for an ordered contact footprint. False retires a triangle
  * already represented by the owner of that footprint. */
-export const retainedMeshPatch = Symbol('retained mesh patch');
+export const retainedContactPatch = Symbol('retained contact patch');
 
 /** The material value of a contact, combined from its colliders by the field's rule. */
 export type ContactMaterial = Partial<Record<MaterialFieldName, number>> & {
   [deferRollingResistance]?: true;
-  [retainedMeshPatch]?:
+  [retainedContactPatch]?:
     | false
     | {
         readonly contact: ContactManifold;
@@ -400,6 +426,8 @@ export type ContactMaterial = Partial<Record<MaterialFieldName, number>> & {
         readonly recycled?: readonly CachedImpulse[];
         readonly vertexFrames: readonly ('localA' | 'localB' | undefined)[];
         readonly restOffset: number;
+        readonly interleave: boolean;
+        readonly moving?: true;
       };
   /** Additional world surface velocity of A relative to B, in m/s. Only the
    * tangent component contributes, alongside collider-local conveyor speeds. */
@@ -408,6 +436,8 @@ export type ContactMaterial = Partial<Record<MaterialFieldName, number>> & {
 
 /** Contact data after the constraint solve. */
 export interface SolvedContact {
+  /** Used the previous mesh footprint without refreshing its local anchors. */
+  readonly recycled?: true;
   /** Offset and local solve duration in seconds for a substepped island. */
   readonly substep?: { readonly offset: number; readonly dt: number };
   /** Matched a persistent contact in the previous impulse cache. */
@@ -443,11 +473,17 @@ export interface JointResponse {
   readonly hertz: number;
   readonly dampingRatio: number;
 }
+export const normalizedRotation = Symbol('normalized Euler rotation');
 export const cachedConstraintInertia = Symbol('cached world inverse inertia');
-/** Internal contact pass for imported shapes split across multiple colliders. */
+/** Internal contact pass for grouped mesh faces and convex manifolds. */
 export const mixContactPatches = Symbol('mix contact patches');
 /** Callbacks for the phases of a simulation step. */
 export interface StepHooks {
+  /** Advance native Box orientations with a normalized Euler increment. */
+  readonly [normalizedRotation]?: {
+    readonly maxSpeed: number;
+    readonly fastRotation: ReadonlySet<BodyHandle>;
+  };
   /** Runs on accepted solid contacts after validating per-pair overrides. */
   readonly [mixContactPatches]?: (
     world: World,
@@ -491,7 +527,7 @@ export function material(
 }
 
 /** The row speed is B minus A, so the prescribed surface motion enters as A minus B. */
-function conveyor(world: World, contact: ContactManifold) {
+export function conveyor(world: World, contact: ContactManifold) {
   const a = world.colliders.byHandle.get(contact.colliderA)!;
   const b = world.colliders.byHandle.get(contact.colliderB)!;
   if (!a.surfaceVelocity && !b.surfaceVelocity) return undefined;
@@ -574,6 +610,7 @@ export function prepareConstraints(
   const { iterations, baumgarte, slop, restitutionThreshold, warmStartRadius } =
     world.solver.options ?? SOLVER_DEFAULTS;
   const warmStart = world.solver.options?.warmStart ?? true;
+  const planar = isPlanar(response) ? new PlanarGraph(world, dt, jointResponse) : undefined;
   const relaxation = response && new NormalResponse(dt, response, world.dims);
   const bodies = new Map<number, SolverBody>();
   const bodyOf = (handle: BodyHandle) => {
@@ -589,7 +626,8 @@ export function prepareConstraints(
   };
   const cache = new Map<string, CachedImpulse[]>();
   const points: PointRows[] = [];
-  const patches: { start: number; rows: PointRows[]; grouped: PointRows[] }[] = [];
+  const patches: { interleave: boolean; start: number; rows: PointRows[]; grouped: PointRows[] }[] =
+    [];
   const previous = (source: ContactManifold) => [
     ...(world.solver.cache.get(pairKey(source)) ?? []),
   ];
@@ -599,7 +637,7 @@ export function prepareConstraints(
   const deferred: Row[] = [];
   for (const manifold of manifolds) {
     const mix = overrides.get(manifold);
-    const patch = retain ? mix?.[retainedMeshPatch] : undefined;
+    const patch = retain ? mix?.[retainedContactPatch] : undefined;
     if (patch === false) continue;
     const m = patch?.contact ?? manifold;
     let a = bodyOf(m.bodyA);
@@ -632,6 +670,25 @@ export function prepareConstraints(
           1 / m.points.length
         )
       : undefined;
+    const arms = patch?.moving
+      ? patch.recycled?.map((entry) => ({
+          a: quaternionRotate([...entry.meshAnchor!.rotationA], [...entry.localA!]),
+          b: quaternionRotate([...entry.meshAnchor!.rotationB], [...entry.localB!]),
+        }))
+      : undefined;
+    const meanArm = (side: 'a' | 'b') =>
+      scale(
+        arms!.reduce((sum, p) => add(sum, p[side]), ZERO3()),
+        1 / arms!.length
+      );
+    const centralArms = arms ? { a: meanArm('a'), b: meanArm('b') } : undefined;
+    // Box3D reserves its stiffer contacts for static supports. A prescribed
+    // kinematic velocity has zero inverse mass but is not a static surface.
+    const fixed =
+      patch?.moving || planar
+        ? BODY_TYPES[world.bodies.typeIndex[a.slot]!]!.name === 'static' ||
+          BODY_TYPES[world.bodies.typeIndex[b.slot]!]!.name === 'static'
+        : undefined;
     const entries: CachedImpulse[] = [];
     // A direct rollingFriction override specifies the final length in metres.
     const coefficient =
@@ -644,7 +701,8 @@ export function prepareConstraints(
       warmStart && (rolling || spinning || coefficient || patch) ? [] : undefined;
     const rows = m.points.map((point, index): PointRows => {
       const source = patch?.sources[index] ?? m;
-      const depth = patch ? point.depth + patch.restOffset : point.depth;
+      const penetration = patch ? point.depth + patch.restOffset : point.depth;
+      const depth = patch?.moving && Math.abs(penetration) < 1e-12 ? 0 : penetration;
       const stiffness = world.solver.options?.contactStiffness;
       const damping = world.solver.options?.contactDamping ?? 0;
       const compliance =
@@ -665,9 +723,16 @@ export function prepareConstraints(
         }
         return Math.max(bounce, recovery);
       };
-      const unilateral = pointRow(a, b, normal, point.position, normalTarget);
+      const unilateral = patchRow(a, b, normal, point.position, normalTarget, arms?.[index]);
       const compliant = relaxation
-        ? relaxation.prepare(unilateral, depth, restitution, approachSpeed, restitutionThreshold)
+        ? relaxation.prepare(
+            unilateral,
+            depth,
+            restitution,
+            approachSpeed,
+            restitutionThreshold,
+            fixed
+          )
         : compliance > 0 && unilateral.mass > 0
           ? { ...unilateral, mass: 1 / (1 / unilateral.mass + compliance), softness: compliance }
           : unilateral;
@@ -678,15 +743,16 @@ export function prepareConstraints(
           position: point.position,
           localA: recycled?.localA ?? anchor(a, point.position),
           localB: recycled?.localB ?? anchor(b, point.position),
-          ...(patch && {
-            meshAnchor: recycled?.meshAnchor ?? {
-              index,
-              count: m.points.length,
-              depth: point.depth,
-              rotationA: a.rotation,
-              rotationB: b.rotation,
-            },
-          }),
+          ...(patch &&
+            patch.restOffset !== 0 && {
+              meshAnchor: recycled?.meshAnchor ?? {
+                index,
+                count: m.points.length,
+                depth: point.depth,
+                rotationA: a.rotation,
+                rotationB: b.rotation,
+              },
+            }),
           direction: normal,
           normal: 0,
           tangent: [0, 0],
@@ -717,18 +783,34 @@ export function prepareConstraints(
       const p: PointRows = {
         approachSpeed,
         persisted: warm !== undefined,
+        ...(patch?.recycled && { recycled: true as const }),
+        ...(arms && { arms: arms[index]! }),
         contact: source,
         resistance,
         position: point.position,
         normal: compliant,
         tangents: [
-          pointRow(a, b, t1, center ?? point.position, () => (belt ? dot(belt, t1) : 0)),
-          pointRow(a, b, t2, center ?? point.position, () => (belt ? dot(belt, t2) : 0)),
+          patchRow(
+            a,
+            b,
+            t1,
+            center ?? point.position,
+            () => (belt ? dot(belt, t1) : 0),
+            centralArms
+          ),
+          patchRow(
+            a,
+            b,
+            t2,
+            center ?? point.position,
+            () => (belt ? dot(belt, t2) : 0),
+            centralArms
+          ),
         ],
         friction,
       };
       if (patch) {
-        p.meshPatch = true;
+        p.centralPatch = true;
         p.rollingAfterMotion = true;
       }
       if (rebound !== undefined) p.rebound = rebound;
@@ -756,7 +838,7 @@ export function prepareConstraints(
         // A newly locked degree of freedom can remove the entire response.
         for (const row of [p.normal, ...p.tangents]) {
           if (row.mass === 0) row.impulse = 0;
-          else if (patch || coupledSlots?.has(a.slot) || coupledSlots?.has(b.slot))
+          else if (patch || planar || coupledSlots?.has(a.slot) || coupledSlots?.has(b.slot))
             deferred.push(row);
           else applyImpulse(row, row.impulse);
         }
@@ -829,19 +911,20 @@ export function prepareConstraints(
             indices.map((i) => entries[i]!)
           );
       }
-      patches.push({ start: points.length, rows, grouped });
+      patches.push({ interleave: patch.interleave, start: points.length, rows, grouped });
     } else if (warmStart) cache.set(pairKey(m), entries);
     points.push(...rows);
   }
   for (const row of deferred) applyImpulse(row, row.impulse);
-  const joints = jointRows(world, bodyOf, dt, jointResponse, deferCorrection);
+  const joints = jointRows(world, bodyOf, dt, planar?.responses ?? jointResponse, deferCorrection);
+  planar?.prepare(points);
   // A persistent joint row may carry an impulse from the previous step.
   for (const row of joints.rows) {
     if (warmStart && row.mass > 0) applyImpulse(row, row.impulse);
     else row.impulse = 0;
   }
-  const batch: SolverBatch = { iterations, joints: joints.rows, points };
-  const needsRelaxation = !!joints.relax || (!!relaxation && !!points.length);
+  const batch: SolverBatch = { iterations: planar ? 1 : iterations, joints: joints.rows, points };
+  const needsRelaxation = !!planar || !!joints.relax || (!!relaxation && !!points.length);
   return { batch, bodies, bodyOf, finish, writeVelocities, needsRelaxation };
 
   function writeVelocities() {
@@ -862,15 +945,69 @@ export function prepareConstraints(
         w.splice(0, 3, ...f.angularVelocity.subarray(3 * slot, 3 * slot + 3));
       }
       joints.relax?.();
+      // Live Box3D solves the complete manifold before touching the next
+      // normal row. Replay keeps its established split-pass ordering.
+      let next = 0;
       relaxation?.relax(
-        response?.frictionAfterMotion
+        !planar && response?.frictionAfterMotion
           ? () => {
               for (const p of points) {
-                if (p.meshPatch) continue;
+                if (p.centralPatch) continue;
                 if (p.frictionAfterMotion) solveTangents(p);
                 if (p.rollingAfterMotion) sweepResistance(p, rowSpeed, applyResistance);
               }
-              for (const patch of patches) solveMeshFriction(patch.rows);
+              for (const patch of patches) if (!patch.interleave) solvePatchFriction(patch.rows);
+            }
+          : undefined,
+        planar || patches[0]?.interleave
+          ? {
+              speed(index) {
+                const point = points[index]!;
+                if (!planar && !point.centralPatch) return;
+                // A finite turn changes the contact gap even when the first-order
+                // projection of a corner's angular velocity is zero.
+                const { a, b, linear } = point.normal;
+                function displacement(body: SolverBody) {
+                  if (body.source && body.source.v !== body.v) return ZERO3();
+                  const slot = body.slot;
+                  const q = Array.from(f.rotation.subarray(4 * slot, 4 * slot + 4));
+                  const start = point.arms
+                    ? add(body.position, body === a ? point.arms.a : point.arms.b)
+                    : point.position;
+                  const arm = quaternionRotate(q, anchor(body, start));
+                  return sub(
+                    add(Array.from(f.position.subarray(3 * slot, 3 * slot + 3)), arm),
+                    start
+                  );
+                }
+                return dot(linear, sub(displacement(b), displacement(a))) / dt;
+              },
+              afterNormal(index) {
+                const patch = patches[next];
+                if (patch && index + 1 === patch.start + patch.rows.length) {
+                  solvePatchFriction(patch.rows);
+                  next++;
+                }
+              },
+            }
+          : undefined,
+        planar
+          ? {
+              contactOrder: planar.contactOrder,
+              run(normal) {
+                planar.relax(
+                  normal,
+                  (start, end) => {
+                    for (let i = start; i < end; i++) {
+                      const p = points[i]!;
+                      if (p.rolling || p.resistance.length)
+                        sweepResistance(p, rowSpeed, applyResistance);
+                    }
+                    for (let i = start; i < end; i++) solveTangents(points[i]!);
+                  },
+                  solvePlanarRows
+                );
+              },
             }
           : undefined
       );
@@ -879,7 +1016,7 @@ export function prepareConstraints(
         // Remove the excess before publishing velocities, reports or warm impulses.
         // A larger rebound load must not increase the compression-phase friction.
         for (const p of points) {
-          if (p.meshPatch) continue;
+          if (p.centralPatch) continue;
           limitTangents(p);
           if (p.rolling || p.resistance.length) sweepResistance(p, undefined, applyResistance);
         }
@@ -903,6 +1040,7 @@ export function prepareConstraints(
       });
     }
     world.solver.cache = cache;
+    if (!planar && world.solver.box2D) delete world.solver.box2D;
     writeVelocities();
     joints.finish();
     if (results)
@@ -913,6 +1051,7 @@ export function prepareConstraints(
         );
         results.push({
           persisted: p.persisted,
+          ...(p.recycled && { recycled: true }),
           contact: p.contact,
           position: p.position,
           normalImpulse: p.normal.impulse,
@@ -1004,10 +1143,10 @@ const project = (row: Row, lo: number, hi: number, target = row.target) => {
   row.impulse = next;
 };
 
-/** One central Coulomb disk per Box3D mesh manifold. All tangents act
+/** One central Coulomb disk per retained Box3D manifold. All tangents act
  * through the same centroid. Equal shares at the source points reproduce
  * the same force and torque in reports and warm starts. */
-function solveMeshFriction(points: PointRows[]) {
+function solvePatchFriction(points: PointRows[]) {
   const first = points[0]!;
   const [x, y] = first.tangents;
   // Every twist row has the same axis and angular response. Clip warm
@@ -1085,6 +1224,34 @@ function applyResistance(row: Row, delta: number) {
   applyImpulse(row, delta);
 }
 
+// Joint compliance applies to a whole anchor inverse block. Keep the hard
+// matrix intact for the bias-free pass instead of softening each diagonal.
+function biasedDelta(delta: number, impulse: number, gain: number) {
+  return gain === 0 ? 0 : delta - (delta + impulse) / (1 + gain);
+}
+
+function solvePlanarRows(rows: Row[]) {
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i]!;
+    if (row.block) {
+      solveAnchor(row, rows[i + 1]!, rows[i + 2]!, row.block);
+      i += 2;
+    } else if (row.planar?.gain !== undefined) {
+      const delta = biasedDelta(
+        row.mass * (row.target - rowSpeed(row)),
+        row.impulse,
+        row.planar.gain
+      );
+      const value = Math.max(
+        row.lower ?? -Infinity,
+        Math.min(row.upper ?? Infinity, row.impulse + delta)
+      );
+      applyImpulse(row, value - row.impulse);
+      row.impulse = value;
+    } else project(row, row.planar?.normal ? 0 : (row.lower ?? -Infinity), row.upper ?? Infinity);
+  }
+}
+
 /** One ordinary sweep can also alternate with reduced-coordinate contacts.
  * The same row objects retain their impulses until final readback. */
 export function rigidSweeps({ joints, points }: SolverBatch) {
@@ -1097,13 +1264,24 @@ export function rigidSweeps({ joints, points }: SolverBatch) {
       } else project(row, row.lower ?? -Infinity, row.upper ?? Infinity);
     }
   }
+  const planar =
+    joints[0]?.planar || points[0]?.normal.planar
+      ? [...joints, ...points.map((p) => p.normal)].sort(
+          (a, b) => a.planar!.order - b.planar!.order
+        )
+      : undefined;
   let initial = true;
   function sweep() {
+    if (planar) {
+      if (initial) solvePlanarRows(planar);
+      initial = false;
+      return;
+    }
     solveJoints();
     for (const p of points) {
       // Box3D executes one soft compression pass per substep, then a hard
       // relaxation after integration. Further passes redistribute the load.
-      if (p.meshPatch && !initial) continue;
+      if (p.centralPatch && !initial) continue;
       if (p.cone) solveCone(p, p.cone);
       else {
         project(p.normal, 0, Infinity);

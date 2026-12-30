@@ -28,7 +28,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "changeset": "changeset",
-    "version-packages": "changeset version && bun install --lockfile-only"
+    "version-packages": "changeset version && bun scripts/sync-workspace-lock.mjs"
   },
   "devDependencies": {
     "@changesets/cli": "^3.0.3",

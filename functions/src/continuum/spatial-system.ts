@@ -3,6 +3,7 @@ import {
   quaternionMultiply,
   quaternionRotate,
 } from '@danielsimonjr/mathts-functions';
+import { addRotaryInertia, rotaryMomentum } from './spatial-inertia';
 import { advanceOrientation, rotationVector } from '../multibody/spherical';
 import { readValue } from '../world/validate';
 import { fields, finite, scalar, vector } from './common';
@@ -36,8 +37,10 @@ export interface SpatialState {
   readonly displacement: Float64Array;
   /** World rotations relative to the reference geometry, scalar-first unit quaternions. */
   readonly rotation: Float64Array;
-  /** World linear and angular components, six per node. */
+  /** Nodal masses and reference rotary diagonal components, six per node. */
   readonly mass: Float64Array;
+  /** Optional reference rotary off-diagonals xy, yz, zx per node. */
+  readonly rotaryProducts?: Float64Array;
   readonly velocity: Float64Array;
   readonly load: Float64Array;
   readonly previousLoad: Float64Array;
@@ -59,7 +62,7 @@ function six(name: string, v: unknown) {
 /** Initialize the spatial degrees of freedom. */
 export function spatialState(
   options: { nodes: readonly SpatialNode[]; gravity?: readonly number[]; damping?: number },
-  assemble: (points: number[][], mass: Float64Array) => void
+  assemble: (points: number[][], mass: Float64Array, masslessSupports: Set<number>) => void
 ): SpatialState {
   const { nodes } = options;
   const g = options.gravity === undefined ? [0, 0, 0] : vector('gravity', options.gravity);
@@ -113,8 +116,16 @@ export function spatialState(
       free.push(6 * a + k);
     }
   }
-  assemble(points, mass);
-  if (!mass.every((v) => v > 0 && Number.isFinite(v)))
+  // Only explicitly designated and fully restrained probes can omit mass.
+  const masslessSupports = new Set<number>();
+  assemble(points, mass, masslessSupports);
+  if (
+    !mass.every((v, i) => {
+      if (v > 0 && Number.isFinite(v)) return true;
+      const node = Math.floor(i / 6);
+      return v === 0 && masslessSupports.has(node) && nodes[node]!.fixed?.every(Boolean);
+    })
+  )
     throw new RangeError('Expected mass and inertia at each spatial node');
   for (let k = 0; k < n; k++) if (k % 6 < 3) load[k]! += mass[k]! * g[k % 6]!;
   return {
@@ -285,7 +296,10 @@ export function solveSpatial<Result>(
   let pose: Pose = { u: s.displacement.slice(), q: s.rotation.slice() };
   let velocity: Float64Array = h ? s.velocity.slice() : new Float64Array(n);
   const report = { iterations: 0, backtracks: 0, residual: 0 };
-  const inertia = s.mass.map((m) => (h ? (m * (1 / h + s.damping)) / h : 0));
+  const tensor = h && s.rotaryProducts;
+  const inertia = s.mass.map((m, i) =>
+    h && !(tensor && i % 6 >= 3) ? (m * (1 / h + s.damping)) / h : 0
+  );
   finite(inertia);
   let reaction: Float64Array = new Float64Array(n);
   let previous =
@@ -298,6 +312,12 @@ export function solveSpatial<Result>(
     const applied = s.load.map((f, i) =>
       h ? f + (s.mass[i]! * velocity[i]!) / h : f * t + (1 - t) * s.previousLoad[i]!
     );
+    if (h && tensor)
+      for (let i = 0; i < n; i += 6) {
+        const omega = Array.from(velocity.subarray(i + 3, i + 6));
+        const momentum = rotaryMomentum(s, i / 6, orientation(base.q, i / 6), omega);
+        for (let a = 0; a < 3; a++) applied[i + 3 + a] = s.load[i + 3 + a]! + momentum[a]! / h;
+      }
     const follower = h
       ? s.localTorque
       : s.localTorque.map((m, i) => m * t + (1 - t) * s.previousTorque[i]!);
@@ -345,12 +365,24 @@ export function solveSpatial<Result>(
             )
           );
           const jacobian = rotationJacobian(r);
+          if (tensor)
+            addRotaryInertia(
+              s,
+              i,
+              orientation(trial.q, i / 6),
+              r,
+              jacobian,
+              (1 / h + s.damping) / h,
+              internal,
+              add
+            );
           for (let k = 0; k < 3; k++) {
             motion[i + k] = trial.u[i / 2 + k]! - base.u[i / 2 + k]!;
             add(i + k, i + k, inertia[i + k]!);
             motion[i + 3 + k] = r[k]!;
-            for (let j = 0; j < 3; j++)
-              add(i + 3 + k, i + 3 + j, inertia[i + 3 + k]! * jacobian[k]![j]!);
+            if (!tensor)
+              for (let j = 0; j < 3; j++)
+                add(i + 3 + k, i + 3 + j, inertia[i + 3 + k]! * jacobian[k]![j]!);
           }
         }
       for (let i = 0; i < n; i++) {
@@ -411,6 +443,8 @@ export function solveSpatial<Result>(
                   6;
           }
           const descent =
+            // Convecting an anisotropic inertia includes gyroscopic moments.
+            !tensor &&
             !law.residualOnly &&
             slope < 0 &&
             next.potential - state.potential - trialWork <= 1e-4 * alpha * slope;

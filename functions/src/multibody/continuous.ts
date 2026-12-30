@@ -1,3 +1,4 @@
+import { sweepPass, type SweepPass } from '../collision/contact-simplex';
 import { quaternionMultiply } from '@danielsimonjr/mathts-functions';
 import type { BodyHandle, ColliderRecord, World } from '@danielsimonjr/physjs-core';
 import { colliderPose, makePose, pointToWorld } from '../collision/pose';
@@ -14,7 +15,10 @@ import { moveCoordinates } from './step';
 import { sampleAcceleration, derivativeBounds } from './acceleration';
 
 /** All active, responding pairs involving a mapped link are swept. */
-export type MultibodyContinuousOptions = Pick<ContinuousOptions, 'substeps' | 'maxSubsteps'> & {
+export type MultibodyContinuousOptions = Pick<
+  ContinuousOptions,
+  'substeps' | 'maxSubsteps' | 'simplexCache'
+> & {
   /** Integrate a linear change in generalized velocities within each smooth slice. */
   readonly acceleration?: boolean;
 };
@@ -154,11 +158,21 @@ export function linkImpact(
   scenes: readonly MultibodySceneEntry[],
   models: Multibody[],
   accepts: (a: BodyHandle, b: BodyHandle) => boolean,
-  accelerated: boolean
+  accelerated: boolean,
+  hints?: SweepPass
 ) {
   const paths = new Map<BodyHandle, Path>();
   scenes.forEach((scene, i) => linkPaths(before, scene, models[i]!, dt, paths, accelerated));
-  return firstImpact(before, after, dt, false, { motion: (c) => paths.get(c.body)?.(c), accepts });
+  return firstImpact(
+    before,
+    after,
+    dt,
+    false,
+    { motion: (c) => paths.get(c.body)?.(c), accepts },
+    undefined,
+    undefined,
+    hints
+  );
 }
 
 type Owners = Map<BodyHandle, { scene: number; index: number }>;
@@ -252,26 +266,29 @@ export function continuousSceneStep(
   joints: readonly MultibodySceneJoint[],
   attempt: (
     h: number,
-    impulseDuration: number | undefined
+    impulseDuration: number | undefined,
+    hints: SweepPass
   ) => { fraction: number; owners: Owners; contacts: MultibodyContact[] }
 ) {
   const options = continuous === true ? {} : continuous;
-  fields('continuous', options, ['substeps', 'maxSubsteps', 'acceleration']);
+  fields('continuous', options, ['substeps', 'maxSubsteps', 'acceleration', 'simplexCache']);
   if (options.acceleration !== undefined && typeof options.acceleration !== 'boolean')
     throw new TypeError('expected boolean acceleration');
   const impulseDuration = options.acceleration ? dt * 1e-8 : undefined;
+  const hints = sweepPass(options.simplexCache, scenes[0]!.world.dims === 2);
   const state = reactions(scenes, joints);
   const contacts: MultibodyContact[] = [];
   let owners: Owners = new Map();
   try {
     continuousSlices(scenes[0]!.world, dt, options, (h, offset, final) => {
-      const result = attempt(h, impulseDuration);
+      const result = attempt(h, impulseDuration, hints);
       if (result.fraction < 1) return result.fraction;
       owners = result.owners;
       for (const point of result.contacts) contacts.push({ ...point, substep: { offset, dt: h } });
       state.accept(h, dt, final);
       return 1;
     });
+    hints?.finish();
     return { contacts, owners };
   } catch (error) {
     state.restore();

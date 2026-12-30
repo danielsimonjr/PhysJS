@@ -1,0 +1,29 @@
+version: 1
+type: spatial-shell
+options:
+  nodes:
+    - position: [0, 0, 0]
+      fixed: [true, true, true, true, true, true]
+    - position: [1, 0, 0]
+    - position: [1, 1, 0]
+    - position: [0, 1, 0]
+      fixed: [true, true, true, true, true, true]
+    # An oblique capsule with an explicit isotropic test inertia.
+    - position: [0.68, 0.58, 0.111]
+      mass: 0.25
+      inertia: 0.002
+  elements:
+    - nodes: [0, 1, 2, 3]
+      formulation: reissner
+      thickness: 0.05
+      young: 60000
+      density: 40
+      poisson: 0.2
+      torqueFactor: 0.1
+  sphereContact:
+    surface: triangles
+    normalStiffness: 5000
+    spheres:
+      - node: 4
+        radius: 0.025
+        halfAxis: [0.08, 0.02, 0.06]

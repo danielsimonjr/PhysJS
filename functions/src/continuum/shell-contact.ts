@@ -1,16 +1,39 @@
-/** Symmetric normal contact of thickened bilinear midsurfaces. */
+/** Two-sided contact of thickened bilinear midsurfaces. */
+import { cross } from '../collision/vector';
+import { capsuleMotion, type CapsuleWitness } from './shell-capsule';
 import { fields, scalar } from './common';
 import type { CohesiveResponse, Panel } from './cohesive';
 import { InvalidDeformation } from './nonlinear';
-import { checkPanelSweep, closestPanel, inner, type PanelFoot } from './shell-distance';
+import {
+  checkPanelSweep,
+  closestPanel,
+  closestTriangles,
+  inner,
+  type PanelFoot,
+} from './shell-distance';
 import { corners, shape } from './shell';
+import { normalResponse, shearResponse, type ShellContactShear } from './shell-friction';
 import { weighted } from './shell-reference';
 import type { SpatialAdd } from './spatial-linear';
 
 /** Automatic two-sided contact across nonincident panels of a shell model. */
 export interface ShellSelfContact {
-  /** Normal pressure in Pa per metre of thickness overlap. */
+  /** Hooke is linear in depth. Hertz multiplies the rate and
+   * stiffness coefficients by the square root of depth in metres. */
+  readonly law?: 'hooke' | 'hertz';
+  /** Normal coefficient in Pa/m for Hooke or Pa/m^(3/2) for Hertz. */
   readonly normalStiffness: number;
+  /** Normal dashpot in Pa s/m for Hooke or Pa s/m^(3/2) for Hertz. */
+  readonly normalDamping?: number;
+  /** Nonnegative Coulomb coefficient, default zero. */
+  readonly friction?: number;
+  /** Tangential spring in Pa/m. Hertz scaling applies only to one-step memory. */
+  readonly shearStiffness?: number;
+  /** Tangential dashpot for one-step memory, in the same units as normalDamping. */
+  readonly shearDamping?: number;
+  /** Transport elastic slip between increments (default for a spring) or
+   * use only the current displacement and rate (default with shear damping). */
+  readonly memory?: 'elastic' | 'one-step';
   /** Contact integration cells per natural axis, integer 1–32. Default 1. */
   readonly subdivisions?: number;
   /** Limit on overlap as a fraction of the two half thicknesses, in (0,1). Default 0.9. */
@@ -40,6 +63,8 @@ export interface ShellContactPoint {
   area: number;
   /** Physical force in N on the source. The opposite force acts on the target. */
   force: number[];
+  /** Friction force and two couples. Absent on the increment completing cohesive rupture. */
+  shear?: ShellContactShear;
   /** World positions on the source and target midsurfaces, in m. */
   sourcePoint: number[];
   targetPoint: number[];
@@ -47,13 +72,22 @@ export interface ShellContactPoint {
 export interface ShellContactResponse {
   /** Panel pairs passing the box and topology filters. */
   candidates: number;
-  /** Normal penalty energy in J, included in the shell's elastic energy. */
+  /** Stored normal and tangential energy in J, included in shell elastic energy. */
   elastic: number;
+  /** Cumulative loss in J including this trial and released stations. */
+  frictionDissipation: number;
+  dampingDissipation: number;
   points: ShellContactPoint[];
 }
 
 export function readSelfContact(input: ShellSelfContact, count: number): ShellSelfContact {
   fields('shell selfContact', input, [
+    'law',
+    'normalDamping',
+    'friction',
+    'shearStiffness',
+    'shearDamping',
+    'memory',
     'normalStiffness',
     'maxPenetrationFraction',
     'subdivisions',
@@ -61,6 +95,26 @@ export function readSelfContact(input: ShellSelfContact, count: number): ShellSe
   ]);
   const { normalStiffness, maxPenetrationFraction = 0.9, subdivisions = 1, exclude = [] } = input;
   scalar('normalStiffness', normalStiffness);
+  const {
+    law = 'hooke',
+    normalDamping = 0,
+    friction = 0,
+    shearStiffness = 0,
+    shearDamping = 0,
+    memory = shearDamping ? 'one-step' : 'elastic',
+  } = input;
+  if (law !== 'hooke' && law !== 'hertz')
+    throw new RangeError('Expected hooke or hertz shell contact');
+  if (memory !== 'elastic' && memory !== 'one-step')
+    throw new RangeError('Expected elastic or one-step shell contact memory');
+  for (const [key, x] of Object.entries({ normalDamping, friction, shearStiffness, shearDamping }))
+    scalar(key, x, 'nonNegative');
+  if (friction && !shearStiffness && !shearDamping)
+    throw new RangeError('Shell friction requires shear stiffness or damping');
+  if (!friction && (shearStiffness || shearDamping || input.memory !== undefined))
+    throw new RangeError('Shear settings require positive shell friction');
+  if (memory === 'elastic' && shearDamping)
+    throw new RangeError('Shear damping requires one-step memory');
   if (!Number.isInteger(subdivisions) || subdivisions < 1 || subdivisions > 32)
     throw new RangeError('Expected shell contact subdivisions between 1 and 32');
   if (scalar('maxPenetrationFraction', maxPenetrationFraction) >= 1)
@@ -81,16 +135,54 @@ export function readSelfContact(input: ShellSelfContact, count: number): ShellSe
     seen.add(i * count + j);
     return [i, j];
   });
-  return { normalStiffness, maxPenetrationFraction, subdivisions, exclude: pairs };
+  return {
+    normalStiffness,
+    maxPenetrationFraction,
+    subdivisions,
+    exclude: pairs,
+    ...(law === 'hertz' && { law }),
+    ...(normalDamping && { normalDamping }),
+    ...(friction && { friction, shearStiffness, shearDamping, memory }),
+  };
 }
 
 type V = number[];
-type Model = { rest: Float64Array; displacement: Float64Array; elements: readonly Panel[] };
+type Model = {
+  rest: Float64Array;
+  displacement: Float64Array;
+  rotation: Float64Array;
+  lastContact?: ShellContactResponse;
+  interfaces: readonly { failure: number }[];
+  separationHistory: Float64Array;
+  elements: readonly Panel[];
+};
 const xyz = [0, 1, 2];
-function relative(corners: V[], point: V) {
+export function relative(corners: V[], point: V) {
   return corners.map((y) => xyz.map((k) => y[k]! - point[k]!));
 }
 
+/** Current, previous and swept bounds with a shared translating origin. */
+export function contactBox<P extends { nodes: number[] }>(
+  s: Pick<Model, 'rest' | 'displacement'>,
+  panel: P,
+  i: number,
+  radius: number,
+  u: Float64Array,
+  swept: boolean,
+  history: boolean
+) {
+  // Use the same moving origin on both sides to retain precision in common translation.
+  const positions = (v: Float64Array) =>
+    panel.nodes.map((node) =>
+      xyz.map((k) => s.rest[3 * node + k]! - s.rest[k]! + (v[3 * node + k]! - v[k]!))
+    );
+  const x = positions(u),
+    start = swept ? positions(s.displacement) : x;
+  const min = xyz.map((k) => Math.min(...x.map((a) => a[k]!), ...start.map((a) => a[k]!)) - radius);
+  const max = xyz.map((k) => Math.max(...x.map((a) => a[k]!), ...start.map((a) => a[k]!)) + radius);
+  const previous = !swept && history ? positions(s.displacement) : start;
+  return { i, panel, radius, x, start, previous, min, max, neighbors: [] as number[] };
+}
 function broadphase(
   s: Model,
   opt: ShellSelfContact,
@@ -106,25 +198,21 @@ function broadphase(
   const lo = [Infinity, Infinity, Infinity],
     hi = [-Infinity, -Infinity, -Infinity];
   const boxes = s.elements.map((panel, i) => {
-    const radius = -panel.section.layers[0]!.bottom;
-    // Use the same moving origin on both sides to retain precision in common translation.
-    const positions = (v: Float64Array) =>
-      panel.nodes.map((node) =>
-        xyz.map((k) => s.rest[3 * node + k]! - s.rest[k]! + (v[3 * node + k]! - v[k]!))
-      );
-    const x = positions(u),
-      start = swept ? positions(s.displacement) : x;
-    const min = xyz.map(
-      (k) => Math.min(...x.map((a) => a[k]!), ...start.map((a) => a[k]!)) - radius
+    const box = contactBox(
+      s,
+      panel,
+      i,
+      -panel.section.layers[0]!.bottom,
+      u,
+      swept,
+      !!(opt.friction || opt.normalDamping)
     );
-    const max = xyz.map(
-      (k) => Math.max(...x.map((a) => a[k]!), ...start.map((a) => a[k]!)) + radius
-    );
+    const { min, max } = box;
     for (const k of xyz) {
       lo[k] = Math.min(lo[k]!, min[k]!);
       hi[k] = Math.max(hi[k]!, max[k]!);
     }
-    return { i, panel, radius, x, start, min, max, neighbors: [] as number[] };
+    return box;
   });
   const axis = xyz.reduce((a, b) => (hi[a]! - lo[a]! >= hi[b]! - lo[b]! ? a : b));
   const ordered = boxes.slice().sort((a, b) => a.min[axis]! - b.min[axis]!);
@@ -143,8 +231,8 @@ function broadphase(
   return { boxes, candidates };
 }
 
-type Box = ReturnType<typeof broadphase>['boxes'][number];
-interface Hit {
+type Box = ReturnType<typeof contactBox>;
+export interface Hit {
   target: Box;
   foot: PanelFoot;
   gap: number;
@@ -186,40 +274,57 @@ function samples(s: Model, panel: Panel, divisions = 1): Sample[] {
 // Envelope Hessian of min_{u,v} |q(u,v)-p|²/2. The two parameter
 // derivatives are eliminated by a Schur complement. On an edge only the
 // free coordinate contributes, and at a vertex both are fixed.
-function scatter(
+export function contactStation(
   source: Box,
   station: number,
   sample: Sample,
   origin: V,
   { target, foot, gap }: Hit,
-  kn: number,
+  opt: ShellSelfContact,
+  prior: Pick<ShellContactPoint, 'gap' | 'shear'> | undefined,
+  releasing: boolean,
+  dt: number,
+  oldQ: Float64Array,
+  q: Float64Array,
   internal: Float64Array,
-  add: SpatialAdd
-): ShellContactPoint {
+  add: SpatialAdd,
+  witness?: CapsuleWitness
+) {
   const { u, v, weights, delta, distance: d } = foot;
   const thickness = source.radius + target.radius;
   if (!(d > 1e-12 * thickness))
     throw new InvalidDeformation('Coincident shell contact midsurfaces');
   const area = 0.5 * sample.jacobian;
-  const k = kn * area,
-    pressure = -kn * gap;
+  const previousGap =
+    prior?.gap ??
+    (opt.friction || opt.normalDamping
+      ? (foot.linear ? closestTriangles : closestPanel)(
+          relative(
+            target.previous,
+            sample.n.length === 1 ? source.previous[0]! : weighted(sample.n, source.previous)
+          )
+        ).distance - thickness
+      : 0);
+  const law = normalResponse(opt, -gap, previousGap, dt, area);
+  const { pressure } = law;
   const normal = delta.map((x) => -x / d),
     force = normal.map((x) => area * pressure * x);
-  const freeU = u > 0 && u < 1,
-    freeV = v > 0 && v < 1;
-  const nu = [v - 1, 1 - v, v, -v],
-    nv = [u - 1, -u, u, 1 - u];
+  const freeU = foot.linear ? foot.linear.du.some(Boolean) : u > 0 && u < 1,
+    freeV = foot.linear ? foot.linear.dv.some(Boolean) : v > 0 && v < 1;
+  const nu = foot.linear?.du ?? [v - 1, 1 - v, v, -v],
+    nv = foot.linear?.dv ?? [u - 1, -u, u, 1 - u];
   const a = weighted(nu, target.x),
     b = weighted(nv, target.x);
   const aa = inner(a, a),
     bb = inner(b, b),
-    ab = inner(a, b) + inner(delta, weighted([1, -1, 1, -1], target.x));
+    ab = inner(a, b) + (foot.linear ? 0 : inner(delta, weighted([1, -1, 1, -1], target.x)));
   const det = aa * bb - ab * ab;
   if (freeU && freeV && !(det > 1e-12 * aa * bb))
     throw new InvalidDeformation('Degenerate shell contact projection');
   const invU = freeU ? (freeV ? bb / det : 1 / aa) : 0;
   const invV = freeV ? (freeU ? aa / det : 1 / bb) : 0;
   const invUV = freeU && freeV ? -ab / det : 0;
+  const motion = witness && capsuleMotion(witness, delta, weights, a, b, nu, nv, invU, invV, invUV);
   const cols = [];
   for (const side of [source, target])
     for (const [i, id] of side.panel.nodes.entries()) {
@@ -233,18 +338,53 @@ function scatter(
         cols.push({ index, axis, w, ru, rv });
       }
     }
-  for (const i of cols) {
-    const su = invU * i.ru + invUV * i.rv,
-      sv = invUV * i.ru + invV * i.rv;
-    for (const j of cols) {
-      const h = (i.axis === j.axis ? i.w * j.w : 0) - su * j.ru - sv * j.rv;
-      const axial = (thickness / d) * normal[i.axis]! * normal[j.axis]! * i.w * j.w;
-      const value = k * ((gap / d) * h + axial);
-      if (value !== 0) add(i.index, j.index, value);
+  const du: number[] = [],
+    dv: number[] = [];
+  if (motion) {
+    // Force on the capsule at the selected material point along the
+    // spine. The generalized moment includes the moving lever arm.
+    const nodes = [...source.panel.nodes, ...target.panel.nodes];
+    const base = 6 * nodes[0]! + 3;
+    const moment = cross(motion.arm, force);
+    for (const k of xyz) internal[base + k]! -= moment[k]!;
+    for (const [j, { U, V, dr, dArm }] of motion.cols.entries()) {
+      const column = 6 * nodes[Math.floor(j / 6)]! + (j % 6);
+      const depth = -inner(normal, dr);
+      const dforce = xyz.map(
+        (k) =>
+          area * (normal[k]! * law.slope * depth + (pressure * (dr[k]! + normal[k]! * depth)) / d)
+      );
+      const rotate = cross(dArm, force),
+        turn = cross(motion.arm, dforce);
+      for (const k of xyz) add(base + k, column, -rotate[k]! - turn[k]!);
+      for (const [i, node] of nodes.entries()) {
+        const w = i ? weights[i - 1]! : -1;
+        const dw = i ? nu[i - 1]! * U + nv[i - 1]! * V : 0;
+        for (const k of xyz) {
+          const value = w * dforce[k]! + dw * force[k]!;
+          if (value !== 0) add(6 * node + k, column, value);
+        }
+      }
     }
-  }
-  const sourcePoint = weighted(sample.n, source.x).map((x, j) => x + origin[j]!);
-  return {
+  } else
+    for (const i of cols) {
+      const su = invU * i.ru + invUV * i.rv,
+        sv = invUV * i.ru + invV * i.rv;
+      if (opt.friction) {
+        du.push(-su);
+        dv.push(-sv);
+      }
+      for (const j of cols) {
+        const h = (i.axis === j.axis ? i.w * j.w : 0) - su * j.ru - sv * j.rv;
+        const axial = normal[i.axis]! * normal[j.axis]! * i.w * j.w;
+        const value = area * ((pressure / d) * (axial - h) + law.slope * axial);
+        if (value !== 0) add(i.index, j.index, value);
+      }
+    }
+  const sourcePoint = (sample.n.length === 1 ? source.x[0]! : weighted(sample.n, source.x)).map(
+    (x, j) => x + origin[j]!
+  );
+  const point: ShellContactPoint = {
     source: source.i,
     target: target.i,
     station,
@@ -260,6 +400,27 @@ function scatter(
     sourcePoint,
     targetPoint: sourcePoint.map((x, j) => x + delta[j]!),
   };
+  // Shear during cohesive rupture belongs to the cohesive law. The
+  // first frictional increment starts from the newly detached state.
+  if (opt.friction && !releasing) {
+    point.shear = shearResponse(
+      opt,
+      point,
+      prior,
+      previousGap,
+      law,
+      dt,
+      source,
+      target,
+      { nu, nv, a, b, du, dv, motion },
+      oldQ,
+      q,
+      internal,
+      add
+    );
+    for (const k of xyz) point.force[k]! += point.shear.force[k]!;
+  }
+  return { point, law };
 }
 
 export function assembleSelfContact(
@@ -267,6 +428,8 @@ export function assembleSelfContact(
   opt: ShellSelfContact,
   u: Float64Array,
   interfaces: CohesiveResponse[],
+  q: Float64Array,
+  dt: number,
   internal: Float64Array,
   add: SpatialAdd
 ): ShellContactResponse {
@@ -274,6 +437,48 @@ export function assembleSelfContact(
   const origin = xyz.map((k) => s.rest[k]! + u[k]!);
   const points: ShellContactPoint[] = [];
   let elastic = 0;
+  let frictionDissipation = s.lastContact?.frictionDissipation ?? 0;
+  let dampingDissipation = s.lastContact?.dampingDissipation ?? 0;
+  // A station can touch multiple sheets. Match each previous contact at
+  // most once, preferring the same target over a neighbor across a seam.
+  const released = new Set<number>();
+  if (opt.friction)
+    for (const [i, link] of interfaces.entries())
+      if (
+        link.detached &&
+        s.separationHistory
+          .subarray(4 * i, 4 * i + 4)
+          .some((value) => value < s.interfaces[i]!.failure)
+      ) {
+        released.add(link.lower * s.elements.length + link.upper);
+        released.add(link.upper * s.elements.length + link.lower);
+      }
+  const history = new Map<number, ShellContactPoint[]>();
+  if (![frictionDissipation, dampingDissipation].every((v) => Number.isFinite(v) && v >= 0))
+    throw new RangeError('Invalid shell contact dissipation history');
+  const count = 4 * (opt.subdivisions ?? 1) ** 2;
+  for (const previous of s.lastContact?.points ?? []) {
+    if (
+      ![previous.source, previous.target].every(
+        (i) => Number.isInteger(i) && i >= 0 && i < s.elements.length
+      ) ||
+      previous.source === previous.target ||
+      !Number.isInteger(previous.station) ||
+      previous.station < 0 ||
+      previous.station >= count ||
+      !Number.isFinite(previous.gap) ||
+      (previous.shear &&
+        (!Number.isFinite(previous.shear.elastic) ||
+          previous.shear.elastic < 0 ||
+          previous.shear.elasticSlip.length !== 3 ||
+          !Array.from(previous.shear.elasticSlip).every(Number.isFinite)))
+    )
+      throw new RangeError('Invalid shell contact history');
+    const id = previous.source * count + previous.station;
+    const entries = history.get(id) ?? [];
+    entries.push(previous);
+    history.set(id, entries);
+  }
   for (const source of boxes)
     if (source.neighbors.length)
       for (const [station, sample] of samples(s, source.panel, opt.subdivisions).entries()) {
@@ -293,21 +498,40 @@ export function assembleSelfContact(
         for (const hit of hits) {
           if (hit.target.panel.nodes.some((i) => used.has(i))) continue;
           for (const node of hit.target.panel.nodes) used.add(node);
-          const point = scatter(
+          const entries = history.get(source.i * count + station);
+          let previous: ShellContactPoint | undefined;
+          if (entries) {
+            let i = entries.findIndex((p) => p.target === hit.target.i);
+            if (i < 0)
+              i = entries.findIndex((p) =>
+                s.elements[p.target]!.nodes.some((n) => hit.target.panel.nodes.includes(n))
+              );
+            if (i >= 0) previous = entries.splice(i, 1)[0];
+          }
+          const { point, law } = contactStation(
             source,
             station,
             sample,
             origin,
             hit,
-            opt.normalStiffness,
+            opt,
+            previous,
+            released.has(source.i * s.elements.length + hit.target.i),
+            dt,
+            s.rotation,
+            q,
             internal,
             add
           );
-          elastic -= 0.5 * point.area * point.pressure * point.gap;
+          elastic += law.elastic + (point.shear?.elastic ?? 0);
+          dampingDissipation += law.loss;
+          frictionDissipation += point.shear?.loss ?? 0;
           points.push(point);
         }
       }
-  return { points, elastic, candidates };
+  for (const entries of history.values())
+    for (const previous of entries) frictionDissipation += previous.shear?.elastic ?? 0;
+  return { points, elastic, candidates, frictionDissipation, dampingDissipation };
 }
 
 /** Reject unconstrained crossings only for converged increments. Intermediate

@@ -19,6 +19,16 @@ import {
   getJointReaction,
   setJointServo,
 } from './joints/joints';
+import {
+  checkedColumn,
+  checkColumn,
+  mountColumn,
+  commandColumn,
+  columnState,
+  type VehicleSteeringColumn,
+  type VehicleColumnOptions,
+  type VehicleColumnState,
+} from './vehicle-column';
 import type { Vehicle, VehicleOptions } from './vehicle';
 import type { VehicleStrut } from './vehicle-suspension';
 import { addBody, getAngularVelocity, getBodyType, isBodyEnabled } from './world/bodies';
@@ -36,7 +46,9 @@ export interface VehicleSteeringOptions {
   readonly kingpin?: readonly number[];
   /** Assembly toe-in in radians per front wheel. Default zero. */
   readonly toe?: number;
-  /** Effective pinion pitch radius in m, for equivalent input angle and torque. */
+  /** Optional inertial handwheel, torsion bar, pinion and electric assist. */
+  readonly column?: VehicleColumnOptions;
+  /** Pitch radius in m. Used for rack-to-pinion conversion with or without a column. */
   readonly pinionRadius: number;
   /** Rack mass (kg) and principal moments (kg m²) in chassis axes. */
   readonly mass: number;
@@ -52,6 +64,7 @@ export interface VehicleSteeringRack {
   readonly joint: JointHandle;
   /** Signed rack displacement along +X for steering input +1, in m. */
   readonly travel: number;
+  readonly column?: VehicleSteeringColumn;
 }
 export interface VehicleTieRod {
   readonly joint: JointHandle;
@@ -75,14 +88,15 @@ export interface VehicleTieRodState {
   readonly torque: number;
 }
 export interface VehicleSteeringState extends VehicleSteeringRack {
+  readonly column?: VehicleColumnState;
   /** Rack travel, target (m) and speed (m/s) along chassis +X. */
   readonly position: number;
   readonly target: number;
   readonly speed: number;
-  /** Actuator and end-stop reactions on the rack along +X, in N. */
+  /** Drive (mesh or direct actuator) and end-stop reactions on the rack along +X, in N. */
   readonly force: number;
   readonly stopForce: number;
-  /** Equivalent driver angle (rad), angular speed (rad/s) and torque (N m). */
+  /** Pinion angle (rad), speed (rad/s) and torque delivered to the rack (N m). */
   readonly pinionAngle: number;
   readonly pinionSpeed: number;
   readonly pinionTorque: number;
@@ -104,6 +118,7 @@ export function checkedSteering(a: VehicleSteeringOptions) {
     'kingpin',
     'toe',
     'pinionRadius',
+    'column',
     'mass',
     'inertia',
     'stiffness',
@@ -118,6 +133,7 @@ export function checkedSteering(a: VehicleSteeringOptions) {
     arm: Object.freeze(vector('steering arm', a.arm)),
     kingpin: pair('kingpin offset', a.kingpin === undefined ? [0, 0] : a.kingpin),
     toe: scalar('toe', a.toe === undefined ? 0 : a.toe, 'finite'),
+    ...(a.column !== undefined && { column: checkedColumn(a.column, a.span) }),
     pinionRadius: scalar('pinion radius', a.pinionRadius),
     mass: scalar('rack mass', a.mass),
     inertia: Object.freeze(
@@ -225,10 +241,12 @@ export function mountSteering(
     axis: directionToWorld(pose, [1, 0, 0]),
     anchorA: center,
     limits: [-stroke, stroke],
-    motorTarget: 0,
-    motorStiffness: a.stiffness,
-    motorDamping: a.damping,
-    maxMotorForce: a.maxForce,
+    ...(!a.column && {
+      motorTarget: 0,
+      motorStiffness: a.stiffness,
+      motorDamping: a.damping,
+      maxMotorForce: a.maxForce,
+    }),
   });
   for (const i of [0, 1]) {
     const side = i ? 1 : -1,
@@ -245,7 +263,8 @@ export function mountSteering(
     });
     struts[i] = Object.freeze({ ...strut, tieRod: Object.freeze({ joint: tie, kingpin }) });
   }
-  return Object.freeze({ body, joint, travel });
+  const column = a.column && mountColumn(world, chassis, pose, joint, mount, travel, a, a.column);
+  return Object.freeze({ body, joint, travel, ...(column && { column }) });
 }
 
 export function checkSteering(world: World, v: Vehicle, active: boolean) {
@@ -256,12 +275,13 @@ export function checkSteering(world: World, v: Vehicle, active: boolean) {
     guide?.type !== 'prismatic' ||
     guide.bodyA !== v.chassis ||
     guide.bodyB !== r.body ||
-    !guide.servo ||
+    (!r.column && !guide.servo) ||
     guide.axisSpring ||
     !guide.limits ||
     getBodyType(world, r.body) !== 'dynamic'
   )
     throw new RangeError('steering rack is missing or detached');
+  if (r.column) checkColumn(world, v, r.column, active);
   if (active && !isBodyEnabled(world, r.body)) throw new RangeError('disabled steering rack');
   for (const s of v.struts!.slice(0, 2)) {
     const rod = s.tieRod && getJoint(world, s.tieRod.joint);
@@ -279,7 +299,9 @@ export function checkSteering(world: World, v: Vehicle, active: boolean) {
 }
 
 /** After input and assembly checks, leave live tuning unchanged. */
-export function commandRack(world: World, rack: VehicleSteeringRack, input: number) {
+export function commandRack(world: World, vehicle: Vehicle, input: number) {
+  const rack = vehicle.rack!;
+  if (rack.column) return commandColumn(world, vehicle, rack.column, input * rack.travel);
   const drive = getJoint(world, rack.joint)!.servo!;
   const target = input * rack.travel;
   if (target !== drive.target)
@@ -307,9 +329,12 @@ export function steeringState(world: World, v: Vehicle): VehicleSteeringState {
   const rack = v.rack!,
     pose = bodyPose(world, v.chassis);
   const { position, speed } = getJointCoordinate(world, rack.joint);
-  const target = getJoint(world, rack.joint)!.servo!.target;
+  const c = rack.column;
+  const pinion = c && getJointCoordinate(world, c.pinionJoint);
+  const column = c && columnState(world, v, c, position, pinion!.position);
+  const target = column ? column.ratio * column.target : getJoint(world, rack.joint)!.servo!.target;
   const x = directionToWorld(pose, [1, 0, 0]);
-  const motor = getJointReaction(world, rack.joint, 'motor').force;
+  const motor = getJointReaction(world, rack.joint, c ? 'mimic' : 'motor').force;
   const axis = unit(motor, 1e-12);
   const along = axis ? (dot(x, axis) < 0 ? scale(axis, -1) : axis) : x;
   const force = dot(along, motor);
@@ -355,15 +380,18 @@ export function steeringState(world: World, v: Vehicle): VehicleSteeringState {
       (r[2]! + L / 2) * Math.cos(right.angle) * sl) /
     L;
   return {
-    ...rack,
+    body: rack.body,
+    joint: rack.joint,
+    travel: rack.travel,
+    ...(column && { column }),
     position,
     speed,
     target,
     force,
     stopForce,
     tieForce: -dot(along, add(left.force, right.force)),
-    pinionAngle: position / ratio,
-    pinionSpeed: speed / ratio,
+    pinionAngle: pinion?.position ?? position / ratio,
+    pinionSpeed: pinion?.speed ?? speed / ratio,
     pinionTorque: force * ratio,
     left,
     right,

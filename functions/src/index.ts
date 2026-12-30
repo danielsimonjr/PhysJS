@@ -286,6 +286,7 @@ export * from './world/chains';
 export * from './world/voxels';
 export * from './diagnostics';
 export * from './vehicle';
+export * from './shell-tire';
 export { setJointServo, setWheelSteering } from './joints/joints';
 export * from './instruments';
 export {
@@ -354,6 +355,14 @@ export {
 } from './box-filters';
 export type { BoxSubscriptions } from './box-events';
 export type { BoxWorldSettings } from './box-world';
+export {
+  box2DContactHooks,
+  box2DJointEvents,
+  type Box2DContactOptions,
+  type Box2DJointEvent,
+  type Box2DJointThreshold,
+} from './dynamics/box-planar';
+export { box3DContactHooks, type Box3DContactOptions } from './box-patch';
 export type { ContactResponse } from './dynamics/contact-response';
 export type { BoxQuery } from './box-queries';
 export type { BoxQueryTag } from './box-geometry';

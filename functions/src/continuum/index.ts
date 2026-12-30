@@ -260,3 +260,4 @@ export {
   type FluidCouplingReport,
   type FluidBoundaryLoad,
 } from './fluid-boundary';
+export * from './shell-coupling';

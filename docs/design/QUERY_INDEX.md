@@ -165,6 +165,66 @@ For `timeOfImpact`, supply total world `displacement` in metres and `angularDisp
 
 The search includes both ends of `[0, maxFraction]`, with `maxFraction` in [0, 1] and defaulting to one. The first approach to within `targetDistance` metres (default zero) returns the fraction and distance fields at that pose. An initial overlap or a gap already within the target gives fraction zero, even for separating motion. `initialOverlap` indicates initial penetration beyond the 1 nm collision tolerance. A miss gives `undefined`. Conservative advancement uses up to 64 iterations for fixed orientations and 256 for rotation. Difficult grazing or many-turn sweeps can exhaust the budget and throw a `RangeError`. Split long intervals to reduce angular travel per call. Large world coordinates can limit precision in the returned world points.
 
+### Cubic pivot and rotation paths
+
+Give `timeOfImpact`, `sampleShapeMotion`, `shapeCast` or an indexed cast a `tangents` object to describe a cubic Hermite path. Each channel has two vectors, the derivatives at the start and end with respect to the normalized fraction from 0 to 1. For a duration T in seconds, multiply physical endpoint velocities in metres per second by T. `displacement` and `angularDisplacement` continue to specify net changes. A channel omitted from `tangents` moves at a constant rate.
+
+```ts
+import { sampleShapeMotion, timeOfImpact, type ShapeMotion } from '@danielsimonjr/physjs';
+
+const moving: ShapeMotion = {
+  shape: { type: 'circle', radius: 0.25 },
+  displacement: [4, 0],
+  tangents: { linear: [[4, 4], [4, -4]] },
+};
+const stationary = { shape: moving.shape, position: [2, 1] };
+console.log(sampleShapeMotion(moving, 0.5).position); // [2, 1]
+console.log(timeOfImpact(moving, stationary)?.fraction); // about 0.376
+```
+
+Here x = 4t and y = 4t(1 − t). At constant velocity along the chord the circle misses the target. With an acceleration of a over duration T, choose tangents Δx − aT²/2 and Δx + aT²/2. Both shapes may move independently, including returning to the starting position during the interval.
+
+Use `tangents.angular` for a planar angle or a spatial rotation vector relative to the initial orientation, in radians. The world rotation vector starts at zero. Its quaternion exponential multiplies the initial orientation on the left. For changing 3D axes the input is the derivative of that vector. Compute world angular velocity by applying the left Jacobian of the exponential map and dividing by duration. For fixed axes the derivative already gives the angular velocity times duration. Endpoint rotation blending with `endRotation` and translational `canEncroach` queries cannot be combined with these tangents.
+
+The cast reports elapsed fraction and integrated pivot travel in metres. An offset shape can cross an obstacle as it rotates around a stationary pivot, giving positive fraction and zero travel. Broadphase bounds include paths with zero net displacement. The narrowphase bounds velocity and acceleration using the derivative control points and the rotational arc. As in other sweeps, conservative advancement can exhaust its iteration budget on long, nearly grazing motion. Split very long paths into shorter intervals with rescaled tangents.
+
+The [path tests](../../functions/tests/cubic-sweep.test.ts) replay [96 Rapier 0.21.0 observations](../../functions/tests/fixtures/rapier-cubic.csv). An independent program sampled a box and ball in each dimension at intervals of 1/2048, evaluating the path by Bézier subdivision and testing intersection with Rapier. It bisected each first overlap bracket 32 times. All 47 hits and 49 misses agreed. Fraction differences were below 6.04 × 10⁻⁸ in 2D and 4.32 × 10⁻⁸ in 3D. This measures the selected trajectories. A discrete reference scan could miss a shorter contact between samples. Separate tests solve a parabolic crossing, pivot travel, a rotation reversal, a moving half-space and a two-body return path analytically.
+
+### Prescribed nonlinear trajectories
+
+Use `trajectory` for a sweep driven by an analytic path or an existing motion planner. It works with `sampleShapeMotion`, `timeOfImpact` and both scene and indexed `shapeCast`. This example sweeps a 10 cm circle once around a unit circle. Its start and end positions coincide.
+
+```ts
+import { timeOfImpact, type MotionProfile } from '@danielsimonjr/physjs';
+
+const w = 2 * Math.PI;
+const loop: MotionProfile = {
+  maxSpeed: w,
+  maxAcceleration: w * w,
+  sample(t) {
+    const a = w * t;
+    return {
+      offset: [Math.cos(a) - 1, Math.sin(a)],
+      derivative: [-w * Math.sin(a), w * Math.cos(a)],
+    };
+  },
+};
+const shape = { type: 'circle', radius: 0.1 } as const;
+const hit = timeOfImpact(
+  { shape, position: [1, 0], trajectory: { linear: loop } },
+  { shape, position: [-1, 0] }
+);
+// The first contact fraction is (π − 2 asin(0.1)) / (2π).
+```
+
+Each profile adds its offset to the constant-rate path at time fraction t. The linear profile adds to t times `displacement` in world metres at the pivot. The angular profile adds to t times `angularDisplacement` in radians before applying the rotation about the pivot. The 2D angular vector contains one angle. In 3D, supply a world rotation vector and its derivative. The solver converts that derivative to world angular velocity, including changes in axis. Omit a profile to keep that channel at constant rate. For a scene cast whose entire pivot motion comes from the profile, pass a zero displacement. Use either trajectories, Hermite tangents or endpoint interpolation for a given shape.
+
+**The caller supplies the bounds.** The offset must start at zero. Both derivatives are with respect to the fraction over the full step. For a physical time interval T, multiply time derivatives and their bounds by T and T² respectively. Bound the Euclidean norms of the profile's first and second derivatives over the entire interval. A loose bound can exhaust the iteration budget. An underestimate can cause a missed contact. PhysJS checks finite values and necessary speed and acceleration inequalities at evaluated samples. No finite set of callback evaluations can verify the bounds everywhere. Split a discontinuous velocity into separate sweeps. Callbacks must be deterministic and side-effect free. They may run more than once, out of order, and at both endpoints even on a shortened search. Use runtime callbacks after loading a JSON or YAML scenario. They are not serialized.
+
+The scene broadphase encloses the complete bounded path. Impact search uses conservative advancement with the acceleration bounds. Reported pivot travel uses numerical quadrature on the interval up to impact. Very rapid speed modulation can alias that estimate. The integral does not determine the impact fraction.
+
+[Tests](../../functions/tests/prescribed-motion.test.ts) check moving half-spaces, offset pivots, a loop returning to its start, cache integrity and [120 independently sampled Rapier 0.21.0 cases](../../functions/tests/fixtures/rapier-prescribed.csv). A box translates along a sinusoid while its orientation oscillates. In half the cases the second shape also moves. Both dimensions agreed on every hit and miss. The maximum fraction difference was 3.37 × 10⁻⁸ or less for the 40 planar hits and 1.60 × 10⁻⁸ or less for the 38 spatial hits. The reference sampled `intersectsShape` at 4,097 fractions and bisected each first positive interval 32 times. Very brief overlaps between the grid points could escape that reference.
+
 ### Endpoint rotations and sweep tolerances
 
 Use `endRotation` on either `ShapeMotion` to supply an absolute final orientation. Live and indexed `shapeCast` calls accept the same option for the moving shape. `sampleShapeMotion(motion, fraction)` returns the world `position` and `rotation` anywhere in [0, 1], including the effect of a moving pivot.
@@ -260,7 +320,7 @@ Read `simplexCache.stats` or `getContactSimplexStats(world)` for the last call o
 
 ### Scope and precision
 
-- Scene caching supports finite vertex cores including rounded polygons, boxes, triangle faces and convex hulls. Half-spaces, point pairs, analytical 3D segment combinations and smooth cone or cylinder cores bypass it. The solver checks only the outer discrete pass. Private island refreshes, continuous collision sweeps and direct pair queries keep their own paths.
+- Scene caching supports finite vertex cores including rounded polygons, boxes, triangle faces and convex hulls. Half-spaces, point pairs, analytical 3D segment combinations and smooth cone or cylinder cores bypass it. The solver checks only the outer discrete pass. Private island refreshes, [continuous sweeps](MOTION.md#reusing-a-search-during-a-continuous-step) and direct pair queries keep their own paths.
 - A failed support check or core overlap runs the ordinary search. Close to a touching or speculative threshold the solver repeats the ordinary search to preserve the contact decision. It also rechecks multi-point patches and drops their hints because a small normal difference can reorder equally deep points. For a unique closest pair the result can differ by floating-point roundoff. Use the same setting when comparing replay checksums.
 - [Contact recycling](PARALLEL.md#profiling-and-contact-recycling) takes precedence. A recycled manifold carries its previous indices forward without counting a search. Impulse warm starting is independent. The extra indexing work can outweigh the benefit for rapidly changing features, simple shapes or mostly penetrating cores.
 

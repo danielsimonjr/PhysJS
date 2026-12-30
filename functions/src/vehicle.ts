@@ -46,6 +46,12 @@ export {
 } from './vehicle-suspension';
 
 export type {
+  VehicleColumnOptions,
+  VehicleSteeringColumn,
+  VehicleColumnState,
+  VehicleSteeringRotor,
+} from './vehicle-column';
+export type {
   VehicleSteeringOptions,
   VehicleSteeringRack,
   VehicleSteeringState,
@@ -88,6 +94,8 @@ export interface VehicleOptions {
   readonly tire?: TireModel;
   /** TMeasy terrain sampling. Envelope uses a world-vertical disc profile. Default ray. */
   readonly tireContact?: 'ray' | 'envelope';
+  /** TMeasy slip and rolling moment sampled at entering speeds or solved implicitly (default). */
+  readonly tireIntegration?: 'explicit' | 'implicit';
   /** Optional physical wheel carriers. Without these, suspension is massless. */
   readonly suspension?: VehicleSuspensionOptions;
   /** Per-wheel spindle tilt in radians, positive toward local +Y. Requires TMeasy width. */
@@ -257,6 +265,7 @@ export function createVehicle(world: World, chassis: BodyHandle, options: Vehicl
     'gears',
     'tire',
     'tireContact',
+    'tireIntegration',
     'suspension',
     'camber',
     'frictionRule',
@@ -299,6 +308,12 @@ export function createVehicle(world: World, chassis: BodyHandle, options: Vehicl
     (options.tire?.model !== 'tmeasy' || options.tire.width === undefined)
   )
     throw new RangeError('camber, wishbone and envelope contact require TMeasy tire width');
+  if (
+    options.tireIntegration !== undefined &&
+    (options.tire?.model !== 'tmeasy' ||
+      (options.tireIntegration !== 'explicit' && options.tireIntegration !== 'implicit'))
+  )
+    throw new RangeError('expected explicit or implicit TMeasy integration');
   if (options.tireContact === 'envelope') scalar('squared radius', options.radius ** 2);
   if (options.suspension !== undefined && options.tire?.model !== 'tmeasy')
     throw new RangeError('unsprung suspension requires a TMeasy tire');
@@ -378,11 +393,15 @@ function wheelSpin(
   rolling: number,
   dt: number,
   inertia: number,
-  smooth = false
+  smooth = false,
+  explicit = false
 ) {
-  const freeTorque = (initial * inertia) / dt + drive;
+  const sampled = explicit ? -rolling * Math.tanh(initial) : 0;
+  const freeTorque = (initial * inertia) / dt + drive + sampled;
   const brakeTorque = -Math.sign(freeTorque) * Math.min(Math.abs(freeTorque), brake);
   const remaining = freeTorque + brakeTorque;
+  if (explicit)
+    return { angularSpeed: (remaining * dt) / inertia, brakeTorque, rollingTorque: sampled };
   if (smooth && rolling > 0) {
     // The TMeasy rolling moment is proportional to tanh of the end rate.
     // Newton from zero approaches the unique positive root from below.
@@ -499,10 +518,18 @@ function inertialWheels(
     model = o.tire!;
   const pose = bodyPose(world, chassis);
   const down = directionToWorld(pose, [0, -1, 0]);
+  const explicit = o.tireIntegration === 'explicit';
   const reflected = (o.drivetrainInertia ?? 0) * ratio * ratio;
   const struts = vehicle.struts;
   const suspension = struts && new Set(struts.flatMap(suspensionBodies));
   if (vehicle.rack) suspension!.add(vehicle.rack.body);
+  const column = vehicle.rack?.column;
+  if (column) suspension!.add(column.handwheel).add(column.pinion);
+  const frontMass = vehicle.rack
+    ? (getMass(world, vehicle.rack.body) +
+        (column ? getMass(world, column.handwheel) + getMass(world, column.pinion) : 0)) /
+      2
+    : 0;
   const filter: QueryFilter = {
     excludeBody: chassis,
     excludeSensors: true,
@@ -566,7 +593,8 @@ function inertialWheels(
         rolling,
         dt,
         inertia,
-        model.model === 'tmeasy'
+        model.model === 'tmeasy',
+        explicit
       );
     if (hit && tangent) {
       const n = hit.normal,
@@ -615,7 +643,7 @@ function inertialWheels(
         // Guide constraints couple carrier and sprung mass transversely.
         const supported =
           mass / 4 +
-          (strut?.tieRod ? getMass(world, vehicle.rack!.body) / 2 : 0) +
+          (strut?.tieRod ? frontMass : 0) +
           (strut ? suspensionBodies(strut).reduce((sum, b) => sum + getMass(world, b), 0) : 0);
         const response = dt * (1 / supported + 4 * roadInverse);
         const tm =
@@ -626,17 +654,19 @@ function inertialWheels(
           radius = tm.effectiveRadius;
           rolling *= tm.startup;
         }
-        tire = solveTire(model, input, response, spin, tm);
+        tire = explicit && tm ? tm.evaluate(input) : solveTire(model, input, response, spin, tm);
         // The inner force search only reads the old tread state. Advance it
         // exactly once at the accepted wheel rate and relative patch speed.
         if (tm)
           bristles = tm.advance(
-            {
-              ...input,
-              longitudinalSpeed: input.longitudinalSpeed + response * tire.longitudinalForce,
-              lateralSpeed: input.lateralSpeed + response * tire.lateralForce,
-              angularSpeed: spin(tire.longitudinalForce).angularSpeed,
-            },
+            explicit
+              ? input
+              : {
+                  ...input,
+                  longitudinalSpeed: input.longitudinalSpeed + response * tire.longitudinalForce,
+                  lateralSpeed: input.lateralSpeed + response * tire.lateralForce,
+                  angularSpeed: spin(tire.longitudinalForce).angularSpeed,
+                },
             dt
           );
         const force = add(
@@ -788,7 +818,7 @@ export function applyVehicle(
   if (vehicle.state) {
     const reports = inertialWheels(world, vehicle, wheels, mass, ratio, axleTorque, brake, dt);
     // Commit the validated rack target only after all wheel loads succeed.
-    if (vehicle.rack) commandRack(world, vehicle.rack, steering);
+    if (vehicle.rack) commandRack(world, vehicle, steering);
     return { rpm, engineTorque: torque, ratio, wheels: reports };
   }
   const commands = wheels.map((w) => {

@@ -11,7 +11,7 @@ import type { ContactPair } from './contacts';
 import type { SimplexWork } from './simplex-cache';
 import type { Vec } from './vector';
 
-/** Work measured in the last scene pass, excluding analytical and recycled contacts. */
+/** Work measured in the last scene pass, continuous step or recording replay. */
 export interface ContactSimplexStats {
   /** Eligible core distance evaluations, including threshold rechecks. */
   readonly evaluations: number;
@@ -25,7 +25,7 @@ export interface ContactSimplexStats {
   readonly entries: number;
 }
 
-/** A separate scene cache for findContacts. The stepper never reads this object. */
+/** Explicit scene search hints. Kept separate from world snapshots and solver impulses. */
 export interface ContactSimplexCache {
   readonly stats: ContactSimplexStats;
   clear(): void;
@@ -47,7 +47,7 @@ function stats(state?: ContactSimplexState): ContactSimplexStats {
   });
 }
 
-/** Cache convex search hints across successive findContacts calls. */
+/** Cache convex search hints across contact queries or continuous steps. */
 export function createContactSimplexCache(): ContactSimplexCache {
   const cache: ContactSimplexCache = Object.freeze({
     get stats() {
@@ -159,9 +159,15 @@ export function startContactSearch(
   planar: boolean,
   slot: SimplexSlot
 ): SimplexWork {
-  const A = a.record.shape,
-    B = b.record.shape;
-  const seed = slot.seed;
+  return startSearch(a.record.shape, b.record.shape, planar, slot.seed);
+}
+
+function startSearch(
+  A: ShapeDescriptor,
+  B: ShapeDescriptor,
+  planar: boolean,
+  seed: ContactSimplex
+): SimplexWork {
   return {
     a: A,
     b: B,
@@ -174,16 +180,17 @@ export function startContactSearch(
   };
 }
 
+function indices({ a, b, result }: SimplexWork): ContactSimplex {
+  if (!result) return [];
+  return result.kind === 'planar'
+    ? result.pairs
+    : result.pairs.map((p) => [index(a, p.a), index(b, p.b)] as const);
+}
+
 export function endContactSearch(work: SimplexWork, slot: SimplexSlot) {
-  const { a, b, stats, result } = work;
+  const { stats } = work;
   const warm = stats.warmStarts > 0 && stats.evaluations === 1;
-  const pairs: ContactSimplex = warm
-    ? slot.seed
-    : !result
-      ? []
-      : result.kind === 'planar'
-        ? result.pairs
-        : result.pairs.map((p) => [index(a, p.a), index(b, p.b)] as const);
+  const pairs = warm ? slot.seed : indices(work);
   slot.result = { pairs, iterations: stats.iterations, warm, rechecked: stats.evaluations > 1 };
 }
 
@@ -241,3 +248,71 @@ export function simplexPass(world: World, cache?: ContactSimplexCache) {
   }
   return { slot, record, finish };
 }
+
+/** Keep speculative searches private across CCD retries. Only verified vertex
+ * indices are published after a successful step or a complete recording. */
+export function sweepPass(cache: ContactSimplexCache | undefined, planar: boolean) {
+  if (cache === undefined) return;
+  const binding = bindings.get(cache);
+  if (!binding) throw new TypeError('expected a cache from createContactSimplexCache');
+  type Entry = { a: ColliderHandle; b: ColliderHandle; work: SimplexWork };
+  const stats = {
+    evaluations: 0,
+    iterations: 0,
+    warmStarts: 0,
+    fallbacks: 0,
+    geometryChanged: false,
+  };
+  let active = new Map<string, Entry>();
+  let previous: Map<string, Entry> | undefined;
+  function search(a: ColliderHandle, b: ColliderHandle, A: ShapeDescriptor, B: ShapeDescriptor) {
+    const na = vertexCount(A),
+      nb = vertexCount(B);
+    if (!na || !nb || (planar ? na === 1 && nb === 1 : na <= 2 && nb <= 2)) return;
+    const key = a + ':' + b;
+    const prior = active.get(key) ?? previous?.get(key);
+    if (prior && prior.work.a === A && prior.work.b === B) {
+      active.set(key, prior);
+      return prior.work;
+    }
+    const old =
+      !previous && binding!.shapes.get(a) === A && binding!.shapes.get(b) === B
+        ? binding!.state?.pairs.get(key)
+        : undefined;
+    const seed = old && validSimplex(old, na, nb, planar) ? old : [];
+    const work = { ...startSearch(A, B, planar, seed), stats };
+    active.set(key, { a, b, work });
+    return work;
+  }
+  function nextFrame() {
+    // Keep the previous frame available for one more pass. New handles or
+    // changed geometry cannot borrow a previous child or fallback sphere.
+    previous = active;
+    active = new Map();
+  }
+  function finish() {
+    const shapes = new Map<ColliderHandle, ShapeDescriptor>();
+    const pairs = new Map<string, ContactSimplex>();
+    for (const [key, { a, b, work }] of active) {
+      const seed = indices(work);
+      if (!seed.length || !validSimplex(seed, vertexCount(work.a), vertexCount(work.b), planar))
+        continue;
+      shapes.set(a, work.a);
+      shapes.set(b, work.b);
+      pairs.set(key, seed);
+    }
+    bindings.set(cache!, {
+      shapes,
+      state: {
+        pairs,
+        evaluations: stats.evaluations,
+        warmStarts: stats.warmStarts,
+        iterations: stats.iterations,
+        fallbacks: stats.fallbacks,
+      },
+    });
+  }
+  return { search, nextFrame, finish };
+}
+
+export type SweepPass = ReturnType<typeof sweepPass>;

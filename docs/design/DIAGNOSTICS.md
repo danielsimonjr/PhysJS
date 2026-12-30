@@ -218,13 +218,15 @@ With Box contact tuning or `useContactDefaults`, the sequential solver applies t
 
 #### Retained mesh contacts in Box3D replay
 
+Direct scenes can select [live Box3D contact patches](COLLIDERS.md#live-box3d-contact-patches) for box and hull stacks and registered triangle meshes. Replay retains its own mesh grouping and split friction order.
+
 With Box3D contact tuning active or `useContactDefaults: true`, the sequential solver uses the retained footprint for both material mixing and motion. Each cluster solves up to four points across all admitted triangles. Hull faces within the same 0.996 normal threshold are clipped to the triangle before reduction, so a small tilt can keep all four supporting corners. The mesh response uses a 5 mm rest offset. Queries, sensor tests, collision callbacks and begin/end events still use the original geometry and individual triangles. Untuned replay and the optional cone friction solver keep per-triangle constraints.
 
 Each substep applies one soft compression pass, advances positions and relaxes normal loads. Twist resistance about the normal is bounded by the friction coefficient times the sum of each load multiplied by its distance to the centroid. Sliding friction uses a two-axis effective mass and a single Coulomb disk at the centroid before restitution. `postSolve` reports the retained points grouped by source triangle and assigns each an equal share of the central sliding impulse. The sum and moment of those shares reproduce the central impulse. A point can therefore have a nonzero sliding share with zero normal impulse.
 
 On a fresh clip, hull corners match cached solid-frame anchors on the same triangle within 10⁻⁸ m. For single-precision anchors from a native image the tolerance rises to 10⁻⁶ times the larger of 1 m and the local anchor length, still bounded by the solver's warm-start radius. Clipped points retain the usual two-anchor distance check. Changing triangles starts a new normal impulse for that corner. If another anchor survives, cached sliding shares from participating triangles can still contribute to the central friction impulse.
 
-With warm starting and contact recycling enabled, a hull on a static mesh or height field can reuse a complete footprint until its motion reaches the recycle distance. The default is 5 cm. Translation and a conservative bound on corner arcs are measured from the last clip. The hull must turn less than 10° and contact normals must stay aligned. The solver keeps the previous world-space lever arms and triangle assignments while updating separations from the transformed local anchors. This lets a corner travel a short distance across a seam before switching triangles. A missing or filtered owner, an incomplete footprint, a body opted out of recycling or an older snapshot without `CachedImpulse.meshAnchor` forces a fresh clip. New PhysJS snapshots preserve this optional metadata.
+With warm starting and contact recycling enabled, a hull on a static or translating mesh or static height field can reuse a complete footprint until its motion reaches the recycle distance. The default is 5 cm. Translation and a conservative bound on corner arcs are measured from the last clip. The hull must turn less than 10° and contact normals must stay aligned. The solver keeps the previous world-space lever arms and triangle assignments while updating separations from the transformed local anchors. This lets a corner travel a short distance across a seam before switching triangles. A missing or filtered owner, an incomplete footprint, a body opted out of recycling or an older snapshot without `CachedImpulse.meshAnchor` forces a fresh clip. New PhysJS snapshots preserve this optional metadata.
 
 The [retention tests](../../functions/tests/box-patch-retention.test.ts) compare [Box3D 0.1.0 measurements](../../functions/tests/fixtures/mesh-retention.json) on TypeScript, scalar WASM and auto-selected WASM. The recordings use the two-triangle square and hull dimensions above. For [12 cold impacts](../../functions/tests/fixtures/mesh-retention.b3rec), use offsets −1.2, −0.5, 0 and 0.5 m in each group of four. Set mesh friction to 0.25, solid friction to 1 and restitution to zero. Start with the same vertical speed and locked rotations for the first group. The other eight have free rotation and horizontal velocity (3, −1) m/s along X and Z. Give the last group 25 rad/s spin around Y. All 48 anchors matched, with normal impulses within 0.00007 N s. For the spinning hull centered over the seam, the native Y spin fell to 21.1584396 rad/s.
 
@@ -503,6 +505,34 @@ For Box2D a predicted displacement plus the rotational arc of the farthest point
 [Captured bullet tests](../../functions/tests/box-body.test.ts) use matching 2D and 3D recordings. Fire a dynamic ball of radius 0.1 m from x = −1 m at 100 m/s toward a stationary kinematic ball of the same radius at the origin. Set gravity, friction and restitution to zero. Before each new 0.02 s frame reset the projectile's position and velocity. On frames 1 and 4 both switches are on, on frame 2 the projectile flag is off, and on frame 3 only the world switch is off. With either switch off both engines passed through to x = 1 m. With both on, Box2D 3.2.0 and Box3D 0.1.0 reported x = −0.195 m at 100 m/s. PhysJS resolved the collision at x = −0.2 m with zero final speed in the same frame.
 
 The reader also applies recorded warm starting, sleeping and restitution threshold switches. A disabled global sleep switch wakes resting bodies. A dynamic body's native sleep flag and threshold map to `canSleep` and the two speed thresholds. PhysJS compares linear and angular speeds independently. Box combines the speed of the fastest point with a position-correction estimate. The transition times may differ.
+
+#### Angular integration during playback
+
+The default orientation update uses the exponential map. With `rotationIntegration: 'box'`, semi-implicit Euler uses the normalized complex increment in 2D or normalized quaternion increment in 3D. If angular speed is ω and the substep lasts h seconds, the turn is atan(ωh) or 2 atan(ωh/2) respectively. Velocity integration limits the spin magnitude to π/(4 Δt) rad/s using the full frame duration Δt. A subsequent constraint impulse can add spin. Bodies with the native `allowFastRotation` bit skip the limit. Pass the returned `fastRotation` set of native body IDs when resuming command playback with host-supplied bindings.
+
+```ts
+import { createContactSimplexCache, replayBoxRecording } from '@danielsimonjr/physjs';
+
+const simplexCache = createContactSimplexCache();
+const run = replayBoxRecording(bytes, {
+  rotationIntegration: 'box',
+  continuousResponse: 'deferred',
+  useContactDefaults: true,
+  simplexCache,
+});
+console.log(run.world.steps, run.fastRotation.size, simplexCache.stats);
+```
+
+The [rotation tests](../../functions/tests/sweep-cache.test.ts) use a 20 ms frame with four substeps and spheres or circles of radius 0.18 m. Create two bodies before starting the recording and two during capture. Give each pair opposite settings of the exemption bit and speeds of +75 rad/s for the first pair and −75 rad/s for the second. The capped speeds have magnitude 39.26991 rad/s. All [eight angles and speeds](../../functions/tests/fixtures/fast-rotation.csv) agree within 0.5 µrad and 5 µrad/s across TypeScript, scalar and automatic WASM.
+
+For the [impact positions](../../functions/tests/fixtures/swept-boxes.csv), use [Box2D](../../functions/tests/fixtures/swept-boxes.b2rec) and [Box3D](../../functions/tests/fixtures/swept-boxes.b3rec) with zero gravity and one 20 ms substep. Fire 32 boxes in each world at 100 m/s from x = −1.2 m toward fixed plates of half-extents 0.1 × 0.55 m. The projectile half-extents are 0.23 × 0.095 m. In 3D the plate and projectile half-depths are 0.4 and 0.155 m. Request a 0.2 rad initial turn around Z and use each engine's recorded starting orientation. Sweep eight offsets from 0 to 0.84 m at spins 0, 12, −25 and 45 rad/s.
+
+| Recording | Stops and misses | Peak X difference with default turns | Peak X difference with Box turns | Verified sweep reuse with Box turns |
+| --- | --- | ---: | ---: | ---: |
+| Box2D 3.2.0 | 26 and 6 | 28.90 mm | 1.96 mm | 90 of 142 evaluations |
+| Box3D 0.1.0 | 26 and 6 | 18.72 mm | 1.19 mm | 49 of 128 evaluations |
+
+Both columns use deferred response. All hit decisions agreed with the native captures and [sweep caching](MOTION.md#reusing-a-search-during-a-continuous-step) left the final checksums unchanged on these recordings. The native engines refine a separating-axis root within a band. PhysJS advances using a conservative bound, so residual differences persist even with matching orientation updates.
 
 ### Deferred impacts
 

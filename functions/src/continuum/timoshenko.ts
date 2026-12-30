@@ -2,7 +2,7 @@
  * strain and a linearly varying bending moment satisfy equilibrium
  * for an unloaded span. Section rotations and centerline slopes differ. */
 import { scalar } from './common';
-import type { BeamElement } from './frame';
+import type { BeamElement, FrameBeamElement } from './frame';
 
 /** Both directions use the local Y,Z translation order. */
 export interface BeamShear {
@@ -69,18 +69,95 @@ const points = [
   [0.6699905217924281, 0.32607257743127305],
   [0.9305681557970262, 0.17392742256872692],
 ] as const;
-export function bendingMass(beam: BeamElement, L: number, I: number, sign: number, lambda: number) {
+function bendingBlock(
+  density: number,
+  area: number,
+  L: number,
+  I: number,
+  sign: number,
+  lambda: number
+) {
   const block = Array.from({ length: 4 }, () => [0, 0, 0, 0]);
   for (const [t, weight] of points) {
     const { w, theta } = shapes(t, L, sign, lambda);
     for (let i = 0; i < 4; i++)
       for (let j = 0; j <= i; j++) {
-        block[i]![j]! +=
-          beam.density * L * weight * (beam.area * w[i]! * w[j]! + I * theta[i]! * theta[j]!);
+        block[i]![j]! += density * L * weight * (area * w[i]! * w[j]! + I * theta[i]! * theta[j]!);
         block[j]![i] = block[i]![j]!;
       }
   }
   return block;
+}
+
+/** Consistent mass interpolation in the measured, aligned Chrono convention.
+ * The elastic section fields and their shear parameters remain unchanged. */
+export interface TimoshenkoMassInterpolation {
+  readonly convention: 'chrono-10';
+  /** Native principal mass angle about the member axis, radians. */
+  readonly massAngle: number;
+  /** Kinetic shear parameters in member Y,Z translation order. */
+  readonly parameters: readonly number[];
+  /** 1/(1+phi) for each kinetic bending field. */
+  readonly bendingFraction: readonly number[];
+}
+
+/** Replace just the two transverse kinetic blocks of a conventional member.
+ * Section stiffness, elastic field recovery and imposed line loads all keep
+ * their usual interpolation. Gravity uses the resulting consistent mass. */
+export function interpolateMass(
+  mode: FrameBeamElement['massInterpolation'],
+  beam: BeamElement,
+  L: number,
+  shear: BeamShear | undefined,
+  mass: number[][]
+): TimoshenkoMassInterpolation | undefined {
+  if (mode === undefined || mode === 'elastic') return;
+  if (mode !== 'chrono-10') throw new RangeError('Invalid beam massInterpolation');
+  if (
+    !shear ||
+    beam.endSection !== undefined ||
+    beam.elasticCenter?.some(Boolean) ||
+    beam.massCenter?.some(Boolean) ||
+    beam.shearCenter?.some(Boolean) ||
+    beam.elasticAngle ||
+    beam.massAngle ||
+    beam.iyz ||
+    beam.massProduct ||
+    beam.shearCoupling
+  )
+    throw new RangeError(
+      'Chrono massInterpolation requires a prismatic centered aligned Timoshenko section'
+    );
+  const Jy = scalar('line inertia', beam.massInertia?.[0] ?? beam.density * beam.iy);
+  const Jz = scalar('line inertia', beam.massInertia?.[1] ?? beam.density * beam.iz);
+  const reverse = Jy > Jz;
+  const elastic = [beam.iz, beam.iy].map(
+    (I, k) => (12 * ((beam.young * I) / L)) / L / shear.rigidity[k]!
+  );
+  // Measured for ChElementBeamTaperedTimoshenko with coincident centers,
+  // diagonal material blocks and axis-aligned inertia. On ordering reversal
+  // the kinetic parameters exchange and acquire reciprocal factors of five.
+  const parameters = (reverse ? [5 * elastic[1]!, elastic[0]! / 5] : elastic).map((p) =>
+    scalar('mass shear parameter', p)
+  );
+  const bendingFraction = parameters.map((p) => 1 / (1 + p));
+  if (reverse) {
+    const lineMass = scalar('line mass', beam.density * beam.area);
+    for (const [k, ids] of [
+      [1, 5, 7, 11],
+      [2, 4, 8, 10],
+    ].entries()) {
+      const block = bendingBlock(1, lineMass, L, k ? Jy : Jz, k ? -1 : 1, bendingFraction[k]!);
+      for (const [a, i] of ids.entries())
+        for (const [b, j] of ids.entries()) mass[i]![j] = block[a]![b]!;
+    }
+  }
+  return {
+    convention: 'chrono-10',
+    massAngle: reverse ? -Math.PI / 2 : 0,
+    parameters,
+    bendingFraction,
+  };
 }
 
 /** Interpolated section at a normalized reference coordinate. All
@@ -224,7 +301,7 @@ export function localMatrices(
         [-a, -b, a, -b],
         [b, d, -b, c],
       ]);
-      block(mass, indices, 1, bendingMass(beam, l, moment, sign, fraction));
+      block(mass, indices, 1, bendingBlock(density, area, l, moment, sign, fraction));
       return;
     }
     block(stiffness, indices, (young * moment) / l ** 3, [

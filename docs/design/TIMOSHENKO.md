@@ -100,7 +100,28 @@ Use `ChSystemSMC`, one thread, sparse LU, no gravity or damping and `ChElementBe
 
 Use lengths 0.4, 1 and 2.3 m. Set `SetLumpedMassMatrixType` to each boolean and also repeat after exchanging the two bending and inertia values (`reverse = 1`). Request `GetKRMmatricesLocal(K, 1, 0, 0, 0)` and `ComputeKRMmatricesGlobal(M, 0, 0, 1)` at the undeformed pose. Both PhysJS rest stiffness formulations agree within 4.27 × 10⁻¹⁴ in absolute SI component values. The spatial lumped inertia agrees within 2.23 × 10⁻¹⁶ on every lumped case. The linear consistent inertia agrees to the same tolerance on the six cases with Iy < Iz.
 
-**Ordering matters in the native consistent mass control.** With reversed bending and inertia values, the native mass principal angle becomes −π/2. For L = 1 m and (8, 12) N it reports mass shear parameters (10, 0.3) while the elastic parameters are (1.5, 2). The largest absolute consistent mass discrepancy across the six reversed cases is 0.03886 in SI matrix entries. PhysJS uses the elastic interpolation in both inertia orderings. A 90° rotation of the section axes accompanied by swapping both inertias and both shear rigidities leaves its assembled world matrices unchanged.
+**Ordering matters in the native consistent mass control.** With reversed bending and inertia values, the native mass principal angle becomes −π/2. For L = 1 m and (8, 12) N it reports mass shear parameters (10, 0.3) while the elastic parameters are (1.5, 2). The largest absolute consistent mass discrepancy across the six reversed cases is 0.03886 in SI matrix entries. By default PhysJS uses the elastic interpolation in both inertia orderings. A 90° rotation of the section axes accompanied by swapping both inertias and both shear rigidities leaves its assembled world matrices unchanged.
+
+### Optional native consistent mass
+
+Select `massInterpolation: 'chrono-10'` on an individual `FrameBeamElement` or conventional `WarpingBeamElement`. The [example](../../examples/timoshenko-mass.ts) compares the two interpolations on the same release test. Use it in version 1 JSON or YAML for `frame`, `warping-frame` or `sparse-warping-frame`. The default `'elastic'` keeps the preceding invariant behavior.
+
+The compatibility option requires a prismatic Timoshenko member with coincident centers and diagonal section properties aligned to local Y and Z. It allows independent `massInertia: [Jy, Jz]` in kg m per unit length. Otherwise Jy and Jz equal density times iy and iz. Omit endSection. The convention does not apply to spatial lumped masses, inclined section axes, fully populated matrices or variable sections.
+
+Use elastic shear parameters φy = 12 E Iz / (Sy L²) and φz = 12 E Iy / (Sz L²). The following rule reproduces the measured kinetic parameters of Chrono 10.0.0 with artificial inertia disabled.
+
+| Aligned inertias | Principal mass angle | Kinetic parameters for Y, Z |
+| --- | ---: | --- |
+| Jy ≤ Jz | 0 | φy, φz |
+| Jy > Jz | −π/2 | 5 φz, φy / 5 |
+
+Each bending block integrates the velocity shapes using its kinetic parameter. Rotary weights remain Jz for Y displacement and Jy for Z displacement. This preserves the kinetic energy of a rigid mode. The ordering dependence is empirical. A small perturbation across equal inertias can change the result discontinuously. Keep the elastic default for models requiring invariance to a relabeling of principal axes.
+
+Read `model.elements[i].massInterpolation` on the compatibility path for the selected `massAngle`, `parameters` and `bendingFraction`. Stiffness and elastic fields keep their usual interpolation. The selected matrix participates in gravity, mass damping, modal analysis, dynamics and energy. In a warping frame only the two transverse bending blocks change. The original independent twist and warping field remains in use.
+
+The [ordering tests](../../functions/tests/timoshenko-mass.test.ts) include the twelve original consistent controls and [independent line inertia controls](../../functions/tests/fixtures/chrono-timoshenko-ordering.csv). The new native sweep varied EA, GJ, both shear rigidities, both bending rigidities and both line inertias independently, including a tie and opposite bending and mass orders. It sampled 14 sections at 0.45, 1 and 1.8 m. Across the 42 matrix pairs the largest absolute stiffness difference was 9.10e−13. The peak mass difference fell from 0.04689 to 1.12e−15 in SI matrix entries. The dense and sparse warping members agreed to the same tolerance in the 10 × 10 blocks excluding twist. Chrono's two-node reference does not test the warping field.
+
+A second control used one, two and four elements, four sections and steps of 1 or 2 ms. Disable native corotation and geometric stiffness. Apply a world force (0, −0.002, 0.0015) N at the free tip for 12 ms then release for 8 ms. Across the 96 samples the maximum transverse position discrepancy was 6.67e−17 m for the dense frame, 2.77e−14 m for sparse warping. Maximum Y and Z angular velocity differences were 1.55e−13 and 7.68e−11 rad/s respectively. The native result also had small X rotations and angular velocities, with peak differences of 1.15e−10 rad and 9.87e−9 rad/s. These linear members have zero twist for this centered transverse loading.
 
 ### Static and transient paths
 

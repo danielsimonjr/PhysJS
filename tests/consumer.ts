@@ -2,6 +2,17 @@
 // ambient Node or Bun types, or skipped declaration checks.
 import {
   type CharacterOptions,
+  type Fmi3LinkPort,
+  type RayVehicleOptions,
+  type LoadedScenario,
+  type BoxSensorEvent,
+  type BoxSweepState,
+  type ShaftGearSelector,
+  createRayVehicle,
+  updateRayVehicle,
+  stepScenarioReduced,
+  setShaftGearbox,
+  getShaftEngineState,
   type CharacterPushOptions,
   type BoxContactImpulse,
   type Fmi3ExportOptions,
@@ -867,3 +878,20 @@ export function compareWarpingSolvers(options: WarpingFrameOptions) {
 }
 export const characterPush: CharacterPushOptions = { mass: 70, dt: 1 / 60, pushPrediction: 0.05 };
 export const impulseTransfer = (contact: BoxContactImpulse) => contact.transferredNormalImpulse;
+
+export const rotorMarker: Fmi3LinkPort = {
+  name: 'motor',
+  mechanism: 'input',
+  link: 'rotor',
+  loads: true,
+};
+export function driveRays(world: World, body: BodyHandle, options: RayVehicleOptions) {
+  const car = createRayVehicle(world, body, options);
+  return updateRayVehicle(world, car, 1 / 60);
+}
+export function coupledEngines(scene: LoadedScenario, selector: ShaftGearSelector) {
+  setShaftGearbox(scene.world, 'box', selector);
+  stepScenarioReduced(scene, 1 / 240, { rigidStepper: createWasmStepper() });
+  return getShaftEngineState(scene.world, 'motor');
+}
+export type MeasuredSweep = { sensors: readonly BoxSensorEvent[]; sweep: BoxSweepState };

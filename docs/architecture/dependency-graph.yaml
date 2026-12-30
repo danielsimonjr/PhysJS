@@ -2,9 +2,9 @@ metadata:
   name: physjs
   schemaVersion: 2.0.0
   language: typescript
-  totalFiles: 773
+  totalFiles: 795
   totalModules: 5
-  totalExports: 3246
+  totalExports: 3391
 modules:
   src:
     assembly/bench-constraints.mjs:
@@ -402,6 +402,8 @@ modules:
             - PlanetaryRecord
             - ClutchRecord
             - TorqueConverterRecord
+            - ShaftEngineRecord
+            - ShaftGearboxRecord
             - JointStore
           typeOnly: true
         - file: core/src/types/numeric.ts
@@ -539,6 +541,8 @@ modules:
         - PlanetaryRecord
         - ClutchRecord
         - TorqueConverterRecord
+        - ShaftEngineRecord
+        - ShaftGearboxRecord
         - JointStore
         - NumericInput
         - NumericOutput
@@ -687,6 +691,8 @@ modules:
         - PlanetaryRecord
         - ClutchRecord
         - TorqueConverterRecord
+        - ShaftEngineRecord
+        - ShaftGearboxRecord
         - JointStore
     core/src/types/numeric.ts:
       externalDependencies: []
@@ -1193,6 +1199,10 @@ modules:
             - ColliderRecord
             - World
           typeOnly: true
+        - file: functions/src/box-discovery.ts
+          imports:
+            - SpatialDiscovery
+          typeOnly: true
         - file: functions/src/box-events.ts
           imports:
             - BoxEvents
@@ -1329,6 +1339,7 @@ modules:
             - isBodyEnabled
           typeOnly: false
       exports:
+        - readPlanarDiscovery
         - readDiscovery
         - SpatialDiscovery
     functions/src/box-drive-impulse.ts:
@@ -1992,6 +2003,14 @@ modules:
         - '@danielsimonjr/mathts-functions'
       nodeDependencies: []
       internalDependencies:
+        - file: functions/src/box-sensors.ts
+          imports:
+            - OrderedSensors
+            - sweepDiscovery
+            - BoxSweepState
+            - BoxSensorState
+            - BoxSensorEvent
+          typeOnly: false
         - file: functions/src/box-discovery.ts
           imports:
             - SpatialDiscovery
@@ -2213,6 +2232,8 @@ modules:
         - boxMaterial
         - checkBoxCorners
         - checkBoxContactSubscriptions
+        - checkSensorTiming
+        - checkSweepOrder
         - checkBoxOrder
         - checkBoxWeldSolver
         - replayBoxCommands
@@ -2273,13 +2294,44 @@ modules:
         - BoxExtent
         - boxExtents
         - boxSweeps
+    functions/src/box-sensors.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: core/src/index.ts
+          imports:
+            - BodyHandle
+            - ColliderHandle
+            - World
+          typeOnly: true
+        - file: functions/src/box-proxy-tree.ts
+          imports:
+            - Discovery
+          typeOnly: true
+        - file: functions/src/world/bodies.ts
+          imports:
+            - getBodyType
+            - isBodyEnabled
+          typeOnly: false
+      exports:
+        - BoxSensorEvent
+        - BoxSweepState
+        - BoxSensorState
+        - sweepDiscovery
+        - OrderedSensors
     functions/src/box-snapshot.ts:
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
+        - file: functions/src/box-sensors.ts
+          imports:
+            - BoxSensorState
+            - BoxSweepState
+          typeOnly: true
         - file: functions/src/box-discovery.ts
           imports:
             - readDiscovery
+            - readPlanarDiscovery
           typeOnly: false
         - file: functions/src/dynamics/box-topology.ts
           imports:
@@ -2364,6 +2416,8 @@ modules:
             - checkBoxCorners
             - checkBoxWeldSolver
             - checkBoxOrder
+            - checkSensorTiming
+            - checkSweepOrder
             - checkBoxContactSubscriptions
             - Payload
             - replayBoxCommands
@@ -5465,6 +5519,44 @@ modules:
       exports:
         - shape
         - blend
+    functions/src/continuum/beam-checkpoint.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/continuum/common.ts
+          imports:
+            - fields
+            - scalar
+          typeOnly: false
+        - file: functions/src/world/validate.ts
+          imports:
+            - readValue
+          typeOnly: false
+        - file: functions/src/continuum/cosserat.ts
+          imports:
+            - validateCosseratHistory
+          typeOnly: false
+        - file: functions/src/continuum/spatial-system.ts
+          imports:
+            - validateSpatial
+          typeOnly: false
+        - file: functions/src/continuum/spatial-beam.ts
+          imports:
+            - SpatialBeam
+            - SparseSpatialBeam
+          typeOnly: true
+      exports:
+        - SpatialBeamCheckpoint
+        - spatialBeamCheckpoint
+        - restoreSpatialBeam
+    functions/src/continuum/beam-differential.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies: []
+      exports:
+        - Jet
+        - Vector
+        - beamDifferential
     functions/src/continuum/beam-geometry.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -5578,6 +5670,36 @@ modules:
         - pointLaw
         - rotatingCell
         - cornerLaw
+    functions/src/continuum/cosserat.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/continuum/spline-geometry.ts
+          imports:
+            - BeamSpline
+          typeOnly: true
+        - file: functions/src/world/validate.ts
+          imports:
+            - readValue
+          typeOnly: false
+        - file: functions/src/continuum/common.ts
+          imports:
+            - fields
+          typeOnly: false
+        - file: functions/src/continuum/nonlinear.ts
+          imports:
+            - InvalidDeformation
+          typeOnly: false
+      exports:
+        - CosseratPlasticity
+        - CosseratBeam
+        - CosseratHistory
+        - CosseratResponse
+        - CosseratLaw
+        - cosseratLaw
+        - validateCosseratHistory
+        - cosseratTrial
+        - cosseratSectionResponse
     functions/src/continuum/coupling.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -6225,24 +6347,40 @@ modules:
           typeOnly: false
         - file: functions/src/continuum/spatial-beam.ts
           imports:
+            - BeamSpline
+            - CosseratBeam
+            - CosseratHistory
+            - CosseratPlasticity
+            - CosseratResponse
             - SparseSpatialBeam
             - SparseSpatialBeamResponse
             - SpatialBeam
+            - SpatialBeamCheckpoint
+            - SpatialBeamElement
             - SpatialBeamInertia
             - SpatialBeamNode
             - SpatialBeamOptions
             - SpatialBeamResponse
             - SpatialMember
             - SpatialMemberResult
+            - SplineFrame
+            - SplineShape
+            - SplineSpan
+            - SplineStation
+            - cosseratSectionResponse
             - createSparseSpatialBeam
             - createSpatialBeam
+            - restoreSpatialBeam
             - solveSparseSpatialBeam
             - solveSpatialBeam
             - sparseSpatialBeamResponse
+            - spatialBeamCheckpoint
             - spatialBeamInertia
             - spatialBeamResponse
             - spatialBeamRotation
             - spatialBeamSection
+            - spatialBeamSplineFrame
+            - spatialBeamSplineLoad
             - stepSparseSpatialBeam
             - stepSpatialBeam
           typeOnly: false
@@ -8957,6 +9095,62 @@ modules:
         - '@danielsimonjr/mathts-functions'
       nodeDependencies: []
       internalDependencies:
+        - file: functions/src/continuum/spline-geometry.ts
+          imports:
+            - splineSpans
+            - splineMass
+            - splineShape
+            - weighted
+          typeOnly: false
+        - file: functions/src/continuum/spline-element.ts
+          imports:
+            - prepareSpline
+            - splineElement
+            - splineSection
+          typeOnly: false
+        - file: functions/src/continuum/spline-rotation.ts
+          imports:
+            - SplineWorkspace
+          typeOnly: true
+        - file: functions/src/continuum/spline-geometry.ts
+          imports:
+            - BeamSpline
+            - SplineSpan
+            - SplineShape
+          typeOnly: true
+        - file: functions/src/continuum/spline-element.ts
+          imports:
+            - spatialBeamSplineFrame
+            - spatialBeamSplineLoad
+            - SplineFrame
+            - SplineStation
+          typeOnly: false
+        - file: functions/src/continuum/cosserat.ts
+          imports:
+            - cosseratLaw
+            - validateCosseratHistory
+            - CosseratBeam
+            - CosseratResponse
+          typeOnly: false
+        - file: functions/src/continuum/beam-checkpoint.ts
+          imports:
+            - restoreSpatialBeam
+            - SpatialBeamCheckpoint
+          typeOnly: false
+        - file: functions/src/continuum/cosserat.ts
+          imports:
+            - cosseratSectionResponse
+            - CosseratBeam
+            - CosseratHistory
+            - CosseratPlasticity
+            - CosseratResponse
+          typeOnly: false
+        - file: functions/src/continuum/beam-checkpoint.ts
+          imports:
+            - spatialBeamCheckpoint
+            - restoreSpatialBeam
+            - SpatialBeamCheckpoint
+          typeOnly: false
         - file: functions/src/continuum/spatial-linear.ts
           imports:
             - denseTangent
@@ -9002,6 +9196,7 @@ modules:
         - file: functions/src/continuum/timoshenko.ts
           imports:
             - sectionResult
+            - beamShear
             - BeamSectionResult
           typeOnly: false
         - file: functions/src/continuum/tapered-beam.ts
@@ -9035,9 +9230,25 @@ modules:
             - SpatialMemberResult
           typeOnly: true
       exports:
+        - BeamSpline
+        - SplineSpan
+        - SplineShape
+        - spatialBeamSplineFrame
+        - spatialBeamSplineLoad
+        - SplineFrame
+        - SplineStation
+        - cosseratSectionResponse
+        - CosseratBeam
+        - CosseratHistory
+        - CosseratPlasticity
+        - CosseratResponse
+        - spatialBeamCheckpoint
+        - restoreSpatialBeam
+        - SpatialBeamCheckpoint
         - SpatialMember
         - SpatialMemberResult
         - SpatialBeamNode
+        - SpatialBeamElement
         - SpatialBeamOptions
         - SpatialBeam
         - SpatialBeamResponse
@@ -9060,6 +9271,26 @@ modules:
         - '@danielsimonjr/mathts-functions'
       nodeDependencies: []
       internalDependencies:
+        - file: functions/src/continuum/spline-geometry.ts
+          imports:
+            - SplineSpan
+          typeOnly: true
+        - file: functions/src/continuum/spline-element.ts
+          imports:
+            - SplineStation
+          typeOnly: true
+        - file: functions/src/continuum/beam-differential.ts
+          imports:
+            - beamDifferential
+            - Jet
+            - Vector
+          typeOnly: false
+        - file: functions/src/continuum/cosserat.ts
+          imports:
+            - cosseratTrial
+            - CosseratLaw
+            - CosseratResponse
+          typeOnly: false
         - file: functions/src/continuum/tapered-beam.ts
           imports:
             - BeamProfile
@@ -9396,6 +9627,124 @@ modules:
         - SpatialLaw
         - solveSpatial
         - solveSparseSpatial
+    functions/src/continuum/spline-element.ts:
+      externalDependencies:
+        - '@danielsimonjr/mathts-functions'
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/multibody/spherical.ts
+          imports:
+            - rotationVector
+          typeOnly: false
+        - file: functions/src/continuum/cosserat.ts
+          imports:
+            - cosseratTrial
+            - CosseratResponse
+          typeOnly: false
+        - file: functions/src/continuum/spline-geometry.ts
+          imports:
+            - regular
+            - splineShape
+            - weighted
+            - SplineShape
+            - SplineSpan
+          typeOnly: false
+        - file: functions/src/continuum/spline-rotation.ts
+          imports:
+            - splineFrame
+            - differential
+            - Differential
+            - SplineWorkspace
+          typeOnly: false
+        - file: functions/src/continuum/spatial-element.ts
+          imports:
+            - SpatialMember
+            - SpatialMemberResult
+          typeOnly: true
+        - file: functions/src/continuum/beam-differential.ts
+          imports:
+            - Vector
+          typeOnly: true
+        - file: functions/src/continuum/shell-distance.ts
+          imports:
+            - inner
+          typeOnly: false
+        - file: functions/src/world/validate.ts
+          imports:
+            - readValue
+          typeOnly: false
+        - file: functions/src/continuum/spatial-beam.ts
+          imports:
+            - SpatialBeam
+            - SparseSpatialBeam
+          typeOnly: true
+        - file: functions/src/continuum/spatial-system.ts
+          imports:
+            - validateSpatial
+          typeOnly: false
+      exports:
+        - SplineStation
+        - prepareSpline
+        - splineElement
+        - splineSection
+        - SplineFrame
+        - spatialBeamSplineFrame
+        - spatialBeamSplineLoad
+    functions/src/continuum/spline-geometry.ts:
+      externalDependencies:
+        - '@danielsimonjr/mathts-functions'
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/world/validate.ts
+          imports:
+            - readValue
+          typeOnly: false
+        - file: functions/src/continuum/common.ts
+          imports:
+            - fields
+            - scalar
+          typeOnly: false
+        - file: functions/src/continuum/shell-distance.ts
+          imports:
+            - roots
+            - inner
+          typeOnly: false
+        - file: functions/src/continuum/nonlinear.ts
+          imports:
+            - InvalidDeformation
+          typeOnly: false
+      exports:
+        - BeamSpline
+        - SplineShape
+        - SplineSpan
+        - weighted
+        - regular
+        - splineShape
+        - splineSpans
+        - splineMass
+    functions/src/continuum/spline-rotation.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/continuum/beam-differential.ts
+          imports:
+            - beamDifferential
+            - Vector
+          typeOnly: false
+        - file: functions/src/continuum/spline-geometry.ts
+          imports:
+            - SplineShape
+            - SplineSpan
+          typeOnly: true
+        - file: functions/src/continuum/nonlinear.ts
+          imports:
+            - InvalidDeformation
+          typeOnly: false
+      exports:
+        - Differential
+        - SplineWorkspace
+        - differential
+        - splineFrame
     functions/src/continuum/structure.ts:
       externalDependencies:
         - '@danielsimonjr/mathts-functions'
@@ -10318,6 +10667,86 @@ modules:
         - setPersistentLoad
         - addPersistentLoad
         - clearPersistentLoad
+    functions/src/dynamics/ray-vehicle.ts:
+      externalDependencies:
+        - '@danielsimonjr/mathts-functions'
+      nodeDependencies: []
+      internalDependencies:
+        - file: core/src/index.ts
+          imports:
+            - BodyHandle
+            - NumericInput
+            - RayHit
+            - World
+          typeOnly: true
+        - file: functions/src/collision/pose.ts
+          imports:
+            - pointToWorld
+            - directionToWorld
+          typeOnly: false
+        - file: functions/src/collision/queries.ts
+          imports:
+            - raycast
+            - QueryFilter
+          typeOnly: false
+        - file: functions/src/collision/vector.ts
+          imports:
+            - add
+            - AXES
+            - cross
+            - dot
+            - length
+            - neg
+            - scale
+            - sub
+            - unit
+            - Vec
+          typeOnly: false
+        - file: functions/src/continuum/common.ts
+          imports:
+            - fields
+            - scalar
+            - vector
+          typeOnly: false
+        - file: functions/src/world/bodies.ts
+          imports:
+            - getBodyType
+            - getLinearVelocity
+            - getAngularVelocity
+            - getPosition
+            - setLinearVelocity
+            - setAngularVelocity
+          typeOnly: false
+        - file: functions/src/world/mass-frame.ts
+          imports:
+            - originPose
+          typeOnly: false
+        - file: functions/src/dynamics/actions.ts
+          imports:
+            - velocityAtPoint
+          typeOnly: false
+        - file: functions/src/dynamics/mass-properties.ts
+          imports:
+            - getBodyMassProperties
+            - BodyMassProperties
+          typeOnly: false
+        - file: functions/src/dynamics/pending-loads.ts
+          imports:
+            - requireEnabledChassis
+          typeOnly: false
+      exports:
+        - RayVehicleWheelOptions
+        - RayVehicleOptions
+        - RayVehicleWheel
+        - RayVehicleState
+        - RayVehicle
+        - RayVehicleContact
+        - createRayVehicle
+        - addRayVehicleWheel
+        - setRayVehicleWheel
+        - getRayVehicleState
+        - setRayVehicleState
+        - updateRayVehicle
     functions/src/dynamics/response.ts:
       externalDependencies:
         - '@danielsimonjr/mathts-functions'
@@ -10688,6 +11117,20 @@ modules:
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
+        - file: functions/src/multibody/checkpoint.ts
+          imports:
+            - snapshotMultibodyScenes
+            - restoreMultibodyScenes
+          typeOnly: false
+        - file: functions/src/multibody/scenario.ts
+          imports:
+            - stepScenarioReduced
+          typeOnly: false
+        - file: functions/src/fmi/mechanisms.ts
+          imports:
+            - linkMarkers
+            - LinkTarget
+          typeOnly: false
         - file: functions/src/dynamics/actions.ts
           imports:
             - applyForceAtPoint
@@ -10699,6 +11142,7 @@ modules:
         - file: functions/src/scenario.ts
           imports:
             - createScenario
+            - LoadedScenario
             - Scenario
           typeOnly: false
         - file: functions/src/world/bodies.ts
@@ -10734,6 +11178,7 @@ modules:
           typeOnly: true
       exports:
         - Fmi3ExportPort
+        - Fmi3LinkPort
         - Fmi3ExportOptions
         - exportFmi3Scenario
     functions/src/fmi/fmi2.ts:
@@ -10923,6 +11368,7 @@ modules:
           imports:
             - Fmi3ExportOptions
             - Fmi3ExportPort
+            - Fmi3LinkPort
             - exportFmi3Scenario
           typeOnly: false
       exports:
@@ -11011,6 +11457,40 @@ modules:
         - Fmi3IntermediateUpdate
         - fmi3IntermediateReferences
         - intermediateStep
+    functions/src/fmi/mechanisms.ts:
+      externalDependencies:
+        - '@danielsimonjr/mathts-functions'
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/collision/vector.ts
+          imports:
+            - add
+            - cross
+            - dot
+          typeOnly: false
+        - file: functions/src/multibody/dynamics.ts
+          imports:
+            - columns
+            - forwardKinematics
+            - MultibodyFrame
+          typeOnly: false
+        - file: functions/src/scenario.ts
+          imports:
+            - LoadedScenario
+          typeOnly: true
+        - file: functions/src/world/planar.ts
+          imports:
+            - readWorldRotation
+            - readWorldVector
+          typeOnly: false
+        - file: functions/src/fmi/frames.ts
+          imports:
+            - FmiMarker
+            - FmiMovingFrame
+          typeOnly: true
+      exports:
+        - LinkTarget
+        - linkMarkers
     functions/src/fmi/schedule.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -11799,6 +12279,27 @@ modules:
             - ClutchThermalOptions
             - ClutchThermalState
           typeOnly: true
+        - file: functions/src/joints/shaft-gearbox.ts
+          imports:
+            - addShaftGearbox
+            - setShaftGearbox
+            - removeShaftGearbox
+            - getShaftGearboxState
+            - ShaftGearboxDescriptor
+            - ShaftGearSelector
+            - ShaftGearboxState
+          typeOnly: false
+        - file: functions/src/joints/shaft-engine.ts
+          imports:
+            - addShaftEngine
+            - setShaftEngine
+            - removeShaftEngine
+            - getShaftEngineState
+            - ShaftEngineDescriptor
+            - ShaftEngineCommand
+            - ShaftEngineGovernor
+            - ShaftEngineState
+          typeOnly: false
         - file: functions/src/joints/torque-converter.ts
           imports:
             - addTorqueConverter
@@ -11996,6 +12497,7 @@ modules:
             - BeamSectionProperties
             - BeamSectionResult
             - BeamShear
+            - BeamSpline
             - CohesiveInterface
             - CohesiveLaw
             - CohesivePoint
@@ -12003,6 +12505,10 @@ modules:
             - Continuum
             - ContinuumScenario
             - CorotationalStress
+            - CosseratBeam
+            - CosseratHistory
+            - CosseratPlasticity
+            - CosseratResponse
             - DirectSkinOptions
             - DruckerPragerOptions
             - DruckerPragerResponse
@@ -12150,6 +12656,8 @@ modules:
             - SparseStructure
             - SparseWarpingFrame
             - SpatialBeam
+            - SpatialBeamCheckpoint
+            - SpatialBeamElement
             - SpatialBeamInertia
             - SpatialBeamNode
             - SpatialBeamOptions
@@ -12167,6 +12675,10 @@ modules:
             - SpatialShellOptions
             - SpatialShellResponse
             - SpatialShellSection
+            - SplineFrame
+            - SplineShape
+            - SplineSpan
+            - SplineStation
             - StructuralElement
             - StructuralMode
             - Structure
@@ -12204,6 +12716,7 @@ modules:
             - bindSoftSkin
             - closestAncfCable
             - closestAncfCablePair
+            - cosseratSectionResponse
             - coupleFluid
             - createAncfBeam
             - createAncfCable
@@ -12264,6 +12777,7 @@ modules:
             - removeSoftClusterMesh
             - resetSoftPlasticity
             - restoreSoftClusterJointState
+            - restoreSpatialBeam
             - sampleAncfCablePairs
             - sampleSoftSkin
             - serializeContinuum
@@ -12328,10 +12842,13 @@ modules:
             - sparseSpatialShellResponse
             - sparseStructureModes
             - sparseWarpingFrameModes
+            - spatialBeamCheckpoint
             - spatialBeamInertia
             - spatialBeamResponse
             - spatialBeamRotation
             - spatialBeamSection
+            - spatialBeamSplineFrame
+            - spatialBeamSplineLoad
             - spatialShellPressure
             - spatialShellResponse
             - spatialShellRotation
@@ -12394,6 +12911,21 @@ modules:
             - moveCharacterAndPush
             - previewRayWheel
             - solveCharacterCollisionImpulses
+          typeOnly: false
+        - file: functions/src/dynamics/ray-vehicle.ts
+          imports:
+            - RayVehicle
+            - RayVehicleContact
+            - RayVehicleOptions
+            - RayVehicleState
+            - RayVehicleWheel
+            - RayVehicleWheelOptions
+            - addRayVehicleWheel
+            - createRayVehicle
+            - getRayVehicleState
+            - setRayVehicleState
+            - setRayVehicleWheel
+            - updateRayVehicle
           typeOnly: false
         - file: functions/src/world/continuous.ts
           imports:
@@ -12764,6 +13296,8 @@ modules:
             - multibodyMimicState
             - multibodyPlanetaryState
             - multibodySceneJointState
+            - multibodyShaftEngineState
+            - multibodyShaftGearboxState
             - multibodyShaftNetworkState
             - multibodyTorqueConverterState
             - restoreMultibodyScenes
@@ -12771,6 +13305,10 @@ modules:
             - setMultibodyDrive
             - setMultibodySceneJointDrive
             - setMultibodyShaftClutch
+            - setMultibodyShaftEngine
+            - setMultibodyShaftGearbox
+            - setMultibodyShaftNetworkEngine
+            - setMultibodyShaftNetworkGearbox
             - setMultibodySphericalDrive
             - setMultibodyTargets
             - snapshotMultibodyScenes
@@ -12990,6 +13528,12 @@ modules:
           imports:
             - BoxSubscriptions
           typeOnly: true
+        - file: functions/src/box-sensors.ts
+          imports:
+            - BoxSensorEvent
+            - BoxSensorState
+            - BoxSweepState
+          typeOnly: true
         - file: functions/src/box-world.ts
           imports:
             - BoxWorldSettings
@@ -13120,6 +13664,7 @@ modules:
             - Fmi3IntermediateSample
             - Fmi3IntermediateUpdate
             - Fmi3Interval
+            - Fmi3LinkPort
             - Fmi3ModelExchange
             - Fmi3Port
             - Fmi3ScheduleDescription
@@ -13352,6 +13897,21 @@ modules:
         - ClutchState
         - ClutchThermalOptions
         - ClutchThermalState
+        - addShaftGearbox
+        - setShaftGearbox
+        - removeShaftGearbox
+        - getShaftGearboxState
+        - ShaftGearboxDescriptor
+        - ShaftGearSelector
+        - ShaftGearboxState
+        - addShaftEngine
+        - setShaftEngine
+        - removeShaftEngine
+        - getShaftEngineState
+        - ShaftEngineDescriptor
+        - ShaftEngineCommand
+        - ShaftEngineGovernor
+        - ShaftEngineState
         - addTorqueConverter
         - removeTorqueConverter
         - getTorqueConverterState
@@ -13476,6 +14036,9 @@ modules:
         - BoxCustomFilter
         - BoxContactState
         - BoxSubscriptions
+        - BoxSensorEvent
+        - BoxSensorState
+        - BoxSweepState
         - BoxWorldSettings
         - box2DContactHooks
         - box2DJointEvents
@@ -13834,6 +14397,14 @@ modules:
             - SphericalLimits
             - SteeringDrive
           typeOnly: false
+        - file: functions/src/joints/shaft-gearbox.ts
+          imports:
+            - removeShaftGearbox
+          typeOnly: false
+        - file: functions/src/joints/shaft-engine.ts
+          imports:
+            - removeShaftEngine
+          typeOnly: false
         - file: functions/src/joints/torque-converter.ts
           imports:
             - removeTorqueConverter
@@ -14018,11 +14589,24 @@ modules:
             - activeClutch
             - shaftJoints
             - shaftDevices
+            - shaftChannels
+            - ShaftContributions
+            - ShaftKind
           typeOnly: false
         - file: functions/src/joints/planetary.ts
           imports:
             - planetaryMeshRows
             - planetaryBearingRows
+          typeOnly: false
+        - file: functions/src/joints/shaft-gearbox.ts
+          imports:
+            - gearboxLoad
+            - recordGearbox
+          typeOnly: false
+        - file: functions/src/joints/shaft-engine.ts
+          imports:
+            - engineLoad
+            - recordEngine
           typeOnly: false
         - file: functions/src/joints/torque-converter.ts
           imports:
@@ -14164,6 +14748,99 @@ modules:
         - springSettings
         - checkedSpringSettings
         - specialControls
+    functions/src/joints/shaft-engine.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: core/src/index.ts
+          imports:
+            - JointHandle
+            - NumericInput
+            - ShaftEngineRecord
+            - World
+          typeOnly: true
+        - file: functions/src/continuum/common.ts
+          imports:
+            - fields
+            - scalar
+            - finite
+          typeOnly: false
+        - file: functions/src/world/validate.ts
+          imports:
+            - readValue
+          typeOnly: false
+        - file: functions/src/joints/joints.ts
+          imports:
+            - getJointCoordinate
+          typeOnly: false
+        - file: functions/src/joints/shafts.ts
+          imports:
+            - rotaryPort
+            - shaftJoints
+            - shaftPorts
+            - wakeShafts
+          typeOnly: false
+      exports:
+        - ShaftEngineCommand
+        - ShaftEngineGovernor
+        - ShaftEngineDescriptor
+        - engineCommand
+        - compileShaftEngine
+        - adjustShaftEngine
+        - engineLoad
+        - recordEngine
+        - engineState
+        - ShaftEngineState
+        - addShaftEngine
+        - setShaftEngine
+        - removeShaftEngine
+        - getShaftEngineState
+    functions/src/joints/shaft-gearbox.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: core/src/index.ts
+          imports:
+            - JointHandle
+            - NumericInput
+            - ShaftGearboxRecord
+            - World
+          typeOnly: true
+        - file: functions/src/continuum/common.ts
+          imports:
+            - fields
+            - finite
+            - scalar
+          typeOnly: false
+        - file: functions/src/world/validate.ts
+          imports:
+            - readValue
+          typeOnly: false
+        - file: functions/src/joints/joints.ts
+          imports:
+            - getJointCoordinate
+          typeOnly: false
+        - file: functions/src/joints/shafts.ts
+          imports:
+            - rotaryPort
+            - shaftJoints
+            - shaftPorts
+            - wakeShafts
+          typeOnly: false
+      exports:
+        - ShaftGearSelector
+        - ShaftGearboxDescriptor
+        - compileShaftGearbox
+        - adjustGearbox
+        - checkGearboxHistory
+        - gearboxLoad
+        - recordGearbox
+        - gearboxState
+        - ShaftGearboxState
+        - addShaftGearbox
+        - removeShaftGearbox
+        - setShaftGearbox
+        - getShaftGearboxState
     functions/src/joints/shafts.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -14173,6 +14850,8 @@ modules:
             - BodyHandle
             - ClutchRecord
             - TorqueConverterRecord
+            - ShaftEngineRecord
+            - ShaftGearboxRecord
             - JointHandle
             - JointRecord
             - PlanetaryRecord
@@ -14200,6 +14879,9 @@ modules:
         - shaftJoints
         - activeClutch
         - resetBodyShafts
+        - shaftChannels
+        - ShaftKind
+        - ShaftContributions
         - wakeShafts
     functions/src/joints/torque-converter.ts:
       externalDependencies: []
@@ -14388,6 +15070,14 @@ modules:
             - scalar
             - finite
           typeOnly: false
+        - file: functions/src/joints/shaft-gearbox.ts
+          imports:
+            - checkGearboxHistory
+          typeOnly: false
+        - file: functions/src/joints/shaft-engine.ts
+          imports:
+            - engineCommand
+          typeOnly: false
         - file: functions/src/joints/clutch.ts
           imports:
             - adjustClutch
@@ -14507,6 +15197,7 @@ modules:
             - COMBINERS
             - rigidSweeps
             - SolverBatch
+            - PairProjector
             - SolverBody
             - SolvedContact
           typeOnly: false
@@ -14757,6 +15448,10 @@ modules:
             - setMultibodyClutch
             - multibodyClutchState
             - multibodyTorqueConverterState
+            - setMultibodyShaftEngine
+            - multibodyShaftEngineState
+            - setMultibodyShaftGearbox
+            - multibodyShaftGearboxState
             - setMultibodySphericalDrive
             - MultibodySphericalDrive
             - Multibody
@@ -14848,6 +15543,8 @@ modules:
             - createMultibodyShaftNetwork
             - multibodyShaftNetworkState
             - setMultibodyShaftClutch
+            - setMultibodyShaftNetworkEngine
+            - setMultibodyShaftNetworkGearbox
             - MultibodyShaftNetwork
             - MultibodyShaftNetworkState
           typeOnly: false
@@ -14870,6 +15567,10 @@ modules:
         - setMultibodyClutch
         - multibodyClutchState
         - multibodyTorqueConverterState
+        - setMultibodyShaftEngine
+        - multibodyShaftEngineState
+        - setMultibodyShaftGearbox
+        - multibodyShaftGearboxState
         - setMultibodySphericalDrive
         - MultibodySphericalDrive
         - Multibody
@@ -14925,6 +15626,8 @@ modules:
         - createMultibodyShaftNetwork
         - multibodyShaftNetworkState
         - setMultibodyShaftClutch
+        - setMultibodyShaftNetworkEngine
+        - setMultibodyShaftNetworkGearbox
         - MultibodyShaftNetwork
         - MultibodyShaftNetworkState
         - snapshotMultibodyScenes
@@ -15060,8 +15763,26 @@ modules:
             - JointTypeName
             - PlanetaryRecord
             - ClutchRecord
+            - ShaftGearboxRecord
+            - ShaftEngineRecord
             - TorqueConverterRecord
             - NumericInput
+          typeOnly: false
+        - file: functions/src/joints/shaft-engine.ts
+          imports:
+            - compileShaftEngine
+            - adjustShaftEngine
+            - engineState
+            - ShaftEngineDescriptor
+            - ShaftEngineCommand
+          typeOnly: false
+        - file: functions/src/joints/shaft-gearbox.ts
+          imports:
+            - compileShaftGearbox
+            - adjustGearbox
+            - gearboxState
+            - ShaftGearboxDescriptor
+            - ShaftGearSelector
           typeOnly: false
         - file: functions/src/collision/vector.ts
           imports:
@@ -15127,6 +15848,10 @@ modules:
         - setMultibodyClutch
         - multibodyClutchState
         - multibodyTorqueConverterState
+        - setMultibodyShaftEngine
+        - multibodyShaftEngineState
+        - setMultibodyShaftGearbox
+        - multibodyShaftGearboxState
         - MultibodyShaftDevices
         - compileShafts
     functions/src/multibody/scenario.ts:
@@ -15261,6 +15986,8 @@ modules:
             - PlanetaryRecord
             - ClutchRecord
             - TorqueConverterRecord
+            - ShaftEngineRecord
+            - ShaftGearboxRecord
           typeOnly: true
         - file: functions/src/collision/vector.ts
           imports:
@@ -15436,6 +16163,18 @@ modules:
             - clutchState
             - ClutchSettings
           typeOnly: false
+        - file: functions/src/joints/shaft-engine.ts
+          imports:
+            - adjustShaftEngine
+            - engineState
+            - ShaftEngineCommand
+          typeOnly: false
+        - file: functions/src/joints/shaft-gearbox.ts
+          imports:
+            - adjustGearbox
+            - gearboxState
+            - ShaftGearSelector
+          typeOnly: false
         - file: functions/src/joints/torque-converter.ts
           imports:
             - converterState
@@ -15460,6 +16199,8 @@ modules:
         - createMultibodyShaftNetwork
         - shaftBinding
         - setMultibodyShaftClutch
+        - setMultibodyShaftNetworkEngine
+        - setMultibodyShaftNetworkGearbox
         - multibodyShaftNetworkState
         - MultibodyShaftNetworkState
         - shaftTrial
@@ -15487,15 +16228,10 @@ modules:
             - fields
             - scalar
           typeOnly: false
-        - file: functions/src/dynamics/integrators.ts
+        - file: functions/src/wasm.ts
           imports:
-            - INTEGRATORS
-            - positionModel
-          typeOnly: false
-        - file: functions/src/dynamics/sample.ts
-          imports:
-            - SAMPLE_LAYOUT
-            - loadSample
+            - scenePhases
+            - RigidPhases
           typeOnly: false
         - file: functions/src/world/bodies.ts
           imports:
@@ -15516,6 +16252,7 @@ modules:
         - file: functions/src/world/step.ts
           imports:
             - beginStep
+            - step
           typeOnly: false
         - file: functions/src/dynamics/solver.ts
           imports:
@@ -15526,7 +16263,6 @@ modules:
         - file: functions/src/world/handles.ts
           imports:
             - requireSlot
-            - disabledSlot
           typeOnly: false
         - file: functions/src/dynamics/sleep.ts
           imports:
@@ -15668,6 +16404,16 @@ modules:
         - file: functions/src/joints/shafts.ts
           imports:
             - activeClutch
+          typeOnly: false
+        - file: functions/src/joints/shaft-gearbox.ts
+          imports:
+            - gearboxLoad
+            - recordGearbox
+          typeOnly: false
+        - file: functions/src/joints/shaft-engine.ts
+          imports:
+            - engineLoad
+            - recordEngine
           typeOnly: false
         - file: functions/src/joints/torque-converter.ts
           imports:
@@ -16036,6 +16782,12 @@ modules:
             - packSoftClusterJoints
             - unpackSoftClusterJoints
           typeOnly: false
+        - file: functions/src/dynamics/ray-vehicle.ts
+          imports:
+            - getRayVehicleState
+            - setRayVehicleState
+            - RayVehicleState
+          typeOnly: false
         - file: functions/src/vehicle.ts
           imports:
             - getVehicleState
@@ -16205,6 +16957,16 @@ modules:
             - mimicGraph
             - JointMimic
           typeOnly: false
+        - file: functions/src/joints/shaft-gearbox.ts
+          imports:
+            - addShaftGearbox
+            - ShaftGearboxDescriptor
+          typeOnly: false
+        - file: functions/src/joints/shaft-engine.ts
+          imports:
+            - addShaftEngine
+            - ShaftEngineDescriptor
+          typeOnly: false
         - file: functions/src/joints/torque-converter.ts
           imports:
             - addTorqueConverter
@@ -16239,6 +17001,12 @@ modules:
             - createTrackedVehicle
             - TrackedVehicle
             - TrackedVehicleOptions
+          typeOnly: false
+        - file: functions/src/dynamics/ray-vehicle.ts
+          imports:
+            - createRayVehicle
+            - RayVehicle
+            - RayVehicleOptions
           typeOnly: false
         - file: functions/src/vehicle.ts
           imports:
@@ -18564,6 +19332,8 @@ modules:
           typeOnly: false
         - file: functions/src/world/step.ts
           imports:
+            - advanceVelocity
+            - advancePosition
             - step
             - stepWithPhases
           typeOnly: false
@@ -18575,6 +19345,8 @@ modules:
       exports:
         - WasmOptions
         - WasmStepper
+        - RigidPhases
+        - scenePhases
         - createWasmStepper
         - createWasmPhases
     functions/src/wmm2025.ts:
@@ -19749,6 +20521,8 @@ modules:
           typeOnly: false
       exports:
         - step
+        - advanceVelocity
+        - advancePosition
         - stepWithPhases
         - beginBoxFrame
         - beginIslandStep
@@ -20780,6 +21554,39 @@ modules:
             - BeamSectionProperties
           typeOnly: false
       exports: []
+    functions/tests/beam-spline.test.ts:
+      externalDependencies:
+        - '@danielsimonjr/mathts-functions'
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - createSpatialBeam
+            - createSparseSpatialBeam
+            - stepSpatialBeam
+            - stepSparseSpatialBeam
+            - solveSpatialBeam
+            - solveSparseSpatialBeam
+            - spatialBeamSection
+            - spatialBeamSplineFrame
+            - spatialBeamSplineLoad
+            - spatialBeamRotation
+            - spatialBeamResponse
+            - sparseSpatialBeamResponse
+            - spatialBeamCheckpoint
+            - restoreSpatialBeam
+            - stepAdaptive
+            - AdaptiveStepError
+            - loadContinuum
+            - serializeContinuum
+            - BeamSpline
+            - SpatialBeamElement
+            - SpatialBeam
+            - SparseSpatialBeam
+          typeOnly: false
+      exports: []
     functions/tests/body-ccd.test.ts:
       externalDependencies:
         - bun:test
@@ -20936,6 +21743,34 @@ modules:
             - step
             - restore
             - snapshot
+          typeOnly: false
+      exports: []
+    functions/tests/box-bullet-order.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - checksum
+            - createWasmStepper
+            - decodeBoxSnapshot
+            - getLinearVelocity
+            - getPosition
+            - replayBoxCommands
+            - replayBoxRecording
+            - restore
+            - seekFrame
+            - snapshot
+            - step
+            - BoxContinuousImpact
+            - BoxSweepState
+            - ColliderHandle
+          typeOnly: false
+        - file: functions/tests/box-frame.ts
+          imports:
+            - commandsAfterFrame
           typeOnly: false
       exports: []
     functions/tests/box-contact-events.test.ts:
@@ -21652,6 +22487,32 @@ modules:
             - snapshotScenario
             - step
             - World
+          typeOnly: false
+        - file: functions/tests/box-frame.ts
+          imports:
+            - commandsAfterFrame
+          typeOnly: false
+      exports: []
+    functions/tests/box-sensor-order.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - checksum
+            - createWasmStepper
+            - decodeBoxSnapshot
+            - replayBoxCommands
+            - replayBoxRecording
+            - restore
+            - seekFrame
+            - snapshot
+            - step
+            - BoxSensorEvent
+            - BoxSensorState
+            - ColliderHandle
           typeOnly: false
         - file: functions/tests/box-frame.ts
           imports:
@@ -23026,6 +23887,37 @@ modules:
             - SolidOptions
           typeOnly: false
       exports: []
+    functions/tests/cosserat.test.ts:
+      externalDependencies:
+        - '@danielsimonjr/mathts-functions'
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - createSpatialBeam
+            - createSparseSpatialBeam
+            - stepSpatialBeam
+            - stepSparseSpatialBeam
+            - solveSpatialBeam
+            - solveSparseSpatialBeam
+            - spatialBeamSection
+            - spatialBeamRotation
+            - spatialBeamResponse
+            - sparseSpatialBeamResponse
+            - spatialBeamCheckpoint
+            - restoreSpatialBeam
+            - cosseratSectionResponse
+            - stepAdaptive
+            - AdaptiveStepError
+            - loadContinuum
+            - serializeContinuum
+            - CosseratResponse
+            - SpatialBeam
+            - SpatialBeamElement
+          typeOnly: false
+      exports: []
     functions/tests/cubic-sweep.test.ts:
       externalDependencies:
         - bun:test
@@ -23624,6 +24516,22 @@ modules:
             - Fmi3Session
             - Fmi3Step
             - FmiXmlNode
+          typeOnly: false
+      exports: []
+    functions/tests/fmi-reduced.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - exportFmi3Scenario
+            - readChronoFmiMovingFrame
+            - startFmi3
+            - createWasmStepper
+            - loadScenario
+            - Scenario
           typeOnly: false
       exports: []
     functions/tests/fmi-schedule.test.ts:
@@ -24958,6 +25866,35 @@ modules:
             - MultibodyLink
           typeOnly: false
       exports: []
+    functions/tests/multibody-wasm.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - addBody
+            - addCollider
+            - checksum
+            - createWorld
+            - createMultibody
+            - createMultibodyScene
+            - createWasmStepper
+            - step
+            - stepMultibodyScenes
+            - stepMultibodyScene
+            - stepScenarioReduced
+            - snapshotMultibodyScenes
+            - restoreMultibodyScenes
+            - snapshotScenario
+            - restoreScenario
+            - drainEvents
+            - getLinearVelocity
+            - getPosition
+            - loadScenario
+          typeOnly: false
+      exports: []
     functions/tests/multibody.test.ts:
       externalDependencies:
         - bun:test
@@ -25706,6 +26643,38 @@ modules:
             - step
           typeOnly: false
       exports: []
+    functions/tests/ray-vehicle.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - createWorld
+            - addBody
+            - addCollider
+            - createRayVehicle
+            - updateRayVehicle
+            - setRayVehicleWheel
+            - step
+            - createWasmStepper
+            - getLinearVelocity
+            - getAngularVelocity
+            - getRayVehicleState
+            - setRayVehicleState
+            - addRayVehicleWheel
+            - checksum
+            - loadScenario
+            - restoreScenario
+            - serializeScenario
+            - snapshotScenario
+            - setBodyEnabled
+            - QueryFilterFlags
+            - RayVehicleWheelOptions
+            - LoadedScenario
+          typeOnly: false
+      exports: []
     functions/tests/recycling.test.ts:
       externalDependencies:
         - bun:test
@@ -26295,6 +27264,110 @@ modules:
             - setBodyEnabled
             - snapshotScenario
             - step
+          typeOnly: false
+      exports: []
+    functions/tests/shaft-engine.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - addShaftEngine
+            - applyTorque
+            - checksum
+            - createMultibody
+            - createScenario
+            - createWasmStepper
+            - getJointCoordinate
+            - getJointReaction
+            - getShaftEngineState
+            - getTorqueConverterState
+            - isSleeping
+            - loadScenario
+            - multibodyClutchState
+            - multibodyShaftEngineState
+            - multibodyShaftNetworkState
+            - multibodyTorqueConverterState
+            - removeJoint
+            - removeShaftEngine
+            - restoreMultibodyScenes
+            - restoreScenario
+            - serializeScenario
+            - setBodyEnabled
+            - setAxisLocks
+            - setBodySolverOptions
+            - setMultibodyClutch
+            - setMultibodyShaftEngine
+            - setMultibodyShaftNetworkEngine
+            - setShaftEngine
+            - sleepBody
+            - snapshotMultibodyScenes
+            - snapshotScenario
+            - step
+            - stepMultibody
+            - stepScenarioReduced
+            - Scenario
+            - MultibodyLink
+            - ShaftEngineDescriptor
+          typeOnly: false
+        - file: functions/src/world/snapshot.ts
+          imports:
+            - decodeEnvelope
+            - encodeEnvelope
+          typeOnly: false
+      exports: []
+    functions/tests/shaft-gearbox.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - addShaftGearbox
+            - addBody
+            - addJoint
+            - createWorld
+            - applyTorque
+            - checksum
+            - createMultibody
+            - createScenario
+            - createWasmStepper
+            - getJointReaction
+            - getShaftGearboxState
+            - loadScenario
+            - multibodyClutchState
+            - multibodyEnergy
+            - multibodyShaftGearboxState
+            - multibodyShaftNetworkState
+            - multibodyTorqueConverterState
+            - removeJoint
+            - removeShaftGearbox
+            - restoreMultibodyScenes
+            - restoreScenario
+            - serializeScenario
+            - setBodyEnabled
+            - setBodySolverOptions
+            - setMultibodyShaftEngine
+            - setMultibodyShaftGearbox
+            - setMultibodyShaftNetworkGearbox
+            - setShaftGearbox
+            - snapshotMultibodyScenes
+            - snapshotScenario
+            - step
+            - stepMultibody
+            - stepScenarioReduced
+            - MultibodyLink
+            - ShaftGearboxDescriptor
+            - ShaftGearboxState
+            - LoadedScenario
+          typeOnly: false
+        - file: functions/src/world/snapshot.ts
+          imports:
+            - decodeEnvelope
+            - encodeEnvelope
           typeOnly: false
       exports: []
     functions/tests/shaft-network.test.ts:
@@ -28621,6 +29694,7 @@ modules:
         - file: functions/src/index.ts
           imports:
             - applyTrackedVehicle
+            - updateRayVehicle
             - applyVehicle
             - checksum
             - createScenario
@@ -29493,6 +30567,17 @@ modules:
         - file: functions/src/index.ts
           imports:
             - CharacterOptions
+            - Fmi3LinkPort
+            - RayVehicleOptions
+            - LoadedScenario
+            - BoxSensorEvent
+            - BoxSweepState
+            - ShaftGearSelector
+            - createRayVehicle
+            - updateRayVehicle
+            - stepScenarioReduced
+            - setShaftGearbox
+            - getShaftEngineState
             - CharacterPushOptions
             - BoxContactImpulse
             - Fmi3ExportOptions
@@ -29789,6 +30874,10 @@ modules:
         - compareWarpingSolvers
         - characterPush
         - impulseTransfer
+        - rotorMarker
+        - driveRays
+        - coupledEngines
+        - MeasuredSweep
     tests/engine.test.ts:
       externalDependencies:
         - vitest
@@ -30074,6 +31163,20 @@ modules:
             - stepAdaptive
           typeOnly: false
       exports: []
+    examples/beam-spline.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - createSparseSpatialBeam
+            - solveSparseSpatialBeam
+            - sparseSpatialBeamResponse
+            - spatialBeamSplineFrame
+            - spatialBeamSplineLoad
+            - SpatialBeamOptions
+          typeOnly: false
+      exports: []
     examples/benchmark-broadphase.mjs:
       externalDependencies: []
       nodeDependencies:
@@ -30268,6 +31371,23 @@ modules:
             - solidStressAt
             - stepAdaptive
             - tetraPoint
+          typeOnly: false
+      exports: []
+    examples/cosserat.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - createSpatialBeam
+            - solveSpatialBeam
+            - solveSparseSpatialBeam
+            - spatialBeamRotation
+            - spatialBeamCheckpoint
+            - spatialBeamSection
+            - serializeContinuum
+            - loadContinuum
+            - sparseSpatialBeamResponse
           typeOnly: false
       exports: []
     examples/curved-shell.ts:
@@ -31157,38 +32277,38 @@ modules:
       internalDependencies: []
       exports: []
 statistics:
-  totalTypeScriptFiles: 773
-  totalSourceFiles: 773
+  totalTypeScriptFiles: 795
+  totalSourceFiles: 795
   totalModules: 5
-  totalLinesOfCode: 183241
-  totalExports: 3246
+  totalLinesOfCode: 189744
+  totalExports: 3391
   entryRoots: 2
-  reachableFiles: 329
+  reachableFiles: 340
   dormantFiles: 6
   orphanedFiles: 6
   testOnlyFiles: 0
-  runtimeCircularDeps: 535
+  runtimeCircularDeps: 667
   typeOnlyCircularDeps: 12
-  totalTypeOnlyImports: 483
+  totalTypeOnlyImports: 503
   noImporterFileCount: 6
   unusedExportsCount: 18
   circularDepsTruncated: true
   runtimeCyclicComponents: 3
-  typeOnlyCyclicComponents: 17
-  runtimeFilesInCycles: 34
-  typeOnlyFilesInCycles: 159
-  totalClasses: 22
-  totalInterfaces: 713
-  totalFunctions: 1418
+  typeOnlyCyclicComponents: 18
+  runtimeFilesInCycles: 36
+  typeOnlyFilesInCycles: 166
+  totalClasses: 23
+  totalInterfaces: 741
+  totalFunctions: 1479
   totalTypeGuards: 11
   totalEnums: 0
-  totalConstants: 131
-  totalReExports: 866
+  totalConstants: 133
+  totalReExports: 908
 reachability:
   roots:
     - core/src/index.ts
     - functions/src/index.ts
-  reachableCount: 329
+  reachableCount: 340
   dormantCount: 6
   orphaned:
     - assembly/bench-constraints.mjs

@@ -11,14 +11,13 @@ import {
   type ContactManifold,
 } from '@danielsimonjr/physjs-core';
 import { fields, scalar } from '../continuum/common';
-import { INTEGRATORS, positionModel } from '../dynamics/integrators';
-import { SAMPLE_LAYOUT, loadSample } from '../dynamics/sample';
+import { scenePhases, type RigidPhases } from '../wasm';
 import { addBody, getBodyType, setPosition, setRotation } from '../world/bodies';
 import { addColliders } from '../world/colliders';
 import { snapshot, restore } from '../world/snapshot';
-import { beginStep } from '../world/step';
+import { beginStep, type step } from '../world/step';
 import { solveRows, type Row, type SolverBatch } from '../dynamics/solver';
-import { requireSlot, disabledSlot } from '../world/handles';
+import { requireSlot } from '../world/handles';
 import { wakeSlot } from '../dynamics/sleep';
 import { jointLinks } from '../joints/rows';
 import {
@@ -49,6 +48,8 @@ export interface MultibodyScene {
 
 /** Settings for a single multibody scene. */
 export interface MultibodySceneOptions {
+  /** Use step (default) or createWasmStepper() for the rigid phases and independent constraint pairs. */
+  readonly rigidStepper?: typeof step;
   /** Split at swept link impacts. Defaults to discrete detection. */
   readonly continuous?: boolean | MultibodyContinuousOptions;
   /** Alternate link sweeps with the rigid contact and joint islands they touch. Defaults to false. */
@@ -92,22 +93,6 @@ export function createMultibodyScene(
   } catch (error) {
     restore(world, saved);
     throw error;
-  }
-}
-
-/** Advance ordinary rigid bodies with the world's configured integration phases. */
-function integrate(world: World, dt: number, phase: 'velocity' | 'position') {
-  const store = world.bodies;
-  const integrator = INTEGRATORS[world.integrator];
-  const sample = new Float64Array(SAMPLE_LAYOUT.length);
-  for (let slot = 0; slot < store.size; slot++) {
-    if (!store.alive[slot] || disabledSlot(store, slot) || store.fields.asleep[slot]) continue;
-    const row = BODY_TYPES[store.typeIndex[slot]!]!;
-    if (!row.integrates) continue;
-    if (phase === 'velocity') {
-      loadSample(world, slot, row, dt, sample);
-      integrator.velocity(store, slot, sample, dt);
-    } else INTEGRATORS[positionModel(world, slot)].position(store, slot, dt);
   }
 }
 
@@ -192,6 +177,8 @@ export interface MultibodySceneEntry
 
 /** Settings shared by a set of multibody scenes. */
 export interface MultibodyScenesOptions {
+  /** Use step (default) or createWasmStepper() for the rigid phases and independent constraint pairs. */
+  readonly rigidStepper?: typeof step;
   /** Split at swept link impacts. Defaults to discrete detection. */
   readonly continuous?: boolean | MultibodyContinuousOptions;
   /** Alternate link sweeps with the rigid contact and joint islands they touch. Defaults to false. */
@@ -219,6 +206,7 @@ export function stepMultibodyScene(
   fields('multibody step', options, [
     'efforts',
     'iterations',
+    'rigidStepper',
     'selfCollision',
     'coupleRigidBodies',
     'continuous',
@@ -239,7 +227,8 @@ export function stepMultibodyScene(
     iterations,
     options.coupleRigidBodies,
     [],
-    options.continuous
+    options.continuous,
+    scenePhases(options.rigidStepper)
   ).contacts;
 }
 
@@ -251,6 +240,7 @@ export function stepMultibodyScenes(
 ): MultibodySceneContact[] {
   fields('multibody scenes step', options, [
     'iterations',
+    'rigidStepper',
     'joints',
     'shaftNetwork',
     'coupleRigidBodies',
@@ -274,6 +264,7 @@ export function stepMultibodyScenes(
     options.coupleRigidBodies,
     options.joints,
     options.continuous,
+    scenePhases(options.rigidStepper),
     options.shaftNetwork
   );
   return contacts.map((point) => ({
@@ -290,10 +281,11 @@ function advance(
   coupleRigidBodies = false,
   joints: readonly MultibodySceneJoint[] = [],
   continuous: boolean | MultibodyContinuousOptions = false,
+  phases: RigidPhases,
   shaftNetwork?: MultibodyShaftNetwork
 ) {
   if (continuous === false)
-    return advanceOnce(scenes, dt, sweeps, coupleRigidBodies, joints, false, shaftNetwork);
+    return advanceOnce(scenes, dt, sweeps, coupleRigidBodies, joints, false, phases, shaftNetwork);
   // Even effort arrays aliasing a model's live state are held for the full call.
   const entries = scenes.map((s) =>
     s.efforts === undefined ? s : { ...s, efforts: jointValues(s.multibody, 'efforts', s.efforts) }
@@ -311,6 +303,7 @@ function advance(
         coupleRigidBodies,
         joints,
         true,
+        phases,
         shaftNetwork,
         impulseDuration,
         hints
@@ -326,6 +319,7 @@ function advanceOnce(
   coupleRigidBodies: boolean,
   joints: readonly MultibodySceneJoint[],
   probe: boolean,
+  phases: RigidPhases,
   shaftNetwork?: MultibodyShaftNetwork,
   impulseDuration?: number,
   hints?: SweepPass
@@ -361,6 +355,14 @@ function advanceOnce(
         l.impulse,
         l.force,
         ...(l.thermal ? [l.thermal.state] : []),
+      ]),
+      ...(m.shaftGearboxes ?? []).flatMap((p) => [p.impulse, p.force, p.state]),
+      ...(m.shaftEngines ?? []).flatMap((e) => [
+        e.impulse,
+        e.force,
+        e.loads.impulse,
+        e.loads.force,
+        e.state,
       ]),
       ...(m.torqueConverters ?? []).flatMap((l) => [l.impulse, l.force]),
       ...(m.planetaries ?? []).flatMap((l) => [
@@ -451,7 +453,7 @@ function advanceOnce(
         wakeLinkContacts(world, links, coupled, dt);
         if (sharedSlots && coupled.length)
           collectStacks(world, links, coupled, ordinary, sharedSlots);
-        integrate(world, dt, 'velocity');
+        phases.velocity(world, dt);
       },
       () => {
         reportLinks ??= solveLinkContacts(
@@ -466,7 +468,7 @@ function advanceOnce(
           phase
         );
         contacts = reportLinks();
-        integrate(world, dt, 'position');
+        phases.position(world, dt);
       },
       {
         filter: ({ bodyA, bodyB }) => accepts(bodyA, bodyB),
@@ -509,7 +511,7 @@ function advanceOnce(
       };
       for (const joint of pending.batch.joints) rows(joint).joints.push(joint);
       for (const point of pending.batch.points) rows(point.normal).points.push(point);
-      solveRows(ordinaryRows);
+      solveRows(ordinaryRows, phases.pair);
       // The coupled solve advances all participating links in a single block.
       let extra = 0;
       if (world.solver.bodyOptions)
@@ -526,11 +528,12 @@ function advanceOnce(
         previous,
         {
           batch: shared,
+          ...(phases.pair && { pair: phases.pair }),
           bodies: pending.bodies,
         },
         phase
       );
-    } else solveRows(pending.batch);
+    } else solveRows(pending.batch, phases.pair);
     const report = pending.finish();
     report();
     const limit = checkStops?.() ?? 1;

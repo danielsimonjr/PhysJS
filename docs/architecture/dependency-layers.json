@@ -414,6 +414,8 @@
               "PlanetaryRecord",
               "ClutchRecord",
               "TorqueConverterRecord",
+              "ShaftEngineRecord",
+              "ShaftGearboxRecord",
               "JointStore"
             ],
             "reExport": true,
@@ -568,6 +570,8 @@
           "PlanetaryRecord",
           "ClutchRecord",
           "TorqueConverterRecord",
+          "ShaftEngineRecord",
+          "ShaftGearboxRecord",
           "JointStore",
           "NumericInput",
           "NumericOutput",
@@ -694,6 +698,8 @@
           "PlanetaryRecord",
           "ClutchRecord",
           "TorqueConverterRecord",
+          "ShaftEngineRecord",
+          "ShaftGearboxRecord",
           "JointStore",
           "NumericInput",
           "NumericOutput",
@@ -1163,7 +1169,7 @@
         ]
       },
       "core/src/types/joint.ts": {
-        "description": "Type definitions (8 interfaces, 2 type aliases)",
+        "description": "Type definitions (10 interfaces, 2 type aliases)",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
@@ -1200,6 +1206,8 @@
           "PlanetaryRecord",
           "ClutchRecord",
           "TorqueConverterRecord",
+          "ShaftEngineRecord",
+          "ShaftGearboxRecord",
           "JointStore"
         ]
       },
@@ -1995,6 +2003,13 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "./box-discovery",
+            "imports": [
+              "SpatialDiscovery"
+            ],
+            "typeOnly": true
+          },
+          {
             "file": "./box-events",
             "imports": [
               "BoxEvents"
@@ -2213,6 +2228,7 @@
           }
         ],
         "exports": [
+          "readPlanarDiscovery",
           "readDiscovery",
           "SpatialDiscovery"
         ],
@@ -2220,6 +2236,7 @@
           "SpatialDiscovery"
         ],
         "functions": [
+          "readPlanarDiscovery",
           "readDiscovery"
         ]
       },
@@ -3356,6 +3373,16 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "./box-sensors",
+            "imports": [
+              "OrderedSensors",
+              "sweepDiscovery",
+              "BoxSweepState",
+              "BoxSensorState",
+              "BoxSensorEvent"
+            ]
+          },
+          {
             "file": "./box-discovery",
             "imports": [
               "SpatialDiscovery"
@@ -3651,6 +3678,8 @@
           "boxMaterial",
           "checkBoxCorners",
           "checkBoxContactSubscriptions",
+          "checkSensorTiming",
+          "checkSweepOrder",
           "checkBoxOrder",
           "checkBoxWeldSolver",
           "replayBoxCommands"
@@ -3668,6 +3697,8 @@
           "inspectBoxRecording",
           "checkBoxCorners",
           "checkBoxContactSubscriptions",
+          "checkSensorTiming",
+          "checkSweepOrder",
           "checkBoxOrder",
           "checkBoxWeldSolver",
           "replayBoxCommands"
@@ -3771,15 +3802,71 @@
           "boxSweeps"
         ]
       },
+      "functions/src/box-sensors.ts": {
+        "description": "box-sensors module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./box-proxy-tree",
+            "imports": [
+              "Discovery"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./world/bodies",
+            "imports": [
+              "getBodyType",
+              "isBodyEnabled"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "BodyHandle",
+              "ColliderHandle",
+              "World"
+            ]
+          }
+        ],
+        "exports": [
+          "sweepDiscovery",
+          "OrderedSensors"
+        ],
+        "classes": [
+          "OrderedSensors"
+        ],
+        "interfaces": [
+          "BoxSensorEvent",
+          "BoxSweepState",
+          "BoxSensorState"
+        ],
+        "functions": [
+          "sweepDiscovery"
+        ]
+      },
       "functions/src/box-snapshot.ts": {
         "description": "Measured with sizeof and offsetof on the 64-bit, single-precision release builds.",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "./box-sensors",
+            "imports": [
+              "BoxSensorState",
+              "BoxSweepState"
+            ],
+            "typeOnly": true
+          },
+          {
             "file": "./box-discovery",
             "imports": [
-              "readDiscovery"
+              "readDiscovery",
+              "readPlanarDiscovery"
             ]
           },
           {
@@ -3884,6 +3971,8 @@
               "checkBoxCorners",
               "checkBoxWeldSolver",
               "checkBoxOrder",
+              "checkSensorTiming",
+              "checkSweepOrder",
               "checkBoxContactSubscriptions",
               "Payload",
               "replayBoxCommands",
@@ -5174,6 +5263,33 @@
             "typeOnly": true
           },
           {
+            "file": "./joints/shaft-gearbox",
+            "imports": [
+              "addShaftGearbox",
+              "setShaftGearbox",
+              "removeShaftGearbox",
+              "getShaftGearboxState",
+              "ShaftGearboxDescriptor",
+              "ShaftGearSelector",
+              "ShaftGearboxState"
+            ],
+            "reExport": true
+          },
+          {
+            "file": "./joints/shaft-engine",
+            "imports": [
+              "addShaftEngine",
+              "setShaftEngine",
+              "removeShaftEngine",
+              "getShaftEngineState",
+              "ShaftEngineDescriptor",
+              "ShaftEngineCommand",
+              "ShaftEngineGovernor",
+              "ShaftEngineState"
+            ],
+            "reExport": true
+          },
+          {
             "file": "./joints/torque-converter",
             "imports": [
               "addTorqueConverter",
@@ -5319,6 +5435,13 @@
           },
           {
             "file": "./dynamics/controller",
+            "imports": [
+              "*"
+            ],
+            "reExport": true
+          },
+          {
+            "file": "./dynamics/ray-vehicle",
             "imports": [
               "*"
             ],
@@ -5681,6 +5804,16 @@
             "file": "./box-events",
             "imports": [
               "BoxSubscriptions"
+            ],
+            "reExport": true,
+            "typeOnly": true
+          },
+          {
+            "file": "./box-sensors",
+            "imports": [
+              "BoxSensorEvent",
+              "BoxSensorState",
+              "BoxSweepState"
             ],
             "reExport": true,
             "typeOnly": true
@@ -6103,6 +6236,21 @@
           "ClutchState",
           "ClutchThermalOptions",
           "ClutchThermalState",
+          "addShaftGearbox",
+          "setShaftGearbox",
+          "removeShaftGearbox",
+          "getShaftGearboxState",
+          "ShaftGearboxDescriptor",
+          "ShaftGearSelector",
+          "ShaftGearboxState",
+          "addShaftEngine",
+          "setShaftEngine",
+          "removeShaftEngine",
+          "getShaftEngineState",
+          "ShaftEngineDescriptor",
+          "ShaftEngineCommand",
+          "ShaftEngineGovernor",
+          "ShaftEngineState",
           "addTorqueConverter",
           "removeTorqueConverter",
           "getTorqueConverterState",
@@ -6227,6 +6375,9 @@
           "BoxCustomFilter",
           "BoxContactState",
           "BoxSubscriptions",
+          "BoxSensorEvent",
+          "BoxSensorState",
+          "BoxSweepState",
           "BoxWorldSettings",
           "box2DContactHooks",
           "box2DJointEvents",
@@ -6441,6 +6592,21 @@
           "ClutchState",
           "ClutchThermalOptions",
           "ClutchThermalState",
+          "addShaftGearbox",
+          "setShaftGearbox",
+          "removeShaftGearbox",
+          "getShaftGearboxState",
+          "ShaftGearboxDescriptor",
+          "ShaftGearSelector",
+          "ShaftGearboxState",
+          "addShaftEngine",
+          "setShaftEngine",
+          "removeShaftEngine",
+          "getShaftEngineState",
+          "ShaftEngineDescriptor",
+          "ShaftEngineCommand",
+          "ShaftEngineGovernor",
+          "ShaftEngineState",
           "addTorqueConverter",
           "removeTorqueConverter",
           "getTorqueConverterState",
@@ -6478,6 +6644,7 @@
           "KinematicOriginTarget",
           "* from ./continuum",
           "* from ./dynamics/controller",
+          "* from ./dynamics/ray-vehicle",
           "stepContinuous",
           "ContinuousImpact",
           "ContinuousOptions",
@@ -6594,6 +6761,9 @@
           "BoxCustomFilter",
           "BoxContactState",
           "BoxSubscriptions",
+          "BoxSensorEvent",
+          "BoxSensorState",
+          "BoxSweepState",
           "BoxWorldSettings",
           "box2DContactHooks",
           "box2DJointEvents",
@@ -7053,6 +7223,14 @@
             ]
           },
           {
+            "file": "./dynamics/ray-vehicle",
+            "imports": [
+              "getRayVehicleState",
+              "setRayVehicleState",
+              "RayVehicleState"
+            ]
+          },
+          {
             "file": "./vehicle",
             "imports": [
               "getVehicleState",
@@ -7278,6 +7456,20 @@
             ]
           },
           {
+            "file": "./joints/shaft-gearbox",
+            "imports": [
+              "addShaftGearbox",
+              "ShaftGearboxDescriptor"
+            ]
+          },
+          {
+            "file": "./joints/shaft-engine",
+            "imports": [
+              "addShaftEngine",
+              "ShaftEngineDescriptor"
+            ]
+          },
+          {
             "file": "./joints/torque-converter",
             "imports": [
               "addTorqueConverter",
@@ -7322,6 +7514,14 @@
               "createTrackedVehicle",
               "TrackedVehicle",
               "TrackedVehicleOptions"
+            ]
+          },
+          {
+            "file": "./dynamics/ray-vehicle",
+            "imports": [
+              "createRayVehicle",
+              "RayVehicle",
+              "RayVehicleOptions"
             ]
           },
           {
@@ -10897,6 +11097,8 @@
           {
             "file": "./world/step",
             "imports": [
+              "advanceVelocity",
+              "advancePosition",
               "step",
               "stepWithPhases"
             ]
@@ -10920,13 +11122,16 @@
           }
         ],
         "exports": [
+          "scenePhases",
           "createWasmStepper",
           "createWasmPhases"
         ],
         "interfaces": [
-          "WasmOptions"
+          "WasmOptions",
+          "RigidPhases"
         ],
         "functions": [
+          "scenePhases",
           "createWasmStepper",
           "createWasmPhases"
         ]
@@ -15751,6 +15956,71 @@
           "blend"
         ]
       },
+      "functions/src/continuum/beam-checkpoint.ts": {
+        "description": "Keep a canonical representation of the immutable assembly. Both dense",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./common",
+            "imports": [
+              "fields",
+              "scalar"
+            ]
+          },
+          {
+            "file": "../world/validate",
+            "imports": [
+              "readValue"
+            ]
+          },
+          {
+            "file": "./cosserat",
+            "imports": [
+              "validateCosseratHistory"
+            ]
+          },
+          {
+            "file": "./spatial-system",
+            "imports": [
+              "validateSpatial"
+            ]
+          },
+          {
+            "file": "./spatial-beam",
+            "imports": [
+              "SpatialBeam",
+              "SparseSpatialBeam"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "spatialBeamCheckpoint",
+          "restoreSpatialBeam"
+        ],
+        "interfaces": [
+          "SpatialBeamCheckpoint"
+        ],
+        "functions": [
+          "spatialBeamCheckpoint",
+          "restoreSpatialBeam"
+        ]
+      },
+      "functions/src/continuum/beam-differential.ts": {
+        "description": "A jet stores value, gradient, and (when needed) the lower triangle of",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [],
+        "workspaceDependencies": [],
+        "exports": [
+          "beamDifferential"
+        ],
+        "functions": [
+          "beamDifferential"
+        ]
+      },
       "functions/src/continuum/beam-geometry.ts": {
         "description": "beam-geometry module",
         "externalDependencies": [],
@@ -15961,6 +16231,58 @@
           "pointLaw",
           "rotatingCell",
           "cornerLaw"
+        ]
+      },
+      "functions/src/continuum/cosserat.ts": {
+        "description": "cosserat module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./spline-geometry",
+            "imports": [
+              "BeamSpline"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "../world/validate",
+            "imports": [
+              "readValue"
+            ]
+          },
+          {
+            "file": "./common",
+            "imports": [
+              "fields"
+            ]
+          },
+          {
+            "file": "./nonlinear",
+            "imports": [
+              "InvalidDeformation"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "cosseratLaw",
+          "validateCosseratHistory",
+          "cosseratTrial",
+          "cosseratSectionResponse"
+        ],
+        "interfaces": [
+          "CosseratPlasticity",
+          "CosseratBeam",
+          "CosseratHistory",
+          "CosseratResponse",
+          "CosseratLaw"
+        ],
+        "functions": [
+          "cosseratLaw",
+          "validateCosseratHistory",
+          "cosseratTrial",
+          "cosseratSectionResponse"
         ]
       },
       "functions/src/continuum/coupling.ts": {
@@ -20992,6 +21314,86 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "./spline-geometry",
+            "imports": [
+              "splineSpans",
+              "splineMass",
+              "splineShape",
+              "weighted"
+            ]
+          },
+          {
+            "file": "./spline-element",
+            "imports": [
+              "prepareSpline",
+              "splineElement",
+              "splineSection"
+            ]
+          },
+          {
+            "file": "./spline-rotation",
+            "imports": [
+              "SplineWorkspace"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./spline-geometry",
+            "imports": [
+              "BeamSpline",
+              "SplineSpan",
+              "SplineShape"
+            ],
+            "reExport": true,
+            "typeOnly": true
+          },
+          {
+            "file": "./spline-element",
+            "imports": [
+              "spatialBeamSplineFrame",
+              "spatialBeamSplineLoad",
+              "SplineFrame",
+              "SplineStation"
+            ],
+            "reExport": true
+          },
+          {
+            "file": "./cosserat",
+            "imports": [
+              "cosseratLaw",
+              "validateCosseratHistory",
+              "CosseratBeam",
+              "CosseratResponse"
+            ]
+          },
+          {
+            "file": "./beam-checkpoint",
+            "imports": [
+              "restoreSpatialBeam",
+              "SpatialBeamCheckpoint"
+            ]
+          },
+          {
+            "file": "./cosserat",
+            "imports": [
+              "cosseratSectionResponse",
+              "CosseratBeam",
+              "CosseratHistory",
+              "CosseratPlasticity",
+              "CosseratResponse"
+            ],
+            "reExport": true
+          },
+          {
+            "file": "./beam-checkpoint",
+            "imports": [
+              "spatialBeamCheckpoint",
+              "restoreSpatialBeam",
+              "SpatialBeamCheckpoint"
+            ],
+            "reExport": true
+          },
+          {
             "file": "./spatial-linear",
             "imports": [
               "denseTangent",
@@ -21049,6 +21451,7 @@
             "file": "./timoshenko",
             "imports": [
               "sectionResult",
+              "beamShear",
               "BeamSectionResult"
             ]
           },
@@ -21101,6 +21504,21 @@
         ],
         "workspaceDependencies": [],
         "exports": [
+          "BeamSpline",
+          "SplineSpan",
+          "SplineShape",
+          "spatialBeamSplineFrame",
+          "spatialBeamSplineLoad",
+          "SplineFrame",
+          "SplineStation",
+          "cosseratSectionResponse",
+          "CosseratBeam",
+          "CosseratHistory",
+          "CosseratPlasticity",
+          "CosseratResponse",
+          "spatialBeamCheckpoint",
+          "restoreSpatialBeam",
+          "SpatialBeamCheckpoint",
           "SpatialMember",
           "SpatialMemberResult",
           "createSpatialBeam",
@@ -21116,10 +21534,26 @@
           "spatialBeamSection"
         ],
         "reExported": [
+          "BeamSpline",
+          "SplineSpan",
+          "SplineShape",
+          "spatialBeamSplineFrame",
+          "spatialBeamSplineLoad",
+          "SplineFrame",
+          "SplineStation",
+          "cosseratSectionResponse",
+          "CosseratBeam",
+          "CosseratHistory",
+          "CosseratPlasticity",
+          "CosseratResponse",
+          "spatialBeamCheckpoint",
+          "restoreSpatialBeam",
+          "SpatialBeamCheckpoint",
           "SpatialMember",
           "SpatialMemberResult"
         ],
         "interfaces": [
+          "SpatialBeamElement",
           "SpatialBeamOptions",
           "SpatialBeam",
           "SpatialBeamResponse",
@@ -21142,7 +21576,7 @@
         ]
       },
       "functions/src/continuum/spatial-element.ts": {
-        "description": "Second derivatives with respect to the 12 instantaneous Cartesian increments.",
+        "description": "At the zero increment, the first three terms of exp([d\u03b8]\u00d7) give its exact",
         "externalDependencies": [
           {
             "package": "@danielsimonjr/mathts-functions",
@@ -21153,6 +21587,36 @@
         ],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "./spline-geometry",
+            "imports": [
+              "SplineSpan"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./spline-element",
+            "imports": [
+              "SplineStation"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./beam-differential",
+            "imports": [
+              "beamDifferential",
+              "Jet",
+              "Vector"
+            ]
+          },
+          {
+            "file": "./cosserat",
+            "imports": [
+              "cosseratTrial",
+              "CosseratLaw",
+              "CosseratResponse"
+            ]
+          },
           {
             "file": "./tapered-beam",
             "imports": [
@@ -21715,6 +22179,210 @@
           "validateSpatial",
           "solveSpatial",
           "solveSparseSpatial"
+        ]
+      },
+      "functions/src/continuum/spline-element.ts": {
+        "description": "Apply the shape derivative to differences from the first control point.",
+        "externalDependencies": [
+          {
+            "package": "@danielsimonjr/mathts-functions",
+            "imports": [
+              "quaternionMultiply",
+              "quaternionConjugate"
+            ]
+          }
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../multibody/spherical",
+            "imports": [
+              "rotationVector"
+            ]
+          },
+          {
+            "file": "./cosserat",
+            "imports": [
+              "cosseratTrial",
+              "CosseratResponse"
+            ]
+          },
+          {
+            "file": "./spline-geometry",
+            "imports": [
+              "regular",
+              "splineShape",
+              "weighted",
+              "SplineShape",
+              "SplineSpan"
+            ]
+          },
+          {
+            "file": "./spline-rotation",
+            "imports": [
+              "splineFrame",
+              "differential",
+              "Differential",
+              "SplineWorkspace"
+            ]
+          },
+          {
+            "file": "./spatial-element",
+            "imports": [
+              "SpatialMember",
+              "SpatialMemberResult"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./beam-differential",
+            "imports": [
+              "Vector"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./shell-distance",
+            "imports": [
+              "inner"
+            ]
+          },
+          {
+            "file": "../world/validate",
+            "imports": [
+              "readValue"
+            ]
+          },
+          {
+            "file": "./spatial-beam",
+            "imports": [
+              "SpatialBeam",
+              "SparseSpatialBeam"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./spatial-system",
+            "imports": [
+              "validateSpatial"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "prepareSpline",
+          "splineElement",
+          "splineSection",
+          "spatialBeamSplineFrame",
+          "spatialBeamSplineLoad"
+        ],
+        "interfaces": [
+          "SplineStation",
+          "SplineFrame"
+        ],
+        "functions": [
+          "prepareSpline",
+          "splineElement",
+          "splineSection",
+          "spatialBeamSplineFrame",
+          "spatialBeamSplineLoad"
+        ]
+      },
+      "functions/src/continuum/spline-geometry.ts": {
+        "description": "Restrict the Cox\u2013de Boor recursion to the chosen non-empty interval.",
+        "externalDependencies": [
+          {
+            "package": "@danielsimonjr/mathts-functions",
+            "imports": [
+              "quaternionRotate"
+            ]
+          }
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../world/validate",
+            "imports": [
+              "readValue"
+            ]
+          },
+          {
+            "file": "./common",
+            "imports": [
+              "fields",
+              "scalar"
+            ]
+          },
+          {
+            "file": "./shell-distance",
+            "imports": [
+              "roots",
+              "inner"
+            ]
+          },
+          {
+            "file": "./nonlinear",
+            "imports": [
+              "InvalidDeformation"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "weighted",
+          "regular",
+          "splineShape",
+          "splineSpans",
+          "splineMass"
+        ],
+        "interfaces": [
+          "BeamSpline",
+          "SplineShape",
+          "SplineSpan"
+        ],
+        "functions": [
+          "weighted",
+          "regular",
+          "splineShape",
+          "splineSpans",
+          "splineMass"
+        ]
+      },
+      "functions/src/continuum/spline-rotation.ts": {
+        "description": "Scalar-only queries, first derivatives for the native moment distribution,",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./beam-differential",
+            "imports": [
+              "beamDifferential",
+              "Vector"
+            ]
+          },
+          {
+            "file": "./spline-geometry",
+            "imports": [
+              "SplineShape",
+              "SplineSpan"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./nonlinear",
+            "imports": [
+              "InvalidDeformation"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "differential",
+          "splineFrame"
+        ],
+        "functions": [
+          "differential",
+          "splineFrame"
         ]
       },
       "functions/src/continuum/structure.ts": {
@@ -23143,6 +23811,130 @@
           "clearPersistentLoad"
         ]
       },
+      "functions/src/dynamics/ray-vehicle.ts": {
+        "description": "Preserve the last bit of already normalized axes on edits and checkpoint replay.",
+        "externalDependencies": [
+          {
+            "package": "@danielsimonjr/mathts-functions",
+            "imports": [
+              "quaternionFromAxisAngle",
+              "quaternionRotate"
+            ]
+          }
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../collision/pose",
+            "imports": [
+              "pointToWorld",
+              "directionToWorld"
+            ]
+          },
+          {
+            "file": "../collision/queries",
+            "imports": [
+              "raycast",
+              "QueryFilter"
+            ]
+          },
+          {
+            "file": "../collision/vector",
+            "imports": [
+              "add",
+              "AXES",
+              "cross",
+              "dot",
+              "length",
+              "neg",
+              "scale",
+              "sub",
+              "unit",
+              "Vec"
+            ]
+          },
+          {
+            "file": "../continuum/common",
+            "imports": [
+              "fields",
+              "scalar",
+              "vector"
+            ]
+          },
+          {
+            "file": "../world/bodies",
+            "imports": [
+              "getBodyType",
+              "getLinearVelocity",
+              "getAngularVelocity",
+              "getPosition",
+              "setLinearVelocity",
+              "setAngularVelocity"
+            ]
+          },
+          {
+            "file": "../world/mass-frame",
+            "imports": [
+              "originPose"
+            ]
+          },
+          {
+            "file": "./actions",
+            "imports": [
+              "velocityAtPoint"
+            ]
+          },
+          {
+            "file": "./mass-properties",
+            "imports": [
+              "getBodyMassProperties",
+              "BodyMassProperties"
+            ]
+          },
+          {
+            "file": "./pending-loads",
+            "imports": [
+              "requireEnabledChassis"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "BodyHandle",
+              "NumericInput",
+              "RayHit",
+              "World"
+            ]
+          }
+        ],
+        "exports": [
+          "createRayVehicle",
+          "addRayVehicleWheel",
+          "setRayVehicleWheel",
+          "getRayVehicleState",
+          "setRayVehicleState",
+          "updateRayVehicle"
+        ],
+        "interfaces": [
+          "RayVehicleWheelOptions",
+          "RayVehicleOptions",
+          "RayVehicleWheel",
+          "RayVehicleState",
+          "RayVehicle",
+          "RayVehicleContact"
+        ],
+        "functions": [
+          "createRayVehicle",
+          "addRayVehicleWheel",
+          "setRayVehicleWheel",
+          "getRayVehicleState",
+          "setRayVehicleState",
+          "updateRayVehicle"
+        ]
+      },
       "functions/src/dynamics/response.ts": {
         "description": "Invert a symmetric impulse response on its mobile subspace and, when",
         "externalDependencies": [
@@ -23769,10 +24561,30 @@
         ]
       },
       "functions/src/fmi/export.ts": {
-        "description": "Compile a rigid scenario to a reusable FMI 3 co-simulation model.",
+        "description": "Compile a rigid or reduced scenario to a reusable FMI 3 co-simulation model.",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "../multibody/checkpoint",
+            "imports": [
+              "snapshotMultibodyScenes",
+              "restoreMultibodyScenes"
+            ]
+          },
+          {
+            "file": "../multibody/scenario",
+            "imports": [
+              "stepScenarioReduced"
+            ]
+          },
+          {
+            "file": "./mechanisms",
+            "imports": [
+              "linkMarkers",
+              "LinkTarget"
+            ]
+          },
           {
             "file": "../dynamics/actions",
             "imports": [
@@ -23789,6 +24601,7 @@
             "file": "../scenario",
             "imports": [
               "createScenario",
+              "LoadedScenario",
               "Scenario"
             ]
           },
@@ -23844,6 +24657,7 @@
         ],
         "interfaces": [
           "Fmi3ExportPort",
+          "Fmi3LinkPort",
           "Fmi3ExportOptions"
         ],
         "functions": [
@@ -24266,6 +25080,69 @@
         "functions": [
           "fmi3IntermediateReferences",
           "intermediateStep"
+        ]
+      },
+      "functions/src/fmi/mechanisms.ts": {
+        "description": "mechanisms module",
+        "externalDependencies": [
+          {
+            "package": "@danielsimonjr/mathts-functions",
+            "imports": [
+              "quaternionMultiply",
+              "quaternionRotate"
+            ]
+          }
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../collision/vector",
+            "imports": [
+              "add",
+              "cross",
+              "dot"
+            ]
+          },
+          {
+            "file": "../multibody/dynamics",
+            "imports": [
+              "columns",
+              "forwardKinematics",
+              "MultibodyFrame"
+            ]
+          },
+          {
+            "file": "../scenario",
+            "imports": [
+              "LoadedScenario"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "../world/planar",
+            "imports": [
+              "readWorldRotation",
+              "readWorldVector"
+            ]
+          },
+          {
+            "file": "./frames",
+            "imports": [
+              "FmiMarker",
+              "FmiMovingFrame"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "linkMarkers"
+        ],
+        "interfaces": [
+          "LinkTarget"
+        ],
+        "functions": [
+          "linkMarkers"
         ]
       },
       "functions/src/fmi/schedule.ts": {
@@ -24768,6 +25645,18 @@
             ]
           },
           {
+            "file": "./shaft-gearbox",
+            "imports": [
+              "removeShaftGearbox"
+            ]
+          },
+          {
+            "file": "./shaft-engine",
+            "imports": [
+              "removeShaftEngine"
+            ]
+          },
+          {
             "file": "./torque-converter",
             "imports": [
               "removeTorqueConverter"
@@ -25092,7 +25981,10 @@
             "imports": [
               "activeClutch",
               "shaftJoints",
-              "shaftDevices"
+              "shaftDevices",
+              "shaftChannels",
+              "ShaftContributions",
+              "ShaftKind"
             ]
           },
           {
@@ -25100,6 +25992,20 @@
             "imports": [
               "planetaryMeshRows",
               "planetaryBearingRows"
+            ]
+          },
+          {
+            "file": "./shaft-gearbox",
+            "imports": [
+              "gearboxLoad",
+              "recordGearbox"
+            ]
+          },
+          {
+            "file": "./shaft-engine",
+            "imports": [
+              "engineLoad",
+              "recordEngine"
             ]
           },
           {
@@ -25312,6 +26218,156 @@
           "specialControls"
         ]
       },
+      "functions/src/joints/shaft-engine.ts": {
+        "description": "shaft-engine module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../continuum/common",
+            "imports": [
+              "fields",
+              "scalar",
+              "finite"
+            ]
+          },
+          {
+            "file": "../world/validate",
+            "imports": [
+              "readValue"
+            ]
+          },
+          {
+            "file": "./joints",
+            "imports": [
+              "getJointCoordinate"
+            ]
+          },
+          {
+            "file": "./shafts",
+            "imports": [
+              "rotaryPort",
+              "shaftJoints",
+              "shaftPorts",
+              "wakeShafts"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "JointHandle",
+              "NumericInput",
+              "ShaftEngineRecord",
+              "World"
+            ]
+          }
+        ],
+        "exports": [
+          "engineCommand",
+          "compileShaftEngine",
+          "adjustShaftEngine",
+          "engineLoad",
+          "recordEngine",
+          "engineState",
+          "addShaftEngine",
+          "setShaftEngine",
+          "removeShaftEngine",
+          "getShaftEngineState"
+        ],
+        "interfaces": [
+          "ShaftEngineDescriptor"
+        ],
+        "functions": [
+          "engineCommand",
+          "compileShaftEngine",
+          "adjustShaftEngine",
+          "engineLoad",
+          "recordEngine",
+          "engineState",
+          "addShaftEngine",
+          "setShaftEngine",
+          "removeShaftEngine",
+          "getShaftEngineState"
+        ]
+      },
+      "functions/src/joints/shaft-gearbox.ts": {
+        "description": "Average a linear pressure ramp over the sample, including time held",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../continuum/common",
+            "imports": [
+              "fields",
+              "finite",
+              "scalar"
+            ]
+          },
+          {
+            "file": "../world/validate",
+            "imports": [
+              "readValue"
+            ]
+          },
+          {
+            "file": "./joints",
+            "imports": [
+              "getJointCoordinate"
+            ]
+          },
+          {
+            "file": "./shafts",
+            "imports": [
+              "rotaryPort",
+              "shaftJoints",
+              "shaftPorts",
+              "wakeShafts"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "JointHandle",
+              "NumericInput",
+              "ShaftGearboxRecord",
+              "World"
+            ]
+          }
+        ],
+        "exports": [
+          "compileShaftGearbox",
+          "adjustGearbox",
+          "checkGearboxHistory",
+          "gearboxLoad",
+          "recordGearbox",
+          "gearboxState",
+          "addShaftGearbox",
+          "removeShaftGearbox",
+          "setShaftGearbox",
+          "getShaftGearboxState"
+        ],
+        "interfaces": [
+          "ShaftGearboxDescriptor"
+        ],
+        "functions": [
+          "compileShaftGearbox",
+          "adjustGearbox",
+          "checkGearboxHistory",
+          "gearboxLoad",
+          "recordGearbox",
+          "gearboxState",
+          "addShaftGearbox",
+          "removeShaftGearbox",
+          "setShaftGearbox",
+          "getShaftGearboxState"
+        ]
+      },
       "functions/src/joints/shafts.ts": {
         "description": "shafts module",
         "externalDependencies": [],
@@ -25350,6 +26406,8 @@
               "BodyHandle",
               "ClutchRecord",
               "TorqueConverterRecord",
+              "ShaftEngineRecord",
+              "ShaftGearboxRecord",
               "JointHandle",
               "JointRecord",
               "PlanetaryRecord",
@@ -25363,6 +26421,7 @@
           "shaftJoints",
           "activeClutch",
           "resetBodyShafts",
+          "shaftChannels",
           "wakeShafts"
         ],
         "functions": [
@@ -25372,6 +26431,9 @@
           "activeClutch",
           "resetBodyShafts",
           "wakeShafts"
+        ],
+        "constants": [
+          "shaftChannels"
         ]
       },
       "functions/src/joints/torque-converter.ts": {
@@ -25678,6 +26740,18 @@
             ]
           },
           {
+            "file": "../joints/shaft-gearbox",
+            "imports": [
+              "checkGearboxHistory"
+            ]
+          },
+          {
+            "file": "../joints/shaft-engine",
+            "imports": [
+              "engineCommand"
+            ]
+          },
+          {
             "file": "../joints/clutch",
             "imports": [
               "adjustClutch"
@@ -25843,6 +26917,7 @@
               "COMBINERS",
               "rigidSweeps",
               "SolverBatch",
+              "PairProjector",
               "SolverBody",
               "SolvedContact"
             ]
@@ -26261,7 +27336,7 @@
         ]
       },
       "functions/src/multibody/index.ts": {
-        "description": "Package entry point for @danielsimonjr/physjs (re-exports 69 symbols)",
+        "description": "Package entry point for @danielsimonjr/physjs (re-exports 75 symbols)",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
@@ -26273,6 +27348,10 @@
               "setMultibodyClutch",
               "multibodyClutchState",
               "multibodyTorqueConverterState",
+              "setMultibodyShaftEngine",
+              "multibodyShaftEngineState",
+              "setMultibodyShaftGearbox",
+              "multibodyShaftGearboxState",
               "setMultibodySphericalDrive",
               "MultibodySphericalDrive",
               "Multibody",
@@ -26404,6 +27483,8 @@
               "createMultibodyShaftNetwork",
               "multibodyShaftNetworkState",
               "setMultibodyShaftClutch",
+              "setMultibodyShaftNetworkEngine",
+              "setMultibodyShaftNetworkGearbox",
               "MultibodyShaftNetwork",
               "MultibodyShaftNetworkState"
             ],
@@ -26436,6 +27517,10 @@
           "setMultibodyClutch",
           "multibodyClutchState",
           "multibodyTorqueConverterState",
+          "setMultibodyShaftEngine",
+          "multibodyShaftEngineState",
+          "setMultibodyShaftGearbox",
+          "multibodyShaftGearboxState",
           "setMultibodySphericalDrive",
           "MultibodySphericalDrive",
           "Multibody",
@@ -26491,6 +27576,8 @@
           "createMultibodyShaftNetwork",
           "multibodyShaftNetworkState",
           "setMultibodyShaftClutch",
+          "setMultibodyShaftNetworkEngine",
+          "setMultibodyShaftNetworkGearbox",
           "MultibodyShaftNetwork",
           "MultibodyShaftNetworkState",
           "snapshotMultibodyScenes",
@@ -26507,6 +27594,10 @@
           "setMultibodyClutch",
           "multibodyClutchState",
           "multibodyTorqueConverterState",
+          "setMultibodyShaftEngine",
+          "multibodyShaftEngineState",
+          "setMultibodyShaftGearbox",
+          "multibodyShaftGearboxState",
           "setMultibodySphericalDrive",
           "MultibodySphericalDrive",
           "Multibody",
@@ -26562,6 +27653,8 @@
           "createMultibodyShaftNetwork",
           "multibodyShaftNetworkState",
           "setMultibodyShaftClutch",
+          "setMultibodyShaftNetworkEngine",
+          "setMultibodyShaftNetworkGearbox",
           "MultibodyShaftNetwork",
           "MultibodyShaftNetworkState",
           "snapshotMultibodyScenes",
@@ -26783,6 +27876,26 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "../joints/shaft-engine",
+            "imports": [
+              "compileShaftEngine",
+              "adjustShaftEngine",
+              "engineState",
+              "ShaftEngineDescriptor",
+              "ShaftEngineCommand"
+            ]
+          },
+          {
+            "file": "../joints/shaft-gearbox",
+            "imports": [
+              "compileShaftGearbox",
+              "adjustGearbox",
+              "gearboxState",
+              "ShaftGearboxDescriptor",
+              "ShaftGearSelector"
+            ]
+          },
+          {
             "file": "../collision/vector",
             "imports": [
               "unit"
@@ -26851,6 +27964,8 @@
               "JointTypeName",
               "PlanetaryRecord",
               "ClutchRecord",
+              "ShaftGearboxRecord",
+              "ShaftEngineRecord",
               "TorqueConverterRecord",
               "NumericInput"
             ]
@@ -26867,6 +27982,10 @@
           "setMultibodyClutch",
           "multibodyClutchState",
           "multibodyTorqueConverterState",
+          "setMultibodyShaftEngine",
+          "multibodyShaftEngineState",
+          "setMultibodyShaftGearbox",
+          "multibodyShaftGearboxState",
           "compileShafts"
         ],
         "interfaces": [
@@ -26892,6 +28011,10 @@
           "setMultibodyClutch",
           "multibodyClutchState",
           "multibodyTorqueConverterState",
+          "setMultibodyShaftEngine",
+          "multibodyShaftEngineState",
+          "setMultibodyShaftGearbox",
+          "multibodyShaftGearboxState",
           "compileShafts"
         ]
       },
@@ -27195,7 +28318,9 @@
             "imports": [
               "PlanetaryRecord",
               "ClutchRecord",
-              "TorqueConverterRecord"
+              "TorqueConverterRecord",
+              "ShaftEngineRecord",
+              "ShaftGearboxRecord"
             ]
           }
         ],
@@ -27385,6 +28510,22 @@
             ]
           },
           {
+            "file": "../joints/shaft-engine",
+            "imports": [
+              "adjustShaftEngine",
+              "engineState",
+              "ShaftEngineCommand"
+            ]
+          },
+          {
+            "file": "../joints/shaft-gearbox",
+            "imports": [
+              "adjustGearbox",
+              "gearboxState",
+              "ShaftGearSelector"
+            ]
+          },
+          {
             "file": "../joints/torque-converter",
             "imports": [
               "converterState"
@@ -27418,6 +28559,8 @@
           "createMultibodyShaftNetwork",
           "shaftBinding",
           "setMultibodyShaftClutch",
+          "setMultibodyShaftNetworkEngine",
+          "setMultibodyShaftNetworkGearbox",
           "multibodyShaftNetworkState",
           "shaftTrial"
         ],
@@ -27428,6 +28571,8 @@
           "createMultibodyShaftNetwork",
           "shaftBinding",
           "setMultibodyShaftClutch",
+          "setMultibodyShaftNetworkEngine",
+          "setMultibodyShaftNetworkGearbox",
           "multibodyShaftNetworkState",
           "shaftTrial"
         ]
@@ -27452,17 +28597,10 @@
             ]
           },
           {
-            "file": "../dynamics/integrators",
+            "file": "../wasm",
             "imports": [
-              "INTEGRATORS",
-              "positionModel"
-            ]
-          },
-          {
-            "file": "../dynamics/sample",
-            "imports": [
-              "SAMPLE_LAYOUT",
-              "loadSample"
+              "scenePhases",
+              "RigidPhases"
             ]
           },
           {
@@ -27490,7 +28628,8 @@
           {
             "file": "../world/step",
             "imports": [
-              "beginStep"
+              "beginStep",
+              "step"
             ]
           },
           {
@@ -27504,8 +28643,7 @@
           {
             "file": "../world/handles",
             "imports": [
-              "requireSlot",
-              "disabledSlot"
+              "requireSlot"
             ]
           },
           {
@@ -27749,6 +28887,20 @@
             "file": "../joints/shafts",
             "imports": [
               "activeClutch"
+            ]
+          },
+          {
+            "file": "../joints/shaft-gearbox",
+            "imports": [
+              "gearboxLoad",
+              "recordGearbox"
+            ]
+          },
+          {
+            "file": "../joints/shaft-engine",
+            "imports": [
+              "engineLoad",
+              "recordEngine"
             ]
           },
           {
@@ -30008,6 +31160,8 @@
         ],
         "exports": [
           "step",
+          "advanceVelocity",
+          "advancePosition",
           "stepWithPhases",
           "beginBoxFrame",
           "beginIslandStep",
@@ -30016,6 +31170,8 @@
         ],
         "functions": [
           "step",
+          "advanceVelocity",
+          "advancePosition",
           "stepWithPhases",
           "beginBoxFrame",
           "beginIslandStep",
@@ -30331,6 +31487,8 @@
           "functions/src/joints/clutch.ts",
           "functions/src/joints/joints.ts",
           "functions/src/joints/planetary.ts",
+          "functions/src/joints/shaft-engine.ts",
+          "functions/src/joints/shaft-gearbox.ts",
           "functions/src/joints/shafts.ts",
           "functions/src/joints/torque-converter.ts",
           "functions/src/joints/weld-pass.ts",
@@ -30398,6 +31556,7 @@
           "functions/src/box-queries.ts",
           "functions/src/box-recording.ts",
           "functions/src/box-safety.ts",
+          "functions/src/box-sensors.ts",
           "functions/src/box-snapshot.ts",
           "functions/src/box-wind.ts",
           "functions/src/box-world.ts",
@@ -30429,6 +31588,8 @@
           "functions/src/joints/joints.ts",
           "functions/src/joints/planetary.ts",
           "functions/src/joints/rows.ts",
+          "functions/src/joints/shaft-engine.ts",
+          "functions/src/joints/shaft-gearbox.ts",
           "functions/src/joints/shafts.ts",
           "functions/src/joints/torque-converter.ts",
           "functions/src/joints/weld-pass.ts",
@@ -30477,6 +31638,19 @@
           "functions/src/continuum/ancf-cable.ts",
           "functions/src/continuum/ancf-contact.ts",
           "functions/src/continuum/ancf-cable.ts"
+        ]
+      },
+      {
+        "members": [
+          "functions/src/continuum/beam-checkpoint.ts",
+          "functions/src/continuum/spatial-beam.ts",
+          "functions/src/continuum/spatial-element.ts",
+          "functions/src/continuum/spline-element.ts"
+        ],
+        "cycle": [
+          "functions/src/continuum/beam-checkpoint.ts",
+          "functions/src/continuum/spatial-beam.ts",
+          "functions/src/continuum/beam-checkpoint.ts"
         ]
       },
       {
@@ -30773,6 +31947,7 @@
         "functions/src/box-queries.ts",
         "functions/src/box-recording.ts",
         "functions/src/box-safety.ts",
+        "functions/src/box-sensors.ts",
         "functions/src/box-snapshot.ts",
         "functions/src/box-wind.ts",
         "functions/src/box-world.ts",
@@ -30902,10 +32077,13 @@
         "functions/src/continuum/ancf-distance.ts",
         "functions/src/continuum/ancf-self.ts",
         "functions/src/continuum/ancf-shape.ts",
+        "functions/src/continuum/beam-checkpoint.ts",
+        "functions/src/continuum/beam-differential.ts",
         "functions/src/continuum/beam-geometry.ts",
         "functions/src/continuum/cohesive.ts",
         "functions/src/continuum/common.ts",
         "functions/src/continuum/corotational.ts",
+        "functions/src/continuum/cosserat.ts",
         "functions/src/continuum/coupling.ts",
         "functions/src/continuum/drucker-prager.ts",
         "functions/src/continuum/finite-plastic.ts",
@@ -30969,6 +32147,9 @@
         "functions/src/continuum/spatial-linear.ts",
         "functions/src/continuum/spatial-shell.ts",
         "functions/src/continuum/spatial-system.ts",
+        "functions/src/continuum/spline-element.ts",
+        "functions/src/continuum/spline-geometry.ts",
+        "functions/src/continuum/spline-rotation.ts",
         "functions/src/continuum/structure.ts",
         "functions/src/continuum/tapered-beam.ts",
         "functions/src/continuum/timoshenko.ts",
@@ -30994,6 +32175,7 @@
         "functions/src/dynamics/partition.ts",
         "functions/src/dynamics/pending-loads.ts",
         "functions/src/dynamics/persistent-loads.ts",
+        "functions/src/dynamics/ray-vehicle.ts",
         "functions/src/dynamics/response.ts",
         "functions/src/dynamics/rolling.ts",
         "functions/src/dynamics/sample.ts",
@@ -31014,6 +32196,7 @@
         "functions/src/fmi/index.ts",
         "functions/src/fmi/instance.ts",
         "functions/src/fmi/intermediate.ts",
+        "functions/src/fmi/mechanisms.ts",
         "functions/src/fmi/schedule.ts",
         "functions/src/fmi/sensitivities.ts",
         "functions/src/fmi/session.ts"
@@ -31031,6 +32214,8 @@
         "functions/src/joints/planetary.ts",
         "functions/src/joints/rows.ts",
         "functions/src/joints/settings.ts",
+        "functions/src/joints/shaft-engine.ts",
+        "functions/src/joints/shaft-gearbox.ts",
         "functions/src/joints/shafts.ts",
         "functions/src/joints/torque-converter.ts",
         "functions/src/joints/transmission.ts",

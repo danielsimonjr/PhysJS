@@ -294,6 +294,8 @@ export interface SpatialLaw<Result> {
     internal: Float64Array;
     elements: Result[];
   };
+  /** Optional substep-local material excursion at a free velocity predictor. */
+  predict?(u: Float64Array, q: Float64Array): void;
   commit?(): void;
   checkBranch?(a: Result[], b: Result[]): void;
   /** Add the negative load derivative to the tangent, return the current load. */
@@ -396,6 +398,11 @@ export function solveSpatial<Result>(
       ? s.localTorque
       : s.localTorque.map((m, i) => m * t + (1 - t) * s.previousTorque[i]!);
     pose = enforce(s, base, locked, t);
+    if (h && law.predict) {
+      const freeVelocity = velocity.map((v, i) => (locked[i] ? 0 : v));
+      const predictor = retractCoordinates(pose, freeVelocity, h);
+      law.predict(predictor.u, predictor.q);
+    }
     if (h && e) pose.increment = relativeMotion(pose, base);
     function evaluate(trial: Pose) {
       const matrix = build(s.free.length);

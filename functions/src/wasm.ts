@@ -4,7 +4,7 @@ import { applyImpulse, type Row, type PairProjector } from './dynamics/solver';
 import { INTEGRATORS, positionModel } from './dynamics/integrators';
 import { loadAtSlot } from './dynamics/persistent-loads';
 import { loadSample, SAMPLE_LAYOUT, torqueAcceleration } from './dynamics/sample';
-import { type step, stepWithPhases } from './world/step';
+import { advanceVelocity, advancePosition, step, stepWithPhases } from './world/step';
 import { kernelBytes, simdKernelBytes } from './wasm-bytes';
 
 // Keep the public types usable in ES2022 projects without the DOM library.
@@ -38,6 +38,21 @@ export type WasmStepper = typeof step & {
   readonly constraintPairs: number;
 };
 
+/** Internal hooks let a scene insert its mechanism solve between the two rigid phases. */
+export interface RigidPhases {
+  velocity: typeof advanceVelocity;
+  position: typeof advancePosition;
+  pair?: PairProjector;
+}
+const wasmSteps = new WeakMap<typeof step, () => RigidPhases>();
+const ordinary: RigidPhases = { velocity: advanceVelocity, position: advancePosition };
+export function scenePhases(advance: typeof step = step): RigidPhases {
+  if (advance === step) return ordinary;
+  const select = wasmSteps.get(advance);
+  if (!select) throw new TypeError('expected step or a PhysJS WebAssembly stepper');
+  return select();
+}
+
 /**
  * Compiles the embedded AssemblyScript integrator once. Reuse the returned
  * function like step(world, dt). Use step directly if the runtime blocks WASM.
@@ -53,6 +68,10 @@ export function createWasmStepper(options: WasmOptions = {}): WasmStepper {
     count = 0;
     stepWithPhases(world, dt, velocity, position, hooks, undefined, pair);
   };
+  wasmSteps.set(advance, () => {
+    count = 0;
+    return { velocity, position, pair };
+  });
   return Object.defineProperties(advance, {
     simd: { value: simd, enumerable: true },
     constraintPairs: { get: () => count, enumerable: true },

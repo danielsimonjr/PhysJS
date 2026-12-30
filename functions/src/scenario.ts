@@ -55,6 +55,8 @@ import {
   type ScenarioSoftClusterJoint,
 } from './soft-cluster-scenario';
 import { bindMimics, mimicGraph, type JointMimic } from './joints/mimic';
+import { addShaftGearbox, type ShaftGearboxDescriptor } from './joints/shaft-gearbox';
+import { addShaftEngine, type ShaftEngineDescriptor } from './joints/shaft-engine';
 import { addTorqueConverter, type TorqueConverterDescriptor } from './joints/torque-converter';
 import { addClutch, type ClutchDescriptor } from './joints/clutch';
 import { addPlanetary, type PlanetaryDescriptor } from './joints/planetary';
@@ -69,6 +71,7 @@ import {
   type SoilColliderFootprint,
 } from './soil';
 import { createTrackedVehicle, type TrackedVehicle, type TrackedVehicleOptions } from './tracks';
+import { createRayVehicle, type RayVehicle, type RayVehicleOptions } from './dynamics/ray-vehicle';
 import { createVehicle, type Vehicle, type VehicleOptions } from './vehicle';
 import { setBodySolverOptions } from './world/body-solver';
 import { setPersistentLoad, type PersistentLoad } from './dynamics/persistent-loads';
@@ -215,6 +218,7 @@ interface ChassisBinding {
 /** Controller configuration stored in a scenario. */
 export type ScenarioController = ChassisBinding &
   (
+    | { readonly type: 'rayVehicle'; readonly options: RayVehicleOptions }
     | { readonly type: 'wheeled'; readonly options: VehicleOptions }
     | {
         readonly type: 'tracked';
@@ -225,6 +229,7 @@ export type ScenarioController = ChassisBinding &
 
 /** Runtime state is separate from the initial document. Advance explicitly before stepping the world. */
 export type LoadedController =
+  | { readonly type: 'rayVehicle'; readonly vehicle: RayVehicle }
   | { readonly type: 'wheeled'; readonly vehicle: Vehicle }
   | { readonly type: 'tracked'; readonly vehicle: TrackedVehicle; readonly soil?: Soil };
 
@@ -279,6 +284,8 @@ export interface Scenario {
   /** Ports refer to named rotary joints. */
   readonly planetaries?: readonly PlanetaryDescriptor[];
   readonly clutches?: readonly ClutchDescriptor[];
+  readonly shaftGearboxes?: readonly ShaftGearboxDescriptor[];
+  readonly shaftEngines?: readonly ShaftEngineDescriptor[];
   readonly torqueConverters?: readonly TorqueConverterDescriptor[];
   readonly controllers?: readonly ScenarioController[];
   readonly hydraulics?: readonly ScenarioHydraulic[];
@@ -341,6 +348,8 @@ const rootKeys = new Set([
   'planetaries',
   'clutches',
   'torqueConverters',
+  'shaftEngines',
+  'shaftGearboxes',
   'controllers',
   'hydraulics',
   'hydraulicLinks',
@@ -546,13 +555,27 @@ function build(scenario: Scenario): LoadedScenario {
   const graph = mimicGraph(specs);
   const planetaries = rows('planetaries', scenario.planetaries ?? []);
   const clutches = rows('clutches', scenario.clutches ?? []);
+  const gearboxes = rows(
+    'shaftGearboxes',
+    scenario.shaftGearboxes === undefined ? [] : scenario.shaftGearboxes
+  );
+  const engines = rows(
+    'shaftEngines',
+    scenario.shaftEngines === undefined ? [] : scenario.shaftEngines
+  );
   const converters = rows('torqueConverters', scenario.torqueConverters ?? []);
   const machines = rows(
     'hydraulicMachines',
     scenario.hydraulicMachines === undefined ? [] : scenario.hydraulicMachines
   );
   const shafts = new Set(
-    [...planetaries.values(), ...clutches.values(), ...converters.values()].flatMap((p) => p.ports)
+    [
+      ...planetaries.values(),
+      ...clutches.values(),
+      ...converters.values(),
+      ...engines.values(),
+      ...gearboxes.values(),
+    ].flatMap((p) => p.ports)
   );
   for (const spec of machines.values()) shafts.add(spec.shaft);
   for (const joint of specs.values()) {
@@ -578,6 +601,24 @@ function build(scenario: Scenario): LoadedScenario {
       ...spec,
       ports: spec.ports.map((name) =>
         typeof name === 'object' ? name : resolve(joints, name, 'planetary joint')
+      ),
+    });
+  }
+  for (const spec of gearboxes.values()) {
+    if (!Array.isArray(spec.ports)) throw new TypeError('expected shaft gearbox ports array');
+    addShaftGearbox(world, {
+      ...spec,
+      ports: spec.ports.map((name) =>
+        typeof name === 'object' ? name : resolve(joints, name, 'shaft gearbox joint')
+      ),
+    });
+  }
+  for (const spec of engines.values()) {
+    if (!Array.isArray(spec.ports)) throw new TypeError('expected shaft engine ports array');
+    addShaftEngine(world, {
+      ...spec,
+      ports: spec.ports.map((name) =>
+        typeof name === 'object' ? name : resolve(joints, name, 'shaft engine joint')
       ),
     });
   }
@@ -642,11 +683,13 @@ function build(scenario: Scenario): LoadedScenario {
   }
   const controllers = new Map<string, LoadedController>();
   for (const c of rows('controllers', scenario.controllers ?? []).values()) {
-    if (c.type !== 'wheeled' && c.type !== 'tracked')
-      throw new TypeError('expected wheeled or tracked controller');
-    rejectUnknownKeys('controller', c, c.type === 'wheeled' ? wheeledKeys : trackedKeys);
+    if (c.type !== 'wheeled' && c.type !== 'tracked' && c.type !== 'rayVehicle')
+      throw new TypeError('expected wheeled, tracked or rayVehicle controller');
+    rejectUnknownKeys('controller', c, c.type === 'tracked' ? trackedKeys : wheeledKeys);
     const chassis = resolve(bodies, c.chassis, 'chassis instance');
-    if (c.type === 'wheeled') {
+    if (c.type === 'rayVehicle') {
+      controllers.set(c.id, { type: c.type, vehicle: createRayVehicle(world, chassis, c.options) });
+    } else if (c.type === 'wheeled') {
       controllers.set(c.id, { type: c.type, vehicle: createVehicle(world, chassis, c.options) });
     } else {
       controllers.set(c.id, {

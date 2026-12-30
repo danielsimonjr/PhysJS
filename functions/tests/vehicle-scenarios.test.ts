@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { expect, it } from 'bun:test';
 import {
   applyTrackedVehicle,
+  updateRayVehicle,
   applyVehicle,
   checksum,
   createScenario,
@@ -26,6 +27,7 @@ function tick({ world, controllers }: LoadedScenario) {
   for (const c of controllers.values()) {
     const command = { throttle: 0.4, steering: 0 };
     if (c.type === 'wheeled') applyVehicle(world, c.vehicle, { ...command, gear: 1, brake: 0 }, dt);
+    else if (c.type === 'rayVehicle') updateRayVehicle(world, c.vehicle, dt);
     else applyTrackedVehicle(world, c.vehicle, command, dt, c.soil);
   }
   step(world, dt);

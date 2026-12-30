@@ -84,7 +84,7 @@ export function step(world: World, dt: number, hooks?: StepHooks): void {
   stepWithPhases(world, dt, advanceVelocity, advancePosition, hooks);
 }
 
-function advanceVelocity(world: World, dt: number): void {
+export function advanceVelocity(world: World, dt: number): void {
   const integrator = INTEGRATORS[world.integrator];
   for (const [slot, row] of integrating(world)) {
     loadSample(world, slot, row, dt, sample);
@@ -92,7 +92,7 @@ function advanceVelocity(world: World, dt: number): void {
   }
 }
 
-function advancePosition(world: World, dt: number): void {
+export function advancePosition(world: World, dt: number): void {
   for (const [slot] of integrating(world))
     INTEGRATORS[positionModel(world, slot)].position(world.bodies, slot, dt);
 }
@@ -109,11 +109,13 @@ export function stepWithPhases(
 ): void {
   const multistep = !initiators && boxSubsteps(hooks?.contactResponse) > 1;
   const localRates = !initiators && hasIslandSubsteps(world);
-  // Heating a second pack can overflow after solving the first. Publish
-  // mechanical and thermal state together, before any reporting callbacks.
+  // Updating one actuator can fail after solving another. Publish the
+  // mechanics, clutch heat and driveline histories together before callbacks.
   const transactional =
     localRates ||
     multistep ||
+    !!world.joints.shaftEngines?.size ||
+    !!world.joints.shaftGearboxes?.size ||
     (world.joints.clutches && [...world.joints.clutches.values()].some((c) => c.thermal));
   const trial = transactional ? structuredClone(world) : world;
   let report: () => void;

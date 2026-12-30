@@ -152,6 +152,8 @@ The [regressions](../../functions/tests/shaft-network.test.ts) replay the 240 Hz
 
 ## Shaft clutches and brakes
 
+For ratio selection and finite-torque synchronization between gears see the [stepped shaft gearbox](POWERTRAIN.md#stepped-shaft-gearboxes).
+
 The [limited-slip differential example](../../examples/clutch.yaml) adds a clutch between the two outputs. With the pack released, a 12 N m carrier input accelerates the lighter shaft faster. As the pack engages, it transfers torque from the faster shaft to the slower one. Once they synchronize it supplies just the torque required to keep their speeds equal.
 
 ```ts
@@ -251,6 +253,8 @@ Use `ChSystemNSC` and PSOR with 300 maximum iterations, relaxation 1 and toleran
 Across the [rigid TS, Wasm and reduced tests](../../functions/tests/clutch-thermal.test.ts), peak absolute differences from the probe were below 2.14e−13 rad, 1.36e−13 rad/s, 7.20e−13 N m, 9.24e−14 K, 2.05e−12 J and 9.66e−15 in worn fraction. The parameters illustrate model behavior. These checks do not establish performance of a particular production clutch.
 
 ## Hydrodynamic torque converters
+
+Use a [shaft engine](POWERTRAIN.md#combustion-engines-on-physical-shafts) on the pump and stator bearings to drive the converter through cranking, idle regulation, engine braking and shutdown.
 
 The [torque converter example](../../examples/torque-converter.yaml) transfers power between an impeller (pump) and a turbine. A grounded stator takes the extra reaction when the fluid multiplies torque. A parallel dry clutch connects the two moving shafts for lockup.
 

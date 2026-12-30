@@ -10,8 +10,17 @@ import { orderedJoint, type OrderedResponse, type BoxDriveData } from '../dynami
 import { bodyPose } from '../collision/pose';
 import { WeldPass, weldPass, type WeldResponse } from './weld-pass';
 import { takesImpulse } from '../dynamics/partition';
-import { activeClutch, shaftJoints, shaftDevices } from './shafts';
+import {
+  activeClutch,
+  shaftJoints,
+  shaftDevices,
+  shaftChannels,
+  type ShaftContributions,
+  type ShaftKind,
+} from './shafts';
 import { planetaryMeshRows, planetaryBearingRows } from './planetary';
+import { gearboxLoad, recordGearbox } from './shaft-gearbox';
+import { engineLoad, recordEngine } from './shaft-engine';
 import { converterLoad } from './torque-converter';
 import { clutchSlip, exchangeHeat, heatedByRows } from './clutch-thermal';
 import { clutchBounds } from './clutch';
@@ -69,8 +78,7 @@ import {
   type SolverBody,
 } from '../dynamics/solver';
 
-type Component =
-  'motor' | 'spring' | 'steering' | 'mimic' | 'planetary' | 'clutch' | 'torqueConverter';
+type Component = 'motor' | 'spring' | 'steering' | 'mimic' | ShaftKind;
 type Row = SolverRow & {
   readonly component?: Component;
   readonly bearingAxis?: true;
@@ -873,7 +881,31 @@ export function prepareJointRows(world: World, dt: number): JointRowBuilder {
         clutchSlip(c, (h) => getJointCoordinate(world, h).speed)
       );
   }
-  if (!world.joints.torqueConverters?.size && !slips) return jointRows;
+  if (
+    !world.joints.torqueConverters?.size &&
+    !slips &&
+    !world.joints.shaftEngines?.size &&
+    !world.joints.shaftGearboxes?.size
+  )
+    return jointRows;
+  const gearboxes = new Map<string, ReturnType<typeof gearboxLoad>>();
+  for (const b of world.joints.shaftGearboxes?.values() ?? []) {
+    if (!shaftJoints(world, b).length) continue;
+    gearboxes.set(
+      b.id,
+      gearboxLoad(b, (h) => getJointCoordinate(world, h).speed, dt)
+    );
+  }
+  const engines = new Map<string, ReturnType<typeof engineLoad>>();
+  for (const e of world.joints.shaftEngines?.values() ?? []) {
+    const ports = shaftJoints(world, e);
+    if (!ports.length) continue;
+    const load = engineLoad(e, (h) => getJointCoordinate(world, h).speed, dt);
+    engines.set(e.id, load);
+    if (load.active)
+      for (const { joint } of ports)
+        for (const b of [joint.bodyA, joint.bodyB]) wakeSlot(world, requireSlot(world.bodies, b));
+  }
   const loads = new Map<string, ReturnType<typeof converterLoad>>();
   for (const c of world.joints.torqueConverters?.values() ?? []) {
     if (!shaftJoints(world, c).length) continue;
@@ -883,7 +915,7 @@ export function prepareJointRows(world: World, dt: number): JointRowBuilder {
     );
   }
   return (world, bodyOf, dt, response, deferCorrection) =>
-    jointRows(world, bodyOf, dt, response, deferCorrection, loads, slips);
+    jointRows(world, bodyOf, dt, response, deferCorrection, loads, slips, engines, gearboxes);
 }
 
 /** Share rows between the solver and the reaction readback. Linear rows
@@ -895,7 +927,9 @@ function jointRows(
   response?: Parameters<JointRowBuilder>[3],
   deferCorrection?: boolean,
   loads?: ReadonlyMap<string, ReturnType<typeof converterLoad>>,
-  slips?: ReadonlyMap<string, number>
+  slips?: ReadonlyMap<string, number>,
+  engines?: ReadonlyMap<string, ReturnType<typeof engineLoad>>,
+  gearboxes?: ReadonlyMap<string, ReturnType<typeof gearboxLoad>>
 ) {
   let welds: WeldPass | undefined;
   const relaxed: { row: Row; mass: number }[] = [];
@@ -910,7 +944,7 @@ function jointRows(
     {
       coupling: Row;
       part: Row;
-      kind: 'mimic' | 'planetary' | 'clutch' | 'torqueConverter';
+      kind: 'mimic' | ShaftKind;
       device?: string;
     }[]
   >();
@@ -919,7 +953,7 @@ function jointRows(
     handle: JointHandle,
     coupling: Row,
     part: Row,
-    kind: 'mimic' | 'planetary' | 'clutch' | 'torqueConverter' = 'mimic',
+    kind: 'mimic' | ShaftKind = 'mimic',
     device?: string
   ) => {
     const list = reactions.get(handle) ?? [];
@@ -1012,6 +1046,30 @@ function jointRows(
       }
     });
   }
+  for (const c of world.joints.shaftEngines?.values() ?? []) {
+    const load = engines?.get(c.id);
+    if (!load) continue;
+    const ports = shaftJoints(world, c);
+    if (!ports.length) continue;
+    const parts = ports.map(
+      ({ joint, index }) => coordinateAxis(joint, bodyOf, index === 0 ? 1 : -1).row
+    );
+    const base = parts[1] ? coupledRow(parts[0]!, parts[1], 0) : parts[0]!;
+    // The engine supplies a prescribed impulse. Only the parasitic
+    // loss may be released to avoid accelerating through zero speed.
+    const row = {
+      ...base,
+      lower: load.active + Math.min(0, load.drag),
+      upper: load.active + Math.max(0, load.drag),
+    };
+    if (load.active || load.drag) {
+      // If both axes are locked their supports absorb the applied couple.
+      if (row.mass) couplings.push(row);
+      else row.impulse = load.active + load.drag;
+      ports.forEach(({ handle }, i) => recordPart(handle, row, parts[i]!, 'shaftEngine', c.id));
+    }
+    finish.push(() => recordEngine(c, load, row.impulse, dt));
+  }
   for (const c of world.joints.torqueConverters?.values() ?? []) {
     const load = loads?.get(c.id);
     if (!load) continue;
@@ -1036,6 +1094,29 @@ function jointRows(
         c.force[i] = c.impulse[i]! / dt;
       }
     });
+  }
+  for (const b of world.joints.shaftGearboxes?.values() ?? []) {
+    const load = gearboxes?.get(b.id);
+    if (!load) continue;
+    const ports = shaftJoints(world, b);
+    if (!ports.length) continue;
+    if (!load.bound) {
+      finish.push(() => recordGearbox(b, load, 0, 0, dt));
+      continue;
+    }
+    const parts = ports.map(
+      ({ joint, index }) => coordinateAxis(joint, bodyOf, load.coefficients[index]!).row
+    );
+    const row = {
+      ...coupledRow(parts[0]!, parts[1]!, 0, parts[2]),
+      lower: -load.bound,
+      upper: load.bound,
+    };
+    if (row.mass) {
+      couplings.push(row);
+      ports.forEach(({ handle }, i) => recordPart(handle, row, parts[i]!, 'shaftGearbox', b.id));
+    }
+    finish.push(() => recordGearbox(b, load, row.impulse, rowSpeed(row), dt));
   }
   for (const c of world.joints.clutches?.values() ?? []) {
     if (!activeClutch(c)) continue;
@@ -1243,10 +1324,7 @@ function jointRows(
           {
             force: number[];
             torque: number[];
-            converters?: Map<string, number[]>;
-            packs?: Map<string, number[]>;
-            gears?: Map<string, number[]>;
-          }
+          } & ShaftContributions<Map<string, number[]>>
         >
       > = {};
       const sum = (group: Row[], key: 'force' | 'torque') =>
@@ -1303,9 +1381,8 @@ function jointRows(
           coupling.impulse / dt
         );
         part[key] = add(part[key], contribution);
-        if (device !== undefined) {
-          const key =
-            kind === 'clutch' ? 'packs' : kind === 'torqueConverter' ? 'converters' : 'gears';
+        if (device !== undefined && kind !== 'mimic') {
+          const key = shaftChannels[kind];
           // Two unilateral rows can contribute to the same gear.
           const map = (part[key] ??= new Map());
           const previous = map.get(device);

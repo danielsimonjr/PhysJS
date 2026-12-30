@@ -1,0 +1,62 @@
+{
+  "version": 1,
+  "world": { "dims": 3, "gravity": [0, 0, 0] },
+  "assets": [],
+  "instances": [],
+  "reduced": {
+    "mechanisms": [
+      {
+        "id": "input",
+        "model": {
+          "links": [{ "id": "input", "type": "revolute", "mass": 1, "inertia": [0.22, 0.22, 0.22] }]
+        }
+      },
+      {
+        "id": "output",
+        "model": {
+          "links": [
+            { "id": "output", "type": "revolute", "mass": 1, "inertia": [3.4676, 3.4676, 3.4676] }
+          ]
+        }
+      }
+    ],
+    "shaftNetwork": {
+      "ports": [
+        { "id": "input", "scene": "input", "link": "input" },
+        { "id": "output", "scene": "output", "link": "output" }
+      ],
+      "shaftEngines": [
+        {
+          "id": "motor",
+          "ports": ["input", { "fixed": true }],
+          "torqueCurve": [
+            [0, 44],
+            [160, 44]
+          ],
+          "throttle": 1
+        }
+      ],
+      "shaftGearboxes": [
+        {
+          "id": "box",
+          "ports": ["input", "output", { "fixed": true }],
+          "gears": [3.5, 2, 1.2],
+          "reverseRatio": 3,
+          "selector": "auto",
+          "shiftBands": [
+            [0, 55],
+            [23, 70],
+            [30, 100]
+          ],
+          "torqueLimit": 160,
+          "synchronizerTorque": 90,
+          "syncTolerance": 0.02,
+          "releaseTime": 0.021,
+          "neutralTime": 0.0125,
+          "engageTime": 0.04,
+          "minimumHold": 0.15
+        }
+      ]
+    }
+  }
+}

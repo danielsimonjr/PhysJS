@@ -1,0 +1,68 @@
+version: 1
+world: { dims: 3, gravity: [0, -9.81, 0] }
+assets:
+  - id: ground
+    body: { type: static, position: [0, -0.25, 0] }
+    colliders:
+      - shape: { type: box, halfExtents: [40, 0.25, 40] }
+        density: 1
+  - id: car
+    body: { type: dynamic, mass: 100, inertia: [30, 30, 30] }
+instances:
+  - { id: track, asset: ground }
+  - { id: chassis, asset: car, position: [0, 0.62, 0], linearVelocity: [0.3, -0.2, 1] }
+controllers:
+  - id: drive
+    type: rayVehicle
+    chassis: chassis
+    options:
+      forwardAxis: 2
+      wheels:
+        - anchor: [-0.55, 0, -0.9]
+          direction: [0, -1, 0]
+          axle: [-1, 0, 0]
+          restLength: 0.5
+          radius: 0.3
+          maxTravel: 0.18
+          stiffness: 12
+          compression: 2.2
+          relaxation: 2.5
+          frictionSlip: 3.3
+          sideStiffness: 0.8
+          engineForce: 70
+        - anchor: [0.55, 0, -0.9]
+          direction: [0, -1, 0]
+          axle: [-1, 0, 0]
+          restLength: 0.5
+          radius: 0.3
+          maxTravel: 0.18
+          stiffness: 12
+          compression: 2.2
+          relaxation: 2.5
+          frictionSlip: 3.3
+          sideStiffness: 0.8
+          engineForce: 70
+        - anchor: [-0.55, 0, 0.9]
+          direction: [0, -1, 0]
+          axle: [-1, 0, 0]
+          restLength: 0.5
+          radius: 0.3
+          maxTravel: 0.18
+          stiffness: 12
+          compression: 2.2
+          relaxation: 2.5
+          frictionSlip: 3.3
+          sideStiffness: 0.8
+          engineForce: 70
+        - anchor: [0.55, 0, 0.9]
+          direction: [0, -1, 0]
+          axle: [-1, 0, 0]
+          restLength: 0.5
+          radius: 0.3
+          maxTravel: 0.18
+          stiffness: 12
+          compression: 2.2
+          relaxation: 2.5
+          frictionSlip: 3.3
+          sideStiffness: 0.8
+          engineForce: 70

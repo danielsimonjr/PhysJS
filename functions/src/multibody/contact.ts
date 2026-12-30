@@ -30,6 +30,7 @@ import {
   COMBINERS,
   rigidSweeps,
   type SolverBatch,
+  type PairProjector,
   type SolverBody,
   type SolvedContact,
 } from '../dynamics/solver';
@@ -379,7 +380,7 @@ export function solveLinkContacts(
   dt: number,
   iterations: number,
   previous: World['solver']['cache'],
-  shared?: { batch: SolverBatch; bodies: ReadonlyMap<number, SolverBody> },
+  shared?: { batch: SolverBatch; pair?: PairProjector; bodies: ReadonlyMap<number, SolverBody> },
   phase: MotionPhase = 'linear'
 ): () => MultibodyContact[] {
   const options = world.solver.options;
@@ -511,7 +512,7 @@ export function solveLinkContacts(
       apply(r, amount);
     });
   }
-  const rigid = shared && rigidSweeps(shared.batch);
+  const rigid = shared && rigidSweeps(shared.batch, shared.pair);
   for (let i = 0; i < iterations; i++) {
     rigid?.sweep();
     for (const p of points) {

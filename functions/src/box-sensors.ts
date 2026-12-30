@@ -1,0 +1,191 @@
+/** Directional native sensor reports. Unlike PhysJS pairs, both IDs remain
+ * meaningful in a removal event even if the shape slots have been reused. */
+import type { BodyHandle, ColliderHandle, World } from '@danielsimonjr/physjs-core';
+import type { Discovery } from './box-proxy-tree';
+import { getBodyType, isBodyEnabled } from './world/bodies';
+
+export interface BoxSensorEvent {
+  readonly frame: number;
+  readonly type: 'sensorBegin' | 'sensorEnd';
+  /** Stored Box IDs with a one-based slot, world index and generation. */
+  readonly sensorShapeId: bigint;
+  readonly visitorShapeId: bigint;
+}
+
+/** Native sweep traversal for deferred continuous collision detection. */
+export interface BoxSweepState {
+  readonly dims: 2 | 3;
+  /** Source shape IDs, newest first. Only bodies with multiple bound shapes
+   * appear here. Older sensor checkpoints use binding insertion order. */
+  readonly bodyShapes?: ReadonlyMap<BodyHandle, readonly bigint[]>;
+  /** Target proxy traversal for callbacks and the bounded sensor hit buffer. */
+  readonly discovery: Discovery;
+}
+
+/** Retained directional overlaps and candidate ordering for sensorTiming 'box'. */
+export interface BoxSensorState extends BoxSweepState {
+  /** Sensor array order, including inactive sensors. Lists are sorted by native slot. */
+  readonly visitors: ReadonlyMap<bigint, readonly bigint[]>;
+}
+
+type Parts = ReadonlyMap<bigint, readonly ColliderHandle[]>;
+type Overlaps = ReadonlyMap<ColliderHandle, readonly ColliderHandle[]>;
+const invalid = () => new RangeError('invalid ordered Box sensor state');
+
+/** Check reachability before using a retained tree for sweep ordering.
+ * A stale or cyclic state must never enter a discovery traversal. */
+export function sweepDiscovery(world: World, parts: Parts, initial: BoxSweepState) {
+  if (
+    initial.dims !== world.dims ||
+    !Array.isArray(initial.discovery?.trees) ||
+    initial.discovery.trees.length !== 3 ||
+    !Array.isArray(initial.discovery.moves)
+  )
+    throw invalid();
+  const state = structuredClone(initial.discovery);
+  const pool = new Map<ColliderHandle, number>();
+  for (const list of parts.values()) {
+    const h = list[0]!,
+      c = world.colliders.byHandle.get(h)!;
+    if (isBodyEnabled(world, c.body) && c.enabled !== false) {
+      const type = getBodyType(world, c.body);
+      pool.set(h, type === 'static' ? 0 : type === 'dynamic' ? 2 : 1);
+    }
+  }
+  const moved = new Set(state.moves);
+  if (moved.size !== state.moves.length || state.moves.some((h) => !pool.has(h))) throw invalid();
+  for (const [kind, t] of state.trees.entries()) {
+    if (!t || !(t.nodes instanceof Map) || !Array.isArray(t.free)) throw invalid();
+    const limit = t.nodes.size + t.free.length;
+    const seen = new Set<number>();
+    const claim = (i: number) => {
+      if (!Number.isInteger(i) || i < 0 || i >= limit || seen.has(i)) throw invalid();
+      seen.add(i);
+    };
+    for (const i of t.free) claim(i);
+    const stack: [number, number][] = t.root === -1 ? [] : [[t.root, -1]];
+    while (stack.length) {
+      const [id, parent] = stack.pop()!;
+      claim(id);
+      const n = t.nodes.get(id);
+      if (!n || n.parent !== parent || n.bounds?.min?.length !== 3 || n.bounds.max?.length !== 3)
+        throw invalid();
+      for (let j = 0; j < 3; j++) {
+        const lo = n.bounds.min[j]!,
+          hi = n.bounds.max[j]!;
+        if (!Number.isFinite(lo) || !Number.isFinite(hi) || lo > hi) throw invalid();
+      }
+      if (n.children) {
+        if (n.collider !== undefined || !Array.isArray(n.children) || n.children.length !== 2)
+          throw invalid();
+        for (const k of n.children) stack.push([k, id]);
+      } else {
+        if (n.collider === undefined || pool.get(n.collider) !== kind) throw invalid();
+        pool.delete(n.collider);
+      }
+    }
+    if (seen.size !== limit) throw invalid();
+  }
+  if (pool.size) throw invalid();
+  return state;
+}
+
+export class OrderedSensors {
+  readonly events: BoxSensorEvent[] = [];
+  private readonly order: bigint[] = [];
+  private readonly ids = new Map<ColliderHandle, bigint>();
+  private readonly previous = new Map<bigint, readonly bigint[]>();
+  private readonly retired: bigint[] = [];
+  constructor(
+    private world: World,
+    private parts: Parts,
+    visitors: Overlaps,
+    initial?: BoxSensorState
+  ) {
+    for (const [id, handles] of parts) this.attach(id, handles);
+    if (initial) {
+      if (!(initial.visitors instanceof Map) || initial.visitors.size !== this.order.length)
+        throw invalid();
+      this.order.length = 0;
+      for (const [sensor, list] of initial.visitors) {
+        if (!this.previous.has(sensor) || !Array.isArray(list)) throw invalid();
+        let last = 0n;
+        for (const other of list) {
+          // An old generation can have been destroyed before recording.
+          if (
+            typeof other !== 'bigint' ||
+            other >> 32n <= last ||
+            other >> 63n ||
+            other >> 32n === sensor >> 32n ||
+            (other & 0xffff0000n) !== (sensor & 0xffff0000n)
+          )
+            throw invalid();
+          last = other >> 32n;
+        }
+        this.previous.set(sensor, [...list]);
+        this.order.push(sensor);
+      }
+    } else for (const id of this.order) this.previous.set(id, this.sample(id, visitors));
+  }
+  attach(id: bigint, handles: readonly ColliderHandle[]) {
+    for (const h of handles) this.ids.set(h, id);
+    if (this.world.colliders.byHandle.get(handles[0]!)!.sensor) {
+      this.order.push(id);
+      this.previous.set(id, []);
+    }
+  }
+  detach(id: bigint) {
+    for (const h of this.parts.get(id)!) this.ids.delete(h);
+    const i = this.order.indexOf(id);
+    if (i < 0) return;
+    // Destruction reports precede ordinary end events. The final sensor
+    // fills the hole immediately, changing the next event flush order.
+    this.retired.push(id);
+    const tail = this.order.pop()!;
+    if (i < this.order.length) this.order[i] = tail;
+  }
+  private sample(id: bigint, visitors: Overlaps) {
+    const active = new Set<bigint>();
+    for (const h of this.parts.get(id)!)
+      for (const v of visitors.get(h) ?? []) {
+        const other = this.ids.get(v);
+        if (other !== undefined && other !== id) active.add(other);
+      }
+    return [...active].sort((a, b) => (a < b ? -1 : 1));
+  }
+  commit(frame: number, visitors: Overlaps) {
+    const send = (type: BoxSensorEvent['type'], sensorShapeId: bigint, visitorShapeId: bigint) => {
+      this.events.push({ frame, type, sensorShapeId, visitorShapeId });
+    };
+    for (const id of this.retired) {
+      for (const v of this.previous.get(id)!) send('sensorEnd', id, v);
+      this.previous.delete(id);
+    }
+    this.retired.length = 0;
+    for (const id of this.order) {
+      const active = this.sample(id, visitors);
+      const old = new Set(this.previous.get(id));
+      for (const v of active) if (!old.delete(v)) send('sensorBegin', id, v);
+      for (const v of old) send('sensorEnd', id, v);
+      this.previous.set(id, active);
+    }
+  }
+  /** Resolve live generations for the ordinary, undirected pair stream. */
+  bindings(subscribed: (sensor: ColliderHandle, visitor: ColliderHandle) => boolean) {
+    const out = new Map<ColliderHandle, ColliderHandle[]>();
+    for (const [id, entries] of this.previous) {
+      const sensor = this.parts.get(id)![0]!;
+      const active = entries
+        .flatMap((v) => this.parts.get(v)?.slice(0, 1) ?? [])
+        .filter((v) => subscribed(sensor, v));
+      if (active.length) out.set(sensor, active);
+    }
+    return out;
+  }
+  checkpoint(sweep: BoxSweepState): BoxSensorState {
+    return {
+      ...sweep,
+      visitors: new Map(this.order.map((id) => [id, this.previous.get(id)!])),
+    };
+  }
+}

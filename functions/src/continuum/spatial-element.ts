@@ -1,4 +1,8 @@
+import type { SplineSpan } from './spline-geometry';
+import type { SplineStation } from './spline-element';
+import { beamDifferential, type Jet, type Vector } from './beam-differential';
 import { quaternionRotate } from '@danielsimonjr/mathts-functions';
+import { cosseratTrial, type CosseratLaw, type CosseratResponse } from './cosserat';
 import type { BeamProfile } from './tapered-beam';
 import type { BeamShear } from './timoshenko';
 import { InvalidDeformation } from './nonlinear';
@@ -15,88 +19,48 @@ export interface SpatialMember {
   /** Shear data at the start. */
   readonly transverse?: BeamShear;
   readonly profile?: BeamProfile;
+  readonly cosserat?: CosseratLaw;
+  /** Local support of one higher-order spline span. */
+  readonly spline?: SplineSpan;
 }
 
 /** Local result for a spatial member. */
 export interface SpatialMemberResult {
   length: number;
+  /** Chord extension per length, or the axial strain of the Cosserat midpoint. */
   strain: number;
+  /** Material response in the midpoint axes for a Cosserat member. */
+  cosserat?: CosseratResponse;
+  /** Gauss data in increasing span coordinate for a spline. Scalars above
+   * and below are arc-length means, except for the integrated twist. */
+  stations?: SplineStation[];
   axialForce: number;
   /** End B minus end A about the corotated X axis. */
   twist: number;
   torsionMoment: number;
   /** Corotating X, Y, Z axes in world space. */
   axes: number[][];
-  /** Section rotation vectors at both ends in the corotating axes. */
+  /** Section rotation vectors at both ends, or relative control rotations for a spline. */
   localRotations: number[][];
-  /** World-frame nodal forces and moments at A, then at B. */
+  /** World-frame nodal forces and moments, in element control order. */
   endActions: number[];
 }
 
-// Second derivatives with respect to the 12 instantaneous Cartesian increments.
-// A jet packs value, gradient and lower-triangular Hessian in that order.
-// Differentiating the frame as well as the material law retains geometric stiffness.
-type Jet = Float64Array;
-type Vector = Jet[];
-const n = 12,
-  offset = n + 1,
-  size = offset + (n * (n + 1)) / 2;
-
-function variable(x: number, i = -1) {
-  const z = new Float64Array(size);
-  z[0] = x;
-  if (i >= 0) z[1 + i] = 1;
-  return z;
-}
-
-function linear(a: Jet, b: Jet, factor = 1) {
-  const z = new Float64Array(size);
-  for (let i = 0; i < size; i++) z[i] = a[i]! + factor * b[i]!;
-  return z;
-}
-
-function product(a: Jet, b: Jet) {
-  const z = new Float64Array(size);
-  const x = a[0]!,
-    y = b[0]!;
-  z[0] = x * y;
-  let k = offset;
-  for (let i = 1; i <= n; i++) {
-    z[i] = a[i]! * y + x * b[i]!;
-    for (let j = 1; j <= i; j++, k++) z[k] = a[k]! * y + x * b[k]! + a[i]! * b[j]! + a[j]! * b[i]!;
-  }
-  return z;
-}
-
-function unary(a: Jet, value: number, first: number, second: number) {
-  const z = new Float64Array(size);
-  z[0] = value;
-  let k = offset;
-  for (let i = 1; i <= n; i++) {
-    z[i] = first * a[i]!;
-    for (let j = 1; j <= i; j++, k++) z[k] = first * a[k]! + second * a[i]! * a[j]!;
-  }
-  return z;
-}
-
-const combine = (a: Vector, b: Vector, factor = 1) => a.map((v, i) => linear(v, b[i]!, factor));
-const scale = (v: Vector, a: Jet) => v.map((x) => product(x, a));
-const dot = (v: Vector, w: Vector) =>
-  linear(linear(product(v[0]!, w[0]!), product(v[1]!, w[1]!)), product(v[2]!, w[2]!));
-function cross(v: Vector, w: Vector) {
-  return v.map((_, k) => {
-    const i = (k + 1) % 3,
-      j = (k + 2) % 3;
-    return linear(product(v[i]!, w[j]!), product(v[j]!, w[i]!), -1);
-  });
-}
-const values = (v: Vector) => v.map((x) => x[0]!);
-
-function inverseLength(squared: Jet) {
-  const x = squared[0]!,
-    v = 1 / Math.sqrt(x);
-  return unary(squared, v, (-0.5 * v) / x, (0.75 * v) / (x * x));
-}
+const {
+  variable,
+  linear,
+  product,
+  unary,
+  combine,
+  scale,
+  dot,
+  cross,
+  values,
+  inverseLength,
+  orientationJet,
+  actionsFromEnergy,
+  offset,
+} = beamDifferential(12);
 
 // At the zero increment, the first three terms of exp([dθ]×) give its exact
 // value, gradient and Hessian. The actual Newton motion uses full quaternions.
@@ -146,8 +110,93 @@ function localRotation(frame: Vector[], section: Vector[]): Vector {
   });
 }
 
+// The normalized sum of the two quaternions is the geodesic midpoint.
+// Both are rotations from the reference, so this construction also works
+// on members whose initial director frame is oblique.
+function midpointAxes(axes: number[][], q: number[][]) {
+  const c = q[0]!.reduce((s, x, k) => s + x * q[1]![k]!, 0);
+  if (Math.abs(c) < 1e-7)
+    throw new InvalidDeformation('Ambiguous Cosserat midpoint at a relative half-turn');
+  const h = combine(orientationJet(q[0]!, 3), orientationJet(q[1]!, 9), Math.sign(c));
+  const u = h.slice(1);
+  const mid = scale(h, inverseLength(linear(product(h[0]!, h[0]!), dot(u, u))));
+  const v = mid.slice(1);
+  return axes.map((axis) => {
+    const a = axis.map((x) => variable(x));
+    const b = cross(v, a);
+    return combine(a, combine(scale(b, mid[0]!), cross(v, b)), 2);
+  });
+}
+
+function cosseratElement(
+  member: SpatialMember,
+  law: CosseratLaw,
+  chord: Vector,
+  length: number,
+  extension: number,
+  ends: Vector[][],
+  q: number[][],
+  history: Float64Array
+) {
+  const L = member.length;
+  const frame = midpointAxes(member.axes, q);
+  const half = localRotation(frame, ends[1]!);
+  const strain = [
+    ...frame.map((axis, i) => {
+      const v = dot(axis, chord);
+      return unary(v, v[0]! / L - (i === 0 ? 1 : 0), 1 / L, 0);
+    }),
+    ...half.map((v) => unary(v, (2 * v[0]!) / L, 2 / L, 0)),
+  ];
+  const section = cosseratTrial(law, values(strain), history);
+  const { stress, tangent: D } = section;
+  let endActions: number[], tangent: number[][];
+  if (law.momentRule === 'average') {
+    // Equal moment shares are an alternative virtual work rule. Differentiate
+    // the world wrenches directly, including changes in the moving section basis.
+    const loads = strain.map((x, i) => unary(x, stress[i]!, D[i]!, 0));
+    const world = (i: number) =>
+      combine(
+        combine(scale(frame[0]!, loads[i]!), scale(frame[1]!, loads[i + 1]!)),
+        scale(frame[2]!, loads[i + 2]!)
+      );
+    const F = world(0),
+      M = world(3),
+      arm = cross(chord, F);
+    const minus = (v: Vector) => scale(v, variable(-1));
+    const actions = [...minus(F), ...combine(minus(M), arm, -0.5), ...F, ...combine(M, arm, -0.5)];
+    endActions = values(actions);
+    tangent = actions.map((a) => Array.from(a.slice(1, offset)));
+  } else {
+    // First variation Bᵀσ and Hessian BᵀDB + Σ σ_i Hess(ε_i).
+    // The trial potential includes stored hardening and the yield work.
+    let potential = variable(0);
+    for (const [i, v] of strain.entries())
+      potential = linear(potential, unary(v, 0, L * stress[i]!, L * D[i]!));
+    ({ endActions, tangent } = actionsFromEnergy(potential, 1));
+  }
+  const angle = values(half);
+  const result: SpatialMemberResult = {
+    length,
+    strain: section.strain[0]!,
+    axialForce: stress[0]!,
+    twist: 2 * angle[0]!,
+    torsionMoment: stress[3]!,
+    axes: frame.map(values),
+    localRotations: [angle.map((v) => -v), angle],
+    endActions,
+    cosserat: section,
+  };
+  return { elastic: L * section.elastic, tangent, result, extension };
+}
+
 /** Evaluate a member from displacements and rotations. */
-export function spatialElement(member: SpatialMember, u: Float64Array, rotation: Float64Array) {
+export function spatialElement(
+  member: SpatialMember,
+  u: Float64Array,
+  rotation: Float64Array,
+  history: Float64Array
+) {
   const a = member.nodes[0]!,
     b = member.nodes[1]!;
   const change = member.chord.map((_, i) => u[b * 3 + i]! - u[a * 3 + i]!);
@@ -165,9 +214,10 @@ export function spatialElement(member: SpatialMember, u: Float64Array, rotation:
     member.chord.reduce((s, x, i) => s + (2 * x + change[i]!) * change[i]!, 0) /
     (length + member.length);
   const dl = unary(square, extension, 0.5 / length, -0.25 / length ** 3);
-  const ends = [a, b].map((id, i) =>
-    directors(member.axes, Array.from(rotation.subarray(4 * id, 4 * id + 4)), 3 + i * 6)
-  );
+  const q = [a, b].map((id) => Array.from(rotation.subarray(4 * id, 4 * id + 4)));
+  const ends = q.map((v, i) => directors(member.axes, v, 3 + i * 6));
+  if (member.cosserat)
+    return cosseratElement(member, member.cosserat, chord, length, extension, ends, q, history);
   const x = scale(chord, inverseLength(square));
   // Choose the transverse axes closest to both rotated section pairs, with
   // the chord direction fixed. Both directors contribute symmetrically.
@@ -217,21 +267,7 @@ export function spatialElement(member: SpatialMember, u: Float64Array, rotation:
       }
     }
   }
-  const endActions = Array.from(energy.slice(1, offset), (v) => v / 2);
-  const tangent = Array.from({ length: n }, () => new Array<number>(n));
-  let index = offset;
-  for (let i = 0; i < n; i++)
-    for (let j = 0; j <= i; j++) tangent[i]![j] = tangent[j]![i] = 0.5 * energy[index++]!;
-  // The pullback Hessian is symmetric. Convert to the derivative of
-  // physical world moments under left increments, H - [M]× / 2.
-  for (const start of [3, 9])
-    for (let i = 0; i < 3; i++) {
-      const j = start + ((i + 1) % 3),
-        l = start + ((i + 2) % 3);
-      const h = 0.5 * endActions[start + i]!;
-      tangent[j]![l]! += h;
-      tangent[l]![j]! -= h;
-    }
+  const { endActions, tangent } = actionsFromEnergy(energy, 0.5);
   const twist = delta[0]![0]!;
   const result: SpatialMemberResult = {
     length,

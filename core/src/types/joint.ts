@@ -276,6 +276,14 @@ export interface JointRecord {
     };
     /** Per-pack world torques keep other packs readable after a release. */
     readonly clutch?: JointReaction & { readonly packs?: ReadonlyMap<string, readonly number[]> };
+    /** Independent transmissions sharing these bearings. */
+    readonly shaftGearbox?: JointReaction & {
+      readonly gearboxes?: ReadonlyMap<string, readonly number[]>;
+    };
+    /** Individual power units acting on the same bearings. */
+    readonly shaftEngine?: JointReaction & {
+      readonly engines?: ReadonlyMap<string, readonly number[]>;
+    };
     /** Individual converter torques retain independent channels on shared shafts. */
     readonly torqueConverter?: JointReaction & {
       readonly converters?: ReadonlyMap<string, readonly number[]>;
@@ -348,12 +356,61 @@ export interface TorqueConverterRecord<Port = JointHandle> {
   readonly force: Float64Array;
 }
 
+/** Torque on the crank and its opposing block. The rotor inertias are
+ * supplied by the bodies or links. Angles and speeds use radians and seconds. */
+export interface ShaftEngineRecord<Port = JointHandle> {
+  readonly id: string;
+  readonly ports: readonly (Port | false)[];
+  readonly torqueCurve: readonly (readonly [number, number])[];
+  readonly lossCurve?: readonly (readonly [number, number])[];
+  readonly governor?: {
+    readonly starterTorque: number;
+    readonly starterSpeed: number;
+    readonly fireSpeed: number;
+    readonly stallSpeed: number;
+    readonly idleSpeed: number;
+    readonly idleGain: number;
+    readonly responseTime: number;
+    readonly cutoffSpeed?: number;
+  };
+  command: { readonly throttle: number; readonly ignition: boolean; readonly starter: boolean };
+  /** Running latch and current manifold charge fraction. */
+  readonly state: Float64Array;
+  readonly impulse: Float64Array;
+  readonly force: Float64Array;
+  /** Signed combustion, starter and parasitic drag contributions at the crank. */
+  readonly loads: { readonly impulse: Float64Array; readonly force: Float64Array };
+}
+
+/** Three-port, input-referred, finite-capacity stepped transmission. */
+export interface ShaftGearboxRecord<Port = JointHandle> {
+  readonly id: string;
+  readonly ports: readonly (Port | false)[];
+  readonly gears: readonly number[];
+  readonly reverseRatio?: number;
+  readonly shiftBands?: readonly (readonly [number, number])[];
+  readonly torqueLimit: number;
+  readonly synchronizerTorque: number;
+  readonly syncTolerance: number;
+  readonly releaseTime: number;
+  readonly neutralTime: number;
+  readonly engageTime: number;
+  readonly minimumHold: number;
+  selector: 'auto' | number;
+  /** Gear, requested gear, phase, phase time, capacity, change count and slip work. */
+  readonly state: Float64Array;
+  readonly impulse: Float64Array;
+  readonly force: Float64Array;
+}
+
 /** Joints of a world, keyed by handle. */
 export interface JointStore {
   /** Named three-port constraints on existing shaft joints. */
   planetaries?: Map<string, PlanetaryRecord>;
   clutches?: Map<string, ClutchRecord>;
   torqueConverters?: Map<string, TorqueConverterRecord>;
+  shaftEngines?: Map<string, ShaftEngineRecord>;
+  shaftGearboxes?: Map<string, ShaftGearboxRecord>;
   /** Next handle to hand out. */
   next: number;
   /** Live joints. */

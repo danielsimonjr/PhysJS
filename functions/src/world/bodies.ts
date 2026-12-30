@@ -186,7 +186,13 @@ export function changeBodyEnabled(
   else (world.bodies.disabled ??= new Map()).set(body, true);
   reconnectBoxJoints(world, body, enabled);
   wakeSlot(world, requireSlot(world.bodies, body));
-  if (world.joints.planetaries || world.joints.clutches || world.joints.torqueConverters)
+  if (
+    world.joints.planetaries ||
+    world.joints.clutches ||
+    world.joints.torqueConverters ||
+    world.joints.shaftEngines ||
+    world.joints.shaftGearboxes
+  )
     resetBodyShafts(world, body);
   for (const [id, joint] of world.joints.byHandle) {
     if (joint.bodyA !== body && joint.bodyB !== body) continue;

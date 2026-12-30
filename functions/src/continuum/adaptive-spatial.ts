@@ -41,6 +41,7 @@ export function isSpatial(s: AdaptiveModel): s is Model {
 // owns its support, pressure and damage history, even if Newton converges.
 function fork(s: Model): Model {
   const motion = {
+    plasticHistory: s.plasticHistory.slice(),
     displacement: s.displacement.slice(),
     rotation: s.rotation.slice(),
     velocity: s.velocity.slice(),
@@ -60,7 +61,6 @@ function fork(s: Model): Model {
       previousPressure: s.previousPressure.slice(),
       separationHistory: s.separationHistory.slice(),
       slidingHistory: s.slidingHistory.slice(),
-      plasticHistory: s.plasticHistory.slice(),
     };
   return { ...s, ...motion };
 }
@@ -167,8 +167,7 @@ export function adaptiveSpatial(
         error = Math.max(error, (divisor * Math.abs(x - y)) / scale);
       }
     }
-    if ('plasticHistory' in a && 'plasticHistory' in b)
-      for (const [i, x] of a.plasticHistory.entries()) measure(x, b.plasticHistory[i]!, tol.strain);
+    for (const [i, x] of a.plasticHistory.entries()) measure(x, b.plasticHistory[i]!, tol.strain);
     if ('interfaces' in a && 'interfaces' in b) {
       for (const [opt, x, y] of [
         [a.selfContact, a.lastContact, b.lastContact],
@@ -373,6 +372,7 @@ export function adaptiveSpatial(
   }
   function commit(accepted: Model) {
     s.rotation.set(accepted.rotation);
+    s.plasticHistory.set(accepted.plasticHistory);
     s.previousTarget.set(accepted.previousTarget);
     s.previousTorque.set(accepted.previousTorque);
     if (s.eccentric && accepted.eccentric)
@@ -381,7 +381,7 @@ export function adaptiveSpatial(
       s.previousPressure.set(accepted.previousPressure);
       s.separationHistory.set(accepted.separationHistory);
       s.slidingHistory.set(accepted.slidingHistory);
-      s.plasticHistory.set(accepted.plasticHistory);
+
       if (accepted.lastContact) s.lastContact = accepted.lastContact;
       if (accepted.lastSphereContact) s.lastSphereContact = accepted.lastSphereContact;
     }

@@ -8,6 +8,7 @@ import {
 } from '@danielsimonjr/mathts-functions';
 import { SOLVER_DEFAULTS } from '@danielsimonjr/physjs-core';
 import type { BodyHandle, ColliderHandle, ColliderRecord, World } from '@danielsimonjr/physjs-core';
+import type { SpatialDiscovery } from './box-discovery';
 import type { BoxEvents } from './box-events';
 import { boxExtents, type BoxExtent } from './box-safety';
 import type { boxContactFilter, BoxShapeFilter } from './box-filters';
@@ -141,7 +142,8 @@ export function deferredSweeps(
   preContinuous?: ContinuousOptions['preContinuous'],
   sensors?: Pick<BoxEvents, 'wantsSensor'>,
   bindings?: ReadonlyMap<ColliderHandle, BoxShapeFilter>,
-  hints?: SweepPass
+  hints?: SweepPass,
+  sweepTree?: SpatialDiscovery
 ) {
   const parts = new Map<ColliderHandle, BoxExtent>();
   const extents = boxExtents(world, parts);
@@ -189,6 +191,8 @@ export function deferredSweeps(
     }
     const crossings: [ColliderHandle, ColliderHandle][] = [];
     if (!fast.size) return crossings;
+    const rank = sweepTree?.sweepOrder();
+    const shapeOrder = sweepTree?.movingShapes(starts.keys());
     const hits = new Map<
       BodyHandle,
       { a: ColliderHandle; b: ColliderHandle; fraction: number }[]
@@ -208,13 +212,16 @@ export function deferredSweeps(
       }
     }
     for (const bullets of [false, true]) {
-      for (const [a, pose] of starts) {
+      for (const a of shapeOrder ?? starts.keys()) {
+        const pose = starts.get(a)!;
         const ca = world.colliders.byHandle.get(a)!;
         const track = fast.get(ca.body);
         if (!track || !!bullet(ca.body) !== bullets) continue;
         const base = rigidMotion(ca.shape, pose, track.move, track.spin, track.start.position);
         const mover = track.rotation ? blendMotion(base, track.rotation) : base;
         const candidates = tree.query(motionBounds(mover, 0));
+        // The sweep buffer keeps the first eight visitors in traversal order.
+        if (rank) candidates.sort((a, b) => rank(a) - rank(b));
         const extent = parts.get(a)!;
         const endCenter = pointToWorld(track.end, pointToLocal(track.start, extent.center));
         const moving = {
@@ -231,6 +238,7 @@ export function deferredSweeps(
         )) {
           let closest:
             (NonNullable<ReturnType<typeof boxImpact>> & { b: ColliderHandle }) | undefined;
+          let sensor: ColliderHandle | undefined;
           for (const b of group) {
             const cb = world.colliders.byHandle.get(b)!;
             if (
@@ -241,6 +249,7 @@ export function deferredSweeps(
               !accepts({ colliderA: a, colliderB: b })
             )
               continue;
+            if (cb.sensor) sensor = b;
             const other = rigidMotion(cb.shape, colliderPose(world, cb), [0, 0, 0]);
             const impact = boxImpact(
               moving,
@@ -260,16 +269,23 @@ export function deferredSweeps(
             closest = { ...impact, b };
             if (hit.fraction === 0) break;
           }
-          if (!closest) continue;
-          const { hit, recoveryRadius, b } = closest;
-          if (world.colliders.byHandle.get(b)!.sensor) {
-            // Native buffers retain up to eight candidates for each fast body.
-            // Non-mesh sensors include initial overlap even on departure.
+          if (sensor !== undefined && (closest || rank)) {
+            // An ordered sensor TOI miss returns the search limit. It still
+            // occupies one of eight slots until clipping after all sweeps.
             const list = hits.get(ca.body) ?? [];
-            if (list.length < 8) list.push({ a, b, fraction: hit.fraction });
+            if (list.length < 8)
+              list.push({
+                a,
+                b: closest?.b ?? sensor,
+                fraction: closest?.hit.fraction ?? track.fraction,
+              });
             hits.set(ca.body, list);
             continue;
           }
+          if (!closest) continue;
+          const { hit, recoveryRadius, b } = closest;
+          // The first accepted shape owns a tie at native float precision.
+          if (rank && Math.fround(hit.fraction) >= Math.fround(track.fraction)) continue;
           if (preContinuous) {
             const report = continuousImpact(world, a, b, hit, seconds, 0);
             const candidate = recoveryRadius === undefined ? report : { ...report, recoveryRadius };
@@ -299,7 +315,9 @@ export function deferredSweeps(
     }
     for (const [body, list] of hits) {
       const stop = fast.get(body)!.fraction;
-      for (const { a, b, fraction } of list) if (fraction < stop) crossings.push([a, b]);
+      for (const { a, b, fraction } of list)
+        if (rank ? Math.fround(fraction) < Math.fround(stop) : fraction < stop)
+          crossings.push([a, b]);
     }
     return crossings;
   };

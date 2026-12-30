@@ -226,6 +226,25 @@ export {
 } from './joints/clutch';
 export type { ClutchThermalOptions, ClutchThermalState } from './joints/clutch-thermal';
 export {
+  addShaftGearbox,
+  setShaftGearbox,
+  removeShaftGearbox,
+  getShaftGearboxState,
+  type ShaftGearboxDescriptor,
+  type ShaftGearSelector,
+  type ShaftGearboxState,
+} from './joints/shaft-gearbox';
+export {
+  addShaftEngine,
+  setShaftEngine,
+  removeShaftEngine,
+  getShaftEngineState,
+  type ShaftEngineDescriptor,
+  type ShaftEngineCommand,
+  type ShaftEngineGovernor,
+  type ShaftEngineState,
+} from './joints/shaft-engine';
+export {
   addTorqueConverter,
   removeTorqueConverter,
   getTorqueConverterState,
@@ -259,6 +278,7 @@ export {
 } from './world/targets';
 export * from './continuum';
 export * from './dynamics/controller';
+export * from './dynamics/ray-vehicle';
 export { stepContinuous, type ContinuousImpact, type ContinuousOptions } from './world/continuous';
 export * from './world/body-solver';
 export type {
@@ -389,6 +409,7 @@ export {
 } from './box-filters';
 export type { BoxContactState } from './box-contact-events';
 export type { BoxSubscriptions } from './box-events';
+export type { BoxSensorEvent, BoxSensorState, BoxSweepState } from './box-sensors';
 export type { BoxWorldSettings } from './box-world';
 export {
   box2DContactHooks,

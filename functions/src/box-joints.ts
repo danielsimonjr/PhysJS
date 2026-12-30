@@ -15,6 +15,7 @@ import type {
   JointRecord,
   World,
 } from '@danielsimonjr/physjs-core';
+import { overflow } from './dynamics/box-topology';
 import { bodyPose, pointToWorld } from './collision/pose';
 import { localFrame, type BoxBodyFrame } from './box-mass';
 import { buildJointRecord, getJoint, removeJoint, replaceJoint } from './joints/joints';
@@ -734,13 +735,41 @@ export class BoxJoints {
     }
     return jointResponse.size ? { jointResponse } : {};
   }
+  /** Disabled joints keep their impulses. Native reaction getters convert
+   * those impulses with the current inverse substep, even after a rate change. */
+  disabledReactions(inverseDt: number) {
+    const disabled = this.world.bodies.disabled;
+    if (!disabled?.size) return;
+    for (const b of this.definitions.values()) {
+      if (!disabled.has(b.bodyA) && !disabled.has(b.bodyB)) continue;
+      const joint = getJoint(this.world, b.handle)!;
+      const reaction = this.loadedReaction(b, joint, inverseDt);
+      if (reaction) this.world.joints.byHandle.set(b.handle, { ...joint, reaction });
+    }
+  }
+  private loadedReaction(b: Binding, joint: JointRecord, inverseDt: number) {
+    if (b.weldImpulses) {
+      const load = b.weldImpulses.map((x) => x * inverseDt);
+      if (!load.every(Number.isFinite)) throw new RangeError('invalid Box weld reaction');
+      return { force: load.slice(0, 3), torque: load.slice(3) };
+    }
+    if (!b.axisImpulses && !b.driveImpulses) return;
+    const frameA = localFrame(this.frames.get(b.bodyA), b.a).q;
+    return b.axisImpulses
+      ? axisReaction(this.world, joint, frameA, b.axisImpulses, inverseDt)
+      : driveReaction(this.world, joint, frameA, b.driveImpulses!, inverseDt);
+  }
   /** The native engine raises at most one event per joint and recorded
    * step, even when several substeps cross its thresholds. */
   report(frame: number, mixed = false) {
     if (mixed) {
+      const graph = this.world.solver.box2D ?? this.world.solver.box3D;
       const ids = new Map<JointHandle, bigint>();
       const thresholds = new Map<JointHandle, BoxJointSettings>();
       for (const [id, b] of this.definitions) {
+        // Neither native overflow loop raises threshold events. Direct
+        // PhysJS event inspection still sees these physical loads.
+        if (graph?.colors.get('j' + b.handle) === overflow) continue;
         if (b.control.forceThreshold === maxFloat && b.control.torqueThreshold === maxFloat)
           continue;
         ids.set(b.handle, id);
@@ -860,24 +889,10 @@ export class BoxJoints {
       if (state.driveImpulses !== undefined) {
         const impulses = checkedDrive(this.world.dims, joint, state.driveImpulses);
         binding.driveImpulses = impulses;
-        if (initial && inverseSubstep > 0) {
-          const frameA = localFrame(this.frames.get(bodyA), a).q;
-          joint = {
-            ...joint,
-            reaction: driveReaction(this.world, joint, frameA, impulses, inverseSubstep),
-          };
-        }
       }
       if (state.axisImpulses !== undefined) {
         const impulses = checkedAxis(this.world.dims, joint, state.axisImpulses);
         binding.axisImpulses = impulses;
-        if (initial && inverseSubstep > 0) {
-          const frameA = localFrame(this.frames.get(bodyA), a).q;
-          joint = {
-            ...joint,
-            reaction: axisReaction(this.world, joint, frameA, impulses, inverseSubstep),
-          };
-        }
       }
       if (state.weldImpulses !== undefined) {
         const impulse = state.weldImpulses;
@@ -890,13 +905,10 @@ export class BoxJoints {
         )
           throw new RangeError('invalid Box weld impulse');
         binding.weldImpulses = [...impulse];
-        if (initial && inverseSubstep > 0) {
-          const load = impulse.map((x) => x * inverseSubstep);
-          if (!load.every(Number.isFinite)) throw new RangeError('invalid Box weld reaction');
-          joint = { ...joint, reaction: { force: load.slice(0, 3), torque: load.slice(3) } };
-        }
       }
       if (initial) {
+        const reaction = inverseSubstep > 0 && this.loadedReaction(binding, joint, inverseSubstep);
+        if (reaction) joint = { ...joint, reaction };
         if (handle !== this.world.joints.next) throw new RangeError('invalid initial joint index');
         this.world.joints.next++;
         this.world.joints.byHandle.set(handle, joint);

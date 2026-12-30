@@ -428,8 +428,8 @@ export function beginStep(
       move();
     }
     solve.finish();
-    if (detection.allocated && world.solver.box3D)
-      world.solver.box3D.allocated = detection.allocated;
+    const graph = world.solver.box2D ?? world.solver.box3D;
+    if (detection.allocated && graph) graph.allocated = detection.allocated;
     if (frame) frame.record(solve.batch.points);
     else queueContactReports(world, solve.batch.points, dt);
     if (!relax) move();

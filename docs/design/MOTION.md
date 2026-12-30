@@ -601,9 +601,23 @@ const relaxed = getJointReaction(world, guide);
 
 Use `setJointCollideConnected(world, joint, boolean)` to change contact eligibility without replacing the joint or its anchors. Read the setting with `getJoint(world, joint)?.collideConnected`. A changed setting wakes both bodies. Every joint between the bodies must allow a new pair. In ordinary PhysJS steps and `findContacts`, an excluding joint blocks the pair immediately.
 
-After an ordered step, adding an excluding joint drops existing contacts in 2D. With spatial `orderedJoints: true`, an existing finite contact survives creation until its padded bounds separate, an endpoint is disabled, or a true-to-false edit destroys it. This includes separated pairs that had no solved point. Enable collisions and then disable them to discard a retained pair explicitly. Grouped mesh triangles share one allocation. This policy costs a padded broadphase pass and saved bounds for each finite proxy. It leaves sensor, query and sweep filtering unchanged. Custom filters on a live step still apply to actual contact manifolds.
+After an ordered step, adding an excluding joint drops existing contacts in 2D. With spatial `orderedJoints: true`, an existing finite contact survives creation until its padded bounds separate, an endpoint is disabled, or a true-to-false edit destroys it. This includes separated pairs that had no solved point. Enable collisions and then disable them to discard a retained pair explicitly. Grouped mesh triangles share one allocation. Both ordered schedules pay for a padded broadphase pass and saved bounds for each finite proxy. It leaves sensor, query and sweep filtering unchanged. Custom filters on a live step still apply to actual contact manifolds.
 
 With either ordered schedule, `setBodyEnabled` removes a disabled body's incident constraints. Once both endpoints are active, the most recently created attached joint re-enters first. A new contact can take a different colour. Disabling and re-enabling between steps also resets its contact lifetime. A snapshot taken between edits and the next step saves this pending order. Direct body deactivation preserves PhysJS velocities and clears live joint reactions. [Ordered Box replay](DIAGNOSTICS.md#connected-contacts-and-reactivation) reproduces native velocity resets and retained joint impulses.
+
+After removing an excluding joint, a pair without a previous contact waits for a new proxy search. To request immediate discovery on the next step, enable collisions before removal. The [planar JSON](../../examples/joint-removal.json) and [spatial YAML](../../examples/joint-removal.yaml) scenarios start with two balls and an excluding filter.
+
+```ts
+const { world, joints } = loadScenario(source, 'yaml');
+const hooks = box3DContactHooks(world, { orderedJoints: true });
+step(world, 0.01, hooks);
+const link = joints.get('exclusion')!;
+setJointCollideConnected(world, link, true);
+removeJoint(world, link);
+step(world, 0.01, hooks);
+```
+
+Omit the setter to wait for movement. A stationary pair can remain suppressed indefinitely. This matches the [measured native removal behaviour](DIAGNOSTICS.md#joint-removal-and-overflow). The ordinary solver discovers eligible pairs each step. `findContacts` continues to check current geometry independently of any waiting list. Snapshots and scenario checkpoints retain pending requests, the order of reactivated links, and serial joint order in the overflow colour. Use the same hooks after restoring.
 
 ### Cold-start contact lifetime
 

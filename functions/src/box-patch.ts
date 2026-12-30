@@ -18,7 +18,7 @@ import {
   type ConvexPolyhedronShape,
   type World,
 } from '@danielsimonjr/physjs-core';
-import { spatialContacts } from './box-contact-events';
+import { orderedContacts } from './box-contact-events';
 import { activeFaces } from './box-mesh-edges';
 import { getContactRecycleDistance } from './collision/recycle';
 import { getBodyType } from './world/bodies';
@@ -1119,7 +1119,7 @@ export function box3DContactHooks(world: World, options: Box3DContactOptions = {
   return {
     contactResponse,
     ...(options.orderedJoints && {
-      [allocatedContacts]: (current: World) => spatialContacts(current, parts),
+      [allocatedContacts]: (current: World) => orderedContacts(current, parts),
     }),
     [mixContactPatches]: patchMixer(
       (h) => groups.get(h),

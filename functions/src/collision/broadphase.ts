@@ -149,7 +149,7 @@ export function sweepAndPrune(
     for (const a of active) {
       if (
         aabbOverlap(boxes.get(a)!, box) &&
-        eligiblePair(world, byHandle.get(a)!, byHandle.get(h)!, extra, held?.retains(a, h))
+        eligiblePair(world, byHandle.get(a)!, byHandle.get(h)!, extra, held?.policy(a, h))
       )
         pairs.push(a < h ? [a, h] : [h, a]);
     }
@@ -160,7 +160,7 @@ export function sweepAndPrune(
 }
 
 export interface RetainedPairs {
-  retains(a: ColliderHandle, b: ColliderHandle): boolean;
+  policy(a: ColliderHandle, b: ColliderHandle): boolean | undefined;
   allocation(): NonNullable<NonNullable<World['solver']['box3D']>['allocated']>;
 }
 type Pair = [ColliderHandle, ColliderHandle];
@@ -177,7 +177,7 @@ export function eligiblePair(
   a: ColliderRecord,
   b: ColliderRecord,
   extra?: ReadonlySet<BodyHandle>,
-  retained = false
+  policy?: boolean
 ) {
   return (
     a.body !== b.body &&
@@ -185,7 +185,7 @@ export function eligiblePair(
     (a.activeCollisionTypes !== undefined || b.activeCollisionTypes !== undefined
       ? acceptsBodyTypes(world, a, b)
       : initiator(world, a, extra) || initiator(world, b, extra)) &&
-    (retained || !jointExcludes(world, a.body, b.body))
+    (policy ?? !jointExcludes(world, a.body, b.body))
   );
 }
 
@@ -268,7 +268,7 @@ export function treePairs(
     const a = byHandle.get(h)!;
     for (const other of tree.query(box, a.collisionGroups?.filter)) {
       if (other === h || (other < h && active.has(other))) continue;
-      if (eligiblePair(world, a, byHandle.get(other)!, extra, held?.retains(h, other)))
+      if (eligiblePair(world, a, byHandle.get(other)!, extra, held?.policy(h, other)))
         result.push(other < h ? [other, h] : [h, other]);
     }
   }

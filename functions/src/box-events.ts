@@ -98,7 +98,7 @@ export class BoxEvents {
 
   /** A filter, geometry or body change can destroy and recreate the
    * same pair before the next step. Queue its end even if still touching. */
-  prepare(frame: number, keepConnected = false) {
+  prepare(frame: number, orderedStep = false) {
     const contacts = this.contacts;
     const ended = (this.world.solver.box2D ?? this.world.solver.box3D)?.ended;
     if (contacts?.changed.size || ended?.size) {
@@ -118,7 +118,7 @@ export class BoxEvents {
         this.active.delete(key);
       }
     }
-    contacts?.refresh((h) => !!this.subscriptions.get(h)?.contact, keepConnected);
+    contacts?.refresh((h) => !!this.subscriptions.get(h)?.contact, orderedStep);
   }
 
   /** Keep the ordinary detection queue independent of the recording's sensor phase. */

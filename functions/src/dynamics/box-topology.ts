@@ -1,5 +1,7 @@
 /** Retire only the graph entries destroyed by a Box topology change. Keep the
  * last frame's event history available until the next solve. */
+import { BODY_TYPES } from '@danielsimonjr/physjs-core';
+import { requireSlot } from '../world/handles';
 import type {
   BodyHandle,
   ColliderHandle,
@@ -8,6 +10,7 @@ import type {
   World,
 } from '@danielsimonjr/physjs-core';
 
+export const overflow = 23;
 type Match = (a: ColliderHandle, b: ColliderHandle) => boolean;
 
 function retire(world: World, matches: Match, invalid?: (h: ColliderHandle) => boolean) {
@@ -33,12 +36,13 @@ function retire(world: World, matches: Match, invalid?: (h: ColliderHandle) => b
       graph.colors.delete(key);
       box3D!.meshPairs!.delete(key);
     }
-  if (box3D?.allocated) {
-    const { bounds, pairs } = box3D.allocated;
+  if (graph.allocated) {
+    const { bounds, pairs, deferred } = graph.allocated;
     for (const p of pairs)
       if (matches(p.colliderA, p.colliderB))
         (graph.ended ??= new Map()).set(p.colliderA + ':' + p.colliderB, true);
-    box3D.allocated = {
+    graph.allocated = {
+      ...(deferred && { deferred }),
       bounds: invalid ? new Map([...bounds].filter(([h]) => !invalid(h))) : bounds,
       pairs: pairs.filter((p) => !matches(p.colliderA, p.colliderB)),
     };
@@ -53,6 +57,58 @@ export function bodyPairKey(a: BodyHandle, b: BodyHandle) {
 export function dropBoxProxies(world: World, stale: (h: ColliderHandle) => boolean) {
   if (world.solver.box2D || world.solver.box3D)
     retire(world, (a, b) => stale(a) || stale(b), stale);
+}
+
+function unlink(graph: NonNullable<World['solver']['box2D']>, handle: JointHandle) {
+  const key = 'j' + handle;
+  const list = graph.overflowJoints;
+  if (graph.colors.get(key) === overflow && list) {
+    // Native solver sets move the tail into a vacated local index.
+    const at = list.indexOf(handle);
+    if (at >= 0) {
+      const last = list.pop()!;
+      if (at < list.length) list[at] = last;
+    }
+  }
+  graph.colors.delete(key);
+}
+
+/** Removing the last exclusion does not itself move a native proxy. */
+export function removeBoxConnection(
+  world: World,
+  handle: JointHandle,
+  joint: JointRecord,
+  removingBody = false
+) {
+  const graph = world.solver.box2D ?? world.solver.box3D;
+  if (!graph) return;
+  unlink(graph, handle);
+  if (!removingBody && !joint.collideConnected)
+    (graph.removed ??= new Map()).set(bodyPairKey(joint.bodyA, joint.bodyB), true);
+  if (graph.attachments)
+    for (const body of [joint.bodyA, joint.bodyB]) {
+      const order = graph.attachments.get(body);
+      if (!order?.includes(handle)) continue;
+      const keep = order.filter((h) => h !== handle);
+      if (keep.length > 1) graph.attachments.set(body, keep);
+      else graph.attachments.delete(body);
+    }
+}
+
+/** A collision switch queues one endpoint for pair discovery. For two
+ * movable bodies both versions prefer the endpoint with fewer proxies. */
+function movedEndpoint(world: World, a: BodyHandle, b: BodyHandle) {
+  if (world.dims === 2) {
+    const dynamic = (h: BodyHandle) =>
+      BODY_TYPES[world.bodies.typeIndex[requireSlot(world.bodies, h)]!]!.dynamic;
+    if (!dynamic(a)) return b;
+    if (!dynamic(b)) return a;
+  }
+  let delta = 0;
+  for (const c of world.colliders.byHandle.values())
+    if (c.body === a) delta++;
+    else if (c.body === b) delta--;
+  return delta < 0 ? a : b;
 }
 
 /** Box2D destroys existing contacts on both creation and policy changes.
@@ -72,6 +128,8 @@ export function editBoxConnection(
     !world.bodies.disabled?.has(joint.bodyB)
   )
     (graph.insertions ??= []).push(handle);
+  if (graph && old && !old.collideConnected && joint.collideConnected)
+    (graph.rediscover ??= new Map()).set(movedEndpoint(world, joint.bodyA, joint.bodyB), true);
   if (joint.collideConnected || (old ? !old.collideConnected : world.dims === 3)) return;
   const { bodyA, bodyB } = joint;
   const records = world.colliders.byHandle;
@@ -110,9 +168,22 @@ export function reconnectBoxJoints(world: World, body: BodyHandle, enabled: bool
   const reconnect: JointHandle[] = [];
   for (const [h, joint] of world.joints.byHandle) {
     if (joint.bodyA !== body && joint.bodyB !== body) continue;
-    if (!enabled) graph.colors.delete('j' + h);
-    else if (!world.bodies.disabled?.has(joint.bodyA) && !world.bodies.disabled?.has(joint.bodyB))
+    if (
+      !enabled ||
+      (!world.bodies.disabled?.has(joint.bodyA) && !world.bodies.disabled?.has(joint.bodyB))
+    )
       reconnect.push(h);
   }
-  if (reconnect.length) (graph.insertions ??= []).push(...reconnect.reverse());
+  if (!reconnect.length) return;
+  const imported = graph.attachments?.get(body);
+  let order = reconnect.reverse();
+  if (imported) {
+    // Post-image additions are newer than every retained native attachment.
+    const prior = new Set(imported);
+    const active = new Set(order);
+    order = [...order.filter((h) => !prior.has(h)), ...imported.filter((h) => active.has(h))];
+  }
+  for (const handle of order)
+    if (enabled) (graph.insertions ??= []).push(handle);
+    else unlink(graph, handle);
 }

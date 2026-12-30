@@ -26,7 +26,7 @@ import {
   directionToWorld,
 } from '../collision/pose';
 import { add, cross, dot, length, sub, unit } from '../collision/vector';
-import { editBoxConnection } from '../dynamics/box-topology';
+import { editBoxConnection, removeBoxConnection } from '../dynamics/box-topology';
 import { readColumn } from '../world/storage';
 import {
   param,
@@ -304,6 +304,7 @@ export function removeJoint(world: World, handle: JointHandle): void {
   const record = world.joints.byHandle.get(handle);
   if (record === undefined)
     throw new RangeError(`joint handle ${handle} is not live in this world`);
+  removeBoxConnection(world, handle, record);
   world.joints.byHandle.delete(handle);
   detachCouplings(world);
   for (const body of [record.bodyA, record.bodyB]) {
@@ -844,7 +845,10 @@ export function getJointReaction(
 /** Removes every joint attached to `body` (used by `removeBody`). */
 export function removeBodyJoints(world: World, body: BodyHandle): void {
   for (const [handle, joint] of world.joints.byHandle) {
-    if (joint.bodyA === body || joint.bodyB === body) world.joints.byHandle.delete(handle);
+    if (joint.bodyA === body || joint.bodyB === body) {
+      removeBoxConnection(world, handle, joint, true);
+      world.joints.byHandle.delete(handle);
+    }
   }
   detachCouplings(world);
 }

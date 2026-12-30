@@ -66,6 +66,7 @@ export class BoxContactEvents {
   private leaders = new Map<ColliderHandle, ColliderHandle>();
   private bounds = new Map<ColliderHandle, Aabb>();
   private pairs = new Map<string, Subscription>();
+  private deferred = new Map<string, true>();
   readonly changed = new Set<ColliderHandle>();
 
   constructor(
@@ -132,16 +133,25 @@ export class BoxContactEvents {
   enabled(key: string) {
     return this.pairs.get(key)?.enabled;
   }
-  retains(a: ColliderHandle, b: ColliderHandle) {
-    return this.pairs.has(this.key({ colliderA: a, colliderB: b }));
+  /** Explicitly keep or skip a native pair. Fall back to ordinary eligibility otherwise. */
+  policy(a: ColliderHandle, b: ColliderHandle) {
+    const key = this.key({ colliderA: a, colliderB: b });
+    if (this.deferred.has(key)) return false;
+    return this.pairs.has(key) ? true : undefined;
   }
   /** Adopt trusted state from the world. Rebuilding hooks may change mesh
    * groups, so discard obsolete leaders before updating their proxies. */
   resume() {
-    const graph = this.world.solver.box3D;
+    const graph = this.world.solver.box2D ?? this.world.solver.box3D;
     if (!graph?.allocated || graph.step !== this.world.steps) return;
     const { bounds, pairs } = graph.allocated;
-    for (const [h, b] of bounds) if (this.leader(h) === h) this.bounds.set(h, b);
+    for (const [h, b] of bounds) {
+      const owner = this.leader(h);
+      if (owner === h) this.bounds.set(h, b);
+      // Merging formerly separate proxies creates a new mesh allocation.
+      // The old leader's padded bounds may still enclose every face.
+      else this.changed.add(owner);
+    }
     for (const p of pairs)
       if (this.bounds.has(p.colliderA) && this.bounds.has(p.colliderB))
         this.pairs.set(pairKey(p), { ...p, enabled: false });
@@ -150,6 +160,7 @@ export class BoxContactEvents {
   allocation() {
     return {
       bounds: this.bounds,
+      ...(this.deferred.size && { deferred: this.deferred }),
       pairs: [...this.pairs.values()].map(({ colliderA, colliderB }) => ({ colliderA, colliderB })),
     };
   }
@@ -159,11 +170,14 @@ export class BoxContactEvents {
 
   // Sample at committed detection poses only. CCD trial worlds must never
   // allocate contacts in the persistent report history.
-  refresh(requested: (h: ColliderHandle) => boolean, keepConnected = false) {
+  refresh(requested: (h: ColliderHandle) => boolean, orderedStep = false) {
     this.group();
     const world = this.world,
       records = world.colliders.byHandle;
-    const ended = (world.solver.box2D ?? world.solver.box3D)?.ended;
+    const graph = orderedStep ? (world.solver.box2D ?? world.solver.box3D) : undefined;
+    const ended = graph?.ended;
+    const moved = new Set<ColliderHandle>();
+    const deferred = new Map<string, true>();
     const exact = new Map<ColliderHandle, { min: Triple; max: Triple }>();
     for (const [h, c] of records) {
       if (c.sensor || !activeCollider(world, c) || isHalfSpace(c.shape)) continue;
@@ -182,6 +196,7 @@ export class BoxContactEvents {
       const c = records.get(h)!;
       const old = this.changed.has(h) ? undefined : this.bounds.get(h);
       const retain = old && containsBox(old, box);
+      if (!retain || graph?.rediscover?.has(c.body)) moved.add(h);
       if (!retain) {
         const padding = getBodyType(world, c.body) === 'static' ? 0.02 : boxPadding(c);
         for (let k = 0; k < world.dims; k++) {
@@ -203,27 +218,46 @@ export class BoxContactEvents {
             ? undefined
             : this.pairs.get(key);
         if (
-          !eligiblePair(world, c, b, undefined, keepConnected && !!previous) ||
+          !eligiblePair(
+            world,
+            c,
+            b,
+            undefined,
+            orderedStep && world.dims === 3 && previous ? true : undefined
+          ) ||
           (c.shape.type === 'segment2d' && b.shape.type === 'segment2d') ||
-          (c.shape.type === 'triangle' && b.shape.type === 'triangle') ||
-          !this.accepts(pair)
+          (c.shape.type === 'triangle' && b.shape.type === 'triangle')
         )
           continue;
+        // DestroyJoint releases a constraint but does not buffer a move.
+        // An existing contact remains valid. A previously suppressed pair
+        // has to wait for one proxy to move or be explicitly queried.
+        if (
+          !previous &&
+          !moved.has(h) &&
+          !moved.has(other) &&
+          (graph?.removed?.has(bodyPairKey(c.body, b.body)) || graph?.allocated?.deferred?.has(key))
+        ) {
+          deferred.set(key, true);
+          continue;
+        }
+        if (!this.accepts(pair)) continue;
         pairs.set(key, previous ?? { ...pair, enabled: requested(h) || requested(other) });
       }
       tree.upsert(h, fat);
     }
+    this.deferred = deferred;
     this.bounds = bounds;
     this.pairs = pairs;
     this.changed.clear();
   }
 }
 
-/** Build the same spatial contact lifetimes when subscription tracking is
+/** Build the same contact lifetimes when subscription tracking is
  * off or an ordered step runs directly on a live world. */
-export function spatialContacts(
+export function orderedContacts(
   world: World,
-  parts: ReadonlyMap<bigint, readonly ColliderHandle[]>,
+  parts: ReadonlyMap<bigint, readonly ColliderHandle[]> = new Map(),
   surfaces: ReadonlyMap<ColliderHandle, BoxSurface> = new Map(),
   accepts: (p: Pair) => boolean = () => true
 ) {

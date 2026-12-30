@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "world": { "dims": 2, "gravity": [0, 0] },
+  "assets": [
+    {
+      "id": "ball",
+      "body": { "type": "dynamic" },
+      "colliders": [{ "shape": { "type": "circle", "radius": 0.5 }, "density": 1 }]
+    }
+  ],
+  "instances": [
+    { "id": "left", "asset": "ball" },
+    { "id": "right", "asset": "ball", "position": [1, 0] }
+  ],
+  "joints": [
+    {
+      "id": "exclusion",
+      "type": "filter",
+      "bodyA": "left",
+      "bodyB": "right",
+      "anchorA": [0, 0],
+      "collideConnected": false
+    }
+  ]
+}

@@ -23,7 +23,16 @@ import {
 import { weldPass, weldComponent, type WeldResponse } from '../joints/weld-pass';
 import type { BoxFrame } from '../world/box-frame';
 import { validateResponse, type ContactResponse } from './contact-response';
-import type { JointResponse, Row, SolverBatch, SolverBody, StepHooks } from './solver';
+import {
+  allocatedContacts,
+  type JointResponse,
+  type Row,
+  type SolverBatch,
+  type SolverBody,
+  type StepHooks,
+} from './solver';
+import { overflow } from './box-topology';
+import { orderedContacts } from '../box-contact-events';
 import { boxSubsteps, isPlanar, ordered, type BoxSettings } from './box-settings';
 
 /** Live contact tuning. Joint recovery defaults to 60 Hz and damping ratio 2.
@@ -47,7 +56,7 @@ export function box2DContactHooks(world: World, options: Box2DContactOptions = {
   };
   validateResponse(response);
   validatePlanar(world, response);
-  return { contactResponse: response };
+  return { contactResponse: response, [allocatedContacts]: (current) => orderedContacts(current) };
 }
 
 export function validatePlanar(world: World, response: ContactResponse) {
@@ -210,8 +219,7 @@ interface Group {
   readonly start: number;
   color: number;
 }
-const overflow = 23,
-  dynamicLimit = 20;
+const dynamicLimit = 20;
 function dynamicSlot(world: World, slot: number) {
   return BODY_TYPES[world.bodies.typeIndex[slot]!]!.dynamic;
 }
@@ -242,6 +250,7 @@ export class OrderedGraph {
     const old = world.dims === 3 ? world.solver.box3D : world.solver.box2D;
     this.previous = old?.step === world.steps ? old : undefined;
     this.state = { step: world.steps + 1, colors: new Map(), joints: new Map() };
+    if (this.previous?.attachments?.size) this.state.attachments = this.previous.attachments;
     for (const h of world.joints.byHandle.keys()) {
       const { hertz, dampingRatio } = tuning?.get(h) ?? { hertz: 60, dampingRatio: 2 };
       this.responses.set(h, { hertz, dampingRatio, [orderedJoint]: this });
@@ -446,6 +455,9 @@ export class OrderedGraph {
       group.color = color;
       for (const slot of slots) occupied.set(slot, (occupied.get(slot) ?? 0) | (1 << color));
       this.state.colors.set(group.key, color);
+      const handle = group.joint?.handle ?? group.passive?.handle;
+      if (color === overflow && handle !== undefined)
+        (this.state.overflowJoints ??= []).push(handle);
     };
     if (this.previous) for (const g of this.groups) assign(g, true);
     const inserted = this.previous?.insertions;
@@ -460,8 +472,21 @@ export class OrderedGraph {
       }
     }
     for (const g of this.groups) if (g.color < 0) assign(g, false);
-    // Overflow has the lowest priority and therefore executes first.
-    const priority = (g: Group) => (g.color === overflow ? -1 : g.color);
+    // Overflow executes serially, joints before contacts. A prior
+    // swap-removal may have changed the order of surviving constraints.
+    const serial = this.state.overflowJoints;
+    const rank = new Map<JointHandle, number>();
+    if (serial) {
+      const pending = new Set(serial);
+      const held = this.previous?.overflowJoints?.filter((h) => pending.delete(h)) ?? [];
+      const next = (this.state.overflowJoints = [...held, ...pending]);
+      next.forEach((h, i) => rank.set(h, i - next.length - 1));
+    }
+    const priority = (g: Group) => {
+      if (g.color !== overflow) return g.color;
+      const h = g.joint?.handle ?? g.passive?.handle;
+      return h === undefined ? -1 : rank.get(h)!;
+    };
     this.groups.sort((a, b) => priority(a) - priority(b));
     for (const [order, g] of this.groups.entries()) {
       for (const [i, row] of g.rows.entries()) {

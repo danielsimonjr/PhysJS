@@ -22,7 +22,7 @@ import {
   type BoxShapeFilter,
   type BoxCustomFilter,
 } from './box-filters';
-import { spatialContacts, BoxContactEvents, type BoxContactState } from './box-contact-events';
+import { orderedContacts, BoxContactEvents, type BoxContactState } from './box-contact-events';
 import { BoxEvents, type BoxSubscriptions } from './box-events';
 import { sweepPass, type SweepPass } from './collision/contact-simplex';
 import { deferredSweeps } from './box-continuous';
@@ -1029,8 +1029,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
   const advance = options.advance ?? step;
   const patches = world.dims === 3 ? boxPatchMixer(shapeFilters, surfaces, mixed) : undefined;
   const substep: typeof step = (destination, dt) => {
-    if (destination === world && (contacts || mixed))
-      events.prepare(afterFrame + 1, mixed && world.dims === 3);
+    if (destination === world && (contacts || mixed)) events.prepare(afterFrame + 1, mixed);
     if (!mixed || passes === 1) masses.inertia.beforeSubstep(destination, dt);
     advance(destination, dt, {
       ...control.hooks(options.useContactDefaults, mixed ? passes : undefined),
@@ -1039,11 +1038,10 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
       }),
       ...(masses.inertia.pending.size && { [cachedConstraintInertia]: masses.inertia.pending }),
       ...events.hooks(),
-      ...(mixed &&
-        destination.dims === 3 && {
-          [allocatedContacts]: (current: World) =>
-            contacts ?? spatialContacts(current, shapeParts, surfaces, accepts),
-        }),
+      ...(mixed && {
+        [allocatedContacts]: (current: World) =>
+          contacts ?? orderedContacts(current, shapeParts, surfaces, accepts),
+      }),
       ...(patches && { [mixContactPatches]: patches }),
       ...joints.hooks(
         mixed || options.weldSolver === 'box',
@@ -1060,6 +1058,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
       ),
     });
     if (destination === world) {
+      if (mixed) joints.disabledReactions(passes / dt);
       events.commit(afterFrame + 1, frameSensors);
       joints.report(afterFrame + 1, mixed);
     }

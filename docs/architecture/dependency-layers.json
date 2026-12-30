@@ -10315,6 +10315,13 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "./continuum/soft-damage",
+            "imports": [
+              "softDamage",
+              "restoreSoftDamage"
+            ]
+          },
+          {
             "file": "./continuum/soft-body",
             "imports": [
               "addSoftBody",
@@ -24345,17 +24352,20 @@
           {
             "file": "./timoshenko",
             "imports": [
+              "interpolateMass",
               "localMatrices",
               "sectionResult",
               "BeamShear",
-              "BeamSectionResult"
+              "BeamSectionResult",
+              "TimoshenkoMassInterpolation"
             ]
           },
           {
             "file": "./timoshenko",
             "imports": [
               "BeamShear",
-              "BeamSectionResult"
+              "BeamSectionResult",
+              "TimoshenkoMassInterpolation"
             ],
             "reExport": true,
             "typeOnly": true
@@ -24443,6 +24453,7 @@
         "exports": [
           "BeamShear",
           "BeamSectionResult",
+          "TimoshenkoMassInterpolation",
           "BeamProfile",
           "FpmBeamElement",
           "FpmBeamSection",
@@ -24459,6 +24470,7 @@
         "reExported": [
           "BeamShear",
           "BeamSectionResult",
+          "TimoshenkoMassInterpolation",
           "BeamProfile",
           "FpmBeamElement",
           "FpmBeamSection",
@@ -24468,6 +24480,7 @@
           "FrameNode",
           "BeamSectionProperties",
           "BeamElement",
+          "FrameBeamElement",
           "FrameOptions",
           "FrameInput",
           "Frame"
@@ -27550,6 +27563,12 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "./soft-damage",
+            "imports": [
+              "softDamage"
+            ]
+          },
+          {
             "file": "./soft-iterations",
             "imports": [
               "checkSoftIterations"
@@ -27700,6 +27719,8 @@
           "setSoftEdgeProperties",
           "setSoftEdgeHertz",
           "addSoftBody",
+          "isSoftParticleOnSurface",
+          "isSoftParticleDamaged",
           "setSoftPinned",
           "setSoftTarget",
           "attachSoftParticle",
@@ -27726,6 +27747,8 @@
           "setSoftEdgeProperties",
           "setSoftEdgeHertz",
           "addSoftBody",
+          "isSoftParticleOnSurface",
+          "isSoftParticleDamaged",
           "setSoftPinned",
           "setSoftTarget",
           "attachSoftParticle",
@@ -27744,6 +27767,12 @@
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "./soft-damage",
+            "imports": [
+              "tearDamage"
+            ]
+          },
           {
             "file": "../world/bodies",
             "imports": [
@@ -28638,6 +28667,12 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "./soft-damage",
+            "imports": [
+              "tearDamage"
+            ]
+          },
+          {
             "file": "../collision/vector",
             "imports": [
               "cross",
@@ -28700,6 +28735,31 @@
           "tearSoftEdges",
           "cutSoftBody",
           "softBlade"
+        ]
+      },
+      "functions/src/continuum/soft-damage.ts": {
+        "description": "Keep particle history separate from stress, which may relax, and local",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./soft-body",
+            "imports": [
+              "SoftBody"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "softDamage",
+          "restoreSoftDamage",
+          "tearDamage"
+        ],
+        "functions": [
+          "softDamage",
+          "restoreSoftDamage",
+          "tearDamage"
         ]
       },
       "functions/src/continuum/soft-damping.ts": {
@@ -28972,6 +29032,12 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "./soft-damage",
+            "imports": [
+              "tearDamage"
+            ]
+          },
+          {
             "file": "../collision/vector",
             "imports": [
               "dot",
@@ -29019,6 +29085,7 @@
           "fractureMinimum",
           "tensilePartition",
           "tensileBatch",
+          "openTensileSeam",
           "fractureSoftCell"
         ],
         "interfaces": [
@@ -29028,6 +29095,7 @@
           "fractureMinimum",
           "tensilePartition",
           "tensileBatch",
+          "openTensileSeam",
           "fractureSoftCell"
         ]
       },
@@ -29680,6 +29748,13 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "./soft-damage",
+            "imports": [
+              "softDamage",
+              "restoreSoftDamage"
+            ]
+          },
+          {
             "file": "./soft-proxy-store",
             "imports": [
               "records"
@@ -30115,6 +30190,12 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "./soft-damage",
+            "imports": [
+              "tearDamage"
+            ]
+          },
+          {
             "file": "../world/bodies",
             "imports": [
               "getBodyType"
@@ -30535,6 +30616,7 @@
               "fractureMinimum",
               "tensileBatch",
               "tensilePartition",
+              "openTensileSeam",
               "SoftFractureOptions"
             ]
           },
@@ -30542,7 +30624,6 @@
             "file": "./soft-cell-split",
             "imports": [
               "cellSeams",
-              "openCellSeam",
               "validateMesh",
               "SoftCellSplit"
             ]
@@ -33178,7 +33259,8 @@
           {
             "file": "./frame",
             "imports": [
-              "BeamElement"
+              "BeamElement",
+              "FrameBeamElement"
             ],
             "typeOnly": true
           }
@@ -33187,18 +33269,19 @@
         "exports": [
           "beamShear",
           "linearBeamShapes",
-          "bendingMass",
+          "interpolateMass",
           "sectionResult",
           "localMatrices"
         ],
         "interfaces": [
           "BeamShear",
+          "TimoshenkoMassInterpolation",
           "BeamSectionResult"
         ],
         "functions": [
           "beamShear",
           "linearBeamShapes",
-          "bendingMass",
+          "interpolateMass",
           "sectionResult",
           "localMatrices"
         ]
@@ -33593,7 +33676,7 @@
           {
             "file": "./frame",
             "imports": [
-              "BeamElement",
+              "FrameBeamElement",
               "FrameNode"
             ],
             "typeOnly": true
@@ -33629,6 +33712,8 @@
             "file": "./timoshenko",
             "imports": [
               "linearBeamShapes",
+              "interpolateMass",
+              "TimoshenkoMassInterpolation",
               "localMatrices",
               "sectionResult",
               "BeamSectionResult"
@@ -43605,6 +43690,7 @@
           "functions/src/continuum/soft-cluster.ts",
           "functions/src/continuum/soft-contact.ts",
           "functions/src/continuum/soft-cut.ts",
+          "functions/src/continuum/soft-damage.ts",
           "functions/src/continuum/soft-damping.ts",
           "functions/src/continuum/soft-deformable.ts",
           "functions/src/continuum/soft-elastic.ts",
@@ -44179,6 +44265,7 @@
         "functions/src/continuum/soft-cluster.ts",
         "functions/src/continuum/soft-contact.ts",
         "functions/src/continuum/soft-cut.ts",
+        "functions/src/continuum/soft-damage.ts",
         "functions/src/continuum/soft-damping.ts",
         "functions/src/continuum/soft-deformable.ts",
         "functions/src/continuum/soft-elastic.ts",

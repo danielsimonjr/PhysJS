@@ -8,39 +8,39 @@ This report lists each source file that the map census finds, with a disposition
 
 **Language**: typescript
 
-**Total files**: 1104
+**Total files**: 1109
 
 ## Disposition counts
 
 | Disposition | Count | Meaning |
 | --- | --: | --- |
-| `reachable` | 460 | A `src`-area file that an entry root reaches. |
+| `reachable` | 461 | A `src`-area file that an entry root reaches. |
 | `build-entry` | 2 | A `src`-area file that is an entry root, or an ambient `.d.ts` file that the compiler reads. |
 | `test-only` | 0 | A `src`-area file that only a test reaches. |
 | `orphan` | 6 | A `src`-area file that nothing reaches. Delete it, or wire it to a root. |
-| `test` | 513 | A file in a `test/` or `tests/` folder, or a `*.test.ts` or `*.spec.ts` file. |
+| `test` | 516 | A file in a `test/` or `tests/` folder, or a `*.test.ts` or `*.spec.ts` file. |
 | `tool` | 4 | A file in a `tools/` or `scripts/` folder outside `src/`. |
 | `config` | 5 | A `*.config.*` file of TypeScript or JavaScript. |
-| `example` | 114 | A file in `examples/` or `docs/`. |
+| `example` | 115 | A file in `examples/` or `docs/`. |
 | `bench` | 0 | A file in `bench/` or `benchmarks/`, or a `*.bench.*` file. |
-| **Total** | **1104** | |
+| **Total** | **1109** | |
 
 ## Per-area counts
 
 | Area | Files |
 | --- | --: |
 | `config` | 5 |
-| `examples` | 114 |
-| `src` | 468 |
-| `tests` | 513 |
+| `examples` | 115 |
+| `src` | 469 |
+| `tests` | 516 |
 | `tools` | 4 |
 
 ## Per-package counts
 
 | Package | Files |
 | --- | --: |
-| `(root)` | 131 |
-| `@danielsimonjr/physjs` | 946 |
+| `(root)` | 132 |
+| `@danielsimonjr/physjs` | 950 |
 | `@danielsimonjr/physjs-core` | 27 |
 
 ## All files
@@ -184,6 +184,7 @@ This report lists each source file that the map census finds, with a disposition
 | `examples/spline-inertia.ts` | (root) | examples | example | 52 |
 | `examples/tapered-beam.ts` | (root) | examples | example | 51 |
 | `examples/thermal.ts` | (root) | examples | example | 41 |
+| `examples/timoshenko-mass.ts` | (root) | examples | example | 34 |
 | `examples/timoshenko.ts` | (root) | examples | example | 53 |
 | `examples/triangle-pressure.ts` | (root) | examples | example | 67 |
 | `examples/triangle-shell.ts` | (root) | examples | example | 43 |
@@ -195,11 +196,11 @@ This report lists each source file that the map census finds, with a disposition
 | `functions/bun-test-preload.ts` | @danielsimonjr/physjs | src | orphan | 9 |
 | `functions/src/acquisition.ts` | @danielsimonjr/physjs | src | reachable | 596 |
 | `functions/src/articulated-track.ts` | @danielsimonjr/physjs | src | reachable | 1558 |
-| `functions/src/box-awake.ts` | @danielsimonjr/physjs | src | reachable | 68 |
+| `functions/src/box-awake.ts` | @danielsimonjr/physjs | src | reachable | 74 |
 | `functions/src/box-axis-impulse.ts` | @danielsimonjr/physjs | src | reachable | 203 |
 | `functions/src/box-body-query.ts` | @danielsimonjr/physjs | src | reachable | 345 |
 | `functions/src/box-chain-slots.ts` | @danielsimonjr/physjs | src | reachable | 114 |
-| `functions/src/box-contact-events.ts` | @danielsimonjr/physjs | src | reachable | 564 |
+| `functions/src/box-contact-events.ts` | @danielsimonjr/physjs | src | reachable | 569 |
 | `functions/src/box-contacts.ts` | @danielsimonjr/physjs | src | reachable | 375 |
 | `functions/src/box-continuous.ts` | @danielsimonjr/physjs | src | reachable | 482 |
 | `functions/src/box-discovery.ts` | @danielsimonjr/physjs | src | reachable | 601 |
@@ -221,14 +222,14 @@ This report lists each source file that the map census finds, with a disposition
 | `functions/src/box-proxy-tree.ts` | @danielsimonjr/physjs | src | reachable | 319 |
 | `functions/src/box-proxy.ts` | @danielsimonjr/physjs | src | reachable | 23 |
 | `functions/src/box-queries.ts` | @danielsimonjr/physjs | src | reachable | 282 |
-| `functions/src/box-recording.ts` | @danielsimonjr/physjs | src | reachable | 2218 |
+| `functions/src/box-recording.ts` | @danielsimonjr/physjs | src | reachable | 2233 |
 | `functions/src/box-recycle.ts` | @danielsimonjr/physjs | src | reachable | 377 |
 | `functions/src/box-safety.ts` | @danielsimonjr/physjs | src | reachable | 112 |
 | `functions/src/box-scene.ts` | @danielsimonjr/physjs | src | reachable | 319 |
 | `functions/src/box-sensor-geometry.ts` | @danielsimonjr/physjs | src | reachable | 232 |
 | `functions/src/box-sensors.ts` | @danielsimonjr/physjs | src | reachable | 356 |
 | `functions/src/box-sleep-motion.ts` | @danielsimonjr/physjs | src | reachable | 147 |
-| `functions/src/box-snapshot.ts` | @danielsimonjr/physjs | src | reachable | 1758 |
+| `functions/src/box-snapshot.ts` | @danielsimonjr/physjs | src | reachable | 1761 |
 | `functions/src/box-toi.ts` | @danielsimonjr/physjs | src | reachable | 146 |
 | `functions/src/box-transitions.ts` | @danielsimonjr/physjs | src | reachable | 135 |
 | `functions/src/box-wind.ts` | @danielsimonjr/physjs | src | reachable | 219 |
@@ -342,7 +343,7 @@ This report lists each source file that the map census finds, with a disposition
 | `functions/src/continuum/fluid-boundary.ts` | @danielsimonjr/physjs | src | reachable | 328 |
 | `functions/src/continuum/fluid-markers.ts` | @danielsimonjr/physjs | src | reachable | 181 |
 | `functions/src/continuum/fluid.ts` | @danielsimonjr/physjs | src | reachable | 213 |
-| `functions/src/continuum/frame.ts` | @danielsimonjr/physjs | src | reachable | 307 |
+| `functions/src/continuum/frame.ts` | @danielsimonjr/physjs | src | reachable | 327 |
 | `functions/src/continuum/granular.ts` | @danielsimonjr/physjs | src | reachable | 170 |
 | `functions/src/continuum/hexa-enhancement.ts` | @danielsimonjr/physjs | src | reachable | 195 |
 | `functions/src/continuum/hexahedron.ts` | @danielsimonjr/physjs | src | reachable | 428 |
@@ -378,8 +379,8 @@ This report lists each source file that the map census finds, with a disposition
 | `functions/src/continuum/soft-axial-overlap.ts` | @danielsimonjr/physjs | src | reachable | 313 |
 | `functions/src/continuum/soft-ball-overlap.ts` | @danielsimonjr/physjs | src | reachable | 202 |
 | `functions/src/continuum/soft-binding.ts` | @danielsimonjr/physjs | src | reachable | 432 |
-| `functions/src/continuum/soft-body.ts` | @danielsimonjr/physjs | src | reachable | 668 |
-| `functions/src/continuum/soft-cell-split.ts` | @danielsimonjr/physjs | src | reachable | 237 |
+| `functions/src/continuum/soft-body.ts` | @danielsimonjr/physjs | src | reachable | 681 |
+| `functions/src/continuum/soft-cell-split.ts` | @danielsimonjr/physjs | src | reachable | 241 |
 | `functions/src/continuum/soft-cluster-constraint.ts` | @danielsimonjr/physjs | src | reachable | 361 |
 | `functions/src/continuum/soft-cluster-drive.ts` | @danielsimonjr/physjs | src | reachable | 141 |
 | `functions/src/continuum/soft-cluster-frame.ts` | @danielsimonjr/physjs | src | reachable | 140 |
@@ -389,12 +390,13 @@ This report lists each source file that the map census finds, with a disposition
 | `functions/src/continuum/soft-cluster-proxy.ts` | @danielsimonjr/physjs | src | reachable | 219 |
 | `functions/src/continuum/soft-cluster.ts` | @danielsimonjr/physjs | src | reachable | 377 |
 | `functions/src/continuum/soft-contact.ts` | @danielsimonjr/physjs | src | reachable | 215 |
-| `functions/src/continuum/soft-cut.ts` | @danielsimonjr/physjs | src | reachable | 153 |
+| `functions/src/continuum/soft-cut.ts` | @danielsimonjr/physjs | src | reachable | 157 |
+| `functions/src/continuum/soft-damage.ts` | @danielsimonjr/physjs | src | reachable | 31 |
 | `functions/src/continuum/soft-damping.ts` | @danielsimonjr/physjs | src | reachable | 69 |
 | `functions/src/continuum/soft-deformable.ts` | @danielsimonjr/physjs | src | reachable | 279 |
 | `functions/src/continuum/soft-elastic.ts` | @danielsimonjr/physjs | src | reachable | 345 |
 | `functions/src/continuum/soft-fold.ts` | @danielsimonjr/physjs | src | reachable | 32 |
-| `functions/src/continuum/soft-fracture.ts` | @danielsimonjr/physjs | src | reachable | 244 |
+| `functions/src/continuum/soft-fracture.ts` | @danielsimonjr/physjs | src | reachable | 260 |
 | `functions/src/continuum/soft-islands.ts` | @danielsimonjr/physjs | src | reachable | 90 |
 | `functions/src/continuum/soft-iterations.ts` | @danielsimonjr/physjs | src | reachable | 10 |
 | `functions/src/continuum/soft-match-set.ts` | @danielsimonjr/physjs | src | reachable | 47 |
@@ -406,16 +408,16 @@ This report lists each source file that the map census finds, with a disposition
 | `functions/src/continuum/soft-particle-copy.ts` | @danielsimonjr/physjs | src | reachable | 52 |
 | `functions/src/continuum/soft-particle-loads.ts` | @danielsimonjr/physjs | src | reachable | 140 |
 | `functions/src/continuum/soft-pending.ts` | @danielsimonjr/physjs | src | reachable | 71 |
-| `functions/src/continuum/soft-pieces.ts` | @danielsimonjr/physjs | src | reachable | 145 |
+| `functions/src/continuum/soft-pieces.ts` | @danielsimonjr/physjs | src | reachable | 153 |
 | `functions/src/continuum/soft-plastic.ts` | @danielsimonjr/physjs | src | reachable | 97 |
 | `functions/src/continuum/soft-proxy-store.ts` | @danielsimonjr/physjs | src | reachable | 29 |
 | `functions/src/continuum/soft-recovery.ts` | @danielsimonjr/physjs | src | reachable | 320 |
 | `functions/src/continuum/soft-rigid-overlap.ts` | @danielsimonjr/physjs | src | reachable | 142 |
-| `functions/src/continuum/soft-rope-split.ts` | @danielsimonjr/physjs | src | reachable | 184 |
+| `functions/src/continuum/soft-rope-split.ts` | @danielsimonjr/physjs | src | reachable | 186 |
 | `functions/src/continuum/soft-skin-query.ts` | @danielsimonjr/physjs | src | reachable | 159 |
 | `functions/src/continuum/soft-skin.ts` | @danielsimonjr/physjs | src | reachable | 291 |
 | `functions/src/continuum/soft-sleep.ts` | @danielsimonjr/physjs | src | reachable | 83 |
-| `functions/src/continuum/soft-step.ts` | @danielsimonjr/physjs | src | reachable | 728 |
+| `functions/src/continuum/soft-step.ts` | @danielsimonjr/physjs | src | reachable | 729 |
 | `functions/src/continuum/soft-surface.ts` | @danielsimonjr/physjs | src | reachable | 585 |
 | `functions/src/continuum/soft-volume.ts` | @danielsimonjr/physjs | src | reachable | 119 |
 | `functions/src/continuum/solid.ts` | @danielsimonjr/physjs | src | reachable | 725 |
@@ -437,12 +439,12 @@ This report lists each source file that the map census finds, with a disposition
 | `functions/src/continuum/tapered-beam.ts` | @danielsimonjr/physjs | src | reachable | 623 |
 | `functions/src/continuum/thermal.ts` | @danielsimonjr/physjs | src | reachable | 455 |
 | `functions/src/continuum/thermoelastic.ts` | @danielsimonjr/physjs | src | reachable | 149 |
-| `functions/src/continuum/timoshenko.ts` | @danielsimonjr/physjs | src | reachable | 248 |
+| `functions/src/continuum/timoshenko.ts` | @danielsimonjr/physjs | src | reachable | 325 |
 | `functions/src/continuum/triangle-boundary.ts` | @danielsimonjr/physjs | src | reachable | 301 |
 | `functions/src/continuum/triangle-curvature.ts` | @danielsimonjr/physjs | src | reachable | 221 |
 | `functions/src/continuum/triangle-shell.ts` | @danielsimonjr/physjs | src | reachable | 740 |
 | `functions/src/continuum/warping-fpm.ts` | @danielsimonjr/physjs | src | reachable | 234 |
-| `functions/src/continuum/warping-frame.ts` | @danielsimonjr/physjs | src | reachable | 767 |
+| `functions/src/continuum/warping-frame.ts` | @danielsimonjr/physjs | src | reachable | 773 |
 | `functions/src/continuum/webgpu.ts` | @danielsimonjr/physjs | src | reachable | 385 |
 | `functions/src/debug-render.ts` | @danielsimonjr/physjs | src | reachable | 243 |
 | `functions/src/diagnostics.ts` | @danielsimonjr/physjs | src | reachable | 474 |
@@ -555,7 +557,7 @@ This report lists each source file that the map census finds, with a disposition
 | `functions/src/shell-tire.ts` | @danielsimonjr/physjs | src | reachable | 745 |
 | `functions/src/soft-cluster-scenario.ts` | @danielsimonjr/physjs | src | reachable | 661 |
 | `functions/src/soft-scenario-step.ts` | @danielsimonjr/physjs | src | reachable | 89 |
-| `functions/src/soft-scenario.ts` | @danielsimonjr/physjs | src | reachable | 452 |
+| `functions/src/soft-scenario.ts` | @danielsimonjr/physjs | src | reachable | 457 |
 | `functions/src/soft-separation.ts` | @danielsimonjr/physjs | src | reachable | 240 |
 | `functions/src/soft-skin-scenario.ts` | @danielsimonjr/physjs | src | reachable | 125 |
 | `functions/src/soil-flow.ts` | @danielsimonjr/physjs | src | reachable | 108 |
@@ -745,6 +747,7 @@ This report lists each source file that the map census finds, with a disposition
 | `functions/tests/box-sensor-sweep.test.ts` | @danielsimonjr/physjs | tests | test | 198 |
 | `functions/tests/box-separation.test.ts` | @danielsimonjr/physjs | tests | test | 224 |
 | `functions/tests/box-shapes.test.ts` | @danielsimonjr/physjs | tests | test | 106 |
+| `functions/tests/box-simultaneous.test.ts` | @danielsimonjr/physjs | tests | test | 172 |
 | `functions/tests/box-singular-inertia.test.ts` | @danielsimonjr/physjs | tests | test | 124 |
 | `functions/tests/box-sleep-thresholds.test.ts` | @danielsimonjr/physjs | tests | test | 153 |
 | `functions/tests/box-sleeping-inertia.test.ts` | @danielsimonjr/physjs | tests | test | 64 |
@@ -1015,6 +1018,7 @@ This report lists each source file that the map census finds, with a disposition
 | `functions/tests/soft-mesh-transfer.test.ts` | @danielsimonjr/physjs | tests | test | 273 |
 | `functions/tests/soft-owners.test.ts` | @danielsimonjr/physjs | tests | test | 234 |
 | `functions/tests/soft-partial.test.ts` | @danielsimonjr/physjs | tests | test | 168 |
+| `functions/tests/soft-particle-flags.test.ts` | @danielsimonjr/physjs | tests | test | 131 |
 | `functions/tests/soft-particle-loads.test.ts` | @danielsimonjr/physjs | tests | test | 156 |
 | `functions/tests/soft-pending.test.ts` | @danielsimonjr/physjs | tests | test | 144 |
 | `functions/tests/soft-pieces.test.ts` | @danielsimonjr/physjs | tests | test | 291 |
@@ -1056,6 +1060,7 @@ This report lists each source file that the map census finds, with a disposition
 | `functions/tests/thermal.test.ts` | @danielsimonjr/physjs | tests | test | 290 |
 | `functions/tests/thermoelastic.test.ts` | @danielsimonjr/physjs | tests | test | 139 |
 | `functions/tests/timoshenko-chrono.test.ts` | @danielsimonjr/physjs | tests | test | 150 |
+| `functions/tests/timoshenko-mass.test.ts` | @danielsimonjr/physjs | tests | test | 212 |
 | `functions/tests/timoshenko.test.ts` | @danielsimonjr/physjs | tests | test | 340 |
 | `functions/tests/tire-envelope.test.ts` | @danielsimonjr/physjs | tests | test | 482 |
 | `functions/tests/tire-four-point.test.ts` | @danielsimonjr/physjs | tests | test | 313 |

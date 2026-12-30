@@ -3,9 +3,9 @@
     "name": "physjs",
     "schemaVersion": "2.0.0",
     "language": "typescript",
-    "totalFiles": 1104,
+    "totalFiles": 1109,
     "totalModules": 5,
-    "totalExports": 4527
+    "totalExports": 4536
   },
   "modules": {
     "src": {
@@ -12874,10 +12874,12 @@
           {
             "file": "functions/src/continuum/timoshenko.ts",
             "imports": [
+              "interpolateMass",
               "localMatrices",
               "sectionResult",
               "BeamShear",
-              "BeamSectionResult"
+              "BeamSectionResult",
+              "TimoshenkoMassInterpolation"
             ],
             "typeOnly": false
           },
@@ -12885,7 +12887,8 @@
             "file": "functions/src/continuum/timoshenko.ts",
             "imports": [
               "BeamShear",
-              "BeamSectionResult"
+              "BeamSectionResult",
+              "TimoshenkoMassInterpolation"
             ],
             "typeOnly": true
           },
@@ -12976,6 +12979,7 @@
         "exports": [
           "BeamShear",
           "BeamSectionResult",
+          "TimoshenkoMassInterpolation",
           "BeamProfile",
           "FpmBeamElement",
           "FpmBeamSection",
@@ -12983,6 +12987,7 @@
           "FrameNode",
           "BeamSectionProperties",
           "BeamElement",
+          "FrameBeamElement",
           "FrameOptions",
           "FrameInput",
           "Frame",
@@ -13857,9 +13862,11 @@
               "FpmBeamSection",
               "FpmFrameElement",
               "Frame",
+              "FrameBeamElement",
               "FrameInput",
               "FrameNode",
               "FrameOptions",
+              "TimoshenkoMassInterpolation",
               "createFrame",
               "fpmShapeFunctions",
               "frameEnergy",
@@ -14089,6 +14096,8 @@
               "attachSoftParticle",
               "detachSoftParticle",
               "isSoftBodyEnabled",
+              "isSoftParticleDamaged",
+              "isSoftParticleOnSurface",
               "removeSoftBody",
               "resetSoftPlasticity",
               "setSoftBodyAdditionalPgsIterations",
@@ -16134,6 +16143,13 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "functions/src/continuum/soft-damage.ts",
+            "imports": [
+              "softDamage"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "functions/src/continuum/soft-iterations.ts",
             "imports": [
               "checkSoftIterations"
@@ -16304,6 +16320,8 @@
           "setSoftEdgeProperties",
           "setSoftEdgeHertz",
           "addSoftBody",
+          "isSoftParticleOnSurface",
+          "isSoftParticleDamaged",
           "setSoftPinned",
           "setSoftTarget",
           "attachSoftParticle",
@@ -16321,6 +16339,13 @@
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "functions/src/continuum/soft-damage.ts",
+            "imports": [
+              "tearDamage"
+            ],
+            "typeOnly": false
+          },
           {
             "file": "core/src/index.ts",
             "imports": [
@@ -17124,6 +17149,13 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "functions/src/continuum/soft-damage.ts",
+            "imports": [
+              "tearDamage"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "core/src/index.ts",
             "imports": [
               "NumericInput"
@@ -17179,6 +17211,24 @@
           "tearSoftEdges",
           "cutSoftBody",
           "softBlade"
+        ]
+      },
+      "functions/src/continuum/soft-damage.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "functions/src/continuum/soft-body.ts",
+            "imports": [
+              "SoftBody"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "exports": [
+          "softDamage",
+          "restoreSoftDamage",
+          "tearDamage"
         ]
       },
       "functions/src/continuum/soft-damping.ts": {
@@ -17421,6 +17471,13 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "functions/src/continuum/soft-damage.ts",
+            "imports": [
+              "tearDamage"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "functions/src/collision/vector.ts",
             "imports": [
               "dot",
@@ -17473,6 +17530,7 @@
           "fractureMinimum",
           "tensilePartition",
           "tensileBatch",
+          "openTensileSeam",
           "fractureSoftCell"
         ]
       },
@@ -18060,6 +18118,14 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "functions/src/continuum/soft-damage.ts",
+            "imports": [
+              "softDamage",
+              "restoreSoftDamage"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "functions/src/continuum/soft-proxy-store.ts",
             "imports": [
               "records"
@@ -18467,6 +18533,13 @@
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "functions/src/continuum/soft-damage.ts",
+            "imports": [
+              "tearDamage"
+            ],
+            "typeOnly": false
+          },
           {
             "file": "core/src/index.ts",
             "imports": [
@@ -18888,6 +18961,7 @@
               "fractureMinimum",
               "tensileBatch",
               "tensilePartition",
+              "openTensileSeam",
               "SoftFractureOptions"
             ],
             "typeOnly": false
@@ -18896,7 +18970,6 @@
             "file": "functions/src/continuum/soft-cell-split.ts",
             "imports": [
               "cellSeams",
-              "openCellSeam",
               "validateMesh",
               "SoftCellSplit"
             ],
@@ -21192,7 +21265,8 @@
           {
             "file": "functions/src/continuum/frame.ts",
             "imports": [
-              "BeamElement"
+              "BeamElement",
+              "FrameBeamElement"
             ],
             "typeOnly": true
           }
@@ -21201,7 +21275,8 @@
           "BeamShear",
           "beamShear",
           "linearBeamShapes",
-          "bendingMass",
+          "TimoshenkoMassInterpolation",
+          "interpolateMass",
           "BeamSectionResult",
           "sectionResult",
           "localMatrices"
@@ -21548,7 +21623,7 @@
           {
             "file": "functions/src/continuum/frame.ts",
             "imports": [
-              "BeamElement",
+              "FrameBeamElement",
               "FrameNode"
             ],
             "typeOnly": true
@@ -21586,6 +21661,8 @@
             "file": "functions/src/continuum/timoshenko.ts",
             "imports": [
               "linearBeamShapes",
+              "interpolateMass",
+              "TimoshenkoMassInterpolation",
               "localMatrices",
               "sectionResult",
               "BeamSectionResult"
@@ -25788,6 +25865,7 @@
               "FpmSpatialElement",
               "FpmWarpingElement",
               "Frame",
+              "FrameBeamElement",
               "FrameInput",
               "FrameNode",
               "FrameOptions",
@@ -25988,6 +26066,7 @@
               "ThermalNode",
               "ThermalOptions",
               "ThermalReport",
+              "TimoshenkoMassInterpolation",
               "TriangleShell",
               "TriangleShellEdgeLoad",
               "TriangleShellElement",
@@ -26135,6 +26214,8 @@
               "isSoftBodySleeping",
               "isSoftClusterJointLive",
               "isSoftClusterLive",
+              "isSoftParticleDamaged",
+              "isSoftParticleOnSurface",
               "loadContinuum",
               "mooneyRivlin",
               "peridynamicResponse",
@@ -33426,6 +33507,14 @@
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "functions/src/continuum/soft-damage.ts",
+            "imports": [
+              "softDamage",
+              "restoreSoftDamage"
+            ],
+            "typeOnly": false
+          },
           {
             "file": "core/src/index.ts",
             "imports": [
@@ -44735,6 +44824,42 @@
         ],
         "exports": []
       },
+      "functions/tests/box-simultaneous.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [
+          "node:fs"
+        ],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "checksum",
+              "createWasmStepper",
+              "decodeBoxSnapshot",
+              "getPosition",
+              "getLinearVelocity",
+              "replayBoxCommands",
+              "replayBoxRecording",
+              "restore",
+              "seekFrame",
+              "snapshot",
+              "step",
+              "BoxFilterShape"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/tests/box-frame.ts",
+            "imports": [
+              "commandsAfterFrame"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "functions/tests/box-singular-inertia.test.ts": {
         "externalDependencies": [
           "bun:test"
@@ -54180,6 +54305,39 @@
         ],
         "exports": []
       },
+      "functions/tests/soft-particle-flags.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [
+          "node:fs"
+        ],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "addSoftBody",
+              "createWorld",
+              "softGrid",
+              "softRope",
+              "isSoftParticleDamaged",
+              "isSoftParticleOnSurface",
+              "stepSoftBodies",
+              "createWasmSoftStepper",
+              "setPendingSoftTears",
+              "separateSoftPieces",
+              "restoreScenario",
+              "snapshotScenario",
+              "createScenario",
+              "tearSoftEdges",
+              "resetSoftPlasticity",
+              "SoftBody"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "functions/tests/soft-particle-loads.test.ts": {
         "externalDependencies": [
           "bun:test"
@@ -55602,6 +55760,34 @@
               "spatialBeamRotation",
               "solveSpatialBeam",
               "stepSpatialBeam"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "functions/tests/timoshenko-mass.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [
+          "node:fs"
+        ],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "createFrame",
+              "createWarpingFrame",
+              "createSparseWarpingFrame",
+              "frameSection",
+              "frameEnergy",
+              "frameModes",
+              "stepFrame",
+              "stepSparseWarpingFrame",
+              "loadContinuum",
+              "serializeContinuum",
+              "FrameBeamElement"
             ],
             "typeOnly": false
           }
@@ -61554,6 +61740,22 @@
         ],
         "exports": []
       },
+      "examples/timoshenko-mass.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "createFrame",
+              "stepFrame",
+              "FrameBeamElement"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "examples/timoshenko.ts": {
         "externalDependencies": [],
         "nodeDependencies": [],
@@ -61779,40 +61981,40 @@
     }
   },
   "statistics": {
-    "totalTypeScriptFiles": 1104,
-    "totalSourceFiles": 1104,
+    "totalTypeScriptFiles": 1109,
+    "totalSourceFiles": 1109,
     "totalModules": 5,
-    "totalLinesOfCode": 265074,
-    "totalExports": 4527,
+    "totalLinesOfCode": 265839,
+    "totalExports": 4536,
     "entryRoots": 2,
-    "reachableFiles": 462,
+    "reachableFiles": 463,
     "dormantFiles": 6,
     "orphanedFiles": 6,
     "testOnlyFiles": 0,
     "runtimeCircularDeps": 1365,
     "typeOnlyCircularDeps": 844,
-    "totalTypeOnlyImports": 754,
+    "totalTypeOnlyImports": 755,
     "noImporterFileCount": 6,
-    "unusedExportsCount": 16,
+    "unusedExportsCount": 15,
     "circularDepsTruncated": true,
     "runtimeCyclicComponents": 4,
     "typeOnlyCyclicComponents": 21,
     "runtimeFilesInCycles": 43,
-    "typeOnlyFilesInCycles": 265,
+    "typeOnlyFilesInCycles": 266,
     "totalClasses": 33,
-    "totalInterfaces": 987,
-    "totalFunctions": 2027,
-    "totalTypeGuards": 13,
+    "totalInterfaces": 989,
+    "totalFunctions": 2033,
+    "totalTypeGuards": 15,
     "totalEnums": 0,
     "totalConstants": 155,
-    "totalReExports": 1182
+    "totalReExports": 1183
   },
   "reachability": {
     "roots": [
       "core/src/index.ts",
       "functions/src/index.ts"
     ],
-    "reachableCount": 462,
+    "reachableCount": 463,
     "dormantCount": 6,
     "orphaned": [
       "assembly/bench-constraints.mjs",

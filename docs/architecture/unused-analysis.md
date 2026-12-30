@@ -10,9 +10,9 @@
 - **Dormant files**: 6
   - **Orphaned (reachable from nothing)**: 6
   - **Test-only (only a test reaches them)**: 0
-- **Potentially unused exports**: 16
+- **Potentially unused exports**: 15
   - **Unreferenced anywhere**: 4
-  - **Referenced in their own module**: 12
+  - **Referenced in their own module**: 11
   - **Not classified**: 0
 
 ## Caveats
@@ -73,7 +73,6 @@ No other file imports these names, but their own module uses them.
 - `functions/src/continuum/soft-overlap.ts`: `Face`
 - `functions/src/continuum/soft-surface.ts`: `SurfacePoint`
 - `functions/src/continuum/soft-volume.ts`: `Volume`
-- `functions/src/continuum/timoshenko.ts`: `bendingMass`
 - `functions/src/dynamics/integrators.ts`: `IntegratorFns`
 - `functions/src/joints/settings.ts`: `springSettings`
 - `functions/src/multibody/cable-pulley.ts`: `Wheel`

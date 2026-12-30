@@ -50,6 +50,8 @@ import {
   type ShapeMotion,
   type MotionTangents,
   applyShellTire,
+  createShellCoupling,
+  stepCoupledShell,
   type SimplexCache,
   sampleTireEnvelope,
   type TireEnvelopeContact,
@@ -591,4 +593,13 @@ export function sampleTireLoads(source: string) {
   const scene = loadScenario(source, 'yaml');
   const tread = scene.shellTires.get('tread');
   if (tread) return applyShellTire(scene.world, tread, 0.0005).force;
+}
+
+export function integrateShellProbe(world: World, body: BodyHandle, source: string) {
+  const model = loadContinuum(source, 'yaml');
+  if (model.type !== 'sparse-spatial-shell') return;
+  const probe = model.sphereContact?.spheres[0];
+  if (!probe) return;
+  const coupling = createShellCoupling(world, model, [{ body, node: probe.node }]);
+  return stepCoupledShell(coupling, 0.0005).loads[0]?.force;
 }

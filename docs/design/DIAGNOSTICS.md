@@ -1142,6 +1142,23 @@ The [paired controls](../../functions/tests/box-wake-edits.test.ts) use four sep
 
 A retained PhysJS touch identifies a releasable contact. Positive-gap speculative points, a changing mesh triangle representative or missing allocation history can change which members wake first. Imported solver sets provide the strongest restart match.
 
+#### Sleeping across a narrow gap
+
+Combine `sleepOrder: 'box'` and `constraintOrder: 'box'` to keep a solid contact in its island while its ordered solver manifold spans a positive gap. A dormant pair keeps that link even when both bodies leave the active constraint graph. A proxy reset can therefore wake its peer before the next command. This works when contact reports are off. Ordinary PhysJS touch events still require geometric contact.
+
+```ts
+const replay = replayBoxRecording(bytes, {
+  sleepOrder: 'box',
+  constraintOrder: 'box',
+});
+const sleeping = replay.sweepStateHistory.get(frame)?.sleep;
+const gapPairs = sleeping?.speculative ?? [];
+```
+
+Keep the whole sleep checkpoint when resuming. `speculative` holds ordered collider pairs outside the geometric touch cache. Older checkpoints still load but cannot identify a dormant speculative pair after its last manifold has left the graph. The additional links cover individual solid graph pairs. A multi-triangle patch spanning several allocations can differ.
+
+The [gap tests](../../functions/tests/box-gap-islands.test.ts) use parallel 0.8 m capsule segments and round solids with 0.25 m radii. At a 1 cm gap [Box2D 3.2.0](../../functions/tests/fixtures/gap-islands-b2.csv) links all three pair types. [Box3D 0.1.0](../../functions/tests/fixtures/gap-islands-b3.csv) links capsule pairs but leaves fresh sphere and mixed sphere/capsule pairs separate. At 3 cm neither engine links capsules. After disabling each first endpoint, all seven peers accept a 0.125 m/s impulse with waking disabled in 2D. In 3D the sphere beside a fixed sphere stays asleep. Both steppers match all 20 awake sets, 154 move slots and 35 contact transitions from creation and loaded sleeping images. Peer speeds agree within 10⁻⁷ m/s. These probes disable contact recycling.
+
 #### Body changes and Box2D WakeTouching
 
 With `sleepOrder: 'box'`, disabling a body wakes neighbours when it removes a touching contact. Merely parking its joints in the disabled set preserves sleep. A re-enabled mobile body enters the awake list before its connected sleeping sets. Re-enabling a fixed anchor leaves its attached joints asleep. Destroying a body first unlinks joints in newest-first order and wakes the attached sets, then retires touching contacts. An impulse with waking disabled can therefore affect a connected body before the next step.

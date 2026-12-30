@@ -20,6 +20,9 @@ export interface BoxIslandState {
   /** Radius in 2D, three native-axis extents in 3D. May predate the
    * current shapes when a mass update was deferred. */
   readonly extents?: ReadonlyMap<BodyHandle, readonly number[]>;
+  /** Solid ordered manifolds outside the geometric touch cache, including
+   * pairs temporarily absent from the graph while both endpoints sleep. */
+  readonly speculative?: readonly (readonly [ColliderHandle, ColliderHandle])[];
   readonly islands: readonly (readonly BodyHandle[])[];
   readonly sleeping: ReadonlyMap<number, readonly BodyHandle[]>;
   readonly free: readonly number[];
@@ -89,6 +92,7 @@ export class BoxIslands {
     private readonly bodies: ReadonlyMap<bigint, BodyHandle>,
     private readonly awake: AwakeOrder,
     private readonly frames: ReadonlyMap<BodyHandle, BoxBodyFrame>,
+    private readonly ordered: boolean,
     state?: BoxIslandState
   ) {
     this.contacts = new Map(world.solver.touching);
@@ -96,6 +100,34 @@ export class BoxIslands {
     for (const [id, b] of bodies) {
       this.id.set(b, id);
       this.rest.set(b, world.bodies.fields.sleepTimer[requireSlot(world.bodies, b)]!);
+    }
+    if (state?.speculative !== undefined) {
+      const graph = world.solver.box2D ?? world.solver.box3D;
+      if (!ordered || !Array.isArray(state.speculative) || !graph?.allocated) throw invalid();
+      const slots = new Set(graph.allocated.pairs.map(pairKey));
+      for (const pair of state.speculative) {
+        if (!Array.isArray(pair) || pair.length !== 2) throw invalid();
+        const [colliderA, colliderB] = pair;
+        const key = pairKey({ colliderA, colliderB });
+        if (!slots.delete(key) || this.contacts.has(key)) throw invalid();
+        const a = world.colliders.byHandle.get(colliderA),
+          b = world.colliders.byHandle.get(colliderB);
+        if (
+          !a ||
+          !b ||
+          a.sensor ||
+          b.sensor ||
+          !this.id.has(a.body) ||
+          !this.id.has(b.body) ||
+          !isBodyEnabled(world, a.body) ||
+          !isBodyEnabled(world, b.body) ||
+          a.body === b.body ||
+          (!graph.colors.has('c' + colliderA + ',' + colliderB) &&
+            !(this.inactive(a.body) && this.inactive(b.body)))
+        )
+          throw invalid();
+        this.contacts.set(key, { colliderA, colliderB, bodyA: a.body, bodyB: b.body });
+      }
     }
     if (!state) {
       for (const b of bodies.values()) this.ensure(b);
@@ -222,7 +254,13 @@ export class BoxIslands {
     if (this.pending === group) this.pending = undefined;
   }
   checkpoint(): BoxIslandState {
+    const speculative: [ColliderHandle, ColliderHandle][] = [];
+    if (this.ordered)
+      for (const [key, pair] of this.contacts)
+        if (!this.world.solver.touching.has(key))
+          speculative.push([pair.colliderA, pair.colliderB]);
     return {
+      ...(speculative.length && { speculative }),
       extents: this.motion.checkpoint(),
       kinematics: new Map(
         [...this.passive].filter(([b]) => getBodyType(this.world, b) !== 'static')
@@ -433,7 +471,8 @@ export class BoxIslands {
   /** Proxy reset and removal retire touching contacts immediately, even
    * before another command can deliver an impulse with wake=false. */
   resetProxy(handles: readonly ColliderHandle[], chain = false) {
-    const { touching, box2D, box3D } = this.world.solver;
+    const { box2D, box3D } = this.world.solver;
+    const touching = this.contacts;
     if (!handles.length || !touching.size) return;
     const selection = new Map(handles.map((h, i) => [h, chain ? i : 0]));
     const graph = box2D ?? box3D;
@@ -498,7 +537,7 @@ export class BoxIslands {
       if (c.sensor || (group && !this.dormant.has(group))) return true;
     }
     const key = pairKey(pair);
-    return !this.retired.has(key) && this.world.solver.touching.has(key);
+    return !this.retired.has(key) && this.contacts.has(key);
   }
   // The engines unlink first and wake entire solver sets. A disabled
   // Box3D wake flag leaves even a disconnected set asleep until woken.
@@ -543,17 +582,46 @@ export class BoxIslands {
       this.passive.get(body)?.threshold ?? getBodySolverOptions(this.world, body).sleepLinearSpeed;
     return this.motion.target(body, velocity, spin) >= F(limit);
   }
+  private inactive(body: BodyHandle) {
+    return getBodyType(this.world, body) === 'static' || isSleeping(this.world, body);
+  }
+  // Broadphase residents alone are not connections. Only a manifold
+  // admitted by the ordered solver links two islands. A sleeping set
+  // keeps its last manifold until a proxy is retired or it wakes.
+  private manifoldEdges() {
+    const { touching, box2D, box3D } = this.world.solver;
+    const graph = box2D ?? box3D;
+    if (!this.ordered || !graph?.allocated) return touching;
+    if (!this.stepping) return this.contacts;
+    const next = new Map(touching);
+    for (const { colliderA, colliderB } of graph.allocated.pairs) {
+      const key = pairKey({ colliderA, colliderB });
+      if (next.has(key)) continue;
+      if (graph.colors.has('c' + colliderA + ',' + colliderB)) {
+        const a = this.world.colliders.byHandle.get(colliderA)!,
+          b = this.world.colliders.byHandle.get(colliderB)!;
+        next.set(key, { colliderA, colliderB, bodyA: a.body, bodyB: b.body });
+      } else {
+        const old = this.contacts.get(key);
+        if (old && !this.retired.has(key) && this.inactive(old.bodyA) && this.inactive(old.bodyB))
+          next.set(key, old);
+      }
+    }
+    return next;
+  }
   private sync(split?: Island) {
     for (const [id, b] of this.bodies) this.observe(b, id);
     // Even losing a redundant edge to a fixed anchor queues a connectivity
     // check. The remaining mobile bodies may still form one component.
-    const touching = this.world.solver.touching;
+    const touching = this.manifoldEdges();
     for (const [key, pair] of this.contacts) {
       if (key.startsWith('sensor:') || touching.has(key)) continue;
       const group = this.owner.get(pair.bodyA) ?? this.owner.get(pair.bodyB);
       if (group) this.dirty.add(group);
     }
-    if (this.contacts.size !== touching.size || this.stepping) this.contacts = new Map(touching);
+    if (this.stepping) this.retired.clear();
+    if (touching !== this.contacts)
+      this.contacts = touching === this.world.solver.touching ? new Map(touching) : touching;
     const edges: [BodyHandle, BodyHandle][] = [];
     const parent = new Map<BodyHandle, BodyHandle>();
     const find = (b: BodyHandle) => {
@@ -576,7 +644,7 @@ export class BoxIslands {
       edges.push([a, b]);
     };
     for (const joint of this.world.joints.byHandle.values()) link(joint.bodyA, joint.bodyB);
-    for (const [key, pair] of this.world.solver.touching) {
+    for (const [key, pair] of touching) {
       if (key.startsWith('sensor:') || this.retired.has(key)) continue;
       if (this.world.dims === 2) link(pair.bodyA, pair.bodyB);
       else link(pair.bodyB, pair.bodyA);
@@ -640,7 +708,6 @@ export class BoxIslands {
   /** Collision-only frames can link and wake islands but never move bodies,
    * run the pending split job or advance the sleep timers. */
   refresh() {
-    this.retired.clear();
     this.stepping = true;
     this.sync();
     this.awake.refresh();
@@ -665,7 +732,6 @@ export class BoxIslands {
         this.beforeClip.set(b, getBoxBodyPose(this.world, b, this.frames));
   }
   finish(dt: number) {
-    this.retired.clear();
     const world = this.world;
     Object.assign(world.solver, { options: this.settings });
     this.sync();

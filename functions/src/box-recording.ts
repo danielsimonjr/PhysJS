@@ -1435,7 +1435,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
       : undefined;
   const islands =
     options.sleepOrder === 'box'
-      ? new BoxIslands(world, bodies, awake!, masses.frames, sweepState?.sleep)
+      ? new BoxIslands(world, bodies, awake!, masses.frames, mixed, sweepState?.sleep)
       : undefined;
   if (islands) masses.onExtent = (b, update) => islands.motion.mass(b, update);
   const traversal = sweepState ?? (proxies ? options.proxyState?.traversal : undefined);

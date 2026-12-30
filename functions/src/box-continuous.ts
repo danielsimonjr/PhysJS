@@ -275,7 +275,7 @@ export function deferredSweeps(
         if (physical && filterBounds) {
           const end = sweepTree?.sourceBox(a, true) ?? compoundEventBounds(world, [a], 0);
           const targets = outer.query(union(filterBounds.get(a)!, end));
-          if (world.dims === 3 || callbacks?.sensorSlots) visited = new Set(targets);
+          visited = new Set(targets);
           for (const target of targets) {
             if (!physical.has(target)) candidates.push(target);
           }
@@ -331,8 +331,8 @@ export function deferredSweeps(
             const parent = callbacks ? (sweepTree?.sweepOwner(b) ?? b) : b;
             if (callbacks) {
               // The conservative physical search can reach well outside
-              // Box3D's two endpoint boxes, especially for rotating bodies.
-              if (!visited || (moving.planar && !cb.sensor) || visited.has(parent))
+              // the two native endpoint boxes, especially for rotating bodies.
+              if (!visited || visited.has(parent))
                 decision ??= accepts({ colliderA: parent, colliderB: a });
               if (decision === false) continue;
               if (physical && !physical.has(b)) {
@@ -435,6 +435,19 @@ export function deferredSweeps(
           continue;
         }
         const slot = requireSlot(world.bodies, body);
+        if (refine && world.dims === 2) {
+          // Box2D 3.2.0 removes gravity for the unused frame time once,
+          // after selecting the earliest accepted stop across all tips.
+          // Forces, torques, damping and the integrated chord are unchanged.
+          const { gravityScale, linearVelocity } = world.bodies.fields;
+          const lost = (1 - fraction) * seconds * gravityScale[slot]!;
+          const locks = world.locks?.get(body)?.translation;
+          for (let k = 0; k < 2; k++) {
+            if (locks?.[k] || !lost || !world.gravity[k]) continue;
+            const i = slot * 3 + k;
+            linearVelocity[i] = linearVelocity[i]! - lost * world.gravity[k]!;
+          }
+        }
         writeColumn(world.bodies, 'position', slot, add(start.position, scale(move, fraction)));
         writeColumn(
           world.bodies,

@@ -80,6 +80,8 @@ const layouts = {
     density: 56,
     generation: 272,
     shapeType: 20,
+    shapeBounds: 64,
+    proxyKey: 88,
   },
   3: {
     magic: 0x33534e42,
@@ -100,6 +102,8 @@ const layouts = {
     density: 28,
     generation: 200,
     shapeType: 24,
+    shapeBounds: 40,
+    proxyKey: 20,
   },
 };
 
@@ -438,7 +442,7 @@ function readShapes(
     if (op === undefined || kind !== r.i32(base + l.shapeType))
       throw new RangeError('invalid shape geometry kind');
     const id = storedId(worldIndex, i, generation);
-    if (!r.planar && r.i32(base + 20) >= 0) proxySlots.set(id, base);
+    if ((!r.planar || directed) && r.i32(base + l.proxyKey) >= 0) proxySlots.set(id, base);
     const filter: BoxShapeFilter = {
       ...bits,
       shapeId: id,
@@ -1366,15 +1370,18 @@ function restore(
   // The speculative box stored next to the tree's larger proxy may instead
   // be the unexpanded endpoint of a fast body in the preceding native step.
   const launchBounds = new Map<ColliderHandle, Aabb>();
-  if (sweepCallbacks && !r.planar)
+  if (sweepCallbacks)
     for (const [id, base] of proxySlots) {
-      if ((r.i32(base + 20) & 3) !== 2) continue;
-      const b = r.atOffset(base + 40);
-      const triple = (): [number, number, number] => [b.number(), b.number(), b.number()];
+      if ((r.i32(base + r.layout.proxyKey) & 3) !== 2) continue;
+      const b = r.atOffset(base + r.layout.shapeBounds);
+      const triple = (): [number, number, number] => [
+        b.number(),
+        b.number(),
+        r.planar ? 0 : b.number(),
+      ];
       const min = triple(),
         max = triple();
-      if (min.some((x, k) => x > max[k]!))
-        throw new RangeError('invalid Box3D sweep launch bounds');
+      if (min.some((x, k) => x > max[k]!)) throw new RangeError('invalid Box sweep launch bounds');
       launchBounds.set(shapeParts.get(id)![0]!, { min, max });
     }
   const sweepState: BoxSweepState | undefined = orderedSweeps

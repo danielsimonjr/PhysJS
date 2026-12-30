@@ -214,7 +214,8 @@ export interface BoxReplayOptions {
   readonly proxyState?: BoxProxyState;
   /** Clip motion after a recorded frame and resolve contacts on the next frame, or split immediately (default). */
   readonly continuousResponse?: 'deferred' | 'immediate';
-  /** Refine fast-body stops within the native tolerance band in deferred replay. */
+  /** Refine fast-body stops within the native tolerance band in deferred replay.
+   * In Box2D subtract the unused fraction of gravity after clipping. */
   readonly toiRefinement?: 'conservative' | 'box';
   /** Report at detection (default), frame-end or in native sensor order with deferred sweeps. */
   readonly sensorTiming?: 'detection' | 'frame-end' | 'box';
@@ -231,7 +232,7 @@ export interface BoxReplayOptions {
    * Requires deferred CCD. Implied by sensorTiming 'box'. */
   readonly sweepOrder?: 'legacy' | 'box';
   /** 'box' visits the target first in customFilter and preContinuous.
-   * Box3D filters use the native endpoint boxes plus any actual intermediate
+   * Filters use the native endpoint boxes plus any actual intermediate
    * impacts. With Box sensor timing, padded misses reserve sensor slots
    * before final clipping. Implies ordered, deferred sweeps. */
   readonly sweepCallbacks?: 'handles' | 'box';
@@ -1334,8 +1335,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
       ? new BoxIslands(world, bodies, awake!, masses.frames, sweepState?.sleep)
       : undefined;
   const tree = sweepState && sweepDiscovery(world, shapeParts, sweepState);
-  const launchBounds =
-    callbacks && world.dims === 3 ? structuredClone(new Map(sweepState?.launchBounds)) : undefined;
+  const launchBounds = callbacks ? structuredClone(new Map(sweepState?.launchBounds)) : undefined;
   const discovery =
     orderedSweeps || (mixed && world.dims === 3)
       ? new SpatialDiscovery(

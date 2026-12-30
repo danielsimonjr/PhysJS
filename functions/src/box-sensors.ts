@@ -39,7 +39,7 @@ export interface BoxSweepState {
   /** Source shape IDs, newest first. Only bodies with multiple bound shapes
    * appear here. Older sensor checkpoints use binding insertion order. */
   readonly bodyShapes?: ReadonlyMap<BodyHandle, readonly bigint[]>;
-  /** Recorded Box3D launch boxes, including unpadded endpoints after a free sweep.
+  /** Recorded shape launch boxes, including unpadded endpoints after a free sweep.
    * Keyed by each native dynamic shape's first collider. Older checkpoints
    * reconstruct speculative launch boxes from the current body poses. */
   readonly launchBounds?: ReadonlyMap<ColliderHandle, Aabb>;
@@ -82,8 +82,8 @@ export function sweepDiscovery(world: World, parts: Parts, initial: BoxSweepStat
     }
   }
   if (initial.launchBounds !== undefined) {
-    const invalidLaunch = () => new RangeError('invalid Box3D sweep launch bounds');
-    if (world.dims !== 3 || !(initial.launchBounds instanceof Map)) throw invalidLaunch();
+    const invalidLaunch = () => new RangeError('invalid Box sweep launch bounds');
+    if (!(initial.launchBounds instanceof Map)) throw invalidLaunch();
     for (const [h, box] of initial.launchBounds) {
       if (
         pool.get(h) !== 2 ||
@@ -91,6 +91,7 @@ export function sweepDiscovery(world: World, parts: Parts, initial: BoxSweepStat
         !Array.isArray(box.max) ||
         box.min.length !== 3 ||
         box.max.length !== 3 ||
+        (world.dims === 2 && (box.min[2] !== 0 || box.max[2] !== 0)) ||
         ![0, 1, 2].every(
           (k) =>
             Number.isFinite(box.min[k]) && Number.isFinite(box.max[k]) && box.min[k]! <= box.max[k]!

@@ -1,6 +1,12 @@
 import { fields, finite, scalar } from './common';
 import { InvalidDeformation, NewtonFailure } from './nonlinear';
 import { stepPlanarBeam, type PlanarBeam } from './planar-beam';
+import {
+  stepFinitePlastic,
+  stepSparseFinitePlastic,
+  type FinitePlastic,
+  type SparseFinitePlastic,
+} from './finite-plastic';
 import { stepPlastic, stepSparsePlastic, type Plastic, type SparsePlastic } from './plastic';
 import {
   stepSolid,
@@ -11,7 +17,8 @@ import {
 } from './solid';
 import { SparseSolveError } from './sparse-solver';
 
-export type AdaptiveModel = Solid | SparseSolid | Plastic | SparsePlastic | PlanarBeam;
+export type AdaptiveModel =
+  Solid | SparseSolid | Plastic | SparsePlastic | FinitePlastic | SparseFinitePlastic | PlanarBeam;
 export type AdaptiveMethod = 'sdirk2' | 'backward-euler';
 
 export interface AdaptiveStepOptions {
@@ -67,8 +74,16 @@ export class AdaptiveStepError extends RangeError {
   }
 }
 
-function plasticModel(s: AdaptiveModel): s is Plastic | SparsePlastic {
+function smallPlastic(s: AdaptiveModel): s is Plastic | SparsePlastic {
   return s.type === 'plastic' || s.type === 'sparse-plastic';
+}
+function finitePlastic(s: AdaptiveModel): s is FinitePlastic | SparseFinitePlastic {
+  return s.type === 'finite-plastic' || s.type === 'sparse-finite-plastic';
+}
+function plasticModel(
+  s: AdaptiveModel
+): s is Plastic | SparsePlastic | FinitePlastic | SparseFinitePlastic {
+  return smallPlastic(s) || finitePlastic(s);
 }
 
 // Geometry and material data are shared. The plastic driver replaces history
@@ -106,7 +121,23 @@ function difference(coarse: AdaptiveModel, fine: AdaptiveModel, tol: Tolerances)
     measure(coarse.displacement[i]!, fine.displacement[i]!, tol.displacement);
     measure(coarse.velocity[i]!, fine.velocity[i]!, tol.velocity);
   }
-  if (plasticModel(fine) && plasticModel(coarse)) {
+  if (finitePlastic(fine) && finitePlastic(coarse)) {
+    for (const [i, a] of fine.history.entries()) {
+      const b = coarse.history[i]!;
+      measure(a.equivalentPlasticStrain, b.equivalentPlasticStrain, tol.strain);
+      for (let j = 0; j < 3; j++)
+        for (let k = 0; k <= j; k++) {
+          // Scale relative to the stress-free identity, not the unit diagonal.
+          const identity = Number(j === k);
+          measure(
+            a.inversePlasticMetric[j]![k]! - identity,
+            b.inversePlasticMetric[j]![k]! - identity,
+            tol.strain
+          );
+        }
+    }
+  }
+  if (smallPlastic(fine) && smallPlastic(coarse)) {
     for (const [i, a] of fine.history.entries()) {
       const b = coarse.history[i]!;
       measure(a.equivalentPlasticStrain, b.equivalentPlasticStrain, tol.strain);
@@ -169,11 +200,13 @@ export function stepAdaptive(
     throw new RangeError('Unknown adaptive method');
   if (method === 'sdirk2' && plasticModel(s))
     throw new RangeError('Plastic history requires backward Euler');
+  const sparse =
+    s.type === 'sparse-solid' || s.type === 'sparse-plastic' || s.type === 'sparse-finite-plastic';
   fields('newton', newton, [
     'maxIterations',
     'relativeTolerance',
     'absoluteTolerance',
-    ...(s.type === 'sparse-solid' || s.type === 'sparse-plastic' ? ['linear'] : []),
+    ...(sparse ? ['linear'] : []),
   ]);
   scalar('minStep', minStep);
   scalar('maxStep', maxStep);
@@ -229,6 +262,8 @@ export function stepAdaptive(
     if (work.type === 'solid') stepSolid(work, h, newton);
     else if (work.type === 'sparse-solid') stepSparseSolid(work, h, newton);
     else if (work.type === 'sparse-plastic') stepSparsePlastic(work, h, newton);
+    else if (work.type === 'finite-plastic') stepFinitePlastic(work, h, newton);
+    else if (work.type === 'sparse-finite-plastic') stepSparseFinitePlastic(work, h, newton);
     else if (work.type === 'plastic') stepPlastic(work, h, newton);
     else stepPlanarBeam(work, h, newton);
   }
@@ -315,7 +350,8 @@ export function stepAdaptive(
   s.velocity.set(accepted.velocity);
   s.reaction.set(accepted.reaction);
   if ('previousLoad' in s && 'previousLoad' in accepted) s.previousLoad.set(accepted.previousLoad);
-  if (plasticModel(s) && plasticModel(accepted)) s.history = accepted.history;
+  if (smallPlastic(s) && smallPlastic(accepted)) s.history = accepted.history;
+  if (finitePlastic(s) && finitePlastic(accepted)) s.history = accepted.history;
   s.time = end;
   return report;
 }

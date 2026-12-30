@@ -263,6 +263,7 @@ export * from './world/parallel';
 export * from './soil';
 export * from './tracks';
 export * from './hydraulics';
+export * from './hydraulic-step';
 export { evaluateTire, type TireModel, type TireInput, type TireForces } from './tires';
 export * from './continuum/webgpu';
 export {

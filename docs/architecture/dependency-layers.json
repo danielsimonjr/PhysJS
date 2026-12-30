@@ -2121,6 +2121,62 @@
           "boxBodyQueries"
         ]
       },
+      "functions/src/box-chain-recycling.ts": {
+        "description": "box-chain-recycling module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./collision/pose",
+            "imports": [
+              "bodyPose",
+              "Pose"
+            ]
+          },
+          {
+            "file": "./collision/vector",
+            "imports": [
+              "dot",
+              "sub",
+              "Vec"
+            ]
+          },
+          {
+            "file": "./world/bodies",
+            "imports": [
+              "getBodyType"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "CachedManifold",
+              "ColliderHandle",
+              "ContactManifold",
+              "World"
+            ]
+          }
+        ],
+        "exports": [
+          "flatChain",
+          "emptyChainPoseAt",
+          "currentChainPose",
+          "withinEmptyTolerance",
+          "hasNeighborSupport",
+          "orderChainClip"
+        ],
+        "functions": [
+          "flatChain",
+          "emptyChainPoseAt",
+          "currentChainPose",
+          "withinEmptyTolerance",
+          "hasNeighborSupport",
+          "orderChainClip"
+        ]
+      },
       "functions/src/box-chain-slots.ts": {
         "description": "box-chain-slots module",
         "externalDependencies": [],
@@ -2230,6 +2286,13 @@
             "typeOnly": true
           },
           {
+            "file": "./box-chain-recycling",
+            "imports": [
+              "flatChain",
+              "EmptyChainPose"
+            ]
+          },
+          {
             "file": "./box-recycle",
             "imports": [
               "BoxSeparation",
@@ -2253,6 +2316,7 @@
               "Aabb",
               "BodyHandle",
               "ColliderHandle",
+              "ContactManifold",
               "ColliderRecord",
               "World"
             ]
@@ -2286,6 +2350,13 @@
         ],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "./box-chain-recycling",
+            "imports": [
+              "flatChain",
+              "emptyChainPoseAt"
+            ]
+          },
           {
             "file": "./box-recycle",
             "imports": [
@@ -2331,6 +2402,7 @@
             "imports": [
               "bodyPose",
               "directionToLocal",
+              "directionToWorld",
               "makePose",
               "pointToWorld"
             ]
@@ -2341,7 +2413,8 @@
               "add",
               "dot",
               "length",
-              "scale"
+              "scale",
+              "sub"
             ]
           },
           {
@@ -4720,6 +4793,18 @@
               "colliderPose",
               "directionToWorld",
               "Pose"
+            ]
+          },
+          {
+            "file": "./box-chain-recycling",
+            "imports": [
+              "flatChain",
+              "orderChainClip",
+              "currentChainPose",
+              "withinEmptyTolerance",
+              "hasNeighborSupport",
+              "EmptyChainPose",
+              "ChainPair"
             ]
           },
           {
@@ -27692,6 +27777,26 @@
           "validateSphereSweep"
         ]
       },
+      "functions/src/continuum/shell-wetting.ts": {
+        "description": "A bilinear panel cut by a plane can have two disjoint wet regions.",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./ancf-shell-element",
+            "imports": [
+              "surfaceQuadrature"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "wetQuadrature"
+        ],
+        "functions": [
+          "wetQuadrature"
+        ]
+      },
       "functions/src/continuum/shell.ts": {
         "description": "MITC4 ties the covariant transverse shear components at opposite edge midpoints.",
         "externalDependencies": [],
@@ -30540,7 +30645,7 @@
         ]
       },
       "functions/src/continuum/soft-recovery.ts": {
-        "description": "Project the impulse at a common centroid to a minimum mass-norm field",
+        "description": "Direct particles have a common construction radius. A surface",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
@@ -32866,6 +32971,29 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "./spatial-surface",
+            "imports": [
+              "surfaceState",
+              "surfaceLaw",
+              "SpatialSurfaceState",
+              "SpatialShellSurfaceLoad"
+            ]
+          },
+          {
+            "file": "./spatial-surface",
+            "imports": [
+              "setSpatialShellSurfaceScale",
+              "spatialShellSurfaceResponse",
+              "sparseSpatialShellSurfaceResponse",
+              "ShellHydrostaticLoad",
+              "SpatialShellSurfaceLoad",
+              "SpatialSurfaceState",
+              "SpatialSurfaceResponse",
+              "SparseSpatialSurfaceResponse"
+            ],
+            "reExport": true
+          },
+          {
             "file": "./spatial-face-tie",
             "imports": [
               "faceLaw",
@@ -33073,6 +33201,14 @@
         ],
         "workspaceDependencies": [],
         "exports": [
+          "setSpatialShellSurfaceScale",
+          "spatialShellSurfaceResponse",
+          "sparseSpatialShellSurfaceResponse",
+          "ShellHydrostaticLoad",
+          "SpatialShellSurfaceLoad",
+          "SpatialSurfaceState",
+          "SpatialSurfaceResponse",
+          "SparseSpatialSurfaceResponse",
           "ShellSphere",
           "ShellSphereContact",
           "ShellSpherePoint",
@@ -33107,6 +33243,14 @@
           "stepSparseSpatialShell"
         ],
         "reExported": [
+          "setSpatialShellSurfaceScale",
+          "spatialShellSurfaceResponse",
+          "sparseSpatialShellSurfaceResponse",
+          "ShellHydrostaticLoad",
+          "SpatialShellSurfaceLoad",
+          "SpatialSurfaceState",
+          "SpatialSurfaceResponse",
+          "SparseSpatialSurfaceResponse",
           "ShellSphere",
           "ShellSphereContact",
           "ShellSpherePoint",
@@ -33148,6 +33292,118 @@
           "stepSpatialShell",
           "solveSparseSpatialShell",
           "stepSparseSpatialShell"
+        ]
+      },
+      "functions/src/continuum/spatial-surface.ts": {
+        "description": "Spatial shell loads at the midsurface or a material depth. A face",
+        "externalDependencies": [
+          {
+            "package": "@danielsimonjr/mathts-functions",
+            "imports": [
+              "quaternionRotate",
+              "CsrMatrix"
+            ]
+          }
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./common",
+            "imports": [
+              "fields",
+              "finite",
+              "scalar",
+              "vector"
+            ]
+          },
+          {
+            "file": "./ancf-beam-kinematics",
+            "imports": [
+              "cross"
+            ]
+          },
+          {
+            "file": "./shell-distance",
+            "imports": [
+              "inner"
+            ]
+          },
+          {
+            "file": "./ancf-shell-element",
+            "imports": [
+              "surfaceQuadrature"
+            ]
+          },
+          {
+            "file": "./nonlinear",
+            "imports": [
+              "InvalidDeformation"
+            ]
+          },
+          {
+            "file": "./shell-reference",
+            "imports": [
+              "weighted"
+            ]
+          },
+          {
+            "file": "./shell",
+            "imports": [
+              "shape"
+            ]
+          },
+          {
+            "file": "./shell-wetting",
+            "imports": [
+              "wetQuadrature"
+            ]
+          },
+          {
+            "file": "./spatial-system",
+            "imports": [
+              "validateSpatial",
+              "SpatialLaw",
+              "SpatialState"
+            ]
+          },
+          {
+            "file": "./spatial-linear",
+            "imports": [
+              "denseTangent",
+              "sparseTangent",
+              "SpatialAdd"
+            ]
+          },
+          {
+            "file": "./spatial-shell",
+            "imports": [
+              "SpatialShell",
+              "SparseSpatialShell"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "surfaceState",
+          "setSpatialShellSurfaceScale",
+          "surfaceLaw",
+          "spatialShellSurfaceResponse",
+          "sparseSpatialShellSurfaceResponse"
+        ],
+        "interfaces": [
+          "ShellHydrostaticLoad",
+          "SpatialShellSurfaceLoad",
+          "SpatialSurfaceState",
+          "SpatialSurfaceResponse",
+          "SparseSpatialSurfaceResponse"
+        ],
+        "functions": [
+          "surfaceState",
+          "setSpatialShellSurfaceScale",
+          "surfaceLaw",
+          "spatialShellSurfaceResponse",
+          "sparseSpatialShellSurfaceResponse"
         ]
       },
       "functions/src/continuum/spatial-system.ts": {
@@ -44541,6 +44797,7 @@
       {
         "members": [
           "functions/src/box-axis-impulse.ts",
+          "functions/src/box-chain-recycling.ts",
           "functions/src/box-contact-events.ts",
           "functions/src/box-drive-impulse.ts",
           "functions/src/box-filters.ts",
@@ -44644,6 +44901,7 @@
           "functions/src/box-awake.ts",
           "functions/src/box-axis-impulse.ts",
           "functions/src/box-body-query.ts",
+          "functions/src/box-chain-recycling.ts",
           "functions/src/box-contact-events.ts",
           "functions/src/box-contacts.ts",
           "functions/src/box-continuous.ts",
@@ -44885,6 +45143,7 @@
           "functions/src/continuum/spatial-fpm.ts",
           "functions/src/continuum/spatial-inertia.ts",
           "functions/src/continuum/spatial-shell.ts",
+          "functions/src/continuum/spatial-surface.ts",
           "functions/src/continuum/spatial-system.ts",
           "functions/src/continuum/spline-element.ts",
           "functions/src/continuum/spline-geometry.ts",
@@ -45149,6 +45408,7 @@
         "functions/src/box-awake.ts",
         "functions/src/box-axis-impulse.ts",
         "functions/src/box-body-query.ts",
+        "functions/src/box-chain-recycling.ts",
         "functions/src/box-chain-slots.ts",
         "functions/src/box-contact-events.ts",
         "functions/src/box-contacts.ts",
@@ -45420,6 +45680,7 @@
         "functions/src/continuum/shell-reissner.ts",
         "functions/src/continuum/shell-sliding.ts",
         "functions/src/continuum/shell-sphere.ts",
+        "functions/src/continuum/shell-wetting.ts",
         "functions/src/continuum/shell.ts",
         "functions/src/continuum/soft-anchor-transfer.ts",
         "functions/src/continuum/soft-axial-overlap.ts",
@@ -45479,6 +45740,7 @@
         "functions/src/continuum/spatial-inertia.ts",
         "functions/src/continuum/spatial-linear.ts",
         "functions/src/continuum/spatial-shell.ts",
+        "functions/src/continuum/spatial-surface.ts",
         "functions/src/continuum/spatial-system.ts",
         "functions/src/continuum/spline-element.ts",
         "functions/src/continuum/spline-geometry.ts",

@@ -1,27 +1,27 @@
 {
-  "totalFiles": 1156,
+  "totalFiles": 1163,
   "byDisposition": {
-    "reachable": 473,
+    "reachable": 476,
     "build-entry": 2,
     "test-only": 0,
     "orphan": 6,
-    "test": 543,
+    "test": 546,
     "tool": 4,
     "config": 5,
     "bench": 0,
-    "example": 123
+    "example": 124
   },
   "byArea": {
-    "src": 481,
-    "tests": 543,
+    "src": 484,
+    "tests": 546,
     "config": 5,
-    "examples": 123,
+    "examples": 124,
     "tools": 4
   },
   "byPackage": {
-    "(root)": 140,
+    "(root)": 141,
     "@danielsimonjr/physjs-core": 27,
-    "@danielsimonjr/physjs": 989
+    "@danielsimonjr/physjs": 995
   },
   "files": [
     {
@@ -998,6 +998,13 @@
       "loc": 38
     },
     {
+      "file": "examples/spatial-surface.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 61
+    },
+    {
       "file": "examples/spline-inertia.ts",
       "package": "(root)",
       "area": "examples",
@@ -1145,6 +1152,13 @@
       "loc": 345
     },
     {
+      "file": "functions/src/box-chain-recycling.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 112
+    },
+    {
       "file": "functions/src/box-chain-slots.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
@@ -1156,14 +1170,14 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 586
+      "loc": 615
     },
     {
       "file": "functions/src/box-contacts.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 378
+      "loc": 425
     },
     {
       "file": "functions/src/box-continuous.ts",
@@ -1191,7 +1205,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 311
+      "loc": 312
     },
     {
       "file": "functions/src/box-filters.ts",
@@ -1317,14 +1331,14 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 2413
+      "loc": 2415
     },
     {
       "file": "functions/src/box-recycle.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 383
+      "loc": 450
     },
     {
       "file": "functions/src/box-safety.ts",
@@ -1366,7 +1380,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1775
+      "loc": 1776
     },
     {
       "file": "functions/src/box-toi.ts",
@@ -1800,7 +1814,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 460
+      "loc": 465
     },
     {
       "file": "functions/src/continuum/adaptive.ts",
@@ -2405,6 +2419,13 @@
       "loc": 369
     },
     {
+      "file": "functions/src/continuum/shell-wetting.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 58
+    },
+    {
       "file": "functions/src/continuum/shell.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
@@ -2619,7 +2640,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 130
+      "loc": 143
     },
     {
       "file": "functions/src/continuum/soft-overlap.ts",
@@ -2682,7 +2703,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 438
+      "loc": 452
     },
     {
       "file": "functions/src/continuum/soft-rigid-overlap.ts",
@@ -2731,7 +2752,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 732
+      "loc": 754
     },
     {
       "file": "functions/src/continuum/soft-volume.ts",
@@ -2815,7 +2836,14 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1009
+      "loc": 1033
+    },
+    {
+      "file": "functions/src/continuum/spatial-surface.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 393
     },
     {
       "file": "functions/src/continuum/spatial-system.ts",
@@ -5037,6 +5065,13 @@
       "loc": 186
     },
     {
+      "file": "functions/tests/box-rail.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 169
+    },
+    {
       "file": "functions/tests/box-recording.test.ts",
       "package": "@danielsimonjr/physjs",
       "area": "tests",
@@ -7137,6 +7172,13 @@
       "loc": 199
     },
     {
+      "file": "functions/tests/soft-pressure-skin.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 157
+    },
+    {
       "file": "functions/tests/soft-pressure.test.ts",
       "package": "@danielsimonjr/physjs",
       "area": "tests",
@@ -7345,6 +7387,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 316
+    },
+    {
+      "file": "functions/tests/spatial-surface.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 463
     },
     {
       "file": "functions/tests/spline-inertia.test.ts",

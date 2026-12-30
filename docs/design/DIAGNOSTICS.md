@@ -1405,3 +1405,9 @@ The [planar](../../functions/tests/fixtures/tether.b2rec) and [spatial](../../fu
 The format 1 writer encodes ASCII keys directly into the output buffer. Non-ASCII keys use UTF-8. The checksum covers only the written range. Poses with the canonical identity rotation use the same values as the normal MathTS quaternion path, including the sign of zero. Each result has independent arrays.
 
 An eight-recording comparison on the revision in PR 194 covered 224 frames per backend and 3,913,794 bytes. All frame bytes and end checksums matched after both optimizations. The median CPU time for replay on both backends together fell from 1,635.3 to 1,237.4 ms in eight paired rounds with Bun 1.4.2 on a shared Linux runner. On a later tree that included the sensor changes, six paired rounds showed an 11.4% reduction. These timings include warm-up effects and collection costs. They apply to these captures only.
+
+### Spatial simplex projection
+
+A candidate simplex edge in GJK requires a single scalar projection. The solver retains the MathTS vector products and the determinant test, then solves the one-entry Gram system directly. Nonfinite inputs still go through the general path. The spatial closest point, both witnesses and simplex membership matched the general solve in 8,192 generated pair comparisons, including 1,432 overlaps.
+
+Four paired Box3D edge-impact replays used 39.078 CPU seconds in aggregate before the change and 28.779 s afterwards. The checks compared 18 frames including warm-ups, 16 event reports and five world checksums on both backends. This 26.35% reduction describes the two recorded worlds and both steppers on the test host. Scheduling contention, allocation and compilation can change the timings in other runs.

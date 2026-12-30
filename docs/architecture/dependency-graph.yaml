@@ -2,9 +2,9 @@ metadata:
   name: physjs
   schemaVersion: 2.0.0
   language: typescript
-  totalFiles: 964
+  totalFiles: 975
   totalModules: 5
-  totalExports: 4092
+  totalExports: 4124
 modules:
   src:
     assembly/bench-constraints.mjs:
@@ -8388,6 +8388,42 @@ modules:
             - tetraStressAt
             - tetraVolume
           typeOnly: false
+        - file: functions/src/continuum/thermal.ts
+          imports:
+            - createThermal
+            - createSparseThermal
+            - Thermal
+            - SparseThermal
+            - ThermalOptions
+          typeOnly: false
+        - file: functions/src/continuum/thermal.ts
+          imports:
+            - SparseThermal
+            - Thermal
+            - ThermalBoundary
+            - ThermalElement
+            - ThermalIntegrator
+            - ThermalNode
+            - ThermalOptions
+            - ThermalReport
+            - createSparseThermal
+            - createThermal
+            - solveSparseThermal
+            - solveThermal
+            - stepSparseThermal
+            - stepThermal
+            - thermalEnergy
+            - thermalPower
+            - thermalResponse
+          typeOnly: false
+        - file: functions/src/continuum/thermoelastic.ts
+          imports:
+            - ThermalExpansion
+            - solveThermoelastic
+            - stepThermoelastic
+            - thermalExpansionLoad
+            - thermoelasticStress
+          typeOnly: false
         - file: functions/src/continuum/sparse-modes.ts
           imports:
             - sparseStructureModes
@@ -8743,6 +8779,20 @@ modules:
         - Section
         - section
         - layerResponse
+    functions/src/continuum/linear-tetra.ts:
+      externalDependencies:
+        - '@danielsimonjr/mathts-functions'
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/collision/vector.ts
+          imports:
+            - add
+            - length
+            - neg
+            - sub
+          typeOnly: false
+      exports:
+        - linearTetra
     functions/src/continuum/linear.ts:
       externalDependencies:
         - '@danielsimonjr/mathts-functions'
@@ -9896,6 +9946,7 @@ modules:
           typeOnly: false
       exports:
         - SoftCellSplit
+        - CellSeam
         - cellSeams
         - validateMesh
         - splitSoftCells
@@ -10447,6 +10498,7 @@ modules:
           imports:
             - openCellSeam
             - validateMesh
+            - CellSeam
             - SoftCellSplit
           typeOnly: false
         - file: functions/src/continuum/soft-volume.ts
@@ -12372,6 +12424,10 @@ modules:
             - hexaFaceForces
             - HexaGeometry
           typeOnly: false
+        - file: functions/src/continuum/linear-tetra.ts
+          imports:
+            - linearTetra
+          typeOnly: false
         - file: functions/src/continuum/modes.ts
           imports:
             - eigenmodes
@@ -12380,10 +12436,8 @@ modules:
           imports:
             - dot
             - length
-            - neg
             - sub
             - unit
-            - add
           typeOnly: false
         - file: functions/src/continuum/common.ts
           imports:
@@ -12490,6 +12544,92 @@ modules:
         - profileLump
         - addOffsetInertia
         - profileSection
+    functions/src/continuum/thermal.ts:
+      externalDependencies:
+        - '@danielsimonjr/mathts-functions'
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/collision/vector.ts
+          imports:
+            - cross
+            - dot
+            - length
+            - sub
+          typeOnly: false
+        - file: functions/src/continuum/common.ts
+          imports:
+            - fields
+            - finite
+            - scalar
+            - vector
+          typeOnly: false
+        - file: functions/src/continuum/linear-tetra.ts
+          imports:
+            - linearTetra
+          typeOnly: false
+        - file: functions/src/continuum/sparse-solver.ts
+          imports:
+            - solveFree
+            - Triplets
+            - SparseSolverOptions
+            - SparseSolveReport
+          typeOnly: false
+      exports:
+        - ThermalNode
+        - ThermalElement
+        - ThermalBoundary
+        - ThermalOptions
+        - Thermal
+        - SparseThermal
+        - createThermal
+        - createSparseThermal
+        - thermalEnergy
+        - thermalResponse
+        - thermalPower
+        - ThermalIntegrator
+        - ThermalReport
+        - solveThermal
+        - solveSparseThermal
+        - stepThermal
+        - stepSparseThermal
+    functions/src/continuum/thermoelastic.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/continuum/common.ts
+          imports:
+            - fields
+            - finite
+            - scalar
+          typeOnly: false
+        - file: functions/src/continuum/quadratic-tetra.ts
+          imports:
+            - barycentric
+          typeOnly: false
+        - file: functions/src/continuum/structure.ts
+          imports:
+            - solveStatic
+            - solveSparseStatic
+            - stepSparseStructure
+            - stepStructure
+            - tetraStressAt
+            - Structure
+            - SparseStructure
+            - SparseSolverOptions
+          typeOnly: false
+        - file: functions/src/continuum/thermal.ts
+          imports:
+            - stepThermal
+            - stepSparseThermal
+            - Thermal
+            - SparseThermal
+          typeOnly: false
+      exports:
+        - ThermalExpansion
+        - thermalExpansionLoad
+        - thermoelasticStress
+        - solveThermoelastic
+        - stepThermoelastic
     functions/src/continuum/timoshenko.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -15735,6 +15875,7 @@ modules:
             - SparseSpatialSolveResult
             - SparseSpatialSolverOptions
             - SparseStructure
+            - SparseThermal
             - SparseTriangleShell
             - SparseTriangleShellResponse
             - SparseWarpingFrame
@@ -15774,6 +15915,14 @@ modules:
             - TetraGeometry
             - TetraPlasticHistory
             - TetraPlasticResponse
+            - Thermal
+            - ThermalBoundary
+            - ThermalElement
+            - ThermalExpansion
+            - ThermalIntegrator
+            - ThermalNode
+            - ThermalOptions
+            - ThermalReport
             - TriangleShell
             - TriangleShellEdgeLoad
             - TriangleShellElement
@@ -15855,11 +16004,13 @@ modules:
             - createSparseSpatialBeam
             - createSparseSpatialShell
             - createSparseStructure
+            - createSparseThermal
             - createSparseTriangleShell
             - createSparseWarpingFrame
             - createSpatialBeam
             - createSpatialShell
             - createStructure
+            - createThermal
             - createTriangleShell
             - createWarpingFrame
             - createWasmSoftStepper
@@ -15965,11 +16116,14 @@ modules:
             - solveSparseSpatialBeam
             - solveSparseSpatialShell
             - solveSparseStatic
+            - solveSparseThermal
             - solveSparseTriangleShell
             - solveSparseWarpingFrame
             - solveSpatialBeam
             - solveSpatialShell
             - solveStatic
+            - solveThermal
+            - solveThermoelastic
             - solveTriangleShell
             - solveWarpingFrame
             - sparseAncfBeamModes
@@ -16034,11 +16188,14 @@ modules:
             - stepSparseSpatialBeam
             - stepSparseSpatialShell
             - stepSparseStructure
+            - stepSparseThermal
             - stepSparseTriangleShell
             - stepSparseWarpingFrame
             - stepSpatialBeam
             - stepSpatialShell
             - stepStructure
+            - stepThermal
+            - stepThermoelastic
             - stepTriangleShell
             - stepWarpingFrame
             - structureEnergy
@@ -16048,6 +16205,11 @@ modules:
             - tetraPoint
             - tetraStressAt
             - tetraVolume
+            - thermalEnergy
+            - thermalExpansionLoad
+            - thermalPower
+            - thermalResponse
+            - thermoelasticStress
             - triangleShellLoadResponse
             - triangleShellModes
             - triangleShellResponse
@@ -16253,6 +16415,7 @@ modules:
             - ShaftFlexReaction
             - ShaftFlexState
             - ShaftFlexTelemetry
+            - ShaftHousingReaction
             - ShaftTwist
             - Vehicle
             - VehicleAntiRollArm
@@ -21064,6 +21227,7 @@ modules:
           imports:
             - cellSeams
             - restoreCellSeam
+            - CellSeam
           typeOnly: false
         - file: functions/src/continuum/soft-rope-split.ts
           imports:
@@ -22469,6 +22633,12 @@ modules:
           imports:
             - readValue
           typeOnly: false
+        - file: functions/src/vehicle-housing.ts
+          imports:
+            - coupleHousing
+            - standHousing
+            - ShaftHousingReaction
+          typeOnly: false
         - file: functions/src/vehicle-halfshaft.ts
           imports:
             - appendHalfShafts
@@ -22522,6 +22692,67 @@ modules:
         - corners
         - transverseShafts
         - appendHalfShafts
+    functions/src/vehicle-housing.ts:
+      externalDependencies:
+        - '@danielsimonjr/mathts-functions'
+      nodeDependencies: []
+      internalDependencies:
+        - file: core/src/index.ts
+          imports:
+            - BodyHandle
+            - NumericInput
+            - World
+          typeOnly: true
+        - file: functions/src/collision/pose.ts
+          imports:
+            - bodyPose
+            - directionToWorld
+            - Pose
+          typeOnly: false
+        - file: functions/src/collision/vector.ts
+          imports:
+            - add
+            - cross
+            - dot
+            - scale
+            - sub
+            - Vec
+          typeOnly: false
+        - file: functions/src/dynamics/sample.ts
+          imports:
+            - worldInverseInertia
+          typeOnly: false
+        - file: functions/src/world/handles.ts
+          imports:
+            - requireSlot
+          typeOnly: false
+        - file: functions/src/world/storage.ts
+          imports:
+            - readColumn
+          typeOnly: false
+        - file: functions/src/world/validate.ts
+          imports:
+            - readValue
+          typeOnly: false
+        - file: functions/src/world/bodies.ts
+          imports:
+            - getAngularVelocity
+          typeOnly: false
+        - file: functions/src/vehicle-spin.ts
+          imports:
+            - predictedBearingAxis
+          typeOnly: false
+        - file: functions/src/vehicle.ts
+          imports:
+            - VehicleWheel
+          typeOnly: true
+      exports:
+        - ShaftHousingReaction
+        - HousingFrame
+        - standHousing
+        - vehicleHousing
+        - validateHousing
+        - coupleHousing
     functions/src/vehicle-leaf.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -22884,6 +23115,11 @@ modules:
           imports:
             - readValue
           typeOnly: false
+        - file: functions/src/vehicle-housing.ts
+          imports:
+            - coupleHousing
+            - HousingFrame
+          typeOnly: false
       exports:
         - VehicleShaftDriveOptions
         - VehicleShaftDriveState
@@ -22924,6 +23160,7 @@ modules:
         - steeredAxis
         - initialSpinAxes
         - checkedSpinAxes
+        - predictedBearingAxis
         - spinReaction
         - spinTransport
     functions/src/vehicle-steering.ts:
@@ -23716,6 +23953,11 @@ modules:
           imports:
             - DifferentialLocks
           typeOnly: true
+        - file: functions/src/vehicle-housing.ts
+          imports:
+            - vehicleHousing
+            - validateHousing
+          typeOnly: false
         - file: functions/src/dynamics/pending-loads.ts
           imports:
             - PendingLoads
@@ -23869,6 +24111,10 @@ modules:
             - ShaftFlexReaction
             - ShaftFlexTelemetry
           typeOnly: true
+        - file: functions/src/vehicle-housing.ts
+          imports:
+            - ShaftHousingReaction
+          typeOnly: true
         - file: functions/src/vehicle-halfshaft.ts
           imports:
             - HalfShaftOptions
@@ -24014,6 +24260,7 @@ modules:
         - ShaftFlexState
         - ShaftFlexReaction
         - ShaftFlexTelemetry
+        - ShaftHousingReaction
         - HalfShaftOptions
         - AxleHalfShafts
         - VehicleSpinReaction
@@ -30522,6 +30769,30 @@ modules:
             - World
           typeOnly: false
       exports: []
+    functions/tests/gjk-edge.test.ts:
+      externalDependencies:
+        - '@danielsimonjr/mathts-functions'
+        - bun:test
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/collision/gjk.ts
+          imports:
+            - gjk
+          typeOnly: false
+        - file: functions/src/collision/proxy.ts
+          imports:
+            - pointProxy
+            - Proxy
+          typeOnly: false
+        - file: functions/src/collision/vector.ts
+          imports:
+            - add
+            - dot
+            - scale
+            - sub
+            - Vec
+          typeOnly: false
+      exports: []
     functions/tests/gyroscopic-euler.test.ts:
       externalDependencies:
         - bun:test
@@ -34511,6 +34782,30 @@ modules:
             - Scenario
           typeOnly: false
       exports: []
+    functions/tests/soft-partial.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - loadScenario
+            - serializeScenario
+            - restoreScenario
+            - snapshotScenario
+            - createWasmSoftStepper
+            - stepSoftBodies
+            - getLinearVelocity
+            - applyForce
+            - Scenario
+            - createWorld
+            - addSoftBody
+            - setPosition
+            - fractureSoftCell
+            - softPieces
+          typeOnly: false
+      exports: []
     functions/tests/soft-pieces.test.ts:
       externalDependencies:
         - bun:test
@@ -35381,6 +35676,27 @@ modules:
             - heightfield
           typeOnly: false
       exports: []
+    functions/tests/thermal-chrono.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - createThermal
+            - createSparseThermal
+            - solveSparseThermal
+            - solveThermal
+            - stepSparseThermal
+            - stepThermal
+            - thermalPower
+            - thermalResponse
+            - ThermalElement
+            - ThermalNode
+            - ThermalOptions
+          typeOnly: false
+      exports: []
     functions/tests/thermal-gearbox.test.ts:
       externalDependencies:
         - bun:test
@@ -35421,6 +35737,50 @@ modules:
           imports:
             - decodeEnvelope
             - encodeEnvelope
+          typeOnly: false
+      exports: []
+    functions/tests/thermal.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - createThermal
+            - createSparseThermal
+            - solveThermal
+            - solveSparseThermal
+            - thermalEnergy
+            - thermalPower
+            - thermalResponse
+            - stepThermal
+            - stepSparseThermal
+            - loadContinuum
+            - serializeContinuum
+            - SparseSolveError
+            - ThermalOptions
+            - ThermalNode
+            - ThermalElement
+            - ThermalIntegrator
+          typeOnly: false
+      exports: []
+    functions/tests/thermoelastic.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - createThermal
+            - createSparseThermal
+            - createStructure
+            - createSparseStructure
+            - solveThermoelastic
+            - stepThermoelastic
+            - thermoelasticStress
+            - thermalExpansionLoad
+            - SparseSolveError
           typeOnly: false
       exports: []
     functions/tests/timoshenko-chrono.test.ts:
@@ -36354,6 +36714,34 @@ modules:
             - ShaftDrivelineStand
             - ShaftFlexState
             - HalfShaftOptions
+            - VehicleOptions
+          typeOnly: false
+      exports: []
+    functions/tests/vehicle-housing.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - addBody
+            - applyTorque
+            - applyVehicle
+            - createVehicle
+            - createWasmStepper
+            - createWorld
+            - getAngularVelocity
+            - getVehicleState
+            - loadScenario
+            - restoreScenario
+            - serializeScenario
+            - setAxisLocks
+            - setMassProperties
+            - snapshotScenario
+            - step
+            - stepShaftDriveline
+            - LoadedScenario
             - VehicleOptions
           typeOnly: false
       exports: []
@@ -39461,6 +39849,22 @@ modules:
             - BeamSectionProperties
           typeOnly: false
       exports: []
+    examples/thermal.ts:
+      externalDependencies: []
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - createSparseStructure
+            - loadContinuum
+            - stepSparseThermal
+            - solveSparseThermal
+            - solveThermoelastic
+            - thermalResponse
+            - thermoelasticStress
+          typeOnly: false
+      exports: []
     examples/timoshenko.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -39627,38 +40031,38 @@ modules:
       internalDependencies: []
       exports: []
 statistics:
-  totalTypeScriptFiles: 964
-  totalSourceFiles: 964
+  totalTypeScriptFiles: 975
+  totalSourceFiles: 975
   totalModules: 5
-  totalLinesOfCode: 233880
-  totalExports: 4092
+  totalLinesOfCode: 236001
+  totalExports: 4124
   entryRoots: 2
-  reachableFiles: 414
+  reachableFiles: 418
   dormantFiles: 6
   orphanedFiles: 6
   testOnlyFiles: 0
   runtimeCircularDeps: 1003
   typeOnlyCircularDeps: 1187
-  totalTypeOnlyImports: 658
+  totalTypeOnlyImports: 661
   noImporterFileCount: 6
   unusedExportsCount: 16
   circularDepsTruncated: true
   runtimeCyclicComponents: 4
   typeOnlyCyclicComponents: 20
   runtimeFilesInCycles: 41
-  typeOnlyFilesInCycles: 225
+  typeOnlyFilesInCycles: 226
   totalClasses: 31
-  totalInterfaces: 893
-  totalFunctions: 1812
+  totalInterfaces: 903
+  totalFunctions: 1831
   totalTypeGuards: 11
   totalEnums: 0
   totalConstants: 147
-  totalReExports: 1075
+  totalReExports: 1078
 reachability:
   roots:
     - core/src/index.ts
     - functions/src/index.ts
-  reachableCount: 414
+  reachableCount: 418
   dormantCount: 6
   orphaned:
     - assembly/bench-constraints.mjs

@@ -42,9 +42,9 @@ The codebase is organized into the following modules:
 - **core**: 3 files
 - **core/catalog**: 11 files
 - **core/types**: 9 files
-- **functions**: 111 files
+- **functions**: 112 files
 - **functions/collision**: 53 files
-- **functions/continuum**: 124 files
+- **functions/continuum**: 127 files
 - **functions/dynamics**: 21 files
 - **functions/fmi**: 16 files
 - **functions/joints**: 15 files
@@ -2463,7 +2463,7 @@ The codebase is organized into the following modules:
 |------|---------|------|
 | `./continuum/soft-body` | `addSoftBody, attachSoftParticle, setSoftEdgeProperties, setSoftMaterial, setSoftShapeMatching, setSoftVolumeFactor, SoftBody, SoftBodyOptions` | Import |
 | `./continuum/soft-mesh` | `softTriMesh, softSphere, softClothTube, softCloth, softClothAnisotropic, SoftSpring, softDisk, softGrid, softRope, SoftMesh` | Import |
-| `./continuum/soft-cell-split` | `cellSeams, restoreCellSeam` | Import |
+| `./continuum/soft-cell-split` | `cellSeams, restoreCellSeam, CellSeam` | Import |
 | `./continuum/soft-rope-split` | `restoreRopeSeam, ropeSeams, RopeSeam` | Import |
 | `./continuum/soft-plastic` | `clearCellFlow, packCellFlow, restoreCellFlow` | Import |
 | `./continuum/soft-elastic` | `setSoftElasticity, SoftElasticity` | Import |
@@ -3050,6 +3050,7 @@ The codebase is organized into the following modules:
 | `./multibody/model` | `createMultibody, multibodyClutchState, setMultibodyClutch, Multibody` | Import |
 | `./vehicle-torsion` | `advanceShafts, addFlex, initialTwist, ShaftFlexOptions, ShaftFlexState, ShaftFlexTelemetry, TorsionalLink` | Import |
 | `./world/validate` | `readValue` | Import |
+| `./vehicle-housing` | `coupleHousing, standHousing, ShaftHousingReaction` | Import |
 | `./vehicle-halfshaft` | `appendHalfShafts, corners, transverseShafts, AxleHalfShafts` | Import |
 
 **Exports:**
@@ -3084,6 +3085,37 @@ The codebase is organized into the following modules:
 - Interfaces: `HalfShaftOptions`, `AxleHalfShafts`
 - Functions: `transverseShafts`, `appendHalfShafts`
 - Constants: `corners`
+
+---
+
+### `functions/src/vehicle-housing.ts` - vehicle-housing module
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `choFactor` |
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `BodyHandle, NumericInput, World` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./collision/pose` | `bodyPose, directionToWorld, Pose` | Import |
+| `./collision/vector` | `add, cross, dot, scale, sub, Vec` | Import |
+| `./dynamics/sample` | `worldInverseInertia` | Import |
+| `./world/handles` | `requireSlot` | Import |
+| `./world/storage` | `readColumn` | Import |
+| `./world/validate` | `readValue` | Import |
+| `./world/bodies` | `getAngularVelocity` | Import |
+| `./vehicle-spin` | `predictedBearingAxis` | Import |
+| `./vehicle` | `VehicleWheel` | Import (type-only) |
+
+**Exports:**
+- Interfaces: `ShaftHousingReaction`, `HousingFrame`
+- Functions: `standHousing`, `vehicleHousing`, `validateHousing`, `coupleHousing`
 
 ---
 
@@ -3219,6 +3251,7 @@ The codebase is organized into the following modules:
 | `./vehicle-torsion` | `advanceShafts, TorsionalLink` | Import |
 | `./vehicle` | `VehicleInput, VehicleOptions` | Import (type-only) |
 | `./world/validate` | `readValue` | Import |
+| `./vehicle-housing` | `coupleHousing, HousingFrame` | Import |
 
 **Exports:**
 - Interfaces: `VehicleShaftDriveOptions`, `VehicleShaftDriveState`, `VehicleShaftTelemetry`, `VehicleShaftDrive`
@@ -3243,7 +3276,7 @@ The codebase is organized into the following modules:
 
 **Exports:**
 - Interfaces: `VehicleSpinReaction`, `VehicleSpinTransport`
-- Functions: `steeredAxis`, `initialSpinAxes`, `checkedSpinAxes`, `spinReaction`, `spinTransport`
+- Functions: `steeredAxis`, `initialSpinAxes`, `checkedSpinAxes`, `predictedBearingAxis`, `spinReaction`, `spinTransport`
 
 ---
 
@@ -3516,6 +3549,7 @@ The codebase is organized into the following modules:
 | `./vehicle-shafts` | `createVehicleShaftDrive, previewVehicleShaftDrive, vehicleShaftState, setVehicleShaftState, VehicleShaftDrive, VehicleShaftDriveOptions, VehicleShaftDriveState, VehicleShaftTelemetry` | Import |
 | `./vehicle-spin` | `checkedSpinAxes, initialSpinAxes, steeredAxis, spinReaction, spinTransport, VehicleSpinTransport` | Import |
 | `./vehicle-driveline` | `DifferentialLocks` | Import (type-only) |
+| `./vehicle-housing` | `vehicleHousing, validateHousing` | Import |
 | `./dynamics/pending-loads` | `PendingLoads, requireEnabledChassis` | Import |
 | `./vehicle-trailing` | `trailingHeading` | Import |
 | `./pac02` | `pac02Transport, readRelaxedSlip` | Import |
@@ -3540,6 +3574,7 @@ The codebase is organized into the following modules:
 | `./vehicle-suspension` | `getVehicleSuspensionState, getVehicleAntiRollState, getVehicleSteeringState, setVehicleSteering, setVehicleTelescopeLength, applyVehicleHandwheelLoad, setVehicleEnabled, detachVehicleSuspension, VehicleStrut, VehicleSuspensionOptions, VehicleSuspensionState` | Re-export |
 | `./vehicle-driveline` | `stepShaftDriveline, DrivenAxleOptions, ShaftDrivelineOptions, DifferentialLocks, ConicalGearState, ShaftDrivelineTelemetry, ShaftDrivelineStand, ShaftDrivelineInput, ShaftDrivelineResult` | Re-export |
 | `./vehicle-torsion` | `ShaftFlexOptions, ShaftTwist, ShaftFlexState, ShaftFlexReaction, ShaftFlexTelemetry` | Re-export (type-only) |
+| `./vehicle-housing` | `ShaftHousingReaction` | Re-export (type-only) |
 | `./vehicle-halfshaft` | `HalfShaftOptions, AxleHalfShafts` | Re-export (type-only) |
 | `./vehicle-powertrain` | `*` | Re-export |
 | `./vehicle-spin` | `VehicleSpinReaction, VehicleSpinTransport` | Re-export (type-only) |
@@ -3570,20 +3605,20 @@ The codebase is organized into the following modules:
   DrivenAxleOptions, ShaftDrivelineOptions, DifferentialLocks, ConicalGearState,
   ShaftDrivelineTelemetry, ShaftDrivelineStand, ShaftDrivelineInput, ShaftDrivelineResult,
   ShaftFlexOptions, ShaftTwist, ShaftFlexState, ShaftFlexReaction, ShaftFlexTelemetry,
-  HalfShaftOptions, AxleHalfShafts, * from ./vehicle-powertrain, VehicleSpinReaction,
-  VehicleSpinTransport, VehicleShaftDrive, VehicleShaftDriveOptions, VehicleShaftDriveState,
-  VehicleShaftTelemetry, VehicleTelescope, VehicleTelescopeOptions, VehicleTelescopeState,
-  VehicleTrailingArmOptions, VehicleTrailingArm, VehicleTrailingArmState, VehicleThreeLinkAxleOptions,
-  VehicleThreeLinkAxle, VehicleThreeLinkAxleState, VehicleAxleLink, VehicleAxleLinkOptions,
-  VehicleAxleLinkState, VehicleMacPherson, VehicleMacPhersonState, VehicleMacPhersonOptions,
-  VehicleLeafAxleOptions, VehicleLeafAxle, VehicleLeafAxleState, VehicleTreadState, VehicleTreadStrip,
-  VehicleCardan, VehicleCardanOptions, VehicleCardanState, VehicleSuspensionStops, VehicleStopState,
-  VehicleColumnOptions, VehicleSteeringColumn, VehicleColumnState, VehicleSteeringRotor,
-  VehiclePitman, VehiclePitmanState, VehiclePitmanOptions, VehicleSteeringOptions,
-  VehicleSteeringRack, VehicleSteeringState, VehicleTieRod, VehicleTieRodState, VehicleAntiRollArm,
-  VehicleAntiRollArmState, VehicleAntiRollOptions, VehicleAntiRollState, VehicleAxles,
-  VehicleShockOptions, VehicleShockState, VehicleArmOptions, VehicleArm, VehicleArmState,
-  VehicleWishboneOptions, VehicleWishbone, VehicleWishboneState
+  ShaftHousingReaction, HalfShaftOptions, AxleHalfShafts, * from ./vehicle-powertrain,
+  VehicleSpinReaction, VehicleSpinTransport, VehicleShaftDrive, VehicleShaftDriveOptions,
+  VehicleShaftDriveState, VehicleShaftTelemetry, VehicleTelescope, VehicleTelescopeOptions,
+  VehicleTelescopeState, VehicleTrailingArmOptions, VehicleTrailingArm, VehicleTrailingArmState,
+  VehicleThreeLinkAxleOptions, VehicleThreeLinkAxle, VehicleThreeLinkAxleState, VehicleAxleLink,
+  VehicleAxleLinkOptions, VehicleAxleLinkState, VehicleMacPherson, VehicleMacPhersonState,
+  VehicleMacPhersonOptions, VehicleLeafAxleOptions, VehicleLeafAxle, VehicleLeafAxleState,
+  VehicleTreadState, VehicleTreadStrip, VehicleCardan, VehicleCardanOptions, VehicleCardanState,
+  VehicleSuspensionStops, VehicleStopState, VehicleColumnOptions, VehicleSteeringColumn,
+  VehicleColumnState, VehicleSteeringRotor, VehiclePitman, VehiclePitmanState, VehiclePitmanOptions,
+  VehicleSteeringOptions, VehicleSteeringRack, VehicleSteeringState, VehicleTieRod,
+  VehicleTieRodState, VehicleAntiRollArm, VehicleAntiRollArmState, VehicleAntiRollOptions,
+  VehicleAntiRollState, VehicleAxles, VehicleShockOptions, VehicleShockState, VehicleArmOptions,
+  VehicleArm, VehicleArmState, VehicleWishboneOptions, VehicleWishbone, VehicleWishboneState
   ```
 
 
@@ -5825,7 +5860,7 @@ The codebase is organized into the following modules:
 
 ---
 
-### `functions/src/continuum/index.ts` - Package entry point for @danielsimonjr/physjs (re-exports 113 symbols)
+### `functions/src/continuum/index.ts` - Package entry point for @danielsimonjr/physjs (re-exports 115 symbols)
 
 **External Dependencies:**
 | Package | Import |
@@ -5872,6 +5907,9 @@ The codebase is organized into the following modules:
 | `./solid` | `*` | Re-export |
 | `./frame` | `*` | Re-export |
 | `./structure` | `*` | Re-export |
+| `./thermal` | `createThermal, createSparseThermal, Thermal, SparseThermal, ThermalOptions` | Import |
+| `./thermal` | `*` | Re-export |
+| `./thermoelastic` | `*` | Re-export |
 | `./sparse-modes` | `sparseStructureModes, SparseModeError, SparseModeOptions, SparseModeReport` | Re-export |
 | `./warping-frame` | `createWarpingFrame, createSparseWarpingFrame, WarpingFrame, SparseWarpingFrame, WarpingFrameOptions` | Import |
 | `./warping-frame` | `*` | Re-export |
@@ -5914,21 +5952,21 @@ The codebase is organized into the following modules:
   solveShell, stepShell, shellEnergy, shellResponse, Shell, ShellElement, ShellNode, ShellOptions,
   ShellResponse, LayeredShellElement, ShellLayer, ShellLayerFace, ShellLayerResponse,
   * from ./granular, * from ./peridynamics, * from ./solid, * from ./frame, * from ./structure,
-  sparseStructureModes, SparseModeError, SparseModeOptions, SparseModeReport, * from ./warping-frame,
-  createFluid, stepFluid, fluidTimeStep, Fluid, FluidOptions, FluidBounds, coupleFluid,
-  * from ./soft-mesh, * from ./soft-body, softCellPlasticDeformation, setSoftElasticity,
-  softCellResponse, SoftElasticity, SoftElasticReport, * from ./soft-cut, separateSoftPieces,
-  SoftPiece, fractureSoftCell, SoftFractureOptions, splitSoftCells, SoftCellSplit, splitSoftRope,
-  SoftRopeSplit, * from ./soft-step, bindSoftSkin, refineSoftSurface, SoftSkin, SoftSkinOptions,
-  DirectSkinOptions, updateSoftSkin, sampleSoftSkin, softSkinVertex, applySoftSkinImpulse,
-  applySoftSkinForce, SoftSkinPoint, SoftSkinBuffers, raycastSoftSkin, projectSoftSkin, SoftSkinHit,
-  SoftSkinProjection, * from ./soft-cluster, softClusterFrame, addSoftClusterJoint,
-  getSoftClusterJointControl, getSoftClusterJointState, restoreSoftClusterJointState,
-  SoftClusterJointState, setSoftClusterJointMotor, setSoftClusterJointLimits, removeSoftClusterJoint,
-  isSoftClusterJointLive, SoftClusterJoint, SoftClusterJointOptions, SoftClusterAxisReaction,
-  SoftClusterJointReaction, SoftClusterJointSide, createFluidMarkers, FluidMarkerShape,
-  createFluidCoupling, stepCoupledFluid, FluidCoupling, FluidBoundary, FluidCouplingReport,
-  FluidBoundaryLoad, * from ./shell-coupling
+  * from ./thermal, * from ./thermoelastic, sparseStructureModes, SparseModeError, SparseModeOptions,
+  SparseModeReport, * from ./warping-frame, createFluid, stepFluid, fluidTimeStep, Fluid,
+  FluidOptions, FluidBounds, coupleFluid, * from ./soft-mesh, * from ./soft-body,
+  softCellPlasticDeformation, setSoftElasticity, softCellResponse, SoftElasticity, SoftElasticReport,
+  * from ./soft-cut, separateSoftPieces, SoftPiece, fractureSoftCell, SoftFractureOptions,
+  splitSoftCells, SoftCellSplit, splitSoftRope, SoftRopeSplit, * from ./soft-step, bindSoftSkin,
+  refineSoftSurface, SoftSkin, SoftSkinOptions, DirectSkinOptions, updateSoftSkin, sampleSoftSkin,
+  softSkinVertex, applySoftSkinImpulse, applySoftSkinForce, SoftSkinPoint, SoftSkinBuffers,
+  raycastSoftSkin, projectSoftSkin, SoftSkinHit, SoftSkinProjection, * from ./soft-cluster,
+  softClusterFrame, addSoftClusterJoint, getSoftClusterJointControl, getSoftClusterJointState,
+  restoreSoftClusterJointState, SoftClusterJointState, setSoftClusterJointMotor,
+  setSoftClusterJointLimits, removeSoftClusterJoint, isSoftClusterJointLive, SoftClusterJoint,
+  SoftClusterJointOptions, SoftClusterAxisReaction, SoftClusterJointReaction, SoftClusterJointSide,
+  createFluidMarkers, FluidMarkerShape, createFluidCoupling, stepCoupledFluid, FluidCoupling,
+  FluidBoundary, FluidCouplingReport, FluidBoundaryLoad, * from ./shell-coupling
   ```
 
 
@@ -5950,6 +5988,23 @@ The codebase is organized into the following modules:
 **Exports:**
 - Interfaces: `ShellLayer`, `LayeredShellElement`, `ShellLayerFace`, `ShellLayerResponse`, `Section`
 - Functions: `section`, `layerResponse`
+
+---
+
+### `functions/src/continuum/linear-tetra.ts` - linear-tetra module
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `det, inv` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../collision/vector` | `add, length, neg, sub` | Import |
+
+**Exports:**
+- Functions: `linearTetra`
 
 ---
 
@@ -6536,6 +6591,7 @@ The codebase is organized into the following modules:
 
 **Exports:**
 - Interfaces: `SoftCellSplit`
+- Types: `CellSeam`
 - Functions: `validateMesh`, `splitSoftCells`, `openCellSeam`, `restoreCellSeam`
 - Constants: `cellSeams`
 
@@ -6833,7 +6889,7 @@ The codebase is organized into the following modules:
 | `../world/bodies` | `getBodyType, getPosition` | Import |
 | `./common` | `fields` | Import |
 | `./soft-body` | `SoftBody` | Import (type-only) |
-| `./soft-cell-split` | `openCellSeam, validateMesh, SoftCellSplit` | Import |
+| `./soft-cell-split` | `openCellSeam, validateMesh, CellSeam, SoftCellSplit` | Import |
 | `./soft-volume` | `simplex` | Import |
 
 **Exports:**
@@ -7664,7 +7720,7 @@ The codebase is organized into the following modules:
 **External Dependencies:**
 | Package | Import |
 |---------|--------|
-| `@danielsimonjr/mathts-functions` | `CsrMatrix, choFactor, choSolve, det, inv` |
+| `@danielsimonjr/mathts-functions` | `CsrMatrix, choFactor, choSolve` |
 
 **Internal Dependencies:**
 | File | Imports | Type |
@@ -7673,8 +7729,9 @@ The codebase is organized into the following modules:
 | `./hexa-enhancement` | `HexaStrainRule, HexaStrainResult` | Re-export (type-only) |
 | `./hexahedron` | `hexahedron, hexaMass, natural, hexaGradients, hexaEdges, HexaGeometry` | Import |
 | `./hexahedron` | `hexaVolume, hexaPoint, hexaCurvature, hexaFaceForces, HexaGeometry` | Re-export |
+| `./linear-tetra` | `linearTetra` | Import |
 | `./modes` | `eigenmodes` | Import |
-| `../collision/vector` | `dot, length, neg, sub, unit, add` | Import |
+| `../collision/vector` | `dot, length, sub, unit` | Import |
 | `./common` | `fields, finite, gravity, scalar, vector` | Import |
 | `./quadratic-tetra` | `barycentric, edges, quadraticTetra, quadraticMass, tetraGradients, TetraGeometry` | Import |
 | `./quadratic-tetra` | `tetraPoint, tetraVolume, tetraFaceForces, TetraGeometry` | Re-export |
@@ -7726,6 +7783,50 @@ The codebase is organized into the following modules:
 **Exports:**
 - Interfaces: `BeamProfile`
 - Functions: `beamProfile`, `profileShapes`, `profileMatrices`, `profileLump`, `addOffsetInertia`, `profileSection`
+
+---
+
+### `functions/src/continuum/thermal.ts` - thermal module
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `choFactor, choSolve, CsrMatrix` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../collision/vector` | `cross, dot, length, sub` | Import |
+| `./common` | `fields, finite, scalar, vector` | Import |
+| `./linear-tetra` | `linearTetra` | Import |
+| `./sparse-solver` | `solveFree, Triplets, SparseSolverOptions, SparseSolveReport` | Import |
+
+**Exports:**
+- Interfaces: `ThermalNode`, `ThermalElement`, `ThermalBoundary`, `ThermalOptions`, `Thermal`, `SparseThermal`, `ThermalReport`
+- Types: `ThermalIntegrator`
+- Functions:
+
+  ```text
+  createThermal, createSparseThermal, thermalEnergy, thermalResponse, thermalPower, solveThermal,
+  solveSparseThermal, stepThermal, stepSparseThermal
+  ```
+
+
+---
+
+### `functions/src/continuum/thermoelastic.ts` - thermoelastic module
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./common` | `fields, finite, scalar` | Import |
+| `./quadratic-tetra` | `barycentric` | Import |
+| `./structure` | `solveStatic, solveSparseStatic, stepSparseStructure, stepStructure, tetraStressAt, Structure, SparseStructure, SparseSolverOptions` | Import |
+| `./thermal` | `stepThermal, stepSparseThermal, Thermal, SparseThermal` | Import |
+
+**Exports:**
+- Interfaces: `ThermalExpansion`
+- Functions: `thermalExpansionLoad`, `thermoelasticStress`, `solveThermoelastic`, `stepThermoelastic`
 
 ---
 
@@ -10540,20 +10641,20 @@ The codebase is organized into the following modules:
 
 | File | Imports From | Exports To |
 |------|--------------|------------|
-| `functions/src/collision/vector` | 0 files | 197 files |
-| `functions/src/continuum/common` | 1 file | 154 files |
+| `functions/src/collision/vector` | 0 files | 200 files |
+| `functions/src/continuum/common` | 1 file | 156 files |
 | `functions/src/index` | 108 files | 0 files |
-| `functions/src/collision/pose` | 3 files | 103 files |
-| `functions/src/world/validate` | 0 files | 104 files |
-| `functions/src/world/bodies` | 11 files | 91 files |
-| `functions/src/world/handles` | 0 files | 72 files |
+| `functions/src/collision/pose` | 3 files | 104 files |
+| `functions/src/world/validate` | 0 files | 105 files |
+| `functions/src/world/bodies` | 11 files | 92 files |
+| `functions/src/world/handles` | 0 files | 73 files |
 | `functions/src/joints/joints` | 17 files | 41 files |
+| `functions/src/vehicle` | 40 files | 15 files |
 | `functions/src/dynamics/solver` | 14 files | 40 files |
-| `functions/src/vehicle` | 39 files | 14 files |
 | `functions/src/continuum/nonlinear` | 4 files | 48 files |
+| `functions/src/continuum/index` | 48 files | 1 file |
 | `functions/src/world/colliders` | 23 files | 26 files |
 | `functions/src/scenario` | 35 files | 13 files |
-| `functions/src/continuum/index` | 46 files | 1 file |
 | `functions/src/box-recording` | 37 files | 6 files |
 | `functions/src/dynamics/actions` | 10 files | 33 files |
 | `functions/src/collision/queries` | 24 files | 16 files |
@@ -10566,8 +10667,8 @@ The codebase is organized into the following modules:
 | `functions/src/dynamics/sleep` | 3 files | 30 files |
 | `functions/src/multibody/model` | 10 files | 22 files |
 | `functions/src/continuum/solid` | 14 files | 17 files |
+| `functions/src/continuum/structure` | 8 files | 22 files |
 | `functions/src/box-snapshot` | 25 files | 3 files |
-| `functions/src/continuum/structure` | 7 files | 21 files |
 | `functions/src/continuum/spatial-beam` | 21 files | 6 files |
 | `functions/src/multibody/scene` | 20 files | 7 files |
 | `functions/src/world/continuous` | 23 files | 4 files |
@@ -10589,7 +10690,7 @@ The codebase is organized into the following modules:
 **24 cyclic components detected** (strongly connected components of the import graph):
 
 - **Runtime components**: 4 (41 files; require attention)
-- **Type-only components**: 20 (225 files; a type-only import closes each cycle)
+- **Type-only components**: 20 (226 files; a type-only import closes each cycle)
 
 ### Runtime Cyclic Components
 
@@ -10687,7 +10788,7 @@ graph TD
         N34[box-contact-events]
         N35[box-contacts]
         N36[box-continuous]
-        N37[...101 more]
+        N37[...102 more]
     end
 
     subgraph Functions/collision
@@ -10715,7 +10816,7 @@ graph TD
         N56[ancf-contact]
         N57[ancf-coupling]
         N58[ancf-discovery]
-        N59[...114 more]
+        N59[...117 more]
     end
 
     subgraph Functions/dynamics
@@ -10886,21 +10987,21 @@ graph TD
 
 | Category | Count |
 |----------|-------|
-| Total Source Files | 964 |
+| Total Source Files | 975 |
 | Subsystems | 13 |
-| Total Lines of Code | 233880 |
-| Total Exports | 4092 |
-| Total Re-exports | 1075 |
+| Total Lines of Code | 236001 |
+| Total Exports | 4124 |
+| Total Re-exports | 1078 |
 | Total Classes | 31 |
-| Total Interfaces | 893 |
-| Total Functions | 1812 |
+| Total Interfaces | 903 |
+| Total Functions | 1831 |
 | Total Type Guards | 11 |
 | Total Enums | 0 |
-| Type-only Imports | 658 |
+| Type-only Imports | 661 |
 | Runtime Cyclic Components | 4 |
 | Type-only Cyclic Components | 20 |
 | Files in Runtime Cycles | 41 |
-| Files in Type-only Cycles | 225 |
+| Files in Type-only Cycles | 226 |
 
 ---
 

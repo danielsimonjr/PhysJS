@@ -164,13 +164,13 @@ Supported streams use little-endian single-precision positions, metres, and the 
 
 - Supported operations include gravity, motion locks, hit thresholds and recycling changes, body creation and destruction, disabling and enabling bodies, transforms, velocities, damping, gravity scale, forces, torques, impulses, sleep, shape creation and removal, non-negative density changes on solid shapes, friction, restitution, stationary surface materials, hit subscriptions and filter changes. Each frame can request 1–1024 substeps.
 - Native solver internals, state hashes, custom data and display metadata do not drive PhysJS. The returned `hashes` contain the recorded values for comparison with native tools. Use PhysJS checksums for PhysJS replay.
-- Default all-bit masks map to all 32 PhysJS bits. Other masks must fit 32 bits. Unsupported filters, unknown opcodes and malformed payloads cause a diagnostic with the opcode and byte offset. Commands are evaluated with PhysJS contact, mass and integration rules. Moving surface materials remain unsupported.
+- [Shape and query filters](#shape-and-query-filters) use all 64 bits. Unknown opcodes and malformed payloads cause a diagnostic with the opcode and byte offset. Commands are evaluated with PhysJS contact, mass and integration rules. Moving surface materials remain unsupported.
 
 Native rolling coefficients map to dimensionless [rolling resistance](COLLIDERS.md#rolling-resistance-and-angular-impulse). The [2D](../../functions/tests/fixtures/rolling.b2rec) and [3D](../../functions/tests/fixtures/rolling.b3rec) captures use a moving ball of radius 0.25 m on a static ball of radius 0.75 m. Their coefficients are 0.1 and 0.05. After four 10 ms frames, both steppers match the measured angular velocity components within 3 × 10⁻⁷ rad/s in 2D and 4 × 10⁻⁵ rad/s in 3D.
 
 ### Native opcode coverage
 
-The two pinned `recording_ops.inl` manifests above declare 154 Box2D and 159 Box3D opcodes. The [recording fixtures](../../functions/tests/fixtures/) exercise all 154 and 159 opcodes respectively. To reproduce the count, union the keys of `inspectBoxRecording(bytes).operations` across the 24 `.b2rec` files and separately across the 24 `.b3rec` files. Compare each set with the opcode column in the corresponding manifest. Each distinct command counts once, including metadata, markers and commands with restricted arguments. The counts describe command coverage. They do not measure numerical agreement.
+The two pinned `recording_ops.inl` manifests above declare 154 Box2D and 159 Box3D opcodes. The [recording fixtures](../../functions/tests/fixtures/) exercise all 154 and 159 opcodes respectively. To reproduce the count, union the keys of `inspectBoxRecording(bytes).operations` across the 25 `.b2rec` files and separately across the 25 `.b3rec` files. Compare each set with the opcode column in the corresponding manifest. Each distinct command counts once, including metadata, markers and commands with restricted arguments. The counts describe command coverage. They do not measure numerical agreement.
 
 The [automated inventory](../../functions/tests/box-opcodes.test.ts) replays each capture from its embedded snapshot through both steppers and compares final world checksums. It checks the union of replayed identifiers against the [pinned command lists](../../functions/tests/fixtures/box-opcodes.json). Each list contains the source URL, byte-level SHA-256 digest and the numeric identifier and name of each command. The test names every uncovered operation and fails on unknown identifiers, missing fixtures or unexpected changes to coverage.
 
@@ -178,7 +178,7 @@ The [automated inventory](../../functions/tests/box-opcodes.test.ts) replays eac
 | --- | ---: | ---: | --- |
 | World | 14 / 14 | 13 / 13 | PhysJS integration and contact recovery. Box3D stores its speculative switch. |
 | Bodies | 32 / 32 | 28 / 28 | Offset centres, deferred mass and zero inverse response. Sweep timing differs. |
-| Shapes | 22 / 22 | 19 / 19 | Supported materials and 32-bit masks. Host callback code is absent. |
+| Shapes | 22 / 22 | 19 / 19 | 64-bit masks, signed groups and optional host filtering. |
 | Chains | 4 / 4 | — | PhysJS owned chains and per-edge materials. |
 | Steps | 1 / 1 | 1 / 1 | One history sample per native step, up to 1024 substeps. |
 | Joints | 72 / 72 | 88 / 88 | PhysJS rows and reaction reports. See the tuning and threshold notes below. |
@@ -212,9 +212,36 @@ for (const { frame, event } of pairEvents) console.log(frame, event.type);
 
 The optional `preSolve` predicate can veto a solid contact when either shape has enabled the switch. Keep it pure because continuous collision detection can run trial steps. Native callback code is absent from the recording. PhysJS cannot recreate native manifold edits. The [planar](../../functions/tests/fixtures/subscriptions.b2rec) and [spatial](../../functions/tests/fixtures/subscriptions.b3rec) captures enter and leave a solid contact and a sensor simultaneously, then return with different subscriptions. The [tests](../../functions/tests/box-shapes.test.ts) match native begin and end counts and verify that a veto leaves the sensor report intact. Box2D body-wide contact edits affect the shapes attached at that command. Wake-touching uses current solid contact manifolds, so the set of neighbors may differ from a retained native contact list.
 
+### Shape and query filters
+
+Replay preserves unsigned 64-bit `categoryBits` and `maskBits` as bigints. A pair normally requires each mask to include a category of the other shape. An equal, nonzero signed `groupIndex` overrides this test for contacts. Positive groups permit collision and negative groups exclude it. Sensor discovery also checks the sensor mask against the visitor category. Queries always check both masks and ignore group overrides. Explosions check only the target category against the blast mask.
+
+Pass a pure `customFilter(a, b)` to either replay function to supply the host decision missing from the file. This runs for eligible solid pairs, sensor overlaps and continuous sweeps when either shape enables custom filtering. It can reject a pair before any `preSolve` callback. Each input includes the filter fields, PhysJS `body` and `collider` handles, `sensor` and the stored `shapeId` when available. A newly created chain lacks individual segment IDs in the command stream. The sensor comes first for sensor–solid pairs. Use a symmetric predicate for solids. Trial steps can repeat decisions, and the order and count of calls can differ from the native broadphase. Omitting the callback permits all otherwise eligible pairs.
+
+`shapeFilters` maps PhysJS collider handles to the full filters in a decoded image or at the end of replay. Pass it back to `replayBoxCommands` with the other bindings. For an earlier `seekFrame`, use `filterHistory.get(index)` from the same replay. That map follows the frame retention limit. A change after the final step can make the final map differ from the last retained map. A Box3D filter edit takes effect for the next PhysJS collision pass even if native `invokeContacts` was false, so wake and persistent contact timing can differ.
+
+The PhysJS world stores a conservative 32-bit projection for candidate selection. A plain world snapshot contains only this projection. For exact behavior outside replay, keep the matching filter map and pass the helpers below to discrete steps and scene queries. Direct continuous stepping uses the ordinary PhysJS sweep policy. Both replay functions apply the full filter to sweeps.
+
+```ts
+import { readFileSync } from 'node:fs';
+import { boxContactFilter, boxQueryFilter, decodeBoxSnapshot, raycastAll, step } from '@danielsimonjr/physjs';
+
+const bytes = readFileSync('functions/tests/fixtures/filters.b2rec');
+const { world, shapeFilters } = decodeBoxSnapshot(bytes);
+const query = boxQueryFilter(shapeFilters, { categoryBits: 1n << 63n, maskBits: 1n << 47n });
+console.log(raycastAll(world, [0, 0], [1, 0], 10, query).map(hit => hit.distance)); // [3.5]
+step(world, 0.02, { filter: boxContactFilter(world, shapeFilters, (a, b) => a.sensor || b.sensor) });
+```
+
+The [Box2D 3.2.0](../../functions/tests/fixtures/filters.b2rec) and [Box3D 0.1.0](../../functions/tests/fixtures/filters.b3rec) captures start with 18 shapes, create a further pair, edit a sensor visitor and remove a body after four 20 ms steps. The [measurements](../../functions/tests/fixtures/filters.json) include an independent repeat of each native scene with a callback vetoing every custom pair. These runs used the native callback API outside recording. Columns `x` and `vx` track body indices 5, 7, 9, 11, 14, 15, 16 and 20 in order. Event arrays give begin and end counts.
+
+- [Both PhysJS steppers](../../functions/tests/box-filters.test.ts) match sensor counts per step and total solid transitions. The +7 pair with disjoint masks stops unless vetoed. The −7 pair and a separate pair using bits 15 and 47 pass through. The high-bit blast yields 0.63662 m/s in 2D and 0.75 m/s in 3D while the low-bit target remains still. Excluding the bullet, position differences stay below 1.05 mm and speed differences below 0.000006 m/s.
+- A 240 m/s bullet ignores the first wall. With a veto it also passes the second wall, reaching X = 18.7 m. Otherwise PhysJS stops it at X = 2.5 m on frame one. Both native engines report X = 2.505 m with the incoming speed on frame one, then resolve the impact on frame two. The largest position difference during recovery is 0.143 m in 2D and 0.255 m in 3D, rounded up.
+- AABB, ray, closest-ray and rounded point casts select the same IDs. Ray fractions agree within 0.000001. The rounded point's fraction is 0.3375 in PhysJS and 0.338 in the native captures.
+
 ### Query results at command time
 
-Both replay functions return `queries` in stream order. Each `BoxQuery` carries its kind, filter groups and `afterFrame`, the number of completed recorded steps at the command. Queries before the first step have index zero. This array persists even when the frame history reaches capacity. `inspectBoxRecording(bytes).queryTags` maps each recorded Box3D key to its original ID and label. A tagged query also has a `tag` field.
+Both replay functions return `queries` in stream order. Each `BoxQuery` carries its kind, original `filter`, projected `groups` and `afterFrame`, the number of completed recorded steps at the command. Queries before the first step have index zero. This array persists even when the frame history reaches capacity. `inspectBoxRecording(bytes).queryTags` maps each recorded Box3D key to its original ID and label. A tagged query also has a `tag` field.
 
 ```ts
 import { readFileSync } from 'node:fs';

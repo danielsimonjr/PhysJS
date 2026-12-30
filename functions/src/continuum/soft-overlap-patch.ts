@@ -1,3 +1,4 @@
+import { pressureGrid, type PressureSample } from './soft-pressure-grid';
 import { add, cross, dot, length, scale, sub, unit } from '../collision/vector';
 import type { Polytope, Shell } from './soft-overlap';
 import { nearest } from './soft-skin-query';
@@ -29,13 +30,13 @@ function fraction(d: number[]) {
 }
 
 function gradients(shell: Shell, depthAt: (x: number[]) => number) {
-  const vertices = new Map<number, { depth: number; g: number[] }>();
+  const vertices = new Map<number, PressureSample>();
   for (const face of shell.faces) {
     const ids = face.vertices;
     const points = ids.map((id, i) => {
       let item = vertices.get(id);
       if (!item) {
-        item = { depth: depthAt(face.x[i]!), g: [0, 0, 0] };
+        item = { position: face.x[i]!, depth: depthAt(face.x[i]!), g: [0, 0, 0] };
         vertices.set(id, item);
       }
       return item;
@@ -57,51 +58,73 @@ export function overlapPatch(
   b: Shell | ((x: number[]) => number),
   alongNormal: boolean,
   dt: number,
-  cap: number
+  cap: number,
+  split = 1
 ) {
   const first = gradients(a, typeof b === 'function' ? b : (x) => polytopeDepth(x, b));
   const second =
     typeof b === 'function'
-      ? new Map<number, { depth: number; g: number[] }>()
+      ? new Map<number, PressureSample>()
       : gradients(b, (x) => polytopeDepth(x, a));
-  let error = 0;
-  let axis = [0, 0, 0];
-  for (const [vertices, sign] of [
-    [first, 1],
-    [second, -1],
-  ] as const) {
-    for (const { g, depth } of vertices.values()) {
-      error += Math.max(0, depth) * length(g);
-      axis = add(axis, scale(g, sign));
+  const whole = estimate(first, second);
+  const cells =
+    split > 1 && typeof b !== 'function' && whole.direction
+      ? pressureGrid(first, second, whole.direction, a.source.s.world.dims, split)
+      : [];
+  return { ...whole, cells: cells.map((c) => estimate(c.a, c.b, true)) };
+
+  function estimate(
+    first: Map<number, PressureSample>,
+    second: Map<number, PressureSample>,
+    compact = false
+  ) {
+    let error = 0;
+    let axis = [0, 0, 0];
+    for (const [vertices, sign] of [
+      [first, 1],
+      [second, -1],
+    ] as const) {
+      for (const { g, depth } of vertices.values()) {
+        error += Math.max(0, depth) * length(g);
+        axis = add(axis, scale(g, sign));
+      }
     }
+    const direction = unit(axis);
+    function distribute(shell: Shell, vertices: ReturnType<typeof gradients>, sign: number) {
+      const result = new Map<number, number[]>(),
+        skin = shell.source.mesh?.skin;
+      function accumulate(id: number, g: number[]) {
+        result.set(id, add(result.get(id) ?? [0, 0, 0], g));
+      }
+      for (const [id, { g }] of vertices) {
+        const reaction =
+          alongNormal && direction ? scale(direction, sign * length(g)) : scale(g, -1);
+        if (skin) {
+          const binding = skin.vertices[id]!;
+          for (const [i, particle] of binding.particles.entries())
+            accumulate(particle, scale(reaction, binding.weights[i]!));
+        } else accumulate(id, reaction);
+      }
+      // A fine grid should still store each vertex once. Bound skins
+      // can send several disjoint contributions to one particle.
+      const nodes = compact ? [...result.keys()] : shell.source.support;
+      return { nodes, gradients: nodes.map((i) => result.get(i) ?? [0, 0, 0]) };
+    }
+    const left = distribute(a, first, -1);
+    const right = typeof b === 'function' ? undefined : distribute(b, second, 1);
+    // Four times the reference 30 Hz contact frequency, damping ratio 10.
+    // The row compliance and velocity bias share the same implicit spring.
+    const theta = 2 * Math.PI * 120 * dt;
+    const strength = 1 / (1 + 1 / (theta * (theta + 20)));
+    return {
+      direction,
+      ga: left.gradients,
+      nodesA: left.nodes,
+      gb: right?.gradients ?? [],
+      nodesB: right?.nodes ?? [],
+      bias: (error * theta) / (dt * (theta + 20)),
+      strength,
+      cap,
+    };
   }
-  const direction = unit(axis);
-  function distribute(shell: Shell, vertices: ReturnType<typeof gradients>, sign: number) {
-    const result = new Map<number, number[]>(),
-      skin = shell.source.mesh?.skin;
-    function accumulate(id: number, g: number[]) {
-      result.set(id, add(result.get(id) ?? [0, 0, 0], g));
-    }
-    for (const [id, { g }] of vertices) {
-      const reaction = alongNormal && direction ? scale(direction, sign * length(g)) : scale(g, -1);
-      if (skin) {
-        const binding = skin.vertices[id]!;
-        for (const [i, particle] of binding.particles.entries())
-          accumulate(particle, scale(reaction, binding.weights[i]!));
-      } else accumulate(id, reaction);
-    }
-    return shell.source.support.map((i) => result.get(i) ?? [0, 0, 0]);
-  }
-  // Four times the reference 30 Hz contact frequency, damping ratio 10.
-  // The row compliance and velocity bias share the same implicit spring.
-  const theta = 2 * Math.PI * 120 * dt;
-  const strength = 1 / (1 + 1 / (theta * (theta + 20)));
-  return {
-    direction,
-    ga: distribute(a, first, -1),
-    gb: typeof b === 'function' ? [] : distribute(b, second, 1),
-    bias: (error * theta) / (dt * (theta + 20)),
-    strength,
-    cap,
-  };
 }

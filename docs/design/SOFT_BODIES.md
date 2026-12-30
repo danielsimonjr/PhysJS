@@ -345,6 +345,30 @@ Both engines produced equal and opposite velocities within 0.000001 m/s in the e
 
 For an independent geometry check, intersect a ball of radius 0.5 m at the origin with a box bounded below by (0.15, 0.1, 0.12) m and above by (1, 1, 1) m. Drop Z in 2D. At each X, integrate from Y = 0.1 to the circular boundary. In 3D use the interval from Z = 0.12 to `sqrt(0.25 − X² − Y²)`, discarding intervals with negative length. Integrate each coordinate as well and divide its first moment by the measure. Independent adaptive quadrature with SciPy 1.17.0 yielded 0.08782560151768 m² and 0.01460891900439 m³. PhysJS matched the measures within 10⁻¹² and the centroid coordinates within 10⁻⁹ m. The [tests](../../functions/tests/soft-recovery.test.ts) also verify the translation derivative by central differences, 1 µm caps, full immersion in a half-space, rigid angular velocity, axis locks and dominance.
 
+#### Local pressure on a closed soft pair
+
+Use a separate pressure constraint on each occupied part of the contact. This lets a corner release while an adjacent region is still compressed.
+
+```ts
+const result = stepSoftBodies(world, [a, b], 1 / 120, {
+  iterations: 1,
+  surfaceContacts: {
+    recovery: {
+      pairResponse: 'rapier-normal',
+      overlapMultiVolume: true,
+      overlapSplit: 3,
+    },
+  },
+});
+const rows = result.recovery!.overlaps.map((pair) => pair.pressureCells ?? 1);
+```
+
+Both Rapier pair responses support this option. The default keeps one pressure row. The grid uses the whole patch normal to form one tangent axis in 2D or an orthonormal pair in 3D. Each tangent axis has `overlapSplit` bins, from 1 through 65535, default 3. Store only occupied bins. Constrain cells with participating vertices from both shells, assigning isolated samples to the closest such cell by grid distance. If fewer than two cells qualify, use one constraint for the entire patch. Each local row uses its own pressure direction and velocity limit. Multiple rows can act on a single particle through a bound skin. The limit applies to each row separately.
+
+One report per pair preserves the original intersection area or volume. It sums the signed impulses for each supporting node, including pinned nodes. The target speed is the largest local bias speed. The balanced response and rigid supports use their original single pressure row.
+
+The [pressure grid tests](../../functions/tests/soft-pressure-grid.test.ts) measure [1,008 first steps](../../functions/tests/fixtures/rapier-pressure-grid.csv) from Rapier JS 0.21.0. Both steppers match all 216 planar controls and 774 of 792 spatial controls within 0.000002 m/s per component. The 18 remaining differences occur on the pinned, laterally displaced 3D cases and stay below 0.0000061 m/s. This covers one through five bins and the unsplit control. Large grids, repeated contact and folded surfaces need separate measurements.
+
 #### Patch reaction on a rigid support
 
 Use `surfaceContacts.recovery.rigidResponse` to select `'rapier-normal'` or `'rapier-gradient'` independently from `pairResponse`. The default is `'balanced'`. The two patch modes use signed distances to a ball, a half-space, a convex polytope, a capsule, a cylinder or a cone. The patch applies the opposing resultant **and** the moment of the particle impulses about the rigid center of mass. The `rigidOverlaps` report covers that correction alone. Add the impulses in `surfaceContacts` when measuring the total reaction.

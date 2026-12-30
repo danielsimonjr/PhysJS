@@ -31,6 +31,10 @@ import { nearest } from './soft-skin-query';
 
 /** Controls for overlap correction and self contact during recovery. */
 export interface SoftRecoveryOptions {
+  /** Split the pressure on a closed soft pair into local constraints. */
+  readonly overlapMultiVolume?: boolean;
+  /** Number of bins along each tangent axis. Default 3. */
+  readonly overlapSplit?: number;
   /** Closed soft pairs only. Rapier modes distribute a clipped patch to its
    * vertices and can impart a net impulse. Default balanced. */
   readonly pairResponse?: 'balanced' | 'rapier-normal' | 'rapier-gradient';
@@ -62,6 +66,8 @@ function recoveryOptions(value?: boolean | SoftRecoveryOptions) {
     'correction',
     'selfStandDown',
     'rigid',
+    'overlapMultiVolume',
+    'overlapSplit',
     'pairResponse',
     'rigidResponse',
     'maxPatchSpeed',
@@ -69,6 +75,11 @@ function recoveryOptions(value?: boolean | SoftRecoveryOptions) {
     'overlapConstraintPace',
   ]);
   const { pace = 0.5, correction = 0.2, selfStandDown = true, rigid = true } = options;
+  const { overlapMultiVolume = false, overlapSplit = 3 } = options;
+  if (typeof overlapMultiVolume !== 'boolean')
+    throw new TypeError('expected boolean overlapMultiVolume');
+  if (!Number.isSafeInteger(overlapSplit) || overlapSplit < 1 || overlapSplit > 65535)
+    throw new RangeError('overlapSplit must be an integer from 1 to 65535');
   const { patchConstraints = 'stand-down', overlapConstraintPace = 1 } = options;
   if (
     patchConstraints !== 'keep' &&
@@ -106,6 +117,8 @@ function recoveryOptions(value?: boolean | SoftRecoveryOptions) {
     selfStandDown,
     rigid,
     pairResponse,
+    overlapMultiVolume,
+    overlapSplit,
     rigidResponse,
     maxPatchSpeed,
     patchConstraints,

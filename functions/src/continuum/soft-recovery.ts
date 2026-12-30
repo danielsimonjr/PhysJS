@@ -45,6 +45,8 @@ export interface SoftOverlapContact {
   readonly targetSpeed: number;
   /** In a Rapier patch mode, the speed is the peak bias correction
    * at a mobile particle. The sides need not receive opposite reactions. */
+  /** Number of independent pressure constraints when this patch was split. */
+  readonly pressureCells?: number;
   readonly pairResponse?: 'rapier-normal' | 'rapier-gradient';
   /** Net impulse on B in N s. The default balanced law gives A its opposite. */
   readonly impulse: readonly number[];
@@ -154,7 +156,8 @@ export function recoveryHits(
               b,
               options.pairResponse === 'rapier-normal',
               dt,
-              options.maxPatchSpeed
+              options.maxPatchSpeed,
+              options.overlapMultiVolume ? options.overlapSplit : 1
             ),
             mode: options.pairResponse,
           },
@@ -302,8 +305,64 @@ function patchRows(side: Side, gradients: number[][], bodyOf: BodyOf) {
   }));
 }
 
-/** Build a separation constraint for two overlapping soft components. */
 export function recoveryConstraint(hit: RecoveryHit, bodyOf: BodyOf) {
+  const patch = hit.patch;
+  if (!patch?.cells.length) return singleConstraint(hit, bodyOf);
+  const subset = (s: Side, support: readonly number[]) => ({
+    ...s,
+    source: { ...s.source, support },
+  });
+  const rows = patch.cells.map((cell) =>
+    singleConstraint(
+      {
+        ...hit,
+        a: subset(hit.a, cell.nodesA),
+        b: subset(hit.b, cell.nodesB),
+        patch: { ...cell, cells: [], mode: patch.mode },
+      },
+      bodyOf
+    )
+  );
+  const sweep = () => {
+    for (const row of rows) row.sweep();
+  };
+  // The intersection area or volume belongs to the pair, even when several
+  // constraints act on its vertices. Report it once with summed impulses.
+  function report(): SoftOverlapContact {
+    const parts = rows.map((r) => r.report());
+    const first = parts[0]!;
+    function combine(side: 'a' | 'b'): SoftOverlapSide {
+      const dims = hit[side].source.s.world.dims;
+      const nodes = hit[side].source.support;
+      const totals = new Map<number, number[]>();
+      for (const part of parts) {
+        const contribution = part[side];
+        for (const [j, id] of contribution.nodes.entries()) {
+          const sum = totals.get(id) ?? Array<number>(dims).fill(0);
+          for (let i = 0; i < dims; i++) sum[i]! += contribution.impulses[j]![i]!;
+          totals.set(id, sum);
+        }
+      }
+      return {
+        ...first[side],
+        nodes,
+        impulses: nodes.map((i) => totals.get(i) ?? Array<number>(dims).fill(0)),
+      };
+    }
+    return {
+      ...first,
+      a: combine('a'),
+      b: combine('b'),
+      pressureCells: rows.length,
+      targetSpeed: parts.reduce((m, p) => Math.max(m, p.targetSpeed), 0),
+      impulse: first.impulse.map((_, i) => parts.reduce((sum, p) => sum + p.impulse[i]!, 0)),
+      normalImpulse: parts.reduce((sum, p) => sum + p.normalImpulse, 0),
+    };
+  }
+  return { sweep, report };
+}
+
+function singleConstraint(hit: RecoveryHit, bodyOf: BodyOf) {
   const { a, b, point, normal } = hit;
   const ga = hit.patch
     ? patchRows(a, hit.patch.ga, bodyOf)

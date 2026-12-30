@@ -20,7 +20,7 @@
   ],
   "scripts": {
     "build": "tsdown",
-    "test": "bun test --parallel=2 --no-isolate --timeout=30000 --dots",
+    "test": "bun test --parallel=4 --no-isolate --timeout=30000 --dots",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.test.json",
     "lint": "oxlint src",

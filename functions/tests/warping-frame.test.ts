@@ -328,7 +328,7 @@ it('assembles only sparse global matrices and solves hundreds of repeated clampe
   expect(s.displacement[7 * 319 + 3]).toBeCloseTo(s.displacement[10]!, 13);
 }, 30000);
 
-it('round trips scenarios and rejects invalid restraints, eccentricity and warping parameters', () => {
+it('round trips scenarios and rejects invalid restraints, center data and warping parameters', () => {
   const o = bar(1);
   const e = {
     ...o.elements[0]!,
@@ -353,8 +353,8 @@ it('round trips scenarios and rejects invalid restraints, eccentricity and warpi
     { torqueDensity: [1] },
     { bimomentDensity: [NaN, 0] },
     { endSection: {} },
-    { massCenter: [0.1, 0.2] },
-    { shearCenter: [0, 0.05] },
+    { massCenter: [0.1] },
+    { shearCenter: [0, NaN] },
   ]) {
     const bad: WarpingFrameOptions = { ...o, elements: [{ ...e, ...props } as WarpingBeamElement] };
     expect(() => createWarpingFrame(bad)).toThrow();

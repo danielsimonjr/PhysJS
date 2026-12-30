@@ -36,9 +36,9 @@ The first six entries of each node's `displacement` are translations and small r
 - **Free warping** uses `false` for the seventh flag. If the first six flags are true, the support clamps all rigid motion while allowing opposite axial movement of the flanges.
 - **Finite restraint** uses a free seventh coordinate and a positive nodal `warpingSpring` in N m³. The support applies −k θ′. A bimoment applied at a free coordinate also enters that equation. Check the spring action from the solved slope, since the reaction buffer reports constrained coordinates only.
 
-Use the usual frame section properties and `up` vector. The projection of `up` onto the plane perpendicular to the member defines Y. Local X runs from A to B. The right-handed basis has Z = X × Y. Specify a positive Saint-Venant torsion constant `torsion` in m⁴ and a separate positive sectorial second moment `warpingConstant` = Cw in m⁶. For the normalized sectorial coordinate ω, Cw = ∫ ω² dA. Use the same sectorial function and sign convention throughout a connected line. `warpingMass` overrides the sectorial mass moment per length in kg m³. The default is ρ Cw. Set it to zero to omit inertia from axial warping velocities.
+Use the usual frame section properties and `up` vector. See [Eccentric loading of open sections](WARPING_OFFSETS.md) for distinct elastic, shear and mass centers, local force densities and the channel example. The projection of `up` onto the plane perpendicular to the member defines Y. Local X runs from A to B. The right-handed basis has Z = X × Y. Specify a positive Saint-Venant torsion constant `torsion` in m⁴ and a separate positive sectorial second moment `warpingConstant` = Cw in m⁶. For the normalized sectorial coordinate ω, Cw = ∫ ω² dA. Use the same sectorial function and sign convention throughout a connected line. `warpingMass` overrides the sectorial mass moment per length in kg m³. The default is ρ Cw. Set it to zero to omit inertia from axial warping velocities.
 
-To include distributed loads, set `torqueDensity: [qA, qB]` in N m/m and `bimomentDensity: [pA, pB]` in N m²/m on a member. Both vary linearly in local X. Their virtual work is ∫(q δθ + p δθ′) dx. For example, a constant p gives equal and opposite equivalent end **torques**, since the integral is p times the difference of end twists. Initial `load` includes these equivalent forces and gravity. Clearing the buffer removes all of them. Section equilibrium recovery and `warpingFrameForces` refer to the original distributed data, so reconstruct the model for a different line-load distribution.
+To include distributed loads, set `torqueDensity: [qA, qB]` in N m/m and `bimomentDensity: [pA, pB]` in N m²/m on a member. Both vary linearly in local X. Their virtual work is ∫(q δθ + p δθ′) dx. For example, a constant p gives equal and opposite equivalent end **torques**, since the integral is p times the difference of end twists. Initial `load` includes these equivalent forces and gravity. Use `setWarpingFrameLoads(frame, memberIndex, loads)` to replace a member’s applied load distribution. Pass `{}` to remove it while retaining gravity, nodal loads and motion. Direct edits to the assembled buffer behave like nodal changes and leave the distribution used in section equilibrium recovery unchanged.
 
 ## Solving and reading results
 
@@ -61,15 +61,17 @@ Both solvers support `'implicit-midpoint'` by default and `'backward-euler'` for
 | `saintVenantTorque` | S θ′ with S = GJ |
 | `bimoment` | B = H θ″ with H = E Cw |
 | `warpingTorque` | −H θ‴ |
-| `moment[0]` | Total torque T = S θ′ − B′ |
+| `shearCenterTorque` | Total torque T = S θ′ − B′ about the shear center |
+| `moment[0]` | Torque about the node line, T + shear force lever arm |
 | `warpingDisplacement`, `warpingStress` | Axial −ω θ′ and −E ω θ″ from warping alone |
-| `equilibratedTorque`, `equilibratedBimoment` | Static resultants reconstructed from local end actions and span loads |
+| `equilibratedTorque`, `equilibratedBimoment` | Static shear-center torque and bimoment reconstructed from local end actions and span loads |
+| `equilibratedForce`, `equilibratedMoment` | Static resultants about the node line including eccentric forces and self-weight |
 
-The sign of B is that of work on **positive-end** δθ′. With this convention ∫ ω σ dA = −B. Direct torque and bimoment use derivatives of the approximate twist. In static equilibrium the recovered fields instead follow (T − p)′ = −q and B′ = S θ′ − T. At B, the end actions on δθ and δθ′ are T − p and B. At A they have the opposite signs. These relations account for the consistent span loads at each boundary. The recovered fields omit distributed inertia and damping in dynamics.
+The sign of B is that of work on **positive-end** δθ′. With this convention ∫ ω σ dA = −B. Direct torque and bimoment use derivatives of the approximate twist. In static equilibrium the recovered fields instead follow (T − p)′ = −q and B′ = S θ′ − T. When expressed at the shear center, the end actions at B on δθ and δθ′ are T − p and B. At A they have the opposite signs. These relations account for the consistent span loads at each boundary. The recovered fields omit distributed inertia and damping in dynamics.
 
 ## Interpolation and checks
 
-The formulation uses the ordinary frame interpolation for the axial and transverse fields. The twist field is a cubic Hermite polynomial interpolating θ and θ′ at both ends. Four Gauss points exactly integrate the following uniform-section torsional energies and the specified line loads.
+The formulation uses the ordinary frame interpolation for the axial and transverse fields. The twist field is a cubic Hermite polynomial interpolating θ and θ′ at both ends. For coincident mass and shear centers, four Gauss points exactly integrate the following uniform-section torsional energies and the specified line loads. [Offset centers](WARPING_OFFSETS.md) also couple transverse motion and twist.
 
 ```text
 elastic = ½ ∫ [S (θ′)² + H (θ″)²] dx
@@ -130,4 +132,4 @@ The comparison used the PhysJS velocity formulation with dense Cholesky and spar
 
 Use straight prismatic members and small displacements, rotations and strains. The normalized sectorial function must have zero area mean and zero first moments so that warping is independent of extension and bending. Its geometry and Cw are supplied by the user. Every connected member shares the node's seventh coordinate. Use a common compatible section and normalization along a member chain, or restrain warping at a rigid diaphragm. This scalar continuity law does not model transfer through arbitrary joints between dissimilar sections.
 
-The reference line must contain both shear and mass centers. Taper and shifted shear or mass centers are unsupported. [Rotated section axes and signed products](BEAM_AXES.md), elastic-center offsets with shear flexibility and nodal mass or inertia are supported. There is no cross-section distortion, local plate buckling, plasticity or large-rotation warping. For large rotations without warping use [spatial beams](SPATIAL_BEAMS.md).
+Section data are constant within a member. Omit `endSection`. [Rotated section axes and signed products](BEAM_AXES.md), [offset centers and loads](WARPING_OFFSETS.md), elastic-center offsets with shear flexibility and nodal mass or inertia are supported. There is no cross-section distortion, local plate buckling, plasticity or large-rotation warping. For large rotations without warping use [spatial beams](SPATIAL_BEAMS.md).

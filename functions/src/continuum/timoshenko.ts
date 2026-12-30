@@ -42,6 +42,25 @@ function shapes(t: number, L: number, sign: number, lambda: number) {
   };
 }
 
+/** Prismatic reference-line interpolation for consistent line loads. */
+export function linearBeamShapes(t: number, L: number, shear?: BeamShear) {
+  const N = Array.from({ length: 6 }, () => Array<number>(12).fill(0));
+  for (const j of [0, 3]) {
+    N[j]![j] = 1 - t;
+    N[j]![j + 6] = t;
+  }
+  for (const [k, sign] of [1, -1].entries()) {
+    const y = 1 + k,
+      z = 5 - k;
+    const { w, theta } = shapes(t, L, sign, shear?.bendingFraction[k] ?? 1);
+    for (const [j, i] of [y, z, y + 6, z + 6].entries()) {
+      N[y]![i] = w[j]!;
+      N[z]![i] = theta[j]!;
+    }
+  }
+  return N;
+}
+
 // Four-point Gauss on the unit interval, exact for the degree-six
 // translational and degree-four rotational kinetic energy densities.
 const points = [

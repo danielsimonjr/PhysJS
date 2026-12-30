@@ -77,6 +77,17 @@ const combine = (points: readonly Vec[], weights: readonly number[]): number[] =
 function affineWeights(points: readonly Vec[]): number[] | undefined {
   if (points.length === 1) return [1];
   const p0 = points[0]!;
+  if (points.length === 2) {
+    // The one-entry Gram matrix is the squared edge length. Its
+    // determinant is that entry, and its LU solve is one division
+    // even when the matrix is first scaled to a unit pivot.
+    const edge = sub(points[1]!, p0);
+    const squared = dot(edge, edge);
+    if (!(squared > 1e-12 * squared)) return undefined;
+    const t = -dot(edge, p0) / squared;
+    if (Number.isFinite(t)) return [1 - t, t];
+    // Keep MathTS validation for overflow or non-finite input.
+  }
   const edges = points.slice(1).map((p) => sub(p, p0));
   const gram = edges.map((e) => edges.map((f) => dot(e, f)));
   const scaleOf = Math.max(...gram.map((row, i) => row[i]!));

@@ -714,6 +714,12 @@ Both steppers matched all 160 decisions and all 133 callback entries, including 
 
 A separate [clearance sweep](../../functions/tests/fixtures/edge-tangent.csv) moves boxes horizontally past the upper edge of each surface. The nominal vertical gap grows from 5.05 mm to 6.41 mm in steps of 0.08 mm. The planar search includes the extra 1.25 mm band. Box2D and the optional replay both stop 16 of 18 shots. The last stop has a vertical normal and zero closing speed within roundoff. Its X coordinate differs by 8 µm between the two implementations. Box3D mesh sweeps retain tighter candidate bounds and both implementations let all 18 shots pass. The default replay lets all 36 shots pass.
 
+#### Cost of spatial edge projections
+
+When the spatial GJK search tests a two-point simplex, the Gram matrix has one entry, the squared edge length. The projection divides the negative dot product of the edge and its first point by that length squared. This preserves the determinant cutoff and the result of the one-entry MathTS solve. Higher-dimensional simplices still use the matrix solver. The [projection tests](../../functions/tests/gjk-edge.test.ts) compare both witnesses and the distance exactly, in both operand orders and across the unit pivot where MathTS changes its scaling.
+
+In a paired Bun 1.4.2 run of default replay, the [empty](../../functions/tests/fixtures/edge-impact-0.b3rec) and [populated](../../functions/tests/fixtures/edge-impact-1.b3rec) Box3D scenes produced identical bytes across all five frames on TypeScript and WASM. The final checksums were `5d63aaf4` and `8ee5b43b`. Total process CPU time across the four replays fell from 39.08 to 28.78 seconds. Elapsed time fell from 92.94 to 47.11 seconds on a shared host. These figures describe this pair of recordings under variable load. The solver settings, sweep tolerances and history sampling stayed the same.
+
 #### Choosing a Box3D child or triangle
 
 When several children of one solid are within the tolerance band, visiting a different child first can reverse a component of the contact normal. With `toiRefinement: 'box'`, the decoder follows the compound's stored binary tree and retains each child's visit rank in `BoxShapeFilter.childOrder`. Every triangle in one mesh instance shares that rank. Face indices follow depth-first traversal inside each mesh. Two instances of a shared mesh can therefore select the same face number on different children.

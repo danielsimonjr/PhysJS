@@ -450,9 +450,22 @@ export const deferRollingResistance = Symbol('defer rolling resistance');
  * already represented by the owner of that footprint. */
 export const retainedContactPatch = Symbol('retained contact patch');
 
+/** A single round contact retained from an ordered Box recording.
+ * Keep both original moment arms even if their endpoints have separated. */
+export const retainedContactAnchor = Symbol('retained contact anchor');
+
+/** The one Box2D circle feature survives a fresh clip on the same pair. */
+export const sameCircleFeature = Symbol('same circle feature');
+
 /** The material value of a contact, combined from its colliders by the field's rule. */
 export type ContactMaterial = Partial<Record<MaterialFieldName, number>> & {
   [deferRollingResistance]?: true;
+  [sameCircleFeature]?: true;
+  [retainedContactAnchor]?: Arms & {
+    readonly localA: Vec;
+    readonly localB: Vec;
+    readonly meshAnchor: NonNullable<CachedImpulse['meshAnchor']>;
+  };
   [retainedContactPatch]?:
     | false
     | {
@@ -711,6 +724,7 @@ export function prepareConstraints(
     const patch = retain ? mix?.[retainedContactPatch] : undefined;
     if (patch === false) continue;
     const m = patch?.contact ?? manifold;
+    const held = mix?.[retainedContactAnchor];
     let a = bodyOf(m.bodyA);
     let b = bodyOf(m.bodyB);
     if (takesImpulse(a) && takesImpulse(b) && world.solver.bodyOptions?.size) {
@@ -810,7 +824,7 @@ export function prepareConstraints(
         normal,
         point.position,
         normalTarget,
-        sample?.arms ?? arms?.[index]
+        sample?.arms ?? held ?? arms?.[index]
       );
       if (sample) approachSpeed = sample.approachSpeed;
       const compliant = relaxation
@@ -831,11 +845,12 @@ export function prepareConstraints(
         const recycled = patch?.recycled?.[index];
         const current: CachedImpulse = {
           position: point.position,
-          localA: recycled?.localA ?? sample?.localA ?? anchor(a, point.position),
-          localB: recycled?.localB ?? sample?.localB ?? anchor(b, point.position),
+          localA: held?.localA ?? recycled?.localA ?? sample?.localA ?? anchor(a, point.position),
+          localB: held?.localB ?? recycled?.localB ?? sample?.localB ?? anchor(b, point.position),
           ...(patch &&
             (patch.restOffset !== 0 || patch.moving) && {
-              meshAnchor: sample?.previous?.meshAnchor ??
+              meshAnchor: held?.meshAnchor ??
+                sample?.previous?.meshAnchor ??
                 recycled?.meshAnchor ?? {
                   index,
                   count: m.points.length,
@@ -855,7 +870,7 @@ export function prepareConstraints(
           cachedFor(
             priorByFace?.get(source) ?? prior,
             current,
-            warmStartRadius,
+            mix?.[sameCircleFeature] ? Number.MAX_VALUE : warmStartRadius,
             patch?.vertexFrames[index]
           );
         entries.push(current);
@@ -880,8 +895,8 @@ export function prepareConstraints(
       const p: PointRows = {
         approachSpeed,
         persisted,
-        ...(patch?.recycled && { recycled: true as const }),
-        ...(arms && { arms: arms[index]! }),
+        ...((held || patch?.recycled) && { recycled: true as const }),
+        ...(held ? { arms: held } : arms && { arms: arms[index]! }),
         contact: source,
         resistance,
         position: point.position,
@@ -893,7 +908,7 @@ export function prepareConstraints(
             t1,
             center ?? point.position,
             () => (belt ? dot(belt, t1) : 0),
-            centralArms ?? sample?.arms
+            held ?? centralArms ?? sample?.arms
           ),
           patchRow(
             a,
@@ -901,7 +916,7 @@ export function prepareConstraints(
             t2,
             center ?? point.position,
             () => (belt ? dot(belt, t2) : 0),
-            centralArms ?? sample?.arms
+            held ?? centralArms ?? sample?.arms
           ),
         ],
         friction,

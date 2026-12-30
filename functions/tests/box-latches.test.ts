@@ -77,9 +77,8 @@ for (const d of [2, 3]) {
               v = getLinearVelocity(run.world, body);
             expect(Math.abs(p[0]! - Number(x))).toBeLessThan(5e-7);
             expect(Math.abs(p[1]! - Number(y))).toBeLessThan(5e-7);
-            const gap = d === 2 && mode !== 2 && lane === 3 && Number(t) === 12;
-            expect(Math.abs(v[0]! - Number(vx))).toBeLessThan(gap ? 2e-4 : 2e-6);
-            expect(Math.abs(v[1]! - Number(vy))).toBeLessThan(gap ? 0.0042 : 2e-6);
+            expect(Math.abs(v[0]! - Number(vx))).toBeLessThan(2e-6);
+            expect(Math.abs(v[1]! - Number(vy))).toBeLessThan(2e-6);
           }
           const cut = mode === 1 ? 6 : mode === 3 ? 1 : mode === 2 ? 10 : 2;
           seekFrame(run.world, run.history, cut);

@@ -16,6 +16,7 @@ import { updateSleep } from '../dynamics/sleep';
 import {
   normalizedRotation,
   cachedConstraintInertia,
+  retainedContactAnchor,
   retainedContactPatch,
   type ContactMaterial,
   type SolverBatch,
@@ -107,7 +108,9 @@ export class BoxFrame {
     const velocities = this.initial ?? world;
     if (world.solver.options?.warmStart === false) world.solver.cache.clear();
     for (const original of contacts) {
-      const patch = overrides.get(original)?.[retainedContactPatch];
+      const material = overrides.get(original);
+      const retained = material?.[retainedContactAnchor];
+      const patch = material?.[retainedContactPatch];
       if (patch === false) continue;
       const m = patch?.contact ?? original;
       const { bodyA, bodyB, normal } = m;
@@ -127,17 +130,18 @@ export class BoxFrame {
       for (const [index, { position }] of m.points.entries()) {
         const contact = patch?.sources[index] ?? m;
         const old = patch?.moving ? patch.recycled?.[index] : undefined;
-        const arms = old
-          ? {
-              a: quaternionRotate([...old.meshAnchor!.rotationA], [...old.localA!]),
-              b: quaternionRotate([...old.meshAnchor!.rotationB], [...old.localB!]),
-            }
-          : { a: sub(position, a.position), b: sub(position, b.position) };
+        const arms =
+          retained ??
+          (old
+            ? {
+                a: quaternionRotate([...old.meshAnchor!.rotationA], [...old.localA!]),
+                b: quaternionRotate([...old.meshAnchor!.rotationB], [...old.localB!]),
+              }
+            : { a: sub(position, a.position), b: sub(position, b.position) });
         // Recycled arms need not coincide at the new frame boundary.
         // The incoming depth already includes that previous travel.
-        const initialGap = old
-          ? dot(sub(add(b.position, arms.b), add(a.position, arms.a)), normal)
-          : 0;
+        const initialGap =
+          retained || old ? dot(sub(add(b.position, arms.b), add(a.position, arms.a)), normal) : 0;
         held.set(position, {
           travel: 0,
           initialGap,

@@ -331,6 +331,7 @@
               "ContactEventThresholds",
               "ColliderHandle",
               "ColliderRecord",
+              "ChainCornerPolicy",
               "ChainHandle",
               "ChainRecord",
               "VoxelBlock",
@@ -374,6 +375,8 @@
               "BodySolverOptions",
               "CachedImpulse",
               "CachedManifold",
+              "ContactSimplex",
+              "ContactSimplexState",
               "SolverState",
               "TouchingPair"
             ],
@@ -508,6 +511,7 @@
           "ContactEventThresholds",
           "ColliderHandle",
           "ColliderRecord",
+          "ChainCornerPolicy",
           "ChainHandle",
           "ChainRecord",
           "VoxelBlock",
@@ -530,6 +534,8 @@
           "BodySolverOptions",
           "CachedImpulse",
           "CachedManifold",
+          "ContactSimplex",
+          "ContactSimplexState",
           "SolverState",
           "TouchingPair",
           "JointAxisControl",
@@ -629,6 +635,7 @@
           "ContactEventThresholds",
           "ColliderHandle",
           "ColliderRecord",
+          "ChainCornerPolicy",
           "ChainHandle",
           "ChainRecord",
           "VoxelBlock",
@@ -651,6 +658,8 @@
           "BodySolverOptions",
           "CachedImpulse",
           "CachedManifold",
+          "ContactSimplex",
+          "ContactSimplexState",
           "SolverState",
           "TouchingPair",
           "JointAxisControl",
@@ -1012,7 +1021,7 @@
         ]
       },
       "core/src/types/collider.ts": {
-        "description": "Type definitions (9 interfaces, 5 type aliases)",
+        "description": "Type definitions (9 interfaces, 6 type aliases)",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
@@ -1218,7 +1227,7 @@
         ]
       },
       "core/src/types/solver.ts": {
-        "description": "Type definitions (5 interfaces, 0 type aliases)",
+        "description": "Type definitions (6 interfaces, 1 type aliases)",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
@@ -1258,6 +1267,7 @@
           "TouchingPair",
           "CachedManifold",
           "BodySolverOptions",
+          "ContactSimplexState",
           "SolverState"
         ]
       },
@@ -2395,7 +2405,8 @@
           {
             "file": "./world/colliders",
             "imports": [
-              "readMaterial"
+              "readMaterial",
+              "setColliderMaterial"
             ]
           },
           {
@@ -2436,18 +2447,21 @@
           "boxSurface",
           "withUnusedSlotZero",
           "bindSurfaces",
-          "boxMixer"
+          "boxMixer",
+          "boxMaterialEdits"
         ],
         "interfaces": [
           "BoxSurface",
-          "NativeMaterial"
+          "NativeMaterial",
+          "BoxMaterialEdit"
         ],
         "functions": [
           "coefficients",
           "boxSurface",
           "withUnusedSlotZero",
           "bindSurfaces",
-          "boxMixer"
+          "boxMixer",
+          "boxMaterialEdits"
         ]
       },
       "functions/src/box-patch.ts": {
@@ -2513,6 +2527,61 @@
         ],
         "functions": [
           "boxPatchMixer"
+        ]
+      },
+      "functions/src/box-proxies.ts": {
+        "description": "box-proxies module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./collision/broadphase",
+            "imports": [
+              "colliderAabb"
+            ]
+          },
+          {
+            "file": "./collision/dynamic-tree",
+            "imports": [
+              "aabbOverlap"
+            ]
+          },
+          {
+            "file": "./world/bodies",
+            "imports": [
+              "getBodyType",
+              "isBodyEnabled"
+            ]
+          },
+          {
+            "file": "./box-filters",
+            "imports": [
+              "BoxShapeFilter"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "Aabb",
+              "ColliderHandle",
+              "ColliderRecord",
+              "World"
+            ]
+          }
+        ],
+        "exports": [
+          "proxyDiscovery"
+        ],
+        "interfaces": [
+          "BoxProxy",
+          "BoxProxyState"
+        ],
+        "functions": [
+          "proxyDiscovery"
         ]
       },
       "functions/src/box-queries.ts": {
@@ -2642,6 +2711,22 @@
         ],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "./box-proxies",
+            "imports": [
+              "proxyDiscovery",
+              "BoxProxyState"
+            ]
+          },
+          {
+            "file": "./box-proxies",
+            "imports": [
+              "BoxProxy",
+              "BoxProxyState"
+            ],
+            "reExport": true,
+            "typeOnly": true
+          },
           {
             "file": "./box-patch",
             "imports": [
@@ -2821,6 +2906,8 @@
               "withUnusedSlotZero",
               "boxSurface",
               "boxMixer",
+              "boxMaterialEdits",
+              "BoxMaterialEdit",
               "coefficients",
               "BoxSurface",
               "BoxMixCallback"
@@ -2879,6 +2966,7 @@
             "imports": [
               "BodyHandle",
               "ChainHandle",
+              "ChainCornerPolicy",
               "ColliderHandle",
               "ContactManifold",
               "World"
@@ -2886,11 +2974,18 @@
           }
         ],
         "exports": [
+          "BoxProxy",
+          "BoxProxyState",
           "inspectBoxRecording",
           "openBoxFile",
           "Payload",
           "boxMaterial",
+          "checkBoxCorners",
           "replayBoxCommands"
+        ],
+        "reExported": [
+          "BoxProxy",
+          "BoxProxyState"
         ],
         "interfaces": [
           "BoxContinuousImpact",
@@ -2898,6 +2993,7 @@
         ],
         "functions": [
           "inspectBoxRecording",
+          "checkBoxCorners",
           "replayBoxCommands"
         ]
       },
@@ -3005,6 +3101,14 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "./box-proxies",
+            "imports": [
+              "BoxProxy",
+              "BoxProxyState"
+            ],
+            "typeOnly": true
+          },
+          {
             "file": "./box-material",
             "imports": [
               "coefficients",
@@ -3081,6 +3185,7 @@
             "imports": [
               "boxMaterial",
               "openBoxFile",
+              "checkBoxCorners",
               "Payload",
               "replayBoxCommands",
               "BoxReplayOptions"
@@ -3796,6 +3901,18 @@
             "typeOnly": true
           },
           {
+            "file": "./collision/contact-simplex",
+            "imports": [
+              "createContactSimplexCache",
+              "getContactSimplexStats",
+              "setContactSimplexCaching",
+              "isContactSimplexCachingEnabled",
+              "ContactSimplexStats",
+              "ContactSimplexCache"
+            ],
+            "reExport": true
+          },
+          {
             "file": "./collision/queries",
             "imports": [
               "*"
@@ -3938,6 +4055,8 @@
               "removePlanetary",
               "getPlanetaryState",
               "PlanetaryDescriptor",
+              "PlanetaryMesh",
+              "PlanetaryMeshState",
               "PlanetaryState"
             ],
             "reExport": true
@@ -3954,6 +4073,15 @@
               "ClutchState"
             ],
             "reExport": true
+          },
+          {
+            "file": "./joints/clutch-thermal",
+            "imports": [
+              "ClutchThermalOptions",
+              "ClutchThermalState"
+            ],
+            "reExport": true,
+            "typeOnly": true
           },
           {
             "file": "./joints/torque-converter",
@@ -4384,7 +4512,8 @@
             "file": "./box-material",
             "imports": [
               "BoxSurface",
-              "BoxMixCallback"
+              "BoxMixCallback",
+              "BoxMaterialEdit"
             ],
             "reExport": true,
             "typeOnly": true
@@ -4395,7 +4524,9 @@
               "inspectBoxRecording",
               "replayBoxCommands",
               "BoxContinuousImpact",
-              "BoxReplayOptions"
+              "BoxReplayOptions",
+              "BoxProxy",
+              "BoxProxyState"
             ],
             "reExport": true
           },
@@ -4585,6 +4716,7 @@
               "ContactEventThresholds",
               "ColliderHandle",
               "ColliderRecord",
+              "ChainCornerPolicy",
               "ChainHandle",
               "ChainRecord",
               "VoxelBlock",
@@ -4676,6 +4808,7 @@
           "ContactEventThresholds",
           "ColliderHandle",
           "ColliderRecord",
+          "ChainCornerPolicy",
           "ChainHandle",
           "ChainRecord",
           "VoxelBlock",
@@ -4713,6 +4846,12 @@
           "colliderAabb",
           "findContacts",
           "ContactOptions",
+          "createContactSimplexCache",
+          "getContactSimplexStats",
+          "setContactSimplexCaching",
+          "isContactSimplexCachingEnabled",
+          "ContactSimplexStats",
+          "ContactSimplexCache",
           "solvePlanes",
           "clipVector",
           "CollisionPlane",
@@ -4783,6 +4922,8 @@
           "removePlanetary",
           "getPlanetaryState",
           "PlanetaryDescriptor",
+          "PlanetaryMesh",
+          "PlanetaryMeshState",
           "PlanetaryState",
           "addClutch",
           "removeClutch",
@@ -4791,6 +4932,8 @@
           "ClutchDescriptor",
           "ClutchSettings",
           "ClutchState",
+          "ClutchThermalOptions",
+          "ClutchThermalState",
           "addTorqueConverter",
           "removeTorqueConverter",
           "getTorqueConverterState",
@@ -4883,10 +5026,13 @@
           "isBodyContactRecyclingEnabled",
           "BoxSurface",
           "BoxMixCallback",
+          "BoxMaterialEdit",
           "inspectBoxRecording",
           "replayBoxCommands",
           "BoxContinuousImpact",
           "BoxReplayOptions",
+          "BoxProxy",
+          "BoxProxyState",
           "boxContactFilter",
           "boxQueryFilter",
           "BoxShapeFilter",
@@ -4961,6 +5107,7 @@
           "ContactEventThresholds",
           "ColliderHandle",
           "ColliderRecord",
+          "ChainCornerPolicy",
           "ChainHandle",
           "ChainRecord",
           "VoxelBlock",
@@ -4997,6 +5144,12 @@
           "colliderAabb",
           "findContacts",
           "ContactOptions",
+          "createContactSimplexCache",
+          "getContactSimplexStats",
+          "setContactSimplexCaching",
+          "isContactSimplexCachingEnabled",
+          "ContactSimplexStats",
+          "ContactSimplexCache",
           "* from ./collision/queries",
           "* from ./collision/shape-pair",
           "solvePlanes",
@@ -5069,6 +5222,8 @@
           "removePlanetary",
           "getPlanetaryState",
           "PlanetaryDescriptor",
+          "PlanetaryMesh",
+          "PlanetaryMeshState",
           "PlanetaryState",
           "addClutch",
           "removeClutch",
@@ -5077,6 +5232,8 @@
           "ClutchDescriptor",
           "ClutchSettings",
           "ClutchState",
+          "ClutchThermalOptions",
+          "ClutchThermalState",
           "addTorqueConverter",
           "removeTorqueConverter",
           "getTorqueConverterState",
@@ -5196,10 +5353,13 @@
           "isBodyContactRecyclingEnabled",
           "BoxSurface",
           "BoxMixCallback",
+          "BoxMaterialEdit",
           "inspectBoxRecording",
           "replayBoxCommands",
           "BoxContinuousImpact",
           "BoxReplayOptions",
+          "BoxProxy",
+          "BoxProxyState",
           "boxContactFilter",
           "boxQueryFilter",
           "BoxShapeFilter",
@@ -7867,6 +8027,57 @@
           "treePairs"
         ]
       },
+      "functions/src/collision/chain-patch.ts": {
+        "description": "chain-patch module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./narrowphase",
+            "imports": [
+              "Proximity"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./proxy",
+            "imports": [
+              "Proxy"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./vector",
+            "imports": [
+              "add",
+              "dot",
+              "length",
+              "neg",
+              "scale",
+              "sub",
+              "unit",
+              "Vec"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "COLLISION_DEFAULTS",
+              "ColliderRecord",
+              "ContactPoint"
+            ]
+          }
+        ],
+        "exports": [
+          "chainPatch"
+        ],
+        "functions": [
+          "chainPatch"
+        ]
+      },
       "functions/src/collision/chain.ts": {
         "description": "A right-facing convex corner has a fan of possible outward normals. Split",
         "externalDependencies": [],
@@ -7917,11 +8128,13 @@
           }
         ],
         "exports": [
+          "checkCornerPolicy",
           "chainSettings",
           "acceptChainRay",
           "acceptChainContact"
         ],
         "functions": [
+          "checkCornerPolicy",
           "chainSettings",
           "acceptChainRay",
           "acceptChainContact"
@@ -7983,6 +8196,75 @@
           "coversWitness"
         ]
       },
+      "functions/src/collision/contact-simplex.ts": {
+        "description": "Never trust local coordinates from workers or old snapshots. Reconstruct",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./contacts",
+            "imports": [
+              "ContactPair"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./simplex-cache",
+            "imports": [
+              "SimplexWork"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./vector",
+            "imports": [
+              "Vec"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "SOLVER_DEFAULTS",
+              "ColliderHandle",
+              "ContactSimplex",
+              "ContactSimplexState",
+              "ShapeDescriptor",
+              "World"
+            ]
+          }
+        ],
+        "exports": [
+          "createContactSimplexCache",
+          "setContactSimplexCaching",
+          "isContactSimplexCachingEnabled",
+          "getContactSimplexStats",
+          "vertexCount",
+          "validSimplex",
+          "startContactSearch",
+          "endContactSearch",
+          "simplexPass"
+        ],
+        "interfaces": [
+          "ContactSimplexStats",
+          "ContactSimplexCache",
+          "SimplexSlot"
+        ],
+        "functions": [
+          "createContactSimplexCache",
+          "setContactSimplexCaching",
+          "isContactSimplexCachingEnabled",
+          "getContactSimplexStats",
+          "vertexCount",
+          "validSimplex",
+          "startContactSearch",
+          "endContactSearch",
+          "simplexPass"
+        ]
+      },
       "functions/src/collision/contacts.ts": {
         "description": "Every contact in the world, one manifold per touching collider pair, sorted",
         "externalDependencies": [],
@@ -8009,6 +8291,16 @@
             ]
           },
           {
+            "file": "./contact-simplex",
+            "imports": [
+              "startContactSearch",
+              "endContactSearch",
+              "simplexPass",
+              "SimplexSlot",
+              "ContactSimplexCache"
+            ]
+          },
+          {
             "file": "./recycle",
             "imports": [
               "transport",
@@ -8026,6 +8318,18 @@
             "imports": [
               "contactFaces",
               "acceptSurfaceContact"
+            ]
+          },
+          {
+            "file": "./vector",
+            "imports": [
+              "neg"
+            ]
+          },
+          {
+            "file": "./chain-patch",
+            "imports": [
+              "chainPatch"
             ]
           },
           {
@@ -8085,7 +8389,6 @@
           "findContacts",
           "pairMargin",
           "testContact",
-          "detectContacts",
           "planContacts"
         ],
         "interfaces": [
@@ -8095,7 +8398,6 @@
           "findContacts",
           "pairMargin",
           "testContact",
-          "detectContacts",
           "planContacts"
         ],
         "constants": [
@@ -8498,6 +8800,14 @@
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "./contact-simplex",
+            "imports": [
+              "validSimplex",
+              "vertexCount",
+              "SimplexSlot"
+            ]
+          },
           {
             "file": "./contacts",
             "imports": [
@@ -10632,6 +10942,12 @@
             ]
           },
           {
+            "file": "./chain",
+            "imports": [
+              "checkCornerPolicy"
+            ]
+          },
+          {
             "file": "./shapes",
             "imports": [
               "validateShape"
@@ -10644,6 +10960,7 @@
             "directory": "core",
             "imports": [
               "BodyHandle",
+              "ChainCornerPolicy",
               "ColliderDescriptor",
               "ColliderHandle",
               "NumericInput",
@@ -10896,6 +11213,7 @@
               "stepFinitePlastic",
               "stepSparseFinitePlastic",
               "FinitePlastic",
+              "FinitePlasticPointHistory",
               "SparseFinitePlastic"
             ]
           },
@@ -10905,7 +11223,8 @@
               "stepPlastic",
               "stepSparsePlastic",
               "Plastic",
-              "SparsePlastic"
+              "SparsePlastic",
+              "TetraPlasticHistory"
             ]
           },
           {
@@ -11355,7 +11674,6 @@
             "imports": [
               "nonAssociated",
               "plasticDilation",
-              "plasticEnergy",
               "returnDruckerPrager",
               "DruckerPragerResponse"
             ]
@@ -11364,9 +11682,24 @@
             "file": "./structure",
             "imports": [
               "StructuralElement",
-              "TetraElement"
+              "TetraElement",
+              "QuadraticTetraElement"
             ],
             "typeOnly": true
+          },
+          {
+            "file": "./quadratic-tetra",
+            "imports": [
+              "checkQuadraticTrial"
+            ]
+          },
+          {
+            "file": "./plastic-quadrature",
+            "imports": [
+              "initializeSites",
+              "integratePlastic",
+              "PlasticAssembly"
+            ]
           }
         ],
         "workspaceDependencies": [],
@@ -11382,9 +11715,11 @@
         ],
         "interfaces": [
           "FinitePlasticOptions",
+          "FinitePlasticPointHistory",
           "FinitePlasticHistory",
           "FinitePlastic",
           "SparseFinitePlastic",
+          "FinitePlasticPointResponse",
           "FinitePlasticElementResponse",
           "FinitePlasticResponse",
           "SparseFinitePlasticResponse"
@@ -12447,6 +12782,7 @@
           {
             "file": "./sparse-solver",
             "imports": [
+              "addReduced",
               "Triplets",
               "solveTangent",
               "sparseControls",
@@ -12623,6 +12959,45 @@
           "stepSparsePlanarBeam"
         ]
       },
+      "functions/src/continuum/plastic-quadrature.ts": {
+        "description": "plastic-quadrature module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./drucker-prager",
+            "imports": [
+              "plasticEnergy"
+            ]
+          },
+          {
+            "file": "./plastic",
+            "imports": [
+              "ResolvedPlasticMaterial"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./structure",
+            "imports": [
+              "StructuralElement"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "initializeSites",
+          "integratePlastic"
+        ],
+        "interfaces": [
+          "PlasticAssembly"
+        ],
+        "functions": [
+          "initializeSites",
+          "integratePlastic"
+        ]
+      },
       "functions/src/continuum/plastic.ts": {
         "description": "A trial exactly on the current yield surface uses the elastic unloading branch.",
         "externalDependencies": [
@@ -12662,6 +13037,14 @@
             "file": "./sparse-solver",
             "imports": [
               "Triplets"
+            ]
+          },
+          {
+            "file": "./plastic-quadrature",
+            "imports": [
+              "initializeSites",
+              "integratePlastic",
+              "PlasticAssembly"
             ]
           },
           {
@@ -12711,6 +13094,7 @@
               "StructureNode",
               "StructureOptions",
               "TetraElement",
+              "QuadraticTetraElement",
               "TrussElement"
             ]
           }
@@ -12736,8 +13120,10 @@
           "PlasticMaterial",
           "PlasticNode",
           "PlasticOptions",
+          "TetraPlasticHistory",
           "Plastic",
           "SparsePlastic",
+          "TetraPlasticResponse",
           "PlasticResponse",
           "SparsePlasticResponse"
         ],
@@ -12795,6 +13181,7 @@
         "workspaceDependencies": [],
         "exports": [
           "edges",
+          "quadraticMass",
           "quadraticTetra",
           "checkQuadraticTrial",
           "tetraGradients",
@@ -12807,6 +13194,7 @@
           "TetraGeometry"
         ],
         "functions": [
+          "quadraticMass",
           "quadraticTetra",
           "checkQuadraticTrial",
           "tetraGradients",
@@ -15152,6 +15540,12 @@
             ]
           },
           {
+            "file": "./sparse-solver",
+            "imports": [
+              "addReduced"
+            ]
+          },
+          {
             "file": "./nonlinear",
             "imports": [
               "solveNonlinear"
@@ -15189,7 +15583,7 @@
         ]
       },
       "functions/src/continuum/sparse-modes.ts": {
-        "description": "Twice-applied modified Gram\u2013Schmidt also drops redundant search directions.",
+        "description": "In diagonal-scaled coordinates B = D\u207b\u00b9\u141f\u00b2 M D\u207b\u00b9\u141f\u00b2. Lumped inertia",
         "externalDependencies": [
           {
             "package": "@danielsimonjr/mathts-functions",
@@ -15240,7 +15634,7 @@
         ]
       },
       "functions/src/continuum/sparse-solver.ts": {
-        "description": "Extract the free equations and add the diagonal inertia without forming M or K densely.",
+        "description": "Geometric stiffness can make the Newton tangent indefinite. Use the",
         "externalDependencies": [
           {
             "package": "@danielsimonjr/mathts-functions",
@@ -15278,6 +15672,7 @@
         "exports": [
           "Triplets",
           "SparseSolveError",
+          "addReduced",
           "reduced",
           "sparseControls",
           "solveFree",
@@ -15292,6 +15687,7 @@
           "SparseSolveReport"
         ],
         "functions": [
+          "addReduced",
           "reduced",
           "sparseControls",
           "solveFree",
@@ -15803,7 +16199,6 @@
               "dot",
               "length",
               "neg",
-              "scale",
               "sub",
               "unit",
               "add"
@@ -15825,6 +16220,7 @@
               "barycentric",
               "edges",
               "quadraticTetra",
+              "quadraticMass",
               "tetraGradients",
               "TetraGeometry"
             ]
@@ -17324,11 +17720,80 @@
           "angularAxes"
         ]
       },
+      "functions/src/joints/clutch-thermal.ts": {
+        "description": "clutch-thermal module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../continuum/common",
+            "imports": [
+              "fields",
+              "scalar"
+            ]
+          },
+          {
+            "file": "../world/bodies",
+            "imports": [
+              "getBodyType"
+            ]
+          },
+          {
+            "file": "./shafts",
+            "imports": [
+              "activeClutch",
+              "shaftJoints"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "ClutchRecord",
+              "World"
+            ]
+          }
+        ],
+        "exports": [
+          "compileThermal",
+          "capacityFactor",
+          "thermalState",
+          "clutchSlip",
+          "exchangeHeat",
+          "heatedByRows",
+          "coolDetachedClutches"
+        ],
+        "interfaces": [
+          "ClutchThermalOptions",
+          "ClutchThermalState"
+        ],
+        "functions": [
+          "compileThermal",
+          "capacityFactor",
+          "thermalState",
+          "clutchSlip",
+          "exchangeHeat",
+          "heatedByRows",
+          "coolDetachedClutches"
+        ]
+      },
       "functions/src/joints/clutch.ts": {
         "description": "clutch module",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "./clutch-thermal",
+            "imports": [
+              "capacityFactor",
+              "compileThermal",
+              "thermalState",
+              "ClutchThermalOptions",
+              "ClutchThermalState"
+            ]
+          },
           {
             "file": "../continuum/common",
             "imports": [
@@ -17765,17 +18230,23 @@
         ],
         "exports": [
           "compilePlanetary",
+          "planetaryMeshRows",
+          "toothDeflection",
           "planetaryState",
           "addPlanetary",
           "removePlanetary",
           "getPlanetaryState"
         ],
         "interfaces": [
+          "PlanetaryMesh",
+          "PlanetaryMeshState",
           "PlanetaryDescriptor",
           "PlanetaryState"
         ],
         "functions": [
           "compilePlanetary",
+          "planetaryMeshRows",
+          "toothDeflection",
           "planetaryState",
           "addPlanetary",
           "removePlanetary",
@@ -17802,9 +18273,23 @@
             ]
           },
           {
+            "file": "./planetary",
+            "imports": [
+              "planetaryMeshRows"
+            ]
+          },
+          {
             "file": "./torque-converter",
             "imports": [
               "converterLoad"
+            ]
+          },
+          {
+            "file": "./clutch-thermal",
+            "imports": [
+              "clutchSlip",
+              "exchangeHeat",
+              "heatedByRows"
             ]
           },
           {
@@ -18227,7 +18712,8 @@
           {
             "file": "./loops",
             "imports": [
-              "mimicGeometry"
+              "mimicGeometry",
+              "planetaryGeometry"
             ]
           },
           {
@@ -18623,7 +19109,14 @@
           {
             "file": "./loops",
             "imports": [
-              "loopProjection"
+              "loopProjection",
+              "planetaryGeometry"
+            ]
+          },
+          {
+            "file": "../joints/planetary",
+            "imports": [
+              "toothDeflection"
             ]
           },
           {
@@ -19999,15 +20492,29 @@
             ]
           },
           {
+            "file": "../joints/clutch-thermal",
+            "imports": [
+              "clutchSlip",
+              "exchangeHeat"
+            ]
+          },
+          {
             "file": "../joints/clutch",
             "imports": [
               "clutchBounds"
             ]
           },
           {
+            "file": "../joints/planetary",
+            "imports": [
+              "planetaryMeshRows"
+            ]
+          },
+          {
             "file": "./loops",
             "imports": [
               "loopProjection",
+              "planetaryGeometry",
               "mimicGeometry",
               "pseudoSolve",
               "ProjectionRow"
@@ -20606,6 +21113,7 @@
               "COLLISION_DEFAULTS",
               "MATERIAL_FIELDS",
               "BodyHandle",
+              "ChainCornerPolicy",
               "ChainHandle",
               "ChainRecord",
               "ColliderHandle",
@@ -21942,6 +22450,12 @@
             ]
           },
           {
+            "file": "../joints/clutch-thermal",
+            "imports": [
+              "coolDetachedClutches"
+            ]
+          },
+          {
             "file": "../joints/joints",
             "imports": [
               "updateHingeAngles"
@@ -22280,6 +22794,7 @@
           "functions/src/dynamics/sample.ts",
           "functions/src/dynamics/sleep.ts",
           "functions/src/dynamics/solver.ts",
+          "functions/src/joints/clutch-thermal.ts",
           "functions/src/joints/clutch.ts",
           "functions/src/joints/joints.ts",
           "functions/src/joints/planetary.ts",
@@ -22295,10 +22810,9 @@
         "cycle": [
           "functions/src/collision/broadphase.ts",
           "functions/src/joints/joints.ts",
-          "functions/src/dynamics/sleep.ts",
-          "functions/src/world/events.ts",
-          "functions/src/dynamics/solver.ts",
-          "functions/src/world/mobility.ts",
+          "functions/src/joints/clutch.ts",
+          "functions/src/joints/clutch-thermal.ts",
+          "functions/src/world/bodies.ts",
           "functions/src/world/colliders.ts",
           "functions/src/collision/broadphase.ts"
         ]
@@ -22334,6 +22848,7 @@
           "functions/src/box-geometry.ts",
           "functions/src/box-material.ts",
           "functions/src/box-patch.ts",
+          "functions/src/box-proxies.ts",
           "functions/src/box-queries.ts",
           "functions/src/box-recording.ts",
           "functions/src/box-wind.ts",
@@ -22356,6 +22871,7 @@
           "functions/src/dynamics/sample.ts",
           "functions/src/dynamics/sleep.ts",
           "functions/src/dynamics/solver.ts",
+          "functions/src/joints/clutch-thermal.ts",
           "functions/src/joints/clutch.ts",
           "functions/src/joints/joints.ts",
           "functions/src/joints/planetary.ts",
@@ -22371,12 +22887,22 @@
         "cycle": [
           "functions/src/collision/broadphase.ts",
           "functions/src/joints/joints.ts",
-          "functions/src/dynamics/sleep.ts",
-          "functions/src/world/events.ts",
-          "functions/src/dynamics/solver.ts",
-          "functions/src/world/mobility.ts",
+          "functions/src/joints/clutch.ts",
+          "functions/src/joints/clutch-thermal.ts",
+          "functions/src/world/bodies.ts",
           "functions/src/world/colliders.ts",
           "functions/src/collision/broadphase.ts"
+        ]
+      },
+      {
+        "members": [
+          "functions/src/collision/contact-simplex.ts",
+          "functions/src/collision/contacts.ts"
+        ],
+        "cycle": [
+          "functions/src/collision/contact-simplex.ts",
+          "functions/src/collision/contacts.ts",
+          "functions/src/collision/contact-simplex.ts"
         ]
       },
       {
@@ -22441,6 +22967,17 @@
           "functions/src/continuum/nonlinear.ts",
           "functions/src/continuum/solid.ts",
           "functions/src/continuum/corotational.ts"
+        ]
+      },
+      {
+        "members": [
+          "functions/src/continuum/plastic-quadrature.ts",
+          "functions/src/continuum/plastic.ts"
+        ],
+        "cycle": [
+          "functions/src/continuum/plastic-quadrature.ts",
+          "functions/src/continuum/plastic.ts",
+          "functions/src/continuum/plastic-quadrature.ts"
         ]
       },
       {
@@ -22617,6 +23154,7 @@
         "functions/src/box-mass.ts",
         "functions/src/box-material.ts",
         "functions/src/box-patch.ts",
+        "functions/src/box-proxies.ts",
         "functions/src/box-queries.ts",
         "functions/src/box-recording.ts",
         "functions/src/box-safety.ts",
@@ -22663,8 +23201,10 @@
       "name": "Functions/collision",
       "files": [
         "functions/src/collision/broadphase.ts",
+        "functions/src/collision/chain-patch.ts",
         "functions/src/collision/chain.ts",
         "functions/src/collision/compound-faces.ts",
+        "functions/src/collision/contact-simplex.ts",
         "functions/src/collision/contacts.ts",
         "functions/src/collision/decompose-planar.ts",
         "functions/src/collision/decompose-volume.ts",
@@ -22735,6 +23275,7 @@
         "functions/src/continuum/particle-shader.ts",
         "functions/src/continuum/peridynamics.ts",
         "functions/src/continuum/planar-beam.ts",
+        "functions/src/continuum/plastic-quadrature.ts",
         "functions/src/continuum/plastic.ts",
         "functions/src/continuum/quadratic-tetra.ts",
         "functions/src/continuum/shell-reference.ts",
@@ -22808,6 +23349,7 @@
       "name": "Functions/joints",
       "files": [
         "functions/src/joints/axes.ts",
+        "functions/src/joints/clutch-thermal.ts",
         "functions/src/joints/clutch.ts",
         "functions/src/joints/coordinates.ts",
         "functions/src/joints/joints.ts",

@@ -61,6 +61,11 @@ export function fit(H: number[][], planar: boolean) {
 /** Compute the current frame of a live particle cluster. */
 export function clusterFrame(cluster: SoftCluster) {
   if (!isSoftClusterLive(cluster)) throw new RangeError('expected live soft cluster');
+  return selectionFrame(cluster);
+}
+
+// Also used to evaluate a prospective fragment before transferring ownership.
+export function selectionFrame(cluster: SoftCluster) {
   const { body, particles, mass } = cluster;
   const world = body.world;
   const members = particles.map((i) => ({

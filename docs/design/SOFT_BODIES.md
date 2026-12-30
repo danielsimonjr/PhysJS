@@ -554,6 +554,15 @@ for (const { source, id, owner, particles } of result.clusterPieces) {
 }
 ```
 
-Reacquire the selection by name after a transfer. The original frozen cluster object is retired, even if its name stays in use. A new selection inherits the live shape-matching coefficients. Its center and mass are evaluated on its own material. Checkpoints reconstruct the transfers in sequence. A bound skin, mesh slots or a named cluster joint still keeps the body on the shared path, listed in `retained`. When the option is absent, all bodies with named clusters use that path.
+Reacquire the selection by name after a transfer. The original frozen cluster object is retired, even if its name stays in use. A new selection inherits the live shape-matching coefficients. Its center and mass are evaluated on its own material. Checkpoints reconstruct the transfers in sequence. Bodies with a bound skin, mesh slots or an unsupported joint stay on the shared path, listed in `retained`. When the option is absent, all bodies with named clusters use that path.
 
 The [cluster ownership tests](../../functions/tests/soft-cluster-owners.test.ts) exercise 288 Rapier 0.21.0 strand fractures in both dimensions. They include overlapping selections, disconnected tips, pins, four mass distributions and multiple simultaneous marks. Across 4,288 resulting selections the two steppers matched every owner and local particle set. The retained selection moved to a child in 644 cases. The comparison follows identities through the native proxy report. PhysJS uses scenario names and allocates no independent rigid proxy for a selection.
+
+
+#### Joint anchors after a tear
+
+With `splitClusters: true`, rope, distance, spring, spherical and free planar revolute joints can follow a fragment. Reacquire a transferred joint by its original name in `scene.softClusterJoints`. The old joint is retired. Cached impulses are cleared because the mass distribution and constraint Jacobian have changed. Fixed, driven, limited, continuous-angle, hinge and prismatic joints retain the shared owner. A removed binding or a fragment without a unique fitted rotation also prevents division.
+
+The endpoint follows the fragment closest to the anchor in the undeformed material. The distance uses whole edges, triangles or tetrahedra in the selection, falling back to particles if no complete element remains. A tie goes to the lowest original particle index. The solver transforms the live world anchor into the new fragment frame. Checkpoints store this local offset at division and verify the destination against the recorded split, even after subsequent movement.
+
+[Rapier 0.21.0 joint controls](../../functions/tests/soft-anchor-transfer.test.ts) place nine slack rope joints on each specimen. Both steppers matched all 432 planar and 108 spatial endpoint assignments, including 184 and 48 changes of selection. The largest planar local difference was 0.77 µm. The spatial specimens are two tetrahedra sharing a face under 10%, 25% and 50% extension. Their world anchors agree within 31 nm. Local offsets differ by up to 0.135 m because the best-fitting frame of each tetrahedron tilts while the measured Rapier proxy keeps its original rotation. These comparisons measure attachment at the tear. Sustained loading and driven joints require separate controls.

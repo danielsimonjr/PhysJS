@@ -86,6 +86,10 @@ export function tensilePartition(
   if (s.cells.length < min) return [];
   const axis = direction(s, seed);
   if (!axis) return [];
+  // Singular vectors are unsigned. Give the largest component a positive
+  // sign so a queued split keeps the same side after a rigid rotation.
+  if (primaryOnly && axis.reduce((a, b) => (Math.abs(a) >= Math.abs(b) ? a : b)) < 0)
+    for (let k = 0; k < axis.length; k++) axis[k] = -axis[k]!;
   const graph = dual(s);
   const vertices = s.cells[seed]!.nodes;
   const project = (v: number) => dot(axis, sub(s.rest[v]!, s.rest[vertices[0]!]!));
@@ -128,7 +132,13 @@ export function tensilePartition(
     for (const i of side.keys())
       for (const bond of graph[i]!) if (cut(bond, i)) for (const v of bond.face) affected.add(v);
 
-    const moves = sectorCopies(s, graph, primaryOnly ? [pivot] : affected, cut);
+    const moves = sectorCopies(
+      s,
+      graph,
+      primaryOnly ? [pivot] : affected,
+      cut,
+      primaryOnly ? side : undefined
+    );
     if (moves.length) return { moves };
   }
   return [];
@@ -138,7 +148,8 @@ function sectorCopies(
   s: SoftBody,
   graph: Bond[][],
   vertices: Iterable<number>,
-  cut: (bond: Bond, from: number) => boolean
+  cut: (bond: Bond, from: number) => boolean,
+  side?: ReadonlyMap<number, boolean>
 ) {
   const moves: [number, number[]][] = [];
   const incident = s.particles.map(() => [] as number[]);
@@ -148,7 +159,11 @@ function sectorCopies(
   for (const v of vertices) {
     if (s.attachments.has(v) || getBodyType(s.world, s.particles[v]!) !== 'dynamic') continue;
     const seen = new Set<number>();
-    for (const i of incident[v]!) {
+    // The initiating vertex stays with the nonpositive fan. Released
+    // neighbours have no cut plane and retain their first incident cell.
+    const fan = incident[v]!;
+    if (side) fan.sort((a, b) => Number(side.get(a)) - Number(side.get(b)) || a - b);
+    for (const i of fan) {
       if (seen.has(i)) continue;
       const group = reach(graph, [i], (b, from) => b.face.includes(v) && !cut(b, from));
       if (seen.size) moves.push([v, [...group].sort((a, b) => a - b)]);

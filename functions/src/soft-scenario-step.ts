@@ -3,6 +3,7 @@ import { stepSoftBodies, type SoftStepOptions, type SoftStepReport } from './con
 import type { SoftPiece } from './continuum/soft-pieces';
 import type { ScenarioClusterPiece } from './soft-cluster-scenario';
 export type { ScenarioClusterPiece } from './soft-cluster-scenario';
+import { isSoftClusterJointLive } from './continuum/soft-cluster-joint';
 import { divideAfterStep } from './soft-separation';
 
 /** All named bodies advance together. The report's indices use the order at entry. */
@@ -20,7 +21,7 @@ export interface ScenarioSoftStepReport extends SoftStepReport {
 
 export interface ScenarioSoftStepOptions extends SoftStepOptions {
   readonly advance?: typeof stepSoftBodies;
-  /** Rebind named particle subsets on fracture. Mesh and joint bindings stay shared. */
+  /** Rebind named particle subsets on fracture. Meshes and orientation-constrained joints stay shared. */
   readonly splitClusters?: boolean;
 }
 
@@ -35,7 +36,7 @@ export function stepScenarioSoftBodies(
   if (typeof splitClusters !== 'boolean') throw new TypeError('expected splitClusters flag');
   const clusterPieces: ScenarioClusterPiece[] = [];
   const bodyNames = [...scene.softBodies.keys()];
-  const joints = [...scene.softClusterJoints.values()];
+  const joints = [...scene.softClusterJoints.values()].filter(isSoftClusterJointLive);
   const report = advance(scene.world, [...scene.softBodies.values()], dt, {
     ...(joints.length && { clusterJoints: joints }),
     ...settings,

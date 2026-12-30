@@ -2172,7 +2172,8 @@
           {
             "file": "./collision/broadphase",
             "imports": [
-              "eligiblePair"
+              "eligiblePair",
+              "groupsMatch"
             ]
           },
           {
@@ -2618,6 +2619,13 @@
             ]
           },
           {
+            "file": "./box-filters",
+            "imports": [
+              "BoxShapeFilter"
+            ],
+            "typeOnly": true
+          },
+          {
             "file": "./box-snapshot",
             "imports": [
               "Image"
@@ -2895,6 +2903,7 @@
           "checkedBoxShape",
           "bindBoxFilters",
           "ordinary",
+          "refreshBoxProxy",
           "boxContactFilter",
           "boxParentFilter",
           "boxQueryFilter"
@@ -2910,6 +2919,7 @@
           "checkedBoxShape",
           "bindBoxFilters",
           "ordinary",
+          "refreshBoxProxy",
           "boxContactFilter",
           "boxParentFilter",
           "boxQueryFilter"
@@ -4321,6 +4331,7 @@
               "boxParentFilter",
               "bindBoxFilters",
               "readBoxFilter",
+              "refreshBoxProxy",
               "projected",
               "BoxShapeFilter",
               "BoxCustomFilter"
@@ -20636,6 +20647,25 @@
             ]
           },
           {
+            "file": "./ancf-spring",
+            "imports": [
+              "springInput",
+              "springContributions",
+              "AncfCableSpring",
+              "CableSpringData"
+            ]
+          },
+          {
+            "file": "./ancf-spring",
+            "imports": [
+              "ancfCableSpringForces",
+              "AncfCableSpring",
+              "AncfCableSpringPoint",
+              "AncfCableSpringResult"
+            ],
+            "reExport": true
+          },
+          {
             "file": "./ancf-hinges",
             "imports": [
               "hingeCoordinates",
@@ -20773,6 +20803,10 @@
         ],
         "workspaceDependencies": [],
         "exports": [
+          "ancfCableSpringForces",
+          "AncfCableSpring",
+          "AncfCableSpringPoint",
+          "AncfCableSpringResult",
           "ancfCableHingeReactions",
           "AncfCableHinge",
           "AncfCableHingeReaction",
@@ -20812,6 +20846,10 @@
           "stepSparseAncfCable"
         ],
         "reExported": [
+          "ancfCableSpringForces",
+          "AncfCableSpring",
+          "AncfCableSpringPoint",
+          "AncfCableSpringResult",
           "ancfCableHingeReactions",
           "AncfCableHinge",
           "AncfCableHingeReaction",
@@ -22644,6 +22682,74 @@
           "sparseAncfShellModes"
         ]
       },
+      "functions/src/continuum/ancf-spring.ts": {
+        "description": "ancf-spring module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../collision/vector",
+            "imports": [
+              "dot",
+              "scale",
+              "sub"
+            ]
+          },
+          {
+            "file": "./common",
+            "imports": [
+              "fields",
+              "finite",
+              "scalar",
+              "vector"
+            ]
+          },
+          {
+            "file": "./ancf-shape",
+            "imports": [
+              "shape"
+            ]
+          },
+          {
+            "file": "./nonlinear",
+            "imports": [
+              "InvalidDeformation",
+              "TrialRate"
+            ]
+          },
+          {
+            "file": "./ancf-cable",
+            "imports": [
+              "AncfCable",
+              "SparseAncfCable"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./spatial-linear",
+            "imports": [
+              "SpatialAdd"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "springInput",
+          "ancfCableSpringForces",
+          "springContributions"
+        ],
+        "interfaces": [
+          "AncfCableSpring",
+          "AncfCableSpringResult",
+          "CableSpringData"
+        ],
+        "functions": [
+          "springInput",
+          "ancfCableSpringForces",
+          "springContributions"
+        ]
+      },
       "functions/src/continuum/ancf-system.ts": {
         "description": "ancf-system module",
         "externalDependencies": [
@@ -24376,7 +24482,7 @@
         ]
       },
       "functions/src/continuum/index.ts": {
-        "description": "Package entry point for @danielsimonjr/physjs (re-exports 150 symbols)",
+        "description": "Package entry point for @danielsimonjr/physjs (re-exports 151 symbols)",
         "externalDependencies": [
           {
             "package": "yaml",
@@ -24810,6 +24916,13 @@
             "reExport": true
           },
           {
+            "file": "./soft-particle-loads",
+            "imports": [
+              "*"
+            ],
+            "reExport": true
+          },
+          {
             "file": "./soft-plastic",
             "imports": [
               "softCellPlasticDeformation"
@@ -25226,6 +25339,7 @@
           "coupleFluid",
           "* from ./soft-mesh",
           "* from ./soft-body",
+          "* from ./soft-particle-loads",
           "softCellPlasticDeformation",
           "setSoftElasticity",
           "softCellResponse",
@@ -29146,6 +29260,85 @@
         ],
         "functions": [
           "prepareParticleCopy"
+        ]
+      },
+      "functions/src/continuum/soft-particle-loads.ts": {
+        "description": "Stage the complete operation. An invalid last particle or an overflow",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../world/bodies",
+            "imports": [
+              "getBodyType",
+              "getMass",
+              "getPosition",
+              "getLinearVelocity"
+            ]
+          },
+          {
+            "file": "../world/planar",
+            "imports": [
+              "readWorldVector"
+            ]
+          },
+          {
+            "file": "../dynamics/actions",
+            "imports": [
+              "applyImpulse"
+            ]
+          },
+          {
+            "file": "../dynamics/persistent-loads",
+            "imports": [
+              "addPersistentLoad",
+              "clearPersistentLoad",
+              "getPersistentLoad"
+            ]
+          },
+          {
+            "file": "./common",
+            "imports": [
+              "scalar"
+            ]
+          },
+          {
+            "file": "./soft-body",
+            "imports": [
+              "SoftBody"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "BodyHandle",
+              "NumericInput"
+            ]
+          }
+        ],
+        "exports": [
+          "applySoftBodyImpulse",
+          "applySoftVelocityChange",
+          "applySoftParticleImpulse",
+          "applySoftImpulseAtPoint",
+          "applySoftRadialImpulse",
+          "addSoftBodyForce",
+          "addSoftParticleForce",
+          "resetSoftForces"
+        ],
+        "functions": [
+          "applySoftBodyImpulse",
+          "applySoftVelocityChange",
+          "applySoftParticleImpulse",
+          "applySoftImpulseAtPoint",
+          "applySoftRadialImpulse",
+          "addSoftBodyForce",
+          "addSoftParticleForce",
+          "resetSoftForces"
         ]
       },
       "functions/src/continuum/soft-pending.ts": {
@@ -42966,7 +43159,8 @@
           "functions/src/continuum/ancf-discovery.ts",
           "functions/src/continuum/ancf-distance.ts",
           "functions/src/continuum/ancf-hinges.ts",
-          "functions/src/continuum/ancf-self.ts"
+          "functions/src/continuum/ancf-self.ts",
+          "functions/src/continuum/ancf-spring.ts"
         ],
         "cycle": [
           "functions/src/continuum/ancf-cable-frame.ts",
@@ -43513,6 +43707,7 @@
         "functions/src/continuum/ancf-shell-projection.ts",
         "functions/src/continuum/ancf-shell-surface.ts",
         "functions/src/continuum/ancf-shell.ts",
+        "functions/src/continuum/ancf-spring.ts",
         "functions/src/continuum/ancf-system.ts",
         "functions/src/continuum/beam-checkpoint.ts",
         "functions/src/continuum/beam-damping.ts",
@@ -43594,6 +43789,7 @@
         "functions/src/continuum/soft-neo.ts",
         "functions/src/continuum/soft-overlap.ts",
         "functions/src/continuum/soft-particle-copy.ts",
+        "functions/src/continuum/soft-particle-loads.ts",
         "functions/src/continuum/soft-pending.ts",
         "functions/src/continuum/soft-pieces.ts",
         "functions/src/continuum/soft-plastic.ts",

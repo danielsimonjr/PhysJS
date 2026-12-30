@@ -41,6 +41,7 @@ function reference(s: Model) {
     Array.from(s.mass),
     s.rotaryProducts && Array.from(s.rotaryProducts),
     s.eccentric && Array.from(s.eccentric.firstMoments),
+    ...(s.bushings?.length ? [s.bushings] : []),
   ]);
 }
 

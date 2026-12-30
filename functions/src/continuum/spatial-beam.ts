@@ -1,3 +1,16 @@
+import {
+  bushingInput,
+  elasticBushings,
+  type SpatialBeamBushing,
+  type SpatialBeamBushingResult,
+  type BeamBushingData,
+} from './beam-bushing';
+export {
+  spatialBeamBushingForces,
+  type SpatialBeamBushing,
+  type SpatialBeamBushingResult,
+  type BeamBushingData,
+} from './beam-bushing';
 import { beamDampingLaw } from './beam-damping';
 export {
   spatialBeamDamping,
@@ -113,6 +126,8 @@ export interface SpatialBeamElement extends BeamElement {
 
 /** Geometry, loads and solver inputs for a spatial beam. */
 export interface SpatialBeamOptions {
+  /** Optional six-axis springs and dampers connecting offset material frames. */
+  readonly bushings?: readonly SpatialBeamBushing[];
   readonly nodes: readonly SpatialBeamNode[];
   readonly elements: readonly SpatialBeamElement[];
   /** Optional state transfer from an identical reference model, dense or sparse. */
@@ -133,6 +148,7 @@ export interface SpatialBeamInput extends Omit<SpatialBeamOptions, 'elements'> {
 /** State of a three-dimensional beam model. */
 export interface SpatialBeam extends SpatialState {
   readonly type: 'spatial-beam';
+  readonly bushings?: readonly BeamBushingData[];
   readonly elements: readonly SpatialMember[];
   /** Signed then accumulated history per plastic station. Six pairs or one pair per fiber. */
   readonly plasticHistory: Float64Array;
@@ -143,6 +159,8 @@ export interface SpatialBeam extends SpatialState {
 
 /** Computed response of a spatial beam. */
 export interface SpatialBeamResponse {
+  /** Elastic bushing loads, excluding damping. */
+  readonly bushings?: SpatialBeamBushingResult[];
   readonly elastic: number;
   readonly kinetic: number;
   /** Recoverable hardening energy. */
@@ -175,6 +193,7 @@ function initialize(options: SpatialBeamInput, sparse: boolean) {
     'gravity',
     'damping',
     'massLumping',
+    'bushings',
     'checkpoint',
   ]);
   const { massLumping } = options;
@@ -185,7 +204,7 @@ function initialize(options: SpatialBeamInput, sparse: boolean) {
     throw new RangeError('Expected at least two spatial beam nodes');
   if (!sparse && nodes.length > 256)
     throw new RangeError('Dense spatial beam solver requires 2 to 256 nodes');
-  if (!Array.isArray(elements) || !elements.length)
+  if (!Array.isArray(elements) || (!elements.length && !options.bushings?.length))
     throw new RangeError('Expected spatial beam elements');
   const members: SpatialMember[] = [];
   let historySize = 0;
@@ -409,6 +428,7 @@ function initialize(options: SpatialBeamInput, sparse: boolean) {
   const model = {
     ...state,
     elements: members,
+    ...(options.bushings !== undefined && { bushings: bushingInput(state.rest, options.bushings) }),
     ...(lumpedRemainder && { lumpedRemainder }),
     plasticHistory: new Float64Array(historySize),
     ...(rotaryProducts && { rotaryProducts: finite(rotaryProducts) }),
@@ -561,6 +581,10 @@ function assemble(
     elements.push(local.result);
     elastic += local.elastic;
   }
+  const bushings = s.bushings?.length
+    ? elasticBushings(s, displacement, rotation, internal, add)
+    : undefined;
+  if (bushings) for (const b of bushings) elastic += b.energy;
   const kinetic = !includeKinetic
     ? 0
     : s.lumpedRemainder
@@ -571,6 +595,7 @@ function assemble(
     throw new RangeError('Non-finite spatial beam response');
   return {
     elastic,
+    ...(bushings && { bushings }),
     kinetic,
     hardening,
     dissipated,
@@ -606,6 +631,9 @@ function law(s: Model): SpatialLaw<SpatialMemberResult> {
   // leaves every history array of the caller unchanged.
   const work = { ...s, plasticHistory: s.plasticHistory.slice() };
   const scratch: SplineWorkspace = new Map();
+  const turns = s.bushings?.some((b) => b.angular)
+    ? new WeakMap<SpatialMemberResult[], number[][]>()
+    : undefined;
   const predicted = s.elements.filter(
     (e) =>
       e.cosserat?.historyRule === 'velocity-predictor' ||
@@ -624,13 +652,26 @@ function law(s: Model): SpatialLaw<SpatialMemberResult> {
       },
     }),
     ...(s.lumpedRemainder && { inertia: beamInertiaLaw(s, scratch) }),
-    ...(s.elements.some((e) => e.cosserat?.damping || e.dynamics?.factors) && {
+    ...((s.bushings?.some((b) => b.damped) ||
+      s.elements.some((e) => e.cosserat?.damping || e.dynamics?.factors)) && {
       materialDamping: beamDampingLaw(s, scratch),
     }),
     residualOnly:
-      !!s.lumpedRemainder || s.elements.some((e) => e.cosserat?.momentRule === 'average'),
+      !!s.lumpedRemainder ||
+      s.bushings?.some((b) => b.convention === 'chrono-10') ||
+      s.elements.some((e) => e.cosserat?.momentRule === 'average'),
     evaluate: (u, q, add) => {
       const response = assemble(work, u, q, add, scratch, false);
+      if (turns)
+        turns.set(
+          response.elements,
+          response.bushings!.flatMap((b, i) => {
+            if (!s.bushings![i]!.angular) return [];
+            const rotation = b.deformation.slice(3),
+              h = 0.5 * Math.hypot(...rotation);
+            return [[Math.cos(h), ...rotation.map((x) => (h ? (x * Math.sin(h)) / (2 * h) : 0))]];
+          })
+        );
       return {
         ...response,
         elastic: response.elastic + response.hardening,
@@ -639,6 +680,17 @@ function law(s: Model): SpatialLaw<SpatialMemberResult> {
     },
     commit: () => s.plasticHistory.set(work.plasticHistory),
     checkBranch(a, b) {
+      // Opposite principal lifts indicate a jump across the singular
+      // relative half-turn, even if both samples are individually regular.
+      if (turns) {
+        const left = turns.get(a)!,
+          right = turns.get(b)!;
+        for (const [i, r] of left.entries())
+          if (r.reduce((s, x, j) => s + x * right[i]![j]!, 0) <= 0)
+            throw new InvalidDeformation(
+              'Excessive bushing rotation increment or relative half-turn crossing'
+            );
+      }
       for (const [j, e] of a.entries())
         if (e.stations) {
           for (const [i, v] of e.localRotations.entries()) {

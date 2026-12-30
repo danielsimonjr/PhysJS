@@ -113,6 +113,7 @@ export interface JointDescriptor {
   readonly maxTorque?: number;
   /** Servo target (metres or radians), stiffness and optional damping. */
   readonly motorTarget?: number;
+  /** A distance servo accepts zero stiffness together with positive damping. */
   readonly motorStiffness?: number;
   readonly motorDamping?: number;
   /** Spring stiffness, N/m for spring, elastic rope or wheel and N m/rad for parallel. */

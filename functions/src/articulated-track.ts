@@ -30,6 +30,15 @@ import { addBody, getAngularVelocity, getLinearVelocity } from './world/bodies';
 import { addColliders } from './world/colliders';
 import { MAX_BODIES } from './world/handles';
 import { restore, snapshot } from './world/snapshot';
+import { armGeometry, mountTrackArm, type TrackArm, type TrackArmOptions } from './track-arm';
+
+export {
+  getTrackArmState,
+  setTrackArmPreload,
+  type TrackArm,
+  type TrackArmOptions,
+  type TrackArmState,
+} from './track-arm';
 
 /** A guided axle with a linear spring, viscous damper and two travel stops. */
 export interface TrackSuspension {
@@ -82,6 +91,8 @@ export interface ArticulatedTrackOptions {
   readonly bogie?: TrackBogieOptions;
   /** Independent spring mounts along the local −Y of the chassis or beam. */
   readonly roadSuspension?: TrackSuspension;
+  /** One independent torsion-bar carrier per wheel. Excludes bogies and vertical guides. */
+  readonly roadArm?: TrackArmOptions;
   /** Idler tension spring along chassis +Z. Omit for a rigid bearing. */
   readonly idlerTensioner?: TrackSuspension;
   /** Size of a tread along the axle and along the outward normal (m). */
@@ -129,6 +140,8 @@ export interface ArticulatedTrack {
   readonly roadWheels: readonly TrackWheel[];
   /** Present for paired road wheel mounts. */
   readonly bogies?: readonly TrackBogie[];
+  /** Independent swinging carriers, in road-wheel order from rear to front. */
+  readonly arms?: readonly TrackArm[];
   readonly shoes: readonly BodyHandle[];
   /** Pin i connects shoe i to shoe (i + 1) modulo the number of shoes. */
   readonly pins: readonly JointHandle[];
@@ -237,6 +250,7 @@ function geometry(o: ArticulatedTrackOptions) {
     'roadWheels',
     'bogie',
     'roadSuspension',
+    'roadArm',
     'idlerTensioner',
     'friction',
     'rollerFriction',
@@ -262,7 +276,10 @@ function geometry(o: ArticulatedTrackOptions) {
     throw new RangeError('invalid shoe or road wheel count');
   const count = 2 * straightShoes + teeth;
   const bogie = beam(o.bogie, roadWheels);
-  if (count + roadWheels + (bogie ? roadWheels / 2 : 0) + 2 > MAX_BODIES)
+  const arm = o.roadArm === undefined ? undefined : armGeometry(o.roadArm);
+  if (arm && (!roadWheels || bogie || o.roadSuspension !== undefined))
+    throw new RangeError('track arms require independent road wheels without guides or bogies');
+  if (count + roadWheels + (arm ? roadWheels : bogie ? roadWheels / 2 : 0) + 2 > MAX_BODIES)
     throw new RangeError('too many track bodies');
   const wheelbase = scalar('wheelbase', pitch * straightShoes);
   const angle = (2 * Math.PI) / teeth;
@@ -285,12 +302,14 @@ function geometry(o: ArticulatedTrackOptions) {
   if (bogie && Math.abs(bogie.pivotOffset) >= spacing / 2)
     throw new RangeError('bogie pivot must lie strictly between wheel centres');
   const tilt = bogie ? Math.max(-bogie.limits[0]!, bogie.limits[1]!) : 0;
-  const rise = bogie
-    ? Math.max(
-        (spacing / 2 + bogie.pivotOffset) * Math.sin(bogie.limits[1]!),
-        (spacing / 2 - bogie.pivotOffset) * Math.sin(-bogie.limits[0]!)
-      )
-    : 0;
+  const rise = arm
+    ? arm.rise
+    : bogie
+      ? Math.max(
+          (spacing / 2 + bogie.pivotOffset) * Math.sin(bogie.limits[1]!),
+          (spacing / 2 - bogie.pivotOffset) * Math.sin(-bogie.limits[0]!)
+        )
+      : 0;
   // Common compression and the individual wheel stroke can coincide.
   const drop = (rise - (road?.limits[0] ?? 0) - (bogie?.heave?.limits[0] ?? 0)) / 2;
   const roadRadius = scalar('road wheel radius', pitchRadius - o.thickness / 2 - drop);
@@ -307,10 +326,17 @@ function geometry(o: ArticulatedTrackOptions) {
     throw new RangeError('tread width must cover lugs and teeth');
   // Independent sprung ends can also shift along the track as the beam rocks.
   const shift = bogie && road ? Math.max(-road.limits[0]!, road.limits[1]!) * Math.sin(tilt) : 0;
+  // An arm may sweep toward the idler or the drive sprocket and two
+  // independent wheels may reach opposite extremes at the same time.
+  const ends = arm
+    ? Math.min(spacing + arm.back, spacing - arm.forward + (idler?.limits[0] ?? 0))
+    : spacing - shift + (idler?.limits[0] ?? 0);
+  const adjacent = arm
+    ? spacing + arm.back - arm.forward
+    : spacing - (roadWheels > 2 ? 2 * shift : 0);
   if (
-    spacing - shift + (idler?.limits[0] ?? 0) <=
-      endRadius + (roadWheels ? roadRadius : endRadius) ||
-    (roadWheels > 1 && spacing - (roadWheels > 2 ? 2 * shift : 0) <= 2 * roadRadius)
+    ends <= endRadius + (roadWheels ? roadRadius : endRadius) ||
+    (roadWheels > 1 && adjacent <= 2 * roadRadius)
   )
     throw new RangeError('wheel spacing too small');
   return {
@@ -323,6 +349,7 @@ function geometry(o: ArticulatedTrackOptions) {
     lugRadius,
     endRadius,
     roadRadius,
+    arm,
     bogie,
     road,
     idler,
@@ -428,10 +455,14 @@ export function createArticulatedTrack(
     const idler = wheel(half, g.endRadius, 'idler');
     const roadWheels: TrackWheel[] = [];
     const bogies: TrackBogie[] = [];
+    const arms: TrackArm[] = [];
     for (let i = 0; i < g.roadWheels; i += g.bogie ? 2 : 1) {
       const rear = -half + (i + 1) * g.spacing;
       if (!g.bogie) {
-        roadWheels.push(wheel(rear, g.roadRadius, 'road'));
+        const mount = g.arm && mountTrackArm(world, chassis, pose, point(-g.drop, rear), g.arm);
+        const road = wheel(rear, g.roadRadius, 'road', mount?.body);
+        roadWheels.push(road);
+        if (mount) arms.push({ ...mount, wheel: road });
         continue;
       }
       const position = point(-g.drop, rear + g.spacing / 2 + g.bogie.pivotOffset);
@@ -528,6 +559,7 @@ export function createArticulatedTrack(
       idler,
       roadWheels,
       ...(g.bogie && { bogies }),
+      ...(g.arm && { arms }),
       shoes,
       pins,
     };

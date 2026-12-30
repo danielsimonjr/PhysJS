@@ -243,6 +243,57 @@ At travel `x` and speed `v` the signed spring force on a wheel is `preload − s
 
 Call `setTrackPreload(world, track.idler, 120)` to adjust the rest offset between steps without changing the pose or speed. The same function accepts any sprung road wheel. Read `getTrackSuspensionState(world, wheel)` for signed travel and speed, axle `spinSpeed`, current preload, the spring and stop forces, and the total world force on that wheel. The corresponding reaction on the chassis or rocker beam acts in the opposite direction. Force readbacks refer to the last step. The stored spring reaction identifies the suspension direction at the solve. When that load vanishes the stop measurement uses the current chassis axis. For a sprung axle, `getJointCoordinate` measures travel and `getWheelState` includes spin. Snapshots preserve the joint settings and reactions.
 
+### Independent torsion-bar arms
+
+Use [the swinging-arm example](../../examples/articulated-track-arm.json) when a road wheel should move fore and aft as it rises. Set `roadWheels` to a positive count and supply `roadArm` on the track. Each wheel then has a separate massive carrier, a torsion bar at the chassis hinge, two angular stops, a free wheel bearing and an optional linear shock. The pivot and bearing reactions act on the actual connected bodies. The arms can run with an idler tensioner, a driven sprocket and articulated soil contacts. Omit `bogie` and `roadSuspension` for this layout.
+
+```ts
+import { readFileSync } from 'node:fs';
+import {
+  addBody, addCollider, createArticulatedTrack, createWorld, getTrackArmState,
+  setJointMotor, setTrackArmPreload, snapshot, step,
+} from '@danielsimonjr/physjs';
+
+const rig = JSON.parse(readFileSync('examples/articulated-track-arm.json', 'utf8'));
+const world = createWorld(rig.world);
+const chassis = addBody(world, rig.chassis);
+const floor = addBody(world, { type: 'static', position: [0, -0.2, 0] });
+addCollider(world, floor, { shape: { type: 'box', halfExtents: [8, 0.2, 8] }, density: 1 });
+const track = createArticulatedTrack(world, chassis, rig.track);
+setJointMotor(world, track.sprocket.axle, rig.speed, rig.maxTorque);
+for (let i = 0; i < rig.steps; i++) step(world, rig.dt);
+const rear = track.arms![0]!;
+console.log(getTrackArmState(world, rear));
+setTrackArmPreload(world, rear, -9500);
+const checkpoint = snapshot(world);
+```
+
+All locations are offsets in metres from each **initial wheel centre**, expressed in chassis axes. Supply `center` for the carrier centre of mass, `pivot` for its hinge, and `shock.arm` and `shock.chassis` for the two damper eyes. Mirror the X offsets separately when mounting the other side. `mass` excludes the wheel. The three positive `inertia` values are moments about the arm centre of mass along its initially chassis-aligned axes, in kg m². The carrier has no collision shapes. The road wheel retains the two physical rims and central lug channel.
+
+The pivot axis is chassis +X. Positive angle raises a wheel aft of its pivot. With arm offset `r = −pivot`, the wheel's vertical displacement is `r.y (cos θ − 1) − r.z sin θ` and its forward displacement is `r.y sin θ + r.z (cos θ − 1)`. The builder checks the extrema over `limits`, including interior turning points. It lowers the assembled wheel centre and reduces the roller radius by half the maximum rise to clear the upper run while maintaining lower tangency. Fore-aft clearance is conservative between independently moving wheels and with the idler at its inward limit. Stops use radians within ±π/2 and must include zero.
+
+The torsion bar applies `preload − stiffness × angle − damping × speed`, in N m. Set a negative preload to press down a trailing wheel. The implied rest angle must lie strictly inside ±π. `setTrackArmPreload` changes this angle without moving the bodies. The optional shock uses an independent distance servo with zero stiffness and positive `damping` in N s/m. Its anchor line changes length and moment arm as the carrier rotates. Both eyes must be off the hinge axis and remain separated over the entire sweep.
+
+`getTrackArmState` reports pitch, speed, bar energy, damping power, hinge reaction, bar torque including rotary damping, and stop torque. `shock` adds current length, extension speed, signed lever, force (positive in compression), pitch moment and dissipated power. `shock.reaction` is the last step's mean world force on the arm. It uses the line during the solve, so it can differ from the constitutive force evaluated at the updated geometry. Save the ordinary world snapshot and retain the track handles for replay. The example is a constructor configuration. Named `tracked` scenarios use the separate distributed-belt controller.
+
+#### Native M113 arm checks
+
+The [Chrono 10.0.0 reference](../../functions/tests/fixtures/chrono-track-arm.csv) uses the actual `M113_Suspension` with a fixed chassis, rigid arm journal, no gravity, one free wheel and no shoes. The left arm runs with and without the linear shock. The right arm runs with the shock. The measured 75.26 kg arm and 35.56 kg road wheel use a 25,000 N m/rad spring, −10,000 N m preload, 500 N m s/rad rotational damping and an optional 100 N s/m linear damper. A vertical force at the wheel centre changes every 50 ms through 8,000, 42,000, 20,000 and 34,722 N. Chrono uses fully implicit Euler and sparse LU. PhysJS uses 96 solver sweeps with the other track bodies removed.
+
+| Maximum absolute difference at 60 measurement points | 400 Hz | 1,600 Hz |
+| --- | ---: | ---: |
+| Pitch (rad) | 0.00589 | 0.00162 |
+| Pitch speed (rad/s) | 0.2243 | 0.0635 |
+| Vertical wheel displacement (mm) | 1.753 | 0.478 |
+| Fore-aft wheel displacement (mm) | 0.662 | 0.191 |
+| Bar torque (N m) | 174.63 | 47.74 |
+| Shock length (mm) | 1.442 | 0.401 |
+| Shock force (N) | 5.406 | 1.543 |
+
+The initial effective pitch inertia is 6.2564375 kg m². The shock lever starts at −0.2507118 m. At 400 Hz the linearized implicit first step predicts −2.505730 rad/s with the shock. PhysJS measures −2.505730 and Chrono −2.507966 rad/s. The native solver updates the geometry within each step. PhysJS uses the entering geometry for constraint directions. The measured discrepancies decrease under refinement. The comparisons exclude impacts, hard-stop engagement, elastomer bushings and road loads. The example uses a shorter generic track loop and split-rim inertias. The reference isolates free wheel rotation with force through the wheel centre, so it does not measure spinning inertia under traction.
+
+A separate PhysJS check runs the complete 32-shoe example on a rigid floor with a 7,000 kg free chassis and two carriers. At 64 solver sweeps over the first eight 1 ms steps the peak connected pin gap was 0.169 mm, absolute bar torque reached 10,054.2 N m and the largest shock force was 3.407 N. Restoring the eighth step and advancing once with the Wasm rigid solver gave the same checkpoint bytes as continuing in TypeScript. This short check covers initial load transfer and replay only.
+
 ### Paired road wheels on rocker bogies
 
 Add `bogie` to the track options to pair consecutive road wheels on rigid walking beams. The [example](../../examples/articulated-track-bogie.json) has two wheels and one 3 kg beam. By default each pivot uses a hinge at the midpoint between the wheel centres. The beam starts parallel to chassis +Z. Its centre of mass lies on the pivot. Give the principal `inertia` in kg m² about local X, Y and Z and the angular `limits` in radians, including zero and within ±π/2. Positive rotation raises the rear end. The beam supplies inertia without a collision surface.

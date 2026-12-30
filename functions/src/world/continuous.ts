@@ -84,6 +84,13 @@ function rotationStep(
   if (!type.integrates || fields.asleep[slot]) return [0, 0, 0];
   const triple = (field: Float64Array) => Array.from(field.subarray(3 * slot, 3 * slot + 3));
   const w = triple(fields.angularVelocity);
+  // A gyroscopic Euler trial damped the velocity only after the full turn.
+  if (trial.integrator === 'gyroscopic-euler' && type.dynamic) {
+    const factor = 1 + seconds * fields.angularDamping[slot]!;
+    if (Number.isFinite(factor)) return scale(scale(w, factor), seconds);
+    const q = quaternionMultiply([...end.rotation], [...start.inverse]);
+    return scale(quaternionLog(q[0]! < 0 ? neg(q) : q).slice(1), 2);
+  }
   if (positionModel(trial, slot) === 'angular-momentum') {
     const inertia = triple(fields.inertia);
     if (inertia.every(Number.isFinite) && inertia.some((x) => x !== inertia[0])) {

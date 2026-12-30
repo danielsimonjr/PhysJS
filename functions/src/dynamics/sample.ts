@@ -91,6 +91,7 @@ export function loadSample(
   }
   const alpha = torqueAcceleration(world, slot);
   if (alpha) out.set(alpha, SAMPLE_LAYOUT.angular);
+  if (world.integrator === 'gyroscopic-euler') return;
   out[SAMPLE_LAYOUT.linearFactor] = 1 / (1 + dt * fields.linearDamping[slot]!);
   out[SAMPLE_LAYOUT.angularFactor] = 1 / (1 + dt * fields.angularDamping[slot]!);
 }

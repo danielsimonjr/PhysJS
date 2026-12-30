@@ -23,7 +23,7 @@ v = (v + a * dt) * (1 / (1 + dt * linearDamping))
 w = (w + angularAcceleration * dt) * (1 / (1 + dt * angularDamping))
 ```
 
-The constraint solver acts on these velocities. The host scans again because the solver may have woken bodies. For every integrating body, the kernel computes `x = x + v * dt`. The host evaluates angular acceleration with the MathTS principal-axis transform, projecting the input torque and output acceleration onto free world axes. Kinematic velocity updates and quaternion turns retain their reference host paths. Both phases operate on three internal components even for planar worlds. Acceleration is in m/s², time in seconds and angular velocity in rad/s. Both the default semi-implicit Euler and the angular-momentum integrator share this velocity phase.
+The constraint solver acts on these velocities. The host scans again because the solver may have woken bodies. For every integrating body, the kernel computes `x = x + v * dt`. The host evaluates angular acceleration with the MathTS principal-axis transform, projecting the input torque and output acceleration onto free world axes. Kinematic velocity updates and quaternion turns retain their reference host paths. Both phases operate on three internal components even for planar worlds. Acceleration is in m/s², time in seconds and angular velocity in rad/s. Both the default semi-implicit Euler and the angular-momentum integrator share this velocity phase. Gyroscopic Euler defers damping to the host after motion, using zero damping in the velocity kernel and a principal-frame correction before constraints.
 
 ## ABI and verification
 
@@ -58,4 +58,4 @@ The [132 external samples](../../functions/tests/fixtures/rapier-spin.csv) use R
 | Damped position in 2D and 3D (mm) | 1.007 | 0.258 |
 | Driven spin in 2D without damping (rad/s) | 0.00000227 | 0.00000489 |
 
-Both WASM builds produced the same snapshots as TypeScript at every sample. Undamped positions differed from Rapier by less than 1.3 µm. The damping comparison includes a timing difference. Rapier's first position in this experiment advances with the undamped velocity. PhysJS uses the damped velocity. Single-precision accumulation can grow with more steps. The [separate Chrono experiment](TENSOR.md) checks angular momentum and rotational energy.
+Both WASM builds produced the same snapshots as TypeScript at every sample. The table uses the angular-momentum integrator. The [gyroscopic Euler comparison](MOTION.md#gyroscopic-euler-and-damping-order) uses the same observations. Undamped positions differed from Rapier by less than 1.3 µm. The damping comparison includes a timing difference. Rapier's first position in this experiment advances with the undamped velocity. The angular-momentum integrator uses the damped velocity. Single-precision accumulation can grow with more steps. The [separate Chrono experiment](TENSOR.md) checks angular momentum and rotational energy.

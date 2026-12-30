@@ -24,7 +24,7 @@ import { PlanarFrame } from './box-frame';
 import { validatePlanar, planarSubsteps, currentFrame } from '../dynamics/box-planar';
 import { validateResponse } from '../dynamics/contact-response';
 import { planContacts } from '../collision/contacts';
-import { INTEGRATORS, positionModel } from '../dynamics/integrators';
+import { dampVelocities, INTEGRATORS, positionModel } from '../dynamics/integrators';
 import { SAMPLE_LAYOUT, loadSample } from '../dynamics/sample';
 import { updateSleep, wakeTouched } from '../dynamics/sleep';
 import {
@@ -317,6 +317,10 @@ export function beginStep(
   if (!collision.selected) coolDetachedClutches(world, dt);
   applySpringLoads(world);
   velocity(world, dt);
+  const integrator = INTEGRATORS[world.integrator];
+  if (integrator.beforeSolve)
+    for (const [slot, row] of integrating(world))
+      if (row.dynamic) integrator.beforeSolve(world, slot, dt);
   // Native speed limits use the entire recorded frame, including on a
   // refined CCD slice. Constraint impulses may subsequently add spin.
   const rotation = hooks?.[normalizedRotation];
@@ -395,6 +399,9 @@ export function beginStep(
     if (frame) frame.record(solve.batch.points);
     else queueContactReports(world, solve.batch.points, dt);
     if (!relax) move();
+    if (integrator.dampAfterMotion)
+      for (const [slot, row] of integrating(world))
+        if (row.dynamic) dampVelocities(store, slot, dt);
     finishTargets(world);
     flattenBodies(world);
     updateHingeAngles(world);

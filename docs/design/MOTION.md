@@ -284,7 +284,19 @@ Each `scene` records four native `World_CollideMover` queries with masks 1, 3, 7
 
 ## Integration and contacts
 
-Choose `integrator: 'angular-momentum'` for free precession of an asymmetric rigid body with finite principal moments. This variant transports spatial angular momentum through the orientation update, estimating angular velocity at the midpoint. Its translational update remains first-order semi-implicit Euler. The WASM factory delegates this integrator to the TypeScript path.
+Choose `integrator: 'angular-momentum'` for free precession of an asymmetric rigid body with finite principal moments. This variant transports spatial angular momentum through the orientation update, estimating angular velocity at the midpoint. Its translational update remains first-order semi-implicit Euler. The [WASM builds](WASM.md#spin-under-changing-loads) share the MathTS midpoint calculation with TypeScript.
+
+### Gyroscopic Euler and damping order
+
+Set `world.integrator` to `gyroscopic-euler` in a JSON or YAML scenario, or pass `integrator: 'gyroscopic-euler'` to `createWorld`. The default remains `semi-implicit-euler`. All three choices support TypeScript, scalar WASM and SIMD WASM.
+
+After applying forces and torques, rotate angular velocity into the principal frame. With angular velocity ω, diagonal moments I and angular momentum L = Iω, form a trial vector L′ = L − Δt (ω × L). Scale L′ to the length of L and transform I⁻¹L′ back to the world frame. Solve the contacts and joints using the corrected velocity. Advance the pose before applying the damping factors 1 / (1 + c Δt) to the final linear and angular velocities. This also changes the travel of damped bodies in 2D. The spin correction applies to 3D dynamic bodies with finite positive principal moments and free rotation. Locks still project the permitted motion. A continuous sweep recovers the turn before damping, including complete revolutions.
+
+This explicit update follows the [Rapier correction](https://github.com/dimforge/rapier/blob/475caa3ff4646fd9a796b67d14116256f4962bc7/src/dynamics/rigid_body.rs) and the [order of substep operations](https://github.com/dimforge/rapier/blob/475caa3ff4646fd9a796b67d14116256f4962bc7/src/dynamics/solver/staged_island_solver/worker.rs). Normalizing the momentum preserves its magnitude during the correction. Energy and world direction can drift. Use a shorter step for rapid precession.
+
+The [132 Rapier samples](WASM.md#spin-under-changing-loads) compare both integrators with identical inputs. At 120 Hz, the maximum driven 3D angular velocity difference fell from 0.02401 to below 0.000098 rad/s. The peak damped position difference fell from 1.007 mm to below 1.08 µm. At 480 Hz the largest angular velocity difference across all gyroscopic Euler cases was below 0.000106 rad/s. The reference uses single precision. [Tests](../../functions/tests/gyroscopic-euler.test.ts) cover the post-torque momentum length, prescribed kinematics, planar damping, full-turn CCD, and scenario replay.
+
+### Contact response
 
 Normal contacts default to hard impulse constraints. Set `solver: { contactStiffness: 20000, contactDamping: 120 }` to solve a unilateral spring and damper implicitly at each touching point. Units are N/m and N s/m. Damping controls energy loss in this mode. Tangential impulses are projected onto the Coulomb disk. Optional rolling and spinning friction coefficients in metres cap angular impulses relative to normal impulse.
 

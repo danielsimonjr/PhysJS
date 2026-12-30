@@ -4,6 +4,9 @@
  */
 
 import {
+  dotMultiply,
+  quaternionConjugate,
+  quaternionRotate,
   quaternionExp,
   quaternionMultiply,
   quaternionNormalize,
@@ -14,6 +17,7 @@ import {
   type IntegratorName,
   type World,
 } from '@danielsimonjr/physjs-core';
+import { cross, length, scale, sub } from '../collision/vector';
 import { locksAt } from '../world/mobility';
 import { SAMPLE_LAYOUT, worldInverseInertia } from './sample';
 
@@ -27,6 +31,10 @@ const ORIENTATION = BODY_FIELDS.rotation.components;
  * pose with the velocities the contact solver left.
  */
 export interface IntegratorFns {
+  /** Drift with the solved velocity, then damp it for the next step. */
+  readonly dampAfterMotion?: boolean;
+  /** Optional correction between external acceleration and constraint projection. */
+  readonly beforeSolve?: (world: World, slot: number, dt: number) => void;
   /** Velocity phase. */
   readonly velocity: (store: BodyStore, slot: number, sample: Float64Array, dt: number) => void;
   /** Orientation part of the position phase for batched translation. */
@@ -143,8 +151,48 @@ export function positionModel(world: World, slot: number): IntegratorName {
     : world.integrator;
 }
 
+/**
+ * Explicit Euler in principal coordinates, projected back onto the sphere
+ * of constant angular momentum magnitude. The leading error is first order
+ * in the step. This is a separate choice from midpoint momentum transport.
+ */
+function gyroscopicCorrection(world: World, slot: number, dt: number) {
+  if (world.dims !== 3 || locksAt(world, slot)?.rotation) return;
+  const { inertia, inverseInertia, angularVelocity, rotation } = world.bodies.fields;
+  const j = slot * ANGULAR;
+  const read = (values: Float64Array) => Array.from(values.subarray(j, j + 3));
+  const moments = read(inertia);
+  if (!moments.every((x) => x > 0 && Number.isFinite(x)) || moments.every((x) => x === moments[0]))
+    return;
+  const w = read(angularVelocity);
+  if (!w.some(Boolean)) return;
+  const q = Array.from(rotation.subarray(slot * ORIENTATION, (slot + 1) * ORIENTATION));
+  const omega = quaternionRotate(quaternionConjugate(q), w);
+  const momentum = dotMultiply(moments, omega) as number[];
+  const trial = sub(momentum, scale(cross(omega, momentum), dt));
+  const size = length(trial);
+  if (!size) return;
+  const corrected = scale(trial, length(momentum) / size);
+  const local = dotMultiply(corrected, read(inverseInertia)) as number[];
+  angularVelocity.set(quaternionRotate(q, local), j);
+}
+
+/** Apply damping once to the final velocities, including any relaxation solve. */
+export function dampVelocities(store: BodyStore, slot: number, dt: number) {
+  const { linearVelocity, angularVelocity, linearDamping, angularDamping } = store.fields;
+  const f = 1 / (1 + dt * linearDamping[slot]!);
+  const g = 1 / (1 + dt * angularDamping[slot]!);
+  for (let k = 0; k < LINEAR; k++) linearVelocity[slot * LINEAR + k]! *= f;
+  for (let k = 0; k < ANGULAR; k++) angularVelocity[slot * ANGULAR + k]! *= g;
+}
+
 /** Every integrator, keyed by its catalog name. */
 export const INTEGRATORS: Readonly<Record<IntegratorName, IntegratorFns>> = Object.freeze({
   'semi-implicit-euler': semiImplicitEuler,
   'angular-momentum': momentum,
+  'gyroscopic-euler': {
+    ...semiImplicitEuler,
+    beforeSolve: gyroscopicCorrection,
+    dampAfterMotion: true,
+  },
 });

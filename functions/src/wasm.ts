@@ -74,6 +74,7 @@ export function createWasmPhases(options: WasmOptions = {}) {
 
   function velocity(world: World, dt: number): void {
     const { bodies, gravity } = world;
+    const deferDamping = INTEGRATORS[world.integrator].dampAfterMotion;
     const fields = bodies.fields;
     const { linearVelocity: v, angularVelocity: w, force } = fields;
     let count = 0;
@@ -111,8 +112,8 @@ export function createWasmPhases(options: WasmOptions = {}) {
       }
       data[offset + 6] = fields.inverseMass[slot]!;
       data[offset + 7] = fields.gravityScale[slot]!;
-      data[offset + 8] = fields.linearDamping[slot]!;
-      data[offset + 12] = fields.angularDamping[slot]!;
+      data[offset + 8] = deferDamping ? 0 : fields.linearDamping[slot]!;
+      data[offset + 12] = deferDamping ? 0 : fields.angularDamping[slot]!;
       if (count === BATCH) flush();
     }
     if (count) flush();

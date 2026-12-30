@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { readFileSync } from 'node:fs';
+import { cube } from './plastic-cube';
 import {
   AdaptiveStepError,
   createFinitePlastic,
@@ -358,27 +359,6 @@ describe('associated Drucker–Prager flow', () => {
 
 // Chrono 10.0.0 ANCF brick fixtures are measured loads at F, nine components
 // row-major per row. Each path starts with a fresh brick and identity metric.
-function cube(
-  fixedCenter: boolean,
-  material: FinitePlasticOptions['elements'][number],
-  forceVolume: 'reference' | 'current'
-) {
-  const nodes = Array.from({ length: 9 }, (_, i) => ({
-    position: i === 8 ? [0.5, 0.5, 0.5] : [i & 1, (i >> 1) & 1, (i >> 2) & 1],
-    fixed: [0, 1, 2].map(() => fixedCenter || i !== 8),
-  }));
-  const elements = [];
-  // Connect each boundary triangle to the center.
-  for (const [a, b, c] of [
-    [1, 2, 4],
-    [2, 4, 1],
-    [4, 1, 2],
-  ] as const)
-    for (const k of [0, c])
-      for (const d of [a, b]) elements.push({ ...material, nodes: [k, k + d, k + a + b, 8] });
-  return createSparseFinitePlastic({ nodes, elements, forceVolume });
-}
-
 it('replays 90 Chrono 10 Drucker–Prager states on a dense tetrahedron and sparse cube', () => {
   const lines = readFileSync(new URL('fixtures/chrono-drucker-prager.csv', import.meta.url), 'utf8')
     .trim()

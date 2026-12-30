@@ -83,7 +83,7 @@ The dense and sparse solutions on the first two meshes agreed within 7 × 10⁻�
 
 ## Pressure-dependent plasticity
 
-For confinement-dependent strength and permanent dilation, set `druckerPrager` on individual tetrahedra. The [Drucker–Prager guide](DRUCKER_PRAGER.md) covers calibration, small and finite strains, sparse assembly, loading examples and measured Chrono 10 force differences. The following J2 models remain the default.
+For confinement-dependent strength, set `druckerPrager` on individual tetrahedra. Set [`dilationAngle`](DRUCKER_PRAGER.md#independent-dilation) in radians to control irreversible volume change independently. A non-associated material anywhere in the model selects residual-based Newton iterations with LU, including the sparse small-strain path. The [Drucker–Prager guide](DRUCKER_PRAGER.md) covers calibration, small and finite strains, sparse assembly, loading examples and measured Chrono 10 force differences. The following J2 models remain the default.
 
 ## Small-strain J2 plasticity
 
@@ -226,7 +226,7 @@ console.log(1 + s.displacement[3]!); // 1.161834243 m
 
 The current-volume integral uses fₐ = V₀ J P ∇Nₐ, with the original shape gradients and each element's own J. For L = δF F⁻¹ the derivative is δfₐ = V₀ J (δP + tr(L) P) ∇Nₐ. The extra term generally makes the tangent nonsymmetric, even at J = 1. The stress tensors, history update, lumped mass and material energy totals keep their original definitions. At a given displacement and history only the force and its derivative change. Solving under the same applied load can therefore change the equilibrium and subsequent history.
 
-Current-volume Newton iterations require a reduction in the force residual. The dense path uses LU. The sparse path assembles the free equations directly and uses pivoted LU. Its `linear` options include `ordering` (`NATURAL`, `COLAMD` or `MMD_AT_PLUS_A`), `maxRefinements` (default 2), `absoluteTolerance` and `relativeTolerance`. The linear report includes `factorNonzeros` and counts triangular solve pairs in `iterations`. MINRES controls `preconditioner` and `maxIterations` within `linear` apply only to the reference convention. The outer Newton `maxIterations` applies to either.
+Current-volume Newton iterations require a reduction in the force residual. The dense path uses LU. The sparse path assembles the free equations directly and uses pivoted LU. Its `linear` options include `ordering` (`NATURAL`, `COLAMD` or `MMD_AT_PLUS_A`), `maxRefinements` (default 2), `absoluteTolerance` and `relativeTolerance`. The linear report includes `factorNonzeros` and counts triangular solve pairs in `iterations`. MINRES controls `preconditioner` and `maxIterations` within `linear` apply only to associated flow with the reference convention. The outer Newton `maxIterations` applies to either.
 
 The [force tests](../../functions/tests/finite-plastic-volume.test.ts) check all entries of the tangent by central differences, solve for the analytical static and transient loads, and measure cyclic work. On a unit-axis tetrahedron with μ = 400 Pa, use elastic F = diag(a, b, 1) and follow the rectangle (1, 1) → (1.2, 1) → (1.2, 1.05) → (1, 1.05) → (1, 1). The curl of the current-volume axial loads is 2μ V₀ (log b − log a). Integrating around this loop gives −0.092447858 J of internal work, while the reference convention gives zero. The energy fields remain reference-volume diagnostics in both cases. This work difference occurs without yielding.
 
@@ -242,7 +242,7 @@ An isolated Linux C++ run of [Project Chrono 10.0.0](https://github.com/projectc
 
 Across the 24 states with J = 1, the largest absolute difference was 8.96 × 10⁻¹³ Pa for the single tetrahedron and 9.28 × 10⁻¹³ N for the cube reactions, rounded up. At the two states with J = 1.078 the native brick uses the current volume determinant in its Hencky force integral. Measured loads follow J P, giving a 7.8% difference relative to the PhysJS default. For H = 100 Pa the z reaction on the positive z face was 85.952303 N in Chrono and 79.733119 N with the PhysJS default. Both histories again agree on the next constant-volume step.
 
-With `forceVolume: 'current'` the sparse cube reproduced all 234 directly measured J2 force components across the 26 states within 9 × 10⁻¹³ N. The [Drucker–Prager replay](DRUCKER_PRAGER.md#project-chrono-1000-measurements) covers another 90 states. These comparisons use fully prescribed boundary paths and test element forces, with no claim about matching the dynamic integrators.
+With `forceVolume: 'current'` the sparse cube reproduced all 234 directly measured J2 force components across the 26 states within 9 × 10⁻¹³ N. The [Drucker–Prager replay](DRUCKER_PRAGER.md#project-chrono-1000-measurements) covers another 90 states with associated flow and [270 with varying dilatancy](DRUCKER_PRAGER.md#varying-the-dilatancy). These comparisons use fully prescribed boundary paths and test element forces, with no claim about matching the dynamic integrators.
 
 ## Planar beams with finite rotation
 

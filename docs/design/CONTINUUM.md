@@ -171,7 +171,7 @@ A proposed step of size h is solved once in full and again as two half steps fro
 |b − a| / ((2ᵖ − 1) × (absoluteTolerance + relativeTolerance × max(|a|, |b|)))
 ```
 
-Here p is the method order. The controller takes the maximum over free displacements and velocities, including beam angles and angular rates. For plasticity it also checks the equivalent plastic strain and every component of plastic strain or the inverse plastic metric relative to the identity, including elements with imposed motion on all axes. The two-half-step state is accepted when the ratio e is at most one. The next trial multiplies h by `0.9 × e^(−1/(p+1))`, bounded between 0.1 and 3. An inadmissible deformation, singular Newton system, iteration limit or failed line search halves the step. Each retry starts from the last accepted state.
+Here p is the method order. The controller takes the maximum over free displacements and velocities, including beam angles and angular rates. For plasticity it also checks the equivalent plastic strain and every component of plastic strain or the inverse plastic metric relative to the identity, including elements with imposed motion on all axes. For [non-associated Drucker–Prager flow](DRUCKER_PRAGER.md#work-and-dissipation), it also checks deviatoric plastic work per reference volume divided by the initial yield stress. The two-half-step state is accepted when the ratio e is at most one. The next trial multiplies h by `0.9 × e^(−1/(p+1))`, bounded between 0.1 and 3. An inadmissible deformation, singular Newton system, iteration limit or failed line search halves the step. Each retry starts from the last accepted state.
 
 | Option | Default | Meaning |
 | --- | --- | --- |

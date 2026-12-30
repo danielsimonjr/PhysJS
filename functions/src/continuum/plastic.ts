@@ -4,19 +4,22 @@ import { fields, finite, scalar, vector } from './common';
 import { solveNonlinear, solveSparseNonlinear } from './nonlinear';
 import { Triplets } from './sparse-solver';
 import {
+  solvePlasticLU,
+  type SparsePlasticSolverOptions,
+  type SparsePlasticSolveResult,
+} from './plastic-linear';
+export type { SparsePlasticSolverOptions, SparsePlasticSolveResult } from './plastic-linear';
+import {
+  nonAssociated,
   plasticDilation,
+  plasticEnergy,
   readDruckerPrager,
   returnDruckerPrager,
   type DruckerPragerOptions,
   type DruckerPragerResponse,
 } from './drucker-prager';
 export type { DruckerPragerOptions, DruckerPragerResponse } from './drucker-prager';
-import type {
-  SolidSolveResult,
-  SolidSolverOptions,
-  SparseSolidSolveResult,
-  SparseSolidSolverOptions,
-} from './solid';
+import type { SolidSolveResult, SolidSolverOptions } from './solid';
 import {
   createStructure,
   createSparseStructure,
@@ -34,7 +37,7 @@ export interface PlasticMaterial {
   readonly yieldStress: number;
   /** Increase of yield stress per unit equivalent plastic strain in Pa. Default zero. */
   readonly hardening?: number;
-  /** Associated pressure-dependent yield for tetrahedra. Omit for J2. */
+  /** Pressure-dependent yield for tetrahedra. Omit for J2. */
   readonly druckerPrager?: DruckerPragerOptions;
 }
 
@@ -55,7 +58,13 @@ export interface PlasticOptions extends Omit<StructureOptions, 'nodes' | 'elemen
 /** Internal variables retained between plastic load steps. */
 export type PlasticHistory =
   | { type: 'truss'; plasticStrain: number; equivalentPlasticStrain: number }
-  | { type: 'tetra'; plasticStrain: number[][]; equivalentPlasticStrain: number };
+  | {
+      type: 'tetra';
+      plasticStrain: number[][];
+      equivalentPlasticStrain: number;
+      /** Non-associated flow stores the accumulated q Δλ per reference volume in Pa. */
+      readonly deviatoricPlasticWork?: number;
+    };
 
 /** Dense structural model with plastic history. */
 export interface Plastic extends Omit<Structure, 'type' | 'stiffness'> {
@@ -140,10 +149,15 @@ function initialize(
     if (node.prescribed !== undefined) prescribed.set(vector('prescribed', node.prescribed), 3 * a);
   if (state.free.some((i) => prescribed[i] !== 0))
     throw new RangeError('Prescribed displacement requires a fixed axis');
-  const history: PlasticHistory[] = state.elements.map((e) =>
+  const history: PlasticHistory[] = state.elements.map((e, i) =>
     e.type === 'truss'
       ? { type: 'truss', plasticStrain: 0, equivalentPlasticStrain: 0 }
-      : { type: 'tetra', plasticStrain: tensor(() => 0), equivalentPlasticStrain: 0 }
+      : {
+          type: 'tetra',
+          plasticStrain: tensor(() => 0),
+          equivalentPlasticStrain: 0,
+          ...(nonAssociated(materials[i]!) && { deviatoricPlasticWork: 0 }),
+        }
   );
   return {
     ...state,
@@ -269,7 +283,8 @@ function tetraResponse(
       mu,
       bulk,
       q,
-      bulk * trace
+      bulk * trace,
+      old.deviatoricPlasticWork
     );
   const increment = cone?.increment ?? plasticIncrement(q, radius, 3 * mu + h);
   const equivalentPlasticStrain = old.equivalentPlasticStrain + increment;
@@ -293,7 +308,8 @@ function tetraResponse(
   // mixed terms coincide under associated flow, preserving symmetry.
   const shear = mu * factor;
   const tangentBulk = cone?.tangentBulk ?? bulk;
-  const mixed = cone?.mixed ?? 0;
+  const meanFromShear = cone?.meanFromShear ?? 0;
+  const shearFromVolume = cone?.shearFromVolume ?? 0;
   const projection =
     cone?.projection ?? (increment ? -3 * mu * ((3 * mu) / (3 * mu + h)) * (radius / q) : 0);
   const projections = gradients.map((g) => direction.map((row) => dot(row, g)));
@@ -313,7 +329,8 @@ function tetraResponse(
               ((tangentBulk - (2 * shear) / 3) * x[i]! * y[j]! +
                 shear * (x[j]! * y[i]! + (i === j ? xy : 0)) +
                 projection * projections[a]![i]! * projections[b]![j]! +
-                mixed * (x[i]! * projections[b]![j]! + projections[a]![i]! * y[j]!))
+                meanFromShear * x[i]! * projections[b]![j]! +
+                shearFromVolume * projections[a]![i]! * y[j]!)
           );
       }
     }
@@ -330,6 +347,7 @@ function tetraResponse(
     yieldStress,
     vonMises: factor * q,
     ...(cone && { druckerPrager: cone.diagnostic }),
+    ...(cone?.work !== undefined && { deviatoricPlasticWork: cone.work }),
   });
 }
 
@@ -358,9 +376,9 @@ function assemble(
     else if (e.type === 'tetra' && prior.type === 'tetra')
       tetraResponse(e, prior, material, local, out);
     else throw new TypeError('Mismatched plastic history');
-    const alpha = out.elements[k]!.equivalentPlasticStrain;
-    out.hardening += 0.5 * e.volume * material.hardening * alpha ** 2;
-    out.dissipated += e.volume * material.yieldStress * alpha;
+    const energy = plasticEnergy(material, out.elements[k]!, e.volume);
+    out.hardening += energy.hardening;
+    out.dissipated += energy.dissipated;
   }
   finite(out.internal);
   if (![out.elastic, out.dissipated, out.hardening].every(Number.isFinite))
@@ -435,6 +453,9 @@ function commit(s: Plastic | SparsePlastic, history: readonly PlasticHistory[]):
         }
       : {
           type: 'tetra',
+          ...(e.deviatoricPlasticWork !== undefined && {
+            deviatoricPlasticWork: e.deviatoricPlasticWork,
+          }),
           plasticStrain: e.plasticStrain,
           equivalentPlasticStrain: e.equivalentPlasticStrain,
         }
@@ -460,9 +481,19 @@ export function stepPlastic(
 
 function solveSparse(
   s: SparsePlastic,
-  options: SparseSolidSolverOptions,
+  options: SparsePlasticSolverOptions,
   dt?: number
-): SparseSolidSolveResult {
+): SparsePlasticSolveResult {
+  if (s.materials.some(nonAssociated)) {
+    const { report, history } = solvePlasticLU(
+      s,
+      (u, prior, add) => assemble(s, u, prior, add),
+      options,
+      dt
+    );
+    commit(s, history);
+    return report;
+  }
   const { report, history } = solveSparseNonlinear<readonly PlasticHistory[]>(
     s,
     {
@@ -484,8 +515,8 @@ function solveSparse(
 /** Ramp loads and support targets from the previous accepted state using sparse tangents. */
 export function solveSparsePlastic(
   s: SparsePlastic,
-  options: SparseSolidSolverOptions = {}
-): SparseSolidSolveResult {
+  options: SparsePlasticSolverOptions = {}
+): SparsePlasticSolveResult {
   return solveSparse(s, options);
 }
 
@@ -493,8 +524,8 @@ export function solveSparsePlastic(
 export function stepSparsePlastic(
   s: SparsePlastic,
   dt: number,
-  options: SparseSolidSolverOptions = {}
-): SparseSolidSolveResult {
+  options: SparsePlasticSolverOptions = {}
+): SparsePlasticSolveResult {
   scalar('dt', dt);
   scalar('time', s.time + dt);
   return solveSparse(s, options, dt);

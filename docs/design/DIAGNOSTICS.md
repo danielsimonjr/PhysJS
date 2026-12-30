@@ -1132,6 +1132,16 @@ The [tests](../../functions/tests/box-island-splits.test.ts) compare 20 recordin
 
 The captures used one native worker. Replay checks current joints and accepted solid contacts synchronously. Results can differ for contacts added or removed while a split is pending, speculative contacts, several simultaneous attachment edits, changing compound geometry, off-centre principal frames and close threshold decisions.
 
+#### Waking connected bodies before the next step
+
+With `sleepOrder: 'box'`, replacing geometry, removing a shape or regenerating a collision filter releases its touching solid contacts immediately. Each release wakes the entire sleeping group before the next command runs. This matters for an impulse with `wake = false` applied to a joint-connected peer. Ordinary PhysJS collider edits keep their existing wake policy.
+
+Changing an unattached shape or moving a new surface into a sleeping group does not by itself wake that group during ordered Box replay. A pair first discovered with both endpoints asleep or fixed can have a broadphase slot before its first manifold. Replaying a material change preserves sleep. When a planar chain is destroyed, its segments release contacts in authored order. Within a shape, the newest surviving contact allocation is visited first.
+
+The [paired controls](../../functions/tests/box-wake-edits.test.ts) use four separate 1 m distance joints with two 0.25 m balls each. On frame 3, disable one fixed support’s mask, resize a free mobile ball, enlarge a previously separated support and shrink a second touching support. Give all four peers a 0.125 m/s impulse with waking disabled. Both [Box2D 3.2.0](../../functions/tests/fixtures/wake-edit-b2.csv) and [Box3D 0.1.0](../../functions/tests/fixtures/wake-edit-b3.csv) report only bodies 11, 12, 2 and 3, in that order. Their two free peers reach 0.124999903 m/s. Reversing the edits on sleeping groups at frame 6 transfers no velocity. Removing both touching supports at frame 9 again enables both impulses. The [Box2D rail](../../functions/tests/fixtures/wake-edit-chain.csv) remains asleep after a friction change, then reports 4, 5, 2 and 3 on removal. The tests check move order, sleep flags and peer speeds within 1e-7 m/s on both steppers, including restarts immediately before the edits.
+
+A retained PhysJS touch identifies a releasable contact. Positive-gap speculative points, a changing mesh triangle representative or missing allocation history can change which members wake first. Imported solver sets provide the strongest restart match.
+
 ### Frame-end sensors
 
 Use `sensorTiming: 'frame-end'` with `replayBoxRecording` or `replayBoxCommands` to update subscribed sensor pairs after each recorded frame. The default `'detection'` samples them during each PhysJS contact pass. Contact reports and the ordinary event queue keep their previous timing in both modes. For every retained frame, `sensorHistory.get(frame)?.get(sensorHandle)` lists subscribed PhysJS visitor handles in ascending order. A missing entry for a retained frame means there are no reported visitors for that sensor.

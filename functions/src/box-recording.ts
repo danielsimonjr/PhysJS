@@ -892,7 +892,8 @@ function shapeCommand(
   discovery?: SpatialDiscovery,
   allocations?: BoxContactEvents,
   preserveProxy = false,
-  changed?: Set<bigint>
+  changed?: Set<bigint>,
+  islands?: BoxIslands
 ) {
   const planar = world.dims === 2;
   const first = handles[0]!;
@@ -949,6 +950,7 @@ function shapeCommand(
       )
         continue;
       if (reset) {
+        if (h === first) islands?.resetProxy(handles);
         allocations?.invalidate(h);
         if (h === first && handles.length > 1 && allocations?.retainFilters) {
           // Native filter regeneration walks one newest-first body list
@@ -1490,7 +1492,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
   const events = new BoxEvents(
     world,
     shapeParts,
-    detects,
+    islands ? (pair) => islands.detects(pair) && detects(pair) : detects,
     options.subscriptions,
     options.preSolve,
     contacts
@@ -1764,6 +1766,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
     const allocations = contacts ?? stagedContacts;
     const old =
       orderedSensors && (handles.length > 1 || geometry.length > 1) ? handles.slice() : undefined;
+    islands?.resetProxy(handles);
     discovery?.detach(handles, true);
     proxies?.changed.add(id);
     if (allocations) for (const h of handles) allocations.invalidate(h);
@@ -1920,9 +1923,13 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
     const r = new Payload(payload, world.dims);
     try {
       if (closed) throw new RangeError('operation after end marker');
-      geometryEdits?.before(afterFrame, commandsSinceStep);
-      edits?.before(afterFrame, commandsSinceStep);
-      commandsSinceStep++;
+      if (geometryEdits || edits) {
+        const start = world.events.length;
+        geometryEdits?.before(afterFrame, commandsSinceStep);
+        edits?.before(afterFrame, commandsSinceStep);
+        commandsSinceStep++;
+        islands?.finishShapeEdit(start);
+      }
 
       const kind = queryKind(world.dims, op);
       if (pendingTag && !kind) throw new RangeError('query tag without following query');
@@ -2056,7 +2063,9 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
         const id = r.id(),
           handles = shapeParts.get(id);
         if (!handles) throw new RangeError('unbound native shape ' + id);
+        const start = world.events.length;
         if (op < 0x50) {
+          islands?.resetProxy(handles);
           const body = world.colliders.byHandle.get(handles[0]!)!.body;
           orderedSensors?.detach(id);
           discovery?.detach(handles);
@@ -2090,15 +2099,21 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
               discovery,
               contacts ?? stagedContacts,
               admission || directed || !!proxies,
-              proxies?.changed
+              proxies?.changed,
+              islands
             );
         }
+        // Wind applies a physical load, unlike shape and material edits.
+        if (op !== (world.dims === 2 ? 0x5f : 0x5b)) islands?.finishShapeEdit(start);
       } else if (world.dims === 2 && op >= 0x71 && op <= 0x73) {
         const id = r.id(),
           chain = chains.get(id);
         if (chain === undefined) throw new RangeError('unbound native chain ' + id);
+        const start = world.events.length;
         if (op === 0x71) {
-          for (const h of getChainSegments(world, chain)) {
+          const segments = getChainSegments(world, chain);
+          islands?.resetProxy(segments, true);
+          for (const h of segments) {
             const key = shapeFilters.get(h)?.shapeId;
             if (key !== undefined) {
               pool?.drop(key);
@@ -2124,6 +2139,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
           for (const h of index === undefined ? handles : [handles[index]!])
             surfaces.set(h, settings.surface);
         }
+        islands?.finishShapeEdit(start);
       } else {
         const id = r.id(),
           body = bodies.get(id);

@@ -22,6 +22,8 @@ function definition(model) {
   add('Instantiate', [I, P, P, P, I, I], P);
   add('FreeInstance', [], 'void');
   add('SetupExperiment', [I, D, D, I, D]);
+  if (model.maxOutputDerivativeOrder) add('GetRealOutputDerivatives', [P, N, P, P]);
+  if (model.providesDirectionalDerivatives) add('GetDirectionalDerivative', [P, N, P, N, P, P]);
   for (const name of ['EnterInitializationMode', 'ExitInitializationMode', 'Terminate', 'Reset'])
     add(name);
   for (const type of ['Real', 'Boolean', 'String', 'Integer']) {
@@ -130,6 +132,30 @@ export function openFmi2Library(model, path, { name = 'trial', resourceURI } = {
     exitInitializationMode: () => invoke('ExitInitializationMode'),
     terminate: () => invoke('Terminate'),
     reset: () => invoke('Reset'),
+    ...(model.maxOutputDerivativeOrder && {
+      getRealOutputDerivatives(refs, orders) {
+        if (refs.length !== orders.length) throw new RangeError('invalid FMI 2 derivative orders');
+        const out = new Float64Array(refs.length);
+        invoke('GetRealOutputDerivatives', refs, refs.length, orders, out);
+        return out;
+      },
+    }),
+    ...(model.providesDirectionalDerivatives && {
+      getDirectionalDerivative(unknowns, knowns, seed) {
+        if (knowns.length !== seed.length) throw new RangeError('invalid FMI 2 seed length');
+        const out = new Float64Array(unknowns.length);
+        invoke(
+          'GetDirectionalDerivative',
+          unknowns,
+          unknowns.length,
+          knowns,
+          knowns.length,
+          seed,
+          out
+        );
+        return out;
+      },
+    }),
     getReal: (r) => get('Real', r, new Float64Array(r.length)),
     setReal: (r, v) => set('Real', r, v),
     getInteger: (r) => get('Integer', r, new Int32Array(r.length)),

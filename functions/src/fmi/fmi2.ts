@@ -1,12 +1,13 @@
 import {
   children,
+  outputOrder,
   element,
   field,
   flag,
   type Fmi3Description,
   type FmiXmlNode,
 } from './description';
-import { status, type Fmi3Component, type Fmi3Status } from './instance';
+import { status, type Fmi3Component, type Fmi3Status, type FmiDerivative } from './instance';
 import { createSession, type Fmi3Experiment } from './session';
 
 const types = {
@@ -100,6 +101,8 @@ export function parseFmi2Description(
     guid,
     instantiationToken: guid,
     variableStep: exchange || flag(api, 'canHandleVariableCommunicationStepSize'),
+    ...(!exchange && { maxOutputDerivativeOrder: outputOrder(api) }),
+    providesDirectionalDerivatives: flag(api, 'providesDirectionalDerivative'),
     needsCompletedStep: exchange && !flag(api, 'completedIntegratorStepNotNeeded'),
     eventIndicators: count(field(root, 'numberOfEventIndicators')),
     continuousStates: Object.freeze(continuousStates),
@@ -111,6 +114,8 @@ export function parseFmi2Description(
 
 /** Host accessors throw on failed getters. Calls use the FMI 2 C scalar types. */
 export interface Fmi2Component {
+  getDirectionalDerivative?: FmiDerivative;
+  getRealOutputDerivatives?(ref: Uint32Array, orders: Int32Array): Float64Array;
   setupExperiment(
     tolerance: number | undefined,
     startTime: number,
@@ -147,7 +152,17 @@ export function fmi2Accessors(unit: Fmi2Component) {
     terminate: () => unit.terminate(),
     reset: () => unit.reset(),
     getFloat64: unit.getReal.bind(unit),
+    ...(unit.getDirectionalDerivative && {
+      getDirectionalDerivative: unit.getDirectionalDerivative.bind(unit),
+    }),
     setFloat64: unit.setReal.bind(unit),
+    ...(unit.getRealOutputDerivatives && {
+      getOutputDerivatives: (requests: [number, number][]) =>
+        unit.getRealOutputDerivatives!(
+          Uint32Array.from(requests, ([ref]) => ref),
+          Int32Array.from(requests, ([, order]) => order)
+        ),
+    }),
     ...(unit.getInteger && { getInt32: unit.getInteger.bind(unit) }),
     ...(unit.setInteger && { setInt32: unit.setInteger.bind(unit) }),
     ...(unit.getBoolean && { getBoolean: unit.getBoolean.bind(unit) }),

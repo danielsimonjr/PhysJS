@@ -48,6 +48,9 @@ export interface Fmi3Description {
   readonly modelIdentifier: string;
   readonly instantiationToken: string;
   readonly variableStep: boolean;
+  readonly maxOutputDerivativeOrder?: number;
+  readonly providesDirectionalDerivatives?: boolean;
+  readonly providesAdjointDerivatives?: boolean;
   readonly hasEventMode?: boolean;
   readonly providesIntermediateUpdate?: boolean;
   readonly canReturnEarlyAfterIntermediateUpdate?: boolean;
@@ -78,6 +81,14 @@ export function flag(node: FmiXmlNode, name: string) {
   if (v === 'true' || v === '1') return true;
   if (v == null || v === 'false' || v === '0') return false;
   throw new TypeError('invalid FMI ' + name);
+}
+
+export function outputOrder(api: FmiXmlNode) {
+  const text = api.getAttribute?.('maxOutputDerivativeOrder');
+  if (text == null) return 0;
+  if (!/^\d+$/.test(text) || Number(text) > 0xffffffff)
+    throw new RangeError('invalid FMI maximum output derivative order');
+  return Number(text);
 }
 
 function unsigned(text: string) {
@@ -268,7 +279,10 @@ export function parseFmi3(
     modelIdentifier,
     state,
     serializedState,
+    providesDirectionalDerivatives: flag(co, 'providesDirectionalDerivatives'),
+    providesAdjointDerivatives: flag(co, 'providesAdjointDerivatives'),
     ...(mode === 'CoSimulation' && {
+      maxOutputDerivativeOrder: outputOrder(co),
       hasEventMode: flag(co, 'hasEventMode'),
       providesIntermediateUpdate,
       canReturnEarlyAfterIntermediateUpdate,

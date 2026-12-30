@@ -1,5 +1,6 @@
 export type {
   Fmi3Component,
+  FmiDerivative,
   Fmi3Instance,
   Fmi3Status,
   Fmi3Step,

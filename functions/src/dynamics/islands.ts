@@ -34,8 +34,10 @@ function layout(batch: SolverBatch) {
   for (const row of rows) {
     if (takesImpulse(row.a)) bodies.add(row.a);
     if (takesImpulse(row.b)) bodies.add(row.b);
-    if (row.coupled && takesImpulse(row.coupled.a)) bodies.add(row.coupled.a);
-    if (row.coupled && takesImpulse(row.coupled.b)) bodies.add(row.coupled.b);
+    for (let pair = row.coupled; pair; pair = pair.coupled) {
+      if (takesImpulse(pair.a)) bodies.add(pair.a);
+      if (takesImpulse(pair.b)) bodies.add(pair.b);
+    }
   }
   return { bodies, rows, size: 6 * bodies.size + rows.length };
 }

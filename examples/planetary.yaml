@@ -1,0 +1,20 @@
+version: 1
+world: { dims: 2, gravity: [0, 0] }
+assets:
+  - { id: support, body: { type: static } }
+  - { id: carrier, body: { type: dynamic, mass: 1, inertia: [2] } }
+  - { id: left, body: { type: dynamic, mass: 1, inertia: [1] } }
+  - { id: right, body: { type: dynamic, mass: 1, inertia: [3] } }
+instances:
+  - { id: frame, asset: support }
+  - { id: carrier, asset: carrier }
+  - { id: left, asset: left, position: [-2, 0] }
+  - { id: right, asset: right, position: [2, 0] }
+joints:
+  - { id: c, type: revolute, bodyA: frame, bodyB: carrier, anchorA: [0, 0] }
+  - { id: l, type: revolute, bodyA: frame, bodyB: left, anchorA: [-2, 0] }
+  - { id: r, type: revolute, bodyA: frame, bodyB: right, anchorA: [2, 0] }
+planetaries:
+  - id: axle
+    ports: [c, l, r]
+    ratios: [-2, 1, 1]

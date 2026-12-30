@@ -248,13 +248,30 @@ export interface JointRecord {
   readonly reaction?: JointReaction & {
     readonly motor?: JointReaction;
     readonly mimic?: JointReaction;
+    readonly planetary?: JointReaction;
     readonly spring?: JointReaction;
     readonly steering?: JointReaction;
   };
 }
 
+/** One bilateral angular constraint on three ports. A false entry denotes a grounded port.
+ * Normalize the coefficients for the mass solve and retain the authored ratios
+ * for position and speed readback. */
+export interface PlanetaryRecord<Port = JointHandle> {
+  readonly id: string;
+  readonly ports: readonly (Port | false)[];
+  readonly ratios: readonly number[];
+  readonly coefficients: readonly number[];
+  readonly phase: number;
+  readonly stabilization: number;
+  readonly impulse: Float64Array;
+  readonly force: Float64Array;
+}
+
 /** Joints of a world, keyed by handle. */
 export interface JointStore {
+  /** Named three-port constraints on existing shaft joints. */
+  planetaries?: Map<string, PlanetaryRecord>;
   /** Next handle to hand out. */
   next: number;
   /** Live joints. */

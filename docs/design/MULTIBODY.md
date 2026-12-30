@@ -637,6 +637,28 @@ The [regression tests](../../functions/tests/reference-mixed.test.ts) check the 
 
 Mechanisms can exchange contact impulses with one another and with ordinary static, kinematic and dynamic bodies. Scene joints can constrain translation, rotation and travel between separate models. Ordinary world joints cannot use mapped link proxies. By default the world solves ordinary contacts and joints first, so a subsequent link impulse reaches the rest of a stack on later steps. Enable `coupleRigidBodies` for same-step propagation. Discrete link detection with a speculative margin is the default. Fast motion can tunnel. Enable [continuous link contacts](#continuous-link-contacts) for fast links and increase solver sweeps for crowded contact patches. Use shorter scene steps to check convergence. Dense joint solves and the rollback snapshot make this path best suited to small mechanisms.
 
+## Planetary gears
+
+Use `planetaries` to connect three relative rotary coordinates in one mechanism. The [transmission guide](TRANSMISSIONS.md#planetary-gears-and-open-differentials) describes the coefficient signs, grounded ports, phase options and Chrono measurements. Refer to each shaft by its link ID.
+
+```ts
+import { createMultibody, multibodyPlanetaryState, stepMultibody } from '@danielsimonjr/physjs';
+
+const model = createMultibody({
+  gravity: [0, 0, 0],
+  links: [
+    { id: 'carrier', type: 'revolute', mass: 1, inertia: [2, 2, 2] },
+    { id: 'left', type: 'revolute', mass: 1, inertia: [1, 1, 1] },
+    { id: 'right', type: 'revolute', mass: 1, inertia: [3, 3, 3] },
+  ],
+  planetaries: [{ id: 'axle', ports: ['carrier', 'left', 'right'] }],
+});
+stepMultibody(model, 1 / 240, [12, 0, 0]);
+console.log(multibodyPlanetaryState(model, 'axle').torques); // [−7.2, 3.6, 3.6] N m
+```
+
+The solver projects the constant three-port Jacobian alongside bilateral loops and mimic constraints. The projected mobility applies to forward dynamics, impulses, drives, stops and scene contacts. For phase tracking, the reduced solver corrects weighted angle error over one ordinary substep and includes the phase residual in inverse kinematics. The impulse and mean torque arrays cover the last accepted step, including subdivisions. Positions and velocities retain the tree coordinates. As with loops, the mass matrix and inverse dynamics describe the open tree. The three ports must belong to the same mechanism. Use revolute or hinge links, with at most one stationary `{ fixed: true }` port.
+
 ## Scalar mimic constraints
 
 A scalar link can follow the coordinate of another link on the same mechanism. Use the source **link ID** in `mimic.joint`. For [URDF imports](URDF.md#mimic-joints), PhysJS translates each source joint name to its child link ID automatically.

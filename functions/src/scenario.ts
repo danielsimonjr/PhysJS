@@ -39,6 +39,7 @@ import {
   type ScenarioSoftClusterJoint,
 } from './soft-cluster-scenario';
 import { bindMimics, mimicGraph, type JointMimic } from './joints/mimic';
+import { addPlanetary, type PlanetaryDescriptor } from './joints/planetary';
 import { addJoint } from './joints/joints';
 import {
   createSoil,
@@ -224,6 +225,8 @@ export interface Scenario {
   readonly instances: readonly ScenarioInstance[];
   readonly voxelLinks?: readonly ScenarioVoxelLink[];
   readonly joints?: readonly ScenarioJoint[];
+  /** Ports refer to named rotary joints. */
+  readonly planetaries?: readonly PlanetaryDescriptor[];
   readonly controllers?: readonly ScenarioController[];
   readonly hydraulics?: readonly ScenarioHydraulic[];
   readonly softBodies?: readonly ScenarioSoftBody[];
@@ -260,6 +263,7 @@ const rootKeys = new Set([
   'instances',
   'voxelLinks',
   'joints',
+  'planetaries',
   'controllers',
   'hydraulics',
   'softBodies',
@@ -435,10 +439,12 @@ function build(scenario: Scenario): LoadedScenario {
   const joints = new Map<string, JointHandle>();
   const specs = rows('joints', scenario.joints ?? []);
   const graph = mimicGraph(specs);
+  const planetaries = rows('planetaries', scenario.planetaries ?? []);
+  const shafts = new Set([...planetaries.values()].flatMap((p) => p.ports));
   for (const joint of specs.values()) {
     const { id, bodyA, bodyB, mimic: _m, initialAngle, ...descriptor } = joint;
     const winding =
-      (graph.home.has(id) || initialAngle !== undefined) &&
+      (graph.home.has(id) || shafts.has(id) || initialAngle !== undefined) &&
       (joint.type === 'hinge' || joint.type === 'revolute') &&
       joint.continuousAngle === undefined;
     joints.set(
@@ -452,6 +458,15 @@ function build(scenario: Scenario): LoadedScenario {
     );
   }
   bindMimics(world, specs, joints, graph);
+  for (const spec of planetaries.values()) {
+    if (!Array.isArray(spec.ports)) throw new TypeError('expected planetary ports array');
+    addPlanetary(world, {
+      ...spec,
+      ports: spec.ports.map((name) =>
+        typeof name === 'object' ? name : resolve(joints, name, 'planetary joint')
+      ),
+    });
+  }
   const hydraulics = new Map<string, LoadedHydraulic>();
   for (const [id, spec] of rows('hydraulics', scenario.hydraulics ?? [])) {
     const { id: _, bodyA, bodyB, state, options, ...pins } = spec;

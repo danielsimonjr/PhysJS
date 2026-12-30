@@ -332,6 +332,7 @@ function advanceOnce(
       m.limitImpulse,
       ...(m.loops ?? []).flatMap((l) => [l.impulse, l.force]),
       ...(m.mimics ?? []).flatMap((l) => [l.impulse, l.force]),
+      ...(m.planetaries ?? []).flatMap((l) => [l.impulse, l.force]),
     ]) {
       if (states.has(field)) throw new RangeError('expected distinct multibody states');
       states.add(field);
@@ -466,12 +467,11 @@ function advanceOnce(
         joints: [],
         points: [],
       };
-      const rows = (r: Row) =>
-        sharedSlots.has(r.a.slot) ||
-        sharedSlots.has(r.b.slot) ||
-        (r.coupled && (sharedSlots.has(r.coupled.a.slot) || sharedSlots.has(r.coupled.b.slot)))
-          ? shared
-          : ordinaryRows;
+      const rows = (r: Row) => {
+        for (let pair: Row | undefined = r; pair; pair = pair.coupled)
+          if (sharedSlots.has(pair.a.slot) || sharedSlots.has(pair.b.slot)) return shared;
+        return ordinaryRows;
+      };
       for (const joint of pending.batch.joints) rows(joint).joints.push(joint);
       for (const point of pending.batch.points) rows(point.normal).points.push(point);
       solveRows(ordinaryRows);

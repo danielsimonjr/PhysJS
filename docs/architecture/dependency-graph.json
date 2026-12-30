@@ -3,9 +3,9 @@
     "name": "physjs",
     "schemaVersion": "2.0.0",
     "language": "typescript",
-    "totalFiles": 452,
+    "totalFiles": 458,
     "totalModules": 5,
-    "totalExports": 1982
+    "totalExports": 2013
   },
   "modules": {
     "src": {
@@ -533,6 +533,7 @@
               "JointDescriptor",
               "JointHandle",
               "JointRecord",
+              "PlanetaryRecord",
               "JointStore"
             ],
             "typeOnly": true
@@ -671,6 +672,7 @@
           "JointDescriptor",
           "JointHandle",
           "JointRecord",
+          "PlanetaryRecord",
           "JointStore",
           "NumericInput",
           "NumericOutput",
@@ -872,6 +874,7 @@
           "JointAxisControls",
           "JointDescriptor",
           "JointRecord",
+          "PlanetaryRecord",
           "JointStore"
         ]
       },
@@ -1649,6 +1652,7 @@
             "file": "functions/src/box-material.ts",
             "imports": [
               "boxSurface",
+              "withUnusedSlotZero",
               "NativeMaterial",
               "BoxSurface"
             ],
@@ -1979,6 +1983,13 @@
             "typeOnly": true
           },
           {
+            "file": "functions/src/world/colliders.ts",
+            "imports": [
+              "readMaterial"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "functions/src/collision/vector.ts",
             "imports": [
               "sub"
@@ -2007,6 +2018,7 @@
           "NativeMaterial",
           "coefficients",
           "boxSurface",
+          "withUnusedSlotZero",
           "bindSurfaces",
           "boxMixer"
         ]
@@ -2324,6 +2336,7 @@
             "file": "functions/src/box-material.ts",
             "imports": [
               "bindSurfaces",
+              "withUnusedSlotZero",
               "boxSurface",
               "boxMixer",
               "coefficients",
@@ -4894,7 +4907,8 @@
           {
             "file": "functions/src/collision/voxel-contact.ts",
             "imports": [
-              "voxelFaces"
+              "voxelFaces",
+              "VoxelPoseAtImpact"
             ],
             "typeOnly": false
           },
@@ -5145,6 +5159,7 @@
         ],
         "exports": [
           "parallelFrames",
+          "VoxelPoseAtImpact",
           "voxelFaces"
         ]
       },
@@ -5268,7 +5283,9 @@
             "file": "functions/src/continuum/planar-beam.ts",
             "imports": [
               "stepPlanarBeam",
-              "PlanarBeam"
+              "stepSparsePlanarBeam",
+              "PlanarBeam",
+              "SparsePlanarBeam"
             ],
             "typeOnly": false
           },
@@ -5921,7 +5938,9 @@
             "file": "functions/src/continuum/planar-beam.ts",
             "imports": [
               "createPlanarBeam",
+              "createSparsePlanarBeam",
               "PlanarBeam",
+              "SparsePlanarBeam",
               "PlanarBeamOptions"
             ],
             "typeOnly": false
@@ -5981,10 +6000,18 @@
               "PlanarBeamOptions",
               "PlanarBeamResponse",
               "PlanarBeamResult",
+              "SparsePlanarBeam",
+              "SparsePlanarBeamResponse",
+              "SparsePlanarBeamSolveResult",
+              "SparsePlanarBeamSolverOptions",
               "createPlanarBeam",
+              "createSparsePlanarBeam",
               "planarBeamResponse",
               "solvePlanarBeam",
-              "stepPlanarBeam"
+              "solveSparsePlanarBeam",
+              "sparsePlanarBeamResponse",
+              "stepPlanarBeam",
+              "stepSparsePlanarBeam"
             ],
             "typeOnly": false
           },
@@ -6589,9 +6616,24 @@
         ]
       },
       "functions/src/continuum/planar-beam.ts": {
-        "externalDependencies": [],
+        "externalDependencies": [
+          "@danielsimonjr/mathts-functions"
+        ],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "functions/src/continuum/spatial-linear.ts",
+            "imports": [
+              "denseTangent",
+              "sparseSystem",
+              "sparseTangent",
+              "SpatialAdd",
+              "SpatialLinearReport",
+              "SparseSpatialSolverOptions",
+              "SparseSpatialSolveResult"
+            ],
+            "typeOnly": false
+          },
           {
             "file": "functions/src/world/validate.ts",
             "imports": [
@@ -6633,10 +6675,18 @@
           "PlanarBeam",
           "PlanarBeamResult",
           "PlanarBeamResponse",
+          "SparsePlanarBeam",
+          "SparsePlanarBeamResponse",
+          "SparsePlanarBeamSolverOptions",
+          "SparsePlanarBeamSolveResult",
           "createPlanarBeam",
+          "createSparsePlanarBeam",
           "planarBeamResponse",
+          "sparsePlanarBeamResponse",
           "solvePlanarBeam",
-          "stepPlanarBeam"
+          "stepPlanarBeam",
+          "solveSparsePlanarBeam",
+          "stepSparsePlanarBeam"
         ]
       },
       "functions/src/continuum/plastic.ts": {
@@ -10704,6 +10754,17 @@
             "typeOnly": false
           },
           {
+            "file": "functions/src/joints/planetary.ts",
+            "imports": [
+              "addPlanetary",
+              "removePlanetary",
+              "getPlanetaryState",
+              "PlanetaryDescriptor",
+              "PlanetaryState"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "functions/src/world/create-world.ts",
             "imports": [
               "createWorld"
@@ -10974,6 +11035,10 @@
               "SparseModeError",
               "SparseModeOptions",
               "SparseModeReport",
+              "SparsePlanarBeam",
+              "SparsePlanarBeamResponse",
+              "SparsePlanarBeamSolveResult",
+              "SparsePlanarBeamSolverOptions",
               "SparsePlastic",
               "SparsePlasticResponse",
               "SparseSolid",
@@ -11031,6 +11096,7 @@
               "createShell",
               "createSolid",
               "createSparseFinitePlastic",
+              "createSparsePlanarBeam",
               "createSparsePlastic",
               "createSparseSolid",
               "createSparseSpatialBeam",
@@ -11100,6 +11166,7 @@
               "solveShell",
               "solveSolid",
               "solveSparseFinitePlastic",
+              "solveSparsePlanarBeam",
               "solveSparsePlastic",
               "solveSparseSolid",
               "solveSparseSpatialBeam",
@@ -11109,6 +11176,7 @@
               "solveSpatialShell",
               "solveStatic",
               "sparseFinitePlasticResponse",
+              "sparsePlanarBeamResponse",
               "sparsePlasticResponse",
               "sparseSolidModes",
               "sparseSolidResponse",
@@ -11132,6 +11200,7 @@
               "stepSoftBodies",
               "stepSolid",
               "stepSparseFinitePlastic",
+              "stepSparsePlanarBeam",
               "stepSparsePlastic",
               "stepSparseSolid",
               "stepSparseSpatialBeam",
@@ -11489,6 +11558,7 @@
               "multibodyLoopState",
               "multibodyMassMatrix",
               "multibodyMimicState",
+              "multibodyPlanetaryState",
               "multibodySceneJointState",
               "setMultibodyDrive",
               "setMultibodySceneJointDrive",
@@ -11949,6 +12019,11 @@
           "addJoint",
           "getJoint",
           "removeJoint",
+          "addPlanetary",
+          "removePlanetary",
+          "getPlanetaryState",
+          "PlanetaryDescriptor",
+          "PlanetaryState",
           "createWorld",
           "drainEvents",
           "MAX_BODIES",
@@ -12394,6 +12469,13 @@
             "typeOnly": false
           },
           {
+            "file": "functions/src/joints/planetary.ts",
+            "imports": [
+              "removePlanetary"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "functions/src/joints/transmission.ts",
             "imports": [
               "transmissionGeometry"
@@ -12521,6 +12603,72 @@
           "bindMimics"
         ]
       },
+      "functions/src/joints/planetary.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "core/src/index.ts",
+            "imports": [
+              "BodyHandle",
+              "JointHandle",
+              "JointRecord",
+              "NumericInput",
+              "PlanetaryRecord",
+              "World"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "functions/src/collision/vector.ts",
+            "imports": [
+              "dot"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/common.ts",
+            "imports": [
+              "fields",
+              "scalar",
+              "vector"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/dynamics/sleep.ts",
+            "imports": [
+              "wakeSlot"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/world/handles.ts",
+            "imports": [
+              "requireSlot"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/joints/joints.ts",
+            "imports": [
+              "getJointCoordinate"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "PlanetaryDescriptor",
+          "PlanetaryState",
+          "compilePlanetary",
+          "planetaryState",
+          "planetaryJoints",
+          "resetBodyPlanetaries",
+          "addPlanetary",
+          "removePlanetary",
+          "getPlanetaryState"
+        ]
+      },
       "functions/src/joints/rows.ts": {
         "externalDependencies": [],
         "nodeDependencies": [],
@@ -12529,6 +12677,13 @@
             "file": "functions/src/dynamics/partition.ts",
             "imports": [
               "takesImpulse"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/joints/planetary.ts",
+            "imports": [
+              "planetaryJoints"
             ],
             "typeOnly": false
           },
@@ -13262,7 +13417,8 @@
             "file": "functions/src/multibody/loops.ts",
             "imports": [
               "mimicGeometry",
-              "loopGeometry"
+              "loopGeometry",
+              "planetaryGeometry"
             ],
             "typeOnly": false
           }
@@ -13378,6 +13534,7 @@
           {
             "file": "functions/src/multibody/loops.ts",
             "imports": [
+              "multibodyPlanetaryState",
               "multibodyMimicState",
               "multibodyLoopState",
               "MultibodyLoopState"
@@ -13441,6 +13598,7 @@
           "MultibodyCableGuide",
           "MultibodyCableState",
           "MultibodyContact",
+          "multibodyPlanetaryState",
           "multibodyMimicState",
           "multibodyLoopState",
           "MultibodyLoopState",
@@ -13559,6 +13717,20 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "core/src/index.ts",
+            "imports": [
+              "PlanetaryRecord"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "functions/src/joints/planetary.ts",
+            "imports": [
+              "planetaryState"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "functions/src/collision/vector.ts",
             "imports": [
               "AXES",
@@ -13608,6 +13780,8 @@
           "ProjectionRow",
           "mimicGeometry",
           "multibodyMimicState",
+          "planetaryGeometry",
+          "multibodyPlanetaryState",
           "loopProjection"
         ]
       },
@@ -13620,6 +13794,7 @@
             "imports": [
               "JOINT_TYPES",
               "JointTypeName",
+              "PlanetaryRecord",
               "NumericInput"
             ],
             "typeOnly": false
@@ -13645,6 +13820,14 @@
             "file": "functions/src/world/validate.ts",
             "imports": [
               "readValue"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/joints/planetary.ts",
+            "imports": [
+              "compilePlanetary",
+              "PlanetaryDescriptor"
             ],
             "typeOnly": false
           },
@@ -13769,6 +13952,13 @@
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "core/src/index.ts",
+            "imports": [
+              "PlanetaryRecord"
+            ],
+            "typeOnly": true
+          },
           {
             "file": "functions/src/collision/vector.ts",
             "imports": [
@@ -14845,6 +15035,14 @@
               "bindMimics",
               "mimicGraph",
               "JointMimic"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/joints/planetary.ts",
+            "imports": [
+              "addPlanetary",
+              "PlanetaryDescriptor"
             ],
             "typeOnly": false
           },
@@ -16322,6 +16520,13 @@
             "typeOnly": false
           },
           {
+            "file": "functions/src/joints/planetary.ts",
+            "imports": [
+              "resetBodyPlanetaries"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "functions/src/joints/joints.ts",
             "imports": [
               "removeBodyJoints"
@@ -16845,6 +17050,7 @@
             "imports": [
               "bodyPose",
               "colliderPose",
+              "pointToWorld",
               "Pose"
             ],
             "typeOnly": false
@@ -16903,6 +17109,7 @@
               "rigidMotion",
               "motionBounds",
               "rigidSweep",
+              "sample",
               "Motion"
             ],
             "typeOnly": false
@@ -18882,6 +19089,40 @@
               "seekFrame",
               "snapshot",
               "step"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/tests/box-frame.ts",
+            "imports": [
+              "commandsAfterFrame"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "functions/tests/box-slot-zero.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [
+          "node:fs"
+        ],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "step",
+              "createWasmStepper",
+              "replayBoxRecording",
+              "decodeBoxSnapshot",
+              "replayBoxCommands",
+              "seekFrame",
+              "checksum",
+              "setColliderMaterial",
+              "BoxSurface",
+              "inspectBoxRecording"
             ],
             "typeOnly": false
           },
@@ -21339,6 +21580,61 @@
         ],
         "exports": []
       },
+      "functions/tests/planetary.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [
+          "node:fs",
+          "node:worker_threads"
+        ],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "addBody",
+              "addCollider",
+              "addJoint",
+              "addPlanetary",
+              "applyMultibodyImpulse",
+              "applyTorque",
+              "checksum",
+              "createMultibody",
+              "createMultibodyScene",
+              "createParallelStepper",
+              "createScenario",
+              "createWasmStepper",
+              "createWorld",
+              "forwardDynamics",
+              "getAngularVelocity",
+              "getJointReaction",
+              "getPlanetaryState",
+              "inverseKinematics",
+              "loadScenario",
+              "multibodyEnergy",
+              "multibodyPlanetaryState",
+              "removeJoint",
+              "removePlanetary",
+              "restoreScenario",
+              "runPhysicsJob",
+              "serializeScenario",
+              "setBodyEnabled",
+              "setBodySolverOptions",
+              "sleepBody",
+              "snapshotScenario",
+              "step",
+              "stepMultibody",
+              "stepMultibodyScene",
+              "MultibodyLink",
+              "PhysicsJob",
+              "PlanetaryDescriptor",
+              "PlanetaryState"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "functions/tests/plastic.test.ts": {
         "externalDependencies": [
           "bun:test"
@@ -22983,6 +23279,38 @@
         ],
         "exports": []
       },
+      "functions/tests/sparse-planar-beam.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [
+          "node:fs"
+        ],
+        "internalDependencies": [
+          {
+            "file": "functions/src/continuum/index.ts",
+            "imports": [
+              "AdaptiveStepError",
+              "createPlanarBeam",
+              "createSparsePlanarBeam",
+              "loadContinuum",
+              "planarBeamResponse",
+              "serializeContinuum",
+              "solvePlanarBeam",
+              "solveSparsePlanarBeam",
+              "sparsePlanarBeamResponse",
+              "SparseSolveError",
+              "stepAdaptive",
+              "stepPlanarBeam",
+              "stepSparsePlanarBeam",
+              "PlanarBeamOptions",
+              "SparsePlanarBeamSolveResult"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "functions/tests/sparse-plastic.test.ts": {
         "externalDependencies": [
           "bun:test"
@@ -23843,6 +24171,33 @@
         ],
         "exports": []
       },
+      "functions/tests/voxel-turn.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "addBody",
+              "addCollider",
+              "addVoxelGrid",
+              "combineVoxelStates",
+              "createWasmStepper",
+              "createWorld",
+              "getPosition",
+              "getLinearVelocity",
+              "checksum",
+              "stepContinuous",
+              "step",
+              "ContinuousImpact"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "functions/tests/voxels.test.ts": {
         "externalDependencies": [
           "bun:test"
@@ -24030,6 +24385,15 @@
               "setColliderMass",
               "ColliderMassProperties",
               "addJoint",
+              "addPlanetary",
+              "getPlanetaryState",
+              "PlanetaryDescriptor",
+              "PlanetaryState",
+              "loadContinuum",
+              "solveSparsePlanarBeam",
+              "sparsePlanarBeamResponse",
+              "SparsePlanarBeamSolveResult",
+              "stepAdaptive",
               "stepWithReports",
               "getBodyContacts",
               "RigidStepReport",
@@ -24077,7 +24441,9 @@
             "file": "core/src/index.ts",
             "imports": [
               "BodyHandle",
-              "CachedImpulse"
+              "CachedImpulse",
+              "JointHandle",
+              "PlanetaryRecord"
             ],
             "typeOnly": true
           }
@@ -24105,7 +24471,9 @@
           "nativePose",
           "loadRobot",
           "observeFrame",
-          "measuredTriangle"
+          "measuredTriangle",
+          "differential",
+          "releaseFrame"
         ]
       },
       "tests/engine.test.ts": {
@@ -24908,6 +25276,26 @@
         ],
         "exports": []
       },
+      "examples/sparse-planar-beam.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [
+          "node:fs"
+        ],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "loadContinuum",
+              "solveSparsePlanarBeam",
+              "sparsePlanarBeamResponse",
+              "stepSparsePlanarBeam",
+              "stepAdaptive"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "examples/sparse-spatial-beam.ts": {
         "externalDependencies": [],
         "nodeDependencies": [
@@ -25064,40 +25452,40 @@
     }
   },
   "statistics": {
-    "totalTypeScriptFiles": 452,
-    "totalSourceFiles": 452,
+    "totalTypeScriptFiles": 458,
+    "totalSourceFiles": 458,
     "totalModules": 5,
-    "totalLinesOfCode": 99487,
-    "totalExports": 1982,
+    "totalLinesOfCode": 101228,
+    "totalExports": 2013,
     "entryRoots": 2,
-    "reachableFiles": 223,
+    "reachableFiles": 224,
     "dormantFiles": 5,
     "orphanedFiles": 5,
     "testOnlyFiles": 0,
-    "runtimeCircularDeps": 46,
+    "runtimeCircularDeps": 81,
     "typeOnlyCircularDeps": 67,
-    "totalTypeOnlyImports": 288,
+    "totalTypeOnlyImports": 291,
     "noImporterFileCount": 5,
     "unusedExportsCount": 17,
     "circularDepsTruncated": false,
     "runtimeCyclicComponents": 2,
     "typeOnlyCyclicComponents": 14,
-    "runtimeFilesInCycles": 15,
-    "typeOnlyFilesInCycles": 70,
+    "runtimeFilesInCycles": 16,
+    "typeOnlyFilesInCycles": 71,
     "totalClasses": 16,
-    "totalInterfaces": 425,
-    "totalFunctions": 825,
+    "totalInterfaces": 430,
+    "totalFunctions": 841,
     "totalTypeGuards": 8,
     "totalEnums": 0,
     "totalConstants": 99,
-    "totalReExports": 561
+    "totalReExports": 568
   },
   "reachability": {
     "roots": [
       "core/src/index.ts",
       "functions/src/index.ts"
     ],
-    "reachableCount": 223,
+    "reachableCount": 224,
     "dormantCount": 5,
     "orphaned": [
       "assembly/bench.mjs",

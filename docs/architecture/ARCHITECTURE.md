@@ -60,6 +60,6 @@ Inspect type imports separately from runtime imports.
 | Claim | Value | Source |
 | --- | ---: | --- |
 | entryRoots | 2 | dependency-graph.json |
-| runtimeCircularDeps | 46 | dependency-graph.json |
+| runtimeCircularDeps | 81 | dependency-graph.json |
 | runtimeCyclicComponents | 2 | dependency-graph.json |
 | typeOnlyCircularDeps | 67 | dependency-graph.json |

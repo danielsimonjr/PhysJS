@@ -2,7 +2,12 @@ import { adaptiveSpatial, isSpatial, type AdaptiveSpatialModel } from './adaptiv
 import type { SparseSpatialSolverOptions } from './spatial-linear';
 import { fields, finite, scalar } from './common';
 import { InvalidDeformation, NewtonFailure } from './nonlinear';
-import { stepPlanarBeam, type PlanarBeam } from './planar-beam';
+import {
+  stepPlanarBeam,
+  stepSparsePlanarBeam,
+  type PlanarBeam,
+  type SparsePlanarBeam,
+} from './planar-beam';
 import {
   stepFinitePlastic,
   stepSparseFinitePlastic,
@@ -22,7 +27,14 @@ import { SparseSolveError } from './sparse-solver';
 /** Model that supports adaptive time steps. */
 export type AdaptiveModel = AdaptiveSpatialModel | VectorModel;
 type VectorModel =
-  Solid | SparseSolid | Plastic | SparsePlastic | FinitePlastic | SparseFinitePlastic | PlanarBeam;
+  | Solid
+  | SparseSolid
+  | Plastic
+  | SparsePlastic
+  | FinitePlastic
+  | SparseFinitePlastic
+  | PlanarBeam
+  | SparsePlanarBeam;
 /** Integration method for an adaptive step. */
 export type AdaptiveMethod = 'sdirk2' | 'backward-euler';
 
@@ -182,6 +194,7 @@ export function stepAdaptive(
     s.type !== 'solid' &&
     s.type !== 'sparse-solid' &&
     s.type !== 'planar-beam' &&
+    s.type !== 'sparse-planar-beam' &&
     !plasticModel(s)
   )
     throw new TypeError('Expected a solid, beam, spatial shell or plastic model');
@@ -223,6 +236,7 @@ export function stepAdaptive(
   if (method === 'sdirk2' && cohesive)
     throw new RangeError('Cohesive history requires backward Euler');
   const sparse =
+    s.type === 'sparse-planar-beam' ||
     s.type === 'sparse-spatial-beam' ||
     s.type === 'sparse-spatial-shell' ||
     s.type === 'sparse-solid' ||
@@ -292,6 +306,7 @@ export function stepAdaptive(
     else if (work.type === 'finite-plastic') stepFinitePlastic(work, h, newton);
     else if (work.type === 'sparse-finite-plastic') stepSparseFinitePlastic(work, h, newton);
     else if (work.type === 'plastic') stepPlastic(work, h, newton);
+    else if (work.type === 'sparse-planar-beam') stepSparsePlanarBeam(work, h, newton);
     else stepPlanarBeam(work, h, newton);
   }
 

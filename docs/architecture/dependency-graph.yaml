@@ -2,9 +2,9 @@ metadata:
   name: physjs
   schemaVersion: 2.0.0
   language: typescript
-  totalFiles: 452
+  totalFiles: 458
   totalModules: 5
-  totalExports: 1982
+  totalExports: 2013
 modules:
   src:
     assembly/bench.mjs:
@@ -367,6 +367,7 @@ modules:
             - JointDescriptor
             - JointHandle
             - JointRecord
+            - PlanetaryRecord
             - JointStore
           typeOnly: true
         - file: core/src/types/numeric.ts
@@ -493,6 +494,7 @@ modules:
         - JointDescriptor
         - JointHandle
         - JointRecord
+        - PlanetaryRecord
         - JointStore
         - NumericInput
         - NumericOutput
@@ -637,6 +639,7 @@ modules:
         - JointAxisControls
         - JointDescriptor
         - JointRecord
+        - PlanetaryRecord
         - JointStore
     core/src/types/numeric.ts:
       externalDependencies: []
@@ -1163,6 +1166,7 @@ modules:
         - file: functions/src/box-material.ts
           imports:
             - boxSurface
+            - withUnusedSlotZero
             - NativeMaterial
             - BoxSurface
           typeOnly: false
@@ -1378,6 +1382,10 @@ modules:
             - ContactManifold
             - World
           typeOnly: true
+        - file: functions/src/world/colliders.ts
+          imports:
+            - readMaterial
+          typeOnly: false
         - file: functions/src/collision/vector.ts
           imports:
             - sub
@@ -1397,6 +1405,7 @@ modules:
         - NativeMaterial
         - coefficients
         - boxSurface
+        - withUnusedSlotZero
         - bindSurfaces
         - boxMixer
     functions/src/box-queries.ts:
@@ -1604,6 +1613,7 @@ modules:
         - file: functions/src/box-material.ts
           imports:
             - bindSurfaces
+            - withUnusedSlotZero
             - boxSurface
             - boxMixer
             - coefficients
@@ -3320,6 +3330,7 @@ modules:
         - file: functions/src/collision/voxel-contact.ts
           imports:
             - voxelFaces
+            - VoxelPoseAtImpact
           typeOnly: false
         - file: core/src/index.ts
           imports:
@@ -3488,6 +3499,7 @@ modules:
           typeOnly: false
       exports:
         - parallelFrames
+        - VoxelPoseAtImpact
         - voxelFaces
     functions/src/continuum/adaptive-spatial.ts:
       externalDependencies: []
@@ -3569,7 +3581,9 @@ modules:
         - file: functions/src/continuum/planar-beam.ts
           imports:
             - stepPlanarBeam
+            - stepSparsePlanarBeam
             - PlanarBeam
+            - SparsePlanarBeam
           typeOnly: false
         - file: functions/src/continuum/finite-plastic.ts
           imports:
@@ -4019,7 +4033,9 @@ modules:
         - file: functions/src/continuum/planar-beam.ts
           imports:
             - createPlanarBeam
+            - createSparsePlanarBeam
             - PlanarBeam
+            - SparsePlanarBeam
             - PlanarBeamOptions
           typeOnly: false
         - file: functions/src/continuum/spatial-beam.ts
@@ -4067,10 +4083,18 @@ modules:
             - PlanarBeamOptions
             - PlanarBeamResponse
             - PlanarBeamResult
+            - SparsePlanarBeam
+            - SparsePlanarBeamResponse
+            - SparsePlanarBeamSolveResult
+            - SparsePlanarBeamSolverOptions
             - createPlanarBeam
+            - createSparsePlanarBeam
             - planarBeamResponse
             - solvePlanarBeam
+            - solveSparsePlanarBeam
+            - sparsePlanarBeamResponse
             - stepPlanarBeam
+            - stepSparsePlanarBeam
           typeOnly: false
         - file: functions/src/continuum/plastic.ts
           imports:
@@ -4539,9 +4563,20 @@ modules:
         - peridynamicTimeStep
         - stepPeridynamics
     functions/src/continuum/planar-beam.ts:
-      externalDependencies: []
+      externalDependencies:
+        - '@danielsimonjr/mathts-functions'
       nodeDependencies: []
       internalDependencies:
+        - file: functions/src/continuum/spatial-linear.ts
+          imports:
+            - denseTangent
+            - sparseSystem
+            - sparseTangent
+            - SpatialAdd
+            - SpatialLinearReport
+            - SparseSpatialSolverOptions
+            - SparseSpatialSolveResult
+          typeOnly: false
         - file: functions/src/world/validate.ts
           imports:
             - readValue
@@ -4570,10 +4605,18 @@ modules:
         - PlanarBeam
         - PlanarBeamResult
         - PlanarBeamResponse
+        - SparsePlanarBeam
+        - SparsePlanarBeamResponse
+        - SparsePlanarBeamSolverOptions
+        - SparsePlanarBeamSolveResult
         - createPlanarBeam
+        - createSparsePlanarBeam
         - planarBeamResponse
+        - sparsePlanarBeamResponse
         - solvePlanarBeam
         - stepPlanarBeam
+        - solveSparsePlanarBeam
+        - stepSparsePlanarBeam
     functions/src/continuum/plastic.ts:
       externalDependencies:
         - '@danielsimonjr/mathts-functions'
@@ -7380,6 +7423,14 @@ modules:
             - getJoint
             - removeJoint
           typeOnly: false
+        - file: functions/src/joints/planetary.ts
+          imports:
+            - addPlanetary
+            - removePlanetary
+            - getPlanetaryState
+            - PlanetaryDescriptor
+            - PlanetaryState
+          typeOnly: false
         - file: functions/src/world/create-world.ts
           imports:
             - createWorld
@@ -7605,6 +7656,10 @@ modules:
             - SparseModeError
             - SparseModeOptions
             - SparseModeReport
+            - SparsePlanarBeam
+            - SparsePlanarBeamResponse
+            - SparsePlanarBeamSolveResult
+            - SparsePlanarBeamSolverOptions
             - SparsePlastic
             - SparsePlasticResponse
             - SparseSolid
@@ -7662,6 +7717,7 @@ modules:
             - createShell
             - createSolid
             - createSparseFinitePlastic
+            - createSparsePlanarBeam
             - createSparsePlastic
             - createSparseSolid
             - createSparseSpatialBeam
@@ -7731,6 +7787,7 @@ modules:
             - solveShell
             - solveSolid
             - solveSparseFinitePlastic
+            - solveSparsePlanarBeam
             - solveSparsePlastic
             - solveSparseSolid
             - solveSparseSpatialBeam
@@ -7740,6 +7797,7 @@ modules:
             - solveSpatialShell
             - solveStatic
             - sparseFinitePlasticResponse
+            - sparsePlanarBeamResponse
             - sparsePlasticResponse
             - sparseSolidModes
             - sparseSolidResponse
@@ -7763,6 +7821,7 @@ modules:
             - stepSoftBodies
             - stepSolid
             - stepSparseFinitePlastic
+            - stepSparsePlanarBeam
             - stepSparsePlastic
             - stepSparseSolid
             - stepSparseSpatialBeam
@@ -8057,6 +8116,7 @@ modules:
             - multibodyLoopState
             - multibodyMassMatrix
             - multibodyMimicState
+            - multibodyPlanetaryState
             - multibodySceneJointState
             - setMultibodyDrive
             - setMultibodySceneJointDrive
@@ -8439,6 +8499,11 @@ modules:
         - addJoint
         - getJoint
         - removeJoint
+        - addPlanetary
+        - removePlanetary
+        - getPlanetaryState
+        - PlanetaryDescriptor
+        - PlanetaryState
         - createWorld
         - drainEvents
         - MAX_BODIES
@@ -8784,6 +8849,10 @@ modules:
             - SphericalLimits
             - SteeringDrive
           typeOnly: false
+        - file: functions/src/joints/planetary.ts
+          imports:
+            - removePlanetary
+          typeOnly: false
         - file: functions/src/joints/transmission.ts
           imports:
             - transmissionGeometry
@@ -8875,6 +8944,51 @@ modules:
         - JointMimic
         - mimicGraph
         - bindMimics
+    functions/src/joints/planetary.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: core/src/index.ts
+          imports:
+            - BodyHandle
+            - JointHandle
+            - JointRecord
+            - NumericInput
+            - PlanetaryRecord
+            - World
+          typeOnly: true
+        - file: functions/src/collision/vector.ts
+          imports:
+            - dot
+          typeOnly: false
+        - file: functions/src/continuum/common.ts
+          imports:
+            - fields
+            - scalar
+            - vector
+          typeOnly: false
+        - file: functions/src/dynamics/sleep.ts
+          imports:
+            - wakeSlot
+          typeOnly: false
+        - file: functions/src/world/handles.ts
+          imports:
+            - requireSlot
+          typeOnly: false
+        - file: functions/src/joints/joints.ts
+          imports:
+            - getJointCoordinate
+          typeOnly: false
+      exports:
+        - PlanetaryDescriptor
+        - PlanetaryState
+        - compilePlanetary
+        - planetaryState
+        - planetaryJoints
+        - resetBodyPlanetaries
+        - addPlanetary
+        - removePlanetary
+        - getPlanetaryState
     functions/src/joints/rows.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -8882,6 +8996,10 @@ modules:
         - file: functions/src/dynamics/partition.ts
           imports:
             - takesImpulse
+          typeOnly: false
+        - file: functions/src/joints/planetary.ts
+          imports:
+            - planetaryJoints
           typeOnly: false
         - file: functions/src/joints/transmission.ts
           imports:
@@ -9384,6 +9502,7 @@ modules:
           imports:
             - mimicGeometry
             - loopGeometry
+            - planetaryGeometry
           typeOnly: false
       exports:
         - MultibodyTarget
@@ -9466,6 +9585,7 @@ modules:
           typeOnly: true
         - file: functions/src/multibody/loops.ts
           imports:
+            - multibodyPlanetaryState
             - multibodyMimicState
             - multibodyLoopState
             - MultibodyLoopState
@@ -9523,6 +9643,7 @@ modules:
         - MultibodyCableGuide
         - MultibodyCableState
         - MultibodyContact
+        - multibodyPlanetaryState
         - multibodyMimicState
         - multibodyLoopState
         - MultibodyLoopState
@@ -9600,6 +9721,14 @@ modules:
         - '@danielsimonjr/mathts-functions'
       nodeDependencies: []
       internalDependencies:
+        - file: core/src/index.ts
+          imports:
+            - PlanetaryRecord
+          typeOnly: true
+        - file: functions/src/joints/planetary.ts
+          imports:
+            - planetaryState
+          typeOnly: false
         - file: functions/src/collision/vector.ts
           imports:
             - AXES
@@ -9637,6 +9766,8 @@ modules:
         - ProjectionRow
         - mimicGeometry
         - multibodyMimicState
+        - planetaryGeometry
+        - multibodyPlanetaryState
         - loopProjection
     functions/src/multibody/model.ts:
       externalDependencies: []
@@ -9646,6 +9777,7 @@ modules:
           imports:
             - JOINT_TYPES
             - JointTypeName
+            - PlanetaryRecord
             - NumericInput
           typeOnly: false
         - file: functions/src/collision/vector.ts
@@ -9662,6 +9794,11 @@ modules:
         - file: functions/src/world/validate.ts
           imports:
             - readValue
+          typeOnly: false
+        - file: functions/src/joints/planetary.ts
+          imports:
+            - compilePlanetary
+            - PlanetaryDescriptor
           typeOnly: false
         - file: functions/src/joints/mimic.ts
           imports:
@@ -9750,6 +9887,10 @@ modules:
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
+        - file: core/src/index.ts
+          imports:
+            - PlanetaryRecord
+          typeOnly: true
         - file: functions/src/collision/vector.ts
           imports:
             - cross
@@ -10485,6 +10626,11 @@ modules:
             - bindMimics
             - mimicGraph
             - JointMimic
+          typeOnly: false
+        - file: functions/src/joints/planetary.ts
+          imports:
+            - addPlanetary
+            - PlanetaryDescriptor
           typeOnly: false
         - file: functions/src/joints/joints.ts
           imports:
@@ -11495,6 +11641,10 @@ modules:
           imports:
             - wakeSlot
           typeOnly: false
+        - file: functions/src/joints/planetary.ts
+          imports:
+            - resetBodyPlanetaries
+          typeOnly: false
         - file: functions/src/joints/joints.ts
           imports:
             - removeBodyJoints
@@ -11859,6 +12009,7 @@ modules:
           imports:
             - bodyPose
             - colliderPose
+            - pointToWorld
             - Pose
           typeOnly: false
         - file: functions/src/collision/contacts.ts
@@ -11896,6 +12047,7 @@ modules:
             - rigidMotion
             - motionBounds
             - rigidSweep
+            - sample
             - Motion
           typeOnly: false
         - file: functions/src/dynamics/sample.ts
@@ -13334,6 +13486,30 @@ modules:
             - seekFrame
             - snapshot
             - step
+          typeOnly: false
+        - file: functions/tests/box-frame.ts
+          imports:
+            - commandsAfterFrame
+          typeOnly: false
+      exports: []
+    functions/tests/box-slot-zero.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - step
+            - createWasmStepper
+            - replayBoxRecording
+            - decodeBoxSnapshot
+            - replayBoxCommands
+            - seekFrame
+            - checksum
+            - setColliderMaterial
+            - BoxSurface
+            - inspectBoxRecording
           typeOnly: false
         - file: functions/tests/box-frame.ts
           imports:
@@ -15306,6 +15482,54 @@ modules:
             - World
           typeOnly: false
       exports: []
+    functions/tests/planetary.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+        - node:worker_threads
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - addBody
+            - addCollider
+            - addJoint
+            - addPlanetary
+            - applyMultibodyImpulse
+            - applyTorque
+            - checksum
+            - createMultibody
+            - createMultibodyScene
+            - createParallelStepper
+            - createScenario
+            - createWasmStepper
+            - createWorld
+            - forwardDynamics
+            - getAngularVelocity
+            - getJointReaction
+            - getPlanetaryState
+            - inverseKinematics
+            - loadScenario
+            - multibodyEnergy
+            - multibodyPlanetaryState
+            - removeJoint
+            - removePlanetary
+            - restoreScenario
+            - runPhysicsJob
+            - serializeScenario
+            - setBodyEnabled
+            - setBodySolverOptions
+            - sleepBody
+            - snapshotScenario
+            - step
+            - stepMultibody
+            - stepMultibodyScene
+            - MultibodyLink
+            - PhysicsJob
+            - PlanetaryDescriptor
+            - PlanetaryState
+          typeOnly: false
+      exports: []
     functions/tests/plastic.test.ts:
       externalDependencies:
         - bun:test
@@ -16611,6 +16835,31 @@ modules:
             - StructureOptions
           typeOnly: false
       exports: []
+    functions/tests/sparse-planar-beam.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/continuum/index.ts
+          imports:
+            - AdaptiveStepError
+            - createPlanarBeam
+            - createSparsePlanarBeam
+            - loadContinuum
+            - planarBeamResponse
+            - serializeContinuum
+            - solvePlanarBeam
+            - solveSparsePlanarBeam
+            - sparsePlanarBeamResponse
+            - SparseSolveError
+            - stepAdaptive
+            - stepPlanarBeam
+            - stepSparsePlanarBeam
+            - PlanarBeamOptions
+            - SparsePlanarBeamSolveResult
+          typeOnly: false
+      exports: []
     functions/tests/sparse-plastic.test.ts:
       externalDependencies:
         - bun:test
@@ -17292,6 +17541,27 @@ modules:
             - createWasmStepper
           typeOnly: false
       exports: []
+    functions/tests/voxel-turn.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - addBody
+            - addCollider
+            - addVoxelGrid
+            - combineVoxelStates
+            - createWasmStepper
+            - createWorld
+            - getPosition
+            - getLinearVelocity
+            - checksum
+            - stepContinuous
+            - step
+            - ContinuousImpact
+          typeOnly: false
+      exports: []
     functions/tests/voxels.test.ts:
       externalDependencies:
         - bun:test
@@ -17445,6 +17715,15 @@ modules:
             - setColliderMass
             - ColliderMassProperties
             - addJoint
+            - addPlanetary
+            - getPlanetaryState
+            - PlanetaryDescriptor
+            - PlanetaryState
+            - loadContinuum
+            - solveSparsePlanarBeam
+            - sparsePlanarBeamResponse
+            - SparsePlanarBeamSolveResult
+            - stepAdaptive
             - stepWithReports
             - getBodyContacts
             - RigidStepReport
@@ -17490,6 +17769,8 @@ modules:
           imports:
             - BodyHandle
             - CachedImpulse
+            - JointHandle
+            - PlanetaryRecord
           typeOnly: true
       exports:
         - rotor
@@ -17515,6 +17796,8 @@ modules:
         - loadRobot
         - observeFrame
         - measuredTriangle
+        - differential
+        - releaseFrame
     tests/engine.test.ts:
       externalDependencies:
         - vitest
@@ -18099,6 +18382,20 @@ modules:
             - runPhysicsJob
           typeOnly: false
       exports: []
+    examples/sparse-planar-beam.ts:
+      externalDependencies: []
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - loadContinuum
+            - solveSparsePlanarBeam
+            - sparsePlanarBeamResponse
+            - stepSparsePlanarBeam
+            - stepAdaptive
+          typeOnly: false
+      exports: []
     examples/sparse-spatial-beam.ts:
       externalDependencies: []
       nodeDependencies:
@@ -18211,38 +18508,38 @@ modules:
       internalDependencies: []
       exports: []
 statistics:
-  totalTypeScriptFiles: 452
-  totalSourceFiles: 452
+  totalTypeScriptFiles: 458
+  totalSourceFiles: 458
   totalModules: 5
-  totalLinesOfCode: 99487
-  totalExports: 1982
+  totalLinesOfCode: 101228
+  totalExports: 2013
   entryRoots: 2
-  reachableFiles: 223
+  reachableFiles: 224
   dormantFiles: 5
   orphanedFiles: 5
   testOnlyFiles: 0
-  runtimeCircularDeps: 46
+  runtimeCircularDeps: 81
   typeOnlyCircularDeps: 67
-  totalTypeOnlyImports: 288
+  totalTypeOnlyImports: 291
   noImporterFileCount: 5
   unusedExportsCount: 17
   circularDepsTruncated: false
   runtimeCyclicComponents: 2
   typeOnlyCyclicComponents: 14
-  runtimeFilesInCycles: 15
-  typeOnlyFilesInCycles: 70
+  runtimeFilesInCycles: 16
+  typeOnlyFilesInCycles: 71
   totalClasses: 16
-  totalInterfaces: 425
-  totalFunctions: 825
+  totalInterfaces: 430
+  totalFunctions: 841
   totalTypeGuards: 8
   totalEnums: 0
   totalConstants: 99
-  totalReExports: 561
+  totalReExports: 568
 reachability:
   roots:
     - core/src/index.ts
     - functions/src/index.ts
-  reachableCount: 223
+  reachableCount: 224
   dormantCount: 5
   orphaned:
     - assembly/bench.mjs

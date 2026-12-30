@@ -12,9 +12,9 @@ export function parallelFrames(a: Pose, b: Pose) {
   );
 }
 
-function aligned(world: World, a: BodyHandle, b: BodyHandle, offset: readonly number[]) {
-  const A = bodyPose(world, a),
-    B = bodyPose(world, b);
+export type VoxelPoseAtImpact = (body: BodyHandle) => Pose | undefined;
+
+function aligned(A: Pose, B: Pose, offset: readonly number[]) {
   if (!parallelFrames(A, B)) return false;
   const expected = pointToWorld(A, [offset[0]!, offset[1]!, offset[2] ?? 0]);
   const scale = Math.max(
@@ -32,11 +32,13 @@ export function voxelFaces(
   world: World,
   c: ColliderRecord,
   other?: BodyHandle,
-  end?: World,
+  atImpact?: VoxelPoseAtImpact,
   selected?: ReadonlyMap<ColliderHandle, ColliderRecord>
 ): ColliderRecord {
   const v = c.voxel;
   if (!v?.adjacent) return c;
+  const owner = atImpact ? atImpact(c.body) : bodyPose(world, c.body);
+  if (!owner) return c;
   const hidden = [...v.hidden];
   for (const link of v.adjacent) {
     if (
@@ -46,11 +48,8 @@ export function voxelFaces(
     )
       continue;
     if (other !== undefined && jointExcludes(world, link.body, other)) continue;
-    if (
-      aligned(world, c.body, link.body, link.offset) &&
-      (!end || aligned(end, c.body, link.body, link.offset))
-    )
-      hidden.push(link.patch);
+    const neighbor = atImpact ? atImpact(link.body) : bodyPose(world, link.body);
+    if (neighbor && aligned(owner, neighbor, link.offset)) hidden.push(link.patch);
   }
   return hidden.length === v.hidden.length ? c : { ...c, voxel: { ...v, hidden } };
 }

@@ -35,6 +35,48 @@ Place both shaft centres in the same plane perpendicular to their common world `
 
 The initial geometry must support a tangent. A collapsed span, a nested pulley pair without an exterior tangent, or a loss of shaft alignment disengages the constraint until valid geometry returns. The readback then returns `undefined`. The alignment tolerance is 1 microradian for shaft direction and one millionth of the centre span for axial offset. The model omits angular phase correction, tooth engagement, backlash, pressure angles, belt stretch and slip limits. It represents a single belt run and permits signed force. It does not model two independently tensioned spans.
 
+## Planetary gears and open differentials
+
+The [axle example](../../examples/planetary.yaml) uses three rotary joints. The two outputs can turn at different speeds while their average follows the carrier. Apply a load to one output to see the speed split change.
+
+```ts
+import { readFileSync } from 'node:fs';
+import { applyTorque, getPlanetaryState, loadScenario, step } from '@danielsimonjr/physjs';
+
+const { world, bodies } = loadScenario(readFileSync('examples/planetary.yaml', 'utf8'), 'yaml');
+for (let i = 0; i < 60; i++) {
+  applyTorque(world, bodies.get('carrier')!, [12]);
+  if (i >= 30) applyTorque(world, bodies.get('left')!, [-4]);
+  step(world, 1 / 240);
+}
+const axle = getPlanetaryState(world, 'axle');
+console.log(axle.speeds);  // approximately [0.45, 0.55, 0.35] rad/s
+console.log(axle.torques); // approximately [-9.6, 4.8, 4.8] N m
+```
+
+In a [named scenario](SCENARIOS.md) use joint IDs for `ports`. For a live world, call `addPlanetary(world, { id, ports, ratios })` with the handles of three existing revolute or hinge joints. Create each with `continuousAngle: true`. The scenario loader enables winding automatically. Use [link IDs on a reduced mechanism](MULTIBODY.md#planetary-gears). The port order is carrier, first wheel and second wheel. A port speed is the signed angular speed of its joint, relative to its own parent. Choose consistent axes, accounting for reversed mounts. At most one port may be `{ fixed: true }`, a stationary shaft that still reports its reaction.
+
+- `ratios` defaults to [−2, 1, 1]. Each entry must be finite and nonzero. The three coefficients must sum to zero within a relative tolerance of 10⁻¹² to admit uniform rotation.
+- Instead of `ratios`, set `ordinaryRatio` to the speed of wheel 2 divided by that of wheel 1 when the carrier is fixed. For a ratio t, the coefficients are [1 − t, t, −1]. For example, `ports: [carrier, sun, { fixed: true }]` and `ordinaryRatio: -0.25` give a fixed-ring reducer with a carrier speed one fifth of the sun speed.
+- The constraint enforces r₁ω₁ + r₂ω₂ + r₃ω₃ = 0. The three reaction torques are proportional to the coefficients. Their instantaneous power sums to zero for compatible speeds. Starting with inconsistent speeds can dissipate kinetic energy on the first solve.
+- The initial weighted angle sets the assembly phase. The rigid solver uses `solver.jointBaumgarte` for position recovery. Set `avoidPhaseDrift: false` to constrain speeds alone. To resolve full turns, keep rigid hinge travel below π rad per substep.
+- `getPlanetaryState(world, id)` returns port `positions`, `speeds`, signed angular `impulses` and `torques` in port order. Its `phase`, `error` and `speed` use the original weighted equation. Use `getJointReaction(world, joint, 'planetary')` for a bearing's net planetary reaction in world axes. Rigid reactions describe the latest solver substep.
+- Disabling a participating body suspends the constraint and clears its reactions. Removing a bearing removes the constraint. Use `removePlanetary(world, id)` to release the shafts while retaining their bearings. A scenario checkpoint preserves phase, winding and reactions.
+
+This model describes an ideal gear train with no additional inertia. Assign inertia to the shafts. It omits limited-slip friction, clutches, tooth geometry, backlash and losses. In a rigid world, competing drives, contacts or extreme inertia ratios may require extra sweeps. The vehicle wheel controller retains its existing torque distribution.
+
+### Independent planetary measurements
+
+[Recorded data](../../functions/tests/fixtures/chrono-planetary.json) use Chrono 10.0.0, `ChSystemSMC`, `SPARSE_QR` and `ChShaftsPlanetary` with phase tracking. Set the three shaft inertias to 2, 1 and 3 kg m² respectively. Start at zero angles and speeds except for the stated initial spin. Sample positions, speeds and all three signed torques at steps 1, 30, 60 and 90 at 240 Hz.
+
+| Case | Input | Measured result |
+| --- | --- | --- |
+| Differential | `SetTransmissionRatios(-2, 1, 1)`. Apply [12, 0, 0], then [12, −4, 0], then [0, 0, −6] N m for 30 steps each | Speeds change from [0.30, 0.45, 0.15] at step 30 to [0.45, 0.55, 0.35] at step 60 and [0.375, 0.625, 0.125] rad/s at step 90 |
+| Fixed ring | `SetTransmissionRatioOrdinary(-0.25)`. Fix port 3 and apply 10 N m at port 2 | At step 90 the carrier turns at 0.694444 rad/s. The ring reaction is −2.962963 N m |
+| Initial spin | Differential starting at [0, 2, 0] rad/s with no applied load | First step gives [0.6, 1.4, −0.2] rad/s and [288, −144, −144] N m |
+
+Maximum absolute differences in the [regression tests](../../functions/tests/planetary.test.ts) over these 12 samples were 3.22e−15 rad, 2.09e−14 rad/s and 2.22e−12 N m on both rigid steppers. The reduced solver differed by at most 3.11e−15 rad, 2.31e−14 rad/s and 2.79e−12 N m. These measurements cover isolated coaxial shaft dynamics. The tests separately exercise a six-body worker solve and an offset wheel impact.
+
 ## Tension-only compliance
 
 A rigid `rope` gains elasticity when given positive `stiffness` in N/m. Optional nonnegative `damping` in N s/m applies only to changes in extension. Omit both for a hard maximum length.

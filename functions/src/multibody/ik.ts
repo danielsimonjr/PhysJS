@@ -11,7 +11,7 @@ import { checkedRotation, type Multibody } from './model';
 import { forwardKinematics, columns } from './dynamics';
 import { moveCoordinates, solveBox } from './step';
 import { projectOrientation } from './spherical';
-import { mimicGeometry, loopGeometry } from './loops';
+import { mimicGeometry, loopGeometry, planetaryGeometry } from './loops';
 
 /** Target for the inverse kinematics solve. */
 export interface MultibodyTarget {
@@ -164,6 +164,12 @@ export function inverseKinematics(
       const { rows } = loopGeometry(state, frames, loop);
       positionError = Math.max(positionError, Math.hypot(...rows.map((r) => r.error)));
       for (const row of rows) constrain(row);
+    }
+    for (const p of state.planetaries ?? []) {
+      if (!p.stabilization) continue;
+      const row = planetaryGeometry(state, p);
+      rotationError = Math.max(rotationError, Math.abs(row.error));
+      constrain(row);
     }
     for (const loop of state.mimics ?? []) {
       const row = mimicGeometry(state, loop);

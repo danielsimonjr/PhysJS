@@ -16,14 +16,20 @@ import {
 import { isHalfSpace } from '../collision/half-space';
 import { createDynamicTree } from '../collision/dynamic-tree';
 import { groupsMatch, aabbOverlap } from '../collision/broadphase';
-import { bodyPose, colliderPose, type Pose } from '../collision/pose';
+import { bodyPose, colliderPose, pointToWorld, type Pose } from '../collision/pose';
 import { colliderProxy } from '../collision/contacts';
 import { add, length, scale, sub, neg } from '../collision/vector';
 import { contactFaces, acceptSurfaceContact } from '../collision/surface-contact';
 import { contactPadding, pairSkin } from '../collision/skin';
 import type { Proximity } from '../collision/narrowphase';
 import { sweep } from '../collision/sweep';
-import { rigidMotion, motionBounds, rigidSweep, type Motion } from '../collision/rigid-sweep';
+import {
+  rigidMotion,
+  motionBounds,
+  rigidSweep,
+  sample,
+  type Motion,
+} from '../collision/rigid-sweep';
 import { worldInverseInertia } from '../dynamics/sample';
 import { positionModel } from '../dynamics/integrators';
 import { jointExcludes } from '../joints/joints';
@@ -129,6 +135,18 @@ export function firstImpact(
   preContinuous?: ContinuousOptions['preContinuous']
 ) {
   const { typeIndex } = world.bodies;
+  // A linked owner may move independently, including a whole revolution
+  // in a single trial. Infer its body pose from an axis-aligned voxel block
+  // at the actual TOI, including motion about an articulated pivot.
+  let linked: Map<BodyHandle, { motion: Motion; offset: ColliderRecord['offset'] }> | undefined;
+  const poseAt =
+    (fraction: number) =>
+    (body: BodyHandle): Pose | undefined => {
+      const record = linked?.get(body);
+      if (!record) return undefined;
+      const pose = sample(record.motion, fraction).proxy.pose!;
+      return record.offset ? { ...pose, position: pointToWorld(pose, neg(record.offset)) } : pose;
+    };
   const proxies = [...world.colliders.byHandle]
     .filter(([, c]) => activeCollider(world, c) && !c.sensor)
     .map(([handle, c]) => {
@@ -145,6 +163,8 @@ export function firstImpact(
           rotationStep(trial, slot, start, end, seconds),
           start.position
         );
+      if (c.voxel?.adjacent && !linked?.has(c.body))
+        (linked ??= new Map()).set(c.body, { motion, offset: c.offset });
       return {
         c,
         handle,
@@ -197,16 +217,18 @@ export function firstImpact(
         turning || a.motion.curve || b.motion.curve
           ? rigidSweep(a.motion, b.motion, skin, fraction)
           : sweep(a.c.shape, a.motion.pose, delta, colliderProxy(world, b.c), skin, fraction);
+      if (!hit) continue;
+      const atImpact =
+        a.c.voxel?.adjacent || b.c.voxel?.adjacent ? poseAt(hit.fraction) : undefined;
       if (
-        !hit ||
         !acceptSurfaceContact(
-          contactFaces(world, a.c, b.c.body, trial),
+          contactFaces(world, a.c, b.c.body, atImpact),
           hit.proxyA,
           hit.near,
           true
         ) ||
         !acceptSurfaceContact(
-          contactFaces(world, b.c, a.c.body, trial),
+          contactFaces(world, b.c, a.c.body, atImpact),
           hit.proxyB,
           hit.near,
           false

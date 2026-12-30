@@ -7,7 +7,12 @@ import {
 } from '@danielsimonjr/mathts-functions';
 import type { ColliderDescriptor } from '@danielsimonjr/physjs-core';
 import { chain2d, triangleMesh } from './collision/terrain';
-import { boxSurface, type NativeMaterial, type BoxSurface } from './box-material';
+import {
+  boxSurface,
+  withUnusedSlotZero,
+  type NativeMaterial,
+  type BoxSurface,
+} from './box-material';
 import { roundedPolygon } from './collision/shapes';
 
 type Geometry = Pick<
@@ -170,6 +175,16 @@ interface Instance {
   material: (index: number) => NativeMaterial;
 }
 
+// Flattened colliders usually carry the full material table needed for
+// replacement. A palette whose triangles never select zero needs one extra entry.
+function keepSlotZero(parts: Geometry[], zero: NativeMaterial) {
+  if (parts.length && parts.every((p) => p.surface?.materialIndex)) {
+    const first = parts[0]!;
+    first.surface = withUnusedSlotZero(first.surface!, zero);
+  }
+  return parts;
+}
+
 function spatial(
   data: DataView,
   kind: number,
@@ -261,7 +276,7 @@ function spatial(
       })
     );
     if (!result.length) throw new RangeError('empty compound');
-    return result;
+    return keepSlotZero(result, material(0));
   }
   if (kind === 0) {
     const count = int(100),
@@ -357,5 +372,6 @@ export function boxGeometry(
   const instance = (kind === 3 ? restored && materials.length > 0 : materials.length > 1)
     ? { material: (i: number) => materials[Math.min(i, materials.length - 1)]! }
     : undefined;
-  return spatial(entry.data, kind, kind === 1 ? r.vec() : undefined, instance);
+  const parts = spatial(entry.data, kind, kind === 1 ? r.vec() : undefined, instance);
+  return kind !== 3 && materials.length > 1 ? keepSlotZero(parts, materials[0]!) : parts;
 }

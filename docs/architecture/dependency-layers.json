@@ -380,6 +380,7 @@
               "JointDescriptor",
               "JointHandle",
               "JointRecord",
+              "PlanetaryRecord",
               "JointStore"
             ],
             "reExport": true,
@@ -523,6 +524,7 @@
           "JointDescriptor",
           "JointHandle",
           "JointRecord",
+          "PlanetaryRecord",
           "JointStore",
           "NumericInput",
           "NumericOutput",
@@ -638,6 +640,7 @@
           "JointDescriptor",
           "JointHandle",
           "JointRecord",
+          "PlanetaryRecord",
           "JointStore",
           "NumericInput",
           "NumericOutput",
@@ -1079,7 +1082,7 @@
         ]
       },
       "core/src/types/joint.ts": {
-        "description": "Type definitions (5 interfaces, 2 type aliases)",
+        "description": "Type definitions (6 interfaces, 2 type aliases)",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
@@ -1113,6 +1116,7 @@
           "JointAxisControl",
           "JointDescriptor",
           "JointRecord",
+          "PlanetaryRecord",
           "JointStore"
         ]
       },
@@ -1942,6 +1946,7 @@
             "file": "./box-material",
             "imports": [
               "boxSurface",
+              "withUnusedSlotZero",
               "NativeMaterial",
               "BoxSurface"
             ]
@@ -2324,6 +2329,12 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "./world/colliders",
+            "imports": [
+              "readMaterial"
+            ]
+          },
+          {
             "file": "./collision/vector",
             "imports": [
               "sub"
@@ -2359,6 +2370,7 @@
         "exports": [
           "coefficients",
           "boxSurface",
+          "withUnusedSlotZero",
           "bindSurfaces",
           "boxMixer"
         ],
@@ -2369,6 +2381,7 @@
         "functions": [
           "coefficients",
           "boxSurface",
+          "withUnusedSlotZero",
           "bindSurfaces",
           "boxMixer"
         ]
@@ -2663,6 +2676,7 @@
             "file": "./box-material",
             "imports": [
               "bindSurfaces",
+              "withUnusedSlotZero",
               "boxSurface",
               "boxMixer",
               "coefficients",
@@ -3774,6 +3788,17 @@
             "reExport": true
           },
           {
+            "file": "./joints/planetary",
+            "imports": [
+              "addPlanetary",
+              "removePlanetary",
+              "getPlanetaryState",
+              "PlanetaryDescriptor",
+              "PlanetaryState"
+            ],
+            "reExport": true
+          },
+          {
             "file": "./world/create-world",
             "imports": [
               "createWorld"
@@ -4535,6 +4560,11 @@
           "addJoint",
           "getJoint",
           "removeJoint",
+          "addPlanetary",
+          "removePlanetary",
+          "getPlanetaryState",
+          "PlanetaryDescriptor",
+          "PlanetaryState",
           "createWorld",
           "drainEvents",
           "MAX_BODIES",
@@ -4788,6 +4818,11 @@
           "addJoint",
           "getJoint",
           "removeJoint",
+          "addPlanetary",
+          "removePlanetary",
+          "getPlanetaryState",
+          "PlanetaryDescriptor",
+          "PlanetaryState",
           "createWorld",
           "drainEvents",
           "* from ./world/observations",
@@ -5474,6 +5509,13 @@
               "bindMimics",
               "mimicGraph",
               "JointMimic"
+            ]
+          },
+          {
+            "file": "./joints/planetary",
+            "imports": [
+              "addPlanetary",
+              "PlanetaryDescriptor"
             ]
           },
           {
@@ -9333,7 +9375,8 @@
           {
             "file": "./voxel-contact",
             "imports": [
-              "voxelFaces"
+              "voxelFaces",
+              "VoxelPoseAtImpact"
             ]
           },
           {
@@ -9759,7 +9802,9 @@
             "file": "./planar-beam",
             "imports": [
               "stepPlanarBeam",
-              "PlanarBeam"
+              "stepSparsePlanarBeam",
+              "PlanarBeam",
+              "SparsePlanarBeam"
             ]
           },
           {
@@ -10463,7 +10508,9 @@
             "file": "./planar-beam",
             "imports": [
               "createPlanarBeam",
+              "createSparsePlanarBeam",
               "PlanarBeam",
+              "SparsePlanarBeam",
               "PlanarBeamOptions"
             ]
           },
@@ -11105,9 +11152,28 @@
       },
       "functions/src/continuum/planar-beam.ts": {
         "description": "planar-beam module",
-        "externalDependencies": [],
+        "externalDependencies": [
+          {
+            "package": "@danielsimonjr/mathts-functions",
+            "imports": [
+              "CsrMatrix"
+            ]
+          }
+        ],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "./spatial-linear",
+            "imports": [
+              "denseTangent",
+              "sparseSystem",
+              "sparseTangent",
+              "SpatialAdd",
+              "SpatialLinearReport",
+              "SparseSpatialSolverOptions",
+              "SparseSpatialSolveResult"
+            ]
+          },
           {
             "file": "../world/validate",
             "imports": [
@@ -11142,9 +11208,13 @@
         "workspaceDependencies": [],
         "exports": [
           "createPlanarBeam",
+          "createSparsePlanarBeam",
           "planarBeamResponse",
+          "sparsePlanarBeamResponse",
           "solvePlanarBeam",
-          "stepPlanarBeam"
+          "stepPlanarBeam",
+          "solveSparsePlanarBeam",
+          "stepSparsePlanarBeam"
         ],
         "interfaces": [
           "PlanarBeamNode",
@@ -11152,13 +11222,19 @@
           "PlanarBeamOptions",
           "PlanarBeam",
           "PlanarBeamResult",
-          "PlanarBeamResponse"
+          "PlanarBeamResponse",
+          "SparsePlanarBeam",
+          "SparsePlanarBeamResponse"
         ],
         "functions": [
           "createPlanarBeam",
+          "createSparsePlanarBeam",
           "planarBeamResponse",
+          "sparsePlanarBeamResponse",
           "solvePlanarBeam",
-          "stepPlanarBeam"
+          "stepPlanarBeam",
+          "solveSparsePlanarBeam",
+          "stepSparsePlanarBeam"
         ]
       },
       "functions/src/continuum/plastic.ts": {
@@ -15250,6 +15326,12 @@
             ]
           },
           {
+            "file": "./planetary",
+            "imports": [
+              "removePlanetary"
+            ]
+          },
+          {
             "file": "./transmission",
             "imports": [
               "transmissionGeometry"
@@ -15434,6 +15516,81 @@
           "bindMimics"
         ]
       },
+      "functions/src/joints/planetary.ts": {
+        "description": "planetary module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../collision/vector",
+            "imports": [
+              "dot"
+            ]
+          },
+          {
+            "file": "../continuum/common",
+            "imports": [
+              "fields",
+              "scalar",
+              "vector"
+            ]
+          },
+          {
+            "file": "../dynamics/sleep",
+            "imports": [
+              "wakeSlot"
+            ]
+          },
+          {
+            "file": "../world/handles",
+            "imports": [
+              "requireSlot"
+            ]
+          },
+          {
+            "file": "./joints",
+            "imports": [
+              "getJointCoordinate"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "BodyHandle",
+              "JointHandle",
+              "JointRecord",
+              "NumericInput",
+              "PlanetaryRecord",
+              "World"
+            ]
+          }
+        ],
+        "exports": [
+          "compilePlanetary",
+          "planetaryState",
+          "planetaryJoints",
+          "resetBodyPlanetaries",
+          "addPlanetary",
+          "removePlanetary",
+          "getPlanetaryState"
+        ],
+        "interfaces": [
+          "PlanetaryDescriptor",
+          "PlanetaryState"
+        ],
+        "functions": [
+          "compilePlanetary",
+          "planetaryState",
+          "planetaryJoints",
+          "resetBodyPlanetaries",
+          "addPlanetary",
+          "removePlanetary",
+          "getPlanetaryState"
+        ]
+      },
       "functions/src/joints/rows.ts": {
         "description": "Joint rows, built from the `JOINT_TYPES` modes: one builder per linear mode",
         "externalDependencies": [],
@@ -15443,6 +15600,12 @@
             "file": "../dynamics/partition",
             "imports": [
               "takesImpulse"
+            ]
+          },
+          {
+            "file": "./planetary",
+            "imports": [
+              "planetaryJoints"
             ]
           },
           {
@@ -16234,7 +16397,8 @@
             "file": "./loops",
             "imports": [
               "mimicGeometry",
-              "loopGeometry"
+              "loopGeometry",
+              "planetaryGeometry"
             ]
           }
         ],
@@ -16260,7 +16424,7 @@
         ]
       },
       "functions/src/multibody/index.ts": {
-        "description": "Package entry point for @danielsimonjr/physjs (re-exports 52 symbols)",
+        "description": "Package entry point for @danielsimonjr/physjs (re-exports 53 symbols)",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
@@ -16367,6 +16531,7 @@
           {
             "file": "./loops",
             "imports": [
+              "multibodyPlanetaryState",
               "multibodyMimicState",
               "multibodyLoopState",
               "MultibodyLoopState"
@@ -16431,6 +16596,7 @@
           "MultibodyCableGuide",
           "MultibodyCableState",
           "MultibodyContact",
+          "multibodyPlanetaryState",
           "multibodyMimicState",
           "multibodyLoopState",
           "MultibodyLoopState",
@@ -16485,6 +16651,7 @@
           "MultibodyCableGuide",
           "MultibodyCableState",
           "MultibodyContact",
+          "multibodyPlanetaryState",
           "multibodyMimicState",
           "multibodyLoopState",
           "MultibodyLoopState",
@@ -16621,6 +16788,12 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "../joints/planetary",
+            "imports": [
+              "planetaryState"
+            ]
+          },
+          {
             "file": "../collision/vector",
             "imports": [
               "AXES",
@@ -16658,7 +16831,15 @@
             "typeOnly": true
           }
         ],
-        "workspaceDependencies": [],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "PlanetaryRecord"
+            ]
+          }
+        ],
         "exports": [
           "loopGeometry",
           "multibodyLoopState",
@@ -16666,6 +16847,8 @@
           "pseudoSolve",
           "mimicGeometry",
           "multibodyMimicState",
+          "planetaryGeometry",
+          "multibodyPlanetaryState",
           "loopProjection"
         ],
         "interfaces": [
@@ -16679,6 +16862,8 @@
           "pseudoSolve",
           "mimicGeometry",
           "multibodyMimicState",
+          "planetaryGeometry",
+          "multibodyPlanetaryState",
           "loopProjection"
         ]
       },
@@ -16709,6 +16894,13 @@
             ]
           },
           {
+            "file": "../joints/planetary",
+            "imports": [
+              "compilePlanetary",
+              "PlanetaryDescriptor"
+            ]
+          },
+          {
             "file": "../joints/mimic",
             "imports": [
               "mimicGraph",
@@ -16729,6 +16921,7 @@
             "imports": [
               "JOINT_TYPES",
               "JointTypeName",
+              "PlanetaryRecord",
               "NumericInput"
             ]
           }
@@ -16944,7 +17137,15 @@
             "typeOnly": true
           }
         ],
-        "workspaceDependencies": [],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "PlanetaryRecord"
+            ]
+          }
+        ],
         "exports": [
           "MultibodySceneJointDescriptor",
           "MultibodySceneJointState",
@@ -17681,6 +17882,12 @@
             ]
           },
           {
+            "file": "../joints/planetary",
+            "imports": [
+              "resetBodyPlanetaries"
+            ]
+          },
+          {
             "file": "../joints/joints",
             "imports": [
               "removeBodyJoints"
@@ -18295,6 +18502,7 @@
             "imports": [
               "bodyPose",
               "colliderPose",
+              "pointToWorld",
               "Pose"
             ]
           },
@@ -18347,6 +18555,7 @@
               "rigidMotion",
               "motionBounds",
               "rigidSweep",
+              "sample",
               "Motion"
             ]
           },
@@ -19431,6 +19640,7 @@
           "functions/src/dynamics/sleep.ts",
           "functions/src/dynamics/solver.ts",
           "functions/src/joints/joints.ts",
+          "functions/src/joints/planetary.ts",
           "functions/src/world/bodies.ts",
           "functions/src/world/colliders.ts",
           "functions/src/world/events.ts",
@@ -19499,6 +19709,7 @@
           "functions/src/dynamics/sleep.ts",
           "functions/src/dynamics/solver.ts",
           "functions/src/joints/joints.ts",
+          "functions/src/joints/planetary.ts",
           "functions/src/world/bodies.ts",
           "functions/src/world/colliders.ts",
           "functions/src/world/events.ts",
@@ -19899,6 +20110,7 @@
         "functions/src/joints/coordinates.ts",
         "functions/src/joints/joints.ts",
         "functions/src/joints/mimic.ts",
+        "functions/src/joints/planetary.ts",
         "functions/src/joints/rows.ts",
         "functions/src/joints/settings.ts",
         "functions/src/joints/transmission.ts"

@@ -1,4 +1,5 @@
 /** Constraints spanning independently constructed reduced-coordinate trees. */
+import type { PlanetaryRecord } from '@danielsimonjr/physjs-core';
 import { cross } from '../collision/vector';
 import { fields, finite } from '../continuum/common';
 import type { ContactMechanism } from './contact';
@@ -144,12 +145,14 @@ function assemble(
     return { rules, model: parts[0]!.model, frames: parts[0]!.frames, split() {} };
   const links: MultibodyNode[] = [],
     loops: MultibodyClosure[] = [],
-    mimics: MultibodyMimic[] = [];
+    mimics: MultibodyMimic[] = [],
+    planetaries: PlanetaryRecord<number>[] = [];
   const size = parts.reduce((sum, p) => sum + p.model.velocity.length, 0);
   const model: Multibody = {
     links,
     loops,
     mimics,
+    planetaries,
     gravity: [0, 0, 0],
     time: 0,
     position: new Float64Array(parts.reduce((sum, p) => sum + p.model.position.length, 0)),
@@ -172,6 +175,8 @@ function assemble(
     for (const l of part.loops ?? [])
       loops.push({ ...l, a: l.a + first, b: l.b < 0 ? -1 : l.b + first });
     for (const l of part.mimics ?? []) mimics.push({ ...l, a: l.a + first, b: l.b + first });
+    for (const p of part.planetaries ?? [])
+      planetaries.push({ ...p, ports: p.ports.map((i) => (i === false ? false : i + first)) });
     model.position.set(part.position, q);
     model.velocity.set(part.velocity, v);
     q += part.position.length;

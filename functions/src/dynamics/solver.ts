@@ -88,7 +88,7 @@ export interface Row {
   readonly angularA: number[];
   readonly angularB: number[];
   readonly mass: number;
-  /** A second (already scaled) Jacobian pair sharing this row's impulse. */
+  /** Another (already scaled) Jacobian pair sharing this row's impulse. */
   readonly coupled?: Row;
   /** First row of three consecutive Cartesian anchor constraints only. */
   block?: AnchorBlock;
@@ -247,13 +247,13 @@ export function makeRow(
 }
 
 /**
- * A single scalar constraint on two relative coordinates. Sum the Jacobian
+ * A single scalar constraint on two or three relative coordinates. Sum the Jacobian
  * at a shared parent or child before computing J M^-1 J^T. Adding two
  * isolated inverse masses would omit the cross terms at those bodies.
  */
-export function coupledRow(first: Row, second: Row, target: number): Row {
+export function coupledRow(first: Row, second: Row, target: number, third?: Row): Row {
   const parts = new Map<SolverBody, { linear: number[]; angular: number[] }>();
-  for (const row of [first, second]) {
+  for (const row of third ? [first, second, third] : [first, second]) {
     for (const [body, sign, angular] of [
       [row.a, -1, row.angularA],
       [row.b, 1, row.angularB],
@@ -273,7 +273,12 @@ export function coupledRow(first: Row, second: Row, target: number): Row {
   }
   if (!Number.isFinite(inverse) || !Number.isFinite(target))
     throw new RangeError('invalid coupled joint');
-  return { ...first, coupled: second, target, mass: inverse > 0 ? 1 / inverse : 0 };
+  return {
+    ...first,
+    coupled: third ? { ...second, coupled: third } : second,
+    target,
+    mass: inverse > 0 ? 1 / inverse : 0,
+  };
 }
 
 /** Inverse of the symmetric 3x3 anchor response in packed upper-triangle order. */
@@ -913,8 +918,8 @@ export function rigidSweeps({ joints, points }: SolverBatch) {
 export function solveRows(batch: SolverBatch) {
   // A worker may own several islands with different budgets. Repartition
   // only jobs that request extra sweeps and keep a single order otherwise.
-  const requested = ({ a, b, coupled }: Row) =>
-    a.extra || b.extra || coupled?.a.extra || coupled?.b.extra;
+  const requested = (row: Row): boolean =>
+    !!(row.a.extra || row.b.extra || (row.coupled && requested(row.coupled)));
   if (batch.joints.some(requested) || batch.points.some((p) => requested(p.normal))) {
     for (const island of partition(batch)) solveIsland(island, island.iterations + island.extra);
   } else solveIsland(batch, batch.iterations);

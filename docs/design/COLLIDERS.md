@@ -177,7 +177,7 @@ Duplicate cells contribute volume once. An empty grid can receive cells later. `
 
 Each owner keeps its own mass, inertia, collider handles and motion. A link records the relative alignment and has no mechanical effect on the two bodies. They can still collide with each other. A gap, relative rotation or disabled neighbor exposes the shared patches to other objects. Returning the bodies to the saved relative pose covers those patches again. While the chunks are apart, edits still use the saved lattice. To join at a different offset, separate and recombine the grids.
 
-Sliding casts respect exclusions when deciding which neighboring boxes cover the face. Continuous collision detection requires alignment at both ends of the trial step. Subdivide large rotations or relative accelerations if the chunks can separate and return during one step.
+Sliding casts respect exclusions when deciding which neighboring boxes cover the face. For continuous collision detection, PhysJS samples both owners at the candidate time of impact. A neighboring chunk that moves away and returns in a single step can expose a corner even when its end pose matches its start. The check follows the sweep's motion model and assumes each rigid pivot translates linearly over the trial interval. Subdivide paths that accelerate or change spin axis within that interval.
 
 The contact filter rejects a normal that points through a face patch covered by a neighbor. It also rejects a diagonal normal using that patch at a shared edge. Exposed portions of a partially covered face stay active. Both broadphases, worker jobs, `stepContinuous` and sliding shape casts use this filter. As with other packed solids, deeply embedded objects can require repositioning after terrain edits. The filter cannot compute a minimum escape direction for the entire union.
 
@@ -185,6 +185,14 @@ The contact filter rejects a normal that points through a face patch covered by 
 - Use `getBodyVoxelGrids` and `getVoxelColliders` for ownership lookup. A packed box keeps its handle while its lower corner remains the start of a box. Keep the grid handle across edits and look up its current parts again after splits and merges.
 - `setVoxelGridSettings` patches material, density and interaction settings for the whole grid. Direct changes to an owned collider are rejected. Separate linked chunks before changing a shared interaction setting to an incompatible value. After applying matching settings to both, link them again.
 - A successful edit retires affected contact geometry and impulses, wakes affected physical bodies and preserves pair history for the next event update. Invalid edits leave the world unchanged. World and scenario checkpoints include the occupied cells, packed solids and links.
+
+### Moving voxel corners
+
+The [full-turn regression](../../functions/tests/voxel-turn.test.ts) places two unit cells side by side with their shared top corner at the origin. The left cell turns clockwise once about its bottom left corner during a 20 ms step. The right one has no angular velocity. A ball of radius 0.25 m starts at (−0.6, 0.4) m and travels at (45, −20) m/s relative to the right cell. In 3D the ball travels in the midplane of the extrusion.
+
+At 10 ms the left cell is clear. The relative ball centre (−0.15, 0.2) m is exactly one radius from the exposed corner. Projecting out 43 m/s of inward velocity along (−0.6, 0.8) gives a frictionless rebound at (19.2, 14.4) m/s. Checking only the endpoint poses previously missed this collision. Both broadphases and the TypeScript, scalar WASM and automatic WASM steppers now report a first hit at half the interval. When both chunks translate together without relative rotation the shared edge stays covered.
+
+The [Rapier 0.21.0 casts](../../functions/tests/fixtures/rapier-voxel-corner.json) independently check the exposed cell. Cast a ball against a single voxel at (0, −1) in 2D or (0, −1, −0.5) in 3D. Over a normalized interval of 1, the voxel translates by `translationX` along X and the ball adds (0.9, −0.4) m to that translation. The four time fractions agree within 0.000036, equivalent to 0.72 µs over the 20 ms step. The maximum normal component difference is below 0.002. The native casts measure the exposed surface. They do not exercise the rotating neighbor, whose pose follows the specified arc in the PhysJS test.
 
 ### Mass and scenario authoring
 

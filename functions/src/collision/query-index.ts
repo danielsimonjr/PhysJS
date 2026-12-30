@@ -39,6 +39,7 @@ export interface QueryIndex {
   projectPoint: Indexed<typeof queries.projectPoint>;
   queryAabb: Indexed<typeof queries.queryAabb>;
   overlap: Indexed<typeof queries.overlap>;
+  collideMover: Indexed<typeof queries.collideMover>;
   shapeCast: Indexed<typeof queries.shapeCast>;
 }
 
@@ -252,6 +253,10 @@ export function createQueryIndex(world: World): QueryIndex {
     overlap(shape, position, rotation, filter) {
       const box = bounds(data.scene, shape, position, rotation);
       return queries.overlap(around(box), shape, position, rotation, filter);
+    },
+    collideMover(shape, origin, options = {}) {
+      const box = bounds(data.scene, shape, origin, options.rotation, COLLISION_DEFAULTS.tolerance);
+      return queries.collideMover(around(box), shape, origin, options);
     },
     shapeCast(shape, origin, displacement, options = {}) {
       const { box } = castMotion(data.scene, shape, origin, displacement, options);

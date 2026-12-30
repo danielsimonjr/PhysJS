@@ -32,7 +32,8 @@ import { contactFaces, acceptSurfaceContact } from './surface-contact';
 import { acceptChainContact, acceptChainRay } from './chain';
 import { sweep } from './sweep';
 import { rigidMotion, castMotion, rigidSweep } from './rigid-sweep';
-import { add, scale, length, neg, unit } from './vector';
+import { add, cross, scale, length, neg, sub, unit } from './vector';
+import { moverSlop, type CollisionPlane } from './planes';
 
 import { getBodyType } from '../world/bodies';
 
@@ -59,6 +60,16 @@ function* candidates(world: World, filter: QueryFilter = {}) {
       continue;
     yield [handle, c] as const;
   }
+}
+
+// A filtered-out neighbour must not obscure an otherwise exposed face.
+function filteredNeighbours(world: World, options: QueryFilter) {
+  return options.predicate ||
+    options.types ||
+    options.excludeBody !== undefined ||
+    options.excludeCollider !== undefined
+    ? new Map(candidates(world, options))
+    : undefined;
 }
 
 const triple = (v: readonly number[]): [number, number, number] => [v[0]!, v[1]!, v[2]!];
@@ -169,6 +180,28 @@ function touching(
     .sort((a, b) => a - b);
 }
 
+function placedShape(
+  world: World,
+  shape: ShapeDescriptor,
+  position: NumericInput,
+  rotation?: NumericInput,
+  margin = 0
+) {
+  validateShape(shape);
+  requireWorldShape(world, shape);
+  const local = copyShape(shape);
+  const pose = makePose(
+    readWorldVector(world, 'position', position),
+    rotation === undefined
+      ? [...BODY_FIELDS.rotation.initial]
+      : readWorldRotation(world, 'rotation', rotation)
+  );
+  const box = isHalfSpace(local)
+    ? halfSpaceBounds(local, pose, margin)
+    : poseAabb(pose, kernelOf(local).halfExtents(local), margin);
+  return { probe: shapeProxy(local, pose), box, pose };
+}
+
 /**
  * Colliders that overlap or touch `shape` placed at `position` with `rotation`
  * (a `[w, x, y, z]` quaternion, normalized), in handle order.
@@ -184,19 +217,84 @@ export function overlap(
   rotation?: NumericInput,
   filter?: QueryFilter
 ): ColliderHandle[] {
-  validateShape(shape);
-  requireWorldShape(world, shape);
-  const local = copyShape(shape);
-  const pose = makePose(
-    readWorldVector(world, 'position', position),
-    rotation === undefined
-      ? [...BODY_FIELDS.rotation.initial]
-      : readWorldRotation(world, 'rotation', rotation)
-  );
-  const box = isHalfSpace(local)
-    ? halfSpaceBounds(local, pose, 0)
-    : poseAabb(pose, kernelOf(local).halfExtents(local), 0);
-  return touching(world, shapeProxy(local, pose), box, filter);
+  const { probe, box } = placedShape(world, shape, position, rotation);
+  return touching(world, probe, box, filter);
+}
+
+export interface MoverOptions extends QueryFilter {
+  /** Initial mover orientation. An angle in 2D or a wxyz quaternion in 3D. */
+  readonly rotation?: NumericInput;
+}
+
+export interface MoverPlane extends CollisionPlane {
+  readonly body: BodyHandle;
+  readonly collider: ColliderHandle;
+  readonly normal: number[];
+  /** Obstacle core witness relative to the query origin, along world axes. */
+  readonly point: number[];
+}
+
+/** When the cores intersect in 3D, pick a perpendicular in the target's
+ * frame. A point mover has no axis and falls back to local +Y. */
+function radialNormal(probe: Proxy, target: Proxy) {
+  const [bottom, top] = probe.ends!;
+  const pose = target.pose!;
+  const axis = unit(directionToLocal(pose, sub(top, bottom)), moverSlop);
+  if (!axis) return directionToWorld(pose, [0, 1, 0]);
+  const reference = Math.abs(axis[0]!) > 0.5 ? [0, 0, 1] : [1, 0, 0];
+  return directionToWorld(pose, unit(cross(axis, reference))!);
+}
+
+/**
+ * Gather current contact planes for a finite mover, sorted by collider
+ * handle. The returned offsets constrain translations from the given
+ * origin. As with overlap(), this query includes sensors unless excluded.
+ */
+export function collideMover(
+  world: World,
+  shape: ShapeDescriptor,
+  origin: NumericInput,
+  options: MoverOptions = {}
+): MoverPlane[] {
+  const { tolerance } = COLLISION_DEFAULTS;
+  const { probe, box, pose } = placedShape(world, shape, origin, options.rotation, tolerance);
+  if (probe.halfSpace) throw new RangeError('the mover must be a finite shape');
+  const out: MoverPlane[] = [];
+  const selected = filteredNeighbours(world, options);
+  for (const [collider, c] of selected ?? candidates(world, options)) {
+    if (!aabbOverlap(box, colliderAabb(world, c))) continue;
+    const target = colliderProxy(world, c);
+    const near = proximity(probe, target);
+    if (
+      near.separation > tolerance ||
+      !acceptSurfaceContact(
+        contactFaces(world, c, undefined, undefined, selected),
+        target,
+        near,
+        false
+      )
+    )
+      continue;
+    let normal = neg(near.normal);
+    let offset = Math.max(0, -near.separation);
+    // Capsule movers use the gap between their axis and the obstacle core.
+    // An embedded axis has no unique closest-point normal.
+    if (probe.ends && probe.radius > 0 && !target.halfSpace) {
+      if (world.dims === 3 && target.ends && near.coreGap < moverSlop) {
+        normal = radialNormal(probe, target);
+        offset = probe.radius + target.radius;
+      } else if (near.coreGap <= tolerance) continue;
+    }
+    const core = add(near.pointB, scale(near.normal, target.radius));
+    out.push({
+      collider,
+      body: c.body,
+      normal: normal.slice(0, world.dims),
+      offset,
+      point: sub(core, pose.position).slice(0, world.dims),
+    });
+  }
+  return out.sort((a, b) => a.collider - b.collider);
 }
 
 /** Colliders containing `point` (boundary included), in handle order. */
@@ -297,13 +395,7 @@ export function shapeCast(
   const { shape: local, pose, move: v } = motion;
   const { tolerance } = COLLISION_DEFAULTS;
   let best: ShapeCastHit | undefined;
-  const filterLinks =
-    options.slide &&
-    (options.predicate ||
-      options.types ||
-      options.excludeBody !== undefined ||
-      options.excludeCollider !== undefined);
-  const filtered = filterLinks ? new Map(candidates(world, options)) : undefined;
+  const filtered = options.slide ? filteredNeighbours(world, options) : undefined;
   for (const [handle, c] of filtered ?? candidates(world, options)) {
     if (isHalfSpace(local) && isHalfSpace(c.shape))
       throw new RangeError('cannot cast one half-space against another');

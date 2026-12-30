@@ -195,6 +195,42 @@ Set `slide: false` to stop at the first blocking hit. The default slides along t
 
 The [character tests](../../functions/tests/character-reference.test.ts) check 28 translations, applied and remaining segments and both witnesses to 2 μm per component. Rapier's ground flag matches `supported` in these cases. Its zero-nudge behavior at exact tangency can repeatedly report the same hit. The comparisons use positive nudges and do not establish identical behavior in corners or on moving platforms.
 
+### Mover collision planes
+
+Use `collideMover` to collect contacts at the mover's current pose, `solvePlanes` to correct a proposed translation, and `clipVector` to remove motion into active obstacles. These functions leave the world and input planes unchanged. The example starts a capsule 5 cm inside the floor.
+
+```ts
+import {
+  addBody, addCollider, clipVector, collideMover, createWorld, solvePlanes
+} from '@danielsimonjr/physjs';
+
+const world = createWorld({ dims: 2 });
+const floor = addBody(world, { type: 'static' });
+addCollider(world, floor, {
+  shape: { type: 'halfSpace2d', normal: [0, 1] },
+  density: 1,
+});
+const capsule = { type: 'capsule2d', radius: 0.25, halfHeight: 0.5 } as const;
+const planes = collideMover(world, capsule, [0.5, 0.7], { excludeSensors: true });
+const move = solvePlanes([0.2, -0.1], planes);
+const velocity = clipVector([2, -1], move.planes);
+// move.delta ≈ [0.2, 0.045] m, velocity = [2, 0] m/s
+```
+
+The query accepts a finite shape, its origin and the usual [scene filters](QUERY_INDEX.md). Supply `rotation: [angle]` for planar shapes or a wxyz quaternion in 3D. Sensors participate by default. An attached character should exclude its own body. `createQueryIndex(world).collideMover(shape, origin, options)` queries the captured scene. The direct and indexed results are ordered by collider handle. Each plane includes the body and collider handles, an outward unit `normal`, an `offset` in metres and a `point` on the obstacle's unrounded core relative to the mover origin, along world axes. For a ball the point is its centre. Contact skins do not affect this geometric query.
+
+For a hand-authored plane, `dot(normal, delta) >= offset` describes permitted translations. Use a positive offset for penetration, zero for touching and a negative offset for clearance. Both solver inputs and outputs have two or three components. The solver allows 5 mm of overlap and accumulates an outward `push` for each plane. It may release a previous correction as it visits later planes. The upper bound `pushLimit` defaults to infinity. For a soft obstacle use, for example, `{ ...plane, pushLimit: 0.03, clipVelocity: false }` to allow at most 3 cm of correction while leaving the velocity unchanged. A zero limit disables the correction entirely.
+
+`move.planes` retains each input plane's metadata and includes its final push. Each solve starts with zero pushes. `clipVector` removes only inward velocity on planes with positive push and `clipVelocity` enabled, which is the default. Clipping makes one pass in input order. Changing the order can change the velocity at an oblique corner. The solve stops when the sum of absolute push changes in a pass is below 5 mm. `iterationCount` is the zero-based index of that pass, or 20 if the solve reached its limit. Opposing planes may have no feasible solution.
+
+The planes describe a local approximation at one pose. Use `shapeCast` or `moveCharacter` to check travel to a new obstacle. A capsule axis already inside a solid core can have no unique closest normal. The query omits these ambiguous capsule planes except for 3D ball and capsule obstacles, where a stable perpendicular is chosen within 5 mm of the core. A point-like mover then uses the target's local +Y. One-sided chains and covered voxel faces follow PhysJS contact rules. Transformed planar witnesses use the documented origin-relative frame even where native Box2D returns a body-local point.
+
+#### Box2D and Box3D plane measurements
+
+The [native samples](../../functions/tests/fixtures/mover.json) use [Box2D 3.2.0](https://github.com/erincatto/box2d/blob/v3.2.0/include/box2d/collision.h) and [Box3D 0.1.0](https://github.com/erincatto/box3d/blob/v0.1.0/include/box3d/collision.h) with metres as the length unit. Each row in `cases` records the inputs and the native `SolvePlanes` and `ClipVector` results. [Tests](../../functions/tests/mover-planes.test.ts) match the reported iteration count in all 22 cases. Maximum component errors were below 0.43 μm for displacement and 0.19 μm/s for velocity. The opposing planes exhausted all 20 passes and differed by up to 8.78 μm in accumulated push. All other pushes differed by less than 0.14 μm.
+
+Each `scene` records four native `World_CollideMover` queries with masks 1, 3, 7 and 8. A capsule of radius 0.4 m and half-height 0.5 m at (11, −2) or (11, −2, 0) meets balls of radius 0.4 m. One ball is a sensor. The third query rotates the axis toward (0.6, 0.8). The fourth passes through a ball's centre and yields no planar result and one spatial plane. The tests compare by shape ID because native tree traversal order can vary. Normal components agree within 2 × 10⁻⁷ and plane offsets and witness coordinates within 0.2 μm.
+
 ## Integration and contacts
 
 Choose `integrator: 'angular-momentum'` for free precession of an asymmetric rigid body with finite principal moments. This variant transports spatial angular momentum through the orientation update, estimating angular velocity at the midpoint. Its translational update remains first-order semi-implicit Euler. The WASM factory delegates this integrator to the TypeScript path.

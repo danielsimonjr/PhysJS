@@ -108,6 +108,13 @@ export { findContacts } from './collision/contacts';
 export type { ContactOptions } from './collision/contacts';
 export * from './collision/queries';
 export {
+  solvePlanes,
+  clipVector,
+  type CollisionPlane,
+  type SolvedPlane,
+  type PlaneSolverResult,
+} from './collision/planes';
+export {
   roundedPolygon,
   roundedTriangle,
   roundedConvexHull,

@@ -7,7 +7,7 @@ import type {
   TouchingPair,
   World,
 } from '@danielsimonjr/physjs-core';
-import { eligiblePair, contactAabb, aabbOverlap } from '../collision/broadphase';
+import { eligiblePair, groupsMatch, contactAabb, aabbOverlap } from '../collision/broadphase';
 import { planContacts } from '../collision/contacts';
 import { bodyHandles } from '../dynamics/actions';
 import { isSleeping } from '../dynamics/sleep';
@@ -140,23 +140,32 @@ export function getSensorOverlaps(world: World, sensor: ColliderHandle): Collide
 }
 
 /** Re-test a sensor at the current poses, after integration or a teleport.
- * Supply the same filter as the step to reproduce application exclusions. */
+ * Supply the same filter as the step to reproduce application exclusions.
+ * Use includeJointExcluded to check sensors on joined bodies as in Box frame-end sampling. */
 export function querySensorOverlaps(
   world: World,
   sensor: ColliderHandle,
-  filter?: StepHooks['filter']
+  filter?: StepHooks['filter'],
+  options: { readonly includeJointExcluded?: boolean } = {}
 ) {
   const a = live(world, sensor);
   if (!a.sensor) throw new RangeError('expected a sensor collider');
   if (filter !== undefined && typeof filter !== 'function')
     throw new TypeError('expected a sensor filter');
+  if (
+    options.includeJointExcluded !== undefined &&
+    typeof options.includeJointExcluded !== 'boolean'
+  )
+    throw new TypeError('invalid sensor joint policy');
   if (!activeCollider(world, a)) return [];
   const bounds = contactAabb(world, a);
   const candidates: [ColliderHandle, ColliderHandle][] = [];
   for (const [other, b] of world.colliders.byHandle) {
     if (
       !activeCollider(world, b) ||
-      !eligiblePair(world, a, b) ||
+      (options.includeJointExcluded
+        ? a.body === b.body || !groupsMatch(a.collisionGroups, b.collisionGroups)
+        : !eligiblePair(world, a, b)) ||
       !aabbOverlap(bounds, contactAabb(world, b))
     )
       continue;

@@ -486,7 +486,7 @@ Each enabled, awake dynamic or kinematic body appears once in slot order, includ
 | `report.contacts` | Solved points for the complete step, including substeps and any applied impulses, even when warm starting is off |
 | `getBodyContacts(world, body)`, `getColliderContacts(world, shape)` | Non-sensor pairs touching at the last detection pass and the available warm-start data. A suppressed response can have no impulses. |
 | `getSensorOverlaps(world, sensor)` | Visitors accepted in the last detection pass, respecting the filter used then |
-| `querySensorOverlaps(world, sensor, filter?)` | Visitors at the current poses. Supply the same application filter for the same exclusions. |
+| `querySensorOverlaps(world, sensor, filter?, options?)` | Visitors at the current poses. Supply the same application filter for the same exclusions. Set `includeJointExcluded: true` in the options to include visitors on bodies joined to the sensor owner, as in Box frame-end sampling. |
 
 The inspection functions omit removed or disabled colliders. A teleport can change the current geometry before the next detection pass. A pair key identifies the collider handles and can repeat on re-entry. These queries scan the corresponding pair or collider collection. Request one report per step when a complete set of point forces is needed.
 

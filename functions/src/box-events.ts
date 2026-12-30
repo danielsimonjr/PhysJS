@@ -92,25 +92,47 @@ export class BoxEvents {
     this.publish(frame, now);
   }
 
+  private observe(now: Map<string, PairEvent>, first: ColliderHandle, second: ColliderHandle) {
+    if (!this.wantsSensor(first, second)) return;
+    const [colliderA, colliderB] = first < second ? [first, second] : [second, first];
+    const pair = {
+      colliderA,
+      colliderB,
+      bodyA: this.world.colliders.byHandle.get(colliderA)!.body,
+      bodyB: this.world.colliders.byHandle.get(colliderB)!.body,
+    };
+    now.set('sensor:' + pairKey(pair), { type: 'sensorBegin', ...pair });
+  }
+
+  /** A swept visitor can already be outside the sensor at the checkpoint. */
+  restoreVisitors(visitors: ReadonlyMap<ColliderHandle, readonly ColliderHandle[]>) {
+    const now = new Map<string, PairEvent>();
+    for (const [key, event] of this.active) if (event.type === 'contactBegin') now.set(key, event);
+    for (const [sensor, handles] of visitors) {
+      const a = this.world.colliders.byHandle.get(sensor);
+      if (!a?.sensor || !Array.isArray(handles) || new Set(handles).size !== handles.length)
+        throw new RangeError('invalid sensor visitor binding');
+      for (const visitor of handles) {
+        const b = this.world.colliders.byHandle.get(visitor);
+        if (!b || a.body === b.body || !this.wantsSensor(sensor, visitor))
+          throw new RangeError('invalid sensor visitor binding');
+        this.observe(now, sensor, visitor);
+      }
+    }
+    this.active = now;
+  }
+
   /** Merge end poses and fast crossings before emitting transitions. */
   sampleSensors(frame: number, crossings: readonly (readonly [ColliderHandle, ColliderHandle])[]) {
     const now = new Map<string, PairEvent>();
     for (const [key, event] of this.active) if (event.type === 'contactBegin') now.set(key, event);
-    const observe = (first: ColliderHandle, second: ColliderHandle) => {
-      if (!this.wantsSensor(first, second)) return;
-      const [colliderA, colliderB] = first < second ? [first, second] : [second, first];
-      const pair = {
-        colliderA,
-        colliderB,
-        bodyA: this.world.colliders.byHandle.get(colliderA)!.body,
-        bodyB: this.world.colliders.byHandle.get(colliderB)!.body,
-      };
-      now.set('sensor:' + pairKey(pair), { type: 'sensorBegin', ...pair });
-    };
-    for (const [a, b] of crossings) observe(a, b);
+    for (const [a, b] of crossings) this.observe(now, a, b);
     for (const [h, c] of this.world.colliders.byHandle) {
       if (!c.sensor || !this.subscriptions.get(h)?.sensor) continue;
-      for (const other of querySensorOverlaps(this.world, h, this.accepts)) observe(h, other);
+      for (const other of querySensorOverlaps(this.world, h, this.accepts, {
+        includeJointExcluded: true,
+      }))
+        this.observe(now, h, other);
     }
     this.publish(frame, now);
   }

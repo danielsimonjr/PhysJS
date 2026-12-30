@@ -105,6 +105,8 @@ export interface BoxReplayOptions {
   readonly inactiveGravityScales?: ReadonlyMap<BodyHandle, number>;
   /** Pending Box3D world-space inverse tensors, column-major by PhysJS body. */
   readonly pendingWorldInertia?: ReadonlyMap<BodyHandle, readonly number[]>;
+  /** Subscribed sensor visitors from a retained frame, in PhysJS handles. */
+  readonly sensorVisitors?: ReadonlyMap<ColliderHandle, readonly ColliderHandle[]>;
   /** Per-shape event settings from a native image. */
   readonly subscriptions?: ReadonlyMap<bigint, BoxSubscriptions>;
   /** A pure predicate on subscribed nonsensor pairs. CCD may repeat trial calls. */
@@ -797,6 +799,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
     throw new RangeError('invalid sensor timing');
   const frameSensors = options.sensorTiming === 'frame-end';
   const events = new BoxEvents(world, shapeParts, accepts, options.subscriptions, options.preSolve);
+  if (options.sensorVisitors !== undefined) events.restoreVisitors(options.sensorVisitors);
   if (
     options.continuousResponse !== undefined &&
     options.continuousResponse !== 'deferred' &&
@@ -860,6 +863,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
     }
   };
   const history = createRecording(world, options.capacity);
+  const subscriptionHistory = new Map([[0, events.bindings()]]);
   const sensorHistory = new Map([[0, events.visitors()]]);
   const filterHistory = new Map([[0, new Map(shapeFilters)]]);
   const surfaceHistory = new Map([[0, new Map(surfaces)]]);
@@ -950,6 +954,8 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
           if (frameSensors) events.sampleSensors(afterFrame + 1, crossings);
           masses.inertia.finishFrame();
           const { index } = recordFrame(world, history);
+          subscriptionHistory.set(index, events.bindings());
+          subscriptionHistory.delete(index - history.capacity);
           sensorHistory.set(index, events.visitors());
           sensorHistory.delete(index - history.capacity);
           filterHistory.set(index, new Map(shapeFilters));
@@ -1097,6 +1103,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
     jointEvents: joints.events,
     subscriptions: events.bindings(),
     pairEvents: events.reports,
+    subscriptionHistory,
     sensorHistory,
     safetyFactors: new Map(
       [...bodies].flatMap(([id, body]) =>

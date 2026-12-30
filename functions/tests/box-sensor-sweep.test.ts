@@ -1,6 +1,18 @@
+import { deferredSweeps } from '../src/box-continuous';
+import { commandsAfterFrame } from './box-frame';
+import { BoxEvents } from '../src/box-events';
 import { expect, it } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import {
+  addBody,
+  addCollider,
+  addJoint,
+  createWorld,
+  getPosition,
+  querySensorOverlaps,
+  seekFrame,
+  replayBoxCommands,
+  setBodySolverOptions,
   checksum,
   createWasmStepper,
   replayBoxRecording,
@@ -19,6 +31,80 @@ const trace = [
 const wasm = createWasmStepper();
 for (const dims of [2, 3] as const) {
   const bytes = readFileSync(new URL('./fixtures/sensor-sweep.b' + dims + 'rec', import.meta.url));
+  it(`restarts Box${dims}D visitor history on an interior frame including transient crossings`, () => {
+    const options = {
+      continuousResponse: 'deferred',
+      sensorTiming: 'frame-end',
+      useContactDefaults: true,
+    } as const;
+    const r = replayBoxRecording(bytes, options);
+    const expected = checksum(r.world);
+    seekFrame(r.world, r.history, 1);
+    const initial = checksum(r.world);
+    const input = {
+      ...r,
+      ...options,
+      subscriptions: r.subscriptionHistory.get(1)!,
+      shapeFilters: r.filterHistory.get(1)!,
+      surfaces: r.surfaceHistory.get(1)!,
+      ...r.massHistory.get(1)!,
+    };
+    const remaining = commandsAfterFrame(bytes, 1);
+    const visitors = r.sensorHistory.get(1)!;
+    const resumed = replayBoxCommands(remaining, r.world, {
+      ...input,
+      sensorVisitors: visitors,
+      advance: wasm,
+    });
+    expect(resumed.sensorHistory.get(0)).toEqual(visitors);
+    expect(resumed.pairEvents).toEqual(
+      r.pairEvents
+        .filter((e) => e.frame > 1)
+        .map(({ frame, event }) => ({ frame: frame - 1, event }))
+    );
+    expect(checksum(resumed.world)).toBe(expected);
+    const [sensor, list] = [...visitors][0]!;
+    for (const [id, entries] of [
+      [sensor, [sensor]],
+      [sensor, [...list, ...list]],
+      [list[0]!, [sensor]],
+    ] as const)
+      expect(() =>
+        replayBoxCommands(remaining, r.world, {
+          ...input,
+          sensorVisitors: new Map([[id, entries]]),
+        })
+      ).toThrow('sensor visitor');
+    expect(checksum(r.world)).toBe(initial);
+  });
+
+  it(`reports the welded visitor seen with Box${dims}D frame-end sampling`, () => {
+    // Native GetSensorEvents reports one begin for a static sensor and a welded
+    // dynamic visitor at the same point despite collideConnected being false.
+    const world = createWorld({ dims, gravity: Array(dims).fill(0) });
+    const bodyA = addBody(world, { type: 'static' }),
+      bodyB = addBody(world, { type: 'dynamic' });
+    const shape =
+      dims === 2
+        ? { type: 'circle' as const, radius: 0.5 }
+        : { type: 'sphere' as const, radius: 0.5 };
+    const a = addCollider(world, bodyA, { shape, sensor: true, density: 1 });
+    const b = addCollider(world, bodyB, { shape, density: 1 });
+    addJoint(world, {
+      type: 'fixed',
+      bodyA,
+      bodyB,
+      anchorA: Array(dims).fill(0),
+      collideConnected: false,
+    });
+    const events = new BoxEvents(world, new Map(), () => true);
+    events.edit([a, b], { sensor: true });
+    step(world, 0.01);
+    expect(querySensorOverlaps(world, a)).toEqual([]);
+    events.sampleSensors(1, []);
+    expect(events.visitors().get(a)).toEqual([b]);
+    expect(events.reports.map(({ event }) => event.type)).toEqual(['sensorBegin']);
+  });
   it(`matches Box${dims}D sweep visitors, blocked paths, subscriptions and exits`, () => {
     for (const advance of [step, wasm]) {
       const result = replayBoxRecording(bytes, {
@@ -74,3 +160,39 @@ for (const dims of [2, 3] as const) {
     );
   });
 }
+
+for (const dims of [2, 3] as const)
+  it('moves attached sensors with clipped ' + dims + 'D bodies before bullet sweeps', () => {
+    for (const advance of [step, wasm]) {
+      const v = (x = 0, y = 0) => [x, y, 0].slice(0, dims);
+      const world = createWorld({ dims, gravity: v() });
+      const shape = (radius: number) =>
+        dims === 2 ? { type: 'circle' as const, radius } : { type: 'sphere' as const, radius };
+      const wall = addBody(world, { type: 'static' });
+      addCollider(world, wall, { shape: shape(0.5), density: 1 });
+      const target = addBody(world, { type: 'dynamic', position: v(-3), linearVelocity: v(300) });
+      addCollider(world, target, { shape: shape(0.5), density: 1 });
+      const sensor = addCollider(world, target, {
+        shape: shape(0.2),
+        offset: v(0, 3),
+        density: 1,
+        sensor: true,
+        contributesMass: false,
+      });
+      const bullet = addBody(world, {
+        type: 'dynamic',
+        position: v(-0.995, 1.5),
+        linearVelocity: v(0, 150),
+      });
+      const shot = addCollider(world, bullet, { shape: shape(0.1), density: 1 });
+      setBodySolverOptions(world, bullet, { ccdEnabled: true });
+      const sweep = deferredSweeps(world, 0.02, new Map(), () => true, undefined, {
+        wantsSensor: () => true,
+      });
+      advance(world, 0.02);
+      expect(getPosition(world, target)[0]).toBeCloseTo(3, 7);
+      expect(sweep()).toEqual([[shot, sensor]]);
+      expect(getPosition(world, target)[0]).toBeCloseTo(-0.995, 7);
+      expect(getPosition(world, bullet)[1]).toBeCloseTo(4.5, 7);
+    }
+  });

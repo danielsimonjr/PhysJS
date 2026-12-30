@@ -377,11 +377,26 @@ for (let frame = 0; frame < 100; frame++) step(world, 0.01, hooks);
 ```
 
 - Pass one list of live triangle handles per mesh. Each group must belong to a single body and a handle can occur only once. An array returned by `addColliders` for a height field works too. The hooks copy membership. Vertex edits preserve it. Rebuild the hooks after adding or removing members, or when recreating a scene. Snapshots store the impulses and anchors. Supply the hooks again after restoring a snapshot.
-- `identifyEdges` defaults to true. The solver checks the admitted triangles for coplanar neighbors sharing an oppositely directed edge, then rejects lateral impulses from that seam. Filtering a neighbor out or folding the mesh can expose the edge again. The option does not weld vertex positions, remove creases or change raycasts, geometric overlap events or contact filters. Set it to false for independent edge contacts.
+- `identifyEdges` defaults to true. For spheres the solver assigns a shared ridge or peak to one contact. Face projections take precedence, followed by the closest boundary point with ties broken by handle. Separate faces inside a valley can each support the sphere. For capsules and hulls the solver suppresses lateral impulses along seams flatter than about five degrees (normal dot product above 0.9962). The two faces must share an oppositely directed edge and both pass contact filtering. Steeper creases remain active. Set this option to false to bypass feature ownership. The four-point reduction still applies to each patch.
+- `oneSided: true` skips response when the opposing collider centre lies behind a triangle according to its winding. Back faces cannot supply recycled points. The default allows both sides. These options affect the solver only. Raycasts, geometric overlap events and contact filters still see the original triangles.
 - The 3D sequential solver groups registered mesh contacts and box or convex-polyhedron pairs. It clips nearly parallel supporting faces, keeps up to four corners per patch, then solves normal compression once. After integration it measures the new anchor gaps, relaxes normal loads, and solves twist and a two-axis Coulomb disk before moving to the next patch. Sliding shares and `postSolve` impulses stay attached to the source colliders. Mesh material and conveyor values use the retained point counts. Mesh contact includes a 5 mm rest offset and any configured skins.
 - The default normal response uses `hertz: 30`, `dampingRatio: 10` and `maxSpeed: 3` m/s. It applies across the step. Other shape pairs keep their ordinary per-point friction rows. Cone friction is incompatible. Supply the hooks to each TypeScript, WASM or parallel step, spreading them into the step options when adding callbacks.
 
-A translating support can reuse a complete footprint within the configured contact recycling distance. Rotating and dynamic mesh supports use fresh clips. Individual triangles and clusters can change ownership earlier than in Box3D. Nonmanifold edges, inconsistent winding and unmatched endpoints can expose internal edges. Fast motion across a narrow crest, multiple simultaneous patches, different joint ordering and long stacks can all affect stability.
+By default a translating support can reuse a complete hull footprint within the configured contact recycling distance. Rotating and dynamic mesh supports use fresh clips. For a moving or spinning platform, replace the hook construction above with
+
+```ts
+const hooks = box3DContactHooks(world, {
+  meshes: [mesh.handles],
+  oneSided: true,
+  movingSupports: true,
+});
+```
+
+`movingSupports` reserves the stiffer contact spring for static supports, so kinematic platforms use Box3D's moving contact response. With warm starting and positive `contactRecycleDistance`, it also allows independent patches under spheres, capsules and hulls to retain their anchors across motion of either body. The solver updates separation from the two local anchors and applies opposite impulses with separate moment arms. It bounds relative travel since the last fresh clip using the extents of both shapes and requires each body to turn less than ten degrees. Computing the bounds scans every triangle of each participating nonstatic mesh once per contact pass. The [native recycling code](https://github.com/erincatto/box3d/blob/v0.1.0/src/physics_world.c) describes the reference motion test.
+
+A `postSolve` report with `recycled: true` used the old geometric footprint. A point can be `persisted` even after a new clip if the solver matched its previous impulse. Editing the mesh, losing a required triangle through filtering or detection, or exceeding the motion limit forces a fresh clip of the affected patch. Use `setBodyContactRecycling(world, floor, false)` to force fresh clips on that body while retaining the moving spring.
+
+Individual triangles and clusters can change ownership earlier than in Box3D. Nonmanifold edges, inconsistent winding and unmatched endpoints can expose internal edges. Fast motion across a narrow crest, multiple simultaneous patches, different joint ordering and long stacks can all affect stability.
 
 #### Box3D 0.1.0 stack measurements
 
@@ -399,6 +414,22 @@ The [live tests](../../functions/tests/box3d-live.test.ts) use [independent C AP
 In the first case the upper hull approached at (2, −3, −1) m/s with 7 rad/s of spin about Y in zero gravity. Both engines reduced spin to 3.5 rad/s on each hull. A PhysJS control using the same normal response with separate point friction differed from Box3D by up to 0.176 m/s and 1.195 rad/s. On the rotating platform that control gave a smaller position error of 15.6 mm and a larger speed error of 0.193 m/s.
 
 For the locked slider, set the initial speed to 4 m/s downhill. The 40 additional samples with native `b3MeshDef.identifyEdges` disabled show a lateral speed of −2.101 m/s by frame 40. Disabling edge identification in PhysJS gave −1.093 m/s. Enabling it kept the lateral speed below 0.000001 m/s in both engines. These measurements cover discrete rigid contact in the listed scenes.
+
+#### Box3D 0.1.0 active edges and moving supports
+
+The [edge tests](../../functions/tests/box3d-edges.test.ts) and [folded quad](../../functions/tests/box3d-live.test.ts) use [18 independent C API traces](../../functions/tests/fixtures/box3d-edges.json). They use upward winding, native `b3MeshDef.identifyEdges`, zero friction and restitution, density 1 and a rotation-locked solid. The strip uses four triangles spanning ±1 m in X and Z with height proportional to |X|. The fan joins the four corners at a central vertex. Both engines gave a sphere one contact on the pyramid peak and four inside the bowl. A horizontal capsule in the 25% trough retained an extra point with a speculative gap of 94.14 mm. The hull on the 25% roof produced four points per slope. All 195 samples matched the native point counts, totalling 502 solved points.
+
+The five moving cases use `movingSupports: true`, `oneSided: true`, warm starting, a 50 mm recycling distance and one 10 ms substep. The mesh moves at (0.25, 0, 0.1) m/s and spins about Y at 0.5 rad/s or tilts about Z at −0.35 rad/s. The free plate has mass 0.3 kg and identity inertia in zero gravity. Other moving scenes use gravity of −10 m/s² along Y. The TypeScript and both WASM runs agreed on final checksums after midpoint restarts of the WASM runs.
+
+| Motion | Recycled frames in both engines | Maximum position difference | Maximum linear speed component difference |
+| --- | ---: | ---: | ---: |
+| Sphere in spinning trough | 34/40 | 0.2 µm | 0.000006 m/s |
+| Sphere on tilting sheet | 44/50 | 0.2 µm | 0.000006 m/s |
+| Sphere against free spinning plate | 9/12 | 0.2 µm | 0.000006 m/s |
+| Capsule in spinning trough | 33/40 | 0.2 µm | 0.000006 m/s |
+| Hull on tilting sheet | 35/40 | 0.65 mm | 0.011 m/s |
+
+These are upper bounds over both bodies. The first four cases matched the native recycling schedule and persisted point counts on every frame. Total normal impulse differed by less than 0.0000004 N·s per step and the free plate test conserved linear momentum within 10⁻¹² kg·m/s. In the hull test, a triangle can leave current detection before Box3D releases the footprint. Eight frame-level recycling decisions differed, with up to one point of persistence difference and less than 0.00075 N·s of normal impulse difference per step.
 
 ### One-sided chains
 

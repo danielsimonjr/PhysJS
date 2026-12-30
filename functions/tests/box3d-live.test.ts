@@ -1,4 +1,5 @@
 import { expect, it } from 'bun:test';
+import edgeMeasurements from './fixtures/box3d-edges.json';
 import {
   createWorld,
   addBody,
@@ -192,7 +193,14 @@ it('keeps physical borders after filtering and terrain edits', () => {
       postSolve: (p) => sources.push(p.contact.colliderA),
     });
     expect(sources.includes(mesh.handles[0]!)).toBe(action !== 'smooth');
-    expect(sources.includes(mesh.handles[1]!)).toBe(action !== 'filter');
+    // When both sphere witnesses reach the same exposed ridge, Box3D
+    // gives it one owner. The independent folded-quad sample uses these vertices.
+    if (action === 'fold') {
+      const row = edgeMeasurements.samples.find((s) => s[0] === 17)!;
+      expect(row[3]).toBe(1);
+      expect(sources).toEqual([mesh.handles[row[26]!]!]);
+      expect(Math.abs(getPosition(w, body)[1]! - row[5]!)).toBeLessThan(1e-7);
+    } else expect(sources.includes(mesh.handles[1]!)).toBe(action !== 'filter');
   }
 });
 
@@ -225,39 +233,40 @@ it('rejects malformed groups and unsupported settings before any step', () => {
   expect(checksum(world)).toBe(before);
 });
 
-it('solves moving patches across structured-clone collision and island jobs', async () => {
-  const { world, meshes } = make(4);
-  const independent = addBody(world, { type: 'dynamic', mass: 1, position: [-1, 0.205, 0] });
-  addCollider(world, independent, {
-    density: 1000,
-    shape: { type: 'box', halfExtents: [0.4, 0.2, 0.325] },
-  });
-  const expected = structuredClone(world);
-  const hooks = box3DContactHooks(world, { meshes });
-  function worker(): SolverWorker {
-    const listeners = new Set<(event: { data: unknown }) => void>();
-    return {
-      postMessage(job) {
-        const data = structuredClone(runPhysicsJob(structuredClone(job)));
-        for (const fn of listeners) fn({ data });
-      },
-      addEventListener(_kind, fn) {
-        listeners.add(fn);
-      },
-      removeEventListener(_kind, fn) {
-        listeners.delete(fn);
-      },
-    };
-  }
-  const advance = createParallelStepper([worker(), worker()], { minPairs: 1 });
-  for (let i = 0; i < 5; i++) {
-    step(expected, 0.01, hooks);
-    const report = await advance(world, 0.01, hooks);
-    expect(report.jobs).toBeGreaterThan(0);
-    expect(report.collisionJobs).toBeGreaterThan(0);
-    expect(checksum(world)).toBe(checksum(expected));
-  }
-}, 30000);
+for (const movingSupports of [false, true])
+  it(`solves moving patches across structured-clone collision and island jobs (movingSupports=${movingSupports})`, async () => {
+    const { world, meshes } = make(4);
+    const independent = addBody(world, { type: 'dynamic', mass: 1, position: [-1, 0.205, 0] });
+    addCollider(world, independent, {
+      density: 1000,
+      shape: { type: 'box', halfExtents: [0.4, 0.2, 0.325] },
+    });
+    const expected = structuredClone(world);
+    const hooks = box3DContactHooks(world, { meshes, movingSupports });
+    function worker(): SolverWorker {
+      const listeners = new Set<(event: { data: unknown }) => void>();
+      return {
+        postMessage(job) {
+          const data = structuredClone(runPhysicsJob(structuredClone(job)));
+          for (const fn of listeners) fn({ data });
+        },
+        addEventListener(_kind, fn) {
+          listeners.add(fn);
+        },
+        removeEventListener(_kind, fn) {
+          listeners.delete(fn);
+        },
+      };
+    }
+    const advance = createParallelStepper([worker(), worker()], { minPairs: 1 });
+    for (let i = 0; i < 5; i++) {
+      step(expected, 0.01, hooks);
+      const report = await advance(world, 0.01, hooks);
+      expect(report.jobs).toBeGreaterThan(0);
+      expect(report.collisionJobs).toBeGreaterThan(0);
+      expect(checksum(world)).toBe(checksum(expected));
+    }
+  }, 30000);
 
 it('weights per-triangle surface motion by retained corners in either collider order', () => {
   for (const reversed of [false, true]) {

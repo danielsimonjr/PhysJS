@@ -128,6 +128,8 @@ interface PointRows {
   frictionAfterMotion?: boolean;
   rollingAfterMotion?: boolean;
   centralPatch?: true;
+  arms?: Arms;
+  recycled?: true;
   readonly resistance: RollingBlock<Row>[];
   /** One block shared across the manifold, solved after the last point. */
   rolling?: RollingBlock<Row>;
@@ -358,6 +360,26 @@ function solveAnchor(x: Row, y: Row, z: Row, block: AnchorBlock): void {
   update(z, xz * rx + yz * ry + zz * rz);
 }
 
+interface Arms {
+  a: Vec;
+  b: Vec;
+}
+
+// The world offsets of a moving mesh and a sliding solid evolve separately.
+// The force pair is equal and opposite, with one moment arm per body.
+function patchRow(
+  a: SolverBody,
+  b: SolverBody,
+  direction: number[],
+  point: Vec,
+  target: (speed: number) => number,
+  arms?: Arms
+) {
+  return arms
+    ? makeRow(a, b, direction, cross(arms.a, direction), cross(arms.b, direction), target)
+    : pointRow(a, b, direction, point, target);
+}
+
 /** A row along `direction` through the world point `point` (contacts, linear joint rows). */
 export function pointRow(
   a: SolverBody,
@@ -401,6 +423,7 @@ export type ContactMaterial = Partial<Record<MaterialFieldName, number>> & {
         readonly vertexFrames: readonly ('localA' | 'localB' | undefined)[];
         readonly restOffset: number;
         readonly interleave: boolean;
+        readonly moving?: true;
       };
   /** Additional world surface velocity of A relative to B, in m/s. Only the
    * tangent component contributes, alongside collider-local conveyor speeds. */
@@ -409,6 +432,8 @@ export type ContactMaterial = Partial<Record<MaterialFieldName, number>> & {
 
 /** Contact data after the constraint solve. */
 export interface SolvedContact {
+  /** Used the previous mesh footprint without refreshing its local anchors. */
+  readonly recycled?: true;
   /** Offset and local solve duration in seconds for a substepped island. */
   readonly substep?: { readonly offset: number; readonly dt: number };
   /** Matched a persistent contact in the previous impulse cache. */
@@ -640,6 +665,24 @@ export function prepareConstraints(
           1 / m.points.length
         )
       : undefined;
+    const arms = patch?.moving
+      ? patch.recycled?.map((entry) => ({
+          a: quaternionRotate([...entry.meshAnchor!.rotationA], [...entry.localA!]),
+          b: quaternionRotate([...entry.meshAnchor!.rotationB], [...entry.localB!]),
+        }))
+      : undefined;
+    const meanArm = (side: 'a' | 'b') =>
+      scale(
+        arms!.reduce((sum, p) => add(sum, p[side]), ZERO3()),
+        1 / arms!.length
+      );
+    const centralArms = arms ? { a: meanArm('a'), b: meanArm('b') } : undefined;
+    // Box3D reserves its stiffer contacts for static supports. A prescribed
+    // kinematic velocity has zero inverse mass but is not a static surface.
+    const fixed = patch?.moving
+      ? BODY_TYPES[world.bodies.typeIndex[a.slot]!]!.name === 'static' ||
+        BODY_TYPES[world.bodies.typeIndex[b.slot]!]!.name === 'static'
+      : undefined;
     const entries: CachedImpulse[] = [];
     // A direct rollingFriction override specifies the final length in metres.
     const coefficient =
@@ -652,7 +695,8 @@ export function prepareConstraints(
       warmStart && (rolling || spinning || coefficient || patch) ? [] : undefined;
     const rows = m.points.map((point, index): PointRows => {
       const source = patch?.sources[index] ?? m;
-      const depth = patch ? point.depth + patch.restOffset : point.depth;
+      const penetration = patch ? point.depth + patch.restOffset : point.depth;
+      const depth = patch?.moving && Math.abs(penetration) < 1e-12 ? 0 : penetration;
       const stiffness = world.solver.options?.contactStiffness;
       const damping = world.solver.options?.contactDamping ?? 0;
       const compliance =
@@ -673,9 +717,16 @@ export function prepareConstraints(
         }
         return Math.max(bounce, recovery);
       };
-      const unilateral = pointRow(a, b, normal, point.position, normalTarget);
+      const unilateral = patchRow(a, b, normal, point.position, normalTarget, arms?.[index]);
       const compliant = relaxation
-        ? relaxation.prepare(unilateral, depth, restitution, approachSpeed, restitutionThreshold)
+        ? relaxation.prepare(
+            unilateral,
+            depth,
+            restitution,
+            approachSpeed,
+            restitutionThreshold,
+            fixed
+          )
         : compliance > 0 && unilateral.mass > 0
           ? { ...unilateral, mass: 1 / (1 / unilateral.mass + compliance), softness: compliance }
           : unilateral;
@@ -726,13 +777,29 @@ export function prepareConstraints(
       const p: PointRows = {
         approachSpeed,
         persisted: warm !== undefined,
+        ...(patch?.recycled && { recycled: true as const }),
+        ...(arms && { arms: arms[index]! }),
         contact: source,
         resistance,
         position: point.position,
         normal: compliant,
         tangents: [
-          pointRow(a, b, t1, center ?? point.position, () => (belt ? dot(belt, t1) : 0)),
-          pointRow(a, b, t2, center ?? point.position, () => (belt ? dot(belt, t2) : 0)),
+          patchRow(
+            a,
+            b,
+            t1,
+            center ?? point.position,
+            () => (belt ? dot(belt, t1) : 0),
+            centralArms
+          ),
+          patchRow(
+            a,
+            b,
+            t2,
+            center ?? point.position,
+            () => (belt ? dot(belt, t2) : 0),
+            centralArms
+          ),
         ],
         friction,
       };
@@ -897,10 +964,13 @@ export function prepareConstraints(
                   if (body.source && body.source.v !== body.v) return ZERO3();
                   const slot = body.slot;
                   const q = Array.from(f.rotation.subarray(4 * slot, 4 * slot + 4));
-                  const arm = quaternionRotate(q, anchor(body, point.position));
+                  const start = point.arms
+                    ? add(body.position, body === a ? point.arms.a : point.arms.b)
+                    : point.position;
+                  const arm = quaternionRotate(q, anchor(body, start));
                   return sub(
                     add(Array.from(f.position.subarray(3 * slot, 3 * slot + 3)), arm),
-                    point.position
+                    start
                   );
                 }
                 return dot(linear, sub(displacement(b), displacement(a))) / dt;
@@ -954,6 +1024,7 @@ export function prepareConstraints(
         );
         results.push({
           persisted: p.persisted,
+          ...(p.recycled && { recycled: true }),
           contact: p.contact,
           position: p.position,
           normalImpulse: p.normal.impulse,

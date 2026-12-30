@@ -39,9 +39,15 @@ export class NormalResponse {
     private readonly dims: number
   ) {}
 
-  prepare(row: Row, depth: number, restitution: number, approach: number, threshold: number): Row {
+  prepare(
+    row: Row,
+    depth: number,
+    restitution: number,
+    approach: number,
+    threshold: number,
+    fixed = !takesImpulse(row.a) || !takesImpulse(row.b)
+  ): Row {
     const { dt, settings } = this;
-    const fixed = !takesImpulse(row.a) || !takesImpulse(row.b);
     const frequency = Math.min(settings.hertz, 0.125 / dt) * (fixed ? 2 : 1);
     const omega = 2 * Math.PI * frequency;
     const damping = fixed && this.dims === 3 ? settings.dampingRatio : 2 * settings.dampingRatio;

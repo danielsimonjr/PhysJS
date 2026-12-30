@@ -2,7 +2,7 @@ metadata:
   name: physjs
   schemaVersion: 2.0.0
   language: typescript
-  totalFiles: 1139
+  totalFiles: 1143
   totalModules: 5
   totalExports: 4607
 modules:
@@ -1705,10 +1705,15 @@ modules:
             - PairEvent
             - World
           typeOnly: true
+        - file: functions/src/dynamics/box-spatial.ts
+          imports:
+            - admitSpatial
+          typeOnly: false
         - file: functions/src/dynamics/solver.ts
           imports:
             - pairKey
             - StepHooks
+            - ContactMaterial
           typeOnly: false
         - file: functions/src/box-contact-events.ts
           imports:
@@ -8237,6 +8242,10 @@ modules:
         - '@danielsimonjr/mathts-functions'
       nodeDependencies: []
       internalDependencies:
+        - file: functions/src/multibody/spherical.ts
+          imports:
+            - advanceOrientation
+          typeOnly: false
         - file: functions/src/world/validate.ts
           imports:
             - readValue
@@ -8272,7 +8281,12 @@ modules:
           typeOnly: true
         - file: functions/src/continuum/spatial-system.ts
           imports:
+            - rotationJacobian
             - SpatialConstraints
+          typeOnly: false
+        - file: functions/src/continuum/spatial-linear.ts
+          imports:
+            - SpatialAdd
           typeOnly: true
       exports:
         - SpatialBeamSlider
@@ -28960,6 +28974,7 @@ modules:
             - recoveryPeriod
             - cachedConstraintInertia
             - mixContactPatches
+            - retainedContactPatch
             - solveRows
             - StepHooks
             - PairProjector
@@ -31313,6 +31328,32 @@ modules:
           typeOnly: false
       exports:
         - commandsAfterFrame
+    functions/tests/box-fresh-round.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - checksum
+            - createWasmStepper
+            - decodeBoxSnapshot
+            - isSleeping
+            - replayBoxCommands
+            - replayBoxRecording
+            - restore
+            - seekFrame
+            - snapshot
+            - step
+            - BoxReplayOptions
+            - BoxMixCallback
+          typeOnly: false
+        - file: functions/tests/box-frame.ts
+          imports:
+            - commandsAfterFrame
+          typeOnly: false
+      exports: []
     functions/tests/box-gap-islands.test.ts:
       externalDependencies:
         - bun:test
@@ -36437,6 +36478,32 @@ modules:
             - ShapeDescriptor
           typeOnly: false
       exports: []
+    functions/tests/moving-beam-slider.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - createSpatialBeam
+            - createSparseSpatialBeam
+            - solveSpatialBeam
+            - stepSpatialBeam
+            - stepSparseSpatialBeam
+            - spatialBeamSlider
+            - spatialBeamCheckpoint
+            - restoreSpatialBeam
+            - spatialBeamResponse
+            - spatialBeamInertia
+            - serializeContinuum
+            - loadContinuum
+            - SpatialBeam
+            - SparseSpatialBeam
+            - SpatialBeamInput
+            - SpatialBeamSlider
+          typeOnly: false
+      exports: []
     functions/tests/multibody-acceleration.test.ts:
       externalDependencies:
         - bun:test
@@ -40075,6 +40142,27 @@ modules:
             - restoreScenario
             - removeBody
             - setPersistentLoad
+          typeOnly: false
+      exports: []
+    functions/tests/soft-patch-policy.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - addBody
+            - addCollider
+            - addSoftBody
+            - checksum
+            - createWorld
+            - createWasmSoftStepper
+            - getAngularVelocity
+            - getLinearVelocity
+            - softState
+            - stepSoftBodies
+            - SoftRecoveryOptions
           typeOnly: false
       exports: []
     functions/tests/soft-patch.test.ts:
@@ -45596,6 +45684,19 @@ modules:
             - stepSparseSolid
           typeOnly: false
       exports: []
+    examples/moving-beam-slider.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - createSparseSpatialBeam
+            - stepSparseSpatialBeam
+            - spatialBeamSlider
+            - spatialBeamRotation
+            - SpatialBeamInput
+          typeOnly: false
+      exports: []
     examples/parallel.mjs:
       externalDependencies: []
       nodeDependencies:
@@ -46306,10 +46407,10 @@ modules:
       internalDependencies: []
       exports: []
 statistics:
-  totalTypeScriptFiles: 1139
-  totalSourceFiles: 1139
+  totalTypeScriptFiles: 1143
+  totalSourceFiles: 1143
   totalModules: 5
-  totalLinesOfCode: 272613
+  totalLinesOfCode: 273522
   totalExports: 4607
   entryRoots: 2
   reachableFiles: 471
@@ -46317,7 +46418,7 @@ statistics:
   orphanedFiles: 6
   testOnlyFiles: 0
   runtimeCircularDeps: 1365
-  typeOnlyCircularDeps: 829
+  typeOnlyCircularDeps: 828
   totalTypeOnlyImports: 773
   noImporterFileCount: 6
   unusedExportsCount: 15
@@ -46349,7 +46450,7 @@ reachability:
   testOnly: []
 warnings:
   - >-
-    find_cycles: simple-cycle enumeration hit its safety cap (found 829 cycles / 2000001 backtracking steps) and stopped
+    find_cycles: simple-cycle enumeration hit its safety cap (found 828 cycles / 2000001 backtracking steps) and stopped
     early -- the returned cycle count is a FLOOR (at least this many simple cycles exist), not an exact total. This
     repo's internal-dependency graph has a strongly-connected component dense enough that exhaustive simple-cycle
     enumeration became impractical.

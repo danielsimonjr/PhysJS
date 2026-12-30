@@ -876,7 +876,8 @@ The codebase is organized into the following modules:
 **Internal Dependencies:**
 | File | Imports | Type |
 |------|---------|------|
-| `./dynamics/solver` | `pairKey, StepHooks` | Import |
+| `./dynamics/box-spatial` | `admitSpatial` | Import |
+| `./dynamics/solver` | `pairKey, StepHooks, ContactMaterial` | Import |
 | `./box-contact-events` | `BoxContactEvents` | Import (type-only) |
 | `./collision/contacts` | `colliderProxy` | Import |
 | `./collision/narrowphase` | `proximity` | Import |
@@ -6238,11 +6239,12 @@ The codebase is organized into the following modules:
 **External Dependencies:**
 | Package | Import |
 |---------|--------|
-| `@danielsimonjr/mathts-functions` | `quaternionRotate` |
+| `@danielsimonjr/mathts-functions` | `quaternionConjugate, quaternionRotate` |
 
 **Internal Dependencies:**
 | File | Imports | Type |
 |------|---------|------|
+| `../multibody/spherical` | `advanceOrientation` | Import |
 | `../world/validate` | `readValue` | Import |
 | `./common` | `fields, finite, vector` | Import |
 | `./nonlinear` | `InvalidDeformation` | Import |
@@ -6250,7 +6252,8 @@ The codebase is organized into the following modules:
 | `./spline-geometry` | `splineShape, weighted` | Import |
 | `./spatial-element` | `SpatialMember` | Import (type-only) |
 | `./spatial-beam` | `SpatialBeam, SparseSpatialBeam` | Import (type-only) |
-| `./spatial-system` | `SpatialConstraints` | Import (type-only) |
+| `./spatial-system` | `rotationJacobian, SpatialConstraints` | Import |
+| `./spatial-linear` | `SpatialAdd` | Import (type-only) |
 
 **Exports:**
 - Interfaces: `SpatialBeamSlider`, `BeamSliderData`, `SpatialBeamSliderResult`
@@ -11843,7 +11846,7 @@ The codebase is organized into the following modules:
 | `../dynamics/integrators` | `dampVelocities, INTEGRATORS, positionModel` | Import |
 | `../dynamics/sample` | `SAMPLE_LAYOUT, loadSample` | Import |
 | `../dynamics/sleep` | `updateSleep, wakeTouched` | Import |
-| `../dynamics/solver` | `prepareConstraints, pairKey, allocatedContacts, recordBoxImpulses, normalizedRotation, recoveryPeriod, cachedConstraintInertia, mixContactPatches, solveRows, StepHooks, PairProjector, ProxyInertia, SolvedContact, ContactMaterial` | Import |
+| `../dynamics/solver` | `prepareConstraints, pairKey, allocatedContacts, recordBoxImpulses, normalizedRotation, recoveryPeriod, cachedConstraintInertia, mixContactPatches, retainedContactPatch, solveRows, StepHooks, PairProjector, ProxyInertia, SolvedContact, ContactMaterial` | Import |
 | `../joints/clutch-thermal` | `coolDetachedClutches` | Import |
 | `../joints/joints` | `updateHingeAngles` | Import |
 | `../joints/rows` | `applySpringLoads, jointLinks, prepareJointRows` | Import |
@@ -11981,8 +11984,8 @@ The codebase is organized into the following modules:
 | `functions/src/box-recording` | 39 files | 6 files |
 | `functions/src/world/step` | 23 files | 19 files |
 | `functions/src/collision/queries` | 24 files | 16 files |
+| `functions/src/continuum/spatial-linear` | 4 files | 36 files |
 | `functions/src/collision/contacts` | 17 files | 22 files |
-| `functions/src/continuum/spatial-linear` | 4 files | 35 files |
 | `functions/src/world/planar` | 2 files | 36 files |
 | `functions/src/dynamics/sleep` | 3 files | 33 files |
 | `functions/src/collision/broadphase` | 10 files | 25 files |
@@ -12308,9 +12311,9 @@ graph TD
 
 | Category | Count |
 |----------|-------|
-| Total Source Files | 1139 |
+| Total Source Files | 1143 |
 | Subsystems | 13 |
-| Total Lines of Code | 272613 |
+| Total Lines of Code | 273522 |
 | Total Exports | 4607 |
 | Total Re-exports | 1195 |
 | Total Classes | 33 |

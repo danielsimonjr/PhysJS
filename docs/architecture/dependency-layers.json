@@ -2796,10 +2796,17 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "./dynamics/box-spatial",
+            "imports": [
+              "admitSpatial"
+            ]
+          },
+          {
             "file": "./dynamics/solver",
             "imports": [
               "pairKey",
-              "StepHooks"
+              "StepHooks",
+              "ContactMaterial"
             ]
           },
           {
@@ -23588,12 +23595,19 @@
           {
             "package": "@danielsimonjr/mathts-functions",
             "imports": [
+              "quaternionConjugate",
               "quaternionRotate"
             ]
           }
         ],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "../multibody/spherical",
+            "imports": [
+              "advanceOrientation"
+            ]
+          },
           {
             "file": "../world/validate",
             "imports": [
@@ -23646,7 +23660,14 @@
           {
             "file": "./spatial-system",
             "imports": [
+              "rotationJacobian",
               "SpatialConstraints"
+            ]
+          },
+          {
+            "file": "./spatial-linear",
+            "imports": [
+              "SpatialAdd"
             ],
             "typeOnly": true
           }
@@ -43741,6 +43762,7 @@
               "recoveryPeriod",
               "cachedConstraintInertia",
               "mixContactPatches",
+              "retainedContactPatch",
               "solveRows",
               "StepHooks",
               "PairProjector",

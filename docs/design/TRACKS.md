@@ -731,6 +731,23 @@ During the turn the envelope run received +4.414 kN s of forward impulse and the
 
 The wheel loads also differ. During the turn Chrono reported an average sum of normal forces of 512.3 kN on the two idlers and 252.9 kN on the road wheels, with tangential contact work of −2,152 and −1,063 J respectively. With the envelope, PhysJS measured 341.1 and 196.6 kN and −84 and −120 J. These forces sum contact magnitudes, so load around an idler can exceed the entire vehicle's weight. The work uses impulse dotted with the average sliding velocity at the two surface witnesses. A close match at the ground on prescribed poses alone cannot explain the load distribution or establish agreement during motion.
 
+#### Measured road wheel and idler contacts
+
+The native vehicle reports 62,238 wheel–shoe contacts on the same 500-step drive. Recompute contact geometry at steps 10, 20, …, 500 using the entering poses of all 127 shoes, two idlers and ten road wheels. Use a 4 mm range, the five shoe boxes, measured cylinder dimensions and the 1 mm inward radius where indicated. This test uses `findContacts` without advancing the vehicle. Among the 6,273 reports at the sampled poses, 281 native points lay beyond the range and carried 7.45 N s of the 71.55 kN s of total normal impulse.
+
+Compare only on the same step, wheel and shoe. Starting with the largest native normal impulse, choose the unused PhysJS report that minimizes the larger of the two surface position errors. Require both errors to be within 10 mm and the normals to differ by less than 60°. The last column weights matches within 1 mm by the **native** normal impulse on those reports, divided by all native normal impulse in the sample.
+
+| Wheel–shoe geometry | Reports | Matches within 10 mm | Within 1 mm | Matched share of load within 1 mm |
+| --- | ---: | ---: | ---: | ---: |
+| Sharp shapes | 3,271 | 1,265 | 19 | 1.05% |
+| Rounded shapes and ordinary clipping | 3,610 | 1,244 | 212 | 12.24% |
+| Single closest witness | 2,454 | 1,176 | 205 | 11.73% |
+| [Bounded finite search](REFERENCE_IMPACT.md#chrono-10-finite-search) | 2,454 | 2,291 | 1,410 | 36.80% |
+
+With the finite search, points within 1 mm carried 43.07% of native idler impulse and 25.22% of native road wheel impulse. Its matched witnesses had a load-weighted mean clearance error of 0.253 mm, compared with 0.537 mm for sharp contact. On 182 of its 2,291 matches the two clearances had opposite signs. The sample measures the location of known native support. It does not solve for traction on those poses.
+
+Across all 500 native steps, 38,266 reports repeated the exact world normal of a contact on the same wheel and shoe one step earlier. Those reports carried 49.07% of total normal impulse, including 67.38% on the road wheels. Repeated normals alone do not establish that the same material points survived. Chrono can retain earlier surface anchors while the single-witness profile recomputes the closest geometry. In addition, six loaded reports between adjacent road wheels transmitted 499.72 N s of summed normal impulse on steps 21, 22 and 26 during settling. The wheel–shoe comparison excludes those reports. The earlier live PhysJS drive used `filterWheels: true`, which suppressed such wheel–wheel interactions. Neither geometry control establishes a correction to the live steering impulse.
+
 ### Spring-mounted road wheels and idler
 
 The default rigid axles use hinges. Set `roadSuspension` to mount each road wheel on its own spring, or `idlerTensioner` to let the front idler move along the track. These options are independent. Each mount uses a 3D wheel joint with fixed steering and free spin about local +X. Its implicit spring, travel stops and bearing reactions participate in the same solver sweeps as the pins and contacts. No intermediate carrier mass or separate suspension update is needed.

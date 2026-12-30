@@ -4,6 +4,8 @@ For a cable or strip that must transmit torque, choose a fully parameterized abs
 
 Run `bun examples/ancf-twist.ts` after building. [The example](../../examples/ancf-twist.ts) clamps a one-metre strip, twists its tip using four edge forces, and releases the load. The initial tip twist is 0.1174523 rad. The actual end moment is 0.397278 N m and the clamped reaction is −0.397278 N m. After 40 ms of damped motion, the angle is 0.004974 rad.
 
+For the three-node formulation use [quadratic ANCF beams](ANCF_QUADRATIC.md). These share the same operations and material models. The setup and equations below describe the default two-node Hermite formulation.
+
 ## Setup and operations
 
 Use `createAncfBeam(options)` or `createSparseAncfBeam(options)`. Version 1 JSON and YAML scenarios accept `ancf-beam` and `sparse-ancf-beam`. The scenario describes the initial configuration.

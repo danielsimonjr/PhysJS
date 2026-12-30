@@ -1,38 +1,21 @@
-/** A fully parameterized ANCF beam uses eight vector coordinates.
- * The centerline is cubic and each transverse director is linear. */
+/** Material response, consistent inertia and section integration shared
+ * by the two- and three-node ANCF beams. */
 import type { AncfBeamLayerState, BeamConstitutive } from './ancf-beam-material';
-import { shape } from './ancf-shape';
-import { roots, inner } from './shell-distance';
+import {
+  beamCoordinates,
+  blend,
+  checkBeam,
+  cross,
+  interpolation,
+  unit,
+  type BeamGeometry,
+} from './ancf-beam-kinematics';
+import { inner } from './shell-distance';
 import { InvalidDeformation, type TrialRate } from './nonlinear';
 import type { SpatialAdd } from './spatial-linear';
 
 type V = number[];
-const xyz = [0, 1, 2],
-  slots = [0, 1, 2, 3, 4, 5, 6, 7];
-const cross = (a: V, b: V) => [
-  a[1]! * b[2]! - a[2]! * b[1]!,
-  a[2]! * b[0]! - a[0]! * b[2]!,
-  a[0]! * b[1]! - a[1]! * b[0]!,
-];
-const unit = (x: V) => {
-  const d = Math.hypot(...x);
-  return x.map((v) => v / d);
-};
-const diff = (a: V, b: V) => xyz.map((i) => a[i]! - b[i]!);
-const blend = (vectors: V[], weights: V) =>
-  xyz.map((k) => {
-    let result = 0;
-    for (let i = 0; i < weights.length; i++) result += vectors[i]![k]! * weights[i]!;
-    return result;
-  });
-
-export interface BeamGeometry {
-  readonly integration: 'selective' | 'full';
-  readonly materialFrame: 'section' | 'chrono-10';
-  readonly length: number;
-  readonly width: number;
-  readonly height: number;
-}
+const xyz = [0, 1, 2];
 interface Station {
   readonly N: V;
   readonly gradients: V[];
@@ -54,51 +37,6 @@ export interface AncfBeamMember extends BeamGeometry, BeamConstitutive {
   readonly layers: readonly AncfBeamLayerState[];
 }
 
-/** Subtract the translational origin before forming derivatives. */
-export function beamCoordinates(x: Float64Array, dofs: readonly number[]) {
-  return slots.map((i) => xyz.map((k) => x[dofs[3 * i + k]!]! - (i % 4 === 0 ? x[dofs[k]!]! : 0)));
-}
-
-/** The spatial determinant is affine across each section and quartic
- * axially. Check all extrema on the four longitudinal corner lines. */
-export function checkBeam(e: BeamGeometry, q: V[]) {
-  const { length: L, width, height } = e;
-  const chord = diff(q[4]!, q[0]!).map((x) => x / L);
-  const p = q[1]!,
-    r = q[5]!,
-    a = q[2]!,
-    b = q[3]!;
-  const u = diff(q[6]!, a),
-    v = diff(q[7]!, b);
-  const area = [cross(a, b), blend([cross(u, b), cross(a, v)], [1, 1]), cross(u, v)];
-  const linear = blend([chord, p, r], [6, -4, -2]),
-    quadratic = blend([chord, p, r], [-6, 3, 3]);
-  for (const y of [-width / 2, width / 2])
-    for (const z of [-height / 2, height / 2]) {
-      const tangent = [blend([p, u, v], [1, y / L, z / L]), linear, quadratic];
-      const coeff = Array<number>(5).fill(0);
-      for (const i of xyz) for (const j of xyz) coeff[i + j]! += inner(tangent[i]!, area[j]!);
-      const threshold = 1e-12 * Math.max(1, ...coeff.map(Math.abs));
-      for (const t of [0, 1, ...roots(coeff.slice(1).map((x, i) => x * (i + 1)))]) {
-        const d = coeff.reduceRight((s, c) => s * t + c, 0);
-        if (!(d > threshold))
-          throw new InvalidDeformation('Inverted or collapsed ANCF beam section');
-      }
-    }
-}
-
-function interpolation(e: BeamGeometry, t: number, y: number, z: number) {
-  const { N, T } = shape(t, e.length);
-  const u = 1 - t;
-  return {
-    N: [N[0]!, N[1]!, u * y, u * z, N[2]!, N[3]!, t * y, t * z],
-    derivatives: [
-      [T[0]!, T[1]!, -y / e.length, -z / e.length, T[2]!, T[3]!, y / e.length, z / e.length],
-      [0, 0, u, 0, 0, 0, t, 0],
-      [0, 0, 0, u, 0, 0, 0, t],
-    ],
-  };
-}
 function reference(e: BeamGeometry, q: V[], t: number, y: number, z: number) {
   const { N, derivatives } = interpolation(e, t, y, z);
   const J = derivatives.map((w) => blend(q, w));
@@ -129,7 +67,7 @@ function station(
         ]
       : [x, cross(zAxis, x), zAxis];
   const basis = layer.materialAxes ? layer.materialAxes.map((axis) => blend(frame, axis)) : frame;
-  const gradients = slots.map((i) => {
+  const gradients = N.map((_, i) => {
     const g = blend(
       adj,
       derivatives.map((v) => v[i]!)
@@ -204,8 +142,9 @@ export function beamPoints(e: BeamGeometry, q: V[], layer: AncfBeamLayerState) {
 
 /** Six axial Gauss points integrate Nᵀ N det J₀ up to degree ten. */
 export function beamMass(e: AncfBeamMember) {
-  const mass = slots.map(() => Array<number>(8).fill(0));
-  const gravity = Array<number>(8).fill(0);
+  const n = e.initial.length;
+  const mass = e.initial.map(() => Array<number>(n).fill(0));
+  const gravity = Array<number>(n).fill(0);
   for (const layer of e.layers) {
     const scale = (layer.density * e.length * e.width * layer.thickness) / 8;
     for (const [x, w] of [
@@ -223,15 +162,19 @@ export function beamMass(e: AncfBeamMember) {
               (y * e.width) / 2,
               layer.offset + (z * layer.thickness) / 2
             );
-            for (const i of slots) {
+            for (let i = 0; i < n; i++) {
               const m = scale * w * jacobian * N[i]!;
               gravity[i]! += m;
-              for (const j of slots) mass[i]![j]! += m * N[j]!;
+              for (let j = 0; j < n; j++) mass[i]![j]! += m * N[j]!;
             }
           }
     }
   }
-  return { mass, gravity, total: gravity[0]! + gravity[4]! };
+  const total =
+    e.interpolation === 'quadratic'
+      ? gravity[0]! + gravity[3]! + gravity[6]!
+      : gravity[0]! + gravity[4]!;
+  return { mass, gravity, total };
 }
 
 // Engineering strain order xx, yy, zz, xy, xz, yz. Actual shear
@@ -371,8 +314,9 @@ export function beamElement(
   const inverse = rate?.inverseStep ?? 0;
   let energy = 0,
     power = 0;
-  const K = new Float64Array(576),
-    R = D && v ? new Float64Array(576) : undefined;
+  const n = e.dofs.length;
+  const K = new Float64Array(n * n),
+    R = D && v ? new Float64Array(n * n) : undefined;
   for (const p of e.points) {
     const beta = v ? p.layer.alphaDamp : 0;
     const { F, V, strain, rate: epsDot } = fields(p, u, beta ? v : undefined);
@@ -385,24 +329,24 @@ export function beamElement(
     const G = p.gradients.map((g) => S.map((s) => inner(s, g)));
     const b = B(p, F),
       bv = V ? B(p, V) : undefined;
-    for (let j = 0; j < 24; j++) {
+    for (let j = 0; j < n; j++) {
       const mat = stress(p.layer, b[j]!, p.poisson, full);
       const d = bv ? stress(p.layer, bv[j]!, p.poisson, full) : null;
       const column = d ? components.map((k) => mat[k]! * (1 + beta * inverse) + beta * d[k]!) : mat;
       const id = e.dofs[j]!;
       internal[id]! += p.weight * work(b[j]!, total);
-      for (let i = 0; i < 24; i++) {
+      for (let i = 0; i < n; i++) {
         const geo =
           i % 3 === j % 3 ? inner(p.gradients[Math.floor(i / 3)]!, G[Math.floor(j / 3)]!) : 0;
-        K[24 * i + j]! += p.weight * (work(b[i]!, column) + geo);
-        if (R) R[24 * i + j]! += p.weight * beta * work(b[i]!, mat);
+        K[n * i + j]! += p.weight * (work(b[i]!, column) + geo);
+        if (R) R[n * i + j]! += p.weight * beta * work(b[i]!, mat);
       }
     }
   }
   for (const [i, row] of e.dofs.entries())
     for (const [j, col] of e.dofs.entries()) {
-      add(row, col, K[i * 24 + j]!);
-      if (R) D!(row, col, R[i * 24 + j]!);
+      add(row, col, K[i * n + j]!);
+      if (R) D!(row, col, R[i * n + j]!);
     }
   return { energy, power };
 }
@@ -411,14 +355,10 @@ export function beamElement(
  * transverse directors and hence the current area vector are constant
  * across a section, even when the initial member is curved or twisted. */
 export function beamSection(e: AncfBeamMember, t: number, u: V[], v: V[]) {
-  const director = (slot: number) =>
-    xyz.map(
-      (k) =>
-        (1 - t) * (e.initial[slot]![k]! + u[slot]![k]!) +
-        t * (e.initial[slot + 4]![k]! + u[slot + 4]![k]!)
-    );
-  const Y = director(2),
-    Z = director(3);
+  const { derivatives } = interpolation(e, t, 0, 0);
+  const current = e.initial.map((r, i) => r.map((x, k) => x + u[i]![k]!));
+  const Y = blend(current, derivatives[1]!),
+    Z = blend(current, derivatives[2]!);
   const area = cross(Y, Z);
   const totalForce = [0, 0, 0],
     totalMoment = [0, 0, 0];

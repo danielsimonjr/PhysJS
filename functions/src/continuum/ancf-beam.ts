@@ -1,4 +1,4 @@
-/** Fully parameterized absolute nodal coordinate beam, with consistent
+/** Two- and three-node absolute nodal coordinate beams, with consistent
  * translational and director inertia. */
 import type { CsrMatrix } from '@danielsimonjr/mathts-functions';
 import { cross } from '../collision/vector';
@@ -17,9 +17,8 @@ import type { SolidSolverOptions } from './solid';
 import type { Structure } from './structure';
 import { eigenmodes } from './modes';
 import { sparseStructureModes, type SparseModeOptions } from './sparse-modes';
+import { beamCoordinates, checkBeam } from './ancf-beam-kinematics';
 import {
-  beamCoordinates,
-  checkBeam,
   beamPoints,
   beamMass,
   beamElement,
@@ -54,13 +53,31 @@ export interface AncfBeamNode {
   readonly mass?: number;
 }
 export interface AncfBeamOptions {
+  /** Cubic centerline with two end slopes and linear section directors. */
+  readonly interpolation?: 'hermite';
   readonly nodes: readonly AncfBeamNode[];
   readonly elements: readonly AncfBeamDefinition[];
   readonly gravity?: readonly number[];
   readonly damping?: number;
 }
+/** Nine coordinates: position followed by the Y and Z directors.
+ * The centerline tangent is interpolated from the three positions. */
+export interface AncfQuadraticBeamNode extends Omit<AncfBeamNode, 'slope' | 'fixed'> {
+  readonly slope?: never;
+  /** Nine entries in position, Y and Z order. */
+  readonly fixed?: readonly boolean[];
+}
+export interface AncfQuadraticBeamOptions extends Omit<AncfBeamOptions, 'nodes' | 'interpolation'> {
+  /** Each element lists three nodes in start, end, midpoint order. */
+  readonly interpolation: 'quadratic';
+  readonly nodes: readonly AncfQuadraticBeamNode[];
+}
+export type AncfBeamInput = AncfBeamOptions | AncfQuadraticBeamOptions;
+
 export interface AncfBeam extends Omit<Structure, 'type' | 'stiffness' | 'elements'> {
   readonly type: 'ancf-beam';
+  readonly interpolation: 'hermite' | 'quadratic';
+  readonly dofsPerNode: 9 | 12;
   readonly elements: readonly AncfBeamMember[];
   readonly massMatrix: CsrMatrix;
   /** Diagonal of the consistent mass matrix. */
@@ -74,18 +91,27 @@ export interface SparseAncfBeam extends Omit<AncfBeam, 'type'> {
 }
 type Model = AncfBeam | SparseAncfBeam;
 const xyz = [0, 1, 2];
-const twelve = (name: string, v: unknown) => readValue(name, v, { components: 12, rule: 'finite' });
-function initialize(options: AncfBeamOptions, sparse: boolean) {
-  fields('ANCF beam', options, ['nodes', 'elements', 'gravity', 'damping']);
-  const { nodes, elements } = options;
-  if (!Array.isArray(nodes) || nodes.length < 2 || (!sparse && nodes.length > 128))
-    throw new RangeError('Expected at least two nodes, up to 128 for a dense ANCF beam');
+function initialize(options: AncfBeamInput, sparse: boolean): Omit<AncfBeam, 'type'> {
+  fields('ANCF beam', options, ['nodes', 'elements', 'gravity', 'damping', 'interpolation']);
+  const { nodes, elements, interpolation = 'hermite' } = options;
+  if (interpolation !== 'hermite' && interpolation !== 'quadratic')
+    throw new RangeError('Unknown ANCF beam interpolation');
+  const quadratic = interpolation === 'quadratic';
+  const dofsPerNode = quadratic ? 9 : 12;
+  const arity = quadratic ? 3 : 2;
+  const block = (name: string, x: unknown) =>
+    readValue(name, x, { components: dofsPerNode, rule: 'finite' });
+  const keys = quadratic
+    ? (['position', 'directorY', 'directorZ'] as const)
+    : (['position', 'slope', 'directorY', 'directorZ'] as const);
+  if (!Array.isArray(nodes) || nodes.length < arity || (!sparse && nodes.length > 128))
+    throw new RangeError('Expected at least ' + arity + ' nodes, up to 128 for a dense ANCF beam');
   if (!Array.isArray(elements) || !elements.length)
     throw new RangeError('Expected ANCF beam elements');
   const gravity = options.gravity === undefined ? [0, 0, 0] : vector('gravity', options.gravity);
   const damping =
     options.damping === undefined ? 0 : scalar('damping', options.damping, 'nonNegative');
-  const n = 12 * nodes.length;
+  const n = dofsPerNode * nodes.length;
   const rest = new Float64Array(n),
     velocity = new Float64Array(n),
     prescribed = new Float64Array(n),
@@ -95,31 +121,20 @@ function initialize(options: AncfBeamOptions, sparse: boolean) {
   const matrix = new Triplets(n);
   let totalMass = 0;
   for (const [i, node] of nodes.entries()) {
-    fields('ANCF beam node', node, [
-      'position',
-      'slope',
-      'directorY',
-      'directorZ',
-      'fixed',
-      'prescribed',
-      'load',
-      'velocity',
-      'mass',
-    ]);
-    const base = 12 * i;
-    for (const [j, key] of (['position', 'slope', 'directorY', 'directorZ'] as const).entries())
-      rest.set(vector(key, node[key]), base + 3 * j);
+    fields('ANCF beam node', node, [...keys, 'fixed', 'prescribed', 'load', 'velocity', 'mass']);
+    const base = dofsPerNode * i;
+    for (const [j, key] of keys.entries()) rest.set(vector(key, node[key]), base + 3 * j);
     if (
       node.fixed !== undefined &&
       (!Array.isArray(node.fixed) ||
-        node.fixed.length !== 12 ||
+        node.fixed.length !== dofsPerNode ||
         !Array.from(node.fixed).every((v) => typeof v === 'boolean'))
     )
-      throw new TypeError('Expected twelve ANCF beam restraints');
-    if (node.velocity !== undefined) velocity.set(twelve('velocity', node.velocity), base);
-    if (node.load !== undefined) load.set(twelve('load', node.load), base);
-    if (node.prescribed !== undefined) prescribed.set(twelve('prescribed', node.prescribed), base);
-    for (let k = 0; k < 12; k++)
+      throw new TypeError('Expected ' + dofsPerNode + ' ANCF beam restraints');
+    if (node.velocity !== undefined) velocity.set(block('velocity', node.velocity), base);
+    if (node.load !== undefined) load.set(block('load', node.load), base);
+    if (node.prescribed !== undefined) prescribed.set(block('prescribed', node.prescribed), base);
+    for (let k = 0; k < dofsPerNode; k++)
       if (!node.fixed?.[k]) {
         if (prescribed[base + k])
           throw new RangeError('Motion requires fixed ANCF beam coordinates');
@@ -140,12 +155,14 @@ function initialize(options: AncfBeamOptions, sparse: boolean) {
     const ids = input.nodes;
     if (
       !Array.isArray(ids) ||
-      ids.length !== 2 ||
-      ids[0] === ids[1] ||
+      ids.length !== arity ||
+      new Set(ids).size !== arity ||
       !Array.from(ids).every((i) => Number.isSafeInteger(i) && i >= 0 && i < nodes.length)
     )
-      throw new RangeError('Expected two distinct ANCF beam nodes');
-    const dofs = ids.flatMap((i) => Array.from({ length: 12 }, (_, j) => 12 * i + j));
+      throw new RangeError('Expected ' + arity + ' distinct ANCF beam nodes');
+    const dofs = ids.flatMap((i) =>
+      Array.from({ length: dofsPerNode }, (_, j) => dofsPerNode * i + j)
+    );
     const initial = beamCoordinates(rest, dofs);
     const { materialFrame = 'section', integration = 'selective' } = input;
     if (integration !== 'selective' && integration !== 'full')
@@ -153,11 +170,12 @@ function initialize(options: AncfBeamOptions, sparse: boolean) {
     if (materialFrame !== 'section' && materialFrame !== 'chrono-10')
       throw new RangeError('Unknown ANCF beam material frame');
     const geometry = {
+      interpolation,
       materialFrame,
       integration,
       length: scalar(
         'length',
-        input.length === undefined ? Math.hypot(...initial[4]!) : input.length
+        input.length === undefined ? Math.hypot(...initial[quadratic ? 3 : 4]!) : input.length
       ),
       width: scalar('width', input.width),
       height,
@@ -185,11 +203,12 @@ function initialize(options: AncfBeamOptions, sparse: boolean) {
     };
     const inertia = beamMass(e);
     totalMass += scalar('element mass', inertia.total);
-    for (let i = 0; i < 8; i++)
+    for (let i = 0; i < initial.length; i++)
       for (const k of xyz) {
         const row = dofs[3 * i + k]!;
         load[row]! += inertia.gravity[i]! * gravity[k]!;
-        for (let j = 0; j < 8; j++) matrix.add(row, dofs[3 * j + k]!, inertia.mass[i]![j]!);
+        for (let j = 0; j < initial.length; j++)
+          matrix.add(row, dofs[3 * j + k]!, inertia.mass[i]![j]!);
       }
     members.push(e);
   }
@@ -198,6 +217,8 @@ function initialize(options: AncfBeamOptions, sparse: boolean) {
   if (mass.some((x) => !(x > 0)))
     throw new RangeError('Every ANCF beam node must belong to an element');
   return {
+    interpolation,
+    dofsPerNode,
     rest,
     displacement: new Float64Array(n),
     velocity,
@@ -214,16 +235,17 @@ function initialize(options: AncfBeamOptions, sparse: boolean) {
     time: 0,
   };
 }
-/** Create a dense beam with three independent nodal material gradients. */
-export function createAncfBeam(options: AncfBeamOptions): AncfBeam {
+/** Create a dense Hermite or quadratic ANCF beam. */
+export function createAncfBeam(options: AncfBeamInput): AncfBeam {
   return { ...initialize(options, false), type: 'ancf-beam' };
 }
 /** Sparse version with a reduced Newton system. */
-export function createSparseAncfBeam(options: AncfBeamOptions): SparseAncfBeam {
+export function createSparseAncfBeam(options: AncfBeamInput): SparseAncfBeam {
   return { ...initialize(options, true), type: 'sparse-ancf-beam' };
 }
 function check(s: Model, u: Float64Array) {
-  if (u.length !== s.rest.length) throw new RangeError('Expected twelve values per ANCF beam node');
+  if (u.length !== s.rest.length)
+    throw new RangeError('Expected ' + s.dofsPerNode + ' values per ANCF beam node');
   finite(u);
 }
 
@@ -361,15 +383,15 @@ export function ancfBeamPointLoad(
     load[id] = weights[Math.floor(j / 3)]! * f[j % 3]!;
   return finite(load);
 }
-/** Moment about the current node position from the three generalized
+/** Moment about the current node position from the generalized
  * gradient loads. Pass model.reaction to read a support moment. */
 export function ancfBeamMoment(s: Model, node: number, load = s.load) {
-  if (!Number.isSafeInteger(node) || node < 0 || 12 * node >= s.rest.length)
+  if (!Number.isSafeInteger(node) || node < 0 || s.dofsPerNode * node >= s.rest.length)
     throw new RangeError('Invalid ANCF beam node');
   check(s, load);
   const moment = [0, 0, 0];
-  for (const shift of [3, 6, 9]) {
-    const j = 12 * node + shift;
+  for (let shift = 3; shift < s.dofsPerNode; shift += 3) {
+    const j = s.dofsPerNode * node + shift;
     const d = xyz.map((k) => s.rest[j + k]! + s.displacement[j + k]!);
     const term = cross(d, Array.from(load.slice(j, j + 3)));
     for (const k of xyz) moment[k]! += term[k]!;

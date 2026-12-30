@@ -3,7 +3,7 @@ import {
   createSparseAncfBeam,
   type AncfBeam,
   type SparseAncfBeam,
-  type AncfBeamOptions,
+  type AncfBeamInput,
 } from './ancf-beam';
 export * from './ancf-beam';
 import {
@@ -143,8 +143,8 @@ export type Continuum =
 
 /** Input description for a continuum model. */
 export type ContinuumScenario =
-  | { readonly version: 1; readonly type: 'ancf-beam'; readonly options: AncfBeamOptions }
-  | { readonly version: 1; readonly type: 'sparse-ancf-beam'; readonly options: AncfBeamOptions }
+  | { readonly version: 1; readonly type: 'ancf-beam'; readonly options: AncfBeamInput }
+  | { readonly version: 1; readonly type: 'sparse-ancf-beam'; readonly options: AncfBeamInput }
   | { readonly version: 1; readonly type: 'ancf-cable'; readonly options: AncfCableOptions }
   | { readonly version: 1; readonly type: 'sparse-ancf-cable'; readonly options: AncfCableOptions }
   | {

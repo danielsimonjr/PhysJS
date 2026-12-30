@@ -2,6 +2,7 @@ import {
   COMBINE_RULES,
   type BodyHandle,
   type CombineRule,
+  type RayHit,
   type World,
 } from '@danielsimonjr/physjs-core';
 import { bodyPose, colliderPose, directionToWorld, pointToWorld } from './collision/pose';
@@ -9,7 +10,8 @@ import { add, cross, dot, neg, scale, sub, unit } from './collision/vector';
 import { raycast } from './collision/queries';
 import { COMBINERS } from './dynamics/solver';
 import { PendingLoads, requireEnabledChassis } from './dynamics/pending-loads';
-import { prepareTMeasy } from './tmeasy';
+import { checkTireRadius, prepareTMeasy, radialForce } from './tmeasy';
+import { envelopeContact, tireFrame, type TireEnvelopeContact } from './tire-envelope';
 import { checkedTire, patchForces, type TireInput, type TireModel, type TireForces } from './tires';
 import { fields, scalar } from './continuum/common';
 import { velocityAtPoint } from './dynamics/actions';
@@ -31,6 +33,10 @@ export interface VehicleOptions {
   readonly cornering: number;
   /** Configure a combined-slip model and independent wheel state. */
   readonly tire?: TireModel;
+  /** TMeasy terrain sampling. Envelope uses a world-vertical disc profile. Default ray. */
+  readonly tireContact?: 'ray' | 'envelope';
+  /** Per-wheel spindle tilt in radians, positive toward local +Y. Requires TMeasy width. */
+  readonly camber?: readonly number[];
   /** Optional tire/road friction mixing for the inertial model. */
   readonly frictionRule?: CombineRule;
   /** Inertia of each wheel (kg m²), required with tire. */
@@ -91,6 +97,8 @@ export interface VehicleWheel {
   readonly rollingTorque?: number;
   /** Absent while airborne and in the default ideal rolling model. */
   readonly tire?: TireForces;
+  /** Sampled profile and load shares when using envelope contact. */
+  readonly envelope?: TireEnvelopeContact;
 }
 
 /** Measurements from the vehicle simulation. */
@@ -182,6 +190,8 @@ export function createVehicle(world: World, chassis: BodyHandle, options: Vehicl
     'torqueCurve',
     'gears',
     'tire',
+    'tireContact',
+    'camber',
     'frictionRule',
     'wheelInertia',
     'drivetrainInertia',
@@ -206,8 +216,27 @@ export function createVehicle(world: World, chassis: BodyHandle, options: Vehicl
       return Object.freeze(sample);
     })
   );
+  if (
+    options.tireContact !== undefined &&
+    options.tireContact !== 'ray' &&
+    options.tireContact !== 'envelope'
+  )
+    throw new RangeError('unknown tire contact method');
+  if (
+    (options.tireContact === 'envelope' || options.camber !== undefined) &&
+    (options.tire?.model !== 'tmeasy' || options.tire.width === undefined)
+  )
+    throw new RangeError('camber and envelope contact require TMeasy tire width');
+  if (options.tireContact === 'envelope') scalar('squared radius', options.radius ** 2);
   if (options.tire !== undefined) {
     const tire = checkedTire(options.tire);
+    if (tire.model === 'tmeasy') checkTireRadius(tire, options.radius);
+    const camber =
+      options.camber === undefined
+        ? undefined
+        : Object.freeze(readValue('camber', options.camber, { components: 4, rule: 'finite' }));
+    if (camber?.some((a) => Math.abs(a) >= Math.PI / 2))
+      throw new RangeError('camber outside upright range');
     if (options.frictionRule !== undefined && !COMBINE_RULES.includes(options.frictionRule))
       throw new RangeError('unknown tire friction rule');
     scalar('wheelInertia', options.wheelInertia);
@@ -220,7 +249,7 @@ export function createVehicle(world: World, chassis: BodyHandle, options: Vehicl
     };
     return Object.freeze({
       chassis,
-      options: Object.freeze({ ...options, gears, torqueCurve, tire }),
+      options: Object.freeze({ ...options, gears, torqueCurve, tire, ...(camber && { camber }) }),
       state: Object.freeze(state),
     });
   }
@@ -330,6 +359,45 @@ function solveTire(
   }
 }
 
+/** Sample a support at its own contact point. Conveyor motion affects
+ * slip but does not create a suspension damping force. */
+function supportMotion(world: World, o: VehicleOptions, hit: RayHit) {
+  const surface = world.colliders.byHandle.get(hit.collider)!;
+  const roadRule = surface.combine?.friction;
+  const rule =
+    COMBINE_RULES[
+      Math.max(
+        o.frictionRule ? COMBINE_RULES.indexOf(o.frictionRule) : -1,
+        roadRule ? COMBINE_RULES.indexOf(roadRule) : -1
+      )
+    ];
+  return {
+    road: velocityAtPoint(world, hit.body, hit.point),
+    conveyor: surface.surfaceVelocity
+      ? directionToWorld(colliderPose(world, surface), surface.surfaceVelocity)
+      : undefined,
+    friction: rule ? COMBINERS[rule](o.friction, surface.friction) : o.friction,
+    inverse: getBodyType(world, hit.body) === 'dynamic' ? 1 / getMass(world, hit.body) : 0,
+  };
+}
+
+function roadMotion(world: World, o: VehicleOptions, hit: RayHit, envelope?: TireEnvelopeContact) {
+  if (!envelope || envelope.supports.length === 1) return supportMotion(world, o, hit);
+  let road = [0, 0, 0],
+    conveyor = [0, 0, 0],
+    friction = 0,
+    inverse = 0;
+  for (const { hit, weight } of envelope.supports) {
+    const part = supportMotion(world, o, hit);
+    road = add(road, scale(part.road, weight));
+    if (part.conveyor) conveyor = add(conveyor, scale(part.conveyor, weight));
+    friction += weight * part.friction;
+    // Reaction and measured velocity each contain one factor of weight.
+    inverse += weight * weight * part.inverse;
+  }
+  return { road, conveyor, friction, inverse };
+}
+
 function inertialWheels(
   world: World,
   vehicle: Vehicle,
@@ -354,13 +422,38 @@ function inertialWheels(
     const driveTorque = axleTorque * share;
     const service = brake * o.maxBrakeTorque * brakeShare;
     const heading = directionToWorld(pose, wheel.forward);
-    const hit = raycast(world, pointToWorld(pose, anchor), down, o.restLength + o.radius, {
-      excludeBody: chassis,
-      excludeSensors: true,
-    });
+    const tilt = o.camber?.[i] ?? 0;
+    const nominal = cross(heading, down);
+    const axle = tilt ? sub(scale(nominal, Math.cos(tilt)), scale(down, Math.sin(tilt))) : nominal;
+    const mount = pointToWorld(pose, anchor);
+    const useEnvelope = o.tireContact === 'envelope' && model.model === 'tmeasy';
+    const sampled =
+      useEnvelope && down[1]! < -1e-6
+        ? envelopeContact(
+            world,
+            add(mount, scale(down, o.restLength)),
+            axle,
+            o.radius,
+            { excludeBody: chassis },
+            { travel: o.restLength, stiffness: o.stiffness, tire: model }
+          )
+        : undefined;
+    const envelope = sampled?.envelope;
+    const hit = useEnvelope
+      ? envelope?.hit
+      : raycast(world, mount, down, o.restLength + o.radius, {
+          excludeBody: chassis,
+          excludeSensors: true,
+        });
+    const tilted = model.model === 'tmeasy' && model.width !== undefined;
+    const frame = envelope ?? (tilted && hit ? tireFrame(axle, hit.normal) : undefined);
     const tangent =
-      hit && dot(hit.normal, down) < -1e-6 ? unit(cross(hit.normal, heading), 1e-9) : undefined;
-    const side = tangent ?? cross(heading, down);
+      hit && dot(hit.normal, down) < -1e-6
+        ? tilted
+          ? frame?.lateral
+          : unit(cross(hit.normal, heading), 1e-9)
+        : undefined;
+    const side = tangent ?? nominal;
     let contact: WheelContact | undefined;
     let tire: TireForces | undefined;
     let rolling = 0,
@@ -378,70 +471,75 @@ function inertialWheels(
       );
     if (hit && tangent) {
       const n = hit.normal,
-        forward = cross(side, n);
-      const surface = world.colliders.byHandle.get(hit.collider)!;
-      const road = velocityAtPoint(world, hit.body, hit.point);
-      const relative = sub(velocityAtPoint(world, chassis, hit.point), road);
-      const velocity = surface.surfaceVelocity
-        ? sub(relative, directionToWorld(colliderPose(world, surface), surface.surfaceVelocity))
-        : relative;
-      const compression = Math.min(o.restLength, o.radius + o.restLength - hit.distance);
-      const normalLoad = Math.max(0, o.stiffness * compression - o.damping * dot(relative, n));
-      rolling = (model.rollingResistance ?? 0) * normalLoad * o.radius;
-      const roadRule = surface.combine?.friction;
-      const rule =
-        COMBINE_RULES[
-          Math.max(
-            o.frictionRule ? COMBINE_RULES.indexOf(o.frictionRule) : -1,
-            roadRule ? COMBINE_RULES.indexOf(roadRule) : -1
-          )
-        ];
-      const friction = rule ? COMBINERS[rule](o.friction, surface.friction) : o.friction;
-      const roadInverse =
-        getBodyType(world, hit.body) === 'dynamic' ? 1 / getMass(world, hit.body) : 0;
-      const input = {
-        radius: o.radius,
-        normalLoad,
+        forward = frame?.forward ?? cross(side, n);
+      const {
+        road,
+        conveyor,
         friction,
-        longitudinalSpeed: dot(velocity, forward),
-        lateralSpeed: dot(velocity, side),
-        angularSpeed: initial,
-      };
-      const response = 4 * dt * (1 / mass + roadInverse);
-      const tm =
-        model.model === 'tmeasy'
-          ? prepareTMeasy(model, input, [state.bristles![2 * i]!, state.bristles![2 * i + 1]!])
-          : undefined;
-      if (tm) radius = tm.effectiveRadius;
-      tire = solveTire(model, input, response, spin, tm);
-      // The inner force search only reads the old tread state. Advance it
-      // exactly once at the accepted wheel rate and relative patch speed.
-      if (tm)
-        bristles = tm.advance(
-          {
-            ...input,
-            longitudinalSpeed: input.longitudinalSpeed + response * tire.longitudinalForce,
-            lateralSpeed: input.lateralSpeed + response * tire.lateralForce,
-            angularSpeed: spin(tire.longitudinalForce).angularSpeed,
-          },
-          dt
+        inverse: roadInverse,
+      } = roadMotion(world, o, hit, envelope);
+      const relative = sub(velocityAtPoint(world, chassis, envelope?.center ?? hit.point), road);
+      const velocity = conveyor ? sub(relative, conveyor) : relative;
+      const compression =
+        sampled?.compression ?? Math.min(o.restLength, o.radius + o.restLength - hit.distance);
+      const elastic =
+        envelope && model.model === 'tmeasy'
+          ? radialForce(model, o.radius, envelope.depth)
+          : o.stiffness * compression;
+      const normalLoad = Math.max(0, elastic - o.damping * dot(relative, n));
+      if (!Number.isFinite(normalLoad)) throw new RangeError('wheel load overflow');
+      // A separating damper can unload a geometric overlap completely.
+      // Preserve the existing ray report at zero load.
+      if (!envelope || normalLoad > 0) {
+        rolling = (model.rollingResistance ?? 0) * normalLoad * o.radius;
+        const input = {
+          radius: o.radius,
+          normalLoad,
+          friction,
+          longitudinalSpeed: dot(velocity, forward),
+          lateralSpeed: dot(velocity, side),
+          angularSpeed: initial,
+          ...(frame && { camber: frame.camber }),
+          ...(envelope && { deflection: envelope.depth }),
+        };
+        const response = 4 * dt * (1 / mass + roadInverse);
+        const tm =
+          model.model === 'tmeasy'
+            ? prepareTMeasy(model, input, [state.bristles![2 * i]!, state.bristles![2 * i + 1]!])
+            : undefined;
+        if (tm) radius = tm.effectiveRadius;
+        tire = solveTire(model, input, response, spin, tm);
+        // The inner force search only reads the old tread state. Advance it
+        // exactly once at the accepted wheel rate and relative patch speed.
+        if (tm)
+          bristles = tm.advance(
+            {
+              ...input,
+              longitudinalSpeed: input.longitudinalSpeed + response * tire.longitudinalForce,
+              lateralSpeed: input.lateralSpeed + response * tire.lateralForce,
+              angularSpeed: spin(tire.longitudinalForce).angularSpeed,
+            },
+            dt
+          );
+        const force = add(
+          scale(n, normalLoad),
+          add(scale(forward, tire.longitudinalForce), scale(side, tire.lateralForce))
         );
-      const force = add(
-        scale(n, normalLoad),
-        add(scale(forward, tire.longitudinalForce), scale(side, tire.lateralForce))
-      );
-      contact = { hit, compression, normalLoad, force };
+        contact = { hit, compression, normalLoad, force };
+      }
     }
     const { angularSpeed, brakeTorque, rollingTorque } = spin(tire?.longitudinalForce ?? 0);
     const angle = state.wheelAngles[i]! + dt * angularSpeed;
     // The tire force already acts at the patch. Remove the part of its
     // moment stored as wheel angular momentum from the chassis reaction.
     const spinTorque = (-o.wheelInertia! * (angularSpeed - initial)) / dt;
-    const couple = add(
+    let couple = add(
       scale(side, rollingTorque),
       scale(hit?.normal ?? down, tire?.aligningMoment ?? 0)
     );
-    const reaction = add(couple, scale(side, spinTorque));
+    if (frame && tire?.overturningMoment)
+      couple = add(couple, scale(frame.forward, tire.overturningMoment));
+    const reaction = add(couple, scale(tilted ? axle : side, spinTorque));
     if (
       ![
         angle,
@@ -467,6 +565,7 @@ function inertialWheels(
       brakeTorque,
       rollingTorque,
       ...(tire ? { tire } : {}),
+      ...(contact && envelope && { envelope }),
     };
     return { report, couple, reaction, bristles };
   });
@@ -474,8 +573,17 @@ function inertialWheels(
   for (const { report, reaction, couple } of solved) {
     if (report.contact) {
       const { hit, force } = report.contact;
-      loads.contact(chassis, hit.body, force, hit.point);
-      if (getBodyType(world, hit.body) === 'dynamic') loads.add(hit.body, [0, 0, 0], neg(couple));
+      const supports = report.envelope?.supports ?? [{ hit, weight: 1 }];
+      for (const { hit: point, weight } of supports) {
+        loads.contact(
+          chassis,
+          point.body,
+          weight === 1 ? force : scale(force, weight),
+          point.point
+        );
+        if (getBodyType(world, point.body) === 'dynamic')
+          loads.add(point.body, [0, 0, 0], weight === 1 ? neg(couple) : scale(couple, -weight));
+      }
     }
     loads.add(chassis, [0, 0, 0], reaction);
   }

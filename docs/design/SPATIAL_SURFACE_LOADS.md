@@ -78,6 +78,6 @@ For independent trajectories, the table gives peak absolute component difference
 | Trapezoid | 2 | 1.2831e−5 | 5.1907e−4 | 3.5378e−4 | 1.4813e−2 |
 | Trapezoid | 1 | 1.3340e−5 | 5.7545e−4 | 3.7000e−4 | 1.6619e−2 |
 
-The trapezoid motion difference persists when the step is halved. The direct projection checks isolate it from the load mapping at a common pose. The default consistent convention changes area, moment axes, water integration and fixed-node reactions. Its largest position difference against these same native runs was 5.30e−4 m at 2 ms.
+The trapezoid motion difference persists when the step is halved. [Local tangent axes and orthogonal cell inertia](REISSNER_SHELLS.md#distorted-reissner-panels) reduce this difference in the clamped uniform and hydrostatic pressure controls. The direct projection checks isolate it from the load mapping at a common pose. The default consistent convention changes area, moment axes, water integration and fixed-node reactions. Its largest position difference against these same native runs was 5.30e−4 m at 2 ms.
 
 The [tests](../../functions/tests/spatial-surface.test.ts) use a [152-record native subset](../../functions/tests/fixtures/chrono-spatial-surface.csv), compare all 24 derivative columns with central differences, check the hydrostatic center of pressure, and verify buoyancy and pressure-volume work on a sheared enclosure. The through-thickness and clipping checks use analytical references. The native controls cover midsurfaces with fixed Gauss sampling.

@@ -1,6 +1,13 @@
+import {
+  quaternionConjugate,
+  quaternionFromAxisAngle,
+  quaternionMultiply,
+  quaternionNormalize,
+  quaternionRotate,
+} from '@danielsimonjr/mathts-functions';
 import { dot } from '../collision/vector';
 import { InvalidDeformation } from './nonlinear';
-import type { Facet, ShellResponse } from './shell';
+import { shape, type Facet, type ShellResponse } from './shell';
 import { weighted } from './shell-reference';
 
 /** Six-field resultants and strains resolved in the interpolated material triad.
@@ -166,13 +173,22 @@ function rotations(q: number[][]) {
   });
 }
 
-function frame(nodes: Vector[], weights: number[]) {
+// With variable material directions, interpolate the complete nodal
+// frame Q_i R_i. Remove the corresponding undeformed interpolant R_0.
+// This makes a constant Q_i an exact rigid motion even on a trapezoid.
+function frame(nodes: Vector[], weights: number[], reference?: number[][]) {
+  const sum = (w: number[]) =>
+    [0, 1, 2, 3].map((k) => w.reduce((v, x, i) => v + x * reference![i]![k]!, 0));
+  const q0 = reference ? sum(weights) : undefined;
+  const inverse = q0 ? quaternionConjugate(quaternionNormalize(q0)) : undefined;
+  const local = (axis: number[]) => (inverse ? quaternionRotate(inverse, axis) : axis);
   const q = blend(nodes, weights),
     norm = zero();
   for (const a of q) multiply(norm, a, a);
   const inv = reciprocal(norm);
   // R(q/|q|) applied to a fixed reference direction.
-  function rotated(axis: number[]) {
+  function rotated(direction: number[]) {
+    const axis = local(direction);
     const s = q[0]!,
       v = q.slice(1),
       along = project(v, axis);
@@ -192,7 +208,7 @@ function frame(nodes: Vector[], weights: number[]) {
   // and drops out of 2 Im(conjugate(q) dq) / |q|².
   function gradient(derivative: number[]) {
     const dq = blend(nodes, derivative);
-    return [1, 2, 3].map((k) => {
+    const curvature = [1, 2, 3].map((k) => {
       const i = (k % 3) + 1,
         j = (i % 3) + 1;
       const z = multiply(zero(), q[0]!, dq[k]!);
@@ -201,6 +217,16 @@ function frame(nodes: Vector[], weights: number[]) {
       multiply(z, q[j]!, dq[i]!);
       return multiply(zero(), z, inv, 2);
     });
+    // For R = R(q) R_0^T the body curvature is R_0(k(q)-k_0).
+    if (!inverse || !q0) return curvature;
+    const rest = quaternionMultiply(inverse, sum(derivative));
+    const magnitude = Math.hypot(...q0);
+    for (const [k, v] of curvature.entries()) v[0]! -= (2 * rest[k + 1]!) / magnitude;
+    return [
+      [1, 0, 0],
+      [0, 1, 0],
+      [0, 0, 1],
+    ].map((e) => project(curvature, local(e)));
   }
   return { rotated, gradient };
 }
@@ -241,8 +267,36 @@ function translation(out: Field, axis: Vector, dx: number[], fx: number[], scale
     }
 }
 
+// The derivative along r varies along s on a general bilinear panel.
+// Resolve natural tangents into an orthonormal frame aligned with that
+// derivative. The Jacobian and normal are unchanged by this rotation.
+export function localSection(e: Facet, r: number, s: number) {
+  const basis = shape(e, r, s);
+  const { xr, yr, xs, ys, jacobian } = basis;
+  const h = Math.hypot(xr, yr);
+  const c = xr / h,
+    b = yr / h;
+  const x = e.x.map((v, i) => c * v + b * e.y[i]!);
+  const y = e.y.map((v, i) => c * v - b * e.x[i]!);
+  return { ...basis, axes: { x, y }, xr: h, yr: 0, xs: c * xs + b * ys, ys: jacobian / h };
+}
+
+/** Initial in-plane rotations of the four nodal material frames. */
+export function tangentRotations(e: Facet) {
+  return [-1, -1, 1, 1].map((s) => {
+    const { xr, yr } = shape(e, 0, s);
+    return quaternionFromAxisAngle(e.z, Math.atan2(yr, xr));
+  });
+}
+
 type Tie = { gradient: number[]; values: number[] };
-type Point = { n: number[]; dx: number[]; dy: number[]; shearWeights: number[][] };
+type Point = {
+  axes?: { x: number[]; y: number[] };
+  n: number[];
+  dx: number[];
+  dy: number[];
+  shearWeights: number[][];
+};
 
 /** Build a normalized bilinear orientation field and tie the transverse
  * shear at edge midpoints before evaluating the in-plane stations. */
@@ -251,20 +305,23 @@ export function reissnerGeometry(
   ties: Tie[],
   positions: number[][],
   quaternions: number[][],
-  chrono = false
+  chrono = false,
+  reference?: number[][]
 ) {
   const sign = chrono ? 1 : -1;
-  const nodes = rotations(quaternions);
+  const nodes = rotations(
+    reference ? quaternions.map((q, i) => quaternionMultiply(q, reference[i]!)) : quaternions
+  );
   const transverse = ties.map(({ gradient, values }) => {
-    const d = frame(nodes, values).rotated(section.z);
+    const d = frame(nodes, values, reference).rotated(section.z);
     const out = field();
     translation(out, d, gradient, weighted(gradient, positions));
     return out;
   });
-  return ({ n, dx, dy, shearWeights }: Point) => {
-    const state = frame(nodes, n);
-    const a = state.rotated(section.x),
-      b = state.rotated(section.y);
+  return ({ n, dx, dy, shearWeights, axes = section }: Point) => {
+    const state = frame(nodes, n, reference);
+    const a = state.rotated(axes.x),
+      b = state.rotated(axes.y);
     const fx = weighted(dx, positions),
       fy = weighted(dy, positions);
     const data = Array.from({ length: 12 }, field);
@@ -278,10 +335,10 @@ export function reissnerGeometry(
     translation(data[8]!, a, dy, fy, -1);
     const u = state.gradient(dx),
       v = state.gradient(dy);
-    const ux = project(u, section.x),
-      vy = project(v, section.y);
-    rotationPart(data[3]!, project(u, section.y), 1);
-    rotationPart(data[4]!, project(v, section.x), sign);
+    const ux = project(u, axes.x),
+      vy = project(v, axes.y);
+    rotationPart(data[3]!, project(u, axes.y), 1);
+    rotationPart(data[4]!, project(v, axes.x), sign);
     rotationPart(data[5]!, vy, 1);
     rotationPart(data[5]!, ux, sign);
     rotationPart(data[9]!, vy, -1);

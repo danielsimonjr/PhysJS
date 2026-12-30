@@ -1,6 +1,7 @@
 import { quaternionConjugate, quaternionRotate } from '@danielsimonjr/mathts-functions';
 import { cross, dot, sub } from '../collision/vector';
-import { shape, type Facet } from './shell';
+import { corners, shape, type Facet } from './shell';
+import { localSection } from './shell-reissner';
 import type { SpatialState } from './spatial-system';
 import type { SpatialAdd } from './spatial-linear';
 
@@ -11,15 +12,29 @@ export function addPanelMass(
   e: Facet,
   areas: readonly number[],
   mass: Float64Array,
-  products: Float64Array
+  products: Float64Array,
+  orthogonal = false
 ) {
   const { xr, yr, xs, ys } = shape(e, 0, 0);
   const edge = (x: number, y: number) => e.x.map((a, k) => 2 * (a * x + e.y[k]! * y));
   const t = Math.sqrt((12 * e.secondMoment) / e.massPerArea);
-  const spans = [edge(xr, yr), edge(xs, ys), e.z.map((a) => a * t)];
+  const edgeX = edge(xr, yr),
+    edgeY = edge(xs, ys),
+    thickness = e.z.map((a) => a * t);
+  const center = [edgeX, edgeY, thickness];
+  // Orthogonal cells retain the two centerline lengths and use the
+  // local Gauss frame for their principal directions.
+  const lengths = orthogonal ? [Math.hypot(...edgeX), Math.hypot(...edgeY)] : undefined;
+  function frame(k: number) {
+    if (!lengths) return center;
+    const [r, s] = corners[k]!;
+    const { axes } = localSection(e, r / Math.sqrt(3), s / Math.sqrt(3));
+    return [axes.x.map((x) => x * lengths[0]!), axes.y.map((y) => y * lengths[1]!), thickness];
+  }
   // The centroidal inertia tensor of a cell with edge vectors v/2 is
   // m/48 * sum[(v·v)I − vvᵀ], expressed in the reference frame.
   for (let k = 0; k < 4; k++) {
+    const spans = frame(k);
     const i = e.dofs[6 * k]!;
     const m = e.massPerArea * areas[k]!;
     for (let a = 0; a < 3; a++) {

@@ -8,6 +8,7 @@
 
 import { takesImpulse } from '../dynamics/partition';
 import { activeClutch, shaftJoints, shaftDevices } from './shafts';
+import { converterLoad } from './torque-converter';
 import { clutchBounds } from './clutch';
 import { transmissionGeometry } from './transmission';
 import { angularAxes, axisGeometry, linearAxes } from './axes';
@@ -34,7 +35,7 @@ import {
 } from '@danielsimonjr/physjs-core';
 import { add, cross, dot, length, neg, scale, sub, unit, AXES } from '../collision/vector';
 import { requireSlot } from '../world/handles';
-import { removeJoint } from './joints';
+import { getJointCoordinate, removeJoint } from './joints';
 import { wakeSlot } from '../dynamics/sleep';
 import {
   makeRow,
@@ -50,7 +51,8 @@ import {
   type SolverBody,
 } from '../dynamics/solver';
 
-type Component = 'motor' | 'spring' | 'steering' | 'mimic' | 'planetary' | 'clutch';
+type Component =
+  'motor' | 'spring' | 'steering' | 'mimic' | 'planetary' | 'clutch' | 'torqueConverter';
 type Row = SolverRow & { readonly component?: Component };
 
 const MODES = new Map<string, JointTypeRecord>(JOINT_TYPES.map((row) => [row.name, row]));
@@ -587,9 +589,32 @@ function activeSource(world: World, joint: JointRecord) {
     : undefined;
 }
 
+/** Sample velocity-dependent maps at the start of a step, before external
+ * torques, cached contacts or another device perturb the shaft speeds. */
+export function prepareJointRows(world: World, dt: number): JointRowBuilder {
+  if (!world.joints.torqueConverters?.size) return jointRows;
+  const loads = new Map<string, ReturnType<typeof converterLoad>>();
+  for (const c of world.joints.torqueConverters.values()) {
+    if (!shaftJoints(world, c).length) continue;
+    loads.set(
+      c.id,
+      converterLoad(c, (h) => getJointCoordinate(world, h).speed, dt)
+    );
+  }
+  return (world, bodyOf, dt, response, deferCorrection) =>
+    jointRows(world, bodyOf, dt, response, deferCorrection, loads);
+}
+
 /** Share rows between the solver and the reaction readback. Linear rows
  * already act at B's anchor so only pure angular rows contribute a couple. */
-export const jointRows: JointRowBuilder = (world, bodyOf, dt, response, deferCorrection) => {
+function jointRows(
+  world: World,
+  bodyOf: (handle: BodyHandle) => SolverBody,
+  dt: number,
+  response?: Parameters<JointRowBuilder>[3],
+  deferCorrection?: boolean,
+  loads?: ReadonlyMap<string, ReturnType<typeof converterLoad>>
+) {
   const relaxed: { row: Row; mass: number }[] = [];
   const rows: Row[] = [];
   const finish: (() => void)[] = [];
@@ -599,14 +624,19 @@ export const jointRows: JointRowBuilder = (world, bodyOf, dt, response, deferCor
     : (world.solver.options?.jointBaumgarte ?? SOLVER_DEFAULTS.jointBaumgarte);
   const reactions = new Map<
     JointHandle,
-    { coupling: Row; part: Row; kind: 'mimic' | 'planetary' | 'clutch'; device?: string }[]
+    {
+      coupling: Row;
+      part: Row;
+      kind: 'mimic' | 'planetary' | 'clutch' | 'torqueConverter';
+      device?: string;
+    }[]
   >();
   const couplings: Row[] = [];
   const recordPart = (
     handle: JointHandle,
     coupling: Row,
     part: Row,
-    kind: 'mimic' | 'planetary' | 'clutch' = 'mimic',
+    kind: 'mimic' | 'planetary' | 'clutch' | 'torqueConverter' = 'mimic',
     device?: string
   ) => {
     const list = reactions.get(handle) ?? [];
@@ -662,6 +692,31 @@ export const jointRows: JointRowBuilder = (world, bodyOf, dt, response, deferCor
       for (const [i, r] of p.coefficients.entries()) {
         p.impulse[i] = r * row.impulse;
         p.force[i] = p.impulse[i]! / dt;
+      }
+    });
+  }
+  for (const c of world.joints.torqueConverters?.values() ?? []) {
+    const load = loads?.get(c.id);
+    if (!load) continue;
+    const { coefficients, nominal } = load;
+    const ports = shaftJoints(world, c);
+    if (!ports.length) continue;
+    const parts = ports.map(
+      ({ joint, index }) => coordinateAxis(joint, bodyOf, coefficients[index]!).row
+    );
+    const row = {
+      ...coupledRow(parts[0]!, parts[1]!, 0, parts[2]),
+      lower: Math.min(0, nominal),
+      upper: Math.max(0, nominal),
+    };
+    if (row.mass && nominal) {
+      couplings.push(row);
+      ports.forEach(({ handle }, i) => recordPart(handle, row, parts[i]!, 'torqueConverter', c.id));
+    }
+    finish.push(() => {
+      for (const [i, k] of coefficients.entries()) {
+        c.impulse[i] = k * row.impulse;
+        c.force[i] = c.impulse[i]! / dt;
       }
     });
   }
@@ -733,6 +788,7 @@ export const jointRows: JointRowBuilder = (world, bodyOf, dt, response, deferCor
           {
             force: number[];
             torque: number[];
+            converters?: Map<string, number[]>;
             packs?: Map<string, number[]>;
             gears?: Map<string, number[]>;
           }
@@ -786,7 +842,8 @@ export const jointRows: JointRowBuilder = (world, bodyOf, dt, response, deferCor
         );
         part[key] = add(part[key], contribution);
         if (device !== undefined) {
-          const key = kind === 'clutch' ? 'packs' : 'gears';
+          const key =
+            kind === 'clutch' ? 'packs' : kind === 'torqueConverter' ? 'converters' : 'gears';
           (part[key] ??= new Map()).set(device, contribution);
         }
         if (key === 'force') totalForce = add(totalForce, contribution);
@@ -812,7 +869,7 @@ export const jointRows: JointRowBuilder = (world, bodyOf, dt, response, deferCor
       for (const handle of broken) removeJoint(world, handle);
     },
   };
-};
+}
 
 /**
  * Adds the spring loads of every `spring`-mode joint to the bodies' force and

@@ -3,6 +3,7 @@ import {
   type JointTypeName,
   type PlanetaryRecord,
   type ClutchRecord,
+  type TorqueConverterRecord,
   type NumericInput,
 } from '@danielsimonjr/physjs-core';
 import { unit } from '../collision/vector';
@@ -15,6 +16,11 @@ import {
   type ClutchDescriptor,
   type ClutchSettings,
 } from '../joints/clutch';
+import {
+  compileTorqueConverter,
+  converterState,
+  type TorqueConverterDescriptor,
+} from '../joints/torque-converter';
 import { compilePlanetary, type PlanetaryDescriptor } from '../joints/planetary';
 import { mimicGraph, type JointMimic } from '../joints/mimic';
 import { swingTwist } from './spherical';
@@ -123,6 +129,7 @@ export interface MultibodyDescriptor {
   /** Three rotary link IDs, with at most one grounded port. */
   readonly planetaries?: readonly PlanetaryDescriptor[];
   readonly clutches?: readonly ClutchDescriptor[];
+  readonly torqueConverters?: readonly TorqueConverterDescriptor[];
 }
 
 /** Node in the multibody topology. */
@@ -170,6 +177,7 @@ export interface Multibody {
   readonly mimics?: readonly MultibodyMimic[];
   readonly planetaries?: readonly PlanetaryRecord<number>[];
   readonly clutches?: readonly ClutchRecord<number>[];
+  readonly torqueConverters?: readonly TorqueConverterRecord<number>[];
   readonly links: readonly MultibodyNode[];
   readonly loops?: readonly MultibodyClosure[];
   readonly gravity: number[];
@@ -328,6 +336,7 @@ export function createMultibody(descriptor: MultibodyDescriptor): Multibody {
     'loops',
     'planetaries',
     'clutches',
+    'torqueConverters',
   ]);
   const root = descriptor.floatingBase;
   if (!Array.isArray(descriptor.links) || (!descriptor.links.length && root === undefined))
@@ -529,6 +538,18 @@ export function createMultibody(descriptor: MultibodyDescriptor): Multibody {
       throw new RangeError('shaft requires rotary link ports');
     return { port, position: position[link.qIndex]! };
   }
+  const converters: TorqueConverterRecord<number>[] = [];
+  if (descriptor.torqueConverters !== undefined) {
+    if (!Array.isArray(descriptor.torqueConverters))
+      throw new TypeError('expected an array of torque converters');
+    const known = new Set<string>();
+    for (const spec of descriptor.torqueConverters as readonly TorqueConverterDescriptor[]) {
+      const c = compileTorqueConverter(spec, resolveShaft);
+      if (known.has(c.id)) throw new RangeError('duplicate torque converter id');
+      known.add(c.id);
+      converters.push(c);
+    }
+  }
   const clutches: ClutchRecord<number>[] = [];
   if (descriptor.clutches !== undefined) {
     if (!Array.isArray(descriptor.clutches)) throw new TypeError('expected an array of clutches');
@@ -559,6 +580,7 @@ export function createMultibody(descriptor: MultibodyDescriptor): Multibody {
     ...(mimics.length > 0 && { mimics }),
     ...(planetaries.length > 0 && { planetaries }),
     ...(clutches.length > 0 && { clutches }),
+    ...(converters.length > 0 && { torqueConverters: converters }),
     gravity: gravity(descriptor.gravity),
     position: Float64Array.from(position),
     velocity: Float64Array.from(velocity),
@@ -602,6 +624,16 @@ export function setMultibodyClutch(m: Multibody, id: string, settings: ClutchSet
 /** Read port motion and reactions over the most recent accepted step. */
 export function multibodyClutchState(m: Multibody, id: string) {
   return clutchState(findClutch(m, id), (port) => {
+    const link = m.links[port]!;
+    return { position: m.position[link.qIndex]!, speed: m.velocity[link.dof]! };
+  });
+}
+
+/** Current fluid map and signed torques from the last accepted step. */
+export function multibodyTorqueConverterState(m: Multibody, id: string) {
+  const converter = m.torqueConverters?.find((c) => c.id === id);
+  if (!converter) throw new RangeError('unknown torque converter ' + id);
+  return converterState(converter, (port) => {
     const link = m.links[port]!;
     return { position: m.position[link.qIndex]!, speed: m.velocity[link.dof]! };
   });

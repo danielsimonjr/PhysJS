@@ -3,6 +3,7 @@ export {
   setMultibodyDrive,
   setMultibodyClutch,
   multibodyClutchState,
+  multibodyTorqueConverterState,
   setMultibodySphericalDrive,
   type MultibodySphericalDrive,
   type Multibody,

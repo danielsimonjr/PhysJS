@@ -19,6 +19,7 @@ import { advanceOrientation, projectOrientation, sphericalError, swingTwist } fr
 import { cross, dot, unit } from '../collision/vector';
 import { tangents } from '../dynamics/solver';
 import { activeClutch } from '../joints/shafts';
+import { converterLoad } from '../joints/torque-converter';
 import { clutchBounds } from '../joints/clutch';
 import { loopProjection, mimicGeometry, pseudoSolve, type ProjectionRow } from './loops';
 
@@ -33,6 +34,8 @@ interface Row {
   direction?: number[];
   /** Scalar stops can be released during acceleration-aware crossing forecasts. */
   scalarStop?: boolean;
+  /** Sampled load. Its solver impulse is the correction to this value. */
+  preload?: number;
   /** Couplings store reactions separately from local joints. */
   record?: (amount: number) => void;
   target: number;
@@ -44,7 +47,7 @@ interface Row {
 /** Constraint rows supplied by the scene. */
 export interface SceneRows {
   bilateral: ProjectionRow[];
-  controls: Required<Omit<Row, 'dof' | 'scalarStop'>>[];
+  controls: Required<Omit<Row, 'dof' | 'scalarStop' | 'preload'>>[];
 }
 
 /** A stop supplies only a compressive impulse. A motor supplies a bounded
@@ -132,6 +135,32 @@ function constraints(m: Multibody, h: number, accelerated: boolean) {
     const target = (x: number) => (accelerated ? 2 * ((x - error) / h) - speed : (x - error) / h);
     stop(0, target(-gap), target(gap), jac, (amount) => {
       coupling.impulse[0]! += amount;
+    });
+  }
+  for (const c of m.torqueConverters ?? []) {
+    const { coefficients, nominal } = converterLoad(
+      c,
+      (port) => m.velocity[m.links[port]!.dof]!,
+      h
+    );
+    if (!nominal) continue;
+    const direction = new Array<number>(m.velocity.length).fill(0);
+    for (const [i, port] of c.ports.entries()) {
+      if (port !== false) direction[m.links[port]!.dof] = coefficients[i]!;
+    }
+    // Start at the sampled load. A parallel lockup clutch then carries
+    // the residual. Release only enough fluid impulse to prevent reversal.
+    rows.push({
+      dof: 0,
+      direction,
+      compliance: 0,
+      target: 0,
+      preload: nominal,
+      lower: Math.min(0, -nominal),
+      upper: Math.max(0, -nominal),
+      record(impulse) {
+        for (const [i, factor] of coefficients.entries()) c.impulse[i]! += factor * impulse;
+      },
     });
   }
   // The two shafts share one bounded impulse. No phase target is retained
@@ -315,6 +344,23 @@ export function prepareGroupMotion(
     }
     return column;
   });
+  // Load the open tree before projection so loop reactions, contacts and
+  // stops see the converter even when it needs no impulse correction.
+  if (m.torqueConverters?.length)
+    for (const [i, r] of rows.entries()) {
+      if (!r.preload) continue;
+      const column = rawResponses[i]!;
+      // Very stiff maps could generate a huge provisional speed followed
+      // by near-total cancellation. If the map alone crosses synchronism,
+      // solve directly for the total impulse instead of its correction.
+      if (Math.abs(measure(r, column) * r.preload) >= Math.abs(measure(r, free))) {
+        r.lower = Math.min(0, r.preload);
+        r.upper = Math.max(0, r.preload);
+        r.preload = 0;
+        continue;
+      }
+      for (let k = 0; k < free.length; k++) free[k]! += column[k]! * r.preload;
+    }
   const responses = closure ? rawResponses.map(mobility) : rawResponses;
   const matrix = rows.map((r, i) =>
     responses.map((column, j) => measure(r, column) + (i === j ? r.compliance : 0))
@@ -362,6 +408,7 @@ export function prepareGroupMotion(
         !!closure ||
           !!extra?.controls.length ||
           !!m.clutches?.some(activeClutch) ||
+          !!m.torqueConverters?.length ||
           !!m.mimics?.length
       );
       const constrained = velocity.slice();
@@ -453,7 +500,7 @@ export function prepareGroupMotion(
   };
   const commit = ({ velocity, impulse }: ReturnType<typeof project>) => {
     for (const [i, row] of rows.entries()) {
-      if (row.record) row.record(impulse[i]!);
+      if (row.record) row.record(impulse[i]! + (row.preload ?? 0));
       else accumulate(row, row.compliance > 0 ? m.motorEffort : m.limitImpulse, impulse[i]!);
     }
     if (closure) {
@@ -549,7 +596,13 @@ function trialReaction<T extends { impulse: Float64Array; force: Float64Array }>
 }
 
 function reactions(m: Multibody) {
-  return [...(m.loops ?? []), ...(m.mimics ?? []), ...(m.planetaries ?? []), ...(m.clutches ?? [])];
+  return [
+    ...(m.loops ?? []),
+    ...(m.mimics ?? []),
+    ...(m.planetaries ?? []),
+    ...(m.clutches ?? []),
+    ...(m.torqueConverters ?? []),
+  ];
 }
 
 /** Create a trial state before committing a step. */
@@ -558,6 +611,7 @@ export function trialState(m: Multibody): Multibody {
     ...m,
     ...(m.planetaries && { planetaries: m.planetaries.map(trialReaction) }),
     ...(m.clutches && { clutches: m.clutches.map(trialReaction) }),
+    ...(m.torqueConverters && { torqueConverters: m.torqueConverters.map(trialReaction) }),
     ...(m.mimics && { mimics: m.mimics.map(trialReaction) }),
     ...(m.loops && { loops: m.loops.map(trialReaction) }),
     position: m.position.slice(),

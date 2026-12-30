@@ -2,6 +2,7 @@
 import type {
   BodyHandle,
   ClutchRecord,
+  TorqueConverterRecord,
   JointHandle,
   JointRecord,
   PlanetaryRecord,
@@ -12,10 +13,10 @@ import { wakeSlot } from '../dynamics/sleep';
 import { requireSlot } from '../world/handles';
 import { getJointCoordinate } from './joints';
 
-type Device = PlanetaryRecord | ClutchRecord;
+type Device = PlanetaryRecord | ClutchRecord | TorqueConverterRecord;
 
 export function shaftPorts<T extends string | number, P extends string | number>(
-  kind: 'planetary' | 'clutch',
+  kind: 'planetary' | 'clutch' | 'torque converter',
   spec: { id: string; ports: readonly (T | { readonly fixed: true })[] },
   resolve: (id: T) => { port: P; position: number }
 ) {
@@ -70,6 +71,7 @@ export function activeClutch(c: ClutchRecord<unknown>) {
 }
 
 export function* shaftDevices(world: World) {
+  if (world.joints.torqueConverters) yield* world.joints.torqueConverters.values();
   if (world.joints.planetaries) yield* world.joints.planetaries.values();
   for (const c of world.joints.clutches?.values() ?? []) if (activeClutch(c)) yield c;
 }
@@ -90,7 +92,7 @@ export function resetBodyShafts(world: World, body: BodyHandle) {
 }
 
 export function wakeShafts(world: World, p: Device) {
-  const kind = 'limits' in p ? 'clutch' : 'planetary';
+  const kind = 'limits' in p ? 'clutch' : 'capacityFactor' in p ? 'torqueConverter' : 'planetary';
   for (const handle of p.ports) {
     const joint = handle === false ? undefined : world.joints.byHandle.get(handle);
     if (handle === false || !joint) continue;
@@ -98,7 +100,11 @@ export function wakeShafts(world: World, p: Device) {
     const channel = joint.reaction?.[kind];
     if (joint.reaction && channel) {
       const devices =
-        kind === 'clutch' ? joint.reaction.clutch?.packs : joint.reaction.planetary?.gears;
+        kind === 'clutch'
+          ? joint.reaction.clutch?.packs
+          : kind === 'torqueConverter'
+            ? joint.reaction.torqueConverter?.converters
+            : joint.reaction.planetary?.gears;
       const contribution = devices ? devices.get(p.id) : channel.torque;
       if (contribution) {
         const { [kind]: _, ...reaction } = joint.reaction;
@@ -115,7 +121,11 @@ export function wakeShafts(world: World, p: Device) {
               [kind]: {
                 ...channel,
                 torque: channel.torque.map(subtract),
-                ...(kind === 'clutch' ? { packs: remaining } : { gears: remaining }),
+                ...(kind === 'clutch'
+                  ? { packs: remaining }
+                  : kind === 'torqueConverter'
+                    ? { converters: remaining }
+                    : { gears: remaining }),
               },
             },
           });

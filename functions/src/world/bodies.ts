@@ -174,7 +174,8 @@ export function setBodyEnabled(world: World, body: BodyHandle, enabled: boolean)
   if (enabled) forgetDisabled(world, body);
   else (world.bodies.disabled ??= new Map()).set(body, true);
   wakeSlot(world, requireSlot(world.bodies, body));
-  if (world.joints.planetaries || world.joints.clutches) resetBodyShafts(world, body);
+  if (world.joints.planetaries || world.joints.clutches || world.joints.torqueConverters)
+    resetBodyShafts(world, body);
   for (const [id, joint] of world.joints.byHandle) {
     if (joint.bodyA !== body && joint.bodyB !== body) continue;
     const other = joint.bodyA === body ? joint.bodyB : joint.bodyA;

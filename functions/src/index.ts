@@ -201,6 +201,16 @@ export {
   type ClutchSettings,
   type ClutchState,
 } from './joints/clutch';
+export {
+  addTorqueConverter,
+  removeTorqueConverter,
+  getTorqueConverterState,
+  evaluateTorqueConverter,
+  type TorqueConverterMap,
+  type TorqueConverterDescriptor,
+  type TorqueConverterFlow,
+  type TorqueConverterState,
+} from './joints/torque-converter';
 export { createWorld } from './world/create-world';
 export { drainEvents } from './world/events';
 export * from './world/observations';

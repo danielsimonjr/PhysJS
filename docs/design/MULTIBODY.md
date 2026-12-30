@@ -685,6 +685,31 @@ The bounded row uses the difference of the two relative speeds. The solver consi
 
 The clutch has no positional residual for inverse kinematics. Static mass and continuous dynamics queries omit this finite-step law. An instantaneous `applyMultibodyImpulse` has zero duration, so the clutch transfers no torque impulse until the next integration step. An impact solved inside a finite step can transfer at most the modulated capacity times that slice's duration. For example, two shafts of inertia 1 and 3 kg m² start at −2 rad/s. An elastic contact at a 1 m lever reverses the first shaft in 0.01 s. A pack rated for 1 N m passes only 0.01 N m s to the second shaft, giving a contact impulse of 4.01 N s. A pack capable of 1200 N m can reverse both shafts together with 16 N s. The [tests](../../functions/tests/clutch.test.ts) check both regimes and compare five [measured Chrono trajectories](TRANSMISSIONS.md#independent-clutch-measurements).
 
+## Torque converters
+
+A [hydrodynamic converter](TRANSMISSIONS.md#hydrodynamic-torque-converters) shares its three-port impulse with the existing drives, clutches, loop reactions, stops and scene contacts. Use distinct hinge or revolute link IDs from the same mechanism. A stationary stator also reports its reaction.
+
+```ts
+import { createMultibody, multibodyTorqueConverterState, stepMultibody } from '@danielsimonjr/physjs';
+
+const model = createMultibody({
+  gravity: [0, 0, 0],
+  links: [
+    { id: 'pump', type: 'revolute', mass: 1, inertia: [1, 1, 1], speed: 100 },
+    { id: 'wheel', type: 'revolute', mass: 1, inertia: [2, 2, 2] },
+  ],
+  torqueConverters: [{
+    id: 'fluid', ports: ['pump', 'wheel', { fixed: true }],
+    capacityFactor: [[0, 10], [0.5, 12], [1, 22]],
+    torqueRatio: [[0, 2], [0.5, 1.4], [0.9, 1], [1, 1]],
+  }],
+});
+stepMultibody(model, 0.01);
+console.log(multibodyTorqueConverterState(model, 'fluid').impulses); // [−1, 2, −1] N m s
+```
+
+The step applies the fluid load to the tree and solves any correction needed to prevent the load from reversing relative motion. `multibodyTorqueConverterState` reports total angular impulses and mean applied torques across all accepted subdivisions, alongside the instantaneous map evaluated at the current speeds. A failed trial preserves the previous reactions. As with clutches, direct `forwardDynamics`, `inverseDynamics` and `applyMultibodyImpulse` queries omit this finite-step coupling. Use `evaluateTorqueConverter` when you need only the instantaneous map.
+
 ## Scalar mimic constraints
 
 A scalar link can follow the coordinate of another link on the same mechanism. Use the source **link ID** in `mimic.joint`. For [URDF imports](URDF.md#mimic-joints), PhysJS translates each source joint name to its child link ID automatically.

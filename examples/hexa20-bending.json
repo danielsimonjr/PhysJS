@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "type": "sparse-structure",
+  "options": {
+    "nodes": [
+      { "position": [0, -0.1, -0.1], "fixed": [true, true, true] },
+      { "position": [2, -0.1, -0.1] },
+      { "position": [2, 0.1, -0.1] },
+      { "position": [0, 0.1, -0.1], "fixed": [true, true, true] },
+      { "position": [0, -0.1, 0.1], "fixed": [true, true, true] },
+      { "position": [2, -0.1, 0.1] },
+      { "position": [2, 0.1, 0.1] },
+      { "position": [0, 0.1, 0.1], "fixed": [true, true, true] },
+      { "position": [1.0, -0.1, -0.1] },
+      { "position": [2.0, 0.0, -0.1] },
+      { "position": [1.0, 0.1, -0.1] },
+      { "position": [0.0, 0.0, -0.1], "fixed": [true, true, true] },
+      { "position": [1.0, -0.1, 0.1] },
+      { "position": [2.0, 0.0, 0.1] },
+      { "position": [1.0, 0.1, 0.1] },
+      { "position": [0.0, 0.0, 0.1], "fixed": [true, true, true] },
+      { "position": [0.0, -0.1, 0.0], "fixed": [true, true, true] },
+      { "position": [2.0, -0.1, 0.0] },
+      { "position": [2.0, 0.1, 0.0] },
+      { "position": [0.0, 0.1, 0.0], "fixed": [true, true, true] }
+    ],
+    "elements": [
+      {
+        "type": "hexa",
+        "order": 2,
+        "nodes": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19],
+        "young": 1200000,
+        "poisson": 0,
+        "density": 2700
+      }
+    ]
+  }
+}

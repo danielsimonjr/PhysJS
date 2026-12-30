@@ -1,6 +1,6 @@
 # Eight-node hexahedra
 
-A trilinear brick gives each of eight corners three translations. Use it for solid blocks, swept meshes and layered volumes with shared quadrilateral faces. Set [`curvature: true`](HEXA_CURVATURE.md) on affine bricks to add nine internal bending coordinates. For bending and near-incompressible response with the original 24 coordinates, choose [enhanced assumed strains](HEXA_ENHANCEMENT.md). This page describes the ordinary eight-node case.
+A trilinear brick gives each of eight corners three translations. Use it for solid blocks, swept meshes and layered volumes with shared quadrilateral faces. Set [`curvature: true`](HEXA_CURVATURE.md) on affine bricks to add nine internal bending coordinates. For bending and near-incompressible response with the original 24 coordinates, choose [enhanced assumed strains](HEXA_ENHANCEMENT.md). For curved edges and quadratic displacement fields, choose a [twenty-node brick](HEXA20.md). This page describes the ordinary eight-node case.
 
 Run `bun run build` and `bun examples/hexahedron.ts` for a [two-cell plastic block](../../examples/hexahedron.ts) with a fixed base and a shear traction of 14 Pa. The top center moves 306.21 mm under load and retains 228.87 mm after release. The maximum equivalent plastic strain reaches 0.12125 and dissipation totals 1.577 J.
 

@@ -102,6 +102,12 @@ export interface HexaCurvature {
 export interface HexaElement extends ElasticElement {
   readonly type: 'hexa';
   readonly poisson: number;
+  /** Eight trilinear corners (default), or order 2 with an additional
+   * twelve edge nodes AB, BC, CD, DA, EF, FG, GH, HE, AE, BF, CG, DH. */
+  readonly order?: 1 | 2;
+  /** Twenty-node stiffness integration. Full uses 27 points. Reduced uses
+   * eight and may have additional zero-energy modes on underconstrained meshes. */
+  readonly integration?: 'full' | 'reduced';
   /** Add nine local curvature freedoms on an affine brick. Uses consistent mass. */
   readonly curvature?: boolean | HexaCurvature;
   /** Condense nine local enhanced strain parameters for linear elasticity or StVK.
@@ -113,7 +119,8 @@ export interface HexaElement extends ElasticElement {
 export interface StructureOptions {
   readonly nodes: readonly StructureNode[];
   readonly elements: readonly (TrussElement | TetraElement | QuadraticTetraElement | HexaElement)[];
-  /** Linear ten-node assembly. Chrono 10 uses a distinct stiffness geometry and corner volume for lumped inertia. */
+  /** Chrono 10 uses a distinct stiffness geometry and corner volume on ten-node tetrahedra.
+   * It uses the quadrature volume for lumped inertia on reduced twenty-node hexahedra. */
   readonly quadraticConvention?: 'isoparametric' | 'chrono-10';
   /** Consistent inertia is required with curvature and selected automatically in that case. Other meshes default to lumped inertia. */
   readonly massModel?: 'lumped' | 'consistent';
@@ -190,7 +197,8 @@ function continuum(
   poisson: number,
   convention: NonNullable<StructureOptions['quadraticConvention']>,
   curvature: boolean,
-  enhancedStrain?: HexaStrainRule
+  enhancedStrain?: HexaStrainRule,
+  reduced = false
 ): { data: TetraData | HexaData; block: Block } {
   scalar('poisson', poisson, 'finite');
   if (poisson <= -1 || poisson >= 0.5) throw new RangeError('poisson must be in (-1, 0.5)');
@@ -198,8 +206,8 @@ function continuum(
   const lambda = (2 * mu * poisson) / (1 - 2 * poisson);
   if (points.length !== 4) {
     const data: TetraData | HexaData =
-      points.length === 8
-        ? { type: 'hexa', young, lambda, mu, ...hexahedron(points, curvature) }
+      points.length === 8 || points.length === 20
+        ? { type: 'hexa', young, lambda, mu, ...hexahedron(points, curvature, reduced) }
         : { type: 'tetra', young, lambda, mu, ...quadraticTetra(points, convention) };
     const { integration } = (data.hexa ?? data.quadratic)!;
     const enhancement =
@@ -309,14 +317,23 @@ function assemble(options: StructureOptions, sparse: boolean): Structure | Spars
       ...(element?.type === 'truss'
         ? ['area']
         : element?.type === 'hexa'
-          ? ['poisson', 'curvature', 'enhancedStrain']
+          ? ['poisson', 'curvature', 'enhancedStrain', 'order', 'integration']
           : ['poisson', 'order']),
     ]);
     if (element.type !== 'truss' && element.type !== 'tetra' && element.type !== 'hexa')
       throw new RangeError('Unknown element type');
-    const order = element.type === 'tetra' && element.order !== undefined ? element.order : 1;
-    if (order !== 1 && order !== 2) throw new RangeError('Expected tetrahedron order 1 or 2');
-    const count = element.type === 'truss' ? 2 : element.type === 'hexa' ? 8 : order === 1 ? 4 : 10;
+    const order = element.type !== 'truss' && element.order !== undefined ? element.order : 1;
+    if (order !== 1 && order !== 2) throw new RangeError('Expected volume element order 1 or 2');
+    const count =
+      element.type === 'truss'
+        ? 2
+        : element.type === 'hexa'
+          ? order === 2
+            ? 20
+            : 8
+          : order === 1
+            ? 4
+            : 10;
     const ids = element.nodes;
     if (!Array.isArray(ids) || ids.length !== count || new Set(ids).size !== count)
       throw new RangeError('Invalid element connectivity');
@@ -325,12 +342,17 @@ function assemble(options: StructureOptions, sparse: boolean): Structure | Spars
         throw new RangeError('Node index outside mesh');
       return points[id]!;
     });
+    const rule = element.type === 'hexa' ? element.integration : undefined;
+    if (rule !== undefined && (order !== 2 || (rule !== 'full' && rule !== 'reduced')))
+      throw new RangeError('Expected full or reduced integration for twenty-node bricks');
     const curvature = element.type === 'hexa' ? element.curvature : undefined;
     if (curvature !== undefined && typeof curvature !== 'boolean')
       fields('hexa curvature', curvature, ['load', 'fixed']);
     const enhancedStrain = element.type === 'hexa' ? element.enhancedStrain : undefined;
     if (enhancedStrain !== undefined && enhancedStrain !== 'eas9' && enhancedStrain !== 'chrono-10')
       throw new RangeError('Unknown enhancedStrain convention');
+    if (order === 2 && (curvature || enhancedStrain))
+      throw new RangeError('Curvature and enhanced strain are only available on eight-node bricks');
     if (curvature && enhancedStrain)
       throw new RangeError('Curvature and enhancedStrain cannot be combined');
     const connectivity: number[] = [...ids];
@@ -360,11 +382,16 @@ function assemble(options: StructureOptions, sparse: boolean): Structure | Spars
             element.poisson,
             quadraticConvention,
             !!curvature,
-            enhancedStrain
+            enhancedStrain,
+            rule === 'reduced'
           );
     const geometry = data.type === 'tetra' ? data.quadratic : undefined;
     // A consistent matrix always uses the supplied physical reference map.
-    const massVolume = inertia ? data.volume : (geometry?.massVolume ?? data.volume);
+    const nativeVolume =
+      data.type === 'hexa' && quadraticConvention === 'chrono-10'
+        ? data.hexa.reducedVolume
+        : geometry?.massVolume;
+    const massVolume = inertia ? data.volume : (nativeVolume ?? data.volume);
     const density = scalar('density', element.density);
     const share = (density * massVolume) / count;
     const exact = !inertia
@@ -406,7 +433,7 @@ function assemble(options: StructureOptions, sparse: boolean): Structure | Spars
       }
     }
   }
-  if (assembled.some((e) => e.type === 'tetra' && e.quadratic)) {
+  if (assembled.some((e) => e.type !== 'truss' && (e.quadratic || e.hexa?.order === 2))) {
     // Two neighboring cells must use the same interpolation on a shared edge.
     const midpoints = new Map<string, number>();
     for (const e of assembled)
@@ -416,9 +443,9 @@ function assemble(options: StructureOptions, sparse: boolean): Structure | Spars
           const i = e.nodes[a]!,
             j = e.nodes[b]!;
           const key = Math.min(i, j) + ',' + Math.max(i, j);
-          const mid = e.quadratic ? e.nodes[4 + k]! : -1;
+          const mid = e.quadratic ? e.nodes[4 + k]! : e.hexa?.order === 2 ? e.nodes[8 + k]! : -1;
           if (midpoints.has(key) && midpoints.get(key) !== mid)
-            throw new RangeError('Incompatible midside nodes on shared tetrahedron edge');
+            throw new RangeError('Incompatible midside nodes on shared volume element edge');
           midpoints.set(key, mid);
         }
       }

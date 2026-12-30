@@ -34,6 +34,7 @@ export function drainEvents(world: World): PhysicsEvent[] {
  */
 export function updateTouching(world: World, manifolds: readonly ContactManifold[]): void {
   const before = world.solver.touching;
+  const ended = (world.solver.box2D ?? world.solver.box3D)?.ended;
   const byHandle = world.colliders.byHandle;
   const now = new Map(
     manifolds
@@ -45,7 +46,7 @@ export function updateTouching(world: World, manifolds: readonly ContactManifold
         const key = (a.sensor || b.sensor ? 'sensor:' : '') + pairKey(m);
         // Keep pair history even when no transition is requested. If a
         // collider is removed or disabled, end only an announced pair.
-        const prior = before.get(key);
+        const prior = ended?.has(key) ? undefined : before.get(key);
         const silent = prior ? prior.silentStart : !wantsTransitions(a, b);
         return [
           key,
@@ -54,7 +55,7 @@ export function updateTouching(world: World, manifolds: readonly ContactManifold
       })
   );
   for (const [key, pair] of before) {
-    if (now.has(key)) continue;
+    if (now.has(key) && !ended?.has(key)) continue;
     const { colliderA, colliderB, bodyA, bodyB } = pair;
     const a = byHandle.get(colliderA),
       b = byHandle.get(colliderB);
@@ -69,7 +70,7 @@ export function updateTouching(world: World, manifolds: readonly ContactManifold
       });
   }
   for (const [key, pair] of now)
-    if (!before.has(key) && !pair.silentStart)
+    if ((!before.has(key) || ended?.has(key)) && !pair.silentStart)
       emit(world, { type: key.startsWith('sensor:') ? 'sensorBegin' : 'contactBegin', ...pair });
   world.solver.touching = now;
 }

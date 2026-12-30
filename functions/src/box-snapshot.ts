@@ -987,7 +987,8 @@ function restore(
   const { shapes, sensors, segments, explosionScales, subscriptions, nativeFilters, proxySlots } =
     readShapes(r, shapePool, worldIndex, registry, config.hitSpeedThreshold);
   const planarBounds = r.planar ? r.array(16, shapePool.size).start : undefined;
-  const trackSubscriptions = contactSubscriptions === 'creation';
+  const trackSubscriptions =
+    contactSubscriptions === 'creation' || (!r.planar && constraintOrder === 'box');
   const data = tail(r, contactPool, jointPool, chainPool, islandPool, sensors, trackSubscriptions);
   const shapeIds = new Map(
     [...shapes].map(
@@ -1072,6 +1073,7 @@ function restore(
     weldSolver === 'box' || graphColors ? config.inverseSubstep : undefined,
     graphColors
   );
+  const meshPairs = new Map<string, readonly [ColliderHandle, ColliderHandle]>();
   const pairs = restoreContacts(
     r,
     world,
@@ -1083,9 +1085,10 @@ function restore(
     shapePool.size,
     bodyFrames,
     trackSubscriptions,
-    graphColors
+    graphColors,
+    meshPairs
   );
-  if (graphColors?.size)
+  if (graphColors)
     world.solver[r.planar ? 'box2D' : 'box3D'] = {
       step: world.steps,
       colors: graphColors,
@@ -1098,6 +1101,12 @@ function restore(
         bounds: contactBounds(r, world, planarBounds, proxyState, shapeIds, shapeParts),
       }
     : undefined;
+  if (contactState && world.solver.box3D)
+    world.solver.box3D.allocated = {
+      bounds: structuredClone(contactState.bounds),
+      pairs: contactState.pairs.map(({ colliderA, colliderB }) => ({ colliderA, colliderB })),
+    };
+  if (meshPairs.size && world.solver.box3D) world.solver.box3D.meshPairs = meshPairs;
   // Geometry edits, especially chain insertion, can wake neighbouring bodies.
   // Apply the original sleep state once all topology has been installed.
   for (const { slot, timer, asleep } of sleepStates) {
@@ -1120,7 +1129,8 @@ function restore(
     shapeParts,
     surfaces,
     ...(proxyState && { proxyState }),
-    ...(contactState && { contactState, contactSubscriptions: 'creation' as const }),
+    ...(contactSubscriptions === 'creation' &&
+      contactState && { contactState, contactSubscriptions: 'creation' as const }),
     shapes: new Map([...shapeParts].map(([key, value]) => [key, value[0]!] as const)),
     explosionScales,
     subscriptions,

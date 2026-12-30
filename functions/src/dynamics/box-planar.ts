@@ -182,7 +182,7 @@ function jointEvents(
   return events.sort((a, b) => a.joint - b.joint);
 }
 
-type State = NonNullable<World['solver']['box2D']>;
+type State = NonNullable<World['solver']['box3D']>;
 export const orderedJoint = Symbol('ordered joint pass');
 export type OrderedResponse = JointResponse & { readonly [orderedJoint]?: OrderedGraph };
 type JointRow = Row & { readonly component?: string; readonly bearingAxis?: true };
@@ -394,6 +394,11 @@ export class OrderedGraph {
         end = start + held.rows.length;
         next++;
       } else while (end < points.length && points[end]!.contact === contact) end++;
+      if (held?.graphKey?.startsWith('mesh:'))
+        (this.state.meshPairs ??= new Map()).set(held.graphKey, [
+          contact.colliderA,
+          contact.colliderB,
+        ]);
       this.groups.push({
         key: held?.graphKey ?? 'c' + contact.colliderA + ',' + contact.colliderB,
         rows: points.slice(start, end).map((p) => p.normal),
@@ -443,6 +448,17 @@ export class OrderedGraph {
       this.state.colors.set(group.key, color);
     };
     if (this.previous) for (const g of this.groups) assign(g, true);
+    const inserted = this.previous?.insertions;
+    if (inserted?.length) {
+      const fresh = new Map(this.groups.filter((g) => g.color < 0).map((g) => [g.key, g]));
+      // Several disable/enable cycles between steps leave the last
+      // insertion of each joint in the active graph.
+      const last = new Set([...inserted].reverse());
+      for (const handle of [...last].reverse()) {
+        const group = fresh.get('j' + handle);
+        if (group) assign(group, false);
+      }
+    }
     for (const g of this.groups) if (g.color < 0) assign(g, false);
     // Overflow has the lowest priority and therefore executes first.
     const priority = (g: Group) => (g.color === overflow ? -1 : g.color);

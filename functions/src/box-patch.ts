@@ -18,6 +18,7 @@ import {
   type ConvexPolyhedronShape,
   type World,
 } from '@danielsimonjr/physjs-core';
+import { spatialContacts } from './box-contact-events';
 import { activeFaces } from './box-mesh-edges';
 import { getContactRecycleDistance } from './collision/recycle';
 import { getBodyType } from './world/bodies';
@@ -33,6 +34,7 @@ import {
 import { add, cross, dot, length, scale, sub, unit, type Vec } from './collision/vector';
 import {
   pairKey,
+  allocatedContacts,
   conveyor,
   deferRollingResistance,
   retainedContactPatch,
@@ -1113,8 +1115,12 @@ export function box3DContactHooks(world: World, options: Box3DContactOptions = {
     throw new TypeError('expected a boolean solid recycling setting');
   if (options.oneSided !== undefined && typeof options.oneSided !== 'boolean')
     throw new TypeError('expected a boolean one-sided setting');
+  const parts = new Map(meshes.map((list, i) => [BigInt(i), list]));
   return {
     contactResponse,
+    ...(options.orderedJoints && {
+      [allocatedContacts]: (current: World) => spatialContacts(current, parts),
+    }),
     [mixContactPatches]: patchMixer(
       (h) => groups.get(h),
       true,

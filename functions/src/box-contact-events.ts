@@ -1,6 +1,8 @@
 /** Native begin/end subscriptions belong to broadphase contacts. A contact
  * can survive several steps without a manifold or any reported overlap. */
 import type { Aabb, ColliderHandle, ColliderRecord, World } from '@danielsimonjr/physjs-core';
+import { bodyPairKey } from './dynamics/box-topology';
+import { isHalfSpace } from './collision/half-space';
 import { eligiblePair } from './collision/broadphase';
 import { colliderProxy } from './collision/contacts';
 import { createDynamicTree } from './collision/dynamic-tree';
@@ -130,19 +132,41 @@ export class BoxContactEvents {
   enabled(key: string) {
     return this.pairs.get(key)?.enabled;
   }
+  retains(a: ColliderHandle, b: ColliderHandle) {
+    return this.pairs.has(this.key({ colliderA: a, colliderB: b }));
+  }
+  /** Adopt trusted state from the world. Rebuilding hooks may change mesh
+   * groups, so discard obsolete leaders before updating their proxies. */
+  resume() {
+    const graph = this.world.solver.box3D;
+    if (!graph?.allocated || graph.step !== this.world.steps) return;
+    const { bounds, pairs } = graph.allocated;
+    for (const [h, b] of bounds) if (this.leader(h) === h) this.bounds.set(h, b);
+    for (const p of pairs)
+      if (this.bounds.has(p.colliderA) && this.bounds.has(p.colliderB))
+        this.pairs.set(pairKey(p), { ...p, enabled: false });
+  }
+  /** Solver snapshots are independent of the event subscription policy. */
+  allocation() {
+    return {
+      bounds: this.bounds,
+      pairs: [...this.pairs.values()].map(({ colliderA, colliderB }) => ({ colliderA, colliderB })),
+    };
+  }
   checkpoint(): BoxContactState {
     return { bounds: this.bounds, pairs: [...this.pairs.values()] };
   }
 
   // Sample at committed detection poses only. CCD trial worlds must never
   // allocate contacts in the persistent report history.
-  refresh(requested: (h: ColliderHandle) => boolean) {
+  refresh(requested: (h: ColliderHandle) => boolean, keepConnected = false) {
     this.group();
     const world = this.world,
       records = world.colliders.byHandle;
+    const ended = (world.solver.box2D ?? world.solver.box3D)?.ended;
     const exact = new Map<ColliderHandle, { min: Triple; max: Triple }>();
     for (const [h, c] of records) {
-      if (c.sensor || !activeCollider(world, c)) continue;
+      if (c.sensor || !activeCollider(world, c) || isHalfSpace(c.shape)) continue;
       const owner = this.leader(h);
       let box = exact.get(owner);
       if (!box) {
@@ -169,17 +193,22 @@ export class BoxContactEvents {
       bounds.set(h, fat);
       for (const other of tree.query(fat)) {
         const b = records.get(other)!;
-        if (
-          !eligiblePair(world, c, b) ||
-          (c.shape.type === 'segment2d' && b.shape.type === 'segment2d') ||
-          (c.shape.type === 'triangle' && b.shape.type === 'triangle')
-        )
-          continue;
         const pair = ordered(h, other);
-        if (!this.accepts(pair)) continue;
         const key = pairKey(pair);
         const previous =
-          this.changed.has(h) || this.changed.has(other) ? undefined : this.pairs.get(key);
+          this.changed.has(h) ||
+          this.changed.has(other) ||
+          ended?.has(key) ||
+          ended?.has(bodyPairKey(c.body, b.body))
+            ? undefined
+            : this.pairs.get(key);
+        if (
+          !eligiblePair(world, c, b, undefined, keepConnected && !!previous) ||
+          (c.shape.type === 'segment2d' && b.shape.type === 'segment2d') ||
+          (c.shape.type === 'triangle' && b.shape.type === 'triangle') ||
+          !this.accepts(pair)
+        )
+          continue;
         pairs.set(key, previous ?? { ...pair, enabled: requested(h) || requested(other) });
       }
       tree.upsert(h, fat);
@@ -188,4 +217,18 @@ export class BoxContactEvents {
     this.pairs = pairs;
     this.changed.clear();
   }
+}
+
+/** Build the same spatial contact lifetimes when subscription tracking is
+ * off or an ordered step runs directly on a live world. */
+export function spatialContacts(
+  world: World,
+  parts: ReadonlyMap<bigint, readonly ColliderHandle[]>,
+  surfaces: ReadonlyMap<ColliderHandle, BoxSurface> = new Map(),
+  accepts: (p: Pair) => boolean = () => true
+) {
+  const contacts = new BoxContactEvents(world, parts, surfaces, accepts);
+  contacts.resume();
+  contacts.refresh(() => false, true);
+  return contacts;
 }

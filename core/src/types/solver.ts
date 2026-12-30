@@ -1,6 +1,6 @@
 /** Contact solver state kept between steps. */
 
-import type { ContactManifold } from './collision';
+import type { Aabb, ContactManifold } from './collision';
 import type { SolverDefaults } from '../config';
 import type { BodyHandle } from './body';
 import type { ColliderHandle } from './collider';
@@ -137,6 +137,10 @@ export interface SolverState {
   box2D?: {
     readonly step: number;
     readonly colors: Map<string, number>;
+    /** New and reactivated joints in their graph insertion order. */
+    insertions?: JointHandle[];
+    /** End before a possible same-frame re-entry after a topology edit. */
+    ended?: Map<string, true>;
     /** Biased loads for threshold queries on the last multi-substep frame. */
     readonly history?: Map<
       JointHandle,
@@ -158,6 +162,16 @@ export interface SolverState {
    * without retaining the forces from the previous integration interval. */
   box3D?: NonNullable<SolverState['box2D']> & {
     readonly footprints?: Map<string, CachedImpulse[]>;
+    /** Active mesh graph entries can cover multiple triangle pairs. */
+    meshPairs?: Map<string, readonly [ColliderHandle, ColliderHandle]>;
+    /** Allocated spatial broadphase contacts can outlive their manifolds. */
+    allocated?: {
+      readonly bounds: ReadonlyMap<ColliderHandle, Aabb>;
+      readonly pairs: readonly {
+        readonly colliderA: ColliderHandle;
+        readonly colliderB: ColliderHandle;
+      }[];
+    };
   };
   /** Impulses of the last step, keyed by collider pair. */
   cache: Map<string, CachedImpulse[]>;

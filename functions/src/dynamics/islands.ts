@@ -26,8 +26,8 @@ function layout(batch: SolverBatch) {
   const rows = [...batch.joints];
   for (const p of batch.points) {
     rows.push(p.normal, ...p.tangents);
-    for (const r of p.resistance) rows.push(r.row);
-    if (p.rolling) rows.push(...p.rolling.rows);
+    for (const r of p.resistance) rows.push(...r.rows);
+    if (p.rolling && p.rolling.normals.at(-1) === p.normal) rows.push(...p.rolling.rows);
   }
   const bodies = new Set<SolverBody>();
   for (const row of rows) {

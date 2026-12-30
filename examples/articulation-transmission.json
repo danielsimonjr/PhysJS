@@ -1,0 +1,29 @@
+{
+  "world": { "dims": 3, "gravity": [0, 0, 0] },
+  "a": {
+    "gravity": [0, 0, 0],
+    "links": [{ "id": "shaft", "type": "revolute", "mass": 2, "inertia": [3, 3, 3], "speed": 5 }]
+  },
+  "b": {
+    "gravity": [0, 0, 0],
+    "links": [
+      { "id": "shaft", "type": "revolute", "mass": 4, "inertia": [1, 1, 1], "origin": [3, 0, 0] }
+    ]
+  },
+  "c": {
+    "gravity": [0, 0, 0],
+    "links": [
+      { "id": "shaft", "type": "revolute", "mass": 2, "inertia": [2, 2, 2], "origin": [6, 0, 0] }
+    ]
+  },
+  "belt": {
+    "id": "belt",
+    "type": "pulley",
+    "linkA": "shaft",
+    "linkB": "shaft",
+    "radiusA": 0.5,
+    "radiusB": 1
+  },
+  "gear": { "id": "teeth", "type": "gear", "linkA": "shaft", "linkB": "shaft", "ratio": 2 },
+  "dt": 0.004166666666666667
+}

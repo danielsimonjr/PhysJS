@@ -1,4 +1,5 @@
 /** Constraints spanning independently constructed reduced-coordinate trees. */
+import { cross } from '../collision/vector';
 import { fields, finite } from '../continuum/common';
 import type { ContactMechanism } from './contact';
 import { forwardKinematics } from './dynamics';
@@ -13,7 +14,8 @@ import {
 } from './scene-rows';
 import type { MultibodyDrive, Multibody, MultibodyNode, MultibodyClosure } from './model';
 import type { MultibodyScene } from './scene';
-import { prepareGroupMotion, type MotionPart } from './step';
+import { bindCable, trialCable, checkCableStep } from './scene-cable';
+import { prepareGroupMotion, type MotionPart, type MotionPhase } from './step';
 
 export type { MultibodySceneJointDescriptor, MultibodySceneJointState } from './scene-rows';
 
@@ -39,8 +41,7 @@ export function createMultibodySceneJoint(
   b: MultibodyScene,
   descriptor: MultibodySceneJointDescriptor
 ): MultibodySceneJoint {
-  if (a.world !== b.world || a.multibody === b.multibody)
-    throw new RangeError('expected distinct mechanisms in one world');
+  if (a.world !== b.world) throw new RangeError('expected mechanisms in one world');
   fields('scene joint', descriptor, [
     'id',
     'type',
@@ -49,6 +50,13 @@ export function createMultibodySceneJoint(
     'anchorA',
     'anchorB',
     'length',
+    'maxLength',
+    'stiffness',
+    'damping',
+    'guides',
+    'radiusA',
+    'radiusB',
+    'ratio',
     'stabilization',
     'collideConnected',
     'referenceRotation',
@@ -61,6 +69,10 @@ export function createMultibodySceneJoint(
     throw new TypeError('expected a nonempty scene joint id');
   if (typeof collideConnected !== 'boolean')
     throw new TypeError('expected boolean collideConnected');
+  if ((type === 'gear' || type === 'pulley') && a.world.dims === 2 && descriptor.axis !== undefined)
+    throw new RangeError('planar shafts use the fixed +Z axis');
+  if (a.multibody === b.multibody && descriptor.guides === undefined)
+    throw new RangeError('expected distinct mechanisms in one world');
   const modelA = a.multibody,
     modelB = b.multibody;
   const i = modelA.links.findIndex((link) => link.id === linkA),
@@ -73,6 +85,7 @@ export function createMultibodySceneJoint(
     forwardKinematics(modelA)[i]!,
     forwardKinematics(modelB)[j]!
   );
+  if (descriptor.guides !== undefined) closure.cable = bindCable(a, b, closure, descriptor.guides);
   return Object.freeze({
     id,
     type,
@@ -81,6 +94,12 @@ export function createMultibodySceneJoint(
     collideConnected,
     [binding]: { world: a.world, modelA, modelB, closure },
   });
+}
+
+/** Reaction storage for aggregating or rolling back adaptive substeps. */
+export function sceneRule(joint: MultibodySceneJoint) {
+  if (!joint?.[binding]) throw new TypeError('expected a multibody scene joint');
+  return joint[binding].closure;
 }
 
 export function multibodySceneJointState(joint: MultibodySceneJoint): MultibodySceneJointState {
@@ -108,11 +127,12 @@ type Edge = { a: Owner; b: Owner; closure: SceneRule; collideConnected: boolean 
 function assemble(
   parts: MotionPart[],
   offsets: number[],
+  byModel: Map<Multibody, number>,
   edges: Edge[],
   reactions: { target: SceneRule; trial: SceneRule }[]
 ) {
   const rules: SceneRule[] = [];
-  if (parts.length === 1)
+  if (parts.length === 1 && !edges.length)
     return { rules, model: parts[0]!.model, frames: parts[0]!.frames, split() {} };
   const links: MultibodyNode[] = [],
     loops: MultibodyClosure[] = [];
@@ -149,6 +169,9 @@ function assemble(
   for (const { a, b, closure } of edges) {
     const trial = {
       ...closure,
+      ...(closure.cable && {
+        cable: trialCable(closure.cable, (model) => offsets[byModel.get(model)!]!),
+      }),
       a: offsets[a.scene]! + a.index,
       b: offsets[b.scene]! + b.index,
       impulse: new Float64Array(3),
@@ -185,7 +208,8 @@ export function sceneGroups(
   scenes: readonly MultibodyScene[],
   parts: MotionPart[],
   joints: readonly MultibodySceneJoint[],
-  dt: number
+  dt: number,
+  phase: MotionPhase
 ) {
   if (!Array.isArray(joints)) throw new TypeError('expected an array of scene joints');
   const ids = new Set<string>();
@@ -209,6 +233,12 @@ export function sceneGroups(
       b = byModel.get(modelB);
     if (a === undefined || b === undefined) throw new RangeError('missing scene joint participant');
     parent[root(a)] = root(b);
+    for (const { model } of closure.cable?.nodes ?? []) {
+      if (!model) continue;
+      const guide = byModel.get(model);
+      if (guide === undefined) throw new RangeError('missing cable guide participant');
+      parent[root(a)] = root(guide);
+    }
     edges.push({
       a: { scene: a, index: closure.a },
       b: { scene: b, index: closure.b },
@@ -227,6 +257,7 @@ export function sceneGroups(
     offsets: number[] = [];
   const reactions: { target: SceneRule; trial: SceneRule }[] = [];
   const split: (() => void)[] = [];
+  const checks: (() => void)[] = [];
   const mechanisms = Array.from(groups, ([key, indices]) => {
     let first = 0;
     const members = indices.map((i) => {
@@ -237,6 +268,7 @@ export function sceneGroups(
     const block = assemble(
       members,
       offsets,
+      byModel,
       edges.filter((e) => root(e.a.scene) === key),
       reactions
     );
@@ -246,11 +278,18 @@ export function sceneGroups(
       dt,
       frames,
       members,
-      sceneRows(model, frames, block.rules, dt)
+      sceneRows(model, frames, block.rules, dt, phase === 'impact'),
+      phase
     );
     const mechanism = { model, frames, motion, state: motion.project(motion.free) };
     for (const i of indices) byScene[i] = mechanism;
     split.push(block.split);
+    const pulleys = block.rules.flatMap(({ cable }) => (cable?.hasPulleys ? [cable] : []));
+    if (pulleys.length)
+      checks.push(() => {
+        const end = members.flatMap(({ model }) => forwardKinematics(model));
+        for (const route of pulleys) checkCableStep(route, frames, end);
+      });
     return mechanism;
   });
   const same = (a: Owner, b: Owner) => a.scene === b.scene && a.index === b.index;
@@ -265,14 +304,25 @@ export function sceneGroups(
           !e.collideConnected && ((same(e.a, a) && same(e.b, b)) || (same(e.a, b) && same(e.b, a)))
       );
     },
+    validateGuides() {
+      for (const check of checks) check();
+    },
     prepareCommit() {
       for (const apply of split) apply();
       for (const { trial } of reactions) {
+        // Pitch-line force acts at the contact point. Report its moment
+        // about the shaft centre at the beginning of this solve.
+        if (trial.pitchArm)
+          trial.angularImpulse.set(cross(trial.pitchArm, Array.from(trial.impulse)));
         trial.force.set(finite(trial.impulse.map((x) => x / dt)));
         trial.torque.set(finite(trial.angularImpulse.map((x) => x / dt)));
       }
       return () => {
         for (const { target, trial } of reactions) {
+          if (target.cable && trial.cable) {
+            target.cable.impulses.set(trial.cable.impulses);
+            target.cable.means.set(trial.cable.means);
+          }
           target.impulse.set(trial.impulse);
           target.force.set(trial.force);
           target.angularImpulse.set(trial.angularImpulse);

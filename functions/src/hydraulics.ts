@@ -1,0 +1,344 @@
+/** Double-acting differential hydraulic cylinder driven by a four-way, three-position valve. */
+import type { BodyHandle, NumericInput, World } from '@danielsimonjr/physjs-core';
+import { bodyPose, pointToWorld } from './collision/pose';
+import { dot, length, neg, scale, sub } from './collision/vector';
+import { fields, scalar } from './continuum/common';
+import { velocityAtPoint } from './dynamics/actions';
+import { PendingLoads } from './dynamics/pending-loads';
+import { getBodyType, isBodyEnabled } from './world/bodies';
+import { readWorldVector } from './world/planar';
+import { readValue } from './world/validate';
+
+export interface HydraulicOptions {
+  /** Pump and return pressures in Pa, in the same gauge as the state. */
+  readonly supply: number;
+  readonly tank: number;
+  /** Cylinder bore and rod diameters, m. */
+  readonly bore?: number;
+  readonly rod?: number;
+  /** Initial oil lengths in metres and flexible line volumes in m³, piston first. */
+  readonly lengths?: NumericInput;
+  readonly hoses?: NumericInput;
+  /** Bulk moduli of oil, hose walls and cylinder walls respectively, Pa. */
+  readonly bulk?: NumericInput;
+  /** Viscous piston resistance in N s/m. */
+  readonly damping?: number;
+  /** End cushion clearance (m), spring (N/m) and damping (N s/m). */
+  readonly cushion?: NumericInput;
+  /** Valve bandwidth in Hz, dimensionless spool dead zone, and linear transition pressure in Pa. */
+  readonly frequency?: number;
+  /** Use backward Euler with both pressure equations (default), or exact spool relaxation. */
+  readonly spoolIntegration?: 'implicit' | 'exact';
+  readonly deadZone?: number;
+  readonly transition?: number;
+  /** Volume flow in m³/s at full opening and the rated pressure difference in Pa. */
+  readonly ratedFlow?: number;
+  readonly ratedPressure?: number;
+  /** Optional third pressure on the piston delivery line. */
+  readonly throttle?: {
+    readonly volume: number;
+    readonly diameter?: number;
+    readonly density?: number;
+    readonly discharge?: number;
+    readonly transition?: number;
+  };
+}
+
+/** Plain restart data. The optional third pressure belongs to the throttle hose. */
+export interface HydraulicState {
+  readonly spool: number;
+  readonly pressures: NumericInput;
+}
+
+export interface HydraulicMotion {
+  /** Extension from the initial chamber lengths (m), extension rate (m/s) and valve command. */
+  readonly stroke: number;
+  readonly speed: number;
+  readonly command: number;
+}
+
+export interface HydraulicAttachment {
+  readonly bodyA: BodyHandle;
+  readonly bodyB: BodyHandle;
+  /** Pivots in each body's local frame, metres. */
+  readonly anchorA: NumericInput;
+  readonly anchorB: NumericInput;
+  /** Anchor separation at zero stroke, m. */
+  readonly referenceLength: number;
+}
+
+function list(
+  name: string,
+  values: unknown,
+  components: number,
+  rule: 'positive' | 'nonNegative' | 'finite'
+) {
+  return readValue(name, values, { components, rule });
+}
+
+function circuit(o: HydraulicOptions) {
+  fields('hydraulic circuit', o, [
+    'supply',
+    'tank',
+    'bore',
+    'rod',
+    'lengths',
+    'hoses',
+    'bulk',
+    'damping',
+    'cushion',
+    'frequency',
+    'spoolIntegration',
+    'deadZone',
+    'transition',
+    'ratedFlow',
+    'ratedPressure',
+    'throttle',
+  ]);
+  if (
+    o.spoolIntegration !== undefined &&
+    o.spoolIntegration !== 'implicit' &&
+    o.spoolIntegration !== 'exact'
+  )
+    throw new RangeError('invalid spool integration');
+  const {
+    supply,
+    tank,
+    bore = 0.08,
+    rod = 0.035,
+    lengths = [0.15, 0.15],
+    hoses = [3.14e-5, 7.85e-5],
+    bulk = [1.5e9, 1.5e8, 3.15e10],
+    damping = 1e5,
+    cushion = [0.008, 1e7, 5e3],
+    frequency = 35,
+    deadZone = 1e-6,
+    transition = 2e5,
+    ratedFlow = 0.0004,
+    ratedPressure = 3.5e6,
+    throttle,
+  } = o;
+  scalar('supply', supply, 'finite');
+  scalar('tank', tank, 'finite');
+  scalar('bore', bore);
+  scalar('rod', rod, 'nonNegative');
+  if (supply <= tank || rod >= bore)
+    throw new RangeError('expected supply above tank and rod smaller than bore');
+  const area = (Math.PI * bore ** 2) / 4;
+  const areas = [area, (Math.PI * (bore - rod) * (bore + rod)) / 4];
+  const chambers = list('lengths', lengths, 2, 'positive');
+  const lines = list('hoses', hoses, 2, 'nonNegative');
+  const moduli = list('bulk', bulk, 3, 'positive');
+  const stop = list('cushion', cushion, 3, 'nonNegative');
+  if (2 * stop[0]! >= chambers[0]! + chambers[1]!)
+    throw new RangeError('overlapping hydraulic cushions');
+  scalar('deadZone', deadZone, 'nonNegative');
+  if (deadZone >= 1) throw new RangeError('invalid valve dead zone');
+  const coefficient =
+    scalar('ratedFlow', ratedFlow) / Math.sqrt(scalar('ratedPressure', ratedPressure));
+  const valve = { coefficient, transition: scalar('transition', transition) };
+  let restriction;
+  if (throttle !== undefined) {
+    fields('hydraulic throttle', throttle, [
+      'volume',
+      'diameter',
+      'density',
+      'discharge',
+      'transition',
+    ]);
+    const {
+      volume,
+      diameter = 0.006,
+      density = 850,
+      discharge = 0.8,
+      transition: cutoff = 2e5,
+    } = throttle;
+    const area = (Math.PI * scalar('throttle diameter', diameter) ** 2) / 4;
+    restriction = {
+      volume: scalar('throttle volume', volume),
+      coefficient:
+        scalar('throttle discharge', discharge) *
+        area *
+        Math.sqrt(2 / scalar('oil density', density)),
+      transition: scalar('throttle transition', cutoff),
+    };
+  }
+  return {
+    supply,
+    tank,
+    areas,
+    chambers,
+    lines,
+    moduli,
+    stop,
+    damping: scalar('damping', damping, 'nonNegative'),
+    valve,
+    deadZone,
+    rate: 2 * Math.PI * scalar('frequency', frequency),
+    restriction,
+  };
+}
+
+interface Orifice {
+  coefficient: number;
+  transition: number;
+}
+function flow(dp: number, port: Orifice) {
+  return (port.coefficient * dp) / Math.sqrt(Math.max(Math.abs(dp), port.transition));
+}
+
+// Implicit end pressure for one port. With no valve flow the pressure would
+// be base. The pressure drop to the reservoir has a linear branch near zero
+// and a quadratic in sqrt(drop) outside it. Both are monotone.
+function equilibrate(base: number, reservoir: number, port: Orifice, factor: number) {
+  const head = reservoir - base;
+  const gain = port.coefficient * factor;
+  const slope = gain / Math.sqrt(port.transition);
+  const magnitude = Math.abs(head);
+  if (magnitude <= port.transition * (1 + slope)) return base + head * (slope / (1 + slope));
+  const root = (2 * magnitude) / (Math.hypot(gain, 2 * Math.sqrt(magnitude)) + gain);
+  return base + Math.sign(head) * gain * root;
+}
+
+function hydraulics(options: HydraulicOptions, state: HydraulicState, motion: HydraulicMotion) {
+  const c = circuit(options);
+  fields('hydraulic state', state, ['spool', 'pressures']);
+  fields('hydraulic motion', motion, ['stroke', 'speed', 'command']);
+  const u = scalar('spool', state.spool, 'finite');
+  if (Math.abs(u) > 1) throw new RangeError('valve spool out of range');
+  const p = list('pressures', state.pressures, c.restriction ? 3 : 2, 'finite');
+  const stroke = scalar('stroke', motion.stroke, 'finite'),
+    speed = scalar('speed', motion.speed, 'finite');
+  const command = Math.max(-1, Math.min(1, scalar('command', motion.command, 'finite')));
+  const depths = [c.chambers[0]! + stroke, c.chambers[1]! - stroke];
+  const [oil, hose, wall] = c.moduli as [number, number, number];
+  const compliance = depths.map((depth, i) => {
+    const chamber = scalar('chamber volume', depth * c.areas[i]!);
+    return scalar(
+      'hydraulic compliance',
+      chamber * (1 / oil + 1 / wall) + c.lines[i]! * (1 / oil + 1 / hose)
+    );
+  });
+  const [clearance, spring, damper] = c.stop as [number, number, number];
+  const side = depths.findIndex((d) => d <= clearance);
+  const cushion =
+    side === -1 ? 0 : (side === 0 ? 1 : -1) * spring * (clearance - depths[side]!) - damper * speed;
+  const force = scalar(
+    'hydraulic force',
+    dot(c.areas, [p[0]!, -p[1]!]) - c.damping * speed + cushion,
+    'finite'
+  );
+  function ports(spool: number) {
+    const valve = {
+      ...c.valve,
+      coefficient: Math.abs(spool) < c.deadZone ? 0 : c.valve.coefficient * Math.abs(spool),
+    };
+    return { valve, heads: spool >= 0 ? [c.supply, c.tank] : [c.tank, c.supply] };
+  }
+  const { heads, valve } = ports(u);
+  const flows = [flow(heads[0]! - p[0]!, valve), flow(p[1]! - heads[1]!, valve)];
+  const swept = [-c.areas[0]! * speed, c.areas[1]! * speed];
+  const pressureRates = [
+    (flows[0]! + swept[0]!) / compliance[0]!,
+    (-flows[1]! + swept[1]!) / compliance[1]!,
+  ];
+  if (c.restriction) {
+    // The Chrono three-hose circuit measures line pressure separately.
+    // The piston equation still uses the first directional valve flow.
+    compliance.push(scalar('line compliance', c.restriction.volume * (1 / oil + 1 / hose)));
+    flows.push(flow(p[2]! - p[0]!, c.restriction));
+    pressureRates.push((flows[0]! - flows[2]!) / compliance[2]!);
+  }
+  const spoolRate = (command - u) * c.rate;
+  if (![spoolRate, ...pressureRates, ...flows].every(Number.isFinite))
+    throw new RangeError('nonfinite hydraulic response');
+  const report = { force, cushion, flows, pressureRates, spoolRate };
+  return { c, ports, p, u, command, swept, compliance, report };
+}
+
+/** Instantaneous N, m³/s, Pa/s and normalized spool speed. Positive flows
+ * enter the piston chamber, leave the rod chamber and leave the third hose. */
+export function hydraulicResponse(
+  options: HydraulicOptions,
+  state: HydraulicState,
+  motion: HydraulicMotion
+) {
+  return hydraulics(options, state, motion).report;
+}
+
+/** Backward Euler port flows at the given piston kinematics.
+ * Returns a fresh state. The caller can commit it with its mechanical step. */
+export function stepHydraulicActuator(
+  options: HydraulicOptions,
+  state: HydraulicState,
+  motion: HydraulicMotion,
+  dt: number
+) {
+  scalar('hydraulic timestep', dt);
+  const { c, ports, p, u, command, swept, compliance, report } = hydraulics(options, state, motion);
+  const fraction =
+    options.spoolIntegration === 'exact' ? -Math.expm1(-dt * c.rate) : 1 / (1 + 1 / (dt * c.rate));
+  const spool = u + (command - u) * fraction;
+  const { heads, valve } = ports(spool);
+  const pressures = swept.map((q, i) => {
+    const factor = dt / compliance[i]!;
+    return equilibrate(p[i]! + q * factor, heads[i]!, valve, factor);
+  });
+  if (c.restriction) {
+    const source = flow(heads[0]! - pressures[0]!, valve);
+    const factor = dt / compliance[2]!;
+    pressures.push(equilibrate(p[2]! + source * factor, pressures[0]!, c.restriction, factor));
+  }
+  if (!pressures.every(Number.isFinite)) throw new RangeError('nonfinite hydraulic pressure');
+  return { ...report, next: { spool, pressures } };
+}
+
+/** Current actuator travel and speed using the velocities at both pins. */
+export function getHydraulicMotion(world: World, attachment: HydraulicAttachment) {
+  fields('hydraulic attachment', attachment, [
+    'bodyA',
+    'bodyB',
+    'anchorA',
+    'anchorB',
+    'referenceLength',
+  ]);
+  const { bodyA, bodyB, anchorA, anchorB, referenceLength } = attachment;
+  if (bodyA === bodyB) throw new RangeError('hydraulic actuator needs two distinct bodies');
+  const pointA = pointToWorld(bodyPose(world, bodyA), readWorldVector(world, 'anchorA', anchorA));
+  const pointB = pointToWorld(bodyPose(world, bodyB), readWorldVector(world, 'anchorB', anchorB));
+  const delta = sub(pointB, pointA);
+  const distance = scalar('hydraulic actuator length', length(delta));
+  const axis = scale(delta, 1 / distance);
+  const velocity = (body: BodyHandle, point: number[]) =>
+    readWorldVector(
+      world,
+      'anchor velocity',
+      velocityAtPoint(world, body, point.slice(0, world.dims))
+    );
+  const speed = dot(axis, sub(velocity(bodyB, pointB), velocity(bodyA, pointA)));
+  const stroke = distance - scalar('hydraulic reference length', referenceLength);
+  return { pointA, pointB, axis, stroke, speed };
+}
+
+/** Sample two local anchors and queue the equal and opposite start-of-step
+ * cylinder loads. Call once per mechanical timestep, then retain result.next. */
+export function applyHydraulicActuator(
+  world: World,
+  attachment: HydraulicAttachment,
+  options: HydraulicOptions,
+  state: HydraulicState,
+  command: number,
+  dt: number
+) {
+  const { pointA, pointB, axis, stroke, speed } = getHydraulicMotion(world, attachment);
+  const { bodyA, bodyB } = attachment;
+  if (!isBodyEnabled(world, bodyA) || !isBodyEnabled(world, bodyB))
+    throw new RangeError('disabled hydraulic actuator body');
+  const result = stepHydraulicActuator(options, state, { stroke, speed, command }, dt);
+  const force = scale(axis, result.force);
+  const loads = new PendingLoads(world, { planar: true });
+  if (getBodyType(world, bodyA) === 'dynamic') loads.atPoint(bodyA, neg(force), pointA);
+  if (getBodyType(world, bodyB) === 'dynamic') loads.atPoint(bodyB, force, pointB);
+  loads.commit();
+  return { ...result, stroke, speed, forceOnB: force.slice(0, world.dims) };
+}

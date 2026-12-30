@@ -248,7 +248,12 @@ function compileLoops(
 }
 
 /** Endpoint indices can refer to different trees for shared scene joints. */
-export function compileClosure(loop: MultibodyLoop, a: number, b: number): MultibodyClosure {
+export function compileClosure(
+  loop: MultibodyLoop,
+  a: number,
+  b: number,
+  allowZeroLength = false
+): MultibodyClosure {
   if (loop.type !== 'point' && loop.type !== 'distance')
     throw new TypeError('expected a point or distance loop');
   if (loop.type === 'point' && loop.length !== undefined)
@@ -260,7 +265,10 @@ export function compileClosure(loop: MultibodyLoop, a: number, b: number): Multi
     b,
     anchorA: optionalVector('anchorA', loop.anchorA),
     anchorB: optionalVector('anchorB', loop.anchorB),
-    length: loop.type === 'point' ? 0 : scalar('length', loop.length),
+    length:
+      loop.type === 'point'
+        ? 0
+        : scalar('length', loop.length, allowZeroLength ? 'nonNegative' : 'positive'),
     stabilization:
       loop.stabilization === undefined
         ? 0.25

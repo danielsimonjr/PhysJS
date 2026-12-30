@@ -3,8 +3,33 @@
 import {
   addBody,
   addJoint,
+  commandUrdfMotor,
+  importUrdf,
+  parseUrdfStl,
+  type UrdfNode,
+  urdfLinkPose,
+  applyScenarioHydraulic,
+  createWasmStepper,
+  decomposePolygon,
+  getTrackBogieState,
+  getBoxBodyPose,
+  setBodySolverOptions,
+  type HydraulicState,
+  type MultibodyCableGuide,
+  type SoftRigidOverlapContact,
+  type TrackBogie,
+  type World,
   createWasmSoftStepper,
   createWorld,
+  getTransmissionState,
+  getScenarioSoftClusterMesh,
+  type ScenarioSoftCluster,
+  type SoftClusterMesh,
+  replayBoxRecording,
+  type BoxQuery,
+  type ScenarioVoxelLink,
+  type MultibodyContinuousOptions,
+  type SoftDeformableContact,
   isBodyEnabled,
   loadScenario,
   setBodyEnabled,
@@ -53,3 +78,92 @@ export type LinkCache = CachedImpulse['articulation'];
 // Reject accidental loss of handle branding while bundling the declarations.
 type Distinct<A, B> = [A] extends [B] ? false : true;
 export const branded: Distinct<ReturnType<typeof addJoint>, BodyHandle> = true;
+
+export const terrain: ScenarioVoxelLink = {
+  instanceA: 'west',
+  gridA: 'ground',
+  instanceB: 'east',
+  gridB: 'ground',
+  shift: [2, 0],
+};
+export const continuous: MultibodyContinuousOptions = { maxSubsteps: 40 };
+export const queries = (data: Uint8Array): readonly BoxQuery[] => replayBoxRecording(data).queries;
+export function firstPair(input: string): SoftDeformableContact | undefined {
+  const scene = loadScenario(input);
+  return createWasmSoftStepper()(scene.world, [...scene.softBodies.values()], 0.01, {
+    surfaceContacts: { deformable: true, radius: 0.01 },
+  }).deformableContacts?.[0];
+}
+export function beltSpeed(input: string): number | undefined {
+  const scene = loadScenario(input, 'yaml');
+  return getTransmissionState(scene.world, scene.joints.get('belt')!)?.speedB;
+}
+
+export const patch: ScenarioSoftCluster = {
+  id: 'patch',
+  body: 'sheet',
+  particles: new Uint32Array([0, 1]),
+  meshes: [
+    {
+      id: 'edge',
+      binding: { mode: 'direct', particles: [0, 1], indices: [0, 1] },
+      selfContacts: true,
+    },
+  ],
+};
+export function clusterMesh(source: string): SoftClusterMesh {
+  const scene = loadScenario(source);
+  createWasmSoftStepper()(scene.world, [...scene.softBodies.values()], 0.01, {
+    surfaceContacts: { clusters: [...scene.softClusters.values()], deformable: true },
+  });
+  return getScenarioSoftClusterMesh(scene, patch.id, 'edge');
+}
+
+export function driveRam(source: string, dt: number): HydraulicState {
+  const scene = loadScenario(source, 'yaml');
+  const actuator = scene.hydraulics.get('ram')!;
+  setBodySolverOptions(scene.world, actuator.attachment.bodyB, { additionalSolverIterations: 2 });
+  const { next } = applyScenarioHydraulic(scene, 'ram', 0.25, dt);
+  createWasmStepper()(scene.world, dt);
+  return next;
+}
+
+export const bogieAngle = (world: World, pair: TrackBogie): number =>
+  getTrackBogieState(world, pair).angle;
+export const guide: MultibodyCableGuide = { point: [0, 1, 0] };
+export const cut = decomposePolygon(
+  [
+    [0, 0],
+    [1, 0],
+    [0, 1],
+  ],
+  { fixInternalEdges: true }
+);
+export function rigidOverlap(source: string): SoftRigidOverlapContact | undefined {
+  const scene = loadScenario(source);
+  return createWasmSoftStepper()(scene.world, [...scene.softBodies.values()], 0.001, {
+    surfaceContacts: { recovery: { rigid: true } },
+  }).recovery?.rigidOverlaps[0];
+}
+
+export function nativePose(bytes: Uint8Array, key: bigint) {
+  const frame = replayBoxRecording(bytes, { integrator: 'angular-momentum' });
+  const h = frame.bodies.get(key);
+  return h === undefined ? undefined : getBoxBodyPose(frame.world, h, frame.bodyFrames);
+}
+
+export function loadRobot(documentElement: UrdfNode, meshes: ReadonlyMap<string, Uint8Array>) {
+  const robot = importUrdf(
+    { documentElement },
+    {
+      resolveMesh(filename) {
+        const bytes = meshes.get(filename);
+        if (!bytes) throw new Error('missing mesh');
+        return { ...parseUrdfStl(bytes), mode: 'convexHull' };
+      },
+    }
+  );
+  for (const name of robot.ratings.keys())
+    commandUrdfMotor(robot, name, { mode: 'speed', target: 1, maxEffort: 5 });
+  return urdfLinkPose(robot, robot.root);
+}

@@ -1,0 +1,130 @@
+[
+  {
+    "dims": 2,
+    "type": "roundedRectangle",
+    "borderRadius": 0.125,
+    "mass": 8,
+    "centroid": [0, 0],
+    "moments": [13.333333969116211]
+  },
+  {
+    "dims": 2,
+    "type": "roundedPolygon",
+    "borderRadius": 0.125,
+    "mass": 3,
+    "centroid": [1, 0.6666666865348816],
+    "moments": [2.1666665077209473]
+  },
+  {
+    "dims": 2,
+    "type": "planarTriangle",
+    "borderRadius": 0.125,
+    "mass": 3,
+    "centroid": [1, 0.6666666865348816],
+    "moments": [6.499999523162842]
+  },
+  {
+    "dims": 2,
+    "type": "roundedRectangle",
+    "borderRadius": 0.5,
+    "mass": 8,
+    "centroid": [0, 0],
+    "moments": [13.333333969116211]
+  },
+  {
+    "dims": 2,
+    "type": "roundedPolygon",
+    "borderRadius": 0.5,
+    "mass": 3,
+    "centroid": [1, 0.6666666865348816],
+    "moments": [2.1666665077209473]
+  },
+  {
+    "dims": 2,
+    "type": "planarTriangle",
+    "borderRadius": 0.5,
+    "mass": 3,
+    "centroid": [1, 0.6666666865348816],
+    "moments": [6.499999523162842]
+  },
+  {
+    "dims": 3,
+    "type": "roundedBox",
+    "borderRadius": 0.125,
+    "mass": 48,
+    "centroid": [0, 0, 0],
+    "moments": [80, 160, 207.99998474121094]
+  },
+  {
+    "dims": 3,
+    "type": "roundedCone",
+    "borderRadius": 0.125,
+    "mass": 4.188790321350098,
+    "centroid": [0, -1, 0],
+    "moments": [1.2566370964050293, 3.1415927410125732, 3.1415927410125732]
+  },
+  {
+    "dims": 3,
+    "type": "roundedCylinder",
+    "borderRadius": 0.125,
+    "mass": 12.566370964050293,
+    "centroid": [0, 0, 0],
+    "moments": [6.2831854820251465, 19.89675521850586, 19.89675521850586]
+  },
+  {
+    "dims": 3,
+    "type": "roundedTriangle",
+    "borderRadius": 0.125,
+    "mass": 0,
+    "centroid": [0, 0, 0],
+    "moments": [0, 0, 0]
+  },
+  {
+    "dims": 3,
+    "type": "roundedConvexPolyhedron",
+    "borderRadius": 0.125,
+    "mass": 1,
+    "centroid": [0.25, 0.5, 0.75],
+    "moments": [0.15891750156879425, 0.38861483335494995, 0.5024676322937012]
+  },
+  {
+    "dims": 3,
+    "type": "roundedBox",
+    "borderRadius": 0.5,
+    "mass": 48,
+    "centroid": [0, 0, 0],
+    "moments": [80, 160, 207.99998474121094]
+  },
+  {
+    "dims": 3,
+    "type": "roundedCone",
+    "borderRadius": 0.5,
+    "mass": 4.188790321350098,
+    "centroid": [0, -1, 0],
+    "moments": [1.2566370964050293, 3.1415927410125732, 3.1415927410125732]
+  },
+  {
+    "dims": 3,
+    "type": "roundedCylinder",
+    "borderRadius": 0.5,
+    "mass": 12.566370964050293,
+    "centroid": [0, 0, 0],
+    "moments": [6.2831854820251465, 19.89675521850586, 19.89675521850586]
+  },
+  {
+    "dims": 3,
+    "type": "roundedTriangle",
+    "borderRadius": 0.5,
+    "mass": 0,
+    "centroid": [0, 0, 0],
+    "moments": [0, 0, 0]
+  },
+  {
+    "dims": 3,
+    "type": "roundedConvexPolyhedron",
+    "borderRadius": 0.5,
+    "mass": 1,
+    "centroid": [0.25, 0.5, 0.75],
+    "moments": [0.15891750156879425, 0.38861483335494995, 0.5024676322937012]
+  }
+]

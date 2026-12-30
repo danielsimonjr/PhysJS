@@ -20,6 +20,14 @@ export interface CachedImpulse {
     readonly linkB: string | undefined;
     readonly dt: number;
   };
+  /** Free angular impulses on body B in world coordinates (N m s). The
+   * radius-scaled manifold impulse is shared according to normal load. */
+  readonly angular?: {
+    readonly dt: number;
+    readonly rolling?: readonly number[];
+    readonly spinning?: readonly number[];
+    readonly radius?: readonly number[];
+  };
   /** Accumulated normal impulse, N s. */
   readonly normal: number;
   /** Accumulated impulses along the two tangents, N s. */
@@ -54,6 +62,9 @@ export interface BodySolverOptions {
   readonly dominanceMotion?: 'moving' | 'stationary';
   /** Additional projected Gauss-Seidel sweeps. The highest request in a connected island wins. */
   readonly additionalPgsIterations?: number;
+  /** Extra integration and constraint substeps for this body's rigid island.
+   * The maximum connected request is added to the default one substep. */
+  readonly additionalSolverIterations?: number;
   /** Include this body in selective time-of-impact sweeps. Default false. */
   readonly ccdEnabled?: boolean;
   /** Speculative contact range in metres, in addition to the usual skin. Default zero. */

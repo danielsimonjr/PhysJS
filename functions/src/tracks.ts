@@ -22,7 +22,7 @@ import { getBodyType, getMass } from './world/bodies';
 import {
   applySoil,
   previewSoil,
-  soilPressure,
+  soilPressureAt,
   soilSample,
   type Soil,
   type SoilContact,
@@ -463,14 +463,14 @@ function soilShoe(
   if (depth <= sample.rut) hi = 0;
   for (let i = 0; i < 40 && hi > lo; i++) {
     const mid = (lo + hi) / 2;
-    const pressure = soilPressure(
+    const pressure = soilPressureAt(
       soil,
+      point[0]!,
+      point[2]!,
       depth - vertical * mid,
       o.width,
-      sample.rut,
-      speed,
-      sample.materialIndex
-    );
+      speed
+    )!;
     // Project patch area into XZ and vertical support onto the suspension axis.
     const force = pressure * o.width * o.wheelbase * vertical * vertical;
     const spring = Math.max(0, o.stiffness * mid - o.damping * speed * vertical);

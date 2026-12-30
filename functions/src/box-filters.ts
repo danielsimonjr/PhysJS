@@ -1,0 +1,139 @@
+/** Exact Box masks live alongside the PhysJS world. A 32-bit projection can
+ * reject candidates early, but only full-width tests decide whether they interact. */
+import type {
+  BodyHandle,
+  ColliderHandle,
+  ColliderRecord,
+  ContactManifold,
+  InteractionGroups,
+  World,
+} from '@danielsimonjr/physjs-core';
+import type { QueryFilter } from './collision/queries';
+import { setCollisionGroups } from './world/colliders';
+import type { Payload } from './box-recording';
+
+export interface BoxQueryFilter {
+  readonly categoryBits: bigint;
+  readonly maskBits: bigint;
+}
+
+export interface BoxShapeFilter extends BoxQueryFilter {
+  readonly groupIndex: number;
+  readonly enableCustomFiltering: boolean;
+  /** Unavailable for segments of chains created in the command stream. */
+  readonly shapeId?: bigint;
+}
+
+export interface BoxFilterShape extends BoxShapeFilter {
+  readonly collider: ColliderHandle;
+  readonly body: BodyHandle;
+  readonly sensor: boolean;
+}
+
+/** A pure decision on an otherwise eligible contact, sensor or CCD pair. */
+export type BoxCustomFilter = (a: BoxFilterShape, b: BoxFilterShape) => boolean;
+
+const full = 0xffffffffffffffffn;
+const check = (x: bigint) => typeof x === 'bigint' && x >= 0n && x <= full;
+const fold = (x: bigint) => Number((x | (x >> 32n)) & 0xffffffffn);
+type Filters = ReadonlyMap<ColliderHandle, BoxShapeFilter>;
+
+export function readBoxFilter(r: Payload) {
+  return { categoryBits: r.id(), maskBits: r.id(), groupIndex: r.int() };
+}
+
+/** All positive groups share a candidate bit so that even disjoint native
+ * masks can meet. The exact signed group is tested before solving. */
+export function projected(f: BoxQueryFilter & { groupIndex?: number }): InteractionGroups {
+  const group = (f.groupIndex ?? 0) > 0 ? 0x80000000 : 0;
+  return {
+    membership: (fold(f.categoryBits) | group) >>> 0,
+    filter: (fold(f.maskBits) | group) >>> 0,
+  };
+}
+
+export function bindBoxFilters(
+  world: World,
+  parts: ReadonlyMap<bigint, ColliderHandle[]>,
+  initial?: Filters
+) {
+  const filters = structuredClone(new Map(initial));
+  for (const [h, f] of filters) {
+    const c = world.colliders.byHandle.get(h);
+    if (
+      !c ||
+      !check(f.categoryBits) ||
+      !check(f.maskBits) ||
+      !Number.isInteger(f.groupIndex) ||
+      f.groupIndex < -0x80000000 ||
+      f.groupIndex > 0x7fffffff ||
+      typeof f.enableCustomFiltering !== 'boolean' ||
+      (f.shapeId !== undefined && (!check(f.shapeId) || !f.shapeId))
+    )
+      throw new RangeError('invalid Box shape filter binding');
+    const p = projected(f);
+    if (c.collisionGroups?.membership !== p.membership || c.collisionGroups.filter !== p.filter)
+      setCollisionGroups(world, h, p);
+  }
+  for (const [shapeId, handles] of parts) {
+    for (const h of handles) {
+      const f = filters.get(h) ?? ordinary(world.colliders.byHandle.get(h)!);
+      if (f.shapeId !== undefined && f.shapeId !== shapeId)
+        throw new RangeError('mismatched Box shape filter ID');
+      if (f.shapeId === undefined) filters.set(h, { ...f, shapeId });
+    }
+  }
+  return filters;
+}
+
+export function ordinary(c: ColliderRecord): BoxShapeFilter {
+  const groups = c.collisionGroups;
+  return {
+    categoryBits: groups ? BigInt(groups.membership) : full,
+    maskBits: groups ? BigInt(groups.filter) : full,
+    groupIndex: 0,
+    enableCustomFiltering: false,
+  };
+}
+
+function matches(a: BoxQueryFilter, b: BoxQueryFilter) {
+  return !!(a.categoryBits & b.maskBits) && !!(b.categoryBits & a.maskBits);
+}
+
+/** Pass as step's filter hook when advancing an imported world directly. */
+export function boxContactFilter(world: World, filters: Filters, custom?: BoxCustomFilter) {
+  if (custom !== undefined && typeof custom !== 'function')
+    throw new TypeError('expected custom Box filter function');
+  return ({ colliderA: a, colliderB: b }: Pick<ContactManifold, 'colliderA' | 'colliderB'>) => {
+    const ca = world.colliders.byHandle.get(a)!,
+      cb = world.colliders.byHandle.get(b)!;
+    const fa = filters.get(a) ?? ordinary(ca);
+    const fb = filters.get(b) ?? ordinary(cb);
+    if (fa.groupIndex && fa.groupIndex === fb.groupIndex) {
+      if (fa.groupIndex < 0) return false;
+      // Native sensor trees query the sensor mask before group testing.
+      if (
+        (ca.sensor || cb.sensor) &&
+        !(ca.sensor && fa.maskBits & fb.categoryBits) &&
+        !(cb.sensor && fb.maskBits & fa.categoryBits)
+      )
+        return false;
+    } else if (!matches(fa, fb)) return false;
+    if (!custom || !(fa.enableCustomFiltering || fb.enableCustomFiltering)) return true;
+    const left = { ...fa, collider: a, body: ca.body, sensor: !!ca.sensor };
+    const right = { ...fb, collider: b, body: cb.body, sensor: !!cb.sensor };
+    const accept = cb.sensor && !ca.sensor ? custom(right, left) : custom(left, right);
+    if (typeof accept !== 'boolean') throw new TypeError('custom Box filter must return a boolean');
+    return accept;
+  };
+}
+
+/** Queries use the two mask intersections without group overrides or host callbacks. */
+export function boxQueryFilter(filters: Filters, query: BoxQueryFilter): QueryFilter {
+  if (!check(query.categoryBits) || !check(query.maskBits))
+    throw new RangeError('invalid Box query filter');
+  return {
+    groups: projected(query),
+    predicate: (h, c) => matches(filters.get(h) ?? ordinary(c), query),
+  };
+}

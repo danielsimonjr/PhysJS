@@ -7,7 +7,8 @@ import type {
   RoundedPolygonShape,
   RoundedRectangleShape,
 } from '@danielsimonjr/physjs-core';
-import { roundedConeMass } from './rounded-cone';
+import { coneProfile, roundedConeMass } from './rounded-cone';
+import { roundMass } from './round';
 import { roundedHullMass } from './rounded-hull-mass';
 import type { RoundedHull } from './rounded-hull';
 import { add, dot, length, scale, sub } from './vector';
@@ -139,4 +140,42 @@ export function roundedMass(shape: Rounded, density: number) {
   if (shape.type === 'roundedPolygon') return polygonMass(shape, density);
   if (shape.type === 'roundedCylinder') return cylinderMass(shape, density);
   return boxMass(shape, density);
+}
+
+/** Use the unswept material. Mass centroids are relative to the rounded
+ * geometry origin, which may differ for a cone or asymmetric hull. */
+export function roundedCoreMass(shape: Rounded, density: number) {
+  switch (shape.type) {
+    case 'roundedTriangle':
+      return central3d(0, 0, 0, 0);
+    case 'roundedCone': {
+      const { radius, halfHeight } = shape;
+      return {
+        ...roundMass({ type: 'cone', radius, halfHeight }, density),
+        centroid: [0, halfHeight / 2 - coneProfile(shape).center, 0],
+      };
+    }
+    case 'roundedCylinder':
+      return roundMass(
+        { type: 'cylinder', radius: shape.radius, halfHeight: shape.halfHeight },
+        density
+      );
+    case 'roundedRectangle':
+      return massProperties(
+        { type: 'rectangle', halfExtents: Array.from(shape.halfExtents) },
+        density
+      );
+    case 'roundedBox':
+      return massProperties({ type: 'box', halfExtents: Array.from(shape.halfExtents) }, density);
+    case 'roundedPolygon':
+      return massProperties(
+        { type: 'polygon', vertices: shape.vertices.map((p) => Array.from(p)) },
+        density
+      );
+    case 'roundedConvexPolyhedron':
+      return massProperties(
+        { type: 'convexPolyhedron', vertices: shape.vertices.map((p) => Array.from(p)) },
+        density
+      );
+  }
 }

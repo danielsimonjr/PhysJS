@@ -28,7 +28,7 @@ import { colliderPose, directionToLocal, directionToWorld, makePose, pointToLoca
 import { pointProxy, shapeProxy, type Proxy } from './proxy';
 import { copyShape, requireWorldShape } from '../world/colliders';
 import { validateShape } from './shapes';
-import { acceptSurfaceContact } from './surface-contact';
+import { contactFaces, acceptSurfaceContact } from './surface-contact';
 import { acceptChainContact, acceptChainRay } from './chain';
 import { sweep } from './sweep';
 import { rigidMotion, castMotion, rigidSweep } from './rigid-sweep';
@@ -297,7 +297,14 @@ export function shapeCast(
   const { shape: local, pose, move: v } = motion;
   const { tolerance } = COLLISION_DEFAULTS;
   let best: ShapeCastHit | undefined;
-  for (const [handle, c] of candidates(world, options)) {
+  const filterLinks =
+    options.slide &&
+    (options.predicate ||
+      options.types ||
+      options.excludeBody !== undefined ||
+      options.excludeCollider !== undefined);
+  const filtered = filterLinks ? new Map(candidates(world, options)) : undefined;
+  for (const [handle, c] of filtered ?? candidates(world, options)) {
     if (isHalfSpace(local) && isHalfSpace(c.shape))
       throw new RangeError('cannot cast one half-space against another');
     if (!aabbOverlap(box, colliderAabb(world, c))) continue;
@@ -311,8 +318,17 @@ export function shapeCast(
         )
       : sweep(local, pose, v, colliderProxy(world, c), skin, best?.fraction);
     if (!hit) continue;
-    const accept = options.slide ? acceptSurfaceContact : acceptChainContact;
-    if (!accept(c, hit.proxyB, hit.near, false)) continue;
+    if (
+      options.slide
+        ? !acceptSurfaceContact(
+            contactFaces(world, c, undefined, undefined, filtered),
+            hit.proxyB,
+            hit.near,
+            false
+          )
+        : !acceptChainContact(c, hit.proxyB, hit.near, false)
+    )
+      continue;
     const { near, fraction, closing } = hit;
     if (options.slide && fraction === 0 && closing <= tolerance) continue;
     if (best && fraction === best.fraction && handle > best.collider) continue;

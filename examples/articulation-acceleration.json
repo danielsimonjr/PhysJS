@@ -1,0 +1,31 @@
+{
+  "world": { "dims": 3, "gravity": [0, 0, 0] },
+  "model": {
+    "gravity": [0, 0, 0],
+    "links": [
+      {
+        "id": "slider",
+        "type": "prismatic",
+        "axis": [1, 0, 0],
+        "mass": 1,
+        "inertia": [0.001, 0.001, 0.001],
+        "speed": 20
+      }
+    ]
+  },
+  "collider": {
+    "shape": { "type": "sphere", "radius": 0.05 },
+    "density": 1,
+    "friction": 0,
+    "restitution": 1
+  },
+  "wall": {
+    "shape": { "type": "box", "halfExtents": [0.01, 1, 1] },
+    "offset": [0.435, 0, 0],
+    "density": 1,
+    "friction": 0,
+    "restitution": 1
+  },
+  "dt": 0.1,
+  "options": { "continuous": { "acceleration": true }, "efforts": [-400] }
+}

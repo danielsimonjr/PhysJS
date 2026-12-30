@@ -37,6 +37,7 @@ import {
 import { resolveMachines, bindMachine, type ScenarioHydraulicMachine } from './hydraulic-machine';
 import { checkRail } from './hydraulic-rail';
 import { linkEdges, resolveHydraulicLinks } from './hydraulic-links';
+import { bindScenarioProxy } from './continuum/soft-cluster-proxy';
 import { registerSkin } from './soft-skin-scenario';
 import { instantiateSoftBody, type ScenarioSoftBody } from './soft-scenario';
 import {
@@ -728,6 +729,14 @@ function build(scenario: Scenario): LoadedScenario {
   // and assigning targets so no later release silently cancels a target.
   for (const { id, target } of clusters.values())
     if (target) setSoftClusterTarget(softClusters.get(id)!, target.position, target.rotation);
+  const proxies = new Set<BodyHandle>();
+  for (const { id, proxy } of clusters.values())
+    if (proxy !== undefined) {
+      const h = resolve(bodies, proxy, 'cluster proxy');
+      if (proxies.has(h)) throw new RangeError('duplicate soft cluster proxy');
+      proxies.add(h);
+      bindScenarioProxy(softClusters.get(id)!, h);
+    }
   const softClusterJoints = new Map<string, SoftClusterJoint>();
   for (const spec of rows('soft cluster joints', scenario.softClusterJoints ?? []).values())
     softClusterJoints.set(spec.id, instantiateSoftClusterJoint(spec, softClusters, bodies));

@@ -5,17 +5,22 @@ import type { BoxFrame } from '../world/box-frame';
 import type { ContactResponse } from './contact-response';
 
 export const ordered = Symbol('ordered mixed response');
+export const lateLocks = Symbol('project motion locks before position integration');
 export const pendingTorque = Symbol('Box3D pending inertia torque');
 export const spatial = Symbol('spatial contact substeps');
 const frame = Symbol('contact frame');
 export type BoxSettings = ContactResponse & {
   readonly [ordered]?: number;
+  readonly [lateLocks]?: true;
   readonly [spatial]?: number;
   readonly [frame]?: BoxFrame;
   readonly [pendingTorque]?: (world: World, dt: number) => void;
 };
 export function boxSubsteps(response?: BoxSettings) {
   return response?.[ordered] ?? response?.[spatial] ?? 1;
+}
+export function projectAfterSolve(response?: BoxSettings) {
+  return !!response?.[lateLocks];
 }
 export function currentFrame(response?: BoxSettings) {
   return response?.[frame];

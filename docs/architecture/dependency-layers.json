@@ -1664,6 +1664,43 @@
             ]
           },
           {
+            "file": "./track-distance-idler",
+            "imports": [
+              "distanceIdlerGeometry",
+              "mountDistanceIdler",
+              "TrackDistanceIdler",
+              "TrackDistanceIdlerOptions"
+            ]
+          },
+          {
+            "file": "./track-distance-idler",
+            "imports": [
+              "getTrackDistanceIdlerState",
+              "setTrackIdlerDistance",
+              "TrackDistanceIdler",
+              "TrackDistanceIdlerOptions",
+              "TrackDistanceIdlerState"
+            ],
+            "reExport": true
+          },
+          {
+            "file": "./track-route",
+            "imports": [
+              "trackOptions",
+              "trackRoute",
+              "RoutedTrackOptions"
+            ]
+          },
+          {
+            "file": "./track-route",
+            "imports": [
+              "TrackRoute",
+              "RoutedTrackOptions"
+            ],
+            "reExport": true,
+            "typeOnly": true
+          },
+          {
             "file": "./track-band",
             "imports": [
               "bandGeometry",
@@ -1728,6 +1765,13 @@
           }
         ],
         "exports": [
+          "getTrackDistanceIdlerState",
+          "setTrackIdlerDistance",
+          "TrackDistanceIdler",
+          "TrackDistanceIdlerOptions",
+          "TrackDistanceIdlerState",
+          "TrackRoute",
+          "RoutedTrackOptions",
           "getTrackIdlerState",
           "setTrackIdlerPreload",
           "TrackIdler",
@@ -1750,6 +1794,13 @@
           "applyArticulatedTrackSoil"
         ],
         "reExported": [
+          "getTrackDistanceIdlerState",
+          "setTrackIdlerDistance",
+          "TrackDistanceIdler",
+          "TrackDistanceIdlerOptions",
+          "TrackDistanceIdlerState",
+          "TrackRoute",
+          "RoutedTrackOptions",
           "getTrackIdlerState",
           "setTrackIdlerPreload",
           "TrackIdler",
@@ -3835,6 +3886,7 @@
               "allocatedContacts",
               "conveyor",
               "deferRollingResistance",
+              "retainedContactAnchor",
               "retainedContactPatch",
               "mixContactPatches",
               "StepHooks",
@@ -4472,7 +4524,7 @@
             "file": "./world/mobility",
             "imports": [
               "getAxisLocks",
-              "setAxisLocks",
+              "installAxisLocks",
               "setDamping",
               "setGravity",
               "sleepBody"
@@ -4549,16 +4601,38 @@
         ]
       },
       "functions/src/box-recycle.ts": {
-        "description": "Require axial separation. A turn or a sideways slide can change the",
-        "externalDependencies": [],
+        "description": "b2CollideTask and b3CollideTask in physics_world.c bound the swept",
+        "externalDependencies": [
+          {
+            "package": "@danielsimonjr/mathts-functions",
+            "imports": [
+              "quaternionConjugate",
+              "quaternionMultiply",
+              "quaternionRotate"
+            ]
+          }
+        ],
         "nodeDependencies": [],
         "internalDependencies": [
           {
             "file": "./collision/pose",
             "imports": [
               "bodyPose",
+              "colliderPose",
               "directionToWorld",
               "Pose"
+            ]
+          },
+          {
+            "file": "./collision/contacts",
+            "imports": [
+              "testContact"
+            ]
+          },
+          {
+            "file": "./world/bodies",
+            "imports": [
+              "getBodyType"
             ]
           },
           {
@@ -4583,6 +4657,8 @@
             "imports": [
               "pairKey",
               "material",
+              "retainedContactAnchor",
+              "sameCircleFeature",
               "ContactMaterial"
             ]
           }
@@ -4593,6 +4669,7 @@
             "directory": "core",
             "imports": [
               "SOLVER_DEFAULTS",
+              "BodyHandle",
               "CachedImpulse",
               "ColliderHandle",
               "CachedManifold",
@@ -5246,7 +5323,7 @@
           {
             "file": "./world/mobility",
             "imports": [
-              "setAxisLocks"
+              "installAxisLocks"
             ]
           }
         ],
@@ -5591,6 +5668,7 @@
           {
             "file": "./dynamics/box-settings",
             "imports": [
+              "lateLocks",
               "ordered",
               "pendingTorque",
               "spatial"
@@ -9355,6 +9433,12 @@
             ]
           },
           {
+            "file": "./continuum/soft-cluster-proxy",
+            "imports": [
+              "bindScenarioProxy"
+            ]
+          },
+          {
             "file": "./soft-skin-scenario",
             "imports": [
               "registerSkin"
@@ -9982,6 +10066,12 @@
               "removeSoftClusterJoint",
               "SoftClusterJoint",
               "SoftClusterJointOptions"
+            ]
+          },
+          {
+            "file": "./continuum/soft-cluster-proxy",
+            "imports": [
+              "getSoftClusterProxy"
             ]
           },
           {
@@ -11458,6 +11548,115 @@
           "trackDifferential"
         ]
       },
+      "functions/src/track-distance-idler.ts": {
+        "description": "Extremal distances from a fixed point to a swept eye occur at a",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./articulated-track",
+            "imports": [
+              "TrackWheel"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./track-arm",
+            "imports": [
+              "TrackArm",
+              "armGeometry"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./collision/pose",
+            "imports": [
+              "bodyPose",
+              "directionToWorld",
+              "pointToWorld",
+              "Pose"
+            ]
+          },
+          {
+            "file": "./collision/vector",
+            "imports": [
+              "add",
+              "cross",
+              "dot",
+              "length",
+              "scale",
+              "sub",
+              "unit"
+            ]
+          },
+          {
+            "file": "./continuum/common",
+            "imports": [
+              "fields",
+              "scalar",
+              "vector"
+            ]
+          },
+          {
+            "file": "./dynamics/actions",
+            "imports": [
+              "velocityAtPoint"
+            ]
+          },
+          {
+            "file": "./joints/joints",
+            "imports": [
+              "addJoint",
+              "getJoint",
+              "getJointCoordinate",
+              "getJointReaction",
+              "replaceJoint"
+            ]
+          },
+          {
+            "file": "./world/bodies",
+            "imports": [
+              "addBody",
+              "getAngularVelocity"
+            ]
+          },
+          {
+            "file": "./world/validate",
+            "imports": [
+              "readValue"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "BodyHandle",
+              "JointHandle",
+              "NumericInput",
+              "World"
+            ]
+          }
+        ],
+        "exports": [
+          "distanceIdlerGeometry",
+          "mountDistanceIdler",
+          "setTrackIdlerDistance",
+          "getTrackDistanceIdlerState"
+        ],
+        "interfaces": [
+          "TrackDistanceIdlerOptions",
+          "TrackDistanceIdler",
+          "TrackDistanceIdlerState"
+        ],
+        "functions": [
+          "distanceIdlerGeometry",
+          "mountDistanceIdler",
+          "setTrackIdlerDistance",
+          "getTrackDistanceIdlerState"
+        ]
+      },
       "functions/src/track-drive.ts": {
         "description": "Build two belts, a freely rotating input and three friction packs atomically.",
         "externalDependencies": [],
@@ -11470,6 +11669,14 @@
               "ArticulatedTrack",
               "ArticulatedTrackOptions"
             ]
+          },
+          {
+            "file": "./track-route",
+            "imports": [
+              "TrackRoute",
+              "RoutedTrackOptions"
+            ],
+            "typeOnly": true
           },
           {
             "file": "./collision/pose",
@@ -11581,6 +11788,7 @@
         ],
         "interfaces": [
           "TrackDriveOptions",
+          "RoutedTrackDriveOptions",
           "TrackDrive",
           "TrackDriveInput",
           "TrackSprocketState",
@@ -11590,6 +11798,115 @@
           "createTrackDrive",
           "applyTrackDrive",
           "getTrackDriveState"
+        ]
+      },
+      "functions/src/track-ground.ts": {
+        "description": "track-ground module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./collision/pose",
+            "imports": [
+              "bodyPose",
+              "directionToWorld",
+              "pointToWorld"
+            ]
+          },
+          {
+            "file": "./collision/vector",
+            "imports": [
+              "add",
+              "cross",
+              "dot",
+              "length",
+              "scale",
+              "sub"
+            ]
+          },
+          {
+            "file": "./continuum/common",
+            "imports": [
+              "fields",
+              "scalar",
+              "vector"
+            ]
+          },
+          {
+            "file": "./dynamics/actions",
+            "imports": [
+              "velocityAtPoint"
+            ]
+          },
+          {
+            "file": "./dynamics/pending-loads",
+            "imports": [
+              "PendingLoads"
+            ]
+          },
+          {
+            "file": "./dynamics/solver",
+            "imports": [
+              "SolvedContact"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./world/bodies",
+            "imports": [
+              "getAngularVelocity",
+              "getLinearVelocity",
+              "getBodyType",
+              "isBodyEnabled"
+            ]
+          },
+          {
+            "file": "./world/step",
+            "imports": [
+              "step"
+            ]
+          },
+          {
+            "file": "./track-drive",
+            "imports": [
+              "applyTrackDrive",
+              "getTrackDriveState",
+              "TrackDrive",
+              "TrackDriveInput",
+              "TrackDriveState"
+            ]
+          },
+          {
+            "file": "./articulated-track",
+            "imports": [
+              "ArticulatedTrack"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "BodyHandle",
+              "NumericInput",
+              "World"
+            ]
+          }
+        ],
+        "exports": [
+          "measureTrackDrive",
+          "stepTrackDrive"
+        ],
+        "interfaces": [
+          "TrackGroundState",
+          "TrackDriveMotion",
+          "TrackDriveStep"
+        ],
+        "functions": [
+          "measureTrackDrive",
+          "stepTrackDrive"
         ]
       },
       "functions/src/track-idler.ts": {
@@ -11689,6 +12006,59 @@
           "mountTrackIdler",
           "setTrackIdlerPreload",
           "getTrackIdlerState"
+        ]
+      },
+      "functions/src/track-route.ts": {
+        "description": "track-route module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./continuum/common",
+            "imports": [
+              "fields",
+              "scalar"
+            ]
+          },
+          {
+            "file": "./world/validate",
+            "imports": [
+              "readValue"
+            ]
+          },
+          {
+            "file": "./world/handles",
+            "imports": [
+              "MAX_BODIES"
+            ]
+          },
+          {
+            "file": "./articulated-track",
+            "imports": [
+              "ArticulatedTrackOptions"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "NumericInput"
+            ]
+          }
+        ],
+        "exports": [
+          "trackOptions",
+          "trackRoute"
+        ],
+        "interfaces": [
+          "TrackRoute"
+        ],
+        "functions": [
+          "trackOptions",
+          "trackRoute"
         ]
       },
       "functions/src/tracks.ts": {
@@ -11808,6 +12178,13 @@
               "*"
             ],
             "reExport": true
+          },
+          {
+            "file": "./track-ground",
+            "imports": [
+              "*"
+            ],
+            "reExport": true
           }
         ],
         "workspaceDependencies": [
@@ -11830,7 +12207,8 @@
         "reExported": [
           "* from ./articulated-track",
           "* from ./track-drive",
-          "* from ./track-differential"
+          "* from ./track-differential",
+          "* from ./track-ground"
         ],
         "interfaces": [
           "TrackedVehicleOptions",
@@ -19291,6 +19669,12 @@
             ]
           },
           {
+            "file": "./ancf-cable-frame",
+            "imports": [
+              "framePath"
+            ]
+          },
+          {
             "file": "./adaptive-spatial",
             "imports": [
               "adaptiveSpatial",
@@ -19900,6 +20284,153 @@
           "ancfBrickPointLoad"
         ]
       },
+      "functions/src/continuum/ancf-cable-frame.ts": {
+        "description": "An adaptive call describes one motion independent of the accepted steps.",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../collision/vector",
+            "imports": [
+              "AXES",
+              "cross",
+              "dot",
+              "scale",
+              "unit"
+            ]
+          },
+          {
+            "file": "./ancf-cable",
+            "imports": [
+              "AncfCable",
+              "SparseAncfCable"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./common",
+            "imports": [
+              "fields",
+              "finite",
+              "vector"
+            ]
+          },
+          {
+            "file": "./sparse-solver",
+            "imports": [
+              "Triplets"
+            ]
+          },
+          {
+            "file": "./spatial-linear",
+            "imports": [
+              "SpatialAdd"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "frameInput",
+          "setAncfCableFrames",
+          "ancfCableFrameReactions",
+          "framePath",
+          "frameCoordinates"
+        ],
+        "interfaces": [
+          "AncfCableFrame",
+          "AncfCableFrameReaction"
+        ],
+        "functions": [
+          "frameInput",
+          "setAncfCableFrames",
+          "ancfCableFrameReactions",
+          "framePath",
+          "frameCoordinates"
+        ]
+      },
+      "functions/src/continuum/ancf-cable-snapshot.ts": {
+        "description": "Force history, support targets and current probe centers are state.",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../world/mass-frame",
+            "imports": [
+              "originPose"
+            ]
+          },
+          {
+            "file": "../world/snapshot",
+            "imports": [
+              "encodeEnvelope",
+              "decodeEnvelope",
+              "snapshot",
+              "restore"
+            ]
+          },
+          {
+            "file": "./common",
+            "imports": [
+              "fields",
+              "scalar",
+              "finite",
+              "vector"
+            ]
+          },
+          {
+            "file": "./ancf-cable",
+            "imports": [
+              "ancfCableSection",
+              "AncfCableFrame",
+              "AncfCableContact"
+            ]
+          },
+          {
+            "file": "./ancf-contact",
+            "imports": [
+              "contactInput"
+            ]
+          },
+          {
+            "file": "./ancf-cable-frame",
+            "imports": [
+              "frameInput"
+            ]
+          },
+          {
+            "file": "./ancf-frame-binding",
+            "imports": [
+              "bindFrames",
+              "BoundCableFrame"
+            ]
+          },
+          {
+            "file": "./ancf-coupling",
+            "imports": [
+              "AncfCableCoupling"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "World"
+            ]
+          }
+        ],
+        "exports": [
+          "snapshotAncfCableCoupling",
+          "restoreAncfCableCoupling"
+        ],
+        "functions": [
+          "snapshotAncfCableCoupling",
+          "restoreAncfCableCoupling"
+        ]
+      },
       "functions/src/continuum/ancf-cable.ts": {
         "description": "A vanishing tangent makes curvature undefined even between quadrature",
         "externalDependencies": [
@@ -19958,6 +20489,24 @@
             "imports": [
               "solveSparseLU"
             ]
+          },
+          {
+            "file": "./ancf-cable-frame",
+            "imports": [
+              "frameCoordinates",
+              "frameInput",
+              "AncfCableFrame"
+            ]
+          },
+          {
+            "file": "./ancf-cable-frame",
+            "imports": [
+              "setAncfCableFrames",
+              "ancfCableFrameReactions",
+              "AncfCableFrame",
+              "AncfCableFrameReaction"
+            ],
+            "reExport": true
           },
           {
             "file": "./sparse-solver",
@@ -20061,6 +20610,10 @@
         ],
         "workspaceDependencies": [],
         "exports": [
+          "setAncfCableFrames",
+          "ancfCableFrameReactions",
+          "AncfCableFrame",
+          "AncfCableFrameReaction",
           "discoverAncfCablePairs",
           "AncfCableCandidate",
           "AncfCableDiscovery",
@@ -20092,6 +20645,10 @@
           "stepSparseAncfCable"
         ],
         "reExported": [
+          "setAncfCableFrames",
+          "ancfCableFrameReactions",
+          "AncfCableFrame",
+          "AncfCableFrameReaction",
           "discoverAncfCablePairs",
           "AncfCableCandidate",
           "AncfCableDiscovery",
@@ -20287,6 +20844,41 @@
             ]
           },
           {
+            "file": "../world/step",
+            "imports": [
+              "step"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./ancf-frame-binding",
+            "imports": [
+              "bindFrames",
+              "linkTargets",
+              "AncfCableFrameBinding",
+              "BoundCableFrame",
+              "AncfCableLinkReaction"
+            ]
+          },
+          {
+            "file": "./ancf-frame-binding",
+            "imports": [
+              "AncfCableFrameBinding",
+              "BoundCableFrame",
+              "AncfCableLinkReaction"
+            ],
+            "reExport": true,
+            "typeOnly": true
+          },
+          {
+            "file": "./ancf-cable-snapshot",
+            "imports": [
+              "snapshotAncfCableCoupling",
+              "restoreAncfCableCoupling"
+            ],
+            "reExport": true
+          },
+          {
             "file": "./ancf-cable",
             "imports": [
               "stepAncfCable",
@@ -20328,16 +20920,31 @@
           }
         ],
         "exports": [
+          "AncfCableFrameBinding",
+          "BoundCableFrame",
+          "AncfCableLinkReaction",
+          "snapshotAncfCableCoupling",
+          "restoreAncfCableCoupling",
           "createAncfCableCoupling",
+          "createAncfCableFrameCoupling",
           "stepCoupledAncfCable"
+        ],
+        "reExported": [
+          "AncfCableFrameBinding",
+          "BoundCableFrame",
+          "AncfCableLinkReaction",
+          "snapshotAncfCableCoupling",
+          "restoreAncfCableCoupling"
         ],
         "interfaces": [
           "AncfCableBinding",
           "AncfCableCoupling",
-          "AncfCableCouplingOptions"
+          "AncfCableCouplingOptions",
+          "AncfCableCouplingReport"
         ],
         "functions": [
           "createAncfCableCoupling",
+          "createAncfCableFrameCoupling",
           "stepCoupledAncfCable"
         ]
       },
@@ -20457,6 +21064,99 @@
           "nearerPair",
           "clear",
           "closestAncfCablePair"
+        ]
+      },
+      "functions/src/continuum/ancf-frame-binding.ts": {
+        "description": "ancf-frame-binding module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../collision/pose",
+            "imports": [
+              "pointToLocal",
+              "pointToWorld",
+              "directionToLocal",
+              "directionToWorld"
+            ]
+          },
+          {
+            "file": "../collision/vector",
+            "imports": [
+              "cross",
+              "sub",
+              "add",
+              "dot",
+              "length"
+            ]
+          },
+          {
+            "file": "../world/mass-frame",
+            "imports": [
+              "originPose"
+            ]
+          },
+          {
+            "file": "../world/bodies",
+            "imports": [
+              "getPosition",
+              "getAngularVelocity"
+            ]
+          },
+          {
+            "file": "./common",
+            "imports": [
+              "fields",
+              "vector"
+            ]
+          },
+          {
+            "file": "./ancf-cable-frame",
+            "imports": [
+              "frameInput",
+              "ancfCableFrameReactions",
+              "AncfCableFrame",
+              "AncfCableFrameReaction"
+            ]
+          },
+          {
+            "file": "./ancf-cable",
+            "imports": [
+              "AncfCable",
+              "SparseAncfCable"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./shell-coupling",
+            "imports": [
+              "ShellBodyLoad"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "BodyHandle",
+              "World"
+            ]
+          }
+        ],
+        "exports": [
+          "bindFrames",
+          "linkTargets"
+        ],
+        "interfaces": [
+          "AncfCableFrameBinding",
+          "BoundCableFrame",
+          "AncfCableLinkReaction"
+        ],
+        "functions": [
+          "bindFrames",
+          "linkTargets"
         ]
       },
       "functions/src/continuum/ancf-self.ts": {
@@ -23450,7 +24150,7 @@
         ]
       },
       "functions/src/continuum/index.ts": {
-        "description": "Package entry point for @danielsimonjr/physjs (re-exports 141 symbols)",
+        "description": "Package entry point for @danielsimonjr/physjs (re-exports 150 symbols)",
         "externalDependencies": [
           {
             "package": "yaml",
@@ -24019,9 +24719,30 @@
             "reExport": true
           },
           {
+            "file": "./soft-cluster-proxy",
+            "imports": [
+              "addSoftClusterProxy",
+              "removeSoftClusterProxy",
+              "syncSoftClusterProxy",
+              "getSoftClusterProxy"
+            ],
+            "reExport": true
+          },
+          {
             "file": "./soft-cluster-frame",
             "imports": [
               "softClusterFrame"
+            ],
+            "reExport": true
+          },
+          {
+            "file": "./soft-cluster-load",
+            "imports": [
+              "softClusterMotion",
+              "applySoftClusterImpulse",
+              "applySoftClusterAngularImpulse",
+              "applySoftClusterForce",
+              "applySoftClusterTorque"
             ],
             "reExport": true
           },
@@ -24185,7 +24906,16 @@
           "setSoftClusterMeshEnabled",
           "removeSoftClusterMesh",
           "softClusterReaction",
+          "addSoftClusterProxy",
+          "removeSoftClusterProxy",
+          "syncSoftClusterProxy",
+          "getSoftClusterProxy",
           "softClusterFrame",
+          "softClusterMotion",
+          "applySoftClusterImpulse",
+          "applySoftClusterAngularImpulse",
+          "applySoftClusterForce",
+          "applySoftClusterTorque",
           "addSoftClusterJoint",
           "getSoftClusterJointControl",
           "getSoftClusterJointState",
@@ -24327,7 +25057,16 @@
           "setSoftClusterMeshEnabled",
           "removeSoftClusterMesh",
           "softClusterReaction",
+          "addSoftClusterProxy",
+          "removeSoftClusterProxy",
+          "syncSoftClusterProxy",
+          "getSoftClusterProxy",
           "softClusterFrame",
+          "softClusterMotion",
+          "applySoftClusterImpulse",
+          "applySoftClusterAngularImpulse",
+          "applySoftClusterForce",
+          "applySoftClusterTorque",
           "addSoftClusterJoint",
           "getSoftClusterJointControl",
           "getSoftClusterJointState",
@@ -24985,7 +25724,7 @@
         ]
       },
       "functions/src/continuum/probe-coupling.ts": {
-        "description": "probe-coupling module",
+        "description": "An attached flexible body's apparent mass can be larger than the rigid",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
@@ -26274,6 +27013,12 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "./soft-proxy-store",
+            "imports": [
+              "removeSoftProxies"
+            ]
+          },
+          {
             "file": "../world/bodies",
             "imports": [
               "addBody",
@@ -26857,6 +27602,89 @@
           "prepareClusterJoints"
         ]
       },
+      "functions/src/continuum/soft-cluster-load.ts": {
+        "description": "The angular velocity minimizing sum m |v - V - omega x r|\u00b2 is",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../collision/vector",
+            "imports": [
+              "add",
+              "sub",
+              "cross",
+              "dot",
+              "scale",
+              "Vec"
+            ]
+          },
+          {
+            "file": "../dynamics/response",
+            "imports": [
+              "invertResponse"
+            ]
+          },
+          {
+            "file": "../dynamics/sleep",
+            "imports": [
+              "wakeSlot"
+            ]
+          },
+          {
+            "file": "../world/bodies",
+            "imports": [
+              "getBodyType",
+              "getMass"
+            ]
+          },
+          {
+            "file": "../world/handles",
+            "imports": [
+              "requireSlot"
+            ]
+          },
+          {
+            "file": "../world/planar",
+            "imports": [
+              "readWorldValue",
+              "readWorldVector"
+            ]
+          },
+          {
+            "file": "./soft-cluster",
+            "imports": [
+              "isSoftClusterLive",
+              "SoftCluster"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "BODY_FIELDS",
+              "NumericInput"
+            ]
+          }
+        ],
+        "exports": [
+          "mobileCluster",
+          "softClusterMotion",
+          "applySoftClusterImpulse",
+          "applySoftClusterAngularImpulse",
+          "applySoftClusterForce",
+          "applySoftClusterTorque"
+        ],
+        "functions": [
+          "mobileCluster",
+          "softClusterMotion",
+          "applySoftClusterImpulse",
+          "applySoftClusterAngularImpulse",
+          "applySoftClusterForce",
+          "applySoftClusterTorque"
+        ]
+      },
       "functions/src/continuum/soft-cluster-pieces.ts": {
         "description": "A cluster can separate inside a piece, or span multiple pieces even",
         "externalDependencies": [],
@@ -26882,6 +27710,118 @@
         ],
         "functions": [
           "clusterFragments"
+        ]
+      },
+      "functions/src/continuum/soft-cluster-proxy.ts": {
+        "description": "Scenario proxies borrow an authored instance so its shape and joint",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../collision/vector",
+            "imports": [
+              "add",
+              "cross",
+              "dot",
+              "scale",
+              "sub"
+            ]
+          },
+          {
+            "file": "../dynamics/solver",
+            "imports": [
+              "SolverBody",
+              "ProxyInertia"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "../world/bodies",
+            "imports": [
+              "addBody",
+              "removeBody",
+              "getBodyType",
+              "setPosition",
+              "setRotation",
+              "setLinearVelocity",
+              "setAngularVelocity"
+            ]
+          },
+          {
+            "file": "../world/handles",
+            "imports": [
+              "requireSlot"
+            ]
+          },
+          {
+            "file": "./soft-body",
+            "imports": [
+              "SoftBody"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./soft-cluster",
+            "imports": [
+              "SoftCluster"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./soft-cluster-frame",
+            "imports": [
+              "softClusterFrame"
+            ]
+          },
+          {
+            "file": "./soft-cluster-load",
+            "imports": [
+              "mobileCluster"
+            ]
+          },
+          {
+            "file": "./soft-proxy-store",
+            "imports": [
+              "records",
+              "borrowed",
+              "getSoftClusterProxy"
+            ]
+          },
+          {
+            "file": "./soft-proxy-store",
+            "imports": [
+              "getSoftClusterProxy",
+              "removeSoftClusterProxy"
+            ],
+            "reExport": true
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "BodyHandle"
+            ]
+          }
+        ],
+        "exports": [
+          "getSoftClusterProxy",
+          "removeSoftClusterProxy",
+          "bindScenarioProxy",
+          "addSoftClusterProxy",
+          "syncSoftClusterProxy",
+          "prepareClusterProxies"
+        ],
+        "reExported": [
+          "getSoftClusterProxy",
+          "removeSoftClusterProxy"
+        ],
+        "functions": [
+          "bindScenarioProxy",
+          "addSoftClusterProxy",
+          "syncSoftClusterProxy",
+          "prepareClusterProxies"
         ]
       },
       "functions/src/continuum/soft-cluster.ts": {
@@ -26945,6 +27885,12 @@
               "SoftSpring"
             ],
             "typeOnly": true
+          },
+          {
+            "file": "./soft-proxy-store",
+            "imports": [
+              "removeSoftClusterProxy"
+            ]
           },
           {
             "file": "./common",
@@ -28006,6 +28952,12 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "./soft-proxy-store",
+            "imports": [
+              "records"
+            ]
+          },
+          {
             "file": "../collision/vector",
             "imports": [
               "cross",
@@ -28138,6 +29090,59 @@
           "restoreCellFlow",
           "cellGradient",
           "trialFlow"
+        ]
+      },
+      "functions/src/continuum/soft-proxy-store.ts": {
+        "description": "soft-proxy-store module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../world/bodies",
+            "imports": [
+              "hasBody",
+              "removeBody"
+            ]
+          },
+          {
+            "file": "./soft-cluster",
+            "imports": [
+              "SoftCluster"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./soft-body",
+            "imports": [
+              "SoftBody"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "BodyHandle"
+            ]
+          }
+        ],
+        "exports": [
+          "records",
+          "borrowed",
+          "getSoftClusterProxy",
+          "removeSoftClusterProxy",
+          "removeSoftProxies"
+        ],
+        "functions": [
+          "getSoftClusterProxy",
+          "removeSoftClusterProxy",
+          "removeSoftProxies"
+        ],
+        "constants": [
+          "records",
+          "borrowed"
         ]
       },
       "functions/src/continuum/soft-recovery.ts": {
@@ -28597,6 +29602,12 @@
             "file": "../world/handles",
             "imports": [
               "requireSlot"
+            ]
+          },
+          {
+            "file": "./soft-cluster-proxy",
+            "imports": [
+              "prepareClusterProxies"
             ]
           },
           {
@@ -32202,9 +33213,11 @@
         ],
         "exports": [
           "ordered",
+          "lateLocks",
           "pendingTorque",
           "spatial",
           "boxSubsteps",
+          "projectAfterSolve",
           "currentFrame",
           "framedResponse",
           "isPlanar",
@@ -32213,6 +33226,7 @@
         ],
         "functions": [
           "boxSubsteps",
+          "projectAfterSolve",
           "currentFrame",
           "framedResponse",
           "isPlanar",
@@ -32221,6 +33235,7 @@
         ],
         "constants": [
           "ordered",
+          "lateLocks",
           "pendingTorque",
           "spatial"
         ]
@@ -32351,6 +33366,7 @@
             "imports": [
               "applyImpulse",
               "rowSpeed",
+              "scatterContact",
               "Row"
             ]
           }
@@ -32658,11 +33674,13 @@
         "workspaceDependencies": [],
         "exports": [
           "jointFactor",
-          "idlerBlock"
+          "idlerBlock",
+          "pinBlock"
         ],
         "functions": [
           "jointFactor",
-          "idlerBlock"
+          "idlerBlock",
+          "pinBlock"
         ]
       },
       "functions/src/dynamics/loads.ts": {
@@ -33358,7 +34376,9 @@
           {
             "file": "../world/mobility",
             "imports": [
-              "locksAt"
+              "locksAt",
+              "projectLockedVelocity",
+              "AxisLocks"
             ]
           },
           {
@@ -33371,7 +34391,8 @@
           {
             "file": "./joint-block",
             "imports": [
-              "idlerBlock"
+              "idlerBlock",
+              "pinBlock"
             ]
           },
           {
@@ -33429,7 +34450,8 @@
             "file": "./box-settings",
             "imports": [
               "currentFrame",
-              "isOrdered"
+              "isOrdered",
+              "projectAfterSolve"
             ]
           },
           {
@@ -33475,6 +34497,8 @@
           "pairKey",
           "deferRollingResistance",
           "retainedContactPatch",
+          "retainedContactAnchor",
+          "sameCircleFeature",
           "allocatedContacts",
           "recordBoxImpulses",
           "recoveryPeriod",
@@ -33487,11 +34511,13 @@
           "prepareConstraints",
           "planarInverse",
           "couplePlanarGuide",
+          "scatterContact",
           "rigidSweeps",
           "solveRows"
         ],
         "interfaces": [
           "SolverBody",
+          "ProxyInertia",
           "Row",
           "SolvedContact",
           "StepProfile",
@@ -33515,6 +34541,7 @@
           "prepareConstraints",
           "planarInverse",
           "couplePlanarGuide",
+          "scatterContact",
           "rigidSweeps",
           "solveRows"
         ],
@@ -33523,6 +34550,8 @@
           "pairKey",
           "deferRollingResistance",
           "retainedContactPatch",
+          "retainedContactAnchor",
+          "sameCircleFeature",
           "allocatedContacts",
           "recordBoxImpulses",
           "recoveryPeriod",
@@ -39474,6 +40503,7 @@
             "imports": [
               "normalizedRotation",
               "cachedConstraintInertia",
+              "retainedContactAnchor",
               "retainedContactPatch",
               "ContactMaterial",
               "SolverBatch",
@@ -40587,8 +41617,10 @@
         ],
         "exports": [
           "setAxisLocks",
+          "installAxisLocks",
           "getAxisLocks",
           "constrainVelocity",
+          "projectLockedVelocity",
           "setGravity",
           "sleepBody",
           "setBodyType",
@@ -40602,8 +41634,10 @@
         ],
         "functions": [
           "setAxisLocks",
+          "installAxisLocks",
           "getAxisLocks",
           "constrainVelocity",
+          "projectLockedVelocity",
           "setGravity",
           "sleepBody",
           "setBodyType",
@@ -40957,6 +41991,7 @@
               "boxSubsteps",
               "currentFrame",
               "isOrdered",
+              "projectAfterSolve",
               "validateSpatial"
             ]
           },
@@ -41008,6 +42043,7 @@
               "solveRows",
               "StepHooks",
               "PairProjector",
+              "ProxyInertia",
               "SolvedContact",
               "ContactMaterial"
             ]
@@ -41486,7 +42522,9 @@
           "functions/src/articulated-track.ts",
           "functions/src/track-arm.ts",
           "functions/src/track-band.ts",
-          "functions/src/track-idler.ts"
+          "functions/src/track-distance-idler.ts",
+          "functions/src/track-idler.ts",
+          "functions/src/track-route.ts"
         ],
         "cycle": [
           "functions/src/articulated-track.ts",
@@ -41646,6 +42684,7 @@
       },
       {
         "members": [
+          "functions/src/continuum/ancf-cable-frame.ts",
           "functions/src/continuum/ancf-cable.ts",
           "functions/src/continuum/ancf-contact.ts",
           "functions/src/continuum/ancf-discovery.ts",
@@ -41653,9 +42692,20 @@
           "functions/src/continuum/ancf-self.ts"
         ],
         "cycle": [
+          "functions/src/continuum/ancf-cable-frame.ts",
           "functions/src/continuum/ancf-cable.ts",
-          "functions/src/continuum/ancf-contact.ts",
-          "functions/src/continuum/ancf-cable.ts"
+          "functions/src/continuum/ancf-cable-frame.ts"
+        ]
+      },
+      {
+        "members": [
+          "functions/src/continuum/ancf-cable-snapshot.ts",
+          "functions/src/continuum/ancf-coupling.ts"
+        ],
+        "cycle": [
+          "functions/src/continuum/ancf-cable-snapshot.ts",
+          "functions/src/continuum/ancf-coupling.ts",
+          "functions/src/continuum/ancf-cable-snapshot.ts"
         ]
       },
       {
@@ -41680,7 +42730,9 @@
           "functions/src/continuum/soft-cluster-drive.ts",
           "functions/src/continuum/soft-cluster-frame.ts",
           "functions/src/continuum/soft-cluster-joint.ts",
+          "functions/src/continuum/soft-cluster-load.ts",
           "functions/src/continuum/soft-cluster-pieces.ts",
+          "functions/src/continuum/soft-cluster-proxy.ts",
           "functions/src/continuum/soft-cluster.ts",
           "functions/src/continuum/soft-contact.ts",
           "functions/src/continuum/soft-cut.ts",
@@ -41696,6 +42748,7 @@
           "functions/src/continuum/soft-pending.ts",
           "functions/src/continuum/soft-pieces.ts",
           "functions/src/continuum/soft-plastic.ts",
+          "functions/src/continuum/soft-proxy-store.ts",
           "functions/src/continuum/soft-recovery.ts",
           "functions/src/continuum/soft-rigid-overlap.ts",
           "functions/src/continuum/soft-rope-split.ts",
@@ -42050,8 +43103,11 @@
         "functions/src/track-arm.ts",
         "functions/src/track-band.ts",
         "functions/src/track-differential.ts",
+        "functions/src/track-distance-idler.ts",
         "functions/src/track-drive.ts",
+        "functions/src/track-ground.ts",
         "functions/src/track-idler.ts",
+        "functions/src/track-route.ts",
         "functions/src/tracks.ts",
         "functions/src/tread-state.ts",
         "functions/src/urdf-coupled.ts",
@@ -42156,11 +43212,14 @@
         "functions/src/continuum/ancf-beam.ts",
         "functions/src/continuum/ancf-brick-shape.ts",
         "functions/src/continuum/ancf-brick.ts",
+        "functions/src/continuum/ancf-cable-frame.ts",
+        "functions/src/continuum/ancf-cable-snapshot.ts",
         "functions/src/continuum/ancf-cable.ts",
         "functions/src/continuum/ancf-contact.ts",
         "functions/src/continuum/ancf-coupling.ts",
         "functions/src/continuum/ancf-discovery.ts",
         "functions/src/continuum/ancf-distance.ts",
+        "functions/src/continuum/ancf-frame-binding.ts",
         "functions/src/continuum/ancf-self.ts",
         "functions/src/continuum/ancf-shape.ts",
         "functions/src/continuum/ancf-shell-3423.ts",
@@ -42237,7 +43296,9 @@
         "functions/src/continuum/soft-cluster-drive.ts",
         "functions/src/continuum/soft-cluster-frame.ts",
         "functions/src/continuum/soft-cluster-joint.ts",
+        "functions/src/continuum/soft-cluster-load.ts",
         "functions/src/continuum/soft-cluster-pieces.ts",
+        "functions/src/continuum/soft-cluster-proxy.ts",
         "functions/src/continuum/soft-cluster.ts",
         "functions/src/continuum/soft-contact.ts",
         "functions/src/continuum/soft-cut.ts",
@@ -42256,6 +43317,7 @@
         "functions/src/continuum/soft-pending.ts",
         "functions/src/continuum/soft-pieces.ts",
         "functions/src/continuum/soft-plastic.ts",
+        "functions/src/continuum/soft-proxy-store.ts",
         "functions/src/continuum/soft-recovery.ts",
         "functions/src/continuum/soft-rigid-overlap.ts",
         "functions/src/continuum/soft-rope-split.ts",

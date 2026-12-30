@@ -5,6 +5,7 @@ import {
   type ArticulatedTrack,
   type ArticulatedTrackOptions,
 } from './articulated-track';
+import type { TrackRoute, RoutedTrackOptions } from './track-route';
 import { bodyPose, directionToWorld, pointToWorld } from './collision/pose';
 import { add, neg, scale } from './collision/vector';
 import { fields, scalar, vector } from './continuum/common';
@@ -41,6 +42,52 @@ export interface TrackDriveOptions {
   /** Optional independent heating, fade and wear of the three friction packs. */
   readonly lockThermal?: ClutchThermalOptions;
   readonly brakeThermal?: ClutchThermalOptions;
+}
+
+/** Separate measured pin routes, roller stations and wheel mass properties for each belt.
+ * Track centre now locates the midpoint of the two sprocket centres. */
+export interface RoutedTrackDriveOptions extends Omit<TrackDriveOptions, 'track'> {
+  readonly track: Omit<RoutedTrackOptions, 'route' | 'continuousDrive'>;
+  readonly routes: {
+    readonly left: TrackRoute;
+    readonly right: TrackRoute;
+    readonly mirrorMounts?: boolean;
+  };
+}
+
+function mirrorMounts(o: RoutedTrackDriveOptions['track']) {
+  const mirror = (p: NumericInput) => {
+    const v = vector('track mount', p);
+    v[0] = -v[0]!;
+    return v;
+  };
+  const a = o.roadArm,
+    b = o.idlerCarrier;
+  return {
+    ...o,
+    ...(a && {
+      roadArm: {
+        ...a,
+        center: mirror(a.center),
+        pivot: mirror(a.pivot),
+        ...(a.shock && {
+          shock: { ...a.shock, chassis: mirror(a.shock.chassis), arm: mirror(a.shock.arm) },
+        }),
+      },
+    }),
+    ...(b && {
+      idlerCarrier: {
+        ...b,
+        center: mirror(b.center),
+        guide: mirror(b.guide),
+        tensioner: {
+          ...b.tensioner,
+          chassis: mirror(b.tensioner.chassis),
+          carrier: mirror(b.tensioner.carrier),
+        },
+      },
+    }),
+  };
 }
 
 /** Stable handles and IDs. The world owns all of the evolving state. */
@@ -118,7 +165,7 @@ export interface TrackDriveState {
 export function createTrackDrive(
   world: World,
   chassis: BodyHandle,
-  options: TrackDriveOptions
+  options: TrackDriveOptions | RoutedTrackDriveOptions
 ): TrackDrive {
   if (world.dims !== 3) throw new RangeError('expected a 3D world');
   requireEnabledChassis(world, chassis);
@@ -126,6 +173,7 @@ export function createTrackDrive(
     'id',
     'gauge',
     'track',
+    'routes',
     'carrier',
     'conical',
     'lockTorque',
@@ -140,7 +188,19 @@ export function createTrackDrive(
   const center = vector('track center', track.center);
   const gauge = scalar('gauge', options.gauge);
   if (gauge <= scalar('width', track.width)) throw new RangeError('gauge must exceed track width');
-  if (track.doublePin && gauge <= track.doublePin.spacing + 2 * track.doublePin.radius)
+  if ('routes' in options) {
+    fields('track routes', options.routes, ['left', 'right', 'mirrorMounts']);
+    if (
+      options.routes.mirrorMounts !== undefined &&
+      typeof options.routes.mirrorMounts !== 'boolean'
+    )
+      throw new TypeError('expected boolean mirrorMounts');
+  }
+  if (
+    'doublePin' in track &&
+    track.doublePin &&
+    gauge <= track.doublePin.spacing + 2 * track.doublePin.radius
+  )
     throw new RangeError('gauge must clear the outboard connector pins');
   fields('carrier', carrier, ['mass', 'inertia']);
   const mass = scalar('carrier mass', carrier.mass);
@@ -160,12 +220,19 @@ export function createTrackDrive(
   const lock = id + '.lock',
     leftBrake = id + '.leftBrake',
     rightBrake = id + '.rightBrake';
-  const make = (side: number) =>
-    createArticulatedTrack(world, chassis, {
-      ...track,
-      center: add(center, [(side * gauge) / 2, 0, 0]),
-      continuousDrive: true,
-    });
+  const make = (side: number) => {
+    const base = { center: add(center, [(side * gauge) / 2, 0, 0]), continuousDrive: true };
+    if ('routes' in options) {
+      const t =
+        side > 0 && options.routes.mirrorMounts ? mirrorMounts(options.track) : options.track;
+      return createArticulatedTrack(world, chassis, {
+        ...t,
+        ...base,
+        route: side < 0 ? options.routes.left : options.routes.right,
+      });
+    }
+    return createArticulatedTrack(world, chassis, { ...options.track, ...base });
+  };
   const pose = bodyPose(world, chassis);
   const position = pointToWorld(pose, center);
   const rotor = (config: TrackDriveOptions['carrier'], axis: number[]) => {

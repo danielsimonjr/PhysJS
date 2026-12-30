@@ -37,6 +37,21 @@ import {
   type TrackIdler,
   type TrackIdlerOptions,
 } from './track-idler';
+import {
+  distanceIdlerGeometry,
+  mountDistanceIdler,
+  type TrackDistanceIdler,
+  type TrackDistanceIdlerOptions,
+} from './track-distance-idler';
+export {
+  getTrackDistanceIdlerState,
+  setTrackIdlerDistance,
+  type TrackDistanceIdler,
+  type TrackDistanceIdlerOptions,
+  type TrackDistanceIdlerState,
+} from './track-distance-idler';
+import { trackOptions, type trackRoute, type RoutedTrackOptions } from './track-route';
+export type { TrackRoute, RoutedTrackOptions } from './track-route';
 import { bandGeometry, type TrackBand, type TrackBandOptions } from './track-band';
 import { armGeometry, mountTrackArm, type TrackArm, type TrackArmOptions } from './track-arm';
 
@@ -162,6 +177,8 @@ export interface ArticulatedTrackOptions {
   readonly idlerTensioner?: TrackSuspension;
   /** Separate massive carrier, guide and offset tensioner. Excludes idlerTensioner. */
   readonly idlerCarrier?: TrackIdlerOptions;
+  /** Revolute idler driven by a variable-length link to the nearest road arm. */
+  readonly distanceIdler?: TrackDistanceIdlerOptions;
   /** Size of a tread along the axle and along the outward normal (m). */
   readonly width: number;
   readonly thickness: number;
@@ -206,6 +223,8 @@ export interface ArticulatedTrack {
   readonly idler: TrackWheel;
   /** Present only for a separate guided idler body. */
   readonly idlerCarrier?: TrackIdler;
+  /** Present only for a pivoting idler linked to a road arm. */
+  readonly distanceIdler?: TrackDistanceIdler;
   readonly roadWheels: readonly TrackWheel[];
   /** Present for paired road wheel mounts. */
   readonly bogies?: readonly TrackBogie[];
@@ -398,7 +417,7 @@ function doublePinGeometry(o: ArticulatedTrackOptions) {
   return { count, span, shoeSpan, spacing, radius, mass, inertia, shoeInertia };
 }
 
-function geometry(o: ArticulatedTrackOptions) {
+function geometry(o: ArticulatedTrackOptions, route?: ReturnType<typeof trackRoute>) {
   const dimensions = ['pitch', 'width', 'thickness', 'shoeMass', 'wheelMass'] as const;
   fields('articulated track', o, [
     ...dimensions,
@@ -411,6 +430,7 @@ function geometry(o: ArticulatedTrackOptions) {
     'roadArm',
     'idlerTensioner',
     'idlerCarrier',
+    'distanceIdler',
     'friction',
     'rollerFriction',
     'pinBreakForce',
@@ -432,7 +452,7 @@ function geometry(o: ArticulatedTrackOptions) {
     throw new RangeError('expected an even tooth count of at least eight');
   if (
     !Number.isSafeInteger(straightShoes) ||
-    straightShoes < 1 ||
+    (straightShoes < 1 && !route) ||
     !Number.isSafeInteger(roadWheels) ||
     roadWheels < 0
   )
@@ -486,24 +506,26 @@ function geometry(o: ArticulatedTrackOptions) {
     )
       throw new RangeError('pin rest angle must lie strictly between -π and π');
   }
-  const count = 2 * straightShoes + teeth;
+  const count = route?.pins.length ?? 2 * straightShoes + teeth;
   const bogie = beam(o.bogie, roadWheels);
   const carrier = idlerGeometry(o.idlerCarrier);
   if (carrier && o.idlerTensioner !== undefined)
     throw new RangeError('idler carrier replaces the guided wheel tensioner');
   const arm = o.roadArm === undefined ? undefined : armGeometry(o.roadArm);
+  if (o.distanceIdler !== undefined && (carrier || o.idlerTensioner !== undefined || !arm))
+    throw new RangeError('distance idler requires road arms and no other idler mount');
   if (arm && (!roadWheels || bogie || o.roadSuspension !== undefined))
     throw new RangeError('track arms require independent road wheels without guides or bogies');
   if (
     count * (1 + (connector?.count ?? band?.count ?? 0)) +
       roadWheels +
       (arm ? roadWheels : bogie ? roadWheels / 2 : 0) +
-      (carrier ? 1 : 0) +
+      (carrier || o.distanceIdler !== undefined ? 1 : 0) +
       2 >
     MAX_BODIES
   )
     throw new RangeError('too many track bodies');
-  const wheelbase = scalar('wheelbase', pitch * straightShoes);
+  const wheelbase = route?.idler.center[1] ?? scalar('wheelbase', pitch * straightShoes);
   const angle = (2 * Math.PI) / teeth;
   // In a double-pin wrap the shoe and connector chords subtend one
   // tooth together. Their relative turn is half the tooth angle.
@@ -522,6 +544,7 @@ function geometry(o: ArticulatedTrackOptions) {
     lugRadius = 0.22 * pitch;
   const orbit = apothem - lugOffset;
   const endRadius =
+    route?.sprocket.radius ??
     (band ? Math.min(apothem, pitchRadius * Math.cos(band.turn / 2)) : apothem) - o.thickness / 2;
   const road = suspension(o.roadSuspension);
   const idler = suspension(o.idlerTensioner);
@@ -544,7 +567,8 @@ function geometry(o: ArticulatedTrackOptions) {
       : 0;
   // Common compression and the individual wheel stroke can coincide.
   const drop = (rise - (road?.limits[0] ?? 0) - (bogie?.heave?.limits[0] ?? 0)) / 2;
-  const roadRadius = scalar('road wheel radius', pitchRadius - o.thickness / 2 - drop);
+  const roadRadius =
+    route?.road.radius ?? scalar('road wheel radius', pitchRadius - o.thickness / 2 - drop);
   // A rounded tooth occupies the gap between adjacent lugs. Use the
   // actual centre separation at half a tooth angle, with backlash.
   const toothOrbit = orbit - 0.17 * pitch;
@@ -584,7 +608,11 @@ function geometry(o: ArticulatedTrackOptions) {
   const shift = bogie && road ? Math.max(-road.limits[0]!, road.limits[1]!) * Math.sin(tilt) : 0;
   // An arm may sweep toward the idler or the drive sprocket and two
   // independent wheels may reach opposite extremes at the same time.
-  const idlerBack = carrier?.back ?? idler?.limits[0] ?? 0;
+  const distanceIdler =
+    o.distanceIdler === undefined
+      ? undefined
+      : distanceIdlerGeometry(o.distanceIdler, arm!, spacing, drop);
+  const idlerBack = distanceIdler?.back ?? carrier?.back ?? idler?.limits[0] ?? 0;
   const ends = arm
     ? Math.min(spacing + arm.back, spacing - arm.forward + idlerBack)
     : spacing - shift + idlerBack;
@@ -592,8 +620,9 @@ function geometry(o: ArticulatedTrackOptions) {
     ? spacing + arm.back - arm.forward
     : spacing - (roadWheels > 2 ? 2 * shift : 0);
   if (
-    ends <= endRadius + (roadWheels ? roadRadius : endRadius) ||
-    (roadWheels > 1 && adjacent <= 2 * roadRadius)
+    !route &&
+    (ends <= endRadius + (roadWheels ? roadRadius : endRadius) ||
+      (roadWheels > 1 && adjacent <= 2 * roadRadius))
   )
     throw new RangeError('wheel spacing too small');
   return {
@@ -616,6 +645,7 @@ function geometry(o: ArticulatedTrackOptions) {
     road,
     idler,
     carrier,
+    distanceIdler,
     drop,
     toothOrbit,
     toothRadius,
@@ -631,24 +661,25 @@ function geometry(o: ArticulatedTrackOptions) {
 export function createArticulatedTrack(
   world: World,
   chassis: BodyHandle,
-  options: ArticulatedTrackOptions
+  config: ArticulatedTrackOptions | RoutedTrackOptions
 ): ArticulatedTrack {
   if (world.dims !== 3) throw new RangeError('expected a 3D world');
-  const g = geometry(options);
+  const { options, route } = trackOptions(config);
+  const g = geometry(options, route);
   const { pitch, teeth, straightShoes, width, thickness, shoeMass, wheelMass, friction } = options;
   const pose = bodyPose(world, chassis);
   const axis = directionToWorld(pose, [1, 0, 0]);
   const up = directionToWorld(pose, [0, 1, 0]),
     forward = directionToWorld(pose, [0, 0, 1]);
   const point = (y: number, z: number) => pointToWorld(pose, add(g.center, [0, y, z]));
-  const half = g.wheelbase / 2;
+  const half = route ? 0 : g.wheelbase / 2;
   const angularVelocity = getAngularVelocity(world, chassis);
-  const body = (position: number[], rotation: number[], inertia?: number[]) =>
+  const body = (position: number[], rotation: number[], inertia?: number[], mass = wheelMass) =>
     addBody(world, {
       type: 'dynamic',
       position,
       rotation,
-      ...(inertia && { mass: wheelMass, inertia }),
+      ...(inertia && { mass, inertia }),
       angularVelocity,
       linearVelocity: velocityAtPoint(world, chassis, position),
     });
@@ -656,13 +687,23 @@ export function createArticulatedTrack(
     z: number,
     radius: number,
     kind: 'drive' | 'idler' | 'road',
-    parent = chassis
+    parent = chassis,
+    y = kind === 'road' ? -g.drop : 0
   ): TrackWheel => {
     const drive = kind === 'drive';
     const mount = kind === 'road' ? g.road : kind === 'idler' ? g.idler : undefined;
-    const position = point(kind === 'road' ? -g.drop : 0, z);
-    const inertia = kind === 'idler' ? g.carrier?.wheelInertia : undefined;
-    const handle = body(position, [...pose.rotation], inertia);
+    const position = point(y, z);
+    const routed = drive ? route?.sprocket : kind === 'idler' ? route?.idler : route?.road;
+    const inertia =
+      routed?.inertia ??
+      (kind === 'idler' ? (g.carrier?.wheelInertia ?? g.distanceIdler?.wheelInertia) : undefined);
+    const mass =
+      routed && 'mass' in routed
+        ? routed.mass
+        : kind === 'idler'
+          ? (g.distanceIdler?.wheelMass ?? wheelMass)
+          : wheelMass;
+    const handle = body(position, [...pose.rotation], inertia, mass);
     // Paired rims roll on the tread faces. The central channel guides
     // the shoe lugs and admits the sprocket teeth without overlap.
     const gap = 1.2 * Math.max(g.connector ? 0 : g.toothRadius, g.lugRadius);
@@ -671,7 +712,7 @@ export function createArticulatedTrack(
       shape: { type: 'cylinder' as const, radius, halfHeight: tireWidth / 2 },
       offset: [side * (gap + tireWidth / 2), 0, 0],
       rotation: [Math.SQRT1_2, 0, 0, Math.SQRT1_2],
-      density: wheelMass / (Math.PI * radius ** 2 * 2 * tireWidth),
+      density: mass / (Math.PI * radius ** 2 * 2 * tireWidth),
       ...(inertia && { contributesMass: false }),
       friction: drive ? 0 : (options.rollerFriction ?? 0.45),
     }));
@@ -698,7 +739,8 @@ export function createArticulatedTrack(
       }
     } else if (drive)
       for (let i = 0; i < teeth; i++) {
-        const a = i * g.angle + (g.band ? (g.shoeAngle - g.angle) / 2 : 0);
+        const a =
+          i * g.angle + (g.band ? (g.shoeAngle - g.angle) / 2 : (route?.sprocket.phase ?? 0));
         colliders.push({
           shape: { type: 'sphere', radius: g.toothRadius },
           offset: [0, -g.toothOrbit * Math.cos(a), -g.toothOrbit * Math.sin(a)],
@@ -726,6 +768,7 @@ export function createArticulatedTrack(
     return { body: handle, axle, radius };
   };
   const pin = (i: number, travel = 0, turn = 0) => {
+    if (route) return point(...route.pins[i]!);
     if (i < straightShoes) return point(-g.pitchRadius, half - i * pitch - travel);
     i -= straightShoes;
     if (i < teeth / 2)
@@ -741,21 +784,30 @@ export function createArticulatedTrack(
   const saved = snapshot(world);
   try {
     const sprocket = wheel(-half, g.endRadius, 'drive');
-    const carrier = g.carrier && mountTrackIdler(world, chassis, pose, point(0, half), g.carrier);
-    const idler = wheel(half, g.endRadius, 'idler', carrier?.body);
+    const [iy, iz] = route?.idler.center ?? [0, half];
+    const carrier = g.carrier && mountTrackIdler(world, chassis, pose, point(iy, iz), g.carrier);
+    const guided = g.distanceIdler
+      ? undefined
+      : wheel(iz, route?.idler.radius ?? g.endRadius, 'idler', carrier?.body, iy);
     if (carrier)
-      for (const handle of [carrier.guide, carrier.tensioner, idler.axle])
+      for (const handle of [carrier.guide, carrier.tensioner, guided!.axle])
         replaceJoint(world, handle, { ...getJoint(world, handle)!, trackIdler: true });
     const roadWheels: TrackWheel[] = [];
     const bogies: TrackBogie[] = [];
     const arms: TrackArm[] = [];
     for (let i = 0; i < g.roadWheels; i += g.bogie ? 2 : 1) {
-      const rear = -half + (i + 1) * g.spacing;
+      const [y, rear] = route?.road.centers[i] ?? [-g.drop, -half + (i + 1) * g.spacing];
       if (!g.bogie) {
-        const mount = g.arm && mountTrackArm(world, chassis, pose, point(-g.drop, rear), g.arm);
-        const road = wheel(rear, g.roadRadius, 'road', mount?.body);
+        const mount = g.arm && mountTrackArm(world, chassis, pose, point(y, rear), g.arm);
+        const road = wheel(rear, g.roadRadius, 'road', mount?.body, y);
         roadWheels.push(road);
-        if (mount) arms.push({ ...mount, wheel: road });
+        if (mount) {
+          arms.push({ ...mount, wheel: road });
+          if (route)
+            for (const h of [mount.pivot, mount.shock, road.axle])
+              if (h !== undefined)
+                replaceJoint(world, h, { ...getJoint(world, h)!, trackIdler: mount.body });
+        }
         continue;
       }
       const position = point(-g.drop, rear + g.spacing / 2 + g.bogie.pivotOffset);
@@ -803,6 +855,30 @@ export function createArticulatedTrack(
       roadWheels.push(...wheels);
       bogies.push({ body: beam, pivot, wheels });
     }
+    // Keep the end road arm and its linked idler adjacent in constraint order.
+    const distanceIdler =
+      g.distanceIdler &&
+      mountDistanceIdler(
+        world,
+        chassis,
+        pose,
+        point(0, half),
+        g.distanceIdler,
+        arms[arms.length - 1]!,
+        (parent) => wheel(half, g.endRadius, 'idler', parent)
+      );
+    const idler = guided ?? distanceIdler!.wheel;
+    if (route?.filterWheels) {
+      const rollers = [sprocket, ...roadWheels, idler];
+      for (let i = 1; i < rollers.length; i++)
+        for (let j = 0; j < i; j++)
+          addJoint(world, {
+            type: 'filter',
+            anchorA: point(0, 0),
+            bodyA: rollers[i]!.body,
+            bodyB: rollers[j]!.body,
+          });
+    }
     const hinges = Array.from({ length: g.count }, (_, i) => pin(i));
     const { connector } = g;
     const linked = connector ?? g.band;
@@ -827,12 +903,13 @@ export function createArticulatedTrack(
       const { position, rotation } = linkPose(a, b, span);
       const handle = body(position, rotation);
       const treadLength = 0.96 * span;
+      const shoeInertia = linked?.shoeInertia ?? route?.shoeInertia;
       addColliders(world, handle, [
         {
           shape: { type: 'box', halfExtents: [width / 2, thickness / 2, treadLength / 2] },
           density: shoeMass / (width * thickness * treadLength),
-          ...(linked?.shoeInertia && {
-            massOverride: { mass: shoeMass, inertia: linked.shoeInertia },
+          ...(shoeInertia && {
+            massOverride: { mass: shoeMass, inertia: shoeInertia },
           }),
           friction,
         },
@@ -958,6 +1035,8 @@ export function createArticulatedTrack(
         ...(options.pinBreakForce !== undefined && { breakForce: options.pinBreakForce }),
       });
       const sampled = spring?.integration === 'sampled';
+      if (route && !spring && !g.pinBushing)
+        replaceJoint(world, pin, { ...getJoint(world, pin)!, trackPin: true });
       if (sampled || g.pinBushing) {
         const joint = getJoint(world, pin)!;
         replaceJoint(world, pin, {
@@ -1000,6 +1079,7 @@ export function createArticulatedTrack(
       sprocket,
       idler,
       ...(carrier && { idlerCarrier: { ...carrier, wheel: idler } }),
+      ...(distanceIdler && { distanceIdler }),
       roadWheels,
       ...(g.bogie && { bogies }),
       ...(g.arm && { arms }),

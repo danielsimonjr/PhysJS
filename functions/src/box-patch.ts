@@ -38,6 +38,7 @@ import {
   allocatedContacts,
   conveyor,
   deferRollingResistance,
+  retainedContactAnchor,
   retainedContactPatch,
   mixContactPatches,
   type StepHooks,
@@ -816,7 +817,11 @@ function patchMixer(
       if (live && solve && (solids || (isHull(left.shape) && isHull(right.shape)))) {
         const material = overrides.get(contact) ?? {};
         const held =
-          solids && solidBounds && cache && separation?.enabled(a, b) !== false
+          solids &&
+          solidBounds &&
+          cache &&
+          !material[retainedContactAnchor] &&
+          separation?.enabled(a, b) !== false
             ? recycleSolid(
                 world,
                 contact,

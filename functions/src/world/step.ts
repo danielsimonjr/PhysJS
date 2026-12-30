@@ -23,7 +23,13 @@ import { partition } from '../dynamics/islands';
 import { BoxFrame } from './box-frame';
 import { orderSpatial, spatialGyro } from '../dynamics/box-spatial';
 import { OrderedGraph, validatePlanar } from '../dynamics/box-planar';
-import { boxSubsteps, currentFrame, isOrdered, validateSpatial } from '../dynamics/box-settings';
+import {
+  boxSubsteps,
+  currentFrame,
+  isOrdered,
+  projectAfterSolve,
+  validateSpatial,
+} from '../dynamics/box-settings';
 import { validateResponse } from '../dynamics/contact-response';
 import { planContacts } from '../collision/contacts';
 import { dampVelocities, INTEGRATORS, positionModel } from '../dynamics/integrators';
@@ -41,6 +47,7 @@ import {
   solveRows,
   type StepHooks,
   type PairProjector,
+  type ProxyInertia,
   type SolvedContact,
   type ContactMaterial,
 } from '../dynamics/solver';
@@ -350,7 +357,8 @@ export function beginStep(
   beforeConstraints?: () => void,
   // During a short impact solve, position errors must not create a speed
   // proportional to the reciprocal impulse duration.
-  deferCorrection = false
+  deferCorrection = false,
+  proxies?: ReadonlyMap<BodyHandle, ProxyInertia>
 ) {
   const store = world.bodies;
   const { start, detection, collisionJobs } = collision;
@@ -397,8 +405,12 @@ export function beginStep(
         for (let k = i; k < i + 3; k++) w[k] = w[k]! * (rotation.maxSpeed / speed);
     }
   }
-  if (world.locks)
-    for (const h of world.locks.keys()) if (!store.disabled?.has(h)) constrainVelocity(world, h);
+  const deferLocks = world.locks?.size && projectAfterSolve(hooks?.contactResponse);
+  function applyLocks() {
+    if (world.locks)
+      for (const h of world.locks.keys()) if (!store.disabled?.has(h)) constrainVelocity(world, h);
+  }
+  if (!deferLocks) applyLocks();
   beforeConstraints?.();
   wakeTouched(world, [...solving, ...jointLinks(world)]);
   if (!collision.selected) updateTouching(world, manifolds);
@@ -415,11 +427,15 @@ export function beginStep(
     deferCorrection,
     hooks?.[cachedConstraintInertia],
     detection.allocated,
-    hooks?.[recoveryPeriod]
+    hooks?.[recoveryPeriod],
+    proxies
   );
   const prepared = hooks?.profile ? performance.now() : 0;
   return { batch: solve.batch, bodies: solve.bodies, bodyOf: solve.bodyOf, finish };
   function move() {
+    // Optional native timing. A later relaxation pass can change a
+    // locked velocity again, but the position never sees that change.
+    if (deferLocks) applyLocks();
     // Box3D applies its frame-wide rotation limit after constraint impulses.
     if (spatial) clampSpin();
     if (hooks?.maxLinearSpeed !== undefined) {

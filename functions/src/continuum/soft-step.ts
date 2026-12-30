@@ -2,6 +2,7 @@
 import type { BodyHandle, World } from '@danielsimonjr/physjs-core';
 import { getPosition, getBodyType } from '../world/bodies';
 import { requireSlot } from '../world/handles';
+import { prepareClusterProxies } from './soft-cluster-proxy';
 import { beginStep } from '../world/step';
 import { createWasmPhases, type WasmOptions } from '../wasm';
 import { partition } from '../dynamics/partition';
@@ -484,6 +485,7 @@ function advanceSoft(
     }
   }
   const joints = prepareClusterJoints(world, bodies, owner, options.clusterJoints, dt);
+  const proxies = prepareClusterProxies(bodies);
   for (const j of joints) if (typeof j.b === 'number') wakeBody(world, j.b);
   // A particle may be set in motion by an elastic neighbour during the solve.
   for (const h of owner.keys()) wakeBody(world, h);
@@ -492,6 +494,11 @@ function advanceSoft(
     filter(contact) {
       const a = owner.get(contact.bodyA),
         b = owner.get(contact.bodyB);
+      if (proxies) {
+        const left = proxies.owners.get(contact.bodyA),
+          right = proxies.owners.get(contact.bodyB);
+        if ((left && (left === b?.s || left === right)) || (right && right === a?.s)) return false;
+      }
       if (
         a &&
         b &&
@@ -504,6 +511,7 @@ function advanceSoft(
   };
   const slots = new Set<number>();
   for (const h of owner.keys()) slots.add(requireSlot(world.bodies, h));
+  if (proxies) for (const e of proxies.entries) slots.add(e.slot);
   // Add joint targets to the coupled solve without excluding their colliders
   // from the independent surface detection pass.
   const coupledSlots = joints.length ? new Set(slots) : slots;
@@ -537,11 +545,19 @@ function advanceSoft(
     phases?.velocity,
     phases?.position,
     hooks,
+    proxies?.initiators,
     undefined,
-    undefined,
-    surface || joints.length ? coupledSlots : undefined,
-    detect
+    surface || joints.length || proxies ? coupledSlots : undefined,
+    proxies
+      ? () => {
+          proxies.before();
+          detect?.();
+        }
+      : detect,
+    false,
+    proxies?.inertia
   );
+  const handles = proxies?.bind(pending.bodyOf);
   const base = options.iterations ?? pending.batch.iterations;
   let extra = 0;
   // Keep ordinary islands on their own budgets. Soft edges can couple
@@ -619,19 +635,25 @@ function advanceSoft(
   for (let i = 0; i < iterations; i++) {
     for (const row of rows) sweep(row);
     for (const match of matches) match();
+    handles?.gather();
     rigid.sweep();
+    handles?.transfer();
     for (const c of attachments) c.sweep();
     for (const contact of boundary) contact.sweep();
     for (const contact of deformable) contact.sweep();
     for (const contact of overlaps) contact.sweep();
     for (const contact of rigidOverlaps) contact.sweep();
   }
+  handles?.gather();
   const rebound = rigid.rebound(true);
+  handles?.transfer();
   if (rebound.active)
     for (let i = 0; i < iterations; i++) {
       for (const row of rows) sweep(row);
       for (const match of matches) match();
+      handles?.gather();
       rebound.sweep();
+      handles?.transfer();
       for (const c of attachments) c.sweep();
       for (const contact of boundary) contact.sweep();
       for (const contact of deformable) contact.sweep();
@@ -643,7 +665,9 @@ function advanceSoft(
       row.edge.impulse = row.impulse;
       row.edge.retainedImpulse = row.impulse;
     }
+  handles?.gather();
   const notify = pending.finish();
+  proxies?.finish();
   for (const apply of plasticUpdates) apply();
   for (const c of attachments) c.commit();
   const report: SoftStepReport = {

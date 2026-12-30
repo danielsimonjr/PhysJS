@@ -652,6 +652,14 @@ export class OrderedGraph {
         if (g.joint) row.planar!.order = order;
         else {
           row.planar = { order, normal: true };
+          // Box3D uses the scalar mesh path for graph overflow.
+          if (
+            (row.a.contactLocks || row.b.contactLocks) &&
+            i + 1 === g.rows.length &&
+            g.color !== overflow &&
+            !g.key.startsWith('mesh:')
+          )
+            row.planar.scatter = true;
           this.contactOrder.push(g.start + i);
         }
       }

@@ -43,9 +43,9 @@ import {
 import { AXES, add, cross, dot, length, scale, sub, unit, type Vec } from '../collision/vector';
 import type { PairHooks } from '../collision/interaction';
 import { colliderPose, directionToWorld } from '../collision/pose';
-import { locksAt } from '../world/mobility';
+import { locksAt, projectLockedVelocity, type AxisLocks } from '../world/mobility';
 import { partition, takesImpulse } from './partition';
-import { idlerBlock } from './joint-block';
+import { idlerBlock, pinBlock } from './joint-block';
 import { webBlock, type WebGeometry } from './web-block';
 import { requireSlot, disabledSlot } from '../world/handles';
 import { readColumn } from '../world/storage';
@@ -62,7 +62,7 @@ import {
   type RollingBlock,
 } from './rolling';
 import { OrderedGraph } from './box-planar';
-import { currentFrame, isOrdered } from './box-settings';
+import { currentFrame, isOrdered, projectAfterSolve } from './box-settings';
 import { NormalResponse, type ContactResponse } from './contact-response';
 
 /** One combine function per `CombineRule`. */
@@ -84,6 +84,7 @@ export interface SolverBody {
   readonly extra?: number;
   readonly locked?: boolean[] | undefined;
   readonly angularLocked?: boolean | boolean[] | undefined;
+  readonly contactLocks?: Required<AxisLocks>;
   readonly v: number[];
   readonly w: number[];
   readonly position: number[];
@@ -92,6 +93,12 @@ export interface SolverBody {
   readonly inverseInertia: number[];
   readonly rotationOnly?: boolean;
   readonly worldTensor?: readonly number[];
+}
+
+// A massless world handle may borrow inertia from a coupled particle solve.
+export interface ProxyInertia {
+  readonly inverseMass: number;
+  readonly worldTensor: readonly number[];
 }
 
 /** One velocity row: `J v = linear . (vB - vA) + angularB . wB - angularA . wA`. */
@@ -113,7 +120,7 @@ export interface Row {
   /** Radial impulse cap for a pair of planar motor or spring rows. */
   planarDrive?: { limit: number; gain?: number };
   /** A plain ordinal survives island partitioning and worker cloning. */
-  planar?: { order: number; gain?: number; normal?: true };
+  planar?: { order: number; gain?: number; normal?: true; scatter?: true };
   /** First row of three consecutive Cartesian anchor constraints only. */
   block?: AnchorBlock;
   /** Optional radial impulse cap on a spatial drive's Cartesian block. */
@@ -122,6 +129,8 @@ export interface Row {
   web?: WebGeometry;
   /** Common carrier of a contiguous guide, tensioner and wheel bearing. */
   idler?: BodyHandle;
+  /** First of the five rows of a pin. Largest hinge-axis component. */
+  trackPinAxis?: number;
   readonly target: number;
   /** Implicit spring regularization, inverse mass. */
   readonly softness?: number;
@@ -177,7 +186,12 @@ export function responds(world: World, slot: number): boolean {
   );
 }
 
-function solverBody(world: World, slot: number, cached?: readonly number[]): SolverBody {
+function solverBody(
+  world: World,
+  slot: number,
+  cached?: readonly number[],
+  deferLocks = false
+): SolverBody {
   const store = world.bodies;
   const read = (
     name: 'linearVelocity' | 'angularVelocity' | 'position' | 'rotation' | 'inverseInertia'
@@ -196,8 +210,11 @@ function solverBody(world: World, slot: number, cached?: readonly number[]): Sol
     inverseMass,
     ...(rotationOnly && { rotationOnly }),
     ...(cached && active && { worldTensor: cached }),
-    locked: lock?.translation,
-    angularLocked: lock?.rotation,
+    // Box applies partial axis restrictions after the first velocity
+    // solve. Full fixed rotation still has zero inverse inertia.
+    ...(deferLocks && active && world.dims === 3 && lock && { contactLocks: lock }),
+    locked: deferLocks ? undefined : lock?.translation,
+    angularLocked: deferLocks && lock?.rotation !== true ? undefined : lock?.rotation,
     inverseInertia,
   };
 }
@@ -450,9 +467,22 @@ export const deferRollingResistance = Symbol('defer rolling resistance');
  * already represented by the owner of that footprint. */
 export const retainedContactPatch = Symbol('retained contact patch');
 
+/** A single round contact retained from an ordered Box recording.
+ * Keep both original moment arms even if their endpoints have separated. */
+export const retainedContactAnchor = Symbol('retained contact anchor');
+
+/** The one Box2D circle feature survives a fresh clip on the same pair. */
+export const sameCircleFeature = Symbol('same circle feature');
+
 /** The material value of a contact, combined from its colliders by the field's rule. */
 export type ContactMaterial = Partial<Record<MaterialFieldName, number>> & {
   [deferRollingResistance]?: true;
+  [sameCircleFeature]?: true;
+  [retainedContactAnchor]?: Arms & {
+    readonly localA: Vec;
+    readonly localB: Vec;
+    readonly meshAnchor: NonNullable<CachedImpulse['meshAnchor']>;
+  };
   [retainedContactPatch]?:
     | false
     | {
@@ -661,11 +691,13 @@ export function prepareConstraints(
   deferCorrection = false,
   worldTensors?: StepHooks[typeof cachedConstraintInertia],
   allocated?: NonNullable<World['solver']['box2D']>['allocated'],
-  recoveryTime = dt
+  recoveryTime = dt,
+  proxies?: ReadonlyMap<BodyHandle, ProxyInertia>
 ) {
   const { iterations, baumgarte, slop, restitutionThreshold, warmStartRadius } =
     world.solver.options ?? SOLVER_DEFAULTS;
   const frame = currentFrame(response);
+  const deferLocks = projectAfterSolve(response);
   const warmStart = !!frame || (world.solver.options?.warmStart ?? true);
   const schedule = isOrdered(response)
     ? new OrderedGraph(world, dt, jointResponse, frame)
@@ -676,7 +708,9 @@ export function prepareConstraints(
     const slot = requireSlot(world.bodies, handle);
     let body = bodies.get(slot);
     if (body === undefined) {
-      body = solverBody(world, slot, worldTensors?.get(handle));
+      body = solverBody(world, slot, worldTensors?.get(handle), deferLocks);
+      const proxy = proxies?.get(handle);
+      if (proxy) body = { ...body, ...proxy };
       const extra = world.solver.bodyOptions?.get(handle)?.additionalPgsIterations;
       if (extra) body = { ...body, extra };
       bodies.set(slot, body);
@@ -711,6 +745,7 @@ export function prepareConstraints(
     const patch = retain ? mix?.[retainedContactPatch] : undefined;
     if (patch === false) continue;
     const m = patch?.contact ?? manifold;
+    const held = mix?.[retainedContactAnchor];
     let a = bodyOf(m.bodyA);
     let b = bodyOf(m.bodyB);
     if (takesImpulse(a) && takesImpulse(b) && world.solver.bodyOptions?.size) {
@@ -810,7 +845,7 @@ export function prepareConstraints(
         normal,
         point.position,
         normalTarget,
-        sample?.arms ?? arms?.[index]
+        sample?.arms ?? held ?? arms?.[index]
       );
       if (sample) approachSpeed = sample.approachSpeed;
       const compliant = relaxation
@@ -831,11 +866,12 @@ export function prepareConstraints(
         const recycled = patch?.recycled?.[index];
         const current: CachedImpulse = {
           position: point.position,
-          localA: recycled?.localA ?? sample?.localA ?? anchor(a, point.position),
-          localB: recycled?.localB ?? sample?.localB ?? anchor(b, point.position),
+          localA: held?.localA ?? recycled?.localA ?? sample?.localA ?? anchor(a, point.position),
+          localB: held?.localB ?? recycled?.localB ?? sample?.localB ?? anchor(b, point.position),
           ...(patch &&
             (patch.restOffset !== 0 || patch.moving) && {
-              meshAnchor: sample?.previous?.meshAnchor ??
+              meshAnchor: held?.meshAnchor ??
+                sample?.previous?.meshAnchor ??
                 recycled?.meshAnchor ?? {
                   index,
                   count: m.points.length,
@@ -855,7 +891,7 @@ export function prepareConstraints(
           cachedFor(
             priorByFace?.get(source) ?? prior,
             current,
-            warmStartRadius,
+            mix?.[sameCircleFeature] ? Number.MAX_VALUE : warmStartRadius,
             patch?.vertexFrames[index]
           );
         entries.push(current);
@@ -880,8 +916,8 @@ export function prepareConstraints(
       const p: PointRows = {
         approachSpeed,
         persisted,
-        ...(patch?.recycled && { recycled: true as const }),
-        ...(arms && { arms: arms[index]! }),
+        ...((held || patch?.recycled) && { recycled: true as const }),
+        ...(held ? { arms: held } : arms && { arms: arms[index]! }),
         contact: source,
         resistance,
         position: point.position,
@@ -893,7 +929,7 @@ export function prepareConstraints(
             t1,
             center ?? point.position,
             () => (belt ? dot(belt, t1) : 0),
-            centralArms ?? sample?.arms
+            held ?? centralArms ?? sample?.arms
           ),
           patchRow(
             a,
@@ -901,7 +937,7 @@ export function prepareConstraints(
             t2,
             center ?? point.position,
             () => (belt ? dot(belt, t2) : 0),
-            centralArms ?? sample?.arms
+            held ?? centralArms ?? sample?.arms
           ),
         ],
         friction,
@@ -1038,6 +1074,8 @@ export function prepareConstraints(
     deferCorrection
   );
   schedule?.prepare(points, patches, allocated);
+  if (deferLocks && world.dims === 3)
+    for (const p of points) if (p.normal.planar?.scatter) scatterContact(p.normal);
   const orderedPatches =
     schedule && patches.length ? new Map(patches.map((p) => [p.start, p.rows])) : undefined;
   // A persistent joint row may carry an impulse from the previous step.
@@ -1132,6 +1170,8 @@ export function prepareConstraints(
                     const patch = orderedPatches?.get(start);
                     if (patch) {
                       solvePatchFriction(patch);
+                      const last = points[end - 1]!.normal;
+                      if (last.planar?.scatter) scatterContact(last);
                       return;
                     }
                     for (let i = start; i < end; i++) {
@@ -1428,6 +1468,8 @@ function conflict(a: SolverBody, b: SolverBody) {
 
 function independent(a: Row, b: Row) {
   return (
+    a.trackPinAxis === undefined &&
+    b.trackPinAxis === undefined &&
     a.idler === undefined &&
     b.idler === undefined &&
     !a.web &&
@@ -1445,6 +1487,13 @@ function independent(a: Row, b: Row) {
   );
 }
 
+/** Box3D scatter writes project locked dynamic axes on convex contacts
+ * only. Prescribed bodies are read-only until position integration. */
+export function scatterContact({ a, b }: Row) {
+  if (a.contactLocks) projectLockedVelocity(a.contactLocks, a.v, a.w);
+  if (b.contactLocks) projectLockedVelocity(b.contactLocks, b.v, b.w);
+}
+
 function solveOrderedRows(rows: Row[], pair?: PairProjector) {
   for (let i = 0; i < rows.length; i++) {
     const row = rows[i]!;
@@ -1458,6 +1507,7 @@ function solveOrderedRows(rows: Row[], pair?: PairProjector) {
       independent(row, next)
     ) {
       pair(row, next, !!row.planar?.normal);
+      if (next.planar?.scatter) scatterContact(next);
       i++;
     } else if (row.planarBlock) {
       solvePlanarBlock(row, rows[++i]!);
@@ -1477,6 +1527,7 @@ function solveOrderedRows(rows: Row[], pair?: PairProjector) {
       applyImpulse(row, value - row.impulse);
       row.impulse = value;
     } else project(row, row.planar?.normal ? 0 : (row.lower ?? -Infinity), row.upper ?? Infinity);
+    if (row.planar?.scatter) scatterContact(row);
   }
 }
 
@@ -1497,11 +1548,15 @@ export function rigidSweeps({ joints, points }: SolverBatch, pair?: PairProjecto
     for (let i = 0; i < joints.length; i++) {
       const row = joints[i]!;
       const next = joints[i + 1];
-      if (row.web || row.idler !== undefined) {
+      if (row.web || row.idler !== undefined || row.trackPinAxis !== undefined) {
         const collection = (blocks ??= new Map());
         let block = collection.get(i);
         if (!block) {
-          block = (row.web ? webBlock : idlerBlock)(joints, i, applyInverseInertia);
+          block = (row.web ? webBlock : row.trackPinAxis !== undefined ? pinBlock : idlerBlock)(
+            joints,
+            i,
+            applyInverseInertia
+          );
           collection.set(i, block);
         }
         if (!block.solve?.(rowSpeed, applyImpulse)) {

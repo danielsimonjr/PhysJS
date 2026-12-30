@@ -513,7 +513,10 @@ export class BoxMass {
     if (type === getBodyType(this.world, body)) return;
     this.hold(body);
     this.inertia.pending.delete(body);
+    // Native flags belong to the body, independently of its solver set.
+    const locks = this.world.locks?.get(body);
     setBodyType(this.world, body, type);
+    if (locks) this.world.locks!.set(body, locks);
     this.reframe(body);
     this.sync(body);
   }

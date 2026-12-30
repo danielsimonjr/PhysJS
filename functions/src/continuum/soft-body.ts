@@ -1,3 +1,4 @@
+import { removeSoftProxies } from './soft-proxy-store';
 import type {
   BodyHandle,
   ColliderDescriptor,
@@ -570,6 +571,7 @@ export function detachSoftParticle(s: SoftBody, i: number): boolean {
 
 /** Remove every particle, its collider and any attached joints. */
 export function removeSoftBody(s: SoftBody) {
+  removeSoftProxies(s);
   for (const node of s.particles) if (hasBody(s.world, node)) removeBody(s.world, node);
   s.attachments.clear();
 }

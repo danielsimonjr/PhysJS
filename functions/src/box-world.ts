@@ -10,7 +10,7 @@ import { proximity } from './collision/narrowphase';
 import { bodyPose, directionToLocal, directionToWorld } from './collision/pose';
 import { pointProxy, type Proxy } from './collision/proxy';
 import { cross, dot, length, neg, scale, sub } from './collision/vector';
-import { ordered, pendingTorque, spatial } from './dynamics/box-settings';
+import { lateLocks, ordered, pendingTorque, spatial } from './dynamics/box-settings';
 import type { StepHooks } from './dynamics/solver';
 import { getBodyType } from './world/bodies';
 import { activeCollider } from './world/handles';
@@ -137,7 +137,7 @@ export class BoxWorldControl {
       (planar && (settings.restitutionIterations !== 2 || !!settings.restitutionPropagation));
   }
 
-  hooks(applyDefaults = false, passes?: number): StepHooks {
+  hooks(applyDefaults = false, passes?: number, deferLocks = false): StepHooks {
     const s = this.settings;
     return {
       maxLinearSpeed: s.maxLinearSpeed,
@@ -145,6 +145,7 @@ export class BoxWorldControl {
         contactResponse: {
           ...(passes !== undefined && {
             [ordered]: passes,
+            ...(deferLocks && { [lateLocks]: true as const }),
             ...(passes > 1 &&
               this.masses.inertia.pending.size && {
                 [pendingTorque]: (world: World, h: number) =>

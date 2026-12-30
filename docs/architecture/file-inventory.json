@@ -1,27 +1,27 @@
 {
-  "totalFiles": 1109,
+  "totalFiles": 1116,
   "byDisposition": {
-    "reachable": 461,
+    "reachable": 463,
     "build-entry": 2,
     "test-only": 0,
     "orphan": 6,
-    "test": 516,
+    "test": 520,
     "tool": 4,
     "config": 5,
     "bench": 0,
-    "example": 115
+    "example": 116
   },
   "byArea": {
-    "src": 469,
-    "tests": 516,
+    "src": 471,
+    "tests": 520,
     "config": 5,
-    "examples": 115,
+    "examples": 116,
     "tools": 4
   },
   "byPackage": {
-    "(root)": 132,
+    "(root)": 133,
     "@danielsimonjr/physjs-core": 27,
-    "@danielsimonjr/physjs": 950
+    "@danielsimonjr/physjs": 956
   },
   "files": [
     {
@@ -984,6 +984,13 @@
       "loc": 41
     },
     {
+      "file": "examples/timoshenko-corotation.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 44
+    },
+    {
       "file": "examples/timoshenko-mass.ts",
       "package": "(root)",
       "area": "examples",
@@ -1149,7 +1156,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 519
+      "loc": 563
     },
     {
       "file": "functions/src/box-hits.ts",
@@ -1157,6 +1164,13 @@
       "area": "src",
       "disposition": "reachable",
       "loc": 178
+    },
+    {
+      "file": "functions/src/box-host-edits.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 50
     },
     {
       "file": "functions/src/box-inertia.ts",
@@ -1205,7 +1219,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 318
+      "loc": 310
     },
     {
       "file": "functions/src/box-mesh-edges.ts",
@@ -1254,7 +1268,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 2233
+      "loc": 2352
     },
     {
       "file": "functions/src/box-recycle.ts",
@@ -1289,7 +1303,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 356
+      "loc": 361
     },
     {
       "file": "functions/src/box-sleep-motion.ts",
@@ -1303,7 +1317,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1761
+      "loc": 1762
     },
     {
       "file": "functions/src/box-toi.ts",
@@ -2353,7 +2367,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 681
+      "loc": 731
     },
     {
       "file": "functions/src/continuum/soft-cell-split.ts",
@@ -2430,7 +2444,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 157
+      "loc": 160
     },
     {
       "file": "functions/src/continuum/soft-damage.ts",
@@ -2556,7 +2570,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 153
+      "loc": 154
     },
     {
       "file": "functions/src/continuum/soft-plastic.ts",
@@ -2619,7 +2633,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 729
+      "loc": 765
     },
     {
       "file": "functions/src/continuum/soft-surface.ts",
@@ -2668,14 +2682,14 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 844
+      "loc": 855
     },
     {
       "file": "functions/src/continuum/spatial-element.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 360
+      "loc": 415
     },
     {
       "file": "functions/src/continuum/spatial-fpm.ts",
@@ -2923,6 +2937,13 @@
       "loc": 90
     },
     {
+      "file": "functions/src/dynamics/nsc.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 192
+    },
+    {
       "file": "functions/src/dynamics/partition.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
@@ -2962,7 +2983,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 214
+      "loc": 229
     },
     {
       "file": "functions/src/dynamics/sample.ts",
@@ -2983,7 +3004,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1663
+      "loc": 1705
     },
     {
       "file": "functions/src/dynamics/web-block.ts",
@@ -3158,7 +3179,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 488
+      "loc": 490
     },
     {
       "file": "functions/src/instrument-options.ts",
@@ -3599,7 +3620,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 457
+      "loc": 462
     },
     {
       "file": "functions/src/soft-separation.ts",
@@ -4110,7 +4131,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 533
+      "loc": 537
     },
     {
       "file": "functions/src/world/storage.ts",
@@ -4671,6 +4692,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 140
+    },
+    {
+      "file": "functions/tests/box-host-geometry.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 181
     },
     {
       "file": "functions/tests/box-island-splits.test.ts",
@@ -6024,6 +6052,13 @@
       "loc": 110
     },
     {
+      "file": "functions/tests/nsc-contact.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 465
+    },
+    {
       "file": "functions/tests/observations.test.ts",
       "package": "@danielsimonjr/physjs",
       "area": "tests",
@@ -6857,6 +6892,13 @@
       "loc": 192
     },
     {
+      "file": "functions/tests/soft-pressure.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 137
+    },
+    {
       "file": "functions/tests/soft-proxy-transfer.test.ts",
       "package": "@danielsimonjr/physjs",
       "area": "tests",
@@ -7114,6 +7156,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 150
+    },
+    {
+      "file": "functions/tests/timoshenko-corotation.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 246
     },
     {
       "file": "functions/tests/timoshenko-mass.test.ts",

@@ -3,9 +3,9 @@
     "name": "physjs",
     "schemaVersion": "2.0.0",
     "language": "typescript",
-    "totalFiles": 1109,
+    "totalFiles": 1116,
     "totalModules": 5,
-    "totalExports": 4536
+    "totalExports": 4555
   },
   "modules": {
     "src": {
@@ -2577,6 +2577,13 @@
             "typeOnly": false
           },
           {
+            "file": "functions/src/box-host-edits.ts",
+            "imports": [
+              "BoxHostPosition"
+            ],
+            "typeOnly": true
+          },
+          {
             "file": "functions/src/box-filters.ts",
             "imports": [
               "BoxShapeFilter"
@@ -2606,7 +2613,9 @@
           "boxRegistry",
           "boxPartFilters",
           "BoxSensorGeometry",
-          "boxGeometry"
+          "boxGeometry",
+          "BoxGeometryEdit",
+          "readBoxGeometryEdit"
         ]
       },
       "functions/src/box-hits.ts": {
@@ -2675,6 +2684,15 @@
           "BoxHitEvent",
           "boxContactEndpoints",
           "BoxHits"
+        ]
+      },
+      "functions/src/box-host-edits.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [],
+        "exports": [
+          "BoxHostPosition",
+          "boxHostEdits"
         ]
       },
       "functions/src/box-inertia.ts": {
@@ -3243,6 +3261,14 @@
             "typeOnly": true
           },
           {
+            "file": "functions/src/box-host-edits.ts",
+            "imports": [
+              "boxHostEdits",
+              "BoxHostPosition"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "functions/src/box-filters.ts",
             "imports": [
               "BoxShapeFilter"
@@ -3290,7 +3316,8 @@
           "bindSurfaces",
           "boxMixer",
           "BoxMaterialEdit",
-          "boxMaterialEdits"
+          "boxMaterialEdits",
+          "replacementMaterials"
         ]
       },
       "functions/src/box-mesh-edges.ts": {
@@ -3742,6 +3769,13 @@
             "typeOnly": false
           },
           {
+            "file": "functions/src/box-host-edits.ts",
+            "imports": [
+              "boxHostEdits"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "functions/src/box-chain-slots.ts",
             "imports": [
               "PlanarShapePool",
@@ -4015,6 +4049,7 @@
           {
             "file": "functions/src/world/colliders.ts",
             "imports": [
+              "addColliders",
               "removeColliders",
               "setColliderShapes",
               "setColliderEventThresholds",
@@ -4027,6 +4062,8 @@
             "file": "functions/src/box-geometry.ts",
             "imports": [
               "boxGeometry",
+              "readBoxGeometryEdit",
+              "BoxGeometryEdit",
               "boxPartFilters",
               "boxRegistry",
               "BoxSensorGeometry",
@@ -4058,6 +4095,7 @@
               "boxSurface",
               "boxMixer",
               "boxMaterialEdits",
+              "replacementMaterials",
               "BoxMaterialEdit",
               "coefficients",
               "BoxSurface",
@@ -14098,6 +14136,7 @@
               "isSoftBodyEnabled",
               "isSoftParticleDamaged",
               "isSoftParticleOnSurface",
+              "isSoftVolumePreservationEnabled",
               "removeSoftBody",
               "resetSoftPlasticity",
               "setSoftBodyAdditionalPgsIterations",
@@ -14109,6 +14148,7 @@
               "setSoftShapeMatching",
               "setSoftTarget",
               "setSoftVolumeFactor",
+              "setSoftVolumePreservation",
               "softEdgePlasticStrain",
               "softState"
             ],
@@ -16317,6 +16357,8 @@
           "setSoftShapeMatching",
           "setSoftMaterial",
           "setSoftVolumeFactor",
+          "setSoftVolumePreservation",
+          "isSoftVolumePreservationEnabled",
           "setSoftEdgeProperties",
           "setSoftEdgeHertz",
           "addSoftBody",
@@ -18929,6 +18971,7 @@
           {
             "file": "functions/src/continuum/soft-body.ts",
             "imports": [
+              "isSoftVolumePreservationEnabled",
               "isSoftBodyEnabled",
               "SoftBody",
               "SoftEdge"
@@ -22776,6 +22819,75 @@
           "effectiveMassAtPoint"
         ]
       },
+      "functions/src/dynamics/nsc.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "core/src/index.ts",
+            "imports": [
+              "ContactManifold",
+              "World"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "functions/src/collision/vector.ts",
+            "imports": [
+              "add",
+              "cross",
+              "dot",
+              "scale",
+              "sub",
+              "Vec"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/world/validate.ts",
+            "imports": [
+              "rejectUnknownKeys",
+              "requireRecord"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/dynamics/friction-cone.ts",
+            "imports": [
+              "projectFrictionCone"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/dynamics/solver.ts",
+            "imports": [
+              "Row",
+              "SolverBody",
+              "StepHooks"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "functions/src/world/handles.ts",
+            "imports": [
+              "requireSlot"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "NscContactOptions",
+          "validateNsc",
+          "NscState",
+          "prepareNsc",
+          "incomingSpeed",
+          "nscTarget",
+          "nscWitness",
+          "NscBlock",
+          "nscBlock",
+          "solveNsc"
+        ]
+      },
       "functions/src/dynamics/partition.ts": {
         "externalDependencies": [],
         "nodeDependencies": [],
@@ -23346,6 +23458,20 @@
             "file": "functions/src/dynamics/sample.ts",
             "imports": [
               "worldInverseInertia"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/dynamics/nsc.ts",
+            "imports": [
+              "incomingSpeed",
+              "nscBlock",
+              "nscTarget",
+              "nscWitness",
+              "solveNsc",
+              "NscState",
+              "NscBlock",
+              "NscContactOptions"
             ],
             "typeOnly": false
           },
@@ -26216,6 +26342,7 @@
               "isSoftClusterLive",
               "isSoftParticleDamaged",
               "isSoftParticleOnSurface",
+              "isSoftVolumePreservationEnabled",
               "loadContinuum",
               "mooneyRivlin",
               "peridynamicResponse",
@@ -26259,6 +26386,7 @@
               "setSoftShapeMatching",
               "setSoftTarget",
               "setSoftVolumeFactor",
+              "setSoftVolumePreservation",
               "setWarpingFrameLoads",
               "shellEnergy",
               "shellResponse",
@@ -27265,6 +27393,13 @@
             "typeOnly": false
           },
           {
+            "file": "functions/src/box-geometry.ts",
+            "imports": [
+              "BoxGeometryEdit"
+            ],
+            "typeOnly": true
+          },
+          {
             "file": "functions/src/box-material.ts",
             "imports": [
               "BoxSurface",
@@ -27384,6 +27519,13 @@
             "file": "functions/src/dynamics/contact-response.ts",
             "imports": [
               "ContactResponse"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "functions/src/dynamics/nsc.ts",
+            "imports": [
+              "NscContactOptions"
             ],
             "typeOnly": true
           },
@@ -27994,6 +28136,7 @@
           "getContactRecycleDistance",
           "setBodyContactRecycling",
           "isBodyContactRecyclingEnabled",
+          "BoxGeometryEdit",
           "BoxSurface",
           "BoxMixCallback",
           "BoxMaterialEdit",
@@ -28033,6 +28176,7 @@
           "box3DContactHooks",
           "Box3DContactOptions",
           "ContactResponse",
+          "NscContactOptions",
           "BoxQuery",
           "boxSceneQueries",
           "createBoxQueryIndex",
@@ -33535,6 +33679,7 @@
               "setSoftMaterial",
               "setSoftShapeMatching",
               "setSoftVolumeFactor",
+              "setSoftVolumePreservation",
               "SoftBody",
               "SoftBodyOptions"
             ],
@@ -40446,6 +40591,14 @@
             "typeOnly": false
           },
           {
+            "file": "functions/src/dynamics/nsc.ts",
+            "imports": [
+              "prepareNsc",
+              "validateNsc"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "functions/src/collision/contacts.ts",
             "imports": [
               "planContacts"
@@ -43494,6 +43647,42 @@
               "snapshot",
               "step",
               "BoxHitEvent"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/tests/box-frame.ts",
+            "imports": [
+              "commandsAfterFrame"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "functions/tests/box-host-geometry.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [
+          "node:fs"
+        ],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "checksum",
+              "createWasmStepper",
+              "decodeBoxSnapshot",
+              "getMass",
+              "getLinearVelocity",
+              "replayBoxRecording",
+              "replayBoxCommands",
+              "restore",
+              "seekFrame",
+              "snapshot",
+              "step",
+              "BoxGeometryEdit"
             ],
             "typeOnly": false
           },
@@ -50502,6 +50691,41 @@
         ],
         "exports": []
       },
+      "functions/tests/nsc-contact.test.ts": {
+        "externalDependencies": [
+          "@danielsimonjr/mathts-functions",
+          "bun:test"
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "addBody",
+              "addCollider",
+              "checksum",
+              "createParallelStepper",
+              "createWasmStepper",
+              "createWorld",
+              "getAngularVelocity",
+              "getLinearVelocity",
+              "getPosition",
+              "restore",
+              "runPhysicsJob",
+              "setAngularVelocity",
+              "setColliderMaterial",
+              "snapshot",
+              "step",
+              "BodyHandle",
+              "NscContactOptions",
+              "SolverWorker",
+              "World"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "functions/tests/observations.test.ts": {
         "externalDependencies": [
           "bun:test"
@@ -54482,6 +54706,40 @@
         ],
         "exports": []
       },
+      "functions/tests/soft-pressure.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [
+          "node:fs"
+        ],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "createWorld",
+              "softGrid",
+              "softRope",
+              "addSoftBody",
+              "softState",
+              "stepSoftBodies",
+              "createWasmSoftStepper",
+              "setSoftVolumeFactor",
+              "setSoftVolumePreservation",
+              "isSoftVolumePreservationEnabled",
+              "createScenario",
+              "snapshotScenario",
+              "restoreScenario",
+              "serializeScenario",
+              "loadScenario",
+              "setLinearVelocity",
+              "tearSoftEdges"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "functions/tests/soft-proxy-transfer.test.ts": {
         "externalDependencies": [
           "bun:test"
@@ -55760,6 +56018,39 @@
               "spatialBeamRotation",
               "solveSpatialBeam",
               "stepSpatialBeam"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "functions/tests/timoshenko-corotation.test.ts": {
+        "externalDependencies": [
+          "@danielsimonjr/mathts-functions",
+          "bun:test"
+        ],
+        "nodeDependencies": [
+          "node:fs"
+        ],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "createSpatialBeam",
+              "createSparseSpatialBeam",
+              "spatialBeamResponse",
+              "spatialBeamRotation",
+              "spatialBeamSection",
+              "solveSpatialBeam",
+              "solveSparseSpatialBeam",
+              "stepSpatialBeam",
+              "stepSparseSpatialBeam",
+              "stepAdaptive",
+              "loadContinuum",
+              "serializeContinuum",
+              "spatialBeamCheckpoint",
+              "SpatialBeamElement",
+              "SpatialBeamInput"
             ],
             "typeOnly": false
           }
@@ -61740,6 +62031,23 @@
         ],
         "exports": []
       },
+      "examples/timoshenko-corotation.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "createSparseSpatialBeam",
+              "solveSparseSpatialBeam",
+              "spatialBeamRotation",
+              "SpatialBeamElement"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "examples/timoshenko-mass.ts": {
         "externalDependencies": [],
         "nodeDependencies": [],
@@ -61981,40 +62289,40 @@
     }
   },
   "statistics": {
-    "totalTypeScriptFiles": 1109,
-    "totalSourceFiles": 1109,
+    "totalTypeScriptFiles": 1116,
+    "totalSourceFiles": 1116,
     "totalModules": 5,
-    "totalLinesOfCode": 265839,
-    "totalExports": 4536,
+    "totalLinesOfCode": 267539,
+    "totalExports": 4555,
     "entryRoots": 2,
-    "reachableFiles": 463,
+    "reachableFiles": 465,
     "dormantFiles": 6,
     "orphanedFiles": 6,
     "testOnlyFiles": 0,
     "runtimeCircularDeps": 1365,
     "typeOnlyCircularDeps": 844,
-    "totalTypeOnlyImports": 755,
+    "totalTypeOnlyImports": 760,
     "noImporterFileCount": 6,
     "unusedExportsCount": 15,
     "circularDepsTruncated": true,
     "runtimeCyclicComponents": 4,
     "typeOnlyCyclicComponents": 21,
     "runtimeFilesInCycles": 43,
-    "typeOnlyFilesInCycles": 266,
+    "typeOnlyFilesInCycles": 267,
     "totalClasses": 33,
-    "totalInterfaces": 989,
-    "totalFunctions": 2033,
-    "totalTypeGuards": 15,
+    "totalInterfaces": 993,
+    "totalFunctions": 2045,
+    "totalTypeGuards": 16,
     "totalEnums": 0,
     "totalConstants": 155,
-    "totalReExports": 1183
+    "totalReExports": 1185
   },
   "reachability": {
     "roots": [
       "core/src/index.ts",
       "functions/src/index.ts"
     ],
-    "reachableCount": 463,
+    "reachableCount": 465,
     "dormantCount": 6,
     "orphaned": [
       "assembly/bench-constraints.mjs",

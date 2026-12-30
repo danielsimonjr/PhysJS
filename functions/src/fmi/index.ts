@@ -5,6 +5,7 @@ export type {
   Fmi3Step,
   Fmi3Values,
   Fmi3Value,
+  Fmi3Array,
 } from './instance';
 export {
   parseFmi3Description,

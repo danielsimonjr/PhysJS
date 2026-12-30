@@ -716,3 +716,23 @@ export function advanceCable(world: World, body: BodyHandle, source: string) {
   const binding = createAncfCableCoupling(world, cable, [{ body, sphere: 0 }]);
   return stepCoupledAncfCable(binding, 0.001).loads[0]?.force;
 }
+
+export function vectorExperiment(
+  root: FmiXmlNode,
+  instance: Fmi3Instance,
+  world: World,
+  body: BodyHandle
+) {
+  const n = BigInt(world.dims);
+  const session = startFmi3(parseFmi3Description(root), instance, {
+    structuralParameters: { m: n, n, r: n },
+    inputs: { u: new Float64Array(world.dims) },
+  });
+  const port: Fmi3BodyPort = {
+    body,
+    linearVelocity: { array: 'u', scale: -0.5 },
+    force: { array: 'y' },
+  };
+  stepFmiWorld(world, 0.01, [{ session, bodies: [port] }]);
+  return { dimensions: session.dimensions('y'), values: session.readArray('y') };
+}

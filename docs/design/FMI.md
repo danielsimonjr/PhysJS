@@ -1,8 +1,8 @@
 # FMI co-simulation and model exchange
 
-PhysJS accepts synchronous [FMI 2.0](https://fmi-standard.org/docs/2.0.4/) and [FMI 3.0](https://fmi-standard.org/docs/3.0.2/) components. With **co-simulation**, the unit advances its own state. With **model exchange**, PhysJS integrates the state using the unit’s derivatives and events. Both paths support scalar inputs, outputs, checkpoints and rigid-body coupling. The package has no XML parser, archive loader or native library dependency. The application owns those resources.
+PhysJS accepts synchronous [FMI 2.0](https://fmi-standard.org/docs/2.0.4/) and [FMI 3.0](https://fmi-standard.org/docs/3.0.2/) components. With **co-simulation**, the unit advances its own state. With **model exchange**, PhysJS integrates the state using the unit’s derivatives and events. Both paths support scalar inputs, outputs, checkpoints and rigid-body coupling. FMI 3 also supports arrays and initial size configuration. The package has no XML parser, archive loader or native library dependency. The application owns those resources.
 
-[Project Chrono's FMI module](https://github.com/projectchrono/chrono/tree/10.0.0/src/chrono_fmi) also supports FMU export. Remaining differences include export, archive management, array-valued variables, structural reconfiguration, asynchronous co-simulation, scheduled execution and early return or explicit event mode in co-simulation. The integration below handles ordinary time, state and integrator events in **model exchange**.
+[Project Chrono's FMI module](https://github.com/projectchrono/chrono/tree/10.0.0/src/chrono_fmi) also supports FMU export. Remaining differences include export, archive management, runtime structural reconfiguration, asynchronous co-simulation, scheduled execution and early return or explicit event mode in co-simulation. The integration below handles ordinary time, state and integrator events in **model exchange**.
 
 ## Choosing an interface
 
@@ -36,7 +36,7 @@ Use a synchronous callback. The helper releases the instance and closes the libr
 
 The solver requires `maxStep` in seconds. It takes classical fourth-order Runge–Kutta steps up to that size, ending at scheduled events and communication boundaries. It rereads states after a discrete update. A change between positive and non-positive indicator values brackets an event. Bisection places the unit on the new side within `eventTolerance` seconds (default 1e-12). Integrator-step requests, discrete input changes and time events also enter event mode. Each input batch is held through the interval. A step ending in termination permits final reads. Termination strictly inside an interval rejects it so the caller can retry with a shorter interval.
 
-Choose a small enough step to bracket individual events. Two crossings of the same indicator inside a single trial can escape detection. This fixed-step method has no stiff solver or adaptive error control. `tolerance` belongs to the FMU experiment. `maxSubsteps` (default 100,000) and `maxEventIterations` (default 100) bound repeated work. Failed trials restore the next event time along with component bytes when serialization is available. The current driver assumes the scalar state and indicator counts stay fixed. FMI 2 state links use one-based XML indices. FMI 3 uses value references.
+Choose a small enough step to bracket individual events. Two crossings of the same indicator inside a single trial can escape detection. This fixed-step method has no stiff solver or adaptive error control. `tolerance` belongs to the FMU experiment. `maxSubsteps` (default 100,000) and `maxEventIterations` (default 100) bound repeated work. Failed trials restore the next event time along with component bytes when serialization is available. The current driver assumes the flattened state and indicator counts stay fixed after configuration. FMI 2 state links use one-based XML indices. FMI 3 uses value references.
 
 ### Independent model exchange checks
 
@@ -50,6 +50,36 @@ The [FMPy 0.3.32 traces](../../functions/tests/fixtures/fmi2-motion.json) use Re
 | Stair | 0.01 s | 201 | Exact counter |
 
 A fifth native model, Feedthrough, returned all five FMI 2 and fourteen FMI 3 scalar types tested over 20 input batches per mode. The same model closed the loop around a 2 kg rigid body. Across both versions, both interfaces, TypeScript, scalar WASM and SIMD WASM, peak velocity and position errors against the discrete solution stayed below 2.8 × 10⁻¹⁶ in SI units.
+
+## FMI 3 matrices and vector ports
+
+The XML reader follows `Dimension start` and `Dimension valueReference` declarations, including references to scalar UInt64 structural parameters declared later in the file. Set their initial values through `structuralParameters` using bigint. The host validates the full batch, enters configuration mode when overrides are present, sets the sizes and leaves configuration mode before assigning ordinary parameters. Session shapes stay fixed after this point. The original parsed description can start another instance with different sizes.
+
+For example, the [StateSpace model](https://github.com/modelica/Reference-FMUs/tree/v0.0.42/StateSpace) uses `m` inputs, `n` states and `r` outputs. This system models a driven damped oscillator with position and velocity outputs.
+
+```ts
+const session = startFmi3ModelExchange(parseFmi3ModelExchangeDescription(root), unit, {
+  maxStep: 0.001,
+  structuralParameters: { m: 1n, n: 2n, r: 2n },
+  parameters: { A: [0, 1, -25, -2], B: [0, 1], C: [1, 0, 0, 1], D: [0, 0] },
+  inputs: { u: [1] },
+});
+session.advance(0.1, { u: [1] });
+console.log(session.dimensions('B'), session.readArray('y')); // [2, 1] and [position, velocity]
+```
+
+- Pass one flat array per variable. The last dimension varies fastest. A one-element array still takes a list. Use `readArray(name)` to get an independent copy and `dimensions(name)` for the extents. A collapsed dimension produces an empty list without calling an accessor.
+- Array getters receive one value reference and a second argument giving the number of output values. Setters receive one reference and the complete typed values. For binary arrays each element is a separate byte buffer. The [native binding](../../examples/fmi3-native.mjs) passes the two different counts to the C API.
+- The names in `continuousStates` follow the derivative order in ModelStructure. `continuousStateCount` and `eventIndicators` count all components after flattening. State and derivative shapes must agree, including structural references. The current adapter supports an initial size override and no resizing during integration.
+- A body port may use `linearVelocity: { array: 'u', scale: -1 }` and `force: { array: 'y' }` to supply and read entire real vectors. Each port requires a rank-one variable of exactly the component count. Conversions apply to every element and a failed read restores the participating sessions and the rigid state.
+
+### StateSpace measurements
+
+The [fixture](../../functions/tests/fixtures/fmi3-state-space.json) records FMPy 0.3.32 runs of the native Reference FMUs v0.0.42 StateSpace library. Each mode has 20 samples spaced 25 ms apart in six layouts (m, n, r) of (3,3,3), (2,4,1), (1,2,3), (3,1,2), (5,5,5) and (0,2,2). Starting at zero, inputs reverse at sample 8 and change again at sample 16. Co-simulation uses the unit's internal solver. Model exchange uses SciPy DOP853 at relative tolerance 10⁻¹² and absolute tolerance 10⁻¹⁴. A separate matrix exponential check gave peak state or output differences of 0.000376 and 3.34 × 10⁻¹⁶ respectively.
+
+The [native example](../../examples/fmi-arrays.mjs) takes `runFmi` from the native host, a parsed document element, the absolute library path and the fixture. Its co-simulation results matched all 120 samples exactly. Model exchange with 1 ms Runge–Kutta steps differed by at most 5.35 × 10⁻¹⁴. Restoring each halfway checkpoint and repeating the input schedule gave the same final state. The [repository tests](../../functions/tests/fmi-arrays.test.ts) supply the equations directly and exercise vector feedback with TypeScript and both PhysJS WASM steppers.
+
+The [upstream WebAssembly adapter](https://github.com/modelica/Reference-FMUs/blob/v0.0.42/Wasm/fmu_wasm.c#L514-L552) sizes Float64 reads and writes by the number of references. The distributed StateSpace component rejected the first nine-value matrix for one reference. Use its native library or an array-aware binding for these experiments.
 
 ## FMI 3 WebAssembly co-simulation
 
@@ -93,7 +123,7 @@ try {
 
 `parseFmi3Description` extracts names, value references, types, directly specified units, variability, causality, state and step capabilities. It performs structural checks only. Use a schema validator for full XML validation. Configure instantiation with early return and event mode disabled. The application retains ownership of the instance and should release its resources on all paths.
 
-Parameter assignments precede entry into initialization mode. Initial inputs are set inside initialization mode. Then each `advance(dt, inputs)` validates the batch, sets new scalar inputs, and calls the unit's `doStep` once. Fixed communication steps remain constant until restoration. The model chooses its internal integration method. Choose a communication interval compatible with its internal step. A warning status permits continuation. An error, discard, requested event mode or early return rejects the step. On a full-step termination request, read the final values before terminating the session.
+Parameter assignments precede entry into initialization mode. Initial inputs are set inside initialization mode. Then each `advance(dt, inputs)` validates the batch, sets new inputs, and calls the unit's `doStep` once. Fixed communication steps remain constant until restoration. The model chooses its internal integration method. Choose a communication interval compatible with its internal step. A warning status permits continuation. An error, discard, requested event mode or early return rejects the step. On a full-step termination request, read the final values before terminating the session.
 
 Use `read(name)` for typed values and `real(name)` for finite floating-point values. The adapter supports both float widths, signed and unsigned 8-, 16-, 32- and 64-bit integers, enumerations, Boolean, string and binary scalar values on bindings that implement the corresponding accessors. Use bigint for 64-bit integers and enumerations. The [v0.0.42 WebAssembly implementation](https://github.com/modelica/Reference-FMUs/blob/v0.0.42/Wasm/fmu_wasm.c) implements Float64 accessors and returns errors for the other scalar types. The [typed binding tests](../../functions/tests/fmi3.test.ts) check the remaining conversions with an in-process host.
 
@@ -110,7 +140,7 @@ const links = [{ session, bodies: [{
 stepFmi3World(world, 0.1, links);
 ```
 
-Each port maps position, rotation, linear velocity and angular velocity components to model inputs. Use the order and dimensions of the corresponding PhysJS getter. Force and torque outputs are world-frame loads applied through a dynamic body's centre of mass. A port's axis lists must contain one entry per component. A string names the variable, `null` leaves an axis unconnected and `{name, scale, offset}` applies an affine conversion in the direction of data flow. Additional scalar inputs belong in the coupling's `inputs` object. An input can have only one source.
+Each port maps position, rotation, linear velocity and angular velocity components to model inputs. Use the order and dimensions of the corresponding PhysJS getter. Force and torque outputs are world-frame loads applied through a dynamic body's centre of mass. A port's axis lists must contain one entry per component. A string names the variable, `null` leaves an axis unconnected and `{name, scale, offset}` applies an affine conversion in the direction of data flow. Additional inputs belong in the coupling's `inputs` object. An input can have only one source.
 
 The algorithm samples the initial rigid state once, advances each unit, holds the returned forces over the rigid step, then commits the trial world. This is a first-order partitioned method. Refine the communication interval for stiff feedback. It has no algebraic loop solver. Reacquire views of world arrays after a successful step.
 

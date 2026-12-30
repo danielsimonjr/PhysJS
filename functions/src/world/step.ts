@@ -34,6 +34,7 @@ import {
   type SolvedContact,
   type ContactMaterial,
 } from '../dynamics/solver';
+import { coolDetachedClutches } from '../joints/clutch-thermal';
 import { updateHingeAngles } from '../joints/joints';
 import { applySpringLoads, jointLinks, prepareJointRows } from '../joints/rows';
 import { updateTouching, queueContactReports } from './events';
@@ -97,17 +98,24 @@ export function stepWithPhases(
   hooks?: StepHooks,
   initiators?: ReadonlySet<BodyHandle>
 ): void {
-  if (!initiators && hasIslandSubsteps(world)) {
-    const trial = structuredClone(world);
-    const report = beginIslandStep(trial, dt, velocity, position, hooks);
+  const localRates = !initiators && hasIslandSubsteps(world);
+  // Heating a second pack can overflow after solving the first. Publish
+  // mechanical and thermal state together, before any reporting callbacks.
+  const transactional =
+    localRates ||
+    (world.joints.clutches && [...world.joints.clutches.values()].some((c) => c.thermal));
+  const trial = transactional ? structuredClone(world) : world;
+  let report: () => void;
+  if (localRates) report = beginIslandStep(trial, dt, velocity, position, hooks);
+  else {
+    const pending = beginStep(trial, dt, velocity, position, hooks, initiators);
+    solveRows(pending.batch);
+    report = pending.finish();
+  }
+  if (transactional) {
     delete world.targets;
     Object.assign(world, trial);
-    report();
-    return;
   }
-  const pending = beginStep(world, dt, velocity, position, hooks, initiators);
-  solveRows(pending.batch);
-  const report = pending.finish();
   report();
 }
 
@@ -123,7 +131,9 @@ export function beginIslandStep(
   const { detection } = collision;
   const selected = selectContacts(trial, detection.manifolds, hooks);
   updateTouching(trial, selected.manifolds);
+  coolDetachedClutches(trial, dt);
   if (detection.next) trial.solver.manifolds = detection.next;
+  if (detection.simplices) trial.solver.contactSimplices = detection.simplices;
   return integrateIslands(
     trial,
     dt,
@@ -252,6 +262,7 @@ export function beginStep(
   const results: SolvedContact[] | undefined = hooks?.postSolve ? [] : undefined;
   startTargets(world, dt);
   const jointRows = prepareJointRows(world, dt);
+  if (!collision.selected) coolDetachedClutches(world, dt);
   applySpringLoads(world);
   velocity(world, dt);
   if (world.locks)
@@ -289,6 +300,7 @@ export function beginStep(
   function finish(jobs = 0) {
     const solved = hooks?.profile ? performance.now() : 0;
     if (detection.next) world.solver.manifolds = detection.next;
+    if (detection.simplices) world.solver.contactSimplices = detection.simplices;
     const relax = solve.needsRelaxation;
     if (relax) {
       solve.writeVelocities();

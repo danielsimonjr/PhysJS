@@ -202,7 +202,7 @@ export function loopProjection(
     (loop) => loopGeometry(m, frames, loop).rows
   );
   for (const l of m.mimics ?? []) if (!l.backlash) rows.push(mimicGeometry(m, l));
-  for (const p of m.planetaries ?? []) rows.push(planetaryGeometry(m, p));
+  for (const p of m.planetaries ?? []) if (!p.mesh) rows.push(planetaryGeometry(m, p));
   rows.push(...extra);
   if (!rows.length) return;
   const columns = rows.map((r) => inverse(r.jac));

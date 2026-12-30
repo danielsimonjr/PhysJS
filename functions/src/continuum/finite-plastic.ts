@@ -25,11 +25,12 @@ import { solveSparseLU } from './sparse-lu';
 import {
   nonAssociated,
   plasticDilation,
-  plasticEnergy,
   returnDruckerPrager,
   type DruckerPragerResponse,
 } from './drucker-prager';
-import type { StructuralElement, TetraElement } from './structure';
+import type { StructuralElement, TetraElement, QuadraticTetraElement } from './structure';
+import { checkQuadraticTrial } from './quadratic-tetra';
+import { initializeSites, integratePlastic, type PlasticAssembly } from './plastic-quadrature';
 
 /**
  * Weight P ∇N by reference volume (default) or current volume. The latter
@@ -45,16 +46,21 @@ export type SparseFinitePlasticSolveResult = SparsePlasticSolveResult;
 export interface FinitePlasticOptions extends Omit<PlasticOptions, 'elements'> {
   /** Selects the internal force integral only. Defaults to 'reference'. */
   readonly forceVolume?: FinitePlasticForceVolume;
-  readonly elements: readonly (TetraElement & PlasticMaterial)[];
+  readonly elements: readonly ((TetraElement | QuadraticTetraElement) & PlasticMaterial)[];
 }
 
 /** Plastic metric and internal state retained between load steps. */
-export interface FinitePlasticHistory {
+export interface FinitePlasticPointHistory {
   /** Symmetric inverse right plastic metric Fp^-1 Fp^-T in reference axes. */
   readonly inversePlasticMetric: readonly (readonly number[])[];
   readonly equivalentPlasticStrain: number;
   /** Non-associated flow stores the accumulated q Δλ per reference volume in Pa. */
   readonly deviatoricPlasticWork?: number;
+}
+
+/** History at the center and, for ten-node cells, all quadrature points. */
+export interface FinitePlasticHistory extends FinitePlasticPointHistory {
+  readonly points?: readonly FinitePlasticPointHistory[];
 }
 
 type Tetra = Extract<StructuralElement, { type: 'tetra' }>;
@@ -70,8 +76,8 @@ export interface FinitePlastic extends Omit<Plastic, 'history' | 'type' | 'eleme
 export interface SparseFinitePlastic extends Omit<FinitePlastic, 'type'> {
   readonly type: 'sparse-finite-plastic';
 }
-/** Response and updated history of one tetrahedral element. */
-export interface FinitePlasticElementResponse extends FinitePlasticHistory {
+/** Trial response and updated history of one tetrahedral material point. */
+export interface FinitePlasticPointResponse extends FinitePlasticPointHistory {
   readonly type: 'tetra';
   /** Current/reference volume and deformation gradient. */
   jacobian: number;
@@ -90,6 +96,11 @@ export interface FinitePlasticElementResponse extends FinitePlasticHistory {
   increment: number;
   druckerPrager?: DruckerPragerResponse;
 }
+/** Trial response at the center and all quadrature points of a ten-node cell. */
+export interface FinitePlasticElementResponse extends FinitePlasticPointResponse {
+  readonly points?: readonly FinitePlasticPointResponse[];
+}
+
 /** Energy and assembled response of a finite plasticity model. */
 export interface FinitePlasticResponse {
   /** Reference-volume energies in J. Their sum is an incremental potential
@@ -117,22 +128,31 @@ function initialize(
   options: FinitePlasticOptions,
   create: typeof createPlastic | typeof createSparsePlastic
 ) {
-  fields('finite-plastic', options, ['nodes', 'elements', 'gravity', 'damping', 'forceVolume']);
+  fields('finite-plastic', options, [
+    'nodes',
+    'elements',
+    'gravity',
+    'damping',
+    'massModel',
+    'forceVolume',
+  ]);
   const { forceVolume, ...mesh } = options;
   if (forceVolume !== undefined && forceVolume !== 'reference' && forceVolume !== 'current')
     throw new RangeError('Expected reference or current forceVolume');
   const { type: _, history: _small, elements, ...rest } = create(mesh);
   if (!elements.every((e): e is Tetra => e.type === 'tetra'))
     throw new RangeError('Finite plasticity requires tetrahedra');
-  const history = elements.map((_, i) => ({
-    ...(nonAssociated(rest.materials[i]!) && { deviatoricPlasticWork: 0 }),
-    inversePlasticMetric: [
-      [1, 0, 0],
-      [0, 1, 0],
-      [0, 0, 1],
-    ],
-    equivalentPlasticStrain: 0,
-  }));
+  const history = elements.map((e, i) =>
+    initializeSites<FinitePlasticPointHistory>(e, () => ({
+      ...(nonAssociated(rest.materials[i]!) && { deviatoricPlasticWork: 0 }),
+      inversePlasticMetric: [
+        [1, 0, 0],
+        [0, 1, 0],
+        [0, 0, 1],
+      ],
+      equivalentPlasticStrain: 0,
+    }))
+  );
   return { ...rest, elements, history, ...(forceVolume !== undefined && { forceVolume }) };
 }
 /** Initialize the solid and the plastic history of its elements. */
@@ -185,7 +205,7 @@ function admissible(c: Float64Array, target: number) {
   return c[0]! > 0 && c[0]! * c[4]! > c[1]! ** 2 && Math.abs(determinant(c) / target - 1) < 1e-7;
 }
 
-function metric(history: FinitePlasticHistory, dilation: number) {
+function metric(history: FinitePlasticPointHistory, dilation: number) {
   const m = history.inversePlasticMetric;
   if (
     !Array.isArray(m) ||
@@ -213,7 +233,7 @@ function logSlope(a: number, b: number) {
 function response(
   e: Tetra,
   material: ResolvedPlasticMaterial,
-  prior: FinitePlasticHistory,
+  prior: FinitePlasticPointHistory,
   u: Float64Array
 ) {
   const { mu, lambda, nodes, gradients } = e;
@@ -293,7 +313,7 @@ function response(
     for (let i = 0; i < 9; i++) next[i]! /= scale;
     if (!admissible(next, target)) throw new InvalidDeformation('Ill-conditioned plastic metric');
   }
-  const result: FinitePlasticElementResponse = {
+  const result: FinitePlasticPointResponse = {
     type: 'tetra',
     jacobian,
     deformation: rows(f),
@@ -402,20 +422,37 @@ function assemble(s: Model, u: Float64Array, history: History, add: Add) {
   if (u.length !== s.rest.length || history.length !== s.elements.length)
     throw new RangeError('Mismatched finite plastic state');
   finite(u);
-  const internal = new Float64Array(u.length);
-  let elastic = 0,
-    hardening = 0,
-    dissipated = 0;
+  const out: PlasticAssembly = {
+    internal: new Float64Array(u.length),
+    add,
+    elastic: 0,
+    hardening: 0,
+    dissipated: 0,
+  };
   const elements = s.elements.map((e, k) => {
     const material = s.materials[k]!;
-    const state = response(e, material, history[k]!, u);
-    assembleElement(e, state, internal, add, s.forceVolume === 'current');
-    const energy = plasticEnergy(material, state.result, e.volume);
-    elastic += state.energy;
-    hardening += energy.hardening;
-    dissipated += energy.dissipated;
-    return state.result;
+    let displacement = u;
+    if (e.quadratic) {
+      const local = e.nodes.map((n) => Array.from(u.subarray(3 * n, 3 * n + 3)));
+      checkQuadraticTrial(e.quadratic, local);
+      displacement = Float64Array.from(local.flat());
+    }
+    return integratePlastic<FinitePlasticPointHistory, FinitePlasticPointResponse>(
+      e,
+      material,
+      history[k]!,
+      out,
+      (cell, old, target) => {
+        const state = response(cell, material, old, displacement);
+        if (target) {
+          assembleElement(cell, state, target.internal, target.add, s.forceVolume === 'current');
+          target.elastic += state.energy;
+        }
+        return state.result;
+      }
+    );
   });
+  const { internal, elastic, hardening, dissipated } = out;
   finite(internal);
   if (![elastic, hardening, dissipated].every(Number.isFinite))
     throw new InvalidDeformation('Non-finite finite-plastic response');
@@ -450,14 +487,22 @@ export function sparseFinitePlasticResponse(
   return { ...state, tangent: entries.finish() };
 }
 
+function pointHistory({
+  inversePlasticMetric,
+  equivalentPlasticStrain,
+  deviatoricPlasticWork,
+}: FinitePlasticPointHistory) {
+  return {
+    inversePlasticMetric,
+    equivalentPlasticStrain,
+    ...(deviatoricPlasticWork !== undefined && { deviatoricPlasticWork }),
+  };
+}
 function commit(s: Model, history: History) {
-  s.history = history.map(
-    ({ inversePlasticMetric, equivalentPlasticStrain, deviatoricPlasticWork }) => ({
-      inversePlasticMetric,
-      equivalentPlasticStrain,
-      ...(deviatoricPlasticWork !== undefined && { deviatoricPlasticWork }),
-    })
-  );
+  s.history = history.map((e) => ({
+    ...pointHistory(e),
+    ...(e.points && { points: e.points.map(pointHistory) }),
+  }));
   s.previousLoad.set(s.load);
 }
 function law(s: Model) {

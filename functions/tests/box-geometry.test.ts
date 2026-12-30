@@ -148,6 +148,24 @@ it('imports shared Box3D compound hulls, scale, materials and child poses', () =
   }
 });
 
+it('persists the selected Box2D corner policy through chain creation, material edits and seeks', () => {
+  const bytes = readFileSync(new URL('./fixtures/chain.b2rec', import.meta.url));
+  for (const cornerPolicy of ['box2d', 'unique'] as const) {
+    const { world, history, chains, bodies } = replayBoxCommands(bytes, createWorld({ dims: 2 }), {
+      cornerPolicy,
+    });
+    const open = [...chains.values()][0]!;
+    expect(getChain(world, open)?.cornerPolicy).toBe(cornerPolicy);
+    seekFrame(world, history, 1);
+    const handles = getBodyChains(world, [...bodies.values()][0]!);
+    expect(handles).toHaveLength(2);
+    for (const handle of handles) expect(getChain(world, handle)?.cornerPolicy).toBe(cornerPolicy);
+  }
+  expect(() =>
+    replayBoxCommands(bytes, createWorld({ dims: 2 }), { cornerPolicy: 'all' as 'unique' })
+  ).toThrow('corner policy');
+});
+
 it('replays native open and closed chains, material edits and destruction across seeks', () => {
   const bytes = readFileSync(new URL('./fixtures/chain.b2rec', import.meta.url));
   const initial = createWorld({ dims: 2 });

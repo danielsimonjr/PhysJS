@@ -228,7 +228,26 @@ The [native captures](../../functions/tests/box-slot-zero.test.ts) use Box3D 0.1
 
 The initial snapshot captures indexed edits made before recording begins. In a [second snapshot](../../functions/tests/fixtures/slot-zero-indexed-image.b3rec), setting IDs 44 and 55 on indices 0 and 1 produces ray IDs 55, 55, 44 and changes the active friction from 0.625 to 0.875 on replacement.
 
-During recording, Box3D 0.1.0 captures [shape-level material setters](https://github.com/erincatto/box3d/blob/v0.1.0/src/shape.c#L1237-L1279) but omits indexed `b3Shape_SetMeshMaterial` calls. In an [indexed edit](../../functions/tests/fixtures/slot-zero-indexed.b3rec) and [control](../../functions/tests/fixtures/slot-zero-control.b3rec), the only differing bytes are the material IDs in two recorded ray results. The friction and surface velocity edits leave no trace. If the host captured the edit separately, apply `setColliderMaterial` at the matching checkpoint to every handle for that shape and material index. Copy the frame's surface map and replace the affected entries with the new ID and velocity, retaining the other fields. The [restart test](../../functions/tests/box-slot-zero.test.ts) supplies the missing slot-one change this way before replaying the remaining commands.
+During recording, Box3D 0.1.0 captures [shape-level material setters](https://github.com/erincatto/box3d/blob/v0.1.0/src/shape.c#L1237-L1279) but omits indexed `b3Shape_SetMeshMaterial` calls. In an [indexed edit](../../functions/tests/fixtures/slot-zero-indexed.b3rec) and [control](../../functions/tests/fixtures/slot-zero-control.b3rec), the only differing bytes are the material IDs in two recorded ray results. The friction and surface velocity edits leave no trace. If the host captured the edit separately, pass a list of `materialEdits` to either replay function. The following [indexed replay](../../functions/tests/box-slot-zero.test.ts) gives ray IDs 75, 123 and 123 and updates the friction and surface velocity on both triangles.
+
+```ts
+const replay = replayBoxRecording(bytes, {
+  materialEdits: [{
+    afterFrame: 1,
+    shapeId,
+    materialIndex: 1,
+    userMaterialId: 123n,
+    friction: 0.25,
+    rollingResistance: 0,
+    restitution: 0,
+    tangentVelocity: [0, 0, 1.5],
+  }],
+});
+```
+
+Use the native stored shape ID as a bigint. Each entry supplies a complete replacement. The edit runs after the specified number of recorded steps and before the following command. Set `afterFrame: 0` for the initial image. The optional `afterCommands` skips that many intervening commands, including queries and tags, within the same frame interval. Multiple edits at one position run in array order. Frame counts are relative to the stream being replayed. When resuming, omit edits already applied and adjust the remaining counts.
+
+Earlier frame bindings stay unchanged. A dormant slot zero can be updated before a future shape replacement. Edits to an unknown shape, an unbound slot or a position beyond the recording throw. Nonzero slots absent from all child geometry have no retained binding. PhysJS cannot infer the omitted commands from query results.
 
 ### Native opcode coverage
 
@@ -306,6 +325,16 @@ The [Box2D 3.2.0](../../functions/tests/fixtures/filters.b2rec) and [Box3D 0.1.0
 The [planar](../../functions/tests/fixtures/filters-wide.b2rec) and [spatial](../../functions/tests/fixtures/filters-wide.b3rec) recordings test each bit in a separate 20 ms frame. Three visitors start at −1 m/s against fixed targets. Their categories match, differ by 32 bit positions, or differ with a shared +7 group and empty masks. The [native X velocities](../../functions/tests/fixtures/filters-wide.json) repeat for every bit, so `eachBit` stores the common triplet. [Both steppers on both broadphases](../../functions/tests/box-filter-width.test.ts) reproduce the 0, −1, 0 m/s results within 10⁻⁷ m/s and the closest ray's hit ID and 0.3 fraction to seven decimal places.
 
 Frame 65 checks 24 pairs with empty masks and group +42. For each creation order and target type the measured visitor speeds cover category presence on neither shape, visitor only, target only and both. PhysJS and Box2D always honor the positive group. Box3D 0.1.0 misses 12 pairs. Its [tree queries](https://github.com/erincatto/box3d/blob/v0.1.0/src/broad_phase.c#L362-L381) can discard a zero-category candidate before group testing. A static or kinematic target needs a nonzero category here. For two dynamic bodies it was the second created shape that needed one. Use a nonzero category on both shapes for portable behavior.
+
+#### Native target pruning
+
+Use `replayBoxRecording(bytes, { pairDiscovery: 'proxy' })` to reproduce positive-group pruning in Box3D. The default `'groups'` keeps the documented symmetric override. The native tree first tests the candidate’s category. A zero-category proxy can find a nonzero target but cannot be found as a target. When two buffered proxies would produce the same candidate, the native broadphase prefers a dynamic query over a non-dynamic one. For two dynamic proxies it prefers the lower tree index. With just one buffered proxy, only that proxy initiates the search.
+
+The [proxy tests](../../functions/tests/box-proxies.test.ts) match all 24 cases in frame 65 on sweep and tree, with TypeScript and WASM. A separate [native image](../../functions/tests/fixtures/box-proxy.b3rec) contains active pairs, pending movements and 48 sphere bodies. The [48 output rows](../../functions/tests/fixtures/box-proxy.csv) cover both single-query directions, two simultaneous movements, established pairs and static or kinematic targets moved into position. All 96 velocities match within 10⁻⁶ m/s.
+
+`decodeBoxSnapshot` returns the original leaf indices, fat bounds, moved flags and pair membership in `proxyState`. Pass that state alongside the other bindings to `replayBoxCommands` for an initial image. For a retained frame use `proxyState: replay.proxyHistory.get(index)!` with the other bindings for that frame. History is bounded by the replay capacity. The option applies to discrete positive-group contact discovery. Sensors retain their own mask test. Query and sweep filters remain separate.
+
+After import, new proxy indices follow command order. PhysJS checks for motion outside the retained bounds once per frame, using the one-metre scale. Tree-node recycling, rotating hull bounds, filter changes without contact regeneration and transient movement within a frame can still change discovery order. Mixed zero and nonzero categories in a large positive group require comparing every zero-category member against the nonzero members.
 
 ### Query results at command time
 

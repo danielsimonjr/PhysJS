@@ -80,6 +80,7 @@ const DESCRIPTOR_KEYS: ReadonlySet<string> = new Set([
   'fixInternalEdges',
   'contributesMass',
   'oneSided',
+  'cornerPolicy',
   'ghostBefore',
   'ghostAfter',
   'activeCollisionTypes',
@@ -953,6 +954,7 @@ export type ColliderShapeEdit = Pick<
   | 'fixInternalEdges'
   | 'contributesMass'
   | 'oneSided'
+  | 'cornerPolicy'
   | 'ghostBefore'
   | 'ghostAfter'
 > & { readonly handle: ColliderHandle; readonly density?: number };
@@ -968,6 +970,7 @@ const EDIT_KEYS = new Set([
   'fixInternalEdges',
   'contributesMass',
   'oneSided',
+  'cornerPolicy',
   'ghostBefore',
   'ghostAfter',
 ]);
@@ -1035,6 +1038,10 @@ function editedRecord(
       density: geometry.density === undefined ? previous.density : geometry.density,
       ...(contributesMass !== undefined && { contributesMass }),
       ...(oneSided !== undefined && { oneSided }),
+      ...(oneSided &&
+        previous.cornerPolicy &&
+        geometry.oneSided === undefined &&
+        geometry.cornerPolicy === undefined && { cornerPolicy: previous.cornerPolicy }),
     },
     previous
   );
@@ -1184,16 +1191,20 @@ export function clearBodyImpulses(world: World, body: BodyHandle) {
   clearContactImpulses(world, (h) => world.colliders.byHandle.get(h)?.body === body);
 }
 
-/** Discard cached impulses for contacts that match the stale collider predicate. */
+/** Discard impulses and contact search hints for stale collider pairs. */
 export function clearContactImpulses(world: World, stale: (h: ColliderHandle) => boolean) {
-  for (const key of world.solver.cache.keys()) {
-    const split = key.indexOf(':');
-    if (
-      stale(Number(key.slice(0, split)) as ColliderHandle) ||
-      stale(Number(key.slice(split + 1)) as ColliderHandle)
-    )
-      world.solver.cache.delete(key);
+  function discard(pairs: Map<string, unknown>) {
+    for (const key of pairs.keys()) {
+      const split = key.indexOf(':');
+      if (
+        stale(Number(key.slice(0, split)) as ColliderHandle) ||
+        stale(Number(key.slice(split + 1)) as ColliderHandle)
+      )
+        pairs.delete(key);
+    }
   }
+  discard(world.solver.cache);
+  if (world.solver.contactSimplices) discard(world.solver.contactSimplices.pairs);
 }
 
 /** Preserve pair history for end events but discard solver and geometric caches.
@@ -1231,6 +1242,7 @@ function sameSegment(old: ColliderRecord, next: Omit<ColliderRecord, 'body'>) {
   return (
     a.type === 'segment2d' &&
     b.type === 'segment2d' &&
+    old.cornerPolicy === next.cornerPolicy &&
     old.previousTurn === next.previousTurn &&
     old.nextTurn === next.nextTurn &&
     old.offset?.every((v, k) => v === next.offset?.[k]) &&

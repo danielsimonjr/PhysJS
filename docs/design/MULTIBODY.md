@@ -136,7 +136,7 @@ A separate gravity release uses the same masses, inertias, initial geometry and 
 
 `inverseDynamics(model, accelerations)` computes H a + b by recursively propagating each subtree's Newton–Euler wrench. With loops, this is the total required tree effort before distributing it between actuators and loop reactions. The bias b includes gravity, Coriolis, centrifugal and gyroscopic terms. `multibodyMassMatrix(model)` assembles H from the COM Jacobians and world inertias. `forwardDynamics(model, efforts)` solves H a = efforts − b using MathTS Cholesky factorization, then imposes the loop acceleration conditions including the changing normal of a distance constraint. This query omits position stabilization. `applyMultibodyImpulse` projects the instantaneous change in velocity through the same loops. Both dynamics queries exclude drive and stop efforts.
 
-`multibodyEnergy(model)` reports kinetic energy, gravitational potential energy relative to the world origin, and their sum, in joules. This excludes work supplied by actuators and external loads.
+`multibodyEnergy(model)` reports kinetic energy, gravitational potential energy relative to the world origin, and their sum, in joules. With compliant planetary teeth, it also reports `elastic` and includes this energy in `total`. This excludes work supplied by actuators and external loads.
 
 ## Inverse kinematics
 
@@ -657,7 +657,11 @@ stepMultibody(model, 1 / 240, [12, 0, 0]);
 console.log(multibodyPlanetaryState(model, 'axle').torques); // [−7.2, 3.6, 3.6] N m
 ```
 
-The solver projects the constant three-port Jacobian alongside bilateral loops and mimic constraints. The projected mobility applies to forward dynamics, impulses, drives, stops and scene contacts. For phase tracking, the reduced solver corrects weighted angle error over one ordinary substep and includes the phase residual in inverse kinematics. The impulse and mean torque arrays cover the last accepted step, including subdivisions. Positions and velocities retain the tree coordinates. As with loops, the mass matrix and inverse dynamics describe the open tree. The three ports must belong to the same mechanism. Use revolute or hinge links, with at most one stationary `{ fixed: true }` port.
+For an ideal planetary the solver projects the constant three-port Jacobian alongside bilateral loops and mimic constraints. The projected mobility applies to forward dynamics, impulses, drives, stops and scene contacts. For phase tracking, the reduced solver corrects weighted angle error over one ordinary substep and includes the phase residual in inverse kinematics. The impulse and mean torque arrays cover the last accepted step, including subdivisions. Positions and velocities retain the tree coordinates. As with loops, the mass matrix and inverse dynamics describe the open tree. The three ports must belong to the same mechanism. Use revolute or hinge links, with at most one stationary `{ fixed: true }` port.
+
+Add `mesh: { stiffness: 240, damping: 8, backlash: 0.025 }` to the planetary descriptor for a [compliant gear with free travel](TRANSMISSIONS.md#tooth-compliance-damping-and-backlash). The tooth load uses the same constrained mobility as contacts, stops, drives and clutches. `multibodyPlanetaryState(model, id).mesh` reports relative tooth motion, stored energy and instantaneous dissipation. `multibodyEnergy(model).elastic` sums stored energy across all compliant gears. Smooth acceleration-aware slices use mean velocity for the implicit damper and spring displacement.
+
+For hard flanks use `mesh: { backlash: 0.025 }`. Inverse kinematics enforces only the hard clearance bounds. It allows arbitrary compliant deflection. With `continuous: { acceleration: true }`, the scene checks both hard flanks for quadratic crossings. For example a stationary carrier, ratio −0.5, wheel inertias 1 and 3 kg m² and speeds −2 and 0 rad/s close the gap after 25 ms. The impact transmits 12/7 N m s to the output and removes 6/7 J. Direct `forwardDynamics`, `inverseDynamics` and `applyMultibodyImpulse` calls omit these finite-step tooth laws. Step the mechanism to resolve them.
 
 ## Shaft clutches
 
@@ -682,6 +686,10 @@ setMultibodyClutch(shafts, 'pack', { modulation: 0 });
 ```
 
 The bounded row uses the difference of the two relative speeds. The solver considers it alongside stops, drives, loop constraints and contact impulses in every trial. A clutch can hold against a loaded stop and slip when its capacity runs out. The readback sums accepted impulses over all subdivisions, including continuous scene steps, and divides by the outer duration for mean torques. A failed trial leaves the previous reactions intact.
+
+Set `thermal: { heatCapacity: 12 }` on the pack for an insulated 12 J/K assembly. With the example shaft inertias, start at 12 and 0 rad/s, apply no external loads and let the pack synchronize. Both shafts reach 3 rad/s. The pack converts 54 J into a 4.5 °C rise. `multibodyClutchState(model, id).thermal` reports cumulative heat, temperature, wear and the current bounds. The [thermal guide](TRANSMISSIONS.md#clutch-heat-fade-and-wear) describes cooling and fade.
+
+The solver updates each pack from the final contact and drive solution once per accepted slice, including connected scene groups. Discarded collision trials and aborted continuous steps restore temperature, wear and mechanical state together. `multibodyEnergy` reports mechanical energy only. For an isolated clutch compare the mechanical loss with the rise in `storedEnergy` plus net `rejectedHeat`.
 
 The clutch has no positional residual for inverse kinematics. Static mass and continuous dynamics queries omit this finite-step law. An instantaneous `applyMultibodyImpulse` has zero duration, so the clutch transfers no torque impulse until the next integration step. An impact solved inside a finite step can transfer at most the modulated capacity times that slice's duration. For example, two shafts of inertia 1 and 3 kg m² start at −2 rad/s. An elastic contact at a 1 m lever reverses the first shaft in 0.01 s. A pack rated for 1 N m passes only 0.01 N m s to the second shaft, giving a contact impulse of 4.01 N s. A pack capable of 1200 N m can reverse both shafts together with 16 N s. The [tests](../../functions/tests/clutch.test.ts) check both regimes and compare five [measured Chrono trajectories](TRANSMISSIONS.md#independent-clutch-measurements).
 

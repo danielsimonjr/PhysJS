@@ -12,9 +12,16 @@ import {
   stepFinitePlastic,
   stepSparseFinitePlastic,
   type FinitePlastic,
+  type FinitePlasticPointHistory,
   type SparseFinitePlastic,
 } from './finite-plastic';
-import { stepPlastic, stepSparsePlastic, type Plastic, type SparsePlastic } from './plastic';
+import {
+  stepPlastic,
+  stepSparsePlastic,
+  type Plastic,
+  type SparsePlastic,
+  type TetraPlasticHistory,
+} from './plastic';
 import {
   stepSolid,
   stepSparseSolid,
@@ -149,15 +156,16 @@ function difference(coarse: VectorModel, fine: VectorModel, tol: Tolerances): nu
     measure(coarse.displacement[i]!, fine.displacement[i]!, tol.displacement);
     measure(coarse.velocity[i]!, fine.velocity[i]!, tol.velocity);
   }
-  if (finitePlastic(fine) && finitePlastic(coarse)) {
-    for (const [i, a] of fine.history.entries()) {
-      const b = coarse.history[i]!;
-      measure(a.equivalentPlasticStrain, b.equivalentPlasticStrain, tol.strain);
-      // Normalize the work density by the initial yield stress for a strain-scale error.
-      if (a.deviatoricPlasticWork !== undefined && b.deviatoricPlasticWork !== undefined) {
-        const initial = fine.materials[i]!.yieldStress;
-        measure(a.deviatoricPlasticWork / initial, b.deviatoricPlasticWork / initial, tol.strain);
-      }
+  function site(
+    a: TetraPlasticHistory | FinitePlasticPointHistory,
+    b: TetraPlasticHistory | FinitePlasticPointHistory,
+    initial: number
+  ) {
+    measure(a.equivalentPlasticStrain, b.equivalentPlasticStrain, tol.strain);
+    // Normalize the work density by the initial yield stress for a strain-scale error.
+    if (a.deviatoricPlasticWork !== undefined && b.deviatoricPlasticWork !== undefined)
+      measure(a.deviatoricPlasticWork / initial, b.deviatoricPlasticWork / initial, tol.strain);
+    if ('inversePlasticMetric' in a && 'inversePlasticMetric' in b) {
       for (let j = 0; j < 3; j++)
         for (let k = 0; k <= j; k++) {
           // Scale relative to the stress-free identity, not the unit diagonal.
@@ -168,23 +176,24 @@ function difference(coarse: VectorModel, fine: VectorModel, tol: Tolerances): nu
             tol.strain
           );
         }
+    } else if ('plasticStrain' in a && 'plasticStrain' in b) {
+      for (let j = 0; j < 3; j++)
+        for (let k = 0; k < 3; k++)
+          measure(a.plasticStrain[j]![k]!, b.plasticStrain[j]![k]!, tol.strain);
     }
   }
-  if (smallPlastic(fine) && smallPlastic(coarse)) {
+  if (plasticModel(fine) && plasticModel(coarse)) {
     for (const [i, a] of fine.history.entries()) {
       const b = coarse.history[i]!;
-      measure(a.equivalentPlasticStrain, b.equivalentPlasticStrain, tol.strain);
-      if (a.type === 'truss' && b.type === 'truss')
-        measure(a.plasticStrain, b.plasticStrain, tol.strain);
-      else if (a.type === 'tetra' && b.type === 'tetra') {
-        // Normalize the work density by the initial yield stress for a strain-scale error.
-        if (a.deviatoricPlasticWork !== undefined && b.deviatoricPlasticWork !== undefined) {
-          const initial = fine.materials[i]!.yieldStress;
-          measure(a.deviatoricPlasticWork / initial, b.deviatoricPlasticWork / initial, tol.strain);
+      if ('type' in a && a.type === 'truss') {
+        if ('type' in b && b.type === 'truss') {
+          measure(a.equivalentPlasticStrain, b.equivalentPlasticStrain, tol.strain);
+          measure(a.plasticStrain, b.plasticStrain, tol.strain);
         }
-        for (let j = 0; j < 3; j++)
-          for (let k = 0; k < 3; k++)
-            measure(a.plasticStrain[j]![k]!, b.plasticStrain[j]![k]!, tol.strain);
+      } else if (!('type' in b) || b.type !== 'truss') {
+        const initial = fine.materials[i]!.yieldStress;
+        site(a, b, initial);
+        a.points?.forEach((point, j) => site(point, b.points![j]!, initial));
       }
     }
   }

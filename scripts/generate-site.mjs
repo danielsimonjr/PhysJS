@@ -1,8 +1,8 @@
 /** Generate the PhysJS landing page and public API index from the current checkout. */
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, relative } from 'node:path';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { writeSite } from './site.mjs';
 
@@ -21,17 +21,21 @@ function publicEntries(directory) {
   // own package. Scope each map to that package to avoid scanning both twice.
   const entry = 'src/index.ts';
   const scratch = mkdtempSync(join(tmpdir(), 'physjs-api-'));
-  const out = relative(directory, scratch);
+  const out = join(scratch, 'report');
   try {
+    // Map only the public source tree. Walking tests, benchmarks and build
+    // output for every page build dominates the cost on a busy runner.
+    cpSync(join(directory, 'package.json'), join(scratch, 'package.json'));
+    cpSync(join(directory, 'src'), join(scratch, 'src'), { recursive: true });
     execFileSync(process.execPath, [
       fileURLToPath(import.meta.resolve('@danielsimonjr/repo-tools/dist/cli.js')),
       'map',
-      directory,
+      scratch,
       `--api-entry=${entry}`,
-      `--api-surface=${out}/api.json`,
-      `--out=${out}`,
+      '--api-surface=report/api.json',
+      '--out=report',
     ]);
-    const { symbols, unresolved } = json(join(scratch, 'api.json'));
+    const { symbols, unresolved } = json(join(out, 'api.json'));
     if (unresolved.length || !symbols.length)
       throw new Error(`Incomplete API for ${directory}/${entry}`);
     const entries = symbols.map(
@@ -49,7 +53,7 @@ function publicEntries(directory) {
 
     // The API report follows relative exports. The graph also lists named exports
     // from a package specifier, including aliases such as CORE_VERSION.
-    const graph = json(join(scratch, 'dependency-graph.json'));
+    const graph = json(join(out, 'dependency-graph.json'));
     const local = new Set(symbols.map((symbol) => symbol.name));
     for (const name of graph.modules.src[entry].exports) {
       if (!local.has(name))

@@ -140,7 +140,13 @@ export function createParallelStepper(
       const ranges = Array.from({ length: collisionJobs }, (_, i) => {
         const begin = Math.floor((i * pairs.length) / collisionJobs);
         const end = Math.floor(((i + 1) * pairs.length) / collisionJobs);
-        return { id: ++sequence, pairs: pairs.slice(begin, end), margin, planar };
+        return {
+          id: ++sequence,
+          pairs: pairs.slice(begin, end),
+          margin,
+          planar,
+          ...(plan.simplices && { simplices: plan.simplices.slice(begin, end) }),
+        };
       });
       const detection = collisionJobs
         ? plan.finish(

@@ -79,6 +79,18 @@ export interface BodySolverOptions {
   readonly sleepTime?: number;
 }
 
+/** A verified separating simplex references only indices in the two local cores. */
+export type ContactSimplex = readonly (readonly [number, number])[];
+
+/** Contact search hints and work counters from a completed detection pass. */
+export interface ContactSimplexState {
+  readonly pairs: Map<string, ContactSimplex>;
+  evaluations: number;
+  iterations: number;
+  warmStarts: number;
+  fallbacks: number;
+}
+
 /** What the solver carries from one step to the next. */
 export interface SolverState {
   /** Resolved per-world settings. Absent in earlier snapshots. */
@@ -88,6 +100,8 @@ export interface SolverState {
     readonly contactDamping?: number;
     /** Reuse contact geometry. Defaults to true when contactRecycleDistance is positive. */
     readonly recycleContacts?: boolean;
+    /** Verify the last separating simplex before a fresh narrowphase search. Default false. */
+    readonly cacheContactSimplices?: boolean;
     /** Maximum relative motion for transporting a manifold, in metres. Defaults to exact poses only. */
     readonly contactRecycleDistance?: number;
     /** Candidate search for discrete contacts and continuous sweeps. Defaults to sweep. */
@@ -103,6 +117,8 @@ export interface SolverState {
   freshContacts?: Map<BodyHandle, true>;
   /** Previous narrowphase results, present only when recycling contacts. */
   manifolds?: Map<string, CachedManifold>;
+  /** Present only after a simulation pass with simplex caching enabled. */
+  contactSimplices?: ContactSimplexState;
   /** Impulses of the last step, keyed by collider pair. */
   cache: Map<string, CachedImpulse[]>;
   /** Pairs touching at the end of the last step, keyed by collider pair. */

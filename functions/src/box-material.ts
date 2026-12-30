@@ -8,7 +8,7 @@ import type {
   World,
 } from '@danielsimonjr/physjs-core';
 import type { BoxShapeFilter } from './box-filters';
-import { readMaterial } from './world/colliders';
+import { readMaterial, setColliderMaterial } from './world/colliders';
 import { sub } from './collision/vector';
 import type { ContactMaterial } from './dynamics/solver';
 import { getBoxBodyPose, type BoxBodyFrame } from './box-mass';
@@ -215,5 +215,104 @@ export function boxMixer(
       ...(friction && { friction: friction(left.friction, ia, right.friction, ib) }),
       ...(restitution && { restitution: restitution(left.restitution, ia, right.restitution, ib) }),
     };
+  };
+}
+
+/** An indexed material assignment observed by the host but missing from a Box3D command stream. */
+export interface BoxMaterialEdit {
+  /** Apply after this many recorded frames, before the next command. Zero means the initial image. */
+  readonly afterFrame: number;
+  /** Skip this many non-step commands since the indicated frame. Defaults to zero. */
+  readonly afterCommands?: number;
+  readonly shapeId: bigint;
+  readonly materialIndex: number;
+  readonly friction: number;
+  readonly restitution: number;
+  readonly rollingResistance: number;
+  readonly userMaterialId: bigint;
+  readonly tangentVelocity: readonly number[];
+}
+
+/** A sparse list, indexed by frame and then by command position. Replaying
+ * an edit only affects the trial world. Retained frames keep their bindings. */
+export function boxMaterialEdits(
+  world: World,
+  parts: ReadonlyMap<bigint, readonly ColliderHandle[]>,
+  surfaces: Map<ColliderHandle, BoxSurface>,
+  edits: readonly BoxMaterialEdit[]
+) {
+  if (world.dims !== 3 || !Array.isArray(edits))
+    throw new TypeError('expected Box3D material edits');
+  const batches = new Map<string, BoxMaterialEdit[]>();
+  for (const edit of structuredClone(edits)) {
+    const { afterFrame, afterCommands = 0, shapeId } = edit;
+    if (
+      !Number.isSafeInteger(afterFrame) ||
+      afterFrame < 0 ||
+      !Number.isSafeInteger(afterCommands) ||
+      afterCommands < 0 ||
+      typeof shapeId !== 'bigint' ||
+      shapeId <= 0n ||
+      shapeId > 0xffffffffffffffffn
+    )
+      throw new RangeError('invalid Box3D material edit position or shape');
+    const key = afterFrame + ':' + afterCommands;
+    const batch = batches.get(key);
+    if (batch) batch.push(edit);
+    else batches.set(key, [edit]);
+  }
+  function apply(edit: BoxMaterialEdit) {
+    const {
+      shapeId,
+      materialIndex: index,
+      userMaterialId,
+      tangentVelocity,
+      friction,
+      restitution,
+      rollingResistance,
+    } = edit;
+    if (
+      !Array.isArray(tangentVelocity) ||
+      tangentVelocity.length !== 3 ||
+      !Number.isSafeInteger(index) ||
+      index < 0 ||
+      ![friction, restitution, rollingResistance].every(Number.isFinite)
+    )
+      throw new RangeError('invalid Box3D material edit');
+    const surface = boxSurface(userMaterialId, tangentVelocity, index);
+    const patch = readMaterial({ friction, restitution, rollingResistance });
+    const handles = parts.get(shapeId);
+    if (!handles) throw new RangeError('unbound Box3D material edit shape');
+    let found = false;
+    for (const h of handles) {
+      const old = surfaces.get(h);
+      if (!old) continue;
+      if ((old.materialIndex ?? 0) === index) {
+        setColliderMaterial(world, h, patch);
+        surfaces.set(h, Object.freeze({ ...old, ...surface }));
+        found = true;
+      } else if (index === 0 && old.unusedSlotZero) {
+        surfaces.set(
+          h,
+          withUnusedSlotZero(old, { surface, friction, restitution, rollingResistance })
+        );
+        found = true;
+      }
+    }
+    if (!found) throw new RangeError('unknown Box3D material slot');
+  }
+  return {
+    before(frame: number, commands: number) {
+      if (!batches.size) return;
+      const key = frame + ':' + commands;
+      const batch = batches.get(key);
+      if (batch) {
+        for (const edit of batch) apply(edit);
+        batches.delete(key);
+      }
+    },
+    finish() {
+      if (batches.size) throw new RangeError('Box3D material edit position outside recording');
+    },
   };
 }

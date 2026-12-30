@@ -20,8 +20,16 @@ import { cross, dot, unit } from '../collision/vector';
 import { tangents } from '../dynamics/solver';
 import { activeClutch } from '../joints/shafts';
 import { converterLoad } from '../joints/torque-converter';
+import { clutchSlip, exchangeHeat } from '../joints/clutch-thermal';
 import { clutchBounds } from '../joints/clutch';
-import { loopProjection, mimicGeometry, pseudoSolve, type ProjectionRow } from './loops';
+import { planetaryMeshRows } from '../joints/planetary';
+import {
+  loopProjection,
+  planetaryGeometry,
+  mimicGeometry,
+  pseudoSolve,
+  type ProjectionRow,
+} from './loops';
 
 // An impact slice applies impulses before sustained forces can change the
 // incident speed. Positional stabilization resumes on the next smooth slice.
@@ -37,7 +45,7 @@ interface Row {
   /** Sampled load. Its solver impulse is the correction to this value. */
   preload?: number;
   /** Couplings store reactions separately from local joints. */
-  record?: (amount: number) => void;
+  record?: (amount: number, velocity: Float64Array) => void;
   target: number;
   compliance: number;
   lower: number;
@@ -137,6 +145,24 @@ function constraints(m: Multibody, h: number, accelerated: boolean) {
       coupling.impulse[0]! += amount;
     });
   }
+  for (const p of m.planetaries ?? []) {
+    if (!p.mesh) continue;
+    const { jac, error } = planetaryGeometry(m, p);
+    const initial = accelerated ? jac.reduce((a, x, i) => a + x * m.velocity[i]!, 0) : undefined;
+    for (const law of planetaryMeshRows(p, error, h, 1, initial)) {
+      rows.push({
+        dof: 0,
+        direction: jac,
+        ...law,
+        scalarStop: !p.mesh.stiffness,
+        record(impulse) {
+          p.coefficients.forEach((x, i) => {
+            p.impulse[i]! += x * impulse;
+          });
+        },
+      });
+    }
+  }
   for (const c of m.torqueConverters ?? []) {
     const { coefficients, nominal } = converterLoad(
       c,
@@ -177,7 +203,11 @@ function constraints(m: Multibody, h: number, accelerated: boolean) {
       target: 0,
       compliance: 0,
       ...clutchBounds(c, h),
-      record(amount) {
+      record(amount, velocity) {
+        if (c.thermal) {
+          const slip = (v: Float64Array) => clutchSlip(c, (port) => v[m.links[port]!.dof]!);
+          exchangeHeat(c.thermal, h, amount, slip(m.velocity), slip(velocity));
+        }
         c.impulse[0]! += amount;
         c.impulse[1]! -= amount;
       },
@@ -409,6 +439,7 @@ export function prepareGroupMotion(
           !!extra?.controls.length ||
           !!m.clutches?.some(activeClutch) ||
           !!m.torqueConverters?.length ||
+          !!m.planetaries?.length ||
           !!m.mimics?.length
       );
       const constrained = velocity.slice();
@@ -499,8 +530,9 @@ export function prepareGroupMotion(
     );
   };
   const commit = ({ velocity, impulse }: ReturnType<typeof project>) => {
+    for (const c of m.clutches ?? []) if (c.thermal && !activeClutch(c)) exchangeHeat(c.thermal, h);
     for (const [i, row] of rows.entries()) {
-      if (row.record) row.record(impulse[i]! + (row.preload ?? 0));
+      if (row.record) row.record(impulse[i]! + (row.preload ?? 0), velocity);
       else accumulate(row, row.compliance > 0 ? m.motorEffort : m.limitImpulse, impulse[i]!);
     }
     if (closure) {
@@ -610,7 +642,12 @@ export function trialState(m: Multibody): Multibody {
   return {
     ...m,
     ...(m.planetaries && { planetaries: m.planetaries.map(trialReaction) }),
-    ...(m.clutches && { clutches: m.clutches.map(trialReaction) }),
+    ...(m.clutches && {
+      clutches: m.clutches.map((c) => ({
+        ...trialReaction(c),
+        ...(c.thermal && { thermal: { ...c.thermal, state: c.thermal.state.slice() } }),
+      })),
+    }),
     ...(m.torqueConverters && { torqueConverters: m.torqueConverters.map(trialReaction) }),
     ...(m.mimics && { mimics: m.mimics.map(trialReaction) }),
     ...(m.loops && { loops: m.loops.map(trialReaction) }),
@@ -638,6 +675,9 @@ export function prepareCommit(m: Multibody, trial: Multibody, dt: number) {
       loop.impulse.set(accepted[i]!.impulse);
       loop.force.set(accepted[i]!.force);
     }
+    m.clutches?.forEach((c, i) => {
+      if (c.thermal) c.thermal.state.set(trial.clutches![i]!.thermal!.state);
+    });
     m.motorEffort.set(motor);
     m.limitImpulse.set(trial.limitImpulse);
     m.position.set(trial.position);

@@ -1,11 +1,12 @@
 import { type CsrMatrix, choFactor, choSolve, det, inv } from '@danielsimonjr/mathts-functions';
 import { eigenmodes } from './modes';
-import { dot, length, neg, scale, sub, unit, add } from '../collision/vector';
+import { dot, length, neg, sub, unit, add } from '../collision/vector';
 import { fields, finite, gravity, scalar, vector } from './common';
 import {
   barycentric,
   edges as tetraEdges,
   quadraticTetra,
+  quadraticMass,
   tetraGradients,
   type TetraGeometry,
 } from './quadratic-tetra';
@@ -66,8 +67,10 @@ export interface QuadraticTetraElement extends ElasticElement {
 export interface StructureOptions {
   readonly nodes: readonly StructureNode[];
   readonly elements: readonly (TrussElement | TetraElement | QuadraticTetraElement)[];
-  /** Linear ten-node assembly. Chrono 10 uses a distinct stiffness geometry and corner volume for inertia. */
+  /** Linear ten-node assembly. Chrono 10 uses a distinct stiffness geometry and corner volume for lumped inertia. */
   readonly quadraticConvention?: 'isoparametric' | 'chrono-10';
+  /** Equal shares per node by default. Consistent mass integrates shape-function products. */
+  readonly massModel?: 'lumped' | 'consistent';
   /** Body acceleration in m/s². Defaults to zero for load cases. */
   readonly gravity?: readonly number[];
   /** Mass-proportional damping coefficient in 1/s. */
@@ -80,8 +83,10 @@ export interface Structure {
   readonly stiffness: readonly (readonly number[])[];
   readonly free: readonly number[];
   readonly elements: readonly StructuralElement[];
-  /** One mass per node. The other buffers use xyz triples. */
+  /** Equal-share mass per node including point masses. The other buffers use xyz triples. */
   readonly mass: Float64Array;
+  /** Full xyz inertia in kg when massModel is consistent, including constrained rows. */
+  readonly massMatrix?: CsrMatrix;
   readonly rest: Float64Array;
   readonly load: Float64Array;
   readonly displacement: Float64Array;
@@ -176,8 +181,17 @@ function truss(points: number[][], young: number, area: number): { data: TrussDa
 function assemble(options: StructureOptions, sparse: false): Structure;
 function assemble(options: StructureOptions, sparse: true): SparseStructure;
 function assemble(options: StructureOptions, sparse: boolean): Structure | SparseStructure {
-  fields('structure', options, ['nodes', 'elements', 'gravity', 'damping', 'quadraticConvention']);
-  const { quadraticConvention = 'isoparametric' } = options;
+  fields('structure', options, [
+    'nodes',
+    'elements',
+    'gravity',
+    'damping',
+    'quadraticConvention',
+    'massModel',
+  ]);
+  const { quadraticConvention = 'isoparametric', massModel = 'lumped' } = options;
+  if (massModel !== 'lumped' && massModel !== 'consistent')
+    throw new RangeError('Expected lumped or consistent massModel');
   if (quadraticConvention !== 'isoparametric' && quadraticConvention !== 'chrono-10')
     throw new RangeError('Unknown quadraticConvention');
   const { nodes, elements } = options;
@@ -188,6 +202,7 @@ function assemble(options: StructureOptions, sparse: boolean): Structure | Spars
     throw new RangeError('Expected at least one element');
   const n = 3 * nodes.length;
   const entries = sparse ? new Triplets(n) : undefined;
+  const inertia = massModel === 'consistent' ? new Triplets(n) : undefined;
   const rest = new Float64Array(n),
     load = new Float64Array(n),
     mass = new Float64Array(nodes.length);
@@ -200,6 +215,7 @@ function assemble(options: StructureOptions, sparse: boolean): Structure | Spars
     rest.set(p, 3 * a);
     if (node.load !== undefined) load.set(vector('load', node.load), 3 * a);
     if (node.mass !== undefined) mass[a] = scalar('mass', node.mass, 'nonNegative');
+    if (inertia && mass[a]) for (let i = 3 * a; i < 3 * a + 3; i++) inertia.add(i, i, mass[a]!);
     if (node.fixed !== undefined && (!Array.isArray(node.fixed) || node.fixed.length !== 3))
       throw new TypeError('fixed must contain three booleans');
     for (let i = 0; i < 3; i++) {
@@ -238,14 +254,28 @@ function assemble(options: StructureOptions, sparse: boolean): Structure | Spars
       element.type === 'truss'
         ? truss(local, young, element.area)
         : tetra(local, young, element.poisson, quadraticConvention);
-    assembled.push({ ...data, nodes: [...ids] });
-    const massVolume =
-      data.type === 'tetra' && data.quadratic ? data.quadratic.massVolume : data.volume;
-    const share = (scalar('density', element.density) * massVolume) / count;
+    const geometry = data.type === 'tetra' ? data.quadratic : undefined;
+    // A consistent matrix always uses the supplied physical reference map.
+    const massVolume = inertia ? data.volume : (geometry?.massVolume ?? data.volume);
+    const density = scalar('density', element.density);
+    const share = (density * massVolume) / count;
+    const exact = inertia && geometry ? quadraticMass(geometry) : undefined;
+    assembled.push({
+      ...data,
+      nodes: [...ids],
+      ...(inertia && geometry && { quadratic: { ...geometry, massVolume } }),
+    });
     for (let a = 0; a < count; a++) {
       const id = ids[a]!;
       mass[id] = mass[id]! + share;
       for (let b = 0; b < count; b++) {
+        if (inertia) {
+          // Exact linear simplex moments: ∫ N_a N_b = V(1 + δ_ab)/(n(n+1)).
+          const value = exact
+            ? density * exact[Math.max(a, b)]![Math.min(a, b)]!
+            : (share * (a === b ? 2 : 1)) / (count + 1);
+          for (let i = 0; i < 3; i++) inertia.add(3 * id + i, 3 * ids[b]! + i, value);
+        }
         for (let i = 0; i < 3; i++) {
           const row = 3 * id + i;
           for (let j = 0; j < 3; j++) {
@@ -277,12 +307,18 @@ function assemble(options: StructureOptions, sparse: boolean): Structure | Spars
   if (stiffness && !stiffness.every((row) => row.every(Number.isFinite)))
     throw new RangeError('Non-finite stiffness');
   const g = options.gravity === undefined ? [0, 0, 0] : gravity(options.gravity);
+  const massMatrix = inertia?.finish();
+  const body =
+    massMatrix && options.gravity !== undefined
+      ? massMatrix.matvec(Array.from({ length: n }, (_, i) => g[i % 3]!))
+      : undefined;
   for (let a = 0; a < nodes.length; a++) {
     scalar('nodal mass', mass[a]);
-    const weight = scale(g, mass[a]!);
-    for (let i = 0; i < 3; i++) load[3 * a + i] = load[3 * a + i]! + weight[i]!;
+    if (massMatrix) scalar('consistent mass diagonal', massMatrix.get(3 * a, 3 * a));
+    for (let i = 0; i < 3; i++) load[3 * a + i]! += body ? body[3 * a + i]! : g[i]! * mass[a]!;
   }
   const state = {
+    ...(massMatrix && { massMatrix }),
     free,
     elements: assembled,
     rest,
@@ -299,7 +335,7 @@ function assemble(options: StructureOptions, sparse: boolean): Structure | Spars
     : { ...state, type: 'structure', stiffness: stiffness! };
 }
 
-/** Assemble the small-strain dense stiffness matrix and lumped masses once. */
+/** Assemble the small-strain dense stiffness matrix and inertia once. */
 export function createStructure(options: StructureOptions): Structure {
   return assemble(options, false);
 }
@@ -334,8 +370,13 @@ function solve(
   const spring = dynamic ? h * h : 1;
   const inertia = dynamic ? 1 + damping * h : 0;
   const restoring = dynamic ? internal(s, displacement) : undefined;
+  const matrixMass = dynamic ? s.massMatrix : undefined;
+  const momentum = matrixMass?.matvec(Array.from(velocity));
   const rhs = free.map((i) =>
-    restoring ? velocity[i]! * mass[Math.floor(i / 3)]! + h * (load[i]! - restoring[i]!) : load[i]!
+    restoring
+      ? (momentum ? momentum[i]! : velocity[i]! * mass[Math.floor(i / 3)]!) +
+        h * (load[i]! - restoring[i]!)
+      : load[i]!
   );
   let x: number[] = [];
   let report: SparseSolveReport | undefined;
@@ -345,7 +386,9 @@ function solve(
     const { stiffness } = s;
     const matrix = free.map((i) =>
       free.map(
-        (j) => spring * stiffness[i]![j]! + (i === j ? inertia * mass[Math.floor(i / 3)]! : 0)
+        (j) =>
+          spring * stiffness[i]![j]! +
+          inertia * (matrixMass ? matrixMass.get(i, j) : i === j ? mass[Math.floor(i / 3)]! : 0)
       )
     );
     x = choSolve(choFactor(matrix), rhs);
@@ -355,6 +398,19 @@ function solve(
     u[i] = dt !== undefined ? displacement[i]! + dt * x[k]! : x[k]!;
   }
   const reaction = internal(s, u).map((f, i) => f - load[i]!);
+  if (matrixMass && dt !== undefined) {
+    // Support reactions include acceleration of the coupled free coordinates.
+    const force = matrixMass.matvec(
+      Array.from(
+        v,
+        (x, i) => (x - velocity[i]!) / dt + damping * (midpoint ? (x + velocity[i]!) / 2 : x)
+      )
+    );
+    for (let i = 0; i < reaction.length; i++) {
+      if (midpoint) reaction[i] = (reaction[i]! + restoring![i]! - load[i]!) / 2;
+      reaction[i]! += force[i]!;
+    }
+  }
   for (const i of free) reaction[i] = 0;
   finite(u);
   finite(v);
@@ -414,8 +470,9 @@ export function structureEnergy(s: Structure | SparseStructure): {
   kinetic: number;
 } {
   const elastic = dot(Array.from(s.displacement), Array.from(internal(s, s.displacement))) / 2;
+  const momentum = s.massMatrix?.matvec(Array.from(s.velocity));
   const kinetic = s.velocity.reduce(
-    (sum, v, i) => sum + (s.mass[Math.floor(i / 3)]! * v * v) / 2,
+    (sum, v, i) => sum + (momentum ? momentum[i]! * v : s.mass[Math.floor(i / 3)]! * v * v) / 2,
     0
   );
   return { elastic, kinetic };
@@ -487,5 +544,9 @@ export interface StructuralMode {
 /** Undamped free vibration, ordered by increasing frequency. */
 export function structureModes(s: Structure): StructuralMode[] {
   const { free, stiffness, mass } = s;
-  return eigenmodes(free, stiffness, (i, j) => (i === j ? mass[Math.floor(i / 3)]! : 0));
+  return eigenmodes(
+    free,
+    stiffness,
+    (i, j) => s.massMatrix?.get(i, j) ?? (i === j ? mass[Math.floor(i / 3)]! : 0)
+  );
 }

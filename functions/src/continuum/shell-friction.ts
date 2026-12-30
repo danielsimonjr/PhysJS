@@ -87,7 +87,7 @@ interface Projection {
 export function shearResponse(
   opt: ShellSelfContact,
   point: ShellContactPoint,
-  prior: ShellContactPoint | undefined,
+  prior: Pick<ShellContactPoint, 'shear'> | undefined,
   previousGap: number,
   normal: ReturnType<typeof normalResponse>,
   dt: number,
@@ -104,14 +104,18 @@ export function shearResponse(
   const h = source.radius + target.radius,
     d = h + gap,
     r = scale(n, d);
-  const r0 = plus(weighted(ns, source.previous), weighted(nt, target.previous), -1);
+  const r0 = plus(
+    ns.length === 1 ? source.previous[0]! : weighted(ns, source.previous),
+    weighted(nt, target.previous),
+    -1
+  );
   const elastic = opt.memory === 'elastic';
   const old = elastic && prior?.shear ? prior.shear.elasticSlip : [0, 0, 0];
   const fraction = elastic && previousGap > 0 ? gap / (gap - previousGap) : 1;
   const relative = plus(old, r0, -fraction);
   const rows = [...source.panel.nodes, ...target.panel.nodes].map((node, i) => {
-    const onSource = i < 4,
-      j = i % 4;
+    const onSource = i < ns.length,
+      j = onSource ? i : i - ns.length;
     const w = onSource ? -ns[j]! : nt[j]!;
     const factor = (onSource ? source : target).radius / h;
     const delta = quaternionMultiply(

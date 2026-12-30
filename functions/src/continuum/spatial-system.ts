@@ -59,7 +59,7 @@ function six(name: string, v: unknown) {
 /** Initialize the spatial degrees of freedom. */
 export function spatialState(
   options: { nodes: readonly SpatialNode[]; gravity?: readonly number[]; damping?: number },
-  assemble: (points: number[][], mass: Float64Array) => void
+  assemble: (points: number[][], mass: Float64Array, masslessSupports: Set<number>) => void
 ): SpatialState {
   const { nodes } = options;
   const g = options.gravity === undefined ? [0, 0, 0] : vector('gravity', options.gravity);
@@ -113,8 +113,16 @@ export function spatialState(
       free.push(6 * a + k);
     }
   }
-  assemble(points, mass);
-  if (!mass.every((v) => v > 0 && Number.isFinite(v)))
+  // Only explicitly designated and fully restrained probes can omit mass.
+  const masslessSupports = new Set<number>();
+  assemble(points, mass, masslessSupports);
+  if (
+    !mass.every((v, i) => {
+      if (v > 0 && Number.isFinite(v)) return true;
+      const node = Math.floor(i / 6);
+      return v === 0 && masslessSupports.has(node) && nodes[node]!.fixed?.every(Boolean);
+    })
+  )
     throw new RangeError('Expected mass and inertia at each spatial node');
   for (let k = 0; k < n; k++) if (k % 6 < 3) load[k]! += mass[k]! * g[k % 6]!;
   return {

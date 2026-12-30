@@ -2,7 +2,13 @@
 import { fields, scalar } from './common';
 import type { CohesiveResponse, Panel } from './cohesive';
 import { InvalidDeformation } from './nonlinear';
-import { checkPanelSweep, closestPanel, inner, type PanelFoot } from './shell-distance';
+import {
+  checkPanelSweep,
+  closestPanel,
+  closestTriangles,
+  inner,
+  type PanelFoot,
+} from './shell-distance';
 import { corners, shape } from './shell';
 import { normalResponse, shearResponse, type ShellContactShear } from './shell-friction';
 import { weighted } from './shell-reference';
@@ -149,10 +155,32 @@ type Model = {
   elements: readonly Panel[];
 };
 const xyz = [0, 1, 2];
-function relative(corners: V[], point: V) {
+export function relative(corners: V[], point: V) {
   return corners.map((y) => xyz.map((k) => y[k]! - point[k]!));
 }
 
+/** Current, previous and swept bounds with a shared translating origin. */
+export function contactBox<P extends { nodes: number[] }>(
+  s: Pick<Model, 'rest' | 'displacement'>,
+  panel: P,
+  i: number,
+  radius: number,
+  u: Float64Array,
+  swept: boolean,
+  history: boolean
+) {
+  // Use the same moving origin on both sides to retain precision in common translation.
+  const positions = (v: Float64Array) =>
+    panel.nodes.map((node) =>
+      xyz.map((k) => s.rest[3 * node + k]! - s.rest[k]! + (v[3 * node + k]! - v[k]!))
+    );
+  const x = positions(u),
+    start = swept ? positions(s.displacement) : x;
+  const min = xyz.map((k) => Math.min(...x.map((a) => a[k]!), ...start.map((a) => a[k]!)) - radius);
+  const max = xyz.map((k) => Math.max(...x.map((a) => a[k]!), ...start.map((a) => a[k]!)) + radius);
+  const previous = !swept && history ? positions(s.displacement) : start;
+  return { i, panel, radius, x, start, previous, min, max, neighbors: [] as number[] };
+}
 function broadphase(
   s: Model,
   opt: ShellSelfContact,
@@ -168,27 +196,21 @@ function broadphase(
   const lo = [Infinity, Infinity, Infinity],
     hi = [-Infinity, -Infinity, -Infinity];
   const boxes = s.elements.map((panel, i) => {
-    const radius = -panel.section.layers[0]!.bottom;
-    // Use the same moving origin on both sides to retain precision in common translation.
-    const positions = (v: Float64Array) =>
-      panel.nodes.map((node) =>
-        xyz.map((k) => s.rest[3 * node + k]! - s.rest[k]! + (v[3 * node + k]! - v[k]!))
-      );
-    const x = positions(u),
-      start = swept ? positions(s.displacement) : x;
-    const min = xyz.map(
-      (k) => Math.min(...x.map((a) => a[k]!), ...start.map((a) => a[k]!)) - radius
+    const box = contactBox(
+      s,
+      panel,
+      i,
+      -panel.section.layers[0]!.bottom,
+      u,
+      swept,
+      !!(opt.friction || opt.normalDamping)
     );
-    const max = xyz.map(
-      (k) => Math.max(...x.map((a) => a[k]!), ...start.map((a) => a[k]!)) + radius
-    );
+    const { min, max } = box;
     for (const k of xyz) {
       lo[k] = Math.min(lo[k]!, min[k]!);
       hi[k] = Math.max(hi[k]!, max[k]!);
     }
-    const previous =
-      !swept && (opt.friction || opt.normalDamping) ? positions(s.displacement) : start;
-    return { i, panel, radius, x, start, previous, min, max, neighbors: [] as number[] };
+    return box;
   });
   const axis = xyz.reduce((a, b) => (hi[a]! - lo[a]! >= hi[b]! - lo[b]! ? a : b));
   const ordered = boxes.slice().sort((a, b) => a.min[axis]! - b.min[axis]!);
@@ -207,8 +229,8 @@ function broadphase(
   return { boxes, candidates };
 }
 
-type Box = ReturnType<typeof broadphase>['boxes'][number];
-interface Hit {
+type Box = ReturnType<typeof contactBox>;
+export interface Hit {
   target: Box;
   foot: PanelFoot;
   gap: number;
@@ -250,14 +272,14 @@ function samples(s: Model, panel: Panel, divisions = 1): Sample[] {
 // Envelope Hessian of min_{u,v} |q(u,v)-p|²/2. The two parameter
 // derivatives are eliminated by a Schur complement. On an edge only the
 // free coordinate contributes, and at a vertex both are fixed.
-function scatter(
+export function contactStation(
   source: Box,
   station: number,
   sample: Sample,
   origin: V,
   { target, foot, gap }: Hit,
   opt: ShellSelfContact,
-  prior: ShellContactPoint | undefined,
+  prior: Pick<ShellContactPoint, 'gap' | 'shear'> | undefined,
   releasing: boolean,
   dt: number,
   oldQ: Float64Array,
@@ -273,22 +295,26 @@ function scatter(
   const previousGap =
     prior?.gap ??
     (opt.friction || opt.normalDamping
-      ? closestPanel(relative(target.previous, weighted(sample.n, source.previous))).distance -
-        thickness
+      ? (foot.linear ? closestTriangles : closestPanel)(
+          relative(
+            target.previous,
+            sample.n.length === 1 ? source.previous[0]! : weighted(sample.n, source.previous)
+          )
+        ).distance - thickness
       : 0);
   const law = normalResponse(opt, -gap, previousGap, dt, area);
   const { pressure } = law;
   const normal = delta.map((x) => -x / d),
     force = normal.map((x) => area * pressure * x);
-  const freeU = u > 0 && u < 1,
-    freeV = v > 0 && v < 1;
-  const nu = [v - 1, 1 - v, v, -v],
-    nv = [u - 1, -u, u, 1 - u];
+  const freeU = foot.linear ? foot.linear.du.some(Boolean) : u > 0 && u < 1,
+    freeV = foot.linear ? foot.linear.dv.some(Boolean) : v > 0 && v < 1;
+  const nu = foot.linear?.du ?? [v - 1, 1 - v, v, -v],
+    nv = foot.linear?.dv ?? [u - 1, -u, u, 1 - u];
   const a = weighted(nu, target.x),
     b = weighted(nv, target.x);
   const aa = inner(a, a),
     bb = inner(b, b),
-    ab = inner(a, b) + inner(delta, weighted([1, -1, 1, -1], target.x));
+    ab = inner(a, b) + (foot.linear ? 0 : inner(delta, weighted([1, -1, 1, -1], target.x)));
   const det = aa * bb - ab * ab;
   if (freeU && freeV && !(det > 1e-12 * aa * bb))
     throw new InvalidDeformation('Degenerate shell contact projection');
@@ -324,7 +350,9 @@ function scatter(
       if (value !== 0) add(i.index, j.index, value);
     }
   }
-  const sourcePoint = weighted(sample.n, source.x).map((x, j) => x + origin[j]!);
+  const sourcePoint = (sample.n.length === 1 ? source.x[0]! : weighted(sample.n, source.x)).map(
+    (x, j) => x + origin[j]!
+  );
   const point: ShellContactPoint = {
     source: source.i,
     target: target.i,
@@ -449,7 +477,7 @@ export function assembleSelfContact(
               );
             if (i >= 0) previous = entries.splice(i, 1)[0];
           }
-          const { point, law } = scatter(
+          const { point, law } = contactStation(
             source,
             station,
             sample,

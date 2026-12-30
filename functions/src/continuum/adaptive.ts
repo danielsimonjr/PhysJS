@@ -247,7 +247,7 @@ export function stepAdaptive(
   if (options.contactEnergyTolerance !== undefined)
     scalar('contactEnergyTolerance', options.contactEnergyTolerance);
   const shellPlastic = isSpatial(s) && 'plasticHistory' in s && s.plasticHistory.length > 0;
-  const selfContact = isSpatial(s) && 'selfContact' in s && !!s.selfContact;
+  const selfContact = isSpatial(s) && 'interfaces' in s && !!(s.selfContact || s.sphereContact);
   const cohesive = isSpatial(s) && 'interfaces' in s && s.interfaces.length > 0;
   const {
     method = plasticModel(s) || shellPlastic || cohesive || selfContact

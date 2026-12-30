@@ -1,3 +1,17 @@
+import {
+  readSphereContact,
+  initializeSpheres,
+  assembleSphereContact,
+  validateSphereSweep,
+  type ShellSphereContact,
+  type ShellSphereResponse,
+} from './shell-sphere';
+export type {
+  ShellSphere,
+  ShellSphereContact,
+  ShellSpherePoint,
+  ShellSphereResponse,
+} from './shell-sphere';
 import { quaternionRotate } from '@danielsimonjr/mathts-functions';
 import type { CsrMatrix } from '@danielsimonjr/mathts-functions';
 import {
@@ -105,6 +119,8 @@ export interface SpatialShellOptions extends Omit<ShellOptions, 'nodes' | 'eleme
   readonly interfaces?: readonly CohesiveInterface[];
   /** Automatic contact across nonincident thickened midsurfaces, frictionless by default. */
   readonly selfContact?: ShellSelfContact;
+  /** Optional rigid spheres integrated with the panels. */
+  readonly sphereContact?: ShellSphereContact;
 }
 interface Point {
   reference?: ReferencePoint;
@@ -138,7 +154,11 @@ export interface SpatialShell extends SpatialState {
   readonly interfaces: readonly CohesiveLaw[];
   /** Last accepted contact forces, shear memory and losses for friction or damping. */
   lastContact?: ShellContactResponse;
+  /** Accepted sphere contact forces and tangential history. */
+  lastSphereContact?: ShellSphereResponse;
   readonly selfContact?: ShellSelfContact;
+  /** Optional rigid spheres integrated with the panels. */
+  readonly sphereContact?: ShellSphereContact;
   /** Accepted peak effective separation in m, four Gauss points per interface. */
   readonly separationHistory: Float64Array;
   /** If finite sliding is enabled, xyz elastic slip in m and cumulative
@@ -163,6 +183,7 @@ export interface SpatialShellResponse {
   dissipated: number;
   interfaces: CohesiveResponse[];
   selfContact?: ShellContactResponse;
+  sphereContact?: ShellSphereResponse;
   /** Internal forces and moments in global components, before external loads. */
   internal: Float64Array;
   tangent: number[][];
@@ -246,6 +267,7 @@ function initialize(options: SpatialShellOptions, sparse: boolean) {
     'damping',
     'interfaces',
     'selfContact',
+    'sphereContact',
   ]);
   const { nodes, elements } = options;
   if (!Array.isArray(nodes) || nodes.length < 4)
@@ -254,10 +276,11 @@ function initialize(options: SpatialShellOptions, sparse: boolean) {
     throw new RangeError('Dense spatial shell solver requires 4 to 256 nodes');
   if (!Array.isArray(elements) || !elements.length)
     throw new RangeError('Expected spatial shell elements');
+  const spheres = readSphereContact(options.sphereContact, nodes.length, elements.length);
   const panels: Panel[] = [];
   let historySize = 0;
   const pressure = new Float64Array(elements.length);
-  const state = spatialState(options, (points, mass) => {
+  const state = spatialState(options, (points, mass, massless) => {
     for (const [i, input] of elements.entries()) {
       const {
         directors,
@@ -318,6 +341,7 @@ function initialize(options: SpatialShellOptions, sparse: boolean) {
             mass[e.dofs[a * 6 + k]!]! += w * (k < 3 ? e.massPerArea : e.secondMoment);
         }
     }
+    if (spheres) initializeSpheres(spheres, panels, mass, massless);
   });
   const cohesive = cohesiveInterfaces(options.interfaces, panels, state.rest);
   const contact =
@@ -330,6 +354,7 @@ function initialize(options: SpatialShellOptions, sparse: boolean) {
     ...state,
     ...cohesive,
     ...(contact && { selfContact: contact }),
+    ...(spheres && { sphereContact: spheres }),
     elements: panels,
     pressure,
     previousPressure: new Float64Array(pressure.length),
@@ -693,6 +718,13 @@ function assemble(
     elastic += selfContact.elastic;
     dissipated += selfContact.frictionDissipation + selfContact.dampingDissipation;
   }
+  const sphereContact =
+    s.sphereContact &&
+    assembleSphereContact(s, s.sphereContact, displacement, rotation, dt, internal, add);
+  if (sphereContact) {
+    elastic += sphereContact.elastic;
+    dissipated += sphereContact.dampingDissipation + sphereContact.frictionDissipation;
+  }
   const kinetic = s.velocity.reduce((sum, v, i) => sum + 0.5 * s.mass[i]! * v * v, 0);
   finite(internal);
   finite(plasticHistory);
@@ -714,6 +746,7 @@ function assemble(
     elements,
     interfaces,
     ...(selfContact && { selfContact }),
+    ...(sphereContact && { sphereContact }),
   };
 }
 
@@ -808,7 +841,9 @@ function law(s: Model, contactStep?: number): SpatialLaw<SpatialShellElementResp
     residualOnly: !!(
       s.slidingHistory.length ||
       s.selfContact?.friction ||
-      s.selfContact?.normalDamping
+      s.selfContact?.normalDamping ||
+      s.sphereContact?.friction ||
+      s.sphereContact?.normalDamping
     ),
     evaluate: (u, q, add) => {
       const response = assemble(work, u, q, add, 0, 0, contactStep);
@@ -824,6 +859,10 @@ function law(s: Model, contactStep?: number): SpatialLaw<SpatialShellElementResp
             (work.selfContact?.friction || work.selfContact?.normalDamping)
           )
             work.lastContact = response.selfContact;
+          if (work.sphereContact && response.sphereContact) {
+            validateSphereSweep(work, work.sphereContact, u);
+            work.lastSphereContact = response.sphereContact;
+          }
           work.plasticHistory.set(response.plasticHistory);
           work.displacement = u;
           work.rotation = q;
@@ -848,6 +887,7 @@ function law(s: Model, contactStep?: number): SpatialLaw<SpatialShellElementResp
       s.slidingHistory.set(work.slidingHistory);
       s.plasticHistory.set(work.plasticHistory);
       if (work.lastContact) s.lastContact = work.lastContact;
+      if (work.lastSphereContact) s.lastSphereContact = work.lastSphereContact;
       s.previousPressure.set(s.pressure);
     },
   };

@@ -2,6 +2,8 @@
 
 Use `selfContact` on a [spatial shell](SPATIAL_SHELLS.md) for contact on either side of a fold, between separate meshes in the same model, or after [delamination](COHESIVE_SHELLS.md). Both panels deform. A panel can move past a free edge, turn over and recontact the other side. Dense and sparse solvers support the same version 1 JSON and YAML options.
 
+Use [sphere contact](SHELL_SPHERES.md) for a rigid indenter or a probe attached to a World body. Its sweep covers the entire target panel.
+
 The default law is linear and frictionless. See [friction and impact damping](SHELL_FRICTION.md) for two-sided Coulomb friction, shear memory, normal and tangential damping and the nonlinear Hertz law.
 
 ## Try two cantilevers

@@ -57,6 +57,8 @@ function roots(coefficients: V): V {
 }
 
 export interface PanelFoot {
+  /** Independent tangent directions for an optional piecewise linear patch. */
+  linear?: { du: V; dv: V };
   u: number;
   v: number;
   weights: number[];
@@ -111,13 +113,86 @@ export function closestPanel(x: V[]): PanelFoot {
   return best;
 }
 
+/** Split along the second-to-fourth corner diagonal. Each triangle has
+ * a planar interior and three segments, including the shared diagonal.
+ * A tie contributes once. Report parent natural coordinates in [0,1]. */
+export function closestTriangles(x: V[]): PanelFoot {
+  const zero = [0, 0, 0, 0];
+  const direction = (i: number, j: number) => zero.map((_, k) => (k === i ? -1 : k === j ? 1 : 0));
+  let best: PanelFoot | undefined;
+  function candidate(weights: V, du: V, dv: V) {
+    const delta = weighted(weights, x),
+      distance = length(delta);
+    if (!best || distance < best.distance)
+      best = {
+        weights,
+        delta,
+        distance,
+        linear: { du, dv },
+        u: weights[1]! + weights[2]!,
+        v: weights[2]! + weights[3]!,
+      };
+  }
+  for (const [i, j, k] of [
+    [0, 1, 3],
+    [2, 3, 1],
+  ] as const) {
+    const origin = x[i]!,
+      du = direction(i, j),
+      dv = direction(i, k);
+    const a = weighted(du, x),
+      b = weighted(dv, x);
+    const aa = inner(a, a),
+      bb = inner(b, b),
+      ab = inner(a, b),
+      det = aa * bb - ab * ab;
+    if (!(det > 1e-14 * aa * bb)) throw new InvalidDeformation('Degenerate shell contact triangle');
+    const da = -inner(a, origin),
+      db = -inner(b, origin);
+    const r = (bb * da - ab * db) / det,
+      t = (aa * db - ab * da) / det;
+    if (r > 0 && t > 0 && r + t < 1) {
+      candidate(
+        zero.map((_, l) => (l === i ? 1 - r - t : l === j ? r : l === k ? t : 0)),
+        du,
+        dv
+      );
+    }
+  }
+  for (const [i, j] of [
+    [0, 1],
+    [1, 2],
+    [2, 3],
+    [3, 0],
+    [1, 3],
+  ] as const) {
+    const directionAlong = direction(i, j),
+      a = weighted(directionAlong, x);
+    const t = Math.min(1, Math.max(0, -inner(a, x[i]!) / inner(a, a)));
+    candidate(
+      zero.map((_, l) => (l === i ? 1 - t : l === j ? t : 0)),
+      t > 0 && t < 1 ? directionAlong : zero,
+      zero
+    );
+  }
+  if (!best || !Number.isFinite(best.distance))
+    throw new InvalidDeformation('Invalid triangle projection');
+  return best;
+}
+
 // Check the segment connecting two accepted nodal configurations. For any
 // fixed material coordinates the relative motion is linear with speed bounded
 // by the greatest relative corner motion. A separating plane through the
 // swept corner hull often certifies clearance even in grazing motion.
-export function checkPanelSweep(start: V[], end: V[], thickness: number, maxPenetration: number) {
-  const a = closestPanel(start),
-    b = closestPanel(end);
+export function checkPanelSweep(
+  start: V[],
+  end: V[],
+  thickness: number,
+  maxPenetration: number,
+  project = closestPanel
+) {
+  const a = project(start),
+    b = project(end);
   const limit = thickness * (1 - maxPenetration);
   const cutoff =
     Math.min(a.distance, b.distance) >= thickness * (1 - 1e-12)
@@ -140,7 +215,7 @@ export function checkPanelSweep(start: V[], end: V[], thickness: number, maxPene
     if (--budget < 0 || depth >= 40)
       throw new InvalidDeformation('Indeterminate shell contact sweep. Reduce the step.');
     const mid = x.map((v, i) => v.map((z, k) => 0.5 * (z + y[i]![k]!)));
-    const h = closestPanel(mid);
+    const h = project(mid);
     check(x, mid, p, h, travel / 2, depth + 1);
     check(mid, y, h, q, travel / 2, depth + 1);
   }

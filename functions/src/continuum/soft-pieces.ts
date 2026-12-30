@@ -2,6 +2,7 @@ import type { SoftBody } from './soft-body';
 import { softPieces } from './soft-cut';
 import { packCellFlow, restoreCellFlow } from './soft-plastic';
 import { cellSeams } from './soft-cell-split';
+import { getPendingSoftTears } from './soft-pending';
 import { ropeSeams } from './soft-rope-split';
 import { enclosed, isClosed } from './soft-volume';
 
@@ -75,6 +76,8 @@ function component(
 export function separateSoftPieces(s: SoftBody): SoftPiece[] {
   const groups = softPieces(s);
   if (groups.length < 2) return [];
+  if (getPendingSoftTears(s))
+    throw new RangeError('consume or cancel pending tears before renumbering');
   const mass = (ids: number[]) => ids.reduce((m, i) => m + s.masses[i]!, 0);
   groups.sort((a, b) => mass(b) - mass(a) || a[0]! - b[0]!);
   const flow = packCellFlow(s);

@@ -28,7 +28,7 @@ export const ropeSeams = new WeakMap<SoftBody, RopeSeam[]>();
 
 // Walk outwards from both endpoints. A branch or cycle needs a different
 // fracture model. In a strand each walk must find an end.
-function sides(s: SoftBody, index: number) {
+export function strandSides(s: SoftBody, index: number) {
   const edge = s.edges[index];
   if (!Number.isInteger(index) || !edge?.active || edge.bend)
     throw new RangeError('expected active structural rope edge');
@@ -57,7 +57,7 @@ function sides(s: SoftBody, index: number) {
   return [walk(edge.a, edge.b), walk(edge.b, edge.a)] as const;
 }
 
-function plan(s: SoftBody, edge: number, source: number, [a, b]: ReturnType<typeof sides>) {
+function plan(s: SoftBody, edge: number, source: number, [a, b]: ReturnType<typeof strandSides>) {
   const [retain, detach] = a[0] === source ? [a, b] : [b, a];
   if (retain[0] !== source || retain.length < 2) throw new RangeError('invalid rope seam');
   const copy = s.particles.length,
@@ -132,7 +132,7 @@ export function splitSoftRope(
   const { minPiece = 3 } = options;
   if (!Number.isSafeInteger(minPiece) || minPiece < 1)
     throw new RangeError('invalid minimum piece size');
-  const [a, b] = sides(s, edge);
+  const [a, b] = strandSides(s, edge);
   const { world } = s;
   function free(i: number) {
     return !s.attachments.has(i) && getBodyType(world, s.particles[i]!) === 'dynamic';
@@ -161,5 +161,5 @@ export function restoreRopeSeam(
     Boolean(s.colliders.length) !== (collider !== undefined)
   )
     throw new RangeError('invalid rope split binding');
-  return plan(s, edge, source, sides(s, edge)).apply(body, collider);
+  return plan(s, edge, source, strandSides(s, edge)).apply(body, collider);
 }

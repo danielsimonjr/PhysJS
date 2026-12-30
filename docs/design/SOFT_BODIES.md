@@ -496,3 +496,24 @@ A successful `fractureSoftCell` call can leave the mesh in one piece. For exampl
 For each vertex on the opened faces, PhysJS connects incident elements across the remaining intact facets. Elements still connected around a tip keep sharing a particle. Each disconnected sector needs its own particle. One original vertex can therefore appear more than once in the copy list. Each copy receives the original velocity and a share of mass and pending force proportional to the rest measure in its sector. Every distinct image of a structural edge keeps its spring settings. The cell objects and their plastic history survive.
 
 The [local topology controls](../../functions/tests/soft-partial.test.ts) use individual tear requests on two square triangulations and a block of 48 tetrahedra. Across 300 planar and 288 spatial trials the material vertices and their sector memberships matched Rapier 0.21.0. The largest difference in particle mass was below 1.2 × 10⁻⁷ kg. All the samples remained connected. A separate test transfers a force to three sectors, saves the crack and resumes on the other backend. These checks exclude self-contact and repeated crack propagation under impact.
+
+### Queued and automatic tears
+
+Use `setPendingSoftTears` when a tool or controller marks elements before advancing the rest of the world. Choose structural edge indices on an open strand or cell indices on a simplex mesh. A request replaces the preceding one. The solver sorts the indices and ignores duplicates. Call `getPendingSoftTears` to inspect a copy or pass `null` to cancel. The queue survives a checkpoint and is consumed at the next accepted step even when the minimum size prevents separation.
+
+```ts
+import { setPendingSoftTears, stepSoftBodies } from '@danielsimonjr/physjs';
+
+setPendingSoftTears(rope, { edges: [9, 1, 9], minPiece: 1, maxTearsPerStep: 2 });
+setPendingSoftTears(sheet, { cells: [4, 3], minPiece: 1 });
+const result = stepSoftBodies(world, [rope, sheet], 1 / 120);
+for (const { edge, source, copy } of result.ropeSplits ?? []) {
+  console.log(edge, source, copy);
+}
+```
+
+The same `pendingTears` object can appear on a soft body in a JSON or YAML scenario. An accepted split appends particles, so the original request indices remain usable for interpreting the report. Each strand report gives the structural edge index and its endpoints immediately before that split. Use the copy map to trace a vertex back through earlier splits. The cell report identifies each successful seed. For simultaneous marks, the last opening also reports any shared vertices released when the neighboring sectors separate. Consume or cancel pending tears before assigning independent owners.
+
+Supply `ropeFracture: { minPiece: 3, maxTearsPerStep: 2 }` on every step to use the same material-preserving response for a strand with `tearStrain` or `tearForce`. Select `tearSampling: 'rapier'` to sample extension before integration. Overloaded links compete for available slots by decreasing filtered stress, breaking ties by index. All links above twice their limit pass through. The selected edges open in ascending index order. The default budget admits all marked edges. With neither this option nor a pending edge request, the existing destructive spring rule still applies. A strand must have no branches or cycles. Mesh requests use the existing minimum cell counts and cannot specify an edge budget.
+
+[Strand controls](../../functions/tests/soft-pending.test.ts) compare all 432 requested cases and 216 automatic cases to Rapier 0.21.0 in 2D and 3D. Both steppers matched the original torn endpoints, copy maps and component membership, with 304 and 192 split events respectively. [Mesh controls](../../functions/tests/soft-fracture.test.ts) compare all 80 one-step cell requests including 52 separations. Deferring the release of vertices shared between sectors until all requested cells have opened removed six extra seams. These tests measure topology after one step. Subsequent collisions between pieces have separate coverage.

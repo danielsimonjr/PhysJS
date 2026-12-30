@@ -5,6 +5,8 @@ import {
   createWasmSoftStepper,
   stepSoftBodies,
   setSoftMaterial,
+  getPendingSoftTears,
+  setPendingSoftTears,
   snapshotScenario,
   restoreScenario,
   loadScenario,
@@ -213,4 +215,91 @@ it('rejects extraneous structural links before consuming a step', () => {
     /simplex edges/
   );
   expect(b.topologyVersion).toBe(0);
+});
+
+for (const [name, advance] of [
+  ['TS', stepSoftBodies],
+  ['WASM', createWasmSoftStepper()],
+] as const)
+  it(
+    'compares queued triangles and tetrahedra with Rapier on ' + name,
+    () => {
+      const cases = JSON.parse(
+        readFileSync(new URL('./fixtures/rapier-pending-cells.json', import.meta.url), 'utf8')
+      ) as {
+        dim: 2 | 3;
+        n: number;
+        dt: number;
+        cut: number;
+        input: number[];
+        minPiece: number | null;
+        groups: number[][] | null;
+      }[];
+      let hits = 0;
+      for (const { dim, n, dt, cut, input, minPiece, groups } of cases) {
+        const b = strip(dim, n, 1);
+        for (const [i, p] of b.rest.entries())
+          if (p[0]! > cut) setPosition(b.world, b.particles[i]!, [p[0]! + 0.2, ...p.slice(1)]);
+        setPendingSoftTears(b, { cells: input, ...(minPiece !== null && { minPiece }) });
+        const report = advance(b.world, [b], dt, { iterations: 1 });
+        expect(getPendingSoftTears(b)).toBeNull();
+        expect(report.tears).toEqual([]);
+        const actual = report.fractures
+          ? separateSoftPieces(b)
+              .map((p) => p.cellIndices)
+              .sort((a, b) => a[0]! - b[0]!)
+          : null;
+        if (actual) hits++;
+        expect(actual).toEqual(groups);
+      }
+      expect(hits).toBe(52);
+      expect(cases).toHaveLength(80);
+    },
+    30000
+  );
+
+it('restores a queued group before the step and its released vertices afterwards', () => {
+  const source = strip(3, 4, 1);
+  const doc: Scenario = {
+    version: 1,
+    world: { dims: 3, gravity: [0, 0, 0] },
+    assets: [],
+    instances: [],
+    softBodies: [
+      {
+        id: 'strip',
+        mesh: {
+          type: 'mesh',
+          positions: source.rest.map((v) => v.slice()),
+          cells: source.cells.map((c) => c.nodes.slice()),
+        },
+        elasticity: { youngModulus: 1200, poissonRatio: 0.25 },
+        particleMass: 1.5,
+        pendingTears: { cells: [4, 3, 4], minPiece: 1 },
+      },
+    ],
+  };
+  const scene = loadScenario(serializeScenario(doc, 'yaml'), 'yaml');
+  const b = scene.softBodies.get('strip')!;
+  for (const [i, p] of b.rest.entries())
+    if (p[0]! > 1) setPosition(b.world, b.particles[i]!, [p[0]! + 0.2, ...p.slice(1)]);
+  const again = restoreScenario(snapshotScenario(scene));
+  const rb = again.softBodies.get('strip')!;
+  expect(getPendingSoftTears(rb)).toEqual({ cells: [3, 4], minPiece: 1 });
+  expect(() => setPendingSoftTears(rb, { cells: [rb.cells.length] })).toThrow();
+  const report = stepSoftBodies(scene.world, [b], 0.0001, { iterations: 1 });
+  expect(createWasmSoftStepper()(again.world, [rb], 0.0001, { iterations: 1 }).fractures).toEqual(
+    report.fractures
+  );
+  expect(report.fractures?.at(-1)?.pieces).toHaveLength(2);
+  const saved = snapshotScenario(scene);
+  expect(snapshotScenario(again)).toEqual(saved);
+  const resumed = restoreScenario(saved);
+  expect(snapshotScenario(resumed)).toEqual(saved);
+  const split = resumed.softBodies.get('strip')!;
+  expect(getPendingSoftTears(split)).toBeNull();
+  setPendingSoftTears(split, { cells: [1] });
+  expect(() => separateSoftPieces(split)).toThrow(/pending/);
+  setPendingSoftTears(split, null);
+  expect(separateSoftPieces(split)).toHaveLength(2);
 });

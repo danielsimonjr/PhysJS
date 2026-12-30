@@ -634,11 +634,12 @@ Add `suspension` to a TMeasy, TMsimple, PAC89, PAC02 or Chrono Fiala vehicle for
 | `limits` | Minimum and maximum lengths in m. Both must be nonnegative, strictly increasing and include the initial length. Defaults to [0, `restLength`]. |
 | `tireDamping` | Normal damping in N s/m between tyre and road. Defaults to zero. |
 | `wishbone` | Optional [double wishbone](#double-wishbone-suspension) geometry, arm inertias and bearing compliance. |
+| `frontMacPherson` | Optional [MacPherson front suspension](#macpherson-front-suspension) with lower arms, telescoping struts and inclined steering axes. |
 | `rearTrailingArm` | Optional [semi-trailing rear suspension](#semi-trailing-rear-suspension) with swept hinges and independent spring geometry. |
 | `rearLeafAxle` | Optional [leaf-sprung rear axle](#leaf-sprung-rear-axle) for a rigid beam with coupled heave and roll. |
 | `rearThreeLinkAxle` | Optional [three-link solid rear axle](#three-link-solid-rear-axle) with upper triangle, lower rods and passive roll steer. |
 | `shock`, `antiRoll` | Optional [offset shocks and axle bars](#anti-roll-bars-and-offset-shocks) for guided or wishbone carriers. |
-| `steering` | Optional [rack, tie rods and front kingpins](#physical-steering-rack) for either type of suspension. |
+| `steering` | Optional [rack, tie rods and front kingpins](#physical-steering-rack) for guided carriers, wishbones or MacPherson struts. |
 
 ```ts
 import { readFileSync } from 'node:fs';
@@ -723,6 +724,90 @@ The wheel frame now follows the moving upright. The controller applies either th
 - Wheel queries ignore the controller's arms and carriers. `setVehicleEnabled` and `detachVehicleSuspension` include all twelve suspension bodies. A [scenario checkpoint](VEHICLE_SCENARIOS.md#running-and-replaying) saves their poses, bearing settings and reactions. Removing any pivot or ball independently invalidates the controller.
 
 This symmetric linkage uses diagonal translational bushings and a projected hub spring by default. It omits bearing clearance and nonlinear rubber hysteresis. The arms start without colliders. Check clearances and reachable travel throughout the intended stroke. A toggle or incompatible travel limits can jam the linkage. Monitor `ballGap` and refine the step and solver iterations, especially with soft mounts, heavy uprights or strong impacts.
+
+### MacPherson front suspension
+
+[vehicle-macpherson.json](../../examples/vehicle-macpherson.json) places a steering rack and two telescoping front struts on a vertically guided car. Each front upright connects to a hinged control arm by a lower ball joint. The upper sleeve can tilt about two perpendicular journals at the chassis. Its cylindrical guide on the upright permits sliding and twisting about the strut axis. The guide carries shear and bending. A spring and damper transfer thrust from the upright seat directly to the top mount. The rack and tie rods steer the uprights, including the change of wheel heading caused by suspension travel.
+
+Set `suspension.frontMacPherson` and `suspension.steering`. Supply a tyre with width and physical carriers as above. The front struts take precedence over `wishbone` and `shock` at the front only. You can use rear guides, wishbones or a dedicated rear linkage. For a front anti-roll bar, `pickup` follows the lower arm from the hinge midpoint (0) to the ball (1). Omit it to attach the drop link at the hub.
+
+| Field in `frontMacPherson` | Meaning |
+| --- | --- |
+| `lower.front`, `lower.back` | Two bearings define the arm hinge from back to front. |
+| `lower.ball` | Ball centre on the upright, outboard of the hinge. |
+| `lower.mass`, `lower.inertia` | Arm mass and moments about its centre, halfway between the bearing midpoint and ball. |
+| `mount`, `seat` | Chassis top mount and upright spring seat. Their line sets the initial guide axis. |
+| `mass`, `inertia` | Sleeve mass and moments about the initial midpoint of the mount and seat. |
+| `restLength`, `stiffness`, `damping` | Optional free strut length, spring rate and damping coefficient. Defaults are the vehicle values. |
+| `stops` | Optional [buffers](#yielding-bushings-and-progressive-stops) acting on seat-to-mount length. |
+
+All point coordinates are [outboard, up, forward] in metres relative to the **initial hub centre** in chassis axes. The outboard coordinate mirrors across the vehicle. State masses in kg and principal moments in kg m² in the initial chassis axes. Exclude arm and sleeve masses from the chassis and upright. Put the top mount above both the ball and seat. Aim the first chassis journal along the vector from seat to back bearing projected perpendicular to the guide. PhysJS constructs the perpendicular sleeve journal automatically.
+
+The axis from the moving lower ball to the top mount sets kingpin inclination and caster. Leave `steering.kingpin` at [0, 0]. Its offset would conflict with these hardpoints. At assembly the rack calibration holds the lower ball fixed and rotates the steering eye in three dimensions about this line. It solves the rod length constraint on the branch through neutral, including the eye's height change, then finds the signed stroke for mean heading `maxSteer`. Keep the inner eyes inboard of both the outer eyes and the lower balls. Verify clearances at full compression, rebound and steering lock. The check at assembly cannot rule out later linkage toggles.
+
+```ts
+import { readFileSync } from 'node:fs';
+import {
+  applyForce, applyVehicle, getVehicleSteeringState, getVehicleSuspensionState,
+  loadScenario, step,
+} from '@danielsimonjr/physjs';
+
+const { world, controllers } = loadScenario(
+  readFileSync('examples/vehicle-macpherson.json', 'utf8'), 'json'
+);
+const rig = controllers.get('rig');
+if (rig?.type !== 'wheeled') throw new Error('missing vehicle');
+const v = rig.vehicle;
+for (let i = 0; i < 160; i++) {
+  const angle = 2 * Math.PI * i / 160;
+  const p = Math.sin(angle);
+  for (const j of [0, 1]) {
+    const vertical = (j ? -850 : 1450) * p + 850 * Math.sin(2 * angle);
+    applyForce(world, v.struts![j]!.body, [280 * p, vertical, 450 * p]);
+  }
+  const steering = 0.018 * p / v.rack!.travel;
+  applyVehicle(world, v, { gear: 0, brake: 0, throttle: 0, steering }, 0.001);
+  step(world, 0.001);
+  if ((i + 1) % 10 === 0) {
+    const s = getVehicleSuspensionState(world, v)[0]!;
+    const rack = getVehicleSteeringState(world, v);
+    console.log(s.macPherson!.slide, s.damper!.length, rack.left.angle, rack.left.torque);
+  }
+}
+```
+
+Read `frontStrut.lower` for the arm body, pivot and ball handles. `frontStrut.body`, `top` and `guide` identify the sleeve and its two joints. Tune the spring at the strut's `shock` handle. The existing `joint` now controls chassis-down hub travel and its stops only. In `getVehicleSuspensionState`, `damper` describes the actual spring length and rate. `macPherson.slide` increases with compression from assembly. Its `axis` points from seat to mount. The state includes bearing camber before tyre tilt, lower hinge angle and rate, four joint gaps, centres and last-solve reactions in world axes. `ballForce`, `guideForce` and `guideTorque` act on the upright. `pivotForce` and `topForce` act on the arm and sleeve. The steering state and wheel `roadSteeringTorque` use the current kingpin line.
+
+#### Chrono 10 suspension and steering measurements
+
+The native control initializes `ChMacPhersonStrut` with `ChRackPinion` on a rigid chassis. It retains the rack guide, tie rods, lower arms, struts and parked spindles. A `ChLinkTSDA` replaces Chrono's prescribed rack motion with the same compliant drive as PhysJS, 36 kN/m and 2300 N s/m. The command, oscillating hub loads and time range match the script. The fixed stand holds the chassis at 0.62 m, removes the road and adds 3440 N upward at each front hub. The loaded stand uses the example's moving chassis, rear guides and four radial tyre loads. The reference host supplies the rear guides and unilateral tyre law. The tyre applies 200 kN/m times penetration minus 1200 N s/m times upward velocity, clipped to nonnegative thrust and zero out of contact.
+
+Each native corner includes an 8 kg upright, a 28 kg spindle, a 6 kg arm and a 5 kg sleeve. The PhysJS carrier combines upright and parked spindle at their common centre and includes 0.02 kg m² of shaft inertia about its bearing. At 2 kHz the native loaded stand reached 2.715° of steering, 0.445° of camber and 8.63 mm of axial travel. The table gives peak absolute differences over both sides at step one and every 10 ms through 160 ms. Vector errors use Euclidean norms. Chrono used implicit Euler with sparse LU. PhysJS used 128 iterations per step.
+
+| Maximum difference | 2 ms | 1 ms | 0.5 ms |
+| --- | ---: | ---: | ---: |
+| Fixed hub position (µm) | 53.65 | 27.8 | 14.49 |
+| Fixed heading (µrad) | 93.81 | 42.78 | 26.57 |
+| Fixed camber (µrad) | 30.11 | 16.22 | 9.152 |
+| Fixed sleeve centre (µm) | 6.393 | 3.244 | 1.657 |
+| Fixed guide force (N) | 1.432 | 0.7782 | 0.5664 |
+| Fixed tie rod force (N) | 2.051 | 1.532 | 1.527 |
+| Loaded hub position (µm) | 10.81 | 5.76 | 3.136 |
+| Loaded chassis height (µm) | 0.3307 | 0.1703 | 0.1341 |
+| Loaded rack travel (µm) | 16.29 | 8.881 | 5.033 |
+| Loaded rack force (N) | 1.072 | 0.614 | 0.3612 |
+| Loaded heading (µrad) | 117.1 | 63.31 | 35.71 |
+| Loaded camber (µrad) | 14.08 | 7.124 | 3.91 |
+| Loaded spring and damper force (N) | 0.9091 | 0.4578 | 0.2246 |
+| Loaded guide force (N) | 0.9782 | 0.5494 | 0.4194 |
+| Loaded tie rod force (N) | 1.574 | 1.573 | 1.572 |
+| Front radial force (N) | 1.653 | 0.8162 | 0.4026 |
+
+At 1 kHz, the direct TypeScript and resumed Wasm runs agreed on all samples, final wheel states and world checksums. The repeats used the same JavaScript vehicle controller, loaded the scenario through YAML and restored checkpoints at 25, 93 and 126 ms.
+
+The peak tie rod error on the loaded stand occurs at the first sample. Reducing step size alone leaves it near 1.57 N. At 500 Hz, increasing iterations from 32 through 64, 96, 128, 192 and 320 reduced this first-step discrepancy from 16.47 N through 3.098, 3.076, 1.574 and 0.274 N to 0.00673 N. Check both timestep and solver convergence before using reactions to size components.
+
+The controls use ideal bearings, coincident spring and damper eyes, synthetic hardpoints, parked spindles and zero road friction. The separate rolling and rear three-link test checks steering feedback, a lower-arm anti-roll bar and checkpoint replay in PhysJS. The reference data cover the loaded suspension and steering stand only. Sleeve flexibility, mount compliance, spring-seat friction and tie-rod play remain outside this model.
 
 ### Semi-trailing rear suspension
 
@@ -1031,7 +1116,7 @@ Add `suspension.steering` to a physical TMeasy, TMsimple, PAC89, PAC02 or Chrono
 
 A prismatic joint guides the rack along chassis X. Two rigid distance constraints join its eyes to the moving uprights. In a sliding suspension, the two front guides become cylindrical joints with translation and rotation along the kingpin. On a wishbone, both spherical joints and their arms move by the specified kingpin offset at assembly. The line through the balls is the steering axis. Removing the front yaw locks leaves steering to the tie rods. Rear suspension geometry stays unchanged.
 
-At assembly the solver projects the tie rods and steering arms onto the XZ plane. It follows the triangle containing the initial pose and finds the signed rack displacement that gives the requested **mean** front heading `maxSteer`. Both inner eyes must lie inboard of the matching outer eye and kingpin. Invalid geometry, zero steering leverage, unreachable lock or excessive initial toe raises an error before assembly. The physical rack has symmetric travel stops. For the trailing geometry in the measurements below, 0.5 rad mean heading requires −67.9522 mm of rack travel and gives 0.43183 and 0.56817 rad left and right wheel angles.
+For guided and wishbone suspensions, the solver projects the tie rods and steering arms onto the XZ plane. It follows the triangle containing the initial pose and finds the signed rack displacement that gives the requested **mean** front heading `maxSteer`. Both inner eyes must lie inboard of the matching outer eye and kingpin. Invalid geometry, zero steering leverage, unreachable lock or excessive initial toe raises an error before assembly. The physical rack has symmetric travel stops. For the trailing geometry in the measurements below, 0.5 rad mean heading requires −67.9522 mm of rack travel and gives 0.43183 and 0.56817 rad left and right wheel angles.
 
 Input `steering` in [−1, 1] selects a fraction of this signed displacement. As the suspension moves, the relationship between displacement and wheel angles changes. A difference in height between the rack and an outer eye can steer the wheel even with a constant target. Without a steering column, the implicit actuator pulls the rack towards the target with force k × (target − position) − c × speed, clipped to ±`maxForce`. The chassis receives the opposite reaction. Servo lag, road load and compliance can all change the actual wheel heading.
 
@@ -1045,7 +1130,7 @@ Input `steering` in [−1, 1] selects a fraction of this signed displacement. As
 
 The rack and bearings participate in controller enable, detach and checkpoint operations. Tyre queries ignore the rack and any column bodies. Removing a tie rod, replacing the actuator with a velocity drive or locking the front steering freedom invalidates the controller. Both public steering accessors require a physical rack. Omitting `suspension.steering` keeps the original prescribed steering model.
 
-This model has one front rack, rigid massless tie rods, an initially vertical kingpin and optional column dynamics. It omits independent caster, kingpin inclination settings and tie-rod joint play. The nominal geometry check covers the initial suspension height. Verify reachable travel and clearance under combined steering, suspension and bushing motion. Monitor tie-rod errors, avoid linkage toggles and increase solver iterations when transient steering forces matter.
+This model has one front rack, rigid massless tie rods and optional column dynamics. Guided carriers and wishbones start with vertical kingpins. The [MacPherson strut](#macpherson-front-suspension) uses the top mount and lower ball to set inclination and caster, with separate three-dimensional rack calibration. It requires the default `kingpin` offset. Tie-rod joint play is omitted. The nominal geometry check covers the initial suspension height. Verify reachable travel and clearance under combined steering, suspension and bushing motion. Monitor tie-rod errors, avoid linkage toggles and increase solver iterations when transient steering forces matter.
 
 ### Handwheel, pinion and electric assist
 

@@ -34,6 +34,15 @@ import {
   type VehicleThreeLinkAxleOptions,
   type VehicleThreeLinkAxleState,
 } from './vehicle-three-link';
+import {
+  checkedMacPherson,
+  checkMacPherson,
+  mountMacPherson,
+  macPhersonState,
+  type VehicleMacPherson,
+  type VehicleMacPhersonOptions,
+  type VehicleMacPhersonState,
+} from './vehicle-macpherson';
 import { columnBodies } from './vehicle-column';
 import { fields, scalar } from './continuum/common';
 import { PendingLoads, requireEnabledChassis } from './dynamics/pending-loads';
@@ -119,6 +128,8 @@ export interface VehicleSuspensionOptions {
   readonly stops?: VehicleSuspensionStops;
   /** Two physical control arms and an upright in place of a sliding guide. */
   readonly wishbone?: VehicleWishboneOptions;
+  /** Replace the front suspension with telescoping struts. Requires steering. */
+  readonly frontMacPherson?: VehicleMacPhersonOptions;
   /** Replace rear guides or rear wishbones and shocks with two independent swept arms and their own coilovers. */
   readonly rearTrailingArm?: VehicleTrailingArmOptions;
   /** A rigid rear tube carried by two lower rods and a hinged triangular upper arm. */
@@ -138,6 +149,7 @@ export interface VehicleStrut {
   readonly body: BodyHandle;
   readonly joint: JointHandle;
   readonly wishbone?: VehicleWishbone;
+  readonly frontStrut?: VehicleMacPherson;
   readonly trailingArm?: VehicleTrailingArm;
   readonly leafAxle?: VehicleLeafAxle;
   readonly threeLinkAxle?: VehicleThreeLinkAxle;
@@ -167,6 +179,7 @@ export interface VehicleSuspensionState extends VehicleStrut {
   readonly force: readonly number[];
   /** Link deflections and loads for an optional double-wishbone assembly. */
   readonly linkage?: VehicleWishboneState;
+  readonly macPherson?: VehicleMacPhersonState;
   /** Rear arm motion, alignment and reactions at both attachments. */
   readonly trailing?: VehicleTrailingArmState;
   /** Shared axle motion, guide reactions and this hub attachment. */
@@ -190,6 +203,7 @@ export function checkedSuspension(
     'limits',
     'stops',
     'wishbone',
+    'frontMacPherson',
     'rearTrailingArm',
     'rearLeafAxle',
     'rearThreeLinkAxle',
@@ -203,6 +217,8 @@ export function checkedSuspension(
     ).length > 1
   )
     throw new RangeError('choose either rear trailing arms, a leaf axle or a three-link axle');
+  if (input.frontMacPherson !== undefined && !input.steering)
+    throw new RangeError('front MacPherson struts require a physical steering rack');
   const inertia = Object.freeze(
     readValue('carrier inertia', input.inertia, { components: 3, rule: 'positive' })
   );
@@ -240,6 +256,9 @@ export function checkedSuspension(
     ...(input.rearThreeLinkAxle !== undefined && {
       rearThreeLinkAxle: checkedThreeLinkAxle(input.rearThreeLinkAxle, track, initialLength),
     }),
+    ...(input.frontMacPherson !== undefined && {
+      frontMacPherson: checkedMacPherson(input.frontMacPherson),
+    }),
     ...checkedAxles(input),
     ...(input.steering !== undefined && { steering: checkedSteering(input.steering) }),
   });
@@ -254,7 +273,7 @@ export function mountStruts(
   o: VehicleOptions,
   s: ReturnType<typeof checkedSuspension>
 ): { struts: readonly VehicleStrut[]; rack?: VehicleSteeringRack } {
-  const travel = s.steering ? rackTravel(s.steering, o) : 0;
+  const travel = s.steering ? rackTravel(s.steering, o, s.frontMacPherson) : 0;
   const pose = bodyPose(world, chassis);
   const axis = directionToWorld(pose, [0, -1, 0]);
   const angularVelocity = getAngularVelocity(world, chassis);
@@ -284,13 +303,18 @@ export function mountStruts(
         angularVelocity,
       });
       const rear = i >= 2 && !!(s.rearTrailingArm || beam);
+      const frontStrut = i < 2 ? s.frontMacPherson : undefined;
       if (rear || s.wishbone || knuckle) {
-        // Two balls locate a wishbone upright. Otherwise use a cylindrical
-        // guide on the kingpin. A tie rod determines yaw wherever fitted.
+        // Arm and beam linkages locate their own uprights. A guided
+        // knuckle instead rotates and slides along its kingpin.
         const pivot = knuckle?.pivot ?? localHub;
-        const guide = rear || s.wishbone ? localHub : pivot;
+        const guide = rear || frontStrut || s.wishbone ? localHub : pivot;
         const lockedAxes =
-          rear || (s.wishbone && knuckle) ? 0 : s.wishbone ? JointAxesMask.AngX : cylinderMask;
+          rear || frontStrut || (s.wishbone && knuckle)
+            ? 0
+            : s.wishbone
+              ? JointAxesMask.AngX
+              : cylinderMask;
         const joint = addJoint(world, {
           type: 'generic',
           bodyA: chassis,
@@ -304,7 +328,8 @@ export function mountStruts(
             LinX: {
               limits: s.limits,
               ...(!s.shock &&
-                !rear && {
+                !rear &&
+                !frontStrut && {
                   motor: {
                     target: o.restLength,
                     stiffness: o.stiffness,
@@ -317,6 +342,12 @@ export function mountStruts(
         });
         // With an arm or a beam the chassis-down coordinate controls
         // only projected travel limits and optional buffers.
+        if (frontStrut)
+          return Object.freeze({
+            body,
+            joint,
+            ...mountMacPherson(world, chassis, body, pose, localHub, o, frontStrut),
+          });
         if (rear && beam)
           return Object.freeze({ body, joint, ...beam(body, position, Math.sign(x)) });
         if (rear && s.rearTrailingArm)
@@ -373,6 +404,7 @@ export function checkStruts(world: World, vehicle: Vehicle, active = false) {
     trailingArm,
     leafAxle,
     threeLinkAxle,
+    frontStrut,
     shock,
   } of vehicle.struts) {
     const record = getJoint(world, joint);
@@ -383,7 +415,7 @@ export function checkStruts(world: World, vehicle: Vehicle, active = false) {
       record?.type !== (generic ? 'generic' : 'prismatic') ||
       record.bodyA !== vehicle.chassis ||
       record.bodyB !== body ||
-      (rear || vehicle.options.suspension?.shock
+      (rear || frontStrut || vehicle.options.suspension?.shock
         ? drive || record.motor
         : drive?.target === undefined) ||
       getBodyType(world, body) !== 'dynamic'
@@ -391,17 +423,19 @@ export function checkStruts(world: World, vehicle: Vehicle, active = false) {
       throw new RangeError('vehicle strut is missing or detached');
     if (
       tieRod &&
-      (record.axisControls?.AngX || record.lockedAxes !== (wishbone ? 0 : cylinderMask))
+      (record.axisControls?.AngX ||
+        record.lockedAxes !== (wishbone || frontStrut ? 0 : cylinderMask))
     )
       throw new RangeError('steering kingpin is locked or has conflicting controls');
-    if (rear) {
+    if (rear || frontStrut) {
       if (
         record.lockedAxes ||
         Object.keys(record.axisControls ?? {}).length !== 1 ||
         !record.axisControls?.LinX?.limits
       )
-        throw new RangeError('invalid rear suspension travel control');
-      if (leafAxle) checkLeafAxle(world, vehicle.chassis, body, leafAxle, shock, active);
+        throw new RangeError('invalid suspension travel control');
+      if (frontStrut) checkMacPherson(world, vehicle.chassis, body, frontStrut, shock, active);
+      else if (leafAxle) checkLeafAxle(world, vehicle.chassis, body, leafAxle, shock, active);
       else if (threeLinkAxle)
         checkThreeLinkAxle(world, vehicle.chassis, body, threeLinkAxle, shock, active);
       else checkTrailingArm(world, vehicle.chassis, body, trailingArm!, shock, active);
@@ -445,6 +479,9 @@ export function getVehicleSuspensionState(
     const threeLink = strut.threeLinkAxle
       ? threeLinkAxleState(world, pose, body, strut.threeLinkAxle)
       : undefined;
+    const macPherson = strut.frontStrut
+      ? macPhersonState(world, pose, body, strut.frontStrut)
+      : undefined;
     const linkage = wishbone ? wishboneState(world, pose, body, wishbone) : undefined;
     const { position, speed } =
       leaf || threeLink || trailing || wishbone || strut.tieRod
@@ -457,6 +494,7 @@ export function getVehicleSuspensionState(
     const damper = strut.shock !== undefined ? shockState(world, strut.shock, speed) : undefined;
     const shockAxis = damper && unit(sub(damper.pickup, damper.mount));
     let total = linkage ? add(force, add(linkage.upper.ballForce, linkage.lower.ballForce)) : force;
+    if (macPherson) total = add(total, add(macPherson.ballForce, macPherson.guideForce));
     if (leaf) total = add(total, leaf.carrierForce);
     if (threeLink) total = add(total, threeLink.carrierForce);
     if (trailing) total = add(total, trailing.carrierForce);
@@ -489,6 +527,7 @@ export function getVehicleSuspensionState(
       ...(linkage && { linkage }),
       ...(trailing && { trailing }),
       ...(leaf && { leaf }),
+      ...(macPherson && { macPherson }),
       ...(threeLink && { threeLink }),
     };
   });
@@ -520,9 +559,11 @@ export function suspensionBodies({
   trailingArm,
   leafAxle,
   threeLinkAxle,
+  frontStrut,
 }: VehicleStrut) {
   const bodies = wishbone ? [body, wishbone.upper.body, wishbone.lower.body] : [body];
   if (trailingArm) bodies.push(trailingArm.body);
+  if (frontStrut) bodies.push(frontStrut.body, frontStrut.lower.body);
   if (leafAxle) bodies.push(leafAxle.body);
   if (threeLinkAxle)
     bodies.push(threeLinkAxle.body, threeLinkAxle.triangle.body, threeLinkAxle.lower.body);

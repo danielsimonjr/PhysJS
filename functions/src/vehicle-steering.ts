@@ -29,6 +29,7 @@ import {
   type VehicleColumnOptions,
   type VehicleColumnState,
 } from './vehicle-column';
+import type { VehicleMacPhersonOptions } from './vehicle-macpherson';
 import type { Vehicle, VehicleOptions } from './vehicle';
 import type { VehicleStrut } from './vehicle-suspension';
 import { addBody, getAngularVelocity, getBodyType, isBodyEnabled } from './world/bodies';
@@ -42,7 +43,7 @@ export interface VehicleSteeringOptions {
   readonly mount: readonly number[];
   /** Outer tie-rod eye from the nominal hub [outboard,up,forward] in m. */
   readonly arm: readonly number[];
-  /** Kingpin line [outboard,forward] from the nominal hub in m. Default [0,0]. */
+  /** Kingpin line [outboard,forward] from the nominal hub in m. Keep [0,0] with frontMacPherson. */
   readonly kingpin?: readonly number[];
   /** Assembly toe-in in radians per front wheel. Default zero. */
   readonly toe?: number;
@@ -70,6 +71,8 @@ export interface VehicleTieRod {
   readonly joint: JointHandle;
   /** A point on the kingpin line, in carrier coordinates. */
   readonly kingpin: readonly number[];
+  /** Optional chassis-local upper end of a moving MacPherson steering axis. */
+  readonly upper?: Vec;
 }
 export interface VehicleTieRodState {
   /** Wheel heading relative to the chassis, positive towards +X, rad. */
@@ -147,10 +150,79 @@ export function checkedSteering(a: VehicleSteeringOptions) {
 
 type Steering = ReturnType<typeof checkedSteering>;
 
+// Hold the lower ball fixed. The outer eye traces a circle about the
+// instantaneous steering line. Solve the rod-distance equation on the
+// neutral branch, including vertical displacement of the steered eye.
+function macPhersonTravel(a: Steering, o: VehicleOptions, s: VehicleMacPhersonOptions) {
+  if (a.kingpin.some((x) => x !== 0))
+    throw new RangeError('MacPherson steering uses the actual lower ball and top mount');
+  if (Math.abs(a.toe) >= Math.PI / 2) throw new RangeError('toe outside forward wheel range');
+  const n = unit(sub(s.mount, s.lower.ball))!;
+  const center = add(s.lower.ball, scale(n, dot(n, sub(a.arm, s.lower.ball))));
+  const r = sub(a.arm, center),
+    t = cross(n, r);
+  const inner = [(a.span - o.track) / 2, a.mount[0]!, a.mount[1]!];
+  const arm = sub(a.arm, inner),
+    rod2 = dot(arm, arm),
+    r2 = dot(r, r);
+  const d = sub(inner, center),
+    B0 = dot(d, t);
+  if (!(inner[0]! < s.lower.ball[0]! && arm[0]! > 0 && Math.abs(B0) > 1e-10 * Math.sqrt(rod2 * r2)))
+    throw new RangeError('expected inboard rack eyes and positive steering leverage');
+  const forward = [-Math.sin(a.toe), 0, Math.cos(a.toe)];
+  const parallel = scale(n, dot(n, forward)),
+    x = sub(forward, parallel),
+    y = cross(n, x);
+  const angle = (q: number) => {
+    const v = [d[0]! + q, d[1]!, d[2]!];
+    const A = dot(v, r),
+      B = dot(v, t),
+      C = (r2 + dot(v, v) - rod2) / 2;
+    const c = C / Math.hypot(A, B);
+    if (!(Math.abs(c) < 1 - 1e-12)) return NaN;
+    const phase = Math.atan2(B, A) - Math.sign(B0) * Math.acos(c);
+    const component = (k: number) =>
+      parallel[k]! + Math.cos(phase) * x[k]! + Math.sin(phase) * y[k]!;
+    if (
+      component(2) <= 0 ||
+      arm[0]! + r[0]! * (Math.cos(phase) - 1) + t[0]! * Math.sin(phase) - q <= 0
+    )
+      return NaN;
+    return Math.atan2(component(0), component(2));
+  };
+  const sign = -Math.sign(B0);
+  const mean = (q: number) => (angle(sign * q) - angle(-sign * q)) / 2;
+  // Find the first crossing or the first loss of reach. Reject an
+  // unreachable target even if a disconnected solution exists beyond it.
+  let lo = 0,
+    hi = 0;
+  for (let i = 1; i <= 64; i++) {
+    hi = (arm[0]! * i) / 64;
+    const heading = mean(hi);
+    if (!Number.isFinite(heading) || heading >= o.maxSteer) break;
+    lo = hi;
+  }
+  for (let i = 0; i < 55; i++) {
+    const q = (lo + hi) / 2;
+    if (mean(q) < o.maxSteer) lo = q;
+    else hi = q;
+  }
+  const travel = sign * lo;
+  if (
+    travel === 0 ||
+    !(Math.abs(mean(lo) - o.maxSteer) < 1e-9) ||
+    !Number.isFinite(travel / a.pinionRadius) ||
+    !Number.isFinite(a.maxForce * a.pinionRadius)
+  )
+    throw new RangeError('maxSteer exceeds MacPherson rack travel');
+  return travel;
+}
+
 // With suspension held at assembly, a rod and steering arm form a triangle
 // in XZ. Follow the branch containing neutral, staying short of either toggle.
 // Keep the full-scale mean yaw equal to maxSteer for any feasible geometry.
-export function rackTravel(a: Steering, o: VehicleOptions) {
+export function rackTravel(a: Steering, o: VehicleOptions, strut?: VehicleMacPhersonOptions) {
+  if (strut) return macPhersonTravel(a, o, strut);
   const half = (o.track - a.span) / 2 + a.kingpin[0]!;
   const x = a.arm[0]! - a.kingpin[0]!,
     z = a.arm[2]! - a.kingpin[1]!;
@@ -253,7 +325,11 @@ export function mountSteering(
       strut = struts[i]!;
     const hub = [(side * o.track) / 2, y, z];
     const pivot = pointToWorld(pose, add(hub, [side * a.kingpin[0]!, 0, a.kingpin[1]!]));
-    const kingpin = Object.freeze(pointToLocal(bodyPose(world, strut.body), pivot));
+    const kingpin = strut.frontStrut
+      ? Object.freeze([...getJoint(world, strut.frontStrut.lower.ball)!.localAnchorB])
+      : Object.freeze(pointToLocal(bodyPose(world, strut.body), pivot));
+    const upper =
+      strut.frontStrut && Object.freeze([...getJoint(world, strut.frontStrut.top)!.localAnchorA]);
     const tie = addJoint(world, {
       type: 'distance',
       bodyA: body,
@@ -261,7 +337,10 @@ export function mountSteering(
       anchorA: pointToWorld(pose, add(mount, [(side * a.span) / 2, 0, 0])),
       anchorB: pointToWorld(pose, add(hub, [side * a.arm[0]!, a.arm[1]!, a.arm[2]!])),
     });
-    struts[i] = Object.freeze({ ...strut, tieRod: Object.freeze({ joint: tie, kingpin }) });
+    struts[i] = Object.freeze({
+      ...strut,
+      tieRod: Object.freeze({ joint: tie, kingpin, ...(upper && { upper }) }),
+    });
   }
   const column = a.column && mountColumn(world, chassis, pose, joint, mount, travel, a, a.column);
   return Object.freeze({ body, joint, travel, ...(column && { column }) });
@@ -313,7 +392,15 @@ export function heading(pose: Pose, upright: Pose) {
   return Math.atan2(f[0]!, f[2]!);
 }
 
+function steeringAxis(chassis: Pose, upright: Pose, tie: VehicleTieRod, pivot: Vec) {
+  if (!tie.upper) return directionToWorld(upright, [0, 1, 0]);
+  const n = unit(sub(pointToWorld(chassis, tie.upper), pivot), 1e-9);
+  if (!n) throw new RangeError('collapsed steering axis');
+  return n;
+}
+
 export function steeringMoment(
+  chassis: Pose,
   upright: Pose,
   tie: VehicleTieRod,
   point: Vec,
@@ -321,7 +408,7 @@ export function steeringMoment(
   couple: Vec
 ) {
   const pivot = pointToWorld(upright, tie.kingpin);
-  const axis = directionToWorld(upright, [0, 1, 0]);
+  const axis = steeringAxis(chassis, upright, tie, pivot);
   return dot(axis, add(cross(sub(point, pivot), force), couple));
 }
 
@@ -343,8 +430,8 @@ export function steeringState(world: World, v: Vehicle): VehicleSteeringState {
   function rod(s: VehicleStrut): VehicleTieRodState {
     const joint = getJoint(world, s.tieRod!.joint)!;
     const carrier = bodyPose(world, s.body);
-    const axis = directionToWorld(carrier, [0, 1, 0]);
     const pivot = pointToWorld(carrier, s.tieRod!.kingpin);
+    const axis = steeringAxis(pose, carrier, s.tieRod!, pivot);
     const inner = pointToWorld(bodyPose(world, rack.body), joint.localAnchorA);
     const outer = pointToWorld(carrier, joint.localAnchorB);
     const force = getJointReaction(world, s.tieRod!.joint).force;

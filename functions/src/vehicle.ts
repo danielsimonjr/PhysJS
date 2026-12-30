@@ -122,6 +122,11 @@ export type {
   VehicleAxleLinkOptions,
   VehicleAxleLinkState,
 } from './vehicle-three-link';
+export type {
+  VehicleMacPherson,
+  VehicleMacPhersonState,
+  VehicleMacPhersonOptions,
+} from './vehicle-macpherson';
 export type { VehicleLeafAxleOptions, VehicleLeafAxle, VehicleLeafAxleState } from './vehicle-leaf';
 export type { VehicleTreadState, VehicleTreadStrip } from './vehicle-tread';
 export type { VehicleCardan, VehicleCardanOptions, VehicleCardanState } from './vehicle-cardan';
@@ -490,13 +495,14 @@ export function createVehicle(world: World, chassis: BodyHandle, options: Vehicl
       options.tireContact === 'fourPoint' ||
       options.camber !== undefined ||
       options.suspension?.wishbone !== undefined ||
+      options.suspension?.frontMacPherson !== undefined ||
       options.suspension?.rearTrailingArm !== undefined ||
       options.suspension?.rearLeafAxle !== undefined ||
       options.suspension?.rearThreeLinkAxle !== undefined) &&
     (!hasTread(options.tire) || options.tire.width === undefined)
   )
     throw new RangeError(
-      'camber, wishbone, rear arm or beam, four-point and envelope contact require TMeasy, TMsimple, PAC89, PAC02 or Chrono Fiala tire width'
+      'camber, wishbone, MacPherson, rear arm or beam, four-point and envelope contact require TMeasy, TMsimple, PAC89, PAC02 or Chrono Fiala tire width'
     );
   if (
     options.tireIntegration !== undefined &&
@@ -907,7 +913,7 @@ function inertialWheels(
         : tread?.moment;
       const tie = strut?.tieRod;
       const roadSteeringTorque =
-        tie && force && moment ? steeringMoment(upright, tie, hub!, force, moment) : 0;
+        tie && force && moment ? steeringMoment(pose, upright, tie, hub!, force, moment) : 0;
       if (
         ![
           angle,
@@ -1130,7 +1136,7 @@ function inertialWheels(
       const supports = envelope?.supports ?? [{ hit: contact.hit, weight: 1 }];
       for (const { hit, weight } of supports)
         roadSteeringTorque +=
-          weight * steeringMoment(upright, tie, hit.point, contact.force, couple);
+          weight * steeringMoment(pose, upright, tie, hit.point, contact.force, couple);
       scalar('kingpin moment', roadSteeringTorque, 'finite');
     }
     const report = {

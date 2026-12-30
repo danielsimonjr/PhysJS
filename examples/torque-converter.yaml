@@ -6,16 +6,16 @@ assets:
   - { id: turbine, body: { type: dynamic, mass: 1, inertia: [2] } }
 instances:
   - { id: housing, asset: case }
-  - { id: pump, asset: impeller, position: [-1,0], angularVelocity: [100] }
-  - { id: output, asset: turbine, position: [1,0], angularVelocity: [40] }
+  - { id: pump, asset: impeller, position: [-1, 0], angularVelocity: [100] }
+  - { id: output, asset: turbine, position: [1, 0], angularVelocity: [40] }
 joints:
-  - { id: pump, type: revolute, bodyA: housing, bodyB: pump, anchorA: [-1,0] }
-  - { id: output, type: revolute, bodyA: housing, bodyB: output, anchorA: [1,0] }
+  - { id: pump, type: revolute, bodyA: housing, bodyB: pump, anchorA: [-1, 0] }
+  - { id: output, type: revolute, bodyA: housing, bodyB: output, anchorA: [1, 0] }
 torqueConverters:
   - id: fluid
     ports: [pump, output, { fixed: true }]
-    capacityFactor: [[0,10], [0.5,12], [1,22]]
-    torqueRatio: [[0,2], [0.5,1.4], [0.9,1], [1,1]]
+    capacityFactor: [[0, 10], [0.5, 12], [1, 22]]
+    torqueRatio: [[0, 2], [0.5, 1.4], [0.9, 1], [1, 1]]
 clutches:
   - id: lockup
     ports: [pump, output]

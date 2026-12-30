@@ -11,6 +11,7 @@ import {
   quaternionRotate,
 } from '@danielsimonjr/mathts-functions';
 import { BODY_FIELDS, type BodyTypeRecord, type World } from '@danielsimonjr/physjs-core';
+import { loadAtSlot } from './persistent-loads';
 import { locksAt } from '../world/mobility';
 
 const LINEAR = BODY_FIELDS.linearVelocity.components;
@@ -85,11 +86,13 @@ export function loadSample(
   const { fields } = world.bodies;
   const inverseMass = fields.inverseMass[slot]!;
   const gravityScale = fields.gravityScale[slot]!;
+  const held = loadAtSlot(world, slot);
   for (let k = 0; k < LINEAR; k++) {
     out[SAMPLE_LAYOUT.linear + k] =
-      world.gravity[k]! * gravityScale + fields.force[slot * LINEAR + k]! * inverseMass;
+      world.gravity[k]! * gravityScale +
+      (fields.force[slot * LINEAR + k]! + (held?.force[k] ?? 0)) * inverseMass;
   }
-  const alpha = torqueAcceleration(world, slot);
+  const alpha = torqueAcceleration(world, slot, held?.torque);
   if (alpha) out.set(alpha, SAMPLE_LAYOUT.angular);
   if (world.integrator === 'gyroscopic-euler') return;
   out[SAMPLE_LAYOUT.linearFactor] = 1 / (1 + dt * fields.linearDamping[slot]!);
@@ -97,12 +100,13 @@ export function loadSample(
 }
 
 /** Share the projected principal-axis transform with the WASM packer. */
-export function torqueAcceleration(world: World, slot: number) {
+export function torqueAcceleration(world: World, slot: number, persistent?: readonly number[]) {
   const { fields } = world.bodies;
   const at = slot * ANGULAR;
-  if (!anyNonZero(fields.torque, at, ANGULAR)) return;
+  if (!persistent && !anyNonZero(fields.torque, at, ANGULAR)) return;
   const q = Array.from(fields.rotation.subarray(slot * ORIENTATION, (slot + 1) * ORIENTATION));
   const inverseInertia = Array.from(fields.inverseInertia.subarray(at, at + ANGULAR));
   const torque = Array.from(fields.torque.subarray(at, at + ANGULAR));
+  if (persistent) for (let k = 0; k < ANGULAR; k++) torque[k]! += persistent[k]!;
   return worldInverseInertia(q, inverseInertia, torque, locksAt(world, slot)?.rotation);
 }

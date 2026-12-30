@@ -135,6 +135,13 @@ export {
   validateShape,
 } from './collision/shapes';
 export { applyForce, applyTorque } from './dynamics/loads';
+export {
+  setPersistentLoad,
+  addPersistentLoad,
+  clearPersistentLoad,
+  getPersistentLoad,
+  type PersistentLoad,
+} from './dynamics/persistent-loads';
 export type { LoadAdder } from './dynamics/loads';
 export { isSleeping, wakeBody } from './dynamics/sleep';
 export {

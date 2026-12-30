@@ -511,3 +511,26 @@ For a unit direction n and the offset r from the live centre of mass, the invers
 ### Rapier mobility comparison
 
 The [body inertia test](../../functions/tests/body-inertia.test.ts) reads 32 planar and 256 spatial measurements using Rapier 0.21.0. At four orientations, every combination of translation and rotation locks receives an off-centre impulse. The largest component differences in inverse mass, inverse principal moments and world inverse inertia were below 1.2 × 10⁻⁸ in 2D and 1.9 × 10⁻⁷ in 3D. The velocity differences at the centre and impulse point, including angular rates, were below 3.3 × 10⁻⁸ and 1.3 × 10⁻⁶ respectively in SI units. The tests also verify the angular pseudoinverse identity, point response, infinite moments, collider recentering and checkpoint restore. The pseudoinverse and point mass are checked algebraically. Rapier supplied the inverse response and measured velocities.
+
+## Persistent forces and torques
+
+`setPersistentLoad(world, body, { force, torque, point })` replaces the continuous load on a dynamic body. Missing components become zero. Use `addPersistentLoad` to accumulate more. An optional force point is expressed in world coordinates. PhysJS evaluates its moment about the current centre of mass at assignment and holds the resulting force and torque fixed in world space. To model a thruster that turns with the body, update it when the orientation changes.
+
+```ts
+import {
+  addBody, addPersistentLoad, clearPersistentLoad, createWorld, getPersistentLoad, step,
+} from '@danielsimonjr/physjs';
+
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const rotor = addBody(world, { type: 'dynamic', mass: 2, inertia: [2.5] });
+addPersistentLoad(world, rotor, { force: [1, 0], point: [0, 2] });
+step(world, 1 / 120);
+clearPersistentLoad(world, rotor, 'force');
+const held = getPersistentLoad(world, rotor); // { force: [0, 0], torque: [-2] }
+```
+
+Use `'torque'` to clear only the torque. Omitting the component clears both. Each edit wakes the body by default. Pass a final `false` to preserve its sleep state. Pausing retains the load, and changing the body type or removing the body discards it. Checkpoints include the stored values. One-step forces, one-step torques and gravity are independent. The rotational UPT observations include held and one-step loads. The asset and instance property `persistentLoad` accepts the same components in [JSON and YAML scenarios](../../examples/persistent-loads.yaml).
+
+### Rapier load comparison
+
+The [load tests](../../functions/tests/persistent-loads.test.ts) exercise four sequences of 72 steps against Rapier 0.21.0 with a 2 kg body, isotropic inertia, two force points and separate torque and force resets. At 120 Hz using one and four substeps in each dimension, the maximum absolute component differences were below 1.9 × 10⁻⁶ for load, 8.5 × 10⁻⁶ for linear and angular velocity, and 1.12 µm for position, in SI units. PhysJS checksums agreed after every step on TypeScript and both WASM paths. The reference cases use free motion. Collision splits, pause, sleep, checkpoints and rollback on invalid input are separate PhysJS tests.

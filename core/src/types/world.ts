@@ -32,6 +32,8 @@ export interface WorldOptions {
 export interface BodyStore {
   /** Solver frame in authored coordinates for bodies with automatic mass frames. */
   massFrames?: Map<BodyHandle, { position: number[]; rotation: number[] }>;
+  /** Constant world loads, keyed by generation-tagged dynamic bodies. */
+  persistentLoads?: Map<BodyHandle, { force: number[]; torque: number[] }>;
   /** Paused bodies retain their slots and component state. */
   disabled?: Map<BodyHandle, true>;
   /** Slots allocated in every column. */

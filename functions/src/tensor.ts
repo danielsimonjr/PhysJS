@@ -78,7 +78,7 @@ export interface UptRotationObservation {
 }
 
 /** Current spin and orbital observables about a fixed world origin, in SI units.
- * The torque rows include only the moment of accumulated force at the mass centre.
+ * The torque rows include the moment of one-step and persistent forces at the mass centre.
  * Total torque also includes the torque accumulator. Gravity and solver impulses are excluded.
  */
 export function uptRotation(world: World, body: BodyHandle, origin?: NumericInput) {
@@ -93,7 +93,8 @@ export function uptRotation(world: World, body: BodyHandle, origin?: NumericInpu
   const triple = (field: Float64Array) => Array.from(field.subarray(i, i + 3));
   const moments = triple(fields.inertia);
   const omega = directionToLocal(pose, triple(fields.angularVelocity));
-  const force = triple(fields.force);
+  const held = world.bodies.persistentLoads?.get(body);
+  const force = held ? add(triple(fields.force), held.force) : triple(fields.force);
   const momentum = scale(world.dims === 2 ? [...velocity, 0] : velocity, mass);
   const orbital = cross(r, momentum),
     forceMoment = cross(r, force);
@@ -142,7 +143,10 @@ export function uptRotation(world: World, body: BodyHandle, origin?: NumericInpu
   }
   const spin = directionToWorld(pose, localSpin);
   const angularMomentum = add(orbital, spin);
-  const torque = add(forceMoment, triple(fields.torque));
+  const torque = add(
+    forceMoment,
+    held ? add(triple(fields.torque), held.torque) : triple(fields.torque)
+  );
   if (![...angularMomentum, ...torque, rotationalEnergy].every(Number.isFinite))
     throw new RangeError('rotational observation overflow');
   return { rows, spin, orbital, angularMomentum, rotationalEnergy, torque };

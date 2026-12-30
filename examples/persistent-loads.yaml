@@ -1,0 +1,13 @@
+version: 1
+world: { dims: 2, gravity: [0, -2] }
+assets:
+  - id: rotor
+    body: { type: dynamic, mass: 2, inertia: [2.5] }
+    persistentLoad: { force: [0, 4], torque: [1] }
+instances:
+  - { id: level, asset: rotor }
+  - id: offCentre
+    asset: rotor
+    position: [1, 1]
+    persistentLoad: { force: [2, 0], point: [1, 2] }
+  - { id: unpowered, asset: rotor, persistentLoad: {} }

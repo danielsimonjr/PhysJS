@@ -196,6 +196,8 @@ export function removeBody(world: World, handle: BodyHandle): void {
   if (frames?.delete(handle) && !frames.size) delete world.bodies.massFrames;
   world.targets?.delete(handle);
   world.locks?.delete(handle);
+  const loads = world.bodies.persistentLoads;
+  if (loads?.delete(handle) && !loads.size) delete world.bodies.persistentLoads;
   world.solver.freshContacts?.delete(handle);
   world.solver.bodyOptions?.delete(handle);
   removeBodyColliders(world, handle);

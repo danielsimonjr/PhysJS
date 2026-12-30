@@ -74,7 +74,7 @@ function* integrating(world: World): Generator<[number, BodyTypeRecord]> {
  * 3. the constraint solver: contacts (PGS with friction, restitution and warm
  *    start) and joint rows; spring joints act as loads before step 1;
  * 4. the position phase, then (2-D only) every body projected back onto the plane;
- * 5. sleep timers, then every applied force and torque is reset.
+ * 5. sleep timers, then one-step force and torque accumulators are reset.
  *
  * The result depends only on the world state and `dt`.
  */

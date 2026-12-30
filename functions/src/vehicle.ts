@@ -37,7 +37,7 @@ import {
   type VehicleSpinTransport,
 } from './vehicle-spin';
 import { PendingLoads, requireEnabledChassis } from './dynamics/pending-loads';
-import { checkTireRadius, prepareTMeasy, radialForce } from './tmeasy';
+import { checkTireRadius, hasTread, prepareTread, radialForce } from './tmeasy';
 import { fourPointContact, type TireFourPointContact } from './tire-four-point';
 import { mixedTread, solveTread, type VehicleTreadState } from './vehicle-tread';
 import {
@@ -159,15 +159,15 @@ export interface VehicleOptions {
   readonly soilShear?: SoilContactShear;
   /** Split tire support between exposed pavement and soil. Requires suspension and tread strips. */
   readonly mixedTerrain?: boolean;
-  /** TMeasy terrain sampling. Four-point and envelope methods use a +Y-up terrain. Default ray. */
+  /** TMeasy or TMsimple terrain sampling. Four-point and envelope methods use a +Y-up terrain. Default ray. */
   readonly tireContact?: 'ray' | 'envelope' | 'fourPoint';
-  /** Equal-width lateral TMeasy elements (1–64). Requires envelope contact and explicit integration. */
+  /** Equal-width lateral tread elements (1–64). Requires envelope contact and explicit integration. */
   readonly treadStrips?: number;
-  /** TMeasy slip and rolling moment sampled at entering speeds or solved implicitly (default). */
+  /** TMeasy or TMsimple slip and rolling moment sampled at entering speeds or solved implicitly (default). */
   readonly tireIntegration?: 'explicit' | 'implicit';
   /** Optional physical wheel carriers. Without these, suspension is massless. */
   readonly suspension?: VehicleSuspensionOptions;
-  /** Per-wheel spindle tilt in radians, positive toward local +Y. Requires TMeasy width. */
+  /** Per-wheel spindle tilt in radians, positive toward local +Y. Requires TMeasy or TMsimple width. */
   readonly camber?: readonly number[];
   /** Optional tire/road friction mixing for the inertial model. */
   readonly frictionRule?: CombineRule;
@@ -177,7 +177,7 @@ export interface VehicleOptions {
   readonly drivetrainInertia?: number;
   /** Optional two-map engine, automatic shift schedule and physical flywheel. Requires wheel inertia. */
   readonly automatic?: AutomaticTransmissionOptions;
-  /** Physical engine, converter, shifts and differentials. Requires explicit TMeasy. */
+  /** Physical engine, converter, shifts and differentials. Requires explicit TMeasy or TMsimple. */
   readonly shaftDrive?: VehicleShaftDriveOptions;
   /** Apply the vector reaction due to steering, carrier and chassis rotation. */
   readonly spinTransport?: boolean;
@@ -295,7 +295,7 @@ export interface VehicleState {
   readonly spinAxes?: readonly number[];
   readonly wheelSpeeds: readonly number[];
   readonly wheelAngles: readonly number[];
-  /** TMeasy only. One longitudinal/lateral displacement pair (m) per wheel and strip, wheel first. */
+  /** TMeasy and TMsimple. One longitudinal/lateral displacement pair (m) per wheel and strip, wheel first. */
   readonly bristles?: readonly number[];
 }
 
@@ -425,10 +425,10 @@ export function createVehicle(world: World, chassis: BodyHandle, options: Vehicl
   if (
     options.shaftDrive !== undefined &&
     (options.tireIntegration !== 'explicit' ||
-      options.tire?.model !== 'tmeasy' ||
+      !hasTread(options.tire) ||
       options.automatic !== undefined)
   )
-    throw new RangeError('shaftDrive requires explicit TMeasy and excludes automatic');
+    throw new RangeError('shaftDrive requires explicit TMeasy or TMsimple and excludes automatic');
   if (options.automatic !== undefined && !options.tire)
     throw new RangeError('automatic transmission requires an inertial tire model');
   if (!Array.isArray(options.gears) || !options.gears.length)
@@ -460,17 +460,17 @@ export function createVehicle(world: World, chassis: BodyHandle, options: Vehicl
       options.tireContact === 'fourPoint' ||
       options.camber !== undefined ||
       options.suspension?.wishbone !== undefined) &&
-    (options.tire?.model !== 'tmeasy' || options.tire.width === undefined)
+    (!hasTread(options.tire) || options.tire.width === undefined)
   )
     throw new RangeError(
-      'camber, wishbone, four-point and envelope contact require TMeasy tire width'
+      'camber, wishbone, four-point and envelope contact require TMeasy or TMsimple tire width'
     );
   if (
     options.tireIntegration !== undefined &&
-    (options.tire?.model !== 'tmeasy' ||
+    (!hasTread(options.tire) ||
       (options.tireIntegration !== 'explicit' && options.tireIntegration !== 'implicit'))
   )
-    throw new RangeError('expected explicit or implicit TMeasy integration');
+    throw new RangeError('expected explicit or implicit TMeasy or TMsimple integration');
   if (options.mixedTerrain !== undefined && typeof options.mixedTerrain !== 'boolean')
     throw new TypeError('mixedTerrain must be boolean');
   if (options.mixedTerrain && (!options.suspension || options.treadStrips === undefined))
@@ -482,18 +482,18 @@ export function createVehicle(world: World, chassis: BodyHandle, options: Vehicl
   }
   if (options.tireContact === 'envelope' || options.tireContact === 'fourPoint')
     scalar('squared radius', options.radius ** 2);
-  if (options.suspension !== undefined && options.tire?.model !== 'tmeasy')
-    throw new RangeError('unsprung suspension requires a TMeasy tire');
+  if (options.suspension !== undefined && !hasTread(options.tire))
+    throw new RangeError('unsprung suspension requires a TMeasy or TMsimple tire');
   if (
     options.soilShear !== undefined &&
-    (!options.suspension || options.tire?.model !== 'tmeasy' || options.tire.width === undefined)
+    (!options.suspension || !hasTread(options.tire) || options.tire.width === undefined)
   )
     throw new RangeError('soil shear requires physical suspension and tire width');
   if (options.tire !== undefined) {
     const tire = checkedTire(options.tire);
-    if (tire.model === 'tmeasy' && options.tireContact === 'fourPoint')
+    if (hasTread(tire) && options.tireContact === 'fourPoint')
       scalar('squared width', tire.width! ** 2);
-    if (tire.model === 'tmeasy') checkTireRadius(tire, options.radius);
+    if (hasTread(tire)) checkTireRadius(tire, options.radius);
     const camber =
       options.camber === undefined
         ? undefined
@@ -535,7 +535,7 @@ export function createVehicle(world: World, chassis: BodyHandle, options: Vehicl
       ...(options.spinTransport && {
         spinAxes: initialSpinAxes(bodyPose(world, chassis), options),
       }),
-      ...(tire.model === 'tmeasy' && {
+      ...(hasTread(tire) && {
         bristles: new Float64Array(8 * (options.treadStrips ?? 1)),
       }),
     };
@@ -612,7 +612,7 @@ function wheelSpin(
   if (explicit)
     return { angularSpeed: (remaining * dt) / inertia, brakeTorque, rollingTorque: sampled };
   if (smooth && rolling > 0) {
-    // The TMeasy rolling moment is proportional to tanh of the end rate.
+    // The tread rolling moment is proportional to tanh of the end rate.
     // Newton from zero approaches the unique positive root from below.
     const free = (Math.abs(remaining) * dt) / inertia,
       gain = (rolling * dt) / inertia;
@@ -634,14 +634,14 @@ function wheelSpin(
 /**
  * Implicit Euler for slip, wheel momentum and a quarter-car estimate of
  * relative road acceleration. Bracket each reaction within the traction
- * bound of the selected curve. TMeasy includes the elastic tread limit.
+ * bound of the selected curve. The tread law includes the elastic tread limit.
  */
 function solveTire(
   model: TireModel,
   input: TireInput,
   response: number,
   spin: (force: number) => ReturnType<typeof wheelSpin>,
-  tm?: ReturnType<typeof prepareTMeasy>
+  tm?: ReturnType<typeof prepareTread>
 ) {
   const bound = tm?.bound ?? input.normalLoad * input.friction;
   const tol = 1e-10 * Math.max(1, bound);
@@ -787,7 +787,7 @@ function inertialWheels(
     const frame = spindle(wheel, i);
     const hub = frame.strut ? getPosition(world, frame.strut.body) : undefined;
     const mixed =
-      soil && o.mixedTerrain && hub && model.model === 'tmeasy'
+      soil && o.mixedTerrain && hub && hasTread(model)
         ? mixedTread(world, soil, hub, frame.axle, o.radius, model.width!, filter)
         : undefined;
     return { ...frame, hub, mixed };
@@ -801,7 +801,7 @@ function inertialWheels(
     const { strut, upright, heading, nominal, axle, hub, mixed } = hubs[i]!;
     const mount = pointToWorld(pose, anchor);
     const loadedBody = strut?.body ?? chassis;
-    if ((ground || o.treadStrips !== undefined) && model.model === 'tmeasy') {
+    if ((ground || o.treadStrips !== undefined) && hasTread(model)) {
       const stride = 2 * (o.treadStrips ?? 1);
       const road =
         !ground || mixed
@@ -833,7 +833,7 @@ function inertialWheels(
         rollingTorque = 0,
         bristles = new Float64Array(stride),
       } = road ?? {};
-      // One brake, drive and inertia serve the whole tread. TMeasy uses
+      // One brake, drive and inertia serve the whole tread. Both tire laws use
       // effective rolling radius. Soil contributes its full hub moment.
       const soilTorque = ground ? dot(ground.torque, axle) : 0;
       const totalTorque = (tread?.axleTorque ?? 0) + soilTorque;
@@ -894,7 +894,7 @@ function inertialWheels(
       };
     }
     const useDisc = o.tireContact === 'envelope' || o.tireContact === 'fourPoint';
-    const disc = useDisc && model.model === 'tmeasy' && down[1]! < -1e-6;
+    const disc = useDisc && hasTread(model) && down[1]! < -1e-6;
     const center = disc ? (hub ?? add(mount, scale(down, o.restLength))) : undefined;
     const spring =
       disc && !strut ? { travel: o.restLength, stiffness: o.stiffness, tire: model } : undefined;
@@ -910,7 +910,7 @@ function inertialWheels(
     const hit = useDisc
       ? patch?.hit
       : raycast(world, hub ?? mount, down, hub ? o.radius : o.restLength + o.radius, filter);
-    const tilted = model.model === 'tmeasy' && model.width !== undefined;
+    const tilted = hasTread(model) && model.width !== undefined;
     const frame = patch ?? (tilted && hit ? tireFrame(axle, hit.normal) : undefined);
     const tangent =
       hit && dot(hit.normal, down) < -1e-6
@@ -932,7 +932,7 @@ function inertialWheels(
         rolling,
         dt,
         inertia,
-        model.model === 'tmeasy',
+        hasTread(model),
         explicit
       );
     if (hit && tangent) {
@@ -956,7 +956,7 @@ function inertialWheels(
             Math.min(o.restLength, o.radius + o.restLength - hit.distance));
       const depth = patch?.depth ?? (hub ? Math.max(0, o.radius - hit.distance) : undefined);
       const elastic =
-        depth !== undefined && model.model === 'tmeasy'
+        depth !== undefined && hasTread(model)
           ? radialForce(model, o.radius, depth)
           : o.stiffness * compression;
       // The rigid guide provides its own spring and damper. At an unsprung
@@ -977,7 +977,7 @@ function inertialWheels(
           angularSpeed: initial,
           ...(frame && { camber: frame.camber }),
           ...(depth !== undefined && { deflection: depth }),
-          ...(model.model === 'tmeasy' && model.startup && { time: world.time }),
+          ...(hasTread(model) && model.startup && { time: world.time }),
         };
         // Guide constraints couple carrier and sprung mass transversely.
         const supported =
@@ -985,10 +985,9 @@ function inertialWheels(
           (strut?.tieRod ? frontMass : 0) +
           (strut ? suspensionBodies(strut).reduce((sum, b) => sum + getMass(world, b), 0) : 0);
         const response = dt * (1 / supported + 4 * roadInverse);
-        const tm =
-          model.model === 'tmeasy'
-            ? prepareTMeasy(model, input, [state.bristles![2 * i]!, state.bristles![2 * i + 1]!])
-            : undefined;
+        const tm = hasTread(model)
+          ? prepareTread(model, input, [state.bristles![2 * i]!, state.bristles![2 * i + 1]!])
+          : undefined;
         if (tm) {
           radius = tm.effectiveRadius;
           rolling *= tm.startup;
@@ -1172,7 +1171,7 @@ function inertialWheels(
     flywheelReaction(loads);
   };
   if (soil !== undefined) {
-    if (!vehicle.struts || model.model !== 'tmeasy' || model.width === undefined)
+    if (!vehicle.struts || !hasTread(model) || model.width === undefined)
       throw new RangeError('soil wheels require physical suspension and tire width');
     const width = model.width;
     const treads = hubs.map(({ strut, axle, hub, mixed }, i) => {

@@ -360,7 +360,15 @@ export * from './soil';
 export * from './tracks';
 export * from './hydraulics';
 export * from './hydraulic-step';
-export { tmeasyNormalForce, type TMeasyCurve, type TMeasyModel } from './tmeasy';
+export {
+  tmeasyNormalForce,
+  tmsimpleNormalForce,
+  type TMeasyCurve,
+  type TMeasyModel,
+  type TMsimpleCurve,
+  type TMsimpleModel,
+} from './tmeasy';
+export { estimateTMsimpleTire, type TMsimpleEstimateOptions } from './tmsimple';
 export {
   sampleTireFourPoint,
   type TireFourPointContact,
@@ -378,6 +386,7 @@ export {
 export {
   evaluateTire,
   stepTMeasyTire,
+  stepTMsimpleTire,
   type TireModel,
   type TireInput,
   type TireForces,

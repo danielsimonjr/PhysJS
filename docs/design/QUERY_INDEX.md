@@ -163,7 +163,31 @@ Pass a [shape descriptor](COLLIDERS.md), optional world `position` and optional 
 
 For `timeOfImpact`, supply total world `displacement` in metres and `angularDisplacement` in radians on either shape. Both default to zero. A planar spin is `[angle]`. A spatial spin is the world axis times the angle. With `angularDisplacement`, the shape turns at constant angular speed about a translating `pivot`, given in world coordinates at the start and defaulting to the shape position. Angles can span a full turn. With constant velocities, multiply by the interval duration before calling and multiply the returned fraction by that duration to get seconds.
 
-The search includes both ends of `[0, maxFraction]`, with `maxFraction` in [0, 1] and defaulting to one. The first approach to within `targetDistance` metres (default zero) returns the fraction and distance fields at that pose. An initial overlap or a gap already within the target gives fraction zero, even for separating motion. `initialOverlap` indicates initial penetration beyond the 1 nm collision tolerance. A miss gives `undefined`. Conservative advancement uses up to 64 iterations for fixed orientations and 256 for rotation. Difficult grazing or many-turn sweeps can exhaust the budget and throw a `RangeError`. Split long intervals to reduce angular travel per call. Large world coordinates can limit precision in the returned world points.
+The search includes both ends of `[0, maxFraction]`, with `maxFraction` in [0, 1] and defaulting to one. The first approach to within `targetDistance` metres (default zero) returns the fraction and distance fields at that pose. By default, an initial overlap or a gap already within the target gives fraction zero, even for separating motion. `initialOverlap` indicates initial penetration beyond the 1 nm collision tolerance. A miss gives `undefined`. Conservative advancement uses up to 64 iterations for fixed orientations and 256 for rotation. Difficult grazing or many-turn sweeps can exhaust the budget and throw a `RangeError`. Split long intervals to reduce angular travel per call. Large world coordinates can limit precision in the returned world points.
+
+### Relative velocity and local witnesses
+
+Use `castShapePair` for fixed orientations and two world velocities in metres per second. It searches the closed interval from zero to `maxTimeOfImpact` seconds, which defaults to one. A hit includes the same world witnesses and normal as `shapeDistance`, plus points and outward normals in the respective local frames at impact. Local points are computed before adding the common world translation. This preserves small features when the coordinates are large.
+
+```ts
+import { castShapePair } from '@danielsimonjr/physjs';
+
+const shape = { type: 'circle', radius: 0.5 } as const;
+const hit = castShapePair(
+  { shape, position: [0, 0], velocity: [4, 0] },
+  { shape, position: [8, 0], velocity: [2, 0] },
+  { maxTimeOfImpact: 4 }
+);
+console.log(hit?.timeOfImpact, hit?.localPointB); // 3.5 seconds, [-0.5, 0]
+```
+
+For both `castShapePair` and `timeOfImpact`, set `stopAtPenetration: false` to ignore initial contact at rest or moving apart. An initial approach still reports zero. A waypoint reversal can produce a later hit. The rotational search uses the closing velocity at the current witnesses. A tangential start on a rotating or curved path can hide a later return when the supporting plane cannot bound a separating interval.
+
+#### Rapier velocity cast comparison
+
+The [two-body tests](../../functions/tests/velocity-casts.test.ts) compare 576 Rapier 0.21.0 casts in 2D and 3D. A ball approaches, departs or travels with another ball, box or capsule. Two horizons, two target distances, both penetration policies and four starting gaps exercise the time and local frames. With `convention: 'rapier'`, all 216 hits and 360 misses matched. Of the hits, 120 occurred at the start. Peak time differences stayed below 137 µs. Peak component differences were below 8.79 mm for the local points and 0.000366 for the local normals.
+
+The default `'surface'` convention reports unit normals and surface witnesses, including 24 stationary cases that the native support-map cast skipped. It also matches the analytic approach times to 10 decimal places for these trials. The Rapier option skips stationary support-map casts and scales the two local normals and points for balls starting inside the target by their centre distance divided by the sum of the radii and the target distance. World fields keep their geometric meaning with either convention. The comparisons cover radial approaches. Tangent hits and ambiguous features can choose other witnesses.
 
 ### Cubic pivot and rotation paths
 

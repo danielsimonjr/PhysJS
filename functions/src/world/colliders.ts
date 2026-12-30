@@ -52,6 +52,7 @@ import { jointExcludes } from '../joints/joints';
 import { roundMass } from '../collision/round';
 import { roundedCoreMass, roundedMass } from '../collision/rounded-mass';
 import { validateShape } from '../collision/shapes';
+import { firstVertexMass, planarTriangle, fixedTensor, readMassOverride } from './collider-mass';
 import { refreshDerived, writeMassProperties } from './bodies';
 import { requireSlot } from './handles';
 import { readParam, readValue, rejectUnknownKeys, requireRecord } from './validate';
@@ -73,6 +74,7 @@ const DESCRIPTOR_KEYS: ReadonlySet<string> = new Set([
   'offset',
   'rotation',
   'massModel',
+  'massOverride',
   'fixInternalEdges',
   'contributesMass',
   'oneSided',
@@ -191,13 +193,15 @@ function buildRecord(
   validateShape(descriptor.shape);
   requireWorldShape(world, descriptor.shape);
   const shape = copyShape(descriptor.shape);
-  const density = readValue('density', descriptor.density, {
+  const inputDensity = readValue('density', descriptor.density, {
     components: 1,
     scalar: true,
     rule: 'positive',
   })[0]!;
+  const firstVertex = descriptor.massModel === 'firstVertex';
   if (
     descriptor.massModel !== undefined &&
+    !firstVertex &&
     (!('borderRadius' in shape) ||
       (descriptor.massModel !== 'core' && descriptor.massModel !== 'full'))
   )
@@ -212,16 +216,34 @@ function buildRecord(
   const surface = SURFACES.has(shape.type) || (core && shape.type === 'roundedTriangle');
   if (surface && descriptor.contributesMass !== undefined && descriptor.contributesMass !== false)
     throw new RangeError('a surface collider cannot contribute mass');
-  const props = surface
-    ? { dims: world.dims, centroid: [0, 0, 0], mass: 0, inertia: 0 }
-    : 'borderRadius' in shape
-      ? core
-        ? roundedCoreMass(shape, density)
-        : roundedMass(shape, density)
-      : shape.type === 'cylinder' || shape.type === 'cone'
-        ? roundMass(shape, density)
-        : massProperties(shape as MassPropertyShape, density);
-  if (!core && length(props.centroid) > 1e-9 * Math.max(1, Math.sqrt(props.mass / density))) {
+  const massOverride =
+    descriptor.massOverride === undefined
+      ? undefined
+      : readMassOverride(world, descriptor.massOverride);
+  if (surface && massOverride !== undefined)
+    throw new RangeError('massOverride requires a solid collider');
+  const density = massOverride === undefined ? inputDensity : 1;
+  const props = firstVertex
+    ? firstVertexMass(shape, density)
+    : surface
+      ? { dims: world.dims, centroid: [0, 0, 0], mass: 0, inertia: 0 }
+      : 'borderRadius' in shape
+        ? core
+          ? roundedCoreMass(shape, density)
+          : roundedMass(shape, density)
+        : shape.type === 'cylinder' || shape.type === 'cone'
+          ? roundMass(shape, density)
+          : massProperties(shape as MassPropertyShape, density);
+  const fixed = typeof massOverride === 'object' ? massOverride : undefined;
+  const mass = typeof massOverride === 'number' ? massOverride : (fixed?.mass ?? props.mass);
+  const effectiveDensity = massOverride === undefined ? density : mass / props.mass;
+  if (!(effectiveDensity > 0 && Number.isFinite(effectiveDensity)))
+    throw new RangeError('massOverride density out of range');
+  if (
+    !core &&
+    !firstVertex &&
+    length(props.centroid) > 1e-9 * Math.max(1, Math.sqrt(props.mass / density))
+  ) {
     throw new RangeError(
       `${shape.type} must be centred on its centroid; it is at [${props.centroid}]`
     );
@@ -241,17 +263,21 @@ function buildRecord(
         ]);
   // MathTS's tensor kernels consume column-major matrices. Planar bodies
   // need only the polar moment, so the other axes are locked afterwards.
-  const tensor =
-    typeof props.inertia === 'number'
+  const tensor = fixed
+    ? fixedTensor(fixed)
+    : typeof props.inertia === 'number'
       ? [0, 0, 0, 0, 0, 0, 0, 0, props.inertia]
       : props.inertia.flat();
+  if (typeof massOverride === 'number')
+    for (let k = 0; k < tensor.length; k++) tensor[k]! *= effectiveDensity;
   if (rotation && props.dims === 3) {
     // Rows of the inverse rotation are the columns of the forward rotation.
     rotateTensor(tensor, quaternionToRotationMatrix(quaternionConjugate(rotation)).flat(), tensor);
   }
-  const centroid = [props.centroid[0]!, props.centroid[1]!, props.centroid[2] ?? 0];
+  const localCentre = fixed ? (fixed.centroid ?? [0, 0, 0]) : props.centroid;
+  const centroid = [localCentre[0]!, localCentre[1]!, localCentre[2] ?? 0];
   const centroidOffset =
-    core && centroid.some(Boolean)
+    (core || firstVertex || fixed) && centroid.some(Boolean)
       ? ((rotation ? quaternionRotate([...rotation], centroid) : centroid) as [
           number,
           number,
@@ -259,11 +285,18 @@ function buildRecord(
         ])
       : undefined;
   if (offset || centroidOffset)
-    parallelAxis(tensor, tensor, props.mass, centreOffset({ offset, centroidOffset }));
-  if (!tensor.every(Number.isFinite) || !Number.isFinite(props.mass))
+    parallelAxis(tensor, tensor, mass, centreOffset({ offset, centroidOffset }));
+  if (!tensor.every(Number.isFinite) || !Number.isFinite(mass))
     throw new RangeError('non-finite collider mass properties');
   const inertia: [number, number, number] =
     props.dims === 3 ? [tensor[0]!, tensor[4]!, tensor[8]!] : [Infinity, Infinity, tensor[8]!];
+  if (
+    !surface &&
+    (!(mass > 0) ||
+      !Number.isFinite(1 / mass) ||
+      inertia.slice(world.dims === 2 ? 2 : 0).some((x) => !(x > 0) || !Number.isFinite(1 / x)))
+  )
+    throw new RangeError('collider mass properties out of range');
   const materials = Object.fromEntries(
     // Keep snapshots of worlds that never opted into radius scaling byte-compatible.
     MATERIAL_NAMES.filter(
@@ -287,8 +320,10 @@ function buildRecord(
   const contributesMass = surface ? false : descriptor.contributesMass;
   return {
     shape,
-    density,
-    mass: props.mass,
+    density: effectiveDensity,
+    mass,
+    ...(massOverride !== undefined && { massOverride }),
+    ...(firstVertex && { massModel: 'firstVertex' as const }),
     ...(fixInternalEdges && { fixInternalEdges }),
     ...(core && { massModel: 'core' as const }),
     ...(centroidOffset && { centroidOffset }),
@@ -707,6 +742,9 @@ export function readMaterial(material: Partial<Record<MaterialFieldName, number>
 export function setDensity(world: World, handle: ColliderHandle, density: number): void {
   const old = editable(world, handle);
   readValue('density', density, { components: 1, scalar: true, rule: 'positive' });
+  if (old.massOverride !== undefined) {
+    return changeMass(world, { handle, shape: old.shape, density }, old);
+  }
   const ratio = density / old.density;
   const scaled = (values: readonly number[]) =>
     values.map((x) => x * ratio) as [number, number, number];
@@ -727,27 +765,56 @@ export function setDensity(world: World, handle: ColliderHandle, density: number
   replace(world, handle, next);
 }
 
+/**
+ * Override a solid collider's mass. A number derives inertia from its geometry.
+ * An object supplies the local centroid and principal moments as well.
+ * Use setColliderShapes for simultaneous compound edits or setDensity to reset.
+ */
+export function setColliderMass(
+  world: World,
+  handle: ColliderHandle,
+  value: NonNullable<ColliderDescriptor['massOverride']>
+) {
+  const old = editable(world, handle);
+  if (value === undefined) throw new TypeError('massOverride is required');
+  changeMass(world, { handle, shape: old.shape, massOverride: value }, old);
+}
+
+function changeMass(world: World, edit: ColliderShapeEdit, old: ColliderRecord) {
+  const next = editedRecord(world, edit, old);
+  if (old.contributesMass !== false) aggregate(world, old.body, [next], new Set([edit.handle]))();
+  wakeDependents(world, edit.handle, old);
+  // Replace the complete record so returning to density drops obsolete
+  // centroid shifts and off-diagonal moments as well as the override itself.
+  world.colliders.byHandle.set(edit.handle, next);
+  wakeBody(world, old.body);
+}
+
 /** Replace geometry while retaining the handle, owner, material and interaction settings.
- * Omit offset or rotation to keep that component of the current local pose. */
+ * Omit offset or rotation to keep that component of the current local pose.
+ * Set density to clear a mass override, including on multiple parts at once. */
 export type ColliderShapeEdit = Pick<
   ColliderDescriptor,
   | 'shape'
   | 'offset'
   | 'rotation'
   | 'massModel'
+  | 'massOverride'
   | 'fixInternalEdges'
   | 'contributesMass'
   | 'oneSided'
   | 'ghostBefore'
   | 'ghostAfter'
-> & { readonly handle: ColliderHandle };
+> & { readonly handle: ColliderHandle; readonly density?: number };
 
 const EDIT_KEYS = new Set([
   'handle',
+  'density',
   'shape',
   'offset',
   'rotation',
   'massModel',
+  'massOverride',
   'fixInternalEdges',
   'contributesMass',
   'oneSided',
@@ -761,6 +828,8 @@ function editedRecord(
   previous: ColliderRecord
 ): ColliderRecord {
   const { handle: _handle, ...geometry } = edit;
+  if (geometry.density !== undefined && geometry.massOverride !== undefined)
+    throw new RangeError('an edit must choose either density or massOverride');
   const segment = edit.shape?.type === 'segment2d';
   const oneSided =
     geometry.oneSided !== undefined
@@ -779,10 +848,24 @@ function editedRecord(
   )
     throw new RangeError('supply updated ghost vertices or explicitly replace oneSided settings');
   const massModel =
-    geometry.massModel === undefined && edit.shape && 'borderRadius' in edit.shape
-      ? previous.massModel
-      : geometry.massModel;
+    geometry.massModel !== undefined
+      ? geometry.massModel
+      : previous.massModel === 'firstVertex'
+        ? edit.shape && planarTriangle(edit.shape)
+          ? previous.massModel
+          : undefined
+        : edit.shape && 'borderRadius' in edit.shape
+          ? previous.massModel
+          : undefined;
   const masslessCore = massModel === 'core' && edit.shape.type === 'roundedTriangle';
+  const massOverride =
+    geometry.density !== undefined
+      ? undefined
+      : geometry.massOverride !== undefined
+        ? geometry.massOverride
+        : masslessCore || SURFACES.has(edit.shape?.type)
+          ? undefined
+          : previous.massOverride;
   const contributesMass =
     geometry.contributesMass !== undefined
       ? flag('contributesMass', geometry.contributesMass)
@@ -797,20 +880,13 @@ function editedRecord(
         previous.fixInternalEdges &&
         faceted(edit.shape.type) && { fixInternalEdges: true }),
       ...(massModel !== undefined && { massModel }),
-      density: previous.density,
+      ...(massOverride !== undefined && { massOverride }),
+      density: geometry.density === undefined ? previous.density : geometry.density,
       ...(contributesMass !== undefined && { contributesMass }),
       ...(oneSided !== undefined && { oneSided }),
     },
     previous
   );
-  if (
-    !masslessCore &&
-    !SURFACES.has(next.shape.type) &&
-    (!(next.mass > 0) ||
-      !Number.isFinite(1 / next.mass) ||
-      next.inertia.slice(world.dims === 2 ? 2 : 0).some((x) => !(x > 0) || !Number.isFinite(1 / x)))
-  )
-    throw new RangeError('collider mass properties out of range');
   requireHalfSpaceOwner(world, previous.body, next.shape);
   return { body: previous.body, ...next };
 }

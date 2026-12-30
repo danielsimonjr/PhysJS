@@ -637,9 +637,36 @@ The [regression tests](../../functions/tests/reference-mixed.test.ts) check the 
 
 Mechanisms can exchange contact impulses with one another and with ordinary static, kinematic and dynamic bodies. Scene joints can constrain translation, rotation and travel between separate models. Ordinary world joints cannot use mapped link proxies. By default the world solves ordinary contacts and joints first, so a subsequent link impulse reaches the rest of a stack on later steps. Enable `coupleRigidBodies` for same-step propagation. Discrete link detection with a speculative margin is the default. Fast motion can tunnel. Enable [continuous link contacts](#continuous-link-contacts) for fast links and increase solver sweeps for crowded contact patches. Use shorter scene steps to check convergence. Dense joint solves and the rollback snapshot make this path best suited to small mechanisms.
 
+## Scalar mimic constraints
+
+A scalar link can follow the coordinate of another link on the same mechanism. Use the source **link ID** in `mimic.joint`. For [URDF imports](URDF.md#mimic-joints), PhysJS translates each source joint name to its child link ID automatically.
+
+```ts
+import { createMultibody, multibodyMimicState, stepMultibody } from '@danielsimonjr/physjs';
+
+const model = createMultibody({
+  gravity: [0, 0, 0],
+  links: [
+    { id: 'spool', type: 'revolute', mass: 2, inertia: [2, 2, 2] },
+    {
+      id: 'slide', type: 'prismatic', axis: [1, 0, 0], mass: 3, inertia: [3, 3, 3],
+      mimic: { joint: 'spool', multiplier: 0.5, offset: 0.25 },
+    },
+  ],
+});
+stepMultibody(model, 1 / 240, [0, 5]);
+console.log(multibodyMimicState(model, 'slide'));
+```
+
+The follower starts at 0.25 m and travels 0.5 m per radian of spool rotation. Omit the follower's `coordinate` and `speed` to derive both from the source. Explicit values must agree with the coupling and limits. A zero multiplier locks the follower. Forward references and chains are supported. The source or follower can be a hinge, revolute or prismatic joint. A floating root may support the mechanism.
+
+The tree arrays keep both coordinates. The solver projects the constraint row with coefficients −k on the source and +1 on the follower together with bilateral loops. This projection applies to forward dynamics, impulses, drives, limits and scene contacts. It recovers coordinate error over a substep. Inverse kinematics includes the residual in its objective and convergence checks. As with loops, `multibodyMassMatrix`, `multibodyJacobian` and `inverseDynamics` describe the open tree. Supply compatible positions and velocities when editing arrays directly.
+
+`multibodyMimicState(model, followerId)` returns the source ID, multiplier, offset, signed displacement and speed errors, follower impulse and mean effort and the corresponding mean source effort. Each reading covers one edge and its last accepted step. A source with several followers receives the sum of their source efforts. In the example, the slider sees an effective mass of 3 + 2 / 0.5² = 11 kg. The [impact test](../../functions/tests/urdf-mimic.test.ts) verifies 44 N s against a fixed obstacle when the slider reverses from +2 to −2 m/s, with 32 N s transferred from the spool.
+
 ## URDF and prescribed motion
 
-`multibodyFromUrdf(robot)` reads a [URDF import](URDF.md) at its authored zero pose, converts principal frames and axes, and retains gravity, stop bounds and fixed or floating root choice. Initial coordinates are clamped to the nearest allowed value if zero lies outside the limits. Actuator ratings remain available on `robot.ratings`.
+`multibodyFromUrdf(robot)` reads a [URDF import](URDF.md) at its imported home pose, converts principal frames and axes, and retains gravity, stop bounds and fixed or floating root choice. Scalar joints outside mimic groups start at the nearest allowed value to zero. Mimic groups start at their common feasible home pose. Actuator ratings remain available on `robot.ratings`.
 
 ```ts
 import { createUrdfMultibodyScene, importUrdf, stepMultibodyScene } from '@danielsimonjr/physjs';

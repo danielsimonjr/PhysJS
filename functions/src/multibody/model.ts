@@ -2,6 +2,7 @@ import { JOINT_TYPES, type JointTypeName, type NumericInput } from '@danielsimon
 import { unit } from '../collision/vector';
 import { fields, gravity, scalar, vector } from '../continuum/common';
 import { readValue } from '../world/validate';
+import { mimicGraph, type JointMimic } from '../joints/mimic';
 import { swingTwist } from './spherical';
 
 /** Joint-space PD servo. Target and speed use radians or metres. */
@@ -42,6 +43,8 @@ export interface MultibodyLink {
   readonly mass: number;
   readonly inertia: NumericInput;
   readonly limits?: NumericInput;
+  /** Source is the link ID of another scalar joint on this mechanism. */
+  readonly mimic?: JointMimic;
   readonly coordinate?: number;
   readonly speed?: number;
   readonly drive?: MultibodyDrive;
@@ -130,7 +133,20 @@ export interface MultibodyNode {
   drive: MultibodyDrive | undefined;
 }
 
+/** Bilateral scalar coupling. A is the source link and B the follower.
+ * The one-element reaction arrays refer to the follower's coordinate. */
+export interface MultibodyMimic {
+  readonly a: number;
+  readonly b: number;
+  readonly multiplier: number;
+  readonly offset: number;
+  readonly stabilization: number;
+  readonly impulse: Float64Array;
+  readonly force: Float64Array;
+}
+
 export interface Multibody {
+  readonly mimics?: readonly MultibodyMimic[];
   readonly links: readonly MultibodyNode[];
   readonly loops?: readonly MultibodyClosure[];
   readonly gravity: number[];
@@ -323,6 +339,8 @@ export function createMultibody(descriptor: MultibodyDescriptor): Multibody {
       drive: undefined,
     });
   }
+  const inputs = new Map((descriptor.links as readonly MultibodyLink[]).map((l) => [l.id, l]));
+  const { home, edges } = mimicGraph(inputs);
   for (const link of descriptor.links as readonly MultibodyLink[]) {
     fields('link', link, [
       'id',
@@ -335,6 +353,7 @@ export function createMultibody(descriptor: MultibodyDescriptor): Multibody {
       'inertia',
       'axis',
       'limits',
+      'mimic',
       'coordinate',
       'speed',
       'drive',
@@ -401,7 +420,10 @@ export function createMultibody(descriptor: MultibodyDescriptor): Multibody {
       position.push(...q);
       velocity.push(...optionalVector('angularVelocity', link.angularVelocity));
     } else if (!fixed) {
-      const q = link.coordinate === undefined ? 0 : scalar('coordinate', link.coordinate, 'finite');
+      const q =
+        link.coordinate === undefined
+          ? (home.get(link.id) ?? 0)
+          : scalar('coordinate', link.coordinate, 'finite');
       if (limits && (q < limits[0]! || q > limits[1]!))
         throw new RangeError('coordinate outside joint limits');
       position.push(q);
@@ -423,10 +445,43 @@ export function createMultibody(descriptor: MultibodyDescriptor): Multibody {
       drive: link.drive === undefined ? undefined : driveParameters(link.drive),
     });
   }
+  const mimics: MultibodyMimic[] = [];
+  // Home is in dependency order, independent of the tree traversal.
+  for (const id of home.keys()) {
+    const edge = edges.get(id);
+    if (!edge) continue;
+    const { multiplier, offset } = edge;
+    const a = indices.get(edge.joint)!,
+      b = indices.get(id)!;
+    const source = links[a]!,
+      follower = links[b]!;
+    const initial = inputs.get(id)!;
+    const q = scalar('mimic coordinate', multiplier * position[source.qIndex]! + offset, 'finite');
+    const v = scalar('mimic speed', multiplier * velocity[source.dof]!, 'finite');
+    const bounds = follower.limits;
+    if (
+      (initial.coordinate !== undefined && Math.abs(q - initial.coordinate) > 1e-12) ||
+      (initial.speed !== undefined && Math.abs(v - initial.speed) > 1e-12) ||
+      (bounds && (q < bounds[0]! - 1e-12 || q > bounds[1]! + 1e-12))
+    )
+      throw new RangeError('inconsistent initial mimic state');
+    position[follower.qIndex] = bounds ? Math.max(bounds[0]!, Math.min(bounds[1]!, q)) : q;
+    velocity[follower.dof] = v;
+    mimics.push({
+      a,
+      b,
+      multiplier,
+      offset,
+      stabilization: 1,
+      impulse: new Float64Array(1),
+      force: new Float64Array(1),
+    });
+  }
   const loops = descriptor.loops === undefined ? [] : compileLoops(descriptor.loops, indices);
   return {
     links,
     ...(loops.length > 0 && { loops }),
+    ...(mimics.length > 0 && { mimics }),
     gravity: gravity(descriptor.gravity),
     position: Float64Array.from(position),
     velocity: Float64Array.from(velocity),

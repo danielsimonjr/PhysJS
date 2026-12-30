@@ -1,0 +1,277 @@
+/** Frame-end continuous motion for recordings. Finish ordinary integration first,
+ * then clip fast bodies. Their velocity is available to the next contact solve. */
+import {
+  quaternionLog,
+  quaternionMultiply,
+  quaternionSlerp,
+} from '@danielsimonjr/mathts-functions';
+import { SOLVER_DEFAULTS } from '@danielsimonjr/physjs-core';
+import type { BodyHandle, ColliderHandle, ColliderRecord, World } from '@danielsimonjr/physjs-core';
+import type { BoxEvents } from './box-events';
+import { boxExtents, type BoxExtent } from './box-safety';
+import type { boxContactFilter, BoxShapeFilter } from './box-filters';
+import { continuousImpact, type ContinuousOptions } from './world/continuous';
+import { activeCollider, requireSlot } from './world/handles';
+import { getAngularVelocity, getBodyType, getLinearVelocity } from './world/bodies';
+import { writeColumn } from './world/storage';
+import { createDynamicTree } from './collision/dynamic-tree';
+import { eligiblePair, colliderAabb, groupsMatch } from './collision/broadphase';
+import { bodyPose, colliderPose, pointToLocal, pointToWorld, type Pose } from './collision/pose';
+import { isHalfSpace } from './collision/half-space';
+import { add, length, sub, scale, neg, cross, unit, dot } from './collision/vector';
+import { kernelOf } from './collision/shape-kernels';
+import { rigidMotion, motionBounds, rigidSweep, type Motion } from './collision/rigid-sweep';
+import { contactFaces, acceptSurfaceContact } from './collision/surface-contact';
+
+const slop = 0.005;
+
+// The native TOI routines target max(slop, rA + rB - slop) between
+// the two cores. PhysJS sweeps measure the surface gap. Cap positive
+// clearance at the host detection margin for ordinary contacts only.
+function sweep(a: Motion, b: Motion, limit: number, margin: number) {
+  const radii = kernelOf(a.shape).radius(a.shape) + kernelOf(b.shape).radius(b.shape);
+  const target = Math.max(slop - radii, -slop);
+  const skin = Math.min(margin, target);
+  return rigidSweep(a, b, skin, limit, false, target - skin + slop * 0.25);
+}
+
+interface MovingShape {
+  mover: Motion;
+  extent: BoxExtent;
+  endCenter: readonly number[];
+  planar: boolean;
+  chainDistance: number;
+  margin: number;
+}
+
+function boxImpact(
+  moving: MovingShape,
+  other: Motion,
+  target: ColliderRecord,
+  limit: number,
+  compound: boolean
+) {
+  const { mover, extent, endCenter, planar, margin, chainDistance } = moving;
+  const mesh = other.shape.type === 'triangle';
+  const sensor = target.sensor;
+  const fallback = planar
+    ? 0.25 * extent.min
+    : compound
+      ? Math.max(0.75 * extent.min, 4 * slop)
+      : Math.max(0.5 * extent.min, slop);
+  if (other.shape.type === 'triangle') {
+    // Box3D uses the wound face for the initial side and parallel-motion
+    // tests, including when the projectile has an off-axis centroid.
+    const [a, b, c] = other.shape.vertices.map((v) => pointToWorld(other.pose, Array.from(v)));
+    const n = unit(cross(sub(b!, a!), sub(c!, a!)));
+    if (!n) return;
+    const start = dot(n, sub(extent.center, a!));
+    const end = dot(n, sub(endCenter, a!));
+    if (start < 0 || ((!sensor || compound) && start - end < fallback && end > fallback)) return;
+  } else if (target.oneSided && other.shape.type === 'segment2d') {
+    // Box2D chain culling uses the minimum extent of the entire body.
+    // The retry below always uses the extent of the individual shape.
+    const [p, q] = other.shape.vertices;
+    const a = pointToWorld(other.pose, [p[0]!, p[1]!, 0]);
+    const edge = sub(pointToWorld(other.pose, [q[0]!, q[1]!, 0]), a);
+    if (length(edge) > slop) {
+      const n = unit([edge[1]!, -edge[0]!, 0])!;
+      const start = dot(n, sub(extent.center, a));
+      const end = dot(n, sub(endCenter, a));
+      if (start < 0 || (start - end < chainDistance && end > chainDistance)) return;
+    }
+  }
+  const first = sweep(mover, other, limit, margin);
+  if (!first || first.fraction >= limit) return;
+  if (first.fraction > 0 || (sensor && !mesh && !compound)) return { hit: first };
+  // Box3D explicitly omits this retry for convex pairs. Mesh triangles
+  // retry even for sensors. Box2D instead keeps a sensor's original hit.
+  if (!planar && !mesh) return;
+  const recoveryRadius = planar ? fallback : fallback + slop;
+  const reduced = rigidMotion(
+    { type: planar ? 'circle' : 'sphere', radius: recoveryRadius },
+    { ...mover.pose, position: extent.center },
+    mover.move,
+    mover.spin,
+    mover.pivot
+  );
+  const hit = sweep(reduced, other, limit, Infinity);
+  if (hit && hit.fraction > 0 && hit.fraction < limit) return { hit, recoveryRadius };
+  return;
+}
+
+// A Box mesh, height field or compound is one target. PhysJS stores
+// separate colliders for its pieces. Only the earliest hit can be vetoed,
+// and a sensor visitor consumes at most one slot per native target.
+function targetShapes(
+  candidates: ColliderHandle[],
+  bindings?: ReadonlyMap<ColliderHandle, BoxShapeFilter>
+) {
+  if (!bindings) return candidates.map((h) => [h]);
+  const groups = new Map<bigint, ColliderHandle[]>();
+  const result: ColliderHandle[][] = [];
+  for (const h of candidates) {
+    const id = bindings.get(h)?.shapeId;
+    const group = id !== undefined ? groups.get(id) : undefined;
+    if (group) group.push(h);
+    else {
+      const first = [h];
+      if (id !== undefined) groups.set(id, first);
+      result.push(first);
+    }
+  }
+  return result;
+}
+
+export function deferredSweeps(
+  world: World,
+  seconds: number,
+  factors: ReadonlyMap<BodyHandle, number>,
+  accepts: ReturnType<typeof boxContactFilter>,
+  preContinuous?: ContinuousOptions['preContinuous'],
+  sensors?: Pick<BoxEvents, 'wantsSensor'>,
+  bindings?: ReadonlyMap<ColliderHandle, BoxShapeFilter>
+) {
+  const parts = new Map<ColliderHandle, BoxExtent>();
+  const extents = boxExtents(world, parts);
+  const margin = world.solver.options?.contactMargin ?? SOLVER_DEFAULTS.contactMargin;
+  const initial = new Map<BodyHandle, Pose>();
+  const starts = new Map<ColliderHandle, Pose>();
+  for (const [h, c] of world.colliders.byHandle) {
+    if (!activeCollider(world, c) || c.sensor || !extents.has(c.body)) continue;
+    if (!initial.has(c.body)) initial.set(c.body, bodyPose(world, c.body));
+    starts.set(h, colliderPose(world, c));
+  }
+  const bullet = (body: BodyHandle) => world.solver.bodyOptions?.get(body)?.ccdEnabled;
+
+  return () => {
+    const fast = new Map<
+      BodyHandle,
+      { start: Pose; end: Pose; move: number[]; spin: number[]; fraction: number }
+    >();
+    for (const [body, start] of initial) {
+      const end = bodyPose(world, body);
+      const move = sub(end.position, start.position);
+      const q = quaternionMultiply([...end.rotation], [...start.inverse]);
+      const spin = scale(quaternionLog(q[0]! < 0 ? neg(q) : q).slice(1), 2);
+      const extent = extents.get(body)!;
+      const travel = length(move) + length(spin) * extent.max;
+      const speed =
+        Math.hypot(...getLinearVelocity(world, body)) +
+        Math.hypot(...getAngularVelocity(world, body)) * extent.max;
+      if (travel && Math.max(travel, seconds * speed) > (factors.get(body) ?? 0.5) * extent.min)
+        fast.set(body, { start, end, move, spin, fraction: 1 });
+    }
+    const crossings: [ColliderHandle, ColliderHandle][] = [];
+    if (!fast.size) return crossings;
+    const hits = new Map<
+      BodyHandle,
+      { a: ColliderHandle; b: ColliderHandle; fraction: number }[]
+    >();
+    // The two native passes finalize non-bullets first. A bullet can then
+    // collide with their corrected poses, never with another bullet.
+    const tree = createDynamicTree<ColliderHandle>();
+    const planes: ColliderHandle[] = [];
+    const movingTargets: ColliderHandle[] = [];
+    for (const [h, c] of world.colliders.byHandle) {
+      if (!activeCollider(world, c) || (c.sensor && !sensors) || bullet(c.body)) continue;
+      if (isHalfSpace(c.shape)) planes.push(h);
+      else {
+        tree.upsert(h, colliderAabb(world, c, slop));
+        // Attached sensors are targets too, even though they never initiate a sweep.
+        if (fast.has(c.body)) movingTargets.push(h);
+      }
+    }
+    for (const bullets of [false, true]) {
+      for (const [a, pose] of starts) {
+        const ca = world.colliders.byHandle.get(a)!;
+        const track = fast.get(ca.body);
+        if (!track || !!bullet(ca.body) !== bullets) continue;
+        const mover = rigidMotion(ca.shape, pose, track.move, track.spin, track.start.position);
+        const candidates = tree.query(motionBounds(mover, 0));
+        const extent = parts.get(a)!;
+        const endCenter = pointToWorld(track.end, pointToLocal(track.start, extent.center));
+        const moving = {
+          mover,
+          extent,
+          endCenter,
+          margin,
+          planar: world.dims === 2,
+          chainDistance: extents.get(ca.body)!.min * 0.25,
+        };
+        for (const group of targetShapes(
+          [...candidates, ...planes],
+          moving.planar ? undefined : bindings
+        )) {
+          let closest:
+            (NonNullable<ReturnType<typeof boxImpact>> & { b: ColliderHandle }) | undefined;
+          for (const b of group) {
+            const cb = world.colliders.byHandle.get(b)!;
+            if (
+              (cb.sensor && !sensors?.wantsSensor(a, b)) ||
+              (!bullets && getBodyType(world, cb.body) !== 'static') ||
+              !eligiblePair(world, ca, cb) ||
+              !groupsMatch(ca.solverGroups, cb.solverGroups) ||
+              !accepts({ colliderA: a, colliderB: b })
+            )
+              continue;
+            const other = rigidMotion(cb.shape, colliderPose(world, cb), [0, 0, 0]);
+            const impact = boxImpact(
+              moving,
+              other,
+              cb,
+              closest?.hit.fraction ?? track.fraction,
+              !!bindings?.get(b)?.compound
+            );
+            if (!impact) continue;
+            const { hit } = impact;
+            if (
+              !acceptSurfaceContact(contactFaces(world, ca), hit.proxyA, hit.near, true) ||
+              !acceptSurfaceContact(contactFaces(world, cb), hit.proxyB, hit.near, false)
+            )
+              continue;
+            closest = { ...impact, b };
+            if (hit.fraction === 0) break;
+          }
+          if (!closest) continue;
+          const { hit, recoveryRadius, b } = closest;
+          if (world.colliders.byHandle.get(b)!.sensor) {
+            // Native buffers retain up to eight candidates for each fast body.
+            // Non-mesh sensors include initial overlap even on departure.
+            const list = hits.get(ca.body) ?? [];
+            if (list.length < 8) list.push({ a, b, fraction: hit.fraction });
+            hits.set(ca.body, list);
+            continue;
+          }
+          if (preContinuous) {
+            const report = continuousImpact(world, a, b, hit, seconds, 0);
+            const candidate = recoveryRadius === undefined ? report : { ...report, recoveryRadius };
+            if (!preContinuous(candidate)) continue;
+          }
+          track.fraction = hit.fraction;
+        }
+      }
+      for (const [body, { start, end, move, fraction }] of fast) {
+        if (!!bullet(body) !== bullets || fraction === 1) continue;
+        const slot = requireSlot(world.bodies, body);
+        writeColumn(world.bodies, 'position', slot, add(start.position, scale(move, fraction)));
+        writeColumn(
+          world.bodies,
+          'rotation',
+          slot,
+          quaternionSlerp([...start.rotation], [...end.rotation], fraction)
+        );
+      }
+      if (!bullets)
+        for (const h of movingTargets) {
+          const c = world.colliders.byHandle.get(h)!;
+          if (fast.get(c.body)!.fraction < 1) tree.upsert(h, colliderAabb(world, c, slop));
+        }
+    }
+    for (const [body, list] of hits) {
+      const stop = fast.get(body)!.fraction;
+      for (const { a, b, fraction } of list) if (fraction < stop) crossings.push([a, b]);
+    }
+    return crossings;
+  };
+}

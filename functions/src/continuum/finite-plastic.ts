@@ -1,0 +1,450 @@
+/** Total Lagrangian tetrahedra with multiplicative, isotropic Hencky J2 plasticity. */
+import {
+  type CsrMatrix,
+  eigSym3,
+  mat3Inverse,
+  mat3MulVec,
+  mat3Multiply,
+  mat3Transpose,
+} from '@danielsimonjr/mathts-functions';
+import { finite, scalar } from './common';
+import { InvalidDeformation, solveNonlinear, solveSparseNonlinear } from './nonlinear';
+import {
+  createPlastic,
+  createSparsePlastic,
+  type Plastic,
+  type PlasticMaterial,
+  type PlasticOptions,
+} from './plastic';
+import type {
+  SolidSolveResult,
+  SolidSolverOptions,
+  SparseSolidSolveResult,
+  SparseSolidSolverOptions,
+} from './solid';
+import { Triplets } from './sparse-solver';
+import type { StructuralElement, TetraElement } from './structure';
+
+export interface FinitePlasticOptions extends Omit<PlasticOptions, 'elements'> {
+  readonly elements: readonly (TetraElement & PlasticMaterial)[];
+}
+
+export interface FinitePlasticHistory {
+  /** Symmetric inverse right plastic metric Fp^-1 Fp^-T in reference axes. */
+  readonly inversePlasticMetric: readonly (readonly number[])[];
+  readonly equivalentPlasticStrain: number;
+}
+
+type Tetra = Extract<StructuralElement, { type: 'tetra' }>;
+export interface FinitePlastic extends Omit<Plastic, 'history' | 'type' | 'elements'> {
+  readonly type: 'finite-plastic';
+  readonly elements: readonly Tetra[];
+  history: readonly FinitePlasticHistory[];
+}
+export interface SparseFinitePlastic extends Omit<FinitePlastic, 'type'> {
+  readonly type: 'sparse-finite-plastic';
+}
+export interface FinitePlasticElementResponse extends FinitePlasticHistory {
+  readonly type: 'tetra';
+  /** Current/reference volume and deformation gradient. */
+  jacobian: number;
+  deformation: number[][];
+  /** Spatial elastic logarithmic strain. */
+  elasticStrain: number[][];
+  /** Kirchhoff, first Piola–Kirchhoff and Cauchy stress in Pa. */
+  kirchhoff: number[][];
+  piola: number[][];
+  stress: number[][];
+  /** Yield radius and equivalent stress in Kirchhoff units. */
+  yieldStress: number;
+  vonMises: number;
+  cauchyVonMises: number;
+  /** Equivalent plastic strain added in this trial. */
+  increment: number;
+}
+export interface FinitePlasticResponse {
+  /** Recoverable energy, stored hardening and cumulative dissipation in J. */
+  elastic: number;
+  hardening: number;
+  dissipated: number;
+  internal: Float64Array;
+  tangent: number[][];
+  elements: FinitePlasticElementResponse[];
+}
+export interface SparseFinitePlasticResponse extends Omit<FinitePlasticResponse, 'tangent'> {
+  tangent: CsrMatrix;
+}
+
+type Model = FinitePlastic | SparseFinitePlastic;
+type Add = (i: number, j: number, value: number) => void;
+type History = readonly FinitePlasticHistory[];
+const axes = [0, 1, 2];
+
+function initialize(
+  options: FinitePlasticOptions,
+  create: typeof createPlastic | typeof createSparsePlastic
+) {
+  const { type: _, history: _small, elements, ...rest } = create(options);
+  if (!elements.every((e): e is Tetra => e.type === 'tetra'))
+    throw new RangeError('Finite plasticity requires tetrahedra');
+  const history = elements.map(() => ({
+    inversePlasticMetric: [
+      [1, 0, 0],
+      [0, 1, 0],
+      [0, 0, 1],
+    ],
+    equivalentPlasticStrain: 0,
+  }));
+  return { ...rest, elements, history };
+}
+export function createFinitePlastic(options: FinitePlasticOptions): FinitePlastic {
+  return { ...initialize(options, createPlastic), type: 'finite-plastic' };
+}
+export function createSparseFinitePlastic(options: FinitePlasticOptions): SparseFinitePlastic {
+  return { ...initialize(options, createSparsePlastic), type: 'sparse-finite-plastic' };
+}
+
+// MathTS mat3 kernels use column-major storage. Convert only for public tensors.
+const matrix = () => new Float64Array(9);
+const rows = (m: Float64Array) => axes.map((i) => axes.map((j) => m[i + 3 * j]!));
+function product(a: Float64Array, b: Float64Array) {
+  const out = matrix();
+  mat3Multiply(out, a, b);
+  return out;
+}
+function transpose(a: Float64Array) {
+  const out = matrix();
+  mat3Transpose(out, a);
+  return out;
+}
+function apply(m: Float64Array, v: Float64Array | readonly number[]) {
+  const out = new Float64Array(3);
+  mat3MulVec(out, m, v);
+  return out;
+}
+function determinant(m: Float64Array) {
+  return (
+    m[0]! * (m[4]! * m[8]! - m[5]! * m[7]!) -
+    m[3]! * (m[1]! * m[8]! - m[2]! * m[7]!) +
+    m[6]! * (m[1]! * m[5]! - m[2]! * m[4]!)
+  );
+}
+function spectral(basis: Float64Array, values: ArrayLike<number>) {
+  const out = matrix();
+  for (const i of axes)
+    for (let j = 0; j <= i; j++) {
+      let v = 0;
+      for (const k of axes) v += basis[i + 3 * k]! * values[k]! * basis[j + 3 * k]!;
+      out[i + 3 * j] = out[j + 3 * i] = v;
+    }
+  return out;
+}
+
+// Sylvester's criterion with det(Cp^-1) = 1 from plastic incompressibility.
+function admissible(c: Float64Array) {
+  return c[0]! > 0 && c[0]! * c[4]! > c[1]! ** 2 && Math.abs(determinant(c) - 1) < 1e-7;
+}
+
+function metric(history: FinitePlasticHistory) {
+  const m = history.inversePlasticMetric;
+  if (
+    !Array.isArray(m) ||
+    m.length !== 3 ||
+    !m.every((r) => Array.isArray(r) && r.length === 3 && r.every(Number.isFinite))
+  )
+    throw new RangeError('Invalid inverse plastic metric');
+  const c = Float64Array.from(m.flat());
+  if (c[1] !== c[3] || c[2] !== c[6] || c[5] !== c[7] || !admissible(c))
+    throw new RangeError('Expected a positive definite isochoric inverse plastic metric');
+  return c;
+}
+
+// Divided differences of log, including its continuous repeated-root limit.
+function logSlope(a: number, b: number) {
+  const low = Math.min(a, b),
+    gap = Math.abs(a - b);
+  return gap === 0 ? 1 / low : Math.log1p(gap / low) / gap;
+}
+
+function response(
+  e: Tetra,
+  material: Required<PlasticMaterial>,
+  prior: FinitePlasticHistory,
+  u: Float64Array
+) {
+  const { mu, lambda, nodes, gradients } = e;
+  const bulk = lambda + (2 * mu) / 3;
+  const { yieldStress: initial, hardening: h } = material;
+  const old = scalar('equivalentPlasticStrain', prior.equivalentPlasticStrain, 'nonNegative');
+  const previous = metric(prior);
+  const f = matrix();
+  for (const i of axes)
+    for (const j of axes) {
+      // Subtract a common translation before taking the material derivative.
+      const origin = u[3 * nodes[0]! + i]!;
+      f[i + 3 * j] = nodes.reduce(
+        (sum, node, a) => sum + (u[3 * node + i]! - origin) * gradients[a]![j]!,
+        Number(i === j)
+      );
+    }
+  const jacobian = determinant(f);
+  if (!Number.isFinite(jacobian) || jacobian <= 1e-12)
+    throw new InvalidDeformation('Collapsed or inverted tetrahedron');
+  const inverse = matrix();
+  mat3Inverse(inverse, f);
+  const b = product(product(f, previous), transpose(f));
+  const beta = new Float64Array(3),
+    q = matrix();
+  eigSym3(beta, q, b);
+  if (!beta.every((x) => Number.isFinite(x) && x > 0))
+    throw new InvalidDeformation('Invalid elastic stretch');
+  const logJ = Math.log(jacobian);
+  const logs = beta.map((x) => 0.5 * Math.log(x));
+  const mean = (logs[0]! + logs[1]! + logs[2]!) / 3;
+  const trial = logs.map((x) => 2 * mu * (x - mean));
+  const equivalent = Math.sqrt(1.5) * Math.hypot(...trial);
+  const radius = initial + h * old;
+  // Ignore roundoff when re-evaluating an accepted point on the yield surface.
+  const excess = equivalent - radius;
+  const increment =
+    excess > 128 * Number.EPSILON * Math.max(mu, equivalent, radius) ? excess / (3 * mu + h) : 0;
+  const equivalentPlasticStrain = old + increment;
+  const yieldStress = initial + h * equivalentPlasticStrain;
+  const factor = increment ? yieldStress / equivalent : 1;
+  const tau = trial.map((s) => bulk * logJ + factor * s);
+  const elastic = trial.map((s) => logJ / 3 + (factor * s) / (2 * mu));
+  const kirchhoff = spectral(q, tau);
+  const piola = product(kirchhoff, transpose(inverse));
+  // An elastic step retains the exact old metric. For plastic loading the
+  // exponential update is coaxial with the trial elastic left stretch.
+  const inverseAxes = product(inverse, q);
+  let next = previous;
+  if (increment) {
+    next = spectral(
+      inverseAxes,
+      elastic.map((x) => Math.exp(2 * x))
+    );
+    const scale = Math.cbrt(determinant(next));
+    if (!(Number.isFinite(scale) && scale > 0))
+      throw new InvalidDeformation('Invalid plastic stretch');
+    for (let i = 0; i < 9; i++) next[i]! /= scale;
+    if (!admissible(next)) throw new InvalidDeformation('Ill-conditioned plastic metric');
+  }
+  const result: FinitePlasticElementResponse = {
+    type: 'tetra',
+    jacobian,
+    deformation: rows(f),
+    elasticStrain: rows(spectral(q, elastic)),
+    kirchhoff: rows(kirchhoff),
+    piola: rows(piola),
+    stress: rows(kirchhoff.map((t) => t / jacobian)),
+    yieldStress,
+    vonMises: factor * equivalent,
+    cauchyVonMises: (factor * equivalent) / jacobian,
+    increment,
+    equivalentPlasticStrain,
+    inversePlasticMetric: rows(next),
+  };
+  const energy = 0.5 * e.volume * tau.reduce((sum, t, i) => sum + t * elastic[i]!, 0);
+  return {
+    result,
+    energy,
+    piola,
+    q,
+    inverseAxes,
+    tau,
+    trial,
+    beta,
+    bulk,
+    mu,
+    factor,
+    equivalent,
+    increment,
+    h,
+  };
+}
+
+function assembleElement(
+  e: Tetra,
+  state: ReturnType<typeof response>,
+  internal: Float64Array,
+  add: Add
+) {
+  const { q, piola, tau, beta, bulk, mu, trial, factor, equivalent, increment, h, inverseAxes } =
+    state;
+  const { nodes, gradients, volume } = e;
+  const qt = transpose(q),
+    pullback = transpose(inverseAxes);
+  const gradientsLocal = gradients.map((g) => apply(pullback, g));
+  const correction = increment ? 3 * mu * (h / (3 * mu + h) - factor) : 0;
+  const normal = trial.map((x) => (increment ? x / equivalent : 0));
+  const shear = matrix();
+  for (const i of axes)
+    for (const j of axes)
+      if (i !== j) shear[i + 3 * j] = mu * factor * logSlope(beta[i]!, beta[j]!);
+  for (const [a, node] of nodes.entries()) {
+    const f = apply(piola, gradients[a]!);
+    for (const k of axes) internal[3 * node + k]! += volume * f[k]!;
+  }
+  // Work in trial principal axes. A unit perturbation of node b along
+  // axis j gives L = delta F F^-1 = e_j (gradient_b)^T. The derivative of
+  // log(b_e)/2 acts on L b_e + b_e L^T by the log divided differences.
+  for (const [b, nodeB] of nodes.entries()) {
+    const y = gradientsLocal[b]!;
+    const columns = axes.map((j) => {
+      const dt = matrix();
+      for (const i of axes) {
+        dt[4 * i] =
+          (bulk +
+            2 * mu * factor * (Number(i === j) - 1 / 3) +
+            correction * normal[i]! * normal[j]!) *
+          y[j]!;
+        if (i !== j) dt[i + 3 * j] = dt[j + 3 * i] = shear[i + 3 * j]! * beta[i]! * y[i]!;
+      }
+      return dt;
+    });
+    for (const [a, nodeA] of nodes.entries()) {
+      const x = gradientsLocal[a]!,
+        block = matrix();
+      for (const j of axes) {
+        const change = apply(columns[j]!, x);
+        // delta P = (delta tau - tau L^T) F^-T includes geometric stiffness.
+        for (const i of axes) block[i + 3 * j] = change[i]! - tau[i]! * y[i]! * x[j]!;
+      }
+      const world = product(product(q, block), qt);
+      for (const i of axes)
+        for (const j of axes) add(3 * nodeA + i, 3 * nodeB + j, volume * world[i + 3 * j]!);
+    }
+  }
+}
+
+function assemble(s: Model, u: Float64Array, history: History, add: Add) {
+  if (u.length !== s.rest.length || history.length !== s.elements.length)
+    throw new RangeError('Mismatched finite plastic state');
+  finite(u);
+  const internal = new Float64Array(u.length);
+  let elastic = 0,
+    hardening = 0,
+    dissipated = 0;
+  const elements = s.elements.map((e, k) => {
+    const material = s.materials[k]!;
+    const state = response(e, material, history[k]!, u);
+    assembleElement(e, state, internal, add);
+    const alpha = state.result.equivalentPlasticStrain;
+    elastic += state.energy;
+    hardening += 0.5 * e.volume * material.hardening * alpha ** 2;
+    dissipated += e.volume * material.yieldStress * alpha;
+    return state.result;
+  });
+  finite(internal);
+  if (![elastic, hardening, dissipated].every(Number.isFinite))
+    throw new InvalidDeformation('Non-finite finite-plastic response');
+  return { internal, elements, elastic, hardening, dissipated };
+}
+
+function dense(s: FinitePlastic, u: Float64Array, history: History): FinitePlasticResponse {
+  const n = s.rest.length;
+  const tangent = Array.from({ length: n }, () => new Array<number>(n).fill(0));
+  const state = assemble(s, u, history, (i, j, x) => {
+    tangent[i]![j]! += x;
+  });
+  if (!tangent.every((row) => row.every(Number.isFinite)))
+    throw new InvalidDeformation('Non-finite finite-plastic tangent');
+  return { ...state, tangent };
+}
+
+/** Trial response from the last accepted state. This call never commits history. */
+export function finitePlasticResponse(
+  s: FinitePlastic,
+  displacement: Float64Array = s.displacement
+) {
+  return dense(s, displacement, s.history);
+}
+export function sparseFinitePlasticResponse(
+  s: SparseFinitePlastic,
+  displacement: Float64Array = s.displacement
+): SparseFinitePlasticResponse {
+  const entries = new Triplets(s.rest.length);
+  const state = assemble(s, displacement, s.history, (i, j, v) => entries.add(i, j, v));
+  return { ...state, tangent: entries.finish() };
+}
+
+function commit(s: Model, history: History) {
+  s.history = history.map(({ inversePlasticMetric, equivalentPlasticStrain }) => ({
+    inversePlasticMetric,
+    equivalentPlasticStrain,
+  }));
+  s.previousLoad.set(s.load);
+}
+function law(s: Model) {
+  return { initial: s.history, previousLoad: s.previousLoad, prescribed: s.prescribed };
+}
+// With the previous history fixed the returned force is the gradient of
+// this incremental potential. Its constant dissipated offset cancels in
+// the Newton line search.
+function evaluation(r: Omit<FinitePlasticResponse, 'tangent'>) {
+  return {
+    internal: r.internal,
+    history: r.elements,
+    strainEnergy: r.elastic + r.hardening + r.dissipated,
+  };
+}
+function solve(s: FinitePlastic, options: SolidSolverOptions, dt?: number): SolidSolveResult {
+  const { report, history } = solveNonlinear<History>(
+    s,
+    {
+      ...law(s),
+      evaluate(u, prior) {
+        const r = dense(s, u, prior);
+        return { ...evaluation(r), tangent: r.tangent };
+      },
+    },
+    options,
+    dt
+  );
+  commit(s, history);
+  return report;
+}
+function solveSparse(
+  s: SparseFinitePlastic,
+  options: SparseSolidSolverOptions,
+  dt?: number
+): SparseSolidSolveResult {
+  const { report, history } = solveSparseNonlinear<History>(
+    s,
+    {
+      ...law(s),
+      evaluate(u, prior, add) {
+        return evaluation(assemble(s, u, prior, add));
+      },
+    },
+    options,
+    dt
+  );
+  commit(s, history);
+  return report;
+}
+
+export function solveFinitePlastic(s: FinitePlastic, options: SolidSolverOptions = {}) {
+  return solve(s, options);
+}
+export function solveSparseFinitePlastic(
+  s: SparseFinitePlastic,
+  options: SparseSolidSolverOptions = {}
+) {
+  return solveSparse(s, options);
+}
+export function stepFinitePlastic(s: FinitePlastic, dt: number, options: SolidSolverOptions = {}) {
+  scalar('dt', dt);
+  scalar('time', s.time + dt);
+  return solve(s, options, dt);
+}
+export function stepSparseFinitePlastic(
+  s: SparseFinitePlastic,
+  dt: number,
+  options: SparseSolidSolverOptions = {}
+) {
+  scalar('dt', dt);
+  scalar('time', s.time + dt);
+  return solveSparse(s, options, dt);
+}

@@ -7,6 +7,7 @@ export {
   type MultibodyBase,
   type MultibodyLink,
   type MultibodyLoop,
+  type MultibodyMimic,
   type MultibodyClosure,
   type MultibodyDescriptor,
   type MultibodyDrive,
@@ -49,7 +50,7 @@ export {
 export type { MultibodyContinuousOptions } from './continuous';
 export type { MultibodyCableGuide, MultibodyCableState } from './scene-cable';
 export type { MultibodyContact } from './contact';
-export { multibodyLoopState, type MultibodyLoopState } from './loops';
+export { multibodyMimicState, multibodyLoopState, type MultibodyLoopState } from './loops';
 
 export {
   createMultibodySceneJoint,

@@ -1,0 +1,28 @@
+version: 1
+type: sparse-spatial-beam
+options:
+  nodes:
+    - position: [0, 0, 0]
+      fixed: [true, true, true, true, true, true]
+    - position: [0.5, 0, 0]
+    - position: [1, 0, 0]
+      localTorque: [1.8, 0, 0]
+  elements:
+    - nodes: [0, 1]
+      up: [0, 1, 0]
+      area: 1
+      young: 1000
+      shear: 400
+      density: 1
+      iy: 0.002
+      iz: 0.001
+      torsion: 0.003
+    - nodes: [1, 2]
+      up: [0, 1, 0]
+      area: 1
+      young: 1000
+      shear: 400
+      density: 1
+      iy: 0.002
+      iz: 0.001
+      torsion: 0.003

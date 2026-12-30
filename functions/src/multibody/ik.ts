@@ -11,7 +11,7 @@ import { checkedRotation, type Multibody } from './model';
 import { forwardKinematics, columns } from './dynamics';
 import { moveCoordinates, solveBox } from './step';
 import { projectOrientation } from './spherical';
-import { loopGeometry } from './loops';
+import { mimicGeometry, loopGeometry } from './loops';
 
 export interface MultibodyTarget {
   readonly id: string;
@@ -149,17 +149,25 @@ export function inverseKinematics(
         );
       }
     }
+    function constrain({ error, jac }: { error: number; jac: number[] }) {
+      cost += error * error;
+      if (!linearize) return;
+      for (const [i, a] of jac.entries()) {
+        rhs[i]! -= a * error;
+        for (const [j, b] of jac.entries()) matrix[i]![j]! += a * b;
+      }
+    }
     for (const loop of state.loops ?? []) {
       const { rows } = loopGeometry(state, frames, loop);
       positionError = Math.max(positionError, Math.hypot(...rows.map((r) => r.error)));
-      for (const { error, jac } of rows) {
-        cost += error * error;
-        if (!linearize) continue;
-        for (const [i, a] of jac.entries()) {
-          rhs[i]! -= a * error;
-          for (const [j, b] of jac.entries()) matrix[i]![j]! += a * b;
-        }
-      }
+      for (const row of rows) constrain(row);
+    }
+    for (const loop of state.mimics ?? []) {
+      const row = mimicGeometry(state, loop);
+      const residual = Math.abs(row.error);
+      if (state.links[loop.b]!.rotary) rotationError = Math.max(rotationError, residual);
+      else positionError = Math.max(positionError, residual);
+      constrain(row);
     }
     return {
       frames,

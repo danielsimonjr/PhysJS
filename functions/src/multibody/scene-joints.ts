@@ -12,7 +12,13 @@ import {
   type MultibodySceneJointState,
   type MultibodySceneJointDescriptor,
 } from './scene-rows';
-import type { MultibodyDrive, Multibody, MultibodyNode, MultibodyClosure } from './model';
+import type {
+  MultibodyDrive,
+  Multibody,
+  MultibodyNode,
+  MultibodyMimic,
+  MultibodyClosure,
+} from './model';
 import type { MultibodyScene } from './scene';
 import { bindCable, trialCable, checkCableStep } from './scene-cable';
 import { prepareGroupMotion, type MotionPart, type MotionPhase } from './step';
@@ -135,11 +141,13 @@ function assemble(
   if (parts.length === 1 && !edges.length)
     return { rules, model: parts[0]!.model, frames: parts[0]!.frames, split() {} };
   const links: MultibodyNode[] = [],
-    loops: MultibodyClosure[] = [];
+    loops: MultibodyClosure[] = [],
+    mimics: MultibodyMimic[] = [];
   const size = parts.reduce((sum, p) => sum + p.model.velocity.length, 0);
   const model: Multibody = {
     links,
     loops,
+    mimics,
     gravity: [0, 0, 0],
     time: 0,
     position: new Float64Array(parts.reduce((sum, p) => sum + p.model.position.length, 0)),
@@ -161,6 +169,7 @@ function assemble(
     // The local loops already point at trial reaction arrays.
     for (const l of part.loops ?? [])
       loops.push({ ...l, a: l.a + first, b: l.b < 0 ? -1 : l.b + first });
+    for (const l of part.mimics ?? []) mimics.push({ ...l, a: l.a + first, b: l.b + first });
     model.position.set(part.position, q);
     model.velocity.set(part.velocity, v);
     q += part.position.length;

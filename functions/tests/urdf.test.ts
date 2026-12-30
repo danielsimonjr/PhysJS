@@ -5,6 +5,10 @@ import motorSamples from './fixtures/chrono-urdf-motors.json';
 import {
   checksum,
   commandUrdfMotor,
+  commandUrdfActuator,
+  getUrdfActuatorCoordinate,
+  transmissionToActuator,
+  transmissionToJoint,
   createUrdfMultibodyScene,
   getJointCoordinate,
   createWasmStepper,
@@ -572,5 +576,127 @@ describe('URDF contact materials and collision bounds', () => {
     expect(() => importUrdf(doc(base), { defaultContactMaterial: { restitution: 1.1 } })).toThrow(
       /restitution/
     );
+  });
+});
+
+describe('ROS Control SimpleTransmission', () => {
+  const text = (name: string, value: string) => ({ ...el(name), textContent: value });
+  function binding(
+    reduction = '-4',
+    offset = '0.375',
+    target = 'base-tool',
+    kind = 'transmission_interface/SimpleTransmission'
+  ) {
+    return el(
+      'transmission',
+      { name: 'gearbox' },
+      text('type', kind),
+      el(
+        'joint',
+        { name: target },
+        text('hardwareInterface', 'hardware_interface/EffortJointInterface'),
+        ...(offset ? [text('offset', offset)] : [])
+      ),
+      el('actuator', { name: 'drive' }, text('mechanicalReduction', reduction))
+    );
+  }
+  function model(type: string, ...tx: UrdfNode[]) {
+    return doc(...Array.from(trial(type).documentElement.childNodes), ...tx);
+  }
+  // C++ SimpleTransmission in ros_control 0.20.0, each triple is
+  // (position, velocity, effort) after the indicated transform.
+  it('matches actuator-to-joint and joint-to-actuator samples and conserves power', () => {
+    for (const [reduction, j, a] of [
+      [2.5, [0.875, 0.75, -8.125], [0.43750000000000011, -1.875, 0.6]],
+      [-4, [0.0625, -0.46875, 13], [-0.70000000000000018, 3, -0.375]],
+      [0.2, [6.625, 9.375, -0.65], [0.03500000000000001, -0.15000000000000002, 7.5]],
+    ] as const) {
+      const ratio = { reduction, offset: 0.375 };
+      const source = { position: 1.25, speed: 1.875, effort: -3.25 };
+      const forward = transmissionToJoint(ratio, source);
+      expect([forward.position, forward.speed, forward.effort]).toEqual([...j]);
+      const inverse = transmissionToActuator(ratio, { position: 0.55, speed: -0.75, effort: 1.5 });
+      expect([inverse.position, inverse.speed, inverse.effort]).toEqual([...a]);
+      expect(forward.speed * forward.effort).toBeCloseTo(source.speed * source.effort, 13);
+      expect(transmissionToActuator(ratio, forward)).toEqual(source);
+    }
+  });
+  for (const type of ['revolute', 'prismatic'])
+    it('commands a reversing ' + type + ' transmission on both backends', () => {
+      for (const advance of [step, createWasmStepper()]) {
+        const robot = importUrdf(model(type, binding()), { gravity: [0, 0, 0] });
+        expect(robot.transmissions.get('drive')).toEqual({
+          joint: 'base-tool',
+          name: 'gearbox',
+          actuator: 'drive',
+          jointInterfaces: ['hardware_interface/EffortJointInterface'],
+          actuatorInterfaces: [],
+          offset: 0.375,
+          reduction: -4,
+        });
+        const h = robot.joints.get('base-tool')!;
+        expect(getUrdfActuatorCoordinate(robot, 'drive')).toEqual({ position: 1.5, speed: -0 });
+        expect(
+          commandUrdfActuator(robot, 'drive', { mode: 'speed', target: 80, maxEffort: 2 })
+        ).toBe(48);
+        expect(getJoint(robot.world, h)?.motor).toEqual({ speed: -12, maxEffort: 8 });
+        expect(
+          commandUrdfActuator(robot, 'drive', { mode: 'position', target: 1.25, dt: 0.25 })
+        ).toBe(-1);
+        advance(robot.world, 0.25);
+        const state = getUrdfActuatorCoordinate(robot, 'drive');
+        expect(state.position).toBeCloseTo(1.25, 10);
+        expect(state.speed).toBeCloseTo(-1, 10);
+        expect(commandUrdfActuator(robot, 'drive', { mode: 'effort', target: 22 })).toBe(20);
+        expect(getJoint(robot.world, h)?.motor).toBeUndefined();
+        advance(robot.world, 0.001);
+        expect(getUrdfActuatorCoordinate(robot, 'drive').speed).toBeGreaterThan(-1);
+        commandUrdfActuator(robot, 'drive', { mode: 'speed', target: 0 });
+        commandUrdfActuator(robot, 'drive');
+        expect(getJoint(robot.world, h)?.motor).toBeUndefined();
+      }
+    });
+  it('rejects an unrepresentable actuator speed without replacing the motor', () => {
+    const robot = importUrdf(model('revolute', binding('1e308')));
+    commandUrdfMotor(robot, 'base-tool', { mode: 'speed', target: 0.5, maxEffort: 1 });
+    const before = checksum(robot.world);
+    expect(() =>
+      commandUrdfActuator(robot, 'drive', { mode: 'position', target: 1.25, dt: 0.1 })
+    ).toThrow('transmission output');
+    expect(checksum(robot.world)).toBe(before);
+    expect(getJoint(robot.world, robot.joints.get('base-tool')!)?.motor).toEqual({
+      speed: 0.5,
+      maxEffort: 1,
+    });
+  });
+  it('rejects ambiguous, unsupported and invalid bindings before use', () => {
+    for (const tx of [
+      [binding(), binding()],
+      [binding('0')],
+      [binding('1', 'NaN')],
+      [binding('1', '', 'unknown')],
+      [binding('1', '', 'base-tool', 'differential')],
+      [binding('')],
+    ]) {
+      expect(() => importUrdf(model('continuous', ...tx))).toThrow();
+    }
+    expect(() => importUrdf(model('fixed', binding()))).toThrow(/scalar/);
+    expect(() =>
+      importUrdf(model('continuous', binding()), { chronoMotors: ['base-tool'] })
+    ).toThrow(/authored/);
+    const robot = importUrdf(model('continuous', binding('2', '')));
+    expect(robot.transmissions.get('drive')?.offset).toBe(0);
+    const before = checksum(robot.world);
+    expect(() => commandUrdfActuator(robot, 'bad')).toThrow();
+    expect(() =>
+      commandUrdfActuator(robot, 'drive', { mode: 'effort', target: Number.MAX_VALUE })
+    ).toThrow();
+    expect(() =>
+      commandUrdfActuator(robot, 'drive', { mode: 'speed', target: 2, maxEffort: -1 })
+    ).toThrow();
+    expect(() =>
+      transmissionToJoint({ reduction: 0, offset: 0 }, { position: 1, speed: 1, effort: 1 })
+    ).toThrow();
+    expect(checksum(robot.world)).toBe(before);
   });
 });

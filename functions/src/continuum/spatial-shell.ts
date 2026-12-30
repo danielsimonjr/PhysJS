@@ -1,4 +1,11 @@
 import { quaternionRotate } from '@danielsimonjr/mathts-functions';
+import type { CsrMatrix } from '@danielsimonjr/mathts-functions';
+import {
+  denseTangent,
+  sparseTangent,
+  type SpatialAdd,
+  type SparseSpatialSolverOptions,
+} from './spatial-linear';
 import { fields, finite, scalar } from './common';
 import {
   cohesiveInterfaces,
@@ -8,6 +15,14 @@ import {
   type CohesiveResponse,
 } from './cohesive';
 export type { CohesiveInterface, CohesiveLaw, CohesivePoint, CohesiveResponse } from './cohesive';
+import {
+  panelReference,
+  referencePoint,
+  tangentPlane,
+  weighted,
+  type PanelReference,
+  type ReferencePoint,
+} from './shell-reference';
 import { InvalidDeformation } from './nonlinear';
 import {
   corners,
@@ -21,20 +36,28 @@ import {
 import {
   spatialState,
   solveSpatial,
+  solveSparseSpatial,
+  type SpatialLaw,
   spatialRotation,
   validateSpatial,
   type SpatialNode,
   type SpatialState,
 } from './spatial-system';
-import type { SolidSolveResult, SolidSolverOptions } from './solid';
+import type { SolidSolverOptions } from './solid';
 
 export type SpatialShellNode = SpatialNode;
-export interface SpatialShellOptions extends Omit<ShellOptions, 'nodes'> {
+export type SpatialShellElement = ShellOptions['elements'][number] & {
+  /** Optional stress-free through-thickness directions in global components, in corner order. */
+  readonly directors?: readonly (readonly number[])[];
+};
+export interface SpatialShellOptions extends Omit<ShellOptions, 'nodes' | 'elements'> {
+  readonly elements: readonly SpatialShellElement[];
   readonly nodes: readonly SpatialShellNode[];
   /** Optional damageable connections between matching panel faces. */
   readonly interfaces?: readonly CohesiveInterface[];
 }
 interface Point {
+  reference?: ReferencePoint;
   n: number[];
   dx: number[];
   dy: number[];
@@ -42,11 +65,13 @@ interface Point {
   shearWeights: number[][];
 }
 interface Panel {
+  reference?: PanelReference;
   section: Facet;
   nodes: number[];
   gauss: Point[];
+  center: Point;
   corners: Point[];
-  ties: { gradient: number[]; values: number[] }[];
+  ties: { gradient: number[]; values: number[]; initial?: number }[];
   elasticity: number[][];
 }
 
@@ -74,27 +99,39 @@ export interface SpatialShellResponse {
   elements: ShellResponse[];
 }
 
-function quadrature(e: Facet, r: number, s: number): Point {
-  const { n, dr, ds, xr, yr, xs, ys, jacobian } = shape(e, r, s);
+function quadrature(e: Facet, r: number, s: number, ref?: PanelReference): Point {
+  const basis = shape(e, r, s);
+  const { n, dr, ds } = basis;
+  const { xr, yr, xs, ys, jacobian } = ref ? tangentPlane(ref, dr, ds) : basis;
   function interpolate(a: number, b: number) {
     return [a * (1 - s), a * (1 + s), b * (1 - r), b * (1 + r)].map((x) => x / (2 * jacobian));
   }
+  const dx = dr.map((v, i) => (ys * v - yr * ds[i]!) / jacobian);
+  const dy = ds.map((v, i) => (xr * v - xs * dr[i]!) / jacobian);
   return {
+    ...(ref && { reference: referencePoint(ref, n, dx, dy, jacobian, -e.layers[0]!.bottom) }),
     n,
     jacobian,
-    dx: dr.map((v, i) => (ys * v - yr * ds[i]!) / jacobian),
-    dy: ds.map((v, i) => (xr * v - xs * dr[i]!) / jacobian),
+    dx,
+    dy,
     shearWeights: [interpolate(ys, -yr), interpolate(-xs, xr)],
   };
 }
 
-function panel(e: Facet): Panel {
-  const gauss = corners.map(([r, s]) => quadrature(e, r / Math.sqrt(3), s / Math.sqrt(3)));
-  const ties = [-1, 1].map((s) => shape(e, 0, s)).map((p) => ({ gradient: p.dr, values: p.n }));
+function panel(e: Facet, ref?: PanelReference): Panel {
+  const gauss = corners.map(([r, s]) => quadrature(e, r / Math.sqrt(3), s / Math.sqrt(3), ref));
+  const ties: Panel['ties'] = [-1, 1]
+    .map((s) => shape(e, 0, s))
+    .map((p) => ({ gradient: p.dr, values: p.n }));
   for (const r of [-1, 1]) {
     const p = shape(e, r, 0);
     ties.push({ gradient: p.ds, values: p.n });
   }
+  if (ref)
+    for (const tie of ties) {
+      const f = weighted(tie.gradient, ref.offsets);
+      tie.initial = ref.d.reduce((sum, d, i) => sum + tie.values[i]! * dot(d, f), 0);
+    }
   const elasticity = Array.from({ length: 9 }, () => new Array<number>(9).fill(0));
   for (let i = 0; i < 3; i++)
     for (let j = 0; j < 3; j++) {
@@ -106,19 +143,30 @@ function panel(e: Facet): Panel {
     for (let j = 0; j < 2; j++) elasticity[6 + i]![6 + j] = e.transverse[i]![j]!;
   elasticity[8]![8] = e.drilling;
   return {
+    ...(ref && { reference: ref }),
     section: e,
     nodes: [0, 6, 12, 18].map((i) => e.dofs[i]! / 6),
     gauss,
-    corners: corners.map(([r, s]) => quadrature(e, r, s)),
+    center: quadrature(e, 0, 0, ref),
+    corners: corners.map(([r, s]) => quadrature(e, r, s, ref)),
     ties,
     elasticity,
   };
 }
 
-export function createSpatialShell(options: SpatialShellOptions): SpatialShell {
+export interface SparseSpatialShell extends Omit<SpatialShell, 'type'> {
+  readonly type: 'sparse-spatial-shell';
+}
+export interface SparseSpatialShellResponse extends Omit<SpatialShellResponse, 'tangent'> {
+  tangent: CsrMatrix;
+}
+type Model = SpatialShell | SparseSpatialShell;
+function initialize(options: SpatialShellOptions, sparse: boolean) {
   fields('spatial shell', options, ['nodes', 'elements', 'gravity', 'damping', 'interfaces']);
   const { nodes, elements } = options;
-  if (!Array.isArray(nodes) || nodes.length < 4 || nodes.length > 256)
+  if (!Array.isArray(nodes) || nodes.length < 4)
+    throw new RangeError('Expected at least four spatial shell nodes');
+  if (!sparse && nodes.length > 256)
     throw new RangeError('Dense spatial shell solver requires 4 to 256 nodes');
   if (!Array.isArray(elements) || !elements.length)
     throw new RangeError('Expected spatial shell elements');
@@ -126,8 +174,9 @@ export function createSpatialShell(options: SpatialShellOptions): SpatialShell {
   const pressure = new Float64Array(elements.length);
   const state = spatialState(options, (points, mass) => {
     for (const [i, input] of elements.entries()) {
-      const e = facet(input, points),
-        part = panel(e);
+      const { directors, ...description } = input as SpatialShellElement;
+      const e = facet(description, points, true),
+        part = panel(e, panelReference(e, points, directors));
       panels.push(part);
       if (input.pressure !== undefined) pressure[i] = scalar('pressure', input.pressure, 'finite');
       for (const p of part.gauss)
@@ -141,14 +190,19 @@ export function createSpatialShell(options: SpatialShellOptions): SpatialShell {
   return {
     ...state,
     ...cohesiveInterfaces(options.interfaces, panels, state.rest),
-    type: 'spatial-shell',
     elements: panels,
     pressure,
     previousPressure: new Float64Array(pressure.length),
   };
 }
 
-export function spatialShellRotation(s: SpatialShell, node: number) {
+export function createSpatialShell(options: SpatialShellOptions): SpatialShell {
+  return { ...initialize(options, false), type: 'spatial-shell' };
+}
+export function createSparseSpatialShell(options: SpatialShellOptions): SparseSpatialShell {
+  return { ...initialize(options, true), type: 'sparse-spatial-shell' };
+}
+export function spatialShellRotation(s: Model, node: number) {
   return spatialRotation(s, node);
 }
 
@@ -169,11 +223,6 @@ function cross(a: number[], b: number[]) {
     a[2]! * b[0]! - a[0]! * b[2]!,
     a[0]! * b[1]! - a[1]! * b[0]!,
   ];
-}
-function weighted(w: number[], v: number[][]) {
-  const out = [0, 0, 0];
-  for (let i = 0; i < 4; i++) for (let k = 0; k < 3; k++) out[k]! += w[i]! * v[i]![k]!;
-  return out;
 }
 
 // Add a scaled metric component F_a · F_b, where F_a = sum a_i x_i.
@@ -229,7 +278,7 @@ function director(
   }
 }
 
-function positions(s: SpatialShell, e: Panel, u: Float64Array) {
+function positions(s: Model, e: Panel, u: Float64Array) {
   const first = 3 * e.nodes[0]!;
   // Subtract the first corner before forming gradients to limit cancellation.
   return e.nodes.map((id) =>
@@ -239,13 +288,14 @@ function positions(s: SpatialShell, e: Panel, u: Float64Array) {
   );
 }
 
-function geometry(s: SpatialShell, e: Panel, u: Float64Array, q: Float64Array) {
+function geometry(s: Model, e: Panel, u: Float64Array, q: Float64Array) {
   const x = positions(s, e, u);
   const rotations = e.nodes.map((i) => Array.from(q.subarray(4 * i, 4 * i + 4)));
-  const axes = (direction: number[]) => rotations.map((r) => quaternionRotate(r, direction));
-  const a = axes(e.section.x),
-    b = axes(e.section.y),
-    d = axes(e.section.z);
+  const axes = (direction: number[], ref?: number[][]) =>
+    rotations.map((r, i) => quaternionRotate(r, ref?.[i] ?? direction));
+  const a = axes(e.section.x, e.reference?.a),
+    b = axes(e.section.y, e.reference?.b),
+    d = axes(e.section.z, e.reference?.d);
   for (const [j, p] of e.corners.entries()) {
     const fx = weighted(p.dx, x),
       fy = weighted(p.dy, x);
@@ -257,9 +307,45 @@ function geometry(s: SpatialShell, e: Panel, u: Float64Array, q: Float64Array) {
   const ties = e.ties.map((t) => {
     const cov = field();
     director(cov, t.gradient, t.values, weighted(t.gradient, x), d);
+    cov.value -= t.initial ?? 0;
     return cov;
   });
   return { x, a, b, d, ties };
+}
+
+function accumulate(out: Field, input: Field, factor: number) {
+  if (!factor) return;
+  out.value += factor * input.value;
+  for (let i = 0; i < n; i++) out.g[i]! += factor * input.g[i]!;
+  for (let i = 0; i < n * n; i++) out.h[i]! += factor * input.h[i]!;
+}
+
+// Pull the covariant metric increments back to an orthonormal frame. The
+// initial through-thickness director D can be oblique and non-unit between
+// corners. Differentiate the reference basis as well as the current one.
+function materialStrains(data: Field[], ref: ReferencePoint) {
+  const { d, dx, dy, initial } = ref;
+  for (let k = 0; k < 6; k++) data[k]!.value -= initial[k]!;
+  data[8]!.value -= initial[6]!;
+  // delta g_Xz = 2 E_XX D_X + 2 E_XY D_Y + 2 E_XZ D_Z.
+  for (let k = 0; k < 2; k++) {
+    const shear = field();
+    accumulate(shear, data[k + 6]!, 1 / d[2]!);
+    accumulate(shear, data[k]!, (-2 * d[k]!) / d[2]!);
+    accumulate(shear, data[2]!, -d[1 - k]! / d[2]!);
+    data[k + 6] = shear;
+  }
+  // Subtract the midsurface metric change acting on each derivative of
+  // the initial director. XY stores twice the tensor component.
+  function correct(out: Field, k: number, dD: number[]) {
+    accumulate(out, data[k]!, -2 * dD[k]!);
+    accumulate(out, data[2]!, -dD[1 - k]!);
+    accumulate(out, data[k + 6]!, -dD[2]!);
+  }
+  correct(data[3]!, 0, dx);
+  correct(data[4]!, 1, dy);
+  correct(data[5]!, 0, dy);
+  correct(data[5]!, 1, dx);
 }
 
 function strains(p: Point, { x, a, b, d, ties }: ReturnType<typeof geometry>) {
@@ -270,8 +356,10 @@ function strains(p: Point, { x, a, b, d, ties }: ReturnType<typeof geometry>) {
   // Green-Lagrange midsurface metric and the term linear in thickness.
   metric(data[0]!, dx, dx, fx, fx, 0.5);
   metric(data[1]!, dy, dy, fy, fy, 0.5);
-  data[0]!.value -= 0.5;
-  data[1]!.value -= 0.5;
+  if (!p.reference) {
+    data[0]!.value -= 0.5;
+    data[1]!.value -= 0.5;
+  }
   metric(data[2]!, dx, dy, fx, fy, 1);
   director(data[3]!, dx, dx, fx, d);
   director(data[4]!, dy, dy, fy, d);
@@ -282,13 +370,12 @@ function strains(p: Point, { x, a, b, d, ties }: ReturnType<typeof geometry>) {
     for (const [j, cov] of ties.entries()) {
       const w = p.shearWeights[k]![j]!,
         shear = data[k + 6]!;
-      shear.value += w * cov.value;
-      for (let i = 0; i < n; i++) shear.g[i]! += w * cov.g[i]!;
-      for (let i = 0; i < n * n; i++) shear.h[i]! += w * cov.h[i]!;
+      accumulate(shear, cov, w);
     }
   // Objective penalty on the skew part of the local in-plane deformation.
   director(data[8]!, dy, values, fy, a, 0.5);
   director(data[8]!, dx, values, fx, b, -0.5);
+  if (p.reference) materialStrains(data, p.reference);
   return data;
 }
 
@@ -296,7 +383,7 @@ function element(
   panel: Panel,
   geo: ReturnType<typeof geometry>,
   internal: Float64Array,
-  tangent: number[][]
+  add: SpatialAdd
 ) {
   const force = new Float64Array(n),
     k = new Float64Array(n * n);
@@ -335,32 +422,33 @@ function element(
   const dofs = panel.section.dofs;
   for (const [a, i] of dofs.entries()) {
     internal[i]! += force[a]!;
-    for (const [b, j] of dofs.entries()) tangent[i]![j]! += k[a * n + b]!;
+    for (const [b, j] of dofs.entries()) add(i, j, k[a * n + b]!);
   }
   return energy;
 }
 
-export function spatialShellResponse(
-  s: SpatialShell,
-  displacement = s.displacement,
-  rotation = s.rotation,
+function assemble(
+  s: Model,
+  displacement: Float64Array,
+  rotation: Float64Array,
+  add: SpatialAdd,
   r = 0,
   t = 0
-): SpatialShellResponse {
+) {
   validateSpatial(s, displacement, rotation);
   if (Math.abs(scalar('r', r, 'finite')) > 1 || Math.abs(scalar('s', t, 'finite')) > 1)
     throw new RangeError('Outside spatial shell');
   const size = s.mass.length,
-    internal = new Float64Array(size),
-    tangent = Array.from({ length: size }, () => new Array<number>(size).fill(0));
+    internal = new Float64Array(size);
   let elastic = 0,
     dissipated = 0;
   const directors: number[][][] = [];
   const elements = s.elements.map((e) => {
     const geo = geometry(s, e, displacement, rotation);
     directors.push(geo.d);
-    elastic += element(e, geo, internal, tangent);
-    const v = strains(quadrature(e.section, r, t), geo).map((c) => c.value);
+    elastic += element(e, geo, internal, add);
+    const station = r === 0 && t === 0 ? e.center : quadrature(e.section, r, t, e.reference);
+    const v = strains(station, geo).map((c) => c.value);
     return resultants(e.section, v.slice(0, 3), v.slice(3, 6), v.slice(6, 8));
   });
   if (!s.separationHistory.every((v) => Number.isFinite(v) && v >= 0))
@@ -374,7 +462,7 @@ export function spatialShellResponse(
       s.separationHistory,
       i,
       internal,
-      tangent
+      add
     );
     elastic += response.elastic;
     dissipated += response.dissipated;
@@ -382,19 +470,36 @@ export function spatialShellResponse(
   });
   const kinetic = s.velocity.reduce((sum, v, i) => sum + 0.5 * s.mass[i]! * v * v, 0);
   finite(internal);
-  if (
-    !Number.isFinite(elastic) ||
-    !Number.isFinite(kinetic) ||
-    !Number.isFinite(dissipated) ||
-    !tangent.every((row) => row.every(Number.isFinite))
-  )
+  if (!Number.isFinite(elastic) || !Number.isFinite(kinetic) || !Number.isFinite(dissipated))
     throw new RangeError('Non-finite spatial shell response');
-  return { elastic, kinetic, dissipated, internal, tangent, elements, interfaces };
+  return { elastic, kinetic, dissipated, internal, elements, interfaces };
+}
+
+export function spatialShellResponse(
+  s: SpatialShell,
+  displacement = s.displacement,
+  rotation = s.rotation,
+  r = 0,
+  t = 0
+): SpatialShellResponse {
+  const matrix = denseTangent(s.mass.length);
+  return { ...assemble(s, displacement, rotation, matrix.add, r, t), tangent: matrix.finish() };
+}
+
+export function sparseSpatialShellResponse(
+  s: SparseSpatialShell,
+  displacement = s.displacement,
+  rotation = s.rotation,
+  r = 0,
+  t = 0
+): SparseSpatialShellResponse {
+  const matrix = sparseTangent(s.mass.length);
+  return { ...assemble(s, displacement, rotation, matrix.add, r, t), tangent: matrix.finish() };
 }
 
 // Current pressure traction times area equals p (F_x × F_y) per reference
 // area. Add its negative derivative directly to the equilibrium tangent.
-function pressureLoad(s: SpatialShell, u: Float64Array, t: number, tangent?: number[][]) {
+function pressureLoad(s: Model, u: Float64Array, t: number, add?: SpatialAdd) {
   const load = new Float64Array(s.load.length);
   for (const [id, e] of s.elements.entries()) {
     const pressure = t * s.pressure[id]! + (1 - t) * s.previousPressure[id]!;
@@ -407,14 +512,14 @@ function pressureLoad(s: SpatialShell, u: Float64Array, t: number, tangent?: num
       for (const [a, i] of e.nodes.entries()) {
         const w = p.jacobian * pressure * p.n[a]!;
         for (let k = 0; k < 3; k++) load[6 * i + k]! += w * area[k]!;
-        if (!tangent) continue;
+        if (!add) continue;
         for (const [b, j] of e.nodes.entries())
           for (let k = 0; k < 3; k++) {
             const m = (k + 1) % 3,
               l = (k + 2) % 3;
             const d = w * (p.dy[b]! * fx[k]! - p.dx[b]! * fy[k]!);
-            tangent[6 * i + m]![6 * j + l]! += d;
-            tangent[6 * i + l]![6 * j + m]! -= d;
+            add(6 * i + m, 6 * j + l, d);
+            add(6 * i + l, 6 * j + m, -d);
           }
       }
     }
@@ -423,53 +528,65 @@ function pressureLoad(s: SpatialShell, u: Float64Array, t: number, tangent?: num
 }
 
 /** Equivalent nodal forces in the current configuration at the requested pressure. */
-export function spatialShellPressure(s: SpatialShell, displacement = s.displacement) {
+export function spatialShellPressure(s: Model, displacement = s.displacement) {
   if (displacement.length !== s.rest.length) throw new RangeError('Invalid spatial displacement');
   finite(displacement);
   finite(s.pressure);
   return pressureLoad(s, displacement, 1);
 }
 
-function solve(s: SpatialShell, options: SolidSolverOptions, dt?: number): SolidSolveResult {
+function law(s: Model): SpatialLaw<ShellResponse> {
   finite(s.pressure);
   finite(s.previousPressure);
   const active = s.pressure.some(Boolean) || s.previousPressure.some(Boolean);
   // Trial evaluations use only the last converged substep's damage. Keep the
   // working history private until the entire load or time interval succeeds.
   const work = { ...s, separationHistory: s.separationHistory.slice() };
-  const report = solveSpatial(
-    s,
-    options,
-    {
-      evaluate: (u, q) => {
-        const response = spatialShellResponse(work, u, q);
-        return {
-          ...response,
-          accept: () => {
-            for (const [i, link] of response.interfaces.entries())
-              for (const [j, point] of link.points.entries())
-                work.separationHistory[4 * i + j] = point.peak;
-          },
-        };
-      },
-      ...(active && {
-        surface: (u: Float64Array, t: number, tangent?: number[][]) =>
-          pressureLoad(s, u, t, tangent),
-      }),
+  return {
+    evaluate: (u, q, add) => {
+      const response = assemble(work, u, q, add);
+      return {
+        ...response,
+        accept: () => {
+          for (const [i, link] of response.interfaces.entries())
+            for (const [j, point] of link.points.entries())
+              work.separationHistory[4 * i + j] = point.peak;
+        },
+      };
     },
-    dt
-  );
-  s.separationHistory.set(work.separationHistory);
-  s.previousPressure.set(s.pressure);
-  return report;
+    ...(active && {
+      surface: (u: Float64Array, t: number, add?: SpatialAdd) => pressureLoad(s, u, t, add),
+    }),
+    commit() {
+      s.separationHistory.set(work.separationHistory);
+      s.previousPressure.set(s.pressure);
+    },
+  };
 }
 
 export function solveSpatialShell(s: SpatialShell, options: SolidSolverOptions = {}) {
-  return solve(s, options);
+  return solveSpatial(s, options, law(s));
 }
 
 export function stepSpatialShell(s: SpatialShell, dt: number, options: SolidSolverOptions = {}) {
   scalar('dt', dt);
   scalar('time', s.time + dt);
-  return solve(s, options, dt);
+  return solveSpatial(s, options, law(s), dt);
+}
+
+export function solveSparseSpatialShell(
+  s: SparseSpatialShell,
+  options: SparseSpatialSolverOptions = {}
+) {
+  return solveSparseSpatial(s, options, law(s));
+}
+
+export function stepSparseSpatialShell(
+  s: SparseSpatialShell,
+  dt: number,
+  options: SparseSpatialSolverOptions = {}
+) {
+  scalar('dt', dt);
+  scalar('time', s.time + dt);
+  return solveSparseSpatial(s, options, law(s), dt);
 }

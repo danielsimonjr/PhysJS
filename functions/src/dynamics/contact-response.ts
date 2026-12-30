@@ -1,4 +1,5 @@
 /** Optional frequency-based normal constraints with a separate relaxation pass. */
+import { takesImpulse } from './partition';
 import { applyImpulse, rowSpeed, type Row } from './solver';
 
 export interface ContactResponse {
@@ -7,6 +8,8 @@ export interface ContactResponse {
   readonly maxSpeed: number;
   readonly restitutionIterations: number;
   readonly propagate: boolean;
+  /** Solve sequential tangent rows after motion and normal relaxation, before restitution. */
+  readonly frictionAfterMotion?: boolean;
 }
 
 export function validateResponse(response: ContactResponse) {
@@ -16,7 +19,9 @@ export function validateResponse(response: ContactResponse) {
     !Number.isSafeInteger(restitutionIterations) ||
     restitutionIterations < 0 ||
     restitutionIterations > 63 ||
-    typeof propagate !== 'boolean'
+    typeof propagate !== 'boolean' ||
+    (response.frictionAfterMotion !== undefined &&
+      typeof response.frictionAfterMotion !== 'boolean')
   )
     throw new RangeError('invalid contact response');
 }
@@ -34,7 +39,7 @@ export class NormalResponse {
 
   prepare(row: Row, depth: number, restitution: number, approach: number, threshold: number): Row {
     const { dt, settings } = this;
-    const fixed = !row.a.inverseMass || !row.b.inverseMass;
+    const fixed = !takesImpulse(row.a) || !takesImpulse(row.b);
     const frequency = Math.min(settings.hertz, 0.125 / dt) * (fixed ? 2 : 1);
     const omega = 2 * Math.PI * frequency;
     const damping = fixed && this.dims === 3 ? settings.dampingRatio : 2 * settings.dampingRatio;
@@ -65,7 +70,7 @@ export class NormalResponse {
     return normal;
   }
 
-  relax() {
+  relax(afterCompression?: () => void) {
     function project(row: Row, mass: number, target: number) {
       const impulse = Math.max(0, row.impulse + mass * (target - rowSpeed(row)));
       applyImpulse(row, impulse - row.impulse);
@@ -80,6 +85,7 @@ export class NormalResponse {
       if (p.bounce) rebound = true;
     }
     for (const p of this.rows) project(p.row, p.mass, p.gapSpeed);
+    afterCompression?.();
     if (rebound)
       for (let i = 0; i < this.settings.restitutionIterations; i++)
         for (const p of this.rows) if (!p.passive) project(p.row, p.mass, p.bounce || p.gapSpeed);

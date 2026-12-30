@@ -6,6 +6,7 @@
 
 import {
   dotMultiply,
+  mat3MulVec,
   quaternionConjugate,
   quaternionRotate,
 } from '@danielsimonjr/mathts-functions';
@@ -47,12 +48,19 @@ export function worldInverseInertia(
   q: readonly number[],
   inverseInertia: readonly number[],
   x: readonly number[],
-  locked?: boolean | readonly boolean[]
+  locked?: boolean | readonly boolean[],
+  cached?: readonly number[]
 ): number[] {
   if (locked === true) return [0, 0, 0];
   const input = locked ? x.map((v, k) => (locked[k] ? 0 : v)) : x;
-  const local = quaternionRotate(quaternionConjugate(q), input as number[]);
-  const result = quaternionRotate(q as number[], dotMultiply(local, inverseInertia) as number[]);
+  let result: number[];
+  if (cached) {
+    result = new Array<number>(3);
+    mat3MulVec(result, cached as number[], input as number[]);
+  } else {
+    const local = quaternionRotate(quaternionConjugate(q), input as number[]);
+    result = quaternionRotate(q as number[], dotMultiply(local, inverseInertia) as number[]);
+  }
   if (locked) {
     for (let k = 0; k < ANGULAR; k++) if (locked[k]) result[k] = 0;
   }

@@ -1,0 +1,32 @@
+version: 1
+world: { dims: 3, gravity: [-1.25, 0, 0] }
+assets:
+  - { id: fixed, body: { type: static } }
+  - { id: load, body: { type: dynamic, mass: 1000, inertia: [50, 50, 50] } }
+instances:
+  - { id: wall, asset: fixed }
+  - { id: carriage, asset: load, position: [0.5, 0, 0] }
+joints:
+  - id: rail
+    type: prismatic
+    bodyA: wall
+    bodyB: carriage
+    anchorA: [0.5, 0, 0]
+    axis: [1, 0, 0]
+    limits: [-0.12, 0.12]
+hydraulics:
+  - id: ram
+    bodyA: wall
+    bodyB: carriage
+    anchorA: [0, 0, 0]
+    anchorB: [0, 0, 0]
+    referenceLength: 0.5
+    options:
+      supply: 12000000
+      tank: 100000
+      relief:
+        piston: { crackingPressure: 4900000, conductance: 2.5e-10 }
+        rod: { crackingPressure: 5500000, conductance: 4.0e-10 }
+    state:
+      spool: 0
+      pressures: [3300000, 4400000]

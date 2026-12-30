@@ -1,5 +1,18 @@
 # @danielsimonjr/physjs
 
+## 0.19.0
+
+### Minor Changes
+
+- ad10544: Reuse validated contact simplices in scene and worker queries. Select independent Box2D corner contacts on live and recorded chains. Restore Box3D proxy discovery and apply host-supplied palette edits. Add compliant planetary gearing with backlash, clutch heating, fade and wear, and consistent truss and tetrahedron inertia. Integrate nonlinear plasticity through curved ten-node tetrahedra.
+
+### Patch Changes
+
+- Reuse prepared angular responses and MathTS vector kernels for constraint sweeps.
+- Use consistent matrix inputs for principal inertia and finite plasticity to avoid non-finite eigenvalues on Bun during long simulations.
+- Updated dependencies [ad10544]
+  - @danielsimonjr/physjs-core@0.16.0
+
 ## 0.18.0
 
 ### Minor Changes

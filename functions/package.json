@@ -1,6 +1,6 @@
 {
   "name": "@danielsimonjr/physjs",
-  "version": "0.18.0",
+  "version": "0.19.0",
   "description": "PhysJS: a TypeScript physics engine built on MathTS",
   "author": "Daniel Simon Jr.",
   "license": "MIT",
@@ -20,7 +20,7 @@
   ],
   "scripts": {
     "build": "tsdown",
-    "test": "bun test",
+    "test": "bun test --parallel=2 --no-isolate --timeout=30000 --dots",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.test.json",
     "lint": "oxlint src",
@@ -28,7 +28,7 @@
   },
   "dependencies": {
     "@danielsimonjr/mathts-functions": "^0.94.3",
-    "@danielsimonjr/physjs-core": "^0.15.0",
+    "@danielsimonjr/physjs-core": "^0.16.0",
     "yaml": "^2.9.1"
   },
   "publishConfig": {

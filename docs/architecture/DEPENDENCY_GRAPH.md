@@ -4869,7 +4869,7 @@ The codebase is organized into the following modules:
 **External Dependencies:**
 | Package | Import |
 |---------|--------|
-| `@danielsimonjr/mathts-functions` | `quaternionConjugate, quaternionRotate` |
+| `@danielsimonjr/mathts-functions` | `quaternionConjugate, quaternionRotate, vec3Dot, vec3Sub, vec3ScaleAndAdd, vec3Scale, vec3Add` |
 
 **Workspace Dependencies:**
 | Package | Import |
@@ -4896,11 +4896,11 @@ The codebase is organized into the following modules:
 - Functions:
 
   ```text
-  responds, dominantView, applyImpulse, makeRow, coupledRow, coupleAnchorRows, pointRow, tangents,
-  material, cachedFor, prepareConstraints, rigidSweeps, solveRows
+  responds, dominantView, rowSpeed, applyImpulse, makeRow, coupledRow, coupleAnchorRows, pointRow,
+  tangents, material, cachedFor, prepareConstraints, rigidSweeps, solveRows
   ```
 
-- Constants: `COMBINERS`, `rowSpeed`, `pairKey`, `deferRollingResistance`, `cachedConstraintInertia`, `mixContactPatches`
+- Constants: `COMBINERS`, `pairKey`, `deferRollingResistance`, `cachedConstraintInertia`, `mixContactPatches`
 
 ---
 
@@ -6849,14 +6849,14 @@ graph TD
 
 | Category | Count |
 |----------|-------|
-| Total Source Files | 548 |
+| Total Source Files | 549 |
 | Subsystems | 13 |
-| Total Lines of Code | 125183 |
+| Total Lines of Code | 125300 |
 | Total Exports | 2408 |
 | Total Re-exports | 681 |
 | Total Classes | 16 |
 | Total Interfaces | 508 |
-| Total Functions | 1019 |
+| Total Functions | 1020 |
 | Total Type Guards | 9 |
 | Total Enums | 0 |
 | Type-only Imports | 345 |

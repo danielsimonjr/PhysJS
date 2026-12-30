@@ -1,19 +1,19 @@
 {
   "metadata": {
     "totalSourceFiles": 264,
-    "totalTestFiles": 220,
-    "testedCount": 187,
-    "untestedCount": 77,
-    "coveragePercent": "70.8",
+    "totalTestFiles": 221,
+    "testedCount": 189,
+    "untestedCount": 75,
+    "coveragePercent": "71.6",
     "effectiveCoverage": {
       "policyLoaded": false,
       "activeFiles": 264,
-      "testedActive": 187,
-      "activeUntested": 77,
+      "testedActive": 189,
+      "activeUntested": 75,
       "excludedTotal": 0,
-      "percent": "70.8",
+      "percent": "71.6",
       "breakdown": {
-        "active_untested": 77
+        "active_untested": 75
       }
     }
   },
@@ -55,7 +55,6 @@
     "functions/src/collision/surface-kernels.ts",
     "functions/src/collision/sweep-target.ts",
     "functions/src/collision/sweep.ts",
-    "functions/src/collision/vector.ts",
     "functions/src/collision/voxel-contact.ts",
     "functions/src/continuum/adaptive-spatial.ts",
     "functions/src/continuum/beam-geometry.ts",
@@ -77,7 +76,6 @@
     "functions/src/continuum/spatial-system.ts",
     "functions/src/dynamics/friction-cone.ts",
     "functions/src/dynamics/pending-loads.ts",
-    "functions/src/dynamics/sample.ts",
     "functions/src/instrument-options.ts",
     "functions/src/joints/axes.ts",
     "functions/src/joints/rows.ts",
@@ -152,6 +150,7 @@
     "functions/src/collision/shapes.ts",
     "functions/src/collision/simplex-cache.ts",
     "functions/src/collision/terrain.ts",
+    "functions/src/collision/vector.ts",
     "functions/src/continuum/adaptive.ts",
     "functions/src/continuum/cohesive.ts",
     "functions/src/continuum/corotational.ts",
@@ -204,6 +203,7 @@
     "functions/src/dynamics/loads.ts",
     "functions/src/dynamics/partition.ts",
     "functions/src/dynamics/rolling.ts",
+    "functions/src/dynamics/sample.ts",
     "functions/src/dynamics/sleep.ts",
     "functions/src/dynamics/solver.ts",
     "functions/src/fmi/coupling.ts",
@@ -5610,7 +5610,9 @@
       "tests/free-fall.test.ts",
       "tests/scientific.test.ts"
     ],
-    "functions/src/collision/vector.ts": [],
+    "functions/src/collision/vector.ts": [
+      "functions/tests/row-response.test.ts"
+    ],
     "functions/src/collision/voxel-contact.ts": [],
     "functions/src/continuum/adaptive-spatial.ts": [],
     "functions/src/continuum/adaptive.ts": [
@@ -15993,6 +15995,7 @@
       "functions/tests/rounded-core-mass.test.ts",
       "functions/tests/rounded-solids.test.ts",
       "functions/tests/rounded.test.ts",
+      "functions/tests/row-response.test.ts",
       "functions/tests/scenario.test.ts",
       "functions/tests/shaft-break.test.ts",
       "functions/tests/shape-pair.test.ts",
@@ -16053,7 +16056,9 @@
     "functions/src/dynamics/rolling.ts": [
       "functions/tests/box-patch.test.ts"
     ],
-    "functions/src/dynamics/sample.ts": [],
+    "functions/src/dynamics/sample.ts": [
+      "functions/tests/row-response.test.ts"
+    ],
     "functions/src/dynamics/sleep.ts": [
       "functions/tests/acquisition.test.ts",
       "functions/tests/active-collision.test.ts",
@@ -16354,6 +16359,7 @@
       "functions/tests/rounded-core-mass.test.ts",
       "functions/tests/rounded-solids.test.ts",
       "functions/tests/rounded.test.ts",
+      "functions/tests/row-response.test.ts",
       "functions/tests/scenario.test.ts",
       "functions/tests/shaft-break.test.ts",
       "functions/tests/shape-pair.test.ts",
@@ -50361,6 +50367,12 @@
       "functions/src/fmi/exchange.ts",
       "functions/src/multibody/scene-rows.ts"
     ],
+    "functions/tests/row-response.test.ts": [
+      "functions/src/collision/vector.ts",
+      "functions/src/dynamics/sample.ts",
+      "functions/src/dynamics/solver.ts",
+      "functions/src/dynamics/partition.ts"
+    ],
     "functions/tests/scenario.test.ts": [
       "functions/src/index.ts",
       "functions/src/collision/dynamic-tree.ts",
@@ -59832,10 +59844,6 @@
       "category": null
     },
     {
-      "file": "functions/src/collision/vector.ts",
-      "category": null
-    },
-    {
       "file": "functions/src/collision/voxel-contact.ts",
       "category": null
     },
@@ -59917,10 +59925,6 @@
     },
     {
       "file": "functions/src/dynamics/pending-loads.ts",
-      "category": null
-    },
-    {
-      "file": "functions/src/dynamics/sample.ts",
       "category": null
     },
     {

@@ -260,7 +260,9 @@ function response(
   const b = product(product(f, previous), transpose(f));
   const beta = new Float64Array(3),
     q = matrix();
-  eigSym3(beta, q, b);
+  // Match the plain matrix inputs used by the inertia and rolling solvers.
+  // Mixed array representations can yield NaN eigenvalues on Bun 1.4.2.
+  eigSym3(beta, q, [...b]);
   if (!beta.every((x) => Number.isFinite(x) && x > 0))
     throw new InvalidDeformation('Invalid elastic stretch');
   const trialVolume = Math.log(jacobian) - priorDilation;

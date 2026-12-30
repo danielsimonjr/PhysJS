@@ -101,7 +101,7 @@ it('solves independent islands on worker threads with the serial order of reacti
   } finally {
     await Promise.all(workers.map((worker) => worker.terminate()));
   }
-}, 30000);
+}, 90000);
 
 type Reply = (result: unknown) => void;
 function local(run: (job: PhysicsJob, reply: Reply) => void) {

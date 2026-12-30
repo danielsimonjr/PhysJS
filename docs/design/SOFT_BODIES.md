@@ -58,6 +58,14 @@ Custom meshes accept `positions`, pairs in `edges` and `bendEdges`, and optional
 - `volumeHertz` controls both local simplex preservation and any global pressure constraint. Inflation can oppose local volume and edge constraints. For a freely inflating 3D bladder use a closed triangle surface with no cells. `setSoftVolumeFactor` changes its target during motion.
 - `softState` copies positions, velocities, mass, center, absolute enclosed measure and indices of inverted or collapsed cells. Open surfaces report zero volume. The ordinary world snapshot covers particle motion and joint records. Use [named JSON or YAML scenarios](SCENARIOS.md#named-deformable-bodies) and `snapshotScenario` to preserve topology, plastic history and attachments alongside the world.
 
+## Sleeping as a group
+
+Set `canSleep: true` on a free lattice to put the mobile particles to sleep together. The reference threshold is a speed strictly below 0.1 m/s for half a second. The timer uses single precision. Starting from rest gives 15 steps at 30 Hz, 30 at 60 Hz and 61 at 120 Hz. Use `isSoftBodySleeping(body)` to check the mobile particles and `wakeSoftBody(body)` to reactivate them. A load on one particle wakes the group by its next solve. A moving rigid collider that wakes one sleeping particle wakes the others before effective masses are calculated.
+
+Leave the setting out to retain the usual per-step activation. Use `canSleep: false` to keep the lattice awake even for a long timestep. Moving pin targets, attachments, explicit surface detection, cluster joints, proxy handles and pending fracture requests keep their participants awake. Sleep timers and wake state use the world fields and survive scenario checkpoints.
+
+The [sleep checks](../../functions/tests/soft-sleep.test.ts) use 168 independent Rapier JS 0.21.0 configurations, varying which particles move and whether sleep is allowed. Both backends reproduce transition times, rest speeds and the first rest position within 5 µm. After an explicit wake, the native free particles can shift back toward the original centroid by as much as 50 mm. PhysJS keeps their rest positions continuous. Incoming contact and checkpoint tests exercise PhysJS separately.
+
 ## Applying particle loads
 
 For a total impulse in N s, use `applySoftBodyImpulse(body, impulse)`. Each mobile particle receives a fraction proportional to its mass. For example, a total of 8 N s on mobile masses of 1 and 3 kg gives each a speed change of 2 m/s. With `applySoftVelocityChange(body, delta)`, the argument is already in m/s. Pins receive neither load.

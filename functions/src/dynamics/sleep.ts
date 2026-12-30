@@ -74,14 +74,20 @@ export function wakeTouched(
 }
 
 /** Advances the sleep timers after a step of `dt` and puts resting bodies to sleep. */
-export function updateSleep(world: World, dt: number): void {
+export function updateSleep(world: World, dt: number, managed?: ReadonlySet<number>): void {
   if (world.solver.options?.sleeping === false) return;
   const { sleepLinearSpeed, sleepAngularSpeed, sleepTime } =
     world.solver.options ?? SOLVER_DEFAULTS;
   const store = world.bodies;
   const { fields } = store;
   for (let slot = 0; slot < store.size; slot++) {
-    if (store.alive[slot] !== 1 || disabledSlot(store, slot) || fields.asleep[slot] === 1) continue;
+    if (
+      managed?.has(slot) ||
+      store.alive[slot] !== 1 ||
+      disabledSlot(store, slot) ||
+      fields.asleep[slot] === 1
+    )
+      continue;
     if (!BODY_TYPES[store.typeIndex[slot]!]!.dynamic) continue;
     const local = world.solver.bodyOptions?.get(handleOf(world, slot));
     if (local?.canSleep === false) {

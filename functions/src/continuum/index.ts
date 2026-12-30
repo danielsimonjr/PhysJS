@@ -339,6 +339,7 @@ export function serializeContinuum(
 export * from './soft-mesh';
 export * from './soft-body';
 export * from './soft-particle-loads';
+export { isSoftBodySleeping, wakeSoftBody } from './soft-sleep';
 export { softCellPlasticDeformation } from './soft-plastic';
 export {
   setSoftElasticity,

@@ -73,6 +73,8 @@ export interface SoftBodyOptions extends SoftMesh {
   readonly shapeMatching?: SoftSpring | false;
   /** Pause all particles together, including pinned targets. */
   readonly enabled?: boolean;
+  /** Opt in to whole-lattice rest detection. */
+  readonly canSleep?: boolean;
   readonly selfContacts?: boolean;
   readonly linearDamping?: number;
   readonly gravityScale?: number;
@@ -127,6 +129,7 @@ export interface SoftCell {
 
 /** Geometry and material state reside here. Motion resides in the world's particle bodies. */
 export interface SoftBody {
+  readonly canSleep?: boolean;
   readonly world: World;
   readonly particles: readonly BodyHandle[];
   readonly colliders: readonly ColliderHandle[];
@@ -311,6 +314,7 @@ export function addSoftBody(world: World, options: SoftBodyOptions): SoftBody {
     'material',
     'selfContacts',
     'enabled',
+    'canSleep',
     'linearDamping',
     'gravityScale',
     'volumeFactor',
@@ -326,11 +330,13 @@ export function addSoftBody(world: World, options: SoftBodyOptions): SoftBody {
     particleRadius = 0,
     selfContacts = false,
     enabled = true,
+    canSleep = false,
     linearDamping = 0,
     gravityScale = 1,
     volumeFactor = 0,
     collider = {},
   } = options;
+  bool('canSleep', canSleep);
   if (typeof enabled !== 'boolean') throw new TypeError('soft enabled must be boolean');
   if (!Array.isArray(positions) || positions.length === 0)
     throw new RangeError('expected particles');
@@ -511,6 +517,7 @@ export function addSoftBody(world: World, options: SoftBodyOptions): SoftBody {
     surface,
     ...(!surface.length && !cells.length && { edgeSurface: true }),
     selfContacts,
+    ...(options.canSleep !== undefined && { canSleep }),
     restVolume,
     volumeFactor,
     material: config,

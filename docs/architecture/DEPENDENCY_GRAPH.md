@@ -42,9 +42,9 @@ The codebase is organized into the following modules:
 - **core**: 3 files
 - **core/catalog**: 11 files
 - **core/types**: 9 files
-- **functions**: 107 files
+- **functions**: 109 files
 - **functions/collision**: 53 files
-- **functions/continuum**: 120 files
+- **functions/continuum**: 122 files
 - **functions/dynamics**: 21 files
 - **functions/fmi**: 16 files
 - **functions/joints**: 15 files
@@ -2233,6 +2233,8 @@ The codebase is organized into the following modules:
 |------|---------|------|
 | `./scenario` | `createScenario, getScenarioChain, getScenarioVoxelGrid, LoadedController, LoadedScenario, Scenario` | Import |
 | `./multibody/scenario` | `scenarioReducedState` | Import |
+| `./soft-separation` | `packSeparations, restoreSeparations` | Import |
+| `./soft-separation` | `separateScenarioSoftBody` | Re-export |
 | `./soft-scenario` | `skinNames, packSoftBodies, unpackSoftBodies` | Import |
 | `./soft-cluster-scenario` | `packSoftClusters, unpackSoftClusters, packSoftClusterJoints, unpackSoftClusterJoints` | Import |
 | `./dynamics/ray-vehicle` | `getRayVehicleState, setRayVehicleState, RayVehicleState` | Import |
@@ -2249,6 +2251,7 @@ The codebase is organized into the following modules:
 
 **Exports:**
 - Functions: `snapshotScenario`, `restoreScenario`
+- Re-exports: `separateScenarioSoftBody`
 
 ---
 
@@ -2428,7 +2431,7 @@ The codebase is organized into the following modules:
 | `./continuum/soft-mesh` | `softTriMesh, softSphere, softClothTube, softCloth, softClothAnisotropic, SoftSpring, softDisk, softGrid, softRope, SoftMesh` | Import |
 | `./continuum/soft-cell-split` | `cellSeams, restoreCellSeam` | Import |
 | `./continuum/soft-rope-split` | `restoreRopeSeam, ropeSeams, RopeSeam` | Import |
-| `./continuum/soft-plastic` | `packCellFlow, restoreCellFlow` | Import |
+| `./continuum/soft-plastic` | `clearCellFlow, packCellFlow, restoreCellFlow` | Import |
 | `./continuum/soft-elastic` | `setSoftElasticity, SoftElasticity` | Import |
 | `./continuum/soft-cut` | `tearSoftEdges` | Import |
 | `./world/bodies` | `getBodyType` | Import |
@@ -2438,10 +2441,25 @@ The codebase is organized into the following modules:
 | `./continuum/soft-binding` | `SoftSkin` | Import (type-only) |
 
 **Exports:**
-- Interfaces: `ScenarioSoftBody`
+- Interfaces: `ScenarioSoftBody`, `SoftHistory`
 - Types: `ScenarioSoftMesh`
 - Functions: `instantiateSoftBody`, `packSoftBodies`, `unpackSoftBodies`
 - Constants: `skinNames`
+
+---
+
+### `functions/src/soft-separation.ts` - Capture connectivity before local renumbering. The current checkpoint
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./scenario` | `LoadedScenario` | Import (type-only) |
+| `./soft-scenario` | `packSoftBodies, unpackSoftBodies, SoftHistory` | Import |
+| `./continuum/soft-cut` | `softPieces` | Import |
+| `./continuum/soft-pieces` | `separateSoftPieces, SoftPiece` | Import |
+
+**Exports:**
+- Functions: `separateScenarioSoftBody`, `packSeparations`, `restoreSeparations`
 
 ---
 
@@ -2996,7 +3014,7 @@ The codebase is organized into the following modules:
 | `./joints/planetary` | `PlanetaryDescriptor, PlanetaryState` | Import (type-only) |
 | `./multibody/loops` | `multibodyPlanetaryState` | Import |
 | `./multibody/model` | `createMultibody, multibodyClutchState, setMultibodyClutch, Multibody` | Import |
-| `./multibody/step` | `stepMultibody` | Import |
+| `./vehicle-torsion` | `advanceShafts, addFlex, initialTwist, ShaftFlexOptions, ShaftFlexState, ShaftFlexTelemetry, TorsionalLink` | Import |
 | `./world/validate` | `readValue` | Import |
 
 **Exports:**
@@ -3134,7 +3152,8 @@ The codebase is organized into the following modules:
 | `./vehicle-oil` | `circulateOil, circulationRate, OilCirculation` | Import |
 | `./vehicle-driveline` | `applyDifferentialLocks, assembleDriveline, drivelineReactions, shaftLinks, wheelIds, ShaftDrivelineOptions, ShaftDrivelineTelemetry` | Import |
 | `./multibody/model` | `createMultibody, multibodyClutchState, multibodyShaftEngineState, multibodyShaftGearboxState, multibodyTorqueConverterState, setMultibodyClutch, setMultibodyShaftEngine, setMultibodyShaftGearbox, Multibody` | Import |
-| `./multibody/step` | `stepMultibody, trialState` | Import |
+| `./multibody/step` | `trialState` | Import |
+| `./vehicle-torsion` | `advanceShafts, TorsionalLink` | Import |
 | `./vehicle` | `VehicleInput, VehicleOptions` | Import (type-only) |
 | `./world/validate` | `readValue` | Import |
 
@@ -3324,6 +3343,22 @@ The codebase is organized into the following modules:
 
 ---
 
+### `functions/src/vehicle-torsion.ts` - vehicle-torsion module
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./continuum/common` | `fields, scalar` | Import |
+| `./multibody/dynamics` | `forwardKinematics, jointValues` | Import |
+| `./multibody/model` | `Multibody` | Import (type-only) |
+| `./multibody/step` | `commitStep, prepareGroupMotion, stepMultibody, trialState, SceneRows` | Import |
+
+**Exports:**
+- Interfaces: `ShaftFlexOptions`, `ShaftTwist`, `ShaftFlexState`, `ShaftFlexReaction`, `ShaftFlexTelemetry`, `TorsionalLink`
+- Functions: `initialTwist`, `addFlex`, `advanceShafts`
+
+---
+
 ### `functions/src/vehicle-trailing.ts` - vehicle-trailing module
 
 **Workspace Dependencies:**
@@ -3441,6 +3476,7 @@ The codebase is organized into the following modules:
 | `./vehicle-suspension` | `checkedSuspension, checkStruts, mountStruts, strutTarget, suspensionBodies, suspensionCornerMass, VehicleStrut, VehicleSuspensionOptions` | Import |
 | `./vehicle-suspension` | `getVehicleSuspensionState, getVehicleAntiRollState, getVehicleSteeringState, setVehicleSteering, setVehicleTelescopeLength, applyVehicleHandwheelLoad, setVehicleEnabled, detachVehicleSuspension, VehicleStrut, VehicleSuspensionOptions, VehicleSuspensionState` | Re-export |
 | `./vehicle-driveline` | `stepShaftDriveline, DrivenAxleOptions, ShaftDrivelineOptions, DifferentialLocks, ConicalGearState, ShaftDrivelineTelemetry, ShaftDrivelineStand, ShaftDrivelineInput, ShaftDrivelineResult` | Re-export |
+| `./vehicle-torsion` | `ShaftFlexOptions, ShaftTwist, ShaftFlexState, ShaftFlexReaction, ShaftFlexTelemetry` | Re-export (type-only) |
 | `./vehicle-powertrain` | `*` | Re-export |
 | `./vehicle-spin` | `VehicleSpinReaction, VehicleSpinTransport` | Re-export (type-only) |
 | `./vehicle-shafts` | `VehicleShaftDrive, VehicleShaftDriveOptions, VehicleShaftDriveState, VehicleShaftTelemetry` | Re-export (type-only) |
@@ -3469,6 +3505,7 @@ The codebase is organized into the following modules:
   VehicleStrut, VehicleSuspensionOptions, VehicleSuspensionState, stepShaftDriveline,
   DrivenAxleOptions, ShaftDrivelineOptions, DifferentialLocks, ConicalGearState,
   ShaftDrivelineTelemetry, ShaftDrivelineStand, ShaftDrivelineInput, ShaftDrivelineResult,
+  ShaftFlexOptions, ShaftTwist, ShaftFlexState, ShaftFlexReaction, ShaftFlexTelemetry,
   * from ./vehicle-powertrain, VehicleSpinReaction, VehicleSpinTransport, VehicleShaftDrive,
   VehicleShaftDriveOptions, VehicleShaftDriveState, VehicleShaftTelemetry, VehicleTelescope,
   VehicleTelescopeOptions, VehicleTelescopeState, VehicleTrailingArmOptions, VehicleTrailingArm,
@@ -5071,7 +5108,7 @@ The codebase is organized into the following modules:
 | `./ancf-contact` | `cableLaw, subset, AncfCableContact` | Import |
 | `./ancf-shell-element` | `interpolation, shellCoordinates, shellJacobian, AncfShellPanel` | Import |
 | `./ancf-shell-projection` | `shellNet, projectShell, projectionShape, AncfShellGeometry, Projection` | Import |
-| `./shell-distance` | `inner, checkPanelSweep` | Import |
+| `./shell-distance` | `inner, checkPanelSweep, SweepArc` | Import |
 | `./ancf-shell-patches` | `panelSelection, partitionShell, AncfShellPatches, ShellPatch` | Import |
 | `./ancf-shell-patches` | `AncfShellPatches` | Re-export (type-only) |
 | `./nonlinear` | `InvalidDeformation, TrialRate` | Import |
@@ -5084,6 +5121,41 @@ The codebase is organized into the following modules:
 - Interfaces: `AncfShellSphere`, `AncfShellSphereContact`, `ShellSphereState`, `AncfShellContactPoint`
 - Functions: `prepareShellContact`, `attachShellPatches`, `closestAncfShell`, `shellContact`, `shellContactAssembly`
 - Re-exports: `AncfShellPatches`, `AncfShellGeometry`
+
+---
+
+### `functions/src/continuum/ancf-shell-coupling.ts` - The mass center moves on a segment. Its offset rotates on a circular
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `quaternionMultiply` |
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `BodyHandle, World` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../collision/pose` | `pointToLocal, pointToWorld` | Import |
+| `../collision/vector` | `add, sub, scale, cross, length` | Import |
+| `../multibody/spherical` | `rotationVector` | Import |
+| `../world/bodies` | `getAngularVelocity, getBodyType, getLinearVelocity, getPosition` | Import |
+| `../world/mass-frame` | `originPose` | Import |
+| `../world/step` | `step` | Import (type-only) |
+| `../world/snapshot` | `decodeEnvelope, encodeEnvelope, snapshot, restore` | Import |
+| `./ancf-shell-element` | `shellJacobian, shellCoordinates` | Import |
+| `./common` | `fields, finite, scalar, vector` | Import |
+| `./ancf-shell` | `stepAncfShell, stepSparseAncfShell, AncfShell, SparseAncfShell` | Import |
+| `./ancf-shell-contact` | `shellContact, AncfShellContactPoint` | Import |
+| `./probe-coupling` | `coupleProbes` | Import |
+| `./shell-coupling` | `ShellCouplingOptions, ShellCouplingReport` | Import (type-only) |
+
+**Exports:**
+- Interfaces: `AncfShellBinding`, `AncfShellCoupling`, `AncfShellCouplingOptions`, `AncfShellCouplingReport`
+- Functions: `createAncfShellCoupling`, `stepCoupledAncfShell`, `snapshotAncfShellCoupling`, `restoreAncfShellCoupling`
 
 ---
 
@@ -5656,7 +5728,7 @@ The codebase is organized into the following modules:
 
 ---
 
-### `functions/src/continuum/index.ts` - Package entry point for @danielsimonjr/physjs (re-exports 100 symbols)
+### `functions/src/continuum/index.ts` - Package entry point for @danielsimonjr/physjs (re-exports 103 symbols)
 
 **External Dependencies:**
 | Package | Import |
@@ -5668,6 +5740,7 @@ The codebase is organized into the following modules:
 |------|---------|------|
 | `./ancf-shell` | `createAncfShell, createSparseAncfShell, AncfShell, SparseAncfShell, AncfShellOptions` | Import |
 | `./ancf-shell` | `*` | Re-export |
+| `./ancf-shell-coupling` | `*` | Re-export |
 | `./triangle-shell` | `createTriangleShell, createSparseTriangleShell, TriangleShell, SparseTriangleShell, TriangleShellOptions` | Import |
 | `./triangle-shell` | `*` | Re-export |
 | `./ancf-beam` | `createAncfBeam, createSparseAncfBeam, AncfBeam, SparseAncfBeam, AncfBeamInput` | Import |
@@ -5711,6 +5784,7 @@ The codebase is organized into the following modules:
 | `./soft-plastic` | `softCellPlasticDeformation` | Re-export |
 | `./soft-elastic` | `setSoftElasticity, softCellResponse, SoftElasticity, SoftElasticReport` | Re-export |
 | `./soft-cut` | `*` | Re-export |
+| `./soft-pieces` | `separateSoftPieces, SoftPiece` | Re-export |
 | `./soft-cell-split` | `splitSoftCells, SoftCellSplit` | Re-export |
 | `./soft-rope-split` | `splitSoftRope, SoftRopeSplit` | Re-export |
 | `./soft-step` | `*` | Re-export |
@@ -5732,20 +5806,21 @@ The codebase is organized into the following modules:
 - Re-exports:
 
   ```text
-  * from ./ancf-shell, * from ./triangle-shell, * from ./ancf-beam, * from ./ancf-cable,
-  * from ./ancf-coupling, SpatialLinearOptions, SpatialLinearReport, SparseSpatialSolverOptions,
-  SparseSpatialSolveResult, * from ./spatial-shell, * from ./spatial-beam, * from ./adaptive,
-  * from ./planar-beam, * from ./plastic, * from ./finite-plastic, createShell, solveShell, stepShell,
-  shellEnergy, shellResponse, Shell, ShellElement, ShellNode, ShellOptions, ShellResponse,
-  LayeredShellElement, ShellLayer, ShellLayerFace, ShellLayerResponse, * from ./granular,
-  * from ./peridynamics, * from ./solid, * from ./frame, * from ./structure, sparseStructureModes,
-  SparseModeError, SparseModeOptions, SparseModeReport, * from ./warping-frame, createFluid,
-  stepFluid, fluidTimeStep, Fluid, FluidOptions, FluidBounds, coupleFluid, * from ./soft-mesh,
-  * from ./soft-body, softCellPlasticDeformation, setSoftElasticity, softCellResponse, SoftElasticity,
-  SoftElasticReport, * from ./soft-cut, splitSoftCells, SoftCellSplit, splitSoftRope, SoftRopeSplit,
-  * from ./soft-step, bindSoftSkin, refineSoftSurface, SoftSkin, SoftSkinOptions, DirectSkinOptions,
-  updateSoftSkin, sampleSoftSkin, softSkinVertex, applySoftSkinImpulse, applySoftSkinForce,
-  SoftSkinPoint, SoftSkinBuffers, raycastSoftSkin, projectSoftSkin, SoftSkinHit, SoftSkinProjection,
+  * from ./ancf-shell, * from ./ancf-shell-coupling, * from ./triangle-shell, * from ./ancf-beam,
+  * from ./ancf-cable, * from ./ancf-coupling, SpatialLinearOptions, SpatialLinearReport,
+  SparseSpatialSolverOptions, SparseSpatialSolveResult, * from ./spatial-shell, * from ./spatial-beam,
+  * from ./adaptive, * from ./planar-beam, * from ./plastic, * from ./finite-plastic, createShell,
+  solveShell, stepShell, shellEnergy, shellResponse, Shell, ShellElement, ShellNode, ShellOptions,
+  ShellResponse, LayeredShellElement, ShellLayer, ShellLayerFace, ShellLayerResponse,
+  * from ./granular, * from ./peridynamics, * from ./solid, * from ./frame, * from ./structure,
+  sparseStructureModes, SparseModeError, SparseModeOptions, SparseModeReport, * from ./warping-frame,
+  createFluid, stepFluid, fluidTimeStep, Fluid, FluidOptions, FluidBounds, coupleFluid,
+  * from ./soft-mesh, * from ./soft-body, softCellPlasticDeformation, setSoftElasticity,
+  softCellResponse, SoftElasticity, SoftElasticReport, * from ./soft-cut, separateSoftPieces,
+  SoftPiece, splitSoftCells, SoftCellSplit, splitSoftRope, SoftRopeSplit, * from ./soft-step,
+  bindSoftSkin, refineSoftSurface, SoftSkin, SoftSkinOptions, DirectSkinOptions, updateSoftSkin,
+  sampleSoftSkin, softSkinVertex, applySoftSkinImpulse, applySoftSkinForce, SoftSkinPoint,
+  SoftSkinBuffers, raycastSoftSkin, projectSoftSkin, SoftSkinHit, SoftSkinProjection,
   * from ./soft-cluster, softClusterFrame, addSoftClusterJoint, getSoftClusterJointControl,
   getSoftClusterJointState, restoreSoftClusterJointState, SoftClusterJointState,
   setSoftClusterJointMotor, setSoftClusterJointLimits, removeSoftClusterJoint, isSoftClusterJointLive,
@@ -6095,7 +6170,7 @@ The codebase is organized into the following modules:
 | `./shell-reference` | `weighted` | Import |
 
 **Exports:**
-- Interfaces: `PanelFoot`
+- Interfaces: `PanelFoot`, `SweepArc`
 - Functions: `inner`, `roots`, `closestPanel`, `closestTriangles`, `checkPanelSweep`
 
 ---
@@ -6758,6 +6833,24 @@ The codebase is organized into the following modules:
 
 **Exports:**
 - Functions: `prepareParticleCopy`
+
+---
+
+### `functions/src/continuum/soft-pieces.ts` - soft-pieces module
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./soft-body` | `SoftBody` | Import (type-only) |
+| `./soft-cut` | `softPieces` | Import |
+| `./soft-plastic` | `packCellFlow, restoreCellFlow` | Import |
+| `./soft-cell-split` | `cellSeams` | Import |
+| `./soft-rope-split` | `ropeSeams` | Import |
+| `./soft-volume` | `enclosed, isClosed` | Import |
+
+**Exports:**
+- Interfaces: `SoftPiece`
+- Functions: `separateSoftPieces`
 
 ---
 
@@ -10318,32 +10411,32 @@ The codebase is organized into the following modules:
 
 | File | Imports From | Exports To |
 |------|--------------|------------|
-| `functions/src/collision/vector` | 0 files | 193 files |
-| `functions/src/continuum/common` | 1 file | 149 files |
+| `functions/src/collision/vector` | 0 files | 194 files |
+| `functions/src/continuum/common` | 1 file | 151 files |
 | `functions/src/index` | 108 files | 0 files |
+| `functions/src/collision/pose` | 3 files | 101 files |
 | `functions/src/world/validate` | 0 files | 104 files |
-| `functions/src/collision/pose` | 3 files | 100 files |
-| `functions/src/world/bodies` | 11 files | 89 files |
+| `functions/src/world/bodies` | 11 files | 90 files |
 | `functions/src/world/handles` | 0 files | 72 files |
 | `functions/src/joints/joints` | 17 files | 41 files |
 | `functions/src/dynamics/solver` | 14 files | 40 files |
+| `functions/src/vehicle` | 38 files | 14 files |
 | `functions/src/continuum/nonlinear` | 4 files | 47 files |
-| `functions/src/vehicle` | 37 files | 14 files |
 | `functions/src/world/colliders` | 23 files | 26 files |
-| `functions/src/scenario` | 35 files | 12 files |
+| `functions/src/scenario` | 35 files | 13 files |
+| `functions/src/continuum/index` | 44 files | 1 file |
 | `functions/src/box-recording` | 37 files | 6 files |
-| `functions/src/continuum/index` | 42 files | 1 file |
 | `functions/src/dynamics/actions` | 10 files | 33 files |
 | `functions/src/collision/queries` | 24 files | 16 files |
-| `functions/src/world/step` | 22 files | 16 files |
-| `functions/src/continuum/soft-body` | 16 files | 21 files |
+| `functions/src/world/step` | 22 files | 17 files |
+| `functions/src/continuum/soft-body` | 16 files | 22 files |
 | `functions/src/world/planar` | 2 files | 33 files |
 | `functions/src/collision/contacts` | 15 files | 19 files |
 | `functions/src/collision/broadphase` | 9 files | 24 files |
 | `functions/src/continuum/spatial-linear` | 4 files | 29 files |
 | `functions/src/dynamics/sleep` | 3 files | 30 files |
+| `functions/src/multibody/model` | 10 files | 22 files |
 | `functions/src/continuum/solid` | 14 files | 17 files |
-| `functions/src/multibody/model` | 10 files | 21 files |
 | `functions/src/box-snapshot` | 25 files | 3 files |
 | `functions/src/continuum/structure` | 7 files | 21 files |
 | `functions/src/continuum/spatial-beam` | 21 files | 6 files |
@@ -10367,7 +10460,7 @@ The codebase is organized into the following modules:
 **24 cyclic components detected** (strongly connected components of the import graph):
 
 - **Runtime components**: 4 (41 files; require attention)
-- **Type-only components**: 20 (221 files; a type-only import closes each cycle)
+- **Type-only components**: 20 (222 files; a type-only import closes each cycle)
 
 ### Runtime Cyclic Components
 
@@ -10465,7 +10558,7 @@ graph TD
         N34[box-contact-events]
         N35[box-contacts]
         N36[box-continuous]
-        N37[...97 more]
+        N37[...99 more]
     end
 
     subgraph Functions/collision
@@ -10493,7 +10586,7 @@ graph TD
         N56[ancf-contact]
         N57[ancf-coupling]
         N58[ancf-discovery]
-        N59[...110 more]
+        N59[...112 more]
     end
 
     subgraph Functions/dynamics
@@ -10664,21 +10757,21 @@ graph TD
 
 | Category | Count |
 |----------|-------|
-| Total Source Files | 945 |
+| Total Source Files | 955 |
 | Subsystems | 13 |
-| Total Lines of Code | 229580 |
-| Total Exports | 4022 |
-| Total Re-exports | 1054 |
+| Total Lines of Code | 231696 |
+| Total Exports | 4054 |
+| Total Re-exports | 1063 |
 | Total Classes | 28 |
-| Total Interfaces | 870 |
-| Total Functions | 1789 |
+| Total Interfaces | 883 |
+| Total Functions | 1800 |
 | Total Type Guards | 11 |
 | Total Enums | 0 |
-| Type-only Imports | 642 |
+| Type-only Imports | 649 |
 | Runtime Cyclic Components | 4 |
 | Type-only Cyclic Components | 20 |
 | Files in Runtime Cycles | 41 |
-| Files in Type-only Cycles | 221 |
+| Files in Type-only Cycles | 222 |
 
 ---
 

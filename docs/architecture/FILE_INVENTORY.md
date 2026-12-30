@@ -8,39 +8,39 @@ This report lists each source file that the map census finds, with a disposition
 
 **Language**: typescript
 
-**Total files**: 945
+**Total files**: 955
 
 ## Disposition counts
 
 | Disposition | Count | Meaning |
 | --- | --: | --- |
-| `reachable` | 404 | A `src`-area file that an entry root reaches. |
+| `reachable` | 408 | A `src`-area file that an entry root reaches. |
 | `build-entry` | 2 | A `src`-area file that is an entry root, or an ambient `.d.ts` file that the compiler reads. |
 | `test-only` | 0 | A `src`-area file that only a test reaches. |
 | `orphan` | 6 | A `src`-area file that nothing reaches. Delete it, or wire it to a root. |
-| `test` | 428 | A file in a `test/` or `tests/` folder, or a `*.test.ts` or `*.spec.ts` file. |
+| `test` | 433 | A file in a `test/` or `tests/` folder, or a `*.test.ts` or `*.spec.ts` file. |
 | `tool` | 4 | A file in a `tools/` or `scripts/` folder outside `src/`. |
 | `config` | 5 | A `*.config.*` file of TypeScript or JavaScript. |
-| `example` | 96 | A file in `examples/` or `docs/`. |
+| `example` | 97 | A file in `examples/` or `docs/`. |
 | `bench` | 0 | A file in `bench/` or `benchmarks/`, or a `*.bench.*` file. |
-| **Total** | **945** | |
+| **Total** | **955** | |
 
 ## Per-area counts
 
 | Area | Files |
 | --- | --: |
 | `config` | 5 |
-| `examples` | 96 |
-| `src` | 412 |
-| `tests` | 428 |
+| `examples` | 97 |
+| `src` | 416 |
+| `tests` | 433 |
 | `tools` | 4 |
 
 ## Per-package counts
 
 | Package | Files |
 | --- | --: |
-| `(root)` | 113 |
-| `@danielsimonjr/physjs` | 805 |
+| `(root)` | 114 |
+| `@danielsimonjr/physjs` | 814 |
 | `@danielsimonjr/physjs-core` | 27 |
 
 ## All files
@@ -90,6 +90,7 @@ This report lists each source file that the map census finds, with a disposition
 | `examples/ancf-shell-impact.ts` | (root) | examples | example | 57 |
 | `examples/ancf-shell-pressure.ts` | (root) | examples | example | 56 |
 | `examples/ancf-shell-slot.ts` | (root) | examples | example | 54 |
+| `examples/ancf-shell-world.ts` | (root) | examples | example | 92 |
 | `examples/ancf-shell.ts` | (root) | examples | example | 62 |
 | `examples/ancf-twist.ts` | (root) | examples | example | 62 |
 | `examples/beam-axes.ts` | (root) | examples | example | 49 |
@@ -237,7 +238,7 @@ This report lists each source file that the map census finds, with a disposition
 | `functions/src/collision/offset-ray.ts` | @danielsimonjr/physjs | src | reachable | 36 |
 | `functions/src/collision/planar.ts` | @danielsimonjr/physjs | src | reachable | 158 |
 | `functions/src/collision/planes.ts` | @danielsimonjr/physjs | src | reachable | 125 |
-| `functions/src/collision/pose.ts` | @danielsimonjr/physjs | src | reachable | 85 |
+| `functions/src/collision/pose.ts` | @danielsimonjr/physjs | src | reachable | 111 |
 | `functions/src/collision/prescribed-motion.ts` | @danielsimonjr/physjs | src | reachable | 188 |
 | `functions/src/collision/projection.ts` | @danielsimonjr/physjs | src | reachable | 304 |
 | `functions/src/collision/proxy.ts` | @danielsimonjr/physjs | src | reachable | 113 |
@@ -279,7 +280,8 @@ This report lists each source file that the map census finds, with a disposition
 | `functions/src/continuum/ancf-distance.ts` | @danielsimonjr/physjs | src | reachable | 178 |
 | `functions/src/continuum/ancf-self.ts` | @danielsimonjr/physjs | src | reachable | 453 |
 | `functions/src/continuum/ancf-shape.ts` | @danielsimonjr/physjs | src | reachable | 14 |
-| `functions/src/continuum/ancf-shell-contact.ts` | @danielsimonjr/physjs | src | reachable | 510 |
+| `functions/src/continuum/ancf-shell-contact.ts` | @danielsimonjr/physjs | src | reachable | 526 |
+| `functions/src/continuum/ancf-shell-coupling.ts` | @danielsimonjr/physjs | src | reachable | 350 |
 | `functions/src/continuum/ancf-shell-element.ts` | @danielsimonjr/physjs | src | reachable | 263 |
 | `functions/src/continuum/ancf-shell-patches.ts` | @danielsimonjr/physjs | src | reachable | 77 |
 | `functions/src/continuum/ancf-shell-projection.ts` | @danielsimonjr/physjs | src | reachable | 231 |
@@ -307,7 +309,7 @@ This report lists each source file that the map census finds, with a disposition
 | `functions/src/continuum/granular.ts` | @danielsimonjr/physjs | src | reachable | 170 |
 | `functions/src/continuum/hexa-enhancement.ts` | @danielsimonjr/physjs | src | reachable | 195 |
 | `functions/src/continuum/hexahedron.ts` | @danielsimonjr/physjs | src | reachable | 329 |
-| `functions/src/continuum/index.ts` | @danielsimonjr/physjs | src | reachable | 356 |
+| `functions/src/continuum/index.ts` | @danielsimonjr/physjs | src | reachable | 358 |
 | `functions/src/continuum/laminate.ts` | @danielsimonjr/physjs | src | reachable | 215 |
 | `functions/src/continuum/linear.ts` | @danielsimonjr/physjs | src | reachable | 108 |
 | `functions/src/continuum/modes.ts` | @danielsimonjr/physjs | src | reachable | 26 |
@@ -319,13 +321,13 @@ This report lists each source file that the map census finds, with a disposition
 | `functions/src/continuum/planar-beam.ts` | @danielsimonjr/physjs | src | reachable | 453 |
 | `functions/src/continuum/plastic-quadrature.ts` | @danielsimonjr/physjs | src | reachable | 75 |
 | `functions/src/continuum/plastic.ts` | @danielsimonjr/physjs | src | reachable | 601 |
-| `functions/src/continuum/probe-coupling.ts` | @danielsimonjr/physjs | src | reachable | 96 |
+| `functions/src/continuum/probe-coupling.ts` | @danielsimonjr/physjs | src | reachable | 97 |
 | `functions/src/continuum/quadratic-tetra.ts` | @danielsimonjr/physjs | src | reachable | 389 |
 | `functions/src/continuum/section-differential.ts` | @danielsimonjr/physjs | src | reachable | 49 |
 | `functions/src/continuum/shell-capsule.ts` | @danielsimonjr/physjs | src | reachable | 185 |
 | `functions/src/continuum/shell-contact.ts` | @danielsimonjr/physjs | src | reachable | 561 |
 | `functions/src/continuum/shell-coupling.ts` | @danielsimonjr/physjs | src | reachable | 174 |
-| `functions/src/continuum/shell-distance.ts` | @danielsimonjr/physjs | src | reachable | 234 |
+| `functions/src/continuum/shell-distance.ts` | @danielsimonjr/physjs | src | reachable | 258 |
 | `functions/src/continuum/shell-friction.ts` | @danielsimonjr/physjs | src | reachable | 240 |
 | `functions/src/continuum/shell-plastic.ts` | @danielsimonjr/physjs | src | reachable | 276 |
 | `functions/src/continuum/shell-reference.ts` | @danielsimonjr/physjs | src | reachable | 128 |
@@ -355,6 +357,7 @@ This report lists each source file that the map census finds, with a disposition
 | `functions/src/continuum/soft-neo.ts` | @danielsimonjr/physjs | src | reachable | 77 |
 | `functions/src/continuum/soft-overlap.ts` | @danielsimonjr/physjs | src | reachable | 281 |
 | `functions/src/continuum/soft-particle-copy.ts` | @danielsimonjr/physjs | src | reachable | 51 |
+| `functions/src/continuum/soft-pieces.ts` | @danielsimonjr/physjs | src | reachable | 88 |
 | `functions/src/continuum/soft-plastic.ts` | @danielsimonjr/physjs | src | reachable | 97 |
 | `functions/src/continuum/soft-recovery.ts` | @danielsimonjr/physjs | src | reachable | 320 |
 | `functions/src/continuum/soft-rigid-overlap.ts` | @danielsimonjr/physjs | src | reachable | 142 |
@@ -487,13 +490,14 @@ This report lists each source file that the map census finds, with a disposition
 | `functions/src/ros2/services.ts` | @danielsimonjr/physjs | src | reachable | 169 |
 | `functions/src/ros2/velocity.ts` | @danielsimonjr/physjs | src | reachable | 64 |
 | `functions/src/ros2/writer.ts` | @danielsimonjr/physjs | src | reachable | 64 |
-| `functions/src/scenario-snapshot.ts` | @danielsimonjr/physjs | src | reachable | 509 |
+| `functions/src/scenario-snapshot.ts` | @danielsimonjr/physjs | src | reachable | 512 |
 | `functions/src/scenario.ts` | @danielsimonjr/physjs | src | reachable | 829 |
 | `functions/src/sensor-noise.ts` | @danielsimonjr/physjs | src | reachable | 79 |
 | `functions/src/shell-interface.ts` | @danielsimonjr/physjs | src | reachable | 41 |
 | `functions/src/shell-tire.ts` | @danielsimonjr/physjs | src | reachable | 745 |
 | `functions/src/soft-cluster-scenario.ts` | @danielsimonjr/physjs | src | reachable | 317 |
-| `functions/src/soft-scenario.ts` | @danielsimonjr/physjs | src | reachable | 433 |
+| `functions/src/soft-scenario.ts` | @danielsimonjr/physjs | src | reachable | 434 |
+| `functions/src/soft-separation.ts` | @danielsimonjr/physjs | src | reachable | 87 |
 | `functions/src/soil-flow.ts` | @danielsimonjr/physjs | src | reachable | 108 |
 | `functions/src/soil-geometry.ts` | @danielsimonjr/physjs | src | reachable | 223 |
 | `functions/src/soil-layers.ts` | @danielsimonjr/physjs | src | reachable | 154 |
@@ -517,23 +521,24 @@ This report lists each source file that the map census finds, with a disposition
 | `functions/src/vehicle-axle.ts` | @danielsimonjr/physjs | src | reachable | 440 |
 | `functions/src/vehicle-cardan.ts` | @danielsimonjr/physjs | src | reachable | 276 |
 | `functions/src/vehicle-column.ts` | @danielsimonjr/physjs | src | reachable | 367 |
-| `functions/src/vehicle-driveline.ts` | @danielsimonjr/physjs | src | reachable | 312 |
+| `functions/src/vehicle-driveline.ts` | @danielsimonjr/physjs | src | reachable | 403 |
 | `functions/src/vehicle-leaf.ts` | @danielsimonjr/physjs | src | reachable | 265 |
 | `functions/src/vehicle-macpherson.ts` | @danielsimonjr/physjs | src | reachable | 312 |
 | `functions/src/vehicle-oil.ts` | @danielsimonjr/physjs | src | reachable | 105 |
 | `functions/src/vehicle-pitman.ts` | @danielsimonjr/physjs | src | reachable | 238 |
 | `functions/src/vehicle-powertrain.ts` | @danielsimonjr/physjs | src | reachable | 343 |
-| `functions/src/vehicle-shafts.ts` | @danielsimonjr/physjs | src | reachable | 379 |
+| `functions/src/vehicle-shafts.ts` | @danielsimonjr/physjs | src | reachable | 390 |
 | `functions/src/vehicle-spin.ts` | @danielsimonjr/physjs | src | reachable | 101 |
 | `functions/src/vehicle-steering.ts` | @danielsimonjr/physjs | src | reachable | 537 |
 | `functions/src/vehicle-stops.ts` | @danielsimonjr/physjs | src | reachable | 106 |
 | `functions/src/vehicle-suspension.ts` | @danielsimonjr/physjs | src | reachable | 663 |
 | `functions/src/vehicle-telescope.ts` | @danielsimonjr/physjs | src | reachable | 169 |
 | `functions/src/vehicle-three-link.ts` | @danielsimonjr/physjs | src | reachable | 249 |
+| `functions/src/vehicle-torsion.ts` | @danielsimonjr/physjs | src | reachable | 177 |
 | `functions/src/vehicle-trailing.ts` | @danielsimonjr/physjs | src | reachable | 228 |
 | `functions/src/vehicle-tread.ts` | @danielsimonjr/physjs | src | reachable | 290 |
 | `functions/src/vehicle-wishbone.ts` | @danielsimonjr/physjs | src | reachable | 284 |
-| `functions/src/vehicle.ts` | @danielsimonjr/physjs | src | reachable | 1616 |
+| `functions/src/vehicle.ts` | @danielsimonjr/physjs | src | reachable | 1623 |
 | `functions/src/wasm-bytes.ts` | @danielsimonjr/physjs | src | reachable | 5 |
 | `functions/src/wasm.ts` | @danielsimonjr/physjs | src | reachable | 210 |
 | `functions/src/wmm2025.ts` | @danielsimonjr/physjs | src | reachable | 95 |
@@ -553,7 +558,7 @@ This report lists each source file that the map census finds, with a disposition
 | `functions/src/world/observations.ts` | @danielsimonjr/physjs | src | reachable | 185 |
 | `functions/src/world/parallel.ts` | @danielsimonjr/physjs | src | reachable | 236 |
 | `functions/src/world/planar.ts` | @danielsimonjr/physjs | src | reachable | 123 |
-| `functions/src/world/snapshot.ts` | @danielsimonjr/physjs | src | reachable | 277 |
+| `functions/src/world/snapshot.ts` | @danielsimonjr/physjs | src | reachable | 306 |
 | `functions/src/world/step.ts` | @danielsimonjr/physjs | src | reachable | 486 |
 | `functions/src/world/storage.ts` | @danielsimonjr/physjs | src | reachable | 100 |
 | `functions/src/world/targets.ts` | @danielsimonjr/physjs | src | reachable | 184 |
@@ -586,6 +591,7 @@ This report lists each source file that the map census finds, with a disposition
 | `functions/tests/ancf-shell-chrono.test.ts` | @danielsimonjr/physjs | tests | test | 129 |
 | `functions/tests/ancf-shell-contact-chrono.test.ts` | @danielsimonjr/physjs | tests | test | 110 |
 | `functions/tests/ancf-shell-contact.test.ts` | @danielsimonjr/physjs | tests | test | 286 |
+| `functions/tests/ancf-shell-coupling.test.ts` | @danielsimonjr/physjs | tests | test | 429 |
 | `functions/tests/ancf-shell-patches.test.ts` | @danielsimonjr/physjs | tests | test | 397 |
 | `functions/tests/ancf-shell-surface-chrono.test.ts` | @danielsimonjr/physjs | tests | test | 149 |
 | `functions/tests/ancf-shell-surface.test.ts` | @danielsimonjr/physjs | tests | test | 297 |
@@ -803,6 +809,7 @@ This report lists each source file that the map census finds, with a disposition
 | `functions/tests/planetary.test.ts` | @danielsimonjr/physjs | tests | test | 378 |
 | `functions/tests/plastic-cube.ts` | @danielsimonjr/physjs | tests | test | 23 |
 | `functions/tests/plastic.test.ts` | @danielsimonjr/physjs | tests | test | 336 |
+| `functions/tests/pose-identity.test.ts` | @danielsimonjr/physjs | tests | test | 49 |
 | `functions/tests/poses.test.ts` | @danielsimonjr/physjs | tests | test | 63 |
 | `functions/tests/prescribed-motion.test.ts` | @danielsimonjr/physjs | tests | test | 255 |
 | `functions/tests/projection.test.ts` | @danielsimonjr/physjs | tests | test | 348 |
@@ -865,6 +872,7 @@ This report lists each source file that the map census finds, with a disposition
 | `functions/tests/shell-tire.test.ts` | @danielsimonjr/physjs | tests | test | 251 |
 | `functions/tests/shell.test.ts` | @danielsimonjr/physjs | tests | test | 128 |
 | `functions/tests/simplex-cache.test.ts` | @danielsimonjr/physjs | tests | test | 297 |
+| `functions/tests/snapshot-codec.test.ts` | @danielsimonjr/physjs | tests | test | 52 |
 | `functions/tests/soft-axial-recovery.test.ts` | @danielsimonjr/physjs | tests | test | 218 |
 | `functions/tests/soft-body.test.ts` | @danielsimonjr/physjs | tests | test | 471 |
 | `functions/tests/soft-cell-flow.test.ts` | @danielsimonjr/physjs | tests | test | 223 |
@@ -881,6 +889,7 @@ This report lists each source file that the map census finds, with a disposition
 | `functions/tests/soft-elastic.test.ts` | @danielsimonjr/physjs | tests | test | 373 |
 | `functions/tests/soft-fold.test.ts` | @danielsimonjr/physjs | tests | test | 289 |
 | `functions/tests/soft-matching.test.ts` | @danielsimonjr/physjs | tests | test | 216 |
+| `functions/tests/soft-pieces.test.ts` | @danielsimonjr/physjs | tests | test | 291 |
 | `functions/tests/soft-plastic.test.ts` | @danielsimonjr/physjs | tests | test | 192 |
 | `functions/tests/soft-recovery.test.ts` | @danielsimonjr/physjs | tests | test | 659 |
 | `functions/tests/soft-regions.test.ts` | @danielsimonjr/physjs | tests | test | 195 |
@@ -947,6 +956,7 @@ This report lists each source file that the map census finds, with a disposition
 | `functions/tests/vehicle-pitman.test.ts` | @danielsimonjr/physjs | tests | test | 288 |
 | `functions/tests/vehicle-powertrain.test.ts` | @danielsimonjr/physjs | tests | test | 287 |
 | `functions/tests/vehicle-scenarios.test.ts` | @danielsimonjr/physjs | tests | test | 169 |
+| `functions/tests/vehicle-shaft-flex.test.ts` | @danielsimonjr/physjs | tests | test | 290 |
 | `functions/tests/vehicle-shafts.test.ts` | @danielsimonjr/physjs | tests | test | 299 |
 | `functions/tests/vehicle-soil.test.ts` | @danielsimonjr/physjs | tests | test | 302 |
 | `functions/tests/vehicle-spin.test.ts` | @danielsimonjr/physjs | tests | test | 276 |

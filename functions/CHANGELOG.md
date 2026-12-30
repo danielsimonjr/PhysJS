@@ -1,5 +1,33 @@
 # @danielsimonjr/physjs
 
+## 0.14.0
+
+### Minor Changes
+
+- 74be033: Opt into automatic mass frames to edit offset solids, density and inertia while preserving the original body pose, collider placements and joint attachments. Read or move the original pose separately from the solver's centre of mass.
+- 74be033: Detect covered faces when linked voxel owners line up at a different whole-cell offset. Use realignVoxelStates to adopt the current offset for subsequent grid edits.
+- 6450db2: Connect three rotary joints as a differential or planetary gear set in a rigid world or reduced mechanism. Inspect shaft speeds and reaction torques and restore the coupling from named scenarios.
+
+  Solve sparse planar beams and frames under static and transient loads, including adaptive timesteps and moving supports. Preserve material slot zero when replacing a Box3D mesh, height field or compound shape with a primitive during recording replay.
+- 74be033: Add torque-limited clutches and brakes with adjustable engagement to rigid and reduced mechanisms. Read the slip, status and signed torque at each port.
+
+  Simulate pressure-dependent yielding, hardening and permanent volume change in dense and sparse tetrahedral solids. Finite-strain models can opt into current-volume forces for comparison with Chrono brick reactions.
+
+  Average contact materials across retained triangle patches during Box3D recording replay and apply rolling resistance using the relaxed contact load.
+
+### Patch Changes
+
+- 364f9c7: Document the engine operations, model inputs and shared types used by the architecture guides.
+- 6450db2: Sample linked voxel owners at the time of impact so a turning neighbor can expose a corner and return within one continuous step.
+- 74be033: Restore worlds and scenarios from Node buffers even when a saved numeric field starts at an unaligned byte. Restored arrays remain independent when the caller reuses the input buffer.
+
+  Keep neighboring voxel grids linked when loading earlier snapshots. Clear only the released clutch or gear contributions after a bearing breaks. Validate consistent compound child rotations when restarting a Box3D replay.
+- Updated dependencies [364f9c7]
+- Updated dependencies [74be033]
+- Updated dependencies [6450db2]
+- Updated dependencies [74be033]
+  - @danielsimonjr/physjs-core@0.13.0
+
 ## 0.13.0
 
 ### Minor Changes

@@ -148,7 +148,7 @@ export function beginBoxFrame(
   collision = localDetection(trial, dt, hooks)
 ) {
   const { detection } = collision;
-  const selected = selectContacts(trial, detection.manifolds, hooks);
+  const selected = selectContacts(trial, detection, hooks);
   if (trial.dims === 3)
     selected.solving = orderSpatial(trial, selected.solving, selected.overrides);
   const frame = new BoxFrame(trial, dt, hooks, selected.solving, selected.overrides);
@@ -178,7 +178,7 @@ export function beginIslandStep(
   pair?: PairProjector
 ) {
   const { detection } = collision;
-  const selected = selectContacts(trial, detection.manifolds, hooks);
+  const selected = selectContacts(trial, detection, hooks);
   updateTouching(trial, selected.manifolds);
   coolDetachedClutches(trial, dt);
   if (detection.next) trial.solver.manifolds = detection.next;
@@ -239,7 +239,9 @@ export function beginDetection(
     settings?.contactMargin ?? SOLVER_DEFAULTS.contactMargin,
     settings?.recycleContacts ?? (settings?.contactRecycleDistance ?? 0) > 0,
     initiators,
-    true
+    true,
+    undefined,
+    { hooks }
   );
   return { start, plan };
 }
@@ -254,10 +256,15 @@ function localDetection(
   return { start, detection: plan.finish(), collisionJobs: 0 };
 }
 
-function selectContacts(world: World, contacts: ContactManifold[], hooks?: StepHooks) {
+function selectContacts(
+  world: World,
+  { manifolds: contacts, passive }: ReturnType<typeof localDetection>['detection'],
+  hooks?: StepHooks
+) {
   const overrides = new Map<ContactManifold, ContactMaterial>();
   const manifolds = hooks?.filter ? contacts.filter(hooks.filter) : contacts;
   const solving = manifolds.filter((m) => {
+    if (passive?.has(m)) return false;
     const a = world.colliders.byHandle.get(m.colliderA)!;
     const b = world.colliders.byHandle.get(m.colliderB)!;
     if (a.sensor || b.sensor || !groupsMatch(a.solverGroups, b.solverGroups)) return false;
@@ -313,10 +320,9 @@ export function beginStep(
 ) {
   const store = world.bodies;
   const { start, detection, collisionJobs } = collision;
-  const contacts = detection.manifolds;
   const detected = hooks?.profile ? performance.now() : 0;
   const { overrides, manifolds, solving } =
-    collision.selected ?? selectContacts(world, contacts, hooks);
+    collision.selected ?? selectContacts(world, detection, hooks);
   const results: SolvedContact[] | undefined = hooks?.postSolve ? [] : undefined;
   startTargets(world, dt);
   const jointRows = prepareJointRows(world, dt);
@@ -449,7 +455,7 @@ export function beginStep(
         const groups = partition(solve.batch);
         hooks.profile({
           candidatePairs: detection.pairs,
-          manifolds: contacts.length,
+          manifolds: detection.manifolds.length,
           recycledManifolds: detection.recycled,
           solvedPoints: solve.batch.points.length,
           persistedPoints: solve.batch.points.filter((p) => p.persisted).length,

@@ -55,6 +55,7 @@ const optionKeys = new Set([
   'enabled',
   'activeCollisionTypes',
   'activeEvents',
+  'activeHooks',
   'collisionGroups',
   'solverGroups',
   'contactForceThreshold',

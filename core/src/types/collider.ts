@@ -69,6 +69,8 @@ interface InteractionSettings extends ContactEventThresholds {
   /** Bitwise OR of ActiveEvents. If either side sets this field, collision
    * transitions require a subscription. Hit-speed reporting is independent. */
   readonly activeEvents?: number;
+  /** Bitwise OR of ActiveHooks. Defaults to no pair filter callbacks. */
+  readonly activeHooks?: number;
   /** Detection stage. Defaults to all bits set. */
   readonly collisionGroups?: InteractionGroups;
   /** Impulse stage. Defaults to all bits set. */

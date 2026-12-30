@@ -14,6 +14,8 @@ declare const __PKG_VERSION__: string;
 export {
   ActiveCollisionTypes,
   ActiveEvents,
+  ActiveHooks,
+  SolverFlags,
   QueryFilterFlags,
   BODY_FIELDS,
   BODY_TYPES,
@@ -170,6 +172,7 @@ export {
   setSensor,
   setActiveCollisionTypes,
   setActiveEvents,
+  setActiveHooks,
   setCollisionGroups,
   setSolverGroups,
   addCollider,

@@ -2,6 +2,7 @@
 
 import {
   COLLISION_DEFAULTS,
+  SolverFlags,
   type ColliderRecord,
   type ColliderHandle,
   type BodyHandle,
@@ -20,6 +21,7 @@ import {
   type SimplexSlot,
   type ContactSimplexCache,
 } from './contact-simplex';
+import { filterPair, type PairHooks } from './interaction';
 import { transport, getContactRecycleDistance } from './recycle';
 import { hasVoxelLinks } from './voxel-contact';
 import { contactFaces, acceptSurfaceContact } from './surface-contact';
@@ -77,7 +79,9 @@ function readMargin(options: ContactOptions | undefined): number {
 export function findContacts(world: World, options?: ContactOptions): ContactManifold[] {
   const margin = readMargin(options);
   const cache = options?.simplexCache;
-  return planContacts(world, margin, false, undefined, false, undefined, cache).finish().manifolds;
+  return planContacts(world, margin, false, undefined, false, undefined, {
+    queryCache: cache,
+  }).finish().manifolds;
 }
 
 function transform(world: World, c: ColliderRecord) {
@@ -212,7 +216,10 @@ export function planContacts(
   predict = false,
   // Refresh geometry on a solver island without discovering new pairs.
   selected?: readonly (readonly [ColliderHandle, ColliderHandle])[],
-  queryCache?: ContactSimplexCache
+  {
+    queryCache,
+    hooks,
+  }: { queryCache?: ContactSimplexCache | undefined; hooks?: PairHooks | undefined } = {}
 ) {
   const cache =
     queryCache !== undefined ||
@@ -220,11 +227,31 @@ export function planContacts(
       ? simplexPass(world, queryCache)
       : undefined;
   const { byHandle } = world.colliders;
-  const candidates =
+  const filtering = hooks?.filterContactPair || hooks?.filterIntersectionPair;
+  // The sweep writes the next axis order into the snapshot. Stage just that
+  // field until every host callback succeeds. Tree caches are external.
+  const scan =
+    filtering && world.solver.options?.broadphase !== 'tree'
+      ? { ...world, broadphase: { ...world.broadphase } }
+      : world;
+  const broadphase =
     selected ??
     (world.solver.options?.broadphase === 'tree'
       ? treePairs(world, margin, initiators, predict)
-      : sweepAndPrune(world, margin, initiators, predict));
+      : sweepAndPrune(scan, margin, initiators, predict));
+  let observe: Set<number> | undefined;
+  let admitted = 0;
+  const candidates =
+    filtering && hooks
+      ? broadphase.filter(([a, b]) => {
+          const decision = filterPair(world, hooks, a, b);
+          if (decision === null) return false;
+          if (decision === SolverFlags.EMPTY) (observe ??= new Set()).add(admitted);
+          admitted++;
+          return true;
+        })
+      : broadphase;
+  if (scan !== world) world.broadphase.order = scan.broadphase.order;
   const planar = isPlanar(world);
   const pending: ContactPair[] = [];
   const hits = new Map<number, { original: CachedManifold; current: ContactManifold }>();
@@ -286,6 +313,7 @@ export function planContacts(
   function finish(results?: readonly (ContactManifold | undefined)[]) {
     const next = recycle ? new Map<string, CachedManifold>() : undefined;
     const manifolds: ContactManifold[] = [];
+    const passive = observe && new Set<ContactManifold>();
     let slot = 0;
     for (let index = 0; index < candidates.length; index++) {
       const old = hits.get(index);
@@ -300,6 +328,7 @@ export function planContacts(
         cache.record(a, b, !!old, simplex);
       }
       if (!manifold) continue;
+      if (observe?.has(index)) passive!.add(manifold);
       manifolds.push(manifold);
       if (next) {
         const [ha, hb] = candidates[index]!;
@@ -319,7 +348,8 @@ export function planContacts(
       manifolds,
       next,
       recycled: hits.size,
-      pairs: candidates.length,
+      pairs: broadphase.length,
+      ...(passive && { passive }),
       ...(cache && { simplices: cache.finish() }),
     };
   }

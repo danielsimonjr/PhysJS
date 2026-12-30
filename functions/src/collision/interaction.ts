@@ -2,6 +2,10 @@
 import {
   ActiveCollisionTypes,
   ActiveEvents,
+  ActiveHooks,
+  SolverFlags,
+  type BodyHandle,
+  type ColliderHandle,
   BODY_TYPES,
   type BodyTypeName,
   type ColliderRecord,
@@ -22,6 +26,7 @@ const rows = BODY_TYPES.map((type) => code[type.name]);
 const masks = {
   activeCollisionTypes: ActiveCollisionTypes.EVERY_PAIR,
   activeEvents: ActiveEvents.ALL,
+  activeHooks: ActiveHooks.ALL,
   flags: 0x1f,
 };
 
@@ -57,4 +62,39 @@ export function forceThreshold(c: ColliderRecord) {
   return (c.activeEvents & ActiveEvents.CONTACT_FORCE_EVENTS) !== 0
     ? (c.contactForceThreshold ?? 0)
     : Infinity;
+}
+
+type FilterPair<T> = (
+  colliderA: ColliderHandle,
+  colliderB: ColliderHandle,
+  bodyA: BodyHandle,
+  bodyB: BodyHandle
+) => T;
+export interface PairHooks {
+  /** For subscribed solids, return null to drop a pair, EMPTY for events only, or COMPUTE_IMPULSE to use the normal solver rules. */
+  readonly filterContactPair?: FilterPair<0 | 1 | null>;
+  /** For subscribed pairs involving sensors, return false to skip overlap detection. */
+  readonly filterIntersectionPair?: FilterPair<boolean>;
+}
+
+/** Run on the host before recycling or dispatching work. A sensor pair
+ * only invokes the intersection filter even when both bits are set. */
+export function filterPair(world: World, hooks: PairHooks, ha: ColliderHandle, hb: ColliderHandle) {
+  const a = world.colliders.byHandle.get(ha)!,
+    b = world.colliders.byHandle.get(hb)!;
+  const masks = (a.activeHooks ?? 0) | (b.activeHooks ?? 0);
+  if (a.sensor || b.sensor) {
+    if (masks & ActiveHooks.FILTER_INTERSECTION_PAIRS && hooks.filterIntersectionPair) {
+      const keep = hooks.filterIntersectionPair(ha, hb, a.body, b.body);
+      if (typeof keep !== 'boolean')
+        throw new TypeError('filterIntersectionPair must return a boolean');
+      if (!keep) return null;
+    }
+  } else if (masks & ActiveHooks.FILTER_CONTACT_PAIRS && hooks.filterContactPair) {
+    const result = hooks.filterContactPair(ha, hb, a.body, b.body);
+    if (result !== null && result !== SolverFlags.EMPTY && result !== SolverFlags.COMPUTE_IMPULSE)
+      throw new TypeError('filterContactPair must return null or a SolverFlags value');
+    return result;
+  }
+  return SolverFlags.COMPUTE_IMPULSE;
 }

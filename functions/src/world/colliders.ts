@@ -86,6 +86,7 @@ const DESCRIPTOR_KEYS: ReadonlySet<string> = new Set([
   'ghostAfter',
   'activeCollisionTypes',
   'activeEvents',
+  'activeHooks',
   'collisionGroups',
   'solverGroups',
   ...MATERIAL_NAMES,
@@ -328,6 +329,7 @@ function buildRecord(
     contactSkin,
     activeCollisionTypes,
     activeEvents,
+    activeHooks,
   } = previous ?? descriptor;
   const skin = contactSkin === undefined ? 0 : readSkin(contactSkin);
   const velocity =
@@ -363,6 +365,7 @@ function buildRecord(
     ...(activeCollisionTypes !== undefined && {
       activeCollisionTypes: checkedMask('activeCollisionTypes', activeCollisionTypes),
     }),
+    ...(activeHooks !== undefined && { activeHooks: checkedMask('activeHooks', activeHooks) }),
     ...(activeEvents !== undefined && { activeEvents: checkedMask('activeEvents', activeEvents) }),
     ...(collisionGroups !== undefined && {
       collisionGroups: groups('collisionGroups', collisionGroups),
@@ -827,11 +830,28 @@ export function setActiveCollisionTypes(
   handle: ColliderHandle,
   mask: number | undefined
 ): void {
+  setPairMask(world, handle, 'activeCollisionTypes', mask);
+}
+
+/** Change the pair filter subscriptions. A different decision can wake a resting contact. */
+export function setActiveHooks(
+  world: World,
+  handle: ColliderHandle,
+  mask: number | undefined
+): void {
+  setPairMask(world, handle, 'activeHooks', mask);
+}
+function setPairMask(
+  world: World,
+  handle: ColliderHandle,
+  field: 'activeCollisionTypes' | 'activeHooks',
+  mask: number | undefined
+) {
   const current = editable(world, handle);
-  if (mask === current.activeCollisionTypes) return;
+  if (mask === current[field]) return;
   const next = { ...current };
-  if (mask === undefined) delete next.activeCollisionTypes;
-  else next.activeCollisionTypes = checkedMask('activeCollisionTypes', mask);
+  if (mask === undefined) delete next[field];
+  else next[field] = checkedMask(field, mask);
   const wake = editWakeList(world, new Map([[handle, next]]));
   world.colliders.byHandle.set(handle, next);
   for (const body of wake) wakeBody(world, body);

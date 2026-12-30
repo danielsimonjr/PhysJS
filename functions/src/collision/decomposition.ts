@@ -50,6 +50,7 @@ const keys = new Set([
   'sensor',
   'activeCollisionTypes',
   'activeEvents',
+  'activeHooks',
   'collisionGroups',
   'solverGroups',
   'hitSpeedThreshold',

@@ -25,7 +25,13 @@ export { BODY_TYPES } from './catalog/body-types';
 export type { BodyTypeName, BodyTypeRecord } from './catalog/body-types';
 export { COLLISION_CORES } from './catalog/collision-cores';
 export type { CollisionCoreName, CollisionCoreRecord } from './catalog/collision-cores';
-export { ActiveCollisionTypes, ActiveEvents, QueryFilterFlags } from './catalog/interaction';
+export {
+  ActiveCollisionTypes,
+  ActiveEvents,
+  ActiveHooks,
+  SolverFlags,
+  QueryFilterFlags,
+} from './catalog/interaction';
 export { EVENT_TYPES } from './catalog/events';
 export type {
   BodyEventName,

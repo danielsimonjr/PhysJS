@@ -196,8 +196,9 @@ export class SpatialDiscovery {
   private readonly members = new Map<BodyHandle, Set<ColliderHandle[]>>();
   constructor(
     private readonly world: World,
-    parts: ReadonlyMap<bigint, ColliderHandle[]>,
-    initial?: Discovery
+    private readonly parts: ReadonlyMap<bigint, ColliderHandle[]>,
+    initial?: Discovery,
+    order?: ReadonlyMap<BodyHandle, readonly bigint[]>
   ) {
     this.state = initial ??
       world.solver.box3D?.discovery ?? { trees: [empty(), empty(), empty()], moves: [] };
@@ -208,6 +209,56 @@ export class SpatialDiscovery {
     });
     this.state.moves.forEach((h, i) => this.moves.set(h, i));
     for (const handles of parts.values()) this.attach(handles);
+    if (order !== undefined) {
+      const invalid = () => new RangeError('invalid Box body shape order');
+      if (!(order instanceof Map)) throw invalid();
+      let owners = 0;
+      for (const [body, lists] of this.members) {
+        if (lists.size < 2) continue;
+        const ids = order.get(body);
+        if (!Array.isArray(ids) || ids.length !== lists.size || new Set(ids).size !== ids.length)
+          throw invalid();
+        const ordered = new Set<ColliderHandle[]>();
+        for (const id of [...ids].reverse()) {
+          const handles = parts.get(id);
+          if (!handles || !lists.has(handles)) throw invalid();
+          ordered.add(handles);
+        }
+        this.members.set(body, ordered);
+        owners++;
+      }
+      if (owners !== order.size) throw invalid();
+    }
+  }
+  /** Each native shape can bind more than one PhysJS child. Preserve the
+   * attachment order of the groups independently of proxy lifetime. */
+  bodyShapes() {
+    const ids = new Map([...this.parts].map(([id, list]) => [list, id]));
+    const order = new Map<BodyHandle, readonly bigint[]>();
+    for (const [body, lists] of this.members)
+      if (lists.size > 1)
+        order.set(
+          body,
+          [...lists].reverse().map((list) => ids.get(list)!)
+        );
+    return order;
+  }
+  movingShapes(starts: Iterable<ColliderHandle>) {
+    const sources = new Map<BodyHandle, Set<ColliderHandle>>();
+    for (const h of starts) {
+      const body = this.world.colliders.byHandle.get(h)!.body;
+      const list = sources.get(body) ?? new Set<ColliderHandle>();
+      list.add(h);
+      sources.set(body, list);
+    }
+    const result: ColliderHandle[] = [];
+    for (const [body, remaining] of sources) {
+      for (const handles of [...(this.members.get(body) ?? [])].reverse())
+        for (const h of handles) if (remaining.delete(h)) result.push(h);
+      // A caller-supplied world can contain unbound shapes.
+      for (const h of remaining) result.push(h);
+    }
+    return result;
   }
   private buffer(h: ColliderHandle) {
     if (!this.moves.has(h)) this.moves.set(h, this.state.moves.push(h) - 1);
@@ -271,12 +322,12 @@ export class SpatialDiscovery {
     this.members.set(body, list);
     if (!this.leaves.has(h)) this.update(handles, 'insert', invokeContacts);
   }
-  detach(handles: ColliderHandle[]) {
+  detach(handles: ColliderHandle[], preserveOrder = false) {
     const h = handles[0]!,
       body = this.world.colliders.byHandle.get(h)!.body;
     for (const part of handles) this.owners.delete(part);
     this.release(h);
-    this.members.get(body)?.delete(handles);
+    if (!preserveOrder) this.members.get(body)?.delete(handles);
   }
   body(body: BodyHandle, action: 'destroy' | 'shift' | 'insert') {
     const list = this.members.get(body);

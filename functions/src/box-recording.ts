@@ -1,7 +1,8 @@
 /** Decode the framed command sections of local Box2D and Box3D recordings. */
 import {
   OrderedSensors,
-  sensorDiscovery,
+  sweepDiscovery,
+  type BoxSweepState,
   type BoxSensorState,
   type BoxSensorEvent,
 } from './box-sensors';
@@ -176,6 +177,12 @@ export interface BoxReplayOptions {
   readonly continuousResponse?: 'deferred' | 'immediate';
   /** Report at detection (default), frame-end or in native sensor order with deferred sweeps. */
   readonly sensorTiming?: 'detection' | 'frame-end' | 'box';
+  /** 'box' traverses each body's native shape list and target proxy trees.
+   * Requires deferred CCD. Implied by sensorTiming 'box'. */
+  readonly sweepOrder?: 'legacy' | 'box';
+  /** Retained sweep ordering for physical-only checkpoints. When using
+   * sensorTiming 'box' pass sensorState instead, which includes this data. */
+  readonly sweepState?: BoxSweepState;
   /** Native directional visitors and proxy order retained by sensorTiming 'box'. */
   readonly sensorState?: BoxSensorState;
   /** Sample solid event switches at each detection (default) or once per native contact lifetime. */
@@ -438,6 +445,20 @@ export function checkBoxContactSubscriptions(value: BoxReplayOptions['contactSub
 export function checkSensorTiming(mode: BoxReplayOptions['sensorTiming']) {
   if (mode !== undefined && mode !== 'detection' && mode !== 'frame-end' && mode !== 'box')
     throw new RangeError('invalid sensor timing');
+}
+
+export function checkSweepOrder(
+  options: Pick<BoxReplayOptions, 'sweepOrder' | 'sensorTiming' | 'continuousResponse'>
+) {
+  const { sweepOrder, sensorTiming, continuousResponse } = options;
+  if (sweepOrder !== undefined && sweepOrder !== 'legacy' && sweepOrder !== 'box')
+    throw new RangeError('invalid Box sweep order');
+  if (sensorTiming === 'box' && sweepOrder === 'legacy')
+    throw new RangeError('Box sensor timing requires Box sweep order');
+  const enabled = sweepOrder === 'box' || sensorTiming === 'box';
+  if (enabled && continuousResponse === 'immediate')
+    throw new RangeError('Box sweep order requires deferred CCD');
+  return enabled;
 }
 
 export function checkBoxOrder(
@@ -735,7 +756,7 @@ function shapeCommand(
       if (reset) {
         events.contacts?.changed.add(h);
         if (h === first && discovery) {
-          discovery.detach(handles);
+          discovery.detach(handles, true);
           discovery.attach(handles);
         }
       }
@@ -764,7 +785,7 @@ function frame(
   hints?: SweepPass,
   boxTurn = false,
   mixed = false,
-  sensorTree?: SpatialDiscovery
+  sweepTree?: SpatialDiscovery
 ) {
   if (dt <= 0 || count < 1 || count > 1024)
     throw new RangeError('invalid frame time or substep count');
@@ -780,7 +801,7 @@ function frame(
           sensors,
           bindings,
           hints,
-          sensorTree
+          sweepTree
         )
       : undefined;
   // An ordered step integrates all passes on the same anchors and
@@ -1048,14 +1069,16 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
   const ordered = options.sensorTiming === 'box';
   if (options.sensorState && !ordered)
     throw new RangeError('sensor state requires Box sensor timing');
-  if (ordered && options.continuousResponse === 'immediate')
-    throw new RangeError('Box sensor timing requires deferred CCD');
+  const orderedSweeps = checkSweepOrder(options);
+  if (options.sweepState && (!orderedSweeps || ordered))
+    throw new RangeError('sweep state requires Box sweep order without Box sensor timing');
   const frameSensors = ordered || options.sensorTiming === 'frame-end';
   checkBoxContactSubscriptions(options.contactSubscriptions);
-  const tree = options.sensorState && sensorDiscovery(world, shapeParts, options.sensorState);
+  const sweepState = options.sensorState ?? options.sweepState;
+  const tree = sweepState && sweepDiscovery(world, shapeParts, sweepState);
   const discovery =
-    ordered || (mixed && world.dims === 3)
-      ? new SpatialDiscovery(world, shapeParts, tree)
+    orderedSweeps || (mixed && world.dims === 3)
+      ? new SpatialDiscovery(world, shapeParts, tree, sweepState?.bodyShapes)
       : undefined;
   const contacts =
     options.contactSubscriptions === 'creation'
@@ -1071,7 +1094,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
   );
   if (options.sensorVisitors !== undefined) events.restoreVisitors(options.sensorVisitors);
   const orderedSensors = ordered
-    ? new OrderedSensors(world, shapeParts, discovery!, events.visitors(), options.sensorState)
+    ? new OrderedSensors(world, shapeParts, events.visitors(), options.sensorState)
     : undefined;
   if (orderedSensors && options.sensorState && !options.sensorVisitors)
     events.restoreVisitors(orderedSensors.bindings((a, b) => events.wantsSensor(a, b)));
@@ -1168,7 +1191,22 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
   const subscriptionHistory = new Map([[0, events.bindings()]]);
   const sensorHistory = new Map([[0, events.visitors()]]);
   const sensorStateHistory = new Map<number, BoxSensorState>();
-  if (orderedSensors) sensorStateHistory.set(0, orderedSensors.checkpoint());
+  const sweepStateHistory = new Map<number, BoxSweepState>();
+  function recordSweeps(index: number) {
+    if (!orderedSweeps) return;
+    const state: BoxSweepState = {
+      dims: world.dims,
+      discovery: structuredClone(discovery!.state),
+      bodyShapes: discovery!.bodyShapes(),
+    };
+    sweepStateHistory.set(index, state);
+    sweepStateHistory.delete(index - history.capacity);
+    if (orderedSensors) {
+      sensorStateHistory.set(index, orderedSensors.checkpoint(state));
+      sensorStateHistory.delete(index - history.capacity);
+    }
+  }
+  recordSweeps(0);
   const contactHistory = new Map<number, BoxContactState>();
   if (contacts) contactHistory.set(0, contacts.checkpoint());
   const proxyHistory = new Map<number, BoxProxyState>();
@@ -1267,14 +1305,14 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
             continuous,
             safety,
             filtered,
-            ordered ? 'deferred' : options.continuousResponse,
+            orderedSweeps ? 'deferred' : options.continuousResponse,
             preContinuous,
             shapeFilters,
             frameSensors ? events : undefined,
             hints,
             boxTurn,
             mixed,
-            ordered ? discovery : undefined
+            orderedSweeps ? discovery : undefined
           );
           if (frameSensors) events.sampleSensors(afterFrame + 1, crossings);
           discovery?.finish();
@@ -1290,11 +1328,8 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
           subscriptionHistory.delete(index - history.capacity);
           sensorHistory.set(index, events.visitors());
           sensorHistory.delete(index - history.capacity);
-          if (orderedSensors) {
-            orderedSensors.commit(index, sensorHistory.get(index)!);
-            sensorStateHistory.set(index, orderedSensors.checkpoint());
-            sensorStateHistory.delete(index - history.capacity);
-          }
+          orderedSensors?.commit(index, sensorHistory.get(index)!);
+          recordSweeps(index);
           if (contacts) {
             contactHistory.set(index, contacts.checkpoint());
             contactHistory.delete(index - history.capacity);
@@ -1335,7 +1370,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
           control.scales.delete(id);
         } else {
           const rebuild = world.dims === 2 ? op >= 0x5a && op <= 0x5e : op === 0x59 || op === 0x5a;
-          if (rebuild) discovery?.detach(handles);
+          if (rebuild) discovery?.detach(handles, true);
           shapeCommand(
             masses,
             shapeFilters,
@@ -1358,9 +1393,9 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
           for (const h of getChainSegments(world, chain)) {
             // Only segments already present in the image have native shape IDs.
             const key = shapeFilters.get(h)?.shapeId;
-            if (orderedSensors && key !== undefined) {
-              orderedSensors.detach(key);
-              discovery!.detach(shapeParts.get(key)!);
+            if (discovery && key !== undefined) {
+              orderedSensors?.detach(key);
+              discovery.detach(shapeParts.get(key)!);
             }
             shapeFilters.delete(h);
             surfaces.delete(h);
@@ -1386,10 +1421,14 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
           body = bodies.get(id);
         if (body === undefined) throw new RangeError('unbound native body ' + id);
         if (op === 0x11) {
-          if (orderedSensors)
-            for (const [shapeId, handles] of [...shapeParts].reverse())
-              if (world.colliders.byHandle.get(handles[0]!)!.body === body)
-                orderedSensors.detach(shapeId);
+          if (orderedSensors) {
+            const ids = discovery!.bodyShapes().get(body);
+            if (ids) for (const id of ids) orderedSensors.detach(id);
+            else
+              for (const [shapeId, handles] of shapeParts)
+                if (world.colliders.byHandle.get(handles[0]!)!.body === body)
+                  orderedSensors.detach(shapeId);
+          }
           discovery?.body(body, 'destroy');
           removeBody(world, body);
           for (const h of shapeFilters.keys())
@@ -1522,6 +1561,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
     contactImpulseHistory,
     sensorHistory,
     sensorStateHistory,
+    sweepStateHistory,
     sensorEvents: orderedSensors?.events ?? ([] as BoxSensorEvent[]),
     fastRotation: new Set(
       [...bodies].filter(([, body]) => fastRotation.has(body)).map(([id]) => id)

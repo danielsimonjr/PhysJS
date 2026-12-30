@@ -603,6 +603,27 @@ The [Box2D recording](../../functions/tests/fixtures/ccd-recovery.b2rec) and [Bo
 
 The two additional static Box3D targets use a compound mesh and a 4 × 4 grid. To isolate the sweep, the native custom filter skips the first discrete pair and accepts the next test. Replay suppresses that discrete contact with `preSolve` and decides the sweep separately. The [native readings](../../functions/tests/fixtures/ccd-recovery.json) contain each callback's two shape indices, X, Y and normal components, followed by body-origin Y and vertical speed from separate accepting and vetoing runs. The [tests](../../functions/tests/box-recovery.test.ts) match all 28 final heights in each run within 0.1 µm and the speeds exactly on TypeScript, scalar WASM and auto-selected WASM. Across these captures the maximum height error was 0.065 µm and the maximum callback component error was 0.68 µm in position and 6 × 10⁻⁸ in normal. These measurements apply to these captures only.
 
+### Sweep order on multi-shape bodies
+
+Use `sweepOrder: 'box'` with `replayBoxRecording` or `replayBoxCommands` to visit the attached shapes on each fast body in native order. This selects deferred CCD when continuous motion is enabled. It works with `preContinuous` without collecting ordered sensor reports. The default `'legacy'` uses collider order. Setting `sensorTiming: 'box'` selects ordered sweeps automatically. Explicitly selecting immediate CCD or legacy sweeps while requesting native sensor order is an error.
+
+```ts
+const replay = replayBoxRecording(bytes, {
+  sweepOrder: 'box',
+  preContinuous: (hit) => Math.abs(hit.points[0]!.position[1]!) > 0.25,
+});
+const state = replay.sweepStateHistory.get(frame);
+const shapeIds = state?.bodyShapes?.get(bulletHandle);
+```
+
+Each fast body visits its newest attached shape first. Geometry and filter edits can rebuild a proxy without changing its place in the body list. Removing and recreating a shape moves it to the front, even when it reuses a slot. Each accepted solid hit reduces the remaining sweep for all shapes on that body. A veto leaves the previous limit intact. Equal times at single precision keep the first accepted hit. The callback still uses PhysJS handle order and the normal points from A to B.
+
+To continue after frame `i`, pass `sweepOrder: 'box'` and `sweepState: replay.sweepStateHistory.get(i)` alongside the matching restored world and command bindings. For `sensorTiming: 'box'`, pass only the combined `sensorState` described below. Both histories obey `capacity`. Each `BoxSweepState` stores target proxy traversal and a `bodyShapes` map keyed by PhysJS body handle for bodies with multiple bound shapes. Lists contain packed native IDs in sweep order. Loading the native image reads the original linked lists. Older sensor checkpoints without this field assume `shapeParts` bindings were supplied oldest first. Unbound shapes in a caller-supplied world follow the bound shapes in handle traversal order.
+
+The [native readings](../../functions/tests/fixtures/bullet-order.txt) use one bullet with tips at Y = −0.8, 0 and 0.8 m, moving at 250 m/s for 20 ms from X = −1 m. Each lane has four sensors followed by a wall. The callback above vetoes the middle wall. Every shape has radius 8 cm. The first lane's tip is removed and reinserted before recording, so the initial order is lower, upper, middle. Replacing the middle tip puts its veto first. With the upper wall moved out of reach, the projectile reaches X = 2.745 m. Returning both outer walls to X = 1.6 m and replacing the lower tip gives a tied stop at X = 1.445 m and one callback.
+
+The [tests](../../functions/tests/box-bullet-order.test.ts) cover creation from an empty world, populated images, body reactivation, geometry edits, early stops and generation reuse in both engines. Across 48 sampled frames the callback IDs and decisions matched all 80 native calls in order. The measured maximum errors were 0.217 µm in stopping position and 0.133 µm per witness coordinate. The speed and X normal matched. Switching between TypeScript and WASM with reversed binding insertion order preserved the remaining trace and final checksums. Box2D forbids simultaneous recording and callback registration, so its commands and callback measurements were captured in separate runs with identical inputs.
+
 ### Frame-end sensors
 
 Use `sensorTiming: 'frame-end'` with `replayBoxRecording` or `replayBoxCommands` to update subscribed sensor pairs after each recorded frame. The default `'detection'` samples them during each PhysJS contact pass. Contact reports and the ordinary event queue keep their previous timing in both modes. For every retained frame, `sensorHistory.get(frame)?.get(sensorHandle)` lists subscribed PhysJS visitor handles in ascending order. A missing entry for a retained frame means there are no reported visitors for that sensor.
@@ -631,7 +652,7 @@ for (const event of replay.sensorEvents) {
 ```
 
 - `sensorEvents` holds directional `BoxSensorEvent` reports. The sensor and visitor use the recording's stored 64-bit shape IDs. Filter by `sensorBegin` or `sensorEnd` to compare each native array in order. A removed visitor's ID can appear after its slot has been reused. Two sensors can each report the other. The ordinary `pairEvents` stream still groups a live overlap by its pair of PhysJS handles.
-- `sensorStateHistory.get(i)` holds the ordered sensor array, each sensor's visitors in native slot order and the proxy trees for frame `i`. The initial image preserves pending exits, including visitors from an older generation. Removing a sensor queues its exits immediately and fills its place with the last sensor. A later sensor starts at the end of the array.
+- `sensorStateHistory.get(i)` holds the ordered sensor array, each sensor's visitors in native slot order, body shape lists and the proxy trees for frame `i`. The initial image preserves pending exits, including visitors from an older generation. Removing a sensor queues its exits immediately and fills its place with the last sensor. A later sensor starts at the end of the array.
 - To resume with `replayBoxCommands`, pass `sensorTiming: 'box'` and `sensorState: replay.sensorStateHistory.get(i)` alongside the matching world, shape parts, subscriptions, filters, surfaces, masses and body bindings. The state supplies the current visitor generations and traversal order. Use `sensorVisitors` as well to preserve exact per-part PhysJS pairs for a multi-collider shape. Keep these maps intact through structured cloning. The retained states follow `capacity`. The event list spans the stream.
 
 Both native sweeps visit static, kinematic and dynamic trees in that order for bullets. Only the static tree participates for other fast bodies. [Box2D](https://github.com/erincatto/box2d/blob/v3.2.0/src/dynamic_tree.c) visits sibling leaves immediately before processing queued branches. [Box3D](https://github.com/erincatto/box3d/blob/v0.1.0/src/dynamic_tree.c) pushes both children and visits the second one first. These rules determine which candidates fill the eight-hit buffer. Reporting then follows the sensor array order.
@@ -648,7 +669,9 @@ A fourth case loads four overlapping sensors and three visitors. Before recordin
 
 The [tests](../../functions/tests/box-sensor-order.test.ts) compare every entry, exit and visitor list for both native builds. Across 48 sampled steps the captures contain 234 entries, 234 exits and 382 reported visitors. They also exercise switching steppers during replay, inactive bodies, pending departures, limited history and malformed state.
 
-The measured bounds cover circular and spherical shapes. More than one fast shape on a body, dynamic tree rebuilding near a tie, rotating targets and mesh or compound child traversal can change the selected hits. A segment created inside a chain command lacks a stored shape ID. Such visitors remain available through the handle-based history. The directional list only includes bound shapes.
+The [multi-shape sweeps](#sweep-order-on-multi-shape-bodies) share eight candidate slots across all tips. A sensor test that returns the current sweep limit can fill a slot even though final clipping discards it. This matters when a solid obstacle shortens the sweep before later tips are tested. All 164 entries and 100 exits matched the native IDs and order in these captures.
+
+The measured bounds cover circular and spherical shapes. Relative order between different fast bodies, dynamic tree rebuilding near a tie, conservative bounds around near misses, rotating targets and mesh or compound child traversal can change the selected hits. A segment created inside a chain command lacks a stored shape ID. Such visitors remain available through the handle-based history. The directional list only includes bound shapes.
 
 ### Joint recordings
 

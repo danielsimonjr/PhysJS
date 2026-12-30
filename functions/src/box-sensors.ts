@@ -1,8 +1,7 @@
 /** Directional native sensor reports. Unlike PhysJS pairs, both IDs remain
  * meaningful in a removal event even if the shape slots have been reused. */
-import type { ColliderHandle, World } from '@danielsimonjr/physjs-core';
+import type { BodyHandle, ColliderHandle, World } from '@danielsimonjr/physjs-core';
 import type { Discovery } from './box-proxy-tree';
-import type { SpatialDiscovery } from './box-discovery';
 import { getBodyType, isBodyEnabled } from './world/bodies';
 
 export interface BoxSensorEvent {
@@ -13,13 +12,20 @@ export interface BoxSensorEvent {
   readonly visitorShapeId: bigint;
 }
 
-/** Retained directional overlaps and candidate ordering for sensorTiming 'box'. */
-export interface BoxSensorState {
+/** Native sweep traversal for deferred continuous collision detection. */
+export interface BoxSweepState {
   readonly dims: 2 | 3;
+  /** Source shape IDs, newest first. Only bodies with multiple bound shapes
+   * appear here. Older sensor checkpoints use binding insertion order. */
+  readonly bodyShapes?: ReadonlyMap<BodyHandle, readonly bigint[]>;
+  /** Target proxy traversal for callbacks and the bounded sensor hit buffer. */
+  readonly discovery: Discovery;
+}
+
+/** Retained directional overlaps and candidate ordering for sensorTiming 'box'. */
+export interface BoxSensorState extends BoxSweepState {
   /** Sensor array order, including inactive sensors. Lists are sorted by native slot. */
   readonly visitors: ReadonlyMap<bigint, readonly bigint[]>;
-  /** Traversal state for the bounded sweep hit buffer. */
-  readonly discovery: Discovery;
 }
 
 type Parts = ReadonlyMap<bigint, readonly ColliderHandle[]>;
@@ -28,7 +34,7 @@ const invalid = () => new RangeError('invalid ordered Box sensor state');
 
 /** Check reachability before using a retained tree for sweep ordering.
  * A stale or cyclic state must never enter a discovery traversal. */
-export function sensorDiscovery(world: World, parts: Parts, initial: BoxSensorState) {
+export function sweepDiscovery(world: World, parts: Parts, initial: BoxSweepState) {
   if (
     initial.dims !== world.dims ||
     !Array.isArray(initial.discovery?.trees) ||
@@ -93,7 +99,6 @@ export class OrderedSensors {
   constructor(
     private world: World,
     private parts: Parts,
-    private tree: SpatialDiscovery,
     visitors: Overlaps,
     initial?: BoxSensorState
   ) {
@@ -177,11 +182,10 @@ export class OrderedSensors {
     }
     return out;
   }
-  checkpoint(): BoxSensorState {
+  checkpoint(sweep: BoxSweepState): BoxSensorState {
     return {
-      dims: this.world.dims,
+      ...sweep,
       visitors: new Map(this.order.map((id) => [id, this.previous.get(id)!])),
-      discovery: structuredClone(this.tree.state),
     };
   }
 }

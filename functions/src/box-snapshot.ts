@@ -1,4 +1,4 @@
-import type { BoxSensorState } from './box-sensors';
+import type { BoxSensorState, BoxSweepState } from './box-sensors';
 import { readDiscovery, readPlanarDiscovery } from './box-discovery';
 import { overflow } from './dynamics/box-topology';
 import { compoundEventBounds, type BoxContactState } from './box-contact-events';
@@ -38,6 +38,7 @@ import {
   checkBoxWeldSolver,
   checkBoxOrder,
   checkSensorTiming,
+  checkSweepOrder,
   checkBoxContactSubscriptions,
   Payload,
   replayBoxCommands,
@@ -726,7 +727,8 @@ function attachBody(
   pending: Set<ColliderHandle>,
   shapes: Map<number, SnapshotShape>,
   parts: Map<bigint, ColliderHandle[]>,
-  surfaces: Map<ColliderHandle, BoxSurface>
+  surfaces: Map<ColliderHandle, BoxSurface>,
+  bodyShapes?: Map<BodyHandle, readonly bigint[]>
 ) {
   const ordered: SnapshotShape[] = [];
   let key = body.firstShape,
@@ -743,6 +745,11 @@ function attachBody(
   if (ordered.length !== body.shapeCount) throw new RangeError('invalid body shape count');
   // Native lists are newest first. Attach the complete compound in one operation so
   // individually offset shapes can have a centred combined mass.
+  if (ordered.length > 1)
+    bodyShapes?.set(
+      handle,
+      ordered.map((item) => item.id)
+    );
   ordered.reverse();
   const descriptors = ordered
     .flatMap((s) => s.parts)
@@ -1030,7 +1037,8 @@ function restore(
   contactSubscriptions?: BoxReplayOptions['contactSubscriptions'],
   weldSolver?: BoxReplayOptions['weldSolver'],
   constraintOrder?: BoxReplayOptions['constraintOrder'],
-  sensorTiming?: BoxReplayOptions['sensorTiming']
+  sensorTiming?: BoxReplayOptions['sensorTiming'],
+  sweepOrder?: BoxReplayOptions['sweepOrder']
 ) {
   const config = configuration(r);
   const bodyPool = r.pool(),
@@ -1077,6 +1085,8 @@ function restore(
   const bodySlots = new Map<number, BodyHandle>();
   const sleepStates: { slot: number; timer: number; asleep: boolean }[] = [];
   const shapeParts = new Map<bigint, ColliderHandle[]>();
+  const orderedSweeps = sensorTiming === 'box' || sweepOrder === 'box';
+  const bodyShapes = orderedSweeps ? new Map<BodyHandle, readonly bigint[]>() : undefined;
   const surfaces = new Map<ColliderHandle, BoxSurface>();
   for (let i = 0; i < rows.count; i++) {
     const base = rows.start + i * r.layout.bodySize;
@@ -1096,7 +1106,7 @@ function restore(
     if (body.fastRotation) fastRotation.add(id);
     if (body.safetyFactor !== undefined) safetyFactors.set(id, body.safetyFactor);
     if (body.frame) bodyFrames.set(handle, body.frame);
-    attachBody(world, handle, i, body, pendingMass, shapes, shapeParts, surfaces);
+    attachBody(world, handle, i, body, pendingMass, shapes, shapeParts, surfaces, bodyShapes);
     boxGravity(world, handle, inactiveGravityScales);
     if (body.inverseWorld && hasPendingInertia(world, handle, body.inverseWorld))
       pendingWorldInertia.set(handle, body.inverseWorld);
@@ -1164,10 +1174,17 @@ function restore(
       }
     : undefined;
   const discovery =
-    (world.solver.box3D || sensorTiming === 'box') && data.moveQueue
+    (world.solver.box3D || orderedSweeps) && data.moveQueue
       ? readDiscovery(r, data.treeOffsets, data.moveQueue, proxySlots, shapeParts, proxyState!)
       : undefined;
   if (world.solver.box3D && discovery) world.solver.box3D.discovery = discovery;
+  const sweepState: BoxSweepState | undefined = bodyShapes
+    ? {
+        dims: r.dims,
+        bodyShapes,
+        discovery: discovery ?? readPlanarDiscovery(r, data.treeOffsets, shapeIds, shapeParts),
+      }
+    : undefined;
   let sensorState: BoxSensorState | undefined;
   if (sensorTiming === 'box') {
     const visitors = new Map<bigint, bigint[]>();
@@ -1184,11 +1201,7 @@ function restore(
       }
       visitors.set(id, list);
     }
-    sensorState = {
-      dims: r.dims,
-      visitors,
-      discovery: discovery ?? readPlanarDiscovery(r, data.treeOffsets, shapeIds, shapeParts),
-    };
+    sensorState = { ...sweepState!, visitors };
   }
   const graph = world.solver.box2D ?? world.solver.box3D;
   if (graph && overflowContacts.length) graph.overflowContacts = overflowContacts;
@@ -1230,6 +1243,7 @@ function restore(
     surfaces,
     ...(proxyState && { proxyState }),
     ...(sensorState && { sensorState, sensorTiming: 'box' as const }),
+    ...(!sensorState && sweepState && { sweepState, sweepOrder: 'box' as const }),
     ...(contactSubscriptions === 'creation' &&
       contactState && { contactState, contactSubscriptions: 'creation' as const }),
     shapes: new Map([...shapeParts].map(([key, value]) => [key, value[0]!] as const)),
@@ -1250,7 +1264,12 @@ export function decodeBoxSnapshot(
   source: Source,
   options: Pick<
     BoxReplayOptions,
-    'cornerPolicy' | 'contactSubscriptions' | 'weldSolver' | 'constraintOrder' | 'sensorTiming'
+    | 'cornerPolicy'
+    | 'contactSubscriptions'
+    | 'weldSolver'
+    | 'constraintOrder'
+    | 'sensorTiming'
+    | 'sweepOrder'
   > & {
     readonly integrator?: World['integrator'];
   } = {}
@@ -1265,6 +1284,7 @@ export function decodeBoxSnapshot(
     throw new RangeError('Box rotation integration requires semi-implicit Euler');
   checkBoxContactSubscriptions(options.contactSubscriptions);
   checkSensorTiming(options.sensorTiming);
+  checkSweepOrder(options);
   const { data, begin, end, dims, snapshotBytes } = openBoxFile(source);
   if (data.getUint8(dims === 2 ? 17 : 8) !== 8 || snapshotBytes < 16)
     throw new RangeError('expected a 64-bit Box snapshot');
@@ -1288,7 +1308,8 @@ export function decodeBoxSnapshot(
       options.contactSubscriptions,
       options.weldSolver,
       options.constraintOrder,
-      options.sensorTiming
+      options.sensorTiming,
+      options.sweepOrder
     );
   } catch (cause) {
     throw new RangeError(
@@ -1318,6 +1339,7 @@ export function replayBoxRecording(
     | 'pairDiscovery'
     | 'materialEdits'
     | 'sensorTiming'
+    | 'sweepOrder'
     | 'contactSubscriptions'
     | 'customFilter'
     | 'frictionCallback'
@@ -1333,6 +1355,7 @@ export function replayBoxRecording(
     config: initial.config,
     ...(initial.proxyState && { proxyState: initial.proxyState }),
     ...(initial.sensorState && { sensorState: initial.sensorState }),
+    ...(initial.sweepState && { sweepState: initial.sweepState }),
     ...(initial.contactState && { contactState: initial.contactState }),
     shapeFilters: initial.shapeFilters,
     surfaces: initial.surfaces,

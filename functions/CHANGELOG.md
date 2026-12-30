@@ -1,5 +1,16 @@
 # @danielsimonjr/physjs
 
+## 0.18.0
+
+### Minor Changes
+
+- e580326: Add hydrodynamic torque converters for rigid and reduced shafts, frictional sliding between released shell faces, and nearest surface projections with local feature IDs. Drive FMI 2 co-simulation units and integrate FMI 2 and 3 models with localized events and restart support.
+
+### Patch Changes
+
+- Updated dependencies [e580326]
+  - @danielsimonjr/physjs-core@0.15.0
+
 ## 0.17.0
 
 ### Minor Changes

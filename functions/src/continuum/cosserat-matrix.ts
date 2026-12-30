@@ -10,7 +10,7 @@ const dot = (a: V, b: V) => a.reduce((x, y, i) => x + y * b[i]!, 0);
 
 // Equilibrate forces and moments independently before factoring the
 // current principal block. Reuse the factor for the six tangent columns.
-function principal(A: M, active: V) {
+export function principal(A: M, active: V) {
   const d = active.map((i) => Math.sqrt(A[i]![i]!));
   const L = active.map(() => zeros());
   for (const [i, a] of active.entries()) {

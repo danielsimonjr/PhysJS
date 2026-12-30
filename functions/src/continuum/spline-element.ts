@@ -1,7 +1,7 @@
 import { resultantJets, sectionEnergy } from './section-differential';
 import { quaternionMultiply, quaternionConjugate } from '@danielsimonjr/mathts-functions';
 import { rotationVector } from '../multibody/spherical';
-import { cosseratTrial, type CosseratResponse } from './cosserat';
+import { cosseratTrial, cosseratWidth, type CosseratResponse } from './cosserat';
 import {
   regular,
   splineShape,
@@ -210,7 +210,7 @@ export function splineSection(
   const s = member.spline!,
     law = member.cosserat!;
   const j = s.stations.findIndex((p) => Math.abs(p.t - t) < 1e-13);
-  if (j < 0 && law.plasticity)
+  if (j < 0 && cosseratWidth(law))
     throw new RangeError('Query plastic spline sections at a Gauss station');
   const shape = s.stations[j] ?? splineShape(s, t);
   const { rotations, points, changes } = controls(member, u, q);

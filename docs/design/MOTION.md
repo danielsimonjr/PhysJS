@@ -272,6 +272,39 @@ Set `slide: false` to stop at the first blocking hit. The default slides along t
 
 The [character tests](../../functions/tests/character-reference.test.ts) check 28 translations, applied and remaining segments and both witnesses to 2 μm per component. Rapier's ground flag matches `supported` in these cases. Its zero-nudge behavior at exact tangency can repeatedly report the same hit. The comparisons use positive nudges and do not establish identical behavior in corners or on moving platforms.
 
+#### Kinematic platforms and stationary recovery
+
+Use `platformDt` in seconds to transfer the motion of kinematic obstacles during a slide. For a ball of radius 0.5 m, the following settings allow up to 0.25 m of stationary recovery per query.
+
+```ts
+const proposal = moveCharacter(world, ball, position, desiredTranslation, {
+  excludeBody: character,
+  skin: 0.01,
+  platformDt: 1 / 60,
+  groundPrediction: 0.05,
+  maxRecovery: 0.25,
+  normalNudge: 0.0001,
+  maxSlides: 20,
+});
+```
+
+All three optional distances and times below default to zero.
+
+- `platformDt` multiplies the platform velocity at the obstacle witness, including rotation. A blocking hit triggers the transfer. Supply a small downward displacement when walking along a level platform. A character with no input receives no automatic tangential motion. For position targets, the velocity is the last accepted motion. The platform sets the remaining normal displacement. Each tangential component retains the largest absolute contribution from nearby kinematic surfaces, avoiding duplicate travel across slide iterations. The subsequent sweep checks other obstacles.
+- `groundPrediction` extends the support search beyond the skin without changing the proposed position. The `supported` flag requires a normal with an upward component of at least 0.001. The stricter `grounded` flag also requires a walkable slope. Use `snapToGround` separately to adjust height.
+- `maxRecovery` limits the total length of up to four corrections when the requested displacement is at most 10 µm. The controller resolves the deepest overlap exceeding 10 µm first and tries to restore the skin distance. These corrections do not create impact impulses. If the budget runs out, another call can continue recovery.
+
+The [600 controls](../../functions/tests/fixtures/rapier-platforms.csv) use Rapier 2D and 3D 0.21.0. Each dimension covers two time steps, six platform motions, five starting gaps and five requests. The platform is a box centered at (0, −0.25, 0) with half extents (4, 0.25, 4) in metres. The ball starts at (0.35, 0.5 + gap, 0.4). Drop Z in 2D. Use the options above with the step in the data. The [regression tests](../../functions/tests/character-platforms.test.ts) preserve the support decisions, collision counts and displacements for comparison.
+
+| Control | 2D | 3D |
+| --- | ---: | ---: |
+| Matching support decisions | 300/300 | 300/300 |
+| Matching collision counts | 299/300 | 276/300 |
+| Movement within 0.1 mm per component | 288/300 | 242/300 |
+| Maximum component difference | 86.5 mm | 175 mm |
+
+All 348 trials without a reported Rapier collision agreed within 30 nm per component. In 2D, all 200 trials on static, horizontal, rising or positive-spin platforms agreed within 15 µm. Differences increase on descending surfaces and at repeated grazing hits. In the largest 3D discrepancy, a ball initially overlapping a translating platform by 0.15 m used all 20 slide iterations in Rapier and remained still. PhysJS completed 0.175 m of horizontal motion. The platform geometry stays fixed during these casts. PhysJS samples one closest witness per collider, so a broad foot on a rotating platform may receive a different velocity from a contact patch average.
+
 ### Mover collision planes
 
 Use `collideMover` to collect contacts at the mover's current pose, `solvePlanes` to correct a proposed translation, and `clipVector` to remove motion into active obstacles. These functions leave the world and input planes unchanged. The example starts a capsule 5 cm inside the floor.

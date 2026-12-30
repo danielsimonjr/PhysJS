@@ -255,6 +255,62 @@ export interface MoverPlane extends CollisionPlane {
   readonly point: number[];
 }
 
+function* moverContacts(
+  world: World,
+  probe: Proxy,
+  box: ReturnType<typeof colliderAabb>,
+  options: MoverOptions,
+  margin: number
+) {
+  const selected = filteredNeighbours(world, options);
+  for (const [collider, c] of selected ?? candidates(world, options)) {
+    if (!aabbOverlap(box, colliderAabb(world, c))) continue;
+    const target = colliderProxy(world, c);
+    const near = proximity(probe, target);
+    if (
+      near.separation > margin ||
+      !acceptSurfaceContact(
+        contactFaces(world, c, undefined, undefined, selected),
+        target,
+        near,
+        false
+      )
+    )
+      continue;
+    yield { collider, c, target, near };
+  }
+}
+
+/**
+ * Distance and obstacle witness for each nearby support. Keep the signed gap and
+ * physical point here, including when a character's core is inside a collider.
+ */
+export function characterContacts(
+  world: World,
+  shape: ShapeDescriptor,
+  position: NumericInput,
+  options: MoverOptions,
+  margin: number
+) {
+  const { probe, box } = placedShape(world, shape, position, options.rotation, margin);
+  if (probe.halfSpace) throw new RangeError('expected a finite character shape');
+  const out = [];
+  for (const { collider, c, near } of moverContacts(world, probe, box, options, margin)) {
+    const normal = neg(near.normal);
+    if (world.dims === 2) normal[2] = 0;
+    const axis = unit(normal, COLLISION_DEFAULTS.tolerance);
+    if (axis)
+      out.push({
+        collider,
+        body: c.body,
+        normal: axis,
+        gap: near.separation,
+        point: near.pointB.slice(0, world.dims),
+      });
+  }
+  return out.sort((a, b) => a.collider - b.collider);
+}
+
 /** When the cores intersect in 3D, pick a perpendicular in the target's
  * frame. A point mover has no axis and falls back to local +Y. */
 function radialNormal(probe: Proxy, target: Proxy) {
@@ -281,21 +337,13 @@ export function collideMover(
   const { probe, box, pose } = placedShape(world, shape, origin, options.rotation, tolerance);
   if (probe.halfSpace) throw new RangeError('the mover must be a finite shape');
   const out: MoverPlane[] = [];
-  const selected = filteredNeighbours(world, options);
-  for (const [collider, c] of selected ?? candidates(world, options)) {
-    if (!aabbOverlap(box, colliderAabb(world, c))) continue;
-    const target = colliderProxy(world, c);
-    const near = proximity(probe, target);
-    if (
-      near.separation > tolerance ||
-      !acceptSurfaceContact(
-        contactFaces(world, c, undefined, undefined, selected),
-        target,
-        near,
-        false
-      )
-    )
-      continue;
+  for (const { collider, c, target, near } of moverContacts(
+    world,
+    probe,
+    box,
+    options,
+    tolerance
+  )) {
     let normal = neg(near.normal);
     let offset = Math.max(0, -near.separation);
     // Capsule movers use the gap between their axis and the obstacle core.

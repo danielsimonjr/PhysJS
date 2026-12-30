@@ -256,7 +256,7 @@ export function planContacts(
   }
   function forPair(shape: ContactShape, other: ContactShape): ContactShape {
     if (!hasVoxelLinks(world, shape.record)) return shape;
-    return { ...shape, record: contactFaces(world, shape.record, other.record.body) };
+    return { ...shape, record: contactFaces(world, shape.record, other.record) };
   }
   for (let index = 0; index < candidates.length; index++) {
     const [ha, hb] = candidates[index]!;

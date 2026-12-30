@@ -8,6 +8,8 @@ import type {
   VoxelGridRecord,
   World,
 } from '@danielsimonjr/physjs-core';
+import { voxelBox, voxelBoundary, type VoxelPatch } from './voxel-patch';
+import { acceptsBodyTypes } from './interaction';
 import { jointExcludes } from '../joints/joints';
 import { originPose } from '../world/mass-frame';
 import { pointToLocal, type Pose } from './pose';
@@ -20,17 +22,17 @@ export function parallelFrames(a: Pose, b: Pose) {
   );
 }
 
+export type VoxelSurfaces = { readonly voxelPatches?: readonly VoxelPatch[] };
 export type VoxelPoseAtImpact = (body: BodyHandle) => Pose | undefined;
 
 /** Older snapshots omit the adjacent array on boxes with no shared face at
  * the rest offset. Consult the grid links without changing their saved bytes. */
 export function hasVoxelLinks(world: World, c: ColliderRecord) {
   const v = c.voxel;
-  return (
-    !!v &&
-    (v.adjacent !== undefined ||
-      !!world.colliders.voxels?.byHandle.get(v.grid)?.neighborShifts?.size)
-  );
+  if (!v) return false;
+  if (v.adjacent !== undefined) return true;
+  const grid = world.colliders.voxels?.byHandle.get(v.grid);
+  return !!grid?.neighborShifts?.size || !!grid?.surfaceNeighbors?.length;
 }
 
 /** Translation between lattice origins in cells. Never snap an offset that
@@ -85,24 +87,50 @@ function movingPatch(
 export function voxelFaces(
   world: World,
   c: ColliderRecord,
-  other?: BodyHandle,
+  other?: ColliderRecord,
   atImpact?: VoxelPoseAtImpact,
   selected?: ReadonlyMap<ColliderHandle, ColliderRecord>
-): ColliderRecord {
+): ColliderRecord & VoxelSurfaces {
   const v = c.voxel;
   if (!v) return c;
   const grids = world.colliders.voxels?.byHandle;
   const grid = grids?.get(v.grid);
-  if (!grid?.neighborShifts?.size) return c;
+  if (!grid?.neighborShifts?.size && !grid?.surfaceNeighbors?.length) return c;
   const owner = atImpact ? atImpact(c.body) : originPose(world, c.body);
   if (!owner) return c;
   const hidden = [...v.hidden];
-  for (const [id, rest] of grid.neighborShifts) {
+  const patches: VoxelPatch[] = [];
+  const box = grid.surfaceNeighbors?.length ? voxelBox(owner, grid, v) : undefined;
+  for (const id of grid.neighbors) {
+    const rest = grid.neighborShifts?.get(id);
+    if (!rest && !grid.surfaceNeighbors?.includes(id)) continue;
     const peer = grids!.get(id);
-    if (!peer || peer.body === other || world.bodies.disabled?.has(peer.body)) continue;
-    if (other !== undefined && jointExcludes(world, peer.body, other)) continue;
+    if (!peer || peer.body === other?.body || world.bodies.disabled?.has(peer.body)) continue;
+    if (other) {
+      if (jointExcludes(world, peer.body, other.body)) continue;
+      // Every packed box has the same grid settings. With mixed owner
+      // types one side can be filtered even when the masks match.
+      if (
+        other.activeCollisionTypes !== undefined ||
+        peer.settings.activeCollisionTypes !== undefined
+      ) {
+        const sample = world.colliders.byHandle.get(peer.handles[0]!);
+        if (!sample || !acceptsBodyTypes(world, sample, other)) continue;
+      }
+    }
     const neighbor = atImpact ? atImpact(peer.body) : originPose(world, peer.body);
-    if (!neighbor || !parallelFrames(owner, neighbor)) continue;
+    if (!neighbor) continue;
+    if (!rest) {
+      for (const h of peer.handles) {
+        if (selected && !selected.has(h)) continue;
+        const block = world.colliders.byHandle.get(h)?.voxel;
+        if (!block) continue;
+        const patch = voxelBoundary(box!, voxelBox(neighbor, peer, block));
+        if (patch && patch !== 'overlap') patches.push(patch);
+      }
+      continue;
+    }
+    if (!parallelFrames(owner, neighbor)) continue;
     const shift = latticeShift(grid, peer, owner, neighbor);
     if (!shift) continue;
     if (shift.every((n, k) => n === rest[k])) {
@@ -125,5 +153,6 @@ export function voxelFaces(
       if (patch) hidden.push(patch);
     }
   }
-  return hidden.length === v.hidden.length ? c : { ...c, voxel: { ...v, hidden } };
+  if (!patches.length && hidden.length === v.hidden.length) return c;
+  return { ...c, voxel: { ...v, hidden }, ...(patches.length && { voxelPatches: patches }) };
 }

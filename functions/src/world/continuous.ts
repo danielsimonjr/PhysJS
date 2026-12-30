@@ -282,17 +282,12 @@ export function firstImpact(
         hasVoxelLinks(world, a.c) || hasVoxelLinks(world, b.c) ? poseAt(hit.fraction) : undefined;
       if (
         !acceptSurfaceContact(
-          contactFaces(world, a.c, b.c.body, atImpact),
+          contactFaces(world, a.c, b.c, atImpact),
           hit.proxyA,
           hit.near,
           true
         ) ||
-        !acceptSurfaceContact(
-          contactFaces(world, b.c, a.c.body, atImpact),
-          hit.proxyB,
-          hit.near,
-          false
-        )
+        !acceptSurfaceContact(contactFaces(world, b.c, a.c, atImpact), hit.proxyB, hit.near, false)
       )
         continue;
       // With a zero detection margin a small, strictly positive gap has

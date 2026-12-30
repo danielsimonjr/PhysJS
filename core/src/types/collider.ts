@@ -144,6 +144,8 @@ export interface VoxelGridRecord {
   readonly cells: readonly (readonly number[])[];
   readonly settings: VoxelSettings;
   readonly neighbors: readonly VoxelGridHandle[];
+  /** Subset of neighbors using live coplanar faces instead of a common lattice. */
+  readonly surfaceNeighbors?: readonly VoxelGridHandle[];
   /** Rest offsets in cells for links to grids on other bodies, keyed by grid. */
   readonly neighborShifts?: ReadonlyMap<VoxelGridHandle, readonly number[]>;
   readonly handles: readonly ColliderHandle[];

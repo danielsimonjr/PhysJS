@@ -14,6 +14,7 @@ import {
 } from '@danielsimonjr/physjs-core';
 import { commitVoxelBoxes, validateVoxelTemplate } from './colliders';
 import { originPose } from './mass-frame';
+import { voxelBox, voxelBoundary } from '../collision/voxel-patch';
 import { latticeShift, parallelFrames } from '../collision/voxel-contact';
 import { requireSlot } from './handles';
 import { readValue, rejectUnknownKeys, requireRecord } from './validate';
@@ -250,9 +251,7 @@ export function getVoxel(world: World, id: VoxelGridHandle, cell: NumericInput):
   return false;
 }
 
-function shiftOf(world: World, a: VoxelGridRecord, b: VoxelGridRecord, stored?: readonly number[]) {
-  if (compare(a.voxelSize, b.voxelSize))
-    throw new RangeError('neighboring voxel grids must share a voxel size');
+function matchInteraction(a: VoxelGridRecord, b: VoxelGridRecord) {
   const u = a.settings,
     v = b.settings;
   const sameGroups = (name: 'collisionGroups' | 'solverGroups') =>
@@ -268,6 +267,12 @@ function shiftOf(world: World, a: VoxelGridRecord, b: VoxelGridRecord, stored?: 
     !sameGroups('solverGroups')
   )
     throw new RangeError('neighboring voxels require matching interaction settings');
+}
+
+function shiftOf(world: World, a: VoxelGridRecord, b: VoxelGridRecord, stored?: readonly number[]) {
+  if (compare(a.voxelSize, b.voxelSize))
+    throw new RangeError('neighboring voxel grids must share a voxel size');
+  matchInteraction(a, b);
   // An edit to a temporarily separated pair still refers to the rest lattice.
   if (stored) return stored;
   const A = a.body === b.body ? undefined : originPose(world, a.body);
@@ -358,6 +363,18 @@ function publish(world: World, changes: Map<VoxelGridHandle, VoxelGridRecord | u
     byHandle: new Map<VoxelGridHandle, VoxelGridRecord>(),
   };
   const pending = new Map(changes);
+  // Surface coverage depends on current poses. Retire cached impulses on
+  // both sides even when a packed neighbor keeps exactly the same bounds.
+  const stale = new Set<VoxelGridHandle>();
+  for (const [id, grid] of changes) {
+    for (const peer of [
+      ...(grid?.surfaceNeighbors ?? []),
+      ...(store.byHandle.get(id)?.surfaceNeighbors ?? []),
+    ]) {
+      stale.add(id);
+      stale.add(peer);
+    }
+  }
   for (const grid of changes.values())
     for (const id of grid?.neighbors ?? []) if (!pending.has(id)) pending.set(id, live(world, id));
   const after = (id: VoxelGridHandle) => (pending.has(id) ? pending.get(id)! : live(world, id));
@@ -398,20 +415,36 @@ function publish(world: World, changes: Map<VoxelGridHandle, VoxelGridRecord | u
     if (!grid) continue;
     const old = store.byHandle.get(id);
     const packedGrid = boxesOf(id);
+    for (const peer of grid.surfaceNeighbors ?? []) {
+      const other = after(peer);
+      matchInteraction(grid, other);
+      if (!changes.has(id) || (changes.has(peer) && id > peer)) continue;
+      if (old?.cells === grid.cells && old.surfaceNeighbors?.includes(peer)) continue;
+      const first = originPose(world, grid.body);
+      const second = originPose(world, other.body);
+      const parts = boxesOf(peer).boxes.map((b) => voxelBox(second, other, b));
+      for (const b of packedGrid.boxes) {
+        const current = voxelBox(first, grid, b);
+        if (parts.some((p) => voxelBoundary(current, p) === 'overlap'))
+          throw new RangeError('linked voxel surfaces must not overlap');
+      }
+    }
     const sources = [
       { shift: grid.origin.map(() => 0), packed: packedGrid },
-      ...grid.neighbors.map((neighbor) => {
-        const other = after(neighbor);
-        const shift = shiftOf(world, grid, other, grid.neighborShifts?.get(neighbor));
-        const packed = boxesOf(neighbor);
-        if (other.body === grid.body) return { shift, packed };
-        if (!pending.has(neighbor))
-          packed.boxes.forEach((box, i) => handles.set(box, other.handles[i]!));
-        const offset = grid.origin.map(
-          (x, k) => x - other.origin[k]! + shift[k]! * grid.voxelSize[k]!
-        );
-        return { shift, packed, owner: { body: other.body, offset } };
-      }),
+      ...grid.neighbors
+        .filter((n) => !grid.surfaceNeighbors?.includes(n))
+        .map((neighbor) => {
+          const other = after(neighbor);
+          const shift = shiftOf(world, grid, other, grid.neighborShifts?.get(neighbor));
+          const packed = boxesOf(neighbor);
+          if (other.body === grid.body) return { shift, packed };
+          if (!pending.has(neighbor))
+            packed.boxes.forEach((box, i) => handles.set(box, other.handles[i]!));
+          const offset = grid.origin.map(
+            (x, k) => x - other.origin[k]! + shift[k]! * grid.voxelSize[k]!
+          );
+          return { shift, packed, owner: { body: other.body, offset } };
+        }),
     ];
     if (!grid.cells.length && grid.settings !== old?.settings)
       validateVoxelTemplate(
@@ -425,11 +458,12 @@ function publish(world: World, changes: Map<VoxelGridHandle, VoxelGridRecord | u
         ...box,
         // Even a box with no contact at the rest offset may cover a face
         // after a linked chunk moves. It must bypass manifold recycling.
-        ...(grid.neighborShifts?.size && { adjacent: [] }),
+        ...((grid.neighborShifts?.size || grid.surfaceNeighbors?.length) && { adjacent: [] }),
         ...hiddenFaces(box, grid.voxelSize, sources, handles),
       };
       const previous = world.colliders.byHandle.get(h)?.voxel;
       if (
+        stale.has(id) ||
         !previous ||
         old?.settings !== grid.settings ||
         compare(previous.max, voxel.max) ||
@@ -527,6 +561,8 @@ export function combineVoxelStates(
   if (a === b) throw new RangeError('a voxel grid cannot be its own neighbor');
   const A = live(world, a),
     B = live(world, b);
+  if (A.surfaceNeighbors?.includes(b))
+    throw new RangeError('separate voxel surfaces before combining lattices');
   const delta = shiftOf(world, A, B, A.neighborShifts?.get(b));
   if (shift !== undefined && compare(delta, index(shift, world.dims)))
     throw new RangeError('voxel shift does not match origins');
@@ -548,6 +584,31 @@ export function combineVoxelStates(
           delta.map((v) => (v === 0 ? 0 : -v))
         ),
       ],
+    ])
+  );
+}
+
+/** Link disjoint chunks by the positive-area portion of their touching
+ * faces. Cell sizes, tangential offsets and local axes may differ. */
+export function linkVoxelSurfaces(world: World, a: VoxelGridHandle, b: VoxelGridHandle): void {
+  if (a === b) throw new RangeError('a voxel grid cannot be its own neighbor');
+  const A = live(world, a),
+    B = live(world, b);
+  if (A.surfaceNeighbors?.includes(b)) return;
+  if (A.neighbors.includes(b))
+    throw new RangeError('separate voxel lattices before linking surfaces');
+  function join(grid: VoxelGridRecord, id: VoxelGridHandle) {
+    return {
+      ...grid,
+      neighbors: [...grid.neighbors, id].sort((x, y) => x - y),
+      surfaceNeighbors: [...(grid.surfaceNeighbors ?? []), id].sort((x, y) => x - y),
+    };
+  }
+  publish(
+    world,
+    new Map([
+      [a, join(A, b)],
+      [b, join(B, a)],
     ])
   );
 }
@@ -581,12 +642,14 @@ export function realignVoxelStates(world: World, a: VoxelGridHandle, b: VoxelGri
 }
 
 function excluding(grid: VoxelGridRecord, id: VoxelGridHandle) {
-  const { neighborShifts, ...rest } = grid;
+  const { neighborShifts, surfaceNeighbors, ...rest } = grid;
+  const surfaces = surfaceNeighbors?.filter((h) => h !== id);
   const shifts = new Map(neighborShifts);
   shifts.delete(id);
   return {
     ...rest,
     ...(shifts.size && { neighborShifts: shifts }),
+    ...(surfaces?.length && { surfaceNeighbors: surfaces }),
     neighbors: grid.neighbors.filter((h) => h !== id),
   };
 }
@@ -619,8 +682,9 @@ export function detachVoxelNeighbors(world: World, body: BodyHandle) {
   if (!store) return;
   const changes = new Map<VoxelGridHandle, VoxelGridRecord>();
   for (const [id, g] of store.byHandle)
-    if (g.body === body && g.neighborShifts)
-      for (const other of g.neighborShifts.keys())
-        changes.set(other, excluding(changes.get(other) ?? live(world, other), id));
+    if (g.body === body)
+      for (const other of g.neighbors)
+        if (live(world, other).body !== body)
+          changes.set(other, excluding(changes.get(other) ?? live(world, other), id));
   if (changes.size) publish(world, changes);
 }

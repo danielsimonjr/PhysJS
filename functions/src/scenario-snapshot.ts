@@ -263,6 +263,22 @@ function checkVoxelGrids(
             throw new RangeError('invalid checkpoint voxel face');
         }
       }
+      if (record.surfaceNeighbors !== undefined) {
+        const surfaces = record.surfaceNeighbors;
+        if (
+          !Array.isArray(surfaces) ||
+          !surfaces.length ||
+          new Set(surfaces).size !== surfaces.length ||
+          surfaces.some(
+            (id) =>
+              h === id ||
+              !record.neighbors.includes(id) ||
+              record.neighborShifts?.has(id) ||
+              !grids!.get(id)?.surfaceNeighbors?.includes(h)
+          )
+        )
+          throw new RangeError('invalid checkpoint voxel surface link');
+      }
       for (const id of record.neighborShifts?.keys() ?? [])
         if (!record.neighbors.includes(id) || grids!.get(id)?.body === record.body)
           throw new RangeError('invalid checkpoint voxel link');
@@ -270,7 +286,7 @@ function checkVoxelGrids(
         const other = grids!.get(neighbor);
         if (!other || !other.neighbors.includes(h))
           throw new RangeError('invalid checkpoint voxel neighbor');
-        if (other.body !== record.body) {
+        if (other.body !== record.body && !record.surfaceNeighbors?.includes(neighbor)) {
           const shift = record.neighborShifts?.get(neighbor);
           const inverse = other.neighborShifts?.get(h);
           if (

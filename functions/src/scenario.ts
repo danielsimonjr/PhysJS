@@ -63,7 +63,12 @@ import { createTrackedVehicle, type TrackedVehicle, type TrackedVehicleOptions }
 import { createVehicle, type Vehicle, type VehicleOptions } from './vehicle';
 import { setBodySolverOptions } from './world/body-solver';
 import { addBody, removeBody, getMass } from './world/bodies';
-import { addVoxelGrid, combineVoxelStates, type VoxelOptions } from './world/voxels';
+import {
+  addVoxelGrid,
+  combineVoxelStates,
+  linkVoxelSurfaces,
+  type VoxelOptions,
+} from './world/voxels';
 import { addChain, type AttachedChainOptions } from './world/chains';
 import { addColliders } from './world/colliders';
 import { createWorld } from './world/create-world';
@@ -230,6 +235,8 @@ export interface ScenarioVoxelLink {
   readonly gridA: string;
   readonly instanceB: string;
   readonly gridB: string;
+  /** Defaults to whole-cell lattice links. Surface links use the live poses. */
+  readonly mode?: 'lattice' | 'surface';
   readonly shift?: NumericInput;
 }
 
@@ -456,16 +463,19 @@ function build(scenario: Scenario): LoadedScenario {
       throw new TypeError('expected an array of voxel links');
     const grid = (instance: string, id: string) =>
       resolve(resolve(voxelGrids, instance, 'voxel instance'), id, 'voxel grid');
-    const keys = new Set(['instanceA', 'gridA', 'instanceB', 'gridB', 'shift']);
+    const keys = new Set(['instanceA', 'gridA', 'instanceB', 'gridB', 'shift', 'mode']);
     for (const link of scenario.voxelLinks as readonly ScenarioVoxelLink[]) {
       requireRecord('voxel link', link);
       rejectUnknownKeys('voxel link', link, keys);
-      combineVoxelStates(
-        world,
-        grid(link.instanceA, link.gridA),
-        grid(link.instanceB, link.gridB),
-        link.shift
-      );
+      const a = grid(link.instanceA, link.gridA),
+        b = grid(link.instanceB, link.gridB);
+      if (link.mode === 'surface') {
+        if (link.shift !== undefined)
+          throw new RangeError('a voxel surface link cannot specify a shift');
+        linkVoxelSurfaces(world, a, b);
+      } else if (link.mode === undefined || link.mode === 'lattice')
+        combineVoxelStates(world, a, b, link.shift);
+      else throw new RangeError('invalid voxel link mode');
     }
   }
   const joints = new Map<string, JointHandle>();

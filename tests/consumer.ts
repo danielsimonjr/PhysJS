@@ -613,8 +613,8 @@ export function integrateShellProbe(world: World, body: BodyHandle, source: stri
 }
 
 export function planarLoadEvents(world: World) {
-  step(world, 0.01, box2DContactHooks(world));
-  return box2DJointEvents(world).map((event) => [event.joint, event.force, event.torque]);
+  step(world, 0.01, box2DContactHooks(world, { substeps: 4 }));
+  return box2DJointEvents(world).map((event) => [event.joint, event.substep, event.force, event.torque]);
 }
 
 export function measurePairedConstraints(world: World) {

@@ -24,6 +24,8 @@ import type { Fmi3ModelExchange } from './exchange';
 import { prepareFmi3Export, xml, type Fmi3ExportOptions } from './export';
 import { fmiBodyFrame, chronoFmiFrameValues } from './frames';
 
+import { exchangeTrees } from './exchange-trees';
+
 const phases = ['new', 'initializing', 'event', 'continuous', 'ended'] as const;
 type Phase = (typeof phases)[number];
 function finite(data: Float64Array) {
@@ -32,7 +34,7 @@ function finite(data: Float64Array) {
 }
 
 /**
- * Export smooth, independent rigid bodies for a host-owned FMI 3 integrator.
+ * Export smooth, rigid bodies and reduced mechanisms for a host-owned FMI 3 integrator.
  * The continuous states use principal-frame poses and world velocities.
  * Frame signals and point loads retain the authored body coordinates.
  */
@@ -46,7 +48,7 @@ export function exportFmi3ModelExchange(scenario: Scenario, options: Fmi3ExportO
     header,
   } = prepareFmi3Export(scenario, options);
   const collisionBodies = new Set(Array.from(base.colliders.byHandle.values(), (c) => c.body));
-  if (scene.reduced || scene.joints.size || collisionBodies.size > 1 || base.locks?.size)
+  if (scene.joints.size || collisionBodies.size > 1 || base.locks?.size)
     throw new TypeError(
       'model exchange requires independent bodies without locks, joints or collision pairs'
     );
@@ -79,6 +81,26 @@ export function exportFmi3ModelExchange(scenario: Scenario, options: Fmi3ExportO
         '1/s2',
         '1/s2',
       ];
+  const quaternions: number[] = [];
+  function variable(name: string, unit: string, rateUnit: string) {
+    const item: Fmi3Variable = Object.freeze({
+      name: 'state' + name,
+      reference: offset + states.length,
+      causality: 'local',
+      type: 'Float64',
+      initial: 'exact',
+      unit,
+      variability: 'continuous',
+      array: false,
+    });
+    states.push(item);
+    rates.push({
+      ...item,
+      name: 'rate' + name,
+      initial: 'calculated',
+      unit: rateUnit,
+    });
+  }
   for (const body of scene.bodies.values()) {
     const type = getBodyType(base, body);
     if (type === 'static') continue;
@@ -91,6 +113,7 @@ export function exportFmi3ModelExchange(scenario: Scenario, options: Fmi3ExportO
       !moments.subarray(flat ? 2 : 0).every((x) => Number.isFinite(x) && x > 0)
     )
       throw new RangeError('expected positive principal moments');
+    if (!flat) quaternions.push(initial.length + 3);
     entries.push({ body, slot, offset: initial.length });
     initial.push(
       ...getPosition(base, body),
@@ -98,27 +121,19 @@ export function exportFmi3ModelExchange(scenario: Scenario, options: Fmi3ExportO
       ...getLinearVelocity(base, body),
       ...getAngularVelocity(base, body)
     );
-    names.forEach((name, j) => {
-      const item: Fmi3Variable = Object.freeze({
-        name: 'state' + entries.length + '.' + name,
-        reference: offset + states.length,
-        causality: 'local',
-        type: 'Float64',
-        initial: 'exact',
-        unit: units[j]!,
-        variability: 'continuous',
-        array: false,
-      });
-      states.push(item);
-      rates.push({
-        ...item,
-        name: 'rate' + entries.length + '.' + name,
-        initial: 'calculated',
-        unit: derivativeUnits[j]!,
-      });
-    });
+    names.forEach((name, j) =>
+      variable(entries.length + '.' + name, units[j]!, derivativeUnits[j]!)
+    );
   }
-  if (!entries.length) throw new TypeError('expected at least one moving body');
+  const trees = exchangeTrees(scene, initial, quaternions, variable);
+  if (!initial.length) throw new TypeError('expected at least one moving body or link');
+  function validateState(x: Float64Array) {
+    finite(x);
+    for (const i of quaternions) {
+      const norm = Math.hypot(...x.subarray(i, i + 4));
+      if (!Number.isFinite(norm) || !norm) throw new RangeError('invalid state quaternion');
+    }
+  }
   const start = new Float64Array(initial),
     n = start.length;
   const rateOffset = offset + n;
@@ -145,8 +160,8 @@ export function exportFmi3ModelExchange(scenario: Scenario, options: Fmi3ExportO
   // A host may probe an arbitrary Runge-Kutta stage, repeat it or reject it.
   // Only the state supplied by the host and its current inputs determine a sample.
   function evaluate(time: number, x: Float64Array, inputs: Float64Array) {
-    const world = structuredClone(base);
-    world.time = time;
+    const world = entries.length ? structuredClone(base) : base;
+    if (entries.length) world.time = time;
     const data = new Float64Array(variables.length);
     data[0] = time;
     data.set(x, offset);
@@ -157,20 +172,23 @@ export function exportFmi3ModelExchange(scenario: Scenario, options: Fmi3ExportO
       setLinearVelocity(world, body, x.subarray(i + poseWidth, i + poseWidth + dims));
       setAngularVelocity(world, body, x.subarray(i + poseWidth + dims, i + names.length));
     }
-    for (const { body, marker, name, outputs, loads, force } of ports) {
-      const frame = fmiBodyFrame(world, body!, marker);
+    const stage = trees?.(time, x);
+    for (const { body, target, marker, name, outputs, loads, force } of ports) {
+      const link = target ? stage!.read(target, marker) : undefined;
+      const frame = link?.frame ?? fmiBodyFrame(world, body!, marker);
       const values = chronoFmiFrameValues(name, frame);
       for (const output of outputs) data[output.reference] = values[output.name]!;
       if (loads) {
-        applyForceAtPoint(
-          world,
-          body!,
-          data.subarray(force, force + dims),
-          frame.position.slice(0, dims)
-        );
-        applyTorque(world, body!, data.subarray(force + dims, force + (flat ? 3 : 6)));
+        const f = data.subarray(force, force + dims);
+        const torque = data.subarray(force + dims, force + (flat ? 3 : 6));
+        if (link) link.apply(stage!.efforts, f, torque);
+        else {
+          applyForceAtPoint(world, body!, f, frame.position.slice(0, dims));
+          applyTorque(world, body!, torque);
+        }
       }
     }
+    stage?.write(data.subarray(rateOffset));
     const { fields } = world.bodies;
     const sample = new Float64Array(SAMPLE_LAYOUT.length);
     for (const { body, slot, offset: i } of entries) {
@@ -279,12 +297,7 @@ export function exportFmi3ModelExchange(scenario: Scenario, options: Fmi3ExportO
       setContinuousStates(values) {
         requireMode('continuous');
         count(values.length);
-        finite(values);
-        if (!flat)
-          for (const { offset: i } of entries) {
-            const norm = Math.hypot(...values.subarray(i + 3, i + 7));
-            if (!Number.isFinite(norm) || !norm) throw new RangeError('invalid state quaternion');
-          }
+        validateState(values);
         x = values.slice();
         cache = undefined;
         return 'ok';
@@ -341,6 +354,7 @@ export function exportFmi3ModelExchange(scenario: Scenario, options: Fmi3ExportO
         const t = v.getFloat64(0, true);
         const nextInputs = inputs.map((_, i) => v.getFloat64((i + 1) * 8, true));
         const nextX = x.map((_, i) => v.getFloat64((i + 1 + inputs.length) * 8, true));
+        validateState(nextX);
         const sample = evaluate(t, nextX, nextInputs);
         phase = next;
         time = t;

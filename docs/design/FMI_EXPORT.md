@@ -116,7 +116,7 @@ The co-simulation exporter covers standalone rigid and reduced scenarios. It rej
 
 ## Model Exchange
 
-`exportFmi3ModelExchange` lets the host choose the time steps and integrate continuous equations. Use this for independent rigid bodies. The ports and moving-frame conventions above also apply here. Load the scenario as JSON or YAML. For example, an in-memory unit in 2D can take a force at an offset marker.
+`exportFmi3ModelExchange` lets the host choose the time steps and integrate continuous equations. Use this for independent rigid bodies, smooth reduced mechanisms or both. The ports and moving-frame conventions above also apply here. Load the scenario as JSON or YAML. For example, an in-memory unit in 2D can take a force at an offset marker.
 
 ```ts
 import { exportFmi3ModelExchange, startFmi3ModelExchange } from '@danielsimonjr/physjs';
@@ -153,10 +153,29 @@ The marker output uses the authored body axes, even if the mass centre or princi
 
 Gravity scale, persistent loads, damping, applied couples and the moment of an offset point load enter the acceleration. Velocity-driven bodies have zero acceleration. In space the `angular-momentum` and `gyroscopic-euler` settings include the gyroscopic torque. `semi-implicit-euler` omits it as in the rigid solver. A host may evaluate the same stage repeatedly or replace it with a prior trial state. A checkpoint preserves the lifecycle phase, time, inputs and continuous vector. The smooth unit has no discrete events or zero crossings.
 
-For contact, locks, joints, position targets or reduced mechanisms use co-simulation. The continuous export rejects disabled moving bodies and colliders on more than one body. The model assumes positive moments and has no sleep, speed clamps or discontinuous force policies.
+For contact, rigid joint constraints, locks or prescribed position targets use co-simulation. The continuous export rejects disabled moving bodies and colliders on more than one body. The model assumes positive moments and has no sleep, speed clamps or discontinuous force policies.
+
+### Articulated continuous states
+
+Use the same `mechanism` and `link` ports as for co-simulation. The continuous vector starts with ordinary bodies. Each mechanism then contributes all its generalized positions, followed by all its speeds. Blocks follow scenario order. For example, `stateTree1.link2.angle` is the angle in the first model's second link and `rateTree1.link2.omega` its angular acceleration. Count a floating base as link 1. Fixed links have no states.
+
+| Joint | Position | Velocity |
+| --- | --- | --- |
+| Prismatic | Distance | Speed |
+| Hinge or revolute | Angle | Angular speed |
+| Spherical | Relative quaternion, scalar first | Three angular components in parent axes |
+| Floating base | World position, quaternion with scalar first | Linear and angular velocities in world axes |
+
+At each trial the exporter combines all marker wrenches through their joint Jacobians and applies the drive's position and speed feedback with its effort bounds. It solves for accelerations including gravity, inertial coupling, ideal mimic and planetary relations, point closures and distance constraints. Initialization requires closure and velocity residuals within 10⁻⁹ in SI units for loops and ideal planetary rows. The host owns integration. No projection corrects drift or inconsistent trial states. Monitor long runs and refine the integration tolerances.
+
+Use co-simulation for joint stops, cone or twist limits, backlash, compliant meshes, bearing damping, clutches, engines, gearboxes, converters, inter-mechanism joints and shared shaft networks. Continuous derivatives run in TypeScript. The synchronous WebAssembly stepper is available for rigid phases of co-simulation.
 
 ### Independent validation
 
 The [tests](../../functions/tests/fmi-export-exchange.test.ts) and exported Linux units use [192 Chrono 10 states](../../functions/tests/fixtures/chrono-exchange.csv). Each body weighs 2 kg. The spatial principal moments are 2, 3 and 4 kg m², and the planar moment is 4 kg m². Loads act at (0.5, −0.25, 0.75) m in the body frame, omitting Z in 2D. The comparison uses Chrono's acceleration assembly and moving-frame outputs.
 
 FMPy validated both model descriptions, integrated the free trajectories with CVode and sampled the loaded states, including 63 exact repeats after serialized rollback and 96 after reset per unit. Maximum differences were 4.26 × 10⁻¹⁰ m/s² in linear acceleration and 2.65 × 10⁻¹⁰ rad/s² in angular acceleration. Each marker component agreed within 8.89 × 10⁻¹⁶ in SI units. Over 250 ms of free flight the largest CVode position error was 1.19 nm.
+
+The [articulated comparison](../../functions/tests/fmi-exchange-trees.test.ts) loads a 3 kg sliding cart with a 2 kg pendulum, a 0.6 m pivot offset and a 0.3 kg m² central moment. A force and a couple act on a marker at (0.12, 0.05, 0) m from the bob's centre. Across [128 Chrono 10 operating points](../../functions/tests/fixtures/chrono-cart.csv), acceleration agreed with the analytic two-coordinate mass matrix within 5 × 10⁻¹² in SI units. Differences from Chrono's `StateSolveA` reached 0.000118 m/s² and 0.000316 rad/s². The last two columns retain `DoAssembly(ACCELERATION)`, whose velocity differencing produced discrepancies up to 0.904 m/s² and 0.666 rad/s² when the bob was spinning.
+
+FMPy validated both JSON and YAML exports. Each recovered 95 subsequent samples after a serialized restart and all 128 after reset. The maximum marker error was 4.45 × 10⁻¹⁶. With no applied loads, CVode and an independent RK4 solution differed by at most 4.79 nm in cart position and 1.29 × 10⁻⁸ rad in pendulum angle over 51 samples in 0.5 s.

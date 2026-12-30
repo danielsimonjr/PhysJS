@@ -222,7 +222,16 @@ function compoundPlaneCurvature(plane: Motion, solid: Motion, distance: number) 
 }
 
 /** Conservative advancement for two convex bodies with independent finite rotations. */
-export function rigidSweep(a: Motion, b: Motion, skin = 0, limit = 1, slide = false) {
+export function rigidSweep(
+  a: Motion,
+  b: Motion,
+  skin = 0,
+  limit = 1,
+  slide = false,
+  // A recorder can classify near-contact at the initial pose using the
+  // source engine's tolerance without loosening subsequent advancement.
+  initialTolerance: number = COLLISION_DEFAULTS.tolerance
+) {
   const { maxIterations, tolerance } = COLLISION_DEFAULTS;
   let fraction = 0;
   for (let i = 0; i < 4 * maxIterations; i++) {
@@ -234,7 +243,7 @@ export function rigidSweep(a: Motion, b: Motion, skin = 0, limit = 1, slide = fa
     const v = sub(A.move, B.move);
     const speed = dot(v, n);
     let departing = false;
-    if (gap <= tolerance) {
+    if (gap <= (fraction === 0 ? initialTolerance : tolerance)) {
       const wa = cross(A.spin, sub(near.pointA, A.center));
       const wb = cross(B.spin, sub(near.pointB, B.center));
       const closing = speed + dot(n, sub(wa, wb));

@@ -6,24 +6,122 @@ import {
   quaternionSlerp,
 } from '@danielsimonjr/mathts-functions';
 import { SOLVER_DEFAULTS } from '@danielsimonjr/physjs-core';
-import type { BodyHandle, ColliderHandle, World } from '@danielsimonjr/physjs-core';
+import type { BodyHandle, ColliderHandle, ColliderRecord, World } from '@danielsimonjr/physjs-core';
 import type { BoxEvents } from './box-events';
-import { boxExtents } from './box-safety';
-import type { boxContactFilter } from './box-filters';
+import { boxExtents, type BoxExtent } from './box-safety';
+import type { boxContactFilter, BoxShapeFilter } from './box-filters';
 import { continuousImpact, type ContinuousOptions } from './world/continuous';
 import { activeCollider, requireSlot } from './world/handles';
 import { getAngularVelocity, getBodyType, getLinearVelocity } from './world/bodies';
 import { writeColumn } from './world/storage';
 import { createDynamicTree } from './collision/dynamic-tree';
 import { eligiblePair, colliderAabb, groupsMatch } from './collision/broadphase';
-import { bodyPose, colliderPose, type Pose } from './collision/pose';
+import { bodyPose, colliderPose, pointToLocal, pointToWorld, type Pose } from './collision/pose';
 import { isHalfSpace } from './collision/half-space';
-import { add, length, sub, scale, neg } from './collision/vector';
+import { add, length, sub, scale, neg, cross, unit, dot } from './collision/vector';
 import { kernelOf } from './collision/shape-kernels';
-import { rigidMotion, motionBounds, rigidSweep } from './collision/rigid-sweep';
+import { rigidMotion, motionBounds, rigidSweep, type Motion } from './collision/rigid-sweep';
 import { contactFaces, acceptSurfaceContact } from './collision/surface-contact';
 
 const slop = 0.005;
+
+// The native TOI routines target max(slop, rA + rB - slop) between
+// the two cores. PhysJS sweeps measure the surface gap. Cap positive
+// clearance at the host detection margin for ordinary contacts only.
+function sweep(a: Motion, b: Motion, limit: number, margin: number) {
+  const radii = kernelOf(a.shape).radius(a.shape) + kernelOf(b.shape).radius(b.shape);
+  const target = Math.max(slop - radii, -slop);
+  const skin = Math.min(margin, target);
+  return rigidSweep(a, b, skin, limit, false, target - skin + slop * 0.25);
+}
+
+interface MovingShape {
+  mover: Motion;
+  extent: BoxExtent;
+  endCenter: readonly number[];
+  planar: boolean;
+  chainDistance: number;
+  margin: number;
+}
+
+function boxImpact(
+  moving: MovingShape,
+  other: Motion,
+  target: ColliderRecord,
+  limit: number,
+  compound: boolean
+) {
+  const { mover, extent, endCenter, planar, margin, chainDistance } = moving;
+  const mesh = other.shape.type === 'triangle';
+  const sensor = target.sensor;
+  const fallback = planar
+    ? 0.25 * extent.min
+    : compound
+      ? Math.max(0.75 * extent.min, 4 * slop)
+      : Math.max(0.5 * extent.min, slop);
+  if (other.shape.type === 'triangle') {
+    // Box3D uses the wound face for the initial side and parallel-motion
+    // tests, including when the projectile has an off-axis centroid.
+    const [a, b, c] = other.shape.vertices.map((v) => pointToWorld(other.pose, Array.from(v)));
+    const n = unit(cross(sub(b!, a!), sub(c!, a!)));
+    if (!n) return;
+    const start = dot(n, sub(extent.center, a!));
+    const end = dot(n, sub(endCenter, a!));
+    if (start < 0 || ((!sensor || compound) && start - end < fallback && end > fallback)) return;
+  } else if (target.oneSided && other.shape.type === 'segment2d') {
+    // Box2D chain culling uses the minimum extent of the entire body.
+    // The retry below always uses the extent of the individual shape.
+    const [p, q] = other.shape.vertices;
+    const a = pointToWorld(other.pose, [p[0]!, p[1]!, 0]);
+    const edge = sub(pointToWorld(other.pose, [q[0]!, q[1]!, 0]), a);
+    if (length(edge) > slop) {
+      const n = unit([edge[1]!, -edge[0]!, 0])!;
+      const start = dot(n, sub(extent.center, a));
+      const end = dot(n, sub(endCenter, a));
+      if (start < 0 || (start - end < chainDistance && end > chainDistance)) return;
+    }
+  }
+  const first = sweep(mover, other, limit, margin);
+  if (!first || first.fraction >= limit) return;
+  if (first.fraction > 0 || (sensor && !mesh && !compound)) return { hit: first };
+  // Box3D explicitly omits this retry for convex pairs. Mesh triangles
+  // retry even for sensors. Box2D instead keeps a sensor's original hit.
+  if (!planar && !mesh) return;
+  const recoveryRadius = planar ? fallback : fallback + slop;
+  const reduced = rigidMotion(
+    { type: planar ? 'circle' : 'sphere', radius: recoveryRadius },
+    { ...mover.pose, position: extent.center },
+    mover.move,
+    mover.spin,
+    mover.pivot
+  );
+  const hit = sweep(reduced, other, limit, Infinity);
+  if (hit && hit.fraction > 0 && hit.fraction < limit) return { hit, recoveryRadius };
+  return;
+}
+
+// A Box mesh, height field or compound is one target. PhysJS stores
+// separate colliders for its pieces. Only the earliest hit can be vetoed,
+// and a sensor visitor consumes at most one slot per native target.
+function targetShapes(
+  candidates: ColliderHandle[],
+  bindings?: ReadonlyMap<ColliderHandle, BoxShapeFilter>
+) {
+  if (!bindings) return candidates.map((h) => [h]);
+  const groups = new Map<bigint, ColliderHandle[]>();
+  const result: ColliderHandle[][] = [];
+  for (const h of candidates) {
+    const id = bindings.get(h)?.shapeId;
+    const group = id !== undefined ? groups.get(id) : undefined;
+    if (group) group.push(h);
+    else {
+      const first = [h];
+      if (id !== undefined) groups.set(id, first);
+      result.push(first);
+    }
+  }
+  return result;
+}
 
 export function deferredSweeps(
   world: World,
@@ -31,9 +129,11 @@ export function deferredSweeps(
   factors: ReadonlyMap<BodyHandle, number>,
   accepts: ReturnType<typeof boxContactFilter>,
   preContinuous?: ContinuousOptions['preContinuous'],
-  sensors?: Pick<BoxEvents, 'wantsSensor'>
+  sensors?: Pick<BoxEvents, 'wantsSensor'>,
+  bindings?: ReadonlyMap<ColliderHandle, BoxShapeFilter>
 ) {
-  const extents = boxExtents(world);
+  const parts = new Map<ColliderHandle, BoxExtent>();
+  const extents = boxExtents(world, parts);
   const margin = world.solver.options?.contactMargin ?? SOLVER_DEFAULTS.contactMargin;
   const initial = new Map<BodyHandle, Pose>();
   const starts = new Map<ColliderHandle, Pose>();
@@ -89,41 +189,65 @@ export function deferredSweeps(
         if (!track || !!bullet(ca.body) !== bullets) continue;
         const mover = rigidMotion(ca.shape, pose, track.move, track.spin, track.start.position);
         const candidates = tree.query(motionBounds(mover, 0));
-        for (const b of [...candidates, ...planes]) {
-          const cb = world.colliders.byHandle.get(b)!;
-          if (
-            (cb.sensor && !sensors?.wantsSensor(a, b)) ||
-            (!bullets && getBodyType(world, cb.body) !== 'static') ||
-            !eligiblePair(world, ca, cb) ||
-            !groupsMatch(ca.solverGroups, cb.solverGroups) ||
-            !accepts({ colliderA: a, colliderB: b })
-          )
-            continue;
-          const other = rigidMotion(cb.shape, colliderPose(world, cb), [0, 0, 0]);
-          // Both Box TOI routines target max(slop, rA + rB - slop)
-          // between the two cores. PhysJS sweeps measure the surface gap.
-          const radii = kernelOf(ca.shape).radius(ca.shape) + kernelOf(cb.shape).radius(cb.shape);
-          // Keep the next contact inside the host world's detection margin.
-          const target = Math.min(margin, Math.max(slop - radii, -slop));
-          const hit = rigidSweep(mover, other, target, track.fraction);
-          if (
-            !hit ||
-            (!cb.sensor && hit.fraction <= 0) ||
-            hit.fraction >= track.fraction ||
-            !acceptSurfaceContact(contactFaces(world, ca), hit.proxyA, hit.near, true) ||
-            !acceptSurfaceContact(contactFaces(world, cb), hit.proxyB, hit.near, false)
-          )
-            continue;
-          if (cb.sensor) {
+        const extent = parts.get(a)!;
+        const endCenter = pointToWorld(track.end, pointToLocal(track.start, extent.center));
+        const moving = {
+          mover,
+          extent,
+          endCenter,
+          margin,
+          planar: world.dims === 2,
+          chainDistance: extents.get(ca.body)!.min * 0.25,
+        };
+        for (const group of targetShapes(
+          [...candidates, ...planes],
+          moving.planar ? undefined : bindings
+        )) {
+          let closest:
+            (NonNullable<ReturnType<typeof boxImpact>> & { b: ColliderHandle }) | undefined;
+          for (const b of group) {
+            const cb = world.colliders.byHandle.get(b)!;
+            if (
+              (cb.sensor && !sensors?.wantsSensor(a, b)) ||
+              (!bullets && getBodyType(world, cb.body) !== 'static') ||
+              !eligiblePair(world, ca, cb) ||
+              !groupsMatch(ca.solverGroups, cb.solverGroups) ||
+              !accepts({ colliderA: a, colliderB: b })
+            )
+              continue;
+            const other = rigidMotion(cb.shape, colliderPose(world, cb), [0, 0, 0]);
+            const impact = boxImpact(
+              moving,
+              other,
+              cb,
+              closest?.hit.fraction ?? track.fraction,
+              !!bindings?.get(b)?.compound
+            );
+            if (!impact) continue;
+            const { hit } = impact;
+            if (
+              !acceptSurfaceContact(contactFaces(world, ca), hit.proxyA, hit.near, true) ||
+              !acceptSurfaceContact(contactFaces(world, cb), hit.proxyB, hit.near, false)
+            )
+              continue;
+            closest = { ...impact, b };
+            if (hit.fraction === 0) break;
+          }
+          if (!closest) continue;
+          const { hit, recoveryRadius, b } = closest;
+          if (world.colliders.byHandle.get(b)!.sensor) {
             // Native buffers retain up to eight candidates for each fast body.
-            // Include an initial overlap, even when the body exits in this frame.
+            // Non-mesh sensors include initial overlap even on departure.
             const list = hits.get(ca.body) ?? [];
             if (list.length < 8) list.push({ a, b, fraction: hit.fraction });
             hits.set(ca.body, list);
             continue;
           }
-          if (preContinuous && !preContinuous(continuousImpact(world, a, b, hit, seconds, 0)))
-            continue;
+          if (preContinuous) {
+            const report = continuousImpact(world, a, b, hit, seconds, 0);
+            const candidate = recoveryRadius === undefined ? report : { ...report, recoveryRadius };
+            if (!preContinuous(candidate)) continue;
+          }
           track.fraction = hit.fraction;
         }
       }

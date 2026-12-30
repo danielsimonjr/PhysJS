@@ -34,7 +34,7 @@ import {
 import { AXES, add, cross, dot, length, scale, sub, unit, type Vec } from '../collision/vector';
 import { colliderPose, directionToWorld } from '../collision/pose';
 import { locksAt } from '../world/mobility';
-import { partition } from './partition';
+import { partition, takesImpulse } from './partition';
 import { requireSlot, disabledSlot } from '../world/handles';
 import { readColumn } from '../world/storage';
 import { worldInverseInertia } from './sample';
@@ -76,6 +76,8 @@ export interface SolverBody {
   readonly rotation: number[];
   readonly inverseMass: number;
   readonly inverseInertia: number[];
+  readonly rotationOnly?: boolean;
+  readonly worldTensor?: readonly number[];
 }
 
 /** One velocity row: `J v = linear . (vB - vA) + angularB . wB - angularA . wA`. */
@@ -86,6 +88,8 @@ export interface Row {
   readonly angularA: number[];
   readonly angularB: number[];
   readonly mass: number;
+  /** A second (already scaled) Jacobian pair sharing this row's impulse. */
+  readonly coupled?: Row;
   /** First row of three consecutive Cartesian anchor constraints only. */
   block?: AnchorBlock;
   readonly target: number;
@@ -119,9 +123,15 @@ const ZERO3 = (): number[] => [0, 0, 0];
 
 /** `R I^-1 R^T x` for a solver body; zero when the body does not respond. */
 const applyInverseInertia = (body: SolverBody, x: Vec): number[] =>
-  body.inverseMass === 0
+  !takesImpulse(body)
     ? ZERO3()
-    : worldInverseInertia(body.rotation, body.inverseInertia, x, body.angularLocked);
+    : worldInverseInertia(
+        body.rotation,
+        body.inverseInertia,
+        x,
+        body.angularLocked,
+        body.worldTensor
+      );
 
 /** Whether a body takes impulses: dynamic and awake. */
 export function responds(world: World, slot: number): boolean {
@@ -133,12 +143,15 @@ export function responds(world: World, slot: number): boolean {
   );
 }
 
-function solverBody(world: World, slot: number): SolverBody {
+function solverBody(world: World, slot: number, cached?: readonly number[]): SolverBody {
   const store = world.bodies;
   const read = (
     name: 'linearVelocity' | 'angularVelocity' | 'position' | 'rotation' | 'inverseInertia'
   ) => readColumn(store, name, slot, new Array<number>(BODY_FIELDS[name].components));
   const active = responds(world, slot);
+  const inverseMass = active ? store.fields.inverseMass[slot]! : 0;
+  const inverseInertia = active ? read('inverseInertia') : ZERO3();
+  const rotationOnly = active && !inverseMass && (cached ?? inverseInertia).some(Boolean);
   const lock = locksAt(world, slot);
   return {
     slot,
@@ -146,10 +159,12 @@ function solverBody(world: World, slot: number): SolverBody {
     w: read('angularVelocity'),
     position: read('position'),
     rotation: read('rotation'),
-    inverseMass: active ? store.fields.inverseMass[slot]! : 0,
+    inverseMass,
+    ...(rotationOnly && { rotationOnly }),
+    ...(cached && active && { worldTensor: cached }),
     locked: lock?.translation,
     angularLocked: lock?.rotation,
-    inverseInertia: active ? read('inverseInertia') : ZERO3(),
+    inverseInertia,
   };
 }
 
@@ -165,6 +180,7 @@ export function dominantView(
     ...source,
     source,
     inverseMass: 0,
+    rotationOnly: false,
     v: fixed ? ZERO3() : source.v,
     w: fixed ? ZERO3() : source.w,
   };
@@ -172,12 +188,15 @@ export function dominantView(
 
 /** Current speed of a row. */
 export const rowSpeed = (row: Row): number =>
-  dot(row.linear, sub(row.b.v, row.a.v)) + dot(row.angularB, row.b.w) - dot(row.angularA, row.a.w);
+  dot(row.linear, sub(row.b.v, row.a.v)) +
+  dot(row.angularB, row.b.w) -
+  dot(row.angularA, row.a.w) +
+  (row.coupled ? rowSpeed(row.coupled) : 0);
 
 export function applyImpulse(row: Row, amount: number): void {
   if (amount === 0) return;
   const update = (body: SolverBody, angular: Vec, sign: number) => {
-    if (body.inverseMass === 0) return;
+    if (!takesImpulse(body)) return;
     const dv = scale(row.linear, sign * amount * body.inverseMass);
     if (body.locked)
       body.locked.forEach((x, k) => {
@@ -189,6 +208,7 @@ export function applyImpulse(row: Row, amount: number): void {
   };
   update(row.a, row.angularA, -1);
   update(row.b, row.angularB, 1);
+  if (row.coupled) applyImpulse(row.coupled, amount);
 }
 
 /**
@@ -223,6 +243,36 @@ export function makeRow(
     impulse: 0,
   };
   return { ...row, target: targetOf(rowSpeed(row)) };
+}
+
+/**
+ * A single scalar constraint on two relative coordinates. Sum the Jacobian
+ * at a shared parent or child before computing J M^-1 J^T. Adding two
+ * isolated inverse masses would omit the cross terms at those bodies.
+ */
+export function coupledRow(first: Row, second: Row, target: number): Row {
+  const parts = new Map<SolverBody, { linear: number[]; angular: number[] }>();
+  for (const row of [first, second]) {
+    for (const [body, sign, angular] of [
+      [row.a, -1, row.angularA],
+      [row.b, 1, row.angularB],
+    ] as const) {
+      if (!takesImpulse(body)) continue;
+      const part = parts.get(body) ?? { linear: ZERO3(), angular: ZERO3() };
+      part.linear = add(part.linear, scale(row.linear, sign));
+      part.angular = add(part.angular, scale(angular, sign));
+      parts.set(body, part);
+    }
+  }
+  let inverse = 0;
+  for (const [body, { linear, angular }] of parts) {
+    inverse +=
+      body.inverseMass * linear.reduce((sum, x, k) => sum + (body.locked?.[k] ? 0 : x * x), 0) +
+      dot(angular, applyInverseInertia(body, angular));
+  }
+  if (!Number.isFinite(inverse) || !Number.isFinite(target))
+    throw new RangeError('invalid coupled joint');
+  return { ...first, coupled: second, target, mass: inverse > 0 ? 1 / inverse : 0 };
 }
 
 /** Inverse of the symmetric 3x3 anchor response in packed upper-triangle order. */
@@ -340,7 +390,10 @@ export interface JointResponse {
   readonly hertz: number;
   readonly dampingRatio: number;
 }
+export const cachedConstraintInertia = Symbol('cached world inverse inertia');
 export interface StepHooks {
+  /** Internal frame-scoped inverse tensors for native replay. */
+  readonly [cachedConstraintInertia]?: ReadonlyMap<BodyHandle, readonly number[]>;
   /** Implicit recovery and post-motion velocity relaxation on selected rigid joint axes. */
   readonly jointResponse?: ReadonlyMap<JointHandle, JointResponse>;
   /** Cap linear speed in m/s after the solve and before advancing positions. */
@@ -434,7 +487,8 @@ export function prepareConstraints(
   coupledSlots?: ReadonlySet<number>,
   response?: ContactResponse,
   jointResponse?: StepHooks['jointResponse'],
-  deferCorrection = false
+  deferCorrection = false,
+  worldTensors?: StepHooks[typeof cachedConstraintInertia]
 ) {
   const { iterations, baumgarte, slop, restitutionThreshold, warmStartRadius } =
     world.solver.options ?? SOLVER_DEFAULTS;
@@ -445,7 +499,7 @@ export function prepareConstraints(
     const slot = requireSlot(world.bodies, handle);
     let body = bodies.get(slot);
     if (body === undefined) {
-      body = solverBody(world, slot);
+      body = solverBody(world, slot, worldTensors?.get(handle));
       const extra = world.solver.bodyOptions?.get(handle)?.additionalPgsIterations;
       if (extra) body = { ...body, extra };
       bodies.set(slot, body);
@@ -460,14 +514,14 @@ export function prepareConstraints(
   for (const m of manifolds) {
     let a = bodyOf(m.bodyA);
     let b = bodyOf(m.bodyB);
-    if (a.inverseMass && b.inverseMass && world.solver.bodyOptions?.size) {
+    if (takesImpulse(a) && takesImpulse(b) && world.solver.bodyOptions?.size) {
       const left = world.solver.bodyOptions.get(m.bodyA);
       const right = world.solver.bodyOptions.get(m.bodyB);
       const difference = (left?.dominanceGroup ?? 0) - (right?.dominanceGroup ?? 0);
       if (difference > 0) a = dominantView(a, left?.dominanceMotion);
       if (difference < 0) b = dominantView(b, right?.dominanceMotion);
     }
-    if (a.inverseMass === 0 && b.inverseMass === 0) continue;
+    if (!takesImpulse(a) && !takesImpulse(b)) continue;
     const mix = overrides.get(m);
     const friction = material(world, m, 'friction', mix);
     const restitution = material(world, m, 'restitution', mix);
@@ -635,7 +689,7 @@ export function prepareConstraints(
   function writeVelocities() {
     const { linearVelocity, angularVelocity } = world.bodies.fields;
     for (const body of bodies.values()) {
-      if (body.inverseMass === 0) continue;
+      if (!takesImpulse(body)) continue;
       linearVelocity.set(body.v, body.slot * BODY_FIELDS.linearVelocity.components);
       angularVelocity.set(body.w, body.slot * BODY_FIELDS.angularVelocity.components);
     }
@@ -855,7 +909,8 @@ export function rigidSweeps({ joints, points }: SolverBatch) {
 export function solveRows(batch: SolverBatch) {
   // A worker may own several islands with different budgets. Repartition
   // only jobs that request extra sweeps and keep a single order otherwise.
-  const requested = ({ a, b }: Row) => a.extra || b.extra;
+  const requested = ({ a, b, coupled }: Row) =>
+    a.extra || b.extra || coupled?.a.extra || coupled?.b.extra;
   if (batch.joints.some(requested) || batch.points.some((p) => requested(p.normal))) {
     for (const island of partition(batch)) solveIsland(island, island.iterations + island.extra);
   } else solveIsland(batch, batch.iterations);

@@ -241,3 +241,14 @@ it('rejects a fixed mass on surfaces', () => {
     })
   ).toThrow(/solid/);
 });
+
+it('rejects unrepresentable inverse inertia before committing a mass override', () => {
+  const w = createWorld({ dims: 3 });
+  const body = addBody(w, { type: 'dynamic' });
+  const before = checksum(w);
+  const tiny = { type: 'sphere', radius: 1e-10 } as const;
+  expect(() => addCollider(w, body, { shape: tiny, density: 1, massOverride: 1e-300 })).toThrow(
+    /mass properties/
+  );
+  expect(checksum(w)).toBe(before);
+});

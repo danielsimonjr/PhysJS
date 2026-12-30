@@ -1,0 +1,28 @@
+<?xml version="1.0"?>
+<robot name="coupled_shafts">
+  <link name="base"/>
+  <link name="input">
+    <inertial>
+      <mass value="2"/>
+      <inertia ixx="2" ixy="0" ixz="0" iyy="2" iyz="0" izz="2"/>
+    </inertial>
+  </link>
+  <link name="output">
+    <inertial>
+      <mass value="3"/>
+      <inertia ixx="3" ixy="0" ixz="0" iyy="3" iyz="0" izz="3"/>
+    </inertial>
+  </link>
+  <joint name="follower" type="continuous">
+    <parent link="base"/>
+    <child link="output"/>
+    <origin xyz="1 0 0"/>
+    <axis xyz="0 0 1"/>
+    <mimic joint="driver" multiplier="-2" offset="0.375"/>
+  </joint>
+  <joint name="driver" type="continuous">
+    <parent link="base"/>
+    <child link="input"/>
+    <axis xyz="0 0 1"/>
+  </joint>
+</robot>

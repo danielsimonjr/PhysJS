@@ -290,6 +290,13 @@ function buildRecord(
     throw new RangeError('non-finite collider mass properties');
   const inertia: [number, number, number] =
     props.dims === 3 ? [tensor[0]!, tensor[4]!, tensor[8]!] : [Infinity, Infinity, tensor[8]!];
+  if (
+    !surface &&
+    (!(mass > 0) ||
+      !Number.isFinite(1 / mass) ||
+      inertia.slice(world.dims === 2 ? 2 : 0).some((x) => !(x > 0) || !Number.isFinite(1 / x)))
+  )
+    throw new RangeError('collider mass properties out of range');
   const materials = Object.fromEntries(
     // Keep snapshots of worlds that never opted into radius scaling byte-compatible.
     MATERIAL_NAMES.filter(
@@ -880,14 +887,6 @@ function editedRecord(
     },
     previous
   );
-  if (
-    !masslessCore &&
-    !SURFACES.has(next.shape.type) &&
-    (!(next.mass > 0) ||
-      !Number.isFinite(1 / next.mass) ||
-      next.inertia.slice(world.dims === 2 ? 2 : 0).some((x) => !(x > 0) || !Number.isFinite(1 / x)))
-  )
-    throw new RangeError('collider mass properties out of range');
   requireHalfSpaceOwner(world, previous.body, next.shape);
   return { body: previous.body, ...next };
 }

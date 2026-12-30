@@ -5,6 +5,7 @@ import {
   mat3ToQuat,
   quaternionConjugate,
   quaternionFromEuler,
+  quaternionFromAxisAngle,
   quaternionMultiply,
   quaternionNormalize,
   quaternionRotate,
@@ -17,6 +18,7 @@ import {
   type NumericInput,
   type ShapeDescriptor,
 } from '@danielsimonjr/physjs-core';
+import { mimicGraph, type JointMimic } from './joints/mimic';
 import { colliderAabb } from './collision/broadphase';
 import { readMaterial } from './world/colliders';
 import { meshParts, type UrdfMesh } from './urdf-mesh';
@@ -85,6 +87,8 @@ export interface UrdfRobot extends LoadedScenario {
   readonly linkOwners: ReadonlyMap<string, string>;
   /** Motor names using Chrono 10 axes and stops. */
   readonly chronoMotors: ReadonlySet<string>;
+  /** Present for models with mimic constraints, keyed by follower joint name. */
+  readonly mimics?: ReadonlyMap<string, Required<JointMimic>>;
   /** ROS SimpleTransmission bindings keyed by actuator name. */
   readonly transmissions: ReadonlyMap<string, UrdfTransmission>;
   /** Actuator ratings, available to controllers. Joint stops are applied separately. */
@@ -313,7 +317,44 @@ function readTransmissions(
   return transmissions;
 }
 
-/** Import a single, connected rigid-link tree at zero joint displacement. */
+/** Resolve possible forward references before placing any link frames. */
+function readMimics(robot: UrdfNode, chrono: ReadonlySet<string>) {
+  const input = new Map<
+    string,
+    { id: string; type: string; mimic?: JointMimic; limits?: number[] }
+  >();
+  const nodes = children(robot, 'joint');
+  if (nodes.some((n) => one(n, 'mimic'))) {
+    for (const node of nodes) {
+      const id = attr(node, 'name'),
+        type = attr(node, 'type');
+      const limit =
+        (type === 'revolute' || type === 'prismatic') && !chrono.has(id)
+          ? required(node, 'limit')
+          : undefined;
+      const m = one(node, 'mimic');
+      if (m) only(m, []);
+      input.set(id, {
+        id,
+        type: type === 'continuous' ? 'hinge' : type,
+        ...(limit && { limits: [scalar(limit, 'lower'), scalar(limit, 'upper')] }),
+        ...(m && {
+          mimic: {
+            joint: attr(m, 'joint'),
+            ...(m.getAttribute?.('multiplier') != null && { multiplier: scalar(m, 'multiplier') }),
+            ...(m.getAttribute?.('offset') != null && { offset: scalar(m, 'offset') }),
+          },
+        }),
+      });
+    }
+  }
+  const graph = mimicGraph(input);
+  for (const id of graph.home.keys())
+    if (chrono.has(id)) throw new RangeError('mimic requires the authored URDF motor axis');
+  return graph;
+}
+
+/** Import a single connected rigid-link tree, including any mimic offsets. */
 export function importUrdf(
   document: { readonly documentElement: UrdfNode | null },
   options: UrdfOptions = {}
@@ -381,7 +422,7 @@ export function importUrdf(
   const parented = new Set<string>();
   const jointIds = new Set<string>();
   for (const node of children(robot, 'joint')) {
-    only(node, ['origin', 'axis', 'parent', 'child', 'limit']);
+    only(node, ['origin', 'axis', 'parent', 'child', 'limit', 'mimic']);
     const id = attr(node, 'name');
     if (jointIds.has(id)) throw new TypeError('duplicate joint ' + id);
     jointIds.add(id);
@@ -394,6 +435,7 @@ export function importUrdf(
     edges.push({ child, node });
     branches.set(parent, edges);
   }
+  const { home, edges: mimics } = readMimics(robot, motors);
   const roots = [...links.keys()].filter((k) => !parented.has(k));
   if (roots.length !== 1) throw new RangeError('expected a single URDF root');
   const root = roots[0]!;
@@ -501,10 +543,26 @@ export function importUrdf(
         type === 'prismatic' && chrono
           ? (unit(cross(axis, [0, 1, 0])) ?? unit(cross(axis, [1, 1, 0]))!)
           : axis;
+      const q = home.get(joint) ?? 0;
+      const mimic = mimics.get(joint);
+      const slide = type === 'prismatic';
+      if (q !== 0) {
+        poses.set(
+          child,
+          compose(
+            childPose,
+            slide
+              ? { position: scale(axis, q), rotation: [1, 0, 0, 0] }
+              : { position: [0, 0, 0], rotation: quaternionFromAxisAngle(axis, q) }
+          )
+        );
+      }
       ratings.set(joint, rating(limit));
       joints.push({
         ...base,
-        type: type === 'prismatic' ? 'prismatic' : 'hinge',
+        type: slide ? 'prismatic' : 'hinge',
+        ...(mimic && { mimic }),
+        ...(q !== 0 && (slide ? { anchorB: poses.get(child)!.position } : { initialAngle: q })),
         axis: chrono ? quaternionRotate(childPose.rotation, neg(motorAxis)) : worldAxis,
         ...(type !== 'prismatic' && { continuousAngle: true }),
         ...(!chrono &&
@@ -539,6 +597,7 @@ export function importUrdf(
     linkOwners,
     ratings,
     transmissions,
+    ...(mimics.size && { mimics }),
     chronoMotors,
   };
 }

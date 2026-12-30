@@ -6,6 +6,7 @@
  * velocity phase instead.
  */
 
+import { takesImpulse } from '../dynamics/partition';
 import { transmissionGeometry } from './transmission';
 import { angularAxes, axisGeometry, linearAxes } from './axes';
 import {
@@ -19,6 +20,7 @@ import {
   BODY_FIELDS,
   JOINT_TYPES,
   JointAxesMask,
+  type BodyHandle,
   type JointAxisMotor,
   SOLVER_DEFAULTS,
   type AngularMode,
@@ -36,6 +38,7 @@ import {
   makeRow,
   applyImpulse,
   coupleAnchorRows,
+  coupledRow,
   pointRow,
   rowSpeed,
   responds,
@@ -45,7 +48,7 @@ import {
   type SolverBody,
 } from '../dynamics/solver';
 
-type Component = 'motor' | 'spring' | 'steering';
+type Component = 'motor' | 'spring' | 'steering' | 'mimic';
 type Row = SolverRow & { readonly component?: Component };
 
 const MODES = new Map<string, JointTypeRecord>(JOINT_TYPES.map((row) => [row.name, row]));
@@ -549,7 +552,35 @@ function reaction(
     return;
   }
   if (joint.type === 'spring') components.spring = { force, torque };
+  if (joint.mimic && !world.joints.byHandle.has(joint.mimic.joint)) {
+    const { mimic: _, ...uncoupled } = joint;
+    joint = uncoupled;
+  }
   world.joints.byHandle.set(handle, { ...joint, reaction: { force, torque, ...components } });
+}
+
+function mimicAxis(joint: JointRecord, bodyOf: (h: BodyHandle) => SolverBody, factor: number) {
+  const a = bodyOf(joint.bodyA),
+    b = bodyOf(joint.bodyB);
+  const axis = rotate(a.rotation, joint.localAxisA);
+  const direction = scale(axis, factor);
+  if (joint.type === 'prismatic') {
+    const [pA, pB] = anchors(joint, a, b);
+    return { position: dot(axis, sub(pB, pA)), row: pointRow(a, b, direction, pB, () => 0) };
+  }
+  return {
+    position: hingeAngle(joint, a, b, axis),
+    row: makeRow(a, b, [0, 0, 0], direction, direction, () => 0),
+  };
+}
+
+function activeSource(world: World, joint: JointRecord) {
+  const source = joint.mimic && world.joints.byHandle.get(joint.mimic.joint);
+  return source &&
+    !world.bodies.disabled?.has(source.bodyA) &&
+    !world.bodies.disabled?.has(source.bodyB)
+    ? source
+    : undefined;
 }
 
 /** Share rows between the solver and the reaction readback. Linear rows
@@ -561,6 +592,41 @@ export const jointRows: JointRowBuilder = (world, bodyOf, dt, response, deferCor
   const correction = deferCorrection
     ? 0
     : (world.solver.options?.jointBaumgarte ?? SOLVER_DEFAULTS.jointBaumgarte);
+  const reactions = new Map<JointHandle, { coupling: Row; part: Row }[]>();
+  const couplings: Row[] = [];
+  const recordPart = (handle: JointHandle, coupling: Row, part: Row) => {
+    const list = reactions.get(handle) ?? [];
+    list.push({ coupling, part });
+    reactions.set(handle, list);
+  };
+  for (const [handle, joint] of world.joints.byHandle) {
+    if (
+      !joint.mimic ||
+      world.bodies.disabled?.has(joint.bodyA) ||
+      world.bodies.disabled?.has(joint.bodyB)
+    )
+      continue;
+    const { multiplier, offset } = joint.mimic;
+    const f = mimicAxis(joint, bodyOf, 1);
+    // A constant coordinate has no source velocity term and remains
+    // fixed even when the two branches use different island substeps.
+    if (multiplier === 0) {
+      if (!f.row.mass) continue;
+      const hold = { ...f.row, target: (-correction * (f.position - offset)) / dt };
+      couplings.push(hold);
+      recordPart(handle, hold, f.row);
+      continue;
+    }
+    const source = activeSource(world, joint);
+    if (!source) continue;
+    const s = mimicAxis(source, bodyOf, -multiplier);
+    const target = (-correction * (f.position - multiplier * s.position - offset)) / dt;
+    const coupling = coupledRow(f.row, s.row, target);
+    if (!coupling.mass) continue;
+    couplings.push(coupling);
+    recordPart(handle, coupling, f.row);
+    recordPart(joint.mimic.joint, coupling, s.row);
+  }
   for (const [handle, joint] of world.joints.byHandle) {
     if (world.bodies.disabled?.has(joint.bodyA) || world.bodies.disabled?.has(joint.bodyB))
       continue;
@@ -568,7 +634,7 @@ export const jointRows: JointRowBuilder = (world, bodyOf, dt, response, deferCor
     if (modes.linear === 'spring' || joint.type === 'filter') continue;
     const a = bodyOf(joint.bodyA);
     const b = bodyOf(joint.bodyB);
-    if (a.inverseMass === 0 && b.inverseMass === 0) {
+    if (!takesImpulse(a) && !takesImpulse(b) && !reactions.has(handle)) {
       if (joint.reaction) reaction(world, handle, joint, [0, 0, 0], [0, 0, 0]);
       continue;
     }
@@ -639,9 +705,22 @@ export const jointRows: JointRowBuilder = (world, bodyOf, dt, response, deferCor
               cross(rotate(b.rotation, joint.localAnchorB), force)
             )
           : sum(angular, 'torque');
-      reaction(world, handle, state, force, torque, parts);
+      // A joint may act as a source for multiple followers and as a
+      // follower itself. Report the net coupling wrench at its own anchor.
+      if (reactions.has(handle)) {
+        const key = joint.type === 'prismatic' ? 'force' : 'torque';
+        const part = { force: [0, 0, 0], torque: [0, 0, 0] };
+        for (const { coupling, part: axis } of reactions.get(handle)!)
+          part[key] = add(
+            part[key],
+            scale(key === 'force' ? axis.linear : axis.angularB, coupling.impulse / dt)
+          );
+        parts.mimic = part;
+        reaction(world, handle, state, add(force, part.force), add(torque, part.torque), parts);
+      } else reaction(world, handle, state, force, torque, parts);
     });
   }
+  rows.push(...couplings);
   return {
     rows,
     // Preserve the positional solve impulse for reaction reports. The
@@ -740,4 +819,13 @@ export const jointLinks = (world: World) =>
         !world.bodies.disabled?.has(j.bodyA) &&
         !world.bodies.disabled?.has(j.bodyB)
     )
-    .map(({ bodyA, bodyB }) => ({ bodyA, bodyB }));
+    .flatMap((joint) => {
+      const { bodyA, bodyB } = joint;
+      const pairs = [{ bodyA, bodyB }];
+      const source = activeSource(world, joint);
+      if (source && joint.mimic!.multiplier !== 0)
+        for (const a of [bodyA, bodyB])
+          for (const b of [source.bodyA, source.bodyB])
+            if (a !== b) pairs.push({ bodyA: a, bodyB: b });
+      return pairs;
+    });

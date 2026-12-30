@@ -5,7 +5,8 @@ import type {
   PairEvent,
   World,
 } from '@danielsimonjr/physjs-core';
-import type { StepHooks } from './dynamics/solver';
+import { pairKey, type StepHooks } from './dynamics/solver';
+import { querySensorOverlaps } from './world/observations';
 
 export interface BoxSubscriptions {
   readonly sensor: boolean;
@@ -77,9 +78,44 @@ export class BoxEvents {
     }
     return now;
   }
-  /** Track subscription transitions independently of the ordinary PhysJS queue. */
-  commit(frame: number) {
+  wantsSensor(a: ColliderHandle, b: ColliderHandle) {
+    return !!this.subscriptions.get(a)?.sensor && !!this.subscriptions.get(b)?.sensor;
+  }
+
+  /** Keep the ordinary detection queue independent of the recording's sensor phase. */
+  commit(frame: number, holdSensors = false) {
     const now = this.current();
+    if (holdSensors) {
+      for (const [key, event] of now) if (event.type === 'sensorBegin') now.delete(key);
+      for (const [key, event] of this.active) if (event.type === 'sensorBegin') now.set(key, event);
+    }
+    this.publish(frame, now);
+  }
+
+  /** Merge end poses and fast crossings before emitting transitions. */
+  sampleSensors(frame: number, crossings: readonly (readonly [ColliderHandle, ColliderHandle])[]) {
+    const now = new Map<string, PairEvent>();
+    for (const [key, event] of this.active) if (event.type === 'contactBegin') now.set(key, event);
+    const observe = (first: ColliderHandle, second: ColliderHandle) => {
+      if (!this.wantsSensor(first, second)) return;
+      const [colliderA, colliderB] = first < second ? [first, second] : [second, first];
+      const pair = {
+        colliderA,
+        colliderB,
+        bodyA: this.world.colliders.byHandle.get(colliderA)!.body,
+        bodyB: this.world.colliders.byHandle.get(colliderB)!.body,
+      };
+      now.set('sensor:' + pairKey(pair), { type: 'sensorBegin', ...pair });
+    };
+    for (const [a, b] of crossings) observe(a, b);
+    for (const [h, c] of this.world.colliders.byHandle) {
+      if (!c.sensor || !this.subscriptions.get(h)?.sensor) continue;
+      for (const other of querySensorOverlaps(this.world, h, this.accepts)) observe(h, other);
+    }
+    this.publish(frame, now);
+  }
+
+  private publish(frame: number, now: Map<string, PairEvent>) {
     for (const [key, pair] of this.active)
       if (!now.has(key))
         this.reports.push({
@@ -88,6 +124,22 @@ export class BoxEvents {
         });
     for (const [key, event] of now) if (!this.active.has(key)) this.reports.push({ frame, event });
     this.active = now;
+  }
+  visitors() {
+    const result = new Map<ColliderHandle, ColliderHandle[]>();
+    const add = (a: ColliderHandle, b: ColliderHandle) => {
+      if (!this.world.colliders.byHandle.get(a)?.sensor) return;
+      const list = result.get(a) ?? [];
+      list.push(b);
+      result.set(a, list);
+    };
+    for (const pair of this.active.values()) {
+      if (pair.type !== 'sensorBegin') continue;
+      add(pair.colliderA, pair.colliderB);
+      add(pair.colliderB, pair.colliderA);
+    }
+    for (const list of result.values()) list.sort((a, b) => a - b);
+    return result;
   }
   bindings() {
     const result = new Map<bigint, BoxSubscriptions>();

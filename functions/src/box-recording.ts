@@ -82,6 +82,8 @@ export interface BoxContinuousImpact extends ContinuousImpact {
 export interface BoxReplayOptions {
   /** Clip motion after a recorded frame and resolve contacts on the next frame, or split immediately (default). */
   readonly continuousResponse?: 'deferred' | 'immediate';
+  /** Report sensor transitions at each detection pass (default) or after each recorded frame. */
+  readonly sensorTiming?: 'detection' | 'frame-end';
   /** Also apply the Box contact model in recordings with default contact tuning. */
   readonly useContactDefaults?: boolean;
   /** Pure veto of a subscribed sweep. In 3D preSolve supplies the fallback. */
@@ -560,14 +562,15 @@ function frame(
   safety: ReadonlyMap<BodyHandle, number>,
   accepts: ReturnType<typeof boxContactFilter>,
   response: BoxReplayOptions['continuousResponse'],
-  preContinuous: ContinuousOptions['preContinuous']
+  preContinuous: ContinuousOptions['preContinuous'],
+  sensors?: BoxEvents
 ) {
   if (dt <= 0 || count < 1 || count > 1024)
     throw new RangeError('invalid frame time or substep count');
   const { force, torque } = world.bodies.fields;
   const clip =
     continuous && response === 'deferred'
-      ? deferredSweeps(world, dt, safety, accepts, preContinuous)
+      ? deferredSweeps(world, dt, safety, accepts, preContinuous, sensors)
       : undefined;
   const bullets =
     !clip &&
@@ -593,7 +596,7 @@ function frame(
       );
     else advance(world, dt / count);
   }
-  clip?.();
+  return clip?.() ?? [];
 }
 
 function targetTransform(world: World, body: BodyHandle, r: Payload, masses: BoxMass) {
@@ -786,6 +789,13 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
   const surfaces = bindSurfaces(world, options.surfaces);
   const shapeFilters = bindBoxFilters(world, shapeParts, options.shapeFilters);
   const accepts = boxContactFilter(world, shapeFilters, options.customFilter);
+  if (
+    options.sensorTiming !== undefined &&
+    options.sensorTiming !== 'detection' &&
+    options.sensorTiming !== 'frame-end'
+  )
+    throw new RangeError('invalid sensor timing');
+  const frameSensors = options.sensorTiming === 'frame-end';
   const events = new BoxEvents(world, shapeParts, accepts, options.subscriptions, options.preSolve);
   if (
     options.continuousResponse !== undefined &&
@@ -845,11 +855,12 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
       ),
     });
     if (destination === world) {
-      events.commit(afterFrame + 1);
+      events.commit(afterFrame + 1, frameSensors);
       joints.report(afterFrame + 1);
     }
   };
   const history = createRecording(world, options.capacity);
+  const sensorHistory = new Map([[0, events.visitors()]]);
   const filterHistory = new Map([[0, new Map(shapeFilters)]]);
   const surfaceHistory = new Map([[0, new Map(surfaces)]]);
   const initialMass = masses.checkpoint();
@@ -924,7 +935,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
         else if (op === 0x10) masses.sync(newBody(world, r, bodies, safety));
         else if (joints.creates(op)) joints.create(op, r, bodies);
         else if (op === 0x80) {
-          frame(
+          const crossings = frame(
             world,
             r.number(),
             r.int(),
@@ -933,10 +944,14 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
             safety,
             accepts,
             options.continuousResponse,
-            preContinuous
+            preContinuous,
+            frameSensors ? events : undefined
           );
+          if (frameSensors) events.sampleSensors(afterFrame + 1, crossings);
           masses.inertia.finishFrame();
           const { index } = recordFrame(world, history);
+          sensorHistory.set(index, events.visitors());
+          sensorHistory.delete(index - history.capacity);
           filterHistory.set(index, new Map(shapeFilters));
           filterHistory.delete(index - history.capacity);
           surfaceHistory.set(index, new Map(surfaces));
@@ -1082,6 +1097,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
     jointEvents: joints.events,
     subscriptions: events.bindings(),
     pairEvents: events.reports,
+    sensorHistory,
     safetyFactors: new Map(
       [...bodies].flatMap(([id, body]) =>
         safety.has(body) ? [[id, safety.get(body)!] as const] : []

@@ -1004,6 +1004,7 @@ export function replayBoxRecording(
     | 'preContinuous'
     | 'continuousResponse'
     | 'useContactDefaults'
+    | 'sensorTiming'
     | 'customFilter'
     | 'frictionCallback'
     | 'restitutionCallback'

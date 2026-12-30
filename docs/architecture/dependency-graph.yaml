@@ -2,9 +2,9 @@ metadata:
   name: physjs
   schemaVersion: 2.0.0
   language: typescript
-  totalFiles: 1077
+  totalFiles: 1085
   totalModules: 5
-  totalExports: 4473
+  totalExports: 4485
 modules:
   src:
     assembly/bench-constraints.mjs:
@@ -1895,8 +1895,7 @@ modules:
         - hasPendingInertia
         - BoxInertia
     functions/src/box-islands.ts:
-      externalDependencies:
-        - '@danielsimonjr/mathts-functions'
+      externalDependencies: []
       nodeDependencies: []
       internalDependencies:
         - file: core/src/index.ts
@@ -1917,27 +1916,14 @@ modules:
             - getBoxBodyPose
             - BoxBodyFrame
           typeOnly: false
-        - file: functions/src/box-safety.ts
+        - file: functions/src/box-sleep-motion.ts
           imports:
-            - boxExtents
-          typeOnly: false
-        - file: functions/src/collision/contacts.ts
-          imports:
-            - colliderProxy
+            - BoxSleepMotion
           typeOnly: false
         - file: functions/src/collision/pose.ts
           imports:
             - bodyPose
-            - directionToWorld
-            - directionToLocal
             - Pose
-          typeOnly: false
-        - file: functions/src/collision/vector.ts
-          imports:
-            - length
-            - sub
-            - dot
-            - neg
           typeOnly: false
         - file: functions/src/dynamics/sleep.ts
           imports:
@@ -3150,6 +3136,41 @@ modules:
         - BoxSensorState
         - sweepDiscovery
         - OrderedSensors
+    functions/src/box-sleep-motion.ts:
+      externalDependencies:
+        - '@danielsimonjr/mathts-functions'
+      nodeDependencies: []
+      internalDependencies:
+        - file: core/src/index.ts
+          imports:
+            - BodyHandle
+            - ColliderRecord
+            - World
+          typeOnly: true
+        - file: functions/src/box-mass.ts
+          imports:
+            - BoxBodyFrame
+          typeOnly: true
+        - file: functions/src/collision/pose.ts
+          imports:
+            - directionToLocal
+            - makePose
+            - Pose
+          typeOnly: false
+        - file: functions/src/collision/proxy.ts
+          imports:
+            - shapeProxy
+          typeOnly: false
+        - file: functions/src/collision/vector.ts
+          imports:
+            - sub
+          typeOnly: false
+        - file: functions/src/world/bodies.ts
+          imports:
+            - getBodyType
+          typeOnly: false
+      exports:
+        - BoxSleepMotion
     functions/src/box-snapshot.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -6368,6 +6389,10 @@ modules:
             - AncfCableFrame
             - AncfCableContact
           typeOnly: false
+        - file: functions/src/continuum/ancf-hinges.ts
+          imports:
+            - checkHinges
+          typeOnly: false
         - file: functions/src/continuum/ancf-contact.ts
           imports:
             - contactInput
@@ -6428,6 +6453,18 @@ modules:
         - file: functions/src/continuum/sparse-lu.ts
           imports:
             - solveSparseLU
+          typeOnly: false
+        - file: functions/src/continuum/ancf-hinges.ts
+          imports:
+            - hingeCoordinates
+            - hingeInput
+            - AncfCableHinge
+          typeOnly: false
+        - file: functions/src/continuum/ancf-hinges.ts
+          imports:
+            - ancfCableHingeReactions
+            - AncfCableHinge
+            - AncfCableHingeReaction
           typeOnly: false
         - file: functions/src/continuum/ancf-cable-frame.ts
           imports:
@@ -6513,6 +6550,9 @@ modules:
             - AncfCableContactReport
           typeOnly: false
       exports:
+        - ancfCableHingeReactions
+        - AncfCableHinge
+        - AncfCableHingeReaction
         - setAncfCableFrames
         - ancfCableFrameReactions
         - AncfCableFrame
@@ -6848,6 +6888,35 @@ modules:
         - AncfCableLinkReaction
         - bindFrames
         - linkTargets
+    functions/src/continuum/ancf-hinges.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/continuum/ancf-cable.ts
+          imports:
+            - AncfCable
+            - SparseAncfCable
+          typeOnly: true
+        - file: functions/src/continuum/common.ts
+          imports:
+            - fields
+            - finite
+          typeOnly: false
+        - file: functions/src/continuum/sparse-solver.ts
+          imports:
+            - Triplets
+          typeOnly: false
+        - file: functions/src/continuum/spatial-linear.ts
+          imports:
+            - SpatialAdd
+          typeOnly: true
+      exports:
+        - AncfCableHinge
+        - AncfCableHingeReaction
+        - hingeInput
+        - checkHinges
+        - ancfCableHingeReactions
+        - hingeCoordinates
     functions/src/continuum/ancf-self.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -8845,6 +8914,8 @@ modules:
             - AncfCableFrame
             - AncfCableFrameReaction
             - AncfCableGuide
+            - AncfCableHinge
+            - AncfCableHingeReaction
             - AncfCableLineContact
             - AncfCableLineOptions
             - AncfCableLineReport
@@ -8858,6 +8929,7 @@ modules:
             - AncfCableSphere
             - SparseAncfCable
             - ancfCableFrameReactions
+            - ancfCableHingeReactions
             - ancfCablePointLoad
             - ancfCableResponse
             - ancfCableSection
@@ -9441,8 +9513,10 @@ modules:
             - addSoftBody
             - attachSoftParticle
             - detachSoftParticle
+            - isSoftBodyEnabled
             - removeSoftBody
             - resetSoftPlasticity
+            - setSoftBodyEnabled
             - setSoftEdgeHertz
             - setSoftEdgeProperties
             - setSoftMaterial
@@ -10888,6 +10962,8 @@ modules:
             - getPosition
             - getLinearVelocity
             - hasBody
+            - isBodyEnabled
+            - setBodyEnabled
             - removeBody
           typeOnly: false
         - file: functions/src/world/create-world.ts
@@ -10983,6 +11059,8 @@ modules:
         - softState
         - softEdgePlasticStrain
         - resetSoftPlasticity
+        - isSoftBodyEnabled
+        - setSoftBodyEnabled
     functions/src/continuum/soft-cell-split.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -11226,6 +11304,10 @@ modules:
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
+        - file: functions/src/continuum/soft-body.ts
+          imports:
+            - isSoftBodyEnabled
+          typeOnly: false
         - file: core/src/index.ts
           imports:
             - BODY_FIELDS
@@ -12489,9 +12571,10 @@ modules:
           typeOnly: false
         - file: functions/src/continuum/soft-body.ts
           imports:
+            - isSoftBodyEnabled
             - SoftBody
             - SoftEdge
-          typeOnly: true
+          typeOnly: false
         - file: functions/src/continuum/soft-rope-split.ts
           imports:
             - splitSoftRope
@@ -17272,6 +17355,8 @@ modules:
             - AncfCableFrameBinding
             - AncfCableFrameReaction
             - AncfCableGuide
+            - AncfCableHinge
+            - AncfCableHingeReaction
             - AncfCableLineContact
             - AncfCableLineOptions
             - AncfCableLineReport
@@ -17611,6 +17696,7 @@ modules:
             - ancfBrickPoint
             - ancfBrickPointLoad
             - ancfCableFrameReactions
+            - ancfCableHingeReactions
             - ancfCablePointLoad
             - ancfCableResponse
             - ancfCableSection
@@ -17711,6 +17797,7 @@ modules:
             - hexaPoint
             - hexaStressAt
             - hexaVolume
+            - isSoftBodyEnabled
             - isSoftClusterJointLive
             - isSoftClusterLive
             - loadContinuum
@@ -17738,6 +17825,7 @@ modules:
             - serializeContinuum
             - setAncfCableFrames
             - setPendingSoftTears
+            - setSoftBodyEnabled
             - setSoftClusterJointLimits
             - setSoftClusterJointMotor
             - setSoftClusterMaterial
@@ -24222,6 +24310,7 @@ modules:
           imports:
             - fields
             - scalar
+            - vector
           typeOnly: false
         - file: functions/src/world/validate.ts
           imports:
@@ -28656,6 +28745,46 @@ modules:
             - AncfCableOptions
           typeOnly: false
       exports: []
+    functions/tests/ancf-hinges.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - createAncfCable
+            - createSparseAncfCable
+            - solveAncfCable
+            - solveSparseAncfCable
+            - stepAncfCable
+            - stepSparseAncfCable
+            - stepAdaptive
+            - ancfCableResponse
+            - ancfCableHingeReactions
+            - ancfCableFrameReactions
+            - setAncfCableFrames
+            - discoverAncfCablePairs
+            - sampleAncfCablePairs
+            - createWorld
+            - addBody
+            - getLinearVelocity
+            - createWasmStepper
+            - step
+            - createAncfCableFrameCoupling
+            - stepCoupledAncfCable
+            - restoreAncfCableCoupling
+            - snapshotAncfCableCoupling
+            - serializeContinuum
+            - loadContinuum
+            - sparseAncfCableResponse
+            - AncfCableOptions
+            - AncfCableNode
+            - AncfCableElement
+            - AncfCable
+            - SparseAncfCable
+          typeOnly: false
+      exports: []
     functions/tests/ancf-layers-chrono.test.ts:
       externalDependencies:
         - bun:test
@@ -31060,6 +31189,32 @@ modules:
             - commandsAfterFrame
           typeOnly: false
       exports: []
+    functions/tests/box-sleep-thresholds.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - checksum
+            - createWasmStepper
+            - decodeBoxSnapshot
+            - getBodyType
+            - isBodyEnabled
+            - isSleeping
+            - replayBoxCommands
+            - replayBoxRecording
+            - restore
+            - seekFrame
+            - snapshot
+            - step
+          typeOnly: false
+        - file: functions/tests/box-frame.ts
+          imports:
+            - commandsAfterFrame
+          typeOnly: false
+      exports: []
     functions/tests/box-sleeping-inertia.test.ts:
       externalDependencies:
         - bun:test
@@ -33172,6 +33327,33 @@ modules:
             - timeOfImpact
             - ShapeDescriptor
             - ShapeMotion
+          typeOnly: false
+      exports: []
+    functions/tests/epa-horizon.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - shapeDistance
+          typeOnly: false
+        - file: functions/src/collision/gjk.ts
+          imports:
+            - epa
+            - gjk
+          typeOnly: false
+        - file: functions/src/collision/pose.ts
+          imports:
+            - directionToWorld
+            - makePose
+            - pointToLocal
+            - pointToWorld
+          typeOnly: false
+        - file: functions/src/collision/proxy.ts
+          imports:
+            - shapeProxy
+            - Proxy
           typeOnly: false
       exports: []
     functions/tests/fiber-beam.test.ts:
@@ -37551,6 +37733,35 @@ modules:
             - encodeEnvelope
           typeOnly: false
       exports: []
+    functions/tests/soft-activation.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - createScenario
+            - stepScenarioSoftBodies
+            - restoreScenario
+            - snapshotScenario
+            - createWasmSoftStepper
+            - stepSoftBodies
+            - applyImpulse
+            - getLinearVelocity
+            - getPosition
+            - setPendingSoftTears
+            - getPendingSoftTears
+            - isSoftBodyEnabled
+            - setSoftBodyEnabled
+            - setBodyEnabled
+            - isBodyEnabled
+            - getSoftClusterProxy
+            - loadScenario
+            - serializeScenario
+            - Scenario
+          typeOnly: false
+      exports: []
     functions/tests/soft-anchor-transfer.test.ts:
       externalDependencies:
         - '@danielsimonjr/mathts-functions'
@@ -39997,6 +40208,37 @@ modules:
             - step
             - uptRotation
             - TrackIdlerOptions
+          typeOnly: false
+      exports: []
+    functions/tests/track-pads.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - addBody
+            - addCollider
+            - applyTrackDrive
+            - createArticulatedTrack
+            - createSoil
+            - createTrackDrive
+            - createWasmStepper
+            - createWorld
+            - findContacts
+            - getMass
+            - getLinearVelocity
+            - getTrackIdlerState
+            - previewSoil
+            - removeBody
+            - restore
+            - setPosition
+            - setRotation
+            - setLinearVelocity
+            - snapshot
+            - step
+            - TrackRoute
           typeOnly: false
       exports: []
     functions/tests/track-paired.test.ts:
@@ -42623,6 +42865,19 @@ modules:
             - AncfCableGuide
           typeOnly: false
       exports: []
+    examples/ancf-hinges.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - createSparseAncfCable
+            - solveSparseAncfCable
+            - ancfCableHingeReactions
+            - AncfCableHinge
+            - AncfCableOptions
+          typeOnly: false
+      exports: []
     examples/ancf-impact.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -44204,38 +44459,38 @@ modules:
       internalDependencies: []
       exports: []
 statistics:
-  totalTypeScriptFiles: 1077
-  totalSourceFiles: 1077
+  totalTypeScriptFiles: 1085
+  totalSourceFiles: 1085
   totalModules: 5
-  totalLinesOfCode: 260232
-  totalExports: 4473
+  totalLinesOfCode: 261693
+  totalExports: 4485
   entryRoots: 2
-  reachableFiles: 453
+  reachableFiles: 455
   dormantFiles: 6
   orphanedFiles: 6
   testOnlyFiles: 0
   runtimeCircularDeps: 1365
-  typeOnlyCircularDeps: 856
-  totalTypeOnlyImports: 739
+  typeOnlyCircularDeps: 844
+  totalTypeOnlyImports: 742
   noImporterFileCount: 6
   unusedExportsCount: 16
   circularDepsTruncated: true
   runtimeCyclicComponents: 4
   typeOnlyCyclicComponents: 21
   runtimeFilesInCycles: 43
-  typeOnlyFilesInCycles: 258
-  totalClasses: 32
-  totalInterfaces: 978
-  totalFunctions: 1996
-  totalTypeGuards: 11
+  typeOnlyFilesInCycles: 260
+  totalClasses: 33
+  totalInterfaces: 980
+  totalFunctions: 2002
+  totalTypeGuards: 12
   totalEnums: 0
   totalConstants: 155
-  totalReExports: 1168
+  totalReExports: 1171
 reachability:
   roots:
     - core/src/index.ts
     - functions/src/index.ts
-  reachableCount: 453
+  reachableCount: 455
   dormantCount: 6
   orphaned:
     - assembly/bench-constraints.mjs
@@ -44247,7 +44502,7 @@ reachability:
   testOnly: []
 warnings:
   - >-
-    find_cycles: simple-cycle enumeration hit its safety cap (found 856 cycles / 2000001 backtracking steps) and stopped
+    find_cycles: simple-cycle enumeration hit its safety cap (found 844 cycles / 2000001 backtracking steps) and stopped
     early -- the returned cycle count is a FLOOR (at least this many simple cycles exist), not an exact total. This
     repo's internal-dependency graph has a strongly-connected component dense enough that exhaustive simple-cycle
     enumeration became impractical.

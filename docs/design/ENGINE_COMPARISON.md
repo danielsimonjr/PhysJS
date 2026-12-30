@@ -19,6 +19,10 @@ Each result describes the indicated test, with the same units, inputs and time s
 
 | Test | Measured agreement | Remaining difference |
 | --- | --- | --- |
+| [Paused soft bodies](SOFT_BODIES.md#pausing-one-body) | Both steppers replay 352 states from 32 Rapier trajectories with pauses, tears and optional proxies. | The native strands move freely. External proxy contacts need separate tests. |
+| [Box sleep timers](DIAGNOSTICS.md#sleep-thresholds-and-target-transforms) | 800 awake flags, 534 move slots and 86 automatic sleep markers agree across four recorded starts. | Native mass-update bounds can differ from exact support radii. |
+| [Road wheel contact](TRACKS.md#loaded-track-diagnostics) | The 500 Hz M113 travelled 0.8603 m at restitution 0.75 and 0.8678 m at zero. Chrono travelled 0.4328 m. | The first steering interval has opposite net thrust. The convex contact regression also checks a 1.97 μm penetration. |
+| [Hinged cables](ANCF_HINGES.md#comparison-with-project-chrono-1000) | Dense and sparse models match 162 Chrono link observations within 6.34 × 10⁻¹⁰ N and 5.42 × 10⁻¹⁴ m. | Small deformation over twelve steps. |
 | [Proxy ownership](SOFT_CLUSTERS.md#fracture-with-a-rigid-proxy) | In 48 Rapier splits the attachment tests identify the owners of 384 sensors on 108 proxies. | Geometric assignment to rope fragments. Sustained contact and arbitrary rigid joints remain separate problems. |
 | [Box tree recycling](DIAGNOSTICS.md#native-target-pruning) | The recorded Box3D order moves a shape from leaf 0 to 21 and reproduces a missed pair at 0.5 m/s under the native zero-category rule. | Requires saved tree state. Default group filtering stops the ball. |
 | [Sprocket contacts](TRACKS.md#timing-sensitivity-and-loaded-comparisons) | Circular pockets and sampled brakes reduce peak yaw discrepancy from 9.98 to 5.54 mrad in a 500 Hz M113 run. Travel increases to 0.8955 m versus 0.4328 m in Chrono. | Strong timestep sensitivity. The two steering impulses have opposite signs at 500 Hz. |
@@ -368,6 +372,10 @@ Use `bun install --frozen-lockfile`, `bun run build`, `bun run typecheck`, `bun 
 | Swept surface features | [Continuous replay](DIAGNOSTICS.md#fast-impacts-on-segments-and-triangles) | [Segments and triangles](../../functions/tests/box-surface-toi.test.ts), [compound traversal](../../functions/tests/box-tree-impact.test.ts) |
 | Guided front suspension | [Struts and steering](VEHICLE.md#macpherson-front-suspension) | [Struts](../../functions/tests/vehicle-macpherson.test.ts), [centre link and idler](../../functions/tests/vehicle-pitman.test.ts) |
 | Laminated ANCF elements | [Shell formulation](ANCF_SHELLS.md) | [Node and field comparisons](../../functions/tests/ancf-shell-chrono.test.ts), [pressure and reaction controls](../../functions/tests/ancf-shell-surface-chrono.test.ts) |
+| Paused soft bodies | [Activation and pending cuts](SOFT_BODIES.md#pausing-one-body) | [Pause and restart](../../functions/tests/soft-activation.test.ts) |
+| Box sleep timers | [Timer and rotation](DIAGNOSTICS.md#sleep-thresholds-and-target-transforms) | [Target and sleep order](../../functions/tests/box-sleep-thresholds.test.ts) |
+| Road wheel contact | [Measured pads and split rims](TRACKS.md#wheel-rims-rubber-pads-and-centre-guides) | [Pad profile](../../functions/tests/track-pads.test.ts) and [convex horizon](../../functions/tests/epa-horizon.test.ts) |
+| Hinged cables | [Branch constraints](ANCF_HINGES.md) | [Joined cables](../../functions/tests/ancf-hinges.test.ts) |
 | Proxy ownership | [Collider transfer](SOFT_CLUSTERS.md#fracture-with-a-rigid-proxy) | [Rope fragments and restart](../../functions/tests/soft-proxy-transfer.test.ts) |
 | Box tree recycling | [Native tree leaves](DIAGNOSTICS.md#native-target-pruning) | [Compound body slots](../../functions/tests/box-proxy-slots.test.ts) |
 | Sprocket contacts | [Profile and braking](TRACKS.md#circular-tooth-pockets-and-sampled-service-brakes) | [Shoe engagement and brake timing](../../functions/tests/track-pocket.test.ts) |

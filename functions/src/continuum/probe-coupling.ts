@@ -16,7 +16,8 @@ export function coupleProbes(
   bindings: readonly { readonly body: BodyHandle }[],
   dt: number,
   options: Omit<ShellCouplingOptions, 'newton'>,
-  trial: (w: World, active: Set<BodyHandle>, byBody: Map<BodyHandle, ShellBodyLoad>) => () => void
+  trial: (w: World, active: Set<BodyHandle>, byBody: Map<BodyHandle, ShellBodyLoad>) => () => void,
+  advance: typeof step = step
 ): ShellCouplingReport {
   fields(kind + ' coupling', options, [
     'maxIterations',
@@ -59,7 +60,7 @@ export function coupleProbes(
         if (force.some(Boolean)) applyForce(w, body, force);
         if (torque.some(Boolean)) applyTorque(w, body, torque);
       }
-    step(w, dt);
+    advance(w, dt);
 
     const loads = zero();
     const commit = trial(w, active, new Map(loads.map((load) => [load.body, load])));

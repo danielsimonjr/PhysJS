@@ -92,7 +92,7 @@ The mass integrand has polynomial degrees at most (12, 12, 4). The higher order 
 
 ## Impact and spherical probes
 
-For indentation, moving tools and oblique impacts, add `sphereContact` to either model. [Spherical contact on ANCF shells](ANCF_SHELL_CONTACT.md) covers interpolation, friction, swept checks and comparisons with Chrono. Six coordinates per probe follow the twelve-coordinate shell blocks. The dense limit is 1,536 coordinates in total. The modal routines omit contact stiffness.
+For indentation, moving tools and oblique impacts, add `sphereContact` to either model. [Spherical contact on ANCF shells](ANCF_SHELL_CONTACT.md) covers interpolation, friction, swept checks and comparisons with Chrono. For two-way reaction loads, ordinary rigid contacts and checkpoints, see [ANCF shell and rigid World coupling](ANCF_SHELL_WORLD.md). Six coordinates per probe follow the twelve-coordinate shell blocks. The dense limit is 1,536 coordinates in total. The modal routines omit contact stiffness.
 
 ## Distributed surface loads
 

@@ -16,7 +16,7 @@ import {
   type AncfShellGeometry,
   type Projection,
 } from './ancf-shell-projection';
-import { inner, checkPanelSweep } from './shell-distance';
+import { inner, checkPanelSweep, type SweepArc } from './shell-distance';
 import {
   panelSelection,
   partitionShell,
@@ -70,6 +70,10 @@ interface Probe extends AbsoluteSphere {
   readonly elements: number[];
   readonly patches: readonly ShellPatch[];
   readonly partitioned: boolean;
+  /** Only on a trial carried by a World body. Prescribed contact velocities
+   * use the endpoint rigid twist, including eccentric center velocity. */
+  readonly twist?: Float64Array;
+  readonly arc?: SweepArc;
   /** First of six appended degrees of freedom in the model buffers. */
   readonly dof: number;
 }
@@ -275,19 +279,28 @@ function active(
     const start = prior
       ? shellNet(e, coordinates(m, e, prior, center(m, prior, p)), config.surface, z)
       : end;
-    // A bicubic patch and its linear sweep lie in the convex hull of
-    // their control points. Ties contribute once per patch.
+    // The convex hull of the endpoint control points bounds the linear
+    // sweep. A rotating rigid offset adds a bounded deviation from the chord.
+    const bound = radius + (prior && p.arc ? p.arc.acceleration / 8 : 0);
     if (
       xyz.some((k) =>
         [1, -1].some(
           (sign) =>
-            start.every((a) => sign * a[k]! > radius) && end.every((a) => sign * a[k]! > radius)
+            start.every((a) => sign * a[k]! > bound) && end.every((a) => sign * a[k]! > bound)
         )
       )
     )
       continue;
     if (prior)
-      checkPanelSweep(start, end, radius, limit, (net) => projectShell(net, region.triangle));
+      checkPanelSweep(
+        start,
+        end,
+        radius,
+        limit,
+        (net) => projectShell(net, region.triangle),
+        'shell',
+        p.arc
+      );
     else validate(e, u);
     const foot = projectShell(end, region.triangle),
       gap = radius - foot.distance;
@@ -368,7 +381,7 @@ export function shellContact(
   m: Model,
   u: Float64Array,
   rate: TrialRate | undefined,
-  add: SpatialAdd,
+  add: SpatialAdd | undefined,
   prior?: Float64Array
 ) {
   const config = m.sphereContact;
@@ -393,8 +406,8 @@ export function shellContact(
         throw new InvalidDeformation('Singular shell contact projection');
       const normal = times(delta, -1 / distance);
       const v = N.map((_, i) => (rate ? xyz.map((k) => rate.velocity[e.dofs[3 * i + k]!]!) : zero));
-      const spin = rate ? triple(rate.velocity, p.dof + 3) : zero;
-      const rigid = rate ? triple(rate.velocity, p.dof) : zero;
+      const spin = rate ? (p.twist ? triple(p.twist, 3) : triple(rate.velocity, p.dof + 3)) : zero;
+      const rigid = rate ? (p.twist ? triple(p.twist, 0) : triple(rate.velocity, p.dof)) : zero;
       const offset = times(normal, -p.radius),
         arm = plus(offset, delta, -1);
       const rotation = rate && config.friction ? shellSpin(e, foot, z, q, v) : undefined;
@@ -438,6 +451,7 @@ export function shellContact(
         for (const [i, n] of N.entries())
           load[e.dofs[3 * i + k]!]! += (couple?.[i]![k] ?? 0) - n * force[k]!;
       }
+      if (!add) continue;
       const vx = blend(v, x),
         vy = blend(v, y);
       // Differentiate the stationarity conditions delta·a = delta·b = 0.
@@ -455,14 +469,16 @@ export function shellContact(
         const dr = blend([direction, a, b], [w, du, dv]);
         const dDepth = inner(normal, dr);
         const dn = times(plus(times(normal, dDepth), dr, -1), 1 / distance);
-        const dspin = i === 17 ? times(direction, inverse) : zero;
+        // A bound probe has a prescribed endpoint twist during the inner solve.
+        const dvdu = p.twist && i >= 16 ? 0 : inverse;
+        const dspin = i === 17 ? times(direction, dvdu) : zero;
         const change = rotation?.change(i, k, direction, du, dv, inverse);
         const doffset = times(dn, -p.radius),
           darm = plus(doffset, dr, -1);
         const drel = plus(
           plus(cross(spin, doffset), cross(dspin, offset)),
           plus(
-            blend([direction, vx, vy], [w * inverse, du, dv]),
+            blend([direction, vx, vy], [w * dvdu, du, dv]),
             plus(cross(change?.domega ?? zero, arm), cross(rotation?.omega ?? zero, darm))
           ),
           -1

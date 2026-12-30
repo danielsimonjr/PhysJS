@@ -1,3 +1,4 @@
+import { softDamage } from './soft-damage';
 import { checkSoftIterations } from './soft-iterations';
 import { removeSoftProxies } from './soft-proxy-store';
 import type {
@@ -539,6 +540,18 @@ export function addSoftBody(world: World, options: SoftBodyOptions): SoftBody {
     attachments: new Map(),
     topologyVersion: 0,
   };
+}
+
+/** Whether the particle belongs to a current boundary facet. */
+export function isSoftParticleOnSurface(s: SoftBody, i: number) {
+  particle(s, i);
+  return s.surface.some((f) => f.includes(i));
+}
+
+/** Whether an accepted tear damaged this particle or its source. */
+export function isSoftParticleDamaged(s: SoftBody, i: number) {
+  particle(s, i);
+  return softDamage(s)?.has(i) ?? false;
 }
 
 function particle(s: SoftBody, i: number): BodyHandle {

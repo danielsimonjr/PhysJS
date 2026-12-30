@@ -1,3 +1,4 @@
+import { tearDamage } from './soft-damage';
 import { svd } from '@danielsimonjr/mathts-functions';
 import { dot, sub } from '../collision/vector';
 import { getBodyType, getPosition } from '../world/bodies';
@@ -200,7 +201,11 @@ export function tensileBatch(
   const pivots = new Set<number>();
   const events: (SoftCellSplit & { seed: number })[] = [];
   for (const seed of seeds) {
-    const split = openCellSeam(s, tensilePartition(s, seed, minimum, true, requests.has(seed)));
+    const split = openTensileSeam(
+      s,
+      seed,
+      tensilePartition(s, seed, minimum, true, requests.has(seed))
+    );
     if (!split) continue;
     for (const [source, copy] of split.copies) {
       pivots.add(source);
@@ -230,6 +235,13 @@ export function tensileBatch(
   return events;
 }
 
+export function openTensileSeam(s: SoftBody, seed: number, selection: CellSeam) {
+  const nodes = s.cells[seed]!.nodes;
+  const split = openCellSeam(s, selection);
+  if (split) tearDamage(s, nodes, split.copies);
+  return split;
+}
+
 /** Request one tensile fracture at an intact simplex between steps. A
  * missing tensile direction or feasible shared face leaves the mesh intact.
  * Unlike a blade cut, the deformed seed determines the plane. */
@@ -240,5 +252,9 @@ export function fractureSoftCell(
 ): SoftCellSplit | null {
   validateMesh(s);
   if (!Number.isSafeInteger(seed) || !s.cells[seed]) throw new RangeError('invalid fracture cell');
-  return openCellSeam(s, tensilePartition(s, seed, fractureMinimum(s.world.dims, options)));
+  return openTensileSeam(
+    s,
+    seed,
+    tensilePartition(s, seed, fractureMinimum(s.world.dims, options))
+  );
 }

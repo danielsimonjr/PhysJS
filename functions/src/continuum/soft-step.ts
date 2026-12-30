@@ -30,9 +30,10 @@ import {
   fractureMinimum,
   tensileBatch,
   tensilePartition,
+  openTensileSeam,
   type SoftFractureOptions,
 } from './soft-fracture';
-import { cellSeams, openCellSeam, validateMesh, type SoftCellSplit } from './soft-cell-split';
+import { cellSeams, validateMesh, type SoftCellSplit } from './soft-cell-split';
 import { softPieces, tearSoftEdges, type SoftTear } from './soft-cut';
 import { simplex, enclosed, softPair } from './soft-volume';
 
@@ -388,7 +389,7 @@ function finishMaterial(
     } else {
       seeds.sort((a, b) => s.cells[b]!.stress - s.cells[a]!.stress);
       for (const seed of seeds) {
-        const split = openCellSeam(s, tensilePartition(s, seed, fracture));
+        const split = openTensileSeam(s, seed, tensilePartition(s, seed, fracture));
         if (split) (report.fractures ??= []).push({ body, seed, ...split });
       }
     }

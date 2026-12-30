@@ -1,3 +1,4 @@
+import { tearDamage } from './soft-damage';
 import type { BodyHandle, ColliderHandle } from '@danielsimonjr/physjs-core';
 import { getBodyType } from '../world/bodies';
 import { prepareParticleCopy } from './soft-particle-copy';
@@ -121,6 +122,7 @@ function plan(
         recorded.add(link);
       }
     for (const i of removed) recorded.add(s.edges[i]!);
+    tearDamage(s, tornEdge, [[source, copy]]);
     if (removed.length) tearSoftEdges(s, removed);
     else s.topologyVersion++;
     const history = ropeSeams.get(s) ?? [];

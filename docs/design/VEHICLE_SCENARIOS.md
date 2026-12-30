@@ -40,8 +40,8 @@ The [scenario document](SCENARIOS.md) accepts an optional top-level `controllers
 | --- | --- |
 | `id` | Unique, nonblank controller name |
 | `chassis` | ID from `instances` identifying a dynamic 3D body |
-| `type` | `wheeled` or `tracked` |
-| `options` | [VehicleOptions](VEHICLE.md) for wheeled controllers or [TrackedVehicleOptions](TRACKS.md) for tracked controllers |
+| `type` | `wheeled`, `rayVehicle` or `tracked` |
+| `options` | [VehicleOptions](VEHICLE.md) for wheeled controllers, [RayVehicleOptions](RAY_VEHICLES.md) for impulse-driven ray wheels or [TrackedVehicleOptions](TRACKS.md) for tracked controllers |
 | `soil` | Optional [SoilOptions](SOIL.md) for a tracked controller's own grid |
 
 Chassis references resolve after instance overrides and mass properties. To reuse a body template for multiple vehicles, give each instance a distinct name and use that instance name as its controller's `chassis`. Put configuration values directly in `options`. The loader never reads a path from this field.

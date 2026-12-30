@@ -71,6 +71,7 @@ import {
   type SoilColliderFootprint,
 } from './soil';
 import { createTrackedVehicle, type TrackedVehicle, type TrackedVehicleOptions } from './tracks';
+import { createRayVehicle, type RayVehicle, type RayVehicleOptions } from './dynamics/ray-vehicle';
 import { createVehicle, type Vehicle, type VehicleOptions } from './vehicle';
 import { setBodySolverOptions } from './world/body-solver';
 import { setPersistentLoad, type PersistentLoad } from './dynamics/persistent-loads';
@@ -217,6 +218,7 @@ interface ChassisBinding {
 /** Controller configuration stored in a scenario. */
 export type ScenarioController = ChassisBinding &
   (
+    | { readonly type: 'rayVehicle'; readonly options: RayVehicleOptions }
     | { readonly type: 'wheeled'; readonly options: VehicleOptions }
     | {
         readonly type: 'tracked';
@@ -227,6 +229,7 @@ export type ScenarioController = ChassisBinding &
 
 /** Runtime state is separate from the initial document. Advance explicitly before stepping the world. */
 export type LoadedController =
+  | { readonly type: 'rayVehicle'; readonly vehicle: RayVehicle }
   | { readonly type: 'wheeled'; readonly vehicle: Vehicle }
   | { readonly type: 'tracked'; readonly vehicle: TrackedVehicle; readonly soil?: Soil };
 
@@ -680,11 +683,13 @@ function build(scenario: Scenario): LoadedScenario {
   }
   const controllers = new Map<string, LoadedController>();
   for (const c of rows('controllers', scenario.controllers ?? []).values()) {
-    if (c.type !== 'wheeled' && c.type !== 'tracked')
-      throw new TypeError('expected wheeled or tracked controller');
-    rejectUnknownKeys('controller', c, c.type === 'wheeled' ? wheeledKeys : trackedKeys);
+    if (c.type !== 'wheeled' && c.type !== 'tracked' && c.type !== 'rayVehicle')
+      throw new TypeError('expected wheeled, tracked or rayVehicle controller');
+    rejectUnknownKeys('controller', c, c.type === 'tracked' ? trackedKeys : wheeledKeys);
     const chassis = resolve(bodies, c.chassis, 'chassis instance');
-    if (c.type === 'wheeled') {
+    if (c.type === 'rayVehicle') {
+      controllers.set(c.id, { type: c.type, vehicle: createRayVehicle(world, chassis, c.options) });
+    } else if (c.type === 'wheeled') {
       controllers.set(c.id, { type: c.type, vehicle: createVehicle(world, chassis, c.options) });
     } else {
       controllers.set(c.id, {

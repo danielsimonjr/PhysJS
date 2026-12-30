@@ -278,6 +278,7 @@ export {
 } from './world/targets';
 export * from './continuum';
 export * from './dynamics/controller';
+export * from './dynamics/ray-vehicle';
 export { stepContinuous, type ContinuousImpact, type ContinuousOptions } from './world/continuous';
 export * from './world/body-solver';
 export type {

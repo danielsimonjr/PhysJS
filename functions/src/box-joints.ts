@@ -18,7 +18,14 @@ import type {
 import { overflow } from './dynamics/box-topology';
 import { bodyPose, pointToWorld } from './collision/pose';
 import { localFrame, type BoxBodyFrame } from './box-mass';
-import { buildJointRecord, getJoint, removeJoint, replaceJoint } from './joints/joints';
+import type { BoxIslands } from './box-islands';
+import {
+  buildJointRecord,
+  getJoint,
+  removeJoint,
+  replaceJoint,
+  unlinkJoint,
+} from './joints/joints';
 
 import {
   axisPass,
@@ -928,7 +935,12 @@ export class BoxJoints {
     }
   }
 
-  create(op: number, r: CommandReader, bodies: ReadonlyMap<bigint, BodyHandle>) {
+  create(
+    op: number,
+    r: CommandReader,
+    bodies: ReadonlyMap<bigint, BodyHandle>,
+    islands?: BoxIslands
+  ) {
     const [kind, firstEdit] = this.ops.get(op)!;
     r.skip(8); // user data
     const bodyA = bodies.get(r.id()),
@@ -962,12 +974,13 @@ export class BoxJoints {
     };
     const initial = record(this.world, joint, this.frames);
     this.world.joints.next++;
-    replaceJoint(this.world, handle, initial);
+    replaceJoint(this.world, handle, initial, !islands);
+    islands?.link(bodyA, bodyB);
     this.handles.set(id, handle);
     this.definitions.set(id, joint);
   }
 
-  command(op: number, r: CommandReader) {
+  command(op: number, r: CommandReader, islands?: BoxIslands) {
     const planar = this.world.dims === 2;
     const id = r.id();
     const j = this.definitions.get(id);
@@ -975,8 +988,11 @@ export class BoxJoints {
     delete j.saved;
     const common = op - (planar ? 0x90 : 0x99);
     if (common === 0) {
-      if (!planar) r.flag(); // PhysJS wakes both bodies when removing the joint.
-      removeJoint(this.world, j.handle);
+      const wake = planar || r.flag();
+      if (islands) {
+        islands.unlink(j.bodyA, j.bodyB, wake);
+        unlinkJoint(this.world, j.handle);
+      } else removeJoint(this.world, j.handle);
       this.definitions.delete(id);
       this.handles.delete(id);
       return;
@@ -1000,6 +1016,7 @@ export class BoxJoints {
       delete j.driveImpulses;
     }
     if (common === 4) {
+      if (islands) return islands.wakeJoint(j.bodyA, j.bodyB);
       replaceJoint(this.world, j.handle, getJoint(this.world, j.handle)!);
       return;
     }
@@ -1036,6 +1053,6 @@ export class BoxJoints {
         };
       }
     }
-    replaceJoint(this.world, j.handle, record(this.world, j, this.frames));
+    replaceJoint(this.world, j.handle, record(this.world, j, this.frames), !islands);
   }
 }

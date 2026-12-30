@@ -424,11 +424,17 @@ function newBody(
       sleepLinearSpeed: sleepThreshold,
       sleepAngularSpeed: sleepThreshold,
     });
-  if (type === 'kinematic-velocity' && islands)
-    islands.kinematic(handle, canSleep, sleepThreshold, enabled && !awake && canSleep);
+  if (type !== 'dynamic' && islands)
+    islands.registerPassive(
+      handle,
+      canSleep,
+      sleepThreshold,
+      type !== 'static' && enabled && !awake && canSleep
+    );
   else if (enabled && !awake && canSleep) sleepBody(world, handle);
   if (!recycle) setBodyContactRecycling(world, handle, false);
   bodies.set(id, handle);
+  islands?.observe(handle, id);
   if (allowFastRotation) fastRotation.add(handle);
   if (factor !== undefined) safety.set(handle, factor);
   return handle;
@@ -957,8 +963,11 @@ function bodyCommand(
     const pose = massPose(masses.frames.get(body), r.vec(), r.rotation());
     masses.inertia.pending.delete(body);
     if (orderedSweeps && isSleeping(world, body)) return moveSleepingBody(world, slot, pose);
+    const timer = fields.sleepTimer[slot]!;
     setPosition(world, body, pose.position);
-    return setRotation(world, body, pose.rotation);
+    setRotation(world, body, pose.rotation);
+    if (islands) fields.sleepTimer[slot] = timer;
+    return;
   }
   if (op === 0x21) {
     const velocity = r.vec();
@@ -966,7 +975,12 @@ function bodyCommand(
       setLinearVelocity(world, body, velocity);
     return;
   }
-  if (op === 0x22) return masses.type(body, r.bodyType());
+  if (op === 0x22) {
+    const type = r.bodyType();
+    if (type !== getBodyType(world, body) && islands)
+      return islands.retype(body, () => masses.type(body, type));
+    return masses.type(body, type);
+  }
   if (op === 0x23) return r.skipName();
   if (op === 0x24) {
     const velocity = r.angular();
@@ -1349,7 +1363,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
           const body = newBody(world, r, bodies, safety, fastRotation, islands);
           masses.sync(body);
           awake?.update(body);
-        } else if (joints.creates(op)) joints.create(op, r, bodies);
+        } else if (joints.creates(op)) joints.create(op, r, bodies, islands);
         else if (op === 0x80) {
           islands?.begin();
           proxies?.refresh();
@@ -1413,7 +1427,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
           commandsSinceStep = 0;
         } else if (op === 0xf1) hashes.push(r.id());
         else control.command(op, r);
-      } else if (op >= 0x90 && op <= 0xe7) joints.command(op, r);
+      } else if (op >= 0x90 && op <= 0xe7) joints.command(op, r, islands);
       else if (op === (world.dims === 2 ? 0x45 : 0x46) || (op >= 0x50 && op < 0x70)) {
         const id = r.id(),
           handles = shapeParts.get(id);

@@ -307,14 +307,20 @@ function detachCouplings(world: World) {
     }
 }
 
-/** Removes a joint and wakes its bodies. */
-export function removeJoint(world: World, handle: JointHandle): void {
+/** Internal detach for callers that handle wake-up as an island transfer. */
+export function unlinkJoint(world: World, handle: JointHandle) {
   const record = world.joints.byHandle.get(handle);
   if (record === undefined)
     throw new RangeError(`joint handle ${handle} is not live in this world`);
   removeBoxConnection(world, handle, record);
   world.joints.byHandle.delete(handle);
   detachCouplings(world);
+  return record;
+}
+
+/** Removes a joint and wakes its bodies. */
+export function removeJoint(world: World, handle: JointHandle): void {
+  const record = unlinkJoint(world, handle);
   for (const body of [record.bodyA, record.bodyB]) {
     const slot = requireSlot(world.bodies, body);
     wakeSlot(world, slot);
@@ -387,9 +393,10 @@ function driveRow(joint: JointRecord) {
 }
 
 /** Replace the joint record for an existing handle. */
-export function replaceJoint(world: World, handle: JointHandle, joint: JointRecord) {
+export function replaceJoint(world: World, handle: JointHandle, joint: JointRecord, wake = true) {
   editBoxConnection(world, handle, joint, world.joints.byHandle.get(handle));
   world.joints.byHandle.set(handle, joint);
+  if (!wake) return;
   wakeSlot(world, requireSlot(world.bodies, joint.bodyA));
   wakeSlot(world, requireSlot(world.bodies, joint.bodyB));
 }

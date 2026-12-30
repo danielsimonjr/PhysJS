@@ -176,7 +176,7 @@ function configuration(r: Image) {
     contactDampingRatio = r.number(),
     contactRecycleDistance = r.number();
   const stepIndex = r.id();
-  r.skip(4); // Split island.
+  const pendingSplit = r.int();
   const inverseSubstep = r.number();
   r.skip(8 + layout.capacitySize); // Inverse step length, end event buffer, allocator capacities.
   const flags = r.view.getUint8(r.skip(1));
@@ -202,6 +202,7 @@ function configuration(r: Image) {
     contactDampingRatio,
     contactRecycleDistance,
     stepIndex,
+    pendingSplit,
     inverseSubstep,
     sleeping: !!(flags & 1),
     warmStart: !!(flags & 2),
@@ -1046,7 +1047,10 @@ function readIslands(
   sets: ReturnType<typeof solverSets>,
   pool: Pool,
   bodies: ReadonlyMap<number, BodyHandle>,
-  kinematics: BoxIslandState['kinematics']
+  kinematics: BoxIslandState['kinematics'],
+  statics: BoxIslandState['kinematics'],
+  islandPool: Pool,
+  pending: number
 ): BoxIslandState {
   const islands: BodyHandle[][] = [];
   const sleeping = new Map<number, BodyHandle[]>();
@@ -1055,24 +1059,63 @@ function readIslands(
     if (b === undefined) throw new RangeError('invalid island body');
     return b;
   }
+  const ids = new Map<BodyHandle, number>();
+  const dirty: number[] = [];
+  function assign(group: BodyHandle[], set: number, index: number) {
+    const table = sets[set]!.islandSlots;
+    if (!group.length || index >= table.count) throw new RangeError('invalid island slot');
+    const key = r.i32(table.start + 4 * index);
+    const row = data.islandRows.get(key);
+    if (
+      !row ||
+      r.i32(row.base) !== set ||
+      r.i32(row.base + 4) !== index ||
+      row.count !== group.length
+    )
+      throw new RangeError('invalid island metadata');
+    const removed = r.i32(row.base + 12);
+    if (removed < 0) throw new RangeError('invalid island removals');
+    if (removed) dirty.push(key);
+    ids.set(group[0]!, key);
+    return group;
+  }
   const slots = sets[2]!.islandSlots;
   for (let i = 0; i < slots.count; i++) {
     const item = data.islandRows.get(r.i32(slots.start + 4 * i));
     if (!item || r.i32(item.base) !== 2 || r.i32(item.base + 4) !== i)
       throw new RangeError('invalid awake island slot');
-    islands.push(Array.from({ length: item.count }, (_, j) => bound(r.i32(item.start + 4 * j))));
+    islands.push(
+      assign(
+        Array.from({ length: item.count }, (_, j) => bound(r.i32(item.start + 4 * j))),
+        2,
+        i
+      )
+    );
   }
   for (let i = 3; i < sets.length; i++) {
     if (pool.free.has(i)) continue;
     const sims = sets[i]!.sims;
     sleeping.set(
       i,
-      Array.from({ length: sims.count }, (_, j) =>
-        bound(r.i32(sims.start + j * r.layout.simSize + r.layout.damping + 12))
+      assign(
+        Array.from({ length: sims.count }, (_, j) =>
+          bound(r.i32(sims.start + j * r.layout.simSize + r.layout.damping + 12))
+        ),
+        i,
+        0
       )
     );
   }
-  return { islands, sleeping, kinematics, free: [...pool.free] };
+  if (ids.size !== islandPool.live || (pending !== -1 && !dirty.includes(pending)))
+    throw new RangeError('invalid island bindings');
+  return {
+    islands,
+    sleeping,
+    kinematics,
+    statics,
+    free: [...pool.free],
+    topology: { slots: ids, free: [...islandPool.free], dirty, ...(pending !== -1 && { pending }) },
+  };
 }
 
 function restore(
@@ -1088,7 +1131,7 @@ function restore(
   sweepOrder?: BoxReplayOptions['sweepOrder'],
   sleepOrder?: BoxReplayOptions['sleepOrder']
 ) {
-  const config = configuration(r);
+  const { pendingSplit, ...config } = configuration(r);
   const bodyPool = r.pool(),
     shapePool = r.pool(),
     chainPool = r.planar ? r.pool() : undefined;
@@ -1135,6 +1178,7 @@ function restore(
   const shapeParts = new Map<bigint, ColliderHandle[]>();
   const orderedSweeps = sensorTiming === 'box' || sweepOrder === 'box' || sleepOrder === 'box';
   const kinematics = new Map<BodyHandle, { canSleep: boolean; threshold: number }>();
+  const statics = new Map<BodyHandle, { canSleep: boolean; threshold: number }>();
   const awakeBodies = orderedSweeps ? new Array<BodyHandle>(sets[2]!.sims.count) : undefined;
   const bodyShapes = orderedSweeps ? new Map<BodyHandle, readonly bigint[]>() : undefined;
   const surfaces = new Map<ColliderHandle, BoxSurface>();
@@ -1147,9 +1191,11 @@ function restore(
     bodySlots.set(i, handle);
     if (awakeBodies && body.awakeIndex !== undefined) awakeBodies[body.awakeIndex] = handle;
     const kinematic = sleepOrder === 'box' && body.descriptor.type === 'kinematic-velocity';
+    if (sleepOrder === 'box' && body.descriptor.type === 'static')
+      statics.set(handle, { canSleep: body.canSleep, threshold: body.sleepThreshold });
     if (kinematic)
       kinematics.set(handle, { canSleep: body.canSleep, threshold: body.sleepThreshold });
-    if (body.descriptor.type === 'dynamic' || kinematic)
+    if (body.descriptor.type === 'dynamic' || sleepOrder === 'box')
       sleepStates.push({
         slot: requireSlot(world.bodies, handle),
         timer: body.sleepTimer,
@@ -1236,7 +1282,17 @@ function restore(
     ? {
         dims: r.dims,
         ...(sleepOrder === 'box' && {
-          sleep: readIslands(r, data, sets, setPool, bodySlots, kinematics),
+          sleep: readIslands(
+            r,
+            data,
+            sets,
+            setPool,
+            bodySlots,
+            kinematics,
+            statics,
+            islandPool,
+            pendingSplit
+          ),
         }),
         bodyShapes,
         bodies: new Map(bodies),

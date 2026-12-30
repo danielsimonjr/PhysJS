@@ -674,7 +674,20 @@ The small spinning ball has radius 0.25 m and angular speed 0.1 rad/s. Its plana
 
 In two additional runs a bullet travels from X = −1 m at 250 m/s toward a fixed target at X = 2 m. Both radii are 0.1 m. After 20 ms both native position getters read about 1.805 m. The Box2D move event includes this correction. The Box3D event retains the pre-clipping X of 4 m. Use the restored body pose when the final clipped position matters.
 
-Replay recomputes connectivity from current bindings and accepted solid pairs. It preserves member order through splits and does not schedule asynchronous native split jobs. Results can differ around simultaneous contact creation or removal, speculative contacts, changing compound geometry, off-centre principal frames and close threshold decisions. A body type change resets the sleep options to PhysJS defaults. These captures used one native worker.
+### Island splits and edits during sleep
+
+With `sleepOrder: 'box'`, removing a joint or losing a solid contact marks the island for a connectivity check. A member that has rested for 0.5 s can request a check even if a neighbour cannot sleep. Each frame schedules one check for the following frame. The longest rest time wins. Ties favour the higher native island ID. An explicit sleep command checks its island immediately. Each component keeps the relative order of its surviving bodies.
+
+The [split captures](../../functions/tests/fixtures/island-split.txt) include two rows of four balls with 2 m distance joints. The first ball of each row cannot sleep. After three 100 ms settling steps, remove the middle joint of each row on frame 1. Both engines put bodies 7 and 8 to sleep on frame 3 and bodies 3 and 4 on frame 4. Giving the first row two extra settling steps reverses the priority. Moving a fixed ball away from each row also queues a check even though all four bodies in each row remain connected.
+
+- Removing a Box2D joint wakes both sides. Box3D can remove a joint with `wakeAttached` disabled. Waking the disconnected sleeping set later transfers its original members together until the next split.
+- Connecting two sleeping groups combines them without waking them. Changing a distance joint's rest length leaves both groups asleep. An explicit joint wake transfers all members in the merged order. Connecting an awake mobile body to a sleeping one wakes the sleeping group.
+- Changing an enabled body between dynamic, static and kinematic wakes its attached groups. Its sleep threshold and permission to sleep survive the change. Static and kinematic policies are kept in `sleep.statics` and `sleep.kinematics` in the sweep checkpoint.
+- `sleep.topology` retains the sparse island IDs keyed by first member, the free ID stack, islands awaiting a connectivity check and the selected job. Older checkpoints without topology still load. Their original tie order and any pending job are unavailable.
+
+The [tests](../../functions/tests/box-island-splits.test.ts) compare 20 recordings covering 240 frames across Box2D 3.2.0 and Box3D 0.1.0. All 1,414 move slots, 108 final sleep flags and 240 awake sets matched, including a native image saved with a split already scheduled and restarts across the TypeScript and WASM steppers. The 0.027 m/s threshold on bodies 2 and 6 matched within 10⁻⁹ m/s through the type changes.
+
+The captures used one native worker. Replay checks current joints and accepted solid contacts synchronously. Results can differ for contacts added or removed while a split is pending, speculative contacts, several simultaneous attachment edits, changing compound geometry, off-centre principal frames and close threshold decisions.
 
 ### Frame-end sensors
 

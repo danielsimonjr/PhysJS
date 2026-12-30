@@ -1,0 +1,16 @@
+version: 1
+type: sparse-thermal
+options:
+  nodes:
+    - { position: [0, 0, 0], temperature: 293, fixed: true }
+    - { position: [0.1, 0, 0], temperature: 293 }
+    - { position: [0, 0.1, 0], temperature: 293 }
+    - { position: [0, 0, 0.1], temperature: 293 }
+  elements:
+    - nodes: [0, 1, 2, 3]
+      conductivity: 205
+      density: 2700
+      specificHeat: 900
+      generation: 1200000
+  boundaries:
+    - { nodes: [1, 2, 3], convection: 25, ambient: 293, flux: 200 }

@@ -1,3 +1,5 @@
+import { cdr, uint32, createServiceClient, type Ros2Service } from './services';
+export type { Ros2Service } from './services';
 import { ros2Definition, validateRos2Topic, type Ros2Record } from './mcap';
 import type { Ros2Type } from './messages';
 
@@ -30,6 +32,8 @@ export interface Ros2Delivery extends Ros2Topic {
 
 export interface Ros2BridgeOptions {
   readonly publish?: readonly Ros2Topic[];
+  /** Only these services may be called. Requires a server with CDR service support. */
+  readonly services?: readonly Ros2Service[];
   readonly subscribe?: readonly Ros2Topic[];
   readonly onMessage?: (message: Ros2Delivery) => void;
   readonly onTime?: (nanoseconds: bigint) => void;
@@ -51,25 +55,12 @@ function topics(spec: readonly Ros2Topic[] = []) {
   return map;
 }
 
-function uint32(n: unknown): n is number {
-  return typeof n === 'number' && Number.isInteger(n) && n >= 0 && n <= 0xffffffff;
-}
-
-function cdr(data: Uint8Array) {
-  if (
-    !(data instanceof Uint8Array) ||
-    data.length < 4 ||
-    data[0] !== 0 ||
-    (data[1] !== 0 && data[1] !== 1)
-  )
-    throw new TypeError('expected encapsulated XCDR1 data');
-}
-
 /**
  * Attach before the first serverInfo frame. Use a dedicated application-owned socket.
  * The caller is responsible for connection deadlines, closing the socket and reconnecting.
  */
 export function createRos2Bridge(socket: Ros2Socket, options: Ros2BridgeOptions) {
+  const services = createServiceClient(options.services);
   const outputs = topics(options.publish),
     inputs = topics(options.subscribe);
   const { onMessage, onTime, onError, onStatus, maxBufferedBytes = 16 * 1024 * 1024 } = options;
@@ -97,6 +88,7 @@ export function createRos2Bridge(socket: Ros2Socket, options: Ros2BridgeOptions)
   function detach(error?: Error) {
     if (disposed) return;
     disposed = true;
+    services.dispose(error ?? new Error('ROS bridge disposed'));
     socket.removeEventListener('message', receive);
     socket.removeEventListener('close', closed);
     socket.removeEventListener('error', closed);
@@ -115,6 +107,7 @@ export function createRos2Bridge(socket: Ros2Socket, options: Ros2BridgeOptions)
       onTime?.(view.getBigUint64(1, true));
       return;
     }
+    if (opcode === 3 && services.enabled) return services.response(bytes);
     if (opcode !== 1) return;
     if (view.byteLength < 13) throw new TypeError('short message data');
     const subId = view.getUint32(1, true);
@@ -139,6 +132,13 @@ export function createRos2Bridge(socket: Ros2Socket, options: Ros2BridgeOptions)
       if (!connected) {
         if (frame.op !== 'serverInfo' || !Array.isArray(frame.capabilities))
           throw new Error('expected serverInfo');
+        if (
+          services.enabled &&
+          (!frame.capabilities.includes('services') ||
+            !Array.isArray(frame.supportedEncodings) ||
+            !frame.supportedEncodings.includes('cdr'))
+        )
+          throw new Error('server does not allow CDR services');
         if (outputs.size) {
           if (
             !frame.capabilities.includes('clientPublish') ||
@@ -190,6 +190,12 @@ export function createRos2Bridge(socket: Ros2Socket, options: Ros2BridgeOptions)
           if (sub !== undefined) subscriptions.delete(sub);
           channels.delete(id);
         }
+      } else if (frame.op === 'advertiseServices' && services.enabled) {
+        services.advertise(frame.services);
+      } else if (frame.op === 'unadvertiseServices' && services.enabled) {
+        services.remove(frame.serviceIds);
+      } else if (frame.op === 'serviceCallFailure' && services.enabled) {
+        services.failure(frame.serviceId, frame.callId, frame.message);
       } else if (frame.op === 'status') {
         if (typeof frame.message !== 'string' || !uint32(frame.level) || frame.level > 2)
           throw new TypeError('invalid server status');
@@ -212,6 +218,20 @@ export function createRos2Bridge(socket: Ros2Socket, options: Ros2BridgeOptions)
     },
     get subscriptionCount() {
       return disposed ? 0 : subscriptions.size;
+    },
+    /** A declared service is available only after a matching advertisement. */
+    hasService: services.has,
+    /** Send one encapsulated CDR request. A timeout cannot cancel remote effects. */
+    async callService(name: string, request: Uint8Array, timeoutMs = 10000): Promise<Uint8Array> {
+      if (!connected || disposed || socket.readyState !== 1)
+        throw new Error('ROS bridge is not connected');
+      return services.call(
+        name,
+        request,
+        timeoutMs,
+        maxBufferedBytes - socket.bufferedAmount,
+        (bytes) => socket.send(bytes)
+      );
     },
     /** False indicates backpressure. Nothing is queued by the bridge itself. */
     publish({ topic, message }: Ros2Record): boolean {

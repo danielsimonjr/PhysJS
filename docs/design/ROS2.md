@@ -1,4 +1,4 @@
-# ROS 2 messages, live topics and MCAP recordings
+# ROS 2 messages, live topics, services and MCAP recordings
 
 PhysJS encodes [ROS 2 common interfaces](https://github.com/ros2/common_interfaces/tree/jazzy) and writes the [ROS 2 profile of MCAP](https://mcap.dev/spec/registry). This lets a simulation feed a recording viewer or an application-owned ROS transport without linking the physics library to ROS or DDS.
 
@@ -63,6 +63,31 @@ The simulation publishes `/physjs/clock`, `/physjs/tf` and `/physjs/odom`. Stopp
 - `onMessage` gets a topic, type, CDR data and the server's log time in nanoseconds. Decode incoming Twist commands with `readRos2Twist` or pass the data to a velocity controller. Other payloads remain raw. Optional `onTime` and `onStatus` callbacks receive server time and diagnostics. A level-two status without an `onStatus` handler ends the session. Failures reject `ready` during setup and invoke `onError` afterwards. Close the socket on failure. For a normal shutdown call `dispose()` to withdraw active subscriptions and publishers before closing. Create a new client on reconnect.
 - `createRos2VelocityController(world, body, options)` accepts a 3D `kinematic-velocity` body. Its `receive(data)` method decodes and replaces the previous command. Call `apply()` before each rigid step to rotate both velocities from the current body orientation, or choose `frame: 'world'` for fixed axes. The controller sets both velocities to zero on expiry or if simulation time precedes receipt. An invalid Twist leaves the prior deadline unchanged. Call `stop()` on disconnection. The deadline uses simulation time and pauses with the simulation. Use an independent wall-clock watchdog when required. Recreate the controller and connection after restoring a scenario. Live commands and sockets are external to the snapshot.
 
+### Service calls and lifecycle control
+
+Declare each service by name and exact interface type when attaching the socket. The server must support services and CDR. The handshake can finish before discovery. Check `hasService` after discovery and handle withdrawal between that check and the call. For example, a simulation can use the state of a managed ROS controller to decide when to step.
+
+```ts
+import { createRos2Bridge, readRos2State, ros2GetState } from '@danielsimonjr/physjs';
+
+const name = '/controller/get_state';
+const client = createRos2Bridge(socket, {
+  services: [{ name, type: 'lifecycle_msgs/srv/GetState' }],
+  onError: reportError,
+});
+await client.ready;
+
+async function controllerActive() {
+  if (!client.hasService(name)) return false;
+  const data = await client.callService(name, ros2GetState(), 500);
+  return readRos2State(data).id === 3;
+}
+```
+
+Use `ros2ChangeState(id, label)` and `readRos2ChangeState(bytes)` for a declared `lifecycle_msgs/srv/ChangeState` service. A negative reply means the transition request failed. Query the state separately to confirm completion. The [managed node lifecycle](https://design.ros2.org/articles/node_lifecycle.html) defines the transitions. Use an isolated test node when exercising changes.
+
+For other interfaces, supply the encapsulated XCDR1 request and decode the returned XCDR1 bytes with the matching schema. The bridge checks encapsulation and service identity. The caller checks application data. Each call has its own ID and a wall-clock timeout in milliseconds, 10,000 by default. Backpressure rejects a call before transmission. A service failure or timeout rejects that call. Removal rejects outstanding calls to the service. Disconnect, protocol error and disposal reject all pending calls. Late responses are ignored. A timeout cannot undo a remote change. Check the actual state before retrying a command.
+
 ### Independent live checks
 
 With ROS 2 Jazzy, Cyclone DDS, Foxglove bridge 3.6.0 and Node 24 on Linux, an rclpy subscriber decoded and reserialized 22 distinct payloads on 11 topics with identical bytes. The batch covered the payload table with a separate lidar and radar topic. The subscriber returned a Twist command that PhysJS decoded. Messages were repeated during discovery. This measurement covers content and delivery in both directions. It does not establish throughput or loss rates.
@@ -71,7 +96,9 @@ In separate runs of the live example on TypeScript and WASM, the monitor publish
 
 The [drive regression](../../functions/tests/ros2-drive.test.ts) replays four [Jazzy CDR commands](../../functions/tests/fixtures/ros2-commands.json) on TypeScript, scalar WASM and SIMD WASM. An independent [Chrono 10 trajectory](../../functions/tests/fixtures/chrono-ros2-drive.csv) prescribes the same velocities on a free unit-mass body with identity inertia and no gravity. Apply commands in the initial body frame of each step with a 205 ms timeout. Across 65 steps of 10 ms, the maximum position component difference was below 1.3 × 10⁻¹⁶ m and quaternion component difference below 7 × 10⁻¹⁶. The Chrono run checks prescribed motion. It does not exercise Chrono's ROS transport. The [protocol tests](../../functions/tests/ros2-bridge.test.ts) cover both protocol names, channel reuse, backpressure, malformed input and disconnection.
 
-Services, actions, parameters, graph queries, custom Chrono message types and direct DDS access remain outside this topic client.
+On the same stack, a fresh rclpy LifecycleNode accepted six transitions. The client made concurrent pairs of GetState calls before the first change and after each change. All 14 reads and six writes matched rclpy serialization. The test advanced two rigid worlds only when the node reported state 3. TypeScript and WASM both traveled 0.02 m in two steps at 1 m/s.
+
+The bridge supplies a service client. Hosting services, actions, parameter discovery, graph queries, custom Chrono message types and direct DDS access remain outside its scope.
 
 ## Recording and transport
 

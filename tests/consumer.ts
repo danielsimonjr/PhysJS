@@ -1,6 +1,19 @@
 // Compile the public entry points in a consumer without workspace path aliases,
 // ambient Node or Bun types, or skipped declaration checks.
 import {
+  type Fmi2Instance,
+  type Fmi2ModelExchange,
+  type Fmi3ModelExchange,
+  parseFmi2Description,
+  parseFmi3ModelExchangeDescription,
+  startFmi2,
+  startFmi2ModelExchange,
+  startFmi3ModelExchange,
+  stepFmiWorld,
+  projectPointAndGetFeature,
+  projectPointOnShape,
+  getTorqueConverterState,
+  sparseSpatialShellResponse,
   type Fmi3Instance,
   type FmiXmlNode,
   type Fmi3BodyPort,
@@ -415,4 +428,36 @@ export function sampleCorotation(text: string) {
   const model = loadContinuum(text, 'json');
   if (model.type !== 'sparse-solid') throw Error('Expected a solid');
   return solidStressAt(model, 0, [0.25, 0.25, 0.25]);
+}
+
+export function modelExchange(
+  xml2: FmiXmlNode,
+  xml3: FmiXmlNode,
+  world: World,
+  component: Fmi2Instance,
+  a: Fmi2ModelExchange,
+  b: Fmi3ModelExchange
+) {
+  const cs = startFmi2(parseFmi2Description(xml2), component);
+  const first = startFmi2ModelExchange(parseFmi2Description(xml2, 'ModelExchange'), a, {
+    maxStep: 0.001,
+  });
+  const second = startFmi3ModelExchange(parseFmi3ModelExchangeDescription(xml3), b, {
+    maxStep: 0.001,
+  });
+  return stepFmiWorld(
+    world,
+    0.01,
+    [cs, first, second].map((session) => ({ session, bodies: [] }))
+  );
+}
+export function surfaceFeature(world: World, p: number[]) {
+  const feature = projectPointAndGetFeature(world, p)?.feature;
+  const hit = projectPointOnShape({ shape: { type: 'circle', radius: 1 } }, [0.2, 0.5]);
+  return { feature, closest: hit.point, torques: getTorqueConverterState(world, 'fluid').torques };
+}
+export function shellFace(yaml: string) {
+  const shell = loadContinuum(yaml, 'yaml');
+  if (shell.type !== 'sparse-spatial-shell') throw Error('expected a sparse shell');
+  return sparseSpatialShellResponse(shell).interfaces[0]?.points[0]?.sliding?.panel;
 }

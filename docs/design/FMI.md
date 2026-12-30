@@ -1,10 +1,57 @@
-# FMI 3 co-simulation
+# FMI co-simulation and model exchange
 
-PhysJS can advance an application-supplied [FMI 3](https://fmi-standard.org/docs/3.0.2/) co-simulation instance on its own or with a rigid world. The interface matches the [Reference FMUs v0.0.42 WebAssembly co-simulation binding](https://github.com/modelica/Reference-FMUs/blob/v0.0.42/Wasm/wit/fmi3-co-simulation.wit). The host selects a model, loads its executable, provides its resources and parses its XML. Use trusted FMUs. A binary in an FMU is executable code.
+PhysJS accepts synchronous [FMI 2.0](https://fmi-standard.org/docs/2.0.4/) and [FMI 3.0](https://fmi-standard.org/docs/3.0.2/) components. With **co-simulation**, the unit advances its own state. With **model exchange**, PhysJS integrates the state using the unit’s derivatives and events. Both paths support scalar inputs, outputs, checkpoints and rigid-body coupling. The package has no XML parser, archive loader or native library dependency. The application owns those resources.
 
-[Project Chrono's FMI module](https://github.com/projectchrono/chrono/tree/10.0.0/src/chrono_fmi) also supports native libraries, model exchange and export. The PhysJS client covers scalar communication with an already instantiated FMI 3 co-simulation unit in step mode. It does not unpack archives, link native libraries, export FMUs or handle FMI 2, model exchange, scheduled execution, explicit event mode, structural reconfiguration or array-valued variables. The host can supply a binding without adding a runtime dependency to PhysJS.
+[Project Chrono's FMI module](https://github.com/projectchrono/chrono/tree/10.0.0/src/chrono_fmi) also supports FMU export. Remaining differences include export, archive management, array-valued variables, structural reconfiguration, asynchronous co-simulation, scheduled execution and early return or explicit event mode in co-simulation. The integration below handles ordinary time, state and integrator events in **model exchange**.
 
-## Running a component
+## Choosing an interface
+
+Pass the document element from the application's parser to the indicated function. Bind a component of the same model, version and interface. The XML helpers perform structural checks. Use a schema validator for untrusted metadata. Load only trusted binaries because instantiation executes application code.
+
+| Interface | Metadata | Session |
+| --- | --- | --- |
+| FMI 2 co-simulation | `parseFmi2Description(root)` | `startFmi2(model, unit, settings)` |
+| FMI 2 model exchange | `parseFmi2Description(root, 'ModelExchange')` | `startFmi2ModelExchange(model, unit, settings)` |
+| FMI 3 co-simulation | `parseFmi3Description(root)` | `startFmi3(model, unit, settings)` |
+| FMI 3 model exchange | `parseFmi3ModelExchangeDescription(root)` | `startFmi3ModelExchange(model, unit, settings)` |
+
+FMI 2 uses Real, Integer, Boolean, String and Enumeration. The session presents Reals as Float64 and integers and enumerations as Int32. Value references can repeat across types. Writing through two aliases of the same typed reference in a single batch raises an error. The FMI 3 scalar interface follows the [Reference FMUs WIT contracts](https://github.com/modelica/Reference-FMUs/tree/v0.0.42/Wasm/wit). Accessors must throw for failed reads. Step and setter bindings must report success or a warning, or fail synchronously. A discard rejects the entire communication step.
+
+### Native models with Bun
+
+The optional [native example](../../examples/fmi-native.mjs) binds the [FMI 2](../../examples/fmi2-native.mjs) and [FMI 3](../../examples/fmi3-native.mjs) C interfaces with Bun’s built-in FFI on Linux x86-64. With the files together, supply a parsed XML root and an absolute path to the unpacked trusted library. For the Reference FMUs Dahlquist model, use `binaries/linux64/Dahlquist.so` for FMI 2 or `binaries/x86_64-linux/Dahlquist.so` for FMI 3.
+
+```js
+import { runFmi } from './fmi-native.mjs';
+
+const x = runFmi(root, library, 'ModelExchange', { maxStep: 0.005 }, session => {
+  for (let i = 0; i < 20; i++) session.advance(0.1);
+  return session.real('x');
+});
+```
+
+Use a synchronous callback. The helper releases the instance and closes the library in a finally block. Its last optional argument accepts `name` and either `resourceURI` (FMI 2) or `resourcePath` (FMI 3). The examples assume synchronous functions, no callbacks on other threads, standard symbol names and valid platform layouts. The logger ignores messages. Do not use a saved state outside its original live session. A native model can store pointers in its serialized bytes.
+
+## Model exchange
+
+The solver requires `maxStep` in seconds. It takes classical fourth-order Runge–Kutta steps up to that size, ending at scheduled events and communication boundaries. It rereads states after a discrete update. A change between positive and non-positive indicator values brackets an event. Bisection places the unit on the new side within `eventTolerance` seconds (default 1e-12). Integrator-step requests, discrete input changes and time events also enter event mode. Each input batch is held through the interval. A step ending in termination permits final reads. Termination strictly inside an interval rejects it so the caller can retry with a shorter interval.
+
+Choose a small enough step to bracket individual events. Two crossings of the same indicator inside a single trial can escape detection. This fixed-step method has no stiff solver or adaptive error control. `tolerance` belongs to the FMU experiment. `maxSubsteps` (default 100,000) and `maxEventIterations` (default 100) bound repeated work. Failed trials restore the next event time along with component bytes when serialization is available. The current driver assumes the scalar state and indicator counts stay fixed. FMI 2 state links use one-based XML indices. FMI 3 uses value references.
+
+### Independent model exchange checks
+
+The [FMPy 0.3.32 traces](../../functions/tests/fixtures/fmi2-motion.json) use Reference FMUs v0.0.42, CVode with relative tolerance 1e-11, and no extra output rows at discontinuities. The [regressions](../../functions/tests/fmi2.test.ts) include independent TypeScript equations, event iterations, rejected trials, scheduled event recovery, reusable memory and FMI 3 references. The native example read both versions through their C interfaces, compared initial and all subsequent values, and replayed from the midpoint. Each version and mode contributed 624 points over two seconds. Co-simulation matched the FMI 2 reference values exactly for both versions. The table shows the maximum absolute model exchange differences against the FMI 2 CVode baseline using a 0.005 s internal step.
+
+| Model | Communication interval | Samples | Peak model exchange difference |
+| --- | ---: | ---: | ---: |
+| Dahlquist | 0.1 s | 21 | 1.56 × 10⁻¹⁰ |
+| VanDerPol | 0.01 s | 201 | 2.50 × 10⁻⁹ |
+| BouncingBall | 0.01 s | 201 | 5.30 × 10⁻¹⁰ across position in m and velocity in m/s |
+| Stair | 0.01 s | 201 | Exact counter |
+
+A fifth native model, Feedthrough, returned all five FMI 2 and fourteen FMI 3 scalar types tested over 20 input batches per mode. The same model closed the loop around a 2 kg rigid body. Across both versions, both interfaces, TypeScript, scalar WASM and SIMD WASM, peak velocity and position errors against the discrete solution stayed below 2.8 × 10⁻¹⁶ in SI units.
+
+## FMI 3 WebAssembly co-simulation
 
 The [example](../../examples/fmi3.mjs) accepts the exported component namespace and a parsed XML document element. To run an official example, unpack a 3.0 FMU from the [reference release](https://github.com/modelica/Reference-FMUs/releases/tag/v0.0.42). Use an external WebAssembly Component Model host for the file in `binaries/wasm32-wasip2`. A browser's core WebAssembly loader alone cannot instantiate a component.
 
@@ -52,7 +99,7 @@ Use `read(name)` for typed values and `real(name)` for finite floating-point val
 
 ## Force exchange with a rigid world
 
-Give `stepFmi3World(world, dt, couplings, advance)` one entry per session. The optional last argument defaults to `step` and also accepts a synchronous WASM stepper. The [damper example](../../examples/fmi3.mjs) uses this coupling with the Feedthrough model on a 2 kg body moving at 1 m/s.
+Give `stepFmiWorld(world, dt, couplings, advance)` (also exported as `stepFmi3World`) one entry per session. The optional last argument defaults to `step` and also accepts a synchronous WASM stepper. The [damper example](../../examples/fmi3.mjs) uses this coupling with the Feedthrough model on a 2 kg body moving at 1 m/s.
 
 ```js
 const links = [{ session, bodies: [{
@@ -69,7 +116,7 @@ The algorithm samples the initial rigid state once, advances each unit, holds th
 
 Coupling requires matching simulation clocks and a working serialized state implementation on every unit. On failure, PhysJS discards the trial world and restores previously advanced units. An unsuccessful restore is itself an error. A standalone session without state support becomes unusable after a failed step. Checkpoints belong to the live session that created them. They cannot be transported in JSON or used to restore a different instance. The host owns external side effects and must prevent concurrent writes and reentrant calls.
 
-## Measurements
+## WebAssembly measurements
 
 The [native reference trace](../../functions/tests/fixtures/fmi3-motion.json) comes from the Linux x86-64 C implementations at Reference FMUs v0.0.42. All three runs span two seconds. The first row is the initial state. The tests use the default parameters and no explicit event handling. Native time and state values matched the official wasm32-wasip2 components through PhysJS on Node 24 at all 423 communication points, including four rebounds. Saving and replaying from one second restored the second half exactly on the same live component.
 

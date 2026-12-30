@@ -35,7 +35,7 @@ import {
   type ContactMaterial,
 } from '../dynamics/solver';
 import { updateHingeAngles } from '../joints/joints';
-import { applySpringLoads, jointLinks, jointRows } from '../joints/rows';
+import { applySpringLoads, jointLinks, prepareJointRows } from '../joints/rows';
 import { updateTouching, queueContactReports } from './events';
 import { flattenBodies, readWorldVector } from './planar';
 import { startTargets, finishTargets } from './targets';
@@ -251,6 +251,7 @@ export function beginStep(
     collision.selected ?? selectContacts(world, contacts, hooks);
   const results: SolvedContact[] | undefined = hooks?.postSolve ? [] : undefined;
   startTargets(world, dt);
+  const jointRows = prepareJointRows(world, dt);
   applySpringLoads(world);
   velocity(world, dt);
   if (world.locks)

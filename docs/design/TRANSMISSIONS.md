@@ -126,6 +126,68 @@ The [tests](../../functions/tests/clutch.test.ts) use 32 rigid solver iterations
 
 These measurements cover isolated shaft trajectories. Separate analytical tests cover contact, stops and momentum exchange with moving supports.
 
+## Hydrodynamic torque converters
+
+The [torque converter example](../../examples/torque-converter.yaml) transfers power between an impeller (pump) and a turbine. A grounded stator takes the extra reaction when the fluid multiplies torque. A parallel dry clutch connects the two moving shafts for lockup.
+
+```ts
+import { readFileSync } from 'node:fs';
+import {
+  applyTorque, getClutchState, getTorqueConverterState, loadScenario, setClutch, step,
+} from '@danielsimonjr/physjs';
+
+const { world, bodies } = loadScenario(readFileSync('examples/torque-converter.yaml', 'utf8'), 'yaml');
+for (let k = 1; k <= 120; k++) {
+  if (k === 21) setClutch(world, 'lockup', { modulation: 1 });
+  applyTorque(world, bodies.get('pump')!, [120]);
+  applyTorque(world, bodies.get('output')!, [-30]);
+  step(world, 1 / 240);
+}
+const fluid = getTorqueConverterState(world, 'fluid');
+const lockup = getClutchState(world, 'lockup');
+console.log(fluid.speeds, fluid.torques, lockup.torques);
+```
+
+At step 120 the two moving shafts turn at about 77.1622 rad/s. The fluid applies −12.2618 N m to the pump and the clutch applies −77.7382 N m. The turbine receives their sum with opposite sign.
+
+Use `torqueConverters` in a [scenario](SCENARIOS.md) or [reduced mechanism](MULTIBODY.md#torque-converters). Each descriptor has a unique `id` and three `ports` in **pump, turbine, stator** order. Use distinct rotary joint IDs in a scenario, rotary link IDs in a mechanism and live continuous-angle revolute or hinge handles with `addTorqueConverter(world, descriptor)`. Use `{ fixed: true }` for at most one stationary port. Each moving port acts between both bodies of its own bearing. Orient the axes for the same positive rotation.
+
+### Capacity, multiplication and losses
+
+Specify two independent arrays of [speed ratio, value] pairs. Each must start at ratio 0 and end at 1, with strictly increasing abscissas and finite positive values. PhysJS interpolates linearly.
+
+- `capacityFactor` gives K in (rad/s)/√(N m). The pump torque magnitude is (speed / K)².
+- `torqueRatio` gives T, the turbine torque divided by the pump load. T must be 1 at ratio 1. PhysJS rejects maps where r × T(r) exceeds 1 anywhere, including between sample points.
+- `speedReference` defaults to `'pump'`, matching Chrono 10's use of the impeller shaft speed in the capacity formula. Select `'stator'` to use the pump speed relative to the stator. This option leaves map torque unchanged when a common angular speed is added to all three shafts.
+
+Let u and v be the impeller and turbine speeds after subtracting stator speed. For positive u the reported speed ratio r is v/u and slippage is 1 − r. During forward flow use both curves at max(0, r). At stall the sample curves give K = 10 and T = 2. For an impeller running at 100 rad/s, a stationary turbine and grounded stator, the three signed map torques are [−100, 200, −100] N m and the absorbed power is 10 kW.
+
+Above ratio 1 the turbine drives the pump. Look up K at max(0, 2 − r), set T to 1 and reverse both shaft torques. The stator receives zero. Negative u sets `wrongImpellerDirection` and suppresses torque. For |u| below 10⁻⁹ rad/s PhysJS reports zero speed ratio and suppresses fluid torque, including when impeller and stator rotate together. This last safeguard departs from the native moving-stator case, which can still generate torque at zero relative pump speed.
+
+Use `evaluateTorqueConverter({ capacityFactor, torqueRatio, speedReference }, speeds)` for a bench calculation. It returns `speedRatio`, `slippage`, `reverseFlow`, `wrongImpellerDirection`, the interpolated coefficients, `flowTorques` and `powerLoss`. The latter is minus the dot product of torques and port speeds, in watts. This is instantaneous dissipated power. It does not update a thermal or wear state.
+
+### Coupled solve and readback
+
+For a signed pump load Q, the three torques are Q × [−1, T, 1 − T]. The solver samples the map before each velocity update. It uses one row with those coefficients and a signed impulse between zero and Q times the substep duration. The row shares its effective inertia and impulses with stops, clutches, gears and contacts. If taking the entire map load would reverse the row's relative velocity, the solver can reduce the load up to zero. This prevents excess energy at coarse steps or near synchronization. The frozen coefficients still approximate a changing flow. Use smaller steps to resolve fast transitions. Redundant lockup constraints can have nonunique individual reactions.
+
+`getTorqueConverterState(world, id)` adds `positions`, `speeds`, `enabled`, `impulses` and `torques` to the current map. Read `torques` for applied mean torques over the last rigid solver substep. Read `flowTorques` for the instantaneous lookup at the current speeds. They generally differ during acceleration. Use `getJointReaction(world, handle, 'torqueConverter')` for the total fluid couple on that bearing in world axes. A paused body disables its converter and clears applied reactions. The instantaneous map remains available for inspection. Removing a bearing also removes its converters. `removeTorqueConverter(world, id)` detaches only the selected device. Scenario checkpoints retain maps, angles, velocities and applied reactions.
+
+The model represents a steady-state characteristic map between existing shafts. Assign inertia to the shafts and use a separate clutch for lockup. It omits fluid transients, temperature-dependent viscosity, cavitation, control hydraulics and automatic coupling to the raycast vehicle controller.
+
+### Independent converter measurements
+
+The [tests](../../functions/tests/torque-converter.test.ts) cover [22 operating points](../../functions/tests/fixtures/chrono-converter-map.csv) and [45 motion samples](../../functions/tests/fixtures/chrono-converter-motion.csv) from Chrono 10.0.0 `ChShaftsTorqueConverter`. The probe uses the example curves as `ChFunctionInterp`, `ChSystemNSC`, PSOR with 300 maximum iterations, tolerance 10⁻¹³, relaxation 1 and 120 steps at 240 Hz. Pump, turbine and stator inertias are 1, 2 and 4 kg m². The angles start at zero. The stator is grounded except in the moving-stator run.
+
+| Run | Initial shaft speeds (rad/s) | Pump and turbine loads (N m) | Observed at step 120 |
+| --- | --- | --- | --- |
+| Launch | 100, 0, 0 | 16, −6 | Turbine reaches 27.4758 rad/s |
+| Overrun | 60, 120, 0 | −10, −8 | Pump reaches 72.9972 rad/s with zero stator torque |
+| Counter-rotation | 80, −20, 0 | 0, 0 | Turbine reverses and reaches +2.8120 rad/s |
+| Moving stator | 120, 35, 20 | 0, 0 | Stator slows to 15.3187 rad/s, total angular momentum remains 270 N m s |
+| Lockup | 100, 40, 0 | 120, −30 | Parallel `ChShaftsClutch` limited to 180 N m engages from step 21. Both shafts reach 77.1622 rad/s |
+
+Sample after steps 1, 10, 20, 21, 40, 60, 80, 100 and 120. The native getter supplies end-of-step map torques. The probe obtains applied fluid torques from inertia times shaft acceleration over the step, subtracting external and clutch torques. Across all motion samples, both rigid steppers with 32 solver iterations and the reduced solver differed by at most 1.28e−13 rad in angle, 3.70e−13 rad/s in speed, 7.82e−13 N m in map torque and 3.26e−12 N m in applied torque. These figures cover the measured curves and time step. The passive impulse bound can change the answer when the native explicit load would overshoot. Separate tests exercise the energy bound, a stalled turbine bearing against a wall, a blocked differential output and torque reactions on six moving rigid bodies.
+
 ## Tension-only compliance
 
 A rigid `rope` gains elasticity when given positive `stiffness` in N/m. Optional nonnegative `damping` in N s/m applies only to changes in extension. Omit both for a hard maximum length.

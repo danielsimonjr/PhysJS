@@ -17,6 +17,12 @@ import type {
   World,
 } from '@danielsimonjr/physjs-core';
 import { checkedMask } from './interaction';
+import {
+  boundaryProjection,
+  rayFeature,
+  type SurfaceProjection,
+  type ShapeFeature,
+} from './projection';
 import { BODY_FIELDS, COLLISION_DEFAULTS, QueryFilterFlags } from '@danielsimonjr/physjs-core';
 import { readWorldRotation, readWorldVector } from '../world/planar';
 import { readValue } from '../world/validate';
@@ -45,6 +51,8 @@ import { add, cross, dot, scale, length, neg, sub, unit } from './vector';
 import { moverSlop, type CollisionPlane } from './planes';
 
 import { getBodyType } from '../world/bodies';
+
+export type { ShapeFeature, SurfaceProjection } from './projection';
 
 /** Selection rules for a spatial query. */
 export interface QueryFilter {
@@ -123,8 +131,16 @@ function rayAabb(
 
 /** Ray filters and rules for rays that start inside a shape. */
 export interface RayOptions extends QueryFilter {
+  /** Identify the local feature and boundary point. Defaults to false. */
+  readonly features?: boolean;
   /** False finds the exit surface when starting inside. Defaults to true. */
   readonly solid?: boolean;
+}
+
+/** Extended ray result. A solid hit in the strict interior has no feature. */
+export interface SceneRayHit extends RayHit {
+  readonly feature?: ShapeFeature;
+  readonly localPoint?: readonly [number, number, number];
 }
 
 /** Reverse an exterior ray along the same line. Convexity makes that first
@@ -179,7 +195,7 @@ export function raycast(
   direction: NumericInput,
   maxDistance = Infinity,
   filter?: RayOptions
-): RayHit | undefined {
+): SceneRayHit | undefined {
   return raycastAll(world, origin, direction, maxDistance, filter)[0];
 }
 
@@ -190,7 +206,9 @@ export function raycastAll(
   direction: NumericInput,
   maxDistance = Infinity,
   filter?: RayOptions
-): RayHit[] {
+): SceneRayHit[] {
+  if (filter?.features !== undefined && typeof filter.features !== 'boolean')
+    throw new TypeError('features must be boolean');
   if (filter?.solid !== undefined && typeof filter.solid !== 'boolean')
     throw new TypeError('solid must be boolean');
   const o = readWorldVector(world, 'origin', origin);
@@ -201,7 +219,7 @@ export function raycastAll(
     scalar: true,
     rule: 'positiveOrInfinite',
   });
-  const hits: RayHit[] = [];
+  const hits: SceneRayHit[] = [];
   for (const [handle, collider] of candidates(world, filter)) {
     const limit = maxDistance;
     if (rayAabb(o, d, colliderAabb(world, collider), limit) === undefined) continue;
@@ -226,6 +244,13 @@ export function raycastAll(
       distance: hit.t,
       point: triple(add(o, scale(d, hit.t))),
       normal: triple(directionToWorld(pose, hit.normal)),
+      ...(filter?.features &&
+        rayFeature(
+          shape,
+          add(local, scale(ray, hit.t)),
+          hit.normal,
+          hit.t === 0 && filter.solid !== false
+        )),
     });
   }
   return hits.sort((a, b) => a.distance - b.distance || a.collider - b.collider);
@@ -412,12 +437,44 @@ export interface PointProjection extends RayHit {
   readonly inside: boolean;
 }
 
-/** Nearest point of the closed solid. Points inside project to themselves. */
-export function projectPoint(
+/** Point projection filter and treatment of interior points. */
+export interface ProjectionOptions extends QueryFilter {
+  /** False searches the boundary even when inside a solid. Defaults to true. */
+  readonly solid?: boolean;
+}
+
+/** Nearest surface point and local feature on a scene collider. */
+export interface FeatureProjection extends PointProjection, SurfaceProjection {}
+
+/** Nearest boundary by absolute distance, with outward normal and signed depth. */
+export function projectPointAndGetFeature(
   world: World,
   point: NumericInput,
   filter?: QueryFilter
+): FeatureProjection | undefined {
+  const p = readWorldVector(world, 'point', point);
+  let best: FeatureProjection | undefined;
+  for (const [handle, c] of candidates(world, filter)) {
+    const hit = boundaryProjection(c.shape, colliderPose(world, c), p);
+    if (
+      best &&
+      (hit.distance > best.distance || (hit.distance === best.distance && handle > best.collider))
+    )
+      continue;
+    best = { ...hit, collider: handle, body: c.body };
+  }
+  return best;
+}
+
+/** Closest point on the closed solid. Set solid:false to search the nearest surface. */
+export function projectPoint(
+  world: World,
+  point: NumericInput,
+  filter?: ProjectionOptions
 ): PointProjection | undefined {
+  if (filter?.solid !== undefined && typeof filter.solid !== 'boolean')
+    throw new TypeError('solid must be boolean');
+  if (filter?.solid === false) return projectPointAndGetFeature(world, point, filter);
   const p = readWorldVector(world, 'point', point);
   const probe = pointProxy(p);
   let best: PointProjection | undefined;

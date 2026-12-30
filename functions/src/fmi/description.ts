@@ -48,22 +48,22 @@ export interface Fmi3Description {
   readonly variables: readonly Fmi3Variable[];
 }
 
-function children(node: FmiXmlNode, name?: string) {
+export function children(node: FmiXmlNode, name?: string) {
   return Array.from(node.childNodes).filter(
     (n) => n.nodeType === 1 && (!name || n.nodeName === name)
   );
 }
-function element(root: FmiXmlNode, name: string) {
+export function element(root: FmiXmlNode, name: string) {
   const matches = children(root, name);
   if (matches.length !== 1) throw new TypeError('expected one ' + name + ' element');
   return matches[0]!;
 }
-function field(node: FmiXmlNode, name: string) {
+export function field(node: FmiXmlNode, name: string) {
   const v = node.getAttribute?.(name);
   if (!v?.trim()) throw new TypeError('missing FMI ' + name);
   return v;
 }
-function flag(node: FmiXmlNode, name: string) {
+export function flag(node: FmiXmlNode, name: string) {
   const v = node.getAttribute?.(name);
   if (v === 'true' || v === '1') return true;
   if (v == null || v === 'false' || v === '0') return false;
@@ -72,9 +72,13 @@ function flag(node: FmiXmlNode, name: string) {
 
 /** Extract the FMI 3 co-simulation declaration, without loading code or reading files. */
 export function parseFmi3Description(root: FmiXmlNode): Fmi3Description {
+  return parseFmi3(root, 'CoSimulation');
+}
+
+function parseFmi3(root: FmiXmlNode, mode: 'CoSimulation' | 'ModelExchange'): Fmi3Description {
   if (root.nodeName !== 'fmiModelDescription' || field(root, 'fmiVersion') !== '3.0')
     throw new TypeError('expected an FMI 3.0 model description element');
-  const co = element(root, 'CoSimulation');
+  const co = element(root, mode);
   const modelIdentifier = field(co, 'modelIdentifier');
   if (!/^[a-zA-Z_]\w*$/.test(modelIdentifier)) throw new TypeError('invalid FMI model identifier');
   const names = new Set<string>(),
@@ -120,8 +124,47 @@ export function parseFmi3Description(root: FmiXmlNode): Fmi3Description {
     modelIdentifier,
     state,
     serializedState,
-    variableStep: flag(co, 'canHandleVariableCommunicationStepSize'),
+    variableStep: mode === 'ModelExchange' || flag(co, 'canHandleVariableCommunicationStepSize'),
     ...(internal == null ? {} : { fixedInternalStepSize: h }),
     variables: Object.freeze(variables),
+  });
+}
+
+export interface Fmi3ExchangeDescription extends Fmi3Description {
+  readonly mode: 'ModelExchange';
+  readonly continuousStates: readonly string[];
+  readonly eventIndicators: number;
+  readonly needsCompletedStep: boolean;
+}
+
+/** Resolve scalar states by value reference in the order of ModelStructure. */
+export function parseFmi3ModelExchangeDescription(root: FmiXmlNode): Fmi3ExchangeDescription {
+  const model = parseFmi3(root, 'ModelExchange');
+  const structure = element(root, 'ModelStructure');
+  const variables = children(element(root, 'ModelVariables'));
+  const indices = new Map(model.variables.map((v, i) => [v.reference, i]));
+  function index(v: FmiXmlNode, key = 'valueReference') {
+    const value = field(v, key);
+    const i = indices.get(Number(value));
+    if (!/^\d+$/.test(value) || i === undefined) throw new TypeError('invalid FMI 3 ' + key);
+    const variable = model.variables[i]!;
+    if (variable.type !== 'Float64' || variable.array || variable.variability !== 'continuous')
+      throw new TypeError('expected continuous scalar Float64');
+    return i;
+  }
+  const states = children(structure, 'ContinuousStateDerivative').map((d) => {
+    const derivative = variables[index(d)]!;
+    return model.variables[index(derivative, 'derivative')]!.name;
+  });
+  if (new Set(states).size !== states.length) throw new TypeError('duplicate FMI 3 state');
+  const indicators = children(structure, 'EventIndicator').map((i) => index(i));
+  if (new Set(indicators).size !== indicators.length)
+    throw new TypeError('duplicate FMI 3 event indicator');
+  return Object.freeze({
+    ...model,
+    mode: 'ModelExchange' as const,
+    continuousStates: Object.freeze(states),
+    eventIndicators: indicators.length,
+    needsCompletedStep: flag(element(root, 'ModelExchange'), 'needsCompletedIntegratorStep'),
   });
 }

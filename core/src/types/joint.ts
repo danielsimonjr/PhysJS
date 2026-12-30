@@ -256,6 +256,10 @@ export interface JointRecord {
     };
     /** Per-pack world torques keep other packs readable after a release. */
     readonly clutch?: JointReaction & { readonly packs?: ReadonlyMap<string, readonly number[]> };
+    /** Individual converter torques retain independent channels on shared shafts. */
+    readonly torqueConverter?: JointReaction & {
+      readonly converters?: ReadonlyMap<string, readonly number[]>;
+    };
     readonly spring?: JointReaction;
     readonly steering?: JointReaction;
   };
@@ -285,11 +289,23 @@ export interface ClutchRecord<Port = JointHandle> {
   readonly force: Float64Array;
 }
 
+/** Hydrodynamic torque converter. Port order is impeller, turbine, stator. */
+export interface TorqueConverterRecord<Port = JointHandle> {
+  readonly id: string;
+  readonly ports: readonly (Port | false)[];
+  readonly capacityFactor: readonly (readonly [number, number])[];
+  readonly torqueRatio: readonly (readonly [number, number])[];
+  readonly speedReference: 'pump' | 'stator';
+  readonly impulse: Float64Array;
+  readonly force: Float64Array;
+}
+
 /** Joints of a world, keyed by handle. */
 export interface JointStore {
   /** Named three-port constraints on existing shaft joints. */
   planetaries?: Map<string, PlanetaryRecord>;
   clutches?: Map<string, ClutchRecord>;
+  torqueConverters?: Map<string, TorqueConverterRecord>;
   /** Next handle to hand out. */
   next: number;
   /** Live joints. */

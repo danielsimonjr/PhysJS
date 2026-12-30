@@ -9,18 +9,21 @@ export interface Fmi3Step {
 }
 
 /** The scalar subset of the Reference FMUs co-simulation WIT binding. */
-export interface Fmi3Instance {
+export interface Fmi3Instance extends Fmi3Component {
+  doStep(
+    currentCommunicationPoint: number,
+    communicationStepSize: number,
+    noSetFmuStatePriorToCurrentPoint: boolean
+  ): Fmi3Step;
+}
+
+export interface Fmi3Component {
   enterInitializationMode(
     tolerance: number | undefined,
     startTime: number,
     stopTime: number | undefined
   ): Fmi3Status;
   exitInitializationMode(): Fmi3Status;
-  doStep(
-    currentCommunicationPoint: number,
-    communicationStepSize: number,
-    noSetFmuStatePriorToCurrentPoint: boolean
-  ): Fmi3Step;
   getFmuState?(): Uint8Array;
   setFmuState?(bytes: Uint8Array): Fmi3Status;
   terminate(): Fmi3Status;
@@ -80,7 +83,7 @@ function accessor(v: Fmi3Variable) {
   }
 }
 
-export function readValue(fmu: Fmi3Instance, v: Fmi3Variable): Fmi3Value {
+export function readValue(fmu: Fmi3Component, v: Fmi3Variable): Fmi3Value {
   const key = `get${accessor(v)}` as const;
   const data = fmu[key]?.(Uint32Array.of(v.reference));
   if (data?.length !== 1) throw new Error('expected a scalar result from ' + key);
@@ -95,7 +98,7 @@ function integer(x: Fmi3Value, min: number, max: number) {
 }
 
 /** Validate all values before making the first setter call. */
-export function setter(fmu: Fmi3Instance, v: Fmi3Variable, x: Fmi3Value): () => void {
+export function setter(fmu: Fmi3Component, v: Fmi3Variable, x: Fmi3Value): () => void {
   const ref = Uint32Array.of(v.reference);
   const type = accessor(v);
   const key = `set${type}` as const;

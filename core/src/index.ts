@@ -99,6 +99,7 @@ export type {
   JointRecord,
   PlanetaryRecord,
   ClutchRecord,
+  TorqueConverterRecord,
   JointStore,
 } from './types/joint';
 export type { NumericInput, NumericOutput } from './types/numeric';

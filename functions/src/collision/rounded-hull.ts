@@ -2,6 +2,8 @@
 import { convexHull2D, convexHull3D } from '@danielsimonjr/mathts-functions';
 import {
   COLLISION_DEFAULTS,
+  type ConvexPolyhedronShape,
+  type TriangleShape,
   type RoundedConvexPolyhedronShape,
   type RoundedTriangleShape,
 } from '@danielsimonjr/physjs-core';
@@ -29,8 +31,8 @@ interface Edge {
  * Outward facets, real edges and the outward normals along each swept arc.
  * The two sides of a triangle form one closed mesh with three semicircles.
  */
-export function roundedMesh(shape: RoundedHull) {
-  const triangle = shape.type === 'roundedTriangle';
+export function roundedMesh(shape: RoundedHull | TriangleShape | ConvexPolyhedronShape) {
+  const triangle = shape.type === 'roundedTriangle' || shape.type === 'triangle';
   if (triangle && shape.vertices.length !== 3)
     throw new RangeError('roundedTriangle requires exactly three vertices');
   const points = shape.vertices.map((p) => Array.from(p));

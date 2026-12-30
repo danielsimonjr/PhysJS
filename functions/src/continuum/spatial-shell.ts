@@ -14,6 +14,7 @@ import {
   type CohesiveLaw,
   type CohesiveResponse,
 } from './cohesive';
+export type { ShellSliding, ShellSlidingPoint } from './shell-sliding';
 export type { CohesiveInterface, CohesiveLaw, CohesivePoint, CohesiveResponse } from './cohesive';
 import {
   panelReference,
@@ -88,16 +89,19 @@ export interface SpatialShell extends SpatialState {
   readonly interfaces: readonly CohesiveLaw[];
   /** Accepted peak effective separation in m, four Gauss points per interface. */
   readonly separationHistory: Float64Array;
+  /** If finite sliding is enabled, xyz elastic slip in m and cumulative
+   * friction loss in J/m², four entries per cohesive Gauss point. */
+  readonly slidingHistory: Float64Array;
 }
 
 /** Computed response of a spatial shell. */
 export interface SpatialShellResponse {
   elastic: number;
   kinetic: number;
-  /** Cumulative cohesive dissipation in J including this trial. */
+  /** Cumulative cohesive and sliding dissipation in J including this trial. */
   dissipated: number;
   interfaces: CohesiveResponse[];
-  /** Elastic forces and moments in global components, before external loads. */
+  /** Internal forces and moments in global components, before external loads. */
   internal: Float64Array;
   tangent: number[][];
   /** Local section resultants, curvature and ply stresses at the requested natural coordinates. */
@@ -463,6 +467,11 @@ function assemble(
   });
   if (!s.separationHistory.every((v) => Number.isFinite(v) && v >= 0))
     throw new RangeError('Invalid cohesive separation history');
+  if (s.slidingHistory.length !== 0) {
+    finite(s.slidingHistory);
+    for (let i = 3; i < s.slidingHistory.length; i += 4)
+      if (s.slidingHistory[i]! < 0) throw new RangeError('Invalid friction loss');
+  }
   const interfaces = s.interfaces.map((law, i) => {
     const response = assembleCohesive(
       law,
@@ -470,6 +479,7 @@ function assemble(
       directors,
       displacement,
       s.separationHistory,
+      s,
       i,
       internal,
       add
@@ -553,16 +563,30 @@ function law(s: Model): SpatialLaw<ShellResponse> {
   const active = s.pressure.some(Boolean) || s.previousPressure.some(Boolean);
   // Trial evaluations use only the last converged substep's damage. Keep the
   // working history private until the entire load or time interval succeeds.
-  const work = { ...s, separationHistory: s.separationHistory.slice() };
+  const work = {
+    ...s,
+    separationHistory: s.separationHistory.slice(),
+    slidingHistory: s.slidingHistory.slice(),
+  };
   return {
+    residualOnly: !!s.slidingHistory.length,
     evaluate: (u, q, add) => {
       const response = assemble(work, u, q, add);
       return {
         ...response,
         accept: () => {
+          work.displacement = u;
+          work.rotation = q;
           for (const [i, link] of response.interfaces.entries())
-            for (const [j, point] of link.points.entries())
-              work.separationHistory[4 * i + j] = point.peak;
+            for (const [j, point] of link.points.entries()) {
+              const id = 4 * i + j;
+              work.separationHistory[id] = point.peak;
+              if (point.sliding) {
+                if (work.interfaces[i]!.sliding?.memory !== 'one-step')
+                  work.slidingHistory.set(point.slip, 4 * id);
+                work.slidingHistory[4 * id + 3] = point.sliding.frictionDissipation;
+              }
+            }
         },
       };
     },
@@ -571,6 +595,7 @@ function law(s: Model): SpatialLaw<ShellResponse> {
     }),
     commit() {
       s.separationHistory.set(work.separationHistory);
+      s.slidingHistory.set(work.slidingHistory);
       s.previousPressure.set(s.pressure);
     },
   };

@@ -45,6 +45,7 @@ import {
   type ScenarioSoftClusterJoint,
 } from './soft-cluster-scenario';
 import { bindMimics, mimicGraph, type JointMimic } from './joints/mimic';
+import { addTorqueConverter, type TorqueConverterDescriptor } from './joints/torque-converter';
 import { addClutch, type ClutchDescriptor } from './joints/clutch';
 import { addPlanetary, type PlanetaryDescriptor } from './joints/planetary';
 import { addJoint } from './joints/joints';
@@ -235,6 +236,7 @@ export interface Scenario {
   /** Ports refer to named rotary joints. */
   readonly planetaries?: readonly PlanetaryDescriptor[];
   readonly clutches?: readonly ClutchDescriptor[];
+  readonly torqueConverters?: readonly TorqueConverterDescriptor[];
   readonly controllers?: readonly ScenarioController[];
   readonly hydraulics?: readonly ScenarioHydraulic[];
   readonly softBodies?: readonly ScenarioSoftBody[];
@@ -280,6 +282,7 @@ const rootKeys = new Set([
   'joints',
   'planetaries',
   'clutches',
+  'torqueConverters',
   'controllers',
   'hydraulics',
   'softBodies',
@@ -458,7 +461,10 @@ function build(scenario: Scenario): LoadedScenario {
   const graph = mimicGraph(specs);
   const planetaries = rows('planetaries', scenario.planetaries ?? []);
   const clutches = rows('clutches', scenario.clutches ?? []);
-  const shafts = new Set([...planetaries.values(), ...clutches.values()].flatMap((p) => p.ports));
+  const converters = rows('torqueConverters', scenario.torqueConverters ?? []);
+  const shafts = new Set(
+    [...planetaries.values(), ...clutches.values(), ...converters.values()].flatMap((p) => p.ports)
+  );
   for (const joint of specs.values()) {
     const { id, bodyA, bodyB, mimic: _m, initialAngle, ...descriptor } = joint;
     const winding =
@@ -482,6 +488,15 @@ function build(scenario: Scenario): LoadedScenario {
       ...spec,
       ports: spec.ports.map((name) =>
         typeof name === 'object' ? name : resolve(joints, name, 'planetary joint')
+      ),
+    });
+  }
+  for (const spec of converters.values()) {
+    if (!Array.isArray(spec.ports)) throw new TypeError('expected torque converter ports array');
+    addTorqueConverter(world, {
+      ...spec,
+      ports: spec.ports.map((name) =>
+        typeof name === 'object' ? name : resolve(joints, name, 'torque converter joint')
       ),
     });
   }

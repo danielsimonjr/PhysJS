@@ -191,6 +191,7 @@ function reactions(scenes: readonly MultibodySceneEntry[], joints: readonly Mult
       ...(m.mimics ?? []),
       ...(m.planetaries ?? []),
       ...(m.clutches ?? []),
+      ...(m.torqueConverters ?? []),
     ]) {
       keep(loop.impulse, 'sum');
       keep(loop.force, 'average');

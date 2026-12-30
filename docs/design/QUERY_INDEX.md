@@ -21,7 +21,7 @@ The properties `time` and `steps` describe the capture. Two edits within one ste
 
 ## Query methods
 
-Call `raycast`, `raycastAll`, `queryAabb`, `pointQuery`, `projectPoint`, `overlap`, `collideMover` and `shapeCast` with the same arguments as the corresponding free function, omitting the world. The tree rejects branches using ray slabs, overlapping bounds or the swept shape's bounding box. Point projection visits nearer branches first and prunes any box farther away than the best projection. Surviving leaves use the standard query filters and exact shape tests. As with the direct API, `queryAabb` tests bounds only.
+Call `raycast`, `raycastAll`, `queryAabb`, `pointQuery`, `projectPoint`, `projectPointAndGetFeature`, `overlap`, `collideMover` and `shapeCast` with the same arguments as the corresponding free function, omitting the world. The tree rejects branches using ray slabs, overlapping bounds or the swept shape's bounding box. Point projection visits nearer branches first and prunes any box farther away than the best projection. Surviving leaves use the standard query filters and exact shape tests. As with the direct API, `queryAabb` tests bounds only.
 
 Both live and captured queries accept `flags`, a bitwise OR of `QueryFilterFlags` values. For example, `{ flags: QueryFilterFlags.ONLY_KINEMATIC | QueryFilterFlags.EXCLUDE_SOLIDS }` finds sensors attached to position- or velocity-controlled bodies. Use `ONLY_DYNAMIC`, `ONLY_FIXED`, `EXCLUDE_DYNAMIC`, `EXCLUDE_FIXED`, `EXCLUDE_KINEMATIC` or `EXCLUDE_SENSORS` to restrict other sets. Fixed means PhysJS `static`. All restrictions including `types`, `groups`, `excludeSensors` and predicates apply together. Excluding both solids and sensors yields no results. Unknown flag bits throw.
 
@@ -30,6 +30,61 @@ The [Rapier 2D and 3D 0.21.0 reference](../../functions/tests/fixtures/rapier-in
 Predicates receive frozen copies of collider records and may run on fewer candidates or in a different order. Use pure predicates independent of call order. Results use the same handle-based tie breaking as direct queries.
 
 Building a new capture costs a copy of the stores and a full tree rebuild. With many distinct queries over a stable scene, spatial pruning can avoid most per-collider tests. If most bounds overlap, queries may still visit every leaf. Prefer direct queries for frequent world changes with only a few lookups between them. This index is separate from the simulation broadphase.
+
+## Nearest surfaces and local features
+
+Use `projectPoint(world, point, { solid: false })` to find the nearest boundary. By default an interior point projects to itself. The boundary search compares absolute distances to individual colliders, including when a point lies inside several of them. Ties use the smaller handle. This also means it can return a shared surface inside a compound, voxel grid or decomposed mesh.
+
+Call `projectPointAndGetFeature(world, point, filter?)` to get the boundary point, outward unit normal, local feature and signed distance. Both methods also work on a captured index. Without a world, `projectPointOnShape({ shape, position?, rotation? }, point)` takes the same placement as `shapeDistance` and returns the same surface data without handles.
+
+```ts
+import {
+  addBody, addCollider, createQueryIndex, createWorld, projectPointOnShape,
+} from '@danielsimonjr/physjs';
+
+const world = createWorld({ dims: 2 });
+const shape = { type: 'roundedRectangle', halfExtents: [1, 0.5], borderRadius: 0.25 } as const;
+addCollider(world, addBody(world, { type: 'static' }), { shape, density: 1 });
+const index = createQueryIndex(world);
+const p = [0.9, 0.1];
+console.log(index.projectPoint(p)!.distance); // 0
+const nearest = index.projectPointAndGetFeature(p)!;
+console.log(nearest.point, nearest.signedDistance); // [1.25, 0.1, 0], about -0.35 m
+console.log(projectPointOnShape({ shape }, p).feature); // { type: 'face', id: 0 }
+const exit = index.raycast(p, [1, 0], 3, { solid: false, features: true });
+console.log(exit?.feature); // { type: 'face', id: 0 }
+```
+
+- `distance` is nonnegative. `signedDistance` is negative inside, zero on the boundary and positive outside. For a boundary projection, the original query point equals `point + signedDistance * normal` up to rounding. A segment or an unrounded triangle has no interior volume. Its normal points toward the sample when off the sheet. As in other scene queries, vectors in the result are xyz triples even in 2D.
+- `point` and `normal` use the world frame. `localPoint` is relative to the shape origin, including the effect of its border. A feature identifies the underlying core. On a rounded shape the projection offsets the core witness by the border radius along the outward normal. For shapes with explicit vertices, `feature.vertices` indexes the descriptor's local vertices. Interpolate them with the corresponding `feature.weights` to recover the core witness.
+- With `features: true`, `raycast` and `raycastAll` add `localPoint` and `feature` on surface hits. A solid ray starting strictly inside returns no feature. A hollow ray finds the exit and retains the usual ray normal facing the origin, opposite the outward normal on exit.
+- The optional query flags and ordinary filters apply independently of pair masks, contact skins and solver activity. A projection treats one-sided chain segments as geometric segments. Ray hits still obey their front side. The first projection on a hull builds local face and edge data, shared by later queries on the same immutable shape. Editing the geometry replaces this data. Refresh a captured index to see the edit.
+
+### Feature numbering
+
+Use `type` and `id` together within the current shape. A geometry edit or reordering vertices can change feature IDs. Points on a symmetry axis or equally near several surfaces can have multiple correct projections. PhysJS chooses one deterministically.
+
+| Shape or core | Local convention |
+| --- | --- |
+| Circle, sphere, capsule or half-space | Face 0 |
+| Rectangle or box | Positive faces follow x, y, z from zero. Negative faces follow in the same order. Vertex ID bits 1, 2 and 4 mark negative x, y and z. A box edge uses four times the sign bits of the two fixed axes plus the index of its free axis. |
+| Polygon or segment | Polygon face i joins vertex i to the next vertex cyclically. Segment face 0 is the right side and face 1 is the left. |
+| Triangle | Face 0 follows the right-hand rule applied to the vertex order. Face 1 is the reverse. Edge i runs from i to the next vertex cyclically. |
+| Convex polyhedron | A face takes the first triangle ID on the same support plane. Interpolation uses the triangle containing the witness. Only edges between distinct support planes get edge IDs. |
+| Cylinder or cone | Face 0 is the side, 1 is the base and 2 is the cylinder top. Rim edges are 0 at the base and 1 at the top. The cone apex is vertex 0. |
+
+### Rapier projection measurements
+
+The [Rapier 0.21.0 captures](../../functions/tests/fixtures/rapier-projections.csv) contain 88 planar and 221 spatial cases covering all 21 shapes. Each uses an isolated collider. A hollow ray starts at the query point and travels up to 20 m toward the origin. The [tests](../../functions/tests/projection.test.ts) align cone origins to account for the difference between mid-height and volume centroid. All 309 inside flags and ray-hit decisions agree, including 43 interior starts.
+
+| Geometry | Largest point difference | Largest unsigned distance difference | Largest ray distance difference |
+| --- | ---: | ---: | ---: |
+| 202 cases without an added border | < 0.15 µm | < 0.11 µm | < 2.1 µm |
+| 107 cases with a 0.2 m border | < 16.60 mm | < 0.81 mm | < 1.6 mm |
+
+For the largest point difference, the rounded box has unit core half-extents. From (1.85, 1.65, 1.95) m the exact witness lies 0.2 m along the unit direction from the corner (1, 1, 1) toward the sample. PhysJS agrees with this analytical construction within 10⁻¹² m. The native point differs by 16.596 mm.
+
+The two implementations agree on all 168 projection feature kinds and 140 ray feature kinds identified by Rapier. Nine point IDs differ on the octahedral hull because of mesh enumeration. All 28 box and rectangle ray IDs differ. For example, Rapier's positive x face is 0 for projection and 3 for an entering ray. PhysJS uses 0 for both. Rapier reported unknown features in the other samples, including rounded shapes. These bounds refer to the measured poses only.
 
 ## Convex pair distance and time of impact
 

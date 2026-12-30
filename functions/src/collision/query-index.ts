@@ -39,6 +39,7 @@ export interface QueryIndex {
   raycastAll: Indexed<typeof queries.raycastAll>;
   pointQuery: Indexed<typeof queries.pointQuery>;
   projectPoint: Indexed<typeof queries.projectPoint>;
+  projectPointAndGetFeature: Indexed<typeof queries.projectPointAndGetFeature>;
   queryAabb: Indexed<typeof queries.queryAabb>;
   overlap: Indexed<typeof queries.overlap>;
   collideMover: Indexed<typeof queries.collideMover>;
@@ -179,6 +180,50 @@ export function createQueryIndex(world: World): QueryIndex {
     return { ...scene, colliders: { ...scene.colliders, byHandle } };
   }
   const around = (bounds: Aabb) => select((box) => aabbOverlap(box, bounds));
+  function nearest<T extends queries.PointProjection>(
+    point: NumericInput,
+    filter: queries.QueryFilter | undefined,
+    project: (scene: World) => T | undefined
+  ) {
+    if (filter?.flags !== undefined) checkedMask('flags', filter.flags);
+    // Traverse nearer branches first, using point-box distance to prune
+    // subtrees once an exact projection has set an upper bound.
+    const { scene, root } = data;
+    const p = readWorldVector(scene, 'point', point);
+    const distance = (box: Aabb) =>
+      Math.hypot(...p.map((x, k) => Math.max(0, box.min[k]! - x, x - box.max[k]!)));
+    let best: T | undefined;
+    const byHandle = new Map<ColliderHandle, ColliderRecord>();
+    const leafScene = { ...scene, colliders: { ...scene.colliders, byHandle } };
+    function visit(node: Node, bound: number) {
+      if (best && bound > best.distance + COLLISION_DEFAULTS.tolerance) return;
+      if ('handle' in node) {
+        byHandle.clear();
+        byHandle.set(node.handle, scene.colliders.byHandle.get(node.handle)!);
+        const hit = project(leafScene);
+        if (
+          hit &&
+          (!best ||
+            hit.distance < best.distance ||
+            (hit.distance === best.distance && hit.collider < best.collider))
+        )
+          best = hit;
+        return;
+      }
+      const a = distance(node.left.box),
+        b = distance(node.right.box);
+      if (a <= b) {
+        visit(node.left, a);
+        visit(node.right, b);
+      } else {
+        visit(node.right, b);
+        visit(node.left, a);
+      }
+    }
+    for (const plane of data.planes) visit(plane, distance(plane.box));
+    if (root) visit(root, distance(root.box));
+    return best;
+  }
   const index: QueryIndex = {
     get revision() {
       return revision;
@@ -205,44 +250,14 @@ export function createQueryIndex(world: World): QueryIndex {
       return queries.raycastAll(scene, origin, direction, limit, filter);
     },
     projectPoint(point, filter) {
-      if (filter?.flags !== undefined) checkedMask('flags', filter.flags);
-      // Traverse nearer branches first, using point-box distance to prune
-      // subtrees once an exact projection has set an upper bound.
-      const { scene, root } = data;
-      const p = readWorldVector(scene, 'point', point);
-      const distance = (box: Aabb) =>
-        Math.hypot(...p.map((x, k) => Math.max(0, box.min[k]! - x, x - box.max[k]!)));
-      let best: queries.PointProjection | undefined;
-      const byHandle = new Map<ColliderHandle, ColliderRecord>();
-      const leafScene = { ...scene, colliders: { ...scene.colliders, byHandle } };
-      function visit(node: Node, bound: number) {
-        if (best && bound > best.distance + COLLISION_DEFAULTS.tolerance) return;
-        if ('handle' in node) {
-          byHandle.clear();
-          byHandle.set(node.handle, scene.colliders.byHandle.get(node.handle)!);
-          const hit = queries.projectPoint(leafScene, point, filter);
-          if (
-            hit &&
-            (!best ||
-              hit.distance < best.distance ||
-              (hit.distance === best.distance && hit.collider < best.collider))
-          )
-            best = hit;
-          return;
-        }
-        const a = distance(node.left.box),
-          b = distance(node.right.box);
-        if (a <= b) {
-          visit(node.left, a);
-          visit(node.right, b);
-        } else {
-          visit(node.right, b);
-          visit(node.left, a);
-        }
-      }
-      for (const plane of data.planes) visit(plane, distance(plane.box));
-      if (root) visit(root, distance(root.box));
-      return best;
+      if (filter?.solid !== undefined && typeof filter.solid !== 'boolean')
+        throw new TypeError('solid must be boolean');
+      return nearest(point, filter, (scene) => queries.projectPoint(scene, point, filter));
+    },
+    projectPointAndGetFeature(point, filter) {
+      return nearest(point, filter, (scene) =>
+        queries.projectPointAndGetFeature(scene, point, filter)
+      );
     },
     pointQuery(point, filter) {
       const p = readWorldVector(data.scene, 'point', point) as Triple;

@@ -4,6 +4,8 @@ import {
   setter,
   status,
   type Fmi3Instance,
+  type Fmi3Component,
+  type Fmi3Step,
   type Fmi3Values,
   type Fmi3Value,
 } from './instance';
@@ -29,6 +31,25 @@ export function startFmi3(
   instance: Fmi3Instance,
   settings: Fmi3Experiment = {}
 ) {
+  return createSession(description, instance, settings, {
+    doStep: (time, dt, noRestore) => instance.doStep(time, dt, noRestore),
+  });
+}
+
+/** The driver handles protocol-specific stepping. Model exchange also tracks event mode. */
+interface SessionDriver {
+  afterInitialization?(time: number): void;
+  beforeInputs?(): void;
+  doStep(time: number, dt: number, noRestore: boolean, end: number): Fmi3Step;
+  nextEvent?(): number;
+  restoreEvent?(time: number): void;
+}
+export function createSession<T extends Fmi3Description>(
+  description: T,
+  instance: Fmi3Component,
+  settings: Fmi3Experiment,
+  driver: SessionDriver
+) {
   const vars = new Map(description.variables.map((v) => [v.name, v]));
   const { startTime = 0, stopTime, tolerance } = settings;
   if (
@@ -49,7 +70,14 @@ export function startFmi3(
     count = 0;
   const states = new WeakMap<
     Fmi3Checkpoint,
-    { bytes: Uint8Array; step: number | undefined; ended: boolean; anchor: number; count: number }
+    {
+      bytes: Uint8Array;
+      step: number | undefined;
+      ended: boolean;
+      anchor: number;
+      count: number;
+      nextEvent: number | undefined;
+    }
   >();
   function variable(name: string): Fmi3Variable {
     const v = vars.get(name);
@@ -62,10 +90,14 @@ export function startFmi3(
       throw new TypeError('expected scalar real FMI ' + kind + ' ' + name);
   }
   function puts(values: Fmi3Values, kind: 'parameter' | 'input') {
+    const assigned = new Set<string>();
     return Object.entries(values).map(([name, x]) => {
       const v = variable(name);
       if (v.causality !== kind || v.variability === 'constant' || v.initial === 'calculated')
         throw new TypeError('expected a writable FMI ' + kind + ': ' + name);
+      const key = v.type + ':' + v.reference;
+      if (assigned.has(key)) throw new TypeError('duplicate FMI assignment through aliases');
+      assigned.add(key);
       return setter(instance, v, x);
     });
   }
@@ -82,6 +114,7 @@ export function startFmi3(
     );
     for (const write of inputs) write();
     status(instance.exitInitializationMode(), 'exitInitializationMode');
+    driver.afterInitialization?.(time);
   }
   function snapshot(): Fmi3Checkpoint {
     check();
@@ -90,6 +123,7 @@ export function startFmi3(
     states.set(key, {
       bytes: new Uint8Array(instance.getFmuState!()),
       step: fixedStep,
+      nextEvent: driver.nextEvent?.(),
       ended,
       anchor,
       count,
@@ -102,6 +136,7 @@ export function startFmi3(
     if (!data) throw new Error('checkpoint belongs to a different FMI instance');
     broken = true;
     status(instance.setFmuState!(new Uint8Array(data.bytes)), 'setFmuState');
+    if (data.nextEvent !== undefined) driver.restoreEvent?.(data.nextEvent);
     time = key.time;
     steps = key.steps;
     ended = data.ended;
@@ -129,8 +164,9 @@ export function startFmi3(
     const updates = puts(inputs, 'input');
     const old = rollback ? snapshot() : undefined;
     try {
+      if (updates.length) driver.beforeInputs?.();
       for (const apply of updates) apply();
-      const result = instance.doStep(time, dt, !rollback);
+      const result = driver.doStep(time, dt, !rollback, end);
       if (result.earlyReturn || result.eventHandlingNeeded)
         throw new Error('unexpected FMI early return or event request');
       if (

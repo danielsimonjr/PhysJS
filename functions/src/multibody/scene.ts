@@ -333,6 +333,7 @@ function advanceOnce(
       ...(m.loops ?? []).flatMap((l) => [l.impulse, l.force]),
       ...(m.mimics ?? []).flatMap((l) => [l.impulse, l.force]),
       ...(m.clutches ?? []).flatMap((l) => [l.impulse, l.force]),
+      ...(m.torqueConverters ?? []).flatMap((l) => [l.impulse, l.force]),
       ...(m.planetaries ?? []).flatMap((l) => [l.impulse, l.force]),
     ]) {
       if (states.has(field)) throw new RangeError('expected distinct multibody states');

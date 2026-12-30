@@ -585,14 +585,14 @@ This report lists each source file that the map census finds, with a disposition
 | `functions/tests/world.test.ts` | @danielsimonjr/physjs | tests | test | 212 |
 | `functions/tsdown.config.ts` | @danielsimonjr/physjs | config | config | 18 |
 | `functions/vitest.config.ts` | @danielsimonjr/physjs | config | config | 12 |
-| `scripts/generate-site.mjs` | (root) | tools | tool | 84 |
+| `scripts/generate-site.mjs` | (root) | tools | tool | 88 |
 | `scripts/site.mjs` | (root) | tools | tool | 150 |
 | `scripts/verify-published.mjs` | (root) | tools | tool | 46 |
 | `tests/consumer.ts` | (root) | tests | test | 500 |
 | `tests/engine.test.ts` | (root) | tests | test | 124 |
 | `tests/free-fall.test.ts` | (root) | tests | test | 17 |
 | `tests/scientific.test.ts` | (root) | tests | test | 45 |
-| `tests/site.test.ts` | (root) | tests | test | 34 |
+| `tests/site.test.ts` | (root) | tests | test | 43 |
 | `tests/workspace.test.ts` | (root) | tests | test | 36 |
 | `vitest.config.ts` | (root) | config | config | 14 |
 

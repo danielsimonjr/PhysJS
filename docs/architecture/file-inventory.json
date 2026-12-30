@@ -3795,7 +3795,7 @@
       "package": "(root)",
       "area": "tools",
       "disposition": "tool",
-      "loc": 84
+      "loc": 88
     },
     {
       "file": "scripts/site.mjs",
@@ -3844,7 +3844,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 34
+      "loc": 43
     },
     {
       "file": "tests/workspace.test.ts",

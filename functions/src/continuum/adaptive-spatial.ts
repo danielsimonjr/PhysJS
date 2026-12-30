@@ -55,6 +55,7 @@ function fork(s: Model): Model {
       ...motion,
       previousPressure: s.previousPressure.slice(),
       separationHistory: s.separationHistory.slice(),
+      slidingHistory: s.slidingHistory.slice(),
     };
   return { ...s, ...motion };
 }
@@ -105,6 +106,9 @@ export function adaptiveSpatial(
   if ('interfaces' in s) {
     finite(s.pressure);
     finite(s.separationHistory);
+    finite(s.slidingHistory);
+    if (s.interfaces.some((c) => c.sliding?.memory === 'one-step'))
+      throw new RangeError('One-step sliding friction requires fixed time steps');
   }
   const freeRotations = new Uint8Array(s.rotation.length / 4);
   for (const i of s.free) {
@@ -169,7 +173,23 @@ export function adaptiveSpatial(
         const law = a.interfaces[Math.floor(i / 4)]!,
           y = b.separationHistory[i]!;
         measure(x, y, separationTolerance);
+        if (law.sliding) {
+          for (let j = 0; j < 3; j++)
+            measure(
+              a.slidingHistory[4 * i + j]!,
+              b.slidingHistory[4 * i + j]!,
+              separationTolerance
+            );
+          // Normalize cumulative frictional work by fracture energy.
+          measure(
+            a.slidingHistory[4 * i + 3]! / law.fractureEnergy,
+            b.slidingHistory[4 * i + 3]! / law.fractureEnergy,
+            damageTolerance
+          );
+        }
         measure(1 - cohesiveRemaining(law, x), 1 - cohesiveRemaining(law, y), damageTolerance);
+        // A fully released sliding point has no remaining damage to localize.
+        if (law.sliding && y >= law.failure) continue;
         // The two endpoint histories can agree while missing a peak between
         // samples. Refine on a concave quadratic estimate, but commit only
         // values attained by a converged solve.
@@ -285,6 +305,7 @@ export function adaptiveSpatial(
     if ('interfaces' in s && 'interfaces' in accepted) {
       s.previousPressure.set(accepted.previousPressure);
       s.separationHistory.set(accepted.separationHistory);
+      s.slidingHistory.set(accepted.slidingHistory);
     }
   }
   return { difference, integrate, commit };

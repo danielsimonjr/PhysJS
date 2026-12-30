@@ -1,6 +1,6 @@
 # Delamination between spatial shell panels
 
-A cohesive interface connects two [finite-rotation shell](SPATIAL_SHELLS.md) elements. Their facing surfaces can open and slide. The undamaged interface carries tension, shear and compression. Beyond the peak traction it progressively loses tensile and shear stiffness. Complete separation costs the specified fracture energy per unit area. Closing the gap after rupture still activates a normal compression penalty.
+A cohesive interface connects two [finite-rotation shell](SPATIAL_SHELLS.md) elements. Their facing surfaces can open and slide. The undamaged interface carries tension, shear and compression. Beyond the peak traction it progressively loses tensile and shear stiffness. Complete separation costs the specified fracture energy per unit area. Closing the gap after rupture still activates a normal compression penalty. Add [`sliding`](SHELL_SLIDING.md) for finite sliding, recontact on neighboring panels and dry friction at fully released points.
 
 ## Peel a laminate from a substrate
 
@@ -121,4 +121,4 @@ In this uniform mode a corner bushing carries exactly one quarter of the resulta
 
 ## Limits
 
-Interfaces act only between the specified pairs of matching reference points. Compression uses a penalty and can allow some penetration. Large sliding, arbitrary recontact, friction, fatigue, healing and mode-dependent toughness are outside the model. Opposed directors with a vanishing mean are rejected. A fully released panel can have free rigid modes, making a static equilibrium singular. Use suitable restraints or transient integration. Load-controlled softening can pass a limit point. Smaller increments and displacement control help resolve the path, though the static solver cannot trace every snap-back branch.
+By default interfaces act only between the specified pairs of matching reference points. [Finite sliding and friction](SHELL_SLIDING.md) require explicit contact surfaces after release. Compression uses a penalty and can allow some penetration. Arbitrary recontact, fatigue, healing and mode-dependent toughness are outside the model. Bonded points reject opposed directors with a vanishing mean. A fully released panel can have free rigid modes, making a static equilibrium singular. Use suitable restraints or transient integration. Load-controlled softening can pass a limit point. Smaller increments and displacement control help resolve the path, though the static solver cannot trace every snap-back branch.

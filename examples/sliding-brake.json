@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "type": "spatial-shell",
+  "options": {
+    "nodes": [
+      { "position": [0, 0, 0], "fixed": [true, true, true, true, true, true] },
+      { "position": [1, 0, 0], "fixed": [true, true, true, true, true, true] },
+      { "position": [1, 1, 0], "fixed": [true, true, true, true, true, true] },
+      { "position": [0, 1, 0], "fixed": [true, true, true, true, true, true] },
+      {
+        "position": [0, 0, 0.1],
+        "fixed": [false, true, true, true, true, true],
+        "prescribed": [0, 0, -0.004, 0, 0, 0]
+      },
+      {
+        "position": [1, 0, 0.1],
+        "fixed": [false, true, true, true, true, true],
+        "prescribed": [0, 0, -0.004, 0, 0, 0]
+      },
+      {
+        "position": [1, 1, 0.1],
+        "fixed": [false, true, true, true, true, true],
+        "prescribed": [0, 0, -0.004, 0, 0, 0]
+      },
+      {
+        "position": [0, 1, 0.1],
+        "fixed": [false, true, true, true, true, true],
+        "prescribed": [0, 0, -0.004, 0, 0, 0]
+      }
+    ],
+    "elements": [
+      { "nodes": [0, 1, 2, 3], "thickness": 0.1, "young": 10000, "density": 40, "poisson": 0.2 },
+      { "nodes": [4, 5, 6, 7], "thickness": 0.1, "young": 10000, "density": 40, "poisson": 0.2 }
+    ],
+    "interfaces": [
+      {
+        "lower": 0,
+        "upper": 1,
+        "normalStiffness": 20000,
+        "shearStiffness": 10000,
+        "strength": 100,
+        "fractureEnergy": 1,
+        "initialDamage": 1,
+        "sliding": { "friction": 0.25 }
+      }
+    ]
+  }
+}

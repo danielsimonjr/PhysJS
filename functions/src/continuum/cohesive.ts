@@ -3,6 +3,13 @@ import type { SpatialAdd } from './spatial-linear';
 import { fields, scalar } from './common';
 import { InvalidDeformation } from './nonlinear';
 import type { Facet } from './shell';
+import {
+  readSliding,
+  slidingPoint,
+  type ShellSliding,
+  type ShellSlidingPoint,
+  type SlidingBase,
+} from './shell-sliding';
 
 /** Pair the upper face of one panel with the lower face of another. */
 export interface CohesiveInterface {
@@ -18,6 +25,8 @@ export interface CohesiveInterface {
   readonly fractureEnergy: number;
   /** Fraction of tensile and shear stiffness already lost, in [0, 1]. */
   readonly initialDamage?: number;
+  /** Switch to finite sliding and dry friction at complete local failure. */
+  readonly sliding?: ShellSliding;
 }
 
 /** Resolved tensile envelope. Derived openings are in metres. */
@@ -35,7 +44,8 @@ export interface CohesivePoint {
   normal: number[];
   /** Signed normal separation in m, positive in tension. */
   opening: number;
-  /** Tangential separation in world components, m. */
+  /** Tangential separation in world metres. After release, tangential
+   * traction divided by shear stiffness, retained only for elastic memory. */
   slip: number[];
   /** Internal traction on the upper side per reference area in world Pa. */
   traction: number[];
@@ -45,6 +55,8 @@ export interface CohesivePoint {
   /** Stored and dissipated energy densities in J/m². */
   elastic: number;
   dissipated: number;
+  /** Present after full damage when finite sliding is enabled. */
+  sliding?: ShellSlidingPoint;
 }
 
 /** Computed response of a cohesive interface. */
@@ -58,7 +70,7 @@ export interface CohesiveResponse {
   points: CohesivePoint[];
 }
 
-interface Panel {
+export interface Panel {
   section: Facet;
   nodes: number[];
   reference?: { d: number[][] };
@@ -92,6 +104,7 @@ export function cohesiveInterfaces(
       'strength',
       'fractureEnergy',
       'initialDamage',
+      'sliding',
     ]);
     const { lower, upper, initialDamage = 0 } = c;
     if (
@@ -130,9 +143,18 @@ export function cohesiveInterfaces(
         initialDamage === 1 ? failure : onset / (1 - initialDamage * (1 - onset / failure));
       history.fill(peak, 4 * i, 4 * i + 4);
     }
-    return { ...c, onset, failure };
+    return {
+      ...c,
+      onset,
+      failure,
+      ...(c.sliding !== undefined && { sliding: readSliding(c.sliding, lower, upper, panels) }),
+    };
   });
-  return { interfaces, separationHistory: history };
+  return {
+    interfaces,
+    separationHistory: history,
+    slidingHistory: new Float64Array(interfaces.some((c) => c.sliding) ? history.length * 4 : 0),
+  };
 }
 
 function dot(a: number[], b: number[]) {
@@ -209,6 +231,7 @@ export function cohesiveOpenings(s: {
   elements: readonly Panel[];
   rotation: Float64Array;
   displacement: Float64Array;
+  separationHistory: Float64Array;
 }) {
   const values = new Float64Array(4 * s.interfaces.length);
   for (const [i, law] of s.interfaces.entries()) {
@@ -222,6 +245,10 @@ export function cohesiveOpenings(s: {
       )
     );
     for (const [j, { n }] of faces[0]!.gauss.entries()) {
+      if (law.sliding && s.separationHistory[4 * i + j]! >= law.failure) {
+        values[4 * i + j] = law.failure;
+        continue;
+      }
       const { gap, mean } = kinematics(faces, axes, s.displacement, n);
       values[4 * i + j] = separation(law, gap, mean).effective;
     }
@@ -293,6 +320,7 @@ export function assembleCohesive(
   directors: number[][][],
   u: Float64Array,
   history: Float64Array,
+  base: SlidingBase,
   index: number,
   internal: Float64Array,
   add: SpatialAdd
@@ -306,6 +334,35 @@ export function assembleCohesive(
     dissipated = 0;
   for (const [p, { n, jacobian, reference }] of faces[0]!.gauss.entries()) {
     const area = reference?.upperArea ?? jacobian;
+    if (law.sliding) {
+      const id = 4 * index + p,
+        old = history[id]!;
+      let failed = old >= law.failure;
+      if (!failed) {
+        const { gap, mean } = kinematics(faces, axes, u, n);
+        failed = separation(law, gap, mean).effective >= law.failure;
+      }
+      if (failed) {
+        const point = slidingPoint(
+          law,
+          panels,
+          directors,
+          base,
+          u,
+          id,
+          n,
+          area,
+          Math.max(old, law.failure),
+          old < law.failure,
+          internal,
+          add
+        );
+        points.push(point);
+        elastic += area * point.elastic;
+        dissipated += area * point.dissipated;
+        continue;
+      }
+    }
     const b = new Float64Array(48 * 6);
     const { gap, mean } = kinematics(faces, axes, u, n, b);
     const { point, gradient, hessian } = constitutive(

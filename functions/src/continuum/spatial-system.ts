@@ -217,6 +217,8 @@ function rotationJacobian(r: number[]) {
 
 /** Operations that evaluate the response of a spatial model. */
 export interface SpatialLaw<Result> {
+  /** A nonconservative contact law has no energy descent criterion. */
+  residualOnly?: boolean;
   evaluate(
     u: Float64Array,
     q: Float64Array,
@@ -409,7 +411,9 @@ export function solveSpatial<Result>(
                   6;
           }
           const descent =
-            slope < 0 && next.potential - state.potential - trialWork <= 1e-4 * alpha * slope;
+            !law.residualOnly &&
+            slope < 0 &&
+            next.potential - state.potential - trialWork <= 1e-4 * alpha * slope;
           if (descent || next.norm <= (1 - 1e-4 * alpha) * state.norm) {
             state = next;
             pose = trial;

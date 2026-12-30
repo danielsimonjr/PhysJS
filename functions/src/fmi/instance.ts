@@ -10,6 +10,14 @@ export interface Fmi3Step {
 
 /** Synchronous Reference FMUs co-simulation WIT binding. */
 export interface Fmi3Instance extends Fmi3Component {
+  enterEventMode?(): Fmi3Status;
+  enterStepMode?(): Fmi3Status;
+  updateDiscreteStates?(): {
+    newDiscreteStatesNeeded: boolean;
+    terminateSimulation: boolean;
+    nextEventTimeDefined: boolean;
+    nextEventTime?: number;
+  };
   doStep(
     currentCommunicationPoint: number,
     communicationStepSize: number,

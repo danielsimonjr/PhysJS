@@ -1,3 +1,4 @@
+import { coSimulationDriver, type Fmi3CoSimulationSettings } from './cosimulation';
 import { configureLayout, type Fmi3Description, type Fmi3Variable } from './description';
 import {
   readValue,
@@ -32,15 +33,13 @@ export type Fmi3Session = ReturnType<typeof startFmi3>;
 export function startFmi3(
   description: Fmi3Description,
   instance: Fmi3Instance,
-  settings: Fmi3Experiment = {}
+  settings: Fmi3CoSimulationSettings = {}
 ) {
   return createSession(
     configureLayout(description, settings.structuralParameters),
     instance,
     settings,
-    {
-      doStep: (time, dt, noRestore) => instance.doStep(time, dt, noRestore),
-    }
+    coSimulationDriver(description, instance, settings)
   );
 }
 
@@ -104,8 +103,8 @@ export function sessionAccess(
   return { variable, checkScalar, puts, initialize, startTime, stopTime };
 }
 
-/** The driver handles protocol-specific stepping. Model exchange also tracks event mode. */
-interface SessionDriver {
+/** The driver handles protocol-specific stepping. Event-aware drivers retain the next scheduled time across restores. */
+export interface SessionDriver {
   afterInitialization?(time: number): void;
   beforeInputs?(): void;
   doStep(time: number, dt: number, noRestore: boolean, end: number): Fmi3Step;

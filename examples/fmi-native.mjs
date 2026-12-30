@@ -33,7 +33,17 @@ export function runFmi(root, library, mode, experiment, run, options) {
   const parse = exchange ? parseFmi3ModelExchangeDescription : parseFmi3Description;
   const model = v3 ? parse(root) : parseFmi2Description(root, mode);
   const open = v3 ? openFmi3Library : openFmi2Library;
-  const host = open(model, library, options);
+  const host = open(
+    model,
+    library,
+    v3 && !exchange
+      ? {
+          ...options,
+          eventModeUsed: experiment?.eventModeUsed,
+          earlyReturnAllowed: experiment?.earlyReturnAllowed,
+        }
+      : options
+  );
   try {
     const start = v3
       ? exchange

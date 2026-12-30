@@ -103,6 +103,11 @@ import {
   solidStressAt,
   type Ros2Socket,
   type CosseratFiberSection,
+  type DebugRenderBuffers,
+  type Pac02TirOptions,
+  loadPac02Tir,
+  debugRender,
+  exportFmi3ModelExchange,
   cosseratFiberProperties,
   type TMsimpleEstimateOptions,
   estimateTMsimpleTire,
@@ -939,3 +944,14 @@ export function tireCurve(load: TMsimpleEstimateOptions) {
   return estimateTMsimpleTire(load);
 }
 export type ChainReplayBindings = BoxShapeSlots;
+
+export function renderScene(w: World, flags: number): DebugRenderBuffers {
+  return debugRender(w, { flags });
+}
+export function parseTireCalibration(tir: string, options: Pac02TirOptions) {
+  return loadPac02Tir(tir, options);
+}
+export function sampleMechanism(scene: Scenario, options: Fmi3ExportOptions) {
+  const model = exportFmi3ModelExchange(scene, options);
+  return { names: model.description.continuousStates, unit: model.instantiate() };
+}

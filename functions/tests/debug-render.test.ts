@@ -44,17 +44,15 @@ for (const dims of [2, 3] as const) {
           ...(type === 'dynamic' && { mass: 1, inertia: flat ? [1] : [1, 1, 1] }),
         })
       );
-      const colliders = bodies
-        .slice(0, 4)
-        .map((b, i) =>
-          addCollider(s, b, {
-            shape: { type: flat ? 'rectangle' : 'box', halfExtents: vec(0.6, 0.3, 0.1) },
-            offset: vec(i === 0 ? 0.2 : 0),
-            sensor: i === 2,
-            density: 1,
-            contributesMass: false,
-          })
-        );
+      const colliders = bodies.slice(0, 4).map((b, i) =>
+        addCollider(s, b, {
+          shape: { type: flat ? 'rectangle' : 'box', halfExtents: vec(0.6, 0.3, 0.1) },
+          offset: vec(i === 0 ? 0.2 : 0),
+          sensor: i === 2,
+          density: 1,
+          contributesMass: false,
+        })
+      );
       const second = addCollider(s, bodies[0]!, {
         shape: { type: flat ? 'circle' : 'sphere', radius: 0.25 },
         sensor: true,

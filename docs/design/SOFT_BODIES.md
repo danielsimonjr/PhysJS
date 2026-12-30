@@ -366,6 +366,10 @@ The 20 remaining differences occur on spatial side contacts and curved support f
 
 The [rotated-surface controls](../../functions/tests/fixtures/rapier-sphere-sites.csv) add 192 three-dimensional trials. Rotate the soft box around X by 0.17 rad and use sphere radii 0.24, 0.35, 0.5 and 0.8 m. All 128 fixed and dynamic cases and 58 of the 64 moving support cases match within the same tolerance. The six remaining differences are below 0.22 m/s with a prescribed velocity of 0.7 m/s.
 
+A sphere with its center strictly inside a closed convex shell receives the pressure impulse alone. Local contact constraints on opposing faces would introduce spurious particle velocities. The rule applies to the two rigid patch responses and leaves the balanced response unchanged. It uses the center of the collider, including its local offset.
+
+The [sphere center tests](../../functions/tests/soft-sphere-center.test.ts) rotate the shell by 0.19 rad and compare [1,296 trials](../../functions/tests/fixtures/rapier-sphere-centers.csv) with Rapier JS 3D 0.21.0. They include all three patch policies, both pressure directions and stationary, prescribed or dynamic supports. For enclosed centers 808 of 810 trials agree within 0.000002 m/s and rad/s, and all 810 within 0.0000021. For exterior centers 336 of 486 meet the tighter tolerance. The largest exterior difference is 1.512 m/s with the gradient response. For moving dynamic supports each test checks the sum of rigid and particle momenta about the world origin.
+
 #### Pressure limits and local contact directions
 
 Use `surfaceContacts.recovery.patchConstraints` with either Rapier response. It selects a speed limit for both kinds of pressure patch. On rigid supports it also controls the local velocity constraints. Two overlapping deformable shells use one pressure row with no extra local rows. The balanced responses keep their existing correction.

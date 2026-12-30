@@ -96,13 +96,33 @@ The chassis or upright receives each road wrench less the change in its wheel's 
 
 For named JSON or YAML vehicles, `snapshotScenario` saves all integration memory. For manual checkpoints, save `getVehicleState` with the rigid world. Its `shaftDrive` field contains rotor positions and rates, time, engine latch and opening, and the gearbox selector, phase, timer, torque capacity, shift count and cumulative slip work. Restore with the same configuration and reapply driver commands each tick.
 
-Enable [per-gear heat, fade and wear](POWERTRAIN.md#gearbox-heat-fade-and-wear) with `shaftDrive.gearbox.thermal`. Read `telemetry.shaftDrive.gearbox.packs` for available torque, temperatures and wear. The saved gearbox vector then appends the last applied torque capacity and three energies per pack in telemetry order. Preserve the vector intact for a restart. Each forward gear and reverse has its own pack. The converter, lockup, axle clutches and service brakes use their existing load laws.
+Enable [per-gear heat, fade and wear](POWERTRAIN.md#gearbox-heat-fade-and-wear) with `shaftDrive.gearbox.thermal`. Read `telemetry.shaftDrive.gearbox.packs` for available torque, temperatures and wear. The saved gearbox vector then appends the last applied torque capacity and three energies per pack in telemetry order. Preserve the vector intact for a restart. Each forward gear and reverse has its own pack. The converter can have its own [oil reservoir](TRANSMISSIONS.md#converter-oil-temperature). Lockup, axle clutches and service brakes keep their existing load laws.
 
 #### Independent rolling-car measurement
 
 An independent Chrono 10.0.0 control combined four `ChTMeasyTire` instances, a 1,200 kg translating body, thermal engine and loss maps, a torque converter, clutch packs, four meshed idlers and a rear `ChShaftsPlanetary` differential. Both cars start at 6.4 m/s on lanes with friction 0.50 and 0.75. The reference spindle centres maintain 15 mm deflection for 3,000 N per tyre. The example fixes chassis height and attitude with 100 mm compression of its 30 kN/m suspension. The independent host selector uses the same bands and pressure schedule. The native output inertia of 0.30 kg m² plus four 0.004 kg m² idlers reflected through [8, 5, 3, −7] gives 0.888 kg m². The housing comparison uses that equivalent inertia and measured rotor rates.
 
 At 1 ms per step, first gear started releasing at step 151, second began synchronizing at 185 and reached full engagement at 617. The first locked converter sample was 662. The engine then absorbed wheel power. Each rear shaft applied −54.1834 N m at step 940 immediately before the service brakes. At step 1,150 the car had travelled 8.42901537 m at 7.41945892 m/s. Across all 1,150 frames the largest absolute errors were 5.03 × 10⁻¹³ m/s chassis speed, 1.01 × 10⁻¹¹ rad/s shaft speed, 2.47 × 10⁻⁹ N longitudinal force and 5.20 × 10⁻¹⁰ N m rear differential reaction. The TypeScript run and the Wasm rigid stepper with five restores produced identical samples. [Tests](../../functions/tests/vehicle-shafts.test.ts) retain short native windows and check free-chassis momentum, differential slip, reverse and mixed terrain separately. The native trace covers prescribed vertical support and a straight path. It excludes steering, suspension travel and transient load transfer.
+
+#### Oil circulation between converter and gear packs
+
+Run [vehicle-oil.json](../../examples/vehicle-oil.json) in the same loop to put the gearbox and converter on one oil circuit. Supply `shaftDrive.converter.thermal`, `shaftDrive.gearbox.thermal` and the following option under `shaftDrive`.
+
+```yaml
+oilCirculation: { massFlow: 0.12, specificHeat: 2000, effectiveness: 0.55 }
+```
+
+The total flow rate `massFlow` in kg/s must be nonnegative. Oil `specificHeat` in J/(kg K) must be positive. `effectiveness` ranges from zero to one and defaults to one. The product gives the total conductance H in W/K, 132 here. Omit the option or set the flow to zero to keep the reservoirs independent. Circulation is available inside the wheeled shaft drive.
+
+Every gear pack gets the same share of flow, including reverse and open packs. For N packs at temperatures Tᵢ, each receives (H/N) × (Tₒᵢₗ − Tᵢ) watts. The oil receives the opposite sum. Each body retains its own heat input from mechanical work and cooler loss to ambient. PhysJS advances the two coupled temperatures of oil and average pack using an analytical matrix exponential. Each pack's difference from the average follows a scalar decay with its own heat input. This simultaneous update is exact for uniform heat input and constant conductances during the accepted step. The new temperatures affect the next shaft solve.
+
+Read `shaftDrive.converter.thermal` and `shaftDrive.gearbox.packs` from the vehicle report. Positive `gearboxHeat` means the oil supplied heat to the plates. The packs' `rejectedHeat` includes their net transfer back to the oil, so a cool open pack can accumulate negative rejected heat without wear. In `getVehicleState`, preserve the four-entry `shaftDrive.oil` vector alongside the gearbox history. JSON and YAML describe initial conditions. Scenario checkpoints retain the live state.
+
+**Loaded car measurement.** The same Chrono 10.0.0 mechanics and tyres as the preceding control used a separate host to sample native fluid and clutch reactions. It advanced all five temperatures and both oil heat transfers together with eight fourth-order Runge–Kutta intervals per 1 ms step. Oil started at 50 °C with 240 J/K capacity. Each pack started at 26 °C with 55 J/K capacity and 2% wear. The respective cooler conductances were 18 and 4 W/K to 22 °C ambient.
+
+Second gear began synchronizing at step 185. Its pack reached 99.44 °C and remained in slip at step 1,150. The oil absorbed 2307.29 J of converter work, transferred 1404.80 J net to the packs and lost 606.46 J to ambient. Its final temperature was 51.23 °C. The car travelled 8.06310087 m at a final 7.00035674 m/s. These illustrative capacities and fade curves demonstrate a failed shift under load. They do not calibrate a specific transmission.
+
+[Short samples](../../functions/tests/fixtures/chrono-vehicle-oil.csv) cover launch and the handover in [tests](../../functions/tests/converter-oil.test.ts). In the full 1,150-frame replay, peak differences stayed below 3 × 10⁻¹³ m displacement, 2 × 10⁻⁹ N force, 2 × 10⁻¹² °C pack temperature and 2 × 10⁻¹¹ J net oil-to-pack transfer. The TypeScript run and Wasm rigid stepping with five checkpoint restores gave identical results. The thermal reference is a host model around Chrono components. The circuit assumes instantaneous parallel distribution with prescribed flow. It excludes line delay, oil pump work, hydraulic pressure control and heating by the separate bypass clutch.
 
 ### Spin angular momentum in a turn
 

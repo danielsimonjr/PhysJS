@@ -145,7 +145,13 @@ export function clutchSlip<P>(c: ClutchRecord<P>, speed: (port: P) => number) {
 /** Use the final signed impulse once per accepted mechanical slice. With
  * constant inertia the midpoint work gives the exact kinetic energy loss of
  * two otherwise free shafts, including a partial impulse at lock-up. */
-export function exchangeHeat(p: Pack, dt: number, impulse = 0, before = 0, after = 0) {
+export function exchangeHeat(
+  p: Pick<Pack, 'heatCapacity' | 'ambientTemperature' | 'cooling' | 'state'>,
+  dt: number,
+  impulse = 0,
+  before = 0,
+  after = 0
+) {
   const heat = Math.max(0, -impulse * (before * 0.5 + after * 0.5));
   const x = (dt * p.cooling) / p.heatCapacity;
   // Exact solution for uniform power during this interval. Avoid subtracting
@@ -161,7 +167,9 @@ export function exchangeHeat(p: Pack, dt: number, impulse = 0, before = 0, after
     !Number.isFinite(generated) ||
     !Number.isFinite(rejected)
   )
-    throw new RangeError('clutch thermal overflow');
+    throw new RangeError(
+      'initialWear' in p ? 'clutch thermal overflow' : 'converter thermal overflow'
+    );
   p.state[0] = energy;
   p.state[1] = generated;
   p.state[2] = rejected;
@@ -192,6 +200,8 @@ export function gearboxPack(box: ShaftGearboxRecord<unknown>, index: number, his
 export function coolDetachedClutches(world: World, dt: number) {
   for (const c of world.joints.clutches?.values() ?? [])
     if (c.thermal && !heatedByRows(world, c)) exchangeHeat(c.thermal, dt);
+  for (const c of world.joints.torqueConverters?.values() ?? [])
+    if (c.thermal && !shaftJoints(world, c).length) exchangeHeat(c.thermal, dt);
   // A disabled gearbox freezes its shift clock. Plates still exchange heat
   // with the reservoir while every bearing is disconnected.
   for (const b of world.joints.shaftGearboxes?.values() ?? []) {

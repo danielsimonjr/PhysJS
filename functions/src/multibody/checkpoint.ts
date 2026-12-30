@@ -1,6 +1,7 @@
 /** Exact checkpoints for a shared world and its live reduced-coordinate bindings. */
 import type { BodyHandle, ClutchRecord, World } from '@danielsimonjr/physjs-core';
 import { fields, scalar, finite } from '../continuum/common';
+import { checkOilHistory } from '../joints/torque-converter';
 import { checkGearboxHistory } from '../joints/shaft-gearbox';
 import { engineCommand } from '../joints/shaft-engine';
 import { adjustClutch } from '../joints/clutch';
@@ -154,7 +155,13 @@ export function reducedCheckpoint(
         return { ...def, bearings: bearings && reaction(bearings) };
       }),
       clutches: d.clutches?.map(pack),
-      torqueConverters: d.torqueConverters?.map(reaction),
+      torqueConverters: d.torqueConverters?.map((c) => {
+        const { thermal, ...def } = reaction(c);
+        if (!thermal) return def;
+        const { state, ...properties } = thermal;
+        checkOilHistory(thermal, array(state));
+        return { ...def, thermal: properties };
+      }),
       ...(d.shaftGearboxes?.length && {
         shaftGearboxes: d.shaftGearboxes.map((b) => {
           const { selector, state, ...definition } = reaction(b);

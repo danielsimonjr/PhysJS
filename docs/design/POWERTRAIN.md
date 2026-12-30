@@ -273,7 +273,7 @@ For each accepted slice, the solver multiplies the mean pressure command in N m 
 - `nominalCapacity` and `capacity` are the pressure command and applied limit for the last slice. A reduced model can report reactions averaged across several slices.
 - `packs` lists forward gears in order, followed by reverse if present. Each entry identifies its `gear`, `temperature` in °C, `wear` and `capacityFactor`. The signed `availableLimits` for full engagement and nonnegative `availableSynchronizerTorque` in N m use the updated temperature and wear. They describe what the pack could transmit next if selected.
 - The sum of `generatedHeat` over all packs equals `slipWork`. Each pack's `storedEnergy` relative to ambient equals its initial energy plus `generatedHeat` minus `rejectedHeat`, all in joules. A pack initially below ambient draws heat from the reservoir and can report negative rejected heat.
-- Checkpoints retain every pack across rigid, reduced, shared-shaft and vehicle solves. Omit `thermal` to keep the original constant-capacity gearbox and history layout. This model omits heat exchange between packs, oil circulation, separate cones and dog teeth, and friction material calibration.
+- Checkpoints retain every pack across rigid, reduced, shared-shaft and vehicle solves. Omit `thermal` to keep the original constant-capacity gearbox and history layout. The standalone pack has no exchange between gears. A [vehicle oil circuit](VEHICLE.md#oil-circulation-between-converter-and-gear-packs) can connect them to the converter reservoir. The model omits separate cones and dog teeth and friction material calibration.
 
 #### Loaded shift measurements with pack feedback
 

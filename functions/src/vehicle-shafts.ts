@@ -10,7 +10,12 @@ import {
   type ShaftGearboxState,
   type ShaftGearSelector,
 } from './joints/shaft-gearbox';
-import type { TorqueConverterMap, TorqueConverterState } from './joints/torque-converter';
+import {
+  checkOilHistory,
+  type TorqueConverterMap,
+  type TorqueConverterState,
+} from './joints/torque-converter';
+import { circulateOil, circulationRate, type OilCirculation } from './vehicle-oil';
 import { multibodyPlanetaryState } from './multibody/loops';
 import {
   createMultibody,
@@ -40,6 +45,8 @@ export interface VehicleShaftDriveOptions {
   readonly lossCurve?: readonly NumericInput[];
   readonly governor?: ShaftEngineGovernor;
   readonly converter: TorqueConverterMap;
+  /** Optional common oil circuit connecting the converter to the wet gearbox. */
+  readonly oilCirculation?: OilCirculation;
   /** The gearbox uses the vehicle's forward, reverse and final reductions. */
   readonly gearbox: Omit<ShaftGearboxDescriptor, 'ports' | 'id' | 'gears' | 'reverseRatio'>;
   /** Maximum converter bypass clutch capacity at full command, N m. */
@@ -60,6 +67,8 @@ export interface VehicleShaftDriveState {
   /** Gear, target, phase index, seconds, nominal capacity, shift count and slip work.
    * With thermal packs, applied capacity then three energies per gear in pack order. */
   readonly gearbox: readonly number[];
+  /** Stored energy, fluid work, cooler loss and signed transfer to plates in J. */
+  readonly oil?: readonly number[];
 }
 
 /** End rates and mean torques during one accepted vehicle step. */
@@ -80,11 +89,13 @@ export interface VehicleShaftTelemetry {
 }
 
 const model = Symbol('vehicle shafts');
+const heatRate = Symbol('oil heat transfer');
 /** Internal mechanism owned by a vehicle. Read and replace state via getVehicleState and setVehicleState. */
 export interface VehicleShaftDrive {
   readonly options: VehicleShaftDriveOptions;
   readonly inertias: readonly number[];
   [model]: Multibody;
+  readonly [heatRate]?: number;
 }
 
 const wheels = ['w0', 'w1', 'w2', 'w3'];
@@ -103,11 +114,17 @@ export function createVehicleShaftDrive(
     'lossCurve',
     'governor',
     'converter',
+    'oilCirculation',
     'gearbox',
     'lockupTorque',
     'limitedSlipTorque',
   ]);
-  fields('shaftDrive converter', d.converter, ['speedReference', 'capacityFactor', 'torqueRatio']);
+  fields('shaftDrive converter', d.converter, [
+    'speedReference',
+    'capacityFactor',
+    'torqueRatio',
+    'thermal',
+  ]);
   fields('shaftDrive gearbox', d.gearbox, [
     'shiftBands',
     'selector',
@@ -219,12 +236,14 @@ export function createVehicleShaftDrive(
     options: Object.freeze(structuredClone(d)),
     inertias: Object.freeze(inertias),
     [model]: m,
+    ...(d.oilCirculation !== undefined && { [heatRate]: circulationRate(d.oilCirculation, m) }),
   };
 }
 
 export function vehicleShaftState(d: VehicleShaftDrive): VehicleShaftDriveState {
   const m = d[model],
     engine = m.shaftEngines![0]!,
+    oil = m.torqueConverters![0]!.thermal,
     box = m.shaftGearboxes![0]!;
   return {
     time: m.time,
@@ -234,10 +253,12 @@ export function vehicleShaftState(d: VehicleShaftDrive): VehicleShaftDriveState 
     opening: engine.state[1]!,
     selector: box.selector,
     gearbox: Array.from(box.state),
+    ...(oil && { oil: Array.from(oil.state) }),
   };
 }
 
 export function setVehicleShaftState(d: VehicleShaftDrive, s: VehicleShaftDriveState) {
+  const oil = d[model].torqueConverters![0]!.thermal;
   fields('shaftDrive state', s, [
     'time',
     'angles',
@@ -246,6 +267,7 @@ export function setVehicleShaftState(d: VehicleShaftDrive, s: VehicleShaftDriveS
     'opening',
     'selector',
     'gearbox',
+    ...(oil ? ['oil'] : []),
   ]);
   const m = d[model],
     box = m.shaftGearboxes![0]!;
@@ -258,6 +280,13 @@ export function setVehicleShaftState(d: VehicleShaftDrive, s: VehicleShaftDriveS
   const opening = scalar('opening', s.opening, 'unitInterval');
   if (typeof s.running !== 'boolean') throw new TypeError('expected boolean running state');
   checkGearboxHistory(box, s.selector, history);
+  if (oil) {
+    const oilHistory = new Float64Array(
+      readValue('converter oil', s.oil, { components: 4, rule: 'finite' })
+    );
+    checkOilHistory(oil, oilHistory, !!d[heatRate]);
+    oil.state.set(oilHistory);
+  }
   m.time = time;
   m.velocity.set(speeds);
   m.position.set(angles);
@@ -287,6 +316,7 @@ export function previewVehicleShaftDrive(
     setMultibodyClutch(m, 'lockup', { modulation: scalar('clutch', clutch, 'unitInterval') });
   for (let i = 0; i < 4; i++) setMultibodyClutch(m, 'brake' + i, { modulation: input.brake });
   stepMultibody(m, dt, [...d.inertias.map(() => 0), ...roadTorques]);
+  if (d[heatRate]) circulateOil(base, m, d[heatRate], dt);
   const housingTorque =
     -d.inertias.reduce((l, j, i) => l + j * (m.velocity[i]! - base.velocity[i]!), 0) / dt;
   // Keep the end rates and forces from the same accepted impulse solution.

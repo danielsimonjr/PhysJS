@@ -205,6 +205,7 @@ function reactions(
     for (const b of m.shaftGearboxes ?? []) keep(b.state);
     for (const e of m.shaftEngines ?? []) keep(e.state);
     for (const c of m.clutches ?? []) if (c.thermal) keep(c.thermal.state);
+    for (const c of m.torqueConverters ?? []) if (c.thermal) keep(c.thermal.state);
     for (const loop of deviceReactions(m)) {
       keep(loop.impulse, 'sum');
       keep(loop.force, 'average');

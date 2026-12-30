@@ -1089,6 +1089,7 @@ function jointRows(
       ports.forEach(({ handle }, i) => recordPart(handle, row, parts[i]!, 'torqueConverter', c.id));
     }
     finish.push(() => {
+      if (c.thermal) exchangeHeat(c.thermal, dt, row.impulse, load.initial, rowSpeed(row));
       for (const [i, k] of coefficients.entries()) {
         c.impulse[i] = k * row.impulse;
         c.force[i] = c.impulse[i]! / dt;

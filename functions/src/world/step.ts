@@ -116,6 +116,8 @@ export function stepWithPhases(
     multistep ||
     !!world.joints.shaftEngines?.size ||
     !!world.joints.shaftGearboxes?.size ||
+    (world.joints.torqueConverters &&
+      [...world.joints.torqueConverters.values()].some((c) => c.thermal)) ||
     (world.joints.clutches && [...world.joints.clutches.values()].some((c) => c.thermal));
   const trial = transactional ? structuredClone(world) : world;
   let report: () => void;

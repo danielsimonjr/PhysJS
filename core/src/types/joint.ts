@@ -352,6 +352,16 @@ export interface TorqueConverterRecord<Port = JointHandle> {
   readonly capacityFactor: readonly (readonly [number, number])[];
   readonly torqueRatio: readonly (readonly [number, number])[];
   readonly speedReference: 'pump' | 'stator';
+  /** Lumped oil temperature scales the capacity coefficient K. */
+  readonly thermal?: {
+    readonly heatCapacity: number;
+    readonly ambientTemperature: number;
+    readonly cooling: number;
+    readonly initialEnergy: number;
+    readonly capacityScale?: readonly (readonly [number, number])[];
+    /** Stored energy, fluid work, cooler rejection and transfer to gearbox packs in J. */
+    readonly state: Float64Array;
+  };
   readonly impulse: Float64Array;
   readonly force: Float64Array;
 }

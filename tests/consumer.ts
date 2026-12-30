@@ -48,6 +48,8 @@ import {
   createSimplexCache,
   shapeDistance,
   type ShapeMotion,
+  type MotionTangents,
+  applyShellTire,
   type SimplexCache,
   sampleTireEnvelope,
   type TireEnvelopeContact,
@@ -579,4 +581,14 @@ export function continuousSearch(world: World, bytes: Uint8Array, options: Box3D
     replay: simplexCache.stats,
     hooks: box3DContactHooks(world, options),
   };
+}
+
+export function curvedProbe(tangents: MotionTangents) {
+  return sampleShapeMotion({ shape: { type: 'sphere', radius: 0.2 }, tangents }, 0.5);
+}
+
+export function sampleTireLoads(source: string) {
+  const scene = loadScenario(source, 'yaml');
+  const tread = scene.shellTires.get('tread');
+  if (tread) return applyShellTire(scene.world, tread, 0.0005).force;
 }

@@ -19,6 +19,10 @@ export interface NscContactOptions {
   readonly minBounceSpeed?: number;
   /** Measure the rebound target before external loads (default) or after the free velocity update. */
   readonly bouncePhase?: 'incoming' | 'free';
+  /** Defaults to 'bounded'. The 'chrono10' diagnostic requires warmStart: false.
+   * WARNING: With rollingFriction > 0 and spinningFriction = 0, it applies
+   * an unbounded twist reaction even at separated, unloaded contact points. */
+  readonly spinProjection?: 'bounded' | 'chrono10';
 }
 
 const options = new Set([
@@ -27,6 +31,7 @@ const options = new Set([
   'maxRecoverySpeed',
   'minBounceSpeed',
   'bouncePhase',
+  'spinProjection',
 ]);
 
 export function validateNsc(world: World, hooks: StepHooks) {
@@ -45,6 +50,13 @@ export function validateNsc(world: World, hooks: StepHooks) {
     );
   for (const key of options) {
     const value = settings[key];
+    if (key === 'spinProjection') {
+      if (value !== undefined && value !== 'bounded' && value !== 'chrono10')
+        throw new RangeError('invalid nscContact.spinProjection');
+      if (value === 'chrono10' && solver?.warmStart !== false)
+        throw new RangeError("nscContact.spinProjection 'chrono10' requires warmStart: false");
+      continue;
+    }
     if (key === 'bouncePhase') {
       if (value !== undefined && value !== 'incoming' && value !== 'free')
         throw new RangeError('invalid nscContact.bouncePhase');

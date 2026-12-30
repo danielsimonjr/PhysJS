@@ -934,7 +934,8 @@ export function prepareConstraints(
           ? Math.min(Number.MAX_VALUE, spinning + friction * length(sub(point.position, center)))
           : spinning,
         angular,
-        coupling
+        coupling,
+        nsc?.spinProjection === 'chrono10' ? (nsc.omega ?? 1) : undefined
       );
       const persisted = sample?.persisted ?? warm !== undefined;
       // A geometric match carries identity only. Never seed a cold frame

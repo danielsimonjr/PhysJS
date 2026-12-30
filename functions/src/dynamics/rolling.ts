@@ -37,6 +37,8 @@ export interface RollingBlock<R> {
   mass: number[][];
   /** Projection onto the range of the response for singular blocks. */
   range?: number[][];
+  /** Relaxation of a diagnostic, load-independent Chrono 10 twist row. */
+  chronoSpinOmega?: number;
 }
 
 interface Point<R> {
@@ -97,15 +99,19 @@ export function pointResistance<R extends Impulse>(
   rolling: number,
   spinning: number,
   make: Make<R>,
-  coupling: Coupling<R>
+  coupling: Coupling<R>,
+  chronoSpinOmega?: number
 ) {
   const blocks: RollingBlock<R>[] = [];
   if (rolling)
     blocks.push(
       block('rolling', dims === 2 ? [[0, 0, 1]] : tangents, rolling, [normal], make, coupling)
     );
-  if (spinning && dims === 3)
-    blocks.push(block('spinning', [axis], spinning, [normal], make, coupling));
+  if (dims === 3 && (spinning || (rolling && chronoSpinOmega))) {
+    const spin = block('spinning', [axis], spinning, [normal], make, coupling);
+    if (!spinning && chronoSpinOmega) spin.chronoSpinOmega = chronoSpinOmega;
+    blocks.push(spin);
+  }
   return blocks;
 }
 
@@ -167,6 +173,13 @@ function sweep<R extends Impulse>(
   speed: ((row: R) => number) | undefined,
   apply: (row: R, delta: number) => void
 ) {
+  if (b.chronoSpinOmega !== undefined) {
+    // The native zero spinning-length branch skips the axial bound while
+    // rolling is active. A single scalar twist row remains in the block.
+    const row = b.rows[0]!;
+    if (speed) apply(row, -b.chronoSpinOmega * b.mass[0]![0]! * speed(row));
+    return;
+  }
   const load = b.normals.reduce((sum, r) => sum + r.impulse, 0);
   const correction = speed && multiply(b.mass, b.rows.map(speed));
   const requested = b.rows.map((r, i) => r.impulse - (correction?.[i] ?? 0));
@@ -187,7 +200,9 @@ export function sweepResistance<R extends Impulse>(
 /** Keep each law separate. A rotating normal must never turn an old
  * rolling couple into a new twist, or vice versa. */
 export function cacheResistance<R extends Impulse>(p: Point<R>, dt: number): Angular | undefined {
-  if (!p.normal.impulse || !(p.rolling || p.resistance.length)) return;
+  if (!(p.rolling || p.resistance.length)) return;
+  // An unloaded diagnostic spin row is reportable but never warm-started.
+  if (!p.normal.impulse && !p.resistance.some((b) => b.chronoSpinOmega !== undefined)) return;
   const result: Partial<Record<Kind, number[]>> = {};
   const collect = (b: RollingBlock<R>, fraction: number) => {
     const value = b.rows.reduce(

@@ -99,3 +99,35 @@ At 2 m/s tangential speed, 1 mm gap, friction 0.8 and a 2 ms step, the first pro
 | Rolling resistance of 2 or 3 mm | 2 | 0.000417 | 0.291 |
 
 The rolling cases have a maximum difference of 0.00215 rad/s in the angular velocity vector projected onto the tangent plane. In the tilted case Chrono reduces the initial spin about the normal from 0.3 rad/s to about 0.000002 rad/s. PhysJS preserves that spin at zero twist resistance. The [tests](../../functions/tests/nsc-contact.test.ts) check the transverse error and the preserved spin separately. These measurements do not bound the error in stacks or constrained machinery.
+
+### Reproducing the Chrono 10 spin response
+
+**Warning** — the following compatibility setting can arrest spin across a gap with zero normal load. Keep the default `spinProjection: 'bounded'` for physical torque limits.
+
+```ts
+const world = createWorld({
+  dims: 3,
+  solver: { iterations: 160, warmStart: false, contactMargin: 0.004 },
+});
+// Both surfaces in this experiment have rollingFriction of 0.003 m
+// and spinningFriction of 0 m.
+step(world, 0.002, {
+  nscContact: { spinProjection: 'chrono10', tolerance: 1e-13 },
+});
+```
+
+The switch applies only when the mixed per-point `rollingFriction` is positive and `spinningFriction` is exactly zero. Dimensionless `rollingResistance` alone does not activate it. A positive spinning length always limits the axial impulse to that length times the normal impulse. Removing both lengths disables both per-point couples. Changes to collider materials or contact overrides take effect on the next solve.
+
+At an active point the diagnostic applies an equal and opposite angular impulse about the normal. In each sweep its change is minus `omega` times the relative spin divided by the combined inverse inertia about that axis. A locked axis with zero response gets no impulse. Without any other coupling each sweep multiplies remaining relative spin by `1 − omega`. The impulse has no normal-load limit. Read the signed world couple on B from `postSolve.angularImpulse` in N m s, including at zero normal impulse. Use `warmStart: false` throughout the comparison. A cached couple would be clipped to zero by the physical zero-length bound, and a load-independent impulse from an old contact must not carry into a new contact or another material. The solver rejects the compatibility option with warm starting enabled.
+
+The [native controls](../../functions/tests/fixtures/chrono-nsc-spin.json) use the previous Chrono setup with a 2 ms step. A 10 kg, 0.2 m sphere with 3 mm rolling length starts at −3 rad/s about the normal, 3 mm above the box and moving away at 1 m/s. At zero spinning length Chrono and the diagnostic apply +0.48 N m s on the sphere despite zero normal impulse. With 1 mm spinning length both preserve −3 rad/s. Beyond the contact envelope at 6 mm both preserve spin regardless of length.
+
+| Single-step cases | Count | Peak relative spin error, bounded (rad/s) | Peak relative spin error, chrono10 (rad/s) |
+| --- | ---: | ---: | ---: |
+| Positive rolling length, zero spinning length | 16 | 3.240 | 0.00000192 |
+| Positive spinning length | 13 | 0.00493 | 0.00493 |
+| Both lengths zero | 3 | <1e−12 | <1e−12 |
+
+The controls include a moving 6 kg sphere, tilted contacts, finite sweeps at relaxation factors 0.75, 1 and 1.2, and sliding. A separate six-step run changes both materials on a loaded pair at 10 m/s² gravity and reverses the input spin. Reducing the spinning length from 10 µm to exactly zero changes the measured output from 1.999987 to approximately 0 rad/s for a 2 rad/s input. The diagnostic stays within 0.000961 rad/s on this sequence. A TypeScript checkpoint before the zero crossing replays exactly in Wasm.
+
+The diagnostic reproduces the measured axial discontinuity only. Normal loads and transverse rolling remain subject to PhysJS constraints. For example, after a 1 mm overlap impact at 1 m/s with no sliding friction, Chrono gives about 0.04537 N m s of rolling impulse against 14.99983 N s of normal impulse. A 3 mm bound permits about 0.04500 N m s. PhysJS retains that bound. These tests cover isotropic spheres, with no guarantee of matching anisotropic inertia, interacting patches or native solver ordering.

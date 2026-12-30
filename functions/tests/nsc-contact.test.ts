@@ -12,6 +12,8 @@ import {
   getPosition,
   restore,
   runPhysicsJob,
+  setAngularVelocity,
+  setColliderMaterial,
   snapshot,
   step,
   type BodyHandle,
@@ -20,6 +22,7 @@ import {
   type World,
 } from '../src/index';
 import cases from './fixtures/chrono-nsc.json';
+import spinCases from './fixtures/chrono-nsc-spin.json';
 
 const zero = [0, 0, 0],
   tolerance = 1e-13;
@@ -34,7 +37,8 @@ function ball(
   angularVelocity: number[],
   friction = 0.8,
   restitution = 0,
-  rollingFriction = 0
+  rollingFriction = 0,
+  spinningFriction = 0
 ) {
   const h = addBody(w, { type: 'dynamic', position, linearVelocity, angularVelocity });
   addCollider(w, h, {
@@ -43,10 +47,18 @@ function ball(
     friction,
     restitution,
     rollingFriction,
+    spinningFriction,
   });
   return h;
 }
-function plane(w: World, n: number[], friction = 0.8, restitution = 0, rollingFriction = 0) {
+function plane(
+  w: World,
+  n: number[],
+  friction = 0.8,
+  restitution = 0,
+  rollingFriction = 0,
+  spinningFriction = 0
+) {
   const h = addBody(w, { type: 'static' });
   addCollider(w, h, {
     shape: { type: 'halfSpace', normal: n },
@@ -54,6 +66,7 @@ function plane(w: World, n: number[], friction = 0.8, restitution = 0, rollingFr
     friction,
     restitution,
     rollingFriction,
+    spinningFriction,
   });
   return h;
 }
@@ -254,6 +267,8 @@ it('rejects conflicting NSC modes and invalid controls before changing the world
     { tolerance: -1 },
     { unknown: 1 },
     { bouncePhase: 'late' },
+    { spinProjection: 'unbounded' },
+    { spinProjection: 'chrono10' },
     null,
   ]) {
     expect(() => step(w, dt, { nscContact: options as NscContactOptions })).toThrow(/nscContact/);
@@ -277,4 +292,174 @@ it('rejects conflicting NSC modes and invalid controls before changing the world
     expect(() => step(trial, dt, { nscContact: {} })).toThrow(/nscContact/);
     expect(checksum(trial)).toBe(before);
   }
+});
+
+it('isolates Chrono 10 zero-length spin on a rolling material and preserves positive torque bounds', () => {
+  const wasm = createWasmStepper();
+  for (const row of spinCases.steps) {
+    const { angle, dynamic, spin, speed, mu, gap, iterations, omega, rolling, twist } = row;
+    const s = Math.sin(angle / 2) / Math.sqrt(14);
+    const rotation = [Math.cos(angle / 2), s, 2 * s, 3 * s];
+    const rotate = (v: number[]) => Array.from(quaternionRotate(rotation, v));
+    const n = rotate([0, 1, 0]);
+    const along = (v: readonly number[]) => v.reduce((sum, x, k) => sum + x * n[k]!, 0);
+    const w = createWorld({
+      dims: 3,
+      gravity: zero,
+      solver: { iterations, warmStart: false, contactMargin: 0.004 },
+    });
+    const a = dynamic
+      ? ball(
+          w,
+          0.25,
+          6,
+          rotate([0, -0.25, 0]),
+          rotate([-0.2, 0, 0.4]),
+          rotate([1.4, 0.7, -0.9]),
+          mu,
+          0,
+          rolling,
+          twist
+        )
+      : plane(w, n, mu, 0, rolling, twist);
+    const b = ball(
+      w,
+      0.2,
+      10,
+      rotate([0, 0.2 + gap, 0]),
+      rotate(speed),
+      rotate(spin),
+      mu,
+      0,
+      rolling,
+      twist
+    );
+    const initial = snapshot(w);
+    const unbounded = rolling > 0 && twist === 0;
+    let bounded: string | undefined;
+    for (const spinProjection of ['bounded', 'chrono10'] as const) {
+      let result: string | undefined;
+      for (const advance of [step, wasm]) {
+        restore(w, initial);
+        let count = 0,
+          couple = 0;
+        advance(w, row.dt, {
+          nscContact: { omega, tolerance, spinProjection },
+          postSolve(p) {
+            ++count;
+            const v = p.angularImpulse ?? zero;
+            const signed = along(v);
+            const perpendicular = v.map((x, k) => x - n[k]! * signed);
+            expect(length(perpendicular)).toBeLessThanOrEqual(rolling * p.normalImpulse + 1e-9);
+            if (!unbounded || spinProjection === 'bounded')
+              expect(Math.abs(signed)).toBeLessThanOrEqual(twist * p.normalImpulse + 1e-9);
+            if (row.gap > 0 && row.speed[1]! > 0) expect(p.normalImpulse).toBeCloseTo(0, 12);
+            couple += (p.contact.bodyB === b ? 1 : -1) * signed;
+          },
+        });
+        expect(count).toBe(row.contacts);
+        const rateB = along(getAngularVelocity(w, b));
+        const rateA = along(getAngularVelocity(w, a));
+        expect(couple).toBeCloseTo(0.16 * (rateB - spin[1]!), 10);
+        if (dynamic) expect(-couple).toBeCloseTo(0.15 * (rateA - 0.7), 10);
+        if (unbounded && spinProjection === 'bounded') {
+          expect(rateB).toBeCloseTo(spin[1]!, 10);
+        } else {
+          const axial = along(row.b.slice(3)) - along(row.a.slice(3));
+          expect(Math.abs(rateB - rateA - axial)).toBeLessThan(twist ? 0.005 : 0.000002);
+          for (const [h, state] of [
+            [a, row.a],
+            [b, row.b],
+          ] as const) {
+            expect(length(difference(getLinearVelocity(w, h), state.slice(0, 3)))).toBeLessThan(
+              0.0006
+            );
+            expect(length(difference(getAngularVelocity(w, h), state.slice(3)))).toBeLessThan(
+              0.006
+            );
+          }
+          if (dynamic && iterations <= 2) {
+            // The scalar relaxed twist correction multiplies the remaining
+            // relative spin by 1 - omega on each sweep.
+            expect(rateB - rateA).toBeCloseTo((spin[1]! - 0.7) * (1 - omega) ** iterations, 10);
+          }
+        }
+        const key = checksum(w);
+        if (result !== undefined) expect(key).toBe(result);
+        if (!unbounded && bounded !== undefined) expect(key).toBe(bounded);
+        result = key;
+      }
+      if (spinProjection === 'bounded') bounded = result;
+    }
+  }
+}, 60000);
+
+it('switches spin limits on a live pair through both signs and a restored checkpoint', () => {
+  for (const spinProjection of ['bounded', 'chrono10'] as const) {
+    const w = createWorld({
+      dims: 3,
+      gravity: [0, -10, 0],
+      solver: { iterations: 120, warmStart: false, contactMargin: 0.004 },
+    });
+    plane(w, [0, 1, 0], 0);
+    const b = ball(w, 0.2, 10, [0, 0.2, 0], zero, zero, 0);
+    const states: string[] = [];
+    let checkpoint = snapshot(w);
+    for (const [pass, advance] of [step, createWasmStepper()].entries()) {
+      if (pass) restore(w, checkpoint);
+      for (let i = pass ? 2 : 0; i < spinCases.changes.length; ++i) {
+        if (!pass && i === 2) checkpoint = snapshot(w);
+        const row = spinCases.changes[i]!;
+        const rollingFriction = row[0]!,
+          spinningFriction = row[1]!,
+          rate = row[2]!;
+        for (const h of w.colliders.byHandle.keys())
+          setColliderMaterial(w, h, { rollingFriction, spinningFriction });
+        setAngularVelocity(w, b, [0, rate, 0]);
+        let count = 0;
+        advance(w, dt, {
+          nscContact: { tolerance, spinProjection },
+          postSolve: () => {
+            count++;
+          },
+        });
+        expect(count).toEqual(row[3]!);
+        const value = getAngularVelocity(w, b)[1]!;
+        if (!spinningFriction && spinProjection === 'bounded') expect(value).toBeCloseTo(rate, 11);
+        else expect(Math.abs(value - row[5]!)).toBeLessThan(0.001);
+        expect(Math.abs(getLinearVelocity(w, b)[1]! - row[4]!)).toBeLessThan(0.00008);
+        if (pass) expect(checksum(w)).toEqual(states[i]!);
+        else states.push(checksum(w));
+      }
+    }
+  }
+});
+
+it('returns unloaded spin reactions from independent worker islands only on explicit request', async () => {
+  const w = createWorld({
+    dims: 3,
+    gravity: zero,
+    solver: { iterations: 5, warmStart: false, contactMargin: 0.004 },
+  });
+  plane(w, [0, 1, 0], 0, 0, 0.003);
+  const bodies = [0, 1, 2].map((x) =>
+    ball(w, 0.2, 10, [x, 0.203, 0], [0, 1, 0], [0, -3, 0], 0, 0, 0.003)
+  );
+  const original = structuredClone(w);
+  const parallel = createParallelStepper([localWorker(), localWorker()]);
+  const nscContact = { spinProjection: 'chrono10' } as const;
+  step(original, dt, { nscContact });
+  let count = 0;
+  const report = await parallel(w, dt, {
+    nscContact,
+    postSolve(p) {
+      count++;
+      expect(p.normalImpulse).toBe(0);
+      expect(Math.abs(p.angularImpulse![1]!)).toBeCloseTo(0.48, 11);
+    },
+  });
+  expect(count).toBe(3);
+  expect(report.jobs).toBe(2);
+  for (const b of bodies) expect(getAngularVelocity(w, b)[1]).toBeCloseTo(0, 11);
+  expect(checksum(w)).toEqual(checksum(original));
 });

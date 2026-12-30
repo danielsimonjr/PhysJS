@@ -7,6 +7,7 @@ import {
   type AncfBrick,
   type SparseAncfBrick,
 } from './ancf-brick';
+import { prepareAssumed, assumedAssembly, assumedState, modeValues } from './ancf-shell-3423';
 import { brickParameters } from './ancf-brick-shape';
 export {
   ancfBrickFace,
@@ -127,7 +128,7 @@ export interface AncfShellElement {
   readonly midsurfaceOffset?: number;
   /** Local section axes and physical ply positions (default), or Chrono 10 replay. */
   readonly formulation?: 'section' | 'chrono-10';
-  /** Standard and full stations per ply are 4×4×2 and 7×7×3 for 3443, 3×3×2 and 5×5×5 for 3833. */
+  /** Standard and full stations per ply are 2³ and 3³ for 3423, 4×4×2 and 7×7×3 for 3443, 3×3×2 and 5×5×5 for 3833. */
   readonly integration?: 'standard' | 'full';
   /** Uniform follower pressure in Pa at the stack center. */
   readonly followerPressure?: number;
@@ -152,14 +153,29 @@ export interface AncfShell3833Options extends Omit<AncfShellOptions, 'nodes' | '
   readonly family: '3833';
   readonly nodes: readonly AncfShell3833Node[];
 }
-export type AncfShellInput = AncfShellOptions | AncfShell3833Options | AncfBrickOptions;
+// The 3423 has an independent position and one director at each corner.
+export interface AncfShell3423Node extends Omit<
+  AncfShellNode,
+  'gradientX' | 'gradientY' | 'fixed' | 'load'
+> {
+  /** Six restraints in position then gradientZ order. */
+  readonly fixed?: readonly boolean[];
+  /** Translational forces (N) then conjugate director loads (N m). */
+  readonly load?: readonly number[];
+}
+export interface AncfShell3423Options extends Omit<AncfShellOptions, 'nodes' | 'family'> {
+  readonly family: '3423';
+  readonly nodes: readonly AncfShell3423Node[];
+}
+export type AncfShellInput =
+  AncfShellOptions | AncfShell3423Options | AncfShell3833Options | AncfBrickOptions;
 export interface AncfShell
   extends ShellSurfaceState, Omit<Structure, 'type' | 'stiffness' | 'elements'> {
   readonly type: 'ancf-shell';
-  readonly family: '3443' | '3833' | '3843';
+  readonly family: '3423' | '3443' | '3833' | '3843';
   /** For 3843 the elements array contains only the exterior faces. */
   readonly bricks?: readonly AncfBrickCell[];
-  readonly dofsPerNode: 12 | 9;
+  readonly dofsPerNode: 12 | 9 | 6;
   readonly elements: readonly AncfShellPanel[];
   /** Number of ANCF nodes. Six coordinates per sphere follow all shell blocks. */
   readonly shellNodes: number;
@@ -179,7 +195,7 @@ const xyz = [0, 1, 2];
 function panel(
   input: AncfShellElement,
   rest: Float64Array,
-  family: '3443' | '3833'
+  family: '3423' | '3443' | '3833'
 ): AncfShellPanel {
   fields('ANCF shell element', input, [
     'nodes',
@@ -202,7 +218,7 @@ function panel(
     midsurfaceOffset = 0,
   } = input;
   const count = family === '3833' ? 8 : 4;
-  const stride = count === 8 ? 9 : 12;
+  const stride = family === '3423' ? 6 : count === 8 ? 9 : 12;
   if (
     !Array.isArray(nodes) ||
     nodes.length !== count ||
@@ -235,7 +251,9 @@ function panel(
         'alphaDamp',
       ]);
       const { angle = 0, ...material } = l;
-      const half = scalar('angle', angle, 'finite') * (formulation === 'chrono-10' ? -0.5 : 0.5);
+      const half =
+        scalar('angle', angle, 'finite') *
+        (family !== '3423' && formulation === 'chrono-10' ? -0.5 : 0.5);
       return { ...material, materialRotation: [Math.cos(half), 0, 0, Math.sin(half)] };
     }),
   });
@@ -254,7 +272,7 @@ function panel(
   // 3443 stiffness in opposite senses. Resolve both in the in-plane
   // basis, where the principal transverse shear axes are at 2*angle.
   const plies = section.layers.map((layer, i) => {
-    if (formulation !== 'chrono-10' || !layer.orthotropic) return layer;
+    if (family === '3423' || formulation !== 'chrono-10' || !layer.orthotropic) return layer;
     const a = layers[i]!.angle ?? 0;
     const c = Math.cos(2 * a),
       s = Math.sin(2 * a);
@@ -268,7 +286,7 @@ function panel(
   });
   const depth = shellDepth(geometry, plies);
   const determinant = shellJacobian(geometry, initial, depth);
-  return {
+  const e = {
     ...geometry,
     nodes: nodes.slice(),
     dofs,
@@ -278,6 +296,7 @@ function panel(
     layers: plies,
     points: plies.flatMap((l) => shellPoints(geometry, initial, l)),
   };
+  return family === '3423' ? { ...e, assumed: prepareAssumed(e) } : e;
 }
 
 function initialize(options: AncfShellInput, sparse: boolean) {
@@ -301,26 +320,24 @@ function initialize(options: AncfShellInput, sparse: boolean) {
   if (!Array.isArray(options.elements) || !options.elements.length)
     throw new RangeError('Expected ANCF shell elements');
   const { family = '3443' } = options;
-  if (family !== '3443' && family !== '3833') throw new RangeError('Invalid ANCF shell family');
-  const dofsPerNode: 9 | 12 = family === '3833' ? 9 : 12;
+  if (family !== '3423' && family !== '3443' && family !== '3833')
+    throw new RangeError('Invalid ANCF shell family');
+  const dofsPerNode: 6 | 9 | 12 = family === '3423' ? 6 : family === '3833' ? 9 : 12;
   const shellNodes = options.nodes.length;
   const size = dofsPerNode * shellNodes;
   const sphereContact =
     options.sphereContact === undefined
       ? undefined
-      : prepareShellContact(
-          options.sphereContact,
-          size,
-          options.elements.length,
-          family === '3833'
-        );
+      : prepareShellContact(options.sphereContact, size, options.elements.length, family);
   if (!sparse && size + 6 * (sphereContact?.spheres.length ?? 0) > 1536)
     throw new RangeError('Dense ANCF shell with spheres accepts at most 1536 coordinates');
   const build = absoluteNodes(
     options,
-    family === '3833'
-      ? ['position', 'gradientZ', 'curvatureZ']
-      : ['position', 'gradientX', 'gradientY', 'gradientZ'],
+    family === '3423'
+      ? ['position', 'gradientZ']
+      : family === '3833'
+        ? ['position', 'gradientZ', 'curvatureZ']
+        : ['position', 'gradientX', 'gradientY', 'gradientZ'],
     'shell',
     sphereContact?.spheres
   );
@@ -395,16 +412,10 @@ function assemble(s: Model, u: Float64Array, add: SpatialAdd, rate?: TrialRate, 
       rate && e.layers.some((l) => l.alphaDamp > 0)
         ? shellCoordinates(rate.velocity, e.dofs)
         : undefined;
-    const r = ancfMaterialAssembly(
-      e,
-      localState(e, u),
-      v,
-      true,
-      internal,
-      add,
-      rate?.inverseStep ?? 0,
-      D
-    );
+    const du = localState(e, u);
+    const r = e.assumed
+      ? assumedAssembly(e, e.assumed, du, v, internal, add, rate?.inverseStep ?? 0, D)
+      : ancfMaterialAssembly(e, du, v, true, internal, add, rate?.inverseStep ?? 0, D);
     strainEnergy += r.energy;
     materialPower += r.power;
   }
@@ -465,10 +476,11 @@ function location(s: Model, index: number, xi: number, eta: number, zeta: number
   const p = shellStation(e, e.initial, (xi + 1) / 2, (eta + 1) / 2, z, layer);
   return { e, p, z, layer };
 }
-function materialPoint(s: Model, { e, p, z, layer }: ReturnType<typeof location>) {
+function materialPoint(s: Model, { e, p, z, layer }: ReturnType<typeof location>, tied = false) {
   const u = localState(e, finite(s.displacement)),
     v = shellCoordinates(finite(s.velocity), e.dofs);
-  const state = ancfPointState(p, z, u, v, layer);
+  const assumed = e.assumed ? assumedState(e, e.assumed, p, layer, z, u, v, tied) : undefined;
+  const state = ancfPointState(p, z, u, v, tied ? { ...layer, alphaDamp: 0 } : layer, assumed);
   const transform = (a: number[][]) =>
     xyz.map((i) =>
       xyz.map((j) => {
@@ -522,6 +534,53 @@ export function ancfShellLayerPoint(
 ) {
   if (!Number.isSafeInteger(layer) || layer < 0) throw new RangeError('Invalid ANCF shell layer');
   return materialPoint(s, location(s, index, xi, eta, zeta, layer));
+}
+/** Assumed natural strain and its elastic stress before enhancement,
+ * at a normalized whole-panel point in the requested 3423 material.
+ * Use ancfShellLayerPoint for the actual enhanced state of a ply. */
+export function ancfShellTiedPoint(
+  s: Model,
+  index: number,
+  layer: number,
+  xi: number,
+  eta: number,
+  zeta = 0
+) {
+  const at = location(s, index, xi, eta, zeta);
+  const l = at.e.layers[layer];
+  if (!at.e.assumed || !Number.isSafeInteger(layer) || !l)
+    throw new RangeError('Expected a 3423 shell layer');
+  // The native section diagnostic evaluates the unrotated chart.
+  const material =
+    at.e.formulation === 'chrono-10'
+      ? {
+          ...l,
+          materialAxes: [
+            [1, 0, 0],
+            [0, 1, 0],
+            [0, 0, 1],
+          ],
+        }
+      : l;
+  const p = shellStation(at.e, at.e.initial, (xi + 1) / 2, (eta + 1) / 2, at.z, material);
+  return materialPoint(s, { ...at, layer: l, p }, true);
+}
+/** Five condensed enhanced strain coefficients and rates in a 3423 layer. */
+export function ancfShellStrainModes(s: Model, index: number, layer: number) {
+  const e = s.elements[index];
+  if (
+    !Number.isSafeInteger(index) ||
+    !e?.assumed ||
+    !Number.isSafeInteger(layer) ||
+    !e.layers[layer]
+  )
+    throw new RangeError('Expected a 3423 shell layer');
+  return modeValues(
+    e.assumed.modes[layer]!,
+    e.initial,
+    localState(e, finite(s.displacement)),
+    shellCoordinates(finite(s.velocity), e.dofs)
+  );
 }
 /** Work-conjugate generalized load from a concentrated world force at a material point. */
 export function ancfShellPointLoad(

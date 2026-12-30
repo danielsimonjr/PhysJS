@@ -89,7 +89,7 @@ function prepare(input: AncfShellSurfaceLoad, elements: AncfShellPanel[]): Field
     throw new RangeError('Expected surface zeta in [-1,1]');
   if (area !== 'reference' && area !== 'current') throw new TypeError('Invalid ANCF surface area');
   if (e.boundary && zeta !== 0) throw new RangeError('Use zeta zero on a brick boundary');
-  const chrono = !e.boundary && e.formulation === 'chrono-10';
+  const chrono = !e.boundary && e.family !== '3423' && e.formulation === 'chrono-10';
   const { normal = chrono ? 'director' : 'geometric', order = chrono ? 1 : 5 } = input;
   if (normal !== 'geometric' && normal !== 'director')
     throw new TypeError('Invalid ANCF pressure direction');

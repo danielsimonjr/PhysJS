@@ -175,7 +175,7 @@ export function initializeBrick(
   const faces = exterior(sections);
   const size = 12 * nodes.length;
   const probes =
-    contact === undefined ? undefined : prepareShellContact(contact, size, faces.length, false);
+    contact === undefined ? undefined : prepareShellContact(contact, size, faces.length, '3843');
   if (probes?.zeta) throw new RangeError('Use zeta zero on a brick boundary');
   if (!sparse && size + 6 * (probes?.spheres.length ?? 0) > 1536)
     throw new RangeError('Dense ANCF brick mesh accepts at most 1536 coordinates');

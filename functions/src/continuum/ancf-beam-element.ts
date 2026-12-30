@@ -203,7 +203,7 @@ function fields(p: Station, u: V[], v?: V[]) {
   for (const [i, j] of shear) rate.push(V ? inner(F[i]!, V[j]!) + inner(F[j]!, V[i]!) : 0);
   return { F, V, strain, rate };
 }
-function stress(e: BeamConstitutive, strain: V, poisson: boolean, full: boolean) {
+export function stress(e: BeamConstitutive, strain: V, poisson: boolean, full: boolean) {
   const m = e.orthotropic;
   const normal = [
     e.young * strain[0]!,
@@ -274,8 +274,17 @@ export function beamPoint(
 }
 
 /** Three-dimensional strain, rate and true stress for a material station. */
-export function ancfPointState(p: Station, z: number, u: V[], v: V[], layer: AncfBeamLayerState) {
-  const { F, strain, rate } = fields(p, u, v);
+export function ancfPointState(
+  p: Station,
+  z: number,
+  u: V[],
+  v: V[],
+  layer: AncfBeamLayerState,
+  assumed?: { strain: V; rate: V }
+) {
+  const compatible = fields(p, u, v);
+  const { F } = compatible;
+  const { strain, rate } = assumed ?? compatible;
   const total = strain.map((x, i) => x + layer.alphaDamp * rate[i]!);
   const S = stress(layer, total, false, true);
   const second = tensor(S);

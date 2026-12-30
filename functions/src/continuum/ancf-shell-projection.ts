@@ -1,4 +1,5 @@
 /** Nearest points on bicubic, biquadratic and triangulated ANCF surface patches. */
+import { bilinear } from './ancf-shell-bilinear';
 import { brickInterpolation } from './ancf-brick-shape';
 import { serendipity } from './ancf-shell-3833';
 import { cubic } from './ancf-contact';
@@ -12,7 +13,7 @@ type V = number[];
 const axes = [0, 1, 2],
   four = [0, 1, 2, 3],
   sign = [0, 1, -1, 0];
-export type AncfShellGeometry = 'hermite' | 'triangles' | 'serendipity';
+export type AncfShellGeometry = 'hermite' | 'triangles' | 'serendipity' | 'bilinear';
 export interface Projection {
   u: number;
   v: number;
@@ -31,6 +32,11 @@ const corners = [
 // End controls along an edge are the endpoint positions, interior
 // controls are displaced by ± one third of the scaled edge derivative.
 export function shellNet(e: AncfShellPanel, q: V[], surface: AncfShellGeometry, z: number) {
+  if (e.family === '3423') {
+    if (surface === 'triangles') return four.map((i) => q[2 * i]!);
+    // Degree-elevate both linear directions exactly.
+    return four.flatMap((j) => four.map((i) => blend(q, bilinear(e, i / 3, j / 3, z).N)));
+  }
   if (e.boundary) {
     const b = e.boundary;
     if (surface === 'triangles') return b.corners.map((i) => q[4 * i]!);
@@ -229,7 +235,9 @@ export function projectionShape(e: AncfShellPanel, foot: Projection, z: number) 
     const slots = (w: V) => {
       const result = Array<number>(e.initial.length).fill(0);
       for (const [i, a] of w.entries())
-        result[(e.family === '3833' ? 3 : 4) * (e.boundary?.corners[i] ?? i)] = a;
+        result[
+          (e.family === '3423' ? 2 : e.family === '3833' ? 3 : 4) * (e.boundary?.corners[i] ?? i)
+        ] = a;
       return result;
     };
     return {
@@ -243,8 +251,10 @@ export function projectionShape(e: AncfShellPanel, foot: Projection, z: number) 
       activeY: linear.dv.some(Boolean),
     };
   }
-  if (e.boundary) {
-    const { N, dx, dy, xx, xy, yy } = brickInterpolation(e, u, v, z, true);
+  if (e.boundary || e.family === '3423') {
+    const { N, dx, dy, xx, xy, yy } = e.boundary
+      ? brickInterpolation(e, u, v, z, true)
+      : bilinear(e, u, v, z, true);
     return { N, x: dx, y: dy, xx, xy, yy, activeX: u > 0 && u < 1, activeY: v > 0 && v < 1 };
   }
   if (e.family === '3833') {

@@ -13,6 +13,7 @@ import type {
   ChainHandle,
   VoxelGridHandle,
   ColliderDescriptor,
+  ColliderMassProperties,
   JointDescriptor,
   JointHandle,
   NumericInput,
@@ -71,7 +72,7 @@ import {
   type VoxelOptions,
 } from './world/voxels';
 import { addChain, type AttachedChainOptions } from './world/chains';
-import { addColliders } from './world/colliders';
+import { addColliders, setAdditionalMass } from './world/colliders';
 import { createWorld } from './world/create-world';
 import { setAxisLocks, type AxisLocks } from './world/mobility';
 import { rejectUnknownKeys, requireRecord } from './world/validate';
@@ -110,6 +111,8 @@ export interface ScenarioAsset {
   readonly axisLocks?: AxisLocks;
   /** Constant force and torque. Instance values replace asset values. */
   readonly persistentLoad?: PersistentLoad;
+  /** Extra mass or complete inertial properties in the authored frame. */
+  readonly additionalMass?: number | ColliderMassProperties;
   readonly solver?: BodySolverOptions;
   readonly colliders?: readonly ColliderDescriptor[];
   /** Chain IDs are local to this asset. Every instance owns separate segments. */
@@ -128,6 +131,8 @@ export interface ScenarioInstance extends Pick<
   readonly axisLocks?: AxisLocks;
   /** Constant force and torque. Instance values replace asset values. */
   readonly persistentLoad?: PersistentLoad;
+  /** Extra mass or complete inertial properties in the authored frame. */
+  readonly additionalMass?: number | ColliderMassProperties;
   readonly solver?: BodySolverOptions;
 }
 
@@ -326,6 +331,7 @@ const assetKeys = new Set([
   'voxelGrids',
   'axisLocks',
   'persistentLoad',
+  'additionalMass',
   'solver',
 ]);
 const instanceKeys = new Set([
@@ -337,6 +343,7 @@ const instanceKeys = new Set([
   'angularVelocity',
   'axisLocks',
   'persistentLoad',
+  'additionalMass',
   'solver',
 ]);
 
@@ -392,12 +399,13 @@ function instantiate(
   world: World,
   asset: ScenarioAsset,
   overrides: Partial<BodyDescriptor> &
-    Pick<ScenarioInstance, 'axisLocks' | 'solver' | 'persistentLoad'>
+    Pick<ScenarioInstance, 'axisLocks' | 'solver' | 'persistentLoad' | 'additionalMass'>
 ) {
   const {
     axisLocks = asset.axisLocks,
     solver,
     persistentLoad = asset.persistentLoad,
+    additionalMass = asset.additionalMass,
     ...state
   } = overrides;
   const body = addBody(world, { ...asset.body, ...state });
@@ -422,6 +430,7 @@ function instantiate(
           resolve(voxelGrids, other, 'voxel neighbor')
         );
   }
+  if (additionalMass !== undefined) setAdditionalMass(world, body, additionalMass);
   if (asset.body.type === 'dynamic' && !Number.isFinite(getMass(world, body)))
     throw new TypeError('dynamic asset requires mass or mass-bearing colliders');
   if (persistentLoad !== undefined) setPersistentLoad(world, body, persistentLoad);

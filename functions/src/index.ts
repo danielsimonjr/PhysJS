@@ -287,6 +287,8 @@ export {
   setSurfaceVelocity,
   setMaterialRules,
   setDensity,
+  getAdditionalMass,
+  setAdditionalMass,
   setColliderMass,
 } from './world/colliders';
 export * from './collision/terrain';

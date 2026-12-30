@@ -196,6 +196,8 @@ export function removeBody(world: World, handle: BodyHandle): void {
   if (frames?.delete(handle) && !frames.size) delete world.bodies.massFrames;
   world.targets?.delete(handle);
   world.locks?.delete(handle);
+  const extra = world.bodies.additionalMass;
+  if (extra?.delete(handle) && !extra.size) delete world.bodies.additionalMass;
   const loads = world.bodies.persistentLoads;
   if (loads?.delete(handle) && !loads.size) delete world.bodies.persistentLoads;
   world.solver.freshContacts?.delete(handle);

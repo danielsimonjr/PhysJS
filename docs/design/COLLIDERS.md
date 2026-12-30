@@ -878,3 +878,26 @@ With hit events enabled on both shapes and one substep, Box2D 3.2.0 and Box3D 0.
 | 2D | 1 | 1.750002 | 0.249649 |
 | 3D | 0 | 0.749999 | 0.249930 |
 | 3D | 1 | 1.750002 | 0.249721 |
+
+## Additional body mass
+
+`setAdditionalMass(world, body, value)` adds inertia without allocating a collider or participating in contact detection. The input replaces any previous addition. Supply zero to clear it. Use `getAdditionalMass` to retrieve an independent copy. This setting persists across edits to colliders and checkpoints. The current dynamic body's properties update immediately.
+
+- A positive number in kg increases the total mass, preserving the collider centre and multiplying every finite collider-derived principal moment by the ratio of new to old mass. Without mass-bearing geometry, only translation responds.
+- A record supplies `mass`, `inertia` and optionally `centroid` and `rotation` in the original body frame. Use one polar moment in 2D, three principal moments and an optional unit quaternion in 3D. Each moment is about the extra mass's own centroid. An automatic mass frame follows the combined centre and principal axes. A fixed principal frame requires the combined centre and tensor to match that frame.
+- The calculation starts from mass-bearing colliders. A manual `setMassProperties` override lasts only until the next recomputation. Non-dynamic bodies retain their additional mass setting for a subsequent return to dynamic motion.
+
+```ts
+import { addBody, addCollider, createWorld, setAdditionalMass } from '@danielsimonjr/physjs';
+
+const world = createWorld({ dims: 2 });
+const body = addBody(world, { type: 'dynamic', massFrame: 'automatic' });
+addCollider(world, body, { shape: { type: 'circle', radius: 1 }, density: 1 });
+setAdditionalMass(world, body, { mass: 2, centroid: [0.5, 0], inertia: [0.1] });
+```
+
+In a JSON or YAML scenario set `additionalMass` alongside `body` on the asset, or supply it on an instance to override that value. The loader computes the resulting mass frame before evaluating an off-centre persistent force.
+
+### Rapier added mass comparison
+
+The [added mass test](../../functions/tests/additional-mass.test.ts) repeats 168 Rapier 0.21.0 measurements in 2D and 3D, changing mass, removing shapes and restoring a different one. The largest absolute differences were below 2.4 × 10⁻⁷ kg for finite mass, 5.2 × 10⁻⁸ m for the mass centre, 2.7 × 10⁻⁵ per kg m² for inverse inertia and 2.7 × 10⁻⁵ rad/s for angular velocity after an impulse. When both contributions vanish, Rapier reports zero mass and PhysJS reports Infinity. Both have zero inverse mass. The comparison maps the two readings to the same no-response case.

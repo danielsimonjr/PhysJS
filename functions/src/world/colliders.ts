@@ -32,6 +32,7 @@ import {
   type BodyHandle,
   type ChainHandle,
   type ColliderDescriptor,
+  type ColliderMassProperties,
   type ContactEventThresholds,
   type ColliderHandle,
   type ColliderRecord,
@@ -393,7 +394,8 @@ function recenter(
   body: BodyHandle,
   added: ColliderRecord[],
   removed: ReadonlySet<ColliderHandle>,
-  replacements?: Map<ColliderHandle, ColliderRecord>
+  replacements: Map<ColliderHandle, ColliderRecord> | undefined,
+  extra?: ColliderMassProperties
 ) {
   const parts: ColliderRecord[] = [];
   const sinks: ((record: ColliderRecord) => void)[] = [];
@@ -424,17 +426,20 @@ function recenter(
       rotation: world.dims === 2 ? PLANAR_VIEWS.angle.project(pose.rotation) : pose.rotation,
     };
   });
-  const fit = input.some((d) => d.contributesMass !== false)
-    ? principalCompound(world, input)
-    : {
-        position: [0, 0, 0],
-        rotation: world.dims === 2 ? [0] : [1, 0, 0, 0],
-        colliders: input,
-      };
-  const frame = stageMassFrame(world, body, {
+  const fit =
+    extra || input.some((d) => d.contributesMass !== false)
+      ? fitCompound(world, input, extra)
+      : {
+          position: [0, 0, 0],
+          rotation: world.dims === 2 ? [0] : [1, 0, 0, 0],
+          colliders: input,
+          extraOffset: undefined,
+        };
+  const targetFrame = {
     position: [fit.position[0]!, fit.position[1]!, fit.position[2] ?? 0],
     rotation: world.dims === 2 ? [1, 0, 0, 0] : fit.rotation,
-  });
+  };
+  const frame = stageMassFrame(world, body, targetFrame);
   const records = fit.colliders.map((d, i): ColliderRecord => {
     // Recompute the tensor directly in its new axes. Material and interaction
     // settings, chain turns and packed voxel ownership survive unchanged.
@@ -451,6 +456,8 @@ function recenter(
   });
   return {
     records,
+    targetFrame,
+    extraOffset: fit.extraOffset,
     commit: () => {
       frame();
       records.forEach((c, i) => sinks[i]!(c));
@@ -465,7 +472,8 @@ function aggregate(
   body: BodyHandle,
   added: ColliderRecord[],
   removed: ReadonlySet<ColliderHandle>,
-  replacements?: Map<ColliderHandle, ColliderRecord>
+  replacements?: Map<ColliderHandle, ColliderRecord>,
+  additional: number | ColliderMassProperties = world.bodies.additionalMass?.get(body) ?? 0
 ): () => void {
   const slot = requireSlot(world.bodies, body);
   if (!BODY_TYPES[world.bodies.typeIndex[slot]!]!.dynamic) return () => {};
@@ -486,14 +494,46 @@ function aggregate(
       cross[k]! += c.crossInertia?.[k] ?? 0;
     }
   }
+  const extra = typeof additional === 'object' ? additional : undefined;
   const refit = world.bodies.massFrames?.has(body)
-    ? recenter(world, body, added, removed, replacements)
+    ? recenter(world, body, added, removed, replacements, extra)
     : undefined;
   if (refit) refit.records.forEach(include);
   else {
     for (const [h, c] of world.colliders.byHandle)
       if (!removed.has(h)) include(replacements?.get(h) ?? c);
     for (const c of added) include(c);
+  }
+  const start = world.dims === 2 ? 2 : 0;
+  const scalarOnly = mass === 0 && typeof additional === 'number' && additional > 0;
+  if (extra) {
+    // No collision geometry or handles for the extra inertia. It contributes
+    // about the same origin and axes as the transformed collider records.
+    const frame = refit?.targetFrame;
+    const d = refit?.extraOffset ?? extraCentre(extra);
+    const tensor = shiftedInertia(extra, d);
+    const arm = frame ? quaternionRotate(quaternionConjugate(frame.rotation), d) : d;
+    if (frame && world.dims === 3)
+      rotateTensor(tensor, quaternionToRotationMatrix(frame.rotation).flat(), tensor);
+    mass += extra.mass;
+    for (let i = 0; i < 3; i++) {
+      const m = extra.mass * arm[i]!;
+      first[i]! += m;
+      magnitude += Math.abs(m);
+      inertia[i]! += tensor[4 * i]!;
+    }
+    cross[0]! += tensor[3]!;
+    cross[1]! += tensor[6]!;
+    cross[2]! += tensor[7]!;
+    if (world.dims === 2) inertia[0] = inertia[1] = Infinity;
+  } else if (typeof additional === 'number' && additional > 0) {
+    // A scalar preserves radius of gyration, centre and principal axes.
+    // With no geometry the mass translates but has no angular response.
+    if (mass > 0) {
+      const ratio = 1 + additional / mass;
+      for (let k = start; k < 3; k++) inertia[k]! *= ratio;
+    }
+    mass += additional;
   }
   if (
     !Number.isFinite(mass) ||
@@ -513,7 +553,7 @@ function aggregate(
     refit?.commit();
     if (mass === 0)
       writeMassProperties(world, slot, BODY_FIELDS.mass.initial[0]!, BODY_FIELDS.inertia.initial);
-    else writeMassProperties(world, slot, mass, inertia);
+    else writeMassProperties(world, slot, mass, scalarOnly ? BODY_FIELDS.inertia.initial : inertia);
     refreshDerived(world, slot);
     clearBodyImpulses(world, body);
   };
@@ -535,19 +575,41 @@ export function principalCompound(
   world: World,
   descriptors: readonly ColliderDescriptor[]
 ): PrincipalCompound {
+  const { position, rotation, colliders } = fitCompound(world, descriptors);
+  return { position, rotation, colliders };
+}
+
+function extraCentre(extra: ColliderMassProperties) {
+  return [extra.centroid?.[0] ?? 0, extra.centroid?.[1] ?? 0, extra.centroid?.[2] ?? 0];
+}
+
+function shiftedInertia(extra: ColliderMassProperties, offset: number[]) {
+  const tensor = fixedTensor(extra);
+  parallelAxis(tensor, tensor, extra.mass, offset);
+  return tensor;
+}
+
+function fitCompound(
+  world: World,
+  descriptors: readonly ColliderDescriptor[],
+  extra?: ColliderMassProperties
+): PrincipalCompound & { extraOffset: number[] | undefined } {
   const parts = descriptors.map((d) => buildRecord(world, d));
   const zero = [0, 0, 0];
   const solid = parts.filter((c) => c.contributesMass !== false);
-  const mass = solid.reduce((m, c) => m + c.mass, 0);
+  const mass = solid.reduce((m, c) => m + c.mass, 0) + (extra?.mass ?? 0);
   if (!Number.isFinite(mass) || mass <= 0)
     throw new RangeError('compound needs finite positive mass');
   // Form first moments relative to a nearby point to retain local precision.
-  const origin = solid[0]!.offset ?? zero;
+  const origin = solid[0]?.offset ?? (!solid.length && extra ? extraCentre(extra) : zero);
   const centre = [0, 0, 0];
   for (const c of solid) {
     const offset = centreOffset({ ...c, offset: sub(c.offset ?? zero, origin) });
     for (let k = 0; k < 3; k++) centre[k]! += offset[k]! * (c.mass / mass);
   }
+  const arm = extra ? sub(extraCentre(extra), origin) : zero;
+  if (extra) for (let k = 0; k < 3; k++) centre[k]! += arm[k]! * (extra.mass / mass);
+  const extraOffset = extra ? sub(arm, centre) : undefined;
   const translated = parts.map((c) => sub(sub(c.offset ?? zero, origin), centre));
   const rotation = [1, 0, 0, 0];
   if (world.dims === 3) {
@@ -562,6 +624,10 @@ export function principalCompound(
       const cells = [ix, xy, xz, xy, iy, yz, xz, yz, iz];
       for (let j = 0; j < 9; j++) tensor[j]! += cells[j]!;
     });
+    if (extra && extraOffset) {
+      const terms = shiftedInertia(extra, extraOffset);
+      for (let j = 0; j < 9; j++) tensor[j]! += terms[j]!;
+    }
     const axes = new Float64Array(9);
     // Keep MathTS eigSym3 inputs uniform. After many plain-array calls,
     // Bun 1.4.2 can return NaNs for even an identity Float64Array.
@@ -572,6 +638,7 @@ export function principalCompound(
   const inverse = quaternionConjugate(rotation);
   return {
     position: add(origin, centre).slice(0, world.dims),
+    extraOffset,
     rotation: world.dims === 3 ? rotation : [0],
     colliders: descriptors.map((d, i) => {
       const offset = translated[i]!;
@@ -846,6 +913,34 @@ export function requireWorldShape(world: World, shape: ShapeDescriptor): void {
   if (dims !== world.dims) {
     throw new RangeError(`${shape.type} is a ${dims}-D shape; this world is ${world.dims}-D`);
   }
+}
+
+/** Add to collider-derived mass. Zero clears the addition. A number preserves
+ * the radius of gyration. Full properties are in the authored body frame. */
+export function setAdditionalMass(
+  world: World,
+  body: BodyHandle,
+  value: number | ColliderMassProperties
+) {
+  const store = world.bodies;
+  const slot = requireSlot(store, body);
+  if (!BODY_TYPES[store.typeIndex[slot]!]!.dynamic) throw new RangeError('expected dynamic body');
+  if (value === 0 && !store.additionalMass?.has(body)) return;
+  const next = value === 0 ? 0 : readMassOverride(world, value);
+  const commit = aggregate(world, body, [], new Set(), undefined, next);
+  commit();
+  if (next === 0) {
+    if (store.additionalMass?.delete(body) && !store.additionalMass.size)
+      delete store.additionalMass;
+  } else (store.additionalMass ??= new Map()).set(body, next);
+  wakeBody(world, body);
+}
+
+/** A detached copy, or zero when no mass was added. */
+export function getAdditionalMass(world: World, body: BodyHandle): number | ColliderMassProperties {
+  requireSlot(world.bodies, body);
+  const value = world.bodies.additionalMass?.get(body) ?? 0;
+  return typeof value === 'number' ? value : structuredClone(value);
 }
 
 /** Rebuild the mass properties of a newly dynamic body. */

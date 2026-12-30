@@ -255,7 +255,9 @@ function response(
       // Subtract a common translation before taking the material derivative.
       const origin = u[3 * nodes[0]! + i]!;
       f[i + 3 * j] = nodes.reduce(
-        (sum, node, a) => sum + (u[3 * node + i]! - origin) * gradients[a]![j]!,
+        (sum, node, a) =>
+          sum +
+          (u[3 * node + i]! - (e.hexa?.dimensions && a >= 8 ? 0 : origin)) * gradients[a]![j]!,
         Number(i === j)
       );
     }

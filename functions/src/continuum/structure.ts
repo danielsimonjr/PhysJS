@@ -7,7 +7,13 @@ import {
   hexaEdges,
   type HexaGeometry,
 } from './hexahedron';
-export { hexaVolume, hexaPoint, hexaFaceForces, type HexaGeometry } from './hexahedron';
+export {
+  hexaVolume,
+  hexaPoint,
+  hexaCurvature,
+  hexaFaceForces,
+  type HexaGeometry,
+} from './hexahedron';
 import { eigenmodes } from './modes';
 import { dot, length, neg, sub, unit, add } from '../collision/vector';
 import { fields, finite, gravity, scalar, vector } from './common';
@@ -72,11 +78,22 @@ export interface QuadraticTetraElement extends ElasticElement {
   readonly poisson: number;
 }
 
+/** Optional constraints and generalized loads on a brick's three local
+ * second derivatives, in rr, ss, tt order with world xyz components. */
+export interface HexaCurvature {
+  /** Constrain selected curvature components to zero. Defaults to nine free axes. */
+  readonly fixed?: readonly boolean[];
+  /** Nine generalized loads in N m², conjugate to the curvatures in 1/m. */
+  readonly load?: readonly number[];
+}
+
 /** Eight-node trilinear brick. Use the four corners of the lower face
  * counterclockwise as seen from the upper face, then their upper partners. */
 export interface HexaElement extends ElasticElement {
   readonly type: 'hexa';
   readonly poisson: number;
+  /** Add nine local curvature freedoms on an affine brick. Uses consistent mass. */
+  readonly curvature?: boolean | HexaCurvature;
 }
 
 /** Geometry, materials and loads for the structure. */
@@ -85,7 +102,7 @@ export interface StructureOptions {
   readonly elements: readonly (TrussElement | TetraElement | QuadraticTetraElement | HexaElement)[];
   /** Linear ten-node assembly. Chrono 10 uses a distinct stiffness geometry and corner volume for lumped inertia. */
   readonly quadraticConvention?: 'isoparametric' | 'chrono-10';
-  /** Equal shares per node by default. Consistent mass integrates shape-function products. */
+  /** Consistent inertia is required with curvature and selected automatically in that case. Other meshes default to lumped inertia. */
   readonly massModel?: 'lumped' | 'consistent';
   /** Body acceleration in m/s². Defaults to zero for load cases. */
   readonly gravity?: readonly number[];
@@ -99,9 +116,9 @@ export interface Structure {
   readonly stiffness: readonly (readonly number[])[];
   readonly free: readonly number[];
   readonly elements: readonly StructuralElement[];
-  /** Equal-share mass per node including point masses. The other buffers use xyz triples. */
+  /** Equal-share mass per vertex including point masses. The three extra slots per curvature brick have zero translational mass. */
   readonly mass: Float64Array;
-  /** Full xyz inertia in kg when massModel is consistent, including constrained rows. */
+  /** Full generalized inertia when massModel is consistent, including constrained rows and curvature coupling. */
   readonly massMatrix?: CsrMatrix;
   readonly rest: Float64Array;
   readonly load: Float64Array;
@@ -142,6 +159,8 @@ interface TetraData extends ContinuumData {
 interface HexaData extends ContinuumData {
   readonly type: 'hexa';
   readonly hexa: HexaGeometry;
+  /** Offset in the displacement, velocity, load and reaction buffers of nine internal coordinates. */
+  readonly curvatureOffset?: number;
   readonly quadratic?: never;
 }
 /** Element types accepted by the structural model. */
@@ -150,12 +169,13 @@ export type StructuralElement = (TrussData | TetraData | HexaData) & {
 };
 type Block = (a: number, b: number, i: number, j: number) => number;
 
-/** Linear or quadratic interpolation of the small-strain displacement field. */
+/** Interpolate the small-strain displacement field. */
 function continuum(
   points: number[][],
   young: number,
   poisson: number,
-  convention: NonNullable<StructureOptions['quadraticConvention']>
+  convention: NonNullable<StructureOptions['quadraticConvention']>,
+  enhanced: boolean
 ): { data: TetraData | HexaData; block: Block } {
   scalar('poisson', poisson, 'finite');
   if (poisson <= -1 || poisson >= 0.5) throw new RangeError('poisson must be in (-1, 0.5)');
@@ -164,7 +184,7 @@ function continuum(
   if (points.length !== 4) {
     const data: TetraData | HexaData =
       points.length === 8
-        ? { type: 'hexa', young, lambda, mu, ...hexahedron(points) }
+        ? { type: 'hexa', young, lambda, mu, ...hexahedron(points, enhanced) }
         : { type: 'tetra', young, lambda, mu, ...quadraticTetra(points, convention) };
     const { integration } = (data.hexa ?? data.quadratic)!;
     const block: Block = (a, b, i, j) => {
@@ -225,16 +245,25 @@ function assemble(options: StructureOptions, sparse: boolean): Structure | Spars
     throw new RangeError('Unknown quadraticConvention');
   const { nodes, elements } = options;
   if (!Array.isArray(nodes) || !nodes.length) throw new RangeError('Expected at least one node');
-  if (!sparse && nodes.length > 512)
-    throw new RangeError('Dense structure solver requires 1 to 512 nodes');
   if (!Array.isArray(elements) || !elements.length)
     throw new RangeError('Expected at least one element');
-  const n = 3 * nodes.length;
+  // Preserve all physical vertex indices. Append three independent vector slots
+  // per curvature element, with no fictitious point mass or rigid translation.
+  const enhancedCount = elements.filter((e) => e?.type === 'hexa' && e.curvature).length;
+  if (enhancedCount && options.massModel === 'lumped')
+    throw new RangeError('Hexahedral curvature requires consistent mass');
+  const slots = nodes.length + 3 * enhancedCount;
+  if (!sparse && slots > 512)
+    throw new RangeError(
+      'Dense structure solver requires 1 to 512 nodes including internal vector slots'
+    );
+  const n = 3 * slots;
+  let next = nodes.length;
   const entries = sparse ? new Triplets(n) : undefined;
-  const inertia = massModel === 'consistent' ? new Triplets(n) : undefined;
+  const inertia = massModel === 'consistent' || enhancedCount ? new Triplets(n) : undefined;
   const rest = new Float64Array(n),
     load = new Float64Array(n),
-    mass = new Float64Array(nodes.length);
+    mass = new Float64Array(slots);
   const free: number[] = [];
   const points: number[][] = [];
   for (const [a, node] of nodes.entries()) {
@@ -266,7 +295,7 @@ function assemble(options: StructureOptions, sparse: boolean): Structure | Spars
       ...(element?.type === 'truss'
         ? ['area']
         : element?.type === 'hexa'
-          ? ['poisson']
+          ? ['poisson', 'curvature']
           : ['poisson', 'order']),
     ]);
     if (element.type !== 'truss' && element.type !== 'tetra' && element.type !== 'hexa')
@@ -282,11 +311,31 @@ function assemble(options: StructureOptions, sparse: boolean): Structure | Spars
         throw new RangeError('Node index outside mesh');
       return points[id]!;
     });
+    const curvature = element.type === 'hexa' ? element.curvature : undefined;
+    if (curvature !== undefined && typeof curvature !== 'boolean')
+      fields('hexa curvature', curvature, ['load', 'fixed']);
+    const connectivity: number[] = [...ids];
+    if (curvature) {
+      const { fixed, load: generalized } = curvature === true ? {} : curvature;
+      if (fixed !== undefined && (!Array.isArray(fixed) || fixed.length !== 9))
+        throw new RangeError('Expected nine curvature constraints');
+      if (generalized !== undefined && (!Array.isArray(generalized) || generalized.length !== 9))
+        throw new RangeError('Expected nine curvature loads');
+      for (let i = 0; i < 9; i++) {
+        if (fixed !== undefined && typeof fixed[i] !== 'boolean')
+          throw new TypeError('Expected boolean curvature constraints');
+        if (!fixed?.[i]) free.push(3 * next + i);
+        if (generalized !== undefined)
+          load[3 * next + i] = scalar('curvature load', generalized[i], 'finite');
+      }
+      connectivity.push(next, next + 1, next + 2);
+      next += 3;
+    }
     const young = scalar('young', element.young);
     const { data, block } =
       element.type === 'truss'
         ? truss(local, young, element.area)
-        : continuum(local, young, element.poisson, quadraticConvention);
+        : continuum(local, young, element.poisson, quadraticConvention, !!curvature);
     const geometry = data.type === 'tetra' ? data.quadratic : undefined;
     // A consistent matrix always uses the supplied physical reference map.
     const massVolume = inertia ? data.volume : (geometry?.massVolume ?? data.volume);
@@ -303,22 +352,26 @@ function assemble(options: StructureOptions, sparse: boolean): Structure | Spars
       inertia && data.type === 'tetra' && geometry
         ? { ...data, quadratic: { ...geometry, massVolume } }
         : data;
-    assembled.push({ ...effective, nodes: [...ids] });
-    for (let a = 0; a < count; a++) {
-      const id = ids[a]!;
-      mass[id] = mass[id]! + share;
-      for (let b = 0; b < count; b++) {
+    assembled.push({
+      ...effective,
+      nodes: connectivity,
+      ...(curvature && { curvatureOffset: 3 * connectivity[8]! }),
+    });
+    for (let a = 0; a < connectivity.length; a++) {
+      const id = connectivity[a]!;
+      if (a < count) mass[id] = mass[id]! + share;
+      for (let b = 0; b < connectivity.length; b++) {
         if (inertia) {
           // Exact linear simplex moments: ∫ N_a N_b = V(1 + δ_ab)/(n(n+1)).
           const value = exact
             ? density * exact[Math.max(a, b)]![Math.min(a, b)]!
             : (share * (a === b ? 2 : 1)) / (count + 1);
-          for (let i = 0; i < 3; i++) inertia.add(3 * id + i, 3 * ids[b]! + i, value);
+          for (let i = 0; i < 3; i++) inertia.add(3 * id + i, 3 * connectivity[b]! + i, value);
         }
         for (let i = 0; i < 3; i++) {
           const row = 3 * id + i;
           for (let j = 0; j < 3; j++) {
-            const col = 3 * ids[b]! + j;
+            const col = 3 * connectivity[b]! + j;
             const value = block(a, b, i, j);
             if (entries) entries.add(row, col, value);
             else stiffness![row]![col]! += value;
@@ -350,10 +403,12 @@ function assemble(options: StructureOptions, sparse: boolean): Structure | Spars
   const massMatrix = inertia?.finish();
   const body =
     massMatrix && options.gravity !== undefined
-      ? massMatrix.matvec(Array.from({ length: n }, (_, i) => g[i % 3]!))
+      ? massMatrix.matvec(
+          Array.from({ length: n }, (_, i) => (i < 3 * nodes.length ? g[i % 3]! : 0))
+        )
       : undefined;
-  for (let a = 0; a < nodes.length; a++) {
-    scalar('nodal mass', mass[a]);
+  for (let a = 0; a < slots; a++) {
+    if (a < nodes.length) scalar('nodal mass', mass[a]);
     if (massMatrix) scalar('consistent mass diagonal', massMatrix.get(3 * a, 3 * a));
     for (let i = 0; i < 3; i++) load[3 * a + i]! += body ? body[3 * a + i]! : g[i]! * mass[a]!;
   }

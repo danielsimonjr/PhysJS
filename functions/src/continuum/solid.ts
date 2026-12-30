@@ -188,7 +188,10 @@ function cellResponse(
   const local = cell?.residual ?? u;
   const f = tensor((i, j) =>
     local.reduce(
-      (sum, ua, a) => sum + (ua[i]! - local[0]![i]!) * physicalGradients[a]![j]!,
+      (sum, ua, a) =>
+        sum +
+        (ua[i]! - (element.hexa?.dimensions && a >= 8 ? 0 : local[0]![i]!)) *
+          physicalGradients[a]![j]!,
       (i === j ? 1 : 0) + (cell?.affine[i]![j] ?? 0)
     )
   );

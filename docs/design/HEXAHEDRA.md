@@ -1,6 +1,8 @@
 # Eight-node hexahedra
 
-A trilinear brick gives each of eight corners three translations. Use it for solid blocks, swept meshes and layered volumes with shared quadrilateral faces. Run `bun run build` and `bun examples/hexahedron.ts` for a [two-cell plastic block](../../examples/hexahedron.ts) with a fixed base and a shear traction of 14 Pa. The top center moves 306.21 mm under load and retains 228.87 mm after release. The maximum equivalent plastic strain reaches 0.12125 and dissipation totals 1.577 J.
+A trilinear brick gives each of eight corners three translations. Use it for solid blocks, swept meshes and layered volumes with shared quadrilateral faces. Set [`curvature: true`](HEXA_CURVATURE.md) on affine bricks to add nine internal bending coordinates. This page describes the ordinary eight-node case.
+
+Run `bun run build` and `bun examples/hexahedron.ts` for a [two-cell plastic block](../../examples/hexahedron.ts) with a fixed base and a shear traction of 14 Pa. The top center moves 306.21 mm under load and retains 228.87 mm after release. The maximum equivalent plastic strain reaches 0.12125 and dissipation totals 1.577 J.
 
 ## Mesh and input
 
@@ -47,7 +49,7 @@ Plastic models require `yieldStress` on each element. They accept `hardening` an
 - `elementStress` and `solidResponse` sample the center. For other points call `hexaStressAt(structure, index, [r,s,t])` or `solidStressAt(solid, index, [r,s,t], displacement?)`. For corotational results, `corotational.stress` gives the local elastic stress in Pa.
 - `hexaFaceForces(model, index, face, traction)` integrates a dead load over the reference face with 3 × 3 Gauss quadrature. Faces 0 through 5 are −r, +r, −s, +s, −t, +t. Pass a scalar pressure in Pa, positive inward, or a Cartesian traction vector in Pa. A callback can return either at each reference position. The pressure follows the local normal of a warped reference face. Reusing the forces keeps their world directions fixed during deformation.
 
-The 24 entries in a face load use local connectivity order. Scatter them to the global load vector once. Contributions at shared nodes add.
+The 24 entries in an ordinary brick face load use local connectivity order. Scatter them to the global load vector once. Contributions at shared nodes add.
 
 ```ts
 const e = model.elements[index]!;
@@ -60,7 +62,7 @@ for (const [i, node] of e.nodes.entries())
 
 For a corner with signs (a,b,c), the shape function is (1+ar)(1+bs)(1+ct)/8. The same functions interpolate position and displacement. Full integration uses the eight corner sign triples scaled by 1/√3. In plastic models each entry of `history[index].points` retains one independent material state in that order. The additional center state follows the load path with zero weight. Adaptive stepping monitors the center and all eight histories. Sparse assembly accumulates one 24 × 24 tangent per cell before inserting entries in the global sparse system.
 
-The default diagonal inertia gives each corner one eighth of the mass. This can shift the center of mass on a distorted cell. Set `massModel: 'consistent'` to integrate ρ Nᵢ Nⱼ det J exactly with a 3 × 3 × 3 rule, including on a trilinear map. Constant gravity then uses the row sums. The integrand has degree at most four along each coordinate.
+For meshes without curvature, the default diagonal inertia gives each corner one eighth of the mass. This can shift the center of mass on a distorted cell. Set `massModel: 'consistent'` to integrate ρ Nᵢ Nⱼ det J exactly with a 3 × 3 × 3 rule, including on a trilinear map. Constant gravity then uses the row sums. The integrand has degree at most four along each coordinate.
 
 In the default [pointwise corotational model](COROTATIONAL_SOLIDS.md), a separate polar decomposition supplies the rigid rotation at each station. For `material: 'corotational'` with `corotation: 'chrono-10'`, one frame serves the entire cell. Its first axis joins the centroids of the −t and +t faces. Orthogonalize the −s to +s centroid direction against the first axis, then take the cross product for the third. Compare the current and reference frames to extract the rotation. This reproduces the local stress and rotated force convention of ChElementHexaCorot_8. The elastic energy in this convention is a diagnostic. Internal forces can depart from its gradient, and the stress pushed forward to the current configuration can be nonsymmetric.
 
@@ -99,7 +101,7 @@ For dynamics, clamp the lower face and apply (2.7+0.34(i−4), −1.25+0.42(i−
 
 A second client prescribed eight corner motions on a unit ChElementHexaANCF_3813_9 brick with its extra center curvature held at zero. The Hencky Drucker–Prager material used E = 1000 Pa, ν = 0.25, yield stress 40 Pa, hardening 0 or 100 Pa, friction 30°, dilation 30° or 9° and each of the three calibrations. Two spatial fields and ten steps including reversal gave 24 load paths and 5,760 corner force components. On the warped path the spread of equivalent plastic strain across the PhysJS stations reached 0.13927.
 
-The maximum corner force discrepancy was 9.58 × 10⁻¹³ N with `forceVolume: 'current'`. This option multiplies the nominal force integrand by the local volume ratio and includes its derivative in the tangent. It is nonconservative. The default reference-volume weighting preserves the usual work pairing and differed by up to 9.49 N. The control covers prescribed corner forces only. PhysJS has no independent center curvature degrees of freedom in this element. The checked-in numerical fixtures sample both external sweeps.
+The maximum corner force discrepancy was 9.58 × 10⁻¹³ N with `forceVolume: 'current'`. This option multiplies the nominal force integrand by the local volume ratio and includes its derivative in the tangent. It is nonconservative. The default reference-volume weighting preserves the usual work pairing and differed by up to 9.49 N. The control covers prescribed corner forces only. See [free curvature bricks](HEXA_CURVATURE.md) for the 33-coordinate formulation and native center-force checks. The checked-in numerical fixtures sample both external sweeps.
 
 ## Geometry checks and limits
 

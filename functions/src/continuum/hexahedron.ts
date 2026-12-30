@@ -1,4 +1,4 @@
-/** Isoparametric trilinear bricks. The natural coordinates range from −1 to 1. */
+/** Trilinear bricks with optional internal curvature modes. The natural coordinates range from −1 to 1. */
 import { add, cross, dot, length, scale, sub, type Vec } from '../collision/vector';
 import { finite, scalar, vector } from './common';
 import { InvalidDeformation } from './nonlinear';
@@ -36,7 +36,9 @@ export const hexaEdges = [
 export interface HexaGeometry {
   /** Reference vertex positions relative to the first corner. */
   readonly points: Matrix;
-  /** Triquadratic Bernstein coefficients of the reference determinant. */
+  /** Reference axis lengths for local second derivatives of position, in metres. */
+  readonly dimensions?: Vec;
+  /** Bernstein coefficients of the reference determinant. */
   readonly coefficients: Vec;
   readonly integration: readonly {
     /** Natural coordinates and differential volume including the weight. */
@@ -46,8 +48,13 @@ export interface HexaGeometry {
   }[];
 }
 
-function weights(x: Vec) {
-  return corners.map(([a, b, c]) => ((1 + a! * x[0]!) * (1 + b! * x[1]!) * (1 + c! * x[2]!)) / 8);
+function weights(x: Vec, dimensions?: Vec) {
+  const N = corners.map(
+    ([a, b, c]) => ((1 + a! * x[0]!) * (1 + b! * x[1]!) * (1 + c! * x[2]!)) / 8
+  );
+  // Three independent second derivatives, zero at every corner.
+  if (dimensions) for (const i of axes) N.push((dimensions[i]! ** 2 / 8) * (x[i]! ** 2 - 1));
+  return N;
 }
 function derivatives(x: Vec) {
   return corners.map((v) =>
@@ -69,100 +76,165 @@ function jacobian(p: Matrix, G: Matrix) {
   );
 }
 const determinant = (J: Matrix) => dot(J[0]!, cross(J[1]!, J[2]!));
-function sample(points: Matrix, coordinates: Vec) {
+function sample(points: Matrix, coordinates: Vec, dimensions?: Vec) {
   const G = derivatives(coordinates),
     J = jacobian(points, G),
     volume = determinant(J);
   const reciprocal = axes.map((i) => scale(cross(J[(i + 1) % 3]!, J[(i + 2) % 3]!), 1 / volume));
-  return { coordinates, volume, gradients: G.map((g) => weighted(reciprocal, g)) };
+  const gradients = G.map((g) => weighted(reciprocal, g));
+  if (dimensions)
+    for (const i of axes)
+      gradients.push(scale(reciprocal[i]!, (dimensions[i]! ** 2 * coordinates[i]!) / 4));
+  return { coordinates, volume, gradients };
 }
 
-const grid = [-1, 0, 1];
-const lattice = grid.flatMap((z) => grid.flatMap((y) => grid.map((x) => derivatives([x, y, z]))));
-const lines = [1, 3, 9].map((step) =>
-  lattice.flatMap((_, i) =>
-    Math.floor(i / step) % 3 === 0 ? [[i, i + step, i + 2 * step] as const] : []
-  )
-);
-const vertices = lattice.flatMap((_, i) =>
-  i % 3 !== 1 && Math.floor(i / 3) % 3 !== 1 && Math.floor(i / 9) !== 1 ? [i] : []
-);
+// Per-axis Bernstein lines and derivative values are common to every cell.
+// Ordinary trilinear maps have a triquadratic determinant. The extra
+// displacement terms are quadratic along one axis, making det J tricubic.
+function grid(n: 3 | 4) {
+  const control = Array.from({ length: n }, (_, i) => (2 * i) / (n - 1) - 1);
+  const lattice = control.flatMap((z) =>
+    control.flatMap((y) =>
+      control.map((x) => {
+        const xi = [x, y, z];
+        return { xi, G: derivatives(xi) };
+      })
+    )
+  );
+  const lines = [1, n, n * n].map((step) =>
+    lattice.flatMap((_, i) =>
+      Math.floor(i / step) % n === 0 ? [control.map((_, j) => i + j * step)] : []
+    )
+  );
+  const vertices = lattice.flatMap(({ xi }, i) => (xi.every((v) => Math.abs(v) === 1) ? [i] : []));
+  return { lines, lattice, vertices, n };
+}
+const quadratic = grid(3),
+  cubic = grid(4);
 
-// Each Jacobian column is bilinear in the other two coordinates. Thus
-// det J has degree at most two along each axis. Transform its tensor grid
-// of 27 samples into a Bernstein control net using the midpoint identity.
-function coefficients(points: Matrix) {
-  const c = lattice.map((G) => determinant(jacobian(points, G)));
-  for (const axis of lines) for (const [i, j, k] of axis) c[j] = 2 * c[j]! - 0.5 * (c[i]! + c[k]!);
+// Convert equally spaced evaluations to Bernstein coefficients. For the
+// cubic the inner samples use parameters 1/3 and 2/3 on the unit interval.
+function coefficients(points: Matrix, dimensions?: Vec, curvature?: Matrix) {
+  const { n, lattice, lines } = dimensions ? cubic : quadratic;
+  const c = lattice.map(({ xi, G }) => {
+    const J = jacobian(points, G);
+    if (dimensions && curvature)
+      for (const i of axes)
+        J[i] = add(J[i]!, scale(curvature[i]!, (dimensions[i]! ** 2 * xi[i]!) / 4));
+    return determinant(J);
+  });
+  for (const axis of lines)
+    for (const line of axis) {
+      const i = line[0]!,
+        j = line[1]!,
+        k = line[2]!;
+      if (n === 3) c[j] = 2 * c[j]! - 0.5 * (c[i]! + c[k]!);
+      else {
+        const l = line[3]!,
+          a = c[i]!,
+          b = c[j]!,
+          d = c[k]!,
+          e = c[l]!;
+        c[j] = (18 * b - 9 * d - 5 * a + 2 * e) / 6;
+        c[k] = (18 * d - 9 * b - 5 * e + 2 * a) / 6;
+      }
+    }
   return c;
 }
 function positive(net: number[]) {
+  const { n, lines, vertices } = net.length === 64 ? cubic : quadratic;
   let budget = 1024;
   function check(c: number[], depth: number): boolean {
     if (!c.every(Number.isFinite)) return false;
     if (c.every((x) => x > 0)) return true;
     if (depth >= 24 || --budget < 0 || vertices.some((i) => c[i]! <= 0)) return false;
     // Bisect along the axis with the greatest departure from linearity.
-    // Linear interpolation of two sets of positive ordinates is positive.
     let curvature = -1,
       chosen = lines[0]!;
     for (const axis of lines)
-      for (const [i, j, k] of axis) {
-        const magnitude = Math.abs(c[i]! - 2 * c[j]! + c[k]!);
-        if (magnitude > curvature) {
-          curvature = magnitude;
-          chosen = axis;
+      for (const line of axis)
+        for (let i = 0; i < n - 2; i++) {
+          const magnitude = Math.abs(c[line[i]!]! - 2 * c[line[i + 1]!]! + c[line[i + 2]!]!);
+          if (magnitude > curvature) {
+            curvature = magnitude;
+            chosen = axis;
+          }
         }
-      }
     const a = c.slice(),
       b = c.slice();
-    for (const [i, j, k] of chosen) {
-      a[j] = 0.5 * (c[i]! + c[j]!);
-      b[j] = 0.5 * (c[j]! + c[k]!);
-      a[k] = b[i] = 0.5 * (a[j]! + b[j]!);
+    for (const line of chosen) {
+      const temp = line.map((i) => c[i]!);
+      for (let level = 1; level < n; level++) {
+        for (let i = 0; i < n - level; i++) temp[i] = 0.5 * (temp[i]! + temp[i + 1]!);
+        a[line[level]!] = temp[0]!;
+        b[line[n - 1 - level]!] = temp[n - 1 - level]!;
+      }
     }
     return check(a, depth + 1) && check(b, depth + 1);
   }
   return check(net, 0);
 }
 
-export function hexahedron(nodes: Matrix) {
+// An affine reference map guarantees zero mean gradient for incompatible
+// modes, needed for exact constant strain and stress patch tests.
+function axisLengths(points: Matrix) {
+  const axesAtOrigin = [points[1]!, points[3]!, points[4]!];
+  const lengths = axesAtOrigin.map((v) => length(v));
+  const tol = 1e-10 * Math.min(...lengths);
+  for (const [i, signs] of corners.entries()) {
+    const predicted = weighted(
+      axesAtOrigin,
+      signs.map((v) => (v + 1) / 2)
+    );
+    if (length(sub(points[i]!, predicted)) > tol)
+      throw new RangeError('Curvature requires an affine reference hexahedron');
+  }
+  return lengths;
+}
+
+export function hexahedron(nodes: Matrix, enhanced = false) {
   const points = nodes.map((p) => sub(p, nodes[0]!));
   const tolerance =
     64 *
     Number.EPSILON *
     Math.max(...hexaEdges.map(([i, j]) => length(sub(points[i]!, points[j]!)))) ** 3;
-  const c = coefficients(points);
+  const dimensions = enhanced ? axisLengths(points) : undefined;
+  const c = coefficients(points, dimensions);
   if (!positive(c.map((x) => x - tolerance)))
     throw new RangeError('Inverted, singular or unresolved hexahedron');
-  const integration = corners.map((p) => sample(points, scale(p, 1 / Math.sqrt(3))));
+  const integration = corners.map((p) => sample(points, scale(p, 1 / Math.sqrt(3)), dimensions));
   const volume = integration.reduce((sum, x) => sum + x.volume, 0);
-  const hexa: HexaGeometry = { points, coefficients: c, integration };
-  return { hexa, volume, gradients: sample(points, [0, 0, 0]).gradients };
+  const hexa: HexaGeometry = {
+    points,
+    coefficients: c,
+    integration,
+    ...(dimensions && { dimensions }),
+  };
+  return { hexa, volume, gradients: sample(points, [0, 0, 0], dimensions).gradients };
 }
 
 export function checkHexaTrial(g: HexaGeometry, u: Matrix) {
   const points = g.points.map((p, i) => add(p, sub(u[i]!, u[0]!)));
-  const c = coefficients(points);
+  const c = coefficients(points, g.dimensions, g.dimensions ? u.slice(8) : undefined);
   if (!positive(c.map((x, i) => x - 1e-12 * g.coefficients[i]!)))
     throw new InvalidDeformation('Inverted, singular or unresolved hexahedron');
   return c;
 }
 
 // The consistent mass integrand N_a N_b det J has degree at most four
-// in each variable, even on a distorted cell. Use a 3x3x3 Gauss rule.
+// along each coordinate for a trilinear brick or affine curvature brick.
 const gauss3 = [
   [-Math.sqrt(0.6), 5 / 9],
   [0, 8 / 9],
   [Math.sqrt(0.6), 5 / 9],
 ] as const;
 export function hexaMass(g: HexaGeometry) {
-  const M = corners.map((_, i) => Array<number>(i + 1).fill(0));
+  const M = Array.from({ length: g.dimensions ? 11 : 8 }, (_, i) => Array<number>(i + 1).fill(0));
   for (const [x, a] of gauss3)
     for (const [y, b] of gauss3)
       for (const [z, c] of gauss3) {
         const r = [x, y, z],
-          N = weights(r);
+          N = weights(r, g.dimensions);
         const w = a * b * c * determinant(jacobian(g.points, derivatives(r)));
         for (const [i, row] of M.entries())
           for (let j = 0; j <= i; j++) row[j]! += w * N[i]! * N[j]!;
@@ -182,14 +254,29 @@ export function natural(coordinates: Vec) {
   return x;
 }
 export function hexaGradients(g: HexaGeometry, x: Vec) {
-  return sample(g.points, x).gradients;
+  return sample(g.points, x, g.dimensions).gradients;
+}
+
+/** Live views into the three curvature vectors, each containing the world xyz
+ * components of a local second derivative (1/m), its rate, and the conjugate
+ * applied and support loads (N m²). Use offset for prescribed displacements. */
+export function hexaCurvature(s: Mesh & Pick<Structure, 'load' | 'reaction'>, index: number) {
+  const { curvatureOffset: offset } = cell(s, index);
+  if (offset === undefined) throw new RangeError('Hexahedron has no curvature degrees of freedom');
+  const state = (i: number) => ({
+    value: s.displacement.subarray(i, i + 3),
+    rate: s.velocity.subarray(i, i + 3),
+    load: s.load.subarray(i, i + 3),
+    reaction: s.reaction.subarray(i, i + 3),
+  });
+  return { offset, rr: state(offset), ss: state(offset + 3), tt: state(offset + 6) };
 }
 
 /** Interpolate at natural coordinates (r,s,t) in [−1,1]³. */
 export function hexaPoint(s: Mesh, index: number, coordinates: Vec) {
   const e = cell(s, index),
     x = natural(coordinates);
-  const N = weights(x);
+  const N = weights(x, e.hexa.dimensions);
   const interpolate = (u: Float64Array) =>
     axes.map((k) => e.nodes.reduce((v, id, i) => v + u[3 * id + k]! * N[i]!, 0));
   const rest = interpolate(s.rest),
@@ -204,22 +291,24 @@ export function hexaPoint(s: Mesh, index: number, coordinates: Vec) {
   };
 }
 
-/** Exact current volume in m³ on an orientation-preserving trilinear map. */
+/** Exact current volume in m³ on an orientation-preserving brick map. */
 export function hexaVolume(s: Mesh, index: number, displacement: Float64Array = s.displacement) {
   const e = cell(s, index);
   if (displacement.length !== s.rest.length)
     throw new RangeError('Expected one displacement per degree of freedom');
   const u = e.nodes.map((i) => Array.from(displacement.subarray(3 * i, 3 * i + 3)));
-  // Every tensor Bernstein basis integrates to (2/3)³.
+  // A tensor Bernstein basis of degree p integrates to (2/(p+1))³.
+  const weight = e.hexa.dimensions ? 1 / 8 : 8 / 27;
   return scalar(
     'deformed volume',
-    checkHexaTrial(e.hexa, u).reduce((sum, v) => sum + v * (8 / 27), 0)
+    checkHexaTrial(e.hexa, u).reduce((sum, v) => sum + v * weight, 0)
   );
 }
 
 /** Integrate a pressure (positive inward) or global traction vector over a
  * reference face with 3×3 Gauss points. Faces 0–5 correspond to −r,+r,
- * −s,+s,−t,+t. The result uses local connectivity order, xyz triples. */
+ * −s,+s,−t,+t. The result uses local connectivity order, xyz triples,
+ * including the nine generalized loads when curvature is enabled. */
 export function hexaFaceForces(
   s: Mesh,
   index: number,
@@ -234,14 +323,14 @@ export function hexaFaceForces(
     k = (i + 2) % 3,
     side = face % 2 ? 1 : -1;
   const origin = Array.from(s.rest.subarray(e.nodes[0]! * 3, e.nodes[0]! * 3 + 3));
-  const out = new Float64Array(24);
+  const out = new Float64Array(3 * e.nodes.length);
   for (const [a, u] of gauss3)
     for (const [b, v] of gauss3) {
       const x = [0, 0, 0];
       x[i] = side;
       x[j] = a;
       x[k] = b;
-      const N = weights(x),
+      const N = weights(x, e.hexa.dimensions),
         J = jacobian(e.hexa.points, derivatives(x));
       const n = cross(J[j]!, J[k]!);
       const value =

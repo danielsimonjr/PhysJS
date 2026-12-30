@@ -118,6 +118,9 @@ import {
   type ChainCornerPolicy,
   type BoxProxyState,
   createContactSimplexCache,
+  box3DContactHooks,
+  type Box3DContactOptions,
+  stepContinuous,
   getContactSimplexStats,
   setContactSimplexCaching,
   findContacts,
@@ -534,6 +537,7 @@ export function readFrontAxle(world: World, vehicle: Vehicle, input: number) {
   setVehicleSteering(world, vehicle, input);
   return {
     torque: getVehicleSteeringState(world, vehicle).pinionTorque,
+    assist: getVehicleSteeringState(world, vehicle).column?.assistTorque,
     bar: getVehicleAntiRollState(world, vehicle).front,
   };
 }
@@ -562,4 +566,17 @@ export function castAtTetrahedron() {
     1,
     { features: true, rayConvention: 'rapier' }
   )?.timeOfImpact;
+}
+
+export function continuousSearch(world: World, bytes: Uint8Array, options: Box3DContactOptions) {
+  const simplexCache = createContactSimplexCache();
+  stepContinuous(world, 1 / 120, { simplexCache });
+  const stats = simplexCache.stats;
+  const { fastRotation } = replayBoxRecording(bytes, { rotationIntegration: 'box', simplexCache });
+  return {
+    stats,
+    fastRotation,
+    replay: simplexCache.stats,
+    hooks: box3DContactHooks(world, options),
+  };
 }

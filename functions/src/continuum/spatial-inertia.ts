@@ -90,3 +90,28 @@ export function addRotaryInertia(
     for (let b = 0; b < 3; b++) add(i + 3 + b, i + 3 + a, factor * (spin[b]! + derivative[b]!));
   }
 }
+
+// Recover world angular velocity from a prescribed world momentum after
+// rotating the reference frame. The inertia is symmetric positive definite.
+// Scale the 3x3 Cholesky solve by its largest diagonal entry.
+export function rotaryVelocity(s: Inertia, node: number, q: number[], momentum: number[]) {
+  const k = 6 * node + 3,
+    offset = 3 * node;
+  const j = s.rotaryProducts!;
+  const p = quaternionRotate(quaternionConjugate(q), momentum);
+  const norm = Math.max(s.mass[k]!, s.mass[k + 1]!, s.mass[k + 2]!);
+  const a = Math.sqrt(s.mass[k]! / norm);
+  const b = j[offset]! / norm / a;
+  const c = Math.sqrt(s.mass[k + 1]! / norm - b * b);
+  const d = j[offset + 2]! / norm / a;
+  const e = (j[offset + 1]! / norm - d * b) / c;
+  const f = Math.sqrt(s.mass[k + 2]! / norm - d * d - e * e);
+  if (!(a > 0 && c > 0 && f > 0)) throw new RangeError('Expected positive definite rotary inertia');
+  const x = p[0]! / norm / a;
+  const y = (p[1]! / norm - b * x) / c;
+  const z = (p[2]! / norm - d * x - e * y) / f;
+  const w = z / f,
+    v = (y - e * w) / c,
+    u = (x - b * v - d * w) / a;
+  return quaternionRotate(q, [u, v, w]);
+}

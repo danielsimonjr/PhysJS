@@ -2,6 +2,7 @@ import { advanceOrientation, sphericalError } from '../multibody/spherical';
 import { scalar, finite } from './common';
 import { InvalidDeformation } from './nonlinear';
 import { cohesiveRemaining, cohesiveOpenings } from './cohesive';
+import { rotaryMomentum, rotaryVelocity } from './spatial-inertia';
 import { validateSpatial } from './spatial-system';
 import {
   stepSpatialBeam,
@@ -117,7 +118,7 @@ export function adaptiveSpatial(
   const freeRotations = new Uint8Array(s.rotation.length / 4);
   for (const i of s.free) {
     if (s.prescribed[i] !== 0) throw new RangeError('Prescribed motion requires fixed axes');
-    if (i % 6 >= 3) freeRotations[Math.floor(i / 6)] = 1;
+    if (i % 6 >= 3) freeRotations[Math.floor(i / 6)]!++;
   }
   // Interpolating the rotation vector between noncollinear targets drives
   // a varying spatial angular velocity. Its endpoint secant is only first
@@ -293,10 +294,18 @@ export function adaptiveSpatial(
         if (freeRotations[a]) {
           const omega = triple(work.velocity, i);
           checkTurn(omega, h);
-          work.rotation.set(
-            advanceOrientation(orientation(start.rotation, a), omega, (1 - gamma) * h),
-            4 * a
-          );
+          const initial = orientation(start.rotation, a);
+          const next = advanceOrientation(initial, omega, (1 - gamma) * h);
+          if (work.rotaryProducts && freeRotations[a] === 3) {
+            // The rotational equation advances world angular momentum.
+            // The base orientation changes between the stages. Extrapolate
+            // that conserved variable, then solve J(next) ω = L at the new base.
+            const old = rotaryMomentum(start, a, initial, triple(start.velocity, i));
+            const stageOne = rotaryMomentum(work, a, orientation(work.rotation, a), omega);
+            const momentum = old.map((v, k) => v + ratio * (stageOne[k]! - v));
+            work.velocity.set(rotaryVelocity(work, a, next, momentum), i);
+          }
+          work.rotation.set(next, 4 * a);
         } else {
           // A prescribed rotation vector can change direction over the ramp.
           // Evaluate its exponential at the actual base of the second stage.
@@ -320,6 +329,8 @@ export function adaptiveSpatial(
         }
       }
       for (const i of start.free) {
+        // The effective inertia about a fixed hinge axis is constant.
+        if (work.rotaryProducts && i % 6 >= 3 && freeRotations[Math.floor(i / 6)] === 3) continue;
         const v = start.velocity[i]!;
         work.velocity[i] = v + ratio * (work.velocity[i]! - v);
       }

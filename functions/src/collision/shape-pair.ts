@@ -12,11 +12,13 @@ import { isHalfSpace } from './half-space';
 import { proximity, type Proximity } from './narrowphase';
 import { makePose } from './pose';
 import { shapeProxy, type Proxy } from './proxy';
-import { rigidMotion, rigidSweep } from './rigid-sweep';
+import { blendMotion, rigidMotion, rigidSweep, sample } from './rigid-sweep';
+import { rotationCurve } from './rotation-curve';
+import { checkLinearSlop, sweepTarget } from './sweep-target';
 import { validateShape } from './shapes';
 import { sweep } from './sweep';
 import { beginSimplex, finishSimplex, type SimplexCache } from './simplex-cache';
-import { add, scale, sub, type Vec } from './vector';
+import { add, length, scale, sub, type Vec } from './vector';
 
 export { createSimplexCache, type SimplexCache, type SimplexCacheStats } from './simplex-cache';
 
@@ -35,6 +37,8 @@ export interface ShapeMotion extends ShapePose {
   readonly displacement?: NumericInput;
   /** Total world rotation over the interval, [angle] or axis times angle in radians. */
   readonly angularDisplacement?: NumericInput;
+  /** Absolute final orientation for normalized linear interpolation. Exclusive with angularDisplacement. */
+  readonly endRotation?: NumericInput;
   /** Initial centre of rotation in world coordinates. Defaults to position. */
   readonly pivot?: NumericInput;
 }
@@ -69,6 +73,8 @@ export interface ImpactOptions {
   readonly maxFraction?: number;
   /** Desired non-negative gap at first approach, metres. Defaults to zero. */
   readonly targetDistance?: number;
+  /** Box-style core clearance in metres, typically 0.005. Exclusive with targetDistance. */
+  readonly linearSlop?: number;
 }
 
 /** Distance data and time fraction at the first impact. */
@@ -90,12 +96,12 @@ function vector(dims: number, label: string, value?: NumericInput) {
   return dims === 2 ? PLANAR_VIEWS.vector.lift(v) : v;
 }
 
-function rotation(dims: number, value?: NumericInput) {
+function rotation(dims: number, value?: NumericInput, label = 'rotation') {
   if (value === undefined) return [1, 0, 0, 0];
-  const q = readValue('rotation', value, { components: dims === 2 ? 1 : 4, rule: 'finite' });
+  const q = readValue(label, value, { components: dims === 2 ? 1 : 4, rule: 'finite' });
   if (dims === 2) return PLANAR_VIEWS.angle.lift(q);
   const size = Math.max(...q.map(Math.abs));
-  if (!size) throw new RangeError('rotation must be nonzero');
+  if (!size) throw new RangeError(label + ' must be nonzero');
   return q.map((x) => x / size);
 }
 
@@ -155,6 +161,55 @@ export function shapeDistance(
   return result;
 }
 
+function motion(
+  m: ShapeMotion,
+  { shape, pose }: ReturnType<typeof pair>['left'],
+  dims: number,
+  origin: Vec
+) {
+  if (m.angularDisplacement !== undefined && m.endRotation !== undefined)
+    throw new RangeError('supply endRotation or angularDisplacement, only one is allowed');
+  const spin =
+    m.angularDisplacement === undefined
+      ? undefined
+      : readValue('angularDisplacement', m.angularDisplacement, {
+          components: dims === 2 ? 1 : 3,
+          rule: 'finite',
+        });
+  const pivot =
+    m.pivot === undefined ? pose.position : finite(sub(vector(dims, 'pivot', m.pivot), origin));
+  const base = rigidMotion(
+    shape,
+    pose,
+    vector(dims, 'displacement', m.displacement),
+    dims === 2 && spin ? PLANAR_VIEWS.axial.lift(spin) : spin,
+    pivot
+  );
+  if (m.endRotation === undefined) return base;
+  return blendMotion(
+    base,
+    rotationCurve(pose, rotation(dims, m.endRotation, 'endRotation'), dims === 2)
+  );
+}
+
+/** Evaluate shape origin and orientation along the same path as timeOfImpact. */
+export function sampleShapeMotion(m: ShapeMotion, fraction: number) {
+  if (!Number.isFinite(fraction) || fraction < 0 || fraction > 1)
+    throw new RangeError('fraction must be in [0,1]');
+  validateShape(m.shape);
+  const dims = SHAPES.find((row) => row.type === m.shape.type)!.dims;
+  const origin = vector(dims, 'position', m.position);
+  const left = { shape: copyShape(m.shape), pose: makePose([0, 0, 0], rotation(dims, m.rotation)) };
+  const path = motion(m, left, dims, origin);
+  // A centred sphere does not rotate geometrically, but its frame does.
+  const pose = sample(path.angle ? path : { ...path, angle: length(path.spin) }, fraction).proxy
+    .pose!;
+  return {
+    position: finite(add(origin, pose.position).slice(0, dims)),
+    rotation: finite(dims === 2 ? PLANAR_VIEWS.angle.project(pose.rotation) : [...pose.rotation]),
+  };
+}
+
 /** Earliest approach of two independently translating and rotating shapes.
  * Returns undefined if the supplied motions miss over [0,maxFraction]. */
 export function timeOfImpact(
@@ -169,31 +224,16 @@ export function timeOfImpact(
   if (!Number.isFinite(margin) || margin < 0)
     throw new RangeError('targetDistance must be non-negative and finite');
   const { left, right, dims, origin } = pair(a, b);
-  function motion(m: ShapeMotion, { shape, pose }: typeof left) {
-    const spin =
-      m.angularDisplacement === undefined
-        ? undefined
-        : readValue('angularDisplacement', m.angularDisplacement, {
-            components: dims === 2 ? 1 : 3,
-            rule: 'finite',
-          });
-    const pivot =
-      m.pivot === undefined ? pose.position : finite(sub(vector(dims, 'pivot', m.pivot), origin));
-    return rigidMotion(
-      shape,
-      pose,
-      vector(dims, 'displacement', m.displacement),
-      dims === 2 && spin ? PLANAR_VIEWS.axial.lift(spin) : spin,
-      pivot
-    );
-  }
-  const A = motion(a, left),
-    B = motion(b, right);
+  checkLinearSlop(options.linearSlop, options.targetDistance);
+  const A = motion(a, left, dims, origin),
+    B = motion(b, right, dims, origin);
   const work = beginSimplex(options.cache, left.shape, right.shape);
   // The fixed-orientation kernel solves in the frame translating with B.
-  const turning = A.angle > 0 || B.angle > 0;
-  const hit = turning
-    ? rigidSweep(A, B, margin, limit, false, undefined, work)
+  const slop = options.linearSlop;
+  const target = slop === undefined ? margin : sweepTarget(A.shape, B.shape, slop);
+  const worldFrame = A.angle > 0 || B.angle > 0 || slop !== undefined;
+  let hit: { near: Proximity; fraction: number } | undefined = worldFrame
+    ? rigidSweep(A, B, target, limit, false, slop === undefined ? undefined : slop * 0.25, work)
     : sweep(
         A.shape,
         A.pose,
@@ -203,12 +243,18 @@ export function timeOfImpact(
         limit,
         work
       );
+  if (!hit && slop !== undefined && limit > 0) {
+    // A final pose still within the TOI root tolerance counts as a hit,
+    // even when the exact target lies just beyond the search interval.
+    const near = proximity(sample(A, limit).proxy, sample(B, limit).proxy, work);
+    if (near.separation <= target + slop * 0.25) hit = { near, fraction: limit };
+  }
   if (!hit) {
     finishSimplex(work);
     return;
   }
   const { near, fraction } = hit;
-  const offset = turning ? origin : add(origin, scale(B.move, fraction));
+  const offset = worldFrame ? origin : add(origin, scale(B.move, fraction));
   const result = {
     ...report(near, offset, dims),
     fraction,

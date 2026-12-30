@@ -10,6 +10,7 @@ import { colliderProxy } from './collision/contacts';
 import type { Proxy } from './collision/proxy';
 import { queryAabb, raycastAll } from './collision/queries';
 import { sweepProxy } from './collision/sweep';
+import { BOX_LINEAR_SLOP as slop } from './collision/sweep-target';
 import { add, dot, neg, scale, sub } from './collision/vector';
 
 const common = ['overlapAabb', 'overlapShape', 'castRay', 'castShape'] as const;
@@ -209,11 +210,12 @@ function evaluate(
   const o = xyz(origin);
   const velocity = translation ? xyz(translation) : [0, 0, 0];
   const vertices = points.map((p) => add(o, xyz(p)));
+  const radius = proxy.radius + (translation ? 1.25 * slop : 0);
   const min = origin.map(
-    (_, k) => Math.min(...vertices.map((p) => p[k]!)) + Math.min(0, velocity[k]!) - proxy.radius
+    (_, k) => Math.min(...vertices.map((p) => p[k]!)) + Math.min(0, velocity[k]!) - radius
   );
   const max = origin.map(
-    (_, k) => Math.max(...vertices.map((p) => p[k]!)) + Math.max(0, velocity[k]!) + proxy.radius
+    (_, k) => Math.max(...vertices.map((p) => p[k]!)) + Math.max(0, velocity[k]!) + radius
   );
   const initial = cloud(vertices, proxy.radius, dims === 2);
   const probeAt = (t: number) =>
@@ -235,7 +237,13 @@ function evaluate(
     if (hit.shapeId !== undefined && ignored.has(hit.shapeId)) continue;
     const c = world.colliders.byHandle.get(handle)!;
     const target = colliderProxy(world, c);
-    const cast = sweepProxy(probeAt, velocity, target);
+    const gap = Math.max(slop - proxy.radius - target.radius, -slop);
+    const cast = translation
+      ? sweepProxy(probeAt, velocity, target, gap, 1, undefined, {
+          linearSlop: slop,
+          canEncroach: kind === 'castMover' && (dims === 2 || proxy.radius > 0),
+        })
+      : sweepProxy(probeAt, velocity, target);
     if (!cast || !acceptChainContact(c, target, cast.near, false)) continue;
     const { near, fraction } = cast;
     const normal = neg(near.normal).slice(0, dims);

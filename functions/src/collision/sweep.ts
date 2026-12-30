@@ -5,6 +5,12 @@ import { proximity } from './narrowphase';
 import type { SimplexWork } from './simplex-cache';
 import { add, dot, scale } from './vector';
 
+/** Box shape casts use a core-gap target with a band and an open end. */
+export interface CastTarget {
+  readonly linearSlop: number;
+  readonly canEncroach: boolean;
+}
+
 /** Conservative advancement of a fixed-orientation convex shape relative to a stationary target. */
 export function sweep(
   shape: ShapeDescriptor,
@@ -13,7 +19,8 @@ export function sweep(
   target: Proxy,
   skin = 0,
   limit = 1,
-  work?: SimplexWork
+  work?: SimplexWork,
+  cast?: CastTarget
 ) {
   return sweepProxy(
     (fraction) => shapeProxy(shape, { ...pose, position: add(pose.position, scale(v, fraction)) }),
@@ -21,7 +28,8 @@ export function sweep(
     target,
     skin,
     limit,
-    work
+    work,
+    cast
   );
 }
 
@@ -32,7 +40,8 @@ export function sweepProxy(
   target: Proxy,
   skin = 0,
   limit = 1,
-  work?: SimplexWork
+  work?: SimplexWork,
+  cast?: CastTarget
 ) {
   let fraction = 0;
   const { maxIterations, tolerance } = COLLISION_DEFAULTS;
@@ -40,12 +49,19 @@ export function sweepProxy(
     const probe = probeAt(fraction);
     const near = proximity(probe, target, work);
     const closing = dot(v, near.normal);
-    const gap = near.separation - skin;
-    if (gap <= tolerance) return { fraction, closing, near, proxyA: probe, proxyB: target };
+    let gap = near.separation - skin;
+    if (cast ? gap < cast.linearSlop * 0.25 : gap <= tolerance) {
+      if (cast?.canEncroach && i === 0 && near.coreGap > 2 * cast.linearSlop) {
+        // Permit a touching mover to slide or advance one more slop.
+        skin = near.separation - cast.linearSlop;
+        gap = cast.linearSlop;
+      } else return { fraction, closing, near, proxyA: probe, proxyB: target };
+    }
     if (closing <= 0 || fraction >= limit) return undefined;
     // A hit exactly at the endpoint may round just beyond it. If the
     // separating plane can close to within tolerance, test the endpoint.
     const next = fraction + gap / closing;
+    if (cast && next >= 1) return undefined;
     if (next > limit && gap - closing * (limit - fraction) > tolerance) return undefined;
     fraction = Math.min(limit, next);
   }

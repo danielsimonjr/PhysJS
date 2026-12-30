@@ -382,6 +382,8 @@ For each front sign `s`, the native run cast from `[1, s]` through displacement 
 
 The default `cornerPolicy: 'unique'` gives one segment ownership of a shared radial contact. To let each segment report contacts independently, use `cornerPolicy: 'box2d'` on `addChain`, on `chain2d` with `oneSided: true`, or on individual one-sided segment descriptors. This matters when each edge has its own contact events, material or solver filter.
 
+Pass `{ cornerPolicy: 'box2d' }` to `replayBoxRecording` for both existing and newly created chains in a recording. For a two-stage replay, pass the option to `decodeBoxSnapshot` and pass its result as options to `replayBoxCommands`. Setting the option only in the command stage affects new chains. It leaves the corner policy of any pre-existing bindings intact.
+
 ```ts
 import { addBody, addChain, addCollider, createWorld, findContacts, setChainVertices } from '@danielsimonjr/physjs';
 

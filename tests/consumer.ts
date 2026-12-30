@@ -107,6 +107,7 @@ import {
   replayBoxRecording,
   type BoxQuery,
   type BoxMaterialEdit,
+  type ChainCornerPolicy,
   type BoxProxyState,
   createContactSimplexCache,
   getContactSimplexStats,
@@ -477,9 +478,14 @@ export function shellFace(yaml: string) {
 
 export function compareProxyState(
   bytes: Uint8Array,
-  edit: BoxMaterialEdit
+  edit: BoxMaterialEdit,
+  cornerPolicy: ChainCornerPolicy = 'box2d'
 ): BoxProxyState | undefined {
-  const result = replayBoxRecording(bytes, { pairDiscovery: 'proxy', materialEdits: [edit] });
+  const result = replayBoxRecording(bytes, {
+    cornerPolicy,
+    pairDiscovery: 'proxy',
+    materialEdits: [edit],
+  });
   return result.proxyHistory.get(1);
 }
 export function cacheScene(world: World) {

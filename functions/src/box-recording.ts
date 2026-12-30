@@ -31,6 +31,7 @@ import {
 import type {
   BodyHandle,
   ChainHandle,
+  ChainCornerPolicy,
   ColliderHandle,
   ContactManifold,
   World,
@@ -93,6 +94,8 @@ export interface BoxContinuousImpact extends ContinuousImpact {
 export interface BoxReplayOptions {
   /** Indexed Box3D palette assignments captured separately by the host. */
   readonly materialEdits?: readonly BoxMaterialEdit[];
+  /** Corner ownership for Box2D chains created during replay. Existing bindings are unchanged. */
+  readonly cornerPolicy?: ChainCornerPolicy;
   /** Box3D positive groups honor all overrides by default. Set 'proxy' to model native target pruning. */
   readonly pairDiscovery?: 'groups' | 'proxy';
   /** Optional Box3D broadphase state supplied by a decoded image or a retained frame. */
@@ -342,6 +345,11 @@ function material(r: Payload, materialIndex = 0) {
 // Shared binary readers for the embedded snapshot. Not part of the public barrel.
 export { open as openBoxFile, Payload, material as boxMaterial };
 
+export function checkBoxCorners(value: ChainCornerPolicy | undefined) {
+  if (value !== undefined && value !== 'unique' && value !== 'box2d')
+    throw new RangeError('invalid Box2D corner policy');
+}
+
 function newChain(
   masses: BoxMass,
   filters: Map<ColliderHandle, BoxShapeFilter>,
@@ -350,7 +358,8 @@ function newChain(
   body: BodyHandle,
   r: Payload,
   chains: Map<bigint, ChainHandle>,
-  events: BoxEvents
+  events: BoxEvents,
+  cornerPolicy?: ChainCornerPolicy
 ) {
   r.skip(8);
   const count = r.int();
@@ -373,6 +382,7 @@ function newChain(
   chains.set(
     id,
     addChain(world, body, points, {
+      ...(cornerPolicy !== undefined && { cornerPolicy }),
       materials: materials.map(coefficients),
       collisionGroups,
       closed,
@@ -842,6 +852,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
   for (const callback of [options.frictionCallback, options.restitutionCallback])
     if (callback !== undefined && typeof callback !== 'function')
       throw new TypeError('expected a Box material callback');
+  checkBoxCorners(options.cornerPolicy);
   const shapeFilters = bindBoxFilters(world, shapeParts, options.shapeFilters);
   const surfaces = bindSurfaces(world, options.surfaces, shapeParts, shapeFilters);
   const filtered = boxContactFilter(world, shapeFilters, options.customFilter);
@@ -1151,7 +1162,17 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
             hitSpeedThreshold
           );
         else if (world.dims === 2 && op === 0x70) {
-          newChain(masses, shapeFilters, surfaces, world, body, r, chains, events);
+          newChain(
+            masses,
+            shapeFilters,
+            surfaces,
+            world,
+            body,
+            r,
+            chains,
+            events,
+            options.cornerPolicy
+          );
         } else {
           const previous =
             proxies && (op === 0x22 || op === 0x34 || op === 0x35)

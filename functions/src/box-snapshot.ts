@@ -30,6 +30,7 @@ import { boxGeometry, boxRegistry } from './box-geometry';
 import {
   boxMaterial,
   openBoxFile,
+  checkBoxCorners,
   Payload,
   replayBoxCommands,
   type BoxReplayOptions,
@@ -831,7 +832,8 @@ function restoreChains(
   rows: ChainRow[],
   segments: Map<number, ChainSegment>,
   shapeParts: Map<bigint, ColliderHandle[]>,
-  surfaces: Map<ColliderHandle, BoxSurface>
+  surfaces: Map<ColliderHandle, BoxSurface>,
+  cornerPolicy?: BoxReplayOptions['cornerPolicy']
 ) {
   const bindings = new Map<bigint, ChainHandle>();
   const same = (a: number[], b: number[]) => a[0] === b[0] && a[1] === b[1];
@@ -863,6 +865,7 @@ function restoreChains(
     const chain = addChain(world, owner, vertices.map(local), {
       closed,
       ...(!closed && { ghostBefore: local(first.before), ghostAfter: local(last.after) }),
+      ...(cornerPolicy !== undefined && { cornerPolicy }),
       materials: list.map((s) => coefficients(s.material)),
       collisionGroups: first.collisionGroups,
     });
@@ -889,7 +892,8 @@ function restore(
   r: Image,
   worldIndex: number,
   registry: Registry,
-  integrator?: World['integrator']
+  integrator?: World['integrator'],
+  cornerPolicy?: BoxReplayOptions['cornerPolicy']
 ) {
   const config = configuration(r);
   const bodyPool = r.pool(),
@@ -961,7 +965,8 @@ function restore(
     data.chainRows,
     segments,
     shapeParts,
-    surfaces
+    surfaces,
+    cornerPolicy
   );
   const shapeFilters = new Map<ColliderHandle, BoxShapeFilter>();
   for (const [id, handles] of shapeParts)
@@ -998,6 +1003,7 @@ function restore(
     world,
     bodies,
     chains,
+    ...(cornerPolicy !== undefined && { cornerPolicy }),
     ...jointData,
     bodyFrames,
     pendingMass,
@@ -1022,8 +1028,11 @@ function restore(
  * Pass the result as options to replayBoxCommands to reuse all native bindings. */
 export function decodeBoxSnapshot(
   source: Source,
-  options: { readonly integrator?: World['integrator'] } = {}
+  options: Pick<BoxReplayOptions, 'cornerPolicy'> & {
+    readonly integrator?: World['integrator'];
+  } = {}
 ) {
+  checkBoxCorners(options.cornerPolicy);
   const { data, begin, end, dims, snapshotBytes } = openBoxFile(source);
   if (data.getUint8(dims === 2 ? 17 : 8) !== 8 || snapshotBytes < 16)
     throw new RangeError('expected a 64-bit Box snapshot');
@@ -1038,7 +1047,7 @@ export function decodeBoxSnapshot(
     dims
   );
   try {
-    return restore(r, worldIndex, boxRegistry(data, end), options.integrator);
+    return restore(r, worldIndex, boxRegistry(data, end), options.integrator, options.cornerPolicy);
   } catch (cause) {
     throw new RangeError(
       'Box snapshot: ' + (cause instanceof Error ? cause.message : String(cause)),
@@ -1058,6 +1067,7 @@ export function replayBoxRecording(
     | 'preContinuous'
     | 'continuousResponse'
     | 'useContactDefaults'
+    | 'cornerPolicy'
     | 'pairDiscovery'
     | 'materialEdits'
     | 'sensorTiming'

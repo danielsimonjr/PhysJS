@@ -40,6 +40,12 @@ export interface NscContactOptions {
   /** Per-body envelope in metres for box faces against 3D half-spaces.
    * At most half the world contact margin. Zero by default. */
   readonly boxPlaneEnvelope?: number;
+  /** Inside corner radius (metres) for solid box/cylinder pairs, with a single
+   * closest witness. Zero by default, preserving ordinary contact patches. */
+  readonly boxCylinderMargin?: number;
+  /** The optional Chrono 10 diagnostic uses a bounded finite-volume
+   * simplex criterion. Requires a positive boxCylinderMargin. */
+  readonly boxCylinderSearch?: 'closest' | 'chrono10';
   /** Selected hard links. Omitted handles retain their ordinary solve. */
   readonly joints?: ReadonlyMap<JointHandle, NscJointOptions>;
 }
@@ -53,6 +59,8 @@ const options = new Set([
   'spinProjection',
   'joints',
   'boxPlaneEnvelope',
+  'boxCylinderMargin',
+  'boxCylinderSearch',
 ]);
 
 const jointKeys = new Set(['model', 'frameA']);
@@ -111,6 +119,7 @@ export function validateNsc(world: World, hooks: StepHooks) {
       if (settings.joints !== undefined) validateJoints(world, hooks, settings.joints);
       continue;
     }
+    if (key === 'boxCylinderSearch') continue; // Validated with geometry in planContacts.
     if (key === 'spinProjection') {
       if (value !== undefined && value !== 'bounded' && value !== 'chrono10')
         throw new RangeError('invalid nscContact.spinProjection');

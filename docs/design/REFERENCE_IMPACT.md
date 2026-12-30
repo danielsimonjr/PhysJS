@@ -211,3 +211,60 @@ Chrono 10.0.0 used Bullet, a suggested margin of 1 mm, cold NSC with 60 PSOR swe
 | Box envelope | 268 | 0.00003072 | 0.001274 |
 
 With the envelope enabled, the largest error norm over the two concatenated witnesses was 8.45 × 10⁻⁸ m. The combined error norm for normal impulse and the three world impulse components peaked at 0.000509 N s. These controls used the default PhysJS integrator. Even the 32 free-flight samples showed up to 0.001273 rad/s angular error, so the remaining difference includes rotational integration.
+
+### Box and cylinder contacts
+
+Use `boxCylinderMargin` for a box and a solid cylindrical roller whose sharp rims would otherwise generate a clipped contact patch. A positive value is an **inward radius in metres**. It selects one contact witness per collider pair. The box shrinks by that radius on each half-axis. The cylinder shrinks by the same amount in radius and half-height. Each core is then swept by a sphere of that radius. The face planes, end planes and cylindrical wall stay fixed. A positive `margin` can also admit separated points. Zero inward radius preserves ordinary geometry and clipping.
+
+```ts
+const world = createWorld({
+  dims: 3,
+  gravity: [0, 0, -9.81],
+  solver: { contactMargin: 0.004, warmStart: false, iterations: 60 },
+});
+const pad = addBody(world, { type: 'static', position: [0, 0, -0.015] });
+addCollider(world, pad, {
+  shape: { type: 'box', halfExtents: [0.40, 0.09, 0.015] },
+  density: 1, friction: 0.4,
+});
+const wheel = addBody(world, {
+  type: 'dynamic', position: [-0.1, 0.058, 0.2553],
+  linearVelocity: [0.8, 0, 0], angularVelocity: [0, 2, 0],
+  mass: 25.76, inertia: [0.618, 1.12, 0.618],
+});
+addCollider(world, wheel, {
+  shape: { type: 'cylinder', radius: 0.255, halfHeight: 0.0325 },
+  density: 1, friction: 0.4, contributesMass: false,
+});
+const profile = { boxCylinderMargin: 0.001 };
+const contacts = findContacts(world, { margin: 0.004, ...profile });
+step(world, 0.002, { nscContact: profile });
+```
+
+The radius must be smaller than each half-extent, cylinder radius and half-height on the selected pairs. Pair-local rounding preserves mass, inertia and geometry on all other pairs. Sensors, voxel-linked and internal-edge-filtered colliders keep ordinary geometry. The rounded pair skips recycled manifolds. Workers and island substeps use the same temporary geometry. Supply the options again after restoring a snapshot. Queries for distance, ray hits and continuous sweeps still use the authored collider shapes.
+
+#### Chrono 10 finite search
+
+The default rounded profile uses the ordinary GJK convergence criterion. For the single-precision Bullet comparison, add `boxCylinderSearch: 'chrono10'` to the same profile on the query and step. This diagnostic is sensitive to world orientation and feature size. **It can change the sign of a small gap or change a load from braking to driving.** It requires a positive inward radius.
+
+An independent Chrono 10.0.0 probe classified a test point against a triangle with a fourth vertex of varying height. Across four edge lengths from 0.1 to 2 m, the classifier treated tetrahedra with an absolute determinant of 9.99 × 10⁻⁵ m³ as degenerate and distinguished opposite sides at 1.001 × 10⁻⁴ m³. The determinant is six times the tetrahedron volume. A second probe called the installed detector directly on the same transformed shapes as the dynamic trials. With the cylinder first it reproduced all 194 reported clearances within 1 μm, including when the equal-vertex tolerance was set to zero. With the box first only 25 matched. PhysJS fixes the search direction to world +Y from the box toward the cylinder, switching its sign in reverse pair order. An exactly axial direction selects the positive local X rim point.
+
+The diagnostic tests a determinant threshold of 10⁻⁴ m³ when adding a fourth GJK support point. For the closest simplex vector $v$, let $D=|v|$ and $w$ be the new support point in direction $-v$. The core distance lies between the supporting plane $v \cdot w / D$ and the current upper bound $D$. PhysJS only accepts the early stop when the lower bound is positive, the current surface gap is within range, and the interval width is at most the search margin and each remaining core half dimension. Otherwise it continues searching. This prevents the early exit from discarding an in-range candidate or treating overlapping cores as separated. The uncertainty bound applies to distance. It does not bound displacement of a witness along a nearly flat patch.
+
+#### Independent impact and rolling controls
+
+The native stand used a 25.76 kg uniform cylinder of width 65 mm, radius 255 or 305 mm, a fixed box, 60 cold PSOR sweeps, 500 Hz, zero gravity and restitution and friction 0.4. The 270 controls combine inward radii of 0.3, 1 and 2 mm, envelopes of 1 and 2 mm per shape, nine poses and five offsets including misses. The cases cover overhang, tilted contact, rotated assemblies and contact between an end cap and a thin guide. The PhysJS pair margin is twice the envelope. Errors below are RMS norms of the outgoing velocity differences over all 270 trials.
+
+| Geometry and search | Points | Cases disagreeing on contact | Linear (m/s) | Angular (rad/s) |
+| --- | ---: | ---: | ---: | ---: |
+| Native Chrono | 194 | 0 | 0 | 0 |
+| Ordinary sharp manifold | 336 | 22 | 0.20493 | 0.35786 |
+| Rounded shapes with ordinary manifold clipping | 390 | 28 | 0.19968 | 0.34758 |
+| Inward radius, one closest witness | 198 | 28 | 0.19985 | 0.34755 |
+| Inward radius, bounded finite search | 198 | 28 | 0.05709 | 0.12317 |
+
+Of the 182 cases with a point in both single-witness profiles and Chrono, 26 ordinary closest distances and 120 sampled distances matched within 10 μm. The sampled profile still had maximum errors of 0.463 m/s and 1.178 rad/s over the 270 trials. This comparison leaves differences in precision, deep overlap handling and the positive-gap search boundary.
+
+The [public tests](../../functions/tests/box-cylinder.test.ts) run [54 measured cases](../../functions/tests/fixtures/chrono-box-cylinder.csv) on both steppers. They cycle the offset index through all combinations of station, envelope and requested margin. Fixture fields are case ID, envelope, requested margin, station, offset, native box and cylinder model margins, box lengths and quaternion, cylinder radius, position and quaternion, incoming velocity and spin, native count and outgoing velocity and spin. A detected point appends gap, cylinder and box witnesses, normal toward the cylinder, scalar normal impulse and impulse on the cylinder. The native collision model reported a reduced 1.14 mm margin on 20 narrow-guide cases. Reading the actual child dimensions showed that those cores had already used the requested 2 mm.
+
+For a rolling control use the example above and run 120 steps. Add 800 N downward and torque about world Y of 0, +140 and −140 N m over three 40-step intervals. With initial tilt −0.01 rad about X, peak errors changed from 2.89 to 2.23 mm in position and from 1.46 to 0.424 rad/s in spin when switching from closest to sampled. In a second control centred at Y = 0 with zero tilt, load and drive torque, the position error **increased** from 0.46 to 3.98 mm. Chrono retained four surface points on 447 of 480 steps across four rolling trajectories. The single-witness profiles recompute one point per pair and do not reproduce that persistence. All 270 stand trials and all four rolling controls repeated exactly between the TypeScript and Wasm steppers.

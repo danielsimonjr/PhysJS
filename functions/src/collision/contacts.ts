@@ -29,10 +29,11 @@ import { neg } from './vector';
 import { chainPatch } from './chain-patch';
 import { pairSkin, skinRoundoff } from './skin';
 import { sweepAndPrune, treePairs, type RetainedPairs } from './broadphase';
-import { manifoldPoints, proximity } from './narrowphase';
+import { manifoldPoints, proximity, witnessPoint } from './narrowphase';
 import { colliderPose, type Pose } from './pose';
 import { shapeProxy, type Proxy } from './proxy';
 import { pocketContact, trackPair } from './pocket';
+import { boxCylinderPair, rollerContactShape, rollerSampling } from './box-cylinder';
 import { boxPlanePair, envelopeBox, envelopeFeature } from './box-plane';
 
 /** What `findContacts` takes. */
@@ -42,11 +43,23 @@ export interface ContactOptions {
   /** Per-body box envelope for 3D half-space contacts in metres.
    * At most half of margin. Zero by default. */
   readonly boxPlaneEnvelope?: number;
+  /** Inward rounding in metres for one closest witness per solid box/cylinder pair.
+   * Zero (default) keeps ordinary manifold clipping. */
+  readonly boxCylinderMargin?: number;
+  /** Bounded finite-volume GJK stopping for the Chrono 10 diagnostic.
+   * Requires positive boxCylinderMargin. Defaults to the closest pair. */
+  readonly boxCylinderSearch?: 'closest' | 'chrono10';
   /** Optional independent search hints. Leaves the stepper cache unchanged. */
   readonly simplexCache?: ContactSimplexCache;
 }
 
-const OPTION_KEYS: ReadonlySet<string> = new Set(['margin', 'simplexCache', 'boxPlaneEnvelope']);
+const OPTION_KEYS: ReadonlySet<string> = new Set([
+  'margin',
+  'simplexCache',
+  'boxPlaneEnvelope',
+  'boxCylinderMargin',
+  'boxCylinderSearch',
+]);
 
 /** The proxy of a collider in its body's current pose. */
 export const colliderProxy = (world: World, collider: ColliderRecord): Proxy =>
@@ -87,6 +100,8 @@ export function findContacts(world: World, options?: ContactOptions): ContactMan
   return planContacts(world, margin, false, undefined, false, undefined, {
     queryCache: cache,
     boxPlaneEnvelope: options?.boxPlaneEnvelope,
+    boxCylinderMargin: options?.boxCylinderMargin,
+    boxCylinderSearch: options?.boxCylinderSearch,
   }).finish().manifolds;
 }
 
@@ -108,6 +123,7 @@ interface ContactShape {
   readonly pose: Pose;
   readonly prediction?: number;
   readonly envelopeFace?: true;
+  readonly pointContact?: 'closest' | 'chrono10';
 }
 
 /** Serializable input. Sharing a shape between pairs avoids cloning it repeatedly per job. */
@@ -137,11 +153,13 @@ export function testContact(
   if (a.envelopeFace) envelopeFeature(A);
   if (b.envelopeFace) envelopeFeature(B);
   const work = simplex && startContactSearch(pair, planar, simplex);
-  let near = proximity(A, B, work);
   margin = pairMargin(a, b, margin);
   const skin = pairSkin(a.record, b.record);
   const slack = skinRoundoff(skin);
   const limit = margin + skin + slack;
+  const sample =
+    a.pointContact === 'chrono10' ? rollerSampling(pair, A, B, margin, limit) : undefined;
+  let near = proximity(A, B, work, sample);
   let clipped: ContactPoint[] | undefined;
   if (work && simplex) {
     // Preserve the ordinary search at both speculative and touching
@@ -190,7 +208,9 @@ export function testContact(
     return;
   // Keep the geometric witnesses for clipping, sensor tests and the
   // application point. Only the normal constraint uses effective penetration.
-  const geometric = clipped ?? manifoldPoints(A, B, near, limit, a.envelopeFace || b.envelopeFace);
+  const geometric = a.pointContact
+    ? [witnessPoint(near)]
+    : (clipped ?? manifoldPoints(A, B, near, limit, a.envelopeFace || b.envelopeFace));
   // A multi-point patch would require another verification on every frame.
   if (simplex?.result && geometric.length > 1) simplex.result = { ...simplex.result, pairs: [] };
   const points =
@@ -233,13 +253,25 @@ export function planContacts(
     hooks,
     held,
     boxPlaneEnvelope = 0,
+    boxCylinderMargin = 0,
+    boxCylinderSearch = 'closest',
   }: {
-    queryCache?: ContactSimplexCache | undefined;
     hooks?: PairHooks | undefined;
     held?: RetainedPairs | undefined;
+    queryCache?: ContactSimplexCache | undefined;
     boxPlaneEnvelope?: number | undefined;
+    boxCylinderMargin?: number | undefined;
+    boxCylinderSearch?: 'closest' | 'chrono10' | undefined;
   } = {}
 ) {
+  if (
+    !Number.isFinite(boxCylinderMargin) ||
+    boxCylinderMargin < 0 ||
+    (boxCylinderMargin && world.dims !== 3)
+  )
+    throw new RangeError('boxCylinderMargin requires a nonnegative distance in a 3D world');
+  if (boxCylinderSearch !== 'closest' && (boxCylinderSearch !== 'chrono10' || !boxCylinderMargin))
+    throw new RangeError('boxCylinderSearch requires a positive boxCylinderMargin for chrono10');
   if (
     !Number.isFinite(boxPlaneEnvelope) ||
     boxPlaneEnvelope < 0 ||
@@ -257,9 +289,9 @@ export function planContacts(
   const { byHandle } = world.colliders;
   const filtering = hooks?.filterContactPair || hooks?.filterIntersectionPair;
   // The sweep writes the next axis order into the snapshot. Stage just that
-  // field until every host callback succeeds. Tree caches are external.
+  // field until the callbacks and core validation succeed.
   const scan =
-    filtering && world.solver.options?.broadphase !== 'tree'
+    (filtering || boxCylinderMargin) && !selected && world.solver.options?.broadphase !== 'tree'
       ? { ...world, broadphase: { ...world.broadphase } }
       : world;
   const broadphase =
@@ -279,7 +311,6 @@ export function planContacts(
           return true;
         })
       : broadphase;
-  if (scan !== world) world.broadphase.order = scan.broadphase.order;
   const planar = isPlanar(world);
   const pending: ContactPair[] = [];
   const hits = new Map<number, { original: CachedManifold; current: ContactManifold }>();
@@ -289,6 +320,7 @@ export function planContacts(
     // A third body's participation can change a seam without moving either
     // member of the pair. Never recycle a manifold on those boxes.
     // The effective corner positions depend on the current plane normal.
+    !(boxCylinderMargin && boxCylinderPair(byHandle.get(a)!, byHandle.get(b)!)) &&
     !(boxPlaneEnvelope && boxPlanePair(byHandle.get(a)!, byHandle.get(b)!)) &&
     !byHandle.get(a)!.trackShoe?.roller &&
     !byHandle.get(b)!.trackShoe?.roller &&
@@ -347,8 +379,19 @@ export function planContacts(
     }
     const a = input(ha),
       b = input(hb);
-    pending.push([forPair(a, b), forPair(b, a)]);
+    if (
+      boxCylinderMargin &&
+      boxCylinderPair(a.record, b.record) &&
+      !hasVoxelLinks(world, a.record) &&
+      !hasVoxelLinks(world, b.record)
+    )
+      pending.push([
+        rollerContactShape(a, boxCylinderMargin, boxCylinderSearch),
+        rollerContactShape(b, boxCylinderMargin, boxCylinderSearch),
+      ]);
+    else pending.push([forPair(a, b), forPair(b, a)]);
   }
+  if (scan !== world) world.broadphase.order = scan.broadphase.order;
   const simplices = cache && pending.map(cache.slot);
   return { pending, margin, planar, finish, simplices };
 

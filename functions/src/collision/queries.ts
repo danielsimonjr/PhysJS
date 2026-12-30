@@ -40,6 +40,7 @@ import { sweepTarget } from './sweep-target';
 import { add, cross, scale, length, neg, sub, unit } from './vector';
 import { moverSlop, type CollisionPlane } from './planes';
 
+import { parallelBoxPatch } from './character-box';
 import { getBodyType } from '../world/bodies';
 
 export type { ShapeFeature, SurfaceProjection } from './projection';
@@ -331,6 +332,19 @@ export function characterContactPatches(
     if (world.dims === 2) n[2] = 0;
     const normal = unit(n, COLLISION_DEFAULTS.tolerance);
     if (!normal) continue;
+    if (shape.type === 'box' && c.shape.type === 'box' && target.pose) {
+      const ordered = parallelBoxPatch(
+        pose,
+        shape.halfExtents,
+        target.pose,
+        c.shape.halfExtents,
+        normal
+      );
+      if (ordered) {
+        out.push({ body: c.body, collider, normal, contacts: ordered });
+        continue;
+      }
+    }
     const contacts = manifoldPoints(probe, target, near, margin).map(({ position, depth }) => ({
       point: sub(position, scale(normal, depth / 2)).slice(0, world.dims),
       gap: -depth,

@@ -13,27 +13,38 @@ for (const dims of [2, 3] as const) {
   const commands = new Map(
     Object.entries(manifest.commands).map(([id, name]) => [Number(id), name])
   );
-  it(
-    'checks the Box' + dims + 'D command inventory against native streams on both backends',
-    () => {
-      expect(commands.size).toBe(dims === 2 ? 154 : 159);
-      const exercised = new Set<number>();
-      for (const filename of readdirSync(directory).sort()) {
-        if (!filename.endsWith('.b' + dims + 'rec')) continue;
+  // Give each recording its own time budget and failure name. Derive the inventory
+  // independently so running just one test never relies on test execution order.
+  const files = readdirSync(directory)
+    .filter((file) => file.endsWith('.b' + dims + 'rec'))
+    .sort();
+  const engine = 'Box' + dims + 'D';
+  for (const filename of files) {
+    it(
+      engine + ' replays ' + filename + ' on both backends',
+      () => {
         const bytes = readFileSync(new URL(filename, directory));
-        const { frames, operations } = inspectBoxRecording(bytes);
+        const { frames } = inspectBoxRecording(bytes);
         const ts = replayBoxRecording(bytes, { capacity: frames + 1 });
         const simd = replayBoxRecording(bytes, { capacity: frames + 1, advance: wasm });
-        expect(ts.history.frames.length, filename).toBe(frames + 1);
-        expect(checksum(simd.world), filename).toBe(checksum(ts.world));
-        for (const id of operations.keys()) {
-          expect(commands.has(id), filename + ' opcode ' + id.toString(16)).toBe(true);
-          exercised.add(id);
-        }
+        expect(ts.history.frames.length).toBe(frames + 1);
+        expect(simd.history.frames.length).toBe(frames + 1);
+        expect(checksum(simd.world)).toBe(checksum(ts.world));
+      },
+      30000
+    );
+  }
+  it('checks the ' + engine + ' command inventory against native streams', () => {
+    expect(commands.size).toBe(dims === 2 ? 154 : 159);
+    const exercised = new Set<number>();
+    for (const filename of files) {
+      const { operations } = inspectBoxRecording(readFileSync(new URL(filename, directory)));
+      for (const id of operations.keys()) {
+        expect(commands.has(id), filename + ' opcode ' + id.toString(16)).toBe(true);
+        exercised.add(id);
       }
-      const uncovered = [...commands].flatMap(([id, name]) => (exercised.has(id) ? [] : [name]));
-      expect(uncovered, manifest.source).toEqual([]);
-    },
-    30000
-  );
+    }
+    const uncovered = [...commands].flatMap(([id, name]) => (exercised.has(id) ? [] : [name]));
+    expect(uncovered, manifest.source).toEqual([]);
+  });
 }

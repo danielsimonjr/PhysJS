@@ -242,8 +242,8 @@ export function rigidSweep(a: Motion, b: Motion, skin = 0, limit = 1, slide = fa
     }
     const orbital = orbitBound(a, b, A, B, v);
     let advance: (dt: number) => number;
-    if (A.proxy.halfSpace && a.angle) advance = rotatingPlaneBound(a, b, A, B);
-    else if (B.proxy.halfSpace && b.angle) advance = rotatingPlaneBound(b, a, B, A);
+    if (A.proxy.halfSpace && (a.angle || a.curve)) advance = rotatingPlaneBound(a, b, A, B);
+    else if (B.proxy.halfSpace && (b.angle || b.curve)) advance = rotatingPlaneBound(b, a, B, A);
     else {
       const boundA = angularBound(a, A, n);
       const boundB = angularBound(b, B, neg(n));

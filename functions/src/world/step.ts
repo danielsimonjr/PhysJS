@@ -225,7 +225,10 @@ export function beginStep(
   coupledSlots?: ReadonlySet<number>,
   // Coupled models can inspect free velocities and wake participants before
   // rigid effective masses and cached impulses are computed.
-  beforeConstraints?: () => void
+  beforeConstraints?: () => void,
+  // During a short impact solve, position errors must not create a speed
+  // proportional to the reciprocal impulse duration.
+  deferCorrection = false
 ) {
   const store = world.bodies;
   const { start, detection, collisionJobs } = collision;
@@ -251,7 +254,8 @@ export function beginStep(
     results,
     coupledSlots,
     hooks?.contactResponse,
-    hooks?.jointResponse
+    hooks?.jointResponse,
+    deferCorrection
   );
   const prepared = hooks?.profile ? performance.now() : 0;
   return { batch: solve.batch, bodies: solve.bodies, bodyOf: solve.bodyOf, finish };

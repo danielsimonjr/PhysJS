@@ -411,7 +411,8 @@ export type JointRowBuilder = (
   world: World,
   bodyOf: (handle: BodyHandle) => SolverBody,
   dt: number,
-  response?: StepHooks['jointResponse']
+  response?: StepHooks['jointResponse'],
+  deferCorrection?: boolean
 ) => { rows: Row[]; finish: () => void; relax?: () => void };
 
 /**
@@ -427,7 +428,8 @@ export function prepareConstraints(
   results?: SolvedContact[],
   coupledSlots?: ReadonlySet<number>,
   response?: ContactResponse,
-  jointResponse?: StepHooks['jointResponse']
+  jointResponse?: StepHooks['jointResponse'],
+  deferCorrection = false
 ) {
   const { iterations, baumgarte, slop, restitutionThreshold, warmStartRadius } =
     world.solver.options ?? SOLVER_DEFAULTS;
@@ -494,7 +496,7 @@ export function prepareConstraints(
           return (stiffness * point.depth) / (damping + dt * stiffness);
         if (point.depth < 0) return point.depth / dt;
         const bounce = speed < -restitutionThreshold ? -restitution * speed : 0;
-        const recovery = (baumgarte / dt) * Math.max(point.depth - slop, 0);
+        const recovery = deferCorrection ? 0 : (baumgarte / dt) * Math.max(point.depth - slop, 0);
         if (bounce > recovery && world.solver.options?.frictionModel === 'compression') {
           rebound = bounce;
           return recovery;
@@ -612,7 +614,7 @@ export function prepareConstraints(
     if (warmStart) cache.set(pairKey(m), entries);
   }
   for (const row of deferred) applyImpulse(row, row.impulse);
-  const joints = jointRows(world, bodyOf, dt, jointResponse);
+  const joints = jointRows(world, bodyOf, dt, jointResponse, deferCorrection);
   // A persistent joint row may carry an impulse from the previous step.
   for (const row of joints.rows) {
     if (warmStart && row.mass > 0) applyImpulse(row, row.impulse);

@@ -365,7 +365,8 @@ export function sceneRows(
   model: Multibody,
   frames: MultibodyFrame[],
   rules: SceneRule[],
-  h: number
+  h: number,
+  deferCorrection = false
 ) {
   const rows: SceneRows = { bilateral: [], controls: [] };
   for (const r of rules) {
@@ -415,6 +416,7 @@ export function sceneRows(
       for (const n of hinge ? tangents(axis) : AXES) lock(n, dot(angular, n), true);
     }
 
+    const stabilization = deferCorrection ? 0 : r.stabilization;
     const q = state.coordinate;
     if (q === undefined || (!r.drive && !r.limits && r.kind !== 'rope')) continue;
     const direction = path ? cableJacobian(model, frames, path) : jacobian(gradient, hinge);
@@ -439,7 +441,7 @@ export function sceneRows(
     }
     // Predict crossing within h. Correct any existing overshoot gradually.
     const stop = (distance: number, sign: number) =>
-      ((distance * sign > 0 ? r.stabilization : 1) * distance) / h;
+      ((distance * sign > 0 ? stabilization : 1) * distance) / h;
     if (r.kind === 'rope') {
       const gap = r.length - q;
       if (r.spring) {
@@ -454,7 +456,7 @@ export function sceneRows(
     if (r.limits) {
       const lo = r.limits[0]!,
         hi = r.limits[1]!;
-      if (lo === hi) control((r.stabilization * (lo - q)) / h, -Infinity, Infinity);
+      if (lo === hi) control((stabilization * (lo - q)) / h, -Infinity, Infinity);
       else {
         control(stop(lo - q, 1), 0, Infinity);
         control(stop(hi - q, -1), -Infinity, 0);

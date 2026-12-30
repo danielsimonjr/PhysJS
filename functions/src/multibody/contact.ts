@@ -37,7 +37,7 @@ import { queueContactReports } from '../world/events';
 import { requireSlot } from '../world/handles';
 import { columns, type MultibodyFrame } from './dynamics';
 import type { Multibody } from './model';
-import type { prepareMotion } from './step';
+import type { prepareMotion, MotionPhase } from './step';
 import { cacheLinkPoints, contactTangents, linkPatch, linkSeed } from './warm-start';
 
 type Motion = ReturnType<typeof prepareMotion>;
@@ -377,7 +377,8 @@ export function solveLinkContacts(
   dt: number,
   iterations: number,
   previous: World['solver']['cache'],
-  shared?: { batch: SolverBatch; bodies: ReadonlyMap<number, SolverBody> }
+  shared?: { batch: SolverBatch; bodies: ReadonlyMap<number, SolverBody> },
+  phase: MotionPhase = 'linear'
 ): () => MultibodyContact[] {
   const options = world.solver.options;
   const { slop, baumgarte, restitutionThreshold } = options ?? SOLVER_DEFAULTS;
@@ -411,8 +412,9 @@ export function solveLinkContacts(
       const gain =
         stiffness !== undefined && depth >= 0 ? dt * stiffness + (options?.contactDamping ?? 0) : 0;
       const compliance = gain ? 1 / (dt * gain) : 0;
-      const rebound = speed < -restitutionThreshold ? -restitution * speed : 0;
-      const recovery = (baumgarte * Math.max(0, depth - slop)) / dt;
+      const rebound =
+        phase !== 'smooth' && speed < -restitutionThreshold ? -restitution * speed : 0;
+      const recovery = phase === 'impact' ? 0 : (baumgarte * Math.max(0, depth - slop)) / dt;
       const compression =
         !gain && depth >= 0 && options?.frictionModel === 'compression' && rebound > recovery;
       const target = gain
@@ -439,7 +441,7 @@ export function solveLinkContacts(
         position,
         entry: normal.inverse > 1e-15 ? match?.(position) : undefined,
         normal,
-        approachSpeed: Math.max(0, -speed),
+        approachSpeed: phase === 'smooth' ? 0 : Math.max(0, -speed),
         target: Math.min(target, cap),
         rebound: compression ? Math.min(rebound, cap) : undefined,
         reboundCapped: rebound >= cap,
@@ -561,7 +563,9 @@ export function solveLinkContacts(
   return () => {
     // These manifolds bypass the ordinary rigid-body solver. Report their
     // initial approach speeds with the final impulses, including rebound.
-    cacheLinkPoints(world, points);
+    // A collision impulse is not a steady support force. Reusing it at
+    // the next, much longer duration would amplify it by the step ratio.
+    if (phase !== 'impact') cacheLinkPoints(world, points);
     queueContactReports(world, points, dt);
     const total = (rows: Row[]) =>
       rows.reduce((sum, r) => add(sum, scale(r.direction, r.impulse)), [0, 0, 0]);

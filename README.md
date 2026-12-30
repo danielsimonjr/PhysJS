@@ -35,6 +35,8 @@ The [engine comparison](docs/design/ENGINE_COMPARISON.md) tracks supported featu
 ## Quick start
 
 ```sh
+npm install @danielsimonjr/physjs
+# or
 bun add @danielsimonjr/physjs
 ```
 

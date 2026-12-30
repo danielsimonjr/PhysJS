@@ -6,8 +6,9 @@
  * velocity phase instead.
  */
 
+import { alignment, pinRates } from './pin-bushing';
 import { orderedJoint, type OrderedResponse, type BoxDriveData } from '../dynamics/box-planar';
-import { bodyPose } from '../collision/pose';
+import { bodyPose, directionToWorld, pointToWorld } from '../collision/pose';
 import { WeldPass, weldPass, type WeldResponse } from './weld-pass';
 import { takesImpulse } from '../dynamics/partition';
 import {
@@ -381,6 +382,20 @@ function frameRows(
       ? angularRow(a, b, [...axis], target)
       : makeRow(a, b, [...axis], cross(ra, axis), cross(rb, axis), () => target);
   const rows: Row[] = [];
+  if (!angular && joint.pinBushing) {
+    // Both reactions act at B's anchor. The speed is therefore relative
+    // to A's rotating frame even when the pin has a finite deflection.
+    const point = add(b.position, rb);
+    const rates = { ...joint.pinBushing, restLength: 0 };
+    return AXES.flatMap((axis, k) =>
+      suspension(
+        rates,
+        error[k]!,
+        dt,
+        pointRow(a, b, [...axis], point, () => 0)
+      )
+    );
+  }
   if (spatial) {
     function block(component: 'spring' | 'motor', target: Vec, limit: number, gain?: number) {
       const axes = AXES.map((axis, k): Row => ({ ...make(axis, target[k]!), component }));
@@ -647,15 +662,6 @@ function rotationVector(q: readonly number[]): number[] {
 const angularRow = (a: SolverBody, b: SolverBody, d: number[], target: number) =>
   makeRow(a, b, [0, 0, 0], d, d, () => target);
 
-/** Shortest alignment vector, with a deterministic axis for opposite directions. */
-function alignment(desired: number[], actual: number[]): number[] {
-  const axis = cross(desired, actual);
-  const sine = length(axis);
-  const cosine = dot(desired, actual);
-  if (sine < 1e-12) return cosine < 0 ? scale(tangents(desired)[0], Math.PI) : axis;
-  return scale(axis, Math.atan2(sine, cosine) / sine);
-}
-
 // The perpendicular components of the relative quaternion measure
 // misalignment while leaving spin free. Their exact angular derivatives
 // remain coupled when the two bodies have different principal axes.
@@ -821,7 +827,7 @@ const ANGULAR_ROWS: Readonly<Record<AngularMode, RowsFn>> = {
   hinge: (joint, a, b, dt, correction, spatial) => {
     const axisA = rotate(a.rotation, joint.localAxisA);
     const axisB = rotate(b.rotation, joint.localAxisB);
-    const oriented = spatial && !joint.stiffness && !joint.damping;
+    const oriented = spatial && !joint.pinBushing && !joint.stiffness && !joint.damping;
     let rows: Row[];
     if (oriented) rows = orderedAlignment(joint, a, b, dt, correction, axisA, axisB);
     else {
@@ -832,6 +838,10 @@ const ANGULAR_ROWS: Readonly<Record<AngularMode, RowsFn>> = {
         const row = angularRow(a, b, t, -beta * drift);
         if (joint.type === 'parallel' && joint.axisSpring?.hertz)
           return frequencyRows(joint.axisSpring, drift, dt, row);
+        if (joint.pinBushing) {
+          const { tiltStiffness: stiffness, tiltDamping: damping } = joint.pinBushing;
+          return suspension({ stiffness, damping, restLength: 0 }, drift, dt, row);
+        }
         return joint.stiffness || joint.damping
           ? suspension({ ...joint, restLength: 0 }, drift, dt, row)
           : [row];
@@ -901,23 +911,61 @@ function activeSource(world: World, joint: JointRecord) {
     : undefined;
 }
 
+interface PinSample {
+  impulse?: number;
+  rates?: ReturnType<typeof pinRates>;
+}
+
+/** Linearized Euler retains the entering viscous load as well as the
+ * damping Jacobian already included by the implicit row. */
+function enteringDamping(
+  rows: Row[],
+  speed: number[],
+  k: number,
+  c: number,
+  dt: number,
+  angular = false
+) {
+  if (!c) return;
+  const weight = c / (c + dt * k);
+  for (const [i, row] of rows.entries()) {
+    if (row.component !== 'spring') continue;
+    const entering = dot(speed, angular ? row.angularB : row.linear);
+    rows[i] = { ...row, target: row.target - weight * entering };
+  }
+}
+
 /** Sample velocity-dependent maps at the start of a step, before external
  * torques, cached contacts or another device perturb the shaft speeds. */
 export function prepareJointRows(world: World, dt: number): JointRowBuilder {
-  let sampled: Map<JointHandle, number> | undefined;
+  let sampled: Map<JointHandle, PinSample> | undefined;
   for (const [handle, joint] of world.joints.byHandle) {
+    const linearized = joint.pinBushing?.integration === 'linearized';
     if (
-      !joint.servo?.sampled ||
+      (!joint.servo?.sampled && !linearized) ||
       world.bodies.disabled?.has(joint.bodyA) ||
       world.bodies.disabled?.has(joint.bodyB)
     )
       continue;
-    const { position, speed } = getJointCoordinate(world, handle);
-    const { target, stiffness, damping, maxEffort } = joint.servo;
-    const torque = stiffness * (target - position) - damping * speed;
-    const impulse = dt * Math.max(-maxEffort, Math.min(maxEffort, torque));
-    if (!Number.isFinite(impulse)) throw new RangeError('non-finite sampled pin impulse');
-    (sampled ??= new Map()).set(handle, impulse);
+    const sample: PinSample = {};
+    if (joint.servo?.sampled) {
+      const { position, speed } = getJointCoordinate(world, handle);
+      const { target, stiffness, damping, maxEffort } = joint.servo;
+      const torque = stiffness * (target - position) - damping * speed;
+      const impulse = dt * Math.max(-maxEffort, Math.min(maxEffort, torque));
+      if (!Number.isFinite(impulse)) throw new RangeError('non-finite sampled pin impulse');
+      sample.impulse = impulse;
+    }
+    if (linearized) {
+      sample.rates = pinRates(
+        world,
+        joint.bodyA,
+        joint.bodyB,
+        pointToWorld(bodyPose(world, joint.bodyB), joint.localAnchorB),
+        directionToWorld(bodyPose(world, joint.bodyA), joint.localAxisA)
+      );
+    }
+    (sampled ??= new Map()).set(handle, sample);
   }
   let slips: Map<string, number> | undefined;
   for (const c of world.joints.clutches?.values() ?? []) {
@@ -988,7 +1036,7 @@ function jointRows(
   slips?: ReadonlyMap<string, number>,
   engines?: ReadonlyMap<string, ReturnType<typeof engineLoad>>,
   gearboxes?: ReadonlyMap<string, ReturnType<typeof gearboxLoad>>,
-  sampled?: ReadonlyMap<JointHandle, number>
+  sampled?: ReadonlyMap<JointHandle, PinSample>
 ) {
   let welds: WeldPass | undefined;
   const relaxed: { row: Row; mass: number }[] = [];
@@ -1253,7 +1301,13 @@ function jointRows(
       motor?.angular ?? ANGULAR_ROWS[modes.angular](joint, a, b, dt, beta, spatial, drive);
     const pogoVelocity =
       ordered && joint.pogo ? (linear[0]?.target ?? joint.pogo.velocity) : undefined;
-    const impulse = sampled?.get(handle);
+    const sample = sampled?.get(handle);
+    if (sample?.rates && joint.pinBushing) {
+      const { stiffness, damping, tiltStiffness, tiltDamping } = joint.pinBushing;
+      enteringDamping(linear, sample.rates.velocity, stiffness, damping, dt);
+      enteringDamping(angular, sample.rates.tiltRate, tiltStiffness, tiltDamping, dt, true);
+    }
+    const impulse = sample?.impulse;
     if (impulse !== undefined) {
       // Both bounds are equal, so further sweeps cannot accumulate more
       // bending torque. The usual reaction and breakage paths still apply.

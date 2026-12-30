@@ -24,6 +24,7 @@ import {
   getWheelState,
   replaceJoint,
 } from './joints/joints';
+import { alignment, pinRates } from './joints/pin-bushing';
 import { applySoil, type Soil, type SoilContact } from './soil';
 import { readValue } from './world/validate';
 import { addBody, getAngularVelocity, getLinearVelocity } from './world/bodies';
@@ -93,6 +94,20 @@ export interface DoublePinTrackOptions {
   readonly shoeInertia?: NumericInput;
 }
 
+/** Spring and damper coefficients of each track hinge, excluding free pitch. */
+export interface TrackPinBushingOptions {
+  /** Default backward Euler. Linearized retains the entering viscous load. */
+  readonly integration?: 'implicit' | 'linearized';
+  /** Isotropic translation stiffness (N/m). */
+  readonly stiffness: number;
+  /** Viscous coefficient in each translation direction (N s/m). Default zero. */
+  readonly damping?: number;
+  /** Resistance to pin axis misalignment (N m/rad). */
+  readonly tiltStiffness: number;
+  /** Viscous coefficient about each transverse axis (N m s/rad). Default zero. */
+  readonly tiltDamping?: number;
+}
+
 /** One track, mounted in the chassis frame with +Y up and +Z forward. */
 export interface ArticulatedTrackOptions {
   /** Midpoint between the end axles in chassis coordinates (m). */
@@ -101,6 +116,8 @@ export interface ArticulatedTrackOptions {
   readonly pitch: number;
   /** Insert one or two connector bodies between neighboring shoes. Default single pin. */
   readonly doublePin?: DoublePinTrackOptions;
+  /** Replace rigid pin translation and tilt constraints with compliant bearings. */
+  readonly pinBushing?: TrackPinBushingOptions;
   /** Optional torsional resistance at every physical hinge between track links. */
   readonly pinBending?: {
     /** Default implicit. Sampled holds the entering torque constant for one solve. */
@@ -195,6 +212,23 @@ export interface TrackPinState {
   readonly gap: number;
   /** Signed pull on the preceding link along its local −Z, in N (double-pin only). */
   readonly tension?: number;
+  /** Current deformation and loss of a connected compliant bearing. */
+  readonly bushing?: {
+    readonly integration: 'implicit' | 'linearized';
+    /** Current material force and tilt couple on the following link, in world N and N m. */
+    readonly force: readonly number[];
+    readonly torque: readonly number[];
+    /** Displacement of following anchor from preceding anchor in world coordinates (m). */
+    readonly displacement: readonly number[];
+    /** Relative velocity at the following anchor in world coordinates (m/s). */
+    readonly velocity: readonly number[];
+    /** Angle between pin axes (rad) and transverse angular speed (rad/s). */
+    readonly tilt: number;
+    readonly tiltSpeed: number;
+    /** Stored energy (J) and viscous loss (W), excluding any pitch resistance. */
+    readonly elasticEnergy: number;
+    readonly dampingPower: number;
+  };
   /** Live bending state for a connected torsion pin. */
   readonly bending?: {
     readonly integration: 'implicit' | 'sampled';
@@ -356,6 +390,7 @@ function geometry(o: ArticulatedTrackOptions) {
     'rollerFriction',
     'pinBreakForce',
     'pinBending',
+    'pinBushing',
     'continuousDrive',
     'doublePin',
   ]);
@@ -377,6 +412,36 @@ function geometry(o: ArticulatedTrackOptions) {
   )
     throw new RangeError('invalid shoe or road wheel count');
   const connector = doublePinGeometry(o);
+  const mount = o.pinBushing;
+  let pinBushing: Required<TrackPinBushingOptions> | undefined;
+  if (mount !== undefined) {
+    fields('pin bushing', mount, [
+      'integration',
+      'stiffness',
+      'damping',
+      'tiltStiffness',
+      'tiltDamping',
+    ]);
+    if (
+      mount.integration !== undefined &&
+      mount.integration !== 'implicit' &&
+      mount.integration !== 'linearized'
+    )
+      throw new RangeError('expected implicit or linearized pin bushing');
+    pinBushing = {
+      integration: mount.integration ?? 'implicit',
+      stiffness: scalar('pin bushing stiffness', mount.stiffness),
+      damping:
+        mount.damping === undefined
+          ? 0
+          : scalar('pin bushing damping', mount.damping, 'nonNegative'),
+      tiltStiffness: scalar('pin tilt stiffness', mount.tiltStiffness),
+      tiltDamping:
+        mount.tiltDamping === undefined
+          ? 0
+          : scalar('pin tilt damping', mount.tiltDamping, 'nonNegative'),
+    };
+  }
   const spring = o.pinBending;
   if (spring !== undefined) {
     fields('pin bending', spring, ['integration', 'stiffness', 'damping', 'restAngle']);
@@ -503,6 +568,7 @@ function geometry(o: ArticulatedTrackOptions) {
     center,
     count,
     connector,
+    pinBushing,
     outboard,
     shoeAngle,
     angle,
@@ -799,9 +865,14 @@ export function createArticulatedTrack(
         ...bending(bodyA, bodyB),
         ...(options.pinBreakForce !== undefined && { breakForce: options.pinBreakForce }),
       });
-      if (spring?.integration === 'sampled') {
+      const sampled = spring?.integration === 'sampled';
+      if (sampled || g.pinBushing) {
         const joint = getJoint(world, pin)!;
-        replaceJoint(world, pin, { ...joint, servo: { ...joint.servo!, sampled: true } });
+        replaceJoint(world, pin, {
+          ...joint,
+          ...(sampled && { servo: { ...joint.servo!, sampled: true as const } }),
+          ...(g.pinBushing && { pinBushing: g.pinBushing }),
+        });
       }
       return pin;
     };
@@ -882,6 +953,28 @@ export function getArticulatedTrackState(
     const reaction = connected
       ? getJointReaction(world, pin)
       : { force: [0, 0, 0], torque: [0, 0, 0] };
+    let bushing: TrackPinState['bushing'];
+    if (joint?.pinBushing) {
+      const { stiffness, damping, tiltStiffness, tiltDamping } = joint.pinBushing;
+      const u = directionToWorld(a, joint.localAxisA),
+        v = directionToWorld(b, joint.localAxisB);
+      const tiltVector = alignment(u, v);
+      const tilt = length(tiltVector);
+      const { velocity, tiltRate } = pinRates(world, joint.bodyA, joint.bodyB, pointB, u);
+      const tiltSpeed = length(tiltRate);
+      const displacement = sub(pointB, pointA);
+      bushing = {
+        integration: joint.pinBushing.integration,
+        displacement,
+        force: add(scale(displacement, -stiffness), scale(velocity, -damping)),
+        torque: add(scale(tiltVector, -tiltStiffness), scale(tiltRate, -tiltDamping)),
+        velocity,
+        tilt,
+        tiltSpeed,
+        elasticEnergy: 0.5 * (stiffness * gap ** 2 + tiltStiffness * tilt ** 2),
+        dampingPower: damping * dot(velocity, velocity) + tiltDamping * tiltSpeed ** 2,
+      };
+    }
     let bending: TrackPinState['bending'];
     if (track.pinBending && joint?.servo) {
       const { position, speed } = getJointCoordinate(world, pin);
@@ -903,6 +996,7 @@ export function getArticulatedTrackState(
       connected,
       gap,
       ...reaction,
+      ...(bushing && { bushing }),
       ...(bending && { bending }),
       ...(doublePin && { tension: dot(reaction.force, directionToWorld(a, [0, 0, 1])) }),
     };

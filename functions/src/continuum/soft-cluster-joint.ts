@@ -1,6 +1,13 @@
 /** Explicit joints involving a live particle selection, without proxy mass. */
 import { quaternionNormalize } from '@danielsimonjr/mathts-functions';
-import type { BodyHandle, NumericInput, World } from '@danielsimonjr/physjs-core';
+import type {
+  BodyHandle,
+  NumericInput,
+  World,
+  JointAxisControl,
+  JointAxisMotor,
+} from '@danielsimonjr/physjs-core';
+import { checkedControls } from '../joints/axes';
 import { length, unit } from '../collision/vector';
 import { hasBody } from '../world/bodies';
 import { readWorldRotation, readWorldVector } from '../world/planar';
@@ -24,10 +31,15 @@ interface Frames {
 
 export type SoftClusterJointOptions = AnchorOptions &
   (
-    | { readonly type: 'spherical' | 'revolute' }
+    | { readonly type: 'spherical' }
+    | ({ readonly type: 'revolute' } & JointAxisControl)
     | ({ readonly type: 'fixed' } & Frames)
-    | { readonly type: 'hinge'; readonly axis: NumericInput; readonly axisB?: NumericInput }
-    | ({ readonly type: 'prismatic'; readonly axis: NumericInput } & Frames)
+    | ({
+        readonly type: 'hinge';
+        readonly axis: NumericInput;
+        readonly axisB?: NumericInput;
+      } & JointAxisControl)
+    | ({ readonly type: 'prismatic'; readonly axis: NumericInput } & Frames & JointAxisControl)
     | { readonly type: 'distance'; readonly restLength: number }
     | { readonly type: 'rope'; readonly maxLength: number }
     | {
@@ -42,12 +54,13 @@ export type SoftClusterJointOptions = AnchorOptions &
 export interface SoftClusterJoint {
   readonly cluster: SoftCluster;
   readonly target: BodyHandle | SoftCluster;
-  /** Immutable local descriptor, in the owning world's dimension. */
+  /** Immutable initial local descriptor, in the owning world's dimension. */
   readonly options: SoftClusterJointOptions;
 }
 
 interface Settings {
   type: SoftClusterJointOptions['type'];
+  control: JointAxisControl;
   anchorA: number[];
   anchorB: number[];
   frameA: number[];
@@ -61,15 +74,28 @@ interface Settings {
 }
 const active = new WeakMap<SoftClusterJoint, Settings>();
 
+function control(w: World, type: Settings['type'], input: JointAxisControl): JointAxisControl {
+  fields('soft cluster joint control', input, ['motor', 'limits']);
+  if (input.motor === undefined && input.limits === undefined) return Object.freeze({});
+  if (type !== 'prismatic' && type !== 'revolute' && type !== 'hinge')
+    throw new RangeError('expected a cluster slider or hinge');
+  const axis = type === 'prismatic' ? 'LinX' : 'AngZ';
+  const checked = checkedControls(w, 'generic', 0, { [axis]: input }).axisControls![axis]!;
+  if (checked.limits) Object.freeze(checked.limits);
+  if (checked.motor) Object.freeze(checked.motor);
+  return Object.freeze(checked);
+}
+
 function settings(w: World, o: SoftClusterJointOptions): Settings {
   const keys = ['type', 'anchorA', 'anchorB', 'correction'];
   const frame = ['frameA', 'frameB'];
+  const drive = ['motor', 'limits'];
   const extra = {
     spherical: [],
-    revolute: [],
+    revolute: drive,
     fixed: frame,
-    hinge: ['axis', 'axisB'],
-    prismatic: ['axis', ...frame],
+    hinge: ['axis', 'axisB', ...drive],
+    prismatic: ['axis', ...frame, ...drive],
     distance: ['restLength'],
     rope: ['maxLength'],
     spring: ['restLength', 'stiffness', 'damping'],
@@ -100,6 +126,10 @@ function settings(w: World, o: SoftClusterJointOptions): Settings {
     throw new RangeError('spring uses stiffness and damping');
   return {
     type: o.type,
+    control: control(w, o.type, {
+      ...('motor' in o && o.motor !== undefined && { motor: o.motor }),
+      ...('limits' in o && o.limits !== undefined && { limits: o.limits }),
+    }),
     anchorA: offset(o.anchorA),
     anchorB: offset(o.anchorB),
     frameA: rotation('frameA' in o ? o.frameA : undefined),
@@ -139,9 +169,53 @@ type Frame = ReturnType<typeof clusterFrame>;
 function verify(frame: Frame, settings: Settings, anchor: number[]) {
   if (
     !frame.rotation &&
-    (length(anchor) > 0 || ['fixed', 'hinge', 'prismatic'].includes(settings.type))
+    (settings.control.motor ||
+      settings.control.limits ||
+      length(anchor) > 0 ||
+      ['fixed', 'hinge', 'prismatic'].includes(settings.type))
   )
     throw new RangeError('cluster joint needs a well-defined orientation');
+}
+
+function live(joint: SoftClusterJoint) {
+  if (!isSoftClusterJointLive(joint)) throw new RangeError('expected live soft cluster joint');
+  return active.get(joint)!;
+}
+
+/** Immutable active settings. Joints without an actuated axis return an empty object. */
+export function getSoftClusterJointControl(joint: SoftClusterJoint): JointAxisControl {
+  return live(joint).control;
+}
+
+/** Used by the named scenario loader after restoring the particle positions. */
+export function restoreClusterControl(joint: SoftClusterJoint, input: JointAxisControl) {
+  const old = live(joint);
+  const next = control(joint.cluster.body.world, old.type, input);
+  active.set(joint, { ...old, control: next });
+}
+
+function update(joint: SoftClusterJoint, input: JointAxisControl) {
+  const old = live(joint);
+  if (!['hinge', 'revolute', 'prismatic'].includes(old.type))
+    throw new RangeError('expected a cluster slider or hinge');
+  const next = { ...old, control: control(joint.cluster.body.world, old.type, input) };
+  if (next.control.motor || next.control.limits) {
+    verify(clusterFrame(joint.cluster), next, next.anchorA);
+    if (typeof joint.target !== 'number') verify(clusterFrame(joint.target), next, next.anchorB);
+  }
+  active.set(joint, next);
+}
+
+/** Replace the motor for subsequent steps. Omit the command to disengage. */
+export function setSoftClusterJointMotor(joint: SoftClusterJoint, motor?: JointAxisMotor) {
+  const { limits } = live(joint).control;
+  update(joint, { ...(limits && { limits }), ...(motor !== undefined && { motor }) });
+}
+
+/** Replace the two stops for subsequent steps. Omit the bounds to remove both. */
+export function setSoftClusterJointLimits(joint: SoftClusterJoint, limits?: NumericInput) {
+  const { motor } = live(joint).control;
+  update(joint, { ...(motor && { motor }), ...(limits !== undefined && { limits }) });
 }
 
 export function addSoftClusterJoint(
@@ -168,7 +242,11 @@ export function addSoftClusterJoint(
         .filter(([, v]) => v !== undefined)
         .map(([k, v]) => [
           k,
-          typeof v === 'object' ? Object.freeze(Array.from(v as NumericInput)) : v,
+          k === 'motor'
+            ? config.control.motor
+            : typeof v === 'object'
+              ? Object.freeze(Array.from(v as NumericInput))
+              : v,
         ])
     )
   ) as SoftClusterJointOptions;
@@ -209,6 +287,14 @@ export function prepareClusterJoints(
       if (owners.has(b) || world.bodies.disabled?.has(b))
         throw new RangeError('expected enabled external rigid body');
     } else verify(b, settings, settings.anchorB);
+    const motor = settings.control.motor;
+    if (motor) {
+      scalar('motor cap impulse', dt * motor.maxEffort, 'nonNegative');
+      if (motor.damping || motor.stiffness) {
+        const gain = scalar('motor gain', (motor.damping ?? 0) + dt * (motor.stiffness ?? 0));
+        scalar('motor compliance', 1 / (dt * gain));
+      }
+    }
     if (settings.stiffness > 0) {
       const coefficient = scalar(
         'implicit spring coefficient',

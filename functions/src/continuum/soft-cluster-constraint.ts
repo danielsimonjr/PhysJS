@@ -20,6 +20,7 @@ import {
 } from '../collision/vector';
 import { worldInverseInertia } from '../dynamics/sample';
 import { tangents, type SolverBody } from '../dynamics/solver';
+import { axisDrive, freeCoordinate, type SoftClusterAxisReaction } from './soft-cluster-drive';
 import { pseudoSolve } from '../multibody/loops';
 import type { PreparedClusterJoint, SoftClusterJointOptions } from './soft-cluster-joint';
 
@@ -41,6 +42,8 @@ export interface SoftClusterJointReaction {
   readonly distance: number;
   /** Magnitude of constrained angular mismatch in radians. */
   readonly angleError: number;
+  /** Slider or hinge coordinate, absent when its orientation is singular. */
+  readonly axis?: SoftClusterAxisReaction;
 }
 
 const zero = [0, 0, 0];
@@ -125,7 +128,8 @@ function directions(
       for (const axis of AXES.slice(dims === 2 ? 2 : 0)) push(zero, axis, dot(error, axis));
     }
   }
-  return { anchorA, anchorB, point, rows, distance, angleError };
+  const coordinate = a.rotation && b.rotation ? freeCoordinate(o, qa, qb, delta) : undefined;
+  return { anchorA, anchorB, point, rows, distance, angleError, coordinate };
 }
 
 function parts(
@@ -173,7 +177,7 @@ export function clusterConstraint(prepared: PreparedClusterJoint, dt: number, bo
   const { a, settings: o, joint } = prepared;
   const b = typeof prepared.b === 'number' ? bodyOf(prepared.b) : prepared.b;
   const d = joint.cluster.body.world.dims;
-  const { anchorA, anchorB, point, rows, distance, angleError } = directions(
+  const { anchorA, anchorB, point, rows, distance, angleError, coordinate } = directions(
     d,
     o,
     a,
@@ -181,25 +185,64 @@ export function clusterConstraint(prepared: PreparedClusterJoint, dt: number, bo
     dt,
     bodyOf
   );
-  const block = rows.map(({ linear, angular, target, softness }) => {
+  function makeRow({ linear, angular, target, softness }: (typeof rows)[number]) {
     const left = parts(a, point, linear, angular, -1, bodyOf);
     const right = parts(b, point, linear, angular, 1, bodyOf);
     return { left, right, entries: responses(left, right), target, softness, impulse: 0 };
-  });
-  const matrix = block.map((row, i) =>
-    block.map((col, j) =>
-      row.entries.reduce(
-        (sum, g, k) => {
-          const h = col.entries[k]!;
-          return sum + dot(g.linear, h.dv) + dot(g.angular, h.dw);
-        },
-        i === j ? row.softness : 0
-      )
-    )
-  );
+  }
+  type Row = ReturnType<typeof makeRow>;
+  const block = rows.map(makeRow);
+  function product(row: Row, col: Row) {
+    return row.entries.reduce(
+      (sum, g, k) => {
+        const h = col.entries[k]!;
+        return sum + dot(g.linear, h.dv) + dot(g.angular, h.dw);
+      },
+      row === col ? row.softness : 0
+    );
+  }
+  function speed(row: Row) {
+    return row.entries.reduce(
+      (sum, g) => sum + dot(g.linear, g.body.v) + dot(g.angular, g.body.w),
+      0
+    );
+  }
+  function apply(row: Row, amount: number) {
+    if (!amount) return;
+    row.impulse += amount;
+    for (const { body, dv, dw } of row.entries) {
+      for (let k = 0; k < 3; k++) {
+        body.v[k]! += dv[k]! * amount;
+        body.w[k]! += dw[k]! * amount;
+      }
+    }
+  }
+  const matrix = block.map((row) => block.map((col) => product(row, col)));
   const k = matrix[0]![0]!;
   const solve =
     matrix.length === 1 ? (rhs: number[]) => [k > 0 ? rhs[0]! / k : 0] : pseudoSolve(matrix);
+  // Project a unit motor or stop impulse onto motions admitted by the
+  // bilateral rows. This includes anchor offsets and shared particles.
+  function poweredAxis(axis: NonNullable<typeof coordinate>) {
+    const row = makeRow({ ...axis, target: 0, softness: 0 });
+    const coupling = block.map((other) => product(row, other));
+    const response = solve(coupling);
+    const raw = product(row, row);
+    const inverse = raw - dot(coupling, response);
+    const mobility = inverse > raw * 1e-12 ? inverse : 0;
+    const drive = axisDrive(o, axis, dt, mobility);
+    const initialSpeed = speed(row);
+    function sweepAxis() {
+      const free = speed(row) - mobility * row.impulse;
+      const amount = drive.solve(free) - row.impulse;
+      if (!amount) return;
+      apply(row, amount);
+      for (const [i, other] of block.entries()) apply(other, -response[i]! * amount);
+    }
+    return { row, sweepAxis, report: () => drive.reaction(initialSpeed, speed(row)) };
+  }
+  const axis = coordinate && poweredAxis(coordinate);
+  const all = axis ? [...block, axis.row] : block;
   function sweep() {
     const rhs = block.map((r) =>
       r.entries.reduce(
@@ -210,16 +253,9 @@ export function clusterConstraint(prepared: PreparedClusterJoint, dt: number, bo
     const delta = solve(rhs);
     for (const [i, row] of block.entries()) {
       const next = row.impulse + delta[i]!;
-      const amount = (o.type === 'rope' ? Math.min(0, next) : next) - row.impulse;
-      if (!amount) continue;
-      row.impulse += amount;
-      for (const { body, dv, dw } of row.entries) {
-        for (let k = 0; k < 3; k++) {
-          body.v[k]! += dv[k]! * amount;
-          body.w[k]! += dw[k]! * amount;
-        }
-      }
+      apply(row, (o.type === 'rope' ? Math.min(0, next) : next) - row.impulse);
     }
+    axis?.sweepAxis();
   }
   function result(
     endpoint: Frame | SolverBody,
@@ -231,7 +267,7 @@ export function clusterConstraint(prepared: PreparedClusterJoint, dt: number, bo
       angular = zero;
     const impulses = list.map(({ body }, i) => {
       let impulse = zero;
-      for (const row of block) {
+      for (const row of all) {
         const g = row[key][i]!;
         impulse = add(impulse, scale(g.linear, row.impulse));
         angular = add(angular, scale(g.angular, row.impulse));
@@ -255,6 +291,7 @@ export function clusterConstraint(prepared: PreparedClusterJoint, dt: number, bo
       b: result(b, anchorB, 'right'),
       distance,
       angleError,
+      ...(axis && { axis: axis.report() }),
     };
   }
   return { sweep, report };

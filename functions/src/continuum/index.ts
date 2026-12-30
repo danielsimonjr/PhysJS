@@ -170,9 +170,13 @@ export * from './soft-cluster';
 export { softClusterFrame } from './soft-cluster-frame';
 export {
   addSoftClusterJoint,
+  getSoftClusterJointControl,
+  setSoftClusterJointMotor,
+  setSoftClusterJointLimits,
   removeSoftClusterJoint,
   isSoftClusterJointLive,
   type SoftClusterJoint,
   type SoftClusterJointOptions,
 } from './soft-cluster-joint';
+export type { SoftClusterAxisReaction } from './soft-cluster-drive';
 export type { SoftClusterJointReaction, SoftClusterJointSide } from './soft-cluster-constraint';

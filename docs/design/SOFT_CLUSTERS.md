@@ -78,7 +78,32 @@ For hard joints, `correction` in [0, 1] sets the fraction of anchor or orientati
 
 The solver differentiates the mass-weighted rotation fit. For fitted rest offsets sᵢ and current offsets xᵢ, form `D = Σ mᵢ [(sᵢ · xᵢ) I − sᵢ xᵢᵀ]`. The angular velocity satisfies `D ω = Σ mᵢ sᵢ × vᵢ`. The transpose of this mapping sends an angular impulse T and linear impulse J to each particle as `mᵢ [J / M + (D⁻¹ T) × sᵢ]`. The solver combines shared-particle gradients before solving each joint's small effective mass matrix. Equal and opposite reactions act at a common point to conserve momentum for unconstrained endpoints. If neither cluster defines an orientation, only their centers participate and separated centers can introduce a couple. Pins, locked axes and fixed or driven bodies can carry external reactions.
 
-Use `removeSoftClusterJoint` to retire a joint and `isSoftClusterJointLive` to test it. Removing a cluster or endpoint invalidates affected joints. Do not pass retired or duplicate joints. Cluster joints have no separate body handle, motor, angle limit, warm-start state or automatic collision exclusion. Use particle and mesh groups for collision filtering. Membership stays fixed through tears.
+Use `removeSoftClusterJoint` to retire a joint and `isSoftClusterJointLive` to test it. Removing a cluster or endpoint invalidates affected joints. Do not pass retired or duplicate joints. Cluster joints have no separate body handle, warm-start state or automatic collision exclusion. Use particle and mesh groups for collision filtering. Membership stays fixed through tears.
+
+### Motors and limits
+
+Set `motor` and `limits` independently on a 2D `revolute`, 3D `hinge` or `prismatic` joint in either dimension. The motor takes the same `JointAxisMotor` settings as a generic rigid joint. Supply a finite `maxEffort` in newtons for a slider or newton-metres for a hinge. Zero disables the motor. Stop reactions can exceed this cap.
+
+```ts
+const slide = addSoftClusterJoint(platform, carriage, {
+  type: 'prismatic',
+  axis: [1, 0, 0],
+  limits: [-0.5, 0.5],
+  motor: { speed: 2, maxEffort: 30 },
+});
+const report = stepSoftBodies(world, [lattice], dt, { clusterJoints: [slide] });
+const axis = report.clusterJoints![0]!.axis!;
+console.log(axis.position, axis.speed, axis.motorEffort, axis.limitEffort);
+setSoftClusterJointMotor(slide, { target: 0, stiffness: 100, damping: 15, maxEffort: 30 });
+setSoftClusterJointLimits(slide, [-0.2, 0.2]);
+```
+
+- A slider measures the anchor separation along A's current axis. An angular joint measures B's signed twist relative to A in radians. For unequal local hinge axes the zero-angle pose aligns B's axis with A's by the shortest rotation. Use angular targets and limits strictly inside (−π, π). There is no turn counter. A position drive takes the shortest angular path unless stops are installed.
+- `speed` alone commands a capped velocity. Add positive `damping` to approach the speed implicitly. Supply `target` with positive `stiffness` for a position drive. With step h, stiffness k, damping c and nonzero gain g = c + hk, the solver targets `speed + (k/g) (target − position)` with inverse mass increment `1/(hg)`. The default `model: 'force'` uses physical gains. For `model: 'acceleration'` the gains scale with the effective mass after eliminating the locked directions.
+- `limits: [lower, upper]` activates both stops. Equal bounds lock the coordinate. The solver predicts crossings within a linearized step and uses `correction` to recover an existing violation. The motor and stop act together. At a blocked stop the motor can still draw its full effort, balanced by the opposing stop. The motor cap applies to the total impulse across all iterations.
+- `axis` gives the initial signed `position`, the pre-solve `initialSpeed` and final `speed` computed with that step's velocity Jacobian. It reports the signed `motorImpulse` and `limitImpulse` on B and their per-step averages `motorEffort` and `limitEffort`. The two side reports include the combined wrench, including any reaction from the locked directions. An immovable coordinate reports zero actuator effort.
+- A controlled joint requires well-defined rotation at both selections. When the two world hinge axes are opposite, the twist is undefined. The solver omits the axis report and drive until the swing correction restores alignment. Substep large rotations.
+- `getSoftClusterJointControl(joint)` returns the immutable current settings. The original `joint.options` stays unchanged. Omit the second argument to either setter to disengage the corresponding control.
 
 ## Independent Rapier JS 0.21.0 checks
 
@@ -122,3 +147,19 @@ Run `cd functions && bun test tests/soft-cluster-joint.test.ts`. The separate na
 | Offset spring | −4.59706974 | −4.59706960 | −6.43208361 | −6.43208344 |
 
 The pivots use `JointData.revolute` in 2D and `spherical` in 3D. A native 3D revolute joint about Z produced the same first-step velocities as the spherical joint. Use `JointData.spring(1, 120, 10, anchorA, anchorB)` for the last two rows. The cluster inertia about Z is 4 kg m². The offset pivot gives inverse effective mass `1 + 1 / n + 1 / 4` for n selected particles. With all selected particles pinned, PhysJS stopped the payload in one step. The native offset pivot left Y velocities of −0.02057600 and −0.01540661 m/s in 2D and 3D. These captures measure first-step response. Longer trajectories can diverge as the selection deforms or rotates.
+
+### Powered hinges and sliders
+
+Run `cd functions && bun test tests/soft-cluster-drive.test.ts`. The independent Rapier JS 0.21.0 probes use the same free selection, gravity and timestep as the payload test. Give the payload mass 2 kg and principal moments 2 kg m², use coincident zero anchors and start at rest. Couple the proxy to the payload by an X prismatic joint or a revolute joint about Z. Select `MotorModel.ForceBased` or `AccelerationBased` with `configureMotorModel`. Set `setMotorMaxForce(10000)` unless indicated.
+
+| First-step payload X speed in m/s or Z spin in rad/s | 2D slider and both hinges, force / acceleration | 3D slider, force / acceleration |
+| --- | ---: | ---: |
+| `configureMotorVelocity(3, 120)` | 0.857143 / 1 | 0.9 / 1.125 |
+| `configureMotorVelocity(3, 12)` | 0.139535 / 0.181818 | 0.140625 / 0.204545 |
+| `configureMotorVelocity(3, 120)`, cap 12 | 0.05 / 0.05 | 0.05 / 0.05 |
+| `configureMotor(0.4, 0, 1200, 30)` | 1.6 / 2 | 1.636364 / 2.25 |
+| `configureMotor(0.4, 3, 1200, 30)` | 2 / 2.5 | 2.045455 / 2.8125 |
+
+All 40 PhysJS first-step payload speeds are within 0.000001 of the corresponding native measurements. For `setLimits(0, 0)` with no motor and initial payload speed 3, both simulations give 1 for the two hinges and 2D slider and 0.75 for the 3D slider.
+
+The policies differ near a stop. With bounds [−0.1, 0.1], initial coordinate 0.09 and speed 3, all four native joints retained payload speed 3 for the first step. PhysJS caps the predicted relative speed at 1.2, giving payload speed 1.8 for the hinges and 2D slider or 1.65 for the 3D slider. At exactly 0.1 the native 3D hinge also retained speed 3, while PhysJS stopped relative motion. These probes compare first-step velocities only. They do not establish equal long-term trajectories or native reaction loads.

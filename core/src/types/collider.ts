@@ -152,6 +152,11 @@ export interface VoxelBlock {
 
 /** A stored collider and its mass properties from MathTS `massProperties`. */
 export interface ColliderRecord extends InteractionSettings {
+  /** Original placement, retained across automatic changes of principal axes. */
+  readonly authoredPose?: {
+    readonly position: readonly number[];
+    readonly rotation: readonly number[];
+  };
   /** Treat adjacent compatible parts on this body as a union during contact. */
   readonly fixInternalEdges?: boolean;
   /** Omitted for the default full-volume model. */

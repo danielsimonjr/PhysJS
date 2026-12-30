@@ -138,7 +138,8 @@ export function firstImpact(
   // A linked owner may move independently, including a whole revolution
   // in a single trial. Infer its body pose from an axis-aligned voxel block
   // at the actual TOI, including motion about an articulated pivot.
-  let linked: Map<BodyHandle, { motion: Motion; offset: ColliderRecord['offset'] }> | undefined;
+  let linked:
+    Map<BodyHandle, { motion: Motion; offset: readonly number[] | undefined }> | undefined;
   const poseAt =
     (fraction: number) =>
     (body: BodyHandle): Pose | undefined => {
@@ -164,7 +165,10 @@ export function firstImpact(
           start.position
         );
       if (c.voxel?.adjacent && !linked?.has(c.body))
-        (linked ??= new Map()).set(c.body, { motion, offset: c.offset });
+        (linked ??= new Map()).set(c.body, {
+          motion,
+          offset: c.authoredPose?.position ?? c.offset,
+        });
       return {
         c,
         handle,

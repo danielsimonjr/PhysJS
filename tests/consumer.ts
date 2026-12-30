@@ -4,6 +4,10 @@ import {
   addBody,
   addCollider,
   setColliderMass,
+  getBodyMassFrame,
+  getBodyOriginPose,
+  getColliderPlacement,
+  setBodyOriginPose,
   type ColliderMassProperties,
   addJoint,
   addPlanetary,
@@ -244,4 +248,17 @@ export function releaseFrame(yaml: string) {
   const nonzeros = sparsePlanarBeamResponse(beam).tangent.nnz;
   beam.load.fill(0);
   return { nonzeros, linear: report.linear, release: stepAdaptive(beam, 0.002).accepted };
+}
+
+export function relocateLoad() {
+  const w = createWorld({ dims: 2 });
+  const b = addBody(w, { type: 'dynamic', massFrame: 'automatic' });
+  const c = addCollider(w, b, {
+    shape: { type: 'circle', radius: 0.25 },
+    offset: [1, 2],
+    density: 1,
+  });
+  const pose = getBodyOriginPose(w, b);
+  setBodyOriginPose(w, b, [3, 4], pose.rotation);
+  return { frame: getBodyMassFrame(w, b), part: getColliderPlacement(w, c) };
 }

@@ -13,7 +13,8 @@ import {
   type World,
 } from '@danielsimonjr/physjs-core';
 import { commitVoxelBoxes, validateVoxelTemplate } from './colliders';
-import { bodyPose, pointToLocal } from '../collision/pose';
+import { originPose } from './mass-frame';
+import { pointToLocal } from '../collision/pose';
 import { parallelFrames } from '../collision/voxel-contact';
 import { requireSlot } from './handles';
 import { readValue, rejectUnknownKeys, requireRecord } from './validate';
@@ -270,8 +271,8 @@ function shiftOf(world: World, a: VoxelGridRecord, b: VoxelGridRecord, stored?: 
   let offset: readonly number[] = [0, 0, 0];
   let scale = 0;
   if (a.body !== b.body) {
-    const A = bodyPose(world, a.body),
-      B = bodyPose(world, b.body);
+    const A = originPose(world, a.body),
+      B = originPose(world, b.body);
     if (!parallelFrames(A, B)) throw new RangeError('voxel body axes must be aligned');
     offset = pointToLocal(A, B.position);
     scale = Math.max(...A.position.map(Math.abs), ...B.position.map(Math.abs));

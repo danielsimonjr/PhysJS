@@ -118,6 +118,40 @@ const handles = addColliders(world, body, colliders);
 
 When attaching directly, the mass-weighted offsets must sum to zero and the combined off-diagonal inertia terms must vanish within relative tolerance 1e-12. Invalid edits throw before changing the world. Static and kinematic bodies do not require this balance.
 
+### Automatic mass frames
+
+Use `massFrame: 'automatic'` when the parts of a dynamic body may move, appear, disappear or change density. The [example platform](../../examples/automatic-mass.yaml) starts with three spheres and unequal loads. The default `'principal'` mode keeps the balance checks above.
+
+```ts
+import {
+  addBody, addCollider, createWorld, getBodyMassFrame, getBodyOriginPose,
+  getPosition, setColliderMass
+} from '@danielsimonjr/physjs';
+
+const w = createWorld({ dims: 2 });
+const body = addBody(w, { type: 'dynamic', massFrame: 'automatic', position: [10, 0] });
+const part = { shape: { type: 'circle' as const, radius: 0.5 }, density: 1 };
+addCollider(w, body, { ...part, offset: [-2, 0], massOverride: 1 });
+const right = addCollider(w, body, { ...part, offset: [2, 0], massOverride: 3 });
+getBodyOriginPose(w, body).position; // [10, 0]
+getBodyMassFrame(w, body).position;  // [1, 0] relative to the original frame
+getPosition(w, body);               // [11, 0] in the world
+setColliderMass(w, right, 1);
+getPosition(w, body);               // [10, 0]
+```
+
+- The body descriptor specifies the original pose. Collider offsets and rotations, chain vertices and grid origins stay in that frame. Use `getColliderPlacement` for those collider coordinates. A collider's stored record and `getPosition`, `getRotation`, `worldPoint` and `localPoint` use the current solver frame. Use `setBodyOriginPose(world, body, position, rotation)` to move the original frame directly.
+- Adding, editing or removing contributing solids updates the centre and principal axes. The solver keeps world linear and angular velocities, including while the body spins. Momentum can change when material is added or removed. The accumulated torque is transported to the new centre so a previously applied point force keeps its moment about any fixed point.
+- The refit transforms both ends of affected joints, including local anchors, axes, relative rest orientations and spherical targets. Unedited geometry stays fixed in space. Custom attachment data held by an application must be converted into the new solver frame before reuse. When binding reduced mechanisms or controllers that write solver poses directly, account for the mass frame explicitly.
+- The frame and original collider placements are part of a world snapshot. JSON and YAML scenarios retain the initial configuration. A checkpoint retains live changes. Removing the last contributing solid restores the original frame and infinite mass. Switching back to dynamic recomputes the frame from the current solids.
+- A refit scans the body's parts and reconstructs each tensor about the new centre. Batch changes with `setColliderShapes` to avoid repeated solves. Closely spaced eigenvalues can produce different equivalent principal directions. Balance still depends on finite representable masses, transforms and moments.
+
+#### Measured edits in Rapier
+
+The [native samples](../../functions/tests/fixtures/rapier-recenter.json) use Rapier 2D and 3D 0.21.0 with zero gravity. Use position (1, 2, 3) m, rotation π/2 about +z, velocity (3, 4, 5) m/s and spin 2 rad/s about +z. Drop z for planar vectors. Add radius 0.5 m balls at (−2, 0, 0), (2, 0, 0) and (0, 1, 1) with masses 1, 3 and 2 kg. Set the second mass to 2 kg, move the third ball to (1, −1, 0.5), set the first density to 2 and remove the second. Call `recomputeMassPropertiesFromColliders` after each edit. Apply an impulse (1, 2, 3) N s at (2, 2.5, 4) m and take 24 steps of 1/240 s.
+
+The [comparison](../../functions/tests/automatic-mass.test.ts) runs TypeScript, scalar WASM and automatic WASM. Through the seven edits, original positions differed by less than 10⁻¹² m and world mass centres by less than 0.12 µm per component. After the impulse the largest angular velocity difference was 5.49 × 10⁻⁶ rad/s. The largest principal-moment difference was 0.000812 kg m² for the two remaining spatial balls. At 100 ms, origin components differed by less than 5.8 µm in 2D and 20 µm in 3D with `angular-momentum`. The default semi-implicit Euler model omits gyroscopic transport and differed by about 1.6 mm in 3D.
+
 ## Editing live geometry
 
 Call `setColliderShape(world, handle, shape)` between steps to replace one collider's shape while preserving its handle, owner and local pose. Density, material, surface velocity, masks, sensor state and enabled flag carry over. The setter copies input geometry. Read the new record with `getCollider` after the edit.
@@ -196,7 +230,7 @@ The [Rapier 0.21.0 casts](../../functions/tests/fixtures/rapier-voxel-corner.jso
 
 ### Mass and scenario authoring
 
-Density defaults to 1. The mass and inertia of occupied boxes add exactly as for ordinary compound solids. A dynamic body's origin must remain the centre of mass and its axes must remain principal. A batch can change symmetric parts together to preserve that frame. A change that violates those conditions fails atomically. For arbitrary asymmetric edits with fixed dynamics, set `contributesMass: false` and specify the body's mass and inertia.
+Density defaults to 1. The mass and inertia of occupied boxes add exactly as for ordinary compound solids. In the default mass mode a dynamic body's origin must remain the centre of mass and its axes must remain principal. [Automatic mass frames](#automatic-mass-frames) preserve the original lattice when occupied volume changes. A batch can change symmetric parts together to preserve that frame. A change that violates those conditions fails atomically. For arbitrary asymmetric edits with fixed dynamics, set `contributesMass: false` and specify the body's mass and inertia.
 
 Use `voxels(data, voxelSize, options)` to generate plain collider descriptors for `principalCompound` or an asset's `colliders` array in JSON or YAML. This exports the packed geometry. For live occupancy, shared-face filtering and further edits, use [named voxel grids](SCENARIOS.md#named-voxel-grids) or attach a grid with `addVoxelGrid` after loading the scenario and save a checkpoint.
 

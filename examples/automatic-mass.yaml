@@ -1,0 +1,28 @@
+version: 1
+world:
+  dims: 3
+  gravity: [0, 0, 0]
+  integrator: angular-momentum
+assets:
+  - id: load
+    body: { type: dynamic, massFrame: automatic }
+    colliders:
+      - shape: { type: sphere, radius: 0.5 }
+        density: 1
+        offset: [-2, 0, 0]
+        massOverride: 1
+      - shape: { type: sphere, radius: 0.5 }
+        density: 1
+        offset: [2, 0, 0]
+        massOverride: 3
+      - shape: { type: sphere, radius: 0.5 }
+        density: 1
+        offset: [0, 1, 1]
+        massOverride: 2
+instances:
+  - id: platform
+    asset: load
+    position: [1, 2, 3]
+    rotation: [0.7071067811865476, 0, 0, 0.7071067811865476]
+    linearVelocity: [3, 4, 5]
+    angularVelocity: [0, 0, 2]

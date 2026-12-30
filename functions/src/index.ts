@@ -213,6 +213,12 @@ export type {
   StepHooks,
   StepProfile,
 } from './dynamics/solver';
+export {
+  getBodyMassFrame,
+  getBodyOriginPose,
+  getColliderPlacement,
+  setBodyOriginPose,
+} from './world/mass-frame';
 export { principalCompound, type PrincipalCompound } from './world/colliders';
 export {
   getAxisLocks,

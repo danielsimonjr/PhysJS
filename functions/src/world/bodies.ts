@@ -32,7 +32,12 @@ import { rejectUnknownKeys, requireRecord } from './validate';
 const DESCRIPTOR_FIELDS = FIELD_NAMES.filter(
   (name) => BODY_FIELDS[name].descriptor
 ) as DescriptorFieldName[];
-const DESCRIPTOR_KEYS: ReadonlySet<string> = new Set(['type', 'enabled', ...DESCRIPTOR_FIELDS]);
+const DESCRIPTOR_KEYS: ReadonlySet<string> = new Set([
+  'type',
+  'enabled',
+  'massFrame',
+  ...DESCRIPTOR_FIELDS,
+]);
 /** Each derived column with the column it is the reciprocal of. */
 const DERIVED_FIELDS = FIELD_NAMES.flatMap((name) => {
   const field: BodyFieldRecord = BODY_FIELDS[name];
@@ -116,6 +121,12 @@ export function addBody(world: World, descriptor: BodyDescriptor): BodyHandle {
   rejectUnknownKeys('body descriptor', descriptor, DESCRIPTOR_KEYS);
   if (descriptor.enabled !== undefined && typeof descriptor.enabled !== 'boolean')
     throw new TypeError('body enabled must be boolean');
+  if (
+    descriptor.massFrame !== undefined &&
+    descriptor.massFrame !== 'principal' &&
+    descriptor.massFrame !== 'automatic'
+  )
+    throw new TypeError('massFrame must be principal or automatic');
   const typeIndex = TYPE_INDEX.get(descriptor.type);
   if (typeIndex === undefined) {
     const known = BODY_TYPES.map((row) => row.name).join(', ');
@@ -138,6 +149,8 @@ export function addBody(world: World, descriptor: BodyDescriptor): BodyHandle {
   }
   refreshDerived(world, slot);
   const h = packHandle(slot, store.generation[slot]!);
+  if (descriptor.massFrame === 'automatic')
+    (store.massFrames ??= new Map()).set(h, { position: [0, 0, 0], rotation: [1, 0, 0, 0] });
   if (descriptor.enabled === false) (store.disabled ??= new Map()).set(h, true);
   return h;
 }
@@ -178,6 +191,8 @@ export function removeBody(world: World, handle: BodyHandle): void {
   const slot = requireSlot(world.bodies, handle);
   detachVoxelNeighbors(world, handle);
   forgetDisabled(world, handle);
+  const frames = world.bodies.massFrames;
+  if (frames?.delete(handle) && !frames.size) delete world.bodies.massFrames;
   world.targets?.delete(handle);
   world.locks?.delete(handle);
   world.solver.freshContacts?.delete(handle);

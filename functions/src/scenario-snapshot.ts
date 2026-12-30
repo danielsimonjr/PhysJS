@@ -8,7 +8,12 @@ import {
   type Scenario,
 } from './scenario';
 import { skinNames, packSoftBodies, unpackSoftBodies } from './soft-scenario';
-import { packSoftClusters, unpackSoftClusters } from './soft-cluster-scenario';
+import {
+  packSoftClusters,
+  unpackSoftClusters,
+  packSoftClusterJoints,
+  unpackSoftClusterJoints,
+} from './soft-cluster-scenario';
 import { getVehicleState, setVehicleState, type VehicleState } from './vehicle';
 import type { TrackState } from './tracks';
 import { validateSoilLoads, type Soil } from './soil';
@@ -35,6 +40,7 @@ interface Checkpoint {
   voxelGrids?: LoadedScenario['voxelGrids'];
   softBodies?: ReturnType<typeof packSoftBodies>;
   softClusters?: ReturnType<typeof packSoftClusters>;
+  softClusterJoints?: ReturnType<typeof packSoftClusterJoints>;
   soils?: Map<string, Grid>;
 }
 
@@ -284,6 +290,7 @@ export function snapshotScenario(scene: LoadedScenario): ArrayBuffer {
   )
     throw new RangeError('checkpoint skin bindings changed');
   const softClusters = packSoftClusters(scene);
+  const softClusterJoints = packSoftClusterJoints(scene);
   const hydraulics = hydraulicStates(scene);
   const controllers = new Map<string, State>();
   for (const [name, c] of scene.controllers) controllers.set(name, pack(c));
@@ -301,6 +308,7 @@ export function snapshotScenario(scene: LoadedScenario): ArrayBuffer {
     ...(scene.voxelGrids.size && { voxelGrids: scene.voxelGrids }),
     ...(scene.softBodies.size && { softBodies: packSoftBodies(scene.world, scene.softBodies) }),
     ...(softClusters.size && { softClusters }),
+    ...(softClusterJoints.size && { softClusterJoints }),
   } satisfies Checkpoint);
 }
 
@@ -323,6 +331,7 @@ export function restoreScenario(data: ArrayBuffer | Uint8Array): LoadedScenario 
   checkVoxelGrids(scene, saved.voxelGrids);
   unpackSoftBodies(scene.world, scene.softBodies, saved.softBodies);
   unpackSoftClusters(scene, saved.softClusters);
+  unpackSoftClusterJoints(scene, saved.softClusterJoints);
   if (
     (saved.soils !== undefined && !(saved.soils instanceof Map)) ||
     (saved.soils?.size ?? 0) !== scene.soils.size

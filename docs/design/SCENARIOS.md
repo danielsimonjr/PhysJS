@@ -32,6 +32,7 @@ A document is a single JSON object or YAML mapping. The root accepts only the fo
 | `softBodies` | Optional [named deformable bodies](#named-deformable-bodies) with meshes, material and particle attachments |
 | `softSkins` | Optional [named collision and display meshes](#named-deformable-skins) bound to soft bodies |
 | `softClusters` | Optional [particle selections and local collision meshes](#named-soft-body-clusters) on soft bodies |
+| `softClusterJoints` | Optional [joints between clusters or a cluster and a rigid body](#named-cluster-joints) |
 | `controllers` | Optional [wheeled and tracked controllers](VEHICLE_SCENARIOS.md) with a chassis instance ID |
 
 IDs are case-sensitive strings with at least one non-whitespace character, unique within each array. Array order fixes insertion order. An instance may override `position`, `rotation`, `linearVelocity` and `angularVelocity`. These fields replace the corresponding values on the template. Each instance gets independent body and collider storage.
@@ -116,7 +117,7 @@ JSON and YAML preserve the initial definitions. A scenario checkpoint includes t
 
 - `loadScenario(text, format)` accepts `'json'` (default) or `'yaml'`. YAML aliases, parser warnings and multiple documents are rejected. Omit optional fields instead of supplying null. No file references, scripts or network requests are evaluated. Bound the input size when accepting external files.
 - `createScenario(data)` accepts a typed `Scenario`, copying typed vectors into ordinary arrays. Both entry points validate every asset, including unused ones, build a fresh world and resolve joint and controller references after body creation. If validation fails, no partial world is returned.
-- Both return the initial `scenario`, a live `world` and maps named `bodies`, `chains`, `voxelGrids`, `joints`, `soils`, `softBodies`, `softSkins`, `softClusters` and `controllers` for lookup by ID. Handles belong to that world.
+- Both return the initial `scenario`, a live `world` and maps named `bodies`, `chains`, `voxelGrids`, `joints`, `soils`, `softBodies`, `softSkins`, `softClusters`, `softClusterJoints` and `controllers` for lookup by ID. Handles belong to that world.
 - `serializeScenario(scenario, format)` validates and encodes the initial document. Use `snapshot(world)` and `restore` to continue a rigid world after stepping. Use [`snapshotScenario` and `restoreScenario`](VEHICLE_SCENARIOS.md#running-and-replaying) for a complete checkpoint including vehicle and soil state.
 
 ## Named soil beds
@@ -207,3 +208,37 @@ const report = stepSoftBodies(copy.world, [...copy.softBodies.values()], 1 / 240
 ```
 
 `serializeScenario` preserves initial declarations. A scenario checkpoint retains live pin changes, pending targets, mesh activation and removed mesh slots. Restore reconstructs the original bindings before applying cuts and returns independent handles. A removed mesh leaves its slot vacant and named lookup throws. Removing a named cluster, adding undeclared meshes to a named cluster, or changing the original definitions invalidates the checkpoint bindings. Declare optional meshes up front with `enabled: false` to activate them during a replay. Documents without clusters retain the previous version 1 checkpoint layout.
+
+## Named cluster joints
+
+Add a `softClusterJoints` entry for each [cluster joint](SOFT_CLUSTERS.md#joints-on-selected-particles). Give it a unique `id`, a `cluster` from `softClusters`, and either a rigid instance `body` or a second selection `targetCluster`. Anchors and axes use the two local frames. The loader resolves all groups before validating the joints. Each declaration uses the same options and dimensional restrictions as `addSoftClusterJoint`.
+
+```yaml
+softClusterJoints:
+  - id: left
+    cluster: support
+    targetCluster: platform
+    type: spring
+    anchorA: [-0.5, 0]
+    anchorB: [-0.5, 0]
+    restLength: 1
+    stiffness: 150
+    damping: 25
+  - id: hook
+    cluster: platform
+    body: payload
+    type: revolute
+    anchorA: [0.2, 0]
+```
+
+Submit the chosen joints explicitly on every soft step. Reactions follow the array order. A checkpoint preserves removal through `removeSoftClusterJoint` and restores fresh bindings to the resumed scene. The original ID stays in the map so a caller can inspect its state. Filter out removed joints before stepping. Changes to definitions, reordered bindings and removed named endpoints invalidate the checkpoint. Runtime-only joints must be recreated after restore. `serializeScenario` always writes the initial document, including the original joints.
+
+```ts
+const resumed = restoreScenario(snapshotScenario(scene));
+const clusterJoints = [...resumed.softClusterJoints.values()].filter(isSoftClusterJointLive);
+const report = stepSoftBodies(resumed.world, [...resumed.softBodies.values()], 1 / 120, {
+  clusterJoints,
+});
+```
+
+Run `bun run build` and `node examples/cluster-suspension.mjs` for the complete [two-spring suspension](../../examples/cluster-suspension.yaml). The bar and off-center payload have a total mass of 3 kg. After 3 s the two springs support about 12.753 and 16.677 N, totaling 29.43 N. The hook carries 9.81 N. The example releases the payload, saves the scene and compares resumed WebAssembly reactions and checkpoint bytes with the continuing TypeScript simulation.

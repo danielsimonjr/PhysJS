@@ -1,5 +1,5 @@
 /** Named cluster definitions and the part of their live state outside the world. */
-import type { NumericInput } from '@danielsimonjr/physjs-core';
+import type { BodyHandle, NumericInput } from '@danielsimonjr/physjs-core';
 import { fields } from './continuum/common';
 import type { SoftBody } from './continuum/soft-body';
 import type { DirectSkinOptions, SoftSkinOptions } from './continuum/soft-binding';
@@ -14,6 +14,13 @@ import {
   type SoftClusterMesh,
   type SoftClusterMeshOptions,
 } from './continuum/soft-cluster';
+import {
+  addSoftClusterJoint,
+  isSoftClusterJointLive,
+  removeSoftClusterJoint,
+  type SoftClusterJoint,
+  type SoftClusterJointOptions,
+} from './continuum/soft-cluster-joint';
 import type { LoadedScenario } from './scenario';
 import { requireRecord } from './world/validate';
 
@@ -159,5 +166,84 @@ export function unpackSoftClusters(scene: LoadedScenario, states?: Map<string, H
         setSoftClusterMeshEnabled(mesh, entry.state === 'enabled');
       else throw new RangeError('invalid cluster mesh state');
     }
+  }
+}
+
+/** One end is a particle selection. The second is either a rigid instance or a selection. */
+export type ScenarioSoftClusterJoint = {
+  readonly id: string;
+  readonly cluster: string;
+} & (
+  | { readonly body: string; readonly targetCluster?: never }
+  | { readonly targetCluster: string; readonly body?: never }
+) &
+  SoftClusterJointOptions;
+
+const jointBindings = new WeakMap<SoftClusterJoint, string>();
+
+export function instantiateSoftClusterJoint(
+  spec: ScenarioSoftClusterJoint,
+  clusters: ReadonlyMap<string, SoftCluster>,
+  bodies: ReadonlyMap<string, BodyHandle>
+) {
+  const { id: _, cluster, body, targetCluster, ...options } = spec;
+  const source = clusters.get(cluster);
+  if (!source) throw new RangeError('unknown source cluster');
+  if ((body === undefined) === (targetCluster === undefined))
+    throw new TypeError('expected exactly one of body and targetCluster');
+  const target = body === undefined ? clusters.get(targetCluster!) : bodies.get(body);
+  if (target === undefined) throw new RangeError('unknown cluster joint endpoint');
+  const joint = addSoftClusterJoint(source, target, options);
+  jointBindings.set(joint, JSON.stringify(spec));
+  return joint;
+}
+
+// The world stores poses and velocities. The joint itself only needs a
+// removal flag. Retain the ordered binding to reject mismatched replays.
+interface JointHistory {
+  readonly definition: string;
+  readonly active: boolean;
+}
+
+export function packSoftClusterJoints(scene: LoadedScenario) {
+  const specs = scene.scenario.softClusterJoints ?? [];
+  const states = new Map<string, JointHistory>();
+  if (scene.softClusterJoints.size !== specs.length)
+    throw new RangeError('checkpoint cluster joint count mismatch');
+  for (const [id, joint] of scene.softClusterJoints) {
+    const spec = specs[states.size]!;
+    const definition = jointBindings.get(joint);
+    if (
+      !definition ||
+      spec.id !== id ||
+      JSON.stringify(spec) !== definition ||
+      scene.softClusters.get(spec.cluster) !== joint.cluster ||
+      (spec.body === undefined
+        ? scene.softClusters.get(spec.targetCluster)
+        : scene.bodies.get(spec.body)) !== joint.target
+    )
+      throw new RangeError('checkpoint cluster joint bindings changed');
+    states.set(id, { definition, active: isSoftClusterJointLive(joint) });
+  }
+  return states;
+}
+
+export function unpackSoftClusterJoints(scene: LoadedScenario, states?: Map<string, JointHistory>) {
+  if (states === undefined && !scene.softClusterJoints.size) return;
+  if (!(states instanceof Map) || states.size !== scene.softClusterJoints.size)
+    throw new RangeError('invalid cluster joint count');
+  const order = states.keys();
+  for (const [id, joint] of scene.softClusterJoints) {
+    const state = states.get(id);
+    if (
+      order.next().value !== id ||
+      !state ||
+      state.definition !== jointBindings.get(joint) ||
+      typeof state.active !== 'boolean' ||
+      !isSoftClusterJointLive(joint)
+    )
+      throw new RangeError('invalid cluster joint binding');
+    fields('checkpoint cluster joint', state, ['definition', 'active']);
+    if (!state.active) removeSoftClusterJoint(joint);
   }
 }

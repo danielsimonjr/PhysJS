@@ -33,6 +33,8 @@ function layout(batch: SolverBatch) {
   for (const row of rows) {
     if (row.a.inverseMass) bodies.add(row.a);
     if (row.b.inverseMass) bodies.add(row.b);
+    if (row.coupled?.a.inverseMass) bodies.add(row.coupled.a);
+    if (row.coupled?.b.inverseMass) bodies.add(row.coupled.b);
   }
   return { bodies, rows, size: 6 * bodies.size + rows.length };
 }

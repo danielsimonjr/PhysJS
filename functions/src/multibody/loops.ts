@@ -3,7 +3,7 @@ import { quaternionRotate, svd } from '@danielsimonjr/mathts-functions';
 import { AXES, add, cross, dot, length, scale, sub, type Vec } from '../collision/vector';
 import { finite, scalar } from '../continuum/common';
 import { columns, forwardKinematics, type MultibodyFrame } from './dynamics';
-import type { Multibody, MultibodyClosure } from './model';
+import type { Multibody, MultibodyClosure, MultibodyMimic } from './model';
 
 const zero = [0, 0, 0];
 
@@ -129,16 +129,47 @@ export interface ProjectionRow {
   bias: number;
 }
 
+export function mimicGeometry(m: Multibody, loop: MultibodyMimic) {
+  const source = m.links[loop.a]!,
+    follower = m.links[loop.b]!;
+  const jac = new Array<number>(m.velocity.length).fill(0);
+  jac[source.dof] = -loop.multiplier;
+  jac[follower.dof] = 1;
+  const error =
+    m.position[follower.qIndex]! - loop.multiplier * m.position[source.qIndex]! - loop.offset;
+  const speed = m.velocity[follower.dof]! - loop.multiplier * m.velocity[source.dof]!;
+  return { loop, jac, error, speed, bias: 0, direction: [1] };
+}
+
+/** Signed residuals and mean coupling efforts from the previous accepted step. */
+export function multibodyMimicState(m: Multibody, follower: string) {
+  const loop = m.mimics?.find((l) => m.links[l.b]!.id === follower);
+  if (!loop) throw new RangeError('unknown mimic follower ' + follower);
+  const { error, speed } = mimicGeometry(m, loop);
+  const effort = loop.force[0]!;
+  return {
+    source: m.links[loop.a]!.id,
+    multiplier: loop.multiplier,
+    offset: loop.offset,
+    error,
+    speed,
+    impulse: loop.impulse[0]!,
+    effort,
+    sourceEffort: -loop.multiplier * effort,
+  };
+}
+
 export function loopProjection(
   m: Multibody,
   frames: MultibodyFrame[],
   inverse: (j: number[]) => number[],
   extra: readonly ProjectionRow[] = []
 ) {
-  if (!m.loops?.length && !extra.length) return;
+  if (!m.loops?.length && !m.mimics?.length && !extra.length) return;
   const rows: ProjectionRow[] = (m.loops ?? []).flatMap(
     (loop) => loopGeometry(m, frames, loop).rows
   );
+  for (const l of m.mimics ?? []) rows.push(mimicGeometry(m, l));
   rows.push(...extra);
   const columns = rows.map((r) => inverse(r.jac));
   const product = (a: number[], b: ArrayLike<number>) =>
@@ -175,7 +206,7 @@ export function loopProjection(
       ),
     record(impulse: number[]) {
       for (const [i, { loop, direction }] of rows.entries())
-        for (let k = 0; k < 3; k++)
+        for (let k = 0; k < direction.length; k++)
           loop.impulse[k] = scalar(
             'loop impulse',
             loop.impulse[k]! + direction[k]! * impulse[i]!,

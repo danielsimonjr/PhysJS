@@ -17,7 +17,7 @@ XML parsing belongs to the caller. In other environments provide a compatible do
 
 ## Coordinate and inertia conventions
 
-- Physical link names become instance and body keys. Joint names become joint keys for simulated joints. The importer resolves a single connected tree independently of element order. Each joint starts at zero displacement.
+- Physical link names become instance and body keys. Joint names become joint keys for simulated joints. The importer resolves a single connected tree independently of element order. Joints start at zero displacement except where a [mimic relation](#mimic-joints) sets a different home pose.
 - Lengths are metres, masses are kilograms and angles are radians. The importer retains authored coordinates. Gravity defaults to MathTS standard gravity along negative Z. Override with `{ gravity: [gx, gy, gz] }`.
 - Origins use XYZ translation and fixed-axis roll, pitch and yaw. Joint axes are specified in the joint frame. The default axis is local +X.
 - The root is static by default. Pass `{ fixedBase: false }` for a floating base. Place either kind of base with `rootPose: { position: [x, y, z], rotation: [w, x, y, z] }`. The importer normalizes the quaternion. Each dynamic link needs positive mass and a valid positive-definite symmetric inertia tensor about its centre of mass. MathTS diagonalizes the tensor, and the importer transforms each collider and joint into the corresponding principal frame.
@@ -33,6 +33,7 @@ XML parsing belongs to the caller. In other environments provide a compatible do
 | Revolute | Hinge with required lower and upper stops measured in continuous radians, including multiple turns |
 | Continuous | Hinge with a continuous angle and no stops |
 | Prismatic | Slider with required lower and upper stops |
+| Mimic | Signed linear relation with an optional offset between two scalar joint coordinates |
 | Mesh | Caller-supplied triangles, convex hull, decomposed solid or sphere cloud |
 | Box, sphere | Native solid collider |
 | Capsule extension | Native capsule aligned with the authored local Z axis |
@@ -125,6 +126,50 @@ For selected joints, `importUrdf(doc, { chronoMotors: ['drive'] })` adopts the a
 
 [Native motor samples](../../functions/tests/fixtures/chrono-urdf-motors.json) use the tool below with zero initial speeds. ChParserURDF's `SetJointActuationType` and `SetMotorFunction` prescribe a ramp of slope 1.25, constant speed 1.25 or constant force or torque 4. Both PhysJS steppers use an effort cap of 800 and compare displacement and velocity at steps 1, 12 and 60. All 27 observations agree within 1e-9 per component. This comparison covers an isolated tool under a constant or ramp input. In contact or under changing loads, a capped discrete drive can depart from Chrono's prescribed motion.
 
+## Mimic joints
+
+In the [coupled shafts example](../../examples/mimic.urdf), the follower starts at 0.375 rad. Turning the driver by 0.1 rad moves the follower to 0.175 rad. Either shaft can supply effort and the other shaft's inertia resists that motion.
+
+```xml
+<mimic joint="driver" multiplier="-2" offset="0.375"/>
+```
+
+```ts
+import {
+  commandUrdfMotor, getJointCoordinate, getJointReaction, importUrdf, step
+} from '@danielsimonjr/physjs';
+
+const xml = await (await fetch('/examples/mimic.urdf')).text();
+const robot = importUrdf(new DOMParser().parseFromString(xml, 'application/xml'));
+const { world, joints } = robot;
+const follower = joints.get('follower')!;
+commandUrdfMotor(robot, 'driver', { mode: 'effort', target: 5 });
+step(world, 1 / 240);
+console.log(getJointCoordinate(world, follower));
+console.log(getJointReaction(world, follower, 'mimic').torque[2]); // about −2.143 N m
+```
+
+For multiplier k and offset b, follower displacement is k times source displacement plus b. The defaults are 1 and 0. Negative k reverses travel. Zero k fixes the follower at b. Each coordinate uses its own units of radians or metres, so a slider following a hinge has k in metres per radian. Offsets are in follower units. Revolute, continuous and prismatic joints can be sources or followers. SimpleTransmission commands still refer to the commanded joint's own coordinate.
+
+For a robot with mimic joints, `robot.mimics` maps each follower name to the source joint name, multiplier and offset. Forward references, multiple followers and chains are supported. PhysJS propagates the followers' travel intervals back to the independent source, picks the feasible source value nearest zero and then positions all descendants, including welded and collision geometry. Invalid numbers, cycles, missing or nonscalar sources, duplicate mimic elements and incompatible limits fail at import. Both joints must use authored axes. Selecting either with `chronoMotors` raises an error.
+
+PhysJS enforces the relation as a passive bilateral constraint during the same sweeps as stops, motors and contacts. A reaction λ on the follower produces −kλ on the source, conserving power at compatible velocities. The rigid solver includes both bodies of each joint, combining Jacobian terms at any shared body. Use `getJointReaction(world, handle, 'mimic')` for the net coupling force or torque on a joint. The total reaction also includes this contribution. A long chain, competing drives or large inertia ratios can require additional sweeps. Positional recovery uses `solver.jointBaumgarte`. Keep each hinge increment below π radians per substep for unambiguous turn counting.
+
+[Named scenarios](SCENARIOS.md) retain the coupling and initial pose in JSON and YAML. Checkpoints retain current winding, motor settings and reactions. Removing a source releases the follower while leaving its physical joint intact. Disabling a participating body suspends a nonzero coupling until re-enabled. The [reduced-coordinate solver](MULTIBODY.md#scalar-mimic-constraints) also enforces the relation in contact and inverse kinematics. This ideal model omits backlash, losses and compliance.
+
+### Independent checks
+
+urdfdom 6.0.1 parsed the example as `driver`, −2, 0.375. Omitting both numeric attributes gave `driver`, 1, 0. For the independent dynamics check, the [recorded measurements](../../functions/tests/fixtures/chrono-mimic.json) use Chrono 10.0.0 with `ChSystemSMC`, the sparse QR solver, two `ChShaft` inertias of 2 and 3, and a `ChShaftsGear` constraint. The shaft coordinates start at 0 and 0.375 with zero speeds. Set the ratio to −2, 0.5 or 1. Apply +5 to the source for 30 steps and then −4 to the follower for 30 steps at 240 Hz. Only one shaft receives an applied load at a time. Sample each shaft's position, speed and constraint reaction at steps 1, 30 and 60.
+
+Maximum absolute differences in the [tests](../../functions/tests/urdf-mimic.test.ts) across all samples, including equivalent prismatic cases, were as follows.
+
+| Solver | Displacement | Speed | Coupling effort |
+| --- | ---: | ---: | ---: |
+| Rigid TypeScript and WASM | 4.52e−16 | 9.37e−15 | 2.66e−12 |
+| Reduced | 3.34e−16 | 4.13e−15 | 6.49e−12 |
+
+The shaft comparison checks projected inertia and load transfer for isolated axes. It uses an explicit Chrono gear and does not establish automatic mimic support in ChParserURDF. Tests also cover a serial hinge with a shared moving body, four moving bodies on workers and an elastic impact on a slider coupled to a shaft.
+
 ## Single-actuator transmissions
 
 A [reversing gearbox](../../examples/gearbox.urdf) connects one actuator to a revolute joint using ROS Control's `transmission_interface/SimpleTransmission`. The same mapping works for continuous and prismatic joints. For transmission elements a DOM adapter must supply `textContent` on leaf elements. The reduction is required, finite and nonzero. The optional joint offset defaults to zero. The importer rejects duplicate transmission names or actuators and a second drive for the same joint. A transmission uses authored URDF axes and cannot share its joint with `chronoMotors`.
@@ -156,4 +201,4 @@ The [tests](../../functions/tests/urdf.test.ts) compare body and joint counts, p
 
 With the example mesh, Chrono's local collision bounds run from (3, 5, 6) to (4, 6, 7) for both triangles and hulls. Its eight point spheres span −0.002 to 1.002 on each axis. Set `meshPlacement: 'chrono10'` to omit collision mesh scaling and skip the collision origin for point clouds, reproducing these placements. This comparison checks bounds only. Chrono's triangle mesh contact margin, contact manifolds and solver are distinct.
 
-XML visual elements and their rendering materials are ignored. Mimic joints, joint dynamics, other transmission families and simulator-specific extensions raise errors. The importer does not expand Xacro or load a controller.
+XML visual elements and their rendering materials are ignored. Joint dynamics, other transmission families and simulator-specific extensions raise errors. The importer does not expand Xacro or load a controller.

@@ -22,6 +22,17 @@ export function partition(batch: SolverBatch) {
   function connect(row: Row) {
     const a = row.a.source ?? row.a;
     const b = row.b.source ?? row.b;
+    if (row.coupled) {
+      const active = [a, b, row.coupled.a, row.coupled.b].filter((body) => body.inverseMass);
+      if (active.length) {
+        const x = root(active[0]!);
+        for (const other of active.slice(1)) {
+          const y = root(other);
+          if (x !== y) parent.set(y, x);
+        }
+      }
+      return;
+    }
     if (!a.inverseMass || !b.inverseMass) return;
     const x = root(a),
       y = root(b);
@@ -33,13 +44,27 @@ export function partition(batch: SolverBatch) {
   function group(row: Row) {
     const a = row.a.source ?? row.a;
     const b = row.b.source ?? row.b;
-    const key = root(a.inverseMass ? a : b);
+    const key = root(
+      a.inverseMass
+        ? a
+        : b.inverseMass || !row.coupled
+          ? b
+          : row.coupled.a.inverseMass
+            ? row.coupled.a
+            : row.coupled.b
+    );
     let item = islands.get(key);
     if (!item) {
       item = { joints: [], points: [], iterations: batch.iterations, cost: 0, extra: 0 };
       islands.set(key, item);
     }
-    item.extra = Math.max(item.extra, a.extra ?? 0, b.extra ?? 0);
+    item.extra = Math.max(
+      item.extra,
+      a.extra ?? 0,
+      b.extra ?? 0,
+      row.coupled?.a.extra ?? 0,
+      row.coupled?.b.extra ?? 0
+    );
     return item;
   }
   for (const row of batch.joints) {

@@ -87,6 +87,8 @@ export interface Row {
   readonly angularA: number[];
   readonly angularB: number[];
   readonly mass: number;
+  /** A second (already scaled) Jacobian pair sharing this row's impulse. */
+  readonly coupled?: Row;
   /** First row of three consecutive Cartesian anchor constraints only. */
   block?: AnchorBlock;
   readonly target: number;
@@ -179,7 +181,10 @@ export function dominantView(
 
 /** Current speed of a row. */
 export const rowSpeed = (row: Row): number =>
-  dot(row.linear, sub(row.b.v, row.a.v)) + dot(row.angularB, row.b.w) - dot(row.angularA, row.a.w);
+  dot(row.linear, sub(row.b.v, row.a.v)) +
+  dot(row.angularB, row.b.w) -
+  dot(row.angularA, row.a.w) +
+  (row.coupled ? rowSpeed(row.coupled) : 0);
 
 export function applyImpulse(row: Row, amount: number): void {
   if (amount === 0) return;
@@ -196,6 +201,7 @@ export function applyImpulse(row: Row, amount: number): void {
   };
   update(row.a, row.angularA, -1);
   update(row.b, row.angularB, 1);
+  if (row.coupled) applyImpulse(row.coupled, amount);
 }
 
 /**
@@ -230,6 +236,36 @@ export function makeRow(
     impulse: 0,
   };
   return { ...row, target: targetOf(rowSpeed(row)) };
+}
+
+/**
+ * A single scalar constraint on two relative coordinates. Sum the Jacobian
+ * at a shared parent or child before computing J M^-1 J^T. Adding two
+ * isolated inverse masses would omit the cross terms at those bodies.
+ */
+export function coupledRow(first: Row, second: Row, target: number): Row {
+  const parts = new Map<SolverBody, { linear: number[]; angular: number[] }>();
+  for (const row of [first, second]) {
+    for (const [body, sign, angular] of [
+      [row.a, -1, row.angularA],
+      [row.b, 1, row.angularB],
+    ] as const) {
+      if (!body.inverseMass) continue;
+      const part = parts.get(body) ?? { linear: ZERO3(), angular: ZERO3() };
+      part.linear = add(part.linear, scale(row.linear, sign));
+      part.angular = add(part.angular, scale(angular, sign));
+      parts.set(body, part);
+    }
+  }
+  let inverse = 0;
+  for (const [body, { linear, angular }] of parts) {
+    inverse +=
+      body.inverseMass * linear.reduce((sum, x, k) => sum + (body.locked?.[k] ? 0 : x * x), 0) +
+      dot(angular, applyInverseInertia(body, angular));
+  }
+  if (!Number.isFinite(inverse) || !Number.isFinite(target))
+    throw new RangeError('invalid coupled joint');
+  return { ...first, coupled: second, target, mass: inverse > 0 ? 1 / inverse : 0 };
 }
 
 /** Inverse of the symmetric 3x3 anchor response in packed upper-triangle order. */
@@ -868,7 +904,8 @@ export function rigidSweeps({ joints, points }: SolverBatch) {
 export function solveRows(batch: SolverBatch) {
   // A worker may own several islands with different budgets. Repartition
   // only jobs that request extra sweeps and keep a single order otherwise.
-  const requested = ({ a, b }: Row) => a.extra || b.extra;
+  const requested = ({ a, b, coupled }: Row) =>
+    a.extra || b.extra || coupled?.a.extra || coupled?.b.extra;
   if (batch.joints.some(requested) || batch.points.some((p) => requested(p.normal))) {
     for (const island of partition(batch)) solveIsland(island, island.iterations + island.extra);
   } else solveIsland(batch, batch.iterations);

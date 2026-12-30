@@ -4333,6 +4333,7 @@
           {
             "file": "./world/step",
             "imports": [
+              "refreshBoxContacts",
               "step"
             ]
           }
@@ -9758,10 +9759,19 @@
             ]
           },
           {
+            "file": "./continuum/soft-pending",
+            "imports": [
+              "getPendingSoftTears",
+              "setPendingSoftTears",
+              "SoftTearRequest"
+            ]
+          },
+          {
             "file": "./continuum/soft-cell-split",
             "imports": [
               "cellSeams",
-              "restoreCellSeam"
+              "restoreCellSeam",
+              "CellSeam"
             ]
           },
           {
@@ -11939,6 +11949,14 @@
             ]
           },
           {
+            "file": "./vehicle-housing",
+            "imports": [
+              "coupleHousing",
+              "standHousing",
+              "ShaftHousingReaction"
+            ]
+          },
+          {
             "file": "./vehicle-halfshaft",
             "imports": [
               "appendHalfShafts",
@@ -12040,6 +12058,109 @@
         ],
         "constants": [
           "corners"
+        ]
+      },
+      "functions/src/vehicle-housing.ts": {
+        "description": "vehicle-housing module",
+        "externalDependencies": [
+          {
+            "package": "@danielsimonjr/mathts-functions",
+            "imports": [
+              "choFactor"
+            ]
+          }
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./collision/pose",
+            "imports": [
+              "bodyPose",
+              "directionToWorld",
+              "Pose"
+            ]
+          },
+          {
+            "file": "./collision/vector",
+            "imports": [
+              "add",
+              "cross",
+              "dot",
+              "scale",
+              "sub",
+              "Vec"
+            ]
+          },
+          {
+            "file": "./dynamics/sample",
+            "imports": [
+              "worldInverseInertia"
+            ]
+          },
+          {
+            "file": "./world/handles",
+            "imports": [
+              "requireSlot"
+            ]
+          },
+          {
+            "file": "./world/storage",
+            "imports": [
+              "readColumn"
+            ]
+          },
+          {
+            "file": "./world/validate",
+            "imports": [
+              "readValue"
+            ]
+          },
+          {
+            "file": "./world/bodies",
+            "imports": [
+              "getAngularVelocity"
+            ]
+          },
+          {
+            "file": "./vehicle-spin",
+            "imports": [
+              "predictedBearingAxis"
+            ]
+          },
+          {
+            "file": "./vehicle",
+            "imports": [
+              "VehicleWheel"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "BodyHandle",
+              "NumericInput",
+              "World"
+            ]
+          }
+        ],
+        "exports": [
+          "standHousing",
+          "vehicleHousing",
+          "validateHousing",
+          "coupleHousing"
+        ],
+        "interfaces": [
+          "ShaftHousingReaction",
+          "HousingFrame"
+        ],
+        "functions": [
+          "standHousing",
+          "vehicleHousing",
+          "validateHousing",
+          "coupleHousing"
         ]
       },
       "functions/src/vehicle-leaf.ts": {
@@ -12429,7 +12550,7 @@
         ]
       },
       "functions/src/vehicle-powertrain.ts": {
-        "description": "vehicle-powertrain module",
+        "description": "Chrono interpolates output/input, the reciprocal of a PhysJS reduction.",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
@@ -12456,7 +12577,11 @@
         ],
         "interfaces": [
           "AutomaticTransmissionOptions",
+          "CVTRange",
+          "CVTTransmissionOptions",
+          "CVTState",
           "MappedPowertrainOptions",
+          "CVTPowertrainOptions",
           "PowertrainState",
           "MappedPowertrain",
           "PowertrainInput",
@@ -12581,6 +12706,13 @@
             "imports": [
               "readValue"
             ]
+          },
+          {
+            "file": "./vehicle-housing",
+            "imports": [
+              "coupleHousing",
+              "HousingFrame"
+            ]
           }
         ],
         "workspaceDependencies": [
@@ -12659,6 +12791,7 @@
           "steeredAxis",
           "initialSpinAxes",
           "checkedSpinAxes",
+          "predictedBearingAxis",
           "spinReaction",
           "spinTransport"
         ],
@@ -12670,6 +12803,7 @@
           "steeredAxis",
           "initialSpinAxes",
           "checkedSpinAxes",
+          "predictedBearingAxis",
           "spinReaction",
           "spinTransport"
         ]
@@ -13781,6 +13915,7 @@
               "previewPowertrain",
               "setPowertrainState",
               "AutomaticTransmissionOptions",
+              "CVTTransmissionOptions",
               "MappedPowertrain",
               "PowertrainState",
               "PowertrainTelemetry"
@@ -13816,6 +13951,13 @@
               "DifferentialLocks"
             ],
             "typeOnly": true
+          },
+          {
+            "file": "./vehicle-housing",
+            "imports": [
+              "vehicleHousing",
+              "validateHousing"
+            ]
           },
           {
             "file": "./dynamics/pending-loads",
@@ -14018,6 +14160,14 @@
               "ShaftFlexState",
               "ShaftFlexReaction",
               "ShaftFlexTelemetry"
+            ],
+            "reExport": true,
+            "typeOnly": true
+          },
+          {
+            "file": "./vehicle-housing",
+            "imports": [
+              "ShaftHousingReaction"
             ],
             "reExport": true,
             "typeOnly": true
@@ -14239,6 +14389,7 @@
           "ShaftFlexState",
           "ShaftFlexReaction",
           "ShaftFlexTelemetry",
+          "ShaftHousingReaction",
           "HalfShaftOptions",
           "AxleHalfShafts",
           "VehicleSpinReaction",
@@ -14328,6 +14479,7 @@
           "ShaftFlexState",
           "ShaftFlexReaction",
           "ShaftFlexTelemetry",
+          "ShaftHousingReaction",
           "HalfShaftOptions",
           "AxleHalfShafts",
           "* from ./vehicle-powertrain",
@@ -14394,7 +14546,8 @@
           "VehicleInput",
           "VehicleWheel",
           "VehicleTelemetry",
-          "VehicleState"
+          "VehicleState",
+          "CVTVehicleOptions"
         ],
         "functions": [
           "getVehicleState",
@@ -21183,6 +21336,89 @@
           "returnDruckerPrager"
         ]
       },
+      "functions/src/continuum/electrostatic.ts": {
+        "description": "electrostatic module",
+        "externalDependencies": [
+          {
+            "package": "@danielsimonjr/mathts-functions",
+            "imports": [
+              "choFactor",
+              "choSolve",
+              "electricConstant",
+              "CsrMatrix"
+            ]
+          }
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../collision/vector",
+            "imports": [
+              "dot",
+              "length"
+            ]
+          },
+          {
+            "file": "./common",
+            "imports": [
+              "fields",
+              "finite",
+              "scalar",
+              "vector"
+            ]
+          },
+          {
+            "file": "./scalar-tetra",
+            "imports": [
+              "scalarIndices",
+              "scalarMesh",
+              "denseScalarMatrix",
+              "scalarTensor",
+              "addScalarBlock",
+              "ScalarMatrix"
+            ]
+          },
+          {
+            "file": "./sparse-solver",
+            "imports": [
+              "solveFree",
+              "Triplets",
+              "SparseSolveError",
+              "SparseSolverOptions",
+              "SparseSolveReport"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "createElectrostatic",
+          "createSparseElectrostatic",
+          "appliedElectrostaticCharge",
+          "electrostaticResponse",
+          "electrostaticForces",
+          "solveElectrostatic",
+          "solveSparseElectrostatic",
+          "electrodeCapacitance"
+        ],
+        "interfaces": [
+          "ElectrostaticNode",
+          "ElectrostaticSurface",
+          "ElectrostaticOptions",
+          "Electrostatic",
+          "SparseElectrostatic",
+          "ElectrostaticReport"
+        ],
+        "functions": [
+          "createElectrostatic",
+          "createSparseElectrostatic",
+          "appliedElectrostaticCharge",
+          "electrostaticResponse",
+          "electrostaticForces",
+          "solveElectrostatic",
+          "solveSparseElectrostatic",
+          "electrodeCapacitance"
+        ]
+      },
       "functions/src/continuum/finite-plastic.ts": {
         "description": "Weight P \u2207N by reference volume (default) or current volume. The latter",
         "externalDependencies": [
@@ -21827,7 +22063,7 @@
         ]
       },
       "functions/src/continuum/index.ts": {
-        "description": "Package entry point for @danielsimonjr/physjs (re-exports 113 symbols)",
+        "description": "Package entry point for @danielsimonjr/physjs (re-exports 120 symbols)",
         "externalDependencies": [
           {
             "package": "yaml",
@@ -22160,6 +22396,47 @@
             "reExport": true
           },
           {
+            "file": "./thermal",
+            "imports": [
+              "createThermal",
+              "createSparseThermal",
+              "Thermal",
+              "SparseThermal",
+              "ThermalOptions"
+            ]
+          },
+          {
+            "file": "./thermal",
+            "imports": [
+              "*"
+            ],
+            "reExport": true
+          },
+          {
+            "file": "./electrostatic",
+            "imports": [
+              "createElectrostatic",
+              "createSparseElectrostatic",
+              "Electrostatic",
+              "SparseElectrostatic",
+              "ElectrostaticOptions"
+            ]
+          },
+          {
+            "file": "./electrostatic",
+            "imports": [
+              "*"
+            ],
+            "reExport": true
+          },
+          {
+            "file": "./thermoelastic",
+            "imports": [
+              "*"
+            ],
+            "reExport": true
+          },
+          {
             "file": "./sparse-modes",
             "imports": [
               "sparseStructureModes",
@@ -22264,6 +22541,16 @@
             "imports": [
               "splitSoftCells",
               "SoftCellSplit"
+            ],
+            "reExport": true
+          },
+          {
+            "file": "./soft-pending",
+            "imports": [
+              "setPendingSoftTears",
+              "getPendingSoftTears",
+              "SoftTearRequest",
+              "SoftRopeFractureOptions"
             ],
             "reExport": true
           },
@@ -22445,6 +22732,10 @@
           "SoftFractureOptions",
           "splitSoftCells",
           "SoftCellSplit",
+          "setPendingSoftTears",
+          "getPendingSoftTears",
+          "SoftTearRequest",
+          "SoftRopeFractureOptions",
           "splitSoftRope",
           "SoftRopeSplit",
           "bindSoftSkin",
@@ -22531,6 +22822,9 @@
           "* from ./solid",
           "* from ./frame",
           "* from ./structure",
+          "* from ./thermal",
+          "* from ./electrostatic",
+          "* from ./thermoelastic",
           "sparseStructureModes",
           "SparseModeError",
           "SparseModeOptions",
@@ -22557,6 +22851,10 @@
           "SoftFractureOptions",
           "splitSoftCells",
           "SoftCellSplit",
+          "setPendingSoftTears",
+          "getPendingSoftTears",
+          "SoftTearRequest",
+          "SoftRopeFractureOptions",
           "splitSoftRope",
           "SoftRopeSplit",
           "* from ./soft-step",
@@ -22650,6 +22948,37 @@
         "functions": [
           "section",
           "layerResponse"
+        ]
+      },
+      "functions/src/continuum/linear-tetra.ts": {
+        "description": "linear-tetra module",
+        "externalDependencies": [
+          {
+            "package": "@danielsimonjr/mathts-functions",
+            "imports": [
+              "det",
+              "inv"
+            ]
+          }
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../collision/vector",
+            "imports": [
+              "add",
+              "length",
+              "neg",
+              "sub"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "linearTetra"
+        ],
+        "functions": [
+          "linearTetra"
         ]
       },
       "functions/src/continuum/linear.ts": {
@@ -23347,6 +23676,57 @@
         ],
         "constants": [
           "edges"
+        ]
+      },
+      "functions/src/continuum/scalar-tetra.ts": {
+        "description": "scalar-tetra module",
+        "externalDependencies": [
+          {
+            "package": "@danielsimonjr/mathts-functions",
+            "imports": [
+              "choFactor"
+            ]
+          }
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../collision/vector",
+            "imports": [
+              "cross",
+              "dot",
+              "length",
+              "sub"
+            ]
+          },
+          {
+            "file": "./common",
+            "imports": [
+              "scalar",
+              "vector"
+            ]
+          },
+          {
+            "file": "./linear-tetra",
+            "imports": [
+              "linearTetra"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "scalarTensor",
+          "scalarIndices",
+          "denseScalarMatrix",
+          "scalarMesh",
+          "addScalarBlock"
+        ],
+        "functions": [
+          "scalarTensor",
+          "scalarIndices",
+          "denseScalarMatrix",
+          "scalarMesh",
+          "addScalarBlock"
         ]
       },
       "functions/src/continuum/section-differential.ts": {
@@ -25532,6 +25912,7 @@
             "imports": [
               "openCellSeam",
               "validateMesh",
+              "CellSeam",
               "SoftCellSplit"
             ]
           },
@@ -25546,6 +25927,7 @@
         "exports": [
           "fractureMinimum",
           "tensilePartition",
+          "tensileBatch",
           "fractureSoftCell"
         ],
         "interfaces": [
@@ -25554,6 +25936,7 @@
         "functions": [
           "fractureMinimum",
           "tensilePartition",
+          "tensileBatch",
           "fractureSoftCell"
         ]
       },
@@ -25919,6 +26302,55 @@
           "prepareParticleCopy"
         ]
       },
+      "functions/src/continuum/soft-pending.ts": {
+        "description": "soft-pending module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./soft-body",
+            "imports": [
+              "SoftBody"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./common",
+            "imports": [
+              "fields"
+            ]
+          },
+          {
+            "file": "./soft-cell-split",
+            "imports": [
+              "validateMesh"
+            ]
+          },
+          {
+            "file": "./soft-rope-split",
+            "imports": [
+              "strandSides"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "ropeLimits",
+          "checkPending",
+          "setPendingSoftTears",
+          "getPendingSoftTears"
+        ],
+        "interfaces": [
+          "SoftRopeFractureOptions",
+          "SoftTearRequest"
+        ],
+        "functions": [
+          "ropeLimits",
+          "checkPending",
+          "setPendingSoftTears",
+          "getPendingSoftTears"
+        ]
+      },
       "functions/src/continuum/soft-pieces.ts": {
         "description": "soft-pieces module",
         "externalDependencies": [],
@@ -25948,6 +26380,12 @@
             "file": "./soft-cell-split",
             "imports": [
               "cellSeams"
+            ]
+          },
+          {
+            "file": "./soft-pending",
+            "imports": [
+              "getPendingSoftTears"
             ]
           },
           {
@@ -26320,6 +26758,7 @@
         ],
         "exports": [
           "ropeSeams",
+          "strandSides",
           "splitSoftRope",
           "restoreRopeSeam"
         ],
@@ -26328,6 +26767,7 @@
           "RopeSeam"
         ],
         "functions": [
+          "strandSides",
           "splitSoftRope",
           "restoreRopeSeam"
         ],
@@ -26589,15 +27029,28 @@
             "typeOnly": true
           },
           {
-            "file": "./soft-cell-split",
+            "file": "./soft-rope-split",
             "imports": [
-              "cellSeams"
+              "splitSoftRope",
+              "strandSides",
+              "SoftRopeSplit"
+            ]
+          },
+          {
+            "file": "./soft-pending",
+            "imports": [
+              "checkPending",
+              "ropeLimits",
+              "getPendingSoftTears",
+              "setPendingSoftTears",
+              "SoftRopeFractureOptions"
             ]
           },
           {
             "file": "./soft-fracture",
             "imports": [
               "fractureMinimum",
+              "tensileBatch",
               "tensilePartition",
               "SoftFractureOptions"
             ]
@@ -26605,6 +27058,7 @@
           {
             "file": "./soft-cell-split",
             "imports": [
+              "cellSeams",
               "openCellSeam",
               "validateMesh",
               "SoftCellSplit"
@@ -28650,9 +29104,7 @@
             "imports": [
               "CsrMatrix",
               "choFactor",
-              "choSolve",
-              "det",
-              "inv"
+              "choSolve"
             ]
           }
         ],
@@ -28701,6 +29153,12 @@
             "reExport": true
           },
           {
+            "file": "./linear-tetra",
+            "imports": [
+              "linearTetra"
+            ]
+          },
+          {
             "file": "./modes",
             "imports": [
               "eigenmodes"
@@ -28711,10 +29169,8 @@
             "imports": [
               "dot",
               "length",
-              "neg",
               "sub",
-              "unit",
-              "add"
+              "unit"
             ]
           },
           {
@@ -28898,6 +29354,148 @@
           "profileLump",
           "addOffsetInertia",
           "profileSection"
+        ]
+      },
+      "functions/src/continuum/thermal.ts": {
+        "description": "thermal module",
+        "externalDependencies": [
+          {
+            "package": "@danielsimonjr/mathts-functions",
+            "imports": [
+              "choFactor",
+              "choSolve",
+              "CsrMatrix"
+            ]
+          }
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../collision/vector",
+            "imports": [
+              "dot",
+              "length"
+            ]
+          },
+          {
+            "file": "./common",
+            "imports": [
+              "fields",
+              "finite",
+              "scalar",
+              "vector"
+            ]
+          },
+          {
+            "file": "./scalar-tetra",
+            "imports": [
+              "scalarMesh",
+              "denseScalarMatrix",
+              "scalarTensor",
+              "addScalarBlock",
+              "ScalarMatrix"
+            ]
+          },
+          {
+            "file": "./sparse-solver",
+            "imports": [
+              "solveFree",
+              "Triplets",
+              "SparseSolverOptions",
+              "SparseSolveReport"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "createThermal",
+          "createSparseThermal",
+          "thermalEnergy",
+          "thermalResponse",
+          "thermalPower",
+          "solveThermal",
+          "solveSparseThermal",
+          "stepThermal",
+          "stepSparseThermal"
+        ],
+        "interfaces": [
+          "ThermalNode",
+          "ThermalElement",
+          "ThermalBoundary",
+          "ThermalOptions",
+          "Thermal",
+          "SparseThermal",
+          "ThermalReport"
+        ],
+        "functions": [
+          "createThermal",
+          "createSparseThermal",
+          "thermalEnergy",
+          "thermalResponse",
+          "thermalPower",
+          "solveThermal",
+          "solveSparseThermal",
+          "stepThermal",
+          "stepSparseThermal"
+        ]
+      },
+      "functions/src/continuum/thermoelastic.ts": {
+        "description": "thermoelastic module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./common",
+            "imports": [
+              "fields",
+              "finite",
+              "scalar"
+            ]
+          },
+          {
+            "file": "./quadratic-tetra",
+            "imports": [
+              "barycentric"
+            ]
+          },
+          {
+            "file": "./structure",
+            "imports": [
+              "solveStatic",
+              "solveSparseStatic",
+              "stepSparseStructure",
+              "stepStructure",
+              "tetraStressAt",
+              "Structure",
+              "SparseStructure",
+              "SparseSolverOptions"
+            ]
+          },
+          {
+            "file": "./thermal",
+            "imports": [
+              "stepThermal",
+              "stepSparseThermal",
+              "Thermal",
+              "SparseThermal"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "thermalExpansionLoad",
+          "thermoelasticStress",
+          "solveThermoelastic",
+          "stepThermoelastic"
+        ],
+        "interfaces": [
+          "ThermalExpansion"
+        ],
+        "functions": [
+          "thermalExpansionLoad",
+          "thermoelasticStress",
+          "solveThermoelastic",
+          "stepThermoelastic"
         ]
       },
       "functions/src/continuum/timoshenko.ts": {
@@ -29597,6 +30195,9 @@
             "file": "./solver",
             "imports": [
               "allocatedContacts",
+              "responds",
+              "retainedContactPatch",
+              "ContactMaterial",
               "JointResponse",
               "Row",
               "SolverBatch",
@@ -29609,6 +30210,12 @@
             "imports": [
               "overflow",
               "removeSerial"
+            ]
+          },
+          {
+            "file": "../world/handles",
+            "imports": [
+              "requireSlot"
             ]
           },
           {
@@ -29633,6 +30240,8 @@
             "directory": "core",
             "imports": [
               "BODY_TYPES",
+              "BodyHandle",
+              "ContactManifold",
               "JointRecord",
               "JointHandle",
               "World"
@@ -38262,6 +38871,7 @@
           {
             "file": "../dynamics/box-planar",
             "imports": [
+              "OrderedGraph",
               "validatePlanar"
             ]
           },
@@ -38312,6 +38922,7 @@
             "file": "../dynamics/solver",
             "imports": [
               "prepareConstraints",
+              "pairKey",
               "allocatedContacts",
               "recordBoxImpulses",
               "normalizedRotation",
@@ -38405,6 +39016,7 @@
           "beginBoxFrame",
           "beginIslandStep",
           "beginDetection",
+          "refreshBoxContacts",
           "beginStep"
         ],
         "functions": [
@@ -38415,6 +39027,7 @@
           "beginBoxFrame",
           "beginIslandStep",
           "beginDetection",
+          "refreshBoxContacts",
           "beginStep"
         ]
       },
@@ -39058,6 +39671,7 @@
           "functions/src/continuum/soft-match.ts",
           "functions/src/continuum/soft-overlap.ts",
           "functions/src/continuum/soft-particle-copy.ts",
+          "functions/src/continuum/soft-pending.ts",
           "functions/src/continuum/soft-plastic.ts",
           "functions/src/continuum/soft-recovery.ts",
           "functions/src/continuum/soft-rigid-overlap.ts",
@@ -39099,6 +39713,7 @@
           "functions/src/vehicle-column.ts",
           "functions/src/vehicle-driveline.ts",
           "functions/src/vehicle-halfshaft.ts",
+          "functions/src/vehicle-housing.ts",
           "functions/src/vehicle-leaf.ts",
           "functions/src/vehicle-macpherson.ts",
           "functions/src/vehicle-oil.ts",
@@ -39347,6 +39962,7 @@
         "functions/src/vehicle-column.ts",
         "functions/src/vehicle-driveline.ts",
         "functions/src/vehicle-halfshaft.ts",
+        "functions/src/vehicle-housing.ts",
         "functions/src/vehicle-leaf.ts",
         "functions/src/vehicle-macpherson.ts",
         "functions/src/vehicle-oil.ts",
@@ -39465,6 +40081,7 @@
         "functions/src/continuum/cosserat.ts",
         "functions/src/continuum/coupling.ts",
         "functions/src/continuum/drucker-prager.ts",
+        "functions/src/continuum/electrostatic.ts",
         "functions/src/continuum/finite-plastic.ts",
         "functions/src/continuum/fluid-boundary.ts",
         "functions/src/continuum/fluid-markers.ts",
@@ -39475,6 +40092,7 @@
         "functions/src/continuum/hexahedron.ts",
         "functions/src/continuum/index.ts",
         "functions/src/continuum/laminate.ts",
+        "functions/src/continuum/linear-tetra.ts",
         "functions/src/continuum/linear.ts",
         "functions/src/continuum/modes.ts",
         "functions/src/continuum/mooney-rivlin.ts",
@@ -39487,6 +40105,7 @@
         "functions/src/continuum/plastic.ts",
         "functions/src/continuum/probe-coupling.ts",
         "functions/src/continuum/quadratic-tetra.ts",
+        "functions/src/continuum/scalar-tetra.ts",
         "functions/src/continuum/section-differential.ts",
         "functions/src/continuum/shell-capsule.ts",
         "functions/src/continuum/shell-contact.ts",
@@ -39522,6 +40141,7 @@
         "functions/src/continuum/soft-neo.ts",
         "functions/src/continuum/soft-overlap.ts",
         "functions/src/continuum/soft-particle-copy.ts",
+        "functions/src/continuum/soft-pending.ts",
         "functions/src/continuum/soft-pieces.ts",
         "functions/src/continuum/soft-plastic.ts",
         "functions/src/continuum/soft-recovery.ts",
@@ -39548,6 +40168,8 @@
         "functions/src/continuum/spline-rotation.ts",
         "functions/src/continuum/structure.ts",
         "functions/src/continuum/tapered-beam.ts",
+        "functions/src/continuum/thermal.ts",
+        "functions/src/continuum/thermoelastic.ts",
         "functions/src/continuum/timoshenko.ts",
         "functions/src/continuum/triangle-boundary.ts",
         "functions/src/continuum/triangle-curvature.ts",

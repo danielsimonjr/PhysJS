@@ -378,6 +378,8 @@ export interface MotionPart {
   readonly model: Multibody;
   readonly frames: MultibodyFrame[];
   readonly effort: number[];
+  /** Optional reduced inertia after eliminating a coupled external support. */
+  readonly mass?: number[][];
 }
 
 /** Prepare motion from step duration and joint effort. */
@@ -402,9 +404,9 @@ export function prepareGroupMotion(
   const correctionTime = phase === 'impact' ? Infinity : h;
   const free = m.velocity.slice();
   let offset = 0;
-  const blocks = parts.map(({ model, frames, effort }) => {
+  const blocks = parts.map(({ model, frames, effort, mass }) => {
     const bias = subtreeEfforts(model, frames);
-    const factor = effort.length ? choFactor(assembleMass(model, frames)) : undefined;
+    const factor = effort.length ? choFactor(mass ?? assembleMass(model, frames)) : undefined;
     const solve = (impulse: number[]) => (factor ? choSolve(factor, impulse) : []);
     const acceleration = solve(effort.map((f, i) => f - bias[i]!));
     const start = offset;

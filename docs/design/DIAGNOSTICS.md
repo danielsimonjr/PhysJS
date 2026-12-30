@@ -92,6 +92,16 @@ seekFrame(world, history, 3);
 console.log(world.time, getPosition(world, ball));
 ```
 
+### Collision-only frames
+
+A recorded Box2D or Box3D `World_Step(0, count)` refreshes contacts and sensors once. A teleport, filter edit or disabled body can produce an entry or exit while paused. Replay saves a new history frame and leaves `world.time` and `world.steps` unchanged. Use the frame index when seeking or resuming. The `advance` callback runs only on positive durations. Both direct PhysJS steppers still require a positive time step. Recording playback rejects negative or nonfinite durations and substep counts outside 1–1024.
+
+The refresh preserves pending loads and skips sweeps, motion, sleep timers and velocity solving. With `constraintOrder: 'box'`, surviving contacts keep their cached impulses and graph slots. Separating and then bringing the same two shapes back together starts a cold contact. `contactImpulseHistory` contains no new samples during a pause, even though a native manifold can still show the last solved impulse. With `reportJointReactions: true`, the native force readback uses zero inverse duration on these frames.
+
+The [regression tests](../../functions/tests/box-refresh.test.ts) replay Box2D 3.2.0 and Box3D 0.1.0 recordings from both construction and populated images. They use [directed sensor callbacks](#directional-sensor-filters) and restore a paused frame across the TypeScript and WASM backends. The four streams match 54 filter calls, 68 visitor lists, 39 sensor transitions and 22 solid contact transitions. A distance link reports −12 N and +9 N on the two 15 ms frames. In the separate [planar](../../functions/tests/fixtures/refresh-cache-b2.csv) and [spatial](../../functions/tests/fixtures/refresh-cache-b3.csv) controls the paused cache retains 0.06 N·s, clears on separation and later retains 0.09 N·s. The total normal impulse difference on solved frames is below 0.000001 N·s.
+
+The sensor controls reject a single Box2D chain edge and a whole Box3D visitor mesh before child tests. Box3D 0.1.0 provides no convex proxy for a visiting mesh. PhysJS tests individual children when the callback accepts a nonconvex visitor. The controls cover a single worker without sweeps or sleeping.
+
 ### Embedded initial worlds
 
 | Recording | Embedded image | Layout hash | Body, simulation, state and shape sizes in bytes |
@@ -713,6 +723,12 @@ Both steppers matched all 160 decisions and all 133 callback entries, including 
 [Box3D lane 7](../../functions/tests/fixtures/edge-graze.csv) in the moving scene illustrates an extra hit. A separate world supplied the projectile's unobstructed end pose. Across 4,097 native distance samples per triangle, the smallest sampled gap was 5.294 mm. The native step and the direct query against triangle 3 both stopped at fraction 0.795797348, with a gap of 5.767 mm. The optional refinement admits this closing witness while the default sweep continues through the lane.
 
 A separate [clearance sweep](../../functions/tests/fixtures/edge-tangent.csv) moves boxes horizontally past the upper edge of each surface. The nominal vertical gap grows from 5.05 mm to 6.41 mm in steps of 0.08 mm. The planar search includes the extra 1.25 mm band. Box2D and the optional replay both stop 16 of 18 shots. The last stop has a vertical normal and zero closing speed within roundoff. Its X coordinate differs by 8 µm between the two implementations. Box3D mesh sweeps retain tighter candidate bounds and both implementations let all 18 shots pass. The default replay lets all 36 shots pass.
+
+#### Cost of spatial edge projections
+
+When the spatial GJK search tests a two-point simplex, the Gram matrix has one entry, the squared edge length. The projection divides the negative dot product of the edge and its first point by that length squared. This preserves the determinant cutoff and the result of the one-entry MathTS solve. Higher-dimensional simplices still use the matrix solver. The [projection tests](../../functions/tests/gjk-edge.test.ts) compare both witnesses and the distance exactly, in both operand orders and across the unit pivot where MathTS changes its scaling.
+
+In a paired Bun 1.4.2 run of default replay, the [empty](../../functions/tests/fixtures/edge-impact-0.b3rec) and [populated](../../functions/tests/fixtures/edge-impact-1.b3rec) Box3D scenes produced identical bytes across all five frames on TypeScript and WASM. The final checksums were `5d63aaf4` and `8ee5b43b`. Total process CPU time across the four replays fell from 39.08 to 28.78 seconds. Elapsed time fell from 92.94 to 47.11 seconds on a shared host. These figures describe this pair of recordings under variable load. The solver settings, sweep tolerances and history sampling stayed the same.
 
 #### Choosing a Box3D child or triangle
 
@@ -1399,3 +1415,9 @@ The [planar](../../functions/tests/fixtures/tether.b2rec) and [spatial](../../fu
 The format 1 writer encodes ASCII keys directly into the output buffer. Non-ASCII keys use UTF-8. The checksum covers only the written range. Poses with the canonical identity rotation use the same values as the normal MathTS quaternion path, including the sign of zero. Each result has independent arrays.
 
 An eight-recording comparison on the revision in PR 194 covered 224 frames per backend and 3,913,794 bytes. All frame bytes and end checksums matched after both optimizations. The median CPU time for replay on both backends together fell from 1,635.3 to 1,237.4 ms in eight paired rounds with Bun 1.4.2 on a shared Linux runner. On a later tree that included the sensor changes, six paired rounds showed an 11.4% reduction. These timings include warm-up effects and collection costs. They apply to these captures only.
+
+### Spatial simplex projection
+
+A candidate simplex edge in GJK requires a single scalar projection. The solver retains the MathTS vector products and the determinant test, then solves the one-entry Gram system directly. Nonfinite inputs still go through the general path. The spatial closest point, both witnesses and simplex membership matched the general solve in 8,192 generated pair comparisons, including 1,432 overlaps.
+
+Four paired Box3D edge-impact replays used 39.078 CPU seconds in aggregate before the change and 28.779 s afterwards. The checks compared 18 frames including warm-ups, 16 event reports and five world checksums on both backends. This 26.35% reduction describes the two recorded worlds and both steppers on the test host. Scheduling contention, allocation and compilation can change the timings in other runs.

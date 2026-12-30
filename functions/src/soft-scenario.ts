@@ -21,7 +21,12 @@ import {
   softRope,
   type SoftMesh,
 } from './continuum/soft-mesh';
-import { cellSeams, restoreCellSeam } from './continuum/soft-cell-split';
+import {
+  getPendingSoftTears,
+  setPendingSoftTears,
+  type SoftTearRequest,
+} from './continuum/soft-pending';
+import { cellSeams, restoreCellSeam, type CellSeam } from './continuum/soft-cell-split';
 import { restoreRopeSeam, ropeSeams, type RopeSeam } from './continuum/soft-rope-split';
 import { clearCellFlow, packCellFlow, restoreCellFlow } from './continuum/soft-plastic';
 import { setSoftElasticity, type SoftElasticity } from './continuum/soft-elastic';
@@ -101,6 +106,7 @@ export type ScenarioSoftMesh =
 export interface ScenarioSoftBody extends Omit<SoftBodyOptions, keyof SoftMesh> {
   readonly id: string;
   readonly mesh: ScenarioSoftMesh;
+  readonly pendingTears?: SoftTearRequest;
   /** Override the generator's radius, or use zero for no particle contacts. */
   readonly particleRadius?: number;
   readonly attachments?: readonly { readonly particle: number; readonly body: string }[];
@@ -177,7 +183,7 @@ export function instantiateSoftBody(
   spec: ScenarioSoftBody,
   bodies: ReadonlyMap<string, BodyHandle>
 ) {
-  const { id: _, mesh, attachments = [], ...options } = spec;
+  const { id: _, mesh, attachments = [], pendingTears, ...options } = spec;
   if (!Array.isArray(attachments)) throw new TypeError('expected soft attachments');
   // Keep generator defaults, but reject stray connectivity outside the mesh.
   for (const name of [
@@ -191,6 +197,7 @@ export function instantiateSoftBody(
   ])
     if (Object.hasOwn(options, name)) throw new TypeError('put ' + name + ' inside the soft mesh');
   const s = addSoftBody(world, { ...generate(mesh), ...options });
+  if (pendingTears !== undefined) setPendingSoftTears(s, pendingTears);
   for (const attachment of attachments) {
     requireRecord('soft attachment', attachment);
     fields('soft attachment', attachment, ['particle', 'body']);
@@ -206,11 +213,12 @@ export function instantiateSoftBody(
 /** Save only mutable history. Handles, connectivity and rest geometry are
  * regenerated from the portable document. The world owns velocities and poses. */
 export interface SoftHistory {
+  readonly pendingTears?: SoftTearRequest;
   readonly cellMaterials?: { stiffnessScale: number; tearResistance: number; stress: number }[];
   readonly cellFlow?: (number[][] | undefined)[];
   readonly elasticity?: SoftElasticity | false;
   readonly seams?: readonly RopeSeam[];
-  readonly cellSeams?: readonly number[][];
+  readonly cellSeams?: readonly CellSeam[];
   readonly particles: SoftBody['particles'];
   readonly colliders: SoftBody['colliders'];
   readonly material: SoftBody['material'];
@@ -262,7 +270,9 @@ export function packSoftBodies(world: World, bodies: SoftBindings): Map<string, 
     const seams = ropeSeams.get(s);
     const separated = cellSeams.get(s);
     const cellFlow = packCellFlow(s);
+    const pendingTears = getPendingSoftTears(s);
     states.set(id, {
+      ...(pendingTears && { pendingTears }),
       ...(cellFlow && { cellFlow }),
       ...(s.cells.some(
         (c) => c.stiffnessScale !== 1 || c.tearResistance !== 1 || c.stress !== 0
@@ -333,7 +343,8 @@ export function unpackSoftBodies(
     if (
       !Array.isArray(separated) ||
       separated.length > data.version ||
-      (separated.length && (seams.length || separated.length >= s.cells.length))
+      (separated.length &&
+        (seams.length || separated.length > data.particles.length - s.particles.length))
     )
       throw new RangeError('invalid cell seam history');
     for (const selection of separated)
@@ -427,6 +438,7 @@ export function unpackSoftBodies(
     if (data.elasticity !== undefined) setSoftElasticity(s, data.elasticity);
     if (data.shapeMatching !== undefined) setSoftShapeMatching(s, data.shapeMatching);
     setSoftVolumeFactor(s, data.volumeFactor);
+    setPendingSoftTears(s, data.pendingTears ?? null);
     s.attachments.clear();
     for (const [i, handle] of data.attachments) s.attachments.set(i, handle);
     verifyBindings(world, s);

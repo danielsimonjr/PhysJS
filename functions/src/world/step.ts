@@ -22,7 +22,7 @@ import { groupsMatch } from '../collision/broadphase';
 import { partition } from '../dynamics/islands';
 import { BoxFrame } from './box-frame';
 import { orderSpatial, spatialGyro } from '../dynamics/box-spatial';
-import { validatePlanar } from '../dynamics/box-planar';
+import { OrderedGraph, validatePlanar } from '../dynamics/box-planar';
 import { boxSubsteps, currentFrame, isOrdered, validateSpatial } from '../dynamics/box-settings';
 import { validateResponse } from '../dynamics/contact-response';
 import { planContacts } from '../collision/contacts';
@@ -31,6 +31,7 @@ import { SAMPLE_LAYOUT, loadSample } from '../dynamics/sample';
 import { updateSleep, wakeTouched } from '../dynamics/sleep';
 import {
   prepareConstraints,
+  pairKey,
   allocatedContacts,
   recordBoxImpulses,
   normalizedRotation,
@@ -224,6 +225,10 @@ export function beginDetection(
   if (!VALUE_RULES.positive.test(dt)) {
     throw new RangeError(`dt must be ${VALUE_RULES.positive.description}; got ${dt}`);
   }
+  return collisionPlan(world, hooks, initiators);
+}
+
+function collisionPlan(world: World, hooks?: StepHooks, initiators?: ReadonlySet<BodyHandle>) {
   if (hooks?.maxLinearSpeed !== undefined && !VALUE_RULES.positive.test(hooks.maxLinearSpeed))
     throw new RangeError('invalid maximum linear speed');
   if (hooks?.contactResponse !== undefined) {
@@ -251,6 +256,28 @@ export function beginDetection(
     { hooks, held: hooks?.[allocatedContacts]?.(world) }
   );
   return { start, plan };
+}
+
+/** Recording-only collision refresh. A native zero-duration frame ends
+ * after detection, without a velocity pass, solver rows or a new time step. */
+export function refreshBoxContacts(world: World, dt: number, hooks?: StepHooks) {
+  if (dt !== 0) throw new RangeError('expected zero-time Box refresh');
+  const detection = collisionPlan(world, hooks).plan.finish();
+  const { manifolds, solving, overrides } = selectContacts(world, detection, hooks);
+  const ordered = isOrdered(hooks?.contactResponse);
+  const active = ordered && world.dims === 3 ? orderSpatial(world, solving, overrides) : solving;
+  wakeTouched(world, active);
+  updateTouching(world, manifolds);
+  if (detection.next) world.solver.manifolds = detection.next;
+  if (detection.simplices) world.solver.contactSimplices = detection.simplices;
+
+  // Keep the previous impulses only for contacts surviving this detection.
+  // In particular, a contact lost and regained while paused must start cold.
+  const keys = new Set(active.map(pairKey));
+  for (const key of world.solver.cache.keys()) if (!keys.has(key)) world.solver.cache.delete(key);
+  const footprints = world.solver.box3D?.footprints;
+  if (footprints) for (const key of footprints.keys()) if (!keys.has(key)) footprints.delete(key);
+  if (ordered) OrderedGraph.refresh(world, active, overrides, detection.allocated);
 }
 
 function localDetection(

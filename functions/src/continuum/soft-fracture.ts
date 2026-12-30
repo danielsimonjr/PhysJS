@@ -3,7 +3,7 @@ import { dot, sub } from '../collision/vector';
 import { getBodyType, getPosition } from '../world/bodies';
 import { fields } from './common';
 import type { SoftBody } from './soft-body';
-import { openCellSeam, validateMesh, type SoftCellSplit } from './soft-cell-split';
+import { openCellSeam, validateMesh, type CellSeam, type SoftCellSplit } from './soft-cell-split';
 import { simplex } from './soft-volume';
 
 export interface SoftFractureOptions {
@@ -77,8 +77,13 @@ function reach(
   return reached;
 }
 
-export function tensilePartition(s: SoftBody, seed: number, min: number) {
-  if (s.cells.length < 2 * min) return [];
+export function tensilePartition(
+  s: SoftBody,
+  seed: number,
+  min: number,
+  primaryOnly = false
+): CellSeam {
+  if (s.cells.length < min) return [];
   const axis = direction(s, seed);
   if (!axis) return [];
   const graph = dual(s);
@@ -110,21 +115,84 @@ export function tensilePartition(s: SoftBody, seed: number, min: number) {
       sectors.push([...sector]);
     }
     if (
-      sectors.length !== 2 ||
       sectors.some((group) => reach(graph, group, (b) => !b.face.includes(pivot), min).size < min)
     )
       continue;
 
-    // Only a cut through the entire section can be transferred as two
-    // independent pieces. A path around the crack tip is still material.
-    const component = reach(
-      graph,
-      sectors[0]!,
-      ({ face, to }, from) => !face.includes(pivot) || side.get(to) === side.get(from)
-    );
-    if (!component.has(sectors[1]![0]!)) return [...component].sort((a, b) => a - b);
+    // Duplicate a material vertex only if opening these facets separates
+    // its incident cells. Vertices around an interior tip can still have
+    // a connected path around the end of the crack.
+    const cut = (b: Bond, from: number) =>
+      b.face.includes(pivot) && side.get(from) !== side.get(b.to);
+    const affected = new Set<number>([pivot]);
+    for (const i of side.keys())
+      for (const bond of graph[i]!) if (cut(bond, i)) for (const v of bond.face) affected.add(v);
+
+    const moves = sectorCopies(s, graph, primaryOnly ? [pivot] : affected, cut);
+    if (moves.length) return { moves };
   }
   return [];
+}
+
+function sectorCopies(
+  s: SoftBody,
+  graph: Bond[][],
+  vertices: Iterable<number>,
+  cut: (bond: Bond, from: number) => boolean
+) {
+  const moves: [number, number[]][] = [];
+  const incident = s.particles.map(() => [] as number[]);
+  s.cells.forEach((c, i) => {
+    for (const v of c.nodes) incident[v]!.push(i);
+  });
+  for (const v of vertices) {
+    if (s.attachments.has(v) || getBodyType(s.world, s.particles[v]!) !== 'dynamic') continue;
+    const seen = new Set<number>();
+    for (const i of incident[v]!) {
+      if (seen.has(i)) continue;
+      const group = reach(graph, [i], (b, from) => b.face.includes(v) && !cut(b, from));
+      if (seen.size) moves.push([v, [...group].sort((a, b) => a - b)]);
+      for (const k of group) seen.add(k);
+    }
+  }
+  return moves;
+}
+
+// Simultaneous requests open all initiating vertices before releasing
+// neighboring vertices that still join otherwise disconnected sectors.
+// Releasing them early can push the next crack one facet too far.
+export function tensileBatch(s: SoftBody, seeds: number[], minimum: number) {
+  const pivots = new Set<number>();
+  const events: (SoftCellSplit & { seed: number })[] = [];
+  for (const seed of seeds) {
+    const split = openCellSeam(s, tensilePartition(s, seed, minimum, true));
+    if (!split) continue;
+    for (const [source, copy] of split.copies) {
+      pivots.add(source);
+      pivots.add(copy);
+    }
+    events.push({ seed, ...split });
+  }
+  const last = events.at(-1);
+  if (!last) return events;
+  const near = new Set(s.cells.flatMap((c) => (c.nodes.some((v) => pivots.has(v)) ? c.nodes : [])));
+  const moves = sectorCopies(
+    s,
+    dual(s),
+    [...near].sort((a, b) => a - b),
+    () => false
+  );
+  if (moves.length) {
+    const tail = openCellSeam(s, { moves })!;
+    events[events.length - 1] = {
+      seed: last.seed,
+      ...tail,
+      copies: [...last.copies, ...tail.copies],
+      springs: [...last.springs, ...tail.springs],
+      cells: [...new Set([...last.cells, ...tail.cells])].sort((a, b) => a - b),
+    };
+  }
+  return events;
 }
 
 /** Request one tensile fracture at an intact simplex between steps. A

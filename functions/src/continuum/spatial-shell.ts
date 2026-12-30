@@ -454,10 +454,27 @@ export function spatialShellRotation(s: Model, node: number) {
 // All gradients and Hessians below act on spatial increments in the element's
 // [ux, uy, uz, rx, ry, rz] order. They are integrated in the reference area.
 const n = 24;
-function field() {
-  return { value: 0, g: new Float64Array(n), h: new Float64Array(n * n) };
+interface Field {
+  value: number;
+  g: Float64Array;
+  h: Float64Array;
 }
-type Field = ReturnType<typeof field>;
+
+// Gauss stations consume the same nine derivatives sequentially. Keep the
+// tying fields separate because all stations of a panel still reference them.
+// The buffers belong to one assembly and never escape in a shell response.
+function resetField(pool: Field[], index: number): Field {
+  const existing = pool[index];
+  if (!existing) {
+    const fresh = { value: 0, g: new Float64Array(n), h: new Float64Array(n * n) };
+    pool[index] = fresh;
+    return fresh;
+  }
+  existing.value = 0;
+  existing.g.fill(0);
+  existing.h.fill(0);
+  return existing;
+}
 
 function dot(a: number[], b: number[]) {
   return a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!;
@@ -533,7 +550,14 @@ function positions(s: Model, e: Panel, u: Float64Array) {
   );
 }
 
-function geometry(s: Model, e: Panel, u: Float64Array, q: Float64Array) {
+function geometry(
+  s: Model,
+  e: Panel,
+  u: Float64Array,
+  q: Float64Array,
+  tying: Field[],
+  derivatives: Field[]
+) {
   const x = positions(s, e, u);
   const rotations = e.nodes.map((i) => Array.from(q.subarray(4 * i, 4 * i + 4)));
   const axes = (direction: number[], ref?: number[][]) =>
@@ -556,15 +580,16 @@ function geometry(s: Model, e: Panel, u: Float64Array, q: Float64Array) {
       b,
       d,
       ties: [],
+      derivatives,
       reissner: reissnerGeometry(e.section, e.ties, x, rotations, e.chronoOrthotropic),
     };
-  const ties = e.ties.map((t) => {
-    const cov = field();
+  const ties = e.ties.map((t, i) => {
+    const cov = resetField(tying, i);
     director(cov, t.gradient, t.values, weighted(t.gradient, x), d);
     cov.value -= t.initial ?? 0;
     return cov;
   });
-  return { x, a, b, d, ties };
+  return { x, a, b, d, ties, derivatives };
 }
 
 function accumulate(out: Field, input: Field, factor: number) {
@@ -577,13 +602,13 @@ function accumulate(out: Field, input: Field, factor: number) {
 // Pull the covariant metric increments back to an orthonormal frame. The
 // initial through-thickness director D can be oblique and non-unit between
 // corners. Differentiate the reference basis as well as the current one.
-function materialStrains(data: Field[], ref: ReferencePoint) {
+function materialStrains(data: Field[], ref: ReferencePoint, derivatives: Field[]) {
   const { d, dx, dy, initial } = ref;
   for (let k = 0; k < 6; k++) data[k]!.value -= initial[k]!;
   data[8]!.value -= initial[6]!;
   // delta g_Xz = 2 E_XX D_X + 2 E_XY D_Y + 2 E_XZ D_Z.
   for (let k = 0; k < 2; k++) {
-    const shear = field();
+    const shear = resetField(derivatives, 9 + k);
     accumulate(shear, data[k + 6]!, 1 / d[2]!);
     accumulate(shear, data[k]!, (-2 * d[k]!) / d[2]!);
     accumulate(shear, data[2]!, -d[1 - k]! / d[2]!);
@@ -602,12 +627,15 @@ function materialStrains(data: Field[], ref: ReferencePoint) {
   correct(data[5]!, 1, dx);
 }
 
-function strains(p: Point, { x, a, b, d, ties, reissner }: ReturnType<typeof geometry>) {
+function strains(
+  p: Point,
+  { x, a, b, d, ties, reissner, derivatives }: ReturnType<typeof geometry>
+) {
   if (reissner) return reissner(p);
   const { dx, dy, n: values } = p;
   const fx = weighted(dx, x),
     fy = weighted(dy, x);
-  const data = Array.from({ length: 9 }, () => field());
+  const data = Array.from({ length: 9 }, (_, i) => resetField(derivatives, i));
   // Green-Lagrange midsurface metric and the term linear in thickness.
   metric(data[0]!, dx, dx, fx, fx, 0.5);
   metric(data[1]!, dy, dy, fy, fy, 0.5);
@@ -630,7 +658,7 @@ function strains(p: Point, { x, a, b, d, ties, reissner }: ReturnType<typeof geo
   // Objective penalty on the skew part of the local in-plane deformation.
   director(data[8]!, dy, values, fy, a, 0.5);
   director(data[8]!, dx, values, fx, b, -0.5);
-  if (p.reference) materialStrains(data, p.reference);
+  if (p.reference) materialStrains(data, p.reference, derivatives);
   return data;
 }
 
@@ -725,8 +753,10 @@ function assemble(
     hardening = 0,
     plasticDissipation = 0;
   const directors: number[][][] = [];
+  const tying: Field[] = [],
+    derivatives: Field[] = [];
   const elements = s.elements.map((e): SpatialShellElementResponse => {
-    const geo = geometry(s, e, displacement, rotation);
+    const geo = geometry(s, e, displacement, rotation, tying, derivatives);
     directors.push(geo.d);
     const result = element(e, geo, internal, add, s.plasticHistory, plasticHistory);
     elastic += result.energy;

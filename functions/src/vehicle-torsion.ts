@@ -110,9 +110,10 @@ export function advanceShafts(
   dt: number,
   loads: number[],
   links?: readonly TorsionalLink[],
-  sampled = false
+  sampled = false,
+  mass?: number[][]
 ): { flex?: ShaftFlexTelemetry; flexState?: ShaftFlexState } {
-  if (!links?.length) {
+  if (!links?.length && !mass) {
     stepMultibody(model, dt, loads);
     return {};
   }
@@ -122,7 +123,7 @@ export function advanceShafts(
   const flex: Partial<Record<Location, ShaftFlexReaction>> = {};
   const flexState: Partial<Record<Location, ShaftTwist>> = {};
   const controls: SceneRows['controls'] = [];
-  const sections = links.map(({ location, driving, driven, stiffness: k, damping: c }) => {
+  const sections = (links ?? []).map(({ location, driving, driven, stiffness: k, damping: c }) => {
     const twist = m.position[driving]! - m.position[driven]!;
     const rate0 = m.velocity[driving]! - m.velocity[driven]!;
     let torque = 0;
@@ -174,12 +175,18 @@ export function advanceShafts(
       };
     };
   });
-  const motion = prepareGroupMotion(m, dt, frames, [{ model: m, frames, effort }], {
-    bilateral: [],
-    controls,
-  });
+  const motion = prepareGroupMotion(
+    m,
+    dt,
+    frames,
+    [{ model: m, frames, effort, ...(mass && { mass }) }],
+    {
+      bilateral: [],
+      controls,
+    }
+  );
   motion.commit(motion.project(motion.free));
   for (const record of sections) record();
   commitStep(model, m, dt);
-  return { flex, flexState };
+  return sections.length ? { flex, flexState } : {};
 }

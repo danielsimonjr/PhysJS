@@ -2,6 +2,8 @@
  * as handle keys, colour numbers, relaxed impulses and reaction samples. */
 import {
   BODY_TYPES,
+  type BodyHandle,
+  type ContactManifold,
   type JointRecord,
   type JointHandle,
   type World,
@@ -29,6 +31,9 @@ import type { BoxFrame } from '../world/box-frame';
 import { validateResponse, type ContactResponse } from './contact-response';
 import {
   allocatedContacts,
+  responds,
+  retainedContactPatch,
+  type ContactMaterial,
   type JointResponse,
   type Row,
   type SolverBatch,
@@ -36,6 +41,7 @@ import {
   type StepHooks,
 } from './solver';
 import { overflow, removeSerial } from './box-topology';
+import { requireSlot } from '../world/handles';
 import { orderedContacts } from '../box-contact-events';
 import { boxSubsteps, isPlanar, ordered, type BoxSettings } from './box-settings';
 
@@ -240,7 +246,9 @@ function sphericalEvent(joint: JointRecord, rows: JointRow[], prepared: BoxDrive
   return Math.hypot(...reportedTorque(axes, drive, twist, swing));
 }
 interface Group {
-  readonly passive?: { handle: JointHandle; a: SolverBody; b: SolverBody };
+  readonly passive?: { handle: JointHandle; a: { slot: number }; b: { slot: number } };
+  /** Endpoints of a contact discovered in a frame with no velocity rows. */
+  readonly detected?: { a: { slot: number }; b: { slot: number } };
   readonly key: string;
   readonly rows: JointRow[];
   readonly joint?: JointBlock;
@@ -316,6 +324,57 @@ export class OrderedGraph {
       const { hertz, dampingRatio } = tuning?.get(h) ?? { hertz: 60, dampingRatio: 2 };
       this.responses.set(h, { hertz, dampingRatio, [orderedJoint]: this });
     }
+  }
+
+  /** Allocate the same colours and serial slots as a positive step without
+   * creating rows or sampling loads. A following solve can reuse its joints. */
+  static refresh(
+    world: World,
+    contacts: readonly ContactManifold[],
+    overrides: ReadonlyMap<ContactManifold, ContactMaterial>,
+    allocated: State['allocated']
+  ) {
+    const graph = new OrderedGraph(world, 0);
+    const endpoints = ({ bodyA, bodyB }: { bodyA: BodyHandle; bodyB: BodyHandle }) => {
+      if (world.bodies.disabled?.has(bodyA) || world.bodies.disabled?.has(bodyB)) return;
+      const a = requireSlot(world.bodies, bodyA);
+      const b = requireSlot(world.bodies, bodyB);
+      if (!responds(world, a) && !responds(world, b)) return;
+      return { a: { slot: a }, b: { slot: b } };
+    };
+    for (const [handle, joint] of world.joints.byHandle) {
+      const pair = endpoints(joint);
+      if (!pair) continue;
+      graph.groups.push({
+        key: 'j' + handle,
+        passive: { handle, ...pair },
+        rows: [],
+        start: 0,
+        color: -1,
+      });
+      const old = graph.previous?.joints.get(handle);
+      if (old) graph.state.joints.set(handle, old);
+    }
+    for (const contact of contacts) {
+      const patch = overrides.get(contact)?.[retainedContactPatch];
+      if (patch === false) continue;
+      const detected = endpoints(contact);
+      if (!detected) continue;
+      const { colliderA: a, colliderB: b } = patch?.contact ?? contact;
+      const key = patch?.graphKey ?? 'c' + a + ',' + b;
+      if (key.startsWith('mesh:')) (graph.state.meshPairs ??= new Map()).set(key, [a, b]);
+      graph.groups.push({ key, detected, rows: [], start: 0, color: -1 });
+    }
+    graph.prepare([], [], allocated);
+    const state: State = {
+      ...graph.state,
+      step: world.steps,
+      history: new Map(),
+      ...(graph.previous?.footprints && { footprints: graph.previous.footprints }),
+      ...(graph.previous?.discovery && { discovery: graph.previous.discovery }),
+    };
+    if (world.dims === 3) world.solver.box3D = state;
+    else world.solver.box2D = state;
   }
 
   distanceData(handle: JointHandle): BoxDriveData | undefined {
@@ -504,7 +563,7 @@ export class OrderedGraph {
         group.color = shared;
         return;
       }
-      const { a, b } = group.passive ?? group.rows[0]!;
+      const { a, b } = group.passive ?? group.detected ?? group.rows[0]!;
       const slots = [a.slot, b.slot].filter((i) => dynamicSlot(this.world, i));
       const used = slots.reduce((mask, i) => mask | (occupied.get(i) ?? 0), 0);
       const dynamic = slots.length === 2;

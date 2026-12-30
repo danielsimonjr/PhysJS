@@ -514,6 +514,15 @@ export class BoxIslands {
       if (group) this.transfer(group, true);
     }
   }
+  /** Collision-only frames can link and wake islands but never move bodies,
+   * run the pending split job or advance the sleep timers. */
+  refresh() {
+    this.stepping = true;
+    this.sync();
+    this.awake.refresh();
+    this.stepping = false;
+    this.frame++;
+  }
   begin() {
     this.sync(this.pending);
     this.awake.refresh();

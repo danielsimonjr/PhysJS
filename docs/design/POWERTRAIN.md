@@ -40,21 +40,23 @@ Select an inertial tyre and supply `wheelInertia` in kg m². As in the four-whee
 | `torqueCurve` | Full-throttle pairs of engine rpm and signed N m. |
 | `automatic.closedThrottle` | Zero-throttle pairs in the same units, normally negative for engine braking. |
 | `automatic.maxRpm` | Upper map speed. Defaults to the last full-throttle knot. |
-| `automatic.shiftBands` | One [downshift rpm, upshift rpm] pair for each forward gear. |
+| `automatic.maxPower` | Optional full-throttle power limit in W. Enables positive torque cutoff at `maxRpm`. |
+| `automatic.cvt` | Optional [continuous ratio range](#continuously-variable-transmission) in place of shift bands. |
+| `automatic.shiftBands` | One [downshift rpm, upshift rpm] pair for each forward gear. Omit for a [CVT](#continuously-variable-transmission). |
 | `automatic.shiftTime` | Torque interruption between engaged ratios in seconds, default 0. |
 | `automatic.clutchTorque` | Optional positive capacity in N m. This selects the inertial engine model. |
 | `drivetrainInertia` | Positive flywheel inertia in kg m² for the physical clutch. Omit for the simple map. |
 | `automatic.initialSpeed` | Physical flywheel speed in rad/s at creation, default 0. |
 
-Each curve requires at least two strictly increasing, nonnegative rpm values. The two maps may have different knots. Sample the engine speed clamped to [0, maxRpm], interpolate each map linearly and hold the nearest endpoint outside the knots. Blend the two torques by `throttle` in [0,1]. Negative output can overrun and brake the wheels. A speed cap bounds the map lookup only. Supply a negative high-speed torque to limit rotor speed under sustained throttle.
+Each curve requires at least two strictly increasing, nonnegative rpm values. The two maps may have different knots. Sample the engine speed clamped to [0, maxRpm], interpolate each map linearly and hold the nearest endpoint outside the knots. Blend the two torques by `throttle` in [0,1]. Negative output can overrun and brake the wheels. Without `maxPower`, the speed cap bounds the map lookup only. Supply a negative high-speed torque to limit rotor speed under sustained throttle.
 
-Use `gear: 'auto'` for forward automatic selection. Starting in first, the previous gearbox input speed selects one upshift above the upper band or one downshift below the lower band. At an exact threshold the gear stays unchanged. Choose bands with hysteresis after applying the change in ratio. A numeric gear holds that selection, including −1 for reverse and 0 for neutral. Selecting automatic from either starts in first. The gear changes at the beginning of an interruption. Further automatic shifts wait until the timer expires. A new manual request can override the selection. Neutral releases immediately.
+For stepped gears, use `gear: 'auto'` for forward automatic selection. Starting in first, the previous gearbox input speed selects one upshift above the upper band or one downshift below the lower band. At an exact threshold the gear stays unchanged. Choose bands with hysteresis after applying the change in ratio. A numeric gear holds that selection, including −1 for reverse and 0 for neutral. Selecting automatic from either starts in first. The gear changes at the beginning of an interruption. Further automatic shifts wait until the timer expires. A new manual request can override the selection. Neutral releases immediately.
 
 The report's `powertrain` includes `gear`, `shifted`, `ratio`, effective `engagement`, sampled `rpm`, signed `engineTorque`, `inputTorque` reaching the gearbox and `outputTorque` at the driven wheels before the axle split. Torque units are N m. A final partial interval scales engagement by the fraction of the step remaining after the interruption. For example a 42.5 ms shift at 200 Hz yields eight fully open intervals followed by one half-capacity interval.
 
 ## How torque reaches the wheels
 
-**Simple mapped assembly.** Without `clutchTorque`, the engine and transmission exchange their previous outputs once per tick as measured in Chrono 10. The engine samples the last gearbox speed. The transmission uses the last engine torque. Both initial values are zero. The gearbox takes the absolute output speed and applies the signed reduction, giving a negative shaft sample in reverse. The engine clamps that sample to zero. This reproduces the measured simple-map reverse convention. PhysJS sets neutral torque and shaft speed to exactly zero. Gear efficiency scales the transmitted torque in the simple model.
+**Simple mapped assembly.** Without `clutchTorque`, the engine and transmission exchange their previous outputs once per tick as measured in Chrono 10. The engine samples the last gearbox speed. The transmission uses the last engine torque. Both initial values are zero. The stepped gearbox takes the absolute output speed and applies the signed reduction, giving a negative shaft sample in reverse. The engine clamps that sample to zero. This reproduces the measured simple-map reverse convention. The stepped model sets neutral torque and shaft speed to exactly zero. Gear efficiency scales the transmitted torque in the simple model.
 
 **Physical engine and clutch.** Set a positive `clutchTorque`, `drivetrainInertia` and `efficiency`. Supply a `clutch` command in [0,1] for the fraction of available pressure, with 1 fully applied by default. The engine samples the current flywheel and applies torque even with the clutch open. Both rotor and output speeds are signed, including when rolling backwards. The flywheel is transverse along local +X. Its angular momentum change reacts on the chassis in addition to the wheel spin reactions. The vehicle does not also add the flywheel inertia to each wheel.
 
@@ -101,6 +103,63 @@ The [drive histories](../../functions/tests/fixtures/chrono-powertrain-drive.csv
 | Flywheel and clutch, 1720 steps | 99 | 84, 166, 1411 | 2.1 × 10⁻¹² rad/s | 4.1 × 10⁻¹² N m |
 
 The physical case accumulated 10634.94 J of modeled slip work. [Regression tests](../../functions/tests/vehicle-powertrain.test.ts) check the sampled histories, passive energy loss, wheel and flywheel momentum, partial engagement, rejected inputs, and a loaded checkpoint spanning a shift. The shaft comparison measures the specified one-dimensional loads. It does not validate production shift calibration or complete road dynamics against Chrono.
+
+## Continuously variable transmission
+
+The [CVT road scenario](../../examples/vehicle-cvt.json) uses a 160 N m engine with a 24 kW constant-power region and a 400 rad/s cutoff. The reduction falls from 5 to 1.25 as the transmission output speeds up. Try the same assembly on a detached shaft at a 5 ms step.
+
+```ts
+import { advancePowertrain, createMappedPowertrain } from '@danielsimonjr/physjs';
+
+const redline = 400 * (30 / Math.PI);
+const drive = createMappedPowertrain({
+  gears: [5],
+  reverseRatio: 5,
+  finalDrive: 1,
+  efficiency: 0.84,
+  torqueCurve: [[0, 160], [redline, 160]],
+  automatic: {
+    closedThrottle: [[0, 0], [redline, 0]],
+    maxRpm: redline,
+    maxPower: 24_000,
+    cvt: { startSpeed: 15, endSpeed: 150, endReduction: 1.25 },
+  },
+});
+let speed = 0;
+for (let tick = 0; tick < 100; tick++) {
+  const state = advancePowertrain(drive, { gear: 'auto', throttle: 1, speed }, 0.005);
+  speed += 0.005 * state.outputTorque / 1.4;
+  if (tick === 99) console.log(state.cvt, state.rpm);
+}
+```
+
+Use `automatic.cvt` in place of `automatic.shiftBands`. Supply the starting reduction R₀ as the only entry of `gears`. The positive `endReduction` R₁ must be smaller. The nonnegative `startSpeed` and higher `endSpeed` are in rad/s at the gearbox output, before the final drive. `gear: 'auto'` and `gear: 1` both select forward variation. Variation is continuous and does not count as a discrete shift. The transmission uses the reciprocal of the linear interpolation of output speed divided by motor speed.
+
+```text
+speed     = abs(wheel or load speed) × finalDrive
+progress  = clamp((speed − startSpeed) / (endSpeed − startSpeed), 0, 1)
+reduction = 1 / ((1 − progress) / R₀ + progress / R₁)
+```
+
+The compact `CVTVehicleOptions` and `CVTPowertrainOptions` inputs omit shift bands. When authoring a CVT directly as `VehicleOptions` or `MappedPowertrainOptions`, use `shiftBands: []`. Created controllers expose a frozen array for `automatic.shiftBands`, empty for the CVT. The report exposes these three values under `powertrain.cvt`. In reverse, the reduction scales by `reverseRatio / R₀`. Use `reverseRatio = R₀` for Chrono's symmetric range. The signed `powertrain.ratio` includes the final drive and becomes zero in neutral.
+
+**Motor speed in neutral and reverse.** The simple CVT samples a nonnegative motor speed in every mode. Neutral suppresses output torque while continuing to report the speed implied by the moving load. Reverse changes the sign of drive torque. The engine uses the previous motor speed and the transmission uses the previous engine torque. Save the `PowertrainState` even while coasting in neutral. The physical clutch option uses signed slip, disengages in neutral and follows the instantaneous ratio during the impulse. Its torque and energy checks are separate from the simple Chrono CVT.
+
+**Power limit.** Set `automatic.maxPower` in watts to cap positive full-throttle torque by power divided by motor speed. At rest the torque map alone sets the limit. At or above `maxRpm` the engine cuts positive full-throttle torque. It preserves negative map values and blends with the closed-throttle curve after clipping. With this option `rpm` reports actual nonnegative engine speed, even above cutoff. The power limit also works with stepped gears. Without it the original map sampling and rpm clamping remain unchanged.
+
+### Independent CVT measurements
+
+An external Project Chrono Vehicle 10.0.0 probe synchronized three `ChPowertrainAssembly` systems at 200 Hz. Each ran 120 prescribed speed samples including neutral, reverse, variation endpoints and overrun, then a separate 620-step accelerating and braking history on a native 1.4 kg m² `ChShaft`. The driven shaft received the measured transmission torque plus independent load steps. [Fixture windows](../../functions/tests/fixtures/chrono-cvt.csv) and [tests](../../functions/tests/vehicle-cvt.test.ts) cover the controls, restart, rejected inputs and physical clutch energy balance.
+
+| Assembly | Peak output torque error (N m) | Peak loaded speed error (rad/s) | Peak angle error (rad) |
+| --- | ---: | ---: | ---: |
+| HMMWV simple engine and CVT | 7.91 × 10⁻¹¹ | 1.33 × 10⁻¹¹ | 1.38 × 10⁻¹¹ |
+| Custom `ChEngineSimple` and CVT | 6.42 × 10⁻¹¹ | 5.46 × 10⁻¹² | 3.93 × 10⁻¹² |
+| Custom `ChEngineSimpleMap` and CVT | 6.46 × 10⁻¹¹ | 6.47 × 10⁻¹² | 6.66 × 10⁻¹² |
+
+A separate 1 to 1000 rad/s sweep of `HMMWV_AutomaticTransmissionSimpleCVT` measured output/input ratios from 0.1708 to 1.5361, a linear transition from 500/21 to 5000/21 rad/s and efficiency 0.8. The paired `HMMWV_EngineSimple` reported 330 N m, 110 kW and 10,000 rad/s cutoff. The custom native CVT used ratios 0.2 and 0.8 at 15 and 150 rad/s, respectively, with 0.84 efficiency. The custom engine reaches 160 N m at low speed and 24 kW above 150 rad/s. At 400 rad/s it cuts to zero. The signed engine maps in the third run include closed-throttle braking. The native range setter accepted 15 to 150 rad/s and rejected an attempted 40 to 150 rad/s. PhysJS permits both intervals.
+
+A separate PhysJS road check used the JSON example's 4:1 final drive. Over 5 s, variation began at step 15 and reached 83.01% of the range. Peak speed was 10.108 m/s and travel was 33.308 m. After braking and a reverse request the vehicle was still moving forward at 5.708 m/s. The TypeScript run and a YAML load using Wasm rigid steps gave identical reports and final snapshots through four restores. Both use the JavaScript controller. The native measurements isolate the engine, transmission and loaded shaft. The CVT is a speed schedule without pulley inertia, belt contact, hydraulic pressure, a ratio-rate actuator or a torque converter.
 
 ## Combustion engines on physical shafts
 

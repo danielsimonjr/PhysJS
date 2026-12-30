@@ -7,7 +7,7 @@ import {
   type HexaEnhancement,
 } from './hexa-enhancement';
 export type { HexaStrainRule, HexaStrainResult } from './hexa-enhancement';
-import { type CsrMatrix, choFactor, choSolve, det, inv } from '@danielsimonjr/mathts-functions';
+import { type CsrMatrix, choFactor, choSolve } from '@danielsimonjr/mathts-functions';
 import {
   hexahedron,
   hexaMass,
@@ -23,8 +23,9 @@ export {
   hexaFaceForces,
   type HexaGeometry,
 } from './hexahedron';
+import { linearTetra } from './linear-tetra';
 import { eigenmodes } from './modes';
-import { dot, length, neg, sub, unit, add } from '../collision/vector';
+import { dot, length, sub, unit } from '../collision/vector';
 import { fields, finite, gravity, scalar, vector } from './common';
 import {
   barycentric,
@@ -217,13 +218,7 @@ function continuum(
     };
     return { data: enhancement && data.hexa ? { ...data, enhancement } : data, block };
   }
-  const edges = points.slice(1).map((p) => sub(p, points[0]!));
-  const volume = Math.abs(det(edges) as number) / 6;
-  if (!Number.isFinite(volume) || volume <= Number.EPSILON * Math.max(...edges.map(length)) ** 3)
-    throw new RangeError('Degenerate tetrahedron');
-  const inverse = inv(edges) as number[][];
-  const gradients = [0, 1, 2].map((i) => inverse.map((row) => row[i]!));
-  gradients.unshift(neg(gradients.reduce(add)));
+  const { gradients, volume } = linearTetra(points);
   // K_ai,bj = V grad(N_a)_k C_ikjl grad(N_b)_l
   const block: Block = (a, b, i, j) => {
     const x = gradients[a]!,

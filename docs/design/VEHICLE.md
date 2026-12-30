@@ -88,12 +88,13 @@ Supply `tire.model: 'tmeasy'`, `'tmsimple'`, `'pac89'`, `'pac02'` or `'chronoFia
 | `axleInertia` | Positive inertia of each driven axle carrier in the default transverse layout, required only for all-wheel drive, where 0 < `frontDrive` < 1. With only front or rear drive, the output shaft itself is the driven carrier. |
 | `limitedSlipTorque` | Optional positive N m friction capacity between the two wheels of each driven axle. Both clutches use this value in all-wheel drive. |
 | `driveline` | Optional [longitudinal shafts and conical reductions](#longitudinal-driveline-and-selectable-differential-locks) with separate axle and center lock commands. Replaces the two settings above. |
+| `housingFeedback` | Optional [moving housing](#housing-acceleration-feedback) with `spinTransport` and chassis-mounted bearings. Defaults to false. |
 
 Each driven axle imposes twice carrier speed equal to the sum of its side gear speeds. With rigid half-shafts these are the wheel speeds. In the default transverse layout, the open center differential imposes output speed equal to `frontDrive` times front carrier speed plus the remaining fraction times rear carrier speed. Its torque distribution follows the same fractions. Wheel torques also account for carrier acceleration and the signed limited-slip reactions. The four service brakes are separate clutches against the case with capacities set by `brake`, `frontBrake` and `maxBrakeTorque`. A stopped brake rotor can hold torque until friction capacity runs out.
 
-The default layout advances seven shafts, or nine in all-wheel drive, in one reduced-coordinate solve per call. All four road moments enter this solve, including rolling resistance, width-resolved tread and any [soil contribution](SOIL.md). The solve couples engine losses, the converter, friction packs, differential constraints and wheel inertia. `wheelInertia × Δω / dt` equals `wheel.driveTorque + wheel.brakeTorque + shaftDrive.roadTorques[i]`. `shaftDrive.front`, `rear` and `center` report carrier and two side reactions. `engineTorque` includes drag and starter torque. `rpm` is the signed crank rate in rpm and `ratio` is the current signed reduction, even if the active pack slips.
+The default layout advances seven shafts, or nine in all-wheel drive, in one reduced-coordinate solve per call. All four road moments enter this solve, including rolling resistance, width-resolved tread and any [soil contribution](SOIL.md). The solve couples engine losses, the converter, friction packs, differential constraints and wheel inertia. Without housing feedback, `wheelInertia × Δω / dt` equals `wheel.driveTorque + wheel.brakeTorque + shaftDrive.roadTorques[i]`. `shaftDrive.front`, `rear` and `center` report carrier and two side reactions. `engineTorque` includes drag and starter torque. `rpm` is the signed crank rate in rpm and `ratio` is the current signed reduction, even if the active pack slips.
 
-The chassis or upright receives each road wrench less the change in its wheel's spin angular momentum per second. The chassis also receives `shaftDrive.housingTorque`, the negative sum of non-wheel rotor momentum changes per second along local +X. This convention conserves transverse angular momentum for aligned shafts. By default it treats the rotor axes as fixed during a step. [Spin transport](#spin-angular-momentum-in-a-turn) adds the bearing reactions from changing axes. The scalar solve omits feedback of housing angular acceleration. Tyre forces use entering speeds and rigid motion advances separately. Use short timesteps and check convergence. The drivetrain uses ideal gear teeth and lumped shaft inertias. Individual clutch and fluid loads can be nonunique at lockup.
+The chassis or upright receives each road wrench less the change in its wheel's spin angular momentum per second. The chassis also receives `shaftDrive.housingTorque`, the negative sum of non-wheel rotor momentum changes per second along local +X. This convention conserves transverse angular momentum for aligned shafts. By default it treats the rotor axes as fixed during a step. [Spin transport](#spin-angular-momentum-in-a-turn) adds the bearing reactions from changing axes. Enable [housing acceleration feedback](#housing-acceleration-feedback) to include the response of the support in the shaft equations. Tyre forces use entering speeds and rigid motion advances separately. Use short timesteps and check convergence. The drivetrain uses ideal gear teeth and lumped shaft inertias. Individual clutch and fluid loads can be nonunique at lockup.
 
 For named JSON or YAML vehicles, `snapshotScenario` saves all integration memory. For manual checkpoints, save `getVehicleState` with the rigid world. Its `shaftDrive` field contains rotor positions and rates, time, engine latch and opening, and the gearbox selector, phase, timer, torque capacity, shift count and cumulative slip work. Restore with the same configuration and reapply driver commands each tick.
 
@@ -269,7 +270,64 @@ At 65 ms the inboard brakes held all inner rotors within 4 × 10⁻¹⁰ rad/s o
 
 A separate PhysJS check ran the seven-section example through 140 ms of powered cornering, shifting and braking on split friction. The springs reached 330.87 N m and dissipated 11.573 J in damping plus 2.065 J of implicit integration loss. Brake work at end speeds was −312.79 J. Replaying measured gearbox and wheel loads on the stand reproduced section torques within 7.45 × 10⁻¹¹ N m. TypeScript and Wasm rigid stepping with the same controller produced identical reports and final checkpoints across JSON, YAML and restores at 37, 61, 78 and 112 ms.
 
-The native controls use a fixed chassis and synthetic shaft parameters. They measure the assembled mechanisms independently of the tyres and steering. The model assumes ideal constant-velocity joints. It omits plunge, joint-angle effects, bending, distributed shaft waves and feedback of housing acceleration.
+The native controls use a fixed chassis and synthetic shaft parameters. They measure the assembled mechanisms independently of the tyres and steering. The model assumes ideal constant-velocity joints. It omits plunge, joint-angle effects, bending and distributed shaft waves.
+
+#### Housing acceleration feedback
+
+Set `shaftDrive.housingFeedback: true` with `spinTransport: true` for bearings mounted directly on the chassis. [vehicle-housing.json](../../examples/vehicle-housing.json) combines this option with a combustion engine, converter, stepped gearbox, three differential locks, seven flexible shafts and mixed brake locations. Omitting the option retains the original shaft solve and inertia convention.
+
+**Use the locked assembly inertia.** Supply chassis principal moments for the whole assembly with the rotors locked. Include both axial and transverse contributions. The spin inertias still belong in the shaft and wheel options. They determine how much of the locked inertia can move independently. The model rejects a nonpositive remaining housing inertia on a free axis, including after an inertia edit or steering change. It holds the locked tensor constant in chassis axes, so choose values valid over the steering range.
+
+All shaft and wheel rates are now relative to the housing. For a wheel with unit bearing axis a and chassis angular velocity Ω, the tyre law uses absolute spin `wheelSpeed + a · Ω`. The initial rolling speed is converted to a relative rate as well. The existing checkpoint stores relative rates, angles and predicted bearing axes. Restore it with the same inertia convention.
+
+For a fixed orientation during the velocity update, let H be the locked inertia, J the diagonal rotor inertia and B the matrix with columns `Jᵢ aᵢ`. In the undamped case eliminating the housing acceleration from the coupled equations gives
+
+```text
+Rotor inertia   J − Bᵀ H⁻¹ B
+Rotor load      τ − Bᵀ H⁻¹ T
+```
+
+Here τ contains the direct rotor loads and T is the external moment on the assembly. Internal gear, clutch and brake reactions use this same reduced inertia. The vehicle also includes the predicted axis changes from [spin transport](#spin-angular-momentum-in-a-turn), chassis angular damping and rotation locks. Apply any external chassis loads before `applyVehicle`, then call the world step with the same duration.
+
+- `shaftDrive.housing.angularAcceleration` is the predicted angular velocity change divided by the step duration, in world axes. It includes road forces at their supports, tyre couples and already accumulated chassis torques.
+- `housing.shaftInertiaTorques` and `housing.wheelInertiaTorques` are signed terms in N m to add to the relative shaft and wheel balances. Each wheel satisfies `J Δω / dt = driveTorque + brakeTorque + roadTorque + wheelInertiaTorque`. The order matches the shaft checkpoint and wheel arrays. These terms already enter the solve. Do not reapply them to the chassis.
+- Separate unsprung suspension bodies have independent angular velocities and are excluded from this option. Later world contacts, joint impulses and the free rotation phase of the momentum integrator can change the final angular velocity beyond this prediction. The controller does not iterate those impulses with the drivetrain. Tyre forces still sample the entering motion. Use small steps for steering and load changes.
+
+The stand accepts `housingInertia` in kg m² along X, Y and Z. A zero locks an axis and omission fixes the whole stand. Apply `housingTorque` directly to the case in N m. Shaft input and spindle loads are external, so include an opposing case torque when representing an internal motor. The stand reports `housing` in stand axes. It isolates acceleration at a given orientation without integrating the housing pose.
+
+```ts
+import { stepShaftDriveline } from '@danielsimonjr/physjs';
+
+const stand = {
+  frontDrive: 0,
+  outputInertia: 0.5,
+  wheelInertia: 1.2,
+  housingInertia: [12 + 4 * 1.2 + 0.6, 0, 0],
+  driveline: { rear: { ratio: 0.2, carrierInertia: 0.6 } },
+};
+const result = stepShaftDriveline(stand, {
+  wheelSpeeds: [0, 0, 0, 0],
+  inputTorque: 350,
+  housingTorque: [0, 0, -350],
+  roadTorques: [0, 0, 0, 0],
+}, 0.001);
+console.log(result.shaftSpeed, result.housing?.angularAcceleration);
+```
+
+#### Independent moving housing measurements
+
+A Chrono 10.0.0 `ChBody` on a `ChLinkLockRevolute` supported a `ChShaftsGearboxAngled` feeding a `ChShaftsPlanetary` differential with a `ChShaftsClutch` between the two rear wheels. Four 60 ms controls used a transverse or longitudinal hinge, a 12 or 1100 kg m² bare case, 1 ms steps and NSC with PSOR. Commands included drive reversal, independent wheel loads, a case torque pulse and clutch capture and release. The native scalar shaft speeds are absolute. Subtract the case speed projected onto each shaft before comparing relative rates. Native gear directions were −Z and −X so the measured constraint is `carrier − Ωx = 0.2 × (input − Ωz)`.
+
+| Hinge and bare inertia (kg m²) | Peak input speed error without feedback (rad/s) | With feedback (rad/s) | Peak case speed error (rad/s) | Peak gear moment component error (N m) |
+| --- | ---: | ---: | ---: | ---: |
+| X, 12 | 0.59195 | 3.06 × 10⁻¹³ | 6.04 × 10⁻¹⁴ | 1.26 × 10⁻⁹ |
+| Z, 12 | 0.37467 | 3.79 × 10⁻¹³ | 1.75 × 10⁻¹⁴ | 1.61 × 10⁻⁹ |
+| X, 1100 | 0.007743 | 4.46 × 10⁻¹³ | 8.94 × 10⁻¹⁶ | 1.74 × 10⁻⁹ |
+| Z, 1100 | 0.004120 | 4.04 × 10⁻¹³ | 1.80 × 10⁻¹⁶ | 1.60 × 10⁻⁹ |
+
+The first pitch step also has a direct check. The rear wheels and carrier total 3 kg m². The 12 kg m² case can recoil, giving effective input inertia `0.5 + 0.2² × 3 × 12 / (3 + 12) = 0.596` kg m². The 350 N m pulse reaches 0.587248 rad/s at the input and −0.0234899 rad/s at the case. The undriven wheels remain at rest in the inertial frame. The [tests](../../functions/tests/vehicle-housing.test.ts) check energy, momentum, [native trajectory windows](../../functions/tests/fixtures/chrono-shaft-housing.csv), damping, locks, steering, invalid inertia and rollback.
+
+A separate 140 ms PhysJS control used the example vehicle on split friction with steering, a shift request, locks and braking. Peak predicted acceleration reached 5.7785 rad/s² per component. With no external joint or collision impulses, the measured angular velocity changes agreed within 1.47 × 10⁻¹⁴ rad/s². Enabling feedback changed wheel speeds by up to 0.01935 rad/s and road torque by 1.6152 N m. JSON with TypeScript rigid stepping and YAML with Wasm rigid stepping gave identical reports and final checkpoints after restores at 37, 61, 78 and 112 ms. Both runs use the JavaScript controller. The native stand isolates the gear and case dynamics and excludes tyre loads from a moving vehicle.
 
 #### Oil circulation between converter and gear packs
 
@@ -326,7 +384,7 @@ H₀ (previous predicted axis − measured axis) + H₁ (measured axis − new p
 
 The sum telescopes over successive calls, even if a collision changed the carrier motion. The new prediction rotates the commanded end axis at the measured angular velocity of its supporting frame for one step. Each wheel reacts at its own upright or the chassis. By default the crank and other shaft rotors share the transverse chassis axis. The conical drive adds a longitudinal axis. The `spinTransport` report supplies individual `wheels` and `drive` vectors plus total predicted `angularMomentum` in kg m²/s and additional `transportTorque` in N m, all in world coordinates. `shaftDrive.housingTorque` remains the separate axial acceleration reaction. Use `getVehicleState` or `snapshotScenario` to retain the five predicted unit vectors in `spinAxes`, or six with a longitudinal driveline.
 
-The reaction conserves the discrete momentum of these predicted spins and their supports. The actual end axes can differ from the predictions until the next correction. Small steps reduce energy and orientation error. Supply the nonspinning transverse inertia of the wheels and rotors in the chassis or carriers. The model omits feedback of the support's angular acceleration into the scalar shafts. For a free body with different principal moments, the world's [angular momentum integrator](MOTION.md) also accounts for precession of the body itself.
+The reaction conserves the discrete momentum of these predicted spins and their supports. The actual end axes can differ from the predictions until the next correction. Small steps reduce energy and orientation error. By default, supply the nonspinning transverse inertia of the wheels and rotors in the chassis or carriers. With [housing acceleration feedback](#housing-acceleration-feedback), supply the full locked assembly inertia instead. For a free body with different principal moments, the world's [angular momentum integrator](MOTION.md) also accounts for precession of the body itself.
 
 #### Turning and precession measurements
 

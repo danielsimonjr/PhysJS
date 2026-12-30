@@ -11,6 +11,27 @@ Use SI units and right-handed axes. World vectors have two components in a plana
 - `setKinematicTarget` moves a position-driven body during the next step. Velocities follow the position difference and shortest rotation, then reset at the destination. Pending targets survive snapshots.
 - `sleepBody`, `wakeBody`, `setGravity`, `setGravityScale` and `setDamping` control rest and response at runtime.
 
+### Projected wind loads
+
+`applyWind(world, collider, wind, options)` adds forces for the next step and returns the world-space application points and force vectors. Apply once per simulation step. For a collection of parts, select only the exposed colliders. The model does not infer sheltering or aerodynamic interference.
+
+```ts
+import { applyWind, step, type ColliderHandle, type World } from '@danielsimonjr/physjs';
+
+export function gust(world: World, panel: ColliderHandle) {
+  const velocity = world.dims === 2 ? [5, 3] : [5, 3, 0];
+  const loads = applyWind(world, panel, velocity, { drag: 0.5, lift: 0.35, maxSpeed: 3 });
+  step(world, 1 / 120);
+  return loads;
+}
+```
+
+Relative flow is wind velocity minus `drag` times surface velocity at the sample point. The default drag is 1 and lift is 0. An optional `maxSpeed` in m/s caps the speed used to calculate dynamic pressure. The default fluid density is 1.225 kg/m³. The 2D model assumes unit thickness. Sleeping bodies wake by default. Set `wake: false` to skip them. Disabled shapes and bodies and non-dynamic owners receive no loads.
+
+Circles and spheres receive a resultant at their centre. Capsules use the projected width and a surface offset. Planar rectangles and polygons use windward edges. Spatial boxes and convex polyhedra integrate triangle loads with local surface velocities. Rounded boxes and hulls use the inner faces. Other shapes are unsupported. The triangulation of a moving polygonal face can affect its load.
+
+[Live wind tests](../../functions/tests/wind.test.ts) use the [recorded Box measurements](DIAGNOSTICS.md#wind-subscriptions-and-waking-neighbors). Holding the applied loads constant over two 10 ms substeps reproduces the sampled position, linear speed and spin components within 4 × 10⁻⁷ on TypeScript and WASM.
+
 ### Pausing a body
 
 Set `enabled: false` in a body descriptor, including in a JSON or YAML scenario, to start a rigid body outside simulation. Call `setBodyEnabled(world, body, enabled)` to switch participation and `isBodyEnabled(world, body)` to read it. This works for static, kinematic and dynamic bodies. A sleeping body can support a stack. A paused body cannot.

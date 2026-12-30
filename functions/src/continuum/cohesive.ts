@@ -57,7 +57,12 @@ export interface CohesiveResponse {
 interface Panel {
   section: Facet;
   nodes: number[];
-  gauss: { n: number[]; jacobian: number }[];
+  reference?: { d: number[][] };
+  gauss: { n: number[]; jacobian: number; reference?: { upperArea: number } }[];
+}
+
+function restDirector(e: Panel, i: number) {
+  return e.reference?.d[i] ?? e.section.z;
 }
 
 function halfThickness(e: Panel) {
@@ -97,14 +102,17 @@ export function cohesiveInterfaces(
       hi = panels[upper]!;
     const h0 = halfThickness(lo),
       h1 = halfThickness(hi);
-    if (dot(lo.section.z, hi.section.z) < 1 - 1e-12)
-      throw new RangeError('Cohesive panels require matching orientations');
-    for (let a = 0; a < 4; a++)
+    for (let a = 0; a < 4; a++) {
+      const l = restDirector(lo, a),
+        u = restDirector(hi, a);
+      if (dot(l, u) < 1 - 1e-12)
+        throw new RangeError('Cohesive panels require matching orientations');
       for (let k = 0; k < 3; k++) {
         const offset = rest[3 * hi.nodes[a]! + k]! - rest[3 * lo.nodes[a]! + k]!;
-        if (Math.abs(offset - h0 * lo.section.z[k]! - h1 * hi.section.z[k]!) > 1e-9 * (h0 + h1))
+        if (Math.abs(offset - h0 * l[k]! - h1 * u[k]!) > 1e-9 * (h0 + h1))
           throw new RangeError('Cohesive faces must coincide in matching corner order');
       }
+    }
     for (const key of ['normalStiffness', 'shearStiffness', 'strength', 'fractureEnergy'] as const)
       scalar(key, c[key]);
     const onset = scalar('damage onset', c.strength / c.normalStiffness);
@@ -213,7 +221,8 @@ export function assembleCohesive(
   const points: CohesivePoint[] = [];
   let elastic = 0,
     dissipated = 0;
-  for (const [p, { n, jacobian: area }] of faces[0]!.gauss.entries()) {
+  for (const [p, { n, jacobian, reference }] of faces[0]!.gauss.entries()) {
+    const area = reference?.upperArea ?? jacobian;
     const gap = [0, 0, 0],
       mean = [0, 0, 0];
     // Subtract paired displacements before interpolation. At rest the two
@@ -230,7 +239,7 @@ export function assembleCohesive(
         signed = i < 4 ? -w : w;
       const arm = -halfThickness(f) * w;
       for (let k = 0; k < 3; k++) {
-        gap[k]! += arm * (d[k]! - f.section.z[k]!);
+        gap[k]! += arm * (d[k]! - restDirector(f, a)[k]!);
         mean[k]! += 0.5 * w * d[k]!;
         b[(6 * i + k) * 6 + k] = signed;
         const j = (k + 1) % 3,

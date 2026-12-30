@@ -1,0 +1,18 @@
+version: 1
+type: spatial-shell
+options:
+  nodes:
+    - position: [-1, -1, 0.25]
+      fixed: [true, true, true, true, true, true]
+    - position: [1, -1, -0.25]
+    - position: [1, 1, 0.25]
+    - position: [-1, 1, -0.25]
+      fixed: [true, true, true, true, true, true]
+  elements:
+    - nodes: [0, 1, 2, 3]
+      directors: [[0.25, 0.25, 1], [0.25, -0.25, 1], [-0.25, -0.25, 1], [-0.25, 0.25, 1]]
+      young: 60000
+      poisson: 0.2
+      thickness: 0.1
+      density: 1
+      pressure: 0.1

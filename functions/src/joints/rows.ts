@@ -868,7 +868,9 @@ function reaction(
   joint: JointRecord,
   force: number[],
   torque: number[],
-  components: Partial<Record<Component, { force: number[]; torque: number[] }>> = {},
+  components: Partial<Record<Component, { force: number[]; torque: number[] }>> & {
+    idlerStopForce?: number;
+  } = {},
   broken?: JointHandle[]
 ) {
   if (
@@ -1452,6 +1454,11 @@ function jointRows(
         joint.angularSpring || joint.linearSpring ? rebuild : undefined
       );
     } else {
+      if (joint.trackIdler) {
+        const idler = joint.type === 'hinge' ? joint.bodyA : joint.bodyB;
+        for (const row of linear) row.idler = idler;
+        for (const row of angular) row.idler = idler;
+      }
       if (
         joint.pinBushing?.band &&
         linear.length === 3 &&
@@ -1546,7 +1553,21 @@ function jointRows(
         if (key === 'force') totalForce = add(totalForce, contribution);
         else totalTorque = add(totalTorque, contribution);
       }
-      reaction(world, handle, state, totalForce, totalTorque, parts, broken);
+      // Extract just the two unilateral impulses. Projecting the whole
+      // reaction on a moving guide after integration mixes in lateral loads.
+      const components =
+        joint.trackIdler && joint.type === 'prismatic'
+          ? {
+              ...parts,
+              idlerStopForce:
+                linear.reduce(
+                  (sum, r) =>
+                    (r.lower === undefined) !== (r.upper === undefined) ? sum + r.impulse : sum,
+                  0
+                ) / dt,
+            }
+          : parts;
+      reaction(world, handle, state, totalForce, totalTorque, components, broken);
     });
   }
   welds?.compress();

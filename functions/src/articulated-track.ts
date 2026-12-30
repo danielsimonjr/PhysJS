@@ -31,9 +31,22 @@ import { addBody, getAngularVelocity, getLinearVelocity } from './world/bodies';
 import { addColliders } from './world/colliders';
 import { MAX_BODIES } from './world/handles';
 import { restore, snapshot } from './world/snapshot';
+import {
+  idlerGeometry,
+  mountTrackIdler,
+  type TrackIdler,
+  type TrackIdlerOptions,
+} from './track-idler';
 import { bandGeometry, type TrackBand, type TrackBandOptions } from './track-band';
 import { armGeometry, mountTrackArm, type TrackArm, type TrackArmOptions } from './track-arm';
 
+export {
+  getTrackIdlerState,
+  setTrackIdlerPreload,
+  type TrackIdler,
+  type TrackIdlerOptions,
+  type TrackIdlerState,
+} from './track-idler';
 export type { TrackBand, TrackBandOptions } from './track-band';
 export {
   getTrackArmState,
@@ -147,6 +160,8 @@ export interface ArticulatedTrackOptions {
   readonly roadArm?: TrackArmOptions;
   /** Idler tension spring along chassis +Z. Omit for a rigid bearing. */
   readonly idlerTensioner?: TrackSuspension;
+  /** Separate massive carrier, guide and offset tensioner. Excludes idlerTensioner. */
+  readonly idlerCarrier?: TrackIdlerOptions;
   /** Size of a tread along the axle and along the outward normal (m). */
   readonly width: number;
   readonly thickness: number;
@@ -189,6 +204,8 @@ export interface ArticulatedTrack {
   readonly wheelbase: number;
   readonly sprocket: TrackWheel;
   readonly idler: TrackWheel;
+  /** Present only for a separate guided idler body. */
+  readonly idlerCarrier?: TrackIdler;
   readonly roadWheels: readonly TrackWheel[];
   /** Present for paired road wheel mounts. */
   readonly bogies?: readonly TrackBogie[];
@@ -393,6 +410,7 @@ function geometry(o: ArticulatedTrackOptions) {
     'roadSuspension',
     'roadArm',
     'idlerTensioner',
+    'idlerCarrier',
     'friction',
     'rollerFriction',
     'pinBreakForce',
@@ -470,6 +488,9 @@ function geometry(o: ArticulatedTrackOptions) {
   }
   const count = 2 * straightShoes + teeth;
   const bogie = beam(o.bogie, roadWheels);
+  const carrier = idlerGeometry(o.idlerCarrier);
+  if (carrier && o.idlerTensioner !== undefined)
+    throw new RangeError('idler carrier replaces the guided wheel tensioner');
   const arm = o.roadArm === undefined ? undefined : armGeometry(o.roadArm);
   if (arm && (!roadWheels || bogie || o.roadSuspension !== undefined))
     throw new RangeError('track arms require independent road wheels without guides or bogies');
@@ -477,6 +498,7 @@ function geometry(o: ArticulatedTrackOptions) {
     count * (1 + (connector?.count ?? band?.count ?? 0)) +
       roadWheels +
       (arm ? roadWheels : bogie ? roadWheels / 2 : 0) +
+      (carrier ? 1 : 0) +
       2 >
     MAX_BODIES
   )
@@ -562,9 +584,10 @@ function geometry(o: ArticulatedTrackOptions) {
   const shift = bogie && road ? Math.max(-road.limits[0]!, road.limits[1]!) * Math.sin(tilt) : 0;
   // An arm may sweep toward the idler or the drive sprocket and two
   // independent wheels may reach opposite extremes at the same time.
+  const idlerBack = carrier?.back ?? idler?.limits[0] ?? 0;
   const ends = arm
-    ? Math.min(spacing + arm.back, spacing - arm.forward + (idler?.limits[0] ?? 0))
-    : spacing - shift + (idler?.limits[0] ?? 0);
+    ? Math.min(spacing + arm.back, spacing - arm.forward + idlerBack)
+    : spacing - shift + idlerBack;
   const adjacent = arm
     ? spacing + arm.back - arm.forward
     : spacing - (roadWheels > 2 ? 2 * shift : 0);
@@ -592,6 +615,7 @@ function geometry(o: ArticulatedTrackOptions) {
     bogie,
     road,
     idler,
+    carrier,
     drop,
     toothOrbit,
     toothRadius,
@@ -619,11 +643,12 @@ export function createArticulatedTrack(
   const point = (y: number, z: number) => pointToWorld(pose, add(g.center, [0, y, z]));
   const half = g.wheelbase / 2;
   const angularVelocity = getAngularVelocity(world, chassis);
-  const body = (position: number[], rotation: number[]) =>
+  const body = (position: number[], rotation: number[], inertia?: number[]) =>
     addBody(world, {
       type: 'dynamic',
       position,
       rotation,
+      ...(inertia && { mass: wheelMass, inertia }),
       angularVelocity,
       linearVelocity: velocityAtPoint(world, chassis, position),
     });
@@ -636,7 +661,8 @@ export function createArticulatedTrack(
     const drive = kind === 'drive';
     const mount = kind === 'road' ? g.road : kind === 'idler' ? g.idler : undefined;
     const position = point(kind === 'road' ? -g.drop : 0, z);
-    const handle = body(position, [...pose.rotation]);
+    const inertia = kind === 'idler' ? g.carrier?.wheelInertia : undefined;
+    const handle = body(position, [...pose.rotation], inertia);
     // Paired rims roll on the tread faces. The central channel guides
     // the shoe lugs and admits the sprocket teeth without overlap.
     const gap = 1.2 * Math.max(g.connector ? 0 : g.toothRadius, g.lugRadius);
@@ -646,6 +672,7 @@ export function createArticulatedTrack(
       offset: [side * (gap + tireWidth / 2), 0, 0],
       rotation: [Math.SQRT1_2, 0, 0, Math.SQRT1_2],
       density: wheelMass / (Math.PI * radius ** 2 * 2 * tireWidth),
+      ...(inertia && { contributesMass: false }),
       friction: drive ? 0 : (options.rollerFriction ?? 0.45),
     }));
     if (drive && g.connector && g.outboard) {
@@ -714,7 +741,11 @@ export function createArticulatedTrack(
   const saved = snapshot(world);
   try {
     const sprocket = wheel(-half, g.endRadius, 'drive');
-    const idler = wheel(half, g.endRadius, 'idler');
+    const carrier = g.carrier && mountTrackIdler(world, chassis, pose, point(0, half), g.carrier);
+    const idler = wheel(half, g.endRadius, 'idler', carrier?.body);
+    if (carrier)
+      for (const handle of [carrier.guide, carrier.tensioner, idler.axle])
+        replaceJoint(world, handle, { ...getJoint(world, handle)!, trackIdler: true });
     const roadWheels: TrackWheel[] = [];
     const bogies: TrackBogie[] = [];
     const arms: TrackArm[] = [];
@@ -968,6 +999,7 @@ export function createArticulatedTrack(
       pitchRadius: g.pitchRadius,
       sprocket,
       idler,
+      ...(carrier && { idlerCarrier: { ...carrier, wheel: idler } }),
       roadWheels,
       ...(g.bogie && { bogies }),
       ...(g.arm && { arms }),

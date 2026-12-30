@@ -451,6 +451,48 @@ At travel `x` and speed `v` the signed spring force on a wheel is `preload − s
 
 Call `setTrackPreload(world, track.idler, 120)` to adjust the rest offset between steps without changing the pose or speed. The same function accepts any sprung road wheel. Read `getTrackSuspensionState(world, wheel)` for signed travel and speed, axle `spinSpeed`, current preload, the spring and stop forces, and the total world force on that wheel. The corresponding reaction on the chassis or rocker beam acts in the opposite direction. Force readbacks refer to the last step. The stored spring reaction identifies the suspension direction at the solve. When that load vanishes the stop measurement uses the current chassis axis. For a sprung axle, `getJointCoordinate` measures travel and `getWheelState` includes spin. Snapshots preserve the joint settings and reactions.
 
+### Independent idler carrier
+
+Use [the idler stand](../../examples/articulated-track-idler.json) to separate the mass of the translating carriage from that of its spinning wheel. Supply `idlerCarrier` in place of `idlerTensioner`. The carrier is a dynamic body with a prismatic guide, a two-eye spring-damper and a revolute wheel bearing. Both the wheel and the carriage exchange momentum with the chassis. Leave the shoes and drive in the world to run the complete belt. To isolate the idler and reproduce the left-hand brake test, load the JSON as `cfg` and run
+
+```ts
+const w = createWorld({ ...cfg.world, dims: 3 });
+const chassis = addBody(w, { type: 'static' });
+const t = createArticulatedTrack(w, chassis, cfg.track);
+for (const h of [...t.shoes, t.sprocket.body]) removeBody(w, h);
+const idler = t.idlerCarrier!;
+setAngularVelocity(w, t.idler.body, [cfg.speed, 0, 0]);
+for (let i = 1; i <= cfg.steps; i++) {
+  const pull = 270000 + (i <= 80 ? 4000 : i <= 160 ? -5000 : i <= 240 ? 2500 : 0);
+  if (i === 81) setJointMotor(w, t.idler.axle, 0, cfg.brake);
+  applyForce(w, t.idler.body, [0, i <= 160 ? 3200 : -2200, -pull]);
+  step(w, cfg.dt);
+}
+console.log(getTrackIdlerState(w, idler));
+```
+
+- Measure `center` (carrier mass centre), `guide` and the `tensioner.chassis` and `tensioner.carrier` eyes as XYZ offsets in metres from the initial hub in chassis axes. Mirror the X coordinates of all four points on the opposite side. The carrier has its own mass in kg and diagonal inertia in kg m². The wheel uses `wheelMass` and either its split-rim inertia or the supplied `wheelInertia`.
+- Guide travel starts at zero. The axis is `[0, sin(pitch), cos(pitch)]`, with pitch in radians strictly between −π/2 and π/2. The default is 0. The signed lower and upper travel limits in metres must straddle or touch zero. The eye line must project forward throughout the stroke. The builder checks inward rim clearance along the belt. Guide pitch can lift a rim off a shoe or drive it into the return run. Check clearance and initial pin loads in the assembled belt.
+- The two-eye force is `k (L₀ − L) − c dL/dt` in N, positive in compression. The effective rest length is the assembled separation plus preload divided by stiffness and must remain positive. `setTrackIdlerPreload(w, idler, newtons)` edits this rest length without teleporting the wheel. A negative preload gives a pulling force at assembly. The stroke-dependent derivative `ratio = dL/dtravel` multiplies the axial force to give `alongGuide`. The stored energy is `k (L₀ − L)² / 2` J and damping consumes `c (dL/dt)²` W.
+- Read `getTrackIdlerState` for current geometry, material loads and spin, the last guide wrench on the carrier, the signed stop force along the solve-time axis and the last `bearing` wrench on the wheel. `tensioner.reaction` gives the last mean world force on the moving eye. The solver linearizes the eye direction at step entry, so with angled eyes this value can differ from the final constitutive force. The axle accepts the ordinary hinge motor. Retain the `idler` handles with a world snapshot to replay spring and brake changes.
+
+Each sweep eliminates the unconstrained guide and bearing reactions in a common mass matrix, then projects the bounded actuator, brake and stroke rows with the resulting effective masses. Dependent rows fall back to scalar iteration. Contact and pin reactions iterate with this block. A lightly loaded stand can converge in fewer sweeps than a closed belt. Reduce the step and increase the sweep count when testing large preload against a stiff stop. The example's 270 kN preload balances a large external pull. Choose the preload for the actual chain before integrating a free belt.
+
+#### Native M113 idler measurements
+
+[Regression samples](../../functions/tests/fixtures/chrono-track-idler.csv) use the two Chrono Vehicle 10.0.0 `M113_Idler` mountings on a fixed chassis, no gravity or contact. The 10 kg carriage has a 0.1 m lateral mass offset, a 0.2 m guide offset and a separate 25.76 kg wheel of radius 0.255 m and spin inertia 1.12 kg m². The measured tensioner had 0.5 m eye spacing, 0.75 m free length, 1 MN/m stiffness, 14 kN s/m damping and 20 kN additional compression force. These give the same axial law as a 0.77 m effective rest length. Native +X, +Y and +Z map to PhysJS −Z, −X and +Y.
+
+The axial pull was 274, 265, 272.5 and 270 kN over successive 50 ms intervals. An axial-only case used the left mount. Two additional cases started both mirrored setups at 4 rad/s about PhysJS +X, applied +3200 N vertically for 100 ms and −2200 N thereafter, and imposed equal and opposite brake torques on the wheel and carrier after 50 ms. This added test load was capped at 80 N m and at the torque required to stop within one step. Native revolute reactions exclude that applied torque. The PhysJS brake is part of the bearing and its torque was checked separately.
+
+Chrono used fully implicit Euler, sparse LU, 16 iterations and absolute tolerances 10⁻¹¹ and 10⁻⁹. With four PhysJS sweeps, 66 samples across all six trajectories gave the following maximum differences. The right mounting used Wasm and both left cases used TypeScript.
+
+| Rate | Travel (m) | Speed (m/s) | Spin (rad/s) | Axial force (N) | Guide moment (N m) | Bearing force (N) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1600 Hz | 9.34e−14 | 4.00e−11 | 2.92e−12 | 6.14e−7 | 4.10e−7 | 1.72e−6 |
+| 3200 Hz | 1.40e−14 | 1.68e−12 | 4.12e−12 | 2.34e−8 | 6.57e−9 | 2.60e−8 |
+
+With step size `h`, the initial speed is `−4000 h / [35.76 + h (14000 + 10⁶ h)]`. At 1600 Hz this gives −0.055679 m/s. A simplified `idlerTensioner` attached directly to the same wheel carries only 25.76 kg and reached −0.071632 m/s. Its peak axial-only speed and spring force differences reached 0.03490 m/s and 529.17 N at 1600 Hz, and 0.02211 m/s and 334.87 N at 3200 Hz. This difference reflects the missing carrier inertia. The comparison covers parallel eyes and free travel. Pitched guides, stops, the free chassis and the closed belt have separate PhysJS checks. The carrier has no collision shape or journal friction.
+
 ### Independent torsion-bar arms
 
 Use [the swinging-arm example](../../examples/articulated-track-arm.json) when a road wheel should move fore and aft as it rises. Set `roadWheels` to a positive count and supply `roadArm` on the track. Each wheel then has a separate massive carrier, a torsion bar at the chassis hinge, two angular stops, a free wheel bearing and an optional linear shock. The pivot and bearing reactions act on the actual connected bodies. The arms can run with an idler tensioner, a driven sprocket and articulated soil contacts. Omit `bogie` and `roadSuspension` for this layout.

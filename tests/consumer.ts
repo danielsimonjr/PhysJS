@@ -616,3 +616,9 @@ export function planarLoadEvents(world: World) {
   step(world, 0.01, box2DContactHooks(world));
   return box2DJointEvents(world).map((event) => [event.joint, event.force, event.torque]);
 }
+
+export function measurePairedConstraints(world: World) {
+  const advance = createWasmStepper({ simd: 'auto' });
+  advance(world, 1 / 120);
+  return { simd: advance.simd, pairs: advance.constraintPairs };
+}

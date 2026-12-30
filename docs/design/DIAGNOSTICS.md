@@ -605,6 +605,8 @@ The two additional static Box3D targets use a compound mesh and a 4 × 4 grid. T
 
 ### Sweep order on multi-shape bodies
 
+The standard constant-spin sweep also handles near-tangential contact on long rotating faces. After eight advances the search can carry the separating plane with a rotating body. This gives a second conservative interval when the opposite edge moves much faster than the contact. In the [analytical test](../../functions/tests/box-ccd-bodies.test.ts), a 60 m bar orbits through 0.1 rad while a ball sits just above its centre. The face touches the ball at a rotation of 0.0025 rad. Both shape orders in both dimensions return the expected time fraction of 0.025 within 2 × 10⁻⁷. A shorter sweep ending at 0.0249 misses. The eight moving-target recordings also replay with the default rotation rule. Matching their native event order requires the options below.
+
 Use `sweepOrder: 'box'` with `replayBoxRecording` or `replayBoxCommands` to visit the attached shapes on each fast body in native order. This selects deferred CCD when continuous motion is enabled. It works with `preContinuous` without collecting ordered sensor reports. The default `'legacy'` uses collider order. Setting `sensorTiming: 'box'` selects ordered sweeps automatically. Explicitly selecting immediate CCD or legacy sweeps while requesting native sensor order is an error.
 
 ```ts

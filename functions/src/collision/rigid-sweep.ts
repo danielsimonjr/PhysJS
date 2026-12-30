@@ -399,17 +399,17 @@ function sweepInterval(
       const boundB = angularBound(b, B, neg(n), fraction);
       const fixed = (dt: number) => speed * dt + boundA(dt) + boundB(dt);
       advance = orbital?.advance ?? fixed;
-      if (
-        !orbital &&
-        !A.proxy.halfSpace &&
-        !B.proxy.halfSpace &&
-        (a.curve?.rotation || b.curve?.rotation)
-      ) {
+      // On a grazing face the fixed plane can move orders of magnitude
+      // faster than the witness. Carry the plane on constant-spin bodies
+      // too if the cheaper fixed bound has not resolved the sweep.
+      const carryA = a.curve?.rotation || (!a.curve && a.angle > 0 && i >= 8);
+      const carryB = b.curve?.rotation || (!b.curve && b.angle > 0 && i >= 8);
+      if (!orbital && !A.proxy.halfSpace && !B.proxy.halfSpace && (carryA || carryB)) {
         // A supporting plane also remains valid when carried by its body.
         // This avoids limiting a grazing face to the speed of its far end.
         // Each safe interval starts at zero, so their union is an interval.
-        const followA = a.curve?.rotation && rotatingPlaneBound(a, b, A, B, fraction, n);
-        const followB = b.curve?.rotation && rotatingPlaneBound(b, a, B, A, fraction, neg(n));
+        const followA = carryA ? rotatingPlaneBound(a, b, A, B, fraction, n) : undefined;
+        const followB = carryB ? rotatingPlaneBound(b, a, B, A, fraction, neg(n)) : undefined;
         advance = (dt) => Math.min(fixed(dt), followA?.(dt) ?? Infinity, followB?.(dt) ?? Infinity);
       }
     }

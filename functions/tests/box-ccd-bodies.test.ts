@@ -2,6 +2,8 @@ import { expect, it } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import {
   checksum,
+  timeOfImpact,
+  type ShapeMotion,
   createWasmStepper,
   decodeBoxSnapshot,
   getLinearVelocity,
@@ -208,4 +210,32 @@ for (const dims of [2, 3] as const) {
       expect(checksum(initial.world)).toBe(before);
     }
   );
+}
+
+// Only the near-end contact moves toward the ball at about 0.01 m per
+// sweep. The opposite edge of this 60 m bar moves about 300 times faster.
+for (const dims of [2, 3] as const) {
+  it('locates a slow grazing hit on a rotating ' + dims + 'D face in either pair order', () => {
+    const v = (x: number, y: number) => [x, y, 0].slice(0, dims);
+    const theta = 0.0025;
+    const height = (0.15 + 0.1 * Math.sin(theta)) / Math.cos(theta);
+    const bar: ShapeMotion = {
+      shape: { type: dims === 2 ? 'rectangle' : 'box', halfExtents: [30, 0.05, 1].slice(0, dims) },
+      displacement: v(1, 2),
+      angularDisplacement: dims === 2 ? [0.1] : [0, 0, 0.1],
+    };
+    const ball: ShapeMotion = {
+      shape: { type: dims === 2 ? 'circle' : 'sphere', radius: 0.1 },
+      position: v(0.1, height),
+      displacement: v(1, 2),
+    };
+    for (const [a, b] of [
+      [bar, ball],
+      [ball, bar],
+    ] as const) {
+      const hit = timeOfImpact(a, b)!;
+      expect(Math.abs(hit.fraction - theta / 0.1)).toBeLessThan(2e-7);
+      expect(timeOfImpact(a, b, { maxFraction: theta / 0.1 - 0.0001 })).toBeUndefined();
+    }
+  });
 }

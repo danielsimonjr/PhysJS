@@ -93,10 +93,11 @@ export class BoxInertia {
     accelerate(this.world, body, matrix, cross(r, value), 1);
   }
 
-  beforeSubstep(destination: World, dt: number) {
+  // The ordered frame integrates on a private copy that commits as a unit.
+  beforeSubstep(destination: World, dt: number, commit = destination === this.world) {
     for (const [body, matrix] of this.pending) {
       if (!isBodyEnabled(destination, body) || isSleeping(destination, body)) continue;
-      if (destination === this.world) this.advanced.add(body);
+      if (commit) this.advanced.add(body);
       const slot = requireSlot(destination.bodies, body);
       const { torque, angularDamping } = destination.bodies.fields;
       const load = Array.from(torque.subarray(3 * slot, 3 * slot + 3));

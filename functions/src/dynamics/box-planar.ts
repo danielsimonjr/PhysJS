@@ -6,6 +6,7 @@ import {
   type JointHandle,
   type World,
 } from '@danielsimonjr/physjs-core';
+import { weldPass, weldComponent, type WeldResponse } from '../joints/weld-pass';
 import type { BoxFrame } from '../world/box-frame';
 import { validateResponse, type ContactResponse } from './contact-response';
 import type { JointResponse, Row, SolverBatch, SolverBody, StepHooks } from './solver';
@@ -175,6 +176,7 @@ type JointBlock = {
   readonly handle: JointHandle;
   readonly key: string;
   readonly rebuild: (a: SolverBody, b: SolverBody) => Row[];
+  readonly weld?: NonNullable<WeldResponse[typeof weldPass]>;
 };
 /** Geometry held fixed through the substeps of a single ordered frame. */
 export type PlanarDriveData = {
@@ -216,7 +218,7 @@ export class OrderedGraph {
   constructor(
     private readonly world: World,
     private readonly dt: number,
-    tuning?: StepHooks['jointResponse'],
+    private readonly tuning?: StepHooks['jointResponse'],
     private readonly frame?: BoxFrame
   ) {
     const old = world.dims === 3 ? world.solver.box3D : world.solver.box2D;
@@ -282,6 +284,10 @@ export class OrderedGraph {
     // occur between steps. Never warm start that reconnected joint.
     const previous = joint.reaction && this.previous?.joints.get(handle);
     const warm = !!this.frame?.index || this.world.solver.options?.warmStart !== false;
+    // Native snapshots retain a six-component world-axis weld wrench,
+    // while the graph keeps the compact row order of the active axes.
+    const tuning: WeldResponse | undefined = this.tuning?.get(handle);
+    const weld = joint.type === 'fixed' ? tuning?.[weldPass] : undefined;
     const carry = warm && previous?.key === key ? previous.impulses : undefined;
     for (const [i, row] of rows.entries()) {
       // Motors and explicit springs already have their own bounds or softness.
@@ -307,7 +313,9 @@ export class OrderedGraph {
           (this.world.dims === 2 || row.softness === undefined) && { gain }),
       };
       if (!warm) row.impulse = 0;
-      const impulse = carry?.[i];
+      const impulse =
+        carry?.[i] ??
+        (warm && joint.reaction && weld?.previous ? weld.previous[weldComponent(row)] : undefined);
       if (impulse !== undefined && Number.isFinite(impulse) && row.mass)
         row.impulse = Math.max(row.lower ?? -Infinity, Math.min(row.upper ?? Infinity, impulse));
     }
@@ -322,7 +330,7 @@ export class OrderedGraph {
     this.groups.push({
       key: 'j' + handle,
       rows,
-      joint: { handle, key, rebuild },
+      joint: { handle, key, rebuild, ...(weld && { weld }) },
       start: 0,
       color: -1,
     });
@@ -462,6 +470,11 @@ export class OrderedGraph {
       for (const [i, r] of next.entries()) r.impulse = rows[i]?.impulse ?? 0;
       solve(next);
       for (const [i, r] of rows.entries()) r.impulse = next[i]?.impulse ?? 0;
+      if (joint.weld?.remember) {
+        const impulse = [0, 0, 0, 0, 0, 0];
+        for (const row of next) impulse[weldComponent(row)] = row.impulse;
+        joint.weld.remember(impulse);
+      }
       this.state.joints.set(joint.handle, {
         key: joint.key,
         ...(hasBearing && { nativeTorque: Math.hypot(bearing, axial) / this.dt }),

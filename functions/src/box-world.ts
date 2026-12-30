@@ -10,6 +10,7 @@ import { proximity } from './collision/narrowphase';
 import { bodyPose, directionToLocal, directionToWorld } from './collision/pose';
 import { pointProxy, type Proxy } from './collision/proxy';
 import { cross, dot, length, neg, scale, sub } from './collision/vector';
+import { ordered, pendingTorque, spatial } from './dynamics/box-settings';
 import type { StepHooks } from './dynamics/solver';
 import { getBodyType } from './world/bodies';
 import { activeCollider } from './world/handles';
@@ -136,12 +137,21 @@ export class BoxWorldControl {
       (planar && (settings.restitutionIterations !== 2 || !!settings.restitutionPropagation));
   }
 
-  hooks(applyDefaults = false): StepHooks {
+  hooks(applyDefaults = false, passes?: number): StepHooks {
     const s = this.settings;
     return {
       maxLinearSpeed: s.maxLinearSpeed,
-      ...((this.tuned || applyDefaults) && {
+      ...((this.tuned || applyDefaults || passes !== undefined) && {
         contactResponse: {
+          ...(passes !== undefined && {
+            [ordered]: passes,
+            ...(passes > 1 &&
+              this.masses.inertia.pending.size && {
+                [pendingTorque]: (world: World, h: number) =>
+                  this.masses.inertia.beforeSubstep(world, h, true),
+              }),
+            ...(this.world.dims === 3 && { [spatial]: passes }),
+          }),
           frictionAfterMotion: true,
           hertz: s.contactHertz,
           dampingRatio: s.contactDampingRatio,

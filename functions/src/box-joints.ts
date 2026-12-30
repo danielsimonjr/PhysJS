@@ -20,6 +20,7 @@ import { localFrame, type BoxBodyFrame } from './box-mass';
 import { buildJointRecord, getJoint, removeJoint, replaceJoint } from './joints/joints';
 
 import { weldPass, type WeldResponse } from './joints/weld-pass';
+import { box2DJointEvents, box3DJointEvents } from './dynamics/box-planar';
 import { isSleeping } from './dynamics/sleep';
 import { getBodyType, isBodyEnabled } from './world/bodies';
 import { JointImageReader, type BoxJointSettings, type BoxJointState } from './box-joint-image';
@@ -605,6 +606,8 @@ export class BoxJoints {
   private readonly ops: Catalog;
   readonly events: {
     frame: number;
+    /** First qualifying compression sweep in ordered replay, one-based. */
+    substep?: number;
     jointId: bigint;
     joint: JointHandle;
     force: number;
@@ -679,7 +682,32 @@ export class BoxJoints {
   }
   /** The native engine raises at most one event per joint and recorded
    * step, even when several substeps cross its thresholds. */
-  report(frame: number) {
+  report(frame: number, mixed = false) {
+    if (mixed) {
+      const ids = new Map<JointHandle, bigint>();
+      const thresholds = new Map<JointHandle, BoxJointSettings>();
+      for (const [id, b] of this.definitions) {
+        if (b.control.forceThreshold === maxFloat && b.control.torqueThreshold === maxFloat)
+          continue;
+        ids.set(b.handle, id);
+        thresholds.set(b.handle, b.control);
+      }
+      if (!ids.size) return;
+      const loads =
+        this.world.dims === 2
+          ? box2DJointEvents(this.world, thresholds)
+          : box3DJointEvents(this.world, thresholds, { nativeTorque: true });
+      for (const { joint, substep, force, torque } of loads)
+        this.events.push({
+          frame,
+          jointId: ids.get(joint)!,
+          joint,
+          substep: substep ?? 1,
+          force,
+          torque,
+        });
+      return;
+    }
     const active = (body: BodyHandle) =>
       getBodyType(this.world, body) !== 'static' && !isSleeping(this.world, body);
     for (const [jointId, b] of this.definitions) {

@@ -19,7 +19,7 @@ const colours = 24,
 // Weld rows always use world coordinate axes. Spring construction can
 // omit immovable directions, including planar Z and out-of-plane rotations.
 // Keep a stable six-component wrench independent of the active row count.
-function component(row: Row) {
+export function weldComponent(row: Row) {
   const axis = row.linear.indexOf(1);
   return axis >= 0 ? axis : 3 + row.angularB.indexOf(1);
 }
@@ -64,7 +64,7 @@ export class WeldPass {
         if (!carry.previous) continue;
         for (const row of rows) {
           if (!row.mass) continue;
-          row.impulse = carry.previous[component(row)]!;
+          row.impulse = carry.previous[weldComponent(row)]!;
           applyImpulse(row, row.impulse);
         }
       }
@@ -91,11 +91,11 @@ export class WeldPass {
         // Leave row.impulse at the biased value for this step's thresholds.
         // Only the relaxed impulse is reusable at the next step.
         const impulses = [0, 0, 0, 0, 0, 0];
-        for (const row of rows) impulses[component(row)] = row.impulse;
+        for (const row of rows) impulses[weldComponent(row)] = row.impulse;
         // Fresh spring targets use integrated separation. Rebuild the
         // changed Jacobians so their mass and velocity responses agree.
         for (const row of moved?.() ?? rows) {
-          const axis = component(row);
+          const axis = weldComponent(row);
           const delta =
             row.softness === undefined
               ? -row.mass * rowSpeed(row)

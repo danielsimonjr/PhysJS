@@ -163,7 +163,7 @@ For bodies that already exist when recording starts, pass `bodies: new Map([[sto
 Supported streams use little-endian single-precision positions, metres, and the command framing from [Box2D 3.2.0 format 3.13](https://github.com/erincatto/box2d/blob/v3.2.0/src/recording_ops.inl) or [Box3D 0.1.0 format 2.2](https://github.com/erincatto/box3d/blob/v0.1.0/src/recording_ops.inl). Both have a one-byte opcode and a three-byte payload length. The reader bounds each payload separately. For Box3D, it also indexes the trailing geometry registry. `inspectBoxRecording` reports the ordered `geometryKinds` array. Kinds 0, 1, 2 and 3 denote convex hulls, triangle meshes, height fields and static compounds. The reader checks the native layout version and array bounds before unpacking referenced geometry. It also reads the optional query-tag table.
 
 - Supported operations include gravity, motion locks, hit thresholds and recycling changes, body creation and destruction, disabling and enabling bodies, transforms, velocities, damping, gravity scale, forces, torques, impulses, sleep, shape creation and removal, non-negative density changes on solid shapes, friction, restitution, [moving surface materials](#moving-surfaces-and-material-mixing), hit subscriptions and filter changes. Each frame can request 1–1024 substeps.
-- Native solver internals, state hashes, custom data and display metadata do not drive PhysJS. The returned `hashes` contain the recorded values for comparison with native tools. Use PhysJS checksums for PhysJS replay.
+- The [ordered contact and joint option](#ordered-contact-and-joint-replay) reuses native graph colours. State hashes, custom data and display metadata do not drive PhysJS. The returned `hashes` contain the recorded values for comparison with native tools. Use PhysJS checksums for PhysJS replay.
 - [Shape and query filters](#shape-and-query-filters) use all 64 bits. Unknown opcodes and malformed payloads cause a diagnostic with the opcode and byte offset. Commands are evaluated with PhysJS contact, mass and integration rules.
 
 Native rolling coefficients map to dimensionless [rolling resistance](COLLIDERS.md#rolling-resistance-and-angular-impulse). The [2D](../../functions/tests/fixtures/rolling.b2rec) and [3D](../../functions/tests/fixtures/rolling.b3rec) captures use a moving ball of radius 0.25 m on a static ball of radius 0.75 m. Their coefficients are 0.1 and 0.05. After four 10 ms frames, both steppers match the measured angular velocity components within 3 × 10⁻⁷ rad/s in 2D and 4 × 10⁻⁵ rad/s in 3D.
@@ -433,6 +433,8 @@ Box3D 0.1.0 changes the local inverse inertia on a manual override. An angular i
 
 #### Rank-deficient and cached spatial inertia
 
+The [ordered torque capture](../../functions/tests/fixtures/mixed-torque.b3rec) changes the moment of inertia from 0.5 to 2 kg·m² before applying 5 N·m around Z with angular damping 0.5 s⁻¹. Each 40 ms frame uses four passes. The previous world tensor acts on each restored torque load in the first frame. Both steppers match the native speed of 0.39702475 rad/s within 0.0000001 rad/s. The second frame uses the current tensor. PhysJS damps the new acceleration with the previous velocity, giving 0.487945 rad/s against 0.488439 rad/s in Box3D.
+
 The [Box3D recording](../../functions/tests/fixtures/singular-inertia.b3rec) starts with three 2 kg bodies spinning at (0.125, −0.25, 0.375) rad/s. The first two have a rank-two diagonal tensor and a rank-two coupled tensor. Later edits include a rank-one outer product, a positive diagonal tensor and a rebuild from the sphere. Every 10 ms frame applies torque, an angular impulse and an off-centre linear impulse. The [native samples](../../functions/tests/fixtures/singular-inertia.json) give centre position, velocity and spin in XYZ order. Across the initial state and six frames, both steppers stay within 0.4 μm, 10⁻⁸ m/s and 7 × 10⁻⁸ rad/s per component. The [tests](../../functions/tests/box-singular-inertia.test.ts) resume from frame two and verify the final checksum.
 
 In the [second recording](../../functions/tests/fixtures/cached-inertia.b3rec), a body moving at 1.5 m/s encounters a frictionless sphere or a distance joint with the same 0.5 m moment arm. After a manual inertia change from 0.5 to 2 kg m², both constraints produce 0.75 m/s and 1.5 rad/s. Repeating the transform before stepping changes the result to 0.3 m/s and 0.6 rad/s. The [two-frame samples](../../functions/tests/fixtures/cached-inertia.json) store X speed and Z spin for each constraint in that order, first with the cached tensor and then with the refreshed tensor. Maximum differences are below 1.2 × 10⁻⁶ m/s and 4 × 10⁻⁷ rad/s.
@@ -657,7 +659,48 @@ The initial commands are 0.75 m/s capped at 50 N and 1.5 rad/s capped at 30 N m.
 | Rail speed outside frame 3 | <0.019 m/s | <0.017 m/s |
 | Angular speed outside frame 3 | <0.050 rad/s | <0.033 rad/s |
 
-On frame 3 both native solvers report near-zero final speeds after relaxation. PhysJS reaches 0.035 m and 0.22 rad using the remaining travel divided by the substep duration, then stops on the next frame. The native solutions move slightly beyond those stops on frame 4. Expect differences from spring integration and finite solver iterations. The [planar](../../functions/tests/fixtures/link-controls.b2rec) and [spatial](../../functions/tests/fixtures/link-controls.b3rec) five-frame captures exercise the remaining families apart from distance. Both measured vector motors reached 1 m/s and 2 rad/s. Spatial wheel Z speed differed by under 0.0005 rad/s. On the frame with the spherical motor disabled the native Z speed was 1.654996 rad/s and PhysJS gave 1.711587 rad/s.
+On frame 3 both native solvers report near-zero final speeds after relaxation. Default replay reaches 0.035 m and 0.22 rad using the remaining travel divided by the substep duration, then stops on the next frame. The native solutions move slightly beyond those stops on frame 4. Expect differences from spring integration and finite solver iterations. The [planar](../../functions/tests/fixtures/link-controls.b2rec) and [spatial](../../functions/tests/fixtures/link-controls.b3rec) five-frame captures exercise the remaining families apart from distance. Both measured vector motors reached 1 m/s and 2 rad/s. Spatial wheel Z speed differed by under 0.0005 rad/s. On the frame with the spherical motor disabled the native Z speed was 1.654996 rad/s and PhysJS gave 1.711587 rad/s.
+
+### Ordered contact and joint replay
+
+Choose `constraintOrder: 'box'` for a mechanism that exchanges loads with nearby rigid bodies. For example, this reads the first compression pass on which a joint reached its recorded force or torque threshold.
+
+```ts
+import { readFileSync } from 'node:fs';
+import { createWasmStepper, replayBoxRecording } from '@danielsimonjr/physjs';
+
+const bytes = readFileSync('functions/tests/fixtures/mixed-order.b3rec');
+const result = replayBoxRecording(bytes, {
+  constraintOrder: 'box',
+  advance: createWasmStepper(), // Omit this line for TypeScript.
+});
+for (const { frame, substep, jointId, force, torque } of result.jointEvents) {
+  console.log(frame, substep, jointId, force, torque);
+}
+```
+
+The default `'legacy'` path still calls the stepper once per recorded substep. Ordered replay calls it once per **frame** and supplies the recorded pass count to the [live solver](MOTION.md#multiple-substeps-per-contact-update). Detection, filtering and contact transitions run once. The solver holds the initial contact anchors, integrates applied loads over every pass, then relaxes the joint and contact rows after motion. Restitution runs at the end. A custom synchronous `advance` must forward all hooks. Both built-in steppers advance `world.steps` by one per frame in this mode.
+
+- `decodeBoxSnapshot(bytes, { constraintOrder: 'box' })` reads awake joint and touching contact colours, as well as the [loaded weld impulses](#loaded-welds-and-joint-checkpoints). Pass its result to `replayBoxCommands` to keep these choices. Choosing ordered playback only after decoding starts with a rebuilt graph and no imported weld impulse. Later PhysJS snapshots retain graph colours, compatible relaxed row impulses and the latest compression samples. A restart still needs the corresponding bindings and world controls.
+- Joint events report the first qualifying one-based `substep`, including 1 for a single pass. Each joint can report once per frame. Box3D hinge and parallel thresholds use the [native quaternion-row convention](MOTION.md#reading-spatial-joint-loads). Use `getJointReaction` for the final signed physical loads.
+- The ordered schedule uses recorded contact tuning even at default values, normalized Box rotation and [frame-end CCD](#deferred-impacts). Explicit conflicting options are rejected. Use semi-implicit Euler, sequential friction and a common pass count for the world. The ordinary replay options for sensor timing, contact subscriptions, materials and filters remain separate.
+- Regular graph colours reserve each participating dynamic body for one constraint. When all regular colours available to a pair fill, overflow order can differ from the native solver. Rebuilt contacts, changed topology, sleeping islands and joint warm starts outside the imported weld and pogo state can also change results. In one Box3D 0.1.0 control, creating a distance joint with collisions disabled between already touching balls left their existing contact in the native solve. PhysJS excludes that pair immediately, as measured in Box2D 3.2.0.
+
+#### Recorded mixed impacts and angular response
+
+The [comparison](../../functions/tests/box-ordered-replay.test.ts) runs [Box2D](../../functions/tests/fixtures/mixed-order.b2rec) and [Box3D](../../functions/tests/fixtures/mixed-order.b3rec) captures on both steppers. Each of six lanes has a static ball and three dynamic balls with radius 0.5 m and density 1. The joints are a grounded tether, weld, driven slider with stops, motorized pivot and two moving tethers. The last tether was added with collisions enabled after two adjacent contacts had occupied colours 0 and 1. Its imported colour is 2. Each 10 ms frame uses 4, 4, 1, 4, 2, 8 or 4 passes in sequence. The programs change contact tuning, apply loads and turn warm starting off for frame four.
+
+The [native observations](../../functions/tests/fixtures/mixed-order.txt) include 27 notifications and 57 absences. All 84 frame decisions agreed. Native events identify the joint and frame. To estimate the first qualifying pass, independent runs repeated the preceding frames and advanced a shorter final frame with the same substep size. The slider reached the threshold on pass two instead of the first positive prefix on Box2D frame five and Box3D frame four. The other 82 timings agreed. The occupied-colour mask agreed on 13 of 14 frames. On spatial frame seven PhysJS had no constraint left in colour 1.
+
+| Maximum absolute component differences | Five lanes without the slider | Box2D slider | Box3D slider |
+| --- | ---: | ---: | ---: |
+| XY position, m | <0.0000017 | <0.00027 | <0.004 |
+| XY velocity, m/s | <0.0000017 | <0.027 | <0.163 |
+| Angular velocity, rad/s | <0.0000005 | <0.00021 | <0.0061 |
+
+The five lanes without a slider also agreed on joint force components within 0.003 N. The spatial slider has different stop prediction and [force readback](MOTION.md#box3d-010-mixed-graph-measurements). Under the first impact the native getter put 687.31 N on Z and PhysJS measured 684.93 N along the actual X travel axis.
+
+The [populated joint captures](../../functions/tests/fixtures/embedded.json) use both stops and drive reversals. The maximum hinge speed error over 14 samples fell from 0.7142 to 0.0081 rad/s in 2D and from 0.6464 to 0.0151 rad/s in 3D. At the first stop the ordered speed was within 0.0000085 rad/s in both dimensions. In the five-frame [spatial drive capture](../../functions/tests/fixtures/link-controls.b3rec), wheel Z speed stayed within 0.00000022 rad/s and spherical Z speed within 0.0058 rad/s. Spring and stop responses still differ after the first contact.
 
 ### Common joint tuning and threshold events
 
@@ -688,7 +731,7 @@ Both TypeScript and WebAssembly runs matched all 144 notifications and 240 absen
 
 #### Loaded welds and joint checkpoints
 
-Pass `weldSolver: 'box'` to `decodeBoxSnapshot` or `replayBoxRecording` to import the previous relaxed weld impulses. The decoded image also exposes the last weld reaction through `getJointReaction`, using the image's inverse substep duration. Other joint families keep their previous initialization behavior. Starting from a world decoded with the default `'iterative'` option leaves the first weld sweep cold even if you switch to `'box'` later.
+Pass `weldSolver: 'box'` or `constraintOrder: 'box'` to `decodeBoxSnapshot` or `replayBoxRecording` to import the previous relaxed weld impulses. The decoded image also exposes the last weld reaction through `getJointReaction`, using the image's inverse substep duration. Other joint families keep their previous initialization behavior. Starting from a world decoded with the default `'iterative'` option leaves the first weld sweep cold even if you switch to `'box'` later.
 
 Every replay returns `jointState` for the final command position and `jointHistory` for each retained frame. Each is keyed by stored native joint ID, with an additional outer frame index in `jointHistory`. They preserve all nine joint families in each dimension, including disabled motors, stops and springs, edited local frames, collision settings, event thresholds, tuning and the planar pogo's integrated state. A weld's optional `weldImpulses` contains its last relaxed XYZ linear and XYZ angular impulses on body B, in N s and N m s. The three unused planar components are zero. Treat the control arrays as opaque, read-only data. Unchanged records can be shared between frames.
 

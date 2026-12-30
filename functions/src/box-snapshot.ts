@@ -34,6 +34,7 @@ import {
   openBoxFile,
   checkBoxCorners,
   checkBoxWeldSolver,
+  checkBoxOrder,
   checkBoxContactSubscriptions,
   Payload,
   replayBoxCommands,
@@ -819,7 +820,8 @@ function restoreJoints(
   pool: Pool,
   sets: ReturnType<typeof solverSets>,
   data: ReturnType<typeof tail>,
-  weldInverseSubstep?: number
+  weldInverseSubstep?: number,
+  graphColors?: Map<string, number>
 ) {
   const { jointRows, colors } = data;
   const total =
@@ -853,8 +855,10 @@ function restoreJoints(
     const disabled = !isBodyEnabled(world, bodyA) || !isBodyEnabled(world, bodyB);
     if ((set === 1) !== disabled) throw new RangeError('inconsistent disabled joint set');
     const id = storedId(worldIndex, i, r.u16(row + 64));
+    const handle = (world.joints.next + jointState.size) as JointHandle;
+    if (set === 2) graphColors?.set('j' + handle, color);
     jointState.set(id, {
-      handle: (world.joints.next + jointState.size) as JointHandle,
+      handle,
       bodyA,
       bodyB,
       collideConnected: r.atOffset(row + 66).flag(),
@@ -967,7 +971,8 @@ function restore(
   integrator?: World['integrator'],
   cornerPolicy?: BoxReplayOptions['cornerPolicy'],
   contactSubscriptions?: BoxReplayOptions['contactSubscriptions'],
-  weldSolver?: BoxReplayOptions['weldSolver']
+  weldSolver?: BoxReplayOptions['weldSolver'],
+  constraintOrder?: BoxReplayOptions['constraintOrder']
 ) {
   const config = configuration(r);
   const bodyPool = r.pool(),
@@ -1054,6 +1059,7 @@ function restore(
   for (const [id, handles] of shapeParts)
     for (const h of handles) shapeFilters.set(h, nativeFilters.get(id)!);
   checkLinks(r, bodySlots, rows.start, data);
+  const graphColors = constraintOrder === 'box' ? new Map<string, number>() : undefined;
   const jointData = restoreJoints(
     r,
     world,
@@ -1063,7 +1069,8 @@ function restore(
     jointPool,
     sets,
     data,
-    weldSolver === 'box' ? config.inverseSubstep : undefined
+    weldSolver === 'box' || graphColors ? config.inverseSubstep : undefined,
+    graphColors
   );
   const pairs = restoreContacts(
     r,
@@ -1075,8 +1082,15 @@ function restore(
     config.inverseSubstep,
     shapePool.size,
     bodyFrames,
-    trackSubscriptions
+    trackSubscriptions,
+    graphColors
   );
+  if (graphColors?.size)
+    world.solver[r.planar ? 'box2D' : 'box3D'] = {
+      step: world.steps,
+      colors: graphColors,
+      joints: new Map(),
+    };
   const proxyState = r.planar ? undefined : readProxies(r, proxySlots, shapeIds, data);
   const contactState: BoxContactState | undefined = trackSubscriptions
     ? {
@@ -1097,6 +1111,7 @@ function restore(
     ...(cornerPolicy !== undefined && { cornerPolicy }),
     ...jointData,
     ...(weldSolver !== undefined && { weldSolver }),
+    ...(constraintOrder !== undefined && { constraintOrder }),
     bodyFrames,
     pendingMass,
     inactiveGravityScales,
@@ -1122,12 +1137,21 @@ function restore(
  * Pass the result as options to replayBoxCommands to reuse all native bindings. */
 export function decodeBoxSnapshot(
   source: Source,
-  options: Pick<BoxReplayOptions, 'cornerPolicy' | 'contactSubscriptions' | 'weldSolver'> & {
+  options: Pick<
+    BoxReplayOptions,
+    'cornerPolicy' | 'contactSubscriptions' | 'weldSolver' | 'constraintOrder'
+  > & {
     readonly integrator?: World['integrator'];
   } = {}
 ) {
   checkBoxCorners(options.cornerPolicy);
   checkBoxWeldSolver(options.weldSolver);
+  if (
+    checkBoxOrder(options) &&
+    options.integrator !== undefined &&
+    options.integrator !== 'semi-implicit-euler'
+  )
+    throw new RangeError('Box rotation integration requires semi-implicit Euler');
   checkBoxContactSubscriptions(options.contactSubscriptions);
   const { data, begin, end, dims, snapshotBytes } = openBoxFile(source);
   if (data.getUint8(dims === 2 ? 17 : 8) !== 8 || snapshotBytes < 16)
@@ -1150,7 +1174,8 @@ export function decodeBoxSnapshot(
       options.integrator,
       options.cornerPolicy,
       options.contactSubscriptions,
-      options.weldSolver
+      options.weldSolver,
+      options.constraintOrder
     );
   } catch (cause) {
     throw new RangeError(
@@ -1174,6 +1199,7 @@ export function replayBoxRecording(
     | 'simplexCache'
     | 'rotationIntegration'
     | 'weldSolver'
+    | 'constraintOrder'
     | 'cornerPolicy'
     | 'pairDiscovery'
     | 'materialEdits'

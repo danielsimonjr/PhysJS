@@ -669,14 +669,23 @@ function sameMaterial(a: Face, b: Face) {
  * warm starts, per-collider events and inspection. */
 export function boxPatchMixer(
   bindings: ReadonlyMap<ColliderHandle, BoxShapeFilter>,
-  surfaces: ReadonlyMap<ColliderHandle, BoxSurface>
+  surfaces: ReadonlyMap<ColliderHandle, BoxSurface>,
+  mixed = false
 ) {
-  return patchMixer((mesh) => {
-    const binding = bindings.get(mesh);
-    const child = surfaces.get(mesh)?.compoundChild;
-    if (!binding?.shapeId || (binding.compound && !child)) return;
-    return binding.shapeId + ':' + (child?.ordinal ?? 0);
-  }, false);
+  return patchMixer(
+    (mesh) => {
+      const binding = bindings.get(mesh);
+      const child = surfaces.get(mesh)?.compoundChild;
+      if (!binding?.shapeId || (binding.compound && !child)) return;
+      return binding.shapeId + ':' + (child?.ordinal ?? 0);
+    },
+    mixed,
+    false,
+    false,
+    undefined,
+    mixed,
+    mixed
+  );
 }
 
 // Bound the rotation of the entire nonstatic body, even when the active

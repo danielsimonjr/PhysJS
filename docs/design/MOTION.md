@@ -159,6 +159,26 @@ stepContinuous(w, 0.01); // split at impact
 
 `raycastAll` sorts by distance and then collider handle. `queryAabb` returns broadphase candidates. `projectPoint` finds the nearest closed solid, returning the input point inside. `pointQuery`, `overlap`, `raycast` and casts accept a final filter with optional excluded body or collider, sensor exclusion, groups, body types and predicate.
 
+### Reusing a search during a continuous step
+
+Pass a caller-owned `simplexCache` to `stepContinuous`, to the `continuous` options of `stepMultibodyScene` or `stepMultibodyScenes`, or to Box replay. The same cache type works with [discrete queries](QUERY_INDEX.md#reusing-simplices-across-a-scene). Use separate instances to measure the two paths independently.
+
+```ts
+import { createContactSimplexCache, stepContinuous } from '@danielsimonjr/physjs';
+
+const simplexCache = createContactSimplexCache();
+stepContinuous(world, 1 / 60, { simplexCache });
+const { warmStarts, evaluations, fallbacks, entries } = simplexCache.stats;
+```
+
+A moving pair can reuse separating vertices at the next time sample or when a shorter trial revisits the same feature. Each search reprojects the vertices and checks their support in the new configuration. A change of geometry or an incompatible feature starts a fresh search. Half-spaces, smooth cores without a finite vertex set and analytical point or segment pairs bypass this pass. The reduced-radius recovery probe in a recording always starts cold.
+
+The counters cover one complete step including retries, or a whole replay. Only the last recorded frame's swept pairs remain available at the end of playback. A rejected step or failed replay leaves the previous caller-owned cache intact. Restoring a world replaces shape objects, so the next search on those handles starts cold. The cache contains no impulses, stays outside snapshots and has no effect unless passed to a call. A different search path can change roundoff near tied witnesses.
+
+A speculative contact can produce a normal impulse before actual impact. Repeating a shorter trial changes the impulse and sometimes leaves the same rotating contact just before the new endpoint. After two refinements, PhysJS accepts that solved contact if its remaining linear and angular travel fits within one quarter of solver slop and less than one sixteenth of both inner radii. This bound excludes unbounded, unsupported and zero-thickness shapes and curved link paths. The time budget and rollback still apply. Smaller tolerances can require more refinements.
+
+The [continuous search tests](../../functions/tests/sweep-cache.test.ts) include callback rejection, budget exhaustion, a multibody slider, edits, and [64 recorded projectile sweeps](DIAGNOSTICS.md#angular-integration-during-playback).
+
 ### Selective sweeps and predictive contacts
 
 Use the body solver settings to mark fast dynamic bodies for time-of-impact tests.

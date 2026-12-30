@@ -328,6 +328,7 @@ function bodyState(r: Image, sets: ReturnType<typeof solverSets>, index: number,
     sleepTimer,
     safetyFactor,
     asleep: setIndex >= 3,
+    fastRotation: !!(flags & (r.planar ? 0x80 : 0x400)),
     bullet: !!(flags & (r.planar ? 0x10 : 0x80)),
     recycle: !!(flags & (r.planar ? 0x1000 : 0x4000)),
     firstShape: r.i32(base + 24),
@@ -960,6 +961,7 @@ function restore(
   const pendingMass = new Set<ColliderHandle>();
   const inactiveGravityScales = new Map<BodyHandle, number>();
   const pendingWorldInertia = new Map<BodyHandle, readonly number[]>();
+  const fastRotation = new Set<bigint>();
   const safetyFactors = new Map<bigint, number>();
   const bodySlots = new Map<number, BodyHandle>();
   const sleepStates: { slot: number; timer: number; asleep: boolean }[] = [];
@@ -980,6 +982,7 @@ function restore(
       });
     const id = storedId(worldIndex, i, r.u16(idAt + 12));
     bodies.set(id, handle);
+    if (body.fastRotation) fastRotation.add(id);
     if (body.safetyFactor !== undefined) safetyFactors.set(id, body.safetyFactor);
     if (body.frame) bodyFrames.set(handle, body.frame);
     attachBody(world, handle, i, body, pendingMass, shapes, shapeParts, surfaces);
@@ -1047,6 +1050,7 @@ function restore(
     shapes: new Map([...shapeParts].map(([key, value]) => [key, value[0]!] as const)),
     explosionScales,
     subscriptions,
+    fastRotation,
     safetyFactors,
     continuous: config.continuous,
     hitSpeedThreshold: config.hitSpeedThreshold,
@@ -1098,6 +1102,8 @@ export function replayBoxRecording(
     | 'preContinuous'
     | 'continuousResponse'
     | 'useContactDefaults'
+    | 'simplexCache'
+    | 'rotationIntegration'
     | 'weldSolver'
     | 'cornerPolicy'
     | 'pairDiscovery'
@@ -1124,6 +1130,7 @@ export function replayBoxRecording(
     pendingWorldInertia: initial.pendingWorldInertia,
     explosionScales: initial.explosionScales,
     subscriptions: initial.subscriptions,
+    fastRotation: initial.fastRotation,
     safetyFactors: initial.safetyFactors,
     bodies,
     chains,

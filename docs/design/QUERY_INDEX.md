@@ -260,7 +260,7 @@ Read `simplexCache.stats` or `getContactSimplexStats(world)` for the last call o
 
 ### Scope and precision
 
-- Scene caching supports finite vertex cores including rounded polygons, boxes, triangle faces and convex hulls. Half-spaces, point pairs, analytical 3D segment combinations and smooth cone or cylinder cores bypass it. The solver checks only the outer discrete pass. Private island refreshes, continuous collision sweeps and direct pair queries keep their own paths.
+- Scene caching supports finite vertex cores including rounded polygons, boxes, triangle faces and convex hulls. Half-spaces, point pairs, analytical 3D segment combinations and smooth cone or cylinder cores bypass it. The solver checks only the outer discrete pass. Private island refreshes, [continuous sweeps](MOTION.md#reusing-a-search-during-a-continuous-step) and direct pair queries keep their own paths.
 - A failed support check or core overlap runs the ordinary search. Close to a touching or speculative threshold the solver repeats the ordinary search to preserve the contact decision. It also rechecks multi-point patches and drops their hints because a small normal difference can reorder equally deep points. For a unique closest pair the result can differ by floating-point roundoff. Use the same setting when comparing replay checksums.
 - [Contact recycling](PARALLEL.md#profiling-and-contact-recycling) takes precedence. A recycled manifold carries its previous indices forward without counting a search. Impulse warm starting is independent. The extra indexing work can outweigh the benefit for rapidly changing features, simple shapes or mostly penetrating cores.
 

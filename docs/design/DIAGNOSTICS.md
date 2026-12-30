@@ -506,6 +506,34 @@ For Box2D a predicted displacement plus the rotational arc of the farthest point
 
 The reader also applies recorded warm starting, sleeping and restitution threshold switches. A disabled global sleep switch wakes resting bodies. A dynamic body's native sleep flag and threshold map to `canSleep` and the two speed thresholds. PhysJS compares linear and angular speeds independently. Box combines the speed of the fastest point with a position-correction estimate. The transition times may differ.
 
+#### Angular integration during playback
+
+The default orientation update uses the exponential map. With `rotationIntegration: 'box'`, semi-implicit Euler uses the normalized complex increment in 2D or normalized quaternion increment in 3D. If angular speed is ω and the substep lasts h seconds, the turn is atan(ωh) or 2 atan(ωh/2) respectively. Velocity integration limits the spin magnitude to π/(4 Δt) rad/s using the full frame duration Δt. A subsequent constraint impulse can add spin. Bodies with the native `allowFastRotation` bit skip the limit. Pass the returned `fastRotation` set of native body IDs when resuming command playback with host-supplied bindings.
+
+```ts
+import { createContactSimplexCache, replayBoxRecording } from '@danielsimonjr/physjs';
+
+const simplexCache = createContactSimplexCache();
+const run = replayBoxRecording(bytes, {
+  rotationIntegration: 'box',
+  continuousResponse: 'deferred',
+  useContactDefaults: true,
+  simplexCache,
+});
+console.log(run.world.steps, run.fastRotation.size, simplexCache.stats);
+```
+
+The [rotation tests](../../functions/tests/sweep-cache.test.ts) use a 20 ms frame with four substeps and spheres or circles of radius 0.18 m. Create two bodies before starting the recording and two during capture. Give each pair opposite settings of the exemption bit and speeds of +75 rad/s for the first pair and −75 rad/s for the second. The capped speeds have magnitude 39.26991 rad/s. All [eight angles and speeds](../../functions/tests/fixtures/fast-rotation.csv) agree within 0.5 µrad and 5 µrad/s across TypeScript, scalar and automatic WASM.
+
+For the [impact positions](../../functions/tests/fixtures/swept-boxes.csv), use [Box2D](../../functions/tests/fixtures/swept-boxes.b2rec) and [Box3D](../../functions/tests/fixtures/swept-boxes.b3rec) with zero gravity and one 20 ms substep. Fire 32 boxes in each world at 100 m/s from x = −1.2 m toward fixed plates of half-extents 0.1 × 0.55 m. The projectile half-extents are 0.23 × 0.095 m. In 3D the plate and projectile half-depths are 0.4 and 0.155 m. Request a 0.2 rad initial turn around Z and use each engine's recorded starting orientation. Sweep eight offsets from 0 to 0.84 m at spins 0, 12, −25 and 45 rad/s.
+
+| Recording | Stops and misses | Peak X difference with default turns | Peak X difference with Box turns | Verified sweep reuse with Box turns |
+| --- | --- | ---: | ---: | ---: |
+| Box2D 3.2.0 | 26 and 6 | 28.90 mm | 1.96 mm | 90 of 142 evaluations |
+| Box3D 0.1.0 | 26 and 6 | 18.72 mm | 1.19 mm | 49 of 128 evaluations |
+
+Both columns use deferred response. All hit decisions agreed with the native captures and [sweep caching](MOTION.md#reusing-a-search-during-a-continuous-step) left the final checksums unchanged on these recordings. The native engines refine a separating-axis root within a band. PhysJS advances using a conservative bound, so residual differences persist even with matching orientation updates.
+
 ### Deferred impacts
 
 To reproduce the frame timing of [Box2D](https://github.com/erincatto/box2d/blob/v3.2.0/src/solver.c) and [Box3D](https://github.com/erincatto/box3d/blob/v0.1.0/src/solver.c), pass the following options to `replayBoxCommands` or `replayBoxRecording`.

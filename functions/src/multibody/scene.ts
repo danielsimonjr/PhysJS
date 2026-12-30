@@ -1,3 +1,4 @@
+import type { SweepPass } from '../collision/contact-simplex';
 /** One-step coupling between an articulated system and a PhysJS world. */
 import {
   BODY_TYPES,
@@ -291,8 +292,8 @@ function advance(
   const entries = scenes.map((s) =>
     s.efforts === undefined ? s : { ...s, efforts: jointValues(s.multibody, 'efforts', s.efforts) }
   );
-  return continuousSceneStep(entries, dt, continuous, joints, (h, impulseDuration) =>
-    advanceOnce(entries, h, sweeps, coupleRigidBodies, joints, true, impulseDuration)
+  return continuousSceneStep(entries, dt, continuous, joints, (h, impulseDuration, hints) =>
+    advanceOnce(entries, h, sweeps, coupleRigidBodies, joints, true, impulseDuration, hints)
   );
 }
 
@@ -303,7 +304,8 @@ function advanceOnce(
   coupleRigidBodies: boolean,
   joints: readonly MultibodySceneJoint[],
   probe: boolean,
-  impulseDuration?: number
+  impulseDuration?: number,
+  hints?: SweepPass
 ) {
   scalar('dt', dt);
   if (typeof coupleRigidBodies !== 'boolean')
@@ -523,7 +525,8 @@ function advanceOnce(
         scenes,
         parts.map((p) => p.model),
         accepts,
-        accelerated
+        accelerated,
+        hints
       );
       if (fraction < 1) {
         restore(world, saved);

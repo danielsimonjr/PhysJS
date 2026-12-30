@@ -444,11 +444,17 @@ export interface JointResponse {
   readonly hertz: number;
   readonly dampingRatio: number;
 }
+export const normalizedRotation = Symbol('normalized Euler rotation');
 export const cachedConstraintInertia = Symbol('cached world inverse inertia');
 /** Internal contact pass for grouped mesh faces and convex manifolds. */
 export const mixContactPatches = Symbol('mix contact patches');
 /** Callbacks for the phases of a simulation step. */
 export interface StepHooks {
+  /** Advance native Box orientations with a normalized Euler increment. */
+  readonly [normalizedRotation]?: {
+    readonly maxSpeed: number;
+    readonly fastRotation: ReadonlySet<BodyHandle>;
+  };
   /** Runs on accepted solid contacts after validating per-pair overrides. */
   readonly [mixContactPatches]?: (
     world: World,

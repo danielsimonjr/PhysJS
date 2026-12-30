@@ -7,12 +7,14 @@ import {
 import {
   BODY_TYPES,
   COLLISION_DEFAULTS,
+  SOLVER_DEFAULTS,
   type BodyHandle,
   type ColliderHandle,
   type ColliderRecord,
   type ContactManifold,
   type World,
 } from '@danielsimonjr/physjs-core';
+import { hullInnerRadius } from '../collision/hull';
 import { isHalfSpace } from '../collision/half-space';
 import { createDynamicTree } from '../collision/dynamic-tree';
 import { groupsMatch, aabbOverlap } from '../collision/broadphase';
@@ -23,6 +25,7 @@ import { hasVoxelLinks } from '../collision/voxel-contact';
 import { contactFaces, acceptSurfaceContact } from '../collision/surface-contact';
 import { contactPadding, pairSkin } from '../collision/skin';
 import type { Proximity } from '../collision/narrowphase';
+import { sweepPass, type SweepPass, type ContactSimplexCache } from '../collision/contact-simplex';
 import { sweep } from '../collision/sweep';
 import {
   rigidMotion,
@@ -49,6 +52,8 @@ export interface ContinuousImpact extends ContactManifold {
 
 /** Controls for continuous collision detection. */
 export interface ContinuousOptions {
+  /** Reuse verified separating features during advancement, retry and later steps. */
+  readonly simplexCache?: ContactSimplexCache;
   /** False ignores this sweep candidate. Keep pure because refinements can repeat the call. */
   readonly preContinuous?: (impact: ContinuousImpact) => boolean;
   /** Hard limit on collision splits. The step rolls back if exceeded. */
@@ -62,9 +67,16 @@ export interface ContinuousOptions {
 }
 
 /** Recover the actual integrated turn. End orientations alone lose whole turns. */
-function rotationStep(trial: World, slot: number, start: Pose, end: Pose, seconds: number) {
+function rotationStep(
+  trial: World,
+  slot: number,
+  start: Pose,
+  end: Pose,
+  seconds: number,
+  boxTurn: boolean
+) {
   const type = BODY_TYPES[trial.bodies.typeIndex[slot]!]!;
-  if (type.name === 'kinematic-position') {
+  if (boxTurn || type.name === 'kinematic-position') {
     const q = quaternionMultiply([...end.rotation], [...start.inverse]);
     return scale(quaternionLog(q[0]! < 0 ? neg(q) : q).slice(1), 2);
   }
@@ -123,6 +135,43 @@ type SweepFilter = (
   colliderA: ColliderHandle,
   colliderB: ColliderHandle
 ) => boolean;
+/** A conservative thickness scale for terminating an already constrained
+ * sweep. Unknown shapes and zero-thickness surfaces require full refinement. */
+function contactRadius(shape: ColliderRecord['shape']): number {
+  switch (shape.type) {
+    case 'box':
+    case 'rectangle':
+      return Math.min(...Array.from(shape.halfExtents));
+    case 'convexPolyhedron':
+      return hullInnerRadius(shape);
+    case 'polygon': {
+      // The mean of the vertices is interior. Use the nearest supporting line.
+      const points = shape.vertices;
+      const x = points.reduce((s, p) => s + p[0]!, 0) / points.length;
+      const y = points.reduce((s, p) => s + p[1]!, 0) / points.length;
+      let radius = Infinity,
+        a = points.at(-1)!;
+      for (const b of points) {
+        const dx = b[0]! - a[0]!,
+          dy = b[1]! - a[1]!;
+        radius = Math.min(
+          radius,
+          Math.abs(dx * (y - a[1]!) - dy * (x - a[0]!)) / Math.hypot(dx, dy)
+        );
+        a = b;
+      }
+      return radius;
+    }
+    case 'circle':
+    case 'sphere':
+    case 'capsule':
+    case 'capsule2d':
+      return shape.radius;
+    default:
+      return 0;
+  }
+}
+
 /** Sweep actual solved displacements, including any rebound or joint impulse. */
 export function firstImpact(
   world: World,
@@ -134,7 +183,10 @@ export function firstImpact(
     accepts(a: BodyHandle, b: BodyHandle): boolean;
   },
   filter?: SweepFilter,
-  preContinuous?: ContinuousOptions['preContinuous']
+  preContinuous?: ContinuousOptions['preContinuous'],
+  hints?: SweepPass,
+  boxTurn = false,
+  retry = false
 ) {
   const { typeIndex } = world.bodies;
   // A linked owner may move independently, including a whole revolution
@@ -163,7 +215,7 @@ export function firstImpact(
           c.shape,
           colliderPose(world, c),
           sub(end.position, start.position),
-          rotationStep(trial, slot, start, end, seconds),
+          rotationStep(trial, slot, start, end, seconds, boxTurn),
           start.position
         );
       if (hasVoxelLinks(world, c) && !linked?.has(c.body))
@@ -220,10 +272,11 @@ export function firstImpact(
       const turning = a.motion.angle + b.motion.angle;
       if (!turning && !distance) continue;
       const skin = pairSkin(a.c, b.c);
+      const work = hints?.search(a.handle, b.handle, a.c.shape, b.c.shape);
       const hit =
         turning || a.motion.curve || b.motion.curve
-          ? rigidSweep(a.motion, b.motion, skin, fraction)
-          : sweep(a.c.shape, a.motion.pose, delta, colliderProxy(world, b.c), skin, fraction);
+          ? rigidSweep(a.motion, b.motion, skin, fraction, false, undefined, work)
+          : sweep(a.c.shape, a.motion.pose, delta, colliderProxy(world, b.c), skin, fraction, work);
       if (!hit) continue;
       const atImpact =
         hasVoxelLinks(world, a.c) || hasVoxelLinks(world, b.c) ? poseAt(hit.fraction) : undefined;
@@ -271,6 +324,26 @@ export function firstImpact(
           travel +=
             plane.angle * (length(sub(a.motion.pivot, b.motion.pivot)) + distance + solid.radius);
         }
+        // A speculative normal impulse can make the predicted rotation
+        // depend on the retry duration. If we keep chasing an endpoint,
+        // accept the already constrained contact only when all remaining
+        // travel, including angular travel, fits in a fraction of slop.
+        if (
+          retry &&
+          turning &&
+          !a.motion.curve &&
+          !b.motion.curve &&
+          (fraction - hit.fraction) * travel <=
+            (trial.solver.options?.slop ?? SOLVER_DEFAULTS.slop) / 4
+        ) {
+          const key = a.handle < b.handle ? a.handle + ':' + b.handle : b.handle + ':' + a.handle;
+          const remainingTravel = (fraction - hit.fraction) * travel;
+          if (
+            trial.solver.cache.get(key)?.some((p) => p.normal > 0) &&
+            remainingTravel < Math.min(contactRadius(a.c.shape), contactRadius(b.c.shape)) / 16
+          )
+            continue;
+        }
         const tolerance = COLLISION_DEFAULTS.tolerance;
         const rate = Math.max(hit.closing, Math.sqrt(tolerance * travel));
         const candidate = hit.fraction + (2 * tolerance) / rate;
@@ -297,7 +370,9 @@ export function stepSelected(
   world: World,
   dt: number,
   options: ContinuousOptions,
-  filter?: SweepFilter
+  filter?: SweepFilter,
+  recording?: SweepPass,
+  boxTurn = false
 ) {
   const { advance = step, onlyEnabled = false } = options;
   if (options.preContinuous !== undefined && typeof options.preContinuous !== 'function')
@@ -305,7 +380,8 @@ export function stepSelected(
   if (typeof onlyEnabled !== 'boolean') throw new RangeError('invalid continuous step parameters');
   const sweepPairs =
     !onlyEnabled || [...(world.solver.bodyOptions?.values() ?? [])].some((o) => o.ccdEnabled);
-  return continuousSlices(world, dt, options, (slice) => {
+  const hints = recording ?? sweepPass(options.simplexCache, world.dims === 2);
+  const count = continuousSlices(world, dt, options, (slice, _offset, _final, retry) => {
     if (sweepPairs && world.colliders.byHandle.size > 1) {
       const trial = structuredClone(world);
       advance(trial, slice);
@@ -316,13 +392,18 @@ export function stepSelected(
         onlyEnabled,
         undefined,
         filter,
-        options.preContinuous
+        options.preContinuous,
+        hints,
+        boxTurn,
+        retry >= 2
       );
       if (fraction < 1) return fraction;
     }
     advance(world, slice);
     return 1;
   });
+  if (!recording) hints?.finish();
+  return count;
 }
 
 /** The callback commits a slice and returns 1 or requests a shorter retry
@@ -335,7 +416,7 @@ export function continuousSlices(
     substeps = 1,
     maxSubsteps = substeps + 32,
   }: Pick<ContinuousOptions, 'substeps' | 'maxSubsteps'>,
-  attempt: (slice: number, offset: number, final: boolean) => number
+  attempt: (slice: number, offset: number, final: boolean, retry: number) => number
 ) {
   if (
     !(dt > 0 && Number.isFinite(dt)) ||
@@ -384,7 +465,7 @@ export function continuousSlices(
           world.bodies.fields.force.set(forces);
           world.bodies.fields.torque.set(torques);
           interpolate(world, slice);
-          const fraction = attempt(slice, dt - remaining, slice === remaining);
+          const fraction = attempt(slice, dt - remaining, slice === remaining, retry);
           if (fraction === 1) break;
           slice *= fraction;
         }

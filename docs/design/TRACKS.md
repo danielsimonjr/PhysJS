@@ -604,6 +604,48 @@ To isolate this change, two Wasm solves started from the same half-second snapsh
 
 Over the first 50 ms of steering in the fresh corrected run, the wheels recorded −35.4 J of normal work. Throughout the powered turn the nominal drive ratio was 0.2569. The left and right belts delivered +6.162 and −1.650 kN s respectively, a net force ratio of +0.1622. Over one second peak yaw error was 6.89 mrad. Forward travel exceeded Chrono’s by 425 mm at 500 Hz and by 41 mm against its 2 kHz trace. A smaller numerical residual does not establish convergence of the track, brake and terrain model.
 
+#### Solver budget, collision envelope and signed thrust
+
+The same Chrono 10 M113 control was repeated from rest with one change at a time. The envelope below is the suggested value on **each** Bullet shape. Margin stays at 1 mm, relaxation at 1 and PSOR tolerance at 1e−10. The powered turn occupies 0.5–0.75 s, with full service braking from 0.75 to 1 s. Impulse means change in total forward momentum, checked independently against the fixed ground reaction.
+
+| Native rate | Maximum sweeps | Envelope (mm) | Travel at 1 s (m) | Turn impulse (kN s) | Brake impulse (kN s) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 500 Hz | 24 | 2 | −0.1502 | −1.625 | −1.204 |
+| 500 Hz | 60 | 2 | +0.4328 | −4.829 | −7.385 |
+| 500 Hz | 120 | 2 | +0.6982 | +0.411 | −10.484 |
+| 500 Hz | 60 | 0.5 | +0.4836 | −2.499 | −9.297 |
+| 500 Hz | 60 | 1 | +0.4310 | −3.590 | −9.134 |
+| 500 Hz | 60 | 3 | +0.4183 | −4.934 | −7.443 |
+| 2 kHz | 60 | 2 | +0.8163 | +4.083 | −12.882 |
+
+At 24 sweeps the native vehicle failed to drive forward. During braking an additional +41.70 N s of forward impulse came from contacts outside the tagged shoes. At 60 and 120 sweeps the two shoe sets account for the forward impulse to 1e−6 N s. Increasing the iteration budget alone reversed the sign of the turn impulse. Reducing the envelope alone reduced its magnitude. The native assemblies ran with identical input commands.
+
+For a further comparison, keep the corrected compound profile at 500 Hz and set `solver: { iterations: 60, contactMargin: 0.004, warmStart: false, sleeping: false }`. Use the [3D NSC option](REFERENCE_IMPACT.md#finite-sweeps-and-separated-surface-points-in-3d) on each step. The profile uses the earlier free-velocity bounce convention and the measured internal restitution of 0.75.
+
+```ts
+applyTrackDrive(world, drive, { ...phase.command, brakeModel: 'sampled' });
+step(world, 0.002, {
+  nscContact: { tolerance: 1e-10, omega: 1, bouncePhase: 'free' },
+});
+```
+
+This run uses a cold start, a new contact law, separate witness arms, a larger margin and more sweeps together. It traveled 0.2209 m at 0.5 s, 0.6090 m at 0.75 s and 0.8846 m at 1 s. Final speed was +0.5624 m/s and yaw −5.27 mrad. The nominal turn force ratio was 0.2569 and actual ground force ratio +0.1542. The first 50 ms of steering produced −53.2 J of normal work at the road wheels. Over the whole second the largest linear momentum residual was below 1.06e−9 N s. A ten-step Wasm replay from the half-second TypeScript checkpoint matched all 650 values exactly.
+
+The new profile reduced peak yaw error against Chrono at 500 Hz from 6.89 to 5.83 mrad. It increased final forward travel error to 452 mm at 500 Hz and 68 mm against Chrono at 2 kHz. For the loaded assembly, matching isolated impacts does not guarantee matching the vehicle path.
+
+#### Ground impulse across positive gaps
+
+Separate the points that are still apart when the contacts are generated from those touching or overlapping. Use Chrono’s reported positive distance or PhysJS’s negative signed depth for the first group. Divide each group's normal impulse by total support impulse, then sum the signed forward impulses on the vehicle. These are direct contact measurements. The two collision systems can report different points and distances for similar poses.
+
+| Model and sweep budget | Turn support across gaps | Turn across gaps (kN s) | Turn at closed points (kN s) | Total turn (kN s) | Brake support across gaps | Total braking (kN s) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Chrono, 500 Hz, 60 | 89.90% | −4.605 | −0.224 | −4.829 | 77.05% | −7.385 |
+| Chrono, 500 Hz, 120 | 88.99% | +0.820 | −0.409 | +0.411 | 88.44% | −10.484 |
+| Chrono, 2000 Hz, 60 | 94.18% | +3.940 | +0.144 | +4.083 | 91.22% | −12.882 |
+| PhysJS NSC, 500 Hz, 60 | 73.76% | +4.030 | +0.259 | +4.289 | 78.32% | −13.829 |
+
+At 500 Hz, increasing the native sweep budget changed the contribution across gaps by +5.425 kN s. The contribution at closed points changed by −0.185 kN s and remained negative. The positive-gap share of support stayed near 89%. The sign of thrust depends on how those points exchange tangential impulse, even with a similar amount of support. Both native 500 Hz runs repeated all 32,500 fields exactly when instrumented. The positive-gap impulses identify where the turn differs, but a sum over changing contacts cannot distinguish changes in slip caused by brakes, shoe alignment or unresolved constraints.
+
 ### Spring-mounted road wheels and idler
 
 The default rigid axles use hinges. Set `roadSuspension` to mount each road wheel on its own spring, or `idlerTensioner` to let the front idler move along the track. These options are independent. Each mount uses a 3D wheel joint with fixed steering and free spin about local +X. Its implicit spring, travel stops and bearing reactions participate in the same solver sweeps as the pins and contacts. No intermediate carrier mass or separate suspension update is needed.

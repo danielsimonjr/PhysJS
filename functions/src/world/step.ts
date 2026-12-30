@@ -20,8 +20,10 @@ import {
 } from '@danielsimonjr/physjs-core';
 import { groupsMatch } from '../collision/broadphase';
 import { partition } from '../dynamics/islands';
-import { PlanarFrame } from './box-frame';
-import { validatePlanar, planarSubsteps, currentFrame } from '../dynamics/box-planar';
+import { BoxFrame } from './box-frame';
+import { orderSpatial, spatialGyro } from '../dynamics/box-spatial';
+import { validatePlanar } from '../dynamics/box-planar';
+import { boxSubsteps, currentFrame, validateSpatial } from '../dynamics/box-settings';
 import { validateResponse } from '../dynamics/contact-response';
 import { planContacts } from '../collision/contacts';
 import { dampVelocities, INTEGRATORS, positionModel } from '../dynamics/integrators';
@@ -72,7 +74,7 @@ function* integrating(world: World): Generator<[number, BodyTypeRecord]> {
  * 3. the constraint solver: contacts (PGS with friction, restitution and warm
  *    start) and joint rows; spring joints act as loads before step 1;
  * 4. the position phase, then (2-D only) every body projected back onto the plane;
- * 5. sleep timers, then every applied force and torque is reset.
+ * 5. sleep timers, then one-step force and torque accumulators are reset.
  *
  * The result depends only on the world state and `dt`.
  */
@@ -103,7 +105,7 @@ export function stepWithPhases(
   initiators?: ReadonlySet<BodyHandle>,
   pair?: PairProjector
 ): void {
-  const multistep = !initiators && planarSubsteps(hooks?.contactResponse) > 1;
+  const multistep = !initiators && boxSubsteps(hooks?.contactResponse) > 1;
   const localRates = !initiators && hasIslandSubsteps(world);
   // Heating a second pack can overflow after solving the first. Publish
   // mechanical and thermal state together, before any reporting callbacks.
@@ -114,7 +116,7 @@ export function stepWithPhases(
   const trial = transactional ? structuredClone(world) : world;
   let report: () => void;
   if (multistep) {
-    const plan = beginPlanarFrame(trial, dt, velocity, position, hooks!);
+    const plan = beginBoxFrame(trial, dt, velocity, position, hooks!);
     for (let i = 0; i < plan.count; i++) {
       const pending = plan.begin(i);
       solveRows(pending.batch, pair);
@@ -137,7 +139,7 @@ export function stepWithPhases(
 
 /** Detect and filter once. The controller holds the initial anchors,
  * forces, graph history and reports across all phases of this frame. */
-export function beginPlanarFrame(
+export function beginBoxFrame(
   trial: World,
   dt: number,
   velocity: typeof step = advanceVelocity,
@@ -147,7 +149,10 @@ export function beginPlanarFrame(
 ) {
   const { detection } = collision;
   const selected = selectContacts(trial, detection.manifolds, hooks);
-  const frame = new PlanarFrame(trial, dt, hooks, selected.solving);
+  if (trial.dims === 3)
+    selected.solving = orderSpatial(trial, selected.solving, selected.overrides);
+  const frame = new BoxFrame(trial, dt, hooks, selected.solving, selected.overrides);
+  if (trial.dims === 3) coolDetachedClutches(trial, dt);
   updateTouching(trial, selected.manifolds);
   return {
     count: frame.count,
@@ -217,6 +222,7 @@ export function beginDetection(
   if (hooks?.contactResponse !== undefined) {
     validateResponse(hooks.contactResponse);
     validatePlanar(world, hooks.contactResponse);
+    validateSpatial(world, hooks.contactResponse);
   }
   if (hooks?.jointResponse)
     for (const [handle, response] of hooks.jointResponse) {
@@ -321,10 +327,15 @@ export function beginStep(
   if (integrator.beforeSolve)
     for (const [slot, row] of integrating(world))
       if (row.dynamic) integrator.beforeSolve(world, slot, dt);
-  // Native speed limits use the entire recorded frame, including on a
-  // refined CCD slice. Constraint impulses may subsequently add spin.
+  // Native angular limits use the entire frame. Planar and recorded
+  // solves cap the free speed. A spatial frame caps the solved speed.
   const rotation = hooks?.[normalizedRotation];
-  if (rotation) {
+  const frame = currentFrame(hooks?.contactResponse);
+  if (!frame?.spatial) clampSpin();
+  else if (world.integrator === 'semi-implicit-euler')
+    for (const [slot, row] of integrating(world)) if (row.dynamic) spatialGyro(world, slot, dt);
+  function clampSpin() {
+    if (!rotation) return;
     const w = store.fields.angularVelocity;
     for (const [slot] of integrating(world)) {
       if (rotation.fastRotation.has(packHandle(slot, store.generation[slot]!))) continue;
@@ -355,6 +366,8 @@ export function beginStep(
   const prepared = hooks?.profile ? performance.now() : 0;
   return { batch: solve.batch, bodies: solve.bodies, bodyOf: solve.bodyOf, finish };
   function move() {
+    // Box3D applies its frame-wide rotation limit after constraint impulses.
+    if (frame?.spatial) clampSpin();
     if (hooks?.maxLinearSpeed !== undefined) {
       const cap = hooks.maxLinearSpeed;
       const v = store.fields.linearVelocity;
@@ -364,7 +377,8 @@ export function beginStep(
         if (speed > cap) for (let k = i; k < i + 3; k++) v[k]! *= cap / speed;
       }
     }
-    if (!hooks?.[normalizedRotation]) return position(world, dt);
+    if (!hooks?.[normalizedRotation] || (frame?.spatial && world.integrator === 'angular-momentum'))
+      return position(world, dt);
     // Box advances a unit complex number (2D) or unit quaternion (3D)
     // by a normalized Euler increment. Feed the equivalent finite turn to
     // either exponential-map stepper without modifying the solved speeds.
@@ -395,7 +409,6 @@ export function beginStep(
       move();
     }
     solve.finish();
-    const frame = currentFrame(hooks?.contactResponse);
     if (frame) frame.record(solve.batch.points);
     else queueContactReports(world, solve.batch.points, dt);
     if (!relax) move();

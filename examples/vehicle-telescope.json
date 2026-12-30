@@ -1,0 +1,198 @@
+{
+  "version": 1,
+  "world": {
+    "dims": 3,
+    "gravity": [0, -9.81, 0],
+    "solver": {
+      "iterations": 64
+    }
+  },
+  "assets": [
+    {
+      "id": "road",
+      "body": {
+        "type": "static"
+      },
+      "colliders": [
+        {
+          "density": 1,
+          "friction": 0.75,
+          "shape": {
+            "type": "halfSpace",
+            "normal": [0, 1, 0]
+          }
+        }
+      ]
+    },
+    {
+      "id": "body",
+      "body": {
+        "type": "dynamic",
+        "mass": 1200,
+        "inertia": [800, 1500, 600],
+        "linearVelocity": [0, 0, 11.2]
+      }
+    }
+  ],
+  "instances": [
+    {
+      "id": "road",
+      "asset": "road",
+      "position": [0, 0, 0]
+    },
+    {
+      "id": "car",
+      "asset": "body",
+      "position": [0, 0.606, 0]
+    }
+  ],
+  "controllers": [
+    {
+      "id": "controller",
+      "type": "wheeled",
+      "chassis": "car",
+      "options": {
+        "wheelbase": 2.6,
+        "track": 1.6,
+        "anchorY": 0,
+        "radius": 0.32,
+        "restLength": 0.4,
+        "stiffness": 30000,
+        "damping": 1800,
+        "friction": 0.8,
+        "cornering": 6000,
+        "maxSteer": 0.5,
+        "maxBrakeTorque": 1600,
+        "frontBrake": 0.5,
+        "frontDrive": 0.5,
+        "torqueCurve": [
+          [800, 220],
+          [5000, 220]
+        ],
+        "gears": [1],
+        "reverseRatio": 3,
+        "finalDrive": 4,
+        "efficiency": 1,
+        "wheelInertia": 1.2,
+        "drivetrainInertia": 0,
+        "tire": {
+          "model": "tmeasy",
+          "nominalLoad": 4000,
+          "maxLoad": 10000,
+          "referenceFriction": 0.8,
+          "radialStiffness": 200000,
+          "rollingResistance": 0.015,
+          "longitudinal": {
+            "stiffness": [80000, 140000],
+            "peakSlip": [0.12, 0.14],
+            "peakForce": [4000, 7500],
+            "slidingSlip": [0.6, 0.65],
+            "slidingForce": [3000, 5400]
+          },
+          "lateral": {
+            "stiffness": [60000, 110000],
+            "peakSlip": [0.16, 0.2],
+            "peakForce": [3600, 6800],
+            "slidingSlip": [0.75, 0.8],
+            "slidingForce": [2950, 5100]
+          },
+          "trail": {
+            "fraction": [0.18, 0.135],
+            "zeroSlip": [0.14, 0.19],
+            "endSlip": [0.8, 0.9]
+          },
+          "width": 0.2,
+          "radialQuadratic": 800000.0
+        },
+        "frictionRule": "min",
+        "tireContact": "envelope",
+        "tireIntegration": "explicit",
+        "suspension": {
+          "unsprungMass": 40,
+          "inertia": [2, 1.5, 1.2],
+          "initialLength": 0.302,
+          "limits": [0.16, 0.4],
+          "tireDamping": 900,
+          "steering": {
+            "span": 0.8,
+            "mount": [0, -0.15],
+            "arm": [-0.085, 0, -0.15],
+            "kingpin": [-0.03, 0.025],
+            "mass": 8,
+            "inertia": [0.1, 0.45, 0.45],
+            "stiffness": 70000,
+            "damping": 2750,
+            "maxForce": 600,
+            "pinionRadius": 0.02,
+            "column": {
+              "length": 0.7,
+              "pinion": {
+                "mass": 1,
+                "inertia": [0.005, 0.005, 0.008]
+              },
+              "handwheel": {
+                "mass": 2,
+                "inertia": [0.025, 0.025, 0.04]
+              },
+              "stiffness": 100,
+              "damping": 0.6,
+              "assist": {
+                "gain": 2,
+                "fadeSpeed": 15,
+                "maxTorque": 10,
+                "speed": 25
+              },
+              "cardan": {
+                "bend": 0.55,
+                "phase": 0.25,
+                "lowerLength": 0.15,
+                "output": {
+                  "mass": 0.8,
+                  "inertia": [0.003, 0.003, 0.005]
+                },
+                "intermediate": {
+                  "length": 0.3,
+                  "phaseOffset": 0.7,
+                  "rotor": {
+                    "mass": 0.6,
+                    "inertia": [0.006, 0.006, 0.004]
+                  }
+                }
+              },
+              "telescope": {
+                "sleeve": {
+                  "mass": 0.8,
+                  "inertia": [0.006, 0.006, 0.004]
+                },
+                "length": 0.12,
+                "limits": [0.06, 0.195],
+                "stiffness": 10000,
+                "damping": 120,
+                "stops": {
+                  "bump": {
+                    "length": 0.085,
+                    "curve": [
+                      [0, 0],
+                      [0.005, 130],
+                      [0.015, 730],
+                      [0.025, 1800]
+                    ]
+                  },
+                  "rebound": {
+                    "length": 0.16,
+                    "curve": [
+                      [0, 0],
+                      [0.005, 110],
+                      [0.015, 620],
+                      [0.025, 1600]
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

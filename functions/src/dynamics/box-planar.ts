@@ -1,4 +1,4 @@
-/** Live Box2D-style mixed constraint scheduling. The graph outlives a step
+/** Live Box2D and Box3D mixed constraint scheduling. The graph outlives a step
  * as handle keys, colour numbers, relaxed impulses and reaction samples. */
 import {
   BODY_TYPES,
@@ -6,29 +6,10 @@ import {
   type JointHandle,
   type World,
 } from '@danielsimonjr/physjs-core';
-import type { PlanarFrame } from '../world/box-frame';
+import type { BoxFrame } from '../world/box-frame';
 import { validateResponse, type ContactResponse } from './contact-response';
 import type { JointResponse, Row, SolverBatch, SolverBody, StepHooks } from './solver';
-
-const ordered = Symbol('ordered planar response');
-const frame = Symbol('planar frame');
-type Settings = ContactResponse & { readonly [ordered]?: number; readonly [frame]?: PlanarFrame };
-export function planarSubsteps(response?: Settings) {
-  return response?.[ordered] ?? 1;
-}
-export function currentFrame(response?: Settings) {
-  return response?.[frame];
-}
-export function framedResponse(response: ContactResponse, active: PlanarFrame): Settings {
-  return {
-    ...response,
-    [frame]: active,
-    restitutionIterations: active.index + 1 === active.count ? response.restitutionIterations : 0,
-  };
-}
-export function isPlanar(response?: Settings) {
-  return response?.[ordered] !== undefined;
-}
+import { boxSubsteps, isPlanar, ordered, type BoxSettings } from './box-settings';
 
 /** Live contact tuning. Joint recovery defaults to 60 Hz and damping ratio 2.
  * Use the step's jointResponse map for individual overrides. */
@@ -40,7 +21,7 @@ export type Box2DContactOptions = Partial<Omit<ContactResponse, 'frictionAfterMo
 /** Select one ordered compression sweep, integration, then ordered relaxation
  * for contacts and the Box2D joint families in a planar world. */
 export function box2DContactHooks(world: World, options: Box2DContactOptions = {}): StepHooks {
-  const response: Settings = {
+  const response: BoxSettings = {
     hertz: options.hertz ?? 30,
     dampingRatio: options.dampingRatio ?? 10,
     maxSpeed: options.maxSpeed ?? 3,
@@ -56,7 +37,7 @@ export function box2DContactHooks(world: World, options: Box2DContactOptions = {
 
 export function validatePlanar(world: World, response: ContactResponse) {
   if (!isPlanar(response)) return;
-  const count = planarSubsteps(response);
+  const count = boxSubsteps(response);
   if (!Number.isSafeInteger(count) || count < 1)
     throw new RangeError('invalid Box2D substep count');
   if (
@@ -115,16 +96,44 @@ export function box2DJointEvents(
   world: World,
   thresholds?: ReadonlyMap<JointHandle, Box2DJointThreshold>
 ): Box2DJointEvent[] {
-  if (world.dims !== 2) throw new RangeError('Box2D joint events require a 2D world');
+  return jointEvents(world, 2, thresholds);
+}
+
+/** Inclusive spatial force and torque thresholds in N and N m. */
+export type Box3DJointThreshold = Box2DJointThreshold;
+/** First qualifying compression load for an ordered spatial frame. */
+export type Box3DJointEvent = Box2DJointEvent;
+
+/** Read per-joint loads before relaxation from the most recent ordered Box3D step. */
+export function box3DJointEvents(
+  world: World,
+  thresholds?: ReadonlyMap<JointHandle, Box3DJointThreshold>,
+  /** Use Box3D's quaternion-row magnitudes for hinge and parallel event
+   * thresholds. Has no effect on the applied impulses or joint readback. */
+  options: { nativeTorque?: boolean } = {}
+): Box3DJointEvent[] {
+  if (options.nativeTorque !== undefined && typeof options.nativeTorque !== 'boolean')
+    throw new TypeError('expected a boolean native torque setting');
+  return jointEvents(world, 3, thresholds, options.nativeTorque);
+}
+
+function jointEvents(
+  world: World,
+  dims: 2 | 3,
+  thresholds?: ReadonlyMap<JointHandle, Box2DJointThreshold>,
+  native = false
+) {
+  if (world.dims !== dims)
+    throw new RangeError('Box' + dims + 'D joint events require a ' + dims + 'D world');
   for (const entry of thresholds?.values() ?? []) {
     const { forceThreshold: a, torqueThreshold: b } = entry;
     if (
       (a === undefined && b === undefined) ||
       [a, b].some((x) => x !== undefined && (!Number.isFinite(x) || x < 0))
     )
-      throw new RangeError('invalid Box2D joint event threshold');
+      throw new RangeError('invalid Box' + dims + 'D joint event threshold');
   }
-  const state = world.solver.box2D;
+  const state = dims === 3 ? world.solver.box3D : world.solver.box2D;
   if (!state || state.step !== world.steps) return [];
   const events: Box2DJointEvent[] = [];
   const matches = (joint: JointHandle, force: number, torque: number) => {
@@ -135,21 +144,33 @@ export function box2DJointEvents(
       torque >= (entry?.torqueThreshold ?? Infinity)
     );
   };
+  const torqueOf = (p: { torque: number; nativeTorque?: number }) =>
+    native ? (p.nativeTorque ?? p.torque) : p.torque;
   if (state.history) {
     for (const [joint, loads] of state.history) {
-      const trigger = loads.find((load) => matches(joint, load.force, load.torque));
-      if (trigger) events.push({ step: state.step, joint, ...trigger });
+      const trigger = loads.find((load) => matches(joint, load.force, torqueOf(load)));
+      if (trigger)
+        events.push({
+          step: state.step,
+          joint,
+          substep: trigger.substep,
+          force: trigger.force,
+          torque: torqueOf(trigger),
+        });
     }
   } else
-    for (const [joint, { force, torque }] of state.joints)
+    for (const [joint, load] of state.joints) {
+      const { force } = load,
+        torque = torqueOf(load);
       if (matches(joint, force, torque)) events.push({ step: state.step, joint, force, torque });
+    }
   return events.sort((a, b) => a.joint - b.joint);
 }
 
 type State = NonNullable<World['solver']['box2D']>;
-export const planarJoint = Symbol('ordered joint pass');
-export type PlanarResponse = JointResponse & { readonly [planarJoint]?: PlanarGraph };
-type JointRow = Row & { readonly component?: string };
+export const orderedJoint = Symbol('ordered joint pass');
+export type OrderedResponse = JointResponse & { readonly [orderedJoint]?: OrderedGraph };
+type JointRow = Row & { readonly component?: string; readonly bearingAxis?: true };
 type JointBlock = {
   readonly handle: JointHandle;
   readonly key: string;
@@ -186,24 +207,24 @@ function moved(world: World, body: SolverBody): SolverBody {
 
 /** One colour per whole joint or contact manifold. Reserve surviving graph
  * entries first so losing a neighbour cannot reorder an existing mechanism. */
-export class PlanarGraph {
+export class OrderedGraph {
   private readonly groups: Group[] = [];
   private readonly previous: State | undefined;
   private readonly state: State;
-  readonly responses = new Map<JointHandle, PlanarResponse>();
+  readonly responses = new Map<JointHandle, OrderedResponse>();
   readonly contactOrder: number[] = [];
   constructor(
     private readonly world: World,
     private readonly dt: number,
     tuning?: StepHooks['jointResponse'],
-    private readonly frame?: PlanarFrame
+    private readonly frame?: BoxFrame
   ) {
-    const old = world.solver.box2D;
+    const old = world.dims === 3 ? world.solver.box3D : world.solver.box2D;
     this.previous = old?.step === world.steps ? old : undefined;
     this.state = { step: world.steps + 1, colors: new Map(), joints: new Map() };
     for (const h of world.joints.byHandle.keys()) {
       const { hertz, dampingRatio } = tuning?.get(h) ?? { hertz: 60, dampingRatio: 2 };
-      this.responses.set(h, { hertz, dampingRatio, [planarJoint]: this });
+      this.responses.set(h, { hertz, dampingRatio, [orderedJoint]: this });
     }
   }
 
@@ -250,6 +271,7 @@ export class PlanarGraph {
       joint.localAnchorA,
       joint.localAnchorB,
       joint.reference,
+      ...(this.world.dims === 3 ? [joint.localAxisA, joint.localAxisB, joint.axle] : []),
       joint.restLength,
       joint.limits,
       identity(first.a),
@@ -264,14 +286,38 @@ export class PlanarGraph {
     for (const [i, row] of rows.entries()) {
       // Motors and explicit springs already have their own bounds or softness.
       // A speculative stop can reach the limit in exactly one step.
+      // A predicted spatial slide can end exactly on its stop. Subtracting
+      // the two world anchors may round through zero. Keep that boundary
+      // hard, switching to position recovery only for actual overtravel.
+      const onSlideStop =
+        this.world.dims === 3 &&
+        (joint.type === 'prismatic' || joint.type === 'wheel') &&
+        (row.lower === 0 || row.upper === 0) &&
+        Math.abs(row.target * this.dt) <=
+          8 *
+            Number.EPSILON *
+            Math.max(1, Math.hypot(...row.a.position), Math.hypot(...row.b.position));
       const speculative =
-        (row.lower === 0 && row.target < 0) || (row.upper === 0 && row.target > 0);
-      row.planar = { order: 0, ...(!row.component && !speculative && { gain }) };
+        onSlideStop || (row.lower === 0 && row.target < 0) || (row.upper === 0 && row.target > 0);
+      row.planar = {
+        order: 0,
+        ...(!row.component &&
+          !speculative &&
+          (this.world.dims === 2 || row.softness === undefined) && { gain }),
+      };
       if (!warm) row.impulse = 0;
       const impulse = carry?.[i];
       if (impulse !== undefined && Number.isFinite(impulse) && row.mass)
         row.impulse = Math.max(row.lower ?? -Infinity, Math.min(row.upper ?? Infinity, impulse));
     }
+    if (this.world.dims === 3 && carry)
+      for (const [i, r] of rows.entries()) {
+        const limit = r.blockDrive?.limit ?? r.planarDrive?.limit;
+        if (limit === undefined || !Number.isFinite(limit)) continue;
+        const block = rows.slice(i, i + (r.blockDrive ? 3 : 2));
+        const size = Math.hypot(...block.map((p) => p.impulse));
+        if (size > limit) for (const axis of block) axis.impulse *= limit / size;
+      }
     this.groups.push({
       key: 'j' + handle,
       rows,
@@ -281,13 +327,22 @@ export class PlanarGraph {
     });
   }
 
-  prepare(points: SolverBatch['points']) {
+  prepare(
+    points: SolverBatch['points'],
+    patches: readonly { start: number; rows: SolverBatch['points']; graphKey?: string }[]
+  ) {
+    let next = 0;
     for (let start = 0; start < points.length;) {
       const { contact } = points[start]!;
+      const patch = patches[next];
+      const held = patch?.start === start ? patch : undefined;
       let end = start + 1;
-      while (end < points.length && points[end]!.contact === contact) end++;
+      if (held) {
+        end = start + held.rows.length;
+        next++;
+      } else while (end < points.length && points[end]!.contact === contact) end++;
       this.groups.push({
-        key: 'c' + contact.colliderA + ',' + contact.colliderB,
+        key: held?.graphKey ?? 'c' + contact.colliderA + ',' + contact.colliderB,
         rows: points.slice(start, end).map((p) => p.normal),
         start,
         color: -1,
@@ -296,6 +351,13 @@ export class PlanarGraph {
     }
     const occupied = new Map<number, number>();
     const assign = (group: Group, restore: boolean) => {
+      // A single native mesh contact can span several normal clusters.
+      // All of them occupy the same graph entry.
+      const shared = this.state.colors.get(group.key);
+      if (shared !== undefined) {
+        group.color = shared;
+        return;
+      }
       const { a, b } = group.passive ?? group.rows[0]!;
       const slots = [a.slot, b.slot].filter((i) => dynamicSlot(this.world, i));
       const used = slots.reduce((mask, i) => mask | (occupied.get(i) ?? 0), 0);
@@ -365,16 +427,32 @@ export class PlanarGraph {
       }
       let x = 0,
         y = 0,
-        z = 0;
+        z = 0,
+        tx = 0,
+        ty = 0,
+        tz = 0;
       const kind = this.world.joints.byHandle.get(joint.handle)?.type;
+      let bearing = 0,
+        axial = 0,
+        hasBearing = false;
       for (const row of rows) {
         if (kind === 'prismatic' && row.component === 'spring') continue;
         x += row.linear[0]! * row.impulse;
         y += row.linear[1]! * row.impulse;
-        // Box2D excludes the revolute spring from its reported axial torque.
-        const hingeSpring = kind === 'revolute' && row.component === 'spring';
-        if (!hingeSpring && !row.linear[0] && !row.linear[1] && !row.linear[2])
-          z += row.angularB[2]! * row.impulse;
+        z += row.linear[2]! * row.impulse;
+        // Both Box schedules exclude the revolute spring. Spatial wheel
+        // events measure only the spin motor in the torque channel.
+        if ((kind === 'revolute' || kind === 'hinge') && row.component === 'spring') continue;
+        if (this.world.dims === 3 && kind === 'wheel' && row.component !== 'motor') continue;
+        if (!row.linear[0] && !row.linear[1] && !row.linear[2]) {
+          if (row.bearingAxis) {
+            bearing = Math.hypot(bearing, row.impulse);
+            hasBearing = true;
+          } else axial += row.impulse;
+          tx += row.angularB[0]! * row.impulse;
+          ty += row.angularB[1]! * row.impulse;
+          tz += row.angularB[2]! * row.impulse;
+        }
       }
       // Force thresholds see the biased impulse. Readback and the next
       // warm start use the final relaxed impulse instead.
@@ -385,11 +463,13 @@ export class PlanarGraph {
       for (const [i, r] of rows.entries()) r.impulse = next[i]?.impulse ?? 0;
       this.state.joints.set(joint.handle, {
         key: joint.key,
+        ...(hasBearing && { nativeTorque: Math.hypot(bearing, axial) / this.dt }),
         impulses: rows.map((r) => r.impulse),
-        force: Math.hypot(x, y) / this.dt,
-        torque: Math.abs(z) / this.dt,
+        force: (this.world.dims === 3 ? Math.hypot(x, y, z) : Math.hypot(x, y)) / this.dt,
+        torque: (this.world.dims === 3 ? Math.hypot(tx, ty, tz) : Math.abs(tz)) / this.dt,
       });
     }
-    this.world.solver.box2D = this.state;
+    if (this.world.dims === 3) this.world.solver.box3D = this.state;
+    else this.world.solver.box2D = this.state;
   }
 }

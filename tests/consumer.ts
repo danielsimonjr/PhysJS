@@ -1,6 +1,20 @@
 // Compile the public entry points in a consumer without workspace path aliases,
 // ambient Node or Bun types, or skipped declaration checks.
 import {
+  type PersistentLoad,
+  type BodyMassProperties,
+  getBodyMassProperties,
+  effectiveMassAtPoint,
+  getAdditionalMass,
+  setAdditionalMass,
+  getPersistentLoad,
+  setPersistentLoad,
+  addPersistentLoad,
+  clearPersistentLoad,
+  type TireFourPointOptions,
+  type TireTreadOptions,
+  sampleTireTread,
+  sampleTireFourPoint,
   type Fmi2Instance,
   type Fmi2ModelExchange,
   type Fmi3ModelExchange,
@@ -162,6 +176,33 @@ import type {
   JointHandle,
   PlanetaryRecord,
 } from '@danielsimonjr/physjs-core';
+
+export function loadBody(
+  world: World,
+  body: BodyHandle,
+  mass: ColliderMassProperties,
+  initial: PersistentLoad
+) {
+  setAdditionalMass(world, body, mass);
+  const properties: BodyMassProperties = getBodyMassProperties(world, body);
+  setPersistentLoad(world, body, initial);
+  clearPersistentLoad(world, body, 'torque');
+  addPersistentLoad(world, body, { force: [1, 0, 0], point: [0, 1, 0] });
+  return {
+    properties,
+    load: getPersistentLoad(world, body),
+    extra: getAdditionalMass(world, body),
+    response: effectiveMassAtPoint(world, body, [0, 1, 0], [1, 0, 0]),
+  };
+}
+
+export function roadContacts(world: World, disc: TireFourPointOptions, tire: TireTreadOptions) {
+  return {
+    disc: sampleTireFourPoint(world, disc),
+    tread: sampleTireTread(world, tire),
+    hooks: box3DContactHooks(world, { recycleSolids: true, substeps: 4 }),
+  };
+}
 
 export function rotor() {
   const world = createWorld({ dims: 3 });

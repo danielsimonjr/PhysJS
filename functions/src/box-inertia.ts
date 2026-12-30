@@ -12,7 +12,7 @@ import { getBodyType, isBodyEnabled } from './world/bodies';
 import { requireSlot } from './world/handles';
 import { constrainVelocity } from './world/mobility';
 
-function current(world: World, body: BodyHandle) {
+export function currentBoxInertia(world: World, body: BodyHandle) {
   const slot = requireSlot(world.bodies, body);
   const inverse = Array.from(world.bodies.fields.inverseInertia.subarray(3 * slot, 3 * slot + 3));
   const q = bodyPose(world, body).rotation;
@@ -41,7 +41,7 @@ function validate(matrix: readonly number[]) {
 /** Ignore single-precision rounding of a tensor already consistent with its body. */
 export function hasPendingInertia(world: World, body: BodyHandle, matrix: readonly number[]) {
   validate(matrix);
-  const expected = current(world, body);
+  const expected = currentBoxInertia(world, body);
   const tolerance = 1e-5 * Math.max(...matrix.map(Math.abs), ...expected.map(Math.abs));
   return matrix.some((x, i) => Math.abs(x - expected[i]!) > tolerance);
 }
@@ -82,7 +82,7 @@ export class BoxInertia {
 
   preserve(body: BodyHandle) {
     if (this.world.dims === 3 && !this.pending.has(body))
-      this.pending.set(body, current(this.world, body));
+      this.pending.set(body, currentBoxInertia(this.world, body));
   }
 
   impulse(body: BodyHandle, value: number[], point?: number[]) {

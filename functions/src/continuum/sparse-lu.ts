@@ -12,7 +12,7 @@ type Model = Omit<Structure, 'type' | 'stiffness' | 'rest' | 'elements'> & {
 };
 
 /** Assemble the full nonsymmetric free tangent, including inertia, and
- * backtrack on the residual alone. The caller owns the material history. */
+ * backtrack on the residual or an optional conservative potential. The caller owns the material history. */
 export function solveSparseLU<History>(
   model: Model,
   initial: History,
@@ -21,7 +21,7 @@ export function solveSparseLU<History>(
     prior: History,
     add: SpatialAdd,
     rate?: TrialRate
-  ) => { internal: Float64Array; elements: History },
+  ) => { internal: Float64Array; elements: History; staticPotential?: number },
   options: SparseSolidSolverOptions,
   dt?: number,
   incrementalDynamics = false,
@@ -49,7 +49,7 @@ export function solveSparseLU<History>(
       ...(model.prescribed && { prescribed: model.prescribed }),
       evaluate(u, prior, rate) {
         const matrix = system(model.free.length);
-        const { internal, elements } = assemble(
+        const { internal, elements, staticPotential } = assemble(
           u,
           prior,
           (row, col, v) => {
@@ -62,6 +62,7 @@ export function solveSparseLU<History>(
         return {
           internal,
           history: elements,
+          ...(staticPotential === undefined ? {} : { strainEnergy: staticPotential }),
           tangent(inertia, rhs, massScale) {
             if (model.massMatrix)
               addReduced(model.massMatrix, massScale, index, (i, j, v) => matrix.add(i, j, v));

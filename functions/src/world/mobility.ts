@@ -126,6 +126,8 @@ export function setBodyType(world: World, body: BodyHandle, type: BodyTypeName):
   world.locks?.delete(body);
   world.targets?.delete(body);
   world.solver.bodyOptions?.delete(body);
+  const loads = world.bodies.persistentLoads;
+  if (loads?.delete(body) && !loads.size) delete world.bodies.persistentLoads;
   for (const v of [fields.force, fields.torque]) v.fill(0, 3 * slot, 3 * slot + 3);
   if (!BODY_TYPES[index]!.integrates) {
     fields.linearVelocity.fill(0, 3 * slot, 3 * slot + 3);

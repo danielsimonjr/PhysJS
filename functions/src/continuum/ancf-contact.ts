@@ -73,7 +73,7 @@ export interface AncfCableContactReport {
   readonly frictionPower: number;
 }
 
-function subset(input: readonly number[] | undefined, n: number) {
+export function subset(input: readonly number[] | undefined, n: number) {
   if (input === undefined) return Array.from({ length: n }, (_, i) => i);
   if (
     !Array.isArray(input) ||
@@ -85,10 +85,13 @@ function subset(input: readonly number[] | undefined, n: number) {
   return [...input].sort((a, b) => a - b);
 }
 
-export function contactInput(contact: AncfCableContact, count: number): AncfCableContact {
-  fields('cable sphere contact', contact, [
+export function validateContact(
+  contact: Omit<AncfCableContact, 'spheres'>,
+  field: 'spheres' | 'pairs'
+) {
+  fields('cable contact', contact, [
     'cableRadius',
-    'spheres',
+    field,
     'law',
     'normalStiffness',
     'normalDamping',
@@ -111,6 +114,10 @@ export function contactInput(contact: AncfCableContact, count: number): AncfCabl
     scalar('maxPenetrationFraction', contact.maxPenetrationFraction) >= 1
   )
     throw new RangeError('Expected maxPenetrationFraction below one');
+}
+
+export function contactInput(contact: AncfCableContact, count: number): AncfCableContact {
+  validateContact(contact, 'spheres');
   if (!Array.isArray(contact.spheres) || !contact.spheres.length)
     throw new RangeError('Expected cable contact spheres');
   const spheres = Array.from(contact.spheres, (p: AncfCableSphere) => {
@@ -141,7 +148,7 @@ export function contactInput(contact: AncfCableContact, count: number): AncfCabl
 
 // Bézier convex hull relative to the sphere. Its four controls move
 // linearly with both the positions and the slopes during one sweep.
-function controls(m: Model, u: Float64Array, e: Element, center: readonly number[]) {
+export function controls(m: Model, u: Float64Array, e: Element, center: readonly number[]) {
   const groups = [0, 3, 6, 9].map((base) =>
     xyz.map((k) => {
       const i = e.dofs[base + k]!;
@@ -155,7 +162,7 @@ function controls(m: Model, u: Float64Array, e: Element, center: readonly number
     groups[2]!,
   ];
 }
-function cubic(p: V[]) {
+export function cubic(p: V[]) {
   const [a, b, c, d] = p as [V, V, V, V];
   const coefficients = [
     a,
@@ -237,6 +244,55 @@ export function advanceContact(
   return { ...config, spheres };
 }
 
+// Shared constitutive law and directional derivative on a smooth
+// contact branch. A zero step selects the static force.
+export function cableLaw(
+  config: Omit<AncfCableContact, 'spheres'>,
+  normal: V,
+  depth: number,
+  relative: V,
+  dt: number,
+  inverseStep: number
+) {
+  const speed = dot(relative, normal);
+  const slip = sub(relative, scale(normal, speed));
+  const slipSpeed = length(slip);
+  const hertz = config.law === 'hertz';
+  const factor = hertz ? Math.sqrt(depth) : 1;
+  const cn = dt ? (config.normalDamping ?? 0) : 0;
+  const ct = dt ? (config.shearDamping ?? 0) + dt * (config.shearStiffness ?? 0) : 0;
+  const k = config.normalStiffness;
+  const elastic = factor * k * depth;
+  // During the first compressive increment, damp only the part of
+  // the closure that has actually penetrated the collision envelope.
+  const limited = inverseStep > 0 && speed < -depth * inverseStep;
+  const normalSpeed = limited ? -depth * inverseStep : speed;
+  const normalForce = Math.max(0, elastic - factor * cn * normalSpeed);
+  const limit = (config.friction ?? 0) * normalForce;
+  const sliding = ct * factor * slipSpeed > limit;
+  const tau = sliding ? limit / slipSpeed : ct * factor;
+  const force = sub(scale(normal, normalForce), scale(slip, tau));
+  const energy = (elastic * depth) / (hertz ? 2.5 : 2);
+  const loss = (elastic - normalForce) * speed,
+    slipLoss = tau * slipSpeed ** 2;
+  function derivative(dn: V, dDepth: number, dRelative: V) {
+    const dSpeed = dot(dRelative, normal) + dot(relative, dn);
+    const dSlip = sub(dRelative, add(scale(normal, dSpeed), scale(dn, speed)));
+    const dFactor = hertz ? (0.5 * dDepth) / factor : 0;
+    const dForce =
+      factor * (k * dDepth - cn * (limited ? -dDepth * inverseStep : dSpeed)) +
+      (dFactor * normalForce) / factor;
+    const dTau = sliding
+      ? (config.friction! * dForce - (tau * dot(slip, dSlip)) / slipSpeed) / slipSpeed
+      : ct * dFactor;
+    return sub(
+      add(scale(dn, normalForce), scale(normal, dForce)),
+      add(scale(dSlip, tau), scale(slip, dTau))
+    );
+  }
+  return { force, normalForce, slipSpeed, sliding, energy, loss, slipLoss, derivative };
+}
+
 /** Evaluate the external cable load and add its negative derivative to
  * the internal-force tangent. Velocity changes by inverseStep times
  * the displacement variation during an implicit stage. */
@@ -292,30 +348,17 @@ export function cableContact(
       add(dt ? p.velocity! : zero, cross(spin, offset)),
       add(v, cross(omega, arm))
     );
-    const speed = dot(relative, normal);
-    const slip = sub(relative, scale(normal, speed));
-    const slipSpeed = length(slip);
-    const hertz = config.law === 'hertz';
-    const factor = hertz ? Math.sqrt(depth) : 1;
-    const cn = dt ? (config.normalDamping ?? 0) : 0;
-    const ct = dt ? (config.shearDamping ?? 0) + dt * (config.shearStiffness ?? 0) : 0;
-    const k = config.normalStiffness;
-    const elastic = factor * k * depth;
-    // During the first compressive increment, damp only the part of
-    // the closure that has actually penetrated the collision envelope.
-    const limited = inverseStep > 0 && speed < -depth * inverseStep;
-    const normalSpeed = limited ? -depth * inverseStep : speed;
-    const normalForce = Math.max(0, elastic - factor * cn * normalSpeed);
-    const limit = (config.friction ?? 0) * normalForce;
-    const sliding = ct * factor * slipSpeed > limit;
-    const tau = sliding ? limit / slipSpeed : ct * factor;
-    const force = sub(scale(normal, normalForce), scale(slip, tau));
+    const { force, normalForce, slipSpeed, sliding, energy, loss, slipLoss, derivative } = cableLaw(
+      config,
+      normal,
+      depth,
+      relative,
+      dt,
+      inverseStep
+    );
     const moment = cross(force, arm);
     const g = scale(cross(moment, s), 1 / ss);
     const torque = add(cross(offset, force), scale(s, dot(s, moment) / ss));
-    const energy = (elastic * depth) / (hertz ? 2.5 : 2);
-    const loss = (elastic - normalForce) * speed,
-      slipLoss = tau * slipSpeed ** 2;
     pressureEnergy += energy;
     dampingPower += loss;
     frictionPower += slipLoss;
@@ -372,19 +415,7 @@ export function cableContact(
         sub(cross(spin, dOffset), dv),
         add(cross(dOmega, arm), cross(omega, dArm))
       );
-      const dSpeed = dot(dRelative, normal) + dot(relative, dn);
-      const dSlip = sub(dRelative, add(scale(normal, dSpeed), scale(dn, speed)));
-      const dFactor = hertz ? (0.5 * dDepth) / factor : 0;
-      const dForce =
-        factor * (k * dDepth - cn * (limited ? -dDepth * inverseStep : dSpeed)) +
-        (dFactor * normalForce) / factor;
-      const dTau = sliding
-        ? (config.friction! * dForce - (tau * dot(slip, dSlip)) / slipSpeed) / slipSpeed
-        : ct * dFactor;
-      const df = sub(
-        add(scale(dn, normalForce), scale(normal, dForce)),
-        add(scale(dSlip, tau), scale(slip, dTau))
-      );
+      const df = derivative(dn, dDepth, dRelative);
       const dMoment = add(cross(df, arm), cross(force, dArm));
       const dg = scale(sub(add(cross(dMoment, s), cross(moment, ds)), scale(g, dss)), 1 / ss);
       for (const [i, id] of e.dofs.entries()) {

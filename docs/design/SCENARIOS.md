@@ -274,3 +274,7 @@ softClusterJoints:
 ```
 
 Run `node examples/cluster-stage.mjs` after building to load the complete [slider and rotating disk](../../examples/cluster-stage.yaml). The carriage travels to 0.2 m and the disk reaches its angular stop at a relative twist of 0.5 rad. The stops balance the 100 N slider and 20 N m hinge commands. The example reverses the slider, disengages the hinge motor and stops, then checks replay through the opposite end of travel.
+
+### Persistent body loads
+
+Set `persistentLoad` on a dynamic asset or an instance. The value on an instance replaces the complete asset load, and `{}` clears it. A `force` is a world vector in N. A `torque` is a world vector in N m, with one z component in a planar scene. An optional world `point` requires a force. The moment arm is measured once after collider mass updates. See the [three rotor example](../../examples/persistent-loads.yaml) and [runtime controls](MOTION.md#persistent-forces-and-torques).

@@ -57,7 +57,7 @@ export interface VehicleCardanState extends VehicleCardan {
   /** Intermediate angle and speed. Present for a double Cardan assembly. */
   readonly intermediateAngle?: number;
   readonly intermediateSpeed?: number;
-  /** Torques on the handwheel and output shaft about their signed axes in N m. */
+  /** Torques on the upper rotor (handwheel or sleeve) and output shaft about their signed axes in N m. */
   readonly handwheelTorque: number;
   readonly outputTorque: number;
   /** Peak absolute right-angle error (rad) and cross center separation (m). */

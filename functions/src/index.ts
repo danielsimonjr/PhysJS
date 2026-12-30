@@ -135,6 +135,13 @@ export {
   validateShape,
 } from './collision/shapes';
 export { applyForce, applyTorque } from './dynamics/loads';
+export {
+  setPersistentLoad,
+  addPersistentLoad,
+  clearPersistentLoad,
+  getPersistentLoad,
+  type PersistentLoad,
+} from './dynamics/persistent-loads';
 export type { LoadAdder } from './dynamics/loads';
 export { isSleeping, wakeBody } from './dynamics/sleep';
 export {
@@ -237,6 +244,7 @@ export * from './tensor';
 export { createWasmStepper, type WasmOptions, type WasmStepper } from './wasm';
 export { frustumHull } from './collision/hull';
 export * from './dynamics/actions';
+export * from './dynamics/mass-properties';
 export { applyWind, type WindLoad, type WindOptions } from './box-wind';
 export { setKinematicTarget } from './world/targets';
 export * from './continuum';
@@ -279,6 +287,8 @@ export {
   setSurfaceVelocity,
   setMaterialRules,
   setDensity,
+  getAdditionalMass,
+  setAdditionalMass,
   setColliderMass,
 } from './world/colliders';
 export * from './collision/terrain';
@@ -319,7 +329,16 @@ export * from './hydraulics';
 export * from './hydraulic-step';
 export { tmeasyNormalForce, type TMeasyCurve, type TMeasyModel } from './tmeasy';
 export {
+  sampleTireFourPoint,
+  type TireFourPointContact,
+  type TireFourPointOptions,
+  type TireFourPointSample,
+} from './tire-four-point';
+export {
   sampleTireEnvelope,
+  sampleTireTread,
+  type TireTreadOptions,
+  type TireTreadSample,
   type TireEnvelopeContact,
   type TireEnvelopeOptions,
 } from './tire-envelope';
@@ -359,6 +378,9 @@ export type { BoxWorldSettings } from './box-world';
 export {
   box2DContactHooks,
   box2DJointEvents,
+  box3DJointEvents,
+  type Box3DJointEvent,
+  type Box3DJointThreshold,
   type Box2DContactOptions,
   type Box2DJointEvent,
   type Box2DJointThreshold,

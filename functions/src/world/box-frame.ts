@@ -1,11 +1,23 @@
-/** A single Box2D contact discovery interval with several internal sweeps. */
-import type { BodyHandle, JointHandle, ContactManifold, World } from '@danielsimonjr/physjs-core';
-import { bodyPose, pointToLocal, pointToWorld } from '../collision/pose';
-import { dot, sub, type Vec } from '../collision/vector';
-import { framedResponse, planarSubsteps, type PlanarDriveData } from '../dynamics/box-planar';
+/** A single Box2D or Box3D contact discovery interval with several internal sweeps. */
+import { quaternionRotate } from '@danielsimonjr/mathts-functions';
+import type {
+  CachedImpulse,
+  BodyHandle,
+  JointHandle,
+  ContactManifold,
+  World,
+} from '@danielsimonjr/physjs-core';
+import { bodyPose, directionToLocal, pointToWorld } from '../collision/pose';
+import { add, dot, sub, type Vec } from '../collision/vector';
+import { framedResponse, boxSubsteps, isOrdered } from '../dynamics/box-settings';
+import type { PlanarDriveData } from '../dynamics/box-planar';
+import { currentBoxInertia } from '../box-inertia';
 import { updateSleep } from '../dynamics/sleep';
 import {
   normalizedRotation,
+  cachedConstraintInertia,
+  retainedContactPatch,
+  type ContactMaterial,
   type SolverBatch,
   type StepHooks,
   type SolvedContact,
@@ -13,11 +25,15 @@ import {
 } from '../dynamics/solver';
 import { requireSlot } from './handles';
 import { targetsAt } from './island-step';
+import { startTargets } from './targets';
 import { queueContactReports } from './events';
 
 type Graph = NonNullable<World['solver']['box2D']>;
 type Anchor = {
   travel: number;
+  readonly initialGap: number;
+  previous?: CachedImpulse;
+  persisted?: boolean;
   readonly contact: ContactManifold;
   readonly position: readonly [number, number, number];
   readonly arms: { a: Vec; b: Vec };
@@ -30,12 +46,21 @@ type Anchor = {
 function speed(world: World, handle: BodyHandle, r: Vec, n: Vec) {
   const i = 3 * requireSlot(world.bodies, handle);
   const { linearVelocity: v, angularVelocity: w } = world.bodies.fields;
-  return n[0]! * (v[i]! - w[i + 2]! * r[1]!) + n[1]! * (v[i + 1]! + w[i + 2]! * r[0]!);
+  const x = v[i]! - w[i + 2]! * r[1]!,
+    y = v[i + 1]! + w[i + 2]! * r[0]!;
+  if (world.dims === 2) return n[0]! * x + n[1]! * y;
+  return (
+    n[0]! * (x + w[i + 1]! * r[2]!) +
+    n[1]! * (y - w[i]! * r[2]!) +
+    n[2]! * (v[i + 2]! + w[i]! * r[1]! - w[i + 1]! * r[0]!)
+  );
 }
 
 /** All per-pass mutations stay on the private trial world. The caller can
  * run the same row batches locally or dispatch independent islands. */
-export class PlanarFrame {
+export class BoxFrame {
+  readonly spatial: boolean;
+  private readonly tensors = new Map<BodyHandle, readonly number[]>();
   readonly count: number;
   readonly h: number;
   index = 0;
@@ -53,38 +78,83 @@ export class PlanarFrame {
     private readonly world: World,
     private readonly dt: number,
     private readonly hooks: StepHooks,
-    contacts: ContactManifold[]
+    contacts: ContactManifold[],
+    overrides: ReadonlyMap<ContactManifold, ContactMaterial>
   ) {
-    this.count = planarSubsteps(hooks.contactResponse);
+    this.spatial = world.dims === 3;
+    this.count = boxSubsteps(hooks.contactResponse);
     this.h = dt / this.count;
     if (!(this.h > 0 && Number.isFinite(1 / this.h)))
-      throw new RangeError('invalid Box2D substep duration');
+      throw new RangeError('invalid Box substep duration');
     this.startTime = world.time;
     this.step = world.steps + 1;
     this.force = world.bodies.fields.force.slice();
     this.torque = world.bodies.fields.torque.slice();
-    if (world.targets?.size) this.initial = structuredClone(world);
+    if (world.targets?.size) {
+      this.initial = structuredClone(world);
+      // A target has a prescribed approach speed before the first pass.
+      // Compute it on the private pose copy so interpolation starts at t=0.
+      if (this.spatial) startTargets(this.initial, dt);
+    }
+    if (this.spatial && isOrdered(hooks.contactResponse))
+      for (const j of world.joints.byHandle.values())
+        for (const h of [j.bodyA, j.bodyB])
+          if (!world.bodies.disabled?.has(h) && !this.tensors.has(h))
+            this.tensors.set(
+              h,
+              hooks[cachedConstraintInertia]?.get(h) ?? currentBoxInertia(world, h)
+            );
+    const velocities = this.initial ?? world;
     if (world.solver.options?.warmStart === false) world.solver.cache.clear();
-    for (const contact of contacts) {
-      const { bodyA, bodyB, normal } = contact;
+    for (const original of contacts) {
+      const patch = overrides.get(original)?.[retainedContactPatch];
+      if (patch === false) continue;
+      const m = patch?.contact ?? original;
+      const { bodyA, bodyB, normal } = m;
+      if (this.spatial)
+        for (const handle of [bodyA, bodyB]) {
+          if (!this.tensors.has(handle))
+            this.tensors.set(
+              handle,
+              hooks[cachedConstraintInertia]?.get(handle) ?? currentBoxInertia(world, handle)
+            );
+        }
       const a = bodyPose(world, bodyA),
         b = bodyPose(world, bodyB);
-      for (const { position } of contact.points) {
-        const arms = { a: sub(position, a.position), b: sub(position, b.position) };
-        this.anchors.set(position, {
+      // The patch solve is ordered by footprint, but reports and events
+      // need one contiguous group per triangle with its own point count.
+      const held = new Map<Vec, Anchor>();
+      for (const [index, { position }] of m.points.entries()) {
+        const contact = patch?.sources[index] ?? m;
+        const old = patch?.moving ? patch.recycled?.[index] : undefined;
+        const arms = old
+          ? {
+              a: quaternionRotate([...old.meshAnchor!.rotationA], [...old.localA!]),
+              b: quaternionRotate([...old.meshAnchor!.rotationB], [...old.localB!]),
+            }
+          : { a: sub(position, a.position), b: sub(position, b.position) };
+        // Recycled arms need not coincide at the new frame boundary.
+        // The incoming depth already includes that previous travel.
+        const initialGap = old
+          ? dot(sub(add(b.position, arms.b), add(a.position, arms.a)), normal)
+          : 0;
+        held.set(position, {
           travel: 0,
+          initialGap,
           contact,
           position,
           arms,
-          localA: pointToLocal(a, position),
-          localB: pointToLocal(b, position),
+          localA: directionToLocal(a, arms.a),
+          localB: directionToLocal(b, arms.b),
           approachSpeed: Math.max(
             0,
-            speed(world, bodyA, arms.a, normal) - speed(world, bodyB, arms.b, normal)
+            speed(velocities, bodyA, arms.a, normal) - speed(velocities, bodyB, arms.b, normal)
           ),
           normal: { impulse: 0 },
         });
       }
+      for (const source of patch ? new Set(patch.sources) : [original])
+        for (const { position } of source.points) this.anchors.set(position, held.get(position)!);
     }
   }
 
@@ -94,7 +164,7 @@ export class PlanarFrame {
     const { bodyA, bodyB, normal } = anchor.contact;
     const a = pointToWorld(bodyPose(this.world, bodyA), anchor.localA);
     const b = pointToWorld(bodyPose(this.world, bodyB), anchor.localB);
-    return dot(sub(b, a), normal);
+    return dot(sub(b, a), normal) - anchor.initialGap;
   }
 
   begin(i: number): StepHooks {
@@ -107,6 +177,7 @@ export class PlanarFrame {
     return {
       ...hooks,
       contactResponse: framedResponse(hooks.contactResponse!, this),
+      ...(this.spatial && { [cachedConstraintInertia]: this.tensors }),
       [normalizedRotation]: hooks[normalizedRotation] ?? {
         maxSpeed: Math.PI / (4 * this.dt),
         fastRotation: new Set(),
@@ -139,10 +210,24 @@ export class PlanarFrame {
     for (const p of points) {
       const anchor = this.anchors.get(p.position)!;
       anchor.normal.impulse += p.normal.impulse;
+      if (this.spatial && !this.index) anchor.persisted = p.persisted;
     }
-    for (const [joint, { force, torque }] of this.world.solver.box2D!.joints) {
+    if (this.spatial) {
+      // The selected anchors are held for the entire frame. Carry only
+      // this pass's impulses, even when inter-frame warm starting is off.
+      for (const entries of this.world.solver.cache.values())
+        for (const entry of entries) this.anchors.get(entry.position)!.previous = entry;
+    }
+    const graph = this.spatial ? this.world.solver.box3D : this.world.solver.box2D;
+    if (!graph) return;
+    for (const [joint, { force, torque, nativeTorque }] of graph.joints) {
       const loads = this.history.get(joint) ?? [];
-      loads.push({ substep: this.index + 1, force, torque });
+      loads.push({
+        substep: this.index + 1,
+        force,
+        torque,
+        ...(nativeTorque !== undefined && { nativeTorque }),
+      });
       this.history.set(joint, loads);
     }
   }
@@ -151,7 +236,10 @@ export class PlanarFrame {
     const { world, dt, hooks } = this;
     world.time = this.startTime + dt;
     world.steps = this.step;
-    world.solver.box2D = { ...world.solver.box2D!, step: this.step, history: this.history };
+    if (this.spatial && world.solver.box3D)
+      world.solver.box3D = { ...world.solver.box3D, step: this.step, history: this.history };
+    if (!this.spatial)
+      world.solver.box2D = { ...world.solver.box2D!, step: this.step, history: this.history };
     if (world.solver.options?.warmStart === false) world.solver.cache.clear();
     queueContactReports(world, [...this.anchors.values()], dt);
     updateSleep(world, dt);

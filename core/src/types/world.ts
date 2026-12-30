@@ -7,7 +7,7 @@ import type { BodyHandle } from './body';
 import type { BodyFieldName } from '../catalog/body-fields';
 import type { IntegratorName } from '../catalog/integrators';
 import type { SupportedDims } from '../config';
-import type { ColliderStore } from './collider';
+import type { ColliderMassProperties, ColliderStore } from './collider';
 import type { BroadphaseState } from './collision';
 import type { PhysicsEvent } from './events';
 import type { JointStore } from './joint';
@@ -32,6 +32,10 @@ export interface WorldOptions {
 export interface BodyStore {
   /** Solver frame in authored coordinates for bodies with automatic mass frames. */
   massFrames?: Map<BodyHandle, { position: number[]; rotation: number[] }>;
+  /** Constant world loads, keyed by generation-tagged dynamic bodies. */
+  persistentLoads?: Map<BodyHandle, { force: number[]; torque: number[] }>;
+  /** Mass added to collider-derived properties in the original body frame. */
+  additionalMass?: Map<BodyHandle, number | ColliderMassProperties>;
   /** Paused bodies retain their slots and component state. */
   disabled?: Map<BodyHandle, true>;
   /** Slots allocated in every column. */

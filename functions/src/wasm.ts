@@ -2,6 +2,7 @@ import { disabledSlot } from './world/handles';
 import { BODY_TYPES, type World } from '@danielsimonjr/physjs-core';
 import { applyImpulse, type Row, type PairProjector } from './dynamics/solver';
 import { INTEGRATORS, positionModel } from './dynamics/integrators';
+import { loadAtSlot } from './dynamics/persistent-loads';
 import { loadSample, SAMPLE_LAYOUT, torqueAcceleration } from './dynamics/sample';
 import { type step, stepWithPhases } from './world/step';
 import { kernelBytes, simdKernelBytes } from './wasm-bytes';
@@ -101,12 +102,13 @@ export function createWasmPhases(options: WasmOptions = {}) {
         euler.velocity(bodies, slot, sample, dt);
         continue;
       }
-      const alpha = torqueAcceleration(world, slot);
+      const held = loadAtSlot(world, slot);
+      const alpha = torqueAcceleration(world, slot, held?.torque);
       const offset = count * VELOCITY_WIDTH;
       slots[count++] = j;
       for (let k = 0; k < 3; k++) {
         data[offset + k] = v[j + k]!;
-        data[offset + 3 + k] = force[j + k]!;
+        data[offset + 3 + k] = force[j + k]! + (held?.force[k] ?? 0);
         data[offset + 9 + k] = w[j + k]!;
         data[offset + 13 + k] = alpha?.[k] ?? 0;
       }

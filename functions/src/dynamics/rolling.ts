@@ -1,5 +1,5 @@
 /** Rolling and spinning resistance, shared by rigid and reduced-coordinate contacts. */
-import { eigSym3 } from '@danielsimonjr/mathts-functions';
+import { invertResponse } from './response';
 import type { CachedImpulse, ShapeDescriptor } from '@danielsimonjr/physjs-core';
 import { hullInnerRadius } from '../collision/hull';
 import { AXES, add, dot, scale } from '../collision/vector';
@@ -77,34 +77,13 @@ function block<R extends Impulse>(
       response[3 * i + j] = coupling(r, s);
     })
   );
-  const magnitude = Math.max(...response.map(Math.abs));
-  const eigen = new Float64Array(3),
-    basis = new Float64Array(9);
-  if (magnitude > 0)
-    eigSym3(
-      eigen,
-      basis,
-      response.map((v) => v / magnitude)
-    );
-  const matrix = (inverse: boolean) =>
-    rows.map((_, i) =>
-      rows.map((_, j) =>
-        eigen.reduce((sum, value, k) => {
-          if (value <= 1e-12) return sum;
-          const component = basis[3 * k + i]! * basis[3 * k + j]!;
-          return sum + (inverse ? component / value / magnitude : component);
-        }, 0)
-      )
-    );
-  const singular = eigen.filter((v) => v > 1e-12).length < rows.length;
   return {
     kind,
     axes,
     length,
     normals,
     rows,
-    mass: matrix(true),
-    ...(singular && { range: matrix(false) }),
+    ...invertResponse(response, rows.length),
   };
 }
 

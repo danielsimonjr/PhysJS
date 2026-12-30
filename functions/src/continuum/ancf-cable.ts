@@ -18,6 +18,20 @@ import type { SolidSolverOptions, SparseSolidSolverOptions, SparseSolidSolveResu
 import type { Structure } from './structure';
 import { shape, blend } from './ancf-shape';
 import {
+  cablePairs,
+  selfInput,
+  type AncfCableSelfContact,
+  type AncfCablePairReport,
+} from './ancf-self';
+export { closestAncfCablePair } from './ancf-distance';
+export type {
+  AncfCablePair,
+  AncfCableSelfContact,
+  AncfCableContactSide,
+  AncfCablePairPoint,
+  AncfCablePairReport,
+} from './ancf-self';
+import {
   contactInput,
   advanceContact,
   cableContact,
@@ -75,6 +89,8 @@ export interface AncfCableElement {
 export interface AncfCableOptions {
   /** Prescribed or World-coupled spherical contact probes. */
   readonly sphereContact?: AncfCableContact;
+  /** Contact between disjoint patches in this cable network. */
+  readonly selfContact?: AncfCableSelfContact;
   readonly nodes: readonly AncfCableNode[];
   readonly elements: readonly AncfCableElement[];
   /** Uniform acceleration in m/s², default zero. */
@@ -103,6 +119,8 @@ export interface AncfCable extends Omit<Structure, 'type' | 'elements' | 'stiffn
   sphereContact?: AncfCableContact;
   /** Report for the last accepted increment. */
   lastContact?: AncfCableContactReport;
+  readonly selfContact?: AncfCableSelfContact;
+  lastSelfContact?: AncfCablePairReport;
   readonly elements: readonly Element[];
   /** Initial force and energy of elements using the Chrono 10 reference. */
   readonly initialBalance?: { readonly force: Float64Array; readonly energy: number };
@@ -122,7 +140,14 @@ const xyz = [0, 1, 2];
 const six = (name: string, x: unknown) => readValue(name, x, { components: 6, rule: 'finite' });
 
 function initialize(options: AncfCableOptions, sparse: boolean) {
-  fields('ANCF cable', options, ['nodes', 'elements', 'gravity', 'damping', 'sphereContact']);
+  fields('ANCF cable', options, [
+    'nodes',
+    'elements',
+    'gravity',
+    'damping',
+    'sphereContact',
+    'selfContact',
+  ]);
   const { nodes, elements } = options;
   if (!Array.isArray(nodes) || nodes.length < 2 || (!sparse && nodes.length > 256))
     throw new RangeError('Expected at least two nodes, up to 256 for a dense cable');
@@ -254,6 +279,9 @@ function initialize(options: AncfCableOptions, sparse: boolean) {
     throw new RangeError('Every cable node must belong to an element');
   const state = {
     elements: members,
+    ...(options.selfContact !== undefined && {
+      selfContact: selfInput(options.selfContact, members),
+    }),
     ...(options.sphereContact !== undefined && {
       sphereContact: contactInput(options.sphereContact, members.length),
     }),
@@ -575,46 +603,90 @@ function assemble(
 
 // A query evaluates the current geometry at fixed velocity. A trial
 // advances the prescribed centers once from the last accepted increment.
-function includeContact(
-  s: Model,
-  u: Float64Array,
-  elastic: ReturnType<typeof assemble>,
-  add: SpatialAdd,
-  config: AncfCableContact,
-  v: Float64Array | undefined,
-  dt: number,
-  inverseStep: number
-) {
-  const report = cableContact(s, u, config, v, dt, inverseStep, add);
-  for (const [i, f] of report.load.entries()) elastic.internal[i]! -= f;
-  finite(elastic.internal);
-  elastic.potential += report.pressureEnergy;
-  return report;
+interface History {
+  readonly displacement: Float64Array;
+  readonly sphere?: CableContactHistory;
+  readonly pairs?: AncfCableSelfContact;
+  readonly selfReport?: AncfCablePairReport;
 }
 
+function initial(s: Model): History | null {
+  if (!s.sphereContact && !s.selfContact) return null;
+  return {
+    displacement: s.displacement,
+    ...(s.sphereContact && {
+      sphere: {
+        displacement: s.displacement,
+        config: contactInput(s.sphereContact, s.elements.length),
+      },
+    }),
+    ...(s.selfContact && { pairs: selfInput(s.selfContact, s.elements) }),
+  };
+}
+function contacts(
+  s: Model,
+  u: Float64Array,
+  prior: History | null,
+  result: ReturnType<typeof assemble>,
+  add: SpatialAdd,
+  v: Float64Array | undefined,
+  dt: number,
+  rate?: TrialRate,
+  advance = false
+): History | null {
+  if (!prior) return null;
+  const next: History = { displacement: u, ...(prior.pairs && { pairs: prior.pairs }) };
+  const include = (report: AncfCableContactReport | AncfCablePairReport) => {
+    for (const [i, f] of report.load.entries()) result.internal[i]! -= f;
+    finite(result.internal);
+    result.potential = scalar(
+      'contact potential',
+      result.potential + report.pressureEnergy,
+      'finite'
+    );
+  };
+  let sphere: CableContactHistory | undefined;
+  if (prior.sphere) {
+    const config = advance ? advanceContact(s, prior.sphere, u, rate) : prior.sphere.config;
+    const report = cableContact(s, u, config, v, dt, rate?.inverseStep ?? 0, add);
+    include(report);
+    sphere = { config, report, displacement: u };
+  }
+  let selfReport: AncfCablePairReport | undefined;
+  if (prior.pairs) {
+    selfReport = cablePairs(
+      s,
+      u,
+      prior.pairs,
+      v,
+      dt,
+      rate?.inverseStep ?? 0,
+      add,
+      advance ? prior.displacement : undefined
+    );
+    include(selfReport);
+  }
+  return { ...next, ...(sphere && { sphere }), ...(selfReport && { selfReport }) };
+}
 function trial(
   s: Model,
   u: Float64Array,
   add: SpatialAdd,
-  prior: CableContactHistory | null,
+  prior: History | null,
   rate?: TrialRate
 ) {
   const result = assemble(s, u, add, rate);
-  let history: CableContactHistory | null = null;
-  if (prior) {
-    const config = advanceContact(s, prior, u, rate);
-    const report = includeContact(
-      s,
-      u,
-      result,
-      add,
-      config,
-      rate?.velocity,
-      rate ? 1 / rate.inverseStep : 0,
-      rate?.inverseStep ?? 0
-    );
-    history = { displacement: u, config, report };
-  }
+  const history = contacts(
+    s,
+    u,
+    prior,
+    result,
+    add,
+    rate?.velocity,
+    rate ? 1 / rate.inverseStep : 0,
+    rate,
+    true
+  );
   return {
     internal: result.internal,
     history,
@@ -622,18 +694,13 @@ function trial(
   };
 }
 
-function initial(s: Model): CableContactHistory | null {
-  return s.sphereContact
-    ? { displacement: s.displacement, config: contactInput(s.sphereContact, s.elements.length) }
-    : null;
-}
-
-function commit(s: Model, history: CableContactHistory | null) {
+function commit(s: Model, history: History | null) {
   s.previousLoad.set(s.load);
-  if (history) {
-    s.sphereContact = history.config;
-    s.lastContact = history.report!;
+  if (history?.sphere) {
+    s.sphereContact = history.sphere.config;
+    s.lastContact = history.sphere.report!;
   }
+  if (history?.selfReport) s.lastSelfContact = history.selfReport;
 }
 
 function current(
@@ -645,10 +712,8 @@ function current(
   add: SpatialAdd
 ) {
   scalar('contactStep', dt, 'nonNegative');
-  const prior = initial(s);
-  return prior
-    ? includeContact(s, u, result, add, prior.config, dt ? v : undefined, dt, 0)
-    : undefined;
+  const history = contacts(s, u, initial(s), result, add, dt ? v : undefined, dt);
+  return { contact: history?.sphere?.report, selfContact: history?.selfReport };
 }
 
 function kinetic(s: Model, v: Float64Array) {
@@ -674,7 +739,7 @@ export function ancfCableResponse(
   const contact = current(s, u, velocity, contactStep, result, matrix.add);
   return {
     ...result,
-    contact,
+    ...contact,
     kinetic: kinetic(s, velocity),
     tangent: matrix.finish(),
     dampingMatrix: D?.finish(),
@@ -693,7 +758,7 @@ export function sparseAncfCableResponse(
   const contact = current(s, u, velocity, contactStep, result, matrix.add);
   return {
     ...result,
-    contact,
+    ...contact,
     kinetic: kinetic(s, velocity),
     tangent: matrix.finish(),
     dampingMatrix: D?.finish(),
@@ -703,14 +768,14 @@ export function sparseAncfCableResponse(
 function solve(s: AncfCable, options: SolidSolverOptions, dt?: number) {
   finite(s.load);
   finite(s.previousLoad);
-  const { report, history } = solveNonlinear<CableContactHistory | null>(
+  const { report, history } = solveNonlinear<History | null>(
     s,
     {
       initial: initial(s),
       massPerDof: true,
       previousLoad: s.previousLoad,
       prescribed: s.prescribed,
-      rateDependent: damped(s) || !!s.sphereContact,
+      rateDependent: damped(s) || !!s.sphereContact || !!s.selfContact,
       evaluate(u, prior, rate) {
         const matrix = denseTangent(s.rest.length);
         const result = trial(s, u, matrix.add, prior, rate);
@@ -730,8 +795,8 @@ function solveSparse(
 ): SparseSolidSolveResult {
   finite(s.load);
   finite(s.previousLoad);
-  if (dt && (damped(s) || s.sphereContact)) {
-    const { report, history } = solveSparseLU<CableContactHistory | null>(
+  if (dt && (damped(s) || s.sphereContact || s.selfContact)) {
+    const { report, history } = solveSparseLU<History | null>(
       s,
       initial(s),
       (u, prior, add, rate) => {
@@ -746,7 +811,7 @@ function solveSparse(
     commit(s, history);
     return report;
   }
-  const { report, history } = solveSparseNonlinear<CableContactHistory | null>(
+  const { report, history } = solveSparseNonlinear<History | null>(
     s,
     {
       initial: initial(s),

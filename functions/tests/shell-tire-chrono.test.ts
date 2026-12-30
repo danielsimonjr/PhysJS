@@ -11,30 +11,62 @@ import {
   createWasmStepper,
 } from '../src/index';
 
-const records = readFileSync(new URL('./fixtures/chrono-shell-tire.csv', import.meta.url), 'utf8')
-  .trim()
-  .split('\n')
-  .slice(1)
-  .map((row) => row.split(',').map(Number));
+function read(name: string) {
+  return readFileSync(
+    new URL('./fixtures/chrono-shell-tire' + name + '.csv', import.meta.url),
+    'utf8'
+  )
+    .trim()
+    .split('\n')
+    .slice(1)
+    .map((row) => row.split(',').map(Number));
+}
+const records = read('-lu');
+it('isolates loss of native angular motion under extreme disconnected plate inertia', () => {
+  const qr = read('-qr'),
+    original = read('');
+  const select = (inertia: number) => qr.filter((row) => row[3] === inertia);
+  const alone = select(0),
+    balanced = select(100),
+    stiff = select(1e10);
+  const pulse = (table: number[][]) =>
+    table.filter((row) => row[0] === 8 && row[1] === 4 && row[2] === 0);
+  const lu = pulse(records),
+    first = pulse(original);
+  expect(qr).toHaveLength(24);
+  for (let i = 0; i < 8; i++) {
+    expect(alone[i]![5]).toBeCloseTo(balanced[i]![5]!, 13);
+    expect(alone[i]![5]).toBeCloseTo(lu[i]![6]!, 13);
+    expect(alone[i]![6]).toBeCloseTo(balanced[i]![6]!, 10);
+    expect(stiff[i]![5]).toBeCloseTo(first[i]![6]!, 13);
+    expect(stiff[i]![6]).toBe(0);
+  }
+  expect(Math.abs(alone[0]![6]!)).toBeGreaterThan(2.6);
+  expect(lu[2]![6]! - first[2]![6]!).toBeGreaterThan(0.00011);
+});
 const dt = 0.0005;
 // Each bound is an absolute error over eight steps, by vector group.
 // Positions are compared in micrometres and forces in newtons.
 const cases = [
-  [8, 2, 0, 2.4, 0.0043, 0.001, 9, 1.2, 1e-9, 1e-12],
-  [8, 2, 1, 30, 0.024, 0.001, 15, 1.4, 9.1, 0.00011],
-  [8, 2, 2, 10, 0.016, 0.001, 7.1, 10, 1e-9, 1e-12],
-  [8, 4, 0, 97, 0.1, 17, 5.7, 7.1, 1e-9, 1e-12],
-  [8, 4, 1, 83, 0.075, 29, 24, 6.4, 14, 0.00021],
-  [8, 4, 2, 65, 0.058, 9, 46, 65, 1e-9, 1e-12],
-  [16, 4, 0, 188, 0.21, 41, 20, 0.5, 1e-9, 1e-12],
+  [8, 2, 0, 0.00001, 1e-8, 0.00001, 0.00001, 0.00001, 1e-9, 1e-12],
+  [8, 2, 1, 0.0001, 1e-7, 0.00001, 0.0002, 0.00001, 0.00002, 1e-10],
+  [8, 2, 2, 10.1, 0.013, 0.00001, 7.1, 10.1, 1e-9, 1e-12],
+  [8, 4, 0, 0.0001, 2e-7, 0.00005, 0.00005, 0.00001, 1e-9, 1e-12],
+  [8, 4, 1, 0.0003, 5e-7, 0.001, 0.0005, 0.00002, 0.00009, 7e-10],
+  [8, 4, 2, 3.4, 0.004, 1.3, 2.4, 3.4, 1e-9, 1e-12],
+  [8, 2, 3, 0.1, 0.00009, 0.00001, 0.07, 0.1, 1e-9, 1e-12],
+  [8, 4, 3, 0.3, 0.00027, 0.15, 0.21, 0.3, 1e-9, 1e-12],
+  [16, 4, 0, 0.0002, 5e-7, 0.0001, 0.0001, 0.00001, 1e-9, 1e-12],
 ] as const;
 const wasm = createWasmStepper();
 for (const [n, m, mode, ...bounds] of cases) {
-  const label = ['load and release', 'moving road', 'inflation'][mode];
+  const label = ['load and release', 'moving road', 'inflation', 'equal-corner inflation'][mode];
   it(
     'compares ' + n + ' × ' + m + ' ' + label + ' to Chrono ReissnerToroidalTire',
     () => {
-      const expected = records.filter((r) => r[0] === n && r[1] === m && r[2] === mode);
+      const expected = records.filter(
+        (r) => r[0] === n && r[1] === m && r[2] === Math.min(mode, 2)
+      );
       expect(expected).toHaveLength(8);
       const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
       const rim = addBody(world, { type: 'static' });
@@ -62,7 +94,8 @@ for (const [n, m, mode, ...bounds] of cases) {
         density: 500,
         young: 90e6,
         poisson: 0.3,
-        pressure: mode === 2 ? 12000 : 0,
+        pressure: mode >= 2 ? 12000 : 0,
+        ...(mode === 3 && { pressureDistribution: 'equal' as const }),
         contact: { stiffness: 75000, damping: 55, friction: 0.7, slipSpeed: 0.3 },
       });
       const crown = ((3 * n) / 4) * (m + 1) + m / 2;
@@ -91,7 +124,7 @@ for (const [n, m, mode, ...bounds] of cases) {
           );
           expect(worst, 'step ' + row[3] + ' vector ' + i).toBeLessThan(bounds[i]!);
         }
-        if (mode === 2) {
+        if (mode >= 2) {
           expect(Math.hypot(...report.force)).toBeLessThan(1e-6);
           expect(Math.hypot(...report.torque)).toBeLessThan(1e-7);
         }

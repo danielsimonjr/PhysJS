@@ -30,7 +30,7 @@ console.log(getAngularVelocity(scene.world, scene.bodies.get('rim')!));
 console.log(getLinearVelocity(scene.world, scene.bodies.get('road')!));
 ```
 
-The 3.54915 kg carcass touches the platform at three samples on the first step. Its force on the rim is approximately [16.99, 189.27, 108.29] N and the torque about the axle is −32.05 N m. At 4 ms the rim turns at 2.99427 rad/s and the platform velocity is [0.148609, −0.013021, −0.008959] m/s.
+The 3.54915 kg carcass touches the platform at three samples on the first step. Its force on the rim is approximately [17.88, 188.48, 109.25] N and the torque about the axle is −31.68 N m. At 4 ms the rim turns at 2.99467 rad/s and the platform velocity is [0.148611, −0.012995, −0.008942] m/s.
 
 Each optional `shellTires` entry contains a unique `id`, the `rim` instance ID and `options`. JSON and YAML describe initial conditions. A scenario checkpoint also captures the deformed state. If managing the rigid world directly, save `getShellTireState(tire)` alongside the world snapshot. Restore both, calling `setShellTireState(tire, state)` on the same mesh. The detached arrays store world positions (xyz), material orientations (quaternion wxyz), velocities (linear xyz followed by angular xyz per node) and the elapsed time in seconds. Preserve node order and keep `tire.reference` unchanged.
 
@@ -39,6 +39,7 @@ Each optional `shellTires` entry contains a unique `id`, the `rim` instance ID a
 - `rimRadius` is the bead radius in metres. The semicircular cross section has radius `height` and width twice that value. `segments` is the number of circumferential panels (at least four), `widthSegments` the number from bead to bead (at least two). Use even width counts for a node on the crown. Each quadrilateral has four nodes with three translational and three rotational degrees of freedom each.
 - For sector `i` and meridian point `j`, the node index is `i * (widthSegments + 1) + j`. The section runs from −X to +X. The circumferential angle starts on +Z and increases towards +Y. In a +Y up, +Z forward vehicle, forward rolling has **positive world X spin** on both wheels. Rotating one mount by π about Y reverses its local axle. Reverse the signed local shaft command on that mount to preserve world spin.
 - Supply `thickness` in metres, `density` in kg/m³, `young` in Pa and `poisson` in (−1, 0.5). The single isotropic layer uses a transverse shear factor of one and drilling factor of 0.01. The pressure load follows the current panel normals. Gauge `pressure` in Pa defaults to zero. Initial geometry is unstressed. Applying pressure at startup produces an inflation transient.
+- The default `pressureDistribution: 'consistent'` weights the current pressure traction with the bilinear shape functions. This preserves its first moment on a flat trapezoid. To reproduce the native tire's initial corner forces, select `pressureDistribution: 'equal'`. This setting divides each panel's current resultant equally among the four corners. It preserves the force but can change the moment on tapered panels.
 - Once per interval, call `applyShellTire(world, tire, dt, input)` for each tire before advancing the rigid world by the same `dt`. Optional `input.pressure` replaces the pressure for this interval only. Use `loads: [{node, force, torque}]` for additional external world-space loads in N and N m. The torque is optional. Use `terrain: [handle, ...]` to restrict contact to selected bodies or `[]` to disable it. `solver` supplies sparse shell solver options.
 - The result reports the shell force and torque on the rim about its entering center, both in world axes, shell kinetic energy in J, solver iterations and residual, plus individual contacts. Loads on dynamic bodies are queued automatically. Failed shell solves leave tire state and pending rigid loads unchanged.
 
@@ -52,22 +53,42 @@ The shell solve uses an inertial frame aligned to the rim at the beginning of th
 
 ## Native measurements and limits
 
-[Regression tests](../../functions/tests/shell-tire-chrono.test.ts) compare the [56 measured states](../../functions/tests/fixtures/chrono-shell-tire.csv) with Chrono 10.0.0 `ReissnerToroidalTire`. The native probe fixes both bead rings, uses sparse QR and implicit Euler, and advances eight 0.5 ms steps with zero gravity and no structural damping. Both models use a 0.2 m bead radius, 0.12 m section, 12 mm thickness, 500 kg/m³ density, 90 MPa Young's modulus and 0.3 Poisson ratio. The native axes (forward, lateral, up) map to PhysJS (+Z, +X, +Y).
+[Regression tests](../../functions/tests/shell-tire-chrono.test.ts) compare the [56 native states](../../functions/tests/fixtures/chrono-shell-tire-lu.csv) with Chrono 10.0.0 `ReissnerToroidalTire`. The native probe fixes both bead rings, uses sparse LU and implicit Euler, and advances eight 0.5 ms steps with zero gravity and no structural damping. Both models use a 0.2 m bead radius, 0.12 m section, 12 mm thickness, 500 kg/m³ density, 90 MPa Young's modulus and 0.3 Poisson ratio. The native axes (forward, lateral, up) map to PhysJS (+Z, +X, +Y).
 
 The pulse applies 300 N upward to the bottom crown for 2 ms and then releases it. Inflation applies 12 kPa from rest. The road case uses a 100 kg plate moving forward at 0.5 m/s and laterally at −0.25 m/s with an initial pad penetration of 4 mm. Both implementations use the same prescribed contact law at the crown with one sample per panel, 75 kN/m stiffness, 55 N s/m damping, 0.7 friction and 0.3 m/s transition speed. This comparison tests the native shell dynamics under a shared loading law. Chrono's own collision response and the interpolated arcs are outside that measurement.
 
-The peaks measure absolute vertical displacements at the crown. Error columns give the largest absolute component differences across all eight samples.
+### Effect of solver conditioning
 
-| Mesh | Load | PhysJS peak (µm) | Chrono peak (µm) | Crown position error (µm) | Road force error (N) | Plate velocity error (m/s) |
+The [original sparse QR capture](../../functions/tests/fixtures/chrono-shell-tire.csv) gave pulse peaks of 185.05, 219.73 and 287.06 µm. The previous PhysJS peaks were 184.27, 316.37 and 469.81 µm. On the two finer meshes that suggested errors of 44% and 64%. A [controlled QR sweep](../../functions/tests/fixtures/chrono-shell-tire-qr.csv) found that the nearly nonrotating plate changed the native tire trajectory even with **no connection or contact between them**.
+
+| Native solve for the 8 × 4 pulse | Peak displacement (µm) | First shoulder angular velocity about native X (rad/s) |
+| --- | ---: | ---: |
+| Sparse QR without plate | 330.48930 | 2.65109 |
+| Sparse QR with plate inertia 100 kg m² | 330.48930 | 2.65109 |
+| Sparse QR with plate inertia 10¹⁰ kg m² | 219.72688 | 0 |
+
+The extreme inertia suppresses the measured shoulder rotation throughout the QR pulse. Sparse LU with the original 10¹⁰ kg m² inertia recovers the QR trajectory measured without the plate. This control isolates a numerical sensitivity of the reference solve. The comparison below retains the original physical inputs and uses sparse LU. The plate moves freely in translation and has negligible tilt.
+
+### Physical discretization
+
+On tapered panels, the tire ties transverse shear in physical material axes at the edge midpoints. It assigns one Gauss mass to each corner and transports a full rotary inertia tensor with each material node. The [Reissner integration guide](REISSNER_SHELLS.md#tapered-panels-and-rotary-inertia) gives the equations. On ten native panels, the analytic cell mass and transverse stiffness calculations agreed with the measured native matrices to normalized differences below 3 × 10⁻¹⁵. The section properties and pad coefficients are unchanged.
+
+The peaks measure absolute vertical displacements at the crown. Error columns give upper bounds on the largest absolute component differences over all eight samples.
+
+| Mesh | Load | PhysJS peak (µm) | Chrono LU peak (µm) | Crown position error (µm) | Road force error (N) | Plate speed component error (m/s) |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| 8 × 2 | Pulse | 184.27 | 185.05 | 2.38 | — | — |
-| 8 × 2 | Road | 172.63 | 173.50 | 29.40 | 9.10 | 0.000106 |
-| 8 × 2 | Inflation | 138.00 | 128.88 | 9.94 | — | — |
-| 8 × 4 | Pulse | 316.37 | 219.73 | 96.64 | — | — |
-| 8 × 4 | Road | 285.04 | 202.90 | 82.14 | 13.78 | 0.000209 |
-| 8 × 4 | Inflation | 227.24 | 162.80 | 64.44 | — | — |
-| 16 × 4 | Pulse | 469.81 | 287.06 | 187.68 | — | — |
+| 8 × 2 | Pulse | 191.38243 | 191.38243 | 0.000001 | — | — |
+| 8 × 2 | Road | 179.21530 | 179.21529 | 0.000017 | 0.000013 | 6.31 × 10⁻¹¹ |
+| 8 × 2 | Inflation, consistent | 138.90370 | 128.87686 | 10.027 | — | — |
+| 8 × 2 | Inflation, equal | 128.97147 | 128.87686 | 0.095 | — | — |
+| 8 × 4 | Pulse | 330.48936 | 330.48930 | 0.000077 | — | — |
+| 8 × 4 | Road | 297.71594 | 297.71599 | 0.000203 | 0.000081 | 5.65 × 10⁻¹⁰ |
+| 8 × 4 | Inflation, consistent | 231.98498 | 228.66596 | 3.320 | — | — |
+| 8 × 4 | Inflation, equal | 228.95805 | 228.66596 | 0.293 | — | — |
+| 16 × 4 | Pulse | 485.29199 | 485.29186 | 0.000151 | — | — |
 
-**The pulse peak exceeds Chrono's by 44% on the 8 × 4 mesh and 64% on the 16 × 4 mesh.** The close 8 × 2 pulse result does not establish general accuracy or convergence. Element interpolation, shear and inertia discretization can affect the response. PhysJS uses lumped nodal masses and tied transverse shear. Validate the intended mesh and time step against measurements before using absolute load predictions.
+The native tire's pressure loader uses 2 × 2 quadrature. Direct evaluation at rest gave the same force magnitude on each corner of each tapered panel, even when changing the integration order to 1 × 1 or 3 × 3. For the first 8 × 2 panel at 12 kPa, each corner received 97.53221 N. Sharing the panel force equally reduces the inflation displacement differences, though a residual remains as the geometry evolves.
+
+The pulse and road comparisons validate only these discrete models on the same mesh. The concentrated crown load produces different peak deflections as the mesh changes. A mesh convergence study for a physical wheel should distribute loads over a fixed contact area, refine both directions and check the time step independently.
 
 The model excludes carcass self-contact, tread separation, continuous pad collision detection, static friction memory, gas thermodynamics, ply-specific rubber properties and ANCF tires. These short transients do not establish steady rolling or full-vehicle accuracy.

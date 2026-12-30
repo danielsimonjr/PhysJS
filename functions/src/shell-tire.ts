@@ -15,6 +15,7 @@ import {
 } from './collision/pose';
 import { projectPointAndGetFeature, type QueryFilter } from './collision/queries';
 import { add, cross, dot, length, neg, scale, sub } from './collision/vector';
+import { rotaryMomentum } from './continuum/spatial-inertia';
 import { fields, scalar, vector } from './continuum/common';
 import {
   createSparseSpatialShell,
@@ -45,6 +46,8 @@ export interface ShellTireOptions {
   readonly density: number;
   /** Constant gauge pressure in Pa. Default zero. */
   readonly pressure?: number;
+  /** Share panel pressure equally between corners or use consistent shape weights (default). */
+  readonly pressureDistribution?: 'consistent' | 'equal';
   /** Optional spherical pads on the free nodes. */
   readonly contact?: {
     /** Circumferential contact samples per panel. Defaults to one, at the node. */
@@ -123,6 +126,7 @@ function checked(input: ShellTireOptions) {
     'poisson',
     'density',
     'pressure',
+    'pressureDistribution',
     'contact',
   ]);
   const { segments, widthSegments, poisson, contact: c } = input;
@@ -149,6 +153,10 @@ function checked(input: ShellTireOptions) {
       'slipSpeed',
       'samples',
     ]);
+  const pressureDistribution =
+    input.pressureDistribution === undefined ? 'consistent' : input.pressureDistribution;
+  if (pressureDistribution !== 'consistent' && pressureDistribution !== 'equal')
+    throw new RangeError('Invalid tire pressure distribution');
   const samples = c?.samples === undefined ? 1 : c.samples;
   if (!Number.isSafeInteger(samples) || samples < 1)
     throw new RangeError('expected a positive contact sample count');
@@ -161,6 +169,7 @@ function checked(input: ShellTireOptions) {
     poisson,
     young: scalar('Young modulus', input.young),
     density: scalar('density', input.density),
+    pressureDistribution,
     pressure: scalar('pressure', input.pressure === undefined ? 0 : input.pressure, 'nonNegative'),
     ...(c !== undefined && {
       contact: Object.freeze({
@@ -208,7 +217,10 @@ function mesh(o: ReturnType<typeof checked>) {
       formulation: 'reissner',
       layers: [layer],
       torqueFactor: 0.01,
+      shearInterpolation: 'material',
+      inertia: 'panel',
       pressure: o.pressure,
+      pressureDistribution: o.pressureDistribution,
     };
   });
   return createSparseSpatialShell({ nodes, elements, gravity: [0, 0, 0] });
@@ -482,20 +494,20 @@ export function applyShellTire(
     const x = pointToWorld(pose, add(tuple(base.rest, 3 * i), tuple(work.displacement, 3 * i)));
     const u = global(tuple(work.velocity, 6 * i)),
       w = global(tuple(work.velocity, 6 * i + 3));
-    const m = base.mass[6 * i]!,
-      j = base.mass[6 * i + 3]!;
+    const m = base.mass[6 * i]!;
+    const orientation = quaternionNormalize(
+      quaternionMultiply([...pose.rotation], tuple(work.rotation, 4 * i, 4))
+    );
+    const oldSpin = rotaryMomentum(base, i, tuple(state.rotations, 4 * i, 4), omega);
+    const newSpin = rotaryMomentum(base, i, orientation, w);
     wrench(
       p,
       scale(sub(v, u), m / dt),
-      add(scale(sub(omega, w), j / dt), scale(cross(sub(p, x), u), m / dt))
+      add(scale(sub(oldSpin, newSpin), 1 / dt), scale(cross(sub(p, x), u), m / dt))
     );
-    kinetic += 0.5 * (m * dot(u, u) + j * dot(w, w));
+    kinetic += 0.5 * (m * dot(u, u) + dot(w, newSpin));
     state.positions.splice(3 * i, 3, ...x);
-    state.rotations.splice(
-      4 * i,
-      4,
-      ...quaternionNormalize(quaternionMultiply([...pose.rotation], tuple(work.rotation, 4 * i, 4)))
-    );
+    state.rotations.splice(4 * i, 4, ...orientation);
     state.velocities.splice(6 * i, 6, ...u, ...w);
   }
   state.time = work.time;

@@ -1,3 +1,4 @@
+import { quaternionConjugate, quaternionRotate } from '@danielsimonjr/mathts-functions';
 import { expect, it } from 'bun:test';
 import sample from '../../examples/shell-tire.json' with { type: 'json' };
 import {
@@ -38,7 +39,7 @@ function momentum(world: World, tire: ShellTire, plate: BodyHandle) {
   const sum = new Float64Array(6);
   function part(
     m: number,
-    j: number,
+    j: number | number[],
     p: readonly number[],
     v: readonly number[],
     w: readonly number[]
@@ -46,7 +47,7 @@ function momentum(world: World, tire: ShellTire, plate: BodyHandle) {
     const L = cross(p, v);
     for (let i = 0; i < 3; i++) {
       sum[i]! += m * v[i]!;
-      sum[3 + i]! += m * L[i]! + j * w[i]!;
+      sum[3 + i]! += m * L[i]! + (typeof j === 'number' ? j * w[i]! : j[i]!);
     }
   }
   for (const b of [plate, tire.rim])
@@ -58,14 +59,31 @@ function momentum(world: World, tire: ShellTire, plate: BodyHandle) {
       getAngularVelocity(world, b)
     );
   const { state, reference } = tire;
-  for (let i = 0; i < state.positions.length / 3; i++)
+  for (let i = 0; i < state.positions.length / 3; i++) {
+    const q = state.rotations.slice(4 * i, 4 * i + 4);
+    const u = quaternionRotate(
+      quaternionConjugate(q),
+      state.velocities.slice(6 * i + 3, 6 * i + 6)
+    );
+    const [A, B, C] = reference.mass.slice(6 * i + 3, 6 * i + 6);
+    const [P, Q, R] = reference.rotaryProducts!.slice(3 * i, 3 * i + 3);
+    const tensor = [
+      [A, P, R],
+      [P, B, Q],
+      [R, Q, C],
+    ];
+    const spin = quaternionRotate(
+      q,
+      tensor.map((row) => u.reduce((sum, x, k) => sum + x * row[k]!, 0))
+    );
     part(
       reference.mass[6 * i]!,
-      reference.mass[6 * i + 3]!,
+      spin,
       state.positions.slice(3 * i, 3 * i + 3),
       state.velocities.slice(6 * i, 6 * i + 3),
       state.velocities.slice(6 * i + 3, 6 * i + 6)
     );
+  }
   return sum;
 }
 
@@ -188,6 +206,7 @@ it('rejects bad topology, materials, pads and rim references', () => {
     { contact: { ...contact, samples: 0 } },
     { contact: { ...contact, friction: -1 } },
     { contact: { ...contact, slipSpeed: 0 } },
+    { pressureDistribution: 'invalid' as 'consistent' },
     { extra: true },
   ])
     expect(() => createShellTire(world, rim, { ...options, ...wrong })).toThrow();
@@ -220,8 +239,8 @@ it('restarts a driven tire, inflation and dynamic platform exactly from JSON and
   const initial = run(a);
   expect(initial).toEqual(run(b));
   expect(initial[0].contacts).toHaveLength(3);
-  expect(initial[0].force[1]).toBeCloseTo(189.27065, 4);
-  expect(initial[0].torque[0]).toBeCloseTo(-32.04879, 4);
+  expect(initial[0].force[1]).toBeCloseTo(188.47622, 4);
+  expect(initial[0].torque[0]).toBeCloseTo(-31.68033, 4);
   const restored = restoreScenario(snapshotScenario(a));
   expect(run(restored)).toEqual(run(a));
   expect(a.shellTires.get('tread')!.state.positions).not.toBe(

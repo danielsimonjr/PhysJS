@@ -12,6 +12,7 @@ export type {
   ShellSpherePoint,
   ShellSphereResponse,
 } from './shell-sphere';
+import { addPanelMass, shellKinetic } from './spatial-inertia';
 import { quaternionRotate } from '@danielsimonjr/mathts-functions';
 import type { CsrMatrix } from '@danielsimonjr/mathts-functions';
 import {
@@ -108,6 +109,12 @@ export type SpatialShellElement = (
   /** Optional Chrono 10 orthotropic curvature and transverse shear conventions.
    * Available on elastic Reissner laminates. */
   readonly sectionConvention?: 'standard' | 'chrono-orthotropic';
+  /** Tie shear in covariant coordinates (default) or local material coordinates. Reissner only. */
+  readonly shearInterpolation?: 'covariant' | 'material';
+  /** Nodal point masses (default) or finite rotating cell inertia. Reissner only. */
+  readonly inertia?: 'point' | 'panel';
+  /** Weight pressure by shape functions (default) or share each resultant equally between corners. */
+  readonly pressureDistribution?: 'consistent' | 'equal';
   /** Optional stress-free through-thickness directions in global components, in corner order. */
   readonly directors?: readonly (readonly number[])[];
 };
@@ -142,6 +149,8 @@ interface Panel {
   plastic?: PlasticSection;
   reissner?: true;
   chronoOrthotropic?: true;
+  materialShear?: true;
+  equalPressure?: true;
 }
 
 /** State of a three-dimensional shell model. */
@@ -191,7 +200,13 @@ export interface SpatialShellResponse {
   elements: SpatialShellElementResponse[];
 }
 
-function quadrature(e: Facet, r: number, s: number, ref?: PanelReference): Point {
+function quadrature(
+  e: Facet,
+  r: number,
+  s: number,
+  ref?: PanelReference,
+  materialShear = false
+): Point {
   const basis = shape(e, r, s);
   const { n, dr, ds } = basis;
   const { xr, yr, xs, ys, jacobian } = ref ? tangentPlane(ref, dr, ds) : basis;
@@ -206,18 +221,41 @@ function quadrature(e: Facet, r: number, s: number, ref?: PanelReference): Point
     jacobian,
     dx,
     dy,
-    shearWeights: [interpolate(ys, -yr), interpolate(-xs, xr)],
+    shearWeights: materialShear
+      ? [
+          [(1 - s) / 2, (1 + s) / 2, 0, 0],
+          [0, 0, (1 - r) / 2, (1 + r) / 2],
+        ]
+      : [interpolate(ys, -yr), interpolate(-xs, xr)],
   };
 }
 
-function panel(e: Facet, ref?: PanelReference, torqueFactor?: number, chrono = false): Panel {
-  const gauss = corners.map(([r, s]) => quadrature(e, r / Math.sqrt(3), s / Math.sqrt(3), ref));
+function panel(
+  e: Facet,
+  ref?: PanelReference,
+  torqueFactor?: number,
+  chrono = false,
+  materialShear = false
+): Panel {
+  const gauss = corners.map(([r, s]) =>
+    quadrature(e, r / Math.sqrt(3), s / Math.sqrt(3), ref, materialShear)
+  );
   const ties: Panel['ties'] = [-1, 1]
     .map((s) => shape(e, 0, s))
-    .map((p) => ({ gradient: p.dr, values: p.n }));
+    .map((p) => ({
+      gradient: materialShear
+        ? p.dr.map((v, i) => (p.ys * v - p.yr * p.ds[i]!) / p.jacobian)
+        : p.dr,
+      values: p.n,
+    }));
   for (const r of [-1, 1]) {
     const p = shape(e, r, 0);
-    ties.push({ gradient: p.ds, values: p.n });
+    ties.push({
+      gradient: materialShear
+        ? p.ds.map((v, i) => (p.xr * v - p.xs * p.dr[i]!) / p.jacobian)
+        : p.ds,
+      values: p.n,
+    });
   }
   if (ref)
     for (const tie of ties) {
@@ -239,12 +277,13 @@ function panel(e: Facet, ref?: PanelReference, torqueFactor?: number, chrono = f
   return {
     ...(ref && { reference: ref }),
     ...(torqueFactor !== undefined && { reissner: true as const }),
+    ...(materialShear && { materialShear: true as const }),
     ...(chrono && { chronoOrthotropic: true as const }),
     section: e,
     nodes: [0, 6, 12, 18].map((i) => e.dofs[i]! / 6),
     gauss,
-    center: quadrature(e, 0, 0, ref),
-    corners: corners.map(([r, s]) => quadrature(e, r, s, ref)),
+    center: quadrature(e, 0, 0, ref, materialShear),
+    corners: corners.map(([r, s]) => quadrature(e, r, s, ref, materialShear)),
     ties,
     elasticity,
   };
@@ -278,6 +317,7 @@ function initialize(options: SpatialShellOptions, sparse: boolean) {
     throw new RangeError('Expected spatial shell elements');
   const spheres = readSphereContact(options.sphereContact, nodes.length, elements.length);
   const panels: Panel[] = [];
+  let rotaryProducts: Float64Array | undefined;
   let historySize = 0;
   const pressure = new Float64Array(elements.length);
   const state = spatialState(options, (points, mass, massless) => {
@@ -287,12 +327,30 @@ function initialize(options: SpatialShellOptions, sparse: boolean) {
         formulation = 'director',
         torqueFactor,
         sectionConvention,
+        shearInterpolation,
+        pressureDistribution,
+        inertia,
         ...description
       } = input as SpatialShellElement;
       if (formulation !== 'director' && formulation !== 'reissner')
         throw new RangeError('Invalid spatial shell formulation');
       if (formulation === 'director' && torqueFactor !== undefined)
         throw new RangeError('torqueFactor requires Reissner kinematics');
+      if (
+        shearInterpolation !== undefined &&
+        (formulation !== 'reissner' || !['covariant', 'material'].includes(shearInterpolation))
+      )
+        throw new RangeError('Invalid Reissner shear interpolation');
+      if (
+        inertia !== undefined &&
+        (formulation !== 'reissner' || !['point', 'panel'].includes(inertia))
+      )
+        throw new RangeError('Invalid Reissner inertia');
+      if (
+        pressureDistribution !== undefined &&
+        (formulation !== 'reissner' || !['consistent', 'equal'].includes(pressureDistribution))
+      )
+        throw new RangeError('Invalid Reissner pressure distribution');
       // Keep the elastic facet validator strict in the linear shell model.
       const materials: (ShellPlasticity | undefined)[] = [];
       function elastic<T extends { readonly plasticity?: ShellPlasticity }>({
@@ -326,7 +384,14 @@ function initialize(options: SpatialShellOptions, sparse: boolean) {
         formulation === 'reissner'
           ? scalar('torqueFactor', torqueFactor === undefined ? 0.1 : torqueFactor)
           : undefined;
-      const part = panel(e, panelReference(e, points, directors), factor, chrono);
+      const part = panel(
+        e,
+        panelReference(e, points, directors),
+        factor,
+        chrono,
+        shearInterpolation === 'material'
+      );
+      if (pressureDistribution === 'equal') part.equalPressure = true;
       const laws = plasticSection(e, materials, historySize);
       if (laws) {
         part.plastic = laws;
@@ -334,6 +399,16 @@ function initialize(options: SpatialShellOptions, sparse: boolean) {
       }
       panels.push(part);
       if (input.pressure !== undefined) pressure[i] = scalar('pressure', input.pressure, 'finite');
+      if (inertia === 'panel') {
+        rotaryProducts ??= new Float64Array(nodes.length * 3);
+        addPanelMass(
+          e,
+          part.gauss.map((p) => p.jacobian),
+          mass,
+          rotaryProducts
+        );
+        continue;
+      }
       for (const p of part.gauss)
         for (let a = 0; a < 4; a++) {
           const w = p.jacobian * p.n[a]!;
@@ -355,6 +430,7 @@ function initialize(options: SpatialShellOptions, sparse: boolean) {
     ...cohesive,
     ...(contact && { selfContact: contact }),
     ...(spheres && { sphereContact: spheres }),
+    ...(rotaryProducts && { rotaryProducts }),
     elements: panels,
     pressure,
     previousPressure: new Float64Array(pressure.length),
@@ -676,7 +752,8 @@ function assemble(
         throw new RangeError('Plastic shell response requires the center or a Gauss station');
       return { ...selected, stations: result.stations };
     }
-    const station = r === 0 && t === 0 ? e.center : quadrature(e.section, r, t, e.reference);
+    const station =
+      r === 0 && t === 0 ? e.center : quadrature(e.section, r, t, e.reference, e.materialShear);
     const v = strains(station, geo).map((c) => c.value);
     const section = resultants(e.section, v.slice(0, 3), v.slice(3, 6), v.slice(6, 8));
     if (e.reissner)
@@ -725,7 +802,7 @@ function assemble(
     elastic += sphereContact.elastic;
     dissipated += sphereContact.dampingDissipation + sphereContact.frictionDissipation;
   }
-  const kinetic = s.velocity.reduce((sum, v, i) => sum + 0.5 * s.mass[i]! * v * v, 0);
+  const kinetic = shellKinetic(s, rotation);
   finite(internal);
   finite(plasticHistory);
   if (
@@ -800,7 +877,7 @@ function pressureLoad(s: Model, u: Float64Array, t: number, add?: SpatialAdd) {
         fy = weighted(p.dy, x);
       const area = cross(fx, fy);
       for (const [a, i] of e.nodes.entries()) {
-        const w = p.jacobian * pressure * p.n[a]!;
+        const w = p.jacobian * pressure * (e.equalPressure ? 0.25 : p.n[a]!);
         for (let k = 0; k < 3; k++) load[6 * i + k]! += w * area[k]!;
         if (!add) continue;
         for (const [b, j] of e.nodes.entries())

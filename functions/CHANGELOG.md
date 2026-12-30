@@ -1,5 +1,16 @@
 # @danielsimonjr/physjs
 
+## 0.27.0
+
+### Minor Changes
+
+- db1cf48: Track connected pairs across live joint edits and ordered replay, including removal and serial joint overflow. Transfer kinematic platform motion to characters and recover stationary overlaps. Model shaft-driven hydraulic machines and pressure waves in delivery hoses. Rotate beam stiffness and inertia axes independently. Exchange moving body frames and loads at fixed markers, request FMI derivatives and assemble Jacobians.
+
+### Patch Changes
+
+- Updated dependencies [db1cf48]
+  - @danielsimonjr/physjs-core@0.24.0
+
 ## 0.26.0
 
 ### Minor Changes

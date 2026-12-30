@@ -23,6 +23,7 @@ stepSolid(s, 0.001, { steps: 4 });
 `createSolid` takes the same reference nodes, trusses, tetrahedra, [eight-node bricks](HEXAHEDRA.md), point masses, loads, gravity and damping as `createStructure`. A mesh may mix these elements. The optional `material` selects the common solid constitutive law. Young's modulus and Poisson's ratio determine each element's Lamé coefficients λ and μ. Tetrahedra use four linear shapes by default or [ten quadratic shapes](QUADRATIC_TETRAHEDRA.md) with `order: 2`. The reference volume, mass and shape gradients at each integration point stay fixed while the deformation gradient F = I + Σ uₐ ⊗ ∇Nₐ changes with displacement. J = det F is the local volume ratio.
 
 - `neo-hookean` is the default. Its energy per reference volume is μ (F ∶ F − 3) / 2 − μ log J + λ (log J)² / 2.
+- [`mooney-rivlin`](MOONEY_RIVLIN.md) uses two isochoric invariants and a quadratic volume penalty. Use `mooneyRivlin(c10,c01,bulkModulus?)` to set the element fields.
 - `stvk` uses Saint Venant–Kirchhoff elasticity with Green strain E = (FᵀF − I) / 2 and energy μ E ∶ E + λ tr(E)² / 2. This law is objective under finite rotations but can soften unrealistically in compression.
 - [`corotational`](COROTATIONAL_SOLIDS.md) uses the local polar rotation and elastic Biot strain. The optional `corotation: 'chrono-10'` reproduces the evolving four-corner frame on ten-node tetrahedra, including its distinct stiffness geometry and mass. On bricks it uses one centroid-based frame per cell.
 - Trusses use current length l, reference length L, reference area A and axial strain (l − L) / L. Tension is Young's modulus times A times axial strain. Changes in direction contribute to the tangent.
@@ -37,7 +38,7 @@ Each increment stops once the free force residual norm falls below `absoluteTole
 
 ### Sparse finite-strain solids
 
-Use `createSparseSolid` with the same options as `createSolid`, or set the version 1 JSON or YAML scenario type to `sparse-solid`. Both paths support the same truss, tetrahedron and brick elements, neo-Hookean, Saint Venant–Kirchhoff and corotational materials, load stepping and support offsets. The [mixed example](../../examples/sparse-solid.yaml) combines two tetrahedra and an axial member. Its last node carries a point mass.
+Use `createSparseSolid` with the same options as `createSolid`, or set the version 1 JSON or YAML scenario type to `sparse-solid`. Both paths support the same truss, tetrahedron and brick elements, neo-Hookean, Saint Venant–Kirchhoff, Mooney–Rivlin and corotational materials, load stepping and support offsets. The [mixed example](../../examples/sparse-solid.yaml) combines two tetrahedra and an axial member. Its last node carries a point mass.
 
 ```ts
 import { readFileSync } from 'node:fs';

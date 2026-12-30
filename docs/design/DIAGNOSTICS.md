@@ -365,6 +365,30 @@ The [planar](../../functions/tests/fixtures/contact-switch.b2rec) and [spatial](
 
 Creation mode adds a private spatial index for finite Box shapes. It evaluates the padded bounds at committed PhysJS detections and can call the pure custom filter on separated candidates. It uses the native default length scale, a 2 cm speculative margin and shape-dependent padding up to 5 cm. Compound child bounds are reconstructed in world space. Different detection times, rotated compound bounds, simultaneous joint edits, sleeping pairs, deferred filter updates and floating-point thresholds can change contact lifetimes. No native contact IDs are synthesized.
 
+#### Ordered contact transitions
+
+For the begin and end buffers returned by the Box engines, request a separate contact report. This requires ordered constraints and creation-time subscriptions.
+
+```ts
+const run = replayBoxRecording(bytes, {
+  constraintOrder: 'box',
+  contactSubscriptions: 'creation',
+  reportContactEvents: true,
+});
+for (const event of run.contactEvents) {
+  console.log(event.frame, event.type, event.contactSlot, event.shapeIdA, event.shapeIdB);
+  if (event.type === 'contactEnd') console.log('still allocated', event.retained);
+}
+```
+
+A `BoxContactEvent` follows the solver manifold. A speculative gap can produce a begin even when the shapes have yet to overlap or exchange any impulse. `pairEvents` continues to follow PhysJS overlap and subscription rules. Enabling contact reports leaves `pairEvents`, `world.events` and the world checksum unchanged. [Hit events](#ordered-hit-events) have their own switch and require a confirmed impulse.
+
+The native API separates its end and begin buffers. PhysJS lists ends first for each frame. Command removals follow release order, then detection changes follow ascending contact slots within each buffer. `contactSlot` is zero-based and reusable, even in the same frame. `retained` on an end reports whether that contact remained allocated when the touch ended. The original generation-tagged shape IDs remain available on the event even after a shape is destroyed. Handles can then be stale. Mesh contacts identify the first collider of the native child and survive changes in the participating triangles. The report does not synthesize a native contact generation.
+
+Pass the same three options to `decodeBoxSnapshot` for a populated recording. With these options `contactHistory` also saves the subscribed manifold state in `pairs[].touching`, including sleeping contacts. Restore the matching native bindings and histories described above. Include `shapeSlots` from `shapeSlotHistory` for planar slot reuse. Older checkpoints without manifold flags use graph membership and the touch cache, which can miss a sleeping speculative contact. Narrowphase tolerances, recycled manifolds, motion, pre-solve decisions and different proxy ordering can still change transition timing or endpoint order.
+
+[Native traces](../../functions/tests/fixtures/ordered-transitions.txt) cover 81 frames in seven recordings from Box2D 3.2.0 and Box3D 0.1.0. At a 16 mm gap the first circle pair began touching in Box2D. The corresponding spheres waited for overlap in Box3D. The capsule pairs in both engines stayed active across sleep at a 14 mm gap. Two bodies were disabled and one re-enabled before the third detection in the eight-lane controls. The two ends in command order preceded the lower-numbered slots that ended during detection. A [spatial capsule](../../functions/tests/fixtures/ordered-transitions-2.b3rec) crossed a two-triangle seam without a duplicate transition. The [TypeScript and WASM tests](../../functions/tests/box-transitions.test.ts) compare every slot, shape ID and transition in sequence across both empty and populated starts and checkpoint restores. They match 102 begins, 46 retained ends and 41 destroyed ends.
+
 ### Shape and query filters
 
 Replay preserves unsigned 64-bit `categoryBits` and `maskBits` as bigints. A pair normally requires each mask to include a category of the other shape. An equal, nonzero signed `groupIndex` overrides this test for contacts. Positive groups permit collision and negative groups exclude it. Sensor discovery also checks the sensor mask against the visitor category. Queries always check both masks and ignore group overrides. Explosions check only the target category against the blast mask.
@@ -461,6 +485,35 @@ The live and captured views expose `raycast`, `raycastAll`, `shapeCast`, `shapeC
 - Box3D 0.1.0 can report zero for an inapplicable index on a ray and −1 on a sphere cast. `query.native.hits` preserves those raw values. The evaluated and scene results omit inapplicable fields, leaving index zero unambiguous. Overlap callbacks in the native API report only the parent shape. PhysJS derives the additional fields from the selected collider.
 
 The [command recording](../../functions/tests/fixtures/query-features-0.b3rec) and [populated recording](../../functions/tests/fixtures/query-features-1.b3rec) exercise two instances of a mesh, a sparse height field, stacked compound children, slot-zero material changes, shape replacement, and deletion followed by reuse of the same slot. Each recording contains 144 queries. The [tests](../../functions/tests/box-scene.test.ts) compare 112 cast hits and 21 overlap IDs in the [native trace](../../functions/tests/fixtures/query-features.txt). Grouped live, indexed and replay results agreed on shape IDs, applicable part indices and cast materials, with fraction errors below 4.5 × 10⁻⁸. The closest ray starting inside the upper sphere reached the next shape at fraction 0.471428573. For repeatability the populated fixture clears three unused geometry addresses in the raw shape records. Its registry and all query payloads are unchanged.
+
+### Querying a Box3D body at another pose
+
+Use `bodyAt` on either query view to test a placement without moving the body, updating the broadphase or waking its neighbors. Supply a PhysJS body handle and the absolute position of the original Box3D body origin. The optional quaternion `rotation` uses WXYZ order and defaults to identity. The view copies this pose when bound. To preserve an imported body's offset center of mass and principal axes, pass the decoded snapshot or replay directly as the bindings. After seeking to frame `i`, include `bodyFrames: replay.bodyFrameHistory.get(i)!` alongside the two maps above.
+
+```ts
+import { readFileSync } from 'node:fs';
+import { createBoxQueryIndex, replayBoxRecording } from '@danielsimonjr/physjs';
+
+const replay = replayBoxRecording(readFileSync('functions/tests/fixtures/body-transform.b3rec'));
+const index = createBoxQueryIndex(replay.world, replay);
+const body = replay.bodies.get(4294967297n)!;
+const target = index.bodyAt(body, { position: [0, 0, 0] });
+const ball = { type: 'sphere', radius: 0.2 } as const;
+const origin = [0.75, 3, 0];
+const travel = [0, -6, 0];
+
+console.log(target.castRay(origin, travel)?.distance); // 2.5 m
+console.log(target.castShape(ball, origin, travel, { maxFraction: 0.4 })?.fraction); // 0.384167
+console.log(target.overlapShape(ball, [0.75, 0.70024, 0])); // true
+console.log(target.collideMover(ball, [1.42, 0, 0], { planeCapacity: 1 })[0]?.offset); // 0.02 m
+```
+
+- `castRay` and `castShape` return the closest hit or `undefined`. Supply a translation vector in meters. Each fraction refers to that full translation, even if `maxFraction` clips it to a value in [0, 1]. Rays include the far endpoint. Translating shape casts exclude it and use 5 mm linear slop. Set `canEncroach` for the extra slop permitted to a touching probe. A hit at the initial position has zero normal. Cast points are in world coordinates.
+- `overlapShape` returns a boolean using a 0.5 mm tolerance. Both shape methods accept a finite spatial shape or a convex proxy with 1–64 local `points` and an optional nonnegative `radius`. Set the probe's `rotation` independently of the target. All four methods accept a native `filter` with 64-bit category and mask fields.
+- `collideMover` takes a sphere or capsule, including a one- or two-point proxy with positive radius. It returns planes in reverse attachment order, up to `planeCapacity`. Each `normal` points toward the mover, `offset` measures penetration in meters and `point` is the obstacle's core point relative to the supplied mover origin, in world axes. Like `b3Body_CollideMover`, it tests standalone spheres, capsules and hulls, including boxes. It skips compound children, meshes, height fields and hulls containing the mover core.
+- A body view includes sensors and can inspect a disabled body, even when the scene index is empty. An individually disabled PhysJS collider stays excluded. Live queries scan current colliders. The captured view groups its own records by owner on first use and retains them until a successful `refresh()`. A removed handle raises a stale-handle error on the live view and after refreshing a capture, even if another body reused its slot. Restoring the original generation and bindings makes the view usable again. `bodyAt` is spatial only.
+
+The [populated recording](../../functions/tests/fixtures/body-transform.b3rec) contains four steps and a body disable. Box3D 0.1.0 omits direct body calls from the command stream. The [native results](../../functions/tests/fixtures/body-transform.txt) and [override poses](../../functions/tests/fixtures/body-poses.txt) therefore come from separate public API readouts. The fixture clears one unused hull address in the shape record. The [tests](../../functions/tests/box-body-query.test.ts) compare 216 casts, 144 overlap decisions and 36 mover calls on live and captured geometry after TypeScript and WASM stepping. All 156 hits matched shape and material IDs. Absolute fraction errors were below 5 × 10⁻⁷ and all 32 plane offsets agreed within 6 × 10⁻⁷ m. On parallel features the two solvers can select different points along the same face. The largest observed coordinate difference was 0.107 m. The tests bound separation along the normal to 3 × 10⁻⁶ m in those cases. Internal iteration counts and native tie order among coincident triangles are outside this comparison.
 
 ### Live geometry, mass and target transforms
 
@@ -609,6 +662,38 @@ For the [impact positions](../../functions/tests/fixtures/swept-boxes.csv), use 
 | Box3D 0.1.0 | 26 and 6 | 18.72 mm | 1.19 mm | 49 of 128 evaluations |
 
 Both columns use deferred response. All hit decisions agreed with the native captures and [sweep caching](MOTION.md#reusing-a-search-during-a-continuous-step) left the final checksums unchanged on these recordings. The native engines refine a separating-axis root within a band. PhysJS advances using a conservative bound, so residual differences persist even with matching orientation updates.
+
+#### Refining the time of impact
+
+Set `toiRefinement: 'box'` on `replayBoxRecording` or `replayBoxCommands` to approximate the stopping point chosen by the Box engines. Select deferred CCD explicitly or through ordered replay. Keep the same option when restarting from an intermediate checkpoint.
+
+```ts
+const run = replayBoxRecording(bytes, {
+  constraintOrder: 'box',
+  toiRefinement: 'box',
+  preContinuous(hit) {
+    console.log(hit.shapeIdA, hit.shapeIdB, hit.fraction, hit.points[0].position);
+    return true;
+  },
+});
+```
+
+The default `'conservative'` setting retains the original sweep. The optional pass starts only after that sweep finds an impact. It tracks a separating axis through rotation and alternates bisection with secant estimates to place the core gap within 1.25 mm of the Box target. The solver checks the full geometry again after each projected root. The callback receives the updated fraction, point and normal and can veto the stop. This extra work is specific to recorded motion. Live scene sweeps are unchanged.
+
+The target stays at the pose used for the deferred sweep. A diverging normal, ambiguous root, error outside the tolerance band or correction exceeding 1 cm of bounded core travel keeps the conservative hit. Initial overlap handling stays in effect. Segment and triangle targets keep their existing witnesses for face and ghost-edge tests. A reduced host margin can also prevent refinement. The pass cannot add a hit missing from the conservative sweep.
+
+[Replay tests](../../functions/tests/box-toi.test.ts) compare 128 shots from Box2D 3.2.0 and Box3D 0.1.0. The original [straight plates](../../functions/tests/fixtures/swept-boxes.csv) use the same Box turn settings as above. The [tilted plates](../../functions/tests/fixtures/tilted-plates.csv) use a 10 ms stationary step followed by 20 ms at 95 m/s along X, with boxes and capsules spinning between −36 and 33 rad/s. In 3D the plates rotate about a tilted axis. A second unobstructed world supplies the end poses for standalone native time-of-impact queries.
+
+| Recording | Matched hit or miss decisions | Peak X error before refinement | Peak X error after refinement |
+| --- | ---: | ---: | ---: |
+| Box2D straight | 32/32 | 1.9505 mm | 0.098 µm |
+| Box3D straight | 32/32 | 1.1831 mm | 0.076 µm |
+| [Box2D tilted](../../functions/tests/fixtures/tilted-plates.b2rec) | 32/32 | 1.363 mm | 10.70 µm |
+| [Box3D tilted](../../functions/tests/fixtures/tilted-plates.b3rec) | 31/32 | 5.562 mm | 4.30 µm |
+
+The error columns compare shots with matching decisions. On those tilted shots, the refined motion fractions differed from direct native queries by less than 6.8 × 10⁻⁶. The 54 shared callback points and normals agreed within 5.5 µm and 3.5 × 10⁻⁵ per component. TypeScript and WASM matched on replay, including a checkpoint between the stationary and moving frames.
+
+**Box3D tilted lane 30** illustrates why the extra pass keeps the conservative hit. Both the standalone native query and the recorded step missed a spinning capsule, which finished at X = 0.65 m. At fraction 184/256 the native shape distance query measured 7.496 mm of penetration, beyond the 5 mm target. PhysJS clipped the capsule at fraction 0.7043954 and X = 0.0883513 m with either setting. Including this different decision gives a maximum X difference of 0.562 m.
 
 ### Deferred impacts
 
@@ -926,6 +1011,34 @@ Each `BoxContactImpulse` gives the detection position and unit normal from A to 
 The [tests](../../functions/tests/box-contact-overflow.test.ts) load a dynamic hub with twenty passive links, a driven distance joint and four independently filtered balls. Contacts enter in spoke order 2, 0, 3, 1. The first point separates and returns before recording, so the image has solver order 1, 0, 3, 2. The [zero-restitution](../../functions/tests/fixtures/crowded.txt) and [0.5-restitution](../../functions/tests/fixtures/crowded-bounce.txt) captures use 10 ms steps with one or four passes. Both include a paused spoke, two same-frame reactivations, three simultaneous re-entries and a released contact slot. In the 3D zero-restitution run, the first spoke transferred 0.500569 N s in frame one. The reported native total was 1.067334 N s.
 
 Across all 62 samples both steppers stayed within 0.00000013 m, 0.0000034 m/s and 0.0008 N of the native positions, velocities and joint forces. Errors were below 0.000006 N s for the final pass, 0.0000032 N s for the native total and 0.000003 N s for the impulse estimated independently from the spoke's mass and velocity change. Restarts on the other stepper after frames 10 and 12 reproduced the final checksums and per-point readings.
+
+#### Ordered hit events
+
+Set `reportHitEvents: true` with `constraintOrder: 'box'` to read frame-end impacts in Box order. This adds a separate `hitEvents` list to the replay. The solver, world checksum and [ordinary PhysJS reports](COLLIDERS.md#impact-comparisons) are independent of the switch.
+
+```ts
+import { readFileSync } from 'node:fs';
+import { replayBoxRecording } from '@danielsimonjr/physjs';
+
+const replay = replayBoxRecording(readFileSync('functions/tests/fixtures/ordered-hits-2.b3rec'), {
+  constraintOrder: 'box',
+  reportHitEvents: true,
+});
+for (const hit of replay.hitEvents) {
+  console.log(hit.frame, hit.shapeIdA, hit.userMaterialIdA, hit.point, hit.approachSpeed);
+}
+```
+
+A hit requires at least one shape with hit events enabled. A point must approach strictly faster than the current world threshold and receive positive total normal impulse in the frame. This includes a speculative impact confirmed on a later substep. Among qualifying points, the fastest wins. A native mesh contact produces a single hit even when multiple triangles contributed to the impulse. Subscriptions for begin/end reports are independent.
+
+- `frame` starts at one. Hits within a frame follow increasing `contactSlot`, the zero-based broadphase index. Slots can be reused. The reports include PhysJS body and collider handles, and full `shapeIdA` and `shapeIdB` bigints for bound shapes. Box3D adds `userMaterialIdA` and `userMaterialIdB` from the selected point.
+- The normal points from A to B at detection. Geometry dispatch chooses the reference shape. For like shapes Box2D starts with the lower native shape index. Box3D starts with the target found by the moved proxy. The replay retains this orientation across slot reuse and restores it from the contact list of a loaded world. Older PhysJS checkpoints lack the saved orientation and use collider order for existing like-shaped spatial contacts.
+- The world-space point uses the anchors at detection, translated with the centers of mass to the end of the frame. [Box2D](https://github.com/erincatto/box2d/blob/v3.2.0/src/solver.c) uses A's anchor unless B alone is static. [Box3D](https://github.com/erincatto/box3d/blob/v0.1.0/src/solver.c) averages the two translated anchors. Both point and normal are XYZ triples. `approachSpeed` measures initial relative normal speed in m/s.
+- To resume from retained frame `i`, include `hitSpeedThreshold: replay.hitThresholdHistory.get(i)!` alongside the matching world snapshot and shape bindings. New shapes and subscription changes then use the correct threshold. This map follows the recording capacity. The hit list spans the complete replay. With reports disabled both are empty.
+
+The [eight-lane controls](../../functions/tests/fixtures/ordered-hits.txt) start from empty and loaded worlds in Box2D 3.2.0 and Box3D 0.1.0. In each 10 ms frame the bodies receive prescribed velocities with one, two or four substeps. The runs change thresholds and subscriptions, temporarily disable a body and exchange two shape slots. A pair with a 12 mm gap approached at 4 m/s. Box2D confirmed a speculative hit on frame one at X = 0.522 m. Box3D required actual contact for those spheres. In another lane the moving pair's detection point was (0.5, 20) m. The first hit was at (0.530661, 20.02) m in 2D and (0.53, 20.02) m in 3D.
+
+The [mesh recording](../../functions/tests/fixtures/ordered-hits-2.b3rec) places a horizontal capsule across a diagonal seam. It approaches at 3 m/s with spin alternating between ±2 rad/s. The faster endpoint reaches 4 m/s, so the selected material alternates between `0x8000000000000321n` and `0xfedcba9876543210n`. The [tests](../../functions/tests/box-hits.test.ts) compare 184 hits across 42 frames, including this six-frame sequence. All reported slots, shape IDs and applicable material IDs agreed. Maximum component errors were below 0.51 µm in position and 0.12 µm/s in approach speed. These bounds cover the measured scenes. Ties in approach speed, proxy allocation, recycled manifolds and differences near the threshold can change the selected point or order. Native contact generations are unavailable.
 
 #### Simultaneous pair allocation
 

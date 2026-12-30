@@ -365,27 +365,36 @@ export class SpatialDiscovery {
       for (const list of this.members.get(b) ?? [])
         if (this.leaves.has(list[0]!)) this.buffer(list[0]!);
   }
-  /** Choose the same endpoint when both proxies moved. Each move
-   * contributes its dynamic, static and kinematic targets in that order. */
+  /** Each move contributes dynamic, static and kinematic targets in that order.
+   * For like shapes the target becomes endpoint A. Resolve each pair once,
+   * including the single-contact case where no tree traversal order is needed. */
   sort(pairs: Pair[]) {
     const order = new Map<ColliderHandle, number>();
-    for (const i of [2, 0, 1]) this.trees[i]!.ranks(order);
-    const rank = (x: ColliderHandle, y: ColliderHandle) => {
+    const reversed = new Set<Pair>();
+    const ranks = new Map<Pair, number>();
+    if (pairs.length > 1) for (const i of [2, 0, 1]) this.trees[i]!.ranks(order);
+    for (const pair of pairs) {
+      const { colliderA: x, colliderB: y } = pair;
       const a = this.owners.get(x) ?? x,
         b = this.owners.get(y) ?? y;
       const left = this.leaves.get(a),
         right = this.leaves.get(b);
       const first = this.moves.get(a),
         second = this.moves.get(b);
-      if (!left || !right || (first === undefined && second === undefined)) return Infinity;
+      if (!left || !right || (first === undefined && second === undefined)) continue;
       const fromLeft =
         second === undefined ||
         (first !== undefined && left.tree === 2 && (right.tree !== 2 || left.id < right.id));
-      const index = fromLeft ? first! : second;
-      const target = fromLeft ? b : a;
-      return index * order.size + order.get(target)!;
-    };
-    pairs.sort((a, b) => rank(a.colliderA, a.colliderB) - rank(b.colliderA, b.colliderB));
+      if (fromLeft) reversed.add(pair);
+      if (pairs.length > 1) {
+        const index = fromLeft ? first! : second;
+        const target = fromLeft ? b : a;
+        ranks.set(pair, index * order.size + order.get(target)!);
+      }
+    }
+    if (pairs.length > 1)
+      pairs.sort((a, b) => (ranks.get(a) ?? Infinity) - (ranks.get(b) ?? Infinity));
+    return reversed;
   }
   private completeDiscovery() {
     // Planar images retain moved flags directly in the tree. Spatial

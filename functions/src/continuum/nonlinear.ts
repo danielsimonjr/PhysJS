@@ -46,6 +46,8 @@ interface IncrementLaw<History> {
       number[][] | ((inertia: readonly number[], rhs: number[], massScale: number) => number[]);
     /** For conservative laws, a second line search criterion based on total potential. */
     strainEnergy?: number;
+    /** External work along the line search from this trial to the supplied displacement. */
+    followerWork?: (to: Float64Array) => number;
     history: History;
   };
 }
@@ -211,7 +213,8 @@ export function solveNonlinear<History>(
             slope < 0 &&
             state.potential !== undefined &&
             candidate.potential !== undefined &&
-            candidate.potential - state.potential <= 1e-4 * alpha * slope;
+            candidate.potential - state.potential - (state.response.followerWork?.(trial) ?? 0) <=
+              1e-4 * alpha * slope;
           if (descent || candidate.norm <= (1 - 1e-4 * alpha) * state.norm) {
             state = candidate;
             u = trial;

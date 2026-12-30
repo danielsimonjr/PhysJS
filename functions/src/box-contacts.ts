@@ -180,7 +180,8 @@ export function restoreContacts(
   trackSubscriptions = false,
   graphColors?: Map<string, number>,
   meshPairs?: Map<string, readonly [ColliderHandle, ColliderHandle]>,
-  serial?: string[]
+  serial?: string[],
+  reportContactEvents = false
 ) {
   const pairs: BoxContactState['pairs'][number][] = [];
   let serialCount = 0;
@@ -233,7 +234,12 @@ export function restoreContacts(
     if (mesh !== !!slots?.mesh) throw new RangeError('inconsistent mesh contact');
     if (trackSubscriptions) {
       const { colliderA, colliderB } = ordered(left[slots?.first ?? 0]!, right[0]!, false).pair;
-      pairs.push({ colliderA, colliderB, enabled: !!(flags & 4) });
+      pairs.push({
+        colliderA,
+        colliderB,
+        enabled: !!(flags & 4),
+        ...(reportContactEvents && { touching: (flags & 5) === 5 }),
+      });
     }
     // Non-touching contacts have a creation-time subscription, but no
     // active transition or solver impulse to seed.

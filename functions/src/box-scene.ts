@@ -14,7 +14,10 @@ import {
   type BoxQueryFilter,
 } from './box-filters';
 import type { BoxSurface } from './box-material';
-import { createQueryIndex, type QueryIndex } from './collision/query-index';
+import { queryCapture, type QueryIndex } from './collision/query-index';
+import { requireSlot } from './world/handles';
+import { checkQueryFrame, boxBodyQueries, type BoxBodyTransform } from './box-body-query';
+import type { BoxBodyFrame } from './box-mass';
 import {
   raycastAll,
   shapeCastAll,
@@ -30,10 +33,12 @@ import {
 } from './collision/queries';
 import { BOX_LINEAR_SLOP } from './collision/sweep-target';
 
-/** The two maps from the same decoded snapshot, replay result or retained frame. */
+/** The query bindings from the same decoded snapshot, replay result or retained frame. */
 export interface BoxQueryBindings {
   readonly shapeFilters: ReadonlyMap<ColliderHandle, BoxShapeFilter>;
   readonly surfaces: ReadonlyMap<ColliderHandle, BoxSurface>;
+  /** Centre and principal axes relative to Box origins. Used by bodyAt. */
+  readonly bodyFrames?: ReadonlyMap<BodyHandle, BoxBodyFrame>;
 }
 
 /** Identifiers of the PhysJS collider and its corresponding native shape part. */
@@ -97,7 +102,12 @@ export function firstBoxHits<T extends BoxHitIdentity>(hits: readonly T[]): T[] 
   });
 }
 
-function checkBindings(world: World, { shapeFilters, surfaces }: BoxQueryBindings) {
+function checkBindings(world: World, { shapeFilters, surfaces, bodyFrames }: BoxQueryBindings) {
+  if (bodyFrames)
+    for (const [body, frame] of bodyFrames) {
+      requireSlot(world.bodies, body);
+      checkQueryFrame(frame);
+    }
   for (const [h, f] of shapeFilters) checkedBoxShape(world, h, f);
   for (const [h, s] of surfaces) {
     if (
@@ -138,7 +148,12 @@ function settings<T extends BoxSceneOptions & { skipInitial?: boolean }>(
   return { query, identify, group };
 }
 
-function scene(world: World, read: () => BoxQueryBindings, index?: QueryIndex) {
+function scene(
+  world: World,
+  read: () => BoxQueryBindings,
+  index?: QueryIndex,
+  captured?: () => World
+) {
   const dims = world.dims;
   function rays(
     origin: NumericInput,
@@ -196,6 +211,15 @@ function scene(world: World, read: () => BoxQueryBindings, index?: QueryIndex) {
     return group(hits);
   }
   return {
+    /** Test one Box3D body at an explicit origin pose without moving the body. */
+    bodyAt(body: BodyHandle, transform: BoxBodyTransform) {
+      return boxBodyQueries(
+        body,
+        transform,
+        () => ({ world: captured ? captured() : world, bindings: read(), indexed: !!captured }),
+        boxHitIdentity
+      );
+    },
     /** Closest ray skips initial hits by default, like World_CastRayClosest. */
     raycast(
       origin: NumericInput,
@@ -259,16 +283,16 @@ export function boxSceneQueries(world: World, bindings: BoxQueryBindings) {
 /** Capture the world and its native identity maps together. Pass new bindings
  * to refresh after seeking a replay to another retained frame. */
 export function createBoxQueryIndex(world: World, bindings: BoxQueryBindings) {
-  const capture = ({ shapeFilters, surfaces }: BoxQueryBindings) => {
-    const result = structuredClone({ shapeFilters, surfaces });
+  const capture = ({ shapeFilters, surfaces, bodyFrames }: BoxQueryBindings) => {
+    const result = structuredClone({ shapeFilters, surfaces, ...(bodyFrames && { bodyFrames }) });
     checkBindings(world, result);
     return result;
   };
   let source = bindings,
     held = capture(source);
-  const index = createQueryIndex(world);
+  const { index, scene: captured } = queryCapture(world);
   return Object.freeze({
-    ...scene(world, () => held, index),
+    ...scene(world, () => held, index, captured),
     get revision() {
       return index.revision;
     },

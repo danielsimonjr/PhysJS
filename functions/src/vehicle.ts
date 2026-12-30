@@ -37,6 +37,7 @@ import {
   type VehicleSpinTransport,
 } from './vehicle-spin';
 import { PendingLoads, requireEnabledChassis } from './dynamics/pending-loads';
+import { trailingHeading } from './vehicle-trailing';
 import { pac02Transport, readRelaxedSlip } from './pac02';
 import { pac89RollingLimit } from './pac89';
 import { checkTireRadius, hasTread, prepareTread, radialForce } from './tmeasy';
@@ -67,6 +68,7 @@ import {
   getAngularVelocity,
 } from './world/bodies';
 import { stepSoilWheels, type Soil, type SoilContact, type SoilContactShear } from './soil';
+import { rearLinkage } from './vehicle-axle';
 import { checkedShear } from './soil-wheel';
 import { readValue } from './world/validate';
 import {
@@ -75,6 +77,7 @@ import {
   mountStruts,
   strutTarget,
   suspensionBodies,
+  suspensionCornerMass,
   type VehicleStrut,
   type VehicleSuspensionOptions,
 } from './vehicle-suspension';
@@ -106,6 +109,20 @@ export type {
   VehicleTelescopeOptions,
   VehicleTelescopeState,
 } from './vehicle-telescope';
+export type {
+  VehicleTrailingArmOptions,
+  VehicleTrailingArm,
+  VehicleTrailingArmState,
+} from './vehicle-trailing';
+export type {
+  VehicleThreeLinkAxleOptions,
+  VehicleThreeLinkAxle,
+  VehicleThreeLinkAxleState,
+  VehicleAxleLink,
+  VehicleAxleLinkOptions,
+  VehicleAxleLinkState,
+} from './vehicle-three-link';
+export type { VehicleLeafAxleOptions, VehicleLeafAxle, VehicleLeafAxleState } from './vehicle-leaf';
 export type { VehicleTreadState, VehicleTreadStrip } from './vehicle-tread';
 export type { VehicleCardan, VehicleCardanOptions, VehicleCardanState } from './vehicle-cardan';
 
@@ -472,11 +489,14 @@ export function createVehicle(world: World, chassis: BodyHandle, options: Vehicl
     (options.tireContact === 'envelope' ||
       options.tireContact === 'fourPoint' ||
       options.camber !== undefined ||
-      options.suspension?.wishbone !== undefined) &&
+      options.suspension?.wishbone !== undefined ||
+      options.suspension?.rearTrailingArm !== undefined ||
+      options.suspension?.rearLeafAxle !== undefined ||
+      options.suspension?.rearThreeLinkAxle !== undefined) &&
     (!hasTread(options.tire) || options.tire.width === undefined)
   )
     throw new RangeError(
-      'camber, wishbone, four-point and envelope contact require TMeasy, TMsimple, PAC89, PAC02 or Chrono Fiala tire width'
+      'camber, wishbone, rear arm or beam, four-point and envelope contact require TMeasy, TMsimple, PAC89, PAC02 or Chrono Fiala tire width'
     );
   if (
     options.tireIntegration !== undefined &&
@@ -549,7 +569,7 @@ export function createVehicle(world: World, chassis: BodyHandle, options: Vehicl
     const suspension =
       options.suspension === undefined
         ? undefined
-        : checkedSuspension(options.suspension, options.restLength);
+        : checkedSuspension(options.suspension, options.restLength, options.track);
     const state = {
       wheelSpeeds: initialSpeeds(world, chassis, options),
       wheelAngles: new Float64Array(4),
@@ -772,9 +792,11 @@ function inertialWheels(
     vehicle.powertrain || vehicle.shaftDrive ? 0 : (o.drivetrainInertia ?? 0) * ratio * ratio;
   const spindle = (wheel: WheelCommand, i: number) => {
     const strut = vehicle.struts?.[i];
-    const upright = strut?.wishbone || strut?.tieRod ? bodyPose(world, strut.body) : pose;
-    const wheelDown =
-      strut?.wishbone || strut?.tieRod ? directionToWorld(upright, [0, -1, 0]) : down;
+    const upright =
+      strut && (strut.wishbone || strut.tieRod || rearLinkage(strut))
+        ? bodyPose(world, strut.body)
+        : pose;
+    const wheelDown = upright === pose ? down : directionToWorld(upright, [0, -1, 0]);
     const heading = directionToWorld(upright, wheel.forward);
     const tilt = o.camber?.[i] ?? 0;
     const nominal = cross(heading, wheelDown);
@@ -1020,7 +1042,7 @@ function inertialWheels(
         const supported =
           mass / 4 +
           (strut?.tieRod ? frontMass : 0) +
-          (strut ? suspensionBodies(strut).reduce((sum, b) => sum + getMass(world, b), 0) : 0);
+          (strut ? suspensionCornerMass(world, strut) : 0);
         const response = dt * (1 / supported + 4 * roadInverse);
         const tm = hasTread(model)
           ? prepareTread(
@@ -1345,18 +1367,27 @@ export function applyVehicle(
     // A physical rack steers the upright itself. Keep the tyre aligned
     // with its carrier even while the servo lags the driver's request.
     const strut = vehicle.struts?.[i];
-    const frame = strut?.wishbone || strut?.tieRod ? bodyPose(world, strut.body) : pose;
-    const angle = strut?.tieRod
-      ? wheelHeading(pose, frame)
-      : front
-        ? Math.atan2(o.wheelbase * curvature, 1 - x * curvature)
-        : 0;
-    const forward = strut?.tieRod ? [0, 0, 1] : [Math.sin(angle), 0, Math.cos(angle)];
+    const rear = rearLinkage(strut);
+    const frame =
+      strut && (strut.wishbone || strut.tieRod || rear) ? bodyPose(world, strut.body) : pose;
+    const angle = rear
+      ? trailingHeading(pose, frame)
+      : strut?.tieRod
+        ? wheelHeading(pose, frame)
+        : front
+          ? Math.atan2(o.wheelbase * curvature, 1 - x * curvature)
+          : 0;
+    const forward = rear || strut?.tieRod ? [0, 0, 1] : [Math.sin(angle), 0, Math.cos(angle)];
     const hub = pointToWorld(pose, [x, o.anchorY - o.restLength, anchor[2]!]);
     const velocity = vehicle.struts
       ? getLinearVelocity(world, vehicle.struts[i]!.body)
       : velocityAtPoint(world, chassis, hub);
-    const speed = dot(velocity, directionToWorld(frame, forward));
+    // Suspension pitch turns the carrier about the bearing. Project the rolling
+    // direction into the chassis plane so bump velocity alone adds no road speed.
+    const rollingDirection = rear
+      ? directionToWorld(pose, [Math.sin(angle), 0, Math.cos(angle)])
+      : directionToWorld(frame, forward);
+    const speed = dot(velocity, rollingDirection);
     const share = (front ? o.frontDrive : 1 - o.frontDrive) / 2;
     const brakeShare = (front ? o.frontBrake : 1 - o.frontBrake) / 2;
     return {

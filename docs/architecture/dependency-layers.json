@@ -1831,6 +1831,152 @@
           "axisPass"
         ]
       },
+      "functions/src/box-body-query.ts": {
+        "description": "box-body-query module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./box-filters",
+            "imports": [
+              "boxQueryFilter",
+              "BoxQueryFilter"
+            ]
+          },
+          {
+            "file": "./box-mass",
+            "imports": [
+              "massPose",
+              "BoxBodyFrame"
+            ]
+          },
+          {
+            "file": "./box-proxy",
+            "imports": [
+              "cloud"
+            ]
+          },
+          {
+            "file": "./box-scene",
+            "imports": [
+              "BoxHitIdentity",
+              "BoxQueryBindings",
+              "boxHitIdentity"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./collision/local-ray",
+            "imports": [
+              "normalizeRay",
+              "rayOnPose"
+            ]
+          },
+          {
+            "file": "./collision/narrowphase",
+            "imports": [
+              "proximity"
+            ]
+          },
+          {
+            "file": "./collision/pose",
+            "imports": [
+              "composeColliderPose",
+              "directionToLocal",
+              "directionToWorld",
+              "makePose"
+            ]
+          },
+          {
+            "file": "./collision/proxy",
+            "imports": [
+              "shapeProxy"
+            ]
+          },
+          {
+            "file": "./collision/shapes",
+            "imports": [
+              "validateShape"
+            ]
+          },
+          {
+            "file": "./collision/sweep",
+            "imports": [
+              "sweepProxy"
+            ]
+          },
+          {
+            "file": "./collision/sweep-target",
+            "imports": [
+              "BOX_LINEAR_SLOP"
+            ]
+          },
+          {
+            "file": "./collision/vector",
+            "imports": [
+              "add",
+              "cross",
+              "length",
+              "neg",
+              "scale",
+              "sub",
+              "unit",
+              "Vec"
+            ]
+          },
+          {
+            "file": "./world/colliders",
+            "imports": [
+              "copyShape",
+              "requireWorldShape"
+            ]
+          },
+          {
+            "file": "./world/handles",
+            "imports": [
+              "requireSlot"
+            ]
+          },
+          {
+            "file": "./world/planar",
+            "imports": [
+              "readWorldVector",
+              "readWorldRotation"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "BodyHandle",
+              "ColliderHandle",
+              "ColliderRecord",
+              "NumericInput",
+              "ShapeDescriptor",
+              "World"
+            ]
+          }
+        ],
+        "exports": [
+          "checkQueryFrame",
+          "boxBodyQueries"
+        ],
+        "interfaces": [
+          "BoxBodyTransform",
+          "BoxShapeProxy",
+          "BoxBodyOptions",
+          "BoxBodyCastOptions",
+          "BoxBodyMoverOptions",
+          "BoxBodyHit",
+          "BoxBodyPlane"
+        ],
+        "functions": [
+          "checkQueryFrame",
+          "boxBodyQueries"
+        ]
+      },
       "functions/src/box-chain-slots.ts": {
         "description": "box-chain-slots module",
         "externalDependencies": [],
@@ -2077,6 +2223,12 @@
         ],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "./box-toi",
+            "imports": [
+              "refineBoxImpact"
+            ]
+          },
           {
             "file": "./box-discovery",
             "imports": [
@@ -2621,6 +2773,82 @@
           "boxRegistry",
           "boxPartFilters",
           "boxGeometry"
+        ]
+      },
+      "functions/src/box-hits.ts": {
+        "description": "Shape registration determines which endpoint supplies the reference geometry.",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./box-contact-events",
+            "imports": [
+              "BoxContactEvents"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./box-filters",
+            "imports": [
+              "BoxShapeFilter"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./box-material",
+            "imports": [
+              "BoxSurface"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./collision/vector",
+            "imports": [
+              "add",
+              "scale",
+              "sub",
+              "Vec"
+            ]
+          },
+          {
+            "file": "./dynamics/solver",
+            "imports": [
+              "pairKey",
+              "SolverBatch"
+            ]
+          },
+          {
+            "file": "./world/bodies",
+            "imports": [
+              "getBodyType"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "BodyHandle",
+              "ColliderHandle",
+              "ColliderRecord",
+              "World"
+            ]
+          }
+        ],
+        "exports": [
+          "boxContactEndpoints",
+          "BoxHits"
+        ],
+        "classes": [
+          "BoxHits"
+        ],
+        "interfaces": [
+          "BoxContactEndpoints",
+          "BoxHitEvent"
+        ],
+        "functions": [
+          "boxContactEndpoints"
         ]
       },
       "functions/src/box-inertia.ts": {
@@ -3601,8 +3829,37 @@
           "ProxyTree"
         ]
       },
-      "functions/src/box-queries.ts": {
+      "functions/src/box-proxy.ts": {
         "description": "Proxies may be unordered, flat or of zero radius. No solid mass or centering is required.",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./collision/proxy",
+            "imports": [
+              "Proxy"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./collision/vector",
+            "imports": [
+              "add",
+              "dot",
+              "scale"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "cloud"
+        ],
+        "functions": [
+          "cloud"
+        ]
+      },
+      "functions/src/box-queries.ts": {
+        "description": "box-queries module",
         "externalDependencies": [
           {
             "package": "@danielsimonjr/mathts-functions",
@@ -3664,11 +3921,10 @@
             ]
           },
           {
-            "file": "./collision/proxy",
+            "file": "./box-proxy",
             "imports": [
-              "Proxy"
-            ],
-            "typeOnly": true
+              "cloud"
+            ]
           },
           {
             "file": "./collision/queries",
@@ -3693,7 +3949,6 @@
             "file": "./collision/vector",
             "imports": [
               "add",
-              "dot",
               "neg",
               "scale",
               "sub"
@@ -3850,6 +4105,20 @@
               "orderedContacts",
               "BoxContactEvents",
               "BoxContactState"
+            ]
+          },
+          {
+            "file": "./box-hits",
+            "imports": [
+              "BoxHits",
+              "BoxHitEvent"
+            ]
+          },
+          {
+            "file": "./box-transitions",
+            "imports": [
+              "BoxTransitions",
+              "BoxContactEvent"
             ]
           },
           {
@@ -4213,9 +4482,30 @@
           {
             "file": "./collision/query-index",
             "imports": [
-              "createQueryIndex",
+              "queryCapture",
               "QueryIndex"
             ]
+          },
+          {
+            "file": "./world/handles",
+            "imports": [
+              "requireSlot"
+            ]
+          },
+          {
+            "file": "./box-body-query",
+            "imports": [
+              "checkQueryFrame",
+              "boxBodyQueries",
+              "BoxBodyTransform"
+            ]
+          },
+          {
+            "file": "./box-mass",
+            "imports": [
+              "BoxBodyFrame"
+            ],
+            "typeOnly": true
           },
           {
             "file": "./collision/queries",
@@ -4570,6 +4860,133 @@
         "functions": [
           "decodeBoxSnapshot",
           "replayBoxRecording"
+        ]
+      },
+      "functions/src/box-toi.ts": {
+        "description": "The feature proposed for clipping can contain corners behind the",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./collision/narrowphase",
+            "imports": [
+              "proximity"
+            ]
+          },
+          {
+            "file": "./collision/pose",
+            "imports": [
+              "directionToLocal",
+              "directionToWorld",
+              "pointToLocal",
+              "pointToWorld",
+              "Pose"
+            ]
+          },
+          {
+            "file": "./collision/proxy",
+            "imports": [
+              "Proxy"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./collision/rigid-sweep",
+            "imports": [
+              "sample",
+              "Motion",
+              "rigidSweep"
+            ]
+          },
+          {
+            "file": "./collision/sweep-target",
+            "imports": [
+              "BOX_LINEAR_SLOP"
+            ]
+          },
+          {
+            "file": "./collision/vector",
+            "imports": [
+              "add",
+              "cross",
+              "dot",
+              "length",
+              "neg",
+              "sub",
+              "unit",
+              "Vec"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "refineBoxImpact"
+        ],
+        "functions": [
+          "refineBoxImpact"
+        ]
+      },
+      "functions/src/box-transitions.ts": {
+        "description": "box-transitions module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./box-contact-events",
+            "imports": [
+              "BoxContactEvents",
+              "BoxContactState"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./box-filters",
+            "imports": [
+              "BoxShapeFilter"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./box-hits",
+            "imports": [
+              "boxContactEndpoints",
+              "BoxContactEndpoints"
+            ]
+          },
+          {
+            "file": "./dynamics/sleep",
+            "imports": [
+              "isSleeping"
+            ]
+          },
+          {
+            "file": "./dynamics/solver",
+            "imports": [
+              "pairKey"
+            ]
+          },
+          {
+            "file": "./world/bodies",
+            "imports": [
+              "getBodyType"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "ColliderHandle",
+              "World"
+            ]
+          }
+        ],
+        "exports": [
+          "BoxTransitions"
+        ],
+        "classes": [
+          "BoxTransitions"
         ]
       },
       "functions/src/box-wind.ts": {
@@ -6306,7 +6723,8 @@
           {
             "file": "./collision/query-index",
             "imports": [
-              "*"
+              "createQueryIndex",
+              "QueryIndex"
             ],
             "reExport": true
           },
@@ -6518,6 +6936,22 @@
             "reExport": true
           },
           {
+            "file": "./box-hits",
+            "imports": [
+              "BoxHitEvent"
+            ],
+            "reExport": true,
+            "typeOnly": true
+          },
+          {
+            "file": "./box-transitions",
+            "imports": [
+              "BoxContactEvent"
+            ],
+            "reExport": true,
+            "typeOnly": true
+          },
+          {
             "file": "./box-contact-events",
             "imports": [
               "BoxContactState"
@@ -6625,6 +7059,22 @@
               "BoxCastOptions"
             ],
             "reExport": true
+          },
+          {
+            "file": "./box-body-query",
+            "imports": [
+              "BoxBodyQueries",
+              "BoxBodyHit",
+              "BoxBodyPlane",
+              "BoxBodyTransform",
+              "BoxBodyOptions",
+              "BoxBodyCastOptions",
+              "BoxBodyMoverOptions",
+              "BoxShapeProxy",
+              "BoxQueryShape"
+            ],
+            "reExport": true,
+            "typeOnly": true
           },
           {
             "file": "./box-geometry",
@@ -7117,6 +7567,8 @@
           "GnssReference",
           "GnssSample",
           "MagnetometerSample",
+          "createQueryIndex",
+          "QueryIndex",
           "SphericalDrive",
           "SphericalLimits",
           "SteeringDrive",
@@ -7182,6 +7634,8 @@
           "BoxQueryFilter",
           "BoxFilterShape",
           "BoxCustomFilter",
+          "BoxHitEvent",
+          "BoxContactEvent",
           "BoxContactState",
           "BoxSubscriptions",
           "BoxIslandState",
@@ -7217,6 +7671,15 @@
           "BoxSceneOptions",
           "BoxRayOptions",
           "BoxCastOptions",
+          "BoxBodyQueries",
+          "BoxBodyHit",
+          "BoxBodyPlane",
+          "BoxBodyTransform",
+          "BoxBodyOptions",
+          "BoxBodyCastOptions",
+          "BoxBodyMoverOptions",
+          "BoxShapeProxy",
+          "BoxQueryShape",
           "BoxQueryTag",
           "getBoxBodyPose",
           "BoxBodyFrame",
@@ -7531,7 +7994,8 @@
           "* from ./geomagnetic",
           "* from ./acquisition",
           "* from ./urdf",
-          "* from ./collision/query-index",
+          "createQueryIndex",
+          "QueryIndex",
           "* from ./multibody",
           "SphericalDrive",
           "SphericalLimits",
@@ -7604,6 +8068,8 @@
           "BoxQueryFilter",
           "BoxFilterShape",
           "BoxCustomFilter",
+          "BoxHitEvent",
+          "BoxContactEvent",
           "BoxContactState",
           "BoxSubscriptions",
           "BoxIslandState",
@@ -7639,6 +8105,15 @@
           "BoxSceneOptions",
           "BoxRayOptions",
           "BoxCastOptions",
+          "BoxBodyQueries",
+          "BoxBodyHit",
+          "BoxBodyPlane",
+          "BoxBodyTransform",
+          "BoxBodyOptions",
+          "BoxBodyCastOptions",
+          "BoxBodyMoverOptions",
+          "BoxShapeProxy",
+          "BoxQueryShape",
           "BoxQueryTag",
           "getBoxBodyPose",
           "BoxBodyFrame",
@@ -8932,6 +9407,13 @@
             ]
           },
           {
+            "file": "./continuum/soft-mesh",
+            "imports": [
+              "SoftSpring"
+            ],
+            "typeOnly": true
+          },
+          {
             "file": "./continuum/soft-body",
             "imports": [
               "SoftBody"
@@ -8954,6 +9436,8 @@
               "removeSoftClusterMesh",
               "setSoftClusterMeshEnabled",
               "setSoftClusterPinned",
+              "setSoftClusterShapeMatching",
+              "getSoftClusterShapeMatching",
               "softClusterMeshes",
               "SoftCluster",
               "SoftClusterMesh",
@@ -9035,6 +9519,7 @@
               "attachSoftParticle",
               "setSoftEdgeProperties",
               "setSoftMaterial",
+              "setSoftShapeMatching",
               "setSoftVolumeFactor",
               "SoftBody",
               "SoftBodyOptions"
@@ -9053,6 +9538,21 @@
               "softGrid",
               "softRope",
               "SoftMesh"
+            ]
+          },
+          {
+            "file": "./continuum/soft-rope-split",
+            "imports": [
+              "restoreRopeSeam",
+              "ropeSeams",
+              "RopeSeam"
+            ]
+          },
+          {
+            "file": "./continuum/soft-elastic",
+            "imports": [
+              "setSoftElasticity",
+              "SoftElasticity"
             ]
           },
           {
@@ -10667,7 +11167,7 @@
         ]
       },
       "functions/src/vehicle-axle.ts": {
-        "description": "Interpolate along the physical arm so both a raised ball and a displaced eye",
+        "description": "Follow the material point on the selected arm or beam throughout travel.",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
@@ -10770,6 +11270,7 @@
         ],
         "exports": [
           "checkedAxles",
+          "rearLinkage",
           "mountAxles",
           "checkAxles",
           "shockState",
@@ -10786,6 +11287,7 @@
         ],
         "functions": [
           "checkedAxles",
+          "rearLinkage",
           "mountAxles",
           "checkAxles",
           "shockState",
@@ -11025,6 +11527,119 @@
           "commandColumn",
           "columnState",
           "columnBodies"
+        ]
+      },
+      "functions/src/vehicle-leaf.ts": {
+        "description": "vehicle-leaf module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./collision/pose",
+            "imports": [
+              "bodyPose",
+              "directionToWorld",
+              "pointToWorld",
+              "Pose"
+            ]
+          },
+          {
+            "file": "./collision/vector",
+            "imports": [
+              "length",
+              "neg",
+              "sub",
+              "Vec"
+            ]
+          },
+          {
+            "file": "./continuum/common",
+            "imports": [
+              "fields",
+              "scalar"
+            ]
+          },
+          {
+            "file": "./dynamics/actions",
+            "imports": [
+              "velocityAtPoint"
+            ]
+          },
+          {
+            "file": "./joints/joints",
+            "imports": [
+              "addJoint",
+              "getJoint",
+              "getJointAxisCoordinate",
+              "getJointReaction"
+            ]
+          },
+          {
+            "file": "./vehicle-stops",
+            "imports": [
+              "attachStops",
+              "checkedStops",
+              "VehicleSuspensionStops"
+            ]
+          },
+          {
+            "file": "./world/bodies",
+            "imports": [
+              "addBody",
+              "getAngularVelocity",
+              "getBodyType",
+              "getLinearVelocity",
+              "isBodyEnabled"
+            ]
+          },
+          {
+            "file": "./world/validate",
+            "imports": [
+              "readValue"
+            ]
+          },
+          {
+            "file": "./vehicle",
+            "imports": [
+              "VehicleOptions"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "JointAxesMask",
+              "BodyHandle",
+              "JointHandle",
+              "World"
+            ]
+          }
+        ],
+        "exports": [
+          "checkedLeafAxle",
+          "mountAxleTube",
+          "mountLeafAxle",
+          "checkAxleTube",
+          "checkLeafAxle",
+          "axleTubeState",
+          "leafAxleState"
+        ],
+        "interfaces": [
+          "VehicleLeafAxleOptions",
+          "VehicleLeafAxle",
+          "VehicleLeafAxleState"
+        ],
+        "functions": [
+          "checkedLeafAxle",
+          "mountAxleTube",
+          "mountLeafAxle",
+          "checkAxleTube",
+          "checkLeafAxle",
+          "axleTubeState",
+          "leafAxleState"
         ]
       },
       "functions/src/vehicle-oil.ts": {
@@ -11544,6 +12159,42 @@
             ]
           },
           {
+            "file": "./vehicle-trailing",
+            "imports": [
+              "checkedTrailingArm",
+              "checkTrailingArm",
+              "mountTrailingArm",
+              "trailingState",
+              "VehicleTrailingArm",
+              "VehicleTrailingArmOptions",
+              "VehicleTrailingArmState"
+            ]
+          },
+          {
+            "file": "./vehicle-leaf",
+            "imports": [
+              "checkedLeafAxle",
+              "checkLeafAxle",
+              "mountLeafAxle",
+              "leafAxleState",
+              "VehicleLeafAxle",
+              "VehicleLeafAxleOptions",
+              "VehicleLeafAxleState"
+            ]
+          },
+          {
+            "file": "./vehicle-three-link",
+            "imports": [
+              "checkedThreeLinkAxle",
+              "checkThreeLinkAxle",
+              "mountThreeLinkAxle",
+              "threeLinkAxleState",
+              "VehicleThreeLinkAxle",
+              "VehicleThreeLinkAxleOptions",
+              "VehicleThreeLinkAxleState"
+            ]
+          },
+          {
             "file": "./vehicle-column",
             "imports": [
               "columnBodies"
@@ -11639,6 +12290,7 @@
               "getAngularVelocity",
               "getBodyType",
               "getLinearVelocity",
+              "getMass",
               "getPosition",
               "isBodyEnabled",
               "removeBody",
@@ -11689,6 +12341,7 @@
           "getVehicleSuspensionState",
           "getVehicleAntiRollState",
           "suspensionBodies",
+          "suspensionCornerMass",
           "setVehicleEnabled",
           "detachVehicleSuspension",
           "getVehicleSteeringState",
@@ -11709,6 +12362,7 @@
           "getVehicleSuspensionState",
           "getVehicleAntiRollState",
           "suspensionBodies",
+          "suspensionCornerMass",
           "setVehicleEnabled",
           "detachVehicleSuspension",
           "getVehicleSteeringState",
@@ -11819,6 +12473,232 @@
           "mountTelescope",
           "checkTelescope",
           "telescopeState"
+        ]
+      },
+      "functions/src/vehicle-three-link.ts": {
+        "description": "vehicle-three-link module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./collision/pose",
+            "imports": [
+              "bodyPose",
+              "directionToLocal",
+              "directionToWorld",
+              "pointToWorld",
+              "Pose"
+            ]
+          },
+          {
+            "file": "./collision/vector",
+            "imports": [
+              "add",
+              "length",
+              "scale",
+              "sub",
+              "unit",
+              "Vec"
+            ]
+          },
+          {
+            "file": "./continuum/common",
+            "imports": [
+              "fields",
+              "scalar"
+            ]
+          },
+          {
+            "file": "./dynamics/actions",
+            "imports": [
+              "velocityAtPoint"
+            ]
+          },
+          {
+            "file": "./joints/joints",
+            "imports": [
+              "addJoint",
+              "getJoint",
+              "getJointReaction"
+            ]
+          },
+          {
+            "file": "./vehicle-leaf",
+            "imports": [
+              "axleTubeState",
+              "checkedLeafAxle",
+              "checkAxleTube",
+              "mountAxleTube",
+              "VehicleLeafAxleOptions",
+              "VehicleLeafAxleState"
+            ]
+          },
+          {
+            "file": "./vehicle-trailing",
+            "imports": [
+              "trailingHeading"
+            ]
+          },
+          {
+            "file": "./vehicle",
+            "imports": [
+              "VehicleOptions"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./world/bodies",
+            "imports": [
+              "addBody",
+              "getAngularVelocity",
+              "getBodyType",
+              "getLinearVelocity",
+              "isBodyEnabled"
+            ]
+          },
+          {
+            "file": "./world/validate",
+            "imports": [
+              "readValue"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "BodyHandle",
+              "JointHandle",
+              "World"
+            ]
+          }
+        ],
+        "exports": [
+          "checkedThreeLinkAxle",
+          "mountThreeLinkAxle",
+          "checkThreeLinkAxle",
+          "threeLinkAxleState"
+        ],
+        "interfaces": [
+          "VehicleAxleLinkOptions",
+          "VehicleThreeLinkAxleOptions",
+          "VehicleAxleLink",
+          "VehicleThreeLinkAxle",
+          "VehicleAxleLinkState",
+          "VehicleThreeLinkAxleState"
+        ],
+        "functions": [
+          "checkedThreeLinkAxle",
+          "mountThreeLinkAxle",
+          "checkThreeLinkAxle",
+          "threeLinkAxleState"
+        ]
+      },
+      "functions/src/vehicle-trailing.ts": {
+        "description": "vehicle-trailing module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./collision/pose",
+            "imports": [
+              "bodyPose",
+              "directionToLocal",
+              "directionToWorld",
+              "pointToWorld",
+              "Pose"
+            ]
+          },
+          {
+            "file": "./collision/vector",
+            "imports": [
+              "add",
+              "cross",
+              "dot",
+              "length",
+              "scale",
+              "sub",
+              "unit",
+              "Vec"
+            ]
+          },
+          {
+            "file": "./continuum/common",
+            "imports": [
+              "fields",
+              "scalar",
+              "vector"
+            ]
+          },
+          {
+            "file": "./dynamics/actions",
+            "imports": [
+              "velocityAtPoint"
+            ]
+          },
+          {
+            "file": "./joints/joints",
+            "imports": [
+              "addJoint",
+              "getJoint",
+              "getJointCoordinate",
+              "getJointReaction"
+            ]
+          },
+          {
+            "file": "./vehicle-stops",
+            "imports": [
+              "attachStops",
+              "checkedStops",
+              "VehicleSuspensionStops"
+            ]
+          },
+          {
+            "file": "./world/bodies",
+            "imports": [
+              "addBody",
+              "getAngularVelocity",
+              "getBodyType",
+              "isBodyEnabled"
+            ]
+          },
+          {
+            "file": "./world/validate",
+            "imports": [
+              "readValue"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "BodyHandle",
+              "JointHandle",
+              "World"
+            ]
+          }
+        ],
+        "exports": [
+          "checkedTrailingArm",
+          "mountTrailingArm",
+          "checkTrailingArm",
+          "trailingHeading",
+          "trailingState"
+        ],
+        "interfaces": [
+          "VehicleTrailingArmOptions",
+          "VehicleTrailingArm",
+          "VehicleTrailingArmState"
+        ],
+        "functions": [
+          "checkedTrailingArm",
+          "mountTrailingArm",
+          "checkTrailingArm",
+          "trailingHeading",
+          "trailingState"
         ]
       },
       "functions/src/vehicle-tread.ts": {
@@ -12105,6 +12985,12 @@
             ]
           },
           {
+            "file": "./vehicle-trailing",
+            "imports": [
+              "trailingHeading"
+            ]
+          },
+          {
             "file": "./pac02",
             "imports": [
               "pac02Transport",
@@ -12215,6 +13101,12 @@
             ]
           },
           {
+            "file": "./vehicle-axle",
+            "imports": [
+              "rearLinkage"
+            ]
+          },
+          {
             "file": "./soil-wheel",
             "imports": [
               "checkedShear"
@@ -12234,6 +13126,7 @@
               "mountStruts",
               "strutTarget",
               "suspensionBodies",
+              "suspensionCornerMass",
               "VehicleStrut",
               "VehicleSuspensionOptions"
             ]
@@ -12288,6 +13181,39 @@
               "VehicleTelescope",
               "VehicleTelescopeOptions",
               "VehicleTelescopeState"
+            ],
+            "reExport": true,
+            "typeOnly": true
+          },
+          {
+            "file": "./vehicle-trailing",
+            "imports": [
+              "VehicleTrailingArmOptions",
+              "VehicleTrailingArm",
+              "VehicleTrailingArmState"
+            ],
+            "reExport": true,
+            "typeOnly": true
+          },
+          {
+            "file": "./vehicle-three-link",
+            "imports": [
+              "VehicleThreeLinkAxleOptions",
+              "VehicleThreeLinkAxle",
+              "VehicleThreeLinkAxleState",
+              "VehicleAxleLink",
+              "VehicleAxleLinkOptions",
+              "VehicleAxleLinkState"
+            ],
+            "reExport": true,
+            "typeOnly": true
+          },
+          {
+            "file": "./vehicle-leaf",
+            "imports": [
+              "VehicleLeafAxleOptions",
+              "VehicleLeafAxle",
+              "VehicleLeafAxleState"
             ],
             "reExport": true,
             "typeOnly": true
@@ -12405,6 +13331,18 @@
           "VehicleTelescope",
           "VehicleTelescopeOptions",
           "VehicleTelescopeState",
+          "VehicleTrailingArmOptions",
+          "VehicleTrailingArm",
+          "VehicleTrailingArmState",
+          "VehicleThreeLinkAxleOptions",
+          "VehicleThreeLinkAxle",
+          "VehicleThreeLinkAxleState",
+          "VehicleAxleLink",
+          "VehicleAxleLinkOptions",
+          "VehicleAxleLinkState",
+          "VehicleLeafAxleOptions",
+          "VehicleLeafAxle",
+          "VehicleLeafAxleState",
           "VehicleTreadState",
           "VehicleTreadStrip",
           "VehicleCardan",
@@ -12461,6 +13399,18 @@
           "VehicleTelescope",
           "VehicleTelescopeOptions",
           "VehicleTelescopeState",
+          "VehicleTrailingArmOptions",
+          "VehicleTrailingArm",
+          "VehicleTrailingArmState",
+          "VehicleThreeLinkAxleOptions",
+          "VehicleThreeLinkAxle",
+          "VehicleThreeLinkAxleState",
+          "VehicleAxleLink",
+          "VehicleAxleLinkOptions",
+          "VehicleAxleLinkState",
+          "VehicleLeafAxleOptions",
+          "VehicleLeafAxle",
+          "VehicleLeafAxleState",
           "VehicleTreadState",
           "VehicleTreadStrip",
           "VehicleCardan",
@@ -14135,7 +15085,8 @@
           "directionToLocal",
           "pointToWorld",
           "pointToLocal",
-          "colliderPose"
+          "colliderPose",
+          "composeColliderPose"
         ],
         "interfaces": [
           "Pose"
@@ -14143,7 +15094,8 @@
         "functions": [
           "makePose",
           "bodyPose",
-          "colliderPose"
+          "colliderPose",
+          "composeColliderPose"
         ],
         "constants": [
           "directionToWorld",
@@ -14784,13 +15736,15 @@
           }
         ],
         "exports": [
-          "createQueryIndex"
+          "createQueryIndex",
+          "queryCapture"
         ],
         "interfaces": [
           "QueryIndex"
         ],
         "functions": [
-          "createQueryIndex"
+          "createQueryIndex",
+          "queryCapture"
         ]
       },
       "functions/src/collision/recycle.ts": {
@@ -16388,6 +17342,22 @@
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "./triangle-boundary",
+            "imports": [
+              "checkTriangleTargets",
+              "commitTriangleTargets"
+            ]
+          },
+          {
+            "file": "./triangle-shell",
+            "imports": [
+              "stepTriangleShell",
+              "stepSparseTriangleShell",
+              "TriangleShell",
+              "SparseTriangleShell"
+            ]
+          },
           {
             "file": "./ancf-beam",
             "imports": [
@@ -18801,6 +19771,7 @@
         "workspaceDependencies": [],
         "exports": [
           "prepareEnhancement",
+          "combineEnhancement",
           "enhancementAt",
           "condenseEnhancement",
           "addEASForceDefect"
@@ -18810,6 +19781,7 @@
         ],
         "functions": [
           "prepareEnhancement",
+          "combineEnhancement",
           "enhancementAt",
           "condenseEnhancement",
           "addEASForceDefect"
@@ -18888,7 +19860,7 @@
         ]
       },
       "functions/src/continuum/index.ts": {
-        "description": "Package entry point for @danielsimonjr/physjs (re-exports 89 symbols)",
+        "description": "Package entry point for @danielsimonjr/physjs (re-exports 96 symbols)",
         "externalDependencies": [
           {
             "package": "yaml",
@@ -18900,6 +19872,23 @@
         ],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "./triangle-shell",
+            "imports": [
+              "createTriangleShell",
+              "createSparseTriangleShell",
+              "TriangleShell",
+              "SparseTriangleShell",
+              "TriangleShellOptions"
+            ]
+          },
+          {
+            "file": "./triangle-shell",
+            "imports": [
+              "*"
+            ],
+            "reExport": true
+          },
           {
             "file": "./ancf-beam",
             "imports": [
@@ -19226,9 +20215,27 @@
             "reExport": true
           },
           {
+            "file": "./soft-elastic",
+            "imports": [
+              "setSoftElasticity",
+              "softCellResponse",
+              "SoftElasticity",
+              "SoftElasticReport"
+            ],
+            "reExport": true
+          },
+          {
             "file": "./soft-cut",
             "imports": [
               "*"
+            ],
+            "reExport": true
+          },
+          {
+            "file": "./soft-rope-split",
+            "imports": [
+              "splitSoftRope",
+              "SoftRopeSplit"
             ],
             "reExport": true
           },
@@ -19383,6 +20390,12 @@
           "createContinuum",
           "loadContinuum",
           "serializeContinuum",
+          "setSoftElasticity",
+          "softCellResponse",
+          "SoftElasticity",
+          "SoftElasticReport",
+          "splitSoftRope",
+          "SoftRopeSplit",
           "bindSoftSkin",
           "refineSoftSurface",
           "SoftSkin",
@@ -19424,6 +20437,7 @@
           "FluidBoundaryLoad"
         ],
         "reExported": [
+          "* from ./triangle-shell",
           "* from ./ancf-beam",
           "* from ./ancf-cable",
           "* from ./ancf-coupling",
@@ -19470,7 +20484,13 @@
           "coupleFluid",
           "* from ./soft-mesh",
           "* from ./soft-body",
+          "setSoftElasticity",
+          "softCellResponse",
+          "SoftElasticity",
+          "SoftElasticReport",
           "* from ./soft-cut",
+          "splitSoftRope",
+          "SoftRopeSplit",
           "* from ./soft-step",
           "bindSoftSkin",
           "refineSoftSurface",
@@ -19650,6 +20670,61 @@
         ],
         "functions": [
           "eigenmodes"
+        ]
+      },
+      "functions/src/continuum/mooney-rivlin.ts": {
+        "description": "Symmetric tensors use xx, yy, zz, xy, xz, yz. Strain variations use",
+        "externalDependencies": [
+          {
+            "package": "@danielsimonjr/mathts-functions",
+            "imports": [
+              "luFactor"
+            ]
+          }
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../collision/vector",
+            "imports": [
+              "dot",
+              "Vec"
+            ]
+          },
+          {
+            "file": "./common",
+            "imports": [
+              "scalar"
+            ]
+          },
+          {
+            "file": "./nonlinear",
+            "imports": [
+              "InvalidDeformation"
+            ]
+          },
+          {
+            "file": "./hexa-enhancement",
+            "imports": [
+              "combineEnhancement",
+              "HexaEnhancement"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "mooneyRivlin",
+          "rubberPoint",
+          "condenseRubber"
+        ],
+        "interfaces": [
+          "MooneyRivlinMaterial",
+          "MooneyRivlinResponse"
+        ],
+        "functions": [
+          "mooneyRivlin",
+          "rubberPoint",
+          "condenseRubber"
         ]
       },
       "functions/src/continuum/neighbors.ts": {
@@ -21277,6 +22352,19 @@
             ]
           },
           {
+            "file": "./soft-match-set",
+            "imports": [
+              "matchSpring"
+            ]
+          },
+          {
+            "file": "./soft-elastic",
+            "imports": [
+              "elasticity",
+              "SoftElasticity"
+            ]
+          },
+          {
             "file": "./soft-fold",
             "imports": [
               "foldAngle"
@@ -21286,7 +22374,8 @@
             "file": "./soft-mesh",
             "imports": [
               "SoftMesh",
-              "SoftEdgeOverride"
+              "SoftEdgeOverride",
+              "SoftSpring"
             ],
             "typeOnly": true
           },
@@ -21316,6 +22405,7 @@
           }
         ],
         "exports": [
+          "setSoftShapeMatching",
           "setSoftMaterial",
           "setSoftVolumeFactor",
           "setSoftEdgeProperties",
@@ -21327,6 +22417,7 @@
           "detachSoftParticle",
           "removeSoftBody",
           "softState",
+          "softEdgePlasticStrain",
           "resetSoftPlasticity"
         ],
         "interfaces": [
@@ -21337,6 +22428,7 @@
           "SoftBody"
         ],
         "functions": [
+          "setSoftShapeMatching",
           "setSoftMaterial",
           "setSoftVolumeFactor",
           "setSoftEdgeProperties",
@@ -21348,6 +22440,7 @@
           "detachSoftParticle",
           "removeSoftBody",
           "softState",
+          "softEdgePlasticStrain",
           "resetSoftPlasticity"
         ]
       },
@@ -21541,10 +22634,12 @@
         ],
         "workspaceDependencies": [],
         "exports": [
+          "fit",
           "clusterFrame",
           "softClusterFrame"
         ],
         "functions": [
+          "fit",
           "clusterFrame",
           "softClusterFrame"
         ]
@@ -21725,6 +22820,21 @@
             ]
           },
           {
+            "file": "./soft-match-set",
+            "imports": [
+              "registerCluster",
+              "setMatching",
+              "matchingOf"
+            ]
+          },
+          {
+            "file": "./soft-mesh",
+            "imports": [
+              "SoftSpring"
+            ],
+            "typeOnly": true
+          },
+          {
             "file": "./common",
             "imports": [
               "fields",
@@ -21777,6 +22887,8 @@
           "isSoftClusterLive",
           "addSoftCluster",
           "removeSoftCluster",
+          "setSoftClusterShapeMatching",
+          "getSoftClusterShapeMatching",
           "softClusterState",
           "setSoftClusterPinned",
           "setSoftClusterTarget",
@@ -21795,6 +22907,8 @@
           "isSoftClusterLive",
           "addSoftCluster",
           "removeSoftCluster",
+          "setSoftClusterShapeMatching",
+          "getSoftClusterShapeMatching",
           "softClusterState",
           "setSoftClusterPinned",
           "setSoftClusterTarget",
@@ -22052,6 +23166,92 @@
           "deformableHits"
         ]
       },
+      "functions/src/continuum/soft-elastic.ts": {
+        "description": "Solve (M + h(h+beta)K) dv = h f - h(h+beta)K v for the",
+        "externalDependencies": [
+          {
+            "package": "@danielsimonjr/mathts-functions",
+            "imports": [
+              "choFactor",
+              "choSolve",
+              "pcg",
+              "quaternionRotate"
+            ]
+          }
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../world/bodies",
+            "imports": [
+              "getPosition"
+            ]
+          },
+          {
+            "file": "../collision/vector",
+            "imports": [
+              "dot",
+              "sub"
+            ]
+          },
+          {
+            "file": "./soft-body",
+            "imports": [
+              "SoftBody",
+              "SoftCell"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./soft-volume",
+            "imports": [
+              "simplex"
+            ]
+          },
+          {
+            "file": "./soft-neo",
+            "imports": [
+              "neoCell"
+            ]
+          },
+          {
+            "file": "./soft-cluster-frame",
+            "imports": [
+              "fit"
+            ]
+          },
+          {
+            "file": "./common",
+            "imports": [
+              "fields",
+              "scalar"
+            ]
+          },
+          {
+            "file": "./sparse-solver",
+            "imports": [
+              "Triplets"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "elasticity",
+          "setSoftElasticity",
+          "softCellResponse",
+          "elasticSweep"
+        ],
+        "interfaces": [
+          "SoftElasticity",
+          "SoftElasticReport"
+        ],
+        "functions": [
+          "elasticity",
+          "setSoftElasticity",
+          "softCellResponse",
+          "elasticSweep"
+        ]
+      },
       "functions/src/continuum/soft-fold.ts": {
         "description": "soft-fold module",
         "externalDependencies": [],
@@ -22075,6 +23275,126 @@
         ],
         "functions": [
           "foldAngle"
+        ]
+      },
+      "functions/src/continuum/soft-match-set.ts": {
+        "description": "Keep only participating clusters alive. Creation order, independent of",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./soft-body",
+            "imports": [
+              "SoftBody"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./soft-cluster",
+            "imports": [
+              "SoftCluster"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./soft-mesh",
+            "imports": [
+              "SoftSpring"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./common",
+            "imports": [
+              "fields",
+              "scalar"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "matchSpring",
+          "registerCluster",
+          "setMatching",
+          "matchingOf",
+          "matchingSelections"
+        ],
+        "functions": [
+          "matchSpring",
+          "registerCluster",
+          "setMatching",
+          "matchingOf",
+          "matchingSelections"
+        ]
+      },
+      "functions/src/continuum/soft-match.ts": {
+        "description": "soft-match module",
+        "externalDependencies": [
+          {
+            "package": "@danielsimonjr/mathts-functions",
+            "imports": [
+              "quaternionRotate"
+            ]
+          }
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../collision/vector",
+            "imports": [
+              "add",
+              "cross",
+              "dot",
+              "scale",
+              "sub",
+              "unit"
+            ]
+          },
+          {
+            "file": "./soft-cluster-frame",
+            "imports": [
+              "fit"
+            ]
+          },
+          {
+            "file": "./soft-match-set",
+            "imports": [
+              "matchingSelections"
+            ]
+          },
+          {
+            "file": "./soft-body",
+            "imports": [
+              "SoftBody"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./soft-mesh",
+            "imports": [
+              "SoftSpring"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./soft-cut",
+            "imports": [
+              "softPieces"
+            ]
+          },
+          {
+            "file": "./soft-rope-split",
+            "imports": [
+              "ropeSeams"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "shapeMatches"
+        ],
+        "functions": [
+          "shapeMatches"
         ]
       },
       "functions/src/continuum/soft-mesh.ts": {
@@ -22151,6 +23471,35 @@
           "softClothTube",
           "softTriMesh",
           "softSphere"
+        ]
+      },
+      "functions/src/continuum/soft-neo.ts": {
+        "description": "Use a proper orthogonal basis on both sides, putting the sign of the",
+        "externalDependencies": [
+          {
+            "package": "@danielsimonjr/mathts-functions",
+            "imports": [
+              "eigh",
+              "svd"
+            ]
+          }
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../collision/vector",
+            "imports": [
+              "cross",
+              "dot"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "neoCell"
+        ],
+        "functions": [
+          "neoCell"
         ]
       },
       "functions/src/continuum/soft-overlap.ts": {
@@ -22456,6 +23805,88 @@
           "rigidRecovery"
         ]
       },
+      "functions/src/continuum/soft-rope-split.ts": {
+        "description": "Walk outwards from both endpoints. A branch or cycle needs a different",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../world/bodies",
+            "imports": [
+              "addBody",
+              "getBodyType",
+              "getLinearVelocity",
+              "getPosition"
+            ]
+          },
+          {
+            "file": "../world/colliders",
+            "imports": [
+              "addCollider",
+              "getCollider"
+            ]
+          },
+          {
+            "file": "../world/mobility",
+            "imports": [
+              "setAxisLocks",
+              "setMassProperties"
+            ]
+          },
+          {
+            "file": "../world/handles",
+            "imports": [
+              "requireSlot"
+            ]
+          },
+          {
+            "file": "./common",
+            "imports": [
+              "fields",
+              "scalar"
+            ]
+          },
+          {
+            "file": "./soft-body",
+            "imports": [
+              "SoftBody"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./soft-cut",
+            "imports": [
+              "tearSoftEdges"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "BodyHandle",
+              "ColliderHandle"
+            ]
+          }
+        ],
+        "exports": [
+          "ropeSeams",
+          "splitSoftRope",
+          "restoreRopeSeam"
+        ],
+        "interfaces": [
+          "SoftRopeSplit",
+          "RopeSeam"
+        ],
+        "functions": [
+          "splitSoftRope",
+          "restoreRopeSeam"
+        ],
+        "constants": [
+          "ropeSeams"
+        ]
+      },
       "functions/src/continuum/soft-skin-query.ts": {
         "description": "Signed angle (2D) or solid angle (3D). No ray direction or vertex tie-breaking needed.",
         "externalDependencies": [],
@@ -22680,6 +24111,19 @@
             "imports": [
               "clusterConstraint",
               "SoftClusterJointReaction"
+            ]
+          },
+          {
+            "file": "./soft-elastic",
+            "imports": [
+              "elasticSweep",
+              "SoftElasticReport"
+            ]
+          },
+          {
+            "file": "./soft-match",
+            "imports": [
+              "shapeMatches"
             ]
           },
           {
@@ -23048,6 +24492,24 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "./mooney-rivlin",
+            "imports": [
+              "condenseRubber",
+              "rubberPoint",
+              "MooneyRivlinMaterial",
+              "MooneyRivlinResponse"
+            ]
+          },
+          {
+            "file": "./mooney-rivlin",
+            "imports": [
+              "mooneyRivlin",
+              "MooneyRivlinMaterial",
+              "MooneyRivlinResponse"
+            ],
+            "reExport": true
+          },
+          {
             "file": "./hexa-enhancement",
             "imports": [
               "addEASForceDefect",
@@ -23165,6 +24627,9 @@
         ],
         "workspaceDependencies": [],
         "exports": [
+          "mooneyRivlin",
+          "MooneyRivlinMaterial",
+          "MooneyRivlinResponse",
           "CorotationalStress",
           "createSolid",
           "createSparseSolid",
@@ -23180,6 +24645,9 @@
           "sparseSolidModes"
         ],
         "reExported": [
+          "mooneyRivlin",
+          "MooneyRivlinMaterial",
+          "MooneyRivlinResponse",
           "CorotationalStress"
         ],
         "interfaces": [
@@ -24998,6 +26466,296 @@
           "bendingMass",
           "sectionResult",
           "localMatrices"
+        ]
+      },
+      "functions/src/continuum/triangle-boundary.ts": {
+        "description": "triangle-boundary module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../collision/vector",
+            "imports": [
+              "AXES",
+              "add",
+              "cross",
+              "dot",
+              "scale",
+              "sub",
+              "Vec"
+            ]
+          },
+          {
+            "file": "./common",
+            "imports": [
+              "fields",
+              "finite",
+              "scalar",
+              "vector"
+            ]
+          },
+          {
+            "file": "./nonlinear",
+            "imports": [
+              "InvalidDeformation"
+            ]
+          },
+          {
+            "file": "./spatial-linear",
+            "imports": [
+              "SpatialAdd"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./triangle-curvature",
+            "imports": [
+              "triangleSlope",
+              "TriangleSlope"
+            ]
+          },
+          {
+            "file": "./triangle-shell",
+            "imports": [
+              "TriangleShell",
+              "SparseTriangleShell",
+              "TriangleShellOptions"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "triangleBoundaries",
+          "checkTriangleTargets",
+          "commitTriangleTargets",
+          "triangleTargets",
+          "triangleFollower",
+          "surfaceForces"
+        ],
+        "interfaces": [
+          "TriangleShellEdgeLoad",
+          "TriangleShellSlope",
+          "Boundary"
+        ],
+        "functions": [
+          "triangleBoundaries",
+          "checkTriangleTargets",
+          "commitTriangleTargets",
+          "triangleTargets",
+          "triangleFollower",
+          "surfaceForces"
+        ]
+      },
+      "functions/src/continuum/triangle-curvature.ts": {
+        "description": "The native BST approximation retains the initial edge projections and",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../collision/vector",
+            "imports": [
+              "cross",
+              "dot",
+              "scale",
+              "sub",
+              "Vec"
+            ]
+          },
+          {
+            "file": "./nonlinear",
+            "imports": [
+              "InvalidDeformation"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "triangleHinge",
+          "edgeBending",
+          "triangleSlope",
+          "slopeBending"
+        ],
+        "functions": [
+          "triangleHinge",
+          "edgeBending",
+          "triangleSlope",
+          "slopeBending"
+        ]
+      },
+      "functions/src/continuum/triangle-shell.ts": {
+        "description": "Additional nodal forces from follower pressures and edge loads. The tangent",
+        "externalDependencies": [
+          {
+            "package": "@danielsimonjr/mathts-functions",
+            "imports": [
+              "CsrMatrix"
+            ]
+          }
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../collision/vector",
+            "imports": [
+              "add",
+              "cross",
+              "dot",
+              "scale",
+              "sub",
+              "Vec"
+            ]
+          },
+          {
+            "file": "./common",
+            "imports": [
+              "fields",
+              "finite",
+              "scalar",
+              "vector"
+            ]
+          },
+          {
+            "file": "./laminate",
+            "imports": [
+              "layerResponse",
+              "section",
+              "Section",
+              "ShellLayer",
+              "ShellLayerResponse"
+            ]
+          },
+          {
+            "file": "./modes",
+            "imports": [
+              "eigenmodes"
+            ]
+          },
+          {
+            "file": "./nonlinear",
+            "imports": [
+              "InvalidDeformation",
+              "solveNonlinear"
+            ]
+          },
+          {
+            "file": "./solid",
+            "imports": [
+              "SolidSolverOptions"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./sparse-lu",
+            "imports": [
+              "solveSparseLU"
+            ]
+          },
+          {
+            "file": "./sparse-modes",
+            "imports": [
+              "sparseLinearModes",
+              "SparseModeOptions"
+            ]
+          },
+          {
+            "file": "./sparse-solver",
+            "imports": [
+              "Triplets"
+            ]
+          },
+          {
+            "file": "./spatial-linear",
+            "imports": [
+              "denseTangent",
+              "sparseTangent",
+              "SpatialAdd",
+              "SparseSpatialSolverOptions"
+            ]
+          },
+          {
+            "file": "./structure",
+            "imports": [
+              "StructureNode"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./triangle-curvature",
+            "imports": [
+              "triangleHinge",
+              "edgeBending",
+              "slopeBending",
+              "TriangleHinge"
+            ]
+          },
+          {
+            "file": "./triangle-boundary",
+            "imports": [
+              "checkTriangleTargets",
+              "commitTriangleTargets",
+              "triangleBoundaries",
+              "triangleTargets",
+              "triangleFollower",
+              "surfaceForces",
+              "Boundary",
+              "TriangleShellEdgeLoad",
+              "TriangleShellSlope"
+            ]
+          },
+          {
+            "file": "./triangle-boundary",
+            "imports": [
+              "TriangleShellEdgeLoad",
+              "TriangleShellSlope"
+            ],
+            "reExport": true,
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "TriangleShellEdgeLoad",
+          "TriangleShellSlope",
+          "createTriangleShell",
+          "createSparseTriangleShell",
+          "triangleShellResponse",
+          "sparseTriangleShellResponse",
+          "triangleShellLoadResponse",
+          "sparseTriangleShellLoadResponse",
+          "solveTriangleShell",
+          "solveSparseTriangleShell",
+          "stepTriangleShell",
+          "stepSparseTriangleShell",
+          "triangleShellModes",
+          "sparseTriangleShellModes"
+        ],
+        "reExported": [
+          "TriangleShellEdgeLoad",
+          "TriangleShellSlope"
+        ],
+        "interfaces": [
+          "TriangleShellNode",
+          "TriangleShellOptions",
+          "TriangleShell",
+          "SparseTriangleShell",
+          "TriangleShellResult",
+          "TriangleShellResponse",
+          "SparseTriangleShellResponse"
+        ],
+        "functions": [
+          "createTriangleShell",
+          "createSparseTriangleShell",
+          "triangleShellResponse",
+          "sparseTriangleShellResponse",
+          "triangleShellLoadResponse",
+          "sparseTriangleShellLoadResponse",
+          "solveTriangleShell",
+          "solveSparseTriangleShell",
+          "stepTriangleShell",
+          "stepSparseTriangleShell",
+          "triangleShellModes",
+          "sparseTriangleShellModes"
         ]
       },
       "functions/src/continuum/warping-frame.ts": {
@@ -34508,6 +36266,21 @@
       },
       {
         "members": [
+          "functions/src/continuum/soft-body.ts",
+          "functions/src/continuum/soft-cluster-frame.ts",
+          "functions/src/continuum/soft-cluster.ts",
+          "functions/src/continuum/soft-elastic.ts"
+        ],
+        "cycle": [
+          "functions/src/continuum/soft-body.ts",
+          "functions/src/continuum/soft-elastic.ts",
+          "functions/src/continuum/soft-cluster-frame.ts",
+          "functions/src/continuum/soft-cluster.ts",
+          "functions/src/continuum/soft-body.ts"
+        ]
+      },
+      {
+        "members": [
           "functions/src/multibody/checkpoint.ts",
           "functions/src/multibody/integration.ts",
           "functions/src/multibody/scenario.ts",
@@ -34539,6 +36312,7 @@
         "members": [
           "functions/src/box-awake.ts",
           "functions/src/box-axis-impulse.ts",
+          "functions/src/box-body-query.ts",
           "functions/src/box-contact-events.ts",
           "functions/src/box-contacts.ts",
           "functions/src/box-continuous.ts",
@@ -34547,6 +36321,7 @@
           "functions/src/box-events.ts",
           "functions/src/box-filters.ts",
           "functions/src/box-geometry.ts",
+          "functions/src/box-hits.ts",
           "functions/src/box-inertia.ts",
           "functions/src/box-islands.ts",
           "functions/src/box-joint-readback.ts",
@@ -34562,6 +36337,8 @@
           "functions/src/box-scene.ts",
           "functions/src/box-sensors.ts",
           "functions/src/box-snapshot.ts",
+          "functions/src/box-toi.ts",
+          "functions/src/box-transitions.ts",
           "functions/src/box-wind.ts",
           "functions/src/box-world.ts",
           "functions/src/collision/broadphase.ts",
@@ -34714,6 +36491,7 @@
           "functions/src/continuum/hexa-enhancement.ts",
           "functions/src/continuum/hexahedron.ts",
           "functions/src/continuum/modes.ts",
+          "functions/src/continuum/mooney-rivlin.ts",
           "functions/src/continuum/nonlinear.ts",
           "functions/src/continuum/quadratic-tetra.ts",
           "functions/src/continuum/solid.ts",
@@ -34767,16 +36545,25 @@
         "members": [
           "functions/src/continuum/soft-axial-overlap.ts",
           "functions/src/continuum/soft-ball-overlap.ts",
+          "functions/src/continuum/soft-binding.ts",
+          "functions/src/continuum/soft-body.ts",
           "functions/src/continuum/soft-cluster-constraint.ts",
           "functions/src/continuum/soft-cluster-drive.ts",
           "functions/src/continuum/soft-cluster-frame.ts",
           "functions/src/continuum/soft-cluster-joint.ts",
           "functions/src/continuum/soft-cluster.ts",
           "functions/src/continuum/soft-contact.ts",
+          "functions/src/continuum/soft-cut.ts",
           "functions/src/continuum/soft-deformable.ts",
+          "functions/src/continuum/soft-elastic.ts",
+          "functions/src/continuum/soft-match-set.ts",
+          "functions/src/continuum/soft-match.ts",
           "functions/src/continuum/soft-overlap.ts",
           "functions/src/continuum/soft-recovery.ts",
           "functions/src/continuum/soft-rigid-overlap.ts",
+          "functions/src/continuum/soft-rope-split.ts",
+          "functions/src/continuum/soft-skin-query.ts",
+          "functions/src/continuum/soft-skin.ts",
           "functions/src/continuum/soft-step.ts",
           "functions/src/continuum/soft-surface.ts",
           "functions/src/continuum/spatial-inertia.ts",
@@ -34802,6 +36589,7 @@
           "functions/src/scenario.ts",
           "functions/src/shell-tire.ts",
           "functions/src/soft-cluster-scenario.ts",
+          "functions/src/soft-scenario.ts",
           "functions/src/urdf-coupled.ts",
           "functions/src/urdf-motor.ts",
           "functions/src/urdf-transmission.ts",
@@ -34809,12 +36597,14 @@
           "functions/src/vehicle-axle.ts",
           "functions/src/vehicle-cardan.ts",
           "functions/src/vehicle-column.ts",
+          "functions/src/vehicle-leaf.ts",
           "functions/src/vehicle-oil.ts",
           "functions/src/vehicle-shafts.ts",
           "functions/src/vehicle-spin.ts",
           "functions/src/vehicle-steering.ts",
           "functions/src/vehicle-suspension.ts",
           "functions/src/vehicle-telescope.ts",
+          "functions/src/vehicle-three-link.ts",
           "functions/src/vehicle-tread.ts",
           "functions/src/vehicle.ts"
         ],
@@ -34827,6 +36617,17 @@
           "functions/src/continuum/soft-recovery.ts",
           "functions/src/continuum/soft-rigid-overlap.ts",
           "functions/src/continuum/soft-axial-overlap.ts"
+        ]
+      },
+      {
+        "members": [
+          "functions/src/continuum/triangle-boundary.ts",
+          "functions/src/continuum/triangle-shell.ts"
+        ],
+        "cycle": [
+          "functions/src/continuum/triangle-boundary.ts",
+          "functions/src/continuum/triangle-shell.ts",
+          "functions/src/continuum/triangle-boundary.ts"
         ]
       },
       {
@@ -34955,6 +36756,7 @@
         "functions/src/articulated-track.ts",
         "functions/src/box-awake.ts",
         "functions/src/box-axis-impulse.ts",
+        "functions/src/box-body-query.ts",
         "functions/src/box-chain-slots.ts",
         "functions/src/box-contact-events.ts",
         "functions/src/box-contacts.ts",
@@ -34964,6 +36766,7 @@
         "functions/src/box-events.ts",
         "functions/src/box-filters.ts",
         "functions/src/box-geometry.ts",
+        "functions/src/box-hits.ts",
         "functions/src/box-inertia.ts",
         "functions/src/box-islands.ts",
         "functions/src/box-joint-image.ts",
@@ -34975,12 +36778,15 @@
         "functions/src/box-patch.ts",
         "functions/src/box-proxies.ts",
         "functions/src/box-proxy-tree.ts",
+        "functions/src/box-proxy.ts",
         "functions/src/box-queries.ts",
         "functions/src/box-recording.ts",
         "functions/src/box-safety.ts",
         "functions/src/box-scene.ts",
         "functions/src/box-sensors.ts",
         "functions/src/box-snapshot.ts",
+        "functions/src/box-toi.ts",
+        "functions/src/box-transitions.ts",
         "functions/src/box-wind.ts",
         "functions/src/box-world.ts",
         "functions/src/chrono-fiala.ts",
@@ -35031,6 +36837,7 @@
         "functions/src/vehicle-axle.ts",
         "functions/src/vehicle-cardan.ts",
         "functions/src/vehicle-column.ts",
+        "functions/src/vehicle-leaf.ts",
         "functions/src/vehicle-oil.ts",
         "functions/src/vehicle-powertrain.ts",
         "functions/src/vehicle-shafts.ts",
@@ -35039,6 +36846,8 @@
         "functions/src/vehicle-stops.ts",
         "functions/src/vehicle-suspension.ts",
         "functions/src/vehicle-telescope.ts",
+        "functions/src/vehicle-three-link.ts",
+        "functions/src/vehicle-trailing.ts",
         "functions/src/vehicle-tread.ts",
         "functions/src/vehicle-wishbone.ts",
         "functions/src/vehicle.ts",
@@ -35145,6 +36954,7 @@
         "functions/src/continuum/laminate.ts",
         "functions/src/continuum/linear.ts",
         "functions/src/continuum/modes.ts",
+        "functions/src/continuum/mooney-rivlin.ts",
         "functions/src/continuum/neighbors.ts",
         "functions/src/continuum/nonlinear.ts",
         "functions/src/continuum/particle-shader.ts",
@@ -35178,11 +36988,16 @@
         "functions/src/continuum/soft-contact.ts",
         "functions/src/continuum/soft-cut.ts",
         "functions/src/continuum/soft-deformable.ts",
+        "functions/src/continuum/soft-elastic.ts",
         "functions/src/continuum/soft-fold.ts",
+        "functions/src/continuum/soft-match-set.ts",
+        "functions/src/continuum/soft-match.ts",
         "functions/src/continuum/soft-mesh.ts",
+        "functions/src/continuum/soft-neo.ts",
         "functions/src/continuum/soft-overlap.ts",
         "functions/src/continuum/soft-recovery.ts",
         "functions/src/continuum/soft-rigid-overlap.ts",
+        "functions/src/continuum/soft-rope-split.ts",
         "functions/src/continuum/soft-skin-query.ts",
         "functions/src/continuum/soft-skin.ts",
         "functions/src/continuum/soft-step.ts",
@@ -35205,6 +37020,9 @@
         "functions/src/continuum/structure.ts",
         "functions/src/continuum/tapered-beam.ts",
         "functions/src/continuum/timoshenko.ts",
+        "functions/src/continuum/triangle-boundary.ts",
+        "functions/src/continuum/triangle-curvature.ts",
+        "functions/src/continuum/triangle-shell.ts",
         "functions/src/continuum/warping-frame.ts",
         "functions/src/continuum/webgpu.ts"
       ]

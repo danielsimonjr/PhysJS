@@ -671,7 +671,13 @@ function readProxies(
 /** Recover oldest-first pair order from the two contact lists. Each
  * endpoint points to its older neighbor. Reused slots alone cannot
  * recover the free stack when a body loses all its contacts at once. */
-function byAge(r: Image, rows: { index: number; base: number }[], pairs: BoxContactState['pairs']) {
+function byAge(
+  r: Image,
+  rows: { index: number; base: number }[],
+  pairs: BoxContactState['pairs'],
+  world: World,
+  bodySlots: ReadonlyMap<number, BodyHandle>
+) {
   const edges = new Map(
     rows.map(({ index, base }, i) => [index, { at: base + (r.planar ? 0 : 12), i }])
   );
@@ -700,7 +706,17 @@ function byAge(r: Image, rows: { index: number; base: number }[], pairs: BoxCont
   const sorted = [];
   for (const i of ready) {
     const { colliderA, colliderB } = pairs[i]!;
-    sorted.push({ colliderA, colliderB, slot: rows[i]!.index });
+    // Body edge zero names the original first endpoint. The PhysJS pair
+    // itself remains sorted for the solver, including across slot reuse.
+    const reversed =
+      !r.planar &&
+      bodySlots.get(r.i32(rows[i]!.base + 12)) === world.colliders.byHandle.get(colliderB)!.body;
+    sorted.push({
+      colliderA,
+      colliderB,
+      slot: rows[i]!.index,
+      ...(reversed && { reversed: true as const }),
+    });
     for (const j of after[i]!) if (--pending[j]! === 0) ready.push(j);
   }
   if (sorted.length !== rows.length) throw new RangeError('cyclic contact list');
@@ -1157,7 +1173,8 @@ function restore(
   sensorTiming?: BoxReplayOptions['sensorTiming'],
   sweepOrder?: BoxReplayOptions['sweepOrder'],
   sleepOrder?: BoxReplayOptions['sleepOrder'],
-  reportJointReactions = false
+  reportJointReactions = false,
+  reportContactEvents = false
 ) {
   const { pendingSplit, ...config } = configuration(r);
   const bodyPool = r.pool(),
@@ -1296,7 +1313,8 @@ function restore(
     trackSubscriptions,
     graphColors,
     meshPairs,
-    overflowContacts
+    overflowContacts,
+    reportContactEvents
   );
   if (graphColors)
     world.solver[r.planar ? 'box2D' : 'box3D'] = {
@@ -1382,7 +1400,7 @@ function restore(
     graph.allocated = {
       bounds: structuredClone(contactState.bounds),
       ...(contactPool.free.size && { free: [...contactPool.free] }),
-      pairs: byAge(r, data.contactRows, contactState.pairs),
+      pairs: byAge(r, data.contactRows, contactState.pairs, world, bodySlots),
     };
   if (meshPairs.size && world.solver.box3D) world.solver.box3D.meshPairs = meshPairs;
   // Geometry edits, especially chain insertion, can wake neighbouring bodies.
@@ -1438,6 +1456,8 @@ export function decodeBoxSnapshot(
     | 'wheelReplay'
     | 'distanceReplay'
     | 'reportJointReactions'
+    | 'reportHitEvents'
+    | 'reportContactEvents'
     | 'sensorTiming'
     | 'sweepOrder'
     | 'sleepOrder'
@@ -1482,10 +1502,15 @@ export function decodeBoxSnapshot(
       options.sensorTiming,
       options.sweepOrder,
       options.sleepOrder,
-      options.reportJointReactions
+      options.reportJointReactions,
+      options.reportContactEvents
     );
     return {
       ...initial,
+      ...(options.reportContactEvents !== undefined && {
+        reportContactEvents: options.reportContactEvents,
+      }),
+      ...(options.reportHitEvents !== undefined && { reportHitEvents: options.reportHitEvents }),
       ...(options.reportJointReactions !== undefined && {
         reportJointReactions: options.reportJointReactions,
       }),
@@ -1510,6 +1535,7 @@ export function replayBoxRecording(
     | 'preSolve'
     | 'preContinuous'
     | 'continuousResponse'
+    | 'toiRefinement'
     | 'useContactDefaults'
     | 'simplexCache'
     | 'rotationIntegration'
@@ -1518,6 +1544,8 @@ export function replayBoxRecording(
     | 'wheelReplay'
     | 'distanceReplay'
     | 'reportJointReactions'
+    | 'reportHitEvents'
+    | 'reportContactEvents'
     | 'reportContactImpulses'
     | 'cornerPolicy'
     | 'pairDiscovery'

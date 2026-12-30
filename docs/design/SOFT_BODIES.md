@@ -46,6 +46,8 @@ Run `bun run build` and `bun examples/soft-body.ts` for a complete 3D scene. A r
 
 The sphere and triangular surface use half the mean edge length for particle radius. The tube uses half the smaller of axial spacing and arc length on the tighter ring. To change the collision radius, spread the generated mesh into `addSoftBody` and set `particleRadius` after it.
 
+Set `shapeMatching: { hertz: 10, dampingRatio: 1 }` on a soft body to resist changes of shape relative to a translated and rotated copy of its rest mesh. The `softTriMesh` generator supplies these coefficients. Other generators leave matching off. Use `shapeMatching: false` to disable it or call `setSoftShapeMatching` during a simulation. [Local matching](SOFT_CLUSTERS.md#shape-matching) also works on overlapping selections.
+
 Hinges use `bendHertz` and `dampingRatio`. Each entry `[a,b,c,d]` in `dihedrals` constrains the unsigned angle between rays to C and D projected perpendicular to edge AB. The rest angle comes from the undeformed mesh. At a flat fold, a collapsed face or a collapsed edge the solver skips the singular gradient for that step. Tearing an edge on either face disables the hinge. The scenario checkpoint rebuilds surviving hinges from rest geometry and cuts.
 
 Custom meshes accept `positions`, pairs in `edges` and `bendEdges`, and optionally `cells` (2D triangles or 3D tetrahedra). The solver normalizes cell orientation, infers the boundary, adds missing structural edges and deduplicates shared edges. For an unfilled surface use consistently oriented segments or triangles in `surface` instead of cells. Closed surfaces can preserve volume by setting `volumeFactor` to 1 or target another multiple of their initial volume. Zero disables this global constraint. In 2D “volume” always means area.
@@ -172,8 +174,10 @@ Use zero-based particle and edge indices. `setSoftPinned` switches between free 
 
 - Set spring properties on a custom mesh with `edgeOverrides: [{ edge: 1, hertz: 16, dampingRatio: 0.5, tearResistance: 2 }]`. Indices refer to the final edge array, including automatically generated springs. Use `setSoftEdgeProperties(body, index, patch)` to change one or more properties at runtime. Passing `null` clears all three overrides. Each positive `tearResistance` scales both breaking thresholds. The default is 1.
 - A positive `tearStrain` breaks a structural link when its extension divided by its current rest length exceeds the threshold. `tearForce` compares tensile impulse divided by step duration with a force in newtons. The step reports body indices in input order and the edge and cell indices removed in that body.
-- The dimensionless `edge.stress` is the larger tensile strain or force divided by its respective threshold and by the resistance. Disabled thresholds contribute zero. A positive `tearSmoothing` time in seconds filters this ratio with weight `1 − exp(−dt / tearSmoothing)` on the new sample. A filtered value above 1 breaks the edge. The default `tearSampling: 'end'` uses the final strain and current impulse. With `tearSampling: 'rapier'`, use the initial strain and the greater of the previous and current tensile impulses divided by the step duration. Snapshots retain the overrides, filtered stress and previous impulse.
-- Enable permanent deformation with both `plasticYield` (relative strain) and `plasticCreep` (per second). Each step relaxes excess extension or compression by a fraction `1 − exp(−plasticCreep * dt)`, capped by `plasticMax` times the original length. `resetSoftPlasticity` restores original lengths. Broken links stay broken.
+- The dimensionless `edge.stress` is the larger tensile strain or force divided by its respective threshold and by the resistance. Disabled thresholds contribute zero. A positive `tearSmoothing` time in seconds filters this ratio with weight `1 − exp(−dt / tearSmoothing)` on the new sample. A filtered value above 1 breaks the edge. The default `tearSampling: 'end'` uses the final strain and current impulse. With `tearSampling: 'rapier'`, use the initial length relative to the authored length and the greater of the previous retained and current applied tensile impulses divided by the step duration. Snapshots retain the overrides, filtered stress and previous impulse.
+- Enable permanent deformation with both `plasticYield` (relative strain) and `plasticCreep` (per second). With the default `plasticModel: 'exponential'`, each step relaxes excess extension or compression by a fraction `1 − exp(−plasticCreep * dt)`, capped by `plasticMax` times the original length. `resetSoftPlasticity` restores original lengths. Broken links stay broken.
+- Set `plasticFlow` to `'tension'`, `'compression'` or `'both'`. Slack springs never yield in compression. With `plasticModel: 'rapier'`, take the length at the start of the step and divide by `1 + plasticYield` in tension or `1 − plasticYield` in compression. Relax the rest length toward that target by `min(1, dt * plasticCreep)`, subject to the same relative cap. `softEdgePlasticStrain(body, i)` measures the signed permanent change relative to the original length.
+- `edge.impulse` measures the momentum transferred during the solve. In Rapier plastic mode, `edge.retainedImpulse` scales that value by the fraction of extension remaining after yielding. Both use N s. Checkpoints retain both impulses even if the two differ. The next step uses the retained value for the optional Rapier force history.
 - `tearSoftEdges(body, indices)` removes selected springs. `cutSoftBody(body, blade)` cuts spring interiors crossed by a world-space segment in 2D or triangle in 3D. Coplanar links and links only touching the blade at a particle remain intact. Incident cells and facets disappear and the remaining cell boundary is rebuilt. A surface that opens loses its global pressure. Bending links across splits or without a surviving local support path are removed.
 - `softPieces` returns connected components of structural links as lists of the original particle indices. Particle handles and masses survive cutting. Render active links and `body.surface` again when `topologyVersion` changes.
 
@@ -190,7 +194,7 @@ g = θ (θ + 2 ζ)
 
 Edge error is rest length minus current length, so positive `edge.impulse` means tension. Signed simplex and boundary gradients are evaluated at the current geometry. A greedy edge coloring groups disjoint springs for deterministic projected Gauss–Seidel sweeps. Each sweep alternates the elastic rows with rigid joints and contacts sharing the same staged velocities. The default sweep count follows the world solver. Use smaller time steps for rapid impacts or large strains, and increase sweeps for tightly coupled lattices.
 
-Particle-only collision can miss small objects between samples. Optional surface contacts cover those gaps for rigid and deformable targets. Intersection-volume recovery requires convex deformable components. The lattice solver supports second-neighbor bending chords and 3D dihedral angles. A triangle mesh does not automatically enable cluster shape matching or finite-element elasticity. [Deformable skins](SOFT_SKINS.md) support rendering, rigid and deformable collision, explicit surface queries and transferring loads to the lattice. Inversion reporting does not guarantee recovery. Cuts delete elements without inserting intersection particles or remeshing. Each lattice uses one body slot per particle, keeps its particles awake and runs on the serial CPU path.
+Particle-only collision can miss small objects between samples. Optional surface contacts cover those gaps for rigid and deformable targets. Intersection-volume recovery requires convex deformable components. The lattice solver supports second-neighbor bending chords and 3D dihedral angles. A triangle mesh uses a [shape target](SOFT_CLUSTERS.md#shape-matching) by default. Its surface elements do not model continuum elasticity. [Deformable skins](SOFT_SKINS.md) support rendering, rigid and deformable collision, explicit surface queries and transferring loads to the lattice. Inversion reporting does not guarantee recovery. Cuts delete elements without inserting intersection particles or remeshing. Each lattice uses one body slot per particle, keeps its particles awake and runs on the serial CPU path.
 
 ## Reproducing the Rapier 0.21.0 measurements
 
@@ -225,9 +229,19 @@ The [fold tests](../../functions/tests/soft-fold.test.ts) compare the ordered co
 
 A second probe isolates one hinge with unequal particle masses, no gravity or contacts and a single sweep per step. The [recording](../../functions/tests/fixtures/rapier-bending.json) includes both fold directions, 2–20 Hz springs and damping ratios from 0 to 1.2. Across 48 six-step trajectories the largest component differences were 0.276 µm and 7.59 µm/s in TypeScript and both WASM integration modes. These measurements cover isolated bending. They do not establish equality of full cloth trajectories, contact, or the defaults for shape matching.
 
+### Shape matching
+
+The [reference cases](../../functions/tests/soft-matching.test.ts) use 60 Rapier 0.21.0 bodies per dimension with four or six particles, equal or unequal masses, zero or one fixed particle, and one, two or four internal sweeps. The [recording](../../functions/tests/fixtures/rapier-matching.json) stores the initial conditions and all six steps. Gravity, contacts and linear drag are disabled. In each PhysJS mode the largest component errors were 0.717 µm and 18.1 µm/s in 2D, and 79.3 µm and 1.60 mm/s in 3D.
+
+For free bodies the tests separately check linear and angular momentum about the origin. The largest 3D component changes across the two quantities were below 7 × 10⁻¹⁵ in PhysJS and 0.00681 in the native traces, in kg m/s or kg m²/s as appropriate. PhysJS projects out numerical rigid drift. The measurements isolate a single selection. They do not establish agreement for overlapping selections or for shape matching combined with edges and bending.
+
 ### Directional cloth and tear loads
 
 The [yarn tests](../../functions/tests/soft-yarns.test.ts) replay 18 pinned cloths from Rapier 3D 0.21.0, with skew increment vectors and different spring coefficients on all three directions. Each cloth runs for 12 steps with one sweep per step. At steps 1, 2, 6 and 12 the largest coordinate, velocity and impulse differences were 0.312 µm, 14.1 µm/s and 5.93 µN s. A further 72 single-spring cases in Rapier 2D and 3D exercise alternating tension and compression, three smoothing times and four strengths. Across 720 steps in each PhysJS integration mode, the normalized stress difference stayed below 2.06 × 10⁻⁷ with Rapier sampling. These tests measure loads before failure. PhysJS still tears by deleting links and incident faces and keeps the surviving pieces in one soft body.
+
+### Permanent spring deformation
+
+The [loading cycles](../../functions/tests/soft-plastic.test.ts) use Rapier 2D and 3D 0.21.0. They drive unequal masses through twelve tension and compression reversals with either a free pair or a pin. All 108 cycles run in each PhysJS integration mode. The maximum differences in rest length and permanent strain were 0.195 µm and 1.07 × 10⁻⁷. The recorded impulse differed from the applied impulse inferred from particle speed by up to 24.44 N s. PhysJS reproduced the two readings separately within 4.60 µN s (retained) and 5.59 µN s (applied). The tests also check resetting and resuming the spring state. They cover link plasticity only.
 
 ### Parallel deformable faces
 
@@ -309,3 +323,51 @@ The [axial recovery tests](../../functions/tests/soft-axial-recovery.test.ts) re
 In Rapier, disabling `overlapRigid` reduced the fixed 2D capsule's first-step mean soft velocity to zero. In the 3D runs with stationary starting poses, toggling the flag changed those mean velocities by less than 0.000001 m/s. Position corrections still occurred. PhysJS applies a velocity correction on all four shapes. The off-center cone reaction also generates angular momentum about each body's center.
 
 For an independent check of clipped geometry, intersect the same shapes with a box from (0.15, 0.1, 0.12) m to (1, 1, 1) m. Drop Z in 2D. SciPy 1.17.0 integrated columns parallel to Y, clipping the column bounds against the analytical shape at each X and Z. The reference measures were 0.1749902390443024 m² for the 2D capsule, 0.03470669641498341 m³ for the 3D capsule, 0.01216069815384055 m³ for the cylinder and 0.00017933991410529 m³ for the cone. PhysJS agreed within 10⁻¹² on the measures and 10⁻⁹ m on centroid coordinates. Tests compare the translation derivatives to central differences at ±1 µm, check rotated and scaled solids and verify an oblique 0.1 mm cap containing no shell vertex.
+
+### Splitting a rope
+
+Call `splitSoftRope(strand, edge, { minPiece: 3 })` between steps to separate an open strand at a free interior particle. The third argument is optional. The minimum counts surviving structural links on each side. PhysJS tries the first endpoint, then the second, and returns null without changing the strand if both ends are pinned, attached or too close to a tip. A branched, cyclic or cellular mesh requires a different cut. Use `tearSoftEdges` to remove springs outright.
+
+A split preserves both structural links at the seam. It appends a particle at the same position with the same velocity and half the original mass, leaving the other half on the original particle. The duplicate receives the requested edge and its side's bending links. Bends spanning the two sides deactivate. The result identifies the source and copy, the original endpoints, removed bend indices, topology version and both pieces, largest first. For example, splitting edge 3 on a seven-node rope gives `[[0,1,2,3],[4,5,6,7]]`. Particle 7 shares particle 3's rest position. `softPieces` returns all components after repeated operations.
+
+The pieces stay in one soft body and share its material and self-contact policy. Each piece gets an independent shape fit. Explicit clusters and skin bindings keep their original indices. External forces and joints stay on the original handles. To load both new ends, apply forces after splitting. Checkpoints restore copies, pins, cuts and original handles for JSON and YAML scenarios. Automatic overload cuts continue to delete edges.
+
+Across [704 Rapier 2D and 3D trials](../../functions/tests/soft-rope-split.test.ts) with pinned particles, unequal masses and minimum sizes from one to four, 372 splits succeeded. Connectivity, piece maps, mass, position and velocity matched at the split. With one world iteration and Rapier's three extra rope iterations, peak errors after 1/120 s were 0.239 µm and 0.633 µm/s on TypeScript, scalar WASM and SIMD WASM. The comparison disables contacts. The native engine gives each piece its own soft body handle.
+
+### Implicit simplex elasticity
+
+Set `elasticity: { youngModulus: 1200, poissonRatio: 0.25 }` on a body with triangles in 2D or tetrahedra in 3D. Each cell measures linear strain in its current polar frame. A planar element assumes plane strain and unit thickness. Particle masses remain explicit. `softCellResponse(body, index)` reports dimensionless strain, stress in Pa, nodal elastic forces in N and energy in J. The strain and stress components use world axes in the rotated reference configuration.
+
+At each step PhysJS assembles a symmetric system on the free coordinates. For time step h, mass M, stiffness K, elastic force f and optional stiffness-proportional damping coefficient β in seconds, solve
+
+```text
+(M + h(h + β)K) Δv = h f − h(h + β)K v
+```
+
+The right side includes moving pins. The rotation stays fixed for all sweeps in one step. Other coupled constraints can change the velocity presented to the elastic solve. Each sweep replaces its previous increment. Bending, whole-body volume targets, shape matching, particle contacts and attachments remain available. The implicit law replaces structural springs and local volume rows. Tearing removes incident cells. Spring plasticity changes spring lengths only. `setSoftElasticity(body, false)` restores the spring solver. Settings round-trip in JSON, YAML and scenario checkpoints.
+
+MathTS factors systems with at most `maxDenseDofs` free coordinates by Cholesky. Larger systems use diagonally preconditioned conjugate gradients. Defaults are 600 coordinates, 20 iterations and a relative residual of 10⁻⁵. Set `maxDenseDofs: 0` to force iteration. Read the step report's `elastic` entries for method, last iteration count, measured residual, convergence and pre-step energy. A finite iteration-limited result is applied and reported as unconverged.
+
+[180 Rapier 0.21.0 controls](../../functions/tests/soft-elastic.test.ts) cover one and two cells, unequal masses, compression, rotation, shear, free motion, pins, three time steps and both linear solvers. Across 12 steps peak differences were 0.254 µm and 8.36 µm/s in 2D, and 54.43 µm and 0.363 mm/s in 3D. The largest spatial discrepancy arose on the rotated and stretched two-cell mesh. Analytical tests check rigid translation, force and moment balance, rotating energy gradients, moving boundaries and repeated sweeps. The native comparison disables damping and contact. This is a small-strain law with large rotations. It uses the identity frame if the polar rotation is indeterminate.
+
+### Stable neo-Hookean cells
+
+Set `elasticity.model` to `'neo-hookean'` for finite strains. The default remains `'corotational'`. The stable law is polynomial in the deformation gradient F and its signed determinant J. The rest measure multiplies the following energy density, where d is the spatial dimension and λ and μ are the Lamé constants.
+
+```text
+W = μ (F:F − d) / 2 − μ (J − 1) + (λ + μ) (J − 1)² / 2
+P = μ F + ((λ + μ) (J − 1) − μ) cof F
+```
+
+The force stays finite at zero volume. An inverted element can recover. The model does not guarantee orientation preservation. The implicit solve uses a projected tangent. Each principal stretch mode retains at least its stiffness at rest, as does symmetric shear. Spin modes carry no tangent stiffness. This projection changes the step matrix while retaining the energy gradient for the force.
+
+For either model, `softCellResponse` returns the first Piola stress P. For the stable law its `stress` field gives the Kirchhoff stress P Fᵀ and `strain` gives (F Fᵀ − I) / 2. All are expressed in world coordinates. The [tests](../../functions/tests/soft-elastic.test.ts) check energy gradients through inversion, a sheared tetrahedron and 252 independent Rapier 0.21.0 runs with both MathTS solvers. Native damping, gravity and contacts are disabled.
+
+| Initial deformation | Peak 2D position difference | Peak 3D position difference |
+| --- | --- | --- |
+| Axial extension, shear and free motion | 0.179 µm | 6.66 µm |
+| Rotation and extension | 2.06 µm | 53.7 µm |
+| Axial stretch 0.25 | 0.206 µm | 21.5 µm |
+| Axial stretch −0.25 | 0.948 µm | 422 µm |
+
+The largest observed velocity discrepancy was 4.65 mm/s on the inverted two-tetrahedron control. These measurements cover twelve steps at 60, 120 and 240 Hz. No cell plasticity or material failure law is implied.

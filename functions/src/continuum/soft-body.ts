@@ -23,8 +23,10 @@ import { MAX_BODIES } from '../world/handles';
 import { readValue } from '../world/validate';
 import { length, sub } from '../collision/vector';
 import { fields, scalar } from './common';
+import { matchSpring } from './soft-match-set';
+import { elasticity, type SoftElasticity } from './soft-elastic';
 import { foldAngle } from './soft-fold';
-import type { SoftMesh, SoftEdgeOverride } from './soft-mesh';
+import type { SoftMesh, SoftEdgeOverride, SoftSpring } from './soft-mesh';
 import { enclosed, exterior, isClosed, simplex, softPair } from './soft-volume';
 
 /** Material controls for a soft body. */
@@ -47,6 +49,10 @@ export interface SoftMaterial {
   readonly plasticYield?: number;
   readonly plasticCreep?: number;
   readonly plasticMax?: number;
+  /** Restrict permanent changes to tensile or compressive strain. */
+  readonly plasticFlow?: 'both' | 'compression' | 'tension';
+  /** Exponential relaxation of final strain or Rapier's rate-limited initial return. */
+  readonly plasticModel?: 'exponential' | 'rapier';
 }
 
 /** Particle and constraint inputs for a soft body. */
@@ -57,6 +63,10 @@ export interface SoftBodyOptions extends SoftMesh {
   readonly masses?: NumericInput;
   readonly pinned?: readonly number[];
   readonly material?: SoftMaterial;
+  /** Replace structural and local volume springs with an implicit simplex solve. */
+  readonly elasticity?: SoftElasticity | false;
+  /** Resist nonrigid motion relative to the best-fit rest shape. */
+  readonly shapeMatching?: SoftSpring | false;
   readonly selfContacts?: boolean;
   readonly linearDamping?: number;
   readonly gravityScale?: number;
@@ -91,6 +101,8 @@ export interface SoftEdge {
   stress: number;
   /** Last signed impulse in N s, positive for tension. */
   impulse: number;
+  /** Impulse after the plastic rest-length correction, in N s. */
+  retainedImpulse: number;
   active: boolean;
 }
 
@@ -119,7 +131,9 @@ export interface SoftBody {
     active: boolean;
   }[];
   readonly attachments: Map<number, JointHandle>;
+  shapeMatching: SoftSpring | false;
   material: Required<SoftMaterial>;
+  elasticity: Required<SoftElasticity> | false;
   selfContacts: boolean;
   surface: readonly number[][];
   /** A strand keeps using its active structural edges. A torn sheet never becomes a strand. */
@@ -150,6 +164,8 @@ function material(input: SoftMaterial): Required<SoftMaterial> {
     'plasticYield',
     'plasticCreep',
     'plasticMax',
+    'plasticFlow',
+    'plasticModel',
   ]);
   const {
     edgeHertz = 30,
@@ -164,6 +180,8 @@ function material(input: SoftMaterial): Required<SoftMaterial> {
     plasticYield = 0,
     plasticCreep = 0,
     plasticMax = 1,
+    plasticFlow = 'both',
+    plasticModel = 'exponential',
   } = input;
   const m = {
     edgeHertz,
@@ -180,7 +198,22 @@ function material(input: SoftMaterial): Required<SoftMaterial> {
   for (const [name, value] of Object.entries(m)) scalar(name, value, 'nonNegative');
   if (tearSampling !== 'end' && tearSampling !== 'rapier')
     throw new RangeError('invalid tear sampling');
-  return { ...m, tearSampling, tensionOnly: bool('tensionOnly', tensionOnly) };
+  if (plasticFlow !== 'both' && plasticFlow !== 'compression' && plasticFlow !== 'tension')
+    throw new RangeError('invalid plastic flow');
+  if (plasticModel !== 'exponential' && plasticModel !== 'rapier')
+    throw new RangeError('invalid plastic model');
+  return {
+    ...m,
+    tearSampling,
+    plasticFlow,
+    plasticModel,
+    tensionOnly: bool('tensionOnly', tensionOnly),
+  };
+}
+
+/** Change whole-body shape matching without resetting the rest pose. */
+export function setSoftShapeMatching(s: SoftBody, spring: SoftSpring | false) {
+  s.shapeMatching = matchSpring(spring);
 }
 
 /** Replace selected material parameters without discarding edge history. */
@@ -268,6 +301,8 @@ export function addSoftBody(world: World, options: SoftBodyOptions): SoftBody {
     'linearDamping',
     'gravityScale',
     'volumeFactor',
+    'shapeMatching',
+    'elasticity',
     'collider',
   ]);
   const dims = world.dims;
@@ -291,6 +326,9 @@ export function addSoftBody(world: World, options: SoftBodyOptions): SoftBody {
     readValue('position', p, { components: dims, rule: 'finite' })
   );
   const config = material(input);
+  const shapeMatching = matchSpring(
+    options.shapeMatching === undefined ? false : options.shapeMatching
+  );
   bool('selfContacts', selfContacts);
   scalar('linearDamping', linearDamping, 'nonNegative');
   scalar('gravityScale', gravityScale, 'finite');
@@ -340,6 +378,7 @@ export function addSoftBody(world: World, options: SoftBodyOptions): SoftBody {
       tearResistance: 1,
       stress: 0,
       impulse: 0,
+      retainedImpulse: 0,
       active: true,
     });
   }
@@ -419,6 +458,10 @@ export function addSoftBody(world: World, options: SoftBodyOptions): SoftBody {
     const scratch = createWorld({ dims });
     addCollider(scratch, addBody(scratch, { type: 'static' }), descriptor);
   }
+  const elastic = elasticity(
+    options.elasticity === undefined ? false : options.elasticity,
+    cells.length
+  );
   const colliders: ColliderHandle[] = [];
   const particles = rest.map((position, i) => {
     const body = addBody(world, {
@@ -448,6 +491,8 @@ export function addSoftBody(world: World, options: SoftBodyOptions): SoftBody {
     restVolume,
     volumeFactor,
     material: config,
+    shapeMatching,
+    elasticity: elastic,
     attachments: new Map(),
     topologyVersion: 0,
   };
@@ -529,6 +574,13 @@ export function softState(s: SoftBody) {
     if (cell.active && simplex(cell.nodes.map((j) => positions[j]!)).value <= 0)
       invertedCells.push(i);
   return { positions, velocities, mass, center, volume, invertedCells };
+}
+
+/** Signed relative permanent change of a spring's authored length. */
+export function softEdgePlasticStrain(s: SoftBody, i: number) {
+  if (!Number.isInteger(i) || !s.edges[i]) throw new RangeError('invalid soft edge');
+  const e = s.edges[i]!;
+  return e.restLength / e.originalLength - 1;
 }
 
 /** Restore the original rest geometry of the constraints. */

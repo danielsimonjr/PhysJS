@@ -1,3 +1,10 @@
+import { checkTriangleTargets, commitTriangleTargets } from './triangle-boundary';
+import {
+  stepTriangleShell,
+  stepSparseTriangleShell,
+  type TriangleShell,
+  type SparseTriangleShell,
+} from './triangle-shell';
 import { stepAncfBeam, stepSparseAncfBeam, type AncfBeam, type SparseAncfBeam } from './ancf-beam';
 import {
   stepAncfCable,
@@ -42,6 +49,8 @@ import { SparseSolveError } from './sparse-solver';
 /** Model that supports adaptive time steps. */
 export type AdaptiveModel = AdaptiveSpatialModel | VectorModel;
 type VectorModel =
+  | TriangleShell
+  | SparseTriangleShell
   | AncfBeam
   | SparseAncfBeam
   | AncfCable
@@ -144,6 +153,17 @@ function fork(s: VectorModel): VectorModel {
     reaction: s.reaction.slice(),
   };
   if (s.type === 'solid' || s.type === 'sparse-solid') return { ...s, ...motion };
+  if (s.type === 'triangle-shell' || s.type === 'sparse-triangle-shell')
+    return {
+      ...s,
+      ...motion,
+      prescribed: s.prescribed.slice(),
+      previousLoad: s.previousLoad.slice(),
+      slopeAngle: s.slopeAngle.slice(),
+      previousSlopeAngle: s.previousSlopeAngle.slice(),
+      previousEdgeScale: s.previousEdgeScale.slice(),
+      previousFollowerPressure: s.previousFollowerPressure.slice(),
+    };
   return {
     ...s,
     ...motion,
@@ -225,6 +245,8 @@ export function stepAdaptive(
 ): AdaptiveStepReport {
   if (
     !isSpatial(s) &&
+    s.type !== 'triangle-shell' &&
+    s.type !== 'sparse-triangle-shell' &&
     s.type !== 'solid' &&
     s.type !== 'sparse-solid' &&
     s.type !== 'ancf-beam' &&
@@ -235,7 +257,9 @@ export function stepAdaptive(
     s.type !== 'sparse-planar-beam' &&
     !plasticModel(s)
   )
-    throw new TypeError('Expected a solid, beam, ANCF cable, spatial shell or plastic model');
+    throw new TypeError(
+      'Expected a solid, beam, ANCF cable, triangle shell, spatial shell or plastic model'
+    );
   scalar('dt', dt);
   const end = scalar('time', s.time + dt);
   if (end <= s.time) throw new RangeError('Time interval below clock resolution');
@@ -301,6 +325,7 @@ export function stepAdaptive(
   if (method === 'sdirk2' && cohesive)
     throw new RangeError('Cohesive history requires backward Euler');
   const sparse =
+    s.type === 'sparse-triangle-shell' ||
     s.type === 'sparse-ancf-beam' ||
     s.type === 'sparse-ancf-cable' ||
     s.type === 'sparse-planar-beam' ||
@@ -332,6 +357,7 @@ export function stepAdaptive(
   finite(s.displacement);
   finite(s.velocity);
   finite(s.load);
+  if (s.type === 'triangle-shell' || s.type === 'sparse-triangle-shell') checkTriangleTargets(s);
   const fixed: number[] = [];
   const spatial = isSpatial(s) ? adaptiveSpatial(s, dt, method, options, tol, gamma) : undefined;
   if (!isSpatial(s) && 'prescribed' in s) {
@@ -366,6 +392,15 @@ export function stepAdaptive(
       for (const i of fixed)
         work.prescribed[i] = (1 - fraction) * s.displacement[i]! + fraction * s.prescribed[i]!;
     }
+    if (
+      (work.type === 'triangle-shell' || work.type === 'sparse-triangle-shell') &&
+      (s.type === 'triangle-shell' || s.type === 'sparse-triangle-shell')
+    ) {
+      const fraction = target / dt;
+      for (const i of work.slopeAngle.keys())
+        work.slopeAngle[i] =
+          (1 - fraction) * s.previousSlopeAngle[i]! + fraction * s.slopeAngle[i]!;
+    }
     report.solves++;
     if (work.type === 'solid') stepSolid(work, h, newton);
     else if (work.type === 'sparse-solid') stepSparseSolid(work, h, newton);
@@ -373,6 +408,8 @@ export function stepAdaptive(
     else if (work.type === 'finite-plastic') stepFinitePlastic(work, h, newton);
     else if (work.type === 'sparse-finite-plastic') stepSparseFinitePlastic(work, h, newton);
     else if (work.type === 'plastic') stepPlastic(work, h, newton);
+    else if (work.type === 'triangle-shell') stepTriangleShell(work, h, newton);
+    else if (work.type === 'sparse-triangle-shell') stepSparseTriangleShell(work, h, newton);
     else if (work.type === 'ancf-beam') stepAncfBeam(work, h, newton);
     else if (work.type === 'sparse-ancf-beam') stepSparseAncfBeam(work, h, newton);
     else if (work.type === 'ancf-cable') stepAncfCable(work, h, newton);
@@ -475,6 +512,7 @@ export function stepAdaptive(
   s.velocity.set(accepted.velocity);
   s.reaction.set(accepted.reaction);
   if ('previousLoad' in s && 'previousLoad' in accepted) s.previousLoad.set(accepted.previousLoad);
+  if (s.type === 'triangle-shell' || s.type === 'sparse-triangle-shell') commitTriangleTargets(s);
   if (smallPlastic(s) && smallPlastic(accepted)) s.history = accepted.history;
   if (finitePlastic(s) && finitePlastic(accepted)) s.history = accepted.history;
   if (

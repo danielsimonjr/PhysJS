@@ -166,6 +166,11 @@ function bounds(
 
 /** Capture now and retain this state until refresh. Results identify captured handles. */
 export function createQueryIndex(world: World): QueryIndex {
+  return queryCapture(world).index;
+}
+
+/** The Box body queries use captured geometry even outside its original bounds. */
+export function queryCapture(world: World) {
   let data = capture(world),
     revision = 1;
 
@@ -319,5 +324,5 @@ export function createQueryIndex(world: World): QueryIndex {
       return queries.visitShapeHits(around(box), shape, origin, displacement, visitor, options);
     },
   };
-  return Object.freeze(index);
+  return { index: Object.freeze(index), scene: () => data.scene };
 }

@@ -2,6 +2,8 @@
 
 Use `spatial-shell` for an isotropic or laminated shell that can rotate through large angles and deform in its own plane. Each four-node panel carries a rotating material frame at its corners. The membrane strain, curvature and transverse shear depend on the current geometry. Pressure follows the current normal and changes with the exposed area.
 
+Use [rotation-free triangles](TRIANGLE_SHELLS.md) for thin sheets meshed with triangles, including initially folded and laminated panels.
+
 Run `bun run build` and `bun examples/spatial-shell.ts` to load a two-ply strip, solve for the deflection under 10 Pa and then remove the pressure. The loaded tip rises about 0.310 m. At equilibrium the pressure contributes approximately (−0.620, 0, 1.875) N. The negative X force develops as the panel bends.
 
 Use [`sparse-spatial-shell`](SPARSE_SPATIAL.md) for larger meshes. It retains curved panels, laminates, pressure and damageable interfaces. Both solvers support [plastic bending and stretching](SHELL_PLASTICITY.md) in homogeneous panels and individual plies.

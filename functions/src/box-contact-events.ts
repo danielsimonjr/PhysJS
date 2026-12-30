@@ -14,7 +14,11 @@ import type { SpatialDiscovery } from './box-discovery';
 import type { BoxSurface } from './box-material';
 
 type Pair = { readonly colliderA: ColliderHandle; readonly colliderB: ColliderHandle };
-type Subscription = Pair & { readonly enabled: boolean };
+type Subscription = Pair & {
+  readonly enabled: boolean;
+  /** Subscribed native manifold was active at this frame. Only stored with contact reports. */
+  readonly touching?: boolean;
+};
 type Triple = [number, number, number];
 
 /** Contact lifetimes retained separately from the PhysJS touch and impulse
@@ -112,6 +116,8 @@ export class BoxContactEvents {
         !this.bounds.has(b) ||
         a >= b ||
         typeof enabled !== 'boolean' ||
+        (p.touching !== undefined &&
+          (typeof p.touching !== 'boolean' || (p.touching && !enabled))) ||
         world.colliders.byHandle.get(a)!.body === world.colliders.byHandle.get(b)!.body ||
         this.pairs.has(pairKey(p))
       )
@@ -188,23 +194,29 @@ export class BoxContactEvents {
     const fresh: Pair[] = [];
     for (const [key, { colliderA, colliderB }] of this.pairs)
       if (!kept.has(key)) fresh.push({ colliderA, colliderB });
-    if (fresh.length > 1) {
-      if (this.world.dims === 2) {
-        const ids = new Map<ColliderHandle, number>();
-        for (const [key, handles] of this.parts)
-          for (const h of handles) ids.set(h, Number(key >> 32n));
-        const id = (h: ColliderHandle) => ids.get(h) ?? h;
-        fresh.sort((p, q) => {
-          const a = id(p.colliderA),
-            b = id(p.colliderB),
-            c = id(q.colliderA),
-            d = id(q.colliderB);
-          return Math.min(a, b) - Math.min(c, d) || Math.max(a, b) - Math.max(c, d);
-        });
-      } else this.discovery?.sort(fresh);
+    const reversed =
+      fresh.length && this.world.dims === 3 ? this.discovery?.sort(fresh) : undefined;
+    if (fresh.length > 1 && this.world.dims === 2) {
+      const ids = new Map<ColliderHandle, number>();
+      for (const [key, handles] of this.parts)
+        for (const h of handles) ids.set(h, Number(key >> 32n));
+      const id = (h: ColliderHandle) => ids.get(h) ?? h;
+      fresh.sort((p, q) => {
+        const a = id(p.colliderA),
+          b = id(p.colliderB),
+          c = id(q.colliderA),
+          d = id(q.colliderB);
+        return Math.min(a, b) - Math.min(c, d) || Math.max(a, b) - Math.max(c, d);
+      });
     }
     // Broadphase insertions precede geometric separations.
-    for (const p of fresh) pairs.push({ ...p, slot: free.pop() ?? next++ });
+    for (const p of fresh) {
+      pairs.push({
+        ...p,
+        slot: free.pop() ?? next++,
+        ...(reversed?.has(p) && { reversed: true as const }),
+      });
+    }
     for (const slot of released.sort((a, b) => a - b)) free.push(slot);
     return {
       bounds: this.bounds,
@@ -213,8 +225,11 @@ export class BoxContactEvents {
       pairs,
     };
   }
-  checkpoint(): BoxContactState {
-    return { bounds: this.bounds, pairs: [...this.pairs.values()] };
+  checkpoint(active?: ReadonlyMap<string, unknown>): BoxContactState {
+    const pairs = active
+      ? Array.from(this.pairs, ([key, p]) => ({ ...p, touching: active.has(key) }))
+      : [...this.pairs.values()];
+    return { bounds: this.bounds, pairs };
   }
 
   // Sample at committed detection poses only. CCD trial worlds must never

@@ -50,6 +50,7 @@ export function tearSoftEdges(s: SoftBody, indices: NumericInput): SoftTear {
     if (!e.active) return;
     e.active = false;
     e.impulse = 0;
+    e.retainedImpulse = 0;
     edges.push(i);
     if (!e.bend) removed.add(softPair(e.a, e.b));
   }

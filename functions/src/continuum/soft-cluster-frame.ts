@@ -14,7 +14,7 @@ const triple = (v: ArrayLike<number>) => [v[0]!, v[1]!, v[2] ?? 0];
 
 // Maximize sum m_i x_i . R r_i subject to a proper rotation. Here x and
 // r are measured from their respective mass centers, and H=sum m_i x_i r_i^T.
-function fit(H: number[][], planar: boolean) {
+export function fit(H: number[][], planar: boolean) {
   if (planar) {
     const a = H[0]![0]! + H[1]![1]!,
       b = H[1]![0]! - H[0]![1]!;

@@ -1,1 +1,3224 @@
-[{"n":7,"mode":"direct","input":[1],"reversed":false,"pieces":[{"group":[2,3,4,5,6,7],"meshes":[{"id":-1,"enabled":false,"indices":[5,0,0,1,1,2,2,3,3,4],"positions":[2,0,3,0,4,0,5,0,6,0,1,0]},{"id":1,"enabled":true,"indices":[5,0,0,1,1,2,2,3,3,4],"positions":[2,0,3,0,4,0,5,0,6,0,1,0]},{"id":2,"enabled":true,"indices":[3,4],"positions":[2,0,3,0,4,0,5,0,6,0]}]},{"group":[0,1],"meshes":[{"id":-1,"enabled":false,"indices":[0,1],"positions":[0,0,1,0]},{"id":-1,"enabled":false,"indices":[0,1],"positions":[0,0,1,0]},{"id":-1,"enabled":true,"indices":[0,1],"positions":[0,0,1,0]}]}]},{"n":7,"mode":"direct","input":[1],"reversed":true,"pieces":[{"group":[2,3,4,5,6,7],"meshes":[{"id":-1,"enabled":false,"indices":[5,0,0,1,1,2,2,3,3,4],"positions":[2,0,3,0,4,0,5,0,6,0,1,0]},{"id":1,"enabled":true,"indices":[5,4,4,3,3,2,2,1,1,0],"positions":[6,0,5,0,4,0,3,0,2,0,1,0]},{"id":2,"enabled":true,"indices":[1,0],"positions":[6,0,5,0,4,0,3,0,2,0]}]},{"group":[0,1],"meshes":[{"id":-1,"enabled":false,"indices":[0,1],"positions":[0,0,1,0]},{"id":-1,"enabled":false,"indices":[1,0],"positions":[1,0,0,0]},{"id":-1,"enabled":true,"indices":[1,0],"positions":[1,0,0,0]}]}]},{"n":7,"mode":"direct","input":[4],"reversed":false,"pieces":[{"group":[0,1,2,3,4],"meshes":[{"id":-1,"enabled":false,"indices":[0,1,1,2,2,3,3,4],"positions":[0,0,1,0,2,0,3,0,4,0]},{"id":0,"enabled":true,"indices":[0,1],"positions":[0,0,1,0,2,0,3,0,4,0]},{"id":1,"enabled":true,"indices":[0,1,1,2,2,3,3,4],"positions":[0,0,1,0,2,0,3,0,4,0]}]},{"group":[5,6,7],"meshes":[{"id":-1,"enabled":false,"indices":[2,0,0,1],"positions":[5,0,6,0,4,0]},{"id":1,"enabled":true,"indices":[2,0,0,1],"positions":[5,0,6,0,4,0]},{"id":-1,"enabled":false,"indices":[0,1],"positions":[5,0,6,0]}]}]},{"n":7,"mode":"direct","input":[4],"reversed":true,"pieces":[{"group":[0,1,2,3,4],"meshes":[{"id":-1,"enabled":false,"indices":[0,1,1,2,2,3,3,4],"positions":[0,0,1,0,2,0,3,0,4,0]},{"id":0,"enabled":true,"indices":[4,3],"positions":[4,0,3,0,2,0,1,0,0,0]},{"id":1,"enabled":true,"indices":[4,3,3,2,2,1,1,0],"positions":[4,0,3,0,2,0,1,0,0,0]}]},{"group":[5,6,7],"meshes":[{"id":-1,"enabled":false,"indices":[2,0,0,1],"positions":[5,0,6,0,4,0]},{"id":1,"enabled":true,"indices":[2,1,1,0],"positions":[6,0,5,0,4,0]},{"id":-1,"enabled":false,"indices":[1,0],"positions":[6,0,5,0]}]}]},{"n":7,"mode":"direct","input":[3],"reversed":false,"pieces":[{"group":[0,1,2,3],"meshes":[{"id":-1,"enabled":false,"indices":[0,1,1,2,2,3],"positions":[0,0,1,0,2,0,3,0]},{"id":0,"enabled":true,"indices":[0,1],"positions":[0,0,1,0,2,0,3,0]},{"id":1,"enabled":true,"indices":[0,1,1,2,2,3],"positions":[0,0,1,0,2,0,3,0]}]},{"group":[4,5,6,7],"meshes":[{"id":-1,"enabled":false,"indices":[3,0,0,1,1,2],"positions":[4,0,5,0,6,0,3,0]},{"id":1,"enabled":true,"indices":[3,0,0,1,1,2],"positions":[4,0,5,0,6,0,3,0]},{"id":-1,"enabled":false,"indices":[1,2],"positions":[4,0,5,0,6,0]}]}]},{"n":7,"mode":"direct","input":[3],"reversed":true,"pieces":[{"group":[0,1,2,3],"meshes":[{"id":-1,"enabled":false,"indices":[0,1,1,2,2,3],"positions":[0,0,1,0,2,0,3,0]},{"id":0,"enabled":true,"indices":[3,2],"positions":[3,0,2,0,1,0,0,0]},{"id":1,"enabled":true,"indices":[3,2,2,1,1,0],"positions":[3,0,2,0,1,0,0,0]}]},{"group":[4,5,6,7],"meshes":[{"id":-1,"enabled":false,"indices":[3,0,0,1,1,2],"positions":[4,0,5,0,6,0,3,0]},{"id":1,"enabled":true,"indices":[3,2,2,1,1,0],"positions":[6,0,5,0,4,0,3,0]},{"id":-1,"enabled":false,"indices":[1,0],"positions":[6,0,5,0,4,0]}]}]},{"n":7,"mode":"direct","input":[2,4],"reversed":false,"pieces":[{"group":[0,1,2],"meshes":[{"id":-1,"enabled":false,"indices":[0,1,1,2],"positions":[0,0,1,0,2,0]},{"id":0,"enabled":true,"indices":[0,1],"positions":[0,0,1,0,2,0]},{"id":1,"enabled":true,"indices":[0,1,1,2],"positions":[0,0,1,0,2,0]}]},{"group":[3,4,7],"meshes":[{"id":-1,"enabled":false,"indices":[2,0,0,1],"positions":[3,0,4,0,2,0]},{"id":1,"enabled":true,"indices":[2,0,0,1],"positions":[3,0,4,0,2,0]}]},{"group":[5,6,8],"meshes":[{"id":-1,"enabled":false,"indices":[2,0,0,1],"positions":[5,0,6,0,4,0]},{"id":1,"enabled":true,"indices":[2,0,0,1],"positions":[5,0,6,0,4,0]},{"id":-1,"enabled":false,"indices":[0,1],"positions":[5,0,6,0]}]}]},{"n":7,"mode":"direct","input":[2,4],"reversed":true,"pieces":[{"group":[0,1,2],"meshes":[{"id":-1,"enabled":false,"indices":[0,1,1,2],"positions":[0,0,1,0,2,0]},{"id":0,"enabled":true,"indices":[2,1],"positions":[2,0,1,0,0,0]},{"id":1,"enabled":true,"indices":[2,1,1,0],"positions":[2,0,1,0,0,0]}]},{"group":[3,4,7],"meshes":[{"id":-1,"enabled":false,"indices":[2,0,0,1],"positions":[3,0,4,0,2,0]},{"id":1,"enabled":true,"indices":[2,1,1,0],"positions":[4,0,3,0,2,0]}]},{"group":[5,6,8],"meshes":[{"id":-1,"enabled":false,"indices":[2,0,0,1],"positions":[5,0,6,0,4,0]},{"id":1,"enabled":true,"indices":[2,1,1,0],"positions":[6,0,5,0,4,0]},{"id":-1,"enabled":false,"indices":[1,0],"positions":[6,0,5,0]}]}]},{"n":7,"mode":"nearest","input":[1],"reversed":false,"pieces":[{"group":[2,3,4,5,6,7],"meshes":[{"id":-1,"enabled":false,"indices":[5,0,0,1,1,2,2,3,3,4],"positions":[2,0,3,0,4,0,5,0,6,0,1,0]},{"id":1,"enabled":true,"indices":[5,0,0,1,1,2,2,3,3,4],"positions":[2,0,3,0,4,0,5,0,6,0,1,0]},{"id":2,"enabled":true,"indices":[3,4],"positions":[2,0,3,0,4,0,5,0,6,0]}]},{"group":[0,1],"meshes":[{"id":-1,"enabled":false,"indices":[0,1],"positions":[0,0,1,0]},{"id":-1,"enabled":false,"indices":[0,1],"positions":[0,0,1,0]},{"id":-1,"enabled":true,"indices":[0,1],"positions":[0,0,1,0]}]}]},{"n":7,"mode":"nearest","input":[1],"reversed":true,"pieces":[{"group":[2,3,4,5,6,7],"meshes":[{"id":-1,"enabled":false,"indices":[5,0,0,1,1,2,2,3,3,4],"positions":[2,0,3,0,4,0,5,0,6,0,1,0]},{"id":1,"enabled":true,"indices":[5,4,4,3,3,2,2,1,1,0],"positions":[6,0,5,0,4,0,3,0,2,0,1,0]},{"id":2,"enabled":true,"indices":[1,0],"positions":[6,0,5,0,4,0,3,0,2,0]}]},{"group":[0,1],"meshes":[{"id":-1,"enabled":false,"indices":[0,1],"positions":[0,0,1,0]},{"id":-1,"enabled":false,"indices":[1,0],"positions":[1,0,0,0]},{"id":-1,"enabled":true,"indices":[1,0],"positions":[1,0,0,0]}]}]},{"n":7,"mode":"nearest","input":[4],"reversed":false,"pieces":[{"group":[0,1,2,3,4],"meshes":[{"id":-1,"enabled":false,"indices":[0,1,1,2,2,3,3,4],"positions":[0,0,1,0,2,0,3,0,4,0]},{"id":0,"enabled":true,"indices":[0,1],"positions":[0,0,1,0,2,0,3,0,4,0]},{"id":1,"enabled":true,"indices":[0,1,1,2,2,3,3,4],"positions":[0,0,1,0,2,0,3,0,4,0]}]},{"group":[5,6,7],"meshes":[{"id":-1,"enabled":false,"indices":[2,0,0,1],"positions":[5,0,6,0,4,0]},{"id":1,"enabled":true,"indices":[2,0,0,1],"positions":[5,0,6,0,4,0]},{"id":-1,"enabled":false,"indices":[0,1],"positions":[5,0,6,0]}]}]},{"n":7,"mode":"nearest","input":[4],"reversed":true,"pieces":[{"group":[0,1,2,3,4],"meshes":[{"id":-1,"enabled":false,"indices":[0,1,1,2,2,3,3,4],"positions":[0,0,1,0,2,0,3,0,4,0]},{"id":0,"enabled":true,"indices":[4,3],"positions":[4,0,3,0,2,0,1,0,0,0]},{"id":1,"enabled":true,"indices":[4,3,3,2,2,1,1,0],"positions":[4,0,3,0,2,0,1,0,0,0]}]},{"group":[5,6,7],"meshes":[{"id":-1,"enabled":false,"indices":[2,0,0,1],"positions":[5,0,6,0,4,0]},{"id":1,"enabled":true,"indices":[2,1,1,0],"positions":[6,0,5,0,4,0]},{"id":-1,"enabled":false,"indices":[1,0],"positions":[6,0,5,0]}]}]},{"n":7,"mode":"nearest","input":[3],"reversed":false,"pieces":[{"group":[0,1,2,3],"meshes":[{"id":-1,"enabled":false,"indices":[0,1,1,2,2,3],"positions":[0,0,1,0,2,0,3,0]},{"id":0,"enabled":true,"indices":[0,1],"positions":[0,0,1,0,2,0,3,0]},{"id":1,"enabled":true,"indices":[0,1,1,2,2,3],"positions":[0,0,1,0,2,0,3,0]}]},{"group":[4,5,6,7],"meshes":[{"id":-1,"enabled":false,"indices":[3,0,0,1,1,2],"positions":[4,0,5,0,6,0,3,0]},{"id":1,"enabled":true,"indices":[3,0,0,1,1,2],"positions":[4,0,5,0,6,0,3,0]},{"id":-1,"enabled":false,"indices":[1,2],"positions":[4,0,5,0,6,0]}]}]},{"n":7,"mode":"nearest","input":[3],"reversed":true,"pieces":[{"group":[0,1,2,3],"meshes":[{"id":-1,"enabled":false,"indices":[0,1,1,2,2,3],"positions":[0,0,1,0,2,0,3,0]},{"id":0,"enabled":true,"indices":[3,2],"positions":[3,0,2,0,1,0,0,0]},{"id":1,"enabled":true,"indices":[3,2,2,1,1,0],"positions":[3,0,2,0,1,0,0,0]}]},{"group":[4,5,6,7],"meshes":[{"id":-1,"enabled":false,"indices":[3,0,0,1,1,2],"positions":[4,0,5,0,6,0,3,0]},{"id":1,"enabled":true,"indices":[3,2,2,1,1,0],"positions":[6,0,5,0,4,0,3,0]},{"id":-1,"enabled":false,"indices":[1,0],"positions":[6,0,5,0,4,0]}]}]},{"n":7,"mode":"nearest","input":[2,4],"reversed":false,"pieces":[{"group":[0,1,2],"meshes":[{"id":-1,"enabled":false,"indices":[0,1,1,2],"positions":[0,0,1,0,2,0]},{"id":0,"enabled":true,"indices":[0,1],"positions":[0,0,1,0,2,0]},{"id":1,"enabled":true,"indices":[0,1,1,2],"positions":[0,0,1,0,2,0]}]},{"group":[3,4,7],"meshes":[{"id":-1,"enabled":false,"indices":[2,0,0,1],"positions":[3,0,4,0,2,0]},{"id":1,"enabled":true,"indices":[2,0,0,1],"positions":[3,0,4,0,2,0]}]},{"group":[5,6,8],"meshes":[{"id":-1,"enabled":false,"indices":[2,0,0,1],"positions":[5,0,6,0,4,0]},{"id":1,"enabled":true,"indices":[2,0,0,1],"positions":[5,0,6,0,4,0]},{"id":-1,"enabled":false,"indices":[0,1],"positions":[5,0,6,0]}]}]},{"n":7,"mode":"nearest","input":[2,4],"reversed":true,"pieces":[{"group":[0,1,2],"meshes":[{"id":-1,"enabled":false,"indices":[0,1,1,2],"positions":[0,0,1,0,2,0]},{"id":0,"enabled":true,"indices":[2,1],"positions":[2,0,1,0,0,0]},{"id":1,"enabled":true,"indices":[2,1,1,0],"positions":[2,0,1,0,0,0]}]},{"group":[3,4,7],"meshes":[{"id":-1,"enabled":false,"indices":[2,0,0,1],"positions":[3,0,4,0,2,0]},{"id":1,"enabled":true,"indices":[2,1,1,0],"positions":[4,0,3,0,2,0]}]},{"group":[5,6,8],"meshes":[{"id":-1,"enabled":false,"indices":[2,0,0,1],"positions":[5,0,6,0,4,0]},{"id":1,"enabled":true,"indices":[2,1,1,0],"positions":[6,0,5,0,4,0]},{"id":-1,"enabled":false,"indices":[1,0],"positions":[6,0,5,0]}]}]},{"n":9,"mode":"direct","input":[1],"reversed":false,"pieces":[{"group":[2,3,4,5,6,7,8,9],"meshes":[{"id":-1,"enabled":false,"indices":[7,0,0,1,1,2,2,3,3,4,4,5,5,6],"positions":[2,0,3,0,4,0,5,0,6,0,7,0,8,0,1,0]},{"id":1,"enabled":true,"indices":[7,0,0,1,1,2,2,3,3,4,4,5,5,6],"positions":[2,0,3,0,4,0,5,0,6,0,7,0,8,0,1,0]},{"id":2,"enabled":true,"indices":[5,6],"positions":[2,0,3,0,4,0,5,0,6,0,7,0,8,0]}]},{"group":[0,1],"meshes":[{"id":-1,"enabled":false,"indices":[0,1],"positions":[0,0,1,0]},{"id":-1,"enabled":false,"indices":[0,1],"positions":[0,0,1,0]},{"id":-1,"enabled":true,"indices":[0,1],"positions":[0,0,1,0]}]}]},{"n":9,"mode":"direct","input":[1],"reversed":true,"pieces":[{"group":[2,3,4,5,6,7,8,9],"meshes":[{"id":-1,"enabled":false,"indices":[7,0,0,1,1,2,2,3,3,4,4,5,5,6],"positions":[2,0,3,0,4,0,5,0,6,0,7,0,8,0,1,0]},{"id":1,"enabled":true,"indices":[7,6,6,5,5,4,4,3,3,2,2,1,1,0],"positions":[8,0,7,0,6,0,5,0,4,0,3,0,2,0,1,0]},{"id":2,"enabled":true,"indices":[1,0],"positions":[8,0,7,0,6,0,5,0,4,0,3,0,2,0]}]},{"group":[0,1],"meshes":[{"id":-1,"enabled":false,"indices":[0,1],"positions":[0,0,1,0]},{"id":-1,"enabled":false,"indices":[1,0],"positions":[1,0,0,0]},{"id":-1,"enabled":true,"indices":[1,0],"positions":[1,0,0,0]}]}]},{"n":9,"mode":"direct","input":[6],"reversed":false,"pieces":[{"group":[0,1,2,3,4,5,6],"meshes":[{"id":-1,"enabled":false,"indices":[0,1,1,2,2,3,3,4,4,5,5,6],"positions":[0,0,1,0,2,0,3,0,4,0,5,0,6,0]},{"id":0,"enabled":true,"indices":[0,1],"positions":[0,0,1,0,2,0,3,0,4,0,5,0,6,0]},{"id":1,"enabled":true,"indices":[0,1,1,2,2,3,3,4,4,5,5,6],"positions":[0,0,1,0,2,0,3,0,4,0,5,0,6,0]}]},{"group":[7,8,9],"meshes":[{"id":-1,"enabled":false,"indices":[2,0,0,1],"positions":[7,0,8,0,6,0]},{"id":1,"enabled":true,"indices":[2,0,0,1],"positions":[7,0,8,0,6,0]},{"id":-1,"enabled":false,"indices":[0,1],"positions":[7,0,8,0]}]}]},{"n":9,"mode":"direct","input":[6],"reversed":true,"pieces":[{"group":[0,1,2,3,4,5,6],"meshes":[{"id":-1,"enabled":false,"indices":[0,1,1,2,2,3,3,4,4,5,5,6],"positions":[0,0,1,0,2,0,3,0,4,0,5,0,6,0]},{"id":0,"enabled":true,"indices":[6,5],"positions":[6,0,5,0,4,0,3,0,2,0,1,0,0,0]},{"id":1,"enabled":true,"indices":[6,5,5,4,4,3,3,2,2,1,1,0],"positions":[6,0,5,0,4,0,3,0,2,0,1,0,0,0]}]},{"group":[7,8,9],"meshes":[{"id":-1,"enabled":false,"indices":[2,0,0,1],"positions":[7,0,8,0,6,0]},{"id":1,"enabled":true,"indices":[2,1,1,0],"positions":[8,0,7,0,6,0]},{"id":-1,"enabled":false,"indices":[1,0],"positions":[8,0,7,0]}]}]},{"n":9,"mode":"direct","input":[4],"reversed":false,"pieces":[{"group":[0,1,2,3,4],"meshes":[{"id":-1,"enabled":false,"indices":[0,1,1,2,2,3,3,4],"positions":[0,0,1,0,2,0,3,0,4,0]},{"id":0,"enabled":true,"indices":[0,1],"positions":[0,0,1,0,2,0,3,0,4,0]},{"id":1,"enabled":true,"indices":[0,1,1,2,2,3,3,4],"positions":[0,0,1,0,2,0,3,0,4,0]}]},{"group":[5,6,7,8,9],"meshes":[{"id":-1,"enabled":false,"indices":[4,0,0,1,1,2,2,3],"positions":[5,0,6,0,7,0,8,0,4,0]},{"id":1,"enabled":true,"indices":[4,0,0,1,1,2,2,3],"positions":[5,0,6,0,7,0,8,0,4,0]},{"id":-1,"enabled":false,"indices":[2,3],"positions":[5,0,6,0,7,0,8,0]}]}]},{"n":9,"mode":"direct","input":[4],"reversed":true,"pieces":[{"group":[0,1,2,3,4],"meshes":[{"id":-1,"enabled":false,"indices":[0,1,1,2,2,3,3,4],"positions":[0,0,1,0,2,0,3,0,4,0]},{"id":0,"enabled":true,"indices":[4,3],"positions":[4,0,3,0,2,0,1,0,0,0]},{"id":1,"enabled":true,"indices":[4,3,3,2,2,1,1,0],"positions":[4,0,3,0,2,0,1,0,0,0]}]},{"group":[5,6,7,8,9],"meshes":[{"id":-1,"enabled":false,"indices":[4,0,0,1,1,2,2,3],"positions":[5,0,6,0,7,0,8,0,4,0]},{"id":1,"enabled":true,"indices":[4,3,3,2,2,1,1,0],"positions":[8,0,7,0,6,0,5,0,4,0]},{"id":-1,"enabled":false,"indices":[1,0],"positions":[8,0,7,0,6,0,5,0]}]}]},{"n":9,"mode":"direct","input":[2,6],"reversed":false,"pieces":[{"group":[3,4,5,6,9],"meshes":[{"id":-1,"enabled":false,"indices":[4,0,0,1,1,2,2,3],"positions":[3,0,4,0,5,0,6,0,2,0]},{"id":1,"enabled":true,"indices":[4,0,0,1,1,2,2,3],"positions":[3,0,4,0,5,0,6,0,2,0]}]},{"group":[0,1,2],"meshes":[{"id":-1,"enabled":false,"indices":[0,1,1,2],"positions":[0,0,1,0,2,0]},{"id":-1,"enabled":false,"indices":[0,1],"positions":[0,0,1,0,2,0]},{"id":-1,"enabled":true,"indices":[0,1,1,2],"positions":[0,0,1,0,2,0]}]},{"group":[7,8,10],"meshes":[{"id":-1,"enabled":false,"indices":[2,0,0,1],"positions":[7,0,8,0,6,0]},{"id":1,"enabled":true,"indices":[2,0,0,1],"positions":[7,0,8,0,6,0]},{"id":-1,"enabled":false,"indices":[0,1],"positions":[7,0,8,0]}]}]},{"n":9,"mode":"direct","input":[2,6],"reversed":true,"pieces":[{"group":[3,4,5,6,9],"meshes":[{"id":-1,"enabled":false,"indices":[4,0,0,1,1,2,2,3],"positions":[3,0,4,0,5,0,6,0,2,0]},{"id":1,"enabled":true,"indices":[4,3,3,2,2,1,1,0],"positions":[6,0,5,0,4,0,3,0,2,0]}]},{"group":[0,1,2],"meshes":[{"id":-1,"enabled":false,"indices":[0,1,1,2],"positions":[0,0,1,0,2,0]},{"id":-1,"enabled":false,"indices":[2,1],"positions":[2,0,1,0,0,0]},{"id":-1,"enabled":true,"indices":[2,1,1,0],"positions":[2,0,1,0,0,0]}]},{"group":[7,8,10],"meshes":[{"id":-1,"enabled":false,"indices":[2,0,0,1],"positions":[7,0,8,0,6,0]},{"id":1,"enabled":true,"indices":[2,1,1,0],"positions":[8,0,7,0,6,0]},{"id":-1,"enabled":false,"indices":[1,0],"positions":[8,0,7,0]}]}]},{"n":9,"mode":"nearest","input":[1],"reversed":false,"pieces":[{"group":[2,3,4,5,6,7,8,9],"meshes":[{"id":-1,"enabled":false,"indices":[7,0,0,1,1,2,2,3,3,4,4,5,5,6],"positions":[2,0,3,0,4,0,5,0,6,0,7,0,8,0,1,0]},{"id":1,"enabled":true,"indices":[7,0,0,1,1,2,2,3,3,4,4,5,5,6],"positions":[2,0,3,0,4,0,5,0,6,0,7,0,8,0,1,0]},{"id":2,"enabled":true,"indices":[5,6],"positions":[2,0,3,0,4,0,5,0,6,0,7,0,8,0]}]},{"group":[0,1],"meshes":[{"id":-1,"enabled":false,"indices":[0,1],"positions":[0,0,1,0]},{"id":-1,"enabled":false,"indices":[0,1],"positions":[0,0,1,0]},{"id":-1,"enabled":true,"indices":[0,1],"positions":[0,0,1,0]}]}]},{"n":9,"mode":"nearest","input":[1],"reversed":true,"pieces":[{"group":[2,3,4,5,6,7,8,9],"meshes":[{"id":-1,"enabled":false,"indices":[7,0,0,1,1,2,2,3,3,4,4,5,5,6],"positions":[2,0,3,0,4,0,5,0,6,0,7,0,8,0,1,0]},{"id":1,"enabled":true,"indices":[7,6,6,5,5,4,4,3,3,2,2,1,1,0],"positions":[8,0,7,0,6,0,5,0,4,0,3,0,2,0,1,0]},{"id":2,"enabled":true,"indices":[1,0],"positions":[8,0,7,0,6,0,5,0,4,0,3,0,2,0]}]},{"group":[0,1],"meshes":[{"id":-1,"enabled":false,"indices":[0,1],"positions":[0,0,1,0]},{"id":-1,"enabled":false,"indices":[1,0],"positions":[1,0,0,0]},{"id":-1,"enabled":true,"indices":[1,0],"positions":[1,0,0,0]}]}]},{"n":9,"mode":"nearest","input":[6],"reversed":false,"pieces":[{"group":[0,1,2,3,4,5,6],"meshes":[{"id":-1,"enabled":false,"indices":[0,1,1,2,2,3,3,4,4,5,5,6],"positions":[0,0,1,0,2,0,3,0,4,0,5,0,6,0]},{"id":0,"enabled":true,"indices":[0,1],"positions":[0,0,1,0,2,0,3,0,4,0,5,0,6,0]},{"id":1,"enabled":true,"indices":[0,1,1,2,2,3,3,4,4,5,5,6],"positions":[0,0,1,0,2,0,3,0,4,0,5,0,6,0]}]},{"group":[7,8,9],"meshes":[{"id":-1,"enabled":false,"indices":[2,0,0,1],"positions":[7,0,8,0,6,0]},{"id":1,"enabled":true,"indices":[2,0,0,1],"positions":[7,0,8,0,6,0]},{"id":-1,"enabled":false,"indices":[0,1],"positions":[7,0,8,0]}]}]},{"n":9,"mode":"nearest","input":[6],"reversed":true,"pieces":[{"group":[0,1,2,3,4,5,6],"meshes":[{"id":-1,"enabled":false,"indices":[0,1,1,2,2,3,3,4,4,5,5,6],"positions":[0,0,1,0,2,0,3,0,4,0,5,0,6,0]},{"id":0,"enabled":true,"indices":[6,5],"positions":[6,0,5,0,4,0,3,0,2,0,1,0,0,0]},{"id":1,"enabled":true,"indices":[6,5,5,4,4,3,3,2,2,1,1,0],"positions":[6,0,5,0,4,0,3,0,2,0,1,0,0,0]}]},{"group":[7,8,9],"meshes":[{"id":-1,"enabled":false,"indices":[2,0,0,1],"positions":[7,0,8,0,6,0]},{"id":1,"enabled":true,"indices":[2,1,1,0],"positions":[8,0,7,0,6,0]},{"id":-1,"enabled":false,"indices":[1,0],"positions":[8,0,7,0]}]}]},{"n":9,"mode":"nearest","input":[4],"reversed":false,"pieces":[{"group":[0,1,2,3,4],"meshes":[{"id":-1,"enabled":false,"indices":[0,1,1,2,2,3,3,4],"positions":[0,0,1,0,2,0,3,0,4,0]},{"id":0,"enabled":true,"indices":[0,1],"positions":[0,0,1,0,2,0,3,0,4,0]},{"id":1,"enabled":true,"indices":[0,1,1,2,2,3,3,4],"positions":[0,0,1,0,2,0,3,0,4,0]}]},{"group":[5,6,7,8,9],"meshes":[{"id":-1,"enabled":false,"indices":[4,0,0,1,1,2,2,3],"positions":[5,0,6,0,7,0,8,0,4,0]},{"id":1,"enabled":true,"indices":[4,0,0,1,1,2,2,3],"positions":[5,0,6,0,7,0,8,0,4,0]},{"id":-1,"enabled":false,"indices":[2,3],"positions":[5,0,6,0,7,0,8,0]}]}]},{"n":9,"mode":"nearest","input":[4],"reversed":true,"pieces":[{"group":[0,1,2,3,4],"meshes":[{"id":-1,"enabled":false,"indices":[0,1,1,2,2,3,3,4],"positions":[0,0,1,0,2,0,3,0,4,0]},{"id":0,"enabled":true,"indices":[4,3],"positions":[4,0,3,0,2,0,1,0,0,0]},{"id":1,"enabled":true,"indices":[4,3,3,2,2,1,1,0],"positions":[4,0,3,0,2,0,1,0,0,0]}]},{"group":[5,6,7,8,9],"meshes":[{"id":-1,"enabled":false,"indices":[4,0,0,1,1,2,2,3],"positions":[5,0,6,0,7,0,8,0,4,0]},{"id":1,"enabled":true,"indices":[4,3,3,2,2,1,1,0],"positions":[8,0,7,0,6,0,5,0,4,0]},{"id":-1,"enabled":false,"indices":[1,0],"positions":[8,0,7,0,6,0,5,0]}]}]},{"n":9,"mode":"nearest","input":[2,6],"reversed":false,"pieces":[{"group":[3,4,5,6,9],"meshes":[{"id":-1,"enabled":false,"indices":[4,0,0,1,1,2,2,3],"positions":[3,0,4,0,5,0,6,0,2,0]},{"id":1,"enabled":true,"indices":[4,0,0,1,1,2,2,3],"positions":[3,0,4,0,5,0,6,0,2,0]}]},{"group":[0,1,2],"meshes":[{"id":-1,"enabled":false,"indices":[0,1,1,2],"positions":[0,0,1,0,2,0]},{"id":-1,"enabled":false,"indices":[0,1],"positions":[0,0,1,0,2,0]},{"id":-1,"enabled":true,"indices":[0,1,1,2],"positions":[0,0,1,0,2,0]}]},{"group":[7,8,10],"meshes":[{"id":-1,"enabled":false,"indices":[2,0,0,1],"positions":[7,0,8,0,6,0]},{"id":1,"enabled":true,"indices":[2,0,0,1],"positions":[7,0,8,0,6,0]},{"id":-1,"enabled":false,"indices":[0,1],"positions":[7,0,8,0]}]}]},{"n":9,"mode":"nearest","input":[2,6],"reversed":true,"pieces":[{"group":[3,4,5,6,9],"meshes":[{"id":-1,"enabled":false,"indices":[4,0,0,1,1,2,2,3],"positions":[3,0,4,0,5,0,6,0,2,0]},{"id":1,"enabled":true,"indices":[4,3,3,2,2,1,1,0],"positions":[6,0,5,0,4,0,3,0,2,0]}]},{"group":[0,1,2],"meshes":[{"id":-1,"enabled":false,"indices":[0,1,1,2],"positions":[0,0,1,0,2,0]},{"id":-1,"enabled":false,"indices":[2,1],"positions":[2,0,1,0,0,0]},{"id":-1,"enabled":true,"indices":[2,1,1,0],"positions":[2,0,1,0,0,0]}]},{"group":[7,8,10],"meshes":[{"id":-1,"enabled":false,"indices":[2,0,0,1],"positions":[7,0,8,0,6,0]},{"id":1,"enabled":true,"indices":[2,1,1,0],"positions":[8,0,7,0,6,0]},{"id":-1,"enabled":false,"indices":[1,0],"positions":[8,0,7,0]}]}]},{"n":12,"mode":"direct","input":[1],"reversed":false,"pieces":[{"group":[2,3,4,5,6,7,8,9,10,11,12],"meshes":[{"id":-1,"enabled":false,"indices":[10,0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9],"positions":[2,0,3,0,4,0,5,0,6,0,7,0,8,0,9,0,10,0,11,0,1,0]},{"id":1,"enabled":true,"indices":[10,0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9],"positions":[2,0,3,0,4,0,5,0,6,0,7,0,8,0,9,0,10,0,11,0,1,0]},{"id":2,"enabled":true,"indices":[8,9],"positions":[2,0,3,0,4,0,5,0,6,0,7,0,8,0,9,0,10,0,11,0]}]},{"group":[0,1],"meshes":[{"id":-1,"enabled":false,"indices":[0,1],"positions":[0,0,1,0]},{"id":-1,"enabled":false,"indices":[0,1],"positions":[0,0,1,0]},{"id":-1,"enabled":true,"indices":[0,1],"positions":[0,0,1,0]}]}]},{"n":12,"mode":"direct","input":[1],"reversed":true,"pieces":[{"group":[2,3,4,5,6,7,8,9,10,11,12],"meshes":[{"id":-1,"enabled":false,"indices":[10,0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9],"positions":[2,0,3,0,4,0,5,0,6,0,7,0,8,0,9,0,10,0,11,0,1,0]},{"id":1,"enabled":true,"indices":[10,9,9,8,8,7,7,6,6,5,5,4,4,3,3,2,2,1,1,0],"positions":[11,0,10,0,9,0,8,0,7,0,6,0,5,0,4,0,3,0,2,0,1,0]},{"id":2,"enabled":true,"indices":[1,0],"positions":[11,0,10,0,9,0,8,0,7,0,6,0,5,0,4,0,3,0,2,0]}]},{"group":[0,1],"meshes":[{"id":-1,"enabled":false,"indices":[0,1],"positions":[0,0,1,0]},{"id":-1,"enabled":false,"indices":[1,0],"positions":[1,0,0,0]},{"id":-1,"enabled":true,"indices":[1,0],"positions":[1,0,0,0]}]}]},{"n":12,"mode":"direct","input":[9],"reversed":false,"pieces":[{"group":[0,1,2,3,4,5,6,7,8,9],"meshes":[{"id":-1,"enabled":false,"indices":[0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9],"positions":[0,0,1,0,2,0,3,0,4,0,5,0,6,0,7,0,8,0,9,0]},{"id":0,"enabled":true,"indices":[0,1],"positions":[0,0,1,0,2,0,3,0,4,0,5,0,6,0,7,0,8,0,9,0]},{"id":1,"enabled":true,"indices":[0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9],"positions":[0,0,1,0,2,0,3,0,4,0,5,0,6,0,7,0,8,0,9,0]}]},{"group":[10,11,12],"meshes":[{"id":-1,"enabled":false,"indices":[2,0,0,1],"positions":[10,0,11,0,9,0]},{"id":1,"enabled":true,"indices":[2,0,0,1],"positions":[10,0,11,0,9,0]},{"id":-1,"enabled":false,"indices":[0,1],"positions":[10,0,11,0]}]}]},{"n":12,"mode":"direct","input":[9],"reversed":true,"pieces":[{"group":[0,1,2,3,4,5,6,7,8,9],"meshes":[{"id":-1,"enabled":false,"indices":[0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9],"positions":[0,0,1,0,2,0,3,0,4,0,5,0,6,0,7,0,8,0,9,0]},{"id":0,"enabled":true,"indices":[9,8],"positions":[9,0,8,0,7,0,6,0,5,0,4,0,3,0,2,0,1,0,0,0]},{"id":1,"enabled":true,"indices":[9,8,8,7,7,6,6,5,5,4,4,3,3,2,2,1,1,0],"positions":[9,0,8,0,7,0,6,0,5,0,4,0,3,0,2,0,1,0,0,0]}]},{"group":[10,11,12],"meshes":[{"id":-1,"enabled":false,"indices":[2,0,0,1],"positions":[10,0,11,0,9,0]},{"id":1,"enabled":true,"indices":[2,1,1,0],"positions":[11,0,10,0,9,0]},{"id":-1,"enabled":false,"indices":[1,0],"positions":[11,0,10,0]}]}]},{"n":12,"mode":"direct","input":[6],"reversed":false,"pieces":[{"group":[0,1,2,3,4,5,6],"meshes":[{"id":-1,"enabled":false,"indices":[0,1,1,2,2,3,3,4,4,5,5,6],"positions":[0,0,1,0,2,0,3,0,4,0,5,0,6,0]},{"id":0,"enabled":true,"indices":[0,1],"positions":[0,0,1,0,2,0,3,0,4,0,5,0,6,0]},{"id":1,"enabled":true,"indices":[0,1,1,2,2,3,3,4,4,5,5,6],"positions":[0,0,1,0,2,0,3,0,4,0,5,0,6,0]}]},{"group":[7,8,9,10,11,12],"meshes":[{"id":-1,"enabled":false,"indices":[5,0,0,1,1,2,2,3,3,4],"positions":[7,0,8,0,9,0,10,0,11,0,6,0]},{"id":1,"enabled":true,"indices":[5,0,0,1,1,2,2,3,3,4],"positions":[7,0,8,0,9,0,10,0,11,0,6,0]},{"id":-1,"enabled":false,"indices":[3,4],"positions":[7,0,8,0,9,0,10,0,11,0]}]}]},{"n":12,"mode":"direct","input":[6],"reversed":true,"pieces":[{"group":[0,1,2,3,4,5,6],"meshes":[{"id":-1,"enabled":false,"indices":[0,1,1,2,2,3,3,4,4,5,5,6],"positions":[0,0,1,0,2,0,3,0,4,0,5,0,6,0]},{"id":0,"enabled":true,"indices":[6,5],"positions":[6,0,5,0,4,0,3,0,2,0,1,0,0,0]},{"id":1,"enabled":true,"indices":[6,5,5,4,4,3,3,2,2,1,1,0],"positions":[6,0,5,0,4,0,3,0,2,0,1,0,0,0]}]},{"group":[7,8,9,10,11,12],"meshes":[{"id":-1,"enabled":false,"indices":[5,0,0,1,1,2,2,3,3,4],"positions":[7,0,8,0,9,0,10,0,11,0,6,0]},{"id":1,"enabled":true,"indices":[5,4,4,3,3,2,2,1,1,0],"positions":[11,0,10,0,9,0,8,0,7,0,6,0]},{"id":-1,"enabled":false,"indices":[1,0],"positions":[11,0,10,0,9,0,8,0,7,0]}]}]},{"n":12,"mode":"direct","input":[2,9],"reversed":false,"pieces":[{"group":[3,4,5,6,7,8,9,12],"meshes":[{"id":-1,"enabled":false,"indices":[7,0,0,1,1,2,2,3,3,4,4,5,5,6],"positions":[3,0,4,0,5,0,6,0,7,0,8,0,9,0,2,0]},{"id":1,"enabled":true,"indices":[7,0,0,1,1,2,2,3,3,4,4,5,5,6],"positions":[3,0,4,0,5,0,6,0,7,0,8,0,9,0,2,0]}]},{"group":[0,1,2],"meshes":[{"id":-1,"enabled":false,"indices":[0,1,1,2],"positions":[0,0,1,0,2,0]},{"id":-1,"enabled":false,"indices":[0,1],"positions":[0,0,1,0,2,0]},{"id":-1,"enabled":true,"indices":[0,1,1,2],"positions":[0,0,1,0,2,0]}]},{"group":[10,11,13],"meshes":[{"id":-1,"enabled":false,"indices":[2,0,0,1],"positions":[10,0,11,0,9,0]},{"id":1,"enabled":true,"indices":[2,0,0,1],"positions":[10,0,11,0,9,0]},{"id":-1,"enabled":false,"indices":[0,1],"positions":[10,0,11,0]}]}]},{"n":12,"mode":"direct","input":[2,9],"reversed":true,"pieces":[{"group":[3,4,5,6,7,8,9,12],"meshes":[{"id":-1,"enabled":false,"indices":[7,0,0,1,1,2,2,3,3,4,4,5,5,6],"positions":[3,0,4,0,5,0,6,0,7,0,8,0,9,0,2,0]},{"id":1,"enabled":true,"indices":[7,6,6,5,5,4,4,3,3,2,2,1,1,0],"positions":[9,0,8,0,7,0,6,0,5,0,4,0,3,0,2,0]}]},{"group":[0,1,2],"meshes":[{"id":-1,"enabled":false,"indices":[0,1,1,2],"positions":[0,0,1,0,2,0]},{"id":-1,"enabled":false,"indices":[2,1],"positions":[2,0,1,0,0,0]},{"id":-1,"enabled":true,"indices":[2,1,1,0],"positions":[2,0,1,0,0,0]}]},{"group":[10,11,13],"meshes":[{"id":-1,"enabled":false,"indices":[2,0,0,1],"positions":[10,0,11,0,9,0]},{"id":1,"enabled":true,"indices":[2,1,1,0],"positions":[11,0,10,0,9,0]},{"id":-1,"enabled":false,"indices":[1,0],"positions":[11,0,10,0]}]}]},{"n":12,"mode":"nearest","input":[1],"reversed":false,"pieces":[{"group":[2,3,4,5,6,7,8,9,10,11,12],"meshes":[{"id":-1,"enabled":false,"indices":[10,0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9],"positions":[2,0,3,0,4,0,5,0,6,0,7,0,8,0,9,0,10,0,11,0,1,0]},{"id":1,"enabled":true,"indices":[10,0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9],"positions":[2,0,3,0,4,0,5,0,6,0,7,0,8,0,9,0,10,0,11,0,1,0]},{"id":2,"enabled":true,"indices":[8,9],"positions":[2,0,3,0,4,0,5,0,6,0,7,0,8,0,9,0,10,0,11,0]}]},{"group":[0,1],"meshes":[{"id":-1,"enabled":false,"indices":[0,1],"positions":[0,0,1,0]},{"id":-1,"enabled":false,"indices":[0,1],"positions":[0,0,1,0]},{"id":-1,"enabled":true,"indices":[0,1],"positions":[0,0,1,0]}]}]},{"n":12,"mode":"nearest","input":[1],"reversed":true,"pieces":[{"group":[2,3,4,5,6,7,8,9,10,11,12],"meshes":[{"id":-1,"enabled":false,"indices":[10,0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9],"positions":[2,0,3,0,4,0,5,0,6,0,7,0,8,0,9,0,10,0,11,0,1,0]},{"id":1,"enabled":true,"indices":[10,9,9,8,8,7,7,6,6,5,5,4,4,3,3,2,2,1,1,0],"positions":[11,0,10,0,9,0,8,0,7,0,6,0,5,0,4,0,3,0,2,0,1,0]},{"id":2,"enabled":true,"indices":[1,0],"positions":[11,0,10,0,9,0,8,0,7,0,6,0,5,0,4,0,3,0,2,0]}]},{"group":[0,1],"meshes":[{"id":-1,"enabled":false,"indices":[0,1],"positions":[0,0,1,0]},{"id":-1,"enabled":false,"indices":[1,0],"positions":[1,0,0,0]},{"id":-1,"enabled":true,"indices":[1,0],"positions":[1,0,0,0]}]}]},{"n":12,"mode":"nearest","input":[9],"reversed":false,"pieces":[{"group":[0,1,2,3,4,5,6,7,8,9],"meshes":[{"id":-1,"enabled":false,"indices":[0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9],"positions":[0,0,1,0,2,0,3,0,4,0,5,0,6,0,7,0,8,0,9,0]},{"id":0,"enabled":true,"indices":[0,1],"positions":[0,0,1,0,2,0,3,0,4,0,5,0,6,0,7,0,8,0,9,0]},{"id":1,"enabled":true,"indices":[0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9],"positions":[0,0,1,0,2,0,3,0,4,0,5,0,6,0,7,0,8,0,9,0]}]},{"group":[10,11,12],"meshes":[{"id":-1,"enabled":false,"indices":[2,0,0,1],"positions":[10,0,11,0,9,0]},{"id":1,"enabled":true,"indices":[2,0,0,1],"positions":[10,0,11,0,9,0]},{"id":-1,"enabled":false,"indices":[0,1],"positions":[10,0,11,0]}]}]},{"n":12,"mode":"nearest","input":[9],"reversed":true,"pieces":[{"group":[0,1,2,3,4,5,6,7,8,9],"meshes":[{"id":-1,"enabled":false,"indices":[0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9],"positions":[0,0,1,0,2,0,3,0,4,0,5,0,6,0,7,0,8,0,9,0]},{"id":0,"enabled":true,"indices":[9,8],"positions":[9,0,8,0,7,0,6,0,5,0,4,0,3,0,2,0,1,0,0,0]},{"id":1,"enabled":true,"indices":[9,8,8,7,7,6,6,5,5,4,4,3,3,2,2,1,1,0],"positions":[9,0,8,0,7,0,6,0,5,0,4,0,3,0,2,0,1,0,0,0]}]},{"group":[10,11,12],"meshes":[{"id":-1,"enabled":false,"indices":[2,0,0,1],"positions":[10,0,11,0,9,0]},{"id":1,"enabled":true,"indices":[2,1,1,0],"positions":[11,0,10,0,9,0]},{"id":-1,"enabled":false,"indices":[1,0],"positions":[11,0,10,0]}]}]},{"n":12,"mode":"nearest","input":[6],"reversed":false,"pieces":[{"group":[0,1,2,3,4,5,6],"meshes":[{"id":-1,"enabled":false,"indices":[0,1,1,2,2,3,3,4,4,5,5,6],"positions":[0,0,1,0,2,0,3,0,4,0,5,0,6,0]},{"id":0,"enabled":true,"indices":[0,1],"positions":[0,0,1,0,2,0,3,0,4,0,5,0,6,0]},{"id":1,"enabled":true,"indices":[0,1,1,2,2,3,3,4,4,5,5,6],"positions":[0,0,1,0,2,0,3,0,4,0,5,0,6,0]}]},{"group":[7,8,9,10,11,12],"meshes":[{"id":-1,"enabled":false,"indices":[5,0,0,1,1,2,2,3,3,4],"positions":[7,0,8,0,9,0,10,0,11,0,6,0]},{"id":1,"enabled":true,"indices":[5,0,0,1,1,2,2,3,3,4],"positions":[7,0,8,0,9,0,10,0,11,0,6,0]},{"id":-1,"enabled":false,"indices":[3,4],"positions":[7,0,8,0,9,0,10,0,11,0]}]}]},{"n":12,"mode":"nearest","input":[6],"reversed":true,"pieces":[{"group":[0,1,2,3,4,5,6],"meshes":[{"id":-1,"enabled":false,"indices":[0,1,1,2,2,3,3,4,4,5,5,6],"positions":[0,0,1,0,2,0,3,0,4,0,5,0,6,0]},{"id":0,"enabled":true,"indices":[6,5],"positions":[6,0,5,0,4,0,3,0,2,0,1,0,0,0]},{"id":1,"enabled":true,"indices":[6,5,5,4,4,3,3,2,2,1,1,0],"positions":[6,0,5,0,4,0,3,0,2,0,1,0,0,0]}]},{"group":[7,8,9,10,11,12],"meshes":[{"id":-1,"enabled":false,"indices":[5,0,0,1,1,2,2,3,3,4],"positions":[7,0,8,0,9,0,10,0,11,0,6,0]},{"id":1,"enabled":true,"indices":[5,4,4,3,3,2,2,1,1,0],"positions":[11,0,10,0,9,0,8,0,7,0,6,0]},{"id":-1,"enabled":false,"indices":[1,0],"positions":[11,0,10,0,9,0,8,0,7,0]}]}]},{"n":12,"mode":"nearest","input":[2,9],"reversed":false,"pieces":[{"group":[3,4,5,6,7,8,9,12],"meshes":[{"id":-1,"enabled":false,"indices":[7,0,0,1,1,2,2,3,3,4,4,5,5,6],"positions":[3,0,4,0,5,0,6,0,7,0,8,0,9,0,2,0]},{"id":1,"enabled":true,"indices":[7,0,0,1,1,2,2,3,3,4,4,5,5,6],"positions":[3,0,4,0,5,0,6,0,7,0,8,0,9,0,2,0]}]},{"group":[0,1,2],"meshes":[{"id":-1,"enabled":false,"indices":[0,1,1,2],"positions":[0,0,1,0,2,0]},{"id":-1,"enabled":false,"indices":[0,1],"positions":[0,0,1,0,2,0]},{"id":-1,"enabled":true,"indices":[0,1,1,2],"positions":[0,0,1,0,2,0]}]},{"group":[10,11,13],"meshes":[{"id":-1,"enabled":false,"indices":[2,0,0,1],"positions":[10,0,11,0,9,0]},{"id":1,"enabled":true,"indices":[2,0,0,1],"positions":[10,0,11,0,9,0]},{"id":-1,"enabled":false,"indices":[0,1],"positions":[10,0,11,0]}]}]},{"n":12,"mode":"nearest","input":[2,9],"reversed":true,"pieces":[{"group":[3,4,5,6,7,8,9,12],"meshes":[{"id":-1,"enabled":false,"indices":[7,0,0,1,1,2,2,3,3,4,4,5,5,6],"positions":[3,0,4,0,5,0,6,0,7,0,8,0,9,0,2,0]},{"id":1,"enabled":true,"indices":[7,6,6,5,5,4,4,3,3,2,2,1,1,0],"positions":[9,0,8,0,7,0,6,0,5,0,4,0,3,0,2,0]}]},{"group":[0,1,2],"meshes":[{"id":-1,"enabled":false,"indices":[0,1,1,2],"positions":[0,0,1,0,2,0]},{"id":-1,"enabled":false,"indices":[2,1],"positions":[2,0,1,0,0,0]},{"id":-1,"enabled":true,"indices":[2,1,1,0],"positions":[2,0,1,0,0,0]}]},{"group":[10,11,13],"meshes":[{"id":-1,"enabled":false,"indices":[2,0,0,1],"positions":[10,0,11,0,9,0]},{"id":1,"enabled":true,"indices":[2,1,1,0],"positions":[11,0,10,0,9,0]},{"id":-1,"enabled":false,"indices":[1,0],"positions":[11,0,10,0]}]}]},{"n":4,"mode":"direct","input":[0],"reversed":false,"pieces":[{"group":[0,3,5],"meshes":[{"id":-1,"enabled":false,"indices":[0,1,1,2,2,0],"positions":[0,0,0,-1,1,0]},{"id":1,"enabled":true,"indices":[0,1,2,1],"positions":[0,0,0,-1,1,0]},{"id":2,"enabled":true,"indices":[0,1],"positions":[0,0,0,-1]}]},{"group":[1,2,4],"meshes":[{"id":-1,"enabled":false,"indices":[0,1,1,2,2,0],"positions":[1,0,0,1,0,0]},{"id":-1,"enabled":false,"indices":[2,1],"positions":[1,0,0,1,0,0]},{"id":-1,"enabled":true,"indices":[2,1,0,1],"positions":[1,0,0,1,0,0]}]}]},{"n":4,"mode":"direct","input":[0],"reversed":true,"pieces":[{"group":[0,3,5],"meshes":[{"id":-1,"enabled":false,"indices":[0,1,1,2,2,0],"positions":[0,0,0,-1,1,0]},{"id":1,"enabled":true,"indices":[1,0,2,0],"positions":[0,-1,0,0,1,0]},{"id":2,"enabled":true,"indices":[1,0],"positions":[0,-1,0,0]}]},{"group":[1,2,4],"meshes":[{"id":-1,"enabled":false,"indices":[0,1,1,2,2,0],"positions":[1,0,0,1,0,0]},{"id":-1,"enabled":false,"indices":[2,0],"positions":[0,1,1,0,0,0]},{"id":-1,"enabled":true,"indices":[2,0,1,0],"positions":[0,1,1,0,0,0]}]}]},{"n":4,"mode":"direct","input":[1],"reversed":false,"pieces":[{"group":[0,3,5],"meshes":[{"id":-1,"enabled":false,"indices":[0,1,1,2,2,0],"positions":[0,0,0,-1,1,0]},{"id":1,"enabled":true,"indices":[0,1,2,1],"positions":[0,0,0,-1,1,0]},{"id":2,"enabled":true,"indices":[0,1],"positions":[0,0,0,-1]}]},{"group":[1,2,4],"meshes":[{"id":-1,"enabled":false,"indices":[0,1,1,2,2,0],"positions":[1,0,0,1,0,0]},{"id":-1,"enabled":false,"indices":[2,1],"positions":[1,0,0,1,0,0]},{"id":-1,"enabled":true,"indices":[2,1,0,1],"positions":[1,0,0,1,0,0]}]}]},{"n":4,"mode":"direct","input":[1],"reversed":true,"pieces":[{"group":[0,3,5],"meshes":[{"id":-1,"enabled":false,"indices":[0,1,1,2,2,0],"positions":[0,0,0,-1,1,0]},{"id":1,"enabled":true,"indices":[1,0,2,0],"positions":[0,-1,0,0,1,0]},{"id":2,"enabled":true,"indices":[1,0],"positions":[0,-1,0,0]}]},{"group":[1,2,4],"meshes":[{"id":-1,"enabled":false,"indices":[0,1,1,2,2,0],"positions":[1,0,0,1,0,0]},{"id":-1,"enabled":false,"indices":[2,0],"positions":[0,1,1,0,0,0]},{"id":-1,"enabled":true,"indices":[2,0,1,0],"positions":[0,1,1,0,0,0]}]}]},{"n":4,"mode":"nearest","input":[0],"reversed":false,"pieces":[{"group":[0,3,5],"meshes":[{"id":-1,"enabled":false,"indices":[0,1,1,2,2,0],"positions":[0,0,0,-1,1,0]},{"id":1,"enabled":true,"indices":[0,1,2,1],"positions":[0,0,0,-1,1,0]},{"id":2,"enabled":true,"indices":[0,1],"positions":[0,0,0,-1]}]},{"group":[1,2,4],"meshes":[{"id":-1,"enabled":false,"indices":[0,1,1,2,2,0],"positions":[1,0,0,1,0,0]},{"id":-1,"enabled":false,"indices":[2,1],"positions":[1,0,0,1,0,0]},{"id":-1,"enabled":true,"indices":[2,1,0,1],"positions":[1,0,0,1,0,0]}]}]},{"n":4,"mode":"nearest","input":[0],"reversed":true,"pieces":[{"group":[0,3,5],"meshes":[{"id":-1,"enabled":false,"indices":[0,1,1,2,2,0],"positions":[0,0,0,-1,1,0]},{"id":1,"enabled":true,"indices":[1,0,2,0],"positions":[0,-1,0,0,1,0]},{"id":2,"enabled":true,"indices":[1,0],"positions":[0,-1,0,0]}]},{"group":[1,2,4],"meshes":[{"id":-1,"enabled":false,"indices":[0,1,1,2,2,0],"positions":[1,0,0,1,0,0]},{"id":-1,"enabled":false,"indices":[2,0],"positions":[0,1,1,0,0,0]},{"id":-1,"enabled":true,"indices":[2,0,1,0],"positions":[0,1,1,0,0,0]}]}]},{"n":4,"mode":"nearest","input":[1],"reversed":false,"pieces":[{"group":[0,3,5],"meshes":[{"id":-1,"enabled":false,"indices":[0,1,1,2,2,0],"positions":[0,0,0,-1,1,0]},{"id":1,"enabled":true,"indices":[0,1,2,1],"positions":[0,0,0,-1,1,0]},{"id":2,"enabled":true,"indices":[0,1],"positions":[0,0,0,-1]}]},{"group":[1,2,4],"meshes":[{"id":-1,"enabled":false,"indices":[0,1,1,2,2,0],"positions":[1,0,0,1,0,0]},{"id":-1,"enabled":false,"indices":[2,1],"positions":[1,0,0,1,0,0]},{"id":-1,"enabled":true,"indices":[2,1,0,1],"positions":[1,0,0,1,0,0]}]}]},{"n":4,"mode":"nearest","input":[1],"reversed":true,"pieces":[{"group":[0,3,5],"meshes":[{"id":-1,"enabled":false,"indices":[0,1,1,2,2,0],"positions":[0,0,0,-1,1,0]},{"id":1,"enabled":true,"indices":[1,0,2,0],"positions":[0,-1,0,0,1,0]},{"id":2,"enabled":true,"indices":[1,0],"positions":[0,-1,0,0]}]},{"group":[1,2,4],"meshes":[{"id":-1,"enabled":false,"indices":[0,1,1,2,2,0],"positions":[1,0,0,1,0,0]},{"id":-1,"enabled":false,"indices":[2,0],"positions":[0,1,1,0,0,0]},{"id":-1,"enabled":true,"indices":[2,0,1,0],"positions":[0,1,1,0,0,0]}]}]},{"n":4,"mode":"cells","input":[0],"reversed":false,"pieces":[{"group":[0,3,5],"meshes":[{"id":-1,"enabled":false,"indices":[0,1,1,2,2,0],"positions":[0,0,0,-1,1,0]},{"id":1,"enabled":true,"indices":[0,1],"positions":[0.09999999403953552,-0.10000000149011612,0.5,-0.10000000149011612]},{"id":2,"enabled":true,"indices":[0,1],"positions":[0.09999999403953552,-0.10000000149011612,0.5,-0.10000000149011612]}]},{"group":[1,2,4],"meshes":[{"id":-1,"enabled":false,"indices":[0,1,1,2,2,0],"positions":[1,0,0,1,0,0]},{"id":-1,"enabled":false,"indices":[0,1],"positions":[0.09999999403953552,0.10000000149011612,0.5,0.10000000149011612]},{"id":-1,"enabled":true,"indices":[0,1,1,2],"positions":[0.09999999403953552,0.10000000149011612,0.5,0.10000000149011612,0.09999999403953552,-0.10000000149011612]}]}]},{"n":4,"mode":"cells","input":[0],"reversed":true,"pieces":[{"group":[0,3,5],"meshes":[{"id":-1,"enabled":false,"indices":[0,1,1,2,2,0],"positions":[0,0,0,-1,1,0]},{"id":1,"enabled":true,"indices":[1,0],"positions":[0.5,-0.10000000149011612,0.09999999403953552,-0.10000000149011612]},{"id":2,"enabled":true,"indices":[1,0],"positions":[0.5,-0.10000000149011612,0.09999999403953552,-0.10000000149011612]}]},{"group":[1,2,4],"meshes":[{"id":-1,"enabled":false,"indices":[0,1,1,2,2,0],"positions":[1,0,0,1,0,0]},{"id":-1,"enabled":false,"indices":[1,0],"positions":[0.5,0.10000000149011612,0.09999999403953552,0.10000000149011612]},{"id":-1,"enabled":true,"indices":[1,0,0,2],"positions":[0.5,0.10000000149011612,0.09999999403953552,0.10000000149011612,0.09999999403953552,-0.10000000149011612]}]}]},{"n":4,"mode":"cells","input":[1],"reversed":false,"pieces":[{"group":[0,3,5],"meshes":[{"id":-1,"enabled":false,"indices":[0,1,1,2,2,0],"positions":[0,0,0,-1,1,0]},{"id":1,"enabled":true,"indices":[0,1],"positions":[0.09999999403953552,-0.10000000149011612,0.5,-0.10000000149011612]},{"id":2,"enabled":true,"indices":[0,1],"positions":[0.09999999403953552,-0.10000000149011612,0.5,-0.10000000149011612]}]},{"group":[1,2,4],"meshes":[{"id":-1,"enabled":false,"indices":[0,1,1,2,2,0],"positions":[1,0,0,1,0,0]},{"id":-1,"enabled":false,"indices":[0,1],"positions":[0.09999999403953552,0.10000000149011612,0.5,0.10000000149011612]},{"id":-1,"enabled":true,"indices":[0,1,1,2],"positions":[0.09999999403953552,0.10000000149011612,0.5,0.10000000149011612,0.09999999403953552,-0.10000000149011612]}]}]},{"n":4,"mode":"cells","input":[1],"reversed":true,"pieces":[{"group":[0,3,5],"meshes":[{"id":-1,"enabled":false,"indices":[0,1,1,2,2,0],"positions":[0,0,0,-1,1,0]},{"id":1,"enabled":true,"indices":[1,0],"positions":[0.5,-0.10000000149011612,0.09999999403953552,-0.10000000149011612]},{"id":2,"enabled":true,"indices":[1,0],"positions":[0.5,-0.10000000149011612,0.09999999403953552,-0.10000000149011612]}]},{"group":[1,2,4],"meshes":[{"id":-1,"enabled":false,"indices":[0,1,1,2,2,0],"positions":[1,0,0,1,0,0]},{"id":-1,"enabled":false,"indices":[1,0],"positions":[0.5,0.10000000149011612,0.09999999403953552,0.10000000149011612]},{"id":-1,"enabled":true,"indices":[1,0,0,2],"positions":[0.5,0.10000000149011612,0.09999999403953552,0.10000000149011612,0.09999999403953552,-0.10000000149011612]}]}]},{"n":5,"mode":"direct","input":[0],"reversed":false,"pieces":[{"group":[0,4,6,7],"meshes":[{"id":-1,"enabled":false,"indices":[0,3,1,0,1,2,3,2,1,0,2,3],"positions":[0,0,0,0,0,-1,1,0,0,0,1,0]},{"id":1,"enabled":true,"indices":[0,2,1,0,3,1],"positions":[0,0,0,0,0,-1,0,1,0,1,0,0]}]},{"group":[1,2,3,5],"meshes":[{"id":-1,"enabled":false,"indices":[3,0,2,3,2,1,0,1,2,3,1,0],"positions":[1,0,0,0,1,0,0,0,1,0,0,0]},{"id":-1,"enabled":false,"indices":[3,0,2],"positions":[1,0,0,0,1,0,0,0,1,0,0,0]},{"id":-1,"enabled":true,"indices":[3,0,2,0,1,2],"positions":[1,0,0,0,1,0,0,0,1,0,0,0]},{"id":-1,"enabled":false,"indices":[0,1,2],"positions":[1,0,0,0,1,0,0,0,1]}]}]},{"n":5,"mode":"direct","input":[0],"reversed":true,"pieces":[{"group":[0,4,6,7],"meshes":[{"id":-1,"enabled":false,"indices":[0,3,1,0,1,2,3,2,1,0,2,3],"positions":[0,0,0,0,0,-1,1,0,0,0,1,0]},{"id":1,"enabled":true,"indices":[1,2,0,1,3,0],"positions":[0,0,-1,0,0,0,0,1,0,1,0,0]}]},{"group":[1,2,3,5],"meshes":[{"id":-1,"enabled":false,"indices":[3,0,2,3,2,1,0,1,2,3,1,0],"positions":[1,0,0,0,1,0,0,0,1,0,0,0]},{"id":-1,"enabled":false,"indices":[3,2,0],"positions":[0,0,1,0,1,0,1,0,0,0,0,0]},{"id":-1,"enabled":true,"indices":[3,2,0,2,1,0],"positions":[0,0,1,0,1,0,1,0,0,0,0,0]},{"id":-1,"enabled":false,"indices":[2,1,0],"positions":[0,0,1,0,1,0,1,0,0]}]}]},{"n":5,"mode":"direct","input":[1],"reversed":false,"pieces":[{"group":[0,4,6,7],"meshes":[{"id":-1,"enabled":false,"indices":[0,3,1,0,1,2,3,2,1,0,2,3],"positions":[0,0,0,0,0,-1,1,0,0,0,1,0]},{"id":1,"enabled":true,"indices":[0,2,1,0,3,1],"positions":[0,0,0,0,0,-1,0,1,0,1,0,0]}]},{"group":[1,2,3,5],"meshes":[{"id":-1,"enabled":false,"indices":[3,0,2,3,2,1,0,1,2,3,1,0],"positions":[1,0,0,0,1,0,0,0,1,0,0,0]},{"id":-1,"enabled":false,"indices":[3,0,2],"positions":[1,0,0,0,1,0,0,0,1,0,0,0]},{"id":-1,"enabled":true,"indices":[3,0,2,0,1,2],"positions":[1,0,0,0,1,0,0,0,1,0,0,0]},{"id":-1,"enabled":false,"indices":[0,1,2],"positions":[1,0,0,0,1,0,0,0,1]}]}]},{"n":5,"mode":"direct","input":[1],"reversed":true,"pieces":[{"group":[0,4,6,7],"meshes":[{"id":-1,"enabled":false,"indices":[0,3,1,0,1,2,3,2,1,0,2,3],"positions":[0,0,0,0,0,-1,1,0,0,0,1,0]},{"id":1,"enabled":true,"indices":[1,2,0,1,3,0],"positions":[0,0,-1,0,0,0,0,1,0,1,0,0]}]},{"group":[1,2,3,5],"meshes":[{"id":-1,"enabled":false,"indices":[3,0,2,3,2,1,0,1,2,3,1,0],"positions":[1,0,0,0,1,0,0,0,1,0,0,0]},{"id":-1,"enabled":false,"indices":[3,2,0],"positions":[0,0,1,0,1,0,1,0,0,0,0,0]},{"id":-1,"enabled":true,"indices":[3,2,0,2,1,0],"positions":[0,0,1,0,1,0,1,0,0,0,0,0]},{"id":-1,"enabled":false,"indices":[2,1,0],"positions":[0,0,1,0,1,0,1,0,0]}]}]},{"n":5,"mode":"nearest","input":[0],"reversed":false,"pieces":[{"group":[0,4,6,7],"meshes":[{"id":-1,"enabled":false,"indices":[0,3,1,0,1,2,3,2,1,0,2,3],"positions":[0,0,0,0,0,-1,1,0,0,0,1,0]},{"id":1,"enabled":true,"indices":[0,2,1,0,3,1],"positions":[0,0,0,0,0,-1,0,1,0,1,0,0]}]},{"group":[1,2,3,5],"meshes":[{"id":-1,"enabled":false,"indices":[3,0,2,3,2,1,0,1,2,3,1,0],"positions":[1,0,0,0,1,0,0,0,1,0,0,0]},{"id":-1,"enabled":false,"indices":[3,0,2],"positions":[1,0,0,0,1,0,0,0,1,0,0,0]},{"id":-1,"enabled":true,"indices":[3,0,2,0,1,2],"positions":[1,0,0,0,1,0,0,0,1,0,0,0]},{"id":-1,"enabled":false,"indices":[0,1,2],"positions":[1,0,0,0,1,0,0,0,1]}]}]},{"n":5,"mode":"nearest","input":[0],"reversed":true,"pieces":[{"group":[0,4,6,7],"meshes":[{"id":-1,"enabled":false,"indices":[0,3,1,0,1,2,3,2,1,0,2,3],"positions":[0,0,0,0,0,-1,1,0,0,0,1,0]},{"id":1,"enabled":true,"indices":[1,2,0,1,3,0],"positions":[0,0,-1,0,0,0,0,1,0,1,0,0]}]},{"group":[1,2,3,5],"meshes":[{"id":-1,"enabled":false,"indices":[3,0,2,3,2,1,0,1,2,3,1,0],"positions":[1,0,0,0,1,0,0,0,1,0,0,0]},{"id":-1,"enabled":false,"indices":[3,2,0],"positions":[0,0,1,0,1,0,1,0,0,0,0,0]},{"id":-1,"enabled":true,"indices":[3,2,0,2,1,0],"positions":[0,0,1,0,1,0,1,0,0,0,0,0]},{"id":-1,"enabled":false,"indices":[2,1,0],"positions":[0,0,1,0,1,0,1,0,0]}]}]},{"n":5,"mode":"nearest","input":[1],"reversed":false,"pieces":[{"group":[0,4,6,7],"meshes":[{"id":-1,"enabled":false,"indices":[0,3,1,0,1,2,3,2,1,0,2,3],"positions":[0,0,0,0,0,-1,1,0,0,0,1,0]},{"id":1,"enabled":true,"indices":[0,2,1,0,3,1],"positions":[0,0,0,0,0,-1,0,1,0,1,0,0]}]},{"group":[1,2,3,5],"meshes":[{"id":-1,"enabled":false,"indices":[3,0,2,3,2,1,0,1,2,3,1,0],"positions":[1,0,0,0,1,0,0,0,1,0,0,0]},{"id":-1,"enabled":false,"indices":[3,0,2],"positions":[1,0,0,0,1,0,0,0,1,0,0,0]},{"id":-1,"enabled":true,"indices":[3,0,2,0,1,2],"positions":[1,0,0,0,1,0,0,0,1,0,0,0]},{"id":-1,"enabled":false,"indices":[0,1,2],"positions":[1,0,0,0,1,0,0,0,1]}]}]},{"n":5,"mode":"nearest","input":[1],"reversed":true,"pieces":[{"group":[0,4,6,7],"meshes":[{"id":-1,"enabled":false,"indices":[0,3,1,0,1,2,3,2,1,0,2,3],"positions":[0,0,0,0,0,-1,1,0,0,0,1,0]},{"id":1,"enabled":true,"indices":[1,2,0,1,3,0],"positions":[0,0,-1,0,0,0,0,1,0,1,0,0]}]},{"group":[1,2,3,5],"meshes":[{"id":-1,"enabled":false,"indices":[3,0,2,3,2,1,0,1,2,3,1,0],"positions":[1,0,0,0,1,0,0,0,1,0,0,0]},{"id":-1,"enabled":false,"indices":[3,2,0],"positions":[0,0,1,0,1,0,1,0,0,0,0,0]},{"id":-1,"enabled":true,"indices":[3,2,0,2,1,0],"positions":[0,0,1,0,1,0,1,0,0,0,0,0]},{"id":-1,"enabled":false,"indices":[2,1,0],"positions":[0,0,1,0,1,0,1,0,0]}]}]},{"n":5,"mode":"cells","input":[0],"reversed":false,"pieces":[{"group":[0,4,6,7],"meshes":[{"id":-1,"enabled":false,"indices":[0,3,1,0,1,2,3,2,1,0,2,3],"positions":[0,0,0,0,0,-1,1,0,0,0,1,0]},{"id":1,"enabled":true,"indices":[0,1,2],"positions":[0.10000000149011612,0.10000000149011612,-0.10000000149011612,0.5,0.10000000149011612,-0.10000000149011612,0.10000000149011612,0.5,-0.10000000149011612]},{"id":2,"enabled":true,"indices":[0,1,2],"positions":[0.10000000149011612,0.10000000149011612,-0.10000000149011612,0.5,0.10000000149011612,-0.10000000149011612,0.10000000149011612,0.5,-0.10000000149011612]}]},{"group":[1,2,3,5],"meshes":[{"id":-1,"enabled":false,"indices":[3,0,2,3,2,1,0,1,2,3,1,0],"positions":[1,0,0,0,1,0,0,0,1,0,0,0]},{"id":-1,"enabled":false,"indices":[0,1,2],"positions":[0.10000000149011612,0.10000000149011612,0.10000000149011612,0.5,0.10000000149011612,0.10000000149011612,0.10000000149011612,0.5,0.10000000149011612]},{"id":-1,"enabled":true,"indices":[0,1,2,1,2,3],"positions":[0.10000000149011612,0.10000000149011612,0.10000000149011612,0.5,0.10000000149011612,0.10000000149011612,0.10000000149011612,0.5,0.10000000149011612,0.10000000149011612,0.10000000149011612,-0.10000000149011612]}]}]},{"n":5,"mode":"cells","input":[0],"reversed":true,"pieces":[{"group":[0,4,6,7],"meshes":[{"id":-1,"enabled":false,"indices":[0,3,1,0,1,2,3,2,1,0,2,3],"positions":[0,0,0,0,0,-1,1,0,0,0,1,0]},{"id":1,"enabled":true,"indices":[2,1,0],"positions":[0.10000000149011612,0.5,-0.10000000149011612,0.5,0.10000000149011612,-0.10000000149011612,0.10000000149011612,0.10000000149011612,-0.10000000149011612]},{"id":2,"enabled":true,"indices":[2,1,0],"positions":[0.10000000149011612,0.5,-0.10000000149011612,0.5,0.10000000149011612,-0.10000000149011612,0.10000000149011612,0.10000000149011612,-0.10000000149011612]}]},{"group":[1,2,3,5],"meshes":[{"id":-1,"enabled":false,"indices":[3,0,2,3,2,1,0,1,2,3,1,0],"positions":[1,0,0,0,1,0,0,0,1,0,0,0]},{"id":-1,"enabled":false,"indices":[2,1,0],"positions":[0.10000000149011612,0.5,0.10000000149011612,0.5,0.10000000149011612,0.10000000149011612,0.10000000149011612,0.10000000149011612,0.10000000149011612]},{"id":-1,"enabled":true,"indices":[2,1,0,1,0,3],"positions":[0.10000000149011612,0.5,0.10000000149011612,0.5,0.10000000149011612,0.10000000149011612,0.10000000149011612,0.10000000149011612,0.10000000149011612,0.10000000149011612,0.10000000149011612,-0.10000000149011612]}]}]},{"n":5,"mode":"cells","input":[1],"reversed":false,"pieces":[{"group":[0,4,6,7],"meshes":[{"id":-1,"enabled":false,"indices":[0,3,1,0,1,2,3,2,1,0,2,3],"positions":[0,0,0,0,0,-1,1,0,0,0,1,0]},{"id":1,"enabled":true,"indices":[0,1,2],"positions":[0.10000000149011612,0.10000000149011612,-0.10000000149011612,0.5,0.10000000149011612,-0.10000000149011612,0.10000000149011612,0.5,-0.10000000149011612]},{"id":2,"enabled":true,"indices":[0,1,2],"positions":[0.10000000149011612,0.10000000149011612,-0.10000000149011612,0.5,0.10000000149011612,-0.10000000149011612,0.10000000149011612,0.5,-0.10000000149011612]}]},{"group":[1,2,3,5],"meshes":[{"id":-1,"enabled":false,"indices":[3,0,2,3,2,1,0,1,2,3,1,0],"positions":[1,0,0,0,1,0,0,0,1,0,0,0]},{"id":-1,"enabled":false,"indices":[0,1,2],"positions":[0.10000000149011612,0.10000000149011612,0.10000000149011612,0.5,0.10000000149011612,0.10000000149011612,0.10000000149011612,0.5,0.10000000149011612]},{"id":-1,"enabled":true,"indices":[0,1,2,1,2,3],"positions":[0.10000000149011612,0.10000000149011612,0.10000000149011612,0.5,0.10000000149011612,0.10000000149011612,0.10000000149011612,0.5,0.10000000149011612,0.10000000149011612,0.10000000149011612,-0.10000000149011612]}]}]},{"n":5,"mode":"cells","input":[1],"reversed":true,"pieces":[{"group":[0,4,6,7],"meshes":[{"id":-1,"enabled":false,"indices":[0,3,1,0,1,2,3,2,1,0,2,3],"positions":[0,0,0,0,0,-1,1,0,0,0,1,0]},{"id":1,"enabled":true,"indices":[2,1,0],"positions":[0.10000000149011612,0.5,-0.10000000149011612,0.5,0.10000000149011612,-0.10000000149011612,0.10000000149011612,0.10000000149011612,-0.10000000149011612]},{"id":2,"enabled":true,"indices":[2,1,0],"positions":[0.10000000149011612,0.5,-0.10000000149011612,0.5,0.10000000149011612,-0.10000000149011612,0.10000000149011612,0.10000000149011612,-0.10000000149011612]}]},{"group":[1,2,3,5],"meshes":[{"id":-1,"enabled":false,"indices":[3,0,2,3,2,1,0,1,2,3,1,0],"positions":[1,0,0,0,1,0,0,0,1,0,0,0]},{"id":-1,"enabled":false,"indices":[2,1,0],"positions":[0.10000000149011612,0.5,0.10000000149011612,0.5,0.10000000149011612,0.10000000149011612,0.10000000149011612,0.10000000149011612,0.10000000149011612]},{"id":-1,"enabled":true,"indices":[2,1,0,1,0,3],"positions":[0.10000000149011612,0.5,0.10000000149011612,0.5,0.10000000149011612,0.10000000149011612,0.10000000149011612,0.10000000149011612,0.10000000149011612,0.10000000149011612,0.10000000149011612,-0.10000000149011612]}]}]}]
+[
+  {
+    "n": 7,
+    "mode": "direct",
+    "input": [1],
+    "reversed": false,
+    "pieces": [
+      {
+        "group": [2, 3, 4, 5, 6, 7],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [5, 0, 0, 1, 1, 2, 2, 3, 3, 4],
+            "positions": [2, 0, 3, 0, 4, 0, 5, 0, 6, 0, 1, 0]
+          },
+          {
+            "id": 1,
+            "enabled": true,
+            "indices": [5, 0, 0, 1, 1, 2, 2, 3, 3, 4],
+            "positions": [2, 0, 3, 0, 4, 0, 5, 0, 6, 0, 1, 0]
+          },
+          {
+            "id": 2,
+            "enabled": true,
+            "indices": [3, 4],
+            "positions": [2, 0, 3, 0, 4, 0, 5, 0, 6, 0]
+          }
+        ]
+      },
+      {
+        "group": [0, 1],
+        "meshes": [
+          { "id": -1, "enabled": false, "indices": [0, 1], "positions": [0, 0, 1, 0] },
+          { "id": -1, "enabled": false, "indices": [0, 1], "positions": [0, 0, 1, 0] },
+          { "id": -1, "enabled": true, "indices": [0, 1], "positions": [0, 0, 1, 0] }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 7,
+    "mode": "direct",
+    "input": [1],
+    "reversed": true,
+    "pieces": [
+      {
+        "group": [2, 3, 4, 5, 6, 7],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [5, 0, 0, 1, 1, 2, 2, 3, 3, 4],
+            "positions": [2, 0, 3, 0, 4, 0, 5, 0, 6, 0, 1, 0]
+          },
+          {
+            "id": 1,
+            "enabled": true,
+            "indices": [5, 4, 4, 3, 3, 2, 2, 1, 1, 0],
+            "positions": [6, 0, 5, 0, 4, 0, 3, 0, 2, 0, 1, 0]
+          },
+          {
+            "id": 2,
+            "enabled": true,
+            "indices": [1, 0],
+            "positions": [6, 0, 5, 0, 4, 0, 3, 0, 2, 0]
+          }
+        ]
+      },
+      {
+        "group": [0, 1],
+        "meshes": [
+          { "id": -1, "enabled": false, "indices": [0, 1], "positions": [0, 0, 1, 0] },
+          { "id": -1, "enabled": false, "indices": [1, 0], "positions": [1, 0, 0, 0] },
+          { "id": -1, "enabled": true, "indices": [1, 0], "positions": [1, 0, 0, 0] }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 7,
+    "mode": "direct",
+    "input": [4],
+    "reversed": false,
+    "pieces": [
+      {
+        "group": [0, 1, 2, 3, 4],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [0, 1, 1, 2, 2, 3, 3, 4],
+            "positions": [0, 0, 1, 0, 2, 0, 3, 0, 4, 0]
+          },
+          {
+            "id": 0,
+            "enabled": true,
+            "indices": [0, 1],
+            "positions": [0, 0, 1, 0, 2, 0, 3, 0, 4, 0]
+          },
+          {
+            "id": 1,
+            "enabled": true,
+            "indices": [0, 1, 1, 2, 2, 3, 3, 4],
+            "positions": [0, 0, 1, 0, 2, 0, 3, 0, 4, 0]
+          }
+        ]
+      },
+      {
+        "group": [5, 6, 7],
+        "meshes": [
+          { "id": -1, "enabled": false, "indices": [2, 0, 0, 1], "positions": [5, 0, 6, 0, 4, 0] },
+          { "id": 1, "enabled": true, "indices": [2, 0, 0, 1], "positions": [5, 0, 6, 0, 4, 0] },
+          { "id": -1, "enabled": false, "indices": [0, 1], "positions": [5, 0, 6, 0] }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 7,
+    "mode": "direct",
+    "input": [4],
+    "reversed": true,
+    "pieces": [
+      {
+        "group": [0, 1, 2, 3, 4],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [0, 1, 1, 2, 2, 3, 3, 4],
+            "positions": [0, 0, 1, 0, 2, 0, 3, 0, 4, 0]
+          },
+          {
+            "id": 0,
+            "enabled": true,
+            "indices": [4, 3],
+            "positions": [4, 0, 3, 0, 2, 0, 1, 0, 0, 0]
+          },
+          {
+            "id": 1,
+            "enabled": true,
+            "indices": [4, 3, 3, 2, 2, 1, 1, 0],
+            "positions": [4, 0, 3, 0, 2, 0, 1, 0, 0, 0]
+          }
+        ]
+      },
+      {
+        "group": [5, 6, 7],
+        "meshes": [
+          { "id": -1, "enabled": false, "indices": [2, 0, 0, 1], "positions": [5, 0, 6, 0, 4, 0] },
+          { "id": 1, "enabled": true, "indices": [2, 1, 1, 0], "positions": [6, 0, 5, 0, 4, 0] },
+          { "id": -1, "enabled": false, "indices": [1, 0], "positions": [6, 0, 5, 0] }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 7,
+    "mode": "direct",
+    "input": [3],
+    "reversed": false,
+    "pieces": [
+      {
+        "group": [0, 1, 2, 3],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [0, 1, 1, 2, 2, 3],
+            "positions": [0, 0, 1, 0, 2, 0, 3, 0]
+          },
+          { "id": 0, "enabled": true, "indices": [0, 1], "positions": [0, 0, 1, 0, 2, 0, 3, 0] },
+          {
+            "id": 1,
+            "enabled": true,
+            "indices": [0, 1, 1, 2, 2, 3],
+            "positions": [0, 0, 1, 0, 2, 0, 3, 0]
+          }
+        ]
+      },
+      {
+        "group": [4, 5, 6, 7],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [3, 0, 0, 1, 1, 2],
+            "positions": [4, 0, 5, 0, 6, 0, 3, 0]
+          },
+          {
+            "id": 1,
+            "enabled": true,
+            "indices": [3, 0, 0, 1, 1, 2],
+            "positions": [4, 0, 5, 0, 6, 0, 3, 0]
+          },
+          { "id": -1, "enabled": false, "indices": [1, 2], "positions": [4, 0, 5, 0, 6, 0] }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 7,
+    "mode": "direct",
+    "input": [3],
+    "reversed": true,
+    "pieces": [
+      {
+        "group": [0, 1, 2, 3],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [0, 1, 1, 2, 2, 3],
+            "positions": [0, 0, 1, 0, 2, 0, 3, 0]
+          },
+          { "id": 0, "enabled": true, "indices": [3, 2], "positions": [3, 0, 2, 0, 1, 0, 0, 0] },
+          {
+            "id": 1,
+            "enabled": true,
+            "indices": [3, 2, 2, 1, 1, 0],
+            "positions": [3, 0, 2, 0, 1, 0, 0, 0]
+          }
+        ]
+      },
+      {
+        "group": [4, 5, 6, 7],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [3, 0, 0, 1, 1, 2],
+            "positions": [4, 0, 5, 0, 6, 0, 3, 0]
+          },
+          {
+            "id": 1,
+            "enabled": true,
+            "indices": [3, 2, 2, 1, 1, 0],
+            "positions": [6, 0, 5, 0, 4, 0, 3, 0]
+          },
+          { "id": -1, "enabled": false, "indices": [1, 0], "positions": [6, 0, 5, 0, 4, 0] }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 7,
+    "mode": "direct",
+    "input": [2, 4],
+    "reversed": false,
+    "pieces": [
+      {
+        "group": [0, 1, 2],
+        "meshes": [
+          { "id": -1, "enabled": false, "indices": [0, 1, 1, 2], "positions": [0, 0, 1, 0, 2, 0] },
+          { "id": 0, "enabled": true, "indices": [0, 1], "positions": [0, 0, 1, 0, 2, 0] },
+          { "id": 1, "enabled": true, "indices": [0, 1, 1, 2], "positions": [0, 0, 1, 0, 2, 0] }
+        ]
+      },
+      {
+        "group": [3, 4, 7],
+        "meshes": [
+          { "id": -1, "enabled": false, "indices": [2, 0, 0, 1], "positions": [3, 0, 4, 0, 2, 0] },
+          { "id": 1, "enabled": true, "indices": [2, 0, 0, 1], "positions": [3, 0, 4, 0, 2, 0] }
+        ]
+      },
+      {
+        "group": [5, 6, 8],
+        "meshes": [
+          { "id": -1, "enabled": false, "indices": [2, 0, 0, 1], "positions": [5, 0, 6, 0, 4, 0] },
+          { "id": 1, "enabled": true, "indices": [2, 0, 0, 1], "positions": [5, 0, 6, 0, 4, 0] },
+          { "id": -1, "enabled": false, "indices": [0, 1], "positions": [5, 0, 6, 0] }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 7,
+    "mode": "direct",
+    "input": [2, 4],
+    "reversed": true,
+    "pieces": [
+      {
+        "group": [0, 1, 2],
+        "meshes": [
+          { "id": -1, "enabled": false, "indices": [0, 1, 1, 2], "positions": [0, 0, 1, 0, 2, 0] },
+          { "id": 0, "enabled": true, "indices": [2, 1], "positions": [2, 0, 1, 0, 0, 0] },
+          { "id": 1, "enabled": true, "indices": [2, 1, 1, 0], "positions": [2, 0, 1, 0, 0, 0] }
+        ]
+      },
+      {
+        "group": [3, 4, 7],
+        "meshes": [
+          { "id": -1, "enabled": false, "indices": [2, 0, 0, 1], "positions": [3, 0, 4, 0, 2, 0] },
+          { "id": 1, "enabled": true, "indices": [2, 1, 1, 0], "positions": [4, 0, 3, 0, 2, 0] }
+        ]
+      },
+      {
+        "group": [5, 6, 8],
+        "meshes": [
+          { "id": -1, "enabled": false, "indices": [2, 0, 0, 1], "positions": [5, 0, 6, 0, 4, 0] },
+          { "id": 1, "enabled": true, "indices": [2, 1, 1, 0], "positions": [6, 0, 5, 0, 4, 0] },
+          { "id": -1, "enabled": false, "indices": [1, 0], "positions": [6, 0, 5, 0] }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 7,
+    "mode": "nearest",
+    "input": [1],
+    "reversed": false,
+    "pieces": [
+      {
+        "group": [2, 3, 4, 5, 6, 7],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [5, 0, 0, 1, 1, 2, 2, 3, 3, 4],
+            "positions": [2, 0, 3, 0, 4, 0, 5, 0, 6, 0, 1, 0]
+          },
+          {
+            "id": 1,
+            "enabled": true,
+            "indices": [5, 0, 0, 1, 1, 2, 2, 3, 3, 4],
+            "positions": [2, 0, 3, 0, 4, 0, 5, 0, 6, 0, 1, 0]
+          },
+          {
+            "id": 2,
+            "enabled": true,
+            "indices": [3, 4],
+            "positions": [2, 0, 3, 0, 4, 0, 5, 0, 6, 0]
+          }
+        ]
+      },
+      {
+        "group": [0, 1],
+        "meshes": [
+          { "id": -1, "enabled": false, "indices": [0, 1], "positions": [0, 0, 1, 0] },
+          { "id": -1, "enabled": false, "indices": [0, 1], "positions": [0, 0, 1, 0] },
+          { "id": -1, "enabled": true, "indices": [0, 1], "positions": [0, 0, 1, 0] }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 7,
+    "mode": "nearest",
+    "input": [1],
+    "reversed": true,
+    "pieces": [
+      {
+        "group": [2, 3, 4, 5, 6, 7],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [5, 0, 0, 1, 1, 2, 2, 3, 3, 4],
+            "positions": [2, 0, 3, 0, 4, 0, 5, 0, 6, 0, 1, 0]
+          },
+          {
+            "id": 1,
+            "enabled": true,
+            "indices": [5, 4, 4, 3, 3, 2, 2, 1, 1, 0],
+            "positions": [6, 0, 5, 0, 4, 0, 3, 0, 2, 0, 1, 0]
+          },
+          {
+            "id": 2,
+            "enabled": true,
+            "indices": [1, 0],
+            "positions": [6, 0, 5, 0, 4, 0, 3, 0, 2, 0]
+          }
+        ]
+      },
+      {
+        "group": [0, 1],
+        "meshes": [
+          { "id": -1, "enabled": false, "indices": [0, 1], "positions": [0, 0, 1, 0] },
+          { "id": -1, "enabled": false, "indices": [1, 0], "positions": [1, 0, 0, 0] },
+          { "id": -1, "enabled": true, "indices": [1, 0], "positions": [1, 0, 0, 0] }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 7,
+    "mode": "nearest",
+    "input": [4],
+    "reversed": false,
+    "pieces": [
+      {
+        "group": [0, 1, 2, 3, 4],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [0, 1, 1, 2, 2, 3, 3, 4],
+            "positions": [0, 0, 1, 0, 2, 0, 3, 0, 4, 0]
+          },
+          {
+            "id": 0,
+            "enabled": true,
+            "indices": [0, 1],
+            "positions": [0, 0, 1, 0, 2, 0, 3, 0, 4, 0]
+          },
+          {
+            "id": 1,
+            "enabled": true,
+            "indices": [0, 1, 1, 2, 2, 3, 3, 4],
+            "positions": [0, 0, 1, 0, 2, 0, 3, 0, 4, 0]
+          }
+        ]
+      },
+      {
+        "group": [5, 6, 7],
+        "meshes": [
+          { "id": -1, "enabled": false, "indices": [2, 0, 0, 1], "positions": [5, 0, 6, 0, 4, 0] },
+          { "id": 1, "enabled": true, "indices": [2, 0, 0, 1], "positions": [5, 0, 6, 0, 4, 0] },
+          { "id": -1, "enabled": false, "indices": [0, 1], "positions": [5, 0, 6, 0] }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 7,
+    "mode": "nearest",
+    "input": [4],
+    "reversed": true,
+    "pieces": [
+      {
+        "group": [0, 1, 2, 3, 4],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [0, 1, 1, 2, 2, 3, 3, 4],
+            "positions": [0, 0, 1, 0, 2, 0, 3, 0, 4, 0]
+          },
+          {
+            "id": 0,
+            "enabled": true,
+            "indices": [4, 3],
+            "positions": [4, 0, 3, 0, 2, 0, 1, 0, 0, 0]
+          },
+          {
+            "id": 1,
+            "enabled": true,
+            "indices": [4, 3, 3, 2, 2, 1, 1, 0],
+            "positions": [4, 0, 3, 0, 2, 0, 1, 0, 0, 0]
+          }
+        ]
+      },
+      {
+        "group": [5, 6, 7],
+        "meshes": [
+          { "id": -1, "enabled": false, "indices": [2, 0, 0, 1], "positions": [5, 0, 6, 0, 4, 0] },
+          { "id": 1, "enabled": true, "indices": [2, 1, 1, 0], "positions": [6, 0, 5, 0, 4, 0] },
+          { "id": -1, "enabled": false, "indices": [1, 0], "positions": [6, 0, 5, 0] }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 7,
+    "mode": "nearest",
+    "input": [3],
+    "reversed": false,
+    "pieces": [
+      {
+        "group": [0, 1, 2, 3],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [0, 1, 1, 2, 2, 3],
+            "positions": [0, 0, 1, 0, 2, 0, 3, 0]
+          },
+          { "id": 0, "enabled": true, "indices": [0, 1], "positions": [0, 0, 1, 0, 2, 0, 3, 0] },
+          {
+            "id": 1,
+            "enabled": true,
+            "indices": [0, 1, 1, 2, 2, 3],
+            "positions": [0, 0, 1, 0, 2, 0, 3, 0]
+          }
+        ]
+      },
+      {
+        "group": [4, 5, 6, 7],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [3, 0, 0, 1, 1, 2],
+            "positions": [4, 0, 5, 0, 6, 0, 3, 0]
+          },
+          {
+            "id": 1,
+            "enabled": true,
+            "indices": [3, 0, 0, 1, 1, 2],
+            "positions": [4, 0, 5, 0, 6, 0, 3, 0]
+          },
+          { "id": -1, "enabled": false, "indices": [1, 2], "positions": [4, 0, 5, 0, 6, 0] }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 7,
+    "mode": "nearest",
+    "input": [3],
+    "reversed": true,
+    "pieces": [
+      {
+        "group": [0, 1, 2, 3],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [0, 1, 1, 2, 2, 3],
+            "positions": [0, 0, 1, 0, 2, 0, 3, 0]
+          },
+          { "id": 0, "enabled": true, "indices": [3, 2], "positions": [3, 0, 2, 0, 1, 0, 0, 0] },
+          {
+            "id": 1,
+            "enabled": true,
+            "indices": [3, 2, 2, 1, 1, 0],
+            "positions": [3, 0, 2, 0, 1, 0, 0, 0]
+          }
+        ]
+      },
+      {
+        "group": [4, 5, 6, 7],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [3, 0, 0, 1, 1, 2],
+            "positions": [4, 0, 5, 0, 6, 0, 3, 0]
+          },
+          {
+            "id": 1,
+            "enabled": true,
+            "indices": [3, 2, 2, 1, 1, 0],
+            "positions": [6, 0, 5, 0, 4, 0, 3, 0]
+          },
+          { "id": -1, "enabled": false, "indices": [1, 0], "positions": [6, 0, 5, 0, 4, 0] }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 7,
+    "mode": "nearest",
+    "input": [2, 4],
+    "reversed": false,
+    "pieces": [
+      {
+        "group": [0, 1, 2],
+        "meshes": [
+          { "id": -1, "enabled": false, "indices": [0, 1, 1, 2], "positions": [0, 0, 1, 0, 2, 0] },
+          { "id": 0, "enabled": true, "indices": [0, 1], "positions": [0, 0, 1, 0, 2, 0] },
+          { "id": 1, "enabled": true, "indices": [0, 1, 1, 2], "positions": [0, 0, 1, 0, 2, 0] }
+        ]
+      },
+      {
+        "group": [3, 4, 7],
+        "meshes": [
+          { "id": -1, "enabled": false, "indices": [2, 0, 0, 1], "positions": [3, 0, 4, 0, 2, 0] },
+          { "id": 1, "enabled": true, "indices": [2, 0, 0, 1], "positions": [3, 0, 4, 0, 2, 0] }
+        ]
+      },
+      {
+        "group": [5, 6, 8],
+        "meshes": [
+          { "id": -1, "enabled": false, "indices": [2, 0, 0, 1], "positions": [5, 0, 6, 0, 4, 0] },
+          { "id": 1, "enabled": true, "indices": [2, 0, 0, 1], "positions": [5, 0, 6, 0, 4, 0] },
+          { "id": -1, "enabled": false, "indices": [0, 1], "positions": [5, 0, 6, 0] }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 7,
+    "mode": "nearest",
+    "input": [2, 4],
+    "reversed": true,
+    "pieces": [
+      {
+        "group": [0, 1, 2],
+        "meshes": [
+          { "id": -1, "enabled": false, "indices": [0, 1, 1, 2], "positions": [0, 0, 1, 0, 2, 0] },
+          { "id": 0, "enabled": true, "indices": [2, 1], "positions": [2, 0, 1, 0, 0, 0] },
+          { "id": 1, "enabled": true, "indices": [2, 1, 1, 0], "positions": [2, 0, 1, 0, 0, 0] }
+        ]
+      },
+      {
+        "group": [3, 4, 7],
+        "meshes": [
+          { "id": -1, "enabled": false, "indices": [2, 0, 0, 1], "positions": [3, 0, 4, 0, 2, 0] },
+          { "id": 1, "enabled": true, "indices": [2, 1, 1, 0], "positions": [4, 0, 3, 0, 2, 0] }
+        ]
+      },
+      {
+        "group": [5, 6, 8],
+        "meshes": [
+          { "id": -1, "enabled": false, "indices": [2, 0, 0, 1], "positions": [5, 0, 6, 0, 4, 0] },
+          { "id": 1, "enabled": true, "indices": [2, 1, 1, 0], "positions": [6, 0, 5, 0, 4, 0] },
+          { "id": -1, "enabled": false, "indices": [1, 0], "positions": [6, 0, 5, 0] }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 9,
+    "mode": "direct",
+    "input": [1],
+    "reversed": false,
+    "pieces": [
+      {
+        "group": [2, 3, 4, 5, 6, 7, 8, 9],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [7, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6],
+            "positions": [2, 0, 3, 0, 4, 0, 5, 0, 6, 0, 7, 0, 8, 0, 1, 0]
+          },
+          {
+            "id": 1,
+            "enabled": true,
+            "indices": [7, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6],
+            "positions": [2, 0, 3, 0, 4, 0, 5, 0, 6, 0, 7, 0, 8, 0, 1, 0]
+          },
+          {
+            "id": 2,
+            "enabled": true,
+            "indices": [5, 6],
+            "positions": [2, 0, 3, 0, 4, 0, 5, 0, 6, 0, 7, 0, 8, 0]
+          }
+        ]
+      },
+      {
+        "group": [0, 1],
+        "meshes": [
+          { "id": -1, "enabled": false, "indices": [0, 1], "positions": [0, 0, 1, 0] },
+          { "id": -1, "enabled": false, "indices": [0, 1], "positions": [0, 0, 1, 0] },
+          { "id": -1, "enabled": true, "indices": [0, 1], "positions": [0, 0, 1, 0] }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 9,
+    "mode": "direct",
+    "input": [1],
+    "reversed": true,
+    "pieces": [
+      {
+        "group": [2, 3, 4, 5, 6, 7, 8, 9],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [7, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6],
+            "positions": [2, 0, 3, 0, 4, 0, 5, 0, 6, 0, 7, 0, 8, 0, 1, 0]
+          },
+          {
+            "id": 1,
+            "enabled": true,
+            "indices": [7, 6, 6, 5, 5, 4, 4, 3, 3, 2, 2, 1, 1, 0],
+            "positions": [8, 0, 7, 0, 6, 0, 5, 0, 4, 0, 3, 0, 2, 0, 1, 0]
+          },
+          {
+            "id": 2,
+            "enabled": true,
+            "indices": [1, 0],
+            "positions": [8, 0, 7, 0, 6, 0, 5, 0, 4, 0, 3, 0, 2, 0]
+          }
+        ]
+      },
+      {
+        "group": [0, 1],
+        "meshes": [
+          { "id": -1, "enabled": false, "indices": [0, 1], "positions": [0, 0, 1, 0] },
+          { "id": -1, "enabled": false, "indices": [1, 0], "positions": [1, 0, 0, 0] },
+          { "id": -1, "enabled": true, "indices": [1, 0], "positions": [1, 0, 0, 0] }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 9,
+    "mode": "direct",
+    "input": [6],
+    "reversed": false,
+    "pieces": [
+      {
+        "group": [0, 1, 2, 3, 4, 5, 6],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6],
+            "positions": [0, 0, 1, 0, 2, 0, 3, 0, 4, 0, 5, 0, 6, 0]
+          },
+          {
+            "id": 0,
+            "enabled": true,
+            "indices": [0, 1],
+            "positions": [0, 0, 1, 0, 2, 0, 3, 0, 4, 0, 5, 0, 6, 0]
+          },
+          {
+            "id": 1,
+            "enabled": true,
+            "indices": [0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6],
+            "positions": [0, 0, 1, 0, 2, 0, 3, 0, 4, 0, 5, 0, 6, 0]
+          }
+        ]
+      },
+      {
+        "group": [7, 8, 9],
+        "meshes": [
+          { "id": -1, "enabled": false, "indices": [2, 0, 0, 1], "positions": [7, 0, 8, 0, 6, 0] },
+          { "id": 1, "enabled": true, "indices": [2, 0, 0, 1], "positions": [7, 0, 8, 0, 6, 0] },
+          { "id": -1, "enabled": false, "indices": [0, 1], "positions": [7, 0, 8, 0] }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 9,
+    "mode": "direct",
+    "input": [6],
+    "reversed": true,
+    "pieces": [
+      {
+        "group": [0, 1, 2, 3, 4, 5, 6],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6],
+            "positions": [0, 0, 1, 0, 2, 0, 3, 0, 4, 0, 5, 0, 6, 0]
+          },
+          {
+            "id": 0,
+            "enabled": true,
+            "indices": [6, 5],
+            "positions": [6, 0, 5, 0, 4, 0, 3, 0, 2, 0, 1, 0, 0, 0]
+          },
+          {
+            "id": 1,
+            "enabled": true,
+            "indices": [6, 5, 5, 4, 4, 3, 3, 2, 2, 1, 1, 0],
+            "positions": [6, 0, 5, 0, 4, 0, 3, 0, 2, 0, 1, 0, 0, 0]
+          }
+        ]
+      },
+      {
+        "group": [7, 8, 9],
+        "meshes": [
+          { "id": -1, "enabled": false, "indices": [2, 0, 0, 1], "positions": [7, 0, 8, 0, 6, 0] },
+          { "id": 1, "enabled": true, "indices": [2, 1, 1, 0], "positions": [8, 0, 7, 0, 6, 0] },
+          { "id": -1, "enabled": false, "indices": [1, 0], "positions": [8, 0, 7, 0] }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 9,
+    "mode": "direct",
+    "input": [4],
+    "reversed": false,
+    "pieces": [
+      {
+        "group": [0, 1, 2, 3, 4],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [0, 1, 1, 2, 2, 3, 3, 4],
+            "positions": [0, 0, 1, 0, 2, 0, 3, 0, 4, 0]
+          },
+          {
+            "id": 0,
+            "enabled": true,
+            "indices": [0, 1],
+            "positions": [0, 0, 1, 0, 2, 0, 3, 0, 4, 0]
+          },
+          {
+            "id": 1,
+            "enabled": true,
+            "indices": [0, 1, 1, 2, 2, 3, 3, 4],
+            "positions": [0, 0, 1, 0, 2, 0, 3, 0, 4, 0]
+          }
+        ]
+      },
+      {
+        "group": [5, 6, 7, 8, 9],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [4, 0, 0, 1, 1, 2, 2, 3],
+            "positions": [5, 0, 6, 0, 7, 0, 8, 0, 4, 0]
+          },
+          {
+            "id": 1,
+            "enabled": true,
+            "indices": [4, 0, 0, 1, 1, 2, 2, 3],
+            "positions": [5, 0, 6, 0, 7, 0, 8, 0, 4, 0]
+          },
+          { "id": -1, "enabled": false, "indices": [2, 3], "positions": [5, 0, 6, 0, 7, 0, 8, 0] }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 9,
+    "mode": "direct",
+    "input": [4],
+    "reversed": true,
+    "pieces": [
+      {
+        "group": [0, 1, 2, 3, 4],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [0, 1, 1, 2, 2, 3, 3, 4],
+            "positions": [0, 0, 1, 0, 2, 0, 3, 0, 4, 0]
+          },
+          {
+            "id": 0,
+            "enabled": true,
+            "indices": [4, 3],
+            "positions": [4, 0, 3, 0, 2, 0, 1, 0, 0, 0]
+          },
+          {
+            "id": 1,
+            "enabled": true,
+            "indices": [4, 3, 3, 2, 2, 1, 1, 0],
+            "positions": [4, 0, 3, 0, 2, 0, 1, 0, 0, 0]
+          }
+        ]
+      },
+      {
+        "group": [5, 6, 7, 8, 9],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [4, 0, 0, 1, 1, 2, 2, 3],
+            "positions": [5, 0, 6, 0, 7, 0, 8, 0, 4, 0]
+          },
+          {
+            "id": 1,
+            "enabled": true,
+            "indices": [4, 3, 3, 2, 2, 1, 1, 0],
+            "positions": [8, 0, 7, 0, 6, 0, 5, 0, 4, 0]
+          },
+          { "id": -1, "enabled": false, "indices": [1, 0], "positions": [8, 0, 7, 0, 6, 0, 5, 0] }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 9,
+    "mode": "direct",
+    "input": [2, 6],
+    "reversed": false,
+    "pieces": [
+      {
+        "group": [3, 4, 5, 6, 9],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [4, 0, 0, 1, 1, 2, 2, 3],
+            "positions": [3, 0, 4, 0, 5, 0, 6, 0, 2, 0]
+          },
+          {
+            "id": 1,
+            "enabled": true,
+            "indices": [4, 0, 0, 1, 1, 2, 2, 3],
+            "positions": [3, 0, 4, 0, 5, 0, 6, 0, 2, 0]
+          }
+        ]
+      },
+      {
+        "group": [0, 1, 2],
+        "meshes": [
+          { "id": -1, "enabled": false, "indices": [0, 1, 1, 2], "positions": [0, 0, 1, 0, 2, 0] },
+          { "id": -1, "enabled": false, "indices": [0, 1], "positions": [0, 0, 1, 0, 2, 0] },
+          { "id": -1, "enabled": true, "indices": [0, 1, 1, 2], "positions": [0, 0, 1, 0, 2, 0] }
+        ]
+      },
+      {
+        "group": [7, 8, 10],
+        "meshes": [
+          { "id": -1, "enabled": false, "indices": [2, 0, 0, 1], "positions": [7, 0, 8, 0, 6, 0] },
+          { "id": 1, "enabled": true, "indices": [2, 0, 0, 1], "positions": [7, 0, 8, 0, 6, 0] },
+          { "id": -1, "enabled": false, "indices": [0, 1], "positions": [7, 0, 8, 0] }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 9,
+    "mode": "direct",
+    "input": [2, 6],
+    "reversed": true,
+    "pieces": [
+      {
+        "group": [3, 4, 5, 6, 9],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [4, 0, 0, 1, 1, 2, 2, 3],
+            "positions": [3, 0, 4, 0, 5, 0, 6, 0, 2, 0]
+          },
+          {
+            "id": 1,
+            "enabled": true,
+            "indices": [4, 3, 3, 2, 2, 1, 1, 0],
+            "positions": [6, 0, 5, 0, 4, 0, 3, 0, 2, 0]
+          }
+        ]
+      },
+      {
+        "group": [0, 1, 2],
+        "meshes": [
+          { "id": -1, "enabled": false, "indices": [0, 1, 1, 2], "positions": [0, 0, 1, 0, 2, 0] },
+          { "id": -1, "enabled": false, "indices": [2, 1], "positions": [2, 0, 1, 0, 0, 0] },
+          { "id": -1, "enabled": true, "indices": [2, 1, 1, 0], "positions": [2, 0, 1, 0, 0, 0] }
+        ]
+      },
+      {
+        "group": [7, 8, 10],
+        "meshes": [
+          { "id": -1, "enabled": false, "indices": [2, 0, 0, 1], "positions": [7, 0, 8, 0, 6, 0] },
+          { "id": 1, "enabled": true, "indices": [2, 1, 1, 0], "positions": [8, 0, 7, 0, 6, 0] },
+          { "id": -1, "enabled": false, "indices": [1, 0], "positions": [8, 0, 7, 0] }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 9,
+    "mode": "nearest",
+    "input": [1],
+    "reversed": false,
+    "pieces": [
+      {
+        "group": [2, 3, 4, 5, 6, 7, 8, 9],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [7, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6],
+            "positions": [2, 0, 3, 0, 4, 0, 5, 0, 6, 0, 7, 0, 8, 0, 1, 0]
+          },
+          {
+            "id": 1,
+            "enabled": true,
+            "indices": [7, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6],
+            "positions": [2, 0, 3, 0, 4, 0, 5, 0, 6, 0, 7, 0, 8, 0, 1, 0]
+          },
+          {
+            "id": 2,
+            "enabled": true,
+            "indices": [5, 6],
+            "positions": [2, 0, 3, 0, 4, 0, 5, 0, 6, 0, 7, 0, 8, 0]
+          }
+        ]
+      },
+      {
+        "group": [0, 1],
+        "meshes": [
+          { "id": -1, "enabled": false, "indices": [0, 1], "positions": [0, 0, 1, 0] },
+          { "id": -1, "enabled": false, "indices": [0, 1], "positions": [0, 0, 1, 0] },
+          { "id": -1, "enabled": true, "indices": [0, 1], "positions": [0, 0, 1, 0] }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 9,
+    "mode": "nearest",
+    "input": [1],
+    "reversed": true,
+    "pieces": [
+      {
+        "group": [2, 3, 4, 5, 6, 7, 8, 9],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [7, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6],
+            "positions": [2, 0, 3, 0, 4, 0, 5, 0, 6, 0, 7, 0, 8, 0, 1, 0]
+          },
+          {
+            "id": 1,
+            "enabled": true,
+            "indices": [7, 6, 6, 5, 5, 4, 4, 3, 3, 2, 2, 1, 1, 0],
+            "positions": [8, 0, 7, 0, 6, 0, 5, 0, 4, 0, 3, 0, 2, 0, 1, 0]
+          },
+          {
+            "id": 2,
+            "enabled": true,
+            "indices": [1, 0],
+            "positions": [8, 0, 7, 0, 6, 0, 5, 0, 4, 0, 3, 0, 2, 0]
+          }
+        ]
+      },
+      {
+        "group": [0, 1],
+        "meshes": [
+          { "id": -1, "enabled": false, "indices": [0, 1], "positions": [0, 0, 1, 0] },
+          { "id": -1, "enabled": false, "indices": [1, 0], "positions": [1, 0, 0, 0] },
+          { "id": -1, "enabled": true, "indices": [1, 0], "positions": [1, 0, 0, 0] }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 9,
+    "mode": "nearest",
+    "input": [6],
+    "reversed": false,
+    "pieces": [
+      {
+        "group": [0, 1, 2, 3, 4, 5, 6],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6],
+            "positions": [0, 0, 1, 0, 2, 0, 3, 0, 4, 0, 5, 0, 6, 0]
+          },
+          {
+            "id": 0,
+            "enabled": true,
+            "indices": [0, 1],
+            "positions": [0, 0, 1, 0, 2, 0, 3, 0, 4, 0, 5, 0, 6, 0]
+          },
+          {
+            "id": 1,
+            "enabled": true,
+            "indices": [0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6],
+            "positions": [0, 0, 1, 0, 2, 0, 3, 0, 4, 0, 5, 0, 6, 0]
+          }
+        ]
+      },
+      {
+        "group": [7, 8, 9],
+        "meshes": [
+          { "id": -1, "enabled": false, "indices": [2, 0, 0, 1], "positions": [7, 0, 8, 0, 6, 0] },
+          { "id": 1, "enabled": true, "indices": [2, 0, 0, 1], "positions": [7, 0, 8, 0, 6, 0] },
+          { "id": -1, "enabled": false, "indices": [0, 1], "positions": [7, 0, 8, 0] }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 9,
+    "mode": "nearest",
+    "input": [6],
+    "reversed": true,
+    "pieces": [
+      {
+        "group": [0, 1, 2, 3, 4, 5, 6],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6],
+            "positions": [0, 0, 1, 0, 2, 0, 3, 0, 4, 0, 5, 0, 6, 0]
+          },
+          {
+            "id": 0,
+            "enabled": true,
+            "indices": [6, 5],
+            "positions": [6, 0, 5, 0, 4, 0, 3, 0, 2, 0, 1, 0, 0, 0]
+          },
+          {
+            "id": 1,
+            "enabled": true,
+            "indices": [6, 5, 5, 4, 4, 3, 3, 2, 2, 1, 1, 0],
+            "positions": [6, 0, 5, 0, 4, 0, 3, 0, 2, 0, 1, 0, 0, 0]
+          }
+        ]
+      },
+      {
+        "group": [7, 8, 9],
+        "meshes": [
+          { "id": -1, "enabled": false, "indices": [2, 0, 0, 1], "positions": [7, 0, 8, 0, 6, 0] },
+          { "id": 1, "enabled": true, "indices": [2, 1, 1, 0], "positions": [8, 0, 7, 0, 6, 0] },
+          { "id": -1, "enabled": false, "indices": [1, 0], "positions": [8, 0, 7, 0] }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 9,
+    "mode": "nearest",
+    "input": [4],
+    "reversed": false,
+    "pieces": [
+      {
+        "group": [0, 1, 2, 3, 4],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [0, 1, 1, 2, 2, 3, 3, 4],
+            "positions": [0, 0, 1, 0, 2, 0, 3, 0, 4, 0]
+          },
+          {
+            "id": 0,
+            "enabled": true,
+            "indices": [0, 1],
+            "positions": [0, 0, 1, 0, 2, 0, 3, 0, 4, 0]
+          },
+          {
+            "id": 1,
+            "enabled": true,
+            "indices": [0, 1, 1, 2, 2, 3, 3, 4],
+            "positions": [0, 0, 1, 0, 2, 0, 3, 0, 4, 0]
+          }
+        ]
+      },
+      {
+        "group": [5, 6, 7, 8, 9],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [4, 0, 0, 1, 1, 2, 2, 3],
+            "positions": [5, 0, 6, 0, 7, 0, 8, 0, 4, 0]
+          },
+          {
+            "id": 1,
+            "enabled": true,
+            "indices": [4, 0, 0, 1, 1, 2, 2, 3],
+            "positions": [5, 0, 6, 0, 7, 0, 8, 0, 4, 0]
+          },
+          { "id": -1, "enabled": false, "indices": [2, 3], "positions": [5, 0, 6, 0, 7, 0, 8, 0] }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 9,
+    "mode": "nearest",
+    "input": [4],
+    "reversed": true,
+    "pieces": [
+      {
+        "group": [0, 1, 2, 3, 4],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [0, 1, 1, 2, 2, 3, 3, 4],
+            "positions": [0, 0, 1, 0, 2, 0, 3, 0, 4, 0]
+          },
+          {
+            "id": 0,
+            "enabled": true,
+            "indices": [4, 3],
+            "positions": [4, 0, 3, 0, 2, 0, 1, 0, 0, 0]
+          },
+          {
+            "id": 1,
+            "enabled": true,
+            "indices": [4, 3, 3, 2, 2, 1, 1, 0],
+            "positions": [4, 0, 3, 0, 2, 0, 1, 0, 0, 0]
+          }
+        ]
+      },
+      {
+        "group": [5, 6, 7, 8, 9],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [4, 0, 0, 1, 1, 2, 2, 3],
+            "positions": [5, 0, 6, 0, 7, 0, 8, 0, 4, 0]
+          },
+          {
+            "id": 1,
+            "enabled": true,
+            "indices": [4, 3, 3, 2, 2, 1, 1, 0],
+            "positions": [8, 0, 7, 0, 6, 0, 5, 0, 4, 0]
+          },
+          { "id": -1, "enabled": false, "indices": [1, 0], "positions": [8, 0, 7, 0, 6, 0, 5, 0] }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 9,
+    "mode": "nearest",
+    "input": [2, 6],
+    "reversed": false,
+    "pieces": [
+      {
+        "group": [3, 4, 5, 6, 9],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [4, 0, 0, 1, 1, 2, 2, 3],
+            "positions": [3, 0, 4, 0, 5, 0, 6, 0, 2, 0]
+          },
+          {
+            "id": 1,
+            "enabled": true,
+            "indices": [4, 0, 0, 1, 1, 2, 2, 3],
+            "positions": [3, 0, 4, 0, 5, 0, 6, 0, 2, 0]
+          }
+        ]
+      },
+      {
+        "group": [0, 1, 2],
+        "meshes": [
+          { "id": -1, "enabled": false, "indices": [0, 1, 1, 2], "positions": [0, 0, 1, 0, 2, 0] },
+          { "id": -1, "enabled": false, "indices": [0, 1], "positions": [0, 0, 1, 0, 2, 0] },
+          { "id": -1, "enabled": true, "indices": [0, 1, 1, 2], "positions": [0, 0, 1, 0, 2, 0] }
+        ]
+      },
+      {
+        "group": [7, 8, 10],
+        "meshes": [
+          { "id": -1, "enabled": false, "indices": [2, 0, 0, 1], "positions": [7, 0, 8, 0, 6, 0] },
+          { "id": 1, "enabled": true, "indices": [2, 0, 0, 1], "positions": [7, 0, 8, 0, 6, 0] },
+          { "id": -1, "enabled": false, "indices": [0, 1], "positions": [7, 0, 8, 0] }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 9,
+    "mode": "nearest",
+    "input": [2, 6],
+    "reversed": true,
+    "pieces": [
+      {
+        "group": [3, 4, 5, 6, 9],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [4, 0, 0, 1, 1, 2, 2, 3],
+            "positions": [3, 0, 4, 0, 5, 0, 6, 0, 2, 0]
+          },
+          {
+            "id": 1,
+            "enabled": true,
+            "indices": [4, 3, 3, 2, 2, 1, 1, 0],
+            "positions": [6, 0, 5, 0, 4, 0, 3, 0, 2, 0]
+          }
+        ]
+      },
+      {
+        "group": [0, 1, 2],
+        "meshes": [
+          { "id": -1, "enabled": false, "indices": [0, 1, 1, 2], "positions": [0, 0, 1, 0, 2, 0] },
+          { "id": -1, "enabled": false, "indices": [2, 1], "positions": [2, 0, 1, 0, 0, 0] },
+          { "id": -1, "enabled": true, "indices": [2, 1, 1, 0], "positions": [2, 0, 1, 0, 0, 0] }
+        ]
+      },
+      {
+        "group": [7, 8, 10],
+        "meshes": [
+          { "id": -1, "enabled": false, "indices": [2, 0, 0, 1], "positions": [7, 0, 8, 0, 6, 0] },
+          { "id": 1, "enabled": true, "indices": [2, 1, 1, 0], "positions": [8, 0, 7, 0, 6, 0] },
+          { "id": -1, "enabled": false, "indices": [1, 0], "positions": [8, 0, 7, 0] }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 12,
+    "mode": "direct",
+    "input": [1],
+    "reversed": false,
+    "pieces": [
+      {
+        "group": [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [10, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9],
+            "positions": [2, 0, 3, 0, 4, 0, 5, 0, 6, 0, 7, 0, 8, 0, 9, 0, 10, 0, 11, 0, 1, 0]
+          },
+          {
+            "id": 1,
+            "enabled": true,
+            "indices": [10, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9],
+            "positions": [2, 0, 3, 0, 4, 0, 5, 0, 6, 0, 7, 0, 8, 0, 9, 0, 10, 0, 11, 0, 1, 0]
+          },
+          {
+            "id": 2,
+            "enabled": true,
+            "indices": [8, 9],
+            "positions": [2, 0, 3, 0, 4, 0, 5, 0, 6, 0, 7, 0, 8, 0, 9, 0, 10, 0, 11, 0]
+          }
+        ]
+      },
+      {
+        "group": [0, 1],
+        "meshes": [
+          { "id": -1, "enabled": false, "indices": [0, 1], "positions": [0, 0, 1, 0] },
+          { "id": -1, "enabled": false, "indices": [0, 1], "positions": [0, 0, 1, 0] },
+          { "id": -1, "enabled": true, "indices": [0, 1], "positions": [0, 0, 1, 0] }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 12,
+    "mode": "direct",
+    "input": [1],
+    "reversed": true,
+    "pieces": [
+      {
+        "group": [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [10, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9],
+            "positions": [2, 0, 3, 0, 4, 0, 5, 0, 6, 0, 7, 0, 8, 0, 9, 0, 10, 0, 11, 0, 1, 0]
+          },
+          {
+            "id": 1,
+            "enabled": true,
+            "indices": [10, 9, 9, 8, 8, 7, 7, 6, 6, 5, 5, 4, 4, 3, 3, 2, 2, 1, 1, 0],
+            "positions": [11, 0, 10, 0, 9, 0, 8, 0, 7, 0, 6, 0, 5, 0, 4, 0, 3, 0, 2, 0, 1, 0]
+          },
+          {
+            "id": 2,
+            "enabled": true,
+            "indices": [1, 0],
+            "positions": [11, 0, 10, 0, 9, 0, 8, 0, 7, 0, 6, 0, 5, 0, 4, 0, 3, 0, 2, 0]
+          }
+        ]
+      },
+      {
+        "group": [0, 1],
+        "meshes": [
+          { "id": -1, "enabled": false, "indices": [0, 1], "positions": [0, 0, 1, 0] },
+          { "id": -1, "enabled": false, "indices": [1, 0], "positions": [1, 0, 0, 0] },
+          { "id": -1, "enabled": true, "indices": [1, 0], "positions": [1, 0, 0, 0] }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 12,
+    "mode": "direct",
+    "input": [9],
+    "reversed": false,
+    "pieces": [
+      {
+        "group": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9],
+            "positions": [0, 0, 1, 0, 2, 0, 3, 0, 4, 0, 5, 0, 6, 0, 7, 0, 8, 0, 9, 0]
+          },
+          {
+            "id": 0,
+            "enabled": true,
+            "indices": [0, 1],
+            "positions": [0, 0, 1, 0, 2, 0, 3, 0, 4, 0, 5, 0, 6, 0, 7, 0, 8, 0, 9, 0]
+          },
+          {
+            "id": 1,
+            "enabled": true,
+            "indices": [0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9],
+            "positions": [0, 0, 1, 0, 2, 0, 3, 0, 4, 0, 5, 0, 6, 0, 7, 0, 8, 0, 9, 0]
+          }
+        ]
+      },
+      {
+        "group": [10, 11, 12],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [2, 0, 0, 1],
+            "positions": [10, 0, 11, 0, 9, 0]
+          },
+          { "id": 1, "enabled": true, "indices": [2, 0, 0, 1], "positions": [10, 0, 11, 0, 9, 0] },
+          { "id": -1, "enabled": false, "indices": [0, 1], "positions": [10, 0, 11, 0] }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 12,
+    "mode": "direct",
+    "input": [9],
+    "reversed": true,
+    "pieces": [
+      {
+        "group": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9],
+            "positions": [0, 0, 1, 0, 2, 0, 3, 0, 4, 0, 5, 0, 6, 0, 7, 0, 8, 0, 9, 0]
+          },
+          {
+            "id": 0,
+            "enabled": true,
+            "indices": [9, 8],
+            "positions": [9, 0, 8, 0, 7, 0, 6, 0, 5, 0, 4, 0, 3, 0, 2, 0, 1, 0, 0, 0]
+          },
+          {
+            "id": 1,
+            "enabled": true,
+            "indices": [9, 8, 8, 7, 7, 6, 6, 5, 5, 4, 4, 3, 3, 2, 2, 1, 1, 0],
+            "positions": [9, 0, 8, 0, 7, 0, 6, 0, 5, 0, 4, 0, 3, 0, 2, 0, 1, 0, 0, 0]
+          }
+        ]
+      },
+      {
+        "group": [10, 11, 12],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [2, 0, 0, 1],
+            "positions": [10, 0, 11, 0, 9, 0]
+          },
+          { "id": 1, "enabled": true, "indices": [2, 1, 1, 0], "positions": [11, 0, 10, 0, 9, 0] },
+          { "id": -1, "enabled": false, "indices": [1, 0], "positions": [11, 0, 10, 0] }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 12,
+    "mode": "direct",
+    "input": [6],
+    "reversed": false,
+    "pieces": [
+      {
+        "group": [0, 1, 2, 3, 4, 5, 6],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6],
+            "positions": [0, 0, 1, 0, 2, 0, 3, 0, 4, 0, 5, 0, 6, 0]
+          },
+          {
+            "id": 0,
+            "enabled": true,
+            "indices": [0, 1],
+            "positions": [0, 0, 1, 0, 2, 0, 3, 0, 4, 0, 5, 0, 6, 0]
+          },
+          {
+            "id": 1,
+            "enabled": true,
+            "indices": [0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6],
+            "positions": [0, 0, 1, 0, 2, 0, 3, 0, 4, 0, 5, 0, 6, 0]
+          }
+        ]
+      },
+      {
+        "group": [7, 8, 9, 10, 11, 12],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [5, 0, 0, 1, 1, 2, 2, 3, 3, 4],
+            "positions": [7, 0, 8, 0, 9, 0, 10, 0, 11, 0, 6, 0]
+          },
+          {
+            "id": 1,
+            "enabled": true,
+            "indices": [5, 0, 0, 1, 1, 2, 2, 3, 3, 4],
+            "positions": [7, 0, 8, 0, 9, 0, 10, 0, 11, 0, 6, 0]
+          },
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [3, 4],
+            "positions": [7, 0, 8, 0, 9, 0, 10, 0, 11, 0]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 12,
+    "mode": "direct",
+    "input": [6],
+    "reversed": true,
+    "pieces": [
+      {
+        "group": [0, 1, 2, 3, 4, 5, 6],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6],
+            "positions": [0, 0, 1, 0, 2, 0, 3, 0, 4, 0, 5, 0, 6, 0]
+          },
+          {
+            "id": 0,
+            "enabled": true,
+            "indices": [6, 5],
+            "positions": [6, 0, 5, 0, 4, 0, 3, 0, 2, 0, 1, 0, 0, 0]
+          },
+          {
+            "id": 1,
+            "enabled": true,
+            "indices": [6, 5, 5, 4, 4, 3, 3, 2, 2, 1, 1, 0],
+            "positions": [6, 0, 5, 0, 4, 0, 3, 0, 2, 0, 1, 0, 0, 0]
+          }
+        ]
+      },
+      {
+        "group": [7, 8, 9, 10, 11, 12],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [5, 0, 0, 1, 1, 2, 2, 3, 3, 4],
+            "positions": [7, 0, 8, 0, 9, 0, 10, 0, 11, 0, 6, 0]
+          },
+          {
+            "id": 1,
+            "enabled": true,
+            "indices": [5, 4, 4, 3, 3, 2, 2, 1, 1, 0],
+            "positions": [11, 0, 10, 0, 9, 0, 8, 0, 7, 0, 6, 0]
+          },
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [1, 0],
+            "positions": [11, 0, 10, 0, 9, 0, 8, 0, 7, 0]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 12,
+    "mode": "direct",
+    "input": [2, 9],
+    "reversed": false,
+    "pieces": [
+      {
+        "group": [3, 4, 5, 6, 7, 8, 9, 12],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [7, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6],
+            "positions": [3, 0, 4, 0, 5, 0, 6, 0, 7, 0, 8, 0, 9, 0, 2, 0]
+          },
+          {
+            "id": 1,
+            "enabled": true,
+            "indices": [7, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6],
+            "positions": [3, 0, 4, 0, 5, 0, 6, 0, 7, 0, 8, 0, 9, 0, 2, 0]
+          }
+        ]
+      },
+      {
+        "group": [0, 1, 2],
+        "meshes": [
+          { "id": -1, "enabled": false, "indices": [0, 1, 1, 2], "positions": [0, 0, 1, 0, 2, 0] },
+          { "id": -1, "enabled": false, "indices": [0, 1], "positions": [0, 0, 1, 0, 2, 0] },
+          { "id": -1, "enabled": true, "indices": [0, 1, 1, 2], "positions": [0, 0, 1, 0, 2, 0] }
+        ]
+      },
+      {
+        "group": [10, 11, 13],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [2, 0, 0, 1],
+            "positions": [10, 0, 11, 0, 9, 0]
+          },
+          { "id": 1, "enabled": true, "indices": [2, 0, 0, 1], "positions": [10, 0, 11, 0, 9, 0] },
+          { "id": -1, "enabled": false, "indices": [0, 1], "positions": [10, 0, 11, 0] }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 12,
+    "mode": "direct",
+    "input": [2, 9],
+    "reversed": true,
+    "pieces": [
+      {
+        "group": [3, 4, 5, 6, 7, 8, 9, 12],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [7, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6],
+            "positions": [3, 0, 4, 0, 5, 0, 6, 0, 7, 0, 8, 0, 9, 0, 2, 0]
+          },
+          {
+            "id": 1,
+            "enabled": true,
+            "indices": [7, 6, 6, 5, 5, 4, 4, 3, 3, 2, 2, 1, 1, 0],
+            "positions": [9, 0, 8, 0, 7, 0, 6, 0, 5, 0, 4, 0, 3, 0, 2, 0]
+          }
+        ]
+      },
+      {
+        "group": [0, 1, 2],
+        "meshes": [
+          { "id": -1, "enabled": false, "indices": [0, 1, 1, 2], "positions": [0, 0, 1, 0, 2, 0] },
+          { "id": -1, "enabled": false, "indices": [2, 1], "positions": [2, 0, 1, 0, 0, 0] },
+          { "id": -1, "enabled": true, "indices": [2, 1, 1, 0], "positions": [2, 0, 1, 0, 0, 0] }
+        ]
+      },
+      {
+        "group": [10, 11, 13],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [2, 0, 0, 1],
+            "positions": [10, 0, 11, 0, 9, 0]
+          },
+          { "id": 1, "enabled": true, "indices": [2, 1, 1, 0], "positions": [11, 0, 10, 0, 9, 0] },
+          { "id": -1, "enabled": false, "indices": [1, 0], "positions": [11, 0, 10, 0] }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 12,
+    "mode": "nearest",
+    "input": [1],
+    "reversed": false,
+    "pieces": [
+      {
+        "group": [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [10, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9],
+            "positions": [2, 0, 3, 0, 4, 0, 5, 0, 6, 0, 7, 0, 8, 0, 9, 0, 10, 0, 11, 0, 1, 0]
+          },
+          {
+            "id": 1,
+            "enabled": true,
+            "indices": [10, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9],
+            "positions": [2, 0, 3, 0, 4, 0, 5, 0, 6, 0, 7, 0, 8, 0, 9, 0, 10, 0, 11, 0, 1, 0]
+          },
+          {
+            "id": 2,
+            "enabled": true,
+            "indices": [8, 9],
+            "positions": [2, 0, 3, 0, 4, 0, 5, 0, 6, 0, 7, 0, 8, 0, 9, 0, 10, 0, 11, 0]
+          }
+        ]
+      },
+      {
+        "group": [0, 1],
+        "meshes": [
+          { "id": -1, "enabled": false, "indices": [0, 1], "positions": [0, 0, 1, 0] },
+          { "id": -1, "enabled": false, "indices": [0, 1], "positions": [0, 0, 1, 0] },
+          { "id": -1, "enabled": true, "indices": [0, 1], "positions": [0, 0, 1, 0] }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 12,
+    "mode": "nearest",
+    "input": [1],
+    "reversed": true,
+    "pieces": [
+      {
+        "group": [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [10, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9],
+            "positions": [2, 0, 3, 0, 4, 0, 5, 0, 6, 0, 7, 0, 8, 0, 9, 0, 10, 0, 11, 0, 1, 0]
+          },
+          {
+            "id": 1,
+            "enabled": true,
+            "indices": [10, 9, 9, 8, 8, 7, 7, 6, 6, 5, 5, 4, 4, 3, 3, 2, 2, 1, 1, 0],
+            "positions": [11, 0, 10, 0, 9, 0, 8, 0, 7, 0, 6, 0, 5, 0, 4, 0, 3, 0, 2, 0, 1, 0]
+          },
+          {
+            "id": 2,
+            "enabled": true,
+            "indices": [1, 0],
+            "positions": [11, 0, 10, 0, 9, 0, 8, 0, 7, 0, 6, 0, 5, 0, 4, 0, 3, 0, 2, 0]
+          }
+        ]
+      },
+      {
+        "group": [0, 1],
+        "meshes": [
+          { "id": -1, "enabled": false, "indices": [0, 1], "positions": [0, 0, 1, 0] },
+          { "id": -1, "enabled": false, "indices": [1, 0], "positions": [1, 0, 0, 0] },
+          { "id": -1, "enabled": true, "indices": [1, 0], "positions": [1, 0, 0, 0] }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 12,
+    "mode": "nearest",
+    "input": [9],
+    "reversed": false,
+    "pieces": [
+      {
+        "group": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9],
+            "positions": [0, 0, 1, 0, 2, 0, 3, 0, 4, 0, 5, 0, 6, 0, 7, 0, 8, 0, 9, 0]
+          },
+          {
+            "id": 0,
+            "enabled": true,
+            "indices": [0, 1],
+            "positions": [0, 0, 1, 0, 2, 0, 3, 0, 4, 0, 5, 0, 6, 0, 7, 0, 8, 0, 9, 0]
+          },
+          {
+            "id": 1,
+            "enabled": true,
+            "indices": [0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9],
+            "positions": [0, 0, 1, 0, 2, 0, 3, 0, 4, 0, 5, 0, 6, 0, 7, 0, 8, 0, 9, 0]
+          }
+        ]
+      },
+      {
+        "group": [10, 11, 12],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [2, 0, 0, 1],
+            "positions": [10, 0, 11, 0, 9, 0]
+          },
+          { "id": 1, "enabled": true, "indices": [2, 0, 0, 1], "positions": [10, 0, 11, 0, 9, 0] },
+          { "id": -1, "enabled": false, "indices": [0, 1], "positions": [10, 0, 11, 0] }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 12,
+    "mode": "nearest",
+    "input": [9],
+    "reversed": true,
+    "pieces": [
+      {
+        "group": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9],
+            "positions": [0, 0, 1, 0, 2, 0, 3, 0, 4, 0, 5, 0, 6, 0, 7, 0, 8, 0, 9, 0]
+          },
+          {
+            "id": 0,
+            "enabled": true,
+            "indices": [9, 8],
+            "positions": [9, 0, 8, 0, 7, 0, 6, 0, 5, 0, 4, 0, 3, 0, 2, 0, 1, 0, 0, 0]
+          },
+          {
+            "id": 1,
+            "enabled": true,
+            "indices": [9, 8, 8, 7, 7, 6, 6, 5, 5, 4, 4, 3, 3, 2, 2, 1, 1, 0],
+            "positions": [9, 0, 8, 0, 7, 0, 6, 0, 5, 0, 4, 0, 3, 0, 2, 0, 1, 0, 0, 0]
+          }
+        ]
+      },
+      {
+        "group": [10, 11, 12],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [2, 0, 0, 1],
+            "positions": [10, 0, 11, 0, 9, 0]
+          },
+          { "id": 1, "enabled": true, "indices": [2, 1, 1, 0], "positions": [11, 0, 10, 0, 9, 0] },
+          { "id": -1, "enabled": false, "indices": [1, 0], "positions": [11, 0, 10, 0] }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 12,
+    "mode": "nearest",
+    "input": [6],
+    "reversed": false,
+    "pieces": [
+      {
+        "group": [0, 1, 2, 3, 4, 5, 6],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6],
+            "positions": [0, 0, 1, 0, 2, 0, 3, 0, 4, 0, 5, 0, 6, 0]
+          },
+          {
+            "id": 0,
+            "enabled": true,
+            "indices": [0, 1],
+            "positions": [0, 0, 1, 0, 2, 0, 3, 0, 4, 0, 5, 0, 6, 0]
+          },
+          {
+            "id": 1,
+            "enabled": true,
+            "indices": [0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6],
+            "positions": [0, 0, 1, 0, 2, 0, 3, 0, 4, 0, 5, 0, 6, 0]
+          }
+        ]
+      },
+      {
+        "group": [7, 8, 9, 10, 11, 12],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [5, 0, 0, 1, 1, 2, 2, 3, 3, 4],
+            "positions": [7, 0, 8, 0, 9, 0, 10, 0, 11, 0, 6, 0]
+          },
+          {
+            "id": 1,
+            "enabled": true,
+            "indices": [5, 0, 0, 1, 1, 2, 2, 3, 3, 4],
+            "positions": [7, 0, 8, 0, 9, 0, 10, 0, 11, 0, 6, 0]
+          },
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [3, 4],
+            "positions": [7, 0, 8, 0, 9, 0, 10, 0, 11, 0]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 12,
+    "mode": "nearest",
+    "input": [6],
+    "reversed": true,
+    "pieces": [
+      {
+        "group": [0, 1, 2, 3, 4, 5, 6],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6],
+            "positions": [0, 0, 1, 0, 2, 0, 3, 0, 4, 0, 5, 0, 6, 0]
+          },
+          {
+            "id": 0,
+            "enabled": true,
+            "indices": [6, 5],
+            "positions": [6, 0, 5, 0, 4, 0, 3, 0, 2, 0, 1, 0, 0, 0]
+          },
+          {
+            "id": 1,
+            "enabled": true,
+            "indices": [6, 5, 5, 4, 4, 3, 3, 2, 2, 1, 1, 0],
+            "positions": [6, 0, 5, 0, 4, 0, 3, 0, 2, 0, 1, 0, 0, 0]
+          }
+        ]
+      },
+      {
+        "group": [7, 8, 9, 10, 11, 12],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [5, 0, 0, 1, 1, 2, 2, 3, 3, 4],
+            "positions": [7, 0, 8, 0, 9, 0, 10, 0, 11, 0, 6, 0]
+          },
+          {
+            "id": 1,
+            "enabled": true,
+            "indices": [5, 4, 4, 3, 3, 2, 2, 1, 1, 0],
+            "positions": [11, 0, 10, 0, 9, 0, 8, 0, 7, 0, 6, 0]
+          },
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [1, 0],
+            "positions": [11, 0, 10, 0, 9, 0, 8, 0, 7, 0]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 12,
+    "mode": "nearest",
+    "input": [2, 9],
+    "reversed": false,
+    "pieces": [
+      {
+        "group": [3, 4, 5, 6, 7, 8, 9, 12],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [7, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6],
+            "positions": [3, 0, 4, 0, 5, 0, 6, 0, 7, 0, 8, 0, 9, 0, 2, 0]
+          },
+          {
+            "id": 1,
+            "enabled": true,
+            "indices": [7, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6],
+            "positions": [3, 0, 4, 0, 5, 0, 6, 0, 7, 0, 8, 0, 9, 0, 2, 0]
+          }
+        ]
+      },
+      {
+        "group": [0, 1, 2],
+        "meshes": [
+          { "id": -1, "enabled": false, "indices": [0, 1, 1, 2], "positions": [0, 0, 1, 0, 2, 0] },
+          { "id": -1, "enabled": false, "indices": [0, 1], "positions": [0, 0, 1, 0, 2, 0] },
+          { "id": -1, "enabled": true, "indices": [0, 1, 1, 2], "positions": [0, 0, 1, 0, 2, 0] }
+        ]
+      },
+      {
+        "group": [10, 11, 13],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [2, 0, 0, 1],
+            "positions": [10, 0, 11, 0, 9, 0]
+          },
+          { "id": 1, "enabled": true, "indices": [2, 0, 0, 1], "positions": [10, 0, 11, 0, 9, 0] },
+          { "id": -1, "enabled": false, "indices": [0, 1], "positions": [10, 0, 11, 0] }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 12,
+    "mode": "nearest",
+    "input": [2, 9],
+    "reversed": true,
+    "pieces": [
+      {
+        "group": [3, 4, 5, 6, 7, 8, 9, 12],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [7, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6],
+            "positions": [3, 0, 4, 0, 5, 0, 6, 0, 7, 0, 8, 0, 9, 0, 2, 0]
+          },
+          {
+            "id": 1,
+            "enabled": true,
+            "indices": [7, 6, 6, 5, 5, 4, 4, 3, 3, 2, 2, 1, 1, 0],
+            "positions": [9, 0, 8, 0, 7, 0, 6, 0, 5, 0, 4, 0, 3, 0, 2, 0]
+          }
+        ]
+      },
+      {
+        "group": [0, 1, 2],
+        "meshes": [
+          { "id": -1, "enabled": false, "indices": [0, 1, 1, 2], "positions": [0, 0, 1, 0, 2, 0] },
+          { "id": -1, "enabled": false, "indices": [2, 1], "positions": [2, 0, 1, 0, 0, 0] },
+          { "id": -1, "enabled": true, "indices": [2, 1, 1, 0], "positions": [2, 0, 1, 0, 0, 0] }
+        ]
+      },
+      {
+        "group": [10, 11, 13],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [2, 0, 0, 1],
+            "positions": [10, 0, 11, 0, 9, 0]
+          },
+          { "id": 1, "enabled": true, "indices": [2, 1, 1, 0], "positions": [11, 0, 10, 0, 9, 0] },
+          { "id": -1, "enabled": false, "indices": [1, 0], "positions": [11, 0, 10, 0] }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 4,
+    "mode": "direct",
+    "input": [0],
+    "reversed": false,
+    "pieces": [
+      {
+        "group": [0, 3, 5],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [0, 1, 1, 2, 2, 0],
+            "positions": [0, 0, 0, -1, 1, 0]
+          },
+          { "id": 1, "enabled": true, "indices": [0, 1, 2, 1], "positions": [0, 0, 0, -1, 1, 0] },
+          { "id": 2, "enabled": true, "indices": [0, 1], "positions": [0, 0, 0, -1] }
+        ]
+      },
+      {
+        "group": [1, 2, 4],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [0, 1, 1, 2, 2, 0],
+            "positions": [1, 0, 0, 1, 0, 0]
+          },
+          { "id": -1, "enabled": false, "indices": [2, 1], "positions": [1, 0, 0, 1, 0, 0] },
+          { "id": -1, "enabled": true, "indices": [2, 1, 0, 1], "positions": [1, 0, 0, 1, 0, 0] }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 4,
+    "mode": "direct",
+    "input": [0],
+    "reversed": true,
+    "pieces": [
+      {
+        "group": [0, 3, 5],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [0, 1, 1, 2, 2, 0],
+            "positions": [0, 0, 0, -1, 1, 0]
+          },
+          { "id": 1, "enabled": true, "indices": [1, 0, 2, 0], "positions": [0, -1, 0, 0, 1, 0] },
+          { "id": 2, "enabled": true, "indices": [1, 0], "positions": [0, -1, 0, 0] }
+        ]
+      },
+      {
+        "group": [1, 2, 4],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [0, 1, 1, 2, 2, 0],
+            "positions": [1, 0, 0, 1, 0, 0]
+          },
+          { "id": -1, "enabled": false, "indices": [2, 0], "positions": [0, 1, 1, 0, 0, 0] },
+          { "id": -1, "enabled": true, "indices": [2, 0, 1, 0], "positions": [0, 1, 1, 0, 0, 0] }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 4,
+    "mode": "direct",
+    "input": [1],
+    "reversed": false,
+    "pieces": [
+      {
+        "group": [0, 3, 5],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [0, 1, 1, 2, 2, 0],
+            "positions": [0, 0, 0, -1, 1, 0]
+          },
+          { "id": 1, "enabled": true, "indices": [0, 1, 2, 1], "positions": [0, 0, 0, -1, 1, 0] },
+          { "id": 2, "enabled": true, "indices": [0, 1], "positions": [0, 0, 0, -1] }
+        ]
+      },
+      {
+        "group": [1, 2, 4],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [0, 1, 1, 2, 2, 0],
+            "positions": [1, 0, 0, 1, 0, 0]
+          },
+          { "id": -1, "enabled": false, "indices": [2, 1], "positions": [1, 0, 0, 1, 0, 0] },
+          { "id": -1, "enabled": true, "indices": [2, 1, 0, 1], "positions": [1, 0, 0, 1, 0, 0] }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 4,
+    "mode": "direct",
+    "input": [1],
+    "reversed": true,
+    "pieces": [
+      {
+        "group": [0, 3, 5],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [0, 1, 1, 2, 2, 0],
+            "positions": [0, 0, 0, -1, 1, 0]
+          },
+          { "id": 1, "enabled": true, "indices": [1, 0, 2, 0], "positions": [0, -1, 0, 0, 1, 0] },
+          { "id": 2, "enabled": true, "indices": [1, 0], "positions": [0, -1, 0, 0] }
+        ]
+      },
+      {
+        "group": [1, 2, 4],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [0, 1, 1, 2, 2, 0],
+            "positions": [1, 0, 0, 1, 0, 0]
+          },
+          { "id": -1, "enabled": false, "indices": [2, 0], "positions": [0, 1, 1, 0, 0, 0] },
+          { "id": -1, "enabled": true, "indices": [2, 0, 1, 0], "positions": [0, 1, 1, 0, 0, 0] }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 4,
+    "mode": "nearest",
+    "input": [0],
+    "reversed": false,
+    "pieces": [
+      {
+        "group": [0, 3, 5],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [0, 1, 1, 2, 2, 0],
+            "positions": [0, 0, 0, -1, 1, 0]
+          },
+          { "id": 1, "enabled": true, "indices": [0, 1, 2, 1], "positions": [0, 0, 0, -1, 1, 0] },
+          { "id": 2, "enabled": true, "indices": [0, 1], "positions": [0, 0, 0, -1] }
+        ]
+      },
+      {
+        "group": [1, 2, 4],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [0, 1, 1, 2, 2, 0],
+            "positions": [1, 0, 0, 1, 0, 0]
+          },
+          { "id": -1, "enabled": false, "indices": [2, 1], "positions": [1, 0, 0, 1, 0, 0] },
+          { "id": -1, "enabled": true, "indices": [2, 1, 0, 1], "positions": [1, 0, 0, 1, 0, 0] }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 4,
+    "mode": "nearest",
+    "input": [0],
+    "reversed": true,
+    "pieces": [
+      {
+        "group": [0, 3, 5],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [0, 1, 1, 2, 2, 0],
+            "positions": [0, 0, 0, -1, 1, 0]
+          },
+          { "id": 1, "enabled": true, "indices": [1, 0, 2, 0], "positions": [0, -1, 0, 0, 1, 0] },
+          { "id": 2, "enabled": true, "indices": [1, 0], "positions": [0, -1, 0, 0] }
+        ]
+      },
+      {
+        "group": [1, 2, 4],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [0, 1, 1, 2, 2, 0],
+            "positions": [1, 0, 0, 1, 0, 0]
+          },
+          { "id": -1, "enabled": false, "indices": [2, 0], "positions": [0, 1, 1, 0, 0, 0] },
+          { "id": -1, "enabled": true, "indices": [2, 0, 1, 0], "positions": [0, 1, 1, 0, 0, 0] }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 4,
+    "mode": "nearest",
+    "input": [1],
+    "reversed": false,
+    "pieces": [
+      {
+        "group": [0, 3, 5],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [0, 1, 1, 2, 2, 0],
+            "positions": [0, 0, 0, -1, 1, 0]
+          },
+          { "id": 1, "enabled": true, "indices": [0, 1, 2, 1], "positions": [0, 0, 0, -1, 1, 0] },
+          { "id": 2, "enabled": true, "indices": [0, 1], "positions": [0, 0, 0, -1] }
+        ]
+      },
+      {
+        "group": [1, 2, 4],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [0, 1, 1, 2, 2, 0],
+            "positions": [1, 0, 0, 1, 0, 0]
+          },
+          { "id": -1, "enabled": false, "indices": [2, 1], "positions": [1, 0, 0, 1, 0, 0] },
+          { "id": -1, "enabled": true, "indices": [2, 1, 0, 1], "positions": [1, 0, 0, 1, 0, 0] }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 4,
+    "mode": "nearest",
+    "input": [1],
+    "reversed": true,
+    "pieces": [
+      {
+        "group": [0, 3, 5],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [0, 1, 1, 2, 2, 0],
+            "positions": [0, 0, 0, -1, 1, 0]
+          },
+          { "id": 1, "enabled": true, "indices": [1, 0, 2, 0], "positions": [0, -1, 0, 0, 1, 0] },
+          { "id": 2, "enabled": true, "indices": [1, 0], "positions": [0, -1, 0, 0] }
+        ]
+      },
+      {
+        "group": [1, 2, 4],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [0, 1, 1, 2, 2, 0],
+            "positions": [1, 0, 0, 1, 0, 0]
+          },
+          { "id": -1, "enabled": false, "indices": [2, 0], "positions": [0, 1, 1, 0, 0, 0] },
+          { "id": -1, "enabled": true, "indices": [2, 0, 1, 0], "positions": [0, 1, 1, 0, 0, 0] }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 4,
+    "mode": "cells",
+    "input": [0],
+    "reversed": false,
+    "pieces": [
+      {
+        "group": [0, 3, 5],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [0, 1, 1, 2, 2, 0],
+            "positions": [0, 0, 0, -1, 1, 0]
+          },
+          {
+            "id": 1,
+            "enabled": true,
+            "indices": [0, 1],
+            "positions": [0.09999999403953552, -0.10000000149011612, 0.5, -0.10000000149011612]
+          },
+          {
+            "id": 2,
+            "enabled": true,
+            "indices": [0, 1],
+            "positions": [0.09999999403953552, -0.10000000149011612, 0.5, -0.10000000149011612]
+          }
+        ]
+      },
+      {
+        "group": [1, 2, 4],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [0, 1, 1, 2, 2, 0],
+            "positions": [1, 0, 0, 1, 0, 0]
+          },
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [0, 1],
+            "positions": [0.09999999403953552, 0.10000000149011612, 0.5, 0.10000000149011612]
+          },
+          {
+            "id": -1,
+            "enabled": true,
+            "indices": [0, 1, 1, 2],
+            "positions": [
+              0.09999999403953552, 0.10000000149011612, 0.5, 0.10000000149011612,
+              0.09999999403953552, -0.10000000149011612
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 4,
+    "mode": "cells",
+    "input": [0],
+    "reversed": true,
+    "pieces": [
+      {
+        "group": [0, 3, 5],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [0, 1, 1, 2, 2, 0],
+            "positions": [0, 0, 0, -1, 1, 0]
+          },
+          {
+            "id": 1,
+            "enabled": true,
+            "indices": [1, 0],
+            "positions": [0.5, -0.10000000149011612, 0.09999999403953552, -0.10000000149011612]
+          },
+          {
+            "id": 2,
+            "enabled": true,
+            "indices": [1, 0],
+            "positions": [0.5, -0.10000000149011612, 0.09999999403953552, -0.10000000149011612]
+          }
+        ]
+      },
+      {
+        "group": [1, 2, 4],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [0, 1, 1, 2, 2, 0],
+            "positions": [1, 0, 0, 1, 0, 0]
+          },
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [1, 0],
+            "positions": [0.5, 0.10000000149011612, 0.09999999403953552, 0.10000000149011612]
+          },
+          {
+            "id": -1,
+            "enabled": true,
+            "indices": [1, 0, 0, 2],
+            "positions": [
+              0.5, 0.10000000149011612, 0.09999999403953552, 0.10000000149011612,
+              0.09999999403953552, -0.10000000149011612
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 4,
+    "mode": "cells",
+    "input": [1],
+    "reversed": false,
+    "pieces": [
+      {
+        "group": [0, 3, 5],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [0, 1, 1, 2, 2, 0],
+            "positions": [0, 0, 0, -1, 1, 0]
+          },
+          {
+            "id": 1,
+            "enabled": true,
+            "indices": [0, 1],
+            "positions": [0.09999999403953552, -0.10000000149011612, 0.5, -0.10000000149011612]
+          },
+          {
+            "id": 2,
+            "enabled": true,
+            "indices": [0, 1],
+            "positions": [0.09999999403953552, -0.10000000149011612, 0.5, -0.10000000149011612]
+          }
+        ]
+      },
+      {
+        "group": [1, 2, 4],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [0, 1, 1, 2, 2, 0],
+            "positions": [1, 0, 0, 1, 0, 0]
+          },
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [0, 1],
+            "positions": [0.09999999403953552, 0.10000000149011612, 0.5, 0.10000000149011612]
+          },
+          {
+            "id": -1,
+            "enabled": true,
+            "indices": [0, 1, 1, 2],
+            "positions": [
+              0.09999999403953552, 0.10000000149011612, 0.5, 0.10000000149011612,
+              0.09999999403953552, -0.10000000149011612
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 4,
+    "mode": "cells",
+    "input": [1],
+    "reversed": true,
+    "pieces": [
+      {
+        "group": [0, 3, 5],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [0, 1, 1, 2, 2, 0],
+            "positions": [0, 0, 0, -1, 1, 0]
+          },
+          {
+            "id": 1,
+            "enabled": true,
+            "indices": [1, 0],
+            "positions": [0.5, -0.10000000149011612, 0.09999999403953552, -0.10000000149011612]
+          },
+          {
+            "id": 2,
+            "enabled": true,
+            "indices": [1, 0],
+            "positions": [0.5, -0.10000000149011612, 0.09999999403953552, -0.10000000149011612]
+          }
+        ]
+      },
+      {
+        "group": [1, 2, 4],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [0, 1, 1, 2, 2, 0],
+            "positions": [1, 0, 0, 1, 0, 0]
+          },
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [1, 0],
+            "positions": [0.5, 0.10000000149011612, 0.09999999403953552, 0.10000000149011612]
+          },
+          {
+            "id": -1,
+            "enabled": true,
+            "indices": [1, 0, 0, 2],
+            "positions": [
+              0.5, 0.10000000149011612, 0.09999999403953552, 0.10000000149011612,
+              0.09999999403953552, -0.10000000149011612
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 5,
+    "mode": "direct",
+    "input": [0],
+    "reversed": false,
+    "pieces": [
+      {
+        "group": [0, 4, 6, 7],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [0, 3, 1, 0, 1, 2, 3, 2, 1, 0, 2, 3],
+            "positions": [0, 0, 0, 0, 0, -1, 1, 0, 0, 0, 1, 0]
+          },
+          {
+            "id": 1,
+            "enabled": true,
+            "indices": [0, 2, 1, 0, 3, 1],
+            "positions": [0, 0, 0, 0, 0, -1, 0, 1, 0, 1, 0, 0]
+          }
+        ]
+      },
+      {
+        "group": [1, 2, 3, 5],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [3, 0, 2, 3, 2, 1, 0, 1, 2, 3, 1, 0],
+            "positions": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]
+          },
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [3, 0, 2],
+            "positions": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]
+          },
+          {
+            "id": -1,
+            "enabled": true,
+            "indices": [3, 0, 2, 0, 1, 2],
+            "positions": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]
+          },
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [0, 1, 2],
+            "positions": [1, 0, 0, 0, 1, 0, 0, 0, 1]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 5,
+    "mode": "direct",
+    "input": [0],
+    "reversed": true,
+    "pieces": [
+      {
+        "group": [0, 4, 6, 7],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [0, 3, 1, 0, 1, 2, 3, 2, 1, 0, 2, 3],
+            "positions": [0, 0, 0, 0, 0, -1, 1, 0, 0, 0, 1, 0]
+          },
+          {
+            "id": 1,
+            "enabled": true,
+            "indices": [1, 2, 0, 1, 3, 0],
+            "positions": [0, 0, -1, 0, 0, 0, 0, 1, 0, 1, 0, 0]
+          }
+        ]
+      },
+      {
+        "group": [1, 2, 3, 5],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [3, 0, 2, 3, 2, 1, 0, 1, 2, 3, 1, 0],
+            "positions": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]
+          },
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [3, 2, 0],
+            "positions": [0, 0, 1, 0, 1, 0, 1, 0, 0, 0, 0, 0]
+          },
+          {
+            "id": -1,
+            "enabled": true,
+            "indices": [3, 2, 0, 2, 1, 0],
+            "positions": [0, 0, 1, 0, 1, 0, 1, 0, 0, 0, 0, 0]
+          },
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [2, 1, 0],
+            "positions": [0, 0, 1, 0, 1, 0, 1, 0, 0]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 5,
+    "mode": "direct",
+    "input": [1],
+    "reversed": false,
+    "pieces": [
+      {
+        "group": [0, 4, 6, 7],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [0, 3, 1, 0, 1, 2, 3, 2, 1, 0, 2, 3],
+            "positions": [0, 0, 0, 0, 0, -1, 1, 0, 0, 0, 1, 0]
+          },
+          {
+            "id": 1,
+            "enabled": true,
+            "indices": [0, 2, 1, 0, 3, 1],
+            "positions": [0, 0, 0, 0, 0, -1, 0, 1, 0, 1, 0, 0]
+          }
+        ]
+      },
+      {
+        "group": [1, 2, 3, 5],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [3, 0, 2, 3, 2, 1, 0, 1, 2, 3, 1, 0],
+            "positions": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]
+          },
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [3, 0, 2],
+            "positions": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]
+          },
+          {
+            "id": -1,
+            "enabled": true,
+            "indices": [3, 0, 2, 0, 1, 2],
+            "positions": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]
+          },
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [0, 1, 2],
+            "positions": [1, 0, 0, 0, 1, 0, 0, 0, 1]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 5,
+    "mode": "direct",
+    "input": [1],
+    "reversed": true,
+    "pieces": [
+      {
+        "group": [0, 4, 6, 7],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [0, 3, 1, 0, 1, 2, 3, 2, 1, 0, 2, 3],
+            "positions": [0, 0, 0, 0, 0, -1, 1, 0, 0, 0, 1, 0]
+          },
+          {
+            "id": 1,
+            "enabled": true,
+            "indices": [1, 2, 0, 1, 3, 0],
+            "positions": [0, 0, -1, 0, 0, 0, 0, 1, 0, 1, 0, 0]
+          }
+        ]
+      },
+      {
+        "group": [1, 2, 3, 5],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [3, 0, 2, 3, 2, 1, 0, 1, 2, 3, 1, 0],
+            "positions": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]
+          },
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [3, 2, 0],
+            "positions": [0, 0, 1, 0, 1, 0, 1, 0, 0, 0, 0, 0]
+          },
+          {
+            "id": -1,
+            "enabled": true,
+            "indices": [3, 2, 0, 2, 1, 0],
+            "positions": [0, 0, 1, 0, 1, 0, 1, 0, 0, 0, 0, 0]
+          },
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [2, 1, 0],
+            "positions": [0, 0, 1, 0, 1, 0, 1, 0, 0]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 5,
+    "mode": "nearest",
+    "input": [0],
+    "reversed": false,
+    "pieces": [
+      {
+        "group": [0, 4, 6, 7],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [0, 3, 1, 0, 1, 2, 3, 2, 1, 0, 2, 3],
+            "positions": [0, 0, 0, 0, 0, -1, 1, 0, 0, 0, 1, 0]
+          },
+          {
+            "id": 1,
+            "enabled": true,
+            "indices": [0, 2, 1, 0, 3, 1],
+            "positions": [0, 0, 0, 0, 0, -1, 0, 1, 0, 1, 0, 0]
+          }
+        ]
+      },
+      {
+        "group": [1, 2, 3, 5],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [3, 0, 2, 3, 2, 1, 0, 1, 2, 3, 1, 0],
+            "positions": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]
+          },
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [3, 0, 2],
+            "positions": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]
+          },
+          {
+            "id": -1,
+            "enabled": true,
+            "indices": [3, 0, 2, 0, 1, 2],
+            "positions": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]
+          },
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [0, 1, 2],
+            "positions": [1, 0, 0, 0, 1, 0, 0, 0, 1]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 5,
+    "mode": "nearest",
+    "input": [0],
+    "reversed": true,
+    "pieces": [
+      {
+        "group": [0, 4, 6, 7],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [0, 3, 1, 0, 1, 2, 3, 2, 1, 0, 2, 3],
+            "positions": [0, 0, 0, 0, 0, -1, 1, 0, 0, 0, 1, 0]
+          },
+          {
+            "id": 1,
+            "enabled": true,
+            "indices": [1, 2, 0, 1, 3, 0],
+            "positions": [0, 0, -1, 0, 0, 0, 0, 1, 0, 1, 0, 0]
+          }
+        ]
+      },
+      {
+        "group": [1, 2, 3, 5],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [3, 0, 2, 3, 2, 1, 0, 1, 2, 3, 1, 0],
+            "positions": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]
+          },
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [3, 2, 0],
+            "positions": [0, 0, 1, 0, 1, 0, 1, 0, 0, 0, 0, 0]
+          },
+          {
+            "id": -1,
+            "enabled": true,
+            "indices": [3, 2, 0, 2, 1, 0],
+            "positions": [0, 0, 1, 0, 1, 0, 1, 0, 0, 0, 0, 0]
+          },
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [2, 1, 0],
+            "positions": [0, 0, 1, 0, 1, 0, 1, 0, 0]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 5,
+    "mode": "nearest",
+    "input": [1],
+    "reversed": false,
+    "pieces": [
+      {
+        "group": [0, 4, 6, 7],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [0, 3, 1, 0, 1, 2, 3, 2, 1, 0, 2, 3],
+            "positions": [0, 0, 0, 0, 0, -1, 1, 0, 0, 0, 1, 0]
+          },
+          {
+            "id": 1,
+            "enabled": true,
+            "indices": [0, 2, 1, 0, 3, 1],
+            "positions": [0, 0, 0, 0, 0, -1, 0, 1, 0, 1, 0, 0]
+          }
+        ]
+      },
+      {
+        "group": [1, 2, 3, 5],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [3, 0, 2, 3, 2, 1, 0, 1, 2, 3, 1, 0],
+            "positions": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]
+          },
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [3, 0, 2],
+            "positions": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]
+          },
+          {
+            "id": -1,
+            "enabled": true,
+            "indices": [3, 0, 2, 0, 1, 2],
+            "positions": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]
+          },
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [0, 1, 2],
+            "positions": [1, 0, 0, 0, 1, 0, 0, 0, 1]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 5,
+    "mode": "nearest",
+    "input": [1],
+    "reversed": true,
+    "pieces": [
+      {
+        "group": [0, 4, 6, 7],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [0, 3, 1, 0, 1, 2, 3, 2, 1, 0, 2, 3],
+            "positions": [0, 0, 0, 0, 0, -1, 1, 0, 0, 0, 1, 0]
+          },
+          {
+            "id": 1,
+            "enabled": true,
+            "indices": [1, 2, 0, 1, 3, 0],
+            "positions": [0, 0, -1, 0, 0, 0, 0, 1, 0, 1, 0, 0]
+          }
+        ]
+      },
+      {
+        "group": [1, 2, 3, 5],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [3, 0, 2, 3, 2, 1, 0, 1, 2, 3, 1, 0],
+            "positions": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]
+          },
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [3, 2, 0],
+            "positions": [0, 0, 1, 0, 1, 0, 1, 0, 0, 0, 0, 0]
+          },
+          {
+            "id": -1,
+            "enabled": true,
+            "indices": [3, 2, 0, 2, 1, 0],
+            "positions": [0, 0, 1, 0, 1, 0, 1, 0, 0, 0, 0, 0]
+          },
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [2, 1, 0],
+            "positions": [0, 0, 1, 0, 1, 0, 1, 0, 0]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 5,
+    "mode": "cells",
+    "input": [0],
+    "reversed": false,
+    "pieces": [
+      {
+        "group": [0, 4, 6, 7],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [0, 3, 1, 0, 1, 2, 3, 2, 1, 0, 2, 3],
+            "positions": [0, 0, 0, 0, 0, -1, 1, 0, 0, 0, 1, 0]
+          },
+          {
+            "id": 1,
+            "enabled": true,
+            "indices": [0, 1, 2],
+            "positions": [
+              0.10000000149011612, 0.10000000149011612, -0.10000000149011612, 0.5,
+              0.10000000149011612, -0.10000000149011612, 0.10000000149011612, 0.5,
+              -0.10000000149011612
+            ]
+          },
+          {
+            "id": 2,
+            "enabled": true,
+            "indices": [0, 1, 2],
+            "positions": [
+              0.10000000149011612, 0.10000000149011612, -0.10000000149011612, 0.5,
+              0.10000000149011612, -0.10000000149011612, 0.10000000149011612, 0.5,
+              -0.10000000149011612
+            ]
+          }
+        ]
+      },
+      {
+        "group": [1, 2, 3, 5],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [3, 0, 2, 3, 2, 1, 0, 1, 2, 3, 1, 0],
+            "positions": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]
+          },
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [0, 1, 2],
+            "positions": [
+              0.10000000149011612, 0.10000000149011612, 0.10000000149011612, 0.5,
+              0.10000000149011612, 0.10000000149011612, 0.10000000149011612, 0.5,
+              0.10000000149011612
+            ]
+          },
+          {
+            "id": -1,
+            "enabled": true,
+            "indices": [0, 1, 2, 1, 2, 3],
+            "positions": [
+              0.10000000149011612, 0.10000000149011612, 0.10000000149011612, 0.5,
+              0.10000000149011612, 0.10000000149011612, 0.10000000149011612, 0.5,
+              0.10000000149011612, 0.10000000149011612, 0.10000000149011612, -0.10000000149011612
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 5,
+    "mode": "cells",
+    "input": [0],
+    "reversed": true,
+    "pieces": [
+      {
+        "group": [0, 4, 6, 7],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [0, 3, 1, 0, 1, 2, 3, 2, 1, 0, 2, 3],
+            "positions": [0, 0, 0, 0, 0, -1, 1, 0, 0, 0, 1, 0]
+          },
+          {
+            "id": 1,
+            "enabled": true,
+            "indices": [2, 1, 0],
+            "positions": [
+              0.10000000149011612, 0.5, -0.10000000149011612, 0.5, 0.10000000149011612,
+              -0.10000000149011612, 0.10000000149011612, 0.10000000149011612, -0.10000000149011612
+            ]
+          },
+          {
+            "id": 2,
+            "enabled": true,
+            "indices": [2, 1, 0],
+            "positions": [
+              0.10000000149011612, 0.5, -0.10000000149011612, 0.5, 0.10000000149011612,
+              -0.10000000149011612, 0.10000000149011612, 0.10000000149011612, -0.10000000149011612
+            ]
+          }
+        ]
+      },
+      {
+        "group": [1, 2, 3, 5],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [3, 0, 2, 3, 2, 1, 0, 1, 2, 3, 1, 0],
+            "positions": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]
+          },
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [2, 1, 0],
+            "positions": [
+              0.10000000149011612, 0.5, 0.10000000149011612, 0.5, 0.10000000149011612,
+              0.10000000149011612, 0.10000000149011612, 0.10000000149011612, 0.10000000149011612
+            ]
+          },
+          {
+            "id": -1,
+            "enabled": true,
+            "indices": [2, 1, 0, 1, 0, 3],
+            "positions": [
+              0.10000000149011612, 0.5, 0.10000000149011612, 0.5, 0.10000000149011612,
+              0.10000000149011612, 0.10000000149011612, 0.10000000149011612, 0.10000000149011612,
+              0.10000000149011612, 0.10000000149011612, -0.10000000149011612
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 5,
+    "mode": "cells",
+    "input": [1],
+    "reversed": false,
+    "pieces": [
+      {
+        "group": [0, 4, 6, 7],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [0, 3, 1, 0, 1, 2, 3, 2, 1, 0, 2, 3],
+            "positions": [0, 0, 0, 0, 0, -1, 1, 0, 0, 0, 1, 0]
+          },
+          {
+            "id": 1,
+            "enabled": true,
+            "indices": [0, 1, 2],
+            "positions": [
+              0.10000000149011612, 0.10000000149011612, -0.10000000149011612, 0.5,
+              0.10000000149011612, -0.10000000149011612, 0.10000000149011612, 0.5,
+              -0.10000000149011612
+            ]
+          },
+          {
+            "id": 2,
+            "enabled": true,
+            "indices": [0, 1, 2],
+            "positions": [
+              0.10000000149011612, 0.10000000149011612, -0.10000000149011612, 0.5,
+              0.10000000149011612, -0.10000000149011612, 0.10000000149011612, 0.5,
+              -0.10000000149011612
+            ]
+          }
+        ]
+      },
+      {
+        "group": [1, 2, 3, 5],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [3, 0, 2, 3, 2, 1, 0, 1, 2, 3, 1, 0],
+            "positions": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]
+          },
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [0, 1, 2],
+            "positions": [
+              0.10000000149011612, 0.10000000149011612, 0.10000000149011612, 0.5,
+              0.10000000149011612, 0.10000000149011612, 0.10000000149011612, 0.5,
+              0.10000000149011612
+            ]
+          },
+          {
+            "id": -1,
+            "enabled": true,
+            "indices": [0, 1, 2, 1, 2, 3],
+            "positions": [
+              0.10000000149011612, 0.10000000149011612, 0.10000000149011612, 0.5,
+              0.10000000149011612, 0.10000000149011612, 0.10000000149011612, 0.5,
+              0.10000000149011612, 0.10000000149011612, 0.10000000149011612, -0.10000000149011612
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 5,
+    "mode": "cells",
+    "input": [1],
+    "reversed": true,
+    "pieces": [
+      {
+        "group": [0, 4, 6, 7],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [0, 3, 1, 0, 1, 2, 3, 2, 1, 0, 2, 3],
+            "positions": [0, 0, 0, 0, 0, -1, 1, 0, 0, 0, 1, 0]
+          },
+          {
+            "id": 1,
+            "enabled": true,
+            "indices": [2, 1, 0],
+            "positions": [
+              0.10000000149011612, 0.5, -0.10000000149011612, 0.5, 0.10000000149011612,
+              -0.10000000149011612, 0.10000000149011612, 0.10000000149011612, -0.10000000149011612
+            ]
+          },
+          {
+            "id": 2,
+            "enabled": true,
+            "indices": [2, 1, 0],
+            "positions": [
+              0.10000000149011612, 0.5, -0.10000000149011612, 0.5, 0.10000000149011612,
+              -0.10000000149011612, 0.10000000149011612, 0.10000000149011612, -0.10000000149011612
+            ]
+          }
+        ]
+      },
+      {
+        "group": [1, 2, 3, 5],
+        "meshes": [
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [3, 0, 2, 3, 2, 1, 0, 1, 2, 3, 1, 0],
+            "positions": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]
+          },
+          {
+            "id": -1,
+            "enabled": false,
+            "indices": [2, 1, 0],
+            "positions": [
+              0.10000000149011612, 0.5, 0.10000000149011612, 0.5, 0.10000000149011612,
+              0.10000000149011612, 0.10000000149011612, 0.10000000149011612, 0.10000000149011612
+            ]
+          },
+          {
+            "id": -1,
+            "enabled": true,
+            "indices": [2, 1, 0, 1, 0, 3],
+            "positions": [
+              0.10000000149011612, 0.5, 0.10000000149011612, 0.5, 0.10000000149011612,
+              0.10000000149011612, 0.10000000149011612, 0.10000000149011612, 0.10000000149011612,
+              0.10000000149011612, 0.10000000149011612, -0.10000000149011612
+            ]
+          }
+        ]
+      }
+    ]
+  }
+]

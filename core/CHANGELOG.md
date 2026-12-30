@@ -1,5 +1,11 @@
 # @danielsimonjr/physjs-core
 
+## 0.25.0
+
+### Minor Changes
+
+- 8f1aba4: Export rigid JSON and YAML scenarios as FMI 3 co-simulation units. Connect and checkpoint shaft networks across mechanisms. Solve restrained torsion with eccentric load lines and coupled inertia. Transfer character impulses to dynamic contact patches. Replay simultaneous Box pair allocation, serial contact overflow and per-point impulse histories.
+
 ## 0.24.0
 
 ### Minor Changes

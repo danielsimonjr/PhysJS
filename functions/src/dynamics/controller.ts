@@ -22,6 +22,7 @@ import { getBodyType } from '../world/bodies';
 import { requireSlot, activeCollider } from '../world/handles';
 import { worldInverseInertia } from './sample';
 
+/** Step climbing controls for a character. */
 export interface CharacterAutostep {
   /** Maximum rise and minimum unobstructed tread depth, in metres. */
   readonly maxHeight: number;
@@ -30,6 +31,7 @@ export interface CharacterAutostep {
   readonly includeDynamicBodies?: boolean;
 }
 
+/** Settings for character motion and obstacle handling. */
 export interface CharacterOptions extends Omit<CastOptions, 'pivot' | 'angularDisplacement'> {
   readonly autostep?: CharacterAutostep;
   readonly maxSlides?: number;
@@ -46,6 +48,7 @@ export interface CharacterOptions extends Omit<CastOptions, 'pivot' | 'angularDi
   readonly up?: NumericInput;
 }
 
+/** Result of a character movement query. */
 export interface CharacterMove {
   readonly position: number[];
   readonly translation: number[];
@@ -53,6 +56,7 @@ export interface CharacterMove {
   readonly hits: ShapeHit[];
 }
 
+/** Contact detected during character motion. */
 export interface CharacterHit extends ShapeCastHit {
   /** Displacement of this segment up to impact. */
   readonly applied: number[];
@@ -60,6 +64,7 @@ export interface CharacterHit extends ShapeCastHit {
   readonly remaining: number[];
 }
 
+/** Proposed character displacement before the move commits. */
 export interface CharacterProposal extends CharacterMove {
   /** An upward-facing surface supports the character, even if too steep to climb. */
   readonly supported: boolean;
@@ -287,6 +292,7 @@ export function solveCharacterCollisionImpulses(
   return v.slice(0, world.dims);
 }
 
+/** Wheel modeled with a suspension ray. */
 export interface RayWheel {
   /** Suspension top and unit axes in chassis coordinates. */
   readonly anchor: NumericInput;
@@ -304,6 +310,7 @@ export interface RayWheel {
   /** Resistance to rolling, N s/m. */
   readonly brake?: number;
 }
+/** Contact detected along a wheel ray. */
 export interface WheelContact {
   readonly hit: RayHit;
   readonly compression: number;

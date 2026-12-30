@@ -11,6 +11,7 @@ export interface BoxJointSettings {
   readonly torqueThreshold: number;
 }
 
+/** Joint state in a box image. */
 export interface BoxJointState {
   readonly settings?: BoxJointSettings;
   readonly handle: JointHandle;
@@ -51,6 +52,7 @@ const spatial: readonly Layout[] = [
   [0x98, [48, 52, 40, 44, 20, 24, 84, 88, 76, 80, 68, 72], [205, 206, 204, 207, 208]], // wheel
 ];
 
+/** Decode the joint record at a byte offset for the specified dimension. */
 export function jointImage(view: DataView, start: number, dims: 2 | 3) {
   const kind = view.getInt32(start + 12, true);
   const layout = (dims === 2 ? planar : spatial)[kind];

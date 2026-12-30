@@ -12,11 +12,13 @@ import type { QueryFilter } from './collision/queries';
 import { setCollisionGroups } from './world/colliders';
 import type { Payload } from './box-recording';
 
+/** Category and mask bits for a Box query. */
 export interface BoxQueryFilter {
   readonly categoryBits: bigint;
   readonly maskBits: bigint;
 }
 
+/** Collision bits, group override and custom filter flag for a shape. */
 export interface BoxShapeFilter extends BoxQueryFilter {
   readonly groupIndex: number;
   readonly enableCustomFiltering: boolean;
@@ -26,6 +28,7 @@ export interface BoxShapeFilter extends BoxQueryFilter {
   readonly compound?: boolean;
 }
 
+/** Shape identity and filter data supplied to a custom contact filter. */
 export interface BoxFilterShape extends BoxShapeFilter {
   readonly collider: ColliderHandle;
   readonly body: BodyHandle;
@@ -40,6 +43,7 @@ const check = (x: bigint) => typeof x === 'bigint' && x >= 0n && x <= full;
 const fold = (x: bigint) => Number((x | (x >> 32n)) & 0xffffffffn);
 type Filters = ReadonlyMap<ColliderHandle, BoxShapeFilter>;
 
+/** Decode the two bit fields and group index from the payload. */
 export function readBoxFilter(r: Payload) {
   return { categoryBits: r.id(), maskBits: r.id(), groupIndex: r.int() };
 }
@@ -54,6 +58,7 @@ export function projected(f: BoxQueryFilter & { groupIndex?: number }): Interact
   };
 }
 
+/** Associate recorded shape filters with their live collider handles. */
 export function bindBoxFilters(
   world: World,
   parts: ReadonlyMap<bigint, ColliderHandle[]>,
@@ -89,6 +94,7 @@ export function bindBoxFilters(
   return filters;
 }
 
+/** Derive a Box filter from the collision groups of a PhysJS collider. */
 export function ordinary(c: ColliderRecord): BoxShapeFilter {
   const groups = c.collisionGroups;
   return {

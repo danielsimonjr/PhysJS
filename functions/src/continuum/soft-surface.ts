@@ -29,6 +29,7 @@ import { boundSkin, type SoftSkin } from './soft-binding';
 import { facetNormal, interpolate, liveSkinElements, skinWeights } from './soft-skin';
 import { nearest } from './soft-skin-query';
 
+/** Controls for overlap correction and self contact during recovery. */
 export interface SoftRecoveryOptions {
   /** Also recover against supported solid rigid colliders. Default true. */
   readonly rigid?: boolean;
@@ -53,6 +54,7 @@ function recoveryOptions(value?: boolean | SoftRecoveryOptions) {
   return { pace, correction, selfStandDown, rigid };
 }
 
+/** Input controls for contact with a soft surface. */
 export interface SoftSurfaceContactOptions {
   /** Activate automatic recovery of overlapping convex shells. Implies deformable. */
   readonly recovery?: boolean | SoftRecoveryOptions;
@@ -76,6 +78,7 @@ export interface SoftSurfaceContactOptions {
   readonly solverGroups?: InteractionGroups;
 }
 
+/** Body, face and particle coordinates of a point on a soft surface. */
 export interface SoftSurfaceLocation {
   /** Soft body index in the call, face index and particle indices before any end-of-step tears. */
   readonly body: number;
@@ -93,6 +96,7 @@ export interface SoftSurfaceLocation {
   readonly point: readonly number[];
 }
 
+/** Point on a deformable surface. */
 export interface SurfacePoint extends SoftSurfaceLocation {
   readonly collider: ColliderHandle;
   readonly rigidBody: BodyHandle;
@@ -104,6 +108,7 @@ export interface SurfacePoint extends SoftSurfaceLocation {
   readonly depth: number;
 }
 
+/** Surface point with contact information. */
 export interface SoftSurfaceContact extends SurfacePoint {
   /** Applied to the rigid body, in N s. Each particle receives -weight times this impulse. */
   readonly impulse: readonly number[];
@@ -117,6 +122,7 @@ interface SurfaceMesh {
   collider?: SoftClusterMesh;
 }
 
+/** Validate and resolve the surface contact controls. */
 export function surfaceOptions(
   bodies: readonly SoftBody[],
   value?: boolean | SoftSurfaceContactOptions
@@ -194,6 +200,7 @@ export function surfaceOptions(
   }
   return { ...options, recovery, deformable, radius, sweep, meshes, clusterSets, selfBodies };
 }
+/** Resolved controls when surface contact is active. */
 export type SurfaceOptions = NonNullable<ReturnType<typeof surfaceOptions>>;
 
 const { tolerance, maxIterations } = COLLISION_DEFAULTS;
@@ -275,6 +282,7 @@ function crossing(
   return;
 }
 
+/** Check the support particles of a facet against a rigid collider. */
 export function eligibleSurface(f: MovingFacet, c: ColliderRecord) {
   const { s, support } = f;
   return support.every((i) => {
@@ -291,6 +299,7 @@ export function eligibleSurface(f: MovingFacet, c: ColliderRecord) {
   });
 }
 
+/** Query hit on a deformable surface. */
 export interface SurfaceHit extends SurfacePoint {
   /** Moment arm in the predicted contact configuration. */
   readonly lever: number[];
@@ -430,6 +439,7 @@ export function* movingFacets(
   }
 }
 
+/** Surface element and its motion during the free part of a step. */
 export interface MovingFacet {
   s: SoftBody;
   body: number;
@@ -446,6 +456,7 @@ export interface MovingFacet {
   box: Aabb;
 }
 
+/** Map facet weights to a location on the soft body. */
 export function location(
   facet: MovingFacet,
   weights: number[],

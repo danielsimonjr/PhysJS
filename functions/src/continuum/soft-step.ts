@@ -51,6 +51,7 @@ export type {
   SoftRecoveryOptions,
 } from './soft-surface';
 
+/** Controls for a soft body time step. */
 export interface SoftStepOptions {
   /** Live joints to solve with the selected lattices. Independent of surface contacts. */
   readonly clusterJoints?: readonly SoftClusterJoint[];
@@ -61,6 +62,7 @@ export interface SoftStepOptions {
   readonly hooks?: StepHooks;
 }
 
+/** Measurements returned by the soft body step. */
 export interface SoftStepReport {
   /** Coupled cluster joint reactions in the same order as the step options. */
   clusterJoints?: SoftClusterJointReaction[];

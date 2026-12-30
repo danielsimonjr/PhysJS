@@ -29,6 +29,7 @@ import {
 import type { LoadedScenario } from './scenario';
 import { requireRecord } from './world/validate';
 
+/** Named mesh definition within a scenario cluster. */
 export interface ScenarioSoftClusterMesh extends SoftClusterMeshOptions {
   /** Unique within this cluster. */
   readonly id: string;
@@ -36,6 +37,7 @@ export interface ScenarioSoftClusterMesh extends SoftClusterMeshOptions {
   readonly binding: DirectSkinOptions | SoftSkinOptions;
 }
 
+/** Particle selection and meshes for a named soft body cluster. */
 export interface ScenarioSoftCluster {
   readonly id: string;
   /** Name in softBodies. */
@@ -59,6 +61,7 @@ interface Binding {
 // indistinguishable meshes. Check identity independently of the slot count.
 const bindings = new WeakMap<SoftCluster, Binding>();
 
+/** Create the cluster and its meshes on the specified soft body. */
 export function instantiateSoftCluster(
   body: SoftBody,
   spec: ScenarioSoftCluster,
@@ -117,6 +120,7 @@ interface History {
   readonly meshes: readonly { id: string; state: MeshState }[];
 }
 
+/** Collect cluster state for a scenario checkpoint. */
 export function packSoftClusters(scene: LoadedScenario) {
   const specs = scene.scenario.softClusters ?? [];
   if (specs.length !== scene.softClusters.size)
@@ -140,6 +144,7 @@ export function packSoftClusters(scene: LoadedScenario) {
   return states;
 }
 
+/** Restore cluster state from a scenario checkpoint. */
 export function unpackSoftClusters(scene: LoadedScenario, states?: Map<string, History>) {
   if (states === undefined && !scene.softClusters.size) return;
   if (!(states instanceof Map) || states.size !== scene.softClusters.size)
@@ -186,6 +191,7 @@ export type ScenarioSoftClusterJoint = {
 
 const jointBindings = new WeakMap<SoftClusterJoint, string>();
 
+/** Resolve named endpoints and create a cluster joint. */
 export function instantiateSoftClusterJoint(
   spec: ScenarioSoftClusterJoint,
   clusters: ReadonlyMap<string, SoftCluster>,
@@ -218,6 +224,7 @@ function tracksState(joint: SoftClusterJoint) {
   );
 }
 
+/** Collect the joint history for a scenario checkpoint. */
 export function packSoftClusterJoints(scene: LoadedScenario) {
   const specs = scene.scenario.softClusterJoints ?? [];
   const states = new Map<string, JointHistory>();
@@ -252,6 +259,7 @@ export function packSoftClusterJoints(scene: LoadedScenario) {
   return states;
 }
 
+/** Restore cluster joint history from a scenario checkpoint. */
 export function unpackSoftClusterJoints(scene: LoadedScenario, states?: Map<string, JointHistory>) {
   if (states === undefined && !scene.softClusterJoints.size) return;
   if (!(states instanceof Map) || states.size !== scene.softClusterJoints.size)

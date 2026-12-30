@@ -24,6 +24,7 @@ import { jointLinks } from '../joints/rows';
 import { packHandle } from './handles';
 import { FIELD_NAMES } from './storage';
 
+/** Check whether the world requests extra steps for a solver island. */
 export function hasIslandSubsteps(world: World) {
   if (world.solver.bodyOptions)
     for (const [h, options] of world.solver.bodyOptions)

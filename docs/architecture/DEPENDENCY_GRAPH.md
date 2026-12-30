@@ -13,18 +13,22 @@ This document provides a comprehensive dependency graph of all files, components
 ## Table of Contents
 
 1. [Overview](#overview)
-2. [Package Dependencies](#package-dependencies)
+2. [Unknown Dependencies](#unknown-dependencies)
 3. [Core Dependencies](#core-dependencies)
 4. [Core/catalog Dependencies](#core-catalog-dependencies)
 5. [Core/types Dependencies](#core-types-dependencies)
 6. [Functions Dependencies](#functions-dependencies)
 7. [Functions/collision Dependencies](#functions-collision-dependencies)
-8. [Functions/dynamics Dependencies](#functions-dynamics-dependencies)
-9. [Functions/world Dependencies](#functions-world-dependencies)
-10. [Dependency Matrix](#dependency-matrix)
-11. [Circular Dependency Analysis](#circular-dependency-analysis)
-12. [Visual Dependency Graph](#visual-dependency-graph)
-13. [Summary Statistics](#summary-statistics)
+8. [Functions/continuum Dependencies](#functions-continuum-dependencies)
+9. [Functions/dynamics Dependencies](#functions-dynamics-dependencies)
+10. [Functions/joints Dependencies](#functions-joints-dependencies)
+11. [Functions/multibody Dependencies](#functions-multibody-dependencies)
+12. [Functions/ros2 Dependencies](#functions-ros2-dependencies)
+13. [Functions/world Dependencies](#functions-world-dependencies)
+14. [Dependency Matrix](#dependency-matrix)
+15. [Circular Dependency Analysis](#circular-dependency-analysis)
+16. [Visual Dependency Graph](#visual-dependency-graph)
+17. [Summary Statistics](#summary-statistics)
 
 ---
 
@@ -33,13 +37,47 @@ This document provides a comprehensive dependency graph of all files, components
 
 The codebase is organized into the following modules:
 
+- **unknown**: 3 files
 - **core**: 3 files
-- **core/catalog**: 6 files
-- **core/types**: 4 files
-- **functions**: 2 files
-- **functions/collision**: 1 file
-- **functions/dynamics**: 3 files
-- **functions/world**: 6 files
+- **core/catalog**: 10 files
+- **core/types**: 9 files
+- **functions**: 50 files
+- **functions/collision**: 40 files
+- **functions/continuum**: 53 files
+- **functions/dynamics**: 13 files
+- **functions/joints**: 8 files
+- **functions/multibody**: 17 files
+- **functions/ros2**: 3 files
+- **functions/world**: 20 files
+
+---
+
+<a id="unknown-dependencies"></a>
+
+## Unknown Dependencies
+
+### `assembly/bench.mjs` - Run after bun run build. Include the host copies, sleep checks and solver.
+
+---
+
+### `assembly/build.mjs` - prettier-ignore
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `assemblyscript/asc` | `default` |
+
+**Node.js Built-in Dependencies:**
+| Module | Import |
+|--------|--------|
+| `fs` | `readFileSync, writeFileSync` |
+
+---
+
+### `assembly/integrate.ts` - Scratch rows use 13 doubles each. No managed allocations or host imports.
+
+**Exports:**
+- Functions: `start`, `velocity`, `position`
 
 ---
 
@@ -65,9 +103,9 @@ The codebase is organized into the following modules:
 | `./catalog/integrators` | `IntegratorName` | Import (type-only) |
 
 **Exports:**
-- Interfaces: `WorldDefaults`
+- Interfaces: `WorldDefaults`, `CollisionDefaults`, `SolverDefaults`
 - Types: `SupportedDims`
-- Constants: `SUPPORTED_DIMS`, `WORLD_DEFAULTS`
+- Constants: `SUPPORTED_DIMS`, `WORLD_DEFAULTS`, `COLLISION_DEFAULTS`, `SOLVER_DEFAULTS`
 
 ---
 
@@ -77,20 +115,33 @@ The codebase is organized into the following modules:
 | File | Imports | Type |
 |------|---------|------|
 | `./catalog/body-fields` | `BODY_FIELDS` | Re-export |
-| `./catalog/body-fields` | `BodyFieldName, BodyFieldRecord, BodyFieldRole, DescriptorFieldName` | Re-export (type-only) |
+| `./catalog/body-fields` | `BodyFieldName, BodyFieldRecord, BodyFieldRole, PlanarView, DescriptorFieldName` | Re-export (type-only) |
 | `./catalog/body-types` | `BODY_TYPES` | Re-export |
 | `./catalog/body-types` | `BodyTypeName, BodyTypeRecord` | Re-export (type-only) |
+| `./catalog/collision-cores` | `COLLISION_CORES` | Re-export |
+| `./catalog/collision-cores` | `CollisionCoreName, CollisionCoreRecord` | Re-export (type-only) |
+| `./catalog/events` | `EVENT_TYPES` | Re-export |
+| `./catalog/events` | `BodyEventName, EventTypeName, EventTypeRecord, PairEventName` | Re-export (type-only) |
 | `./catalog/integrators` | `INTEGRATOR_CATALOG` | Re-export |
 | `./catalog/integrators` | `IntegratorName, IntegratorRecord` | Re-export (type-only) |
+| `./catalog/joints` | `JOINT_TYPES, JointAxesMask` | Re-export |
+| `./catalog/joints` | `AngularMode, JointAxis, JointParamRecord, JointTypeName, JointTypeRecord, LinearMode` | Re-export (type-only) |
+| `./catalog/materials` | `COMBINE_RULES, MATERIAL_FIELDS` | Re-export |
+| `./catalog/materials` | `CombineRule, MaterialFieldName, MaterialFieldRecord` | Re-export (type-only) |
 | `./catalog/shapes` | `SHAPES` | Re-export |
 | `./catalog/shapes` | `ShapeParamRecord, ShapeRecord, ShapeType` | Re-export (type-only) |
 | `./catalog/value-rules` | `VALUE_RULES` | Re-export |
 | `./catalog/value-rules` | `ValueRule, ValueRuleRecord` | Re-export (type-only) |
-| `./config` | `SUPPORTED_DIMS, WORLD_DEFAULTS` | Re-export |
-| `./config` | `SupportedDims, WorldDefaults` | Re-export (type-only) |
+| `./config` | `COLLISION_DEFAULTS, SOLVER_DEFAULTS, SUPPORTED_DIMS, WORLD_DEFAULTS` | Re-export |
+| `./config` | `CollisionDefaults, SolverDefaults, SupportedDims, WorldDefaults` | Re-export (type-only) |
 | `./types/body` | `BodyDescriptor, BodyHandle` | Re-export (type-only) |
+| `./types/collider` | `ColliderDescriptor, ColliderMassProperties, ContactEventThresholds, ColliderHandle, ColliderRecord, ChainHandle, ChainRecord, VoxelBlock, VoxelGridHandle, VoxelGridRecord, VoxelSettings, InteractionGroups, MaterialRules, ColliderStore` | Re-export (type-only) |
+| `./types/collision` | `Aabb, BroadphaseState, ContactManifold, ContactPoint, RayHit` | Re-export (type-only) |
+| `./types/events` | `BodyEvent, PairEvent, ContactForceEvent, HitEvent, PhysicsEvent` | Re-export (type-only) |
+| `./types/solver` | `BodySolverOptions, CachedImpulse, CachedManifold, SolverState, TouchingPair` | Re-export (type-only) |
+| `./types/joint` | `JointAxisControl, JointAxisControls, JointAxisMotor, JointDescriptor, JointHandle, JointRecord, PlanetaryRecord, JointStore` | Re-export (type-only) |
 | `./types/numeric` | `NumericInput, NumericOutput` | Re-export (type-only) |
-| `./types/shape` | `BoxShape, CapsuleShape, ShapeDescriptor, SphereShape` | Re-export (type-only) |
+| `./types/shape` | `BoxShape, RoundedBoxShape, RoundedRectangleShape, RoundedPolygonShape, RoundedCylinderShape, RoundedConeShape, RoundedTriangleShape, RoundedConvexPolyhedronShape, ConvexPolyhedronShape, CylinderShape, ConeShape, Segment2dShape, HalfSpaceShape, HalfSpace2dShape, TriangleShape, Capsule2dShape, CapsuleShape, CircleShape, PolygonShape, RectangleShape, ShapeDescriptor, SphereShape` | Re-export (type-only) |
 | `./types/world` | `BodyStore, World, WorldOptions` | Re-export (type-only) |
 
 **Exports:**
@@ -98,11 +149,26 @@ The codebase is organized into the following modules:
 - Re-exports:
 
   ```text
-  BODY_FIELDS, BodyFieldName, BodyFieldRecord, BodyFieldRole, DescriptorFieldName, BODY_TYPES,
-  BodyTypeName, BodyTypeRecord, INTEGRATOR_CATALOG, IntegratorName, IntegratorRecord, SHAPES,
-  ShapeParamRecord, ShapeRecord, ShapeType, VALUE_RULES, ValueRule, ValueRuleRecord, SUPPORTED_DIMS,
-  WORLD_DEFAULTS, SupportedDims, WorldDefaults, BodyDescriptor, BodyHandle, NumericInput,
-  NumericOutput, BoxShape, CapsuleShape, ShapeDescriptor, SphereShape, BodyStore, World, WorldOptions
+  BODY_FIELDS, BodyFieldName, BodyFieldRecord, BodyFieldRole, PlanarView, DescriptorFieldName,
+  BODY_TYPES, BodyTypeName, BodyTypeRecord, COLLISION_CORES, CollisionCoreName, CollisionCoreRecord,
+  EVENT_TYPES, BodyEventName, EventTypeName, EventTypeRecord, PairEventName, INTEGRATOR_CATALOG,
+  IntegratorName, IntegratorRecord, JOINT_TYPES, JointAxesMask, AngularMode, JointAxis,
+  JointParamRecord, JointTypeName, JointTypeRecord, LinearMode, COMBINE_RULES, MATERIAL_FIELDS,
+  CombineRule, MaterialFieldName, MaterialFieldRecord, SHAPES, ShapeParamRecord, ShapeRecord,
+  ShapeType, VALUE_RULES, ValueRule, ValueRuleRecord, COLLISION_DEFAULTS, SOLVER_DEFAULTS,
+  SUPPORTED_DIMS, WORLD_DEFAULTS, CollisionDefaults, SolverDefaults, SupportedDims, WorldDefaults,
+  BodyDescriptor, BodyHandle, ColliderDescriptor, ColliderMassProperties, ContactEventThresholds,
+  ColliderHandle, ColliderRecord, ChainHandle, ChainRecord, VoxelBlock, VoxelGridHandle,
+  VoxelGridRecord, VoxelSettings, InteractionGroups, MaterialRules, ColliderStore, Aabb,
+  BroadphaseState, ContactManifold, ContactPoint, RayHit, BodyEvent, PairEvent, ContactForceEvent,
+  HitEvent, PhysicsEvent, BodySolverOptions, CachedImpulse, CachedManifold, SolverState, TouchingPair,
+  JointAxisControl, JointAxisControls, JointAxisMotor, JointDescriptor, JointHandle, JointRecord,
+  PlanetaryRecord, JointStore, NumericInput, NumericOutput, BoxShape, RoundedBoxShape,
+  RoundedRectangleShape, RoundedPolygonShape, RoundedCylinderShape, RoundedConeShape,
+  RoundedTriangleShape, RoundedConvexPolyhedronShape, ConvexPolyhedronShape, CylinderShape, ConeShape,
+  Segment2dShape, HalfSpaceShape, HalfSpace2dShape, TriangleShape, Capsule2dShape, CapsuleShape,
+  CircleShape, PolygonShape, RectangleShape, ShapeDescriptor, SphereShape, BodyStore, World,
+  WorldOptions
   ```
 
 
@@ -122,7 +188,7 @@ The codebase is organized into the following modules:
 
 **Exports:**
 - Interfaces: `BodyFieldRecord`
-- Types: `BodyFieldRole`, `BodyFieldName`, `DescriptorFieldName`
+- Types: `BodyFieldRole`, `PlanarView`, `BodyFieldName`, `DescriptorFieldName`
 - Constants: `BODY_FIELDS`
 
 ---
@@ -132,13 +198,40 @@ The codebase is organized into the following modules:
 **Internal Dependencies:**
 | File | Imports | Type |
 |------|---------|------|
-| `./body-fields` | `DescriptorFieldName` | Import (type-only) |
 | `./freeze` | `deepFreeze` | Import |
 
 **Exports:**
 - Interfaces: `BodyTypeRecord`
 - Types: `BodyTypeName`
 - Constants: `BODY_TYPES`
+
+---
+
+### `core/src/catalog/collision-cores.ts` - Collision cores, as data. Every shape is a convex core swept by a radius: a
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./freeze` | `deepFreeze` | Import |
+
+**Exports:**
+- Interfaces: `CollisionCoreRecord`
+- Types: `CollisionCoreName`
+- Constants: `COLLISION_CORES`
+
+---
+
+### `core/src/catalog/events.ts` - Event types, as data. `step` queues events in the world; `drainEvents`
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./freeze` | `deepFreeze` | Import |
+
+**Exports:**
+- Interfaces: `EventTypeRecord`
+- Types: `EventTypeName`, `PairEventName`, `BodyEventName`
+- Constants: `EVENT_TYPES`
 
 ---
 
@@ -163,11 +256,42 @@ The codebase is organized into the following modules:
 
 ---
 
+### `core/src/catalog/joints.ts` - Joint types, as rows of constrained degrees of freedom. `linear` says what
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./freeze` | `deepFreeze` | Import |
+| `./value-rules` | `ValueRule` | Import (type-only) |
+
+**Exports:**
+- Interfaces: `JointParamRecord`, `JointTypeRecord`
+- Types: `JointAxis`, `LinearMode`, `AngularMode`, `JointTypeName`
+- Constants: `JointAxesMask`, `JOINT_TYPES`
+
+---
+
+### `core/src/catalog/materials.ts` - Collider materials, as data. Each row is an optional `ColliderDescriptor`
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./freeze` | `deepFreeze` | Import |
+| `./value-rules` | `ValueRule` | Import (type-only) |
+
+**Exports:**
+- Interfaces: `MaterialFieldRecord`
+- Types: `CombineRule`, `MaterialFieldName`
+- Constants: `COMBINE_RULES`, `MATERIAL_FIELDS`
+
+---
+
 ### `core/src/catalog/shapes.ts` - Collision shapes, as data: one record per shape type with its parameter
 
 **Internal Dependencies:**
 | File | Imports | Type |
 |------|---------|------|
+| `./collision-cores` | `CollisionCoreName` | Import (type-only) |
 | `./freeze` | `deepFreeze` | Import |
 | `./value-rules` | `ValueRule` | Import (type-only) |
 
@@ -210,6 +334,71 @@ The codebase is organized into the following modules:
 
 ---
 
+### `core/src/types/collider.ts` - Type definitions (9 interfaces, 5 type aliases)
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../catalog/materials` | `CombineRule, MaterialFieldName` | Import (type-only) |
+| `./numeric` | `NumericInput` | Import (type-only) |
+| `./body` | `BodyHandle` | Import (type-only) |
+| `./shape` | `ShapeDescriptor` | Import (type-only) |
+
+**Exports:**
+- Interfaces:
+
+  ```text
+  ChainRecord, InteractionGroups, ContactEventThresholds, ColliderMassProperties, ColliderDescriptor,
+  VoxelGridRecord, VoxelBlock, ColliderRecord, ColliderStore
+  ```
+
+- Types: `ColliderHandle`, `ChainHandle`, `MaterialRules`, `VoxelGridHandle`, `VoxelSettings`
+
+---
+
+### `core/src/types/collision.ts` - Collision results: contact manifolds from `findContacts`, ray hits from
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./body` | `BodyHandle` | Import (type-only) |
+| `./collider` | `ColliderHandle` | Import (type-only) |
+
+**Exports:**
+- Interfaces: `Aabb`, `ContactPoint`, `ContactManifold`, `RayHit`, `BroadphaseState`
+
+---
+
+### `core/src/types/events.ts` - Type definitions (3 interfaces, 2 type aliases)
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../catalog/events` | `BodyEventName, PairEventName` | Import (type-only) |
+| `./body` | `BodyHandle` | Import (type-only) |
+| `./collider` | `ColliderHandle` | Import (type-only) |
+
+**Exports:**
+- Interfaces: `HitEvent`, `ContactForceEvent`, `BodyEvent`
+- Types: `PairEvent`, `PhysicsEvent`
+
+---
+
+### `core/src/types/joint.ts` - Type definitions (6 interfaces, 2 type aliases)
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../catalog/joints` | `JointAxis, JointTypeName` | Import (type-only) |
+| `./body` | `BodyHandle` | Import (type-only) |
+| `./numeric` | `NumericInput` | Import (type-only) |
+
+**Exports:**
+- Interfaces: `JointAxisMotor`, `JointAxisControl`, `JointDescriptor`, `JointRecord`, `PlanetaryRecord`, `JointStore`
+- Types: `JointHandle`, `JointAxisControls`
+
+---
+
 ### `core/src/types/numeric.ts` - Type definitions (1 interfaces, 1 type aliases)
 
 **Exports:**
@@ -218,7 +407,7 @@ The codebase is organized into the following modules:
 
 ---
 
-### `core/src/types/shape.ts` - Type definitions (3 interfaces, 1 type aliases)
+### `core/src/types/shape.ts` - Type definitions (21 interfaces, 1 type aliases)
 
 **Internal Dependencies:**
 | File | Imports | Type |
@@ -226,8 +415,31 @@ The codebase is organized into the following modules:
 | `./numeric` | `NumericInput` | Import (type-only) |
 
 **Exports:**
-- Interfaces: `SphereShape`, `BoxShape`, `CapsuleShape`
+- Interfaces:
+
+  ```text
+  SphereShape, BoxShape, CapsuleShape, CircleShape, RectangleShape, Capsule2dShape, PolygonShape,
+  ConvexPolyhedronShape, Segment2dShape, TriangleShape, RoundedBoxShape, RoundedRectangleShape,
+  RoundedPolygonShape, RoundedCylinderShape, RoundedConeShape, RoundedTriangleShape,
+  RoundedConvexPolyhedronShape, HalfSpaceShape, HalfSpace2dShape, CylinderShape, ConeShape
+  ```
+
 - Types: `ShapeDescriptor`
+
+---
+
+### `core/src/types/solver.ts` - Type definitions (5 interfaces, 0 type aliases)
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./collision` | `ContactManifold` | Import (type-only) |
+| `../config` | `SolverDefaults` | Import (type-only) |
+| `./body` | `BodyHandle` | Import (type-only) |
+| `./collider` | `ColliderHandle` | Import (type-only) |
+
+**Exports:**
+- Interfaces: `CachedImpulse`, `TouchingPair`, `CachedManifold`, `BodySolverOptions`, `SolverState`
 
 ---
 
@@ -236,9 +448,15 @@ The codebase is organized into the following modules:
 **Internal Dependencies:**
 | File | Imports | Type |
 |------|---------|------|
+| `./body` | `BodyHandle` | Import (type-only) |
 | `../catalog/body-fields` | `BodyFieldName` | Import (type-only) |
 | `../catalog/integrators` | `IntegratorName` | Import (type-only) |
 | `../config` | `SupportedDims` | Import (type-only) |
+| `./collider` | `ColliderStore` | Import (type-only) |
+| `./collision` | `BroadphaseState` | Import (type-only) |
+| `./events` | `PhysicsEvent` | Import (type-only) |
+| `./joint` | `JointStore` | Import (type-only) |
+| `./solver` | `SolverState` | Import (type-only) |
 | `./numeric` | `NumericInput` | Import (type-only) |
 
 **Exports:**
@@ -259,40 +477,1420 @@ The codebase is organized into the following modules:
 
 ---
 
+### `functions/src/acquisition.ts` - Store all validated descriptor vectors as plain arrays for independent replay.
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `NumericInput, World` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./collision/vector` | `scale` | Import |
+| `./continuum/common` | `fields, scalar, vector` | Import |
+| `./instruments` | `captureDepth, createImu, readImu, scanLidar, scanRadar, DepthFrame, DepthOptions, ImuSample, InstrumentMount, LidarReturn, RadarOptions, RadarReturn, ScanFrame, ScanOptions` | Import |
+| `./instrument-options` | `readDepthOptions, readScanOptions` | Import |
+| `./navigation` | `validateGnssReference, readGnss, readMagnetometer, GnssReference, GnssSample, MagnetometerSample` | Import |
+| `./geomagnetic` | `geomagneticField, readGeomagneticField, GeographicMagneticField` | Import |
+| `./sensor-noise` | `channel, errors, Channel, SensorNoise` | Import |
+| `./world/handles` | `requireSlot` | Import |
+| `./world/snapshot` | `checksum, decodeEnvelope, encodeEnvelope` | Import |
+
+**Exports:**
+- Interfaces: `SensorManager`
+- Types: `SensorDescriptor`, `SensorPacket`
+- Functions: `createSensorManager`, `updateSensors`, `drainSensorPackets`, `getSensorStatus`, `snapshotSensors`, `restoreSensors`
+
+---
+
+### `functions/src/articulated-track.ts` - Construct a closed chain around the driven rear sprocket and free idler.
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `quaternionMultiply` |
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `BodyHandle, ColliderDescriptor, ColliderHandle, JointHandle, NumericInput, World` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./collision/pose` | `bodyPose, directionToWorld, pointToWorld` | Import |
+| `./collision/vector` | `add, cross, dot, length, scale, sub, unit` | Import |
+| `./continuum/common` | `fields, scalar, vector` | Import |
+| `./dynamics/actions` | `velocityAtPoint` | Import |
+| `./dynamics/pending-loads` | `requireEnabledChassis` | Import |
+| `./joints/joints` | `addJoint, getJoint, getJointCoordinate, getJointReaction, getWheelState, replaceJoint` | Import |
+| `./soil` | `applySoil, Soil, SoilContact` | Import |
+| `./world/validate` | `readValue` | Import |
+| `./world/bodies` | `addBody, getAngularVelocity, getLinearVelocity` | Import |
+| `./world/colliders` | `addColliders` | Import |
+| `./world/handles` | `MAX_BODIES` | Import |
+| `./world/snapshot` | `restore, snapshot` | Import |
+
+**Exports:**
+- Interfaces:
+
+  ```text
+  TrackSuspension, TrackBogieOptions, ArticulatedTrackOptions, TrackWheel, TrackBogie,
+  ArticulatedTrack, TrackPinState, ArticulatedTrackState, TrackSuspensionState,
+  ArticulatedTrackSoilReaction
+  ```
+
+- Functions: `createArticulatedTrack`, `getArticulatedTrackState`, `getTrackBogieState`, `setTrackPreload`, `getTrackSuspensionState`, `applyArticulatedTrackSoil`
+
+---
+
+### `functions/src/box-contacts.ts` - A recycled manifold keeps its original world-axis anchor offsets. Use
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `quaternionMultiply` |
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `BodyHandle, CachedImpulse, ColliderHandle, TouchingPair, World` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./box-mass` | `BoxBodyFrame` | Import (type-only) |
+| `./box-snapshot` | `Image` | Import (type-only) |
+| `./collision/contacts` | `findContacts` | Import |
+| `./collision/pose` | `bodyPose, directionToLocal, makePose, pointToWorld` | Import |
+| `./collision/vector` | `add, dot, length, scale` | Import |
+| `./dynamics/solver` | `pairKey, tangents` | Import |
+
+**Exports:**
+- Functions: `restoreContacts`
+
+---
+
+### `functions/src/box-continuous.ts` - The native TOI routines target max(slop, rA + rB - slop) between
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `quaternionLog, quaternionMultiply, quaternionSlerp` |
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `SOLVER_DEFAULTS` |
+| `@danielsimonjr/physjs-core` | `BodyHandle, ColliderHandle, ColliderRecord, World` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./box-events` | `BoxEvents` | Import (type-only) |
+| `./box-safety` | `boxExtents, BoxExtent` | Import |
+| `./box-filters` | `boxContactFilter, BoxShapeFilter` | Import (type-only) |
+| `./world/continuous` | `continuousImpact, ContinuousOptions` | Import |
+| `./world/handles` | `activeCollider, requireSlot` | Import |
+| `./world/bodies` | `getAngularVelocity, getBodyType, getLinearVelocity` | Import |
+| `./world/storage` | `writeColumn` | Import |
+| `./collision/dynamic-tree` | `createDynamicTree` | Import |
+| `./collision/broadphase` | `eligiblePair, colliderAabb, groupsMatch` | Import |
+| `./collision/pose` | `bodyPose, colliderPose, pointToLocal, pointToWorld, Pose` | Import |
+| `./collision/half-space` | `isHalfSpace` | Import |
+| `./collision/vector` | `add, length, sub, scale, neg, cross, unit, dot` | Import |
+| `./collision/shape-kernels` | `kernelOf` | Import |
+| `./collision/rigid-sweep` | `rigidMotion, motionBounds, rigidSweep, Motion` | Import |
+| `./collision/surface-contact` | `contactFaces, acceptSurfaceContact` | Import |
+
+**Exports:**
+- Functions: `deferredSweeps`
+
+---
+
+### `functions/src/box-events.ts` - box-events module
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `BodyHandle, ColliderHandle, ContactManifold, PairEvent, World` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./dynamics/solver` | `pairKey, StepHooks` | Import |
+| `./world/observations` | `querySensorOverlaps` | Import |
+
+**Exports:**
+- Classes: `BoxEvents`
+- Interfaces: `BoxSubscriptions`
+
+---
+
+### `functions/src/box-filters.ts` - box-filters module
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `BodyHandle, ColliderHandle, ColliderRecord, ContactManifold, InteractionGroups, World` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./collision/queries` | `QueryFilter` | Import (type-only) |
+| `./world/colliders` | `setCollisionGroups` | Import |
+| `./box-recording` | `Payload` | Import (type-only) |
+
+**Exports:**
+- Interfaces: `BoxQueryFilter`, `BoxShapeFilter`, `BoxFilterShape`
+- Types: `BoxCustomFilter`
+- Functions: `readBoxFilter`, `projected`, `bindBoxFilters`, `ordinary`, `boxContactFilter`, `boxQueryFilter`
+
+---
+
+### `functions/src/box-geometry.ts` - Magic versions and field offsets in b3HullData, b3MeshData and b3HeightFieldData.
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `quaternionNormalize, quaternionRotate, massProperties, MassPropertyShape` |
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `ColliderDescriptor` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./collision/terrain` | `chain2d, triangleMesh` | Import |
+| `./box-material` | `boxSurface, withUnusedSlotZero, NativeMaterial, BoxSurface` | Import |
+| `./collision/shapes` | `roundedPolygon` | Import |
+
+**Exports:**
+- Interfaces: `BoxQueryTag`
+- Functions: `boxRegistry`, `boxGeometry`
+
+---
+
+### `functions/src/box-inertia.ts` - box-inertia module
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `mat3MulVec` |
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `BodyHandle, World` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./collision/pose` | `bodyPose` | Import |
+| `./collision/vector` | `cross, sub` | Import |
+| `./dynamics/actions` | `applyImpulse` | Import |
+| `./dynamics/sample` | `worldInverseInertia` | Import |
+| `./dynamics/sleep` | `isSleeping` | Import |
+| `./world/bodies` | `getBodyType, isBodyEnabled` | Import |
+| `./world/handles` | `requireSlot` | Import |
+| `./world/mobility` | `constrainVelocity` | Import |
+
+**Exports:**
+- Classes: `BoxInertia`
+- Functions: `hasPendingInertia`
+
+---
+
+### `functions/src/box-joint-image.ts` - Indexed by the native joint type. Local frames precede these fields. Offsets
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `BodyHandle, JointHandle` |
+
+**Exports:**
+- Classes: `JointImageReader`
+- Interfaces: `BoxJointSettings`, `BoxJointState`
+- Functions: `jointImage`
+
+---
+
+### `functions/src/box-joints.ts` - Creation opcode -> native type and first type-specific setter. The
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `quaternionConjugate, quaternionFromAxisAngle, quaternionMultiply, quaternionNormalize, quaternionRotate` |
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `BodyHandle, JointDescriptor, JointHandle, JointRecord, World` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./collision/pose` | `bodyPose, pointToWorld` | Import |
+| `./box-mass` | `localFrame, BoxBodyFrame` | Import |
+| `./joints/joints` | `buildJointRecord, getJoint, removeJoint, replaceJoint` | Import |
+| `./dynamics/sleep` | `isSleeping` | Import |
+| `./world/bodies` | `getBodyType, isBodyEnabled` | Import |
+| `./box-joint-image` | `JointImageReader, BoxJointSettings, BoxJointState` | Import |
+
+**Exports:**
+- Classes: `BoxJoints`
+
+---
+
+### `functions/src/box-mass.ts` - Box3D makes the inverse of a rank-deficient local tensor entirely zero.
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `eigSym3, mat3ToQuat, quaternionConjugate, quaternionMultiply, quaternionNormalize, quaternionRotate, quaternionToRotationMatrix` |
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `BodyHandle, BodyTypeName, ColliderDescriptor, ColliderHandle, ColliderRecord, World` |
+| `@danielsimonjr/physjs-core` | `BODY_FIELDS` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./box-inertia` | `BoxInertia` | Import |
+| `./collision/vector` | `add, sub` | Import |
+| `./world/planar` | `readWorldValue` | Import |
+| `./world/validate` | `readValue` | Import |
+| `./dynamics/actions` | `velocityAtPoint` | Import |
+| `./world/bodies` | `getBodyType, getPosition, getRotation, setPosition, setRotation, setLinearVelocity, refreshDerived, writeMassProperties` | Import |
+| `./world/colliders` | `addColliders, clearBodyImpulses, principalCompound, recomputeMass, setColliderShapes, setDensity` | Import |
+| `./world/chains` | `getBodyChains, getChain, setChainVertices` | Import |
+| `./world/handles` | `requireSlot` | Import |
+| `./world/mobility` | `setBodyType, setGravityScale` | Import |
+
+**Exports:**
+- Classes: `BoxMass`
+- Interfaces: `BoxBodyFrame`
+- Functions: `nativeMass`, `massPose`, `getBoxBodyPose`, `localFrame`, `localGeometry`, `chainTranslation`, `boxGravity`
+
+---
+
+### `functions/src/box-material.ts` - box-material module
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `quaternionRotate` |
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `BodyHandle, ColliderHandle, ContactManifold, World` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./world/colliders` | `readMaterial` | Import |
+| `./collision/vector` | `sub` | Import |
+| `./dynamics/solver` | `ContactMaterial` | Import (type-only) |
+| `./box-mass` | `getBoxBodyPose, BoxBodyFrame` | Import |
+
+**Exports:**
+- Interfaces: `BoxSurface`, `NativeMaterial`
+- Types: `BoxMixCallback`
+- Functions: `coefficients`, `boxSurface`, `withUnusedSlotZero`, `bindSurfaces`, `boxMixer`
+
+---
+
+### `functions/src/box-queries.ts` - Proxies may be unordered, flat or of zero radius. No solid mass or centering is required.
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `convexHull2D` |
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `ColliderHandle, InteractionGroups, World` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./box-filters` | `boxQueryFilter, projected, BoxQueryFilter, BoxShapeFilter` | Import |
+| `./box-material` | `BoxSurface` | Import (type-only) |
+| `./box-geometry` | `BoxQueryTag` | Import (type-only) |
+| `./box-recording` | `Payload` | Import (type-only) |
+| `./collision/chain` | `acceptChainContact` | Import |
+| `./collision/contacts` | `colliderProxy` | Import |
+| `./collision/proxy` | `Proxy` | Import (type-only) |
+| `./collision/queries` | `queryAabb, raycastAll` | Import |
+| `./collision/sweep` | `sweepProxy` | Import |
+| `./collision/vector` | `add, dot, neg, scale, sub` | Import |
+
+**Exports:**
+- Interfaces: `BoxQuery`
+- Functions: `queryKind`, `readBoxQuery`
+
+---
+
+### `functions/src/box-recording.ts` - Shared binary readers for the embedded snapshot. Not part of the public barrel.
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `quaternionConjugate, quaternionMultiply` |
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `SOLVER_DEFAULTS` |
+| `@danielsimonjr/physjs-core` | `BodyHandle, ChainHandle, ColliderHandle, ContactManifold, World` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./dynamics/solver` | `cachedConstraintInertia` | Import |
+| `./world/body-solver` | `getBodySolverOptions, setBodySolverOptions` | Import |
+| `./box-world` | `BoxWorldControl, BoxWorldSettings` | Import |
+| `./box-wind` | `applyBoxWind` | Import |
+| `./box-safety` | `boxSweeps, wakeTouching` | Import |
+| `./box-filters` | `boxContactFilter, bindBoxFilters, readBoxFilter, projected, BoxShapeFilter, BoxCustomFilter` | Import |
+| `./box-events` | `BoxEvents, BoxSubscriptions` | Import |
+| `./box-continuous` | `deferredSweeps` | Import |
+| `./world/continuous` | `stepSelected, ContinuousImpact, ContinuousOptions` | Import |
+| `./dynamics/sleep` | `wakeSlot` | Import |
+| `./world/chains` | `addChain, getChainSegments, hasChain, removeChain, setChainMaterial` | Import |
+| `./collision/recycle` | `setBodyContactRecycling, setContactRecycleDistance` | Import |
+| `./diagnostics` | `createRecording, recordFrame` | Import |
+| `./dynamics/actions` | `applyAngularImpulse, applyForceAtPoint` | Import |
+| `./dynamics/loads` | `applyForce, applyTorque` | Import |
+| `./dynamics/sleep` | `isSleeping, wakeBody` | Import |
+| `./world/bodies` | `addBody, getBodyType, getPosition, getRotation, isBodyEnabled, removeBody, setBodyEnabled, setAngularVelocity, setLinearVelocity, setPosition, setRotation` | Import |
+| `./world/colliders` | `removeColliders, setColliderShapes, setColliderEventThresholds, setColliderMaterial, setCollisionGroups` | Import |
+| `./box-geometry` | `boxGeometry, boxRegistry, BoxQueryTag` | Import |
+| `./box-queries` | `queryKind, readBoxQuery, BoxQuery` | Import |
+| `./box-joint-image` | `BoxJointState` | Import (type-only) |
+| `./box-material` | `bindSurfaces, withUnusedSlotZero, boxSurface, boxMixer, coefficients, BoxSurface, BoxMixCallback` | Import |
+| `./box-mass` | `BoxMass, chainTranslation, massPose, localGeometry, BoxBodyFrame` | Import |
+| `./box-joints` | `BoxJoints` | Import |
+| `./world/handles` | `requireSlot` | Import |
+| `./world/mobility` | `getAxisLocks, setAxisLocks, setDamping, setGravity, sleepBody` | Import |
+| `./world/step` | `step` | Import |
+
+**Exports:**
+- Interfaces: `BoxContinuousImpact`, `BoxReplayOptions`
+- Functions: `inspectBoxRecording`, `replayBoxCommands`
+
+---
+
+### `functions/src/box-safety.ts` - box-safety module
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `massProperties` |
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `BodyHandle, ColliderHandle, ContactManifold, World` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./collision/shape-kernels` | `kernelOf` | Import |
+| `./collision/contacts` | `colliderProxy, findContacts` | Import |
+| `./collision/hull` | `hullInnerRadius` | Import |
+| `./collision/pose` | `bodyPose, pointToWorld` | Import |
+| `./collision/rigid-sweep` | `Motion` | Import (type-only) |
+| `./collision/vector` | `cross, length, sub` | Import |
+| `./dynamics/sleep` | `wakeBody` | Import |
+| `./world/bodies` | `getBodyType` | Import |
+| `./world/handles` | `activeCollider` | Import |
+
+**Exports:**
+- Interfaces: `BoxExtent`
+- Functions: `wakeTouching`, `boxExtents`, `boxSweeps`
+
+---
+
+### `functions/src/box-snapshot.ts` - Measured with sizeof and offsetof on the 64-bit, single-precision release builds.
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `BodyHandle, ChainHandle, JointHandle, ColliderDescriptor, ColliderHandle, World` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./box-material` | `coefficients, BoxSurface` | Import |
+| `./box-filters` | `readBoxFilter, projected, BoxShapeFilter` | Import |
+| `./box-contacts` | `restoreContacts` | Import |
+| `./box-events` | `BoxSubscriptions` | Import (type-only) |
+| `./box-joint-image` | `jointImage, BoxJointState` | Import |
+| `./box-mass` | `boxGravity, chainTranslation, nativeMass, massPose, localGeometry, BoxBodyFrame` | Import |
+| `./box-inertia` | `hasPendingInertia` | Import |
+| `./box-joints` | `BoxJoints` | Import |
+| `./world/chains` | `addChain, getChainSegments` | Import |
+| `./box-geometry` | `boxGeometry, boxRegistry` | Import |
+| `./box-recording` | `boxMaterial, openBoxFile, Payload, replayBoxCommands, BoxReplayOptions` | Import |
+| `./collision/recycle` | `setBodyContactRecycling` | Import |
+| `./world/bodies` | `addBody, isBodyEnabled, refreshDerived, writeMassProperties` | Import |
+| `./world/body-solver` | `setBodySolverOptions` | Import |
+| `./world/colliders` | `addColliders, setCollisionGroups, setColliderEventThresholds` | Import |
+| `./world/create-world` | `createWorld` | Import |
+| `./world/handles` | `requireSlot` | Import |
+| `./world/mobility` | `setAxisLocks` | Import |
+
+**Exports:**
+- Classes: `Image`
+- Functions: `decodeBoxSnapshot`, `replayBoxRecording`
+
+---
+
+### `functions/src/box-wind.ts` - box-wind module
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `convexHull3D` |
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `ColliderHandle, ColliderRecord, World, NumericInput` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./world/planar` | `readWorldVector` | Import |
+| `./world/validate` | `readValue, rejectUnknownKeys, requireRecord` | Import |
+| `./box-recording` | `Payload` | Import (type-only) |
+| `./collision/contacts` | `colliderProxy` | Import |
+| `./collision/pose` | `pointToWorld` | Import |
+| `./collision/vector` | `add, cross, dot, length, neg, scale, sub, unit` | Import |
+| `./dynamics/actions` | `applyForceAtPoint, velocityAtPoint` | Import |
+| `./dynamics/sleep` | `isSleeping, wakeBody` | Import |
+| `./world/bodies` | `getBodyType, isBodyEnabled` | Import |
+
+**Exports:**
+- Interfaces: `WindOptions`, `WindLoad`
+- Functions: `applyWind`, `applyBoxWind`
+
+---
+
+### `functions/src/box-world.ts` - box-world module
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `convexHull3D, quaternionRotate` |
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `ColliderHandle, ColliderRecord, World` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./box-mass` | `getBoxBodyPose, BoxMass` | Import |
+| `./box-filters` | `ordinary, BoxShapeFilter` | Import |
+| `./box-recording` | `Payload` | Import (type-only) |
+| `./collision/broadphase` | `resetBroadphaseTree` | Import |
+| `./collision/contacts` | `colliderProxy` | Import |
+| `./collision/narrowphase` | `proximity` | Import |
+| `./collision/pose` | `bodyPose, directionToLocal, directionToWorld` | Import |
+| `./collision/proxy` | `pointProxy, Proxy` | Import |
+| `./collision/vector` | `cross, dot, length, neg, scale, sub` | Import |
+| `./dynamics/solver` | `StepHooks` | Import (type-only) |
+| `./world/bodies` | `getBodyType` | Import |
+| `./world/handles` | `activeCollider` | Import |
+
+**Exports:**
+- Classes: `BoxWorldControl`
+- Interfaces: `BoxWorldSettings`
+
+---
+
+### `functions/src/diagnostics.ts` - diagnostics module
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `convexHull3D` |
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `BODY_TYPES, Aabb, BodyHandle, BodyTypeName, ColliderHandle, ContactManifold, JointHandle, ShapeDescriptor, World` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./collision/broadphase` | `colliderAabb` | Import |
+| `./collision/rounded-cone` | `coneProfile` | Import |
+| `./collision/rounded-hull` | `roundedMesh` | Import |
+| `./collision/vector` | `add, scale, cross, neg, unit` | Import |
+| `./collision/half-space` | `halfSpaceNormal` | Import |
+| `./collision/contacts` | `findContacts` | Import |
+| `./collision/pose` | `bodyPose, colliderPose, pointToWorld` | Import |
+| `./world/colliders` | `copyShape` | Import |
+| `./world/handles` | `packHandle, activeCollider` | Import |
+| `./world/snapshot` | `snapshot, restore` | Import |
+| `./world/step` | `step` | Import |
+
+**Exports:**
+- Interfaces: `RecordedFrame`, `WorldRecording`, `DebugDrawCallbacks`
+- Types: `DebugVector`
+- Functions: `createRecording`, `recordFrame`, `recordStep`, `seekFrame`, `seekTime`, `replay`, `worldCounters`, `debugDraw`
+
+---
+
+### `functions/src/geomagnetic.ts` - Schmidt scale for the positive (no Condon-Shortley phase) associated Legendre functions.
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `World` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./instruments` | `instrumentPose, InstrumentMount` | Import |
+| `./collision/pose` | `directionToLocal` | Import |
+| `./continuum/common` | `fields, scalar` | Import |
+| `./navigation` | `enuToGeodetic, frame, validateGnssReference, MagnetometerSample, GnssReference` | Import |
+| `./wmm2025` | `coefficients` | Import |
+
+**Exports:**
+- Interfaces: `GeographicMagneticField`, `MagneticElements`
+- Types: `MagneticModel`
+- Functions: `geomagneticField`, `readGeomagneticField`
+
+---
+
+### `functions/src/hydraulic-step.ts` - hydraulic-step module
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `lusolve` |
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `World` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./collision/vector` | `add, dot, length, neg, scale, sub` | Import |
+| `./continuum/common` | `fields, scalar` | Import |
+| `./dynamics/pending-loads` | `PendingLoads` | Import |
+| `./hydraulics` | `getHydraulicMotion, hydraulicResponse, stepHydraulicActuator, HydraulicAttachment, HydraulicOptions, HydraulicState` | Import |
+| `./scenario` | `LoadedScenario` | Import (type-only) |
+| `./world/bodies` | `getBodyType, isBodyEnabled` | Import |
+| `./world/step` | `step` | Import |
+
+**Exports:**
+- Interfaces: `HydraulicDrive`, `HydraulicSolveOptions`
+- Functions: `stepHydraulicWorld`, `stepScenarioHydraulics`
+
+---
+
+### `functions/src/hydraulics.ts` - Implicit end pressure for one port. With no valve flow the pressure would
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `BodyHandle, NumericInput, World` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./collision/pose` | `bodyPose, pointToWorld` | Import |
+| `./collision/vector` | `dot, length, neg, scale, sub` | Import |
+| `./continuum/common` | `fields, scalar` | Import |
+| `./dynamics/actions` | `velocityAtPoint` | Import |
+| `./dynamics/pending-loads` | `PendingLoads` | Import |
+| `./world/bodies` | `getBodyType, isBodyEnabled` | Import |
+| `./world/planar` | `readWorldVector` | Import |
+| `./world/validate` | `readValue` | Import |
+
+**Exports:**
+- Interfaces: `HydraulicReliefValve`, `HydraulicOptions`, `HydraulicState`, `HydraulicMotion`, `HydraulicAttachment`
+- Functions: `hydraulicResponse`, `stepHydraulicActuator`, `getHydraulicMotion`, `applyHydraulicActuator`
+
+---
+
 ### `functions/src/index.ts` - The public PhysJS package: worlds, bodies, applied loads and integration.
 
 **Workspace Dependencies:**
 | Package | Import |
 |---------|--------|
-| `@danielsimonjr/physjs-core` | `BODY_FIELDS, BODY_TYPES, INTEGRATOR_CATALOG, PACKAGE_NAME, SHAPES, SUPPORTED_DIMS, VALUE_RULES, VERSION, WORLD_DEFAULTS` |
-| `@danielsimonjr/physjs-core` | `BodyDescriptor, BodyHandle, BodyTypeName, BoxShape, CapsuleShape, IntegratorName, NumericInput, NumericOutput, ShapeDescriptor, SphereShape, World, WorldOptions` |
+| `@danielsimonjr/physjs-core` | `BODY_FIELDS, BODY_TYPES, COLLISION_CORES, COLLISION_DEFAULTS, EVENT_TYPES, INTEGRATOR_CATALOG, JOINT_TYPES, JointAxesMask, COMBINE_RULES, MATERIAL_FIELDS, PACKAGE_NAME, SHAPES, SOLVER_DEFAULTS, SUPPORTED_DIMS, VALUE_RULES, VERSION, WORLD_DEFAULTS` |
+| `@danielsimonjr/physjs-core` | `Aabb, BodyDescriptor, BodySolverOptions, BodyEvent, BodyHandle, BodyTypeName, BoxShape, RoundedBoxShape, RoundedRectangleShape, RoundedPolygonShape, RoundedCylinderShape, RoundedConeShape, RoundedTriangleShape, RoundedConvexPolyhedronShape, ConvexPolyhedronShape, CylinderShape, ConeShape, Segment2dShape, HalfSpaceShape, HalfSpace2dShape, TriangleShape, CapsuleShape, Capsule2dShape, CircleShape, RectangleShape, PolygonShape, ShapeType, CombineRule, MaterialRules, MaterialFieldName, ColliderDescriptor, ColliderMassProperties, ContactEventThresholds, ColliderHandle, ColliderRecord, ChainHandle, ChainRecord, VoxelBlock, VoxelGridHandle, VoxelGridRecord, VoxelSettings, InteractionGroups, CollisionCoreName, CollisionDefaults, ContactManifold, ContactPoint, IntegratorName, JointAxis, JointAxisControl, JointAxisControls, JointAxisMotor, JointDescriptor, JointHandle, JointRecord, JointTypeName, NumericInput, NumericOutput, PairEvent, ContactForceEvent, HitEvent, PhysicsEvent, RayHit, ShapeDescriptor, SolverDefaults, SphereShape, World, WorldOptions` |
 
 **Internal Dependencies:**
 | File | Imports | Type |
 |------|---------|------|
-| `./collision/shapes` | `validateShape` | Re-export |
+| `./collision/dynamic-tree` | `*` | Re-export |
+| `./collision/broadphase` | `colliderAabb` | Re-export |
+| `./collision/contacts` | `findContacts` | Re-export |
+| `./collision/contacts` | `ContactOptions` | Re-export (type-only) |
+| `./collision/queries` | `*` | Re-export |
+| `./collision/shape-pair` | `*` | Re-export |
+| `./collision/planes` | `solvePlanes, clipVector, CollisionPlane, SolvedPlane, PlaneSolverResult` | Re-export |
+| `./collision/shapes` | `roundedPolygon, roundedTriangle, roundedConvexHull, validateShape` | Re-export |
 | `./dynamics/loads` | `applyForce, applyTorque` | Re-export |
 | `./dynamics/loads` | `LoadAdder` | Re-export (type-only) |
-| `./world/bodies` | `addBody, bodyCount, getAngularVelocity, getBodyType, getLinearVelocity, getMass, getPosition, getRotation, hasBody, removeBody, setAngularVelocity, setLinearVelocity, setPosition, setRotation` | Re-export |
+| `./dynamics/sleep` | `isSleeping, wakeBody` | Re-export |
+| `./world/bodies` | `addBody, bodyCount, getAngularVelocity, getBodyType, getLinearVelocity, getMass, getPosition, getRotation, hasBody, isBodyEnabled, setBodyEnabled, removeBody, setAngularVelocity, setLinearVelocity, setPosition, setRotation` | Re-export |
 | `./world/bodies` | `FieldGetter, FieldSetter` | Re-export (type-only) |
+| `./world/colliders` | `addColliders, removeColliders, setColliderEnabled, setSensor, setCollisionGroups, setSolverGroups, addCollider, getCollider, removeCollider` | Re-export |
+| `./joints/joints` | `setMoverDrive, setPogoSpring, getPogoState, setSphericalDrive, setSphericalLimits, getSphericalAngles, setWheelSuspension, setWheelSteeringLimits, getWheelState, setJointSpring, setMotorDrive, getJointCoordinate, getJointAxisCoordinate, setJointLockedAxes, setJointAxisMotor, setJointAxisLimits, setJointMotor, setJointLimits, getJointReaction, getTransmissionState, addJoint, getJoint, removeJoint` | Re-export |
+| `./joints/planetary` | `addPlanetary, removePlanetary, getPlanetaryState, PlanetaryDescriptor, PlanetaryState` | Re-export |
 | `./world/create-world` | `createWorld` | Re-export |
+| `./world/events` | `drainEvents` | Re-export |
+| `./world/observations` | `*` | Re-export |
 | `./world/handles` | `MAX_BODIES` | Re-export |
+| `./world/snapshot` | `SNAPSHOT_FORMAT, checksum, restore, snapshot` | Re-export |
 | `./world/step` | `step` | Re-export |
+| `./poses` | `*` | Re-export |
+| `./scenario` | `*` | Re-export |
+| `./scenario-snapshot` | `*` | Re-export |
+| `./tensor` | `*` | Re-export |
+| `./wasm` | `createWasmStepper, WasmOptions, WasmStepper` | Re-export |
+| `./collision/hull` | `frustumHull` | Re-export |
+| `./dynamics/actions` | `*` | Re-export |
+| `./box-wind` | `applyWind, WindLoad, WindOptions` | Re-export |
+| `./world/targets` | `setKinematicTarget` | Re-export |
+| `./continuum` | `*` | Re-export |
+| `./dynamics/controller` | `*` | Re-export |
+| `./world/continuous` | `stepContinuous, ContinuousImpact, ContinuousOptions` | Re-export |
+| `./world/body-solver` | `*` | Re-export |
+| `./dynamics/solver` | `ContactMaterial, JointResponse, SolvedContact, StepHooks, StepProfile` | Re-export (type-only) |
+| `./world/colliders` | `principalCompound, PrincipalCompound` | Re-export |
+| `./world/mobility` | `getAxisLocks, setAxisLocks, setMassProperties, setBodyType, sleepBody, setGravity, setDamping, setGravityScale, AxisLocks` | Re-export |
+| `./world/colliders` | `setColliderShape, setColliderShapes, ColliderShapeEdit, setColliderMaterial, getColliderContactSkin, setColliderContactSkin, setColliderEventThresholds, setSurfaceVelocity, setMaterialRules, setDensity, setColliderMass` | Re-export |
+| `./collision/terrain` | `*` | Re-export |
+| `./collision/decomposition` | `*` | Re-export |
+| `./world/chains` | `*` | Re-export |
+| `./world/voxels` | `*` | Re-export |
+| `./diagnostics` | `*` | Re-export |
+| `./vehicle` | `*` | Re-export |
+| `./joints/joints` | `setJointServo, setWheelSteering` | Re-export |
+| `./instruments` | `*` | Re-export |
+| `./navigation` | `enuToGeodetic, geodeticToEnu, readGnss, readMagnetometer, GnssReference, GnssSample, MagnetometerSample` | Re-export |
+| `./geomagnetic` | `*` | Re-export |
+| `./acquisition` | `*` | Re-export |
+| `./urdf` | `*` | Re-export |
+| `./collision/query-index` | `*` | Re-export |
+| `./multibody` | `*` | Re-export |
+| `./joints/settings` | `SphericalDrive, SphericalLimits, SteeringDrive, JointSpring, MotorDrive` | Re-export (type-only) |
+| `./dynamics/islands` | `solveIslandJob, IslandJob, IslandResult` | Re-export |
+| `./world/parallel` | `*` | Re-export |
+| `./soil` | `*` | Re-export |
+| `./tracks` | `*` | Re-export |
+| `./hydraulics` | `*` | Re-export |
+| `./hydraulic-step` | `*` | Re-export |
+| `./tmeasy` | `TMeasyCurve, TMeasyModel` | Re-export (type-only) |
+| `./tires` | `evaluateTire, stepTMeasyTire, TireModel, TireInput, TireForces` | Re-export |
+| `./continuum/webgpu` | `*` | Re-export |
+| `./collision/recycle` | `setContactRecycleDistance, getContactRecycleDistance, setBodyContactRecycling, isBodyContactRecyclingEnabled` | Re-export |
+| `./box-material` | `BoxSurface, BoxMixCallback` | Re-export (type-only) |
+| `./box-recording` | `inspectBoxRecording, replayBoxCommands, BoxContinuousImpact, BoxReplayOptions` | Re-export |
+| `./box-filters` | `boxContactFilter, boxQueryFilter, BoxShapeFilter, BoxQueryFilter, BoxFilterShape, BoxCustomFilter` | Re-export |
+| `./box-events` | `BoxSubscriptions` | Re-export (type-only) |
+| `./box-world` | `BoxWorldSettings` | Re-export (type-only) |
+| `./dynamics/contact-response` | `ContactResponse` | Re-export (type-only) |
+| `./box-queries` | `BoxQuery` | Re-export (type-only) |
+| `./box-geometry` | `BoxQueryTag` | Re-export (type-only) |
+| `./box-mass` | `getBoxBodyPose, BoxBodyFrame` | Re-export |
+| `./box-joint-image` | `BoxJointState, BoxJointSettings` | Re-export (type-only) |
+| `./box-snapshot` | `decodeBoxSnapshot, replayBoxRecording` | Re-export |
+| `./ros2/messages` | `*` | Re-export |
+| `./ros2/mcap` | `*` | Re-export |
+| `./pid` | `*` | Re-export |
 
 **Exports:**
 - Constants: `PACKAGE_NAME`, `VERSION`
 - Re-exports:
 
   ```text
-  BODY_FIELDS, BODY_TYPES, INTEGRATOR_CATALOG, CORE_PACKAGE_NAME, SHAPES, SUPPORTED_DIMS, VALUE_RULES,
-  CORE_VERSION, WORLD_DEFAULTS, BodyDescriptor, BodyHandle, BodyTypeName, BoxShape, CapsuleShape,
-  IntegratorName, NumericInput, NumericOutput, ShapeDescriptor, SphereShape, World, WorldOptions,
-  validateShape, applyForce, applyTorque, LoadAdder, addBody, bodyCount, getAngularVelocity,
-  getBodyType, getLinearVelocity, getMass, getPosition, getRotation, hasBody, removeBody,
-  setAngularVelocity, setLinearVelocity, setPosition, setRotation, FieldGetter, FieldSetter,
-  createWorld, MAX_BODIES, step
+  BODY_FIELDS, BODY_TYPES, COLLISION_CORES, COLLISION_DEFAULTS, EVENT_TYPES, INTEGRATOR_CATALOG,
+  JOINT_TYPES, JointAxesMask, COMBINE_RULES, MATERIAL_FIELDS, CORE_PACKAGE_NAME, SHAPES,
+  SOLVER_DEFAULTS, SUPPORTED_DIMS, VALUE_RULES, CORE_VERSION, WORLD_DEFAULTS, Aabb, BodyDescriptor,
+  BodySolverOptions, BodyEvent, BodyHandle, BodyTypeName, BoxShape, RoundedBoxShape,
+  RoundedRectangleShape, RoundedPolygonShape, RoundedCylinderShape, RoundedConeShape,
+  RoundedTriangleShape, RoundedConvexPolyhedronShape, ConvexPolyhedronShape, CylinderShape, ConeShape,
+  Segment2dShape, HalfSpaceShape, HalfSpace2dShape, TriangleShape, CapsuleShape, Capsule2dShape,
+  CircleShape, RectangleShape, PolygonShape, ShapeType, CombineRule, MaterialRules, MaterialFieldName,
+  ColliderDescriptor, ColliderMassProperties, ContactEventThresholds, ColliderHandle, ColliderRecord,
+  ChainHandle, ChainRecord, VoxelBlock, VoxelGridHandle, VoxelGridRecord, VoxelSettings,
+  InteractionGroups, CollisionCoreName, CollisionDefaults, ContactManifold, ContactPoint,
+  IntegratorName, JointAxis, JointAxisControl, JointAxisControls, JointAxisMotor, JointDescriptor,
+  JointHandle, JointRecord, JointTypeName, NumericInput, NumericOutput, PairEvent, ContactForceEvent,
+  HitEvent, PhysicsEvent, RayHit, ShapeDescriptor, SolverDefaults, SphereShape, World, WorldOptions,
+  * from ./collision/dynamic-tree, colliderAabb, findContacts, ContactOptions,
+  * from ./collision/queries, * from ./collision/shape-pair, solvePlanes, clipVector, CollisionPlane,
+  SolvedPlane, PlaneSolverResult, roundedPolygon, roundedTriangle, roundedConvexHull, validateShape,
+  applyForce, applyTorque, LoadAdder, isSleeping, wakeBody, addBody, bodyCount, getAngularVelocity,
+  getBodyType, getLinearVelocity, getMass, getPosition, getRotation, hasBody, isBodyEnabled,
+  setBodyEnabled, removeBody, setAngularVelocity, setLinearVelocity, setPosition, setRotation,
+  FieldGetter, FieldSetter, addColliders, removeColliders, setColliderEnabled, setSensor,
+  setCollisionGroups, setSolverGroups, addCollider, getCollider, removeCollider, setMoverDrive,
+  setPogoSpring, getPogoState, setSphericalDrive, setSphericalLimits, getSphericalAngles,
+  setWheelSuspension, setWheelSteeringLimits, getWheelState, setJointSpring, setMotorDrive,
+  getJointCoordinate, getJointAxisCoordinate, setJointLockedAxes, setJointAxisMotor,
+  setJointAxisLimits, setJointMotor, setJointLimits, getJointReaction, getTransmissionState, addJoint,
+  getJoint, removeJoint, addPlanetary, removePlanetary, getPlanetaryState, PlanetaryDescriptor,
+  PlanetaryState, createWorld, drainEvents, * from ./world/observations, MAX_BODIES, SNAPSHOT_FORMAT,
+  checksum, restore, snapshot, step, * from ./poses, * from ./scenario, * from ./scenario-snapshot,
+  * from ./tensor, createWasmStepper, WasmOptions, WasmStepper, frustumHull,
+  * from ./dynamics/actions, applyWind, WindLoad, WindOptions, setKinematicTarget, * from ./continuum,
+  * from ./dynamics/controller, stepContinuous, ContinuousImpact, ContinuousOptions,
+  * from ./world/body-solver, ContactMaterial, JointResponse, SolvedContact, StepHooks, StepProfile,
+  principalCompound, PrincipalCompound, getAxisLocks, setAxisLocks, setMassProperties, setBodyType,
+  sleepBody, setGravity, setDamping, setGravityScale, AxisLocks, setColliderShape, setColliderShapes,
+  ColliderShapeEdit, setColliderMaterial, getColliderContactSkin, setColliderContactSkin,
+  setColliderEventThresholds, setSurfaceVelocity, setMaterialRules, setDensity, setColliderMass,
+  * from ./collision/terrain, * from ./collision/decomposition, * from ./world/chains,
+  * from ./world/voxels, * from ./diagnostics, * from ./vehicle, setJointServo, setWheelSteering,
+  * from ./instruments, enuToGeodetic, geodeticToEnu, readGnss, readMagnetometer, GnssReference,
+  GnssSample, MagnetometerSample, * from ./geomagnetic, * from ./acquisition, * from ./urdf,
+  * from ./collision/query-index, * from ./multibody, SphericalDrive, SphericalLimits, SteeringDrive,
+  JointSpring, MotorDrive, solveIslandJob, IslandJob, IslandResult, * from ./world/parallel,
+  * from ./soil, * from ./tracks, * from ./hydraulics, * from ./hydraulic-step, TMeasyCurve,
+  TMeasyModel, evaluateTire, stepTMeasyTire, TireModel, TireInput, TireForces,
+  * from ./continuum/webgpu, setContactRecycleDistance, getContactRecycleDistance,
+  setBodyContactRecycling, isBodyContactRecyclingEnabled, BoxSurface, BoxMixCallback,
+  inspectBoxRecording, replayBoxCommands, BoxContinuousImpact, BoxReplayOptions, boxContactFilter,
+  boxQueryFilter, BoxShapeFilter, BoxQueryFilter, BoxFilterShape, BoxCustomFilter, BoxSubscriptions,
+  BoxWorldSettings, ContactResponse, BoxQuery, BoxQueryTag, getBoxBodyPose, BoxBodyFrame,
+  BoxJointState, BoxJointSettings, decodeBoxSnapshot, replayBoxRecording, * from ./ros2/messages,
+  * from ./ros2/mcap, * from ./pid
   ```
 
+
+---
+
+### `functions/src/instrument-options.ts` - instrument-options module
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `InteractionGroups` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./instruments` | `ScanOptions, RadarOptions, DepthOptions` | Import (type-only) |
+| `./continuum/common` | `scalar, fields` | Import |
+| `./world/validate` | `readValue` | Import |
+
+**Exports:**
+- Functions: `readScanOptions`, `readDepthOptions`
+
+---
+
+### `functions/src/instruments.ts` - Cache the common origin and relative orientations for a whole frame. Use
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `quaternionMultiply, quatRotate, speedOfLight` |
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `BodyHandle, ColliderHandle, InteractionGroups, NumericInput, World` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./world/handles` | `activeCollider` | Import |
+| `./collision/broadphase` | `groupsMatch` | Import |
+| `./collision/pose` | `bodyPose, colliderPose, directionToLocal, directionToWorld, makePose, pointToLocal, pointToWorld, Pose` | Import |
+| `./collision/shape-kernels` | `kernelOf` | Import |
+| `./collision/vector` | `add, cross, dot, scale, sub` | Import |
+| `./continuum/common` | `scalar, vector, fields` | Import |
+| `./instrument-options` | `readScanOptions, readDepthOptions` | Import |
+| `./dynamics/actions` | `velocityAtPoint` | Import |
+| `./world/bodies` | `getLinearVelocity, getAngularVelocity` | Import |
+| `./world/validate` | `readValue` | Import |
+
+**Exports:**
+- Interfaces:
+
+  ```text
+  InstrumentMount, ImuSample, Imu, ScanOptions, RadarOptions, LidarReturn, RadarReturn, ScanFrame,
+  DepthOptions, DepthFrame
+  ```
+
+- Functions: `instrumentPose`, `createImu`, `readImu`, `scanLidar`, `scanRadar`, `captureDepth`
+
+---
+
+### `functions/src/navigation.ts` - WGS84 semi-major axis and inverse flattening.
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `NumericInput, World` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./collision/pose` | `directionToLocal` | Import |
+| `./collision/vector` | `add, dot, scale, sub` | Import |
+| `./continuum/common` | `fields, scalar, vector` | Import |
+| `./dynamics/actions` | `velocityAtPoint` | Import |
+| `./instruments` | `instrumentPose, InstrumentMount` | Import |
+
+**Exports:**
+- Interfaces: `GnssReference`, `GnssSample`, `MagnetometerSample`
+- Functions: `validateGnssReference`, `frame`, `enuToGeodetic`, `geodeticToEnu`, `readGnss`, `readMagnetometer`
+
+---
+
+### `functions/src/pid.ts` - pid module
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `quaternionConjugate, quaternionMultiply, quaternionNormalize` |
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `BodyHandle, NumericInput, World` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./collision/pose` | `bodyPose` | Import |
+| `./multibody/spherical` | `rotationVector` | Import |
+| `./world/bodies` | `getAngularVelocity, getBodyType, getLinearVelocity, getPosition, setAngularVelocity, setLinearVelocity` | Import |
+| `./world/mobility` | `getAxisLocks` | Import |
+| `./world/planar` | `readWorldRotation` | Import |
+| `./world/validate` | `readValue, rejectUnknownKeys, requireRecord` | Import |
+
+**Exports:**
+- Interfaces: `PidGains`, `PidOptions`, `PidTarget`, `PidController`
+- Types: `PidAxis`
+- Functions: `createPidController`, `setPidAxes`, `setPidGains`, `resetPidIntegrals`, `pidCorrection`, `applyPidCorrection`
+
+---
+
+### `functions/src/poses.ts` - poses module
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `BodyHandle, World` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./world/handles` | `requireSlot` | Import |
+
+**Exports:**
+- Interfaces: `FourTransform`, `PoseChannel`
+- Types: `PoseBuffer`
+- Functions: `syncFourTransform`, `packPoses`, `uploadWebGL`, `uploadWebGPU`, `sendPoses`, `receivePoses`
+
+---
+
+### `functions/src/scenario-snapshot.ts` - scenario-snapshot module
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./scenario` | `createScenario, getScenarioChain, getScenarioVoxelGrid, LoadedController, LoadedScenario, Scenario` | Import |
+| `./soft-scenario` | `skinNames, packSoftBodies, unpackSoftBodies` | Import |
+| `./soft-cluster-scenario` | `packSoftClusters, unpackSoftClusters, packSoftClusterJoints, unpackSoftClusterJoints` | Import |
+| `./vehicle` | `getVehicleState, setVehicleState, VehicleState` | Import |
+| `./tracks` | `TrackState` | Import (type-only) |
+| `./soil` | `validateSoilLoads, Soil` | Import |
+| `./world/bodies` | `getBodyType` | Import |
+| `./world/snapshot` | `decodeEnvelope, encodeEnvelope, restore, snapshot` | Import |
+| `./hydraulics` | `hydraulicResponse, HydraulicState` | Import |
+
+**Exports:**
+- Functions: `snapshotScenario`, `restoreScenario`
+
+---
+
+### `functions/src/scenario.ts` - scenario module
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `yaml` | `parseDocument, stringify` |
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `BodyDescriptor, BodyHandle, BodySolverOptions, ChainHandle, VoxelGridHandle, ColliderDescriptor, JointDescriptor, JointHandle, NumericInput, World, WorldOptions` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./hydraulics` | `applyHydraulicActuator, getHydraulicMotion, hydraulicResponse, HydraulicAttachment, HydraulicOptions, HydraulicState` | Import |
+| `./soft-scenario` | `skinNames, instantiateSoftBody, ScenarioSoftBody` | Import |
+| `./continuum/soft-binding` | `bindSoftSkin, refineSoftSurface, DirectSkinOptions, SoftSkin, SoftSkinOptions` | Import |
+| `./continuum/soft-body` | `SoftBody` | Import (type-only) |
+| `./continuum/soft-cluster` | `setSoftClusterTarget, SoftCluster` | Import |
+| `./continuum/soft-cluster-joint` | `SoftClusterJoint` | Import (type-only) |
+| `./soft-cluster-scenario` | `instantiateSoftCluster, instantiateSoftClusterJoint, ScenarioSoftCluster, ScenarioSoftClusterJoint` | Import |
+| `./joints/mimic` | `bindMimics, mimicGraph, JointMimic` | Import |
+| `./joints/planetary` | `addPlanetary, PlanetaryDescriptor` | Import |
+| `./joints/joints` | `addJoint` | Import |
+| `./soil` | `createSoil, validateSoilLoads, Soil, SoilOptions, SoilLoad, SoilFootprint, SoilColliderFootprint` | Import |
+| `./tracks` | `createTrackedVehicle, TrackedVehicle, TrackedVehicleOptions` | Import |
+| `./vehicle` | `createVehicle, Vehicle, VehicleOptions` | Import |
+| `./world/body-solver` | `setBodySolverOptions` | Import |
+| `./world/bodies` | `addBody, removeBody, getMass` | Import |
+| `./world/voxels` | `addVoxelGrid, combineVoxelStates, VoxelOptions` | Import |
+| `./world/chains` | `addChain, AttachedChainOptions` | Import |
+| `./world/colliders` | `addColliders` | Import |
+| `./world/create-world` | `createWorld` | Import |
+| `./world/mobility` | `setAxisLocks, AxisLocks` | Import |
+| `./world/validate` | `rejectUnknownKeys, requireRecord` | Import |
+| `./joints/mimic` | `JointMimic` | Re-export (type-only) |
+| `./soft-scenario` | `ScenarioSoftBody, ScenarioSoftMesh` | Re-export (type-only) |
+| `./soft-cluster-scenario` | `getScenarioSoftClusterMesh, ScenarioSoftCluster, ScenarioSoftClusterMesh, ScenarioSoftClusterJoint` | Re-export |
+
+**Exports:**
+- Interfaces:
+
+  ```text
+  ScenarioChain, ScenarioVoxelGrid, ScenarioAsset, ScenarioInstance, ScenarioHydraulic,
+  LoadedHydraulic, ScenarioJoint, ScenarioSoil, LoadedSoil, ScenarioSoftSkin, ScenarioVoxelLink,
+  Scenario, LoadedScenario
+  ```
+
+- Types: `ScenarioFormat`, `ScenarioController`, `LoadedController`, `ScenarioSoilLoad`
+- Functions: `applyScenarioHydraulic`, `getScenarioChain`, `getScenarioVoxelGrid`, `loadScenario`, `createScenario`, `serializeScenario`
+- Re-exports: `JointMimic`, `ScenarioSoftBody`, `ScenarioSoftMesh`, `getScenarioSoftClusterMesh`, `ScenarioSoftCluster`, `ScenarioSoftClusterMesh`, `ScenarioSoftClusterJoint`
+
+---
+
+### `functions/src/sensor-noise.ts` - sensor-noise module
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `defaultRng` |
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `NumericInput` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./continuum/common` | `fields, scalar, vector` | Import |
+
+**Exports:**
+- Interfaces: `SensorNoise`, `Channel`
+- Functions: `channel`, `errors`
+
+---
+
+### `functions/src/soft-cluster-scenario.ts` - A body can own several selections and a selection can own multiple
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `BodyHandle, JointAxisControl, NumericInput` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./continuum/common` | `fields` | Import |
+| `./continuum/soft-body` | `SoftBody` | Import (type-only) |
+| `./continuum/soft-binding` | `DirectSkinOptions, SoftSkinOptions` | Import (type-only) |
+| `./continuum/soft-cluster` | `addSoftCluster, addSoftClusterMesh, removeSoftClusterMesh, setSoftClusterMeshEnabled, setSoftClusterPinned, softClusterMeshes, SoftCluster, SoftClusterMesh, SoftClusterMeshOptions` | Import |
+| `./continuum/soft-cluster-joint` | `addSoftClusterJoint, getSoftClusterJointControl, restoreClusterControl, getSoftClusterJointState, restoreSoftClusterJointState, SoftClusterJointState, isSoftClusterJointLive, removeSoftClusterJoint, SoftClusterJoint, SoftClusterJointOptions` | Import |
+| `./scenario` | `LoadedScenario` | Import (type-only) |
+| `./world/validate` | `requireRecord` | Import |
+
+**Exports:**
+- Interfaces: `ScenarioSoftClusterMesh`, `ScenarioSoftCluster`
+- Types: `ScenarioSoftClusterJoint`
+- Functions: `instantiateSoftCluster`, `getScenarioSoftClusterMesh`, `packSoftClusters`, `unpackSoftClusters`, `instantiateSoftClusterJoint`, `packSoftClusterJoints`, `unpackSoftClusterJoints`
+
+---
+
+### `functions/src/soft-scenario.ts` - A single owner may have multiple distinct named collision or rendering meshes.
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `BodyHandle, JointHandle, NumericInput, World` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./continuum/soft-body` | `addSoftBody, attachSoftParticle, setSoftEdgeHertz, setSoftMaterial, setSoftVolumeFactor, SoftBody, SoftBodyOptions` | Import |
+| `./continuum/soft-mesh` | `softCloth, softDisk, softGrid, softRope, SoftMesh` | Import |
+| `./continuum/soft-cut` | `tearSoftEdges` | Import |
+| `./world/bodies` | `getBodyType` | Import |
+| `./joints/joints` | `getJoint` | Import |
+| `./continuum/common` | `fields` | Import |
+| `./world/validate` | `requireRecord` | Import |
+| `./continuum/soft-binding` | `SoftSkin` | Import (type-only) |
+
+**Exports:**
+- Interfaces: `ScenarioSoftBody`
+- Types: `ScenarioSoftMesh`
+- Functions: `instantiateSoftBody`, `packSoftBodies`, `unpackSoftBodies`
+- Constants: `skinNames`
+
+---
+
+### `functions/src/soil-flow.ts` - soil-flow module
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./continuum/common` | `fields, scalar` | Import |
+| `./soil` | `Soil` | Import (type-only) |
+
+**Exports:**
+- Interfaces: `BulldozingOptions`
+- Functions: `checkFlow`, `transportSoil`
+
+---
+
+### `functions/src/soil-geometry.ts` - soil-geometry module
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `BodyHandle, ColliderHandle, ColliderRecord, World` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./world/handles` | `activeCollider` | Import |
+| `./collision/broadphase` | `colliderAabb` | Import |
+| `./collision/half-space` | `isHalfSpace` | Import |
+| `./collision/pose` | `colliderPose, directionToLocal, pointToLocal, pointToWorld, Pose` | Import |
+| `./collision/shape-kernels` | `kernelOf` | Import |
+| `./soil` | `Soil` | Import (type-only) |
+
+**Exports:**
+- Interfaces: `SoilColliderFootprint`
+- Functions: `soilShapes`, `sampleSoilGeometry`
+
+---
+
+### `functions/src/soil-layers.ts` - The upper material has index zero in the stack, even when its palette
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./continuum/common` | `fields, scalar` | Import |
+| `./world/validate` | `readValue` | Import |
+| `./soil` | `Soil, SoilMaterial, SoilOptions` | Import (type-only) |
+
+**Exports:**
+- Types: `SoilLayer`
+- Functions: `checkMaterialIndex`, `materialMap`, `checkLayers`, `contactDepth`, `materialAt`, `localResponse`, `columnResponse`
+
+---
+
+### `functions/src/soil.ts` - Split a sloping pad at every interface before computing the stress.
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `BodyHandle, ColliderRecord, World` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./collision/pose` | `bodyPose, directionToWorld, pointToWorld` | Import |
+| `./collision/vector` | `add, cross, scale, sub, unit` | Import |
+| `./continuum/common` | `fields, finite, scalar, vector` | Import |
+| `./dynamics/pending-loads` | `PendingLoads` | Import |
+| `./world/bodies` | `getAngularVelocity, getBodyType, getLinearVelocity` | Import |
+| `./soil-geometry` | `sampleSoilGeometry, soilShapes, SoilColliderFootprint` | Import |
+| `./soil-flow` | `checkFlow, transportSoil, BulldozingOptions` | Import |
+| `./world/validate` | `readValue` | Import |
+| `./soil-layers` | `SoilLayer, checkLayers, checkMaterialIndex, materialMap, materialAt, columnResponse, contactDepth, localResponse` | Import |
+| `./soil-layers` | `SoilLayer` | Re-export (type-only) |
+| `./soil-geometry` | `SoilColliderFootprint` | Re-export (type-only) |
+| `./soil-flow` | `BulldozingOptions` | Re-export (type-only) |
+
+**Exports:**
+- Interfaces: `SoilMaterial`, `SoilOptions`, `Soil`, `SoilSample`, `SoilFootprint`, `PrescribedFootprint`, `SoilContact`
+- Types: `SoilLoad`
+- Functions:
+
+  ```text
+  createSoil, soilHeight, soilSample, soilMaterialIndex, soilPressureAt, soilPressure, stepSoil,
+  validateSoilLoads, previewSoil, applySoil
+  ```
+
+- Re-exports: `SoilLayer`, `SoilColliderFootprint`, `BulldozingOptions`
+
+---
+
+### `functions/src/tensor.ts` - Decode binary64 directly so even subnormal samples retain their exact real value.
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `BodyHandle, World, NumericInput` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./collision/pose` | `bodyPose, directionToWorld, directionToLocal` | Import |
+| `./collision/vector` | `add, cross, scale, sub` | Import |
+| `./world/handles` | `requireSlot` | Import |
+| `./world/planar` | `readWorldVector` | Import |
+| `./world/bodies` | `getLinearVelocity, getMass` | Import |
+
+**Exports:**
+- Interfaces: `UptObservation`, `UptRotationObservation`
+- Functions: `uptMechanics`, `uptRotation`, `physlibLean`
+
+---
+
+### `functions/src/tires.ts` - tires module
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./tmeasy` | `checkedTMeasy, prepareTMeasy, TMeasyModel` | Import |
+| `./world/validate` | `readValue` | Import |
+| `./continuum/common` | `fields, scalar` | Import |
+
+**Exports:**
+- Interfaces: `TireInput`, `TireForces`
+- Types: `TireModel`
+- Functions: `checkedTire`, `patchForces`, `evaluateTire`, `stepTMeasyTire`
+
+---
+
+### `functions/src/tmeasy.ts` - Slip coordinates are affine in normalized load. Force per unit load is
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./continuum/common` | `fields, scalar` | Import |
+| `./world/validate` | `readValue` | Import |
+| `./tires` | `TireForces, TireInput` | Import (type-only) |
+
+**Exports:**
+- Interfaces: `TMeasyCurve`, `TMeasyModel`
+- Functions: `checkedTMeasy`, `prepareTMeasy`
+
+---
+
+### `functions/src/tracks.ts` - Validate the complete sequence of pending loads before committing any
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `COMBINE_RULES, CombineRule, BodyHandle, World` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./collision/pose` | `bodyPose, colliderPose, directionToWorld, directionToLocal, pointToWorld, Pose` | Import |
+| `./collision/queries` | `raycast` | Import |
+| `./collision/vector` | `add, cross, dot, neg, scale, sub, unit` | Import |
+| `./continuum/common` | `fields, scalar, vector` | Import |
+| `./dynamics/solver` | `COMBINERS` | Import |
+| `./dynamics/pending-loads` | `PendingLoads, requireEnabledChassis` | Import |
+| `./dynamics/actions` | `velocityAtPoint` | Import |
+| `./world/bodies` | `getBodyType, getMass` | Import |
+| `./soil` | `applySoil, previewSoil, soilPressureAt, soilSample, Soil, SoilContact` | Import |
+| `./articulated-track` | `*` | Re-export |
+
+**Exports:**
+- Interfaces: `TrackedVehicleOptions`, `TrackedVehicleInput`, `TrackState`, `TrackedVehicle`, `TrackShoePose`, `TrackContact`, `TrackTelemetry`, `TrackedVehicleTelemetry`
+- Types: `TrackSide`
+- Functions: `createTrackedVehicle`, `trackShoePoses`, `applyTrackedVehicle`
+- Re-exports: `* from ./articulated-track`
+
+---
+
+### `functions/src/urdf-mesh.ts` - urdf-mesh module
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `massProperties` |
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `ColliderDescriptor, NumericInput` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./collision/decomposition` | `decomposeMesh` | Import |
+| `./collision/terrain` | `triangleMesh` | Import |
+| `./world/validate` | `readValue, requireRecord, rejectUnknownKeys` | Import |
+| `./collision/vector` | `add, sub` | Import |
+
+**Exports:**
+- Interfaces: `UrdfMesh`
+- Functions: `meshParts`, `parseUrdfObj`, `parseUrdfStl`
+
+---
+
+### `functions/src/urdf-motor.ts` - Sample a motor command before advancing the world. The position target is
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./collision/pose` | `bodyPose, directionToWorld, pointToWorld` | Import |
+| `./collision/vector` | `neg, scale` | Import |
+| `./dynamics/actions` | `applyForceAtPoint` | Import |
+| `./dynamics/loads` | `applyTorque` | Import |
+| `./joints/joints` | `getJoint, getJointCoordinate, setJointMotor` | Import |
+| `./urdf` | `UrdfRobot` | Import (type-only) |
+| `./world/validate` | `requireRecord, rejectUnknownKeys` | Import |
+
+**Exports:**
+- Types: `UrdfMotorCommand`
+- Functions: `commandUrdfMotor`, `driveUrdfMotor`
+
+---
+
+### `functions/src/urdf-transmission.ts` - urdf-transmission module
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./joints/joints` | `getJointCoordinate` | Import |
+| `./urdf` | `UrdfRobot` | Import (type-only) |
+| `./urdf-motor` | `driveUrdfMotor, UrdfMotorCommand` | Import |
+| `./world/validate` | `rejectUnknownKeys, requireRecord` | Import |
+
+**Exports:**
+- Interfaces: `UrdfTransmission`, `TransmissionState`
+- Functions: `transmissionToJoint`, `transmissionToActuator`, `getUrdfActuatorCoordinate`, `commandUrdfActuator`
+
+---
+
+### `functions/src/urdf.ts` - A fixed frame may omit the inertial element or explicitly specify a
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `eigSym3, gravity, mat3ToQuat, quaternionConjugate, quaternionFromEuler, quaternionFromAxisAngle, quaternionMultiply, quaternionNormalize, quaternionRotate` |
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `JointAxesMask, Aabb, MaterialFieldName, ColliderDescriptor, NumericInput, ShapeDescriptor` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./joints/mimic` | `mimicGraph, JointMimic` | Import |
+| `./collision/broadphase` | `colliderAabb` | Import |
+| `./world/colliders` | `readMaterial` | Import |
+| `./urdf-mesh` | `meshParts, UrdfMesh` | Import |
+| `./collision/hull` | `frustumHull` | Import |
+| `./collision/vector` | `add, cross, neg, scale, unit` | Import |
+| `./scenario` | `createScenario, LoadedScenario, ScenarioAsset, ScenarioJoint` | Import |
+| `./world/bodies` | `getPosition, getRotation` | Import |
+| `./world/validate` | `readValue, rejectUnknownKeys` | Import |
+| `./urdf-transmission` | `UrdfTransmission` | Import (type-only) |
+| `./urdf-transmission` | `*` | Re-export |
+| `./urdf-motor` | `commandUrdfMotor, UrdfMotorCommand` | Re-export |
+| `./urdf-mesh` | `parseUrdfObj, parseUrdfStl, UrdfMesh` | Re-export |
+
+**Exports:**
+- Interfaces: `UrdfNode`, `UrdfOptions`, `UrdfPose`, `UrdfRobot`
+- Types: `UrdfContactMaterial`
+- Functions: `importUrdf`, `urdfLinkPose`, `urdfCollisionBounds`
+- Re-exports: `* from ./urdf-transmission`, `commandUrdfMotor`, `UrdfMotorCommand`, `parseUrdfObj`, `parseUrdfStl`, `UrdfMesh`
+
+---
+
+### `functions/src/vehicle.ts` - Implicit Euler for slip, wheel momentum and a quarter-car estimate of
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `COMBINE_RULES, BodyHandle, CombineRule, World` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./collision/pose` | `bodyPose, colliderPose, directionToWorld, pointToWorld` | Import |
+| `./collision/vector` | `add, cross, dot, neg, scale, sub, unit` | Import |
+| `./collision/queries` | `raycast` | Import |
+| `./dynamics/solver` | `COMBINERS` | Import |
+| `./dynamics/pending-loads` | `PendingLoads, requireEnabledChassis` | Import |
+| `./tmeasy` | `prepareTMeasy` | Import |
+| `./tires` | `checkedTire, patchForces, TireInput, TireModel, TireForces` | Import |
+| `./continuum/common` | `fields, scalar` | Import |
+| `./dynamics/actions` | `velocityAtPoint` | Import |
+| `./dynamics/controller` | `previewRayWheel, WheelContact` | Import |
+| `./world/bodies` | `getBodyType, getMass` | Import |
+| `./world/validate` | `readValue` | Import |
+
+**Exports:**
+- Interfaces: `VehicleOptions`, `Vehicle`, `VehicleInput`, `VehicleWheel`, `VehicleTelemetry`, `VehicleState`
+- Functions: `getVehicleState`, `setVehicleState`, `createVehicle`, `applyVehicle`
+
+---
+
+### `functions/src/wasm-bytes.ts` - Generated by bun run build:wasm from assembly/integrate.ts.
+
+**Exports:**
+- Constants: `kernelBytes`, `simdKernelBytes`
+
+---
+
+### `functions/src/wasm.ts` - Compiles the embedded AssemblyScript integrator once. Reuse the returned
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `BODY_TYPES, World` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./world/handles` | `disabledSlot` | Import |
+| `./dynamics/integrators` | `INTEGRATORS` | Import |
+| `./dynamics/sample` | `loadSample, SAMPLE_LAYOUT` | Import |
+| `./world/step` | `step, stepWithPhases` | Import |
+| `./wasm-bytes` | `kernelBytes, simdKernelBytes` | Import |
+
+**Exports:**
+- Interfaces: `WasmOptions`
+- Types: `WasmStepper`
+- Functions: `createWasmStepper`, `createWasmPhases`
+
+---
+
+### `functions/src/wmm2025.ts` - NOAA NCEI / British Geological Survey, WMM-2025 (13 November 2024).
+
+**Exports:**
+- Constants: `coefficients`
 
 ---
 
@@ -300,12 +1898,978 @@ The codebase is organized into the following modules:
 
 ## Functions/collision Dependencies
 
+### `functions/src/collision/broadphase.ts` - Broadphase with sweep-and-prune or a dynamic AABB tree. In the sweep, colliders are
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `BODY_TYPES, Aabb, ColliderHandle, BodyHandle, ColliderRecord, InteractionGroups, World` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./dynamic-tree` | `createDynamicTree, aabbOverlap, DynamicTree` | Import |
+| `../joints/joints` | `jointExcludes` | Import |
+| `../world/handles` | `requireSlot, activeCollider` | Import |
+| `./half-space` | `halfSpaceBounds, isHalfSpace, planeAt, touchesPlane` | Import |
+| `./skin` | `contactPadding` | Import |
+| `./shape-kernels` | `kernelOf` | Import |
+| `./vector` | `dot, neg` | Import |
+| `./pose` | `colliderPose, Pose` | Import |
+
+**Exports:**
+- Functions: `groupsMatch`, `poseAabb`, `colliderAabb`, `contactAabb`, `sweepAndPrune`, `eligiblePair`, `resetBroadphaseTree`, `treePairs`
+
+---
+
+### `functions/src/collision/chain.ts` - A right-facing convex corner has a fan of possible outward normals. Split
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `COLLISION_DEFAULTS, ColliderDescriptor, ColliderRecord, NumericInput` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../world/validate` | `readValue` | Import |
+| `./narrowphase` | `Proximity` | Import (type-only) |
+| `./proxy` | `Proxy` | Import (type-only) |
+| `./vector` | `cross, dot, length, neg, sub, Vec` | Import |
+
+**Exports:**
+- Functions: `chainSettings`, `acceptChainRay`, `acceptChainContact`
+
+---
+
+### `functions/src/collision/compound-faces.ts` - A single shared vertex or edge must not mask a ledge. In the common
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `convexHull3D` |
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `ColliderRecord, ColliderHandle, World` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./pose` | `makePose, pointToLocal, pointToWorld, directionToLocal, directionToWorld` | Import |
+| `./vector` | `add, cross, dot, length, scale, sub, unit, Vec` | Import |
+
+**Exports:**
+- Types: `SurfaceRecord`
+- Functions: `compoundFaces`, `coversWitness`
+
+---
+
+### `functions/src/collision/contacts.ts` - Every contact in the world, one manifold per touching collider pair, sorted
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `COLLISION_DEFAULTS, ColliderRecord, ColliderHandle, BodyHandle, CachedManifold, ContactManifold, ContactPoint, World` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../world/validate` | `readValue, rejectUnknownKeys, requireRecord` | Import |
+| `../world/handles` | `requireSlot` | Import |
+| `../world/planar` | `isPlanar` | Import |
+| `./recycle` | `transport, getContactRecycleDistance` | Import |
+| `./surface-contact` | `contactFaces, acceptSurfaceContact` | Import |
+| `./skin` | `pairSkin, skinRoundoff` | Import |
+| `./broadphase` | `sweepAndPrune, treePairs` | Import |
+| `./narrowphase` | `manifoldPoints, proximity` | Import |
+| `./pose` | `colliderPose, Pose` | Import |
+| `./proxy` | `shapeProxy, Proxy` | Import |
+
+**Exports:**
+- Interfaces: `ContactOptions`
+- Types: `ContactPair`
+- Functions: `findContacts`, `pairMargin`, `testContact`, `detectContacts`, `planContacts`
+- Constants: `colliderProxy`
+
+---
+
+### `functions/src/collision/decompose-planar.ts` - decompose-planar module
+
+**Exports:**
+- Functions: `boundary`, `partitionLoops`
+- Constants: `EPS`
+
+---
+
+### `functions/src/collision/decompose-volume.ts` - decompose-volume module
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./decompose-planar` | `boundary, EPS` | Import |
+| `./vector` | `cross, dot, length, sub` | Import |
+
+**Exports:**
+- Functions: `closedMesh`, `partitionMesh`, `sampleMesh`
+
+---
+
+### `functions/src/collision/decomposition.ts` - decomposition module
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `massProperties` |
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `MATERIAL_FIELDS, ColliderDescriptor, NumericInput` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../world/validate` | `readValue, rejectUnknownKeys, requireRecord` | Import |
+| `./decompose-planar` | `EPS, partitionLoops` | Import |
+| `./decompose-volume` | `closedMesh, partitionMesh, sampleMesh` | Import |
+| `./shapes` | `validateShape` | Import |
+| `./terrain` | `SurfaceOptions` | Import (type-only) |
+
+**Exports:**
+- Interfaces: `DecompositionOptions`, `PolygonDecompositionOptions`, `MeshDecompositionOptions`
+- Types: `DecompositionVertices`, `ConvexDecompositionOptions`
+- Functions: `decomposePolygon`, `decomposeMesh`, `convexDecomposition`
+
+---
+
+### `functions/src/collision/dynamic-tree.ts` - dynamic-tree module
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `Aabb` |
+
+**Exports:**
+- Interfaces: `TreeHit`, `DynamicTree`
+- Functions: `aabbOverlap`, `createDynamicTree`
+
+---
+
+### `functions/src/collision/gjk.ts` - GJK distance and EPA penetration on the Minkowski difference `A - B` of two
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `det, lusolve` |
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `COLLISION_DEFAULTS` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./proxy` | `Proxy` | Import (type-only) |
+| `./vector` | `AXES, add, cross, dot, length, neg, scale, sub, unit, Vec` | Import |
+
+**Exports:**
+- Interfaces: `GjkResult`, `EpaResult`
+- Functions: `gjk`, `epa`
+
+---
+
+### `functions/src/collision/half-space.ts` - half-space module
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `Aabb, ShapeDescriptor, HalfSpaceShape, HalfSpace2dShape` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./kernels` | `ShapeKernel` | Import (type-only) |
+| `./pose` | `directionToWorld, Pose` | Import |
+| `./vector` | `cross, dot, neg, sub, unit, Vec` | Import |
+
+**Exports:**
+- Functions: `isHalfSpace`, `halfSpaceNormal`, `planeAt`, `halfSpaceBounds`, `touchesPlane`, `sharedSpace`
+- Constants: `HALF_SPACE_KERNEL`
+
+---
+
+### `functions/src/collision/hull.ts` - Shapes held by the world are immutable. A geometry edit replaces the
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `convexHull3D` |
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `ConvexPolyhedronShape` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./kernels` | `ShapeKernel` | Import (type-only) |
+| `./vector` | `cross, sub, dot, neg, unit, Vec` | Import |
+
+**Exports:**
+- Functions: `hullInnerRadius`, `frustumHull`
+- Constants: `HULL_KERNEL`
+
+---
+
+### `functions/src/collision/jobs.ts` - Each slot contains a count, normal and up to four (position, depth) tuples.
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `COLLISION_DEFAULTS, ContactPoint, ContactManifold` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./contacts` | `pairMargin, testContact, ContactPair` | Import |
+| `./half-space` | `isHalfSpace` | Import |
+| `./skin` | `pairSkin` | Import |
+| `./shape-kernels` | `kernelOf` | Import |
+
+**Exports:**
+- Interfaces: `CollisionJob`
+- Functions: `solveCollisionJob`, `readCollisionResult`
+
+---
+
+### `functions/src/collision/kernels.ts` - Shape kernels: the collision behaviour of each `SHAPES` row, in the shape's
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `segmentSegmentClosest` |
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `COLLISION_DEFAULTS, BoxShape, CapsuleShape, ShapeDescriptor, SphereShape` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./vector` | `AXES, add, dot, length, scale, sub, unit, Vec` | Import |
+
+**Exports:**
+- Interfaces: `LocalHit`, `ShapeKernel`
+- Constants: `SPHERE_KERNEL`, `CAPSULE_KERNEL`, `BOX_KERNEL`
+
+---
+
+### `functions/src/collision/kernels2d.ts` - Kernels of the 2-D shapes, in the 3-D embedding of a `dims: 2` world. Each
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `COLLISION_DEFAULTS, Capsule2dShape, CircleShape, PolygonShape, RectangleShape` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./kernels` | `BOX_KERNEL, CAPSULE_KERNEL, SPHERE_KERNEL, ShapeKernel` | Import |
+| `./vector` | `cross, dot, scale, sub` | Import |
+
+**Exports:**
+- Constants: `KERNELS_2D`
+
+---
+
+### `functions/src/collision/narrowphase.ts` - Narrowphase: the separation of two proxies and their contact manifold. The
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `segmentSegmentClosest` |
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `COLLISION_DEFAULTS, ContactPoint` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./planar` | `planarCores, planarFeature` | Import |
+| `./gjk` | `epa, gjk` | Import |
+| `./proxy` | `isAnalytic, Proxy` | Import |
+| `./vector` | `AXES, add, cross, dot, length, neg, scale, sub, unit, Vec` | Import |
+
+**Exports:**
+- Interfaces: `Proximity`
+- Functions: `proximity`, `manifoldPoints`
+
+---
+
+### `functions/src/collision/offset-ray.ts` - The residual is the ray sample minus its projection onto the closed
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./kernels` | `BOX_KERNEL, LocalHit` | Import |
+| `./vector` | `add, dot, length, neg, scale, unit, Vec` | Import |
+
+**Exports:**
+- Functions: `offsetRay`
+
+---
+
+### `functions/src/collision/planar.ts` - Traverse a convex core from its lowest, leftmost vertex. The directions
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `COLLISION_DEFAULTS` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./vector` | `add, dot, length, neg, scale, sub, unit, Vec` | Import |
+
+**Exports:**
+- Functions: `planarCores`, `planarFeature`
+
+---
+
+### `functions/src/collision/planes.ts` - Project a desired displacement onto ordered contact planes. Each plane
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `NumericInput` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../world/validate` | `readValue` | Import |
+| `./vector` | `add, dot, length, scale` | Import |
+
+**Exports:**
+- Interfaces: `CollisionPlane`, `PlaneSolverResult`
+- Types: `SolvedPlane`
+- Functions: `solvePlanes`, `clipVector`
+- Constants: `moverSlop`
+
+---
+
+### `functions/src/collision/pose.ts` - Rigid body and collider poses for collision.
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `quaternionConjugate, quaternionMultiply, quaternionNormalize, quaternionRotate, quaternionToRotationMatrix` |
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `BODY_FIELDS, BodyHandle, ColliderRecord, World` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../world/handles` | `requireSlot` | Import |
+| `../world/storage` | `readColumn` | Import |
+| `./vector` | `add, sub, Vec` | Import |
+
+**Exports:**
+- Interfaces: `Pose`
+- Functions: `makePose`, `bodyPose`, `colliderPose`
+- Constants: `directionToWorld`, `directionToLocal`, `pointToWorld`, `pointToLocal`
+
+---
+
+### `functions/src/collision/proxy.ts` - Collision proxies: a shape placed in the world, seen by the narrowphase only
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `COLLISION_CORES, SHAPES, CollisionCoreName, ShapeDescriptor` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./half-space` | `isHalfSpace, planeAt` | Import |
+| `./shape-kernels` | `kernelOf` | Import |
+| `./pose` | `directionToLocal, directionToWorld, pointToWorld, Pose` | Import |
+| `./vector` | `cross, sub, unit, Vec` | Import |
+
+**Exports:**
+- Interfaces: `Proxy`
+- Functions: `shapeProxy`, `pointProxy`
+- Constants: `isAnalytic`
+
+---
+
+### `functions/src/collision/queries.ts` - Scene queries: `raycast`, `overlap` and `pointQuery`. Each tests the
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `BodyHandle, BodyTypeName, ColliderRecord, InteractionGroups, ColliderHandle, NumericInput, RayHit, ShapeDescriptor, World` |
+| `@danielsimonjr/physjs-core` | `BODY_FIELDS, COLLISION_DEFAULTS` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../world/handles` | `activeCollider` | Import |
+| `../world/planar` | `readWorldRotation, readWorldVector` | Import |
+| `../world/validate` | `readValue` | Import |
+| `./broadphase` | `groupsMatch, aabbOverlap, colliderAabb, poseAabb` | Import |
+| `./contacts` | `colliderProxy` | Import |
+| `./half-space` | `halfSpaceNormal, halfSpaceBounds, isHalfSpace, planeAt, sharedSpace, touchesPlane` | Import |
+| `./shape-kernels` | `kernelOf` | Import |
+| `./narrowphase` | `proximity` | Import |
+| `./pose` | `colliderPose, directionToLocal, directionToWorld, makePose, pointToLocal` | Import |
+| `./proxy` | `pointProxy, shapeProxy, Proxy` | Import |
+| `../world/colliders` | `copyShape, requireWorldShape` | Import |
+| `./shapes` | `validateShape` | Import |
+| `./surface-contact` | `contactFaces, acceptSurfaceContact` | Import |
+| `./chain` | `acceptChainContact, acceptChainRay` | Import |
+| `./sweep` | `sweep` | Import |
+| `./rigid-sweep` | `rigidMotion, castMotion, rigidSweep` | Import |
+| `./vector` | `add, cross, dot, scale, length, neg, sub, unit` | Import |
+| `./planes` | `moverSlop, CollisionPlane` | Import |
+| `../world/bodies` | `getBodyType` | Import |
+
+**Exports:**
+- Interfaces: `QueryFilter`, `RayOptions`, `MoverOptions`, `MoverPlane`, `PointProjection`, `ShapeHit`, `ShapeCastHit`, `CastOptions`
+- Functions: `raycast`, `raycastAll`, `overlap`, `collideMover`, `pointQuery`, `queryAabb`, `projectPoint`, `shapeCast`
+
+---
+
+### `functions/src/collision/query-index.ts` - query-index module
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `BODY_FIELDS, COLLISION_DEFAULTS, Aabb, ColliderHandle, ColliderRecord, NumericInput, ShapeDescriptor, World` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../world/handles` | `activeCollider` | Import |
+| `../world/colliders` | `copyShape, requireWorldShape` | Import |
+| `../world/planar` | `readWorldRotation, readWorldVector` | Import |
+| `./broadphase` | `aabbOverlap, colliderAabb, poseAabb` | Import |
+| `./pose` | `makePose` | Import |
+| `./rigid-sweep` | `castMotion` | Import |
+| `./half-space` | `halfSpaceBounds, isHalfSpace` | Import |
+| `./shape-kernels` | `kernelOf` | Import |
+| `./shapes` | `validateShape` | Import |
+| `./vector` | `unit` | Import |
+| `./queries` | `*` | Import |
+
+**Exports:**
+- Interfaces: `QueryIndex`
+- Functions: `createQueryIndex`
+
+---
+
+### `functions/src/collision/recycle.ts` - recycle module
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `quaternionConjugate, quaternionMultiply, quaternionRotate` |
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `COLLISION_DEFAULTS, SOLVER_DEFAULTS, BodyHandle, CachedManifold, ContactManifold, ContactPoint, World` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../world/handles` | `requireSlot` | Import |
+| `../world/validate` | `readValue` | Import |
+| `./vector` | `add, dot, length, scale, sub, unit, Vec` | Import |
+
+**Exports:**
+- Functions: `setContactRecycleDistance`, `getContactRecycleDistance`, `setBodyContactRecycling`, `isBodyContactRecyclingEnabled`, `transport`
+
+---
+
+### `functions/src/collision/rigid-sweep.ts` - Bound the advance of a rotating support plane, including changes of the
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `quaternionExp, quaternionMultiply, quaternionRotate` |
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `COLLISION_DEFAULTS, BODY_FIELDS, ShapeDescriptor, Aabb, World, NumericInput` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./queries` | `CastOptions` | Import (type-only) |
+| `../world/colliders` | `copyShape, requireWorldShape` | Import |
+| `../world/planar` | `readWorldVector, readWorldValue, readWorldRotation` | Import |
+| `./shapes` | `validateShape` | Import |
+| `./broadphase` | `poseAabb` | Import |
+| `./pose` | `makePose, Pose` | Import |
+| `./proxy` | `shapeProxy` | Import |
+| `./half-space` | `isHalfSpace, halfSpaceBounds` | Import |
+| `./shape-kernels` | `kernelOf` | Import |
+| `./narrowphase` | `proximity` | Import |
+| `./vector` | `add, cross, dot, length, neg, scale, sub, Vec` | Import |
+
+**Exports:**
+- Types: `Motion`
+- Functions: `rigidMotion`, `motionBounds`, `castMotion`, `sample`, `rigidSweep`
+
+---
+
+### `functions/src/collision/round.ts` - Integrate two canonical regions once. A diagonal scaling preserves axis
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `cone, cylinder, momentOfInertia` |
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `ConeShape, CylinderShape` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./vector` | `add, dot, scale, unit, neg, Vec` | Import |
+| `./kernels` | `ShapeKernel, LocalHit` | Import (type-only) |
+
+**Exports:**
+- Functions: `roundMass`
+- Constants: `ROUND_KERNEL`
+
+---
+
+### `functions/src/collision/rounded-cone.ts` - rounded-cone module
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `gaussQuad` |
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `COLLISION_DEFAULTS, RoundedConeShape` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./round` | `ROUND_KERNEL` | Import |
+| `./offset-ray` | `offsetRay` | Import |
+| `./kernels` | `ShapeKernel` | Import (type-only) |
+| `./vector` | `length` | Import |
+
+**Exports:**
+- Functions: `coneProfile`, `roundedConeMass`
+- Constants: `ROUNDED_CONE_KERNEL`
+
+---
+
+### `functions/src/collision/rounded-hull-mass.ts` - Partition by the nearest core feature. Accumulate volume, first moment and
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./rounded-hull` | `roundedMesh, RoundedHull` | Import |
+| `./vector` | `add, cross, dot, length, scale, sub, Vec` | Import |
+
+**Exports:**
+- Functions: `roundedHullMass`
+
+---
+
+### `functions/src/collision/rounded-hull.ts` - Outward facets, real edges and the outward normals along each swept arc.
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `convexHull2D, convexHull3D` |
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `COLLISION_DEFAULTS, RoundedConvexPolyhedronShape, RoundedTriangleShape` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./kernels` | `ShapeKernel` | Import (type-only) |
+| `./hull` | `HULL_KERNEL` | Import |
+| `./offset-ray` | `offsetRay` | Import |
+| `./vector` | `AXES, add, cross, dot, length, scale, sub, unit, Vec` | Import |
+
+**Exports:**
+- Types: `RoundedHull`
+- Functions: `roundedMesh`
+- Constants: `ROUNDED_HULL_KERNEL`
+
+---
+
+### `functions/src/collision/rounded-mass.ts` - Partition by which coordinates are outside the core. For k outside axes,
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `massProperties` |
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `RoundedBoxShape, RoundedConeShape, RoundedCylinderShape, RoundedPolygonShape, RoundedRectangleShape` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./rounded-cone` | `coneProfile, roundedConeMass` | Import |
+| `./round` | `roundMass` | Import |
+| `./rounded-hull-mass` | `roundedHullMass` | Import |
+| `./rounded-hull` | `RoundedHull` | Import (type-only) |
+| `./vector` | `add, dot, length, scale, sub` | Import |
+
+**Exports:**
+- Functions: `polygonMass`, `roundedMass`, `roundedCoreMass`
+
+---
+
+### `functions/src/collision/rounded.ts` - Between successive crossings of the core's slab planes the same coordinates
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `COLLISION_DEFAULTS, RoundedBoxShape, RoundedCylinderShape, RoundedPolygonShape, RoundedRectangleShape` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./kernels` | `BOX_KERNEL, LocalHit, ShapeKernel` | Import |
+| `./kernels2d` | `KERNELS_2D` | Import |
+| `./round` | `ROUND_KERNEL` | Import |
+| `./offset-ray` | `offsetRay` | Import |
+| `./vector` | `add, dot, length, neg, scale, sub, unit, Vec` | Import |
+
+**Exports:**
+- Constants: `ROUNDED_KERNELS`
+
+---
+
+### `functions/src/collision/shape-kernels.ts` - The shape kernel table: one kernel per `SHAPES` type, 3-D (`kernels.ts`) and
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `ShapeDescriptor, ShapeType` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./kernels` | `BOX_KERNEL, CAPSULE_KERNEL, SPHERE_KERNEL, ShapeKernel` | Import |
+| `./surface-kernels` | `TRIANGLE_KERNEL, SEGMENT_KERNEL` | Import |
+| `./half-space` | `HALF_SPACE_KERNEL` | Import |
+| `./hull` | `HULL_KERNEL` | Import |
+| `./round` | `ROUND_KERNEL` | Import |
+| `./rounded-hull` | `ROUNDED_HULL_KERNEL` | Import |
+| `./rounded-cone` | `ROUNDED_CONE_KERNEL` | Import |
+| `./rounded` | `ROUNDED_KERNELS` | Import |
+| `./kernels2d` | `KERNELS_2D` | Import |
+
+**Exports:**
+- Constants: `SHAPE_KERNELS`, `kernelOf`
+
+---
+
+### `functions/src/collision/shape-pair.ts` - shape-pair module
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `COLLISION_DEFAULTS, SHAPES, NumericInput, ShapeDescriptor` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../world/colliders` | `copyShape` | Import |
+| `../world/planar` | `PLANAR_VIEWS` | Import |
+| `../world/validate` | `readValue` | Import |
+| `./half-space` | `isHalfSpace` | Import |
+| `./narrowphase` | `proximity, Proximity` | Import |
+| `./pose` | `makePose` | Import |
+| `./proxy` | `shapeProxy, Proxy` | Import |
+| `./rigid-sweep` | `rigidMotion, rigidSweep` | Import |
+| `./shapes` | `validateShape` | Import |
+| `./sweep` | `sweep` | Import |
+| `./vector` | `add, scale, sub, Vec` | Import |
+
+**Exports:**
+- Interfaces: `ShapePose`, `ShapeMotion`, `ShapeDistance`, `ImpactOptions`, `ShapeImpact`
+- Functions: `shapeDistance`, `timeOfImpact`
+
+---
+
 ### `functions/src/collision/shapes.ts` - Checks a shape against its `SHAPES` row: a known type, exactly that row's
 
 **Workspace Dependencies:**
 | Package | Import |
 |---------|--------|
-| `@danielsimonjr/physjs-core` | `SHAPES, ShapeDescriptor, ShapeRecord` |
+| `@danielsimonjr/physjs-core` | `SHAPES, ShapeDescriptor, ShapeRecord, RoundedPolygonShape, RoundedTriangleShape, RoundedConvexPolyhedronShape` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../world/validate` | `readParam, rejectUnknownKeys, requireRecord` | Import |
+| `./rounded-hull-mass` | `roundedHullMass` | Import |
+| `./rounded-mass` | `polygonMass` | Import |
+| `./shape-kernels` | `kernelOf` | Import |
+
+**Exports:**
+- Functions: `validateShape`, `roundedPolygon`, `roundedTriangle`, `roundedConvexHull`
+
+---
+
+### `functions/src/collision/skin.ts` - skin module
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `ColliderRecord` |
+
+**Exports:**
+- Functions: `pairSkin`, `contactPadding`
+- Constants: `skinRoundoff`
+
+---
+
+### `functions/src/collision/surface-contact.ts` - surface-contact module
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `ColliderRecord, World, BodyHandle, ColliderHandle` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./compound-faces` | `compoundFaces, coversWitness, SurfaceRecord` | Import |
+| `./voxel-contact` | `voxelFaces, VoxelPoseAtImpact` | Import |
+| `./chain` | `acceptChainContact` | Import |
+| `./narrowphase` | `Proximity` | Import (type-only) |
+| `./pose` | `directionToLocal, pointToLocal` | Import |
+| `./proxy` | `Proxy` | Import (type-only) |
+| `./vector` | `neg` | Import |
+
+**Exports:**
+- Functions: `contactFaces`, `acceptSurfaceContact`
+
+---
+
+### `functions/src/collision/surface-kernels.ts` - surface-kernels module
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `rayTriangleIntersect` |
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `COLLISION_DEFAULTS, Segment2dShape, TriangleShape` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./vector` | `cross, dot, neg, sub, unit, Vec` | Import |
+| `./kernels` | `ShapeKernel` | Import (type-only) |
+
+**Exports:**
+- Constants: `SEGMENT_KERNEL`, `TRIANGLE_KERNEL`
+
+---
+
+### `functions/src/collision/sweep.ts` - sweep module
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `COLLISION_DEFAULTS, ShapeDescriptor` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./pose` | `Pose` | Import (type-only) |
+| `./proxy` | `shapeProxy, Proxy` | Import |
+| `./narrowphase` | `proximity` | Import |
+| `./vector` | `add, dot, scale` | Import |
+
+**Exports:**
+- Functions: `sweep`, `sweepProxy`
+
+---
+
+### `functions/src/collision/terrain.ts` - Replace an ordered set of triangle or segment geometries on one body.
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `BodyHandle, ColliderDescriptor, ColliderHandle, NumericInput, World` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../world/validate` | `readValue, requireRecord` | Import |
+| `../world/colliders` | `addColliders, getCollider, setColliderShapes, ColliderShapeEdit` | Import |
+| `./shapes` | `validateShape` | Import |
+
+**Exports:**
+- Interfaces: `ChainOptions`, `HeightfieldOptions`, `TriangleMeshBinding`
+- Types: `SurfaceOptions`
+- Functions: `chain2d`, `triangleMesh`, `heightfield`, `setTerrainGeometry`, `addTriangleMesh`, `setTriangleMeshVertices`
+
+---
+
+### `functions/src/collision/vector.ts` - Plain `[x, y, z]` views of the MathTS vector functions, typed for the
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `add, cross, dot, multiply, norm` |
+
+**Exports:**
+- Types: `Vec`
+- Functions: `unit`
+- Constants: `add`, `scale`, `sub`, `neg`, `dot`, `cross`, `length`, `AXES`
+
+---
+
+### `functions/src/collision/voxel-contact.ts` - voxel-contact module
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `BodyHandle, ColliderHandle, ColliderRecord, World` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../joints/joints` | `jointExcludes` | Import |
+| `./pose` | `bodyPose, pointToWorld, Pose` | Import |
+
+**Exports:**
+- Types: `VoxelPoseAtImpact`
+- Functions: `parallelFrames`, `voxelFaces`
+
+---
+
+<a id="functions-continuum-dependencies"></a>
+
+## Functions/continuum Dependencies
+
+### `functions/src/continuum/adaptive-spatial.ts` - Only constant geometry, materials and load targets are shared. Every trial
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../multibody/spherical` | `advanceOrientation, sphericalError` | Import |
+| `./common` | `scalar, finite` | Import |
+| `./nonlinear` | `InvalidDeformation` | Import |
+| `./cohesive` | `cohesiveRemaining, cohesiveOpenings` | Import |
+| `./spatial-system` | `validateSpatial` | Import |
+| `./spatial-beam` | `stepSpatialBeam, stepSparseSpatialBeam, SpatialBeam, SparseSpatialBeam` | Import |
+| `./spatial-shell` | `stepSpatialShell, stepSparseSpatialShell, SpatialShell, SparseSpatialShell` | Import |
+| `./adaptive` | `AdaptiveMethod, AdaptiveModel, AdaptiveStepOptions, AdaptiveStepReport` | Import (type-only) |
+
+**Exports:**
+- Types: `AdaptiveSpatialModel`
+- Functions: `isSpatial`, `adaptiveSpatial`
+
+---
+
+### `functions/src/continuum/adaptive.ts` - Geometry and material data are shared. The plastic driver replaces history
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./adaptive-spatial` | `adaptiveSpatial, isSpatial, AdaptiveSpatialModel` | Import |
+| `./spatial-linear` | `SparseSpatialSolverOptions` | Import (type-only) |
+| `./common` | `fields, finite, scalar` | Import |
+| `./nonlinear` | `InvalidDeformation, NewtonFailure` | Import |
+| `./planar-beam` | `stepPlanarBeam, stepSparsePlanarBeam, PlanarBeam, SparsePlanarBeam` | Import |
+| `./finite-plastic` | `stepFinitePlastic, stepSparseFinitePlastic, FinitePlastic, SparseFinitePlastic` | Import |
+| `./plastic` | `stepPlastic, stepSparsePlastic, Plastic, SparsePlastic` | Import |
+| `./solid` | `stepSolid, stepSparseSolid, Solid, SparseSolid, SparseSolidSolverOptions` | Import |
+| `./sparse-solver` | `SparseSolveError` | Import |
+
+**Exports:**
+- Classes: `AdaptiveStepError`
+- Interfaces: `AdaptiveStepOptions`, `AdaptiveStepReport`
+- Types: `AdaptiveModel`, `AdaptiveMethod`
+- Functions: `stepAdaptive`
+
+---
+
+### `functions/src/continuum/beam-geometry.ts` - beam-geometry module
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../collision/vector` | `cross, length, sub, unit` | Import |
+| `./common` | `fields, scalar, vector` | Import |
+| `./frame` | `BeamElement` | Import (type-only) |
+
+**Exports:**
+- Functions: `beamGeometry`
+
+---
+
+### `functions/src/continuum/cohesive.ts` - Instantaneous openings for peak localization. These must remain available
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `quaternionRotate` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./spatial-linear` | `SpatialAdd` | Import (type-only) |
+| `./common` | `fields, scalar` | Import |
+| `./nonlinear` | `InvalidDeformation` | Import |
+| `./shell` | `Facet` | Import (type-only) |
+
+**Exports:**
+- Interfaces: `CohesiveInterface`, `CohesiveLaw`, `CohesivePoint`, `CohesiveResponse`
+- Functions: `cohesiveInterfaces`, `cohesiveRemaining`, `cohesiveOpenings`, `assembleCohesive`
+
+---
+
+### `functions/src/continuum/common.ts` - common module
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `gravity` |
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `ValueRule` |
 
 **Internal Dependencies:**
 | File | Imports | Type |
@@ -313,13 +2877,1293 @@ The codebase is organized into the following modules:
 | `../world/validate` | `readValue, rejectUnknownKeys, requireRecord` | Import |
 
 **Exports:**
-- Functions: `validateShape`
+- Functions: `fields`, `gravity`, `finite`
+- Constants: `scalar`, `vector`
+
+---
+
+### `functions/src/continuum/coupling.ts` - Resolve discrete no-penetration contact between fluid particles and rigid
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `World, InteractionGroups` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../collision/broadphase` | `groupsMatch, colliderAabb` | Import |
+| `../collision/contacts` | `colliderProxy` | Import |
+| `../collision/proxy` | `pointProxy` | Import |
+| `../collision/narrowphase` | `proximity` | Import |
+| `../collision/pose` | `bodyPose` | Import |
+| `../dynamics/actions` | `applyImpulse, velocityAtPoint` | Import |
+| `../dynamics/sample` | `worldInverseInertia` | Import |
+| `../world/handles` | `requireSlot, activeCollider` | Import |
+| `../world/bodies` | `getBodyType` | Import |
+| `../collision/vector` | `cross, sub, dot, scale, add, neg` | Import |
+| `./common` | `scalar` | Import |
+| `./fluid` | `sample, Fluid` | Import |
+
+**Exports:**
+- Functions: `coupleFluid`
+
+---
+
+### `functions/src/continuum/finite-plastic.ts` - MathTS mat3 kernels use column-major storage. Convert only for public tensors.
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `CsrMatrix, eigSym3, mat3Inverse, mat3MulVec, mat3Multiply, mat3Transpose` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./common` | `finite, scalar` | Import |
+| `./nonlinear` | `InvalidDeformation, solveNonlinear, solveSparseNonlinear` | Import |
+| `./plastic` | `createPlastic, createSparsePlastic, Plastic, PlasticMaterial, PlasticOptions` | Import |
+| `./solid` | `SolidSolveResult, SolidSolverOptions, SparseSolidSolveResult, SparseSolidSolverOptions` | Import (type-only) |
+| `./sparse-solver` | `Triplets` | Import |
+| `./structure` | `StructuralElement, TetraElement` | Import (type-only) |
+
+**Exports:**
+- Interfaces: `FinitePlasticOptions`, `FinitePlasticHistory`, `FinitePlastic`, `SparseFinitePlastic`, `FinitePlasticElementResponse`, `FinitePlasticResponse`, `SparseFinitePlasticResponse`
+- Functions: `createFinitePlastic`, `createSparseFinitePlastic`, `finitePlasticResponse`, `sparseFinitePlasticResponse`, `solveFinitePlastic`, `solveSparseFinitePlastic`, `stepFinitePlastic`, `stepSparseFinitePlastic`
+
+---
+
+### `functions/src/continuum/fluid.ts` - fluid module
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./neighbors` | `neighbors` | Import |
+| `./common` | `fields, finite, gravity, scalar, vector` | Import |
+
+**Exports:**
+- Interfaces: `FluidBounds`, `FluidOptions`, `Fluid`
+- Functions: `sample`, `createFluid`, `stepFluid`, `fluidTimeStep`
+
+---
+
+### `functions/src/continuum/frame.ts` - frame module
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `multiply, transpose` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./beam-geometry` | `beamGeometry` | Import |
+| `../world/validate` | `readValue` | Import |
+| `./common` | `fields, finite, gravity, scalar, vector` | Import |
+| `./linear` | `advance, energy, product` | Import |
+| `./modes` | `eigenmodes` | Import |
+| `./structure` | `StructuralMode, StructureIntegrator` | Import (type-only) |
+
+**Exports:**
+- Interfaces: `FrameNode`, `BeamElement`, `FrameOptions`, `Frame`
+- Functions: `createFrame`, `solveFrame`, `stepFrame`, `frameModes`, `frameEnergy`, `frameForces`
+
+---
+
+### `functions/src/continuum/granular.ts` - granular module
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./common` | `fields, finite, gravity, scalar, vector` | Import |
+| `./neighbors` | `neighbors` | Import |
+| `../collision/vector` | `AXES, add, sub, scale, dot, length, cross, neg` | Import |
+
+**Exports:**
+- Interfaces: `GranularOptions`, `Granular`
+- Functions: `createGranular`, `stepGranular`
+
+---
+
+### `functions/src/continuum/index.ts` - Package entry point for @danielsimonjr/physjs (re-exports 73 symbols)
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `yaml` | `parseDocument, stringify` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./spatial-linear` | `SpatialLinearOptions, SpatialLinearReport, SparseSpatialSolverOptions, SparseSpatialSolveResult` | Re-export (type-only) |
+| `./spatial-shell` | `createSparseSpatialShell, SparseSpatialShell, createSpatialShell, SpatialShell, SpatialShellOptions` | Import |
+| `./spatial-shell` | `*` | Re-export |
+| `./common` | `fields` | Import |
+| `./solid` | `createSolid, createSparseSolid, Solid, SparseSolid, SolidOptions` | Import |
+| `./frame` | `createFrame, Frame, FrameOptions` | Import |
+| `./structure` | `createStructure, createSparseStructure, Structure, SparseStructure, StructureOptions` | Import |
+| `./fluid` | `createFluid, Fluid, FluidOptions` | Import |
+| `./granular` | `createGranular, Granular, GranularOptions` | Import |
+| `./peridynamics` | `createPeridynamics, Peridynamics, PeridynamicsOptions` | Import |
+| `./shell` | `createShell, Shell, ShellOptions` | Import |
+| `./plastic` | `createPlastic, createSparsePlastic, Plastic, SparsePlastic, PlasticOptions` | Import |
+| `./finite-plastic` | `createFinitePlastic, createSparseFinitePlastic, FinitePlastic, SparseFinitePlastic, FinitePlasticOptions` | Import |
+| `./planar-beam` | `createPlanarBeam, createSparsePlanarBeam, PlanarBeam, SparsePlanarBeam, PlanarBeamOptions` | Import |
+| `./spatial-beam` | `createSparseSpatialBeam, SparseSpatialBeam, createSpatialBeam, SpatialBeam, SpatialBeamOptions` | Import |
+| `./spatial-beam` | `*` | Re-export |
+| `./adaptive` | `*` | Re-export |
+| `./planar-beam` | `*` | Re-export |
+| `./plastic` | `*` | Re-export |
+| `./finite-plastic` | `*` | Re-export |
+| `./shell` | `createShell, solveShell, stepShell, shellEnergy, shellResponse, Shell, ShellElement, ShellNode, ShellOptions, ShellResponse, LayeredShellElement, ShellLayer, ShellLayerFace, ShellLayerResponse` | Re-export |
+| `./granular` | `*` | Re-export |
+| `./peridynamics` | `*` | Re-export |
+| `./solid` | `*` | Re-export |
+| `./frame` | `*` | Re-export |
+| `./structure` | `*` | Re-export |
+| `./sparse-modes` | `*` | Re-export |
+| `./fluid` | `createFluid, stepFluid, fluidTimeStep, Fluid, FluidOptions, FluidBounds` | Re-export |
+| `./coupling` | `coupleFluid` | Re-export |
+| `./soft-mesh` | `*` | Re-export |
+| `./soft-body` | `*` | Re-export |
+| `./soft-cut` | `*` | Re-export |
+| `./soft-step` | `*` | Re-export |
+| `./soft-binding` | `bindSoftSkin, refineSoftSurface, SoftSkin, SoftSkinOptions, DirectSkinOptions` | Re-export |
+| `./soft-skin` | `updateSoftSkin, sampleSoftSkin, softSkinVertex, applySoftSkinImpulse, applySoftSkinForce, SoftSkinPoint, SoftSkinBuffers` | Re-export |
+| `./soft-skin-query` | `raycastSoftSkin, projectSoftSkin, SoftSkinHit, SoftSkinProjection` | Re-export |
+| `./soft-cluster` | `*` | Re-export |
+| `./soft-cluster-frame` | `softClusterFrame` | Re-export |
+| `./soft-cluster-joint` | `addSoftClusterJoint, getSoftClusterJointControl, getSoftClusterJointState, restoreSoftClusterJointState, SoftClusterJointState, setSoftClusterJointMotor, setSoftClusterJointLimits, removeSoftClusterJoint, isSoftClusterJointLive, SoftClusterJoint, SoftClusterJointOptions` | Re-export |
+| `./soft-cluster-drive` | `SoftClusterAxisReaction` | Re-export (type-only) |
+| `./soft-cluster-constraint` | `SoftClusterJointReaction, SoftClusterJointSide` | Re-export (type-only) |
+
+**Exports:**
+- Types: `Continuum`, `ContinuumScenario`
+- Functions: `createContinuum`, `loadContinuum`, `serializeContinuum`
+- Re-exports:
+
+  ```text
+  SpatialLinearOptions, SpatialLinearReport, SparseSpatialSolverOptions, SparseSpatialSolveResult,
+  * from ./spatial-shell, * from ./spatial-beam, * from ./adaptive, * from ./planar-beam,
+  * from ./plastic, * from ./finite-plastic, createShell, solveShell, stepShell, shellEnergy,
+  shellResponse, Shell, ShellElement, ShellNode, ShellOptions, ShellResponse, LayeredShellElement,
+  ShellLayer, ShellLayerFace, ShellLayerResponse, * from ./granular, * from ./peridynamics,
+  * from ./solid, * from ./frame, * from ./structure, * from ./sparse-modes, createFluid, stepFluid,
+  fluidTimeStep, Fluid, FluidOptions, FluidBounds, coupleFluid, * from ./soft-mesh,
+  * from ./soft-body, * from ./soft-cut, * from ./soft-step, bindSoftSkin, refineSoftSurface,
+  SoftSkin, SoftSkinOptions, DirectSkinOptions, updateSoftSkin, sampleSoftSkin, softSkinVertex,
+  applySoftSkinImpulse, applySoftSkinForce, SoftSkinPoint, SoftSkinBuffers, raycastSoftSkin,
+  projectSoftSkin, SoftSkinHit, SoftSkinProjection, * from ./soft-cluster, softClusterFrame,
+  addSoftClusterJoint, getSoftClusterJointControl, getSoftClusterJointState,
+  restoreSoftClusterJointState, SoftClusterJointState, setSoftClusterJointMotor,
+  setSoftClusterJointLimits, removeSoftClusterJoint, isSoftClusterJointLive, SoftClusterJoint,
+  SoftClusterJointOptions, SoftClusterAxisReaction, SoftClusterJointReaction, SoftClusterJointSide
+  ```
+
+
+---
+
+### `functions/src/continuum/laminate.ts` - Strain transforms from element axes to material axes. The dual stress transform
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `multiply, transpose` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../collision/vector` | `dot` | Import |
+| `./common` | `fields, scalar` | Import |
+
+**Exports:**
+- Interfaces: `ShellLayer`, `LayeredShellElement`, `ShellLayerFace`, `ShellLayerResponse`, `Section`
+- Functions: `section`, `layerResponse`
+
+---
+
+### `functions/src/continuum/linear.ts` - linear module
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `choFactor, choSolve` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../collision/vector` | `dot` | Import |
+| `./common` | `finite` | Import |
+| `./structure` | `StructureIntegrator` | Import (type-only) |
+
+**Exports:**
+- Functions: `product`, `advance`, `energy`
+
+---
+
+### `functions/src/continuum/modes.ts` - modes module
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `eigh` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./common` | `finite` | Import |
+| `./structure` | `StructuralMode` | Import (type-only) |
+
+**Exports:**
+- Functions: `eigenmodes`
+
+---
+
+### `functions/src/continuum/neighbors.ts` - neighbors module
+
+**Exports:**
+- Functions: `neighbors`
+
+---
+
+### `functions/src/continuum/nonlinear.ts` - Avoid passing large sparse residuals through the engine's argument stack.
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `lusolve` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./common` | `fields, finite, scalar` | Import |
+| `./solid` | `SolidSolverOptions, SolidSolveResult, SparseSolidSolveResult, SparseSolidSolverOptions` | Import (type-only) |
+| `./sparse-solver` | `Triplets, solveTangent, sparseControls, SparseSolveReport` | Import |
+| `./structure` | `Structure` | Import (type-only) |
+
+**Exports:**
+- Classes: `InvalidDeformation`, `NewtonFailure`
+- Functions: `residualNorm`, `solveNonlinear`, `solveSparseNonlinear`
+
+---
+
+### `functions/src/continuum/particle-shader.ts` - Keep the squared components in range even for very large or very small
+
+**Exports:**
+- Constants: `particleShader`
+
+---
+
+### `functions/src/continuum/peridynamics.ts` - Three-dimensional prototype microelastic brittle material with constant influence.
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./common` | `fields, finite, gravity, scalar, vector` | Import |
+| `./neighbors` | `neighbors` | Import |
+
+**Exports:**
+- Interfaces: `PeridynamicNode`, `PeridynamicsOptions`, `PeridynamicBond`, `Peridynamics`
+- Functions: `createPeridynamics`, `peridynamicResponse`, `peridynamicTimeStep`, `stepPeridynamics`
+
+---
+
+### `functions/src/continuum/planar-beam.ts` - planar-beam module
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `CsrMatrix` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./spatial-linear` | `denseTangent, sparseSystem, sparseTangent, SpatialAdd, SpatialLinearReport, SparseSpatialSolverOptions, SparseSpatialSolveResult` | Import |
+| `../world/validate` | `readValue` | Import |
+| `./common` | `fields, finite, scalar, vector` | Import |
+| `./nonlinear` | `InvalidDeformation, solveNonlinear` | Import |
+| `./solid` | `SolidSolverOptions, SolidSolveResult` | Import (type-only) |
+
+**Exports:**
+- Interfaces: `PlanarBeamNode`, `PlanarBeamElement`, `PlanarBeamOptions`, `PlanarBeam`, `PlanarBeamResult`, `PlanarBeamResponse`, `SparsePlanarBeam`, `SparsePlanarBeamResponse`
+- Types: `SparsePlanarBeamSolverOptions`, `SparsePlanarBeamSolveResult`
+- Functions: `createPlanarBeam`, `createSparsePlanarBeam`, `planarBeamResponse`, `sparsePlanarBeamResponse`, `solvePlanarBeam`, `stepPlanarBeam`, `solveSparsePlanarBeam`, `stepSparsePlanarBeam`
+
+---
+
+### `functions/src/continuum/plastic.ts` - A trial exactly on the current yield surface uses the elastic unloading branch.
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `CsrMatrix` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../collision/vector` | `dot, sub` | Import |
+| `./common` | `fields, finite, scalar, vector` | Import |
+| `./nonlinear` | `solveNonlinear, solveSparseNonlinear` | Import |
+| `./sparse-solver` | `Triplets` | Import |
+| `./solid` | `SolidSolveResult, SolidSolverOptions, SparseSolidSolveResult, SparseSolidSolverOptions` | Import (type-only) |
+| `./structure` | `createStructure, createSparseStructure, StructuralElement, Structure, StructureNode, StructureOptions, TetraElement, TrussElement` | Import |
+
+**Exports:**
+- Interfaces: `PlasticMaterial`, `PlasticNode`, `PlasticOptions`, `Plastic`, `SparsePlastic`, `PlasticResponse`, `SparsePlasticResponse`
+- Types: `PlasticHistory`, `PlasticElementResponse`
+- Functions: `createPlastic`, `createSparsePlastic`, `plasticResponse`, `sparsePlasticResponse`, `solvePlastic`, `stepPlastic`, `solveSparsePlastic`, `stepSparsePlastic`
+
+---
+
+### `functions/src/continuum/shell-reference.ts` - shell-reference module
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../collision/vector` | `add, cross, dot, length, scale, sub, unit` | Import |
+| `./common` | `vector` | Import |
+| `./shell` | `corners, shape, Facet` | Import |
+
+**Exports:**
+- Interfaces: `PanelReference`, `ReferencePoint`
+- Functions: `weighted`, `panelReference`, `tangentPlane`, `referencePoint`
+
+---
+
+### `functions/src/continuum/shell.ts` - MITC4 ties the covariant transverse shear components at opposite edge midpoints.
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../collision/vector` | `cross, dot, length, sub, unit` | Import |
+| `../world/validate` | `readValue` | Import |
+| `./common` | `fields, finite, gravity, scalar, vector` | Import |
+| `./laminate` | `LayeredShellElement, Section, ShellLayerResponse, layerResponse, section` | Import |
+| `./linear` | `advance, energy, product` | Import |
+| `./structure` | `StructureIntegrator` | Import (type-only) |
+| `./laminate` | `LayeredShellElement, ShellLayer, ShellLayerFace, ShellLayerResponse` | Re-export (type-only) |
+
+**Exports:**
+- Interfaces: `ShellNode`, `ShellElement`, `ShellOptions`, `Facet`, `Shell`, `ShellResponse`
+- Functions: `shape`, `facet`, `createShell`, `solveShell`, `stepShell`, `shellEnergy`, `shellResponse`, `resultants`
+- Constants: `corners`
+- Re-exports: `LayeredShellElement`, `ShellLayer`, `ShellLayerFace`, `ShellLayerResponse`
+
+---
+
+### `functions/src/continuum/soft-axial-overlap.ts` - Coordinates are in units of radius. On each interval the section radius
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `COLLISION_DEFAULTS, Capsule2dShape, CapsuleShape, ConeShape, CylinderShape` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../collision/pose` | `directionToLocal, directionToWorld, pointToLocal, pointToWorld, Pose` | Import |
+| `../collision/vector` | `dot, length, scale` | Import |
+| `./soft-ball-overlap` | `diskEdge` | Import |
+| `./soft-overlap` | `shellMoments, Shell` | Import |
+
+**Exports:**
+- Functions: `axialIntersection`
+
+---
+
+### `functions/src/continuum/soft-ball-overlap.ts` - Coordinates below are relative to the ball center, in units of its radius.
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `COLLISION_DEFAULTS` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../collision/vector` | `add, cross, dot, length, scale, sub, unit` | Import |
+| `./soft-skin-query` | `nearest` | Import |
+| `./soft-overlap` | `shellMoments, Shell` | Import |
+
+**Exports:**
+- Functions: `diskEdge`, `ballIntersection`
+
+---
+
+### `functions/src/continuum/soft-binding.ts` - The stepper can verify provenance before applying any forces without rescanning a
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `NumericInput` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../world/validate` | `readValue` | Import |
+| `./common` | `scalar, fields` | Import |
+| `./soft-body` | `SoftBody` | Import (type-only) |
+| `./soft-volume` | `simplex` | Import |
+| `../collision/vector` | `cross, sub` | Import |
+
+**Exports:**
+- Interfaces: `SoftSkinOptions`, `DirectSkinOptions`, `SoftSkin`
+- Functions: `boundSkin`, `faceKey`, `bindSoftSkin`, `bindSelectedSkin`, `refineSoftSurface`
+
+---
+
+### `functions/src/continuum/soft-body.ts` - Removing an external body also removes the joint from the world.
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `BodyHandle, ColliderDescriptor, ColliderHandle, JointHandle, NumericInput, World` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../world/bodies` | `addBody, getBodyType, getPosition, getLinearVelocity, hasBody, removeBody` | Import |
+| `../world/create-world` | `createWorld` | Import |
+| `../world/colliders` | `addCollider` | Import |
+| `../world/mobility` | `setAxisLocks, setBodyType, setMassProperties` | Import |
+| `../world/targets` | `setKinematicTarget` | Import |
+| `../joints/joints` | `addJoint, getJoint, removeJoint` | Import |
+| `../world/handles` | `MAX_BODIES` | Import |
+| `../world/validate` | `readValue` | Import |
+| `../collision/vector` | `length, sub` | Import |
+| `./common` | `fields, scalar` | Import |
+| `./soft-mesh` | `SoftMesh` | Import (type-only) |
+| `./soft-volume` | `enclosed, exterior, isClosed, simplex, softPair` | Import |
+
+**Exports:**
+- Interfaces: `SoftMaterial`, `SoftBodyOptions`, `SoftEdge`, `SoftCell`, `SoftBody`
+- Functions:
+
+  ```text
+  setSoftMaterial, setSoftVolumeFactor, setSoftEdgeHertz, addSoftBody, setSoftPinned, setSoftTarget,
+  attachSoftParticle, detachSoftParticle, removeSoftBody, softState, resetSoftPlasticity
+  ```
+
+
+---
+
+### `functions/src/continuum/soft-cluster-constraint.ts` - Shared particles on the two sides have one velocity and one mass.
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `quaternionConjugate, quaternionLog, quaternionMultiply, quaternionRotate` |
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `BodyHandle` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../collision/vector` | `AXES, add, cross, dot, length, neg, scale, sub, unit, Vec` | Import |
+| `../dynamics/sample` | `worldInverseInertia` | Import |
+| `../dynamics/solver` | `tangents, SolverBody` | Import |
+| `./soft-cluster-drive` | `axisDrive, freeCoordinate, SoftClusterAxisReaction` | Import |
+| `../multibody/loops` | `pseudoSolve` | Import |
+| `./soft-cluster-joint` | `commitClusterJoint, PreparedClusterJoint, SoftClusterJointOptions` | Import |
+
+**Exports:**
+- Interfaces: `SoftClusterJointSide`, `SoftClusterJointReaction`
+- Functions: `clusterConstraint`
+
+---
+
+### `functions/src/continuum/soft-cluster-drive.ts` - soft-cluster-drive module
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `quaternionConjugate, quaternionFromAxisAngle, quaternionMultiply, quaternionRotate` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../collision/vector` | `add, AXES, cross, dot, length, scale, unit` | Import |
+| `../dynamics/solver` | `tangents` | Import |
+| `../joints/coordinates` | `twist, unwrap` | Import |
+| `./soft-cluster-joint` | `PreparedClusterJoint` | Import (type-only) |
+
+**Exports:**
+- Interfaces: `SoftClusterAxisReaction`
+- Functions: `freeCoordinate`, `axisDrive`
+
+---
+
+### `functions/src/continuum/soft-cluster-frame.ts` - Maximize sum m_i x_i . R r_i subject to a proper rotation. Here x and
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `quaternionFromAxisAngle, quaternionFromRotationMatrix, quaternionRotate, svd` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../collision/vector` | `add, cross, dot, scale, sub, Vec` | Import |
+| `../world/bodies` | `getPosition, getLinearVelocity` | Import |
+| `./soft-cluster` | `isSoftClusterLive, SoftCluster` | Import |
+
+**Exports:**
+- Functions: `clusterFrame`, `softClusterFrame`
+
+---
+
+### `functions/src/continuum/soft-cluster-joint.ts` - soft-cluster-joint module
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `quaternionNormalize` |
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `BodyHandle, NumericInput, World, JointAxisControl, JointAxisMotor` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../joints/axes` | `checkedControls` | Import |
+| `../collision/vector` | `length, unit` | Import |
+| `../collision/pose` | `bodyPose` | Import |
+| `../world/validate` | `readValue` | Import |
+| `./soft-cluster-drive` | `freeCoordinate` | Import |
+| `../world/bodies` | `hasBody` | Import |
+| `../world/planar` | `readWorldRotation, readWorldVector` | Import |
+| `./common` | `fields, scalar` | Import |
+| `./soft-cluster` | `isSoftClusterLive, SoftCluster` | Import |
+| `./soft-cluster-frame` | `clusterFrame` | Import |
+| `./soft-body` | `SoftBody` | Import (type-only) |
+
+**Exports:**
+- Interfaces: `SoftClusterJoint`, `SoftClusterJointState`
+- Types: `SoftClusterJointOptions`, `PreparedClusterJoint`
+- Functions:
+
+  ```text
+  isSoftClusterJointLive, removeSoftClusterJoint, getSoftClusterJointControl,
+  getSoftClusterJointState, restoreSoftClusterJointState, commitClusterJoint, restoreClusterControl,
+  setSoftClusterJointMotor, setSoftClusterJointLimits, addSoftClusterJoint, prepareClusterJoints
+  ```
+
+
+---
+
+### `functions/src/continuum/soft-cluster.ts` - soft-cluster module
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `quaternionNormalize, quaternionRotate` |
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `InteractionGroups, NumericInput` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../world/bodies` | `getBodyType, getPosition, getLinearVelocity, hasBody` | Import |
+| `../world/colliders` | `groups` | Import |
+| `../world/planar` | `readWorldRotation, readWorldVector` | Import |
+| `../world/validate` | `readValue` | Import |
+| `../joints/joints` | `getJoint` | Import |
+| `./common` | `fields, scalar` | Import |
+| `./soft-body` | `setSoftPinned, setSoftTarget, SoftBody` | Import |
+| `./soft-binding` | `bindSelectedSkin, DirectSkinOptions, SoftSkin, SoftSkinOptions` | Import |
+| `./soft-step` | `SoftStepReport` | Import (type-only) |
+| `./soft-surface` | `SoftSurfaceLocation` | Import (type-only) |
+
+**Exports:**
+- Interfaces: `SoftCluster`, `SoftClusterMeshOptions`, `SoftClusterMesh`
+- Functions:
+
+  ```text
+  isSoftClusterLive, addSoftCluster, removeSoftCluster, softClusterState, setSoftClusterPinned,
+  setSoftClusterTarget, addSoftClusterMesh, softClusterMeshes, setSoftClusterMeshEnabled,
+  removeSoftClusterMesh, softClusterReaction
+  ```
+
+
+---
+
+### `functions/src/continuum/soft-contact.ts` - A virtual particle receives impulses at a material point. Scattering them
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `MATERIAL_FIELDS, SOLVER_DEFAULTS, BodyHandle, World` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../collision/pose` | `colliderPose, directionToWorld` | Import |
+| `../collision/vector` | `add, cross, dot, scale` | Import |
+| `../dynamics/solver` | `applyImpulse, COMBINERS, makeRow, rowSpeed, tangents, Row, SolverBody` | Import |
+| `./soft-body` | `SoftBody` | Import (type-only) |
+| `./soft-surface` | `SoftSurfaceContact, SurfaceHit, SurfaceOptions, SoftSurfaceLocation` | Import (type-only) |
+| `./soft-deformable` | `DeformableHit, SoftDeformableContact` | Import (type-only) |
+
+**Exports:**
+- Functions: `surfaceConstraint`, `deformableConstraint`
+
+---
+
+### `functions/src/continuum/soft-cut.ts` - soft-cut module
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `NumericInput` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../collision/vector` | `cross, dot, length, sub` | Import |
+| `../world/bodies` | `getPosition` | Import |
+| `../world/validate` | `readValue` | Import |
+| `./soft-body` | `SoftBody` | Import (type-only) |
+| `./soft-volume` | `enclosed, exterior, isClosed, softPair` | Import |
+
+**Exports:**
+- Interfaces: `SoftTear`
+- Functions: `softPieces`, `tearSoftEdges`, `cutSoftBody`
+
+---
+
+### `functions/src/continuum/soft-deformable.ts` - A previous separating plane is preferable at zero distance. For an
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `segmentSegmentClosest` |
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `COLLISION_DEFAULTS, SOLVER_DEFAULTS, World` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../collision/broadphase` | `groupsMatch` | Import |
+| `../collision/dynamic-tree` | `createDynamicTree` | Import |
+| `../collision/vector` | `add, cross, dot, length, neg, scale, sub, unit` | Import |
+| `../joints/joints` | `jointExcludes` | Import |
+| `./soft-body` | `SoftBody` | Import (type-only) |
+| `./soft-skin` | `facetNormal` | Import |
+| `./soft-skin-query` | `nearest` | Import |
+| `./soft-surface` | `location, MovingFacet, SoftSurfaceLocation` | Import |
+| `./soft-volume` | `softPair` | Import |
+
+**Exports:**
+- Interfaces: `SoftDeformableContact`, `DeformableHit`
+- Functions: `eligible`, `deformableHits`
+
+---
+
+### `functions/src/continuum/soft-mesh.ts` - Alternating the central simplex keeps the diagonals on shared faces conforming.
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `NumericInput` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../world/handles` | `MAX_BODIES` | Import |
+| `../world/validate` | `readValue` | Import |
+| `./common` | `scalar` | Import |
+
+**Exports:**
+- Interfaces: `SoftMesh`
+- Functions: `softRope`, `softCloth`, `softGrid`, `softDisk`
+
+---
+
+### `functions/src/continuum/soft-overlap.ts` - Only proper interior crossings suppress a newly detected self-contact.
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `COLLISION_DEFAULTS, Aabb` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../collision/vector` | `add, cross, dot, length, neg, scale, sub, unit` | Import |
+| `./soft-skin` | `facetNormal` | Import |
+| `./soft-skin-query` | `nearest` | Import |
+| `./soft-surface` | `MovingFacet` | Import (type-only) |
+| `./soft-volume` | `softPair` | Import |
+
+**Exports:**
+- Interfaces: `Face`, `Polytope`, `Shell`
+- Functions: `selfCrossing`, `convexShell`, `intersection`, `shellMoments`, `planeIntersection`
+
+---
+
+### `functions/src/continuum/soft-recovery.ts` - Project the impulse at a common centroid to a minimum mass-norm field
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `BodyHandle, ColliderHandle` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../collision/dynamic-tree` | `createDynamicTree` | Import |
+| `../collision/vector` | `add, cross, dot, neg, scale, sub` | Import |
+| `../world/bodies` | `getPosition` | Import |
+| `./soft-rigid-overlap` | `rigidRecovery` | Import |
+| `../dynamics/solver` | `makeRow, applyImpulse, rowSpeed, dominantView, Row, SolverBody` | Import |
+| `./soft-body` | `SoftBody` | Import (type-only) |
+| `./soft-deformable` | `eligible` | Import |
+| `./soft-overlap` | `components, convexShell, intersection, selfCrossing, Shell` | Import |
+| `./soft-surface` | `MovingFacet, SurfaceOptions` | Import (type-only) |
+| `./soft-volume` | `softPair, simplex` | Import |
+
+**Exports:**
+- Interfaces: `SoftOverlapSide`, `SoftOverlapContact`, `SoftRigidOverlapContact`, `SoftRecoveryReport`, `RigidRecoveryHit`
+- Functions: `recoveryHits`, `recoveryConstraint`, `rigidRecoveryConstraint`
+
+---
+
+### `functions/src/continuum/soft-rigid-overlap.ts` - Local geometry is immutable. Replacements and newly attached shapes get
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `convexHull3D` |
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `Aabb, ColliderRecord, ColliderHandle, ShapeDescriptor` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../collision/dynamic-tree` | `DynamicTree` | Import (type-only) |
+| `../collision/half-space` | `isHalfSpace, planeAt, touchesPlane` | Import |
+| `../collision/pose` | `pointToWorld, Pose` | Import |
+| `../collision/proxy` | `shapeProxy` | Import |
+| `../collision/vector` | `neg, dot, sub, unit` | Import |
+| `../dynamics/sleep` | `wakeBody` | Import |
+| `./soft-axial-overlap` | `axialIntersection` | Import |
+| `./soft-ball-overlap` | `ballIntersection` | Import |
+| `./soft-skin` | `facetNormal` | Import |
+| `./soft-surface` | `eligibleSurface, MovingFacet, SurfaceOptions` | Import |
+| `./soft-overlap` | `intersection, planeIntersection, Polytope, Shell` | Import |
+| `./soft-recovery` | `RigidRecoveryHit` | Import (type-only) |
+
+**Exports:**
+- Functions: `rigidRecovery`
+
+---
+
+### `functions/src/continuum/soft-skin-query.ts` - Signed angle (2D) or solid angle (3D). No ray direction or vertex tie-breaking needed.
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `NumericInput` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../world/validate` | `readValue` | Import |
+| `./common` | `scalar` | Import |
+| `./soft-binding` | `SoftSkin` | Import (type-only) |
+| `./soft-skin` | `facetNormal, geometry, sampleSoftSkin, SoftSkinPoint` | Import |
+
+**Exports:**
+- Interfaces: `SoftSkinHit`, `SoftSkinProjection`
+- Functions: `raycastSoftSkin`, `nearest`, `projectSoftSkin`
+
+---
+
+### `functions/src/continuum/soft-skin.ts` - soft-skin module
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `NumericInput` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../world/bodies` | `getBodyType, getLinearVelocity, getPosition` | Import |
+| `../world/handles` | `requireSlot` | Import |
+| `../world/validate` | `readValue` | Import |
+| `../dynamics/loads` | `applyForce` | Import |
+| `../dynamics/actions` | `applyImpulse` | Import |
+| `./soft-binding` | `faceKey, SoftSkin` | Import |
+| `./soft-volume` | `isClosed` | Import |
+
+**Exports:**
+- Interfaces: `SoftSkinBuffers`, `SoftSkinPoint`
+- Functions:
+
+  ```text
+  interpolate, geometry, facetNormal, updateSoftSkin, skinWeights, sampleSoftSkin, softSkinVertex,
+  applySoftSkinForce, applySoftSkinImpulse
+  ```
+
+
+---
+
+### `functions/src/continuum/soft-step.ts` - Linearize C(q + h v) at the start of the step. Eliminate the implicit
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `BodyHandle, World` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../world/bodies` | `getPosition, getBodyType` | Import |
+| `../world/handles` | `requireSlot` | Import |
+| `../world/step` | `beginStep` | Import |
+| `../wasm` | `createWasmPhases, WasmOptions` | Import |
+| `../dynamics/partition` | `partition` | Import |
+| `../dynamics/solver` | `rigidSweeps, solveRows, SolverBatch, Row, StepHooks` | Import |
+| `../dynamics/sleep` | `wakeBody` | Import |
+| `../collision/vector` | `length, sub` | Import |
+| `./common` | `fields, scalar` | Import |
+| `./soft-cluster-joint` | `prepareClusterJoints, SoftClusterJoint` | Import |
+| `./soft-cluster-constraint` | `clusterConstraint, SoftClusterJointReaction` | Import |
+| `./soft-body` | `SoftBody, SoftEdge` | Import (type-only) |
+| `./soft-cut` | `tearSoftEdges, SoftTear` | Import |
+| `./soft-volume` | `simplex, enclosed, softPair` | Import |
+| `./soft-surface` | `movingFacets, surfaceHits, surfaceOptions, SurfaceHit, SoftSurfaceContact, SoftSurfaceContactOptions` | Import |
+| `./soft-contact` | `surfaceConstraint, deformableConstraint` | Import |
+| `./soft-deformable` | `deformableHits, DeformableHit, SoftDeformableContact` | Import |
+| `./soft-recovery` | `recoveryHits, rigidRecoveryConstraint, recoveryConstraint, SoftRecoveryReport` | Import |
+| `./soft-recovery` | `SoftRecoveryReport, SoftRigidOverlapContact, SoftOverlapContact, SoftOverlapSide` | Re-export (type-only) |
+| `./soft-deformable` | `SoftDeformableContact` | Re-export (type-only) |
+| `./soft-surface` | `SoftSurfaceContact, SoftSurfaceContactOptions, SoftSurfaceLocation, SoftRecoveryOptions` | Re-export (type-only) |
+
+**Exports:**
+- Interfaces: `SoftStepOptions`, `SoftStepReport`
+- Functions: `stepSoftBodies`, `createWasmSoftStepper`
+- Re-exports:
+
+  ```text
+  SoftRecoveryReport, SoftRigidOverlapContact, SoftOverlapContact, SoftOverlapSide,
+  SoftDeformableContact, SoftSurfaceContact, SoftSurfaceContactOptions, SoftSurfaceLocation,
+  SoftRecoveryOptions
+  ```
+
+
+---
+
+### `functions/src/continuum/soft-surface.ts` - soft-surface module
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `COLLISION_DEFAULTS, SOLVER_DEFAULTS, Aabb, BodyHandle, ColliderHandle, ColliderRecord, InteractionGroups, World` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../collision/broadphase` | `groupsMatch` | Import |
+| `../collision/dynamic-tree` | `createDynamicTree` | Import |
+| `../collision/half-space` | `isHalfSpace` | Import |
+| `../collision/narrowphase` | `manifoldPoints, proximity` | Import |
+| `../collision/pose` | `colliderPose` | Import |
+| `../collision/proxy` | `pointProxy, Proxy` | Import |
+| `../collision/rigid-sweep` | `motionBounds, rigidMotion, sample` | Import |
+| `../collision/surface-contact` | `contactFaces, acceptSurfaceContact` | Import |
+| `../collision/vector` | `add, cross, dot, length, scale, sub, unit` | Import |
+| `../dynamics/sleep` | `wakeBody` | Import |
+| `../joints/joints` | `jointExcludes` | Import |
+| `../world/colliders` | `groups` | Import |
+| `../world/handles` | `requireSlot, activeCollider` | Import |
+| `./common` | `fields, scalar` | Import |
+| `./soft-body` | `SoftBody` | Import (type-only) |
+| `./soft-cluster` | `softClusterMeshes, SoftCluster, SoftClusterMesh` | Import |
+| `./soft-binding` | `boundSkin, SoftSkin` | Import |
+| `./soft-skin` | `facetNormal, interpolate, liveSkinElements, skinWeights` | Import |
+| `./soft-skin-query` | `nearest` | Import |
+
+**Exports:**
+- Interfaces: `SoftRecoveryOptions`, `SoftSurfaceContactOptions`, `SoftSurfaceLocation`, `SurfacePoint`, `SoftSurfaceContact`, `SurfaceHit`, `MovingFacet`
+- Types: `SurfaceOptions`
+- Functions: `surfaceOptions`, `eligibleSurface`, `location`, `surfaceHits`
+
+---
+
+### `functions/src/continuum/soft-volume.ts` - soft-volume module
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../collision/vector` | `add, cross, dot, scale, sub` | Import |
+
+**Exports:**
+- Interfaces: `Volume`
+- Functions: `simplex`, `exterior`, `isClosed`, `enclosed`, `softPair`
+
+---
+
+### `functions/src/continuum/solid.ts` - solid module
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `CsrMatrix, det, inv` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../collision/vector` | `add, dot, length, scale, sub` | Import |
+| `./modes` | `eigenmodes` | Import |
+| `./sparse-modes` | `sparseStructureModes, SparseModeOptions` | Import |
+| `./sparse-solver` | `Triplets, SparseSolverOptions, SparseSolveReport` | Import |
+| `./nonlinear` | `InvalidDeformation, solveNonlinear, solveSparseNonlinear` | Import |
+| `./common` | `fields, finite, scalar` | Import |
+| `./structure` | `createStructure, createSparseStructure, StructuralElement, StructuralMode, Structure, StructureOptions` | Import |
+
+**Exports:**
+- Interfaces:
+
+  ```text
+  SolidOptions, Solid, SparseSolid, SolidResponse, SparseSolidResponse, SolidSolverOptions,
+  SolidSolveResult, SparseSolidSolverOptions, SparseSolidSolveResult
+  ```
+
+- Types: `SolidMaterial`, `SolidElementResponse`
+- Functions:
+
+  ```text
+  createSolid, createSparseSolid, solidResponse, sparseSolidResponse, solveSolid, stepSolid,
+  solidModes, solveSparseSolid, stepSparseSolid, sparseSolidModes
+  ```
+
+
+---
+
+### `functions/src/continuum/sparse-modes.ts` - Twice-applied modified Gram–Schmidt also drops redundant search directions.
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `eigh` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./common` | `fields, finite, scalar` | Import |
+| `./sparse-solver` | `reduced` | Import |
+| `./structure` | `SparseStructure, StructuralMode` | Import (type-only) |
+
+**Exports:**
+- Classes: `SparseModeError`
+- Interfaces: `SparseModeOptions`, `SparseModeReport`
+- Functions: `sparseStructureModes`
+
+---
+
+### `functions/src/continuum/sparse-solver.ts` - Extract the free equations and add the diagonal inertia without forming M or K densely.
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `CsrMatrix, minres, pcg` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../collision/vector` | `length` | Import |
+| `./common` | `fields, scalar` | Import |
+| `./structure` | `SparseStructure` | Import (type-only) |
+
+**Exports:**
+- Classes: `Triplets`, `SparseSolveError`
+- Interfaces: `SparseSolverOptions`, `SparseSolveReport`
+- Functions: `reduced`, `sparseControls`, `solveFree`, `solveTangent`
+
+---
+
+### `functions/src/continuum/spatial-beam.ts` - spatial-beam module
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `CsrMatrix` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./spatial-linear` | `denseTangent, sparseTangent, SpatialAdd, SparseSpatialSolverOptions` | Import |
+| `./common` | `fields, finite, scalar` | Import |
+| `./spatial-system` | `spatialState, spatialRotation, validateSpatial, solveSpatial, solveSparseSpatial, SpatialLaw, SpatialNode, SpatialState` | Import |
+| `./nonlinear` | `InvalidDeformation` | Import |
+| `./beam-geometry` | `beamGeometry` | Import |
+| `./frame` | `BeamElement` | Import (type-only) |
+| `./solid` | `SolidSolverOptions, SolidSolveResult` | Import (type-only) |
+| `./spatial-element` | `spatialElement, SpatialMember, SpatialMemberResult` | Import |
+| `./spatial-element` | `SpatialMember, SpatialMemberResult` | Re-export (type-only) |
+
+**Exports:**
+- Interfaces: `SpatialBeamOptions`, `SpatialBeam`, `SpatialBeamResponse`, `SparseSpatialBeam`, `SparseSpatialBeamResponse`
+- Types: `SpatialBeamNode`
+- Functions:
+
+  ```text
+  createSpatialBeam, createSparseSpatialBeam, spatialBeamRotation, spatialBeamResponse,
+  sparseSpatialBeamResponse, solveSpatialBeam, stepSpatialBeam, solveSparseSpatialBeam,
+  stepSparseSpatialBeam
+  ```
+
+- Re-exports: `SpatialMember`, `SpatialMemberResult`
+
+---
+
+### `functions/src/continuum/spatial-element.ts` - Second derivatives with respect to the 12 instantaneous Cartesian increments.
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `quaternionRotate` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./nonlinear` | `InvalidDeformation` | Import |
+
+**Exports:**
+- Interfaces: `SpatialMember`, `SpatialMemberResult`
+- Functions: `spatialElement`
+
+---
+
+### `functions/src/continuum/spatial-linear.ts` - The physical moment tangent, follower loads and angular inertia need a
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `CsrMatrix, lusolve, splu` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./common` | `fields, scalar` | Import |
+| `./nonlinear` | `NewtonFailure, residualNorm` | Import |
+| `./sparse-solver` | `SparseSolveError, Triplets, SparseSolveReport` | Import |
+| `./solid` | `SolidSolveResult, SolidSolverOptions` | Import (type-only) |
+
+**Exports:**
+- Interfaces: `SpatialLinearOptions`, `SparseSpatialSolverOptions`, `SpatialLinearReport`, `SparseSpatialSolveResult`
+- Types: `SpatialAdd`, `SpatialSystem`
+- Functions: `denseTangent`, `sparseTangent`, `sparseSystem`
+- Constants: `denseSystem`
+
+---
+
+### `functions/src/continuum/spatial-shell.ts` - All gradients and Hessians below act on spatial increments in the element's
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `quaternionRotate` |
+| `@danielsimonjr/mathts-functions` | `CsrMatrix` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./spatial-linear` | `denseTangent, sparseTangent, SpatialAdd, SparseSpatialSolverOptions` | Import |
+| `./common` | `fields, finite, scalar` | Import |
+| `./cohesive` | `cohesiveInterfaces, assembleCohesive, CohesiveInterface, CohesiveLaw, CohesiveResponse` | Import |
+| `./cohesive` | `CohesiveInterface, CohesiveLaw, CohesivePoint, CohesiveResponse` | Re-export (type-only) |
+| `./shell-reference` | `panelReference, referencePoint, tangentPlane, weighted, PanelReference, ReferencePoint` | Import |
+| `./nonlinear` | `InvalidDeformation` | Import |
+| `./shell` | `corners, facet, resultants, shape, Facet, ShellOptions, ShellResponse` | Import |
+| `./spatial-system` | `spatialState, solveSpatial, solveSparseSpatial, SpatialLaw, spatialRotation, validateSpatial, SpatialNode, SpatialState` | Import |
+| `./solid` | `SolidSolverOptions` | Import (type-only) |
+
+**Exports:**
+- Interfaces: `SpatialShellOptions`, `SpatialShell`, `SpatialShellResponse`, `SparseSpatialShell`, `SparseSpatialShellResponse`
+- Types: `SpatialShellNode`, `SpatialShellElement`
+- Functions:
+
+  ```text
+  createSpatialShell, createSparseSpatialShell, spatialShellRotation, spatialShellResponse,
+  sparseSpatialShellResponse, spatialShellPressure, solveSpatialShell, stepSpatialShell,
+  solveSparseSpatialShell, stepSparseSpatialShell
+  ```
+
+- Re-exports: `CohesiveInterface`, `CohesiveLaw`, `CohesivePoint`, `CohesiveResponse`
+
+---
+
+### `functions/src/continuum/spatial-system.ts` - Left inverse Jacobian of the logarithm. This maps the instantaneous
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `quaternionConjugate, quaternionMultiply, quaternionRotate` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../multibody/spherical` | `advanceOrientation, rotationVector` | Import |
+| `../world/validate` | `readValue` | Import |
+| `./common` | `fields, finite, scalar, vector` | Import |
+| `./nonlinear` | `InvalidDeformation, NewtonFailure, residualNorm` | Import |
+| `./spatial-linear` | `denseSystem, sparseSystem, SpatialSystem, SpatialAdd, SparseSpatialSolverOptions, SparseSpatialSolveResult, SpatialLinearReport` | Import |
+| `./frame` | `FrameNode` | Import (type-only) |
+| `./solid` | `SolidSolverOptions, SolidSolveResult` | Import (type-only) |
+
+**Exports:**
+- Interfaces: `SpatialNode`, `SpatialState`, `SpatialLaw`
+- Functions: `spatialState`, `spatialRotation`, `validateSpatial`, `solveSpatial`, `solveSparseSpatial`
+
+---
+
+### `functions/src/continuum/structure.ts` - structure module
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `CsrMatrix, choFactor, choSolve, det, inv` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./modes` | `eigenmodes` | Import |
+| `../collision/vector` | `dot, length, neg, scale, sub, unit, add` | Import |
+| `./common` | `fields, finite, gravity, scalar, vector` | Import |
+| `./sparse-solver` | `Triplets, solveFree, SparseSolverOptions, SparseSolveReport` | Import |
+| `./sparse-solver` | `SparseSolveError, SparseSolverOptions, SparseSolveReport` | Re-export |
+
+**Exports:**
+- Interfaces: `StructureNode`, `TrussElement`, `TetraElement`, `StructureOptions`, `Structure`, `SparseStructure`, `StructuralMode`
+- Types: `StructuralElement`, `StructureIntegrator`, `ElementStress`
+- Functions:
+
+  ```text
+  createStructure, createSparseStructure, solveStatic, stepStructure, solveSparseStatic,
+  stepSparseStructure, structureEnergy, elementStress, structureModes
+  ```
+
+- Re-exports: `SparseSolveError`, `SparseSolverOptions`, `SparseSolveReport`
+
+---
+
+### `functions/src/continuum/webgpu.ts` - WebGPU constants are stable bit flags. They need not be present on globalThis.
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./fluid` | `Fluid` | Import (type-only) |
+| `./granular` | `Granular` | Import (type-only) |
+| `./particle-shader` | `particleShader` | Import |
+| `./common` | `scalar` | Import |
+
+**Exports:**
+- Interfaces: `ParticleDevice`
+- Functions: `createWebGPUParticleStepper`
 
 ---
 
 <a id="functions-dynamics-dependencies"></a>
 
 ## Functions/dynamics Dependencies
+
+### `functions/src/dynamics/actions.ts` - actions module
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `BODY_FIELDS, BodyHandle, NumericInput, World` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../collision/pose` | `bodyPose, pointToWorld, pointToLocal` | Import |
+| `../collision/vector` | `add, sub, scale, cross, length` | Import |
+| `../world/planar` | `readWorldValue, readWorldVector` | Import |
+| `../world/mobility` | `constrainVelocity` | Import |
+| `../world/bodies` | `getBodyType` | Import |
+| `../world/handles` | `packHandle, requireSlot` | Import |
+| `./sample` | `worldInverseInertia` | Import |
+| `./loads` | `applyForce, applyTorque` | Import |
+| `./sleep` | `wakeSlot` | Import |
+| `../collision/queries` | `raycast` | Import |
+
+**Exports:**
+- Functions:
+
+  ```text
+  worldPoint, localPoint, velocityAtPoint, applyForceAtPoint, applyImpulse, applyAngularImpulse,
+  explode, bodyHandles, applyDrag, applyBuoyancy
+  ```
+
+
+---
+
+### `functions/src/dynamics/contact-response.ts` - contact-response module
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./partition` | `takesImpulse` | Import |
+| `./solver` | `applyImpulse, rowSpeed, Row` | Import |
+
+**Exports:**
+- Classes: `NormalResponse`
+- Interfaces: `ContactResponse`
+- Functions: `validateResponse`
+
+---
+
+### `functions/src/dynamics/controller.ts` - Apply frictionless, inelastic impulses to the dynamic bodies hit by a
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `COLLISION_DEFAULTS` |
+| `@danielsimonjr/physjs-core` | `World, ShapeDescriptor, NumericInput, BodyHandle, RayHit` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../world/planar` | `readWorldVector` | Import |
+| `../collision/queries` | `shapeCast, raycast, CastOptions, ShapeHit, ShapeCastHit` | Import |
+| `../collision/vector` | `add, dot, sub, scale, unit, length, cross` | Import |
+| `./actions` | `applyImpulse, velocityAtPoint` | Import |
+| `./pending-loads` | `PendingLoads, requireEnabledChassis` | Import |
+| `../collision/pose` | `bodyPose, directionToWorld, pointToWorld` | Import |
+| `../world/bodies` | `getBodyType` | Import |
+| `../world/handles` | `requireSlot, activeCollider` | Import |
+| `./sample` | `worldInverseInertia` | Import |
+
+**Exports:**
+- Interfaces: `CharacterAutostep`, `CharacterOptions`, `CharacterMove`, `CharacterHit`, `CharacterProposal`, `RayWheel`, `WheelContact`
+- Functions: `moveCharacter`, `solveCharacterCollisionImpulses`, `previewRayWheel`, `applyRayWheel`
+
+---
+
+### `functions/src/dynamics/friction-cone.ts` - friction-cone module
+
+**Exports:**
+- Functions: `projectFrictionCone`
+
+---
 
 ### `functions/src/dynamics/integrators.ts` - Integrator functions, keyed by the `INTEGRATOR_CATALOG` names. The type of
 
@@ -331,16 +4175,35 @@ The codebase is organized into the following modules:
 **Workspace Dependencies:**
 | Package | Import |
 |---------|--------|
-| `@danielsimonjr/physjs-core` | `BODY_FIELDS, BodyStore, IntegratorName` |
+| `@danielsimonjr/physjs-core` | `BODY_FIELDS, BodyStore, IntegratorName, World` |
 
 **Internal Dependencies:**
 | File | Imports | Type |
 |------|---------|------|
-| `./sample` | `SAMPLE_LAYOUT` | Import |
+| `../world/mobility` | `locksAt` | Import |
+| `./sample` | `SAMPLE_LAYOUT, worldInverseInertia` | Import |
 
 **Exports:**
-- Types: `IntegratorFn`
+- Interfaces: `IntegratorFns`
+- Functions: `positionModel`
 - Constants: `INTEGRATORS`
+
+---
+
+### `functions/src/dynamics/islands.ts` - islands module
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./partition` | `takesImpulse` | Import |
+| `./solver` | `solveRows, SolverBatch, SolverBody` | Import |
+| `./partition` | `Island` | Import (type-only) |
+| `./partition` | `partition` | Re-export |
+
+**Exports:**
+- Interfaces: `IslandJob`, `IslandResult`
+- Functions: `distribute`, `solveIslandJob`, `applyIslandResult`
+- Re-exports: `partition`
 
 ---
 
@@ -355,11 +4218,72 @@ The codebase is organized into the following modules:
 | File | Imports | Type |
 |------|---------|------|
 | `../world/handles` | `requireSlot` | Import |
-| `../world/validate` | `readValue` | Import |
+| `./sleep` | `wakeSlot` | Import |
+| `../world/planar` | `readWorldValue` | Import |
 
 **Exports:**
 - Types: `LoadAdder`
 - Constants: `applyForce`, `applyTorque`
+
+---
+
+### `functions/src/dynamics/partition.ts` - A dynamic rotor may have zero inverse translational mass but retain
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./solver` | `SolverBatch, Row, SolverBody` | Import (type-only) |
+
+**Exports:**
+- Interfaces: `Island`
+- Functions: `takesImpulse`, `partition`
+
+---
+
+### `functions/src/dynamics/pending-loads.ts` - A paused chassis can still be configured, but must not load a live road or soil.
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `BodyHandle, World` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../collision/pose` | `bodyPose` | Import |
+| `../collision/vector` | `cross, neg, sub, Vec` | Import |
+| `../world/bodies` | `getBodyType, isBodyEnabled` | Import |
+| `../world/handles` | `requireSlot` | Import |
+| `../world/storage` | `readColumn` | Import |
+| `./loads` | `applyForce, applyTorque` | Import |
+
+**Exports:**
+- Classes: `PendingLoads`
+- Functions: `requireEnabledChassis`
+
+---
+
+### `functions/src/dynamics/rolling.ts` - rolling module
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `eigSym3` |
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `CachedImpulse, ShapeDescriptor` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../collision/hull` | `hullInnerRadius` | Import |
+| `../collision/vector` | `AXES, add, dot, scale` | Import |
+
+**Exports:**
+- Interfaces: `RollingBlock`
+- Functions: `rollingLength`, `pointResistance`, `rollingBlock`, `seedResistance`, `sweepResistance`, `cacheResistance`, `totalResistance`
 
 ---
 
@@ -368,16 +4292,854 @@ The codebase is organized into the following modules:
 **External Dependencies:**
 | Package | Import |
 |---------|--------|
-| `@danielsimonjr/mathts-functions` | `dotMultiply, quaternionConjugate, quaternionRotate` |
+| `@danielsimonjr/mathts-functions` | `dotMultiply, mat3MulVec, quaternionConjugate, quaternionRotate` |
 
 **Workspace Dependencies:**
 | Package | Import |
 |---------|--------|
 | `@danielsimonjr/physjs-core` | `BODY_FIELDS, BodyTypeRecord, World` |
 
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../world/mobility` | `locksAt` | Import |
+
 **Exports:**
-- Functions: `loadSample`
+- Functions: `worldInverseInertia`, `loadSample`
 - Constants: `SAMPLE_LAYOUT`
+
+---
+
+### `functions/src/dynamics/sleep.ts` - Sleeping. A dynamic body whose speeds stay under the `SOLVER_DEFAULTS`
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `BODY_FIELDS, BODY_TYPES, SOLVER_DEFAULTS, BodyHandle, ContactManifold, World` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../world/events` | `emit` | Import |
+| `../world/handles` | `packHandle, requireSlot, disabledSlot` | Import |
+| `../collision/vector` | `length` | Import |
+
+**Exports:**
+- Functions: `wakeSlot`, `wakeTouched`, `updateSleep`, `isSleeping`, `wakeBody`
+
+---
+
+### `functions/src/dynamics/solver.ts` - The constraint solver: projected Gauss-Seidel over velocity rows. A row is a
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `quaternionConjugate, quaternionRotate` |
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `BODY_FIELDS, COMBINE_RULES, ColliderRecord, BODY_TYPES, MATERIAL_FIELDS, SOLVER_DEFAULTS, BodyHandle, JointHandle, CachedImpulse, CombineRule, ContactManifold, MaterialFieldName, World` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../collision/vector` | `AXES, add, cross, dot, length, scale, sub, unit, Vec` | Import |
+| `../collision/pose` | `colliderPose, directionToWorld` | Import |
+| `../world/mobility` | `locksAt` | Import |
+| `./partition` | `partition, takesImpulse` | Import |
+| `../world/handles` | `requireSlot, disabledSlot` | Import |
+| `../world/storage` | `readColumn` | Import |
+| `./sample` | `worldInverseInertia` | Import |
+| `./friction-cone` | `projectFrictionCone` | Import |
+| `./rolling` | `rollingBlock, rollingLength, pointResistance, seedResistance, sweepResistance, cacheResistance, totalResistance, RollingBlock` | Import |
+| `./contact-response` | `NormalResponse, ContactResponse` | Import |
+
+**Exports:**
+- Interfaces: `SolverBody`, `Row`, `SolvedContact`, `StepProfile`, `JointResponse`, `StepHooks`, `SolverBatch`
+- Types: `ContactMaterial`, `JointRowBuilder`
+- Functions:
+
+  ```text
+  responds, dominantView, applyImpulse, makeRow, coupledRow, coupleAnchorRows, pointRow, tangents,
+  cachedFor, prepareConstraints, rigidSweeps, solveRows
+  ```
+
+- Constants: `COMBINERS`, `rowSpeed`, `pairKey`, `cachedConstraintInertia`
+
+---
+
+<a id="functions-joints-dependencies"></a>
+
+## Functions/joints Dependencies
+
+### `functions/src/joints/axes.ts` - axes module
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `quaternionFromAxisAngle, quaternionMultiply` |
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `JointAxesMask, JointAxis, JointAxisControls, JointAxisMotor, JointRecord, NumericInput, World` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../collision/vector` | `add, AXES, cross, dot, length, scale, sub, unit, Vec` | Import |
+| `../world/planar` | `readWorldVector` | Import |
+| `../world/validate` | `readValue, rejectUnknownKeys, requireRecord` | Import |
+| `./coordinates` | `rotate, rotationError, twist, unwrap` | Import |
+
+**Exports:**
+- Functions: `checkedMask`, `checkAxis`, `checkedControls`, `secondary`, `axisGeometry`
+- Constants: `linearAxes`, `angularAxes`
+
+---
+
+### `functions/src/joints/coordinates.ts` - coordinates module
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `quaternionConjugate, quaternionMultiply, quaternionRotate` |
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `JointRecord` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../collision/vector` | `cross, dot, length, Vec` | Import |
+
+**Exports:**
+- Functions: `rotationError`, `twist`, `hingeAngle`, `unwrap`, `sphereCoordinates`, `wheelCoordinates`
+- Constants: `rotate`
+
+---
+
+### `functions/src/joints/joints.ts` - Adding, removing and reading joints. A descriptor is checked against its
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `quaternionConjugate, quaternionMultiply` |
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `JOINT_TYPES, BodyHandle, JointAxis, JointAxisMotor, JointDescriptor, JointHandle, JointRecord, JointTypeRecord, NumericInput, World` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../collision/pose` | `bodyPose, directionToLocal, pointToLocal, pointToWorld, directionToWorld` | Import |
+| `../collision/vector` | `add, cross, dot, length, sub, unit` | Import |
+| `../world/storage` | `readColumn` | Import |
+| `./settings` | `param, stops, motor, servo, drives, angularLimits, frequency, sphericalDrive, sphericalLimits, steeringDrive, moverDrive, specialControls, vectorDrive, checkedSpringSettings, JointSpring, MotorDrive, SphericalDrive, SphericalLimits, SteeringDrive` | Import |
+| `./planetary` | `removePlanetary` | Import |
+| `./transmission` | `transmissionGeometry` | Import |
+| `./coordinates` | `sphereCoordinates, wheelCoordinates, hingeAngle` | Import |
+| `./axes` | `angularAxes, axisGeometry, checkedControls, checkedMask, checkAxis, secondary` | Import |
+| `../dynamics/sleep` | `wakeSlot` | Import |
+| `../world/handles` | `requireSlot` | Import |
+| `../world/planar` | `readWorldVector` | Import |
+| `../world/validate` | `readValue, rejectUnknownKeys, requireRecord` | Import |
+
+**Exports:**
+- Functions:
+
+  ```text
+  addJoint, buildJointRecord, removeJoint, getJoint, updateHingeAngles, replaceJoint,
+  setJointLockedAxes, setJointAxisMotor, setJointAxisLimits, getJointAxisCoordinate, setJointMotor,
+  setJointServo, setJointSpring, setMotorDrive, getTransmissionState, getJointCoordinate,
+  setMoverDrive, setPogoSpring, getPogoState, setSphericalDrive, setSphericalLimits,
+  getSphericalAngles, setWheelSuspension, setWheelSteering, setWheelSteeringLimits, getWheelState,
+  setJointLimits, getJointReaction, removeBodyJoints, jointExcludes
+  ```
+
+
+---
+
+### `functions/src/joints/mimic.ts` - mimic module
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `quaternionFromAxisAngle, quaternionMultiply` |
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `JointHandle, World` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../world/validate` | `rejectUnknownKeys, requireRecord` | Import |
+| `../scenario` | `ScenarioJoint` | Import (type-only) |
+
+**Exports:**
+- Interfaces: `JointMimic`
+- Functions: `mimicGraph`, `bindMimics`
+
+---
+
+### `functions/src/joints/planetary.ts` - planetary module
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `BodyHandle, JointHandle, JointRecord, NumericInput, PlanetaryRecord, World` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../collision/vector` | `dot` | Import |
+| `../continuum/common` | `fields, scalar, vector` | Import |
+| `../dynamics/sleep` | `wakeSlot` | Import |
+| `../world/handles` | `requireSlot` | Import |
+| `./joints` | `getJointCoordinate` | Import |
+
+**Exports:**
+- Interfaces: `PlanetaryDescriptor`, `PlanetaryState`
+- Functions: `compilePlanetary`, `planetaryState`, `planetaryJoints`, `resetBodyPlanetaries`, `addPlanetary`, `removePlanetary`, `getPlanetaryState`
+
+---
+
+### `functions/src/joints/rows.ts` - Joint rows, built from the `JOINT_TYPES` modes: one builder per linear mode
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `BODY_FIELDS, JOINT_TYPES, JointAxesMask, BodyHandle, JointAxisMotor, SOLVER_DEFAULTS, AngularMode, JointRecord, JointHandle, JointTypeRecord, LinearMode, World` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../dynamics/partition` | `takesImpulse` | Import |
+| `./planetary` | `planetaryJoints` | Import |
+| `./transmission` | `transmissionGeometry` | Import |
+| `./axes` | `angularAxes, axisGeometry, linearAxes` | Import |
+| `./coordinates` | `rotate, rotationError, hingeAngle, sphereCoordinates, wheelCoordinates` | Import |
+| `../collision/vector` | `add, cross, dot, length, neg, scale, sub, unit, AXES` | Import |
+| `../world/handles` | `requireSlot` | Import |
+| `./joints` | `removeJoint` | Import |
+| `../dynamics/sleep` | `wakeSlot` | Import |
+| `../dynamics/solver` | `makeRow, applyImpulse, coupleAnchorRows, coupledRow, pointRow, rowSpeed, responds, tangents, JointRowBuilder, Row, SolverBody` | Import |
+
+**Exports:**
+- Functions: `applySpringLoads`
+- Constants: `jointRows`, `jointLinks`
+
+---
+
+### `functions/src/joints/settings.ts` - settings module
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `quaternionNormalize` |
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `JointDescriptor, JointTypeRecord, NumericInput, World` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../collision/vector` | `unit` | Import |
+| `../world/planar` | `readWorldVector` | Import |
+| `../world/validate` | `readValue, rejectUnknownKeys, requireRecord` | Import |
+
+**Exports:**
+- Types: `SphericalDrive`, `SphericalLimits`, `SteeringDrive`, `JointSpring`, `MotorDrive`
+- Functions:
+
+  ```text
+  param, stops, motor, servo, vectorDrive, drives, angularLimits, frequency, sphericalDrive,
+  sphericalLimits, steeringDrive, moverDrive, springSettings, checkedSpringSettings, specialControls
+  ```
+
+
+---
+
+### `functions/src/joints/transmission.ts` - transmission module
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `JointRecord` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../collision/vector` | `add, cross, dot, length, scale, sub, Vec` | Import |
+| `./coordinates` | `rotate` | Import |
+
+**Exports:**
+- Interfaces: `ShaftMount`
+- Functions: `transmissionGeometry`
+
+---
+
+<a id="functions-multibody-dependencies"></a>
+
+## Functions/multibody Dependencies
+
+### `functions/src/multibody/acceleration.ts` - acceleration module
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `BodyHandle, ContactManifold, World` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../collision/vector` | `add, cross, dot, length, scale, sub, Vec` | Import |
+| `../world/handles` | `requireSlot` | Import |
+| `./contact` | `ContactLink, ContactMechanism` | Import (type-only) |
+| `./dynamics` | `columns, MultibodyFrame` | Import |
+| `./model` | `Multibody` | Import (type-only) |
+| `./step` | `moveCoordinates` | Import |
+
+**Exports:**
+- Functions: `sampleAcceleration`, `derivativeBounds`, `limitProbe`, `contactFraction`
+
+---
+
+### `functions/src/multibody/cable-pulley.ts` - cable-pulley module
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `NumericInput` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../collision/vector` | `add, cross, dot, length, scale, sub, unit` | Import |
+| `../continuum/common` | `scalar, vector` | Import |
+
+**Exports:**
+- Interfaces: `PulleyOptions`, `Wheel`, `PulleyArc`
+- Functions: `pulley`, `cablePath`, `checkWrapStep`
+
+---
+
+### `functions/src/multibody/contact.ts` - Combine the signed Jacobians on each mechanism before solving. Common
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `COLLISION_DEFAULTS, COMBINE_RULES, MATERIAL_FIELDS, SOLVER_DEFAULTS, BodyHandle, ColliderRecord, ContactManifold, MaterialFieldName, World` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../collision/pose` | `bodyPose, colliderPose, directionToWorld` | Import |
+| `../collision/vector` | `add, cross, dot, neg, scale, sub, Vec` | Import |
+| `../continuum/common` | `scalar` | Import |
+| `../dynamics/sample` | `worldInverseInertia` | Import |
+| `../dynamics/sleep` | `wakeSlot` | Import |
+| `../dynamics/friction-cone` | `projectFrictionCone` | Import |
+| `../dynamics/rolling` | `rollingBlock, rollingLength, pointResistance, seedResistance, sweepResistance, cacheResistance, totalResistance, RollingBlock` | Import |
+| `../dynamics/solver` | `COMBINERS, rigidSweeps, SolverBatch, SolverBody, SolvedContact` | Import |
+| `../world/events` | `queueContactReports` | Import |
+| `../world/handles` | `requireSlot` | Import |
+| `./dynamics` | `columns, MultibodyFrame` | Import |
+| `./model` | `Multibody` | Import (type-only) |
+| `./step` | `prepareMotion, MotionPhase` | Import (type-only) |
+| `./warm-start` | `cacheLinkPoints, contactTangents, linkPatch, linkSeed` | Import |
+
+**Exports:**
+- Interfaces: `ContactMechanism`, `ContactLink`, `MultibodyContact`
+- Functions: `wakeLinkContacts`, `solveLinkContacts`
+
+---
+
+### `functions/src/multibody/continuous.ts` - continuous module
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `quaternionMultiply` |
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `BodyHandle, ColliderRecord, World` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../collision/pose` | `colliderPose, makePose, pointToWorld` | Import |
+| `../collision/rigid-sweep` | `rigidMotion, Motion` | Import |
+| `../collision/vector` | `length, scale, sub` | Import |
+| `../continuum/common` | `fields, finite, scalar` | Import |
+| `../world/continuous` | `continuousSlices, firstImpact, ContinuousOptions` | Import |
+| `./contact` | `MultibodyContact` | Import (type-only) |
+| `./dynamics` | `forwardKinematics` | Import |
+| `./model` | `Multibody` | Import (type-only) |
+| `./scene` | `MultibodySceneEntry` | Import (type-only) |
+| `./scene-joints` | `sceneRule, MultibodySceneJoint` | Import |
+| `./step` | `moveCoordinates` | Import |
+| `./acceleration` | `sampleAcceleration, derivativeBounds` | Import |
+
+**Exports:**
+- Types: `MultibodyContinuousOptions`
+- Functions: `linkImpact`, `continuousSceneStep`
+
+---
+
+### `functions/src/multibody/dynamics.ts` - dynamics module
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `choFactor, choSolve, quaternionConjugate, quaternionFromAxisAngle, quaternionMultiply, quaternionNormalize, quaternionRotate` |
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `NumericInput` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../collision/vector` | `AXES, add, cross, dot, scale, sub` | Import |
+| `../continuum/common` | `finite, vector, scalar` | Import |
+| `../world/validate` | `readValue` | Import |
+| `./loops` | `loopProjection` | Import |
+| `./model` | `checkedRotation, Multibody, MultibodyNode` | Import |
+
+**Exports:**
+- Interfaces: `MultibodyFrame`
+- Functions:
+
+  ```text
+  jointValues, forwardKinematics, subtreeEfforts, inverseDynamics, columns, assembleMass,
+  multibodyMassMatrix, multibodyJacobian, multibodyGeneralizedForce, forwardDynamics,
+  applyMultibodyImpulse, multibodyEnergy
+  ```
+
+
+---
+
+### `functions/src/multibody/ik.ts` - Right Jacobian inverse of the SO(3) logarithm. The local change of
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `quaternionMultiply, quaternionConjugate, quaternionLog, quaternionRotate` |
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `NumericInput` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../collision/vector` | `add, cross, dot, length, neg, scale, sub, Vec` | Import |
+| `../continuum/common` | `fields, scalar, vector` | Import |
+| `./model` | `checkedRotation, Multibody` | Import |
+| `./dynamics` | `forwardKinematics, columns` | Import |
+| `./step` | `moveCoordinates, solveBox` | Import |
+| `./spherical` | `projectOrientation` | Import |
+| `./loops` | `mimicGeometry, loopGeometry, planetaryGeometry` | Import |
+
+**Exports:**
+- Interfaces: `MultibodyTarget`, `InverseKinematicsOptions`, `InverseKinematicsResult`
+- Functions: `inverseKinematics`
+
+---
+
+### `functions/src/multibody/index.ts` - Package entry point for @danielsimonjr/physjs (re-exports 53 symbols)
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./model` | `createMultibody, setMultibodyDrive, setMultibodySphericalDrive, MultibodySphericalDrive, Multibody, MultibodyBase, MultibodyLink, MultibodyLoop, MultibodyMimic, MultibodyClosure, MultibodyDescriptor, MultibodyDrive, MultibodyNode` | Re-export |
+| `./dynamics` | `forwardKinematics, forwardDynamics, inverseDynamics, multibodyMassMatrix, multibodyEnergy, multibodyJacobian, multibodyGeneralizedForce, applyMultibodyImpulse, MultibodyFrame` | Re-export |
+| `./step` | `stepMultibody` | Re-export |
+| `./integration` | `multibodyFromUrdf, createUrdfMultibodyScene, setMultibodyTargets, multibodyContactFeedback` | Re-export |
+| `./ik` | `inverseKinematics, MultibodyTarget, InverseKinematicsOptions, InverseKinematicsResult` | Re-export |
+| `./scene` | `createMultibodyScene, stepMultibodyScene, stepMultibodyScenes, MultibodySceneContact, MultibodySceneEntry, MultibodyScenesOptions, MultibodyScene, MultibodySceneOptions` | Re-export |
+| `./continuous` | `MultibodyContinuousOptions` | Re-export (type-only) |
+| `./scene-cable` | `MultibodyCableGuide, MultibodyCableState` | Re-export (type-only) |
+| `./contact` | `MultibodyContact` | Re-export (type-only) |
+| `./loops` | `multibodyPlanetaryState, multibodyMimicState, multibodyLoopState, MultibodyLoopState` | Re-export |
+| `./scene-joints` | `createMultibodySceneJoint, multibodySceneJointState, setMultibodySceneJointDrive, MultibodySceneJointState, MultibodySceneJoint, MultibodySceneJointDescriptor` | Re-export |
+
+**Exports:**
+- Re-exports:
+
+  ```text
+  createMultibody, setMultibodyDrive, setMultibodySphericalDrive, MultibodySphericalDrive, Multibody,
+  MultibodyBase, MultibodyLink, MultibodyLoop, MultibodyMimic, MultibodyClosure, MultibodyDescriptor,
+  MultibodyDrive, MultibodyNode, forwardKinematics, forwardDynamics, inverseDynamics,
+  multibodyMassMatrix, multibodyEnergy, multibodyJacobian, multibodyGeneralizedForce,
+  applyMultibodyImpulse, MultibodyFrame, stepMultibody, multibodyFromUrdf, createUrdfMultibodyScene,
+  setMultibodyTargets, multibodyContactFeedback, inverseKinematics, MultibodyTarget,
+  InverseKinematicsOptions, InverseKinematicsResult, createMultibodyScene, stepMultibodyScene,
+  stepMultibodyScenes, MultibodySceneContact, MultibodySceneEntry, MultibodyScenesOptions,
+  MultibodyScene, MultibodySceneOptions, MultibodyContinuousOptions, MultibodyCableGuide,
+  MultibodyCableState, MultibodyContact, multibodyPlanetaryState, multibodyMimicState,
+  multibodyLoopState, MultibodyLoopState, createMultibodySceneJoint, multibodySceneJointState,
+  setMultibodySceneJointDrive, MultibodySceneJointState, MultibodySceneJoint,
+  MultibodySceneJointDescriptor
+  ```
+
+
+---
+
+### `functions/src/multibody/integration.ts` - integration module
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `quaternionConjugate, quaternionFromAxisAngle, quaternionMultiply, quaternionRotate` |
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `BodyHandle, World` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../collision/vector` | `neg, sub` | Import |
+| `../dynamics/solver` | `SolvedContact` | Import (type-only) |
+| `../joints/mimic` | `mimicGraph` | Import |
+| `../scenario` | `createScenario` | Import |
+| `../urdf` | `UrdfRobot` | Import (type-only) |
+| `../world/bodies` | `getBodyType` | Import |
+| `../world/planar` | `isPlanar, PLANAR_VIEWS` | Import |
+| `../world/targets` | `setKinematicTarget` | Import |
+| `./dynamics` | `applyMultibodyImpulse, forwardKinematics, MultibodyFrame` | Import |
+| `./model` | `createMultibody, Multibody, MultibodyLink` | Import |
+
+**Exports:**
+- Functions: `multibodyFromUrdf`, `createUrdfMultibodyScene`, `validateMapping`, `setMultibodyTargets`, `linkPoses`, `multibodyContactFeedback`
+
+---
+
+### `functions/src/multibody/loops.ts` - loops module
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `quaternionRotate, svd` |
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `PlanetaryRecord` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../joints/planetary` | `planetaryState` | Import |
+| `../collision/vector` | `AXES, add, cross, dot, length, scale, sub, Vec` | Import |
+| `../continuum/common` | `finite, scalar` | Import |
+| `./dynamics` | `columns, forwardKinematics, MultibodyFrame` | Import |
+| `./model` | `Multibody, MultibodyClosure, MultibodyMimic` | Import (type-only) |
+
+**Exports:**
+- Interfaces: `MultibodyLoopState`, `ProjectionRow`
+- Functions:
+
+  ```text
+  loopGeometry, multibodyLoopState, closureState, pseudoSolve, mimicGeometry, multibodyMimicState,
+  planetaryGeometry, multibodyPlanetaryState, loopProjection
+  ```
+
+
+---
+
+### `functions/src/multibody/model.ts` - model module
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `JOINT_TYPES, JointTypeName, PlanetaryRecord, NumericInput` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../collision/vector` | `unit` | Import |
+| `../continuum/common` | `fields, gravity, scalar, vector` | Import |
+| `../world/validate` | `readValue` | Import |
+| `../joints/planetary` | `compilePlanetary, PlanetaryDescriptor` | Import |
+| `../joints/mimic` | `mimicGraph, JointMimic` | Import |
+| `./spherical` | `swingTwist` | Import |
+
+**Exports:**
+- Interfaces:
+
+  ```text
+  MultibodyDrive, MultibodySphericalDrive, MultibodyLink, MultibodyBase, MultibodyLoop,
+  MultibodyClosure, MultibodyDescriptor, MultibodyNode, MultibodyMimic, Multibody
+  ```
+
+- Functions: `driveParameters`, `checkedRotation`, `compileClosure`, `createMultibody`, `setMultibodyDrive`, `setMultibodySphericalDrive`
+
+---
+
+### `functions/src/multibody/scene-cable.ts` - scene-cable module
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `quaternionRotate` |
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `NumericInput` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../collision/vector` | `add, cross, dot, scale, sub` | Import |
+| `../continuum/common` | `fields, finite, vector` | Import |
+| `./dynamics` | `columns, forwardKinematics, MultibodyFrame` | Import |
+| `./model` | `Multibody, MultibodyClosure` | Import (type-only) |
+| `./scene` | `MultibodyScene` | Import (type-only) |
+| `./cable-pulley` | `cablePath, checkWrapStep, pulley, PulleyOptions, PulleyArc` | Import |
+
+**Exports:**
+- Interfaces: `MultibodyCableState`
+- Types: `MultibodyCableGuide`, `Cable`
+- Functions: `bindCable`, `trialCable`, `cableGeometry`, `checkCableStep`, `cableJacobian`, `recordCable`, `cableState`
+
+---
+
+### `functions/src/multibody/scene-joints.ts` - Assign disjoint coordinate ranges to the trees in one connected component.
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `PlanetaryRecord` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../collision/vector` | `cross` | Import |
+| `../continuum/common` | `fields, finite` | Import |
+| `./contact` | `ContactMechanism` | Import (type-only) |
+| `./dynamics` | `forwardKinematics` | Import |
+| `./scene-rows` | `compileRule, sceneDrive, sceneRows, sceneState, SceneRule, MultibodySceneJointState, MultibodySceneJointDescriptor` | Import |
+| `./model` | `MultibodyDrive, Multibody, MultibodyNode, MultibodyMimic, MultibodyClosure` | Import (type-only) |
+| `./scene` | `MultibodyScene` | Import (type-only) |
+| `./scene-cable` | `bindCable, trialCable, checkCableStep` | Import |
+| `./step` | `prepareGroupMotion, MotionPart, MotionPhase` | Import |
+| `./scene-rows` | `MultibodySceneJointDescriptor, MultibodySceneJointState` | Re-export (type-only) |
+
+**Exports:**
+- Interfaces: `MultibodySceneJoint`
+- Functions: `createMultibodySceneJoint`, `sceneRule`, `multibodySceneJointState`, `setMultibodySceneJointDrive`, `sceneGroups`
+- Re-exports: `MultibodySceneJointDescriptor`, `MultibodySceneJointState`
+
+---
+
+### `functions/src/multibody/scene-rows.ts` - scene-rows module
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `quaternionConjugate, quaternionMultiply, quaternionRotate` |
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `NumericInput` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../collision/vector` | `AXES, add, cross, dot, length, scale, sub, unit, Vec` | Import |
+| `../continuum/common` | `scalar, vector` | Import |
+| `../dynamics/solver` | `tangents` | Import |
+| `../joints/transmission` | `transmissionGeometry, ShaftMount` | Import |
+| `../world/validate` | `readValue` | Import |
+| `./dynamics` | `columns, MultibodyFrame` | Import |
+| `./loops` | `MultibodyLoopState` | Import (type-only) |
+| `./model` | `checkedRotation, compileClosure, driveParameters, Multibody, MultibodyClosure, MultibodyDrive, MultibodyLoop` | Import |
+| `./spherical` | `rotationVector, swingTwist` | Import |
+| `./step` | `SceneRows` | Import (type-only) |
+| `./scene-cable` | `cableGeometry, cableJacobian, cableState, recordCable, Cable, MultibodyCableGuide, MultibodyCableState` | Import |
+
+**Exports:**
+- Interfaces: `MultibodySceneJointDescriptor`, `SceneRule`, `MultibodySceneJointState`
+- Functions: `sceneDrive`, `compileRule`, `sceneState`, `sceneRows`
+
+---
+
+### `functions/src/multibody/scene.ts` - scene module
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `BODY_TYPES, COLLISION_DEFAULTS, SOLVER_DEFAULTS, World, BodyHandle, ColliderDescriptor, NumericInput, ContactManifold` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../continuum/common` | `fields, scalar` | Import |
+| `../dynamics/integrators` | `INTEGRATORS, positionModel` | Import |
+| `../dynamics/sample` | `SAMPLE_LAYOUT, loadSample` | Import |
+| `../world/bodies` | `addBody, getBodyType, setPosition, setRotation` | Import |
+| `../world/colliders` | `addColliders` | Import |
+| `../world/snapshot` | `snapshot, restore` | Import |
+| `../world/step` | `beginStep` | Import |
+| `../dynamics/solver` | `solveRows, Row, SolverBatch` | Import |
+| `../world/handles` | `requireSlot, disabledSlot` | Import |
+| `../dynamics/sleep` | `wakeSlot` | Import |
+| `../joints/rows` | `jointLinks` | Import |
+| `./contact` | `solveLinkContacts, wakeLinkContacts, MultibodyContact, ContactLink, ContactMechanism` | Import |
+| `./continuous` | `continuousSceneStep, linkImpact, MultibodyContinuousOptions` | Import |
+| `./dynamics` | `forwardKinematics, jointValues` | Import |
+| `./integration` | `linkPoses, validateMapping` | Import |
+| `./model` | `Multibody` | Import (type-only) |
+| `./step` | `prepareCommit, trialState` | Import |
+| `./scene-joints` | `sceneGroups, MultibodySceneJoint` | Import |
+| `./acceleration` | `contactFraction, limitProbe` | Import |
+
+**Exports:**
+- Interfaces: `MultibodyScene`, `MultibodySceneOptions`, `MultibodySceneEntry`, `MultibodyScenesOptions`, `MultibodySceneContact`
+- Functions: `createMultibodyScene`, `stepMultibodyScene`, `stepMultibodyScenes`
+
+---
+
+### `functions/src/multibody/spherical.ts` - spherical module
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `quaternionConjugate, quaternionExp, quaternionFromAxisAngle, quaternionLog, quaternionMultiply, quaternionNormalize, quaternionRotate` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../collision/vector` | `add, cross, dot, length, neg, scale, unit` | Import |
+| `../joints/coordinates` | `twist` | Import |
+| `./model` | `MultibodyNode` | Import (type-only) |
+
+**Exports:**
+- Functions: `advanceOrientation`, `rotationVector`, `swingTwist`, `projectOrientation`, `sphericalError`
+
+---
+
+### `functions/src/multibody/step.ts` - Minimize 1/2 x^T A x - b^T x over bounds containing zero. Start feasible, advance
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `choFactor, choSolve, quaternionExp, quaternionMultiply, quaternionNormalize` |
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `NumericInput` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../continuum/common` | `finite, scalar` | Import |
+| `./dynamics` | `assembleMass, forwardKinematics, jointValues, subtreeEfforts, MultibodyFrame` | Import |
+| `./model` | `checkedRotation, Multibody` | Import |
+| `./spherical` | `advanceOrientation, projectOrientation, sphericalError, swingTwist` | Import |
+| `../collision/vector` | `cross, dot, unit` | Import |
+| `../dynamics/solver` | `tangents` | Import |
+| `./loops` | `loopProjection, pseudoSolve, ProjectionRow` | Import |
+
+**Exports:**
+- Interfaces: `SceneRows`, `MotionPart`
+- Types: `MotionPhase`
+- Functions: `solveBox`, `prepareMotion`, `prepareGroupMotion`, `moveCoordinates`, `stepMultibody`, `trialState`, `commitStep`, `prepareCommit`
+
+---
+
+### `functions/src/multibody/warm-start.ts` - warm-start module
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `SOLVER_DEFAULTS, CachedImpulse, ContactManifold, World` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../collision/pose` | `bodyPose, pointToLocal` | Import |
+| `../collision/vector` | `add, dot, scale, Vec` | Import |
+| `../dynamics/solver` | `cachedFor, pairKey, tangents` | Import |
+| `../dynamics/rolling` | `cacheResistance, RollingBlock` | Import |
+| `../world/handles` | `requireSlot` | Import |
+
+**Exports:**
+- Functions: `contactTangents`, `linkPatch`, `linkSeed`, `cacheLinkPoints`
+
+---
+
+<a id="functions-ros2-dependencies"></a>
+
+## Functions/ros2 Dependencies
+
+### `functions/src/ros2/mcap.ts` - mcap module
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../acquisition` | `SensorPacket` | Import (type-only) |
+| `./messages` | `ros2DepthImage, ros2Imu, ros2Lidar, ros2MagneticField, ros2NavSatFix, ros2Radar, Ros2Message, Ros2Type` | Import |
+| `./writer` | `Writer` | Import |
+
+**Exports:**
+- Interfaces: `Ros2Record`
+- Functions: `ros2SensorRecord`, `encodeRos2Mcap`
+
+---
+
+### `functions/src/ros2/messages.ts` - messages module
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `BodyHandle, World` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../instruments` | `DepthFrame, ImuSample, LidarReturn, RadarReturn, ScanFrame` | Import (type-only) |
+| `../collision/pose` | `bodyPose, directionToLocal` | Import |
+| `../world/bodies` | `getLinearVelocity, getAngularVelocity` | Import |
+| `./writer` | `Writer` | Import |
+
+**Exports:**
+- Interfaces: `Ros2Message`, `Ros2Transform`, `Ros2JointSample`
+- Types: `Ros2Type`
+- Functions:
+
+  ```text
+  ros2Clock, ros2Imu, ros2MagneticField, ros2NavSatFix, ros2DepthImage, ros2Lidar, ros2Radar,
+  ros2Transforms, ros2Odometry, ros2JointState, ros2Twist, readRos2Twist
+  ```
+
+
+---
+
+### `functions/src/ros2/writer.ts` - writer module
+
+**Exports:**
+- Classes: `Writer`
 
 ---
 
@@ -400,15 +5162,193 @@ The codebase is organized into the following modules:
 **Internal Dependencies:**
 | File | Imports | Type |
 |------|---------|------|
+| `./mobility` | `constrainVelocity` | Import |
+| `../dynamics/sleep` | `wakeSlot` | Import |
+| `../joints/planetary` | `resetBodyPlanetaries` | Import |
+| `../joints/joints` | `removeBodyJoints` | Import |
+| `./voxels` | `detachVoxelNeighbors` | Import |
+| `./colliders` | `refreshBodyCollisions, removeBodyColliders` | Import |
 | `./handles` | `packHandle, requireSlot, slotOf` | Import |
 | `./storage` | `FIELD_NAMES, allocateSlot, readColumn, releaseSlot, writeColumn` | Import |
-| `./validate` | `readValue, rejectUnknownKeys, requireRecord` | Import |
+| `./planar` | `isPlanar, PLANAR_VIEWS, readWorldValue` | Import |
+| `./validate` | `rejectUnknownKeys, requireRecord` | Import |
 
 **Exports:**
 - Interfaces: `FieldGetter`
 - Types: `FieldSetter`
-- Functions: `addBody`, `removeBody`, `hasBody`, `bodyCount`, `getBodyType`, `getMass`
+- Functions:
+
+  ```text
+  refreshDerived, writeMassProperties, addBody, isBodyEnabled, setBodyEnabled, removeBody, hasBody,
+  bodyCount, getBodyType, getMass
+  ```
+
 - Constants: `getPosition`, `getRotation`, `getLinearVelocity`, `getAngularVelocity`, `setPosition`, `setRotation`, `setLinearVelocity`, `setAngularVelocity`
+
+---
+
+### `functions/src/world/body-solver.ts` - body-solver module
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `SOLVER_DEFAULTS, BodyHandle, BodySolverOptions, World` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../dynamics/sleep` | `wakeSlot` | Import |
+| `./bodies` | `getBodyType` | Import |
+| `./colliders` | `clearContactImpulses` | Import |
+| `./handles` | `requireSlot` | Import |
+| `./validate` | `rejectUnknownKeys, requireRecord` | Import |
+
+**Exports:**
+- Functions: `getBodySolverOptions`, `setBodySolverOptions`
+
+---
+
+### `functions/src/world/chains.ts` - chains module
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `COLLISION_DEFAULTS, MATERIAL_FIELDS, BodyHandle, ChainHandle, ChainRecord, ColliderHandle, MaterialFieldName, NumericInput, World` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../collision/dynamic-tree` | `createDynamicTree` | Import |
+| `../collision/terrain` | `chain2d, SurfaceOptions` | Import |
+| `./colliders` | `commitChainSegments, getCollider, readMaterial, setColliderMaterial` | Import |
+| `./handles` | `requireSlot` | Import |
+| `./validate` | `readValue, rejectUnknownKeys, requireRecord` | Import |
+
+**Exports:**
+- Interfaces: `AttachedChainOptions`, `ChainTopology`
+- Types: `ChainMaterial`
+- Functions:
+
+  ```text
+  getChain, hasChain, getParentChain, getChainSegments, getBodyChains, addChain, setChainVertices,
+  spliceChainVertices, getChainMaterial, setChainMaterial, removeChain
+  ```
+
+
+---
+
+### `functions/src/world/collider-mass.ts` - collider-mass module
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `quaternionConjugate, quaternionNormalize, quaternionToRotationMatrix, rotateTensor` |
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `ColliderMassProperties, ShapeDescriptor, World` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./planar` | `readWorldVector` | Import |
+| `./validate` | `readValue, rejectUnknownKeys, requireRecord` | Import |
+
+**Exports:**
+- Functions: `planarTriangle`, `firstVertexMass`, `readMassOverride`, `fixedTensor`
+
+---
+
+### `functions/src/world/colliders.ts` - Colliders: a shape plus a density, attached to a body. A dynamic body's mass
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `massProperties, eigSym3, mat3ToQuat, quaternionMultiply, quaternionRotate, parallelAxis, quaternionConjugate, quaternionNormalize, quaternionToRotationMatrix, rotateTensor, MassPropertyShape` |
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `BODY_FIELDS, BODY_TYPES, InteractionGroups, COMBINE_RULES, MaterialRules, NumericInput, MATERIAL_FIELDS, SHAPES, MaterialFieldName, BodyHandle, ChainHandle, ColliderDescriptor, ContactEventThresholds, ColliderHandle, ColliderRecord, VoxelBlock, ShapeDescriptor, World` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../collision/half-space` | `isHalfSpace` | Import |
+| `../collision/chain` | `chainSettings` | Import |
+| `../collision/surface-contact` | `contactFaces, acceptSurfaceContact` | Import |
+| `../collision/skin` | `pairSkin, skinRoundoff` | Import |
+| `../collision/broadphase` | `contactAabb, groupsMatch` | Import |
+| `../collision/dynamic-tree` | `createDynamicTree` | Import |
+| `../collision/narrowphase` | `proximity` | Import |
+| `../collision/pose` | `colliderPose` | Import |
+| `../collision/proxy` | `shapeProxy` | Import |
+| `../joints/joints` | `jointExcludes` | Import |
+| `../collision/round` | `roundMass` | Import |
+| `../collision/rounded-mass` | `roundedCoreMass, roundedMass` | Import |
+| `../collision/shapes` | `validateShape` | Import |
+| `./collider-mass` | `firstVertexMass, planarTriangle, fixedTensor, readMassOverride` | Import |
+| `./bodies` | `refreshDerived, writeMassProperties` | Import |
+| `./handles` | `requireSlot` | Import |
+| `./validate` | `readParam, readValue, rejectUnknownKeys, requireRecord` | Import |
+| `./planar` | `readWorldRotation, readWorldVector` | Import |
+| `../dynamics/sleep` | `wakeBody` | Import |
+| `../collision/vector` | `length, add, sub` | Import |
+
+**Exports:**
+- Interfaces: `PrincipalCompound`
+- Types: `ColliderShapeEdit`
+- Functions:
+
+  ```text
+  copyShape, setColliderEventThresholds, groups, principalCompound, addColliders, addCollider,
+  removeColliders, removeCollider, getColliderContactSkin, setColliderContactSkin, setColliderEnabled,
+  setSensor, setCollisionGroups, setSolverGroups, getCollider, removeBodyColliders, requireWorldShape,
+  recomputeMass, setMaterialRules, setSurfaceVelocity, setColliderMaterial, readMaterial, setDensity,
+  setColliderMass, setColliderShapes, clearBodyImpulses, clearContactImpulses, refreshBodyCollisions,
+  setColliderShape, commitChainSegments, validateVoxelTemplate, commitVoxelBoxes
+  ```
+
+
+---
+
+### `functions/src/world/continuous.ts` - continuous module
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `quaternionSlerp, quaternionLog, quaternionMultiply, quaternionExp` |
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `BODY_TYPES, COLLISION_DEFAULTS, BodyHandle, ColliderHandle, ColliderRecord, ContactManifold, World` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../collision/half-space` | `isHalfSpace` | Import |
+| `../collision/dynamic-tree` | `createDynamicTree` | Import |
+| `../collision/broadphase` | `groupsMatch, aabbOverlap` | Import |
+| `../collision/pose` | `bodyPose, colliderPose, pointToWorld, Pose` | Import |
+| `../collision/contacts` | `colliderProxy` | Import |
+| `../collision/vector` | `add, length, scale, sub, neg` | Import |
+| `../collision/surface-contact` | `contactFaces, acceptSurfaceContact` | Import |
+| `../collision/skin` | `contactPadding, pairSkin` | Import |
+| `../collision/narrowphase` | `Proximity` | Import (type-only) |
+| `../collision/sweep` | `sweep` | Import |
+| `../collision/rigid-sweep` | `rigidMotion, motionBounds, rigidSweep, sample, Motion` | Import |
+| `../dynamics/sample` | `worldInverseInertia` | Import |
+| `../dynamics/integrators` | `positionModel` | Import |
+| `../joints/joints` | `jointExcludes` | Import |
+| `./handles` | `requireSlot, activeCollider` | Import |
+| `./step` | `step` | Import |
+| `./snapshot` | `restore, snapshot` | Import |
+
+**Exports:**
+- Interfaces: `ContinuousImpact`, `ContinuousOptions`
+- Functions: `continuousImpact`, `firstImpact`, `stepContinuous`, `stepSelected`, `continuousSlices`
 
 ---
 
@@ -422,17 +5362,35 @@ The codebase is organized into the following modules:
 **Workspace Dependencies:**
 | Package | Import |
 |---------|--------|
-| `@danielsimonjr/physjs-core` | `INTEGRATOR_CATALOG, SUPPORTED_DIMS, WORLD_DEFAULTS, World, WorldOptions` |
+| `@danielsimonjr/physjs-core` | `INTEGRATOR_CATALOG, SOLVER_DEFAULTS, SUPPORTED_DIMS, WORLD_DEFAULTS, World, WorldOptions` |
 
 **Internal Dependencies:**
 | File | Imports | Type |
 |------|---------|------|
 | `./handles` | `MAX_BODIES` | Import |
 | `./storage` | `createBodyStore` | Import |
+| `./planar` | `PLANAR_VIEWS` | Import |
 | `./validate` | `readValue, rejectUnknownKeys, requireRecord` | Import |
 
 **Exports:**
 - Functions: `createWorld`
+
+---
+
+### `functions/src/world/events.ts` - The event queue. `step` queues `EVENT_TYPES` events in the world; the caller
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `ContactManifold, PhysicsEvent, World` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../dynamics/solver` | `pairKey` | Import |
+
+**Exports:**
+- Functions: `emit`, `drainEvents`, `updateTouching`, `queueContactReports`
 
 ---
 
@@ -441,30 +5399,191 @@ The codebase is organized into the following modules:
 **Workspace Dependencies:**
 | Package | Import |
 |---------|--------|
-| `@danielsimonjr/physjs-core` | `BodyHandle, BodyStore` |
+| `@danielsimonjr/physjs-core` | `BodyHandle, BodyStore, ColliderRecord, World` |
 
 **Exports:**
-- Functions: `packHandle`, `slotOf`, `requireSlot`
+- Functions: `packHandle`, `slotOf`, `requireSlot`, `disabledSlot`, `activeCollider`
 - Constants: `MAX_BODIES`, `GENERATION_LIMIT`
 
 ---
 
-### `functions/src/world/step.ts` - Advances the world by `dt` seconds: every live body whose type integrates is
+### `functions/src/world/island-step.ts` - island-step module
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `quaternionSlerp` |
 
 **Workspace Dependencies:**
 | Package | Import |
 |---------|--------|
-| `@danielsimonjr/physjs-core` | `BODY_FIELDS, BODY_TYPES, VALUE_RULES, BodyTypeRecord, World` |
+| `@danielsimonjr/physjs-core` | `BODY_FIELDS, BODY_TYPES, SOLVER_DEFAULTS, BodyHandle, ContactManifold, PhysicsEvent, World` |
 
 **Internal Dependencies:**
 | File | Imports | Type |
 |------|---------|------|
-| `../dynamics/integrators` | `INTEGRATORS` | Import |
-| `../dynamics/sample` | `SAMPLE_LAYOUT, loadSample` | Import |
+| `../collision/contacts` | `planContacts` | Import |
+| `../collision/pose` | `bodyPose` | Import |
+| `../collision/vector` | `add, scale, sub` | Import |
+| `../dynamics/solver` | `pairKey, ContactMaterial, SolvedContact, StepHooks, StepProfile` | Import |
+| `../dynamics/sleep` | `updateSleep` | Import |
+| `../joints/rows` | `jointLinks` | Import |
+| `./handles` | `packHandle` | Import |
 | `./storage` | `FIELD_NAMES` | Import |
 
 **Exports:**
-- Functions: `step`
+- Functions: `hasIslandSubsteps`, `integrateIslands`
+
+---
+
+### `functions/src/world/mobility.ts` - mobility module
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `BODY_TYPES, BODY_FIELDS, BodyHandle, BodyTypeName, NumericInput, World` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./events` | `emit` | Import |
+| `./bodies` | `getBodyType, refreshDerived, writeMassProperties` | Import |
+| `./colliders` | `clearBodyImpulses, recomputeMass` | Import |
+| `./handles` | `packHandle, requireSlot` | Import |
+| `./planar` | `readWorldValue, readWorldVector` | Import |
+| `./validate` | `readValue, rejectUnknownKeys, requireRecord` | Import |
+| `../dynamics/sleep` | `wakeSlot` | Import |
+
+**Exports:**
+- Interfaces: `AxisLocks`
+- Functions:
+
+  ```text
+  setAxisLocks, getAxisLocks, constrainVelocity, setGravity, sleepBody, setBodyType,
+  setMassProperties, setDamping, setGravityScale, locksAt
+  ```
+
+
+---
+
+### `functions/src/world/observations.ts` - observations module
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `BodyHandle, CachedImpulse, ColliderHandle, PhysicsEvent, TouchingPair, World` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../collision/broadphase` | `eligiblePair, groupsMatch, contactAabb, aabbOverlap` | Import |
+| `../collision/contacts` | `planContacts` | Import |
+| `../dynamics/actions` | `bodyHandles` | Import |
+| `../dynamics/sleep` | `isSleeping` | Import |
+| `../dynamics/solver` | `SolvedContact, StepHooks` | Import (type-only) |
+| `./bodies` | `getBodyType, getPosition, getRotation` | Import |
+| `./handles` | `activeCollider, requireSlot` | Import |
+| `./step` | `step` | Import |
+
+**Exports:**
+- Interfaces: `BodyMoveEvent`, `RigidStepReport`, `ActiveContact`
+- Functions: `stepWithReports`, `getBodyContacts`, `getColliderContacts`, `getSensorOverlaps`, `querySensorOverlaps`
+
+---
+
+### `functions/src/world/parallel.ts` - parallel module
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `World` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../collision/jobs` | `solveCollisionJob, readCollisionResult, CollisionJob` | Import |
+| `./step` | `beginStep, beginDetection, beginIslandStep` | Import |
+| `./island-step` | `hasIslandSubsteps` | Import |
+| `./snapshot` | `snapshot` | Import |
+| `../wasm` | `createWasmPhases` | Import |
+| `../dynamics/solver` | `solveRows, StepHooks` | Import |
+| `../dynamics/islands` | `applyIslandResult, solveIslandJob, distribute, partition, IslandJob, IslandResult` | Import |
+
+**Exports:**
+- Interfaces: `ParallelOptions`, `SolverReport`
+- Types: `PhysicsJob`, `PhysicsResult`, `SolverWorker`
+- Functions: `runPhysicsJob`, `createParallelStepper`
+
+---
+
+### `functions/src/world/planar.ts` - 2-D worlds on the 3-D engine. A `dims: 2` world is the plane z = 0 of the
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `quaternionFromAxisAngle, quaternionLog` |
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `BODY_FIELDS, BodyFieldName, NumericInput, PlanarView, ValueRule, World` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./handles` | `disabledSlot` | Import |
+| `./validate` | `readValue, ValueSchema` | Import |
+
+**Exports:**
+- Interfaces: `PlanarViewFns`
+- Functions: `readWorldValue`, `flattenBodies`
+- Constants: `PLANAR_VIEWS`, `isPlanar`, `readWorldVector`, `readWorldRotation`
+
+---
+
+### `functions/src/world/snapshot.ts` - `snapshot`, `restore` and `checksum`. A snapshot is the whole world, encoded
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `BODY_FIELDS, World` |
+
+**Exports:**
+- Functions: `snapshot`, `restore`, `checksum`, `encodeEnvelope`, `decodeEnvelope`
+- Constants: `SNAPSHOT_FORMAT`
+
+---
+
+### `functions/src/world/step.ts` - `step`: one time step. The integrator's velocity phase applies gravity,
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `BODY_FIELDS, BODY_TYPES, MATERIAL_FIELDS, MaterialFieldName, ContactManifold, SOLVER_DEFAULTS, VALUE_RULES, BodyTypeRecord, BodyHandle, World` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./island-step` | `hasIslandSubsteps, integrateIslands` | Import |
+| `./handles` | `disabledSlot` | Import |
+| `../collision/broadphase` | `groupsMatch` | Import |
+| `../dynamics/islands` | `partition` | Import |
+| `../dynamics/contact-response` | `validateResponse` | Import |
+| `../collision/contacts` | `planContacts` | Import |
+| `../dynamics/integrators` | `INTEGRATORS, positionModel` | Import |
+| `../dynamics/sample` | `SAMPLE_LAYOUT, loadSample` | Import |
+| `../dynamics/sleep` | `updateSleep, wakeTouched` | Import |
+| `../dynamics/solver` | `prepareConstraints, cachedConstraintInertia, solveRows, StepHooks, SolvedContact, ContactMaterial` | Import |
+| `../joints/joints` | `updateHingeAngles` | Import |
+| `../joints/rows` | `applySpringLoads, jointLinks, jointRows` | Import |
+| `./events` | `updateTouching, queueContactReports` | Import |
+| `./planar` | `flattenBodies, readWorldVector` | Import |
+| `./targets` | `startTargets, finishTargets` | Import |
+| `./mobility` | `constrainVelocity` | Import |
+| `./storage` | `FIELD_NAMES` | Import |
+
+**Exports:**
+- Functions: `step`, `stepWithPhases`, `beginIslandStep`, `beginDetection`, `beginStep`
 
 ---
 
@@ -486,6 +5605,32 @@ The codebase is organized into the following modules:
 
 ---
 
+### `functions/src/world/targets.ts` - targets module
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `quaternionConjugate, quaternionLog, quaternionMultiply, quaternionNormalize` |
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `BODY_TYPES, BodyHandle, World, NumericInput` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../collision/pose` | `bodyPose` | Import |
+| `../collision/vector` | `scale, sub, neg` | Import |
+| `./bodies` | `getBodyType` | Import |
+| `./handles` | `requireSlot` | Import |
+| `./planar` | `readWorldVector, readWorldRotation` | Import |
+
+**Exports:**
+- Functions: `setKinematicTarget`, `startTargets`, `finishTargets`
+
+---
+
 ### `functions/src/world/validate.ts` - Input checks shared by every PhysJS entry point. Schemas come from the core
 
 **Workspace Dependencies:**
@@ -494,8 +5639,38 @@ The codebase is organized into the following modules:
 | `@danielsimonjr/physjs-core` | `VALUE_RULES, ValueRule` |
 
 **Exports:**
-- Interfaces: `ValueSchema`
-- Functions: `readValue`, `requireRecord`, `rejectUnknownKeys`
+- Interfaces: `ValueSchema`, `ParamSchema`
+- Functions: `readValue`, `requireRecord`, `rejectUnknownKeys`, `readParam`
+
+---
+
+### `functions/src/world/voxels.ts` - voxels module
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `MATERIAL_FIELDS, BodyHandle, ColliderDescriptor, ColliderHandle, NumericInput, VoxelBlock, VoxelGridHandle, VoxelGridRecord, VoxelSettings, World` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./colliders` | `commitVoxelBoxes, validateVoxelTemplate` | Import |
+| `../collision/pose` | `bodyPose, pointToLocal` | Import |
+| `../collision/voxel-contact` | `parallelFrames` | Import |
+| `./handles` | `requireSlot` | Import |
+| `./validate` | `readValue, rejectUnknownKeys, requireRecord` | Import |
+
+**Exports:**
+- Interfaces: `VoxelOptions`, `VoxelEdit`
+- Types: `VoxelData`
+- Functions:
+
+  ```text
+  voxels, getVoxelGrid, getVoxelColliders, getParentVoxelGrid, getBodyVoxelGrids, getVoxel,
+  addVoxelGrid, setVoxels, setVoxel, setVoxelGridSettings, combineVoxelStates, separateVoxelStates,
+  removeVoxelGrid, detachVoxelNeighbors
+  ```
+
 
 ---
 
@@ -506,38 +5681,92 @@ The codebase is organized into the following modules:
 
 | File | Imports From | Exports To |
 |------|--------------|------------|
-| `core/src/index` | 10 files | 0 files |
-| `core/src/catalog/freeze` | 0 files | 6 files |
-| `functions/src/index` | 6 files | 0 files |
-| `core/src/catalog/body-fields` | 2 files | 3 files |
-| `core/src/types/world` | 4 files | 1 file |
-| `functions/src/world/handles` | 0 files | 5 files |
-| `core/src/catalog/body-types` | 2 files | 2 files |
-| `core/src/catalog/integrators` | 1 file | 3 files |
-| `core/src/catalog/value-rules` | 1 file | 3 files |
-| `core/src/config` | 2 files | 2 files |
-| `core/src/types/numeric` | 0 files | 4 files |
-| `functions/src/world/bodies` | 3 files | 1 file |
-| `functions/src/world/create-world` | 3 files | 1 file |
-| `functions/src/world/step` | 3 files | 1 file |
-| `functions/src/world/storage` | 1 file | 3 files |
-| `functions/src/world/validate` | 0 files | 4 files |
-| `core/src/catalog/shapes` | 2 files | 1 file |
-| `core/src/types/body` | 2 files | 1 file |
-| `functions/src/dynamics/loads` | 2 files | 1 file |
-| `core/src/types/shape` | 1 file | 1 file |
-| `functions/src/collision/shapes` | 1 file | 1 file |
-| `functions/src/dynamics/integrators` | 1 file | 1 file |
-| `functions/src/dynamics/sample` | 0 files | 2 files |
-| `core/bun-test-preload` | 0 files | 0 files |
-| `functions/bun-test-preload` | 0 files | 0 files |
+| `functions/src/collision/vector` | 0 files | 112 files |
+| `functions/src/index` | 72 files | 0 files |
+| `functions/src/continuum/common` | 1 file | 67 files |
+| `functions/src/world/validate` | 0 files | 57 files |
+| `functions/src/collision/pose` | 3 files | 52 files |
+| `functions/src/world/handles` | 0 files | 55 files |
+| `functions/src/world/bodies` | 10 files | 44 files |
+| `functions/src/world/colliders` | 20 files | 24 files |
+| `functions/src/dynamics/solver` | 10 files | 28 files |
+| `functions/src/box-recording` | 26 files | 6 files |
+| `functions/src/joints/joints` | 12 files | 19 files |
+| `functions/src/continuum/index` | 29 files | 1 file |
+| `functions/src/collision/queries` | 19 files | 9 files |
+| `functions/src/scenario` | 21 files | 7 files |
+| `functions/src/world/planar` | 2 files | 26 files |
+| `functions/src/world/step` | 17 files | 10 files |
+| `functions/src/collision/broadphase` | 8 files | 18 files |
+| `functions/src/continuum/soft-surface` | 19 files | 7 files |
+| `functions/src/dynamics/actions` | 10 files | 16 files |
+| `functions/src/dynamics/sleep` | 3 files | 23 files |
+| `functions/src/continuum/soft-body` | 12 files | 13 files |
+| `functions/src/collision/contacts` | 10 files | 14 files |
+| `functions/src/multibody/scene` | 19 files | 4 files |
+| `functions/src/world/continuous` | 17 files | 4 files |
+| `functions/src/world/mobility` | 7 files | 14 files |
+| `functions/src/box-snapshot` | 18 files | 2 files |
+| `functions/src/collision/shape-kernels` | 9 files | 11 files |
+| `functions/src/continuum/soft-step` | 18 files | 2 files |
+| `functions/src/multibody/model` | 6 files | 14 files |
+| `core/src/index` | 19 files | 0 files |
+| `functions/src/collision/proxy` | 4 files | 15 files |
+| `functions/src/collision/rigid-sweep` | 11 files | 8 files |
+| `functions/src/multibody/contact` | 14 files | 5 files |
+| `functions/src/collision/half-space` | 3 files | 15 files |
+| `functions/src/box-mass` | 10 files | 7 files |
+| `functions/src/continuum/soft-cluster-joint` | 11 files | 6 files |
+| `functions/src/continuum/solid` | 7 files | 10 files |
+| `functions/src/multibody/dynamics` | 5 files | 12 files |
+| `functions/src/soil` | 9 files | 8 files |
+| `functions/src/box-continuous` | 15 files | 1 file |
 
 ---
 
 <a id="circular-dependency-analysis"></a>
 ## Circular Dependency Analysis
 
-**No circular dependencies detected.**
+**16 cyclic components detected** (strongly connected components of the import graph):
+
+- **Runtime components**: 2 (16 files; require attention)
+- **Type-only components**: 14 (71 files; a type-only import closes each cycle)
+
+### Runtime Cyclic Components
+
+Each component holds a cycle of runtime imports, and the cycle can cause issues. Each line shows the shortest cycle through the first member:
+
+- functions/src/collision/broadphase.ts -> functions/src/joints/joints.ts -> functions/src/dynamics/sleep.ts -> functions/src/world/events.ts -> functions/src/dynamics/solver.ts -> functions/src/world/mobility.ts -> functions/src/world/colliders.ts -> functions/src/collision/broadphase.ts
+  - Members (14): `functions/src/collision/broadphase.ts`, `functions/src/collision/surface-contact.ts`, `functions/src/collision/voxel-contact.ts`, `functions/src/dynamics/contact-response.ts`, `functions/src/dynamics/sample.ts`, `functions/src/dynamics/sleep.ts`, `functions/src/dynamics/solver.ts`, `functions/src/joints/joints.ts`, `functions/src/joints/planetary.ts`, `functions/src/world/bodies.ts`, `functions/src/world/colliders.ts`, `functions/src/world/events.ts`, `functions/src/world/mobility.ts`, `functions/src/world/voxels.ts`
+- functions/src/multibody/dynamics.ts -> functions/src/multibody/loops.ts -> functions/src/multibody/dynamics.ts
+  - Members (2): `functions/src/multibody/dynamics.ts`, `functions/src/multibody/loops.ts`
+
+### Type-Only Cyclic Components
+
+Each component needs a type-only import to close its cycle. Type imports are erased at runtime. Each line shows the shortest cycle through the first member:
+
+- functions/src/box-contacts.ts -> functions/src/box-snapshot.ts -> functions/src/box-contacts.ts
+  - Members (2): `functions/src/box-contacts.ts`, `functions/src/box-snapshot.ts`
+- functions/src/box-continuous.ts -> functions/src/box-filters.ts -> functions/src/box-recording.ts -> functions/src/box-continuous.ts
+  - Members (6): `functions/src/box-continuous.ts`, `functions/src/box-filters.ts`, `functions/src/box-queries.ts`, `functions/src/box-recording.ts`, `functions/src/box-wind.ts`, `functions/src/box-world.ts`
+- functions/src/collision/broadphase.ts -> functions/src/joints/joints.ts -> functions/src/dynamics/sleep.ts -> functions/src/world/events.ts -> functions/src/dynamics/solver.ts -> functions/src/world/mobility.ts -> functions/src/world/colliders.ts -> functions/src/collision/broadphase.ts
+  - Members (15): `functions/src/collision/broadphase.ts`, `functions/src/collision/surface-contact.ts`, `functions/src/collision/voxel-contact.ts`, `functions/src/dynamics/contact-response.ts`, `functions/src/dynamics/partition.ts`, `functions/src/dynamics/sample.ts`, `functions/src/dynamics/sleep.ts`, `functions/src/dynamics/solver.ts`, `functions/src/joints/joints.ts`, `functions/src/joints/planetary.ts`, `functions/src/world/bodies.ts`, `functions/src/world/colliders.ts`, `functions/src/world/events.ts`, `functions/src/world/mobility.ts`, `functions/src/world/voxels.ts`
+- functions/src/collision/queries.ts -> functions/src/collision/rigid-sweep.ts -> functions/src/collision/queries.ts
+  - Members (2): `functions/src/collision/queries.ts`, `functions/src/collision/rigid-sweep.ts`
+- functions/src/continuum/adaptive-spatial.ts -> functions/src/continuum/adaptive.ts -> functions/src/continuum/adaptive-spatial.ts
+  - Members (2): `functions/src/continuum/adaptive-spatial.ts`, `functions/src/continuum/adaptive.ts`
+- functions/src/continuum/beam-geometry.ts -> functions/src/continuum/frame.ts -> functions/src/continuum/beam-geometry.ts
+  - Members (2): `functions/src/continuum/beam-geometry.ts`, `functions/src/continuum/frame.ts`
+- functions/src/continuum/modes.ts -> functions/src/continuum/structure.ts -> functions/src/continuum/modes.ts
+  - Members (3): `functions/src/continuum/modes.ts`, `functions/src/continuum/sparse-solver.ts`, `functions/src/continuum/structure.ts`
+- functions/src/continuum/nonlinear.ts -> functions/src/continuum/solid.ts -> functions/src/continuum/nonlinear.ts
+  - Members (2): `functions/src/continuum/nonlinear.ts`, `functions/src/continuum/solid.ts`
+- functions/src/continuum/soft-axial-overlap.ts -> functions/src/continuum/soft-overlap.ts -> functions/src/continuum/soft-surface.ts -> functions/src/continuum/soft-cluster.ts -> functions/src/continuum/soft-step.ts -> functions/src/continuum/soft-recovery.ts -> functions/src/continuum/soft-rigid-overlap.ts -> functions/src/continuum/soft-axial-overlap.ts
+  - Members (21): `functions/src/continuum/soft-axial-overlap.ts`, `functions/src/continuum/soft-ball-overlap.ts`, `functions/src/continuum/soft-cluster-constraint.ts`, `functions/src/continuum/soft-cluster-drive.ts`, `functions/src/continuum/soft-cluster-frame.ts`, `functions/src/continuum/soft-cluster-joint.ts`, `functions/src/continuum/soft-cluster.ts`, `functions/src/continuum/soft-contact.ts`, `functions/src/continuum/soft-deformable.ts`, `functions/src/continuum/soft-overlap.ts`, `functions/src/continuum/soft-recovery.ts`, `functions/src/continuum/soft-rigid-overlap.ts`, `functions/src/continuum/soft-step.ts`, `functions/src/continuum/soft-surface.ts`, `functions/src/joints/mimic.ts`, `functions/src/multibody/dynamics.ts`, `functions/src/multibody/loops.ts`, `functions/src/multibody/model.ts`, `functions/src/multibody/spherical.ts`, `functions/src/scenario.ts`, `functions/src/soft-cluster-scenario.ts`
+- functions/src/instrument-options.ts -> functions/src/instruments.ts -> functions/src/instrument-options.ts
+  - Members (2): `functions/src/instrument-options.ts`, `functions/src/instruments.ts`
+- ... and 4 more
+
 ---
 
 <a id="visual-dependency-graph"></a>
@@ -545,99 +5774,219 @@ The codebase is organized into the following modules:
 
 ```mermaid
 graph TD
+    subgraph Unknown
+        N0[bench.mjs]
+        N1[build.mjs]
+        N2[integrate]
+    end
+
     subgraph Core
-        N0[bun-test-preload]
-        N1[config]
-        N2[index]
+        N3[bun-test-preload]
+        N4[config]
+        N5[index]
     end
 
     subgraph Core/catalog
-        N3[body-fields]
-        N4[body-types]
-        N5[freeze]
-        N6[integrators]
-        N7[shapes]
-        N8[value-rules]
+        N6[body-fields]
+        N7[body-types]
+        N8[collision-cores]
+        N9[events]
+        N10[freeze]
+        N11[integrators]
+        N12[joints]
+        N13[materials]
+        N14[shapes]
+        N15[value-rules]
     end
 
     subgraph Core/types
-        N9[body]
-        N10[numeric]
-        N11[shape]
-        N12[world]
+        N16[body]
+        N17[collider]
+        N18[collision]
+        N19[events]
+        N20[joint]
+        N21[numeric]
+        N22[shape]
+        N23[solver]
+        N24[world]
     end
 
     subgraph Functions
-        N13[bun-test-preload]
-        N14[index]
+        N25[bun-test-preload]
+        N26[acquisition]
+        N27[articulated-track]
+        N28[box-contacts]
+        N29[box-continuous]
+        N30[box-events]
+        N31[box-filters]
+        N32[box-geometry]
+        N33[box-inertia]
+        N34[box-joint-image]
+        N35[...40 more]
     end
 
     subgraph Functions/collision
-        N15[shapes]
+        N36[broadphase]
+        N37[chain]
+        N38[compound-faces]
+        N39[contacts]
+        N40[decompose-planar]
+        N41[decompose-volume]
+        N42[decomposition]
+        N43[dynamic-tree]
+        N44[gjk]
+        N45[half-space]
+        N46[...30 more]
+    end
+
+    subgraph Functions/continuum
+        N47[adaptive-spatial]
+        N48[adaptive]
+        N49[beam-geometry]
+        N50[cohesive]
+        N51[common]
+        N52[coupling]
+        N53[finite-plastic]
+        N54[fluid]
+        N55[frame]
+        N56[granular]
+        N57[...43 more]
     end
 
     subgraph Functions/dynamics
-        N16[integrators]
-        N17[loads]
-        N18[sample]
+        N58[actions]
+        N59[contact-response]
+        N60[controller]
+        N61[friction-cone]
+        N62[integrators]
+        N63[islands]
+        N64[loads]
+        N65[partition]
+        N66[pending-loads]
+        N67[rolling]
+        N68[...3 more]
+    end
+
+    subgraph Functions/joints
+        N69[axes]
+        N70[coordinates]
+        N71[joints]
+        N72[mimic]
+        N73[planetary]
+        N74[rows]
+        N75[settings]
+        N76[transmission]
+    end
+
+    subgraph Functions/multibody
+        N77[acceleration]
+        N78[cable-pulley]
+        N79[contact]
+        N80[continuous]
+        N81[dynamics]
+        N82[ik]
+        N83[index]
+        N84[integration]
+        N85[loops]
+        N86[model]
+        N87[...7 more]
+    end
+
+    subgraph Functions/ros2
+        N88[mcap]
+        N89[messages]
+        N90[writer]
     end
 
     subgraph Functions/world
-        N19[bodies]
-        N20[create-world]
-        N21[handles]
-        N22[step]
-        N23[storage]
-        N24[validate]
+        N91[bodies]
+        N92[body-solver]
+        N93[chains]
+        N94[collider-mass]
+        N95[colliders]
+        N96[continuous]
+        N97[create-world]
+        N98[events]
+        N99[handles]
+        N100[island-step]
+        N101[...10 more]
     end
 
-    N3 --> N5
-    N3 --> N8
-    N4 --> N3
-    N4 --> N5
-    N6 --> N5
-    N7 --> N5
-    N7 --> N8
-    N8 --> N5
-    N1 --> N5
-    N1 --> N6
-    N2 --> N3
-    N2 --> N4
-    N2 --> N6
-    N2 --> N7
-    N2 --> N8
-    N2 --> N1
-    N2 --> N9
-    N2 --> N10
-    N2 --> N11
-    N2 --> N12
-    N9 --> N4
+    N6 --> N10
+    N6 --> N15
+    N7 --> N10
+    N8 --> N10
     N9 --> N10
     N11 --> N10
-    N12 --> N3
-    N12 --> N6
-    N12 --> N1
     N12 --> N10
-    N15 --> N24
-    N16 --> N18
-    N17 --> N21
-    N17 --> N24
+    N12 --> N15
+    N13 --> N10
+    N13 --> N15
+    N14 --> N8
+    N14 --> N10
     N14 --> N15
-    N14 --> N17
-    N14 --> N19
-    N14 --> N20
-    N14 --> N21
-    N14 --> N22
-    N19 --> N21
-    N19 --> N23
-    N19 --> N24
+    N15 --> N10
+    N4 --> N10
+    N4 --> N11
+    N5 --> N6
+    N5 --> N7
+    N5 --> N8
+    N5 --> N9
+    N5 --> N11
+    N5 --> N12
+    N5 --> N13
+    N5 --> N14
+    N5 --> N15
+    N5 --> N4
+    N5 --> N16
+    N5 --> N17
+    N5 --> N18
+    N5 --> N19
+    N5 --> N23
+    N5 --> N20
+    N5 --> N21
+    N5 --> N22
+    N5 --> N24
+    N16 --> N7
+    N16 --> N21
+    N17 --> N13
+    N17 --> N21
+    N17 --> N16
+    N17 --> N22
+    N18 --> N16
+    N18 --> N17
+    N19 --> N9
+    N19 --> N16
+    N19 --> N17
+    N20 --> N12
+    N20 --> N16
     N20 --> N21
-    N20 --> N23
-    N20 --> N24
-    N22 --> N16
-    N22 --> N18
-    N22 --> N23
-    N23 --> N21
+    N22 --> N21
+    N23 --> N18
+    N23 --> N4
+    N23 --> N16
+    N23 --> N17
+    N24 --> N16
+    N24 --> N6
+    N24 --> N11
+    N24 --> N4
+    N24 --> N17
+    N24 --> N18
+    N24 --> N19
+    N24 --> N20
+    N24 --> N23
+    N24 --> N21
+    N26 --> N51
+    N26 --> N99
+    N27 --> N51
+    N27 --> N58
+    N27 --> N66
+    N27 --> N71
+    N27 --> N91
+    N27 --> N95
+    N27 --> N99
+    N28 --> N39
+    N29 --> N30
 ```
 
 ---
@@ -647,21 +5996,21 @@ graph TD
 
 | Category | Count |
 |----------|-------|
-| Total Source Files | 38 |
-| Subsystems | 7 |
-| Total Lines of Code | 2111 |
-| Total Exports | 156 |
-| Total Re-exports | 77 |
-| Total Classes | 0 |
-| Total Interfaces | 17 |
-| Total Functions | 22 |
-| Total Type Guards | 0 |
+| Total Source Files | 458 |
+| Subsystems | 12 |
+| Total Lines of Code | 101228 |
+| Total Exports | 2013 |
+| Total Re-exports | 568 |
+| Total Classes | 16 |
+| Total Interfaces | 430 |
+| Total Functions | 841 |
+| Total Type Guards | 8 |
 | Total Enums | 0 |
-| Type-only Imports | 25 |
-| Runtime Cyclic Components | 0 |
-| Type-only Cyclic Components | 0 |
-| Files in Runtime Cycles | 0 |
-| Files in Type-only Cycles | 0 |
+| Type-only Imports | 291 |
+| Runtime Cyclic Components | 2 |
+| Type-only Cyclic Components | 14 |
+| Files in Runtime Cycles | 16 |
+| Files in Type-only Cycles | 71 |
 
 ---
 

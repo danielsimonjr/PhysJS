@@ -23,10 +23,12 @@ const BATCH = 256;
 const VELOCITY_WIDTH = 13;
 const POSITION_WIDTH = 6;
 
+/** Settings for the WebAssembly integration kernel. */
 export interface WasmOptions {
   /** Auto-select SIMD where the runtime validates the embedded kernel. */
   readonly simd?: 'auto' | 'required' | 'off';
 }
+/** Stepper backed by a WebAssembly instance. */
 export type WasmStepper = typeof step & { readonly simd: boolean };
 
 /**
@@ -42,6 +44,7 @@ export function createWasmStepper(options: WasmOptions = {}): WasmStepper {
   return Object.assign(advance, { simd });
 }
 
+/** Initialize the integration phases with the selected SIMD mode. */
 export function createWasmPhases(options: WasmOptions = {}) {
   const { simd: mode = 'auto' } = options;
   if (!['auto', 'required', 'off'].includes(mode)) throw new RangeError('invalid SIMD option');

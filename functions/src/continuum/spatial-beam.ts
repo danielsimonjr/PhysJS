@@ -24,8 +24,10 @@ import { spatialElement, type SpatialMember, type SpatialMemberResult } from './
 
 export type { SpatialMember, SpatialMemberResult } from './spatial-element';
 
+/** Beam node in three dimensions. */
 export type SpatialBeamNode = SpatialNode;
 
+/** Geometry, loads and solver inputs for a spatial beam. */
 export interface SpatialBeamOptions {
   readonly nodes: readonly SpatialBeamNode[];
   readonly elements: readonly BeamElement[];
@@ -34,11 +36,13 @@ export interface SpatialBeamOptions {
   readonly damping?: number;
 }
 
+/** State of a three-dimensional beam model. */
 export interface SpatialBeam extends SpatialState {
   readonly type: 'spatial-beam';
   readonly elements: readonly SpatialMember[];
 }
 
+/** Computed response of a spatial beam. */
 export interface SpatialBeamResponse {
   readonly elastic: number;
   readonly kinetic: number;
@@ -48,9 +52,11 @@ export interface SpatialBeamResponse {
   readonly elements: SpatialMemberResult[];
 }
 
+/** Spatial beam model with a sparse tangent matrix. */
 export interface SparseSpatialBeam extends Omit<SpatialBeam, 'type'> {
   readonly type: 'sparse-spatial-beam';
 }
+/** Beam response with a sparse tangent matrix. */
 export interface SparseSpatialBeamResponse extends Omit<SpatialBeamResponse, 'tangent'> {
   readonly tangent: CsrMatrix;
 }
@@ -81,13 +87,16 @@ function initialize(options: SpatialBeamOptions, sparse: boolean) {
   });
   return { ...state, elements: members };
 }
+/** Build the spatial beam and its nodal state. */
 export function createSpatialBeam(options: SpatialBeamOptions): SpatialBeam {
   return { ...initialize(options, false), type: 'spatial-beam' };
 }
+/** Initialize the nodes and elements of a sparse spatial beam. */
 export function createSparseSpatialBeam(options: SpatialBeamOptions): SparseSpatialBeam {
   return { ...initialize(options, true), type: 'sparse-spatial-beam' };
 }
 
+/** Read the rotation of a beam node. */
 export function spatialBeamRotation(s: Model, i: number) {
   return spatialRotation(s, i);
 }
@@ -114,6 +123,7 @@ function assemble(s: Model, displacement: Float64Array, rotation: Float64Array, 
   return { elastic, kinetic, internal, elements };
 }
 
+/** Evaluate the beam response for the current state. */
 export function spatialBeamResponse(
   s: SpatialBeam,
   displacement = s.displacement,
@@ -123,6 +133,7 @@ export function spatialBeamResponse(
   return { ...assemble(s, displacement, rotation, matrix.add), tangent: matrix.finish() };
 }
 
+/** Assemble the beam response and sparse tangent matrix. */
 export function sparseSpatialBeamResponse(
   s: SparseSpatialBeam,
   displacement = s.displacement,
@@ -144,6 +155,7 @@ function law(s: Model): SpatialLaw<SpatialMemberResult> {
   };
 }
 
+/** Solve the spatial beam equilibrium equations. */
 export function solveSpatialBeam(
   s: SpatialBeam,
   options: SolidSolverOptions = {}
@@ -162,6 +174,7 @@ export function stepSpatialBeam(
   return solveSpatial(s, options, law(s), dt);
 }
 
+/** Solve for equilibrium of a sparse spatial beam. */
 export function solveSparseSpatialBeam(
   s: SparseSpatialBeam,
   options: SparseSpatialSolverOptions = {}
@@ -169,6 +182,7 @@ export function solveSparseSpatialBeam(
   return solveSparseSpatial(s, options, law(s));
 }
 
+/** Advance a sparse spatial beam by one time step. */
 export function stepSparseSpatialBeam(
   s: SparseSpatialBeam,
   dt: number,

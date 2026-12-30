@@ -26,6 +26,7 @@ function dimensions(width: number, height: number): void {
 
 const SCAN_FIELDS = ['azimuths', 'elevations', 'minRange', 'maxRange', 'groups'];
 
+/** Validate and resolve scanning instrument options. */
 export function readScanOptions(options: ScanOptions, radar: boolean) {
   fields(radar ? 'radar' : 'lidar', options, radar ? [...SCAN_FIELDS, 'carrierHz'] : SCAN_FIELDS);
   if (radar) scalar('carrierHz', (options as RadarOptions).carrierHz);
@@ -42,6 +43,7 @@ export function readScanOptions(options: ScanOptions, radar: boolean) {
   return { azimuths: az, elevations: el, minRange, maxRange, groups };
 }
 
+/** Validate and resolve depth sensor settings. */
 export function readDepthOptions(options: DepthOptions) {
   fields('depth', options, ['width', 'height', 'verticalFov', 'near', 'far', 'groups']);
   const { width, height, verticalFov, near = 0, far, groups } = options;

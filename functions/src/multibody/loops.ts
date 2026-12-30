@@ -56,6 +56,7 @@ export function loopGeometry(m: Multibody, frames: MultibodyFrame[], loop: Multi
   return { pointA: a.point, pointB: b.point, rows };
 }
 
+/** Current measurements of a multibody loop closure. */
 export interface MultibodyLoopState {
   readonly pointA: number[];
   readonly pointB: number[];
@@ -69,6 +70,7 @@ export interface MultibodyLoopState {
   readonly force: number[];
 }
 
+/** Read the closure state of the named loop. */
 export function multibodyLoopState(m: Multibody, id: string): MultibodyLoopState {
   const loop = m.loops?.find((c) => c.id === id);
   if (!loop) throw new RangeError('unknown multibody loop ' + id);
@@ -131,6 +133,7 @@ export interface ProjectionRow {
   bias: number;
 }
 
+/** Resolve the geometric relation between the source and follower links. */
 export function mimicGeometry(m: Multibody, loop: MultibodyMimic) {
   const source = m.links[loop.a]!,
     follower = m.links[loop.b]!;
@@ -176,6 +179,7 @@ export function planetaryGeometry(m: Multibody, loop: PlanetaryRecord<number>): 
   return { loop, jac, direction: loop.coefficients, error: phase - loop.phase, bias: 0 };
 }
 
+/** Read the current phase, shaft speeds and signed reactions in port order. */
 export function multibodyPlanetaryState(m: Multibody, id: string) {
   const p = m.planetaries?.find((p) => p.id === id);
   if (!p) throw new RangeError('unknown planetary ' + id);
@@ -185,6 +189,7 @@ export function multibodyPlanetaryState(m: Multibody, id: string) {
   });
 }
 
+/** Compute the projection for loop constraints. */
 export function loopProjection(
   m: Multibody,
   frames: MultibodyFrame[],

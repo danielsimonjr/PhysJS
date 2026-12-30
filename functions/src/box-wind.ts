@@ -16,6 +16,7 @@ import { applyForceAtPoint, velocityAtPoint } from './dynamics/actions';
 import { isSleeping, wakeBody } from './dynamics/sleep';
 import { getBodyType, isBodyEnabled } from './world/bodies';
 
+/** Controls for the wind load on a moving surface. */
 export interface WindOptions {
   /** Multiplier of the surface velocity in the relative flow. Defaults to 1. */
   readonly drag?: number;
@@ -29,6 +30,7 @@ export interface WindOptions {
   readonly wake?: boolean;
 }
 
+/** Aerodynamic load and its point of application. */
 export interface WindLoad {
   readonly point: readonly number[];
   readonly force: readonly number[];
@@ -85,6 +87,7 @@ export function applyWind(
   );
 }
 
+/** Apply the recorded wind load to the body of a collider. */
 export function applyBoxWind(world: World, c: ColliderRecord, r: Payload) {
   const wind = r.vec(),
     drag = r.number(),

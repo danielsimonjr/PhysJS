@@ -3,6 +3,7 @@ import { fields, finite, scalar } from './common';
 import { reduced } from './sparse-solver';
 import type { SparseStructure, StructuralMode } from './structure';
 
+/** Controls for the sparse vibration mode solver. */
 export interface SparseModeOptions {
   /** Number of Ritz vectors retained between iterations, at least the requested count. */
   readonly blockSize?: number;
@@ -16,6 +17,7 @@ export interface SparseModeOptions {
   readonly preconditioner?: 'ic0' | 'jacobi' | 'none';
 }
 
+/** Convergence information for the sparse mode calculation. */
 export interface SparseModeReport {
   readonly converged: boolean;
   readonly reason: 'converged' | 'iteration-limit' | 'breakdown' | 'negative-eigenvalue';
@@ -32,6 +34,7 @@ export interface SparseModeReport {
   readonly tolerances: readonly number[];
 }
 
+/** Failure of the sparse vibration mode solver. */
 export class SparseModeError extends RangeError {
   constructor(readonly report: SparseModeReport) {
     super(`Sparse modal analysis failed (${report.reason}) after ${report.iterations} iterations`);

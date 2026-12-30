@@ -5,7 +5,7 @@
 - [Scenario files](design/SCENARIOS.md)
 - [WebAssembly integration](design/WASM.md)
 - [Design guides](design/)
-- [Architecture reports](architecture/)
+- [Architecture overview](architecture/OVERVIEW.md), [data flow](architecture/DATAFLOW.md) and [reports](architecture/)
 
 ## Website
 

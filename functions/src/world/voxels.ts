@@ -21,10 +21,12 @@ import { readValue, rejectUnknownKeys, requireRecord } from './validate';
 /** Rows and packed integers are grid indices. Packed floats are sample points
  * relative to the grid origin, converted by flooring each coordinate / size. */
 export type VoxelData = readonly NumericInput[] | Int32Array | Float32Array | Float64Array;
+/** Settings for a grid of voxel colliders. */
 export interface VoxelOptions extends Partial<VoxelSettings> {
   /** Lower corner of cell zero in body-local metres. */
   readonly origin?: NumericInput;
 }
+/** Change to one cell of a voxel grid. */
 export interface VoxelEdit {
   readonly cell: NumericInput;
   readonly filled: boolean;
@@ -209,10 +211,12 @@ export function getVoxelGrid(world: World, id: VoxelGridHandle) {
   return grid && structuredClone(grid);
 }
 
+/** List the colliders of a live voxel grid. */
 export function getVoxelColliders(world: World, id: VoxelGridHandle): ColliderHandle[] {
   return [...live(world, id).handles];
 }
 
+/** Find the voxel grid that owns a collider. */
 export function getParentVoxelGrid(
   world: World,
   collider: ColliderHandle
@@ -220,6 +224,7 @@ export function getParentVoxelGrid(
   return world.colliders.byHandle.get(collider)?.voxel?.grid;
 }
 
+/** List the voxel grids attached to a body. */
 export function getBodyVoxelGrids(world: World, body: BodyHandle): VoxelGridHandle[] {
   requireSlot(world.bodies, body);
   const ids: VoxelGridHandle[] = [];
@@ -493,6 +498,7 @@ export function setVoxels(world: World, id: VoxelGridHandle, edits: readonly Vox
   publish(world, new Map([[id, { ...grid, cells: [...cells.values()].sort(compare) }]]));
 }
 
+/** Update a voxel and its collision representation. */
 export function setVoxel(
   world: World,
   id: VoxelGridHandle,
@@ -578,6 +584,7 @@ export function separateVoxelStates(world: World, a: VoxelGridHandle, b: VoxelGr
     );
 }
 
+/** Remove the grid and its associated collision geometry. */
 export function removeVoxelGrid(world: World, id: VoxelGridHandle): void {
   const grid = live(world, id);
   const changes = new Map<VoxelGridHandle, VoxelGridRecord | undefined>([[id, undefined]]);

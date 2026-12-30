@@ -4,6 +4,7 @@ import type { UrdfRobot } from './urdf';
 import { driveUrdfMotor, type UrdfMotorCommand } from './urdf-motor';
 import { rejectUnknownKeys, requireRecord } from './world/validate';
 
+/** Named mapping between an actuator and a robot joint. */
 export interface UrdfTransmission {
   readonly name: string;
   readonly joint: string;
@@ -14,6 +15,7 @@ export interface UrdfTransmission {
   readonly actuatorInterfaces: readonly string[];
 }
 
+/** Position, speed and effort on one side of a transmission. */
 export interface TransmissionState {
   readonly position: number;
   readonly speed: number;
@@ -48,6 +50,7 @@ export function transmissionToJoint(
   };
 }
 
+/** Convert joint position, speed and effort to actuator units. */
 export function transmissionToActuator(
   { reduction: n, offset }: Ratio,
   state: TransmissionState
@@ -66,6 +69,7 @@ function transmission(robot: UrdfRobot, actuator: string) {
   return tx;
 }
 
+/** Read the position and speed of the named actuator. */
 export function getUrdfActuatorCoordinate(robot: UrdfRobot, actuator: string) {
   const tx = transmission(robot, actuator);
   const handle = robot.joints.get(tx.joint);

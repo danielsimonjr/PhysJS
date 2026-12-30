@@ -28,6 +28,7 @@ import {
   type SoftClusterJointOptions,
 } from './soft-cluster-joint';
 
+/** Geometry and response at one end of a cluster joint. */
 export interface SoftClusterJointSide {
   readonly center: readonly number[];
   readonly anchor: readonly number[];
@@ -38,6 +39,7 @@ export interface SoftClusterJointSide {
   readonly particleImpulses?: readonly (readonly number[])[];
 }
 
+/** Reactions at the two ends of a soft cluster joint. */
 export interface SoftClusterJointReaction {
   readonly type: SoftClusterJointOptions['type'];
   readonly a: SoftClusterJointSide;
@@ -179,6 +181,7 @@ function responses(a: Parts, b: Parts) {
   });
 }
 
+/** Build solver constraints for a prepared cluster joint. */
 export function clusterConstraint(prepared: PreparedClusterJoint, dt: number, bodyOf: BodyOf) {
   const { a, settings: o, joint } = prepared;
   const b = typeof prepared.b === 'number' ? bodyOf(prepared.b) : prepared.b;

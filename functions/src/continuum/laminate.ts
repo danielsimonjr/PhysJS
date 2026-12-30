@@ -19,6 +19,7 @@ export interface ShellLayer {
   readonly angle?: number;
 }
 
+/** Shell element with a stack of material layers. */
 export interface LayeredShellElement {
   readonly nodes: readonly number[];
   /** Perfectly bonded plies, from local negative Z to positive Z. */
@@ -27,6 +28,7 @@ export interface LayeredShellElement {
   readonly pressure?: number;
 }
 
+/** Face of a layer in a shell section. */
 export interface ShellLayerFace {
   /** Signed distance from the geometric midsurface in m. */
   z: number;
@@ -36,6 +38,7 @@ export interface ShellLayerFace {
   stress: number[];
 }
 
+/** Computed response at a shell layer. */
 export interface ShellLayerResponse {
   angle: number;
   bottom: ShellLayerFace;
@@ -56,6 +59,7 @@ interface Ply {
   transverse: number[][];
 }
 
+/** Properties of the layered shell section. */
 export interface Section {
   readonly layers: readonly Ply[];
   readonly membrane: number[][];
@@ -188,6 +192,7 @@ export function section(layers: readonly ShellLayer[]): Section {
   };
 }
 
+/** Evaluate the response of one ply. */
 export function layerResponse(
   layer: Ply,
   strain: number[],

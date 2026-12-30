@@ -212,6 +212,7 @@ function integrate(profile: Profile, lo: number, hi: number, faces: Plane[], out
   return bisect(0, 1, 0);
 }
 
+/** Compute the intersection of a soft shell and an axial shape. */
 export function axialIntersection(shell: Shell, shape: AxialShape, pose: Pose) {
   const r = shape.radius,
     h = shape.halfHeight / r;

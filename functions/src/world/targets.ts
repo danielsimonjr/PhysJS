@@ -38,6 +38,7 @@ export function setKinematicTarget(
   (world.targets ??= new Map()).set(body, target);
 }
 
+/** Prepare motion toward the pending body targets. */
 export function startTargets(world: World, dt: number): void {
   if (!world.targets) return;
   const { typeIndex, fields } = world.bodies;
@@ -61,6 +62,7 @@ export function startTargets(world: World, dt: number): void {
   }
 }
 
+/** Finalize target poses at the end of the step. */
 export function finishTargets(world: World): void {
   if (!world.targets) return;
   const { typeIndex, fields } = world.bodies;

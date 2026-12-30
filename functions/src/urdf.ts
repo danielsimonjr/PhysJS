@@ -38,6 +38,7 @@ export * from './urdf-transmission';
 export { commandUrdfMotor, type UrdfMotorCommand } from './urdf-motor';
 export { parseUrdfObj, parseUrdfStl, type UrdfMesh } from './urdf-mesh';
 
+/** Node in the parsed robot description. */
 export interface UrdfNode {
   readonly nodeName: string;
   readonly nodeType: number;
@@ -50,6 +51,7 @@ export interface UrdfNode {
 /** Coefficients use PhysJS units. Supplied friction and restitution use minimum mixing. */
 export type UrdfContactMaterial = Readonly<Partial<Record<MaterialFieldName, number>>>;
 
+/** Controls for loading a robot description. */
 export interface UrdfOptions {
   /** Material for physical bodies with no explicit override. */
   readonly defaultContactMaterial?: UrdfContactMaterial;
@@ -73,11 +75,13 @@ export interface UrdfOptions {
   readonly cylinderSides?: number;
 }
 
+/** Position and orientation in the robot model. */
 export interface UrdfPose {
   readonly position: number[];
   readonly rotation: number[];
 }
 
+/** Robot assembled from a URDF description. */
 export interface UrdfRobot extends LoadedScenario {
   readonly name: string;
   readonly root: string;

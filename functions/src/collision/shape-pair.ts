@@ -17,6 +17,7 @@ import { validateShape } from './shapes';
 import { sweep } from './sweep';
 import { add, scale, sub, type Vec } from './vector';
 
+/** Geometry and placement of a shape for a pair query. */
 export interface ShapePose {
   readonly shape: ShapeDescriptor;
   /** World position, metres. Defaults to the origin. */
@@ -25,6 +26,7 @@ export interface ShapePose {
   readonly rotation?: NumericInput;
 }
 
+/** Initial pose and travel over the query interval. */
 export interface ShapeMotion extends ShapePose {
   /** Linear travel of the pivot over the full interval, metres. */
   readonly displacement?: NumericInput;
@@ -34,6 +36,7 @@ export interface ShapeMotion extends ShapePose {
   readonly pivot?: NumericInput;
 }
 
+/** Separation and witness data for a pair of shapes. */
 export interface ShapeDistance {
   /** Unsigned distance in metres, zero on contact or penetration. */
   readonly distance: number;
@@ -47,6 +50,7 @@ export interface ShapeDistance {
   readonly pointB: number[];
 }
 
+/** Bounds and tolerances for a search for first contact. */
 export interface ImpactOptions {
   /** End of the search interval in [0,1]. Defaults to one. */
   readonly maxFraction?: number;
@@ -54,6 +58,7 @@ export interface ImpactOptions {
   readonly targetDistance?: number;
 }
 
+/** Distance data and time fraction at the first impact. */
 export interface ShapeImpact extends ShapeDistance {
   /** Fraction of the full supplied motion at the first hit. */
   readonly fraction: number;

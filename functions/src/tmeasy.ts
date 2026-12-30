@@ -15,6 +15,7 @@ export interface TMeasyCurve {
   readonly slidingForce: Pair;
 }
 
+/** Parameters for the TMeasy tire force model. */
 export interface TMeasyModel {
   readonly model: 'tmeasy';
   /** Reference and maximum handling loads, N. */
@@ -45,6 +46,7 @@ function perLoad([a, b]: Pair, q: number) {
   return a + (q - 1) * (0.5 * b - a);
 }
 
+/** Validate the tire parameters and return the checked model. */
 export function checkedTMeasy(m: TMeasyModel): TMeasyModel {
   fields('TMeasy tire', m, [
     'model',

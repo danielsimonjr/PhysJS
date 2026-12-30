@@ -18,6 +18,7 @@ import { components, convexShell, intersection, selfCrossing, type Shell } from 
 import type { MovingFacet, SurfaceOptions } from './soft-surface';
 import { softPair, simplex } from './soft-volume';
 
+/** Soft body and component on one side of an overlap. */
 export interface SoftOverlapSide {
   /** Index in the stepped array. Component numbers are local to this step's shell list. */
   readonly body: number;
@@ -30,6 +31,7 @@ export interface SoftOverlapSide {
   readonly impulses: readonly (readonly number[])[];
 }
 
+/** Geometry and correction data for two overlapping soft components. */
 export interface SoftOverlapContact {
   readonly a: SoftOverlapSide;
   readonly b: SoftOverlapSide;
@@ -45,6 +47,7 @@ export interface SoftOverlapContact {
   readonly normalImpulse: number;
 }
 
+/** Overlap between a soft component and a rigid collider. */
 export interface SoftRigidOverlapContact extends Omit<SoftOverlapContact, 'b'> {
   /** The rigid collider is side B, the soft surface side A. */
   readonly collider: ColliderHandle;
@@ -53,6 +56,7 @@ export interface SoftRigidOverlapContact extends Omit<SoftOverlapContact, 'b'> {
   readonly angularImpulse: readonly number[];
 }
 
+/** Results of overlap recovery for a soft body step. */
 export interface SoftRecoveryReport {
   /** Convex soft components against rigid volumes. */
   readonly rigidOverlaps: SoftRigidOverlapContact[];
@@ -84,11 +88,13 @@ interface RecoveryHit {
   targetSpeed: number;
 }
 
+/** Overlap candidate with a rigid body and collider on the second side. */
 export interface RigidRecoveryHit extends Omit<RecoveryHit, 'b'> {
   collider: ColliderHandle;
   rigidBody: BodyHandle;
 }
 
+/** Find overlaps that require separation and identify regions to exclude from self contact. */
 export function recoveryHits(
   facets: readonly MovingFacet[],
   adjacent: ReadonlyMap<SoftBody, Set<string>>,
@@ -252,6 +258,7 @@ function solveOverlap(hit: Omit<RecoveryHit, 'b'>, ga: Gradients, gb: Gradients,
   return { sweep, result };
 }
 
+/** Build a separation constraint for two overlapping soft components. */
 export function recoveryConstraint(hit: RecoveryHit, bodyOf: BodyOf) {
   const { a, b, point, normal } = hit;
   const ga = jacobian(a, point, neg(normal), bodyOf);
@@ -264,6 +271,7 @@ export function recoveryConstraint(hit: RecoveryHit, bodyOf: BodyOf) {
   return { sweep, report };
 }
 
+/** Build a separation constraint for a soft component and a rigid body. */
 export function rigidRecoveryConstraint(hit: RigidRecoveryHit, bodyOf: BodyOf) {
   const { a, point, normal, rigidBody, collider } = hit;
   const { s, support } = a.source;

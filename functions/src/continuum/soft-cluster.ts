@@ -17,6 +17,7 @@ import {
 import type { SoftStepReport } from './soft-step';
 import type { SoftSurfaceLocation } from './soft-surface';
 
+/** Selection of particles from one soft body. */
 export interface SoftCluster {
   readonly body: SoftBody;
   /** Unique particle indices on the parent lattice, in selection order. */
@@ -26,6 +27,7 @@ export interface SoftCluster {
   readonly mass: number;
 }
 
+/** Controls for collision and self contact on a cluster mesh. */
 export interface SoftClusterMeshOptions {
   readonly enabled?: boolean;
   /** Override the owning lattice's self-contact setting for this mesh. */
@@ -38,6 +40,7 @@ export interface SoftClusterMeshOptions {
   readonly solverGroups?: InteractionGroups;
 }
 
+/** Collision mesh in a slot of a soft cluster. */
 export interface SoftClusterMesh extends SoftClusterMeshOptions {
   readonly cluster: SoftCluster;
   /** Slot within this cluster. Removed slots are never reused. */
@@ -50,6 +53,7 @@ type Slot = SoftClusterMesh | null;
 const storage = new WeakMap<SoftCluster, Slot[]>();
 const enabled = new WeakSet<SoftClusterMesh>();
 
+/** Check that the cluster and its particle selection remain valid. */
 export function isSoftClusterLive(cluster: SoftCluster) {
   return (
     storage.has(cluster) &&
@@ -109,6 +113,7 @@ export function removeSoftCluster(cluster: SoftCluster): boolean {
   return storage.delete(cluster);
 }
 
+/** Read the current mass and motion of a particle cluster. */
 export function softClusterState(cluster: SoftCluster) {
   slots(cluster);
   const { body, particles, mass } = cluster;
@@ -122,6 +127,7 @@ export function softClusterState(cluster: SoftCluster) {
   return { position, velocity, mass, pinned };
 }
 
+/** Pin or release the particles in the cluster. */
 export function setSoftClusterPinned(cluster: SoftCluster, pinned: boolean) {
   slots(cluster);
   if (typeof pinned !== 'boolean') throw new TypeError('expected boolean pinned');
@@ -220,6 +226,7 @@ export function softClusterMeshes(cluster: SoftCluster): readonly Slot[] {
   return [...slots(cluster)];
 }
 
+/** Enable or disable a live cluster mesh. */
 export function setSoftClusterMeshEnabled(mesh: SoftClusterMesh, value: boolean) {
   if (slots(mesh.cluster)[mesh.index] !== mesh) throw new RangeError('expected live cluster mesh');
   if (typeof value !== 'boolean') throw new TypeError('expected boolean enabled');
@@ -227,6 +234,7 @@ export function setSoftClusterMeshEnabled(mesh: SoftClusterMesh, value: boolean)
   else enabled.delete(mesh);
 }
 
+/** Release a mesh slot and report whether the mesh was present. */
 export function removeSoftClusterMesh(mesh: SoftClusterMesh): boolean {
   const list = storage.get(mesh.cluster);
   if (!list || list[mesh.index] !== mesh) return false;

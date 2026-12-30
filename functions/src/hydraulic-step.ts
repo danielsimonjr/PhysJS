@@ -16,6 +16,7 @@ import type { LoadedScenario } from './scenario';
 import { getBodyType, isBodyEnabled } from './world/bodies';
 import { step } from './world/step';
 
+/** Actuator attachment and control inputs for a coupled step. */
 export interface HydraulicDrive {
   readonly attachment: HydraulicAttachment;
   readonly options: HydraulicOptions;
@@ -23,6 +24,7 @@ export interface HydraulicDrive {
   readonly command: number;
 }
 
+/** Convergence controls for the coupled hydraulic solve. */
 export interface HydraulicSolveOptions {
   /** Absolute tolerance on the largest axial force mismatch, N. Default 1e-7. */
   readonly forceTolerance?: number;

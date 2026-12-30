@@ -1,6 +1,7 @@
 import { fields, scalar } from './continuum/common';
 import type { Soil } from './soil';
 
+/** Settings for the flow of displaced soil. */
 export interface BulldozingOptions {
   /** Deposited volume per unit of plastic compaction. May exceed one for loose spoil. */
   readonly flowFactor: number;
@@ -12,6 +13,7 @@ export interface BulldozingOptions {
   readonly rings?: number;
 }
 
+/** Check and resolve the soil flow controls. */
 export function checkFlow(input: BulldozingOptions): BulldozingOptions {
   fields('bulldozing', input, ['flowFactor', 'erosionAngle', 'iterations', 'rings']);
   scalar('flowFactor', input.flowFactor, 'nonNegative');

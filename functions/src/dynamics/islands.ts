@@ -48,6 +48,7 @@ export interface IslandJob {
   readonly batch: SolverBatch;
 }
 
+/** Result of partitioning the active dynamics into islands. */
 export interface IslandResult {
   readonly id: number;
   readonly values: Float64Array;

@@ -51,6 +51,7 @@ interface Timing {
   readonly seed?: number;
 }
 
+/** Configuration for a sensor in the acquisition schedule. */
 export type SensorDescriptor = Timing &
   (
     | {
@@ -105,6 +106,7 @@ type Reading = {
   [T in keyof Readings]: { readonly type: T; readonly sample: Readings[T] };
 }[keyof Readings];
 
+/** Sensor output with acquisition metadata. */
 export type SensorPacket = Reading & {
   readonly id: string;
   /** One-based deadline index. Gaps mark skipped or evicted readings. */
@@ -131,6 +133,7 @@ interface Stream {
   dropped: number;
 }
 
+/** State for scheduling and collecting sensor readings. */
 export interface SensorManager {
   readonly world: World;
   readonly epoch: number;

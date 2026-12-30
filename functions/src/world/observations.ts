@@ -16,6 +16,7 @@ import { getBodyType, getPosition, getRotation } from './bodies';
 import { activeCollider, requireSlot } from './handles';
 import { step } from './step';
 
+/** Final pose and sleep transition of a body in a rigid step. */
 export interface BodyMoveEvent {
   readonly body: BodyHandle;
   readonly position: readonly number[];
@@ -23,6 +24,7 @@ export interface BodyMoveEvent {
   readonly fellAsleep: boolean;
 }
 
+/** Body motion and event data from one rigid step. */
 export interface RigidStepReport {
   /** Final poses of enabled awake non-static bodies, including bodies just put to sleep. */
   readonly moves: readonly BodyMoveEvent[];
@@ -84,6 +86,7 @@ export function stepWithReports(
   return run && typeof run.then === 'function' ? run.then(finish) : finish();
 }
 
+/** Contact pair and solver data from the last detection pass. */
 export interface ActiveContact extends TouchingPair {
   /** Pair key used by the solver. Reused if the same colliders meet again. */
   readonly key: string;
@@ -123,6 +126,7 @@ export function getBodyContacts(world: World, body: BodyHandle) {
   return contactsFor(world, (p) => p.bodyA === body || p.bodyB === body);
 }
 
+/** List active contacts for the specified live collider. */
 export function getColliderContacts(world: World, collider: ColliderHandle) {
   live(world, collider);
   return contactsFor(world, (p) => p.colliderA === collider || p.colliderB === collider);

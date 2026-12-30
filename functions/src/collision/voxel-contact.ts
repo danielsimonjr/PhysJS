@@ -4,6 +4,7 @@ import type { BodyHandle, ColliderHandle, ColliderRecord, World } from '@daniels
 import { jointExcludes } from '../joints/joints';
 import { bodyPose, pointToWorld, type Pose } from './pose';
 
+/** Compare the orientations of two voxel grids through their rotation matrices. */
 export function parallelFrames(a: Pose, b: Pose) {
   // Comparing the matrices treats opposite quaternion signs identically.
   return a.matrix.every((row, i) =>

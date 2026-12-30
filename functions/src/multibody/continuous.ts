@@ -146,6 +146,7 @@ function linkPaths(
   }
 }
 
+/** Find an impact along the motion of a multibody link. */
 export function linkImpact(
   before: World,
   after: World,
@@ -236,6 +237,7 @@ function reactions(scenes: readonly MultibodySceneEntry[], joints: readonly Mult
   };
 }
 
+/** Advance the scenes with continuous collision detection. */
 export function continuousSceneStep(
   scenes: readonly MultibodySceneEntry[],
   dt: number,

@@ -101,6 +101,7 @@ export function createUrdfMultibodyScene(robot: UrdfRobot) {
   return { multibody, world: loaded.world, bodies, root };
 }
 
+/** Check the mapping between links and world bodies. */
 export function validateMapping(m: Multibody, bodies: ReadonlyMap<string, BodyHandle>) {
   const ids = new Set(m.links.map((link) => link.id));
   const mapped = new Map<BodyHandle, string>();

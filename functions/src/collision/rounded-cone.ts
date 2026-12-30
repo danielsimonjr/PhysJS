@@ -49,6 +49,7 @@ export function coneProfile(s: RoundedConeShape) {
   return result;
 }
 
+/** Compute mass and inertia from the rounded cone profile. */
 export function roundedConeMass(s: RoundedConeShape, density: number) {
   const { volume, axial, transverse } = coneProfile(s);
   const x = transverse * density,
@@ -73,20 +74,24 @@ function shift(s: RoundedConeShape, p: number[]) {
 }
 
 export const ROUNDED_CONE_KERNEL: ShapeKernel<RoundedConeShape> = {
+  /** Validate the rounded cone profile. */
   check(s) {
     coneProfile(s);
   },
   radius: (s) => s.borderRadius,
   support: (s, d) => shift(s, ROUND_KERNEL.support(core(s), d)),
+  /** Select the cone feature aligned with the query direction. */
   feature(s, d) {
     const alignment = COLLISION_DEFAULTS.featureAlignment * length(d);
     const face = d[1]! < 0 && Math.hypot(d[0]!, d[2]!) <= alignment ? [0, -1, 0] : d;
     return ROUND_KERNEL.feature(core(s), face).map((p) => shift(s, p));
   },
+  /** Compute local half extents from the cone profile. */
   halfExtents(s) {
     const { a, height, r, center } = coneProfile(s);
     return [a + r, Math.max(center, height - center) + r, a + r];
   },
+  /** Intersect a local ray with the rounded cone. */
   raycast(s, o, d) {
     const { a, height, r, center } = coneProfile(s);
     return offsetRay(o, d, ROUNDED_CONE_KERNEL.halfExtents(s), r, (p) => {

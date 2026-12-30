@@ -37,6 +37,7 @@ import { requireSlot, activeCollider } from './handles';
 import { step } from './step';
 import { restore, snapshot } from './snapshot';
 
+/** Contact manifold with the time of first contact in the interval. */
 export interface ContinuousImpact extends ContactManifold {
   /** Fraction of this attempted interval at first touch, before numerical padding. */
   readonly fraction: number;
@@ -44,6 +45,7 @@ export interface ContinuousImpact extends ContactManifold {
   readonly duration: number;
 }
 
+/** Controls for continuous collision detection. */
 export interface ContinuousOptions {
   /** False ignores this sweep candidate. Keep pure because refinements can repeat the call. */
   readonly preContinuous?: (impact: ContinuousImpact) => boolean;

@@ -20,6 +20,7 @@ interface Patch {
   neighbor: Part;
   tolerance: number;
 }
+/** Collider record with optional surface patches. */
 export type SurfaceRecord = ColliderRecord & { readonly patches?: readonly Patch[] };
 const parts = new WeakMap<ColliderRecord, Part>();
 const overlaps = new WeakMap<ColliderRecord, WeakMap<ColliderRecord, Patch[]>>();
@@ -145,6 +146,7 @@ function sameMasks(a: ColliderRecord, b: ColliderRecord) {
   return true;
 }
 
+/** Collect surface faces from the parts of a compound collider. */
 export function compoundFaces(
   world: World,
   c: ColliderRecord,

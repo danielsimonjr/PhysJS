@@ -57,6 +57,7 @@ export function projectOrientation(link: MultibodyNode, q: number[]) {
   return dot(q, result) < 0 ? neg(result) : result;
 }
 
+/** Compute the rotational error of a spherical joint. */
 export function sphericalError(target: number[], current: number[]) {
   return rotationVector(quaternionMultiply(target, quaternionConjugate(current)));
 }

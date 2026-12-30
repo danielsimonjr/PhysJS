@@ -64,6 +64,7 @@ function accelerate(
   constrainVelocity(world, body);
 }
 
+/** Track pending changes to the world inertia tensor during Box replay. */
 export class BoxInertia {
   readonly pending: Map<BodyHandle, readonly number[]>;
   private readonly advanced = new Set<BodyHandle>();

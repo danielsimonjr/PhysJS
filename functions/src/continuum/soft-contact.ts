@@ -154,6 +154,7 @@ function rows(
   return { sweep, result };
 }
 
+/** Build a constraint for contact with a deformable surface. */
 export function surfaceConstraint(
   world: World,
   s: SoftBody,
@@ -192,6 +193,7 @@ export function surfaceConstraint(
   return { sweep, report };
 }
 
+/** Build a contact constraint between two deformable facets. */
 export function deformableConstraint(
   world: World,
   bodies: readonly SoftBody[],

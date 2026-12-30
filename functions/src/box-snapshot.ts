@@ -89,6 +89,7 @@ const layouts = {
   },
 };
 
+/** Read snapshot records with the layout for the Box world dimension. */
 export class Image extends Payload {
   get layout() {
     return layouts[this.dims];

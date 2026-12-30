@@ -17,6 +17,7 @@ export interface HydraulicReliefValve {
   readonly conductance: number;
 }
 
+/** Fluid, chamber and valve parameters for a hydraulic actuator. */
 export interface HydraulicOptions {
   /** Pump and return pressures in Pa, in the same gauge as the state. */
   readonly supply: number;
@@ -63,6 +64,7 @@ export interface HydraulicState {
   readonly pressures: NumericInput;
 }
 
+/** Actuator extension, extension rate and valve command. */
 export interface HydraulicMotion {
   /** Extension from the initial chamber lengths (m), extension rate (m/s) and valve command. */
   readonly stroke: number;
@@ -70,6 +72,7 @@ export interface HydraulicMotion {
   readonly command: number;
 }
 
+/** Bodies and local anchors at the ends of a hydraulic actuator. */
 export interface HydraulicAttachment {
   readonly bodyA: BodyHandle;
   readonly bodyB: BodyHandle;

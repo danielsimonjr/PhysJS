@@ -18,6 +18,8 @@
     "build:wasm": "node assembly/build.mjs",
     "check:wasm": "node assembly/build.mjs --check",
     "build": "turbo run build",
+    "tools:deps": "repo-tools map .",
+    "tools:deps:full": "bun run tools:deps",
     "docs:site": "bun scripts/generate-site.mjs",
     "test": "bun run check:wasm && turbo run test && bun run test:types && vitest run",
     "test:types": "tsc -p tests/tsconfig.consumer.json && tsc -p tests/tsconfig.consumer.json --module preserve --moduleResolution bundler",

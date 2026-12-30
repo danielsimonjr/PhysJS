@@ -22,6 +22,7 @@ export type MultibodyCableGuide = PulleyOptions &
     | { readonly scene: MultibodyScene; readonly link: string; readonly anchor?: NumericInput }
   );
 
+/** Cable slack, span lengths and pulley geometry at the current pose. */
 export interface MultibodyCableState {
   /** Current slack and individual straight span lengths, excluding arcs, in metres. */
   readonly slack: number;
@@ -71,8 +72,10 @@ function cable(nodes: Node[]) {
     means: new Float64Array(size),
   };
 }
+/** Cable route with resolved attachment sites. */
 export type Cable = ReturnType<typeof cable>;
 
+/** Resolve the cable endpoints and guides in the two scenes. */
 export function bindCable(
   a: MultibodyScene,
   b: MultibodyScene,
@@ -114,6 +117,7 @@ export function trialCable(bound: Cable, offset: (model: Multibody) => number) {
   return cable(bound.nodes.map((p) => (p.model ? { ...p, index: p.index + offset(p.model) } : p)));
 }
 
+/** Compute the path of a cable from the link frames. */
 export function cableGeometry(route: Cable, frames?: MultibodyFrame[]) {
   const current = new Map<Multibody, MultibodyFrame[]>();
   const zero = [0, 0, 0];
@@ -165,10 +169,12 @@ export function cableGeometry(route: Cable, frames?: MultibodyFrame[]) {
 }
 type Path = ReturnType<typeof cableGeometry>;
 
+/** Check pulley wrapping between the start and end frames. */
 export function checkCableStep(route: Cable, start: MultibodyFrame[], end: MultibodyFrame[]) {
   checkWrapStep(cableGeometry(route, start), cableGeometry(route, end));
 }
 
+/** Compute the derivative of cable length with respect to joint motion. */
 export function cableJacobian(m: Multibody, frames: MultibodyFrame[], path: Path) {
   const jac = new Array<number>(m.velocity.length).fill(0);
   for (const { index, position, gradient } of path.points) {
@@ -193,6 +199,7 @@ export function recordCable(route: Cable, path: Path, amount: number, h: number)
   route.means.set(finite(route.impulses.map((x) => x / h)));
 }
 
+/** Collect the current cable measurements from the path and rest length. */
 export function cableState(route: Cable, path: Path, rest: number): MultibodyCableState {
   const read = (a: Float64Array, i: number) =>
     Array.from(a.subarray(i, i + 3), (x) => (x === 0 ? 0 : x));

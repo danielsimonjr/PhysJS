@@ -22,12 +22,14 @@ interface Pair {
   readonly depth: number;
 }
 
+/** Contact geometry and impulse for a pair of deformable surfaces. */
 export interface SoftDeformableContact extends Pair {
   /** Impulse applied to side b in N s. Side a receives the opposite impulse. */
   readonly impulse: readonly number[];
   readonly normalImpulse: number;
 }
 
+/** Predicted contact and relative normal speed of two facets. */
 export interface DeformableHit extends Pair {
   /** Relative free velocity at the predicted hit, along the normal. */
   readonly speed: number;
@@ -35,6 +37,7 @@ export interface DeformableHit extends Pair {
 
 const { tolerance, maxIterations } = COLLISION_DEFAULTS;
 
+/** Check whether a pair of moving facets can interact. */
 export function eligible(
   a: MovingFacet,
   b: MovingFacet,
@@ -229,6 +232,7 @@ function key(p: SoftSurfaceLocation) {
   return [p.body, p.cluster, p.mesh, ...ids].join(':');
 }
 
+/** Find contacts between eligible pairs of moving facets. */
 export function deformableHits(
   world: World,
   facets: readonly MovingFacet[],

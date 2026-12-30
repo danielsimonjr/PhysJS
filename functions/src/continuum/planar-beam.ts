@@ -13,6 +13,7 @@ import { fields, finite, scalar, vector } from './common';
 import { InvalidDeformation, solveNonlinear } from './nonlinear';
 import type { SolidSolverOptions, SolidSolveResult } from './solid';
 
+/** Node of a beam in the plane. */
 export interface PlanarBeamNode {
   /** Reference x and y coordinates in metres. */
   readonly position: readonly number[];
@@ -27,6 +28,7 @@ export interface PlanarBeamNode {
   readonly inertia?: number;
 }
 
+/** Connection and section data for a planar member. */
 export interface PlanarBeamElement {
   readonly nodes: readonly number[];
   readonly young: number;
@@ -38,6 +40,7 @@ export interface PlanarBeamElement {
   readonly shearRigidity?: number;
 }
 
+/** Geometry, loads and controls for a planar beam. */
 export interface PlanarBeamOptions {
   readonly nodes: readonly PlanarBeamNode[];
   readonly elements: readonly PlanarBeamElement[];
@@ -57,6 +60,7 @@ interface Member {
   symmetric: number;
 }
 
+/** Assembled planar beam model. */
 export interface PlanarBeam {
   readonly type: 'planar-beam';
   /** Reference x, y pairs. Other buffers use x, y, rotation triples. */
@@ -75,6 +79,7 @@ export interface PlanarBeam {
   time: number;
 }
 
+/** Result of a planar beam calculation. */
 export interface PlanarBeamResult {
   /** Current chord length in m and unwrapped rotation from its reference direction in rad. */
   length: number;
@@ -90,6 +95,7 @@ export interface PlanarBeamResult {
   curvatures: [number, number];
 }
 
+/** Response of the planar beam at the current state. */
 export interface PlanarBeamResponse {
   /** Stored elastic energy in J. */
   elastic: number;
@@ -216,10 +222,12 @@ function initialize(options: PlanarBeamOptions, sparse: boolean) {
   };
 }
 
+/** Initialize a planar beam from its nodes and members. */
 export function createPlanarBeam(options: PlanarBeamOptions): PlanarBeam {
   return { ...initialize(options, false), type: 'planar-beam' };
 }
 
+/** Initialize a planar frame with sparse tangent assembly. */
 export function createSparsePlanarBeam(options: PlanarBeamOptions): SparsePlanarBeam {
   return { ...initialize(options, true), type: 'sparse-planar-beam' };
 }
@@ -310,6 +318,7 @@ function assemble(s: Model, displacement: Float64Array, add: SpatialAdd, section
   return out;
 }
 
+/** Evaluate the current response of a planar beam. */
 export function planarBeamResponse(
   s: PlanarBeam,
   displacement: Float64Array = s.displacement
@@ -319,6 +328,7 @@ export function planarBeamResponse(
   return { ...assemble(s, displacement, matrix.add, true), tangent: matrix.finish() };
 }
 
+/** Evaluate member loads, strain energy and the sparse tangent at a displacement. */
 export function sparsePlanarBeamResponse(
   s: SparsePlanarBeam,
   displacement: Float64Array = s.displacement

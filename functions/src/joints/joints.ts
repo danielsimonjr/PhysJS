@@ -336,6 +336,7 @@ function driveRow(joint: JointRecord) {
   return row;
 }
 
+/** Replace the joint record for an existing handle. */
 export function replaceJoint(world: World, handle: JointHandle, joint: JointRecord) {
   world.joints.byHandle.set(handle, joint);
   wakeSlot(world, requireSlot(world.bodies, joint.bodyA));

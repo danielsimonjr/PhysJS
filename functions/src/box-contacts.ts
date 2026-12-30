@@ -130,6 +130,7 @@ function source(
   return { frames: savedFrames(r, sim + 4), start: sim + 72 };
 }
 
+/** Restore recorded contact data from a Box image into the world. */
 export function restoreContacts(
   r: Image,
   world: World,

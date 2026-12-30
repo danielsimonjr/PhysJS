@@ -15,6 +15,7 @@ export const COMBINE_RULES = deepFreeze([
   'multiply',
   'max',
 ] as const);
+/** Rule for combining the material properties of a contact pair. */
 export type CombineRule = (typeof COMBINE_RULES)[number];
 
 /** One material field. */

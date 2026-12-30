@@ -17,6 +17,7 @@ import { wakeBody } from './dynamics/sleep';
 import { getBodyType } from './world/bodies';
 import { activeCollider } from './world/handles';
 
+/** Wake dynamic neighbors in accepted contacts that exclude sensors. */
 export function wakeTouching(
   world: World,
   body: BodyHandle,
@@ -41,6 +42,7 @@ export interface BoxExtent {
   min: number;
 }
 
+/** Compute the sweep bounds of bodies and their collider parts. */
 export function boxExtents(world: World, parts?: Map<ColliderHandle, BoxExtent>) {
   const extents = new Map<BodyHandle, { min: number; max: number }>();
   for (const [h, c] of world.colliders.byHandle) {
@@ -90,6 +92,7 @@ export function boxExtents(world: World, parts?: Map<ColliderHandle, BoxExtent>)
   return extents;
 }
 
+/** Select sweeps from planar body extents and safety factors. */
 export function boxSweeps(world: World, factors: ReadonlyMap<BodyHandle, number>) {
   const extents = boxExtents(world);
   const bullet = (body: BodyHandle) => world.solver.bodyOptions?.get(body)?.ccdEnabled;

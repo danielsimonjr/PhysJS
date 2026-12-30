@@ -11,12 +11,14 @@ import { cachedFor, pairKey, tangents } from '../dynamics/solver';
 import { cacheResistance, type RollingBlock } from '../dynamics/rolling';
 import { requireSlot } from '../world/handles';
 
+/** Compute tangent directions for a contact. */
 export function contactTangents(dims: number, n: Vec) {
   return dims === 2 ? [[-n[1]!, n[0]!, 0]] : tangents(n);
 }
 
 type Endpoint = NonNullable<CachedImpulse['articulation']>;
 type Entry = { key: string; current: CachedImpulse; prior: CachedImpulse | undefined };
+/** Identify the contact patch used for a link. */
 export function linkPatch(
   world: World,
   previous: ReadonlyMap<string, CachedImpulse[]>,

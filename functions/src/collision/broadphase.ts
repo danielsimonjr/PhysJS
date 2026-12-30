@@ -164,6 +164,7 @@ function initiator(world: World, c: ColliderRecord, extra?: ReadonlySet<BodyHand
   const slot = requireSlot(world.bodies, c.body);
   return !!c.sensor || !!extra?.has(c.body) || BODY_TYPES[world.bodies.typeIndex[slot]!]!.dynamic;
 }
+/** Check whether two colliders qualify for a broadphase pair. */
 export function eligiblePair(
   world: World,
   a: ColliderRecord,
@@ -214,6 +215,7 @@ export function resetBroadphaseTree(world: World): void {
   caches.delete(world);
 }
 
+/** Collect potential contact pairs from the broad-phase tree. */
 export function treePairs(
   world: World,
   margin: number,

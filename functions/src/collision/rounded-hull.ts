@@ -10,6 +10,7 @@ import { HULL_KERNEL } from './hull';
 import { offsetRay } from './offset-ray';
 import { AXES, add, cross, dot, length, scale, sub, unit, type Vec } from './vector';
 
+/** Convex hull with a rounded boundary. */
 export type RoundedHull = RoundedTriangleShape | RoundedConvexPolyhedronShape;
 
 interface Face {
@@ -123,12 +124,14 @@ function residual(mesh: Mesh, p: Vec) {
 const core = (s: RoundedHull) => ({ type: 'convexPolyhedron', vertices: s.vertices }) as const;
 
 export const ROUNDED_HULL_KERNEL: ShapeKernel<RoundedHull> = {
+  /** Validate the hull and its rounding geometry. */
   check(s) {
     roundedMesh(s);
   },
   radius: (s) => s.borderRadius,
   support: (s, d) => HULL_KERNEL.support(core(s), d),
   halfExtents: (s) => HULL_KERNEL.halfExtents(core(s)).map((x) => x + s.borderRadius),
+  /** Select the supporting feature of the rounded hull. */
   feature(s, d) {
     const { points, vertices, faces, size } = roundedMesh(s);
     const aligned = faces.reduce((a, b) => (dot(a.normal, d) > dot(b.normal, d) ? a : b)).normal;
@@ -146,6 +149,7 @@ export const ROUNDED_HULL_KERNEL: ShapeKernel<RoundedHull> = {
     const plane = face.map((p) => [dot(x, sub(p, origin)), dot(y, sub(p, origin))]);
     return convexHull2D(plane).map(([u, v]) => add(origin, add(scale(x, u!), scale(y, v!))));
   },
+  /** Intersect a ray with the rounded mesh. */
   raycast(s, o, d) {
     const mesh = roundedMesh(s);
     return offsetRay(o, d, ROUNDED_HULL_KERNEL.halfExtents(s), s.borderRadius, (p) =>

@@ -3,6 +3,7 @@ import type { NumericInput } from '@danielsimonjr/physjs-core';
 import { add, cross, dot, length, scale, sub, unit } from '../collision/vector';
 import { scalar, vector } from '../continuum/common';
 
+/** Radius, axis and winding direction for a cable guide. */
 export interface PulleyOptions {
   /** Positive pitch radius, metres. Omit for a point guide. */
   readonly radius?: number;
@@ -12,6 +13,7 @@ export interface PulleyOptions {
   readonly winding?: 'ccw' | 'cw';
 }
 
+/** Resolved geometry and winding of a pulley. */
 export interface Wheel {
   planar: boolean;
   radius: number;
@@ -19,6 +21,7 @@ export interface Wheel {
   winding: 'ccw' | 'cw';
 }
 
+/** Validate the guide settings and resolve a wheel for a finite radius. */
 export function pulley(options: PulleyOptions, planar: boolean): Wheel | undefined {
   const { radius, axis, winding = 'ccw' } = options;
   if (radius === undefined) {
@@ -144,6 +147,7 @@ function arc(wheel: Wheel, before: Span, after: Span): PulleyArc {
   };
 }
 
+/** Construct the straight spans and pulley arcs along a cable route. */
 export function cablePath(points: Site[]) {
   const spans: Span[] = [];
   for (let i = 1; i < points.length; i++) spans.push(span(points[i - 1]!, points[i]!));
@@ -160,6 +164,7 @@ export function cablePath(points: Site[]) {
   });
   return { spans, arcs };
 }
+/** Geometry of the part of a cable in contact with a pulley. */
 export interface PulleyArc {
   readonly axis: number[];
   readonly radius: number;

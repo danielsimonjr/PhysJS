@@ -7,6 +7,7 @@ import { getJoint, getJointCoordinate, setJointMotor } from './joints/joints';
 import type { UrdfRobot } from './urdf';
 import { requireRecord, rejectUnknownKeys } from './world/validate';
 
+/** Motor targets and effort limits for a robot joint. */
 export type UrdfMotorCommand = {
   /** Maximum force (N) or torque (N m). May further restrict a joint's effort rating. */
   readonly maxEffort?: number;

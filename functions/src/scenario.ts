@@ -69,6 +69,7 @@ export {
   type ScenarioSoftClusterMesh,
   type ScenarioSoftClusterJoint,
 } from './soft-cluster-scenario';
+/** Supported serialization format for a scenario. */
 export type ScenarioFormat = 'json' | 'yaml';
 
 /** One named, one-sided planar chain in the asset's local coordinates. */
@@ -86,6 +87,7 @@ export interface ScenarioVoxelGrid extends VoxelOptions {
   readonly neighbors?: readonly string[];
 }
 
+/** Reusable asset in a scenario description. */
 export interface ScenarioAsset {
   readonly id: string;
   readonly body: BodyDescriptor;
@@ -98,6 +100,7 @@ export interface ScenarioAsset {
   readonly voxelGrids?: readonly ScenarioVoxelGrid[];
 }
 
+/** Placement of an asset in a scenario. */
 export interface ScenarioInstance extends Pick<
   BodyDescriptor,
   'position' | 'rotation' | 'linearVelocity' | 'angularVelocity'
@@ -109,6 +112,7 @@ export interface ScenarioInstance extends Pick<
   readonly solver?: BodySolverOptions;
 }
 
+/** Named actuator with body references, settings and initial state. */
 export interface ScenarioHydraulic extends Omit<HydraulicAttachment, 'bodyA' | 'bodyB'> {
   readonly id: string;
   readonly bodyA: string;
@@ -117,6 +121,7 @@ export interface ScenarioHydraulic extends Omit<HydraulicAttachment, 'bodyA' | '
   readonly state: HydraulicState;
 }
 
+/** Actuator attachment and mutable hydraulic state in a loaded scene. */
 export interface LoadedHydraulic {
   readonly attachment: HydraulicAttachment;
   readonly options: HydraulicOptions;
@@ -143,6 +148,7 @@ export function applyScenarioHydraulic(
   return result;
 }
 
+/** Connection between scenario bodies. */
 export interface ScenarioJoint extends Omit<JointDescriptor, 'bodyA' | 'bodyB'> {
   /** Initial displacement for a continuous-angle hinge in the authored pose. */
   readonly initialAngle?: number;
@@ -159,6 +165,7 @@ interface ChassisBinding {
   readonly chassis: string;
 }
 
+/** Controller configuration stored in a scenario. */
 export type ScenarioController = ChassisBinding &
   (
     | { readonly type: 'wheeled'; readonly options: VehicleOptions }
@@ -179,16 +186,19 @@ export type ScenarioSoilLoad = { readonly body: string } & (
   | Omit<SoilFootprint, 'body'>
   | (Omit<SoilColliderFootprint, 'body' | 'colliders'> & { readonly colliders: 'all' })
 );
+/** Serialized soil configuration. */
 export interface ScenarioSoil {
   readonly id: string;
   readonly options: SoilOptions;
   readonly loads: readonly ScenarioSoilLoad[];
 }
+/** Soil instance restored from a scenario. */
 export interface LoadedSoil {
   readonly soil: Soil;
   readonly loads: readonly SoilLoad[];
 }
 
+/** Surface binding saved with a soft body. */
 export interface ScenarioSoftSkin {
   readonly id: string;
   readonly body: string;
@@ -207,6 +217,7 @@ export interface ScenarioVoxelLink {
   readonly shift?: NumericInput;
 }
 
+/** Portable description of the simulation scene. */
 export interface Scenario {
   readonly version: 1;
   readonly world: Omit<WorldOptions, 'initialBodyCapacity'>;
@@ -225,6 +236,7 @@ export interface Scenario {
   readonly soils?: readonly ScenarioSoil[];
 }
 
+/** Runtime objects created from a scenario. */
 export interface LoadedScenario {
   readonly world: World;
   readonly bodies: ReadonlyMap<string, BodyHandle>;

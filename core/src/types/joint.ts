@@ -21,12 +21,14 @@ export interface JointAxisMotor {
   readonly model?: 'force' | 'acceleration';
 }
 
+/** Control settings for a single joint axis. */
 export interface JointAxisControl {
   readonly motor?: JointAxisMotor;
   /** Lower and upper coordinate stops, in metres or radians. */
   readonly limits?: NumericInput;
 }
 
+/** Per-axis control settings for a joint. */
 export type JointAxisControls = Readonly<Partial<Record<JointAxis, JointAxisControl>>>;
 
 /** What `addJoint` takes. */

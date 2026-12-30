@@ -1,6 +1,7 @@
 /** Directional native sensor reports. Unlike PhysJS pairs, both IDs remain
  * meaningful in a removal event even if the shape slots have been reused. */
 import type { BodyHandle, ColliderHandle, World } from '@danielsimonjr/physjs-core';
+import type { BoxIslandState } from './box-islands';
 import type { Discovery } from './box-proxy-tree';
 import { getBodyType, isBodyEnabled } from './world/bodies';
 
@@ -15,6 +16,8 @@ export interface BoxSensorEvent {
 /** Native sweep traversal for deferred continuous collision detection. */
 export interface BoxSweepState {
   readonly dims: 2 | 3;
+  /** Component and sleeping set order for frame-wide sleep decisions. */
+  readonly sleep?: BoxIslandState;
   /** Native body IDs at the checkpoint, including disabled and sleeping bodies. */
   readonly bodies?: ReadonlyMap<bigint, BodyHandle>;
   /** Motion settings by native body ID for restores after slot reuse. */

@@ -2,9 +2,9 @@ metadata:
   name: physjs
   schemaVersion: 2.0.0
   language: typescript
-  totalFiles: 1012
+  totalFiles: 1021
   totalModules: 5
-  totalExports: 4244
+  totalExports: 4278
 modules:
   src:
     assembly/bench-constraints.mjs:
@@ -1015,6 +1015,7 @@ modules:
         - TrackArmState
         - TrackSuspension
         - TrackBogieOptions
+        - DoublePinTrackOptions
         - ArticulatedTrackOptions
         - TrackWheel
         - TrackBogie
@@ -5797,6 +5798,7 @@ modules:
         - AncfBeamMember
         - beamPoints
         - beamMass
+        - stress
         - beamPoint
         - ancfPointState
         - beamElement
@@ -6496,6 +6498,39 @@ modules:
       exports:
         - shape
         - blend
+    functions/src/continuum/ancf-shell-3423.ts:
+      externalDependencies:
+        - '@danielsimonjr/mathts-functions'
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/continuum/ancf-beam-element.ts
+          imports:
+            - stress
+            - Station
+          typeOnly: false
+        - file: functions/src/continuum/ancf-beam-material.ts
+          imports:
+            - AncfBeamLayerState
+          typeOnly: true
+        - file: functions/src/continuum/ancf-shell-element.ts
+          imports:
+            - shellStation
+            - AncfShellPanel
+          typeOnly: false
+        - file: functions/src/continuum/ancf-shell-bilinear.ts
+          imports:
+            - bilinear
+          typeOnly: false
+        - file: functions/src/continuum/spatial-linear.ts
+          imports:
+            - SpatialAdd
+          typeOnly: true
+      exports:
+        - AssumedPanel
+        - prepareAssumed
+        - modeValues
+        - assumedState
+        - assumedAssembly
     functions/src/continuum/ancf-shell-3833.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -6506,6 +6541,16 @@ modules:
           typeOnly: true
       exports:
         - serendipity
+    functions/src/continuum/ancf-shell-bilinear.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/continuum/ancf-shell-element.ts
+          imports:
+            - ShellGeometry
+          typeOnly: true
+      exports:
+        - bilinear
     functions/src/continuum/ancf-shell-contact.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -6531,6 +6576,10 @@ modules:
             - cableLaw
             - subset
             - AncfCableContact
+          typeOnly: false
+        - file: functions/src/continuum/ancf-shell-bilinear.ts
+          imports:
+            - bilinear
           typeOnly: false
         - file: functions/src/continuum/ancf-brick-shape.ts
           imports:
@@ -6707,6 +6756,14 @@ modules:
         - '@danielsimonjr/mathts-functions'
       nodeDependencies: []
       internalDependencies:
+        - file: functions/src/continuum/ancf-shell-bilinear.ts
+          imports:
+            - bilinear
+          typeOnly: false
+        - file: functions/src/continuum/ancf-shell-3423.ts
+          imports:
+            - AssumedPanel
+          typeOnly: true
         - file: functions/src/continuum/ancf-brick-shape.ts
           imports:
             - brickInterpolation
@@ -6850,6 +6907,10 @@ modules:
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
+        - file: functions/src/continuum/ancf-shell-bilinear.ts
+          imports:
+            - bilinear
+          typeOnly: false
         - file: functions/src/continuum/ancf-brick-shape.ts
           imports:
             - brickInterpolation
@@ -6954,6 +7015,13 @@ modules:
             - AncfBrickOptions
             - AncfBrick
             - SparseAncfBrick
+          typeOnly: false
+        - file: functions/src/continuum/ancf-shell-3423.ts
+          imports:
+            - prepareAssumed
+            - assumedAssembly
+            - assumedState
+            - modeValues
           typeOnly: false
         - file: functions/src/continuum/ancf-brick-shape.ts
           imports:
@@ -7101,6 +7169,8 @@ modules:
         - AncfShellElement
         - AncfShellOptions
         - AncfShell3833Options
+        - AncfShell3423Node
+        - AncfShell3423Options
         - AncfShellInput
         - AncfShell
         - SparseAncfShell
@@ -7113,6 +7183,8 @@ modules:
         - ancfBrickPoint
         - ancfShellPoint
         - ancfShellLayerPoint
+        - ancfShellTiedPoint
+        - ancfShellStrainModes
         - ancfShellPointLoad
         - ancfShellMoment
         - ancfShellLoadResponse
@@ -8068,6 +8140,8 @@ modules:
             - AncfBrickNode
             - AncfBrickOptions
             - AncfShell
+            - AncfShell3423Node
+            - AncfShell3423Options
             - AncfShell3833Node
             - AncfShell3833Options
             - AncfShellContactPoint
@@ -8097,6 +8171,8 @@ modules:
             - ancfShellPointLoad
             - ancfShellResponse
             - ancfShellResultant
+            - ancfShellStrainModes
+            - ancfShellTiedPoint
             - closestAncfShell
             - createAncfBrick
             - createAncfShell
@@ -8906,23 +8982,23 @@ modules:
         - file: functions/src/continuum/soft-cluster.ts
           imports:
             - SoftCluster
-            - SoftClusterMaterial
-            - SoftClusterMesh
             - SoftClusterMeshOptions
-            - addSoftCluster
-            - addSoftClusterMesh
-            - getSoftClusterShapeMatching
+            - SoftClusterMesh
             - isSoftClusterLive
+            - addSoftCluster
             - removeSoftCluster
-            - removeSoftClusterMesh
+            - SoftClusterMaterial
             - setSoftClusterMaterial
-            - setSoftClusterMeshEnabled
-            - setSoftClusterPinned
             - setSoftClusterShapeMatching
-            - setSoftClusterTarget
-            - softClusterMeshes
-            - softClusterReaction
+            - getSoftClusterShapeMatching
             - softClusterState
+            - setSoftClusterPinned
+            - setSoftClusterTarget
+            - addSoftClusterMesh
+            - softClusterMeshes
+            - setSoftClusterMeshEnabled
+            - removeSoftClusterMesh
+            - softClusterReaction
           typeOnly: false
         - file: functions/src/continuum/soft-cluster-frame.ts
           imports:
@@ -9056,6 +9132,24 @@ modules:
         - projectSoftSkin
         - SoftSkinHit
         - SoftSkinProjection
+        - SoftCluster
+        - SoftClusterMeshOptions
+        - SoftClusterMesh
+        - isSoftClusterLive
+        - addSoftCluster
+        - removeSoftCluster
+        - SoftClusterMaterial
+        - setSoftClusterMaterial
+        - setSoftClusterShapeMatching
+        - getSoftClusterShapeMatching
+        - softClusterState
+        - setSoftClusterPinned
+        - setSoftClusterTarget
+        - addSoftClusterMesh
+        - softClusterMeshes
+        - setSoftClusterMeshEnabled
+        - removeSoftClusterMesh
+        - softClusterReaction
         - softClusterFrame
         - addSoftClusterJoint
         - getSoftClusterJointControl
@@ -10177,7 +10271,9 @@ modules:
       exports:
         - SoftSkinOptions
         - DirectSkinOptions
+        - cellHost
         - SoftSkin
+        - register
         - boundSkin
         - faceKey
         - bindSoftSkin
@@ -10637,6 +10733,7 @@ modules:
         - setSoftClusterPinned
         - setSoftClusterTarget
         - addSoftClusterMesh
+        - inheritMesh
         - softClusterMeshes
         - setSoftClusterMeshEnabled
         - removeSoftClusterMesh
@@ -10995,6 +11092,52 @@ modules:
           typeOnly: false
       exports:
         - shapeMatches
+    functions/src/continuum/soft-mesh-transfer.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/continuum/soft-binding.ts
+          imports:
+            - bindSelectedSkin
+            - cellHost
+            - faceKey
+            - register
+            - SoftSkin
+          typeOnly: false
+        - file: functions/src/continuum/soft-cluster.ts
+          imports:
+            - inheritMesh
+            - SoftCluster
+            - SoftClusterMesh
+          typeOnly: false
+        - file: functions/src/continuum/soft-cluster-pieces.ts
+          imports:
+            - Copy
+          typeOnly: true
+        - file: functions/src/continuum/soft-pieces.ts
+          imports:
+            - SoftPiece
+          typeOnly: true
+        - file: functions/src/continuum/soft-skin-query.ts
+          imports:
+            - nearest
+          typeOnly: false
+        - file: functions/src/continuum/soft-skin.ts
+          imports:
+            - facetNormal
+          typeOnly: false
+        - file: functions/src/continuum/soft-volume.ts
+          imports:
+            - simplex
+          typeOnly: false
+        - file: functions/src/collision/vector.ts
+          imports:
+            - dot
+            - sub
+            - unit
+          typeOnly: false
+      exports:
+        - transferMeshes
     functions/src/continuum/soft-mesh.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -16150,6 +16293,8 @@ modules:
             - AncfQuadraticBeamNode
             - AncfQuadraticBeamOptions
             - AncfShell
+            - AncfShell3423Node
+            - AncfShell3423Options
             - AncfShell3833Node
             - AncfShell3833Options
             - AncfShellBinding
@@ -16469,6 +16614,8 @@ modules:
             - ancfShellPointLoad
             - ancfShellResponse
             - ancfShellResultant
+            - ancfShellStrainModes
+            - ancfShellTiedPoint
             - appliedElectrostaticCharge
             - applySoftSkinForce
             - applySoftSkinImpulse
@@ -17267,6 +17414,7 @@ modules:
             - ArticulatedTrackOptions
             - ArticulatedTrackSoilReaction
             - ArticulatedTrackState
+            - DoublePinTrackOptions
             - TrackArm
             - TrackArmOptions
             - TrackArmState
@@ -21671,6 +21819,14 @@ modules:
             - JointAxisControl
             - NumericInput
           typeOnly: true
+        - file: functions/src/continuum/soft-mesh-transfer.ts
+          imports:
+            - transferMeshes
+          typeOnly: false
+        - file: functions/src/continuum/soft-pieces.ts
+          imports:
+            - SoftPiece
+          typeOnly: true
         - file: functions/src/continuum/common.ts
           imports:
             - fields
@@ -22740,6 +22896,7 @@ modules:
             - ArticulatedTrackOptions
             - ArticulatedTrackSoilReaction
             - ArticulatedTrackState
+            - DoublePinTrackOptions
             - TrackArm
             - TrackArmOptions
             - TrackArmState
@@ -27212,6 +27369,63 @@ modules:
             - AncfQuadraticBeamOptions
           typeOnly: false
       exports: []
+    functions/tests/ancf-shell-3423-chrono.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - createAncfShell
+            - createSparseAncfShell
+            - ancfShellTiedPoint
+            - ancfShellResultant
+            - ancfShellPointLoad
+            - sparseAncfShellResponse
+            - solveAncfShell
+            - stepSparseAncfShell
+            - AncfShellElement
+            - AncfShell3423Node
+          typeOnly: false
+      exports: []
+    functions/tests/ancf-shell-3423.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - addBody
+            - createWorld
+            - createWasmStepper
+            - createAncfShellCoupling
+            - stepCoupledAncfShell
+            - snapshotAncfShellCoupling
+            - restoreAncfShellCoupling
+            - getLinearVelocity
+            - ancfShellPoint
+            - ancfShellTiedPoint
+            - ancfShellLayerPoint
+            - ancfShellStrainModes
+            - ancfShellResultant
+            - ancfShellResponse
+            - createAncfShell
+            - createSparseAncfShell
+            - sparseAncfShellResponse
+            - closestAncfShell
+            - sparseAncfShellLoadResponse
+            - sparseAncfShellContactResponse
+            - stepAdaptive
+            - solveSparseAncfShell
+            - stepSparseAncfShell
+            - serializeContinuum
+            - loadContinuum
+            - AncfShell3423Options
+            - AncfShellElement
+            - AncfShellLayer
+          typeOnly: false
+      exports: []
     functions/tests/ancf-shell-3833-chrono.test.ts:
       externalDependencies:
         - bun:test
@@ -29298,6 +29512,34 @@ modules:
             - BoxContinuousImpact
             - BoxFilterShape
             - ColliderHandle
+          typeOnly: false
+        - file: functions/tests/box-frame.ts
+          imports:
+            - commandsAfterFrame
+          typeOnly: false
+      exports: []
+    functions/tests/box-time-loss.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - checksum
+            - createWasmStepper
+            - decodeBoxSnapshot
+            - getLinearVelocity
+            - getPosition
+            - getRotation
+            - replayBoxCommands
+            - replayBoxRecording
+            - restore
+            - seekFrame
+            - snapshot
+            - step
+            - BoxFilterShape
+            - BoxSweepState
           typeOnly: false
         - file: functions/tests/box-frame.ts
           imports:
@@ -35951,6 +36193,37 @@ modules:
             - Scenario
           typeOnly: false
       exports: []
+    functions/tests/soft-mesh-transfer.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/world/snapshot.ts
+          imports:
+            - decodeEnvelope
+            - encodeEnvelope
+          typeOnly: false
+        - file: functions/src/index.ts
+          imports:
+            - createScenario
+            - addSoftClusterMesh
+            - removeSoftClusterMesh
+            - setSoftClusterMeshEnabled
+            - setPendingSoftTears
+            - loadScenario
+            - serializeScenario
+            - createWasmSoftStepper
+            - getScenarioSoftClusterMesh
+            - restoreScenario
+            - snapshotScenario
+            - stepScenarioSoftBodies
+            - stepSoftBodies
+            - softClusterMeshes
+            - updateSoftSkin
+            - Scenario
+          typeOnly: false
+      exports: []
     functions/tests/soft-owners.test.ts:
       externalDependencies:
         - bun:test
@@ -37415,6 +37688,38 @@ modules:
           imports:
             - decodeEnvelope
             - encodeEnvelope
+          typeOnly: false
+      exports: []
+    functions/tests/track-double-pin.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - addBody
+            - applyAngularImpulse
+            - applyForce
+            - checksum
+            - createArticulatedTrack
+            - createTrackDrive
+            - createWasmStepper
+            - createWorld
+            - getAngularVelocity
+            - getArticulatedTrackState
+            - getJoint
+            - getLinearVelocity
+            - getMass
+            - getPosition
+            - restore
+            - setBodyEnabled
+            - setBodyType
+            - setJointMotor
+            - snapshot
+            - step
+            - velocityAtPoint
+            - DoublePinTrackOptions
           typeOnly: false
       exports: []
     functions/tests/track-drive.test.ts:
@@ -39993,6 +40298,24 @@ modules:
             - AncfQuadraticBeamOptions
           typeOnly: false
       exports: []
+    examples/ancf-shell-3423.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - ancfShellLayerPoint
+            - ancfShellStrainModes
+            - ancfShellResultant
+            - solveSparseAncfShell
+            - stepSparseAncfShell
+            - serializeContinuum
+            - loadContinuum
+            - AncfShell3423Node
+            - AncfShell3423Options
+            - AncfShellElement
+          typeOnly: false
+      exports: []
     examples/ancf-shell-3833.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -41436,38 +41759,38 @@ modules:
       internalDependencies: []
       exports: []
 statistics:
-  totalTypeScriptFiles: 1012
-  totalSourceFiles: 1012
+  totalTypeScriptFiles: 1021
+  totalSourceFiles: 1021
   totalModules: 5
-  totalLinesOfCode: 244615
-  totalExports: 4244
+  totalLinesOfCode: 246933
+  totalExports: 4278
   entryRoots: 2
-  reachableFiles: 429
+  reachableFiles: 432
   dormantFiles: 6
   orphanedFiles: 6
   testOnlyFiles: 0
   runtimeCircularDeps: 1003
   typeOnlyCircularDeps: 1181
-  totalTypeOnlyImports: 678
+  totalTypeOnlyImports: 685
   noImporterFileCount: 6
   unusedExportsCount: 16
   circularDepsTruncated: true
   runtimeCyclicComponents: 4
   typeOnlyCyclicComponents: 22
   runtimeFilesInCycles: 41
-  typeOnlyFilesInCycles: 235
+  typeOnlyFilesInCycles: 239
   totalClasses: 31
-  totalInterfaces: 935
-  totalFunctions: 1882
+  totalInterfaces: 939
+  totalFunctions: 1893
   totalTypeGuards: 11
   totalEnums: 0
-  totalConstants: 147
-  totalReExports: 1107
+  totalConstants: 148
+  totalReExports: 1124
 reachability:
   roots:
     - core/src/index.ts
     - functions/src/index.ts
-  reachableCount: 429
+  reachableCount: 432
   dormantCount: 6
   orphaned:
     - assembly/bench-constraints.mjs

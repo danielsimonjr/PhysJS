@@ -44,7 +44,7 @@ The codebase is organized into the following modules:
 - **core/types**: 9 files
 - **functions**: 115 files
 - **functions/collision**: 53 files
-- **functions/continuum**: 135 files
+- **functions/continuum**: 138 files
 - **functions/dynamics**: 21 files
 - **functions/fmi**: 16 files
 - **functions/joints**: 15 files
@@ -573,9 +573,9 @@ The codebase is organized into the following modules:
 - Interfaces:
 
   ```text
-  TrackSuspension, TrackBogieOptions, ArticulatedTrackOptions, TrackWheel, TrackBogie,
-  ArticulatedTrack, TrackPinState, ArticulatedTrackState, TrackBogieState, TrackSuspensionState,
-  ArticulatedTrackSoilReaction
+  TrackSuspension, TrackBogieOptions, DoublePinTrackOptions, ArticulatedTrackOptions, TrackWheel,
+  TrackBogie, ArticulatedTrack, TrackPinState, ArticulatedTrackState, TrackBogieState,
+  TrackSuspensionState, ArticulatedTrackSoilReaction
   ```
 
 - Functions: `createArticulatedTrack`, `getArticulatedTrackState`, `trackBogieHydraulicAttachment`, `setTrackBogiePreload`, `getTrackBogieState`, `setTrackPreload`, `getTrackSuspensionState`, `applyArticulatedTrackSoil`
@@ -2449,6 +2449,8 @@ The codebase is organized into the following modules:
 **Internal Dependencies:**
 | File | Imports | Type |
 |------|---------|------|
+| `./continuum/soft-mesh-transfer` | `transferMeshes` | Import |
+| `./continuum/soft-pieces` | `SoftPiece` | Import (type-only) |
 | `./continuum/common` | `fields` | Import |
 | `./continuum/soft-mesh` | `SoftSpring` | Import (type-only) |
 | `./continuum/soft-cluster-pieces` | `clusterFragments, Copy` | Import |
@@ -5035,7 +5037,7 @@ The codebase is organized into the following modules:
 
 **Exports:**
 - Interfaces: `Station`, `GaussPoint`, `AncfBeamMember`
-- Functions: `beamPoints`, `beamMass`, `beamPoint`, `ancfPointState`, `beamElement`, `ancfMaterialAssembly`, `beamSection`
+- Functions: `beamPoints`, `beamMass`, `stress`, `beamPoint`, `ancfPointState`, `beamElement`, `ancfMaterialAssembly`, `beamSection`
 
 ---
 
@@ -5330,6 +5332,28 @@ The codebase is organized into the following modules:
 
 ---
 
+### `functions/src/continuum/ancf-shell-3423.ts` - Engineering strain order is xx yy zz xy xz yz. In the chart, shear is
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `inv` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./ancf-beam-element` | `stress, Station` | Import |
+| `./ancf-beam-material` | `AncfBeamLayerState` | Import (type-only) |
+| `./ancf-shell-element` | `shellStation, AncfShellPanel` | Import |
+| `./ancf-shell-bilinear` | `bilinear` | Import |
+| `./spatial-linear` | `SpatialAdd` | Import (type-only) |
+
+**Exports:**
+- Interfaces: `AssumedPanel`
+- Functions: `prepareAssumed`, `modeValues`, `assumedState`, `assumedAssembly`
+
+---
+
 ### `functions/src/continuum/ancf-shell-3833.ts` - ancf-shell-3833 module
 
 **Internal Dependencies:**
@@ -5342,6 +5366,18 @@ The codebase is organized into the following modules:
 
 ---
 
+### `functions/src/continuum/ancf-shell-bilinear.ts` - ancf-shell-bilinear module
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./ancf-shell-element` | `ShellGeometry` | Import (type-only) |
+
+**Exports:**
+- Functions: `bilinear`
+
+---
+
 ### `functions/src/continuum/ancf-shell-contact.ts` - Patch indices are stable through separation, re-entry and changes of
 
 **Internal Dependencies:**
@@ -5351,6 +5387,7 @@ The codebase is organized into the following modules:
 | `./common` | `fields, finite, scalar, vector` | Import |
 | `./ancf-beam-kinematics` | `blend, cross` | Import |
 | `./ancf-contact` | `cableLaw, subset, AncfCableContact` | Import |
+| `./ancf-shell-bilinear` | `bilinear` | Import |
 | `./ancf-brick-shape` | `brickInterpolation` | Import |
 | `./ancf-shell-3833` | `serendipity` | Import |
 | `./ancf-shell-element` | `interpolation, shellCoordinates, shellJacobian, AncfShellPanel` | Import |
@@ -5416,6 +5453,8 @@ The codebase is organized into the following modules:
 **Internal Dependencies:**
 | File | Imports | Type |
 |------|---------|------|
+| `./ancf-shell-bilinear` | `bilinear` | Import |
+| `./ancf-shell-3423` | `AssumedPanel` | Import (type-only) |
 | `./ancf-brick-shape` | `brickInterpolation, brickShape, AncfBrickBoundary` | Import |
 | `./ancf-shell-3833` | `serendipity` | Import |
 | `./ancf-shape` | `shape` | Import |
@@ -5486,6 +5525,7 @@ The codebase is organized into the following modules:
 **Internal Dependencies:**
 | File | Imports | Type |
 |------|---------|------|
+| `./ancf-shell-bilinear` | `bilinear` | Import |
 | `./ancf-brick-shape` | `brickInterpolation` | Import |
 | `./ancf-shell-3833` | `serendipity` | Import |
 | `./ancf-contact` | `cubic` | Import |
@@ -5522,7 +5562,7 @@ The codebase is organized into the following modules:
 
 ---
 
-### `functions/src/continuum/ancf-shell.ts` - ancf-shell module
+### `functions/src/continuum/ancf-shell.ts` - The 3423 has an independent position and one director at each corner.
 
 **External Dependencies:**
 | Package | Import |
@@ -5533,6 +5573,7 @@ The codebase is organized into the following modules:
 | File | Imports | Type |
 |------|---------|------|
 | `./ancf-brick` | `initializeBrick, brickLocation, AncfBrickCell, AncfBrickOptions, AncfBrick, SparseAncfBrick` | Import |
+| `./ancf-shell-3423` | `prepareAssumed, assumedAssembly, assumedState, modeValues` | Import |
 | `./ancf-brick-shape` | `brickParameters` | Import |
 | `./ancf-brick` | `ancfBrickFace, ancfBrickPointLoad, AncfBrickCell, AncfBrickNode, AncfBrickElement, AncfBrickOptions, AncfBrickBoundary, AncfBrick, SparseAncfBrick` | Re-export |
 | `./common` | `fields, finite, scalar, vector` | Import |
@@ -5554,16 +5595,23 @@ The codebase is organized into the following modules:
 | `./ancf-shell-element` | `AncfShellPanel` | Re-export (type-only) |
 
 **Exports:**
-- Interfaces: `AncfShellNode`, `AncfShell3833Node`, `AncfShellElement`, `AncfShellOptions`, `AncfShell3833Options`, `AncfShell`, `SparseAncfShell`
+- Interfaces:
+
+  ```text
+  AncfShellNode, AncfShell3833Node, AncfShellElement, AncfShellOptions, AncfShell3833Options,
+  AncfShell3423Node, AncfShell3423Options, AncfShell, SparseAncfShell
+  ```
+
 - Types: `AncfShellLayer`, `AncfShellInput`
 - Functions:
 
   ```text
   createAncfShell, createSparseAncfShell, createAncfBrick, createSparseAncfBrick, ancfShellResponse,
-  sparseAncfShellResponse, ancfBrickPoint, ancfShellPoint, ancfShellLayerPoint, ancfShellPointLoad,
-  ancfShellMoment, ancfShellLoadResponse, sparseAncfShellLoadResponse, ancfShellResultant,
-  ancfShellContactResponse, sparseAncfShellContactResponse, solveAncfShell, solveSparseAncfShell,
-  stepAncfShell, stepSparseAncfShell, ancfShellModes, sparseAncfShellModes
+  sparseAncfShellResponse, ancfBrickPoint, ancfShellPoint, ancfShellLayerPoint, ancfShellTiedPoint,
+  ancfShellStrainModes, ancfShellPointLoad, ancfShellMoment, ancfShellLoadResponse,
+  sparseAncfShellLoadResponse, ancfShellResultant, ancfShellContactResponse,
+  sparseAncfShellContactResponse, solveAncfShell, solveSparseAncfShell, stepAncfShell,
+  stepSparseAncfShell, ancfShellModes, sparseAncfShellModes
   ```
 
 - Re-exports:
@@ -6039,7 +6087,7 @@ The codebase is organized into the following modules:
 
 ---
 
-### `functions/src/continuum/index.ts` - Package entry point for @danielsimonjr/physjs (re-exports 124 symbols)
+### `functions/src/continuum/index.ts` - Package entry point for @danielsimonjr/physjs (re-exports 141 symbols)
 
 **External Dependencies:**
 | Package | Import |
@@ -6110,7 +6158,7 @@ The codebase is organized into the following modules:
 | `./soft-binding` | `bindSoftSkin, refineSoftSurface, SoftSkin, SoftSkinOptions, DirectSkinOptions` | Re-export |
 | `./soft-skin` | `updateSoftSkin, sampleSoftSkin, softSkinVertex, applySoftSkinImpulse, applySoftSkinForce, SoftSkinPoint, SoftSkinBuffers` | Re-export |
 | `./soft-skin-query` | `raycastSoftSkin, projectSoftSkin, SoftSkinHit, SoftSkinProjection` | Re-export |
-| `./soft-cluster` | `*` | Re-export |
+| `./soft-cluster` | `SoftCluster, SoftClusterMeshOptions, SoftClusterMesh, isSoftClusterLive, addSoftCluster, removeSoftCluster, SoftClusterMaterial, setSoftClusterMaterial, setSoftClusterShapeMatching, getSoftClusterShapeMatching, softClusterState, setSoftClusterPinned, setSoftClusterTarget, addSoftClusterMesh, softClusterMeshes, setSoftClusterMeshEnabled, removeSoftClusterMesh, softClusterReaction` | Re-export |
 | `./soft-cluster-frame` | `softClusterFrame` | Re-export |
 | `./soft-cluster-joint` | `addSoftClusterJoint, getSoftClusterJointControl, getSoftClusterJointState, restoreSoftClusterJointState, SoftClusterJointState, setSoftClusterJointMotor, setSoftClusterJointLimits, removeSoftClusterJoint, isSoftClusterJointLive, SoftClusterJoint, SoftClusterJointOptions` | Re-export |
 | `./soft-cluster-drive` | `SoftClusterAxisReaction` | Re-export (type-only) |
@@ -6144,7 +6192,11 @@ The codebase is organized into the following modules:
   SoftRopeSplit, * from ./soft-step, bindSoftSkin, refineSoftSurface, SoftSkin, SoftSkinOptions,
   DirectSkinOptions, updateSoftSkin, sampleSoftSkin, softSkinVertex, applySoftSkinImpulse,
   applySoftSkinForce, SoftSkinPoint, SoftSkinBuffers, raycastSoftSkin, projectSoftSkin, SoftSkinHit,
-  SoftSkinProjection, * from ./soft-cluster, softClusterFrame, addSoftClusterJoint,
+  SoftSkinProjection, SoftCluster, SoftClusterMeshOptions, SoftClusterMesh, isSoftClusterLive,
+  addSoftCluster, removeSoftCluster, SoftClusterMaterial, setSoftClusterMaterial,
+  setSoftClusterShapeMatching, getSoftClusterShapeMatching, softClusterState, setSoftClusterPinned,
+  setSoftClusterTarget, addSoftClusterMesh, softClusterMeshes, setSoftClusterMeshEnabled,
+  removeSoftClusterMesh, softClusterReaction, softClusterFrame, addSoftClusterJoint,
   getSoftClusterJointControl, getSoftClusterJointState, restoreSoftClusterJointState,
   SoftClusterJointState, setSoftClusterJointMotor, setSoftClusterJointLimits, removeSoftClusterJoint,
   isSoftClusterJointLive, SoftClusterJoint, SoftClusterJointOptions, SoftClusterAxisReaction,
@@ -6742,7 +6794,7 @@ The codebase is organized into the following modules:
 
 ---
 
-### `functions/src/continuum/soft-binding.ts` - The stepper can verify provenance before applying any forces without rescanning a
+### `functions/src/continuum/soft-binding.ts` - A particle on a common face may have zero influence from the opposite
 
 **Workspace Dependencies:**
 | Package | Import |
@@ -6760,7 +6812,8 @@ The codebase is organized into the following modules:
 
 **Exports:**
 - Interfaces: `SoftSkinOptions`, `DirectSkinOptions`, `SoftSkin`
-- Functions: `boundSkin`, `faceKey`, `bindSoftSkin`, `bindSelectedSkin`, `refineSoftSurface`
+- Functions: `register`, `boundSkin`, `faceKey`, `bindSoftSkin`, `bindSelectedSkin`, `refineSoftSurface`
+- Constants: `cellHost`
 
 ---
 
@@ -6953,7 +7006,7 @@ The codebase is organized into the following modules:
 
 ---
 
-### `functions/src/continuum/soft-cluster.ts` - soft-cluster module
+### `functions/src/continuum/soft-cluster.ts` - Only used by the fracture planner with a validated parent mesh. The
 
 **External Dependencies:**
 | Package | Import |
@@ -6988,7 +7041,7 @@ The codebase is organized into the following modules:
   ```text
   isSoftClusterLive, addSoftCluster, removeSoftCluster, setSoftClusterMaterial,
   setSoftClusterShapeMatching, getSoftClusterShapeMatching, softClusterState, setSoftClusterPinned,
-  setSoftClusterTarget, addSoftClusterMesh, softClusterMeshes, setSoftClusterMeshEnabled,
+  setSoftClusterTarget, addSoftClusterMesh, inheritMesh, softClusterMeshes, setSoftClusterMeshEnabled,
   removeSoftClusterMesh, softClusterReaction
   ```
 
@@ -7181,6 +7234,25 @@ The codebase is organized into the following modules:
 
 **Exports:**
 - Functions: `shapeMatches`
+
+---
+
+### `functions/src/continuum/soft-mesh-transfer.ts` - Restrict in original vertex order, including unreferenced vertices. A
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./soft-binding` | `bindSelectedSkin, cellHost, faceKey, register, SoftSkin` | Import |
+| `./soft-cluster` | `inheritMesh, SoftCluster, SoftClusterMesh` | Import |
+| `./soft-cluster-pieces` | `Copy` | Import (type-only) |
+| `./soft-pieces` | `SoftPiece` | Import (type-only) |
+| `./soft-skin-query` | `nearest` | Import |
+| `./soft-skin` | `facetNormal` | Import |
+| `./soft-volume` | `simplex` | Import |
+| `../collision/vector` | `dot, sub, unit` | Import |
+
+**Exports:**
+- Functions: `transferMeshes`
 
 ---
 
@@ -10914,7 +10986,7 @@ The codebase is organized into the following modules:
 
 | File | Imports From | Exports To |
 |------|--------------|------------|
-| `functions/src/collision/vector` | 0 files | 205 files |
+| `functions/src/collision/vector` | 0 files | 206 files |
 | `functions/src/continuum/common` | 1 file | 163 files |
 | `functions/src/collision/pose` | 3 files | 105 files |
 | `functions/src/index` | 108 files | 0 files |
@@ -10936,7 +11008,7 @@ The codebase is organized into the following modules:
 | `functions/src/collision/contacts` | 15 files | 20 files |
 | `functions/src/world/planar` | 2 files | 33 files |
 | `functions/src/collision/broadphase` | 9 files | 25 files |
-| `functions/src/continuum/spatial-linear` | 4 files | 29 files |
+| `functions/src/continuum/spatial-linear` | 4 files | 30 files |
 | `functions/src/dynamics/sleep` | 3 files | 30 files |
 | `functions/src/multibody/model` | 10 files | 22 files |
 | `functions/src/continuum/solid` | 14 files | 17 files |
@@ -10963,7 +11035,7 @@ The codebase is organized into the following modules:
 **26 cyclic components detected** (strongly connected components of the import graph):
 
 - **Runtime components**: 4 (41 files; require attention)
-- **Type-only components**: 22 (235 files; a type-only import closes each cycle)
+- **Type-only components**: 22 (239 files; a type-only import closes each cycle)
 
 ### Runtime Cyclic Components
 
@@ -10991,7 +11063,7 @@ Each component needs a type-only import to close its cycle. Type imports are era
 - functions/src/continuum/adaptive-spatial.ts -> functions/src/continuum/adaptive.ts -> functions/src/continuum/adaptive-spatial.ts
   - Members (2): `functions/src/continuum/adaptive-spatial.ts`, `functions/src/continuum/adaptive.ts`
 - functions/src/continuum/ancf-brick-shape.ts -> functions/src/continuum/ancf-shell-element.ts -> functions/src/continuum/ancf-brick-shape.ts
-  - Members (3): `functions/src/continuum/ancf-brick-shape.ts`, `functions/src/continuum/ancf-shell-3833.ts`, `functions/src/continuum/ancf-shell-element.ts`
+  - Members (5): `functions/src/continuum/ancf-brick-shape.ts`, `functions/src/continuum/ancf-shell-3423.ts`, `functions/src/continuum/ancf-shell-3833.ts`, `functions/src/continuum/ancf-shell-bilinear.ts`, `functions/src/continuum/ancf-shell-element.ts`
 - functions/src/continuum/ancf-brick.ts -> functions/src/continuum/ancf-shell.ts -> functions/src/continuum/ancf-brick.ts
   - Members (4): `functions/src/continuum/ancf-brick.ts`, `functions/src/continuum/ancf-shell-contact.ts`, `functions/src/continuum/ancf-shell-surface.ts`, `functions/src/continuum/ancf-shell.ts`
 - functions/src/continuum/ancf-cable.ts -> functions/src/continuum/ancf-contact.ts -> functions/src/continuum/ancf-cable.ts
@@ -11089,7 +11161,7 @@ graph TD
         N56[ancf-brick]
         N57[ancf-cable]
         N58[ancf-contact]
-        N59[...125 more]
+        N59[...128 more]
     end
 
     subgraph Functions/dynamics
@@ -11260,21 +11332,21 @@ graph TD
 
 | Category | Count |
 |----------|-------|
-| Total Source Files | 1012 |
+| Total Source Files | 1021 |
 | Subsystems | 13 |
-| Total Lines of Code | 244615 |
-| Total Exports | 4244 |
-| Total Re-exports | 1107 |
+| Total Lines of Code | 246933 |
+| Total Exports | 4278 |
+| Total Re-exports | 1124 |
 | Total Classes | 31 |
-| Total Interfaces | 935 |
-| Total Functions | 1882 |
+| Total Interfaces | 939 |
+| Total Functions | 1893 |
 | Total Type Guards | 11 |
 | Total Enums | 0 |
-| Type-only Imports | 678 |
+| Type-only Imports | 685 |
 | Runtime Cyclic Components | 4 |
 | Type-only Cyclic Components | 22 |
 | Files in Runtime Cycles | 41 |
-| Files in Type-only Cycles | 235 |
+| Files in Type-only Cycles | 239 |
 
 ---
 

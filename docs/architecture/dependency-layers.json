@@ -1708,6 +1708,7 @@
         "interfaces": [
           "TrackSuspension",
           "TrackBogieOptions",
+          "DoublePinTrackOptions",
           "ArticulatedTrackOptions",
           "TrackWheel",
           "TrackBogie",
@@ -9697,6 +9698,19 @@
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "./continuum/soft-mesh-transfer",
+            "imports": [
+              "transferMeshes"
+            ]
+          },
+          {
+            "file": "./continuum/soft-pieces",
+            "imports": [
+              "SoftPiece"
+            ],
+            "typeOnly": true
+          },
           {
             "file": "./continuum/common",
             "imports": [
@@ -18993,6 +19007,7 @@
         "exports": [
           "beamPoints",
           "beamMass",
+          "stress",
           "beamPoint",
           "ancfPointState",
           "beamElement",
@@ -19007,6 +19022,7 @@
         "functions": [
           "beamPoints",
           "beamMass",
+          "stress",
           "beamPoint",
           "ancfPointState",
           "beamElement",
@@ -20134,6 +20150,70 @@
           "blend"
         ]
       },
+      "functions/src/continuum/ancf-shell-3423.ts": {
+        "description": "Engineering strain order is xx yy zz xy xz yz. In the chart, shear is",
+        "externalDependencies": [
+          {
+            "package": "@danielsimonjr/mathts-functions",
+            "imports": [
+              "inv"
+            ]
+          }
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./ancf-beam-element",
+            "imports": [
+              "stress",
+              "Station"
+            ]
+          },
+          {
+            "file": "./ancf-beam-material",
+            "imports": [
+              "AncfBeamLayerState"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./ancf-shell-element",
+            "imports": [
+              "shellStation",
+              "AncfShellPanel"
+            ]
+          },
+          {
+            "file": "./ancf-shell-bilinear",
+            "imports": [
+              "bilinear"
+            ]
+          },
+          {
+            "file": "./spatial-linear",
+            "imports": [
+              "SpatialAdd"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "prepareAssumed",
+          "modeValues",
+          "assumedState",
+          "assumedAssembly"
+        ],
+        "interfaces": [
+          "AssumedPanel"
+        ],
+        "functions": [
+          "prepareAssumed",
+          "modeValues",
+          "assumedState",
+          "assumedAssembly"
+        ]
+      },
       "functions/src/continuum/ancf-shell-3833.ts": {
         "description": "ancf-shell-3833 module",
         "externalDependencies": [],
@@ -20153,6 +20233,27 @@
         ],
         "functions": [
           "serendipity"
+        ]
+      },
+      "functions/src/continuum/ancf-shell-bilinear.ts": {
+        "description": "ancf-shell-bilinear module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./ancf-shell-element",
+            "imports": [
+              "ShellGeometry"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "bilinear"
+        ],
+        "functions": [
+          "bilinear"
         ]
       },
       "functions/src/continuum/ancf-shell-contact.ts": {
@@ -20188,6 +20289,12 @@
               "cableLaw",
               "subset",
               "AncfCableContact"
+            ]
+          },
+          {
+            "file": "./ancf-shell-bilinear",
+            "imports": [
+              "bilinear"
             ]
           },
           {
@@ -20475,6 +20582,19 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "./ancf-shell-bilinear",
+            "imports": [
+              "bilinear"
+            ]
+          },
+          {
+            "file": "./ancf-shell-3423",
+            "imports": [
+              "AssumedPanel"
+            ],
+            "typeOnly": true
+          },
+          {
             "file": "./ancf-brick-shape",
             "imports": [
               "brickInterpolation",
@@ -20717,6 +20837,12 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "./ancf-shell-bilinear",
+            "imports": [
+              "bilinear"
+            ]
+          },
+          {
             "file": "./ancf-brick-shape",
             "imports": [
               "brickInterpolation"
@@ -20863,7 +20989,7 @@
         ]
       },
       "functions/src/continuum/ancf-shell.ts": {
-        "description": "ancf-shell module",
+        "description": "The 3423 has an independent position and one director at each corner.",
         "externalDependencies": [
           {
             "package": "@danielsimonjr/mathts-functions",
@@ -20883,6 +21009,15 @@
               "AncfBrickOptions",
               "AncfBrick",
               "SparseAncfBrick"
+            ]
+          },
+          {
+            "file": "./ancf-shell-3423",
+            "imports": [
+              "prepareAssumed",
+              "assumedAssembly",
+              "assumedState",
+              "modeValues"
             ]
           },
           {
@@ -21083,6 +21218,8 @@
           "ancfBrickPoint",
           "ancfShellPoint",
           "ancfShellLayerPoint",
+          "ancfShellTiedPoint",
+          "ancfShellStrainModes",
           "ancfShellPointLoad",
           "ancfShellMoment",
           "ancfShellLoadResponse",
@@ -21123,6 +21260,8 @@
           "AncfShellElement",
           "AncfShellOptions",
           "AncfShell3833Options",
+          "AncfShell3423Node",
+          "AncfShell3423Options",
           "AncfShell",
           "SparseAncfShell"
         ],
@@ -21136,6 +21275,8 @@
           "ancfBrickPoint",
           "ancfShellPoint",
           "ancfShellLayerPoint",
+          "ancfShellTiedPoint",
+          "ancfShellStrainModes",
           "ancfShellPointLoad",
           "ancfShellMoment",
           "ancfShellLoadResponse",
@@ -22689,7 +22830,7 @@
         ]
       },
       "functions/src/continuum/index.ts": {
-        "description": "Package entry point for @danielsimonjr/physjs (re-exports 124 symbols)",
+        "description": "Package entry point for @danielsimonjr/physjs (re-exports 141 symbols)",
         "externalDependencies": [
           {
             "package": "yaml",
@@ -23236,7 +23377,24 @@
           {
             "file": "./soft-cluster",
             "imports": [
-              "*"
+              "SoftCluster",
+              "SoftClusterMeshOptions",
+              "SoftClusterMesh",
+              "isSoftClusterLive",
+              "addSoftCluster",
+              "removeSoftCluster",
+              "SoftClusterMaterial",
+              "setSoftClusterMaterial",
+              "setSoftClusterShapeMatching",
+              "getSoftClusterShapeMatching",
+              "softClusterState",
+              "setSoftClusterPinned",
+              "setSoftClusterTarget",
+              "addSoftClusterMesh",
+              "softClusterMeshes",
+              "setSoftClusterMeshEnabled",
+              "removeSoftClusterMesh",
+              "softClusterReaction"
             ],
             "reExport": true
           },
@@ -23389,6 +23547,24 @@
           "projectSoftSkin",
           "SoftSkinHit",
           "SoftSkinProjection",
+          "SoftCluster",
+          "SoftClusterMeshOptions",
+          "SoftClusterMesh",
+          "isSoftClusterLive",
+          "addSoftCluster",
+          "removeSoftCluster",
+          "SoftClusterMaterial",
+          "setSoftClusterMaterial",
+          "setSoftClusterShapeMatching",
+          "getSoftClusterShapeMatching",
+          "softClusterState",
+          "setSoftClusterPinned",
+          "setSoftClusterTarget",
+          "addSoftClusterMesh",
+          "softClusterMeshes",
+          "setSoftClusterMeshEnabled",
+          "removeSoftClusterMesh",
+          "softClusterReaction",
           "softClusterFrame",
           "addSoftClusterJoint",
           "getSoftClusterJointControl",
@@ -23513,7 +23689,24 @@
           "projectSoftSkin",
           "SoftSkinHit",
           "SoftSkinProjection",
-          "* from ./soft-cluster",
+          "SoftCluster",
+          "SoftClusterMeshOptions",
+          "SoftClusterMesh",
+          "isSoftClusterLive",
+          "addSoftCluster",
+          "removeSoftCluster",
+          "SoftClusterMaterial",
+          "setSoftClusterMaterial",
+          "setSoftClusterShapeMatching",
+          "getSoftClusterShapeMatching",
+          "softClusterState",
+          "setSoftClusterPinned",
+          "setSoftClusterTarget",
+          "addSoftClusterMesh",
+          "softClusterMeshes",
+          "setSoftClusterMeshEnabled",
+          "removeSoftClusterMesh",
+          "softClusterReaction",
           "softClusterFrame",
           "addSoftClusterJoint",
           "getSoftClusterJointControl",
@@ -25380,7 +25573,7 @@
         ]
       },
       "functions/src/continuum/soft-binding.ts": {
-        "description": "The stepper can verify provenance before applying any forces without rescanning a",
+        "description": "A particle on a common face may have zero influence from the opposite",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
@@ -25428,6 +25621,8 @@
           }
         ],
         "exports": [
+          "cellHost",
+          "register",
           "boundSkin",
           "faceKey",
           "bindSoftSkin",
@@ -25440,11 +25635,15 @@
           "SoftSkin"
         ],
         "functions": [
+          "register",
           "boundSkin",
           "faceKey",
           "bindSoftSkin",
           "bindSelectedSkin",
           "refineSoftSurface"
+        ],
+        "constants": [
+          "cellHost"
         ]
       },
       "functions/src/continuum/soft-body.ts": {
@@ -26064,7 +26263,7 @@
         ]
       },
       "functions/src/continuum/soft-cluster.ts": {
-        "description": "soft-cluster module",
+        "description": "Only used by the fracture planner with a validated parent mesh. The",
         "externalDependencies": [
           {
             "package": "@danielsimonjr/mathts-functions",
@@ -26185,6 +26384,7 @@
           "setSoftClusterPinned",
           "setSoftClusterTarget",
           "addSoftClusterMesh",
+          "inheritMesh",
           "softClusterMeshes",
           "setSoftClusterMeshEnabled",
           "removeSoftClusterMesh",
@@ -26207,6 +26407,7 @@
           "setSoftClusterPinned",
           "setSoftClusterTarget",
           "addSoftClusterMesh",
+          "inheritMesh",
           "softClusterMeshes",
           "setSoftClusterMeshEnabled",
           "removeSoftClusterMesh",
@@ -26816,6 +27017,78 @@
         ],
         "functions": [
           "shapeMatches"
+        ]
+      },
+      "functions/src/continuum/soft-mesh-transfer.ts": {
+        "description": "Restrict in original vertex order, including unreferenced vertices. A",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./soft-binding",
+            "imports": [
+              "bindSelectedSkin",
+              "cellHost",
+              "faceKey",
+              "register",
+              "SoftSkin"
+            ]
+          },
+          {
+            "file": "./soft-cluster",
+            "imports": [
+              "inheritMesh",
+              "SoftCluster",
+              "SoftClusterMesh"
+            ]
+          },
+          {
+            "file": "./soft-cluster-pieces",
+            "imports": [
+              "Copy"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./soft-pieces",
+            "imports": [
+              "SoftPiece"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./soft-skin-query",
+            "imports": [
+              "nearest"
+            ]
+          },
+          {
+            "file": "./soft-skin",
+            "imports": [
+              "facetNormal"
+            ]
+          },
+          {
+            "file": "./soft-volume",
+            "imports": [
+              "simplex"
+            ]
+          },
+          {
+            "file": "../collision/vector",
+            "imports": [
+              "dot",
+              "sub",
+              "unit"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "transferMeshes"
+        ],
+        "functions": [
+          "transferMeshes"
         ]
       },
       "functions/src/continuum/soft-mesh.ts": {
@@ -40300,7 +40573,9 @@
       {
         "members": [
           "functions/src/continuum/ancf-brick-shape.ts",
+          "functions/src/continuum/ancf-shell-3423.ts",
           "functions/src/continuum/ancf-shell-3833.ts",
+          "functions/src/continuum/ancf-shell-bilinear.ts",
           "functions/src/continuum/ancf-shell-element.ts"
         ],
         "cycle": [
@@ -40459,9 +40734,11 @@
           "functions/src/continuum/soft-fracture.ts",
           "functions/src/continuum/soft-match-set.ts",
           "functions/src/continuum/soft-match.ts",
+          "functions/src/continuum/soft-mesh-transfer.ts",
           "functions/src/continuum/soft-overlap.ts",
           "functions/src/continuum/soft-particle-copy.ts",
           "functions/src/continuum/soft-pending.ts",
+          "functions/src/continuum/soft-pieces.ts",
           "functions/src/continuum/soft-plastic.ts",
           "functions/src/continuum/soft-recovery.ts",
           "functions/src/continuum/soft-rigid-overlap.ts",
@@ -40856,7 +41133,9 @@
         "functions/src/continuum/ancf-distance.ts",
         "functions/src/continuum/ancf-self.ts",
         "functions/src/continuum/ancf-shape.ts",
+        "functions/src/continuum/ancf-shell-3423.ts",
         "functions/src/continuum/ancf-shell-3833.ts",
+        "functions/src/continuum/ancf-shell-bilinear.ts",
         "functions/src/continuum/ancf-shell-contact.ts",
         "functions/src/continuum/ancf-shell-coupling.ts",
         "functions/src/continuum/ancf-shell-element.ts",
@@ -40937,6 +41216,7 @@
         "functions/src/continuum/soft-fracture.ts",
         "functions/src/continuum/soft-match-set.ts",
         "functions/src/continuum/soft-match.ts",
+        "functions/src/continuum/soft-mesh-transfer.ts",
         "functions/src/continuum/soft-mesh.ts",
         "functions/src/continuum/soft-neo.ts",
         "functions/src/continuum/soft-overlap.ts",

@@ -358,9 +358,13 @@ The [rigid patch tests](../../functions/tests/soft-rigid-patch.test.ts) replay [
 | 2D, all shapes | 384 of 384 | 0.00000125 |
 | 3D half-space | 96 of 96 | 0.00000046 |
 | 3D box | 129 of 144 | 1.936 |
-| 3D ball | 121 of 144 | 0.579 |
+| 3D ball | 139 of 144 | 0.251 |
 
-The 38 remaining differences occur on spatial side contacts and curved support features. Changing the number or order of those contacts can alter the torque even at fixed overlap volume. These measurements do not establish long-run stability or matching friction on rolling supports.
+On a direct 3D mesh a sphere can touch several facets at one edge. Reject internal features when a smaller sphere projects into the adjacent triangle. For a common dominant particle keep the deepest sphere contact of each kind (vertex or face). Within each pair sweep deeper contacts first. These changes reduce the sphere cases outside tolerance from 23 to five. Embedded skins still use the full set of contacts.
+
+The 20 remaining differences occur on spatial side contacts and curved support features. Changing the number or order of those contacts can alter the torque even at fixed overlap volume. These measurements do not establish long-run stability or matching friction on rolling supports.
+
+The [rotated-surface controls](../../functions/tests/fixtures/rapier-sphere-sites.csv) add 192 three-dimensional trials. Rotate the soft box around X by 0.17 rad and use sphere radii 0.24, 0.35, 0.5 and 0.8 m. All 128 fixed and dynamic cases and 58 of the 64 moving support cases match within the same tolerance. The six remaining differences are below 0.22 m/s with a prescribed velocity of 0.7 m/s.
 
 ### Capsule, cylinder and cone measurements
 

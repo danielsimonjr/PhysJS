@@ -26,6 +26,27 @@ const samples = readFileSync(new URL('./fixtures/rapier-rigid-patch.csv', import
       rim: Number(rim),
       offset: Number(offset),
       speed: Number(speed),
+      radius: 0.5,
+      angle: 0,
+      expected: expected.map(Number),
+    };
+  });
+const rotated = readFileSync(new URL('./fixtures/rapier-sphere-sites.csv', import.meta.url), 'utf8')
+  .trim()
+  .split('\n')
+  .map((row) => {
+    const [kind, normal, x, rim, offset, speed, radius, angle, ...expected] = row.split(',');
+    return {
+      dim: 3,
+      kind,
+      shape: 'ball',
+      normal: normal === '1',
+      x: Number(x),
+      rim: Number(rim),
+      offset: Number(offset),
+      speed: Number(speed),
+      radius: Number(radius),
+      angle: Number(angle),
       expected: expected.map(Number),
     };
   });
@@ -71,8 +92,12 @@ for (const dims of [2, 3] as const) {
   // Remaining 3D differences are counted and bounded separately. In particular,
   // probe the complete velocity arrays, not only averages on the soft body.
   for (const normal of [true, false])
-    for (const shape of ['box', 'plane', 'ball']) {
-      const group = samples.filter(
+    for (const label of dims === 3
+      ? ['box', 'plane', 'ball', 'rotated sphere']
+      : ['box', 'plane', 'ball']) {
+      const tilted = label === 'rotated sphere';
+      const shape = tilted ? 'ball' : label;
+      const group = (tilted ? rotated : samples).filter(
         (t) => t.normal === normal && t.shape === shape && t.dim === dims
       );
       const rigidResponse = normal ? 'rapier-normal' : 'rapier-gradient';
@@ -85,16 +110,17 @@ for (const dims of [2, 3] as const) {
           recovery: { rigidResponse },
         },
       } as const;
-      const limits =
-        dims === 2 || shape === 'plane'
+      const limits = tilted
+        ? ([3, normal ? 0.194 : 0.22] as const)
+        : dims === 2 || shape === 'plane'
           ? ([0, 2e-6] as const)
           : shape === 'box'
             ? normal
               ? ([3, 1.558] as const)
               : ([12, 1.936] as const)
             : normal
-              ? ([10, 0.554] as const)
-              : ([13, 0.579] as const);
+              ? ([2, 0.250001] as const)
+              : ([3, 0.250001] as const);
       for (const [name, advance] of [
         ['TS', stepSoftBodies],
         ['Wasm', wasm],
@@ -104,18 +130,24 @@ for (const dims of [2, 3] as const) {
             ' ' +
             dims +
             'D ' +
-            shape +
+            label +
             ' compares ' +
             rigidResponse +
             ' with all Rapier support velocities',
           () => {
-            expect(group.length).toBe(shape === 'plane' ? 48 : 72);
+            expect(group.length).toBe(tilted ? 96 : shape === 'plane' ? 48 : 72);
             let residuals = 0;
-            for (const { x, rim, offset, speed, kind, expected } of group) {
+            for (const { x, rim, offset, speed, radius, angle, kind, expected } of group) {
               const w = world();
-              const positions = box(x, rim).map((p) => p.map((u, i) => u + (i === 1 ? offset : 0)));
+              const co = Math.cos(angle),
+                si = Math.sin(angle);
+              const positions = box(x, rim).map(([px, y, z = 0]) =>
+                v(px!, co * y! - si * z + offset, si * y! + co * z)
+              );
               const s = addSoftBody(w, { ...mesh, positions });
-              const I = ids.length * (shape === 'ball' ? (dims === 2 ? 1 / 8 : 1 / 10) : 1 / 6);
+              const I =
+                ids.length *
+                (shape === 'ball' ? radius * radius * (dims === 2 ? 0.5 : 0.4) : 1 / 6);
               const h = addBody(w, {
                 type:
                   kind === 'fixed'
@@ -134,7 +166,7 @@ for (const dims of [2, 3] as const) {
                       halfExtents: v(0.5, 0.5, 0.5),
                     }
                   : shape === 'ball'
-                    ? { type: dims === 2 ? ('circle' as const) : ('sphere' as const), radius: 0.5 }
+                    ? { type: dims === 2 ? ('circle' as const) : ('sphere' as const), radius }
                     : {
                         type: dims === 2 ? ('halfSpace2d' as const) : ('halfSpace' as const),
                         normal: v(1, 0),
@@ -154,6 +186,7 @@ for (const dims of [2, 3] as const) {
               const actual = [...linear, ...angular, ...velocities.flat()];
               expect(actual.length).toBe(expected.length);
               const error = Math.max(...actual.map((u, i) => Math.abs(u - expected[i]!)));
+              if (tilted && kind !== 'kinematicVelocityBased') expect(error).toBeLessThan(2e-6);
               if (error >= 2e-6) residuals++;
               expect(error).toBeLessThan(limits[1]);
               // Surface reports carry the complementary approach reactions. The

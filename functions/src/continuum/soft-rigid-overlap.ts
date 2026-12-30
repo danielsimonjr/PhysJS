@@ -14,6 +14,7 @@ import { neg, dot, length, sub, unit } from '../collision/vector';
 import { wakeBody } from '../dynamics/sleep';
 import { axialIntersection } from './soft-axial-overlap';
 import { ballIntersection } from './soft-ball-overlap';
+import { nearest } from './soft-skin-query';
 import { facetNormal } from './soft-skin';
 import { eligibleSurface, type MovingFacet, type SurfaceOptions } from './soft-surface';
 import { intersection, planeIntersection, type Polytope, type Shell } from './soft-overlap';
@@ -175,5 +176,19 @@ export function rigidRecovery(
     const i = owner.get(f);
     return i === undefined ? undefined : active.get(collider)?.get(i);
   }
-  return { hits, visit, response };
+  // If a sphere projects into a neighboring triangle, an extra impulse
+  // at the shared edge would pull its contact normal away from the face.
+  function ghost(f: MovingFacet, weights: readonly number[], center: readonly number[]) {
+    const feature = f.vertices.filter((_, i) => weights[i]! > 0.001);
+    if (feature.length === f.vertices.length) return false;
+    const shell = shells[owner.get(f)!]!;
+    const position = Array.from(center);
+    return shell.faces.some(
+      (face) =>
+        face.vertices !== f.vertices &&
+        feature.every((id) => face.vertices.includes(id)) &&
+        nearest(face.x, position, face.n).b.every((w) => w > 0.001)
+    );
+  }
+  return { hits, visit, response, ghost };
 }

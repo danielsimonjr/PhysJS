@@ -547,6 +547,7 @@ export function surfaceHits(
   facets: Iterable<MovingFacet> = movingFacets(world, bodies, dt, options),
   recovery?: {
     visit(h: ColliderHandle, c: ColliderRecord, motion: Motion, box?: Aabb): void;
+    ghost(f: MovingFacet, weights: readonly number[], center: readonly number[]): boolean;
     response(f: MovingFacet, h: ColliderHandle): 'skip' | number[] | undefined;
   }
 ): SurfaceHit[] {
@@ -583,6 +584,7 @@ export function surfaceHits(
   }
   if (!motions.size) return hits;
   const shared = new Map<string, SurfaceHit[]>();
+  const sphereSites = new Map<string, Map<number, number>>();
   for (const f of facets) {
     const { vertices, start, moves, box } = f;
     const candidates = tree.query(box);
@@ -604,6 +606,14 @@ export function surfaceHits(
       )) {
         const { hit, point, normal, weights, travel } = sample;
         if (!acceptSurfaceContact(contactFaces(world, c), hit.b, hit.near, false)) continue;
+        if (
+          response &&
+          c.shape.type === 'sphere' &&
+          !f.mesh &&
+          c.shape.radius < length(sub(start[0]!, start[1]!)) &&
+          recovery?.ghost(f, weights, motions.get(collider)!.pose.position)
+        )
+          continue;
         const record = {
           ...location(f, weights, point),
           ...(response && { velocityOnly: true }),
@@ -617,7 +627,28 @@ export function surfaceHits(
         };
         // An edge or vertex shared by several faces has only one reaction.
         const active = vertices.filter((_, i) => weights[i]! > tolerance);
-        if (active.length < vertices.length) {
+        if (response && c.shape.type === 'sphere' && !f.mesh) {
+          // A sphere has a single smooth feature. Keep the deepest
+          // contact per dominant support. A replaced site retains its
+          // place in the sweep, just like a retained manifold.
+          let leader = 0;
+          for (const [i, w] of weights.entries())
+            if (Math.fround(w) >= Math.fround(weights[leader]!)) leader = i;
+          const pair = collider + ':' + f.body;
+          let sites = sphereSites.get(pair);
+          if (!sites) {
+            sites = new Map();
+            sphereSites.set(pair, sites);
+          }
+          const node = vertices[leader]!;
+          const key = weights[leader]! > 0.999 ? node : ~node;
+          const slot = sites.get(key);
+          if (slot !== undefined) {
+            if (Math.fround(record.depth) > Math.fround(hits[slot]!.depth)) hits[slot] = record;
+            continue;
+          }
+          sites.set(key, hits.length);
+        } else if (active.length < vertices.length) {
           // Display seams can duplicate mesh vertices while representing
           // the same physical point. Match on positive particle supports.
           const ids = record.nodes.filter((_, i) => record.weights[i]! > tolerance);
@@ -643,6 +674,16 @@ export function surfaceHits(
         wakeBody(world, c.body);
       }
     }
+  }
+  // Sweep deeper sphere contacts first. Sort only within each pair so
+  // unrelated contacts retain their insertion order and report indices.
+  for (const sites of sphereSites.values()) {
+    if (sites.size < 2) continue;
+    const slots = Array.from(sites.values());
+    const sorted = slots
+      .map((i) => hits[i]!)
+      .sort((a, b) => Math.fround(b.depth) - Math.fround(a.depth) || b.face - a.face);
+    for (const [i, j] of slots.entries()) hits[j] = sorted[i]!;
   }
   return hits;
 }

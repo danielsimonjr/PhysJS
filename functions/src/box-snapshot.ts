@@ -9,6 +9,7 @@ import type {
   ColliderHandle,
   World,
 } from '@danielsimonjr/physjs-core';
+import { readBoxFilter, projected, type BoxShapeFilter } from './box-filters';
 import { restoreContacts } from './box-contacts';
 import type { BoxSubscriptions } from './box-events';
 import { jointImage, type BoxJointState } from './box-joint-image';
@@ -25,7 +26,6 @@ import { BoxJoints } from './box-joints';
 import { addChain, getChainSegments } from './world/chains';
 import { boxGeometry, boxRegistry } from './box-geometry';
 import {
-  boxGroups,
   boxMaterial,
   openBoxFile,
   Payload,
@@ -340,7 +340,7 @@ interface ChainSegment {
   before: number[];
   after: number[];
   material: ReturnType<typeof boxMaterial>;
-  collisionGroups: ReturnType<typeof boxGroups>;
+  collisionGroups: ReturnType<typeof projected>;
   hitSpeedThreshold?: number;
 }
 
@@ -360,6 +360,7 @@ function readShapes(
   hitSpeedThreshold: number
 ) {
   const l = r.layout;
+  const nativeFilters = new Map<bigint, BoxShapeFilter>();
   const explosionScales = new Map<bigint, number>();
   const shapes = new Map<number, SnapshotShape>();
   const sensors = new Map<number, number>();
@@ -379,12 +380,13 @@ function readShapes(
     const report = r.atOffset(base + l.generation + 2);
     const sensorEvents = report.flag(),
       contactEvents = report.flag();
-    if (report.flag()) throw new RangeError('custom shape filtering');
+    const enableCustomFiltering = report.flag();
     const hits = report.flag(),
       preSolve = report.flag();
     const density = r.atOffset(base + l.density).number();
     if (density < 0) throw new RangeError('negative density');
-    const collisionGroups = boxGroups(r.atOffset(base + l.filter));
+    const bits = readBoxFilter(r.atOffset(base + l.filter));
+    const collisionGroups = projected(bits);
     const sensor = r.i32(base + 16);
     if (sensor < -1 || sensors.has(sensor)) throw new RangeError('invalid sensor index');
     if (sensor !== -1) sensors.set(sensor, i);
@@ -403,6 +405,7 @@ function readShapes(
     if (op === undefined || kind !== r.i32(base + l.shapeType))
       throw new RangeError('invalid shape geometry kind');
     const id = storedId(worldIndex, i, generation);
+    nativeFilters.set(id, { ...bits, shapeId: id, enableCustomFiltering });
     subscriptions.set(id, { sensor: sensorEvents, contact: contactEvents, preSolve });
     if (!r.planar) {
       const multiplier = r.atOffset(base + l.density + 4).number();
@@ -447,7 +450,7 @@ function readShapes(
       })),
     });
   }
-  return { shapes, sensors, segments, explosionScales, subscriptions };
+  return { shapes, sensors, segments, explosionScales, subscriptions, nativeFilters };
 }
 
 // Check even the arrays that PhysJS regenerates. A corrupt count must never move the
@@ -835,7 +838,7 @@ function restore(
     setPool = r.pool();
   const sets = solverSets(r, setPool, bodyPool);
   const rows = r.array(r.layout.bodySize, bodyPool.size);
-  const { shapes, sensors, segments, explosionScales, subscriptions } = readShapes(
+  const { shapes, sensors, segments, explosionScales, subscriptions, nativeFilters } = readShapes(
     r,
     shapePool,
     worldIndex,
@@ -900,6 +903,9 @@ function restore(
     segments,
     shapeParts
   );
+  const shapeFilters = new Map<ColliderHandle, BoxShapeFilter>();
+  for (const [id, handles] of shapeParts)
+    for (const h of handles) shapeFilters.set(h, nativeFilters.get(id)!);
   checkLinks(r, bodySlots, rows.start, data);
   const jointData = restoreJoints(
     r,
@@ -937,6 +943,7 @@ function restore(
     pendingMass,
     inactiveGravityScales,
     pendingWorldInertia,
+    shapeFilters,
     shapeParts,
     shapes: new Map([...shapeParts].map(([key, value]) => [key, value[0]!] as const)),
     explosionScales,
@@ -981,7 +988,7 @@ export function decodeBoxSnapshot(
 /** Decode and replay a complete, trusted recording without a caller-supplied world. */
 export function replayBoxRecording(
   source: Source,
-  options: Pick<BoxReplayOptions, 'capacity' | 'advance' | 'preSolve'> & {
+  options: Pick<BoxReplayOptions, 'capacity' | 'advance' | 'preSolve' | 'customFilter'> & {
     readonly integrator?: World['integrator'];
   } = {}
 ) {
@@ -990,6 +997,7 @@ export function replayBoxRecording(
   return replayBoxCommands(source, world, {
     ...options,
     config: initial.config,
+    shapeFilters: initial.shapeFilters,
     bodyFrames: initial.bodyFrames,
     pendingMass: initial.pendingMass,
     inactiveGravityScales: initial.inactiveGravityScales,

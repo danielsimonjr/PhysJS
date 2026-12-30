@@ -23,6 +23,7 @@ export class BoxEvents {
   constructor(
     private world: World,
     private parts: ReadonlyMap<bigint, ColliderHandle[]>,
+    private accepts: (contact: ContactManifold) => boolean,
     subscriptions?: ReadonlyMap<bigint, BoxSubscriptions>,
     private preSolve?: (contact: ContactManifold) => boolean
   ) {
@@ -50,6 +51,7 @@ export class BoxEvents {
     return callback
       ? {
           filter: (contact) => {
+            if (!this.accepts(contact)) return false;
             const { colliderA: a, colliderB: b } = contact;
             if (
               this.world.colliders.byHandle.get(a)?.sensor ||
@@ -61,7 +63,7 @@ export class BoxEvents {
             return callback(contact);
           },
         }
-      : {};
+      : { filter: this.accepts };
   }
   private current() {
     const now = new Map<string, PairEvent>();

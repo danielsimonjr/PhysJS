@@ -2,6 +2,7 @@
 import { convexHull3D, quaternionRotate } from '@danielsimonjr/mathts-functions';
 import type { ColliderHandle, ColliderRecord, World } from '@danielsimonjr/physjs-core';
 import { getBoxBodyPose, type BoxMass } from './box-mass';
+import { ordinary, type BoxShapeFilter } from './box-filters';
 import type { Payload } from './box-recording';
 import { resetBroadphaseTree } from './collision/broadphase';
 import { colliderProxy } from './collision/contacts';
@@ -50,12 +51,10 @@ function explode(
   r: Payload,
   scales: ReadonlyMap<bigint, number>,
   parts: ReadonlyMap<bigint, ColliderHandle[]>,
-  masses: BoxMass
+  masses: BoxMass,
+  filters: ReadonlyMap<ColliderHandle, BoxShapeFilter>
 ) {
   const maskBits = r.id();
-  if (maskBits > 0xffffffffn && maskBits !== 0xffffffffffffffffn)
-    throw new RangeError('unsupported explosion mask');
-  const mask = Number(maskBits & 0xffffffffn);
   const origin = r.vec();
   if (world.dims === 2) origin.push(0);
   const radius = r.number(),
@@ -69,7 +68,7 @@ function explode(
     const weight = weights.get(handle) ?? 1;
     if (
       !weight ||
-      !(mask & (c.collisionGroups?.membership ?? 0xffffffff)) ||
+      !(maskBits & (filters.get(handle)?.categoryBits ?? ordinary(c).categoryBits)) ||
       !activeCollider(world, c) ||
       getBodyType(world, c.body) !== 'dynamic'
     )
@@ -106,6 +105,7 @@ export class BoxWorldControl {
     private readonly world: World,
     private readonly parts: Map<bigint, ColliderHandle[]>,
     private readonly masses: BoxMass,
+    private readonly filters: ReadonlyMap<ColliderHandle, BoxShapeFilter>,
     config?: Readonly<BoxWorldSettings>,
     scales?: ReadonlyMap<bigint, number>
   ) {
@@ -152,7 +152,7 @@ export class BoxWorldControl {
 
   command(op: number, r: Payload) {
     const s = this.settings;
-    if (op === 0x07) explode(this.world, r, this.scales, this.parts, this.masses);
+    if (op === 0x07) explode(this.world, r, this.scales, this.parts, this.masses, this.filters);
     else if (op === 0x08) {
       s.contactHertz = Math.max(0, r.number());
       s.contactDampingRatio = Math.max(0, r.number());

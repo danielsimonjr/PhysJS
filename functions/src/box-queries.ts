@@ -1,6 +1,7 @@
 /** Native callback transcripts and independent PhysJS queries at the same stream position. */
 import { convexHull2D } from '@danielsimonjr/mathts-functions';
 import type { ColliderHandle, InteractionGroups, World } from '@danielsimonjr/physjs-core';
+import { boxQueryFilter, projected, type BoxQueryFilter, type BoxShapeFilter } from './box-filters';
 import type { BoxQueryTag } from './box-geometry';
 import type { Payload } from './box-recording';
 import { acceptChainContact } from './collision/chain';
@@ -59,7 +60,10 @@ export interface BoxQuery {
   afterFrame: number;
   tag?: BoxQueryTag;
   origin: number[];
+  /** Conservative 32-bit projection for PhysJS candidates. */
   groups: InteractionGroups;
+  /** Original native query category and mask. */
+  filter: BoxQueryFilter;
   bounds?: { min: number[]; max: number[] };
   translation?: number[];
   proxy?: { points: number[][]; radius: number };
@@ -162,9 +166,11 @@ function cloud(vertices: number[][], radius: number, planar: boolean): Proxy {
 function evaluate(
   world: World,
   q: Omit<BoxQuery, 'evaluated'>,
-  parts: Map<bigint, ColliderHandle[]>
+  parts: Map<bigint, ColliderHandle[]>,
+  filters: ReadonlyMap<ColliderHandle, BoxShapeFilter>
 ): BoxQuery['evaluated'] {
-  const { kind, origin, bounds, groups, translation, proxy, native } = q;
+  const { kind, origin, bounds, translation, proxy, native } = q;
+  const filter = boxQueryFilter(filters, q.filter);
   const dims = world.dims;
   const ids = new Map<ColliderHandle, bigint>();
   for (const [id, handles] of parts) for (const h of handles) ids.set(h, id);
@@ -172,11 +178,11 @@ function evaluate(
     const shapeId = ids.get(collider);
     return { collider, ...(shapeId !== undefined && { shapeId }) };
   }
-  if (bounds) return { hits: queryAabb(world, bounds.min, bounds.max, { groups }).map(identify) };
+  if (bounds) return { hits: queryAabb(world, bounds.min, bounds.max, filter).map(identify) };
   if (!proxy) {
     const distance = Math.hypot(...translation!);
     if (!distance) return { hits: [] };
-    const rays = raycastAll(world, origin, translation!, distance, { groups });
+    const rays = raycastAll(world, origin, translation!, distance, filter);
     if (kind === 'castRayClosest') rays.splice(1);
     return {
       hits: rays.map((h) => ({
@@ -213,7 +219,7 @@ function evaluate(
       ? native.hits.filter((h) => h.callback === false).map((h) => h.shapeId)
       : []
   );
-  for (const handle of queryAabb(world, min, max, { groups })) {
+  for (const handle of queryAabb(world, min, max, filter)) {
     const hit = identify(handle);
     if (hit.shapeId !== undefined && ignored.has(hit.shapeId)) continue;
     const c = world.colliders.byHandle.get(handle)!;
@@ -245,6 +251,7 @@ export function readBoxQuery(
   kind: Kind,
   afterFrame: number,
   parts: Map<bigint, ColliderHandle[]>,
+  filters: ReadonlyMap<ColliderHandle, BoxShapeFilter>,
   tag?: BoxQueryTag
 ): BoxQuery {
   const origin = kind === 'overlapAabb' && r.dims === 3 ? [0, 0, 0] : r.vec();
@@ -263,23 +270,19 @@ export function readBoxQuery(
     if (proxy.radius < 0) throw new RangeError('invalid query proxy radius');
   }
   const translation = kind.startsWith('cast') ? r.vec() : undefined;
-  function mask() {
-    const bits = r.id();
-    if (bits > 0xffffffffn && bits !== 0xffffffffffffffffn)
-      throw new RangeError('unsupported query filter');
-    return Number(bits & 0xffffffffn);
-  }
-  const groups = { membership: mask(), filter: mask() };
+  const filter = { categoryBits: r.id(), maskBits: r.id() };
+  const groups = projected(filter);
   const query = {
     kind,
     afterFrame,
     origin,
     groups,
+    filter,
     ...(tag && { tag }),
     ...(bounds && { bounds }),
     ...(proxy && { proxy }),
     ...(translation && { translation }),
     native: readResult(r, kind),
   };
-  return { ...query, evaluated: evaluate(world, query, parts) };
+  return { ...query, evaluated: evaluate(world, query, parts, filters) };
 }

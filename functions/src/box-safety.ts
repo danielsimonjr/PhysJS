@@ -1,6 +1,6 @@
 /** Box2D safety factors gate sweeps against static geometry. Bullets can
  * additionally sweep against kinematic and non-bullet dynamic bodies. */
-import type { BodyHandle, World } from '@danielsimonjr/physjs-core';
+import type { BodyHandle, ContactManifold, World } from '@danielsimonjr/physjs-core';
 import { colliderProxy, findContacts } from './collision/contacts';
 import { bodyPose } from './collision/pose';
 import type { Motion } from './collision/rigid-sweep';
@@ -9,12 +9,17 @@ import { wakeBody } from './dynamics/sleep';
 import { getBodyType } from './world/bodies';
 import { activeCollider } from './world/handles';
 
-export function wakeTouching(world: World, body: BodyHandle) {
+export function wakeTouching(
+  world: World,
+  body: BodyHandle,
+  accepts: (contact: ContactManifold) => boolean
+) {
   for (const c of findContacts(world)) {
     if (
       (body !== c.bodyA && body !== c.bodyB) ||
       world.colliders.byHandle.get(c.colliderA)?.sensor ||
-      world.colliders.byHandle.get(c.colliderB)?.sensor
+      world.colliders.byHandle.get(c.colliderB)?.sensor ||
+      !accepts(c)
     )
       continue;
     const other = c.bodyA === body ? c.bodyB : c.bodyA;

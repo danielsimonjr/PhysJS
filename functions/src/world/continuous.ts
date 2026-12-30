@@ -8,6 +8,7 @@ import {
   BODY_TYPES,
   COLLISION_DEFAULTS,
   type BodyHandle,
+  type ColliderHandle,
   type ColliderRecord,
   type World,
 } from '@danielsimonjr/physjs-core';
@@ -65,7 +66,14 @@ function rotationStep(trial: World, slot: number, start: Pose, end: Pose, second
   return scale(w, seconds);
 }
 
-type SweepFilter = (a: BodyHandle, b: BodyHandle, motionA: Motion, motionB: Motion) => boolean;
+type SweepFilter = (
+  a: BodyHandle,
+  b: BodyHandle,
+  motionA: Motion,
+  motionB: Motion,
+  colliderA: ColliderHandle,
+  colliderB: ColliderHandle
+) => boolean;
 /** Sweep actual solved displacements, including any rebound or joint impulse. */
 export function firstImpact(
   world: World,
@@ -79,9 +87,9 @@ export function firstImpact(
   filter?: SweepFilter
 ) {
   const { typeIndex } = world.bodies;
-  const proxies = [...world.colliders.byHandle.values()]
-    .filter((c) => activeCollider(world, c) && !c.sensor)
-    .map((c) => {
+  const proxies = [...world.colliders.byHandle]
+    .filter(([, c]) => activeCollider(world, c) && !c.sensor)
+    .map(([handle, c]) => {
       const slot = requireSlot(world.bodies, c.body);
       const start = bodyPose(world, c.body),
         end = bodyPose(trial, c.body);
@@ -97,6 +105,7 @@ export function firstImpact(
         );
       return {
         c,
+        handle,
         motion,
         box: motionBounds(motion, contactPadding(c)),
         link: !!link,
@@ -136,7 +145,7 @@ export function firstImpact(
       )
         continue;
       if (!aabbOverlap(a.box, b.box) || jointExcludes(world, a.c.body, b.c.body)) continue;
-      if (filter && !filter(a.c.body, b.c.body, a.motion, b.motion)) continue;
+      if (filter && !filter(a.c.body, b.c.body, a.motion, b.motion, a.handle, b.handle)) continue;
       const delta = sub(a.motion.move, b.motion.move);
       const distance = length(delta) + (a.motion.curve?.speed ?? 0) + (b.motion.curve?.speed ?? 0);
       const turning = a.motion.angle + b.motion.angle;

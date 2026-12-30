@@ -262,6 +262,14 @@ export {
   isBodyContactRecyclingEnabled,
 } from './collision/recycle';
 export { inspectBoxRecording, replayBoxCommands, type BoxReplayOptions } from './box-recording';
+export {
+  boxContactFilter,
+  boxQueryFilter,
+  type BoxShapeFilter,
+  type BoxQueryFilter,
+  type BoxFilterShape,
+  type BoxCustomFilter,
+} from './box-filters';
 export type { BoxSubscriptions } from './box-events';
 export type { BoxWorldSettings } from './box-world';
 export type { ContactResponse } from './dynamics/contact-response';

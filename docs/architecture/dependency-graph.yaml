@@ -2,9 +2,9 @@ metadata:
   name: physjs
   schemaVersion: 2.0.0
   language: typescript
-  totalFiles: 516
+  totalFiles: 531
   totalModules: 5
-  totalExports: 2250
+  totalExports: 2342
 modules:
   src:
     assembly/bench.mjs:
@@ -387,6 +387,7 @@ modules:
             - JointRecord
             - PlanetaryRecord
             - ClutchRecord
+            - TorqueConverterRecord
             - JointStore
           typeOnly: true
         - file: core/src/types/numeric.ts
@@ -518,6 +519,7 @@ modules:
         - JointRecord
         - PlanetaryRecord
         - ClutchRecord
+        - TorqueConverterRecord
         - JointStore
         - NumericInput
         - NumericOutput
@@ -664,6 +666,7 @@ modules:
         - JointRecord
         - PlanetaryRecord
         - ClutchRecord
+        - TorqueConverterRecord
         - JointStore
     core/src/types/numeric.ts:
       externalDependencies: []
@@ -2723,6 +2726,51 @@ modules:
         - pointToWorld
         - pointToLocal
         - colliderPose
+    functions/src/collision/projection.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: core/src/index.ts
+          imports:
+            - NumericInput
+            - ShapeDescriptor
+          typeOnly: true
+        - file: functions/src/collision/half-space.ts
+          imports:
+            - halfSpaceNormal
+          typeOnly: false
+        - file: functions/src/collision/pose.ts
+          imports:
+            - directionToWorld
+            - pointToLocal
+            - pointToWorld
+            - Pose
+          typeOnly: false
+        - file: functions/src/collision/rounded-cone.ts
+          imports:
+            - coneProfile
+          typeOnly: false
+        - file: functions/src/collision/rounded-hull.ts
+          imports:
+            - roundedMesh
+          typeOnly: false
+        - file: functions/src/collision/vector.ts
+          imports:
+            - add
+            - cross
+            - dot
+            - length
+            - neg
+            - scale
+            - sub
+            - unit
+            - Vec
+          typeOnly: false
+      exports:
+        - ShapeFeature
+        - SurfaceProjection
+        - boundaryProjection
+        - rayFeature
     functions/src/collision/proxy.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -2785,6 +2833,13 @@ modules:
         - file: functions/src/collision/interaction.ts
           imports:
             - checkedMask
+          typeOnly: false
+        - file: functions/src/collision/projection.ts
+          imports:
+            - boundaryProjection
+            - rayFeature
+            - SurfaceProjection
+            - ShapeFeature
           typeOnly: false
         - file: core/src/index.ts
           imports:
@@ -2896,9 +2951,17 @@ modules:
           imports:
             - getBodyType
           typeOnly: false
+        - file: functions/src/collision/projection.ts
+          imports:
+            - ShapeFeature
+            - SurfaceProjection
+          typeOnly: true
       exports:
+        - ShapeFeature
+        - SurfaceProjection
         - QueryFilter
         - RayOptions
+        - SceneRayHit
         - raycast
         - raycastAll
         - overlap
@@ -2908,6 +2971,9 @@ modules:
         - pointQuery
         - queryAabb
         - PointProjection
+        - ProjectionOptions
+        - FeatureProjection
+        - projectPointAndGetFeature
         - projectPoint
         - ShapeHit
         - ShapeCastHit
@@ -3218,6 +3284,8 @@ modules:
         - file: core/src/index.ts
           imports:
             - COLLISION_DEFAULTS
+            - ConvexPolyhedronShape
+            - TriangleShape
             - RoundedConvexPolyhedronShape
             - RoundedTriangleShape
           typeOnly: false
@@ -3422,6 +3490,11 @@ modules:
           imports:
             - makePose
           typeOnly: false
+        - file: functions/src/collision/projection.ts
+          imports:
+            - boundaryProjection
+            - SurfaceProjection
+          typeOnly: false
         - file: functions/src/collision/proxy.ts
           imports:
             - shapeProxy
@@ -3481,6 +3554,7 @@ modules:
         - ShapeDistanceOptions
         - ImpactOptions
         - ShapeImpact
+        - projectPointOnShape
         - shapeDistance
         - sampleShapeMotion
         - timeOfImpact
@@ -3927,11 +4001,20 @@ modules:
           imports:
             - Facet
           typeOnly: true
+        - file: functions/src/continuum/shell-sliding.ts
+          imports:
+            - readSliding
+            - slidingPoint
+            - ShellSliding
+            - ShellSlidingPoint
+            - SlidingBase
+          typeOnly: false
       exports:
         - CohesiveInterface
         - CohesiveLaw
         - CohesivePoint
         - CohesiveResponse
+        - Panel
         - cohesiveInterfaces
         - cohesiveRemaining
         - cohesiveOpenings
@@ -4370,6 +4453,8 @@ modules:
             - CohesiveLaw
             - CohesivePoint
             - CohesiveResponse
+            - ShellSliding
+            - ShellSlidingPoint
             - SparseSpatialShell
             - SparseSpatialShellResponse
             - SpatialShell
@@ -5238,6 +5323,40 @@ modules:
         - tangentPlane
         - ReferencePoint
         - referencePoint
+    functions/src/continuum/shell-sliding.ts:
+      externalDependencies:
+        - '@danielsimonjr/mathts-functions'
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/continuum/common.ts
+          imports:
+            - fields
+            - scalar
+          typeOnly: false
+        - file: functions/src/continuum/nonlinear.ts
+          imports:
+            - InvalidDeformation
+          typeOnly: false
+        - file: functions/src/continuum/shell.ts
+          imports:
+            - corners
+          typeOnly: false
+        - file: functions/src/continuum/cohesive.ts
+          imports:
+            - CohesiveLaw
+            - CohesivePoint
+            - Panel
+          typeOnly: true
+        - file: functions/src/continuum/spatial-linear.ts
+          imports:
+            - SpatialAdd
+          typeOnly: true
+      exports:
+        - ShellSliding
+        - ShellSlidingPoint
+        - SlidingBase
+        - readSliding
+        - slidingPoint
     functions/src/continuum/shell.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -6834,6 +6953,11 @@ modules:
             - CohesiveLaw
             - CohesiveResponse
           typeOnly: false
+        - file: functions/src/continuum/shell-sliding.ts
+          imports:
+            - ShellSliding
+            - ShellSlidingPoint
+          typeOnly: true
         - file: functions/src/continuum/cohesive.ts
           imports:
             - CohesiveInterface
@@ -6880,6 +7004,8 @@ modules:
             - SolidSolverOptions
           typeOnly: true
       exports:
+        - ShellSliding
+        - ShellSlidingPoint
         - CohesiveInterface
         - CohesiveLaw
         - CohesivePoint
@@ -7714,13 +7840,84 @@ modules:
         - Fmi3Type
         - Fmi3Variable
         - Fmi3Description
+        - children
+        - element
+        - field
+        - flag
         - parseFmi3Description
+        - Fmi3ExchangeDescription
+        - parseFmi3ModelExchangeDescription
+    functions/src/fmi/exchange.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/fmi/fmi2.ts
+          imports:
+            - fmi2Accessors
+            - Fmi2Component
+            - Fmi2Description
+          typeOnly: false
+        - file: functions/src/fmi/description.ts
+          imports:
+            - Fmi3ExchangeDescription
+          typeOnly: true
+        - file: functions/src/fmi/instance.ts
+          imports:
+            - status
+            - Fmi3Component
+            - Fmi3Status
+          typeOnly: false
+        - file: functions/src/fmi/session.ts
+          imports:
+            - createSession
+            - Fmi3Experiment
+          typeOnly: false
+      exports:
+        - FmiEventUpdate
+        - Fmi2ModelExchange
+        - Fmi3ModelExchange
+        - FmiExchangeSettings
+        - startFmi2ModelExchange
+        - startFmi3ModelExchange
+    functions/src/fmi/fmi2.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/fmi/description.ts
+          imports:
+            - children
+            - element
+            - field
+            - flag
+            - Fmi3Description
+            - FmiXmlNode
+          typeOnly: false
+        - file: functions/src/fmi/instance.ts
+          imports:
+            - status
+            - Fmi3Component
+            - Fmi3Status
+          typeOnly: false
+        - file: functions/src/fmi/session.ts
+          imports:
+            - createSession
+            - Fmi3Experiment
+          typeOnly: false
+      exports:
+        - Fmi2Mode
+        - Fmi2Description
+        - parseFmi2Description
+        - Fmi2Component
+        - Fmi2Instance
+        - fmi2Accessors
+        - startFmi2
     functions/src/fmi/index.ts:
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
         - file: functions/src/fmi/instance.ts
           imports:
+            - Fmi3Component
             - Fmi3Instance
             - Fmi3Status
             - Fmi3Step
@@ -7729,18 +7926,20 @@ modules:
           typeOnly: true
         - file: functions/src/fmi/description.ts
           imports:
-            - Fmi3Description
-            - Fmi3Type
-            - Fmi3Variable
-            - FmiXmlNode
             - parseFmi3Description
+            - parseFmi3ModelExchangeDescription
+            - Fmi3ExchangeDescription
+            - FmiXmlNode
+            - Fmi3Description
+            - Fmi3Variable
+            - Fmi3Type
           typeOnly: false
         - file: functions/src/fmi/session.ts
           imports:
-            - Fmi3Checkpoint
-            - Fmi3Experiment
-            - Fmi3Session
             - startFmi3
+            - Fmi3Session
+            - Fmi3Experiment
+            - Fmi3Checkpoint
           typeOnly: false
         - file: functions/src/fmi/coupling.ts
           imports:
@@ -7749,12 +7948,53 @@ modules:
             - Fmi3Coupling
             - stepFmi3World
           typeOnly: false
+        - file: functions/src/fmi/fmi2.ts
+          imports:
+            - parseFmi2Description
+            - startFmi2
+            - Fmi2Mode
+            - Fmi2Description
+            - Fmi2Component
+            - Fmi2Instance
+          typeOnly: false
+        - file: functions/src/fmi/exchange.ts
+          imports:
+            - Fmi2ModelExchange
+            - Fmi3ModelExchange
+            - FmiEventUpdate
+            - FmiExchangeSettings
+            - startFmi2ModelExchange
+            - startFmi3ModelExchange
+          typeOnly: false
+        - file: functions/src/fmi/coupling.ts
+          imports:
+            - stepFmi3World
+          typeOnly: false
       exports:
+        - Fmi3Component
         - Fmi3Instance
         - Fmi3Status
         - Fmi3Step
         - Fmi3Values
         - Fmi3Value
+        - parseFmi3Description
+        - parseFmi3ModelExchangeDescription
+        - Fmi3ExchangeDescription
+        - FmiXmlNode
+        - Fmi3Description
+        - Fmi3Variable
+        - Fmi3Type
+        - startFmi3
+        - Fmi3Session
+        - Fmi3Experiment
+        - Fmi3Checkpoint
+        - parseFmi2Description
+        - startFmi2
+        - Fmi2Mode
+        - Fmi2Description
+        - Fmi2Component
+        - Fmi2Instance
+        - stepFmiWorld
     functions/src/fmi/instance.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -7767,6 +8007,7 @@ modules:
         - Fmi3Status
         - Fmi3Step
         - Fmi3Instance
+        - Fmi3Component
         - Fmi3Value
         - Fmi3Values
         - status
@@ -7787,6 +8028,8 @@ modules:
             - setter
             - status
             - Fmi3Instance
+            - Fmi3Component
+            - Fmi3Step
             - Fmi3Values
             - Fmi3Value
           typeOnly: false
@@ -7795,6 +8038,7 @@ modules:
         - Fmi3Checkpoint
         - Fmi3Session
         - startFmi3
+        - createSession
     functions/src/geomagnetic.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -8067,17 +8311,23 @@ modules:
         - file: functions/src/collision/queries.ts
           imports:
             - CastOptions
+            - FeatureProjection
             - MoverOptions
             - MoverPlane
             - PointProjection
+            - ProjectionOptions
             - QueryFilter
             - RayOptions
+            - SceneRayHit
             - ShapeCastHit
+            - ShapeFeature
             - ShapeHit
+            - SurfaceProjection
             - collideMover
             - overlap
             - pointQuery
             - projectPoint
+            - projectPointAndGetFeature
             - queryAabb
             - raycast
             - raycastAll
@@ -8094,6 +8344,7 @@ modules:
             - SimplexCache
             - SimplexCacheStats
             - createSimplexCache
+            - projectPointOnShape
             - sampleShapeMotion
             - shapeDistance
             - timeOfImpact
@@ -8208,6 +8459,17 @@ modules:
             - ClutchDescriptor
             - ClutchSettings
             - ClutchState
+          typeOnly: false
+        - file: functions/src/joints/torque-converter.ts
+          imports:
+            - addTorqueConverter
+            - removeTorqueConverter
+            - getTorqueConverterState
+            - evaluateTorqueConverter
+            - TorqueConverterMap
+            - TorqueConverterDescriptor
+            - TorqueConverterFlow
+            - TorqueConverterState
           typeOnly: false
         - file: functions/src/world/create-world.ts
           imports:
@@ -8400,6 +8662,8 @@ modules:
             - ShellNode
             - ShellOptions
             - ShellResponse
+            - ShellSliding
+            - ShellSlidingPoint
             - SoftBody
             - SoftBodyOptions
             - SoftCell
@@ -8946,6 +9210,7 @@ modules:
             - multibodyMimicState
             - multibodyPlanetaryState
             - multibodySceneJointState
+            - multibodyTorqueConverterState
             - setMultibodyClutch
             - setMultibodyDrive
             - setMultibodySceneJointDrive
@@ -9200,13 +9465,21 @@ modules:
           typeOnly: false
         - file: functions/src/fmi/index.ts
           imports:
+            - Fmi2Component
+            - Fmi2Description
+            - Fmi2Instance
+            - Fmi2Mode
+            - Fmi2ModelExchange
             - Fmi3Axis
             - Fmi3BodyPort
             - Fmi3Checkpoint
+            - Fmi3Component
             - Fmi3Coupling
             - Fmi3Description
+            - Fmi3ExchangeDescription
             - Fmi3Experiment
             - Fmi3Instance
+            - Fmi3ModelExchange
             - Fmi3Session
             - Fmi3Status
             - Fmi3Step
@@ -9214,10 +9487,18 @@ modules:
             - Fmi3Value
             - Fmi3Values
             - Fmi3Variable
+            - FmiEventUpdate
+            - FmiExchangeSettings
             - FmiXmlNode
+            - parseFmi2Description
             - parseFmi3Description
+            - parseFmi3ModelExchangeDescription
+            - startFmi2
+            - startFmi2ModelExchange
             - startFmi3
+            - startFmi3ModelExchange
             - stepFmi3World
+            - stepFmiWorld
           typeOnly: false
       exports:
         - ActiveCollisionTypes
@@ -9390,6 +9671,14 @@ modules:
         - ClutchDescriptor
         - ClutchSettings
         - ClutchState
+        - addTorqueConverter
+        - removeTorqueConverter
+        - getTorqueConverterState
+        - evaluateTorqueConverter
+        - TorqueConverterMap
+        - TorqueConverterDescriptor
+        - TorqueConverterFlow
+        - TorqueConverterState
         - createWorld
         - drainEvents
         - MAX_BODIES
@@ -9787,6 +10076,10 @@ modules:
             - SphericalLimits
             - SteeringDrive
           typeOnly: false
+        - file: functions/src/joints/torque-converter.ts
+          imports:
+            - removeTorqueConverter
+          typeOnly: false
         - file: functions/src/joints/clutch.ts
           imports:
             - removeClutch
@@ -9940,6 +10233,10 @@ modules:
             - shaftJoints
             - shaftDevices
           typeOnly: false
+        - file: functions/src/joints/torque-converter.ts
+          imports:
+            - converterLoad
+          typeOnly: false
         - file: functions/src/joints/clutch.ts
           imports:
             - clutchBounds
@@ -9995,6 +10292,7 @@ modules:
           typeOnly: false
         - file: functions/src/joints/joints.ts
           imports:
+            - getJointCoordinate
             - removeJoint
           typeOnly: false
         - file: functions/src/dynamics/sleep.ts
@@ -10016,7 +10314,7 @@ modules:
             - SolverBody
           typeOnly: false
       exports:
-        - jointRows
+        - prepareJointRows
         - applySpringLoads
         - jointLinks
     functions/src/joints/settings.ts:
@@ -10074,6 +10372,7 @@ modules:
           imports:
             - BodyHandle
             - ClutchRecord
+            - TorqueConverterRecord
             - JointHandle
             - JointRecord
             - PlanetaryRecord
@@ -10102,6 +10401,50 @@ modules:
         - activeClutch
         - resetBodyShafts
         - wakeShafts
+    functions/src/joints/torque-converter.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: core/src/index.ts
+          imports:
+            - JointHandle
+            - NumericInput
+            - TorqueConverterRecord
+            - World
+          typeOnly: true
+        - file: functions/src/continuum/common.ts
+          imports:
+            - fields
+            - scalar
+            - vector
+          typeOnly: false
+        - file: functions/src/world/validate.ts
+          imports:
+            - readValue
+          typeOnly: false
+        - file: functions/src/joints/joints.ts
+          imports:
+            - getJointCoordinate
+          typeOnly: false
+        - file: functions/src/joints/shafts.ts
+          imports:
+            - rotaryPort
+            - shaftJoints
+            - shaftPorts
+            - wakeShafts
+          typeOnly: false
+      exports:
+        - TorqueConverterMap
+        - TorqueConverterDescriptor
+        - TorqueConverterFlow
+        - TorqueConverterState
+        - evaluateTorqueConverter
+        - compileTorqueConverter
+        - converterLoad
+        - converterState
+        - addTorqueConverter
+        - removeTorqueConverter
+        - getTorqueConverterState
     functions/src/joints/transmission.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -10502,6 +10845,7 @@ modules:
             - setMultibodyDrive
             - setMultibodyClutch
             - multibodyClutchState
+            - multibodyTorqueConverterState
             - setMultibodySphericalDrive
             - MultibodySphericalDrive
             - Multibody
@@ -10589,6 +10933,7 @@ modules:
         - setMultibodyDrive
         - setMultibodyClutch
         - multibodyClutchState
+        - multibodyTorqueConverterState
         - setMultibodySphericalDrive
         - MultibodySphericalDrive
         - Multibody
@@ -10766,6 +11111,7 @@ modules:
             - JointTypeName
             - PlanetaryRecord
             - ClutchRecord
+            - TorqueConverterRecord
             - NumericInput
           typeOnly: false
         - file: functions/src/collision/vector.ts
@@ -10790,6 +11136,12 @@ modules:
             - clutchState
             - ClutchDescriptor
             - ClutchSettings
+          typeOnly: false
+        - file: functions/src/joints/torque-converter.ts
+          imports:
+            - compileTorqueConverter
+            - converterState
+            - TorqueConverterDescriptor
           typeOnly: false
         - file: functions/src/joints/planetary.ts
           imports:
@@ -10824,6 +11176,7 @@ modules:
         - setMultibodySphericalDrive
         - setMultibodyClutch
         - multibodyClutchState
+        - multibodyTorqueConverterState
     functions/src/multibody/scene-cable.ts:
       externalDependencies:
         - '@danielsimonjr/mathts-functions'
@@ -10889,6 +11242,7 @@ modules:
           imports:
             - PlanetaryRecord
             - ClutchRecord
+            - TorqueConverterRecord
           typeOnly: true
         - file: functions/src/collision/vector.ts
           imports:
@@ -11237,6 +11591,10 @@ modules:
         - file: functions/src/joints/shafts.ts
           imports:
             - activeClutch
+          typeOnly: false
+        - file: functions/src/joints/torque-converter.ts
+          imports:
+            - converterLoad
           typeOnly: false
         - file: functions/src/joints/clutch.ts
           imports:
@@ -11699,6 +12057,11 @@ modules:
             - bindMimics
             - mimicGraph
             - JointMimic
+          typeOnly: false
+        - file: functions/src/joints/torque-converter.ts
+          imports:
+            - addTorqueConverter
+            - TorqueConverterDescriptor
           typeOnly: false
         - file: functions/src/joints/clutch.ts
           imports:
@@ -13922,7 +14285,7 @@ modules:
           imports:
             - applySpringLoads
             - jointLinks
-            - jointRows
+            - prepareJointRows
           typeOnly: false
         - file: functions/src/world/events.ts
           imports:
@@ -15978,6 +16341,29 @@ modules:
             - encodeEnvelope
           typeOnly: false
       exports: []
+    functions/tests/fmi2.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - addBody
+            - createWorld
+            - getLinearVelocity
+            - parseFmi2Description
+            - parseFmi3ModelExchangeDescription
+            - startFmi3ModelExchange
+            - Fmi3ModelExchange
+            - startFmi2
+            - startFmi2ModelExchange
+            - stepFmiWorld
+            - FmiXmlNode
+            - Fmi2Instance
+            - Fmi2ModelExchange
+            - FmiEventUpdate
+          typeOnly: false
+      exports: []
     functions/tests/fmi3.test.ts:
       externalDependencies:
         - bun:test
@@ -17446,6 +17832,32 @@ modules:
             - uploadWebGPU
           typeOnly: false
       exports: []
+    functions/tests/projection.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - SHAPES
+            - QueryFilterFlags
+            - createWorld
+            - addBody
+            - addCollider
+            - projectPoint
+            - projectPointAndGetFeature
+            - projectPointOnShape
+            - createQueryIndex
+            - raycast
+            - raycastAll
+            - setPosition
+            - setColliderShape
+            - checksum
+            - ShapeDescriptor
+            - ShapeType
+          typeOnly: false
+      exports: []
     functions/tests/quadratic-bending.test.ts:
       externalDependencies:
         - bun:test
@@ -18122,6 +18534,47 @@ modules:
           imports:
             - validateShape
             - ShapeDescriptor
+          typeOnly: false
+      exports: []
+    functions/tests/shell-sliding-chrono.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/continuum/index.ts
+          imports:
+            - createSpatialShell
+            - createSparseSpatialShell
+            - spatialShellResponse
+            - sparseSpatialShellResponse
+            - stepSpatialShell
+            - stepSparseSpatialShell
+          typeOnly: false
+      exports: []
+    functions/tests/shell-sliding.test.ts:
+      externalDependencies:
+        - '@danielsimonjr/mathts-functions'
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/continuum/index.ts
+          imports:
+            - createSpatialShell
+            - createSparseSpatialShell
+            - solveSpatialShell
+            - solveSparseSpatialShell
+            - stepSpatialShell
+            - stepSparseSpatialShell
+            - spatialShellResponse
+            - sparseSpatialShellResponse
+            - stepAdaptive
+            - loadContinuum
+            - serializeContinuum
+            - SpatialShell
+            - SparseSpatialShell
+            - SpatialShellOptions
           typeOnly: false
       exports: []
     functions/tests/shell.test.ts:
@@ -19211,6 +19664,58 @@ modules:
             - VehicleOptions
           typeOnly: false
       exports: []
+    functions/tests/torque-converter.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+        - node:worker_threads
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - addBody
+            - addCollider
+            - addJoint
+            - addTorqueConverter
+            - applyTorque
+            - checksum
+            - createMultibody
+            - createMultibodyScene
+            - createScenario
+            - createWasmStepper
+            - createWorld
+            - createMultibodySceneJoint
+            - createParallelStepper
+            - runPhysicsJob
+            - setBodySolverOptions
+            - setAngularVelocity
+            - stepMultibodyScenes
+            - PhysicsJob
+            - evaluateTorqueConverter
+            - getAngularVelocity
+            - getClutchState
+            - getJointReaction
+            - getTorqueConverterState
+            - loadScenario
+            - multibodyClutchState
+            - multibodyEnergy
+            - multibodyTorqueConverterState
+            - removeJoint
+            - removeTorqueConverter
+            - restoreScenario
+            - serializeScenario
+            - setBodyEnabled
+            - setClutch
+            - setMultibodyClutch
+            - snapshotScenario
+            - step
+            - stepMultibody
+            - stepMultibodyScene
+            - MultibodyLink
+            - TorqueConverterFlow
+            - TorqueConverterState
+          typeOnly: false
+      exports: []
     functions/tests/track-bogie.test.ts:
       externalDependencies:
         - bun:test
@@ -19902,6 +20407,19 @@ modules:
       internalDependencies:
         - file: functions/src/index.ts
           imports:
+            - Fmi2Instance
+            - Fmi2ModelExchange
+            - Fmi3ModelExchange
+            - parseFmi2Description
+            - parseFmi3ModelExchangeDescription
+            - startFmi2
+            - startFmi2ModelExchange
+            - startFmi3ModelExchange
+            - stepFmiWorld
+            - projectPointAndGetFeature
+            - projectPointOnShape
+            - getTorqueConverterState
+            - sparseSpatialShellResponse
             - Fmi3Instance
             - FmiXmlNode
             - Fmi3BodyPort
@@ -20055,6 +20573,9 @@ modules:
         - filterCollider
         - readDifferential
         - sampleCorotation
+        - modelExchange
+        - surfaceFeature
+        - shellFace
     tests/engine.test.ts:
       externalDependencies:
         - vitest
@@ -20391,6 +20912,67 @@ modules:
             - sparseFinitePlasticResponse
           typeOnly: false
       exports: []
+    examples/fmi-native-state.mjs:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies: []
+      exports:
+        - cString
+        - stateSymbols
+        - bindState
+    examples/fmi-native.mjs:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: examples/fmi3-native.mjs
+          imports:
+            - openFmi3Library
+          typeOnly: false
+        - file: examples/fmi2-native.mjs
+          imports:
+            - openFmi2Library
+          typeOnly: false
+        - file: functions/src/index.ts
+          imports:
+            - parseFmi3Description
+            - parseFmi3ModelExchangeDescription
+            - startFmi3
+            - startFmi3ModelExchange
+            - parseFmi2Description
+            - startFmi2
+            - startFmi2ModelExchange
+          typeOnly: false
+      exports:
+        - runFmi
+        - verifyFmiMotion
+    examples/fmi2-native.mjs:
+      externalDependencies:
+        - bun:ffi
+      nodeDependencies:
+        - node:path
+      internalDependencies:
+        - file: examples/fmi-native-state.mjs
+          imports:
+            - cString
+            - stateSymbols
+            - bindState
+          typeOnly: false
+      exports:
+        - openFmi2Library
+    examples/fmi3-native.mjs:
+      externalDependencies:
+        - bun:ffi
+      nodeDependencies:
+        - node:path
+      internalDependencies:
+        - file: examples/fmi-native-state.mjs
+          imports:
+            - cString
+            - stateSymbols
+            - bindState
+          typeOnly: false
+      exports:
+        - openFmi3Library
     examples/fmi3.mjs:
       externalDependencies: []
       nodeDependencies: []
@@ -20553,6 +21135,21 @@ modules:
             - step
             - streamRos2Mcap
             - updateSensors
+          typeOnly: false
+      exports: []
+    examples/shell-sliding.ts:
+      externalDependencies: []
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - loadContinuum
+            - solveSpatialShell
+            - stepSpatialShell
+            - spatialShellResponse
+            - solveSparseSpatialShell
+            - sparseSpatialShellResponse
           typeOnly: false
       exports: []
     examples/skin-impact.mjs:
@@ -20895,38 +21492,38 @@ modules:
       internalDependencies: []
       exports: []
 statistics:
-  totalTypeScriptFiles: 516
-  totalSourceFiles: 516
+  totalTypeScriptFiles: 531
+  totalSourceFiles: 531
   totalModules: 5
-  totalLinesOfCode: 115555
-  totalExports: 2250
+  totalLinesOfCode: 119902
+  totalExports: 2342
   entryRoots: 2
-  reachableFiles: 249
+  reachableFiles: 254
   dormantFiles: 5
   orphanedFiles: 5
   testOnlyFiles: 0
-  runtimeCircularDeps: 130
-  typeOnlyCircularDeps: 100
-  totalTypeOnlyImports: 325
+  runtimeCircularDeps: 158
+  typeOnlyCircularDeps: 101
+  totalTypeOnlyImports: 332
   noImporterFileCount: 5
   unusedExportsCount: 17
   circularDepsTruncated: false
   runtimeCyclicComponents: 2
-  typeOnlyCyclicComponents: 14
-  runtimeFilesInCycles: 19
-  typeOnlyFilesInCycles: 85
+  typeOnlyCyclicComponents: 15
+  runtimeFilesInCycles: 20
+  typeOnlyFilesInCycles: 88
   totalClasses: 16
-  totalInterfaces: 469
-  totalFunctions: 954
+  totalInterfaces: 492
+  totalFunctions: 990
   totalTypeGuards: 8
   totalEnums: 0
-  totalConstants: 108
-  totalReExports: 630
+  totalConstants: 107
+  totalReExports: 662
 reachability:
   roots:
     - core/src/index.ts
     - functions/src/index.ts
-  reachableCount: 249
+  reachableCount: 254
   dormantCount: 5
   orphaned:
     - assembly/bench.mjs

@@ -391,6 +391,7 @@
               "JointRecord",
               "PlanetaryRecord",
               "ClutchRecord",
+              "TorqueConverterRecord",
               "JointStore"
             ],
             "reExport": true,
@@ -539,6 +540,7 @@
           "JointRecord",
           "PlanetaryRecord",
           "ClutchRecord",
+          "TorqueConverterRecord",
           "JointStore",
           "NumericInput",
           "NumericOutput",
@@ -659,6 +661,7 @@
           "JointRecord",
           "PlanetaryRecord",
           "ClutchRecord",
+          "TorqueConverterRecord",
           "JointStore",
           "NumericInput",
           "NumericOutput",
@@ -1124,7 +1127,7 @@
         ]
       },
       "core/src/types/joint.ts": {
-        "description": "Type definitions (7 interfaces, 2 type aliases)",
+        "description": "Type definitions (8 interfaces, 2 type aliases)",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
@@ -1160,6 +1163,7 @@
           "JointRecord",
           "PlanetaryRecord",
           "ClutchRecord",
+          "TorqueConverterRecord",
           "JointStore"
         ]
       },
@@ -3952,6 +3956,20 @@
             "reExport": true
           },
           {
+            "file": "./joints/torque-converter",
+            "imports": [
+              "addTorqueConverter",
+              "removeTorqueConverter",
+              "getTorqueConverterState",
+              "evaluateTorqueConverter",
+              "TorqueConverterMap",
+              "TorqueConverterDescriptor",
+              "TorqueConverterFlow",
+              "TorqueConverterState"
+            ],
+            "reExport": true
+          },
+          {
             "file": "./world/create-world",
             "imports": [
               "createWorld"
@@ -4773,6 +4791,14 @@
           "ClutchDescriptor",
           "ClutchSettings",
           "ClutchState",
+          "addTorqueConverter",
+          "removeTorqueConverter",
+          "getTorqueConverterState",
+          "evaluateTorqueConverter",
+          "TorqueConverterMap",
+          "TorqueConverterDescriptor",
+          "TorqueConverterFlow",
+          "TorqueConverterState",
           "createWorld",
           "drainEvents",
           "MAX_BODIES",
@@ -5051,6 +5077,14 @@
           "ClutchDescriptor",
           "ClutchSettings",
           "ClutchState",
+          "addTorqueConverter",
+          "removeTorqueConverter",
+          "getTorqueConverterState",
+          "evaluateTorqueConverter",
+          "TorqueConverterMap",
+          "TorqueConverterDescriptor",
+          "TorqueConverterFlow",
+          "TorqueConverterState",
           "createWorld",
           "drainEvents",
           "* from ./world/observations",
@@ -5769,6 +5803,13 @@
               "bindMimics",
               "mimicGraph",
               "JointMimic"
+            ]
+          },
+          {
+            "file": "./joints/torque-converter",
+            "imports": [
+              "addTorqueConverter",
+              "TorqueConverterDescriptor"
             ]
           },
           {
@@ -8881,6 +8922,76 @@
           "pointToLocal"
         ]
       },
+      "functions/src/collision/projection.ts": {
+        "description": "The closest core point q determines the surface witness q + radius*n.",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./half-space",
+            "imports": [
+              "halfSpaceNormal"
+            ]
+          },
+          {
+            "file": "./pose",
+            "imports": [
+              "directionToWorld",
+              "pointToLocal",
+              "pointToWorld",
+              "Pose"
+            ]
+          },
+          {
+            "file": "./rounded-cone",
+            "imports": [
+              "coneProfile"
+            ]
+          },
+          {
+            "file": "./rounded-hull",
+            "imports": [
+              "roundedMesh"
+            ]
+          },
+          {
+            "file": "./vector",
+            "imports": [
+              "add",
+              "cross",
+              "dot",
+              "length",
+              "neg",
+              "scale",
+              "sub",
+              "unit",
+              "Vec"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "NumericInput",
+              "ShapeDescriptor"
+            ]
+          }
+        ],
+        "exports": [
+          "boundaryProjection",
+          "rayFeature"
+        ],
+        "interfaces": [
+          "ShapeFeature",
+          "SurfaceProjection"
+        ],
+        "functions": [
+          "boundaryProjection",
+          "rayFeature"
+        ]
+      },
       "functions/src/collision/proxy.ts": {
         "description": "Collision proxies: a shape placed in the world, seen by the narrowphase only",
         "externalDependencies": [],
@@ -8961,6 +9072,15 @@
             "file": "./interaction",
             "imports": [
               "checkedMask"
+            ]
+          },
+          {
+            "file": "./projection",
+            "imports": [
+              "boundaryProjection",
+              "rayFeature",
+              "SurfaceProjection",
+              "ShapeFeature"
             ]
           },
           {
@@ -9104,6 +9224,15 @@
             "imports": [
               "getBodyType"
             ]
+          },
+          {
+            "file": "./projection",
+            "imports": [
+              "ShapeFeature",
+              "SurfaceProjection"
+            ],
+            "reExport": true,
+            "typeOnly": true
           }
         ],
         "workspaceDependencies": [
@@ -9133,21 +9262,31 @@
           }
         ],
         "exports": [
+          "ShapeFeature",
+          "SurfaceProjection",
           "raycast",
           "raycastAll",
           "overlap",
           "collideMover",
           "pointQuery",
           "queryAabb",
+          "projectPointAndGetFeature",
           "projectPoint",
           "shapeCast"
+        ],
+        "reExported": [
+          "ShapeFeature",
+          "SurfaceProjection"
         ],
         "interfaces": [
           "QueryFilter",
           "RayOptions",
+          "SceneRayHit",
           "MoverOptions",
           "MoverPlane",
           "PointProjection",
+          "ProjectionOptions",
+          "FeatureProjection",
           "ShapeHit",
           "ShapeCastHit",
           "CastOptions"
@@ -9159,6 +9298,7 @@
           "collideMover",
           "pointQuery",
           "queryAabb",
+          "projectPointAndGetFeature",
           "projectPoint",
           "shapeCast"
         ]
@@ -9726,6 +9866,8 @@
             "directory": "core",
             "imports": [
               "COLLISION_DEFAULTS",
+              "ConvexPolyhedronShape",
+              "TriangleShape",
               "RoundedConvexPolyhedronShape",
               "RoundedTriangleShape"
             ]
@@ -10006,6 +10148,13 @@
             ]
           },
           {
+            "file": "./projection",
+            "imports": [
+              "boundaryProjection",
+              "SurfaceProjection"
+            ]
+          },
+          {
             "file": "./proxy",
             "imports": [
               "shapeProxy",
@@ -10090,6 +10239,7 @@
           "createSimplexCache",
           "SimplexCache",
           "SimplexCacheStats",
+          "projectPointOnShape",
           "shapeDistance",
           "sampleShapeMotion",
           "timeOfImpact"
@@ -10108,6 +10258,7 @@
           "ShapeImpact"
         ],
         "functions": [
+          "projectPointOnShape",
           "shapeDistance",
           "sampleShapeMotion",
           "timeOfImpact"
@@ -10866,6 +11017,16 @@
               "Facet"
             ],
             "typeOnly": true
+          },
+          {
+            "file": "./shell-sliding",
+            "imports": [
+              "readSliding",
+              "slidingPoint",
+              "ShellSliding",
+              "ShellSlidingPoint",
+              "SlidingBase"
+            ]
           }
         ],
         "workspaceDependencies": [],
@@ -10879,7 +11040,8 @@
           "CohesiveInterface",
           "CohesiveLaw",
           "CohesivePoint",
-          "CohesiveResponse"
+          "CohesiveResponse",
+          "Panel"
         ],
         "functions": [
           "cohesiveInterfaces",
@@ -12705,6 +12867,69 @@
           "panelReference",
           "tangentPlane",
           "referencePoint"
+        ]
+      },
+      "functions/src/continuum/shell-sliding.ts": {
+        "description": "Project p onto a current bilinear patch. The stationarity equations are",
+        "externalDependencies": [
+          {
+            "package": "@danielsimonjr/mathts-functions",
+            "imports": [
+              "quaternionRotate"
+            ]
+          }
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./common",
+            "imports": [
+              "fields",
+              "scalar"
+            ]
+          },
+          {
+            "file": "./nonlinear",
+            "imports": [
+              "InvalidDeformation"
+            ]
+          },
+          {
+            "file": "./shell",
+            "imports": [
+              "corners"
+            ]
+          },
+          {
+            "file": "./cohesive",
+            "imports": [
+              "CohesiveLaw",
+              "CohesivePoint",
+              "Panel"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./spatial-linear",
+            "imports": [
+              "SpatialAdd"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "readSliding",
+          "slidingPoint"
+        ],
+        "interfaces": [
+          "ShellSliding",
+          "ShellSlidingPoint",
+          "SlidingBase"
+        ],
+        "functions": [
+          "readSliding",
+          "slidingPoint"
         ]
       },
       "functions/src/continuum/shell.ts": {
@@ -15341,6 +15566,15 @@
             ]
           },
           {
+            "file": "./shell-sliding",
+            "imports": [
+              "ShellSliding",
+              "ShellSlidingPoint"
+            ],
+            "reExport": true,
+            "typeOnly": true
+          },
+          {
             "file": "./cohesive",
             "imports": [
               "CohesiveInterface",
@@ -15403,6 +15637,8 @@
         ],
         "workspaceDependencies": [],
         "exports": [
+          "ShellSliding",
+          "ShellSlidingPoint",
           "CohesiveInterface",
           "CohesiveLaw",
           "CohesivePoint",
@@ -15419,6 +15655,8 @@
           "stepSparseSpatialShell"
         ],
         "reExported": [
+          "ShellSliding",
+          "ShellSlidingPoint",
           "CohesiveInterface",
           "CohesiveLaw",
           "CohesivePoint",
@@ -16672,25 +16910,138 @@
         "internalDependencies": [],
         "workspaceDependencies": [],
         "exports": [
-          "parseFmi3Description"
+          "children",
+          "element",
+          "field",
+          "flag",
+          "parseFmi3Description",
+          "parseFmi3ModelExchangeDescription"
         ],
         "interfaces": [
           "FmiXmlNode",
           "Fmi3Variable",
-          "Fmi3Description"
+          "Fmi3Description",
+          "Fmi3ExchangeDescription"
         ],
         "functions": [
-          "parseFmi3Description"
+          "children",
+          "element",
+          "field",
+          "flag",
+          "parseFmi3Description",
+          "parseFmi3ModelExchangeDescription"
+        ]
+      },
+      "functions/src/fmi/exchange.ts": {
+        "description": "exchange module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./fmi2",
+            "imports": [
+              "fmi2Accessors",
+              "Fmi2Component",
+              "Fmi2Description"
+            ]
+          },
+          {
+            "file": "./description",
+            "imports": [
+              "Fmi3ExchangeDescription"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./instance",
+            "imports": [
+              "status",
+              "Fmi3Component",
+              "Fmi3Status"
+            ]
+          },
+          {
+            "file": "./session",
+            "imports": [
+              "createSession",
+              "Fmi3Experiment"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "startFmi2ModelExchange",
+          "startFmi3ModelExchange"
+        ],
+        "interfaces": [
+          "FmiEventUpdate",
+          "Fmi2ModelExchange",
+          "Fmi3ModelExchange",
+          "FmiExchangeSettings"
+        ],
+        "functions": [
+          "startFmi2ModelExchange",
+          "startFmi3ModelExchange"
+        ]
+      },
+      "functions/src/fmi/fmi2.ts": {
+        "description": "fmi2 module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./description",
+            "imports": [
+              "children",
+              "element",
+              "field",
+              "flag",
+              "Fmi3Description",
+              "FmiXmlNode"
+            ]
+          },
+          {
+            "file": "./instance",
+            "imports": [
+              "status",
+              "Fmi3Component",
+              "Fmi3Status"
+            ]
+          },
+          {
+            "file": "./session",
+            "imports": [
+              "createSession",
+              "Fmi3Experiment"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "parseFmi2Description",
+          "fmi2Accessors",
+          "startFmi2"
+        ],
+        "interfaces": [
+          "Fmi2Description",
+          "Fmi2Component",
+          "Fmi2Instance"
+        ],
+        "functions": [
+          "parseFmi2Description",
+          "fmi2Accessors",
+          "startFmi2"
         ]
       },
       "functions/src/fmi/index.ts": {
-        "description": "Package entry point for @danielsimonjr/physjs (re-exports 8 symbols)",
+        "description": "Package entry point for @danielsimonjr/physjs (re-exports 26 symbols)",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
           {
             "file": "./instance",
             "imports": [
+              "Fmi3Component",
               "Fmi3Instance",
               "Fmi3Status",
               "Fmi3Step",
@@ -16703,14 +17054,23 @@
           {
             "file": "./description",
             "imports": [
-              "*"
+              "parseFmi3Description",
+              "parseFmi3ModelExchangeDescription",
+              "Fmi3ExchangeDescription",
+              "FmiXmlNode",
+              "Fmi3Description",
+              "Fmi3Variable",
+              "Fmi3Type"
             ],
             "reExport": true
           },
           {
             "file": "./session",
             "imports": [
-              "*"
+              "startFmi3",
+              "Fmi3Session",
+              "Fmi3Experiment",
+              "Fmi3Checkpoint"
             ],
             "reExport": true
           },
@@ -16720,25 +17080,88 @@
               "*"
             ],
             "reExport": true
+          },
+          {
+            "file": "./fmi2",
+            "imports": [
+              "parseFmi2Description",
+              "startFmi2",
+              "Fmi2Mode",
+              "Fmi2Description",
+              "Fmi2Component",
+              "Fmi2Instance"
+            ],
+            "reExport": true
+          },
+          {
+            "file": "./exchange",
+            "imports": [
+              "*"
+            ],
+            "reExport": true
+          },
+          {
+            "file": "./coupling",
+            "imports": [
+              "stepFmi3World"
+            ],
+            "reExport": true
           }
         ],
         "workspaceDependencies": [],
         "exports": [
-          "Fmi3Instance",
-          "Fmi3Status",
-          "Fmi3Step",
-          "Fmi3Values",
-          "Fmi3Value"
-        ],
-        "reExported": [
+          "Fmi3Component",
           "Fmi3Instance",
           "Fmi3Status",
           "Fmi3Step",
           "Fmi3Values",
           "Fmi3Value",
-          "* from ./description",
-          "* from ./session",
-          "* from ./coupling"
+          "parseFmi3Description",
+          "parseFmi3ModelExchangeDescription",
+          "Fmi3ExchangeDescription",
+          "FmiXmlNode",
+          "Fmi3Description",
+          "Fmi3Variable",
+          "Fmi3Type",
+          "startFmi3",
+          "Fmi3Session",
+          "Fmi3Experiment",
+          "Fmi3Checkpoint",
+          "parseFmi2Description",
+          "startFmi2",
+          "Fmi2Mode",
+          "Fmi2Description",
+          "Fmi2Component",
+          "Fmi2Instance",
+          "stepFmiWorld"
+        ],
+        "reExported": [
+          "Fmi3Component",
+          "Fmi3Instance",
+          "Fmi3Status",
+          "Fmi3Step",
+          "Fmi3Values",
+          "Fmi3Value",
+          "parseFmi3Description",
+          "parseFmi3ModelExchangeDescription",
+          "Fmi3ExchangeDescription",
+          "FmiXmlNode",
+          "Fmi3Description",
+          "Fmi3Variable",
+          "Fmi3Type",
+          "startFmi3",
+          "Fmi3Session",
+          "Fmi3Experiment",
+          "Fmi3Checkpoint",
+          "* from ./coupling",
+          "parseFmi2Description",
+          "startFmi2",
+          "Fmi2Mode",
+          "Fmi2Description",
+          "Fmi2Component",
+          "Fmi2Instance",
+          "* from ./exchange",
+          "stepFmiWorld"
         ]
       },
       "functions/src/fmi/instance.ts": {
@@ -16762,7 +17185,8 @@
         ],
         "interfaces": [
           "Fmi3Step",
-          "Fmi3Instance"
+          "Fmi3Instance",
+          "Fmi3Component"
         ],
         "functions": [
           "status",
@@ -16790,6 +17214,8 @@
               "setter",
               "status",
               "Fmi3Instance",
+              "Fmi3Component",
+              "Fmi3Step",
               "Fmi3Values",
               "Fmi3Value"
             ]
@@ -16797,14 +17223,16 @@
         ],
         "workspaceDependencies": [],
         "exports": [
-          "startFmi3"
+          "startFmi3",
+          "createSession"
         ],
         "interfaces": [
           "Fmi3Experiment",
           "Fmi3Checkpoint"
         ],
         "functions": [
-          "startFmi3"
+          "startFmi3",
+          "createSession"
         ]
       }
     },
@@ -17084,6 +17512,12 @@
               "SphericalDrive",
               "SphericalLimits",
               "SteeringDrive"
+            ]
+          },
+          {
+            "file": "./torque-converter",
+            "imports": [
+              "removeTorqueConverter"
             ]
           },
           {
@@ -17368,6 +17802,12 @@
             ]
           },
           {
+            "file": "./torque-converter",
+            "imports": [
+              "converterLoad"
+            ]
+          },
+          {
             "file": "./clutch",
             "imports": [
               "clutchBounds"
@@ -17420,6 +17860,7 @@
           {
             "file": "./joints",
             "imports": [
+              "getJointCoordinate",
               "removeJoint"
             ]
           },
@@ -17467,15 +17908,15 @@
           }
         ],
         "exports": [
-          "jointRows",
+          "prepareJointRows",
           "applySpringLoads",
           "jointLinks"
         ],
         "functions": [
+          "prepareJointRows",
           "applySpringLoads"
         ],
         "constants": [
-          "jointRows",
           "jointLinks"
         ]
       },
@@ -17596,6 +18037,7 @@
             "imports": [
               "BodyHandle",
               "ClutchRecord",
+              "TorqueConverterRecord",
               "JointHandle",
               "JointRecord",
               "PlanetaryRecord",
@@ -17618,6 +18060,78 @@
           "activeClutch",
           "resetBodyShafts",
           "wakeShafts"
+        ]
+      },
+      "functions/src/joints/torque-converter.ts": {
+        "description": "torque-converter module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../continuum/common",
+            "imports": [
+              "fields",
+              "scalar",
+              "vector"
+            ]
+          },
+          {
+            "file": "../world/validate",
+            "imports": [
+              "readValue"
+            ]
+          },
+          {
+            "file": "./joints",
+            "imports": [
+              "getJointCoordinate"
+            ]
+          },
+          {
+            "file": "./shafts",
+            "imports": [
+              "rotaryPort",
+              "shaftJoints",
+              "shaftPorts",
+              "wakeShafts"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "JointHandle",
+              "NumericInput",
+              "TorqueConverterRecord",
+              "World"
+            ]
+          }
+        ],
+        "exports": [
+          "evaluateTorqueConverter",
+          "compileTorqueConverter",
+          "converterLoad",
+          "converterState",
+          "addTorqueConverter",
+          "removeTorqueConverter",
+          "getTorqueConverterState"
+        ],
+        "interfaces": [
+          "TorqueConverterMap",
+          "TorqueConverterDescriptor",
+          "TorqueConverterFlow",
+          "TorqueConverterState"
+        ],
+        "functions": [
+          "evaluateTorqueConverter",
+          "compileTorqueConverter",
+          "converterLoad",
+          "converterState",
+          "addTorqueConverter",
+          "removeTorqueConverter",
+          "getTorqueConverterState"
         ]
       },
       "functions/src/joints/transmission.ts": {
@@ -18256,7 +18770,7 @@
         ]
       },
       "functions/src/multibody/index.ts": {
-        "description": "Package entry point for @danielsimonjr/physjs (re-exports 55 symbols)",
+        "description": "Package entry point for @danielsimonjr/physjs (re-exports 56 symbols)",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
@@ -18267,6 +18781,7 @@
               "setMultibodyDrive",
               "setMultibodyClutch",
               "multibodyClutchState",
+              "multibodyTorqueConverterState",
               "setMultibodySphericalDrive",
               "MultibodySphericalDrive",
               "Multibody",
@@ -18391,6 +18906,7 @@
           "setMultibodyDrive",
           "setMultibodyClutch",
           "multibodyClutchState",
+          "multibodyTorqueConverterState",
           "setMultibodySphericalDrive",
           "MultibodySphericalDrive",
           "Multibody",
@@ -18448,6 +18964,7 @@
           "setMultibodyDrive",
           "setMultibodyClutch",
           "multibodyClutchState",
+          "multibodyTorqueConverterState",
           "setMultibodySphericalDrive",
           "MultibodySphericalDrive",
           "Multibody",
@@ -18742,6 +19259,14 @@
             ]
           },
           {
+            "file": "../joints/torque-converter",
+            "imports": [
+              "compileTorqueConverter",
+              "converterState",
+              "TorqueConverterDescriptor"
+            ]
+          },
+          {
             "file": "../joints/planetary",
             "imports": [
               "compilePlanetary",
@@ -18771,6 +19296,7 @@
               "JointTypeName",
               "PlanetaryRecord",
               "ClutchRecord",
+              "TorqueConverterRecord",
               "NumericInput"
             ]
           }
@@ -18783,7 +19309,8 @@
           "setMultibodyDrive",
           "setMultibodySphericalDrive",
           "setMultibodyClutch",
-          "multibodyClutchState"
+          "multibodyClutchState",
+          "multibodyTorqueConverterState"
         ],
         "interfaces": [
           "MultibodyDrive",
@@ -18805,7 +19332,8 @@
           "setMultibodyDrive",
           "setMultibodySphericalDrive",
           "setMultibodyClutch",
-          "multibodyClutchState"
+          "multibodyClutchState",
+          "multibodyTorqueConverterState"
         ]
       },
       "functions/src/multibody/scene-cable.ts": {
@@ -18996,7 +19524,8 @@
             "directory": "core",
             "imports": [
               "PlanetaryRecord",
-              "ClutchRecord"
+              "ClutchRecord",
+              "TorqueConverterRecord"
             ]
           }
         ],
@@ -19461,6 +19990,12 @@
             "file": "../joints/shafts",
             "imports": [
               "activeClutch"
+            ]
+          },
+          {
+            "file": "../joints/torque-converter",
+            "imports": [
+              "converterLoad"
             ]
           },
           {
@@ -21417,7 +21952,7 @@
             "imports": [
               "applySpringLoads",
               "jointLinks",
-              "jointRows"
+              "prepareJointRows"
             ]
           },
           {
@@ -21749,6 +22284,7 @@
           "functions/src/joints/joints.ts",
           "functions/src/joints/planetary.ts",
           "functions/src/joints/shafts.ts",
+          "functions/src/joints/torque-converter.ts",
           "functions/src/world/bodies.ts",
           "functions/src/world/colliders.ts",
           "functions/src/world/events.ts",
@@ -21824,6 +22360,7 @@
           "functions/src/joints/joints.ts",
           "functions/src/joints/planetary.ts",
           "functions/src/joints/shafts.ts",
+          "functions/src/joints/torque-converter.ts",
           "functions/src/world/bodies.ts",
           "functions/src/world/colliders.ts",
           "functions/src/world/events.ts",
@@ -21873,6 +22410,17 @@
           "functions/src/continuum/beam-geometry.ts",
           "functions/src/continuum/frame.ts",
           "functions/src/continuum/beam-geometry.ts"
+        ]
+      },
+      {
+        "members": [
+          "functions/src/continuum/cohesive.ts",
+          "functions/src/continuum/shell-sliding.ts"
+        ],
+        "cycle": [
+          "functions/src/continuum/cohesive.ts",
+          "functions/src/continuum/shell-sliding.ts",
+          "functions/src/continuum/cohesive.ts"
         ]
       },
       {
@@ -22134,6 +22682,7 @@
         "functions/src/collision/planar.ts",
         "functions/src/collision/planes.ts",
         "functions/src/collision/pose.ts",
+        "functions/src/collision/projection.ts",
         "functions/src/collision/proxy.ts",
         "functions/src/collision/queries.ts",
         "functions/src/collision/query-index.ts",
@@ -22189,6 +22738,7 @@
         "functions/src/continuum/plastic.ts",
         "functions/src/continuum/quadratic-tetra.ts",
         "functions/src/continuum/shell-reference.ts",
+        "functions/src/continuum/shell-sliding.ts",
         "functions/src/continuum/shell.ts",
         "functions/src/continuum/soft-axial-overlap.ts",
         "functions/src/continuum/soft-ball-overlap.ts",
@@ -22247,6 +22797,8 @@
       "files": [
         "functions/src/fmi/coupling.ts",
         "functions/src/fmi/description.ts",
+        "functions/src/fmi/exchange.ts",
+        "functions/src/fmi/fmi2.ts",
         "functions/src/fmi/index.ts",
         "functions/src/fmi/instance.ts",
         "functions/src/fmi/session.ts"
@@ -22264,6 +22816,7 @@
         "functions/src/joints/rows.ts",
         "functions/src/joints/settings.ts",
         "functions/src/joints/shafts.ts",
+        "functions/src/joints/torque-converter.ts",
         "functions/src/joints/transmission.ts"
       ]
     },

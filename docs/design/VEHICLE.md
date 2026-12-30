@@ -107,7 +107,7 @@ At 1 ms per step, first gear started releasing at step 151, second began synchro
 
 #### Longitudinal driveline and selectable differential locks
 
-[vehicle-driveline.json](../../examples/vehicle-driveline.json) drives four Chrono Fiala tyres over split friction. Its longitudinal engine, turbine and transmission output feed a center differential, two propeller shafts, right-angle reductions and two transverse axle carriers. The rigid gearbox teeth, differential constraints, service brakes, fluid converter and lock clutches share one impulse solve. The two-wheel version uses eight rotor coordinates including the wheels. The all-wheel version uses eleven.
+[vehicle-driveline.json](../../examples/vehicle-driveline.json) drives four Chrono Fiala tyres over split friction. Its longitudinal engine, turbine and transmission output feed a center differential, two propeller shafts, right-angle reductions and two transverse axle carriers. The rigid gearbox teeth, differential constraints, service brakes, fluid converter and lock clutches share one impulse solve. With rigid shafts, the two-wheel version uses eight rotor coordinates including the wheels and the all-wheel version uses eleven. [Flexible shafts](#torsion-in-longitudinal-shafts) add one per section.
 
 Use `shaftDrive.driveline` in place of `axleInertia` and `limitedSlipTorque`. For example, the following stand has the same differential hardware as the scenario. All inertias are in kg m².
 
@@ -138,7 +138,7 @@ console.log(control.frontClutch?.status, control.driveTorques);
 - For two driven axles, each requires a positive `shaftInertia` for its longitudinal branch. `outputInertia` includes any center box rigidly attached to the input. For one driven axle the transmission output itself is the propeller shaft. Omit branch inertias and the center lock. `wheelInertia` includes each wheel's coupled half shaft.
 - Each carrier turns at the mean speed of its two wheels. With two axles, the transmission output turns at the weighted mean of the two propeller rates. The center lock acts between these propellers. Equal propeller rates can still produce unequal axle rates when the reductions differ.
 - `lockingTorque` acts between left and right wheels. `centerLockingTorque` acts between front and rear shafts. Each optional positive capacity is in N m. Use the same `differentialLocks` object in `applyVehicle` or the stand. Commands in [0, 1] scale those capacities for the current tick. Omit a command to release its pack. Commands for absent locks are rejected. A fully commanded lock can slip when the required torque exceeds capacity. Re-engagement has no angle target.
-- `stepShaftDriveline` isolates the assembly on a fixed stand. Supply torques in N m and speeds in rad/s in front-left, front-right, rear-left, rear-right order. Feed the returned `wheelSpeeds` into the next call. The ideal gear equations determine all remaining speeds. Each stand call starts its angle readings at zero. The vehicle keeps unwrapped rotor angles and rates across steps.
+- `stepShaftDriveline` isolates the assembly on a fixed stand. Supply torques in N m and speeds in rad/s in front-left, front-right, rear-left, rear-right order. Feed the returned `wheelSpeeds` into the next call. With rigid shafts the gear equations determine all remaining speeds. The rigid stand starts its angle readings at zero on each call. The vehicle keeps unwrapped rotor angles and rates across steps.
 
 The stand result and vehicle's `shaftDrive` report include fitted `frontConical` and `rearConical` reactions as well as the differentials and `frontClutch`, `rearClutch` and `centerClutch`. Each gear reports signed mean shaft and carrier torques. Power sums to zero across the two ports. Its `housingMoment` in chassis coordinates is [−carrierTorque, 0, −shaftTorque]. This is a diagnostic contribution already accounted for in the vehicle's angular momentum balance. Applying it again would double count it.
 
@@ -150,9 +150,73 @@ A fixed stand used Project Chrono Vehicle 10.0.0 `HMMWV_Driveline2WD` driving th
 
 The stock carriers measured 0.6 kg m², input and each 4WD branch 0.5 kg m², both reductions 0.2 and each lock 100 N m. The variant used ratios 0.25 and 0.2, branches of 0.25 and 0.32 kg m², axle locks of 80 N m and a 60 N m center lock. Its front and rear carrier getters returned 0.73 and 0.54 kg m². The native system actually assembled two 0.54 kg m² carriers. PhysJS retains each specified inertia. Using the requested 0.73 in front gave peak differences of 0.0119 rad/s wheel speed and 8.54 N m spindle torque.
 
-With the **assembled** inertias, peak errors across all 108 continuous samples were 4.30 × 10⁻¹³ rad/s input speed, 5.16 × 10⁻¹³ rad/s wheel speed, 1.07 × 10⁻⁹ N m spindle torque and 2.75 × 10⁻⁹ N m summed gear housing moment per component. The [tests](../../functions/tests/vehicle-driveline.test.ts) also check free-chassis angular momentum and loaded gearbox reactions, plus JSON, YAML and Wasm restart. The native stand isolates the driveline. It excludes engine, tyre and chassis dynamics. The vehicle uses lumped rotor inertias and rigid reductions without shaft flex, universal-joint phasing or housing angular acceleration feedback.
+With the **assembled** inertias, peak errors across all 108 continuous samples were 4.30 × 10⁻¹³ rad/s input speed, 5.16 × 10⁻¹³ rad/s wheel speed, 1.07 × 10⁻⁹ N m spindle torque and 2.75 × 10⁻⁹ N m summed gear housing moment per component. The [tests](../../functions/tests/vehicle-driveline.test.ts) also check free-chassis angular momentum and loaded gearbox reactions, plus JSON, YAML and Wasm restart. The native stand isolates the driveline. It excludes engine, tyre and chassis dynamics. This setup uses lumped rotor inertias and rigid reductions without shaft flex, universal-joint phasing or housing angular acceleration feedback.
 
 A separate PhysJS check ran the split-friction scenario for 140 steps at 1 ms, requesting second gear after 65 ms and applying the brakes after 110 ms. It reached synchronization with peak chassis yaw rate 0.21674 rad/s. Replaying the measured gearbox output and summed brake and tyre torques through the stand reproduced spindle torques within 1.14 × 10⁻¹¹ N m. The TypeScript and Wasm rigid steppers with the same JavaScript vehicle controller produced identical readings and final checkpoints across four restores. This checks internal coupling and replay independently of the native stand.
+
+#### Torsion in longitudinal shafts
+
+[vehicle-shaft-flex.json](../../examples/vehicle-shaft-flex.json) inserts three torsional spring-dampers in the 4WD driveline. The transmission can accelerate ahead of the center differential, and the front and rear propeller shafts can twist independently. Engaging the center lock constrains the two shafts at the differential. The pinions can still have different speeds as the shafts wind up or release.
+
+Configure any subset of the following sections under `shaftDrive.driveline`. Omission preserves a rigid connection.
+
+| Section | Driving rotor | Added rotor carrying `drivenInertia` |
+| --- | --- | --- |
+| `inputFlex` | Transmission output | Input of the center differential or single driven axle |
+| `front.flex` | Front propeller | Front pinion before its conical reduction |
+| `rear.flex` | Rear propeller | Rear pinion before its conical reduction |
+
+Each additional rotor needs positive `drivenInertia` in kg m². Split any measured inertia between rotors to avoid counting it twice. The spring needs positive `stiffness` in N m/rad and optional nonnegative `damping` in N m s/rad. On a two-wheel drive with both sections, the coupling at the transmission feeds the axle spring in series. New vehicles start with zero torsional strain and speed difference.
+
+The following rear-drive stand starts from rest. The same keys work with the engine, converter, shift packs and wheel brakes in a wheeled scenario.
+
+```ts
+import { stepShaftDriveline } from '@danielsimonjr/physjs';
+
+const stand = {
+  frontDrive: 0,
+  outputInertia: 0.24,
+  wheelInertia: 1.2,
+  driveline: {
+    inputFlex: { drivenInertia: 0.5, stiffness: 1600, damping: 5 },
+    rear: { ratio: 0.2, carrierInertia: 0.6 },
+  },
+};
+const load = { inputTorque: 280, roadTorques: [0, 0, 0, 0] };
+let s = stepShaftDriveline(stand, { ...load, wheelSpeeds: [0, 0, 0, 0] }, 0.001);
+for (let i = 1; i < 20; i++) {
+  const { wheelSpeeds, flexState } = s;
+  s = stepShaftDriveline(stand, { ...load, wheelSpeeds, flexState: flexState! }, 0.001);
+}
+console.log(s.flex?.input?.torque, s.flexState?.input?.twist);
+```
+
+Feed the stand both `wheelSpeeds` and `flexState` on every subsequent call. A supplied state must include each fitted section under `input`, `front` or `rear`. Each stores `twist` in unwrapped radians and `rate` in rad/s, driving end minus driven end. This permits a preloaded stand. The wheeled vehicle keeps this information in its unwrapped angle and speed arrays. Its non-wheel order is crank, turbine, transmission output, any front and rear propellers, added rotors in input, front and rear order, then driven carriers. Keep the same layout when restoring a checkpoint.
+
+For twist x and relative speed v, the driven rotor receives kx + cv and the driving rotor receives its opposite. `driveline.flexIntegration` determines when to evaluate that law.
+
+- `'implicit'` is the default. With step h, the torque is k x₀ + (c + h k) v₁. Each spring adds a compliant row to the same solve as the gears, brakes and clutches. The updated spring angle is x₁ = x₀ + h v₁.
+- `'sampled'` holds k x₀ + c v₀ during that solve, corresponding to Chrono's linearized Euler force evaluation. It uses the same angle update. It can add energy or become unstable with stiff shafts, small inertias or large steps. Check timestep refinement before using it.
+
+The stand and the vehicle's `shaftDrive` report `flex` at each fitted section. `torque` is the applied mean, and `endTorque` evaluates the spring law after the step. These agree for implicit integration. `energy` is ½ k x₁². `dampingLoss` is h c v² using the selected evaluation rate. `integrationLoss` makes the section balance `torque × (x₁ − x₀) = Δenergy + dampingLoss + integrationLoss` in joules. The implicit loss is ½ k (x₁ − x₀)². A negative sampled loss signals numerical energy input. This accounting excludes the separate kinetic discretization losses and other devices.
+
+#### Independent torsion measurements
+
+An external Project Chrono Vehicle 10.0.0 control added `ChShaftsTorsionSpring` and a 0.24 kg m² input rotor to the stock rear and 4WD HMMWV stands. The 4WD control inserted two more springs by reconnecting the native conical gears to new pinions. These are custom flexible assemblies built from native components. For input, front and rear, the respective driven inertias were [0.5, 0.18, 0.16] kg m², stiffnesses [1600, 1000, 1800] N m/rad and damping coefficients [5, 3, 4] N m s/rad. Apply +280 N m from 0 to 20 ms, coast to 40 ms, reverse at −350 N m through 60 ms and coast to 90 ms. Unequal wheel loads reached 300 N m.
+
+| Native integration and PhysJS option | Peak wheel speed error (rad/s) | Peak twist error (rad) | Peak end torque error (N m) |
+| --- | ---: | ---: | ---: |
+| Implicit Euler, rear drive, `implicit` | 3.24 × 10⁻¹² | 5.30 × 10⁻¹³ | 9.10 × 10⁻¹⁰ |
+| Implicit Euler, 4WD, `implicit` | 5.07 × 10⁻¹² | 6.64 × 10⁻¹³ | 1.13 × 10⁻⁹ |
+| Linearized Euler, 4WD with locking, `sampled` | 1.04 × 10⁻¹² | 2.46 × 10⁻¹⁴ | 2.54 × 10⁻¹¹ |
+
+The first two controls used SMC with sparse LU at 1 kHz and removed the inactive lock clutches. The last retained them, using NSC with PSOR at 1, 2 and 4 kHz. Comparing that linearized control to the default implicit scheme gave peak torque differences of 67.79, 35.04 and 17.82 N m respectively. Timing matters even with identical spring properties. The [regression windows](../../functions/tests/fixtures/chrono-shaft-flex.csv) sample the full traces. [Tests](../../functions/tests/vehicle-shaft-flex.test.ts) also check the two-inertia solution, discrete energy balance, series coupling, free-chassis momentum and scenario replay.
+
+Agreement with a discrete reference does not establish continuous-time accuracy. For the first 10 ms of the rear-drive pulse, the driven inertia reflected through the reduction is 0.5 + 0.2² × (0.6 + 2 × 1.2) = 0.62 kg m². The exact two-inertia solution gives 0.0492073 rad twist and 121.9482 N m. At 1 ms steps, both implicit solvers reached 0.0511981 rad and 122.8409 N m, a 0.8926 N m excess.
+
+A separate PhysJS check repeated the 140 ms split-friction shift, braking and lock sequence with all three springs. Peak twist reached 0.19157 rad and peak spring torque 310.87 N m. The springs dissipated 7.2108 J in viscous damping with an additional 1.2400 J of integration loss. Replaying gearbox and spindle loads on the isolated model reproduced spring torques within 1.55 × 10⁻¹¹ N m. The sampled run reached 324.10 N m with 8.0395 J of viscous damping and −1.4181 J of integration loss, indicating numerical energy input. For each scheme a YAML load, Wasm rigid stepping and restores at 37, 61, 78 and 112 ms gave the same controller reports and final checkpoint as the TypeScript run.
+
+The native stands exclude tyre and chassis motion. The model represents lumped longitudinal torsion. It omits distributed shaft waves, bending, transverse half-shaft flexibility and housing acceleration feedback.
 
 #### Oil circulation between converter and gear packs
 

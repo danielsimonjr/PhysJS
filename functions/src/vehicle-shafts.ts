@@ -36,7 +36,8 @@ import {
   setMultibodyShaftGearbox,
   type Multibody,
 } from './multibody/model';
-import { stepMultibody, trialState } from './multibody/step';
+import { trialState } from './multibody/step';
+import { advanceShafts, type TorsionalLink } from './vehicle-torsion';
 import type { VehicleInput, VehicleOptions } from './vehicle';
 import { readValue } from './world/validate';
 
@@ -68,7 +69,7 @@ export interface VehicleShaftDriveOptions {
 /** Complete integration memory except the four wheel states, held by VehicleState. */
 export interface VehicleShaftDriveState {
   readonly time: number;
-  /** Crank, turbine, output, then any front/rear branch shafts followed by the driven carriers. */
+  /** Crank, turbine, output, then any branch shafts, flexible driven rotors, and driven carriers. */
   readonly angles: readonly number[];
   readonly speeds: readonly number[];
   readonly running: boolean;
@@ -97,6 +98,7 @@ export interface VehicleShaftTelemetry extends ShaftDrivelineTelemetry {
 
 const model = Symbol('vehicle shafts');
 const heatRate = Symbol('oil heat transfer');
+const torsion = Symbol('shaft torsion');
 /** Internal mechanism owned by a vehicle. Read and replace state via getVehicleState and setVehicleState. */
 export interface VehicleShaftDrive {
   readonly options: VehicleShaftDriveOptions;
@@ -104,6 +106,7 @@ export interface VehicleShaftDrive {
   /** Number of longitudinal rotor inertias preceding the transverse carriers. */
   readonly longitudinalCount?: number;
   [model]: Multibody;
+  readonly [torsion]?: readonly TorsionalLink[];
   readonly [heatRate]?: number;
 }
 
@@ -173,10 +176,10 @@ export function createVehicleShaftDrive(
     modulation: 0,
   }));
   const network = { ids, initial, inertias, planetaries, clutches };
-  const longitudinal =
+  const { longitudinal, links } =
     d.driveline !== undefined
       ? assembleDriveline(network, d.driveline, o.frontDrive, front, rear)
-      : 0;
+      : { longitudinal: 0, links: [] };
   if (!longitudinal && awd) {
     const carrier = scalar('axleInertia', d.axleInertia);
     inertias.push(carrier, carrier);
@@ -249,6 +252,7 @@ export function createVehicleShaftDrive(
     inertias: Object.freeze(inertias),
     ...(longitudinal && { longitudinalCount: longitudinal }),
     [model]: m,
+    ...(links.length && { [torsion]: links }),
     ...(d.oilCirculation !== undefined && { [heatRate]: circulationRate(d.oilCirculation, m) }),
   };
 }
@@ -329,7 +333,13 @@ export function previewVehicleShaftDrive(
     setMultibodyClutch(m, 'lockup', { modulation: scalar('clutch', clutch, 'unitInterval') });
   if (d.longitudinalCount) applyDifferentialLocks(m, input.differentialLocks);
   for (let i = 0; i < 4; i++) setMultibodyClutch(m, 'brake' + i, { modulation: input.brake });
-  stepMultibody(m, dt, [...d.inertias.map(() => 0), ...roadTorques]);
+  const flex = advanceShafts(
+    m,
+    dt,
+    [...d.inertias.map(() => 0), ...roadTorques],
+    d[torsion],
+    d.options.driveline?.flexIntegration === 'sampled'
+  );
   if (d[heatRate]) circulateOil(base, m, d[heatRate], dt);
   // The scalar closure of a bevel pair has no physical fixed-axis torque.
   // React rotor momentum about the actual chassis axes, once per inertia.
@@ -346,6 +356,7 @@ export function previewVehicleShaftDrive(
     converter: multibodyTorqueConverterState(m, 'fluid'),
     ...(d.options.lockupTorque !== undefined && { lockup: multibodyClutchState(m, 'lockup') }),
     ...driveline,
+    ...flex,
     housingTorque: reaction(split, n),
     ...(split && { longitudinalHousingTorque: reaction(0, split) }),
     roadTorques,

@@ -108,6 +108,13 @@ export {
   type ShaftDrivelineInput,
   type ShaftDrivelineResult,
 } from './vehicle-driveline';
+export type {
+  ShaftFlexOptions,
+  ShaftTwist,
+  ShaftFlexState,
+  ShaftFlexReaction,
+  ShaftFlexTelemetry,
+} from './vehicle-torsion';
 export * from './vehicle-powertrain';
 export type { VehicleSpinReaction, VehicleSpinTransport } from './vehicle-spin';
 export type {

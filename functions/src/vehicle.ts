@@ -228,7 +228,7 @@ export interface VehicleOptions {
   /** Input-shaft inertia in kg m². With shaftDrive this is the positive crank inertia. */
   readonly drivetrainInertia?: number;
   /** Optional two-map engine, stepped automatic or CVT and physical flywheel. Requires wheel inertia. */
-  readonly automatic?: AutomaticTransmissionOptions | CVTTransmissionOptions;
+  readonly automatic?: AutomaticTransmissionOptions;
   /** Physical engine, converter, shifts and differentials. Requires explicit TMeasy, TMsimple, PAC89, PAC02 or Chrono Fiala. */
   readonly shaftDrive?: VehicleShaftDriveOptions;
   /** Apply the vector reaction due to steering, carrier and chassis rotation. */
@@ -439,8 +439,27 @@ function chassisMass(world: World, chassis: BodyHandle): number {
   return scalar('chassis mass', getMass(world, chassis));
 }
 
+/** Compact CVT input. Vehicle.options retains the standard automatic settings shape. */
+export interface CVTVehicleOptions extends Omit<VehicleOptions, 'automatic'> {
+  readonly automatic: CVTTransmissionOptions;
+}
+
+function compactCVT(v: VehicleOptions | CVTVehicleOptions): v is CVTVehicleOptions {
+  return v.automatic?.cvt !== undefined && v.automatic.shiftBands === undefined;
+}
+
 /** Validate and detach an authored driveline and suspension from its input data. */
-export function createVehicle(world: World, chassis: BodyHandle, options: VehicleOptions): Vehicle {
+export function createVehicle(
+  world: World,
+  chassis: BodyHandle,
+  options: VehicleOptions | CVTVehicleOptions
+): Vehicle;
+export function createVehicle(world: World, chassis: BodyHandle, options: VehicleOptions): Vehicle;
+export function createVehicle(
+  world: World,
+  chassis: BodyHandle,
+  input: VehicleOptions | CVTVehicleOptions
+): Vehicle {
   chassisMass(world, chassis);
   const positive = [
     'wheelbase',
@@ -454,7 +473,7 @@ export function createVehicle(world: World, chassis: BodyHandle, options: Vehicl
   ] as const;
   const nonnegative = ['damping', 'friction', 'cornering', 'maxBrakeTorque'] as const;
   const fractions = ['frontDrive', 'frontBrake', 'efficiency'] as const;
-  fields('vehicle', options, [
+  fields('vehicle', input, [
     ...positive,
     ...nonnegative,
     ...fractions,
@@ -477,6 +496,9 @@ export function createVehicle(world: World, chassis: BodyHandle, options: Vehicl
     'shaftDrive',
     'spinTransport',
   ]);
+  const options: VehicleOptions = compactCVT(input)
+    ? { ...input, automatic: { ...input.automatic, shiftBands: [] } }
+    : input;
   for (const name of positive) scalar(name, options[name]);
   for (const name of nonnegative) scalar(name, options[name], 'nonNegative');
   for (const name of fractions) scalar(name, options[name], 'unitInterval');

@@ -6,8 +6,10 @@ type Curve = readonly (readonly number[])[];
 export interface AutomaticTransmissionOptions {
   /** [engine rpm, torque in N m] at zero throttle. Signed engine braking is allowed. */
   readonly closedThrottle: Curve;
-  /** [downshift rpm, upshift rpm] per forward gear. */
+  /** [downshift rpm, upshift rpm] per forward gear. Empty for a normalized CVT. */
   readonly shiftBands: Curve;
+  /** Continuous ratio range instead of shift bands. */
+  readonly cvt?: CVTRange;
   /** Maximum map sampling speed in rpm. Also the cutoff with maxPower. Defaults to the last full-throttle knot. */
   readonly maxRpm?: number;
   /** Limit full-throttle power (W) and cut positive torque at maxRpm. */
@@ -22,14 +24,17 @@ export interface AutomaticTransmissionOptions {
 
 /** Vehicle-side speeds at the gearbox output before the final drive.
  * The sole forward gear supplies the starting reduction. */
+export interface CVTRange {
+  /** Start and end of variation, in rad/s. */
+  readonly startSpeed: number;
+  readonly endSpeed: number;
+  /** Positive end reduction, smaller than the starting reduction. */
+  readonly endReduction: number;
+}
+
+/** Compact CVT input. The created controller always exposes a shiftBands array. */
 export interface CVTTransmissionOptions extends Omit<AutomaticTransmissionOptions, 'shiftBands'> {
-  readonly cvt: {
-    /** Start and end of variation, in rad/s. */
-    readonly startSpeed: number;
-    readonly endSpeed: number;
-    /** Positive end reduction, smaller than the starting reduction. */
-    readonly endReduction: number;
-  };
+  readonly cvt: CVTRange;
   readonly shiftBands?: never;
 }
 
@@ -50,10 +55,15 @@ export interface MappedPowertrainOptions {
   readonly reverseRatio: number;
   readonly finalDrive: number;
   readonly efficiency: number;
-  readonly automatic: AutomaticTransmissionOptions | CVTTransmissionOptions;
+  readonly automatic: AutomaticTransmissionOptions;
   /** Physical rotor inertia and equivalent driven inertia (kg m²), required with a clutch. */
   readonly drivetrainInertia?: number;
   readonly outputInertia?: number;
+}
+
+/** Compact creation options which omit the empty CVT shift schedule. */
+export interface CVTPowertrainOptions extends Omit<MappedPowertrainOptions, 'automatic'> {
+  readonly automatic: CVTTransmissionOptions;
 }
 
 export interface PowertrainState {
@@ -135,12 +145,15 @@ function sample(map: Curve, rpm: number) {
 }
 
 function transmission(
-  a: MappedPowertrainOptions['automatic'],
+  a: AutomaticTransmissionOptions | CVTTransmissionOptions,
   gears: readonly number[],
   closedThrottle: Curve
 ) {
-  if ('cvt' in a) {
-    if (a.shiftBands !== undefined || gears.length !== 1)
+  if (a.cvt !== undefined) {
+    if (
+      (a.shiftBands !== undefined && (!Array.isArray(a.shiftBands) || a.shiftBands.length !== 0)) ||
+      gears.length !== 1
+    )
       throw new RangeError('CVT requires one starting gear and no shift bands');
     fields('cvt', a.cvt, ['startSpeed', 'endSpeed', 'endReduction']);
     const { startSpeed, endSpeed, endReduction } = a.cvt;
@@ -149,7 +162,12 @@ function transmission(
     scalar('CVT end reduction', endReduction);
     if (startSpeed >= endSpeed || endReduction >= gears[0]!)
       throw new RangeError('CVT speed must increase and reduction must decrease');
-    return Object.freeze({ ...a, closedThrottle, cvt: Object.freeze({ ...a.cvt }) });
+    return Object.freeze({
+      ...a,
+      closedThrottle,
+      shiftBands: Object.freeze([]),
+      cvt: Object.freeze({ ...a.cvt }),
+    });
   }
   if (!Array.isArray(a.shiftBands) || a.shiftBands.length !== gears.length)
     throw new RangeError('expected a shift band for each forward gear');
@@ -164,7 +182,13 @@ function transmission(
 }
 
 /** Validate and detach maps and ratios. Initial gear is first, with no previous exchange. */
-export function createMappedPowertrain(options: MappedPowertrainOptions): MappedPowertrain {
+export function createMappedPowertrain(
+  options: MappedPowertrainOptions | CVTPowertrainOptions
+): MappedPowertrain;
+export function createMappedPowertrain(options: MappedPowertrainOptions): MappedPowertrain;
+export function createMappedPowertrain(
+  options: MappedPowertrainOptions | CVTPowertrainOptions
+): MappedPowertrain {
   fields('mapped powertrain', options, [
     'torqueCurve',
     'gears',
@@ -251,8 +275,8 @@ export function setPowertrainState(p: MappedPowertrain, state: PowertrainState):
   if (
     scalar('remaining shift', state.shiftRemaining, 'nonNegative') > (a.shiftTime ?? 0) ||
     (state.gear === 0 &&
-      (state.shiftRemaining !== 0 || ((physical || !('cvt' in a)) && state.shaftSpeed !== 0))) ||
-    ('cvt' in a && !physical && state.shaftSpeed < 0)
+      (state.shiftRemaining !== 0 || ((physical || !a.cvt) && state.shaftSpeed !== 0))) ||
+    (a.cvt && !physical && state.shaftSpeed < 0)
   )
     throw new RangeError('inconsistent powertrain state');
   p.state = Object.freeze({ ...state });
@@ -266,7 +290,7 @@ function select(
   requested: PowertrainInput['gear']
 ) {
   if (requested !== 'auto') return validGear(o, requested);
-  if ('cvt' in o.automatic || s.gear <= 0) return 1;
+  if (o.automatic.cvt || s.gear <= 0) return 1;
   if (s.shiftRemaining > 0) return s.gear;
   // Shift on the previous transmission speed, one ratio per synchronization.
   const rpm = Math.abs(s.shaftSpeed) * rpmFactor;
@@ -280,7 +304,7 @@ function select(
 // The ratio follows current shaft speed, with no timing or stored gear phase.
 function variator(
   o: MappedPowertrainOptions,
-  range: CVTTransmissionOptions['cvt'],
+  range: CVTRange,
   output: number,
   gear: number
 ): CVTState {
@@ -321,7 +345,7 @@ export function previewPowertrain(
     throw new RangeError('clutch command requires clutchTorque');
   const pressure = input.clutch === undefined ? 1 : scalar('clutch', input.clutch, 'unitInterval');
   const gear = select(o, s, input.gear);
-  const cvt = 'cvt' in a ? variator(o, a.cvt, speed, gear) : undefined;
+  const cvt = a.cvt ? variator(o, a.cvt, speed, gear) : undefined;
   const ratio = scalar(
     'drive ratio',
     o.finalDrive *

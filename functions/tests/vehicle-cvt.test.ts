@@ -5,6 +5,7 @@ import {
   advancePowertrain,
   applyVehicle,
   createMappedPowertrain,
+  createVehicle,
   createWasmStepper,
   getVehicleState,
   loadScenario,
@@ -15,6 +16,8 @@ import {
   snapshotScenario,
   step,
   type CVTTransmissionOptions,
+  type CVTPowertrainOptions,
+  type VehicleOptions,
   type LoadedScenario,
   type MappedPowertrainOptions,
 } from '../src/index';
@@ -28,7 +31,7 @@ const rpm = 30 / Math.PI,
   dt = 0.005;
 const { automatic, gears, reverseRatio, efficiency, torqueCurve } = example.controllers[0]!.options;
 const custom = { automatic, gears, reverseRatio, efficiency, torqueCurve, finalDrive: 1 };
-const stock: MappedPowertrainOptions = {
+const stock: CVTPowertrainOptions = {
   ...custom,
   torqueCurve: [
     [0, 330],
@@ -46,7 +49,7 @@ const stock: MappedPowertrainOptions = {
     maxPower: 110000,
   },
 };
-const mapped: MappedPowertrainOptions = {
+const mapped: CVTPowertrainOptions = {
   ...custom,
   torqueCurve: [
     [0, 95],
@@ -242,4 +245,24 @@ it('rejects conflicting schedules and invalid CVT commands or states before chan
     advancePowertrain(p, { gear: 1, throttle: 1, speed: Number.MAX_VALUE }, dt)
   ).toThrow();
   expect(p.state).toBe(old);
+});
+
+it('retains the published shift band array on regular options and normalized CVT controllers', () => {
+  function bands(v: VehicleOptions, p: MappedPowertrainOptions) {
+    return [v.automatic?.shiftBands.length, p.automatic.shiftBands.length];
+  }
+  const prior = (
+    v: Parameters<typeof createVehicle>[2],
+    p: Parameters<typeof createMappedPowertrain>[0]
+  ) => bands(v, p);
+  const drive = createMappedPowertrain(custom);
+  const v = car(loadScenario(JSON.stringify(example), 'json'));
+  expect(prior(v.options, drive.options)).toEqual([0, 0]);
+  expect(Object.isFrozen(drive.options.automatic.shiftBands)).toBe(true);
+  expect(createMappedPowertrain(drive.options).options).toEqual(drive.options);
+  const stepped = {
+    ...drive.options,
+    automatic: { closedThrottle: automatic.closedThrottle, shiftBands: [[0, 4000]] },
+  };
+  expect(prior({ ...v.options, automatic: stepped.automatic }, stepped)).toEqual([1, 1]);
 });

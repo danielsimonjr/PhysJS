@@ -141,7 +141,7 @@ progress  = clamp((speed − startSpeed) / (endSpeed − startSpeed), 0, 1)
 reduction = 1 / ((1 − progress) / R₀ + progress / R₁)
 ```
 
-Use the exported `CVTTransmissionOptions` for this configuration. Code reading an arbitrary transmission can branch on `'cvt' in automatic` before accessing the ratio range or shift bands. The report exposes these three values under `powertrain.cvt`. In reverse, the reduction scales by `reverseRatio / R₀`. Use `reverseRatio = R₀` for Chrono's symmetric range. The signed `powertrain.ratio` includes the final drive and becomes zero in neutral.
+The compact `CVTVehicleOptions` and `CVTPowertrainOptions` inputs omit shift bands. When authoring a CVT directly as `VehicleOptions` or `MappedPowertrainOptions`, use `shiftBands: []`. Created controllers expose a frozen array for `automatic.shiftBands`, empty for the CVT. The report exposes these three values under `powertrain.cvt`. In reverse, the reduction scales by `reverseRatio / R₀`. Use `reverseRatio = R₀` for Chrono's symmetric range. The signed `powertrain.ratio` includes the final drive and becomes zero in neutral.
 
 **Motor speed in neutral and reverse.** The simple CVT samples a nonnegative motor speed in every mode. Neutral suppresses output torque while continuing to report the speed implied by the moving load. Reverse changes the sign of drive torque. The engine uses the previous motor speed and the transmission uses the previous engine torque. Save the `PowertrainState` even while coasting in neutral. The physical clutch option uses signed slip, disengages in neutral and follows the instantaneous ratio during the impulse. Its torque and energy checks are separate from the simple Chrono CVT.
 

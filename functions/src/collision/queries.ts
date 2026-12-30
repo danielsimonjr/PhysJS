@@ -36,7 +36,7 @@ import { sweepTarget } from './sweep-target';
 import { add, cross, scale, length, neg, sub, unit } from './vector';
 import { moverSlop, type CollisionPlane } from './planes';
 
-import { parallelBoxPatch } from './character-box';
+import { boxFacePatch } from './character-box';
 
 export type { ShapeFeature, SurfaceProjection } from './projection';
 
@@ -427,12 +427,13 @@ export function characterContactPatches(
     const normal = unit(n, COLLISION_DEFAULTS.tolerance);
     if (!normal) continue;
     if (mover.type === 'box' && c.shape.type === 'box' && target.pose) {
-      const ordered = parallelBoxPatch(
+      const ordered = boxFacePatch(
         pose,
         mover.halfExtents,
         target.pose,
         c.shape.halfExtents,
-        normal
+        normal,
+        margin
       );
       if (ordered) {
         out.push({ body: c.body, collider, normal, contacts: ordered });

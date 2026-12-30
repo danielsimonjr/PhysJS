@@ -344,6 +344,20 @@ When two spatial boxes meet along parallel faces, the character controller uses 
 The [face tests](../../functions/tests/character-clip.test.ts) replay [1,120 independent Rapier 0.21.0 updates](../../functions/tests/fixtures/rapier-clip.csv) across both directions on every axis. The 256 planar and 864 spatial probes vary offsets, containment, contact width, rotation about the motion axis, attempted displacement and character mass. All collision counts agreed. Peak differences stayed below 0.162 mm in displacement, 0.070 mm/s in obstacle velocity and 0.010 mrad/s in obstacle spin. The first 16 spatial layouts established the traversal convention. The remaining 20 check rotated outlines, up to eight edge crossings and coincident edges or vertices. For faces with different normals, PhysJS uses the general contact manifold and the order can differ from Rapier.
 
 
+#### Tilted box faces
+
+When the contact normal is perpendicular to just one face, the controller projects the two faces along that normal. Each corner or edge crossing has its own separation. Only points within the prediction distance participate. The point on the obstacle determines the lever arm. For an edge against an edge with neither face perpendicular to the normal, the controller uses the ordinary contact manifold.
+
+The [tilted box tests](../../functions/tests/character-tilted.test.ts) compare [288 single pushes](../../functions/tests/fixtures/rapier-tilted-push.csv) against Rapier 0.21.0. A 2.5 kg box travels along X toward a spinning 2 kg obstacle. Vary both orientations, offset and direction. Each comparison disables sliding and uses a 10 mm skin and a 20 ms update. The 72 planar and 216 spatial pushes include three glancing cases where the cast direction differs by up to 0.0553 in one component.
+
+| Input to the push | Peak linear speed difference | Peak spin difference |
+| --- | ---: | ---: |
+| PhysJS sweep, all 288 cases | 0.191 m/s | 0.097 rad/s |
+| PhysJS sweep, 285 cases outside the three glancing cases | 0.00524 m/s | 0.00206 rad/s |
+| Recorded hit position and normal for all 288 cases | 5.77 µm/s | 4.76 µrad/s |
+
+The last row isolates contact ordering and the sequential impulse calculation. The first row measures the whole move. Peak world translation differences stayed below 0.139 mm. The earlier contact ordering produced up to 6.69 rad/s of spin error on this set. These controls use one dynamic obstacle. Multiple hits, nonconvex meshes and edge-to-edge transitions need separate checks.
+
 ### Mover collision planes
 
 Use `collideMover` to collect contacts at the mover's current pose, `solvePlanes` to correct a proposed translation, and `clipVector` to remove motion into active obstacles. These functions leave the world and input planes unchanged. The example starts a capsule 5 cm inside the floor.

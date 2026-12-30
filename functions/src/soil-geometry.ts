@@ -12,6 +12,7 @@ import {
 } from './collision/pose';
 import { kernelOf } from './collision/shape-kernels';
 import type { Soil } from './soil';
+import type { SoilContactShear, wheelPad } from './soil-wheel';
 
 /** Use the exposed underside of a union of physical colliders for soil contact. */
 export interface SoilColliderFootprint {
@@ -22,6 +23,7 @@ export interface SoilColliderFootprint {
   readonly width?: number;
   /** Additional belt or tread velocity in local coordinates, m/s. */
   readonly velocity?: readonly number[];
+  readonly shear?: SoilContactShear;
 }
 
 /** Collect the shapes that interact with the soil. */
@@ -142,9 +144,13 @@ function triangleHeight(pose: Pose, vertices: readonly ArrayLike<number>[]) {
 /** Ray origin and direction are transformed once per shape where possible.
  * Each subcell belongs only to its lowest hit, even at compound seams. */
 export function sampleSoilGeometry(
-  world: World,
+  world: World | undefined,
   soil: Soil,
-  pads: readonly { shapes?: readonly ColliderRecord[]; width?: number }[]
+  pads: readonly {
+    shapes?: readonly ColliderRecord[];
+    width?: number;
+    wheel?: ReturnType<typeof wheelPad>['wheel'];
+  }[]
 ): Map<number, Hit> {
   const hits = new Map<number, Hit>();
   const { origin, cellSize, columns, rows, samplesPerAxis: n = 1 } = soil.options;
@@ -152,40 +158,29 @@ export function sampleSoilGeometry(
     nz = rows * n,
     h = cellSize / n;
   for (const [index, p] of pads.entries()) {
-    if (!p.shapes) continue;
-    for (const collider of p.shapes) {
-      const { min, max } = colliderAabb(world, collider);
+    const sample = (
+      min: readonly number[],
+      max: readonly number[],
+      height: (x: number, z: number) => number | undefined
+    ) => {
       if (![...min, ...max].every(Number.isFinite))
         throw new RangeError('invalid soil collider bounds');
-      const loX = Math.max(0, Math.floor((min[0] - origin[0]!) / h));
-      const loZ = Math.max(0, Math.floor((min[2] - origin[2]!) / h));
-      const hiX = Math.min(nx - 1, Math.floor((max[0] - origin[0]!) / h));
-      const hiZ = Math.min(nz - 1, Math.floor((max[2] - origin[2]!) / h));
-      if (loX > hiX || loZ > hiZ) continue;
-      const pose = colliderPose(world, collider);
-      const direction = directionToLocal(pose, [0, 1, 0]);
-      const shape = collider.shape;
-      const kernel = kernelOf(shape);
-      const triangle = shape.type === 'triangle' ? triangleHeight(pose, shape.vertices) : undefined;
-      // Start strictly outside the AABB. A ray originating inside a shape would return zero.
-      const base =
-        min[1] - Math.max(1e-6, (max[1] - min[1]) * 1e-6, Math.abs(min[1]) * Number.EPSILON * 8);
+      const loX = Math.max(0, Math.floor((min[0]! - origin[0]!) / h));
+      const loZ = Math.max(0, Math.floor((min[2]! - origin[2]!) / h));
+      const hiX = Math.min(nx - 1, Math.floor((max[0]! - origin[0]!) / h));
+      const hiZ = Math.min(nz - 1, Math.floor((max[2]! - origin[2]!) / h));
+      if (loX > hiX || loZ > hiZ) return;
       for (let j = loZ; j <= hiZ; j++) {
         const z = origin[2]! + (j + 0.5) * h;
         for (let i = loX; i <= hiX; i++) {
           const cell = Math.floor(j / n) * columns + Math.floor(i / n);
           const top = soil.rest[cell]! - soil.rut[cell]!;
-          if (min[1] >= top) continue;
+          if (min[1]! >= top) continue;
           const id = j * nx + i;
           const prev = hits.get(id);
-          if (prev && prev.point[1]! <= min[1]) continue;
+          if (prev && prev.point[1]! <= min[1]!) continue;
           const x = origin[0]! + (i + 0.5) * h;
-          let y: number | undefined;
-          if (triangle) y = triangle(x, z);
-          else {
-            const hit = kernel.raycast(shape, pointToLocal(pose, [x, base, z]), direction);
-            if (hit) y = base + hit.t;
-          }
+          const y = height(x, z);
           if (y === undefined) continue;
           if (!Number.isFinite(y)) throw new RangeError('invalid soil ray intersection');
           if (y >= top || (prev && prev.point[1]! <= y)) continue;
@@ -197,6 +192,28 @@ export function sampleSoilGeometry(
           });
         }
       }
+    };
+    if (p.wheel) sample(p.wheel.min, p.wheel.max, p.wheel.height);
+    if (!p.shapes || !world) continue;
+    for (const collider of p.shapes) {
+      const { min, max } = colliderAabb(world, collider);
+      const pose = colliderPose(world, collider);
+      const direction = directionToLocal(pose, [0, 1, 0]);
+      const shape = collider.shape;
+      const kernel = kernelOf(shape);
+      const triangle = shape.type === 'triangle' ? triangleHeight(pose, shape.vertices) : undefined;
+      // Start strictly outside the AABB. A ray originating inside a shape would return zero.
+      const base =
+        min[1] - Math.max(1e-6, (max[1] - min[1]) * 1e-6, Math.abs(min[1]) * Number.EPSILON * 8);
+      sample(
+        min,
+        max,
+        triangle ??
+          ((x, z) => {
+            const hit = kernel.raycast(shape, pointToLocal(pose, [x, base, z]), direction);
+            return hit ? base + hit.t : undefined;
+          })
+      );
     }
   }
   // Width belongs to the connected contact patch, including adjacent samples

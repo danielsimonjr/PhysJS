@@ -39,7 +39,15 @@ import { checkedTire, patchForces, type TireInput, type TireModel, type TireForc
 import { fields, scalar } from './continuum/common';
 import { velocityAtPoint } from './dynamics/actions';
 import { previewRayWheel, type WheelContact } from './dynamics/controller';
-import { getBodyType, getMass, getPosition, getLinearVelocity } from './world/bodies';
+import {
+  getBodyType,
+  getMass,
+  getPosition,
+  getLinearVelocity,
+  getAngularVelocity,
+} from './world/bodies';
+import { stepSoilWheels, type Soil, type SoilContact, type SoilContactShear } from './soil';
+import { checkedShear } from './soil-wheel';
 import { readValue } from './world/validate';
 import {
   checkedSuspension,
@@ -122,6 +130,8 @@ export interface VehicleOptions {
   readonly cornering: number;
   /** Configure a combined-slip model and independent wheel state. */
   readonly tire?: TireModel;
+  /** Alternate tread shear law when the vehicle drives on deformable soil. */
+  readonly soilShear?: SoilContactShear;
   /** TMeasy terrain sampling. Four-point and envelope methods use a +Y-up terrain. Default ray. */
   readonly tireContact?: 'ray' | 'envelope' | 'fourPoint';
   /** Equal-width lateral TMeasy elements (1–64). Requires envelope contact and explicit integration. */
@@ -205,6 +215,10 @@ export interface VehicleWheel {
   readonly rollingTorque?: number;
   /** Absent while airborne and in the default ideal rolling model. */
   readonly tire?: TireForces;
+  /** Wrench about the wheel hub when a deformable terrain is supplied. */
+  readonly soil?: SoilContact;
+  /** Signed component of the soil moment about the positive spin axis, in N m. */
+  readonly soilTorque?: number;
   /** Sampled profile and load shares when using envelope contact. */
   readonly envelope?: TireEnvelopeContact;
   /** Contributing four-point probes and final patch while loaded. */
@@ -317,6 +331,7 @@ export function createVehicle(world: World, chassis: BodyHandle, options: Vehicl
     'gears',
     'tire',
     'tireContact',
+    'soilShear',
     'treadStrips',
     'tireIntegration',
     'suspension',
@@ -386,6 +401,11 @@ export function createVehicle(world: World, chassis: BodyHandle, options: Vehicl
     scalar('squared radius', options.radius ** 2);
   if (options.suspension !== undefined && options.tire?.model !== 'tmeasy')
     throw new RangeError('unsprung suspension requires a TMeasy tire');
+  if (
+    options.soilShear !== undefined &&
+    (!options.suspension || options.tire?.model !== 'tmeasy' || options.tire.width === undefined)
+  )
+    throw new RangeError('soil shear requires physical suspension and tire width');
   if (options.tire !== undefined) {
     const tire = checkedTire(options.tire);
     if (tire.model === 'tmeasy' && options.tireContact === 'fourPoint')
@@ -437,6 +457,7 @@ export function createVehicle(world: World, chassis: BodyHandle, options: Vehicl
       chassis,
       options: Object.freeze({
         ...options,
+        ...(options.soilShear !== undefined && { soilShear: checkedShear(options.soilShear) }),
         gears,
         torqueCurve,
         ...(powertrain && { automatic: powertrain.options.automatic }),
@@ -615,7 +636,8 @@ function inertialWheels(
   axleTorque: number,
   brake: number,
   dt: number,
-  rotorSpeed?: number
+  rotorSpeed?: number,
+  soil?: Soil
 ): VehicleWheel[] {
   const { options: o, chassis } = vehicle;
   const state = vehicle.state!,
@@ -625,6 +647,115 @@ function inertialWheels(
   const explicit = o.tireIntegration === 'explicit';
   // A physical rotor is advanced by the clutch impulse and must not be counted twice.
   const reflected = vehicle.powertrain ? 0 : (o.drivetrainInertia ?? 0) * ratio * ratio;
+  const spindle = (wheel: WheelCommand, i: number) => {
+    const strut = vehicle.struts?.[i];
+    const upright = strut?.wishbone || strut?.tieRod ? bodyPose(world, strut.body) : pose;
+    const wheelDown =
+      strut?.wishbone || strut?.tieRod ? directionToWorld(upright, [0, -1, 0]) : down;
+    const heading = directionToWorld(upright, wheel.forward);
+    const tilt = o.camber?.[i] ?? 0;
+    const nominal = cross(heading, wheelDown);
+    const axle = tilt
+      ? sub(scale(nominal, Math.cos(tilt)), scale(wheelDown, Math.sin(tilt)))
+      : nominal;
+    return { strut, upright, heading, nominal, axle };
+  };
+  const flywheelReaction = (loads: PendingLoads) => {
+    if (rotorSpeed !== undefined) {
+      // A transverse engine stores spin angular momentum independently of
+      // the driven wheels. React only its net speed change on the chassis.
+      const change = rotorSpeed - vehicle.powertrain!.state.rotorSpeed!;
+      const torque = scalar('flywheel reaction', (-o.drivetrainInertia! * change) / dt, 'finite');
+      loads.add(chassis, [0, 0, 0], directionToWorld(pose, [torque, 0, 0]));
+    }
+  };
+  if (soil !== undefined) {
+    if (!vehicle.struts || model.model !== 'tmeasy' || model.width === undefined)
+      throw new RangeError('soil wheels require physical suspension and tire width');
+    const width = model.width;
+    const hubs = wheels.map((wheel, i) => {
+      const { strut, axle, upright } = spindle(wheel, i);
+      const { body, tieRod } = strut!;
+      const center = getPosition(world, body);
+      const initial = state.wheelSpeeds[i]!;
+      const tread = {
+        center,
+        axis: axle,
+        radius: o.radius,
+        width,
+        velocity: getLinearVelocity(world, body),
+        angularVelocity: add(getAngularVelocity(world, body), scale(axle, initial)),
+        ...(o.soilShear && { shear: o.soilShear }),
+      };
+      return { tread, wheel, body, axle, initial, upright, tieRod };
+    });
+    const loads = new PendingLoads(world);
+    const reports: VehicleWheel[] = [];
+    // Stage the complete set of wheel, strut and flywheel loads before
+    // the soil commits. A rejected wheel must leave the other ruts intact.
+    stepSoilWheels(
+      soil,
+      hubs.map((h) => h.tread),
+      dt,
+      (batch) => {
+        for (const [i, contact] of batch.entries()) {
+          const { wheel, axle, initial, tread, body, upright, tieRod } = hubs[i]!;
+          const { anchor, steering, speed, share, brakeShare } = wheel;
+          const driveTorque = axleTorque * share;
+          const soilTorque = dot(contact.torque, axle);
+          const inertia = scalar('reflected wheel inertia', o.wheelInertia! + reflected * share);
+          const spin = wheelSpin(
+            initial,
+            driveTorque + soilTorque,
+            brake * o.maxBrakeTorque * brakeShare,
+            0,
+            dt,
+            inertia
+          );
+          const angle = state.wheelAngles[i]! + dt * spin.angularSpeed;
+          const reaction = add(
+            contact.torque,
+            scale(axle, (-o.wheelInertia! * (spin.angularSpeed - initial)) / dt)
+          );
+          const roadSteeringTorque = tieRod
+            ? steeringMoment(upright, tieRod, tread.center, contact.force, contact.torque)
+            : 0;
+          if (
+            ![
+              angle,
+              spin.angularSpeed,
+              spin.brakeTorque,
+              soilTorque,
+              roadSteeringTorque,
+              ...reaction,
+            ].every(Number.isFinite)
+          )
+            throw new RangeError('wheel dynamics overflow');
+          loads.add(body, contact.force, reaction);
+          reports.push({
+            anchor,
+            steering,
+            speed,
+            driveTorque,
+            ...spin,
+            angle,
+            contact: undefined,
+            soil: contact,
+            soilTorque,
+            ...(tieRod && { roadSteeringTorque }),
+          });
+        }
+        flywheelReaction(loads);
+      }
+    );
+    loads.commit();
+    for (const [i, r] of reports.entries()) {
+      state.wheelSpeeds[i] = r.angularSpeed!;
+      state.wheelAngles[i] = r.angle!;
+    }
+    state.bristles?.fill(0);
+    return reports;
+  }
   const struts = vehicle.struts;
   const suspension = struts && new Set(struts.flatMap(suspensionBodies));
   if (vehicle.rack) suspension!.add(vehicle.rack.body);
@@ -648,16 +779,7 @@ function inertialWheels(
     const initial = state.wheelSpeeds[i]!;
     const driveTorque = axleTorque * share;
     const service = brake * o.maxBrakeTorque * brakeShare;
-    const strut = vehicle.struts?.[i];
-    const upright = strut?.wishbone || strut?.tieRod ? bodyPose(world, strut.body) : pose;
-    const wheelDown =
-      strut?.wishbone || strut?.tieRod ? directionToWorld(upright, [0, -1, 0]) : down;
-    const heading = directionToWorld(upright, wheel.forward);
-    const tilt = o.camber?.[i] ?? 0;
-    const nominal = cross(heading, wheelDown);
-    const axle = tilt
-      ? sub(scale(nominal, Math.cos(tilt)), scale(wheelDown, Math.sin(tilt)))
-      : nominal;
+    const { strut, upright, heading, nominal, axle } = spindle(wheel, i);
     const mount = pointToWorld(pose, anchor);
     const loadedBody = strut?.body ?? chassis;
     const hub = strut ? getPosition(world, strut.body) : undefined;
@@ -921,13 +1043,7 @@ function inertialWheels(
     }
     loads.add(loadedBody, [0, 0, 0], reaction);
   }
-  if (rotorSpeed !== undefined) {
-    // A transverse engine stores spin angular momentum independently of
-    // the driven wheels. React only its net speed change on the chassis.
-    const change = rotorSpeed - vehicle.powertrain!.state.rotorSpeed!;
-    const torque = scalar('flywheel reaction', (-o.drivetrainInertia! * change) / dt, 'finite');
-    loads.add(chassis, [0, 0, 0], directionToWorld(pose, [torque, 0, 0]));
-  }
+  flywheelReaction(loads);
   loads.commit();
   return solved.map(({ report, bristles }, i) => {
     const { angle, angularSpeed } = report;
@@ -938,17 +1054,23 @@ function inertialWheels(
   });
 }
 
-/** Apply suspension, drive, steering and braking loads once before each fixed step. */
+/**
+ * Apply suspension, drive, steering and braking loads once before each fixed step.
+ * Supplying a soil advances its complete four-wheel batch in place of rigid road queries.
+ */
 export function applyVehicle(
   world: World,
   vehicle: Vehicle,
   input: VehicleInput,
-  dt: number
+  dt: number,
+  soil?: Soil
 ): VehicleTelemetry {
   const { options: o, chassis } = vehicle;
   requireEnabledChassis(world, chassis);
   const mass = chassisMass(world, chassis);
   checkStruts(world, vehicle, true);
+  if (soil !== undefined && !vehicle.struts)
+    throw new RangeError('soil wheels require physical suspension and tire width');
   scalar('dt', dt);
   fields('vehicle input', input, [
     'throttle',
@@ -1035,7 +1157,8 @@ export function applyVehicle(
       axleTorque,
       brake,
       dt,
-      powertrain?.state.rotorSpeed
+      powertrain?.state.rotorSpeed,
+      soil
     );
     // Commit the validated rack target only after all wheel loads succeed.
     if (vehicle.rack) commandRack(world, vehicle, steering);

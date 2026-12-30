@@ -3,9 +3,9 @@
     "name": "physjs",
     "schemaVersion": "2.0.0",
     "language": "typescript",
-    "totalFiles": 1035,
+    "totalFiles": 1044,
     "totalModules": 5,
-    "totalExports": 4330
+    "totalExports": 4347
   },
   "modules": {
     "src": {
@@ -1386,6 +1386,15 @@
             "typeOnly": false
           },
           {
+            "file": "functions/src/track-band.ts",
+            "imports": [
+              "bandGeometry",
+              "TrackBand",
+              "TrackBandOptions"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "functions/src/track-arm.ts",
             "imports": [
               "armGeometry",
@@ -1394,6 +1403,14 @@
               "TrackArmOptions"
             ],
             "typeOnly": false
+          },
+          {
+            "file": "functions/src/track-band.ts",
+            "imports": [
+              "TrackBand",
+              "TrackBandOptions"
+            ],
+            "typeOnly": true
           },
           {
             "file": "functions/src/track-arm.ts",
@@ -1408,6 +1425,8 @@
           }
         ],
         "exports": [
+          "TrackBand",
+          "TrackBandOptions",
           "getTrackArmState",
           "setTrackArmPreload",
           "TrackArm",
@@ -1820,6 +1839,13 @@
             "typeOnly": true
           },
           {
+            "file": "functions/src/box-recycle.ts",
+            "imports": [
+              "BoxSeparation"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "functions/src/box-material.ts",
             "imports": [
               "BoxSurface"
@@ -1840,6 +1866,13 @@
         ],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "functions/src/box-recycle.ts",
+            "imports": [
+              "seedBoxManifold"
+            ],
+            "typeOnly": false
+          },
           {
             "file": "functions/src/box-patch.ts",
             "imports": [
@@ -3981,12 +4014,71 @@
           "checkBoxCorners",
           "checkBoxContactSubscriptions",
           "checkContactCallbacks",
+          "checkBoxRecycling",
           "checkSensorTiming",
           "checkSensorMissReplay",
           "checkSweepOrder",
           "checkBoxOrder",
           "checkBoxWeldSolver",
           "replayBoxCommands"
+        ]
+      },
+      "functions/src/box-recycle.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "core/src/index.ts",
+            "imports": [
+              "SOLVER_DEFAULTS",
+              "CachedImpulse",
+              "CachedManifold",
+              "ColliderRecord",
+              "ContactManifold",
+              "TouchingPair",
+              "World"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/pose.ts",
+            "imports": [
+              "bodyPose",
+              "directionToWorld",
+              "Pose"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/recycle.ts",
+            "imports": [
+              "getContactRecycleDistance"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/vector.ts",
+            "imports": [
+              "add",
+              "dot",
+              "length",
+              "scale",
+              "sub",
+              "Vec"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/dynamics/solver.ts",
+            "imports": [
+              "pairKey"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "seedBoxManifold",
+          "BoxSeparation"
         ]
       },
       "functions/src/box-safety.ts": {
@@ -4577,6 +4669,7 @@
               "checkSweepOrder",
               "checkBoxContactSubscriptions",
               "checkContactCallbacks",
+              "checkBoxRecycling",
               "Payload",
               "replayBoxCommands",
               "BoxReplayOptions"
@@ -5049,6 +5142,8 @@
               "ActiveCollisionTypes",
               "BODY_TYPES",
               "Aabb",
+              "CachedManifold",
+              "ContactManifold",
               "ColliderHandle",
               "BodyHandle",
               "ColliderRecord",
@@ -10827,9 +10922,15 @@
             "typeOnly": false
           },
           {
+            "file": "functions/src/continuum/beam-fpm-stations.ts",
+            "imports": [
+              "fpmStations"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "functions/src/continuum/spatial-fpm.ts",
             "imports": [
-              "fpmStations",
               "matrixRateRows"
             ],
             "typeOnly": false
@@ -10890,6 +10991,70 @@
           "beamDifferential"
         ]
       },
+      "functions/src/continuum/beam-fpm-stations.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "functions/src/continuum/tapered-beam.ts",
+            "imports": [
+              "massRule",
+              "matrixShapes",
+              "BeamProfile"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/cosserat.ts",
+            "imports": [
+              "cosseratLaw",
+              "cosseratTrial",
+              "CosseratLaw",
+              "CosseratPlasticity",
+              "CosseratResponse"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/spatial-element.ts",
+            "imports": [
+              "SpatialMember"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "functions/src/continuum/beam-differential.ts",
+            "imports": [
+              "beamDifferential",
+              "Vector"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "functions/src/continuum/section-differential.ts",
+            "imports": [
+              "sectionEnergy"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/common.ts",
+            "imports": [
+              "scalar",
+              "fields"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "FpmPlasticLaw",
+          "FpmPlasticStation",
+          "fpmPlasticLaw",
+          "Station",
+          "fpmStations",
+          "fpmTrial"
+        ]
+      },
       "functions/src/continuum/beam-fpm.ts": {
         "externalDependencies": [
           "@danielsimonjr/mathts-functions"
@@ -10910,6 +11075,13 @@
               "readValue"
             ],
             "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/cosserat.ts",
+            "imports": [
+              "CosseratPlasticity"
+            ],
+            "typeOnly": true
           },
           {
             "file": "functions/src/continuum/common.ts",
@@ -12552,6 +12724,8 @@
               "CosseratPlasticity",
               "CosseratResponse",
               "DistributedInertia",
+              "FpmPlasticLaw",
+              "FpmPlasticStation",
               "FpmSpatialElement",
               "LumpedInertia",
               "SparseSpatialBeam",
@@ -18127,6 +18301,22 @@
             "typeOnly": false
           },
           {
+            "file": "functions/src/continuum/beam-fpm-stations.ts",
+            "imports": [
+              "fpmPlasticLaw",
+              "FpmPlasticStation"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/beam-fpm-stations.ts",
+            "imports": [
+              "FpmPlasticLaw",
+              "FpmPlasticStation"
+            ],
+            "typeOnly": true
+          },
+          {
             "file": "functions/src/continuum/beam-fpm.ts",
             "imports": [
               "spatialMaterial",
@@ -18208,6 +18398,8 @@
           "spatialBeamCheckpoint",
           "restoreSpatialBeam",
           "SpatialBeamCheckpoint",
+          "FpmPlasticLaw",
+          "FpmPlasticStation",
           "FpmSpatialElement",
           "SpatialMember",
           "SpatialMemberResult",
@@ -18281,6 +18473,15 @@
             "typeOnly": false
           },
           {
+            "file": "functions/src/continuum/beam-fpm-stations.ts",
+            "imports": [
+              "fpmTrial",
+              "FpmPlasticLaw",
+              "FpmPlasticStation"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "functions/src/continuum/beam-fpm.ts",
             "imports": [
               "FpmDynamics"
@@ -18346,10 +18547,10 @@
             "typeOnly": false
           },
           {
-            "file": "functions/src/continuum/tapered-beam.ts",
+            "file": "functions/src/continuum/beam-fpm-stations.ts",
             "imports": [
-              "massRule",
-              "matrixShapes"
+              "fpmStations",
+              "Station"
             ],
             "typeOnly": false
           },
@@ -18359,17 +18560,9 @@
               "Vector"
             ],
             "typeOnly": true
-          },
-          {
-            "file": "functions/src/continuum/common.ts",
-            "imports": [
-              "scalar"
-            ],
-            "typeOnly": false
           }
         ],
         "exports": [
-          "fpmStations",
           "MatrixPoint",
           "visitMatrixInertia",
           "matrixRateRows"
@@ -21074,8 +21267,44 @@
             "typeOnly": true
           },
           {
+            "file": "functions/src/world/storage.ts",
+            "imports": [
+              "writeColumn"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/world/handles.ts",
+            "imports": [
+              "requireSlot"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/world/mobility.ts",
+            "imports": [
+              "constrainVelocity"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/dynamics/sleep.ts",
+            "imports": [
+              "wakeBody"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/local-ray.ts",
+            "imports": [
+              "rayOnPose"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "functions/src/collision/pose.ts",
             "imports": [
+              "colliderPose",
               "pointToWorld",
               "directionToWorld"
             ],
@@ -21392,6 +21621,14 @@
             "typeOnly": false
           },
           {
+            "file": "functions/src/dynamics/web-block.ts",
+            "imports": [
+              "webBlock",
+              "WebGeometry"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "functions/src/world/handles.ts",
             "imports": [
               "requireSlot",
@@ -21496,6 +21733,36 @@
           "PairProjector",
           "rigidSweeps",
           "solveRows"
+        ]
+      },
+      "functions/src/dynamics/web-block.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "functions/src/dynamics/solver.ts",
+            "imports": [
+              "Row",
+              "SolverBody"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "functions/src/collision/vector.ts",
+            "imports": [
+              "add",
+              "cross",
+              "dot",
+              "length",
+              "scale",
+              "sub"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "WebGeometry",
+          "webBlock"
         ]
       },
       "functions/src/fmi/cosimulation.ts": {
@@ -23870,6 +24137,8 @@
               "FpmBeamElement",
               "FpmBeamSection",
               "FpmFrameElement",
+              "FpmPlasticLaw",
+              "FpmPlasticStation",
               "FpmSpatialElement",
               "Frame",
               "FrameInput",
@@ -25005,6 +25274,8 @@
               "TrackArm",
               "TrackArmOptions",
               "TrackArmState",
+              "TrackBand",
+              "TrackBandOptions",
               "TrackBogie",
               "TrackBogieOptions",
               "TrackBogieState",
@@ -32579,6 +32850,47 @@
           "getTrackArmState"
         ]
       },
+      "functions/src/track-band.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "core/src/index.ts",
+            "imports": [
+              "BodyHandle",
+              "NumericInput"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "functions/src/continuum/common.ts",
+            "imports": [
+              "fields",
+              "scalar"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/world/validate.ts",
+            "imports": [
+              "readValue"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/articulated-track.ts",
+            "imports": [
+              "ArticulatedTrackOptions"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "exports": [
+          "TrackBandOptions",
+          "TrackBand",
+          "bandGeometry"
+        ]
+      },
       "functions/src/track-differential.ts": {
         "externalDependencies": [],
         "nodeDependencies": [],
@@ -32871,6 +33183,8 @@
               "TrackArm",
               "TrackArmOptions",
               "TrackArmState",
+              "TrackBand",
+              "TrackBandOptions",
               "TrackBogie",
               "TrackBogieOptions",
               "TrackBogieState",
@@ -41764,6 +42078,46 @@
         ],
         "exports": []
       },
+      "functions/tests/box-separation.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [
+          "node:fs"
+        ],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "checksum",
+              "createWasmStepper",
+              "decodeBoxSnapshot",
+              "findContacts",
+              "getLinearVelocity",
+              "getPosition",
+              "replayBoxCommands",
+              "replayBoxRecording",
+              "restore",
+              "seekFrame",
+              "setBodyContactRecycling",
+              "setContactRecycleDistance",
+              "setPosition",
+              "setRotation",
+              "snapshot",
+              "step"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/tests/box-frame.ts",
+            "imports": [
+              "commandsAfterFrame"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "functions/tests/box-shapes.test.ts": {
         "externalDependencies": [
           "bun:test"
@@ -45254,6 +45608,45 @@
         ],
         "exports": []
       },
+      "functions/tests/fpm-plastic.test.ts": {
+        "externalDependencies": [
+          "@danielsimonjr/mathts-functions",
+          "bun:test"
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "createSpatialBeam",
+              "createSparseSpatialBeam",
+              "spatialBeamCheckpoint",
+              "spatialBeamResponse",
+              "spatialBeamRotation",
+              "spatialBeamSection",
+              "solveSpatialBeam",
+              "solveSparseSpatialBeam",
+              "stepSpatialBeam",
+              "stepSparseSpatialBeam",
+              "stepAdaptive",
+              "loadContinuum",
+              "serializeContinuum",
+              "FpmSpatialElement"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/tests/fixtures/fpm-model.ts",
+            "imports": [
+              "diagonal",
+              "model",
+              "read"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "functions/tests/frame.test.ts": {
         "externalDependencies": [
           "bun:test"
@@ -48197,6 +48590,43 @@
               "shapeCast",
               "snapshot",
               "step"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "functions/tests/ray-vehicle-interior.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [
+          "node:fs"
+        ],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "createWorld",
+              "loadScenario",
+              "serializeScenario",
+              "snapshotScenario",
+              "restoreScenario",
+              "Scenario",
+              "setRayVehicleWheel",
+              "addBody",
+              "addCollider",
+              "createRayVehicle",
+              "updateRayVehicle",
+              "getLinearVelocity",
+              "getAngularVelocity",
+              "getPosition",
+              "step",
+              "createWasmStepper",
+              "sleepBody",
+              "isSleeping",
+              "setRayVehicleState",
+              "getRayVehicleState"
             ],
             "typeOnly": false
           }
@@ -52488,6 +52918,52 @@
               "step",
               "uptRotation",
               "TrackArmOptions"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "functions/tests/track-band.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [
+          "node:fs"
+        ],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "addBody",
+              "addJoint",
+              "applyArticulatedTrackSoil",
+              "applyForce",
+              "applyForceAtPoint",
+              "applyImpulse",
+              "checksum",
+              "createArticulatedTrack",
+              "createParallelStepper",
+              "createSoil",
+              "createWasmStepper",
+              "createWorld",
+              "getAngularVelocity",
+              "getArticulatedTrackState",
+              "getJoint",
+              "getLinearVelocity",
+              "getMass",
+              "getPosition",
+              "getRotation",
+              "restore",
+              "runPhysicsJob",
+              "setAxisLocks",
+              "setBodyEnabled",
+              "setBodyType",
+              "setJointMotor",
+              "snapshot",
+              "step",
+              "SolverWorker",
+              "TrackBandOptions"
             ],
             "typeOnly": false
           }
@@ -56804,6 +57280,26 @@
         ],
         "exports": []
       },
+      "examples/fpm-plastic.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "createSparseSpatialBeam",
+              "solveSparseSpatialBeam",
+              "spatialBeamCheckpoint",
+              "sparseSpatialBeamResponse",
+              "spatialBeamSection",
+              "FpmSpatialElement",
+              "SpatialBeamInput"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "examples/geomagnetic.mjs": {
         "externalDependencies": [],
         "nodeDependencies": [
@@ -57881,40 +58377,40 @@
     }
   },
   "statistics": {
-    "totalTypeScriptFiles": 1035,
-    "totalSourceFiles": 1035,
+    "totalTypeScriptFiles": 1044,
+    "totalSourceFiles": 1044,
     "totalModules": 5,
-    "totalLinesOfCode": 250819,
-    "totalExports": 4330,
+    "totalLinesOfCode": 252702,
+    "totalExports": 4347,
     "entryRoots": 2,
-    "reachableFiles": 436,
+    "reachableFiles": 440,
     "dormantFiles": 6,
     "orphanedFiles": 6,
     "testOnlyFiles": 0,
-    "runtimeCircularDeps": 1109,
-    "typeOnlyCircularDeps": 1003,
-    "totalTypeOnlyImports": 695,
+    "runtimeCircularDeps": 1110,
+    "typeOnlyCircularDeps": 1002,
+    "totalTypeOnlyImports": 703,
     "noImporterFileCount": 6,
     "unusedExportsCount": 16,
     "circularDepsTruncated": true,
     "runtimeCyclicComponents": 4,
     "typeOnlyCyclicComponents": 20,
-    "runtimeFilesInCycles": 42,
-    "typeOnlyFilesInCycles": 243,
-    "totalClasses": 31,
-    "totalInterfaces": 950,
-    "totalFunctions": 1927,
+    "runtimeFilesInCycles": 43,
+    "typeOnlyFilesInCycles": 247,
+    "totalClasses": 32,
+    "totalInterfaces": 956,
+    "totalFunctions": 1933,
     "totalTypeGuards": 11,
     "totalEnums": 0,
     "totalConstants": 149,
-    "totalReExports": 1130
+    "totalReExports": 1134
   },
   "reachability": {
     "roots": [
       "core/src/index.ts",
       "functions/src/index.ts"
     ],
-    "reachableCount": 436,
+    "reachableCount": 440,
     "dormantCount": 6,
     "orphaned": [
       "assembly/bench-constraints.mjs",
@@ -57927,6 +58423,6 @@
     "testOnly": []
   },
   "warnings": [
-    "find_cycles: simple-cycle enumeration hit its safety cap (found 1003 cycles / 2000001 backtracking steps) and stopped early -- the returned cycle count is a FLOOR (at least this many simple cycles exist), not an exact total. This repo's internal-dependency graph has a strongly-connected component dense enough that exhaustive simple-cycle enumeration became impractical."
+    "find_cycles: simple-cycle enumeration hit its safety cap (found 1002 cycles / 2000001 backtracking steps) and stopped early -- the returned cycle count is a FLOOR (at least this many simple cycles exist), not an exact total. This repo's internal-dependency graph has a strongly-connected component dense enough that exhaustive simple-cycle enumeration became impractical."
   ]
 }

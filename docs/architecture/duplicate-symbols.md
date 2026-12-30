@@ -27,11 +27,11 @@ A name is listed here when two or more distinct files across the monorepo define
 
 | Category | Count |
 | --- | --: |
-| **TRUE_DUPLICATE** (actionable) | 3 |
+| **TRUE_DUPLICATE** (actionable) | 4 |
 | DISPATCH_VARIANT | 0 |
 | ALIAS_DELEGATION | 0 |
 | ALLOWLISTED | 0 |
-| _Total flagged names_ | 3 |
+| _Total flagged names_ | 4 |
 
 ## Runtime duplicates
 
@@ -79,6 +79,7 @@ _None._
 | --- | --- | --- | --- |
 | `Face` | interface | `functions/src/box-patch.ts` (@danielsimonjr/physjs, internal, PLAIN)<br>`functions/src/continuum/soft-overlap.ts` (@danielsimonjr/physjs, internal, PLAIN) | `internal-only` |
 | `Shell` | interface | `functions/src/continuum/shell.ts` (@danielsimonjr/physjs, public, PLAIN)<br>`functions/src/continuum/soft-overlap.ts` (@danielsimonjr/physjs, internal, PLAIN) | `functions/src/continuum/shell.ts` |
+| `Station` | interface | `functions/src/continuum/ancf-beam-element.ts` (@danielsimonjr/physjs, internal, PLAIN)<br>`functions/src/continuum/beam-fpm-stations.ts` (@danielsimonjr/physjs, internal, PLAIN) | `internal-only` |
 | `SurfaceOptions` | type | `functions/src/collision/terrain.ts` (@danielsimonjr/physjs, public, PLAIN)<br>`functions/src/continuum/soft-surface.ts` (@danielsimonjr/physjs, internal, PLAIN) | `functions/src/collision/terrain.ts` |
 
 ### DISPATCH_VARIANT

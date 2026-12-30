@@ -1,27 +1,27 @@
 {
-  "totalFiles": 1035,
+  "totalFiles": 1044,
   "byDisposition": {
-    "reachable": 434,
+    "reachable": 438,
     "build-entry": 2,
     "test-only": 0,
     "orphan": 6,
-    "test": 479,
+    "test": 483,
     "tool": 4,
     "config": 5,
     "bench": 0,
-    "example": 105
+    "example": 106
   },
   "byArea": {
-    "src": 442,
-    "tests": 479,
+    "src": 446,
+    "tests": 483,
     "config": 5,
-    "examples": 105,
+    "examples": 106,
     "tools": 4
   },
   "byPackage": {
-    "(root)": 122,
+    "(root)": 123,
     "@danielsimonjr/physjs-core": 27,
-    "@danielsimonjr/physjs": 886
+    "@danielsimonjr/physjs": 894
   },
   "files": [
     {
@@ -183,7 +183,7 @@
       "package": "@danielsimonjr/physjs-core",
       "area": "src",
       "disposition": "reachable",
-      "loc": 445
+      "loc": 447
     },
     {
       "file": "core/src/types/numeric.ts",
@@ -641,6 +641,13 @@
       "loc": 77
     },
     {
+      "file": "examples/fpm-plastic.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 49
+    },
+    {
       "file": "examples/geomagnetic.mjs",
       "package": "(root)",
       "area": "examples",
@@ -995,7 +1002,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1309
+      "loc": 1391
     },
     {
       "file": "functions/src/box-awake.ts",
@@ -1030,14 +1037,14 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 444
+      "loc": 453
     },
     {
       "file": "functions/src/box-contacts.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 340
+      "loc": 351
     },
     {
       "file": "functions/src/box-continuous.ts",
@@ -1149,7 +1156,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1134
+      "loc": 1137
     },
     {
       "file": "functions/src/box-proxies.ts",
@@ -1184,7 +1191,14 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 2052
+      "loc": 2081
+    },
+    {
+      "file": "functions/src/box-recycle.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 155
     },
     {
       "file": "functions/src/box-safety.ts",
@@ -1219,7 +1233,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1682
+      "loc": 1691
     },
     {
       "file": "functions/src/box-toi.ts",
@@ -1261,7 +1275,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 277
+      "loc": 283
     },
     {
       "file": "functions/src/collision/chain-patch.ts",
@@ -1303,7 +1317,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 380
+      "loc": 388
     },
     {
       "file": "functions/src/collision/cubic-motion.ts",
@@ -1828,7 +1842,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 293
+      "loc": 294
     },
     {
       "file": "functions/src/continuum/beam-differential.ts",
@@ -1838,11 +1852,18 @@
       "loc": 134
     },
     {
+      "file": "functions/src/continuum/beam-fpm-stations.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 167
+    },
+    {
       "file": "functions/src/continuum/beam-fpm.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 231
+      "loc": 247
     },
     {
       "file": "functions/src/continuum/beam-geometry.ts",
@@ -1898,7 +1919,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 358
+      "loc": 363
     },
     {
       "file": "functions/src/continuum/coupling.ts",
@@ -2465,21 +2486,21 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 730
+      "loc": 773
     },
     {
       "file": "functions/src/continuum/spatial-element.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 345
+      "loc": 360
     },
     {
       "file": "functions/src/continuum/spatial-fpm.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 235
+      "loc": 177
     },
     {
       "file": "functions/src/continuum/spatial-inertia.ts",
@@ -2731,7 +2752,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 371
+      "loc": 426
     },
     {
       "file": "functions/src/dynamics/response.ts",
@@ -2766,7 +2787,14 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1579
+      "loc": 1599
+    },
+    {
+      "file": "functions/src/dynamics/web-block.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 154
     },
     {
       "file": "functions/src/fmi/cosimulation.ts",
@@ -2997,7 +3025,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 28
+      "loc": 30
     },
     {
       "file": "functions/src/joints/planetary.ts",
@@ -3011,7 +3039,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1643
+      "loc": 1674
     },
     {
       "file": "functions/src/joints/settings.ts",
@@ -3481,6 +3509,13 @@
       "area": "src",
       "disposition": "reachable",
       "loc": 291
+    },
+    {
+      "file": "functions/src/track-band.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 94
     },
     {
       "file": "functions/src/track-differential.ts",
@@ -4568,6 +4603,13 @@
       "loc": 198
     },
     {
+      "file": "functions/tests/box-separation.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 224
+    },
+    {
       "file": "functions/tests/box-shapes.test.ts",
       "package": "@danielsimonjr/physjs",
       "area": "tests",
@@ -5261,6 +5303,13 @@
       "loc": 325
     },
     {
+      "file": "functions/tests/fpm-plastic.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 269
+    },
+    {
       "file": "functions/tests/frame.test.ts",
       "package": "@danielsimonjr/physjs",
       "area": "tests",
@@ -5833,6 +5882,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 133
+    },
+    {
+      "file": "functions/tests/ray-vehicle-interior.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 199
     },
     {
       "file": "functions/tests/ray-vehicle-locks.test.ts",
@@ -6710,6 +6766,13 @@
       "loc": 211
     },
     {
+      "file": "functions/tests/track-band.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 283
+    },
+    {
       "file": "functions/tests/track-bogie.test.ts",
       "package": "@danielsimonjr/physjs",
       "area": "tests",
@@ -7272,6 +7335,6 @@
   ],
   "skippedLinks": [],
   "warnings": [
-    "find_cycles: simple-cycle enumeration hit its safety cap (found 1003 cycles / 2000001 backtracking steps) and stopped early -- the returned cycle count is a FLOOR (at least this many simple cycles exist), not an exact total. This repo's internal-dependency graph has a strongly-connected component dense enough that exhaustive simple-cycle enumeration became impractical."
+    "find_cycles: simple-cycle enumeration hit its safety cap (found 1002 cycles / 2000001 backtracking steps) and stopped early -- the returned cycle count is a FLOOR (at least this many simple cycles exist), not an exact total. This repo's internal-dependency graph has a strongly-connected component dense enough that exhaustive simple-cycle enumeration became impractical."
   ]
 }

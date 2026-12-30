@@ -1655,6 +1655,14 @@
             ]
           },
           {
+            "file": "./track-band",
+            "imports": [
+              "bandGeometry",
+              "TrackBand",
+              "TrackBandOptions"
+            ]
+          },
+          {
             "file": "./track-arm",
             "imports": [
               "armGeometry",
@@ -1662,6 +1670,15 @@
               "TrackArm",
               "TrackArmOptions"
             ]
+          },
+          {
+            "file": "./track-band",
+            "imports": [
+              "TrackBand",
+              "TrackBandOptions"
+            ],
+            "reExport": true,
+            "typeOnly": true
           },
           {
             "file": "./track-arm",
@@ -1691,6 +1708,8 @@
           }
         ],
         "exports": [
+          "TrackBand",
+          "TrackBandOptions",
           "getTrackArmState",
           "setTrackArmPreload",
           "TrackArm",
@@ -1706,6 +1725,8 @@
           "applyArticulatedTrackSoil"
         ],
         "reExported": [
+          "TrackBand",
+          "TrackBandOptions",
           "getTrackArmState",
           "setTrackArmPreload",
           "TrackArm",
@@ -2126,6 +2147,12 @@
             "typeOnly": true
           },
           {
+            "file": "./box-recycle",
+            "imports": [
+              "BoxSeparation"
+            ]
+          },
+          {
             "file": "./box-material",
             "imports": [
               "BoxSurface"
@@ -2174,6 +2201,12 @@
         ],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "./box-recycle",
+            "imports": [
+              "seedBoxManifold"
+            ]
+          },
           {
             "file": "./box-patch",
             "imports": [
@@ -4443,6 +4476,7 @@
           "checkBoxCorners",
           "checkBoxContactSubscriptions",
           "checkContactCallbacks",
+          "checkBoxRecycling",
           "checkSensorTiming",
           "checkSensorMissReplay",
           "checkSweepOrder",
@@ -4464,12 +4498,76 @@
           "checkBoxCorners",
           "checkBoxContactSubscriptions",
           "checkContactCallbacks",
+          "checkBoxRecycling",
           "checkSensorTiming",
           "checkSensorMissReplay",
           "checkSweepOrder",
           "checkBoxOrder",
           "checkBoxWeldSolver",
           "replayBoxCommands"
+        ]
+      },
+      "functions/src/box-recycle.ts": {
+        "description": "Require axial separation. A turn or a sideways slide can change the",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./collision/pose",
+            "imports": [
+              "bodyPose",
+              "directionToWorld",
+              "Pose"
+            ]
+          },
+          {
+            "file": "./collision/recycle",
+            "imports": [
+              "getContactRecycleDistance"
+            ]
+          },
+          {
+            "file": "./collision/vector",
+            "imports": [
+              "add",
+              "dot",
+              "length",
+              "scale",
+              "sub",
+              "Vec"
+            ]
+          },
+          {
+            "file": "./dynamics/solver",
+            "imports": [
+              "pairKey"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "SOLVER_DEFAULTS",
+              "CachedImpulse",
+              "CachedManifold",
+              "ColliderRecord",
+              "ContactManifold",
+              "TouchingPair",
+              "World"
+            ]
+          }
+        ],
+        "exports": [
+          "seedBoxManifold",
+          "BoxSeparation"
+        ],
+        "classes": [
+          "BoxSeparation"
+        ],
+        "functions": [
+          "seedBoxManifold"
         ]
       },
       "functions/src/box-safety.ts": {
@@ -5049,6 +5147,7 @@
               "checkSweepOrder",
               "checkBoxContactSubscriptions",
               "checkContactCallbacks",
+              "checkBoxRecycling",
               "Payload",
               "replayBoxCommands",
               "BoxReplayOptions"
@@ -11229,6 +11328,53 @@
           "getTrackArmState"
         ]
       },
+      "functions/src/track-band.ts": {
+        "description": "track-band module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./continuum/common",
+            "imports": [
+              "fields",
+              "scalar"
+            ]
+          },
+          {
+            "file": "./world/validate",
+            "imports": [
+              "readValue"
+            ]
+          },
+          {
+            "file": "./articulated-track",
+            "imports": [
+              "ArticulatedTrackOptions"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "BodyHandle",
+              "NumericInput"
+            ]
+          }
+        ],
+        "exports": [
+          "bandGeometry"
+        ],
+        "interfaces": [
+          "TrackBandOptions",
+          "TrackBand"
+        ],
+        "functions": [
+          "bandGeometry"
+        ]
+      },
       "functions/src/track-differential.ts": {
         "description": "track-differential module",
         "externalDependencies": [],
@@ -15244,6 +15390,8 @@
               "ActiveCollisionTypes",
               "BODY_TYPES",
               "Aabb",
+              "CachedManifold",
+              "ContactManifold",
               "ColliderHandle",
               "BodyHandle",
               "ColliderRecord",
@@ -21611,9 +21759,14 @@
             ]
           },
           {
+            "file": "./beam-fpm-stations",
+            "imports": [
+              "fpmStations"
+            ]
+          },
+          {
             "file": "./spatial-fpm",
             "imports": [
-              "fpmStations",
               "matrixRateRows"
             ]
           },
@@ -21682,6 +21835,75 @@
           "beamDifferential"
         ]
       },
+      "functions/src/continuum/beam-fpm-stations.ts": {
+        "description": "Shared reference integration data for the spatial FPM laws.",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./tapered-beam",
+            "imports": [
+              "massRule",
+              "matrixShapes",
+              "BeamProfile"
+            ]
+          },
+          {
+            "file": "./cosserat",
+            "imports": [
+              "cosseratLaw",
+              "cosseratTrial",
+              "CosseratLaw",
+              "CosseratPlasticity",
+              "CosseratResponse"
+            ]
+          },
+          {
+            "file": "./spatial-element",
+            "imports": [
+              "SpatialMember"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./beam-differential",
+            "imports": [
+              "beamDifferential",
+              "Vector"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./section-differential",
+            "imports": [
+              "sectionEnergy"
+            ]
+          },
+          {
+            "file": "./common",
+            "imports": [
+              "scalar",
+              "fields"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "fpmPlasticLaw",
+          "fpmStations",
+          "fpmTrial"
+        ],
+        "interfaces": [
+          "FpmPlasticLaw",
+          "FpmPlasticStation",
+          "Station"
+        ],
+        "functions": [
+          "fpmPlasticLaw",
+          "fpmStations",
+          "fpmTrial"
+        ]
+      },
       "functions/src/continuum/beam-fpm.ts": {
         "description": "Two-node Timoshenko sections with a general elastic constitutive law.",
         "externalDependencies": [
@@ -21707,6 +21929,13 @@
             "imports": [
               "readValue"
             ]
+          },
+          {
+            "file": "./cosserat",
+            "imports": [
+              "CosseratPlasticity"
+            ],
+            "typeOnly": true
           },
           {
             "file": "./common",
@@ -29283,6 +29512,22 @@
             ]
           },
           {
+            "file": "./beam-fpm-stations",
+            "imports": [
+              "fpmPlasticLaw",
+              "FpmPlasticStation"
+            ]
+          },
+          {
+            "file": "./beam-fpm-stations",
+            "imports": [
+              "FpmPlasticLaw",
+              "FpmPlasticStation"
+            ],
+            "reExport": true,
+            "typeOnly": true
+          },
+          {
             "file": "./beam-fpm",
             "imports": [
               "spatialMaterial",
@@ -29365,6 +29610,8 @@
           "spatialBeamCheckpoint",
           "restoreSpatialBeam",
           "SpatialBeamCheckpoint",
+          "FpmPlasticLaw",
+          "FpmPlasticStation",
           "FpmSpatialElement",
           "SpatialMember",
           "SpatialMemberResult",
@@ -29414,6 +29661,8 @@
           "spatialBeamCheckpoint",
           "restoreSpatialBeam",
           "SpatialBeamCheckpoint",
+          "FpmPlasticLaw",
+          "FpmPlasticStation",
           "FpmSpatialElement",
           "SpatialMember",
           "SpatialMemberResult"
@@ -29493,6 +29742,14 @@
             ]
           },
           {
+            "file": "./beam-fpm-stations",
+            "imports": [
+              "fpmTrial",
+              "FpmPlasticLaw",
+              "FpmPlasticStation"
+            ]
+          },
+          {
             "file": "./beam-fpm",
             "imports": [
               "FpmDynamics"
@@ -29564,10 +29821,10 @@
             ]
           },
           {
-            "file": "./tapered-beam",
+            "file": "./beam-fpm-stations",
             "imports": [
-              "massRule",
-              "matrixShapes"
+              "fpmStations",
+              "Station"
             ]
           },
           {
@@ -29576,17 +29833,10 @@
               "Vector"
             ],
             "typeOnly": true
-          },
-          {
-            "file": "./common",
-            "imports": [
-              "scalar"
-            ]
           }
         ],
         "workspaceDependencies": [],
         "exports": [
-          "fpmStations",
           "visitMatrixInertia",
           "matrixRateRows"
         ],
@@ -29594,7 +29844,6 @@
           "MatrixPoint"
         ],
         "functions": [
-          "fpmStations",
           "visitMatrixInertia",
           "matrixRateRows"
         ]
@@ -32446,8 +32695,39 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "../world/storage",
+            "imports": [
+              "writeColumn"
+            ]
+          },
+          {
+            "file": "../world/handles",
+            "imports": [
+              "requireSlot"
+            ]
+          },
+          {
+            "file": "../world/mobility",
+            "imports": [
+              "constrainVelocity"
+            ]
+          },
+          {
+            "file": "./sleep",
+            "imports": [
+              "wakeBody"
+            ]
+          },
+          {
+            "file": "../collision/local-ray",
+            "imports": [
+              "rayOnPose"
+            ]
+          },
+          {
             "file": "../collision/pose",
             "imports": [
+              "colliderPose",
               "pointToWorld",
               "directionToWorld"
             ]
@@ -32811,6 +33091,13 @@
             ]
           },
           {
+            "file": "./web-block",
+            "imports": [
+              "webBlock",
+              "WebGeometry"
+            ]
+          },
+          {
             "file": "../world/handles",
             "imports": [
               "requireSlot",
@@ -32958,6 +33245,42 @@
           "normalizedRotation",
           "cachedConstraintInertia",
           "mixContactPatches"
+        ]
+      },
+      "functions/src/dynamics/web-block.ts": {
+        "description": "web-block module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./solver",
+            "imports": [
+              "Row",
+              "SolverBody"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "../collision/vector",
+            "imports": [
+              "add",
+              "cross",
+              "dot",
+              "length",
+              "scale",
+              "sub"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "webBlock"
+        ],
+        "interfaces": [
+          "WebGeometry"
+        ],
+        "functions": [
+          "webBlock"
         ]
       }
     },
@@ -40789,6 +41112,7 @@
           "functions/src/box-drive-impulse.ts",
           "functions/src/box-filters.ts",
           "functions/src/box-proxies.ts",
+          "functions/src/box-recycle.ts",
           "functions/src/collision/broadphase.ts",
           "functions/src/collision/contacts.ts",
           "functions/src/collision/surface-contact.ts",
@@ -40870,7 +41194,8 @@
       {
         "members": [
           "functions/src/articulated-track.ts",
-          "functions/src/track-arm.ts"
+          "functions/src/track-arm.ts",
+          "functions/src/track-band.ts"
         ],
         "cycle": [
           "functions/src/articulated-track.ts",
@@ -40903,6 +41228,7 @@
           "functions/src/box-proxies.ts",
           "functions/src/box-queries.ts",
           "functions/src/box-recording.ts",
+          "functions/src/box-recycle.ts",
           "functions/src/box-safety.ts",
           "functions/src/box-scene.ts",
           "functions/src/box-sensor-geometry.ts",
@@ -40938,6 +41264,7 @@
           "functions/src/dynamics/sample.ts",
           "functions/src/dynamics/sleep.ts",
           "functions/src/dynamics/solver.ts",
+          "functions/src/dynamics/web-block.ts",
           "functions/src/joints/clutch-thermal.ts",
           "functions/src/joints/clutch.ts",
           "functions/src/joints/joints.ts",
@@ -41043,6 +41370,7 @@
         "members": [
           "functions/src/continuum/beam-checkpoint.ts",
           "functions/src/continuum/beam-damping.ts",
+          "functions/src/continuum/beam-fpm-stations.ts",
           "functions/src/continuum/beam-fpm.ts",
           "functions/src/continuum/beam-geometry.ts",
           "functions/src/continuum/cosserat-fiber.ts",
@@ -41376,6 +41704,7 @@
         "functions/src/box-proxy.ts",
         "functions/src/box-queries.ts",
         "functions/src/box-recording.ts",
+        "functions/src/box-recycle.ts",
         "functions/src/box-safety.ts",
         "functions/src/box-scene.ts",
         "functions/src/box-sensor-geometry.ts",
@@ -41427,6 +41756,7 @@
         "functions/src/tmeasy.ts",
         "functions/src/tmsimple.ts",
         "functions/src/track-arm.ts",
+        "functions/src/track-band.ts",
         "functions/src/track-differential.ts",
         "functions/src/track-drive.ts",
         "functions/src/tracks.ts",
@@ -41555,6 +41885,7 @@
         "functions/src/continuum/beam-checkpoint.ts",
         "functions/src/continuum/beam-damping.ts",
         "functions/src/continuum/beam-differential.ts",
+        "functions/src/continuum/beam-fpm-stations.ts",
         "functions/src/continuum/beam-fpm.ts",
         "functions/src/continuum/beam-geometry.ts",
         "functions/src/continuum/bernstein.ts",
@@ -41690,7 +42021,8 @@
         "functions/src/dynamics/rolling.ts",
         "functions/src/dynamics/sample.ts",
         "functions/src/dynamics/sleep.ts",
-        "functions/src/dynamics/solver.ts"
+        "functions/src/dynamics/solver.ts",
+        "functions/src/dynamics/web-block.ts"
       ]
     },
     {

@@ -683,6 +683,7 @@ export function createArticulatedTrack(
       angularVelocity,
       linearVelocity: velocityAtPoint(world, chassis, position),
     });
+  const surfaces = route?.surfaces;
   const wheel = (
     z: number,
     radius: number,
@@ -708,16 +709,20 @@ export function createArticulatedTrack(
     // the shoe lugs and admits the sprocket teeth without overlap.
     const gap = 1.2 * Math.max(g.connector ? 0 : g.toothRadius, g.lugRadius);
     const profile = drive ? route?.sprocket.pockets : undefined;
+    const rim = kind === 'road' ? surfaces?.road : kind === 'idler' ? surfaces?.idler : undefined;
     const tireWidth = profile
       ? Math.min(profile.separation, width - profile.separation)
-      : 0.45 * width - gap;
+      : (rim?.width ?? 0.45 * width - gap);
+    const disk = profile ?? rim;
+    const offset = disk ? disk.separation / 2 : gap + tireWidth / 2;
     const colliders: ColliderDescriptor[] = [-1, 1].map((side) => ({
       shape: { type: 'cylinder' as const, radius, halfHeight: tireWidth / 2 },
-      offset: [side * (profile ? profile.separation / 2 : gap + tireWidth / 2), 0, 0],
+      offset: [side * offset, 0, 0],
       rotation: [Math.SQRT1_2, 0, 0, Math.SQRT1_2],
       density: mass / (Math.PI * radius ** 2 * 2 * tireWidth),
       ...(inertia && { contributesMass: false }),
       friction: drive ? (profile?.friction ?? 0) : (options.rollerFriction ?? 0.45),
+      ...surfaces?.material,
     }));
     if (drive && g.connector && g.outboard) {
       for (let i = 0; i < teeth; i++) {
@@ -917,7 +922,11 @@ export function createArticulatedTrack(
       const b = inside[i] ?? hinges[(i + 1) % g.count]!;
       const span = linked?.shoeSpan ?? pitch;
       const { position, rotation } = linkPose(a, b, span);
-      const handle = body(position, rotation);
+      // Explicit principal moments keep the authored shoe frame at the pin
+      // midpoint, even for asymmetric or overlapping collision pads.
+      const handle = surfaces
+        ? body(position, rotation, route!.shoeInertia, shoeMass)
+        : body(position, rotation);
       const treadLength = 0.96 * span;
       const shoeInertia = linked?.shoeInertia ?? route?.shoeInertia;
       const profile = route?.sprocket.pockets;
@@ -928,47 +937,57 @@ export function createArticulatedTrack(
             offset: [0, 0, -u],
             density: 1,
             contributesMass: false,
-            friction: profile.friction,
+            friction: surfaces ? friction : profile.friction,
+            ...surfaces?.material,
           }))
         : [];
-      const surfaces = addColliders(world, handle, [
-        {
-          shape: { type: 'box', halfExtents: [width / 2, thickness / 2, treadLength / 2] },
-          density: shoeMass / (width * thickness * treadLength),
-          ...(shoeInertia && {
-            massOverride: { mass: shoeMass, inertia: shoeInertia },
-          }),
-          friction,
-        },
-        ...(g.band
-          ? [
-              {
-                shape: {
-                  type: 'box' as const,
-                  halfExtents: [width / 2, g.band.padThickness / 2, g.band.padLength / 2],
-                },
-                offset: [0, -(thickness + g.band.padThickness) / 2, 0],
-                density: 1,
-                contributesMass: false,
-                friction,
-              },
-            ]
-          : []),
-        {
-          shape: { type: 'sphere', radius: g.lugRadius },
-          offset: [0, g.lugOffset, 0],
-          density: 1,
-          contributesMass: false,
-          friction: 0,
-        },
-        ...rollers,
-      ]);
+      const tread: ColliderDescriptor[] = surfaces
+        ? surfaces.pads.map(({ offset, halfExtents }) => ({
+            shape: { type: 'box', halfExtents },
+            offset,
+            density: 1,
+            contributesMass: false,
+            friction,
+            ...surfaces.material,
+          }))
+        : [
+            {
+              shape: { type: 'box', halfExtents: [width / 2, thickness / 2, treadLength / 2] },
+              density: shoeMass / (width * thickness * treadLength),
+              ...(shoeInertia && {
+                massOverride: { mass: shoeMass, inertia: shoeInertia },
+              }),
+              friction,
+            },
+            ...(g.band
+              ? [
+                  {
+                    shape: {
+                      type: 'box' as const,
+                      halfExtents: [width / 2, g.band.padThickness / 2, g.band.padLength / 2],
+                    },
+                    offset: [0, -(thickness + g.band.padThickness) / 2, 0],
+                    density: 1,
+                    contributesMass: false,
+                    friction,
+                  },
+                ]
+              : []),
+            {
+              shape: { type: 'sphere', radius: g.lugRadius },
+              offset: [0, g.lugOffset, 0],
+              density: 1,
+              contributesMass: false,
+              friction: 0,
+            },
+          ];
+      const parts = addColliders(world, handle, [...tread, ...rollers]);
       if (profile)
-        for (const [k, h] of surfaces.entries()) {
+        for (const [k, h] of parts.entries()) {
           const record = world.colliders.byHandle.get(h)!;
           world.colliders.byHandle.set(h, {
             ...record,
-            trackShoe: { sprocket: sprocket.body, roller: k >= surfaces.length - rollers.length },
+            trackShoe: { sprocket: sprocket.body, roller: k >= tread.length },
           });
         }
       return handle;

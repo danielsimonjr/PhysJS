@@ -529,7 +529,7 @@ In the native loaded case the brake getter returns unsigned capacity. The sign f
 
 At 500 Hz the initial 50 ms of powered steering produced +1.638 and −0.249 kN s of forward belt impulses on the baseline left and right sides. Chrono measured +0.461 and −1.513 kN s. Across the 250 ms turn the mean left axle torque was 8,001 N m in the baseline and 8,016 N m in Chrono. Mean engagement torques were −7,994 and +994 N m in PhysJS versus −8,024 and +818 N m in Chrono. The shaft torque comparison alone does not explain the much larger change in ground impulse.
 
-For the complete 500 Hz run, the table integrates signed ground impulse over each braking phase and evaluates yaw error after every step. Both shaft-brake runs used TypeScript throughout. Wasm replayed the ten steps after steering onset from each half-second snapshot with all 34 measurements per step identical. The sampled-brake run continued the pocket snapshot in Wasm for the full final 250 steps.
+This comparison predates the EPA horizon correction for grazing contacts. At 500 Hz the table integrates signed ground impulse over each braking phase and evaluates yaw error after every step. Both shaft-brake runs used TypeScript throughout. Wasm replayed the ten steps after steering onset from each half-second snapshot with all 34 measurements per step identical. The sampled-brake run continued the pocket snapshot in Wasm for the full final 250 steps.
 
 | Gear and service brake | Travel at 0.5 s (m) | Travel at 0.75 s (m) | Turn impulse (kN s) | Full brake impulse (kN s) | Travel at 1 s (m) | Speed at 1 s (m/s) | Peak yaw error (mrad) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -547,6 +547,37 @@ The native controls are sensitive to step size. Keeping Chrono's PSOR limit, geo
 | 500 Hz | −4.829 | 0.4328 | −0.1430 |
 | 1000 Hz | −2.616 | 0.5712 | +0.1359 |
 | 2000 Hz | +4.083 | 0.8163 | +0.5371 |
+
+#### Wheel rims, rubber pads and centre guides
+
+For a pocket-driven single-pin route, `surfaces` replaces the broad shoe box and round centre lug with an authored set of box pads. It also sets the widths and spacing of the two rims on each road wheel and idler. The profile is optional. Leave it out to keep the earlier contact shapes and material rules.
+
+Use the [pad settings](../../examples/articulated-track-pads.json) with the [sprocket profile](../../examples/articulated-track-pockets.json) and the [complete routes](../../examples/articulated-track-routed.json). For example, after creating the chassis and ground in a world with `solver.restitutionThreshold` set from `pads.restitutionThreshold`, assemble both belts as follows.
+
+```ts
+function route(side: 'left' | 'right') {
+  const original = cfg.drive.routes[side];
+  return {
+    ...original,
+    sprocket: { ...original.sprocket, ...profile.sprocket },
+    surfaces: pads.surfaces,
+  };
+}
+const drive = createTrackDrive(world, chassis, {
+  ...cfg.drive,
+  track: { ...cfg.drive.track, rollerFriction: pads.rollerFriction },
+  routes: { ...cfg.drive.routes, left: route('left'), right: route('right') },
+});
+```
+
+- Each `pads` entry gives a centre and **full** dimensions along shoe X, Y and Z in metres. +Y is inward on the lower strand and −Z runs along that strand toward the sprocket. Boxes must fit inside the pitch and width. They can overlap. Their shape supplies contacts only. Mass, centre and principal moments still come from `shoeMass`, the pin midpoint and `shoeInertia`.
+- Each of `road` and `idler` gives the axial width of **one** rim and the separation between rim centre planes. The two rims must fit inside the shoe width with a positive gap between them. Check guide clearance against your own route and suspension motion.
+- Shoe pads and their transverse engagement rollers use `track.friction`. The gear uses `pockets.friction`. Road wheels and idler use `rollerFriction`. The surface set specifies a common restitution between zero and one and requests minimum friction and restitution mixing. Ordinary PhysJS rule precedence applies if the other collider explicitly overrides a mixing rule.
+- The pad boxes participate in rigid contact and deformable soil sampling. The engagement rollers remain internal to the sprocket sections and exert no soil pressure through openings in the shoe. Snapshots preserve the shapes, weights and material rules.
+
+The [measured geometry](../../functions/tests/fixtures/chrono-track-surfaces.csv) comes from the live collision instances of a Chrono Vehicle 10.0.0 M113. Each shoe has a 190 mm outer pad, a 180 mm backing pad, two narrow end pads and an 11.4 mm guide 45 mm forward of the midpoint. The two 65 mm rims sit 116 mm apart. The centred guide therefore has (116 − 65 − 11.4) / 2 = 19.8 mm clearance to each inner face. The [tests](../../functions/tests/track-pads.test.ts) verify free motion at 19 mm, side load at 21 mm, radial penetration, soil exposure, momentum, TypeScript/Wasm replay and [initial loading](../../functions/tests/fixtures/chrono-track-pads.csv). The initial idler and road-wheel normal loads sum to 471 and 27.5 kN respectively in PhysJS and 570 and 41.8 kN in Chrono. These are simultaneous loads during take-up on both belts.
+
+The example sets the measured 0.75 internal restitution for the component comparison. This is a high rebound coefficient for a repeatedly loaded, constrained wheel. Monitor contact work and repeat with a smaller step or lower rebound before relying on long running loads. During the first 200 ms at 500 Hz, the two idlers together showed 2.55 kJ of negative normal contact work while the ten road wheels showed 28.0 kJ of positive normal work. These estimates use impulse dotted with the average entering and exiting relative velocity at the contact. They include numerical recovery and are not measurements of rubber hysteresis. The guide and backing are rigid boxes. The model omits pad elasticity, guide wear, tire compliance and a lateral sprocket backlash constraint.
 
 ### Spring-mounted road wheels and idler
 

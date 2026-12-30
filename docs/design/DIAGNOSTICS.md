@@ -1005,6 +1005,16 @@ The [directional tests](../../functions/tests/box-directional-sensors.test.ts) u
 
 All 416 decisions matched in order. The default mirrored mode differed on 70 of the 156 visitor lists in these asymmetric controls. Directional mode matched every list. Box2D required separate command and filter runs. These measurements use one worker and circular or spherical geometry. Callback interleaving with multiple workers, near-boundary rounding, triangle traversal and geometry without native bindings can differ.
 
+#### Rotated Box3D sensor bounds
+
+With `sensorTiming: 'box'` and `sensorCallbacks: 'box'`, the host can receive a filter call for empty space between compound children or above a terrain hole. Box3D rotates the local box of the entire compound, mesh, height field or hull, then adds 20 mm of speculative distance on each side. The target tree adds a second margin. A newly inserted static shape gets another 20 mm. When a transform moves it outside that retained box, the new proxy uses the shape margin. A sphere of radius 125 mm then gets 15.625 mm, while a compound gets 50 mm. The final visitor list still requires a geometric overlap.
+
+Pass `shapeFilters: run.filterHistory.get(frame)` with the matching body, sensor and surface bindings on restart. The first handle of a native shape carries its optional `sensorBounds` in local metres. This includes reflected mesh scaling and any height-field holes. Replacing the shape with a sphere or capsule drops those bounds. Earlier checkpoints without this metadata fall back to projecting child geometry, so some calls in empty space can differ.
+
+The [Box3D 0.1.0 controls](../../functions/tests/box-sensor-bounds.test.ts) compare [construction](../../functions/tests/fixtures/sensor-bounds-0.csv) and [a populated image](../../functions/tests/fixtures/sensor-bounds-1.csv) over 13 frames. Both runs match all 97 calls in order. Tight child bounds and a fixed margin on moved static objects previously gave 53 and 54 calls. Across both traces the 270 visitor lists, 49 entries and 41 exits agree. The largest difference across 540 shape bounds was 0.48 µm. These measurements use one worker, no sweeps and a single-precision release build. Rounding at a box edge can change a filter decision.
+
+Box3D skips mesh and height-field pairs before the host callback. A compound with a mesh as its first child remains eligible. The controls veto nonconvex visitors before the distance test because this native build lacks a convex proxy for them. PhysJS retains per-child tests when a callback allows those visitors.
+
 #### Non-round sensor geometry
 
 With both `sensorTiming: 'box'` and `sensorCallbacks: 'box'`, the frame-end test follows the querying sensor's local geometry. The ordinary overlap cache, mirrored visitor mode and physical contacts continue to use full collider geometry. Save the surface, shape filter and mass bindings alongside the directed visitor checkpoint when restarting.

@@ -32,7 +32,7 @@ import {
 import { hasPendingInertia } from './box-inertia';
 import { BoxJoints } from './box-joints';
 import { addChain, getChainSegments } from './world/chains';
-import { boxGeometry, boxPartFilters, boxRegistry } from './box-geometry';
+import { boxGeometry, boxPartFilters, boxRegistry, type BoxSensorGeometry } from './box-geometry';
 import {
   boxMaterial,
   openBoxFile,
@@ -385,7 +385,8 @@ function readShapes(
   worldIndex: number,
   registry: Registry,
   hitSpeedThreshold: number,
-  refine: boolean
+  refine: boolean,
+  directed: boolean
 ) {
   const l = r.layout;
   const proxySlots = new Map<bigint, number>();
@@ -469,6 +470,7 @@ function readShapes(
     }
     const heightTriangles: number[] | undefined = !r.planar && op === 0x44 ? [] : undefined;
     const order: number[] | undefined = refine && op === 0x45 ? [] : undefined;
+    const outer: BoxSensorGeometry | undefined = directed && !r.planar ? {} : undefined;
     const geometry =
       chain !== -1
         ? []
@@ -479,9 +481,10 @@ function readShapes(
             materials,
             true,
             heightTriangles,
-            order
+            order,
+            outer
           );
-    nativeFilters.set(id, boxPartFilters(filter, geometry, heightTriangles, order));
+    nativeFilters.set(id, boxPartFilters(filter, geometry, heightTriangles, order, outer?.bounds));
     // Native compound children are ordered capsules, hulls, meshes, spheres.
     // Each mesh child has its own triangle numbering, even for shared blobs.
     const contactParts: ContactParts = [];
@@ -1179,7 +1182,8 @@ function restore(
   sleepOrder?: BoxReplayOptions['sleepOrder'],
   reportJointReactions = false,
   reportContactEvents = false,
-  refine = false
+  refine = false,
+  directed = false
 ) {
   const { pendingSplit, ...config } = configuration(r);
   const bodyPool = r.pool(),
@@ -1200,7 +1204,7 @@ function restore(
     nativeFilters,
     proxySlots,
     retired,
-  } = readShapes(r, shapePool, worldIndex, registry, config.hitSpeedThreshold, refine);
+  } = readShapes(r, shapePool, worldIndex, registry, config.hitSpeedThreshold, refine, directed);
   const planarBounds = r.planar ? r.array(16, shapePool.size).start : undefined;
   const trackSubscriptions = contactSubscriptions === 'creation' || constraintOrder === 'box';
   const data = tail(r, contactPool, jointPool, chainPool, islandPool, sensors, trackSubscriptions);
@@ -1512,7 +1516,8 @@ export function decodeBoxSnapshot(
       options.sleepOrder,
       options.reportJointReactions,
       options.reportContactEvents,
-      options.toiRefinement === 'box'
+      options.toiRefinement === 'box',
+      options.sensorCallbacks === 'box'
     );
     return {
       ...initial,

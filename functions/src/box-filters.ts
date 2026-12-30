@@ -1,6 +1,7 @@
 /** Exact Box masks live alongside the PhysJS world. A 32-bit projection can
  * reject candidates early, but only full-width tests decide whether they interact. */
 import type {
+  Aabb,
   BodyHandle,
   ColliderHandle,
   ColliderRecord,
@@ -24,6 +25,9 @@ export interface BoxShapeFilter extends BoxQueryFilter {
   readonly enableCustomFiltering: boolean;
   /** Unavailable for hand-authored bindings without native shape slots. */
   readonly shapeId?: bigint;
+  /** Local outer box of a Box3D hull, mesh, height field or compound.
+   * Stored only on the first part when using directional sensor callbacks. */
+  readonly sensorBounds?: Aabb;
   /** Part of a single Box3D compound. Its triangle children use a different CCD core. */
   readonly compound?: boolean;
   /** Zero-based Box3D child ordinal, omitted outside compounds or on older bindings. */
@@ -76,6 +80,22 @@ export function checkedBoxShape(world: World, h: ColliderHandle, f: BoxShapeFilt
     return world.dims !== 3 || !Number.isInteger(index) || index < 0 || index > 0x7fffffff;
   }
   const c = world.colliders.byHandle.get(h);
+  const box = f.sensorBounds;
+  if (
+    box !== undefined &&
+    (!box ||
+      world.dims !== 3 ||
+      (!f.compound && c?.shape.type !== 'triangle' && c?.shape.type !== 'convexPolyhedron') ||
+      !Array.isArray(box.min) ||
+      !Array.isArray(box.max) ||
+      box.min.length !== 3 ||
+      box.max.length !== 3 ||
+      ![0, 1, 2].every(
+        (i) =>
+          Number.isFinite(box.min[i]) && Number.isFinite(box.max[i]) && box.min[i]! <= box.max[i]!
+      ))
+  )
+    throw new RangeError('invalid Box sensor bounds');
   if (
     !c ||
     !check(f.categoryBits) ||
@@ -119,6 +139,8 @@ export function bindBoxFilters(
     let previousRank: number | undefined;
     for (const h of handles) {
       const f = filters.get(h) ?? ordinary(world.colliders.byHandle.get(h)!);
+      if (f.sensorBounds && h !== handles[0])
+        throw new RangeError('unexpected Box sensor bounds on child');
       if (f.shapeId !== undefined && f.shapeId !== shapeId)
         throw new RangeError('mismatched Box shape filter ID');
       if ((f.childOrder === undefined) !== (order === undefined))
@@ -165,6 +187,13 @@ function matches(a: BoxQueryFilter, b: BoxQueryFilter) {
   return !!(a.categoryBits & b.maskBits) && !!(b.categoryBits & a.maskBits);
 }
 
+// Local bounds belong to the checkpoint. Keep their arrays out of host callbacks.
+function hostFilter(filter: BoxShapeFilter) {
+  if (!filter.sensorBounds) return filter;
+  const { sensorBounds: _, ...data } = filter;
+  return data;
+}
+
 /** Pass as step's filter hook when advancing an imported world directly. */
 export function boxContactFilter(world: World, filters: Filters, custom?: BoxCustomFilter) {
   if (custom !== undefined && typeof custom !== 'function')
@@ -185,8 +214,8 @@ export function boxContactFilter(world: World, filters: Filters, custom?: BoxCus
         return false;
     } else if (!matches(fa, fb)) return false;
     if (!custom || !(fa.enableCustomFiltering || fb.enableCustomFiltering)) return true;
-    const left = { ...fa, collider: a, body: ca.body, sensor: !!ca.sensor };
-    const right = { ...fb, collider: b, body: cb.body, sensor: !!cb.sensor };
+    const left = { ...hostFilter(fa), collider: a, body: ca.body, sensor: !!ca.sensor };
+    const right = { ...hostFilter(fb), collider: b, body: cb.body, sensor: !!cb.sensor };
     const accept = cb.sensor && !ca.sensor ? custom(right, left) : custom(left, right);
     if (typeof accept !== 'boolean') throw new TypeError('custom Box filter must return a boolean');
     return accept;

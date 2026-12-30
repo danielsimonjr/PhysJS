@@ -223,7 +223,12 @@ export class OrderedSensors {
           other.body === sensor.body ||
           !activeCollider(this.world, other) ||
           !subscribed(a, b) ||
-          (sensor.shape.type === 'triangle' && other.shape.type === 'triangle') ||
+          // Native mesh/height pairs are pruned before the host callback.
+          // A compound can begin with a mesh and still be an eligible parent.
+          (sensor.shape.type === 'triangle' &&
+            other.shape.type === 'triangle' &&
+            !this.geometry.filters.get(a)?.compound &&
+            !this.geometry.filters.get(b)?.compound) ||
           !accepts({ colliderA: a, colliderB: b })
         )
           continue;

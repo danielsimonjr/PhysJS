@@ -84,7 +84,13 @@ import {
   setColliderMaterial,
   setCollisionGroups,
 } from './world/colliders';
-import { boxGeometry, boxPartFilters, boxRegistry, type BoxQueryTag } from './box-geometry';
+import {
+  boxGeometry,
+  boxPartFilters,
+  boxRegistry,
+  type BoxSensorGeometry,
+  type BoxQueryTag,
+} from './box-geometry';
 import { queryKind, readBoxQuery, type BoxQuery } from './box-queries';
 import type { BoxJointState } from './box-joint-image';
 import {
@@ -682,7 +688,8 @@ function newShape(
   scales: Map<bigint, number>,
   events: BoxEvents,
   hitSpeedThreshold: number,
-  refine: boolean
+  refine: boolean,
+  directed: boolean
 ) {
   r.skip(8);
   const count = world.dims === 3 ? r.int() : 0;
@@ -705,7 +712,8 @@ function newShape(
   const update = r.flag();
   const heightTriangles: number[] | undefined = world.dims === 3 && op === 0x44 ? [] : undefined;
   const order: number[] | undefined = refine && op === 0x45 ? [] : undefined;
-  const geometry = boxGeometry(r, op, registry, palette, false, heightTriangles, order);
+  const outer: BoxSensorGeometry | undefined = directed && world.dims === 3 ? {} : undefined;
+  const geometry = boxGeometry(r, op, registry, palette, false, heightTriangles, order, outer);
   const id = r.id();
   if (parts.has(id) || !id) throw new RangeError('invalid new shape ID');
   const asleep = isSleeping(world, body);
@@ -736,7 +744,8 @@ function newShape(
     },
     geometry,
     heightTriangles,
-    order
+    order,
+    outer?.bounds
   );
   for (const [i, h] of handles.entries()) {
     filters.set(h, bindings[i]!);
@@ -819,9 +828,10 @@ function shapeCommand(
         surfaces.set(first, Object.freeze(surface));
       }
       const binding = filters.get(first);
-      if (binding?.compound || binding?.triangleIndex !== undefined) {
+      if (binding?.compound || binding?.sensorBounds || binding?.triangleIndex !== undefined) {
         const {
           compound: _,
+          sensorBounds: _bounds,
           childIndex: _child,
           childOrder: _rank,
           meshFace: _mesh,
@@ -1288,7 +1298,16 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
   const tree = sweepState && sweepDiscovery(world, shapeParts, sweepState);
   const discovery =
     orderedSweeps || (mixed && world.dims === 3)
-      ? new SpatialDiscovery(world, shapeParts, tree, sweepState?.bodyShapes, awake)
+      ? new SpatialDiscovery(
+          world,
+          shapeParts,
+          tree,
+          sweepState?.bodyShapes,
+          awake,
+          directed && world.dims === 3
+            ? { frames: masses.frames, filters: shapeFilters }
+            : undefined
+        )
       : undefined;
   const contacts =
     options.contactSubscriptions === 'creation'
@@ -1787,7 +1806,8 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
             control.scales,
             events,
             hitSpeedThreshold,
-            options.toiRefinement === 'box'
+            options.toiRefinement === 'box',
+            directed
           );
           pool?.take(handles[0]!, shapeId);
           discovery?.attach(handles, invokeContacts);

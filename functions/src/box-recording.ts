@@ -1,4 +1,5 @@
 /** Decode the framed command sections of local Box2D and Box3D recordings. */
+import { cachedConstraintInertia } from './dynamics/solver';
 import { SOLVER_DEFAULTS } from '@danielsimonjr/physjs-core';
 import { quaternionConjugate, quaternionMultiply } from '@danielsimonjr/mathts-functions';
 import { getBodySolverOptions, setBodySolverOptions } from './world/body-solver';
@@ -847,6 +848,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
     masses.inertia.beforeSubstep(destination, dt);
     advance(destination, dt, {
       ...control.hooks(options.useContactDefaults),
+      ...(masses.inertia.pending.size && { [cachedConstraintInertia]: masses.inertia.pending }),
       ...events.hooks(),
       ...joints.hooks(),
       preSolve: boxMixer(

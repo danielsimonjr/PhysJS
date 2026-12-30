@@ -59,6 +59,27 @@ function frameOf(center: number[], rotation: number[]) {
     : { center: pad(center), rotation };
 }
 
+// Box3D makes the inverse of a rank-deficient local tensor entirely zero.
+// Check the determinant in the precision and column order of the recording.
+// The eigensolver alone could resolve a null mode as a tiny positive moment.
+function singularSpatial(t: number[], moments: number[]) {
+  const f = Math.fround;
+  const minor = (a: number, b: number, c: number, d: number) =>
+    f(f(t[a]! * t[b]!) - f(t[c]! * t[d]!));
+  const x = f(t[0]! * minor(4, 8, 5, 7));
+  const y = f(t[1]! * minor(5, 6, 3, 8));
+  const z = f(t[2]! * minor(3, 7, 4, 6));
+  const determinant = f(f(x + y) + z);
+  if (!Number.isFinite(determinant)) throw new RangeError('Box inertia determinant out of range');
+  if (determinant > 0) return false;
+  // Allow the rounding of a positive semidefinite matrix stored in floats.
+  // An indefinite tensor is invalid even though it could have the same inverse.
+  if (t[0]! < 0 || t[4]! < 0 || t[8]! < 0) throw new RangeError('negative principal inertia');
+  const tolerance = 8 * 2 ** -23 * Math.max(...t.map(Math.abs));
+  if (moments.some((m) => m < -tolerance)) throw new RangeError('negative principal inertia');
+  return true;
+}
+
 /** Convert a native symmetric tensor about its centroid into principal moments. */
 export function nativeMass(center: number[], tensor: number[]) {
   let inertia = tensor.length === 1 ? tensor : [tensor[0]!, tensor[4]!, tensor[8]!];
@@ -80,8 +101,12 @@ export function nativeMass(center: number[], tensor: number[]) {
     if (coupled) {
       const axes = new Array<number>(9);
       inertia = new Array<number>(3);
-      eigSym3(inertia, axes, tensor);
+      eigSym3(inertia, axes, [...tensor]);
       rotation = quaternionNormalize(mat3ToQuat(new Array<number>(4), axes));
+    }
+    if (singularSpatial(tensor, inertia)) {
+      inertia = [0, 0, 0];
+      rotation = identity;
     }
   }
   return { frame: frameOf(center, rotation), inertia };

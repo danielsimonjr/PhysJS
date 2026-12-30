@@ -27,6 +27,7 @@ import { SAMPLE_LAYOUT, loadSample } from '../dynamics/sample';
 import { updateSleep, wakeTouched } from '../dynamics/sleep';
 import {
   prepareConstraints,
+  cachedConstraintInertia,
   solveRows,
   type StepHooks,
   type SolvedContact,
@@ -265,7 +266,8 @@ export function beginStep(
     coupledSlots,
     hooks?.contactResponse,
     hooks?.jointResponse,
-    deferCorrection
+    deferCorrection,
+    hooks?.[cachedConstraintInertia]
   );
   const prepared = hooks?.profile ? performance.now() : 0;
   return { batch: solve.batch, bodies: solve.bodies, bodyOf: solve.bodyOf, finish };

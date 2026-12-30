@@ -76,6 +76,7 @@ export interface SolverBody {
   readonly rotation: number[];
   readonly inverseMass: number;
   readonly inverseInertia: number[];
+  readonly worldTensor?: readonly number[];
 }
 
 /** One velocity row: `J v = linear . (vB - vA) + angularB . wB - angularA . wA`. */
@@ -121,7 +122,13 @@ const ZERO3 = (): number[] => [0, 0, 0];
 const applyInverseInertia = (body: SolverBody, x: Vec): number[] =>
   body.inverseMass === 0
     ? ZERO3()
-    : worldInverseInertia(body.rotation, body.inverseInertia, x, body.angularLocked);
+    : worldInverseInertia(
+        body.rotation,
+        body.inverseInertia,
+        x,
+        body.angularLocked,
+        body.worldTensor
+      );
 
 /** Whether a body takes impulses: dynamic and awake. */
 export function responds(world: World, slot: number): boolean {
@@ -340,7 +347,10 @@ export interface JointResponse {
   readonly hertz: number;
   readonly dampingRatio: number;
 }
+export const cachedConstraintInertia = Symbol('cached world inverse inertia');
 export interface StepHooks {
+  /** Internal frame-scoped inverse tensors for native replay. */
+  readonly [cachedConstraintInertia]?: ReadonlyMap<BodyHandle, readonly number[]>;
   /** Implicit recovery and post-motion velocity relaxation on selected rigid joint axes. */
   readonly jointResponse?: ReadonlyMap<JointHandle, JointResponse>;
   /** Cap linear speed in m/s after the solve and before advancing positions. */
@@ -434,7 +444,8 @@ export function prepareConstraints(
   coupledSlots?: ReadonlySet<number>,
   response?: ContactResponse,
   jointResponse?: StepHooks['jointResponse'],
-  deferCorrection = false
+  deferCorrection = false,
+  worldTensors?: StepHooks[typeof cachedConstraintInertia]
 ) {
   const { iterations, baumgarte, slop, restitutionThreshold, warmStartRadius } =
     world.solver.options ?? SOLVER_DEFAULTS;
@@ -446,6 +457,8 @@ export function prepareConstraints(
     let body = bodies.get(slot);
     if (body === undefined) {
       body = solverBody(world, slot);
+      const worldTensor = worldTensors?.get(handle);
+      if (worldTensor) body = { ...body, worldTensor };
       const extra = world.solver.bodyOptions?.get(handle)?.additionalPgsIterations;
       if (extra) body = { ...body, extra };
       bodies.set(slot, body);

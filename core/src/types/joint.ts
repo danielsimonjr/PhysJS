@@ -178,8 +178,15 @@ export interface JointRecord {
       >
     >
   >;
-  /** Member of a translating track idler guide, tensioner or wheel bearing. */
-  readonly trackIdler?: true;
+  /** Group a translating idler (true) or a linked pivot idler and road arm by carrier. */
+  readonly trackIdler?: true | BodyHandle;
+  /** Linear motion of the tensioner rod, advanced only on completed solves. */
+  readonly idlerRamp?: {
+    readonly initial: number;
+    readonly distance: number;
+    readonly duration: number;
+    readonly elapsed: number;
+  };
   /** Compliant track hinge. Three translation and two tilt directions are elastic. */
   readonly pinBushing?: {
     /** Assemble adjacent compliant web bearings in a single implicit solve. */

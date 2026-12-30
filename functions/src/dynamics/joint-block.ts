@@ -73,7 +73,7 @@ export function idlerBlock(rows: Row[], start: number, inverse: Inertia) {
     stops: Row[] = [];
   for (let i = start; i < end; i++) {
     const row = rows[i]!;
-    if (row.coupled || !row.mass || end - start > 24) return { end };
+    if (row.coupled || !row.mass || end - start > 32) return { end };
     if (row.lower === undefined && row.upper === undefined) free.push(row);
     else if (row.lower === undefined || row.upper === undefined) stops.push(row);
     else bounded.push(row);

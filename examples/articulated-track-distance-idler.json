@@ -1,0 +1,56 @@
+{
+  "world": {
+    "dims": 3,
+    "gravity": [0, 0, 0],
+    "solver": {
+      "iterations": 4
+    }
+  },
+  "chassis": {
+    "type": "static"
+  },
+  "track": {
+    "center": [0, 0, 0],
+    "pitch": 0.2338883578120603,
+    "teeth": 10,
+    "straightShoes": 8,
+    "roadWheels": 1,
+    "roadArm": {
+      "pivot": [0.12, 0.134, 0.288],
+      "center": [0.12, 0.067, 0.144],
+      "mass": 75.26,
+      "inertia": [0.77, 0.77, 0.37],
+      "limits": [-0.55, 0.35],
+      "stiffness": 25000,
+      "damping": 500,
+      "preload": -10000,
+      "shock": {
+        "arm": [0.12, -0.106, 0.184],
+        "chassis": [0.12, 0.3, -0.3],
+        "damping": 100
+      }
+    },
+    "width": 0.32,
+    "thickness": 0.04,
+    "shoeMass": 6,
+    "wheelMass": 35.56,
+    "friction": 0.75,
+    "distanceIdler": {
+      "pivot": [0.12, 0.2, 0],
+      "center": [0.12, 0.1, 0],
+      "limits": [-0.65, 0.55],
+      "mass": 10,
+      "inertia": [0.14, 0.14, 0.14],
+      "wheelMass": 25.76,
+      "wheelInertia": [1.12, 0.618, 0.618],
+      "tensioner": {
+        "arm": [0.12, 0, -0.82],
+        "carrier": [0.12, 0, 0],
+        "distance": 0.832,
+        "duration": 0.04
+      }
+    }
+  },
+  "dt": 0.00125,
+  "steps": 80
+}

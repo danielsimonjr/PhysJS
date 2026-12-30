@@ -544,6 +544,46 @@ The initial effective pitch inertia is 6.2564375 kg m². The shock lever starts 
 
 A separate PhysJS check runs the complete 32-shoe example on a rigid floor with a 7,000 kg free chassis and two carriers. At 64 solver sweeps over the first eight 1 ms steps the peak connected pin gap was 0.169 mm, absolute bar torque reached 10,054.2 N m and the largest shock force was 3.407 N. Restoring the eighth step and advancing once with the Wasm rigid solver gave the same checkpoint bytes as continuing in TypeScript. This short check covers initial load transfer and replay only.
 
+### Pivoting idler with a suspension link
+
+[The distance-idler example](../../examples/articulated-track-distance-idler.json) links a second hinged carrier to the last road arm, the one nearest the idler. It requires `roadArm` and excludes `idlerCarrier` and `idlerTensioner`. The idler bearing, pivot, actuator, adjacent road arm, road bearing, torsion bar and optional shock solve together. The arm and idler can both move even at constant eye spacing. Changing the spacing produces equal and opposite forces through the two actual eyes.
+
+Supply `distanceIdler.pivot`, `center`, `tensioner.arm` and `tensioner.carrier` in chassis XYZ metres relative to the initial **idler** wheel centre, including the point fixed on the road arm. The carrier pivots about chassis +X. Its limits must contain zero and lie within ±π/2 radians. Set its mass in kg and diagonal inertia in kg m². Optional `wheelMass` and `wheelInertia` override only the idler wheel's mass and principal moments. The rim geometry still follows the belt pitch.
+
+Omit both `tensioner.distance` and `tensioner.duration` to hold the assembled distance. Supply both to prescribe a linear extension or retraction from assembly in metres and seconds. The actuator has no force cap. Its length clock advances on completed solves, including substeps. It stays at the commanded separation after the motion. Read `range` for permissible distances. The builder checks the entire suspension sweep, terminal lengths and possible alignment of the rod with the pivot. Its conservative lever bound can reject a linkage close to a toggle.
+
+```ts
+const w = createWorld({ ...cfg.world, dims: 3 });
+const t = createArticulatedTrack(w, addBody(w, { type: 'static' }), cfg.track);
+const d = t.distanceIdler!;
+// Isolate the suspension and idler for the right-hand reference case.
+for (const h of [...t.shoes, t.sprocket.body]) removeBody(w, h);
+for (let i = 1; i <= cfg.steps; i++) {
+  const vertical = i <= 20 ? 30000 : i <= 40 ? 45000 : i <= 60 ? 20000 : 34000;
+  applyForce(w, d.arm.wheel.body, [0, vertical, 0]);
+  applyForce(w, d.wheel.body, [0, 0, i <= 40 ? -12000 : 4500]);
+  step(w, cfg.dt);
+}
+console.log(getTrackDistanceIdlerState(w, d));
+setTrackIdlerDistance(w, d, 0.82, 0.04);
+```
+
+`setTrackIdlerDistance` starts from the actual current length. It leaves the pose and velocity untouched until the next step. A new speed or abrupt stop has an impulse cost. Check momentum and effective mass before interpreting a peak force under refinement. The state reports acceleration loads as last-step mean world reactions on the carrier and wheel. The rod reaction acts at the carrier eye, with axial sign positive in compression. The moments project that reaction and its opposite onto the current carrier and suspension axes. A world snapshot preserves the command, elapsed time, joint reactions and body state. Retain the track handles with the snapshot.
+
+#### Native pivot and suspension comparison
+
+[Reference measurements](../../functions/tests/fixtures/chrono-track-distance-idler.csv) use Chrono Vehicle 10.0.0 `ChDistanceIdler` with explicit pivot dimensions, an `M113_IdlerWheel` and the actual `M113_Suspension` arm, road wheel, torsion bar and damper. A fixed chassis supports the assembly without gravity or collisions. Native +X, +Y, +Z map to PhysJS +Z, +X, +Y for this mounting. The actuator extends from 820 to 832 mm over 40 ms on both mirrored sides. The left mount also runs with fixed length. The wheel loads are the pulses above, repeated with the same physical timing at all three resolutions. Four PhysJS solver sweeps per step were compared against Chrono's fully implicit Euler with sparse LU, 16 iterations and tolerances of 10⁻¹¹ and 10⁻⁹. Right-hand measurements used Wasm and left-hand measurements used TypeScript.
+
+Chrono's native linear actuator supplied a 100 mm distance offset in addition to its scheduled length. With that offset, the initial 820 mm rod stepped to 920 mm and longitudinal force reached 2.25, 8.96 and 35.79 MN at 800, 1600 and 3200 Hz. The comparison sets `SetDistanceOffset(0)` to preserve the physical initial length. The following maxima use 207 samples over nine 100 ms trajectories, including the first step, each 5 ms and the first step after stopping.
+
+| Rate | Arm angle (rad) | Road vertical (mm) | Idler longitudinal (mm) | Idler pitch rate (rad/s) | Rod length (µm) | Longitudinal force (N) | Vertical force (N) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 800 Hz | 0.000843 | 0.232 | 0.0782 | 0.01996 | 0.390 | 16.54 | 16.91 |
+| 1600 Hz | 0.000446 | 0.123 | 0.0416 | 0.01176 | 0.104 | 6.22 | 8.64 |
+| 3200 Hz | 0.000230 | 0.063 | 0.0215 | 0.00639 | 0.027 | 4.56 | 5.88 |
+
+PhysJS builds the constraint directions from the entering pose. The rod follows its scheduled end-of-step length to first order in the anchor motion. The stand controls have no tread or rim contacts. The PhysJS regression separately checks the closed track, signed loads, free chassis momentum and mid-stroke replay. The carrier has no collision shape. A finite-rate actuator with force or power limits needs a separate model.
+
 ### Paired road wheels on rocker bogies
 
 Add `bogie` to the track options to pair consecutive road wheels on rigid walking beams. The [example](../../examples/articulated-track-bogie.json) has two wheels and one 3 kg beam. By default each pivot uses a hinge at the midpoint between the wheel centres. The beam starts parallel to chassis +Z. Its centre of mass lies on the pivot. Give the principal `inertia` in kg m² about local X, Y and Z and the angular `limits` in radians, including zero and within ±π/2. Positive rotation raises the rear end. The beam supplies inertia without a collision surface.

@@ -1274,6 +1274,18 @@ function jointRows(
       tuning &&
       gains({ hertz: Math.min(tuning.hertz, 0.25 / dt), dampingRatio: tuning.dampingRatio }, dt);
     const beta = spring?.bias ?? correction;
+    // A prescribed rod samples the end of this step. Advance its clock
+    // only with the accepted reaction, including on solver substeps.
+    const ramp = joint.idlerRamp;
+    let scheduled = joint;
+    if (ramp && ramp.elapsed < ramp.duration) {
+      const elapsed = Math.min(ramp.duration, ramp.elapsed + dt);
+      const restLength =
+        elapsed === ramp.duration
+          ? ramp.distance
+          : ramp.initial + (ramp.distance - ramp.initial) * (elapsed / ramp.duration);
+      scheduled = { ...joint, restLength, idlerRamp: { ...ramp, elapsed } };
+    }
     const drive =
       joint.type === 'distance'
         ? ordered?.distanceData(handle)
@@ -1298,7 +1310,7 @@ function jointRows(
       motor?.linear ??
       (drive && joint.pogo
         ? pogoRows(joint, a, b, dt, drive)
-        : LINEAR_ROWS[modes.linear](joint, a, b, dt, beta, spatial, drive));
+        : LINEAR_ROWS[modes.linear](scheduled, a, b, dt, ramp ? 1 : beta, spatial, drive));
     const angular =
       motor?.angular ?? ANGULAR_ROWS[modes.angular](joint, a, b, dt, beta, spatial, drive);
     const pogoVelocity =
@@ -1454,8 +1466,13 @@ function jointRows(
         joint.angularSpring || joint.linearSpring ? rebuild : undefined
       );
     } else {
-      if (joint.trackIdler) {
-        const idler = joint.type === 'hinge' ? joint.bodyA : joint.bodyB;
+      if (joint.trackIdler !== undefined) {
+        const idler =
+          joint.trackIdler === true
+            ? joint.type === 'hinge'
+              ? joint.bodyA
+              : joint.bodyB
+            : joint.trackIdler;
         for (const row of linear) row.idler = idler;
         for (const row of angular) row.idler = idler;
       }
@@ -1520,7 +1537,7 @@ function jointRows(
               velocity: pogoVelocity ?? linear[0]?.target ?? 0,
             },
           }
-        : joint;
+        : scheduled;
       const force = sum(linear, 'force');
       // The pitch point is offset from the output shaft anchor. Report
       // the equivalent wrench there, including the moment of this force.
@@ -1607,6 +1624,7 @@ export function applySpringLoads(world: World): void {
       (joint.motor && joint.motor.speed !== 0 && joint.motor.maxEffort > 0) ||
       (joint.axisControls && Object.values(joint.axisControls).some((c) => c.motor?.maxEffort)) ||
       joint.mover ||
+      (joint.idlerRamp && joint.idlerRamp.elapsed < joint.idlerRamp.duration) ||
       joint.rotationSpring?.hertz ||
       joint.servo ||
       joint.linearDrive ||

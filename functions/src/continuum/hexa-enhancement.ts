@@ -97,14 +97,14 @@ export function prepareEnhancement(
 }
 export type HexaEnhancement = ReturnType<typeof prepareEnhancement>;
 
-function combine(strain: readonly Matrix[], parameters: Vec): HexaStrainResult {
+export function combineEnhancement(strain: readonly Matrix[], parameters: Vec): HexaStrainResult {
   const addition = matrix((i, j) => strain.reduce((s, e, k) => s + e[i]![j]! * parameters[k]!, 0));
   return { parameters, addition };
 }
 export function enhancementAt(g: HexaGeometry, system: HexaEnhancement, x: Vec, parameters: Vec) {
   const J = hexaJacobian(g, x),
     volume = dot(J[0]!, cross(J[1]!, J[2]!));
-  return combine(tensors(g, system.basis, x, volume), parameters);
+  return combineEnhancement(tensors(g, system.basis, x, volume), parameters);
 }
 
 function gradient(sample: Sample, u: Matrix) {
@@ -153,7 +153,7 @@ export function condenseEnhancement(
   const solved = D.map((_, j) => column(1 + j));
   return {
     parameters,
-    station: (k: number) => combine(system.stations[k]!.strain, parameters),
+    station: (k: number) => combineEnhancement(system.stations[k]!.strain, parameters),
     correction: (i: number, j: number) => 0.5 * (dot(solved[i]!, D[j]!) + dot(solved[j]!, D[i]!)),
   };
 }

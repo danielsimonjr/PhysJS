@@ -36,7 +36,7 @@ Number a lower face counterclockwise as seen from the upper face. Then list the 
 | Model family | Brick behavior |
 | --- | --- |
 | `structure`, `sparse-structure` | Small-strain elasticity, equilibrium, time stepping and modes |
-| `solid`, `sparse-solid` | Neo-Hookean, Saint Venant–Kirchhoff or corotational elasticity, nonlinear solves and modes |
+| `solid`, `sparse-solid` | Neo-Hookean, Saint Venant–Kirchhoff, [Mooney–Rivlin](MOONEY_RIVLIN.md) or corotational elasticity, nonlinear solves and modes |
 | `plastic`, `sparse-plastic` | Small-strain J2 or Drucker–Prager flow with history |
 | `finite-plastic`, `sparse-finite-plastic` | Multiplicative Hencky plasticity with J2 or Drucker–Prager flow |
 

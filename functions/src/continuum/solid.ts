@@ -1,4 +1,15 @@
 import {
+  condenseRubber,
+  rubberPoint,
+  type MooneyRivlinMaterial,
+  type MooneyRivlinResponse,
+} from './mooney-rivlin';
+export {
+  mooneyRivlin,
+  type MooneyRivlinMaterial,
+  type MooneyRivlinResponse,
+} from './mooney-rivlin';
+import {
   addEASForceDefect,
   condenseEnhancement,
   enhancementAt,
@@ -32,7 +43,7 @@ import {
 } from './structure';
 
 /** Constitutive parameters for solid elements. */
-export type SolidMaterial = 'neo-hookean' | 'stvk' | 'corotational';
+export type SolidMaterial = 'neo-hookean' | 'stvk' | 'corotational' | 'mooney-rivlin';
 
 /** Rotation at each integration point (default), or the Chrono 10 element frame. */
 export type SolidCorotation = 'pointwise' | 'chrono-10';
@@ -44,7 +55,12 @@ export interface SolidTangentOptions {
 
 /** Mesh and material inputs for a solid. */
 export interface SolidOptions extends Omit<StructureOptions, 'quadraticConvention'> {
-  /** Compressible neo-Hookean (default), Saint Venant–Kirchhoff or corotational solids. */
+  /** For Mooney–Rivlin, specify C01/(C10+C01) on each volume element.
+   * Use mooneyRivlin(c10,c01,bulkModulus?) to derive the input fields. */
+  readonly elements: readonly (StructureOptions['elements'][number] & {
+    readonly secondInvariantFraction?: number;
+  })[];
+  /** Compressible neo-Hookean (default), Saint Venant–Kirchhoff, Mooney–Rivlin or corotational solids. */
   readonly material?: SolidMaterial;
   /** Only for corotational materials. The Chrono convention uses its own linear quadrature and default lumped mass. */
   readonly corotation?: SolidCorotation;
@@ -53,6 +69,10 @@ export interface SolidOptions extends Omit<StructureOptions, 'quadraticConventio
 /** A total Lagrangian mesh. Displacements and loads are measured in world axes. */
 export interface Solid extends Omit<Structure, 'type' | 'stiffness'> {
   readonly type: 'solid';
+  /** Resolved material constants on each Mooney–Rivlin volume element. */
+  readonly elements: readonly (StructuralElement & {
+    readonly mooneyRivlin?: MooneyRivlinMaterial;
+  })[];
   readonly material: SolidMaterial;
   readonly corotation?: SolidCorotation;
 }
@@ -73,7 +93,12 @@ function validateSolid(options: SolidOptions) {
     'massModel',
   ]);
   const { material = 'neo-hookean', corotation, ...mesh } = options;
-  if (material !== 'neo-hookean' && material !== 'stvk' && material !== 'corotational')
+  if (
+    material !== 'neo-hookean' &&
+    material !== 'stvk' &&
+    material !== 'corotational' &&
+    material !== 'mooney-rivlin'
+  )
     throw new RangeError('Unknown hyperelastic material');
   if (
     corotation !== undefined &&
@@ -82,10 +107,20 @@ function validateSolid(options: SolidOptions) {
     throw new RangeError('Invalid corotation for solid material');
   if (
     material !== 'stvk' &&
+    material !== 'mooney-rivlin' &&
     Array.isArray(mesh.elements) &&
     mesh.elements.some((e) => e?.type === 'hexa' && e.enhancedStrain !== undefined)
   )
-    throw new RangeError('enhancedStrain requires stvk for finite rotations');
+    throw new RangeError('enhancedStrain requires stvk or mooney-rivlin for finite rotations');
+  if (material === 'mooney-rivlin' && Array.isArray(mesh.elements)) {
+    mesh.elements = mesh.elements.map((e) => {
+      if (e?.type !== 'tetra' && e?.type !== 'hexa') return e;
+      const { secondInvariantFraction, ...volume } = e;
+      if (scalar('secondInvariantFraction', secondInvariantFraction, 'nonNegative') > 1)
+        throw new RangeError('secondInvariantFraction must lie in [0,1]');
+      return volume;
+    });
+  }
   return {
     material,
     corotation,
@@ -94,19 +129,42 @@ function validateSolid(options: SolidOptions) {
   };
 }
 
+function withRubber(elements: Structure['elements'], options: SolidOptions) {
+  if (options.material !== 'mooney-rivlin') return elements;
+  return elements.map((e, i) => {
+    if (e.type === 'truss') return e;
+    const f = options.elements[i]!.secondInvariantFraction!;
+    const bulkModulus = scalar('rubber bulk modulus', e.lambda + (2 * e.mu) / 3);
+    const mooneyRivlin = { c10: (e.mu * (1 - f)) / 2, c01: (e.mu * f) / 2, bulkModulus };
+    return { ...e, mooneyRivlin };
+  });
+}
+
 /** Initialize the dense solid model from its material and mesh. */
 export function createSolid(options: SolidOptions): Solid {
   const { material, corotation, mesh } = validateSolid(options);
   // Share mesh validation, shape gradients, gravity and inertia with linear structures.
   const { stiffness: _linear, ...state } = createStructure(mesh);
-  return { ...state, type: 'solid', material, ...(corotation && { corotation }) };
+  return {
+    ...state,
+    elements: withRubber(state.elements, options),
+    type: 'solid',
+    material,
+    ...(corotation && { corotation }),
+  };
 }
 
 /** Initialize the sparse solid model from its material and mesh. */
 export function createSparseSolid(options: SolidOptions): SparseSolid {
   const { material, corotation, mesh } = validateSolid(options);
   const { stiffness: _linear, ...state } = createSparseStructure(mesh);
-  return { ...state, type: 'sparse-solid', material, ...(corotation && { corotation }) };
+  return {
+    ...state,
+    elements: withRubber(state.elements, options),
+    type: 'sparse-solid',
+    material,
+    ...(corotation && { corotation }),
+  };
 }
 
 /** Local response at the parametric center of one solid element. */
@@ -124,9 +182,16 @@ export type SolidElementResponse =
       /** Local frame and stress for the corotational material. */
       corotational?: CorotationalStress;
       enhancement?: HexaStrainResult;
+      mooneyRivlin?: MooneyRivlinResponse;
     });
 
-type Cell = Extract<StructuralElement, { type: 'tetra' | 'hexa' }>;
+type Cell = Extract<Solid['elements'][number], { type: 'tetra' | 'hexa' }>;
+function condense(element: Cell, u: number[][], tangent = true) {
+  if (!element.hexa || !element.enhancement) return;
+  return element.mooneyRivlin
+    ? condenseRubber(element.enhancement, u, element.mooneyRivlin, tangent)
+    : condenseEnhancement(element.enhancement, u, true, tangent);
+}
 
 /** Response of the dense solid model. */
 export interface SolidResponse {
@@ -220,7 +285,13 @@ function cellResponse(
   let piola: number[][];
   let block: (a: number, b: number) => number[][];
   let corotational: CorotationalStress | undefined;
-  if (material === 'corotational') {
+  let mooneyRivlin: MooneyRivlinResponse | undefined;
+  if (element.mooneyRivlin) {
+    const state = rubberPoint(element.mooneyRivlin, f, gradients, enhancement?.addition, !!result);
+    mooneyRivlin = state.rubber;
+    if (result) result.elastic += volume * mooneyRivlin.energyDensity;
+    ({ piola, block } = state);
+  } else if (material === 'corotational') {
     const state = cell?.corner
       ? cornerLaw(cell.corner, gradients, lambda, mu, freeze)
       : pointLaw(f, gradients, lambda, mu, freeze);
@@ -282,6 +353,7 @@ function cellResponse(
     piola,
     stress,
     ...(corotational && { corotational }),
+    ...(mooneyRivlin && { mooneyRivlin }),
     ...(enhancement && { enhancement }),
   } as const;
   if (!result) return state;
@@ -324,10 +396,7 @@ function curvedResponse(
     },
   };
   const cell = { ...element, nodes: element.nodes.map((_, i) => i) };
-  const eas =
-    element.hexa && element.enhancement
-      ? condenseEnhancement(element.enhancement, u, true)
-      : undefined;
+  const eas = condense(element, u);
   for (const [k, sample] of geometry.integration.entries())
     cellResponse(cell, u, material, local, sample, frame, freeze, eas?.station(k));
   const indices = element.nodes.flatMap((a) => axes.map((i) => 3 * a + i));
@@ -392,12 +461,7 @@ export function solidStressAt(
   const x = natural(coordinates);
   const point = { gradients: hexaGradients(e.hexa, x), volume: e.volume };
   const enhanced = e.enhancement
-    ? enhancementAt(
-        e.hexa,
-        e.enhancement,
-        x,
-        condenseEnhancement(e.enhancement, u, true, false).parameters
-      )
+    ? enhancementAt(e.hexa, e.enhancement, x, condense(e, u, false)!.parameters)
     : undefined;
   return cellResponse(e, u, s.material, undefined, point, frame, false, enhanced);
 }
@@ -417,7 +481,7 @@ export function chronoHexaEASForces(
     !Number.isSafeInteger(index) ||
     e?.type !== 'hexa' ||
     e.enhancement?.basis.rule !== 'chrono-10' ||
-    s.material !== 'stvk'
+    (s.material !== 'stvk' && s.material !== 'mooney-rivlin')
   )
     throw new RangeError('Expected a chrono-10 enhanced strain hexahedron');
   const size = vector('dimensions', dimensions);
@@ -426,7 +490,7 @@ export function chronoHexaEASForces(
     throw new RangeError('Expected one displacement per degree of freedom');
   const u = e.nodes.map((i) => Array.from(displacement.subarray(3 * i, 3 * i + 3)));
   checkHexaTrial(e.hexa, u);
-  const eas = condenseEnhancement(e.enhancement, u, true, false);
+  const eas = condense(e, u, false)!;
   const internal = new Float64Array(24),
     correction = new Float64Array(24);
   for (const [k, sample] of e.hexa.integration.entries()) {

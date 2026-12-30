@@ -17,7 +17,7 @@ density: 2700
 enhancedStrain: eas9
 ```
 
-- `structure` and `sparse-structure` use small strains. `solid` and `sparse-solid` require `material: stvk` for finite rotations. Static, modal and transient solvers assemble the condensed tangent. The solid solvers also support `stepAdaptive`.
+- `structure` and `sparse-structure` use small strains. `solid` and `sparse-solid` accept `material: stvk` or [`material: mooney-rivlin`](MOONEY_RIVLIN.md) for finite rotations. Static, modal and transient solvers assemble the condensed tangent. The solid solvers also support `stepAdaptive`.
 - `eas9` keeps the mode directions fixed in the reference cell. This preserves a uniform strain field even on warped cells. Choose this for general use.
 - `chrono-10` follows the orthonormal tangent frame of the reference map at each point, matching the local basis of Project Chrono 10.0.0. On a warped cell the variation of that frame can perturb a uniform strain field.
 - Both variants retain 24 translational coordinates. Lumped mass remains the default on meshes without curvature. Set `massModel: consistent` for inertia coupling. This uses 3 × 3 × 3 quadrature for `eas9` and the native 2 × 2 × 2 rule for `chrono-10`. These rules agree on affine cells.
@@ -27,7 +27,7 @@ enhancedStrain: eas9
 
 The eight trilinear shape functions still give position, displacement, velocity and deformation gradient. The strain used for stress is the compatible small strain or Green–Lagrange strain E plus a local correction Gα. This leaves the geometry for `hexaPoint`, face loads and inversion checks unchanged.
 
-Use `hexaStressAt` for linear structures and `solidStressAt` for finite rotations. Results include `enhancement.parameters`, the nine dimensionless amplitudes, and `enhancement.addition`, the symmetric 3 × 3 tensor Gα at the requested point in reference Cartesian axes. The returned small strain includes this addition. For finite rotations, the second Piola stress is S = C(E + Gα), first Piola stress is FS and the Cauchy stress is FSFᵀ/det F. The reported deformation gradient F remains kinematic. At the element center, `elementStress`, `solidResponse` and `sparseSolidResponse` report all nine parameters with a zero local addition.
+Use `hexaStressAt` for linear structures and `solidStressAt` for finite rotations. Results include `enhancement.parameters`, the nine dimensionless amplitudes, and `enhancement.addition`, the symmetric 3 × 3 tensor Gα at the requested point in reference Cartesian axes. The returned small strain includes this addition. For StVK with finite rotations, the second Piola stress is S = C(E + Gα), first Piola stress is FS and the Cauchy stress is FSFᵀ/det F. The reported deformation gradient F remains kinematic. At the element center, `elementStress`, `solidResponse` and `sparseSolidResponse` report all nine parameters with a zero local addition.
 
 Let r, s, t be parent coordinates and R, S, T the unit directions of their reference gradients at the center. Each column of G is a symmetric dyad multiplied by one coordinate and det J(center)/det J(point), where J is the reference map Jacobian. The products below use sym(A ⊗ B) = (A ⊗ B + B ⊗ A)/2. The parameter order is
 
@@ -35,7 +35,7 @@ Let r, s, t be parent coordinates and R, S, T the unit directions of their refer
 r RR, s SS, r RS, s RS, t TT, r RT, t RT, s ST, t ST
 ```
 
-In the fixed frame, the determinant factor cancels the integration weight variation and every column has zero mean. The native frame option rotates R, S, T from the center tangent frame to the local one. In either case the integration uses eight Gauss points. A scaled 9 × 9 Cholesky solve minimizes the elastic energy on every trial.
+In the fixed frame, the determinant factor cancels the integration weight variation and every column has zero mean. The native frame option rotates R, S, T from the center tangent frame to the local one. In either case the integration uses eight Gauss points. For linear elasticity and StVK, a scaled 9 × 9 Cholesky solve minimizes the elastic energy on every trial. Mooney–Rivlin uses a nonlinear local solve with a variable tangent.
 
 ```text
 H = ∫ Gᵀ C G dV         H α = −∫ Gᵀ C E dV
@@ -65,7 +65,7 @@ The tip corners move 5 mm. For one layer across each transverse direction and n 
 | ν = 0.49 | 0.129853 mm | 5 mm |
 | ν = 0.4999 | 0.003920 mm | 5 mm |
 
-Over these four Poisson ratios, depths 0.1 and 0.2 m and n = 1, 2, 4, 8, the largest relative errors were 1.21 × 10⁻⁹ for the enhanced corner deflection and 6.62 × 10⁻¹⁰ for top axial stress. This check isolates bending. There is no independent pressure field. General incompressibility, severe distortion and large material strains require separate convergence and material checks. Exactly ν = 0.5 is unsupported. Plastic and neo-Hookean materials, corotational kinematics and the native Mooney–Rivlin option are outside this formulation.
+Over these four Poisson ratios, depths 0.1 and 0.2 m and n = 1, 2, 4, 8, the largest relative errors were 1.21 × 10⁻⁹ for the enhanced corner deflection and 6.62 × 10⁻¹⁰ for top axial stress. This check isolates bending. There is no independent pressure field. General incompressibility, severe distortion and large material strains require separate convergence and material checks. Exactly ν = 0.5 is unsupported. Plastic and neo-Hookean materials and corotational kinematics are outside this formulation.
 
 ## Project Chrono 10.0.0 comparison
 
@@ -85,4 +85,4 @@ For motion, fix corners 0, 3, 4, 7 and use ν = 0.24 and 0.49. Apply (240−90z,
 
 In the [native normal-strain derivative](https://github.com/projectchrono/chrono/blob/10.0.0/src/chrono/fea/ChElementHexaANCF_3813.cpp#L397), one shear term uses `strainD_til(5)` for every column. Its coefficient vanishes for orthogonal reference cells. On the skewed and warped cells, the largest component of the sum of the eight native internal force vectors was 46,467 N at ν = 0.49 and 4.705 MN at ν = 0.4999. The variational PhysJS forces summed to within 1.50 × 10⁻⁸ N over all 90 poses. In the affine strain check the largest amplitude was 0.01009 in the native frame on warped cells and below 2.46 × 10⁻¹⁴ in the fixed frame.
 
-Use `chronoHexaEASForces(model, elementIndex, dimensions, displacement?)` for a raw force comparison at an imposed configuration of a `chrono-10` enhanced StVK cell. Pass the three positive nominal lengths supplied to SetInertFlexVec. The optional displacement is the global Float64Array. The result gives 24 entries in local corner order for the balanced `internal` resistance, the derivative `correction` and their sum `native`, plus the three-component `resultant` of that raw sum. This reconstruction matched all 2,160 native force components within 1.76 × 10⁻⁶ N. It is a diagnostic only. All Newton solves, reactions, energies and modes retain the balanced derivative.
+Use `chronoHexaEASForces(model, elementIndex, dimensions, displacement?)` for a raw force comparison at an imposed configuration of a `chrono-10` enhanced StVK or Mooney–Rivlin cell. Pass the three positive nominal lengths supplied to SetInertFlexVec. The optional displacement is the global Float64Array. The result gives 24 entries in local corner order for the balanced `internal` resistance, the derivative `correction` and their sum `native`, plus the three-component `resultant` of that raw sum. This reconstruction matched all 2,160 native force components within 1.76 × 10⁻⁶ N. It is a diagnostic only. All Newton solves, reactions, energies and modes retain the balanced derivative.

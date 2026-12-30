@@ -165,6 +165,9 @@ export interface BoxReplayOptions {
   /** 'box' schedules mixed contacts and joints in one ordered frame.
    * Uses Box rotation, deferred CCD and recorded contact settings. */
   readonly constraintOrder?: 'legacy' | 'box';
+  /** 'physical' applies the cached motor impulse once. Ordered Box3D replay can
+   * reproduce 0.1.0's extra impulse, which can exceed the motor torque cap. */
+  readonly wheelReplay?: 'physical' | 'box3d-0.1.0';
   /** Record native and physically transferred normal impulses on ordered frames. */
   readonly reportContactImpulses?: boolean;
   /** Normalized Euler for native turns or the default exponential map. */
@@ -496,12 +499,19 @@ export function checkBoxOrder(
   options: Pick<
     BoxReplayOptions,
     | 'constraintOrder'
+    | 'wheelReplay'
     | 'weldSolver'
     | 'rotationIntegration'
     | 'continuousResponse'
     | 'useContactDefaults'
-  >
+  >,
+  dims: 2 | 3
 ) {
+  const { wheelReplay } = options;
+  if (wheelReplay !== undefined && wheelReplay !== 'physical' && wheelReplay !== 'box3d-0.1.0')
+    throw new RangeError('invalid wheel replay setting');
+  if (wheelReplay === 'box3d-0.1.0' && (dims !== 3 || options.constraintOrder !== 'box'))
+    throw new RangeError('Box3D 0.1.0 wheel mode requires ordered Box3D replay');
   const { constraintOrder: mode } = options;
   if (mode !== undefined && mode !== 'legacy' && mode !== 'box')
     throw new RangeError('invalid Box constraint order');
@@ -1052,7 +1062,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
     options.pendingWorldInertia
   );
   for (const handle of bodies.values()) masses.sync(handle);
-  const joints = new BoxJoints(world, masses.frames);
+  const joints = new BoxJoints(world, masses.frames, options.wheelReplay === 'box3d-0.1.0');
   masses.onReframe = (body) => joints.refresh(body);
   if (options.jointState) joints.restore(options.jointState, false);
   const slots = sweepState?.shapeSlots ?? options.shapeSlots;
@@ -1072,7 +1082,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
     options.rotationIntegration !== 'exponential'
   )
     throw new RangeError('invalid Box rotation integration');
-  const mixed = checkBoxOrder(options);
+  const mixed = checkBoxOrder(options, file.dims);
   if (
     options.reportContactImpulses !== undefined &&
     typeof options.reportContactImpulses !== 'boolean'
@@ -1654,6 +1664,8 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
     chains,
     joints: joints.handles,
     ...(options.constraintOrder !== undefined && { constraintOrder: options.constraintOrder }),
+    ...(options.wheelReplay !== undefined && { wheelReplay: options.wheelReplay }),
+    wheelWarmStarts: joints.wheelWarmStarts,
     jointState: joints.checkpoint(),
     jointHistory,
     bodyFrames: masses.frames,

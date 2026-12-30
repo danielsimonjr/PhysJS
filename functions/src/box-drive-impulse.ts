@@ -5,11 +5,16 @@ import type { JointRecord, World } from '@danielsimonjr/physjs-core';
 import { bearingBasis, bearingTorque, type AxisPass } from './box-axis-impulse';
 import { bodyPose } from './collision/pose';
 import { add, cross, dot, scale, sub, unit } from './collision/vector';
-import type { JointResponse, Row } from './dynamics/solver';
+import { applyImpulse, makeRow, type JointResponse, type Row } from './dynamics/solver';
 import { rotate, sphereCoordinates, wheelCoordinates } from './joints/coordinates';
 
 export const drivePass = Symbol('Box drive impulses');
-export type DrivePass = AxisPass<readonly number[]>;
+export type DrivePass = AxisPass<readonly number[]> & {
+  /** Evaluate suspension stops at the initial frame boundary. */
+  readonly nativeWheel?: true;
+  /** Present only for the unsteered wheel in explicit Box3D 0.1.0 replay. */
+  readonly extraSpin?: (substep: number, impulse: readonly number[]) => void;
+};
 export interface DriveResponse extends JointResponse {
   readonly [drivePass]?: DrivePass;
 }
@@ -59,7 +64,8 @@ export function editDrive(
   cache: readonly number[],
   old: readonly boolean[],
   next: readonly boolean[],
-  edit: number
+  edit: number,
+  preserveSteering = false
 ) {
   if (joint.type !== 'spherical' && joint.type !== 'wheel') return cache;
   const changed = (i: number) => old[i] !== next[i];
@@ -75,7 +81,7 @@ export function editDrive(
     if (changed(2)) x[4] = 0;
     if (changed(3)) {
       x.fill(0, 2, 4);
-      x.fill(0, 8);
+      if (!preserveSteering) x.fill(0, 8);
     }
     if (changed(4)) x.fill(0, 9);
   }
@@ -169,6 +175,20 @@ type DriveRow = Row & {
   readonly bearingAxis?: true;
   readonly coneStop?: true;
 };
+/** The 0.1.0 unsteered warm start adds the saved motor impulse about
+ * frame A's Z as well as the usual frame B spin. Apply it to velocities
+ * only. It is absent from the projected motor impulse and event threshold. */
+export function replayExtraSpin(pass: DrivePass, rows: DriveRow[], substep: number) {
+  const spin = rows.find((r) => r.component === 'motor');
+  if (!spin?.impulse || !pass.extraSpin) return;
+  const { a, b, impulse } = spin;
+  const axis = rotate(a.rotation, rotate(pass.frameA, [0, 0, 1]));
+  const extra = makeRow(a, b, [0, 0, 0], axis, axis, () => 0);
+  if (!extra.mass) return;
+  applyImpulse(extra, impulse);
+  pass.extraSpin(substep, scale(axis, impulse));
+}
+
 /** Each row uses one scalar, or an orthonormal combination of two
  * transverse channels. Upper stops have the opposite native sign. */
 function project(

@@ -16,6 +16,7 @@ import {
 import {
   drivePass,
   rememberDrive,
+  replayExtraSpin,
   seedDrive,
   type DrivePass,
   type DriveResponse,
@@ -368,10 +369,10 @@ export class OrderedGraph {
       // A predicted spatial slide can end exactly on its stop. Subtracting
       // the two world anchors may round through zero. Keep that boundary
       // hard within the same frame. At the start of a recorded step
-      // the native slider uses recovery at equality and beyond.
+      // the native slider and wheel use recovery at equality and beyond.
       const onSlideStop =
         this.world.dims === 3 &&
-        (!axis || !!this.frame?.index) &&
+        ((!axis && !drive?.nativeWheel) || !!this.frame?.index) &&
         (joint.type === 'prismatic' || joint.type === 'wheel') &&
         row.linear.some(Boolean) &&
         (row.lower === 0 || row.upper === 0) &&
@@ -545,6 +546,8 @@ export class OrderedGraph {
     };
     this.groups.sort((a, b) => priority(a) - priority(b));
     for (const [order, g] of this.groups.entries()) {
+      if (g.joint?.drive?.extraSpin)
+        replayExtraSpin(g.joint.drive, g.rows, (this.frame?.index ?? 0) + 1);
       for (const [i, row] of g.rows.entries()) {
         if (g.joint) row.planar!.order = order;
         else {

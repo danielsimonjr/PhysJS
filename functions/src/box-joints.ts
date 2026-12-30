@@ -630,6 +630,15 @@ export class BoxJoints {
   private readonly definitions = new Map<bigint, Binding>();
   readonly handles = new Map<bigint, JointHandle>();
   private readonly ops: Catalog;
+  /** Box3D 0.1.0 unsteered warm-start impulses in addition to the motor
+   * channel, in world axes on body B (N m s). Empty in ordinary playback. */
+  readonly wheelWarmStarts: {
+    frame: number;
+    substep: number;
+    jointId: bigint;
+    joint: JointHandle;
+    extraAngularImpulse: readonly number[];
+  }[] = [];
   readonly events: {
     frame: number;
     /** First qualifying compression sweep in ordered replay, one-based. */
@@ -678,7 +687,7 @@ export class BoxJoints {
   }
   hooks(boxWelds: boolean, commit: boolean, frame: number, mixed = false) {
     const jointResponse = new Map<JointHandle, WeldResponse & AxisResponse & DriveResponse>();
-    for (const b of this.definitions.values()) {
+    for (const [jointId, b] of this.definitions) {
       // A checkpoint can change solvers. The iterative path does not emit
       // a relaxed weld cache, so an older impulse expires on its first step.
       if (!boxWelds && commit && b.weldImpulses) {
@@ -706,15 +715,35 @@ export class BoxJoints {
           },
         });
       } else if (mixed && joint && driveSize(joint)) {
+        const nativeWheel = this.nativeWheel && joint.type === 'wheel';
+        const unsteered = nativeWheel && !b.save(joint).switches[3];
         jointResponse.set(b.handle, {
           ...b.control,
           [drivePass]: {
             frameA: localFrame(this.frames.get(b.bodyA), b.a).q,
             previous: () => b.driveImpulses,
+            ...(nativeWheel && { nativeWheel: true as const }),
+            ...(unsteered && {
+              extraSpin: (substep: number, extraAngularImpulse: readonly number[]) => {
+                if (commit)
+                  this.wheelWarmStarts.push({
+                    frame,
+                    substep,
+                    jointId,
+                    joint: b.handle,
+                    extraAngularImpulse,
+                  });
+              },
+            }),
             ...(commit && {
               remember: (cache: readonly number[]) => {
                 delete b.saved;
-                b.driveImpulses = cache;
+                // Box3D suspends the steering spring and stops while the
+                // bearing is fixed. A cold start clears dormant channels too.
+                b.driveImpulses =
+                  unsteered && b.driveImpulses && this.world.solver.options?.warmStart !== false
+                    ? [...cache.slice(0, 8), ...b.driveImpulses.slice(8)]
+                    : cache;
               },
             }),
           },
@@ -840,7 +869,8 @@ export class BoxJoints {
   }
   constructor(
     private readonly world: World,
-    private readonly frames: ReadonlyMap<BodyHandle, BoxBodyFrame>
+    private readonly frames: ReadonlyMap<BodyHandle, BoxBodyFrame>,
+    private readonly nativeWheel = false
   ) {
     this.ops = world.dims === 2 ? planarOps : spatialOps;
   }
@@ -1036,7 +1066,8 @@ export class BoxJoints {
           j.driveImpulses,
           switches,
           j.save(joint).switches,
-          op - j.firstEdit
+          op - j.firstEdit,
+          this.nativeWheel
         );
       if (cache && switches) {
         // Native flag setters invalidate just the switched channel. A

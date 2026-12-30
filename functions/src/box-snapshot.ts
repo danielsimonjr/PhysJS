@@ -1418,6 +1418,7 @@ export function decodeBoxSnapshot(
     | 'contactSubscriptions'
     | 'weldSolver'
     | 'constraintOrder'
+    | 'wheelReplay'
     | 'sensorTiming'
     | 'sweepOrder'
     | 'sleepOrder'
@@ -1425,10 +1426,11 @@ export function decodeBoxSnapshot(
     readonly integrator?: World['integrator'];
   } = {}
 ) {
+  const { data, begin, end, dims, snapshotBytes } = openBoxFile(source);
   checkBoxCorners(options.cornerPolicy);
   checkBoxWeldSolver(options.weldSolver);
   if (
-    checkBoxOrder(options) &&
+    checkBoxOrder(options, dims) &&
     options.integrator !== undefined &&
     options.integrator !== 'semi-implicit-euler'
   )
@@ -1436,7 +1438,6 @@ export function decodeBoxSnapshot(
   checkBoxContactSubscriptions(options.contactSubscriptions);
   checkSensorTiming(options.sensorTiming);
   checkSweepOrder(options);
-  const { data, begin, end, dims, snapshotBytes } = openBoxFile(source);
   if (data.getUint8(dims === 2 ? 17 : 8) !== 8 || snapshotBytes < 16)
     throw new RangeError('expected a 64-bit Box snapshot');
   // The snapshot lacks a world slot. Both formats start with a StateHash record
@@ -1450,7 +1451,7 @@ export function decodeBoxSnapshot(
     dims
   );
   try {
-    return restore(
+    const initial = restore(
       r,
       worldIndex,
       boxRegistry(data, end),
@@ -1463,6 +1464,10 @@ export function decodeBoxSnapshot(
       options.sweepOrder,
       options.sleepOrder
     );
+    return {
+      ...initial,
+      ...(options.wheelReplay !== undefined && { wheelReplay: options.wheelReplay }),
+    };
   } catch (cause) {
     throw new RangeError(
       'Box snapshot: ' + (cause instanceof Error ? cause.message : String(cause)),
@@ -1486,6 +1491,7 @@ export function replayBoxRecording(
     | 'rotationIntegration'
     | 'weldSolver'
     | 'constraintOrder'
+    | 'wheelReplay'
     | 'reportContactImpulses'
     | 'cornerPolicy'
     | 'pairDiscovery'

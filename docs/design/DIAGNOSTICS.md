@@ -974,9 +974,39 @@ Both [steppers](../../functions/tests/box-loaded-drives.test.ts) reproduced unin
 
 Box3D 0.1.0 has three relevant differences.
 
-- Its [wheel warm start](https://github.com/erincatto/box3d/blob/v0.1.0/src/wheel_joint.c) applies a spin impulse about each frame's Z axis when steering is off. PhysJS applies one impulse about the wheel axle. The [isolated capture](../../functions/tests/fixtures/loaded-spin.b3rec) uses a free sphere with inertia π/60 kg m² and a 3 N m motor for four 10 ms passes. [Native controls](../../functions/tests/fixtures/loaded-spin.txt) reach 4.010704 rad/s with warm starting on and steering off, and 2.291831 rad/s in the three other combinations. PhysJS reaches 2.291831 rad/s, consistent with the motor cap.
+- Its [wheel warm start](https://github.com/erincatto/box3d/blob/v0.1.0/src/wheel_joint.c) applies a spin impulse about each frame's Z axis when steering is off. PhysJS applies one impulse about the wheel axle by default. See [Box3D wheel replay](#box3d-wheel-replay) for the explicit historical option. The [isolated capture](../../functions/tests/fixtures/loaded-spin.b3rec) uses a free sphere with inertia π/60 kg m² and a 3 N m motor for four 10 ms passes. [Native controls](../../functions/tests/fixtures/loaded-spin.txt) reach 4.010704 rad/s with warm starting on and steering off, and 2.291831 rad/s in the three other combinations. The default PhysJS response reaches 2.291831 rad/s, consistent with the motor cap.
 - Its wheel force getter puts both transverse impulses first and substitutes the lower suspension length for the lower stop impulse. The torque getter gives only the spin contribution. In lane one, the initial native X force reads −31.1335 N. PhysJS reports that guide force along Y and 56.5650 N along X.
 - Its [spherical torque getter](https://github.com/erincatto/box3d/blob/v0.1.0/src/spherical_joint.c) adds the positive cone impulse and uses the B axis for twist. PhysJS uses the solver signs and the twist derivative. The initial X torque reads 5.71445 N m in Box3D and −6.29579 N m in PhysJS. The parallel joint getter can also differ because PhysJS uses the current orientations.
+
+#### Box3D wheel replay
+
+For physically torque-limited wheels, keep the default `wheelReplay: 'physical'`. To reproduce the additional angular impulse of Box3D 0.1.0 on a recorded mechanism, set both options below. This historical behavior can exceed the motor's torque cap, even when a command has just set the cap to zero. It applies only to ordered replay of Box3D files. Ordinary simulation, Box2D and the other joint families keep their existing behavior.
+
+```ts
+const playback = replayBoxRecording(bytes, {
+  constraintOrder: 'box',
+  wheelReplay: 'box3d-0.1.0',
+});
+for (const sample of playback.wheelWarmStarts) {
+  console.log(sample.frame, sample.substep, sample.jointId, sample.extraAngularImpulse);
+}
+```
+
+The historical mode follows three wheel rules.
+
+- With steering off, warm starting adds the cached spin impulse along frame A's Z axis as well as the ordinary spin impulse along frame B's Z axis. `wheelWarmStarts` records each nonzero addition as a world-space angular impulse on B in N m s. A dynamic A receives its opposite. Frame and substep numbers start at one. The list spans the replay and is empty in the default mode. The solver still projects the ordinary motor impulse to its current cap. `getJointReaction(world, joint, 'motor')` and the compression-phase torque threshold use the motor channel alone.
+- Enabling or disabling steering resets the bearing impulses. The historical mode retains the steering spring and stop impulses while steering is disabled. They are inactive and available again after re-enabling steering. Cold starting clears the previous frame's impulses. Subsequent substeps can still warm start within the frame.
+- At exactly a suspension stop, the first pass uses the recorded joint's soft recovery. This affects the release from a loaded stop after a direction change.
+
+For a restart, pass these options to `decodeBoxSnapshot`. Its returned bindings include `wheelReplay`. Restore the world and `jointState: replay.jointHistory.get(i)` along with the other matching frame bindings. The diagnostics list is output only. Reapplying it at restart would double-count the extra impulse.
+
+The [first capture](../../functions/tests/fixtures/wheel-reversal-0.b3rec) starts one 10 ms step after loading eight wheels. Each wheel is a unit-density sphere of radius 0.5 m with inertia π/60 kg m². The first motor targets +100 rad/s with a 3 N m cap. On the first recorded frame, the speed rises from 0.572958 to 1.718873 rad/s. The 0.03 N m s of extra impulse brings the actual average torque to 6 N m while the getter reads 3 N m. Physical replay reaches 1.145916 rad/s. With two mobile bodies, reversing the drive on frame 2 leaves relative speed unchanged for one step because the old impulse cancels the reversed drive.
+
+The [four recordings](../../functions/tests/fixtures/wheel-reversal.txt) cover one, two or four passes, changing caps and targets, a rotated local axle, steering at both stops and travel limits of ±27 mm. Both [steppers](../../functions/tests/box-wheel-replay.test.ts) matched 466 native joint notifications and 110 absences after load. Physical replay differed on 13 decisions. Across 608 samples, the historical mode matched relative spin speed within 0.000012 rad/s, angular velocity components within 0.000026 rad/s, steering angle within 1 μrad and spin torque within 0.000045 N m. The largest suspension position difference was below 6 nm. Restoring a checkpoint while steering was disabled preserved the later reactions, diagnostics and final checksum on the other stepper.
+
+These bounds apply to isolated spheres with centred anchors. In the earlier [loaded drive capture](../../functions/tests/fixtures/loaded-drives.b3rec), the powered unsteered wheel contacts another sphere. Over seven samples, the largest angular velocity component difference across those two bodies fell from 1.1723 to below 0.00011 rad/s. Position differed by up to 0.123 mm and linear velocity by under 0.000022 m/s.
+
+The native joint event API supplies IDs only. Torque and substep values in replay are PhysJS measurements. The mode does not reproduce the native wheel force getter's use of a suspension length in place of an impulse. Large camber, contacts, asymmetric inertia or offsets can change the response.
 
 #### Loaded welds and joint checkpoints
 

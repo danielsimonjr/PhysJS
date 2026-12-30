@@ -48,14 +48,14 @@ import { pairSkin, skinRoundoff } from '../collision/skin';
 import { contactAabb, groupsMatch } from '../collision/broadphase';
 import { createDynamicTree } from '../collision/dynamic-tree';
 import { proximity } from '../collision/narrowphase';
-import { colliderPose } from '../collision/pose';
+import { colliderPose, pointToLocal } from '../collision/pose';
 import { shapeProxy } from '../collision/proxy';
 import { jointExcludes } from '../joints/joints';
 import { roundMass } from '../collision/round';
 import { roundedCoreMass, roundedMass } from '../collision/rounded-mass';
 import { validateShape } from '../collision/shapes';
 import { firstVertexMass, planarTriangle, fixedTensor, readMassOverride } from './collider-mass';
-import { authoredPlacement, inMassFrame, stageMassFrame } from './mass-frame';
+import { authoredPlacement, inMassFrame, stageMassFrame, originPose } from './mass-frame';
 import { refreshDerived, writeMassProperties } from './bodies';
 import { requireSlot } from './handles';
 import { readParam, readValue, rejectUnknownKeys, requireRecord } from './validate';
@@ -1343,6 +1343,63 @@ function invalidateGeometry(world: World, stale: (h: ColliderHandle) => boolean,
   if (cached)
     for (const [key, { manifold }] of cached)
       if (geometry(manifold.colliderA) || geometry(manifold.colliderB)) cached.delete(key);
+}
+
+/** A detached world-space shape and transform for direct geometry queries. */
+export function getColliderPose(world: World, handle: ColliderHandle) {
+  const record = live(world, handle);
+  const pose = colliderPose(world, record);
+  return {
+    shape: copyShape(record.shape),
+    position: pose.position.slice(0, world.dims),
+    rotation: world.dims === 2 ? PLANAR_VIEWS.angle.project(pose.rotation) : [...pose.rotation],
+  };
+}
+
+export interface ColliderPoseEdit {
+  readonly handle: ColliderHandle;
+  /** World coordinates by default. Body coordinates use the authored origin. */
+  readonly space?: 'world' | 'body';
+  readonly position?: NumericInput;
+  readonly rotation?: NumericInput;
+}
+
+const POSE_KEYS = new Set(['handle', 'space', 'position', 'rotation']);
+
+/** Change collider poses together while retaining the current geometry.
+ * Each transform refers to the world before any mass frame changes. */
+export function setColliderPoses(world: World, edits: readonly ColliderPoseEdit[]) {
+  if (!Array.isArray(edits)) throw new TypeError('collider poses must be an array');
+  const changes = Array.from(edits, (edit: ColliderPoseEdit): ColliderShapeEdit => {
+    requireRecord('collider pose', edit);
+    rejectUnknownKeys('collider pose', edit, POSE_KEYS);
+    const { handle, space = 'world', position, rotation } = edit;
+    const { shape, body } = editable(world, handle);
+    if (space !== 'body' && space !== 'world') throw new RangeError('invalid collider pose space');
+    if (position === undefined && rotation === undefined)
+      throw new RangeError('expected position or rotation');
+    const parent = space === 'world' ? originPose(world, body) : undefined;
+    const offset =
+      position === undefined || !parent
+        ? position
+        : pointToLocal(parent, readWorldVector(world, 'position', position)).slice(0, world.dims);
+    let orientation = rotation;
+    if (rotation !== undefined && (parent || world.dims === 3)) {
+      const values = readWorldRotation(world, 'rotation', rotation);
+      const size = Math.max(...values.map(Math.abs));
+      if (!size) throw new RangeError('rotation must be nonzero');
+      const q = quaternionNormalize(values.map((x) => x / size));
+      const local = parent ? quaternionNormalize(quaternionMultiply([...parent.inverse], q)) : q;
+      orientation = world.dims === 2 ? PLANAR_VIEWS.angle.project(local) : local;
+    }
+    return {
+      handle,
+      shape,
+      ...(offset !== undefined && { offset }),
+      ...(orientation !== undefined && { rotation: orientation }),
+    };
+  });
+  setColliderShapes(world, changes);
 }
 
 /** Replace just the shape of a live collider, preserving its local pose. */

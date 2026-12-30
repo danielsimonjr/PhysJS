@@ -281,6 +281,9 @@ export {
 } from './world/mobility';
 export {
   setColliderShape,
+  getColliderPose,
+  setColliderPoses,
+  type ColliderPoseEdit,
   setColliderShapes,
   type ColliderShapeEdit,
   setColliderMaterial,

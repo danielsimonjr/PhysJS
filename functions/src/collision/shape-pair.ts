@@ -21,7 +21,7 @@ import {
   type SurfaceRayHit,
   type SurfaceRayOptions,
 } from './local-ray';
-import { makePose, pointToLocal, directionToLocal } from './pose';
+import { makePose, pointToLocal, directionToLocal, type Pose } from './pose';
 import { boundaryProjection, type SurfaceProjection } from './projection';
 import { shapeProxy, type Proxy } from './proxy';
 import { blendMotion, rigidMotion, rigidSweep, sample } from './rigid-sweep';
@@ -208,22 +208,62 @@ export function shapeDistance(
   b: ShapePose,
   options: ShapeDistanceOptions = {}
 ): ShapeDistance {
+  const { near, origin, dims, work } = measure(a, b, options);
+  const result = report(near, origin, dims);
+  finishSimplex(work);
+  return result;
+}
+
+function measure(a: ShapePose, b: ShapePose, options: ShapeDistanceOptions) {
   if (options.useRadii !== undefined && typeof options.useRadii !== 'boolean')
     throw new TypeError('useRadii must be boolean');
   const { left, right, dims, origin } = pair(a, b);
   const core = (p: Proxy) => (options.useRadii === false ? { ...p, radius: 0 } : p);
   const work = beginSimplex(options.cache, left.shape, right.shape);
-  const result = report(
-    proximity(
-      core(shapeProxy(left.shape, left.pose)),
-      core(shapeProxy(right.shape, right.pose)),
-      work
-    ),
-    origin,
-    dims
+  const near = proximity(
+    core(shapeProxy(left.shape, left.pose)),
+    core(shapeProxy(right.shape, right.pose)),
+    work
   );
+  return { near, origin, dims, work, left, right };
+}
+
+/** Both witnesses in their own shape frames as well as the shared world frame. */
+export interface ShapeContact extends ShapeDistance {
+  readonly localPointA: number[];
+  readonly localPointB: number[];
+  readonly localNormalA: number[];
+  readonly localNormalB: number[];
+}
+
+function localWitnesses(near: Proximity, a: Pose, b: Pose, dims: number, ratio = 1) {
+  const trim = (p: number[]) => finite((ratio === 1 ? p : scale(p, ratio)).slice(0, dims));
+  return {
+    localPointA: trim(pointToLocal(a, near.pointA)),
+    localPointB: trim(pointToLocal(b, near.pointB)),
+    localNormalA: trim(directionToLocal(a, near.normal)),
+    localNormalB: trim(directionToLocal(b, neg(near.normal))),
+  };
+}
+
+/** Return the closest contact within prediction metres, including penetrating
+ * pairs. Both shapes may come directly from getColliderPose. */
+export function shapeContact(
+  a: ShapePose,
+  b: ShapePose,
+  prediction = 0,
+  options: ShapeDistanceOptions = {}
+): ShapeContact | undefined {
+  if (!Number.isFinite(prediction) || prediction < 0)
+    throw new RangeError('invalid contact prediction');
+  const { near, left, right, dims, origin, work } = measure(a, b, options);
+  const result = report(near, origin, dims);
+  const hit =
+    near.separation <= prediction
+      ? { ...result, ...localWitnesses(near, left.pose, right.pose, dims) }
+      : undefined;
   finishSimplex(work);
-  return result;
+  return hit;
 }
 
 /** A placed shape translating at a fixed world velocity in metres per second. */
@@ -244,13 +284,9 @@ export interface PairCastOptions extends Pick<
 }
 
 /** World contact and the two local surface points and outward normals at impact. */
-export interface PairCastHit extends ShapeDistance {
+export interface PairCastHit extends ShapeContact {
   readonly timeOfImpact: number;
   readonly initialOverlap: boolean;
-  readonly localPointA: number[];
-  readonly localPointB: number[];
-  readonly localNormalA: number[];
-  readonly localNormalB: number[];
 }
 
 function initialStop(value: boolean | undefined) {
@@ -316,15 +352,11 @@ export function castShapePair(
     convention === 'rapier' && time === 0 && radii !== undefined
       ? length(right.pose.position) / (radii + margin)
       : 1;
-  const trim = (p: number[]) => finite((ratio === 1 ? p : scale(p, ratio)).slice(0, dims));
   const result = {
     ...report(near, add(origin, scale(vb, time)), dims),
     timeOfImpact: time,
     initialOverlap: time === 0 && near.separation < -COLLISION_DEFAULTS.tolerance,
-    localPointA: trim(pointToLocal(placed, near.pointA)),
-    localPointB: trim(pointToLocal(right.pose, near.pointB)),
-    localNormalA: trim(directionToLocal(left.pose, near.normal)),
-    localNormalB: trim(directionToLocal(right.pose, neg(near.normal))),
+    ...localWitnesses(near, placed, right.pose, dims, ratio),
   };
   finishSimplex(work);
   return result;

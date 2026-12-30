@@ -102,6 +102,39 @@ Changing the event mask leaves bodies asleep and preserves existing pair history
 
 [Independent Rapier 2D and 3D 0.21.0 measurements](../../functions/tests/fixtures/rapier-interaction.json) used two radius-0.5 m balls 0.8 m apart and a 10 ms zero-gravity step. Both PhysJS broadphases match all 1,024 results over 16 mask choices, 16 ordered body pairs and solid or sensor contact in both dimensions. The [tests](../../functions/tests/active-collision.test.ts) also cover a timing difference. After separation and return with both masks zero, enabling only the fixed collider and moving the other by 1 mm produced no native event until separation and return. PhysJS reevaluates on the next detection pass and reports the extra begin and end. A separate 1 kg ball striking a fixed ball at 2 m/s at tangency stopped on both engines and gave 200 N when a force subscriber requested a lower threshold.
 
+### Live collider poses and predicted contacts
+
+Use `setColliderPoses` to move one or more attached shapes. Each entry specifies a handle and either position, rotation or both. The default frame is the world. With `space: 'body'`, use the original body frame, including on bodies that automatically recompute the centre of mass and principal axes.
+
+```ts
+import {
+  addBody, addCollider, createWorld, getColliderPose, setColliderPoses, shapeContact,
+} from '@danielsimonjr/physjs';
+
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const arm = addBody(world, { type: 'dynamic', massFrame: 'automatic' });
+const pin = addBody(world, { type: 'static' });
+const disk = { density: 1, shape: { type: 'circle', radius: 0.25 } } as const;
+const a = addCollider(world, arm, disk);
+const b = addCollider(world, pin, disk);
+setColliderPoses(world, [
+  { handle: a, position: [0.4, 0], space: 'body' },
+  { handle: b, position: [0.95, 0] },
+]);
+const hit = shapeContact(getColliderPose(world, a), getColliderPose(world, b), 0.1);
+console.log(hit?.separation.toFixed(2)); // 0.05
+```
+
+All entries refer to the pre-edit frames. An omitted component keeps its placement. The edit preserves the shape, handle, material and filtering settings. The batch validates the final mass distribution before committing, wakes affected bodies and invalidates stale impulses. Follow the same rules as `setColliderShapes` for chain or voxel owners and segments with ghost vertices.
+
+`getColliderPose` returns a detached shape and world transform. Use it in any [pair or motion query](QUERY_INDEX.md#relative-velocity-and-local-witnesses). `shapeContact(a, b, prediction, options)` returns a single witness pair when the signed gap is at most the nonnegative prediction distance in metres, which defaults to zero. The optional fourth argument takes the same `cache` and `useRadii` fields as `shapeDistance`. The result includes `normal`, `pointA`, `pointB`, signed `separation`, unsigned `distance`, and the local surface points and outward normals used by `castShapePair`. These direct geometry queries ignore collision groups, contact skins and sleep state.
+
+#### Rapier live pose measurements
+
+The [pose tests](../../functions/tests/collider-poses.test.ts) compare [576 Rapier 0.21.0 cases](../../functions/tests/fixtures/rapier-poses.csv) across 2D and 3D. The moving part of a compound is a ball, box, capsule or rounded box. Eight edits per shape vary both translation and rotation. A target ball samples three gaps with three prediction distances. Across TypeScript and both WASM builds all 384 hits and 192 misses matched. Maximum component differences were below 0.4 µm for shape positions, 0.2 µm for mass centres, 51 µm for contact points and 0.000135 for normals. Signed gaps differed by less than 45 µm.
+
+The reference program uses parent-relative edits and steps the world before reading the transforms. PhysJS also accepts persistent world-space edits by converting them to the authored frame immediately. Comparisons use one nearest contact on the positive local x side. They do not establish agreement for nonunique witnesses such as parallel faces or coincident centres.
+
 ## Contact skins
 
 Use a small `contactSkin` to keep a visible clearance between two rigid surfaces. The pair's target gap is the sum of its skins. For example, this ball should settle near y = 0.4 m above a floor at y = 0 in a world with downward gravity.

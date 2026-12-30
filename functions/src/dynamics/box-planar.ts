@@ -508,7 +508,22 @@ export class OrderedGraph {
         if (group) assign(group, false);
       }
     }
-    for (const g of this.groups) if (g.color < 0) assign(g, false);
+    // New manifolds compete for the last regular colours in ascending
+    // slot order, even when the fresh pairs were discovered in reverse.
+    const incoming: Group[] = [];
+    for (const g of this.groups)
+      if (g.color < 0) {
+        if (g.joint || g.passive) assign(g, false);
+        else incoming.push(g);
+      }
+    if (incoming.length > 1 && allocated) {
+      const slots = new Map<string, number>();
+      for (const p of allocated.pairs)
+        if (p.slot !== undefined) slots.set('c' + p.colliderA + ',' + p.colliderB, p.slot);
+      const rank = (g: Group) => slots.get(g.key) ?? Infinity;
+      incoming.sort((a, b) => rank(a) - rank(b));
+    }
+    for (const g of incoming) assign(g, false);
     // Overflow executes serially, joints before contacts. A prior
     // swap-removal may have changed the order of surviving constraints.
     const contacts = serialOrder(this.previous, this.state);

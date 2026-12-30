@@ -186,6 +186,25 @@ export interface SolverState {
    * without retaining the forces from the previous integration interval. */
   box3D?: NonNullable<SolverState['box2D']> & {
     readonly footprints?: Map<string, CachedImpulse[]>;
+    /** Broadphase history for serial Box3D replay. Kept independently
+     * from PhysJS scene queries and collision eligibility. */
+    discovery?: {
+      readonly trees: {
+        root: number;
+        readonly free: number[];
+        readonly nodes: Map<
+          number,
+          {
+            parent: number;
+            bounds: Aabb;
+            enlarged?: boolean;
+            children?: [number, number];
+            collider?: ColliderHandle;
+          }
+        >;
+      }[];
+      readonly moves: ColliderHandle[];
+    };
     /** Active mesh graph entries can cover multiple triangle pairs. */
     meshPairs?: Map<string, readonly [ColliderHandle, ColliderHandle]>;
   };

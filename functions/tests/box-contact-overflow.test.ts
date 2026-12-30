@@ -83,45 +83,35 @@ for (const dims of [2, 3] as const) {
               expect(events.filter((e) => e.event.type === 'contactEnd')).toHaveLength(row[5]!);
               expect(reports!).toHaveLength(row[3]! - 1);
             }
-            // Rebuilding every proxy at once can produce a different native
-            // tree traversal and assign different slots on the two engines.
-            const rebuild = t >= 14;
-            if (!rebuild) {
-              expect(graph.overflowContacts).toEqual(
-                [...order[t]!].map((c) => 'c1,' + (23 + Number(c)))
-              );
-              expect(graph.overflowJoints).toEqual([rod]);
-            }
+            const serial = t < 14 ? order[t]! : dims === 2 ? '0213' : '2310';
+            expect(graph.overflowContacts).toEqual(
+              [...serial].map((c) => 'c1,' + (23 + Number(c)))
+            );
+            expect(graph.overflowJoints!.map(Number)).toEqual([t < 14 ? rod : 1]);
             for (const [i, h] of bodies.entries()) {
-              expect(Math.abs(getPosition(world, h)[0]! - row[6 + 2 * i]!)).toBeLessThan(
-                rebuild ? 0.0027 : 1.3e-7
-              );
+              expect(Math.abs(getPosition(world, h)[0]! - row[6 + 2 * i]!)).toBeLessThan(1.3e-7);
               expect(Math.abs(getLinearVelocity(world, h)[0]! - row[7 + 2 * i]!)).toBeLessThan(
-                rebuild ? (dims === 2 ? 0.47 : 0.19) : 3.4e-6
+                3.4e-6
               );
             }
             expect(Math.abs(getJointReaction(world, rod).force[0]! - row[18]!)).toBeLessThan(
-              rebuild ? 5.5 : 0.0008
+              0.0008
             );
             for (let k = 0; k < 4; k++) {
               const slot = row[19 + 3 * k]!;
               const impulse = reports?.find((p) => p.colliderB === 23 + k);
               if (t) expect(!!impulse).toBe(!!slot);
               if (!slot) continue;
-              if (!rebuild) {
-                const pair = graph.allocated!.pairs.find((p) => p.colliderB === 23 + k)!;
-                expect(pair.slot! + 1).toBe(slot);
-              }
+              const pair = graph.allocated!.pairs.find((p) => p.colliderB === 23 + k)!;
+              expect(pair.slot! + 1).toBe(slot);
               const normal = row[20 + 3 * k]!,
                 total = row[21 + 3 * k]!;
               const cached = world.solver.cache.get('1:' + (23 + k))![0]!.normal;
-              expect(Math.abs(cached - normal)).toBeLessThan(rebuild ? 0.028 : 6e-6);
+              expect(Math.abs(cached - normal)).toBeLessThan(6e-6);
               if (!impulse) continue;
               expect(Number(impulse.colliderA)).toBe(1);
               expect(impulse.normalImpulse).toBe(cached);
-              expect(Math.abs(impulse.totalNormalImpulse - total)).toBeLessThan(
-                rebuild ? 0.37 : 3.2e-6
-              );
+              expect(Math.abs(impulse.totalNormalImpulse - total)).toBeLessThan(3.2e-6);
               const sign = k === 0 || k === 3 ? 1 : -1;
               expect(impulse.normal[0]).toBe(sign);
               expect(impulse.position[0]).toBeCloseTo(0.5 * sign, 6);
@@ -129,9 +119,7 @@ for (const dims of [2, 3] as const) {
               // Its measured momentum change isolates the physical impulse.
               const mass = Math.PI / (dims === 2 ? 4 : 6);
               const transferred = mass * (sign * row[11 + 2 * k]! + 0.8 * (k + 1));
-              expect(Math.abs(impulse.transferredNormalImpulse - transferred)).toBeLessThan(
-                rebuild ? 0.37 : 3e-6
-              );
+              expect(Math.abs(impulse.transferredNormalImpulse - transferred)).toBeLessThan(3e-6);
               if (dims === 2)
                 expect(impulse.totalNormalImpulse).toBe(impulse.transferredNormalImpulse);
               else if (t === 1 && k === 0)

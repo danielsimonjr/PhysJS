@@ -737,9 +737,28 @@ Each `BoxContactImpulse` gives the detection position and unit normal from A to 
 
 The [tests](../../functions/tests/box-contact-overflow.test.ts) load a dynamic hub with twenty passive links, a driven distance joint and four independently filtered balls. Contacts enter in spoke order 2, 0, 3, 1. The first point separates and returns before recording, so the image has solver order 1, 0, 3, 2. The [zero-restitution](../../functions/tests/fixtures/crowded.txt) and [0.5-restitution](../../functions/tests/fixtures/crowded-bounce.txt) captures use 10 ms steps with one or four passes. Both include a paused spoke, two same-frame reactivations, three simultaneous re-entries and a released contact slot. In the 3D zero-restitution run, the first spoke transferred 0.500569 N s in frame one. The reported native total was 1.067334 N s.
 
-Through frame 13 both steppers stayed within 0.00000013 m, 0.0000034 m/s and 0.0008 N of the native positions, velocities and joint forces. Errors were below 0.000006 N s for the final pass, 0.0000032 N s for the native total and 0.000003 N s for the impulse estimated independently from the spoke's mass and velocity change. Restarts on the other stepper after frames 10 and 12 reproduced the final checksums and per-point readings.
+Across all 62 samples both steppers stayed within 0.00000013 m, 0.0000034 m/s and 0.0008 N of the native positions, velocities and joint forces. Errors were below 0.000006 N s for the final pass, 0.0000032 N s for the native total and 0.000003 N s for the impulse estimated independently from the spoke's mass and velocity change. Restarts on the other stepper after frames 10 and 12 reproduced the final checksums and per-point readings.
 
-The zero-restitution runs add a separate stress case in frames 14–16. Disabling and immediately re-enabling the hub replaces all four pairs. Fresh native tree traversals assigned the four spokes slots 1, 3, 2, 4 in Box2D and 4, 3, 1, 2 in Box3D. PhysJS uses its own broadphase order for new allocations. In this case speed differences reached 0.465 m/s in 2D and 0.181 m/s in 3D. Simultaneous mesh transitions and sleeping contact transfers can also differ.
+#### Simultaneous pair allocation
+
+With `constraintOrder: 'box'`, disabling a body retires its newest contacts first. Releasing a contact returns its slot to a stack for reuse. The loaded image supplies the relative ages through each body's contact list. New pairs take slots before this step's geometric separations release their slots. Newly touching contacts compete for regular graph colours in ascending slot order, then enter the serial overflow list.
+
+- [Box2D 3.2.0](https://github.com/erincatto/box2d/blob/v3.2.0/src/broad_phase.c) sorts new pairs by the lower shape index and then the higher one. Replay uses the shape bindings, falling back to collider handles for unbound geometry.
+- [Box3D 0.1.0](https://github.com/erincatto/box3d/blob/v0.1.0/src/broad_phase.c) processes moved proxies in queue order. Ordered replay imports the static, kinematic and dynamic trees, the free node lists and the queue. It maintains this state through shape edits, transforms, body activation and integration. The tree order decides which new pair takes a free slot. PhysJS still determines candidate geometry and runs scene queries independently. The extra trees add storage proportional to the number of proxies in each retained frame. Ordinary replay skips them.
+
+In the zero-restitution stress case, disabling and immediately re-enabling the hub in frame 14 replaces all four pairs. PhysJS reproduced spoke slots 1, 3, 2, 4 in Box2D and 4, 3, 1, 2 in Box3D. Over frames 14–16, maximum speed differences fell from 0.465 to 0.0000021 m/s in 2D and from 0.181 to 0.0000014 m/s in 3D.
+
+The [permutation tests](../../functions/tests/box-permutations.test.ts) use the same hub geometry with four body creation orders. Three recordings per engine start with loaded contacts and one begins in an empty world. One layout has only 18 passive joints, leaving one regular colour for the four contacts. The hub is reactivated twice. Three spokes are disabled together and restored in another order. Two spokes move out to 4 m and then return in reverse command order. The last two frames use four substeps.
+
+| Maximum absolute difference across [56 native samples](../../functions/tests/fixtures/permutations.txt) | Box2D | Box3D |
+| --- | ---: | ---: |
+| Position, m | 0.00000010 | 0.00000010 |
+| Speed, m/s | 0.0000056 | 0.0000088 |
+| Joint force, N | 0.00089 | 0.000037 |
+| Last normal impulse, N s | 0.0000046 | 0.0000010 |
+| Native total normal impulse, N s | 0.0000043 | 0.0000095 |
+
+Both steppers reproduced the individual slots, allocation counts, overflow counts and event counts. Restarts after moving the spokes apart and after their return reproduced the uninterrupted checksums and impulse reports on the other stepper. The impulse comparisons start with the first recorded step. These bounds cover the tested active balls. Compound child traversal, simultaneous mesh transitions, sleeping sets, several shapes on a body with reused slots, and rounding near tree insertion ties can still alter the result. Old PhysJS checkpoints without a spatial tree rebuild it from the supplied bindings and may produce a different order.
 
 #### Recorded mixed impacts and angular response
 

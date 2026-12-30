@@ -25,6 +25,20 @@ import {
   type AncfShellLoadOrder,
 } from './ancf-shell-surface';
 export type { AncfShellSurfaceLoad, AncfShellLoadOrder } from './ancf-shell-surface';
+import {
+  prepareShellContact,
+  shellContact,
+  shellContactAssembly,
+  type ShellSphereState,
+  type AncfShellSphereContact,
+} from './ancf-shell-contact';
+export {
+  closestAncfShell,
+  type AncfShellSphereContact,
+  type AncfShellSphere,
+  type AncfShellGeometry,
+  type AncfShellContactPoint,
+} from './ancf-shell-contact';
 import { absoluteNodes, solveAbsolute, solveSparseAbsolute } from './ancf-system';
 import { eigenmodes } from './modes';
 import { sparseLinearModes, type SparseModeOptions } from './sparse-modes';
@@ -90,6 +104,8 @@ export interface AncfShellOptions {
   readonly elements: readonly AncfShellElement[];
   /** Additional pressure, traction and couple distributions at specified depths. */
   readonly surfaceLoads?: readonly AncfShellSurfaceLoad[];
+  /** Optional prescribed or inertial rigid spheres on the shell. */
+  readonly sphereContact?: AncfShellSphereContact;
   /** Only select native active-node packing to reproduce Chrono 10 results. */
   readonly loadAssembly?: 'consistent' | 'chrono-10';
   readonly gravity?: readonly number[];
@@ -99,6 +115,9 @@ export interface AncfShell
   extends ShellSurfaceState, Omit<Structure, 'type' | 'stiffness' | 'elements'> {
   readonly type: 'ancf-shell';
   readonly elements: readonly AncfShellPanel[];
+  /** Number of ANCF nodes. Six coordinates per sphere follow all shell blocks. */
+  readonly shellNodes: number;
+  readonly sphereContact?: ShellSphereState;
   readonly massMatrix: CsrMatrix;
   /** Diagonal of the consistent inertia, including gradients. */
   readonly mass: Float64Array;
@@ -213,6 +232,7 @@ function initialize(options: AncfShellOptions, sparse: boolean) {
     'gravity',
     'damping',
     'surfaceLoads',
+    'sphereContact',
     'loadAssembly',
   ]);
   if (
@@ -223,17 +243,31 @@ function initialize(options: AncfShellOptions, sparse: boolean) {
     throw new RangeError('Expected four or more nodes and at most 128 for a dense ANCF shell');
   if (!Array.isArray(options.elements) || !options.elements.length)
     throw new RangeError('Expected ANCF shell elements');
+  const shellNodes = options.nodes.length;
+  const sphereContact =
+    options.sphereContact === undefined
+      ? undefined
+      : prepareShellContact(options.sphereContact, shellNodes, options.elements.length);
+  if (!sparse && 12 * shellNodes + 6 * (sphereContact?.spheres.length ?? 0) > 1536)
+    throw new RangeError('Dense ANCF shell with spheres accepts at most 1536 coordinates');
   const build = absoluteNodes(
     options,
     ['position', 'gradientX', 'gradientY', 'gradientZ'],
-    'shell'
+    'shell',
+    sphereContact?.spheres
   );
   const elements = options.elements.map((input: AncfShellElement) => {
-    const e = panel(input, build.rest);
+    const e = panel(input, build.rest.subarray(0, shellNodes * 12));
     build.addMass(e.dofs, shellInertia(e));
     return e;
   });
-  return { ...build.finish(), elements, ...prepareShellSurfaces(options, elements) };
+  return {
+    ...build.finish(),
+    elements,
+    shellNodes,
+    ...(sphereContact && { sphereContact }),
+    ...prepareShellSurfaces(options, elements),
+  };
 }
 /** Prepare a dense 3443 shell with consistent translational and gradient inertia. */
 export function createAncfShell(options: AncfShellOptions): AncfShell {
@@ -245,7 +279,7 @@ export function createSparseAncfShell(options: AncfShellOptions): SparseAncfShel
 }
 function check(s: Model, u: Float64Array) {
   if (u.length !== s.rest.length)
-    throw new RangeError('Expected twelve components per ANCF shell node');
+    throw new RangeError('Expected one value per ANCF shell or sphere coordinate');
   finite(u);
 }
 function localState(e: AncfShellPanel, displacement: Float64Array) {
@@ -397,7 +431,7 @@ export function ancfShellPointLoad(
 /** Sum the moments of the three conjugate gradient forces about a node. */
 export function ancfShellMoment(s: Model, node: number, load = s.load) {
   check(s, load);
-  if (!Number.isSafeInteger(node) || node < 0 || 12 * node >= s.rest.length)
+  if (!Number.isSafeInteger(node) || node < 0 || node >= s.shellNodes)
     throw new RangeError('Invalid ANCF shell node');
   const moment = [0, 0, 0];
   for (const d of [3, 6, 9]) {
@@ -435,7 +469,7 @@ export function ancfShellResultant(
   const origin = vector('about', about);
   const force = [0, 0, 0],
     moment = [0, 0, 0];
-  for (let i = 0; i < s.rest.length; i += 3) {
+  for (let i = 0; i < 12 * s.shellNodes; i += 3) {
     const position = i % 12 === 0;
     const x = xyz.map((k) => s.rest[i + k]! + u[i + k]! - (position ? origin[k]! : 0));
     const couple = cross(x, Array.from(load.slice(i, i + 3)));
@@ -444,11 +478,59 @@ export function ancfShellResultant(
       moment[k]! += couple[k]!;
     }
   }
+  for (const { dof: i } of s.sphereContact?.spheres ?? []) {
+    const arm = xyz.map((k) => s.rest[i + k]! + u[i + k]! - origin[k]!);
+    const couple = cross(arm, Array.from(load.slice(i, i + 3)));
+    for (const k of xyz) {
+      force[k]! += load[i + k]!;
+      moment[k]! += couple[k]! + load[i + 3 + k]!;
+    }
+  }
   return { force: vector('force', force), moment: vector('moment', moment) };
+}
+function contactResponse(
+  s: Model,
+  u: Float64Array,
+  dt: number | undefined,
+  velocity: Float64Array,
+  insert: SpatialAdd
+) {
+  check(s, u);
+  if (dt !== undefined) check(s, velocity);
+  const rate = dt === undefined ? undefined : { velocity, inverseStep: 1 / scalar('dt', dt) };
+  return shellContact(s, u, rate, insert);
+}
+/** Combined shell and probe contact load. Passing a time step enables
+ * friction and damping and differentiates with dv = du/dt. */
+export function ancfShellContactResponse(
+  s: AncfShell,
+  u = s.displacement,
+  dt?: number,
+  velocity = s.velocity
+) {
+  const matrix = denseTangent(s.rest.length);
+  return { ...contactResponse(s, u, dt, velocity, matrix.add), tangent: matrix.finish() };
+}
+/** Combined shell and probe contact load and its sparse derivative. */
+export function sparseAncfShellContactResponse(
+  s: SparseAncfShell,
+  u = s.displacement,
+  dt?: number,
+  velocity = s.velocity
+) {
+  const matrix = sparseTangent(s.rest.length);
+  return { ...contactResponse(s, u, dt, velocity, matrix.add), tangent: matrix.finish() };
 }
 /** Incremental static equilibrium. */
 export function solveAncfShell(s: AncfShell, options: SolidSolverOptions = {}) {
-  const report = solveAbsolute(s, assemble, options, undefined, shellSurfaceAssembly(s, false));
+  const report = solveAbsolute(
+    s,
+    assemble,
+    options,
+    undefined,
+    shellSurfaceAssembly(s, false),
+    shellContactAssembly(s)
+  );
   commitShellSurfaces(s);
   return report;
 }
@@ -459,7 +541,8 @@ export function solveSparseAncfShell(s: SparseAncfShell, options: SparseSpatialS
     assemble,
     options,
     undefined,
-    shellSurfaceAssembly(s, false)
+    shellSurfaceAssembly(s, false),
+    shellContactAssembly(s)
   );
   commitShellSurfaces(s);
   return report;
@@ -467,7 +550,14 @@ export function solveSparseAncfShell(s: SparseAncfShell, options: SparseSpatialS
 /** Implicit Euler including rate-dependent material response. */
 export function stepAncfShell(s: AncfShell, dt: number, options: SolidSolverOptions = {}) {
   scalar('time', s.time + scalar('dt', dt));
-  const report = solveAbsolute(s, assemble, options, dt, shellSurfaceAssembly(s, true));
+  const report = solveAbsolute(
+    s,
+    assemble,
+    options,
+    dt,
+    shellSurfaceAssembly(s, true),
+    shellContactAssembly(s)
+  );
   commitShellSurfaces(s);
   return report;
 }
@@ -478,17 +568,24 @@ export function stepSparseAncfShell(
   options: SparseSpatialSolverOptions = {}
 ) {
   scalar('time', s.time + scalar('dt', dt));
-  const report = solveSparseAbsolute(s, assemble, options, dt, shellSurfaceAssembly(s, true));
+  const report = solveSparseAbsolute(
+    s,
+    assemble,
+    options,
+    dt,
+    shellSurfaceAssembly(s, true),
+    shellContactAssembly(s)
+  );
   commitShellSurfaces(s);
   return report;
 }
-/** Undamped structural modes. Follower-load derivatives are excluded. */
+/** Undamped structural modes. Contact and follower-load derivatives are excluded. */
 export function ancfShellModes(s: AncfShell) {
   const K = denseTangent(s.rest.length);
   assemble(s, s.displacement, K.add);
   return eigenmodes(s.free, K.finish(), (i, j) => s.massMatrix.get(i, j));
 }
-/** Lowest undamped structural modes. Follower-load derivatives are excluded. */
+/** Lowest undamped structural modes. Contact and follower-load derivatives are excluded. */
 export function sparseAncfShellModes(
   s: SparseAncfShell,
   count: number,

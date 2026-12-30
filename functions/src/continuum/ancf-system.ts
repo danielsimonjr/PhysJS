@@ -29,6 +29,17 @@ type Assembly<T> = (
   add: SpatialAdd,
   rate?: TrialRate
 ) => { internal: Float64Array; strainEnergy: number };
+/** Prescribed or inertial spherical probes. Their three rotation coordinates
+ * integrate spatial spin and carry no orientation-dependent properties. */
+export interface AbsoluteSphere {
+  readonly center: number[];
+  readonly mass: number;
+  readonly inertia: number;
+  readonly velocity: number[];
+  readonly fixed: boolean[];
+  readonly load: number[];
+  readonly prescribed: number[];
+}
 export function absoluteNodes(
   options: {
     readonly nodes: readonly GeneralizedNode[];
@@ -36,7 +47,8 @@ export function absoluteNodes(
     readonly damping?: number;
   },
   keys: readonly string[],
-  kind: 'beam' | 'shell'
+  kind: 'beam' | 'shell',
+  spheres: readonly AbsoluteSphere[] = []
 ) {
   const { nodes } = options;
   const dofsPerNode = 3 * keys.length;
@@ -45,7 +57,8 @@ export function absoluteNodes(
   const gravity = options.gravity === undefined ? [0, 0, 0] : vector('gravity', options.gravity);
   const damping =
     options.damping === undefined ? 0 : scalar('damping', options.damping, 'nonNegative');
-  const n = dofsPerNode * nodes.length;
+  const baseSize = dofsPerNode * nodes.length;
+  const n = baseSize + 6 * spheres.length;
   const rest = new Float64Array(n),
     velocity = new Float64Array(n),
     prescribed = new Float64Array(n),
@@ -90,6 +103,23 @@ export function absoluteNodes(
       }
     }
   }
+  for (const [i, p] of spheres.entries()) {
+    const base = baseSize + 6 * i;
+    rest.set(p.center, base);
+    load.set(p.load, base);
+    prescribed.set(p.prescribed, base);
+    velocity.set(p.velocity, base);
+    totalMass += p.mass;
+    for (let k = 0; k < 6; k++) {
+      if (!p.fixed[k]) {
+        if (p.prescribed[k]) throw new RangeError('Motion requires fixed sphere coordinates');
+        free.push(base + k);
+      }
+      const m = k < 3 ? p.mass : p.inertia;
+      matrix.add(base + k, base + k, m);
+      if (k < 3) load[base + k]! += m * gravity[k]!;
+    }
+  }
   function addMass(
     dofs: readonly number[],
     inertia: { total: number; mass: number[][]; gravity: number[] }
@@ -106,7 +136,7 @@ export function absoluteNodes(
   function finish() {
     const massMatrix = matrix.finish(),
       mass = Float64Array.from({ length: n }, (_, i) => massMatrix.get(i, i));
-    if (mass.some((x) => !(x > 0)))
+    if (mass.some((x, i) => i < baseSize && !(x > 0)))
       throw new RangeError('Every ANCF ' + kind + ' node must belong to an element');
     return {
       rest,
@@ -136,19 +166,27 @@ type SurfaceAssembly = (
   fraction: number
 ) => ((to: Float64Array) => number) | undefined;
 
+type ContactAssembly = (
+  u: Float64Array,
+  prior: Float64Array,
+  internal: Float64Array,
+  add: SpatialAdd,
+  rate?: TrialRate
+) => number;
 export function solveAbsolute<T extends AbsoluteModel>(
   s: T,
   assemble: Assembly<T>,
   options: SolidSolverOptions,
   dt?: number,
-  loads?: SurfaceAssembly
+  loads?: SurfaceAssembly,
+  contact?: ContactAssembly
 ) {
   finite(s.load);
   finite(s.previousLoad);
   const { report } = solveNonlinear(
     s,
     {
-      initial: 0,
+      initial: { step: 0, u: s.displacement },
       previousLoad: s.previousLoad,
       prescribed: s.prescribed,
       rateDependent: true,
@@ -156,18 +194,19 @@ export function solveAbsolute<T extends AbsoluteModel>(
       evaluate(u, prior, rate) {
         const matrix = denseTangent(s.rest.length);
         const result = assemble(s, u, matrix.add, rate);
+        const pressureEnergy = contact?.(u, prior.u, result.internal, matrix.add, rate) ?? 0;
         const followerWork = loads?.(
           u,
           result.internal,
           matrix.add,
-          rate ? 1 : (prior + 1) / (options.steps ?? 1)
+          rate ? 1 : (prior.step + 1) / (options.steps ?? 1)
         );
         return {
           internal: result.internal,
-          history: prior + 1,
+          history: { step: prior.step + 1, u },
           ...(followerWork && { followerWork }),
           tangent: matrix.finish(),
-          ...(rate ? {} : { strainEnergy: result.strainEnergy }),
+          ...(rate ? {} : { strainEnergy: result.strainEnergy + pressureEnergy }),
         };
       },
     },
@@ -182,26 +221,28 @@ export function solveSparseAbsolute<T extends AbsoluteModel>(
   assemble: Assembly<T>,
   options: SparseSpatialSolverOptions,
   dt?: number,
-  loads?: SurfaceAssembly
+  loads?: SurfaceAssembly,
+  contact?: ContactAssembly
 ) {
   finite(s.load);
   finite(s.previousLoad);
   const { report } = solveSparseLU(
     s,
-    0,
+    { step: 0, u: s.displacement },
     (u, prior, add, rate) => {
       const result = assemble(s, u, add, rate);
+      const pressureEnergy = contact?.(u, prior.u, result.internal, add, rate) ?? 0;
       const followerWork = loads?.(
         u,
         result.internal,
         add,
-        rate ? 1 : (prior + 1) / (options.steps ?? 1)
+        rate ? 1 : (prior.step + 1) / (options.steps ?? 1)
       );
       return {
         internal: result.internal,
-        elements: prior + 1,
+        elements: { step: prior.step + 1, u },
         ...(followerWork && { followerWork }),
-        ...(rate ? {} : { staticPotential: result.strainEnergy }),
+        ...(rate ? {} : { staticPotential: result.strainEnergy + pressureEnergy }),
       };
     },
     options,

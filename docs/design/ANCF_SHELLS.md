@@ -90,6 +90,10 @@ The mass integrand has polynomial degrees at most (12, 12, 4). The higher order 
 - `solveAncfShell` and `solveSparseAncfShell` perform incremental static equilibrium. `stepAncfShell` and `stepSparseAncfShell` advance implicit Euler. `stepAdaptive` also supports both models. Successful solves update the committed displacement, rates, reactions and previous load. Failed trials leave that state unchanged. The dense path accepts up to 128 nodes. The sparse path uses element-local matrices and sparse LU.
 - `ancfShellModes` and `sparseAncfShellModes` give undamped modes about a stable configuration using the consistent mass. Check equilibrium before interpreting frequencies.
 
+## Impact and spherical probes
+
+For indentation, moving tools and oblique impacts, add `sphereContact» to either model. [Spherical contact on ANCF shells](ANCF_SHELL_CONTACT.md) covers interpolation, friction, swept checks and comparisons with Chrono. Six coordinates per probe follow the twelve-coordinate shell blocks. The dense limit is 1,536 coordinates in total. The modal routines omit contact stiffness.
+
 ## Distributed surface loads
 
 Run `bun examples/ancf-shell-pressure.ts` to load a clamped panel with pressure on its middle surface and additional pressure, traction and a couple on its top face. At equilibrium the high-Y free corner rises 20.1354 mm. The applied Z force is 3.77773 N and the applied moment about the world Y axis is −2.12642 N m. The supports balance both. After removing the center pressure, reversing the outer load at half amplitude and advancing six 6 ms steps, the corner rise is 19.9028 mm.
@@ -178,4 +182,4 @@ Run `cd functions && bun test tests/ancf-shell.test.ts tests/ancf-shell-chrono.t
 
 ## Limits
 
-This formulation supports large rotations and modest elastic material strains. Strong compression can make the St Venant–Kirchhoff law lose stability. Very thin or nearly incompressible sections can lock. Check the mesh and quadrature sensitivity. The plies share a single through-thickness gradient and remain perfectly bonded. Independent interlaminar deformation, plastic flow, contact, distributed edge loads and the native preintegrated force algorithm are outside this model.
+This formulation supports large rotations and modest elastic material strains. Strong compression can make the St Venant–Kirchhoff law lose stability. Very thin or nearly incompressible sections can lock. Check the mesh and quadrature sensitivity. The plies share a single through-thickness gradient and remain perfectly bonded. Independent interlaminar deformation, plastic flow, self-contact, distributed edge loads and the native preintegrated force algorithm are outside this model.

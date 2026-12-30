@@ -315,11 +315,20 @@ export function stepAdaptive(
     (cableContact.sphereContact?.shearStiffness || cableContact.selfContact?.shearStiffness)
   )
     throw new RangeError('One-step cable shear requires fixed time steps');
+  const shellContact =
+    (s.type === 'ancf-shell' || s.type === 'sparse-ancf-shell') && s.sphereContact;
+  if (shellContact && shellContact.shearStiffness)
+    throw new RangeError('One-step shell shear requires fixed time steps');
   const spatialPlastic = isSpatial(s) && s.plasticHistory.length > 0;
   const selfContact = isSpatial(s) && 'interfaces' in s && !!(s.selfContact || s.sphereContact);
   const cohesive = isSpatial(s) && 'interfaces' in s && s.interfaces.length > 0;
   const {
-    method = plasticModel(s) || spatialPlastic || cohesive || selfContact || cableContact
+    method = plasticModel(s) ||
+    spatialPlastic ||
+    cohesive ||
+    selfContact ||
+    cableContact ||
+    shellContact
       ? 'backward-euler'
       : 'sdirk2',
     maxStep = dt,
@@ -336,7 +345,7 @@ export function stepAdaptive(
     throw new RangeError('Unknown adaptive method');
   if (method === 'sdirk2' && (plasticModel(s) || spatialPlastic))
     throw new RangeError('Plastic history requires backward Euler');
-  if (method === 'sdirk2' && (selfContact || cableContact))
+  if (method === 'sdirk2' && (selfContact || cableContact || shellContact))
     throw new RangeError(
       cableContact
         ? 'Swept cable contact requires backward Euler'

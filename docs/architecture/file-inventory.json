@@ -1,27 +1,27 @@
 {
-  "totalFiles": 955,
+  "totalFiles": 964,
   "byDisposition": {
-    "reachable": 408,
+    "reachable": 412,
     "build-entry": 2,
     "test-only": 0,
     "orphan": 6,
-    "test": 433,
+    "test": 437,
     "tool": 4,
     "config": 5,
     "bench": 0,
-    "example": 97
+    "example": 98
   },
   "byArea": {
-    "src": 416,
-    "tests": 433,
+    "src": 420,
+    "tests": 437,
     "config": 5,
-    "examples": 97,
+    "examples": 98,
     "tools": 4
   },
   "byPackage": {
-    "(root)": 114,
+    "(root)": 115,
     "@danielsimonjr/physjs-core": 27,
-    "@danielsimonjr/physjs": 814
+    "@danielsimonjr/physjs": 822
   },
   "files": [
     {
@@ -317,6 +317,13 @@
       "area": "examples",
       "disposition": "example",
       "loc": 56
+    },
+    {
+      "file": "examples/ancf-shell-rebound.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 60
     },
     {
       "file": "examples/ancf-shell-slot.ts",
@@ -1128,7 +1135,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1898
+      "loc": 1906
     },
     {
       "file": "functions/src/box-safety.ts",
@@ -1145,11 +1152,18 @@
       "loc": 319
     },
     {
+      "file": "functions/src/box-sensor-geometry.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 232
+    },
+    {
       "file": "functions/src/box-sensors.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 306
+      "loc": 310
     },
     {
       "file": "functions/src/box-snapshot.ts",
@@ -1660,14 +1674,14 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 526
+      "loc": 534
     },
     {
       "file": "functions/src/continuum/ancf-shell-coupling.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 350
+      "loc": 371
     },
     {
       "file": "functions/src/continuum/ancf-shell-element.ts",
@@ -1675,6 +1689,13 @@
       "area": "src",
       "disposition": "reachable",
       "loc": 263
+    },
+    {
+      "file": "functions/src/continuum/ancf-shell-impact.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 339
     },
     {
       "file": "functions/src/continuum/ancf-shell-patches.ts",
@@ -1702,7 +1723,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 599
+      "loc": 604
     },
     {
       "file": "functions/src/continuum/ancf-system.ts",
@@ -1863,7 +1884,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 358
+      "loc": 369
     },
     {
       "file": "functions/src/continuum/laminate.ts",
@@ -1947,7 +1968,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 97
+      "loc": 100
     },
     {
       "file": "functions/src/continuum/quadratic-tetra.ts",
@@ -1989,7 +2010,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 258
+      "loc": 261
     },
     {
       "file": "functions/src/continuum/shell-friction.ts",
@@ -2073,7 +2094,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 190
+      "loc": 199
     },
     {
       "file": "functions/src/continuum/soft-cluster-constraint.ts",
@@ -2151,6 +2172,13 @@
       "area": "src",
       "disposition": "reachable",
       "loc": 32
+    },
+    {
+      "file": "functions/src/continuum/soft-fracture.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 141
     },
     {
       "file": "functions/src/continuum/soft-match-set.ts",
@@ -2248,7 +2276,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 576
+      "loc": 607
     },
     {
       "file": "functions/src/continuum/soft-surface.ts",
@@ -3347,7 +3375,14 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 403
+      "loc": 475
+    },
+    {
+      "file": "functions/src/vehicle-halfshaft.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 100
     },
     {
       "file": "functions/src/vehicle-leaf.ts",
@@ -3438,7 +3473,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 177
+      "loc": 185
     },
     {
       "file": "functions/src/vehicle-trailing.ts",
@@ -3466,7 +3501,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1623
+      "loc": 1625
     },
     {
       "file": "functions/src/wasm-bytes.ts",
@@ -3838,6 +3873,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 429
+    },
+    {
+      "file": "functions/tests/ancf-shell-impact.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 461
     },
     {
       "file": "functions/tests/ancf-shell-patches.test.ts",
@@ -4223,6 +4265,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 298
+    },
+    {
+      "file": "functions/tests/box-sensor-geometry.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 139
     },
     {
       "file": "functions/tests/box-sensor-order.test.ts",
@@ -5912,6 +5961,13 @@
       "loc": 289
     },
     {
+      "file": "functions/tests/soft-fracture.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 216
+    },
+    {
       "file": "functions/tests/soft-matching.test.ts",
       "package": "@danielsimonjr/physjs",
       "area": "tests",
@@ -6346,6 +6402,13 @@
       "loc": 263
     },
     {
+      "file": "functions/tests/vehicle-half-shafts.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 311
+    },
+    {
       "file": "functions/tests/vehicle-leaf.test.ts",
       "package": "@danielsimonjr/physjs",
       "area": "tests",
@@ -6712,6 +6775,6 @@
   ],
   "skippedLinks": [],
   "warnings": [
-    "find_cycles: simple-cycle enumeration hit its safety cap (found 2 cycles / 2000001 backtracking steps) and stopped early -- the returned cycle count is a FLOOR (at least this many simple cycles exist), not an exact total. This repo's internal-dependency graph has a strongly-connected component dense enough that exhaustive simple-cycle enumeration became impractical."
+    "find_cycles: simple-cycle enumeration hit its safety cap (found 1187 cycles / 2000001 backtracking steps) and stopped early -- the returned cycle count is a FLOOR (at least this many simple cycles exist), not an exact total. This repo's internal-dependency graph has a strongly-connected component dense enough that exhaustive simple-cycle enumeration became impractical."
   ]
 }

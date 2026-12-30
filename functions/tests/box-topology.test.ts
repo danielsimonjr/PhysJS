@@ -120,8 +120,8 @@ for (const dims of [2, 3] as const) {
       }
       // Creation-time reporting is independent of physical pair persistence.
       const tracked = replayBoxRecording(bytes, ordered);
-      expect(checksum(tracked.world)).toBe(digest);
-      expect(tracked.contactState).toBeUndefined();
+      expect(checksum(tracked.world)).toBe(digest!);
+      expect(tracked.contactHistory.size).toBe(0);
       seekFrame(tracked.world, tracked.history, 2);
       expect(getLinearVelocity(tracked.world, bodies[2]!)[0]).toBeCloseTo(dims === 3 ? -1.5 : 0, 9);
       expect(checksum(initial.world)).toBe(source);

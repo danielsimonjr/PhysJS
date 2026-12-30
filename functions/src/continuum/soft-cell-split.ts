@@ -6,9 +6,9 @@ import { softBlade, softPieces } from './soft-cut';
 import { prepareParticleCopy } from './soft-particle-copy';
 import { exterior, softPair } from './soft-volume';
 
-/** A whole-cell separation. Particle and edge indices before the cut stay valid. */
+/** An opening along element boundaries. Particle and edge indices before the cut stay valid. */
 export interface SoftCellSplit {
-  /** Particles copied onto the negative side, in [source, copy] order. */
+  /** Particles duplicated on the seam, in [source, copy] order. */
   readonly copies: readonly (readonly [number, number])[];
   /** New spring indices, in [source, copy] order. */
   readonly springs: readonly (readonly [number, number])[];
@@ -20,7 +20,8 @@ export interface SoftCellSplit {
 
 // Store connectivity decisions, not coordinates. A saved body can have moved,
 // deformed, or undergone more cuts since the blade passed through the mesh.
-export const cellSeams = new WeakMap<SoftBody, number[][]>();
+export type CellSeam = number[] | { moves: [number, number[]][] };
+export const cellSeams = new WeakMap<SoftBody, CellSeam[]>();
 
 export function validateMesh(s: SoftBody) {
   if (
@@ -71,7 +72,7 @@ function partition(s: SoftBody, blade: readonly NumericInput[]) {
   );
 }
 
-function plan(s: SoftBody, selected: number[]) {
+function checkIndices(s: SoftBody, selected: number[]) {
   if (
     !Array.isArray(selected) ||
     !selected.length ||
@@ -81,53 +82,90 @@ function plan(s: SoftBody, selected: number[]) {
     )
   )
     throw new RangeError('invalid separated cell indices');
-  const moved = new Set(selected);
-  const shares = s.particles.map(() => [0, 0] as [number, number]);
-  const links = [new Set<string>(), new Set<string>()] as const;
-  for (const [i, c] of s.cells.entries()) {
-    const side = moved.has(i) ? 1 : 0;
-    for (const [j, id] of c.nodes.entries()) {
-      shares[id]![side] += c.restVolume;
-      for (let k = 0; k < j; k++) links[side].add(softPair(id, c.nodes[k]!));
+}
+
+function plan(s: SoftBody, selected: CellSeam) {
+  const incident = s.particles.map(() => [] as number[]);
+  for (const [i, c] of s.cells.entries()) for (const v of c.nodes) incident[v]!.push(i);
+  const moves: [number, number[]][] = [];
+  if (Array.isArray(selected)) {
+    // Preserve the original blade checkpoint representation and vertex order.
+    checkIndices(s, selected);
+    const moving = new Set(selected);
+    for (const [v, ids] of incident.entries()) {
+      const group = ids.filter((i) => moving.has(i));
+      if (group.length && group.length < ids.length) moves.push([v, group]);
+    }
+  } else {
+    if (
+      !Array.isArray(selected?.moves) ||
+      selected.moves.length > s.cells.length * (s.world.dims + 1)
+    )
+      throw new RangeError('invalid seam sectors');
+    for (const move of selected.moves) {
+      if (
+        !Array.isArray(move) ||
+        move.length !== 2 ||
+        !Number.isSafeInteger(move[0]) ||
+        !incident[move[0]]
+      )
+        throw new RangeError('invalid seam particle');
+      checkIndices(s, move[1]);
+      moves.push(move);
     }
   }
+  if (!moves.length) throw new RangeError('invalid cell seam');
+  const remaining = incident.map((group) => new Set(group));
+  const measure = (ids: number[]) => ids.reduce((sum, i) => sum + s.cells[i]!.restVolume, 0);
   const masses = [...s.masses],
-    rest = [...s.rest];
-  const duplicates = new Map<number, number>();
-  for (const [i, [keep, move]] of shares.entries()) {
-    if (!keep || !move) continue;
-    const mass = s.masses[i]!;
-    masses[i] = scalar('retained mass', mass * (keep / (keep + move)));
-    duplicates.set(i, masses.length);
-    masses.push(scalar('detached mass', mass - masses[i]!));
-    rest.push(s.rest[i]!.slice());
+    rest = [...s.rest],
+    retained: number[] = [];
+  const copies: [number, number][] = [];
+  const nodes = s.cells.map((c) => c.nodes.slice());
+  const changed = new Set<number>();
+  for (const [v, ids] of moves) {
+    const next = masses.length;
+    const left = remaining[v]!;
+    for (const i of ids) {
+      if (!left.delete(i)) throw new RangeError('invalid seam sector');
+      nodes[i]![nodes[i]!.indexOf(v)] = next;
+      changed.add(i);
+    }
+    if (!left.size) throw new RangeError('empty retained sector');
+    const keep = measure([...left]);
+    const old = masses[v]!;
+    masses[v] = scalar('retained mass', old * (keep / (keep + measure(ids))));
+    retained.push(masses[v]!);
+    masses.push(scalar('detached mass', old - masses[v]!));
+    rest.push(s.rest[v]!.slice());
+    copies.push([v, next]);
   }
-  if (!duplicates.size) throw new RangeError('invalid cell seam');
-  const replace = (i: number) => duplicates.get(i) ?? i;
-  const cells: number[] = [];
-  const nodes = s.cells.map((c, i) => {
-    if (!moved.has(i) || !c.nodes.some((j) => duplicates.has(j))) return c.nodes;
-    cells.push(i);
-    return c.nodes.map(replace);
-  });
+  const cells = [...changed].sort((a, b) => a - b);
   const surface = exterior(nodes);
   const edges: SoftEdge[] = [...s.edges];
   const springs: [number, number][] = [];
   const rewired: [number, number, number][] = [];
+  // One spring per distinct image of the original edge. Keep the original
+  // slot on its old endpoints when that pair is still in use.
   for (const [i, e] of s.edges.entries()) {
-    const key = softPair(e.a, e.b);
-    if (!links[1].has(key)) {
-      if (!links[0].has(key)) throw new RangeError('expected only simplex edges');
-      continue;
+    const images = new Map<string, [number, number]>();
+    for (const k of incident[e.a]!) {
+      const original = s.cells[k]!.nodes;
+      const b = original.indexOf(e.b);
+      if (b < 0) continue;
+      const pair: [number, number] = [nodes[k]![original.indexOf(e.a)]!, nodes[k]![b]!];
+      images.set(softPair(...pair), pair);
     }
-    const a = replace(e.a),
-      b = replace(e.b);
-    if (links[0].has(key)) {
+    const key = softPair(e.a, e.b);
+    const first = images.has(key) ? key : images.keys().next().value;
+    if (first === undefined) throw new RangeError('expected only simplex edges');
+    if (first !== key) rewired.push([i, ...images.get(first)!]);
+    images.delete(first);
+    for (const [a, b] of images.values()) {
       springs.push([i, edges.length]);
       edges.push({ ...e, a, b });
-    } else if (a !== e.a || b !== e.b) rewired.push([i, a, b]);
+    }
   }
-  const copies = Array.from(duplicates);
   function apply(bodies: BodyHandle[], colliders: ColliderHandle[]): SoftCellSplit {
     for (const [i, a, b] of rewired) Object.assign(edges[i]!, { a, b });
     // Keep the cell objects: each owns its permanent deformation tensor.
@@ -141,11 +179,11 @@ function plan(s: SoftBody, selected: number[]) {
       surface,
     });
     const history = cellSeams.get(s) ?? [];
-    history.push(selected.slice());
+    history.push(structuredClone(selected));
     cellSeams.set(s, history);
     return { copies, springs, cells, pieces: softPieces(s), topologyVersion: ++s.topologyVersion };
   }
-  return { copies, masses, apply };
+  return { copies, masses, retained, apply };
 }
 
 /** Separate an intact triangle or tetrahedron mesh along existing faces.
@@ -157,16 +195,16 @@ export function splitSoftCells(s: SoftBody, blade: readonly NumericInput[]): Sof
   return openCellSeam(s, partition(s, blade));
 }
 
-export function openCellSeam(s: SoftBody, selected: number[]): SoftCellSplit | null {
-  if (!selected.length) return null;
-  const { copies, masses, apply } = plan(s, selected);
+export function openCellSeam(s: SoftBody, selected: CellSeam): SoftCellSplit | null {
+  if (Array.isArray(selected) && !selected.length) return null;
+  const { copies, masses, retained, apply } = plan(s, selected);
   if (
     copies.some(
       ([i]) => s.attachments.has(i) || getBodyType(s.world, s.particles[i]!) !== 'dynamic'
     )
   )
     return null;
-  const allocate = copies.map(([i, j]) => prepareParticleCopy(s, i, masses[j]!, masses[i]!));
+  const allocate = copies.map(([i, j], k) => prepareParticleCopy(s, i, masses[j]!, retained[k]!));
   const bodies: BodyHandle[] = [],
     colliders: ColliderHandle[] = [];
   for (const create of allocate) {
@@ -179,7 +217,7 @@ export function openCellSeam(s: SoftBody, selected: number[]): SoftCellSplit | n
 
 export function restoreCellSeam(
   s: SoftBody,
-  selected: number[],
+  selected: CellSeam,
   particles: SoftBody['particles'],
   colliders: SoftBody['colliders'],
   occupied: Set<BodyHandle>

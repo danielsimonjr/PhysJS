@@ -21,7 +21,7 @@ import {
   softRope,
   type SoftMesh,
 } from './continuum/soft-mesh';
-import { cellSeams, restoreCellSeam } from './continuum/soft-cell-split';
+import { cellSeams, restoreCellSeam, type CellSeam } from './continuum/soft-cell-split';
 import { restoreRopeSeam, ropeSeams, type RopeSeam } from './continuum/soft-rope-split';
 import { clearCellFlow, packCellFlow, restoreCellFlow } from './continuum/soft-plastic';
 import { setSoftElasticity, type SoftElasticity } from './continuum/soft-elastic';
@@ -210,7 +210,7 @@ export interface SoftHistory {
   readonly cellFlow?: (number[][] | undefined)[];
   readonly elasticity?: SoftElasticity | false;
   readonly seams?: readonly RopeSeam[];
-  readonly cellSeams?: readonly number[][];
+  readonly cellSeams?: readonly CellSeam[];
   readonly particles: SoftBody['particles'];
   readonly colliders: SoftBody['colliders'];
   readonly material: SoftBody['material'];
@@ -333,7 +333,8 @@ export function unpackSoftBodies(
     if (
       !Array.isArray(separated) ||
       separated.length > data.version ||
-      (separated.length && (seams.length || separated.length >= s.cells.length))
+      (separated.length &&
+        (seams.length || separated.length > data.particles.length - s.particles.length))
     )
       throw new RangeError('invalid cell seam history');
     for (const selection of separated)

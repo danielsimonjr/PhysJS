@@ -3,7 +3,7 @@ import { dot, sub } from '../collision/vector';
 import { getBodyType, getPosition } from '../world/bodies';
 import { fields } from './common';
 import type { SoftBody } from './soft-body';
-import { openCellSeam, validateMesh, type SoftCellSplit } from './soft-cell-split';
+import { openCellSeam, validateMesh, type CellSeam, type SoftCellSplit } from './soft-cell-split';
 import { simplex } from './soft-volume';
 
 export interface SoftFractureOptions {
@@ -77,8 +77,8 @@ function reach(
   return reached;
 }
 
-export function tensilePartition(s: SoftBody, seed: number, min: number) {
-  if (s.cells.length < 2 * min) return [];
+export function tensilePartition(s: SoftBody, seed: number, min: number): CellSeam {
+  if (s.cells.length < min) return [];
   const axis = direction(s, seed);
   if (!axis) return [];
   const graph = dual(s);
@@ -110,19 +110,32 @@ export function tensilePartition(s: SoftBody, seed: number, min: number) {
       sectors.push([...sector]);
     }
     if (
-      sectors.length !== 2 ||
       sectors.some((group) => reach(graph, group, (b) => !b.face.includes(pivot), min).size < min)
     )
       continue;
 
-    // Only a cut through the entire section can be transferred as two
-    // independent pieces. A path around the crack tip is still material.
-    const component = reach(
-      graph,
-      sectors[0]!,
-      ({ face, to }, from) => !face.includes(pivot) || side.get(to) === side.get(from)
-    );
-    if (!component.has(sectors[1]![0]!)) return [...component].sort((a, b) => a - b);
+    // Duplicate a material vertex only if opening these facets separates
+    // its incident cells. Vertices around an interior tip can still have
+    // a connected path around the end of the crack.
+    const cut = (b: Bond, from: number) =>
+      b.face.includes(pivot) && side.get(from) !== side.get(b.to);
+    const affected = new Set<number>([pivot]);
+    for (const i of side.keys())
+      for (const bond of graph[i]!) if (cut(bond, i)) for (const v of bond.face) affected.add(v);
+
+    const moves: [number, number[]][] = [];
+    for (const v of affected) {
+      if (s.attachments.has(v) || getBodyType(s.world, s.particles[v]!) !== 'dynamic') continue;
+      const incident = s.cells.flatMap((c, i) => (c.nodes.includes(v) ? [i] : []));
+      const seen = new Set<number>();
+      for (const i of incident) {
+        if (seen.has(i)) continue;
+        const group = reach(graph, [i], (b, from) => b.face.includes(v) && !cut(b, from));
+        if (seen.size) moves.push([v, [...group].sort((a, b) => a - b)]);
+        for (const k of group) seen.add(k);
+      }
+    }
+    if (moves.length) return { moves };
   }
   return [];
 }

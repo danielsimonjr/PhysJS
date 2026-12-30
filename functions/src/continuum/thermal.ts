@@ -1,7 +1,13 @@
 import { choFactor, choSolve, type CsrMatrix } from '@danielsimonjr/mathts-functions';
-import { cross, dot, length, sub } from '../collision/vector';
+import { dot, length } from '../collision/vector';
 import { fields, finite, scalar, vector } from './common';
-import { linearTetra } from './linear-tetra';
+import {
+  scalarMesh,
+  denseScalarMatrix,
+  scalarTensor,
+  addScalarBlock,
+  type ScalarMatrix as Matrix,
+} from './scalar-tetra';
 import {
   solveFree,
   Triplets,
@@ -53,7 +59,6 @@ export interface ThermalOptions {
   readonly capacityModel?: 'lumped' | 'consistent';
 }
 
-type Matrix = readonly (readonly number[])[];
 interface ElementData {
   readonly nodes: readonly number[];
   readonly volume: number;
@@ -108,52 +113,6 @@ export interface SparseThermal extends Omit<Thermal, 'type' | 'conductance' | 'c
 
 type System = Thermal | SparseThermal;
 
-function tensor(value: ThermalElement['conductivity']) {
-  if (typeof value === 'number') {
-    const k = scalar('conductivity', value);
-    return [
-      [k, 0, 0],
-      [0, k, 0],
-      [0, 0, k],
-    ];
-  }
-  if (!Array.isArray(value) || value.length !== 3)
-    throw new RangeError('Expected a 3×3 conductivity tensor');
-  const D = Array.from(value, (row) => vector('conductivity', row));
-  for (let i = 1; i < 3; i++)
-    for (let j = 0; j < i; j++) {
-      if (D[i]![j] !== D[j]![i]) throw new RangeError('Conductivity must be symmetric');
-    }
-  choFactor(D);
-  return D;
-}
-
-function indices(ids: readonly number[], count: number, n: number) {
-  if (
-    !Array.isArray(ids) ||
-    ids.length !== count ||
-    new Set(ids).size !== count ||
-    Array.from(ids).some((i) => !Number.isSafeInteger(i) || i < 0 || i >= n)
-  )
-    throw new RangeError('Invalid thermal connectivity');
-  return [...ids];
-}
-
-function denseMatrix(n: number) {
-  if (n > 1536) throw new RangeError('Dense thermal solver supports up to 1536 nodes');
-  const rows = Array.from({ length: n }, () => new Array<number>(n).fill(0));
-  return {
-    add(i: number, j: number, v: number) {
-      rows[i]![j]! += v;
-    },
-    finish() {
-      if (rows.some((row) => !row.every(Number.isFinite)))
-        throw new RangeError('Non-finite thermal matrix');
-      return rows;
-    },
-  };
-}
-
 function assemble<M extends Matrix | CsrMatrix>(
   options: ThermalOptions,
   matrix: (n: number) => { add(i: number, j: number, value: number): void; finish(): M }
@@ -202,16 +161,7 @@ function assemble<M extends Matrix | CsrMatrix>(
       C.add(i, i, capacity[i]!);
     }
   }
-  // Connected components track the constant-temperature nullspace in steady solves.
-  const parent = new Int32Array(n).fill(-1);
-  function root(i: number) {
-    while (parent[i] !== i) {
-      parent[i] = parent[parent[i]!]!;
-      i = parent[i]!;
-    }
-    return i;
-  }
-  const faces = new Map<string, number>();
+  const mesh = scalarMesh(points);
   const assembled: ElementData[] = [];
   for (const [e, element] of elements.entries()) {
     fields('thermal element', element, [
@@ -221,51 +171,28 @@ function assemble<M extends Matrix | CsrMatrix>(
       'specificHeat',
       'generation',
     ]);
-    const ids = indices(element.nodes, 4, n);
-    const { volume, gradients } = linearTetra(ids.map((i) => points[i]!));
-    const D = tensor(element.conductivity);
+    const { nodes: ids, volume, gradients } = mesh.tetra(element.nodes);
+    const D = scalarTensor('conductivity', element.conductivity);
+    addScalarBlock(K, ids, volume, gradients, D);
     const heat = scalar(
       'element heat capacity',
       volume * scalar('density', element.density) * scalar('specificHeat', element.specificHeat)
     );
     if (element.generation !== undefined)
       generation[e] = scalar('generation', element.generation, 'finite');
-    for (const [a, i] of ids.entries()) {
-      if (parent[i] === -1) parent[i] = i;
-      parent[root(i)] = root(ids[0]!);
-      // Opposite corners of neighboring tetrahedra must lie on opposite sides.
-      const face = ids.filter((j) => i !== j).sort((x, y) => x - y);
-      const [p, q, r] = face.map((j) => points[j]!) as [number[], number[], number[]];
-      const side = Math.sign(dot(sub(points[i]!, p), cross(sub(q, p), sub(r, p))));
-      const key = face.join(',');
-      const other = faces.get(key);
-      if (!side || other === 0 || other === side)
-        throw new RangeError('Invalid tetrahedral face adjacency');
-      faces.set(key, other === undefined ? side : 0);
+    for (const i of ids) {
       capacity[i]! += heat / 4;
-      const d = D.map((row) => dot(row, gradients[a]!));
-      for (const [b, j] of ids.entries()) {
-        if (b >= a) {
-          const k = volume * dot(d, gradients[b]!);
-          K.add(i, j, k);
-          if (i !== j) K.add(j, i, k);
-        }
+      for (const j of ids) {
         if (capacityModel === 'consistent') C.add(i, j, (heat * (i === j ? 2 : 1)) / 20);
         else if (i === j) C.add(i, j, heat / 4);
       }
     }
     assembled.push({ nodes: ids, volume, gradients, conductivity: D, capacity: heat });
   }
-  if (parent.includes(-1)) throw new RangeError('Unconnected thermal node');
   const surfaces: BoundaryData[] = [];
   for (const [f, boundary] of boundaries.entries()) {
     fields('thermal boundary', boundary, ['nodes', 'flux', 'ambient', 'convection']);
-    const ids = indices(boundary.nodes, 3, n).sort((a, b) => a - b);
-    const key = ids.join(',');
-    if (!faces.get(key)) throw new RangeError('Expected a distinct exterior thermal boundary');
-    faces.delete(key);
-    const [p, q, r] = ids.map((i) => points[i]!) as [number[], number[], number[]];
-    const area = scalar('boundary area', length(cross(sub(q, p), sub(r, p))) / 2);
+    const { nodes: ids, area } = mesh.boundary(boundary.nodes);
     if (boundary.flux !== undefined) flux[f] = scalar('flux', boundary.flux, 'finite');
     if ((boundary.convection === undefined) !== (boundary.ambient === undefined))
       throw new RangeError('Supply convection and ambient together');
@@ -279,13 +206,12 @@ function assemble<M extends Matrix | CsrMatrix>(
     }
     surfaces.push({ nodes: ids, area, convection });
   }
-  const grounded = new Set(anchors.map(root));
   return {
     rest,
     elements: assembled,
     boundaries: surfaces,
     free,
-    steadySupported: parent.every((i) => grounded.has(root(i))),
+    steadySupported: !mesh.references(anchors).includes(-1),
     conductance: K.finish(),
     capacityMatrix: C.finish(),
     capacity: finite(capacity),
@@ -303,7 +229,7 @@ function assemble<M extends Matrix | CsrMatrix>(
 
 /** Assemble dense capacity and conductance matrices. */
 export function createThermal(options: ThermalOptions): Thermal {
-  return { type: 'thermal', ...assemble(options, denseMatrix) };
+  return { type: 'thermal', ...assemble(options, denseScalarMatrix) };
 }
 /** Assemble capacity and conductance directly into CSR matrices. */
 export function createSparseThermal(options: ThermalOptions): SparseThermal {

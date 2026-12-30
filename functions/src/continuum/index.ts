@@ -139,6 +139,14 @@ import {
   type ThermalOptions,
 } from './thermal';
 export * from './thermal';
+import {
+  createElectrostatic,
+  createSparseElectrostatic,
+  type Electrostatic,
+  type SparseElectrostatic,
+  type ElectrostaticOptions,
+} from './electrostatic';
+export * from './electrostatic';
 export * from './thermoelastic';
 export {
   sparseStructureModes,
@@ -166,6 +174,8 @@ export { coupleFluid } from './coupling';
 
 /** Supported continuum model instances. */
 export type Continuum =
+  | Electrostatic
+  | SparseElectrostatic
   | Thermal
   | SparseThermal
   | TriangleShell
@@ -200,6 +210,12 @@ export type Continuum =
 
 /** Input description for a continuum model. */
 export type ContinuumScenario =
+  | { readonly version: 1; readonly type: 'electrostatic'; readonly options: ElectrostaticOptions }
+  | {
+      readonly version: 1;
+      readonly type: 'sparse-electrostatic';
+      readonly options: ElectrostaticOptions;
+    }
   | { readonly version: 1; readonly type: 'thermal'; readonly options: ThermalOptions }
   | { readonly version: 1; readonly type: 'sparse-thermal'; readonly options: ThermalOptions }
   | { readonly version: 1; readonly type: 'triangle-shell'; readonly options: TriangleShellOptions }
@@ -284,6 +300,8 @@ export function createContinuum(scenario: ContinuumScenario): Continuum {
   if (scenario.type === 'sparse-warping-frame') return createSparseWarpingFrame(scenario.options);
   if (scenario.type === 'frame') return createFrame(scenario.options);
   if (scenario.type === 'sparse-structure') return createSparseStructure(scenario.options);
+  if (scenario.type === 'electrostatic') return createElectrostatic(scenario.options);
+  if (scenario.type === 'sparse-electrostatic') return createSparseElectrostatic(scenario.options);
   if (scenario.type === 'thermal') return createThermal(scenario.options);
   if (scenario.type === 'sparse-thermal') return createSparseThermal(scenario.options);
   if (scenario.type === 'structure') return createStructure(scenario.options);
@@ -292,7 +310,7 @@ export function createContinuum(scenario: ContinuumScenario): Continuum {
   if (scenario.type === 'fluid') return createFluid(scenario.options);
   if (scenario.type === 'granular') return createGranular(scenario.options);
   throw new RangeError(
-    'Expected structure, sparse-structure, thermal, sparse-thermal, frame, warping-frame, sparse-warping-frame, ancf-beam, sparse-ancf-beam, ancf-shell, sparse-ancf-shell, ancf-cable, sparse-ancf-cable, planar-beam, sparse-planar-beam, spatial-beam, sparse-spatial-beam, shell, triangle-shell, sparse-triangle-shell, spatial-shell, sparse-spatial-shell, solid, sparse-solid, plastic, sparse-plastic, finite-plastic, sparse-finite-plastic, peridynamics, fluid or granular'
+    'Expected structure, sparse-structure, thermal, sparse-thermal, electrostatic, sparse-electrostatic, frame, warping-frame, sparse-warping-frame, ancf-beam, sparse-ancf-beam, ancf-shell, sparse-ancf-shell, ancf-cable, sparse-ancf-cable, planar-beam, sparse-planar-beam, spatial-beam, sparse-spatial-beam, shell, triangle-shell, sparse-triangle-shell, spatial-shell, sparse-spatial-shell, solid, sparse-solid, plastic, sparse-plastic, finite-plastic, sparse-finite-plastic, peridynamics, fluid or granular'
   );
 }
 

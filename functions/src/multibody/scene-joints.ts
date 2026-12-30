@@ -110,9 +110,13 @@ export function createMultibodySceneJoint(
 }
 
 /** Reaction storage for aggregating or rolling back adaptive substeps. */
-export function sceneRule(joint: MultibodySceneJoint) {
+export function sceneBinding(joint: MultibodySceneJoint) {
   if (!joint?.[binding]) throw new TypeError('expected a multibody scene joint');
-  return joint[binding].closure;
+  return joint[binding];
+}
+
+export function sceneRule(joint: MultibodySceneJoint) {
+  return sceneBinding(joint).closure;
 }
 
 /** Read the state of a joint in the scene. */

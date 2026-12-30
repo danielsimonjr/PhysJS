@@ -122,7 +122,7 @@ Chrono's gear class lacks a backlash option. The [clearance check](../../functio
 
 ### Bearing drag and multiple meshes
 
-The [shaft network example](../../examples/shaft-network.yaml) binds three devices to five rotary joints. Reuse the same named descriptors [across independent reduced mechanisms](MULTIBODY.md#shaft-networks-across-mechanisms) or include them in one model. To drive the rigid example, apply +24 N m to `input` and −3 N m to `wheelR` before every 1/240 s step. This reproduces the first 0.1 s of the loaded example.
+The [shaft network example](../../examples/shaft-network.yaml) binds three devices to five rotary joints. Reuse the same named descriptors [across independent reduced mechanisms](MULTIBODY.md#shaft-networks-across-mechanisms) or include them in one model. To drive the rigid example, apply +24 N m to `input` and −3 N m to `wheelR` before every 1/240 s step. This reproduces the first 0.1 s of the loaded example. For a portable reduced assembly and split-run measurements see [coordinated checkpoints](MULTIBODY.md#coordinated-checkpoints).
 
 Add `bearingDamping: [0.35, 0.15]` directly on a planetary. The two nonnegative viscous coefficients bᵢ have units of N m s/rad. Each wheel receives −bᵢ (ωᵢ − ωcarrier) and the carrier receives the opposite torque. Grounding a port holds its speed at zero and retains the reaction. Bearing drag persists in the tooth gap and during synchronous gearing, and vanishes in common rotation. If two devices share a shaft, their drag contributions add. Count each physical bearing once. Omit the field for lossless bearings.
 

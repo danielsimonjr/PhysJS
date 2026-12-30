@@ -226,7 +226,7 @@ The solver stores each angular impulse in world coordinates and projects it onto
 
 A world snapshot includes the link impulse cache, and `worldCounters(world).cachedPoints` includes its points. Disabling a body, toggling a sensor, changing collision masks or replacing a shape clears affected impulses. Filtered pairs leave the cache at the next solve. A saved impulse alone cannot wake an inactive support. Set `solver.warmStart` to false for cold solves. Geometry recycling remains independent.
 
-Use a single scene step per time increment. Additional calls to `step` or `stepMultibody` would advance those records again. Mapped proxies cannot also have pending kinematic targets or ordinary world joints. A failed step restores the world and leaves all participating mechanisms unchanged. World snapshots alone omit the mechanisms, so save each state separately for replay.
+Use a single scene step per time increment. Additional calls to `step` or `stepMultibody` would advance those records again. Mapped proxies cannot also have pending kinematic targets or ordinary world joints. A failed step restores the world and leaves all participating mechanisms unchanged. Use a [coordinated checkpoint](#coordinated-checkpoints) to save the world together with its mechanisms.
 
 ### Continuous link contacts
 
@@ -709,7 +709,83 @@ Reusing the network preserves its assembly phase and any clutch thermal history.
 
 The `planetaries`, `clutches` and `torqueConverters` maps return individual states keyed by device ID. `torques` and `impulses` sum only the network loads on each named shaft in N m and N m s. Local devices and user efforts are separate. Add the network's `elasticEnergy` once to the energies of the individual trees. `bearingPower` and `meshDampingPower` are instantaneous positive losses in W and exclude converter, clutch, impact and integration losses. See [bearing drag and measured accuracy](TRANSMISSIONS.md#bearing-drag-and-multiple-meshes).
 
-The network belongs to `stepMultibodyScenes`. Individual tree queries, IK, direct impulse calls and independent stepping omit its constraints. The network handle and live model bindings are runtime objects. JSON and YAML describe the devices, and [scenario checkpoints](SCENARIOS.md) restore a rigid implementation. They do not serialize live reduced trees. Recreating the network from current angles resets its phase and history. Avoid redundant ideal gear cycles that make reaction torques indeterminate. Supply physical inertia on every link.
+The network belongs to `stepMultibodyScenes`. Individual tree queries, IK, direct impulse calls and independent stepping omit its constraints. Use [coordinated checkpoints](#coordinated-checkpoints) to preserve phases and history across a restart. Avoid redundant ideal gear cycles that make reaction torques indeterminate. Supply physical inertia on every link.
+
+## Coordinated checkpoints
+
+The [five-shaft example](../../examples/reduced-network.yaml) keeps two differentials and a thermally limited clutch on five separate mechanisms. The left shaft carries an offset collision proxy. Load either JSON or YAML, advance the linked system once per increment, then restore the full checkpoint in a fresh process.
+
+```ts
+import { readFileSync } from 'node:fs';
+import {
+  loadScenario,
+  restoreScenario,
+  snapshotScenario,
+  stepScenarioReduced,
+  setMultibodyShaftClutch,
+  multibodyShaftNetworkState,
+} from '@danielsimonjr/physjs';
+
+const start = loadScenario(readFileSync('examples/reduced-network.yaml', 'utf8'), 'yaml');
+const dt = 1 / 240;
+const efforts = { input: [24], right: [-3] };
+for (let i = 0; i < 20; i++) stepScenarioReduced(start, dt, { efforts });
+setMultibodyShaftClutch(start.reduced!.shaftNetwork!, 'pack', { modulation: 1 });
+const bytes = snapshotScenario(start);
+const resumed = restoreScenario(bytes);
+stepScenarioReduced(resumed, dt, { efforts });
+const pack = multibodyShaftNetworkState(resumed.reduced!.shaftNetwork!).clutches.get('pack')!;
+console.log(pack.slipSpeed, pack.thermal!.generatedHeat);
+```
+
+### Named mechanisms
+
+The optional `reduced` section uses [scenario version 1](SCENARIOS.md). Omitting it keeps the existing document and checkpoint format. The example has no ordinary bodies. Add ordinary assets and instances to the same document for rigid terrain, payloads or moving obstacles.
+
+- Each `mechanisms` entry has a unique `id` and a `model` accepted by `createMultibody`. The default model gravity comes from the world. Model vectors still have three components in a planar world. Use `selfCollision` for a per-mechanism filter.
+- Optional `proxies` entries name a `link` and its array of `colliders`. Each link may have one proxy list. Collider offsets and rotations use the link COM frame. These bodies are created as kinematic proxies and their handles are in `loaded.reduced.mechanisms.get(name).bodies`. Assign mass and inertia on the model.
+- `shaftNetwork.ports` binds each `id` to a mechanism `scene` and a scalar rotary `link`. `planetaries`, `clutches` and `torqueConverters` in that network use port IDs. Devices inside a model use local link IDs. Top-level rigid devices still use ordinary joint IDs.
+- Optional `reduced.joints` entries are [scene joint](#joints-between-mechanisms) descriptors with two additional fields `sceneA` and `sceneB` naming the mechanisms. A routed guide can name a mechanism in `scene` and one of its links in `link`. A stationary guide takes its usual world point.
+- `stepScenarioReduced(loaded, dt, options)` steps the common world with these bindings. Supply `efforts` as an object keyed by mechanism ID, each value ordered like that model's velocities. Omitted inputs are zero. Use `continuous`, `iterations` and `coupleRigidBodies` as in `stepMultibodyScenes`. Do not also step the world or individual models for this increment. Other subsystems that advance the world independently need their own integration.
+
+`serializeScenario` saves initial conditions. For a running assembly, use `snapshotScenario` and `restoreScenario`. The latter constructs new models, recreates the original assembly phases before restoring current angles and returns fresh handles and bindings. Keep the authored document and proxy geometry unchanged. Per-step efforts, external controller code and future commands must be supplied again by the caller.
+
+### Restore into live objects
+
+For programmatic assemblies, keep a stable ordered list of models. Pass all active shared constraints on both calls. This example uses the objects above.
+
+```ts
+import { snapshotMultibodyScenes, restoreMultibodyScenes } from '@danielsimonjr/physjs';
+
+const { mechanisms, shaftNetwork, joints } = resumed.reduced!;
+const trees = [...mechanisms.values()];
+const options = { shaftNetwork: shaftNetwork!, joints };
+const saved = snapshotMultibodyScenes(trees, options);
+stepScenarioReduced(resumed, dt, { efforts });
+restoreMultibodyScenes(trees, saved, options);
+```
+
+This path also works for one mechanism without a shaft network. The restoration retains the model, position and velocity buffers, joint and shaft network identities. Rigid body handles remain valid. The world replaces its internal stores, so reacquire direct references to those stores. The packet includes the following state.
+
+- The full rigid world including cached link and rigid impulses, pending motion, queued events, actuator settings and clocks.
+- Per-tree clocks, generalized coordinates, quaternions, velocities, drive parameters and measured motor, stop, loop and mimic reactions.
+- Local and shared device impulses, mean torques, viscous bearing loads, clutch modulation, limits and thermal energies. Wear and fade are derived from those energies and the original material parameters.
+- Scene joint controls, signed reactions and rope or pulley guide loads.
+
+The binary envelope uses magic `PHYSJS-MULTIBODY`, reduced layout version 1 and the ordinary world snapshot codec. The reduced payload stores exact assembly bytes beside the ordered mutable state. Recreate the same topology, physical coefficients, winding references, initial gear phases, body handles, collider geometry, port aliases and ordered participants before calling the in-place restore. A changed topology, truncated payload or invalid reduced state rejects the restore before publication. Matching a network against new angles can reset its reference phase. Build at the original home pose. Objects outside the world and listed mechanisms, such as standalone vehicle controllers, are outside this packet.
+
+Use trusted checkpoints on compatible PhysJS versions and platforms. The world codec preserves float64 values, signed zeros and typed array bytes. It uses host byte order for typed arrays. These tests use a single runtime on little-endian Linux. Cross-engine floating-point replay and cross-endian compatibility have not been established.
+
+### Independent restart measurements
+
+The [Chrono 10.0.0 capture](../../functions/tests/fixtures/chrono-shaft-restart.csv) compares 96 uninterrupted steps at 240 Hz with a second run that destroys and rebuilds the native system after steps 3, 29, 50 and 68. Each rebuild assembles shafts at zero phase and transfers time, five angles, five speeds and the host thermal variables. This is explicit state transfer. The probe does not read or write Chrono archives.
+
+Both controls use the five inertias and time-varying loads in the [transmission measurements](TRANSMISSIONS.md#independent-five-shaft-measurements). Both use a native `ChShaftsPlanetary` differential. Every step records time, shaft angles and speeds, carrier reaction, clutch torque, plate temperature and cumulative generated heat.
+
+- Mode 0 uses `ChSystemSMC`, sparse LU and implicit Euler. Start at rest. The first stage has ratio −1 and a custom `ChShaftsLoad` spring of 560 N m/rad outside ±0.015 rad. The second is a native compliant `ChShaftsGear` with ratio 0.75, stiffness 850 N m/rad and damping 3 N m s/rad. The first and fourth checkpoints fall in the clearance gap and the other two on a loaded flank.
+- Mode 1 uses `ChSystemNSC`, PSOR with 300 iterations maximum, relaxation 1 and tolerance 10⁻¹³. A second native planetary splits the input. The two outputs start at +13 and −13 rad/s. A native `ChShaftsClutch` rated at 4 N m starts at 35% modulation. Set it to 100%, 0% and 85% before steps 21, 45 and 63. An independent host calculation integrates the example's thermal law with 32 RK4 subdivisions per step. Torque times mean slip gives the heat source. Fade and wear are host calculations.
+
+The native split and continuous clutch histories matched exactly. For the compliant train they differed by at most 5.12 × 10⁻¹³ rad, 1.01 × 10⁻¹⁰ rad/s and 3.25 × 10⁻¹⁰ N m. PhysJS fresh and in-place restarts matched their uninterrupted paths byte for byte. Across all corresponding native comparisons, peak differences were below 2.2 × 10⁻¹² rad, 1.53 × 10⁻¹⁰ rad/s, 8.36 × 10⁻¹⁰ N m, 1.07 × 10⁻¹⁴ °C and 8.89 × 10⁻¹⁵ J. The [regressions](../../functions/tests/multibody-restart.test.ts) separately cover a supported wheel with active warm contacts, pending rigid motion, a spherical servo and moving guide loads. Those contacts and guides are outside the native shaft controls.
 
 ## Shaft clutches
 
@@ -743,7 +819,7 @@ The clutch has no positional residual for inverse kinematics. Static mass and co
 
 ## Torque converters
 
-A [hydrodynamic converter](TRANSMISSIONS.md#hydrodynamic-torque-converters) shares its three-port impulse with the existing drives, clutches, loop reactions, stops and scene contacts. Use distinct hinge or revolute link IDs from the same mechanism. A stationary stator also reports its reaction.
+A [hydrodynamic converter](TRANSMISSIONS.md#hydrodynamic-torque-converters) shares its three-port impulse with the existing drives, clutches, loop reactions, stops and scene contacts. Use distinct hinge or revolute link IDs within a model, or [network ports](#shaft-networks-across-mechanisms) across models. A stationary stator also reports its reaction.
 
 ```ts
 import { createMultibody, multibodyTorqueConverterState, stepMultibody } from '@danielsimonjr/physjs';

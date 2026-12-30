@@ -227,7 +227,7 @@ function principalFrame(body: MultibodyBase | MultibodyLink) {
 const optionalVector = (name: string, value: NumericInput | undefined) =>
   value === undefined ? zero.slice() : vector(name, value);
 
-function sphereDrive(drive: MultibodySphericalDrive): MultibodySphericalDrive {
+export function sphereDrive(drive: MultibodySphericalDrive): MultibodySphericalDrive {
   fields('sphericalDrive', drive, ['target', 'speed', 'stiffness', 'damping', 'maxEffort']);
   const stiffness = scalar('stiffness', drive.stiffness, 'nonNegative');
   const damping = scalar('damping', drive.damping, 'nonNegative');

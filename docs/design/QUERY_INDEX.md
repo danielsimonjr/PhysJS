@@ -219,11 +219,37 @@ const hit = timeOfImpact(
 
 Each profile adds its offset to the constant-rate path at time fraction t. The linear profile adds to t times `displacement` in world metres at the pivot. The angular profile adds to t times `angularDisplacement` in radians before applying the rotation about the pivot. The 2D angular vector contains one angle. In 3D, supply a world rotation vector and its derivative. The solver converts that derivative to world angular velocity, including changes in axis. Omit a profile to keep that channel at constant rate. For a scene cast whose entire pivot motion comes from the profile, pass a zero displacement. Use either trajectories, Hermite tangents or endpoint interpolation for a given shape.
 
-**The caller supplies the bounds.** The offset must start at zero. Both derivatives are with respect to the fraction over the full step. For a physical time interval T, multiply time derivatives and their bounds by T and T² respectively. Bound the Euclidean norms of the profile's first and second derivatives over the entire interval. A loose bound can exhaust the iteration budget. An underestimate can cause a missed contact. PhysJS checks finite values and necessary speed and acceleration inequalities at evaluated samples. No finite set of callback evaluations can verify the bounds everywhere. Split a discontinuous velocity into separate sweeps. Callbacks must be deterministic and side-effect free. They may run more than once, out of order, and at both endpoints even on a shortened search. Use runtime callbacks after loading a JSON or YAML scenario. They are not serialized.
+**The caller supplies the bounds.** The offset must start at zero. Both derivatives are with respect to the fraction over the full step. For a physical time interval T, multiply time derivatives and their bounds by T and T² respectively. Bound the Euclidean norms of the profile's first and second derivatives over the entire interval. A loose bound can exhaust the iteration budget. An underestimate can cause a missed contact. PhysJS checks finite values and necessary speed and acceleration inequalities at evaluated samples. No finite set of callback evaluations can verify the bounds everywhere. For piecewise linear offsets with velocity changes, supply [waypoints](#waypoints-and-changes-of-velocity). Callbacks must be deterministic and side-effect free. They may run more than once, out of order, and at both endpoints even on a shortened search. Use runtime callbacks after loading a JSON or YAML scenario. They are not serialized.
 
 The scene broadphase encloses the complete bounded path. Impact search uses conservative advancement with the acceleration bounds. Reported pivot travel uses numerical quadrature on the interval up to impact. Very rapid speed modulation can alias that estimate. The integral does not determine the impact fraction.
 
 [Tests](../../functions/tests/prescribed-motion.test.ts) check moving half-spaces, offset pivots, a loop returning to its start, cache integrity and [120 independently sampled Rapier 0.21.0 cases](../../functions/tests/fixtures/rapier-prescribed.csv). A box translates along a sinusoid while its orientation oscillates. In half the cases the second shape also moves. Both dimensions agreed on every hit and miss. The maximum fraction difference was 3.37 × 10⁻⁸ or less for the 40 planar hits and 1.60 × 10⁻⁸ or less for the 38 spatial hits. The reference sampled `intersectsShape` at 4,097 fractions and bisected each first positive interval 32 times. Very brief overlaps between the grid points could escape that reference.
+
+### Waypoints and changes of velocity
+
+Use `trajectory.linearWaypoints` or `trajectory.angularWaypoints` to prescribe a piecewise linear offset. For example, a circle can move away from a target, pause, reverse to touch it and return. The first contact in this example occurs at fraction 0.85 after 5 m of pivot travel.
+
+```ts
+import { timeOfImpact, type MotionWaypoint } from '@danielsimonjr/physjs';
+
+const shape = { type: 'circle', radius: 0.1 } as const;
+const linearWaypoints: MotionWaypoint[] = [
+  { fraction: 0.2, offset: [-2, 0] },
+  { fraction: 0.7, offset: [-2, 0] },
+  { fraction: 0.85, offset: [1, 0] },
+  { fraction: 1, offset: [-2, 0] },
+];
+const hit = timeOfImpact({ shape, trajectory: { linearWaypoints } }, {
+  shape, position: [1.2, 0],
+});
+```
+
+- Start at zero offset implicitly. Fractions increase strictly and end at one. Add the interpolated offset to the constant-rate displacement or rotation vector. If the base displacement is nonzero, two equal offsets preserve the base velocity.
+- Supply one angle in 2D or a world rotation vector in 3D. Interpolation takes place in rotation-vector coordinates. The orientation includes the initial rotation. Full turns and angular rate jumps are allowed. Jumping between disconnected poses is unsupported.
+- Translation and rotation can change velocity at different times. One channel can use a smooth bounded callback while the other uses waypoints. Each channel accepts only one representation. Plain waypoint data can be read from JSON or YAML and passed as query options.
+- The sweep considers each velocity change of both participants and derives bounds on every smooth interval. The broadphase uses bounds for the full motion. A live or indexed cast reports pivot travel by summing the travelled lengths of the straight segments. An offset centre may travel farther around the pivot. When sliding, an initial tangent touch is reconsidered at each velocity change.
+
+[Tests](../../functions/tests/waypoint-motion.test.ts) compare [144 external Rapier measurements](../../functions/tests/fixtures/rapier-waypoints.csv). The box changes velocity at five interior pivot times and four rotation times. In half the cases a ball follows its own schedule. The same 4,097-sample intersection search and 32 bisections as above gave 35 planar hits and 37 spatial hits, including one initial overlap in each dimension. All hit and miss decisions agreed. Maximum differences in fraction were below 3.71 × 10⁻⁸ in 2D and 4.14 × 10⁻⁸ in 3D. Separate analytical tests exercise contact only at a reversal, an angular impulse lasting 10⁻⁵ of the sweep, independent channel timing and a rotating half-space.
 
 ### Endpoint rotations and sweep tolerances
 

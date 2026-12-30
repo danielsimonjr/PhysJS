@@ -52,6 +52,7 @@ import {
   type ShapeMotion,
   type MotionTangents,
   type MotionTrajectory,
+  type MotionWaypoint,
   applyShellTire,
   stepShellTires,
   createShellCoupling,
@@ -642,4 +643,8 @@ export function sampleCable(source: string, element: number, fraction: number) {
   if (model.type !== 'sparse-ancf-cable') return;
   solveSparseAncfCable(model, { steps: 8 });
   return ancfCableSection(model, element, fraction).position;
+}
+
+export function waypointPose(linearWaypoints: readonly MotionWaypoint[]) {
+  return prescribedProbe({ linearWaypoints });
 }

@@ -6,7 +6,12 @@ import {
 } from '@danielsimonjr/mathts-functions';
 import type { NumericInput } from '@danielsimonjr/physjs-core';
 import { readValue } from '../world/validate';
-import { prescribedSegment, checkTrajectory, type MotionTrajectory } from './prescribed-motion';
+import {
+  prescribedSegment,
+  waypointSegment,
+  checkTrajectory,
+  type MotionTrajectory,
+} from './prescribed-motion';
 import { makePose } from './pose';
 import type { Motion } from './rigid-sweep';
 import { add, cross, length, scale, sub, type Vec } from './vector';
@@ -107,20 +112,38 @@ export function curvedMotion(
     Object.keys(tangents).some((k) => k !== 'linear' && k !== 'angular')
   )
     throw new TypeError('expected linear or angular motion tangents');
+  const linearPath =
+    trajectory?.linearWaypoints === undefined
+      ? undefined
+      : waypointSegment(base.move, trajectory.linearWaypoints, dims, 'linearWaypoints');
+  const angularPath =
+    trajectory?.angularWaypoints === undefined
+      ? undefined
+      : waypointSegment(
+          base.spin,
+          trajectory.angularWaypoints,
+          dims === 2 ? 1 : 3,
+          'angularWaypoints'
+        );
   const linear =
-    trajectory?.linear !== undefined
+    linearPath ??
+    (trajectory?.linear !== undefined
       ? prescribedSegment(base.move, trajectory.linear, dims, 'linear')
-      : segment(base.move, tangents?.linear, dims, 'linear');
+      : segment(base.move, tangents?.linear, dims, 'linear'));
   const rotation =
-    trajectory?.angular !== undefined
+    angularPath ??
+    (trajectory?.angular !== undefined
       ? prescribedSegment(base.spin, trajectory.angular, dims === 2 ? 1 : 3, 'angular')
-      : segment(base.spin, tangents?.angular, dims === 2 ? 1 : 3, 'angular');
+      : segment(base.spin, tangents?.angular, dims === 2 ? 1 : 3, 'angular'));
   // omega = integral R(s*phi) phi' ds from s=0 to 1. Differentiating
   // bounds |omega'| by |phi''| + |phi'|²/2, including a changing axis.
   const speed = rotation.speed;
-  const angularAcceleration =
+  const alpha = (speed: number) =>
     rotation.acceleration +
-    (dims === 3 && (tangents?.angular || trajectory?.angular) ? 0.5 * speed ** 2 : 0);
+    (dims === 3 && (tangents?.angular || trajectory?.angular || angularPath)
+      ? 0.5 * speed ** 2
+      : 0);
+  const angularAcceleration = alpha(speed);
   if (
     !Number.isFinite(
       linear.speed +
@@ -138,7 +161,22 @@ export function curvedMotion(
       speed: linear.speed,
       acceleration: linear.acceleration,
       angularAcceleration,
-      distance: (t) => travel(linear.rate, t, linear.speed),
+      distance: linearPath?.distance ?? ((t) => travel(linear.rate, t, linear.speed)),
+      ...(linearPath || angularPath
+        ? {
+            interval(t: number) {
+              const pivot = linearPath?.interval(t),
+                turn = angularPath?.interval(t);
+              const angle = turn?.speed ?? speed;
+              return {
+                end: Math.min(pivot?.end ?? 1, turn?.end ?? 1),
+                speed: pivot?.speed ?? linear.speed,
+                angle,
+                angularAcceleration: alpha(angle),
+              };
+            },
+          }
+        : {}),
       at(t) {
         const phi = rotation.at(t);
         const turn = quaternionExp([0, ...scale(phi, 0.5)]);

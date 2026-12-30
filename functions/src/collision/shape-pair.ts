@@ -7,7 +7,7 @@ import {
 } from '@danielsimonjr/physjs-core';
 import { curvedMotion, type MotionTangents } from './cubic-motion';
 import type { MotionTrajectory } from './prescribed-motion';
-export type { MotionProfile, MotionTrajectory } from './prescribed-motion';
+export type { MotionProfile, MotionTrajectory, MotionWaypoint } from './prescribed-motion';
 export type { MotionTangents } from './cubic-motion';
 import { copyShape } from '../world/colliders';
 import { PLANAR_VIEWS } from '../world/planar';

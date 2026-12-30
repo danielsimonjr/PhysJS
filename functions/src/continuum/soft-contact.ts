@@ -110,6 +110,7 @@ function rows(
     // the closing speed times the travel time estimates that clearance.
     if (fraction) return Math.min(0, fraction * hit.speed);
     if (depth < 0) return depth / dt;
+    if ('velocityOnly' in hit && hit.velocityOnly) return 0;
     const bounce = speed < -restitutionThreshold ? -restitution * speed : 0;
     return Math.max(bounce, (baumgarte * Math.max(depth - slop, 0)) / dt);
   });

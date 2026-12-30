@@ -10,13 +10,14 @@ import type { DynamicTree } from '../collision/dynamic-tree';
 import { isHalfSpace, planeAt, touchesPlane } from '../collision/half-space';
 import { pointToWorld, type Pose } from '../collision/pose';
 import { shapeProxy } from '../collision/proxy';
-import { neg, dot, sub, unit } from '../collision/vector';
+import { neg, dot, length, sub, unit } from '../collision/vector';
 import { wakeBody } from '../dynamics/sleep';
 import { axialIntersection } from './soft-axial-overlap';
 import { ballIntersection } from './soft-ball-overlap';
 import { facetNormal } from './soft-skin';
 import { eligibleSurface, type MovingFacet, type SurfaceOptions } from './soft-surface';
 import { intersection, planeIntersection, type Polytope, type Shell } from './soft-overlap';
+import { overlapPatch, polytopeDepth } from './soft-overlap-patch';
 import type { RigidRecoveryHit } from './soft-recovery';
 
 // Local geometry is immutable. Replacements and newly attached shapes get
@@ -69,26 +70,59 @@ function rigidPolytope(shape: ShapeDescriptor, pose: Pose): Polytope | undefined
   return { faces, points };
 }
 
-function probe(c: ColliderRecord, pose: Pose) {
+function probe(
+  c: ColliderRecord,
+  pose: Pose,
+  options: NonNullable<SurfaceOptions['recovery']>,
+  dt: number
+) {
+  const mode = options.rigidResponse;
+  function withPatch(
+    check: (s: Shell) => ReturnType<typeof intersection>,
+    depthAt?: (x: number[]) => number
+  ) {
+    return (s: Shell) => {
+      const hit = check(s);
+      if (!hit) return;
+      if (mode === 'balanced' || !depthAt) return { ...hit, patch: undefined };
+      return {
+        ...hit,
+        patch: {
+          ...overlapPatch(s, depthAt, mode === 'rapier-normal', dt, options.maxPatchSpeed),
+          mode,
+        },
+      };
+    };
+  }
   const shape = c.shape;
   if (isHalfSpace(shape)) {
     const plane = planeAt(shape, pose);
-    return (shell: Shell) =>
-      touchesPlane(plane, shell.box, 0)
-        ? planeIntersection(shell, plane.origin, plane.normal)
-        : undefined;
+    return withPatch(
+      (shell: Shell) =>
+        touchesPlane(plane, shell.box, 0)
+          ? planeIntersection(shell, plane.origin, plane.normal)
+          : undefined,
+      (x) => dot(plane.normal, sub(plane.origin, x))
+    );
   }
   if (shape.type === 'circle' || shape.type === 'sphere')
-    return (shell: Shell) => ballIntersection(shell, pose.position, shape.radius);
+    return withPatch(
+      (shell: Shell) => ballIntersection(shell, pose.position, shape.radius),
+      (x) => shape.radius - length(sub(x, pose.position))
+    );
   if (
     shape.type === 'capsule' ||
     shape.type === 'capsule2d' ||
     shape.type === 'cylinder' ||
     shape.type === 'cone'
   )
-    return (shell: Shell) => axialIntersection(shell, shape, pose);
+    return withPatch((shell: Shell) => axialIntersection(shell, shape, pose));
   const poly = rigidPolytope(shape, pose);
-  if (poly) return (shell: Shell) => intersection(shell, poly);
+  if (poly)
+    return withPatch(
+      (shell: Shell) => intersection(shell, poly),
+      (x) => polytopeDepth(x, poly)
+    );
   return;
 }
 
@@ -101,7 +135,7 @@ export function rigidRecovery(
   dt: number
 ) {
   const hits: RigidRecoveryHit[] = [];
-  const active = new Map<ColliderHandle, Set<number>>();
+  const active = new Map<ColliderHandle, Map<number, 'skip' | number[]>>();
   function visit(
     collider: ColliderHandle,
     c: ColliderRecord,
@@ -117,12 +151,15 @@ export function rigidRecovery(
       const shell = shells[i]!;
       const { source } = shell;
       if (!eligibleSurface(source, c)) continue;
-      check ??= probe(c, pose);
+      check ??= probe(c, pose, options, dt);
       if (!check) return;
       const overlap = check(shell);
       if (!overlap) continue;
-      const covered = active.get(collider) ?? new Set<number>();
-      covered.add(i);
+      const covered = active.get(collider) ?? new Map<number, 'skip' | number[]>();
+      // The reference has a penetration response for spatial half-spaces,
+      // but no local velocity constraints on their unbounded faces.
+      const velocity = overlap.patch && !(isHalfSpace(c.shape) && source.s.world.dims === 3);
+      covered.set(i, velocity ? overlap.normal : 'skip');
       active.set(collider, covered);
       hits.push({
         ...overlap,
@@ -134,9 +171,9 @@ export function rigidRecovery(
       wakeBody(source.s.world, c.body);
     }
   }
-  function skip(f: MovingFacet, collider: ColliderHandle) {
+  function response(f: MovingFacet, collider: ColliderHandle) {
     const i = owner.get(f);
-    return i !== undefined && active.get(collider)?.has(i) === true;
+    return i === undefined ? undefined : active.get(collider)?.get(i);
   }
-  return { hits, visit, skip };
+  return { hits, visit, response };
 }

@@ -1,10 +1,10 @@
 import { add, cross, dot, length, scale, sub, unit } from '../collision/vector';
-import type { Shell } from './soft-overlap';
+import type { Polytope, Shell } from './soft-overlap';
 import { nearest } from './soft-skin-query';
 
 /** Signed vertex depth. Use Euclidean distance to the closest segment or
  * triangle outside the other closed surface, not just plane distance. */
-function depth(x: number[], other: Shell) {
+export function polytopeDepth(x: number[], other: Polytope) {
   let plane = -Infinity;
   for (const face of other.faces) plane = Math.max(plane, dot(sub(x, face.x[0]!), face.n));
   if (plane <= 0) return -plane;
@@ -28,14 +28,14 @@ function fraction(d: number[]) {
   return 1 - inside.reduce((product, b) => (product * a) / (a + b), 1);
 }
 
-function gradients(shell: Shell, other: Shell) {
+function gradients(shell: Shell, depthAt: (x: number[]) => number) {
   const vertices = new Map<number, { depth: number; g: number[] }>();
   for (const face of shell.faces) {
     const ids = face.vertices;
     const points = ids.map((id, i) => {
       let item = vertices.get(id);
       if (!item) {
-        item = { depth: depth(face.x[i]!, other), g: [0, 0, 0] };
+        item = { depth: depthAt(face.x[i]!), g: [0, 0, 0] };
         vertices.set(id, item);
       }
       return item;
@@ -52,9 +52,18 @@ function gradients(shell: Shell, other: Shell) {
 
 /** Compute a per-vertex pressure estimate for closed deformable pairs.
  * The measured overlap and centroid still come from exact clipping. */
-export function overlapPatch(a: Shell, b: Shell, alongNormal: boolean, dt: number, cap: number) {
-  const first = gradients(a, b),
-    second = gradients(b, a);
+export function overlapPatch(
+  a: Shell,
+  b: Shell | ((x: number[]) => number),
+  alongNormal: boolean,
+  dt: number,
+  cap: number
+) {
+  const first = gradients(a, typeof b === 'function' ? b : (x) => polytopeDepth(x, b));
+  const second =
+    typeof b === 'function'
+      ? new Map<number, { depth: number; g: number[] }>()
+      : gradients(b, (x) => polytopeDepth(x, a));
   let error = 0;
   let axis = [0, 0, 0];
   for (const [vertices, sign] of [
@@ -89,7 +98,7 @@ export function overlapPatch(a: Shell, b: Shell, alongNormal: boolean, dt: numbe
   const strength = 1 / (1 + 1 / (theta * (theta + 20)));
   return {
     ga: distribute(a, first, -1),
-    gb: distribute(b, second, 1),
+    gb: typeof b === 'function' ? [] : distribute(b, second, 1),
     bias: (error * theta) / (dt * (theta + 20)),
     strength,
     cap,

@@ -1173,7 +1173,8 @@ function restore(
   sensorTiming?: BoxReplayOptions['sensorTiming'],
   sweepOrder?: BoxReplayOptions['sweepOrder'],
   sleepOrder?: BoxReplayOptions['sleepOrder'],
-  reportJointReactions = false
+  reportJointReactions = false,
+  reportContactEvents = false
 ) {
   const { pendingSplit, ...config } = configuration(r);
   const bodyPool = r.pool(),
@@ -1312,7 +1313,8 @@ function restore(
     trackSubscriptions,
     graphColors,
     meshPairs,
-    overflowContacts
+    overflowContacts,
+    reportContactEvents
   );
   if (graphColors)
     world.solver[r.planar ? 'box2D' : 'box3D'] = {
@@ -1455,6 +1457,7 @@ export function decodeBoxSnapshot(
     | 'distanceReplay'
     | 'reportJointReactions'
     | 'reportHitEvents'
+    | 'reportContactEvents'
     | 'sensorTiming'
     | 'sweepOrder'
     | 'sleepOrder'
@@ -1499,10 +1502,14 @@ export function decodeBoxSnapshot(
       options.sensorTiming,
       options.sweepOrder,
       options.sleepOrder,
-      options.reportJointReactions
+      options.reportJointReactions,
+      options.reportContactEvents
     );
     return {
       ...initial,
+      ...(options.reportContactEvents !== undefined && {
+        reportContactEvents: options.reportContactEvents,
+      }),
       ...(options.reportHitEvents !== undefined && { reportHitEvents: options.reportHitEvents }),
       ...(options.reportJointReactions !== undefined && {
         reportJointReactions: options.reportJointReactions,
@@ -1537,6 +1544,7 @@ export function replayBoxRecording(
     | 'distanceReplay'
     | 'reportJointReactions'
     | 'reportHitEvents'
+    | 'reportContactEvents'
     | 'reportContactImpulses'
     | 'cornerPolicy'
     | 'pairDiscovery'

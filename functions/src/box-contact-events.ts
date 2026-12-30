@@ -14,7 +14,11 @@ import type { SpatialDiscovery } from './box-discovery';
 import type { BoxSurface } from './box-material';
 
 type Pair = { readonly colliderA: ColliderHandle; readonly colliderB: ColliderHandle };
-type Subscription = Pair & { readonly enabled: boolean };
+type Subscription = Pair & {
+  readonly enabled: boolean;
+  /** Subscribed native manifold was active at this frame. Only stored with contact reports. */
+  readonly touching?: boolean;
+};
 type Triple = [number, number, number];
 
 /** Contact lifetimes retained separately from the PhysJS touch and impulse
@@ -112,6 +116,8 @@ export class BoxContactEvents {
         !this.bounds.has(b) ||
         a >= b ||
         typeof enabled !== 'boolean' ||
+        (p.touching !== undefined &&
+          (typeof p.touching !== 'boolean' || (p.touching && !enabled))) ||
         world.colliders.byHandle.get(a)!.body === world.colliders.byHandle.get(b)!.body ||
         this.pairs.has(pairKey(p))
       )
@@ -219,8 +225,11 @@ export class BoxContactEvents {
       pairs,
     };
   }
-  checkpoint(): BoxContactState {
-    return { bounds: this.bounds, pairs: [...this.pairs.values()] };
+  checkpoint(active?: ReadonlyMap<string, unknown>): BoxContactState {
+    const pairs = active
+      ? Array.from(this.pairs, ([key, p]) => ({ ...p, touching: active.has(key) }))
+      : [...this.pairs.values()];
+    return { bounds: this.bounds, pairs };
   }
 
   // Sample at committed detection poses only. CCD trial worlds must never

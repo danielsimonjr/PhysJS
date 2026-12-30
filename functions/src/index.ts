@@ -425,6 +425,7 @@ export {
   type BoxCustomFilter,
 } from './box-filters';
 export type { BoxHitEvent } from './box-hits';
+export type { BoxContactEvent } from './box-transitions';
 export type { BoxContactState } from './box-contact-events';
 export type { BoxSubscriptions } from './box-events';
 export type { BoxIslandState, BoxBodyEvent, BoxSleepEvent } from './box-islands';

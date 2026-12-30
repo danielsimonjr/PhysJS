@@ -8,17 +8,20 @@ import { add, scale, sub, type Vec } from './collision/vector';
 import { pairKey, type SolverBatch } from './dynamics/solver';
 import { getBodyType } from './world/bodies';
 
-/** A subscribed impact in Box endpoint order. A contact slot can be reused. */
-export interface BoxHitEvent {
-  readonly frame: number;
-  /** Zero-based broadphase slot when allocated. This is not a durable contact ID. */
-  readonly contactSlot?: number;
+export interface BoxContactEndpoints {
   readonly colliderA: ColliderHandle;
   readonly colliderB: ColliderHandle;
   readonly bodyA: BodyHandle;
   readonly bodyB: BodyHandle;
   readonly shapeIdA?: bigint;
   readonly shapeIdB?: bigint;
+}
+
+/** A subscribed impact in Box endpoint order. A contact slot can be reused. */
+export interface BoxHitEvent extends BoxContactEndpoints {
+  readonly frame: number;
+  /** Zero-based broadphase slot when allocated. This is not a durable contact ID. */
+  readonly contactSlot?: number;
   /** Box3D material IDs at the selected manifold point. */
   readonly userMaterialIdA?: bigint;
   readonly userMaterialIdB?: bigint;
@@ -46,6 +49,42 @@ function priority(c: ColliderRecord, filter?: BoxShapeFilter) {
     default:
       return 3;
   }
+}
+
+export function boxContactEndpoints(
+  world: World,
+  filters: ReadonlyMap<ColliderHandle, BoxShapeFilter>,
+  x: ColliderHandle,
+  y: ColliderHandle,
+  reversed: boolean
+): BoxContactEndpoints {
+  const spatial = world.dims === 3;
+  const a = world.colliders.byHandle.get(x)!,
+    b = world.colliders.byHandle.get(y)!;
+  const f = filters.get(x),
+    g = filters.get(y);
+  const rank = priority(a, f) - priority(b, g);
+  // Planar candidate pairs are sorted by native shape index. Equal
+  // spatial types retain the target chosen when the proxy pair formed.
+  const swap =
+    rank !== 0
+      ? rank < 0
+      : spatial
+        ? reversed
+        : f?.shapeId !== undefined && g?.shapeId !== undefined && f.shapeId > g.shapeId;
+  const [colliderA, colliderB] = swap ? [y, x] : [x, y];
+  const bodyA = swap ? b.body : a.body,
+    bodyB = swap ? a.body : b.body;
+  const shapeIdA = filters.get(colliderA)?.shapeId,
+    shapeIdB = filters.get(colliderB)?.shapeId;
+  return {
+    colliderA,
+    colliderB,
+    bodyA,
+    bodyB,
+    ...(shapeIdA !== undefined && { shapeIdA }),
+    ...(shapeIdB !== undefined && { shapeIdB }),
+  };
 }
 
 type Sample = SolverBatch['points'][number];
@@ -99,24 +138,9 @@ export class BoxHits {
       for (const [key, p] of best) {
         const pair = slots.get(key);
         const { colliderA: x, colliderB: y } = p.contact;
-        const a = world.colliders.byHandle.get(x)!,
-          b = world.colliders.byHandle.get(y)!;
-        const f = this.filters.get(x),
-          g = this.filters.get(y);
-        const rank = priority(a, f) - priority(b, g);
-        // Planar candidate pairs are sorted by native shape index. Equal
-        // spatial types retain the target chosen when the proxy pair formed.
-        const swap =
-          rank !== 0
-            ? rank < 0
-            : spatial
-              ? !!pair?.reversed
-              : f?.shapeId !== undefined && g?.shapeId !== undefined && f.shapeId > g.shapeId;
-        const [colliderA, colliderB] = swap ? [y, x] : [x, y];
-        const bodyA = swap ? b.body : a.body,
-          bodyB = swap ? a.body : b.body;
-        const shapeIdA = this.filters.get(colliderA)?.shapeId,
-          shapeIdB = this.filters.get(colliderB)?.shapeId;
+        const endpoints = boxContactEndpoints(world, this.filters, x, y, !!pair?.reversed);
+        const { colliderA, colliderB, bodyA, bodyB } = endpoints;
+        const swap = x !== colliderA;
         const userMaterialIdA = spatial ? this.surfaces.get(colliderA)?.userMaterialId : undefined;
         const userMaterialIdB = spatial ? this.surfaces.get(colliderB)?.userMaterialId : undefined;
         const anchor = (side: 'a' | 'b') => {
@@ -131,19 +155,12 @@ export class BoxHits {
           !spatial &&
           getBodyType(world, bodyA) !== 'static' &&
           getBodyType(world, bodyB) === 'static';
-        const base = useB ? bodyB : bodyA;
-        const point = spatial
-          ? scale(add(anchor('a'), anchor('b')), 0.5)
-          : anchor(base === b.body ? 'b' : 'a');
+        const reference = useB !== swap ? 'b' : 'a';
+        const point = spatial ? scale(add(anchor('a'), anchor('b')), 0.5) : anchor(reference);
         hits.push({
           frame,
           ...(pair?.slot !== undefined && { contactSlot: pair.slot }),
-          colliderA,
-          colliderB,
-          bodyA,
-          bodyB,
-          ...(shapeIdA !== undefined && { shapeIdA }),
-          ...(shapeIdB !== undefined && { shapeIdB }),
+          ...endpoints,
           ...(userMaterialIdA !== undefined && { userMaterialIdA }),
           ...(userMaterialIdB !== undefined && { userMaterialIdB }),
           point: triple(point),

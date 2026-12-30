@@ -365,6 +365,30 @@ The [planar](../../functions/tests/fixtures/contact-switch.b2rec) and [spatial](
 
 Creation mode adds a private spatial index for finite Box shapes. It evaluates the padded bounds at committed PhysJS detections and can call the pure custom filter on separated candidates. It uses the native default length scale, a 2 cm speculative margin and shape-dependent padding up to 5 cm. Compound child bounds are reconstructed in world space. Different detection times, rotated compound bounds, simultaneous joint edits, sleeping pairs, deferred filter updates and floating-point thresholds can change contact lifetimes. No native contact IDs are synthesized.
 
+#### Ordered contact transitions
+
+For the begin and end buffers returned by the Box engines, request a separate contact report. This requires ordered constraints and creation-time subscriptions.
+
+```ts
+const run = replayBoxRecording(bytes, {
+  constraintOrder: 'box',
+  contactSubscriptions: 'creation',
+  reportContactEvents: true,
+});
+for (const event of run.contactEvents) {
+  console.log(event.frame, event.type, event.contactSlot, event.shapeIdA, event.shapeIdB);
+  if (event.type === 'contactEnd') console.log('still allocated', event.retained);
+}
+```
+
+A `BoxContactEvent` follows the solver manifold. A speculative gap can produce a begin even when the shapes have yet to overlap or exchange any impulse. `pairEvents` continues to follow PhysJS overlap and subscription rules. Enabling contact reports leaves `pairEvents`, `world.events` and the world checksum unchanged. [Hit events](#ordered-hit-events) have their own switch and require a confirmed impulse.
+
+The native API separates its end and begin buffers. PhysJS lists ends first for each frame. Command removals follow release order, then detection changes follow ascending contact slots within each buffer. `contactSlot` is zero-based and reusable, even in the same frame. `retained` on an end reports whether that contact remained allocated when the touch ended. The original generation-tagged shape IDs remain available on the event even after a shape is destroyed. Handles can then be stale. Mesh contacts identify the first collider of the native child and survive changes in the participating triangles. The report does not synthesize a native contact generation.
+
+Pass the same three options to `decodeBoxSnapshot` for a populated recording. With these options `contactHistory` also saves the subscribed manifold state in `pairs[].touching`, including sleeping contacts. Restore the matching native bindings and histories described above. Include `shapeSlots` from `shapeSlotHistory` for planar slot reuse. Older checkpoints without manifold flags use graph membership and the touch cache, which can miss a sleeping speculative contact. Narrowphase tolerances, recycled manifolds, motion, pre-solve decisions and different proxy ordering can still change transition timing or endpoint order.
+
+[Native traces](../../functions/tests/fixtures/ordered-transitions.txt) cover 81 frames in seven recordings from Box2D 3.2.0 and Box3D 0.1.0. At a 16 mm gap the first circle pair began touching in Box2D. The corresponding spheres waited for overlap in Box3D. The capsule pairs in both engines stayed active across sleep at a 14 mm gap. Two bodies were disabled and one re-enabled before the third detection in the eight-lane controls. The two ends in command order preceded the lower-numbered slots that ended during detection. A [spatial capsule](../../functions/tests/fixtures/ordered-transitions-2.b3rec) crossed a two-triangle seam without a duplicate transition. The [TypeScript and WASM tests](../../functions/tests/box-transitions.test.ts) compare every slot, shape ID and transition in sequence across both empty and populated starts and checkpoint restores. They match 102 begins, 46 retained ends and 41 destroyed ends.
+
 ### Shape and query filters
 
 Replay preserves unsigned 64-bit `categoryBits` and `maskBits` as bigints. A pair normally requires each mask to include a category of the other shape. An equal, nonzero signed `groupIndex` overrides this test for contacts. Positive groups permit collision and negative groups exclude it. Sensor discovery also checks the sensor mask against the visitor category. Queries always check both masks and ignore group overrides. Explosions check only the target category against the blast mask.

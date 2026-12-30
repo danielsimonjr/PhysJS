@@ -37,6 +37,7 @@ import {
 } from './box-filters';
 import { orderedContacts, BoxContactEvents, type BoxContactState } from './box-contact-events';
 import { BoxHits, type BoxHitEvent } from './box-hits';
+import { BoxTransitions, type BoxContactEvent } from './box-transitions';
 import { BoxEvents, type BoxSubscriptions } from './box-events';
 import { sweepPass, type SweepPass } from './collision/contact-simplex';
 import { deferredSweeps } from './box-continuous';
@@ -179,6 +180,8 @@ export interface BoxReplayOptions {
   readonly reportContactImpulses?: boolean;
   /** Reconstruct native hit events in ordered replay. Ordinary events are unchanged. */
   readonly reportHitEvents?: boolean;
+  /** Report native manifold transitions in ordered replay with creation-time subscriptions. */
+  readonly reportContactEvents?: boolean;
   /** Normalized Euler for native turns or the default exponential map. */
   readonly rotationIntegration?: 'exponential' | 'box';
   /** Native IDs exempt from the angular speed cap at the start of replay. */
@@ -512,6 +515,8 @@ export function checkBoxOrder(
     | 'distanceReplay'
     | 'reportJointReactions'
     | 'reportHitEvents'
+    | 'reportContactEvents'
+    | 'contactSubscriptions'
     | 'weldSolver'
     | 'rotationIntegration'
     | 'continuousResponse'
@@ -530,6 +535,15 @@ export function checkBoxOrder(
     throw new TypeError('expected a boolean hit event setting');
   if (options.reportHitEvents && options.constraintOrder !== 'box')
     throw new RangeError('hit event reports require ordered Box replay');
+  if (options.reportContactEvents !== undefined && typeof options.reportContactEvents !== 'boolean')
+    throw new TypeError('expected a boolean contact event setting');
+  if (
+    options.reportContactEvents &&
+    (options.constraintOrder !== 'box' || options.contactSubscriptions !== 'creation')
+  )
+    throw new RangeError(
+      'contact event reports require ordered Box replay and creation-time subscriptions'
+    );
   const { distanceReplay } = options;
   if (
     distanceReplay !== undefined &&
@@ -1200,6 +1214,10 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
     options.contactSubscriptions === 'creation'
       ? new BoxContactEvents(world, shapeParts, surfaces, accepts, options.contactState, discovery)
       : undefined;
+  const transitions =
+    options.reportContactEvents && contacts
+      ? new BoxTransitions(world, contacts, shapeFilters, options.contactState)
+      : undefined;
   const hits = options.reportHitEvents ? new BoxHits(world, shapeFilters, surfaces) : undefined;
   const events = new BoxEvents(
     world,
@@ -1283,7 +1301,10 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
   const advance = options.advance ?? step;
   const patches = world.dims === 3 ? boxPatchMixer(shapeFilters, surfaces, mixed) : undefined;
   const substep: typeof step = (destination, dt) => {
-    if (destination === world && (contacts || mixed)) events.prepare(afterFrame + 1, mixed);
+    if (destination === world && (contacts || mixed)) {
+      transitions?.prepare(afterFrame + 1);
+      events.prepare(afterFrame + 1, mixed);
+    }
     if (!mixed || passes === 1) masses.inertia.beforeSubstep(destination, dt);
     advance(destination, dt, {
       ...control.hooks(options.useContactDefaults, mixed ? passes : undefined),
@@ -1325,6 +1346,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
     if (destination === world) {
       if (mixed) joints.disabledReactions(passes / dt);
       events.commit(afterFrame + 1, frameSensors);
+      transitions?.commit(afterFrame + 1);
       joints.report(afterFrame + 1, mixed);
     }
   };
@@ -1361,7 +1383,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
   }
   recordSweeps(0);
   const contactHistory = new Map<number, BoxContactState>();
-  if (contacts) contactHistory.set(0, contacts.checkpoint());
+  if (contacts) contactHistory.set(0, contacts.checkpoint(transitions?.active));
   const proxyHistory = new Map<number, BoxProxyState>();
   if (proxies) proxyHistory.set(0, proxies.checkpoint());
   const filterHistory = new Map([[0, new Map(shapeFilters)]]);
@@ -1504,7 +1526,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
           orderedSensors?.commit(index, sensorHistory.get(index)!);
           recordSweeps(index);
           if (contacts) {
-            contactHistory.set(index, contacts.checkpoint());
+            contactHistory.set(index, contacts.checkpoint(transitions?.active));
             contactHistory.delete(index - history.capacity);
           }
           if (proxies) {
@@ -1758,6 +1780,10 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
     contactImpulseHistory,
     ...(options.reportHitEvents !== undefined && { reportHitEvents: options.reportHitEvents }),
     hitEvents: hits?.events ?? ([] as BoxHitEvent[]),
+    ...(options.reportContactEvents !== undefined && {
+      reportContactEvents: options.reportContactEvents,
+    }),
+    contactEvents: transitions?.events ?? ([] as BoxContactEvent[]),
     hitSpeedThreshold,
     hitThresholdHistory,
     sensorHistory,

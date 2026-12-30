@@ -1,4 +1,4 @@
-/** Total Lagrangian tetrahedra with multiplicative, isotropic Hencky J2 plasticity. */
+/** Total Lagrangian tetrahedra with multiplicative, Hencky J2 or associated Drucker–Prager plasticity. */
 import {
   type CsrMatrix,
   eigSym3,
@@ -14,6 +14,7 @@ import {
   createSparsePlastic,
   type Plastic,
   type PlasticMaterial,
+  type ResolvedPlasticMaterial,
   type PlasticOptions,
 } from './plastic';
 import type {
@@ -23,6 +24,7 @@ import type {
   SparseSolidSolverOptions,
 } from './solid';
 import { Triplets } from './sparse-solver';
+import { plasticDilation, returnDruckerPrager, type DruckerPragerResponse } from './drucker-prager';
 import type { StructuralElement, TetraElement } from './structure';
 
 /** Inputs for a tetrahedral model with finite plastic deformation. */
@@ -60,12 +62,13 @@ export interface FinitePlasticElementResponse extends FinitePlasticHistory {
   kirchhoff: number[][];
   piola: number[][];
   stress: number[][];
-  /** Yield radius and equivalent stress in Kirchhoff units. */
+  /** Current calibrated yield stress and equivalent stress in Kirchhoff units. */
   yieldStress: number;
   vonMises: number;
   cauchyVonMises: number;
   /** Equivalent plastic strain added in this trial. */
   increment: number;
+  druckerPrager?: DruckerPragerResponse;
 }
 /** Energy and assembled response of a finite plasticity model. */
 export interface FinitePlasticResponse {
@@ -149,12 +152,12 @@ function spectral(basis: Float64Array, values: ArrayLike<number>) {
   return out;
 }
 
-// Sylvester's criterion with det(Cp^-1) = 1 from plastic incompressibility.
-function admissible(c: Float64Array) {
-  return c[0]! > 0 && c[0]! * c[4]! > c[1]! ** 2 && Math.abs(determinant(c) - 1) < 1e-7;
+// Sylvester's criterion and det(Cp^-1) = exp(-2 log Jp).
+function admissible(c: Float64Array, target: number) {
+  return c[0]! > 0 && c[0]! * c[4]! > c[1]! ** 2 && Math.abs(determinant(c) / target - 1) < 1e-7;
 }
 
-function metric(history: FinitePlasticHistory) {
+function metric(history: FinitePlasticHistory, dilation: number) {
   const m = history.inversePlasticMetric;
   if (
     !Array.isArray(m) ||
@@ -163,8 +166,12 @@ function metric(history: FinitePlasticHistory) {
   )
     throw new RangeError('Invalid inverse plastic metric');
   const c = Float64Array.from(m.flat());
-  if (c[1] !== c[3] || c[2] !== c[6] || c[5] !== c[7] || !admissible(c))
-    throw new RangeError('Expected a positive definite isochoric inverse plastic metric');
+  if (c[1] !== c[3] || c[2] !== c[6] || c[5] !== c[7] || !admissible(c, Math.exp(-2 * dilation)))
+    throw new RangeError(
+      dilation
+        ? 'Expected positive definite inverse plastic metric with consistent dilation'
+        : 'Expected a positive definite isochoric inverse plastic metric'
+    );
   return c;
 }
 
@@ -177,7 +184,7 @@ function logSlope(a: number, b: number) {
 
 function response(
   e: Tetra,
-  material: Required<PlasticMaterial>,
+  material: ResolvedPlasticMaterial,
   prior: FinitePlasticHistory,
   u: Float64Array
 ) {
@@ -185,7 +192,8 @@ function response(
   const bulk = lambda + (2 * mu) / 3;
   const { yieldStress: initial, hardening: h } = material;
   const old = scalar('equivalentPlasticStrain', prior.equivalentPlasticStrain, 'nonNegative');
-  const previous = metric(prior);
+  const priorDilation = material.druckerPrager ? plasticDilation(material.druckerPrager, old) : 0;
+  const previous = metric(prior, priorDilation);
   const f = matrix();
   for (const i of axes)
     for (const j of axes) {
@@ -207,7 +215,7 @@ function response(
   eigSym3(beta, q, b);
   if (!beta.every((x) => Number.isFinite(x) && x > 0))
     throw new InvalidDeformation('Invalid elastic stretch');
-  const logJ = Math.log(jacobian);
+  const trialVolume = Math.log(jacobian) - priorDilation;
   const logs = beta.map((x) => 0.5 * Math.log(x));
   const mean = (logs[0]! + logs[1]! + logs[2]!) / 3;
   const trial = logs.map((x) => 2 * mu * (x - mean));
@@ -215,13 +223,28 @@ function response(
   const radius = initial + h * old;
   // Ignore roundoff when re-evaluating an accepted point on the yield surface.
   const excess = equivalent - radius;
+  const cone =
+    material.druckerPrager &&
+    returnDruckerPrager(
+      material.druckerPrager,
+      initial,
+      h,
+      old,
+      mu,
+      bulk,
+      equivalent,
+      bulk * trialVolume
+    );
   const increment =
-    excess > 128 * Number.EPSILON * Math.max(mu, equivalent, radius) ? excess / (3 * mu + h) : 0;
+    cone?.increment ??
+    (excess > 128 * Number.EPSILON * Math.max(mu, equivalent, radius) ? excess / (3 * mu + h) : 0);
   const equivalentPlasticStrain = old + increment;
   const yieldStress = initial + h * equivalentPlasticStrain;
-  const factor = increment ? yieldStress / equivalent : 1;
-  const tau = trial.map((s) => bulk * logJ + factor * s);
-  const elastic = trial.map((s) => logJ / 3 + (factor * s) / (2 * mu));
+  const factor = cone?.factor ?? (increment ? yieldStress / equivalent : 1);
+  const meanStress = cone?.diagnostic.meanStress ?? bulk * trialVolume;
+  const elasticVolume = cone ? meanStress / bulk : trialVolume;
+  const tau = trial.map((s) => meanStress + factor * s);
+  const elastic = trial.map((s) => elasticVolume / 3 + (factor * s) / (2 * mu));
   const kirchhoff = spectral(q, tau);
   const piola = product(kirchhoff, transpose(inverse));
   // An elastic step retains the exact old metric. For plastic loading the
@@ -233,11 +256,13 @@ function response(
       inverseAxes,
       elastic.map((x) => Math.exp(2 * x))
     );
-    const scale = Math.cbrt(determinant(next));
+    // Roundoff correction retains the plastic volume change under associated flow.
+    const target = cone ? Math.exp(-2 * cone.diagnostic.plasticVolumetricStrain) : 1;
+    const scale = Math.cbrt(determinant(next) / target);
     if (!(Number.isFinite(scale) && scale > 0))
       throw new InvalidDeformation('Invalid plastic stretch');
     for (let i = 0; i < 9; i++) next[i]! /= scale;
-    if (!admissible(next)) throw new InvalidDeformation('Ill-conditioned plastic metric');
+    if (!admissible(next, target)) throw new InvalidDeformation('Ill-conditioned plastic metric');
   }
   const result: FinitePlasticElementResponse = {
     type: 'tetra',
@@ -253,6 +278,7 @@ function response(
     increment,
     equivalentPlasticStrain,
     inversePlasticMetric: rows(next),
+    ...(cone && { druckerPrager: cone.diagnostic }),
   };
   const energy = 0.5 * e.volume * tau.reduce((sum, t, i) => sum + t * elastic[i]!, 0);
   return {
@@ -264,7 +290,8 @@ function response(
     tau,
     trial,
     beta,
-    bulk,
+    bulk: cone?.tangentBulk ?? bulk,
+    cone,
     mu,
     factor,
     equivalent,
@@ -285,8 +312,12 @@ function assembleElement(
   const qt = transpose(q),
     pullback = transpose(inverseAxes);
   const gradientsLocal = gradients.map((g) => apply(pullback, g));
-  const correction = increment ? 3 * mu * (h / (3 * mu + h) - factor) : 0;
-  const normal = trial.map((x) => (increment ? x / equivalent : 0));
+  const correction =
+    state.cone?.projection ?? (increment ? 3 * mu * (h / (3 * mu + h) - factor) : 0);
+  const mixed = state.cone?.mixed ?? 0;
+  const normal = trial.map((x) =>
+    increment && state.cone?.diagnostic.branch !== 'apex' ? x / equivalent : 0
+  );
   const shear = matrix();
   for (const i of axes)
     for (const j of axes)
@@ -306,7 +337,8 @@ function assembleElement(
         dt[4 * i] =
           (bulk +
             2 * mu * factor * (Number(i === j) - 1 / 3) +
-            correction * normal[i]! * normal[j]!) *
+            correction * normal[i]! * normal[j]! +
+            mixed * (normal[i]! + normal[j]!)) *
           y[j]!;
         if (i !== j) dt[i + 3 * j] = dt[j + 3 * i] = shear[i + 3 * j]! * beta[i]! * y[i]!;
       }

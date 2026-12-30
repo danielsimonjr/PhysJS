@@ -81,6 +81,10 @@ The following counts come from one Bun run with the default settings. Each spars
 
 The dense and sparse solutions on the first two meshes agreed within 7 × 10⁻¹⁷ m. The largest sparse mesh had a final free residual of 6.90 × 10⁻¹³ N or less. The tests allow 10⁻¹⁰ m displacement error on that mesh to accommodate floating-point variation.
 
+## Pressure-dependent plasticity
+
+For confinement-dependent strength and permanent dilation, set `druckerPrager` on individual tetrahedra. The [Drucker–Prager guide](DRUCKER_PRAGER.md) covers calibration, small and finite strains, sparse assembly, loading examples and measured Chrono 10 force differences. The following J2 models remain the default.
+
 ## Small-strain J2 plasticity
 
 The [two-bar example](../../examples/plastic.yaml) pulls two bars in series to 110 N. Both stretch elastically. Only the first yields, leaving a permanent 1 mm extension when unloaded.
@@ -200,7 +204,7 @@ The optional trial displacement `u` defaults to the accepted `s.displacement`. T
 
 The internal nodal forces integrate P over reference volume. The full dense or CSR tangent differentiates the logarithm in principal axes, including the repeated-eigenvalue limit, the radial return and the geometric contribution from F⁻ᵀ. Exactly on the yield surface a zero increment selects the elastic unloading tangent. The `elastic`, `hardening` and `dissipated` totals in joules integrate ½ τ ∶ e′, Hα²/2 and σ₀α over the original mesh. Holding the previous history fixed, their sum gives the incremental potential used in the line search.
 
-Use displacement control near force maxima. Large compression, extreme distortion or perfect plastic flow can make the tangent singular or indefinite. Inversion and J ≤ 10⁻¹² are invalid. Linear tetrahedra may lock under nearly incompressible response. This law assumes rate-independent isotropic hardening and omits pressure dependence, damage, plastic spin evolution and kinematic hardening. Dense storage caps the mesh at 512 nodes.
+Use displacement control near force maxima. Large compression, extreme distortion or perfect plastic flow can make the tangent singular or indefinite. Inversion and J ≤ 10⁻¹² are invalid. Linear tetrahedra may lock under nearly incompressible response. The J2 law assumes rate-independent isotropic hardening and omits pressure dependence, damage, plastic spin evolution and kinematic hardening. Dense storage caps the mesh at 512 nodes.
 
 ### Analytical and Chrono checks
 

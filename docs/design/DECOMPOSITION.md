@@ -32,7 +32,7 @@ const body = addBody(world, { type: 'dynamic', position, rotation });
 addColliders(world, body, colliders);
 ```
 
-The handles identify individual parts. Queries, sensor events and solver contacts can report more than one part at a shared boundary. Group by body for a whole-object result. The decomposition does not apply shared-face filtering to the compound. For editable grid terrain with suppression of hidden faces, use [voxel grids](COLLIDERS.md#editable-voxel-grids).
+The handles identify individual parts. Queries, sensor events and solver contacts can report more than one part at a shared boundary. Group by body for a whole-object result. For editable grid terrain with suppression of hidden faces, use [voxel grids](COLLIDERS.md#editable-voxel-grids).
 
 ## Geometric partition
 
@@ -49,6 +49,14 @@ The implementation uses floating-point predicates. It translates and scales the 
 Use `decomposeMesh(vertices, indices, { resolution: 48 })` when many boundary planes make a geometric split expensive. The longest bounding-box axis gets the requested number of samples, from 1 to 512. Each other axis uses a proportional whole count rounded up. Sampling tests cell centres by parity along X, merges consecutive occupied runs through Y and then merges matching rectangles through Z. The output consists of solid boxes. This is a different algorithm from Rapier's VHACD and exposes its own controls.
 
 Mass, inertia and surfaces in this mode describe the sampled solid. A thin gap can close and a thin wall can disappear. Curved and sloping boundaries acquire steps. Check clearances using `shapeCast` and compare mass at successive resolutions. Increasing resolution can increase the number of boxes. An empty sample or a result over `maxConvexHulls` raises an error.
+
+## Internal face filtering
+
+Set `fixInternalEdges: true` in the decomposition options or on each participating rectangle, polygon, box or convex polyhedron. This removes spurious contact normals at a cut inside one compound. The default leaves individual parts independent. The option survives geometry edits between supported shapes, serialization and checkpoints.
+
+The solver compares opposing face planes in the common body frame and checks for a shared interval in 2D or a shared area in 3D. At a contact point on that patch it drops a normal if the adjacent solid extends beyond the point in that direction. Coplanar exterior supports, exposed ledges and corner-only joins stay active. Enabled solid neighbors must agree on collision groups, solver groups and contact skin. A shape cast with `slide: true` respects query exclusions when testing neighboring parts. Ordinary overlap queries and sensors still report individual solids. The filter does not reconstruct the exterior of arbitrary overlapping or curved solids, nor does it resolve a body starting deep inside the compound.
+
+The [native samples](../../functions/tests/fixtures/rapier-compound.json) use Rapier 0.21.0 in both dimensions with `CompoundFlags.FIX_INTERNAL_EDGES` off and on. Each frictionless floor consists of two cuboids of half extents (2, 1) or (2, 1, 2) centred at x = ±2 m, y = −1 m. A ball of radius 0.25 m or a box of half extent 0.25 m starts at (−1.25, 0.25) m with horizontal speed 2 m/s under 10 m/s² downward gravity. After 60 steps at 1/60 s, the filtered native balls and PhysJS reach x = 0.75 m within 0.00001 m with unchanged speed. The native boxes slow to 0.458 m/s in 2D and 0.619 m/s in 3D even with the flag. PhysJS retains 2 m/s for both boxes. The [tests](../../functions/tests/compound-faces.test.ts) check these cases separately, plus oblique cuts, partial coverage, sliding casts, worker dispatch and live geometry changes.
 
 ## Measured comparison
 

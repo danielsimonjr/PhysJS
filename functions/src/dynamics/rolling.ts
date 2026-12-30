@@ -1,8 +1,8 @@
-/** Radius-scaled angular resistance, shared by rigid and reduced-coordinate contacts. */
+/** Rolling and spinning resistance, shared by rigid and reduced-coordinate contacts. */
 import { eigSym3 } from '@danielsimonjr/mathts-functions';
-import type { ShapeDescriptor } from '@danielsimonjr/physjs-core';
+import type { CachedImpulse, ShapeDescriptor } from '@danielsimonjr/physjs-core';
 import { hullInnerRadius } from '../collision/hull';
-import { AXES } from '../collision/vector';
+import { AXES, add, dot, scale } from '../collision/vector';
 
 function radius(shape: ShapeDescriptor) {
   if ('borderRadius' in shape) return shape.borderRadius;
@@ -22,63 +22,211 @@ interface Impulse {
   impulse: number;
 }
 
-/** One angular impulse per manifold. Keep the block plain for worker messages. */
+type Angular = NonNullable<CachedImpulse['angular']>;
+type Kind = Exclude<keyof Angular, 'dt'>;
+
+/** The rows of each block share one Euclidean impulse bound. Keep all
+ * fields plain so worker messages preserve the constraint graph. */
 export interface RollingBlock<R> {
+  kind: Kind;
+  axes: number[][];
   length: number;
   normals: R[];
   rows: R[];
   mass: number[][];
+  /** Projection onto the range of the response for singular blocks. */
+  range?: number[][];
+}
+
+interface Point<R> {
+  normal: R;
+  resistance: RollingBlock<R>[];
+  rolling?: RollingBlock<R> | undefined;
+}
+
+type Make<R> = (axis: number[]) => R;
+type Coupling<R> = (a: R, b: R) => number;
+
+function block<R extends Impulse>(
+  kind: Kind,
+  axes: number[][],
+  length: number,
+  normals: R[],
+  make: Make<R>,
+  coupling: Coupling<R>
+): RollingBlock<R> {
+  const rows = axes.map((axis) => make(axis));
+  if (rows.length === 1) {
+    const inverse = coupling(rows[0]!, rows[0]!);
+    return {
+      kind,
+      axes,
+      length,
+      normals,
+      rows,
+      mass: [[inverse > 0 ? 1 / inverse : 0]],
+      ...(inverse <= 0 && { range: [[0]] }),
+    };
+  }
+  // K = J M^-1 J^T on the chosen angular axes. Pad a tangent disk
+  // to 3x3 with zeros. Project warm starts onto mobile modes only.
+  const response = new Array<number>(9).fill(0);
+  rows.forEach((r, i) =>
+    rows.forEach((s, j) => {
+      response[3 * i + j] = coupling(r, s);
+    })
+  );
+  const magnitude = Math.max(...response.map(Math.abs));
+  const eigen = new Float64Array(3),
+    basis = new Float64Array(9);
+  if (magnitude > 0)
+    eigSym3(
+      eigen,
+      basis,
+      response.map((v) => v / magnitude)
+    );
+  const matrix = (inverse: boolean) =>
+    rows.map((_, i) =>
+      rows.map((_, j) =>
+        eigen.reduce((sum, value, k) => {
+          if (value <= 1e-12) return sum;
+          const component = basis[3 * k + i]! * basis[3 * k + j]!;
+          return sum + (inverse ? component / value / magnitude : component);
+        }, 0)
+      )
+    );
+  const singular = eigen.filter((v) => v > 1e-12).length < rows.length;
+  return {
+    kind,
+    axes,
+    length,
+    normals,
+    rows,
+    mass: matrix(true),
+    ...(singular && { range: matrix(false) }),
+  };
+}
+
+/** One length-scaled couple per point, independent of the optional
+ * dimensionless, radius-scaled couple shared across the manifold. */
+export function pointResistance<R extends Impulse>(
+  dims: 2 | 3,
+  normal: R,
+  axis: number[],
+  tangents: number[][],
+  rolling: number,
+  spinning: number,
+  make: Make<R>,
+  coupling: Coupling<R>
+) {
+  const blocks: RollingBlock<R>[] = [];
+  if (rolling)
+    blocks.push(
+      block('rolling', dims === 2 ? [[0, 0, 1]] : tangents, rolling, [normal], make, coupling)
+    );
+  if (spinning && dims === 3)
+    blocks.push(block('spinning', [axis], spinning, [normal], make, coupling));
+  return blocks;
 }
 
 export function rollingBlock<R extends Impulse>(
   dims: 2 | 3,
   length: number,
   normals: R[],
-  make: (axis: number[]) => R,
-  coupling: (a: R, b: R) => number
-): RollingBlock<R> {
-  const rows = (dims === 2 ? [AXES[2]!] : AXES).map((axis) => make([...axis]));
-  if (dims === 2) {
-    const inverse = coupling(rows[0]!, rows[0]!);
-    return { length, normals, rows, mass: [[inverse > 0 ? 1 / inverse : 0]] };
-  }
-  // K = J M^-1 J^T on world angular axes. Invert only mobile modes
-  // so locks and mechanisms with fewer than three movable axes remain valid.
-  const response = rows.flatMap((a) => rows.map((b) => coupling(a, b)));
-  const scale = Math.max(...response.map(Math.abs));
-  const eigen = new Float64Array(3),
-    axes = new Float64Array(9);
-  if (scale > 0)
-    eigSym3(
-      eigen,
-      axes,
-      response.map((v) => v / scale)
-    );
-  const mass = rows.map((_, i) =>
-    rows.map((_, j) =>
-      eigen.reduce(
-        (sum, value, k) =>
-          value > 1e-12 ? sum + (axes[3 * k + i]! * axes[3 * k + j]!) / value / scale : sum,
-        0
-      )
-    )
-  );
-  return { length, normals, rows, mass };
+  make: Make<R>,
+  coupling: Coupling<R>
+) {
+  const axes = (dims === 2 ? [AXES[2]!] : AXES).map((axis) => [...axis]);
+  return block('radius', axes, length, normals, make, coupling);
 }
 
-/** Apply the projected change. The caller updates the row's accumulated impulse. */
-export function sweepRolling<R extends Impulse>(
-  block: RollingBlock<R>,
-  speed: (row: R) => number,
+function multiply(matrix: number[][], vector: number[]) {
+  return matrix.map((r) => r.reduce((s, m, i) => s + m * vector[i]!, 0));
+}
+
+function bound(values: number[], limit: number) {
+  const norm = Math.hypot(...values);
+  if (norm <= limit) return values;
+  const factor = limit / norm;
+  return values.map((v) => v * factor);
+}
+
+function seed<R extends Impulse>(
+  b: RollingBlock<R>,
+  normal: number,
+  prior: Angular,
+  dt: number,
   apply: (row: R, delta: number) => void
 ) {
-  const { rows, normals, mass } = block;
-  const limit = block.length * normals.reduce((sum, r) => sum + r.impulse, 0);
-  const omega = rows.map(speed);
-  const requested = rows.map(
-    (r, i) => r.impulse - mass[i]!.reduce((sum, m, j) => sum + m * omega[j]!, 0)
-  );
-  const norm = Math.hypot(...requested);
-  const factor = norm > limit ? limit / norm : 1;
-  rows.forEach((r, i) => apply(r, requested[i]! * factor - r.impulse));
+  const old = prior[b.kind];
+  if (!old) return;
+  const values = b.axes.map((axis) => dot(axis, old) * (dt / prior.dt));
+  if (!values.every(Number.isFinite)) return;
+  const mobile = b.range ? multiply(b.range, values) : values;
+  const next = bound(mobile, b.length * normal);
+  b.rows.forEach((r, i) => apply(r, next[i]!));
+}
+
+/** Match shared couples one point at a time. Missing or retired points
+ * contribute nothing. Each surviving share is bounded by its own load. */
+export function seedResistance<R extends Impulse>(
+  p: Point<R>,
+  prior: CachedImpulse | undefined,
+  dt: number,
+  apply: (row: R, delta: number) => void
+) {
+  if (!prior?.angular || !(p.normal.impulse > 0)) return;
+  for (const b of p.resistance) seed(b, p.normal.impulse, prior.angular, dt, apply);
+  if (p.rolling) seed(p.rolling, p.normal.impulse, prior.angular, dt, apply);
+}
+
+/** Apply the projected change. The caller updates each row's accumulated impulse. */
+function sweep<R extends Impulse>(
+  b: RollingBlock<R>,
+  speed: ((row: R) => number) | undefined,
+  apply: (row: R, delta: number) => void
+) {
+  const load = b.normals.reduce((sum, r) => sum + r.impulse, 0);
+  const correction = speed && multiply(b.mass, b.rows.map(speed));
+  const requested = b.rows.map((r, i) => r.impulse - (correction?.[i] ?? 0));
+  const next = bound(requested, b.length * load);
+  b.rows.forEach((r, i) => apply(r, next[i]! - r.impulse));
+}
+
+/** Omit speed to clip the existing impulse after a change in normal load. */
+export function sweepResistance<R extends Impulse>(
+  p: Point<R>,
+  speed: ((row: R) => number) | undefined,
+  apply: (row: R, delta: number) => void
+) {
+  for (const b of p.resistance) sweep(b, speed, apply);
+  if (p.rolling && p.rolling.normals.at(-1) === p.normal) sweep(p.rolling, speed, apply);
+}
+
+/** Keep each law separate. A rotating normal must never turn an old
+ * rolling couple into a new twist, or vice versa. */
+export function cacheResistance<R extends Impulse>(p: Point<R>, dt: number): Angular | undefined {
+  if (!p.normal.impulse || !(p.rolling || p.resistance.length)) return;
+  const result: Partial<Record<Kind, number[]>> = {};
+  const collect = (b: RollingBlock<R>, fraction: number) => {
+    const value = b.rows.reduce(
+      (v, r, i) => add(v, scale(b.axes[i]!, r.impulse * fraction)),
+      [0, 0, 0]
+    );
+    if (value.some(Boolean)) result[b.kind] = value;
+  };
+  for (const b of p.resistance) collect(b, 1);
+  if (p.rolling) {
+    const load = p.rolling.normals.reduce((sum, r) => sum + r.impulse, 0);
+    if (load) collect(p.rolling, p.normal.impulse / load);
+  }
+  if (result.radius || result.rolling || result.spinning) return { dt, ...result };
+  return undefined;
+}
+
+export function totalResistance(angular: Angular | undefined) {
+  const zero = [0, 0, 0];
+  return angular
+    ? add(add(angular.rolling ?? zero, angular.spinning ?? zero), angular.radius ?? zero)
+    : zero;
 }

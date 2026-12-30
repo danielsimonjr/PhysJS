@@ -107,14 +107,15 @@ for (const dims of [2, 3] as const) {
   });
 }
 
-it('rejects a non-representable 64-bit membership instead of changing interaction rules', () => {
+it('retains the full 64-bit membership of a newly created shape', () => {
   const data = load(3);
   const start = 48 + inspectBoxRecording(data).snapshotBytes;
   const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
   let pos = start;
   while (view.getUint8(pos) !== 0x40) pos += 4 + (view.getUint32(pos, true) >>> 8);
   view.setBigUint64(pos + 4 + 64, 1n << 45n, true);
-  expect(() => replayBoxCommands(data, createWorld({ dims: 3 }))).toThrow('filter');
+  const result = replayBoxCommands(data, createWorld({ dims: 3 }));
+  expect([...result.shapeFilters.values()][0]!.categoryBits).toBe(1n << 45n);
 });
 
 it('reads recorded angular masks and subscribes to impacts at the recorded speed threshold', () => {

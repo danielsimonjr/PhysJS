@@ -173,7 +173,7 @@ export function createQueryIndex(world: World): QueryIndex {
     handles.sort((a, b) => a - b);
     const byHandle = new Map<ColliderHandle, ColliderRecord>();
     for (const h of handles) byHandle.set(h, scene.colliders.byHandle.get(h)!);
-    return { ...scene, colliders: { next: scene.colliders.next, byHandle } };
+    return { ...scene, colliders: { ...scene.colliders, byHandle } };
   }
   const around = (bounds: Aabb) => select((box) => aabbOverlap(box, bounds));
   const index: QueryIndex = {
@@ -210,7 +210,7 @@ export function createQueryIndex(world: World): QueryIndex {
         Math.hypot(...p.map((x, k) => Math.max(0, box.min[k]! - x, x - box.max[k]!)));
       let best: queries.PointProjection | undefined;
       const byHandle = new Map<ColliderHandle, ColliderRecord>();
-      const leafScene = { ...scene, colliders: { next: scene.colliders.next, byHandle } };
+      const leafScene = { ...scene, colliders: { ...scene.colliders, byHandle } };
       function visit(node: Node, bound: number) {
         if (best && bound > best.distance + COLLISION_DEFAULTS.tolerance) return;
         if ('handle' in node) {

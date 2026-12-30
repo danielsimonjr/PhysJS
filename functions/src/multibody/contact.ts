@@ -16,10 +16,18 @@ import { scalar } from '../continuum/common';
 import { worldInverseInertia } from '../dynamics/sample';
 import { wakeSlot } from '../dynamics/sleep';
 import { projectFrictionCone } from '../dynamics/friction-cone';
-import { rollingBlock, rollingLength, sweepRolling, type RollingBlock } from '../dynamics/rolling';
+import {
+  rollingBlock,
+  rollingLength,
+  pointResistance,
+  seedResistance,
+  sweepResistance,
+  cacheResistance,
+  totalResistance,
+  type RollingBlock,
+} from '../dynamics/rolling';
 import {
   COMBINERS,
-  tangents,
   rigidSweeps,
   type SolverBatch,
   type SolverBody,
@@ -29,7 +37,7 @@ import { queueContactReports } from '../world/events';
 import { requireSlot } from '../world/handles';
 import { columns, type MultibodyFrame } from './dynamics';
 import type { Multibody } from './model';
-import type { prepareMotion } from './step';
+import type { prepareMotion, MotionPhase } from './step';
 import { cacheLinkPoints, contactTangents, linkPatch, linkSeed } from './warm-start';
 
 type Motion = ReturnType<typeof prepareMotion>;
@@ -52,6 +60,8 @@ type ContactMap = ReadonlyMap<BodyHandle, ContactLink>;
 
 /** A positive normal impulse acts on B along contact.normal. The other side receives its opposite. */
 export interface MultibodyContact extends SolvedContact {
+  /** Time from the start of a continuous scene step and duration of this contact solve, in seconds. */
+  readonly substep?: { readonly offset: number; readonly dt: number };
   /** A missing link ID denotes an ordinary world body. */
   readonly linkA: string | undefined;
   readonly linkB: string | undefined;
@@ -367,7 +377,8 @@ export function solveLinkContacts(
   dt: number,
   iterations: number,
   previous: World['solver']['cache'],
-  shared?: { batch: SolverBatch; bodies: ReadonlyMap<number, SolverBody> }
+  shared?: { batch: SolverBatch; bodies: ReadonlyMap<number, SolverBody> },
+  phase: MotionPhase = 'linear'
 ): () => MultibodyContact[] {
   const options = world.solver.options;
   const { slop, baumgarte, restitutionThreshold } = options ?? SOLVER_DEFAULTS;
@@ -401,8 +412,9 @@ export function solveLinkContacts(
       const gain =
         stiffness !== undefined && depth >= 0 ? dt * stiffness + (options?.contactDamping ?? 0) : 0;
       const compliance = gain ? 1 / (dt * gain) : 0;
-      const rebound = speed < -restitutionThreshold ? -restitution * speed : 0;
-      const recovery = (baumgarte * Math.max(0, depth - slop)) / dt;
+      const rebound =
+        phase !== 'smooth' && speed < -restitutionThreshold ? -restitution * speed : 0;
+      const recovery = phase === 'impact' ? 0 : (baumgarte * Math.max(0, depth - slop)) / dt;
       const compression =
         !gain && depth >= 0 && options?.frictionModel === 'compression' && rebound > recovery;
       const target = gain
@@ -414,16 +426,22 @@ export function solveLinkContacts(
             : Math.max(rebound, recovery);
       const cap = compliance || !normal.constrained ? Infinity : normal.maxSpeed();
       const frictionRows = friction ? tangentAxes.map((d) => axis(d)) : [];
-      const resistance: { row: Row; scale: number }[] = [];
-      if (rolling)
-        for (const d of tangents(n)) resistance.push({ row: axis(d, true), scale: rolling });
-      if (spinning) resistance.push({ row: axis(n, true), scale: spinning });
+      const resistance = pointResistance(
+        world.dims,
+        normal,
+        n,
+        tangentAxes,
+        rolling,
+        spinning,
+        (d) => axis(d, true),
+        (x, y) => x.coupling(y)
+      );
       return {
         contact,
         position,
         entry: normal.inverse > 1e-15 ? match?.(position) : undefined,
         normal,
-        approachSpeed: Math.max(0, -speed),
+        approachSpeed: phase === 'smooth' ? 0 : Math.max(0, -speed),
         target: Math.min(target, cap),
         rebound: compression ? Math.min(rebound, cap) : undefined,
         reboundCapped: rebound >= cap,
@@ -478,6 +496,18 @@ export function solveLinkContacts(
     }
     apply(n, seed.normal);
     for (const [i, t] of p.frictionRows.entries()) apply(t, seed.tangents[i]!);
+    seedResistance(p, p.entry?.prior, dt, (r, amount) => {
+      if (!amount) return;
+      // A locked stop can otherwise retain the old torque indefinitely
+      // with zero relative angular speed.
+      if (
+        r.constrained &&
+        !r.minimumInverse &&
+        Math.abs(r.trial(amount).speed - r.speed()) <= 1e-12
+      )
+        return;
+      apply(r, amount);
+    });
   }
   const rigid = shared && rigidSweeps(shared.batch);
   for (let i = 0; i < iterations; i++) {
@@ -503,13 +533,7 @@ export function solveLinkContacts(
           p.frictionRows.forEach((r, j) => apply(r, factor * desired[j]! - r.impulse));
         }
       }
-      for (const { row: r, scale: coefficient } of p.resistance) {
-        if (r.inverse <= 1e-15) continue;
-        const max = normal.impulse * coefficient;
-        apply(r, Math.max(-max, Math.min(max, r.impulse - r.speed() / r.inverse)) - r.impulse);
-      }
-      if (p.rolling && p.rolling.normals.at(-1) === normal)
-        sweepRolling(p.rolling, (r) => r.speed(), apply);
+      if (p.rolling || p.resistance.length) sweepResistance(p, (r) => r.speed(), apply);
     }
   }
   // Compression freezes friction. A rebound at either kind of contact
@@ -539,17 +563,12 @@ export function solveLinkContacts(
   return () => {
     // These manifolds bypass the ordinary rigid-body solver. Report their
     // initial approach speeds with the final impulses, including rebound.
-    cacheLinkPoints(world, points);
+    // A collision impulse is not a steady support force. Reusing it at
+    // the next, much longer duration would amplify it by the step ratio.
+    if (phase !== 'impact') cacheLinkPoints(world, points);
     queueContactReports(world, points, dt);
     const total = (rows: Row[]) =>
       rows.reduce((sum, r) => add(sum, scale(r.direction, r.impulse)), [0, 0, 0]);
-    // Report each point's share of the common rolling couple so the sum is exact.
-    const angularImpulse = (p: (typeof points)[number]) => {
-      const torque = total(p.resistance.map((r) => r.row));
-      if (!p.rolling) return torque;
-      const load = p.rolling.normals.reduce((sum, r) => sum + r.impulse, 0);
-      return load ? add(torque, scale(total(p.rolling.rows), p.normal.impulse / load)) : torque;
-    };
     return points.map((p) => ({
       contact: p.contact,
       persisted: p.entry?.prior !== undefined,
@@ -559,7 +578,7 @@ export function solveLinkContacts(
       normalImpulse: p.normal.impulse,
       normalForce: p.normal.impulse / dt,
       impulse: total([p.normal, ...p.frictionRows]),
-      angularImpulse: angularImpulse(p),
+      angularImpulse: totalResistance(cacheResistance(p, dt)),
     }));
   };
 }

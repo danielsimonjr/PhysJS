@@ -63,6 +63,10 @@ interface InteractionSettings extends ContactEventThresholds {
 
 /** What `addCollider` takes. */
 export interface ColliderDescriptor extends InteractionSettings {
+  /** Suppress internal contact normals between opted-in, faceted parts of this body. */
+  readonly fixInternalEdges?: boolean;
+  /** Rounded shapes only. The default full model includes the outer border. */
+  readonly massModel?: 'full' | 'core';
   /** Velocity of the surface in collider-local coordinates, m/s. Only tangential motion drives contact. */
   readonly surfaceVelocity?: NumericInput;
   /** Neighboring vertices in segment-local coordinates for one-sided endpoint filtering. */
@@ -88,7 +92,14 @@ export type VoxelGridHandle = number & { readonly __physjsBrand: 'VoxelGridHandl
 /** Shared material and interaction settings for a sparse grid's packed solids. */
 export type VoxelSettings = Omit<
   ColliderDescriptor,
-  'shape' | 'offset' | 'rotation' | 'oneSided' | 'ghostBefore' | 'ghostAfter'
+  | 'shape'
+  | 'offset'
+  | 'rotation'
+  | 'fixInternalEdges'
+  | 'massModel'
+  | 'oneSided'
+  | 'ghostBefore'
+  | 'ghostAfter'
 >;
 
 export interface VoxelGridRecord {
@@ -98,6 +109,8 @@ export interface VoxelGridRecord {
   readonly cells: readonly (readonly number[])[];
   readonly settings: VoxelSettings;
   readonly neighbors: readonly VoxelGridHandle[];
+  /** Rest offsets in cells for links to grids on other bodies, keyed by grid. */
+  readonly neighborShifts?: ReadonlyMap<VoxelGridHandle, readonly number[]>;
   readonly handles: readonly ColliderHandle[];
 }
 
@@ -108,10 +121,23 @@ export interface VoxelBlock {
   readonly min: readonly number[];
   readonly max: readonly number[];
   readonly hidden: readonly (readonly [number, number, readonly number[], readonly number[]])[];
+  /** Faces covered only while a separate chunk remains aligned and active. */
+  readonly adjacent?: readonly {
+    readonly body: BodyHandle;
+    readonly collider: ColliderHandle;
+    readonly offset: readonly number[];
+    readonly patch: VoxelBlock['hidden'][number];
+  }[];
 }
 
 /** A stored collider and its mass properties from MathTS `massProperties`. */
 export interface ColliderRecord extends InteractionSettings {
+  /** Treat adjacent compatible parts on this body as a union during contact. */
+  readonly fixInternalEdges?: boolean;
+  /** Omitted for the default full-volume model. */
+  readonly massModel?: 'core';
+  /** Shift from the geometry origin to the core centroid, in body axes (m). */
+  readonly centroidOffset?: readonly [number, number, number];
   /** Present only on a packed solid owned by a sparse grid. */
   readonly voxel?: VoxelBlock;
   /** Present only on segments whose topology belongs to an attached chain. */

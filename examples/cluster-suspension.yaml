@@ -1,0 +1,54 @@
+version: 1
+world:
+  dims: 2
+  gravity: [0, -9.81]
+assets:
+  - id: weight
+    body: { type: dynamic, mass: 1 }
+instances:
+  - id: payload
+    asset: weight
+    position: [0.2, 0]
+softBodies:
+  - id: rack
+    mesh:
+      type: mesh
+      positions: [[-0.5, 1], [0.5, 1]]
+  - id: bar
+    mesh:
+      type: mesh
+      positions: [[-0.5, 0], [0.5, 0]]
+      edges: [[0, 1]]
+    material: { edgeHertz: 80, dampingRatio: 0.9 }
+softClusters:
+  - id: support
+    body: rack
+    particles: [0, 1]
+    pinned: true
+  - id: platform
+    body: bar
+    particles: [0, 1]
+softClusterJoints:
+  - id: left
+    cluster: support
+    targetCluster: platform
+    type: spring
+    anchorA: [-0.5, 0]
+    anchorB: [-0.5, 0]
+    restLength: 1
+    stiffness: 150
+    damping: 25
+  - id: right
+    cluster: support
+    targetCluster: platform
+    type: spring
+    anchorA: [0.5, 0]
+    anchorB: [0.5, 0]
+    restLength: 1
+    stiffness: 150
+    damping: 25
+  - id: hook
+    cluster: platform
+    body: payload
+    type: revolute
+    anchorA: [0.2, 0]

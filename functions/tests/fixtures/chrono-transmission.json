@@ -1,0 +1,122 @@
+[
+  {
+    "type": "pulley",
+    "ratio": 0.5,
+    "mount": "fixed",
+    "frame": 60,
+    "omegaA": 4.615384615,
+    "omegaB": 2.307692308,
+    "vx": 0.0,
+    "vy": 0.0
+  },
+  {
+    "type": "pulley",
+    "ratio": 0.5,
+    "mount": "free",
+    "frame": 2,
+    "omegaA": 4.772727273,
+    "omegaB": 1.363636364,
+    "vx": 0.672281794,
+    "vy": 0.113636364
+  },
+  {
+    "type": "pulley",
+    "ratio": 1.0,
+    "mount": "fixed",
+    "frame": 60,
+    "omegaA": 3.75,
+    "omegaB": 3.75,
+    "vx": -0.0,
+    "vy": 0.0
+  },
+  {
+    "type": "pulley",
+    "ratio": 1.0,
+    "mount": "free",
+    "frame": 2,
+    "omegaA": 4.2,
+    "omegaB": 2.4,
+    "vx": 1.2,
+    "vy": 0.0
+  },
+  {
+    "type": "pulley",
+    "ratio": 2.0,
+    "mount": "fixed",
+    "frame": 60,
+    "omegaA": 2.142857143,
+    "omegaB": 4.285714286,
+    "vx": 0.0,
+    "vy": -0.0
+  },
+  {
+    "type": "pulley",
+    "ratio": 2.0,
+    "mount": "free",
+    "frame": 2,
+    "omegaA": 2.837837838,
+    "omegaB": 3.243243243,
+    "vx": 1.528879527,
+    "vy": -0.540540541
+  },
+  {
+    "type": "gear",
+    "ratio": 0.5,
+    "mount": "fixed",
+    "frame": 60,
+    "omegaA": 4.615384615,
+    "omegaB": -2.307692308,
+    "vx": 0.0,
+    "vy": 0.0
+  },
+  {
+    "type": "gear",
+    "ratio": 0.5,
+    "mount": "free",
+    "frame": 2,
+    "omegaA": 4.672131148,
+    "omegaB": -1.967213115,
+    "vx": -0.0,
+    "vy": -0.491803279
+  },
+  {
+    "type": "gear",
+    "ratio": 1.0,
+    "mount": "fixed",
+    "frame": 60,
+    "omegaA": 3.75,
+    "omegaB": -3.75,
+    "vx": 0.0,
+    "vy": -0.0
+  },
+  {
+    "type": "gear",
+    "ratio": 1.0,
+    "mount": "free",
+    "frame": 2,
+    "omegaA": 4.0,
+    "omegaB": -3.0,
+    "vx": -0.0,
+    "vy": -1.0
+  },
+  {
+    "type": "gear",
+    "ratio": 2.0,
+    "mount": "fixed",
+    "frame": 60,
+    "omegaA": 2.142857143,
+    "omegaB": -4.285714286,
+    "vx": 0.0,
+    "vy": -0.0
+  },
+  {
+    "type": "gear",
+    "ratio": 2.0,
+    "mount": "free",
+    "frame": 2,
+    "omegaA": 2.837837838,
+    "omegaB": -3.243243243,
+    "vx": -0.0,
+    "vy": -1.621621622
+  }
+]

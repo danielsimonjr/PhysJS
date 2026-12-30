@@ -13,6 +13,14 @@ import type {
   WorldOptions,
 } from '@danielsimonjr/physjs-core';
 import { parseDocument, stringify } from 'yaml';
+import {
+  applyHydraulicActuator,
+  getHydraulicMotion,
+  hydraulicResponse,
+  type HydraulicAttachment,
+  type HydraulicOptions,
+  type HydraulicState,
+} from './hydraulics';
 import { skinNames, instantiateSoftBody, type ScenarioSoftBody } from './soft-scenario';
 import {
   bindSoftSkin,
@@ -22,6 +30,14 @@ import {
   type SoftSkinOptions,
 } from './continuum/soft-binding';
 import type { SoftBody } from './continuum/soft-body';
+import { setSoftClusterTarget, type SoftCluster } from './continuum/soft-cluster';
+import type { SoftClusterJoint } from './continuum/soft-cluster-joint';
+import {
+  instantiateSoftCluster,
+  instantiateSoftClusterJoint,
+  type ScenarioSoftCluster,
+  type ScenarioSoftClusterJoint,
+} from './soft-cluster-scenario';
 import { addJoint } from './joints/joints';
 import {
   createSoil,
@@ -44,6 +60,12 @@ import { setAxisLocks, type AxisLocks } from './world/mobility';
 import { rejectUnknownKeys, requireRecord } from './world/validate';
 
 export type { ScenarioSoftBody, ScenarioSoftMesh } from './soft-scenario';
+export {
+  getScenarioSoftClusterMesh,
+  type ScenarioSoftCluster,
+  type ScenarioSoftClusterMesh,
+  type ScenarioSoftClusterJoint,
+} from './soft-cluster-scenario';
 export type ScenarioFormat = 'json' | 'yaml';
 
 /** One named, one-sided planar chain in the asset's local coordinates. */
@@ -82,6 +104,40 @@ export interface ScenarioInstance extends Pick<
   /** Replace the asset's locks, or pass an empty object to clear them. */
   readonly axisLocks?: AxisLocks;
   readonly solver?: BodySolverOptions;
+}
+
+export interface ScenarioHydraulic extends Omit<HydraulicAttachment, 'bodyA' | 'bodyB'> {
+  readonly id: string;
+  readonly bodyA: string;
+  readonly bodyB: string;
+  readonly options: HydraulicOptions;
+  readonly state: HydraulicState;
+}
+
+export interface LoadedHydraulic {
+  readonly attachment: HydraulicAttachment;
+  readonly options: HydraulicOptions;
+  state: HydraulicState;
+}
+
+/** Queue one named actuator load and retain its pressure and spool state. */
+export function applyScenarioHydraulic(
+  scene: LoadedScenario,
+  id: string,
+  command: number,
+  dt: number
+) {
+  const binding = resolve(scene.hydraulics, id, 'hydraulic actuator');
+  const result = applyHydraulicActuator(
+    scene.world,
+    binding.attachment,
+    binding.options,
+    binding.state,
+    command,
+    dt
+  );
+  binding.state = result.next;
+  return result;
 }
 
 export interface ScenarioJoint extends Omit<JointDescriptor, 'bodyA' | 'bodyB'> {
@@ -135,15 +191,28 @@ export interface ScenarioSoftSkin {
     | { readonly mode: 'refine'; readonly subdivisions?: number };
 }
 
+/** Join grids after their instance poses have been resolved. */
+export interface ScenarioVoxelLink {
+  readonly instanceA: string;
+  readonly gridA: string;
+  readonly instanceB: string;
+  readonly gridB: string;
+  readonly shift?: NumericInput;
+}
+
 export interface Scenario {
   readonly version: 1;
   readonly world: Omit<WorldOptions, 'initialBodyCapacity'>;
   readonly assets: readonly ScenarioAsset[];
   readonly instances: readonly ScenarioInstance[];
+  readonly voxelLinks?: readonly ScenarioVoxelLink[];
   readonly joints?: readonly ScenarioJoint[];
   readonly controllers?: readonly ScenarioController[];
+  readonly hydraulics?: readonly ScenarioHydraulic[];
   readonly softBodies?: readonly ScenarioSoftBody[];
   readonly softSkins?: readonly ScenarioSoftSkin[];
+  readonly softClusters?: readonly ScenarioSoftCluster[];
+  readonly softClusterJoints?: readonly ScenarioSoftClusterJoint[];
   readonly soils?: readonly ScenarioSoil[];
 }
 
@@ -155,9 +224,13 @@ export interface LoadedScenario {
   readonly voxelGrids: ReadonlyMap<string, ReadonlyMap<string, VoxelGridHandle>>;
   readonly joints: ReadonlyMap<string, JointHandle>;
   readonly controllers: ReadonlyMap<string, LoadedController>;
+  readonly hydraulics: ReadonlyMap<string, LoadedHydraulic>;
   /** Advance these together with stepSoftBodies on the same world. */
   readonly softBodies: ReadonlyMap<string, SoftBody>;
   readonly softSkins: ReadonlyMap<string, SoftSkin>;
+  readonly softClusters: ReadonlyMap<string, SoftCluster>;
+  /** Includes removed joints. Filter by isSoftClusterJointLive before stepping. */
+  readonly softClusterJoints: ReadonlyMap<string, SoftClusterJoint>;
   readonly soils: ReadonlyMap<string, LoadedSoil>;
   readonly scenario: Scenario;
 }
@@ -167,10 +240,14 @@ const rootKeys = new Set([
   'world',
   'assets',
   'instances',
+  'voxelLinks',
   'joints',
   'controllers',
+  'hydraulics',
   'softBodies',
   'softSkins',
+  'softClusters',
+  'softClusterJoints',
   'soils',
 ]);
 const wheeledKeys = new Set(['id', 'type', 'chassis', 'options']);
@@ -320,6 +397,23 @@ function build(scenario: Scenario): LoadedScenario {
     if (attached.voxelGrids.size) voxelGrids.set(id, attached.voxelGrids);
     if (attached.chains.size) chains.set(id, attached.chains);
   }
+  if (scenario.voxelLinks !== undefined) {
+    if (!Array.isArray(scenario.voxelLinks))
+      throw new TypeError('expected an array of voxel links');
+    const grid = (instance: string, id: string) =>
+      resolve(resolve(voxelGrids, instance, 'voxel instance'), id, 'voxel grid');
+    const keys = new Set(['instanceA', 'gridA', 'instanceB', 'gridB', 'shift']);
+    for (const link of scenario.voxelLinks as readonly ScenarioVoxelLink[]) {
+      requireRecord('voxel link', link);
+      rejectUnknownKeys('voxel link', link, keys);
+      combineVoxelStates(
+        world,
+        grid(link.instanceA, link.gridA),
+        grid(link.instanceB, link.gridB),
+        link.shift
+      );
+    }
+  }
   const joints = new Map<string, JointHandle>();
   for (const joint of rows('joints', scenario.joints ?? []).values()) {
     const { id, bodyA, bodyB, ...descriptor } = joint;
@@ -331,6 +425,18 @@ function build(scenario: Scenario): LoadedScenario {
         bodyB: resolve(bodies, bodyB, 'instance'),
       })
     );
+  }
+  const hydraulics = new Map<string, LoadedHydraulic>();
+  for (const [id, spec] of rows('hydraulics', scenario.hydraulics ?? [])) {
+    const { id: _, bodyA, bodyB, state, options, ...pins } = spec;
+    const attachment = {
+      ...pins,
+      bodyA: resolve(bodies, bodyA, 'instance'),
+      bodyB: resolve(bodies, bodyB, 'instance'),
+    };
+    const { stroke, speed } = getHydraulicMotion(world, attachment);
+    hydraulicResponse(options, state, { stroke, speed, command: 0 });
+    hydraulics.set(id, { attachment, options, state: structuredClone(state) });
   }
   const controllers = new Map<string, LoadedController>();
   for (const c of rows('controllers', scenario.controllers ?? []).values()) {
@@ -363,6 +469,20 @@ function build(scenario: Scenario): LoadedScenario {
     } else softSkins.set(spec.id, bindSoftSkin(body, binding));
     skinNames.set(softSkins.get(spec.id)!, spec.id);
   }
+  const softClusters = new Map<string, SoftCluster>();
+  const clusters = rows('soft clusters', scenario.softClusters ?? []);
+  for (const spec of clusters.values()) {
+    const body = resolve(softBodies, spec.body, 'soft body');
+    const meshes = rows('soft cluster meshes', spec.meshes ?? []);
+    softClusters.set(spec.id, instantiateSoftCluster(body, spec, meshes));
+  }
+  // Membership can overlap. Finish every pin override before validating
+  // and assigning targets so no later release silently cancels a target.
+  for (const { id, target } of clusters.values())
+    if (target) setSoftClusterTarget(softClusters.get(id)!, target.position, target.rotation);
+  const softClusterJoints = new Map<string, SoftClusterJoint>();
+  for (const spec of rows('soft cluster joints', scenario.softClusterJoints ?? []).values())
+    softClusterJoints.set(spec.id, instantiateSoftClusterJoint(spec, softClusters, bodies));
   const soils = new Map<string, LoadedSoil>();
   for (const spec of rows('soils', scenario.soils ?? []).values()) {
     rejectUnknownKeys('soil', spec, new Set(['id', 'options', 'loads']));
@@ -383,8 +503,11 @@ function build(scenario: Scenario): LoadedScenario {
     voxelGrids,
     joints,
     controllers,
+    hydraulics,
     softBodies,
     softSkins,
+    softClusters,
+    softClusterJoints,
     soils,
     scenario,
   };

@@ -203,6 +203,7 @@ it('merges per-instance JSON and YAML overrides and checkpoints live edits', () 
     dominanceGroup: 0,
     dominanceMotion: 'moving',
     additionalPgsIterations: 3,
+    additionalSolverIterations: 0,
     ccdEnabled: false,
     softCcdPrediction: 0,
     canSleep: true,

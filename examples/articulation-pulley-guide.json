@@ -1,0 +1,45 @@
+{
+  "world": { "dims": 3, "gravity": [0, 0, 0] },
+  "support": {
+    "gravity": [0, 0, 0],
+    "links": [
+      { "id": "hub", "type": "fixed", "origin": [-0.25, 0, 0], "mass": 1, "inertia": [1, 1, 1] }
+    ]
+  },
+  "carriage": {
+    "gravity": [0, 0, 0],
+    "links": [
+      {
+        "id": "hub",
+        "type": "prismatic",
+        "origin": [0.25, 0, 0],
+        "axis": [0, 1, 0],
+        "mass": 1,
+        "inertia": [1, 1, 1],
+        "speed": 3
+      }
+    ]
+  },
+  "load": {
+    "gravity": [0, 0, 0],
+    "links": [
+      {
+        "id": "hub",
+        "type": "prismatic",
+        "origin": [0, -1, 0],
+        "axis": [0, 1, 0],
+        "mass": 2,
+        "inertia": [1, 1, 1]
+      }
+    ]
+  },
+  "guide": { "link": "hub", "radius": 0.25, "axis": [0, 0, 1], "winding": "ccw" },
+  "joint": {
+    "id": "cable",
+    "type": "rope",
+    "linkA": "hub",
+    "linkB": "hub",
+    "maxLength": 2.7853981633974483
+  },
+  "dt": 0.1
+}

@@ -10,6 +10,13 @@ import { PLANAR_VIEWS } from '../world/planar';
 import { readValue } from '../world/validate';
 import { isHalfSpace } from './half-space';
 import { proximity, type Proximity } from './narrowphase';
+import {
+  checkRayOptions,
+  normalizeRay,
+  rayOnPose,
+  type SurfaceRayHit,
+  type SurfaceRayOptions,
+} from './local-ray';
 import { makePose } from './pose';
 import { boundaryProjection, type SurfaceProjection } from './projection';
 import { shapeProxy, type Proxy } from './proxy';
@@ -104,6 +111,39 @@ function rotation(dims: number, value?: NumericInput, label = 'rotation') {
   const size = Math.max(...q.map(Math.abs));
   if (!size) throw new RangeError(label + ' must be nonzero');
   return q.map((x) => x / size);
+}
+
+export interface ShapeRayHit extends SurfaceRayHit {
+  /** Parameter t of origin + direction * t. */
+  readonly timeOfImpact: number;
+}
+
+/** Intersect an independently placed shape without creating a world. Direction
+ * can be a velocity or displacement. The limit bounds the ray parameter. */
+export function castRayOnShape(
+  target: ShapePose,
+  origin: NumericInput,
+  direction: NumericInput,
+  maxTimeOfImpact = Infinity,
+  options?: SurfaceRayOptions
+): ShapeRayHit | undefined {
+  validateShape(target.shape);
+  checkRayOptions(options);
+  const dims = SHAPES.find((row) => row.type === target.shape.type)!.dims;
+  const pose = makePose(vector(dims, 'position', target.position), rotation(dims, target.rotation));
+  const read = (name: string, v: NumericInput) => {
+    const value = readValue(name, v, { components: dims, rule: 'finite' });
+    return dims === 2 ? PLANAR_VIEWS.vector.lift(value) : value;
+  };
+  const o = read('origin', origin);
+  const { direction: d, speed } = normalizeRay(read('direction', direction));
+  if (!(typeof maxTimeOfImpact === 'number' && maxTimeOfImpact >= 0))
+    throw new RangeError('maxTimeOfImpact must be non-negative');
+  const hit = rayOnPose(copyShape(target.shape), pose, o, d, Infinity, options)?.hit;
+  if (!hit) return;
+  const timeOfImpact = hit.distance / speed;
+  if (!Number.isFinite(timeOfImpact) || timeOfImpact > maxTimeOfImpact) return;
+  return { ...hit, timeOfImpact };
 }
 
 /** Project onto a placed shape boundary without a world. Point and normal

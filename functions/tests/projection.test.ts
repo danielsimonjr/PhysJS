@@ -9,6 +9,7 @@ import {
   projectPoint,
   projectPointAndGetFeature,
   projectPointOnShape,
+  castRayOnShape,
   createQueryIndex,
   raycast,
   raycastAll,
@@ -163,8 +164,19 @@ for (const { type, dims } of SHAPES) {
         expect(index.raycast(point, direction, 20, options)).toEqual(ray);
         expect(Math.abs(ray.distance - Number(t[10]))).toBeLessThan(radius ? 0.0016 : 2.1e-6);
         expect(ray.feature).toBeDefined();
+        const direct = castRayOnShape({ shape, position }, point, direction, Infinity, {
+          ...options,
+          rayConvention: 'rapier',
+        })!;
+        expect(direct.distance).toBeCloseTo(ray.distance, 10);
+        expect(direct.timeOfImpact * Math.hypot(...direction)).toBeCloseTo(ray.distance, 10);
+        expect(direct.localPoint).toBeDefined();
         if (t[11] !== 'Unknown') {
           expect(t[11]!.toLowerCase()).toBe(ray.feature!.type);
+          expect(direct.feature!.id).toBe(Number(t[12]));
+          expect(
+            index.raycast(point, direction, 20, { ...options, rayConvention: 'rapier' })!.feature
+          ).toEqual(direct.feature);
           if (type !== 'box' && type !== 'rectangle') expect(ray.feature!.id).toBe(Number(t[12]));
         }
       }

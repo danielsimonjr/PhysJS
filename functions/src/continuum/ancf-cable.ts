@@ -19,6 +19,7 @@ export {
   ancfCableFrameReactions,
   type AncfCableFrame,
   type AncfCableFrameReaction,
+  type AncfCableGuide,
 } from './ancf-cable-frame';
 import { Triplets } from './sparse-solver';
 import type { SolidSolverOptions, SparseSolidSolverOptions, SparseSolidSolveResult } from './solid';

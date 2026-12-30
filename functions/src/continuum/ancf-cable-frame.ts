@@ -8,11 +8,19 @@ import type { SpatialAdd } from './spatial-linear';
 type Cable = AncfCable | SparseAncfCable;
 type Coordinates = Pick<Cable, 'rest' | 'free'>;
 
+/** A line permits motion along its axis. A plane permits motion perpendicular
+ * to its normal. Both pass through the frame's position. */
+export type AncfCableGuide =
+  | { readonly type: 'line'; readonly axis: readonly number[] }
+  | { readonly type: 'plane'; readonly normal: readonly number[] };
+
 /** Absolute attachment targets. Either triplet may be specified separately.
  * Parallelism leaves the magnitude of the material slope unconstrained. */
 export interface AncfCableFrame {
   readonly node: number;
   readonly position?: readonly number[];
+  /** Optional frictionless guide through position, in world coordinates. */
+  readonly guide?: AncfCableGuide;
   readonly direction?: readonly number[];
 }
 
@@ -40,14 +48,36 @@ function direction(v: readonly number[]) {
   return a.map((x) => x / n);
 }
 
+export function guideAxis(g: AncfCableGuide) {
+  return g.type === 'line' ? g.axis : g.normal;
+}
+
+export function guideInput(g: AncfCableGuide, saved = false): AncfCableGuide {
+  fields('cable guide', g, ['type', g?.type === 'line' ? 'axis' : 'normal']);
+  if (g.type !== 'line' && g.type !== 'plane')
+    throw new RangeError('Expected a cable line or plane');
+  const a = guideAxis(g),
+    d = direction(a);
+  // Local directions in a checkpoint are already normalized. Retain
+  // their components exactly to preserve subsequent replay.
+  if (saved && Math.abs(Math.hypot(...a) - 1) > 1e-12)
+    throw new RangeError('Invalid saved cable guide');
+  const axis = Object.freeze(saved ? [...a] : d);
+  return g.type === 'line'
+    ? Object.freeze({ type: 'line', axis })
+    : Object.freeze({ type: 'plane', normal: axis });
+}
+
 /** Check for duplicate equations, including conflicts with axis restraints. */
 export function frameInput(c: Coordinates, frames: readonly AncfCableFrame[]) {
   if (!Array.isArray(frames)) throw new TypeError('Expected cable frames');
   const available = new Set(c.free);
   return Object.freeze(
     Array.from(frames, (frame: AncfCableFrame) => {
-      fields('cable frame', frame, ['node', 'position', 'direction']);
-      const { node, position, direction: d } = frame;
+      fields('cable frame', frame, ['node', 'position', 'direction', 'guide']);
+      const { node, position, direction: d, guide } = frame;
+      if (guide !== undefined && position === undefined)
+        throw new RangeError('A cable guide requires a position');
       if (
         !Number.isSafeInteger(node) ||
         node < 0 ||
@@ -67,6 +97,7 @@ export function frameInput(c: Coordinates, frames: readonly AncfCableFrame[]) {
           position: Object.freeze(vector('cable frame position', position)),
         }),
         ...(d !== undefined && { direction: Object.freeze(direction(d)) }),
+        ...(guide !== undefined && { guide: guideInput(guide) }),
       });
     })
   );
@@ -96,12 +127,13 @@ export function ancfCableFrameReactions(c: Cable): AncfCableFrameReaction[] {
 // An adaptive call describes one motion independent of the accepted steps.
 // Unoriented target lines use the acute arc, via normalized interpolation.
 export function framePath(c: Cable, t: number) {
-  return frameInput(c, c.frames!).map(({ node, position, direction: d }) => {
+  return frameInput(c, c.frames!).map(({ node, position, direction: d, guide }) => {
     const at = (a: number[], b: readonly number[]) => a.map((v, i) => (1 - t) * v + t * b[i]!);
     const start = d && direction(current(c, 6 * node + 3));
     return {
       node,
       ...(position && { position: at(current(c, 6 * node), position) }),
+      ...(guide && { guide }),
       ...(d && start && { direction: direction(at(start, dot(start, d) < 0 ? scale(d, -1) : d)) }),
     };
   });
@@ -123,8 +155,20 @@ export function frameCoordinates(c: Cable) {
   const prescribed = c.prescribed.slice();
   for (const j of c.free)
     if (prescribed[j] !== 0) throw new RangeError('Motion requires fixed cable coordinates');
-  for (const { node, position, direction } of frames) {
-    if (position)
+  for (const { node, position, direction, guide } of frames) {
+    if (position && guide) {
+      // In the rotated basis, a plane constrains only local X and
+      // a line constrains local Y and Z. Project the position difference
+      // before summing to avoid cancellation for distant world origins.
+      const i = 6 * node,
+        rows = basis(guideAxis(guide));
+      blocks.set(i, rows);
+      const delta = position.map((v, k) => v - c.rest[i + k]!);
+      for (const k of guide.type === 'plane' ? [0] : [1, 2]) {
+        fixed.add(i + k);
+        prescribed[i + k] = dot(rows[k]!, delta);
+      }
+    } else if (position)
       for (let k = 0; k < 3; k++) {
         const i = 6 * node + k;
         fixed.add(i);

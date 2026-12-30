@@ -24,7 +24,7 @@ A link specifies a zero-based node, a body handle and one of three modes.
 | `direction` | Two components of slope normal to an axis | Nonzero `direction` |
 | `both` | Position plus slope alignment | Both values |
 
-Omitted data are captured at binding time using the **original body frame**. A change of mass centre or principal axes preserves this attachment. A slope can stretch along its assigned axis. A direction link transfers bending torque and leaves rotation about the tangent free. An ANCF cable has no independent twist coordinate.
+Omitted data are captured at binding time using the **original body frame**. A change of mass centre or principal axes preserves this attachment. A slope can stretch along its assigned axis. A direction link transfers bending torque and leaves rotation about the tangent free. An ANCF cable has no independent twist coordinate. Use [a line or plane guide](ANCF_CABLE_FRAMES.md#sliding-line-and-plane-guides) on a position link to permit frictionless sliding.
 
 The cable's ordinary [prescribed supports](ANCF_CABLE_FRAMES.md) remain active. Each node's position and slope can use different bodies. Each triplet accepts a single constraint source and must have all three component axes available. Disabling a body temporarily releases its links. Removing it makes the handle stale. Rebuild the coupling after removal. Changing a target discontinuously, or binding an initially mismatched velocity, can create a large first-step impulse.
 

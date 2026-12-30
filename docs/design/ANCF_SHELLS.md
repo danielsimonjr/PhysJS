@@ -90,6 +90,67 @@ The mass integrand has polynomial degrees at most (12, 12, 4). The higher order 
 - `solveAncfShell` and `solveSparseAncfShell` perform incremental static equilibrium. `stepAncfShell` and `stepSparseAncfShell` advance implicit Euler. `stepAdaptive` also supports both models. Successful solves update the committed displacement, rates, reactions and previous load. Failed trials leave that state unchanged. The dense path accepts up to 128 nodes. The sparse path uses element-local matrices and sparse LU.
 - `ancfShellModes` and `sparseAncfShellModes` give undamped modes about a stable configuration using the consistent mass. Check equilibrium before interpreting frequencies.
 
+## Distributed surface loads
+
+Run `bun examples/ancf-shell-pressure.ts` to load a clamped panel with pressure on its middle surface and additional pressure, traction and a couple on its top face. At equilibrium the high-Y free corner rises 20.1354 mm. The applied Z force is 3.77773 N and the applied moment about the world Y axis is −2.12642 N m. The supports balance both. After removing the center pressure, reversing the outer load at half amplitude and advancing six 6 ms steps, the corner rise is 19.9028 mm.
+
+For a single uniform pressure use `followerPressure` on the element. Positive pressure acts in the chosen positive material direction. It acts at the center of the stack, including any `midsurfaceOffset`. To load a face, vary the pressure over a panel or apply several distributions simultaneously, supply a top-level `surfaceLoads` array. Its contributions add to the uniform element pressure. For example, include the following under `options` in the YAML panel above.
+
+```yaml
+surfaceLoads:
+  - element: 0
+    zeta: 1
+    pressure: [0, 4, 8, 0]
+    normal: geometric
+    area: current
+    order: 5
+    traction: [0.4, 0, 0]
+    couple: [0, -0.08, 0]
+  - element: 0
+    zeta: -1
+    pressure: 3
+    scale: 0.5
+```
+
+- `zeta` ranges from −1 on the negative-Z face to +1 on the positive-Z face. Its default is zero. The load sign is independent of depth. To press inward, use positive pressure on the bottom face and negative pressure on the top face.
+- `pressure` uses Pa. `traction` gives a world force per area in N/m². `couple` gives a world moment per area in N m/m². For any field, supply one scalar or vector for a uniform distribution or four such values in panel corner order for bilinear interpolation. Tractions and couples retain their world direction.
+- `normal: 'geometric'` uses the current unit cross product of the surface tangents at the specified depth. `normal: 'director'` uses the current unit thickness gradient, which can tilt away from the surface normal under transverse shear. `area: 'current'` integrates against the deformed area. `area: 'reference'` keeps the undeformed measure while the pressure direction still follows the surface.
+- `order` is the number of Gauss stations per surface direction. Supported values are 1, 2, 3, 4, 5 and 7. The default section model uses the geometric normal, current area and five stations in each direction. This integrates a bilinear current-area geometric pressure exactly up to roundoff, since the product of shape, pressure and oriented area has degree at most nine per direction. Normalization, curved reference measures and inverse-gradient terms can make the other integrals nonpolynomial. Check convergence for such fields.
+- For the uniform element pressure use `pressureNormal`, `pressureArea` and `pressureOrder` to select the same controls. In `formulation: 'chrono-10'`, both forms default to the director, current area and one-point integration to reproduce the native pressure loader. This rule can distribute a very different gradient load from a resolved surface integral.
+
+### Newton solves and reaction recovery
+
+Change `shell.followerPressure[i]` in Pa for element i and `shell.surfaceScale[j]` for the dimensionless multiplier of surface field j. Its initial value comes from `scale`, defaulting to one. The static solver interpolates these targets, dead loads and prescribed values over the requested `steps`. Transient steps hold the target loads constant. A failed static, implicit or adaptive solve leaves the last accepted targets and physical state intact. The user-supplied target values remain available for a retry.
+
+`ancfShellLoadResponse(shell, u)` and `sparseAncfShellLoadResponse(shell, u)` return `force` and `tangent` for these surface fields at an optional trial displacement. Gravity, nodal loads and point loads in `shell.load` are separate. For the surface force Q, the tangent is ∂Q/∂u. Newton uses the generally nonsymmetric difference between the material and load tangents. Static line search integrates the work over each trial segment with Simpson's rule. The integration is exact for current-area geometric pressure along that segment, without requiring a global potential. The modal routines use the structural stiffness alone and omit the load derivative.
+
+A surface couple m performs virtual work against half the curl of the current virtual displacement. The contribution on shape Nᵢ per unit area is (m × ∇ₓNᵢ)/2. The derivative includes the variation of that spatial gradient, computed using the full invertible three-dimensional mapping. The pressure derivative also includes changes in area and direction.
+
+`ancfShellResultant(shell, load, about, u)` reduces any generalized vector to a world `force` and `moment` about the specified point, using the given configuration. Defaults are the committed reactions, world origin and current displacement. This reduction includes the couples associated with each gradient as well as the moment of each position force. At static equilibrium with consistent assembly, adding the resultants of the surface fields, `shell.load` and `shell.reaction` gives zero. For a transient include the consistent inertial and damping terms.
+
+### Native load controls
+
+An independent Chrono 10.0.0 C++17 client measured `ChLoaderPressure` and a `ChLoaderUVdistributed` field using the 3443 element's `ComputeNF` projection. It used the material and geometry controls below. The field cases were uniform pressure at one point or 4 × 4 points, bilinear traction and couple at 4 × 4 points, and all fields combined at 4 × 4 points. The client evaluated four poses of each panel at rest, under rigid motion, at affine strain and under nonuniform deformation. Native positive pressure uses the opposite sign, so a +37.5 Pa PhysJS pressure corresponds to `SetPressure(-37.5)`.
+
+The motion experiment loaded one panel with either its first and last corners fixed, or its last two corners fixed. It ran three nonlinear equilibria followed by a separate ten-step, 6 ms implicit Euler sequence with reversal and release. At each pose the client saved the raw load vectors, the active forces assembled by `ChLoadContainer::IntLoadResidual_F` and the balance residual recovered from the native mass, acceleration, internal resistance and assembled load. This residual supplies the reference support forces. It also verifies that the free equations are satisfied to within 6.46 × 10⁻⁸ in generalized units.
+
+Use the default `loadAssembly: 'consistent'` for forces and moments on their physical corners and complete constrained reactions. In Chrono 10, [ChLoad::LoadIntLoadResidual_F](https://github.com/projectchrono/chrono/blob/10.0.0/src/chrono/physics/ChLoad.cpp) consumes the next force block only on a free node. With corners A and D fixed, B receives A's force block and C receives B's block. With C and D fixed, the active loads agree with the default. The optional top-level `loadAssembly: 'chrono-10'` reproduces this indexing for distributed loads only and requires whole-node restraints. It drops the fixed blocks, so the reactions in this replay mode can omit loads applied directly to supports. It is independent of the material convention.
+
+| Native surface comparison using matching conventions | Peak absolute component difference |
+| --- | ---: |
+| 1,536 raw load rows | 7.11 × 10⁻¹⁵ |
+| Load tangent product vs centered difference at ±10⁻⁶ | 1.99 × 10⁻⁹ |
+| 768 static rows, position and gradient | 6.16 × 10⁻¹¹ m, 1.24 × 10⁻¹⁰ |
+| Static support residual | 8.43 × 10⁻⁸ |
+| 2,560 dynamic rows, position and velocity | 1.30 × 10⁻¹³ m, 6.08 × 10⁻¹² m/s |
+| Dynamic support residual | 9.63 × 10⁻¹⁰ |
+
+Rows contain three-vector slots, including gradient coordinates. Force and moment components use N and N m respectively. The direction for the finite difference is the same cosine vector as in the material comparison. The independent second run reproduced all 4,864 rows exactly.
+
+Keeping all other conventions fixed, the largest free-coordinate difference between the raw and assembled native load was 1.341 with A and D fixed. Switching to consistent indexing changed static position by up to 4.326 mm and transient position by up to 0.867 mm. With C and D fixed, both paths match the native motion and the corrected support comparison subtracts the missing raw loads at C and D. On the prescribed poses, changing only the pressure normal to geometric changed generalized load components by up to 0.253. Changing only the pressure integration order to five changed them by up to 0.558.
+
+For the regression subset and independent checks run `cd functions && bun test tests/ancf-shell-surface.test.ts tests/ancf-shell-surface-chrono.test.ts`. They include every column of the mixed load Jacobian, the resultant of an eccentric bilinear traction and couple, integration order, uniform acceleration, constrained equilibrium, inertial reactions and rollback.
+
 ## Chrono 10.0.0 comparison
 
 Use `formulation: 'chrono-10'` and standard integration for comparison with `ChElementShellANCF_3443` in `IntFrcMethod::ContInt` mode. Three implementation details affect this comparison.
@@ -117,4 +178,4 @@ Run `cd functions && bun test tests/ancf-shell.test.ts tests/ancf-shell-chrono.t
 
 ## Limits
 
-This formulation supports large rotations and modest elastic material strains. Strong compression can make the St Venant–Kirchhoff law lose stability. Very thin or nearly incompressible sections can lock. Check the mesh and quadrature sensitivity. The plies share a single through-thickness gradient and remain perfectly bonded. Independent interlaminar deformation, plastic flow, contact, distributed follower pressure and the native preintegrated force algorithm are outside this model.
+This formulation supports large rotations and modest elastic material strains. Strong compression can make the St Venant–Kirchhoff law lose stability. Very thin or nearly incompressible sections can lock. Check the mesh and quadrature sensitivity. The plies share a single through-thickness gradient and remain perfectly bonded. Independent interlaminar deformation, plastic flow, contact, distributed edge loads and the native preintegrated force algorithm are outside this model.

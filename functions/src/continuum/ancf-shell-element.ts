@@ -44,7 +44,7 @@ export function shellCoordinates(source: Float64Array, dofs: readonly number[]) 
 // Blend the two cubic Hermite edge interpolants using the opposite
 // linear weights. Both contain the bilinear position field, so remove
 // one copy. The transverse gradient is bilinear in the surface.
-function interpolation(g: ShellGeometry, u: number, v: number, z: number) {
+export function interpolation(g: ShellGeometry, u: number, v: number, z: number) {
   const { lengthX: L, lengthY: W } = g;
   const h = shape(u, L),
     b = shape(v, W);
@@ -179,6 +179,15 @@ const g7 = [
   [0.7415311855993945, 0.27970539148927664],
   [0.9491079123427585, 0.1294849661688697],
 ] as const;
+
+const g5 = [
+  [-0.906179845938664, 0.23692688505618908],
+  [-0.5384693101056831, 0.47862867049936647],
+  [0, 128 / 225],
+  [0.5384693101056831, 0.47862867049936647],
+  [0.906179845938664, 0.23692688505618908],
+] as const;
+export const surfaceQuadrature = { 1: [[0, 2]], 2: g2, 3: g3, 4: g4, 5: g5, 7: g7 } as const;
 
 /** Physical ply coordinate or Chrono 10's shifted argument to the 3443
  * shape function, whose offset parameter is measured from the bottom. */

@@ -1,3 +1,4 @@
+import { checkShellSurfaces, commitShellSurfaces } from './ancf-shell-surface';
 import {
   stepAncfShell,
   stepSparseAncfShell,
@@ -161,6 +162,15 @@ function fork(s: VectorModel): VectorModel {
     reaction: s.reaction.slice(),
   };
   if (s.type === 'solid' || s.type === 'sparse-solid') return { ...s, ...motion };
+  if (s.type === 'ancf-shell' || s.type === 'sparse-ancf-shell')
+    return {
+      ...s,
+      ...motion,
+      prescribed: s.prescribed.slice(),
+      previousLoad: s.previousLoad.slice(),
+      previousFollowerPressure: s.previousFollowerPressure.slice(),
+      previousSurfaceScale: s.previousSurfaceScale.slice(),
+    };
   if (s.type === 'triangle-shell' || s.type === 'sparse-triangle-shell')
     return {
       ...s,
@@ -369,6 +379,7 @@ export function stepAdaptive(
   finite(s.velocity);
   finite(s.load);
   if (s.type === 'triangle-shell' || s.type === 'sparse-triangle-shell') checkTriangleTargets(s);
+  if (s.type === 'ancf-shell' || s.type === 'sparse-ancf-shell') checkShellSurfaces(s);
   const fixed: number[] = [];
   const spatial = isSpatial(s) ? adaptiveSpatial(s, dt, method, options, tol, gamma) : undefined;
   if (!isSpatial(s) && 'prescribed' in s) {
@@ -526,6 +537,7 @@ export function stepAdaptive(
   s.reaction.set(accepted.reaction);
   if ('previousLoad' in s && 'previousLoad' in accepted) s.previousLoad.set(accepted.previousLoad);
   if (s.type === 'triangle-shell' || s.type === 'sparse-triangle-shell') commitTriangleTargets(s);
+  if (s.type === 'ancf-shell' || s.type === 'sparse-ancf-shell') commitShellSurfaces(s);
   if (smallPlastic(s) && smallPlastic(accepted)) s.history = accepted.history;
   if (finitePlastic(s) && finitePlastic(accepted)) s.history = accepted.history;
   if (

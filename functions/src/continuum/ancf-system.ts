@@ -127,28 +127,45 @@ export function absoluteNodes(
   return { rest, addMass, finish };
 }
 
+/** Optional distributed loads modify the residual and use the same
+ * committed fraction for all trials of a continuation increment. */
+type SurfaceAssembly = (
+  u: Float64Array,
+  internal: Float64Array,
+  add: SpatialAdd,
+  fraction: number
+) => ((to: Float64Array) => number) | undefined;
+
 export function solveAbsolute<T extends AbsoluteModel>(
   s: T,
   assemble: Assembly<T>,
   options: SolidSolverOptions,
-  dt?: number
+  dt?: number,
+  loads?: SurfaceAssembly
 ) {
   finite(s.load);
   finite(s.previousLoad);
   const { report } = solveNonlinear(
     s,
     {
-      initial: null,
+      initial: 0,
       previousLoad: s.previousLoad,
       prescribed: s.prescribed,
       rateDependent: true,
       massPerDof: true,
-      evaluate(u, _, rate) {
+      evaluate(u, prior, rate) {
         const matrix = denseTangent(s.rest.length);
         const result = assemble(s, u, matrix.add, rate);
+        const followerWork = loads?.(
+          u,
+          result.internal,
+          matrix.add,
+          rate ? 1 : (prior + 1) / (options.steps ?? 1)
+        );
         return {
           internal: result.internal,
-          history: null,
+          history: prior + 1,
+          ...(followerWork && { followerWork }),
           tangent: matrix.finish(),
           ...(rate ? {} : { strainEnergy: result.strainEnergy }),
         };
@@ -164,18 +181,26 @@ export function solveSparseAbsolute<T extends AbsoluteModel>(
   s: T,
   assemble: Assembly<T>,
   options: SparseSpatialSolverOptions,
-  dt?: number
+  dt?: number,
+  loads?: SurfaceAssembly
 ) {
   finite(s.load);
   finite(s.previousLoad);
   const { report } = solveSparseLU(
     s,
-    null,
-    (u, _, add, rate) => {
+    0,
+    (u, prior, add, rate) => {
       const result = assemble(s, u, add, rate);
+      const followerWork = loads?.(
+        u,
+        result.internal,
+        add,
+        rate ? 1 : (prior + 1) / (options.steps ?? 1)
+      );
       return {
         internal: result.internal,
-        elements: null,
+        elements: prior + 1,
+        ...(followerWork && { followerWork }),
         ...(rate ? {} : { staticPotential: result.strainEnergy }),
       };
     },

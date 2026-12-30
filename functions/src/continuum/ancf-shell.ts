@@ -15,6 +15,16 @@ import {
   type AncfShellPanel,
   type ShellGeometry,
 } from './ancf-shell-element';
+import {
+  prepareShellSurfaces,
+  shellLoadResponse,
+  shellSurfaceAssembly,
+  commitShellSurfaces,
+  type AncfShellSurfaceLoad,
+  type ShellSurfaceState,
+  type AncfShellLoadOrder,
+} from './ancf-shell-surface';
+export type { AncfShellSurfaceLoad, AncfShellLoadOrder } from './ancf-shell-surface';
 import { absoluteNodes, solveAbsolute, solveSparseAbsolute } from './ancf-system';
 import { eigenmodes } from './modes';
 import { sparseLinearModes, type SparseModeOptions } from './sparse-modes';
@@ -69,14 +79,24 @@ export interface AncfShellElement {
   readonly formulation?: 'section' | 'chrono-10';
   /** 4 × 4 × 2 stations per layer by default, or 7 × 7 × 3. */
   readonly integration?: 'standard' | 'full';
+  /** Uniform follower pressure in Pa at the stack center. */
+  readonly followerPressure?: number;
+  readonly pressureArea?: 'current' | 'reference';
+  readonly pressureNormal?: 'geometric' | 'director';
+  readonly pressureOrder?: AncfShellLoadOrder;
 }
 export interface AncfShellOptions {
   readonly nodes: readonly AncfShellNode[];
   readonly elements: readonly AncfShellElement[];
+  /** Additional pressure, traction and couple distributions at specified depths. */
+  readonly surfaceLoads?: readonly AncfShellSurfaceLoad[];
+  /** Only select native active-node packing to reproduce Chrono 10 results. */
+  readonly loadAssembly?: 'consistent' | 'chrono-10';
   readonly gravity?: readonly number[];
   readonly damping?: number;
 }
-export interface AncfShell extends Omit<Structure, 'type' | 'stiffness' | 'elements'> {
+export interface AncfShell
+  extends ShellSurfaceState, Omit<Structure, 'type' | 'stiffness' | 'elements'> {
   readonly type: 'ancf-shell';
   readonly elements: readonly AncfShellPanel[];
   readonly massMatrix: CsrMatrix;
@@ -100,6 +120,10 @@ function panel(input: AncfShellElement, rest: Float64Array): AncfShellPanel {
     'midsurfaceOffset',
     'formulation',
     'integration',
+    'followerPressure',
+    'pressureArea',
+    'pressureNormal',
+    'pressureOrder',
   ]);
   const {
     nodes,
@@ -183,7 +207,14 @@ function panel(input: AncfShellElement, rest: Float64Array): AncfShellPanel {
 }
 
 function initialize(options: AncfShellOptions, sparse: boolean) {
-  fields('ANCF shell', options, ['nodes', 'elements', 'gravity', 'damping']);
+  fields('ANCF shell', options, [
+    'nodes',
+    'elements',
+    'gravity',
+    'damping',
+    'surfaceLoads',
+    'loadAssembly',
+  ]);
   if (
     !Array.isArray(options.nodes) ||
     options.nodes.length < 4 ||
@@ -202,7 +233,7 @@ function initialize(options: AncfShellOptions, sparse: boolean) {
     build.addMass(e.dofs, shellInertia(e));
     return e;
   });
-  return { ...build.finish(), elements };
+  return { ...build.finish(), elements, ...prepareShellSurfaces(options, elements) };
 }
 /** Prepare a dense 3443 shell with consistent translational and gradient inertia. */
 export function createAncfShell(options: AncfShellOptions): AncfShell {
@@ -379,18 +410,66 @@ export function ancfShellMoment(s: Model, node: number, load = s.load) {
   }
   return moment;
 }
+/** Additional nodal forces from pressure, traction and couples, plus d(force)/du. */
+export function ancfShellLoadResponse(s: AncfShell, u = s.displacement) {
+  check(s, u);
+  const matrix = denseTangent(s.rest.length);
+  return { force: shellLoadResponse(s, u, matrix.add), tangent: matrix.finish() };
+}
+/** Distributed shell load and its generally nonsymmetric CSR derivative. */
+export function sparseAncfShellLoadResponse(s: SparseAncfShell, u = s.displacement) {
+  check(s, u);
+  const matrix = sparseTangent(s.rest.length);
+  return { force: shellLoadResponse(s, u, matrix.add), tangent: matrix.finish() };
+}
+/** Reduce a generalized load to a world force and moment about a point.
+ * Defaults to support reactions at the current pose about the world origin. */
+export function ancfShellResultant(
+  s: Model,
+  load = s.reaction,
+  about: readonly number[] = [0, 0, 0],
+  u = s.displacement
+) {
+  check(s, load);
+  check(s, u);
+  const origin = vector('about', about);
+  const force = [0, 0, 0],
+    moment = [0, 0, 0];
+  for (let i = 0; i < s.rest.length; i += 3) {
+    const position = i % 12 === 0;
+    const x = xyz.map((k) => s.rest[i + k]! + u[i + k]! - (position ? origin[k]! : 0));
+    const couple = cross(x, Array.from(load.slice(i, i + 3)));
+    for (const k of xyz) {
+      if (position) force[k]! += load[i + k]!;
+      moment[k]! += couple[k]!;
+    }
+  }
+  return { force: vector('force', force), moment: vector('moment', moment) };
+}
 /** Incremental static equilibrium. */
 export function solveAncfShell(s: AncfShell, options: SolidSolverOptions = {}) {
-  return solveAbsolute(s, assemble, options);
+  const report = solveAbsolute(s, assemble, options, undefined, shellSurfaceAssembly(s, false));
+  commitShellSurfaces(s);
+  return report;
 }
 /** Incremental static equilibrium with sparse LU. */
 export function solveSparseAncfShell(s: SparseAncfShell, options: SparseSpatialSolverOptions = {}) {
-  return solveSparseAbsolute(s, assemble, options);
+  const report = solveSparseAbsolute(
+    s,
+    assemble,
+    options,
+    undefined,
+    shellSurfaceAssembly(s, false)
+  );
+  commitShellSurfaces(s);
+  return report;
 }
 /** Implicit Euler including rate-dependent material response. */
 export function stepAncfShell(s: AncfShell, dt: number, options: SolidSolverOptions = {}) {
   scalar('time', s.time + scalar('dt', dt));
-  return solveAbsolute(s, assemble, options, dt);
+  const report = solveAbsolute(s, assemble, options, dt, shellSurfaceAssembly(s, true));
+  commitShellSurfaces(s);
+  return report;
 }
 /** Implicit Euler with sparse LU. */
 export function stepSparseAncfShell(
@@ -399,15 +478,17 @@ export function stepSparseAncfShell(
   options: SparseSpatialSolverOptions = {}
 ) {
   scalar('time', s.time + scalar('dt', dt));
-  return solveSparseAbsolute(s, assemble, options, dt);
+  const report = solveSparseAbsolute(s, assemble, options, dt, shellSurfaceAssembly(s, true));
+  commitShellSurfaces(s);
+  return report;
 }
-/** Undamped modes of a stable equilibrated configuration. */
+/** Undamped structural modes. Follower-load derivatives are excluded. */
 export function ancfShellModes(s: AncfShell) {
   const K = denseTangent(s.rest.length);
   assemble(s, s.displacement, K.add);
   return eigenmodes(s.free, K.finish(), (i, j) => s.massMatrix.get(i, j));
 }
-/** Lowest undamped modes with consistent sparse mass and tangent. */
+/** Lowest undamped structural modes. Follower-load derivatives are excluded. */
 export function sparseAncfShellModes(
   s: SparseAncfShell,
   count: number,

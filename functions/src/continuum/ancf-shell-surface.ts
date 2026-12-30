@@ -88,7 +88,8 @@ function prepare(input: AncfShellSurfaceLoad, elements: AncfShellPanel[]): Field
   if (Math.abs(scalar('zeta', zeta, 'finite')) > 1)
     throw new RangeError('Expected surface zeta in [-1,1]');
   if (area !== 'reference' && area !== 'current') throw new TypeError('Invalid ANCF surface area');
-  const chrono = e.formulation === 'chrono-10';
+  if (e.boundary && zeta !== 0) throw new RangeError('Use zeta zero on a brick boundary');
+  const chrono = !e.boundary && e.formulation === 'chrono-10';
   const { normal = chrono ? 'director' : 'geometric', order = chrono ? 1 : 5 } = input;
   if (normal !== 'geometric' && normal !== 'director')
     throw new TypeError('Invalid ANCF pressure direction');
@@ -112,7 +113,7 @@ function prepare(input: AncfShellSurfaceLoad, elements: AncfShellPanel[]): Field
   };
 }
 export function prepareShellSurfaces(
-  options: AncfShellInput,
+  options: Exclude<AncfShellInput, { family: '3843' }>,
   elements: AncfShellPanel[]
 ): ShellSurfaceState {
   const { surfaceLoads = [], loadAssembly = 'consistent' } = options;

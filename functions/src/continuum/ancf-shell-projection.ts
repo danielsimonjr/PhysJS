@@ -1,4 +1,5 @@
 /** Nearest points on bicubic, biquadratic and triangulated ANCF surface patches. */
+import { brickInterpolation } from './ancf-brick-shape';
 import { serendipity } from './ancf-shell-3833';
 import { cubic } from './ancf-contact';
 import { blend } from './ancf-beam-kinematics';
@@ -30,6 +31,18 @@ const corners = [
 // End controls along an edge are the endpoint positions, interior
 // controls are displaced by ± one third of the scaled edge derivative.
 export function shellNet(e: AncfShellPanel, q: V[], surface: AncfShellGeometry, z: number) {
+  if (e.boundary) {
+    const b = e.boundary;
+    if (surface === 'triangles') return b.corners.map((i) => q[4 * i]!);
+    // Restrict the volume map to the exact cubic face. Tangential
+    // gradients follow the cyclic material directions of this chart.
+    q = b.corners.flatMap((i) => [
+      q[4 * i]!,
+      q[4 * i + 1 + b.axes[0]]!,
+      q[4 * i + 1 + b.axes[1]]!,
+      q[4 * i + 1 + b.axes[2]]!,
+    ]);
+  }
   if (surface === 'triangles') return four.map((i) => q[(e.family === '3833' ? 3 : 4) * i]!);
   if (e.family === '3833') {
     // Convert the 3 × 3 quadratic samples exactly to a degree-elevated
@@ -215,7 +228,8 @@ export function projectionShape(e: AncfShellPanel, foot: Projection, z: number) 
   if (linear) {
     const slots = (w: V) => {
       const result = Array<number>(e.initial.length).fill(0);
-      for (const [i, a] of w.entries()) result[(e.family === '3833' ? 3 : 4) * i] = a;
+      for (const [i, a] of w.entries())
+        result[(e.family === '3833' ? 3 : 4) * (e.boundary?.corners[i] ?? i)] = a;
       return result;
     };
     return {
@@ -228,6 +242,10 @@ export function projectionShape(e: AncfShellPanel, foot: Projection, z: number) 
       activeX: linear.du.some(Boolean),
       activeY: linear.dv.some(Boolean),
     };
+  }
+  if (e.boundary) {
+    const { N, dx, dy, xx, xy, yy } = brickInterpolation(e, u, v, z, true);
+    return { N, x: dx, y: dy, xx, xy, yy, activeX: u > 0 && u < 1, activeY: v > 0 && v < 1 };
   }
   if (e.family === '3833') {
     const { N, dx, dy, xx, xy, yy } = serendipity(e, u, v, z, true);

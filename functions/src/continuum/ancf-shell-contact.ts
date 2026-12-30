@@ -3,6 +3,7 @@ import { readValue } from '../world/validate';
 import { fields, finite, scalar, vector } from './common';
 import { blend, cross } from './ancf-beam-kinematics';
 import { cableLaw, subset, type AncfCableContact } from './ancf-contact';
+import { brickInterpolation } from './ancf-brick-shape';
 import { serendipity } from './ancf-shell-3833';
 import {
   interpolation,
@@ -342,7 +343,11 @@ function shellSpin(e: AncfShellPanel, foot: Projection, z: number, q: V[], v: V[
   const { u, v: t, distance, delta } = foot;
   const { dx, dy, dz } = interpolation(e, u, t, z);
   const { xx, xy, yy } = projectionShape(e, { u, v: t, distance, delta }, z);
-  const second = e.family === '3833' ? serendipity(e, u, t, z, true) : undefined;
+  const second = e.boundary
+    ? brickInterpolation(e, u, t, z, true)
+    : e.family === '3833'
+      ? serendipity(e, u, t, z, true)
+      : undefined;
   const xz =
     second?.xz ??
     dx.map((_, i) =>

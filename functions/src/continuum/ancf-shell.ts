@@ -1,4 +1,24 @@
 /** Four- and eight-node absolute nodal coordinate shells. */
+import {
+  initializeBrick,
+  brickLocation,
+  type AncfBrickCell,
+  type AncfBrickOptions,
+  type AncfBrick,
+  type SparseAncfBrick,
+} from './ancf-brick';
+import { brickParameters } from './ancf-brick-shape';
+export {
+  ancfBrickFace,
+  ancfBrickPointLoad,
+  type AncfBrickCell,
+  type AncfBrickNode,
+  type AncfBrickElement,
+  type AncfBrickOptions,
+  type AncfBrickBoundary,
+  type AncfBrick,
+  type SparseAncfBrick,
+} from './ancf-brick';
 import type { CsrMatrix } from '@danielsimonjr/mathts-functions';
 import { fields, finite, scalar, vector } from './common';
 import { layerAt, prepareLayers, type AncfBeamOrthotropy } from './ancf-beam-material';
@@ -132,11 +152,13 @@ export interface AncfShell3833Options extends Omit<AncfShellOptions, 'nodes' | '
   readonly family: '3833';
   readonly nodes: readonly AncfShell3833Node[];
 }
-export type AncfShellInput = AncfShellOptions | AncfShell3833Options;
+export type AncfShellInput = AncfShellOptions | AncfShell3833Options | AncfBrickOptions;
 export interface AncfShell
   extends ShellSurfaceState, Omit<Structure, 'type' | 'stiffness' | 'elements'> {
   readonly type: 'ancf-shell';
-  readonly family: '3443' | '3833';
+  readonly family: '3443' | '3833' | '3843';
+  /** For 3843 the elements array contains only the exterior faces. */
+  readonly bricks?: readonly AncfBrickCell[];
   readonly dofsPerNode: 12 | 9;
   readonly elements: readonly AncfShellPanel[];
   /** Number of ANCF nodes. Six coordinates per sphere follow all shell blocks. */
@@ -157,7 +179,7 @@ const xyz = [0, 1, 2];
 function panel(
   input: AncfShellElement,
   rest: Float64Array,
-  family: AncfShell['family']
+  family: '3443' | '3833'
 ): AncfShellPanel {
   fields('ANCF shell element', input, [
     'nodes',
@@ -259,6 +281,7 @@ function panel(
 }
 
 function initialize(options: AncfShellInput, sparse: boolean) {
+  if (options?.family === '3843') return initializeBrick(options, sparse);
   fields('ANCF shell', options, [
     'family',
     'nodes',
@@ -337,6 +360,14 @@ export function createAncfShell(options: AncfShellInput): AncfShell {
 export function createSparseAncfShell(options: AncfShellInput): SparseAncfShell {
   return { type: 'sparse-ancf-shell', ...initialize(options, true) };
 }
+/** Prepare a dense fully parameterized volume mesh with automatically exposed faces. */
+export function createAncfBrick(options: Omit<AncfBrickOptions, 'family'>): AncfBrick {
+  return { type: 'ancf-shell', ...initializeBrick({ ...options, family: '3843' }, false) };
+}
+/** Prepare a sparse 3843 mesh using consistent inertia. */
+export function createSparseAncfBrick(options: Omit<AncfBrickOptions, 'family'>): SparseAncfBrick {
+  return { type: 'sparse-ancf-shell', ...initializeBrick({ ...options, family: '3843' }, true) };
+}
 function check(s: Model, u: Float64Array) {
   if (u.length !== s.rest.length)
     throw new RangeError('Expected one value per ANCF shell or sphere coordinate');
@@ -358,7 +389,7 @@ function assemble(s: Model, u: Float64Array, add: SpatialAdd, rate?: TrialRate, 
   // Skip its quadrature only in the transient residual, never when a
   // caller asks for the full stiffness or damping matrix.
   const prescribed = !s.free.length && rate && rate.inverseStep > 0 && !D;
-  for (const e of s.elements) {
+  for (const e of s.bricks ?? s.elements) {
     if (prescribed && e.dofs.every((i) => u[i] === 0 && rate.velocity[i] === 0)) continue;
     const v =
       rate && e.layers.some((l) => l.alphaDamp > 0)
@@ -421,6 +452,12 @@ function location(s: Model, index: number, xi: number, eta: number, zeta: number
   for (const t of [xi, eta, zeta])
     if (Math.abs(scalar('natural coordinate', t, 'finite')) > 1)
       throw new RangeError('Point outside ANCF shell');
+  if (e.boundary) {
+    if (zeta !== 0 || (ply !== undefined && ply !== 0))
+      throw new RangeError('Use zeta zero on a brick boundary');
+    const t = brickParameters(e.boundary, (xi + 1) / 2, (eta + 1) / 2);
+    return brickLocation(s, e.boundary.brick, 2 * t[0]! - 1, 2 * t[1]! - 1, 2 * t[2]! - 1);
+  }
   let z = (zeta * e.thickness) / 2;
   const layer = ply === undefined ? layerAt(e.layers, z) : e.layers[ply];
   if (!layer) throw new RangeError('Invalid ANCF shell layer');
@@ -428,8 +465,7 @@ function location(s: Model, index: number, xi: number, eta: number, zeta: number
   const p = shellStation(e, e.initial, (xi + 1) / 2, (eta + 1) / 2, z, layer);
   return { e, p, z, layer };
 }
-function point(s: Model, index: number, xi: number, eta: number, zeta: number, ply?: number) {
-  const { e, p, z, layer } = location(s, index, xi, eta, zeta, ply);
+function materialPoint(s: Model, { e, p, z, layer }: ReturnType<typeof location>) {
   const u = localState(e, finite(s.displacement)),
     v = shellCoordinates(finite(s.velocity), e.dofs);
   const state = ancfPointState(p, z, u, v, layer);
@@ -461,10 +497,19 @@ function point(s: Model, index: number, xi: number, eta: number, zeta: number, p
     referenceStress: transform(state.stress),
   };
 }
+/** Query a 3843 volume point in normalized coordinates in [-1,1]³.
+ * referenceJacobian is the reference volume per unit normalized volume. */
+export function ancfBrickPoint(s: Model, index: number, xi: number, eta: number, zeta: number) {
+  const x = brickLocation(s, index, xi, eta, zeta);
+  return {
+    ...materialPoint(s, x),
+    referenceJacobian: (x.p.jacobian * x.e.lengthX * x.e.lengthY * x.e.lengthZ) / 8,
+  };
+}
 /** Evaluate a material point. Coordinates range from −1 to +1 across the
  * entire element. At an interface the positive-Z ply supplies the stress. */
 export function ancfShellPoint(s: Model, index: number, xi: number, eta: number, zeta = 0) {
-  return point(s, index, xi, eta, zeta);
+  return materialPoint(s, location(s, index, xi, eta, zeta));
 }
 /** Evaluate a specific ply at its own normalized thickness coordinate. */
 export function ancfShellLayerPoint(
@@ -476,7 +521,7 @@ export function ancfShellLayerPoint(
   zeta = 0
 ) {
   if (!Number.isSafeInteger(layer) || layer < 0) throw new RangeError('Invalid ANCF shell layer');
-  return point(s, index, xi, eta, zeta, layer);
+  return materialPoint(s, location(s, index, xi, eta, zeta, layer));
 }
 /** Work-conjugate generalized load from a concentrated world force at a material point. */
 export function ancfShellPointLoad(

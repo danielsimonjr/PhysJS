@@ -3988,7 +3988,8 @@
           {
             "file": "./box-material",
             "imports": [
-              "BoxSurface"
+              "BoxSurface",
+              "BoxMixCallback"
             ],
             "typeOnly": true
           }
@@ -3999,6 +4000,7 @@
             "directory": "core",
             "imports": [
               "SOLVER_DEFAULTS",
+              "VALUE_RULES",
               "BodyHandle",
               "BoxShape",
               "CachedImpulse",
@@ -4013,6 +4015,7 @@
         ],
         "exports": [
           "meshRestOffset",
+          "meshCallbacks",
           "boxPatchMixer",
           "box3DContactHooks"
         ],
@@ -4021,6 +4024,7 @@
           "Box3DContactOptions"
         ],
         "functions": [
+          "meshCallbacks",
           "boxPatchMixer",
           "box3DContactHooks"
         ],
@@ -4365,7 +4369,8 @@
           {
             "file": "./box-patch",
             "imports": [
-              "boxPatchMixer"
+              "boxPatchMixer",
+              "meshCallbacks"
             ]
           },
           {
@@ -23133,6 +23138,12 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "./spatial-face-tie",
+            "imports": [
+              "validateFaceTies"
+            ]
+          },
+          {
             "file": "./beam-slider",
             "imports": [
               "validateSliderPose"
@@ -31719,6 +31730,26 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "./spatial-face-tie",
+            "imports": [
+              "faceLaw",
+              "faceTies",
+              "SpatialFaceTie",
+              "SpatialFaceTies",
+              "joinedSupports"
+            ]
+          },
+          {
+            "file": "./spatial-face-tie",
+            "imports": [
+              "spatialFaceTie",
+              "SpatialFaceTie",
+              "SpatialFaceTieResult",
+              "SpatialFaceTies"
+            ],
+            "reExport": true
+          },
+          {
             "file": "./beam-slider",
             "imports": [
               "sliderState",
@@ -32054,6 +32085,10 @@
         ],
         "workspaceDependencies": [],
         "exports": [
+          "spatialFaceTie",
+          "SpatialFaceTie",
+          "SpatialFaceTieResult",
+          "SpatialFaceTies",
           "setSpatialBeamSlider",
           "spatialBeamSlider",
           "SpatialBeamSlider",
@@ -32114,6 +32149,10 @@
           "spatialBeamSection"
         ],
         "reExported": [
+          "spatialFaceTie",
+          "SpatialFaceTie",
+          "SpatialFaceTieResult",
+          "SpatialFaceTies",
           "setSpatialBeamSlider",
           "spatialBeamSlider",
           "SpatialBeamSlider",
@@ -32289,6 +32328,77 @@
           "spatialElement",
           "corotatedFields",
           "transportedFrame"
+        ]
+      },
+      "functions/src/continuum/spatial-face-tie.ts": {
+        "description": "Point-to-triangle constraint with an optional material offset along the",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./common",
+            "imports": [
+              "fields",
+              "finite",
+              "scalar"
+            ]
+          },
+          {
+            "file": "../world/validate",
+            "imports": [
+              "readValue"
+            ]
+          },
+          {
+            "file": "./nonlinear",
+            "imports": [
+              "InvalidDeformation"
+            ]
+          },
+          {
+            "file": "./spatial-system",
+            "imports": [
+              "SpatialState",
+              "SpatialConstraints"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./spatial-beam",
+            "imports": [
+              "SpatialBeam",
+              "SparseSpatialBeam"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./spatial-shell",
+            "imports": [
+              "SpatialShell",
+              "SparseSpatialShell"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "faceTies",
+          "validateFaceTies",
+          "spatialFaceTie",
+          "faceLaw",
+          "joinedSupports"
+        ],
+        "interfaces": [
+          "SpatialFaceTie",
+          "SpatialFaceTies",
+          "SpatialFaceTieResult"
+        ],
+        "functions": [
+          "faceTies",
+          "validateFaceTies",
+          "spatialFaceTie",
+          "faceLaw",
+          "joinedSupports"
         ]
       },
       "functions/src/continuum/spatial-fpm.ts": {
@@ -32496,6 +32606,15 @@
         ],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "./spatial-face-tie",
+            "imports": [
+              "faceLaw",
+              "faceTies",
+              "SpatialFaceTie",
+              "SpatialFaceTies"
+            ]
+          },
           {
             "file": "./shell-sphere",
             "imports": [
@@ -44495,6 +44614,7 @@
           "functions/src/continuum/soft-surface.ts",
           "functions/src/continuum/spatial-beam.ts",
           "functions/src/continuum/spatial-element.ts",
+          "functions/src/continuum/spatial-face-tie.ts",
           "functions/src/continuum/spatial-fpm.ts",
           "functions/src/continuum/spatial-inertia.ts",
           "functions/src/continuum/spatial-shell.ts",
@@ -45084,6 +45204,7 @@
         "functions/src/continuum/sparse-solver.ts",
         "functions/src/continuum/spatial-beam.ts",
         "functions/src/continuum/spatial-element.ts",
+        "functions/src/continuum/spatial-face-tie.ts",
         "functions/src/continuum/spatial-fpm.ts",
         "functions/src/continuum/spatial-inertia.ts",
         "functions/src/continuum/spatial-linear.ts",

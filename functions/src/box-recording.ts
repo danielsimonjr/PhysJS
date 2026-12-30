@@ -795,7 +795,8 @@ function newShape(
   events: BoxEvents,
   hitSpeedThreshold: number,
   refine: boolean,
-  directed: boolean
+  directed: boolean,
+  admission: boolean
 ) {
   r.skip(8);
   const count = world.dims === 3 ? r.int() : 0;
@@ -817,8 +818,9 @@ function newShape(
   const invokeContacts = r.flag();
   const update = r.flag();
   const heightTriangles: number[] | undefined = world.dims === 3 && op === 0x44 ? [] : undefined;
-  const order: number[] | undefined = refine && op === 0x45 ? [] : undefined;
-  const outer: BoxSensorGeometry | undefined = directed && world.dims === 3 ? {} : undefined;
+  const order: number[] | undefined = (refine || admission) && op === 0x45 ? [] : undefined;
+  const outer: BoxSensorGeometry | undefined =
+    admission && op === 0x45 ? { children: [] } : directed && world.dims === 3 ? {} : undefined;
   const geometry = boxGeometry(r, op, registry, palette, false, heightTriangles, order, outer);
   const id = r.id();
   if (parts.has(id) || !id) throw new RangeError('invalid new shape ID');
@@ -851,7 +853,7 @@ function newShape(
     geometry,
     heightTriangles,
     order,
-    outer?.bounds
+    outer
   );
   for (const [i, h] of handles.entries()) {
     filters.set(h, bindings[i]!);
@@ -944,6 +946,7 @@ function shapeCommand(
           sensorBounds: _bounds,
           childIndex: _child,
           childOrder: _rank,
+          childBounds: _leaf,
           meshFace: _mesh,
           triangleIndex: _face,
           ...primitive
@@ -1502,7 +1505,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
           tree,
           traversal?.bodyShapes,
           awake,
-          (directed || callbacks || proxies) && world.dims === 3
+          (directed || callbacks || proxies || admission) && world.dims === 3
             ? { frames: masses.frames, filters: shapeFilters }
             : undefined,
           launchBounds
@@ -2041,7 +2044,8 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
             events,
             hitSpeedThreshold,
             options.toiRefinement === 'box',
-            directed || !!callbacks
+            directed || !!callbacks,
+            admission
           );
           pool?.take(handles[0]!, shapeId);
           discovery?.attach(handles, invokeContacts);

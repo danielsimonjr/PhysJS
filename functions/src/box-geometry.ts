@@ -373,7 +373,7 @@ function spatial(
 /** A compound serializes its child array by shape family and its query order
  * in a separate immutable tree. An overlap query can skip branches but never
  * reverses sibling order. Read each leaf once, ignoring all native pointers. */
-function readCompoundOrder(data: DataView, order: number[]) {
+function readCompoundOrder(data: DataView, order: number[], boxes?: Aabb[]) {
   const int = (at: number) => data.getInt32(at, true);
   const children = int(108) + int(116) + int(128) + int(140);
   const start = int(12),
@@ -407,6 +407,7 @@ function readCompoundOrder(data: DataView, order: number[]) {
       if (child < 0 || child >= children || int(at + 36) !== 0 || order[child] !== undefined)
         throw new RangeError('invalid Box compound tree child');
       order[child] = rank++;
+      if (boxes) boxes[child] = readBounds(data, at);
     } else {
       // b3DynamicTree_Query visits the second branch first.
       stack.push({ node: int(at + 32), parent: node }, { node: int(at + 36), parent: node });
@@ -423,7 +424,7 @@ export function boxPartFilters(
   geometry: readonly Geometry[],
   heightTriangles?: readonly number[],
   compoundOrder?: readonly number[],
-  sensorBounds?: Aabb
+  outer?: BoxSensorGeometry
 ): BoxShapeFilter[] {
   if (!geometry.length) return [filter]; // Planar chain segment restored separately.
   const heightIds: number[] = [];
@@ -436,17 +437,20 @@ export function boxPartFilters(
     const child = filter.compound
       ? (part.surface?.compoundChild?.ordinal ?? previous + 1)
       : undefined;
+    const childBounds =
+      child !== undefined && child !== previous ? outer?.children?.[child] : undefined;
     if (child !== undefined && child !== previous) {
       previous = child;
       triangle = 0;
     }
-    const parent = i === 0 && sensorBounds ? { ...filter, sensorBounds } : filter;
+    const parent = i === 0 && outer?.bounds ? { ...filter, sensorBounds: outer.bounds } : filter;
     const binding =
       child === undefined
         ? parent
         : {
             ...parent,
             childIndex: child,
+            ...(childBounds && { childBounds }),
             ...(compoundOrder && { childOrder: compoundOrder[child]! }),
           };
     if (part.shape.type !== 'triangle') return binding;
@@ -459,6 +463,9 @@ export function boxPartFilters(
  * empty space between children. The compound tree must already be validated. */
 function localBounds(data: DataView, kind: number, scale?: number[]): Aabb {
   const start = kind === 3 ? data.getInt32(12, true) + 48 * data.getInt32(32, true) : 16;
+  return readBounds(data, start, scale);
+}
+function readBounds(data: DataView, start: number, scale?: number[]): Aabb {
   const min: [number, number, number] = [0, 0, 0],
     max: [number, number, number] = [0, 0, 0];
   for (let i = 0; i < 3; i++) {
@@ -477,6 +484,7 @@ function localBounds(data: DataView, kind: number, scale?: number[]): Aabb {
 
 export interface BoxSensorGeometry {
   bounds?: Aabb;
+  children?: Aabb[];
 }
 
 /** Read the shape geometry from the binary box representation. */
@@ -504,7 +512,8 @@ export function boxGeometry(
     : undefined;
   const scale = kind === 1 ? r.vec() : undefined;
   const parts = spatial(entry.data, kind, scale, instance, heightTriangles);
-  if (kind === 3 && (compoundOrder || sensor)) readCompoundOrder(entry.data, compoundOrder ?? []);
+  if (kind === 3 && (compoundOrder || sensor))
+    readCompoundOrder(entry.data, compoundOrder ?? [], sensor?.children);
   if (sensor) sensor.bounds = localBounds(entry.data, kind, scale);
   return kind !== 3 && materials.length > 1 ? keepSlotZero(parts, materials[0]!) : parts;
 }

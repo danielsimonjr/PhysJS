@@ -28,14 +28,17 @@ export interface BoxShapeFilter extends BoxQueryFilter {
   /** Unavailable for hand-authored bindings without native shape slots. */
   readonly shapeId?: bigint;
   /** Local outer box of a Box3D hull, mesh, height field or compound.
-   * Stored only on the first part when using directed sensor or sweep callbacks. */
+   * Stored on the first part for directed sensors, sweeps and ordered compound contacts. */
   readonly sensorBounds?: Aabb;
   /** Part of a single Box3D compound. Its triangle children use a different CCD core. */
   readonly compound?: boolean;
   /** Zero-based Box3D child ordinal, omitted outside compounds or on older bindings. */
   readonly childIndex?: number;
-  /** Visit rank of this child in the compound tree, retained for Box TOI refinement. */
+  /** Compound tree visit rank used for Box TOI refinement and solid contact admission. */
   readonly childOrder?: number;
+  /** Local Box3D compound tree leaf on the first collider of each child.
+   * Used for ordered solid contact admission. */
+  readonly childBounds?: Aabb;
   /** Standalone mesh face, distinguished from a height cell during Box TOI refinement. */
   readonly meshFace?: true;
   /** Box3D mesh triangle or height-field face, including any hole offsets. */
@@ -85,12 +88,10 @@ export function checkedBoxShape(world: World, h: ColliderHandle, f: BoxShapeFilt
     return world.dims !== 3 || !Number.isInteger(index) || index < 0 || index > 0x7fffffff;
   }
   const c = world.colliders.byHandle.get(h);
-  const box = f.sensorBounds;
-  if (
-    box !== undefined &&
-    (!box ||
+  function invalidBox(box: Aabb) {
+    return (
+      !box ||
       world.dims !== 3 ||
-      (!f.compound && c?.shape.type !== 'triangle' && c?.shape.type !== 'convexPolyhedron') ||
       !Array.isArray(box.min) ||
       !Array.isArray(box.max) ||
       box.min.length !== 3 ||
@@ -98,9 +99,17 @@ export function checkedBoxShape(world: World, h: ColliderHandle, f: BoxShapeFilt
       ![0, 1, 2].every(
         (i) =>
           Number.isFinite(box.min[i]) && Number.isFinite(box.max[i]) && box.min[i]! <= box.max[i]!
-      ))
+      )
+    );
+  }
+  if (
+    f.sensorBounds !== undefined &&
+    (invalidBox(f.sensorBounds) ||
+      (!f.compound && c?.shape.type !== 'triangle' && c?.shape.type !== 'convexPolyhedron'))
   )
     throw new RangeError('invalid Box sensor bounds');
+  if (f.childBounds !== undefined && (invalidBox(f.childBounds) || f.childOrder === undefined))
+    throw new RangeError('invalid Box compound contact bounds');
   if (
     !c ||
     !check(f.categoryBits) ||
@@ -138,6 +147,7 @@ export function bindBoxFilters(
   }
   for (const [shapeId, handles] of parts) {
     if (!check(shapeId) || !shapeId) throw new RangeError('invalid native shape ID');
+    const compoundBounds = filters.get(handles[0]!)?.childBounds !== undefined;
     let previousChild = -1,
       previousTriangle = -1;
     const order =
@@ -156,6 +166,8 @@ export function bindBoxFilters(
         // triangles are holes, so triangle numbering need not be contiguous.
         const child = f.childIndex ?? -1;
         const triangle = f.triangleIndex ?? -1;
+        if ((f.childBounds !== undefined) !== (compoundBounds && child !== previousChild))
+          throw new RangeError('incomplete Box compound contact bounds');
         if (child < previousChild || (child === previousChild && triangle <= previousTriangle))
           throw new RangeError('invalid Box query part order');
         if (order && f.childOrder !== undefined) {
@@ -203,8 +215,9 @@ export function refreshBoxProxy(filters: Map<ColliderHandle, BoxShapeFilter>, h:
 
 // Local bounds belong to the checkpoint. Keep their arrays out of host callbacks.
 function hostFilter(filter: BoxShapeFilter) {
-  if (!filter.sensorBounds && filter.proxyCategoryBits === undefined) return filter;
-  const { sensorBounds: _, proxyCategoryBits: _proxy, ...data } = filter;
+  if (!filter.sensorBounds && !filter.childBounds && filter.proxyCategoryBits === undefined)
+    return filter;
+  const { sensorBounds: _, childBounds: _bounds, proxyCategoryBits: _proxy, ...data } = filter;
   return data;
 }
 

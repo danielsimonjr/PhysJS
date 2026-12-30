@@ -42,6 +42,26 @@ Velocity and effort ratings, when present, appear in `robot.ratings` for control
 
 The [adapter example](../../examples/adapter.urdf) welds a massless frame to a stationary base. A fixed child with no inertial element or with exactly zero mass and inertia adds its collisions to the ancestor. Use `robot.linkOwners.get(name)` to find the physical instance. `urdfLinkPose` works on either name, even after motion. A physical child of the adapter still has its own body and joint.
 
+## Contact materials and bounds
+
+Use `defaultContactMaterial` to choose coefficients for imported collisions and `bodyContactMaterials` to replace the default for individual physical bodies. The map keys are link names. An override replaces the whole material, with any omitted coefficients taking normal PhysJS defaults. Supplied friction and restitution use minimum mixing when both sides specify that rule. A welded link uses its physical owner's settings, even if an entry names the welded frame. These settings are saved with the resolved colliders.
+
+```ts
+import { importUrdf, urdfCollisionBounds } from '@danielsimonjr/physjs';
+
+export function bound(doc: Document) {
+  const robot = importUrdf(doc, {
+    defaultContactMaterial: { friction: 0.33, restitution: 0.125 },
+    bodyContactMaterials: new Map([['base', { friction: 0.62, restitution: 0.25 }]]),
+  });
+  return urdfCollisionBounds(robot);
+}
+```
+
+`urdfCollisionBounds(robot, name?)` returns the union of current world-axis collider bounds over the robot or the selected physical body. A welded name selects all shapes on its owner. Empty geometry returns `undefined`. Bounds can be conservative after rotation.
+
+The [regression](../../functions/tests/urdf.test.ts) adds a 2 × 4 × 1 m base box and a 0.2 m tool sphere to the adapter example. Rotate the root 90° about Z and translate it by (1, 2, 3) m. ChParserURDF 10 reports friction and restitution (0.62, 0.25) for the box and welded sphere, and (0.33, 0.125) for the tool. Its aggregate Z range is [2.8, 3.2] m. PhysJS retains [2.5, 3.5] m to enclose the entire box. Both agree on X [−1.2, 3] and Y [1, 3] m. This compares geometry and material assignment only.
+
 ## In-memory meshes
 
 The [mesh example](../../examples/mesh.urdf) uses a [triangulated OBJ cube](../../examples/unit-box.obj). Map the exact filename to geometry you already have. The optional second argument to the resolver identifies the authored link. Resolve package URIs and any file access in the application.
@@ -113,4 +133,4 @@ The [tests](../../functions/tests/urdf.test.ts) compare body and joint counts, p
 
 With the example mesh, Chrono's local collision bounds run from (3, 5, 6) to (4, 6, 7) for both triangles and hulls. Its eight point spheres span −0.002 to 1.002 on each axis. Set `meshPlacement: 'chrono10'` to omit collision mesh scaling and skip the collision origin for point clouds, reproducing these placements. This comparison checks bounds only. Chrono's triangle mesh contact margin, contact manifolds and solver are distinct.
 
-Visuals and materials are ignored. Mimic joints, joint dynamics, transmissions and simulator-specific extensions raise errors. The importer does not expand Xacro or load a controller.
+XML visual elements and their rendering materials are ignored. Mimic joints, joint dynamics, transmissions and simulator-specific extensions raise errors. The importer does not expand Xacro or load a controller.

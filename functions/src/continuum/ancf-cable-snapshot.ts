@@ -53,6 +53,7 @@ function reference(c: Cable) {
       c.selfContact,
       probes,
       ...(c.hinges?.length ? [c.hinges] : []),
+      ...(c.springs?.length ? [{ springs: c.springs }] : []),
     ],
     (_, v: unknown) =>
       v && typeof v === 'object' && !Array.isArray(v)

@@ -5,8 +5,10 @@ import { createDynamicTree } from './collision/dynamic-tree';
 import { compoundEventBounds } from './box-contact-events';
 import { boxPadding, containsBox, type BoxProxyState } from './box-proxies';
 import { ProxyTree, type Discovery } from './box-proxy-tree';
+import type { BoxShapeFilter } from './box-filters';
 import type { Image } from './box-snapshot';
 import type { AwakeOrder } from './box-awake';
+import { makePose, pointToLocal } from './collision/pose';
 import { getBoxBodyPose } from './box-mass';
 import type { SensorGeometry } from './box-sensor-geometry';
 import { getBodyType, isBodyEnabled } from './world/bodies';
@@ -99,13 +101,14 @@ export function readDiscovery(
   moves: { start: number; count: number },
   proxies: ReadonlyMap<bigint, number>,
   parts: ReadonlyMap<bigint, ColliderHandle[]>,
-  proxyState: BoxProxyState
+  proxyState: BoxProxyState,
+  filters?: Map<ColliderHandle, BoxShapeFilter>
 ): Discovery {
-  const bindings = new Map<number, { owner: number; collider: ColliderHandle }>();
+  const bindings = new Map<number, { owner: number; handles: ColliderHandle[] }>();
   for (const [id, base] of proxies)
     bindings.set(r.i32(base + 20), {
       owner: Number(id >> 32n) - 1,
-      collider: parts.get(id)![0]!,
+      handles: parts.get(id)!,
     });
   const trees = offsets.map((at, type) => {
     const tree = empty(),
@@ -139,7 +142,14 @@ export function readDiscovery(
         if (!leaf || leaf.owner !== r.i32(p + 32) || r.i32(p + 36) !== 0)
           throw new RangeError('unbound discovery leaf');
         bindings.delete(key);
-        tree.nodes.set(id, { parent, bounds, collider: leaf.collider });
+        if (filters) {
+          const category = r.view.getBigUint64(p + 24, true);
+          for (const h of leaf.handles) {
+            const f = filters.get(h)!;
+            if (f.categoryBits !== category) filters.set(h, { ...f, proxyCategoryBits: category });
+          }
+        }
+        tree.nodes.set(id, { parent, bounds, collider: leaf.handles[0]! });
         leaves++;
       } else {
         const left = r.i32(p + 32),
@@ -217,6 +227,14 @@ export function spatialSensorBounds(
   if (!outer) return pad(compoundEventBounds(world, handles, 0), speculative, false);
   const body = world.colliders.byHandle.get(first)!.body;
   const { position, rotation } = getBoxBodyPose(world, body, sensors.frames);
+  return transformedBox(outer, position, rotation, speculative);
+}
+function transformedBox(
+  outer: Aabb,
+  position: readonly number[],
+  rotation: readonly number[],
+  speculative: number
+) {
   // A round-off at the edge of an empty region can decide a host veto.
   // Match the single-precision rotation of the center and the |R|h extent.
   const f = Math.fround;
@@ -346,6 +364,17 @@ export class SpatialDiscovery {
       bounds: this.trees[leaf.tree]!.tree.nodes.get(leaf.id)!.bounds,
     };
   }
+  /** A compound's own tree is in authored coordinates. Transform the
+   * complete moving proxy into that frame, retaining its padding. */
+  childQuery(parent: ColliderHandle, visitor: Aabb) {
+    const body = this.world.colliders.byHandle.get(parent)!.body;
+    const { position, rotation } = getBoxBodyPose(this.world, body, this.sensors!.frames);
+    const pose = makePose(position, rotation);
+    return transformedBox(visitor, pointToLocal(pose, [0, 0, 0]), pose.inverse, 0);
+  }
+  moved(h: ColliderHandle) {
+    return this.moves.has(this.owners.get(h) ?? h);
+  }
   private buffer(h: ColliderHandle) {
     if (!this.moves.has(h)) this.moves.set(h, this.state.moves.push(h) - 1);
   }
@@ -468,8 +497,19 @@ export class SpatialDiscovery {
         ranks.set(pair, index * order.size + order.get(target)!);
       }
     }
-    if (pairs.length > 1)
-      pairs.sort((a, b) => (ranks.get(a) ?? Infinity) - (ranks.get(b) ?? Infinity));
+    if (pairs.length > 1) {
+      const rank = (p: Pair) => {
+        const f = this.sensors?.filters.get(reversed.has(p) ? p.colliderB : p.colliderA);
+        return f?.childBounds ? f.childOrder! : 0;
+      };
+      // Equal parent ranks still have an inner tree traversal. Allocation
+      // reverses the complete per-source list, including sibling leaves.
+      pairs.sort(
+        (a, b) =>
+          (ranks.get(a) ?? Infinity) - (ranks.get(b) ?? Infinity) ||
+          (callbacks ? 1 : -1) * (rank(a) - rank(b))
+      );
+    }
     return reversed;
   }
   private completeDiscovery() {

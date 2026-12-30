@@ -400,7 +400,8 @@ function readShapes(
   registry: Registry,
   hitSpeedThreshold: number,
   refine: boolean,
-  directed: boolean
+  directed: boolean,
+  admission: boolean
 ) {
   const l = r.layout;
   const proxySlots = new Map<bigint, number>();
@@ -483,8 +484,9 @@ function readShapes(
       });
     }
     const heightTriangles: number[] | undefined = !r.planar && op === 0x44 ? [] : undefined;
-    const order: number[] | undefined = refine && op === 0x45 ? [] : undefined;
-    const outer: BoxSensorGeometry | undefined = directed && !r.planar ? {} : undefined;
+    const order: number[] | undefined = (refine || admission) && op === 0x45 ? [] : undefined;
+    const outer: BoxSensorGeometry | undefined =
+      admission && op === 0x45 ? { children: [] } : directed && !r.planar ? {} : undefined;
     const geometry =
       chain !== -1
         ? []
@@ -498,7 +500,7 @@ function readShapes(
             order,
             outer
           );
-    nativeFilters.set(id, boxPartFilters(filter, geometry, heightTriangles, order, outer?.bounds));
+    nativeFilters.set(id, boxPartFilters(filter, geometry, heightTriangles, order, outer));
     // Native compound children are ordered capsules, hulls, meshes, spheres.
     // Each mesh child has its own triangle numbering, even for shared blobs.
     const contactParts: ContactParts = [];
@@ -1246,7 +1248,8 @@ function restore(
     registry,
     config.hitSpeedThreshold,
     refine,
-    directed || sweepCallbacks
+    directed || sweepCallbacks,
+    admission
   );
   const planarBounds = r.planar ? r.array(16, shapePool.size).start : undefined;
   const trackSubscriptions = contactSubscriptions === 'creation' || constraintOrder === 'box';
@@ -1404,7 +1407,15 @@ function restore(
     : undefined;
   const discovery =
     (world.solver.box3D || orderedSweeps || proxyTraversal) && data.moveQueue
-      ? readDiscovery(r, data.treeOffsets, data.moveQueue, proxySlots, shapeParts, proxyState!)
+      ? readDiscovery(
+          r,
+          data.treeOffsets,
+          data.moveQueue,
+          proxySlots,
+          shapeParts,
+          proxyState!,
+          admission || directed || proxyTraversal ? shapeFilters : undefined
+        )
       : undefined;
   if (proxyTraversal && proxyState && discovery)
     proxyState = { ...proxyState, traversal: { dims: 3, discovery, bodyShapes: bodyShapes! } };

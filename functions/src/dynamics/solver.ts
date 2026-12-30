@@ -737,8 +737,11 @@ export function prepareConstraints(
   }[] = [];
   const previous = (source: ContactManifold) => [...(incoming?.get(pairKey(source)) ?? [])];
   const retain = response?.frictionAfterMotion && world.solver.options?.frictionModel !== 'cone';
-  // Do not let a cached support impulse become a neighbour's measured
-  // approach speed or restitution target in a coupled rigid stack.
+  // Measure every contact's free approach speed before applying a
+  // cached impulse. Otherwise a loaded support can give its stationary
+  // neighbour a spurious rebound. Preserve the existing seed order for
+  // ordinary points, followed by patches, couples and shared constraints.
+  const ordinary: Row[] = [];
   const deferred: Row[] = [];
   for (const manifold of manifolds) {
     const mix = overrides.get(manifold);
@@ -979,7 +982,7 @@ export function prepareConstraints(
             coupledSlots?.has(b.slot)
           )
             deferred.push(row);
-          else applyImpulse(row, row.impulse);
+          else ordinary.push(row);
         }
       }
       return p;
@@ -1065,6 +1068,7 @@ export function prepareConstraints(
     } else if (warmStart) cache.set(pairKey(m), entries);
     points.push(...rows);
   }
+  for (const row of ordinary) applyImpulse(row, row.impulse);
   for (const row of deferred) applyImpulse(row, row.impulse);
   const joints = jointRows(
     world,

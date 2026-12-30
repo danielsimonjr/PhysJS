@@ -358,7 +358,11 @@ export function beginStep(
   // During a short impact solve, position errors must not create a speed
   // proportional to the reciprocal impulse duration.
   deferCorrection = false,
-  proxies?: ReadonlyMap<BodyHandle, ProxyInertia>
+  proxies?: ReadonlyMap<BodyHandle, ProxyInertia>,
+  activation?: {
+    slots: ReadonlySet<number>;
+    links: readonly Pick<ContactManifold, 'bodyA' | 'bodyB'>[];
+  }
 ) {
   const store = world.bodies;
   const { start, detection, collisionJobs } = collision;
@@ -412,7 +416,7 @@ export function beginStep(
   }
   if (!deferLocks) applyLocks();
   beforeConstraints?.();
-  wakeTouched(world, [...solving, ...jointLinks(world)]);
+  wakeTouched(world, [...solving, ...jointLinks(world), ...(activation?.links ?? [])]);
   if (!collision.selected) updateTouching(world, manifolds);
   const solve = prepareConstraints(
     world,
@@ -491,7 +495,7 @@ export function beginStep(
     finishTargets(world);
     flattenBodies(world);
     updateHingeAngles(world);
-    if (!collision.selected) updateSleep(world, dt);
+    if (!collision.selected) updateSleep(world, dt, activation?.slots);
     for (const name of ACCUMULATORS) {
       const width = BODY_FIELDS[name].components;
       if (!store.disabled) store.fields[name].fill(0, 0, store.size * width);

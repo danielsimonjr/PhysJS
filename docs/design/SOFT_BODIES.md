@@ -58,6 +58,26 @@ Custom meshes accept `positions`, pairs in `edges` and `bendEdges`, and optional
 - `volumeHertz` controls both local simplex preservation and any global pressure constraint. Inflation can oppose local volume and edge constraints. For a freely inflating 3D bladder use a closed triangle surface with no cells. `setSoftVolumeFactor` changes its target during motion.
 - `softState` copies positions, velocities, mass, center, absolute enclosed measure and indices of inverted or collapsed cells. Open surfaces report zero volume. The ordinary world snapshot covers particle motion and joint records. Use [named JSON or YAML scenarios](SCENARIOS.md#named-deformable-bodies) and `snapshotScenario` to preserve topology, plastic history and attachments alongside the world.
 
+## Sleeping as a group
+
+Set `canSleep: true` on a free lattice to put the mobile particles to sleep together. The reference threshold is a speed strictly below 0.1 m/s for half a second. The timer uses single precision. Starting from rest gives 15 steps at 30 Hz, 30 at 60 Hz and 61 at 120 Hz. Use `isSoftBodySleeping(body)` to check the mobile particles and `wakeSoftBody(body)` to reactivate them. A load on one particle wakes the group by its next solve. A moving rigid collider that wakes one sleeping particle wakes the others before effective masses are calculated.
+
+Leave the setting out to retain the usual per-step activation. Use `canSleep: false` to keep the lattice awake even for a long timestep. Moving pin targets, attachments, explicit surface detection, cluster joints, proxy handles and pending fracture requests keep their participants awake. Sleep timers and wake state use the world fields and survive scenario checkpoints.
+
+The [sleep checks](../../functions/tests/soft-sleep.test.ts) use 168 independent Rapier JS 0.21.0 configurations, varying which particles move and whether sleep is allowed. Both backends reproduce transition times, rest speeds and the first rest position within 5 µm. After an explicit wake, the native free particles can shift back toward the original centroid by as much as 50 mm. PhysJS keeps their rest positions continuous. Incoming contact and checkpoint tests exercise PhysJS separately.
+
+## Applying particle loads
+
+For a total impulse in N s, use `applySoftBodyImpulse(body, impulse)`. Each mobile particle receives a fraction proportional to its mass. For example, a total of 8 N s on mobile masses of 1 and 3 kg gives each a speed change of 2 m/s. With `applySoftVelocityChange(body, delta)`, the argument is already in m/s. Pins receive neither load.
+
+- `applySoftParticleImpulse(body, index, impulse)` affects one mobile particle.
+- `applySoftImpulseAtPoint(body, impulse, point, radius)` applies the given impulse per particle, multiplied by 1 − distance / radius inside a positive radius. A nonpositive radius gives full weight everywhere.
+- `applySoftRadialImpulse(body, center, magnitude, radius)` uses the same weighting and a unit direction from the center to the particle. A negative magnitude pulls inward. A particle exactly at the center is skipped.
+- `addSoftBodyForce(body, force)` sums a persistent total force in N distributed by mobile mass. Pass `'per-particle'` as the third argument to add the entire force to each mobile particle. Use `addSoftParticleForce(body, index, force)` to select one particle.
+- `resetSoftForces(body)` clears persistent forces on the free particles, including persistent forces assigned directly through their rigid handles. It leaves one-step accumulators and persistent torques alone. Existing particle handles carry these loads through scenario checkpoints. New particles created by a tear start with no persistent load.
+
+The [independent load tests](../../functions/tests/soft-particle-loads.test.ts) compare 160 Rapier JS 0.21.0 configurations in both dimensions. The native whole-body impulse produced the same change of velocity on each mobile particle. Its whole-body force added the specified force to each one. Use `applySoftVelocityChange` and the per-particle force mode to reproduce those observations. The tests also cover point impulses, radial impulses, pins and force reset. They use independent particles with no elastic links.
+
 ## Pausing one body
 
 Use `enabled: false` in a soft body descriptor to begin paused, including in JSON or YAML. Change the whole lattice with `setSoftBodyEnabled(body, false)` and query it with `isSoftBodyEnabled(body)`. Keep passing the lattice to the soft stepper so that other bodies retain their report indices. A mixture of enabled and disabled particles is rejected. The setter checks for missing handles first and can restore a consistent state after direct particle edits.

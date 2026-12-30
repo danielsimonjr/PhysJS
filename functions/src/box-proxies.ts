@@ -190,7 +190,7 @@ export function proxyDiscovery(
         moved,
         reset,
         dynamic: type === 'dynamic',
-        category: filter.categoryBits,
+        category: filter.proxyCategoryBits ?? filter.categoryBits,
       });
     }
     state = { shapes, pairs: discover(groups, state.pairs) };
@@ -204,7 +204,7 @@ export function proxyDiscovery(
       !fb ||
       fa.groupIndex <= 0 ||
       fa.groupIndex !== fb.groupIndex ||
-      (fa.categoryBits && fb.categoryBits) ||
+      ((fa.proxyCategoryBits ?? fa.categoryBits) && (fb.proxyCategoryBits ?? fb.categoryBits)) ||
       world.colliders.byHandle.get(a)?.sensor ||
       world.colliders.byHandle.get(b)?.sensor
     )

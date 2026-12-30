@@ -2172,7 +2172,8 @@
           {
             "file": "./collision/broadphase",
             "imports": [
-              "eligiblePair"
+              "eligiblePair",
+              "groupsMatch"
             ]
           },
           {
@@ -2184,6 +2185,7 @@
           {
             "file": "./collision/dynamic-tree",
             "imports": [
+              "aabbOverlap",
               "createDynamicTree"
             ]
           },
@@ -2618,6 +2620,13 @@
             ]
           },
           {
+            "file": "./box-filters",
+            "imports": [
+              "BoxShapeFilter"
+            ],
+            "typeOnly": true
+          },
+          {
             "file": "./box-snapshot",
             "imports": [
               "Image"
@@ -2630,6 +2639,13 @@
               "AwakeOrder"
             ],
             "typeOnly": true
+          },
+          {
+            "file": "./collision/pose",
+            "imports": [
+              "makePose",
+              "pointToLocal"
+            ]
           },
           {
             "file": "./box-mass",
@@ -2895,6 +2911,7 @@
           "checkedBoxShape",
           "bindBoxFilters",
           "ordinary",
+          "refreshBoxProxy",
           "boxContactFilter",
           "boxParentFilter",
           "boxQueryFilter"
@@ -2910,6 +2927,7 @@
           "checkedBoxShape",
           "bindBoxFilters",
           "ordinary",
+          "refreshBoxProxy",
           "boxContactFilter",
           "boxParentFilter",
           "boxQueryFilter"
@@ -4321,6 +4339,7 @@
               "boxParentFilter",
               "bindBoxFilters",
               "readBoxFilter",
+              "refreshBoxProxy",
               "projected",
               "BoxShapeFilter",
               "BoxCustomFilter"
@@ -20636,6 +20655,25 @@
             ]
           },
           {
+            "file": "./ancf-spring",
+            "imports": [
+              "springInput",
+              "springContributions",
+              "AncfCableSpring",
+              "CableSpringData"
+            ]
+          },
+          {
+            "file": "./ancf-spring",
+            "imports": [
+              "ancfCableSpringForces",
+              "AncfCableSpring",
+              "AncfCableSpringPoint",
+              "AncfCableSpringResult"
+            ],
+            "reExport": true
+          },
+          {
             "file": "./ancf-hinges",
             "imports": [
               "hingeCoordinates",
@@ -20773,6 +20811,10 @@
         ],
         "workspaceDependencies": [],
         "exports": [
+          "ancfCableSpringForces",
+          "AncfCableSpring",
+          "AncfCableSpringPoint",
+          "AncfCableSpringResult",
           "ancfCableHingeReactions",
           "AncfCableHinge",
           "AncfCableHingeReaction",
@@ -20812,6 +20854,10 @@
           "stepSparseAncfCable"
         ],
         "reExported": [
+          "ancfCableSpringForces",
+          "AncfCableSpring",
+          "AncfCableSpringPoint",
+          "AncfCableSpringResult",
           "ancfCableHingeReactions",
           "AncfCableHinge",
           "AncfCableHingeReaction",
@@ -22644,6 +22690,74 @@
           "sparseAncfShellModes"
         ]
       },
+      "functions/src/continuum/ancf-spring.ts": {
+        "description": "ancf-spring module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../collision/vector",
+            "imports": [
+              "dot",
+              "scale",
+              "sub"
+            ]
+          },
+          {
+            "file": "./common",
+            "imports": [
+              "fields",
+              "finite",
+              "scalar",
+              "vector"
+            ]
+          },
+          {
+            "file": "./ancf-shape",
+            "imports": [
+              "shape"
+            ]
+          },
+          {
+            "file": "./nonlinear",
+            "imports": [
+              "InvalidDeformation",
+              "TrialRate"
+            ]
+          },
+          {
+            "file": "./ancf-cable",
+            "imports": [
+              "AncfCable",
+              "SparseAncfCable"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./spatial-linear",
+            "imports": [
+              "SpatialAdd"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "springInput",
+          "ancfCableSpringForces",
+          "springContributions"
+        ],
+        "interfaces": [
+          "AncfCableSpring",
+          "AncfCableSpringResult",
+          "CableSpringData"
+        ],
+        "functions": [
+          "springInput",
+          "ancfCableSpringForces",
+          "springContributions"
+        ]
+      },
       "functions/src/continuum/ancf-system.ts": {
         "description": "ancf-system module",
         "externalDependencies": [
@@ -22728,6 +22842,102 @@
           "solveSparseAbsolute"
         ]
       },
+      "functions/src/continuum/beam-bushing.ts": {
+        "description": "Differentiate the actual nodal wrench in left rotation coordinates.",
+        "externalDependencies": [
+          {
+            "package": "@danielsimonjr/mathts-functions",
+            "imports": [
+              "quaternionMultiply",
+              "quaternionRotate",
+              "quaternionConjugate"
+            ]
+          }
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../multibody/spherical",
+            "imports": [
+              "rotationVector"
+            ]
+          },
+          {
+            "file": "../world/validate",
+            "imports": [
+              "readValue"
+            ]
+          },
+          {
+            "file": "./common",
+            "imports": [
+              "fields",
+              "finite",
+              "vector"
+            ]
+          },
+          {
+            "file": "./nonlinear",
+            "imports": [
+              "InvalidDeformation"
+            ]
+          },
+          {
+            "file": "./beam-differential",
+            "imports": [
+              "beamDifferential",
+              "Vector",
+              "Jet"
+            ]
+          },
+          {
+            "file": "./cosserat-matrix",
+            "imports": [
+              "rigidityMatrix"
+            ]
+          },
+          {
+            "file": "./spatial-system",
+            "imports": [
+              "rotationJacobian",
+              "validateSpatial"
+            ]
+          },
+          {
+            "file": "./spatial-linear",
+            "imports": [
+              "SpatialAdd"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./spatial-beam",
+            "imports": [
+              "SpatialBeam",
+              "SparseSpatialBeam"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "bushingInput",
+          "spatialBeamBushingForces",
+          "elasticBushings",
+          "viscousBushings"
+        ],
+        "interfaces": [
+          "SpatialBeamBushing",
+          "BeamBushingData",
+          "SpatialBeamBushingResult"
+        ],
+        "functions": [
+          "bushingInput",
+          "spatialBeamBushingForces",
+          "elasticBushings",
+          "viscousBushings"
+        ]
+      },
       "functions/src/continuum/beam-checkpoint.ts": {
         "description": "Keep a canonical representation of the immutable assembly. Both dense",
         "externalDependencies": [],
@@ -22792,6 +23002,12 @@
         ],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "./beam-bushing",
+            "imports": [
+              "viscousBushings"
+            ]
+          },
           {
             "file": "../world/validate",
             "imports": [
@@ -24376,7 +24592,7 @@
         ]
       },
       "functions/src/continuum/index.ts": {
-        "description": "Package entry point for @danielsimonjr/physjs (re-exports 150 symbols)",
+        "description": "Package entry point for @danielsimonjr/physjs (re-exports 153 symbols)",
         "externalDependencies": [
           {
             "package": "yaml",
@@ -24810,6 +25026,21 @@
             "reExport": true
           },
           {
+            "file": "./soft-particle-loads",
+            "imports": [
+              "*"
+            ],
+            "reExport": true
+          },
+          {
+            "file": "./soft-sleep",
+            "imports": [
+              "isSoftBodySleeping",
+              "wakeSoftBody"
+            ],
+            "reExport": true
+          },
+          {
             "file": "./soft-plastic",
             "imports": [
               "softCellPlasticDeformation"
@@ -25076,6 +25307,8 @@
           "createContinuum",
           "loadContinuum",
           "serializeContinuum",
+          "isSoftBodySleeping",
+          "wakeSoftBody",
           "softCellPlasticDeformation",
           "setSoftElasticity",
           "softCellResponse",
@@ -25226,6 +25459,9 @@
           "coupleFluid",
           "* from ./soft-mesh",
           "* from ./soft-body",
+          "* from ./soft-particle-loads",
+          "isSoftBodySleeping",
+          "wakeSoftBody",
           "softCellPlasticDeformation",
           "setSoftElasticity",
           "softCellResponse",
@@ -29148,6 +29384,85 @@
           "prepareParticleCopy"
         ]
       },
+      "functions/src/continuum/soft-particle-loads.ts": {
+        "description": "Stage the complete operation. An invalid last particle or an overflow",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../world/bodies",
+            "imports": [
+              "getBodyType",
+              "getMass",
+              "getPosition",
+              "getLinearVelocity"
+            ]
+          },
+          {
+            "file": "../world/planar",
+            "imports": [
+              "readWorldVector"
+            ]
+          },
+          {
+            "file": "../dynamics/actions",
+            "imports": [
+              "applyImpulse"
+            ]
+          },
+          {
+            "file": "../dynamics/persistent-loads",
+            "imports": [
+              "addPersistentLoad",
+              "clearPersistentLoad",
+              "getPersistentLoad"
+            ]
+          },
+          {
+            "file": "./common",
+            "imports": [
+              "scalar"
+            ]
+          },
+          {
+            "file": "./soft-body",
+            "imports": [
+              "SoftBody"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "BodyHandle",
+              "NumericInput"
+            ]
+          }
+        ],
+        "exports": [
+          "applySoftBodyImpulse",
+          "applySoftVelocityChange",
+          "applySoftParticleImpulse",
+          "applySoftImpulseAtPoint",
+          "applySoftRadialImpulse",
+          "addSoftBodyForce",
+          "addSoftParticleForce",
+          "resetSoftForces"
+        ],
+        "functions": [
+          "applySoftBodyImpulse",
+          "applySoftVelocityChange",
+          "applySoftParticleImpulse",
+          "applySoftImpulseAtPoint",
+          "applySoftRadialImpulse",
+          "addSoftBodyForce",
+          "addSoftParticleForce",
+          "resetSoftForces"
+        ]
+      },
       "functions/src/continuum/soft-pending.ts": {
         "description": "soft-pending module",
         "externalDependencies": [],
@@ -29844,6 +30159,71 @@
           "applySoftSkinImpulse"
         ]
       },
+      "functions/src/continuum/soft-sleep.ts": {
+        "description": "soft-sleep module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../world/bodies",
+            "imports": [
+              "getBodyType"
+            ]
+          },
+          {
+            "file": "../world/handles",
+            "imports": [
+              "requireSlot"
+            ]
+          },
+          {
+            "file": "../world/events",
+            "imports": [
+              "emit"
+            ]
+          },
+          {
+            "file": "../dynamics/sleep",
+            "imports": [
+              "wakeBody",
+              "isSleeping"
+            ]
+          },
+          {
+            "file": "./soft-body",
+            "imports": [
+              "SoftBody"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./soft-pending",
+            "imports": [
+              "getPendingSoftTears"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "BodyHandle",
+              "World"
+            ]
+          }
+        ],
+        "exports": [
+          "isSoftBodySleeping",
+          "wakeSoftBody",
+          "softSleep"
+        ],
+        "functions": [
+          "isSoftBodySleeping",
+          "wakeSoftBody",
+          "softSleep"
+        ]
+      },
       "functions/src/continuum/soft-step.ts": {
         "description": "Linearize C(q + h v) at the start of the step. Eliminate the implicit",
         "externalDependencies": [],
@@ -29895,6 +30275,13 @@
               "SolverBatch",
               "Row",
               "StepHooks"
+            ]
+          },
+          {
+            "file": "./soft-sleep",
+            "imports": [
+              "softSleep",
+              "isSoftBodySleeping"
             ]
           },
           {
@@ -30715,6 +31102,26 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "./beam-bushing",
+            "imports": [
+              "bushingInput",
+              "elasticBushings",
+              "SpatialBeamBushing",
+              "SpatialBeamBushingResult",
+              "BeamBushingData"
+            ]
+          },
+          {
+            "file": "./beam-bushing",
+            "imports": [
+              "spatialBeamBushingForces",
+              "SpatialBeamBushing",
+              "SpatialBeamBushingResult",
+              "BeamBushingData"
+            ],
+            "reExport": true
+          },
+          {
             "file": "./beam-damping",
             "imports": [
               "beamDampingLaw"
@@ -30996,6 +31403,10 @@
         ],
         "workspaceDependencies": [],
         "exports": [
+          "spatialBeamBushingForces",
+          "SpatialBeamBushing",
+          "SpatialBeamBushingResult",
+          "BeamBushingData",
           "spatialBeamDamping",
           "cosseratDampingResponse",
           "SpatialBeamDamping",
@@ -31047,6 +31458,10 @@
           "spatialBeamSection"
         ],
         "reExported": [
+          "spatialBeamBushingForces",
+          "SpatialBeamBushing",
+          "SpatialBeamBushingResult",
+          "BeamBushingData",
           "spatialBeamDamping",
           "cosseratDampingResponse",
           "SpatialBeamDamping",
@@ -42966,7 +43381,8 @@
           "functions/src/continuum/ancf-discovery.ts",
           "functions/src/continuum/ancf-distance.ts",
           "functions/src/continuum/ancf-hinges.ts",
-          "functions/src/continuum/ancf-self.ts"
+          "functions/src/continuum/ancf-self.ts",
+          "functions/src/continuum/ancf-spring.ts"
         ],
         "cycle": [
           "functions/src/continuum/ancf-cable-frame.ts",
@@ -42987,6 +43403,7 @@
       },
       {
         "members": [
+          "functions/src/continuum/beam-bushing.ts",
           "functions/src/continuum/beam-checkpoint.ts",
           "functions/src/continuum/beam-damping.ts",
           "functions/src/continuum/beam-fpm-stations.ts",
@@ -43031,6 +43448,7 @@
           "functions/src/continuum/soft-rope-split.ts",
           "functions/src/continuum/soft-skin-query.ts",
           "functions/src/continuum/soft-skin.ts",
+          "functions/src/continuum/soft-sleep.ts",
           "functions/src/continuum/soft-step.ts",
           "functions/src/continuum/soft-surface.ts",
           "functions/src/continuum/spatial-beam.ts",
@@ -43092,9 +43510,9 @@
           "functions/src/vehicle.ts"
         ],
         "cycle": [
-          "functions/src/continuum/beam-checkpoint.ts",
+          "functions/src/continuum/beam-bushing.ts",
           "functions/src/continuum/spatial-beam.ts",
-          "functions/src/continuum/beam-checkpoint.ts"
+          "functions/src/continuum/beam-bushing.ts"
         ]
       },
       {
@@ -43513,7 +43931,9 @@
         "functions/src/continuum/ancf-shell-projection.ts",
         "functions/src/continuum/ancf-shell-surface.ts",
         "functions/src/continuum/ancf-shell.ts",
+        "functions/src/continuum/ancf-spring.ts",
         "functions/src/continuum/ancf-system.ts",
+        "functions/src/continuum/beam-bushing.ts",
         "functions/src/continuum/beam-checkpoint.ts",
         "functions/src/continuum/beam-damping.ts",
         "functions/src/continuum/beam-differential.ts",
@@ -43594,6 +44014,7 @@
         "functions/src/continuum/soft-neo.ts",
         "functions/src/continuum/soft-overlap.ts",
         "functions/src/continuum/soft-particle-copy.ts",
+        "functions/src/continuum/soft-particle-loads.ts",
         "functions/src/continuum/soft-pending.ts",
         "functions/src/continuum/soft-pieces.ts",
         "functions/src/continuum/soft-plastic.ts",
@@ -43603,6 +44024,7 @@
         "functions/src/continuum/soft-rope-split.ts",
         "functions/src/continuum/soft-skin-query.ts",
         "functions/src/continuum/soft-skin.ts",
+        "functions/src/continuum/soft-sleep.ts",
         "functions/src/continuum/soft-step.ts",
         "functions/src/continuum/soft-surface.ts",
         "functions/src/continuum/soft-volume.ts",

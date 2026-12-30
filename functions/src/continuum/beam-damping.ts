@@ -1,3 +1,4 @@
+import { viscousBushings } from './beam-bushing';
 import type { CsrMatrix } from '@danielsimonjr/mathts-functions';
 import { readValue } from '../world/validate';
 import { finite } from './common';
@@ -58,7 +59,7 @@ export interface SpatialBeamDamping<T> {
   /** Derivative at fixed world rate, using left rotation increments. */
   readonly configurationTangent: T;
   /** Signed mechanical power lost, W. Can be negative with
-   * the velocity-gradient rule. */
+   * the velocity-gradient rule or native bushing force arms. */
   readonly power: number;
   readonly stations: BeamDampingStation[];
 }
@@ -210,6 +211,7 @@ function assemble(
     if (member.spline) visitSpline(member, u, q, work, visit);
     else visitMidpoint(member, u, q, visit);
   }
+  if (s.bushings?.length) power += viscousBushings(s, u, q, v, internal, insert);
   if (!Number.isFinite(power)) throw new InvalidDeformation('Non-finite beam damping power');
   return power;
 }
@@ -238,7 +240,7 @@ export function beamDampingLaw(
 }
 
 /** Inspect material damping at the current or supplied state without
- * changing the beam. Only members with section damping contribute. */
+ * changing the beam. Includes section and bushing dashpots. */
 export function spatialBeamDamping(
   s: SpatialBeam,
   displacement?: Float64Array,

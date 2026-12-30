@@ -13,6 +13,18 @@ import {
 } from './nonlinear';
 import { denseTangent, sparseTangent, type SpatialAdd } from './spatial-linear';
 import { solveSparseLU } from './sparse-lu';
+import {
+  springInput,
+  springContributions,
+  type AncfCableSpring,
+  type CableSpringData,
+} from './ancf-spring';
+export {
+  ancfCableSpringForces,
+  type AncfCableSpring,
+  type AncfCableSpringPoint,
+  type AncfCableSpringResult,
+} from './ancf-spring';
 import { hingeCoordinates, hingeInput, type AncfCableHinge } from './ancf-hinges';
 export {
   ancfCableHingeReactions,
@@ -111,6 +123,8 @@ export interface AncfCableElement {
 }
 
 export interface AncfCableOptions {
+  /** Optional axial connectors between nodes, material points and supports. */
+  readonly springs?: readonly AncfCableSpring[];
   /** Coincident nodes with shared translations and independent slopes. */
   readonly hinges?: readonly AncfCableHinge[];
   /** World-space position and slope direction targets for selected nodes. */
@@ -143,6 +157,7 @@ interface Element {
  * per node, ordered position xyz then slope xyz. */
 export interface AncfCable extends Omit<Structure, 'type' | 'elements' | 'stiffness'> {
   readonly type: 'ancf-cable';
+  readonly springs?: readonly CableSpringData[];
   readonly hinges?: readonly AncfCableHinge[];
   frames?: readonly AncfCableFrame[];
   /** Active probe configuration, with centers updated at each committed time step. */
@@ -171,6 +186,7 @@ const six = (name: string, x: unknown) => readValue(name, x, { components: 6, ru
 
 function initialize(options: AncfCableOptions, sparse: boolean) {
   fields('ANCF cable', options, [
+    'springs',
     'hinges',
     'frames',
     'nodes',
@@ -314,6 +330,7 @@ function initialize(options: AncfCableOptions, sparse: boolean) {
   const state = {
     ...joints,
     elements: members,
+    ...(options.springs !== undefined && { springs: springInput(rest, members, options.springs) }),
     ...(options.frames !== undefined && {
       frames: frameInput({ rest, free, ...joints }, options.frames),
     }),
@@ -339,7 +356,7 @@ function initialize(options: AncfCableOptions, sparse: boolean) {
   };
   const selected = members.filter((e) => e.reference === 'chrono-10');
   if (!selected.length) return state;
-  const trial = assemble({ ...state, elements: selected }, state.displacement, () => {}, {
+  const trial = assemble({ rest: state.rest, elements: selected }, state.displacement, () => {}, {
     velocity,
     inverseStep: 0,
   });
@@ -491,7 +508,7 @@ function bendingGradient(v: V, r: V, T: V, R: V, a: number, k: number, L: number
 }
 
 function assemble(
-  s: Pick<Model, 'rest' | 'elements' | 'initialBalance'>,
+  s: Pick<Model, 'rest' | 'elements' | 'initialBalance' | 'springs'>,
   u: Float64Array,
   add: SpatialAdd,
   rate?: TrialRate,
@@ -615,7 +632,12 @@ function assemble(
           }
     }
   }
-  const strainEnergy = scalar('strain energy', extension + bending, 'nonNegative');
+  const springs = s.springs?.length
+    ? springContributions(s.springs, u, internal, dampingForce, add, rate, addDamping)
+    : [];
+  const springEnergy = springs.reduce((sum, r) => sum + r.energy, 0);
+  const springPower = springs.reduce((sum, r) => sum + r.dampingPower, 0);
+  const strainEnergy = scalar('strain energy', extension + bending + springEnergy, 'nonNegative');
   let potential = strainEnergy;
   // Chrono subtracts the stored initial internal force in fixed world
   // coordinates. The work of this constant vector has no tangent.
@@ -635,7 +657,10 @@ function assemble(
     strainEnergy,
     potential,
     dampingForce: finite(dampingForce),
-    materialPower: scalar('material power', materialPower, 'nonNegative'),
+    materialPower: scalar('material power', materialPower + springPower, 'nonNegative'),
+    springs,
+    springEnergy,
+    springPower,
   };
 }
 
@@ -760,7 +785,7 @@ function kinetic(s: Model, v: Float64Array) {
 }
 
 function damped(s: Model) {
-  return s.elements.some((e) => e.alphaDamp > 0);
+  return s.elements.some((e) => e.alphaDamp > 0) || !!s.springs?.some((s) => s.damping > 0);
 }
 
 /** Evaluate internal forces, energy and independent position and velocity

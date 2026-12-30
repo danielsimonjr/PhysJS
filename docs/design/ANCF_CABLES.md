@@ -4,7 +4,7 @@ The absolute nodal coordinate formulation (ANCF) describes a slender elastic cab
 
 Run [the example](../../examples/ancf-cable.ts) with `bun examples/ancf-cable.ts` after building. Its [two-element YAML input](../../examples/ancf-cable.yaml) describes a 1 m cantilever with a (1, −8, 4) N end load. The static tip is approximately (0.960281, −0.241514, 0.120757) m. The example releases the tip, repeats a controlled 20 ms pulse and then applies a point load between nodes.
 
-Use [hinged junctions](ANCF_HINGES.md) to join branches while allowing independent slopes. See [moving cable supports](ANCF_CABLE_FRAMES.md) to attach a position or align the slope while retaining local stretch. [Two-way rigid attachments](ANCF_CABLE_WORLD.md) transfer cable forces and moments to moving bodies.
+Use [axial springs and dashpots](ANCF_SPRINGS.md) to connect material points or support a span. Use [hinged junctions](ANCF_HINGES.md) to join branches while allowing independent slopes. See [moving cable supports](ANCF_CABLE_FRAMES.md) to attach a position or align the slope while retaining local stretch. [Two-way rigid attachments](ANCF_CABLE_WORLD.md) transfer cable forces and moments to moving bodies.
 
 ## State and loads
 

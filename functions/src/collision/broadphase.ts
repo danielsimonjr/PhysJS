@@ -168,7 +168,9 @@ export interface RetainedPairs {
     enabled(a: ColliderHandle, b: ColliderHandle): boolean | undefined;
     update(contacts: ContactManifold[], next: Map<string, CachedManifold>): number;
   };
-  policy(a: ColliderHandle, b: ColliderHandle): boolean | undefined;
+  /** A resident pair may outlive a nonregenerating Box3D mask edit. */
+  unmasked?(h: ColliderHandle): boolean;
+  policy(a: ColliderHandle, b: ColliderHandle): boolean | 'resident' | undefined;
   allocation(): NonNullable<NonNullable<World['solver']['box3D']>['allocated']>;
 }
 type Pair = [ColliderHandle, ColliderHandle];
@@ -185,16 +187,16 @@ export function eligiblePair(
   a: ColliderRecord,
   b: ColliderRecord,
   extra?: ReadonlySet<BodyHandle>,
-  policy?: boolean
+  policy?: boolean | 'resident'
 ) {
   return (
     a.body !== b.body &&
-    groupsMatch(a.collisionGroups, b.collisionGroups) &&
+    (policy === 'resident' || groupsMatch(a.collisionGroups, b.collisionGroups)) &&
     trackPair(a, b) !== 'skip' &&
     (a.activeCollisionTypes !== undefined || b.activeCollisionTypes !== undefined
       ? acceptsBodyTypes(world, a, b)
       : initiator(world, a, extra) || initiator(world, b, extra)) &&
-    (policy ?? !jointExcludes(world, a.body, b.body))
+    (policy === 'resident' || (policy ?? !jointExcludes(world, a.body, b.body)))
   );
 }
 
@@ -265,7 +267,7 @@ export function treePairs(
       continue;
     }
     const box = contactAabb(world, c, margin, predict);
-    tree.upsert(h, box, c.collisionGroups?.membership);
+    tree.upsert(h, box, held?.unmasked?.(h) ? undefined : c.collisionGroups?.membership);
     ids.add(h);
     // A fixed or kinematic collider may request a pair with another
     // prescribed body. Its partner need not request the same pair.
@@ -275,7 +277,10 @@ export function treePairs(
   const result: Pair[] = [];
   for (const [h, box] of active) {
     const a = byHandle.get(h)!;
-    for (const other of tree.query(box, a.collisionGroups?.filter)) {
+    for (const other of tree.query(
+      box,
+      held?.unmasked?.(h) ? undefined : a.collisionGroups?.filter
+    )) {
       if (other === h || (other < h && active.has(other))) continue;
       if (eligiblePair(world, a, byHandle.get(other)!, extra, held?.policy(h, other)))
         result.push(other < h ? [other, h] : [h, other]);

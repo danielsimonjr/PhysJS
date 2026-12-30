@@ -13,6 +13,7 @@ import {
   type Row as RigidRow,
   type StepHooks,
 } from '../dynamics/solver';
+import { softSleep, isSoftBodySleeping } from './soft-sleep';
 import { wakeBody } from '../dynamics/sleep';
 import { length, sub } from '../collision/vector';
 import { fields, scalar } from './common';
@@ -498,7 +499,12 @@ function advanceSoft(
   const proxies = prepareClusterProxies(bodies);
   for (const j of joints) if (typeof j.b === 'number') wakeBody(world, j.b);
   // A particle may be set in motion by an elastic neighbour during the solve.
-  for (const [h, { s }] of owner) if (!paused.has(s)) wakeBody(world, h);
+  const driven = new Set<SoftBody>(proxies?.owners.values());
+  for (const { joint } of joints) {
+    driven.add(joint.cluster.body);
+    if (typeof joint.target !== 'number') driven.add(joint.target.body);
+  }
+  const activation = softSleep(world, bodies, dt, paused, driven, !!surface);
   const hooks: StepHooks = {
     ...options.hooks,
     filter(contact) {
@@ -565,8 +571,10 @@ function advanceSoft(
         }
       : detect,
     false,
-    proxies?.inertia
+    proxies?.inertia,
+    activation
   );
+  for (const body of activation.resting) if (isSoftBodySleeping(body)) paused.add(body);
   const handles = proxies?.bind(pending.bodyOf);
   const base = options.iterations ?? pending.batch.iterations;
   let extra = 0;

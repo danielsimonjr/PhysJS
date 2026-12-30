@@ -32,6 +32,7 @@ import {
   boxParentFilter,
   bindBoxFilters,
   readBoxFilter,
+  refreshBoxProxy,
   projected,
   type BoxShapeFilter,
   type BoxCustomFilter,
@@ -794,7 +795,8 @@ function newShape(
   events: BoxEvents,
   hitSpeedThreshold: number,
   refine: boolean,
-  directed: boolean
+  directed: boolean,
+  admission: boolean
 ) {
   r.skip(8);
   const count = world.dims === 3 ? r.int() : 0;
@@ -816,8 +818,9 @@ function newShape(
   const invokeContacts = r.flag();
   const update = r.flag();
   const heightTriangles: number[] | undefined = world.dims === 3 && op === 0x44 ? [] : undefined;
-  const order: number[] | undefined = refine && op === 0x45 ? [] : undefined;
-  const outer: BoxSensorGeometry | undefined = directed && world.dims === 3 ? {} : undefined;
+  const order: number[] | undefined = (refine || admission) && op === 0x45 ? [] : undefined;
+  const outer: BoxSensorGeometry | undefined =
+    admission && op === 0x45 ? { children: [] } : directed && world.dims === 3 ? {} : undefined;
   const geometry = boxGeometry(r, op, registry, palette, false, heightTriangles, order, outer);
   const id = r.id();
   if (parts.has(id) || !id) throw new RangeError('invalid new shape ID');
@@ -850,7 +853,7 @@ function newShape(
     geometry,
     heightTriangles,
     order,
-    outer?.bounds
+    outer
   );
   for (const [i, h] of handles.entries()) {
     filters.set(h, bindings[i]!);
@@ -879,7 +882,9 @@ function shapeCommand(
   r: Payload,
   hitSpeedThreshold: number,
   discovery?: SpatialDiscovery,
-  allocations?: BoxContactEvents
+  allocations?: BoxContactEvents,
+  preserveProxy = false,
+  changed?: Set<bigint>
 ) {
   const planar = world.dims === 2;
   const first = handles[0]!;
@@ -893,6 +898,7 @@ function shapeCommand(
   const edit = op - (planar ? 0x5a : 0x59);
   if (edit >= 0 && edit <= (planar ? 4 : 1)) {
     if (allocations) for (const h of handles) allocations.invalidate(h);
+    refreshBoxProxy(filters, first);
     const part = localGeometry(masses.frames.get(previous.body), world.dims, {
       ...boxGeometry(r, 0x40 + edit, [], [])[0]!,
       density: previous.density,
@@ -940,6 +946,7 @@ function shapeCommand(
           sensorBounds: _bounds,
           childIndex: _child,
           childOrder: _rank,
+          childBounds: _leaf,
           meshFace: _mesh,
           triangleIndex: _face,
           ...primitive
@@ -1018,13 +1025,28 @@ function shapeCommand(
         continue;
       if (reset) {
         allocations?.invalidate(h);
+        if (old?.shapeId !== undefined) changed?.add(old.shapeId);
         if (h === first && discovery) {
           discovery.detach(handles, true);
           discovery.attach(handles);
         }
       }
-      filters.set(h, { enableCustomFiltering: false, ...old, ...filter });
-      setCollisionGroups(world, h, projected(filter));
+      const { proxyCategoryBits, ...binding } = old ?? { enableCustomFiltering: false };
+      const leaf = proxyCategoryBits ?? old?.categoryBits;
+      filters.set(h, {
+        ...binding,
+        ...filter,
+        ...(!reset &&
+          preserveProxy &&
+          leaf !== undefined &&
+          leaf !== filter.categoryBits && { proxyCategoryBits: leaf }),
+      });
+      const collisionGroups = projected(filter);
+      if (!reset && allocations?.retainFilters) {
+        // The native edit only writes the filter. In particular, it does
+        // not retire the constraint, clear impulses or wake either body.
+        world.colliders.byHandle.set(h, { ...world.colliders.byHandle.get(h)!, collisionGroups });
+      } else setCollisionGroups(world, h, collisionGroups);
     }
   } else if (op === (planar ? 0x59 : 0x58)) {
     const hits = r.flag();
@@ -1483,7 +1505,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
           tree,
           traversal?.bodyShapes,
           awake,
-          (directed || callbacks || proxies) && world.dims === 3
+          (directed || callbacks || proxies || admission) && world.dims === 3
             ? { frames: masses.frames, filters: shapeFilters }
             : undefined,
           launchBounds
@@ -1513,7 +1535,10 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
   const hits = options.reportHitEvents ? new BoxHits(world, shapeFilters, surfaces) : undefined;
   const detects: typeof filtered =
     admission && contacts
-      ? (pair) => contacts.policy(pair.colliderA, pair.colliderB) !== false && accepts(pair)
+      ? (pair) => {
+          const policy = contacts.policy(pair.colliderA, pair.colliderB);
+          return policy === 'resident' || (policy !== false && accepts(pair));
+        }
       : accepts;
   const events = new BoxEvents(
     world,
@@ -1895,7 +1920,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
         const id = r.id(),
           handles = shapeParts.get(id);
         if (!handles) throw new RangeError('unbound native shape ' + id);
-        if (op === 0x54 || op === 0x59 || op === 0x5a) proxies?.changed.add(id);
+        if (op === 0x59 || op === 0x5a) proxies?.changed.add(id);
         if (op < 0x50) {
           const body = world.colliders.byHandle.get(handles[0]!)!.body;
           orderedSensors?.detach(id);
@@ -1922,7 +1947,9 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
             r,
             hitSpeedThreshold,
             discovery,
-            contacts ?? stagedContacts
+            contacts ?? stagedContacts,
+            admission || directed || !!proxies,
+            proxies?.changed
           );
           if (rebuild) discovery?.attach(handles);
         }
@@ -2017,7 +2044,8 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
             events,
             hitSpeedThreshold,
             options.toiRefinement === 'box',
-            directed || !!callbacks
+            directed || !!callbacks,
+            admission
           );
           pool?.take(handles[0]!, shapeId);
           discovery?.attach(handles, invokeContacts);
@@ -2089,10 +2117,12 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
             (previous[0] !== isBodyEnabled(world, body) || previous[1] !== getBodyType(world, body))
           ) {
             discovery?.body(body, 'insert');
-            if (proxies)
+            if (world.dims === 3 && (proxies || admission || directed))
               for (const [key, handles] of shapeParts)
-                if (world.colliders.byHandle.get(handles[0]!)?.body === body)
-                  proxies.changed.add(key);
+                if (world.colliders.byHandle.get(handles[0]!)?.body === body) {
+                  proxies?.changed.add(key);
+                  for (const h of handles) refreshBoxProxy(shapeFilters, h);
+                }
             const allocations = contacts ?? stagedContacts;
             if (allocations)
               for (const [h, c] of world.colliders.byHandle)

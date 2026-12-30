@@ -9,9 +9,9 @@ import type {
 } from '@danielsimonjr/physjs-core';
 import { bodyPairKey } from './dynamics/box-topology';
 import { isHalfSpace } from './collision/half-space';
-import { eligiblePair } from './collision/broadphase';
+import { eligiblePair, groupsMatch } from './collision/broadphase';
 import { colliderProxy } from './collision/contacts';
-import { createDynamicTree } from './collision/dynamic-tree';
+import { aabbOverlap, createDynamicTree } from './collision/dynamic-tree';
 import { pairKey } from './dynamics/solver';
 import { activeCollider } from './world/handles';
 import { getBodyType } from './world/bodies';
@@ -104,6 +104,11 @@ export class BoxContactEvents {
   private members?: { next: number; size: number; byBody: Map<BodyHandle, ColliderHandle[]> };
 
   readonly separation?: BoxSeparation;
+  readonly retainFilters: boolean;
+  private bypass?: Set<ColliderHandle>;
+  unmasked(h: ColliderHandle) {
+    return this.bypass?.has(this.leader(h)) ?? false;
+  }
   private filterFrame = 0;
   private filterMoves: Set<ColliderHandle> | undefined;
 
@@ -120,6 +125,7 @@ export class BoxContactEvents {
     },
     recycling = false
   ) {
+    this.retainFilters = !!admission && world.dims === 3;
     if (recycling)
       this.separation = new BoxSeparation(world, (key) => this.pairs.get(key)?.recycle);
     this.group();
@@ -264,10 +270,34 @@ export class BoxContactEvents {
     }
     return box;
   }
+  /** Index a compound once by its outer proxy. A mesh's triangles share
+   * one leaf and one allocation, even when the contact crosses a seam. */
+  private compoundTargets() {
+    if (!this.retainFilters || !this.discovery) return;
+    type Target = { owner: ColliderHandle; bounds: Aabb; children: Map<ColliderHandle, Aabb> };
+    let targets: Map<ColliderHandle, Target> | undefined;
+    const { filters } = this.admission!;
+    for (const parts of this.parts.values()) {
+      const owner = parts[0]!;
+      if (!filters.get(owner)?.childBounds) continue;
+      const proxy = this.discovery.proxy(owner);
+      if (!proxy) continue;
+      const children = new Map<ColliderHandle, Aabb>();
+      const target = { owner, bounds: proxy.bounds, children };
+      for (const h of parts) {
+        const child = filters.get(h)?.childBounds;
+        if (!child) continue;
+        children.set(h, child);
+        (targets ??= new Map()).set(h, target);
+      }
+    }
+    return targets;
+  }
   private gated(a: ColliderHandle, b: ColliderHandle) {
     return (
       this.admission &&
-      (this.admission.filters.get(a)?.enableCustomFiltering ||
+      (this.retainFilters ||
+        this.admission.filters.get(a)?.enableCustomFiltering ||
         this.admission.filters.get(b)?.enableCustomFiltering) &&
       !this.world.colliders.byHandle.get(a)?.sensor &&
       !this.world.colliders.byHandle.get(b)?.sensor
@@ -277,7 +307,7 @@ export class BoxContactEvents {
   policy(a: ColliderHandle, b: ColliderHandle) {
     const key = this.key({ colliderA: a, colliderB: b });
     if (this.deferred.has(key)) return false;
-    if (this.pairs.has(key)) return true;
+    if (this.pairs.has(key)) return this.retainFilters ? ('resident' as const) : true;
     return this.gated(a, b) ? false : undefined;
   }
   /** Adopt trusted state from the world. Rebuilding hooks may change mesh
@@ -381,6 +411,7 @@ export class BoxContactEvents {
     this.separation?.surviving.clear();
     const moved = this.filterMoves ?? new Set<ColliderHandle>();
     this.filterMoves = undefined;
+    this.bypass?.clear();
     const candidates: Pair[] | undefined = this.admission ? [] : undefined;
     if (this.admission && !Number.isSafeInteger(++this.filterFrame))
       throw new RangeError('Box contact filter frame overflow');
@@ -388,58 +419,100 @@ export class BoxContactEvents {
     const tree = createDynamicTree<ColliderHandle>();
     const bounds = new Map<ColliderHandle, Aabb>(),
       pairs = new Map<string, Subscription>();
+    const targets = this.compoundTargets();
+    const connect = (h: ColliderHandle, other: ColliderHandle, admit = true) => {
+      const c = records.get(h)!;
+      const b = records.get(other)!;
+      const pair = ordered(h, other);
+      const key = pairKey(pair);
+      const previous =
+        this.changed.has(h) ||
+        this.changed.has(other) ||
+        ended?.has(key) ||
+        ended?.has(bodyPairKey(c.body, b.body))
+          ? undefined
+          : this.pairs.get(key);
+      if (!previous && !admit) return;
+      if (
+        !eligiblePair(
+          world,
+          c,
+          b,
+          undefined,
+          previous && this.retainFilters
+            ? 'resident'
+            : orderedStep && world.dims === 3 && previous
+              ? true
+              : undefined
+        ) ||
+        (c.shape.type === 'segment2d' && b.shape.type === 'segment2d') ||
+        (c.shape.type === 'triangle' && b.shape.type === 'triangle')
+      )
+        return;
+      // DestroyJoint releases a constraint but does not buffer a move.
+      // An existing contact remains valid. A previously suppressed pair
+      // has to wait for one proxy to move or be explicitly queried.
+      if (
+        !previous &&
+        !moved.has(h) &&
+        !moved.has(other) &&
+        (graph?.removed?.has(bodyPairKey(c.body, b.body)) || graph?.allocated?.deferred?.has(key))
+      ) {
+        deferred.set(key, true);
+        return;
+      }
+      if (previous && this.retainFilters) {
+        if (!groupsMatch(c.collisionGroups, b.collisionGroups)) {
+          (this.bypass ??= new Set()).add(h);
+          this.bypass.add(other);
+        }
+      } else if (!this.accepts(pair)) return;
+      if (candidates && !previous && this.gated(h, other)) {
+        // Rejected candidates have no allocation. The absence of a
+        // pair persists until at least one endpoint is queried again.
+        if (moved.has(h) || moved.has(other)) candidates.push(pair);
+        return;
+      }
+      if (previous?.recycle) this.separation?.surviving.add(key);
+      pairs.set(key, previous ?? this.subscribe(pair, requested(h) || requested(other)));
+    };
     for (const [h, box] of this.exactBounds()) {
+      const compound = targets?.get(h);
+      if (compound && compound.owner !== h) continue;
       const c = records.get(h)!;
       const staged = this.staged.get(h);
       const old = staged ?? (this.changed.has(h) ? undefined : this.bounds.get(h));
       const retain = old && containsBox(old, box);
-      if (staged || !retain || graph?.rediscover?.has(c.body)) moved.add(h);
-      const fat = retain ? old : this.expand(h, box, !old);
-      bounds.set(h, fat);
+      if (
+        staged ||
+        !retain ||
+        graph?.rediscover?.has(c.body) ||
+        (this.retainFilters && this.discovery?.moved(h))
+      )
+        moved.add(h);
+      const fat = compound?.bounds ?? (retain ? old : this.expand(h, box, !old));
+      if (compound) for (const part of compound.children.keys()) bounds.set(part, fat);
+      else bounds.set(h, fat);
       for (const other of tree.query(fat)) {
-        const b = records.get(other)!;
-        const pair = ordered(h, other);
-        const key = pairKey(pair);
-        const previous =
-          this.changed.has(h) ||
-          this.changed.has(other) ||
-          ended?.has(key) ||
-          ended?.has(bodyPairKey(c.body, b.body))
-            ? undefined
-            : this.pairs.get(key);
-        if (
-          !eligiblePair(
-            world,
-            c,
-            b,
-            undefined,
-            orderedStep && world.dims === 3 && previous ? true : undefined
-          ) ||
-          (c.shape.type === 'segment2d' && b.shape.type === 'segment2d') ||
-          (c.shape.type === 'triangle' && b.shape.type === 'triangle')
-        )
-          continue;
-        // DestroyJoint releases a constraint but does not buffer a move.
-        // An existing contact remains valid. A previously suppressed pair
-        // has to wait for one proxy to move or be explicitly queried.
-        if (
-          !previous &&
-          !moved.has(h) &&
-          !moved.has(other) &&
-          (graph?.removed?.has(bodyPairKey(c.body, b.body)) || graph?.allocated?.deferred?.has(key))
-        ) {
-          deferred.set(key, true);
+        const peer = targets?.get(other);
+        const target = compound ?? peer;
+        if (!target) {
+          connect(h, other);
           continue;
         }
-        if (!this.accepts(pair)) continue;
-        if (candidates && !previous && this.gated(h, other)) {
-          // Rejected candidates have no allocation. The absence of a
-          // pair persists until at least one endpoint is queried again.
-          if (moved.has(h) || moved.has(other)) candidates.push(pair);
-          continue;
+        if (compound && peer) continue;
+        const visitor = compound ? other : h;
+        // New pairs query tight local leaves. Once admitted they survive
+        // until the two outer proxies separate, even in gaps between leaves.
+        const query = this.discovery!.moved(visitor)
+          ? this.discovery!.childQuery(
+              target.owner,
+              this.discovery!.proxy(visitor)?.bounds ?? bounds.get(visitor)!
+            )
+          : undefined;
+        for (const [part, leaf] of target.children) {
+          connect(part, visitor, !!query && aabbOverlap(leaf, query));
         }
-        if (previous?.recycle) this.separation?.surviving.add(key);
-        pairs.set(key, previous ?? this.subscribe(pair, requested(h) || requested(other)));
       }
       tree.upsert(h, fat);
     }

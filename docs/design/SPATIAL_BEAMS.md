@@ -4,7 +4,7 @@ Use `spatial-beam` for three-dimensional frames that undergo large rigid rotatio
 
 Set [`shearRigidity`](TIMOSHENKO.md) on a member to include transverse shear and anisotropic rotary inertia. Supply [endSection and offset centers](TAPERED_BEAMS.md) for a variable or eccentric section. Use `spatialBeamSection` for local section fields.
 
-Use [`sparse-spatial-beam`](SPARSE_SPATIAL.md) for sparse LU, larger meshes and per-correction residual reports.
+Use [offset bushings](BEAM_BUSHINGS.md) for compliant joints and viscous supports. Use [`sparse-spatial-beam`](SPARSE_SPATIAL.md) for sparse LU, larger meshes and per-correction residual reports.
 
 ## Inputs and state
 

@@ -204,6 +204,62 @@ function budget(rows: Row[], cap: number): Row[] {
   });
 }
 
+/** A line segment of a monotone force table contributes a clipped
+ * spring at its starting depth. At convergence the sum is exactly the
+ * tabulated force at the predicted endpoint, including knot crossings. */
+function travelRows(
+  stops: NonNullable<JointRecord['travelStops']>,
+  coordinate: number,
+  dt: number,
+  row: Row
+): Row[] {
+  const result: Row[] = [];
+  for (const end of ['bump', 'rebound'] as const) {
+    const stop = stops[end];
+    if (!stop) continue;
+    const sign = end === 'bump' ? 1 : -1;
+    const points = stop.curve;
+    for (let i = 1; i < points.length; i++) {
+      const a = points[i - 1]!,
+        b = points[i]!;
+      const delta = b[1]! - a[1]!;
+      if (!delta) continue;
+      const stiffness = delta / (b[0]! - a[0]!);
+      const restLength = stop.length - sign * a[0]!;
+      const cap = dt * delta;
+      for (const r of suspension({ stiffness, damping: 0, restLength }, coordinate, dt, row)) {
+        result.push({ ...r, lower: sign === 1 ? 0 : -cap, upper: sign === 1 ? cap : 0 });
+      }
+    }
+  }
+  return result;
+}
+
+/** Elastic-perfectly plastic return mapping. The dashpot is parallel
+ * to the capped spring, so the yield surface limits elastic stress only. */
+function bushingRows(
+  b: NonNullable<JointRecord['bushing']>,
+  i: number,
+  coordinate: number,
+  dt: number,
+  row: Row
+): Row[] {
+  const result: Row[] = [];
+  const limit = dt * b.yieldForce[i]!;
+  for (const r of suspension(
+    { stiffness: b.stiffness[i]!, damping: 0, restLength: b.offset[i]! },
+    coordinate,
+    dt,
+    row
+  ))
+    result.push({ ...r, lower: -limit, upper: limit });
+  if (b.damping[i])
+    result.push(
+      ...suspension({ stiffness: 0, damping: b.damping[i]!, restLength: 0 }, coordinate, dt, row)
+    );
+  return result;
+}
+
 /** Independent spring, drive and stops acting on a single degree of freedom. */
 function coordinateRows(
   joint: JointRecord,
@@ -213,7 +269,7 @@ function coordinateRows(
   row: Row
 ) {
   const spring = joint.axisSpring;
-  const rows: Row[] = [];
+  const rows: Row[] = joint.travelStops ? travelRows(joint.travelStops, coordinate, dt, row) : [];
   if (spring) {
     let error = coordinate - (joint.type === 'distance' ? joint.restLength : spring.target);
     if (
@@ -315,7 +371,9 @@ function axes(angular: boolean): RowsFn {
     for (const name of angular ? angularAxes : linearAxes) {
       const locked = mask & JointAxesMask[name];
       const control = joint.axisControls?.[name];
-      if (!locked && !control) continue;
+      const stops = name === 'LinX' && joint.travelStops;
+      const bushing = !angular && joint.bushing;
+      if (!locked && !control && !stops && !bushing) continue;
       const { direction, position, point } = axisGeometry(joint, a, b, name);
       const continuous = name === joint.continuousAxis;
       if (continuous && !length(direction)) continue;
@@ -333,6 +391,9 @@ function axes(angular: boolean): RowsFn {
       const row = point
         ? pointRow(a, b, direction, point, () => target)
         : angularRow(a, b, direction, target);
+      if (stops) rows.push(...travelRows(stops, position, dt, row));
+      if (bushing)
+        rows.push(...bushingRows(bushing, Math.log2(JointAxesMask[name]), position, dt, row));
       if (locked) rows.push(row);
       else if (control) {
         const { motor, limits } = control;

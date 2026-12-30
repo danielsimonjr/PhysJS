@@ -250,7 +250,7 @@ Add `suspension.wishbone` to the physical carrier settings. Define the geometry 
 | `upper`, `lower` | Each needs positive `span` in metres, positive `mass` in kg and three positive principal moments `inertia` in kg m² about the arm midpoint in the initial chassis axes. Optional signed `rise` defaults to zero |
 | `bushing` | Optional diagonal `stiffness` in N/m and `damping` in N s/m for both inboard bearings. Give three positive stiffnesses and three nonnegative damping coefficients in chassis XYZ order |
 
-With side s = −1 on the left and +1 on the right, the vector from the eye to the ball at assembly is [s × span, rise, 0]. Keep the upper eye above the lower eye. Positive rise puts the ball above its eye. Omit `bushing` for rigid hinges along chassis +Z. With compliant eyes, each arm can also translate against its three spring-damper pairs. For relative pivot displacement d and speed v, the force on the arm in each chassis direction is −k d − c v, evaluated implicitly. The opposite reaction loads the chassis.
+With side s = −1 on the left and +1 on the right, the vector from the eye to the ball at assembly is [s × span, rise, 0]. Keep the upper eye above the lower eye. Positive rise puts the ball above its eye. Omit `bushing` for rigid hinges along chassis +Z. With compliant eyes, each arm can also translate against its three spring-damper pairs. For a linear bushing with relative pivot displacement d and speed v, the force on the arm in each chassis direction is −k d − c v, evaluated implicitly. The opposite reaction loads the chassis.
 
 Both arms connect to the carrier through spherical joints. A generic joint between chassis and carrier suppresses the remaining steering rotation about chassis Y unless the front upright has a tie rod. By default it also supplies the suspension spring, damper and travel stops along chassis −Y at the moving hub. Thus `length` is the projected mount-to-hub distance. Unequal arms can produce camber without a prescribed curve. With equal horizontal arms of span a, an upward displacement u gives inward travel a − √(a² − u²) and zero camber in the rigid planar case.
 
@@ -264,6 +264,34 @@ The wheel frame now follows the moving upright. The controller applies either th
 - Wheel queries ignore the controller's arms and carriers. `setVehicleEnabled` and `detachVehicleSuspension` include all twelve suspension bodies. A [scenario checkpoint](VEHICLE_SCENARIOS.md#running-and-replaying) saves their poses, bearing settings and reactions. Removing any pivot or ball independently invalidates the controller.
 
 This symmetric linkage uses diagonal translational bushings and a projected hub spring by default. It omits bearing clearance and nonlinear rubber hysteresis. The arms start without colliders. Check clearances and reachable travel throughout the intended stroke. A toggle or incompatible travel limits can jam the linkage. Monitor `ballGap` and refine the step and solver iterations, especially with soft mounts, heavy uprights or strong impacts.
+
+### Yielding bushings and progressive stops
+
+Run the double-wishbone loop above with [vehicle-suspension-stops.json](../../examples/vehicle-suspension-stops.json). The initially vertical shocks have 20 mm of free bump travel and 15 mm of free rebound travel before their buffers engage. The chassis can heave and coast across the cleats. After stepping, inspect the right front corner with the following statements inside the loop.
+
+```ts
+const buffer = right.damper!.stops!;
+const eye = right.linkage!.lower;
+console.log(buffer.engaged, buffer.depth, buffer.force, eye.plasticOffset, eye.plasticWork);
+```
+
+At 1 ms steps and 32 iterations, the right front bump force reaches 3302.62 N during the first 300 ms. At 300 ms the lower eye has dissipated 0.06392 J through yielding.
+
+#### Yield and unloading
+
+Set `suspension.wishbone.bushing.yieldForce` to three positive forces in N along chassis XYZ. At each eye the elastic branch of each axis can yield independently. Its dashpot acts in parallel and stays uncapped. For stiffness k, damping c, yield force Y, displacement d and permanent set p, the force on the arm is −clamp(k(d − p), −Y, Y) − c v. For example, with 180000 N/m and a 600 N threshold, the first 3⅓ mm along X are elastic. After a 5 mm excursion the stress-free position moves by 1⅔ mm. Unloading follows the original stiffness from this new centre.
+
+The implicit solver limits the elastic impulse to ±Y Δt. Each accepted step updates p to d − clamp(d − p, −Y/k, Y/k) using the final pose. Trial solves and readbacks do not change the set. Each arm reports `plasticOffset` in m, cumulative `plasticWork` in J from Σ Y |Δp|, recoverable `elasticEnergy` from ½ Σ k(d − p)² and `dampingPower` from Σ c v². A scenario checkpoint preserves the offsets and work. Omit `yieldForce` for the linear bearings. Adding a generic axis motor to a yielding bearing adds a parallel drive. The model has independent axes and no hardening, fatigue, fracture or rate-dependent rubber hysteresis.
+
+#### Bump and rebound buffers
+
+Supply a `VehicleSuspensionStops` object in `suspension.stops` for the projected guide length or `suspension.shock.stops` for the actual distance between the shock eyes. Either or both may be present. If both are supplied their forces act at the respective attachment points and add through the linkage. The guide's hard `limits` still apply.
+
+Specify at least one of `bump` and `rebound`. Each needs a positive engagement `length` in metres and a `curve` of [depth in m, force magnitude in N] pairs. Guide engagement lengths must be strictly inside the hard travel range. Bump engages below its length and pushes the ends apart. Rebound engages above its length and pulls them together. The bump length must be smaller than the rebound length. For instance, `{ bump: { length: 0.28, curve: [[0, 0], [0.005, 160], [0.012, 820]] } }` exerts +820 N at 0.268 m.
+
+Begin each curve at [0, 0], increase depth strictly, keep force nondecreasing and finish at a positive force. Between knots force varies linearly. Beyond the last knot the final force remains constant. Each rising segment adds a unilateral spring row with the segment slope and impulse cap Δt times the segment force rise. The rows solve concurrently with dampers, contacts, bearings and hard limits, including transitions across several knots within one step.
+
+The guide's `stopForce` includes the compliant part in `stops.force` and the remaining hard-limit reaction. For a shock, `damper.stops.force` contributes to `springForce` and `damper.force`. Its stored energy is included in `damper.elasticEnergy`. Each buffer reports `engaged` (`bump`, `rebound` or `none`), `depth` in m, last solved `force` in N, current signed `elasticForce` in N and `elasticEnergy` in J integrated under the curve. Rotation during the step can make the solved and current forces differ. Check convergence with smaller timesteps for steep curves and rapid arm rotation.
 
 ### Anti-roll bars and offset shocks
 
@@ -556,6 +584,27 @@ The [tests](../../functions/tests/vehicle-wishbone.test.ts) use 32 solver iterat
 | 2 kHz Wasm | 13.7 µm | 0.29 mm/s | 12.9 µrad | 4.1 µm | 0.58 N |
 
 Chrono re-evaluates constraints during a fully implicit step. PhysJS linearizes the linkage at the entering pose and solves the force and constraint rows iteratively. These checks measure an isolated corner, with separate tests for tyre loading on a moving road, steered camber and replay. They exclude a full native Chrono vehicle comparison.
+
+#### Independent bushing and stop measurements
+
+The [186 suspension samples](../../functions/tests/fixtures/chrono-suspension-stops.csv) use Chrono 10.0.0 `ChSystemSMC` with sparse LU and fully implicit Euler. The chassis is fixed with zero gravity. A stiff `ChLinkTSDA` runs from a chassis eye 0.30 m above the hub to its centre. Its `LinearSpringDamperForce` uses 30000 N/m, 1800 N s/m, a free length of 0.30 m and the [example's](../../examples/vehicle-suspension-stops.json) two stop curves. The largest sampled bump and rebound forces are +2480.62 N and −2299.78 N.
+
+Mode 0 uses a 40 kg upright on a vertical prismatic slide. Modes 1 and 2 use the preceding right wishbone geometry and eye stiffnesses. Mode 1 has spherical elastic bushings. Mode 2 uses `ChLoadBodyBodyBushingPlastic` with yield forces [600, 450, 350] N. Each bearing has a separate `ChLoadBodyBodyBushingSpherical` for viscous damping. Apply 2600 N upward at the hub for 60 ms, then 2400 N downward for 60 ms. Switch to [1400, 0, 950] N for 20 ms, then [−1100, 0, −900] N for 20 ms. Unload for 140 ms. Measure step 1 and every 10 ms through 300 ms.
+
+The table gives upper bounds on peak absolute component differences using 32 PhysJS iterations over all six isolated trajectories. These measurements exclude road and tyre forces.
+
+| Mount | Stepper | Hub position | Shock thrust | Buffer force | Eye force | Permanent set |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Slide | TS 1 kHz | 1.65 × 10⁻¹³ m | 2.20 × 10⁻⁸ N | 2.43 × 10⁻⁸ N | — | — |
+| Slide | Wasm 2 kHz | 3.50 × 10⁻¹³ m | 3.40 × 10⁻⁸ N | 1.69 × 10⁻⁸ N | — | — |
+| Linear | TS 1 kHz | 27.14 µm | 2.62 N | 1.83 N | 3.78 N | — |
+| Linear | Wasm 2 kHz | 14.62 µm | 1.46 N | 1.03 N | 2.03 N | — |
+| Yielding | TS 1 kHz | 62.94 µm | 2.20 N | 1.52 N | 7.79 N | 79.34 µm |
+| Yielding | Wasm 2 kHz | 1.557 mm | 7.76 N | 0.79 N | 259.86 N | 1.840 mm |
+
+The yielding case is sensitive to when the permanent set changes. An independent check applies the endpoint update to Chrono's own positions and preceding sets at every native step. At 165 ms and 2 kHz the lower eye's X deflection was −3.485 mm, its preceding set −0.058 mm and yield travel 3.333 mm. The endpoint rule predicts −0.152 mm. Chrono reported −2.572 mm, a difference of 2.420 mm in that step alone. The largest such discrepancy at 1 kHz was 0.143 mm. Refining the step here gives no guarantee of closer agreement on plastic history.
+
+The [short regression tests](../../functions/tests/vehicle-suspension-stops.test.ts) replay the first 120 ms of the 1 kHz guided shock, check simultaneous buffers and hard limits, and verify cyclic yielding against the implicit 48 kg common-translation solution on both steppers. The energy balance includes recoverable energy, viscous and plastic loss and backward Euler's numerical dissipation.
 
 #### Independent anti-roll measurements
 

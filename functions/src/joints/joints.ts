@@ -315,16 +315,44 @@ export function getJoint(world: World, handle: JointHandle): JointRecord | undef
   return world.joints.byHandle.get(handle);
 }
 
-/** Store winding only after positions and kinematic targets have been accepted.
+/** Advance a plastic eye only once, from the accepted positions. Solver
+ * retries, Jacobian evaluations and readbacks cannot accumulate set. */
+function settledBushing(world: World, joint: JointRecord) {
+  const b = joint.bushing!;
+  const a = bodyPose(world, joint.bodyA),
+    end = bodyPose(world, joint.bodyB);
+  const d = directionToLocal(
+    a,
+    sub(pointToWorld(end, joint.localAnchorB), pointToWorld(a, joint.localAnchorA))
+  );
+  // The wishbone pivot uses the chassis axes for its generic joint frame.
+  const offset = b.offset.slice();
+  let work = b.plasticWork;
+  for (let i = 0; i < 3; i++) {
+    const limit = b.yieldForce[i]! / b.stiffness[i]!;
+    const elastic = d[i]! - offset[i]!;
+    if (Math.abs(elastic) <= limit) continue;
+    const next = d[i]! - Math.sign(elastic) * limit;
+    work += b.yieldForce[i]! * Math.abs(next - offset[i]!);
+    offset[i] = next;
+  }
+  return { ...joint, bushing: { ...b, offset, plasticWork: work } };
+}
+
+/** Store winding and elastic history after positions and kinematic targets have been accepted.
  * Queries and trial constraint assembly leave the committed branch unchanged. */
 export function updateHingeAngles(world: World): void {
   for (const [id, joint] of world.joints.byHandle) {
     if (
-      joint.unwrappedAngle === undefined ||
+      (joint.unwrappedAngle === undefined && !joint.bushing) ||
       world.bodies.disabled?.has(joint.bodyA) ||
       world.bodies.disabled?.has(joint.bodyB)
     )
       continue;
+    if (joint.bushing) {
+      world.joints.byHandle.set(id, settledBushing(world, joint));
+      continue;
+    }
     const a = bodyPose(world, joint.bodyA),
       b = bodyPose(world, joint.bodyB);
     const angle = joint.continuousAxis

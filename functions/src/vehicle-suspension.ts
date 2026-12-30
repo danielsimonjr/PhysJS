@@ -65,6 +65,13 @@ import {
 } from './world/bodies';
 import { restore, snapshot } from './world/snapshot';
 import { readValue } from './world/validate';
+import {
+  attachStops,
+  checkedStops,
+  stopState,
+  type VehicleSuspensionStops,
+  type VehicleStopState,
+} from './vehicle-stops';
 
 /** One sprung carrier per wheel. The chassis mass excludes carriers and any arms. */
 export interface VehicleSuspensionOptions {
@@ -78,6 +85,8 @@ export interface VehicleSuspensionOptions {
   readonly initialLength?: number;
   /** Minimum and maximum strut length in m. Defaults to [0, restLength]. */
   readonly limits?: readonly number[];
+  /** Passive bump and rebound buffers evaluated on the projected strut length. */
+  readonly stops?: VehicleSuspensionStops;
   /** Two physical control arms and an upright in place of a sliding guide. */
   readonly wishbone?: VehicleWishboneOptions;
   /** Replace the guided spring by an axial spring-damper between two physical eyes. */
@@ -113,6 +122,8 @@ export interface VehicleSuspensionState extends VehicleStrut {
   readonly springForce: number;
   /** End-stop force along the guide, positive away from chassis (N). */
   readonly stopForce: number;
+  /** Compliant part of the guide stop force, if configured. */
+  readonly stops?: VehicleStopState;
   /** Total suspension force on the carrier, including direct pickups, in world axes (N). */
   readonly force: readonly number[];
   /** Link deflections and loads for an optional double-wishbone assembly. */
@@ -128,6 +139,7 @@ export function checkedSuspension(input: VehicleSuspensionOptions, restLength: n
     'tireDamping',
     'initialLength',
     'limits',
+    'stops',
     'wishbone',
     'shock',
     'antiRoll',
@@ -159,6 +171,7 @@ export function checkedSuspension(input: VehicleSuspensionOptions, restLength: n
     inertia,
     initialLength,
     limits,
+    ...(input.stops !== undefined && { stops: checkedStops(input.stops, limits) }),
     ...(input.wishbone !== undefined && { wishbone: checkedWishbone(input.wishbone) }),
     ...checkedAxles(input),
     ...(input.steering !== undefined && { steering: checkedSteering(input.steering) }),
@@ -250,6 +263,7 @@ export function mountStruts(
       });
       return Object.freeze({ body, joint });
     });
+    if (s.stops) for (const strut of struts) attachStops(world, strut.joint, s.stops);
     mountAxles(world, chassis, pose, o, s, struts);
     const rack = s.steering
       ? mountSteering(world, chassis, pose, o, s.steering, s.initialLength, struts, travel)
@@ -347,6 +361,9 @@ export function getVehicleSuspensionState(
           ? Math.sign(dot(damper.force, shockAxis)) * length(damper.force)
           : dot(spring, direction),
       stopForce: dot(sub(force, spring), direction),
+      ...(record.travelStops && {
+        stops: stopState(world, joint, record.travelStops, position, direction),
+      }),
       force: total,
       ...(damper && { damper }),
       ...(linkage && { linkage }),

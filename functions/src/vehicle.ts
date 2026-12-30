@@ -48,6 +48,7 @@ export {
 
 export type { VehicleCardan, VehicleCardanOptions, VehicleCardanState } from './vehicle-cardan';
 
+export type { VehicleSuspensionStops, VehicleStopState } from './vehicle-stops';
 export type {
   VehicleColumnOptions,
   VehicleSteeringColumn,

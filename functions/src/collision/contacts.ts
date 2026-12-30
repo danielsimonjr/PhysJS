@@ -423,10 +423,9 @@ export function planContacts(
     // Retain fresh Box witnesses even at zero distance. An ordinary
     // solve must also expire optional roller history. Queries do not
     // publish this map.
+    const saveWitnesses = recycle || held?.separation;
     const next =
-      recycle ||
-      held?.separation ||
-      (predict && (rolling || (!selected && world.solver.manifolds?.size)))
+      saveWitnesses || (predict && (rolling || (!selected && world.solver.manifolds?.size)))
         ? new Map<string, CachedManifold>()
         : undefined;
     const manifolds: ContactManifold[] = [];
@@ -476,7 +475,7 @@ export function planContacts(
       if (!manifold) continue;
       if (observe?.has(index)) passive!.add(manifold);
       manifolds.push(manifold);
-      if (next && recycle) {
+      if (next && saveWitnesses) {
         const [ha, hb] = candidates[index]!;
         if (!eligible(ha, hb)) continue;
         next.set(

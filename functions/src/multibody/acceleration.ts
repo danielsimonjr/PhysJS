@@ -5,6 +5,7 @@ import { requireSlot } from '../world/handles';
 import type { ContactLink, ContactMechanism } from './contact';
 import { columns, type MultibodyFrame } from './dynamics';
 import type { Multibody } from './model';
+import { mimicGeometry } from './loops';
 import { moveCoordinates } from './step';
 
 const triple = (v: Float64Array, i: number) => Array.from(v.subarray(i, i + 3));
@@ -72,9 +73,36 @@ export function derivativeBounds(initial: Multibody, end: Multibody, index: numb
 export function limitProbe(mechanisms: ContactMechanism[], dt: number, impact: number) {
   const probes = mechanisms.map(({ model, motion }) => ({
     motion,
-    stops: model.links.flatMap(({ dof, qIndex, limits }) =>
-      limits ? [{ dof, limits, q: model.position[qIndex]!, speed: model.velocity[dof]! }] : []
-    ),
+    stops: [
+      ...model.links.flatMap(({ dof, qIndex, limits }) =>
+        limits
+          ? [
+              {
+                dof,
+                limits,
+                q: model.position[qIndex]!,
+                speed: model.velocity[dof]!,
+                source: dof,
+                multiplier: 0,
+              },
+            ]
+          : []
+      ),
+      ...(model.mimics ?? []).flatMap((loop) => {
+        if (!loop.backlash) return [];
+        const { error, speed } = mimicGeometry(model, loop);
+        return [
+          {
+            dof: model.links[loop.b]!.dof,
+            source: model.links[loop.a]!.dof,
+            multiplier: loop.multiplier,
+            limits: [-loop.backlash, loop.backlash],
+            q: error,
+            speed,
+          },
+        ];
+      }),
+    ],
   }));
   // Project after applying the trial contact impulses. Otherwise a resting
   // support could appear to cross a nearby stop on every retry.
@@ -83,11 +111,11 @@ export function limitProbe(mechanisms: ContactMechanism[], dt: number, impact: n
     for (const { motion, stops } of probes) {
       if (!stops.length) continue;
       const forecast = motion.project(motion.free, true).velocity;
-      for (const { dof, limits, q, speed } of stops) {
+      for (const { dof, limits, q, speed, source, multiplier } of stops) {
         for (const sign of [-1, 1]) {
           const gap = sign * (limits[sign < 0 ? 0 : 1]! - q);
           const v = sign * speed * dt;
-          const dv = sign * (forecast[dof]! - speed) * dt;
+          const dv = sign * (forecast[dof]! - multiplier * forecast[source]! - speed) * dt;
           if (gap <= 0 && v >= 0) {
             if (v > 1e-10 * dt) fraction = Math.min(fraction, impact / dt);
             continue;

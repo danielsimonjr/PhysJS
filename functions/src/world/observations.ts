@@ -8,6 +8,7 @@ import type {
   World,
 } from '@danielsimonjr/physjs-core';
 import { eligiblePair, groupsMatch, contactAabb, aabbOverlap } from '../collision/broadphase';
+import { acceptsBodyTypes } from '../collision/interaction';
 import { planContacts } from '../collision/contacts';
 import { bodyHandles } from '../dynamics/actions';
 import { isSleeping } from '../dynamics/sleep';
@@ -168,7 +169,9 @@ export function querySensorOverlaps(
     if (
       !activeCollider(world, b) ||
       (options.includeJointExcluded
-        ? a.body === b.body || !groupsMatch(a.collisionGroups, b.collisionGroups)
+        ? a.body === b.body ||
+          !acceptsBodyTypes(world, a, b) ||
+          !groupsMatch(a.collisionGroups, b.collisionGroups)
         : !eligiblePair(world, a, b)) ||
       !aabbOverlap(bounds, contactAabb(world, b))
     )

@@ -1,11 +1,20 @@
 import { type CsrMatrix, det, inv } from '@danielsimonjr/mathts-functions';
 import { add, dot, length, scale, sub } from '../collision/vector';
 import { eigenmodes } from './modes';
+import { rotatingCell, cornerLaw, pointLaw, type CorotationalStress } from './corotational';
+export type { CorotationalStress } from './corotational';
+import type { SpatialLinearOptions } from './spatial-linear';
+import { solveSparseLU } from './sparse-lu';
 import { sparseStructureModes, type SparseModeOptions } from './sparse-modes';
 import { Triplets, type SparseSolverOptions, type SparseSolveReport } from './sparse-solver';
 import { InvalidDeformation, solveNonlinear, solveSparseNonlinear } from './nonlinear';
 import { fields, finite, scalar } from './common';
-import { barycentric, checkQuadraticTrial, tetraGradients } from './quadratic-tetra';
+import {
+  barycentric,
+  checkQuadraticTrial,
+  tetraGradients,
+  type TetraGeometry,
+} from './quadratic-tetra';
 import {
   createStructure,
   createSparseStructure,
@@ -16,18 +25,29 @@ import {
 } from './structure';
 
 /** Constitutive parameters for solid elements. */
-export type SolidMaterial = 'neo-hookean' | 'stvk';
+export type SolidMaterial = 'neo-hookean' | 'stvk' | 'corotational';
+
+/** Rotation at each integration point (default), or the Chrono 10 corner frame. */
+export type SolidCorotation = 'pointwise' | 'chrono-10';
+
+/** Request the symmetric rotated linear stiffness for comparison or modal analysis. */
+export interface SolidTangentOptions {
+  readonly freezeRotation?: boolean;
+}
 
 /** Mesh and material inputs for a solid. */
 export interface SolidOptions extends Omit<StructureOptions, 'quadraticConvention'> {
-  /** Compressible neo-Hookean (default) or Saint Venant–Kirchhoff tetrahedra. */
+  /** Compressible neo-Hookean (default), Saint Venant–Kirchhoff or corotational tetrahedra. */
   readonly material?: SolidMaterial;
+  /** Only for corotational materials. The Chrono convention uses its own linear quadrature and mass. */
+  readonly corotation?: SolidCorotation;
 }
 
 /** A total Lagrangian mesh. Displacements and loads are measured in world axes. */
 export interface Solid extends Omit<Structure, 'type' | 'stiffness'> {
   readonly type: 'solid';
   readonly material: SolidMaterial;
+  readonly corotation?: SolidCorotation;
 }
 
 /** Solid model with sparse system matrices. */
@@ -36,26 +56,36 @@ export interface SparseSolid extends Omit<Solid, 'type'> {
 }
 
 function validateSolid(options: SolidOptions) {
-  fields('solid', options, ['material', 'nodes', 'elements', 'gravity', 'damping']);
-  const { material = 'neo-hookean', ...mesh } = options;
-  if (material !== 'neo-hookean' && material !== 'stvk')
+  fields('solid', options, ['material', 'corotation', 'nodes', 'elements', 'gravity', 'damping']);
+  const { material = 'neo-hookean', corotation, ...mesh } = options;
+  if (material !== 'neo-hookean' && material !== 'stvk' && material !== 'corotational')
     throw new RangeError('Unknown hyperelastic material');
-  return { material, mesh };
+  if (
+    corotation !== undefined &&
+    (material !== 'corotational' || (corotation !== 'pointwise' && corotation !== 'chrono-10'))
+  )
+    throw new RangeError('Invalid corotation for solid material');
+  return {
+    material,
+    corotation,
+    mesh:
+      corotation === 'chrono-10' ? { ...mesh, quadraticConvention: 'chrono-10' as const } : mesh,
+  };
 }
 
 /** Initialize the dense solid model from its material and mesh. */
 export function createSolid(options: SolidOptions): Solid {
-  const { material, mesh } = validateSolid(options);
+  const { material, corotation, mesh } = validateSolid(options);
   // Share mesh validation, shape gradients, gravity and lumped mass with linear structures.
   const { stiffness: _linear, ...state } = createStructure(mesh);
-  return { ...state, type: 'solid', material };
+  return { ...state, type: 'solid', material, ...(corotation && { corotation }) };
 }
 
 /** Initialize the sparse solid model from its material and mesh. */
 export function createSparseSolid(options: SolidOptions): SparseSolid {
-  const { material, mesh } = validateSolid(options);
+  const { material, corotation, mesh } = validateSolid(options);
   const { stiffness: _linear, ...state } = createSparseStructure(mesh);
-  return { ...state, type: 'sparse-solid', material };
+  return { ...state, type: 'sparse-solid', material, ...(corotation && { corotation }) };
 }
 
 /** Local response at the parametric center of one solid element. */
@@ -67,18 +97,21 @@ export type SolidElementResponse =
       jacobian: number;
       /** Deformation gradient F. */
       deformation: number[][];
-      /** First Piola–Kirchhoff stress in Pa. */
+      /** First Piola–Kirchhoff stress in Pa. In the Chrono 10 corner frame, rotated local stress. */
       piola: number[][];
-      /** Cauchy stress in Pa. */
+      /** Cauchy stress in Pa. The Chrono 10 nominal stress push-forward can be nonsymmetric. */
       stress: number[][];
+      /** Local frame and stress for the corotational material. */
+      corotational?: CorotationalStress;
     };
 
 /** Response of the dense solid model. */
 export interface SolidResponse {
+  /** Elastic energy in J. A diagnostic for the Chrono ten-node corner frame. */
   elastic: number;
-  /** Gradient of the stored energy in N. */
+  /** Internal forces in N. The energy gradient except in the Chrono ten-node convention. */
   internal: Float64Array;
-  /** Hessian of the stored energy in N/m, including geometric stiffness. */
+  /** Derivative of the forces in N/m, or frozen-frame stiffness when requested. */
   tangent: number[][];
   elements: SolidElementResponse[];
 }
@@ -136,12 +169,18 @@ function tetraResponse(
   u: number[][],
   material: SolidMaterial,
   result?: Assembly,
-  gradients = element.gradients,
-  volume = element.volume
+  sample: TetraGeometry['integration'][number] = element,
+  cell?: ReturnType<typeof rotatingCell>,
+  freeze = false
 ): Extract<SolidElementResponse, { type: 'tetra' }> {
   const { nodes, lambda, mu } = element;
+  const { gradients, volume, physicalGradients = gradients } = sample;
+  const local = cell?.residual ?? u;
   const f = tensor((i, j) =>
-    u.reduce((sum, ua, a) => sum + (ua[i]! - u[0]![i]!) * gradients[a]![j]!, i === j ? 1 : 0)
+    local.reduce(
+      (sum, ua, a) => sum + (ua[i]! - local[0]![i]!) * physicalGradients[a]![j]!,
+      (i === j ? 1 : 0) + (cell?.affine[i]![j] ?? 0)
+    )
   );
   const jacobian = det(f) as number;
   if (!Number.isFinite(jacobian) || jacobian <= 1e-12)
@@ -149,7 +188,14 @@ function tetraResponse(
 
   let piola: number[][];
   let block: (a: number, b: number) => number[][];
-  if (material === 'neo-hookean') {
+  let corotational: CorotationalStress | undefined;
+  if (material === 'corotational') {
+    const state = cell?.corner
+      ? cornerLaw(cell.corner, gradients, lambda, mu, freeze)
+      : pointLaw(f, gradients, lambda, mu, freeze);
+    if (result) result.elastic += volume * state.energy;
+    ({ piola, block, corotational } = state);
+  } else if (material === 'neo-hookean') {
     const inverse = inv(f) as number[][];
     const logJ = Math.log(jacobian);
     const coefficient = lambda * logJ - mu;
@@ -194,7 +240,14 @@ function tetraResponse(
     };
   }
   const stress = tensor((i, j) => dot(piola[i]!, f[j]!) / jacobian);
-  const state = { type: 'tetra', jacobian, deformation: f, piola, stress } as const;
+  const state = {
+    type: 'tetra',
+    jacobian,
+    deformation: f,
+    piola,
+    stress,
+    ...(corotational && { corotational }),
+  } as const;
   if (!result) return state;
   for (const [a, node] of nodes.entries()) {
     const force = apply(piola, gradients[a]!);
@@ -213,11 +266,14 @@ function tetraResponse(
 function curvedResponse(
   element: Extract<StructuralElement, { type: 'tetra' }>,
   u: number[][],
-  material: SolidMaterial,
-  result: Assembly
+  model: Solid | SparseSolid,
+  result: Assembly,
+  freeze: boolean
 ) {
+  const { material } = model;
   const geometry = element.quadratic!;
   checkQuadraticTrial(geometry, u);
+  const frame = frameFor(model, element, u);
   // Reduce quadrature contributions before adding the 30² element entries.
   // This keeps sparse assembly independent of the number of quadrature points.
   const size = 3 * element.nodes.length;
@@ -232,17 +288,47 @@ function curvedResponse(
   };
   const cell = { ...element, nodes: element.nodes.map((_, i) => i) };
   for (const sample of geometry.integration)
-    tetraResponse(cell, u, material, local, sample.gradients, sample.volume);
+    tetraResponse(cell, u, material, local, sample, frame, freeze);
   const indices = element.nodes.flatMap((a) => axes.map((i) => 3 * a + i));
   for (const [a, i] of indices.entries()) {
     result.internal[i]! += local.internal[a]!;
     for (const [b, j] of indices.entries()) result.add(i, j, tangent[size * a + b]!);
   }
   result.elastic += local.elastic;
-  result.elements.push(tetraResponse(element, u, material));
+  result.elements.push(
+    tetraResponse(
+      element,
+      u,
+      material,
+      undefined,
+      sampleAt(element, [0.25, 0.25, 0.25, 0.25]),
+      frame
+    )
+  );
 }
 
-/** Hyperelastic stress and deformation at the barycentric coordinates of B,C,D. */
+function sampleAt(element: Extract<StructuralElement, { type: 'tetra' }>, l: number[]) {
+  const gradients = tetraGradients(element, l, true);
+  const physicalGradients = element.quadratic?.stiffnessMaps
+    ? tetraGradients(element, l)
+    : gradients;
+  return { gradients, physicalGradients, volume: element.volume };
+}
+
+function frameFor(
+  s: Solid | SparseSolid,
+  e: Extract<StructuralElement, { type: 'tetra' }>,
+  u: number[][]
+) {
+  if (s.material !== 'corotational' || !e.quadratic) return;
+  const points = e.nodes.map((id) => Array.from(s.rest.subarray(3 * id, 3 * id + 3)));
+  const center = e.quadratic.stiffnessMaps
+    ? tetraGradients(e, [0.25, 0.25, 0.25, 0.25])
+    : e.gradients;
+  return rotatingCell(points, u, center, s.corotation === 'chrono-10');
+}
+
+/** Stress and deformation at the barycentric coordinates of B,C,D. */
 export function solidStressAt(
   s: Solid | SparseSolid,
   index: number,
@@ -256,13 +342,15 @@ export function solidStressAt(
     throw new RangeError('Expected one displacement per degree of freedom');
   const u = e.nodes.map((i) => Array.from(displacement.subarray(3 * i, 3 * i + 3)));
   if (e.quadratic) checkQuadraticTrial(e.quadratic, u);
-  return tetraResponse(e, u, s.material, undefined, tetraGradients(e, barycentric(coordinates)));
+  const frame = frameFor(s, e, u);
+  return tetraResponse(e, u, s.material, undefined, sampleAt(e, barycentric(coordinates)), frame);
 }
 
 function assemble(
   s: Solid | SparseSolid,
   u: Float64Array,
-  add: Assembly['add']
+  add: Assembly['add'],
+  freeze = false
 ): Omit<SolidResponse, 'tangent'> {
   if (u.length !== s.rest.length)
     throw new RangeError('Expected one displacement per degree of freedom');
@@ -276,22 +364,42 @@ function assemble(
   for (const element of s.elements) {
     const local = element.nodes.map((node) => Array.from(u.subarray(3 * node, 3 * node + 3)));
     if (element.type === 'truss') trussResponse(element, local, result);
-    else if (element.quadratic) curvedResponse(element, local, s.material, result);
-    else result.elements.push(tetraResponse(element, local, s.material, result));
+    else if (element.quadratic) curvedResponse(element, local, s, result, freeze);
+    else
+      result.elements.push(
+        tetraResponse(element, local, s.material, result, element, undefined, freeze)
+      );
   }
   finite(result.internal);
   if (!Number.isFinite(result.elastic)) throw new RangeError('Non-finite hyperelastic response');
   return { elastic: result.elastic, internal: result.internal, elements: result.elements };
 }
 
-/** Evaluate energy, stresses, residual forces and the exact tangent without modifying the mesh. */
-export function solidResponse(s: Solid, u: Float64Array = s.displacement): SolidResponse {
+function freezeFrame(s: Solid | SparseSolid, options: SolidTangentOptions) {
+  fields('solid tangent', options, ['freezeRotation']);
+  const { freezeRotation = false } = options;
+  if (typeof freezeRotation !== 'boolean' || (freezeRotation && s.material !== 'corotational'))
+    throw new RangeError('freezeRotation requires a corotational solid');
+  return freezeRotation;
+}
+
+/** Evaluate energy, stresses, residual forces and tangent without modifying the mesh. */
+export function solidResponse(
+  s: Solid,
+  u: Float64Array = s.displacement,
+  options: SolidTangentOptions = {}
+): SolidResponse {
   const tangent = Array.from({ length: s.rest.length }, () =>
     new Array<number>(s.rest.length).fill(0)
   );
-  const result = assemble(s, u, (i, j, value) => {
-    tangent[i]![j]! += value;
-  });
+  const result = assemble(
+    s,
+    u,
+    (i, j, value) => {
+      tangent[i]![j]! += value;
+    },
+    freezeFrame(s, options)
+  );
   if (!tangent.every((row) => row.every(Number.isFinite)))
     throw new RangeError('Non-finite hyperelastic response');
   return { ...result, tangent };
@@ -300,10 +408,11 @@ export function solidResponse(s: Solid, u: Float64Array = s.displacement): Solid
 /** Evaluate the same energy and stress law with a sparse full tangent. */
 export function sparseSolidResponse(
   s: SparseSolid,
-  u: Float64Array = s.displacement
+  u: Float64Array = s.displacement,
+  options: SolidTangentOptions = {}
 ): SparseSolidResponse {
   const entries = new Triplets(s.rest.length);
-  const result = assemble(s, u, (i, j, value) => entries.add(i, j, value));
+  const result = assemble(s, u, (i, j, value) => entries.add(i, j, value), freezeFrame(s, options));
   return { ...result, tangent: entries.finish() };
 }
 
@@ -334,6 +443,7 @@ function solve(s: Solid, options: SolidSolverOptions, dt?: number): SolidSolveRe
     s,
     {
       initial: null,
+      incrementalDynamics: s.material === 'corotational',
       evaluate: (u) => ({ ...solidResponse(s, u), history: null }),
     },
     options,
@@ -357,21 +467,24 @@ export function stepSolid(
   return solve(s, options, dt);
 }
 
-/** Linearize around the current configuration, including geometric prestress. */
+/** Undamped modes of the exact tangent, or frozen frame stiffness for the Chrono 10 convention. */
 export function solidModes(s: Solid): StructuralMode[] {
-  const { tangent } = solidResponse(s);
+  const { tangent } = solidResponse(s, s.displacement, {
+    freezeRotation: s.corotation === 'chrono-10',
+  });
   return eigenmodes(s.free, tangent, (i, j) => (i === j ? s.mass[Math.floor(i / 3)]! : 0));
 }
 
 /** Controls for the sparse solid solver. */
 export interface SparseSolidSolverOptions extends SolidSolverOptions {
-  /** Inner MINRES controls, separate from the outer Newton convergence tolerances. */
-  readonly linear?: SparseSolverOptions;
+  /** Inner MINRES controls, or LU ordering and refinement for Chrono 10 ten-node elements. */
+  readonly linear?: SparseSolverOptions & SpatialLinearOptions;
 }
 /** Result of a sparse solid calculation. */
 export interface SparseSolidSolveResult extends SolidSolveResult {
-  /** One residual report per accepted Newton correction, in chronological order. */
-  readonly linear: readonly SparseSolveReport[];
+  /** One residual report per accepted Newton correction. LU reports include
+   * the number of stored factor entries and count triangular solve pairs. */
+  readonly linear: readonly (SparseSolveReport & { readonly factorNonzeros?: number })[];
 }
 
 function solveSparse(
@@ -379,10 +492,21 @@ function solveSparse(
   options: SparseSolidSolverOptions,
   dt?: number
 ): SparseSolidSolveResult {
+  if (s.corotation === 'chrono-10' && s.elements.some((e) => e.type === 'tetra' && e.quadratic)) {
+    return solveSparseLU(
+      s,
+      null,
+      (u, _, add) => ({ internal: assemble(s, u, add).internal, elements: null }),
+      options,
+      dt,
+      true
+    ).report;
+  }
   return solveSparseNonlinear(
     s,
     {
       initial: null,
+      incrementalDynamics: s.material === 'corotational',
       evaluate(u, _, add) {
         const { internal } = assemble(s, u, add);
         return { internal, history: null };
@@ -412,9 +536,11 @@ export function stepSparseSolid(
   return solveSparse(s, options, dt);
 }
 
-/** Lowest undamped modes about the current finite-strain configuration. */
+/** Lowest undamped modes. The Chrono 10 convention freezes frame rotation for this symmetric solve. */
 export function sparseSolidModes(s: SparseSolid, count: number, options: SparseModeOptions = {}) {
-  const { tangent } = sparseSolidResponse(s);
+  const { tangent } = sparseSolidResponse(s, s.displacement, {
+    freezeRotation: s.corotation === 'chrono-10',
+  });
   return sparseStructureModes(
     { ...s, type: 'sparse-structure', stiffness: tangent },
     count,

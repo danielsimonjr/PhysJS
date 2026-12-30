@@ -32,7 +32,12 @@ export interface TetraGeometry {
   /** Volume in the lumped mass calculation. */
   readonly massVolume: number;
   readonly sign: number;
-  readonly integration: readonly { volume: number; gradients: Matrix }[];
+  readonly integration: readonly {
+    volume: number;
+    gradients: Matrix;
+    /** Physical map remains distinct from the Chrono 10 strain geometry. */
+    physicalGradients?: Matrix;
+  }[];
 }
 
 function values(l: Vec, quadratic: boolean) {
@@ -174,7 +179,11 @@ export function quadraticTetra(points: Matrix, convention: 'isoparametric' | 'ch
   const integrate = (j: MapVertices, samples: typeof rule) =>
     samples.map(({ l, w }) => {
       const { determinant, gradients } = point(j, l);
-      return { volume: (sign * determinant * w) / 6, gradients };
+      return {
+        volume: (sign * determinant * w) / 6,
+        gradients,
+        ...(j !== maps && { physicalGradients: point(maps, l).gradients }),
+      };
     });
   let integration = integrate(maps, rule);
   const volume = integration.reduce((sum, p) => sum + p.volume, 0);

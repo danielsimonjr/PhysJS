@@ -32,7 +32,7 @@ export type MaterialRules = Partial<Readonly<Record<MaterialFieldName, CombineRu
 
 /** Limits that control contact event reporting. */
 export interface ContactEventThresholds {
-  /** Report pair forces above this magnitude (N). Omit to opt out. */
+  /** Force threshold (N). Defaults to zero with CONTACT_FORCE_EVENTS. Otherwise omit to opt out. */
   readonly contactForceThreshold?: number;
   /** Report impacts faster than this approach speed (m/s). Omit to opt out. */
   readonly hitSpeedThreshold?: number;
@@ -55,6 +55,13 @@ interface InteractionSettings extends ContactEventThresholds {
   readonly sensor?: boolean;
   /** Include in queries, contacts and overlap events. Defaults to true. */
   readonly enabled?: boolean;
+  /** Bitwise OR of ActiveCollisionTypes. If either collider sets this field,
+   * the pair is detected when either mask accepts the two attached body types.
+   * The implicit peer mask in this mode is ActiveCollisionTypes.DEFAULT. */
+  readonly activeCollisionTypes?: number;
+  /** Bitwise OR of ActiveEvents. If either side sets this field, collision
+   * transitions require a subscription. Hit-speed reporting is independent. */
+  readonly activeEvents?: number;
   /** Detection stage. Defaults to all bits set. */
   readonly collisionGroups?: InteractionGroups;
   /** Impulse stage. Defaults to all bits set. */

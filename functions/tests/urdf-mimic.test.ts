@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, it } from 'bun:test';
 import { MessageChannel } from 'node:worker_threads';
 import {
@@ -31,6 +32,7 @@ import {
   runPhysicsJob,
   serializeScenario,
   setBodyEnabled,
+  setLinearVelocity,
   setBodySolverOptions,
   sleepBody,
   snapshotScenario,
@@ -524,4 +526,195 @@ it('allows a separate Chrono motor to omit passive limits in a robot with mimic 
   );
   expect(robot.mimics?.get('copy')).toEqual({ joint: 'axis', multiplier: 1, offset: 0 });
   expect(getJoint(robot.world, robot.joints.get('motor')!)!.limits).toBeUndefined();
+});
+
+const clearancePair = (backlash = 0.025, multiplier = 1) =>
+  importUrdf(
+    documentOf(
+      base,
+      link('input', 2),
+      link('output', 3),
+      joint('driver', 'input', 'prismatic', stop(-10, 10)),
+      joint('follower', 'output', 'prismatic', stop(-10, 10), mimic('driver', multiplier))
+    ),
+    { gravity: zero, mimicBacklash: new Map([['follower', backlash]]) }
+  );
+
+it('replays both flanks of a Chrono prismatic clearance, including reversal and free travel', () => {
+  const ref = readFileSync(new URL('./fixtures/chrono-urdf-clearance.csv', import.meta.url), 'utf8')
+    .trim()
+    .split('\n')
+    .slice(1)
+    .map((row) => row.split(',').map(Number));
+  expect(ref).toHaveLength(40);
+  for (const advance of [step, createWasmStepper()]) {
+    const robot = clearancePair();
+    const m = multibodyFromUrdf(robot);
+    const { world, joints, bodies } = robot;
+    for (const sample of ref) {
+      const k = sample[0]!;
+      if (k === 1 || k === 21) {
+        m.velocity[0] = k === 1 ? 1 : -1.6;
+        setLinearVelocity(world, bodies.get('input')!, [0, 0, m.velocity[0]]);
+      }
+      const momentum = 2 * m.velocity[0]! + 3 * m.velocity[1]!;
+      const energy = multibodyEnergy(m).kinetic;
+      advance(world, dt);
+      stepMultibody(m, dt);
+      const s = getJointCoordinate(world, joints.get('driver')!);
+      const f = getJointCoordinate(world, joints.get('follower')!);
+      const impulse = (id: string) =>
+        dt * getJointReaction(world, joints.get(id)!, 'mimic').force[2]!;
+      const gap = multibodyMimicState(m, 'output');
+      for (const row of [
+        [s.position, s.speed, f.position, f.speed, impulse('follower')],
+        [m.position[0], m.velocity[0], m.position[1], m.velocity[1], gap.impulse],
+      ])
+        row.forEach((x, i) => expect(x!).toBeCloseTo(sample[i + 1]!, 11));
+      expect(gap.backlash).toBe(0.025);
+      expect(Math.abs(gap.error)).toBeLessThanOrEqual(0.025 + 1e-14);
+      expect(impulse('driver')).toBeCloseTo(-impulse('follower'), 11);
+      expect(2 * m.velocity[0]! + 3 * m.velocity[1]!).toBeCloseTo(momentum, 12);
+      expect(multibodyEnergy(m).kinetic).toBeLessThanOrEqual(energy + 1e-12);
+    }
+  }
+});
+
+it('back-drives a reversing mimic through its backlash and replays both scenario formats', () => {
+  for (const format of ['json', 'yaml'] as const) {
+    const robot = clearancePair(0.01, -2);
+    const reloaded = loadScenario(serializeScenario(robot.scenario, format), format);
+    const world = reloaded.world;
+    const driver = reloaded.joints.get('driver')!;
+    const follower = reloaded.joints.get('follower')!;
+    expect(getJoint(world, follower)!.mimic?.backlash).toBe(0.01);
+    setLinearVelocity(world, reloaded.bodies.get('output')!, [0, 0, 1]);
+    step(world, 0.01);
+    expect(getJointCoordinate(world, driver).speed).toBeCloseTo(0, 12);
+    const copy = restoreScenario(snapshotScenario(reloaded));
+    step(world, 0.01);
+    step(copy.world, 0.01);
+    expect(checksum(copy.world)).toBe(checksum(world));
+    // J=(2,1), inverse effective mass 4/2+1/3. Positive error
+    // closes the upper flank so the coupling impulse is -3/7.
+    expect(getJointReaction(world, follower, 'mimic').force[2]! * 0.01).toBeCloseTo(-3 / 7, 11);
+    expect(getJointReaction(world, driver, 'mimic').force[2]! * 0.01).toBeCloseTo(-6 / 7, 11);
+    expect(getJointCoordinate(world, driver).speed).toBeCloseTo(-3 / 7, 11);
+    expect(getJointCoordinate(world, follower).speed).toBeCloseTo(6 / 7, 11);
+  }
+});
+
+it('propagates feasible backlash through tight limits and supports constant targets', () => {
+  const doc = documentOf(
+    base,
+    link('a', 1),
+    link('b', 1),
+    link('c', 1),
+    joint('source', 'a', 'prismatic', stop(0, 1)),
+    joint('middle', 'b', 'prismatic', stop(0, 2), mimic('source')),
+    joint('end', 'c', 'prismatic', stop(1.1, 2), mimic('middle'))
+  );
+  const robot = importUrdf(doc, {
+    gravity: zero,
+    mimicBacklash: new Map([
+      ['middle', 0.1],
+      ['end', 0.2],
+    ]),
+  });
+  const model = multibodyFromUrdf(robot);
+  for (const [i, id] of ['source', 'middle', 'end'].entries()) {
+    const q = getJointCoordinate(robot.world, robot.joints.get(id)!).position;
+    expect(q).toBeCloseTo([0.8, 0.9, 1.1][i]!, 12);
+    expect(model.position[i]).toBeCloseTo(q, 12);
+  }
+  stepMultibody(model, 0.01, [-10, 0, 0]);
+  expect(Math.hypot(...model.velocity)).toBeLessThan(1e-10);
+  const constant = clearancePair(0.03, 0);
+  const m = multibodyFromUrdf(constant);
+  m.velocity.set([0.5, 1]);
+  stepMultibody(m, 0.03);
+  stepMultibody(m, 0.03);
+  expect(m.velocity[0]).toBeCloseTo(0.5, 12);
+  expect(m.velocity[1]).toBeCloseTo(0, 12);
+  expect(multibodyMimicState(m, 'output').impulse).toBeCloseTo(-3, 12);
+  expect(() => importUrdf(doc, { mimicBacklash: new Map([['source', 0.1]]) })).toThrow(/follower/);
+  for (const bad of [-1, NaN, Infinity]) expect(() => clearancePair(bad)).toThrow(/backlash/);
+  expect(clearancePair(0).mimics!.get('follower')).toEqual({
+    joint: 'driver',
+    multiplier: 1,
+    offset: 0,
+  });
+});
+
+it('allows independent initial speeds and IK motion within the free travel only', () => {
+  const build = (q: number) =>
+    createMultibody({
+      gravity: zero,
+      links: [
+        { id: 's', type: 'prismatic', axis: [1, 0, 0], mass: 2, inertia: [1, 1, 1], speed: 0.5 },
+        {
+          id: 'f',
+          type: 'prismatic',
+          axis: [1, 0, 0],
+          mass: 3,
+          inertia: [1, 1, 1],
+          coordinate: q,
+          speed: -0.1,
+          mimic: { joint: 's', backlash: 0.1 },
+        },
+      ],
+    });
+  expect(() => build(0.11)).toThrow(/inconsistent/);
+  const m = build(0.02);
+  expect(Array.from(m.velocity)).toEqual([0.5, -0.1]);
+  const target = (x: number) =>
+    inverseKinematics(
+      m,
+      [
+        { id: 's', position: [0, 0, 0] },
+        { id: 'f', position: [x, 0, 0] },
+      ],
+      { tolerance: 1e-8 }
+    );
+  expect(target(0.08).converged).toBe(true);
+  expect(target(0.2).converged).toBe(false);
+  const moved = inverseKinematics(m, [{ id: 'f', position: [0.5, 0, 0] }], { tolerance: 1e-8 });
+  expect(moved.converged).toBe(true);
+  expect(moved.position[0]).toBeGreaterThanOrEqual(0.4 - 1e-8);
+});
+
+it('resolves clearance in a shared contact solve and reports only the engaged flank', () => {
+  for (const engaged of [true, false]) {
+    const m = multibodyFromUrdf(clearancePair());
+    m.velocity.set([2, 2]);
+    if (engaged) m.position[0] = 0.025;
+    const world = createWorld({ dims: 3, gravity: zero });
+    const ball = {
+      shape: { type: 'sphere', radius: 0.5 },
+      density: 1,
+      contributesMass: false,
+      restitution: 0,
+      friction: 0,
+    } as const;
+    const scene = createMultibodyScene(world, m, new Map([['output', [ball]]]));
+    addCollider(world, addBody(world, { type: 'static', position: [0, 0, 1] }), ball);
+    const hit = stepMultibodyScene(scene, dt, { coupleRigidBodies: true })[0]!;
+    expect(hit.normalImpulse).toBeCloseTo(engaged ? 10 : 6, 9);
+    expect(m.velocity[0]).toBeCloseTo(engaged ? 0 : 2, 9);
+    expect(m.velocity[1]).toBeCloseTo(0, 9);
+    expect(multibodyMimicState(m, 'output').impulse).toBeCloseTo(engaged ? 4 : 0, 9);
+  }
+});
+
+it('splits an accelerated crossing at the backlash flank before sharing momentum', () => {
+  const scene = createUrdfMultibodyScene(clearancePair());
+  const m = scene.multibody;
+  m.velocity[0] = 1;
+  // The first 25 ms are free. The remaining 75 ms carry both masses at 0.4 m/s.
+  stepMultibodyScene(scene, 0.1, { continuous: { acceleration: true } });
+  expect(m.position[0]).toBeCloseTo(0.055, 7);
+  expect(m.position[1]).toBeCloseTo(0.03, 7);
+  expect(m.velocity[0]).toBeCloseTo(0.4, 7);
+  expect(m.velocity[1]).toBeCloseTo(0.4, 7);
+  expect(multibodyMimicState(m, 'output').impulse).toBeCloseTo(1.2, 7);
 });

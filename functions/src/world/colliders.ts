@@ -40,6 +40,7 @@ import {
   type World,
 } from '@danielsimonjr/physjs-core';
 import { isHalfSpace } from '../collision/half-space';
+import { acceptsBodyTypes, checkedMask } from '../collision/interaction';
 import { chainSettings } from '../collision/chain';
 import { contactFaces, acceptSurfaceContact } from '../collision/surface-contact';
 import { pairSkin, skinRoundoff } from '../collision/skin';
@@ -81,6 +82,8 @@ const DESCRIPTOR_KEYS: ReadonlySet<string> = new Set([
   'oneSided',
   'ghostBefore',
   'ghostAfter',
+  'activeCollisionTypes',
+  'activeEvents',
   'collisionGroups',
   'solverGroups',
   ...MATERIAL_NAMES,
@@ -113,7 +116,7 @@ function thresholds(input: ContactEventThresholds) {
   };
 }
 
-/** Replace both event subscriptions. Empty settings disable them without waking a body. */
+/** Replace both thresholds without waking a body. ActiveEvents flags are unchanged. */
 export function setColliderEventThresholds(
   world: World,
   handle: ColliderHandle,
@@ -312,8 +315,16 @@ function buildRecord(
       return [name, readValue(name, value, { components: 1, scalar: true, rule })[0]!];
     })
   ) as Pick<ColliderRecord, MaterialFieldName>;
-  const { sensor, enabled, collisionGroups, solverGroups, combine, contactSkin } =
-    previous ?? descriptor;
+  const {
+    sensor,
+    enabled,
+    collisionGroups,
+    solverGroups,
+    combine,
+    contactSkin,
+    activeCollisionTypes,
+    activeEvents,
+  } = previous ?? descriptor;
   const skin = contactSkin === undefined ? 0 : readSkin(contactSkin);
   const velocity =
     descriptor.surfaceVelocity === undefined
@@ -345,6 +356,10 @@ function buildRecord(
     ...(contributesMass !== undefined && {
       contributesMass: flag('contributesMass', contributesMass),
     }),
+    ...(activeCollisionTypes !== undefined && {
+      activeCollisionTypes: checkedMask('activeCollisionTypes', activeCollisionTypes),
+    }),
+    ...(activeEvents !== undefined && { activeEvents: checkedMask('activeEvents', activeEvents) }),
     ...(collisionGroups !== undefined && {
       collisionGroups: groups('collisionGroups', collisionGroups),
     }),
@@ -733,6 +748,39 @@ export function setSensor(world: World, handle: ColliderHandle, sensor: boolean)
   replace(world, handle, { sensor: flag('sensor', sensor) });
 }
 
+/** Change the attached body pairs accepted by this collider. Pass undefined
+ * to clear its explicit mask. Existing touching pairs transition on the next step. */
+export function setActiveCollisionTypes(
+  world: World,
+  handle: ColliderHandle,
+  mask: number | undefined
+): void {
+  const current = editable(world, handle);
+  if (mask === current.activeCollisionTypes) return;
+  const next = { ...current };
+  if (mask === undefined) delete next.activeCollisionTypes;
+  else next.activeCollisionTypes = checkedMask('activeCollisionTypes', mask);
+  const wake = editWakeList(world, new Map([[handle, next]]));
+  world.colliders.byHandle.set(handle, next);
+  for (const body of wake) wakeBody(world, body);
+  invalidateGeometry(world, (h) => h === handle);
+}
+
+/** Replace the collision and force event subscriptions without waking a
+ * body or changing the current contacts. Pass undefined to restore defaults. */
+export function setActiveEvents(
+  world: World,
+  handle: ColliderHandle,
+  mask: number | undefined
+): void {
+  const current = editable(world, handle);
+  if (mask === current.activeEvents) return;
+  const next = { ...current };
+  if (mask === undefined) delete next.activeEvents;
+  else next.activeEvents = checkedMask('activeEvents', mask);
+  world.colliders.byHandle.set(handle, next);
+}
+
 /** Update detection masks. */
 export function setCollisionGroups(
   world: World,
@@ -1067,6 +1115,7 @@ function editWakeList(
         !physical(other) ||
         !world.bodies.fields.asleep[requireSlot(world.bodies, other.body)] ||
         wake.has(other.body) ||
+        !acceptsBodyTypes(world, c, other) ||
         !groupsMatch(c.collisionGroups, other.collisionGroups) ||
         !groupsMatch(c.solverGroups, other.solverGroups) ||
         jointExcludes(world, c.body, other.body)

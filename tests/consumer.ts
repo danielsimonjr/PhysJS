@@ -1,6 +1,19 @@
 // Compile the public entry points in a consumer without workspace path aliases,
 // ambient Node or Bun types, or skipped declaration checks.
 import {
+  type Fmi3Instance,
+  type FmiXmlNode,
+  type Fmi3BodyPort,
+  type UrdfRobot,
+  parseFmi3Description,
+  startFmi3,
+  stepFmi3World,
+  getUrdfTransmissionState,
+  ActiveEvents,
+  ActiveCollisionTypes,
+  setActiveCollisionTypes,
+  setActiveEvents,
+  solidStressAt,
   type Ros2Socket,
   type Vehicle,
   type VehicleSuspensionState,
@@ -377,4 +390,29 @@ export function probeEdge(yaml: string) {
     point: tetraPoint(linear, 0, [0.5, 0, 0]),
     stress: tetraStressAt(linear, 0, [0.5, 0, 0]),
   };
+}
+
+export function driveExternal(
+  world: World,
+  xml: FmiXmlNode,
+  instance: Fmi3Instance,
+  port: Fmi3BodyPort
+) {
+  const session = startFmi3(parseFmi3Description(xml), instance);
+  return stepFmi3World(world, 0.01, [{ session, bodies: [port] }]);
+}
+
+export function filterCollider(world: World, collider: ReturnType<typeof addCollider>) {
+  setActiveCollisionTypes(world, collider, ActiveCollisionTypes.DYNAMIC_FIXED);
+  setActiveEvents(world, collider, ActiveEvents.COLLISION_EVENTS);
+}
+
+export function readDifferential(robot: UrdfRobot, name: string) {
+  return getUrdfTransmissionState(robot, name, [1, 2]);
+}
+
+export function sampleCorotation(text: string) {
+  const model = loadContinuum(text, 'json');
+  if (model.type !== 'sparse-solid') throw Error('Expected a solid');
+  return solidStressAt(model, 0, [0.25, 0.25, 0.25]);
 }

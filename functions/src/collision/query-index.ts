@@ -19,6 +19,7 @@ import { halfSpaceBounds, isHalfSpace } from './half-space';
 import { kernelOf } from './shape-kernels';
 import { validateShape } from './shapes';
 import { unit } from './vector';
+import { checkedMask } from './interaction';
 import * as queries from './queries';
 
 type Indexed<F> = F extends (world: World, ...args: infer A) => infer R ? (...args: A) => R : never;
@@ -204,6 +205,7 @@ export function createQueryIndex(world: World): QueryIndex {
       return queries.raycastAll(scene, origin, direction, limit, filter);
     },
     projectPoint(point, filter) {
+      if (filter?.flags !== undefined) checkedMask('flags', filter.flags);
       // Traverse nearer branches first, using point-box distance to prune
       // subtrees once an exact projection has set an upper bound.
       const { scene, root } = data;

@@ -3,9 +3,9 @@
     "name": "physjs",
     "schemaVersion": "2.0.0",
     "language": "typescript",
-    "totalFiles": 500,
+    "totalFiles": 516,
     "totalModules": 5,
-    "totalExports": 2185
+    "totalExports": 2250
   },
   "modules": {
     "src": {
@@ -151,6 +151,24 @@
           "IntegratorRecord",
           "INTEGRATOR_CATALOG",
           "IntegratorName"
+        ]
+      },
+      "core/src/catalog/interaction.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "core/src/catalog/freeze.ts",
+            "imports": [
+              "deepFreeze"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "ActiveCollisionTypes",
+          "ActiveEvents",
+          "QueryFilterFlags"
         ]
       },
       "core/src/catalog/joints.ts": {
@@ -342,6 +360,15 @@
               "CollisionCoreRecord"
             ],
             "typeOnly": true
+          },
+          {
+            "file": "core/src/catalog/interaction.ts",
+            "imports": [
+              "ActiveCollisionTypes",
+              "ActiveEvents",
+              "QueryFilterFlags"
+            ],
+            "typeOnly": false
           },
           {
             "file": "core/src/catalog/events.ts",
@@ -600,6 +627,9 @@
           "COLLISION_CORES",
           "CollisionCoreName",
           "CollisionCoreRecord",
+          "ActiveCollisionTypes",
+          "ActiveEvents",
+          "QueryFilterFlags",
           "EVENT_TYPES",
           "BodyEventName",
           "EventTypeName",
@@ -2977,6 +3007,7 @@
           {
             "file": "core/src/index.ts",
             "imports": [
+              "ActiveCollisionTypes",
               "BODY_TYPES",
               "Aabb",
               "ColliderHandle",
@@ -2993,6 +3024,13 @@
               "createDynamicTree",
               "aabbOverlap",
               "DynamicTree"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/interaction.ts",
+            "imports": [
+              "acceptsBodyTypes"
             ],
             "typeOnly": false
           },
@@ -3565,6 +3603,37 @@
           "frustumHull"
         ]
       },
+      "functions/src/collision/interaction.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "core/src/index.ts",
+            "imports": [
+              "ActiveCollisionTypes",
+              "ActiveEvents",
+              "BODY_TYPES",
+              "BodyTypeName",
+              "ColliderRecord",
+              "World"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/world/handles.ts",
+            "imports": [
+              "requireSlot"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "checkedMask",
+          "acceptsBodyTypes",
+          "wantsTransitions",
+          "forceThreshold"
+        ]
+      },
       "functions/src/collision/jobs.ts": {
         "externalDependencies": [],
         "nodeDependencies": [],
@@ -4006,10 +4075,18 @@
             "typeOnly": true
           },
           {
+            "file": "functions/src/collision/interaction.ts",
+            "imports": [
+              "checkedMask"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "core/src/index.ts",
             "imports": [
               "BODY_FIELDS",
-              "COLLISION_DEFAULTS"
+              "COLLISION_DEFAULTS",
+              "QueryFilterFlags"
             ],
             "typeOnly": false
           },
@@ -4284,6 +4361,13 @@
             "file": "functions/src/collision/vector.ts",
             "imports": [
               "unit"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/interaction.ts",
+            "imports": [
+              "checkedMask"
             ],
             "typeOnly": false
           },
@@ -5766,6 +5850,37 @@
           "finite"
         ]
       },
+      "functions/src/continuum/corotational.ts": {
+        "externalDependencies": [
+          "@danielsimonjr/mathts-functions"
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "functions/src/collision/vector.ts",
+            "imports": [
+              "cross",
+              "dot",
+              "sub",
+              "Vec"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/nonlinear.ts",
+            "imports": [
+              "InvalidDeformation"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "CorotationalStress",
+          "pointLaw",
+          "rotatingCell",
+          "cornerLaw"
+        ]
+      },
       "functions/src/continuum/coupling.ts": {
         "externalDependencies": [],
         "nodeDependencies": [],
@@ -5938,7 +6053,9 @@
               "Plastic",
               "PlasticMaterial",
               "ResolvedPlasticMaterial",
-              "PlasticOptions"
+              "PlasticOptions",
+              "SparsePlasticSolverOptions",
+              "SparsePlasticSolveResult"
             ],
             "typeOnly": false
           },
@@ -5958,11 +6075,9 @@
             "typeOnly": false
           },
           {
-            "file": "functions/src/continuum/plastic-linear.ts",
+            "file": "functions/src/continuum/sparse-lu.ts",
             "imports": [
-              "solvePlasticLU",
-              "SparsePlasticSolverOptions",
-              "SparsePlasticSolveResult"
+              "solveSparseLU"
             ],
             "typeOnly": false
           },
@@ -6635,13 +6750,16 @@
           {
             "file": "functions/src/continuum/solid.ts",
             "imports": [
+              "CorotationalStress",
               "Solid",
+              "SolidCorotation",
               "SolidElementResponse",
               "SolidMaterial",
               "SolidOptions",
               "SolidResponse",
               "SolidSolveResult",
               "SolidSolverOptions",
+              "SolidTangentOptions",
               "SparseSolid",
               "SparseSolidResponse",
               "SparseSolidSolveResult",
@@ -7254,63 +7372,6 @@
           "stepSparsePlanarBeam"
         ]
       },
-      "functions/src/continuum/plastic-linear.ts": {
-        "externalDependencies": [],
-        "nodeDependencies": [],
-        "internalDependencies": [
-          {
-            "file": "functions/src/continuum/common.ts",
-            "imports": [
-              "fields"
-            ],
-            "typeOnly": false
-          },
-          {
-            "file": "functions/src/continuum/nonlinear.ts",
-            "imports": [
-              "solveNonlinear"
-            ],
-            "typeOnly": false
-          },
-          {
-            "file": "functions/src/continuum/spatial-linear.ts",
-            "imports": [
-              "sparseSystem",
-              "SparseSpatialSolverOptions",
-              "SpatialAdd",
-              "SpatialLinearReport"
-            ],
-            "typeOnly": false
-          },
-          {
-            "file": "functions/src/continuum/solid.ts",
-            "imports": [
-              "SparseSolidSolverOptions",
-              "SparseSolidSolveResult"
-            ],
-            "typeOnly": true
-          },
-          {
-            "file": "functions/src/continuum/sparse-solver.ts",
-            "imports": [
-              "SparseSolveReport"
-            ],
-            "typeOnly": true
-          },
-          {
-            "file": "functions/src/continuum/structure.ts",
-            "imports": [
-              "Structure"
-            ],
-            "typeOnly": true
-          }
-        ],
-        "exports": [
-          "SparsePlasticSolverOptions",
-          "SparsePlasticSolveResult",
-          "solvePlasticLU"
-        ]
-      },
       "functions/src/continuum/plastic.ts": {
         "externalDependencies": [
           "@danielsimonjr/mathts-functions"
@@ -7351,21 +7412,11 @@
             "typeOnly": false
           },
           {
-            "file": "functions/src/continuum/plastic-linear.ts",
+            "file": "functions/src/continuum/sparse-lu.ts",
             "imports": [
-              "solvePlasticLU",
-              "SparsePlasticSolverOptions",
-              "SparsePlasticSolveResult"
+              "solveSparseLU"
             ],
             "typeOnly": false
-          },
-          {
-            "file": "functions/src/continuum/plastic-linear.ts",
-            "imports": [
-              "SparsePlasticSolverOptions",
-              "SparsePlasticSolveResult"
-            ],
-            "typeOnly": true
           },
           {
             "file": "functions/src/continuum/drucker-prager.ts",
@@ -7392,7 +7443,9 @@
             "file": "functions/src/continuum/solid.ts",
             "imports": [
               "SolidSolveResult",
-              "SolidSolverOptions"
+              "SolidSolverOptions",
+              "SparseSolidSolverOptions",
+              "SparseSolidSolveResult"
             ],
             "typeOnly": true
           },
@@ -7412,10 +7465,10 @@
           }
         ],
         "exports": [
-          "SparsePlasticSolverOptions",
-          "SparsePlasticSolveResult",
           "DruckerPragerOptions",
           "DruckerPragerResponse",
+          "SparsePlasticSolverOptions",
+          "SparsePlasticSolveResult",
           "PlasticMaterial",
           "ResolvedPlasticMaterial",
           "PlasticNode",
@@ -9450,6 +9503,37 @@
             "typeOnly": false
           },
           {
+            "file": "functions/src/continuum/corotational.ts",
+            "imports": [
+              "rotatingCell",
+              "cornerLaw",
+              "pointLaw",
+              "CorotationalStress"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/corotational.ts",
+            "imports": [
+              "CorotationalStress"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "functions/src/continuum/spatial-linear.ts",
+            "imports": [
+              "SpatialLinearOptions"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "functions/src/continuum/sparse-lu.ts",
+            "imports": [
+              "solveSparseLU"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "functions/src/continuum/sparse-modes.ts",
             "imports": [
               "sparseStructureModes",
@@ -9489,7 +9573,8 @@
             "imports": [
               "barycentric",
               "checkQuadraticTrial",
-              "tetraGradients"
+              "tetraGradients",
+              "TetraGeometry"
             ],
             "typeOnly": false
           },
@@ -9507,7 +9592,10 @@
           }
         ],
         "exports": [
+          "CorotationalStress",
           "SolidMaterial",
+          "SolidCorotation",
+          "SolidTangentOptions",
           "SolidOptions",
           "Solid",
           "SparseSolid",
@@ -9529,6 +9617,52 @@
           "solveSparseSolid",
           "stepSparseSolid",
           "sparseSolidModes"
+        ]
+      },
+      "functions/src/continuum/sparse-lu.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "functions/src/continuum/common.ts",
+            "imports": [
+              "fields"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/nonlinear.ts",
+            "imports": [
+              "solveNonlinear"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/spatial-linear.ts",
+            "imports": [
+              "sparseSystem",
+              "SpatialAdd",
+              "SpatialLinearReport"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/solid.ts",
+            "imports": [
+              "SparseSolidSolverOptions"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "functions/src/continuum/structure.ts",
+            "imports": [
+              "Structure"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "exports": [
+          "solveSparseLU"
         ]
       },
       "functions/src/continuum/sparse-modes.ts": {
@@ -11012,6 +11146,198 @@
           "solveRows"
         ]
       },
+      "functions/src/fmi/coupling.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "core/src/index.ts",
+            "imports": [
+              "BodyHandle",
+              "World"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "functions/src/dynamics/loads.ts",
+            "imports": [
+              "applyForce",
+              "applyTorque"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/world/bodies.ts",
+            "imports": [
+              "getPosition",
+              "getRotation",
+              "getLinearVelocity",
+              "getAngularVelocity",
+              "getBodyType",
+              "isBodyEnabled"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/world/snapshot.ts",
+            "imports": [
+              "snapshot",
+              "restore"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/world/step.ts",
+            "imports": [
+              "step"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/fmi/session.ts",
+            "imports": [
+              "Fmi3Session"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "functions/src/fmi/instance.ts",
+            "imports": [
+              "Fmi3Value",
+              "Fmi3Values"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "exports": [
+          "Fmi3Axis",
+          "Fmi3BodyPort",
+          "Fmi3Coupling",
+          "stepFmi3World"
+        ]
+      },
+      "functions/src/fmi/description.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [],
+        "exports": [
+          "FmiXmlNode",
+          "Fmi3Type",
+          "Fmi3Variable",
+          "Fmi3Description",
+          "parseFmi3Description"
+        ]
+      },
+      "functions/src/fmi/index.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "functions/src/fmi/instance.ts",
+            "imports": [
+              "Fmi3Instance",
+              "Fmi3Status",
+              "Fmi3Step",
+              "Fmi3Values",
+              "Fmi3Value"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "functions/src/fmi/description.ts",
+            "imports": [
+              "Fmi3Description",
+              "Fmi3Type",
+              "Fmi3Variable",
+              "FmiXmlNode",
+              "parseFmi3Description"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/fmi/session.ts",
+            "imports": [
+              "Fmi3Checkpoint",
+              "Fmi3Experiment",
+              "Fmi3Session",
+              "startFmi3"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/fmi/coupling.ts",
+            "imports": [
+              "Fmi3Axis",
+              "Fmi3BodyPort",
+              "Fmi3Coupling",
+              "stepFmi3World"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "Fmi3Instance",
+          "Fmi3Status",
+          "Fmi3Step",
+          "Fmi3Values",
+          "Fmi3Value"
+        ]
+      },
+      "functions/src/fmi/instance.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "functions/src/fmi/description.ts",
+            "imports": [
+              "Fmi3Variable"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "exports": [
+          "Fmi3Status",
+          "Fmi3Step",
+          "Fmi3Instance",
+          "Fmi3Value",
+          "Fmi3Values",
+          "status",
+          "readValue",
+          "setter"
+        ]
+      },
+      "functions/src/fmi/session.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "functions/src/fmi/description.ts",
+            "imports": [
+              "Fmi3Description",
+              "Fmi3Variable"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "functions/src/fmi/instance.ts",
+            "imports": [
+              "readValue",
+              "setter",
+              "status",
+              "Fmi3Instance",
+              "Fmi3Values",
+              "Fmi3Value"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "Fmi3Experiment",
+          "Fmi3Checkpoint",
+          "Fmi3Session",
+          "startFmi3"
+        ]
+      },
       "functions/src/geomagnetic.ts": {
         "externalDependencies": [],
         "nodeDependencies": [],
@@ -11251,6 +11577,9 @@
           {
             "file": "core/src/index.ts",
             "imports": [
+              "ActiveCollisionTypes",
+              "ActiveEvents",
+              "QueryFilterFlags",
               "BODY_FIELDS",
               "BODY_TYPES",
               "COLLISION_CORES",
@@ -11496,6 +11825,8 @@
               "removeColliders",
               "setColliderEnabled",
               "setSensor",
+              "setActiveCollisionTypes",
+              "setActiveEvents",
               "setCollisionGroups",
               "setSolverGroups",
               "addCollider",
@@ -11742,6 +12073,7 @@
               "CohesiveResponse",
               "Continuum",
               "ContinuumScenario",
+              "CorotationalStress",
               "DirectSkinOptions",
               "DruckerPragerOptions",
               "DruckerPragerResponse",
@@ -11827,12 +12159,14 @@
               "SoftSurfaceLocation",
               "SoftTear",
               "Solid",
+              "SolidCorotation",
               "SolidElementResponse",
               "SolidMaterial",
               "SolidOptions",
               "SolidResponse",
               "SolidSolveResult",
               "SolidSolverOptions",
+              "SolidTangentOptions",
               "SparseFinitePlastic",
               "SparseFinitePlasticResponse",
               "SparseFinitePlasticSolveResult",
@@ -12314,8 +12648,11 @@
           {
             "file": "functions/src/urdf.ts",
             "imports": [
+              "CoupledTransmission",
+              "TransmissionEffortConvention",
               "TransmissionState",
               "UrdfContactMaterial",
+              "UrdfCoupledTransmission",
               "UrdfMesh",
               "UrdfMotorCommand",
               "UrdfNode",
@@ -12323,9 +12660,15 @@
               "UrdfPose",
               "UrdfRobot",
               "UrdfTransmission",
+              "UrdfTransmissionCommand",
               "commandUrdfActuator",
               "commandUrdfMotor",
+              "commandUrdfTransmission",
+              "coupledTransmissionSensors",
+              "coupledTransmissionToActuators",
+              "coupledTransmissionToJoints",
               "getUrdfActuatorCoordinate",
+              "getUrdfTransmissionState",
               "importUrdf",
               "parseUrdfObj",
               "parseUrdfStl",
@@ -12731,9 +13074,36 @@
               "setPidGains"
             ],
             "typeOnly": false
+          },
+          {
+            "file": "functions/src/fmi/index.ts",
+            "imports": [
+              "Fmi3Axis",
+              "Fmi3BodyPort",
+              "Fmi3Checkpoint",
+              "Fmi3Coupling",
+              "Fmi3Description",
+              "Fmi3Experiment",
+              "Fmi3Instance",
+              "Fmi3Session",
+              "Fmi3Status",
+              "Fmi3Step",
+              "Fmi3Type",
+              "Fmi3Value",
+              "Fmi3Values",
+              "Fmi3Variable",
+              "FmiXmlNode",
+              "parseFmi3Description",
+              "startFmi3",
+              "stepFmi3World"
+            ],
+            "typeOnly": false
           }
         ],
         "exports": [
+          "ActiveCollisionTypes",
+          "ActiveEvents",
+          "QueryFilterFlags",
           "BODY_FIELDS",
           "BODY_TYPES",
           "COLLISION_CORES",
@@ -12859,6 +13229,8 @@
           "removeColliders",
           "setColliderEnabled",
           "setSensor",
+          "setActiveCollisionTypes",
+          "setActiveEvents",
           "setCollisionGroups",
           "setSolverGroups",
           "addCollider",
@@ -13551,6 +13923,7 @@
         ],
         "exports": [
           "JointMimic",
+          "ResolvedMimic",
           "mimicGraph",
           "bindMimics"
         ]
@@ -13953,6 +14326,13 @@
               "Multibody"
             ],
             "typeOnly": true
+          },
+          {
+            "file": "functions/src/multibody/loops.ts",
+            "imports": [
+              "mimicGeometry"
+            ],
+            "typeOnly": false
           },
           {
             "file": "functions/src/multibody/step.ts",
@@ -15517,6 +15897,7 @@
             "file": "functions/src/multibody/loops.ts",
             "imports": [
               "loopProjection",
+              "mimicGeometry",
               "pseudoSolve",
               "ProjectionRow"
             ],
@@ -17195,6 +17576,92 @@
           "applyTrackedVehicle"
         ]
       },
+      "functions/src/urdf-coupled.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "functions/src/collision/pose.ts",
+            "imports": [
+              "bodyPose",
+              "directionToWorld"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/vector.ts",
+            "imports": [
+              "dot"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/dynamics/pending-loads.ts",
+            "imports": [
+              "PendingLoads"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/joints/joints.ts",
+            "imports": [
+              "getJoint",
+              "getJointCoordinate",
+              "getJointReaction"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/urdf.ts",
+            "imports": [
+              "UrdfRobot"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "functions/src/urdf-motor.ts",
+            "imports": [
+              "prepareUrdfMotor",
+              "UrdfMotorCommand"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/urdf-transmission.ts",
+            "imports": [
+              "TransmissionState"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "functions/src/world/bodies.ts",
+            "imports": [
+              "isBodyEnabled"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/world/validate.ts",
+            "imports": [
+              "readValue",
+              "requireRecord",
+              "rejectUnknownKeys"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "CoupledTransmission",
+          "UrdfCoupledTransmission",
+          "TransmissionEffortConvention",
+          "coupledTransmissionToJoints",
+          "coupledTransmissionToActuators",
+          "coupledTransmissionSensors",
+          "getUrdfTransmissionState",
+          "UrdfTransmissionCommand",
+          "commandUrdfTransmission"
+        ]
+      },
       "functions/src/urdf-mesh.ts": {
         "externalDependencies": [
           "@danielsimonjr/mathts-functions"
@@ -17270,16 +17737,9 @@
             "typeOnly": false
           },
           {
-            "file": "functions/src/dynamics/actions.ts",
+            "file": "functions/src/dynamics/pending-loads.ts",
             "imports": [
-              "applyForceAtPoint"
-            ],
-            "typeOnly": false
-          },
-          {
-            "file": "functions/src/dynamics/loads.ts",
-            "imports": [
-              "applyTorque"
+              "PendingLoads"
             ],
             "typeOnly": false
           },
@@ -17311,7 +17771,8 @@
         "exports": [
           "UrdfMotorCommand",
           "commandUrdfMotor",
-          "driveUrdfMotor"
+          "driveUrdfMotor",
+          "prepareUrdfMotor"
         ]
       },
       "functions/src/urdf-transmission.ts": {
@@ -17322,6 +17783,13 @@
             "file": "functions/src/joints/joints.ts",
             "imports": [
               "getJointCoordinate"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/urdf-coupled.ts",
+            "imports": [
+              "getUrdfTransmissionState"
             ],
             "typeOnly": false
           },
@@ -17380,7 +17848,8 @@
             "file": "functions/src/joints/mimic.ts",
             "imports": [
               "mimicGraph",
-              "JointMimic"
+              "JointMimic",
+              "ResolvedMimic"
             ],
             "typeOnly": false
           },
@@ -17456,6 +17925,28 @@
               "UrdfTransmission"
             ],
             "typeOnly": true
+          },
+          {
+            "file": "functions/src/urdf-coupled.ts",
+            "imports": [
+              "UrdfCoupledTransmission"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "functions/src/urdf-coupled.ts",
+            "imports": [
+              "CoupledTransmission",
+              "TransmissionEffortConvention",
+              "UrdfCoupledTransmission",
+              "UrdfTransmissionCommand",
+              "commandUrdfTransmission",
+              "coupledTransmissionSensors",
+              "coupledTransmissionToActuators",
+              "coupledTransmissionToJoints",
+              "getUrdfTransmissionState"
+            ],
+            "typeOnly": false
           },
           {
             "file": "functions/src/urdf-transmission.ts",
@@ -18204,6 +18695,14 @@
             "typeOnly": false
           },
           {
+            "file": "functions/src/collision/interaction.ts",
+            "imports": [
+              "acceptsBodyTypes",
+              "checkedMask"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "functions/src/collision/chain.ts",
             "imports": [
               "chainSettings"
@@ -18375,6 +18874,8 @@
           "setColliderContactSkin",
           "setColliderEnabled",
           "setSensor",
+          "setActiveCollisionTypes",
+          "setActiveEvents",
           "setCollisionGroups",
           "setSolverGroups",
           "getCollider",
@@ -18530,6 +19031,13 @@
             "typeOnly": false
           },
           {
+            "file": "functions/src/collision/interaction.ts",
+            "imports": [
+              "acceptsBodyTypes"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "functions/src/joints/joints.ts",
             "imports": [
               "jointExcludes"
@@ -18637,9 +19145,24 @@
             "typeOnly": true
           },
           {
+            "file": "functions/src/collision/interaction.ts",
+            "imports": [
+              "forceThreshold",
+              "wantsTransitions"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "functions/src/dynamics/solver.ts",
             "imports": [
               "pairKey"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/world/handles.ts",
+            "imports": [
+              "activeCollider"
             ],
             "typeOnly": false
           }
@@ -18953,6 +19476,13 @@
               "groupsMatch",
               "contactAabb",
               "aabbOverlap"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/interaction.ts",
+            "imports": [
+              "acceptsBodyTypes"
             ],
             "typeOnly": false
           },
@@ -19615,6 +20145,81 @@
             "imports": [
               "decodeEnvelope",
               "encodeEnvelope"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "functions/tests/active-collision.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [
+          "node:worker_threads"
+        ],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "ActiveCollisionTypes",
+              "ActiveEvents",
+              "QueryFilterFlags",
+              "raycastAll",
+              "projectPoint",
+              "queryAabb",
+              "shapeCast",
+              "createQueryIndex",
+              "addBody",
+              "addChain",
+              "addVoxelGrid",
+              "getChainSegments",
+              "getVoxelColliders",
+              "setChainVertices",
+              "combineVoxelStates",
+              "setVoxelGridSettings",
+              "addCollider",
+              "checksum",
+              "createWorld",
+              "createWasmStepper",
+              "createParallelStepper",
+              "drainEvents",
+              "findContacts",
+              "getCollider",
+              "getColliderContacts",
+              "getSensorOverlaps",
+              "querySensorOverlaps",
+              "getLinearVelocity",
+              "getPosition",
+              "pointQuery",
+              "setPosition",
+              "setLinearVelocity",
+              "setSensor",
+              "setActiveEvents",
+              "setActiveCollisionTypes",
+              "step",
+              "stepContinuous",
+              "removeCollider",
+              "restore",
+              "snapshot",
+              "setBodyType",
+              "setBodyEnabled",
+              "setColliderEnabled",
+              "setBodySolverOptions",
+              "setSolverGroups",
+              "setCollisionGroups",
+              "sleepBody",
+              "isSleeping",
+              "setColliderShape",
+              "loadScenario",
+              "serializeScenario",
+              "createScenario",
+              "snapshotScenario",
+              "restoreScenario",
+              "BodyTypeName",
+              "World",
+              "ShapeDescriptor",
+              "ColliderDescriptor"
             ],
             "typeOnly": false
           }
@@ -21360,6 +21965,67 @@
         ],
         "exports": []
       },
+      "functions/tests/corotational-chrono.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [
+          "node:fs"
+        ],
+        "internalDependencies": [
+          {
+            "file": "functions/src/continuum/index.ts",
+            "imports": [
+              "createSolid",
+              "createSparseSolid",
+              "solidResponse",
+              "sparseSolidResponse",
+              "solveSolid",
+              "solveSparseSolid",
+              "stepSolid",
+              "stepSparseSolid"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "functions/tests/corotational.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [
+          "node:fs"
+        ],
+        "internalDependencies": [
+          {
+            "file": "functions/src/continuum/index.ts",
+            "imports": [
+              "AdaptiveStepError",
+              "SparseSolveError",
+              "tetraVolume",
+              "createSolid",
+              "createSparseSolid",
+              "solidResponse",
+              "sparseSolidResponse",
+              "solveSolid",
+              "solveSparseSolid",
+              "solidStressAt",
+              "solidModes",
+              "sparseSolidModes",
+              "stepAdaptive",
+              "stepSparseSolid",
+              "stepSolid",
+              "loadContinuum",
+              "serializeContinuum",
+              "SolidCorotation",
+              "SolidOptions"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "functions/tests/curved-shell.test.ts": {
         "externalDependencies": [
           "@danielsimonjr/mathts-functions",
@@ -21794,6 +22460,38 @@
             "imports": [
               "decodeEnvelope",
               "encodeEnvelope"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "functions/tests/fmi3.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "addBody",
+              "getLinearVelocity",
+              "getAngularVelocity",
+              "getPosition",
+              "createWorld",
+              "createWasmStepper",
+              "step",
+              "startFmi3",
+              "stepFmi3World",
+              "parseFmi3Description",
+              "snapshot",
+              "restore",
+              "setBodyEnabled",
+              "Fmi3Instance",
+              "FmiXmlNode",
+              "Fmi3Coupling",
+              "Fmi3Step"
             ],
             "typeOnly": false
           }
@@ -25996,6 +26694,7 @@
           "bun:test"
         ],
         "nodeDependencies": [
+          "node:fs",
           "node:worker_threads"
         ],
         "internalDependencies": [
@@ -26032,6 +26731,7 @@
               "runPhysicsJob",
               "serializeScenario",
               "setBodyEnabled",
+              "setLinearVelocity",
               "setBodySolverOptions",
               "sleepBody",
               "snapshotScenario",
@@ -26040,6 +26740,42 @@
               "stepMultibodyScene",
               "urdfLinkPose",
               "PhysicsJob",
+              "UrdfNode"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "functions/tests/urdf-paired.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [
+          "node:fs"
+        ],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "applyTorque",
+              "checksum",
+              "commandUrdfActuator",
+              "commandUrdfMotor",
+              "commandUrdfTransmission",
+              "coupledTransmissionSensors",
+              "coupledTransmissionToActuators",
+              "coupledTransmissionToJoints",
+              "createWasmStepper",
+              "getJoint",
+              "getUrdfActuatorCoordinate",
+              "getUrdfTransmissionState",
+              "importUrdf",
+              "restore",
+              "setBodyEnabled",
+              "snapshot",
+              "step",
+              "TransmissionState",
               "UrdfNode"
             ],
             "typeOnly": false
@@ -26625,6 +27361,19 @@
           {
             "file": "functions/src/index.ts",
             "imports": [
+              "Fmi3Instance",
+              "FmiXmlNode",
+              "Fmi3BodyPort",
+              "UrdfRobot",
+              "parseFmi3Description",
+              "startFmi3",
+              "stepFmi3World",
+              "getUrdfTransmissionState",
+              "ActiveEvents",
+              "ActiveCollisionTypes",
+              "setActiveCollisionTypes",
+              "setActiveEvents",
+              "solidStressAt",
               "Ros2Socket",
               "Vehicle",
               "VehicleSuspensionState",
@@ -26766,7 +27515,11 @@
           "attachDrive",
           "suspensionState",
           "midpoint",
-          "probeEdge"
+          "probeEdge",
+          "driveExternal",
+          "filterCollider",
+          "readDifferential",
+          "sampleCorotation"
         ]
       },
       "tests/engine.test.ts": {
@@ -27116,6 +27869,26 @@
         ],
         "exports": []
       },
+      "examples/corotational.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [
+          "node:fs"
+        ],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "loadContinuum",
+              "solveSparseSolid",
+              "solidStressAt",
+              "stepAdaptive",
+              "tetraPoint"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "examples/curved-shell.ts": {
         "externalDependencies": [],
         "nodeDependencies": [
@@ -27216,6 +27989,33 @@
           }
         ],
         "exports": []
+      },
+      "examples/fmi3.mjs": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "parseFmi3Description",
+              "startFmi3",
+              "stepFmi3World",
+              "createWorld",
+              "addBody",
+              "createWasmStepper",
+              "getLinearVelocity",
+              "getPosition",
+              "step",
+              "snapshot",
+              "restore"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "verifyFmi3Motion",
+          "verifyFmi3Damper"
+        ]
       },
       "examples/geomagnetic.mjs": {
         "externalDependencies": [],
@@ -27876,40 +28676,40 @@
     }
   },
   "statistics": {
-    "totalTypeScriptFiles": 500,
-    "totalSourceFiles": 500,
+    "totalTypeScriptFiles": 516,
+    "totalSourceFiles": 516,
     "totalModules": 5,
-    "totalLinesOfCode": 111820,
-    "totalExports": 2185,
+    "totalLinesOfCode": 115555,
+    "totalExports": 2250,
     "entryRoots": 2,
-    "reachableFiles": 240,
+    "reachableFiles": 249,
     "dormantFiles": 5,
     "orphanedFiles": 5,
     "testOnlyFiles": 0,
     "runtimeCircularDeps": 130,
-    "typeOnlyCircularDeps": 83,
-    "totalTypeOnlyImports": 316,
+    "typeOnlyCircularDeps": 100,
+    "totalTypeOnlyImports": 325,
     "noImporterFileCount": 5,
     "unusedExportsCount": 17,
     "circularDepsTruncated": false,
     "runtimeCyclicComponents": 2,
     "typeOnlyCyclicComponents": 14,
     "runtimeFilesInCycles": 19,
-    "typeOnlyFilesInCycles": 81,
+    "typeOnlyFilesInCycles": 85,
     "totalClasses": 16,
-    "totalInterfaces": 457,
-    "totalFunctions": 927,
+    "totalInterfaces": 469,
+    "totalFunctions": 954,
     "totalTypeGuards": 8,
     "totalEnums": 0,
-    "totalConstants": 105,
-    "totalReExports": 613
+    "totalConstants": 108,
+    "totalReExports": 630
   },
   "reachability": {
     "roots": [
       "core/src/index.ts",
       "functions/src/index.ts"
     ],
-    "reachableCount": 240,
+    "reachableCount": 249,
     "dormantCount": 5,
     "orphaned": [
       "assembly/bench.mjs",

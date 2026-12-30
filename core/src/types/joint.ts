@@ -165,11 +165,13 @@ export interface JointRecord {
   readonly localAxisA: readonly [number, number, number];
   /** Joint axis in body B's frame (unit), or zeros. */
   readonly localAxisB: readonly [number, number, number];
-  /** Relative coordinate = multiplier * source coordinate + offset. */
+  /** Relative coordinate tracks multiplier * source coordinate + offset. */
   readonly mimic?: {
     readonly joint: JointHandle;
     readonly multiplier: number;
     readonly offset: number;
+    /** Optional backlash half-width in follower units. */
+    readonly backlash?: number;
   };
   /** Ideal rolling connection between shafts, with centres at the anchors. */
   readonly transmission?:

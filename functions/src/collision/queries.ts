@@ -16,7 +16,8 @@ import type {
   ShapeDescriptor,
   World,
 } from '@danielsimonjr/physjs-core';
-import { BODY_FIELDS, COLLISION_DEFAULTS } from '@danielsimonjr/physjs-core';
+import { checkedMask } from './interaction';
+import { BODY_FIELDS, COLLISION_DEFAULTS, QueryFilterFlags } from '@danielsimonjr/physjs-core';
 import { readWorldRotation, readWorldVector } from '../world/planar';
 import { readValue } from '../world/validate';
 import { groupsMatch, aabbOverlap, colliderAabb, poseAabb } from './broadphase';
@@ -47,6 +48,8 @@ import { getBodyType } from '../world/bodies';
 
 /** Selection rules for a spatial query. */
 export interface QueryFilter {
+  /** Bitwise OR of QueryFilterFlags, applied alongside the other restrictions. */
+  readonly flags?: number;
   readonly excludeBody?: BodyHandle;
   readonly excludeCollider?: ColliderHandle;
   readonly excludeSensors?: boolean;
@@ -55,13 +58,24 @@ export interface QueryFilter {
   readonly predicate?: (handle: ColliderHandle, collider: ColliderRecord) => boolean;
 }
 
+const excludedTypes: Record<BodyTypeName, number> = {
+  static: QueryFilterFlags.EXCLUDE_FIXED,
+  dynamic: QueryFilterFlags.EXCLUDE_DYNAMIC,
+  'kinematic-position': QueryFilterFlags.EXCLUDE_KINEMATIC,
+  'kinematic-velocity': QueryFilterFlags.EXCLUDE_KINEMATIC,
+};
+
 function* candidates(world: World, filter: QueryFilter = {}) {
+  const flags = filter.flags === undefined ? 0 : checkedMask('flags', filter.flags);
   for (const [handle, c] of world.colliders.byHandle) {
     if (
       !activeCollider(world, c) ||
       filter.excludeBody === c.body ||
       filter.excludeCollider === handle ||
       (filter.excludeSensors && c.sensor) ||
+      (flags & (c.sensor ? QueryFilterFlags.EXCLUDE_SENSORS : QueryFilterFlags.EXCLUDE_SOLIDS)) !==
+        0 ||
+      (flags !== 0 && (flags & excludedTypes[getBodyType(world, c.body)]) !== 0) ||
       (filter.groups && !groupsMatch(filter.groups, c.collisionGroups)) ||
       (filter.types && !filter.types.includes(getBodyType(world, c.body))) ||
       (filter.predicate && !filter.predicate(handle, c))
@@ -73,7 +87,8 @@ function* candidates(world: World, filter: QueryFilter = {}) {
 
 // A filtered-out neighbour must not obscure an otherwise exposed face.
 function filteredNeighbours(world: World, options: QueryFilter) {
-  return options.predicate ||
+  return options.flags ||
+    options.predicate ||
     options.types ||
     options.excludeBody !== undefined ||
     options.excludeCollider !== undefined

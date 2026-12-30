@@ -620,26 +620,24 @@ export const jointRows: JointRowBuilder = (world, bodyOf, dt, response, deferCor
       world.bodies.disabled?.has(joint.bodyB)
     )
       continue;
-    const { multiplier, offset } = joint.mimic;
+    const { multiplier, offset, backlash = 0 } = joint.mimic;
     const f = coordinateAxis(joint, bodyOf, 1);
-    // A constant coordinate has no source velocity term and remains
-    // fixed even when the two branches use different island substeps.
-    if (multiplier === 0) {
-      if (!f.row.mass) continue;
-      const hold = { ...f.row, target: (-correction * (f.position - offset)) / dt };
-      couplings.push(hold);
-      recordPart(handle, hold, f.row);
-      continue;
+    // A constant target has no source velocity term. Its stops remain
+    // active even when the two branches use different island substeps.
+    const source = multiplier === 0 ? undefined : activeSource(world, joint);
+    if (!source && multiplier !== 0) continue;
+    const s = source && coordinateAxis(source, bodyOf, -multiplier);
+    const error = f.position - multiplier * (s?.position ?? 0) - offset;
+    const row = s ? coupledRow(f.row, s.row, 0) : f.row;
+    if (!row.mass) continue;
+    const constraints = backlash
+      ? stopRows([-backlash, backlash], error, dt, correction, row)
+      : [{ ...row, target: (-correction * error) / dt }];
+    for (const coupling of constraints) {
+      couplings.push(coupling);
+      recordPart(handle, coupling, f.row);
+      if (s) recordPart(joint.mimic.joint, coupling, s.row);
     }
-    const source = activeSource(world, joint);
-    if (!source) continue;
-    const s = coordinateAxis(source, bodyOf, -multiplier);
-    const target = (-correction * (f.position - multiplier * s.position - offset)) / dt;
-    const coupling = coupledRow(f.row, s.row, target);
-    if (!coupling.mass) continue;
-    couplings.push(coupling);
-    recordPart(handle, coupling, f.row);
-    recordPart(joint.mimic.joint, coupling, s.row);
   }
   for (const p of world.joints.planetaries?.values() ?? []) {
     const ports = shaftJoints(world, p);

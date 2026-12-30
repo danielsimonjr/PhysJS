@@ -16,14 +16,12 @@ import {
   type PlasticMaterial,
   type ResolvedPlasticMaterial,
   type PlasticOptions,
+  type SparsePlasticSolverOptions,
+  type SparsePlasticSolveResult,
 } from './plastic';
 import type { SolidSolveResult, SolidSolverOptions } from './solid';
 import { Triplets } from './sparse-solver';
-import {
-  solvePlasticLU,
-  type SparsePlasticSolverOptions,
-  type SparsePlasticSolveResult,
-} from './plastic-linear';
+import { solveSparseLU } from './sparse-lu';
 import {
   nonAssociated,
   plasticDilation,
@@ -500,8 +498,9 @@ function solveSparse(
   dt?: number
 ): SparseFinitePlasticSolveResult {
   if (nonsymmetric(s)) {
-    const { report, history } = solvePlasticLU(
+    const { report, history } = solveSparseLU(
       s,
+      s.history,
       (u, prior, add) => assemble(s, u, prior, add),
       options,
       dt

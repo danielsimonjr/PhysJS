@@ -1,8 +1,7 @@
 /** Commands for scalar motors in an imported URDF tree. */
 import { bodyPose, directionToWorld, pointToWorld } from './collision/pose';
 import { neg, scale } from './collision/vector';
-import { applyForceAtPoint } from './dynamics/actions';
-import { applyTorque } from './dynamics/loads';
+import { PendingLoads } from './dynamics/pending-loads';
 import { getJoint, getJointCoordinate, setJointMotor } from './joints/joints';
 import type { UrdfRobot } from './urdf';
 import { requireRecord, rejectUnknownKeys } from './world/validate';
@@ -36,6 +35,21 @@ export function driveUrdfMotor(
   command: UrdfMotorCommand | undefined,
   reduction: number
 ) {
+  const loads = new PendingLoads(robot.world);
+  const plan = prepareUrdfMotor(robot, name, command, reduction, loads);
+  plan.install();
+  loads.commit();
+  return plan.output;
+}
+
+/** Stage scalar motors and all reaction loads so a paired command is atomic. */
+export function prepareUrdfMotor(
+  robot: UrdfRobot,
+  name: string,
+  command: UrdfMotorCommand | undefined,
+  reduction: number,
+  loads: PendingLoads
+) {
   const { world } = robot;
   const handle = robot.joints.get(name),
     ratings = robot.ratings.get(name);
@@ -44,8 +58,7 @@ export function driveUrdfMotor(
   if (!joint || (joint.type !== 'hinge' && joint.type !== 'prismatic'))
     throw new RangeError('missing URDF joint');
   if (command === undefined) {
-    setJointMotor(world, handle);
-    return;
+    return { output: undefined, install: () => setJointMotor(world, handle) };
   }
   requireRecord('URDF motor', command);
   const { mode, target, maxEffort } = command;
@@ -66,18 +79,17 @@ export function driveUrdfMotor(
     const axis = directionToWorld(bodyPose(world, joint.bodyA), joint.localAxisA);
     const load = scale(axis, effort);
     if (!load.every(Number.isFinite)) throw new RangeError('invalid motor load');
-    setJointMotor(world, handle);
     if (joint.type === 'hinge') {
-      applyTorque(world, joint.bodyB, load);
-      applyTorque(world, joint.bodyA, neg(load));
+      loads.add(joint.bodyB, [0, 0, 0], load);
+      loads.add(joint.bodyA, [0, 0, 0], neg(load));
     } else {
       // The parent reaction acts on the same line as the child load.
       // Using a shared point also conserves angular momentum with drift.
       const p = pointToWorld(bodyPose(world, joint.bodyB), joint.localAnchorB);
-      applyForceAtPoint(world, joint.bodyB, load, p);
-      applyForceAtPoint(world, joint.bodyA, neg(load), p);
+      loads.atPoint(joint.bodyB, load, p);
+      loads.atPoint(joint.bodyA, neg(load), p);
     }
-    return output;
+    return { output, install: () => setJointMotor(world, handle) };
   }
   if (mode !== 'speed' && mode !== 'position') throw new TypeError('unsupported URDF motor mode');
   if (!Number.isFinite(cap))
@@ -92,6 +104,5 @@ export function driveUrdfMotor(
   const requested = limit(speed, chrono ? Infinity : (ratings.velocity ?? Infinity));
   const output = requested * reduction;
   if (!Number.isFinite(output)) throw new RangeError('invalid transmission output');
-  setJointMotor(world, handle, requested, cap);
-  return output;
+  return { output, install: () => setJointMotor(world, handle, requested, cap) };
 }

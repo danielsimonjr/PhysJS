@@ -1,0 +1,23 @@
+version: 1
+type: sparse-solid
+options:
+  material: corotational
+  corotation: chrono-10
+  nodes:
+    - { position: [0, 0, 0], fixed: [true, true, true] }
+    - { position: [1, 0, 0], load: [-2, 4, 0.7] }
+    - { position: [0, 1, 0], fixed: [true, true, true] }
+    - { position: [0, 0, 1], fixed: [true, true, true] }
+    - { position: [0.52, -0.04, -0.03] }
+    - { position: [0.57, 0.6, 0], load: [0, -0.8, 0.2] }
+    - { position: [0, 0.5, -0.04], fixed: [true, true, true] }
+    - { position: [-0.11, 0, 0.51], fixed: [true, true, true] }
+    - { position: [0.51, -0.02, 0.55] }
+    - { position: [0.02, 0.5, 0.56], fixed: [true, true, true] }
+  elements:
+    - type: tetra
+      order: 2
+      nodes: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+      young: 12000
+      poisson: 0.25
+      density: 3

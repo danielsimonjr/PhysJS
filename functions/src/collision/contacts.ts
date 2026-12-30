@@ -59,8 +59,9 @@ function readMargin(options: ContactOptions | undefined): number {
  * findContacts(world); // one manifold, normal [0, 1, 0], depth 0.1
  * ```
  *
- * Pairs come from the configured broadphase; pairs on one body and non-sensor pairs of two
- * non-dynamic bodies are skipped. Normals point from `colliderA` to `colliderB`.
+ * The configured broadphase excludes self-pairs and, by default, solid
+ * pairs of two prescribed bodies. ActiveCollisionTypes can admit these
+ * prescribed pairs. Normals point from `colliderA` to `colliderB`.
  */
 export function findContacts(world: World, options?: ContactOptions): ContactManifold[] {
   return detectContacts(world, readMargin(options), false).manifolds;

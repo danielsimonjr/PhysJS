@@ -139,6 +139,7 @@ function patchesFor(c: ColliderRecord, other: ColliderRecord) {
 }
 
 function sameMasks(a: ColliderRecord, b: ColliderRecord) {
+  if (a.activeCollisionTypes !== b.activeCollisionTypes) return false;
   for (const key of ['collisionGroups', 'solverGroups'] as const) {
     for (const field of ['membership', 'filter'] as const)
       if ((a[key]?.[field] ?? 0xffffffff) !== (b[key]?.[field] ?? 0xffffffff)) return false;

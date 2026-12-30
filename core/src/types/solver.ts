@@ -36,6 +36,8 @@ export interface CachedImpulse {
 
 /** A pair of colliders in contact. */
 export interface TouchingPair {
+  /** No begin event was emitted. Used to suppress an unmatched end on removal. */
+  readonly silentStart?: true;
   /** Lower collider handle. */
   readonly colliderA: ColliderHandle;
   /** Higher collider handle. */

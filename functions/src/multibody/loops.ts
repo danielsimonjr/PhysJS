@@ -156,6 +156,7 @@ export function multibodyMimicState(m: Multibody, follower: string) {
     source: m.links[loop.a]!.id,
     multiplier: loop.multiplier,
     offset: loop.offset,
+    ...(loop.backlash && { backlash: loop.backlash }),
     error,
     speed,
     impulse: loop.impulse[0]!,
@@ -200,9 +201,10 @@ export function loopProjection(
   const rows: ProjectionRow[] = (m.loops ?? []).flatMap(
     (loop) => loopGeometry(m, frames, loop).rows
   );
-  for (const l of m.mimics ?? []) rows.push(mimicGeometry(m, l));
+  for (const l of m.mimics ?? []) if (!l.backlash) rows.push(mimicGeometry(m, l));
   for (const p of m.planetaries ?? []) rows.push(planetaryGeometry(m, p));
   rows.push(...extra);
+  if (!rows.length) return;
   const columns = rows.map((r) => inverse(r.jac));
   const product = (a: number[], b: ArrayLike<number>) =>
     a.reduce((sum, x, k) => sum + x * b[k]!, 0);

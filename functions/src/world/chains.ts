@@ -48,6 +48,8 @@ const optionKeys = new Set([
   'sensor',
   'contactSkin',
   'enabled',
+  'activeCollisionTypes',
+  'activeEvents',
   'collisionGroups',
   'solverGroups',
   'contactForceThreshold',

@@ -1,5 +1,5 @@
 import { expect, it } from 'bun:test';
-import { Worker } from 'node:worker_threads';
+import { withIslandWorkers } from './fixtures/island-pool';
 import {
   addBody,
   addCollider,
@@ -120,11 +120,7 @@ it('extends individual finite and infinite contact horizons while preserving geo
 });
 
 it('keeps predictive contacts identical in worker batches, and changing range retires cached results', async () => {
-  const workers = Array.from(
-    { length: 2 },
-    () => new Worker(new URL('./fixtures/island-worker.ts', import.meta.url))
-  );
-  try {
+  await withIslandWorkers(async (workers) => {
     const w = scene(3, 'tree');
     for (const y of [-1.5, 0, 1.5]) {
       const b = shot(w, -0.7, 0, y);
@@ -143,9 +139,7 @@ it('keeps predictive contacts identical in worker batches, and changing range re
       setBodySolverOptions(w, b, { softCcdPrediction: 0.4 });
     step(w, dt);
     expect(w.solver.manifolds?.size).toBe(0);
-  } finally {
-    await Promise.all(workers.map((worker) => worker.terminate()));
-  }
+  });
 }, 30000);
 
 it('preserves CCD settings in checkpoints and rejects invalid input without touching motion', () => {

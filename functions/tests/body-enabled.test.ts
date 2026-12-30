@@ -1,5 +1,5 @@
 import { expect, it } from 'bun:test';
-import { Worker } from 'node:worker_threads';
+import { withIslandWorkers } from './fixtures/island-pool';
 import {
   addBody,
   addCollider,
@@ -288,11 +288,7 @@ it('excludes paused worker islands and preserves exact step results through resu
   });
   const paused = bodies[0]!;
   setBodyEnabled(w, paused, false);
-  const workers = Array.from(
-    { length: 2 },
-    () => new Worker(new URL('./fixtures/island-worker.ts', import.meta.url))
-  );
-  try {
+  await withIslandWorkers(async (workers) => {
     const advance = createParallelStepper(workers, { wasm: true, minPairs: 2 });
     const reference = structuredClone(w);
     for (const active of [false, true]) {
@@ -303,7 +299,5 @@ it('excludes paused worker islands and preserves exact step results through resu
       if (!active) expect(report.islands).toBe(2);
       expect(checksum(w)).toBe(checksum(reference));
     }
-  } finally {
-    await Promise.all(workers.map((w) => w.terminate()));
-  }
+  });
 }, 30000);

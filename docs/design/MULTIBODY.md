@@ -136,7 +136,7 @@ A separate gravity release uses the same masses, inertias, initial geometry and 
 
 `inverseDynamics(model, accelerations)` computes H a + b by recursively propagating each subtree's Newton–Euler wrench. With loops, this is the total required tree effort before distributing it between actuators and loop reactions. The bias b includes gravity, Coriolis, centrifugal and gyroscopic terms. `multibodyMassMatrix(model)` assembles H from the COM Jacobians and world inertias. `forwardDynamics(model, efforts)` solves H a = efforts − b using MathTS Cholesky factorization, then imposes the loop acceleration conditions including the changing normal of a distance constraint. This query omits position stabilization. `applyMultibodyImpulse` projects the instantaneous change in velocity through the same loops. Both dynamics queries exclude drive and stop efforts.
 
-`multibodyEnergy(model)` reports kinetic energy, gravitational potential energy relative to the world origin, and their sum, in joules. This excludes work supplied by actuators and external loads.
+`multibodyEnergy(model)` reports kinetic energy, gravitational potential energy relative to the world origin, and their sum, in joules. With compliant planetary teeth, it also reports `elastic` and includes this energy in `total`. This excludes work supplied by actuators and external loads.
 
 ## Inverse kinematics
 
@@ -657,7 +657,11 @@ stepMultibody(model, 1 / 240, [12, 0, 0]);
 console.log(multibodyPlanetaryState(model, 'axle').torques); // [−7.2, 3.6, 3.6] N m
 ```
 
-The solver projects the constant three-port Jacobian alongside bilateral loops and mimic constraints. The projected mobility applies to forward dynamics, impulses, drives, stops and scene contacts. For phase tracking, the reduced solver corrects weighted angle error over one ordinary substep and includes the phase residual in inverse kinematics. The impulse and mean torque arrays cover the last accepted step, including subdivisions. Positions and velocities retain the tree coordinates. As with loops, the mass matrix and inverse dynamics describe the open tree. The three ports must belong to the same mechanism. Use revolute or hinge links, with at most one stationary `{ fixed: true }` port.
+For an ideal planetary the solver projects the constant three-port Jacobian alongside bilateral loops and mimic constraints. The projected mobility applies to forward dynamics, impulses, drives, stops and scene contacts. For phase tracking, the reduced solver corrects weighted angle error over one ordinary substep and includes the phase residual in inverse kinematics. The impulse and mean torque arrays cover the last accepted step, including subdivisions. Positions and velocities retain the tree coordinates. As with loops, the mass matrix and inverse dynamics describe the open tree. The three ports must belong to the same mechanism. Use revolute or hinge links, with at most one stationary `{ fixed: true }` port.
+
+Add `mesh: { stiffness: 240, damping: 8, backlash: 0.025 }` to the planetary descriptor for a [compliant gear with free travel](TRANSMISSIONS.md#tooth-compliance-damping-and-backlash). The tooth load uses the same constrained mobility as contacts, stops, drives and clutches. `multibodyPlanetaryState(model, id).mesh` reports relative tooth motion, stored energy and instantaneous dissipation. `multibodyEnergy(model).elastic` sums stored energy across all compliant gears. Smooth acceleration-aware slices use mean velocity for the implicit damper and spring displacement.
+
+For hard flanks use `mesh: { backlash: 0.025 }`. Inverse kinematics enforces only the hard clearance bounds. It allows arbitrary compliant deflection. With `continuous: { acceleration: true }`, the scene checks both hard flanks for quadratic crossings. For example a stationary carrier, ratio −0.5, wheel inertias 1 and 3 kg m² and speeds −2 and 0 rad/s close the gap after 25 ms. The impact transmits 12/7 N m s to the output and removes 6/7 J. Direct `forwardDynamics`, `inverseDynamics` and `applyMultibodyImpulse` calls omit these finite-step tooth laws. Step the mechanism to resolve them.
 
 ## Shaft clutches
 

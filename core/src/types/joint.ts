@@ -265,7 +265,7 @@ export interface JointRecord {
   };
 }
 
-/** One bilateral angular constraint on three ports. A false entry denotes a grounded port.
+/** Angular coupling on three ports. A false entry denotes a grounded port.
  * Normalize the coefficients for the mass solve and retain the authored ratios
  * for position and speed readback. */
 export interface PlanetaryRecord<Port = JointHandle> {
@@ -274,6 +274,13 @@ export interface PlanetaryRecord<Port = JointHandle> {
   readonly ratios: readonly number[];
   readonly coefficients: readonly number[];
   readonly phase: number;
+  /** Gear tooth properties measured at the last port. */
+  readonly mesh?: {
+    readonly stiffness?: number;
+    readonly damping: number;
+    readonly backlash: number;
+    readonly pitchRadius?: number;
+  };
   readonly stabilization: number;
   readonly impulse: Float64Array;
   readonly force: Float64Array;

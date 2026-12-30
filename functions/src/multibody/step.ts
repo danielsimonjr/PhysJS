@@ -21,7 +21,14 @@ import { tangents } from '../dynamics/solver';
 import { activeClutch } from '../joints/shafts';
 import { converterLoad } from '../joints/torque-converter';
 import { clutchBounds } from '../joints/clutch';
-import { loopProjection, mimicGeometry, pseudoSolve, type ProjectionRow } from './loops';
+import { planetaryMeshRows } from '../joints/planetary';
+import {
+  loopProjection,
+  planetaryGeometry,
+  mimicGeometry,
+  pseudoSolve,
+  type ProjectionRow,
+} from './loops';
 
 // An impact slice applies impulses before sustained forces can change the
 // incident speed. Positional stabilization resumes on the next smooth slice.
@@ -136,6 +143,24 @@ function constraints(m: Multibody, h: number, accelerated: boolean) {
     stop(0, target(-gap), target(gap), jac, (amount) => {
       coupling.impulse[0]! += amount;
     });
+  }
+  for (const p of m.planetaries ?? []) {
+    if (!p.mesh) continue;
+    const { jac, error } = planetaryGeometry(m, p);
+    const initial = accelerated ? jac.reduce((a, x, i) => a + x * m.velocity[i]!, 0) : undefined;
+    for (const law of planetaryMeshRows(p, error, h, 1, initial)) {
+      rows.push({
+        dof: 0,
+        direction: jac,
+        ...law,
+        scalarStop: !p.mesh.stiffness,
+        record(impulse) {
+          p.coefficients.forEach((x, i) => {
+            p.impulse[i]! += x * impulse;
+          });
+        },
+      });
+    }
   }
   for (const c of m.torqueConverters ?? []) {
     const { coefficients, nominal } = converterLoad(
@@ -409,6 +434,7 @@ export function prepareGroupMotion(
           !!extra?.controls.length ||
           !!m.clutches?.some(activeClutch) ||
           !!m.torqueConverters?.length ||
+          !!m.planetaries?.length ||
           !!m.mimics?.length
       );
       const constrained = velocity.slice();

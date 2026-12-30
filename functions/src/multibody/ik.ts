@@ -166,8 +166,13 @@ export function inverseKinematics(
       for (const row of rows) constrain(row);
     }
     for (const p of state.planetaries ?? []) {
-      if (!p.stabilization) continue;
+      if (!p.stabilization || p.mesh?.stiffness) continue;
       const row = planetaryGeometry(state, p);
+      if (p.mesh) {
+        const gap = Math.abs(p.coefficients[2]!) * p.mesh.backlash;
+        if (Math.abs(row.error) <= gap) continue;
+        row.error -= Math.sign(row.error) * gap;
+      }
       rotationError = Math.max(rotationError, Math.abs(row.error));
       constrain(row);
     }

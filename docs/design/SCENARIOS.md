@@ -27,7 +27,7 @@ A document is a single JSON object or YAML mapping. The root accepts only the fo
 | `instances` | Array of objects with `id`, an `asset` ID and optional initial state overrides |
 | `voxelLinks` | Optional [voxel grid links](#named-voxel-grids) between named instances |
 | `joints` | Optional array of joint descriptors with an `id` and instance IDs in `bodyA` and `bodyB` |
-| `planetaries` | Optional [three-shaft differentials or reducers](TRANSMISSIONS.md#planetary-gears-and-open-differentials) with an `id` and three rotary joint IDs in `ports`. One port may be `{ fixed: true }` |
+| `planetaries` | Optional [three-shaft differentials or reducers](TRANSMISSIONS.md#planetary-gears-and-open-differentials) with an `id` and three rotary joint IDs in `ports`. One port may be `{ fixed: true }`. Optional [`mesh`](TRANSMISSIONS.md#tooth-compliance-damping-and-backlash) sets tooth compliance and backlash |
 | `torqueConverters` | Optional [hydrodynamic converters](TRANSMISSIONS.md#hydrodynamic-torque-converters) with `id`, pump, turbine and stator joint IDs in `ports`, `capacityFactor` and `torqueRatio` maps. One port may be `{ fixed: true }` |
 | `clutches` | Optional [shaft clutches and brakes](TRANSMISSIONS.md#shaft-clutches-and-brakes) with an `id`, two rotary joint IDs in `ports`, `torqueLimit` and optional `modulation`. One port may be `{ fixed: true }` |
 | `hydraulics` | Optional [hydraulic actuators](HYDRAULICS.md) with an ID, two instance names, local anchors, reference length, circuit options and initial state |

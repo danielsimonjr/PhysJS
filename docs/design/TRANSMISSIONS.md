@@ -58,12 +58,12 @@ In a [named scenario](SCENARIOS.md) use joint IDs for `ports`. For a live world,
 
 - `ratios` defaults to [−2, 1, 1]. Each entry must be finite and nonzero. The three coefficients must sum to zero within a relative tolerance of 10⁻¹² to admit uniform rotation.
 - Instead of `ratios`, set `ordinaryRatio` to the speed of wheel 2 divided by that of wheel 1 when the carrier is fixed. For a ratio t, the coefficients are [1 − t, t, −1]. For example, `ports: [carrier, sun, { fixed: true }]` and `ordinaryRatio: -0.25` give a fixed-ring reducer with a carrier speed one fifth of the sun speed.
-- The constraint enforces r₁ω₁ + r₂ω₂ + r₃ω₃ = 0. The three reaction torques are proportional to the coefficients. Their instantaneous power sums to zero for compatible speeds. Starting with inconsistent speeds can dissipate kinetic energy on the first solve.
+- The default ideal constraint enforces r₁ω₁ + r₂ω₂ + r₃ω₃ = 0. The three reaction torques are proportional to the coefficients. Their instantaneous power sums to zero for compatible speeds. Starting with inconsistent speeds can dissipate kinetic energy on the first solve.
 - The initial weighted angle sets the assembly phase. The rigid solver uses `solver.jointBaumgarte` for position recovery. Set `avoidPhaseDrift: false` to constrain speeds alone. To resolve full turns, keep rigid hinge travel below π rad per substep.
 - `getPlanetaryState(world, id)` returns port `positions`, `speeds`, signed angular `impulses` and `torques` in port order. Its `phase`, `error` and `speed` use the original weighted equation. Use `getJointReaction(world, joint, 'planetary')` for a bearing's net planetary reaction in world axes. Rigid reactions describe the latest solver substep.
 - Disabling a participating body suspends the constraint and clears its reactions. Removing a bearing removes the constraint. Use `removePlanetary(world, id)` to release the shafts while retaining their bearings. A scenario checkpoint preserves phase, winding and reactions.
 
-This model describes an ideal gear train with no additional inertia. Assign inertia to the shafts. It omits tooth geometry, backlash and internal losses. For limited slip, connect a [clutch](#shaft-clutches-and-brakes) between the two output shafts. In a rigid world, competing drives, contacts or extreme inertia ratios may require extra sweeps. The vehicle wheel controller retains its existing torque distribution.
+Assign inertia to the shafts. The default ideal model adds no inertia or internal loss. Use the [optional tooth model](#tooth-compliance-damping-and-backlash) for compliance and clearance. For limited slip, connect a [clutch](#shaft-clutches-and-brakes) between the two output shafts. In a rigid world, competing drives, contacts or extreme inertia ratios may require extra sweeps. The vehicle wheel controller retains its existing torque distribution.
 
 ### Independent planetary measurements
 
@@ -76,6 +76,49 @@ This model describes an ideal gear train with no additional inertia. Assign iner
 | Initial spin | Differential starting at [0, 2, 0] rad/s with no applied load | First step gives [0.6, 1.4, −0.2] rad/s and [288, −144, −144] N m |
 
 Maximum absolute differences in the [regression tests](../../functions/tests/planetary.test.ts) over these 12 samples were 3.22e−15 rad, 2.09e−14 rad/s and 2.22e−12 N m on both rigid steppers. The reduced solver differed by at most 3.11e−15 rad, 2.31e−14 rad/s and 2.79e−12 N m. These measurements cover isolated coaxial shaft dynamics. The tests separately exercise a six-body worker solve and an offset wheel impact.
+
+### Tooth compliance, damping and backlash
+
+The [compliant reducer](../../examples/planetary-mesh.yaml) holds the carrier fixed. The input and output wheels have inertias of 1 and 3 kg m². Apply +12 N m to the input for one step at 240 Hz. The output receives −0.220183 N m and the teeth carry about 1.46789 N of tangential force.
+
+```yaml
+planetaries:
+  - id: reduction
+    ports: [{ fixed: true }, a, b]
+    ordinaryRatio: -0.5
+    mesh: { stiffness: 240, damping: 8, pitchRadius: 0.15 }
+```
+
+Use the same `mesh` settings with a free carrier or a [reduced mechanism](MULTIBODY.md#planetary-gears). Omit `mesh` to retain the ideal transmission. A mesh requires phase tracking. Its displacement x is the weighted angle error divided by the **third** coefficient, in radians at the second wheel. Multiplying all three ratios by a common factor leaves tooth forces unchanged. With a stationary carrier and ordinary ratio t, x is the change in output angle minus t times the change in input angle. Positive x loads the output in the negative direction. Every tooth torque acts on all three ports in proportion to their coefficients, including the housing when grounded.
+
+- `stiffness` k is positive in N m/rad. Optional `damping` c is nonnegative in N m s/rad and defaults to zero. With no clearance, the output torque is −k x − c ẋ. Ordinary steps evaluate both terms at the end of the step using backward Euler. A large step introduces additional numerical damping even when c is zero.
+- `backlash` b is the nonnegative clearance **on each side** in radians. Set `mesh: { backlash: 0.025 }` for hard, inelastic stops with 0.05 rad of total free travel. Hard stops require positive clearance and no damping. The ordinary step bounds travel over the current interval. For accurate contact timing, subdivide the motion or use acceleration-aware reduced scene stepping.
+- Combine positive stiffness and backlash to give each flank a spring with its own compressive impulse bound. The signed deflection z is zero inside the gap and x − sign(x) b outside. On take-up, the solver charges damping only for the distance traveled beyond the contacting flank. When unloading, the torque clips to zero before it would pull on a separating tooth. The solver can engage the opposite flank on reversal. Use short steps to resolve multiple impacts and reversals.
+- Optional positive `pitchRadius` in metres gives the signed tangential force on the mating tooth, −T₃ / radius, using the applied output torque. Changing this radius only affects the force conversion.
+
+`getPlanetaryState(world, id).mesh` and `multibodyPlanetaryState(model, id).mesh` report `displacement`, `speed`, `deflection`, `elasticEnergy` (½ k z² in J), `dampingPower` (W) and optional `tangentialForce` (N). Energy and power describe the current angle and speed. Power is c ẋ² for a bilateral spring. It vanishes in free travel and accounts for the clipped unloading torque on a unilateral flank. The instantaneous power excludes hard impact loss and numerical dissipation. For partial-step engagement, subdivisions or a disabled bearing it can differ from the mean applied power. Read the signed impulse and torque arrays for the actual step reaction.
+
+This model represents one equivalent torsional mesh. Damping dissipates energy during relative tooth motion. It omits speed-dependent drag in synchronized motion, detailed tooth geometry, bearing losses, wear and heat transfer.
+
+### Independent tooth measurements
+
+The [compliance captures](../../functions/tests/fixtures/chrono-tooth-gear.csv) use Chrono 10.0.0 `ChShaftsGear` with `SetCompliant(true, k, c)`, `ChSystemSMC`, sparse QR and fully implicit Euler. Use the example inertias and pitch radius. Start at zero angles and speeds. Set each load before `Update()` and `DoStepDynamics(1./240)`. Apply +12 N m at the input for steps 1–60, −10 N m at the output for steps 61–120 and no load for steps 121–180. Sample steps 1, 2, 3, 30, 60, 61, 90, 120, 121, 150 and 180. Mode 0 uses the example settings. Each other mode changes one condition from mode 0.
+
+| Mode | Change |
+| ---: | --- |
+| 1 | Undamped teeth |
+| 2 | Ordinary ratio +0.25 |
+| 3 | Stiffness 10,000 N m/rad |
+| 4 | Initial input and output angles 0.5 and −0.75 rad, speeds 2 and −0.5 rad/s |
+
+For these compliant rows Chrono's `GetReaction1()` and `GetReaction2()` expose constraint multipliers. In mode 0 at step 2 the output multiplier is −0.214946 N m. The physical output torque inferred from inertia times the speed change per second is −0.459595 N m. This agrees with −0.15 times `GetContactForceTangential(0.15)`. The CSV retains both readings. The [tests](../../functions/tests/planetary-mesh.test.ts) compare torques inferred from each speed change after subtracting the external load. Peak absolute differences across 55 samples were as follows.
+
+| Solver | Shaft angle (rad) | Speed (rad/s) | Gear torque (N m) | Tangential force (N) |
+| --- | ---: | ---: | ---: | ---: |
+| Rigid TS and Wasm | 8.00e−15 | 1.69e−14 | 1.87e−12 | 1.43e−11 |
+| Reduced | 4.45e−15 | 1.51e−14 | 1.41e−12 | 1.12e−11 |
+
+Chrono's gear class lacks a backlash option. The [clearance check](../../functions/tests/fixtures/chrono-tooth-gap.csv) uses an equivalent `ChLinkLockPrismatic` between 4 and 3 kg masses in a gravity-free `ChSystemNSC`, with Z limits ±0.025 m. At unit radius the input coordinate is −0.5 times the input angle, so the reflected mass is 1 / (−0.5)² = 4 kg. Use PSOR with at most 300 iterations, relaxation 1 and tolerance 10⁻¹³. From zero displacement, set the input speed to 1 m/s before step 1 and −10/7 m/s before step 21. At 240 Hz the output receives +12/7 and −24/7 N s on steps 7 and 27. Across 40 steps the largest differences over all three PhysJS solvers were below 9e−16 m, 1.6e−14 m/s and 4.6e−14 N s in these equivalent coordinates. The check covers impacts aligned with step boundaries. Separate analytical tests cover partial-step engagement and damping in a free differential.
 
 ## Shaft clutches and brakes
 

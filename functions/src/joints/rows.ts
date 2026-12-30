@@ -8,6 +8,7 @@
 
 import { takesImpulse } from '../dynamics/partition';
 import { activeClutch, shaftJoints, shaftDevices } from './shafts';
+import { planetaryMeshRows } from './planetary';
 import { converterLoad } from './torque-converter';
 import { clutchBounds } from './clutch';
 import { transmissionGeometry } from './transmission';
@@ -684,13 +685,25 @@ function jointRows(
       (-correction * p.stabilization * error) / dt,
       parts[2]?.row
     );
-    if (row.mass) {
-      couplings.push(row);
-      ports.forEach(({ handle }, i) => recordPart(handle, row, parts[i]!.row, 'planetary', p.id));
-    }
+    const teeth = p.mesh
+      ? planetaryMeshRows(p, error, dt, correction).map(({ compliance, ...law }) => ({
+          ...row,
+          ...law,
+          softness: compliance,
+          mass: compliance ? 1 / (1 / row.mass + compliance) : row.mass,
+        }))
+      : [row];
+    for (const tooth of teeth)
+      if (tooth.mass) {
+        couplings.push(tooth);
+        ports.forEach(({ handle }, i) =>
+          recordPart(handle, tooth, parts[i]!.row, 'planetary', p.id)
+        );
+      }
     finish.push(() => {
+      const impulse = teeth.reduce((sum, r) => sum + r.impulse, 0);
       for (const [i, r] of p.coefficients.entries()) {
-        p.impulse[i] = r * row.impulse;
+        p.impulse[i] = r * impulse;
         p.force[i] = p.impulse[i]! / dt;
       }
     });
@@ -844,7 +857,10 @@ function jointRows(
         if (device !== undefined) {
           const key =
             kind === 'clutch' ? 'packs' : kind === 'torqueConverter' ? 'converters' : 'gears';
-          (part[key] ??= new Map()).set(device, contribution);
+          // Two unilateral rows can contribute to the same gear.
+          const map = (part[key] ??= new Map());
+          const previous = map.get(device);
+          map.set(device, previous ? add(previous, contribution) : contribution);
         }
         if (key === 'force') totalForce = add(totalForce, contribution);
         else totalTorque = add(totalTorque, contribution);

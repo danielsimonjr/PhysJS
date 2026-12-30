@@ -198,6 +198,8 @@ export {
   removePlanetary,
   getPlanetaryState,
   type PlanetaryDescriptor,
+  type PlanetaryMesh,
+  type PlanetaryMeshState,
   type PlanetaryState,
 } from './joints/planetary';
 export {

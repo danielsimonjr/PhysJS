@@ -369,6 +369,17 @@ One report per pair preserves the original intersection area or volume. It sums 
 
 The [pressure grid tests](../../functions/tests/soft-pressure-grid.test.ts) measure [1,008 first steps](../../functions/tests/fixtures/rapier-pressure-grid.csv) from Rapier JS 0.21.0. Both steppers match all 216 planar controls and 774 of 792 spatial controls within 0.000002 m/s per component. The 18 remaining differences occur on the pinned, laterally displaced 3D cases and stay below 0.0000061 m/s. This covers one through five bins and the unsplit control. Large grids, repeated contact and folded surfaces need separate measurements.
 
+#### Measuring pressure on contact skins
+
+Set `surfaceContacts.recovery.overlapSkinVolume` to include the contact skin of each soft body in a Rapier pair response. The two closed shells must already intersect. The reported area or volume still measures the geometric intersection. Ordinary feature contacts keep their own stand-off.
+
+The pressure calculation uses the surface stand-off or the collision mesh radius when supplied. Otherwise it reads the particle radius from the first supporting particle, assuming a uniform mesh radius. A separate collider `contactSkin` does not contribute to this estimate.
+
+- `overlapKeptDepth` is the fraction of the summed radii left at rest. Zero corrects the full skin depth. One leaves only geometric penetration in the correction.
+- `overlapPredictionDistance` extends the part of each edge or triangle that contributes to the pressure gradient. It adds no penetration to the bias. The default is 0.02 m.
+
+The [skin tests](../../functions/tests/soft-pressure-skin.test.ts) compare [1,248 trials](../../functions/tests/fixtures/rapier-pressure-skin.csv) with Rapier JS 0.21.0. Of these, 672 vary contact skins, retained depth, particle radius and local contact policy. The other 576 vary the prediction band and length unit with both normal and gradient response. To compare a reference length unit of two, multiply the normalized prediction distance and the 3 m/s correction limit by two. All velocity components agree within 0.000002 m/s on both steppers. The trials use uniformly thick, axis-aligned shells with no external loads.
+
 #### Patch reaction on a rigid support
 
 Use `surfaceContacts.recovery.rigidResponse` to select `'rapier-normal'` or `'rapier-gradient'` independently from `pairResponse`. The default is `'balanced'`. The two patch modes use signed distances to a ball, a half-space, a convex polytope, a capsule, a cylinder or a cone. The patch applies the opposing resultant **and** the moment of the particle impulses about the rigid center of mass. The `rigidOverlaps` report covers that correction alone. Add the impulses in `surfaceContacts` when measuring the total reaction.

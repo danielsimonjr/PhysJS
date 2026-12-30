@@ -31,6 +31,12 @@ import { nearest } from './soft-skin-query';
 
 /** Controls for overlap correction and self contact during recovery. */
 export interface SoftRecoveryOptions {
+  /** Include the two surface radii in soft-pair pressure. Default false. */
+  readonly overlapSkinVolume?: boolean;
+  /** Fraction of the summed radii left at rest. Default 0. */
+  readonly overlapKeptDepth?: number;
+  /** Extra sampling distance in metres for a skin patch. Default 0.02. */
+  readonly overlapPredictionDistance?: number;
   /** Split the pressure on a closed soft pair into local constraints. */
   readonly overlapMultiVolume?: boolean;
   /** Number of bins along each tangent axis. Default 3. */
@@ -66,6 +72,9 @@ function recoveryOptions(value?: boolean | SoftRecoveryOptions) {
     'correction',
     'selfStandDown',
     'rigid',
+    'overlapSkinVolume',
+    'overlapKeptDepth',
+    'overlapPredictionDistance',
     'overlapMultiVolume',
     'overlapSplit',
     'pairResponse',
@@ -75,6 +84,16 @@ function recoveryOptions(value?: boolean | SoftRecoveryOptions) {
     'overlapConstraintPace',
   ]);
   const { pace = 0.5, correction = 0.2, selfStandDown = true, rigid = true } = options;
+  const {
+    overlapSkinVolume = false,
+    overlapKeptDepth = 0,
+    overlapPredictionDistance = 0.02,
+  } = options;
+  if (typeof overlapSkinVolume !== 'boolean')
+    throw new TypeError('expected boolean overlapSkinVolume');
+  scalar('overlapKeptDepth', overlapKeptDepth, 'nonNegative');
+  if (overlapKeptDepth > 1) throw new RangeError('overlapKeptDepth cannot exceed one');
+  scalar('overlapPredictionDistance', overlapPredictionDistance, 'nonNegative');
   const { overlapMultiVolume = false, overlapSplit = 3 } = options;
   if (typeof overlapMultiVolume !== 'boolean')
     throw new TypeError('expected boolean overlapMultiVolume');
@@ -117,6 +136,9 @@ function recoveryOptions(value?: boolean | SoftRecoveryOptions) {
     selfStandDown,
     rigid,
     pairResponse,
+    overlapSkinVolume,
+    overlapKeptDepth,
+    overlapPredictionDistance,
     overlapMultiVolume,
     overlapSplit,
     rigidResponse,

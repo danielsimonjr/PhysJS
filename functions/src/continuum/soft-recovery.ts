@@ -102,6 +102,15 @@ export interface RigidRecoveryHit extends Omit<RecoveryHit, 'b'> {
   rigidBody: BodyHandle;
 }
 
+// Direct particles have a common construction radius. A surface
+// stand-off or an attached collision mesh takes precedence.
+function pressureRadius(f: MovingFacet) {
+  if (f.radius || f.mesh?.collider) return f.radius;
+  const h = f.s.colliders[f.support[0]!];
+  const shape = h === undefined ? undefined : f.s.world.colliders.byHandle.get(h)?.shape;
+  return shape?.type === 'circle' || shape?.type === 'sphere' ? shape.radius : 0;
+}
+
 /** Find overlaps that require separation and identify regions to exclude from self contact. */
 export function recoveryHits(
   facets: readonly MovingFacet[],
@@ -157,7 +166,12 @@ export function recoveryHits(
               options.pairResponse === 'rapier-normal',
               dt,
               options.maxPatchSpeed,
-              options.overlapMultiVolume ? options.overlapSplit : 1
+              options.overlapMultiVolume ? options.overlapSplit : 1,
+              options.overlapSkinVolume
+                ? (pressureRadius(a.source) + pressureRadius(b.source)) *
+                    (1 - options.overlapKeptDepth)
+                : 0,
+              options.overlapSkinVolume ? options.overlapPredictionDistance : 0
             ),
             mode: options.pairResponse,
           },

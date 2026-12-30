@@ -29,19 +29,25 @@ function fraction(d: number[]) {
   return 1 - inside.reduce((product, b) => (product * a) / (a + b), 1);
 }
 
-function gradients(shell: Shell, depthAt: (x: number[]) => number) {
+function gradients(
+  shell: Shell,
+  depthAt: (x: number[]) => number,
+  skin: number,
+  prediction: number
+) {
   const vertices = new Map<number, PressureSample>();
   for (const face of shell.faces) {
     const ids = face.vertices;
     const points = ids.map((id, i) => {
       let item = vertices.get(id);
       if (!item) {
-        item = { position: face.x[i]!, depth: depthAt(face.x[i]!), g: [0, 0, 0] };
+        item = { position: face.x[i]!, depth: depthAt(face.x[i]!) + skin, g: [0, 0, 0] };
         vertices.set(id, item);
       }
       return item;
     });
-    const f = fraction(points.map((v) => v.depth));
+    // The prediction band contributes area, without adding closing error.
+    const f = fraction(points.map((v) => v.depth + prediction));
     if (!f) continue;
     const [a, b, c] = face.x;
     const edge = sub(b!, a!);
@@ -59,13 +65,20 @@ export function overlapPatch(
   alongNormal: boolean,
   dt: number,
   cap: number,
-  split = 1
+  split = 1,
+  skin = 0,
+  prediction = 0
 ) {
-  const first = gradients(a, typeof b === 'function' ? b : (x) => polytopeDepth(x, b));
+  const first = gradients(
+    a,
+    typeof b === 'function' ? b : (x) => polytopeDepth(x, b),
+    skin,
+    prediction
+  );
   const second =
     typeof b === 'function'
       ? new Map<number, PressureSample>()
-      : gradients(b, (x) => polytopeDepth(x, a));
+      : gradients(b, (x) => polytopeDepth(x, a), skin, prediction);
   const whole = estimate(first, second);
   const cells =
     split > 1 && typeof b !== 'function' && whole.direction

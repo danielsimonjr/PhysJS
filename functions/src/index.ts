@@ -389,6 +389,7 @@ export {
 } from './box-filters';
 export type { BoxContactState } from './box-contact-events';
 export type { BoxSubscriptions } from './box-events';
+export type { BoxSensorEvent, BoxSensorState } from './box-sensors';
 export type { BoxWorldSettings } from './box-world';
 export {
   box2DContactHooks,

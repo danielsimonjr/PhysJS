@@ -43,9 +43,14 @@ function emptyBounds(): { min: Triple; max: Triple } {
 
 // An enclosing rotated box can keep round objects paired for too long.
 // Project the actual support along each world axis instead.
-function include(world: World, c: ColliderRecord, box: { min: Triple; max: Triple }) {
+function include(
+  world: World,
+  c: ColliderRecord,
+  box: { min: Triple; max: Triple },
+  speculative = 0.02
+) {
   const proxy = colliderProxy(world, c);
-  const margin = 0.02 + proxy.radius;
+  const margin = speculative + proxy.radius;
   for (let k = 0; k < world.dims; k++) {
     box.min[k] = Math.min(box.min[k]!, proxy.support(opposite[k]!)[k]! - margin);
     box.max[k] = Math.max(box.max[k]!, proxy.support(axes[k]!)[k]! + margin);
@@ -55,9 +60,13 @@ function include(world: World, c: ColliderRecord, box: { min: Triple; max: Tripl
 
 /** Native compound images store a single outer bound. Project each
  * child separately to avoid subscribing all children in an empty gap. */
-export function compoundEventBounds(world: World, handles: readonly ColliderHandle[]) {
+export function compoundEventBounds(
+  world: World,
+  handles: readonly ColliderHandle[],
+  speculative = 0.02
+) {
   const box = emptyBounds();
-  for (const h of handles) include(world, world.colliders.byHandle.get(h)!, box);
+  for (const h of handles) include(world, world.colliders.byHandle.get(h)!, box, speculative);
   return box;
 }
 

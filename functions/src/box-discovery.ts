@@ -1,4 +1,4 @@
-/** Pair allocation order for Box3D recordings. Separate from the shape
+/** Pair allocation and sweep order for Box recordings. Separate from the shape
  * filtering and from the broadphase used for PhysJS scene queries. */
 import type { Aabb, BodyHandle, ColliderHandle, World } from '@danielsimonjr/physjs-core';
 import { compoundEventBounds } from './box-contact-events';
@@ -11,6 +11,71 @@ type Tree = Discovery['trees'][number];
 type Leaf = { tree: number; id: number };
 type Pair = { colliderA: ColliderHandle; colliderB: ColliderHandle };
 const empty = (): Tree => ({ root: -1, nodes: new Map(), free: [] });
+
+/** Box2D keeps sibling pairs adjacent with separate parent and proxy
+ * arrays. Preserve child order but compact active nodes to local indices. */
+export function readPlanarDiscovery(
+  r: Image,
+  offsets: number[],
+  slots: ReadonlyMap<number, { id: bigint }>,
+  parts: ReadonlyMap<bigint, ColliderHandle[]>
+): Discovery {
+  const leaves = new Set<ColliderHandle>();
+  const trees = offsets.map((at) => {
+    const tree = empty(),
+      end = r.i32(at),
+      count = r.i32(at + 12),
+      capacity = r.i32(at + 16);
+    if (end < 2 || end % 2) throw new RangeError('invalid planar discovery size');
+    if (!count) return tree;
+    const nodes = at + 28,
+      parents = nodes + 32 * end,
+      proxies = parents + 4 * end;
+    const seen = new Set<number>();
+    const stack: [number, number, number, 0 | 1][] = [[0, -1, -1, 0]];
+    while (stack.length) {
+      const [index, previous, parent, side] = stack.pop()!;
+      if (index < 0 || index >= end || seen.has(index) || r.i32(parents + 4 * index) !== previous)
+        throw new RangeError('invalid planar discovery branch');
+      seen.add(index);
+      const id = tree.nodes.size;
+      if (parent === -1) tree.root = id;
+      else tree.nodes.get(parent)!.children![side] = id;
+      const p = nodes + 32 * index;
+      const cursor = r.atOffset(p);
+      const point = (): [number, number, number] => [cursor.number(), cursor.number(), 0];
+      const bounds = { min: point(), max: point() };
+      if (bounds.min.some((v, i) => v > bounds.max[i]!))
+        throw new RangeError('invalid planar discovery bounds');
+      const flags = r.i32(p + 24),
+        key = flags & 0x3fffffff;
+      if (flags < 0) {
+        const shape = r.i32(p + 28),
+          binding = slots.get(shape);
+        const collider = binding && parts.get(binding.id)?.[0];
+        const proxy = proxies + 24 * key;
+        if (
+          !collider ||
+          leaves.has(collider) ||
+          key >= capacity ||
+          r.i32(proxy) !== shape ||
+          r.i32(proxy + 16) !== index
+        )
+          throw new RangeError('invalid planar discovery leaf');
+        leaves.add(collider);
+        tree.nodes.set(id, { parent, bounds, collider });
+      } else {
+        if (key < 2 || key % 2) throw new RangeError('invalid planar discovery pair');
+        tree.nodes.set(id, { parent, bounds, children: [-1, -1] });
+        stack.push([key + 1, index, id, 1], [key, index, id, 0]);
+      }
+    }
+    if (tree.nodes.size !== 2 * count - 1)
+      throw new RangeError('inconsistent planar discovery tree size');
+    return tree;
+  });
+  return { trees, moves: [] };
+}
 
 /** Follow active branches and the free list separately, validating a
  * disjoint partition before making the decoded ordering available. */
@@ -105,21 +170,25 @@ export function readDiscovery(
   return { trees, moves: [...pending] };
 }
 
-function pad(bounds: Aabb, amount: number): Aabb {
+function pad(bounds: Aabb, amount: number, planar: boolean): Aabb {
   const f = Math.fround;
   const shift = (v: number, d: number) => f(f(v) + f(d));
   return {
     min: [
       shift(bounds.min[0], -amount),
       shift(bounds.min[1], -amount),
-      shift(bounds.min[2], -amount),
+      planar ? 0 : shift(bounds.min[2], -amount),
     ],
-    max: [shift(bounds.max[0], amount), shift(bounds.max[1], amount), shift(bounds.max[2], amount)],
+    max: [
+      shift(bounds.max[0], amount),
+      shift(bounds.max[1], amount),
+      planar ? 0 : shift(bounds.max[2], amount),
+    ],
   };
 }
 
 export class SpatialDiscovery {
-  private readonly state: Discovery;
+  readonly state: Discovery;
   private readonly trees: ProxyTree[];
   private readonly leaves = new Map<ColliderHandle, Leaf>();
   private readonly moves = new Map<ColliderHandle, number>();
@@ -127,13 +196,15 @@ export class SpatialDiscovery {
   private readonly members = new Map<BodyHandle, Set<ColliderHandle[]>>();
   constructor(
     private readonly world: World,
-    parts: ReadonlyMap<bigint, ColliderHandle[]>
+    parts: ReadonlyMap<bigint, ColliderHandle[]>,
+    initial?: Discovery
   ) {
-    this.state = world.solver.box3D?.discovery ?? { trees: [empty(), empty(), empty()], moves: [] };
+    this.state = initial ??
+      world.solver.box3D?.discovery ?? { trees: [empty(), empty(), empty()], moves: [] };
     this.trees = this.state.trees.map((tree, i) => {
       for (const [id, n] of tree.nodes)
         if (n.collider) this.leaves.set(n.collider, { tree: i, id });
-      return new ProxyTree(tree);
+      return new ProxyTree(tree, world.dims === 2);
     });
     this.state.moves.forEach((h, i) => this.moves.set(h, i));
     for (const handles of parts.values()) this.attach(handles);
@@ -171,7 +242,11 @@ export class SpatialDiscovery {
     const kind = getBodyType(this.world, c.body);
     const type = kind === 'static' ? 0 : kind === 'dynamic' ? 2 : 1;
     const tree = this.trees[type]!;
-    const box = compoundEventBounds(this.world, handles);
+    const box = compoundEventBounds(
+      this.world,
+      handles,
+      this.world.dims === 2 ? Math.fround(0.02) : 0.02
+    );
     if (
       leaf &&
       leaf.tree === type &&
@@ -179,7 +254,7 @@ export class SpatialDiscovery {
       containsBox(tree.tree.nodes.get(leaf.id)!.bounds, box)
     )
       return;
-    const fat = pad(box, type === 0 ? 0.02 : boxPadding(c));
+    const fat = pad(box, type === 0 ? 0.02 : boxPadding(c), this.world.dims === 2);
     if (!leaf || leaf.tree !== type || move === 'insert') {
       if (leaf) this.release(h);
       this.leaves.set(h, { tree: type, id: tree.add(h, fat) });
@@ -238,6 +313,12 @@ export class SpatialDiscovery {
       return index * order.size + order.get(target)!;
     };
     pairs.sort((a, b) => rank(a.colliderA, a.colliderB) - rank(b.colliderA, b.colliderB));
+  }
+  /** Native CCD queries static, kinematic, then dynamic targets. */
+  sweepOrder() {
+    const ranks = new Map<ColliderHandle, number>();
+    for (const tree of this.trees) tree.sweepRanks(ranks);
+    return (h: ColliderHandle) => ranks.get(this.owners.get(h) ?? h) ?? Infinity;
   }
   finish() {
     if (this.moves.size) {

@@ -8,6 +8,7 @@ import {
 } from '@danielsimonjr/mathts-functions';
 import { SOLVER_DEFAULTS } from '@danielsimonjr/physjs-core';
 import type { BodyHandle, ColliderHandle, ColliderRecord, World } from '@danielsimonjr/physjs-core';
+import type { SpatialDiscovery } from './box-discovery';
 import type { BoxEvents } from './box-events';
 import { boxExtents, type BoxExtent } from './box-safety';
 import type { boxContactFilter, BoxShapeFilter } from './box-filters';
@@ -141,7 +142,8 @@ export function deferredSweeps(
   preContinuous?: ContinuousOptions['preContinuous'],
   sensors?: Pick<BoxEvents, 'wantsSensor'>,
   bindings?: ReadonlyMap<ColliderHandle, BoxShapeFilter>,
-  hints?: SweepPass
+  hints?: SweepPass,
+  sensorTree?: SpatialDiscovery
 ) {
   const parts = new Map<ColliderHandle, BoxExtent>();
   const extents = boxExtents(world, parts);
@@ -189,6 +191,7 @@ export function deferredSweeps(
     }
     const crossings: [ColliderHandle, ColliderHandle][] = [];
     if (!fast.size) return crossings;
+    const rank = sensorTree?.sweepOrder();
     const hits = new Map<
       BodyHandle,
       { a: ColliderHandle; b: ColliderHandle; fraction: number }[]
@@ -215,6 +218,8 @@ export function deferredSweeps(
         const base = rigidMotion(ca.shape, pose, track.move, track.spin, track.start.position);
         const mover = track.rotation ? blendMotion(base, track.rotation) : base;
         const candidates = tree.query(motionBounds(mover, 0));
+        // The sweep buffer keeps the first eight visitors in traversal order.
+        if (rank) candidates.sort((a, b) => rank(a) - rank(b));
         const extent = parts.get(a)!;
         const endCenter = pointToWorld(track.end, pointToLocal(track.start, extent.center));
         const moving = {

@@ -1,4 +1,4 @@
-/** Ordered replay needs the traversal of Box3D's broadphase because the
+/** Ordered replay needs native broadphase traversal because the
  * same candidate set in a different order can change a loaded solve.
  * This index supplies ordering only. PhysJS still tests every pair. */
 import type { Aabb, ColliderHandle, World } from '@danielsimonjr/physjs-core';
@@ -18,7 +18,10 @@ function union(a: Aabb, b: Aabb): Aabb {
 
 // Round the comparisons to the single precision used in these recordings.
 // Equal areas are common in stacks and can reverse an insertion decision.
-function area(b: Aabb) {
+function perimeter(b: Aabb) {
+  return 2 * F(F(b.max[0] - b.min[0]) + F(b.max[1] - b.min[1]));
+}
+function surfaceArea(b: Aabb) {
   const x = F(b.max[0] - b.min[0]),
     y = F(b.max[1] - b.min[1]),
     z = F(b.max[2] - b.min[2]);
@@ -37,7 +40,10 @@ function distance(a: Aabb, b: Aabb) {
 }
 
 export class ProxyTree {
-  constructor(readonly tree: Tree) {}
+  constructor(
+    readonly tree: Tree,
+    private readonly planar = false
+  ) {}
 
   private at(i: number) {
     return this.tree.nodes.get(i)!;
@@ -70,6 +76,7 @@ export class ProxyTree {
   /** Surface area heuristic, following the cheaper lower bound until
    * neither child can improve on the best known sibling. */
   private sibling(box: Aabb) {
+    const area = this.planar ? perimeter : surfaceArea;
     const cost = area(box);
     let best = this.tree.root,
       node = this.at(best);
@@ -119,12 +126,17 @@ export class ProxyTree {
       const node = this.at(kids[side]!),
         branch = this.at(kids[1 - side]!);
       if (!branch.children) continue;
-      const fixed = both ? area(node.bounds) : 0;
-      best = Math.min(best, F(fixed + area(branch.bounds)));
+      const fixed = both ? surfaceArea(node.bounds) : 0;
+      // The planar heuristic accepts a strict perimeter improvement.
+      // The spatial tree also rearranges a leaf beside an equal-cost branch.
+      best = Math.min(best, this.planar ? 0 : F(fixed + surfaceArea(branch.bounds)));
       for (let k = 0; k < 2; k++) {
         const other = this.at(branch.children[1 - k]!);
-        const candidate = F(fixed + area(union(node.bounds, other.bounds)));
-        if (candidate < best || (!both && candidate === best)) {
+        const joined = union(node.bounds, other.bounds);
+        const candidate = this.planar
+          ? F(perimeter(joined) - perimeter(branch.bounds))
+          : F(fixed + surfaceArea(joined));
+        if (candidate < best || (!this.planar && !both && candidate === best)) {
           best = candidate;
           move = [side, k];
         }
@@ -211,6 +223,23 @@ export class ProxyTree {
       const node = this.at(stack.pop()!);
       if (node.children) stack.push(node.children[1], node.children[0]);
       else rank.set(node.collider!, rank.size);
+    }
+  }
+  /** Sweeps consume callbacks as visited. Box2D visits sibling leaves
+   * immediately and pushes only the branches. Box3D pushes both children. */
+  sweepRanks(rank: Map<ColliderHandle, number>) {
+    const stack = this.tree.root === -1 ? [] : [this.tree.root];
+    while (stack.length) {
+      const node = this.at(stack.pop()!);
+      if (!node.children) {
+        rank.set(node.collider!, rank.size);
+        continue;
+      }
+      for (const i of node.children) {
+        const child = this.at(i);
+        if (this.planar && !child.children) rank.set(child.collider!, rank.size);
+        else stack.push(i);
+      }
     }
   }
   /** Regroup enlarged branches after discovery, retaining every

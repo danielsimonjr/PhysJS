@@ -1,4 +1,4 @@
-import { choFactor, choSolve, pcg, quaternionRotate } from '@danielsimonjr/mathts-functions';
+import { choFactor, choSolve, pcg, quaternionRotate, svd } from '@danielsimonjr/mathts-functions';
 import { getPosition } from '../world/bodies';
 import { dot, sub } from '../collision/vector';
 import type { SoftBody, SoftCell } from './soft-body';
@@ -136,7 +136,7 @@ interface Node {
 function element(s: SoftBody, c: SoftCell, x: number[][], options: SoftElasticity) {
   const d = s.world.dims;
   const { youngModulus: E, poissonRatio: nu = 0.3 } = options,
-    mu = E / (2 * (1 + nu)),
+    mu = (E * c.stiffnessScale) / (2 * (1 + nu)),
     lambda = (2 * mu * nu) / (1 - 2 * nu);
   const axes = Array.from({ length: d }, (_, i) => i);
   const V = c.restVolume;
@@ -193,7 +193,7 @@ export function softCellResponse(s: SoftBody, index: number) {
 function damping(c: SoftCell, s: SoftBody, nodes: Node[], m: Required<SoftElasticity>) {
   if (!m.elasticDampingRatio) return m.stiffnessDamping;
   const { youngModulus: E, poissonRatio: nu } = m;
-  const mu = E / (2 * (1 + nu)),
+  const mu = (E * c.stiffnessScale) / (2 * (1 + nu)),
     lambda = (2 * mu * nu) / (1 - 2 * nu);
   const gradient = cellGradient(s, c);
   const axes = gradient[0]!.map(
@@ -240,6 +240,12 @@ export function elasticSweep(s: SoftBody, nodes: Node[], dt: number, body: numbe
   let energy = 0;
   for (const c of s.cells) {
     if (!c.active) continue;
+    if (!c.stiffnessScale) {
+      updates.push(() => {
+        c.stress = 0;
+      });
+      continue;
+    }
     const factor = dt * (dt + damping(c, s, nodes, material));
     const state = element(
       s,
@@ -250,6 +256,19 @@ export function elasticSweep(s: SoftBody, nodes: Node[], dt: number, body: numbe
     if (material.plasticYield && material.plasticCreep && material.plasticMax) {
       const change = trialFlow(c, state.F, dt, material);
       if (change) updates.push(change);
+    }
+    const { tearStrain, tearSmoothing } = s.material;
+    if (tearStrain || c.stress) {
+      // The FEM diagnostic measures tensile stretch at the start of a step.
+      // It is independent of the edge impulse and force channel.
+      const peak = tearStrain ? (svd(state.F).S[0] ?? 0) : 0;
+      const stress = tearStrain ? Math.max(0, peak - 1) / (tearStrain * c.tearResistance) : 0;
+      const filtered = tearSmoothing
+        ? c.stress + (stress - c.stress) * -Math.expm1(-dt / tearSmoothing)
+        : stress;
+      updates.push(() => {
+        c.stress = filtered;
+      });
     }
     energy += state.energy;
     for (const [i, id] of c.nodes.entries()) {

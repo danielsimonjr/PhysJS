@@ -401,3 +401,24 @@ The returned matrix is a copy of the plastic deformation gradient Fp. It maps th
 At the start of a step the solver removes rotation from Fe and measures stretch relative to identity. A uniform dilation alone produces no flow. If the Frobenius norm s of the deviatoric stretch exceeds the yield threshold, the fraction of full stretch applied to Fp is min(1, dt × creep × (1 − yield / s)). The update preserves volume by normalizing the determinant to one. If the norm of Fp − I exceeds the cap, the solver scales that difference and normalizes again. The final correction can change this norm slightly. Singular and inverted cells keep their previous history. Iterating the implicit solve applies the update once. Checkpoints retain individual cell frames, including when only part of a mesh yields.
 
 [Tests](../../functions/tests/soft-cell-flow.test.ts) compare 540 Rapier 0.21.0 FEM runs over twelve steps. They cover both elastic laws, two dimensions, three timesteps, one or two cells, three plastic materials and five load cases. Peak position differences were 13.0 µm in 2D and 55.2 µm in 3D. Peak velocity differences were 0.690 and 0.363 mm/s. Another 48 sparse axial cycles cover reversal, unloading and reset. Peak velocity difference was 4.42 µm/s. These measurements exclude collisions, damping, tearing and the constraint-based cell solver.
+
+### Regional materials and cell stress
+
+Use `setSoftClusterMaterial` for a live selection or the `material` property of a named scenario cluster. Each change applies to elements whose nodes all belong to that selection. Later edits replace only the supplied values. The edits survive cluster removal. Checkpoints store the resulting per-element values and the stress filter state.
+
+```ts
+const patch = addSoftCluster(body, [0, 1, 2])
+setSoftClusterMaterial(patch, {
+  stiffnessScale: 0.5,
+  tearResistance: 1.25,
+  edgeSoftness: { hertz: 12, dampingRatio: 0.3 },
+})
+```
+
+- `stiffnessScale` multiplies Young's modulus in each implicit cell. Zero removes the cell's elastic contribution while retaining mass and connectivity. Spring frequencies are separate.
+- `tearResistance` scales the threshold for each included edge and cell. A shared edge can receive a new threshold even when neither adjacent cell lies fully inside the selection.
+- `edgeSoftness` assigns frequency and damping to included springs. Passing false restores the body defaults. These properties are used when the corresponding spring is active in the solve.
+
+For an active implicit cell, `body.cells[i].stress` measures the largest tensile principal stretch above one, divided by the material's `tearStrain` and the cell resistance. It uses the initial elastic gradient and the same exponential smoothing time as the spring diagnostics. It is dimensionless. Use `softCellResponse` for a stress tensor. Force-only thresholds give zero cell load in these FEM controls. A value of one marks the tensile threshold. Existing automatic edge tears can still remove incident cells.
+
+The [regional tests](../../functions/tests/soft-regions.test.ts) reproduce all material assignments in 192 Rapier 0.21.0 FEM runs. They include overlapping selections, shared edges, removed selections, both elastic laws and rates of 60, 120 and 240 Hz. Over eight steps, peak coordinate differences stayed below 3.44 µm in 2D and 2.84 µm in 3D. Peak normalized stress differences stayed below 3.13 × 10⁻⁷ and 2.30 × 10⁻⁶ respectively. The reference meshes stay connected.

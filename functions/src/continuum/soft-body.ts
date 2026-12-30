@@ -111,6 +111,12 @@ export interface SoftEdge {
 export interface SoftCell {
   readonly nodes: readonly number[];
   readonly restVolume: number;
+  /** Multiplier of Young's modulus in the implicit solve. */
+  stiffnessScale: number;
+  /** Multiplier of the cell's normalized tensile threshold. */
+  tearResistance: number;
+  /** Filtered peak tensile strain divided by the threshold. */
+  stress: number;
   active: boolean;
 }
 
@@ -398,7 +404,14 @@ export function addSoftBody(world: World, options: SoftBodyOptions): SoftBody {
     const { value } = simplex(nodes.map((i) => rest[i]!));
     if (value < 0) [nodes[1], nodes[2]] = [nodes[2]!, nodes[1]!];
     addPairs(nodes);
-    cells.push({ nodes, restVolume: scalar('cell measure', Math.abs(value)), active: true });
+    cells.push({
+      nodes,
+      restVolume: scalar('cell measure', Math.abs(value)),
+      stiffnessScale: 1,
+      tearResistance: 1,
+      stress: 0,
+      active: true,
+    });
   }
   if (cells.length && options.surface !== undefined)
     throw new RangeError('surface is inferred from cells');

@@ -117,6 +117,46 @@ export function removeSoftCluster(cluster: SoftCluster): boolean {
   return storage.delete(cluster);
 }
 
+/** Regional material edits affect only elements wholly inside the selection. */
+export interface SoftClusterMaterial {
+  /** Multiplier for the Young modulus of implicit cells. Zero removes their elastic response. */
+  readonly stiffnessScale?: number;
+  /** Relative threshold for tensile loading of edges and cells. */
+  readonly tearResistance?: number;
+  /** Override spring parameters. False restores the body defaults. */
+  readonly edgeSoftness?: SoftSpring | false;
+}
+
+/** Apply a persistent edit to the included cells and edges. Later patches
+ * replace only the supplied properties. Removing the cluster keeps the edits. */
+export function setSoftClusterMaterial(cluster: SoftCluster, patch: SoftClusterMaterial) {
+  slots(cluster);
+  fields('cluster material', patch, ['stiffnessScale', 'tearResistance', 'edgeSoftness']);
+  const { stiffnessScale, tearResistance, edgeSoftness } = patch;
+  if (stiffnessScale !== undefined) scalar('stiffnessScale', stiffnessScale, 'nonNegative');
+  if (tearResistance !== undefined) scalar('tearResistance', tearResistance);
+  if (edgeSoftness !== undefined && edgeSoftness !== false) {
+    fields('edge softness', edgeSoftness, ['hertz', 'dampingRatio']);
+    scalar('hertz', edgeSoftness.hertz, 'nonNegative');
+    scalar('dampingRatio', edgeSoftness.dampingRatio, 'nonNegative');
+  }
+  const ids = new Set(cluster.particles);
+  const { edges, cells } = cluster.body;
+  for (const c of cells) {
+    if (!c.active || !c.nodes.every((i) => ids.has(i))) continue;
+    if (stiffnessScale !== undefined) c.stiffnessScale = stiffnessScale;
+    if (tearResistance !== undefined) c.tearResistance = tearResistance;
+  }
+  for (const e of edges) {
+    if (!e.active || !ids.has(e.a) || !ids.has(e.b)) continue;
+    if (tearResistance !== undefined) e.tearResistance = tearResistance;
+    if (edgeSoftness !== undefined) {
+      e.hertz = edgeSoftness ? edgeSoftness.hertz : null;
+      e.dampingRatio = edgeSoftness ? edgeSoftness.dampingRatio : null;
+    }
+  }
+}
+
 /** Enable a local shape target, or remove that constraint with false. */
 export function setSoftClusterShapeMatching(cluster: SoftCluster, spring: SoftSpring | false) {
   slots(cluster);

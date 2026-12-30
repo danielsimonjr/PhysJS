@@ -205,6 +205,7 @@ export function instantiateSoftBody(
 /** Save only mutable history. Handles, connectivity and rest geometry are
  * regenerated from the portable document. The world owns velocities and poses. */
 interface SoftHistory {
+  readonly cellMaterials?: { stiffnessScale: number; tearResistance: number; stress: number }[];
   readonly cellFlow?: (number[][] | undefined)[];
   readonly elasticity?: SoftElasticity | false;
   readonly seams?: readonly RopeSeam[];
@@ -260,6 +261,15 @@ export function packSoftBodies(world: World, bodies: SoftBindings): Map<string, 
     const cellFlow = packCellFlow(s);
     states.set(id, {
       ...(cellFlow && { cellFlow }),
+      ...(s.cells.some(
+        (c) => c.stiffnessScale !== 1 || c.tearResistance !== 1 || c.stress !== 0
+      ) && {
+        cellMaterials: s.cells.map(({ stiffnessScale, tearResistance, stress }) => ({
+          stiffnessScale,
+          tearResistance,
+          stress,
+        })),
+      }),
       ...(seams && { seams }),
       particles: s.particles,
       colliders: s.colliders,
@@ -386,6 +396,18 @@ export function unpackSoftBodies(
     s.selfContacts = data.selfContacts;
     requireRecord('soft material', data.material);
     setSoftMaterial(s, data.material);
+    if (
+      data.cellMaterials !== undefined &&
+      (!Array.isArray(data.cellMaterials) || data.cellMaterials.length !== s.cells.length)
+    )
+      throw new RangeError('invalid soft cell materials');
+    for (const [i, c] of s.cells.entries()) {
+      const patch = data.cellMaterials?.[i];
+      if (data.cellMaterials !== undefined) requireRecord('cell material', patch);
+      c.stiffnessScale = patch ? scalar('stiffnessScale', patch.stiffnessScale, 'nonNegative') : 1;
+      c.tearResistance = patch ? scalar('tearResistance', patch.tearResistance) : 1;
+      c.stress = patch ? scalar('stress', patch.stress, 'nonNegative') : 0;
+    }
     if (data.cellFlow !== undefined) restoreCellFlow(s, data.cellFlow);
     if (data.elasticity !== undefined) setSoftElasticity(s, data.elasticity);
     if (data.shapeMatching !== undefined) setSoftShapeMatching(s, data.shapeMatching);

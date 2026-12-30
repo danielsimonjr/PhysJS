@@ -1,6 +1,15 @@
 // Linear Vlasov beam with independent section centers. The axial and transverse
 // fields use the ordinary frame law. Twist has its own C1 Hermite field.
 import { multiply, transpose, type CsrMatrix } from '@danielsimonjr/mathts-functions';
+import {
+  sectorialTaper,
+  sectorialShapes,
+  sectorialResponse,
+  type WarpingEndSection,
+  type SectorialTaper,
+  type WarpingStation,
+} from './warping-taper';
+export type { WarpingEndSection, SectorialTaper, WarpingStation } from './warping-taper';
 import { readValue } from '../world/validate';
 import { fields, finite, gravity, scalar, vector } from './common';
 import type { FrameBeamElement, FrameNode } from './frame';
@@ -47,8 +56,8 @@ export interface WarpingLineLoads {
   readonly forceDensity?: readonly (readonly number[])[];
   /** Constant Y,Z offset (m) for forceDensity. Defaults to the node line. */
   readonly loadCenter?: readonly number[];
-  /** Sectorial coordinate (m²) at the force application point.
-   * A local axial load contributes −omega times the force density. */
+  /** Sectorial coordinate at A (m²) at the force application point.
+   * An axial load contributes −omega times local mode scale times force density. */
   readonly loadSectorialCoordinate?: number;
   /** Local distributed torque (N m/m) at ends A and B. */
   readonly torqueDensity?: readonly number[];
@@ -56,11 +65,13 @@ export interface WarpingLineLoads {
   readonly bimomentDensity?: readonly number[];
 }
 
-/** Uniform open section. Each center is an offset from the node line
+/** Open section with uniform ordinary data. Each center is an offset from the node line
  * along the member's local Y and Z directions. */
 export interface WarpingBeamElement extends Omit<FrameBeamElement, 'endSection'>, WarpingLineLoads {
   /** Sectorial second moment Cw (m⁶), normalized for uncoupled warping. */
   readonly warpingConstant: number;
+  /** Optional variation of the sectorial mode, rigidity and inertia. */
+  readonly endWarping?: WarpingEndSection;
   /** Sectorial mass per length in kg m³. Defaults to density × Cw. Set zero to omit axial warping inertia. */
   readonly warpingMass?: number;
 }
@@ -74,7 +85,7 @@ export interface WarpingFrameOptions {
 }
 
 /** General reference-line stiffness and inertia with a normalized,
- * independent sectorial mode. Its rigidity and inertia are constant. */
+ * independent sectorial mode. Supply endWarping to taper that mode. */
 export interface FpmWarpingElement extends Omit<FpmBeamElement, 'formulation'>, WarpingLineLoads {
   /** Equilibrate five section resultants for the prescribed cubic twist. */
   readonly formulation?: 'equilibrated';
@@ -82,6 +93,8 @@ export interface FpmWarpingElement extends Omit<FpmBeamElement, 'formulation'>, 
   readonly young: number;
   /** Sectorial second moment in m⁶. */
   readonly warpingConstant: number;
+  /** Optional variation of the sectorial mode, rigidity and inertia. */
+  readonly endWarping?: WarpingEndSection;
   /** Sectorial mass per length in kg m³. Zero omits axial warping inertia. */
   readonly warpingMass: number;
 }
@@ -106,6 +119,9 @@ interface Member extends ReturnType<typeof beamGeometry> {
   readonly young: number;
   readonly GJ: number;
   readonly ECw: number;
+  readonly sectorial?: SectorialTaper;
+  /** Coefficient of t (1-t) added to the end-interpolated bimoment density. */
+  readonly bimomentCorrection?: number;
   readonly shearCenter: readonly number[];
   readonly massCenter: readonly number[];
   /** Line force and moment about the reference line, including gravity. */
@@ -163,7 +179,7 @@ function shiftToLine(S: number[], K: number[][], M: number[][]) {
 }
 
 // Four-point Gauss, exact through degree seven. The highest power in the
-// uniform member inertia is six, from the square of the cubic angle.
+// sectorial inertia is seven for linearly scaled modes with varying mass.
 function integrateMember(L: number, visit: (t: number, w: number) => void) {
   for (const [x, w] of [
     [0.3399810435848563, 0.6521451548625461],
@@ -183,6 +199,7 @@ type LoadGeometry = Pick<
   | 'endWeightDensity'
   | 'coupled'
   | 'gravityLoad'
+  | 'sectorial'
 >;
 function lineLoading(e: LoadGeometry, input: WarpingLineLoads) {
   const { length: L, shearCenter: S, massCenter: M, weightDensity: self } = e;
@@ -205,14 +222,19 @@ function lineLoading(e: LoadGeometry, input: WarpingLineLoads) {
   const direct = pair('torqueDensity', torqueDensity),
     bending = pair('bimomentDensity', bimomentDensity);
   const q = force.map((f, i) => direct[i]! + torque(P, f) - torque(S, f));
-  const p = force.map((f, i) => bending[i]! - omega * f[0]!);
+  // A material load point follows the local sectorial amplitude. Its
+  // linearly varying axial force produces a quadratic bimoment density.
+  const scale = e.sectorial?.scale ?? 1;
+  const p = force.map((f, i) => bending[i]! - omega * (i ? scale : 1) * f[0]!);
+  const correction = omega * (scale - 1) * (force[1]![0]! - force[0]![0]!);
+  const density = (t: number) => value(p, t) + correction * t * (1 - t);
   const distributed = new Float64Array(14);
   if (e.coupled) {
     if (forceDensity !== undefined || q.some(Boolean) || p.some(Boolean))
       distributed.set(
         warpingLoads(e.coupled, (t) => {
           const f = force[0]!.map((x, i) => (1 - t) * x + t * force[1]![i]!);
-          return [...f, value(q, t), P[1]! * f[0]!, -P[0]! * f[0]!, value(p, t)];
+          return [...f, value(q, t), P[1]! * f[0]!, -P[0]! * f[0]!, density(t)];
         })
       );
   } else if (forceDensity !== undefined || q.some(Boolean) || p.some(Boolean))
@@ -229,7 +251,7 @@ function lineLoading(e: LoadGeometry, input: WarpingLineLoads) {
       }
       const { angle, rate } = shapes(t, L);
       for (const [i, a] of torsion.entries())
-        distributed[a]! += weight * (value(q, t) * angle[i]! + value(p, t) * rate[i]!);
+        distributed[a]! += weight * (value(q, t) * angle[i]! + density(t) * rate[i]!);
     });
   // Map the end shear loads back to the node line, then add the weight
   // from the consistent mass matrix, which is already on that line.
@@ -246,7 +268,11 @@ function lineLoading(e: LoadGeometry, input: WarpingLineLoads) {
     -P[0]! * f[0]! - centers[i]![0]! * weight[i]![0]!,
   ]);
   const totalTorque = q.map((v, i) => v + torque(centers[i]!, weight[i]!) - torque(S, weight[i]!));
-  if (![...totalForce.flat(), ...moment.flat(), ...totalTorque, ...p].every(Number.isFinite))
+  if (
+    ![...totalForce.flat(), ...moment.flat(), ...totalTorque, ...p, correction].every(
+      Number.isFinite
+    )
+  )
     throw new RangeError('Non-finite member load');
   return {
     distributed: finite(distributed),
@@ -254,6 +280,7 @@ function lineLoading(e: LoadGeometry, input: WarpingLineLoads) {
     momentDensity: moment,
     torqueDensity: totalTorque,
     bimomentDensity: p,
+    ...(e.sectorial && { bimomentCorrection: correction }),
   };
 }
 
@@ -272,6 +299,7 @@ function mapping(ids: readonly number[], basis: Matrix) {
 function coupledMatrices(member: FpmWarpingElement, points: number[][], g: number[]) {
   const {
     warpingConstant,
+    endWarping,
     warpingMass,
     young,
     torqueDensity: _q,
@@ -290,7 +318,8 @@ function coupledMatrices(member: FpmWarpingElement, points: number[][], g: numbe
   const { ids, basis, length: L, profile } = geometry;
   const { dofs, transform } = mapping(ids, basis);
   const coupled = warpingProfile(profile!, L);
-  const { mass, stiffness } = warpingMatrices(coupled, ECw, mu);
+  const sectorial = sectorialTaper(endWarping, E, warpingConstant, mu, L);
+  const { mass, stiffness } = warpingMatrices(coupled, ECw, mu, sectorial);
   const localG = product(
     transform,
     Float64Array.from(dofs, (i) => g[i % 7] ?? 0)
@@ -298,6 +327,7 @@ function coupledMatrices(member: FpmWarpingElement, points: number[][], g: numbe
   const { start, end } = profile!;
   const base = {
     ...geometry,
+    ...(sectorial && { sectorial }),
     coupled,
     shearCenter: [0, 0],
     massCenter: start.massCenter,
@@ -324,6 +354,7 @@ function matrices(member: WarpingBeamElement | FpmWarpingElement, points: number
   if ('rigidityMatrix' in member) return coupledMatrices(member, points, g);
   const {
     warpingConstant,
+    endWarping,
     warpingMass,
     torqueDensity: _q,
     bimomentDensity: _p,
@@ -363,6 +394,7 @@ function matrices(member: WarpingBeamElement | FpmWarpingElement, points: number
     );
   const GJ = scalar('torsional rigidity', shear * beam.torsion);
   const ECw = scalar('warping rigidity', young * Cw);
+  const sectorial = sectorialTaper(endWarping, young, Cw, mu, L);
   const { dofs, transform } = mapping(ids, basis);
   const mass = zeros(14),
     stiffness = zeros(14);
@@ -397,10 +429,14 @@ function matrices(member: WarpingBeamElement | FpmWarpingElement, points: number
         }
       }
     }
+    const mode = sectorial && sectorialShapes(sectorial, t, D, B);
+    const H = mode?.H ?? ECw,
+      gradient = mode?.gradient ?? B,
+      m = mode?.mass ?? mu;
     for (const [i, a] of torsion.entries()) {
       for (const [j, b] of torsion.entries()) {
-        stiffness[a]![b]! += weight * (GJ * (D[i]! * D[j]!) + ECw * (B[i]! * B[j]!));
-        mass[a]![b]! += weight * (polar * (N[i]! * N[j]!) + mu * (D[i]! * D[j]!));
+        stiffness[a]![b]! += weight * (GJ * (D[i]! * D[j]!) + H * (gradient[i]! * gradient[j]!));
+        mass[a]![b]! += weight * (polar * (N[i]! * N[j]!) + m * (D[i]! * D[j]!));
       }
     }
   });
@@ -412,6 +448,7 @@ function matrices(member: WarpingBeamElement | FpmWarpingElement, points: number
 
   const base = {
     ...geometry,
+    ...(sectorial && { sectorial }),
     ...(massInterpolation && { massInterpolation }),
     shearCenter: S,
     massCenter: M,
@@ -626,15 +663,17 @@ export function warpingFrameForces(frame: Model): Float64Array[] {
 export interface WarpingSectionResult extends BeamSectionResult {
   /** Spatial derivative of the twist rate, θ″ (1/m²). */
   readonly twistRateGradient: number;
-  /** ECw θ″, conjugate to a positive-end change of θ′ (N m²). */
+  /** Properties and gradient of a tapered sectorial mode. */
+  readonly sectorial?: WarpingStation;
+  /** Conjugate to a positive-end change of θ′ (N m²). ECw θ″ for a uniform mode. */
   readonly bimoment: number;
   /** Torsion resultant of the six-strain law, including coupling (N m). */
   readonly saintVenantTorque: number;
-  /** −ECw θ‴ in N m. */
+  /** Torque from the sectorial mode, −ECw θ‴ for uniform data, N m. */
   readonly warpingTorque: number;
   /** Axial displacement −ω θ′ at the requested sectorial coordinate (m). */
   readonly warpingDisplacement: number;
-  /** Axial stress −E ω θ″ from warping alone (Pa). */
+  /** Axial stress from warping alone (Pa), −E ω θ″ for a uniform mode. */
   readonly warpingStress: number;
   /** Total torque about the shear center. moment[0] is about the node line. */
   readonly shearCenterTorque: number;
@@ -647,7 +686,7 @@ export interface WarpingSectionResult extends BeamSectionResult {
 }
 
 /** Sample a section at fractional distance t. The sectorial coordinate
- * is in m², signed relative to the supplied sectorial warping function. */
+ * is in m², signed relative to the warping function at A. */
 export function warpingFrameSection(
   frame: Model,
   element: number,
@@ -680,19 +719,24 @@ export function warpingFrameSection(
   const angle = field(shapesAt.angle),
     rate = field(shapesAt.rate),
     curvature = field(shapesAt.curvature);
-  const bimoment = e.ECw * curvature,
+  const taper = e.sectorial;
+  const mode = taper && sectorialResponse(taper, L, t, rate, curvature, field(shapesAt.third));
+  const bimoment = mode?.bimoment ?? e.ECw * curvature,
     saintVenantTorque = e.coupled ? result.moment[0]! : e.GJ * rate,
-    warpingTorque = -e.ECw * field(shapesAt.third);
-  const warpingDisplacement = -omega * rate,
-    warpingStress = -e.young * omega * curvature;
-  // In static equilibrium (T - p)' = -q, B' = T_section - T.
+    warpingTorque = mode?.torque ?? -e.ECw * field(shapesAt.third);
+  const warpingDisplacement = -omega * (mode?.station.modeScale ?? 1) * rate,
+    warpingStress =
+      -(mode?.station.young ?? e.young) * omega * (mode?.station.modeGradient ?? curvature);
+  // In static equilibrium (T - p)' = -q, B' = T_section + T_mode - T.
   // Use the weak end actions to retain the exact effect of line loads.
   const f = forces(e, u),
     x = t * L,
     q = e.torqueDensity,
     p = e.bimomentDensity;
+  const extra = e.bimomentCorrection ?? 0;
+  const density = (a: number) => value(p, a) + extra * a * (1 - a);
   const qt = value(q, t),
-    pt = value(p, t);
+    pt = density(t);
   const left = f[3]! + sz * f[1]! - sy * f[2]!;
   const equilibratedTorque = -left - (x * (q[0]! + qt)) / 2 + pt;
   function cut(s: number) {
@@ -703,21 +747,35 @@ export function warpingFrameSection(
     const forceIntegral = (i: number) =>
       -z * f[i]! - (z * z * ((3 - s) * e!.forceDensity[0]![i]! + s * e!.forceDensity[1]![i]!)) / 6;
     const moment = [
-      -left - (z * (q[0]! + value(q, s))) / 2 + value(p, s) + torque(e!.shearCenter, force),
+      -left - (z * (q[0]! + value(q, s))) / 2 + density(s) + torque(e!.shearCenter, force),
       -f[4]! + forceIntegral(2) - integrate(e!.momentDensity, 1),
       -f[5]! - forceIntegral(1) - integrate(e!.momentDensity, 2),
     ];
     return { force, moment };
   }
   const { force: equilibratedForce, moment: equilibratedMoment } = cut(t);
-  const torsionIntegral = e.coupled
+  let torsionIntegral = e.coupled
     ? warpingTorqueIntegral(e.coupled, t, u, (s) => {
         const r = cut(s);
         return [...r.force, ...r.moment];
       })
     : e.GJ * (angle - u[3]!);
+  if (taper?.gradient)
+    integrateMember(x, (r, w) => {
+      const y = t * r,
+        D = shapes(y, L);
+      torsionIntegral +=
+        w *
+        sectorialResponse(taper, L, y, field(D.rate), field(D.curvature), field(D.third)).station
+          .modeTorque;
+    });
   const equilibratedBimoment =
-    -f[6]! + torsionIntegral + left * x + (x * x * (2 * q[0]! + qt)) / 6 - (x * (p[0]! + pt)) / 2;
+    -f[6]! +
+    torsionIntegral +
+    left * x +
+    (x * x * (2 * q[0]! + qt)) / 6 -
+    (x * (p[0]! + pt)) / 2 -
+    (x * extra * t * t) / 6;
   const shearCenterTorque = saintVenantTorque + warpingTorque;
   result.rotation[0] = angle;
   result.curvature[0] = rate;
@@ -731,7 +789,7 @@ export function warpingFrameSection(
     result.position[j]! += angle * (sz * e.basis[1]![j]! - sy * e.basis[2]![j]!);
   const elasticDensity =
     result.elasticDensity +
-    0.5 * ((e.coupled ? 0 : saintVenantTorque * rate) + bimoment * curvature);
+    0.5 * ((e.coupled ? 0 : saintVenantTorque * rate) + (mode?.energy ?? bimoment * curvature));
   if (
     ![
       angle,
@@ -757,6 +815,7 @@ export function warpingFrameSection(
     throw new RangeError('Non-finite warping result');
   return {
     ...result,
+    ...(mode && { sectorial: mode.station }),
     shearCenterTorque,
     equilibratedForce,
     equilibratedMoment,

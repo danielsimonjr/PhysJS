@@ -4,6 +4,7 @@ import { multiply, transpose } from '@danielsimonjr/mathts-functions';
 import { principal } from './cosserat-matrix';
 import { matrixBlend } from './beam-fpm';
 import { type BeamProfile, apply, sectionResponse, sectionRule, transfer } from './tapered-beam';
+import { sectorialShapes, type SectorialTaper } from './warping-taper';
 import { scalar } from './common';
 
 export const torsion = [3, 6, 10, 13];
@@ -132,7 +133,12 @@ interface Station {
 }
 const cache = new WeakMap<WarpingProfile, Station[]>();
 
-export function warpingMatrices(e: WarpingProfile, ECw: number, mu: number) {
+export function warpingMatrices(
+  e: WarpingProfile,
+  ECw: number,
+  mu: number,
+  sectorial?: SectorialTaper
+) {
   const {
     profile: { start, end },
     L,
@@ -152,12 +158,16 @@ export function warpingMatrices(e: WarpingProfile, ECw: number, mu: number) {
     const N = shapeAt(e, t),
       B = strainAt(e, t, C);
     const { rate, curvature } = shapes(t, L);
+    const mode = sectorial && sectorialShapes(sectorial, t, rate, curvature);
+    const H = mode?.H ?? ECw,
+      gradient = mode?.gradient ?? curvature,
+      m = mode?.mass ?? mu;
     add(stiffness, B, C, weight);
     add(mass, N, M, weight);
     for (const [i, a] of torsion.entries())
       for (const [j, b] of torsion.entries()) {
-        stiffness[a]![b]! += weight * ECw * (curvature[i]! * curvature[j]!);
-        mass[a]![b]! += weight * mu * (rate[i]! * rate[j]!);
+        stiffness[a]![b]! += weight * H * (gradient[i]! * gradient[j]!);
+        mass[a]![b]! += weight * m * (rate[i]! * rate[j]!);
       }
     stations.push({ t, weight, shape: N });
   });

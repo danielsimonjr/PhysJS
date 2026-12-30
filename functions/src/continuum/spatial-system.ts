@@ -277,8 +277,25 @@ export function rotationJacobian(r: number[]) {
   return m;
 }
 
+/** Optional bilateral constraints, assembled as additional Newton rows.
+ * The multiplier rows follow the complete nodal DOFs before elimination. */
+export interface SpatialConstraints {
+  multipliers: Float64Array;
+  residual(
+    u: Float64Array,
+    base: Float64Array,
+    velocity: Float64Array,
+    end: number,
+    h: number,
+    lambda: Float64Array,
+    internal: Float64Array,
+    add: SpatialAdd
+  ): number[];
+}
+
 /** Operations that evaluate the response of a spatial model. */
 export interface SpatialLaw<Result> {
+  constraints?: SpatialConstraints;
   /** A nonconservative contact law has no energy descent criterion. */
   residualOnly?: boolean;
   /** Add material damping and its full Newton derivative at this step. */
@@ -350,7 +367,11 @@ export function solveSpatial<Result>(
   const h = dt === undefined ? 0 : scalar('time increment', dt / steps);
   const n = s.mass.length;
   const locked = new Uint8Array(n).fill(1);
-  const index = new Int32Array(n).fill(-1);
+  const constraints = law.constraints;
+  let lambda = constraints?.multipliers.slice();
+  const size = lambda?.length ?? 0;
+  const index = new Int32Array(n + size).fill(-1);
+  for (let i = 0; i < size; i++) index[n + i] = s.free.length + i;
   for (const [i, dof] of s.free.entries()) index[dof] = i;
   finite(s.load);
   finite(s.localTorque);
@@ -434,8 +455,8 @@ export function solveSpatial<Result>(
       law.predict(predictor.u, predictor.q);
     }
     if (h && e) pose.increment = relativeMotion(pose, base);
-    function evaluate(trial: Pose) {
-      const matrix = build(s.free.length);
+    function evaluate(trial: Pose, reactions: Float64Array | undefined) {
+      const matrix = build(s.free.length + size);
       const add: SpatialAdd = (row, col, value) => {
         if (!Number.isFinite(value)) throw new InvalidDeformation('Non-finite spatial tangent');
         const i = index[row]!,
@@ -519,7 +540,18 @@ export function solveSpatial<Result>(
         internal[i]! += inertia[i]! * motion[i]! - external[i]!;
         potential += 0.5 * inertia[i]! * motion[i]! ** 2;
       }
+      const extra = constraints?.residual(
+        trial.u,
+        base.u,
+        velocity,
+        t,
+        h,
+        reactions!,
+        internal,
+        add
+      );
       const residual = s.free.map((i) => internal[i]!);
+      if (extra) for (const r of extra) residual.push(r);
       const norm = scalar('residual norm', residualNorm(residual), 'nonNegative');
       return {
         norm,
@@ -534,7 +566,7 @@ export function solveSpatial<Result>(
         accept,
       };
     }
-    let state = evaluate(pose);
+    let state = evaluate(pose, lambda);
     if (previous) law.checkBranch?.(previous, state.elements);
     const target = absoluteTolerance + relativeTolerance * state.norm;
     for (let iteration = 0; state.norm > target; iteration++) {
@@ -556,7 +588,8 @@ export function solveSpatial<Result>(
       for (let alpha = 1; alpha >= 2 ** -20; alpha *= 0.5) {
         try {
           const trial = retract(pose, delta, alpha);
-          const next = evaluate(trial);
+          const trialLambda = lambda?.map((x, j) => x + alpha * direction[s.free.length + j]!);
+          const next = evaluate(trial, trialLambda);
           law.checkBranch?.(state.elements, next.elements);
           let trialWork = alpha * work;
           if (state.pressure && next.pressure && law.surface) {
@@ -574,6 +607,7 @@ export function solveSpatial<Result>(
           }
           const descent =
             // Convecting an anisotropic inertia includes gyroscopic moments.
+            !constraints &&
             !tensor &&
             !gravity &&
             !law.residualOnly &&
@@ -583,6 +617,7 @@ export function solveSpatial<Result>(
           if (descent || next.norm <= (1 - 1e-4 * alpha) * state.norm) {
             state = next;
             pose = trial;
+            lambda = trialLambda;
             accepted = true;
             report.iterations++;
             break;
@@ -612,6 +647,7 @@ export function solveSpatial<Result>(
   s.previousLoad.set(s.load);
   if (s.eccentric) s.eccentric.previousGravity.set(s.eccentric.gravity);
   s.previousTorque.set(s.localTorque);
+  if (lambda) constraints!.multipliers.set(lambda);
   law.commit?.();
   if (dt !== undefined) s.time += dt;
   return report;

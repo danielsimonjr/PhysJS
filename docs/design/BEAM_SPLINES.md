@@ -2,6 +2,8 @@
 
 Use a B-spline when a beam starts curved, its directors vary along the member or you need several independent yielding sections within a smooth displacement field. The same control net works with dense and sparse [spatial beams](SPATIAL_BEAMS.md), load ramps, implicit dynamics, [material damping](BEAM_DAMPING.md), [adaptive stepping](ADAPTIVE_SPATIAL.md) and [checkpoints](COSSERAT_BEAMS.md).
 
+Use [sliding supports](BEAM_SLIDERS.md) for a prescribed eyelet that follows the current spline, including reaction loads and restart.
+
 Run `bun run build` and `bun examples/beam-spline.ts`. The [example](../../examples/beam-spline.ts) applies a 0.26 N point force at 70% of a one-metre beam and removes it. The free tip deflects 52.23 mm, then retains 23.33 mm of deflection. The material dissipates 0.00309049 J. The control points carry the load even though the loaded point lies between them.
 
 ## Defining a control net

@@ -105,7 +105,7 @@ function validate(s: Model, c: SpatialBeamCheckpoint, expected: string) {
     target: read('sliderTarget', s.sliderState.target.length),
     multipliers: read('sliderMultipliers', s.sliderState.multipliers.length),
   };
-  if (sliders) validateSliderPose(s, data.displacement, sliders.previous);
+  if (sliders) validateSliderPose(s, data.displacement, data.rotation, sliders.previous);
   return {
     data,
     sliders,

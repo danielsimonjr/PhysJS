@@ -22,7 +22,7 @@ const support = spatialBeamSlider(beam, 0)
 Run [the example](../../examples/beam-slider.ts) with `bun examples/beam-slider.ts` after building.
 
 - `member` indexes the input element before expansion into spline spans. It must define `cosserat.spline` of degree 2, 3 or 4.
-- `position` is the outlet in world metres. The optional fixed `rotation` is a scalar-first unit quaternion. Its local X axis defines the nominal sliding direction. The default is the identity.
+- `position` is the outlet in world metres. The optional reference `rotation` is a scalar-first unit quaternion. Its local X axis defines the nominal sliding direction. The default is the identity.
 - `rule` defaults to `normal`. It locates the current centerline through the eyelet and enforces the two constraints with exact multipliers. The optional `chrono-10` convention follows the measured native sampling and incremental kinematics described below.
 - `setSpatialBeamSlider` sets the next position target. It is interpolated from the last accepted position across the requested increments. Use small increments for a rapidly moving guide. The normal rule supports [adaptive dynamics](ADAPTIVE_SPATIAL.md).
 - `spatialBeamSlider` reports the accepted outlet `position`, selected centerline `point`, world unit `tangent`, local position difference `offset`, compiled `element`, local fraction `t` and original knot `parameter`.
@@ -49,7 +49,7 @@ v · (δr′_x dt_y + δr′_y dt_x + r″ dt_x dt_y)
 
 The dense and sparse Newton systems both include the two multiplier rows, their transposes and the multiplier-weighted geometric tangent. The constraint rows are scaled by a force-per-distance factor based on span stiffness and nodal inertia. Scaling does not add compliance. The sparse linear report includes the multiplier unknowns. The model's direct elastic response functions still describe the members and bushings alone. Use the slider query for support loads.
 
-The model requires a single regular crossing. It rejects a missing crossing, a second distinct crossing, a span in the outlet plane or a crossing with |a · tangent| ≤ 1e−9. Keep the crossing inside the spline, clear of tangent discontinuities and independently constrained nodes. Redundant constraints can make the tangent singular. The model has no friction, outlet clearance, end stop or automatic release. The outlet orientation is fixed and its position is prescribed. This is a support reaction calculation, without a dynamically solved rigid body.
+The model requires a single regular crossing. It rejects a missing crossing, a second distinct crossing, a span in the outlet plane or a crossing with |a · tangent| ≤ 1e−9. Keep the crossing inside the spline, clear of tangent discontinuities and independently constrained nodes. Redundant constraints can make the tangent singular. The model has no friction, outlet clearance, end stop or automatic release. Without a carrier node the outlet orientation is fixed and its position is prescribed. Use a [moving frame](MOVING_BEAM_SLIDERS.md) for a dynamic or rotating outlet with an offset reaction couple.
 
 ## Project Chrono 10.0.0
 

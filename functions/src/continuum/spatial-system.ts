@@ -288,6 +288,9 @@ export interface SpatialConstraints {
     end: number,
     h: number,
     lambda: Float64Array,
+    q: Float64Array,
+    baseQ: Float64Array,
+    motion: Float64Array,
     internal: Float64Array,
     add: SpatialAdd
   ): number[];
@@ -547,6 +550,9 @@ export function solveSpatial<Result>(
         t,
         h,
         reactions!,
+        trial.q,
+        base.q,
+        motion,
         internal,
         add
       );

@@ -478,7 +478,7 @@ function initialize(options: SpatialBeamInput, sparse: boolean) {
     ...state,
     ...(rotaryRule && { rotaryRule }),
     elements: members,
-    ...(options.sliders !== undefined && sliderState(members, options.sliders)),
+    ...(options.sliders !== undefined && sliderState(members, options.sliders, nodes.length)),
     ...(options.bushings !== undefined && { bushings: bushingInput(state.rest, options.bushings) }),
     ...(lumpedRemainder && { lumpedRemainder }),
     plasticHistory: new Float64Array(historySize),
@@ -495,7 +495,7 @@ export function createSpatialBeam(options: SpatialBeamInput): SpatialBeam {
   const model: SpatialBeam = { ...initialize(options, false), type: 'spatial-beam' };
   if (options.checkpoint !== undefined) restoreSpatialBeam(model, options.checkpoint);
   else if (model.sliderState)
-    validateSliderPose(model, model.displacement, model.sliderState.previous);
+    validateSliderPose(model, model.displacement, model.rotation, model.sliderState.previous);
   return model;
 }
 /** Initialize the nodes and elements of a sparse spatial beam. */
@@ -503,7 +503,7 @@ export function createSparseSpatialBeam(options: SpatialBeamInput): SparseSpatia
   const model: SparseSpatialBeam = { ...initialize(options, true), type: 'sparse-spatial-beam' };
   if (options.checkpoint !== undefined) restoreSpatialBeam(model, options.checkpoint);
   else if (model.sliderState)
-    validateSliderPose(model, model.displacement, model.sliderState.previous);
+    validateSliderPose(model, model.displacement, model.rotation, model.sliderState.previous);
   return model;
 }
 

@@ -53,6 +53,8 @@ export interface TireInput {
   readonly camber?: number;
   /** TMeasy geometric compression in metres. Otherwise inferred from load. */
   readonly deflection?: number;
+  /** Absolute time for the optional TMeasy startup ramp, seconds. Defaults to zero. */
+  readonly time?: number;
 }
 
 /** Forces returned by the tire model. */
@@ -193,9 +195,14 @@ function validateInput(input: TireInput, model: TireModel) {
     'lateralSpeed',
     'camber',
     'deflection',
+    'time',
   ]);
   scalar('radius', input.radius);
   if (model.model === 'tmeasy') checkTireRadius(model, input.radius);
+  if (input.time !== undefined) {
+    if (model.model !== 'tmeasy') throw new RangeError('time requires TMeasy');
+    scalar('time', input.time, 'nonNegative');
+  }
   if (input.camber !== undefined) {
     if (model.model !== 'tmeasy' || !model.width)
       throw new RangeError('camber requires TMeasy tire width');
@@ -244,7 +251,8 @@ export function stepTMeasyTire(
     -(model.rollingResistance ?? 0) *
     input.radius *
     input.normalLoad *
-    Math.tanh(input.angularSpeed);
+    Math.tanh(input.angularSpeed) *
+    law.startup;
   if (![...Object.values(result), ...next, rollingTorque].every(Number.isFinite))
     throw new RangeError('tire force overflow');
   return { ...result, rollingTorque, next };

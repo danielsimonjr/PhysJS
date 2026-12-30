@@ -65,7 +65,7 @@ export function tireFrame(axle: Vec, normal: Vec) {
 
 // All parallel rays from a tread share this broadphase query and transform
 // set. AABB candidates are in handle order, so an exact tie is deterministic.
-function terrain(
+export function terrain(
   world: World,
   c: Vec,
   r: number,
@@ -131,7 +131,7 @@ function terrain(
   };
 }
 
-type Suspension = { travel: number; stiffness: number; tire: TMeasyModel };
+export type Suspension = { travel: number; stiffness: number; tire: TMeasyModel };
 
 /** A force balance can try many common lift values without recasting any rays. */
 function captureProfile(
@@ -199,9 +199,13 @@ function captureProfile(
   return { areaAt, resolve };
 }
 
-function balancedLift(suspension: Suspension | undefined, forceAt: (lift: number) => number) {
+export function balancedLift(
+  suspension: Suspension | undefined,
+  forceAt: (lift: number) => number,
+  minLift = 0
+) {
   if (!suspension) return 0;
-  let lo = 0,
+  let lo = minLift,
     hi = suspension.travel;
   for (let i = 0; i < 48; i++) {
     const trial = (lo + hi) / 2;
@@ -292,7 +296,7 @@ export function sampleTireEnvelope(
   return envelopeContact(world, center, axle, radius, filter)?.envelope;
 }
 
-function checkedDisc(world: World, options: TireEnvelopeOptions) {
+export function checkedDisc(world: World, options: TireEnvelopeOptions) {
   if (world.dims !== 3) throw new RangeError('tire envelope requires a 3D world');
   const center = vector('center', options.center),
     radius = scalar('radius', options.radius);

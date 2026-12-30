@@ -327,6 +327,12 @@ export * from './hydraulics';
 export * from './hydraulic-step';
 export { tmeasyNormalForce, type TMeasyCurve, type TMeasyModel } from './tmeasy';
 export {
+  sampleTireFourPoint,
+  type TireFourPointContact,
+  type TireFourPointOptions,
+  type TireFourPointSample,
+} from './tire-four-point';
+export {
   sampleTireEnvelope,
   sampleTireTread,
   type TireTreadOptions,

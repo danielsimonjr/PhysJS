@@ -11,6 +11,7 @@ import { raycast, type QueryFilter } from './collision/queries';
 import { COMBINERS } from './dynamics/solver';
 import { PendingLoads, requireEnabledChassis } from './dynamics/pending-loads';
 import { checkTireRadius, prepareTMeasy, radialForce } from './tmeasy';
+import { fourPointContact, type TireFourPointContact } from './tire-four-point';
 import { solveTread, type VehicleTreadState } from './vehicle-tread';
 import {
   checkStripCount,
@@ -103,8 +104,8 @@ export interface VehicleOptions {
   readonly cornering: number;
   /** Configure a combined-slip model and independent wheel state. */
   readonly tire?: TireModel;
-  /** TMeasy terrain sampling. Envelope uses a world-vertical disc profile. Default ray. */
-  readonly tireContact?: 'ray' | 'envelope';
+  /** TMeasy terrain sampling. Four-point and envelope methods use a +Y-up terrain. Default ray. */
+  readonly tireContact?: 'ray' | 'envelope' | 'fourPoint';
   /** Equal-width lateral TMeasy elements (1–64). Requires envelope contact and explicit integration. */
   readonly treadStrips?: number;
   /** TMeasy slip and rolling moment sampled at entering speeds or solved implicitly (default). */
@@ -182,6 +183,8 @@ export interface VehicleWheel {
   readonly tire?: TireForces;
   /** Sampled profile and load shares when using envelope contact. */
   readonly envelope?: TireEnvelopeContact;
+  /** Contributing four-point probes and final patch while loaded. */
+  readonly fourPoint?: TireFourPointContact;
   /** Per-strip envelope samples, loads and their hub moment for a width-resolved tread. */
   readonly tread?: VehicleTreadState;
 }
@@ -317,16 +320,20 @@ export function createVehicle(world: World, chassis: BodyHandle, options: Vehicl
   if (
     options.tireContact !== undefined &&
     options.tireContact !== 'ray' &&
-    options.tireContact !== 'envelope'
+    options.tireContact !== 'envelope' &&
+    options.tireContact !== 'fourPoint'
   )
     throw new RangeError('unknown tire contact method');
   if (
     (options.tireContact === 'envelope' ||
+      options.tireContact === 'fourPoint' ||
       options.camber !== undefined ||
       options.suspension?.wishbone !== undefined) &&
     (options.tire?.model !== 'tmeasy' || options.tire.width === undefined)
   )
-    throw new RangeError('camber, wishbone and envelope contact require TMeasy tire width');
+    throw new RangeError(
+      'camber, wishbone, four-point and envelope contact require TMeasy tire width'
+    );
   if (
     options.tireIntegration !== undefined &&
     (options.tire?.model !== 'tmeasy' ||
@@ -338,11 +345,14 @@ export function createVehicle(world: World, chassis: BodyHandle, options: Vehicl
     if (options.tireContact !== 'envelope' || options.tireIntegration !== 'explicit')
       throw new RangeError('treadStrips requires envelope contact and explicit tire integration');
   }
-  if (options.tireContact === 'envelope') scalar('squared radius', options.radius ** 2);
+  if (options.tireContact === 'envelope' || options.tireContact === 'fourPoint')
+    scalar('squared radius', options.radius ** 2);
   if (options.suspension !== undefined && options.tire?.model !== 'tmeasy')
     throw new RangeError('unsprung suspension requires a TMeasy tire');
   if (options.tire !== undefined) {
     const tire = checkedTire(options.tire);
+    if (tire.model === 'tmeasy' && options.tireContact === 'fourPoint')
+      scalar('squared width', tire.width! ** 2);
     if (tire.model === 'tmeasy') checkTireRadius(tire, options.radius);
     const camber =
       options.camber === undefined
@@ -651,24 +661,25 @@ function inertialWheels(
         loadedBody,
       };
     }
-    const useEnvelope = o.tireContact === 'envelope' && model.model === 'tmeasy';
+    const useDisc = o.tireContact === 'envelope' || o.tireContact === 'fourPoint';
+    const disc = useDisc && model.model === 'tmeasy' && down[1]! < -1e-6;
+    const center = disc ? (hub ?? add(mount, scale(down, o.restLength))) : undefined;
+    const spring =
+      disc && !strut ? { travel: o.restLength, stiffness: o.stiffness, tire: model } : undefined;
     const sampled =
-      useEnvelope && down[1]! < -1e-6
-        ? envelopeContact(
-            world,
-            hub ?? add(mount, scale(down, o.restLength)),
-            axle,
-            o.radius,
-            filter,
-            strut ? undefined : { travel: o.restLength, stiffness: o.stiffness, tire: model }
-          )
+      center && disc
+        ? o.tireContact === 'fourPoint'
+          ? fourPointContact(world, center, axle, o.radius, model.width!, filter, spring)
+          : envelopeContact(world, center, axle, o.radius, filter, spring)
         : undefined;
-    const envelope = sampled?.envelope;
-    const hit = useEnvelope
-      ? envelope?.hit
+    const envelope = sampled && 'envelope' in sampled ? sampled.envelope : undefined;
+    const fourPoint = sampled && 'fourPoint' in sampled ? sampled.fourPoint : undefined;
+    const patch = envelope ?? fourPoint;
+    const hit = useDisc
+      ? patch?.hit
       : raycast(world, hub ?? mount, down, hub ? o.radius : o.restLength + o.radius, filter);
     const tilted = model.model === 'tmeasy' && model.width !== undefined;
-    const frame = envelope ?? (tilted && hit ? tireFrame(axle, hit.normal) : undefined);
+    const frame = patch ?? (tilted && hit ? tireFrame(axle, hit.normal) : undefined);
     const tangent =
       hit && dot(hit.normal, down) < -1e-6
         ? tilted
@@ -702,7 +713,7 @@ function inertialWheels(
         inverse: roadInverse,
       } = roadMotion(world, o, hit, envelope);
       const relative = sub(
-        velocityAtPoint(world, loadedBody, hub ?? envelope?.center ?? hit.point),
+        velocityAtPoint(world, loadedBody, hub ?? patch?.center ?? hit.point),
         road
       );
       const velocity = conveyor ? sub(relative, conveyor) : relative;
@@ -711,7 +722,7 @@ function inertialWheels(
           ? strutTarget(world, strut, o.restLength) - dot(sub(hub, mount), down)
           : (sampled?.compression ??
             Math.min(o.restLength, o.radius + o.restLength - hit.distance));
-      const depth = envelope?.depth ?? (hub ? Math.max(0, o.radius - hit.distance) : undefined);
+      const depth = patch?.depth ?? (hub ? Math.max(0, o.radius - hit.distance) : undefined);
       const elastic =
         depth !== undefined && model.model === 'tmeasy'
           ? radialForce(model, o.radius, depth)
@@ -820,6 +831,7 @@ function inertialWheels(
       rollingTorque,
       ...(tire ? { tire } : {}),
       ...(contact && envelope && { envelope }),
+      ...(contact && fourPoint && { fourPoint }),
     };
     return { report, couple, reaction, bristles, loadedBody };
   });

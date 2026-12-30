@@ -333,12 +333,14 @@ export {
   setBodyContactRecycling,
   isBodyContactRecyclingEnabled,
 } from './collision/recycle';
-export type { BoxSurface, BoxMixCallback } from './box-material';
+export type { BoxSurface, BoxMixCallback, BoxMaterialEdit } from './box-material';
 export {
   inspectBoxRecording,
   replayBoxCommands,
   type BoxContinuousImpact,
   type BoxReplayOptions,
+  type BoxProxy,
+  type BoxProxyState,
 } from './box-recording';
 export {
   boxContactFilter,

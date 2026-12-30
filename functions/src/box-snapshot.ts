@@ -1,3 +1,4 @@
+import type { BoxProxy, BoxProxyState } from './box-proxies';
 /** Import the initial world embedded in a native Box recording. Layouts are deliberately
  * narrow. The nested solver and broadphase arrays delimit the image, but their private
  * caches are never installed in PhysJS. All offsets are relative to the image or struct. */
@@ -362,6 +363,7 @@ function readShapes(
   hitSpeedThreshold: number
 ) {
   const l = r.layout;
+  const proxySlots = new Map<bigint, number>();
   const nativeFilters = new Map<bigint, BoxShapeFilter>();
   const explosionScales = new Map<bigint, number>();
   const shapes = new Map<number, SnapshotShape>();
@@ -407,6 +409,7 @@ function readShapes(
     if (op === undefined || kind !== r.i32(base + l.shapeType))
       throw new RangeError('invalid shape geometry kind');
     const id = storedId(worldIndex, i, generation);
+    if (!r.planar && r.i32(base + 20) >= 0) proxySlots.set(id, base);
     nativeFilters.set(id, {
       ...bits,
       shapeId: id,
@@ -457,7 +460,7 @@ function readShapes(
       })),
     });
   }
-  return { shapes, sensors, segments, explosionScales, subscriptions, nativeFilters };
+  return { shapes, sensors, segments, explosionScales, subscriptions, nativeFilters, proxySlots };
 }
 
 // Check even the arrays that PhysJS regenerates. A corrupt count must never move the
@@ -510,15 +513,16 @@ function tail(
       throw new RangeError('invalid broadphase tree');
     r.skip(r.planar ? count * 36 + proxyCapacity * 24 : capacity * 48);
   }
+  const moved: ReturnType<Image['array']>[] = [];
   if (!r.planar) {
-    for (let t = 0; t < 3; t++) r.array(8); // Moved proxy bitsets.
+    for (let t = 0; t < 3; t++) moved.push(r.array(8)); // Moved proxy bitsets.
     r.array(4);
   }
   const capacity = r.int(),
     count = r.int();
   if (count < 0 || capacity < count || capacity & (capacity - 1))
     throw new RangeError('invalid pair set');
-  r.skip(capacity * (r.planar ? 8 : 16));
+  const pairTable = { start: r.skip(capacity * (r.planar ? 8 : 16)), capacity };
   const contactColors: ReturnType<Image['array']>[] = [];
   const colors: ReturnType<Image['array']>[] = [];
   for (let color = 0; color < 24; color++) {
@@ -537,11 +541,59 @@ function tail(
     jointRows,
     colors,
     chainRows,
+    moved,
+    pairTable,
     liveJoints: joints.live,
     contactRows,
     visitors,
     contactColors,
   };
+}
+
+/** Recover broadphase leaves from a Box3D image before replay modifies the shapes. */
+function readProxies(
+  r: Image,
+  slots: Map<bigint, number>,
+  shapes: ReadonlyMap<number, { id: bigint }>,
+  data: ReturnType<typeof tail>
+): BoxProxyState {
+  const leaves = new Map<bigint, BoxProxy>();
+  for (const [id, base] of slots) {
+    const key = r.i32(base + 20),
+      type = key & 3,
+      order = key >>> 2;
+    const bits = data.moved[type];
+    if (!bits) throw new RangeError('invalid native proxy type');
+    const moved =
+      order >>> 6 < bits.count &&
+      !!(r.view.getUint8(bits.start + (order >>> 3)) & (1 << (order & 7)));
+    const bounds = r.atOffset(base + 64);
+    const triple = (): [number, number, number] => [
+      bounds.number(),
+      bounds.number(),
+      bounds.number(),
+    ];
+    leaves.set(id, {
+      moved,
+      order,
+      margin: r.atOffset(base + 36).number(),
+      bounds: { min: triple(), max: triple() },
+    });
+  }
+  // The high 44 bits of each nonempty hash slot are two sorted 22-bit shape indices.
+  const pairs = new Map<bigint, Set<bigint>>();
+  for (let i = 0; i < data.pairTable.capacity; i++) {
+    const at = data.pairTable.start + 16 * i;
+    if (!r.i32(at + 8)) continue;
+    const key = r.view.getBigUint64(at, true);
+    const a = shapes.get(Number(key >> 42n))?.id,
+      b = shapes.get(Number((key >> 20n) & 0x3fffffn))?.id;
+    if (a === undefined || b === undefined || !leaves.has(a) || !leaves.has(b) || a >= b) continue;
+    let saved = pairs.get(a);
+    if (!saved) pairs.set(a, (saved = new Set()));
+    saved.add(b);
+  }
+  return { shapes: leaves, pairs };
 }
 
 function attachBody(
@@ -849,13 +901,8 @@ function restore(
     setPool = r.pool();
   const sets = solverSets(r, setPool, bodyPool);
   const rows = r.array(r.layout.bodySize, bodyPool.size);
-  const { shapes, sensors, segments, explosionScales, subscriptions, nativeFilters } = readShapes(
-    r,
-    shapePool,
-    worldIndex,
-    registry,
-    config.hitSpeedThreshold
-  );
+  const { shapes, sensors, segments, explosionScales, subscriptions, nativeFilters, proxySlots } =
+    readShapes(r, shapePool, worldIndex, registry, config.hitSpeedThreshold);
   if (r.planar) r.array(16, shapePool.size); // Fat shape AABBs.
   const data = tail(r, contactPool, jointPool, chainPool, islandPool, sensors);
   const shapeIds = new Map([...shapes].map(([i, s]) => [i, { id: s.id, owner: s.owner }] as const));
@@ -959,6 +1006,7 @@ function restore(
     shapeFilters,
     shapeParts,
     surfaces,
+    ...(!r.planar && { proxyState: readProxies(r, proxySlots, shapeIds, data) }),
     shapes: new Map([...shapeParts].map(([key, value]) => [key, value[0]!] as const)),
     explosionScales,
     subscriptions,
@@ -1010,6 +1058,8 @@ export function replayBoxRecording(
     | 'preContinuous'
     | 'continuousResponse'
     | 'useContactDefaults'
+    | 'pairDiscovery'
+    | 'materialEdits'
     | 'sensorTiming'
     | 'customFilter'
     | 'frictionCallback'
@@ -1023,6 +1073,7 @@ export function replayBoxRecording(
   return replayBoxCommands(source, world, {
     ...options,
     config: initial.config,
+    ...(initial.proxyState && { proxyState: initial.proxyState }),
     shapeFilters: initial.shapeFilters,
     surfaces: initial.surfaces,
     bodyFrames: initial.bodyFrames,

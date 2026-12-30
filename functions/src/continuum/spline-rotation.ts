@@ -22,7 +22,7 @@ export function splineFrame(
   span: SplineSpan,
   axes: number[][],
   rotations: number[][],
-  vary = false
+  vary: boolean | 'rotations' = false
 ) {
   const { variable, unary, linear, product, combine, scale, dot, cross, values, orientationJet } =
     D;
@@ -82,7 +82,9 @@ export function splineFrame(
     return [unary(z, c, -s / 4, -g / 4), ...scale(a, unary(z, s, g, h))];
   }
 
-  const controls = rotations.map((v, i) => (vary ? orientationJet(v, 6 * i + 3) : V(v)));
+  const controls = rotations.map((v, i) =>
+    vary ? orientationJet(v, vary === 'rotations' ? 3 * i : 6 * i + 3) : V(v)
+  );
   const basis = axes.map(V);
   const cumulative = span.rotationRule === 'cumulative';
   const increments = controls.slice(1).map((q, i) => log(controls[cumulative ? i : 0]!, q));

@@ -487,7 +487,7 @@ it('rejects singular or malformed control nets, collapses between Gauss stations
   }
   expect(() => create({ ...e, nodes: [0, 1, 1] })).toThrow();
   expect(() => create({ ...e, nodes: [0, 3, 2] })).toThrow();
-  expect(() => create({ ...e, massCenter: [0.02, 0] })).toThrow();
+  expect(() => create({ ...e, elasticCenter: [0.02, 0] })).toThrow();
   expect(() => createSpatialBeam(build(2, [0.4, 0.4, 0.4]))).toThrow(/multiplicity/);
   expect(() => createSpatialBeam(build(3, [0.7, 0.3]))).toThrow();
   const m = create(e);

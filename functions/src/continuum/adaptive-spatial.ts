@@ -1,3 +1,4 @@
+import { stageBeamMomenta } from './spline-inertia';
 import { advanceOrientation, sphericalError } from '../multibody/spherical';
 import { scalar, finite } from './common';
 import { InvalidDeformation } from './nonlinear';
@@ -287,6 +288,10 @@ export function adaptiveSpatial(
       const diagonal = gamma * h,
         ratio = (1 - gamma) / gamma;
       stage(work, diagonal, target - (1 - gamma) * h, report);
+      const distributed =
+        'lumpedRemainder' in work && work.lumpedRemainder && !('interfaces' in start)
+          ? stageBeamMomenta(start, work, ratio)
+          : undefined;
       for (let i = 0; i < work.displacement.length; i++) {
         const u = start.displacement[i]!;
         work.displacement[i] = u + ratio * (work.displacement[i]! - u);
@@ -301,13 +306,13 @@ export function adaptiveSpatial(
             triple(model.velocity, i - 3),
             triple(model.velocity, i)
           );
-        const coupled = work.eccentric && momentum(work);
+        const coupled = !distributed && work.eccentric && momentum(work);
         if (freeRotations[a]) {
           const omega = triple(work.velocity, i);
           checkTurn(omega, h);
           const initial = orientation(start.rotation, a);
           const next = advanceOrientation(initial, omega, (1 - gamma) * h);
-          if (!coupled && work.rotaryProducts && freeRotations[a] === 3) {
+          if (!distributed && !coupled && work.rotaryProducts && freeRotations[a] === 3) {
             // The rotational equation advances world angular momentum.
             // The base orientation changes between the stages. Extrapolate
             // that conserved variable, then solve J(next) ω = L at the new base.
@@ -363,7 +368,7 @@ export function adaptiveSpatial(
           const v = start.velocity[i]!;
           work.velocity[i] = v + ratio * (work.velocity[i]! - v);
         }
-      stage(work, diagonal, target, report);
+      stage(distributed ?? work, diagonal, target, report);
     }
     for (let a = 0; a < freeRotations.length; a++)
       if (freeRotations[a]) checkTurn(triple(work.velocity, 6 * a + 3), h);

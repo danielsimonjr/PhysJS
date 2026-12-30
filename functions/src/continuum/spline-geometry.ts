@@ -1,3 +1,4 @@
+import type { DistributedInertia } from './spline-inertia';
 import { quaternionRotate } from '@danielsimonjr/mathts-functions';
 import { readValue } from '../world/validate';
 import { fields, scalar } from './common';
@@ -19,8 +20,9 @@ export interface BeamSpline {
    * 'span-log' uses the first active control as in Chrono 10. */
   readonly rotationRule?: 'cumulative' | 'span-log';
   /** Row sums of the integrated mass by default. Equal divides each span
-   * among its active controls as in the lumped native model. */
-  readonly massRule?: 'integrated' | 'equal';
+   * among its active controls as in the lumped native model. Consistent
+   * integrates the velocity field including control couplings. */
+  readonly massRule?: 'integrated' | 'equal' | 'consistent';
 }
 
 export interface SplineShape {
@@ -47,6 +49,8 @@ export interface SplineSpan {
   rotationRule: 'cumulative' | 'span-log';
   stations: SplineShape[];
   reference: number[][];
+  /** Independent full quadrature for distributed inertia. */
+  consistent?: DistributedInertia;
 }
 
 const quadrature = [
@@ -171,7 +175,7 @@ export function splineSpans(
   if (![2, 3, 4].includes(p)) throw new RangeError('Expected spline degree 2, 3 or 4');
   if (integration !== 'reduced' && integration !== 'full')
     throw new RangeError('Invalid spline integration');
-  if (massRule !== 'integrated' && massRule !== 'equal')
+  if (massRule !== 'integrated' && massRule !== 'equal' && massRule !== 'consistent')
     throw new RangeError('Invalid spline massRule');
   if (rotationRule !== 'cumulative' && rotationRule !== 'span-log')
     throw new RangeError('Invalid spline rotationRule');
@@ -234,15 +238,22 @@ export function splineSpans(
       'spline length',
       span.stations.reduce((s, x) => s + x.weight, 0)
     );
+    // Integrate products of degree-p basis functions using at least
+    // p+1 points even for reduced stiffness. Otherwise a one-span
+    // member has a singular mass matrix before applying constraints.
+    const massPoints =
+      massRule === 'consistent'
+        ? quadrature[p - 1]!.map(([t, w]) => splineShape(span, t, w))
+        : undefined;
     const shares = nodes.map((_, j) =>
       scalar(
         'spline mass weight',
         massRule === 'equal'
           ? length / (p + 1)
-          : span.stations.reduce((s, x) => s + x.weight * x.basis[j]!, 0)
+          : (massPoints ?? span.stations).reduce((s, x) => s + x.weight * x.basis[j]!, 0)
       )
     );
-    spans.push({ span, nodes, length, shares });
+    spans.push({ span, nodes, length, shares, massPoints });
   }
   return spans;
 }

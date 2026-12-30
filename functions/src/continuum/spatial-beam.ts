@@ -1,3 +1,17 @@
+import {
+  lineInertia,
+  nodalInertias,
+  lumpSpline,
+  beamKinetic,
+  beamInertiaLaw,
+  type LumpedInertia,
+} from './spline-inertia';
+export {
+  spatialBeamMass,
+  type SpatialBeamMass,
+  type DistributedInertia,
+  type LumpedInertia,
+} from './spline-inertia';
 import { splineSpans, splineMass, splineShape, weighted } from './spline-geometry';
 import { prepareSpline, splineElement, splineSection } from './spline-element';
 import type { SplineWorkspace } from './spline-rotation';
@@ -92,6 +106,9 @@ export interface SpatialBeam extends SpatialState {
   readonly elements: readonly SpatialMember[];
   /** Signed then accumulated strain and curvature, twelve numbers per plastic station. */
   readonly plasticHistory: Float64Array;
+  /** Independent nodal masses outside the distributed inertia integrals.
+   * Present only when at least one span has consistent mass. */
+  readonly lumpedRemainder?: LumpedInertia[];
 }
 
 /** Computed response of a spatial beam. */
@@ -142,6 +159,8 @@ function initialize(options: SpatialBeamOptions, sparse: boolean) {
     throw new RangeError('Expected spatial beam elements');
   const members: SpatialMember[] = [];
   let historySize = 0;
+  const deferred: Array<() => void> = [];
+  let lumpedRemainder: LumpedInertia[] | undefined;
   let rotaryProducts: Float64Array | undefined;
   const state = spatialState(options, (points, mass) => {
     let first: Float64Array | undefined;
@@ -176,12 +195,10 @@ function initialize(options: SpatialBeamOptions, sparse: boolean) {
           historySize
         );
         if (spans) {
-          if (profile)
-            throw new RangeError(
-              'Spline beams require centered diagonal inertia from the section geometry'
-            );
+          const line = lineInertia(basis, density, area, iy, iz, profile);
+          if (line.offset.some(Boolean)) first ??= new Float64Array(nodes.length * 3);
           rotaryProducts ??= new Float64Array(nodes.length * 3);
-          for (const { span, nodes: controls, length: L, shares } of spans) {
+          for (const { span, nodes: controls, length: L, shares, massPoints } of spans) {
             span.reference = prepareSpline(span, basis);
             const law = cosserat.plasticity
               ? { ...cosserat, plasticity: { ...cosserat.plasticity, offset: historySize } }
@@ -202,7 +219,26 @@ function initialize(options: SpatialBeamOptions, sparse: boolean) {
               spline: span,
               cosserat: law,
             });
-            splineMass(controls, span, shares, basis, density, area, iy, iz, mass, rotaryProducts);
+            if (massPoints) {
+              span.consistent = { ...line, stations: massPoints };
+              deferred.push(() =>
+                lumpSpline(controls, span, line, shares, mass, rotaryProducts!, first)
+              );
+            } else if (profile) {
+              lumpSpline(controls, span, line, shares, mass, rotaryProducts, first);
+            } else
+              splineMass(
+                controls,
+                span,
+                shares,
+                basis,
+                density,
+                area,
+                iy,
+                iz,
+                mass,
+                rotaryProducts
+              );
             if (law.plasticity) historySize += 12 * span.stations.length;
           }
           continue;
@@ -270,11 +306,19 @@ function initialize(options: SpatialBeamOptions, sparse: boolean) {
         for (let k = 0; k < 6; k++)
           mass[6 * i + k]! += 0.5 * density * length * (k < 3 ? area : iy + iz);
     }
+    // Save all independent node contributions before assembling equivalent
+    // row sums for reporting. The implicit solve never adds those sums twice.
+    if (deferred.length) {
+      first ??= new Float64Array(nodes.length * 3);
+      lumpedRemainder = nodalInertias(mass, rotaryProducts, first);
+      for (const assemble of deferred) assemble();
+    }
     return first;
   });
   const model = {
     ...state,
     elements: members,
+    ...(lumpedRemainder && { lumpedRemainder }),
     plasticHistory: new Float64Array(historySize),
     ...(rotaryProducts && { rotaryProducts: finite(rotaryProducts) }),
   };
@@ -316,8 +360,11 @@ export interface SpatialBeamInertia {
   readonly kinetic: number;
 }
 
-/** Evaluate the world 6 × 6 inertia, momentum and kinetic energy at one node. */
+/** Evaluate the world 6 × 6 inertia, momentum and kinetic energy at one node.
+ * Use spatialBeamMass for beams with a distributed inertia. */
 export function spatialBeamInertia(s: Model, node: number): SpatialBeamInertia {
+  if (s.lumpedRemainder)
+    throw new RangeError('Use spatialBeamMass to evaluate coupled control inertias');
   if (!Number.isSafeInteger(node) || node < 0 || node >= s.mass.length / 6)
     throw new RangeError('Invalid spatial beam node');
   const q = Array.from(s.rotation.subarray(4 * node, 4 * node + 4));
@@ -381,7 +428,8 @@ function assemble(
   displacement: Float64Array,
   rotation: Float64Array,
   add: SpatialAdd,
-  work: SplineWorkspace = new Map()
+  work: SplineWorkspace = new Map(),
+  includeKinetic = true
 ) {
   validateSpatial(s, displacement, rotation);
   const internal = new Float64Array(s.mass.length);
@@ -410,7 +458,11 @@ function assemble(
     elements.push(local.result);
     elastic += local.elastic;
   }
-  const kinetic = spatialKinetic(s, rotation);
+  const kinetic = !includeKinetic
+    ? 0
+    : s.lumpedRemainder
+      ? beamKinetic(s, rotation)
+      : spatialKinetic(s, rotation);
   finite(internal);
   if (![elastic, kinetic, hardening, dissipated, dissipation].every(Number.isFinite))
     throw new RangeError('Non-finite spatial beam response');
@@ -464,9 +516,11 @@ function law(s: Model): SpatialLaw<SpatialMemberResult> {
         }
       },
     }),
-    residualOnly: s.elements.some((e) => e.cosserat?.momentRule === 'average'),
+    ...(s.lumpedRemainder && { inertia: beamInertiaLaw(s, scratch) }),
+    residualOnly:
+      !!s.lumpedRemainder || s.elements.some((e) => e.cosserat?.momentRule === 'average'),
     evaluate: (u, q, add) => {
-      const response = assemble(work, u, q, add, scratch);
+      const response = assemble(work, u, q, add, scratch, false);
       return {
         ...response,
         elastic: response.elastic + response.hardening,
@@ -507,7 +561,7 @@ export function solveSpatialBeam(
   return solveSpatial(s, options, law(s));
 }
 
-/** Backward Euler with lumped node inertia and full spatial increments. */
+/** Backward Euler with nodal or distributed inertia and full spatial increments. */
 export function stepSpatialBeam(
   s: SpatialBeam,
   dt: number,

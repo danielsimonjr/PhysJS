@@ -375,6 +375,16 @@ The [planar](../../functions/tests/fixtures/contact-switch.b2rec) and [spatial](
 
 Creation mode adds a private spatial index for finite Box shapes. It evaluates the padded bounds at committed PhysJS detections and can call the pure custom filter on separated candidates. It uses the native default length scale, a 2 cm speculative margin and shape-dependent padding up to 5 cm. Compound child bounds are reconstructed in world space. Different detection times, rotated compound bounds, simultaneous joint edits, sleeping pairs, deferred filter updates and floating-point thresholds can change contact lifetimes. No native contact IDs are synthesized.
 
+#### Moving a static target
+
+A new static target receives 20 mm of padding outside its 20 mm speculative bounds. On a transform command, the Box engines keep the proxy if it still encloses the new speculative bounds. Otherwise they replace the extra 20 mm with the shape's own margin. For a circle or sphere this is one eighth of its radius, capped at 50 mm. Re-enabling the body restores the insertion margin. Whether a broadphase contact was allocated before a contact switch changed can decide which events follow.
+
+The [Box2D](../../functions/tests/fixtures/static-0-0-b2.csv) and [Box3D](../../functions/tests/fixtures/static-0-0-b3.csv) measurements alternate 40 mm and 480 mm target radii across six lanes. The moving bodies have radius 40 mm. After shifting the targets, the first lane's 55 mm gap prevents allocation and the second lane's 80 mm gap allows it. The previously uniform margin gave the opposite result. On frame eight two transforms issued 4 mm apart leave the second pose inside the first proxy, preserving the first allocation across the switch on frame nine.
+
+The [tests](../../functions/tests/box-static-targets.test.ts) check contact capacity, ordered reports, sweep filters and directional sensor filters. They also cover a populated image from each native engine, cross-backend restart and disabling then re-enabling the targets. Moving the first two targets changes which one reaches each filter, with no physical intersections in either [query](../../functions/tests/fixtures/static-1-0-b2.csv) [capture](../../functions/tests/fixtures/static-1-0-b3.csv).
+
+With `pairDiscovery: 'proxy'`, the [Box3D zero-category control](../../functions/tests/fixtures/static-zero.csv) uses these same two gaps. The larger static target has already found a dynamic visitor before the visitor starts moving. The smaller target has no such allocation. Both PhysJS steppers reproduce the native final X speeds of 1 m/s and approximately zero within 0.000001 m/s. Ordinary positive groups still stop both bodies. The separate zero-category index samples each committed frame, so moving one target several times between frames can still change which pair it discovers.
+
 #### Ordered contact transitions
 
 For the begin and end buffers returned by the Box engines, request a separate contact report. This requires ordered constraints and creation-time subscriptions.
@@ -425,6 +435,31 @@ The [Box2D 3.2.0](../../functions/tests/fixtures/filters.b2rec) and [Box3D 0.1.0
 - [Both PhysJS steppers](../../functions/tests/box-filters.test.ts) match sensor counts per step and total solid transitions. The +7 pair with disjoint masks stops unless vetoed. The −7 pair and a separate pair using bits 15 and 47 pass through. The high-bit blast yields 0.63662 m/s in 2D and 0.75 m/s in 3D while the low-bit target remains still. Excluding the bullet, position differences stay below 1.05 mm and speed differences below 0.000006 m/s.
 - A 240 m/s bullet ignores the first wall. With a veto it also passes the second wall, reaching X = 18.7 m. With the default immediate response and no veto, PhysJS stops it at X = 2.5 m on frame one. Both native engines report X = 2.505 m with the incoming speed on frame one, then resolve the impact on frame two. The largest position difference during recovery is 0.143 m in 2D and 0.255 m in 3D, rounded up.
 - AABB, ray, closest-ray and rounded point casts select the same IDs. Ray fractions agree within 0.000001. The rounded point's fraction is 0.3375 in PhysJS and 0.338 in the native captures.
+
+#### Filtering a solid pair once
+
+Use `contactCallbacks: 'box'` with `constraintOrder: 'box'` and `contactSubscriptions: 'creation'` when the host rule changes with time. The default `'detection'` reevaluates the predicate during collision detection. The Box mode calls it when a moved proxy finds an eligible new solid pair. Once accepted, a contact keeps permission while its padded boxes overlap, including gaps without a manifold. A veto leaves no allocation. A later proxy move, filter edit or reactivation can trigger another attempt. A small transform inside the retained proxy generally cannot.
+
+```ts
+const result = replayBoxRecording(bytes, {
+  constraintOrder: 'box',
+  contactSubscriptions: 'creation',
+  contactCallbacks: 'box',
+  customFilter(a, b) {
+    if (a.contactFrame === undefined) return true // independent sensor and sweep queries
+    const lane = Math.floor((Number(a.shapeId! >> 32n) - 1) / 2)
+    return (a.contactFrame + lane) % 2 === 1
+  },
+})
+```
+
+Both inputs carry the same one-based `contactFrame` for a new solid candidate. A native image starts the counter at zero. Include any pre-recording offset in the host rule. The example assumes consecutive two-shape lanes with an empty start. For a PhysJS restart pass the same rule, the matching shape filters and `contactState: result.contactHistory.get(index)` with the other saved bindings. Its `filterFrame` preserves the counter and implies this option. Decode a populated image with the same settings to preserve pending tree moves in `filterMoves`. The image distinguishes a pair waiting for its first test from a stationary pair rejected before capture. Older unmarked checkpoints retain the default mode.
+
+Box2D passes the lower shape slot first. Box3D passes the target before the moving query. Keep callbacks pure and independent of traversal order. Planar tree batching, spatial child bounds, simultaneous proxy moves, parallel interleaving and rounding at box edges can change visit order or eligibility. This option leaves sensor, CCD and per-manifold pre-solve decisions independent.
+
+The [tests](../../functions/tests/box-admission.test.ts) replay four lanes of 0.25 m circles or spheres, one 10 ms step at a time. Each dynamic shape approaches at 0.5 m/s. The [Box2D 3.2.0](../../functions/tests/fixtures/admission-b2.csv) and [Box3D 0.1.0](../../functions/tests/fixtures/admission-b3.csv) controls use the alternating gate above. Step three separates each pair by another 4 cm, step five by 70 cm. Step eight disables and re-enables two bodies. Step nine shifts the other two lanes by 5 cm.
+
+Both native engines made 15 decisions over ten frames, compared with 68 calls when reevaluating at detection and allocation. The latter changed some speeds by 0.5 m/s. With Box callback timing both steppers matched every decision and capacity across construction, pending moves and populated starts. Position and velocity errors stayed below 0.1 µm and 0.1 µm/s. The native 5 cm manifold recycle distance also retained two contacts at the 4 cm displacement. Ordinary PhysJS transition reports instead agree with the [planar](../../functions/tests/fixtures/admission-fresh-b2.csv) and [spatial](../../functions/tests/fixtures/admission-fresh-b3.csv) zero-recycling controls, which end those two touches at step three and begin them again at four. Filter decisions, allocations and body motion stayed identical in those controls.
 
 #### All 64 bits and zero categories
 

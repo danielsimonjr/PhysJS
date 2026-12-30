@@ -42,6 +42,10 @@ export function freeCoordinate(
     return { linear, angular: zero, position: dot(delta, linear), factor: 1 };
   }
   if (o.type !== 'hinge' && o.type !== 'revolute') return;
+  // Material frames can change on fracture. Coordinates are measured
+  // between the joint frames, so a new local basis adds no twist.
+  qa = quaternionMultiply(qa, o.frameA);
+  qb = quaternionMultiply(qb, o.frameB);
   let parent = qa;
   let angular = [...AXES[2]!];
   let axis = angular;

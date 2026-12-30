@@ -43,6 +43,7 @@ import {
   checkSensorMissReplay,
   checkSweepOrder,
   checkBoxContactSubscriptions,
+  checkContactCallbacks,
   Payload,
   replayBoxCommands,
   type BoxReplayOptions,
@@ -1190,7 +1191,8 @@ function restore(
   refine = false,
   directed = false,
   sweepCallbacks = false,
-  historicalMisses = false
+  historicalMisses = false,
+  admission = false
 ) {
   const { pendingSplit, ...config } = configuration(r);
   const bodyPool = r.pool(),
@@ -1347,6 +1349,10 @@ function restore(
       joints: new Map(),
     };
   const proxyState = r.planar ? undefined : readProxies(r, proxySlots, shapeIds, data);
+  const planar =
+    r.planar && (admission || orderedSweeps)
+      ? readPlanarDiscovery(r, data.treeOffsets, shapeIds, shapeParts)
+      : undefined;
   const contactState: BoxContactState | undefined = trackSubscriptions
     ? {
         pairs,
@@ -1358,6 +1364,19 @@ function restore(
       ? readDiscovery(r, data.treeOffsets, data.moveQueue, proxySlots, shapeParts, proxyState!)
       : undefined;
   if (world.solver.box3D && discovery) world.solver.box3D.discovery = discovery;
+  // A populated image may contain newly inserted solids that still
+  // need filtering, as well as stationary pairs vetoed before recording.
+  const filterMoves =
+    admission && contactState
+      ? (
+          discovery?.moves ??
+          planar!.trees.flatMap((t) =>
+            Array.from(t.nodes.values()).flatMap((n) =>
+              n.enlarged && n.collider !== undefined ? [n.collider] : []
+            )
+          )
+        ).filter((h) => contactState.bounds.has(h))
+      : undefined;
   const shapeSlots = r.planar
     ? initialShapeSlots(
         worldIndex,
@@ -1407,7 +1426,7 @@ function restore(
         awakeBodies: awakeBodies!,
         safetyFactors: new Map(safetyFactors),
         fastRotation: new Set(fastRotation),
-        discovery: discovery ?? readPlanarDiscovery(r, data.treeOffsets, shapeIds, shapeParts),
+        discovery: discovery ?? planar!,
       }
     : undefined;
   let sensorState: BoxSensorState | undefined;
@@ -1476,7 +1495,12 @@ function restore(
     ...(sensorState && { sensorState, sensorTiming: 'box' as const }),
     ...(!sensorState && sweepState && { sweepState, sweepOrder: 'box' as const }),
     ...(contactSubscriptions === 'creation' &&
-      contactState && { contactState, contactSubscriptions: 'creation' as const }),
+      contactState && {
+        contactState: filterMoves
+          ? { ...contactState, filterFrame: 0, ...(filterMoves.length && { filterMoves }) }
+          : contactState,
+        contactSubscriptions: 'creation' as const,
+      }),
     shapes: new Map([...shapeParts].map(([key, value]) => [key, value[0]!] as const)),
     explosionScales,
     subscriptions,
@@ -1497,6 +1521,7 @@ export function decodeBoxSnapshot(
     BoxReplayOptions,
     | 'cornerPolicy'
     | 'contactSubscriptions'
+    | 'contactCallbacks'
     | 'weldSolver'
     | 'constraintOrder'
     | 'wheelReplay'
@@ -1525,6 +1550,7 @@ export function decodeBoxSnapshot(
   )
     throw new RangeError('Box rotation integration requires semi-implicit Euler');
   checkBoxContactSubscriptions(options.contactSubscriptions);
+  const admission = checkContactCallbacks(options);
   checkSensorTiming(options.sensorTiming, options.sensorCallbacks);
   const historicalMisses = checkSensorMissReplay(options, dims);
   checkSweepOrder(options);
@@ -1558,11 +1584,13 @@ export function decodeBoxSnapshot(
       options.toiRefinement === 'box',
       options.sensorCallbacks === 'box',
       options.sweepCallbacks === 'box' || historicalMisses,
-      historicalMisses
+      historicalMisses,
+      admission
     );
     return {
       ...initial,
       ...(options.toiRefinement !== undefined && { toiRefinement: options.toiRefinement }),
+      ...(admission && { contactCallbacks: 'box' as const }),
       ...(options.sensorCallbacks !== undefined && { sensorCallbacks: options.sensorCallbacks }),
       ...(options.sensorMissReplay !== undefined && { sensorMissReplay: options.sensorMissReplay }),
       ...(options.sweepCallbacks !== undefined && { sweepCallbacks: options.sweepCallbacks }),
@@ -1616,6 +1644,7 @@ export function replayBoxRecording(
     | 'sweepCallbacks'
     | 'sleepOrder'
     | 'contactSubscriptions'
+    | 'contactCallbacks'
     | 'customFilter'
     | 'frictionCallback'
     | 'restitutionCallback'

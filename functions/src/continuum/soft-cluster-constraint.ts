@@ -120,8 +120,8 @@ function directions(
     }
     for (const axis of linear) push(axis, zero, dot(delta, axis));
     if (o.type === 'hinge') {
-      const p = quaternionRotate(qa, o.axis),
-        q = quaternionRotate(qb, o.axisB);
+      const p = quaternionRotate(quaternionMultiply(qa, o.frameA), o.axis),
+        q = quaternionRotate(quaternionMultiply(qb, o.frameB), o.axisB);
       const normal = cross(p, q),
         basis = tangents(p);
       angleError = Math.atan2(length(normal), dot(p, q));

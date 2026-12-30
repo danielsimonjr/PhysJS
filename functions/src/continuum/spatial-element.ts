@@ -4,6 +4,7 @@ import type { SplineStation } from './spline-element';
 import { beamDifferential, type Jet, type Vector } from './beam-differential';
 import { quaternionRotate } from '@danielsimonjr/mathts-functions';
 import { cosseratTrial, type CosseratLaw, type CosseratResponse } from './cosserat';
+import type { FpmDynamics } from './beam-fpm';
 import type { BeamProfile } from './tapered-beam';
 import type { BeamShear } from './timoshenko';
 import { InvalidDeformation } from './nonlinear';
@@ -20,6 +21,7 @@ export interface SpatialMember {
   /** Shear data at the start. */
   readonly transverse?: BeamShear;
   readonly profile?: BeamProfile;
+  readonly dynamics?: FpmDynamics;
   readonly cosserat?: CosseratLaw;
   /** Local support of one higher-order spline span. */
   readonly spline?: SplineSpan;
@@ -247,18 +249,7 @@ export function spatialElement(
   const { chord, square, length, extension, dl, q, ends } = beamKinematics(member, u, rotation);
   if (member.cosserat)
     return cosseratElement(member, member.cosserat, chord, length, extension, ends, q, history);
-  const x = scale(chord, inverseLength(square));
-  // Choose the transverse axes closest to both rotated section pairs, with
-  // the chord direction fixed. Both directors contribute symmetrically.
-  const ySum = combine(ends[0]![1]!, ends[1]![1]!);
-  const zSum = combine(ends[0]![2]!, ends[1]![2]!);
-  const normal = cross(x, combine(ySum, cross(x, zSum), -1));
-  const norm2 = dot(normal, normal);
-  if (!(norm2[0]! > 1e-18))
-    throw new InvalidDeformation('Ambiguous frame at a half-turn of relative twist');
-  const z = scale(normal, inverseLength(norm2));
-  const frame = [x, cross(z, x), z];
-  const local = ends.map((end) => localRotation(frame, end));
+  const { frame, local } = corotation(chord, square, ends);
   const delta = combine(local[1]!, local[0]!, -1),
     sum = combine(local[1]!, local[0]!);
   // Twice the elastic energy in the axial, torsion and two bending modes.
@@ -309,4 +300,46 @@ export function spatialElement(
     endActions,
   };
   return { elastic: 0.5 * energy[0]!, tangent, result, extension };
+}
+
+function corotation(chord: Vector, square: Jet, ends: Vector[][]) {
+  const x = scale(chord, inverseLength(square));
+  // Choose the transverse axes closest to both rotated section pairs, with
+  // the chord direction fixed. Both directors contribute symmetrically.
+  const ySum = combine(ends[0]![1]!, ends[1]![1]!);
+  const zSum = combine(ends[0]![2]!, ends[1]![2]!);
+  const normal = cross(x, combine(ySum, cross(x, zSum), -1));
+  const norm2 = dot(normal, normal);
+  if (!(norm2[0]! > 1e-18))
+    throw new InvalidDeformation('Ambiguous frame at a half-turn of relative twist');
+  const z = scale(normal, inverseLength(norm2));
+  const frame = [x, cross(z, x), z];
+  const local = ends.map((end) => localRotation(frame, end));
+
+  return { frame, local };
+}
+
+/** Reference-line positions and section rotations in the current chord
+ * frame, with derivatives under translations and world rotation increments. */
+export function corotatedFields(member: SpatialMember, u: Float64Array, q: Float64Array) {
+  const { chord, square, ends, dl } = beamKinematics(member, u, q);
+  const { frame, local } = corotation(chord, square, ends);
+  const zero = variable(0);
+  const dofs = [zero, zero, zero, ...local[0]!, dl, zero, zero, ...local[1]!];
+  function interpolate(A: number[][]) {
+    return A.map((row) => row.reduce((z, v, i) => (v ? linear(z, dofs[i]!, v) : z), zero));
+  }
+  return { D: differential, frame, interpolate };
+}
+
+/** The single chord and mean-Y frame used to transport Chrono 10's
+ * reference mass and damping operators, including its spatial derivatives. */
+export function transportedFrame(member: SpatialMember, u: Float64Array, q: Float64Array) {
+  const { chord, square, ends } = beamKinematics(member, u, q);
+  const x = scale(chord, inverseLength(square));
+  const normal = cross(x, combine(ends[0]![1]!, ends[1]![1]!));
+  const norm2 = dot(normal, normal);
+  if (!(norm2[0]! > 1e-18)) throw new InvalidDeformation('Ambiguous FPM transport axes');
+  const z = scale(normal, inverseLength(norm2));
+  return [x, cross(z, x), z];
 }

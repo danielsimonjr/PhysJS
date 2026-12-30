@@ -10,7 +10,7 @@ const dot = (a: V, b: V) => a.reduce((x, y, i) => x + y * b[i]!, 0);
 
 // Equilibrate forces and moments independently before factoring the
 // current principal block. Reuse the factor for the six tangent columns.
-export function principal(A: M, active: V) {
+export function principal(A: M, active: V, label = 'Cosserat rigidity matrix') {
   const d = active.map((i) => Math.sqrt(A[i]![i]!));
   const L = active.map(() => zeros());
   for (const [i, a] of active.entries()) {
@@ -18,7 +18,7 @@ export function principal(A: M, active: V) {
       let v = A[a]![active[j]!]! / d[i]! / d[j]!;
       for (let k = 0; k < j; k++) v -= L[i]![k]! * L[j]![k]!;
       if (i === j && !(v > 128 * Number.EPSILON && Number.isFinite(v)))
-        throw new RangeError('Expected a well-resolved positive definite Cosserat rigidity matrix');
+        throw new RangeError('Expected a well-resolved positive definite ' + label);
       L[i]![j] = i === j ? Math.sqrt(v) : v / L[j]![j]!;
     }
   }
@@ -40,24 +40,23 @@ export function principal(A: M, active: V) {
   };
 }
 
-export function rigidityMatrix(value: unknown): M {
+export function rigidityMatrix(value: unknown, label = 'Cosserat rigidity matrix'): M {
   if (!Array.isArray(value) || value.length !== 6)
-    throw new RangeError('Expected a 6 by 6 Cosserat rigidity matrix');
+    throw new RangeError('Expected a 6 by 6 ' + label);
   const C = Array.from(value, (row) =>
     readValue('rigidity row', row, { components: 6, rule: 'finite' })
   );
   for (const i of all) {
-    if (!(C[i]![i]! > 0))
-      throw new RangeError('Expected a positive definite Cosserat rigidity matrix');
+    if (!(C[i]![i]! > 0)) throw new RangeError('Expected a positive definite ' + label);
     for (let j = 0; j < i; j++) {
       const a = C[i]![j]!,
         b = C[j]![i]!;
       if (Math.abs(a - b) > 64 * Number.EPSILON * Math.sqrt(C[i]![i]!) * Math.sqrt(C[j]![j]!))
-        throw new RangeError('Expected a symmetric Cosserat rigidity matrix');
+        throw new RangeError('Expected a symmetric ' + label);
       C[i]![j] = C[j]![i] = a + 0.5 * (b - a);
     }
   }
-  principal(C, all);
+  principal(C, all, label);
   return C;
 }
 

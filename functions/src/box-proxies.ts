@@ -151,13 +151,19 @@ export function proxyDiscovery(
       const type = getBodyType(world, c.body);
       const old = state.shapes.get(id);
       const reset = !old || changed.has(id);
-      const margin = reset ? (type === 'static' ? 0.02 : boxPadding(c)) : old.margin;
-      const moved = reset || old.moved || !containsBox(old.bounds, box(world, handles, 0.02));
+      // A static proxy starts with a second speculative margin. Its actual
+      // shape margin applies only after SetTransform escapes that proxy.
+      const margin =
+        reset || type === 'static' ? (filter.compound ? 0.05 : boxPadding(c)) : old.margin;
+      const enlarge = reset || !containsBox(old.bounds, box(world, handles, 0.02));
+      const moved = enlarge || old.moved;
       const proxy = {
         order: old?.order ?? next++,
         moved: false,
         margin,
-        bounds: reset || moved ? box(world, handles, 0.02 + margin) : old.bounds,
+        bounds: enlarge
+          ? box(world, handles, 0.02 + (reset && type === 'static' ? 0.02 : margin))
+          : old.bounds,
       };
       shapes.set(id, proxy);
       let group = groups.get(filter.groupIndex);

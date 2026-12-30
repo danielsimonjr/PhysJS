@@ -1,6 +1,7 @@
 import { cross, length, sub, unit } from '../collision/vector';
 import { fields, scalar, vector } from './common';
-import { beamProfile } from './tapered-beam';
+import { beamProfile, matrixProfile } from './tapered-beam';
+import type { FpmBeamElement } from './beam-fpm';
 import { beamShear } from './timoshenko';
 import type { BeamElement } from './frame';
 
@@ -22,19 +23,7 @@ export function beamGeometry(beam: BeamElement, points: number[][]) {
   ];
   fields('beam', beam, ['nodes', 'up', 'endSection', ...keys]);
   for (const key of properties) scalar(key, beam[key]);
-  const ids = beam.nodes;
-  if (!Array.isArray(ids) || ids.length !== 2 || ids[0] === ids[1])
-    throw new RangeError('Expected two distinct beam nodes');
-  for (const id of ids)
-    if (!Number.isInteger(id) || id < 0 || id >= points.length)
-      throw new RangeError('Invalid beam node');
-  const edge = sub(points[ids[1]!]!, points[ids[0]!]!);
-  const l = scalar('beam length', length(edge));
-  const x = unit(edge)!;
-  const up = unit(vector('up', beam.up));
-  const z = up && unit(cross(x, up), 1e-12);
-  if (!z) throw new RangeError('Beam up must be transverse to its axis');
-  const basis = [x, cross(z, x), z];
+  const { ids, edge, length: l, basis } = reference(beam, points);
   const transverse = beamShear(beam, l);
   let profile;
   if (
@@ -64,4 +53,30 @@ export function beamGeometry(beam: BeamElement, points: number[][]) {
     profile = beamProfile(beam, end, l);
   }
   return { ids, edge, length: l, basis, transverse, profile };
+}
+
+function reference(beam: BeamElement | FpmBeamElement, points: number[][]) {
+  const ids = beam.nodes;
+  if (!Array.isArray(ids) || ids.length !== 2 || ids[0] === ids[1])
+    throw new RangeError('Expected two distinct beam nodes');
+  for (const id of ids)
+    if (!Number.isInteger(id) || id < 0 || id >= points.length)
+      throw new RangeError('Invalid beam node');
+  const edge = sub(points[ids[1]!]!, points[ids[0]!]!);
+  const l = scalar('beam length', length(edge));
+  const x = unit(edge)!;
+  const up = unit(vector('up', beam.up));
+  const z = up && unit(cross(x, up), 1e-12);
+  if (!z) throw new RangeError('Beam up must be transverse to its axis');
+  const basis = [x, cross(z, x), z];
+  return { ids, edge, length: l, basis };
+}
+
+/** FPM belongs to ordinary frame and spatial members, not warping beams. */
+export function memberGeometry(beam: BeamElement | FpmBeamElement, points: number[][]) {
+  if (beam && typeof beam === 'object' && 'rigidityMatrix' in beam) {
+    const geometry = reference(beam, points);
+    return { ...geometry, transverse: undefined, profile: matrixProfile(beam, geometry.length) };
+  }
+  return beamGeometry(beam, points);
 }

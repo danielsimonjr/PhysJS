@@ -45,6 +45,9 @@ export interface BoxFilterShape extends BoxShapeFilter {
   readonly collider: ColliderHandle;
   readonly body: BodyHandle;
   readonly sensor: boolean;
+  /** One-based recorded step for a new solid pair in Box contact callback mode.
+   * Continues across retained checkpoints, starts at one after a native image. */
+  readonly contactFrame?: number;
   /** Set only for a target-first, shape-level native sweep decision. */
   readonly sweep?: true;
   /** Frame-end sensor query. A is the sensor and B the prospective visitor. */

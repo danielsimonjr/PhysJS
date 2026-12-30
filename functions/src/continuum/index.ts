@@ -65,7 +65,7 @@ import {
   type SparseSolid,
   type SolidOptions,
 } from './solid';
-import { createFrame, type Frame, type FrameOptions } from './frame';
+import { createFrame, type Frame, type FrameInput } from './frame';
 import {
   createStructure,
   createSparseStructure,
@@ -103,7 +103,7 @@ import {
   type SparseSpatialBeam,
   createSpatialBeam,
   type SpatialBeam,
-  type SpatialBeamOptions,
+  type SpatialBeamInput,
 } from './spatial-beam';
 export * from './spatial-beam';
 export * from './adaptive';
@@ -245,9 +245,9 @@ export type ContinuumScenario =
   | {
       readonly version: 1;
       readonly type: 'sparse-spatial-beam';
-      readonly options: SpatialBeamOptions;
+      readonly options: SpatialBeamInput;
     }
-  | { readonly version: 1; readonly type: 'spatial-beam'; readonly options: SpatialBeamOptions }
+  | { readonly version: 1; readonly type: 'spatial-beam'; readonly options: SpatialBeamInput }
   | { readonly version: 1; readonly type: 'sparse-solid'; readonly options: SolidOptions }
   | {
       readonly version: 1;
@@ -266,7 +266,7 @@ export type ContinuumScenario =
   | { readonly version: 1; readonly type: 'sparse-structure'; readonly options: StructureOptions }
   | { readonly version: 1; readonly type: 'shell'; readonly options: ShellOptions }
   | { readonly version: 1; readonly type: 'peridynamics'; readonly options: PeridynamicsOptions }
-  | { readonly version: 1; readonly type: 'frame'; readonly options: FrameOptions }
+  | { readonly version: 1; readonly type: 'frame'; readonly options: FrameInput }
   | { readonly version: 1; readonly type: 'solid'; readonly options: SolidOptions }
   | { readonly version: 1; readonly type: 'structure'; readonly options: StructureOptions }
   | { readonly version: 1; readonly type: 'granular'; readonly options: GranularOptions }

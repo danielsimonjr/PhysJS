@@ -380,8 +380,12 @@ export class SpatialDiscovery {
       return;
     // Newly inserted static shapes use a second speculative margin.
     // SetTransform uses the shape's own margin when the old proxy no longer fits.
-    const fixed = type === 0 && (!this.sensors || move !== 'shift');
-    const margin = fixed ? 0.02 : this.sensors?.filters.get(h)?.compound ? 0.05 : boxPadding(c);
+    const fixed = type === 0 && move !== 'shift';
+    const margin = fixed
+      ? 0.02
+      : handles.length > 1 || this.sensors?.filters.get(h)?.compound
+        ? 0.05
+        : boxPadding(c);
     const fat = pad(box, margin, this.world.dims === 2);
     if (!leaf || leaf.tree !== type || move === 'insert') {
       if (leaf) this.release(h);
@@ -424,11 +428,16 @@ export class SpatialDiscovery {
   /** Each move contributes dynamic, static and kinematic targets in that order.
    * For like shapes the target becomes endpoint A. Resolve each pair once,
    * including the single-contact case where no tree traversal order is needed. */
-  sort(pairs: Pair[]) {
+  sort(pairs: Pair[], callbacks = false) {
     const order = new Map<ColliderHandle, number>();
     const reversed = new Set<Pair>();
     const ranks = new Map<Pair, number>();
-    if (pairs.length > 1) for (const i of [2, 0, 1]) this.trees[i]!.ranks(order);
+    // Callbacks see the raw target traversal. Accepted pairs are
+    // prepended to the source list and allocated in reverse order.
+    if (pairs.length > 1) {
+      if (callbacks) for (const i of [1, 0, 2]) this.trees[i]!.sweepRanks(order);
+      else for (const i of [2, 0, 1]) this.trees[i]!.ranks(order);
+    }
     for (const pair of pairs) {
       const { colliderA: x, colliderB: y } = pair;
       const a = this.owners.get(x) ?? x,

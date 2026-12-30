@@ -10,6 +10,7 @@ import {
 import { denseTangent, sparseTangent } from './spatial-linear';
 import { rotationJacobian, validateSpatial, type SpatialLaw } from './spatial-system';
 import { visitMidpoint } from './spatial-element';
+import { fpmStations, matrixRateRows } from './spatial-fpm';
 import { visitSpline } from './spline-element';
 import type { VisitSection } from './section-differential';
 import type { SplineWorkspace } from './spline-rotation';
@@ -72,6 +73,10 @@ function response(law: CosseratLaw, t: number, rate: V): CosseratDampingResponse
       return beta * C + (i === j ? linear[i]! : 0);
     })
   );
+  return sectionResponse(matrix, rate);
+}
+
+function sectionResponse(matrix: M, rate: V): CosseratDampingResponse {
   const stress = matrix.map((row) => dot(row, rate));
   const power = dot(rate, stress);
   if (!Number.isFinite(power) || !stress.every(Number.isFinite))
@@ -143,18 +148,18 @@ function assemble(
   let power = 0;
   for (const [element, member] of s.elements.entries()) {
     const law = member.cosserat;
-    if (!law?.damping) continue;
+    if (!law?.damping && !member.dynamics?.factors) continue;
     const ids = member.nodes.flatMap((node) => all.map((k) => 6 * node + k));
     const local = ids.map((i) => v[i]!);
-    const visit: VisitSection = (...data) => {
-      const { weight: w, t } = data[1];
-      const B = rows(law.momentRule === 'average', ...data);
-      const A = law.damping!.rateRule === 'velocity-gradient' ? gradientRows(B) : B;
-      const station = response(
-        law,
-        t,
-        A.map((r) => dot(r.endActions, local))
-      );
+    const assembleStation = (
+      w: number,
+      t: number,
+      B: ReturnType<typeof rows>,
+      A: ReturnType<typeof rows>,
+      material?: M
+    ) => {
+      const rate = A.map((r) => dot(r.endActions, local));
+      const station = material ? sectionResponse(material, rate) : response(law!, t, rate);
       const conjugateRate = A === B ? station.rate : B.map((r) => dot(r.endActions, local));
       const mechanicalPower = dot(conjugateRate, station.stress);
       stations?.push({
@@ -186,6 +191,20 @@ function assemble(
           insert(row, col, w * K, w * C);
         }
       }
+    };
+    if (member.dynamics?.factors) {
+      const rateRows = matrixRateRows(member, u, q);
+      for (const p of fpmStations(member)) {
+        const B = rateRows(p.strain);
+        assembleStation(p.weight, p.t, B, B, p.damping!);
+      }
+      continue;
+    }
+    const visit: VisitSection = (...data) => {
+      const { weight: w, t } = data[1];
+      const B = rows(law!.momentRule === 'average', ...data);
+      const A = law!.damping!.rateRule === 'velocity-gradient' ? gradientRows(B) : B;
+      assembleStation(w, t, B, A);
     };
     if (member.spline) visitSpline(member, u, q, work, visit);
     else visitMidpoint(member, u, q, visit);

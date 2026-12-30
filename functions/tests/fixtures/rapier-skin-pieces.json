@@ -1,0 +1,2502 @@
+[
+  {
+    "n": 4,
+    "enabled": false,
+    "subset": "both",
+    "vertices": [0.1, 0.1, 0.5, 0.1, 0.1, -0.1, 0.5, -0.1],
+    "indices": [0, 1, 2, 3],
+    "input": [0],
+    "reversed": false,
+    "pieces": [
+      {
+        "group": [0, 3, 5],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": false,
+            "indices": [0, 1],
+            "positions": [0.10000000149011612, -0.10000000149011612, 0.5, -0.10000000149011612]
+          },
+          {
+            "skin": false,
+            "enabled": true,
+            "indices": [0, 1, 1, 2, 2, 0],
+            "positions": [0, 0, 0, -1, 1, 0]
+          }
+        ]
+      },
+      {
+        "group": [1, 2, 4],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": false,
+            "indices": [0, 1],
+            "positions": [0.10000000149011612, 0.10000000149011612, 0.5, 0.10000000149011612]
+          },
+          {
+            "skin": false,
+            "enabled": true,
+            "indices": [0, 1, 1, 2, 2, 0],
+            "positions": [1, 0, 0, 1, 0, 0]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 4,
+    "enabled": false,
+    "subset": "bridge",
+    "vertices": [0.1, 0.1, 0.5, 0.1, 0.1, -0.1, 0.5, -0.1],
+    "indices": [0, 1, 2, 3, 1, 2],
+    "input": [0],
+    "reversed": false,
+    "pieces": [
+      {
+        "group": [0, 3, 5],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": false,
+            "indices": [0, 1],
+            "positions": [0.10000000149011612, -0.10000000149011612, 0.5, -0.10000000149011612]
+          },
+          {
+            "skin": false,
+            "enabled": true,
+            "indices": [0, 1, 1, 2, 2, 0],
+            "positions": [0, 0, 0, -1, 1, 0]
+          }
+        ]
+      },
+      {
+        "group": [1, 2, 4],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": false,
+            "indices": [0, 1, 1, 2],
+            "positions": [
+              0.10000000149011612, 0.10000000149011612, 0.5, 0.10000000149011612,
+              0.10000000149011612, -0.10000000149011612
+            ]
+          },
+          {
+            "skin": false,
+            "enabled": true,
+            "indices": [0, 1, 1, 2, 2, 0],
+            "positions": [1, 0, 0, 1, 0, 0]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 4,
+    "enabled": false,
+    "subset": "left",
+    "vertices": [0.1, 0.1, 0.5, 0.1, 0.1, -0.1, 0.5, -0.1],
+    "indices": [0, 1],
+    "input": [0],
+    "reversed": false,
+    "pieces": [
+      {
+        "group": [0, 3, 5],
+        "meshes": [
+          {
+            "skin": false,
+            "enabled": true,
+            "indices": [0, 1, 1, 2, 2, 0],
+            "positions": [0, 0, 0, -1, 1, 0]
+          }
+        ]
+      },
+      {
+        "group": [1, 2, 4],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": false,
+            "indices": [0, 1],
+            "positions": [0.10000000149011612, 0.10000000149011612, 0.5, 0.10000000149011612]
+          },
+          {
+            "skin": false,
+            "enabled": true,
+            "indices": [0, 1, 1, 2, 2, 0],
+            "positions": [1, 0, 0, 1, 0, 0]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 4,
+    "enabled": false,
+    "subset": "right",
+    "vertices": [0.1, 0.1, 0.5, 0.1, 0.1, -0.1, 0.5, -0.1],
+    "indices": [2, 3],
+    "input": [0],
+    "reversed": false,
+    "pieces": [
+      {
+        "group": [0, 3, 5],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": false,
+            "indices": [0, 1],
+            "positions": [0.10000000149011612, -0.10000000149011612, 0.5, -0.10000000149011612]
+          },
+          {
+            "skin": false,
+            "enabled": true,
+            "indices": [0, 1, 1, 2, 2, 0],
+            "positions": [0, 0, 0, -1, 1, 0]
+          }
+        ]
+      },
+      {
+        "group": [1, 2, 4],
+        "meshes": [
+          {
+            "skin": false,
+            "enabled": true,
+            "indices": [0, 1, 1, 2, 2, 0],
+            "positions": [1, 0, 0, 1, 0, 0]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 4,
+    "enabled": true,
+    "subset": "both",
+    "vertices": [0.1, 0.1, 0.5, 0.1, 0.1, -0.1, 0.5, -0.1],
+    "indices": [0, 1, 2, 3],
+    "input": [0],
+    "reversed": false,
+    "pieces": [
+      {
+        "group": [0, 3, 5],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": true,
+            "indices": [0, 1],
+            "positions": [0.10000000149011612, -0.10000000149011612, 0.5, -0.10000000149011612]
+          }
+        ]
+      },
+      {
+        "group": [1, 2, 4],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": true,
+            "indices": [0, 1],
+            "positions": [0.10000000149011612, 0.10000000149011612, 0.5, 0.10000000149011612]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 4,
+    "enabled": true,
+    "subset": "bridge",
+    "vertices": [0.1, 0.1, 0.5, 0.1, 0.1, -0.1, 0.5, -0.1],
+    "indices": [0, 1, 2, 3, 1, 2],
+    "input": [0],
+    "reversed": false,
+    "pieces": [
+      {
+        "group": [0, 3, 5],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": true,
+            "indices": [0, 1],
+            "positions": [0.10000000149011612, -0.10000000149011612, 0.5, -0.10000000149011612]
+          }
+        ]
+      },
+      {
+        "group": [1, 2, 4],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": true,
+            "indices": [0, 1, 1, 2],
+            "positions": [
+              0.10000000149011612, 0.10000000149011612, 0.5, 0.10000000149011612,
+              0.10000000149011612, -0.10000000149011612
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 4,
+    "enabled": true,
+    "subset": "left",
+    "vertices": [0.1, 0.1, 0.5, 0.1, 0.1, -0.1, 0.5, -0.1],
+    "indices": [0, 1],
+    "input": [0],
+    "reversed": false,
+    "pieces": [
+      { "group": [0, 3, 5], "meshes": [] },
+      {
+        "group": [1, 2, 4],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": false,
+            "indices": [0, 1],
+            "positions": [0.10000000149011612, 0.10000000149011612, 0.5, 0.10000000149011612]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 4,
+    "enabled": true,
+    "subset": "right",
+    "vertices": [0.1, 0.1, 0.5, 0.1, 0.1, -0.1, 0.5, -0.1],
+    "indices": [2, 3],
+    "input": [0],
+    "reversed": false,
+    "pieces": [
+      {
+        "group": [0, 3, 5],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": true,
+            "indices": [0, 1],
+            "positions": [0.10000000149011612, -0.10000000149011612, 0.5, -0.10000000149011612]
+          }
+        ]
+      },
+      { "group": [1, 2, 4], "meshes": [] }
+    ]
+  },
+  {
+    "n": 4,
+    "enabled": false,
+    "subset": "both",
+    "vertices": [0.5, -0.1, 0.1, -0.1, 0.5, 0.1, 0.1, 0.1],
+    "indices": [3, 2, 1, 0],
+    "input": [0],
+    "reversed": true,
+    "pieces": [
+      {
+        "group": [0, 3, 5],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": false,
+            "indices": [1, 0],
+            "positions": [0.5, -0.10000000149011612, 0.10000000149011612, -0.10000000149011612]
+          },
+          {
+            "skin": false,
+            "enabled": true,
+            "indices": [0, 1, 1, 2, 2, 0],
+            "positions": [0, 0, 0, -1, 1, 0]
+          }
+        ]
+      },
+      {
+        "group": [1, 2, 4],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": false,
+            "indices": [1, 0],
+            "positions": [0.5, 0.10000000149011612, 0.10000000149011612, 0.10000000149011612]
+          },
+          {
+            "skin": false,
+            "enabled": true,
+            "indices": [0, 1, 1, 2, 2, 0],
+            "positions": [1, 0, 0, 1, 0, 0]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 4,
+    "enabled": false,
+    "subset": "bridge",
+    "vertices": [0.5, -0.1, 0.1, -0.1, 0.5, 0.1, 0.1, 0.1],
+    "indices": [3, 2, 1, 0, 2, 1],
+    "input": [0],
+    "reversed": true,
+    "pieces": [
+      {
+        "group": [0, 3, 5],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": false,
+            "indices": [1, 0],
+            "positions": [0.5, -0.10000000149011612, 0.10000000149011612, -0.10000000149011612]
+          },
+          {
+            "skin": false,
+            "enabled": true,
+            "indices": [0, 1, 1, 2, 2, 0],
+            "positions": [0, 0, 0, -1, 1, 0]
+          }
+        ]
+      },
+      {
+        "group": [1, 2, 4],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": false,
+            "indices": [1, 0, 0, 2],
+            "positions": [
+              0.5, 0.10000000149011612, 0.10000000149011612, 0.10000000149011612,
+              0.10000000149011612, -0.10000000149011612
+            ]
+          },
+          {
+            "skin": false,
+            "enabled": true,
+            "indices": [0, 1, 1, 2, 2, 0],
+            "positions": [1, 0, 0, 1, 0, 0]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 4,
+    "enabled": false,
+    "subset": "left",
+    "vertices": [0.5, -0.1, 0.1, -0.1, 0.5, 0.1, 0.1, 0.1],
+    "indices": [3, 2],
+    "input": [0],
+    "reversed": true,
+    "pieces": [
+      {
+        "group": [0, 3, 5],
+        "meshes": [
+          {
+            "skin": false,
+            "enabled": true,
+            "indices": [0, 1, 1, 2, 2, 0],
+            "positions": [0, 0, 0, -1, 1, 0]
+          }
+        ]
+      },
+      {
+        "group": [1, 2, 4],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": false,
+            "indices": [1, 0],
+            "positions": [0.5, 0.10000000149011612, 0.10000000149011612, 0.10000000149011612]
+          },
+          {
+            "skin": false,
+            "enabled": true,
+            "indices": [0, 1, 1, 2, 2, 0],
+            "positions": [1, 0, 0, 1, 0, 0]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 4,
+    "enabled": false,
+    "subset": "right",
+    "vertices": [0.5, -0.1, 0.1, -0.1, 0.5, 0.1, 0.1, 0.1],
+    "indices": [1, 0],
+    "input": [0],
+    "reversed": true,
+    "pieces": [
+      {
+        "group": [0, 3, 5],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": false,
+            "indices": [1, 0],
+            "positions": [0.5, -0.10000000149011612, 0.10000000149011612, -0.10000000149011612]
+          },
+          {
+            "skin": false,
+            "enabled": true,
+            "indices": [0, 1, 1, 2, 2, 0],
+            "positions": [0, 0, 0, -1, 1, 0]
+          }
+        ]
+      },
+      {
+        "group": [1, 2, 4],
+        "meshes": [
+          {
+            "skin": false,
+            "enabled": true,
+            "indices": [0, 1, 1, 2, 2, 0],
+            "positions": [1, 0, 0, 1, 0, 0]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 4,
+    "enabled": true,
+    "subset": "both",
+    "vertices": [0.5, -0.1, 0.1, -0.1, 0.5, 0.1, 0.1, 0.1],
+    "indices": [3, 2, 1, 0],
+    "input": [0],
+    "reversed": true,
+    "pieces": [
+      {
+        "group": [0, 3, 5],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": true,
+            "indices": [1, 0],
+            "positions": [0.5, -0.10000000149011612, 0.10000000149011612, -0.10000000149011612]
+          }
+        ]
+      },
+      {
+        "group": [1, 2, 4],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": true,
+            "indices": [1, 0],
+            "positions": [0.5, 0.10000000149011612, 0.10000000149011612, 0.10000000149011612]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 4,
+    "enabled": true,
+    "subset": "bridge",
+    "vertices": [0.5, -0.1, 0.1, -0.1, 0.5, 0.1, 0.1, 0.1],
+    "indices": [3, 2, 1, 0, 2, 1],
+    "input": [0],
+    "reversed": true,
+    "pieces": [
+      {
+        "group": [0, 3, 5],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": true,
+            "indices": [1, 0],
+            "positions": [0.5, -0.10000000149011612, 0.10000000149011612, -0.10000000149011612]
+          }
+        ]
+      },
+      {
+        "group": [1, 2, 4],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": true,
+            "indices": [1, 0, 0, 2],
+            "positions": [
+              0.5, 0.10000000149011612, 0.10000000149011612, 0.10000000149011612,
+              0.10000000149011612, -0.10000000149011612
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 4,
+    "enabled": true,
+    "subset": "left",
+    "vertices": [0.5, -0.1, 0.1, -0.1, 0.5, 0.1, 0.1, 0.1],
+    "indices": [3, 2],
+    "input": [0],
+    "reversed": true,
+    "pieces": [
+      { "group": [0, 3, 5], "meshes": [] },
+      {
+        "group": [1, 2, 4],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": false,
+            "indices": [1, 0],
+            "positions": [0.5, 0.10000000149011612, 0.10000000149011612, 0.10000000149011612]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 4,
+    "enabled": true,
+    "subset": "right",
+    "vertices": [0.5, -0.1, 0.1, -0.1, 0.5, 0.1, 0.1, 0.1],
+    "indices": [1, 0],
+    "input": [0],
+    "reversed": true,
+    "pieces": [
+      {
+        "group": [0, 3, 5],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": true,
+            "indices": [1, 0],
+            "positions": [0.5, -0.10000000149011612, 0.10000000149011612, -0.10000000149011612]
+          }
+        ]
+      },
+      { "group": [1, 2, 4], "meshes": [] }
+    ]
+  },
+  {
+    "n": 4,
+    "enabled": false,
+    "subset": "both",
+    "vertices": [0.1, 0.1, 0.5, 0.1, 0.1, -0.1, 0.5, -0.1],
+    "indices": [0, 1, 2, 3],
+    "input": [1],
+    "reversed": false,
+    "pieces": [
+      {
+        "group": [0, 3, 5],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": false,
+            "indices": [0, 1],
+            "positions": [0.10000000149011612, -0.10000000149011612, 0.5, -0.10000000149011612]
+          },
+          {
+            "skin": false,
+            "enabled": true,
+            "indices": [0, 1, 1, 2, 2, 0],
+            "positions": [0, 0, 0, -1, 1, 0]
+          }
+        ]
+      },
+      {
+        "group": [1, 2, 4],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": false,
+            "indices": [0, 1],
+            "positions": [0.10000000149011612, 0.10000000149011612, 0.5, 0.10000000149011612]
+          },
+          {
+            "skin": false,
+            "enabled": true,
+            "indices": [0, 1, 1, 2, 2, 0],
+            "positions": [1, 0, 0, 1, 0, 0]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 4,
+    "enabled": false,
+    "subset": "bridge",
+    "vertices": [0.1, 0.1, 0.5, 0.1, 0.1, -0.1, 0.5, -0.1],
+    "indices": [0, 1, 2, 3, 1, 2],
+    "input": [1],
+    "reversed": false,
+    "pieces": [
+      {
+        "group": [0, 3, 5],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": false,
+            "indices": [0, 1],
+            "positions": [0.10000000149011612, -0.10000000149011612, 0.5, -0.10000000149011612]
+          },
+          {
+            "skin": false,
+            "enabled": true,
+            "indices": [0, 1, 1, 2, 2, 0],
+            "positions": [0, 0, 0, -1, 1, 0]
+          }
+        ]
+      },
+      {
+        "group": [1, 2, 4],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": false,
+            "indices": [0, 1, 1, 2],
+            "positions": [
+              0.10000000149011612, 0.10000000149011612, 0.5, 0.10000000149011612,
+              0.10000000149011612, -0.10000000149011612
+            ]
+          },
+          {
+            "skin": false,
+            "enabled": true,
+            "indices": [0, 1, 1, 2, 2, 0],
+            "positions": [1, 0, 0, 1, 0, 0]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 4,
+    "enabled": false,
+    "subset": "left",
+    "vertices": [0.1, 0.1, 0.5, 0.1, 0.1, -0.1, 0.5, -0.1],
+    "indices": [0, 1],
+    "input": [1],
+    "reversed": false,
+    "pieces": [
+      {
+        "group": [0, 3, 5],
+        "meshes": [
+          {
+            "skin": false,
+            "enabled": true,
+            "indices": [0, 1, 1, 2, 2, 0],
+            "positions": [0, 0, 0, -1, 1, 0]
+          }
+        ]
+      },
+      {
+        "group": [1, 2, 4],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": false,
+            "indices": [0, 1],
+            "positions": [0.10000000149011612, 0.10000000149011612, 0.5, 0.10000000149011612]
+          },
+          {
+            "skin": false,
+            "enabled": true,
+            "indices": [0, 1, 1, 2, 2, 0],
+            "positions": [1, 0, 0, 1, 0, 0]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 4,
+    "enabled": false,
+    "subset": "right",
+    "vertices": [0.1, 0.1, 0.5, 0.1, 0.1, -0.1, 0.5, -0.1],
+    "indices": [2, 3],
+    "input": [1],
+    "reversed": false,
+    "pieces": [
+      {
+        "group": [0, 3, 5],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": false,
+            "indices": [0, 1],
+            "positions": [0.10000000149011612, -0.10000000149011612, 0.5, -0.10000000149011612]
+          },
+          {
+            "skin": false,
+            "enabled": true,
+            "indices": [0, 1, 1, 2, 2, 0],
+            "positions": [0, 0, 0, -1, 1, 0]
+          }
+        ]
+      },
+      {
+        "group": [1, 2, 4],
+        "meshes": [
+          {
+            "skin": false,
+            "enabled": true,
+            "indices": [0, 1, 1, 2, 2, 0],
+            "positions": [1, 0, 0, 1, 0, 0]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 4,
+    "enabled": true,
+    "subset": "both",
+    "vertices": [0.1, 0.1, 0.5, 0.1, 0.1, -0.1, 0.5, -0.1],
+    "indices": [0, 1, 2, 3],
+    "input": [1],
+    "reversed": false,
+    "pieces": [
+      {
+        "group": [0, 3, 5],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": true,
+            "indices": [0, 1],
+            "positions": [0.10000000149011612, -0.10000000149011612, 0.5, -0.10000000149011612]
+          }
+        ]
+      },
+      {
+        "group": [1, 2, 4],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": true,
+            "indices": [0, 1],
+            "positions": [0.10000000149011612, 0.10000000149011612, 0.5, 0.10000000149011612]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 4,
+    "enabled": true,
+    "subset": "bridge",
+    "vertices": [0.1, 0.1, 0.5, 0.1, 0.1, -0.1, 0.5, -0.1],
+    "indices": [0, 1, 2, 3, 1, 2],
+    "input": [1],
+    "reversed": false,
+    "pieces": [
+      {
+        "group": [0, 3, 5],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": true,
+            "indices": [0, 1],
+            "positions": [0.10000000149011612, -0.10000000149011612, 0.5, -0.10000000149011612]
+          }
+        ]
+      },
+      {
+        "group": [1, 2, 4],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": true,
+            "indices": [0, 1, 1, 2],
+            "positions": [
+              0.10000000149011612, 0.10000000149011612, 0.5, 0.10000000149011612,
+              0.10000000149011612, -0.10000000149011612
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 4,
+    "enabled": true,
+    "subset": "left",
+    "vertices": [0.1, 0.1, 0.5, 0.1, 0.1, -0.1, 0.5, -0.1],
+    "indices": [0, 1],
+    "input": [1],
+    "reversed": false,
+    "pieces": [
+      { "group": [0, 3, 5], "meshes": [] },
+      {
+        "group": [1, 2, 4],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": false,
+            "indices": [0, 1],
+            "positions": [0.10000000149011612, 0.10000000149011612, 0.5, 0.10000000149011612]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 4,
+    "enabled": true,
+    "subset": "right",
+    "vertices": [0.1, 0.1, 0.5, 0.1, 0.1, -0.1, 0.5, -0.1],
+    "indices": [2, 3],
+    "input": [1],
+    "reversed": false,
+    "pieces": [
+      {
+        "group": [0, 3, 5],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": true,
+            "indices": [0, 1],
+            "positions": [0.10000000149011612, -0.10000000149011612, 0.5, -0.10000000149011612]
+          }
+        ]
+      },
+      { "group": [1, 2, 4], "meshes": [] }
+    ]
+  },
+  {
+    "n": 4,
+    "enabled": false,
+    "subset": "both",
+    "vertices": [0.5, -0.1, 0.1, -0.1, 0.5, 0.1, 0.1, 0.1],
+    "indices": [3, 2, 1, 0],
+    "input": [1],
+    "reversed": true,
+    "pieces": [
+      {
+        "group": [0, 3, 5],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": false,
+            "indices": [1, 0],
+            "positions": [0.5, -0.10000000149011612, 0.10000000149011612, -0.10000000149011612]
+          },
+          {
+            "skin": false,
+            "enabled": true,
+            "indices": [0, 1, 1, 2, 2, 0],
+            "positions": [0, 0, 0, -1, 1, 0]
+          }
+        ]
+      },
+      {
+        "group": [1, 2, 4],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": false,
+            "indices": [1, 0],
+            "positions": [0.5, 0.10000000149011612, 0.10000000149011612, 0.10000000149011612]
+          },
+          {
+            "skin": false,
+            "enabled": true,
+            "indices": [0, 1, 1, 2, 2, 0],
+            "positions": [1, 0, 0, 1, 0, 0]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 4,
+    "enabled": false,
+    "subset": "bridge",
+    "vertices": [0.5, -0.1, 0.1, -0.1, 0.5, 0.1, 0.1, 0.1],
+    "indices": [3, 2, 1, 0, 2, 1],
+    "input": [1],
+    "reversed": true,
+    "pieces": [
+      {
+        "group": [0, 3, 5],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": false,
+            "indices": [1, 0],
+            "positions": [0.5, -0.10000000149011612, 0.10000000149011612, -0.10000000149011612]
+          },
+          {
+            "skin": false,
+            "enabled": true,
+            "indices": [0, 1, 1, 2, 2, 0],
+            "positions": [0, 0, 0, -1, 1, 0]
+          }
+        ]
+      },
+      {
+        "group": [1, 2, 4],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": false,
+            "indices": [1, 0, 0, 2],
+            "positions": [
+              0.5, 0.10000000149011612, 0.10000000149011612, 0.10000000149011612,
+              0.10000000149011612, -0.10000000149011612
+            ]
+          },
+          {
+            "skin": false,
+            "enabled": true,
+            "indices": [0, 1, 1, 2, 2, 0],
+            "positions": [1, 0, 0, 1, 0, 0]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 4,
+    "enabled": false,
+    "subset": "left",
+    "vertices": [0.5, -0.1, 0.1, -0.1, 0.5, 0.1, 0.1, 0.1],
+    "indices": [3, 2],
+    "input": [1],
+    "reversed": true,
+    "pieces": [
+      {
+        "group": [0, 3, 5],
+        "meshes": [
+          {
+            "skin": false,
+            "enabled": true,
+            "indices": [0, 1, 1, 2, 2, 0],
+            "positions": [0, 0, 0, -1, 1, 0]
+          }
+        ]
+      },
+      {
+        "group": [1, 2, 4],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": false,
+            "indices": [1, 0],
+            "positions": [0.5, 0.10000000149011612, 0.10000000149011612, 0.10000000149011612]
+          },
+          {
+            "skin": false,
+            "enabled": true,
+            "indices": [0, 1, 1, 2, 2, 0],
+            "positions": [1, 0, 0, 1, 0, 0]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 4,
+    "enabled": false,
+    "subset": "right",
+    "vertices": [0.5, -0.1, 0.1, -0.1, 0.5, 0.1, 0.1, 0.1],
+    "indices": [1, 0],
+    "input": [1],
+    "reversed": true,
+    "pieces": [
+      {
+        "group": [0, 3, 5],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": false,
+            "indices": [1, 0],
+            "positions": [0.5, -0.10000000149011612, 0.10000000149011612, -0.10000000149011612]
+          },
+          {
+            "skin": false,
+            "enabled": true,
+            "indices": [0, 1, 1, 2, 2, 0],
+            "positions": [0, 0, 0, -1, 1, 0]
+          }
+        ]
+      },
+      {
+        "group": [1, 2, 4],
+        "meshes": [
+          {
+            "skin": false,
+            "enabled": true,
+            "indices": [0, 1, 1, 2, 2, 0],
+            "positions": [1, 0, 0, 1, 0, 0]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 4,
+    "enabled": true,
+    "subset": "both",
+    "vertices": [0.5, -0.1, 0.1, -0.1, 0.5, 0.1, 0.1, 0.1],
+    "indices": [3, 2, 1, 0],
+    "input": [1],
+    "reversed": true,
+    "pieces": [
+      {
+        "group": [0, 3, 5],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": true,
+            "indices": [1, 0],
+            "positions": [0.5, -0.10000000149011612, 0.10000000149011612, -0.10000000149011612]
+          }
+        ]
+      },
+      {
+        "group": [1, 2, 4],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": true,
+            "indices": [1, 0],
+            "positions": [0.5, 0.10000000149011612, 0.10000000149011612, 0.10000000149011612]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 4,
+    "enabled": true,
+    "subset": "bridge",
+    "vertices": [0.5, -0.1, 0.1, -0.1, 0.5, 0.1, 0.1, 0.1],
+    "indices": [3, 2, 1, 0, 2, 1],
+    "input": [1],
+    "reversed": true,
+    "pieces": [
+      {
+        "group": [0, 3, 5],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": true,
+            "indices": [1, 0],
+            "positions": [0.5, -0.10000000149011612, 0.10000000149011612, -0.10000000149011612]
+          }
+        ]
+      },
+      {
+        "group": [1, 2, 4],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": true,
+            "indices": [1, 0, 0, 2],
+            "positions": [
+              0.5, 0.10000000149011612, 0.10000000149011612, 0.10000000149011612,
+              0.10000000149011612, -0.10000000149011612
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 4,
+    "enabled": true,
+    "subset": "left",
+    "vertices": [0.5, -0.1, 0.1, -0.1, 0.5, 0.1, 0.1, 0.1],
+    "indices": [3, 2],
+    "input": [1],
+    "reversed": true,
+    "pieces": [
+      { "group": [0, 3, 5], "meshes": [] },
+      {
+        "group": [1, 2, 4],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": false,
+            "indices": [1, 0],
+            "positions": [0.5, 0.10000000149011612, 0.10000000149011612, 0.10000000149011612]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 4,
+    "enabled": true,
+    "subset": "right",
+    "vertices": [0.5, -0.1, 0.1, -0.1, 0.5, 0.1, 0.1, 0.1],
+    "indices": [1, 0],
+    "input": [1],
+    "reversed": true,
+    "pieces": [
+      {
+        "group": [0, 3, 5],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": true,
+            "indices": [1, 0],
+            "positions": [0.5, -0.10000000149011612, 0.10000000149011612, -0.10000000149011612]
+          }
+        ]
+      },
+      { "group": [1, 2, 4], "meshes": [] }
+    ]
+  },
+  {
+    "n": 5,
+    "enabled": false,
+    "subset": "both",
+    "vertices": [
+      0.1, 0.1, 0.1, 0.5, 0.1, 0.1, 0.1, 0.5, 0.1, 0.1, 0.1, -0.1, 0.5, 0.1, -0.1, 0.1, 0.5, -0.1
+    ],
+    "indices": [0, 1, 2, 3, 4, 5],
+    "input": [0],
+    "reversed": false,
+    "pieces": [
+      {
+        "group": [0, 4, 6, 7],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": false,
+            "indices": [0, 1, 2],
+            "positions": [
+              0.10000000149011612, 0.10000000149011612, -0.10000000149011612, 0.5,
+              0.10000000149011612, -0.10000000149011612, 0.10000000149011612, 0.5,
+              -0.10000000149011612
+            ]
+          },
+          {
+            "skin": false,
+            "enabled": true,
+            "indices": [0, 3, 1, 0, 1, 2, 3, 2, 1, 0, 2, 3],
+            "positions": [0, 0, 0, 0, 0, -1, 1, 0, 0, 0, 1, 0]
+          }
+        ]
+      },
+      {
+        "group": [1, 2, 3, 5],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": false,
+            "indices": [0, 1, 2],
+            "positions": [
+              0.10000000149011612, 0.10000000149011612, 0.10000000149011612, 0.5,
+              0.10000000149011612, 0.10000000149011612, 0.10000000149011612, 0.5,
+              0.10000000149011612
+            ]
+          },
+          {
+            "skin": false,
+            "enabled": true,
+            "indices": [3, 0, 2, 3, 2, 1, 0, 1, 2, 3, 1, 0],
+            "positions": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 5,
+    "enabled": false,
+    "subset": "bridge",
+    "vertices": [
+      0.1, 0.1, 0.1, 0.5, 0.1, 0.1, 0.1, 0.5, 0.1, 0.1, 0.1, -0.1, 0.5, 0.1, -0.1, 0.1, 0.5, -0.1
+    ],
+    "indices": [0, 1, 2, 3, 4, 5, 1, 2, 3],
+    "input": [0],
+    "reversed": false,
+    "pieces": [
+      {
+        "group": [0, 4, 6, 7],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": false,
+            "indices": [0, 1, 2],
+            "positions": [
+              0.10000000149011612, 0.10000000149011612, -0.10000000149011612, 0.5,
+              0.10000000149011612, -0.10000000149011612, 0.10000000149011612, 0.5,
+              -0.10000000149011612
+            ]
+          },
+          {
+            "skin": false,
+            "enabled": true,
+            "indices": [0, 3, 1, 0, 1, 2, 3, 2, 1, 0, 2, 3],
+            "positions": [0, 0, 0, 0, 0, -1, 1, 0, 0, 0, 1, 0]
+          }
+        ]
+      },
+      {
+        "group": [1, 2, 3, 5],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": false,
+            "indices": [0, 1, 2, 1, 2, 3],
+            "positions": [
+              0.10000000149011612, 0.10000000149011612, 0.10000000149011612, 0.5,
+              0.10000000149011612, 0.10000000149011612, 0.10000000149011612, 0.5,
+              0.10000000149011612, 0.10000000149011612, 0.10000000149011612, -0.10000000149011612
+            ]
+          },
+          {
+            "skin": false,
+            "enabled": true,
+            "indices": [3, 0, 2, 3, 2, 1, 0, 1, 2, 3, 1, 0],
+            "positions": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 5,
+    "enabled": false,
+    "subset": "left",
+    "vertices": [
+      0.1, 0.1, 0.1, 0.5, 0.1, 0.1, 0.1, 0.5, 0.1, 0.1, 0.1, -0.1, 0.5, 0.1, -0.1, 0.1, 0.5, -0.1
+    ],
+    "indices": [0, 1, 2],
+    "input": [0],
+    "reversed": false,
+    "pieces": [
+      {
+        "group": [0, 4, 6, 7],
+        "meshes": [
+          {
+            "skin": false,
+            "enabled": true,
+            "indices": [0, 3, 1, 0, 1, 2, 3, 2, 1, 0, 2, 3],
+            "positions": [0, 0, 0, 0, 0, -1, 1, 0, 0, 0, 1, 0]
+          }
+        ]
+      },
+      {
+        "group": [1, 2, 3, 5],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": false,
+            "indices": [0, 1, 2],
+            "positions": [
+              0.10000000149011612, 0.10000000149011612, 0.10000000149011612, 0.5,
+              0.10000000149011612, 0.10000000149011612, 0.10000000149011612, 0.5,
+              0.10000000149011612
+            ]
+          },
+          {
+            "skin": false,
+            "enabled": true,
+            "indices": [3, 0, 2, 3, 2, 1, 0, 1, 2, 3, 1, 0],
+            "positions": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 5,
+    "enabled": false,
+    "subset": "right",
+    "vertices": [
+      0.1, 0.1, 0.1, 0.5, 0.1, 0.1, 0.1, 0.5, 0.1, 0.1, 0.1, -0.1, 0.5, 0.1, -0.1, 0.1, 0.5, -0.1
+    ],
+    "indices": [3, 4, 5],
+    "input": [0],
+    "reversed": false,
+    "pieces": [
+      {
+        "group": [0, 4, 6, 7],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": false,
+            "indices": [0, 1, 2],
+            "positions": [
+              0.10000000149011612, 0.10000000149011612, -0.10000000149011612, 0.5,
+              0.10000000149011612, -0.10000000149011612, 0.10000000149011612, 0.5,
+              -0.10000000149011612
+            ]
+          },
+          {
+            "skin": false,
+            "enabled": true,
+            "indices": [0, 3, 1, 0, 1, 2, 3, 2, 1, 0, 2, 3],
+            "positions": [0, 0, 0, 0, 0, -1, 1, 0, 0, 0, 1, 0]
+          }
+        ]
+      },
+      {
+        "group": [1, 2, 3, 5],
+        "meshes": [
+          {
+            "skin": false,
+            "enabled": true,
+            "indices": [3, 0, 2, 3, 2, 1, 0, 1, 2, 3, 1, 0],
+            "positions": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 5,
+    "enabled": true,
+    "subset": "both",
+    "vertices": [
+      0.1, 0.1, 0.1, 0.5, 0.1, 0.1, 0.1, 0.5, 0.1, 0.1, 0.1, -0.1, 0.5, 0.1, -0.1, 0.1, 0.5, -0.1
+    ],
+    "indices": [0, 1, 2, 3, 4, 5],
+    "input": [0],
+    "reversed": false,
+    "pieces": [
+      {
+        "group": [0, 4, 6, 7],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": true,
+            "indices": [0, 1, 2],
+            "positions": [
+              0.10000000149011612, 0.10000000149011612, -0.10000000149011612, 0.5,
+              0.10000000149011612, -0.10000000149011612, 0.10000000149011612, 0.5,
+              -0.10000000149011612
+            ]
+          }
+        ]
+      },
+      {
+        "group": [1, 2, 3, 5],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": true,
+            "indices": [0, 1, 2],
+            "positions": [
+              0.10000000149011612, 0.10000000149011612, 0.10000000149011612, 0.5,
+              0.10000000149011612, 0.10000000149011612, 0.10000000149011612, 0.5,
+              0.10000000149011612
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 5,
+    "enabled": true,
+    "subset": "bridge",
+    "vertices": [
+      0.1, 0.1, 0.1, 0.5, 0.1, 0.1, 0.1, 0.5, 0.1, 0.1, 0.1, -0.1, 0.5, 0.1, -0.1, 0.1, 0.5, -0.1
+    ],
+    "indices": [0, 1, 2, 3, 4, 5, 1, 2, 3],
+    "input": [0],
+    "reversed": false,
+    "pieces": [
+      {
+        "group": [0, 4, 6, 7],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": true,
+            "indices": [0, 1, 2],
+            "positions": [
+              0.10000000149011612, 0.10000000149011612, -0.10000000149011612, 0.5,
+              0.10000000149011612, -0.10000000149011612, 0.10000000149011612, 0.5,
+              -0.10000000149011612
+            ]
+          }
+        ]
+      },
+      {
+        "group": [1, 2, 3, 5],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": true,
+            "indices": [0, 1, 2, 1, 2, 3],
+            "positions": [
+              0.10000000149011612, 0.10000000149011612, 0.10000000149011612, 0.5,
+              0.10000000149011612, 0.10000000149011612, 0.10000000149011612, 0.5,
+              0.10000000149011612, 0.10000000149011612, 0.10000000149011612, -0.10000000149011612
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 5,
+    "enabled": true,
+    "subset": "left",
+    "vertices": [
+      0.1, 0.1, 0.1, 0.5, 0.1, 0.1, 0.1, 0.5, 0.1, 0.1, 0.1, -0.1, 0.5, 0.1, -0.1, 0.1, 0.5, -0.1
+    ],
+    "indices": [0, 1, 2],
+    "input": [0],
+    "reversed": false,
+    "pieces": [
+      { "group": [0, 4, 6, 7], "meshes": [] },
+      {
+        "group": [1, 2, 3, 5],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": false,
+            "indices": [0, 1, 2],
+            "positions": [
+              0.10000000149011612, 0.10000000149011612, 0.10000000149011612, 0.5,
+              0.10000000149011612, 0.10000000149011612, 0.10000000149011612, 0.5,
+              0.10000000149011612
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 5,
+    "enabled": true,
+    "subset": "right",
+    "vertices": [
+      0.1, 0.1, 0.1, 0.5, 0.1, 0.1, 0.1, 0.5, 0.1, 0.1, 0.1, -0.1, 0.5, 0.1, -0.1, 0.1, 0.5, -0.1
+    ],
+    "indices": [3, 4, 5],
+    "input": [0],
+    "reversed": false,
+    "pieces": [
+      {
+        "group": [0, 4, 6, 7],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": true,
+            "indices": [0, 1, 2],
+            "positions": [
+              0.10000000149011612, 0.10000000149011612, -0.10000000149011612, 0.5,
+              0.10000000149011612, -0.10000000149011612, 0.10000000149011612, 0.5,
+              -0.10000000149011612
+            ]
+          }
+        ]
+      },
+      { "group": [1, 2, 3, 5], "meshes": [] }
+    ]
+  },
+  {
+    "n": 5,
+    "enabled": false,
+    "subset": "both",
+    "vertices": [
+      0.1, 0.5, -0.1, 0.5, 0.1, -0.1, 0.1, 0.1, -0.1, 0.1, 0.5, 0.1, 0.5, 0.1, 0.1, 0.1, 0.1, 0.1
+    ],
+    "indices": [5, 4, 3, 2, 1, 0],
+    "input": [0],
+    "reversed": true,
+    "pieces": [
+      {
+        "group": [0, 4, 6, 7],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": false,
+            "indices": [2, 1, 0],
+            "positions": [
+              0.10000000149011612, 0.5, -0.10000000149011612, 0.5, 0.10000000149011612,
+              -0.10000000149011612, 0.10000000149011612, 0.10000000149011612, -0.10000000149011612
+            ]
+          },
+          {
+            "skin": false,
+            "enabled": true,
+            "indices": [0, 3, 1, 0, 1, 2, 3, 2, 1, 0, 2, 3],
+            "positions": [0, 0, 0, 0, 0, -1, 1, 0, 0, 0, 1, 0]
+          }
+        ]
+      },
+      {
+        "group": [1, 2, 3, 5],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": false,
+            "indices": [2, 1, 0],
+            "positions": [
+              0.10000000149011612, 0.5, 0.10000000149011612, 0.5, 0.10000000149011612,
+              0.10000000149011612, 0.10000000149011612, 0.10000000149011612, 0.10000000149011612
+            ]
+          },
+          {
+            "skin": false,
+            "enabled": true,
+            "indices": [3, 0, 2, 3, 2, 1, 0, 1, 2, 3, 1, 0],
+            "positions": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 5,
+    "enabled": false,
+    "subset": "bridge",
+    "vertices": [
+      0.1, 0.5, -0.1, 0.5, 0.1, -0.1, 0.1, 0.1, -0.1, 0.1, 0.5, 0.1, 0.5, 0.1, 0.1, 0.1, 0.1, 0.1
+    ],
+    "indices": [5, 4, 3, 2, 1, 0, 4, 3, 2],
+    "input": [0],
+    "reversed": true,
+    "pieces": [
+      {
+        "group": [0, 4, 6, 7],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": false,
+            "indices": [2, 1, 0],
+            "positions": [
+              0.10000000149011612, 0.5, -0.10000000149011612, 0.5, 0.10000000149011612,
+              -0.10000000149011612, 0.10000000149011612, 0.10000000149011612, -0.10000000149011612
+            ]
+          },
+          {
+            "skin": false,
+            "enabled": true,
+            "indices": [0, 3, 1, 0, 1, 2, 3, 2, 1, 0, 2, 3],
+            "positions": [0, 0, 0, 0, 0, -1, 1, 0, 0, 0, 1, 0]
+          }
+        ]
+      },
+      {
+        "group": [1, 2, 3, 5],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": false,
+            "indices": [2, 1, 0, 1, 0, 3],
+            "positions": [
+              0.10000000149011612, 0.5, 0.10000000149011612, 0.5, 0.10000000149011612,
+              0.10000000149011612, 0.10000000149011612, 0.10000000149011612, 0.10000000149011612,
+              0.10000000149011612, 0.10000000149011612, -0.10000000149011612
+            ]
+          },
+          {
+            "skin": false,
+            "enabled": true,
+            "indices": [3, 0, 2, 3, 2, 1, 0, 1, 2, 3, 1, 0],
+            "positions": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 5,
+    "enabled": false,
+    "subset": "left",
+    "vertices": [
+      0.1, 0.5, -0.1, 0.5, 0.1, -0.1, 0.1, 0.1, -0.1, 0.1, 0.5, 0.1, 0.5, 0.1, 0.1, 0.1, 0.1, 0.1
+    ],
+    "indices": [5, 4, 3],
+    "input": [0],
+    "reversed": true,
+    "pieces": [
+      {
+        "group": [0, 4, 6, 7],
+        "meshes": [
+          {
+            "skin": false,
+            "enabled": true,
+            "indices": [0, 3, 1, 0, 1, 2, 3, 2, 1, 0, 2, 3],
+            "positions": [0, 0, 0, 0, 0, -1, 1, 0, 0, 0, 1, 0]
+          }
+        ]
+      },
+      {
+        "group": [1, 2, 3, 5],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": false,
+            "indices": [2, 1, 0],
+            "positions": [
+              0.10000000149011612, 0.5, 0.10000000149011612, 0.5, 0.10000000149011612,
+              0.10000000149011612, 0.10000000149011612, 0.10000000149011612, 0.10000000149011612
+            ]
+          },
+          {
+            "skin": false,
+            "enabled": true,
+            "indices": [3, 0, 2, 3, 2, 1, 0, 1, 2, 3, 1, 0],
+            "positions": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 5,
+    "enabled": false,
+    "subset": "right",
+    "vertices": [
+      0.1, 0.5, -0.1, 0.5, 0.1, -0.1, 0.1, 0.1, -0.1, 0.1, 0.5, 0.1, 0.5, 0.1, 0.1, 0.1, 0.1, 0.1
+    ],
+    "indices": [2, 1, 0],
+    "input": [0],
+    "reversed": true,
+    "pieces": [
+      {
+        "group": [0, 4, 6, 7],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": false,
+            "indices": [2, 1, 0],
+            "positions": [
+              0.10000000149011612, 0.5, -0.10000000149011612, 0.5, 0.10000000149011612,
+              -0.10000000149011612, 0.10000000149011612, 0.10000000149011612, -0.10000000149011612
+            ]
+          },
+          {
+            "skin": false,
+            "enabled": true,
+            "indices": [0, 3, 1, 0, 1, 2, 3, 2, 1, 0, 2, 3],
+            "positions": [0, 0, 0, 0, 0, -1, 1, 0, 0, 0, 1, 0]
+          }
+        ]
+      },
+      {
+        "group": [1, 2, 3, 5],
+        "meshes": [
+          {
+            "skin": false,
+            "enabled": true,
+            "indices": [3, 0, 2, 3, 2, 1, 0, 1, 2, 3, 1, 0],
+            "positions": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 5,
+    "enabled": true,
+    "subset": "both",
+    "vertices": [
+      0.1, 0.5, -0.1, 0.5, 0.1, -0.1, 0.1, 0.1, -0.1, 0.1, 0.5, 0.1, 0.5, 0.1, 0.1, 0.1, 0.1, 0.1
+    ],
+    "indices": [5, 4, 3, 2, 1, 0],
+    "input": [0],
+    "reversed": true,
+    "pieces": [
+      {
+        "group": [0, 4, 6, 7],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": true,
+            "indices": [2, 1, 0],
+            "positions": [
+              0.10000000149011612, 0.5, -0.10000000149011612, 0.5, 0.10000000149011612,
+              -0.10000000149011612, 0.10000000149011612, 0.10000000149011612, -0.10000000149011612
+            ]
+          }
+        ]
+      },
+      {
+        "group": [1, 2, 3, 5],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": true,
+            "indices": [2, 1, 0],
+            "positions": [
+              0.10000000149011612, 0.5, 0.10000000149011612, 0.5, 0.10000000149011612,
+              0.10000000149011612, 0.10000000149011612, 0.10000000149011612, 0.10000000149011612
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 5,
+    "enabled": true,
+    "subset": "bridge",
+    "vertices": [
+      0.1, 0.5, -0.1, 0.5, 0.1, -0.1, 0.1, 0.1, -0.1, 0.1, 0.5, 0.1, 0.5, 0.1, 0.1, 0.1, 0.1, 0.1
+    ],
+    "indices": [5, 4, 3, 2, 1, 0, 4, 3, 2],
+    "input": [0],
+    "reversed": true,
+    "pieces": [
+      {
+        "group": [0, 4, 6, 7],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": true,
+            "indices": [2, 1, 0],
+            "positions": [
+              0.10000000149011612, 0.5, -0.10000000149011612, 0.5, 0.10000000149011612,
+              -0.10000000149011612, 0.10000000149011612, 0.10000000149011612, -0.10000000149011612
+            ]
+          }
+        ]
+      },
+      {
+        "group": [1, 2, 3, 5],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": true,
+            "indices": [2, 1, 0, 1, 0, 3],
+            "positions": [
+              0.10000000149011612, 0.5, 0.10000000149011612, 0.5, 0.10000000149011612,
+              0.10000000149011612, 0.10000000149011612, 0.10000000149011612, 0.10000000149011612,
+              0.10000000149011612, 0.10000000149011612, -0.10000000149011612
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 5,
+    "enabled": true,
+    "subset": "left",
+    "vertices": [
+      0.1, 0.5, -0.1, 0.5, 0.1, -0.1, 0.1, 0.1, -0.1, 0.1, 0.5, 0.1, 0.5, 0.1, 0.1, 0.1, 0.1, 0.1
+    ],
+    "indices": [5, 4, 3],
+    "input": [0],
+    "reversed": true,
+    "pieces": [
+      { "group": [0, 4, 6, 7], "meshes": [] },
+      {
+        "group": [1, 2, 3, 5],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": false,
+            "indices": [2, 1, 0],
+            "positions": [
+              0.10000000149011612, 0.5, 0.10000000149011612, 0.5, 0.10000000149011612,
+              0.10000000149011612, 0.10000000149011612, 0.10000000149011612, 0.10000000149011612
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 5,
+    "enabled": true,
+    "subset": "right",
+    "vertices": [
+      0.1, 0.5, -0.1, 0.5, 0.1, -0.1, 0.1, 0.1, -0.1, 0.1, 0.5, 0.1, 0.5, 0.1, 0.1, 0.1, 0.1, 0.1
+    ],
+    "indices": [2, 1, 0],
+    "input": [0],
+    "reversed": true,
+    "pieces": [
+      {
+        "group": [0, 4, 6, 7],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": true,
+            "indices": [2, 1, 0],
+            "positions": [
+              0.10000000149011612, 0.5, -0.10000000149011612, 0.5, 0.10000000149011612,
+              -0.10000000149011612, 0.10000000149011612, 0.10000000149011612, -0.10000000149011612
+            ]
+          }
+        ]
+      },
+      { "group": [1, 2, 3, 5], "meshes": [] }
+    ]
+  },
+  {
+    "n": 5,
+    "enabled": false,
+    "subset": "both",
+    "vertices": [
+      0.1, 0.1, 0.1, 0.5, 0.1, 0.1, 0.1, 0.5, 0.1, 0.1, 0.1, -0.1, 0.5, 0.1, -0.1, 0.1, 0.5, -0.1
+    ],
+    "indices": [0, 1, 2, 3, 4, 5],
+    "input": [1],
+    "reversed": false,
+    "pieces": [
+      {
+        "group": [0, 4, 6, 7],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": false,
+            "indices": [0, 1, 2],
+            "positions": [
+              0.10000000149011612, 0.10000000149011612, -0.10000000149011612, 0.5,
+              0.10000000149011612, -0.10000000149011612, 0.10000000149011612, 0.5,
+              -0.10000000149011612
+            ]
+          },
+          {
+            "skin": false,
+            "enabled": true,
+            "indices": [0, 3, 1, 0, 1, 2, 3, 2, 1, 0, 2, 3],
+            "positions": [0, 0, 0, 0, 0, -1, 1, 0, 0, 0, 1, 0]
+          }
+        ]
+      },
+      {
+        "group": [1, 2, 3, 5],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": false,
+            "indices": [0, 1, 2],
+            "positions": [
+              0.10000000149011612, 0.10000000149011612, 0.10000000149011612, 0.5,
+              0.10000000149011612, 0.10000000149011612, 0.10000000149011612, 0.5,
+              0.10000000149011612
+            ]
+          },
+          {
+            "skin": false,
+            "enabled": true,
+            "indices": [3, 0, 2, 3, 2, 1, 0, 1, 2, 3, 1, 0],
+            "positions": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 5,
+    "enabled": false,
+    "subset": "bridge",
+    "vertices": [
+      0.1, 0.1, 0.1, 0.5, 0.1, 0.1, 0.1, 0.5, 0.1, 0.1, 0.1, -0.1, 0.5, 0.1, -0.1, 0.1, 0.5, -0.1
+    ],
+    "indices": [0, 1, 2, 3, 4, 5, 1, 2, 3],
+    "input": [1],
+    "reversed": false,
+    "pieces": [
+      {
+        "group": [0, 4, 6, 7],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": false,
+            "indices": [0, 1, 2],
+            "positions": [
+              0.10000000149011612, 0.10000000149011612, -0.10000000149011612, 0.5,
+              0.10000000149011612, -0.10000000149011612, 0.10000000149011612, 0.5,
+              -0.10000000149011612
+            ]
+          },
+          {
+            "skin": false,
+            "enabled": true,
+            "indices": [0, 3, 1, 0, 1, 2, 3, 2, 1, 0, 2, 3],
+            "positions": [0, 0, 0, 0, 0, -1, 1, 0, 0, 0, 1, 0]
+          }
+        ]
+      },
+      {
+        "group": [1, 2, 3, 5],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": false,
+            "indices": [0, 1, 2, 1, 2, 3],
+            "positions": [
+              0.10000000149011612, 0.10000000149011612, 0.10000000149011612, 0.5,
+              0.10000000149011612, 0.10000000149011612, 0.10000000149011612, 0.5,
+              0.10000000149011612, 0.10000000149011612, 0.10000000149011612, -0.10000000149011612
+            ]
+          },
+          {
+            "skin": false,
+            "enabled": true,
+            "indices": [3, 0, 2, 3, 2, 1, 0, 1, 2, 3, 1, 0],
+            "positions": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 5,
+    "enabled": false,
+    "subset": "left",
+    "vertices": [
+      0.1, 0.1, 0.1, 0.5, 0.1, 0.1, 0.1, 0.5, 0.1, 0.1, 0.1, -0.1, 0.5, 0.1, -0.1, 0.1, 0.5, -0.1
+    ],
+    "indices": [0, 1, 2],
+    "input": [1],
+    "reversed": false,
+    "pieces": [
+      {
+        "group": [0, 4, 6, 7],
+        "meshes": [
+          {
+            "skin": false,
+            "enabled": true,
+            "indices": [0, 3, 1, 0, 1, 2, 3, 2, 1, 0, 2, 3],
+            "positions": [0, 0, 0, 0, 0, -1, 1, 0, 0, 0, 1, 0]
+          }
+        ]
+      },
+      {
+        "group": [1, 2, 3, 5],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": false,
+            "indices": [0, 1, 2],
+            "positions": [
+              0.10000000149011612, 0.10000000149011612, 0.10000000149011612, 0.5,
+              0.10000000149011612, 0.10000000149011612, 0.10000000149011612, 0.5,
+              0.10000000149011612
+            ]
+          },
+          {
+            "skin": false,
+            "enabled": true,
+            "indices": [3, 0, 2, 3, 2, 1, 0, 1, 2, 3, 1, 0],
+            "positions": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 5,
+    "enabled": false,
+    "subset": "right",
+    "vertices": [
+      0.1, 0.1, 0.1, 0.5, 0.1, 0.1, 0.1, 0.5, 0.1, 0.1, 0.1, -0.1, 0.5, 0.1, -0.1, 0.1, 0.5, -0.1
+    ],
+    "indices": [3, 4, 5],
+    "input": [1],
+    "reversed": false,
+    "pieces": [
+      {
+        "group": [0, 4, 6, 7],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": false,
+            "indices": [0, 1, 2],
+            "positions": [
+              0.10000000149011612, 0.10000000149011612, -0.10000000149011612, 0.5,
+              0.10000000149011612, -0.10000000149011612, 0.10000000149011612, 0.5,
+              -0.10000000149011612
+            ]
+          },
+          {
+            "skin": false,
+            "enabled": true,
+            "indices": [0, 3, 1, 0, 1, 2, 3, 2, 1, 0, 2, 3],
+            "positions": [0, 0, 0, 0, 0, -1, 1, 0, 0, 0, 1, 0]
+          }
+        ]
+      },
+      {
+        "group": [1, 2, 3, 5],
+        "meshes": [
+          {
+            "skin": false,
+            "enabled": true,
+            "indices": [3, 0, 2, 3, 2, 1, 0, 1, 2, 3, 1, 0],
+            "positions": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 5,
+    "enabled": true,
+    "subset": "both",
+    "vertices": [
+      0.1, 0.1, 0.1, 0.5, 0.1, 0.1, 0.1, 0.5, 0.1, 0.1, 0.1, -0.1, 0.5, 0.1, -0.1, 0.1, 0.5, -0.1
+    ],
+    "indices": [0, 1, 2, 3, 4, 5],
+    "input": [1],
+    "reversed": false,
+    "pieces": [
+      {
+        "group": [0, 4, 6, 7],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": true,
+            "indices": [0, 1, 2],
+            "positions": [
+              0.10000000149011612, 0.10000000149011612, -0.10000000149011612, 0.5,
+              0.10000000149011612, -0.10000000149011612, 0.10000000149011612, 0.5,
+              -0.10000000149011612
+            ]
+          }
+        ]
+      },
+      {
+        "group": [1, 2, 3, 5],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": true,
+            "indices": [0, 1, 2],
+            "positions": [
+              0.10000000149011612, 0.10000000149011612, 0.10000000149011612, 0.5,
+              0.10000000149011612, 0.10000000149011612, 0.10000000149011612, 0.5,
+              0.10000000149011612
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 5,
+    "enabled": true,
+    "subset": "bridge",
+    "vertices": [
+      0.1, 0.1, 0.1, 0.5, 0.1, 0.1, 0.1, 0.5, 0.1, 0.1, 0.1, -0.1, 0.5, 0.1, -0.1, 0.1, 0.5, -0.1
+    ],
+    "indices": [0, 1, 2, 3, 4, 5, 1, 2, 3],
+    "input": [1],
+    "reversed": false,
+    "pieces": [
+      {
+        "group": [0, 4, 6, 7],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": true,
+            "indices": [0, 1, 2],
+            "positions": [
+              0.10000000149011612, 0.10000000149011612, -0.10000000149011612, 0.5,
+              0.10000000149011612, -0.10000000149011612, 0.10000000149011612, 0.5,
+              -0.10000000149011612
+            ]
+          }
+        ]
+      },
+      {
+        "group": [1, 2, 3, 5],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": true,
+            "indices": [0, 1, 2, 1, 2, 3],
+            "positions": [
+              0.10000000149011612, 0.10000000149011612, 0.10000000149011612, 0.5,
+              0.10000000149011612, 0.10000000149011612, 0.10000000149011612, 0.5,
+              0.10000000149011612, 0.10000000149011612, 0.10000000149011612, -0.10000000149011612
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 5,
+    "enabled": true,
+    "subset": "left",
+    "vertices": [
+      0.1, 0.1, 0.1, 0.5, 0.1, 0.1, 0.1, 0.5, 0.1, 0.1, 0.1, -0.1, 0.5, 0.1, -0.1, 0.1, 0.5, -0.1
+    ],
+    "indices": [0, 1, 2],
+    "input": [1],
+    "reversed": false,
+    "pieces": [
+      { "group": [0, 4, 6, 7], "meshes": [] },
+      {
+        "group": [1, 2, 3, 5],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": false,
+            "indices": [0, 1, 2],
+            "positions": [
+              0.10000000149011612, 0.10000000149011612, 0.10000000149011612, 0.5,
+              0.10000000149011612, 0.10000000149011612, 0.10000000149011612, 0.5,
+              0.10000000149011612
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 5,
+    "enabled": true,
+    "subset": "right",
+    "vertices": [
+      0.1, 0.1, 0.1, 0.5, 0.1, 0.1, 0.1, 0.5, 0.1, 0.1, 0.1, -0.1, 0.5, 0.1, -0.1, 0.1, 0.5, -0.1
+    ],
+    "indices": [3, 4, 5],
+    "input": [1],
+    "reversed": false,
+    "pieces": [
+      {
+        "group": [0, 4, 6, 7],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": true,
+            "indices": [0, 1, 2],
+            "positions": [
+              0.10000000149011612, 0.10000000149011612, -0.10000000149011612, 0.5,
+              0.10000000149011612, -0.10000000149011612, 0.10000000149011612, 0.5,
+              -0.10000000149011612
+            ]
+          }
+        ]
+      },
+      { "group": [1, 2, 3, 5], "meshes": [] }
+    ]
+  },
+  {
+    "n": 5,
+    "enabled": false,
+    "subset": "both",
+    "vertices": [
+      0.1, 0.5, -0.1, 0.5, 0.1, -0.1, 0.1, 0.1, -0.1, 0.1, 0.5, 0.1, 0.5, 0.1, 0.1, 0.1, 0.1, 0.1
+    ],
+    "indices": [5, 4, 3, 2, 1, 0],
+    "input": [1],
+    "reversed": true,
+    "pieces": [
+      {
+        "group": [0, 4, 6, 7],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": false,
+            "indices": [2, 1, 0],
+            "positions": [
+              0.10000000149011612, 0.5, -0.10000000149011612, 0.5, 0.10000000149011612,
+              -0.10000000149011612, 0.10000000149011612, 0.10000000149011612, -0.10000000149011612
+            ]
+          },
+          {
+            "skin": false,
+            "enabled": true,
+            "indices": [0, 3, 1, 0, 1, 2, 3, 2, 1, 0, 2, 3],
+            "positions": [0, 0, 0, 0, 0, -1, 1, 0, 0, 0, 1, 0]
+          }
+        ]
+      },
+      {
+        "group": [1, 2, 3, 5],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": false,
+            "indices": [2, 1, 0],
+            "positions": [
+              0.10000000149011612, 0.5, 0.10000000149011612, 0.5, 0.10000000149011612,
+              0.10000000149011612, 0.10000000149011612, 0.10000000149011612, 0.10000000149011612
+            ]
+          },
+          {
+            "skin": false,
+            "enabled": true,
+            "indices": [3, 0, 2, 3, 2, 1, 0, 1, 2, 3, 1, 0],
+            "positions": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 5,
+    "enabled": false,
+    "subset": "bridge",
+    "vertices": [
+      0.1, 0.5, -0.1, 0.5, 0.1, -0.1, 0.1, 0.1, -0.1, 0.1, 0.5, 0.1, 0.5, 0.1, 0.1, 0.1, 0.1, 0.1
+    ],
+    "indices": [5, 4, 3, 2, 1, 0, 4, 3, 2],
+    "input": [1],
+    "reversed": true,
+    "pieces": [
+      {
+        "group": [0, 4, 6, 7],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": false,
+            "indices": [2, 1, 0],
+            "positions": [
+              0.10000000149011612, 0.5, -0.10000000149011612, 0.5, 0.10000000149011612,
+              -0.10000000149011612, 0.10000000149011612, 0.10000000149011612, -0.10000000149011612
+            ]
+          },
+          {
+            "skin": false,
+            "enabled": true,
+            "indices": [0, 3, 1, 0, 1, 2, 3, 2, 1, 0, 2, 3],
+            "positions": [0, 0, 0, 0, 0, -1, 1, 0, 0, 0, 1, 0]
+          }
+        ]
+      },
+      {
+        "group": [1, 2, 3, 5],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": false,
+            "indices": [2, 1, 0, 1, 0, 3],
+            "positions": [
+              0.10000000149011612, 0.5, 0.10000000149011612, 0.5, 0.10000000149011612,
+              0.10000000149011612, 0.10000000149011612, 0.10000000149011612, 0.10000000149011612,
+              0.10000000149011612, 0.10000000149011612, -0.10000000149011612
+            ]
+          },
+          {
+            "skin": false,
+            "enabled": true,
+            "indices": [3, 0, 2, 3, 2, 1, 0, 1, 2, 3, 1, 0],
+            "positions": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 5,
+    "enabled": false,
+    "subset": "left",
+    "vertices": [
+      0.1, 0.5, -0.1, 0.5, 0.1, -0.1, 0.1, 0.1, -0.1, 0.1, 0.5, 0.1, 0.5, 0.1, 0.1, 0.1, 0.1, 0.1
+    ],
+    "indices": [5, 4, 3],
+    "input": [1],
+    "reversed": true,
+    "pieces": [
+      {
+        "group": [0, 4, 6, 7],
+        "meshes": [
+          {
+            "skin": false,
+            "enabled": true,
+            "indices": [0, 3, 1, 0, 1, 2, 3, 2, 1, 0, 2, 3],
+            "positions": [0, 0, 0, 0, 0, -1, 1, 0, 0, 0, 1, 0]
+          }
+        ]
+      },
+      {
+        "group": [1, 2, 3, 5],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": false,
+            "indices": [2, 1, 0],
+            "positions": [
+              0.10000000149011612, 0.5, 0.10000000149011612, 0.5, 0.10000000149011612,
+              0.10000000149011612, 0.10000000149011612, 0.10000000149011612, 0.10000000149011612
+            ]
+          },
+          {
+            "skin": false,
+            "enabled": true,
+            "indices": [3, 0, 2, 3, 2, 1, 0, 1, 2, 3, 1, 0],
+            "positions": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 5,
+    "enabled": false,
+    "subset": "right",
+    "vertices": [
+      0.1, 0.5, -0.1, 0.5, 0.1, -0.1, 0.1, 0.1, -0.1, 0.1, 0.5, 0.1, 0.5, 0.1, 0.1, 0.1, 0.1, 0.1
+    ],
+    "indices": [2, 1, 0],
+    "input": [1],
+    "reversed": true,
+    "pieces": [
+      {
+        "group": [0, 4, 6, 7],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": false,
+            "indices": [2, 1, 0],
+            "positions": [
+              0.10000000149011612, 0.5, -0.10000000149011612, 0.5, 0.10000000149011612,
+              -0.10000000149011612, 0.10000000149011612, 0.10000000149011612, -0.10000000149011612
+            ]
+          },
+          {
+            "skin": false,
+            "enabled": true,
+            "indices": [0, 3, 1, 0, 1, 2, 3, 2, 1, 0, 2, 3],
+            "positions": [0, 0, 0, 0, 0, -1, 1, 0, 0, 0, 1, 0]
+          }
+        ]
+      },
+      {
+        "group": [1, 2, 3, 5],
+        "meshes": [
+          {
+            "skin": false,
+            "enabled": true,
+            "indices": [3, 0, 2, 3, 2, 1, 0, 1, 2, 3, 1, 0],
+            "positions": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 5,
+    "enabled": true,
+    "subset": "both",
+    "vertices": [
+      0.1, 0.5, -0.1, 0.5, 0.1, -0.1, 0.1, 0.1, -0.1, 0.1, 0.5, 0.1, 0.5, 0.1, 0.1, 0.1, 0.1, 0.1
+    ],
+    "indices": [5, 4, 3, 2, 1, 0],
+    "input": [1],
+    "reversed": true,
+    "pieces": [
+      {
+        "group": [0, 4, 6, 7],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": true,
+            "indices": [2, 1, 0],
+            "positions": [
+              0.10000000149011612, 0.5, -0.10000000149011612, 0.5, 0.10000000149011612,
+              -0.10000000149011612, 0.10000000149011612, 0.10000000149011612, -0.10000000149011612
+            ]
+          }
+        ]
+      },
+      {
+        "group": [1, 2, 3, 5],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": true,
+            "indices": [2, 1, 0],
+            "positions": [
+              0.10000000149011612, 0.5, 0.10000000149011612, 0.5, 0.10000000149011612,
+              0.10000000149011612, 0.10000000149011612, 0.10000000149011612, 0.10000000149011612
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 5,
+    "enabled": true,
+    "subset": "bridge",
+    "vertices": [
+      0.1, 0.5, -0.1, 0.5, 0.1, -0.1, 0.1, 0.1, -0.1, 0.1, 0.5, 0.1, 0.5, 0.1, 0.1, 0.1, 0.1, 0.1
+    ],
+    "indices": [5, 4, 3, 2, 1, 0, 4, 3, 2],
+    "input": [1],
+    "reversed": true,
+    "pieces": [
+      {
+        "group": [0, 4, 6, 7],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": true,
+            "indices": [2, 1, 0],
+            "positions": [
+              0.10000000149011612, 0.5, -0.10000000149011612, 0.5, 0.10000000149011612,
+              -0.10000000149011612, 0.10000000149011612, 0.10000000149011612, -0.10000000149011612
+            ]
+          }
+        ]
+      },
+      {
+        "group": [1, 2, 3, 5],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": true,
+            "indices": [2, 1, 0, 1, 0, 3],
+            "positions": [
+              0.10000000149011612, 0.5, 0.10000000149011612, 0.5, 0.10000000149011612,
+              0.10000000149011612, 0.10000000149011612, 0.10000000149011612, 0.10000000149011612,
+              0.10000000149011612, 0.10000000149011612, -0.10000000149011612
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 5,
+    "enabled": true,
+    "subset": "left",
+    "vertices": [
+      0.1, 0.5, -0.1, 0.5, 0.1, -0.1, 0.1, 0.1, -0.1, 0.1, 0.5, 0.1, 0.5, 0.1, 0.1, 0.1, 0.1, 0.1
+    ],
+    "indices": [5, 4, 3],
+    "input": [1],
+    "reversed": true,
+    "pieces": [
+      { "group": [0, 4, 6, 7], "meshes": [] },
+      {
+        "group": [1, 2, 3, 5],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": false,
+            "indices": [2, 1, 0],
+            "positions": [
+              0.10000000149011612, 0.5, 0.10000000149011612, 0.5, 0.10000000149011612,
+              0.10000000149011612, 0.10000000149011612, 0.10000000149011612, 0.10000000149011612
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "n": 5,
+    "enabled": true,
+    "subset": "right",
+    "vertices": [
+      0.1, 0.5, -0.1, 0.5, 0.1, -0.1, 0.1, 0.1, -0.1, 0.1, 0.5, 0.1, 0.5, 0.1, 0.1, 0.1, 0.1, 0.1
+    ],
+    "indices": [2, 1, 0],
+    "input": [1],
+    "reversed": true,
+    "pieces": [
+      {
+        "group": [0, 4, 6, 7],
+        "meshes": [
+          {
+            "skin": true,
+            "enabled": true,
+            "indices": [2, 1, 0],
+            "positions": [
+              0.10000000149011612, 0.5, -0.10000000149011612, 0.5, 0.10000000149011612,
+              -0.10000000149011612, 0.10000000149011612, 0.10000000149011612, -0.10000000149011612
+            ]
+          }
+        ]
+      },
+      { "group": [1, 2, 3, 5], "meshes": [] }
+    ]
+  }
+]

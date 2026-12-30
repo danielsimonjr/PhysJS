@@ -24,6 +24,7 @@ import {
   getWheelState,
   replaceJoint,
 } from './joints/joints';
+import { alignment, pinRates } from './joints/pin-bushing';
 import { applySoil, type Soil, type SoilContact } from './soil';
 import { readValue } from './world/validate';
 import { addBody, getAngularVelocity, getLinearVelocity } from './world/bodies';
@@ -75,7 +76,7 @@ export interface TrackBogieOptions {
   readonly limits: NumericInput;
 }
 
-/** One rigid connector spans the two outboard pin rows of each double-pin pitch. */
+/** Double-pin track with a spanning connector or two independent outboard links. */
 export interface DoublePinTrackOptions {
   /** Distance along the connector between its two hinges (m), less than one pitch. */
   readonly length: number;
@@ -83,12 +84,28 @@ export interface DoublePinTrackOptions {
   readonly spacing: number;
   /** Radius of the rounded engagement surfaces on each pin end (m). */
   readonly radius: number;
-  /** Mass of the complete connector, including both outboard sides (kg). */
+  /** Connector bodies per pitch. Choose 1 for a spanning bar (default) or 2 for separate sides. */
+  readonly connectorCount?: number;
+  /** Mass of each connector body (kg). */
   readonly mass: number;
-  /** Principal moments of the complete connector in local XYZ order (kg m²). */
+  /** Principal moments of each connector body in local XYZ order (kg m²). */
   readonly inertia: NumericInput;
   /** Optional moments of one shoe (kg m²). Defaults to the uniform tread box. */
   readonly shoeInertia?: NumericInput;
+}
+
+/** Spring and damper coefficients of each track hinge, excluding free pitch. */
+export interface TrackPinBushingOptions {
+  /** Default backward Euler. Linearized retains the entering viscous load. */
+  readonly integration?: 'implicit' | 'linearized';
+  /** Isotropic translation stiffness (N/m). */
+  readonly stiffness: number;
+  /** Viscous coefficient in each translation direction (N s/m). Default zero. */
+  readonly damping?: number;
+  /** Resistance to pin axis misalignment (N m/rad). */
+  readonly tiltStiffness: number;
+  /** Viscous coefficient about each transverse axis (N m s/rad). Default zero. */
+  readonly tiltDamping?: number;
 }
 
 /** One track, mounted in the chassis frame with +Y up and +Z forward. */
@@ -97,8 +114,21 @@ export interface ArticulatedTrackOptions {
   readonly center: NumericInput;
   /** Straight pitch from one shoe to the next (m), including any connector. */
   readonly pitch: number;
-  /** Add a moving connector and a second hinge per pitch. Default single pin. */
+  /** Insert one or two connector bodies between neighboring shoes. Default single pin. */
   readonly doublePin?: DoublePinTrackOptions;
+  /** Replace rigid pin translation and tilt constraints with compliant bearings. */
+  readonly pinBushing?: TrackPinBushingOptions;
+  /** Optional torsional resistance at every physical hinge between track links. */
+  readonly pinBending?: {
+    /** Default implicit. Sampled holds the entering torque constant for one solve. */
+    readonly integration?: 'implicit' | 'sampled';
+    /** Positive torsion spring rate per pin (N m/rad). */
+    readonly stiffness: number;
+    /** Viscous coefficient per pin (N m s/rad). Defaults to zero. */
+    readonly damping?: number;
+    /** Relative pitch about local +X (rad) at zero spring torque. Defaults to straight. */
+    readonly restAngle?: number;
+  };
   /** Even number of teeth on the rear sprocket. */
   readonly teeth: number;
   /** Number of shoes along each initial straight run. */
@@ -161,13 +191,17 @@ export interface ArticulatedTrack {
   /** Independent swinging carriers, in road-wheel order from rear to front. */
   readonly arms?: readonly TrackArm[];
   readonly shoes: readonly BodyHandle[];
-  /** Connector i follows shoe i. Present only for double-pin tracks. */
+  /** Connectors follow each shoe in belt order, left then right for a pair. */
   readonly doublePin?: {
     readonly length: number;
+    /** Distance between pin rows (m), present only for two separate connectors. */
+    readonly pairSpacing?: number;
     readonly connectors: readonly BodyHandle[];
   };
-  /** In belt order. Single-pin i leads to the next shoe. Double-pin 2i
-   * leads to connector i and 2i+1 leads from there to the next shoe. */
+  /** Present when the hinges were assembled with torsional resistance. */
+  readonly pinBending?: true;
+  /** Single-pin i leads to the next shoe. In double-pin layouts 2i leads
+   * to connector i and 2i+1 leads from it to the next shoe. */
   readonly pins: readonly JointHandle[];
 }
 
@@ -178,9 +212,50 @@ export interface TrackPinState {
   readonly gap: number;
   /** Signed pull on the preceding link along its local −Z, in N (double-pin only). */
   readonly tension?: number;
+  /** Current deformation and loss of a connected compliant bearing. */
+  readonly bushing?: {
+    readonly integration: 'implicit' | 'linearized';
+    /** Current material force and tilt couple on the following link, in world N and N m. */
+    readonly force: readonly number[];
+    readonly torque: readonly number[];
+    /** Displacement of following anchor from preceding anchor in world coordinates (m). */
+    readonly displacement: readonly number[];
+    /** Relative velocity at the following anchor in world coordinates (m/s). */
+    readonly velocity: readonly number[];
+    /** Angle between pin axes (rad) and transverse angular speed (rad/s). */
+    readonly tilt: number;
+    readonly tiltSpeed: number;
+    /** Stored energy (J) and viscous loss (W), excluding any pitch resistance. */
+    readonly elasticEnergy: number;
+    readonly dampingPower: number;
+  };
+  /** Live bending state for a connected torsion pin. */
+  readonly bending?: {
+    readonly integration: 'implicit' | 'sampled';
+    /** Relative pitch above the rest angle (rad) and relative rate (rad/s). */
+    readonly deflection: number;
+    readonly speed: number;
+    /** Last step's mean bending torque on the next link about +X (N m). */
+    readonly torque: number;
+    /** Stored spring energy (J) and current viscous dissipation (W). */
+    readonly elasticEnergy: number;
+    readonly dampingPower: number;
+  };
   /** Previous step's reaction on the next link in world coordinates (N, N m). */
   readonly force: readonly number[];
   readonly torque: readonly number[];
+}
+
+/** Resultant on the following link(s) at a pair of outboard pins. */
+export interface TrackPinPairState {
+  readonly activePins: number;
+  /** Midpoint of the two following-link anchors in world coordinates (m). */
+  readonly point: readonly number[];
+  /** Net force (N) and net moment about point (N m), in world coordinates. */
+  readonly force: readonly number[];
+  readonly torque: readonly number[];
+  /** Sum of signed tensions in the two preceding links' tangent frames (N). */
+  readonly tension: number;
 }
 
 /** Measured state of an articulated track. */
@@ -192,6 +267,8 @@ export interface ArticulatedTrackState {
   /** Mean shoe velocity along the local belt tangent relative to the chassis (m/s). */
   readonly speed: number;
   readonly pins: readonly TrackPinState[];
+  /** Paired connectors only. Stations 2i and 2i+1 flank the connector pair after shoe i. */
+  readonly pinPairs?: readonly TrackPinPairState[];
   /** Maximum gap among connected pins (m). */
   readonly maxPinGap: number;
 }
@@ -276,7 +353,10 @@ function doublePinGeometry(o: ArticulatedTrackOptions) {
     'mass',
     'inertia',
     'shoeInertia',
+    'connectorCount',
   ]);
+  const count = config.connectorCount === undefined ? 1 : config.connectorCount;
+  if (count !== 1 && count !== 2) throw new RangeError('expected one or two connector bodies');
   const span = scalar('connector length', config.length);
   const shoeSpan = scalar('distance between shoe pins', o.pitch - span);
   const spacing = scalar('connector spacing', config.spacing);
@@ -291,7 +371,7 @@ function doublePinGeometry(o: ArticulatedTrackOptions) {
   const inertia = moments('connector inertia', config.inertia);
   const shoeInertia =
     config.shoeInertia === undefined ? undefined : moments('shoe inertia', config.shoeInertia);
-  return { span, shoeSpan, spacing, radius, mass, inertia, shoeInertia };
+  return { count, span, shoeSpan, spacing, radius, mass, inertia, shoeInertia };
 }
 
 function geometry(o: ArticulatedTrackOptions) {
@@ -309,6 +389,8 @@ function geometry(o: ArticulatedTrackOptions) {
     'friction',
     'rollerFriction',
     'pinBreakForce',
+    'pinBending',
+    'pinBushing',
     'continuousDrive',
     'doublePin',
   ]);
@@ -330,13 +412,63 @@ function geometry(o: ArticulatedTrackOptions) {
   )
     throw new RangeError('invalid shoe or road wheel count');
   const connector = doublePinGeometry(o);
+  const mount = o.pinBushing;
+  let pinBushing: Required<TrackPinBushingOptions> | undefined;
+  if (mount !== undefined) {
+    fields('pin bushing', mount, [
+      'integration',
+      'stiffness',
+      'damping',
+      'tiltStiffness',
+      'tiltDamping',
+    ]);
+    if (
+      mount.integration !== undefined &&
+      mount.integration !== 'implicit' &&
+      mount.integration !== 'linearized'
+    )
+      throw new RangeError('expected implicit or linearized pin bushing');
+    pinBushing = {
+      integration: mount.integration ?? 'implicit',
+      stiffness: scalar('pin bushing stiffness', mount.stiffness),
+      damping:
+        mount.damping === undefined
+          ? 0
+          : scalar('pin bushing damping', mount.damping, 'nonNegative'),
+      tiltStiffness: scalar('pin tilt stiffness', mount.tiltStiffness),
+      tiltDamping:
+        mount.tiltDamping === undefined
+          ? 0
+          : scalar('pin tilt damping', mount.tiltDamping, 'nonNegative'),
+    };
+  }
+  const spring = o.pinBending;
+  if (spring !== undefined) {
+    fields('pin bending', spring, ['integration', 'stiffness', 'damping', 'restAngle']);
+    if (
+      spring.integration !== undefined &&
+      spring.integration !== 'implicit' &&
+      spring.integration !== 'sampled'
+    )
+      throw new RangeError('expected implicit or sampled pin bending');
+    scalar('pin stiffness', spring.stiffness);
+    if (spring.damping !== undefined) scalar('pin damping', spring.damping, 'nonNegative');
+    if (
+      spring.restAngle !== undefined &&
+      Math.abs(scalar('pin rest angle', spring.restAngle, 'finite')) >= Math.PI
+    )
+      throw new RangeError('pin rest angle must lie strictly between -π and π');
+  }
   const count = 2 * straightShoes + teeth;
   const bogie = beam(o.bogie, roadWheels);
   const arm = o.roadArm === undefined ? undefined : armGeometry(o.roadArm);
   if (arm && (!roadWheels || bogie || o.roadSuspension !== undefined))
     throw new RangeError('track arms require independent road wheels without guides or bogies');
   if (
-    count * (connector ? 2 : 1) + roadWheels + (arm ? roadWheels : bogie ? roadWheels / 2 : 0) + 2 >
+    count * (1 + (connector?.count ?? 0)) +
+      roadWheels +
+      (arm ? roadWheels : bogie ? roadWheels / 2 : 0) +
+      2 >
     MAX_BODIES
   )
     throw new RangeError('too many track bodies');
@@ -436,6 +568,7 @@ function geometry(o: ArticulatedTrackOptions) {
     center,
     count,
     connector,
+    pinBushing,
     outboard,
     shoeAngle,
     angle,
@@ -669,49 +802,90 @@ export function createArticulatedTrack(
       ]);
       return handle;
     });
+    const pairSpacing = connector?.count === 2 ? connector.spacing : undefined;
+    const offsets = pairSpacing ? [-pairSpacing / 2, pairSpacing / 2] : [0];
+    const lateral = (p: number[], offset: number) => (offset ? add(p, scale(axis, offset)) : p);
     const doublePin = connector && {
       length: connector.span,
-      connectors: hinges.map((_, i) => {
+      ...(pairSpacing !== undefined && { pairSpacing }),
+      connectors: hinges.flatMap((_, i) => {
         const link = linkPose(inside[i]!, hinges[(i + 1) % g.count]!, connector.span);
-        const handle = addBody(world, {
-          type: 'dynamic',
-          ...link,
-          mass: connector.mass,
-          inertia: connector.inertia,
-          linearVelocity: velocityAtPoint(world, chassis, link.position),
-          angularVelocity,
+        return offsets.map((offset) => {
+          const position = lateral(link.position, offset);
+          const handle = addBody(world, {
+            type: 'dynamic',
+            position,
+            rotation: link.rotation,
+            mass: connector.mass,
+            inertia: connector.inertia,
+            linearVelocity: velocityAtPoint(world, chassis, position),
+            angularVelocity,
+          });
+          const rows = pairSpacing ? [0] : [-connector.spacing / 2, connector.spacing / 2];
+          addColliders(
+            world,
+            handle,
+            rows.flatMap((x) =>
+              [-1, 1].map((end) => ({
+                shape: { type: 'sphere' as const, radius: connector.radius },
+                offset: [x, 0, (end * connector.span) / 2],
+                density: 1,
+                contributesMass: false,
+                friction: 0,
+              }))
+            )
+          );
+          return handle;
         });
-        // A single rigid connector has two ends on each side of the tread.
-        addColliders(
-          world,
-          handle,
-          [-1, 1].flatMap((side) =>
-            [-1, 1].map((end) => ({
-              shape: { type: 'sphere' as const, radius: connector.radius },
-              offset: [(side * connector.spacing) / 2, 0, (end * connector.span) / 2],
-              density: 1,
-              contributesMass: false,
-              friction: 0,
-            }))
-          )
-        );
-        return handle;
       }),
     };
-    const join = (bodyA: BodyHandle, bodyB: BodyHandle, anchorA: number[]) =>
-      addJoint(world, {
+    const spring = options.pinBending;
+    const tangent = (h: BodyHandle) => directionToWorld(bodyPose(world, h), [0, 0, 1]);
+    const bending = (a: BodyHandle, b: BodyHandle) => {
+      if (!spring) return {};
+      // A hinge's scalar coordinate starts at zero, even around the end wheels.
+      const u = tangent(a),
+        v = tangent(b);
+      const pitchAtAssembly = Math.atan2(dot(axis, cross(u, v)), dot(u, v));
+      return {
+        continuousAngle: true,
+        motorStiffness: spring.stiffness,
+        motorDamping: spring.damping ?? 0,
+        motorTarget: (spring.restAngle ?? 0) - pitchAtAssembly,
+        maxMotorTorque: Number.MAX_VALUE,
+      };
+    };
+    const join = (bodyA: BodyHandle, bodyB: BodyHandle, anchorA: number[]) => {
+      const pin = addJoint(world, {
         type: 'hinge',
         bodyA,
         bodyB,
         anchorA,
         axis,
+        ...bending(bodyA, bodyB),
         ...(options.pinBreakForce !== undefined && { breakForce: options.pinBreakForce }),
       });
+      const sampled = spring?.integration === 'sampled';
+      if (sampled || g.pinBushing) {
+        const joint = getJoint(world, pin)!;
+        replaceJoint(world, pin, {
+          ...joint,
+          ...(sampled && { servo: { ...joint.servo!, sampled: true as const } }),
+          ...(g.pinBushing && { pinBushing: g.pinBushing }),
+        });
+      }
+      return pin;
+    };
     const pins = shoes.flatMap((a, i) => {
       const next = (i + 1) % g.count;
       if (!doublePin) return [join(a, shoes[next]!, hinges[next]!)];
-      const b = doublePin.connectors[i]!;
-      return [join(a, b, inside[i]!), join(b, shoes[next]!, hinges[next]!)];
+      return offsets.flatMap((offset, k) => {
+        const b = doublePin.connectors[i * offsets.length + k]!;
+        return [
+          join(a, b, lateral(inside[i]!, offset)),
+          join(b, shoes[next]!, lateral(hinges[next]!, offset)),
+        ];
+      });
     });
     return {
       chassis,
@@ -725,6 +899,7 @@ export function createArticulatedTrack(
       ...(g.arm && { arms }),
       shoes,
       ...(doublePin && { doublePin }),
+      ...(spring && { pinBending: true as const }),
       pins,
     };
   } catch (error) {
@@ -750,33 +925,109 @@ export function getArticulatedTrackState(
     const v = sub(getLinearVelocity(world, shoes[i]!), velocityAtPoint(world, chassis, a.position));
     speed += dot(v, directionToWorld(a, [0, 0, -1]));
   }
-  const links = doublePin
-    ? poses.flatMap((shoe, i) => [shoe, bodyPose(world, doublePin.connectors[i]!)])
-    : poses;
+  const bars = doublePin?.connectors.map((body) => bodyPose(world, body));
   const shoeSpan = pitch - (doublePin?.length ?? 0);
-  const span = (i: number) => (doublePin && i % 2 === 1 ? doublePin.length : shoeSpan);
+  const spacing = doublePin?.pairSpacing;
+  const anchors: number[][] = [];
   const state = pins.map((pin, i) => {
-    const a = links[i]!,
-      b = links[(i + 1) % links.length]!;
-    const firstSpan = span(i),
-      nextSpan = span(i + 1);
-    const gap = length(
-      sub(pointToWorld(a, [0, 0, -firstSpan / 2]), pointToWorld(b, [0, 0, nextSpan / 2]))
+    const bar = Math.floor(i / 2);
+    const shoe = doublePin ? Math.floor(i / (spacing ? 4 : 2)) : i;
+    const offset = spacing ? (bar % 2 ? spacing / 2 : -spacing / 2) : 0;
+    const fromBar = doublePin && i % 2 === 1;
+    const toBar = doublePin && !fromBar;
+    const a = fromBar ? bars![bar]! : poses[shoe]!;
+    const b = toBar ? bars![bar]! : poses[(shoe + 1) % shoes.length]!;
+    const pointA = pointToWorld(
+      a,
+      fromBar ? [0, 0, -doublePin.length / 2] : [offset, 0, -shoeSpan / 2]
     );
-    const connected = getJoint(world, pin) !== undefined;
+    const pointB = pointToWorld(
+      b,
+      toBar ? [0, 0, doublePin.length / 2] : [offset, 0, shoeSpan / 2]
+    );
+    if (spacing) anchors.push(pointB);
+    const gap = length(sub(pointA, pointB));
+    const joint = getJoint(world, pin);
+    const connected = joint !== undefined;
     if (connected) maxPinGap = Math.max(maxPinGap, gap);
     const reaction = connected
       ? getJointReaction(world, pin)
       : { force: [0, 0, 0], torque: [0, 0, 0] };
+    let bushing: TrackPinState['bushing'];
+    if (joint?.pinBushing) {
+      const { stiffness, damping, tiltStiffness, tiltDamping } = joint.pinBushing;
+      const u = directionToWorld(a, joint.localAxisA),
+        v = directionToWorld(b, joint.localAxisB);
+      const tiltVector = alignment(u, v);
+      const tilt = length(tiltVector);
+      const { velocity, tiltRate } = pinRates(world, joint.bodyA, joint.bodyB, pointB, u);
+      const tiltSpeed = length(tiltRate);
+      const displacement = sub(pointB, pointA);
+      bushing = {
+        integration: joint.pinBushing.integration,
+        displacement,
+        force: add(scale(displacement, -stiffness), scale(velocity, -damping)),
+        torque: add(scale(tiltVector, -tiltStiffness), scale(tiltRate, -tiltDamping)),
+        velocity,
+        tilt,
+        tiltSpeed,
+        elasticEnergy: 0.5 * (stiffness * gap ** 2 + tiltStiffness * tilt ** 2),
+        dampingPower: damping * dot(velocity, velocity) + tiltDamping * tiltSpeed ** 2,
+      };
+    }
+    let bending: TrackPinState['bending'];
+    if (track.pinBending && joint?.servo) {
+      const { position, speed } = getJointCoordinate(world, pin);
+      const { target, stiffness, damping } = joint.servo;
+      const deflection = position - target;
+      const motor = getJointReaction(world, pin, 'motor').torque;
+      const sign = dot(motor, directionToWorld(a, joint.localAxisA)) < 0 ? -1 : 1;
+      bending = {
+        integration: joint.servo.sampled ? 'sampled' : 'implicit',
+        deflection,
+        speed,
+        torque: sign * length(motor),
+        elasticEnergy: 0.5 * stiffness * deflection ** 2,
+        dampingPower: damping * speed ** 2,
+      };
+    }
     // Reaction acts on B. Its negative acts on A, whose outgoing tangent is −Z.
     return {
       connected,
       gap,
       ...reaction,
+      ...(bushing && { bushing }),
+      ...(bending && { bending }),
       ...(doublePin && { tension: dot(reaction.force, directionToWorld(a, [0, 0, 1])) }),
     };
   });
-  return { angularVelocity, driveTorque, speed: speed / shoes.length, pins: state, maxPinGap };
+  const pinPairs =
+    spacing === undefined
+      ? undefined
+      : Array.from({ length: 2 * poses.length }, (_, j) => {
+          const left = 4 * Math.floor(j / 2) + (j % 2),
+            right = left + 2;
+          const l = state[left]!,
+            r = state[right]!;
+          const point = scale(add(anchors[left]!, anchors[right]!), 0.5);
+          // Shift both couples to the station midpoint, including unequal side loads.
+          const arm = scale(sub(anchors[left]!, anchors[right]!), 0.5);
+          return {
+            point,
+            activePins: Number(l.connected) + Number(r.connected),
+            force: add(l.force, r.force),
+            torque: add(add(l.torque, r.torque), cross(arm, sub(l.force, r.force))),
+            tension: l.tension! + r.tension!,
+          };
+        });
+  return {
+    angularVelocity,
+    driveTorque,
+    speed: speed / shoes.length,
+    pins: state,
+    maxPinGap,
+    ...(pinPairs && { pinPairs }),
+  };
 }
 
 const beamLock = JointAxesMask.LinX | JointAxesMask.LinZ | JointAxesMask.AngY | JointAxesMask.AngZ;

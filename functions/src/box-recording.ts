@@ -246,6 +246,9 @@ export interface BoxReplayOptions {
   readonly sensorState?: BoxSensorState;
   /** Sample solid event switches at each detection (default) or once per native contact lifetime. */
   readonly contactSubscriptions?: 'detection' | 'creation';
+  /** 'box' samples the custom filter once when allocating a solid contact.
+   * Requires ordered constraints and creation-time contact subscriptions. */
+  readonly contactCallbacks?: 'detection' | 'box';
   /** Padded proxies and latched switches from a native image or retained frame. */
   readonly contactState?: BoxContactState;
   /** Also apply the Box contact model in recordings with default contact tuning. */
@@ -508,6 +511,28 @@ export function checkBoxCorners(value: ChainCornerPolicy | undefined) {
 export function checkBoxContactSubscriptions(value: BoxReplayOptions['contactSubscriptions']) {
   if (value !== undefined && value !== 'detection' && value !== 'creation')
     throw new RangeError('invalid Box contact subscriptions mode');
+}
+
+export function checkContactCallbacks(
+  options: Pick<
+    BoxReplayOptions,
+    'contactCallbacks' | 'contactState' | 'contactSubscriptions' | 'constraintOrder'
+  >
+) {
+  const mode = options.contactCallbacks;
+  if (mode !== undefined && mode !== 'box' && mode !== 'detection')
+    throw new RangeError('invalid Box contact callbacks');
+  const frame = options.contactState?.filterFrame;
+  if (frame !== undefined && (!Number.isSafeInteger(frame) || frame < 0 || mode === 'detection'))
+    throw new RangeError('invalid Box contact filter checkpoint');
+  if (frame === undefined && options.contactState?.filterMoves !== undefined)
+    throw new RangeError('missing Box contact filter frame');
+  const enabled = mode === 'box' || frame !== undefined;
+  if (enabled && (options.constraintOrder !== 'box' || options.contactSubscriptions !== 'creation'))
+    throw new RangeError(
+      'Box contact callbacks require ordered constraints and creation-time subscriptions'
+    );
+  return enabled;
 }
 
 export function checkSensorTiming(
@@ -806,7 +831,8 @@ function shapeCommand(
   op: number,
   r: Payload,
   hitSpeedThreshold: number,
-  discovery?: SpatialDiscovery
+  discovery?: SpatialDiscovery,
+  allocations?: BoxContactEvents
 ) {
   const planar = world.dims === 2;
   const first = handles[0]!;
@@ -819,7 +845,7 @@ function shapeCommand(
   }
   const edit = op - (planar ? 0x5a : 0x59);
   if (edit >= 0 && edit <= (planar ? 4 : 1)) {
-    if (events.contacts) for (const h of handles) events.contacts.changed.add(h);
+    if (allocations) for (const h of handles) allocations.invalidate(h);
     const part = localGeometry(masses.frames.get(previous.body), world.dims, {
       ...boxGeometry(r, 0x40 + edit, [], [])[0]!,
       density: previous.density,
@@ -944,7 +970,7 @@ function shapeCommand(
       )
         continue;
       if (reset) {
-        events.contacts?.changed.add(h);
+        allocations?.invalidate(h);
         if (h === first && discovery) {
           discovery.detach(handles, true);
           discovery.attach(handles);
@@ -1296,16 +1322,21 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
       ? proxyDiscovery(world, shapeParts, shapeFilters, options.proxyState)
       : undefined;
   checkSensorTiming(options.sensorTiming, options.sensorCallbacks);
+  const admission = checkContactCallbacks(options);
   const directed = options.sensorCallbacks === 'box';
   const custom = options.customFilter;
   const sensorFilter = directed
     ? boxParentFilter(world, shapeFilters, custom, 'sensorQuery')
     : undefined;
-  // In directional mode defer the host sensor decision until final poses
-  // are known. The ordinary overlap cache still observes the shape masks.
+  // Directional sensor queries and allocation-time contact filters each
+  // own their host decision. Always apply the full-width mask first.
   const discrete =
-    directed && custom
-      ? boxContactFilter(world, shapeFilters, (a, b) => a.sensor || b.sensor || custom(a, b))
+    (directed || admission) && custom
+      ? boxContactFilter(
+          world,
+          shapeFilters,
+          (a, b) => (a.sensor || b.sensor ? directed : admission) || custom(a, b)
+        )
       : filtered;
   const accepts: typeof filtered = proxies
     ? (pair) => proxies.admits(pair.colliderA, pair.colliderB) && discrete(pair)
@@ -1352,17 +1383,32 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
       : undefined;
   const contacts =
     options.contactSubscriptions === 'creation'
-      ? new BoxContactEvents(world, shapeParts, surfaces, accepts, options.contactState, discovery)
+      ? new BoxContactEvents(
+          world,
+          shapeParts,
+          surfaces,
+          accepts,
+          options.contactState,
+          discovery,
+          admission ? { filters: shapeFilters, custom } : undefined
+        )
       : undefined;
+  // Ordered playback can retain physical allocations without requesting
+  // any reports. Only stage such an allocation on an actual static edit.
+  let stagedContacts: BoxContactEvents | undefined;
   const transitions =
     options.reportContactEvents && contacts
       ? new BoxTransitions(world, contacts, shapeFilters, options.contactState)
       : undefined;
   const hits = options.reportHitEvents ? new BoxHits(world, shapeFilters, surfaces) : undefined;
+  const detects: typeof filtered =
+    admission && contacts
+      ? (pair) => contacts.policy(pair.colliderA, pair.colliderB) !== false && accepts(pair)
+      : accepts;
   const events = new BoxEvents(
     world,
     shapeParts,
-    accepts,
+    detects,
     options.subscriptions,
     options.preSolve,
     contacts
@@ -1489,7 +1535,13 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
       ...(mixed && {
         [allocatedContacts]: (current: World) => {
           const active =
-            contacts ?? orderedContacts(current, shapeParts, surfaces, accepts, discovery);
+            contacts ??
+            stagedContacts ??
+            orderedContacts(current, shapeParts, surfaces, accepts, discovery);
+          if (active === stagedContacts) {
+            active.refresh(() => false, true);
+            stagedContacts = undefined;
+          }
           if (hits) hits.contacts = active;
           return active;
         },
@@ -1755,7 +1807,8 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
             op,
             r,
             hitSpeedThreshold,
-            discovery
+            discovery,
+            contacts ?? stagedContacts
           );
           if (rebuild) discovery?.attach(handles);
         }
@@ -1825,7 +1878,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
               shapeParts.delete(key);
               control.scales.delete(key);
             }
-        } else if (world.dims === 2 && op === 0x33) wakeTouching(world, body, accepts);
+        } else if (world.dims === 2 && op === 0x33) wakeTouching(world, body, detects);
         else if (world.dims === 2 && op === 0x3b) events.onBody(body, r.flag());
         else if (world.dims === 2 && op === 0x3d) {
           const factor = r.number();
@@ -1883,6 +1936,24 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
             (op === 0x22 || op === disable || op === disable + 1)
               ? [isBodyEnabled(world, body), getBodyType(world, body)]
               : undefined;
+          if (
+            op === 0x20 &&
+            (contacts || mixed) &&
+            (admission || getBodyType(world, body) === 'static')
+          ) {
+            if (!contacts && !stagedContacts) {
+              stagedContacts = new BoxContactEvents(
+                world,
+                shapeParts,
+                surfaces,
+                accepts,
+                undefined,
+                discovery
+              );
+              stagedContacts.resume();
+            }
+            (contacts ?? stagedContacts)!.beforeTransform(body);
+          }
           bodyCommand(masses, world, body, op, r, hitSpeedThreshold, mixed, orderedSweeps, islands);
           islands?.observe(body, id);
           awake?.update(body);
@@ -1896,9 +1967,10 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
               for (const [key, handles] of shapeParts)
                 if (world.colliders.byHandle.get(handles[0]!)?.body === body)
                   proxies.changed.add(key);
-            if (contacts)
+            const allocations = contacts ?? stagedContacts;
+            if (allocations)
               for (const [h, c] of world.colliders.byHandle)
-                if (c.body === body) contacts.changed.add(h);
+                if (c.body === body) allocations.invalidate(h);
           }
         }
       }
@@ -1957,6 +2029,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
     pairEvents: events.reports,
     subscriptionHistory,
     contactHistory,
+    ...(admission && { contactCallbacks: 'box' as const }),
     contactImpulseHistory,
     ...(options.reportHitEvents !== undefined && { reportHitEvents: options.reportHitEvents }),
     hitEvents: hits?.events ?? ([] as BoxHitEvent[]),

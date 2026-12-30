@@ -178,6 +178,14 @@ export interface JointRecord {
       >
     >
   >;
+  /** Compliant track hinge. Three translation and two tilt directions are elastic. */
+  readonly pinBushing?: {
+    readonly integration: 'implicit' | 'linearized';
+    readonly stiffness: number;
+    readonly damping: number;
+    readonly tiltStiffness: number;
+    readonly tiltDamping: number;
+  };
   /** An independent elastoplastic spring and viscous damper per generic translation axis. */
   readonly bushing?: {
     readonly stiffness: readonly number[];
@@ -256,6 +264,8 @@ export interface JointRecord {
   readonly linearDrive?: { readonly velocity: readonly number[]; readonly cap: number };
   readonly angularDrive?: { readonly velocity: readonly number[]; readonly cap: number };
   readonly servo?: {
+    /** Hold a track pin's torque at the value sampled before external loads. */
+    readonly sampled?: true;
     readonly target: number;
     readonly stiffness: number;
     readonly damping: number;

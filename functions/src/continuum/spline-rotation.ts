@@ -36,11 +36,6 @@ export function splineFrame(
       ...combine(combine(scale(u, b[0]!), scale(v, a[0]!)), cross(u, v)),
     ];
   }
-  function rotate(q: Vector, a: Vector) {
-    const u = q.slice(1),
-      b = cross(u, a);
-    return combine(a, combine(scale(b, q[0]!), cross(u, b)), 2);
-  }
   function log(a: Vector, b: Vector) {
     const q = multiply(conjugate(a), b);
     const w = q[0]!,
@@ -64,23 +59,7 @@ export function splineFrame(
     return scale(q.slice(1), unary(w, 2 * sign * f, 2 * g, 2 * sign * h));
   }
 
-  function exp(a: Vector) {
-    const z = dot(a, a),
-      x = z[0]!,
-      t = Math.sqrt(x);
-    const c = Math.cos(t / 2);
-    let s: number, g: number, h: number;
-    if (x < 1e-2) {
-      s = 0.5 + x * (-1 / 48 + x * (1 / 3840 + x * (-1 / 645120 + x / 185794560)));
-      g = -1 / 48 + x * (2 / 3840 + x * (-3 / 645120 + (x * 4) / 185794560));
-      h = 2 / 3840 + x * (-6 / 645120 + (x * 12) / 185794560);
-    } else {
-      s = Math.sin(t / 2) / t;
-      g = (0.5 * c - s) / (2 * x);
-      h = (-s / 8 - 3 * g) / (2 * x);
-    }
-    return [unary(z, c, -s / 4, -g / 4), ...scale(a, unary(z, s, g, h))];
-  }
+  const { rotate, exp } = sectionRotations(D);
 
   const controls = rotations.map((v, i) =>
     vary ? orientationJet(v, vary === 'rotations' ? 3 * i : 6 * i + 3) : V(v)
@@ -122,4 +101,32 @@ export function splineFrame(
     };
   }
   return { frame, localRotations: increments.map(values) };
+}
+
+export function sectionRotations(D: Differential) {
+  const { dot, scale, combine, cross, unary } = D;
+  function rotate(q: Vector, a: Vector) {
+    const u = q.slice(1),
+      b = cross(u, a);
+    return combine(a, combine(scale(b, q[0]!), cross(u, b)), 2);
+  }
+  function exp(a: Vector) {
+    const z = dot(a, a),
+      x = z[0]!,
+      t = Math.sqrt(x);
+    const c = Math.cos(t / 2);
+    let s: number, g: number, h: number;
+    if (x < 1e-2) {
+      s = 0.5 + x * (-1 / 48 + x * (1 / 3840 + x * (-1 / 645120 + x / 185794560)));
+      g = -1 / 48 + x * (2 / 3840 + x * (-3 / 645120 + (x * 4) / 185794560));
+      h = 2 / 3840 + x * (-6 / 645120 + (x * 12) / 185794560);
+    } else {
+      s = Math.sin(t / 2) / t;
+      g = (0.5 * c - s) / (2 * x);
+      h = (-s / 8 - 3 * g) / (2 * x);
+    }
+    return [unary(z, c, -s / 4, -g / 4), ...scale(a, unary(z, s, g, h))];
+  }
+
+  return { rotate, exp };
 }

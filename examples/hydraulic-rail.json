@@ -1,0 +1,142 @@
+{
+  "version": 1,
+  "world": {
+    "dims": 3,
+    "gravity": [0, 1.25, 0]
+  },
+  "assets": [
+    {
+      "id": "fixed",
+      "body": {
+        "type": "static"
+      }
+    },
+    {
+      "id": "bogie",
+      "body": {
+        "type": "dynamic",
+        "mass": 900,
+        "inertia": [64, 64, 30]
+      }
+    }
+  ],
+  "instances": [
+    {
+      "id": "frame",
+      "asset": "fixed"
+    },
+    {
+      "id": "left",
+      "asset": "bogie",
+      "position": [-1, 0, 0]
+    },
+    {
+      "id": "right",
+      "asset": "bogie",
+      "position": [1, 0, 0]
+    }
+  ],
+  "joints": [
+    {
+      "id": "leftPivot",
+      "type": "generic",
+      "bodyA": "frame",
+      "bodyB": "left",
+      "anchorA": [-1, 0, 0],
+      "axis": [1, 0, 0],
+      "secondaryAxis": [0, -1, 0],
+      "lockedAxes": 61,
+      "axisControls": {
+        "LinY": {
+          "limits": [-0.04, 0.06],
+          "motor": {
+            "target": 0,
+            "stiffness": 200000,
+            "damping": 2500,
+            "maxEffort": 1000000
+          }
+        }
+      }
+    },
+    {
+      "id": "rightPivot",
+      "type": "generic",
+      "bodyA": "frame",
+      "bodyB": "right",
+      "anchorA": [1, 0, 0],
+      "axis": [1, 0, 0],
+      "secondaryAxis": [0, -1, 0],
+      "lockedAxes": 61,
+      "axisControls": {
+        "LinY": {
+          "limits": [-0.04, 0.06],
+          "motor": {
+            "target": 0,
+            "stiffness": 200000,
+            "damping": 2500,
+            "maxEffort": 1000000
+          }
+        }
+      }
+    }
+  ],
+  "hydraulics": [
+    {
+      "id": "L",
+      "bodyA": "frame",
+      "bodyB": "left",
+      "anchorA": [-1, 0.5, 0],
+      "anchorB": [0, 0, 0],
+      "referenceLength": 0.5,
+      "options": {
+        "supply": 12000000,
+        "tank": 100000
+      },
+      "state": {
+        "spool": 0,
+        "pressures": [6468750, 8000000]
+      }
+    },
+    {
+      "id": "R",
+      "bodyA": "frame",
+      "bodyB": "right",
+      "anchorA": [1, 0.5, 0],
+      "anchorB": [0, 0, 0],
+      "referenceLength": 0.5,
+      "options": {
+        "supply": 12000000,
+        "tank": 100000
+      },
+      "state": {
+        "spool": 0,
+        "pressures": [6468750, 8000000]
+      }
+    }
+  ],
+  "hydraulicLinks": [
+    {
+      "driveA": "L",
+      "chamberA": "piston",
+      "driveB": "R",
+      "chamberB": "piston",
+      "diameter": 0.0015
+    }
+  ],
+  "hydraulicRail": {
+    "options": {
+      "volume": 0.0004,
+      "bulk": 250000000,
+      "frequency": 55,
+      "ratedFlow": 0.0006,
+      "relief": {
+        "crackingPressure": 8500000,
+        "conductance": 3e-10
+      }
+    },
+    "state": {
+      "spool": 0,
+      "pressure": 8000000
+    }
+  }
+}

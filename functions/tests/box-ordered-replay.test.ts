@@ -80,18 +80,17 @@ for (const dims of [2, 3] as const) {
           seekFrame(world, history, frame!);
           const state = world.solver.box2D ?? world.solver.box3D!;
           const occupied = [...state.colors.values()].reduce((sum, i) => sum | (1 << i), 0);
-          // The spatial slider leaves a sphere contact earlier on frame seven.
-          expect(occupied).toBe(!planar && frame === 7 ? mask! & ~2 : mask!);
+          expect(occupied).toBe(mask!);
           expect(world.solver.options?.warmStart).toBe(frame !== 4);
           if (passes !== 1) expect(state.history!.get(ids[1]!)!).toHaveLength(passes!);
         }
         const handle = ids[lane!]!;
         const events = jointEvents.filter((e) => e.frame === frame && e.joint === handle);
         expect(events).toHaveLength(trigger ? 1 : 0);
-        // One stop-loaded slider per dimension crosses a pass later than
+        // One stop-loaded planar slider crosses a pass later than
         // the independent shorter-duration native prefix. The frame agrees.
         const slider = lane === 2;
-        const delayed = slider && frame === (planar ? 5 : 4);
+        const delayed = slider && planar && frame === 5;
         expect(events[0]?.substep ?? 0).toBe(delayed ? 2 : trigger!);
         const force = getJoint(world, handle)!.reaction!.force;
         if (slider && !planar) {
@@ -99,22 +98,22 @@ for (const dims of [2, 3] as const) {
           // the signed world-axis force, including the motor and stops.
           if (frame === 1) {
             expect(sample[2]!).toBeCloseTo(687.31, 2);
-            expect(force[0]!).toBeCloseTo(684.93, 2);
+            expect(force[0]!).toBeCloseTo(sample[2]!, 2);
             expect(force[2]!).toBeCloseTo(0, 9);
           }
-        } else expect(maxError(force, sample.slice(0, 3))).toBeLessThan(slider ? 0.21 : 0.003);
+        } else expect(maxError(force, sample.slice(0, 3))).toBeLessThan(slider ? 0.022 : 0.003);
         for (let i = 0; i < 3; i++) {
           const body = bodies[4 * lane! + i + 1]!;
           const target = sample.slice(3 + 7 * i, 10 + 7 * i);
           expect(maxError(getPosition(world, body).slice(0, 2), target)).toBeLessThan(
-            slider ? (planar ? 0.00027 : 0.004) : 1.7e-6
+            slider ? (planar ? 0.00011 : 0.00046) : 1.7e-6
           );
           expect(
             maxError(getLinearVelocity(world, body).slice(0, 2), target.slice(2))
-          ).toBeLessThan(slider ? (planar ? 0.027 : 0.163) : 1.7e-6);
+          ).toBeLessThan(slider ? (planar ? 0.0034 : 0.017) : 1.7e-6);
           expect(
             maxError(getAngularVelocity(world, body), target.slice(planar ? 6 : 4))
-          ).toBeLessThan(slider ? (planar ? 0.00021 : 0.0061) : 5e-7);
+          ).toBeLessThan(slider ? (planar ? 0.00008 : 0.00048) : 5e-7);
         }
       }
       // Resume at a tuning boundary with the opposite backend. The world

@@ -469,6 +469,13 @@ function recenter(
   };
 }
 
+function tracksMass(world: World, body: BodyHandle) {
+  const type = BODY_TYPES[world.bodies.typeIndex[requireSlot(world.bodies, body)]!]!;
+  return (
+    type.dynamic || (type.name === 'kinematic-position' && !!world.bodies.massFrames?.has(body))
+  );
+}
+
 /** Validate the sum before changing the world, including when removing one part. */
 function aggregate(
   world: World,
@@ -479,7 +486,19 @@ function aggregate(
   additional: number | ColliderMassProperties = world.bodies.additionalMass?.get(body) ?? 0
 ): () => void {
   const slot = requireSlot(world.bodies, body);
-  if (!BODY_TYPES[world.bodies.typeIndex[slot]!]!.dynamic) return () => {};
+  if (!BODY_TYPES[world.bodies.typeIndex[slot]!]!.dynamic) {
+    if (!tracksMass(world, body)) return () => {};
+    // Kinematic mass affects the driven centre, never the inverse response.
+    const current = recenter(
+      world,
+      body,
+      added,
+      removed,
+      replacements,
+      typeof additional === 'object' ? additional : undefined
+    );
+    return current.commit;
+  }
   const inertia = [0, 0, 0];
   const first = [0, 0, 0];
   const cross = [0, 0, 0];
@@ -1280,10 +1299,9 @@ export function setColliderShapes(world: World, edits: readonly ColliderShapeEdi
       throw new RangeError('edit the parent chain instead of its segment');
     if (replacements.has(edit.handle)) throw new RangeError('duplicate collider edit');
     const next = editedRecord(world, edit, previous);
-    const slot = requireSlot(world.bodies, previous.body);
     if (
       (previous.contributesMass !== false || next.contributesMass !== false) &&
-      BODY_TYPES[world.bodies.typeIndex[slot]!]!.dynamic
+      tracksMass(world, previous.body)
     )
       massBodies.add(previous.body);
     replacements.set(edit.handle, next);
@@ -1517,11 +1535,7 @@ export function commitVoxelBoxes(
     }
   }
   // Validate every owner's complete mass balance before mutating any of them.
-  const dynamic = new Set(
-    [...massChanged].filter(
-      (b) => BODY_TYPES[world.bodies.typeIndex[requireSlot(world.bodies, b)]!]!.dynamic
-    )
-  );
+  const dynamic = new Set([...massChanged].filter((b) => tracksMass(world, b)));
   const staged = [...records.values()];
   const mass = [...dynamic].map((body) => aggregate(world, body, staged, stale));
   const wake = editWakeList(world, records);

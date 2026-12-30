@@ -1,12 +1,21 @@
 import { cross, length, sub, unit } from '../collision/vector';
 import { fields, scalar, vector } from './common';
+import { beamProfile } from './tapered-beam';
 import { beamShear } from './timoshenko';
 import type { BeamElement } from './frame';
 
 /** Validate section data and construct a right-handed reference basis. */
 export function beamGeometry(beam: BeamElement, points: number[][]) {
   const properties = ['area', 'density', 'young', 'shear', 'iy', 'iz', 'torsion'] as const;
-  fields('beam', beam, ['nodes', 'up', 'shearRigidity', ...properties]);
+  const keys = [
+    'shearRigidity',
+    'elasticCenter',
+    'shearCenter',
+    'massCenter',
+    'massInertia',
+    ...properties,
+  ];
+  fields('beam', beam, ['nodes', 'up', 'endSection', ...keys]);
   for (const key of properties) scalar(key, beam[key]);
   const ids = beam.nodes;
   if (!Array.isArray(ids) || ids.length !== 2 || ids[0] === ids[1])
@@ -21,5 +30,26 @@ export function beamGeometry(beam: BeamElement, points: number[][]) {
   const z = up && unit(cross(x, up), 1e-12);
   if (!z) throw new RangeError('Beam up must be transverse to its axis');
   const basis = [x, cross(z, x), z];
-  return { ids, edge, length: l, basis, transverse: beamShear(beam, l) };
+  const transverse = beamShear(beam, l);
+  let profile;
+  if (
+    beam.endSection !== undefined ||
+    beam.elasticCenter !== undefined ||
+    beam.shearCenter !== undefined ||
+    beam.massCenter !== undefined ||
+    beam.massInertia !== undefined
+  ) {
+    if (
+      !transverse &&
+      (beam.endSection !== undefined ||
+        beam.elasticCenter !== undefined ||
+        beam.shearCenter !== undefined)
+    )
+      throw new RangeError('Beam taper and elastic or shear center offsets require shearRigidity');
+    if (beam.endSection !== undefined) fields('endSection', beam.endSection, keys);
+    const end = { ...beam, ...beam.endSection };
+    for (const key of properties) scalar('endSection.' + key, end[key]);
+    profile = beamProfile(beam, end, l);
+  }
+  return { ids, edge, length: l, basis, transverse, profile };
 }

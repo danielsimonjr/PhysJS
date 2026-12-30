@@ -1,3 +1,4 @@
+import { setKinematicOriginTarget, type KinematicOriginTarget } from './world/targets';
 /** Portable, declarative initial conditions. Runtime state uses snapshot/restore. */
 import { createShellTire, type ShellTire, type ShellTireOptions } from './shell-tire';
 import { createFluid, type FluidOptions } from './continuum/fluid';
@@ -28,7 +29,12 @@ import {
   type HydraulicAttachment,
   type HydraulicOptions,
   type HydraulicState,
+  type HydraulicLink,
+  type HydraulicRail,
+  type HydraulicRailState,
 } from './hydraulics';
+import { checkRail } from './hydraulic-rail';
+import { linkEdges, resolveHydraulicLinks } from './hydraulic-links';
 import { skinNames, instantiateSoftBody, type ScenarioSoftBody } from './soft-scenario';
 import {
   bindSoftSkin,
@@ -111,6 +117,8 @@ export interface ScenarioAsset {
   readonly axisLocks?: AxisLocks;
   /** Constant force and torque. Instance values replace asset values. */
   readonly persistentLoad?: PersistentLoad;
+  /** Prescribe the authored pose for the first enabled step. */
+  readonly kinematicTarget?: KinematicOriginTarget;
   /** Extra mass or complete inertial properties in the authored frame. */
   readonly additionalMass?: number | ColliderMassProperties;
   readonly solver?: BodySolverOptions;
@@ -131,6 +139,8 @@ export interface ScenarioInstance extends Pick<
   readonly axisLocks?: AxisLocks;
   /** Constant force and torque. Instance values replace asset values. */
   readonly persistentLoad?: PersistentLoad;
+  /** Prescribe the authored pose for the first enabled step. */
+  readonly kinematicTarget?: KinematicOriginTarget;
   /** Extra mass or complete inertial properties in the authored frame. */
   readonly additionalMass?: number | ColliderMassProperties;
   readonly solver?: BodySolverOptions;
@@ -167,6 +177,10 @@ export function applyScenarioHydraulic(
   dt: number
 ) {
   const binding = resolve(scene.hydraulics, id, 'hydraulic actuator');
+  if (scene.hydraulicRail)
+    throw new RangeError('rail-fed actuators require stepScenarioHydraulics');
+  if (scene.scenario.hydraulicLinks?.some((l) => l.driveA === id || l.driveB === id))
+    throw new RangeError('linked actuators require stepScenarioHydraulics');
   const result = applyHydraulicActuator(
     scene.world,
     binding.attachment,
@@ -264,6 +278,10 @@ export interface Scenario {
   readonly torqueConverters?: readonly TorqueConverterDescriptor[];
   readonly controllers?: readonly ScenarioController[];
   readonly hydraulics?: readonly ScenarioHydraulic[];
+  /** Bidirectional connections between named cylinder chambers. */
+  readonly hydraulicLinks?: readonly HydraulicLink<string>[];
+  /** One shared pressure line feeding all named actuators. */
+  readonly hydraulicRail?: HydraulicRail;
   readonly shellTires?: readonly ScenarioShellTire[];
   readonly softBodies?: readonly ScenarioSoftBody[];
   readonly softSkins?: readonly ScenarioSoftSkin[];
@@ -287,6 +305,10 @@ export interface LoadedScenario {
   readonly joints: ReadonlyMap<string, JointHandle>;
   readonly controllers: ReadonlyMap<string, LoadedController>;
   readonly hydraulics: ReadonlyMap<string, LoadedHydraulic>;
+  readonly hydraulicRail?: {
+    readonly options: HydraulicRail['options'];
+    state: HydraulicRailState;
+  };
   /** Call applyShellTire for each tire before advancing the world. */
   readonly shellTires: ReadonlyMap<string, ShellTire>;
   /** Advance these together with stepSoftBodies on the same world. */
@@ -313,6 +335,8 @@ const rootKeys = new Set([
   'torqueConverters',
   'controllers',
   'hydraulics',
+  'hydraulicLinks',
+  'hydraulicRail',
   'shellTires',
   'softBodies',
   'softSkins',
@@ -331,6 +355,7 @@ const assetKeys = new Set([
   'voxelGrids',
   'axisLocks',
   'persistentLoad',
+  'kinematicTarget',
   'additionalMass',
   'solver',
 ]);
@@ -343,6 +368,7 @@ const instanceKeys = new Set([
   'angularVelocity',
   'axisLocks',
   'persistentLoad',
+  'kinematicTarget',
   'additionalMass',
   'solver',
 ]);
@@ -399,12 +425,16 @@ function instantiate(
   world: World,
   asset: ScenarioAsset,
   overrides: Partial<BodyDescriptor> &
-    Pick<ScenarioInstance, 'axisLocks' | 'solver' | 'persistentLoad' | 'additionalMass'>
+    Pick<
+      ScenarioInstance,
+      'axisLocks' | 'solver' | 'persistentLoad' | 'kinematicTarget' | 'additionalMass'
+    >
 ) {
   const {
     axisLocks = asset.axisLocks,
     solver,
     persistentLoad = asset.persistentLoad,
+    kinematicTarget = asset.kinematicTarget,
     additionalMass = asset.additionalMass,
     ...state
   } = overrides;
@@ -439,6 +469,7 @@ function instantiate(
     for (const { id, vertices, ...options } of rows('chains', asset.chains).values())
       chains.set(id, addChain(world, body, vertices, options));
   }
+  if (kinematicTarget !== undefined) setKinematicOriginTarget(world, body, kinematicTarget);
   return { body, chains, voxelGrids };
 }
 
@@ -566,6 +597,17 @@ function build(scenario: Scenario): LoadedScenario {
     hydraulicResponse(options, state, { stroke, speed, command: 0 });
     hydraulics.set(id, { attachment, options, state: structuredClone(state) });
   }
+  if (scenario.hydraulicLinks !== undefined)
+    linkEdges(
+      resolveHydraulicLinks(scenario.hydraulicLinks, [...hydraulics.keys()]),
+      hydraulics.size
+    );
+  const rail = scenario.hydraulicRail;
+  if (rail !== undefined) {
+    requireRecord('hydraulic rail', rail);
+    rejectUnknownKeys('hydraulic rail', rail, new Set(['options', 'state']));
+    checkRail([...hydraulics.values()], rail);
+  }
   const shellTires = new Map<string, ShellTire>();
   const tireKeys = new Set(['id', 'rim', 'options']);
   for (const [id, spec] of rows('shell tires', scenario.shellTires ?? [])) {
@@ -654,6 +696,7 @@ function build(scenario: Scenario): LoadedScenario {
     joints,
     controllers,
     hydraulics,
+    ...(rail && { hydraulicRail: { options: rail.options, state: structuredClone(rail.state) } }),
     shellTires,
     softBodies,
     softSkins,

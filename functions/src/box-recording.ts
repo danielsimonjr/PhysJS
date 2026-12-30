@@ -1033,7 +1033,12 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
       ...(masses.inertia.pending.size && { [cachedConstraintInertia]: masses.inertia.pending }),
       ...events.hooks(),
       ...(patches && { [mixContactPatches]: patches }),
-      ...joints.hooks(mixed || options.weldSolver === 'box', destination === world, afterFrame + 1),
+      ...joints.hooks(
+        mixed || options.weldSolver === 'box',
+        destination === world,
+        afterFrame + 1,
+        mixed
+      ),
       preSolve: boxMixer(
         destination,
         masses.frames,

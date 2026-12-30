@@ -1,6 +1,12 @@
 // Compile the public entry points in a consumer without workspace path aliases,
 // ambient Node or Bun types, or skipped declaration checks.
 import {
+  type Fmi3IntermediateUpdate,
+  fmi3IntermediateReferences,
+  getNextBodyOriginPose,
+  setKinematicOriginTarget,
+  getKinematicMotion,
+  type KinematicOriginTarget,
   type Fmi3CoSimulationSettings,
   type ColliderHandle,
   type ColliderPoseEdit,
@@ -781,4 +787,23 @@ export function eventController(root: FmiXmlNode, unit: Fmi3Instance) {
     maxEventIterations: 4,
   };
   return startFmi3(parseFmi3Description(root), unit, flags);
+}
+
+export function configureSampler(
+  root: FmiXmlNode,
+  unit: Fmi3Instance,
+  observe: Fmi3IntermediateUpdate
+) {
+  const model = parseFmi3Description(root);
+  const refs = fmi3IntermediateReferences(model, ['h', 'v']);
+  const session = startFmi3(model, unit, { intermediateUpdate: observe });
+  return { refs, session };
+}
+
+export function platformStep(world: World, body: BodyHandle, command: KinematicOriginTarget) {
+  setKinematicOriginTarget(world, body, command);
+  const pose = getNextBodyOriginPose(world, body);
+  step(world, 0.01);
+  const { pointVelocity } = getKinematicMotion(world, body, pose.position);
+  return { pose, pointVelocity };
 }

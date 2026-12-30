@@ -8,6 +8,7 @@ import {
   quaternionMultiply,
   quaternionNormalize,
   quaternionRotate,
+  quatRotate,
   quaternionToRotationMatrix,
 } from '@danielsimonjr/mathts-functions';
 import {
@@ -54,10 +55,14 @@ export function bodyPose(world: World, body: BodyHandle): Pose {
 
 /** A local direction in the world frame. */
 export const directionToWorld = (pose: Pose, d: Vec): number[] =>
-  quaternionRotate(pose.rotation as number[], d as number[]);
+  d.length === 3
+    ? (quatRotate([0, 0, 0], pose.rotation, d) as number[])
+    : quaternionRotate(pose.rotation as number[], d as number[]);
 /** A world direction in the local frame. */
 export const directionToLocal = (pose: Pose, d: Vec): number[] =>
-  quaternionRotate(pose.inverse as number[], d as number[]);
+  d.length === 3
+    ? (quatRotate([0, 0, 0], pose.inverse, d) as number[])
+    : quaternionRotate(pose.inverse as number[], d as number[]);
 /** A local point in the world frame. */
 export const pointToWorld = (pose: Pose, p: Vec): number[] =>
   add(directionToWorld(pose, p), pose.position);

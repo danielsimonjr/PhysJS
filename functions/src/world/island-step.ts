@@ -1,5 +1,4 @@
 /** Rigid integration substeps, with one integration rate per connected component. */
-import { quaternionSlerp } from '@danielsimonjr/mathts-functions';
 import {
   BODY_FIELDS,
   BODY_TYPES,
@@ -10,6 +9,7 @@ import {
   type World,
 } from '@danielsimonjr/physjs-core';
 import { planContacts } from '../collision/contacts';
+import { targetRotationAt } from './targets';
 import { bodyPose } from '../collision/pose';
 import { add, scale, sub } from '../collision/vector';
 import {
@@ -78,18 +78,30 @@ function rates(world: World, contacts: ContactManifold[]) {
   return result;
 }
 
-export function targetsAt(initial: World, view: World, t: number) {
+export function targetsAt(initial: World, view: World, t: number, count: number) {
   if (!initial.targets) return;
   view.targets = new Map();
   for (const [h, target] of initial.targets) {
-    if (t === 1 || initial.bodies.disabled?.has(h)) {
+    if (
+      (t === 1 && (target.angularStepLimit === undefined || count === 1)) ||
+      initial.bodies.disabled?.has(h)
+    ) {
       view.targets.set(h, target);
+      continue;
+    }
+    const cap =
+      target.angularStepLimit === undefined
+        ? {}
+        : { angularStepLimit: target.angularStepLimit / count };
+    if (t === 1) {
+      view.targets.set(h, { ...target, ...cap });
       continue;
     }
     const pose = bodyPose(initial, h);
     view.targets.set(h, {
+      ...cap,
       position: add(pose.position, scale(sub(target.position, pose.position), t)),
-      rotation: quaternionSlerp([...pose.rotation], target.rotation, t),
+      rotation: targetRotationAt(initial, pose.rotation, target, t),
     });
   }
 }
@@ -150,7 +162,7 @@ export function integrateIslands(
       // at the current poses and are never carried as external forces.
       bodies.fields.force.set(trial.bodies.fields.force);
       bodies.fields.torque.set(trial.bodies.fields.torque);
-      targetsAt(trial, view, (i + 1) / count);
+      targetsAt(trial, view, (i + 1) / count, count);
       const manifolds =
         i === 0
           ? contacts
@@ -187,7 +199,11 @@ export function integrateIslands(
     for (const [key, entries] of view.solver.cache) cache.set(key, entries);
     // All batches consume the same targets. Publish prescribed and static
     // slots only once, from the least subdivided batch.
-    if (count === groups[0]) pending = view.targets;
+    if (count === groups[0]) {
+      pending = view.targets;
+      if (bodies.targetMotion) output.targetMotion = bodies.targetMotion;
+      else delete output.targetMotion;
+    }
     for (let slot = 0; slot < bodies.size; slot++) {
       if (!bodies.alive[slot]) continue;
       const handle = packHandle(slot, bodies.generation[slot]!);

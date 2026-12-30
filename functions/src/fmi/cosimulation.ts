@@ -1,3 +1,4 @@
+import { intermediateStep, type Fmi3IntermediateUpdate } from './intermediate';
 import type { Fmi3Description } from './description';
 import { status, type Fmi3Instance } from './instance';
 import type { Fmi3Experiment, SessionDriver } from './session';
@@ -6,6 +7,8 @@ export interface Fmi3CoSimulationSettings extends Fmi3Experiment {
   /** Match the flags supplied at instantiation. Both default to false. */
   readonly eventModeUsed?: boolean;
   readonly earlyReturnAllowed?: boolean;
+  /** Called synchronously for each intermediate update during doStep. */
+  readonly intermediateUpdate?: Fmi3IntermediateUpdate;
   /** Bound doStep calls in one communication interval, including zero-time returns. */
   readonly maxSubsteps?: number;
   /** Bound discrete updates at one event instant. */
@@ -40,8 +43,8 @@ export function coSimulationDriver(
       !unit.enterStepMode)
   )
     throw new TypeError('missing FMI co-simulation event mode support');
-  if (!eventModeUsed && !earlyReturnAllowed)
-    return { doStep: (t, h, noRestore) => unit.doStep(t, h, noRestore) };
+  const run = intermediateStep(model, unit, settings.intermediateUpdate, earlyReturnAllowed);
+  if (!eventModeUsed && !earlyReturnAllowed) return { doStep: run };
 
   let next = Infinity,
     pending = false;
@@ -87,7 +90,7 @@ export function coSimulationDriver(
         const target = boundary && next < end - 4 * Number.EPSILON * Math.abs(end) ? next : end;
         if (!model.variableStep && (target !== end || t !== start))
           throw new RangeError('cannot split a fixed FMI communication step');
-        const result = unit.doStep(t, model.variableStep ? target - t : dt, noRestore);
+        const result = run(t, model.variableStep ? target - t : dt, noRestore);
         if (
           (result.earlyReturn && !earlyReturnAllowed) ||
           (result.eventHandlingNeeded && !eventModeUsed)

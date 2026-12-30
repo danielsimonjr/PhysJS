@@ -6,8 +6,33 @@ import { fields, scalar } from './continuum/common';
 import { velocityAtPoint } from './dynamics/actions';
 import { PendingLoads } from './dynamics/pending-loads';
 import { getBodyType, isBodyEnabled } from './world/bodies';
+import {
+  flow,
+  linkEdges,
+  solveLinks,
+  throttlePort,
+  type HydraulicLink,
+  type ChamberEquation,
+  type Orifice,
+} from './hydraulic-links';
+import {
+  connectRail,
+  reliefValve,
+  stepSpool,
+  valvePort,
+  valveSettings,
+  type HydraulicRailDrive,
+} from './hydraulic-rail';
 import { readWorldVector } from './world/planar';
 import { readValue } from './world/validate';
+export type {
+  HydraulicRail,
+  HydraulicRailOptions,
+  HydraulicRailState,
+  HydraulicRailDrive,
+  HydraulicRailReport,
+} from './hydraulic-rail';
+export type { HydraulicLink, HydraulicLinkReport } from './hydraulic-links';
 
 /** One-way spring relief to the tank, linear above the cracking threshold. */
 export interface HydraulicReliefValve {
@@ -112,12 +137,6 @@ function circuit(o: HydraulicOptions) {
     'throttle',
     'relief',
   ]);
-  if (
-    o.spoolIntegration !== undefined &&
-    o.spoolIntegration !== 'implicit' &&
-    o.spoolIntegration !== 'exact'
-  )
-    throw new RangeError('invalid spool integration');
   const {
     supply,
     tank,
@@ -128,11 +147,6 @@ function circuit(o: HydraulicOptions) {
     bulk = [1.5e9, 1.5e8, 3.15e10],
     damping = 1e5,
     cushion = [0.008, 1e7, 5e3],
-    frequency = 35,
-    deadZone = 1e-6,
-    transition = 2e5,
-    ratedFlow = 0.0004,
-    ratedPressure = 3.5e6,
     throttle,
   } = o;
   scalar('supply', supply, 'finite');
@@ -149,27 +163,12 @@ function circuit(o: HydraulicOptions) {
   const stop = list('cushion', cushion, 3, 'nonNegative');
   if (2 * stop[0]! >= chambers[0]! + chambers[1]!)
     throw new RangeError('overlapping hydraulic cushions');
-  scalar('deadZone', deadZone, 'nonNegative');
-  if (deadZone >= 1) throw new RangeError('invalid valve dead zone');
-  const coefficient =
-    scalar('ratedFlow', ratedFlow) / Math.sqrt(scalar('ratedPressure', ratedPressure));
-  const valve = { coefficient, transition: scalar('transition', transition) };
-  function reliefValve(settings?: HydraulicReliefValve) {
-    if (settings === undefined) return;
-    fields('hydraulic relief valve', settings, ['crackingPressure', 'conductance']);
-    const threshold =
-      tank + scalar('relief cracking pressure', settings.crackingPressure, 'nonNegative');
-    return {
-      threshold: scalar('relief threshold', threshold, 'finite'),
-      conductance: scalar('relief conductance', settings.conductance),
-    };
-  }
   if (o.relief !== undefined) {
     fields('hydraulic relief', o.relief, ['piston', 'rod']);
     if (o.relief.piston === undefined && o.relief.rod === undefined)
       throw new RangeError('expected a piston or rod relief valve');
   }
-  const relief = [reliefValve(o.relief?.piston), reliefValve(o.relief?.rod)];
+  const relief = [reliefValve(tank, o.relief?.piston), reliefValve(tank, o.relief?.rod)];
   let restriction;
   if (throttle !== undefined) {
     fields('hydraulic throttle', throttle, [
@@ -179,21 +178,9 @@ function circuit(o: HydraulicOptions) {
       'discharge',
       'transition',
     ]);
-    const {
-      volume,
-      diameter = 0.006,
-      density = 850,
-      discharge = 0.8,
-      transition: cutoff = 2e5,
-    } = throttle;
-    const area = (Math.PI * scalar('throttle diameter', diameter) ** 2) / 4;
     restriction = {
-      volume: scalar('throttle volume', volume),
-      coefficient:
-        scalar('throttle discharge', discharge) *
-        area *
-        Math.sqrt(2 / scalar('oil density', density)),
-      transition: scalar('throttle transition', cutoff),
+      volume: scalar('throttle volume', throttle.volume),
+      ...throttlePort(throttle),
     };
   }
   return {
@@ -205,20 +192,10 @@ function circuit(o: HydraulicOptions) {
     moduli,
     stop,
     damping: scalar('damping', damping, 'nonNegative'),
-    valve,
-    deadZone,
-    rate: 2 * Math.PI * scalar('frequency', frequency),
+    ...valveSettings(o),
     restriction,
     relief,
   };
-}
-
-interface Orifice {
-  coefficient: number;
-  transition: number;
-}
-function flow(dp: number, port: Orifice) {
-  return (port.coefficient * dp) / Math.sqrt(Math.max(Math.abs(dp), port.transition));
 }
 
 // Implicit end pressure for one port. With no valve flow the pressure would
@@ -234,7 +211,12 @@ function equilibrate(base: number, reservoir: number, port: Orifice, factor: num
   return base + Math.sign(head) * gain * root;
 }
 
-function hydraulics(options: HydraulicOptions, state: HydraulicState, motion: HydraulicMotion) {
+function hydraulics(
+  options: HydraulicOptions,
+  state: HydraulicState,
+  motion: HydraulicMotion,
+  railPressure?: number
+) {
   const c = circuit(options);
   fields('hydraulic state', state, ['spool', 'pressures']);
   fields('hydraulic motion', motion, ['stroke', 'speed', 'command']);
@@ -263,11 +245,8 @@ function hydraulics(options: HydraulicOptions, state: HydraulicState, motion: Hy
     'finite'
   );
   function ports(spool: number) {
-    const valve = {
-      ...c.valve,
-      coefficient: Math.abs(spool) < c.deadZone ? 0 : c.valve.coefficient * Math.abs(spool),
-    };
-    return { valve, heads: spool >= 0 ? [c.supply, c.tank] : [c.tank, c.supply] };
+    const supply = railPressure ?? c.supply;
+    return { valve: valvePort(c, spool), heads: spool >= 0 ? [supply, c.tank] : [c.tank, supply] };
   }
   const { heads, valve } = ports(u);
   const flows = [flow(heads[0]! - p[0]!, valve), flow(p[1]! - heads[1]!, valve)];
@@ -312,35 +291,116 @@ export function stepHydraulicActuator(
   motion: HydraulicMotion,
   dt: number
 ) {
+  const { report, nodes, finish } = pressureStep(options, state, motion, dt);
+  return { ...report, next: finish(nodes.map((n) => n.isolated)) };
+}
+
+function pressureStep(
+  options: HydraulicOptions,
+  state: HydraulicState,
+  motion: HydraulicMotion,
+  dt: number
+) {
   scalar('hydraulic timestep', dt);
   const { c, ports, p, u, command, swept, compliance, report } = hydraulics(options, state, motion);
-  const fraction =
-    options.spoolIntegration === 'exact' ? -Math.expm1(-dt * c.rate) : 1 / (1 + 1 / (dt * c.rate));
-  const spool = u + (command - u) * fraction;
+  const spool = stepSpool(options, u, command, c.rate, dt);
   const { heads, valve } = ports(spool);
-  const pressures = swept.map((q, i) => {
+  const nodes = swept.map((q, i): ChamberEquation => {
     const factor = dt / compliance[i]!;
     const base = p[i]! + q * factor;
     const closed = equilibrate(base, heads[i]!, valve, factor);
     const relief = c.relief[i];
-    if (!relief || closed <= relief.threshold) return closed;
+    const node = { isolated: closed, base, factor, head: heads[i]!, valve, relief };
+    if (!relief || closed <= relief.threshold) return node;
     // At cracking pressure both residuals coincide. The unique root remains
     // on the open branch. Absorb the linear vent into the same implicit solve.
     const weight = 1 / (1 + factor * relief.conductance);
-    return equilibrate(
+    node.isolated = equilibrate(
       relief.threshold + (base - relief.threshold) * weight,
       heads[i]!,
       valve,
       factor * weight
     );
+    return node;
   });
-  if (c.restriction) {
-    const source = flow(heads[0]! - pressures[0]!, valve);
-    const factor = dt / compliance[2]!;
-    pressures.push(equilibrate(p[2]! + source * factor, pressures[0]!, c.restriction, factor));
+  function finish(pressures: number[], railPressure?: number) {
+    if (c.restriction) {
+      const head = spool >= 0 && railPressure !== undefined ? railPressure : heads[0]!;
+      const source = flow(head - pressures[0]!, valve);
+      const factor = dt / compliance[2]!;
+      pressures.push(equilibrate(p[2]! + source * factor, pressures[0]!, c.restriction, factor));
+    }
+    if (!pressures.every(Number.isFinite)) throw new RangeError('nonfinite hydraulic pressure');
+    return { spool, pressures };
   }
-  if (!pressures.every(Number.isFinite)) throw new RangeError('nonfinite hydraulic pressure');
-  return { ...report, next: { spool, pressures } };
+  return { report, nodes, finish, compliance, supplyPort: spool >= 0 ? 0 : 1 };
+}
+
+/** One cylinder with prescribed motion for stepHydraulicNetwork. */
+export interface HydraulicCircuit {
+  readonly options: HydraulicOptions;
+  readonly state: HydraulicState;
+  readonly motion: HydraulicMotion;
+}
+
+/** Simultaneous backward Euler step on a network of hydraulic cylinders at
+ * supplied piston kinematics. Cylinder and link flows use final pressures.
+ * linkInflows is positive INTO each chamber, piston first. The optional rail
+ * supplies every cylinder. Retain rail.next with each results[i].next. */
+export function stepHydraulicNetwork(
+  cylinders: readonly HydraulicCircuit[],
+  links: readonly HydraulicLink[],
+  dt: number,
+  rail?: HydraulicRailDrive
+) {
+  if (!Array.isArray(cylinders) || cylinders.length === 0)
+    throw new RangeError('expected hydraulic cylinders');
+  const edges = linkEdges(links, cylinders.length);
+  const ports = Array.from(cylinders, (c: HydraulicCircuit) => {
+    fields('hydraulic cylinder', c, ['options', 'state', 'motion']);
+    return pressureStep(c.options, c.state, c.motion, dt);
+  });
+  const nodes = ports.flatMap((p) => p.nodes);
+  const finishRail =
+    rail === undefined
+      ? undefined
+      : connectRail(
+          cylinders,
+          rail,
+          dt,
+          ports.map((port, i) => i * 2 + port.supplyPort),
+          nodes,
+          edges
+        );
+  const { p, links: transfers, inflows } = solveLinks(nodes, edges);
+  // Internal rail edges are directional valve flows. Keep user connections
+  // separate even when a chamber is fed from both sources in the same step.
+  let supply;
+  if (finishRail) {
+    supply = finishRail(p[nodes.length - 1]!, transfers.splice(links.length));
+    inflows.fill(0);
+    for (const [i, l] of transfers.entries()) {
+      const { a, b } = edges[i]!;
+      inflows[a]! -= l.flow;
+      inflows[b]! += l.flow;
+    }
+  }
+  const railPressure = supply?.next.pressure;
+  const results = ports.map(({ finish, compliance }, i) => {
+    const { options, motion } = cylinders[i]!;
+    const next = finish(p.slice(2 * i, 2 * i + 2), railPressure);
+    const report = hydraulics(options, next, motion, railPressure).report;
+    const linkInflows = inflows.slice(2 * i, 2 * i + 2);
+    for (const [j, q] of linkInflows.entries())
+      if (q !== 0)
+        report.pressureRates[j] = scalar(
+          'linked pressure rate',
+          report.pressureRates[j]! + q / compliance[j]!,
+          'finite'
+        );
+    return { ...report, linkInflows, next };
+  });
+  return { results, links: transfers, ...(supply && { rail: supply }) };
 }
 
 /** Current actuator travel and speed using the velocities at both pins. */

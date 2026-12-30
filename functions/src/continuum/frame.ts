@@ -1,6 +1,8 @@
 import { multiply, transpose } from '@danielsimonjr/mathts-functions';
 import { bendingMass, sectionResult, type BeamShear, type BeamSectionResult } from './timoshenko';
 export type { BeamShear, BeamSectionResult } from './timoshenko';
+import { profileMatrices, profileSection, type BeamProfile } from './tapered-beam';
+export type { BeamProfile } from './tapered-beam';
 import { beamGeometry } from './beam-geometry';
 import { readValue } from '../world/validate';
 import { fields, finite, gravity, scalar, vector } from './common';
@@ -20,12 +22,8 @@ export interface FrameNode {
   readonly inertia?: readonly number[];
 }
 
-/** Beam connection between frame nodes. */
-export interface BeamElement {
-  /** Node indices from the start to the end of the member. */
-  readonly nodes: readonly number[];
-  /** A vector toward local +Y, projected onto the cross section. */
-  readonly up: readonly number[];
+/** Material, geometry and sectional centers at a beam station. */
+export interface BeamSectionProperties {
   /** Young's modulus and shear modulus, in Pa. */
   readonly young: number;
   readonly shear: number;
@@ -38,6 +36,28 @@ export interface BeamElement {
   readonly iy: number;
   readonly iz: number;
   readonly torsion: number;
+  /** Elastic and shear center offsets from the reference line, local [Y, Z] in m.
+   * Both require shearRigidity. Default [0, 0]. */
+  readonly elasticCenter?: readonly number[];
+  readonly shearCenter?: readonly number[];
+  /** Mass center relative to the reference line, local [Y, Z] in m.
+   * The default location is [0, 0]. A prismatic member without shearRigidity
+   * uses shear-rigid bending with rotary inertia (Rayleigh beam). */
+  readonly massCenter?: readonly number[];
+  /** Centroidal line inertias [Jyy,Jzz] in kg m. The principal axes
+   * are parallel to local Y,Z. Defaults to density times [iy,iz]. */
+  readonly massInertia?: readonly number[];
+}
+
+/** Beam connection. Top-level properties describe the start section. */
+export interface BeamElement extends BeamSectionProperties {
+  /** Node indices from the start to the end of the member. */
+  readonly nodes: readonly number[];
+  /** A vector toward local +Y, projected onto the cross section. */
+  readonly up: readonly number[];
+  /** Overrides at the end. Rigidities, line inertias and center offsets vary
+   * linearly. Requires shearRigidity at the start. */
+  readonly endSection?: Partial<BeamSectionProperties>;
 }
 
 /** Geometry, loads and constraints of a frame. */
@@ -57,6 +77,7 @@ interface BeamData {
   readonly weight: Float64Array;
   readonly rigiditiesPerLength: readonly number[];
   readonly transverse?: BeamShear;
+  readonly profile?: BeamProfile;
   readonly length: number;
 }
 
@@ -186,14 +207,14 @@ export function createFrame(options: FrameOptions): Frame {
   }
   const assembled: BeamData[] = [];
   for (const beam of elements) {
-    const { ids, length: l, basis, transverse } = beamGeometry(beam, points);
+    const { ids, length: l, basis, transverse, profile } = beamGeometry(beam, points);
     const transform = zeros(12);
     const dofs = Array.from({ length: 12 }, (_, i) => 6 * ids[Math.floor(i / 6)]! + (i % 6));
     for (let offset = 0; offset < 12; offset += 3) {
       for (let i = 0; i < 3; i++)
         for (let j = 0; j < 3; j++) transform[offset + i]![offset + j] = basis[i]![j]!;
     }
-    const local = localMatrices(beam, l, transverse);
+    const local = profile ? profileMatrices(profile, l) : localMatrices(beam, l, transverse);
     const transposeT = transpose(transform);
     function assemble(matrix: number[][], global: number[][]): void {
       const rotated = multiply(multiply(transposeT, matrix), transform) as number[][];
@@ -219,6 +240,7 @@ export function createFrame(options: FrameOptions): Frame {
         (beam.young * beam.iz) / l,
       ],
       ...(transverse && { transverse }),
+      ...(profile && { profile }),
       weight: finite(product(local.mass, localG)),
     });
   }
@@ -293,5 +315,6 @@ export function frameSection(frame: Frame, element: number, t: number): BeamSect
   );
   const i = e.dofs[0]! / 2;
   const origin = Array.from(frame.rest.slice(i, i + 3));
+  if (e.profile) return profileSection(e.profile, t, e.length, origin, e.transform, u);
   return sectionResult(t, e.length, origin, e.transform, u, e.rigiditiesPerLength, e.transverse);
 }

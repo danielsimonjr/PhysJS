@@ -32,6 +32,7 @@ export interface Fmi3Variable {
   readonly causality: string;
   readonly variability: string;
   readonly initial: string | null;
+  readonly intermediateUpdate?: boolean;
   readonly unit: string | null;
   /** Array extents in declaration order, after resolving structural parameters. */
   readonly dimensions?: readonly number[];
@@ -48,6 +49,8 @@ export interface Fmi3Description {
   readonly instantiationToken: string;
   readonly variableStep: boolean;
   readonly hasEventMode?: boolean;
+  readonly providesIntermediateUpdate?: boolean;
+  readonly canReturnEarlyAfterIntermediateUpdate?: boolean;
   readonly mightReturnEarlyFromDoStep?: boolean;
   readonly state: boolean;
   readonly serializedState: boolean;
@@ -200,6 +203,12 @@ export function parseFmi3(
     const variability =
       v.getAttribute?.('variability') ??
       (type === 'Float32' || type === 'Float64' ? 'continuous' : 'discrete');
+    const intermediateUpdate = mode === 'CoSimulation' && flag(v, 'intermediateUpdate');
+    if (
+      intermediateUpdate &&
+      (variability !== 'continuous' || (type !== 'Float32' && type !== 'Float64'))
+    )
+      throw new TypeError('intermediate updates require continuous FMI variables');
     const sizes = children(v, 'Dimension');
     const dimensions: number[] = [];
     const dimensionReferences: (number | null)[] = [];
@@ -231,6 +240,7 @@ export function parseFmi3(
       unit: v.getAttribute?.('unit') ?? null,
       initial: v.getAttribute?.('initial') ?? null,
       array: sizes.length > 0,
+      ...(intermediateUpdate && { intermediateUpdate }),
       ...(extent && { extent }),
       ...(sizes.length && {
         dimensions: Object.freeze(dimensions),
@@ -238,6 +248,12 @@ export function parseFmi3(
       }),
     });
   });
+  const providesIntermediateUpdate =
+    mode === 'CoSimulation' && flag(co, 'providesIntermediateUpdate');
+  const canReturnEarlyAfterIntermediateUpdate =
+    mode === 'CoSimulation' && flag(co, 'canReturnEarlyAfterIntermediateUpdate');
+  if (canReturnEarlyAfterIntermediateUpdate && !providesIntermediateUpdate)
+    throw new TypeError('early returns after intermediate updates require FMI callback support');
   const internal = co.getAttribute?.('fixedInternalStepSize');
   const h = Number(internal);
   if (internal != null && (!Number.isFinite(h) || h <= 0))
@@ -254,6 +270,8 @@ export function parseFmi3(
     serializedState,
     ...(mode === 'CoSimulation' && {
       hasEventMode: flag(co, 'hasEventMode'),
+      providesIntermediateUpdate,
+      canReturnEarlyAfterIntermediateUpdate,
       mightReturnEarlyFromDoStep: flag(co, 'mightReturnEarlyFromDoStep'),
     }),
     variableStep: mode === 'ModelExchange' || flag(co, 'canHandleVariableCommunicationStepSize'),

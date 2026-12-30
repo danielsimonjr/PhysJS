@@ -6,7 +6,7 @@
  * velocity phase instead.
  */
 
-import { orderedJoint, type OrderedResponse, type PlanarDriveData } from '../dynamics/box-planar';
+import { orderedJoint, type OrderedResponse, type BoxDriveData } from '../dynamics/box-planar';
 import { bodyPose } from '../collision/pose';
 import { WeldPass, weldPass, type WeldResponse } from './weld-pass';
 import { takesImpulse } from '../dynamics/partition';
@@ -71,7 +71,11 @@ import {
 
 type Component =
   'motor' | 'spring' | 'steering' | 'mimic' | 'planetary' | 'clutch' | 'torqueConverter';
-type Row = SolverRow & { readonly component?: Component; readonly bearingAxis?: true };
+type Row = SolverRow & {
+  readonly component?: Component;
+  readonly bearingAxis?: true;
+  readonly coneStop?: true;
+};
 
 const MODES = new Map<string, JointTypeRecord>(JOINT_TYPES.map((row) => [row.name, row]));
 
@@ -89,7 +93,8 @@ type RowsFn = (
   b: SolverBody,
   dt: number,
   correction: number,
-  orderedSpatial?: boolean
+  orderedSpatial?: boolean,
+  prepared?: BoxDriveData
 ) => Row[];
 
 /** Signed distance to a stop, converted to the speed needed to reach it in one step.
@@ -317,7 +322,12 @@ function frameRows(
   locked: boolean,
   spatial = false
 ) {
-  const spring = angular ? joint.angularSpring : joint.linearSpring;
+  // The ordered spherical spring uses the same three-axis impulse block
+  // as the vector motor, with an independent reference orientation.
+  const orientation = spatial && angular ? joint.rotationSpring : undefined;
+  const spring: JointRecord['angularSpring'] = angular
+    ? (joint.angularSpring ?? orientation)
+    : joint.linearSpring;
   const drive = angular ? joint.angularDrive : joint.linearDrive;
   if (!locked && !spring && !drive) return [];
   const ra = angular ? [] : rotate(a.rotation, joint.localAnchorA);
@@ -326,7 +336,7 @@ function frameRows(
     !spring && !locked
       ? []
       : angular
-        ? rotationVector(rotationError(joint, a, b))
+        ? rotationVector(rotationError(joint, a, b, orientation?.target))
         : sub(add(b.position, rb), add(a.position, ra));
   const make = (axis: readonly number[], target: number) =>
     angular
@@ -444,7 +454,7 @@ function planarMotor(
   a: SolverBody,
   b: SolverBody,
   dt: number,
-  prepared: PlanarDriveData
+  prepared: BoxDriveData
 ) {
   const angular: Row[] = [],
     linear: Row[] = [];
@@ -507,7 +517,7 @@ function pogoRows(
   a: SolverBody,
   b: SolverBody,
   dt: number,
-  prepared?: PlanarDriveData,
+  prepared?: BoxDriveData,
   relax = false
 ): Row[] {
   const spring = joint.pogo!;
@@ -671,9 +681,9 @@ const ANGULAR_ROWS: Readonly<Record<AngularMode, RowsFn>> = {
     return [angularRow(a, b, unit(d, 1e-10) ?? tangents(u)[0], (correction * error) / dt)];
   },
   motor: (joint, a, b, dt, correction) => frameRows(joint, a, b, dt, correction, true, false),
-  spherical: (joint, a, b, dt, correction, spatial) => {
+  spherical: (joint, a, b, dt, correction, spatial, prepared) => {
     const rows: Row[] = [];
-    if (joint.rotationSpring?.hertz) {
+    if (!spatial && joint.rotationSpring?.hertz) {
       const spring = joint.rotationSpring;
       const error = rotationError(joint, a, b, spring.target);
       // Use a shortest-arc log so a large target rotation has the right magnitude.
@@ -691,7 +701,10 @@ const ANGULAR_ROWS: Readonly<Record<AngularMode, RowsFn>> = {
     const { axisA, axisB, swing, cosine, coneAngle, twistAngle } = sphereCoordinates(joint, a, b);
     if (joint.twistLimits && cosine > -1 + 1e-10) {
       // The swing-twist derivative is the axis bisector divided by cos(swing/2).
-      const jacobian = scale(add(axisA, axisB), 1 / (1 + cosine));
+      // Ordered Box3D steps refresh the angles on every sweep but hold
+      // both stop Jacobians fixed for the duration of the outer frame.
+      const jacobian = prepared?.twistAxis ?? scale(add(axisA, axisB), 1 / (1 + cosine));
+      if (prepared) prepared.twistAxis = jacobian;
       const row = angularRow(a, b, jacobian, 0);
       rows.push(...stopRows(joint.twistLimits, twistAngle, dt, correction, row));
     }
@@ -704,16 +717,18 @@ const ANGULAR_ROWS: Readonly<Record<AngularMode, RowsFn>> = {
       // At the cone centre choose the direction of impending swing.
       const speed = joint.angularDrive?.velocity ?? sub(b.w, a.w);
       const direction =
+        prepared?.swingAxis ??
         unit(swing, 1e-10) ??
         unit(sub(speed, scale(axisA, dot(speed, axisA))), 1e-10) ??
         tangents(axisA)[0];
+      if (prepared) prepared.swingAxis = direction;
       const row = angularRow(
         a,
         b,
         direction,
         stopSpeed(joint.coneAngle - coneAngle, dt, correction)
       );
-      rows.push({ ...row, upper: 0 });
+      rows.push({ ...row, upper: 0, coneStop: true });
     }
     return rows;
   },
@@ -1047,7 +1062,8 @@ function jointRows(
       gains({ hertz: Math.min(tuning.hertz, 0.25 / dt), dampingRatio: tuning.dampingRatio }, dt);
     const beta = spring?.bias ?? correction;
     const drive =
-      ordered && world.dims === 2 && (joint.pogo || joint.type === 'motor')
+      ordered &&
+      ((world.dims === 2 && (joint.pogo || joint.type === 'motor')) || joint.type === 'spherical')
         ? ordered.driveData(handle)
         : undefined;
     const spatial = !!ordered && world.dims === 3;
@@ -1067,7 +1083,8 @@ function jointRows(
       (drive && joint.pogo
         ? pogoRows(joint, a, b, dt, drive)
         : LINEAR_ROWS[modes.linear](joint, a, b, dt, beta));
-    const angular = motor?.angular ?? ANGULAR_ROWS[modes.angular](joint, a, b, dt, beta, spatial);
+    const angular =
+      motor?.angular ?? ANGULAR_ROWS[modes.angular](joint, a, b, dt, beta, spatial, drive);
     const pogoVelocity =
       ordered && joint.pogo ? (linear[0]?.target ?? joint.pogo.velocity) : undefined;
     if (spring && !weld && !ordered) {
@@ -1113,6 +1130,17 @@ function jointRows(
             !spin[0]!.component
           )
             coupleAnchorRows(spin);
+          // The spatial distance solver projects its stops before the
+          // motor. This matters when a drive re-engages at a loaded stop.
+          if (joint.type === 'distance' && joint.limits && joint.motor) {
+            const drive = translation.findIndex((r) => r.component === 'motor');
+            if (drive >= 0)
+              return [
+                ...translation.slice(0, drive),
+                ...translation.slice(drive + 1),
+                translation[drive]!,
+              ];
+          }
           if (joint.type === 'prismatic' || joint.type === 'wheel') {
             pair(translation);
             if (joint.type === 'wheel') {
@@ -1159,7 +1187,8 @@ function jointRows(
             ? pogoRows(joint, nextA, nextB, dt, drive, true)
             : LINEAR_ROWS[modes.linear](joint, nextA, nextB, dt, 0));
         const nextAngular =
-          movedMotor?.angular ?? ANGULAR_ROWS[modes.angular](joint, nextA, nextB, dt, 0, spatial);
+          movedMotor?.angular ??
+          ANGULAR_ROWS[modes.angular](joint, nextA, nextB, dt, 0, spatial, drive);
         linear.splice(0, linear.length, ...nextLinear);
         angular.splice(0, angular.length, ...nextAngular);
         return arrange(nextAngular, nextLinear);

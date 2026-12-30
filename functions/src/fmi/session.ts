@@ -35,12 +35,8 @@ export function startFmi3(
   instance: Fmi3Instance,
   settings: Fmi3CoSimulationSettings = {}
 ) {
-  return createSession(
-    configureLayout(description, settings.structuralParameters),
-    instance,
-    settings,
-    coSimulationDriver(description, instance, settings)
-  );
+  const layout = configureLayout(description, settings.structuralParameters);
+  return createSession(layout, instance, settings, coSimulationDriver(layout, instance, settings));
 }
 
 /** Validate inputs as a batch and share initialization across all three FMI modes. */
@@ -127,7 +123,8 @@ export function createSession<T extends Fmi3Description>(
     steps = 0,
     ended = false,
     broken = false,
-    terminated = false;
+    terminated = false,
+    stepping = false;
   let fixedStep: number | undefined;
   let anchor = startTime,
     count = 0;
@@ -143,6 +140,7 @@ export function createSession<T extends Fmi3Description>(
     }
   >();
   function check() {
+    if (stepping) throw new Error('FMI session cannot be re-entered during a step');
     if (broken || terminated) throw new Error('FMI instance unavailable');
   }
   function snapshot(): Fmi3Checkpoint {
@@ -195,7 +193,13 @@ export function createSession<T extends Fmi3Description>(
     try {
       if (updates.length) driver.beforeInputs?.();
       for (const apply of updates) apply();
-      const result = driver.doStep(time, dt, !rollback, end);
+      let result;
+      stepping = true;
+      try {
+        result = driver.doStep(time, dt, !rollback, end);
+      } finally {
+        stepping = false;
+      }
       if (result.earlyReturn || result.eventHandlingNeeded)
         throw new Error('unexpected FMI early return or event request');
       if (

@@ -1,9 +1,4 @@
-import {
-  quaternionSlerp,
-  quaternionLog,
-  quaternionMultiply,
-  quaternionExp,
-} from '@danielsimonjr/mathts-functions';
+import { quaternionLog, quaternionMultiply, quaternionExp } from '@danielsimonjr/mathts-functions';
 import {
   BODY_TYPES,
   COLLISION_DEFAULTS,
@@ -19,6 +14,7 @@ import { hullInnerRadius } from '../collision/hull';
 import { isHalfSpace } from '../collision/half-space';
 import { createDynamicTree } from '../collision/dynamic-tree';
 import { groupsMatch, aabbOverlap } from '../collision/broadphase';
+import { targetRotationAt } from './targets';
 import { bodyPose, colliderPose, pointToWorld, type Pose } from '../collision/pose';
 import { colliderProxy } from '../collision/contacts';
 import { add, length, scale, sub, neg } from '../collision/vector';
@@ -454,14 +450,23 @@ export function continuousSlices(
     destination.targets = new Map();
     for (const [h, target] of targets) {
       const pose = bodyPose(world, h);
+      if (world.bodies.disabled?.has(h)) {
+        destination.targets.set(h, target);
+        continue;
+      }
       const t = Math.min(1, seconds / remaining);
+      const cap =
+        target.angularStepLimit === undefined
+          ? {}
+          : { angularStepLimit: target.angularStepLimit * (seconds / dt) };
       destination.targets.set(
         h,
         t === 1
-          ? target
+          ? { ...target, ...cap }
           : {
+              ...cap,
               position: add(pose.position, scale(sub(target.position, pose.position), t)),
-              rotation: quaternionSlerp([...pose.rotation], target.rotation, t),
+              rotation: targetRotationAt(world, pose.rotation, target, t),
             }
       );
     }

@@ -249,7 +249,13 @@ export { frustumHull } from './collision/hull';
 export * from './dynamics/actions';
 export * from './dynamics/mass-properties';
 export { applyWind, type WindLoad, type WindOptions } from './box-wind';
-export { setKinematicTarget } from './world/targets';
+export {
+  setKinematicTarget,
+  getNextBodyOriginPose,
+  setKinematicOriginTarget,
+  getKinematicMotion,
+  type KinematicOriginTarget,
+} from './world/targets';
 export * from './continuum';
 export * from './dynamics/controller';
 export { stepContinuous, type ContinuousImpact, type ContinuousOptions } from './world/continuous';

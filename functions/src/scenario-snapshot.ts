@@ -21,7 +21,8 @@ import { validateSoilLoads, type Soil } from './soil';
 import { getBodyType } from './world/bodies';
 import { decodeEnvelope, encodeEnvelope, restore, snapshot } from './world/snapshot';
 import { getShellTireState, setShellTireState, type ShellTireState } from './shell-tire';
-import { hydraulicResponse, type HydraulicState } from './hydraulics';
+import { checkRail } from './hydraulic-rail';
+import { hydraulicResponse, type HydraulicState, type HydraulicRailState } from './hydraulics';
 
 type Grid = Pick<Soil, 'time' | 'rest' | 'sinkage' | 'rut' | 'pressure' | 'shear'> & {
   active: number[];
@@ -47,6 +48,7 @@ interface Checkpoint {
   world: Uint8Array;
   controllers: Map<string, State>;
   hydraulics?: Map<string, HydraulicState>;
+  hydraulicRail?: HydraulicRailState;
   shellTires?: Map<string, ShellTireState>;
   /** Omitted for documents without named chains, as in original v1 checkpoints. */
   chains?: LoadedScenario['chains'];
@@ -393,6 +395,10 @@ export function snapshotScenario(scene: LoadedScenario): ArrayBuffer {
   const softClusters = packSoftClusters(scene);
   const softClusterJoints = packSoftClusterJoints(scene);
   const hydraulics = hydraulicStates(scene);
+  const rail = scene.hydraulicRail;
+  if (rail?.options !== scene.scenario.hydraulicRail?.options)
+    throw new RangeError('checkpoint hydraulic rail changed');
+  if (rail) checkRail([...scene.hydraulics.values()], rail);
   const shellTires = tireStates(scene);
   const fluid = fluidState(scene);
   const controllers = new Map<string, State>();
@@ -404,6 +410,7 @@ export function snapshotScenario(scene: LoadedScenario): ArrayBuffer {
     world: new Uint8Array(snapshot(scene.world)),
     controllers,
     ...(hydraulics.size && { hydraulics }),
+    ...(rail && { hydraulicRail: rail.state }),
     ...(shellTires.size && { shellTires }),
     ...(fluid && { fluid }),
     ...(scene.soils.size && {
@@ -433,6 +440,16 @@ export function restoreScenario(data: ArrayBuffer | Uint8Array): LoadedScenario 
   if (saved.hydraulics === undefined && scene.hydraulics.size)
     throw new RangeError('missing hydraulic states');
   hydraulicStates(scene, saved.hydraulics);
+  if ((scene.hydraulicRail !== undefined) !== (saved.hydraulicRail !== undefined))
+    throw new RangeError('checkpoint hydraulic rail mismatch');
+  if (scene.hydraulicRail) {
+    const rail = scene.hydraulicRail;
+    checkRail([...scene.hydraulics.values()], {
+      options: rail.options,
+      state: saved.hydraulicRail!,
+    });
+    rail.state = saved.hydraulicRail!;
+  }
   if (saved.shellTires === undefined && scene.shellTires.size)
     throw new RangeError('missing shell tire states');
   tireStates(scene, saved.shellTires);

@@ -820,7 +820,7 @@ function restoreJoints(
   pool: Pool,
   sets: ReturnType<typeof solverSets>,
   data: ReturnType<typeof tail>,
-  weldInverseSubstep?: number,
+  inverseSubstep?: number,
   graphColors?: Map<string, number>
 ) {
   const { jointRows, colors } = data;
@@ -862,11 +862,11 @@ function restoreJoints(
       bodyA,
       bodyB,
       collideConnected: r.atOffset(row + 66).flag(),
-      ...jointImage(r.view, sim, r.dims, weldInverseSubstep !== undefined),
+      ...jointImage(r.view, sim, r.dims, inverseSubstep !== undefined, graphColors !== undefined),
     });
   }
   const bindings = new BoxJoints(world, frames);
-  bindings.restore(jointState, true, weldInverseSubstep);
+  bindings.restore(jointState, true, inverseSubstep);
   return { joints: bindings.handles, jointState };
 }
 

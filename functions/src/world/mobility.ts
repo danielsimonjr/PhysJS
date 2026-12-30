@@ -114,6 +114,8 @@ export function setBodyType(world: World, body: BodyHandle, type: BodyTypeName):
   try {
     if (type === 'dynamic') recomputeMass(world, body);
     else {
+      if (type === 'kinematic-position' && world.bodies.massFrames?.has(body))
+        recomputeMass(world, body);
       fields.mass[slot] = Infinity;
       fields.inertia.fill(Infinity, 3 * slot, 3 * slot + 3);
       refreshDerived(world, slot);
@@ -125,6 +127,8 @@ export function setBodyType(world: World, body: BodyHandle, type: BodyTypeName):
   clearBodyImpulses(world, body);
   world.locks?.delete(body);
   world.targets?.delete(body);
+  const history = world.bodies.targetMotion;
+  if (history?.delete(body) && !history.size) delete world.bodies.targetMotion;
   world.solver.bodyOptions?.delete(body);
   const loads = world.bodies.persistentLoads;
   if (loads?.delete(body) && !loads.size) delete world.bodies.persistentLoads;

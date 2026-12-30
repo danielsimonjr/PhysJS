@@ -35,7 +35,7 @@ import {
 import { updateHingeAngles } from '../joints/joints';
 import { applySpringLoads, jointLinks, jointRows } from '../joints/rows';
 import { updateTouching, queueContactReports } from './events';
-import { flattenBodies } from './planar';
+import { flattenBodies, readWorldVector } from './planar';
 import { startTargets, finishTargets } from './targets';
 import { constrainVelocity } from './mobility';
 import { FIELD_NAMES } from './storage';
@@ -199,12 +199,22 @@ function selectContacts(world: World, contacts: ContactManifold[], hooks?: StepH
     const mix = hooks?.preSolve?.(m);
     if (mix === false) return false;
     if (mix) {
-      for (const [key, v] of Object.entries(mix)) {
+      const { relativeSurfaceVelocity, ...coefficients } = mix;
+      for (const [key, v] of Object.entries(coefficients)) {
         const field = MATERIAL_FIELDS[key as MaterialFieldName];
         if (!Object.hasOwn(MATERIAL_FIELDS, key) || !VALUE_RULES[field.rule].test(v))
           throw new RangeError('invalid contact coefficient ' + key);
       }
-      overrides.set(m, { ...mix });
+      overrides.set(m, {
+        ...coefficients,
+        ...(relativeSurfaceVelocity !== undefined && {
+          relativeSurfaceVelocity: readWorldVector(
+            world,
+            'relativeSurfaceVelocity',
+            relativeSurfaceVelocity
+          ),
+        }),
+      });
     }
     return true;
   });

@@ -58,6 +58,14 @@ import {
 import { boxGeometry, boxRegistry, type BoxQueryTag } from './box-geometry';
 import { queryKind, readBoxQuery, type BoxQuery } from './box-queries';
 import type { BoxJointState } from './box-joint-image';
+import {
+  bindSurfaces,
+  boxSurface,
+  boxMixer,
+  coefficients,
+  type BoxSurface,
+  type BoxMixCallback,
+} from './box-material';
 import { BoxMass, chainTranslation, massPose, localGeometry, type BoxBodyFrame } from './box-mass';
 import { BoxJoints } from './box-joints';
 import { requireSlot } from './world/handles';
@@ -65,6 +73,11 @@ import { getAxisLocks, setAxisLocks, setDamping, setGravity, sleepBody } from '.
 import { step } from './world/step';
 
 export interface BoxReplayOptions {
+  /** Initial surface motion and user material IDs by PhysJS collider handle. */
+  readonly surfaces?: ReadonlyMap<ColliderHandle, BoxSurface>;
+  /** Pure symmetric host mixers. Calls can repeat on trial steps. */
+  readonly frictionCallback?: BoxMixCallback;
+  readonly restitutionCallback?: BoxMixCallback;
   /** Full-width native filters by PhysJS collider handle. */
   readonly shapeFilters?: ReadonlyMap<ColliderHandle, BoxShapeFilter>;
   /** Optional pure predicate for otherwise eligible pairs with custom filtering enabled. */
@@ -282,14 +295,14 @@ function newBody(
   return handle;
 }
 
-function material(r: Payload) {
+function material(r: Payload, materialIndex = 0) {
   const friction = r.number(),
     restitution = r.number(),
     rollingResistance = r.number();
-  if (r.angular().some(Boolean)) throw new RangeError('moving native material');
-  r.skip(12); // User material ID and display colour.
-
-  return { friction, restitution, rollingResistance };
+  const velocity = r.angular();
+  const surface = boxSurface(r.id(), velocity, materialIndex);
+  r.skip(4); // Display colour. Native images align the next material separately.
+  return { friction, restitution, rollingResistance, surface };
 }
 
 // Shared binary readers for the embedded snapshot. Not part of the public barrel.
@@ -298,6 +311,7 @@ export { open as openBoxFile, Payload, material as boxMaterial };
 function newChain(
   masses: BoxMass,
   filters: Map<ColliderHandle, BoxShapeFilter>,
+  surfaces: Map<ColliderHandle, BoxSurface>,
   world: World,
   body: BodyHandle,
   r: Payload,
@@ -325,20 +339,24 @@ function newChain(
   chains.set(
     id,
     addChain(world, body, points, {
-      materials,
+      materials: materials.map(coefficients),
       collisionGroups,
       closed,
       ...(!closed && { ghostBefore, ghostAfter }),
     })
   );
   const handles = getChainSegments(world, chains.get(id)!);
-  for (const h of handles) filters.set(h, { ...bits, enableCustomFiltering: false });
+  for (const [i, h] of handles.entries()) {
+    filters.set(h, { ...bits, enableCustomFiltering: false });
+    surfaces.set(h, materials[materials.length === 1 ? 0 : i]!.surface);
+  }
   events.edit(handles, { sensor });
 }
 
 function newShape(
   masses: BoxMass,
   filters: Map<ColliderHandle, BoxShapeFilter>,
+  surfaces: Map<ColliderHandle, BoxSurface>,
   world: World,
   body: BodyHandle,
   r: Payload,
@@ -353,7 +371,7 @@ function newShape(
   const count = world.dims === 3 ? r.int() : 0;
   if (count < 0 || count > (r.view.byteLength - r.at) / 36)
     throw new RangeError('invalid material count');
-  const palette = Array.from({ length: count }, () => material(r));
+  const palette = Array.from({ length: count }, (_, i) => material(r, i));
   const base = material(r);
   const properties = palette[0] ?? base;
   const density = r.number();
@@ -374,8 +392,8 @@ function newShape(
   const asleep = isSleeping(world, body);
   const handles = masses.add(
     body,
-    geometry.map((part) => ({
-      ...properties,
+    geometry.map(({ surface: _, ...part }) => ({
+      ...coefficients(properties),
       ...part,
       density: density === 0 ? 1 : density,
       contributesMass:
@@ -389,7 +407,10 @@ function newShape(
   if (asleep && !isSleeping(world, body)) sleepBody(world, body);
   if (explosionScale !== 1) scales.set(id, explosionScale);
   parts.set(id, handles);
-  for (const h of handles) filters.set(h, { ...bits, enableCustomFiltering, shapeId: id });
+  for (const [i, h] of handles.entries()) {
+    filters.set(h, { ...bits, enableCustomFiltering, shapeId: id });
+    surfaces.set(h, geometry[i]!.surface ?? properties.surface);
+  }
   events.edit(handles, { sensor: sensorEvents, contact: contactEvents, preSolve });
 }
 
@@ -404,6 +425,7 @@ function setHits(world: World, h: ColliderHandle, hits: boolean, hitSpeedThresho
 function shapeCommand(
   masses: BoxMass,
   filters: Map<ColliderHandle, BoxShapeFilter>,
+  surfaces: Map<ColliderHandle, BoxSurface>,
   world: World,
   handles: ColliderHandle[],
   events: BoxEvents,
@@ -435,11 +457,29 @@ function shapeCommand(
     masses.edit(previous.body, false, () => {
       if (dynamic && contributes) masses.pending.add(first);
       else masses.pending.delete(first);
+      // Switching from a mesh to a primitive redirects all hits to material 0.
+      if (surfaces.get(first)?.materialIndex) {
+        const source = handles.find((h) => !surfaces.get(h)?.materialIndex);
+        if (source === undefined)
+          throw new RangeError('shape replacement needs unused material slot zero');
+        const { friction, restitution, rollingResistance } = world.colliders.byHandle.get(source)!;
+        setColliderMaterial(world, first, {
+          friction,
+          restitution,
+          rollingResistance: rollingResistance ?? 0,
+        });
+        const slot = surfaces.get(source);
+        if (slot) surfaces.set(first, slot);
+        else surfaces.delete(first);
+      }
       // A native mesh or compound has a single ID. Keep its first handle.
       if (handles.length > 1) {
         const retired = handles.splice(1);
         removeColliders(world, retired);
-        for (const h of retired) filters.delete(h);
+        for (const h of retired) {
+          filters.delete(h);
+          surfaces.delete(h);
+        }
       }
       setColliderShapes(world, [
         {
@@ -462,13 +502,20 @@ function shapeCommand(
     masses.density(previous.body, handles, density, r.flag());
   } else if (op === 0x51 || op === 0x52) {
     const value = r.number();
+    // Native shape setters address slot zero, including on mesh shapes.
     for (const h of handles)
-      setColliderMaterial(world, h, op === 0x51 ? { friction: value } : { restitution: value });
+      if (!surfaces.get(h)?.materialIndex)
+        setColliderMaterial(world, h, op === 0x51 ? { friction: value } : { restitution: value });
   } else if (planar && op === 0x53) {
-    r.skip(8); // Application material ID.
+    const id = r.id();
+    for (const h of handles) surfaces.set(h, boxSurface(id, [surfaces.get(h)?.tangentSpeed ?? 0]));
   } else if (op === (planar ? 0x54 : 0x53)) {
     const settings = material(r);
-    for (const h of handles) setColliderMaterial(world, h, settings);
+    for (const h of handles) {
+      if (surfaces.get(h)?.materialIndex) continue;
+      setColliderMaterial(world, h, coefficients(settings));
+      surfaces.set(h, settings.surface);
+    }
   } else if (op === (planar ? 0x55 : 0x54)) {
     const filter = readBoxFilter(r);
     if (!planar) r.flag(); // Native contact callback policy.
@@ -711,6 +758,10 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
     }
     shapeParts.set(key, [...handles]);
   }
+  for (const callback of [options.frictionCallback, options.restitutionCallback])
+    if (callback !== undefined && typeof callback !== 'function')
+      throw new TypeError('expected a Box material callback');
+  const surfaces = bindSurfaces(world, options.surfaces);
   const shapeFilters = bindBoxFilters(world, shapeParts, options.shapeFilters);
   const accepts = boxContactFilter(world, shapeFilters, options.customFilter);
   const events = new BoxEvents(world, shapeParts, accepts, options.subscriptions, options.preSolve);
@@ -732,7 +783,18 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
   const advance = options.advance ?? step;
   const substep: typeof step = (destination, dt) => {
     masses.inertia.beforeSubstep(destination, dt);
-    advance(destination, dt, { ...control.hooks(), ...events.hooks(), ...joints.hooks() });
+    advance(destination, dt, {
+      ...control.hooks(),
+      ...events.hooks(),
+      ...joints.hooks(),
+      preSolve: boxMixer(
+        destination,
+        masses.frames,
+        surfaces,
+        options.frictionCallback,
+        options.restitutionCallback
+      ),
+    });
     if (destination === world) {
       events.commit(afterFrame + 1);
       joints.report(afterFrame + 1);
@@ -740,6 +802,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
   };
   const history = createRecording(world, options.capacity);
   const filterHistory = new Map([[0, new Map(shapeFilters)]]);
+  const surfaceHistory = new Map([[0, new Map(surfaces)]]);
   const initialMass = masses.checkpoint();
   const massHistory = new Map([[0, initialMass]]);
   const bodyFrameHistory = new Map([[0, initialMass.bodyFrames]]);
@@ -785,7 +848,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
         if (worldId !== id) throw new RangeError('multiple native worlds');
         if (kind) {
           queries.push(
-            readBoxQuery(world, r, kind, afterFrame, shapeParts, shapeFilters, pendingTag)
+            readBoxQuery(world, r, kind, afterFrame, shapeParts, shapeFilters, surfaces, pendingTag)
           );
           pendingTag = undefined;
         } else if (op === 0x01) closed = true;
@@ -817,6 +880,8 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
           const { index } = recordFrame(world, history);
           filterHistory.set(index, new Map(shapeFilters));
           filterHistory.delete(index - history.capacity);
+          surfaceHistory.set(index, new Map(surfaces));
+          surfaceHistory.delete(index - history.capacity);
           const state = masses.checkpoint();
           massHistory.set(index, state);
           massHistory.delete(index - history.capacity);
@@ -833,16 +898,33 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
         if (op < 0x50) {
           const body = world.colliders.byHandle.get(handles[0]!)!.body;
           masses.edit(body, r.flag(), () => removeColliders(world, handles));
-          for (const h of handles) shapeFilters.delete(h);
+          for (const h of handles) {
+            shapeFilters.delete(h);
+            surfaces.delete(h);
+          }
           shapeParts.delete(id);
           control.scales.delete(id);
-        } else shapeCommand(masses, shapeFilters, world, handles, events, op, r, hitSpeedThreshold);
+        } else
+          shapeCommand(
+            masses,
+            shapeFilters,
+            surfaces,
+            world,
+            handles,
+            events,
+            op,
+            r,
+            hitSpeedThreshold
+          );
       } else if (world.dims === 2 && op >= 0x71 && op <= 0x73) {
         const id = r.id(),
           chain = chains.get(id);
         if (chain === undefined) throw new RangeError('unbound native chain ' + id);
         if (op === 0x71) {
-          for (const h of getChainSegments(world, chain)) shapeFilters.delete(h);
+          for (const h of getChainSegments(world, chain)) {
+            shapeFilters.delete(h);
+            surfaces.delete(h);
+          }
           removeChain(world, chain);
           chains.delete(id);
           // An initial chain also has native bindings for its individual segments.
@@ -851,7 +933,14 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
               shapeParts.delete(key);
               control.scales.delete(key);
             }
-        } else setChainMaterial(world, chain, material(r), op === 0x72 ? r.int() : undefined);
+        } else {
+          const settings = material(r),
+            index = op === 0x72 ? r.int() : undefined;
+          setChainMaterial(world, chain, coefficients(settings), index);
+          const handles = getChainSegments(world, chain);
+          for (const h of index === undefined ? handles : [handles[index]!])
+            surfaces.set(h, settings.surface);
+        }
       } else {
         const id = r.id(),
           body = bodies.get(id);
@@ -860,6 +949,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
           removeBody(world, body);
           for (const h of shapeFilters.keys())
             if (!world.colliders.byHandle.has(h)) shapeFilters.delete(h);
+          for (const h of surfaces.keys()) if (!world.colliders.byHandle.has(h)) surfaces.delete(h);
           masses.frames.delete(body);
           masses.inactiveGravityScales.delete(body);
           masses.inertia.pending.delete(body);
@@ -882,6 +972,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
           newShape(
             masses,
             shapeFilters,
+            surfaces,
             world,
             body,
             r,
@@ -893,7 +984,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
             hitSpeedThreshold
           );
         else if (world.dims === 2 && op === 0x70) {
-          newChain(masses, shapeFilters, world, body, r, chains, events);
+          newChain(masses, shapeFilters, surfaces, world, body, r, chains, events);
         } else bodyCommand(masses, world, body, op, r, hitSpeedThreshold);
       }
       if (r.at !== payload.byteLength) throw new RangeError('unexpected payload length');
@@ -914,6 +1005,8 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
     shapeParts,
     shapeFilters,
     filterHistory,
+    surfaces,
+    surfaceHistory,
     chains,
     joints: joints.handles,
     bodyFrames: masses.frames,

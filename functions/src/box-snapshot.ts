@@ -9,6 +9,7 @@ import type {
   ColliderHandle,
   World,
 } from '@danielsimonjr/physjs-core';
+import { coefficients, type BoxSurface } from './box-material';
 import { readBoxFilter, projected, type BoxShapeFilter } from './box-filters';
 import { restoreContacts } from './box-contacts';
 import type { BoxSubscriptions } from './box-events';
@@ -349,7 +350,7 @@ interface SnapshotShape {
   owner: number;
   previous: number;
   next: number;
-  parts: ColliderDescriptor[];
+  parts: (ColliderDescriptor & { surface: BoxSurface })[];
 }
 
 function readShapes(
@@ -392,7 +393,7 @@ function readShapes(
     if (sensor !== -1) sensors.set(sensor, i);
     const materials = palette
       ? Array.from({ length: palette.count }, (_, k) =>
-          boxMaterial(r.atOffset(palette.start + 40 * k))
+          boxMaterial(r.atOffset(palette.start + 40 * k), k)
         )
       : [];
     if (palette && r.i32(base + 144) !== (palette.count || 1))
@@ -432,7 +433,7 @@ function readShapes(
     const geometry =
       chain !== -1
         ? []
-        : boxGeometry(r.planar ? r.atOffset(base + 128) : r, op, registry, materials);
+        : boxGeometry(r.planar ? r.atOffset(base + 128) : r, op, registry, materials, true);
     shapes.set(i, {
       id,
       owner,
@@ -544,7 +545,8 @@ function attachBody(
   body: ReturnType<typeof bodyState>,
   pending: Set<ColliderHandle>,
   shapes: Map<number, SnapshotShape>,
-  parts: Map<bigint, ColliderHandle[]>
+  parts: Map<bigint, ColliderHandle[]>,
+  surfaces: Map<ColliderHandle, BoxSurface>
 ) {
   const ordered: SnapshotShape[] = [];
   let key = body.firstShape,
@@ -564,7 +566,7 @@ function attachBody(
   ordered.reverse();
   const descriptors = ordered
     .flatMap((s) => s.parts)
-    .map((d) => localGeometry(body.frame, world.dims, d));
+    .map(({ surface: _, ...d }) => localGeometry(body.frame, world.dims, d));
   // Recentring a rounded polygon can add a tiny residual to a nominally zero
   // offset. Use the measured native centre for a single centred solid.
   const solids = descriptors.filter((d) => d.contributesMass);
@@ -604,6 +606,7 @@ function attachBody(
   let start = 0;
   for (const item of ordered) {
     if (item.parts.length) parts.set(item.id, handles.slice(start, start + item.parts.length));
+    for (const [i, part] of item.parts.entries()) surfaces.set(handles[start + i]!, part.surface);
     start += item.parts.length;
   }
   if (!body.recycle) setBodyContactRecycling(world, handle, false);
@@ -769,7 +772,8 @@ function restoreChains(
   bodies: Map<number, BodyHandle>,
   rows: ChainRow[],
   segments: Map<number, ChainSegment>,
-  shapeParts: Map<bigint, ColliderHandle[]>
+  shapeParts: Map<bigint, ColliderHandle[]>,
+  surfaces: Map<ColliderHandle, BoxSurface>
 ) {
   const bindings = new Map<bigint, ChainHandle>();
   const same = (a: number[], b: number[]) => a[0] === b[0] && a[1] === b[1];
@@ -801,7 +805,7 @@ function restoreChains(
     const chain = addChain(world, owner, vertices.map(local), {
       closed,
       ...(!closed && { ghostBefore: local(first.before), ghostAfter: local(last.after) }),
-      materials: list.map((s) => s.material),
+      materials: list.map((s) => coefficients(s.material)),
       collisionGroups: first.collisionGroups,
     });
     const handles = getChainSegments(world, chain);
@@ -815,6 +819,7 @@ function restoreChains(
       if (s.hitSpeedThreshold !== undefined)
         setColliderEventThresholds(world, handle, { hitSpeedThreshold: s.hitSpeedThreshold });
       shapeParts.set(s.id, [handle]);
+      surfaces.set(handle, s.material.surface);
     }
     bindings.set(storedId(worldIndex, row.index, row.generation), chain);
   }
@@ -871,6 +876,7 @@ function restore(
   const bodySlots = new Map<number, BodyHandle>();
   const sleepStates: { slot: number; timer: number; asleep: boolean }[] = [];
   const shapeParts = new Map<bigint, ColliderHandle[]>();
+  const surfaces = new Map<ColliderHandle, BoxSurface>();
   for (let i = 0; i < rows.count; i++) {
     const base = rows.start + i * r.layout.bodySize;
     const idAt = base + r.layout.bodyId;
@@ -888,7 +894,7 @@ function restore(
     bodies.set(id, handle);
     if (body.safetyFactor !== undefined) safetyFactors.set(id, body.safetyFactor);
     if (body.frame) bodyFrames.set(handle, body.frame);
-    attachBody(world, handle, i, body, pendingMass, shapes, shapeParts);
+    attachBody(world, handle, i, body, pendingMass, shapes, shapeParts, surfaces);
     boxGravity(world, handle, inactiveGravityScales);
     if (body.inverseWorld && hasPendingInertia(world, handle, body.inverseWorld))
       pendingWorldInertia.set(handle, body.inverseWorld);
@@ -901,7 +907,8 @@ function restore(
     bodySlots,
     data.chainRows,
     segments,
-    shapeParts
+    shapeParts,
+    surfaces
   );
   const shapeFilters = new Map<ColliderHandle, BoxShapeFilter>();
   for (const [id, handles] of shapeParts)
@@ -945,6 +952,7 @@ function restore(
     pendingWorldInertia,
     shapeFilters,
     shapeParts,
+    surfaces,
     shapes: new Map([...shapeParts].map(([key, value]) => [key, value[0]!] as const)),
     explosionScales,
     subscriptions,
@@ -988,7 +996,15 @@ export function decodeBoxSnapshot(
 /** Decode and replay a complete, trusted recording without a caller-supplied world. */
 export function replayBoxRecording(
   source: Source,
-  options: Pick<BoxReplayOptions, 'capacity' | 'advance' | 'preSolve' | 'customFilter'> & {
+  options: Pick<
+    BoxReplayOptions,
+    | 'capacity'
+    | 'advance'
+    | 'preSolve'
+    | 'customFilter'
+    | 'frictionCallback'
+    | 'restitutionCallback'
+  > & {
     readonly integrator?: World['integrator'];
   } = {}
 ) {
@@ -998,6 +1014,7 @@ export function replayBoxRecording(
     ...options,
     config: initial.config,
     shapeFilters: initial.shapeFilters,
+    surfaces: initial.surfaces,
     bodyFrames: initial.bodyFrames,
     pendingMass: initial.pendingMass,
     inactiveGravityScales: initial.inactiveGravityScales,

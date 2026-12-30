@@ -32,6 +32,7 @@ import { sweepAndPrune, treePairs, type RetainedPairs } from './broadphase';
 import { manifoldPoints, proximity } from './narrowphase';
 import { colliderPose, type Pose } from './pose';
 import { shapeProxy, type Proxy } from './proxy';
+import { pocketContact, trackPair } from './pocket';
 
 /** What `findContacts` takes. */
 export interface ContactOptions {
@@ -122,6 +123,9 @@ export function testContact(
   simplex?: SimplexSlot
 ): ContactManifold | undefined {
   const [a, b] = pair;
+  const role = trackPair(a.record, b.record);
+  if (role === 'skip') return;
+  if (role === 'pocket') return pocketContact(pair, pairMargin(a, b, margin));
   const A = shapeProxy(a.record.shape, a.pose);
   const B = shapeProxy(b.record.shape, b.pose);
   const work = simplex && startContactSearch(pair, planar, simplex);
@@ -265,6 +269,8 @@ export function planContacts(
   const eligible = (a: ColliderHandle, b: ColliderHandle) =>
     // A third body's participation can change a seam without moving either
     // member of the pair. Never recycle a manifold on those boxes.
+    !byHandle.get(a)!.trackShoe?.roller &&
+    !byHandle.get(b)!.trackShoe?.roller &&
     !byHandle.get(a)!.fixInternalEdges &&
     !byHandle.get(b)!.fixInternalEdges &&
     !hasVoxelLinks(world, byHandle.get(a)!) &&

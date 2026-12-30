@@ -27,6 +27,8 @@ export interface ClutchDescriptor<Port = string> {
 export type ClutchSettings = Partial<Pick<ClutchDescriptor, 'torqueLimit' | 'modulation'>>;
 
 export interface ClutchState {
+  /** Track service brake using a fixed torque sampled before the solve. */
+  readonly sampledBrake?: true;
   /** Unmodulated signed bounds on the first port. */
   readonly limits: [number, number];
   readonly modulation: number;
@@ -108,12 +110,17 @@ export function clutchState<P>(
     ? 'disabled'
     : !activeClutch(c) || thermal?.capacityFactor === 0
       ? 'released'
-      : Math.abs(slipSpeed) <= 1e-10
-        ? 'locked'
-        : c.limits[slipSpeed > 0 ? 0 : 1] === 0
-          ? 'overrunning'
-          : 'slipping';
+      : c.sampledBrake
+        ? c.force[0] === 0
+          ? 'released'
+          : 'slipping'
+        : Math.abs(slipSpeed) <= 1e-10
+          ? 'locked'
+          : c.limits[slipSpeed > 0 ? 0 : 1] === 0
+            ? 'overrunning'
+            : 'slipping';
   return {
+    ...(c.sampledBrake && { sampledBrake: true as const }),
     ...(thermal && { thermal }),
     limits: [...c.limits],
     modulation: c.modulation,
@@ -153,6 +160,19 @@ export function removeClutch(world: World, id: string): void {
 export function setClutch(world: World, id: string, settings: ClutchSettings): void {
   const c = find(world, id);
   if (adjustClutch(c, settings)) wakeShafts(world, c);
+}
+
+/** Change the track brake law and capacity together before the next step. */
+export function setTrackBrake(world: World, id: string, amount: number, sampled: boolean) {
+  const c = find(world, id);
+  const changed = adjustClutch(c, { modulation: amount });
+  if (Boolean(c.sampledBrake) !== sampled) {
+    if (sampled) c.sampledBrake = true;
+    else delete c.sampledBrake;
+    c.impulse.fill(0);
+    c.force.fill(0);
+  } else if (!changed) return;
+  wakeShafts(world, c);
 }
 
 /** Read the current slip and signed reactions of both ports, including ground. */

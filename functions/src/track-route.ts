@@ -15,6 +15,20 @@ export interface TrackRoute {
   readonly sprocket: {
     readonly radius: number;
     readonly phase?: number;
+    /** Optional concave circular tooth pockets engaging two transverse rollers per shoe. */
+    readonly pockets?: {
+      /** Radius of the pocket centres about the axle, and of each circular recess (m). */
+      readonly orbit: number;
+      readonly radius: number;
+      /** Distance between gear planes along local X (m). */
+      readonly separation: number;
+      /** Signed distances from the shoe centre along local −Z (m), front greater than rear. */
+      readonly front: number;
+      readonly rear: number;
+      /** Roller radius (m) and coefficient of friction with the sprocket. */
+      readonly rollerRadius: number;
+      readonly friction: number;
+    };
     readonly mass: number;
     readonly inertia: NumericInput;
   };
@@ -80,14 +94,52 @@ export function trackRoute(o: RoutedTrackOptions) {
   for (const key of ['straightShoes', 'roadWheels', 'doublePin', 'band', 'bogie', 'distanceIdler'])
     if (key in o)
       throw new RangeError('routed single-pin tracks specify their own wheel stations and pins');
-  fields('route sprocket', route.sprocket, ['radius', 'phase', 'mass', 'inertia']);
+  fields('route sprocket', route.sprocket, ['radius', 'phase', 'mass', 'inertia', 'pockets']);
   fields('route idler', route.idler, ['center', 'radius', 'mass', 'inertia']);
   fields('route road wheels', route.road, ['centers', 'radius', 'inertia']);
   if (o.idlerCarrier?.wheelInertia !== undefined)
     throw new RangeError('specify idler wheel inertia in the route only');
   if (route.filterWheels !== undefined && typeof route.filterWheels !== 'boolean')
     throw new TypeError('expected boolean filterWheels');
+  const pockets = route.sprocket.pockets;
+  if (pockets !== undefined) {
+    fields('track pockets', pockets, [
+      'orbit',
+      'radius',
+      'separation',
+      'front',
+      'rear',
+      'rollerRadius',
+      'friction',
+    ]);
+    const orbit = scalar('pocket orbit', pockets.orbit),
+      radius = scalar('pocket radius', pockets.radius);
+    const r = scalar('roller radius', pockets.rollerRadius),
+      separation = scalar('gear separation', pockets.separation);
+    const front = scalar('front roller', pockets.front, 'finite'),
+      rear = scalar('rear roller', pockets.rear, 'finite');
+    scalar('pocket friction', pockets.friction, 'nonNegative');
+    const tip = route.sprocket.radius;
+    if (
+      orbit <= tip ||
+      orbit - radius >= tip ||
+      radius >= orbit * Math.sin(Math.PI / o.teeth) ||
+      r >= radius
+    )
+      throw new RangeError(
+        'expected separated pockets intersecting the rim and fitting the rollers'
+      );
+    if (
+      separation >= o.width ||
+      front - rear <= 2 * r ||
+      o.pitch - (front - rear) < 2 * r ||
+      front > o.pitch / 2 ||
+      rear < -o.pitch / 2
+    )
+      throw new RangeError('expected two distinct roller centres on the shoe spanning both gears');
+  }
   const sprocket = {
+    pockets,
     ...roller(route.sprocket),
     phase:
       route.sprocket.phase === undefined

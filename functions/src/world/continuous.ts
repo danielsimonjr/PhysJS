@@ -18,6 +18,7 @@ import { targetRotationAt } from './targets';
 import { bodyPose, colliderPose, pointToWorld, type Pose } from '../collision/pose';
 import { colliderProxy } from '../collision/contacts';
 import { add, length, scale, sub, neg, cross } from '../collision/vector';
+import { trackPair } from '../collision/pocket';
 import { hasVoxelLinks } from '../collision/voxel-contact';
 import { contactFaces, acceptSurfaceContact } from '../collision/surface-contact';
 import { contactPadding, pairSkin } from '../collision/skin';
@@ -284,6 +285,9 @@ export function firstImpact(
         (!a.dynamic && !b.dynamic) ||
         (scene && ((!a.link && !b.link) || !scene.accepts(a.c.body, b.c.body))) ||
         !acceptsBodyTypes(world, a.c, b.c) ||
+        // A convex cylinder sweep would fill the tooth recess or expose a hidden roller.
+        // The exact sections participate in every discrete slice instead.
+        trackPair(a.c, b.c) !== 'ordinary' ||
         !groupsMatch(a.c.collisionGroups, b.c.collisionGroups) ||
         !groupsMatch(a.c.solverGroups, b.c.solverGroups)
       )

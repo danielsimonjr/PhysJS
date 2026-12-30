@@ -348,6 +348,8 @@ export interface PlanetaryRecord<Port = JointHandle> {
 
 /** Velocity-only torque limiter. A false port denotes a stationary shaft. */
 export interface ClutchRecord<Port = JointHandle> {
+  /** Apply constant track brake torque opposing the entering relative speed. */
+  sampledBrake?: true;
   readonly id: string;
   readonly ports: readonly (Port | false)[];
   limits: readonly [number, number];

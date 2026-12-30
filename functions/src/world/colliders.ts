@@ -41,6 +41,7 @@ import {
   type World,
 } from '@danielsimonjr/physjs-core';
 import { isHalfSpace } from '../collision/half-space';
+import { trackPair } from '../collision/pocket';
 import { acceptsBodyTypes, checkedMask } from '../collision/interaction';
 import { chainSettings } from '../collision/chain';
 import { contactFaces, acceptSurfaceContact } from '../collision/surface-contact';
@@ -1192,7 +1193,22 @@ function editedRecord(
     previous
   );
   requireHalfSpaceOwner(world, previous.body, next.shape);
-  return { body: previous.body, ...next };
+  // The builder validates each roller against the pitch and both gear
+  // profiles. Changing only one cylinder invalidates that shared geometry.
+  if (
+    (previous.trackPocket || previous.trackShoe?.roller) &&
+    (previous.shape.type !== 'cylinder' ||
+      next.shape.type !== 'cylinder' ||
+      next.shape.radius !== previous.shape.radius ||
+      next.shape.halfHeight !== previous.shape.halfHeight)
+  )
+    throw new RangeError('rebuild the track to change a pocket or roller shape');
+  return {
+    body: previous.body,
+    ...next,
+    ...(previous.trackPocket && { trackPocket: previous.trackPocket }),
+    ...(previous.trackShoe && { trackShoe: previous.trackShoe }),
+  };
 }
 
 const physical = (record: ColliderRecord) => record.enabled !== false && !record.sensor;
@@ -1269,6 +1285,7 @@ function editWakeList(
         !world.bodies.fields.asleep[requireSlot(world.bodies, other.body)] ||
         wake.has(other.body) ||
         !acceptsBodyTypes(world, c, other) ||
+        trackPair(c, other) === 'skip' ||
         !groupsMatch(c.collisionGroups, other.collisionGroups) ||
         !groupsMatch(c.solverGroups, other.solverGroups) ||
         jointExcludes(world, c.body, other.body)

@@ -971,7 +971,7 @@ export function prepareJointRows(world: World, dt: number): JointRowBuilder {
   }
   let slips: Map<string, number> | undefined;
   for (const c of world.joints.clutches?.values() ?? []) {
-    if (c.thermal && heatedByRows(world, c))
+    if ((c.thermal || c.sampledBrake) && heatedByRows(world, c))
       (slips ??= new Map()).set(
         c.id,
         clutchSlip(c, (h) => getJointCoordinate(world, h).speed)
@@ -1237,6 +1237,12 @@ function jointRows(
     );
     const base = parts[1] ? coupledRow(parts[0]!, parts[1], 0) : parts[0]!;
     const row = { ...base, ...clutchBounds(c, dt) };
+    // Sample once before external loads. A prescribed dry brake can reverse
+    // the shaft during this step. Use the ordinary bounded row for holding.
+    if (c.sampledBrake) {
+      const speed = slips?.get(c.id) ?? 0;
+      row.lower = row.upper = speed > 0 ? row.lower : speed < 0 ? row.upper : 0;
+    }
     if (row.mass) {
       couplings.push(row);
       ports.forEach(({ handle }, i) => recordPart(handle, row, parts[i]!, 'clutch', c.id));

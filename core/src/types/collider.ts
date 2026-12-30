@@ -171,6 +171,15 @@ export interface VoxelBlock {
 
 /** A stored collider and its mass properties from MathTS `massProperties`. */
 export interface ColliderRecord extends InteractionSettings {
+  /** Circular-pocket rim of a routed single-pin drive. Lengths in metres. */
+  readonly trackPocket?: {
+    readonly teeth: number;
+    readonly phase: number;
+    readonly orbit: number;
+    readonly radius: number;
+  };
+  /** A roller proxy engages its own sprocket. Other shoe surfaces bypass that pair. */
+  readonly trackShoe?: { readonly sprocket: BodyHandle; readonly roller: boolean };
   /** Original placement, retained across automatic changes of principal axes. */
   readonly authoredPose?: {
     readonly position: readonly number[];

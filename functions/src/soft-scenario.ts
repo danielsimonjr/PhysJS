@@ -21,6 +21,7 @@ import {
   softRope,
   type SoftMesh,
 } from './continuum/soft-mesh';
+import { cellSeams, restoreCellSeam } from './continuum/soft-cell-split';
 import { restoreRopeSeam, ropeSeams, type RopeSeam } from './continuum/soft-rope-split';
 import { packCellFlow, restoreCellFlow } from './continuum/soft-plastic';
 import { setSoftElasticity, type SoftElasticity } from './continuum/soft-elastic';
@@ -209,6 +210,7 @@ interface SoftHistory {
   readonly cellFlow?: (number[][] | undefined)[];
   readonly elasticity?: SoftElasticity | false;
   readonly seams?: readonly RopeSeam[];
+  readonly cellSeams?: readonly number[][];
   readonly particles: SoftBody['particles'];
   readonly colliders: SoftBody['colliders'];
   readonly material: SoftBody['material'];
@@ -258,6 +260,7 @@ export function packSoftBodies(world: World, bodies: SoftBindings): Map<string, 
   for (const [id, s] of bodies) {
     verifyBindings(world, s);
     const seams = ropeSeams.get(s);
+    const separated = cellSeams.get(s);
     const cellFlow = packCellFlow(s);
     states.set(id, {
       ...(cellFlow && { cellFlow }),
@@ -271,6 +274,7 @@ export function packSoftBodies(world: World, bodies: SoftBindings): Map<string, 
         })),
       }),
       ...(seams && { seams }),
+      ...(separated && { cellSeams: separated }),
       particles: s.particles,
       colliders: s.colliders,
       material: s.material,
@@ -310,7 +314,6 @@ export function unpackSoftBodies(
     if (
       !data ||
       !Array.isArray(data.edges) ||
-      data.edges.length !== s.edges.length ||
       !Number.isSafeInteger(data.version) ||
       data.version < 0 ||
       typeof data.selfContacts !== 'boolean' ||
@@ -326,6 +329,17 @@ export function unpackSoftBodies(
       !Array.isArray(data.colliders)
     )
       throw new RangeError('invalid soft checkpoint seams');
+    const separated = data.cellSeams === undefined ? [] : data.cellSeams;
+    if (
+      !Array.isArray(separated) ||
+      separated.length > data.version ||
+      (separated.length && (seams.length || separated.length >= s.cells.length))
+    )
+      throw new RangeError('invalid cell seam history');
+    for (const selection of separated)
+      restoreCellSeam(s, selection, data.particles, data.colliders, occupied);
+    const splits = seams.length + separated.length;
+    if (data.edges.length !== s.edges.length) throw new RangeError('invalid soft checkpoint');
     for (const name of ['particles', 'colliders'] as const) {
       const expected = s[name],
         actual = data[name];
@@ -386,8 +400,8 @@ export function unpackSoftBodies(
     // Cuts are monotone. Rebuild cells, exposed faces and the reference volume
     // from the union of tears while checking required bending link removals.
     if (
-      data.version - seams.length > 0 !== !!(prior + cuts.length) ||
-      data.version > seams.length + prior + cuts.length ||
+      data.version - splits > 0 !== !!(prior + cuts.length) ||
+      data.version > splits + prior + cuts.length ||
       cuts.length + replayed.size !== removed.length ||
       (cuts.length && tearSoftEdges(s, cuts).edges.length !== cuts.length)
     )

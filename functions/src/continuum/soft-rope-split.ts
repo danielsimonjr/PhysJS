@@ -1,8 +1,6 @@
 import type { BodyHandle, ColliderHandle } from '@danielsimonjr/physjs-core';
-import { addBody, getBodyType, getLinearVelocity, getPosition } from '../world/bodies';
-import { addCollider, getCollider } from '../world/colliders';
-import { setAxisLocks, setMassProperties } from '../world/mobility';
-import { requireSlot } from '../world/handles';
+import { getBodyType } from '../world/bodies';
+import { prepareParticleCopy } from './soft-particle-copy';
 import { fields, scalar } from './common';
 import type { SoftBody } from './soft-body';
 import { tearSoftEdges } from './soft-cut';
@@ -144,35 +142,7 @@ export function splitSoftRope(
   else if (b.length > minPiece && a.length >= minPiece && free(b[0]!)) source = b[0]!;
   else return null;
   const { apply, mass } = plan(s, edge, source, [a, b]);
-  const original = s.particles[source]!,
-    slot = requireSlot(world.bodies, original);
-  const record = s.colliders.length ? getCollider(world, s.colliders[source]!) : undefined;
-  if (
-    s.colliders.length &&
-    (!record ||
-      record.body !== original ||
-      record.contributesMass !== false ||
-      (record.shape.type !== 'circle' && record.shape.type !== 'sphere') ||
-      record.offset ||
-      record.rotation ||
-      record.surfaceVelocity)
-  )
-    throw new RangeError('expected an unmodified particle collider');
-  const body = addBody(world, {
-    type: 'dynamic',
-    mass,
-    position: getPosition(world, original),
-    linearVelocity: getLinearVelocity(world, original),
-    linearDamping: world.bodies.fields.linearDamping[slot]!,
-    gravityScale: world.bodies.fields.gravityScale[slot]!,
-  });
-  setAxisLocks(world, body, { rotation: true });
-  let collider: ColliderHandle | undefined;
-  if (record) {
-    const { body: _body, mass: _mass, inertia: _inertia, ...descriptor } = record;
-    collider = addCollider(world, body, descriptor);
-  }
-  setMassProperties(world, original, mass, world.dims === 2 ? [1] : [1, 1, 1]);
+  const { body, collider } = prepareParticleCopy(s, source, mass, mass)();
   return apply(body, collider);
 }
 

@@ -101,6 +101,20 @@ export function tearSoftEdges(s: SoftBody, indices: NumericInput): SoftTear {
 /** Cut across existing edges in world space. Blade endpoints count. Edges touching
  * only at a particle or lying in the blade plane are left intact. */
 export function cutSoftBody(s: SoftBody, blade: readonly NumericInput[]): SoftTear {
+  const { crosses } = softBlade(s, blade);
+  const points = s.particles.map((h) => Array.from(getPosition(s.world, h)));
+  const edges: number[] = [];
+  for (const [i, e] of s.edges.entries()) {
+    if (!e.active) continue;
+    const x = points[e.a]!,
+      y = points[e.b]!;
+    if (crosses(x, y)) edges.push(i);
+  }
+  return tearSoftEdges(s, edges);
+}
+
+/** Signed distance up to a constant factor and finite segment intersection. */
+export function softBlade(s: SoftBody, blade: readonly NumericInput[]) {
   const dims = s.world.dims;
   if (blade.length !== dims) throw new RangeError('expected a segment in 2D or triangle in 3D');
   const p = blade.map((v) => readValue('blade', v, { components: dims, rule: 'finite' }));
@@ -109,7 +123,6 @@ export function cutSoftBody(s: SoftBody, blade: readonly NumericInput[]): SoftTe
   const v = dims === 3 ? sub(p[2]!, a) : [];
   const normal = dims === 2 ? [u[1]!, -u[0]!] : cross(u, v);
   if (!length(normal)) throw new RangeError('degenerate blade');
-  const points = s.particles.map((h) => Array.from(getPosition(s.world, h)));
   const inside = (point: number[]) => {
     const f = sub(point, a);
     if (dims === 2) {
@@ -121,16 +134,14 @@ export function cutSoftBody(s: SoftBody, blade: readonly NumericInput[]): SoftTe
       y = dot(normal, cross(u, f)) / n2;
     return x >= -1e-12 && y >= -1e-12 && x + y <= 1 + 1e-12;
   };
-  const edges: number[] = [];
-  for (const [i, e] of s.edges.entries()) {
-    if (!e.active) continue;
-    const x = points[e.a]!,
-      y = points[e.b]!;
-    const dx = dot(normal, sub(x, a)),
-      dy = dot(normal, sub(y, a));
-    if (!((dx > 0 && dy < 0) || (dx < 0 && dy > 0))) continue;
+  const side = (x: number[]) => dot(normal, sub(x, a));
+  function crosses(x: number[], y: number[], includeTouch = false) {
+    const dx = side(x),
+      dy = side(y);
+    if (includeTouch ? dx < 0 === dy < 0 : !((dx > 0 && dy < 0) || (dx < 0 && dy > 0)))
+      return false;
     const t = dx / (dx - dy);
-    if (inside(x.map((q, k) => q + t * (y[k]! - q)))) edges.push(i);
+    return inside(x.map((q, k) => q + t * (y[k]! - q)));
   }
-  return tearSoftEdges(s, edges);
+  return { side, crosses };
 }

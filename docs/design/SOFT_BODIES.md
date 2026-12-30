@@ -422,3 +422,26 @@ setSoftClusterMaterial(patch, {
 For an active implicit cell, `body.cells[i].stress` measures the largest tensile principal stretch above one, divided by the material's `tearStrain` and the cell resistance. It uses the initial elastic gradient and the same exponential smoothing time as the spring diagnostics. It is dimensionless. Use `softCellResponse` for a stress tensor. Force-only thresholds give zero cell load in these FEM controls. A value of one marks the tensile threshold. Existing automatic edge tears can still remove incident cells.
 
 The [regional tests](../../functions/tests/soft-regions.test.ts) reproduce all material assignments in 192 Rapier 0.21.0 FEM runs. They include overlapping selections, shared edges, removed selections, both elastic laws and rates of 60, 120 and 240 Hz. Over eight steps, peak coordinate differences stayed below 3.44 µm in 2D and 2.84 µm in 3D. Peak normalized stress differences stayed below 3.13 × 10⁻⁷ and 2.30 × 10⁻⁶ respectively. The reference meshes stay connected.
+
+### Separating solid cells with a blade
+
+Call `splitSoftCells(body, blade)` between steps with a segment in 2D or a triangle in 3D, in current world coordinates. A cut follows existing cell boundaries. The operation preserves the triangles or tetrahedra and their permanent strain. For example, a vertical blade between the centroids of two unit-square triangles splits the common diagonal.
+
+```ts
+import { addSoftBody, createWorld, splitSoftCells } from '@danielsimonjr/physjs';
+
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const sheet = addSoftBody(world, {
+  positions: [[0, 0], [1, 0], [0, 1], [1, 1]],
+  cells: [[0, 1, 2], [1, 3, 2]],
+  particleRadius: 0,
+});
+const split = splitSoftCells(sheet, [[0.5, -1], [0.5, 2]]);
+console.log(split?.copies, split?.pieces);
+```
+
+For each connected piece the blade must cross every segment joining the centres of incident cells on opposite sides. A short blade can miss one of these links, leaving the piece intact. A pinned or attached seam particle prevents the operation. A miss returns `null`. Use intact simplex meshes with no bending links, independent structural links or prior material deletions. Subsequent full splits and then edge deletion are supported.
+
+Each duplicated node starts with the position and velocity of its source. The rest area or volume of incident cells on each side determines the shares of the original mass and pending force. Each new boundary spring starts with its original material and rest length. Old particle handles remain valid. Use the returned `copies` and `springs` pairs to update application bindings. Rebuild separate skins and cluster selections as needed. Shape matching and enclosed-volume constraints now act per piece. One soft body still owns all components and their shared material settings. Checkpoints retain the sequence of cell selections and new handles.
+
+The [Rapier 0.21.0 controls](../../functions/tests/soft-cell-split.test.ts) include 624 trials across both dimensions, two blade directions, two deformations, optional explicit springs, three minimum-piece settings and 13 blade offsets. All 276 splits and 348 misses agreed. The minimum-piece setting did not change these native blade decisions. The tests match the masses and velocities of corresponding material vertices independently of local numbering. Native Rapier returns multiple soft bodies. The measurements cover two-cell meshes and do not validate partial cracks, remeshing or automatic fracture during contact.

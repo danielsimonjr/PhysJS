@@ -302,6 +302,7 @@ export {
   type SoftElasticReport,
 } from './soft-elastic';
 export * from './soft-cut';
+export { splitSoftCells, type SoftCellSplit } from './soft-cell-split';
 export { splitSoftRope, type SoftRopeSplit } from './soft-rope-split';
 export * from './soft-step';
 export {

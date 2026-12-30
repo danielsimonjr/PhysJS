@@ -61,12 +61,28 @@ interface InteractionSettings extends ContactEventThresholds {
   readonly contributesMass?: boolean;
 }
 
+/** Fixed mass properties in the collider's own geometry frame. */
+export interface ColliderMassProperties {
+  /** Mass in kilograms. */
+  readonly mass: number;
+  /** Centre of mass in metres, relative to the shape origin. Defaults to zero. */
+  readonly centroid?: NumericInput;
+  /** One polar moment in 2D or three principal moments in 3D, in kg m². */
+  readonly inertia: NumericInput;
+  /** Orientation of the principal axes within the shape, [w,x,y,z] in 3D only. */
+  readonly rotation?: NumericInput;
+}
+
 /** What `addCollider` takes. */
 export interface ColliderDescriptor extends InteractionSettings {
   /** Suppress internal contact normals between opted-in, faceted parts of this body. */
   readonly fixInternalEdges?: boolean;
-  /** Rounded shapes only. The default full model includes the outer border. */
-  readonly massModel?: 'full' | 'core';
+  /** Rounded shapes include the border by default. A planar triangle may instead
+   * use the polar moment of the core about its first vertex. */
+  readonly massModel?: 'full' | 'core' | 'firstVertex';
+  /** Hold a mass or a full set of inertial properties fixed across shape edits.
+   * Overrides the supplied density until setDensity restores uniform material. */
+  readonly massOverride?: number | ColliderMassProperties;
   /** Velocity of the surface in collider-local coordinates, m/s. Only tangential motion drives contact. */
   readonly surfaceVelocity?: NumericInput;
   /** Neighboring vertices in segment-local coordinates for one-sided endpoint filtering. */
@@ -97,6 +113,7 @@ export type VoxelSettings = Omit<
   | 'rotation'
   | 'fixInternalEdges'
   | 'massModel'
+  | 'massOverride'
   | 'oneSided'
   | 'ghostBefore'
   | 'ghostAfter'
@@ -135,8 +152,10 @@ export interface ColliderRecord extends InteractionSettings {
   /** Treat adjacent compatible parts on this body as a union during contact. */
   readonly fixInternalEdges?: boolean;
   /** Omitted for the default full-volume model. */
-  readonly massModel?: 'core';
-  /** Shift from the geometry origin to the core centroid, in body axes (m). */
+  readonly massModel?: 'core' | 'firstVertex';
+  /** Fixed mass or inertia in collider-local coordinates. */
+  readonly massOverride?: number | ColliderMassProperties;
+  /** Shift from the geometry origin to the mass centroid, in body axes (m). */
   readonly centroidOffset?: readonly [number, number, number];
   /** Present only on a packed solid owned by a sparse grid. */
   readonly voxel?: VoxelBlock;

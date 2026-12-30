@@ -62,6 +62,7 @@ export type {
   MaterialRules,
   MaterialFieldName,
   ColliderDescriptor,
+  ColliderMassProperties,
   ContactEventThresholds,
   ColliderHandle,
   ColliderRecord,
@@ -228,6 +229,7 @@ export {
   setSurfaceVelocity,
   setMaterialRules,
   setDensity,
+  setColliderMass,
 } from './world/colliders';
 export * from './collision/terrain';
 export * from './collision/decomposition';

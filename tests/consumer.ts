@@ -2,6 +2,9 @@
 // ambient Node or Bun types, or skipped declaration checks.
 import {
   addBody,
+  addCollider,
+  setColliderMass,
+  type ColliderMassProperties,
   addJoint,
   stepWithReports,
   getBodyContacts,
@@ -178,4 +181,24 @@ export function observeFrame(world: World) {
     fellAsleep,
     contacts: getBodyContacts(world, body),
   }));
+}
+
+export function measuredTriangle(properties: ColliderMassProperties) {
+  const world = createWorld({ dims: 2 });
+  const body = addBody(world, { type: 'dynamic' });
+  const handle = addCollider(world, body, {
+    shape: {
+      type: 'roundedPolygon',
+      vertices: [
+        [-1, -1],
+        [1, -1],
+        [0, 2],
+      ],
+      borderRadius: 0.1,
+    },
+    massModel: 'firstVertex',
+    density: 1,
+  });
+  setColliderMass(world, handle, properties);
+  return world;
 }

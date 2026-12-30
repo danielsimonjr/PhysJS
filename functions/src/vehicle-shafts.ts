@@ -324,6 +324,12 @@ export function previewVehicleShaftDrive(
       driveTorque: scalar('wheel drive torque', driveTorque(i), 'finite'),
       brakeTorque: multibodyClutchState(m, 'brake' + i).torques[0]!,
     })),
+    // Sum only for vehicles requesting angular momentum transport.
+    momentum() {
+      const total = (state: Multibody) =>
+        d.inertias.reduce((p, j, i) => p + j * state.velocity[i]!, 0);
+      return { old: total(base), next: total(m) };
+    },
     commit() {
       d[model] = m;
     },

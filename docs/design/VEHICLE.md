@@ -92,7 +92,7 @@ Each driven axle imposes twice carrier speed equal to the sum of its wheel speed
 
 One reduced-coordinate solve per call advances seven shafts, or nine in all-wheel drive. All four road moments enter this solve, including rolling resistance, width-resolved tread and any [soil contribution](SOIL.md). The solve couples engine losses, the converter, friction packs, differential constraints and wheel inertia. `wheelInertia × Δω / dt` equals `wheel.driveTorque + wheel.brakeTorque + shaftDrive.roadTorques[i]`. `shaftDrive.front`, `rear` and `center` report carrier and two side reactions. `engineTorque` includes drag and starter torque. `rpm` is the signed crank rate in rpm and `ratio` is the current signed reduction, even if the active pack slips.
 
-The chassis or upright receives each road wrench less the change in its wheel's spin angular momentum per second. The chassis also receives `shaftDrive.housingTorque`, the negative sum of non-wheel rotor momentum changes per second along local +X. This convention conserves transverse angular momentum for aligned shafts. It treats the rotor axes as fixed during a step and omits gyroscopic precession and feedback of housing angular acceleration into the scalar solve. Tyre forces use entering speeds and rigid motion advances separately. Use short timesteps and check convergence. The drivetrain uses ideal gear teeth and lumped shaft inertias. Individual clutch and fluid loads can be nonunique at lockup.
+The chassis or upright receives each road wrench less the change in its wheel's spin angular momentum per second. The chassis also receives `shaftDrive.housingTorque`, the negative sum of non-wheel rotor momentum changes per second along local +X. This convention conserves transverse angular momentum for aligned shafts. By default it treats the rotor axes as fixed during a step. [Spin transport](#spin-angular-momentum-in-a-turn) adds the bearing reactions from changing axes. The scalar solve omits feedback of housing angular acceleration. Tyre forces use entering speeds and rigid motion advances separately. Use short timesteps and check convergence. The drivetrain uses ideal gear teeth and lumped shaft inertias. Individual clutch and fluid loads can be nonunique at lockup.
 
 For named JSON or YAML vehicles, `snapshotScenario` saves all integration memory. For manual checkpoints, save `getVehicleState` with the rigid world. Its `shaftDrive` field contains rotor positions and rates, time, engine latch and opening, and the gearbox selector, phase, timer, torque capacity, shift count and cumulative slip work. Restore with the same configuration and reapply driver commands each tick.
 
@@ -101,6 +101,50 @@ For named JSON or YAML vehicles, `snapshotScenario` saves all integration memory
 An independent Chrono 10.0.0 control combined four `ChTMeasyTire` instances, a 1,200 kg translating body, thermal engine and loss maps, a torque converter, clutch packs, four meshed idlers and a rear `ChShaftsPlanetary` differential. Both cars start at 6.4 m/s on lanes with friction 0.50 and 0.75. The reference spindle centres maintain 15 mm deflection for 3,000 N per tyre. The example fixes chassis height and attitude with 100 mm compression of its 30 kN/m suspension. The independent host selector uses the same bands and pressure schedule. The native output inertia of 0.30 kg m² plus four 0.004 kg m² idlers reflected through [8, 5, 3, −7] gives 0.888 kg m². The housing comparison uses that equivalent inertia and measured rotor rates.
 
 At 1 ms per step, first gear started releasing at step 151, second began synchronizing at 185 and reached full engagement at 617. The first locked converter sample was 662. The engine then absorbed wheel power. Each rear shaft applied −54.1834 N m at step 940 immediately before the service brakes. At step 1,150 the car had travelled 8.42901537 m at 7.41945892 m/s. Across all 1,150 frames the largest absolute errors were 5.03 × 10⁻¹³ m/s chassis speed, 1.01 × 10⁻¹¹ rad/s shaft speed, 2.47 × 10⁻⁹ N longitudinal force and 5.20 × 10⁻¹⁰ N m rear differential reaction. The TypeScript run and the Wasm rigid stepper with five restores produced identical samples. [Tests](../../functions/tests/vehicle-shafts.test.ts) retain short native windows and check free-chassis momentum, differential slip, reverse and mixed terrain separately. The native trace covers prescribed vertical support and a straight path. It excludes steering, suspension travel and transient load transfer.
+
+### Spin angular momentum in a turn
+
+Enable `spinTransport: true` on an inertial vehicle to load the chassis and wheel bearings as their axes turn. This works with wheel inertia alone, a [mapped physical flywheel](POWERTRAIN.md) or the [shaft drivetrain](#physical-shaft-drive). A nonzero `drivetrainInertia` requires a physical rotor because reflected inertia alone supplies no independent signed spin speed.
+
+[vehicle-turn.json](../../examples/vehicle-turn.json) removes the straight-line guide from the shaft car. The body can pitch, roll, yaw, heave and move across the two lanes. Use a smooth steering command for the prescribed front wheels.
+
+```ts
+import { readFileSync } from 'node:fs';
+import { applyVehicle, loadScenario, step } from '@danielsimonjr/physjs';
+
+const scene = loadScenario(readFileSync('examples/vehicle-turn.json', 'utf8'), 'json');
+const car = scene.controllers.get('road');
+if (car?.type !== 'wheeled') throw Error('missing car');
+const hz = 1000;
+const steer = (i: number) => 0.23 * Math.sin(2 * Math.PI * (i / hz) / 0.9);
+for (let i = 0; i < 900; i++) {
+  const t = applyVehicle(scene.world, car.vehicle, {
+    gear: 'auto', steering: steer(i), nextSteering: steer(i + 1),
+    throttle: i < 610 ? 1 : 0, clutch: i >= 580 ? 1 : 0, brake: i >= 760 ? 0.2 : 0,
+  }, 1 / hz);
+  step(scene.world, 1 / hz);
+  if (i === 899) console.log(t.spinTransport?.transportTorque);
+}
+```
+
+`steering` sets the entering Ackermann angles for tyre forces. Optional `nextSteering` in [−1, 1] predicts the end angles for spin reactions. Omitting it holds the current command through the prediction. A later change still contributes its full angular impulse when sampled. An abrupt steering step can produce a large moment inversely proportional to the timestep. With a physical rack omit `nextSteering`. The controller measures the moving uprights directly.
+
+For a rotor with scalar momentum H = Jω and world bearing direction a, the stored vector is H a. Wheel and drive acceleration already transfer the impulse (H₀ − H₁) a to the carrier. The additional bearing impulse is
+
+```text
+H₀ (previous predicted axis − measured axis) + H₁ (measured axis − new predicted axis)
+```
+
+The sum telescopes over successive calls, even if a collision changed the carrier motion. The new prediction rotates the commanded end axis at the measured angular velocity of its supporting frame for one step. Each wheel reacts at its own upright or the chassis. The transverse crank and other shaft rotors share the chassis axis. The `spinTransport` report supplies individual `wheels` and `drive` vectors plus total predicted `angularMomentum` in kg m²/s and additional `transportTorque` in N m, all in world coordinates. `shaftDrive.housingTorque` remains the separate axial acceleration reaction. Use `getVehicleState` or `snapshotScenario` to retain the five predicted unit vectors in `spinAxes`.
+
+The reaction conserves the discrete momentum of these predicted spins and their supports. The actual end axes can differ from the predictions until the next correction. Small steps reduce energy and orientation error. Supply the nonspinning transverse inertia of the wheels and rotors in the chassis or carriers. The model omits feedback of the support's angular acceleration into the scalar shafts. For a free body with different principal moments, the world's [angular momentum integrator](MOTION.md) also accounts for precession of the body itself.
+
+#### Turning and precession measurements
+
+Two external Chrono 10.0.0 controls check different parts of the model. See [vehicle-spin.test.ts](../../functions/tests/vehicle-spin.test.ts) for short windows, dynamic pavement momentum balance, both spin directions and checkpoint replay.
+
+- **Free precession.** Four native rigid rotors on concentric revolute bearings spin at ±48 rad/s. Each has axial inertia 1.2 and transverse inertia 0.6 kg m². The supported body has moments [150, 147.6, 147.6] kg m² and starts at [0, 2, 0] rad/s. The effective casing is spherical with I = 150 kg m². The axle precesses about the fixed total angular momentum L at rate |L|/I. Over 0.25 s, refining from 200 to 1,600 Hz reduced peak PhysJS angular velocity error against that solution from 0.00283 to 0.000367 rad/s. Chrono implicit Euler errors were 0.1315 and 0.01704 rad/s at the recorded times. The finest direct difference was 0.01668 rad/s. With transport disabled the PhysJS error reached 0.75535 rad/s. At 1,600 Hz the peak residual using the actual end poses was 0.000277 kg m²/s, with less than 2 × 10⁻¹³ kg m²/s using the predicted axes. Energy drift reached 0.111 J on 300 J of initial casing energy.
+- **Loaded turn.** A separate host couples native TMeasy tyres, the shaft assembly and a free rigid chassis. It uses the continuous transport moment −Ω × (H a) from carrier and steering rates, plus measured speed changes for axial reactions. The pressure schedule and 30 kN/m ray springs are host controls. At 1 kHz, native wheel loads ranged from 1,642 to 4,346 N and the additional moment peaked at 86.61 N m. Compared every 10 ms and on the first step, the peak vector differences were 4.80 µm in position, 0.0000419 rad/s in body rate and 0.570 N m in additional moment. At 2 kHz these fell to 2.83 µm, 0.0000218 rad/s and 0.289 N m. Gear and phase matched at every comparison within each run. The timing is resolution-sensitive when the converter clutch engages near synchronization. At 1 kHz the first fully engaged second-gear sample was at 0.80 s, compared with 0.63 s at 2 kHz. Recheck shift thresholds and timestep for each application.
 
 ### Fiala and Pacejka
 

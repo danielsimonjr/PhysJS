@@ -431,6 +431,8 @@ export interface ShapeCastHit extends ShapeHit {
 
 /** Controls for a shape cast. */
 export interface CastOptions extends QueryFilter {
+  /** Prescribed offsets from the constant-rate path. Exclusive with tangents and endRotation. */
+  readonly trajectory?: import('./prescribed-motion').MotionTrajectory;
   /** Optional Hermite pivot and rotation-vector derivatives over normalized time. */
   readonly tangents?: import('./cubic-motion').MotionTangents;
   /** Total world rotation in radians, [angle] in 2D or axis times angle in 3D. */
@@ -472,7 +474,7 @@ export function shapeCast(
     if (!aabbOverlap(box, colliderAabb(world, c))) continue;
     const target = slop === undefined ? skin : sweepTarget(local, c.shape, slop);
     const hit =
-      motion.angle || options.tangents !== undefined
+      motion.angle || options.tangents !== undefined || options.trajectory !== undefined
         ? rigidSweep(
             motion,
             rigidMotion(c.shape, colliderPose(world, c), [0, 0, 0]),

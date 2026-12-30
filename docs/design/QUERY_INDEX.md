@@ -190,6 +190,41 @@ The cast reports elapsed fraction and integrated pivot travel in metres. An offs
 
 The [path tests](../../functions/tests/cubic-sweep.test.ts) replay [96 Rapier 0.21.0 observations](../../functions/tests/fixtures/rapier-cubic.csv). An independent program sampled a box and ball in each dimension at intervals of 1/2048, evaluating the path by Bézier subdivision and testing intersection with Rapier. It bisected each first overlap bracket 32 times. All 47 hits and 49 misses agreed. Fraction differences were below 6.04 × 10⁻⁸ in 2D and 4.32 × 10⁻⁸ in 3D. This measures the selected trajectories. A discrete reference scan could miss a shorter contact between samples. Separate tests solve a parabolic crossing, pivot travel, a rotation reversal, a moving half-space and a two-body return path analytically.
 
+### Prescribed nonlinear trajectories
+
+Use `trajectory` for a sweep driven by an analytic path or an existing motion planner. It works with `sampleShapeMotion`, `timeOfImpact` and both scene and indexed `shapeCast`. This example sweeps a 10 cm circle once around a unit circle. Its start and end positions coincide.
+
+```ts
+import { timeOfImpact, type MotionProfile } from '@danielsimonjr/physjs';
+
+const w = 2 * Math.PI;
+const loop: MotionProfile = {
+  maxSpeed: w,
+  maxAcceleration: w * w,
+  sample(t) {
+    const a = w * t;
+    return {
+      offset: [Math.cos(a) - 1, Math.sin(a)],
+      derivative: [-w * Math.sin(a), w * Math.cos(a)],
+    };
+  },
+};
+const shape = { type: 'circle', radius: 0.1 } as const;
+const hit = timeOfImpact(
+  { shape, position: [1, 0], trajectory: { linear: loop } },
+  { shape, position: [-1, 0] }
+);
+// The first contact fraction is (π − 2 asin(0.1)) / (2π).
+```
+
+Each profile adds its offset to the constant-rate path at time fraction t. The linear profile adds to t times `displacement` in world metres at the pivot. The angular profile adds to t times `angularDisplacement` in radians before applying the rotation about the pivot. The 2D angular vector contains one angle. In 3D, supply a world rotation vector and its derivative. The solver converts that derivative to world angular velocity, including changes in axis. Omit a profile to keep that channel at constant rate. For a scene cast whose entire pivot motion comes from the profile, pass a zero displacement. Use either trajectories, Hermite tangents or endpoint interpolation for a given shape.
+
+**The caller supplies the bounds.** The offset must start at zero. Both derivatives are with respect to the fraction over the full step. For a physical time interval T, multiply time derivatives and their bounds by T and T² respectively. Bound the Euclidean norms of the profile's first and second derivatives over the entire interval. A loose bound can exhaust the iteration budget. An underestimate can cause a missed contact. PhysJS checks finite values and necessary speed and acceleration inequalities at evaluated samples. No finite set of callback evaluations can verify the bounds everywhere. Split a discontinuous velocity into separate sweeps. Callbacks must be deterministic and side-effect free. They may run more than once, out of order, and at both endpoints even on a shortened search. Use runtime callbacks after loading a JSON or YAML scenario. They are not serialized.
+
+The scene broadphase encloses the complete bounded path. Impact search uses conservative advancement with the acceleration bounds. Reported pivot travel uses numerical quadrature on the interval up to impact. Very rapid speed modulation can alias that estimate. The integral does not determine the impact fraction.
+
+[Tests](../../functions/tests/prescribed-motion.test.ts) check moving half-spaces, offset pivots, a loop returning to its start, cache integrity and [120 independently sampled Rapier 0.21.0 cases](../../functions/tests/fixtures/rapier-prescribed.csv). A box translates along a sinusoid while its orientation oscillates. In half the cases the second shape also moves. Both dimensions agreed on every hit and miss. The maximum fraction difference was 3.37 × 10⁻⁸ or less for the 40 planar hits and 1.60 × 10⁻⁸ or less for the 38 spatial hits. The reference sampled `intersectsShape` at 4,097 fractions and bisected each first positive interval 32 times. Very brief overlaps between the grid points could escape that reference.
+
 ### Endpoint rotations and sweep tolerances
 
 Use `endRotation` on either `ShapeMotion` to supply an absolute final orientation. Live and indexed `shapeCast` calls accept the same option for the moving shape. `sampleShapeMotion(motion, fraction)` returns the world `position` and `rotation` anywhere in [0, 1], including the effect of a moving pivot.

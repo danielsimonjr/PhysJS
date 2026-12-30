@@ -5,7 +5,9 @@ import {
   type NumericInput,
   type ShapeDescriptor,
 } from '@danielsimonjr/physjs-core';
-import { cubicMotion, type MotionTangents } from './cubic-motion';
+import { curvedMotion, type MotionTangents } from './cubic-motion';
+import type { MotionTrajectory } from './prescribed-motion';
+export type { MotionProfile, MotionTrajectory } from './prescribed-motion';
 export type { MotionTangents } from './cubic-motion';
 import { copyShape } from '../world/colliders';
 import { PLANAR_VIEWS } from '../world/planar';
@@ -43,6 +45,8 @@ export interface ShapePose {
 
 /** Initial pose and travel over the query interval. */
 export interface ShapeMotion extends ShapePose {
+  /** Prescribed offsets from the constant-rate path. Exclusive with tangents and endRotation. */
+  readonly trajectory?: MotionTrajectory;
   /** Optional Hermite endpoint derivatives. Exclusive with endRotation. */
   readonly tangents?: MotionTangents;
   /** Linear travel of the pivot over the full interval, metres. */
@@ -244,10 +248,10 @@ function motion(
     dims === 2 && spin ? PLANAR_VIEWS.axial.lift(spin) : spin,
     pivot
   );
-  if (m.tangents !== undefined) {
+  if (m.tangents !== undefined || m.trajectory !== undefined) {
     if (m.endRotation !== undefined)
-      throw new RangeError('tangents cannot be combined with endRotation');
-    return cubicMotion(base, dims, m.tangents);
+      throw new RangeError('trajectory or tangents cannot be combined with endRotation');
+    return curvedMotion(base, dims, m.tangents, m.trajectory);
   }
   if (m.endRotation === undefined) return base;
   return blendMotion(
@@ -299,6 +303,8 @@ export function timeOfImpact(
     A.angle > 0 ||
     B.angle > 0 ||
     slop !== undefined ||
+    a.trajectory !== undefined ||
+    b.trajectory !== undefined ||
     a.tangents !== undefined ||
     b.tangents !== undefined;
   let hit: { near: Proximity; fraction: number } | undefined = worldFrame

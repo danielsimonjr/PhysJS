@@ -1,4 +1,4 @@
-/** Cubic Hermite paths in pivot position and relative rotation-vector space. */
+/** Prescribed and cubic Hermite paths in pivot position and relative rotation-vector space. */
 import {
   quaternionExp,
   quaternionMultiply,
@@ -6,6 +6,7 @@ import {
 } from '@danielsimonjr/mathts-functions';
 import type { NumericInput } from '@danielsimonjr/physjs-core';
 import { readValue } from '../world/validate';
+import { prescribedSegment, checkTrajectory, type MotionTrajectory } from './prescribed-motion';
 import { makePose } from './pose';
 import type { Motion } from './rigid-sweep';
 import { add, cross, length, scale, sub, type Vec } from './vector';
@@ -70,7 +71,12 @@ function angularRate(phi: Vec, derivative: Vec) {
  * interval also handles reversals, where the speed has a cusp. */
 function travel(rate: (t: number) => number[], limit: number, bound: number) {
   if (!limit || !bound) return 0;
-  const speed = (t: number) => length(rate(t));
+  // Cap evaluations for oscillatory user profiles that never satisfy the estimator.
+  let remaining = 65536;
+  const speed = (t: number) => {
+    if (--remaining < 0) throw new RangeError('pivot distance quadrature failed to converge');
+    return length(rate(t));
+  };
   function refine(a: number, b: number, fa: number, fm: number, fb: number, depth: number): number {
     const mid = (a + b) / 2;
     const l = speed((a + mid) / 2),
@@ -84,21 +90,37 @@ function travel(rate: (t: number) => number[], limit: number, bound: number) {
   return refine(0, limit, speed(0), speed(limit / 2), speed(limit), 20);
 }
 
-export function cubicMotion(base: Motion, dims: number, tangents: MotionTangents): Motion {
-  if (
+export function curvedMotion(
+  base: Motion,
+  dims: number,
+  tangents?: MotionTangents,
+  trajectory?: MotionTrajectory
+): Motion {
+  if (trajectory !== undefined) {
+    checkTrajectory(trajectory);
+    if (tangents !== undefined)
+      throw new RangeError('trajectory and tangents are mutually exclusive');
+  } else if (
     !tangents ||
     typeof tangents !== 'object' ||
     Array.isArray(tangents) ||
     Object.keys(tangents).some((k) => k !== 'linear' && k !== 'angular')
   )
     throw new TypeError('expected linear or angular motion tangents');
-  const linear = segment(base.move, tangents.linear, dims, 'linear');
-  const rotation = segment(base.spin, tangents.angular, dims === 2 ? 1 : 3, 'angular');
+  const linear =
+    trajectory?.linear !== undefined
+      ? prescribedSegment(base.move, trajectory.linear, dims, 'linear')
+      : segment(base.move, tangents?.linear, dims, 'linear');
+  const rotation =
+    trajectory?.angular !== undefined
+      ? prescribedSegment(base.spin, trajectory.angular, dims === 2 ? 1 : 3, 'angular')
+      : segment(base.spin, tangents?.angular, dims === 2 ? 1 : 3, 'angular');
   // omega = integral R(s*phi) phi' ds from s=0 to 1. Differentiating
   // bounds |omega'| by |phi''| + |phi'|²/2, including a changing axis.
   const speed = rotation.speed;
   const angularAcceleration =
-    rotation.acceleration + (dims === 3 && tangents.angular ? 0.5 * speed ** 2 : 0);
+    rotation.acceleration +
+    (dims === 3 && (tangents?.angular || trajectory?.angular) ? 0.5 * speed ** 2 : 0);
   if (
     !Number.isFinite(
       linear.speed +
@@ -108,7 +130,7 @@ export function cubicMotion(base: Motion, dims: number, tangents: MotionTangents
         (speed ** 2 + angularAcceleration) * base.radius
     )
   )
-    throw new RangeError('cubic sweep overflow');
+    throw new RangeError(trajectory ? 'trajectory sweep overflow' : 'cubic sweep overflow');
   return {
     ...base,
     angle: speed,

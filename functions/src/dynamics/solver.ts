@@ -781,8 +781,8 @@ export function prepareConstraints(
     const restitution = material(world, m, 'restitution', mix);
     const rolling = material(world, m, 'rollingFriction', mix);
     const spinning = material(world, m, 'spinningFriction', mix);
-    const normal = [...m.normal];
-    const [t1, t2] = tangents(normal);
+    const primaryNormal = [...m.normal];
+    const basis = tangents(primaryNormal);
     const localBelt = conveyor(world, m);
     const extra = mix?.relativeSurfaceVelocity;
     const belt = localBelt && extra ? add(localBelt, extra) : (localBelt ?? extra);
@@ -831,6 +831,9 @@ export function prepareConstraints(
       warmStart && (rolling || spinning || coefficient || patch) ? [] : undefined;
     const rows = m.points.map((point, index): PointRows => {
       const source = patch?.sources[index] ?? m;
+      const roller = nsc && point.roller;
+      const normal = roller ? [...roller.normal] : primaryNormal;
+      const [t1, t2] = roller ? tangents(normal) : basis;
       const sample = frame?.anchors.get(point.position);
       const travel = sample?.travel ?? 0;
       const penetration = point.depth + (patch?.restOffset ?? 0) - travel;
@@ -841,7 +844,11 @@ export function prepareConstraints(
         stiffness !== undefined && depth >= 0 ? 1 / (dt * (damping + dt * stiffness)) : 0;
       let rebound: number | undefined;
       let approachSpeed = 0;
-      const witnesses = nsc ? nscWitness(point.position, normal, depth) : undefined;
+      const witnesses = roller
+        ? { pointA: [...roller.pointA], pointB: [...roller.pointB] }
+        : nsc
+          ? nscWitness(point.position, normal, depth)
+          : undefined;
       const contactArms = witnesses
         ? { a: sub(witnesses.pointA, a.position), b: sub(witnesses.pointB, b.position) }
         : undefined;
@@ -947,7 +954,7 @@ export function prepareConstraints(
         persisted,
         ...((held || patch?.recycled) && { recycled: true as const }),
         ...(held ? { arms: held } : arms && { arms: arms[index]! }),
-        contact: source,
+        contact: roller ? { ...source, normal: roller.normal } : source,
         resistance,
         position: point.position,
         normal: compliant,
@@ -1021,7 +1028,7 @@ export function prepareConstraints(
       if (survivor) {
         for (const remaining of priorByFace.values()) {
           for (const old of remaining) {
-            if (!old.direction || dot(old.direction, normal) < 0.995) continue;
+            if (!old.direction || dot(old.direction, primaryNormal) < 0.995) continue;
             const [u, v] = tangents(old.direction);
             const force = add(scale(u, old.tangent[0]), scale(v, old.tangent[1]));
             for (const row of survivor.tangents)

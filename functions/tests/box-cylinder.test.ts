@@ -2,6 +2,10 @@ import { expect, it } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import {
   addBody,
+  applyForce,
+  setBodyContactRecycling,
+  setPosition,
+  setAngularVelocity,
   addCollider,
   checksum,
   createWorld,
@@ -265,3 +269,188 @@ it('checks the native box and roller sweep across margins, rim approaches and gu
   expect(Math.sqrt(spinError / cases.length)).toBeLessThan(0.12);
   expect(velocityError).toBeLessThan(closestError * 0.07);
 }, 60000);
+
+const retained = { ...detector, boxCylinderPersistence: true } as const;
+const rollingRows = readFileSync(
+  new URL('./fixtures/chrono-roller-patch.csv', import.meta.url),
+  'utf8'
+)
+  .trim()
+  .split('\n')
+  .map((line) => line.split(',').map(Number));
+
+it('retains independent world normals and surface arms during loaded native rolling and Wasm restart', () => {
+  expect(rollingRows).toHaveLength(24);
+  for (const run of [2, 3]) {
+    const w = createWorld({ dims: 3, gravity: [0, 0, -9.81], solver });
+    const box = addBody(w, { type: 'static', position: [0, 0, -0.015] });
+    addCollider(w, box, {
+      ...material,
+      hitSpeedThreshold: 0,
+      contactForceThreshold: 0,
+      shape: { type: 'box', halfExtents: [0.4, 0.09, 0.015] },
+    });
+    const tilt = run === 3 ? -0.01 : 0;
+    const h = addBody(w, {
+      type: 'dynamic',
+      mass: 25.76,
+      inertia: [0.618, 1.12, 0.618],
+      position: [-0.1, 0.058, 0.2553],
+      rotation: [Math.cos(tilt / 2), Math.sin(tilt / 2), 0, 0],
+      linearVelocity: [0.8, 0, 0],
+      angularVelocity: [0, 2, 0],
+    });
+    addCollider(w, h, {
+      ...material,
+      shape: { type: 'cylinder', radius: 0.255, halfHeight: 0.0325 },
+    });
+    let distinct = 0,
+      retainedLoad = 0,
+      offset = 0;
+    let checkpoint: ArrayBuffer | undefined;
+    const load = () => applyForce(w, h, [0, 0, -800]);
+    for (const r of rollingRows.filter((row) => row[0] === run)) {
+      if (r[1] === 9) checkpoint = snapshot(w);
+      const before = getLinearVelocity(w, h);
+      load();
+      const reports: SolvedContact[] = [];
+      const eventStart = w.events.length;
+      step(w, dt, { nscContact: retained, postSolve: (q) => reports.push(q) });
+      expect(reports.length).toBe(r[17]!);
+      for (const event of w.events.slice(eventStart)) {
+        if (event.type === 'contactForce') {
+          const vector = gravity.map((_, j) =>
+            reports.reduce((v, q) => v + q.normalForce * q.contact.normal[j]!, 0)
+          );
+          const max = reports.reduce((best, q) => (q.normalForce > best.normalForce ? q : best));
+          expect(distance(event.totalForce, vector)).toBeLessThan(1e-9);
+          expect(event.maxForceDirection).toEqual(max.contact.normal);
+        } else if (event.type === 'hit') {
+          const fast = reports.find((q) => distance(q.position, event.point) < 1e-12)!;
+          expect(event.normal).toEqual(fast.contact.normal);
+        }
+      }
+      expect(distance(getPosition(w, h), r.slice(4, 7))).toBeLessThan(5e-6);
+      expect(distance(getLinearVelocity(w, h), r.slice(11, 14))).toBeLessThan(0.001);
+      expect(distance(getAngularVelocity(w, h), r.slice(14, 17))).toBeLessThan(0.004);
+      const net = getLinearVelocity(w, h).map((v, i) => 25.76 * (v - before[i]!));
+      net[2] = net[2]! + (9.81 * 25.76 + 800) * dt;
+      for (const q of reports) {
+        const pt = q.contact.points.find((pt) => pt.position === q.position)!;
+        const roller = pt.roller!;
+        expect(q.contact.normal).toEqual(roller.normal);
+        expect(q.pointA).toEqual(roller.pointA);
+        expect(q.pointB).toEqual(roller.pointB);
+        if (roller.age > 0) retainedLoad += q.normalImpulse;
+        if (distance(roller.normal, reports[0]!.contact.normal) > 1e-8) distinct++;
+        const shear = roller.pointB.map(
+          (x, i) => x - roller.pointA[i]! + pt.depth * roller.normal[i]!
+        );
+        offset = Math.max(offset, Math.hypot(...shear));
+        for (let i = 0; i < 3; i++) net[i] = net[i]! - q.impulse[i]!;
+      }
+      expect(Math.hypot(...net)).toBeLessThan(1e-10);
+    }
+    expect(retainedLoad).toBeGreaterThan(0);
+    expect(distinct).toBeGreaterThan(0);
+    expect(offset).toBeGreaterThan(1e-6);
+    expect(offset).toBeLessThan(0.0009);
+    const expected = checksum(w);
+    restore(w, checkpoint!);
+    for (let i = 0; i < 4; i++) {
+      load();
+      wasm(w, dt, { nscContact: retained });
+    }
+    expect(checksum(w)).toEqual(expected);
+  }
+});
+
+it('bounds retained separation and sliding independently and expires supports on profile and lifecycle changes', () => {
+  for (const reversed of [false, true]) {
+    const w = createWorld({ dims: 3, gravity, solver: { ...solver, recycleContacts: true } });
+    const h = stand(w, 0, reversed);
+    const keep = { ...profile, boxCylinderPersistence: true };
+    const options = { margin, ...keep };
+    step(w, dt, { nscContact: keep });
+    const saved = checksum(w);
+    const initial = findContacts(w, options);
+    expect(initial[0]!.points).toHaveLength(1);
+    expect(initial[0]!.points[0]!.roller!.age).toBe(0);
+    expect(findContacts(w, options)).toEqual(initial);
+    expect(checksum(w)).toBe(saved);
+    // Beyond the fresh range. Only the transported support can survive.
+    const move = (x: number, d: number) => setPosition(w, h, [x, 0.058, 0.285 + margin + d]);
+    move(0.0008, 0.0008);
+    expect(findContacts(w, { margin, ...profile })).toHaveLength(0);
+    const point = findContacts(w, options)[0]!.points[0]!;
+    expect(point.depth).toBeCloseTo(-0.0048, 7);
+    expect(point.roller!.age).toBe(1);
+    expect(findContacts(w, { margin, ...retained })).toHaveLength(0);
+    move(0.001, 0.0008);
+    expect(findContacts(w, options)).toHaveLength(0);
+    move(0.0008, 0.001);
+    expect(findContacts(w, options)).toHaveLength(0);
+    move(0.0008, 0.0008);
+    setBodyContactRecycling(w, h, false);
+    expect(findContacts(w, options)).toHaveLength(0);
+    move(0, -margin);
+    step(w, dt, { nscContact: keep });
+    expect(w.solver.manifolds?.size).toBe(0);
+    setBodyContactRecycling(w, h, true);
+    step(w, dt, { nscContact: keep });
+    expect(w.solver.manifolds?.size).toBe(1);
+    step(w, dt, { nscContact: profile });
+    expect(w.solver.manifolds?.size).toBe(0);
+    step(w, dt, { nscContact: keep });
+    step(w, dt);
+    expect([...w.solver.manifolds!.values()][0]!.rollerPatch).toBeUndefined();
+  }
+});
+
+it('keeps roller history transactional across rejected settings, failed solves and malformed restores', () => {
+  const w = createWorld({ dims: 3, gravity, solver });
+  stand(w, 0);
+  step(w, dt, { nscContact: retained });
+  const initial = checksum(w);
+  for (const options of [
+    { boxCylinderPersistence: true },
+    { ...retained, boxCylinderPersistence: 0 as never },
+  ]) {
+    expect(() => findContacts(w, { margin, ...options })).toThrow('boxCylinderPersistence');
+    expect(() => step(w, dt, { nscContact: options })).toThrow('boxCylinderPersistence');
+  }
+  expect(() => findContacts(w, { ...retained, margin: 0 })).toThrow('boxCylinderPersistence');
+  expect(() => step(w, dt, { nscContact: retained, preSolve: () => ({ friction: -1 }) })).toThrow();
+  const bad = structuredClone(w);
+  const record = [...bad.solver.manifolds!.values()][0]!;
+  Object.assign(record.manifold.points[0]!.roller!, { normal: [0, 0, 0] });
+  expect(() => restore(w, snapshot(bad))).toThrow('invalid roller');
+  expect(checksum(w)).toBe(initial);
+});
+
+it('replays retained rolling slots through workers and independent island substeps', async () => {
+  const w = createWorld({ dims: 3, gravity, solver });
+  const h = stand(w, 0);
+  stand(w, 1);
+  setLinearVelocity(w, h, [1.02, 0, 0]);
+  setAngularVelocity(w, h, [0, 4, 0]);
+  const hooks = { nscContact: retained };
+  const previous = structuredClone(w);
+  const parallel = createParallelStepper([localWorker(), localWorker()], { minPairs: 1 });
+  for (let i = 0; i < 3; i++) {
+    step(w, dt, hooks);
+    const stats = await parallel(previous, dt, hooks);
+    expect(stats.collisionJobs).toBeGreaterThan(0);
+    expect(checksum(previous)).toBe(checksum(w));
+  }
+  setBodySolverOptions(w, h, { additionalSolverIterations: 1 });
+  const match = (u: World) => [...u.solver.manifolds!.values()].find((q) => q.manifold.bodyB === h);
+  for (let i = 0; i < 2; i++) {
+    step(w, dt, hooks);
+    for (let j = 0; j < 2; j++) step(previous, dt / 2, hooks);
+    expect(match(w)).toEqual(match(previous));
+    expect(match(w)!.manifold.points.length).toBeGreaterThan(1);
+    for (const get of [getPosition, getRotation, getLinearVelocity, getAngularVelocity])
+      expect(get(w, h)).toEqual(get(previous, h));
+  }
+});

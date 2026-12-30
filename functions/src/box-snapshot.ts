@@ -1390,7 +1390,8 @@ function restore(
     meshPairs,
     overflowContacts,
     reportContactEvents,
-    recycling
+    recycling,
+    admission
   );
   if (graphColors)
     world.solver[r.planar ? 'box2D' : 'box3D'] = {

@@ -442,7 +442,7 @@ const result = replayBoxRecording(bytes, {
 })
 ```
 
-The Box2D and Box3D contact recycling algorithms in `b2CollideTask` and `b3CollideTask` use motion relative to the last full manifold calculation. PhysJS keeps that reference through successive separations. It requires both bodies to allow recycling at allocation, the same allocated pair to survive and the preceding ordered graph to contain that contact. The relative translation must be strictly below the recorded recycle distance, initially 5 cm. A zero distance disables recycling. Warm starting can be turned off independently. A pre-solve veto still takes precedence.
+The Box2D and Box3D contact recycling algorithms in `b2CollideTask` and `b3CollideTask` use motion relative to the last full manifold calculation. PhysJS keeps that reference through successive separations. It requires both bodies to allow recycling at allocation, the same allocated pair to survive and the preceding ordered graph to contain that contact. The relative translation must be strictly below the recorded recycle distance, initially 5 cm. A zero distance disables recycling. Warm starting can be turned off independently. A pre-solve veto still takes precedence in the default callback mode.
 
 For loaded starts, pass the same options to `decodeBoxSnapshot`. The importer uses the stored rotations, anchor offsets and base separations to reconstruct the original relative pose even when recording starts partway through a separation. Save the world and its matching `contactHistory` entry. Passing this entry back as `contactState` implies the same replay mode. The world snapshot contains the reference witnesses.
 
@@ -450,7 +450,36 @@ For loaded starts, pass the same options to `decodeBoxSnapshot`. The importer us
 
 Across eight recordings, both backends matched all 165 contact transitions and identified the same 182 active point samples. Maximum errors were below 0.05 µm in X, 0.5 µm/s in speed and 0.00006 N s in final normal impulse. The three-substep control compares the last relaxed impulse. The mode also recovers the four transition differences in the [alternating filter experiment](#filtering-a-solid-pair-once).
 
-This extension covers convex solids translating along the contact normal and the sliding and rolling cases below. Other motion falls back to ordinary detection. It excludes sensors, chain segments and skinned or voxel colliders. [Box3D mesh patches](#reusing-box3d-mesh-materials) have separate retention rules. A sleeping pair without an active graph entry also depends on ordinary detection at wake. Multi-point clipping and tangential friction can still differ. No previously absent contact is created beyond the normal detection range.
+This extension covers convex solids translating along the contact normal and the sliding and rolling cases below. Other motion falls back to ordinary detection. It excludes sensors and skinned or voxel colliders. [Flat Box2D chains](#crossing-a-flat-box2d-chain-seam) use the separate rules below. [Box3D mesh patches](#reusing-box3d-mesh-materials) have separate retention rules. A sleeping pair without an active graph entry also depends on ordinary detection at wake. Multi-point clipping and tangential friction can still differ. No previously absent contact is created beyond the normal detection range.
+
+#### Crossing a flat Box2D chain seam
+
+To replay Box2D 3.2.0’s delayed transfer of support between chain segments, select all five settings. This can affect friction and the frame on which a character sees the next surface.
+
+```ts
+const result = replayBoxRecording(bytes, {
+  constraintOrder: 'box',
+  contactSubscriptions: 'creation',
+  contactCallbacks: 'box',
+  contactRecycling: 'box',
+  cornerPolicy: 'box2d',
+  reportContactEvents: true,
+})
+```
+
+An active segment keeps its old normal, material and point order while relative travel stays below the recorded recycling distance. The neighboring segment can also remember an empty clip. It waits for travel of at least 2 cm or the recorded distance, whichever is smaller. Both distances start at each segment’s last full calculation. A retained edge may keep supporting the visitor beyond the shared endpoint only while its neighbor confirms a compatible support normal. The incoming edge may wait only if the previous support survives. A fresh contact still calls a subscribed `preSolve` handler and honors its veto. With the settings above a retained contact skips that call. Use the default `contactCallbacks: 'detection'` to keep testing every detected segment.
+
+In the [native trace](../../functions/tests/fixtures/rail-seam.csv), a circle, a box and a horizontal capsule travel across a seam and back. A friction edit on frame 2 previously slowed the box from 3 to 2.5 m/s immediately. It now takes effect on frame 6. The circle crosses the seam on frame 3, activates the second segment on frame 4 and releases the first on frame 6. [TypeScript and WASM tests](../../functions/tests/box-rail.test.ts) compare the point counts, begins, ends, callback flags, per-point normal impulses and speeds in all three lanes for 15 frames. The point counts and flags match exactly. Speed errors stay below 1 µm/s and per-point load errors below 1 µN s. The tests also resume a [populated recording](../../functions/tests/fixtures/rail-seam-3.b2rec) after the edit. Keep the matching `contactHistory` entry with the world snapshot. Its optional `emptyChainPose` preserves the empty clip's relative translation and both body angles. Older entries without that information start with a fresh check.
+
+This path covers static and translating kinematic chains with rotation-locked circles, boxes, convex polygons and capsules on flat edges. Multi-point faces with depth variation and contact gaps below 2⁻²⁴ m use the directed edge order and treat those gaps as zero to account for single-precision mass centers. Circles can also cross bends of less than 90° when the contact stays within the angle between the faces. Other bends, rotating visitors, turning supports and unsupported endpoints use fresh geometry.
+
+#### Following a moving Box2D chain
+
+With the same settings, a translating chain’s velocity contributes to both normal and tangential response. Recycling uses relative travel. Changing a body’s recycling permission affects new allocations. Setting the world distance to zero forces a fresh check on the next step, even when both bodies had permitted recycling at creation.
+
+Box2D’s `b2CreateContact` samples friction and restitution once for each new allocation. Then `b2UpdateContact` samples them again for each full clip, including an empty one. The chain supplies the first material ID even if a restored visitor has a lower PhysJS handle. On fresh active clips the two samples precede a subscribed pre-solve veto. A veto invalidates the empty clip and the pair must be tested again. To resume after a veto, retain the same callbacks and the matching `contactHistory` entry. Its optional `emptyChainIndex` preserves order among non-touching entries. Older checkpoints use allocation order until contact history is refreshed.
+
+[Native controls](../../functions/tests/fixtures/bend.csv) compare static convex and concave bends of about 7.1° with flat and bent kinematic tracks moving at (0.5, 0.25) m/s. The 17 steps include friction edits, body recycling toggles and two steps with the world distance at zero. A [second control](../../functions/tests/fixtures/bend-veto.csv) vetoes the second segment’s fresh contacts on frames 4, 7 and 14. On frame 8 the surviving empty entry is checked before the edge that just lost support. [Tests](../../functions/tests/box-bend.test.ts) match the per-visitor order of all three callbacks, point counts and begin/end flags on both backends, including a populated start and a checkpoint restore across backends. The measured speed error was below 5 µm/s and individual normal impulse errors below 1 µN s. These comparisons do not cover the callback order between unrelated visitors, mixed non-chain solver sets, concurrent native workers or swept hits.
 
 #### Recycling permissions and material edits
 

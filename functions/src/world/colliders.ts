@@ -226,13 +226,23 @@ function buildRecord(
     throw new RangeError('fixInternalEdges needs a box, rectangle, polygon or convex polyhedron');
   const core = descriptor.massModel === 'core';
   const surface = SURFACES.has(shape.type) || (core && shape.type === 'roundedTriangle');
-  if (surface && descriptor.contributesMass !== undefined && descriptor.contributesMass !== false)
+  // A moving plane is an ideal boundary on a finite carrier. Its area
+  // cannot determine an inertia, so require the complete inertial data.
+  const carrier = isHalfSpace(shape) && typeof descriptor.massOverride === 'object';
+  if (carrier && descriptor.contributesMass === false)
+    throw new RangeError('a half-space carrier must contribute its explicit mass');
+  if (
+    surface &&
+    !carrier &&
+    descriptor.contributesMass !== undefined &&
+    descriptor.contributesMass !== false
+  )
     throw new RangeError('a surface collider cannot contribute mass');
   const massOverride =
     descriptor.massOverride === undefined
       ? undefined
       : readMassOverride(world, descriptor.massOverride);
-  if (surface && massOverride !== undefined)
+  if (surface && !carrier && massOverride !== undefined)
     throw new RangeError('massOverride requires a solid collider');
   const density = massOverride === undefined ? inputDensity : 1;
   const props = firstVertex
@@ -248,7 +258,7 @@ function buildRecord(
           : massProperties(shape as MassPropertyShape, density);
   const fixed = typeof massOverride === 'object' ? massOverride : undefined;
   const mass = typeof massOverride === 'number' ? massOverride : (fixed?.mass ?? props.mass);
-  const effectiveDensity = massOverride === undefined ? density : mass / props.mass;
+  const effectiveDensity = massOverride === undefined || carrier ? density : mass / props.mass;
   if (!(effectiveDensity > 0 && Number.isFinite(effectiveDensity)))
     throw new RangeError('massOverride density out of range');
   if (
@@ -338,7 +348,7 @@ function buildRecord(
     descriptor.surfaceVelocity === undefined
       ? previous?.surfaceVelocity
       : surfaceVelocity(world, descriptor.surfaceVelocity);
-  const contributesMass = surface ? false : descriptor.contributesMass;
+  const contributesMass = surface && !carrier ? false : descriptor.contributesMass;
   return {
     shape,
     density: effectiveDensity,
@@ -678,12 +688,17 @@ function fitCompound(
   };
 }
 
-function requireHalfSpaceOwner(world: World, body: BodyHandle, shape: ShapeDescriptor) {
+function requireHalfSpaceOwner(
+  world: World,
+  body: BodyHandle,
+  { shape, massOverride }: Pick<ColliderRecord, 'shape' | 'massOverride'>
+) {
   if (
     isHalfSpace(shape) &&
+    typeof massOverride !== 'object' &&
     BODY_TYPES[world.bodies.typeIndex[requireSlot(world.bodies, body)]!]!.dynamic
   )
-    throw new RangeError('a half-space requires a static or kinematic body');
+    throw new RangeError('a dynamic half-space requires explicit mass and inertia');
 }
 
 /** Attach a set of shapes atomically. Its combined mass must keep the body's centre and principal axes. */
@@ -699,7 +714,7 @@ export function addColliders(
   const additions = new Map<ColliderHandle, ColliderRecord>();
   const records = Array.from(descriptors, (d, i) => {
     const record = { body, ...placedRecord(world, body, d) };
-    requireHalfSpaceOwner(world, body, record.shape);
+    requireHalfSpaceOwner(world, body, record);
     if (checkSleepers && physical(record))
       additions.set((world.colliders.next + i) as ColliderHandle, record);
     return record;
@@ -994,7 +1009,7 @@ export function getAdditionalMass(world: World, body: BodyHandle): number | Coll
 /** Rebuild the mass properties of a newly dynamic body. */
 export function recomputeMass(world: World, body: BodyHandle, retainContacts = false): void {
   for (const c of world.colliders.byHandle.values())
-    if (c.body === body) requireHalfSpaceOwner(world, body, c.shape);
+    if (c.body === body) requireHalfSpaceOwner(world, body, c);
   aggregate(world, body, [], new Set(), undefined, undefined, retainContacts)();
 }
 
@@ -1080,7 +1095,8 @@ export function setColliderMass(
 function changeMass(world: World, edit: ColliderShapeEdit, old: ColliderRecord) {
   if (world.bodies.massFrames?.has(old.body)) return setColliderShapes(world, [edit]);
   const next = editedRecord(world, edit, old);
-  if (old.contributesMass !== false) aggregate(world, old.body, [next], new Set([edit.handle]))();
+  if (old.contributesMass !== false || next.contributesMass !== false)
+    aggregate(world, old.body, [next], new Set([edit.handle]))();
   wakeDependents(world, edit.handle, old);
   // Replace the complete record so returning to density drops obsolete
   // centroid shifts and off-diagonal moments as well as the override itself.
@@ -1163,15 +1179,19 @@ function editedRecord(
       ? undefined
       : geometry.massOverride !== undefined
         ? geometry.massOverride
-        : masslessCore || SURFACES.has(edit.shape?.type)
+        : masslessCore ||
+            (SURFACES.has(edit.shape?.type) &&
+              !(isHalfSpace(edit.shape) && isHalfSpace(previous.shape)))
           ? undefined
           : previous.massOverride;
   const contributesMass =
     geometry.contributesMass !== undefined
       ? flag('contributesMass', geometry.contributesMass)
-      : masslessCore || SURFACES.has(edit.shape?.type)
-        ? false
-        : previous.contributesMass;
+      : isHalfSpace(edit.shape) && typeof massOverride === 'object'
+        ? true
+        : masslessCore || SURFACES.has(edit.shape?.type)
+          ? false
+          : previous.contributesMass;
   const next = placedRecord(
     world,
     previous.body,
@@ -1192,7 +1212,7 @@ function editedRecord(
     },
     previous
   );
-  requireHalfSpaceOwner(world, previous.body, next.shape);
+  requireHalfSpaceOwner(world, previous.body, next);
   // The builder validates each roller against the pitch and both gear
   // profiles. Changing only one cylinder invalidates that shared geometry.
   if (

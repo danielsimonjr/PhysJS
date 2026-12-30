@@ -52,7 +52,7 @@ The element integrates at the usual four Gauss points. Second derivatives of the
 
 ### Tapered panels and rotary inertia
 
-Three optional Reissner element settings control spatial integration. The [shell tire](SHELL_TIRES.md) selects `shearInterpolation: 'material'` and `inertia: 'panel'`. Other shells retain the original defaults.
+Optional Reissner element settings control spatial integration. The [shell tire](SHELL_TIRES.md) selects `shearInterpolation: 'material'` and `inertia: 'panel'`. Other shells retain the original defaults.
 
 - `shearInterpolation: 'covariant'` ties the two natural-coordinate transverse shear components at the edge midpoints, interpolates and then transforms to local section axes. With `'material'`, the element first computes the local X shear on the two constant-s edges and the local Y shear on the constant-r edges. It interpolates these physical components linearly along s and r. The two choices agree on a rectangle with edges parallel to the local axes. On a trapezoid the Jacobian varies across the element and the choice affects the response.
 - `inertia: 'point'` distributes mass and through-thickness rotary inertia with the shape functions, retaining a scalar rotary inertia for each node. With `'panel'`, each corner receives the mass at its nearest point of the 2 × 2 Gauss rule, `m = densityPerArea * det(J)`. Every panel contributes its full integrated mass. The different distribution changes the nodal inertia and gravity loads.
@@ -63,6 +63,57 @@ Panel inertia approximates a rotating volume at each corner. Let a and b be twic
 The angular entries of `mass` store the diagonal of the assembled reference inertia. When any element requests panel inertia, `rotaryProducts` stores three additional entries per node in xy, yz, zx order. For a node whose material rotation is R and reference inertia J, angular momentum is `R J Rᵀ ω` and rotational kinetic energy is half its dot product with ω. The implicit step balances the change of this momentum in world coordinates. Its tangent includes the derivative of the rotated tensor and the rotation logarithm. It uses a residual-based line search for the resulting gyroscopic terms. Static solves ignore inertia.
 
 [Panel tests](../../functions/tests/reissner-panel.test.ts) check the mass, transverse strains of a tapered panel, angular impulse, kinetic energy and dense/sparse agreement. The [tire tests](../../functions/tests/shell-tire-chrono.test.ts) compare both stepping paths with native Chrono measurements on three meshes.
+
+### Distorted Reissner panels
+
+The default `sectionAxes: 'edge'` aligns the material X direction with the first panel edge everywhere. Choose `sectionAxes: 'tangent'` when the material direction follows the first family of isoparametric lines. At each material station, X is the normalized first reference tangent, Z is the panel normal and Y = Z × X. The material shear rule also evaluates those directions at each shear tying point. Layer angles are relative to the chosen local X direction. Node order therefore matters on a skewed quadrilateral.
+
+Set `inertia: 'panel-orthogonal'` independently to approximate each rotating cell by a rectangular box in the tangent frame at that corner's Gauss point. The span lengths are still twice the two midpoint tangent lengths. The directions are the local X and Y above. The normal span and mass stay unchanged. The original `'panel'` approximation retains the actual skew spans in the center frame. Both choices store complete symmetric reference inertia tensors and transport them with the nodal rotations.
+
+These options are available for dense and sparse shells in version 1 JSON and YAML scenarios. The example below uses the directions, shear and inertia measured on the native Reissner4 element. Run `bun examples/reissner-axes.ts` after building to [compare both setups](../../examples/reissner-axes.ts) over a pressure cycle.
+
+```yaml
+elements:
+  - nodes: [0, 1, 2, 3]
+    formulation: reissner
+    thickness: 0.05
+    density: 40
+    young: 60000
+    poisson: 0.2
+    sectionAxes: tangent
+    shearInterpolation: material
+    inertia: panel-orthogonal
+```
+
+Use `spatialShellReferenceFrame(shell, element, r, s)` to read the undeformed section axes `x`, `y`, `z`, area `jacobian` and four shape derivatives along each in-plane direction in `dx` and `dy`. Both coordinates lie in [−1, 1] and default to zero. The function returns copies and applies no layer angle. The inertia option alone does not change these material directions.
+
+At a node with initial in-plane alignment Rᵢ and spatial rotation Qᵢ, the tangent rule interpolates the full orientation Qᵢ Rᵢ by normalized, sign-aligned quaternion blending. Let R be that interpolation and R₀ the same interpolation of the initial Rᵢ. The relative rotation is R R₀ᵀ. Its body curvature is R₀ times the difference of the two body curvatures, evaluated along the same local derivative. This removes the initial change in tangent direction even on a trapezoid. A common rigid rotation produces zero strain. Refine panels when the combined relative orientation of neighboring material frames approaches a half-turn.
+
+#### Project Chrono 10.0.0 checks
+
+One independent C++ client measured the [directions and gradients](../../functions/tests/fixtures/chrono-reissner-axes.csv), [nodal mass tensors](../../functions/tests/fixtures/chrono-reissner-cells.csv) and [tangent actions](../../functions/tests/fixtures/chrono-reissner-actions.csv) of seven ChElementShellReissner4 panels. Use the material above, shear factor 5/6 and drilling factor 0.1 with identity-oriented ChNodeFEAxyzrot nodes and no gravity. The geometries cover a 1 × 0.6 m rectangle, a skew trapezoid, a parallelogram, a taper with horizontal opposite edges, spatial rotations of the rectangle and trapezoid, and the same trapezoid with the four corners cyclically renumbered.
+
+Compare the four Gauss and four edge stations on each panel. Both native natural coordinates and both local in-plane axes reverse sign relative to PhysJS. Accounting for those signs, maximum differences were 1.0e−15 in the axes, 1.78e−15 m⁻¹ in the physical shape gradients and 3.06e−16 m² in Gauss Jacobians. All 4,032 mass matrix entries from ComputeMmatrixGlobal were checked. Peak differences were 6.11e−16 kg in mass and 2.0e−17 kg m² in inertia.
+
+The following are maxima over all reference panels. The original comparison uses `sectionAxes: edge` and `inertia: panel`. Both runs use material shear.
+
+| Quantity | Original | Tangent axes and orthogonal cells |
+| --- | ---: | ---: |
+| Peak rotary inertia difference, kg m² | 9.00e−4 | 2.00e−17 |
+| Translational stiffness difference, N/m | 25.594 | 4.10e−12 |
+| Translation–rotation stiffness difference, N/rad | 17.696 | 0.0991 |
+| Rotational stiffness difference, N m/rad | 5.499 | 0.1642 |
+
+Native ComputeKRMmatricesGlobal and central differences of the native resisting force disagreed in the translation–rotation block by up to 0.04208 N/rad at 1e−6 rad perturbation. PhysJS differentiates its own strain energy, including spatial moment increments. [Tests](../../functions/tests/reissner-axes.test.ts) check every force derivative and the first variation of energy on a tilted orthotropic laminate. They also verify zero strain under rigid rotation, opposite quaternion signs and both scenario formats. Direct rotations and distortions still differ from Chrono. For corner j from zero to three apply rotation vector (0.13j, 0.17 − 0.09j, 0.09j) rad and translation (0.02j, −0.04j, ±0.09) m with positive Z at odd corners. Across the seven panels and their superposed rigid motions, the largest force and moment differences were 0.173 N and 0.447 N m. This comparison covers a prescribed pose outside the small-strain range of many real plates.
+
+For a motion check, repeat the [native surface load experiment](SPATIAL_SURFACE_LOADS.md#project-chrono-1000-comparison) on the clamped trapezoid. Keep `convention: chrono-10` and four Gauss points per axis in both runs. Use 2 ms steps through 48 ms, with full pressure to 16 ms, release to 32 ms and reversal at half magnitude. The table shows peak absolute component differences at every step and node. The angular errors are shortest rotation angles. Both dense and sparse solvers agree to the precision shown for the new setup.
+
+| Loading | Original position, m | New position, m | New velocity, m/s | New angle, rad | New spin, rad/s |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 8 Pa | 1.2831e−5 | 8.619e−9 | 4.369e−7 | 4.392e−8 | 5.840e−6 |
+| Hydrostatic | 2.4137e−6 | 1.997e−10 | 1.200e−8 | 1.661e−9 | 2.096e−7 |
+
+The [pressure fixture](../../functions/tests/fixtures/chrono-reissner-pressure.csv) records the upper free corner of both trajectories. These are one-element, small-deformation measurements. The orthogonal cells remain a lumped approximation. They reproduce this native inertia choice and do not provide a consistent inter-node mass matrix.
 
 ### Adaptive rotation with panel inertia
 

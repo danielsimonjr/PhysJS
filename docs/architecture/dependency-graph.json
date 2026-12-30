@@ -3,9 +3,9 @@
     "name": "physjs",
     "schemaVersion": "2.0.0",
     "language": "typescript",
-    "totalFiles": 1156,
+    "totalFiles": 1168,
     "totalModules": 5,
-    "totalExports": 4644
+    "totalExports": 4680
   },
   "modules": {
     "src": {
@@ -1793,6 +1793,74 @@
           "BoxBodyQueries"
         ]
       },
+      "functions/src/box-chain-recycling.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "core/src/index.ts",
+            "imports": [
+              "CachedManifold",
+              "ColliderHandle",
+              "ContactManifold",
+              "World"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "functions/src/collision/pose.ts",
+            "imports": [
+              "bodyPose",
+              "Pose"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/vector.ts",
+            "imports": [
+              "dot",
+              "sub",
+              "Vec"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/box-material.ts",
+            "imports": [
+              "BoxSurface",
+              "BoxMixCallback"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "functions/src/dynamics/solver.ts",
+            "imports": [
+              "ContactMaterial"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "functions/src/world/bodies.ts",
+            "imports": [
+              "getBodyType"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "ChainPair",
+          "EmptyChainPose",
+          "chainSupport",
+          "ChainSupport",
+          "emptyChainPoseAt",
+          "currentChainPose",
+          "withinEmptyTolerance",
+          "hasNeighborSupport",
+          "orderChainClip",
+          "chainMixer",
+          "updateChainOrder"
+        ]
+      },
       "functions/src/box-chain-slots.ts": {
         "externalDependencies": [],
         "nodeDependencies": [],
@@ -1824,6 +1892,7 @@
               "Aabb",
               "BodyHandle",
               "ColliderHandle",
+              "ContactManifold",
               "ColliderRecord",
               "World"
             ],
@@ -1912,6 +1981,14 @@
             "typeOnly": true
           },
           {
+            "file": "functions/src/box-chain-recycling.ts",
+            "imports": [
+              "chainSupport",
+              "EmptyChainPose"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "functions/src/box-recycle.ts",
             "imports": [
               "BoxSeparation",
@@ -1941,6 +2018,14 @@
         ],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "functions/src/box-chain-recycling.ts",
+            "imports": [
+              "chainSupport",
+              "emptyChainPoseAt"
+            ],
+            "typeOnly": false
+          },
           {
             "file": "functions/src/box-recycle.ts",
             "imports": [
@@ -2000,6 +2085,7 @@
             "imports": [
               "bodyPose",
               "directionToLocal",
+              "directionToWorld",
               "makePose",
               "pointToWorld"
             ],
@@ -2011,7 +2097,8 @@
               "add",
               "dot",
               "length",
-              "scale"
+              "scale",
+              "sub"
             ],
             "typeOnly": false
           },
@@ -2457,6 +2544,13 @@
               "ContactMaterial"
             ],
             "typeOnly": false
+          },
+          {
+            "file": "functions/src/box-chain-recycling.ts",
+            "imports": [
+              "chainMixer"
+            ],
+            "typeOnly": true
           },
           {
             "file": "functions/src/box-contact-events.ts",
@@ -3793,6 +3887,13 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "functions/src/box-chain-recycling.ts",
+            "imports": [
+              "chainMixer"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "functions/src/box-sensors.ts",
             "imports": [
               "OrderedSensors",
@@ -4239,9 +4340,31 @@
             "typeOnly": false
           },
           {
+            "file": "functions/src/box-chain-recycling.ts",
+            "imports": [
+              "chainSupport",
+              "orderChainClip",
+              "updateChainOrder",
+              "currentChainPose",
+              "withinEmptyTolerance",
+              "hasNeighborSupport",
+              "EmptyChainPose",
+              "ChainPair",
+              "ChainSupport"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "functions/src/collision/contacts.ts",
             "imports": [
               "testContact"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/dynamics/box-topology.ts",
+            "imports": [
+              "overflow"
             ],
             "typeOnly": false
           },
@@ -6011,6 +6134,13 @@
             "typeOnly": false
           },
           {
+            "file": "functions/src/collision/roller-patch.ts",
+            "imports": [
+              "rollerPatch"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "functions/src/collision/box-cylinder.ts",
             "imports": [
               "boxCylinderPair",
@@ -7730,6 +7860,68 @@
           "castMotion",
           "sample",
           "rigidSweep"
+        ]
+      },
+      "functions/src/collision/roller-patch.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "core/src/index.ts",
+            "imports": [
+              "CachedManifold",
+              "ContactManifold",
+              "ContactPoint",
+              "World"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "functions/src/collision/box-cylinder.ts",
+            "imports": [
+              "boxCylinderPair"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/contacts.ts",
+            "imports": [
+              "ContactPair"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "functions/src/collision/pose.ts",
+            "imports": [
+              "pointToLocal",
+              "pointToWorld"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/skin.ts",
+            "imports": [
+              "pairSkin"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/vector.ts",
+            "imports": [
+              "add",
+              "cross",
+              "dot",
+              "length",
+              "scale",
+              "sub",
+              "Vec"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "rollerPatch",
+          "validateRollerPatches"
         ]
       },
       "functions/src/collision/rotation-curve.ts": {
@@ -13888,11 +14080,13 @@
               "CohesiveLaw",
               "CohesivePoint",
               "CohesiveResponse",
+              "ReissnerReferenceFrame",
               "ReissnerResponse",
               "ShellContactPoint",
               "ShellContactResponse",
               "ShellContactShear",
               "ShellHillYield",
+              "ShellHydrostaticLoad",
               "ShellPlasticPoint",
               "ShellPlasticity",
               "ShellSelfContact",
@@ -13904,6 +14098,7 @@
               "ShellSphereResponse",
               "SparseSpatialShell",
               "SparseSpatialShellResponse",
+              "SparseSpatialSurfaceResponse",
               "SpatialShell",
               "SpatialShellElement",
               "SpatialShellElementResponse",
@@ -13913,14 +14108,21 @@
               "SpatialShellOptions",
               "SpatialShellResponse",
               "SpatialShellSection",
+              "SpatialShellSurfaceLoad",
+              "SpatialSurfaceResponse",
+              "SpatialSurfaceState",
               "createSparseSpatialShell",
               "createSpatialShell",
+              "setSpatialShellSurfaceScale",
               "solveSparseSpatialShell",
               "solveSpatialShell",
               "sparseSpatialShellResponse",
+              "sparseSpatialShellSurfaceResponse",
               "spatialShellPressure",
+              "spatialShellReferenceFrame",
               "spatialShellResponse",
               "spatialShellRotation",
+              "spatialShellSurfaceResponse",
               "stepSparseSpatialShell",
               "stepSpatialShell"
             ],
@@ -16139,7 +16341,9 @@
         ]
       },
       "functions/src/continuum/shell-reissner.ts": {
-        "externalDependencies": [],
+        "externalDependencies": [
+          "@danielsimonjr/mathts-functions"
+        ],
         "nodeDependencies": [],
         "internalDependencies": [
           {
@@ -16159,10 +16363,11 @@
           {
             "file": "functions/src/continuum/shell.ts",
             "imports": [
+              "shape",
               "Facet",
               "ShellResponse"
             ],
-            "typeOnly": true
+            "typeOnly": false
           },
           {
             "file": "functions/src/continuum/shell-reference.ts",
@@ -16177,6 +16382,8 @@
           "chronoOrthotropic",
           "reissnerStiffness",
           "reissnerResponse",
+          "localSection",
+          "tangentRotations",
           "reissnerGeometry"
         ]
       },
@@ -16304,6 +16511,22 @@
           "initializeSpheres",
           "assembleSphereContact",
           "validateSphereSweep"
+        ]
+      },
+      "functions/src/continuum/shell-wetting.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "functions/src/continuum/ancf-shell-element.ts",
+            "imports": [
+              "surfaceQuadrature"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "wetQuadrature"
         ]
       },
       "functions/src/continuum/shell.ts": {
@@ -20896,8 +21119,16 @@
           {
             "file": "functions/src/continuum/shell.ts",
             "imports": [
+              "corners",
               "shape",
               "Facet"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/shell-reissner.ts",
+            "imports": [
+              "localSection"
             ],
             "typeOnly": false
           },
@@ -20987,6 +21218,30 @@
         ],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "functions/src/continuum/spatial-surface.ts",
+            "imports": [
+              "surfaceState",
+              "surfaceLaw",
+              "SpatialSurfaceState",
+              "SpatialShellSurfaceLoad"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/spatial-surface.ts",
+            "imports": [
+              "setSpatialShellSurfaceScale",
+              "spatialShellSurfaceResponse",
+              "sparseSpatialShellSurfaceResponse",
+              "ShellHydrostaticLoad",
+              "SpatialShellSurfaceLoad",
+              "SpatialSurfaceState",
+              "SpatialSurfaceResponse",
+              "SparseSpatialSurfaceResponse"
+            ],
+            "typeOnly": false
+          },
           {
             "file": "functions/src/continuum/spatial-face-tie.ts",
             "imports": [
@@ -21143,6 +21398,8 @@
             "file": "functions/src/continuum/shell-reissner.ts",
             "imports": [
               "chronoOrthotropic",
+              "localSection",
+              "tangentRotations",
               "reissnerGeometry",
               "reissnerResponse",
               "reissnerStiffness"
@@ -21200,6 +21457,14 @@
           }
         ],
         "exports": [
+          "setSpatialShellSurfaceScale",
+          "spatialShellSurfaceResponse",
+          "sparseSpatialShellSurfaceResponse",
+          "ShellHydrostaticLoad",
+          "SpatialShellSurfaceLoad",
+          "SpatialSurfaceState",
+          "SpatialSurfaceResponse",
+          "SparseSpatialSurfaceResponse",
           "ShellSphere",
           "ShellSphereContact",
           "ShellSpherePoint",
@@ -21232,6 +21497,8 @@
           "createSpatialShell",
           "createSparseSpatialShell",
           "spatialShellRotation",
+          "ReissnerReferenceFrame",
+          "spatialShellReferenceFrame",
           "spatialShellResponse",
           "sparseSpatialShellResponse",
           "spatialShellPressure",
@@ -21239,6 +21506,111 @@
           "stepSpatialShell",
           "solveSparseSpatialShell",
           "stepSparseSpatialShell"
+        ]
+      },
+      "functions/src/continuum/spatial-surface.ts": {
+        "externalDependencies": [
+          "@danielsimonjr/mathts-functions"
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "functions/src/continuum/common.ts",
+            "imports": [
+              "fields",
+              "finite",
+              "scalar",
+              "vector"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/ancf-beam-kinematics.ts",
+            "imports": [
+              "cross"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/shell-distance.ts",
+            "imports": [
+              "inner"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/ancf-shell-element.ts",
+            "imports": [
+              "surfaceQuadrature"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/nonlinear.ts",
+            "imports": [
+              "InvalidDeformation"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/shell-reference.ts",
+            "imports": [
+              "weighted"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/shell.ts",
+            "imports": [
+              "shape"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/shell-wetting.ts",
+            "imports": [
+              "wetQuadrature"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/spatial-system.ts",
+            "imports": [
+              "validateSpatial",
+              "SpatialLaw",
+              "SpatialState"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/spatial-linear.ts",
+            "imports": [
+              "denseTangent",
+              "sparseTangent",
+              "SpatialAdd"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/spatial-shell.ts",
+            "imports": [
+              "SpatialShell",
+              "SparseSpatialShell"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "exports": [
+          "ShellHydrostaticLoad",
+          "SpatialShellSurfaceLoad",
+          "SpatialSurfaceState",
+          "SpatialSurfaceResponse",
+          "SparseSpatialSurfaceResponse",
+          "surfaceState",
+          "setSpatialShellSurfaceScale",
+          "surfaceLaw",
+          "spatialShellSurfaceResponse",
+          "sparseSpatialShellSurfaceResponse"
         ]
       },
       "functions/src/continuum/spatial-system.ts": {
@@ -26898,6 +27270,7 @@
               "PlasticOptions",
               "PlasticResponse",
               "QuadraticTetraElement",
+              "ReissnerReferenceFrame",
               "ReissnerResponse",
               "ResolvedPlasticMaterial",
               "SectorialTaper",
@@ -26912,6 +27285,7 @@
               "ShellCouplingReport",
               "ShellElement",
               "ShellHillYield",
+              "ShellHydrostaticLoad",
               "ShellLayer",
               "ShellLayerFace",
               "ShellLayerResponse",
@@ -27013,6 +27387,7 @@
               "SparseSpatialShellResponse",
               "SparseSpatialSolveResult",
               "SparseSpatialSolverOptions",
+              "SparseSpatialSurfaceResponse",
               "SparseStructure",
               "SparseThermal",
               "SparseTriangleShell",
@@ -27050,6 +27425,9 @@
               "SpatialShellOptions",
               "SpatialShellResponse",
               "SpatialShellSection",
+              "SpatialShellSurfaceLoad",
+              "SpatialSurfaceResponse",
+              "SpatialSurfaceState",
               "SpatialWrenchResult",
               "SpatialWrenchState",
               "SpatialWrenchStation",
@@ -27281,6 +27659,7 @@
               "setSoftVolumePreservation",
               "setSpatialBeamSlider",
               "setSpatialBeamWrench",
+              "setSpatialShellSurfaceScale",
               "setWagnerFrameLoads",
               "setWarpingFrameLoads",
               "shellEnergy",
@@ -27357,6 +27736,7 @@
               "sparseSolidResponse",
               "sparseSpatialBeamResponse",
               "sparseSpatialShellResponse",
+              "sparseSpatialShellSurfaceResponse",
               "sparseStructureModes",
               "sparseTriangleShellLoadResponse",
               "sparseTriangleShellModes",
@@ -27377,8 +27757,10 @@
               "spatialBeamWrench",
               "spatialFaceTie",
               "spatialShellPressure",
+              "spatialShellReferenceFrame",
               "spatialShellResponse",
               "spatialShellRotation",
+              "spatialShellSurfaceResponse",
               "splitSoftCells",
               "splitSoftRope",
               "stepAdaptive",
@@ -41473,6 +41855,13 @@
               "World"
             ],
             "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/roller-patch.ts",
+            "imports": [
+              "validateRollerPatches"
+            ],
+            "typeOnly": false
           }
         ],
         "exports": [
@@ -44144,6 +44533,41 @@
         ],
         "exports": []
       },
+      "functions/tests/box-bend.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [
+          "node:fs"
+        ],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "checksum",
+              "createWasmStepper",
+              "decodeBoxSnapshot",
+              "getLinearVelocity",
+              "replayBoxCommands",
+              "replayBoxRecording",
+              "restore",
+              "seekFrame",
+              "snapshot",
+              "step",
+              "BoxMixCallback"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/tests/box-frame.ts",
+            "imports": [
+              "commandsAfterFrame"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "functions/tests/box-body-query.test.ts": {
         "externalDependencies": [
           "@danielsimonjr/mathts-functions",
@@ -44500,6 +44924,10 @@
             "file": "functions/src/index.ts",
             "imports": [
               "addBody",
+              "applyForce",
+              "setBodyContactRecycling",
+              "setPosition",
+              "setAngularVelocity",
               "addCollider",
               "checksum",
               "createWorld",
@@ -45790,6 +46218,40 @@
               "replayBoxRecording",
               "seekFrame",
               "step"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "functions/tests/box-rail.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [
+          "node:fs"
+        ],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "checksum",
+              "createWasmStepper",
+              "decodeBoxSnapshot",
+              "getLinearVelocity",
+              "replayBoxCommands",
+              "replayBoxRecording",
+              "restore",
+              "seekFrame",
+              "snapshot",
+              "step"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/tests/box-frame.ts",
+            "imports": [
+              "commandsAfterFrame"
             ],
             "typeOnly": false
           }
@@ -50424,6 +50886,44 @@
         ],
         "exports": []
       },
+      "functions/tests/half-space-mass.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [
+          "node:fs"
+        ],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "addBody",
+              "addCollider",
+              "checksum",
+              "createWorld",
+              "createScenario",
+              "createWasmStepper",
+              "findContacts",
+              "getAngularVelocity",
+              "getLinearVelocity",
+              "getMass",
+              "getPosition",
+              "loadScenario",
+              "restore",
+              "serializeScenario",
+              "setBodyType",
+              "setColliderMass",
+              "setColliderShape",
+              "setDensity",
+              "snapshot",
+              "step",
+              "ShapeDescriptor"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "functions/tests/half-space.test.ts": {
         "externalDependencies": [
           "bun:test"
@@ -53574,6 +54074,37 @@
         ],
         "exports": []
       },
+      "functions/tests/reissner-axes.test.ts": {
+        "externalDependencies": [
+          "@danielsimonjr/mathts-functions",
+          "bun:test"
+        ],
+        "nodeDependencies": [
+          "node:fs"
+        ],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "createSpatialShell",
+              "createSparseSpatialShell",
+              "spatialShellReferenceFrame",
+              "spatialShellResponse",
+              "sparseSpatialShellResponse",
+              "spatialShellPressure",
+              "stepSparseSpatialShell",
+              "stepSpatialShell",
+              "setSpatialShellSurfaceScale",
+              "loadContinuum",
+              "serializeContinuum",
+              "SpatialShellOptions",
+              "SpatialShellElement"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "functions/tests/reissner-panel.test.ts": {
         "externalDependencies": [
           "@danielsimonjr/mathts-functions",
@@ -56304,6 +56835,30 @@
         ],
         "exports": []
       },
+      "functions/tests/soft-pressure-skin.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [
+          "node:fs"
+        ],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "addSoftBody",
+              "checksum",
+              "createWorld",
+              "createWasmSoftStepper",
+              "softState",
+              "stepSoftBodies",
+              "SoftRecoveryOptions"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "functions/tests/soft-pressure.test.ts": {
         "externalDependencies": [
           "bun:test"
@@ -57345,6 +57900,41 @@
               "stepSpatialShell",
               "SpatialShellOptions",
               "SpatialShell"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "functions/tests/spatial-surface.test.ts": {
+        "externalDependencies": [
+          "@danielsimonjr/mathts-functions",
+          "bun:test"
+        ],
+        "nodeDependencies": [
+          "node:fs"
+        ],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "createSpatialShell",
+              "createSparseSpatialShell",
+              "spatialShellPressure",
+              "spatialShellSurfaceResponse",
+              "sparseSpatialShellSurfaceResponse",
+              "setSpatialShellSurfaceScale",
+              "solveSpatialShell",
+              "solveSparseSpatialShell",
+              "stepSpatialShell",
+              "stepSparseSpatialShell",
+              "stepAdaptive",
+              "loadContinuum",
+              "serializeContinuum",
+              "SpatialShell",
+              "SparseSpatialShell",
+              "SpatialShellOptions",
+              "SpatialShellSurfaceLoad"
             ],
             "typeOnly": false
           }
@@ -63301,6 +63891,24 @@
         ],
         "exports": []
       },
+      "examples/reissner-axes.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "createSparseSpatialShell",
+              "setSpatialShellSurfaceScale",
+              "spatialShellReferenceFrame",
+              "stepSparseSpatialShell",
+              "SpatialShellOptions"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "examples/reissner.ts": {
         "externalDependencies": [],
         "nodeDependencies": [],
@@ -63840,6 +64448,26 @@
         ],
         "exports": []
       },
+      "examples/spatial-surface.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "loadContinuum",
+              "serializeContinuum",
+              "setSpatialShellSurfaceScale",
+              "solveSparseSpatialShell",
+              "sparseSpatialShellSurfaceResponse",
+              "stepSparseSpatialShell",
+              "SpatialShellOptions"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "examples/spline-inertia.ts": {
         "externalDependencies": [],
         "nodeDependencies": [],
@@ -64196,40 +64824,40 @@
     }
   },
   "statistics": {
-    "totalTypeScriptFiles": 1156,
-    "totalSourceFiles": 1156,
+    "totalTypeScriptFiles": 1168,
+    "totalSourceFiles": 1168,
     "totalModules": 5,
-    "totalLinesOfCode": 276609,
-    "totalExports": 4644,
+    "totalLinesOfCode": 279801,
+    "totalExports": 4680,
     "entryRoots": 2,
-    "reachableFiles": 475,
+    "reachableFiles": 479,
     "dormantFiles": 6,
     "orphanedFiles": 6,
     "testOnlyFiles": 0,
-    "runtimeCircularDeps": 1365,
-    "typeOnlyCircularDeps": 820,
-    "totalTypeOnlyImports": 782,
+    "runtimeCircularDeps": 1595,
+    "typeOnlyCircularDeps": 799,
+    "totalTypeOnlyImports": 788,
     "noImporterFileCount": 6,
     "unusedExportsCount": 15,
     "circularDepsTruncated": true,
     "runtimeCyclicComponents": 4,
     "typeOnlyCyclicComponents": 21,
-    "runtimeFilesInCycles": 43,
-    "typeOnlyFilesInCycles": 274,
+    "runtimeFilesInCycles": 44,
+    "typeOnlyFilesInCycles": 278,
     "totalClasses": 33,
-    "totalInterfaces": 1015,
-    "totalFunctions": 2091,
+    "totalInterfaces": 1021,
+    "totalFunctions": 2110,
     "totalTypeGuards": 16,
     "totalEnums": 0,
     "totalConstants": 156,
-    "totalReExports": 1205
+    "totalReExports": 1213
   },
   "reachability": {
     "roots": [
       "core/src/index.ts",
       "functions/src/index.ts"
     ],
-    "reachableCount": 475,
+    "reachableCount": 479,
     "dormantCount": 6,
     "orphaned": [
       "assembly/bench-constraints.mjs",
@@ -64242,6 +64870,6 @@
     "testOnly": []
   },
   "warnings": [
-    "find_cycles: simple-cycle enumeration hit its safety cap (found 820 cycles / 2000001 backtracking steps) and stopped early -- the returned cycle count is a FLOOR (at least this many simple cycles exist), not an exact total. This repo's internal-dependency graph has a strongly-connected component dense enough that exhaustive simple-cycle enumeration became impractical."
+    "find_cycles: simple-cycle enumeration hit its safety cap (found 799 cycles / 2000001 backtracking steps) and stopped early -- the returned cycle count is a FLOOR (at least this many simple cycles exist), not an exact total. This repo's internal-dependency graph has a strongly-connected component dense enough that exhaustive simple-cycle enumeration became impractical."
   ]
 }

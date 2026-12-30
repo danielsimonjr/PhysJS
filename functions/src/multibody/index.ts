@@ -1,6 +1,8 @@
 export {
   createMultibody,
   setMultibodyDrive,
+  setMultibodyClutch,
+  multibodyClutchState,
   setMultibodySphericalDrive,
   type MultibodySphericalDrive,
   type Multibody,

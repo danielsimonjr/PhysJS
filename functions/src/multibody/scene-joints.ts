@@ -1,5 +1,5 @@
 /** Constraints spanning independently constructed reduced-coordinate trees. */
-import type { PlanetaryRecord } from '@danielsimonjr/physjs-core';
+import type { PlanetaryRecord, ClutchRecord } from '@danielsimonjr/physjs-core';
 import { cross } from '../collision/vector';
 import { fields, finite } from '../continuum/common';
 import type { ContactMechanism } from './contact';
@@ -146,6 +146,7 @@ function assemble(
   const links: MultibodyNode[] = [],
     loops: MultibodyClosure[] = [],
     mimics: MultibodyMimic[] = [],
+    clutches: ClutchRecord<number>[] = [],
     planetaries: PlanetaryRecord<number>[] = [];
   const size = parts.reduce((sum, p) => sum + p.model.velocity.length, 0);
   const model: Multibody = {
@@ -153,6 +154,7 @@ function assemble(
     loops,
     mimics,
     planetaries,
+    clutches,
     gravity: [0, 0, 0],
     time: 0,
     position: new Float64Array(parts.reduce((sum, p) => sum + p.model.position.length, 0)),
@@ -175,6 +177,8 @@ function assemble(
     for (const l of part.loops ?? [])
       loops.push({ ...l, a: l.a + first, b: l.b < 0 ? -1 : l.b + first });
     for (const l of part.mimics ?? []) mimics.push({ ...l, a: l.a + first, b: l.b + first });
+    for (const p of part.clutches ?? [])
+      clutches.push({ ...p, ports: p.ports.map((i) => (i === false ? false : i + first)) });
     for (const p of part.planetaries ?? [])
       planetaries.push({ ...p, ports: p.ports.map((i) => (i === false ? false : i + first)) });
     model.position.set(part.position, q);

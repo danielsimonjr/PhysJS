@@ -187,6 +187,15 @@ export {
   type PlanetaryDescriptor,
   type PlanetaryState,
 } from './joints/planetary';
+export {
+  addClutch,
+  removeClutch,
+  setClutch,
+  getClutchState,
+  type ClutchDescriptor,
+  type ClutchSettings,
+  type ClutchState,
+} from './joints/clutch';
 export { createWorld } from './world/create-world';
 export { drainEvents } from './world/events';
 export * from './world/observations';

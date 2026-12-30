@@ -97,6 +97,7 @@ export type {
   JointHandle,
   JointRecord,
   PlanetaryRecord,
+  ClutchRecord,
   JointStore,
 } from './types/joint';
 export type { NumericInput, NumericOutput } from './types/numeric';

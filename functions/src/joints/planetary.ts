@@ -1,16 +1,8 @@
 /** Three-shaft ideal epicyclic gears and open differentials. */
-import type {
-  BodyHandle,
-  JointHandle,
-  JointRecord,
-  NumericInput,
-  PlanetaryRecord,
-  World,
-} from '@danielsimonjr/physjs-core';
+import type { JointHandle, NumericInput, PlanetaryRecord, World } from '@danielsimonjr/physjs-core';
 import { dot } from '../collision/vector';
 import { fields, scalar, vector } from '../continuum/common';
-import { wakeSlot } from '../dynamics/sleep';
-import { requireSlot } from '../world/handles';
+import { rotaryPort, shaftPorts, wakeShafts } from './shafts';
 import { getJointCoordinate } from './joints';
 
 export interface PlanetaryDescriptor<Port = string> {
@@ -43,10 +35,8 @@ export function compilePlanetary<T extends string | number, P extends string | n
   resolve: (id: T) => { port: P; position: number }
 ): PlanetaryRecord<P> {
   fields('planetary', spec, ['id', 'ports', 'ratios', 'ordinaryRatio', 'avoidPhaseDrift']);
-  const { id, ports, ordinaryRatio, avoidPhaseDrift = true } = spec;
-  if (typeof id !== 'string' || !id.trim()) throw new TypeError('expected a nonempty planetary id');
-  if (!Array.isArray(ports) || ports.length !== 3 || new Set(ports).size !== 3)
-    throw new TypeError('planetary needs three distinct ports including at most one ground');
+  const { id, ordinaryRatio, avoidPhaseDrift = true } = spec;
+  const endpoints = shaftPorts('planetary', spec, resolve);
   if (typeof avoidPhaseDrift !== 'boolean') throw new TypeError('expected boolean avoidPhaseDrift');
   if (ordinaryRatio !== undefined && spec.ratios !== undefined)
     throw new RangeError('choose ratios or ordinaryRatio');
@@ -64,16 +54,6 @@ export function compilePlanetary<T extends string | number, P extends string | n
     Math.abs(coefficients.reduce((s, x) => s + x, 0)) > 1e-12
   )
     throw new RangeError('planetary ratios must be finite and nonzero and sum to zero');
-  const endpoints = Array.from(spec.ports, (p) => {
-    if (typeof p === 'object') {
-      fields('fixed port', p, ['fixed']);
-      if (p.fixed !== true) throw new TypeError('expected fixed planetary port');
-      return { port: false as const, position: 0 };
-    }
-    return resolve(p);
-  });
-  if (new Set(endpoints.map((e) => e.port)).size !== 3)
-    throw new RangeError('planetary needs three distinct ports including at most one ground');
   const phase = scalar(
     'planetary phase',
     dot(
@@ -114,74 +94,19 @@ export function planetaryState<P>(
   };
 }
 
-/** Disabled branches suspend the entire coupling. A grounded port needs no row. */
-export function planetaryJoints(world: World, p: PlanetaryRecord) {
-  const parts: { handle: JointHandle; joint: JointRecord; index: number }[] = [];
-  for (const [index, handle] of p.ports.entries()) {
-    if (handle === false) continue;
-    const joint = world.joints.byHandle.get(handle);
-    if (
-      !joint ||
-      world.bodies.disabled?.has(joint.bodyA) ||
-      world.bodies.disabled?.has(joint.bodyB)
-    )
-      return [];
-    parts.push({ handle, joint, index });
-  }
-  return parts;
-}
-
-/** A removed or paused shaft invalidates the entire three-port reaction. */
-export function resetBodyPlanetaries(world: World, body: BodyHandle) {
-  for (const p of world.joints.planetaries?.values() ?? []) {
-    if (
-      !p.ports.some((h) => {
-        const j = h === false ? undefined : world.joints.byHandle.get(h);
-        return j?.bodyA === body || j?.bodyB === body;
-      })
-    )
-      continue;
-    p.impulse.fill(0);
-    p.force.fill(0);
-    wake(world, p);
-  }
-}
-
-function wake(world: World, p: PlanetaryRecord) {
-  for (const handle of p.ports) {
-    const joint = handle === false ? undefined : world.joints.byHandle.get(handle);
-    if (handle === false || !joint) continue;
-    if (joint.reaction?.planetary) {
-      const { reaction: _, ...bearing } = joint;
-      world.joints.byHandle.set(handle, bearing);
-    }
-    for (const body of [joint.bodyA, joint.bodyB])
-      if (!world.bodies.disabled?.has(body)) wakeSlot(world, requireSlot(world.bodies, body));
-  }
-}
-
 /** Connect live continuous-angle hinges or revolutes. Positions at assembly set the phase. */
 export function addPlanetary(world: World, spec: PlanetaryDescriptor<JointHandle>): void {
-  const record = compilePlanetary(spec, (handle) => {
-    const joint = world.joints.byHandle.get(handle);
-    if (
-      !joint ||
-      (joint.type !== 'hinge' && joint.type !== 'revolute') ||
-      joint.unwrappedAngle === undefined
-    )
-      throw new RangeError('planetary requires live rotary joints with continuousAngle');
-    return { port: handle, position: getJointCoordinate(world, handle).position };
-  });
+  const record = compilePlanetary(spec, (handle) => rotaryPort(world, handle));
   if (world.joints.planetaries?.has(record.id)) throw new RangeError('duplicate planetary id');
   (world.joints.planetaries ??= new Map()).set(record.id, record);
-  wake(world, record);
+  wakeShafts(world, record);
 }
 export function removePlanetary(world: World, id: string): void {
   const p = world.joints.planetaries?.get(id);
   if (!p) throw new RangeError('unknown planetary ' + id);
   world.joints.planetaries!.delete(id);
   if (!world.joints.planetaries!.size) delete world.joints.planetaries;
-  wake(world, p);
+  wakeShafts(world, p);
 }
 export function getPlanetaryState(world: World, id: string): PlanetaryState {
   const p = world.joints.planetaries?.get(id);

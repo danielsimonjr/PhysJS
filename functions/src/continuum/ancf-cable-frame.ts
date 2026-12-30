@@ -6,7 +6,7 @@ import { Triplets } from './sparse-solver';
 import type { SpatialAdd } from './spatial-linear';
 
 type Cable = AncfCable | SparseAncfCable;
-type Coordinates = Pick<Cable, 'rest' | 'free'>;
+type Coordinates = Pick<Cable, 'rest' | 'free' | 'hinges'>;
 
 /** A line permits motion along its axis. A plane permits motion perpendicular
  * to its normal. Both pass through the frame's position. */
@@ -72,6 +72,8 @@ export function guideInput(g: AncfCableGuide, saved = false): AncfCableGuide {
 export function frameInput(c: Coordinates, frames: readonly AncfCableFrame[]) {
   if (!Array.isArray(frames)) throw new TypeError('Expected cable frames');
   const available = new Set(c.free);
+  for (const { nodes } of c.hinges ?? [])
+    for (const i of nodes.slice(1)) for (let k = 0; k < 3; k++) available.delete(6 * i + k);
   return Object.freeze(
     Array.from(frames, (frame: AncfCableFrame) => {
       fields('cable frame', frame, ['node', 'position', 'direction', 'guide']);
@@ -110,14 +112,21 @@ export function setAncfCableFrames(c: Cable, frames: readonly AncfCableFrame[]) 
 
 /** Read reactions after a successful equilibrium solve or step, in frame order. */
 export function ancfCableFrameReactions(c: Cable): AncfCableFrameReaction[] {
+  const groups = new Map((c.hinges ?? []).map(({ nodes }) => [nodes[0]!, nodes]));
   return (c.frames ?? []).map(({ node, position, direction }) => {
     const slope = current(c, 6 * node + 3);
     const slopeForce = direction ? triplet(c.reaction, 6 * node + 3) : [0, 0, 0];
+    // Sum all point reactions at a supported joint to cancel the
+    // internal link forces, retaining the external support load.
+    const force = [0, 0, 0];
+    if (position)
+      for (const i of groups.get(node) ?? [node])
+        for (let k = 0; k < 3; k++) force[k]! += c.reaction[6 * i + k]!;
     return {
       node,
       position: current(c, 6 * node),
       slope,
-      force: position ? triplet(c.reaction, 6 * node) : [0, 0, 0],
+      force,
       slopeForce,
       torque: cross(slope, slopeForce),
     };

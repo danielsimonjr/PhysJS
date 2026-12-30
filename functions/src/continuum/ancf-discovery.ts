@@ -85,6 +85,13 @@ function network(m: Model) {
     edges[a]!.push({ to: b, length });
     edges[b]!.push({ to: a, length });
   }
+  // A hinge connects distinct slope nodes with zero material distance.
+  // Adjacent spans must remain excluded even with a zero cutoff.
+  for (const { nodes } of m.hinges ?? [])
+    for (const node of nodes.slice(1)) {
+      edges[node]!.push({ to: nodes[0]!, length: 0 });
+      edges[nodes[0]!]!.push({ to: node, length: 0 });
+    }
   const labels = new Int32Array(edges.length).fill(-1);
   for (let root = 0; root < edges.length; root++) {
     if (labels[root] !== -1) continue;
@@ -99,7 +106,7 @@ function network(m: Model) {
     }
   }
   const component = m.elements.map((e) => labels[e.nodes[0]!]!);
-  // Bounded shortest paths from both ends. Positive lengths permit
+  // Bounded shortest paths from both ends. Nonnegative lengths permit
   // pruning as soon as a path exceeds the local exclusion radius.
   function neighborhood(i: number, cutoff: number) {
     const queue = [...m.elements[i]!.nodes];

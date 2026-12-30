@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "world": { "dims": 3, "gravity": [0, 0, 0] },
+  "assets": [
+    { "id": "wheel", "body": { "type": "dynamic", "mass": 2, "inertia": [0.12, 0.07, 0.07] } },
+    {
+      "id": "platform",
+      "body": { "type": "static" },
+      "colliders": [
+        { "shape": { "type": "box", "halfExtents": [2, 0.02, 2] }, "density": 1, "friction": 0.7 }
+      ]
+    }
+  ],
+  "instances": [
+    { "id": "rim", "asset": "wheel", "linearVelocity": [0, 0, 0.85], "angularVelocity": [2, 0, 0] },
+    { "id": "road", "asset": "platform", "position": [0, -0.342, 0] }
+  ],
+  "shellTires": [
+    {
+      "id": "tread",
+      "rim": "rim",
+      "options": {
+        "rimRadius": 0.2,
+        "height": 0.12,
+        "segments": 8,
+        "widthSegments": 2,
+        "thickness": 0.012,
+        "density": 500,
+        "young": 90000000,
+        "poisson": 0.3,
+        "contact": {
+          "distribution": "area",
+          "samples": 8,
+          "widthSamples": 8,
+          "stiffness": 30000000,
+          "damping": 22000,
+          "friction": 0.7,
+          "slipSpeed": 0.3
+        }
+      }
+    }
+  ]
+}

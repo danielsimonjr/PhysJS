@@ -131,6 +131,12 @@ import {
   createTriangleShell,
   mooneyRivlin,
   splitSoftRope,
+  splitSoftCells,
+  type SoftCellSplit,
+  stepShaftDriveline,
+  type ShaftDrivelineOptions,
+  sampleTireSinglePoint,
+  type AncfShellSphereContact,
   setSoftMaterial,
   type BoxQueryBindings,
   softClothAnisotropic,
@@ -1035,3 +1041,16 @@ export function impactIndices(hit: BoxContinuousImpact) {
 }
 export type FrontAssembly = [VehicleMacPhersonOptions, VehiclePitmanOptions];
 export const laminatedPanel = { createSparseAncfShell, ancfShellPoint, ancfShellResultant };
+
+export function cutSolid(body: SoftBody, blade: number[][]): SoftCellSplit | null {
+  return splitSoftCells(body, blade);
+}
+export function directedVisitors(bytes: Uint8Array) {
+  return replayBoxRecording(bytes, {
+    sensorTiming: 'box',
+    sensorCallbacks: 'box',
+    sweepCallbacks: 'box',
+  });
+}
+export type CoupledInputs = [AncfShellSphereContact, ShaftDrivelineOptions];
+export const spindleControls = { stepShaftDriveline, sampleTireSinglePoint };

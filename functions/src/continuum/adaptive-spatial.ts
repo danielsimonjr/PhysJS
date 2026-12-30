@@ -192,8 +192,8 @@ export function adaptiveSpatial(
           );
         }
         measure(1 - cohesiveRemaining(law, x), 1 - cohesiveRemaining(law, y), damageTolerance);
-        // A fully released sliding point has no remaining damage to localize.
-        if (law.sliding && y >= law.failure) continue;
+        // A fully released contact point has no remaining damage to localize.
+        if ((law.sliding || a.selfContact) && y >= law.failure) continue;
         // The two endpoint histories can agree while missing a peak between
         // samples. Refine on a concave quadratic estimate, but commit only
         // values attained by a converged solve.

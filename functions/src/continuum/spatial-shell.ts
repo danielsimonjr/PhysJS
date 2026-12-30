@@ -6,6 +6,14 @@ import {
   type SpatialAdd,
   type SparseSpatialSolverOptions,
 } from './spatial-linear';
+import {
+  assembleSelfContact,
+  readSelfContact,
+  validateContactSweep,
+  type ShellSelfContact,
+  type ShellContactResponse,
+} from './shell-contact';
+export type { ShellSelfContact, ShellContactResponse, ShellContactPoint } from './shell-contact';
 import { fields, finite, scalar } from './common';
 import {
   cohesiveInterfaces,
@@ -94,6 +102,8 @@ export interface SpatialShellOptions extends Omit<ShellOptions, 'nodes' | 'eleme
   readonly nodes: readonly SpatialShellNode[];
   /** Optional damageable connections between matching panel faces. */
   readonly interfaces?: readonly CohesiveInterface[];
+  /** Automatic frictionless contact across nonincident thickened midsurfaces. */
+  readonly selfContact?: ShellSelfContact;
 }
 interface Point {
   reference?: ReferencePoint;
@@ -125,6 +135,7 @@ export interface SpatialShell extends SpatialState {
   readonly pressure: Float64Array;
   readonly previousPressure: Float64Array;
   readonly interfaces: readonly CohesiveLaw[];
+  readonly selfContact?: ShellSelfContact;
   /** Accepted peak effective separation in m, four Gauss points per interface. */
   readonly separationHistory: Float64Array;
   /** If finite sliding is enabled, xyz elastic slip in m and cumulative
@@ -148,6 +159,7 @@ export interface SpatialShellResponse {
   /** Cumulative plastic, cohesive and sliding dissipation in J including this trial. */
   dissipated: number;
   interfaces: CohesiveResponse[];
+  selfContact?: ShellContactResponse;
   /** Internal forces and moments in global components, before external loads. */
   internal: Float64Array;
   tangent: number[][];
@@ -224,7 +236,14 @@ export interface SparseSpatialShellResponse extends Omit<SpatialShellResponse, '
 }
 type Model = SpatialShell | SparseSpatialShell;
 function initialize(options: SpatialShellOptions, sparse: boolean) {
-  fields('spatial shell', options, ['nodes', 'elements', 'gravity', 'damping', 'interfaces']);
+  fields('spatial shell', options, [
+    'nodes',
+    'elements',
+    'gravity',
+    'damping',
+    'interfaces',
+    'selfContact',
+  ]);
   const { nodes, elements } = options;
   if (!Array.isArray(nodes) || nodes.length < 4)
     throw new RangeError('Expected at least four spatial shell nodes');
@@ -297,9 +316,17 @@ function initialize(options: SpatialShellOptions, sparse: boolean) {
         }
     }
   });
+  const cohesive = cohesiveInterfaces(options.interfaces, panels, state.rest);
+  const contact =
+    options.selfContact === undefined
+      ? undefined
+      : readSelfContact(options.selfContact, panels.length);
+  if (contact && cohesive.interfaces.some((c) => c.sliding))
+    throw new RangeError('Choose either automatic shell selfContact or explicit interface sliding');
   return {
     ...state,
-    ...cohesiveInterfaces(options.interfaces, panels, state.rest),
+    ...cohesive,
+    ...(contact && { selfContact: contact }),
     elements: panels,
     pressure,
     previousPressure: new Float64Array(pressure.length),
@@ -647,12 +674,16 @@ function assemble(
       s,
       i,
       internal,
-      add
+      add,
+      !!s.selfContact
     );
     elastic += response.elastic;
     dissipated += response.dissipated;
     return response;
   });
+  const selfContact =
+    s.selfContact && assembleSelfContact(s, s.selfContact, displacement, interfaces, internal, add);
+  if (selfContact) elastic += selfContact.elastic;
   const kinetic = s.velocity.reduce((sum, v, i) => sum + 0.5 * s.mass[i]! * v * v, 0);
   finite(internal);
   finite(plasticHistory);
@@ -673,6 +704,7 @@ function assemble(
     internal,
     elements,
     interfaces,
+    ...(selfContact && { selfContact }),
   };
 }
 
@@ -761,6 +793,8 @@ function law(s: Model): SpatialLaw<SpatialShellElementResponse> {
         // The incremental potential includes recoverable hardening energy.
         elastic: response.elastic + response.hardening,
         accept: () => {
+          if (work.selfContact)
+            validateContactSweep(work, work.selfContact, u, response.interfaces);
           work.plasticHistory.set(response.plasticHistory);
           work.displacement = u;
           work.rotation = q;

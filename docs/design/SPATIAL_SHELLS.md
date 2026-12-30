@@ -51,6 +51,8 @@ Run `bun examples/curved-shell.ts` after building for a [warped panel under pres
 
 Use the optional [cohesive interfaces](COHESIVE_SHELLS.md) to transfer loads between independently meshed stacks. The four quadrature points on each paired face carry irreversible damage. They can lose tensile and shear strength and still resist compression. Layers within one element remain perfectly bonded.
 
+Add [two-sided shell contact](SHELL_CONTACT.md) for frictionless interactions between nonincident panels. This option also handles recontact on either face after complete delamination. For dry friction at individually released stations use [interface sliding](SHELL_SLIDING.md).
+
 ## Reading results
 
 `spatialShellResponse(s, displacement, rotation, r, t)` defaults to the current state and panel centers. Natural coordinates `r, t` range from −1 to 1. Meshes with plastic plies support the center and the four Gauss stations. The call evaluates global stored energy, kinetic energy, cumulative plastic, cohesive and sliding dissipation, internal actions and the algorithmic tangent at the supplied configuration. Kinetic energy uses the model's current velocities. Each entry of `elements` reports the following material-axis quantities at the requested point.
@@ -160,6 +162,6 @@ These are comparisons of two discretizations. The coarse-mesh saddle deflections
 
 ## Scope
 
-This formulation uses bilinear quadrilaterals and small material strains. It cannot represent exact circular geometry on a single element. Use thickness small compared with the local curvature radius. At corners, the center and integration or query stations, the initial volume Jacobian must remain positive through the thickness. These checks sample the surface and cannot guarantee global injectivity. Refine until local shape changes and relative director rotations are modest. A collapsed or reversed corner or excessive drilling rotation raises a deformation error. The check does not detect global self-intersection. Thickness stretch, automatic contact and remeshing are outside this model.
+This formulation uses bilinear quadrilaterals and small material strains. It cannot represent exact circular geometry on a single element. Use thickness small compared with the local curvature radius. At corners, the center and integration or query stations, the initial volume Jacobian must remain positive through the thickness. These checks sample the surface and cannot guarantee global injectivity. Refine until local shape changes and relative director rotations are modest. A collapsed or reversed corner or excessive drilling rotation raises a deformation error. The geometric check alone does not detect global self-intersection. Optional self-contact samples pairs of thickened panels and can miss intersections between stations. Thickness stretch and remeshing are outside this model.
 
 The dynamics use diagonal masses from the section mass per area and isotropic rotary inertia from its second mass moment. The approximation omits translation–rotation coupling from an off-center density distribution, anisotropic gyroscopic effects and consistent mass. Gravity acts at the midsurface. Damping is mass proportional. The dense solver supports 4 to 256 nodes. Both solvers support [adaptive dynamics](ADAPTIVE_SPATIAL.md) and prescribed increments. Arc-length continuation is unavailable.

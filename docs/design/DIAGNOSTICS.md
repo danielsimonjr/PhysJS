@@ -393,7 +393,7 @@ Pass the same three options to `decodeBoxSnapshot` for a populated recording. Wi
 
 Replay preserves unsigned 64-bit `categoryBits` and `maskBits` as bigints. A pair normally requires each mask to include a category of the other shape. An equal, nonzero signed `groupIndex` overrides this test for contacts. Positive groups permit collision and negative groups exclude it. Sensor discovery also checks the sensor mask against the visitor category. Queries always check both masks and ignore group overrides. Explosions check only the target category against the blast mask.
 
-Pass a pure `customFilter(a, b)` to either replay function to supply the host decision missing from the file. This runs for eligible solid pairs, sensor overlaps and continuous sweeps when either shape enables custom filtering. It can reject a pair before any `preSolve` callback. Each input includes the filter fields, PhysJS `body` and `collider` handles, `sensor` and the stored `shapeId` when available. For a newly created Box2D chain, full recording replay reconstructs each [segment ID](#chain-and-compound-sensor-bindings) from the shape slots. The sensor comes first for sensor–solid pairs. Use a symmetric predicate for solids unless handling a [target-first sweep](#target-first-sweep-callbacks). Trial steps can repeat decisions, and the order and count of calls can differ from the native broadphase. Omitting the callback permits all otherwise eligible pairs.
+Pass a pure `customFilter(a, b)` to either replay function to supply the host decision missing from the file. This runs for eligible solid pairs, sensor overlaps and continuous sweeps when either shape enables custom filtering. It can reject a pair before any `preSolve` callback. Each input includes the filter fields, PhysJS `body` and `collider` handles, `sensor` and the stored `shapeId` when available. For a newly created Box2D chain, full recording replay reconstructs each [segment ID](#chain-and-compound-sensor-bindings) from the shape slots. The sensor comes first for sensor–solid pairs. For two sensors use [directional sensor filters](#directional-sensor-filters) to decide each direction separately. Use a symmetric predicate for solids unless handling a [target-first sweep](#target-first-sweep-callbacks). Trial steps can repeat decisions, and the order and count of calls can differ from the native broadphase. Omitting the callback permits all otherwise eligible pairs.
 
 `shapeFilters` maps PhysJS collider handles to the full filters in a decoded image or at the end of replay. Pass it back to `replayBoxCommands` with the other bindings. For an earlier `seekFrame`, use `filterHistory.get(index)` from the same replay. That map follows the frame retention limit. A change after the final step can make the final map differ from the last retained map. A Box3D filter edit takes effect for the next PhysJS collision pass even if native `invokeContacts` was false, so wake and persistent contact timing can differ.
 
@@ -960,6 +960,34 @@ The [tests](../../functions/tests/box-sensor-order.test.ts) compare every entry,
 The [multi-shape sweeps](#sweep-order-on-multi-shape-bodies) share eight candidate slots across all tips. A sensor test that returns the current sweep limit can fill a slot even though final clipping discards it. This matters when a solid obstacle shortens the sweep before later tips are tested. All 164 entries and 100 exits matched the native IDs and order in these captures.
 
 The measured bounds cover circular and spherical shapes. The [multiple-projectile tests](#multiple-projectiles-and-moving-targets) also cover ordered physical hits on moving capsules. Dynamic tree rebuilding near a tie, conservative bounds around near misses and mesh or compound child traversal can change the selected sensor hits. The directional list only includes bound shapes.
+
+#### Directional sensor filters
+
+Use `sensorCallbacks: 'box'` with `sensorTiming: 'box'` for independent sensor decisions. For example, sensor 1 can ignore sensor 2 while sensor 2 continues to report sensor 1.
+
+```ts
+const replay = replayBoxRecording(bytes, {
+  sensorTiming: 'box',
+  sensorCallbacks: 'box',
+  customFilter(sensor, visitor) {
+    if (!sensor.sensorQuery) return true;
+    return sensor.shapeId !== firstId || visitor.shapeId !== secondId;
+  },
+});
+```
+
+The default `sensorCallbacks: 'pairs'` mirrors an overlap between sensors in both visitor lists. In directional mode each subscribed sensor queries the static, kinematic and dynamic trees in that order after motion. The sensor mask can prune a candidate before a positive group override. If either shape requests custom filtering, both arguments have `sensorQuery: true` and the querying sensor comes first. A candidate can pass through a padded proxy without reaching the sensor. A callback sees the whole bound shape before the child tests. Use [target-first sweep callbacks](#target-first-sweep-callbacks) to distinguish separate fast crossings by `sweep: true`. A crossing and an end-pose overlap share one visitor entry.
+
+Read `sensorEvents` and `sensorStateHistory` for decisions in native ID order, or `sensorHistory` for the live PhysJS collider handles in each direction. The ordinary `pairEvents` stream combines the two directions. Its begin occurs when the first direction becomes active and its end when both have left. The solver's general overlap cache uses the ordinary masks. Pass the same two options, host filter and matching sensor checkpoint on restart. `decodeBoxSnapshot` retains the mode and initial directed visitors. The filter function comes from the host.
+
+The [directional tests](../../functions/tests/box-directional-sensors.test.ts) use six sensors and two visitors, 64-bit masks, subscription changes, disabled bodies and a recycled sensor slot. Each trace covers six 10 ms frames. Box2D 3.2.0 retained a 0.5 µm gap and ended at 2 µm. Box3D 0.1.0 retained a 0.25 mm gap and ended at 0.75 mm. The distance cutoffs are ten single-precision machine epsilons for planar sensors and one tenth of Box3D's 5 mm linear slop for convex spatial sensors.
+
+| Native traces | Filter calls | Rejections | Entries | Exits | Visitor lists |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Creation in [2D](../../functions/tests/fixtures/directional-0-b2.csv) and [3D](../../functions/tests/fixtures/directional-0-b3.csv) | 208 | 66 | 76 | 52 | 72 |
+| Populated in [2D](../../functions/tests/fixtures/directional-1-b2.csv) and [3D](../../functions/tests/fixtures/directional-1-b3.csv) | 208 | 66 | 44 | 52 | 84 |
+
+All 416 decisions matched in order. The default mirrored mode differed on 70 of the 156 visitor lists in these asymmetric controls. Directional mode matched every list. Box2D required separate command and filter runs. These measurements use one worker and circular or spherical geometry. Callback interleaving with multiple workers, near-boundary rounding, triangle traversal and geometry without native bindings can differ.
 
 #### Chain and compound sensor bindings
 

@@ -2,6 +2,10 @@
  * meaningful in a removal event even if the shape slots have been reused. */
 import type { BodyHandle, ColliderHandle, World } from '@danielsimonjr/physjs-core';
 import type { BoxShapeSlots } from './box-chain-slots';
+import type { SpatialDiscovery } from './box-discovery';
+import type { boxContactFilter } from './box-filters';
+import { BOX_LINEAR_SLOP } from './collision/sweep-target';
+import { activeCollider } from './world/handles';
 import { colliderProxy } from './collision/contacts';
 import { proximity } from './collision/narrowphase';
 import { aabbOverlap, contactAabb } from './collision/broadphase';
@@ -188,8 +192,63 @@ export class OrderedSensors {
       this.previous.set(id, active);
     }
   }
+  /** Native sensor queries are directional, including between two sensors.
+   * Call the host once per padded parent candidate, before testing the parts. */
+  *query(
+    discovery: SpatialDiscovery,
+    subscribed: (a: ColliderHandle, b: ColliderHandle) => boolean,
+    accepts: ReturnType<typeof boxContactFilter>
+  ) {
+    const records = this.world.colliders.byHandle;
+    const unbound =
+      records.size === this.ids.size ? [] : [...records.keys()].filter((h) => !this.ids.has(h));
+    const targets = function* (sensors: readonly ColliderHandle[], bound: boolean) {
+      if (bound) {
+        yield* discovery.sensorTargets(sensors);
+        yield* unbound;
+      } else yield* records.keys();
+    };
+    const sources = this.order.map((id) => this.parts.get(id)!);
+    for (const h of unbound) if (records.get(h)!.sensor) sources.push([h]);
+    for (const sensors of sources) {
+      const a = sensors[0]!;
+      const sensor = records.get(a)!;
+      if (!activeCollider(this.world, sensor)) continue;
+      const bound = this.ids.has(a);
+      for (const b of targets(sensors, bound)) {
+        const other = records.get(b)!;
+        if (
+          other.body === sensor.body ||
+          !activeCollider(this.world, other) ||
+          !subscribed(a, b) ||
+          (sensor.shape.type === 'triangle' && other.shape.type === 'triangle') ||
+          !accepts({ colliderA: a, colliderB: b })
+        )
+          continue;
+        const visitor = bound && this.ids.get(b);
+        const children = visitor ? this.parts.get(visitor)! : [b];
+        for (const part of sensors)
+          for (const child of children)
+            if (this.overlaps(part, child)) yield [part, child] as const;
+      }
+    }
+  }
+  private overlaps(a: ColliderHandle, b: ColliderHandle) {
+    const ca = this.world.colliders.byHandle.get(a)!;
+    const cb = this.world.colliders.byHandle.get(b)!;
+    const tolerance = this.world.dims === 2 ? 10 * 2 ** -23 : 0.1 * BOX_LINEAR_SLOP;
+    // Triangle queries first prune cells using the unexpanded visitor bounds.
+    const margin = ca.shape.type === 'triangle' ? 0 : tolerance;
+    return (
+      aabbOverlap(contactAabb(this.world, ca, margin), contactAabb(this.world, cb)) &&
+      proximity(colliderProxy(this.world, ca), colliderProxy(this.world, cb)).separation < tolerance
+    );
+  }
   /** Resolve live generations for the ordinary, undirected pair stream. */
-  bindings(subscribed: (sensor: ColliderHandle, visitor: ColliderHandle) => boolean) {
+  bindings(
+    subscribed: (sensor: ColliderHandle, visitor: ColliderHandle) => boolean,
+    directional = false
+  ) {
     const out = new Map<ColliderHandle, ColliderHandle[]>();
     for (const [id, entries] of this.previous) {
       const sensors = this.parts.get(id)!;
@@ -201,7 +260,9 @@ export class OrderedSensors {
             if (!subscribed(a, b)) continue;
             // Native snapshots retain a single shape ID. Recover current
             // part ownership geometrically when the ID covers several parts.
-            if (sensors.length > 1 || visitors.length > 1) {
+            if ((sensors.length > 1 || visitors.length > 1) && directional) {
+              if (!this.overlaps(a, b)) continue;
+            } else if (sensors.length > 1 || visitors.length > 1) {
               const ca = this.world.colliders.byHandle.get(a)!;
               const cb = this.world.colliders.byHandle.get(b)!;
               if (

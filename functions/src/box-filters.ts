@@ -43,6 +43,8 @@ export interface BoxFilterShape extends BoxShapeFilter {
   readonly sensor: boolean;
   /** Set only for a target-first, shape-level native sweep decision. */
   readonly sweep?: true;
+  /** Frame-end sensor query. A is the sensor and B the prospective visitor. */
+  readonly sensorQuery?: true;
 }
 
 /** A pure decision on an otherwise eligible contact, sensor or CCD pair. */
@@ -191,8 +193,13 @@ export function boxContactFilter(world: World, filters: Filters, custom?: BoxCus
   };
 }
 
-/** The swept filter sees the parent shape before any child or triangle wins. */
-export function boxSweepFilter(world: World, filters: Filters, custom: BoxCustomFilter) {
+/** Native sweep and sensor queries visit a whole shape before testing its children. */
+export function boxParentFilter(
+  world: World,
+  filters: Filters,
+  custom: BoxCustomFilter | undefined,
+  phase: 'sensorQuery' | 'sweep'
+) {
   function parent({
     childOrder: _rank,
     childIndex: _child,
@@ -200,11 +207,21 @@ export function boxSweepFilter(world: World, filters: Filters, custom: BoxCustom
     meshFace: _mesh,
     ...shape
   }: BoxFilterShape) {
-    return { ...shape, sweep: true as const };
+    return { ...shape, [phase]: true as const };
   }
-  return boxContactFilter(world, filters, (target, projectile) =>
-    custom(parent(target), parent(projectile))
+  const accepts = boxContactFilter(
+    world,
+    filters,
+    custom && ((a, b) => custom(parent(a), parent(b)))
   );
+  if (phase === 'sweep') return accepts;
+  return (pair: Parameters<typeof accepts>[0]) => {
+    // The querying sensor's mask prunes a target before positive group
+    // overrides. The reverse query may see a different set of candidates.
+    const sensor = filters.get(pair.colliderA);
+    const visitor = filters.get(pair.colliderB);
+    return !!((sensor?.maskBits ?? full) & (visitor?.categoryBits ?? full)) && accepts(pair);
+  };
 }
 
 /** Queries use the two mask intersections without group overrides or host callbacks. */

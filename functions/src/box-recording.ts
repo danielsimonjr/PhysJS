@@ -29,7 +29,7 @@ import { applyBoxWind } from './box-wind';
 import { boxSweeps, wakeTouching } from './box-safety';
 import {
   boxContactFilter,
-  boxSweepFilter,
+  boxParentFilter,
   bindBoxFilters,
   readBoxFilter,
   projected,
@@ -115,7 +115,7 @@ import { step } from './world/step';
 export interface BoxContinuousImpact extends ContinuousImpact {
   /** Radius of the centroid proxy used to recover a deferred zero-time impact. */
   readonly recoveryRadius?: number;
-  /** Native shape IDs when available, in PhysJS collider order. */
+  /** Native shape IDs when available, in the chosen callback order. */
   readonly shapeIdA?: bigint;
   readonly shapeIdB?: bigint;
   /** Native Box3D children and mesh or terrain faces when refining a sweep. */
@@ -212,6 +212,9 @@ export interface BoxReplayOptions {
   readonly toiRefinement?: 'conservative' | 'box';
   /** Report at detection (default), frame-end or in native sensor order with deferred sweeps. */
   readonly sensorTiming?: 'detection' | 'frame-end' | 'box';
+  /** 'box' evaluates frame-end overlaps independently for each sensor.
+   * Requires sensorTiming 'box'. The default 'pairs' mirrors both directions. */
+  readonly sensorCallbacks?: 'pairs' | 'box';
   /** 'box' traverses each body's native shape list and target proxy trees.
    * Requires deferred CCD. Implied by sensorTiming 'box'. */
   readonly sweepOrder?: 'legacy' | 'box';
@@ -492,7 +495,14 @@ export function checkBoxContactSubscriptions(value: BoxReplayOptions['contactSub
     throw new RangeError('invalid Box contact subscriptions mode');
 }
 
-export function checkSensorTiming(mode: BoxReplayOptions['sensorTiming']) {
+export function checkSensorTiming(
+  mode: BoxReplayOptions['sensorTiming'],
+  callbacks?: BoxReplayOptions['sensorCallbacks']
+) {
+  if (callbacks !== undefined && callbacks !== 'box' && callbacks !== 'pairs')
+    throw new RangeError('invalid Box sensor callbacks');
+  if (callbacks === 'box' && mode !== 'box')
+    throw new RangeError('Box sensor callbacks require Box sensor timing');
   if (mode !== undefined && mode !== 'detection' && mode !== 'frame-end' && mode !== 'box')
     throw new RangeError('invalid sensor timing');
 }
@@ -1233,10 +1243,21 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
     options.pairDiscovery === 'proxy'
       ? proxyDiscovery(world, shapeParts, shapeFilters, options.proxyState)
       : undefined;
+  checkSensorTiming(options.sensorTiming, options.sensorCallbacks);
+  const directed = options.sensorCallbacks === 'box';
+  const custom = options.customFilter;
+  const sensorFilter = directed
+    ? boxParentFilter(world, shapeFilters, custom, 'sensorQuery')
+    : undefined;
+  // In directional mode defer the host sensor decision until final poses
+  // are known. The ordinary overlap cache still observes the shape masks.
+  const discrete =
+    directed && custom
+      ? boxContactFilter(world, shapeFilters, (a, b) => a.sensor || b.sensor || custom(a, b))
+      : filtered;
   const accepts: typeof filtered = proxies
-    ? (pair) => proxies.admits(pair.colliderA, pair.colliderB) && filtered(pair)
-    : filtered;
-  checkSensorTiming(options.sensorTiming);
+    ? (pair) => proxies.admits(pair.colliderA, pair.colliderB) && discrete(pair)
+    : discrete;
   const ordered = options.sensorTiming === 'box';
   if (options.sensorState && !ordered)
     throw new RangeError('sensor state requires Box sensor timing');
@@ -1245,7 +1266,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
     options.sweepCallbacks === 'box' ? { filter: !!options.customFilter } : undefined;
   const sweepFilter =
     callbacks && options.customFilter
-      ? boxSweepFilter(world, shapeFilters, options.customFilter)
+      ? boxParentFilter(world, shapeFilters, options.customFilter, 'sweep')
       : filtered;
   if (options.sweepState && (!orderedSweeps || ordered))
     throw new RangeError('sweep state requires Box sweep order without Box sensor timing');
@@ -1278,7 +1299,8 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
     options.preSolve,
     contacts
   );
-  if (options.sensorVisitors !== undefined) events.restoreVisitors(options.sensorVisitors);
+  if (options.sensorVisitors !== undefined)
+    events.restoreVisitors(options.sensorVisitors, directed);
   const orderedSensors = ordered
     ? new OrderedSensors(world, shapeParts, events.visitors(), options.sensorState)
     : undefined;
@@ -1286,7 +1308,8 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
     events.restoreVisitors(
       options.sensorState.childVisitors !== undefined
         ? orderedSensors.restoreChildren(options.sensorState.childVisitors)
-        : orderedSensors.bindings((a, b) => events.wantsSensor(a, b))
+        : orderedSensors.bindings((a, b) => events.wantsSensor(a, b), directed),
+      directed
     );
   if (
     options.continuousResponse !== undefined &&
@@ -1572,8 +1595,15 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
           );
           hits?.finish(afterFrame + 1);
           islands?.finish(frameDuration);
-          if (frameSensors) events.sampleSensors(afterFrame + 1, crossings, ordered);
           discovery?.finish();
+          if (frameSensors)
+            events.sampleSensors(
+              afterFrame + 1,
+              crossings,
+              ordered,
+              sensorFilter &&
+                orderedSensors?.query(discovery!, (a, b) => events.wantsSensor(a, b), sensorFilter)
+            );
           masses.inertia.finishFrame();
           const { index } = recordFrame(world, history);
           if (hits) {

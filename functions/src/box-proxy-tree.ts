@@ -2,6 +2,7 @@
  * same candidate set in a different order can change a loaded solve.
  * This index supplies ordering only. PhysJS still tests every pair. */
 import type { Aabb, ColliderHandle, World } from '@danielsimonjr/physjs-core';
+import { aabbOverlap } from './collision/dynamic-tree';
 
 export type Discovery = NonNullable<NonNullable<World['solver']['box3D']>['discovery']>;
 type Tree = Discovery['trees'][number];
@@ -233,17 +234,23 @@ export class ProxyTree {
   /** Sweeps consume callbacks as visited. Box2D visits sibling leaves
    * immediately and pushes only the branches. Box3D pushes both children. */
   sweepRanks(rank: Map<ColliderHandle, number>) {
+    for (const h of this.query()) rank.set(h, rank.size);
+  }
+  /** End-of-frame sensors traverse in the same order, pruning padded branches. */
+  *query(bounds?: Aabb) {
     const stack = this.tree.root === -1 ? [] : [this.tree.root];
     while (stack.length) {
       const node = this.at(stack.pop()!);
+      if (bounds && !aabbOverlap(bounds, node.bounds)) continue;
       if (!node.children) {
-        rank.set(node.collider!, rank.size);
+        yield node.collider!;
         continue;
       }
       for (const i of node.children) {
         const child = this.at(i);
-        if (this.planar && !child.children) rank.set(child.collider!, rank.size);
-        else stack.push(i);
+        if (this.planar && !child.children) {
+          if (!bounds || aabbOverlap(bounds, child.bounds)) yield child.collider!;
+        } else stack.push(i);
       }
     }
   }

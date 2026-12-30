@@ -1464,6 +1464,7 @@ export function decodeBoxSnapshot(
     | 'reportHitEvents'
     | 'reportContactEvents'
     | 'sensorTiming'
+    | 'sensorCallbacks'
     | 'sweepOrder'
     | 'sweepCallbacks'
     | 'toiRefinement'
@@ -1482,7 +1483,7 @@ export function decodeBoxSnapshot(
   )
     throw new RangeError('Box rotation integration requires semi-implicit Euler');
   checkBoxContactSubscriptions(options.contactSubscriptions);
-  checkSensorTiming(options.sensorTiming);
+  checkSensorTiming(options.sensorTiming, options.sensorCallbacks);
   checkSweepOrder(options);
   if (data.getUint8(dims === 2 ? 17 : 8) !== 8 || snapshotBytes < 16)
     throw new RangeError('expected a 64-bit Box snapshot');
@@ -1516,6 +1517,7 @@ export function decodeBoxSnapshot(
     return {
       ...initial,
       ...(options.toiRefinement !== undefined && { toiRefinement: options.toiRefinement }),
+      ...(options.sensorCallbacks !== undefined && { sensorCallbacks: options.sensorCallbacks }),
       ...(options.sweepCallbacks !== undefined && { sweepCallbacks: options.sweepCallbacks }),
       ...(options.reportContactEvents !== undefined && {
         reportContactEvents: options.reportContactEvents,
@@ -1561,6 +1563,7 @@ export function replayBoxRecording(
     | 'pairDiscovery'
     | 'materialEdits'
     | 'sensorTiming'
+    | 'sensorCallbacks'
     | 'sweepOrder'
     | 'sweepCallbacks'
     | 'sleepOrder'

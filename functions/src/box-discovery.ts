@@ -407,6 +407,11 @@ export class SpatialDiscovery {
       this.state.moves.length = 0;
     }
   }
+  /** Sensors query the final speculative bounds against the three fat trees. */
+  *sensorTargets(handles: readonly ColliderHandle[]) {
+    const box = compoundEventBounds(this.world, handles, Math.fround(0.02));
+    for (const tree of this.trees) yield* tree.query(box);
+  }
   /** A native custom filter sees an outer proxy even when all its children miss.
    * Keep this read-only view separate from geometric bounds and sensor slots. */
   sweepFilterIndex(bullets: boolean) {

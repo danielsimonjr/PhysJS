@@ -1,11 +1,11 @@
 {
-  "totalFiles": 548,
+  "totalFiles": 549,
   "byDisposition": {
     "reachable": 257,
     "build-entry": 2,
     "test-only": 0,
     "orphan": 5,
-    "test": 225,
+    "test": 226,
     "tool": 3,
     "config": 5,
     "bench": 0,
@@ -13,7 +13,7 @@
   },
   "byArea": {
     "src": 264,
-    "tests": 225,
+    "tests": 226,
     "config": 5,
     "examples": 51,
     "tools": 3
@@ -21,7 +21,7 @@
   "byPackage": {
     "(root)": 64,
     "@danielsimonjr/physjs-core": 27,
-    "@danielsimonjr/physjs": 457
+    "@danielsimonjr/physjs": 458
   },
   "files": [
     {
@@ -1590,7 +1590,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 959
+      "loc": 986
     },
     {
       "file": "functions/src/fmi/coupling.ts",
@@ -3313,6 +3313,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 418
+    },
+    {
+      "file": "functions/tests/row-response.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 86
     },
     {
       "file": "functions/tests/scenario.test.ts",

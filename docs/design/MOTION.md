@@ -86,6 +86,12 @@ setAxisLocks(world, rotor, { ...locks, rotation: false }); // keep the centre fi
 - When rotation is constrained, the `angular-momentum` integrator uses the solved world angular velocity throughout each turn, including CCD trials. Free-flight precession resumes when all angular axes are released. The method does not compute reaction torques at a lock. Use a joint when you need a measured reaction.
 - Save the current settings in a world snapshot or define initial `axisLocks` on [scenario assets and instances](SCENARIOS.md#document-contract).
 
+### Reusing constraint responses
+
+Each velocity row stores the angular velocity change per unit impulse for each participant, including the current world rotation, principal moments and rotation locks. The same vectors enter the effective mass and all subsequent velocity sweeps at that pose. A fresh row recomputes them. They travel with their solver island when work is transferred to a worker and expire with that solve.
+
+The solver uses the MathTS fixed-size vector kernels to update shared velocities in place. [The regression test](../../functions/tests/row-response.test.ts) compares 96 three-body configurations with a reference that applies the inertia transform on every impulse. It checks shared velocity references, mixed locks, rotation-only bodies and cached world tensors over eight sweeps per configuration.
+
 ### Body dominance and extra solver iterations
 
 `setBodySolverOptions(world, body, options)` updates the supplied fields on a dynamic body. Read the resolved values with `getBodySolverOptions`. Type changes reset the settings. Snapshots preserve them. In [dominance.yaml](../../examples/dominance.yaml), both instances inherit three extra sweeps and the follower overrides the asset's group.

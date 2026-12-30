@@ -8,6 +8,7 @@
 
 ### Patch Changes
 
+- Reuse prepared angular responses and MathTS vector kernels for constraint sweeps.
 - Use consistent matrix inputs for principal inertia and finite plasticity to avoid non-finite eigenvalues on Bun during long simulations.
 - Updated dependencies [ad10544]
   - @danielsimonjr/physjs-core@0.16.0

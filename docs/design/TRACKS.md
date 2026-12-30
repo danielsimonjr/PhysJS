@@ -261,7 +261,32 @@ The pivot uses a generic joint if either spring is present. Its `AngX` axis is p
 
 - `getTrackBogieState` retains the relative angle, angular speed and total world reaction at the pivot. Its optional `suspension` state reports `travel`, `speed`, `preload`, `springForce` and `stopForce`. The optional `torsion` state reports signed `preload`, `springTorque` and `stopTorque`. The spring components include damping. Stop values are the remaining projected reactions and can include small constraint residuals.
 - Each spring reports `elasticEnergy` in J as half the stiffness times squared deflection from its unloaded position. `dampingPower` in W is damping times the squared relative speed. Static settings, live preloads, positions and last reactions survive a world checkpoint. Keep the handles and soil grid alongside the world.
-- Beams have no collision surface. This model assumes a rigid beam with lumped inertia at the pivot, linear springs and dashpots, and a frictionless chassis guide. It omits distributed beam flexibility, elastic bearing clearances and cross-connected hydraulics.
+- Beams have no collision surface. This model assumes a rigid beam with lumped inertia at the pivot, linear springs and dashpots, and a frictionless chassis guide. It omits distributed beam flexibility and elastic bearing clearances.
+
+#### Hydraulic struts between bogies
+
+For two sprung beams use `trackBogieHydraulicAttachment(world, beam, referenceLength)` to attach a [hydraulic cylinder](HYDRAULICS.md#cross-linked-suspension) above each pivot. The chassis pin follows the local suspension axis. The beam pin sits at the pivot, so positive stroke extends the suspension without applying a pitch torque to the beam. The reference length must exceed maximum compression. Set chamber lengths to leave positive oil volume at both stops. Keep the mechanical springs in the bogie configuration. The struts act in parallel with them.
+
+```ts
+// track has four road wheels and two bogies with suspension.
+const drives = track.bogies!.map((beam) => ({
+  attachment: trackBogieHydraulicAttachment(world, beam, 0.5),
+  options: { supply: 12e6, tank: 1e5 },
+  state: { spool: 0, pressures: [6468750, 8000000] },
+  command: 0,
+}));
+const links = [
+  { driveA: 0, chamberA: 'piston', driveB: 1, chamberB: 'piston', diameter: 0.003 },
+  { driveA: 0, chamberA: 'rod', driveB: 1, chamberB: 'rod', diameter: 0.002 },
+] as const;
+// Queue wheel loads, drive and soil once before each coupled step.
+const report = stepHydraulicWorld(world, drives, 0.001, { links });
+for (const [j, result] of report.results.entries()) drives[j]!.state = result.next;
+```
+
+The coupled call advances the rigid world once. The pivot's joint reaction excludes the strut, whose load on the beam is `result.forceOnB`. Save the drive states and connections with the track handles for a world checkpoint. For named scenarios see the [paired heave example](../../examples/hydraulic-bogies.yaml).
+
+For a symmetric check, use a 300 kg beam with two 300 kg wheels per bogie, 0.6 m between axles, 200000 N/m springs and 2500 N s/m dampers. Fix the chassis and remove the shoes to isolate the struts. Splitting the [parallel load schedule](HYDRAULICS.md#paired-bogie-measurements) equally between axles at 1 kHz yielded a maximum strut force difference of 3.2e−7 N from the native heave reference over 36 ms with 32 solver sweeps. This control measures load transfer under symmetric excitation. Rocking, ground contact and tooth impact are outside that comparison.
 
 #### Independent sprung bogie measurements
 

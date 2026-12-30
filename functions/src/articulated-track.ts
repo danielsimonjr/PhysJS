@@ -13,6 +13,7 @@ import { bodyPose, directionToWorld, pointToWorld } from './collision/pose';
 import { add, cross, dot, length, scale, sub, unit } from './collision/vector';
 import { fields, scalar, vector } from './continuum/common';
 import { velocityAtPoint } from './dynamics/actions';
+import type { HydraulicAttachment } from './hydraulics';
 import { requireEnabledChassis } from './dynamics/pending-loads';
 import {
   addJoint,
@@ -595,6 +596,31 @@ function bogiePivot(world: World, bogie: TrackBogie) {
     )
       throw new RangeError('expected passive bogie springs');
   return joint;
+}
+
+/**
+ * Fit a vertical hydraulic strut to a sprung walking beam. The fixed pin is
+ * referenceLength metres above the unloaded pivot. The moving pin is at the
+ * beam pivot, so positive hydraulic stroke follows suspension extension.
+ */
+export function trackBogieHydraulicAttachment(
+  world: World,
+  bogie: TrackBogie,
+  referenceLength: number
+): HydraulicAttachment {
+  const pivot = bogiePivot(world, bogie);
+  const travel = pivot.axisControls?.LinY?.limits;
+  if (!travel || !pivot.localSecondaryA)
+    throw new RangeError('hydraulic strut requires a sprung bogie');
+  if (scalar('hydraulic reference length', referenceLength) <= -travel[0]!)
+    throw new RangeError('hydraulic length too short for bogie compression');
+  return {
+    bodyA: pivot.bodyA,
+    bodyB: pivot.bodyB,
+    anchorA: sub(pivot.localAnchorA, scale(pivot.localSecondaryA, referenceLength)),
+    anchorB: [...pivot.localAnchorB],
+    referenceLength,
+  };
 }
 
 /** Adjust the spring loads at the assembled pose without moving the pivot.

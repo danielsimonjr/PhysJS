@@ -28,7 +28,9 @@ import {
   type HydraulicAttachment,
   type HydraulicOptions,
   type HydraulicState,
+  type HydraulicLink,
 } from './hydraulics';
+import { linkEdges, resolveHydraulicLinks } from './hydraulic-links';
 import { skinNames, instantiateSoftBody, type ScenarioSoftBody } from './soft-scenario';
 import {
   bindSoftSkin,
@@ -167,6 +169,8 @@ export function applyScenarioHydraulic(
   dt: number
 ) {
   const binding = resolve(scene.hydraulics, id, 'hydraulic actuator');
+  if (scene.scenario.hydraulicLinks?.some((l) => l.driveA === id || l.driveB === id))
+    throw new RangeError('linked actuators require stepScenarioHydraulics');
   const result = applyHydraulicActuator(
     scene.world,
     binding.attachment,
@@ -264,6 +268,8 @@ export interface Scenario {
   readonly torqueConverters?: readonly TorqueConverterDescriptor[];
   readonly controllers?: readonly ScenarioController[];
   readonly hydraulics?: readonly ScenarioHydraulic[];
+  /** Bidirectional connections between named cylinder chambers. */
+  readonly hydraulicLinks?: readonly HydraulicLink<string>[];
   readonly shellTires?: readonly ScenarioShellTire[];
   readonly softBodies?: readonly ScenarioSoftBody[];
   readonly softSkins?: readonly ScenarioSoftSkin[];
@@ -313,6 +319,7 @@ const rootKeys = new Set([
   'torqueConverters',
   'controllers',
   'hydraulics',
+  'hydraulicLinks',
   'shellTires',
   'softBodies',
   'softSkins',
@@ -566,6 +573,11 @@ function build(scenario: Scenario): LoadedScenario {
     hydraulicResponse(options, state, { stroke, speed, command: 0 });
     hydraulics.set(id, { attachment, options, state: structuredClone(state) });
   }
+  if (scenario.hydraulicLinks !== undefined)
+    linkEdges(
+      resolveHydraulicLinks(scenario.hydraulicLinks, [...hydraulics.keys()]),
+      hydraulics.size
+    );
   const shellTires = new Map<string, ShellTire>();
   const tireKeys = new Set(['id', 'rim', 'options']);
   for (const [id, spec] of rows('shell tires', scenario.shellTires ?? [])) {

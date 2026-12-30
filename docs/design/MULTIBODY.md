@@ -260,7 +260,31 @@ The stepper first solves the forces, drives, limits, loops, scene joints and exi
 
 Applied forces, torques and generalized efforts act over the full requested duration. Queued kinematic poses interpolate over that duration. Returned contacts appear in chronological order and include `substep.offset` in seconds from the start of the call and `substep.dt` for that interval. A contact can appear several times. Sum its impulses and divide by the requested duration for the mean force. Mechanism and scene-joint reactions already report total impulses and time-averaged efforts for the call. Ordinary rigid joint readback covers the final accepted interval.
 
-Only pairs involving a mapped link trigger splits. Ordinary rigid pairs and sensors still use discrete detection at accepted interval boundaries. The link sweep is independent of per-body `ccdEnabled`. An impact at the very end can be resolved at the start of the next call. Rates are constant along each trial path. Increase `substeps` for strong acceleration, rapid changes at spherical stops, compliant contact or repeated contact with an already touching surface. Each trial repeats the shared solve and stores a world copy, so use this option selectively.
+Only pairs involving a mapped link trigger collision splits. Ordinary rigid pairs and sensors still use discrete detection at accepted interval boundaries. The link sweep is independent of per-body `ccdEnabled`. An impact at the very end can be resolved at the start of the next call. By default generalized rates are constant along each trial path. Increase `substeps` to refine this approximation or enable acceleration below. Each trial repeats the shared solve and stores a world copy, so use this option selectively.
+
+#### Accelerated link trajectories
+
+Use `continuous: { acceleration: true }` with either scene stepper when a link can reverse direction within a step. This changes how the solver advances the reduced coordinates even during free flight. Run the code above with [articulation-acceleration.json](../../examples/articulation-acceleration.json) for a 100 ms step in which both free-flight endpoints are clear of a wall. The slider starts at 0 m with speed 20 m/s and a constant −400 N load on 1 kg. Its unobstructed path `x(t) = 20t − 200t²` passes through 0.375 m at 25 ms, reaches 0.5 m at 50 ms and returns to 0 m. The example wall and ball first touch at 0.375 m. The incoming speed is 10 m/s, so an elastic impact delivers 20 N s. The remaining 75 ms under load bring the slider to −1.5 m at −40 m/s.
+
+For a trial of duration `h`, the solver evaluates inertia, bias and gravity at the start, solves for final generalized velocity `v1`, then assumes a linear change from the starting rate `v0`. At fraction `s` the displacement is `h s (v0 + s (v1 − v0) / 2)`. This integrates constant acceleration exactly in a free scalar coordinate. The same mean rate advances the committed pose. Local PD drives use the terminal rate and the corresponding predicted displacement. For a floating or spherical joint the rotational increment uses the exponential of the integrated rotation vector. The sweep differentiates this exponential when the axis changes. Forward kinematics includes translating pivots, curved prismatic travel and offsets. The sweep bounds velocity and acceleration over the entire interval and reevaluates dynamics on retries.
+
+The solver also checks quadratic crossings of **local scalar joint stops** after trial contact impulses. A stop at 0.32 m in the example arrests the slider at 20 ms with −12 N s, before it reaches the wall. Its inelastic stop removes 72 J. A stop at 0.45 m stays inactive because the wall intervenes first. The tests check kinetic energy plus `400 x` joules against 128 J and 200 J respectively, with errors below 0.0001 J.
+
+For an approaching hard contact or an outward velocity at a stop, a short impulse interval of `1e-8` times the requested duration separates the abrupt velocity change from subsequent acceleration. It counts toward `maxSubsteps`. Positional drift correction is deferred during this interval, and the impact impulse is left out of the next link force estimate. A resting contact can support a sustained force without generating restitution. Use `normalImpulse` for impacts because the reported instantaneous force depends on the short numerical duration.
+
+Independent [Rapier 2D and 3D 0.21.0 measurements](../../functions/tests/fixtures/rapier-accelerated-link.json) used a prismatic multibody joint, zero gravity and friction, restitution one, four solver iterations, CCD enabled, `maxCcdSubsteps = 16` and sleeping disabled. Each reference slider started at rest at −0.00325 m. A 200 kN force for 0.1 ms followed by 0.1 ms of coasting initialized the measured position and velocity to 0 m and 20 m/s. The timed runs then applied −400 N for 100 ms. Both dimensions returned the same numbers at the precision shown.
+
+| Solver | Impact or first sample with negative velocity (s) | Final x (m) | Final velocity (m/s) |
+| --- | ---: | ---: | ---: |
+| Elastic solution | 0.025000 | −1.500000 | −40.000000 |
+| PhysJS 2D and 3D, one accelerated call | 0.025000 | −1.500000 | −39.999999 |
+| Rapier, one step | 0.100000 | −0.317275 | −12.406250 |
+| Rapier, 2,000 steps | 0.025050 | −1.498033 | −39.974686 |
+| Rapier, 4,000 steps | 0.025025 | −1.499070 | −39.985672 |
+
+Rapier's sample time is an upper bound on the observed sign change. At 25 µs per reference step the endpoint difference is under 1 mm and 0.015 m/s. The coarse result differs substantially.
+
+The acceleration model is local to the reduced mechanisms. Ordinary rigid targets retain their existing trial motion. Nonlinear inertia, changing rotation axes, loop geometry and unsaturated drives can change the prediction as the duration changes. Spherical cones, inter-mechanism bounds and compliant contacts still rely on the velocity solve and endpoint projection where applicable. Use regular subdivisions for those cases, repeated impacts, large initial constraint errors or rapid force changes. Impact speed and energy are approximate at the collision tolerance and over the short impulse interval.
 
 #### High-speed slider checks
 

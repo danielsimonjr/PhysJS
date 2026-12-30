@@ -554,11 +554,13 @@ function reaction(
 
 /** Share rows between the solver and the reaction readback. Linear rows
  * already act at B's anchor so only pure angular rows contribute a couple. */
-export const jointRows: JointRowBuilder = (world, bodyOf, dt, response) => {
+export const jointRows: JointRowBuilder = (world, bodyOf, dt, response, deferCorrection) => {
   const relaxed: { row: Row; mass: number }[] = [];
   const rows: Row[] = [];
   const finish: (() => void)[] = [];
-  const correction = world.solver.options?.jointBaumgarte ?? SOLVER_DEFAULTS.jointBaumgarte;
+  const correction = deferCorrection
+    ? 0
+    : (world.solver.options?.jointBaumgarte ?? SOLVER_DEFAULTS.jointBaumgarte);
   for (const [handle, joint] of world.joints.byHandle) {
     if (world.bodies.disabled?.has(joint.bodyA) || world.bodies.disabled?.has(joint.bodyB))
       continue;

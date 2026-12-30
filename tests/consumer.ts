@@ -3,6 +3,7 @@
 import {
   addBody,
   addJoint,
+  commandUrdfMotor,
   importUrdf,
   parseUrdfStl,
   type UrdfNode,
@@ -162,5 +163,7 @@ export function loadRobot(documentElement: UrdfNode, meshes: ReadonlyMap<string,
       },
     }
   );
+  for (const name of robot.ratings.keys())
+    commandUrdfMotor(robot, name, { mode: 'speed', target: 1, maxEffort: 5 });
   return urdfLinkPose(robot, robot.root);
 }

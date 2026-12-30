@@ -142,9 +142,10 @@ export function firstImpact(
       const turning = a.motion.angle + b.motion.angle;
       if (!turning && !distance) continue;
       const skin = pairSkin(a.c, b.c);
-      const hit = turning
-        ? rigidSweep(a.motion, b.motion, skin, fraction)
-        : sweep(a.c.shape, a.motion.pose, delta, colliderProxy(world, b.c), skin, fraction);
+      const hit =
+        turning || a.motion.curve || b.motion.curve
+          ? rigidSweep(a.motion, b.motion, skin, fraction)
+          : sweep(a.c.shape, a.motion.pose, delta, colliderProxy(world, b.c), skin, fraction);
       if (
         !hit ||
         !acceptSurfaceContact(

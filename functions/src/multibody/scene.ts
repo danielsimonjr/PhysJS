@@ -33,6 +33,7 @@ import { linkPoses, validateMapping } from './integration';
 import type { Multibody } from './model';
 import { prepareCommit, trialState } from './step';
 import { sceneGroups, type MultibodySceneJoint } from './scene-joints';
+import { contactFraction, limitProbe } from './acceleration';
 
 export interface MultibodyScene {
   readonly world: World;
@@ -287,8 +288,8 @@ function advance(
   const entries = scenes.map((s) =>
     s.efforts === undefined ? s : { ...s, efforts: jointValues(s.multibody, 'efforts', s.efforts) }
   );
-  return continuousSceneStep(entries, dt, continuous, joints, (h) =>
-    advanceOnce(entries, h, sweeps, coupleRigidBodies, joints, true)
+  return continuousSceneStep(entries, dt, continuous, joints, (h, impulseDuration) =>
+    advanceOnce(entries, h, sweeps, coupleRigidBodies, joints, true, impulseDuration)
   );
 }
 
@@ -298,7 +299,8 @@ function advanceOnce(
   sweeps: number | undefined,
   coupleRigidBodies: boolean,
   joints: readonly MultibodySceneJoint[],
-  probe: boolean
+  probe: boolean,
+  impulseDuration?: number
 ) {
   scalar('dt', dt);
   if (typeof coupleRigidBodies !== 'boolean')
@@ -353,7 +355,16 @@ function advanceOnce(
     }
     return { model, frames, effort };
   });
-  const groups = sceneGroups(scenes, parts, joints, dt);
+  const phase =
+    impulseDuration === undefined
+      ? 'linear'
+      : dt > impulseDuration * (1 + 1e-8)
+        ? 'smooth'
+        : 'impact';
+  const accelerated = phase === 'smooth';
+  const groups = sceneGroups(scenes, parts, joints, dt, phase);
+  const checkStops = accelerated ? limitProbe(groups.mechanisms, dt, impulseDuration!) : undefined;
+  let retry = 1;
   for (const [body, owner] of owners) if (owner.index >= 0) links.set(body, groups.link(owner));
   for (const joint of world.joints.byHandle.values())
     if (links.has(joint.bodyA) || links.has(joint.bodyB))
@@ -396,6 +407,7 @@ function advanceOnce(
       world,
       dt,
       () => {
+        if (accelerated) retry = contactFraction(world, links, coupled, dt, impulseDuration!);
         wakeLinkContacts(world, links, coupled, dt);
         if (sharedSlots && coupled.length)
           collectStacks(world, links, coupled, ordinary, sharedSlots);
@@ -409,7 +421,9 @@ function advanceOnce(
           coupled,
           dt,
           iterations,
-          previous
+          previous,
+          undefined,
+          phase
         );
         contacts = reportLinks();
         integrate(world, dt, 'position');
@@ -432,8 +446,14 @@ function advanceOnce(
       },
       new Set(links.keys()),
       undefined,
-      sharedSlots
+      sharedSlots,
+      undefined,
+      phase === 'impact'
     );
+    if (retry < 1) {
+      restore(world, saved);
+      return { contacts: [], owners, fraction: retry };
+    }
     if (sharedSlots?.size) {
       // Keep the original order for each solver, joint readback and cache.
       const shared: SolverBatch = { iterations, joints: [], points: [] };
@@ -464,11 +484,17 @@ function advanceOnce(
         {
           batch: shared,
           bodies: pending.bodies,
-        }
+        },
+        phase
       );
     } else solveRows(pending.batch);
     const report = pending.finish();
     report();
+    const limit = checkStops?.() ?? 1;
+    if (limit < 1) {
+      restore(world, saved);
+      return { contacts: [], owners, fraction: limit };
+    }
     const publishJoints = groups.prepareCommit();
     const publish = parts.map(({ model }, i) => {
       const scene = scenes[i]!;
@@ -482,7 +508,8 @@ function advanceOnce(
         dt,
         scenes,
         parts.map((p) => p.model),
-        accepts
+        accepts,
+        accelerated
       );
       if (fraction < 1) {
         restore(world, saved);

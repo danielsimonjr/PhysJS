@@ -15,7 +15,7 @@ import {
 import type { MultibodyDrive, Multibody, MultibodyNode, MultibodyClosure } from './model';
 import type { MultibodyScene } from './scene';
 import { bindCable, trialCable, checkCableStep } from './scene-cable';
-import { prepareGroupMotion, type MotionPart } from './step';
+import { prepareGroupMotion, type MotionPart, type MotionPhase } from './step';
 
 export type { MultibodySceneJointDescriptor, MultibodySceneJointState } from './scene-rows';
 
@@ -208,7 +208,8 @@ export function sceneGroups(
   scenes: readonly MultibodyScene[],
   parts: MotionPart[],
   joints: readonly MultibodySceneJoint[],
-  dt: number
+  dt: number,
+  phase: MotionPhase
 ) {
   if (!Array.isArray(joints)) throw new TypeError('expected an array of scene joints');
   const ids = new Set<string>();
@@ -277,7 +278,8 @@ export function sceneGroups(
       dt,
       frames,
       members,
-      sceneRows(model, frames, block.rules, dt)
+      sceneRows(model, frames, block.rules, dt, phase === 'impact'),
+      phase
     );
     const mechanism = { model, frames, motion, state: motion.project(motion.free) };
     for (const i of indices) byScene[i] = mechanism;

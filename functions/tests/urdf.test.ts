@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import measured from './fixtures/chrono-urdf.json';
+import motorSamples from './fixtures/chrono-urdf-motors.json';
 import {
   checksum,
+  commandUrdfMotor,
   createUrdfMultibodyScene,
   getJointCoordinate,
   createWasmStepper,
@@ -409,5 +411,105 @@ describe('collision mesh resolver', () => {
     view.setFloat32(96, NaN, true);
     expect(() => parseUrdfStl(bytes)).toThrow(/vertex/);
     expect(() => parseUrdfStl(ascii.replace('outer loop', 'outer'))).toThrow(/outer/);
+  });
+});
+
+describe('URDF drive conventions', () => {
+  for (const joint of ['revolute', 'continuous', 'prismatic'])
+    for (const mode of ['speed', 'effort', 'position'] as const)
+      it(joint + ' ' + mode + ' against a ChParserURDF 10 motor', () => {
+        const samples = motorSamples.filter((s) => s.joint === joint && s.mode === mode);
+        expect(samples.length).toBe(3);
+        for (const advance of [step, createWasmStepper()]) {
+          const robot = importUrdf(trial(joint), {
+            gravity: [0, 0, 0],
+            chronoMotors: ['base-tool'],
+          });
+          const { world, bodies } = robot,
+            h = bodies.get('tool')!;
+          const dt = 1 / 240;
+          let i = 0;
+          for (const sample of samples) {
+            while (i < sample.step) {
+              i++;
+              commandUrdfMotor(
+                robot,
+                'base-tool',
+                mode === 'position'
+                  ? { mode, target: 1.25 * i * dt, dt, maxEffort: 800 }
+                  : { mode, target: mode === 'effort' ? 4 : 1.25, maxEffort: 800 }
+              );
+              advance(world, dt);
+            }
+            if (joint === 'prismatic') {
+              const [x, y, z] = getPosition(world, h);
+              close([x! - 1, y!, z!], sample.position);
+              close(getLinearVelocity(world, h), sample.speed);
+            } else {
+              const q = urdfLinkPose(robot, 'tool').rotation;
+              close([2 * Math.atan2(q[3]!, q[0]!)], sample.position);
+              close([getAngularVelocity(world, h)[2]!], sample.speed);
+            }
+          }
+        }
+      });
+  it('enforces effort and speed ratings in the authored frame and releases a persistent drive', () => {
+    const robot = importUrdf(trial('prismatic'), { gravity: [0, 0, 0] });
+    const name = 'base-tool',
+      handle = robot.joints.get(name)!;
+    expect(commandUrdfMotor(robot, name, { mode: 'speed', target: 30, maxEffort: 200 })).toBe(12);
+    expect(getJoint(robot.world, handle)?.motor?.maxEffort).toBe(80);
+    step(robot.world, 1 / 240);
+    close(getLinearVelocity(robot.world, robot.bodies.get('tool')!), [0, 0, 40 / 240]);
+    commandUrdfMotor(robot, name);
+    expect(getJoint(robot.world, handle)?.motor).toBeUndefined();
+    expect(commandUrdfMotor(robot, name, { mode: 'effort', target: -100, maxEffort: 5 })).toBe(-5);
+    step(robot.world, 1 / 240);
+    close(getLinearVelocity(robot.world, robot.bodies.get('tool')!), [0, 0, 37.5 / 240]);
+    const p = getJointCoordinate(robot.world, handle).position;
+    expect(commandUrdfMotor(robot, name, { mode: 'position', target: 12, dt: 1 })).toBeCloseTo(
+      5 - p,
+      10
+    );
+  });
+  it('transfers equal and opposite torque or force to a floating root', () => {
+    for (const kind of ['continuous', 'prismatic']) {
+      const tree = trial(kind);
+      const child = Array.from(tree.documentElement.childNodes)[1]!;
+      const root = el('link', { name: 'base' }, ...Array.from(child.childNodes));
+      const drive = joint(kind, 'base', 'tool', el('axis', { xyz: '0 0 1' }), stop);
+      const robot = importUrdf(doc(root, child, drive), { fixedBase: false, gravity: [0, 0, 0] });
+      commandUrdfMotor(robot, 'base-tool', { mode: 'effort', target: 3 });
+      step(robot.world, 1 / 240);
+      for (const [name, sign] of [
+        ['base', -1],
+        ['tool', 1],
+      ] as const) {
+        const body = robot.bodies.get(name)!;
+        const [v, w] = [
+          getLinearVelocity(robot.world, body),
+          getAngularVelocity(robot.world, body),
+        ];
+        close(v, [0, 0, kind === 'prismatic' ? sign / 160 : 0]);
+        close(w, [0, 0, kind === 'continuous' ? sign / 80 : 0]);
+      }
+    }
+  });
+  it('rejects missing or non-scalar motors and invalid settings without overwriting a drive', () => {
+    for (const bad of [['unknown'], ['base-tool', 'base-tool']])
+      expect(() => importUrdf(trial('continuous'), { chronoMotors: bad })).toThrow(/motor/);
+    expect(() => importUrdf(trial('fixed'), { chronoMotors: ['base-tool'] })).toThrow(/motor/);
+    const robot = importUrdf(trial('continuous'));
+    const name = 'base-tool',
+      handle = robot.joints.get(name)!;
+    commandUrdfMotor(robot, name, { mode: 'speed', target: 1, maxEffort: 2 });
+    for (const bad of [
+      { mode: 'speed', target: 2 },
+      { mode: 'effort', target: NaN },
+      { mode: 'position', target: 0, dt: -1, maxEffort: 2 },
+      { mode: 'speed', target: 2, maxEffort: -1 },
+    ] as const)
+      expect(() => commandUrdfMotor(robot, name, bad)).toThrow();
+    expect(getJoint(robot.world, handle)?.motor).toEqual({ speed: 1, maxEffort: 2 });
   });
 });

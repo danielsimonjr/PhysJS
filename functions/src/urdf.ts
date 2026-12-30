@@ -17,7 +17,7 @@ import {
 } from '@danielsimonjr/physjs-core';
 import { meshParts, type UrdfMesh } from './urdf-mesh';
 import { frustumHull } from './collision/hull';
-import { add, neg, scale, unit } from './collision/vector';
+import { add, cross, neg, scale, unit } from './collision/vector';
 import {
   createScenario,
   type LoadedScenario,
@@ -27,6 +27,7 @@ import {
 import { getPosition, getRotation } from './world/bodies';
 import { readValue, rejectUnknownKeys } from './world/validate';
 
+export { commandUrdfMotor, type UrdfMotorCommand } from './urdf-motor';
 export { parseUrdfObj, parseUrdfStl, type UrdfMesh } from './urdf-mesh';
 
 export interface UrdfNode {
@@ -47,6 +48,8 @@ export interface UrdfOptions {
   readonly meshPlacement?: 'urdf' | 'chrono10';
   /** Plane in the parent with normal spin only (default), or a free point on a child-mounted plane. */
   readonly planarMode?: 'planar' | 'pointPlane';
+  /** Select the actuated axes and stop conventions of ChParserURDF 10 for these joints. */
+  readonly chronoMotors?: readonly string[];
   /** Gravity in the authored coordinate frame. Defaults to standard gravity along -Z. */
   readonly gravity?: NumericInput;
   /** Explicitly opt into polygonal cylinders with this many sides. */
@@ -65,6 +68,8 @@ export interface UrdfRobot extends LoadedScenario {
   readonly linkFrames: ReadonlyMap<string, UrdfPose>;
   /** Authored link to the scenario instance carrying its geometry and inertia. */
   readonly linkOwners: ReadonlyMap<string, string>;
+  /** Motor names using Chrono 10 axes and stops. */
+  readonly chronoMotors: ReadonlySet<string>;
   /** Actuator ratings, available to controllers. Joint stops are applied separately. */
   readonly ratings: ReadonlyMap<string, { effort?: number; velocity?: number }>;
 }
@@ -262,8 +267,14 @@ export function importUrdf(
       'rootPose',
       'resolveMesh',
       'meshPlacement',
+      'chronoMotors',
     ])
   );
+  if (options.chronoMotors !== undefined && !Array.isArray(options.chronoMotors))
+    throw new TypeError('expected an array of Chrono motor names');
+  const motors = new Set(options.chronoMotors);
+  if (motors.size !== (options.chronoMotors?.length ?? 0))
+    throw new TypeError('duplicate Chrono motor');
   const fixed = options.fixedBase === undefined ? true : options.fixedBase;
   if (typeof fixed !== 'boolean') throw new TypeError('fixedBase must be boolean');
   if (
@@ -390,19 +401,28 @@ export function importUrdf(
         continue;
       }
       const limit = type === 'continuous' ? one(node, 'limit') : required(node, 'limit');
+      const chrono = motors.delete(joint);
+      // Chrono defines motor displacement on the parent relative to the
+      // child. Its linear motor acts along the joint basis's third column.
+      const motorAxis =
+        type === 'prismatic' && chrono
+          ? (unit(cross(axis, [0, 1, 0])) ?? unit(cross(axis, [1, 1, 0]))!)
+          : axis;
       ratings.set(joint, rating(limit));
       joints.push({
         ...base,
         type: type === 'prismatic' ? 'prismatic' : 'hinge',
-        axis: worldAxis,
+        axis: chrono ? quaternionRotate(childPose.rotation, neg(motorAxis)) : worldAxis,
         ...(type !== 'prismatic' && { continuousAngle: true }),
-        ...(type !== 'continuous' && {
-          limits: [scalar(limit!, 'lower'), scalar(limit!, 'upper')],
-        }),
+        ...(!chrono &&
+          type !== 'continuous' && {
+            limits: [scalar(limit!, 'lower'), scalar(limit!, 'upper')],
+          }),
       });
     }
   }
   if (poses.size !== links.size) throw new RangeError('URDF contains disconnected cycle');
+  if (motors.size) throw new RangeError('unknown or non-scalar Chrono motor');
   const g = standardGravity.toNumeric('m/s^2');
   if (typeof g !== 'number') throw new TypeError('invalid gravity conversion');
   const gravity =
@@ -416,7 +436,15 @@ export function importUrdf(
     instances: assets.map((a) => ({ id: a.id, asset: a.id })),
     joints,
   });
-  return { ...loaded, name, root, linkFrames, linkOwners, ratings };
+  return {
+    ...loaded,
+    name,
+    root,
+    linkFrames,
+    linkOwners,
+    ratings,
+    chronoMotors: new Set(options.chronoMotors),
+  };
 }
 
 /** Resolve the authored link frame from its current centre-of-mass pose. */

@@ -11,9 +11,13 @@ import type { Multibody } from './model';
 import type { MultibodySceneEntry } from './scene';
 import { sceneRule, type MultibodySceneJoint } from './scene-joints';
 import { moveCoordinates } from './step';
+import { sampleAcceleration, derivativeBounds } from './acceleration';
 
 /** All active, responding pairs involving a mapped link are swept. */
-export type MultibodyContinuousOptions = Pick<ContinuousOptions, 'substeps' | 'maxSubsteps'>;
+export type MultibodyContinuousOptions = Pick<ContinuousOptions, 'substeps' | 'maxSubsteps'> & {
+  /** Integrate a linear change in generalized velocities within each smooth slice. */
+  readonly acceleration?: boolean;
+};
 
 type Path = (c: ColliderRecord) => Motion;
 const zero = [0, 0, 0];
@@ -34,9 +38,10 @@ function linkPaths(
   scene: MultibodySceneEntry,
   end: Multibody,
   dt: number,
-  paths: Map<BodyHandle, Path>
+  paths: Map<BodyHandle, Path>,
+  accelerated: boolean
 ) {
-  const initial = { ...scene.multibody, velocity: end.velocity };
+  const initial = accelerated ? scene.multibody : { ...scene.multibody, velocity: end.velocity };
   const start = forwardKinematics(initial);
   const finish = forwardKinematics(end);
   const bounds: (typeof base)[] = [];
@@ -46,8 +51,10 @@ function linkPaths(
     frames = start;
   const at = (t: number) => {
     if (t === last) return frames;
-    const sample = { ...initial, position: initial.position.slice() };
-    moveCoordinates(sample, start, end.velocity, t * dt);
+    const sample = accelerated
+      ? sampleAcceleration(initial, start, end.velocity, dt, t)
+      : { ...initial, position: initial.position.slice() };
+    if (!accelerated) moveCoordinates(sample, start, end.velocity, t * dt);
     frames = forwardKinematics(sample);
     last = t;
     return frames;
@@ -57,37 +64,50 @@ function linkPaths(
     const p = bounds[parent] ?? base;
     const a = start[i]!,
       b = finish[i]!;
-    const turn = dt * length(sub(a.angularVelocity, start[parent]?.angularVelocity ?? zero));
-    const slide = floating
-      ? dt * length(a.linearVelocity)
-      : !rotary && dof >= 0
-        ? dt * Math.abs(end.velocity[dof]!)
-        : 0;
-    // The parent-to-anchor arm is affine in the prismatic coordinate in
-    // the parent's frame. Its maximum length occurs at one of the ends.
+    const rates = accelerated ? derivativeBounds(initial, end, i, dt) : undefined;
+    const turn =
+      rates?.angular.speed ??
+      dt * length(sub(a.angularVelocity, start[parent]?.angularVelocity ?? zero));
+    const slide =
+      rates?.linear.speed ??
+      (floating
+        ? dt * length(a.linearVelocity)
+        : !rotary && dof >= 0
+          ? dt * Math.abs(end.velocity[dof]!)
+          : 0);
+    const translationChange = rates?.linear.acceleration ?? 0;
+    const angularChange = rates?.angular.acceleration ?? 0;
+    // A quadratic prismatic arm deviates from its endpoint chord by
+    // at most one eighth of its second derivative in normalized time.
     const arm = floating
       ? 0
       : Math.max(
           length(sub(a.origin, start[parent]?.position ?? zero)),
           length(sub(b.origin, finish[parent]?.position ?? zero))
-        );
+        ) +
+        translationChange / 8;
     const radius = length(sub(a.position, a.origin));
     const angle = p.angle + turn;
-    const angularAcceleration = p.angularAcceleration + p.angle * turn;
+    const angularAcceleration = p.angularAcceleration + p.angle * turn + angularChange;
     const speed = p.speed + p.angle * arm + slide + angle * radius;
     const acceleration =
       p.acceleration +
+      translationChange +
       (p.angularAcceleration + p.angle ** 2) * arm +
       2 * p.angle * slide +
       (angularAcceleration + angle ** 2) * radius;
     const orbit = turn ? i : p.orbit;
-    const compound = p.compound || (p.angle > 0 && (turn > 0 || slide > 0));
+    const compound =
+      p.compound ||
+      angularChange > 0 ||
+      translationChange > 0 ||
+      (p.angle > 0 && (turn > 0 || slide > 0));
     bounds.push({ speed, acceleration, angle, angularAcceleration, orbit, compound });
     const body = scene.bodies.get(link.id);
     if (body === undefined) continue;
     paths.set(body, (c) => {
       const pose = colliderPose(world, c);
-      if (orbit < 0) return rigidMotion(c.shape, pose, sub(b.position, a.position));
+      if (!compound && orbit < 0) return rigidMotion(c.shape, pose, sub(b.position, a.position));
       if (!compound) {
         const axis = start[orbit]!;
         return rigidMotion(
@@ -132,10 +152,11 @@ export function linkImpact(
   dt: number,
   scenes: readonly MultibodySceneEntry[],
   models: Multibody[],
-  accepts: (a: BodyHandle, b: BodyHandle) => boolean
+  accepts: (a: BodyHandle, b: BodyHandle) => boolean,
+  accelerated: boolean
 ) {
   const paths = new Map<BodyHandle, Path>();
-  scenes.forEach((scene, i) => linkPaths(before, scene, models[i]!, dt, paths));
+  scenes.forEach((scene, i) => linkPaths(before, scene, models[i]!, dt, paths, accelerated));
   return firstImpact(before, after, dt, false, { motion: (c) => paths.get(c.body)?.(c), accepts });
 }
 
@@ -220,16 +241,22 @@ export function continuousSceneStep(
   dt: number,
   continuous: true | MultibodyContinuousOptions,
   joints: readonly MultibodySceneJoint[],
-  attempt: (h: number) => { fraction: number; owners: Owners; contacts: MultibodyContact[] }
+  attempt: (
+    h: number,
+    impulseDuration: number | undefined
+  ) => { fraction: number; owners: Owners; contacts: MultibodyContact[] }
 ) {
   const options = continuous === true ? {} : continuous;
-  fields('continuous', options, ['substeps', 'maxSubsteps']);
+  fields('continuous', options, ['substeps', 'maxSubsteps', 'acceleration']);
+  if (options.acceleration !== undefined && typeof options.acceleration !== 'boolean')
+    throw new TypeError('expected boolean acceleration');
+  const impulseDuration = options.acceleration ? dt * 1e-8 : undefined;
   const state = reactions(scenes, joints);
   const contacts: MultibodyContact[] = [];
   let owners: Owners = new Map();
   try {
     continuousSlices(scenes[0]!.world, dt, options, (h, offset, final) => {
-      const result = attempt(h);
+      const result = attempt(h, impulseDuration);
       if (result.fraction < 1) return result.fraction;
       owners = result.owners;
       for (const point of result.contacts) contacts.push({ ...point, substep: { offset, dt: h } });

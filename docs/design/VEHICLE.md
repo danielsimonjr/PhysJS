@@ -229,7 +229,7 @@ The vertical curve takes precedence over the constant rate. Start at [0, 0] and 
 
 #### Slip and road grip
 
-The loaded radius r = R − d sets longitudinal slip (rω − u)/|u| and the lever for the wheel reaction torque. Side slip is atan2(v, |u|). At u = 0 both slips are zero, even for a spinning wheel. There is no creep or standstill holding law. The rolling moment opposes wheel spin and rises from zero to `rollingLever` times the load with a sine step between |u| = 0.125 and 0.5 m/s. Camber changes the contact frame and geometry. This force element has no separate camber thrust or overturning fit.
+The loaded radius r = R − d sets longitudinal slip (rω − u)/|u| and the default lever for the wheel reaction torque. Side slip is atan2(v, |u|). At u = 0 both slips are zero, even for a spinning wheel. There is no creep or standstill holding law. The rolling moment opposes wheel spin and rises from zero to `rollingLever` times the load with a sine step between |u| = 0.125 and 0.5 m/s. Camber changes the contact frame and geometry. This force element has no separate camber thrust or overturning fit.
 
 **Check the calibration before changing road grip.** Combined slip reduces the fitted coefficient linearly from UMAX to UMIN as the norm of longitudinal slip and the tangent of side slip moves from zero to one. Chrono selects both branch thresholds using that coefficient on the reference surface. It then scales the force capacity by local friction divided by `referenceFriction`. Positive road friction is clamped to 0.1–1 at float32 precision. PhysJS treats exactly zero as a frictionless patch. The two force components have no final friction-circle projection. On a slippery road the signed lateral adhesion fraction can become negative before the reference threshold is reached. This can produce very large forces, a reversed aligning torque and a discontinuity at the threshold. For example, the direct native probe measured −63.45 kN lateral force and −97.37 kN m yaw moment at only 1.856 kN load, 5% drive slip, 0.09 lateral slope and requested friction 0.05. `utilization` saturates at one and does not limit these forces. The existing `'fiala'` model retains the regularized speed, dimensionless rolling coefficient and shared grip circle described above.
 
@@ -540,7 +540,35 @@ For massless envelope contact, the hub starts at full droop along chassis −Y. 
 
 At a gap or joint between separate road bodies, each body's share of the total overlap weights its velocity, conveyor motion, friction coefficient and opposite contact wrench. The dynamic road term in the wheel response uses the sum of squared shares divided by the respective masses. The largest contributor supplies the common frame. Each body uses the projected point if it lies on that body and its deepest sampled point otherwise. Separate colliders on the same body share one support and use the material at the selected point.
 
-Use this approximation for upward-facing terrain. A longitudinal profile can miss features thinner than the sampling interval. A single profile omits tread-width variation. All profiles exclude overhangs and tyre sidewall impacts. Centres below the bottom-point surface and overlaps larger than half the disc are outside the supported range. A rolled chassis still uses world-vertical suspension travel with massless envelope contact. The spindle offset and default steering angle are prescribed. A [double wishbone](#double-wishbone-suspension) also moves the carrier frame. Wheel spin uses the scalar longitudinal traction and rolling torque balance, with no gyroscopic precession. The controller transfers the spin change about the tilted axle and applies the contact couples in the local road frame.
+Use this approximation for upward-facing terrain. A longitudinal profile can miss features thinner than the sampling interval. A single profile omits tread-width variation. All profiles exclude overhangs and tyre sidewall impacts. Centres below the bottom-point surface and overlaps larger than half the disc are outside the supported range. A rolled chassis still uses world-vertical suspension travel with massless envelope contact. The spindle offset and default steering angle are prescribed. A [double wishbone](#double-wishbone-suspension) also moves the carrier frame. By default wheel spin uses the scalar longitudinal traction and rolling torque balance. The optional [projected spindle torque](#spindle-torque-from-the-contact-wrench) also accounts for the contact lever. The controller transfers the spin change about the tilted axle and applies the contact couples in the local road frame.
+
+### Single-point disc contact
+
+Use `tireContact: 'singlePoint'` for a Chrono-style rolling disc on a +Y-up road. This method uses the axle direction and road grade to position the tyre force. A chassis-down ray can be sufficient when the axle stays level. Use [four-point contact](#four-point-disc-contact) to sample a neighbourhood or [tread strips](#contact-across-the-tread) for independent, simultaneous shoulder loads. All three disc methods use a width-equipped TMeasy, TMsimple, PAC89, PAC02 or Chrono Fiala tyre.
+
+```ts
+import { sampleTireSinglePoint } from '@danielsimonjr/physjs';
+
+const angle = 0.11;
+const patch = sampleTireSinglePoint(world, {
+  center: [0, 0.304, 0], axle: [Math.cos(angle), Math.sin(angle), 0], radius: 0.32,
+}, { excludeBody: chassis });
+if (patch) console.log(patch.depth, patch.foot.point, patch.hit.point, patch.camber);
+```
+
+For a unit positive spin axis a and upward vector u, the lowest radius points along a × normalize(a × u). The first vertical sample under the end of this radius gives a surface point P and normal n. Project n into the disc plane and normalize the result to get b. For a centre C and unloaded radius R, the gap is g = (C − P) · b. Compression is R(n · b) − g. On level ground with axle tilt γ and height h this gives (R − h) cos γ − R sin² γ.
+
+A second vertical sample through C − g b gives the contact point, material and normal. At a grade break the first probe determines compression and the second determines the entire support reaction. Only the second surface carries load. On a physical carrier the centre is its hub. A massless spring lifts the centre vertically until spring and tyre forces balance or the travel limit takes the remaining load. The force balance precedes damping. While loaded, `wheel.singlePoint` exposes the solved centre, `depth`, `foot`, `hit`, signed `camber` and orthonormal `forward` and `lateral` axes. As with the envelope query, `hit.distance` is measured from the terrain ray origin.
+
+A terrain hole at either probe releases contact. The standalone query excludes sensors and disabled geometry, respects the query filter and rejects vertical axles. Tangency, a solved centre at or below the first road point, a nonpositive gap, a downward projection axis or a degenerate frame produces no contact. This is a centreline height-field model. It cannot resolve overhangs, sidewalls or a narrow obstacle missed by both samples.
+
+[180 prescribed poses](../../functions/tests/fixtures/chrono-single-point.csv) compare the query with Chrono 10.0.0 `ChTire::DiscTerrainCollision1pt`. They use the same five terrain shapes and angles as the [four-point checks](#independent-four-point-measurements). The 120 contacts, 60 misses and all final friction coefficients agreed. Maximum depth and point differences were 2.78 × 10⁻¹⁶ m and 1.50 × 10⁻¹⁶ m. Chrono's returned frame can contract with camber. PhysJS keeps a unit road normal and an orthonormal tangent frame for load application. Peak Euclidean differences in the forward and normal vectors were 0.04453 and 0.04482. This can affect slip, load and moment, especially on a bank.
+
+#### Spindle torque from the contact wrench
+
+Set `spindleTorque: 'contactMoment'` and `tireIntegration: 'explicit'` with `singlePoint`, `fourPoint` or a single `envelope` profile. Omit `treadStrips`. The default `'effectiveRadius'` keeps the usual rolling couple minus longitudinal force times rolling radius. Both methods use the tyre law's own rolling radius for slip.
+
+The projected method sums (Pᵢ − C) × Fᵢ about the hub over the actual support points and adds the tyre's rolling, overturning and aligning couples. `wheel.spindle.moment` reports this vector in world axes. `wheel.spindle.axleTorque` is its signed projection onto a, in N m. These fields are absent when unloaded. The projection feeds the wheel's brake and drive balance or the physical shaft network. Each dynamic road receives its opposite force and contact couple. The carrier reacts the contact wrench less the angular momentum stored in wheel spin. Use `spinTransport: true` to include changes of axle direction. Deformable soil already uses its full hub wrench through `soilTorque`.
 
 ### Four-point disc contact
 
@@ -624,7 +652,7 @@ The strips approximate independent columns. They share no lateral carcass deform
 
 [vehicle-suspension.json](../../examples/vehicle-suspension.json) drives over matching 60 mm cleats. It uses four 40 kg carriers and a 1200 kg sprung chassis, for a total of 1360 kg. The example locks chassis rotation and side motion to isolate heave. Remove those locks to let the struts transfer pitch and roll loads.
 
-Add `suspension` to a TMeasy, TMsimple, PAC89, PAC02 or Chrono Fiala vehicle for ray, four-point or envelope contact. Without this option the suspension remains massless. By default, `createVehicle` adds four ordinary dynamic bodies and four prismatic joints to the world. Each carrier moves independently along chassis −Y. Its initial velocity includes the motion of the chassis about its centre. Supply the sprung mass and inertia on the chassis, excluding the carriers.
+Add `suspension` to a TMeasy, TMsimple, PAC89, PAC02 or Chrono Fiala vehicle for ray, single-point, four-point or envelope contact. Without this option the suspension remains massless. By default, `createVehicle` adds four ordinary dynamic bodies and four prismatic joints to the world. Each carrier moves independently along chassis −Y. Its initial velocity includes the motion of the chassis about its centre. Supply the sprung mass and inertia on the chassis, excluding the carriers.
 
 | Field in `suspension` | Meaning |
 | --- | --- |
@@ -662,7 +690,7 @@ for (let i = 0; i < 500; i++) {
 }
 ```
 
-The tyre and suspension now carry different loads. At the beginning of a step the controller measures the carrier's hub position and velocity. A ray measures the distance to the road from this hub along chassis −Y. Four-point and envelope modes use the hub directly for the disc measurements. In each mode, the normal load is the static tyre force minus `tireDamping` times the relative normal speed. Nonpositive load releases the patch. The carrier receives the force at the patch, contact moments and a reaction for the change in wheel spin. The road receives the opposite contact wrench. The tangential slip solve includes the carrier mass in the quarter-car inertia estimate.
+The tyre and suspension now carry different loads. At the beginning of a step the controller measures the carrier's hub position and velocity. A ray measures the distance to the road from this hub along chassis −Y. Single-point, four-point and envelope modes use the hub directly for the disc measurements. In each mode, the normal load is the static tyre force minus `tireDamping` times the relative normal speed. Nonpositive load releases the patch. The carrier receives the force at the patch, contact moments and a reaction for the change in wheel spin. The road receives the opposite contact wrench. The tangential slip solve includes the carrier mass in the quarter-car inertia estimate.
 
 The rigid step solves each strut, its travel stops and the other joint and contact constraints together. For strut length L and extension speed v, the spring and damper apply `stiffness` × (`restLength` − L) − `damping` × v along chassis −Y to the carrier, with an opposite load on the chassis. The solver uses end-of-step velocity and predicted length L + Δt v. A compressed spring can accelerate the wheel even after it leaves the road.
 
@@ -676,7 +704,7 @@ The axial spring is implicit. Radial contact and damping use the sampled hub sta
 
 ### Double wishbone suspension
 
-Use [vehicle-wishbone.json](../../examples/vehicle-wishbone.json) to model changes in camber and track width as the wheel travels. The example drives four physical uprights over 60 mm cleats. The chassis has 1200 kg sprung mass. Each corner adds a 40 kg upright and two 4 kg arms, for a vehicle mass of 1392 kg. The tyre requires TMeasy `width`. Ray, four-point and envelope contact are supported.
+Use [vehicle-wishbone.json](../../examples/vehicle-wishbone.json) to model changes in camber and track width as the wheel travels. The example drives four physical uprights over 60 mm cleats. The chassis has 1200 kg sprung mass. Each corner adds a 40 kg upright and two 4 kg arms, for a vehicle mass of 1392 kg. The tyre requires TMeasy `width`. Ray, single-point, four-point and envelope contact are supported.
 
 ```ts
 import { readFileSync } from 'node:fs';
@@ -1186,7 +1214,62 @@ At 1 kHz, the direct TypeScript and resumed Wasm runs agreed on all samples, fin
 
 The locked sector reaction remains sensitive to the solver iteration count. At 500 Hz, increasing the iteration count from 48 through 96, 144, 192, 288 and 432 changed the first-step torque discrepancy from 0.4112 N m through 0.2599, 0.2045, 0.1555 and 0.0851 N m to 0.0336 N m. Small constraint gaps alone do not establish load convergence. At 144 iterations, loaded chassis height differences rose from 0.835 to 1.130 and 1.323 µm as step size fell from 2 to 1 and 0.5 ms. Check the signals of interest under refinement.
 
-The model assumes parallel vertical steering pivots, equal arms, a centred link at assembly, ideal bearings and a massless idler. It omits unequal-arm steering trapezoids and flexible link joints. The direct reference covers parked spindles, symmetric mounting and a left-side sector. Separate tests check both arm sides, nonlinear stroke calibration, inertia and force balance, and a rolling vehicle with column assistance and backlash. The native comparisons do not establish powered cornering or assisted gearbox accuracy.
+The model assumes parallel vertical steering pivots, equal arms, a centred link at assembly, ideal bearings and a massless idler. It omits unequal-arm steering trapezoids and flexible link joints. The direct reference covers parked spindles, symmetric mounting and a left-side sector. Separate tests check both arm sides, nonlinear stroke calibration, inertia and force balance, and a rolling vehicle with column assistance and backlash. The next control measures powered cornering with a direct actuator. Assisted gearbox accuracy remains outside these comparisons.
+
+#### Powered cornering with free spindles
+
+[vehicle-turn-pitman.json](../../examples/vehicle-turn-pitman.json) starts at 9 m/s with four 0.32 m wheels at 28.125 rad/s. The free 1200 kg chassis carries the preceding Pitman linkage, MacPherson front struts and rear vertical guides. The controller uses [single-point disc contact](#single-point-disc-contact) with Chrono Fiala tyres, explicit wheel exchange, projected spindle torque and spin transport. The direct drive commands +100 N m per corner, coasts from 110 ms and brakes at 120 N m per corner from 150 ms. Steering reverses during the manoeuvre.
+
+```ts
+import { readFileSync } from 'node:fs';
+import {
+  applyVehicle, getVehicleSteeringState, loadScenario, restoreScenario, snapshotScenario, step,
+} from '@danielsimonjr/physjs';
+
+let scene = loadScenario(readFileSync('examples/vehicle-turn-pitman.json', 'utf8'), 'json');
+const hz = 1000;
+for (let i = 0; i < hz / 5; i++) {
+  const t = i / hz;
+  if (i === 109) scene = restoreScenario(snapshotScenario(scene));
+  const controller = scene.controllers.get('rig');
+  if (controller?.type !== 'wheeled') throw Error('expected a wheeled controller');
+  const car = controller.vehicle;
+  const arc = 0.045 * Math.sin(2 * Math.PI * t / 0.24);
+  const report = applyVehicle(scene.world, car, {
+    gear: 1, steering: arc / car.rack!.travel, throttle: t < 0.11 ? 1 : 0, brake: t >= 0.15 ? 1 : 0,
+  }, 1 / hz);
+  step(scene.world, 1 / hz);
+  if ((i + 1) % 10 === 0) {
+    const s = getVehicleSteeringState(scene.world, car);
+    console.log(s.position, s.left.angle, report.wheels[0]!.spindle?.axleTorque);
+  }
+}
+```
+
+The independent control assembles native Chrono Vehicle 10.0.0 `ChPitmanArm`, `ChMacPhersonStrut`, four spinning `ChSpindle` bodies and four JSON-loaded `FialaTire` force elements on `FlatTerrain` at friction 0.75. Each upright weighs 8 kg. The hub, wheel and tyre together weigh 28 kg with 0.65 kg m² transverse inertia. Front spin inertia includes a 0.90 kg m² spindle and a coupled 0.02 kg m² shaft. Rear spindle inertia is 0.92 kg m². PhysJS combines each upright and hub into a 36 kg carrier with inertia [0.30, 0.85, 0.85] kg m² and a separate scalar spin inertia of 0.92 kg m². The host supplies the same sector spring and damper as above, rear guides, rear coilovers and equal and opposite wheel and carrier torque commands. Every step evaluates all native tyre forces and moments at entering speeds and applies them at the spindles. No wheel heading or normal load is prescribed.
+
+[Short regression samples](../../functions/tests/fixtures/chrono-pitman-turn.csv) cover both sides after 2 and 10 ms. The full comparison samples both sides after one step and every 10 ms to 200 ms. The table gives maximum absolute differences against Chrono's implicit Euler solver with sparse LU and up to 16 Newton iterations. Vector differences use Euclidean norms. PhysJS uses 112 solver iterations.
+
+| Peak difference | 2 ms | 1 ms | 0.5 ms |
+| --- | ---: | ---: | ---: |
+| Chassis position (mm) | 3.913 | 2.237 | 1.219 |
+| Yaw rate (rad/s) | 0.04114 | 0.024 | 0.01321 |
+| Front hub position (mm) | 8.751 | 5.048 | 2.787 |
+| Sector travel (mm) | 2.465 | 1.456 | 0.7971 |
+| Tie rod force (N) | 76.66 | 44.26 | 27.17 |
+| Front wheel speed (rad/s) | 0.1484 | 0.08632 | 0.04787 |
+| Front tyre force (N) | 493.1 | 290.9 | 158.1 |
+| Front hub moment (N m) | 145.9 | 86.26 | 47.01 |
+| Rear tyre force (N) | 120.4 | 70.86 | 40.87 |
+
+A centred steering bearing isolates one source of step sensitivity. Apply a transverse 300 N m moment to a spindle rotating at 30 rad/s. The entering moment has zero projection on the steering axis. In native implicit Euler the first-step change of yaw rate times the assembly's 0.85 kg m² yaw inertia divided by the step gives −17.983, −8.998 and −4.500 N m at 2, 1 and 0.5 ms. A 1000 N lateral force 0.3 m below the spindle produced the same effect. Reversing spin reversed the sign. The native linearized solver, loading the upright directly in native implicit Euler and both PhysJS steppers on this rigid two-hinge test kept absolute yaw speed below 10⁻¹² rad/s.
+
+Two additional car controls separate the effects of the solver and the load path.
+
+- Native linearized implicit Euler gave peak front force differences of 2729, 279.7 and 147.4 N. The 2 ms run showed large alternating traction, with a peak front spin difference of 2.061 rad/s. Use smaller steps for this setup.
+- With the native fully implicit solver, the host applied the measured axial moment to the rotor and the transverse bearing couple directly to the upright. The total entering wrench stayed the same. This composed control mirrors the PhysJS load split. Peak differences were 36.11, 19.59 and 11.3 N in front tyre force, 0.2867, 0.1676 and 0.1062 mm in chassis position and 0.003069, 0.001818 and 0.001168 rad/s in yaw speed. The peak tie force differences of 27.27, 27.2 and 27.17 N were less sensitive to step size. Check iteration convergence before relying on constraint loads.
+
+The 1 ms TypeScript run and a YAML round trip with the Wasm rigid stepper and restores at 25, 109, 126 and 170 ms agreed exactly on all recorded samples, final vehicle state and world checksum. Both use the JavaScript vehicle controller. This comparison checks a short powered steering reversal on a synthetic calibration. PhysJS advances spin separately from the upright and predicts spin transport. It has no distinct rotating hub body, tyre carcass or finite bearing clearance in this model. The native throttle and brake commands are prescribed torques. This control does not test a stock engine or a complete gearbox schedule.
 
 ### Handwheel, pinion and electric assist
 

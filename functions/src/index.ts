@@ -375,6 +375,7 @@ export { loadPac02Tir, type Pac02TirOptions } from './pac02-tir';
 export { pac02RelaxationLengths, type Pac02Model, type Pac02Coefficient } from './pac02';
 export type { Pac89Model } from './pac89';
 export { estimateTMsimpleTire, type TMsimpleEstimateOptions } from './tmsimple';
+export { sampleTireSinglePoint, type TireSinglePointContact } from './tire-single-point';
 export {
   sampleTireFourPoint,
   type TireFourPointContact,

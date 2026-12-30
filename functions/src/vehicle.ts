@@ -41,6 +41,7 @@ import { trailingHeading } from './vehicle-trailing';
 import { pac02Transport, readRelaxedSlip } from './pac02';
 import { pac89RollingLimit } from './pac89';
 import { checkTireRadius, hasTread, prepareTread, radialForce } from './tmeasy';
+import { singlePointContact, type TireSinglePointContact } from './tire-single-point';
 import { fourPointContact, type TireFourPointContact } from './tire-four-point';
 import { mixedTread, solveTread, type VehicleTreadState } from './vehicle-tread';
 import {
@@ -184,12 +185,15 @@ export interface VehicleOptions {
   readonly soilShear?: SoilContactShear;
   /** Split tire support between exposed pavement and soil. Requires suspension and tread strips. */
   readonly mixedTerrain?: boolean;
-  /** TMeasy, TMsimple, PAC89, PAC02 or Chrono Fiala terrain sampling. Four-point and envelope methods use a +Y-up terrain. Default ray. */
-  readonly tireContact?: 'ray' | 'envelope' | 'fourPoint';
+  /** TMeasy, TMsimple, PAC89, PAC02 or Chrono Fiala terrain sampling. Single-point, four-point and envelope methods use a +Y-up terrain. Default ray. */
+  readonly tireContact?: 'ray' | 'singlePoint' | 'envelope' | 'fourPoint';
   /** Equal-width lateral tread elements (1–64). Requires envelope contact and explicit integration. */
   readonly treadStrips?: number;
   /** TMeasy, TMsimple, PAC89, PAC02 or Chrono Fiala slip and rolling moment. PAC02 and Chrono Fiala use entering speeds. Other tread models default to implicit. */
   readonly tireIntegration?: 'explicit' | 'implicit';
+  /** Wheel torque from the effective radius (default) or the projected
+   * hub moment of a single disc with explicit tire integration. */
+  readonly spindleTorque?: 'effectiveRadius' | 'contactMoment';
   /** Optional physical wheel carriers. Without these, suspension is massless. */
   readonly suspension?: VehicleSuspensionOptions;
   /** Per-wheel spindle tilt in radians, positive toward local +Y. Requires TMeasy, TMsimple, PAC89, PAC02 or Chrono Fiala width. */
@@ -289,10 +293,15 @@ export interface VehicleWheel {
   readonly soil?: SoilContact;
   /** Signed component of the soil moment about the positive spin axis, in N m. */
   readonly soilTorque?: number;
+  /** Road couple about the hub in world axes and its signed projection
+   * on the positive spin axis, in N m. Present for loaded contactMoment discs. */
+  readonly spindle?: { readonly moment: readonly number[]; readonly axleTorque: number };
   /** Sampled profile and load shares when using envelope contact. */
   readonly envelope?: TireEnvelopeContact;
   /** Contributing four-point probes and final patch while loaded. */
   readonly fourPoint?: TireFourPointContact;
+  /** Disc bottom and final projected contact when using single-point contact. */
+  readonly singlePoint?: TireSinglePointContact;
   /** Per-strip envelope samples, loads and their hub moment for a width-resolved tread. */
   readonly tread?: VehicleTreadState;
 }
@@ -427,6 +436,7 @@ export function createVehicle(world: World, chassis: BodyHandle, options: Vehicl
     'mixedTerrain',
     'treadStrips',
     'tireIntegration',
+    'spindleTorque',
     'suspension',
     'camber',
     'frictionRule',
@@ -487,12 +497,14 @@ export function createVehicle(world: World, chassis: BodyHandle, options: Vehicl
   if (
     options.tireContact !== undefined &&
     options.tireContact !== 'ray' &&
+    options.tireContact !== 'singlePoint' &&
     options.tireContact !== 'envelope' &&
     options.tireContact !== 'fourPoint'
   )
     throw new RangeError('unknown tire contact method');
   if (
     (options.tireContact === 'envelope' ||
+      options.tireContact === 'singlePoint' ||
       options.tireContact === 'fourPoint' ||
       options.camber !== undefined ||
       options.suspension?.wishbone !== undefined ||
@@ -503,7 +515,7 @@ export function createVehicle(world: World, chassis: BodyHandle, options: Vehicl
     (!hasTread(options.tire) || options.tire.width === undefined)
   )
     throw new RangeError(
-      'camber, wishbone, MacPherson, rear arm or beam, four-point and envelope contact require TMeasy, TMsimple, PAC89, PAC02 or Chrono Fiala tire width'
+      'camber, wishbone, MacPherson, rear arm or beam, single-point, four-point and envelope contact require TMeasy, TMsimple, PAC89, PAC02 or Chrono Fiala tire width'
     );
   if (
     options.tireIntegration !== undefined &&
@@ -513,6 +525,20 @@ export function createVehicle(world: World, chassis: BodyHandle, options: Vehicl
     throw new RangeError(
       'expected explicit or implicit TMeasy, TMsimple, PAC89, PAC02 or Chrono Fiala integration'
     );
+  if (
+    options.spindleTorque !== undefined &&
+    options.spindleTorque !== 'effectiveRadius' &&
+    options.spindleTorque !== 'contactMoment'
+  )
+    throw new RangeError('unknown spindle torque method');
+  if (
+    options.spindleTorque === 'contactMoment' &&
+    (options.tireIntegration !== 'explicit' ||
+      !options.tireContact ||
+      options.tireContact === 'ray' ||
+      options.treadStrips !== undefined)
+  )
+    throw new RangeError('contactMoment requires explicit disc contact without tread strips');
   if (options.mixedTerrain !== undefined && typeof options.mixedTerrain !== 'boolean')
     throw new TypeError('mixedTerrain must be boolean');
   if (options.mixedTerrain && (!options.suspension || options.treadStrips === undefined))
@@ -522,7 +548,7 @@ export function createVehicle(world: World, chassis: BodyHandle, options: Vehicl
     if (options.tireContact !== 'envelope' || options.tireIntegration !== 'explicit')
       throw new RangeError('treadStrips requires envelope contact and explicit tire integration');
   }
-  if (options.tireContact === 'envelope' || options.tireContact === 'fourPoint')
+  if (options.tireContact !== undefined && options.tireContact !== 'ray')
     scalar('squared radius', options.radius ** 2);
   if (options.suspension !== undefined && !hasTread(options.tire))
     throw new RangeError(
@@ -954,20 +980,23 @@ function inertialWheels(
         loadedBody,
       };
     }
-    const useDisc = o.tireContact === 'envelope' || o.tireContact === 'fourPoint';
+    const useDisc = o.tireContact !== undefined && o.tireContact !== 'ray';
     const disc = useDisc && hasTread(model) && down[1]! < -1e-6;
     const center = disc ? (hub ?? add(mount, scale(down, o.restLength))) : undefined;
     const spring =
       disc && !strut ? { travel: o.restLength, stiffness: o.stiffness, tire: model } : undefined;
     const sampled =
       center && disc
-        ? o.tireContact === 'fourPoint'
-          ? fourPointContact(world, center, axle, o.radius, model.width!, filter, spring)
-          : envelopeContact(world, center, axle, o.radius, filter, spring)
+        ? o.tireContact === 'singlePoint'
+          ? singlePointContact(world, center, axle, o.radius, filter, spring)
+          : o.tireContact === 'fourPoint'
+            ? fourPointContact(world, center, axle, o.radius, model.width!, filter, spring)
+            : envelopeContact(world, center, axle, o.radius, filter, spring)
         : undefined;
     const envelope = sampled && 'envelope' in sampled ? sampled.envelope : undefined;
     const fourPoint = sampled && 'fourPoint' in sampled ? sampled.fourPoint : undefined;
-    const patch = envelope ?? fourPoint;
+    const singlePoint = sampled && 'singlePoint' in sampled ? sampled.singlePoint : undefined;
+    const patch = envelope ?? fourPoint ?? singlePoint;
     const hit = useDisc
       ? patch?.hit
       : raycast(world, hub ?? mount, down, hub ? o.radius : o.restLength + o.radius, filter);
@@ -1099,25 +1128,45 @@ function inertialWheels(
         contact = { hit, compression, normalLoad, force };
       }
     }
-    const { angularSpeed, brakeTorque, rollingTorque } = vehicle.shaftDrive
-      ? {
-          angularSpeed: initial,
-          brakeTorque: 0,
-          rollingTorque:
-            tire?.rollingTorque ??
-            -rolling * (model.model === 'pac89' ? Math.sign(initial) : Math.tanh(initial)),
-        }
-      : spin(tire?.longitudinalForce ?? 0);
-    const angle = state.wheelAngles[i]! + dt * angularSpeed;
-    // The tire force already acts at the patch. Remove the part of its
-    // moment stored as wheel angular momentum from the chassis reaction.
-    const spinTorque = (-o.wheelInertia! * (angularSpeed - initial)) / dt;
+    const project = o.spindleTorque === 'contactMoment';
+    const spinState =
+      vehicle.shaftDrive || project
+        ? {
+            angularSpeed: initial,
+            brakeTorque: 0,
+            rollingTorque:
+              tire?.rollingTorque ??
+              -rolling * (model.model === 'pac89' ? Math.sign(initial) : Math.tanh(initial)),
+          }
+        : spin(tire?.longitudinalForce ?? 0);
+    const { rollingTorque } = spinState;
     let couple = add(
       scale(side, rollingTorque),
       scale(hit?.normal ?? down, tire?.aligningMoment ?? 0)
     );
     if (frame && tire?.overturningMoment)
       couple = add(couple, scale(frame.forward, tire.overturningMoment));
+    // Keep the tyre law's radius for slip, but let an explicitly sampled
+    // road wrench act at its actual support(s), including at grade breaks.
+    let spindle: VehicleWheel['spindle'];
+    if (project && contact && patch) {
+      let moment = couple;
+      const supports = envelope?.supports ?? [{ hit: contact.hit, weight: 1 }];
+      for (const { hit, weight } of supports)
+        moment = add(moment, scale(cross(sub(hit.point, patch.center), contact.force), weight));
+      const axleTorque = dot(axle, moment);
+      if (![...moment, axleTorque].every(Number.isFinite))
+        throw new RangeError('spindle torque overflow');
+      spindle = { moment, axleTorque };
+    }
+    const { angularSpeed, brakeTorque } =
+      project && !vehicle.shaftDrive
+        ? wheelSpin(initial, driveTorque + (spindle?.axleTorque ?? 0), service, 0, dt, inertia)
+        : spinState;
+    const angle = state.wheelAngles[i]! + dt * angularSpeed;
+    // Remove only the moment stored as wheel angular momentum. The road
+    // still sees the full contact couple, and the bearing sees the balance.
+    const spinTorque = (-o.wheelInertia! * (angularSpeed - initial)) / dt;
     const reaction = add(couple, scale(tilted || state.spinAxes ? axle : side, spinTorque));
     if (
       ![
@@ -1156,6 +1205,8 @@ function inertialWheels(
       ...(tire ? { tire } : {}),
       ...(contact && envelope && { envelope }),
       ...(contact && fourPoint && { fourPoint }),
+      ...(contact && singlePoint && { singlePoint }),
+      ...(spindle && { spindle }),
     };
     return {
       report,
@@ -1166,7 +1217,7 @@ function inertialWheels(
       ...(vehicle.shaftDrive && {
         shaft: {
           axis: axle,
-          torque: rollingTorque - radius * (tire?.longitudinalForce ?? 0),
+          torque: spindle?.axleTorque ?? rollingTorque - radius * (tire?.longitudinalForce ?? 0),
         },
       }),
     };

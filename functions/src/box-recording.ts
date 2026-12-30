@@ -41,7 +41,7 @@ import { BoxHits, type BoxHitEvent } from './box-hits';
 import { BoxTransitions, type BoxContactEvent } from './box-transitions';
 import { BoxEvents, type BoxSubscriptions } from './box-events';
 import { sweepPass, type SweepPass } from './collision/contact-simplex';
-import { deferredSweeps } from './box-continuous';
+import { deferredSweeps, type SweepCallbacks } from './box-continuous';
 import { stepSelected, type ContinuousImpact, type ContinuousOptions } from './world/continuous';
 import { wakeSlot } from './dynamics/sleep';
 import {
@@ -223,12 +223,17 @@ export interface BoxReplayOptions {
    * 64-point limit on visiting hulls. Requires sensorTiming 'box'.
    * The default 'pairs' mirrors both directions using full geometry. */
   readonly sensorCallbacks?: 'pairs' | 'box';
+  /** Reproduce Box3D 0.1.0's zero-fraction reports for missed nonconvex
+   * parents in sensorEvents only. Requires Box sensor timing and implies
+   * Box sweep callbacks. Physical pairs and geometry remain unchanged. */
+  readonly sensorMissReplay?: 'physical' | 'box3d-0.1.0';
   /** 'box' traverses each body's native shape list and target proxy trees.
    * Requires deferred CCD. Implied by sensorTiming 'box'. */
   readonly sweepOrder?: 'legacy' | 'box';
   /** 'box' visits the target first in customFilter and preContinuous.
    * Box3D filters use the native endpoint boxes plus any actual intermediate
-   * impacts. Implies ordered, deferred sweeps. Discrete callbacks are unchanged. */
+   * impacts. With Box sensor timing, padded misses reserve sensor slots
+   * before final clipping. Implies ordered, deferred sweeps. */
   readonly sweepCallbacks?: 'handles' | 'box';
   /** Opt into frame-wide Box island sleep, wake and body move reports.
    * Requires deferred CCD and implies sweepOrder 'box'. */
@@ -514,6 +519,32 @@ export function checkSensorTiming(
     throw new RangeError('Box sensor callbacks require Box sensor timing');
   if (mode !== undefined && mode !== 'detection' && mode !== 'frame-end' && mode !== 'box')
     throw new RangeError('invalid sensor timing');
+}
+
+/** Reject inconsistent checkpoint markers before interpreting historical
+ * parent visits as physical part IDs. */
+export function checkSensorMissReplay(
+  options: Pick<
+    BoxReplayOptions,
+    'sensorTiming' | 'sensorMissReplay' | 'sensorState' | 'sweepCallbacks'
+  >,
+  dims: World['dims']
+) {
+  const saved = options.sensorState?.sensorMissReplay;
+  const mode = options.sensorMissReplay;
+  if (saved !== undefined && (saved !== 'box3d-0.1.0' || mode === 'physical'))
+    throw new RangeError('inconsistent Box sensor miss checkpoint');
+  if (mode !== undefined && mode !== 'physical' && mode !== 'box3d-0.1.0')
+    throw new RangeError('invalid Box sensor miss replay');
+  const historical = (mode ?? saved) === 'box3d-0.1.0';
+  if (
+    historical &&
+    (dims !== 3 || options.sensorTiming !== 'box' || options.sweepCallbacks === 'handles')
+  )
+    throw new RangeError(
+      'historical Box3D sensor misses require Box3D, Box sensor timing and Box sweep callbacks'
+    );
+  return historical;
 }
 
 export function checkSweepOrder(
@@ -946,7 +977,7 @@ function frame(
   sweepTree?: SpatialDiscovery,
   islands?: BoxIslands,
   refine = false,
-  callbacks?: { readonly filter: boolean }
+  callbacks?: SweepCallbacks
 ) {
   if (dt < 0 || count < 1 || count > 1024)
     throw new RangeError('invalid frame time or substep count');
@@ -1282,8 +1313,13 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
   if (options.sensorState && !ordered)
     throw new RangeError('sensor state requires Box sensor timing');
   const orderedSweeps = checkSweepOrder(options);
-  const callbacks =
-    options.sweepCallbacks === 'box' ? { filter: !!options.customFilter } : undefined;
+  const misses = checkSensorMissReplay(options, world.dims)
+    ? new Map<ColliderHandle, ColliderHandle[]>()
+    : undefined;
+  const callbacks: SweepCallbacks | undefined =
+    options.sweepCallbacks === 'box' || misses
+      ? { filter: !!options.customFilter, sensorSlots: ordered, misses }
+      : undefined;
   const sweepFilter =
     callbacks && options.customFilter
       ? boxParentFilter(world, shapeFilters, options.customFilter, 'sweep')
@@ -1339,7 +1375,8 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
         shapeParts,
         events.visitors(),
         { frames: masses.frames, filters: shapeFilters, surfaces },
-        options.sensorState
+        options.sensorState,
+        misses
       )
     : undefined;
   if (orderedSensors && options.sensorState && !options.sensorVisitors)

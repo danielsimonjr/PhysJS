@@ -996,6 +996,32 @@ The [multi-shape sweeps](#sweep-order-on-multi-shape-bodies) share eight candida
 
 The measured bounds cover circular and spherical shapes. The [multiple-projectile tests](#multiple-projectiles-and-moving-targets) also cover ordered physical hits on moving capsules. Dynamic tree rebuilding near a tie, conservative bounds around near misses and mesh or compound child traversal can change the selected sensor hits. The directional list only includes bound shapes.
 
+#### Continuous sensor slots and missed shapes
+
+Combine `sensorTiming: 'box'` and `sweepCallbacks: 'box'` to count visits that only reach a padded proxy. This applies even without a custom filter. A disabled subscription or a filter veto skips that target. An accepted convex miss reserves a slot at the current sweep limit. The final strict fraction test discards the miss, but the slot stays occupied for this body until the next frame. A solid obstacle can still stop the body with all eight slots full. Without the callback option, the ordered sampler keeps its existing geometric candidate set.
+
+In the [Box2D](../../functions/tests/fixtures/slots-b2.csv) and [Box3D](../../functions/tests/fixtures/slots-b3.csv) controls a bullet of radius 4 cm moves 2 m in 20 ms. Eight static sensors of radius 3.5 cm lie 10 cm off-axis. A ninth sensor on a kinematic body intersects the path. Both native builds query the static targets first.
+
+| Enabled misses | Host decision | Does the ninth sensor report the visitor? |
+| --- | --- | --- |
+| 0 | Accept all | Yes |
+| 7 | Accept all | Yes |
+| 8 | Accept all | No |
+| 8 | Reject one miss | Yes |
+
+The [regression tests](../../functions/tests/box-sensor-slots.test.ts) compare all 49 filter decisions per engine, the event order and visitor lists, and restart after the seven-miss shot. Both steppers stop within 1 μm of the measured wall stops at 0.430000067 m and −0.569999993 m. The eight-slot limit applies to swept candidates only. A frame-end overlap can still report the same visitor.
+
+Box3D 0.1.0 can also report a zero-fraction visit when a swept box reaches a compound, mesh or height field but the child search returns no impact. The [native control](../../functions/tests/fixtures/slots-gaps.csv) reports three entries and three exits through empty space. To reproduce these historical reports, opt in when decoding or replaying the recording.
+
+```ts
+const replay = replayBoxRecording(bytes, {
+  sensorTiming: 'box',
+  sensorMissReplay: 'box3d-0.1.0',
+});
+```
+
+This option implies Box sweep callbacks. It adds these reports only to `sensorEvents` and the native visitor IDs in `sensorStateHistory`. The default `'physical'` omits them. No child pair, solid contact, impulse or motion constraint is created for an empty region. The [populated recording](../../functions/tests/fixtures/slots-gaps-loaded.b3rec) starts with all three visitor IDs present. An initial native image stores only shape IDs, so replay checks geometry to recover physical parts in this mode. PhysJS checkpoints keep the exact part list separately, including an empty list, and retain the replay setting. Restore the matching `sensorState` with Box sensor timing. Conflicting mode changes, Box2D input and explicit `sweepCallbacks: 'handles'` are rejected. Tree ties, near-tangent sweeps and intermediate rotational hits outside the native endpoint boxes can still affect membership.
+
 #### Directional sensor filters
 
 Use `sensorCallbacks: 'box'` with `sensorTiming: 'box'` for independent sensor decisions. For example, sensor 1 can ignore sensor 2 while sensor 2 continues to report sensor 1.

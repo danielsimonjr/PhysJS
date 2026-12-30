@@ -259,7 +259,8 @@ export function manifoldPoints(
   A: Proxy,
   B: Proxy,
   near: Proximity,
-  margin: number
+  margin: number,
+  preservePlaneOrder = false
 ): ContactPoint[] {
   const { normal } = near;
   if (A.halfSpace || B.halfSpace) {
@@ -275,6 +276,12 @@ export function manifoldPoints(
       const gap = dot(n, sub(p, plane.center)) - solid.radius;
       if (gap <= margin) points.push(toPoint(sub(p, scale(n, solid.radius + gap / 2)), -gap));
     }
+    if (
+      preservePlaneOrder &&
+      points.length > 0 &&
+      points.length <= COLLISION_DEFAULTS.maxManifoldPoints
+    )
+      return points;
     return points.length
       ? reduce(points, COLLISION_DEFAULTS.maxManifoldPoints)
       : [witnessPoint(near)];

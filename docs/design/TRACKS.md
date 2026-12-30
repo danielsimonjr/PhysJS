@@ -706,6 +706,17 @@ Keep the above 60-sweep, cold-start NSC profile, including pocket contacts, the 
 
 The peak turning gaps agree within 0.006 mm while the forward impulses have opposite signs. Across positive gaps the scalar run received 66.07% of the turn support and +3.816 kN s forward impulse. Closed points contributed +0.591 kN s. During full braking the maximum closure gap grew to 7.1 times the native value. The scalar profile reduced the total travel discrepancy by 22.6 mm, but the peak speed discrepancy grew from 1.198 to 1.210 m/s and peak yaw discrepancy from 5.83 to 6.03 mrad. Linear momentum balance held to 6.3 × 10⁻¹⁰ N s in the scalar run. Restoring the TypeScript checkpoint at 0.5 s in Wasm repeated all 650 trajectory fields over the next ten steps exactly. Collision point selection, coordinate order on world-axis rows, shoe motion, suspension and brake dynamics remain different. Matching individual link equations and the seam alone does not reproduce native traction.
 
+#### Prescribed shoe poses against the ground
+
+To separate ground geometry from changes in belt motion, record the entering pose of all 127 native M113 shoes at each of the 500 steps. Recover the five measured boxes on each shoe and use `findContacts` with a 4 mm margin and a stationary half-space at the native ground height. No PhysJS velocities or loads advance this comparison. Match reports on the same shoe and step in descending native normal impulse, assigning each the closest unused PhysJS witness within 10 mm. The measured 50,854 native reports include unloaded contacts.
+
+| Ground geometry | Matching witnesses | Extra PhysJS points | Matches within 1 μm | Opposite signs of clearance on matched points | Largest matched gap error |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Nominal box | 50,277 | 8 | 0 | 450 | 0.340 mm |
+| [2 mm box envelope](REFERENCE_IMPACT.md#box-envelopes-against-half-spaces) | 50,339 | 0 | 50,339 | 3 | 0.125 μm |
+
+The nominal median error in the ground contact location on the shoe was 2.828 mm, consistent with a 2 mm extension along each tangent. With the envelope the median was 0.117 μm and the largest error was 0.724 μm. The other 515 native reports lay beyond the 4 mm search limit, extending to 4.896 mm. One of those points carried impulse, 43.41 N s upward and 33.88 N s forward at step 30. Within the search limit the matched points account for 99.962% of native upward impulse. This percentage weights geometric matches by the measured native impulse. It does not measure agreement between two force solutions.
+
 ### Spring-mounted road wheels and idler
 
 The default rigid axles use hinges. Set `roadSuspension` to mount each road wheel on its own spring, or `idlerTensioner` to let the front idler move along the track. These options are independent. Each mount uses a 3D wheel joint with fixed steering and free spin about local +X. Its implicit spring, travel stops and bearing reactions participate in the same solver sweeps as the pins and contacts. No intermediate carrier mass or separate suspension update is needed.

@@ -262,7 +262,11 @@ function collisionPlan(world: World, hooks?: StepHooks, initiators?: ReadonlySet
     initiators,
     true,
     undefined,
-    { hooks, held: hooks?.[allocatedContacts]?.(world) }
+    {
+      hooks,
+      boxPlaneEnvelope: hooks?.nscContact?.boxPlaneEnvelope,
+      held: hooks?.[allocatedContacts]?.(world),
+    }
   );
   return { start, plan };
 }

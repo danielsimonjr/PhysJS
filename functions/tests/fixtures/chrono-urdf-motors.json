@@ -1,0 +1,191 @@
+[
+  {
+    "joint": "prismatic",
+    "mode": "position",
+    "step": 1,
+    "position": [0.005208333333333259, 0.0, -1.156482317317871e-18],
+    "speed": [1.25, 0.0, -2.775557561562891e-16]
+  },
+  {
+    "joint": "prismatic",
+    "mode": "position",
+    "step": 12,
+    "position": [0.0625, 0.0, -1.504041176545263e-17],
+    "speed": [1.249999999999982, 0.0, -1.987981914248638e-15]
+  },
+  {
+    "joint": "prismatic",
+    "mode": "position",
+    "step": 60,
+    "position": [0.3125000000000004, 0.0, -7.562483117549532e-17],
+    "speed": [1.249999999999973, 0.0, -3.029220970502118e-16]
+  },
+  {
+    "joint": "prismatic",
+    "mode": "speed",
+    "step": 1,
+    "position": [0.005208333333333259, 0.0, -1.156482317317871e-18],
+    "speed": [1.25, 0.0, -2.775557561562891e-16]
+  },
+  {
+    "joint": "prismatic",
+    "mode": "speed",
+    "step": 12,
+    "position": [0.0625, 0.0, -1.504041176545264e-17],
+    "speed": [1.249999999999983, 0.0, -1.987981914248638e-15]
+  },
+  {
+    "joint": "prismatic",
+    "mode": "speed",
+    "step": 60,
+    "position": [0.3125, 0.0, -7.562483117549522e-17],
+    "speed": [1.249999999999973, 0.0, -3.029220970502126e-16]
+  },
+  {
+    "joint": "prismatic",
+    "mode": "effort",
+    "step": 1,
+    "position": [3.472222222211663e-5, 0.0, -7.709882115452476e-21],
+    "speed": [0.008333333333333333, 0.0, -1.850371707708594e-18]
+  },
+  {
+    "joint": "prismatic",
+    "mode": "effort",
+    "step": 12,
+    "position": [0.002708333333333091, 0.0, -6.478757633107455e-19],
+    "speed": [0.09999999999999999, 0.0, -7.567314106292337e-17]
+  },
+  {
+    "joint": "prismatic",
+    "mode": "effort",
+    "step": 60,
+    "position": [0.06354166666666683, 0.0, -1.535626269856263e-17],
+    "speed": [0.5000000000000007, 0.0, -1.209997298807914e-16]
+  },
+  {
+    "joint": "continuous",
+    "mode": "position",
+    "step": 1,
+    "position": [-0.005208333333333354],
+    "speed": [-1.250000000000005]
+  },
+  {
+    "joint": "continuous",
+    "mode": "position",
+    "step": 12,
+    "position": [-0.06249999999999978],
+    "speed": [-1.249999999999917]
+  },
+  {
+    "joint": "continuous",
+    "mode": "position",
+    "step": 60,
+    "position": [-0.3125000000000004],
+    "speed": [-1.250000000000001]
+  },
+  {
+    "joint": "continuous",
+    "mode": "speed",
+    "step": 1,
+    "position": [-0.005208333333333354],
+    "speed": [-1.250000000000005]
+  },
+  {
+    "joint": "continuous",
+    "mode": "speed",
+    "step": 12,
+    "position": [-0.06249999999999978],
+    "speed": [-1.249999999999917]
+  },
+  {
+    "joint": "continuous",
+    "mode": "speed",
+    "step": 60,
+    "position": [-0.3125000000000002],
+    "speed": [-1.250000000000057]
+  },
+  {
+    "joint": "continuous",
+    "mode": "effort",
+    "step": 1,
+    "position": [-6.944444444444444e-5],
+    "speed": [-0.01666666666666667]
+  },
+  {
+    "joint": "continuous",
+    "mode": "effort",
+    "step": 12,
+    "position": [-0.005416666666666667],
+    "speed": [-0.2000000000000002]
+  },
+  {
+    "joint": "continuous",
+    "mode": "effort",
+    "step": 60,
+    "position": [-0.1270833333333335],
+    "speed": [-1.000000000000004]
+  },
+  {
+    "joint": "revolute",
+    "mode": "position",
+    "step": 1,
+    "position": [-0.005208333333333354],
+    "speed": [-1.250000000000005]
+  },
+  {
+    "joint": "revolute",
+    "mode": "position",
+    "step": 12,
+    "position": [-0.06249999999999978],
+    "speed": [-1.249999999999917]
+  },
+  {
+    "joint": "revolute",
+    "mode": "position",
+    "step": 60,
+    "position": [-0.3125000000000004],
+    "speed": [-1.250000000000001]
+  },
+  {
+    "joint": "revolute",
+    "mode": "speed",
+    "step": 1,
+    "position": [-0.005208333333333354],
+    "speed": [-1.250000000000005]
+  },
+  {
+    "joint": "revolute",
+    "mode": "speed",
+    "step": 12,
+    "position": [-0.06249999999999978],
+    "speed": [-1.249999999999917]
+  },
+  {
+    "joint": "revolute",
+    "mode": "speed",
+    "step": 60,
+    "position": [-0.3125000000000002],
+    "speed": [-1.250000000000057]
+  },
+  {
+    "joint": "revolute",
+    "mode": "effort",
+    "step": 1,
+    "position": [-6.944444444444444e-5],
+    "speed": [-0.01666666666666667]
+  },
+  {
+    "joint": "revolute",
+    "mode": "effort",
+    "step": 12,
+    "position": [-0.005416666666666667],
+    "speed": [-0.2000000000000002]
+  },
+  {
+    "joint": "revolute",
+    "mode": "effort",
+    "step": 60,
+    "position": [-0.1270833333333335],
+    "speed": [-1.000000000000004]
+  }
+]

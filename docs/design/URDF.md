@@ -38,7 +38,7 @@ XML parsing belongs to the caller. In other environments provide a compatible do
 | Capsule extension | Native capsule aligned with the authored local Z axis |
 | Cylinder | Circular cylinder by default. Set `cylinderSides` to request an inscribed polygonal hull. |
 
-Velocity and effort ratings, when present, appear in `robot.ratings` for controllers. The passive solver enforces the position stops. Applications must enforce actuator speed and effort commands. The scenario export contains physics state and joint descriptors. Retain the separate frame, owner and actuator maps for URDF-specific lookup.
+Velocity and effort ratings, when present, appear in `robot.ratings` for controllers. The passive solver enforces the position stops. Use `commandUrdfMotor` to apply these ratings to motor commands. The scenario export contains physics state and joint descriptors. Retain the separate frame, owner, motor and actuator maps for URDF-specific lookup.
 
 The [adapter example](../../examples/adapter.urdf) welds a massless frame to a stationary base. A fixed child with no inertial element or with exactly zero mass and inertia adds its collisions to the ancestor. Use `robot.linkOwners.get(name)` to find the physical instance. `urdfLinkPose` works on either name, even after motion. A physical child of the adapter still has its own body and joint.
 
@@ -70,6 +70,40 @@ export function assemble(doc: Document, cube: string, panel: Uint8Array) {
 | `points` | One sphere per vertex. The default `pointRadius` is 0.002 metres. |
 
 By default, scale acts along mesh axes before the collision transform. An odd number of negative factors reverses the winding. The importer translates each part into the principal frame and keeps authored link inertia. JSON and YAML export include all the resolved colliders.
+
+## Motor commands
+
+`commandUrdfMotor(robot, name, command)` accepts the name of a revolute, continuous or prismatic joint. Submit a position command before each step, sampling a trajectory at the end of the interval. For example, the following code moves the continuous joint in [adapter.urdf](../../examples/adapter.urdf).
+
+```ts
+import { commandUrdfMotor, step, type UrdfRobot } from '@danielsimonjr/physjs';
+
+export function turn(robot: UrdfRobot) {
+  const dt = 1 / 240;
+  for (let i = 1; i <= 60; i++) {
+    commandUrdfMotor(robot, 'drive', {
+      mode: 'position',
+      target: 1.25 * i * dt,
+      dt,
+      maxEffort: 800,
+    });
+    step(robot.world, dt);
+  }
+  commandUrdfMotor(robot, 'drive');
+}
+```
+
+| Mode | Target | Lifetime |
+| --- | --- | --- |
+| `position` | End-of-step metres or radians, bounded by passive stops | Converts displacement over `dt` to a velocity drive. Resample each step, including to hold still. |
+| `speed` | Metres or radians per second | Persists until changed or released |
+| `effort` | Newtons or newton metres | Releases the velocity drive and adds opposite loads for the next step only |
+
+Omit the command to release the drive. This leaves any accumulated loads intact. Speed and position commands require an effort rating or a finite nonnegative `maxEffort`. The smaller of the two limits applies. The velocity rating caps requested speeds. Effort commands accumulate and ratings apply to each request individually. The function returns the limited speed or effort. A finite effort budget can prevent reaching the requested speed or position.
+
+For selected joints, `importUrdf(doc, { chronoMotors: ['drive'] })` adopts the actuator convention of ChParserURDF 10.0.0. A positive rotational command turns the child about the negative joint axis. The prismatic motor uses the negative third vector of Chrono's joint basis, taking the cross product of the declared axis and local Y, with a fallback when parallel. With a local +Z axis this drives the child along +X. These joints omit passive stops and ignore URDF ratings. Specify `maxEffort` for speed and position commands. Use the default settings to retain the authored axes and limits.
+
+[Native motor samples](../../functions/tests/fixtures/chrono-urdf-motors.json) use the tool below with zero initial speeds. ChParserURDF's `SetJointActuationType` and `SetMotorFunction` prescribe a ramp of slope 1.25, constant speed 1.25 or constant force or torque 4. Both PhysJS steppers use an effort cap of 800 and compare displacement and velocity at steps 1, 12 and 60. All 27 observations agree within 1e-9 per component. This comparison covers an isolated tool under a constant or ramp input. In contact or under changing loads, a capped discrete drive can depart from Chrono's prescribed motion.
 
 ## Reference checks
 

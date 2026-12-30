@@ -7,6 +7,11 @@ import { facetNormal } from './soft-skin';
 import { simplex } from './soft-volume';
 import { dot, sub, unit } from '../collision/vector';
 
+interface Region {
+  readonly particles: readonly number[];
+  readonly piece: SoftPiece;
+}
+
 interface Destination {
   cluster: SoftCluster;
   piece: SoftPiece;
@@ -18,7 +23,7 @@ type Face = SoftSkin['elements'][number];
 // Restrict in original vertex order, including unreferenced vertices. A
 // newly opened side of a seam may need a second vertex at the same rest
 // position. Append those in element order, reusing them on adjacent faces.
-function directParts(skin: SoftSkin, parts: Destination[], copies: readonly Copy[]) {
+function directParts(skin: SoftSkin, parts: Region[], copies: readonly Copy[]) {
   const root = new Map<number, number>();
   const touched = new Set<number>();
   for (const [p, q] of copies) {
@@ -34,9 +39,9 @@ function directParts(skin: SoftSkin, parts: Destination[], copies: readonly Copy
   });
   const candidates = new Map<string, number[][]>();
   const owners = new Map<number, number>();
-  const local = parts.map(({ cluster, piece }, k) => {
+  const local = parts.map(({ particles: membersOfPart, piece }, k) => {
     const ids = new Map<number, number>();
-    for (const v of cluster.particles) {
+    for (const v of membersOfPart) {
       const p = piece.particleIndices[v]!;
       ids.set(p, v);
       owners.set(p, k);
@@ -83,7 +88,7 @@ function directParts(skin: SoftSkin, parts: Destination[], copies: readonly Copy
       return byParticle.get(p)!;
     });
   });
-  return parts.map(({ cluster }, k) => {
+  return parts.map(({ piece, particles: membersOfPart }, k) => {
     const ids: number[] = [];
     const indices: number[] = [];
     const remap = particles.map((p) =>
@@ -93,11 +98,11 @@ function directParts(skin: SoftSkin, parts: Destination[], copies: readonly Copy
       if (face.every((i) => remap[i] !== -1)) for (const i of face) indices.push(remap[i]!);
     if (!indices.length) return null;
     return bindSelectedSkin(
-      cluster.body,
+      piece.body,
       { mode: 'direct', particles: ids, indices },
       {
-        members: new Set(cluster.particles),
-        origin: cluster.origin,
+        members: new Set(membersOfPart),
+        origin: [], // Direct bindings use particle IDs only.
       }
     );
   });
@@ -147,10 +152,10 @@ function copyVertex(hosts: Host[], point: number[]) {
   return result;
 }
 
-function cellParts(skin: SoftSkin, parts: Destination[]) {
+function cellParts(skin: SoftSkin, parts: Region[]) {
   const byCell = new Map<number, Host>();
-  const sections = parts.map(({ cluster, piece }, part) => {
-    const members = new Set(cluster.particles);
+  const sections = parts.map(({ particles: membersOfPart, piece }, part) => {
+    const members = new Set(membersOfPart);
     const hosts: Host[] = [];
     piece.body.cells.forEach(({ nodes }, cell) => {
       if (!nodes.every((i) => members.has(i))) return;
@@ -211,6 +216,12 @@ function cellParts(skin: SoftSkin, parts: Destination[]) {
   );
 }
 
+export function restrictSkin(skin: SoftSkin, regions: Region[], copies: readonly Copy[]) {
+  return cellHost.has(skin.vertices[0]!)
+    ? cellParts(skin, regions)
+    : directParts(skin, regions, copies);
+}
+
 export function transferMeshes(
   slots: readonly (SoftClusterMesh | null)[],
   names: Map<string, number>,
@@ -218,13 +229,10 @@ export function transferMeshes(
   copies: readonly Copy[]
 ) {
   const result = parts.map(() => new Map<string, number>());
+  const regions = parts.map(({ piece, cluster }) => ({ piece, particles: cluster.particles }));
   for (const [name, index] of names) {
     const mesh = slots[index] ?? null;
-    const restricted = mesh
-      ? cellHost.has(mesh.skin.vertices[0]!)
-        ? cellParts(mesh.skin, parts)
-        : directParts(mesh.skin, parts, copies)
-      : [];
+    const restricted = mesh ? restrictSkin(mesh.skin, regions, copies) : [];
     parts.forEach(({ cluster }, k) => {
       const skin = restricted[k] ?? null;
       if (k && !skin) return;

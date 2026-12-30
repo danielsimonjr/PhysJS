@@ -36,11 +36,6 @@ import { getJoint } from './joints/joints';
 import { fields, scalar } from './continuum/common';
 import { requireRecord } from './world/validate';
 
-import type { SoftSkin } from './continuum/soft-binding';
-
-// A single owner may have multiple distinct named collision or rendering meshes.
-export const skinNames = new WeakMap<SoftSkin, string>();
-
 /** Serialized geometry of a soft mesh. */
 export type ScenarioSoftMesh =
   | {

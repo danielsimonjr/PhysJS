@@ -1,3 +1,4 @@
+import { prepareSkinTransfer, type ScenarioSkinPiece } from './soft-skin-scenario';
 import {
   mayTransferClusters,
   planClusterTransfer,
@@ -17,6 +18,7 @@ interface Separation {
   readonly seeds?: readonly number[];
   readonly removedMeshes?: readonly (readonly [string, string])[];
   readonly jointFrames?: true;
+  readonly splitSkins?: true;
   readonly transfers?: readonly JointTransfer[];
   readonly clusterCopies?: readonly Copy[];
 }
@@ -30,7 +32,8 @@ function parentBody(
   parent: string,
   names: readonly string[],
   withClusters = false,
-  jointFrames = false
+  jointFrames = false,
+  splitSkins = false
 ) {
   const body = scene.softBodies.get(parent);
   if (!body || body.world !== scene.world || !(scene.softBodies instanceof Map))
@@ -42,7 +45,7 @@ function parentBody(
   )
     throw new RangeError('invalid soft piece name');
   if (
-    [...scene.softSkins.values()].some((s) => s.body === body) ||
+    (!splitSkins && [...scene.softSkins.values()].some((s) => s.body === body)) ||
     (withClusters
       ? !mayTransferClusters(scene, body, jointFrames)
       : [...scene.softClusters.values()].some((s) => s.body === body))
@@ -55,12 +58,22 @@ function apply(
   scene: LoadedScenario,
   entry: Separation,
   output?: ScenarioClusterPiece[],
-  restoring = false
+  restoring = false,
+  skinOutput?: ScenarioSkinPiece[]
 ) {
   const { parent, names } = entry;
   if (entry.jointFrames !== undefined && (entry.jointFrames !== true || !entry.clusterCopies))
     throw new RangeError('invalid joint frame transfer');
-  const b = parentBody(scene, parent, names, entry.clusterCopies !== undefined, entry.jointFrames);
+  if (entry.splitSkins !== undefined && (entry.splitSkins !== true || !entry.clusterCopies))
+    throw new RangeError('invalid skin transfer');
+  const b = parentBody(
+    scene,
+    parent,
+    names,
+    entry.clusterCopies !== undefined,
+    entry.jointFrames,
+    entry.splitSkins
+  );
   const groups = entry.seeds === undefined ? softPieces(b) : fractureGroups(b, entry.seeds);
   if (names.length !== groups.length - 1) throw new RangeError('soft piece count mismatch');
   if ((entry.transfers !== undefined || entry.removedMeshes !== undefined) && !entry.clusterCopies)
@@ -79,10 +92,12 @@ function apply(
           entry.jointFrames
         );
   if (plan === null) return null;
+  const skins = entry.splitSkins ? prepareSkinTransfer(scene, b, entry.clusterCopies!) : undefined;
   const pieces = transferSoftPieces(b, groups, entry.seeds === undefined);
   if (!pieces.length) return pieces;
   if (scene.softBodies instanceof Map)
     for (const [i, name] of names.entries()) scene.softBodies.set(name, pieces[i + 1]!.body);
+  if (skins) for (const child of skins(pieces, [parent, ...names])) skinOutput?.push(child);
   if (plan) {
     const changed = plan.rebind(pieces);
     if (output) for (const c of changed) output.push(c);
@@ -114,9 +129,10 @@ function separate(
   seeds?: readonly number[],
   copies?: readonly Copy[],
   output?: ScenarioClusterPiece[],
-  jointFrames = false
+  jointFrames = false,
+  skinOutput?: ScenarioSkinPiece[]
 ) {
-  const body = parentBody(scene, parent, names, copies !== undefined, jointFrames);
+  const body = parentBody(scene, parent, names, copies !== undefined, jointFrames, !!skinOutput);
   const before = packSoftBodies(scene.world, new Map([[parent, body]])).get(parent)!;
   // Former joints can be removed after separation. Final states are the
   // only authority for current attachment handles.
@@ -130,8 +146,11 @@ function separate(
       ...(seeds && { seeds: seeds.slice() }),
       ...(copies && { clusterCopies: structuredClone(copies) }),
       ...(copies && jointFrames && { jointFrames: true }),
+      ...(skinOutput && { splitSkins: true }),
     },
-    output
+    output,
+    false,
+    skinOutput
   );
 }
 
@@ -153,7 +172,8 @@ export function restoreSeparations(scene: LoadedScenario, log: Separation[]) {
       entry.parent,
       entry.names,
       entry.clusterCopies !== undefined,
-      entry.jointFrames
+      entry.jointFrames,
+      entry.splitSkins
     );
     unpackSoftBodies(
       scene.world,
@@ -184,13 +204,15 @@ export function divideAfterStep(
   parent: string,
   copies: readonly Copy[],
   splitClusters: boolean | 'joint-frames',
-  output: ScenarioClusterPiece[]
+  output: ScenarioClusterPiece[],
+  skinOutput?: ScenarioSkinPiece[]
 ) {
   const seeds = [...new Set(copies.flat())];
   const body = scene.softBodies.get(parent)!;
   const groups = fractureGroups(body, seeds);
   if (!groups.length) return;
-  if ([...scene.softSkins.values()].some((s) => s.body === body)) return null;
+  const skinned = [...scene.softSkins.values()].some((s) => s.body === body);
+  if (skinned && !skinOutput) return null;
   const jointFrames = splitClusters === 'joint-frames';
   const clustered = [...scene.softClusters.values()].some((s) => s.body === body);
   if (clustered && (!splitClusters || !mayTransferClusters(scene, body, jointFrames))) return null;
@@ -201,8 +223,15 @@ export function divideAfterStep(
   }
   const ids = [parent, ...names];
   return (
-    separate(scene, parent, names, seeds, clustered ? copies : undefined, output, jointFrames)?.map(
-      (part, i) => ({ ...part, id: ids[i]! })
-    ) ?? null
+    separate(
+      scene,
+      parent,
+      names,
+      seeds,
+      clustered || skinned ? copies : undefined,
+      output,
+      jointFrames,
+      skinned ? skinOutput : undefined
+    )?.map((part, i) => ({ ...part, id: ids[i]! })) ?? null
   );
 }

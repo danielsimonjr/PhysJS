@@ -554,10 +554,18 @@ for (const { source, id, owner, particles } of result.clusterPieces) {
 }
 ```
 
-Reacquire the selection by name after a transfer. The original frozen cluster object is retired, even if its name stays in use. A new selection inherits the live shape-matching coefficients. Its center and mass are evaluated on its own material. Checkpoints reconstruct the transfers in sequence. Bodies with a separate named skin, extra runtime mesh slots or an unsupported joint stay on the shared path, listed in `retained`. When the option is absent, all bodies with named clusters use that path.
+Reacquire the selection by name after a transfer. The original frozen cluster object is retired, even if its name stays in use. A new selection inherits the live shape-matching coefficients. Its center and mass are evaluated on its own material. Checkpoints reconstruct the transfers in sequence. Extra runtime mesh slots or an unsupported joint keep the body on the shared path, listed in `retained`. For a body that also carries a standalone skin, enable [skin transfer](#standalone-skins-after-a-tear) as well. When the option is absent, all bodies with named clusters use that path.
 
 The [cluster ownership tests](../../functions/tests/soft-cluster-owners.test.ts) exercise 288 Rapier 0.21.0 strand fractures in both dimensions. They include overlapping selections, disconnected tips, pins, four mass distributions and multiple simultaneous marks. Across 4,288 resulting selections the two steppers matched every owner and local particle set. The retained selection moved to a child in 644 cases. The comparison follows identities through the native proxy report. PhysJS uses scenario names and allocates no independent rigid proxy for a selection.
 
+
+#### Standalone skins after a tear
+
+Set `splitSkins: true` in `stepScenarioSoftBodies` to move named skins with their material. Use `splitClusters` too when a lattice carries both kinds of binding. The first surviving region keeps the name. Other regions get suffixes like `#1`, skipping names already in use. Resolve each new `id` in `scene.softSkins` after the step. The `skinPieces` report also identifies the source name, current body and collision flag. A skin that loses every element is removed. Refined boundaries are rebuilt on each fragment, including exposed faces.
+
+At most one standalone skin per body may set `collision: true` in a JSON or YAML scene. Pass `surfaceContacts: true` to use those selections for contact. An explicit `surfaceContacts.skins` list takes precedence. Use `scenarioCollisionSkins(scene)` to read the live selection after fracture or checkpoint restore. Without an active skin a piece uses its ordinary boundary.
+
+The [standalone skin controls](../../functions/tests/soft-skin-transfer.test.ts) compare 64 Rapier 0.21.0 fractures in 2D and 3D. Each pair of cells shares a side. Vary the marked cell, vertex order, element assignment and collision flag. Both steppers matched the geometry of the 96 surviving skins and the 40 active assignments. When only a secondary fragment keeps an element, Rapier drops the skin's collision flag. The transfer preserves that behavior. These checks cover explicit meshes on two cells. They do not measure the contact impulses of an entire tearing lattice.
 
 #### Collision meshes after a tear
 

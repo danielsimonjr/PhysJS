@@ -15,7 +15,8 @@ export {
   scenarioSoftOrigin,
   scenarioSoftPieces,
 } from './soft-separation';
-import { skinNames, packSoftBodies, unpackSoftBodies } from './soft-scenario';
+import { checkSkinBindings } from './soft-skin-scenario';
+import { packSoftBodies, unpackSoftBodies } from './soft-scenario';
 import {
   packSoftClusters,
   unpackSoftClusters,
@@ -417,15 +418,7 @@ export function snapshotScenario(scene: LoadedScenario): ArrayBuffer {
   checkBindings(scene, scene.chains);
   checkVoxelGrids(scene, scene.voxelGrids);
   const separations = packSeparations(scene);
-  const skins = scene.scenario.softSkins ?? [];
-  if (
-    scene.softSkins.size !== skins.length ||
-    skins.some((s) => {
-      const skin = scene.softSkins.get(s.id);
-      return !skin || skin.body !== scene.softBodies.get(s.body) || skinNames.get(skin) !== s.id;
-    })
-  )
-    throw new RangeError('checkpoint skin bindings changed');
+  checkSkinBindings(scene, true);
   const softClusters = packSoftClusters(scene);
   const softClusterJoints = packSoftClusterJoints(scene);
   const hydraulics = hydraulicStates(scene);

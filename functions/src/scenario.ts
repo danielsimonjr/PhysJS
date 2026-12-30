@@ -37,7 +37,8 @@ import {
 import { resolveMachines, bindMachine, type ScenarioHydraulicMachine } from './hydraulic-machine';
 import { checkRail } from './hydraulic-rail';
 import { linkEdges, resolveHydraulicLinks } from './hydraulic-links';
-import { skinNames, instantiateSoftBody, type ScenarioSoftBody } from './soft-scenario';
+import { registerSkin } from './soft-skin-scenario';
+import { instantiateSoftBody, type ScenarioSoftBody } from './soft-scenario';
 import {
   bindSoftSkin,
   refineSoftSurface,
@@ -252,6 +253,8 @@ export interface LoadedSoil {
 
 /** Surface binding saved with a soft body. */
 export interface ScenarioSoftSkin {
+  /** Use this skin for scenario surface contacts unless a skin list overrides it. */
+  readonly collision?: boolean;
   readonly id: string;
   readonly body: string;
   readonly binding:
@@ -704,7 +707,7 @@ function build(scenario: Scenario): LoadedScenario {
     softBodies.set(spec.id, instantiateSoftBody(world, spec, bodies));
   const softSkins = new Map<string, SoftSkin>();
   for (const spec of rows('soft skins', scenario.softSkins ?? []).values()) {
-    rejectUnknownKeys('soft skin', spec, new Set(['id', 'body', 'binding']));
+    rejectUnknownKeys('soft skin', spec, new Set(['id', 'body', 'binding', 'collision']));
     const body = resolve(softBodies, spec.body, 'soft body');
     const { binding } = spec;
     requireRecord('skin binding', binding);
@@ -712,7 +715,7 @@ function build(scenario: Scenario): LoadedScenario {
       rejectUnknownKeys('refined skin', binding, new Set(['mode', 'subdivisions']));
       softSkins.set(spec.id, refineSoftSurface(body, binding.subdivisions));
     } else softSkins.set(spec.id, bindSoftSkin(body, binding));
-    skinNames.set(softSkins.get(spec.id)!, spec.id);
+    registerSkin(softSkins, spec);
   }
   const softClusters = new Map<string, SoftCluster>();
   const clusters = rows('soft clusters', scenario.softClusters ?? []);

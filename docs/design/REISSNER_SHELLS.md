@@ -1,6 +1,6 @@
 # Finite-rotation Reissner shells
 
-Use `formulation: 'reissner'` on a flat [spatial shell](SPATIAL_SHELLS.md) element to represent the three translations and three independent material rotations of a six-field shell. This is useful for end couples, twisting laminates and loading paths with large changes of orientation. The existing `director` formulation remains the default. Both dense and sparse meshes use the same kinematics for static, implicit transient and adaptive analysis.
+Use `formulation: 'reissner'` on a [spatial shell](SPATIAL_SHELLS.md) element to represent the three translations and three independent material rotations of a six-field shell. This is useful for end couples, twisting laminates and loading paths with large changes of orientation. The existing `director` formulation remains the default. Both dense and sparse meshes use the same kinematics for static, implicit transient and adaptive analysis.
 
 ## End moment and springback
 
@@ -156,6 +156,40 @@ For a separate transient check use the skew trapezoid and its cyclic renumbering
 
 Agreement on prescribed poses does not imply equality of the time integration schemes. In particular halving the step did not remove the spin difference. The [tests](../../functions/tests/reissner-log.test.ts) exercise the dense and sparse solvers on the [2 ms upper-corner records](../../functions/tests/fixtures/chrono-reissner-log-motion.csv), check angular and translational derivatives and verify rollback after a rejected step.
 
+### Warped reference geometry
+
+For a four-corner Reissner panel whose nodes do not lie in one plane, specify `sectionAxes: 'tangent'`. Use either physical rotation field for large rigid rotations. The [saddle example](../../examples/reissner-warp.ts) solves for two joined panels under follower pressure.
+
+```ts
+const shell = createSpatialShell({
+  nodes: [[0,0,0], [1,0,0], [1,0.6,0.06], [0,0.6,0]].map(position => ({ position })),
+  elements: [{
+    nodes: [0,1,2,3], formulation: 'reissner', sectionAxes: 'tangent',
+    rotationInterpolation: 'logarithmic', inertia: 'panel-orthogonal',
+    density: 40, thickness: 0.05, young: 60000, poisson: 0.2,
+  }],
+})
+const corner = spatialShellReferenceFrame(shell, 0, 1, 1)
+```
+
+At each corner, shear tying point and quadrature point, take the actual derivatives U and V of the bilinear reference patch. The local frame has X = U/‖U‖, Z = (U × V)/‖U × V‖ and Y = Z × X. The area factor is ‖U × V‖. The tangent components form a triangular 2 × 2 matrix that maps natural to physical derivatives. The director of each corner follows that corner's normal. Interpolate the initial material rotations as well as the current ones so the initial twist carries no stress. Transverse strain uses the normal at each edge midpoint. The orthogonal panel inertia uses the local normal of the Gauss point nearest each corner.
+
+The [tests](../../functions/tests/reissner-warp.test.ts) include a saddle (a r, b s, c r s) with (a,b,c) = (0.7,0.4,0.16) m. Its area vector is (−b c s, −a c r, a b). Under uniform stretch λ and rotation Q its normal pressure p integrates to Q(0,0,4 a b p λ²). The two membrane extensions equal λ − 1, both curvature changes vanish and a pure rotation produces zero internal load to numerical precision. A second check differentiates the force field of a rotated orthotropic layup. These are analytical and finite-difference checks.
+
+#### Warped Project Chrono 10.0.0 comparison
+
+Use the seven geometries and eight [finite-rotation configurations](#finite-rotation-measurements) above, with noncoplanar corner coordinates in the [warp fixture](../../functions/tests/fixtures/chrono-reissner-warp.csv). For example the skew panel now has Z coordinates (0,−0.03,0.14,0.04) m before cyclic renumbering or tilting. Keep the centered homogeneous layer, tangent axes, material shear, orthogonal cells and `rotationInterpolation: 'chrono-10'`.
+
+| Quantity | Sample count | Maximum absolute difference in SI units |
+| --- | ---: | ---: |
+| Reference axes, gradients and areas | 56 stations | 1.78 × 10⁻¹⁵ |
+| Reference mass matrix | 4,032 entries | 6.11 × 10⁻¹⁶ |
+| World resisting force and moment | 224 corners | 1.38 × 10⁻¹² N and 6.54 × 10⁻¹³ N m |
+| Section strains, curvatures and resultants | 224 stations | 2.78 × 10⁻¹² |
+| Action derivative against native force differences | 12,096 entries | 7.28 × 10⁻⁷ |
+
+The native stiffness matrix differs from the force derivative by up to 3.045 in the corresponding SI units at rest. A superposed rigid motion produced loads up to 0.514 N and 0.236 N m in Chrono. Reserve its orientation convention for comparison work. With the loading, release and reversal history above and the default world momentum balance, the maximum discrepancies over the 384 warped trajectory rows were 0.183 mm, 0.0122 m/s, 0.00387 rad and 0.307 rad/s. The [2 ms records](../../functions/tests/fixtures/chrono-reissner-warp-motion.csv) exercise both scenario formats and solvers.
+
 ### Adaptive rotation with panel inertia
 
 When a free corner has panel inertia, the second stage of `stepAdaptive` with `method: 'sdirk2'` extrapolates **world angular momentum**. Let γ = 1 − 1/√2. If L₀ and L₁ are the incoming and first-stage momenta, the next base momentum is L₀ + (1 − γ)(L₁ − L₀)/γ. After advancing to the new base orientation R, the solver recovers angular velocity from R J Rᵀ ω = L by a three-component Cholesky solve in material axes. This accounts for changes in the angular velocity of an unforced asymmetric inertia. A fixed-axis hinge has a constant inertia about its free axis and keeps its scalar rate update.
@@ -228,4 +262,4 @@ Start a fresh isotropic strip at rest. Apply 1 N m local Y torque for six 1 ms s
 
 ## Scope
 
-Reissner elements currently require a flat initial panel without custom reference directors. Adjacent flat panels may form a folded surface. Use the director model for initially warped elements. The interpolation requires a common short-arc quaternion representation with positive pairwise dot products after sign alignment. Refine the mesh and reduce rotation increments near a relative half turn. The geometric checks at the four corners still apply. This model supports large rigid rotations and assumes small local material strains. The default retains the [spatial shell's diagonal mass and rotary inertia](SPATIAL_SHELLS.md#scope). Finite panel inertia remains a nodal approximation without a consistent inter-node mass matrix. The transient errors above can be appreciably larger than static differences. The orthotropic comparison does not validate plastic bending against a native plastic shell. See the [independent plastic material measurements](SHELL_PLASTICITY.md#project-chrono-1000-measurements).
+Reissner elements accept flat or bilinear warped reference surfaces. The projected panel must be convex. For warped elements use tangent section axes. Only the director model supports prescribed reference directors. Adjacent panels may form a folded surface. The interpolation requires a common short-arc quaternion representation with positive pairwise dot products after sign alignment. Refine the mesh and reduce rotation increments near a relative half turn. The geometric checks at the four corners still apply. This model supports large rigid rotations and assumes small local material strains. The default retains the [spatial shell's diagonal mass and rotary inertia](SPATIAL_SHELLS.md#scope). Finite panel inertia remains a nodal approximation without a consistent inter-node mass matrix. The transient errors above can be appreciably larger than static differences. The orthotropic comparison does not validate plastic bending against a native plastic shell. See the [independent plastic material measurements](SHELL_PLASTICITY.md#project-chrono-1000-measurements).

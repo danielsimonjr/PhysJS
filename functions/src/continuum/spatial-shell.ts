@@ -124,7 +124,7 @@ export type SpatialShellElement = (
   | (ShellElement & { readonly plasticity?: ShellPlasticity })
   | (Omit<LayeredShellElement, 'layers'> & { readonly layers: readonly SpatialShellLayer[] })
 ) & {
-  /** Finite rotation kinematics. Reissner uses an independent material triad on a flat panel. */
+  /** Finite rotation kinematics. Reissner uses an independent material triad. */
   readonly formulation?: 'director' | 'reissner';
   /** Positive modulus factor on the two Reissner drilling curvatures. Defaults to 0.1. */
   readonly torqueFactor?: number;
@@ -134,7 +134,7 @@ export type SpatialShellElement = (
   /** Tie shear in covariant coordinates (default) or local material coordinates. Reissner only. */
   readonly shearInterpolation?: 'covariant' | 'material';
   /** Reissner section axes aligned to the first edge (default) or
-   * the first local isoparametric tangent at each station. */
+   * the first local isoparametric tangent at each station. Use tangent for warped panels. */
   readonly sectionAxes?: 'edge' | 'tangent';
   /** Reissner rotation field. Normalized quaternion blending is the
    * default. The chrono-10 comparison uses nonconservative virtual work. */
@@ -162,7 +162,7 @@ export interface SpatialShellOptions extends Omit<ShellOptions, 'nodes' | 'eleme
   readonly sphereContact?: ShellSphereContact;
 }
 interface Point {
-  axes?: { x: number[]; y: number[] };
+  axes?: { x: number[]; y: number[]; z: number[] };
   reference?: ReferencePoint;
   n: number[];
   dx: number[];
@@ -177,7 +177,7 @@ interface Panel {
   gauss: Point[];
   center: Point;
   corners: Point[];
-  ties: { gradient: number[]; values: number[]; initial?: number }[];
+  ties: { gradient: number[]; values: number[]; normal?: number[]; initial?: number }[];
   elasticity: number[][];
   plastic?: PlasticSection;
   reissner?: true;
@@ -246,10 +246,10 @@ function quadrature(
   materialShear = false,
   localAxes = false
 ): Point {
-  const local = localAxes ? localSection(e, r, s) : undefined;
+  const local = localAxes ? localSection(e, r, s, ref) : undefined;
   const basis = local ?? shape(e, r, s);
   const { n, dr, ds } = basis;
-  const { xr, yr, xs, ys, jacobian } = ref ? tangentPlane(ref, dr, ds) : basis;
+  const { xr, yr, xs, ys, jacobian } = ref && !local ? tangentPlane(ref, dr, ds) : basis;
   function interpolate(a: number, b: number) {
     return [a * (1 - s), a * (1 + s), b * (1 - r), b * (1 + r)].map((x) => x / (2 * jacobian));
   }
@@ -279,8 +279,11 @@ function panel(
   materialShear = false,
   localAxes = false
 ): Panel {
-  const coordinates = (r: number, s: number) =>
-    localAxes ? localSection(e, r, s) : shape(e, r, s);
+  const coordinates = (r: number, s: number) => {
+    if (!localAxes) return { ...shape(e, r, s), normal: undefined };
+    const point = localSection(e, r, s, ref);
+    return { ...point, normal: point.axes.z };
+  };
   const gauss = corners.map(([r, s]) =>
     quadrature(e, r / Math.sqrt(3), s / Math.sqrt(3), ref, materialShear, localAxes)
   );
@@ -291,6 +294,7 @@ function panel(
         ? p.dr.map((v, i) => (p.ys * v - p.yr * p.ds[i]!) / p.jacobian)
         : p.dr,
       values: p.n,
+      ...(ref && p.normal && { normal: p.normal }),
     }));
   for (const r of [-1, 1]) {
     const p = coordinates(r, 0);
@@ -299,6 +303,7 @@ function panel(
         ? p.ds.map((v, i) => (p.xr * v - p.xs * p.dr[i]!) / p.jacobian)
         : p.ds,
       values: p.n,
+      ...(ref && p.normal && { normal: p.normal }),
     });
   }
   if (ref)
@@ -322,7 +327,7 @@ function panel(
     ...(ref && { reference: ref }),
     ...(torqueFactor !== undefined && { reissner: true as const }),
     ...(materialShear && { materialShear: true as const }),
-    ...(localAxes && { localAxes: true as const, initialFrames: tangentRotations(e) }),
+    ...(localAxes && { localAxes: true as const, initialFrames: tangentRotations(e, ref) }),
     ...(chrono && { chronoOrthotropic: true as const }),
     section: e,
     nodes: [0, 6, 12, 18].map((i) => e.dofs[i]! / 6),
@@ -436,9 +441,12 @@ function initialize(options: SpatialShellOptions, sparse: boolean) {
         throw new RangeError('chrono-orthotropic requires an elastic Reissner laminate');
       const base = facet(bare, points, true);
       const e = chrono ? chronoOrthotropic(base) : base;
-      if (formulation === 'reissner' && (e.warped || directors !== undefined))
+      if (
+        formulation === 'reissner' &&
+        ((e.warped && sectionAxes !== 'tangent') || directors !== undefined)
+      )
         throw new RangeError(
-          'Reissner requires a flat panel without prescribed reference directors'
+          'Reissner requires tangent section axes for nonflat panels and no prescribed reference directors'
         );
       const factor =
         formulation === 'reissner'
@@ -469,7 +477,8 @@ function initialize(options: SpatialShellOptions, sparse: boolean) {
           part.gauss.map((p) => p.jacobian),
           mass,
           rotaryProducts,
-          inertia === 'panel-orthogonal'
+          inertia === 'panel-orthogonal',
+          part.reference
         );
         continue;
       }
@@ -541,12 +550,12 @@ export function spatialShellReferenceFrame(
     throw new RangeError('Expected a Reissner panel index');
   if (Math.abs(scalar('r', r, 'finite')) > 1 || Math.abs(scalar('s', t, 'finite')) > 1)
     throw new RangeError('Outside spatial shell');
-  const p = quadrature(e.section, r, t, undefined, e.materialShear, e.localAxes);
+  const p = quadrature(e.section, r, t, e.reference, e.materialShear, e.localAxes);
   const axes = p.axes ?? e.section;
   return {
     x: axes.x.slice(),
     y: axes.y.slice(),
-    z: e.section.z.slice(),
+    z: axes.z.slice(),
     dx: p.dx,
     dy: p.dy,
     jacobian: p.jacobian,

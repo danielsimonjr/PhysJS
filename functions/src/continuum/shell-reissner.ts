@@ -1,14 +1,15 @@
 import {
   quaternionConjugate,
+  quaternionFromRotationMatrix,
   quaternionFromAxisAngle,
   quaternionMultiply,
   quaternionNormalize,
   quaternionRotate,
 } from '@danielsimonjr/mathts-functions';
-import { dot } from '../collision/vector';
+import { dot, cross, scale } from '../collision/vector';
 import { InvalidDeformation } from './nonlinear';
-import { shape, type Facet, type ShellResponse } from './shell';
-import { weighted } from './shell-reference';
+import { corners, shape, type Facet, type ShellResponse } from './shell';
+import { weighted, type PanelReference } from './shell-reference';
 import type { SplineWorkspace } from './spline-rotation';
 import { logarithmicShell, actualOffset, mixedOffset } from './shell-log';
 
@@ -290,28 +291,66 @@ function translation(out: ShellField, axis: Vector, dx: number[], fx: number[], 
 // The derivative along r varies along s on a general bilinear panel.
 // Resolve natural tangents into an orthonormal frame aligned with that
 // derivative. The Jacobian and normal are unchanged by this rotation.
-export function localSection(e: Facet, r: number, s: number) {
+export function localSection(e: Facet, r: number, s: number, ref?: PanelReference) {
   const basis = shape(e, r, s);
+  if (ref) {
+    // Use both actual three-dimensional tangents of the bilinear patch.
+    // The projected facet has already passed the orientation check.
+    const u = weighted(basis.dr, ref.offsets),
+      v = weighted(basis.ds, ref.offsets);
+    const normal = cross(u, v),
+      area = Math.hypot(...normal),
+      length = Math.hypot(...u);
+    const x = scale(u, 1 / length),
+      z = scale(normal, 1 / area),
+      y = cross(z, x);
+    return {
+      ...basis,
+      axes: { x, y, z },
+      xr: length,
+      yr: 0,
+      xs: dot(x, v),
+      ys: area / length,
+      jacobian: area,
+    };
+  }
   const { xr, yr, xs, ys, jacobian } = basis;
   const h = Math.hypot(xr, yr);
   const c = xr / h,
     b = yr / h;
   const x = e.x.map((v, i) => c * v + b * e.y[i]!);
   const y = e.y.map((v, i) => c * v - b * e.x[i]!);
-  return { ...basis, axes: { x, y }, xr: h, yr: 0, xs: c * xs + b * ys, ys: jacobian / h };
+  return { ...basis, axes: { x, y, z: e.z }, xr: h, yr: 0, xs: c * xs + b * ys, ys: jacobian / h };
 }
 
-/** Initial in-plane rotations of the four nodal material frames. */
-export function tangentRotations(e: Facet) {
+/** Nodal material rotations relative to the facet frame. */
+export function tangentRotations(e: Facet, ref?: PanelReference) {
+  if (ref) {
+    const basis = (a: { x: number[]; y: number[]; z: number[] }) =>
+      quaternionFromRotationMatrix([0, 1, 2].map((i) => [a.x[i]!, a.y[i]!, a.z[i]!]));
+    const inverse = quaternionConjugate(basis(e));
+    const frames = corners.map(([r, t]) =>
+      quaternionMultiply(basis(localSection(e, r, t, ref).axes), inverse)
+    );
+    // A signed reference lift must be the same in the current and
+    // undeformed interpolation, even on a tilted or reordered panel.
+    for (const [i, q] of frames.entries()) {
+      if (dot(q, frames[0]!) < 0) for (let j = 0; j < 4; j++) q[j] = -q[j]!;
+      for (let j = 0; j < i; j++)
+        if (!(dot(q, frames[j]!) > 1e-7))
+          throw new RangeError('Ambiguous Reissner reference orientation. Refine the panel.');
+    }
+    return frames;
+  }
   return [-1, -1, 1, 1].map((s) => {
     const { xr, yr } = shape(e, 0, s);
     return quaternionFromAxisAngle(e.z, Math.atan2(yr, xr));
   });
 }
 
-type Tie = { gradient: number[]; values: number[] };
+type Tie = { gradient: number[]; values: number[]; normal?: number[] };
 type Point = {
-  axes?: { x: number[]; y: number[] };
+  axes?: { x: number[]; y: number[]; z: number[] };
   n: number[];
   dx: number[];
   dy: number[];
@@ -341,8 +380,8 @@ export function reissnerGeometry(
     interpolation === 'normalized'
       ? normalized()
       : logarithmicShell(section, quaternions, reference, interpolation === 'chrono-10', work);
-  const transverse = ties.map(({ gradient, values }) => {
-    const d = interpolate(values).rotated(section.z);
+  const transverse = ties.map(({ gradient, values, normal }) => {
+    const d = interpolate(values).rotated(normal ?? section.z);
     const out = shellField();
     translation(out, d, gradient, weighted(gradient, positions));
     return out;
@@ -372,8 +411,8 @@ export function reissnerGeometry(
     rotationPart(data[5]!, ux, sign);
     rotationPart(data[9]!, vy, -1);
     rotationPart(data[9]!, ux, sign);
-    rotationPart(data[10]!, project(u, section.z), 1);
-    rotationPart(data[11]!, project(v, section.z), 1);
+    rotationPart(data[10]!, project(u, axes.z), 1);
+    rotationPart(data[11]!, project(v, axes.z), 1);
     for (let k = 0; k < 2; k++)
       for (const [i, tie] of transverse.entries()) {
         const w = shearWeights[k]![i]!,

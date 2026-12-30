@@ -1,3 +1,4 @@
+import { takesImpulse } from './partition';
 import { solveRows, type SolverBatch, type SolverBody } from './solver';
 import type { Island } from './partition';
 export { partition } from './partition';
@@ -31,10 +32,10 @@ function layout(batch: SolverBatch) {
   }
   const bodies = new Set<SolverBody>();
   for (const row of rows) {
-    if (row.a.inverseMass) bodies.add(row.a);
-    if (row.b.inverseMass) bodies.add(row.b);
-    if (row.coupled?.a.inverseMass) bodies.add(row.coupled.a);
-    if (row.coupled?.b.inverseMass) bodies.add(row.coupled.b);
+    if (takesImpulse(row.a)) bodies.add(row.a);
+    if (takesImpulse(row.b)) bodies.add(row.b);
+    if (row.coupled && takesImpulse(row.coupled.a)) bodies.add(row.coupled.a);
+    if (row.coupled && takesImpulse(row.coupled.b)) bodies.add(row.coupled.b);
   }
   return { bodies, rows, size: 6 * bodies.size + rows.length };
 }

@@ -1,4 +1,5 @@
 /** Optional frequency-based normal constraints with a separate relaxation pass. */
+import { takesImpulse } from './partition';
 import { applyImpulse, rowSpeed, type Row } from './solver';
 
 export interface ContactResponse {
@@ -38,7 +39,7 @@ export class NormalResponse {
 
   prepare(row: Row, depth: number, restitution: number, approach: number, threshold: number): Row {
     const { dt, settings } = this;
-    const fixed = !row.a.inverseMass || !row.b.inverseMass;
+    const fixed = !takesImpulse(row.a) || !takesImpulse(row.b);
     const frequency = Math.min(settings.hertz, 0.125 / dt) * (fixed ? 2 : 1);
     const omega = 2 * Math.PI * frequency;
     const damping = fixed && this.dims === 3 ? settings.dampingRatio : 2 * settings.dampingRatio;

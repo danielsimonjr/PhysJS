@@ -71,7 +71,8 @@ function singularSpatial(t: number[], moments: number[]) {
   const z = f(t[2]! * minor(3, 7, 4, 6));
   const determinant = f(f(x + y) + z);
   if (!Number.isFinite(determinant)) throw new RangeError('Box inertia determinant out of range');
-  if (determinant > 0) return false;
+  // Box3D 0.1.0 b3InvertT requires a determinant above 1000 × FLT_MIN.
+  if (determinant > 1000 * 2 ** -126) return false;
   // Allow the rounding of a positive semidefinite matrix stored in floats.
   // An indefinite tensor is invalid even though it could have the same inverse.
   if (t[0]! < 0 || t[4]! < 0 || t[8]! < 0) throw new RangeError('negative principal inertia');

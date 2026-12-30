@@ -16,6 +16,7 @@ import {
 } from '../src/index';
 import { nativeMass } from '../src/box-mass';
 import samples from './fixtures/singular-inertia.json';
+import rotors from './fixtures/spin-only.json';
 import timings from './fixtures/cached-inertia.json';
 import { commandsAfterFrame } from './box-frame';
 
@@ -96,4 +97,28 @@ it('restores a singular interval and rejects inconsistent local inverse data', (
   // First local inverse moment in the 0.1.0 float layout.
   bad.writeFloatLE(1, 48 + 317);
   expect(() => decodeBoxSnapshot(bad)).toThrow(/zero inertia/);
+});
+
+it('honours the native float inverse cutoff even for a well-conditioned tensor', () => {
+  for (const value of [1e-12, 2e-12, 3e-12, 1e-11]) {
+    const x = Math.fround(value);
+    const result = nativeMass([0, 0, 0], [x, 0, 0, 0, x, 0, 0, 0, x]);
+    expect(result.inertia).toEqual(value < 3e-12 ? [0, 0, 0] : [x, x, x]);
+  }
+});
+
+it('couples angular motion through a contact and a joint when inverse translational mass is zero', () => {
+  const recording = readFileSync(new URL('./fixtures/spin-only.b3rec', import.meta.url));
+  for (const advance of [step, createWasmStepper()]) {
+    const { world, bodies, history } = replayBoxRecording(recording, { advance });
+    const moving = Array.from(bodies.values()).filter((_, i) => i % 2 === 1);
+    expect(moving).toHaveLength(4);
+    for (const [j, frame] of rotors.entries()) {
+      seekFrame(world, history, j + 1);
+      for (const [i, h] of moving.entries()) {
+        expect(getLinearVelocity(world, h)[0]).toBe(frame[i]![0]);
+        expect(Math.abs(getAngularVelocity(world, h)[2]! - frame[i]![1]!)).toBeLessThan(5e-5);
+      }
+    }
+  }
 });

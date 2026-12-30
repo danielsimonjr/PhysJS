@@ -6,6 +6,7 @@
  * velocity phase instead.
  */
 
+import { takesImpulse } from '../dynamics/partition';
 import { transmissionGeometry } from './transmission';
 import { angularAxes, axisGeometry, linearAxes } from './axes';
 import {
@@ -633,7 +634,7 @@ export const jointRows: JointRowBuilder = (world, bodyOf, dt, response, deferCor
     if (modes.linear === 'spring' || joint.type === 'filter') continue;
     const a = bodyOf(joint.bodyA);
     const b = bodyOf(joint.bodyB);
-    if (a.inverseMass === 0 && b.inverseMass === 0 && !reactions.has(handle)) {
+    if (!takesImpulse(a) && !takesImpulse(b) && !reactions.has(handle)) {
       if (joint.reaction) reaction(world, handle, joint, [0, 0, 0], [0, 0, 0]);
       continue;
     }

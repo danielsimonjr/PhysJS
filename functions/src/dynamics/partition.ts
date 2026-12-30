@@ -1,5 +1,11 @@
 import type { SolverBatch, Row, SolverBody } from './solver';
 
+// A dynamic rotor may have zero inverse translational mass but retain
+// finite angular response. It must still connect the islands it drives.
+export function takesImpulse(body: SolverBody) {
+  return body.inverseMass !== 0 || body.rotationOnly === true;
+}
+
 export interface Island extends SolverBatch {
   extra: number;
   cost: number;
@@ -23,7 +29,7 @@ export function partition(batch: SolverBatch) {
     const a = row.a.source ?? row.a;
     const b = row.b.source ?? row.b;
     if (row.coupled) {
-      const active = [a, b, row.coupled.a, row.coupled.b].filter((body) => body.inverseMass);
+      const active = [a, b, row.coupled.a, row.coupled.b].filter(takesImpulse);
       if (active.length) {
         const x = root(active[0]!);
         for (const other of active.slice(1)) {
@@ -33,7 +39,7 @@ export function partition(batch: SolverBatch) {
       }
       return;
     }
-    if (!a.inverseMass || !b.inverseMass) return;
+    if (!takesImpulse(a) || !takesImpulse(b)) return;
     const x = root(a),
       y = root(b);
     if (x !== y) parent.set(y, x);
@@ -45,11 +51,11 @@ export function partition(batch: SolverBatch) {
     const a = row.a.source ?? row.a;
     const b = row.b.source ?? row.b;
     const key = root(
-      a.inverseMass
+      takesImpulse(a)
         ? a
-        : b.inverseMass || !row.coupled
+        : takesImpulse(b) || !row.coupled
           ? b
-          : row.coupled.a.inverseMass
+          : takesImpulse(row.coupled.a)
             ? row.coupled.a
             : row.coupled.b
     );

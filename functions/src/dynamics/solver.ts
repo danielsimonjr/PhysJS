@@ -34,7 +34,7 @@ import {
 import { AXES, add, cross, dot, length, scale, sub, unit, type Vec } from '../collision/vector';
 import { colliderPose, directionToWorld } from '../collision/pose';
 import { locksAt } from '../world/mobility';
-import { partition } from './partition';
+import { partition, takesImpulse } from './partition';
 import { requireSlot, disabledSlot } from '../world/handles';
 import { readColumn } from '../world/storage';
 import { worldInverseInertia } from './sample';
@@ -76,6 +76,7 @@ export interface SolverBody {
   readonly rotation: number[];
   readonly inverseMass: number;
   readonly inverseInertia: number[];
+  readonly rotationOnly?: boolean;
   readonly worldTensor?: readonly number[];
 }
 
@@ -122,7 +123,7 @@ const ZERO3 = (): number[] => [0, 0, 0];
 
 /** `R I^-1 R^T x` for a solver body; zero when the body does not respond. */
 const applyInverseInertia = (body: SolverBody, x: Vec): number[] =>
-  body.inverseMass === 0
+  !takesImpulse(body)
     ? ZERO3()
     : worldInverseInertia(
         body.rotation,
@@ -142,12 +143,15 @@ export function responds(world: World, slot: number): boolean {
   );
 }
 
-function solverBody(world: World, slot: number): SolverBody {
+function solverBody(world: World, slot: number, cached?: readonly number[]): SolverBody {
   const store = world.bodies;
   const read = (
     name: 'linearVelocity' | 'angularVelocity' | 'position' | 'rotation' | 'inverseInertia'
   ) => readColumn(store, name, slot, new Array<number>(BODY_FIELDS[name].components));
   const active = responds(world, slot);
+  const inverseMass = active ? store.fields.inverseMass[slot]! : 0;
+  const inverseInertia = active ? read('inverseInertia') : ZERO3();
+  const rotationOnly = active && !inverseMass && (cached ?? inverseInertia).some(Boolean);
   const lock = locksAt(world, slot);
   return {
     slot,
@@ -155,10 +159,12 @@ function solverBody(world: World, slot: number): SolverBody {
     w: read('angularVelocity'),
     position: read('position'),
     rotation: read('rotation'),
-    inverseMass: active ? store.fields.inverseMass[slot]! : 0,
+    inverseMass,
+    ...(rotationOnly && { rotationOnly }),
+    ...(cached && active && { worldTensor: cached }),
     locked: lock?.translation,
     angularLocked: lock?.rotation,
-    inverseInertia: active ? read('inverseInertia') : ZERO3(),
+    inverseInertia,
   };
 }
 
@@ -174,6 +180,7 @@ export function dominantView(
     ...source,
     source,
     inverseMass: 0,
+    rotationOnly: false,
     v: fixed ? ZERO3() : source.v,
     w: fixed ? ZERO3() : source.w,
   };
@@ -189,7 +196,7 @@ export const rowSpeed = (row: Row): number =>
 export function applyImpulse(row: Row, amount: number): void {
   if (amount === 0) return;
   const update = (body: SolverBody, angular: Vec, sign: number) => {
-    if (body.inverseMass === 0) return;
+    if (!takesImpulse(body)) return;
     const dv = scale(row.linear, sign * amount * body.inverseMass);
     if (body.locked)
       body.locked.forEach((x, k) => {
@@ -250,7 +257,7 @@ export function coupledRow(first: Row, second: Row, target: number): Row {
       [row.a, -1, row.angularA],
       [row.b, 1, row.angularB],
     ] as const) {
-      if (!body.inverseMass) continue;
+      if (!takesImpulse(body)) continue;
       const part = parts.get(body) ?? { linear: ZERO3(), angular: ZERO3() };
       part.linear = add(part.linear, scale(row.linear, sign));
       part.angular = add(part.angular, scale(angular, sign));
@@ -492,9 +499,7 @@ export function prepareConstraints(
     const slot = requireSlot(world.bodies, handle);
     let body = bodies.get(slot);
     if (body === undefined) {
-      body = solverBody(world, slot);
-      const worldTensor = worldTensors?.get(handle);
-      if (worldTensor) body = { ...body, worldTensor };
+      body = solverBody(world, slot, worldTensors?.get(handle));
       const extra = world.solver.bodyOptions?.get(handle)?.additionalPgsIterations;
       if (extra) body = { ...body, extra };
       bodies.set(slot, body);
@@ -509,14 +514,14 @@ export function prepareConstraints(
   for (const m of manifolds) {
     let a = bodyOf(m.bodyA);
     let b = bodyOf(m.bodyB);
-    if (a.inverseMass && b.inverseMass && world.solver.bodyOptions?.size) {
+    if (takesImpulse(a) && takesImpulse(b) && world.solver.bodyOptions?.size) {
       const left = world.solver.bodyOptions.get(m.bodyA);
       const right = world.solver.bodyOptions.get(m.bodyB);
       const difference = (left?.dominanceGroup ?? 0) - (right?.dominanceGroup ?? 0);
       if (difference > 0) a = dominantView(a, left?.dominanceMotion);
       if (difference < 0) b = dominantView(b, right?.dominanceMotion);
     }
-    if (a.inverseMass === 0 && b.inverseMass === 0) continue;
+    if (!takesImpulse(a) && !takesImpulse(b)) continue;
     const mix = overrides.get(m);
     const friction = material(world, m, 'friction', mix);
     const restitution = material(world, m, 'restitution', mix);
@@ -684,7 +689,7 @@ export function prepareConstraints(
   function writeVelocities() {
     const { linearVelocity, angularVelocity } = world.bodies.fields;
     for (const body of bodies.values()) {
-      if (body.inverseMass === 0) continue;
+      if (!takesImpulse(body)) continue;
       linearVelocity.set(body.v, body.slot * BODY_FIELDS.linearVelocity.components);
       angularVelocity.set(body.w, body.slot * BODY_FIELDS.angularVelocity.components);
     }

@@ -163,8 +163,7 @@ export function rigidRecovery(
       // The reference has a penetration response for spatial half-spaces,
       // but no local velocity constraints on their unbounded faces.
       const velocity = overlap.patch && !(isHalfSpace(c.shape) && source.s.world.dims === 3);
-      const axis =
-        source.s.world.dims === 3 && 'halfHeight' in c.shape ? overlap.patch?.direction : undefined;
+      const axis = source.s.world.dims === 2 ? undefined : overlap.patch?.direction;
       covered.set(i, velocity ? (axis ?? overlap.normal) : 'skip');
       active.set(collider, covered);
       hits.push({

@@ -18,6 +18,7 @@ import type {
   World,
 } from '@danielsimonjr/physjs-core';
 import { BoxInertia } from './box-inertia';
+import { dropBoxProxies } from './dynamics/box-topology';
 import { add, sub } from './collision/vector';
 import { BODY_FIELDS } from '@danielsimonjr/physjs-core';
 import { readWorldValue } from './world/planar';
@@ -38,6 +39,7 @@ import {
   clearBodyImpulses,
   principalCompound,
   recomputeMass,
+  reframeBoxColliders,
   setColliderShapes,
   setDensity,
 } from './world/colliders';
@@ -293,7 +295,7 @@ export class BoxMass {
       this.pending.add(handle);
       return [{ handle, shape: c.shape, contributesMass: false }];
     });
-    setColliderShapes(this.world, edits);
+    reframeBoxColliders(this.world, edits);
   }
 
   prune() {
@@ -434,7 +436,7 @@ export class BoxMass {
         },
       ];
     });
-    setColliderShapes(world, edits);
+    reframeBoxColliders(world, edits, !!before || !!frame);
     if (!before && !frame) return;
     if (world.dims === 2) {
       const move = chainTranslation(frame, before);
@@ -465,7 +467,9 @@ export class BoxMass {
   rebuild(body: BodyHandle) {
     if (getBodyType(this.world, body) !== 'dynamic') return;
     this.reframe(body);
-    recomputeMass(this.world, body);
+    // reframe has already cleared stale local anchors if the axes moved.
+    const { box2D, box3D } = this.world.solver;
+    recomputeMass(this.world, body, !!(box2D || box3D));
     this.inertia.pending.delete(body);
     this.sync(body);
   }
@@ -511,6 +515,8 @@ export class BoxMass {
 
   type(body: BodyHandle, type: BodyTypeName) {
     if (type === getBodyType(this.world, body)) return;
+    // Retyping destroys the native contacts even on massless bodies.
+    dropBoxProxies(this.world, (h) => this.world.colliders.byHandle.get(h)?.body === body);
     this.hold(body);
     this.inertia.pending.delete(body);
     // Native flags belong to the body, independently of its solver set.

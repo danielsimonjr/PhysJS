@@ -1464,22 +1464,26 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
     options.sleepOrder === 'box'
       ? new BoxIslands(world, bodies, awake!, masses.frames, sweepState?.sleep)
       : undefined;
-  const tree = sweepState && sweepDiscovery(world, shapeParts, sweepState);
+  const traversal = sweepState ?? (proxies ? options.proxyState?.traversal : undefined);
+  const tree = traversal && sweepDiscovery(world, shapeParts, traversal);
   const launchBounds = callbacks ? structuredClone(new Map(sweepState?.launchBounds)) : undefined;
   const discovery =
-    orderedSweeps || (mixed && world.dims === 3)
+    orderedSweeps ||
+    (mixed && world.dims === 3) ||
+    (proxies && (tree || !options.proxyState?.shapes.size))
       ? new SpatialDiscovery(
           world,
           shapeParts,
           tree,
-          sweepState?.bodyShapes,
+          traversal?.bodyShapes,
           awake,
-          (directed || callbacks) && world.dims === 3
+          (directed || callbacks || proxies) && world.dims === 3
             ? { frames: masses.frames, filters: shapeFilters }
             : undefined,
           launchBounds
         )
       : undefined;
+  proxies?.validate(discovery);
   const contacts =
     options.contactSubscriptions === 'creation'
       ? new BoxContactEvents(
@@ -1804,8 +1808,8 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
           frameDuration = r.number();
           passes = r.int();
           if (frameDuration > 0) islands?.begin();
-          proxies?.refresh();
           discovery?.prepare();
+          proxies?.refresh(discovery);
           if (afterFrame) hints?.nextFrame();
           const crossings = frame(
             world,
@@ -1864,7 +1868,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
             contactHistory.delete(index - history.capacity);
           }
           if (proxies) {
-            proxyHistory.set(index, proxies.checkpoint());
+            proxyHistory.set(index, proxies.checkpoint(discovery, sweepStateHistory.get(index)));
             proxyHistory.delete(index - history.capacity);
           }
           filterHistory.set(index, new Map(shapeFilters));

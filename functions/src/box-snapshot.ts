@@ -1208,7 +1208,8 @@ function restore(
   historicalMisses = false,
   admission = false,
   recycling = false,
-  deferLocks = false
+  deferLocks = false,
+  proxyTraversal = false
 ) {
   const { pendingSplit, ...config } = configuration(r);
   const bodyPool = r.pool(),
@@ -1276,7 +1277,9 @@ function restore(
   const statics = new Map<BodyHandle, { canSleep: boolean; threshold: number }>();
   const awakeBodies = orderedSweeps ? new Array<BodyHandle>(sets[2]!.sims.count) : undefined;
   const bodyShapes =
-    orderedSweeps || r.planar ? new Map<BodyHandle, readonly bigint[]>() : undefined;
+    orderedSweeps || proxyTraversal || r.planar
+      ? new Map<BodyHandle, readonly bigint[]>()
+      : undefined;
   const surfaces = new Map<ColliderHandle, BoxSurface>();
   for (let i = 0; i < rows.count; i++) {
     const base = rows.start + i * r.layout.bodySize;
@@ -1376,7 +1379,7 @@ function restore(
       colors: graphColors,
       joints: new Map(),
     };
-  const proxyState = r.planar ? undefined : readProxies(r, proxySlots, shapeIds, data);
+  let proxyState = r.planar ? undefined : readProxies(r, proxySlots, shapeIds, data);
   const planar =
     r.planar && (admission || orderedSweeps)
       ? readPlanarDiscovery(r, data.treeOffsets, shapeIds, shapeParts)
@@ -1389,9 +1392,11 @@ function restore(
       }
     : undefined;
   const discovery =
-    (world.solver.box3D || orderedSweeps) && data.moveQueue
+    (world.solver.box3D || orderedSweeps || proxyTraversal) && data.moveQueue
       ? readDiscovery(r, data.treeOffsets, data.moveQueue, proxySlots, shapeParts, proxyState!)
       : undefined;
+  if (proxyTraversal && proxyState && discovery)
+    proxyState = { ...proxyState, traversal: { dims: 3, discovery, bodyShapes: bodyShapes! } };
   if (world.solver.box3D && discovery) world.solver.box3D.discovery = discovery;
   // A populated image may contain newly inserted solids that still
   // need filtering, as well as stationary pairs vetoed before recording.
@@ -1560,6 +1565,7 @@ export function decodeBoxSnapshot(
     | 'reportJointReactions'
     | 'reportHitEvents'
     | 'reportContactEvents'
+    | 'pairDiscovery'
     | 'sensorTiming'
     | 'sensorCallbacks'
     | 'sensorMissReplay'
@@ -1619,10 +1625,12 @@ export function decodeBoxSnapshot(
       historicalMisses,
       admission,
       recycling,
-      options.motionLockTiming === 'box'
+      options.motionLockTiming === 'box',
+      dims === 3 && options.pairDiscovery !== 'groups'
     );
     return {
       ...initial,
+      ...(options.pairDiscovery !== undefined && { pairDiscovery: options.pairDiscovery }),
       ...(options.toiRefinement !== undefined && { toiRefinement: options.toiRefinement }),
       ...(admission && { contactCallbacks: 'box' as const }),
       ...(recycling && { contactRecycling: 'box' as const }),
@@ -1690,7 +1698,12 @@ export function replayBoxRecording(
     readonly integrator?: World['integrator'];
   } = {}
 ) {
-  const initial = decodeBoxSnapshot(source, options);
+  // A standalone decoder can later be paired with either discovery mode.
+  // Ordinary end-to-end playback has no need to import a second broadphase.
+  const initial = decodeBoxSnapshot(source, {
+    ...options,
+    pairDiscovery: options.pairDiscovery ?? 'groups',
+  });
   const { world, bodies, chains, jointState, shapeParts, continuous, hitSpeedThreshold } = initial;
   return replayBoxCommands(source, world, {
     ...options,

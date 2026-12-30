@@ -42,7 +42,7 @@ The codebase is organized into the following modules:
 - **core**: 3 files
 - **core/catalog**: 11 files
 - **core/types**: 9 files
-- **functions**: 112 files
+- **functions**: 114 files
 - **functions/collision**: 53 files
 - **functions/continuum**: 130 files
 - **functions/dynamics**: 21 files
@@ -795,11 +795,13 @@ The codebase is organized into the following modules:
 | `./box-proxy-tree` | `ProxyTree, Discovery` | Import |
 | `./box-snapshot` | `Image` | Import (type-only) |
 | `./box-awake` | `AwakeOrder` | Import (type-only) |
+| `./box-mass` | `getBoxBodyPose` | Import |
+| `./box-sensor-geometry` | `SensorGeometry` | Import (type-only) |
 | `./world/bodies` | `getBodyType, isBodyEnabled` | Import |
 
 **Exports:**
 - Classes: `SpatialDiscovery`
-- Functions: `readPlanarDiscovery`, `readDiscovery`
+- Functions: `readPlanarDiscovery`, `readDiscovery`, `spatialSensorBounds`
 
 ---
 
@@ -862,12 +864,12 @@ The codebase is organized into the following modules:
 
 ---
 
-### `functions/src/box-filters.ts` - box-filters module
+### `functions/src/box-filters.ts` - Local bounds belong to the checkpoint. Keep their arrays out of host callbacks.
 
 **Workspace Dependencies:**
 | Package | Import |
 |---------|--------|
-| `@danielsimonjr/physjs-core` | `BodyHandle, ColliderHandle, ColliderRecord, ContactManifold, InteractionGroups, World` |
+| `@danielsimonjr/physjs-core` | `Aabb, BodyHandle, ColliderHandle, ColliderRecord, ContactManifold, InteractionGroups, World` |
 
 **Internal Dependencies:**
 | File | Imports | Type |
@@ -893,7 +895,7 @@ The codebase is organized into the following modules:
 **Workspace Dependencies:**
 | Package | Import |
 |---------|--------|
-| `@danielsimonjr/physjs-core` | `ColliderDescriptor` |
+| `@danielsimonjr/physjs-core` | `Aabb, ColliderDescriptor` |
 
 **Internal Dependencies:**
 | File | Imports | Type |
@@ -904,7 +906,7 @@ The codebase is organized into the following modules:
 | `./collision/shapes` | `roundedPolygon` | Import |
 
 **Exports:**
-- Interfaces: `BoxQueryTag`
+- Interfaces: `BoxQueryTag`, `BoxSensorGeometry`
 - Functions: `boxRegistry`, `boxPartFilters`, `boxGeometry`
 
 ---
@@ -1324,7 +1326,7 @@ The codebase is organized into the following modules:
 | `./dynamics/sleep` | `isSleeping, wakeBody` | Import |
 | `./world/bodies` | `addBody, getBodyType, getPosition, getRotation, isBodyEnabled, removeBody, changeBodyEnabled, setAngularVelocity, setLinearVelocity, setPosition, setRotation` | Import |
 | `./world/colliders` | `removeColliders, setColliderShapes, setColliderEventThresholds, setColliderMaterial, setCollisionGroups` | Import |
-| `./box-geometry` | `boxGeometry, boxPartFilters, boxRegistry, BoxQueryTag` | Import |
+| `./box-geometry` | `boxGeometry, boxPartFilters, boxRegistry, BoxSensorGeometry, BoxQueryTag` | Import |
 | `./box-queries` | `queryKind, readBoxQuery, BoxQuery` | Import |
 | `./box-joint-image` | `BoxJointState` | Import (type-only) |
 | `./box-material` | `bindSurfaces, withUnusedSlotZero, boxSurface, boxMixer, boxMaterialEdits, BoxMaterialEdit, coefficients, BoxSurface, BoxMixCallback` | Import |
@@ -1487,7 +1489,7 @@ The codebase is organized into the following modules:
 | `./box-inertia` | `hasPendingInertia` | Import |
 | `./box-joints` | `BoxJoints` | Import |
 | `./world/chains` | `addChain, getChainSegments` | Import |
-| `./box-geometry` | `boxGeometry, boxPartFilters, boxRegistry` | Import |
+| `./box-geometry` | `boxGeometry, boxPartFilters, boxRegistry, BoxSensorGeometry` | Import |
 | `./box-recording` | `boxMaterial, openBoxFile, checkBoxCorners, checkBoxWeldSolver, checkBoxOrder, checkSensorTiming, checkSweepOrder, checkBoxContactSubscriptions, Payload, replayBoxCommands, BoxReplayOptions` | Import |
 | `./collision/recycle` | `setBodyContactRecycling` | Import |
 | `./world/bodies` | `addBody, isBodyEnabled, refreshDerived, writeMassProperties` | Import |
@@ -2268,11 +2270,13 @@ The codebase is organized into the following modules:
 | `./scenario` | `createScenario, getScenarioChain, getScenarioVoxelGrid, LoadedController, LoadedScenario, Scenario` | Import |
 | `./multibody/scenario` | `scenarioReducedState` | Import |
 | `./soft-separation` | `packSeparations, restoreSeparations` | Import |
-| `./soft-separation` | `separateScenarioSoftBody` | Re-export |
+| `./soft-scenario-step` | `*` | Re-export |
+| `./soft-separation` | `separateScenarioSoftBody, scenarioSoftOrigin, scenarioSoftPieces` | Re-export |
 | `./soft-scenario` | `skinNames, packSoftBodies, unpackSoftBodies` | Import |
 | `./soft-cluster-scenario` | `packSoftClusters, unpackSoftClusters, packSoftClusterJoints, unpackSoftClusterJoints` | Import |
 | `./dynamics/ray-vehicle` | `getRayVehicleState, setRayVehicleState, RayVehicleState` | Import |
 | `./vehicle` | `getVehicleState, setVehicleState, VehicleState` | Import |
+| `./vehicle-powertrain` | `setPowertrainState, PowertrainState` | Import |
 | `./tracks` | `TrackState` | Import (type-only) |
 | `./vehicle-suspension` | `checkStruts` | Import |
 | `./soil` | `validateSoilLoads, Soil` | Import |
@@ -2285,7 +2289,7 @@ The codebase is organized into the following modules:
 
 **Exports:**
 - Functions: `snapshotScenario`, `restoreScenario`
-- Re-exports: `separateScenarioSoftBody`
+- Re-exports: `* from ./soft-scenario-step`, `separateScenarioSoftBody`, `scenarioSoftOrigin`, `scenarioSoftPieces`
 
 ---
 
@@ -2451,6 +2455,22 @@ The codebase is organized into the following modules:
 
 ---
 
+### `functions/src/soft-scenario-step.ts` - soft-scenario-step module
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./scenario` | `LoadedScenario` | Import (type-only) |
+| `./continuum/soft-step` | `stepSoftBodies, SoftStepOptions, SoftStepReport` | Import |
+| `./continuum/soft-pieces` | `SoftPiece` | Import (type-only) |
+| `./soft-separation` | `divideAfterStep` | Import |
+
+**Exports:**
+- Interfaces: `ScenarioSoftStepReport`, `ScenarioSoftStepOptions`
+- Functions: `stepScenarioSoftBodies`
+
+---
+
 ### `functions/src/soft-scenario.ts` - A single owner may have multiple distinct named collision or rendering meshes.
 
 **Workspace Dependencies:**
@@ -2491,10 +2511,10 @@ The codebase is organized into the following modules:
 | `./scenario` | `LoadedScenario` | Import (type-only) |
 | `./soft-scenario` | `packSoftBodies, unpackSoftBodies, SoftHistory` | Import |
 | `./continuum/soft-cut` | `softPieces` | Import |
-| `./continuum/soft-pieces` | `separateSoftPieces, SoftPiece` | Import |
+| `./continuum/soft-pieces` | `fractureGroups, transferSoftPieces, SoftPiece` | Import |
 
 **Exports:**
-- Functions: `separateScenarioSoftBody`, `packSeparations`, `restoreSeparations`
+- Functions: `separateScenarioSoftBody`, `packSeparations`, `restoreSeparations`, `scenarioSoftOrigin`, `scenarioSoftPieces`, `divideAfterStep`
 
 ---
 
@@ -2757,6 +2777,20 @@ The codebase is organized into the following modules:
 
 ---
 
+### `functions/src/track-differential.ts` - track-differential module
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./continuum/common` | `fields, scalar` | Import |
+| `./vehicle-powertrain` | `CVTPowertrainOptions, MappedPowertrainOptions` | Import (type-only) |
+
+**Exports:**
+- Interfaces: `TrackDrivelineOptions`, `TrackDifferentialInput`, `TrackDifferentialTelemetry`
+- Functions: `trackDifferential`
+
+---
+
 ### `functions/src/track-drive.ts` - Build two belts, a freely rotating input and three friction packs atomically.
 
 **Workspace Dependencies:**
@@ -2804,16 +2838,19 @@ The codebase is organized into the following modules:
 | `./dynamics/solver` | `COMBINERS` | Import |
 | `./dynamics/pending-loads` | `PendingLoads, requireEnabledChassis` | Import |
 | `./dynamics/actions` | `velocityAtPoint` | Import |
+| `./track-differential` | `trackDifferential, TrackDifferentialTelemetry, TrackDrivelineOptions` | Import |
+| `./vehicle-powertrain` | `createMappedPowertrain, previewPowertrain, MappedPowertrain, PowertrainInput, PowertrainTelemetry` | Import |
 | `./world/bodies` | `getBodyType, getMass` | Import |
 | `./soil` | `applySoil, previewSoil, soilPressureAt, soilSample, Soil, SoilContact` | Import |
 | `./articulated-track` | `*` | Re-export |
 | `./track-drive` | `*` | Re-export |
+| `./track-differential` | `*` | Re-export |
 
 **Exports:**
 - Interfaces: `TrackedVehicleOptions`, `TrackedVehicleInput`, `TrackState`, `TrackedVehicle`, `TrackShoePose`, `TrackContact`, `TrackTelemetry`, `TrackedVehicleTelemetry`
 - Types: `TrackSide`
 - Functions: `createTrackedVehicle`, `trackShoePoses`, `applyTrackedVehicle`
-- Re-exports: `* from ./articulated-track`, `* from ./track-drive`
+- Re-exports: `* from ./articulated-track`, `* from ./track-drive`, `* from ./track-differential`
 
 ---
 
@@ -5865,7 +5902,7 @@ The codebase is organized into the following modules:
 
 ---
 
-### `functions/src/continuum/hexahedron.ts` - Per-axis Bernstein lines and derivative values are common to every cell.
+### `functions/src/continuum/hexahedron.ts` - Quadratic serendipity basis. Each edge midpoint carries one
 
 **Internal Dependencies:**
 | File | Imports | Type |
@@ -7088,11 +7125,12 @@ The codebase is organized into the following modules:
 
 ---
 
-### `functions/src/continuum/soft-pieces.ts` - soft-pieces module
+### `functions/src/continuum/soft-pieces.ts` - Native tear events keep the part with the greatest original material
 
 **Internal Dependencies:**
 | File | Imports | Type |
 |------|---------|------|
+| `../collision/vector` | `cross, length, sub` | Import |
 | `./soft-body` | `SoftBody` | Import (type-only) |
 | `./soft-cut` | `softPieces` | Import |
 | `./soft-plastic` | `packCellFlow, restoreCellFlow` | Import |
@@ -7103,7 +7141,7 @@ The codebase is organized into the following modules:
 
 **Exports:**
 - Interfaces: `SoftPiece`
-- Functions: `separateSoftPieces`
+- Functions: `separateSoftPieces`, `fractureGroups`, `transferSoftPieces`
 
 ---
 
@@ -10719,8 +10757,8 @@ The codebase is organized into the following modules:
 
 | File | Imports From | Exports To |
 |------|--------------|------------|
-| `functions/src/collision/vector` | 0 files | 202 files |
-| `functions/src/continuum/common` | 1 file | 159 files |
+| `functions/src/collision/vector` | 0 files | 203 files |
+| `functions/src/continuum/common` | 1 file | 160 files |
 | `functions/src/index` | 108 files | 0 files |
 | `functions/src/collision/pose` | 3 files | 104 files |
 | `functions/src/world/validate` | 0 files | 105 files |
@@ -10731,8 +10769,8 @@ The codebase is organized into the following modules:
 | `functions/src/dynamics/solver` | 14 files | 40 files |
 | `functions/src/continuum/nonlinear` | 4 files | 48 files |
 | `functions/src/continuum/index` | 50 files | 1 file |
+| `functions/src/scenario` | 35 files | 14 files |
 | `functions/src/world/colliders` | 23 files | 26 files |
-| `functions/src/scenario` | 35 files | 13 files |
 | `functions/src/box-recording` | 37 files | 6 files |
 | `functions/src/dynamics/actions` | 10 files | 33 files |
 | `functions/src/collision/queries` | 24 files | 16 files |
@@ -10747,7 +10785,7 @@ The codebase is organized into the following modules:
 | `functions/src/continuum/solid` | 14 files | 17 files |
 | `functions/src/continuum/structure` | 8 files | 22 files |
 | `functions/src/box-snapshot` | 25 files | 3 files |
-| `functions/src/continuum/soft-step` | 25 files | 2 files |
+| `functions/src/continuum/soft-step` | 25 files | 3 files |
 | `functions/src/continuum/spatial-beam` | 21 files | 6 files |
 | `functions/src/multibody/scene` | 20 files | 7 files |
 | `functions/src/world/continuous` | 23 files | 4 files |
@@ -10757,8 +10795,8 @@ The codebase is organized into the following modules:
 | `functions/src/collision/narrowphase` | 5 files | 19 files |
 | `functions/src/world/mobility` | 7 files | 17 files |
 | `functions/src/box-continuous` | 22 files | 1 file |
+| `functions/src/box-mass` | 11 files | 12 files |
 | `functions/src/collision/proxy` | 4 files | 19 files |
-| `functions/src/collision/shape-kernels` | 9 files | 14 files |
 
 ---
 
@@ -10866,7 +10904,7 @@ graph TD
         N34[box-contact-events]
         N35[box-contacts]
         N36[box-continuous]
-        N37[...102 more]
+        N37[...104 more]
     end
 
     subgraph Functions/collision
@@ -11065,17 +11103,17 @@ graph TD
 
 | Category | Count |
 |----------|-------|
-| Total Source Files | 984 |
+| Total Source Files | 992 |
 | Subsystems | 13 |
-| Total Lines of Code | 238226 |
-| Total Exports | 4164 |
-| Total Re-exports | 1083 |
+| Total Lines of Code | 240005 |
+| Total Exports | 4180 |
+| Total Re-exports | 1087 |
 | Total Classes | 31 |
-| Total Interfaces | 916 |
-| Total Functions | 1851 |
+| Total Interfaces | 922 |
+| Total Functions | 1859 |
 | Total Type Guards | 11 |
 | Total Enums | 0 |
-| Type-only Imports | 662 |
+| Type-only Imports | 666 |
 | Runtime Cyclic Components | 4 |
 | Type-only Cyclic Components | 20 |
 | Files in Runtime Cycles | 41 |

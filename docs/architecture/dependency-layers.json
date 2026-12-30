@@ -2461,6 +2461,19 @@
             "typeOnly": true
           },
           {
+            "file": "./box-mass",
+            "imports": [
+              "getBoxBodyPose"
+            ]
+          },
+          {
+            "file": "./box-sensor-geometry",
+            "imports": [
+              "SensorGeometry"
+            ],
+            "typeOnly": true
+          },
+          {
             "file": "./world/bodies",
             "imports": [
               "getBodyType",
@@ -2483,6 +2496,7 @@
         "exports": [
           "readPlanarDiscovery",
           "readDiscovery",
+          "spatialSensorBounds",
           "SpatialDiscovery"
         ],
         "classes": [
@@ -2490,7 +2504,8 @@
         ],
         "functions": [
           "readPlanarDiscovery",
-          "readDiscovery"
+          "readDiscovery",
+          "spatialSensorBounds"
         ]
       },
       "functions/src/box-drive-impulse.ts": {
@@ -2663,7 +2678,7 @@
         ]
       },
       "functions/src/box-filters.ts": {
-        "description": "box-filters module",
+        "description": "Local bounds belong to the checkpoint. Keep their arrays out of host callbacks.",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
@@ -2693,6 +2708,7 @@
             "package": "@danielsimonjr/physjs-core",
             "directory": "core",
             "imports": [
+              "Aabb",
               "BodyHandle",
               "ColliderHandle",
               "ColliderRecord",
@@ -2778,6 +2794,7 @@
             "package": "@danielsimonjr/physjs-core",
             "directory": "core",
             "imports": [
+              "Aabb",
               "ColliderDescriptor"
             ]
           }
@@ -2788,7 +2805,8 @@
           "boxGeometry"
         ],
         "interfaces": [
-          "BoxQueryTag"
+          "BoxQueryTag",
+          "BoxSensorGeometry"
         ],
         "functions": [
           "boxRegistry",
@@ -4265,6 +4283,7 @@
               "boxGeometry",
               "boxPartFilters",
               "boxRegistry",
+              "BoxSensorGeometry",
               "BoxQueryTag"
             ]
           },
@@ -4953,7 +4972,8 @@
             "imports": [
               "boxGeometry",
               "boxPartFilters",
-              "boxRegistry"
+              "boxRegistry",
+              "BoxSensorGeometry"
             ]
           },
           {
@@ -8894,9 +8914,18 @@
             ]
           },
           {
+            "file": "./soft-scenario-step",
+            "imports": [
+              "*"
+            ],
+            "reExport": true
+          },
+          {
             "file": "./soft-separation",
             "imports": [
-              "separateScenarioSoftBody"
+              "separateScenarioSoftBody",
+              "scenarioSoftOrigin",
+              "scenarioSoftPieces"
             ],
             "reExport": true
           },
@@ -8931,6 +8960,13 @@
               "getVehicleState",
               "setVehicleState",
               "VehicleState"
+            ]
+          },
+          {
+            "file": "./vehicle-powertrain",
+            "imports": [
+              "setPowertrainState",
+              "PowertrainState"
             ]
           },
           {
@@ -9001,11 +9037,16 @@
         "workspaceDependencies": [],
         "exports": [
           "separateScenarioSoftBody",
+          "scenarioSoftOrigin",
+          "scenarioSoftPieces",
           "snapshotScenario",
           "restoreScenario"
         ],
         "reExported": [
-          "separateScenarioSoftBody"
+          "* from ./soft-scenario-step",
+          "separateScenarioSoftBody",
+          "scenarioSoftOrigin",
+          "scenarioSoftPieces"
         ],
         "functions": [
           "snapshotScenario",
@@ -9725,6 +9766,52 @@
           "unpackSoftClusterJoints"
         ]
       },
+      "functions/src/soft-scenario-step.ts": {
+        "description": "soft-scenario-step module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./scenario",
+            "imports": [
+              "LoadedScenario"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./continuum/soft-step",
+            "imports": [
+              "stepSoftBodies",
+              "SoftStepOptions",
+              "SoftStepReport"
+            ]
+          },
+          {
+            "file": "./continuum/soft-pieces",
+            "imports": [
+              "SoftPiece"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./soft-separation",
+            "imports": [
+              "divideAfterStep"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "stepScenarioSoftBodies"
+        ],
+        "interfaces": [
+          "ScenarioSoftStepReport",
+          "ScenarioSoftStepOptions"
+        ],
+        "functions": [
+          "stepScenarioSoftBodies"
+        ]
+      },
       "functions/src/soft-scenario.ts": {
         "description": "A single owner may have multiple distinct named collision or rendering meshes.",
         "externalDependencies": [],
@@ -9896,7 +9983,8 @@
           {
             "file": "./continuum/soft-pieces",
             "imports": [
-              "separateSoftPieces",
+              "fractureGroups",
+              "transferSoftPieces",
               "SoftPiece"
             ]
           }
@@ -9905,12 +9993,18 @@
         "exports": [
           "separateScenarioSoftBody",
           "packSeparations",
-          "restoreSeparations"
+          "restoreSeparations",
+          "scenarioSoftOrigin",
+          "scenarioSoftPieces",
+          "divideAfterStep"
         ],
         "functions": [
           "separateScenarioSoftBody",
           "packSeparations",
-          "restoreSeparations"
+          "restoreSeparations",
+          "scenarioSoftOrigin",
+          "scenarioSoftPieces",
+          "divideAfterStep"
         ]
       },
       "functions/src/soil-flow.ts": {
@@ -10789,6 +10883,40 @@
           "estimateTMsimpleTire"
         ]
       },
+      "functions/src/track-differential.ts": {
+        "description": "track-differential module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./continuum/common",
+            "imports": [
+              "fields",
+              "scalar"
+            ]
+          },
+          {
+            "file": "./vehicle-powertrain",
+            "imports": [
+              "CVTPowertrainOptions",
+              "MappedPowertrainOptions"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "trackDifferential"
+        ],
+        "interfaces": [
+          "TrackDrivelineOptions",
+          "TrackDifferentialInput",
+          "TrackDifferentialTelemetry"
+        ],
+        "functions": [
+          "trackDifferential"
+        ]
+      },
       "functions/src/track-drive.ts": {
         "description": "Build two belts, a freely rotating input and three friction packs atomically.",
         "externalDependencies": [],
@@ -10985,6 +11113,24 @@
             ]
           },
           {
+            "file": "./track-differential",
+            "imports": [
+              "trackDifferential",
+              "TrackDifferentialTelemetry",
+              "TrackDrivelineOptions"
+            ]
+          },
+          {
+            "file": "./vehicle-powertrain",
+            "imports": [
+              "createMappedPowertrain",
+              "previewPowertrain",
+              "MappedPowertrain",
+              "PowertrainInput",
+              "PowertrainTelemetry"
+            ]
+          },
+          {
             "file": "./world/bodies",
             "imports": [
               "getBodyType",
@@ -11015,6 +11161,13 @@
               "*"
             ],
             "reExport": true
+          },
+          {
+            "file": "./track-differential",
+            "imports": [
+              "*"
+            ],
+            "reExport": true
           }
         ],
         "workspaceDependencies": [
@@ -11036,7 +11189,8 @@
         ],
         "reExported": [
           "* from ./articulated-track",
-          "* from ./track-drive"
+          "* from ./track-drive",
+          "* from ./track-differential"
         ],
         "interfaces": [
           "TrackedVehicleOptions",
@@ -21985,7 +22139,7 @@
         ]
       },
       "functions/src/continuum/hexahedron.ts": {
-        "description": "Per-axis Bernstein lines and derivative values are common to every cell.",
+        "description": "Quadratic serendipity basis. Each edge midpoint carries one",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
@@ -26352,10 +26506,18 @@
         ]
       },
       "functions/src/continuum/soft-pieces.ts": {
-        "description": "soft-pieces module",
+        "description": "Native tear events keep the part with the greatest original material",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "../collision/vector",
+            "imports": [
+              "cross",
+              "length",
+              "sub"
+            ]
+          },
           {
             "file": "./soft-body",
             "imports": [
@@ -26404,13 +26566,17 @@
         ],
         "workspaceDependencies": [],
         "exports": [
-          "separateSoftPieces"
+          "separateSoftPieces",
+          "fractureGroups",
+          "transferSoftPieces"
         ],
         "interfaces": [
           "SoftPiece"
         ],
         "functions": [
-          "separateSoftPieces"
+          "separateSoftPieces",
+          "fractureGroups",
+          "transferSoftPieces"
         ]
       },
       "functions/src/continuum/soft-plastic.ts": {
@@ -39935,6 +40101,7 @@
         "functions/src/shell-interface.ts",
         "functions/src/shell-tire.ts",
         "functions/src/soft-cluster-scenario.ts",
+        "functions/src/soft-scenario-step.ts",
         "functions/src/soft-scenario.ts",
         "functions/src/soft-separation.ts",
         "functions/src/soil-flow.ts",
@@ -39949,6 +40116,7 @@
         "functions/src/tires.ts",
         "functions/src/tmeasy.ts",
         "functions/src/tmsimple.ts",
+        "functions/src/track-differential.ts",
         "functions/src/track-drive.ts",
         "functions/src/tracks.ts",
         "functions/src/tread-state.ts",

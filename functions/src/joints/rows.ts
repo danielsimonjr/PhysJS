@@ -162,7 +162,7 @@ function radial(
   correction: number,
   rope: boolean
 ): Row[] {
-  const driven = joint.motor || joint.axisSpring || joint.limits;
+  const driven = joint.motor || joint.servo || joint.axisSpring || joint.limits;
   const elastic = rope && joint.stiffness > 0;
   if (!driven && !elastic && joint.restLength === 0)
     return frameRows(joint, a, b, dt, correction, false, true);

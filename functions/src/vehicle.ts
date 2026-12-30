@@ -29,12 +29,23 @@ import {
 } from './vehicle-suspension';
 export {
   getVehicleSuspensionState,
+  getVehicleAntiRollState,
   setVehicleEnabled,
   detachVehicleSuspension,
   type VehicleStrut,
   type VehicleSuspensionOptions,
   type VehicleSuspensionState,
 } from './vehicle-suspension';
+
+export type {
+  VehicleAntiRollArm,
+  VehicleAntiRollArmState,
+  VehicleAntiRollOptions,
+  VehicleAntiRollState,
+  VehicleAxles,
+  VehicleShockOptions,
+  VehicleShockState,
+} from './vehicle-axle';
 
 export type {
   VehicleArmOptions,
@@ -543,7 +554,7 @@ function inertialWheels(
       const velocity = conveyor ? sub(relative, conveyor) : relative;
       const compression =
         strut && hub
-          ? strutTarget(world, strut) - dot(sub(hub, mount), down)
+          ? strutTarget(world, strut, o.restLength) - dot(sub(hub, mount), down)
           : (sampled?.compression ??
             Math.min(o.restLength, o.radius + o.restLength - hit.distance));
       const depth = envelope?.depth ?? (hub ? Math.max(0, o.radius - hit.distance) : undefined);

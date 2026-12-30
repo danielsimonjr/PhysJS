@@ -6,7 +6,7 @@ import {
   type World,
 } from '@danielsimonjr/physjs-core';
 import { bodyPose, directionToWorld, pointToWorld } from './collision/pose';
-import { add, dot, scale, sub, unit } from './collision/vector';
+import { add, dot, length, scale, sub, unit } from './collision/vector';
 import { fields, scalar } from './continuum/common';
 import { velocityAtPoint } from './dynamics/actions';
 import {
@@ -25,6 +25,19 @@ import {
   type VehicleWishbone,
   type VehicleWishboneState,
 } from './vehicle-wishbone';
+import {
+  barState,
+  checkedAxles,
+  checkAxles,
+  mountAxles,
+  shockState,
+  type VehicleAntiRollArm,
+  type VehicleAntiRollOptions,
+  type VehicleAxles,
+  type VehicleAntiRollState,
+  type VehicleShockOptions,
+  type VehicleShockState,
+} from './vehicle-axle';
 import type { Vehicle, VehicleOptions } from './vehicle';
 import {
   addBody,
@@ -53,6 +66,10 @@ export interface VehicleSuspensionOptions {
   readonly limits?: readonly number[];
   /** Two physical control arms and an upright in place of a sliding guide. */
   readonly wishbone?: VehicleWishboneOptions;
+  /** Replace the guided spring by an axial spring-damper between two physical eyes. */
+  readonly shock?: VehicleShockOptions;
+  /** Independent settings for the front and rear torsion bars. */
+  readonly antiRoll?: VehicleAxles<VehicleAntiRollOptions>;
 }
 
 /** Live rigid-body and joint handles, owned by the world. */
@@ -60,6 +77,9 @@ export interface VehicleStrut {
   readonly body: BodyHandle;
   readonly joint: JointHandle;
   readonly wishbone?: VehicleWishbone;
+  /** Optional axial spring-damper joint, separate from the travel guide. */
+  readonly shock?: JointHandle;
+  readonly antiRoll?: VehicleAntiRollArm;
 }
 
 /** Geometry now and reaction on the carrier from the last rigid solve. */
@@ -69,15 +89,18 @@ export interface VehicleSuspensionState extends VehicleStrut {
   /** Strut length (m) and signed extension rate (m/s). */
   readonly length: number;
   readonly speed: number;
-  /** Positive when shorter than the unloaded spring. */
+  /** Guided spring target (or nominal travel reference with a shock) minus hub length, m. */
   readonly compression: number;
-  /** Spring plus damper and end-stop forces in N, positive away from chassis. */
+  /** Spring plus damper thrust along its own axis, positive in compression (N). */
   readonly springForce: number;
+  /** End-stop force along the guide, positive away from chassis (N). */
   readonly stopForce: number;
-  /** Total suspension force on the carrier from the guide and optional arms, in world axes. */
+  /** Total suspension force on the carrier, including direct pickups, in world axes (N). */
   readonly force: readonly number[];
   /** Link deflections and loads for an optional double-wishbone assembly. */
   readonly linkage?: VehicleWishboneState;
+  /** Offset spring-damper kinematics and reaction, if configured. */
+  readonly damper?: VehicleShockState;
 }
 
 export function checkedSuspension(input: VehicleSuspensionOptions, restLength: number) {
@@ -88,6 +111,8 @@ export function checkedSuspension(input: VehicleSuspensionOptions, restLength: n
     'initialLength',
     'limits',
     'wishbone',
+    'shock',
+    'antiRoll',
   ]);
   const inertia = Object.freeze(
     readValue('carrier inertia', input.inertia, { components: 3, rule: 'positive' })
@@ -116,6 +141,7 @@ export function checkedSuspension(input: VehicleSuspensionOptions, restLength: n
     initialLength,
     limits,
     ...(input.wishbone !== undefined && { wishbone: checkedWishbone(input.wishbone) }),
+    ...checkedAxles(input),
   });
 }
 
@@ -131,67 +157,71 @@ export function mountStruts(
   const enabled = isBodyEnabled(world, chassis);
   const saved = snapshot(world);
   try {
-    return Object.freeze(
-      Array.from({ length: 4 }, (_, i) => {
-        const x = ((i % 2 === 0 ? -1 : 1) * o.track) / 2,
-          z = ((i < 2 ? 1 : -1) * o.wheelbase) / 2;
-        const localHub = [x, o.anchorY - s.initialLength, z];
-        const position = pointToWorld(pose, localHub);
-        const body = addBody(world, {
-          type: 'dynamic',
-          mass: s.unsprungMass,
-          inertia: s.inertia,
-          position,
-          rotation: pose.rotation,
-          enabled,
-          linearVelocity: velocityAtPoint(world, chassis, position),
-          angularVelocity,
-        });
-        if (s.wishbone) {
-          // The two outer balls locate the upright. Remove its remaining
-          // steering freedom and apply a spring along chassis -Y at the hub.
-          const joint = addJoint(world, {
-            type: 'generic',
-            bodyA: chassis,
-            bodyB: body,
-            axis,
-            secondaryAxis: directionToWorld(pose, [0, 0, 1]),
-            anchorA: pointToWorld(pose, [x, o.anchorY, z]),
-            anchorB: position,
-            lockedAxes: JointAxesMask.AngX,
-            axisControls: {
-              LinX: {
-                limits: s.limits,
+    const struts: VehicleStrut[] = Array.from({ length: 4 }, (_, i) => {
+      const x = ((i % 2 === 0 ? -1 : 1) * o.track) / 2,
+        z = ((i < 2 ? 1 : -1) * o.wheelbase) / 2;
+      const localHub = [x, o.anchorY - s.initialLength, z];
+      const position = pointToWorld(pose, localHub);
+      const body = addBody(world, {
+        type: 'dynamic',
+        mass: s.unsprungMass,
+        inertia: s.inertia,
+        position,
+        rotation: pose.rotation,
+        enabled,
+        linearVelocity: velocityAtPoint(world, chassis, position),
+        angularVelocity,
+      });
+      if (s.wishbone) {
+        // The two outer balls locate the upright. Remove its remaining
+        // steering freedom. The vertical stops remain even with an offset shock.
+        const joint = addJoint(world, {
+          type: 'generic',
+          bodyA: chassis,
+          bodyB: body,
+          axis,
+          secondaryAxis: directionToWorld(pose, [0, 0, 1]),
+          anchorA: pointToWorld(pose, [x, o.anchorY, z]),
+          anchorB: position,
+          lockedAxes: JointAxesMask.AngX,
+          axisControls: {
+            LinX: {
+              limits: s.limits,
+              ...(!s.shock && {
                 motor: {
                   target: o.restLength,
                   stiffness: o.stiffness,
                   damping: o.damping,
                   maxEffort: Number.MAX_VALUE,
                 },
-              },
+              }),
             },
-          });
-          const wishbone = mountWishbone(world, chassis, body, pose, localHub, s.wishbone);
-          return Object.freeze({ body, joint, wishbone });
-        }
-        // A force-based position drive is an implicit spring-damper. Lock the
-        // carrier frame to the chassis. Spin is already integrated by the tire.
-        const joint = addJoint(world, {
-          type: 'prismatic',
-          bodyA: chassis,
-          bodyB: body,
-          axis,
-          anchorA: pointToWorld(pose, [x, o.anchorY, z]),
-          anchorB: position,
-          limits: s.limits,
+          },
+        });
+        const wishbone = mountWishbone(world, chassis, body, pose, localHub, s.wishbone);
+        return Object.freeze({ body, joint, wishbone });
+      }
+      // A force-based position drive is an implicit spring-damper. Lock the
+      // carrier frame to the chassis. Spin is already integrated by the tire.
+      const joint = addJoint(world, {
+        type: 'prismatic',
+        bodyA: chassis,
+        bodyB: body,
+        axis,
+        anchorA: pointToWorld(pose, [x, o.anchorY, z]),
+        anchorB: position,
+        limits: s.limits,
+        ...(!s.shock && {
           motorTarget: o.restLength,
           motorStiffness: o.stiffness,
           motorDamping: o.damping,
           maxMotorForce: Number.MAX_VALUE,
-        });
-        return Object.freeze({ body, joint });
-      })
-    );
+        }),
+      });
+      return Object.freeze({ body, joint });
+    });
+    mountAxles(world, chassis, pose, o, s, struts);
+    return Object.freeze(struts);
   } catch (error) {
     restore(world, saved);
     throw error;
@@ -201,13 +231,15 @@ export function mountStruts(
 /** Reject removed, reused or detached carriers before a load or checkpoint. */
 export function checkStruts(world: World, vehicle: Vehicle, active = false) {
   if (!vehicle.struts) return;
+  checkAxles(world, vehicle.chassis, vehicle.options.suspension!, vehicle.struts, active);
   for (const { body, joint, wishbone } of vehicle.struts) {
     const record = getJoint(world, joint);
+    const drive = wishbone ? record?.axisControls?.LinX?.motor : record?.servo;
     if (
       record?.type !== (wishbone ? 'generic' : 'prismatic') ||
       record.bodyA !== vehicle.chassis ||
       record.bodyB !== body ||
-      (wishbone ? record.axisControls?.LinX?.motor?.target === undefined : !record.servo) ||
+      (vehicle.options.suspension?.shock ? drive || record.motor : drive?.target === undefined) ||
       getBodyType(world, body) !== 'dynamic'
     )
       throw new RangeError('vehicle strut is missing or detached');
@@ -225,7 +257,8 @@ export function checkStruts(world: World, vehicle: Vehicle, active = false) {
 }
 
 /** Current motor setpoint, including edits made after assembly. */
-export function strutTarget(world: World, strut: VehicleStrut) {
+export function strutTarget(world: World, strut: VehicleStrut, restLength: number) {
+  if (strut.shock !== undefined) return restLength;
   const record = getJoint(world, strut.joint)!;
   return strut.wishbone ? record.axisControls!.LinX!.motor!.target! : record.servo!.target;
 }
@@ -248,28 +281,59 @@ export function getVehicleSuspensionState(
     const axis = directionToWorld(pose, record.localAxisA);
     const { force } = getJointReaction(world, joint);
     const spring = getJointReaction(world, joint, 'motor').force;
+    const damper = strut.shock !== undefined ? shockState(world, strut.shock, speed) : undefined;
+    const shockAxis = damper && unit(sub(damper.pickup, damper.mount));
+    let total = linkage ? add(force, add(linkage.upper.ballForce, linkage.lower.ballForce)) : force;
+    if (damper && getJoint(world, strut.shock!)!.bodyB === body) total = add(total, damper.force);
+    const link = strut.antiRoll?.link;
+    if (link !== undefined && getJoint(world, link)!.bodyB === body)
+      total = add(total, getJointReaction(world, link).force);
     // The last solve may precede a chassis rotation. Its purely axial spring
     // reaction retains the direction used when applying the impulse.
     const n = unit(spring, 1e-12);
     const direction = n ? (dot(n, axis) < 0 ? scale(n, -1) : n) : axis;
     return {
-      body,
-      joint,
+      ...strut,
       center: getPosition(world, body),
       velocity: getLinearVelocity(world, body),
       length: position,
       speed,
-      compression: strutTarget(world, strut) - position,
-      springForce: dot(spring, direction),
+      compression: strutTarget(world, strut, vehicle.options.restLength) - position,
+      springForce:
+        damper && shockAxis
+          ? Math.sign(dot(damper.force, shockAxis)) * length(damper.force)
+          : dot(spring, direction),
       stopForce: dot(sub(force, spring), direction),
-      force: linkage ? add(force, add(linkage.upper.ballForce, linkage.lower.ballForce)) : force,
-      ...(linkage && { wishbone: wishbone!, linkage }),
+      force: total,
+      ...(damper && { damper }),
+      ...(linkage && { linkage }),
     };
   });
 }
 
-export function suspensionBodies({ body, wishbone }: VehicleStrut) {
-  return wishbone ? [body, wishbone.upper.body, wishbone.lower.body] : [body];
+/** Read the installed axle bars once each, with world reactions and energy. */
+export function getVehicleAntiRollState(
+  world: World,
+  vehicle: Vehicle
+): VehicleAxles<VehicleAntiRollState> {
+  checkStruts(world, vehicle);
+  const struts = vehicle.struts;
+  if (!struts) return {};
+  const pose = bodyPose(world, vehicle.chassis);
+  return {
+    ...(struts[0]!.antiRoll && {
+      front: barState(world, pose, struts[0]!.antiRoll, struts[1]!.antiRoll!),
+    }),
+    ...(struts[2]!.antiRoll && {
+      rear: barState(world, pose, struts[2]!.antiRoll, struts[3]!.antiRoll!),
+    }),
+  };
+}
+
+export function suspensionBodies({ body, wishbone, antiRoll }: VehicleStrut) {
+  const bodies = wishbone ? [body, wishbone.upper.body, wishbone.lower.body] : [body];
+  if (antiRoll) bodies.push(antiRoll.body);
+  return bodies;
 }
 
 /** Pause or resume the chassis and all attached suspension carriers together. */

@@ -1,5 +1,5 @@
 import { expect, it } from 'bun:test';
-import { Worker } from 'node:worker_threads';
+import { withIslandWorkers } from './fixtures/island-pool';
 import {
   ActiveHooks,
   SolverFlags,
@@ -16,11 +16,7 @@ import {
 } from '../src/index';
 
 it('filters pairs on the host before worker dispatch and preserves response decisions across rejected pairs', async () => {
-  const workers = Array.from(
-    { length: 2 },
-    () => new Worker(new URL('./fixtures/island-worker.ts', import.meta.url))
-  );
-  try {
+  await withIslandWorkers(async (workers) => {
     for (const dims of [2, 3] as const) {
       const vec = (x: number) => [x, 0, 0].slice(0, dims);
       const w = createWorld({
@@ -83,7 +79,5 @@ it('filters pairs on the host before worker dispatch and preserves response deci
       ).rejects.toThrow('aborted');
       expect(checksum(w)).toBe(before);
     }
-  } finally {
-    await Promise.all(workers.map((w) => w.terminate()));
-  }
+  });
 });

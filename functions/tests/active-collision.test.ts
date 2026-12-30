@@ -1,5 +1,5 @@
 import { expect, it } from 'bun:test';
-import { Worker } from 'node:worker_threads';
+import { withIslandWorkers } from './fixtures/island-pool';
 import {
   ActiveCollisionTypes as Pairs,
   ActiveEvents as Events,
@@ -421,11 +421,7 @@ for (const dims of [2, 3] as const) {
 }
 
 it('combines subscriptions on worker detection and solving without losing prescribed contacts', async () => {
-  const workers = Array.from(
-    { length: 2 },
-    () => new Worker(new URL('./fixtures/island-worker.ts', import.meta.url))
-  );
-  try {
+  await withIslandWorkers(async (workers) => {
     for (const dims of [2, 3] as const) {
       const w = createWorld({
         dims,
@@ -498,9 +494,7 @@ it('combines subscriptions on worker detection and solving without losing prescr
         ]);
       }
     }
-  } finally {
-    await Promise.all(workers.map((w) => w.terminate()));
-  }
+  });
 }, 30000);
 
 it('retains masks across JSON, YAML, body edits and scenario checkpoints', () => {

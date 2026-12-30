@@ -445,3 +445,24 @@ For each connected piece the blade must cross every segment joining the centres 
 Each duplicated node starts with the position and velocity of its source. The rest area or volume of incident cells on each side determines the shares of the original mass and pending force. Each new boundary spring starts with its original material and rest length. Old particle handles remain valid. Use the returned `copies` and `springs` pairs to update application bindings. Rebuild separate skins and cluster selections as needed. Shape matching and enclosed-volume constraints now act per piece. One soft body still owns all components and their shared material settings. Checkpoints retain the sequence of cell selections and new handles.
 
 The [Rapier 0.21.0 controls](../../functions/tests/soft-cell-split.test.ts) include 624 trials across both dimensions, two blade directions, two deformations, optional explicit springs, three minimum-piece settings and 13 blade offsets. All 276 splits and 348 misses agreed. The minimum-piece setting did not change these native blade decisions. The tests match the masses and velocities of corresponding material vertices independently of local numbering. Native Rapier returns multiple soft bodies. The measurements cover two-cell meshes and do not validate partial cracks, remeshing or automatic fracture during contact.
+
+### Independent pieces after a cut
+
+Call `separateSoftPieces(sheet)` between steps to give each disconnected component an independent material and lifetime. Continue the blade example above with this code.
+
+```ts
+import { separateSoftPieces, stepSoftBodies } from '@danielsimonjr/physjs';
+
+const pieces = separateSoftPieces(sheet);
+if (pieces.length) {
+  const bodies = pieces.map(piece => piece.body);
+  stepSoftBodies(sheet.world, bodies, 1 / 120);
+  console.log(pieces[1]?.particleIndices);
+}
+```
+
+A connected body returns an empty array. Otherwise the first entry retains the original object. Entries follow descending total mass, breaking ties by the lowest previous particle index. Particle, edge and cell index arrays map local indices back to the corresponding entries before separation. The operation keeps the same world handles and attached joints, drops inactive constraints and restarts topology versioning for each piece. Rebind any external skin or cluster that used the old indices. Keep all live bodies in subsequent steps. Removing a piece with `removeSoftBody` retires only its particles.
+
+For a loaded scenario call `separateScenarioSoftBody(scene, 'panel', ['fragment'])` **instead** of `separateSoftPieces`. Supply one unique new soft body name per additional piece. Named skins and clusters prevent the transfer. Save the result with `snapshotScenario` to retain the new bindings and the history needed to reconstruct the topology. The original JSON or YAML describes the initial scene.
+
+In [24 Rapier trials](../../functions/tests/soft-pieces.test.ts), both implementations retained the same root for every triangle and tetrahedron pair. After changing just one particle's velocity on frame three, the maximum position and velocity differences through frame eight were 0.743 µm and 12.1 µm/s across the sampled frames. The tests disable contact and exercise two step sizes. Different meshes and tie cases can yield other piece orderings.

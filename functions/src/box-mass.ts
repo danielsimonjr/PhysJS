@@ -17,7 +17,9 @@ import type {
   ColliderRecord,
   World,
 } from '@danielsimonjr/physjs-core';
+import { BoxInertia } from './box-inertia';
 import { add, sub } from './collision/vector';
+import { wakeSlot } from './dynamics/sleep';
 import { velocityAtPoint } from './dynamics/actions';
 import {
   getBodyType,
@@ -31,6 +33,7 @@ import {
 } from './world/bodies';
 import {
   addColliders,
+  clearBodyImpulses,
   principalCompound,
   recomputeMass,
   setColliderShapes,
@@ -38,7 +41,7 @@ import {
 } from './world/colliders';
 import { getBodyChains, getChain, setChainVertices } from './world/chains';
 import { requireSlot } from './world/handles';
-import { setBodyType, setMassProperties } from './world/mobility';
+import { setBodyType, setMassProperties, setGravityScale } from './world/mobility';
 
 /** Pose of the PhysJS mass frame in native body coordinates. XYZ and WXYZ, even in 2D. */
 export interface BoxBodyFrame {
@@ -156,19 +159,52 @@ function ghosts(c: ColliderRecord) {
   };
 }
 
+/** Both engines skip gravity when a dynamic body's inverse mass is zero.
+ * Store the effective scale on the world, so snapshots also advance correctly
+ * outside replay. Keep its configured value available for a later refit. */
+export function boxGravity(world: World, body: BodyHandle, inactive: Map<BodyHandle, number>) {
+  const slot = requireSlot(world.bodies, body);
+  const { gravityScale, inverseMass } = world.bodies.fields;
+  const configured = inactive.get(body);
+  if (getBodyType(world, body) === 'dynamic' && inverseMass[slot] === 0) {
+    if (configured === undefined) inactive.set(body, gravityScale[slot]!);
+    gravityScale[slot] = 0;
+  } else if (configured !== undefined) {
+    gravityScale[slot] = configured;
+    inactive.delete(body);
+  }
+}
+
 /** Refit a complete compound as a unit. Deferred edits retain the current mass
  * and temporarily exclude the edited body's solids from geometric mass updates. */
 export class BoxMass {
   readonly frames: Map<BodyHandle, BoxBodyFrame>;
   readonly pending: Set<ColliderHandle>;
+  readonly inertia: BoxInertia;
+  readonly inactiveGravityScales: Map<BodyHandle, number>;
   onReframe?: (body: BodyHandle) => void;
   constructor(
     private readonly world: World,
     frames?: ReadonlyMap<BodyHandle, BoxBodyFrame>,
-    pending?: ReadonlySet<ColliderHandle>
+    pending?: ReadonlySet<ColliderHandle>,
+    inactive?: ReadonlyMap<BodyHandle, number>,
+    worldInertia?: ReadonlyMap<BodyHandle, readonly number[]>
   ) {
     this.frames = structuredClone(new Map(frames));
+    this.inertia = new BoxInertia(world, worldInertia);
     this.pending = new Set(pending);
+    this.inactiveGravityScales = new Map(inactive);
+    for (const [body, scale] of this.inactiveGravityScales) {
+      const slot = requireSlot(world.bodies, body);
+      const { gravityScale, inverseMass } = world.bodies.fields;
+      if (
+        !Number.isFinite(scale) ||
+        getBodyType(world, body) !== 'dynamic' ||
+        inverseMass[slot] !== 0 ||
+        gravityScale[slot] !== 0
+      )
+        throw new RangeError('invalid inactive Box gravity scale');
+    }
     for (const [body, frame] of this.frames) {
       if (
         getBodyType(world, body) !== 'dynamic' ||
@@ -186,6 +222,25 @@ export class BoxMass {
       if (!c || !c.mass || c.contributesMass !== false || getBodyType(world, c.body) !== 'dynamic')
         throw new RangeError('invalid deferred Box mass');
     }
+  }
+
+  checkpoint() {
+    return {
+      bodyFrames: new Map(this.frames),
+      pendingMass: new Set(this.pending),
+      inactiveGravityScales: new Map(this.inactiveGravityScales),
+      pendingWorldInertia: new Map(this.inertia.pending),
+    };
+  }
+
+  sync(body: BodyHandle) {
+    boxGravity(this.world, body, this.inactiveGravityScales);
+  }
+
+  gravity(body: BodyHandle, scale: number) {
+    setGravityScale(this.world, body, scale);
+    this.inactiveGravityScales.delete(body);
+    this.sync(body);
   }
 
   private parts(body: BodyHandle) {
@@ -371,22 +426,41 @@ export class BoxMass {
     if (getBodyType(this.world, body) !== 'dynamic') return;
     this.reframe(body);
     recomputeMass(this.world, body);
+    this.inertia.pending.delete(body);
+    this.sync(body);
   }
 
   manual(body: BodyHandle, mass: number, center: number[], tensor: number[]) {
     const data = nativeMass(center, tensor);
     if (getBodyType(this.world, body) !== 'dynamic') return;
+    this.inertia.preserve(body);
     if (data.frame || this.frames.has(body)) {
       this.hold(body);
       this.reframe(body, data);
     }
-    setMassProperties(this.world, body, mass, data.inertia);
+    // Native zero mass and zero inertia each mean zero inverse response.
+    // Use the same infinite columns as a PhysJS dynamic body with no solids.
+    const inertia = data.inertia.every((x) => x === 0)
+      ? data.inertia.map(() => Infinity)
+      : data.inertia;
+    if (mass === 0) {
+      const slot = requireSlot(this.world.bodies, body);
+      const moments = this.world.dims === 2 ? [Infinity, Infinity, inertia[0]!] : inertia;
+      if (moments.some((x) => !(x > 0))) throw new RangeError('unsupported dynamic inertia');
+      writeMassProperties(this.world, slot, Infinity, moments);
+      refreshDerived(this.world, slot);
+      clearBodyImpulses(this.world, body);
+      wakeSlot(this.world, slot);
+    } else setMassProperties(this.world, body, mass, inertia);
+    this.sync(body);
   }
 
   type(body: BodyHandle, type: BodyTypeName) {
     if (type === getBodyType(this.world, body)) return;
     this.hold(body);
+    this.inertia.pending.delete(body);
     setBodyType(this.world, body, type);
     this.reframe(body);
+    this.sync(body);
   }
 }

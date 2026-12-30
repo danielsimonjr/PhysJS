@@ -13,12 +13,14 @@ import { restoreContacts } from './box-contacts';
 import type { BoxSubscriptions } from './box-events';
 import { jointImage, type BoxJointState } from './box-joint-image';
 import {
+  boxGravity,
   chainTranslation,
   nativeMass,
   massPose,
   localGeometry,
   type BoxBodyFrame,
 } from './box-mass';
+import { hasPendingInertia } from './box-inertia';
 import { BoxJoints } from './box-joints';
 import { addChain, getChainSegments } from './world/chains';
 import { boxGeometry, boxRegistry } from './box-geometry';
@@ -231,8 +233,10 @@ function bodyState(r: Image, sets: ReturnType<typeof solverSets>, index: number,
   const b = r.atOffset(base + l.bodyId + 4);
   const flags = b.int(),
     type = b.bodyType();
-  if (flags & ~(r.planar ? 0x1fff : 0x7fff) || (r.planar && flags & 0x400))
-    throw new RangeError('unknown body flags or deferred mass update');
+  if (flags & ~(r.planar ? 0x1fff : 0x7fff)) throw new RangeError('unknown body flags');
+  // Box2D marks a deferred shape insertion in the body flags. Box3D
+  // has no dirty-mass bit. In either format the stored response is current.
+  const deferred = r.planar && !!(flags & 0x400);
   // Set 1 holds disabled bodies of every type. Only awake set 2 has
   // velocity states. Sleep sets 3 and higher support dynamic bodies.
   if (
@@ -265,7 +269,10 @@ function bodyState(r: Image, sets: ReturnType<typeof solverSets>, index: number,
   const massData = r.atOffset(base + l.mass);
   const mass = massData.number();
   const inverseMass = loads.number();
-  if (type === 'dynamic' && Math.abs(mass * inverseMass - 1) > 1e-6)
+  if (
+    type === 'dynamic' &&
+    (mass === 0 ? inverseMass !== 0 : Math.abs(mass * inverseMass - 1) > 1e-6)
+  )
     throw new RangeError('inconsistent dynamic mass');
   const tensor = Array.from({ length: r.planar ? 1 : 9 }, () => massData.number());
   const { frame, inertia } = nativeMass(localCenter, tensor);
@@ -281,9 +288,17 @@ function bodyState(r: Image, sets: ReturnType<typeof solverSets>, index: number,
     throw new RangeError('inconsistent off-centre mass in body image');
   const translation = Array.from({ length: r.dims }, (_, i) => !!(flags & (1 << i)));
   const angular = inertia.map((_, i) => !!(flags & (1 << (r.dims + i))));
-  const fixed = angular.every(Boolean) && inertia.every((x) => x === 0);
-  if (type === 'dynamic' && (mass <= 0 || (!fixed && inertia.some((x) => x <= 0))))
+  const zeroInertia = inertia.every((x) => x === 0);
+  const fixed = angular.every(Boolean) && zeroInertia;
+  if (type === 'dynamic' && (mass < 0 || (!zeroInertia && inertia.some((x) => !(x > 0)))))
     throw new RangeError('unsupported dynamic mass or inertia');
+  const inverseLocal = Array.from({ length: r.planar ? 1 : 9 }, () => loads.number());
+  if (type === 'dynamic' && zeroInertia && inverseLocal.some((x) => x !== 0))
+    throw new RangeError('inconsistent zero inertia');
+  const inverseWorld =
+    type === 'dynamic' && !r.planar && !fixed
+      ? Array.from({ length: 9 }, () => loads.number())
+      : undefined;
   return {
     descriptor: {
       type,
@@ -298,8 +313,10 @@ function bodyState(r: Image, sets: ReturnType<typeof solverSets>, index: number,
     torque,
     translation,
     angular,
-    mass,
-    inertia,
+    mass: mass === 0 ? Infinity : mass,
+    inertia: zeroInertia ? inertia.map(() => Infinity) : inertia,
+    deferred: type === 'dynamic' && (deferred || mass === 0),
+    inverseWorld,
     frame: type === 'dynamic' ? frame : undefined,
     fixed,
     canSleep: !!(flags & (r.planar ? 0x800 : 0x2000)),
@@ -556,16 +573,8 @@ function attachBody(
     Math.hypot(...Array.from(solid.offset)) <= 1e-6
   )
     descriptors[descriptors.indexOf(solid)] = { ...solid, offset: Array(world.dims).fill(0) };
-  let handles: ColliderHandle[];
-  try {
-    handles = addColliders(world, handle, descriptors);
-  } catch (error) {
-    // Native overrides and float-rounding can both move the measured centre
-    // away from the exact geometric centroid. Honour the stored mass until
-    // the next explicit or automatic recomputation.
-    if (!(error instanceof RangeError) || !/^compound (centre of mass|axes)/.test(error.message))
-      throw error;
-    handles = addColliders(
+  function defer() {
+    const handles = addColliders(
       world,
       handle,
       descriptors.map((d) => ({ ...d, contributesMass: false }))
@@ -573,6 +582,21 @@ function attachBody(
     handles.forEach((h, i) => {
       if (descriptors[i]!.contributesMass) pending.add(h);
     });
+    return handles;
+  }
+  let handles: ColliderHandle[];
+  if (body.deferred) handles = defer();
+  else {
+    try {
+      handles = addColliders(world, handle, descriptors);
+    } catch (error) {
+      // Native overrides and float-rounding can both move the measured centre
+      // away from the exact geometric centroid. Honour the stored mass until
+      // the next explicit or automatic recomputation.
+      if (!(error instanceof RangeError) || !/^compound (centre of mass|axes)/.test(error.message))
+        throw error;
+      handles = defer();
+    }
   }
   let start = 0;
   for (const item of ordered) {
@@ -838,6 +862,8 @@ function restore(
   const bodies = new Map<bigint, BodyHandle>();
   const bodyFrames = new Map<BodyHandle, BoxBodyFrame>();
   const pendingMass = new Set<ColliderHandle>();
+  const inactiveGravityScales = new Map<BodyHandle, number>();
+  const pendingWorldInertia = new Map<BodyHandle, readonly number[]>();
   const safetyFactors = new Map<bigint, number>();
   const bodySlots = new Map<number, BodyHandle>();
   const sleepStates: { slot: number; timer: number; asleep: boolean }[] = [];
@@ -860,6 +886,9 @@ function restore(
     if (body.safetyFactor !== undefined) safetyFactors.set(id, body.safetyFactor);
     if (body.frame) bodyFrames.set(handle, body.frame);
     attachBody(world, handle, i, body, pendingMass, shapes, shapeParts);
+    boxGravity(world, handle, inactiveGravityScales);
+    if (body.inverseWorld && hasPendingInertia(world, handle, body.inverseWorld))
+      pendingWorldInertia.set(handle, body.inverseWorld);
   }
   if (shapes.size) throw new RangeError('orphaned shape');
   const chains = restoreChains(
@@ -906,6 +935,8 @@ function restore(
     ...jointData,
     bodyFrames,
     pendingMass,
+    inactiveGravityScales,
+    pendingWorldInertia,
     shapeParts,
     shapes: new Map([...shapeParts].map(([key, value]) => [key, value[0]!] as const)),
     explosionScales,
@@ -961,6 +992,8 @@ export function replayBoxRecording(
     config: initial.config,
     bodyFrames: initial.bodyFrames,
     pendingMass: initial.pendingMass,
+    inactiveGravityScales: initial.inactiveGravityScales,
+    pendingWorldInertia: initial.pendingWorldInertia,
     explosionScales: initial.explosionScales,
     subscriptions: initial.subscriptions,
     safetyFactors: initial.safetyFactors,

@@ -72,7 +72,11 @@ export const pointToLocal = (pose: Pose, p: Vec): number[] =>
 
 /** Compose the local collider transform with its parent body transform. */
 export function colliderPose(world: World, collider: ColliderRecord): Pose {
-  const parent = bodyPose(world, collider.body);
+  return composeColliderPose(bodyPose(world, collider.body), collider);
+}
+
+/** Place a collider relative to an explicit parent pose, including query-only transforms. */
+export function composeColliderPose(parent: Pose, collider: ColliderRecord): Pose {
   if (!collider.offset && !collider.rotation) return parent;
   const position = collider.offset ? pointToWorld(parent, collider.offset) : parent.position;
   return collider.rotation

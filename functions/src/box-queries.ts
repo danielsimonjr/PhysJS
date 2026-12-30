@@ -8,11 +8,11 @@ import type { BoxQueryTag } from './box-geometry';
 import type { Payload } from './box-recording';
 import { acceptChainContact } from './collision/chain';
 import { colliderProxy } from './collision/contacts';
-import type { Proxy } from './collision/proxy';
+import { cloud } from './box-proxy';
 import { queryAabb, raycastAll } from './collision/queries';
 import { sweepProxy } from './collision/sweep';
 import { BOX_LINEAR_SLOP as slop } from './collision/sweep-target';
-import { add, dot, neg, scale, sub } from './collision/vector';
+import { add, neg, scale, sub } from './collision/vector';
 
 const common = ['overlapAabb', 'overlapShape', 'castRay', 'castShape'] as const;
 const planar = [...common, 'collideMover', 'castRayClosest', 'castMover'] as const;
@@ -142,27 +142,6 @@ function readResult(r: Payload, kind: Kind): NativeResult {
   if (kind === 'castMover') result.fraction = fraction(r);
   else if (kind !== 'collideMover') stats();
   return result;
-}
-
-// Proxies may be unordered, flat or of zero radius. No solid mass or centering is required.
-function cloud(vertices: number[][], radius: number, planar: boolean): Proxy {
-  const n = vertices.length;
-  const center = scale(
-    vertices.reduce((a, b) => add(a, b)),
-    1 / n
-  );
-  return {
-    core: n === 1 ? 'point' : n === 2 ? 'segment' : 'polytope',
-    radius,
-    center,
-    ...(planar && { planar: vertices }),
-    ...(n <= 2 && { ends: [vertices[0]!, vertices[n - 1]!] as const }),
-    support: (d) => [...vertices.reduce((p, q) => (dot(p, d) >= dot(q, d) ? p : q))],
-    feature(d) {
-      const height = dot(this.support(d), d);
-      return vertices.filter((p) => dot(p, d) === height);
-    },
-  };
 }
 
 function evaluate(

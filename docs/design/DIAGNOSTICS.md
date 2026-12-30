@@ -462,6 +462,35 @@ The live and captured views expose `raycast`, `raycastAll`, `shapeCast`, `shapeC
 
 The [command recording](../../functions/tests/fixtures/query-features-0.b3rec) and [populated recording](../../functions/tests/fixtures/query-features-1.b3rec) exercise two instances of a mesh, a sparse height field, stacked compound children, slot-zero material changes, shape replacement, and deletion followed by reuse of the same slot. Each recording contains 144 queries. The [tests](../../functions/tests/box-scene.test.ts) compare 112 cast hits and 21 overlap IDs in the [native trace](../../functions/tests/fixtures/query-features.txt). Grouped live, indexed and replay results agreed on shape IDs, applicable part indices and cast materials, with fraction errors below 4.5 × 10⁻⁸. The closest ray starting inside the upper sphere reached the next shape at fraction 0.471428573. For repeatability the populated fixture clears three unused geometry addresses in the raw shape records. Its registry and all query payloads are unchanged.
 
+### Querying a Box3D body at another pose
+
+Use `bodyAt` on either query view to test a placement without moving the body, updating the broadphase or waking its neighbors. Supply a PhysJS body handle and the absolute position of the original Box3D body origin. The optional quaternion `rotation` uses WXYZ order and defaults to identity. The view copies this pose when bound. To preserve an imported body's offset center of mass and principal axes, pass the decoded snapshot or replay directly as the bindings. After seeking to frame `i`, include `bodyFrames: replay.bodyFrameHistory.get(i)!` alongside the two maps above.
+
+```ts
+import { readFileSync } from 'node:fs';
+import { createBoxQueryIndex, replayBoxRecording } from '@danielsimonjr/physjs';
+
+const replay = replayBoxRecording(readFileSync('functions/tests/fixtures/body-transform.b3rec'));
+const index = createBoxQueryIndex(replay.world, replay);
+const body = replay.bodies.get(4294967297n)!;
+const target = index.bodyAt(body, { position: [0, 0, 0] });
+const ball = { type: 'sphere', radius: 0.2 } as const;
+const origin = [0.75, 3, 0];
+const travel = [0, -6, 0];
+
+console.log(target.castRay(origin, travel)?.distance); // 2.5 m
+console.log(target.castShape(ball, origin, travel, { maxFraction: 0.4 })?.fraction); // 0.384167
+console.log(target.overlapShape(ball, [0.75, 0.70024, 0])); // true
+console.log(target.collideMover(ball, [1.42, 0, 0], { planeCapacity: 1 })[0]?.offset); // 0.02 m
+```
+
+- `castRay` and `castShape` return the closest hit or `undefined`. Supply a translation vector in meters. Each fraction refers to that full translation, even if `maxFraction` clips it to a value in [0, 1]. Rays include the far endpoint. Translating shape casts exclude it and use 5 mm linear slop. Set `canEncroach` for the extra slop permitted to a touching probe. A hit at the initial position has zero normal. Cast points are in world coordinates.
+- `overlapShape` returns a boolean using a 0.5 mm tolerance. Both shape methods accept a finite spatial shape or a convex proxy with 1–64 local `points` and an optional nonnegative `radius`. Set the probe's `rotation` independently of the target. All four methods accept a native `filter` with 64-bit category and mask fields.
+- `collideMover` takes a sphere or capsule, including a one- or two-point proxy with positive radius. It returns planes in reverse attachment order, up to `planeCapacity`. Each `normal` points toward the mover, `offset` measures penetration in meters and `point` is the obstacle's core point relative to the supplied mover origin, in world axes. Like `b3Body_CollideMover`, it tests standalone spheres, capsules and hulls, including boxes. It skips compound children, meshes, height fields and hulls containing the mover core.
+- A body view includes sensors and can inspect a disabled body, even when the scene index is empty. An individually disabled PhysJS collider stays excluded. Live queries scan current colliders. The captured view groups its own records by owner on first use and retains them until a successful `refresh()`. A removed handle raises a stale-handle error on the live view and after refreshing a capture, even if another body reused its slot. Restoring the original generation and bindings makes the view usable again. `bodyAt` is spatial only.
+
+The [populated recording](../../functions/tests/fixtures/body-transform.b3rec) contains four steps and a body disable. Box3D 0.1.0 omits direct body calls from the command stream. The [native results](../../functions/tests/fixtures/body-transform.txt) and [override poses](../../functions/tests/fixtures/body-poses.txt) therefore come from separate public API readouts. The fixture clears one unused hull address in the shape record. The [tests](../../functions/tests/box-body-query.test.ts) compare 216 casts, 144 overlap decisions and 36 mover calls on live and captured geometry after TypeScript and WASM stepping. All 156 hits matched shape and material IDs. Absolute fraction errors were below 5 × 10⁻⁷ and all 32 plane offsets agreed within 6 × 10⁻⁷ m. On parallel features the two solvers can select different points along the same face. The largest observed coordinate difference was 0.107 m. The tests bound separation along the normal to 3 × 10⁻⁶ m in those cases. Internal iteration counts and native tie order among coincident triangles are outside this comparison.
+
 ### Live geometry, mass and target transforms
 
 The geometry setters replace planar circles, capsules, segments, polygons and standalone chain segments, or spatial spheres and capsules. The native ID stays bound to the first collider. Replacing a split surface retires the other parts. Segments owned by a chain accept material, subscription and filter edits. Replace the entire chain to change their geometry. Body hit switches affect the shapes attached at command time.

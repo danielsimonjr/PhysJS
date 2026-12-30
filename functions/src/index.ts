@@ -345,7 +345,7 @@ export {
 export * from './geomagnetic';
 export * from './acquisition';
 export * from './urdf';
-export * from './collision/query-index';
+export { createQueryIndex, type QueryIndex } from './collision/query-index';
 export * from './multibody';
 export type {
   SphericalDrive,
@@ -458,6 +458,17 @@ export {
   type BoxRayOptions,
   type BoxCastOptions,
 } from './box-scene';
+export type {
+  BoxBodyQueries,
+  BoxBodyHit,
+  BoxBodyPlane,
+  BoxBodyTransform,
+  BoxBodyOptions,
+  BoxBodyCastOptions,
+  BoxBodyMoverOptions,
+  BoxShapeProxy,
+  BoxQueryShape,
+} from './box-body-query';
 export type { BoxQueryTag } from './box-geometry';
 export { getBoxBodyPose, type BoxBodyFrame } from './box-mass';
 export type { BoxJointState, BoxJointSettings } from './box-joint-image';

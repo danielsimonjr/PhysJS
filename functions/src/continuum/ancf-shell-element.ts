@@ -1,4 +1,5 @@
-/** Four-node ANCF solid shell with position and three material gradients per vertex. */
+/** Four- and eight-node ANCF solid shell reference maps. */
+import { serendipity } from './ancf-shell-3833';
 import { inv } from '@danielsimonjr/mathts-functions';
 import { shape } from './ancf-shape';
 import { blend, cross, unit } from './ancf-beam-kinematics';
@@ -17,6 +18,7 @@ const corners = [
 ] as const;
 type V = number[];
 export interface ShellGeometry {
+  readonly family: '3443' | '3833';
   readonly lengthX: number;
   readonly lengthY: number;
   readonly thickness: number;
@@ -36,8 +38,9 @@ export interface AncfShellPanel extends ShellGeometry {
 }
 
 export function shellCoordinates(source: Float64Array, dofs: readonly number[]) {
-  return Array.from({ length: 16 }, (_, i) =>
-    axes.map((k) => source[dofs[3 * i + k]!]! - (i % 4 === 0 ? source[dofs[k]!]! : 0))
+  const stride = dofs.length === 72 ? 3 : 4;
+  return Array.from({ length: dofs.length / 3 }, (_, i) =>
+    axes.map((k) => source[dofs[3 * i + k]!]! - (i % stride === 0 ? source[dofs[k]!]! : 0))
   );
 }
 
@@ -45,6 +48,7 @@ export function shellCoordinates(source: Float64Array, dofs: readonly number[]) 
 // linear weights. Both contain the bilinear position field, so remove
 // one copy. The transverse gradient is bilinear in the surface.
 export function interpolation(g: ShellGeometry, u: number, v: number, z: number) {
+  if (g.family === '3833') return serendipity(g, u, v, z);
   const { lengthX: L, lengthY: W } = g;
   const h = shape(u, L),
     b = shape(v, W);
@@ -73,16 +77,20 @@ function jacobian(q: V[], s: ReturnType<typeof interpolation>) {
 // det(J) has degree at most six in each surface coordinate and two in z.
 // Recover its tensor Bernstein coefficients from the exact unisolvent
 // grid, then bound the entire polynomial, including between Gauss points.
-function evaluateGrid() {
-  const grid = [7, 7, 3].map((n) => Array.from({ length: n }, (_, i) => i / (n - 1)));
+// With eight nodes the map is biquadratic on the surface and quadratic
+// through the thickness. The determinant is at most quintic in each axis.
+function evaluateGrid(quadratic = false) {
+  const size = quadratic ? [6, 6, 6] : [7, 7, 3];
+  const grid = size.map((n) => Array.from({ length: n }, (_, i) => i / (n - 1)));
   const points = grid[2]!.flatMap((z) =>
     grid[1]!.flatMap((y) => grid[0]!.map((x) => [x, y, z] as const))
   );
   const vertices = points.flatMap((p, i) => (p.every((v) => v === 0 || v === 1) ? [i] : []));
   const directions = grid.map((t, k) => {
     const n = t.length - 1,
-      stride = [1, 7, 49][k]!;
-    const binomial = n === 2 ? [1, 2, 1] : [1, 6, 15, 20, 15, 6, 1];
+      stride = size[0]! ** k;
+    const binomial =
+      n === 2 ? [1, 2, 1] : n === 5 ? [1, 5, 10, 10, 5, 1] : [1, 6, 15, 20, 15, 6, 1];
     const conversion = inv(
       t.map((x) => t.map((_, i) => binomial[i]! * x ** i * (1 - x) ** (n - i)))
     ) as number[][];
@@ -93,14 +101,15 @@ function evaluateGrid() {
   });
   return { directions, lines: directions.map((a) => a.lines), points, vertices };
 }
-let grid: ReturnType<typeof evaluateGrid> | undefined;
+let grid: ReturnType<typeof evaluateGrid> | undefined, quadraticGrid: typeof grid;
 export function shellJacobian(
   g: ShellGeometry,
   q: V[],
   depth: readonly [number, number],
   reference?: readonly number[]
 ) {
-  const table = (grid ??= evaluateGrid());
+  const table =
+    g.family === '3833' ? (quadraticGrid ??= evaluateGrid(true)) : (grid ??= evaluateGrid());
   const c = table.points.map(([x, y, t]) =>
     jacobian(q, interpolation(g, x, y, (1 - t) * depth[0] + t * depth[1]))
   );
@@ -212,8 +221,10 @@ export function shellDepth(
 
 export function shellPoints(g: ShellGeometry, q: V[], layer: AncfBeamLayerState) {
   const points: GaussPoint[] = [];
-  const plane = g.integration === 'full' ? g7 : g4,
-    through = g.integration === 'full' ? g3 : g2;
+  const quadratic = g.family === '3833',
+    full = g.integration === 'full';
+  const plane = quadratic ? (full ? g5 : g3) : full ? g7 : g4,
+    through = full ? (quadratic ? g5 : g3) : g2;
   const volume = g.lengthX * g.lengthY * layer.thickness;
   for (const [xi, a] of plane)
     for (const [eta, b] of plane)
@@ -231,16 +242,21 @@ export function shellPoints(g: ShellGeometry, q: V[], layer: AncfBeamLayerState)
   return points;
 }
 
-/** The mass integrand has tensor degree at most (12,12,4). */
+/** The consistent mass integrand has tensor degree at most (12,12,4)
+ * for the cubic shell, or (9,9,9) for the quadratic shell. */
 export function shellInertia(e: AncfShellPanel) {
-  const mass = e.initial.map(() => Array<number>(16).fill(0)),
-    gravity = Array<number>(16).fill(0);
+  const n = e.initial.length,
+    quadratic = e.family === '3833';
+  const plane = quadratic ? g5 : g7,
+    through = quadratic ? g5 : g3;
+  const mass = e.initial.map(() => Array<number>(n).fill(0)),
+    gravity = Array<number>(n).fill(0);
   let total = 0;
   for (const layer of e.layers) {
     const scale = (e.lengthX * e.lengthY * layer.thickness * layer.density) / 8;
-    for (const [xi, a] of g7)
-      for (const [eta, b] of g7)
-        for (const [zeta, c] of g3) {
+    for (const [xi, a] of plane)
+      for (const [eta, b] of plane)
+        for (const [zeta, c] of through) {
           const u = (xi + 1) / 2,
             v = (eta + 1) / 2,
             z = layerCoordinate(e, layer, zeta);
@@ -255,7 +271,7 @@ export function shellInertia(e: AncfShellPanel) {
           total += m;
           for (const [i, w] of shape.N.entries()) {
             gravity[i]! += m * w;
-            for (let j = 0; j < 16; j++) mass[i]![j]! += m * w * shape.N[j]!;
+            for (let j = 0; j < n; j++) mass[i]![j]! += m * w * shape.N[j]!;
           }
         }
   }

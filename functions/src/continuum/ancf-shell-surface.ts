@@ -11,7 +11,7 @@ import {
 } from './ancf-shell-element';
 import { InvalidDeformation } from './nonlinear';
 import type { SpatialAdd } from './spatial-linear';
-import type { AncfShell, SparseAncfShell, AncfShellOptions } from './ancf-shell';
+import type { AncfShell, SparseAncfShell, AncfShellInput } from './ancf-shell';
 
 type V = number[];
 type VectorField = readonly number[] | readonly (readonly number[])[];
@@ -112,7 +112,7 @@ function prepare(input: AncfShellSurfaceLoad, elements: AncfShellPanel[]): Field
   };
 }
 export function prepareShellSurfaces(
-  options: AncfShellOptions,
+  options: AncfShellInput,
   elements: AncfShellPanel[]
 ): ShellSurfaceState {
   const { surfaceLoads = [], loadAssembly = 'consistent' } = options;
@@ -155,7 +155,10 @@ export function prepareShellSurfaces(
   const surfaceRows = elements.map((e) =>
     loadAssembly === 'consistent'
       ? e.dofs
-      : e.dofs.filter((_, i) => !options.nodes[e.nodes[Math.floor(i / 12)]!]!.fixed?.[0])
+      : e.dofs.filter(
+          (_, i) =>
+            !options.nodes[e.nodes[Math.floor(i / (e.dofs.length / e.nodes.length))]!]!.fixed?.[0]
+        )
   );
   return {
     surfaces,
@@ -260,7 +263,7 @@ function quadrature(
           // d grad_x(N_i) / d q_jl = -grad_x(N_i)[l] grad_x(N_j).
           for (let i = 0; i < rows.length / 3; i++)
             for (const k of xyz) {
-              K[48 * (3 * i + k) + 3 * j + l]! +=
+              K[e.dofs.length * (3 * i + k) + 3 * j + l]! +=
                 dw * density[i]![k]! +
                 N[i]! * dp[k]! -
                 (couples ? w * dA * gradients![i]![l]! * couples[j]![k]! : 0);
@@ -279,12 +282,12 @@ function integrate(s: Model, u: Float64Array, values: V, add?: SpatialAdd, valid
     const du = shellCoordinates(u, e.dofs);
     const q = e.initial.map((r, i) => r.map((v, k) => v + du[i]![k]!));
     if (validate) shellJacobian(e, q, e.depth, e.determinant);
-    const K = add ? new Float64Array(rows.length * 48) : undefined;
+    const K = add ? new Float64Array(rows.length * e.dofs.length) : undefined;
     quadrature(field, e, q, scale, rows, force, K);
     if (add && K)
       for (const [i, row] of rows.entries())
         for (const [j, col] of e.dofs.entries()) {
-          const value = K[i * 48 + j]!;
+          const value = K[i * e.dofs.length + j]!;
           if (value !== 0) add(row, col, value);
         }
   }

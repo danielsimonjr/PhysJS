@@ -3,7 +3,7 @@ import {
   createSparseAncfShell,
   type AncfShell,
   type SparseAncfShell,
-  type AncfShellOptions,
+  type AncfShellInput as AncfShellOptions,
 } from './ancf-shell';
 export * from './ancf-shell';
 export {

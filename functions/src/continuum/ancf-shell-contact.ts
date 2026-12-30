@@ -3,6 +3,7 @@ import { readValue } from '../world/validate';
 import { fields, finite, scalar, vector } from './common';
 import { blend, cross } from './ancf-beam-kinematics';
 import { cableLaw, subset, type AncfCableContact } from './ancf-contact';
+import { serendipity } from './ancf-shell-3833';
 import {
   interpolation,
   shellCoordinates,
@@ -58,7 +59,7 @@ export interface AncfShellSphere {
 type Law = Omit<AncfCableContact, 'spheres' | 'cableRadius'>;
 export interface AncfShellSphereContact extends Law {
   readonly spheres: readonly AncfShellSphere[];
-  /** Continuous Hermite surface by default or the two native corner triangles. */
+  /** Continuous element surface by default or its two corner triangles. */
   readonly surface?: AncfShellGeometry;
   /** Swept radius about the chosen surface in metres. Defaults to half the thickness. */
   readonly surfaceRadius?: number;
@@ -111,7 +112,12 @@ function block(name: string, x: unknown) {
     ? Array<number>(6).fill(0)
     : readValue(name, x, { components: 6, rule: 'finite' });
 }
-export function prepareShellContact(c: AncfShellSphereContact, nodes: number, count: number) {
+export function prepareShellContact(
+  c: AncfShellSphereContact,
+  size: number,
+  count: number,
+  quadratic: boolean
+) {
   fields('ANCF shell contact', c, [
     'spheres',
     'surface',
@@ -125,8 +131,9 @@ export function prepareShellContact(c: AncfShellSphereContact, nodes: number, co
     'shearStiffness',
     'maxPenetrationFraction',
   ]);
-  const { surface = 'hermite', zeta = 0 } = c;
-  if (surface !== 'hermite' && surface !== 'triangles')
+  const exact = quadratic ? 'serendipity' : 'hermite';
+  const { surface = exact, zeta = 0 } = c;
+  if (surface !== exact && surface !== 'triangles')
     throw new RangeError('Unknown ANCF shell contact surface');
   if (Math.abs(scalar('zeta', zeta, 'finite')) > 1 || (surface === 'triangles' && zeta !== 0))
     throw new RangeError('Invalid ANCF contact zeta');
@@ -185,7 +192,7 @@ export function prepareShellContact(c: AncfShellSphereContact, nodes: number, co
       load: block('load', p.load),
       prescribed: block('prescribed', p.prescribed),
       ...panelSelection(p.elements, p.patches, count),
-      dof: 12 * nodes + 6 * i,
+      dof: size + 6 * i,
     };
   });
   return { ...c, spheres, zeta, surface };
@@ -206,10 +213,10 @@ export function attachShellPatches(
 }
 
 function coordinates(m: Model, e: AncfShellPanel, u: Float64Array, c: V) {
-  return Array.from({ length: 16 }, (_, i) =>
+  return Array.from({ length: e.initial.length }, (_, i) =>
     xyz.map((k) => {
       const d = e.dofs[3 * i + k]!;
-      return m.rest[d]! - (i % 4 === 0 ? c[k]! : 0) + u[d]!;
+      return m.rest[d]! - ((3 * i) % m.dofsPerNode === 0 ? c[k]! : 0) + u[d]!;
     })
   );
 }
@@ -229,10 +236,10 @@ function validate(e: AncfShellPanel, u: Float64Array) {
   );
 }
 /** Closest position on the configured contact surface without its swept radius.
- * With no contact configuration, use the physical Hermite midsurface. */
+ * With no contact configuration, use the physical element midsurface. */
 export function closestAncfShell(m: Model, point: readonly number[], elements?: readonly number[]) {
   const c = vector('point', point),
-    surface = m.sphereContact?.surface ?? 'hermite',
+    surface = m.sphereContact?.surface ?? (m.family === '3833' ? 'serendipity' : 'hermite'),
     zeta = m.sphereContact?.zeta ?? 0;
   let best: { element: number; xi: number; eta: number; position: V; distance: number } | undefined;
   for (const element of subset(elements, m.elements.length, 'shell')) {
@@ -335,12 +342,17 @@ function shellSpin(e: AncfShellPanel, foot: Projection, z: number, q: V[], v: V[
   const { u, v: t, distance, delta } = foot;
   const { dx, dy, dz } = interpolation(e, u, t, z);
   const { xx, xy, yy } = projectionShape(e, { u, v: t, distance, delta }, z);
-  const xz = dx.map((_, i) =>
-    i % 4 === 3 ? ((i === 7 || i === 11 ? 1 : -1) * (i >= 8 ? t : 1 - t)) / e.lengthX : 0
-  );
-  const yz = dy.map((_, i) =>
-    i % 4 === 3 ? ((i >= 8 ? 1 : -1) * (i === 7 || i === 11 ? u : 1 - u)) / e.lengthY : 0
-  );
+  const second = e.family === '3833' ? serendipity(e, u, t, z, true) : undefined;
+  const xz =
+    second?.xz ??
+    dx.map((_, i) =>
+      i % 4 === 3 ? ((i === 7 || i === 11 ? 1 : -1) * (i >= 8 ? t : 1 - t)) / e.lengthX : 0
+    );
+  const yz =
+    second?.yz ??
+    dy.map((_, i) =>
+      i % 4 === 3 ? ((i >= 8 ? 1 : -1) * (i === 7 || i === 11 ? u : 1 - u)) / e.lengthY : 0
+    );
   const jacobian = [dx, dy, dz].map((row) => blend(q, row));
   const adj = xyz.map((i) => cross(jacobian[(i + 1) % 3]!, jacobian[(i + 2) % 3]!));
   const det = inner(jacobian[0]!, adj[0]!);
@@ -456,12 +468,12 @@ export function shellContact(
         vy = blend(v, y);
       // Differentiate the stationarity conditions delta·a = delta·b = 0.
       // Restrict the Hessian to the free coordinates of an edge or corner.
-      for (let j = 0; j < 54; j++) {
+      for (let j = 0; j < e.dofs.length + 6; j++) {
         const i = Math.floor(j / 3),
           k = j % 3,
-          col = j < 48 ? e.dofs[j]! : p.dof + j - 48;
+          col = j < e.dofs.length ? e.dofs[j]! : p.dof + j - e.dofs.length;
         const direction = xyz.map((d) => Number(d === k));
-        const w = i === 16 ? -1 : i === 17 ? 0 : N[i]!;
+        const w = i === N.length ? -1 : i === N.length + 1 ? 0 : N[i]!;
         const ax = activeX ? w * a[k]! + (x[i] ?? 0) * delta[k]! : 0;
         const by = activeY ? w * b[k]! + (y[i] ?? 0) * delta[k]! : 0;
         const du = (ab * by - bb * ax) / det,
@@ -470,8 +482,8 @@ export function shellContact(
         const dDepth = inner(normal, dr);
         const dn = times(plus(times(normal, dDepth), dr, -1), 1 / distance);
         // A bound probe has a prescribed endpoint twist during the inner solve.
-        const dvdu = p.twist && i >= 16 ? 0 : inverse;
-        const dspin = i === 17 ? times(direction, dvdu) : zero;
+        const dvdu = p.twist && i >= N.length ? 0 : inverse;
+        const dspin = i === N.length + 1 ? times(direction, dvdu) : zero;
         const change = rotation?.change(i, k, direction, du, dv, inverse);
         const doffset = times(dn, -p.radius),
           darm = plus(doffset, dr, -1);

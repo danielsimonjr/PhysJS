@@ -364,3 +364,19 @@ it('checks node pairs, triads, passive matrices and load dimensions', () => {
     spatialBeamBushingForces(m, m.displacement, m.rotation, new Float64Array(6))
   ).toThrow();
 });
+
+it('recovers native moving bushing moments with the separate body angular balance', () => {
+  const m = createSpatialBeam({ ...config(2, 2, 1), rotaryRule: 'chrono-10' });
+  const path = rows.filter((r) => r[0] === 2 && r[1] === 2 && r[2] === 1);
+  expect(path).toHaveLength(4);
+  for (let j = 1; j <= 20; j++) {
+    m.load.set(j <= 10 ? [4, -7, 3] : zero);
+    stepSpatialBeam(m, 0.004, settings);
+    const r = path.find((x) => x[3] === j);
+    if (!r) continue;
+    const b = spatialBeamBushingForces(m)[0]!;
+    close(b.momentOnA, r.slice(33, 36), 2e-8);
+    close(b.momentOnB, r.slice(39, 42), 2e-8);
+    close(m.velocity.slice(3, 6), r.slice(14, 17), 3e-9);
+  }
+}, 30000);

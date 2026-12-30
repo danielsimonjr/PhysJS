@@ -1,3 +1,4 @@
+import { stageBodySpin } from './beam-rotor';
 import { stageBeamMomenta } from './spline-inertia';
 import { advanceOrientation, sphericalError } from '../multibody/spherical';
 import { scalar, finite } from './common';
@@ -288,6 +289,7 @@ export function adaptiveSpatial(
       const diagonal = gamma * h,
         ratio = (1 - gamma) / gamma;
       stage(work, diagonal, target - (1 - gamma) * h, report);
+      const bodySpin = 'rotaryRule' in work && work.rotaryRule === 'chrono-10';
       const distributed =
         'lumpedRemainder' in work && work.lumpedRemainder && !('interfaces' in start)
           ? stageBeamMomenta(start, work, ratio)
@@ -312,7 +314,19 @@ export function adaptiveSpatial(
           checkTurn(omega, h);
           const initial = orientation(start.rotation, a);
           const next = advanceOrientation(initial, omega, (1 - gamma) * h);
-          if (!distributed && !coupled && work.rotaryProducts && freeRotations[a] === 3) {
+          if (bodySpin && freeRotations[a] === 3) {
+            work.velocity.set(
+              stageBodySpin(
+                triple(start.velocity, i),
+                initial,
+                omega,
+                orientation(work.rotation, a),
+                next,
+                ratio
+              ),
+              i
+            );
+          } else if (!distributed && !coupled && work.rotaryProducts && freeRotations[a] === 3) {
             // The rotational equation advances world angular momentum.
             // The base orientation changes between the stages. Extrapolate
             // that conserved variable, then solve J(next) ω = L at the new base.
@@ -364,7 +378,12 @@ export function adaptiveSpatial(
       if (!work.eccentric)
         for (const i of start.free) {
           // The effective inertia about a fixed hinge axis is constant.
-          if (work.rotaryProducts && i % 6 >= 3 && freeRotations[Math.floor(i / 6)] === 3) continue;
+          if (
+            (bodySpin || work.rotaryProducts) &&
+            i % 6 >= 3 &&
+            freeRotations[Math.floor(i / 6)] === 3
+          )
+            continue;
           const v = start.velocity[i]!;
           work.velocity[i] = v + ratio * (work.velocity[i]! - v);
         }

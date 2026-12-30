@@ -42,6 +42,7 @@ function reference(s: Model) {
     s.rotaryProducts && Array.from(s.rotaryProducts),
     s.eccentric && Array.from(s.eccentric.firstMoments),
     ...(s.bushings?.length ? [s.bushings] : []),
+    ...(s.rotaryRule === 'chrono-10' ? [s.rotaryRule] : []),
   ]);
 }
 

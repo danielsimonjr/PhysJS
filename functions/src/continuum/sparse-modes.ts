@@ -1,6 +1,6 @@
 import { eigh } from '@danielsimonjr/mathts-functions';
 import { fields, finite, scalar } from './common';
-import { reduced } from './sparse-solver';
+import { reduced, type SparseMatrices } from './sparse-solver';
 import type { SparseStructure, StructuralMode } from './structure';
 
 /** Controls for the sparse vibration mode solver. */
@@ -64,7 +64,7 @@ function add(x: Vec, y: Vec, scale: number): void {
 // In diagonal-scaled coordinates B = D⁻¹ᐟ² M D⁻¹ᐟ². Lumped inertia
 // gives the identity, while a consistent matrix requires B-orthogonality.
 // Cache B q only for accepted basis vectors, which remain immutable.
-function massMetric(s: SparseStructure, inverseMass: Vec) {
+function massMetric(s: SparseMatrices, inverseMass: Vec) {
   if (!s.massMatrix) return;
   const { data, indices, indptr } = reduced(s, 0, 1);
   for (let i = 0; i < inverseMass.length; i++)
@@ -95,7 +95,7 @@ function append(basis: Vec[], x: Vec, metric: Metric): boolean {
   return true;
 }
 
-function operator(s: SparseStructure, inverseMass: Vec): Operator {
+function operator(s: SparseMatrices, inverseMass: Vec): Operator {
   // CsrMatrix getters supply independent arrays. Only the free block is scaled.
   const { data, indices, indptr } = reduced(s, 1, 0);
   const diagonal = new Float64Array(inverseMass.length);
@@ -127,6 +127,30 @@ function multiply(a: Pick<Operator, 'data' | 'indices' | 'indptr'>, x: Vec): Vec
     result[i] = value;
   }
   return result;
+}
+
+// Interior Hermite members can cancel an entire twist/slope coupling
+// in K while its Cholesky factor still needs that entry. For a chain in
+// node order, retain the narrow lower skyline just for preconditioning.
+// If any row spans more than the local bandwidth, fall back to IC(0).
+function lowerSkyline(a: Operator, limit: number): Operator {
+  const n = a.diagonal.length;
+  const indptr = new Int32Array(n + 1);
+  for (let i = 0; i < n; i++) {
+    const first = a.indptr[i] === a.indptr[i + 1] ? i : Math.min(i, a.indices[a.indptr[i]!]!);
+    const width = i - first;
+    if (width > limit || indptr[i]! + width > 0x7fffffff) return a;
+    indptr[i + 1] = indptr[i]! + width;
+  }
+  const data = new Float64Array(indptr[n]!);
+  const indices = new Int32Array(data.length);
+  for (let i = 0; i < n; i++) {
+    const end = indptr[i + 1]!;
+    for (let p = indptr[i]!; p < end; p++) indices[p] = i + p - end;
+    for (let p = a.indptr[i]!; p < a.indptr[i + 1]! && a.indices[p]! < i; p++)
+      data[end - i + a.indices[p]!] = a.data[p]!;
+  }
+  return { ...a, data, indices, indptr };
 }
 
 // IC(0) keeps the strict lower triangle in the original CSR pattern. A diagonal
@@ -225,6 +249,15 @@ export function sparseStructureModes(
   count: number,
   options: SparseModeOptions = {}
 ): { modes: StructuralMode[]; report: SparseModeReport } {
+  return sparseLinearModes(s, count, options);
+}
+
+export function sparseLinearModes(
+  s: SparseMatrices,
+  count: number,
+  options: SparseModeOptions = {},
+  skylineLimit = 0
+): { modes: StructuralMode[]; report: SparseModeReport } {
   fields('sparse modes', options, [
     'blockSize',
     'maxIterations',
@@ -251,14 +284,17 @@ export function sparseStructureModes(
   const inverseMass = Float64Array.from(
     s.free,
     (i) =>
-      1 / Math.sqrt(scalar('nodal mass', s.massMatrix?.get(i, i) ?? s.mass[Math.floor(i / 3)]!))
+      1 / Math.sqrt(scalar('nodal mass', s.massMatrix?.get(i, i) ?? s.mass![Math.floor(i / 3)]!))
   );
   const a = operator(s, inverseMass);
   const { absoluteTolerance = 128 * Number.EPSILON * a.scale } = options;
   scalar('absoluteTolerance', absoluteTolerance, 'nonNegative');
   if (relativeTolerance >= 1 || (absoluteTolerance === 0 && relativeTolerance === 0))
     throw new RangeError('Invalid modal tolerances');
-  const { shift, apply } = prepare(a, preconditioner);
+  const { shift, apply } = prepare(
+    skylineLimit ? lowerSkyline(a, skylineLimit) : a,
+    preconditioner
+  );
   const metric = massMetric(s, inverseMass);
   let basis = initial(n, blockSize, metric);
   let maxSubspace = 0;

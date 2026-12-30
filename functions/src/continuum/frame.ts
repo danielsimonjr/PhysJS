@@ -1,5 +1,5 @@
 import { multiply, transpose } from '@danielsimonjr/mathts-functions';
-import { bendingMass, sectionResult, type BeamShear, type BeamSectionResult } from './timoshenko';
+import { localMatrices, sectionResult, type BeamShear, type BeamSectionResult } from './timoshenko';
 export type { BeamShear, BeamSectionResult } from './timoshenko';
 import { profileMatrices, profileSection, type BeamProfile } from './tapered-beam';
 export type { BeamProfile } from './tapered-beam';
@@ -115,70 +115,6 @@ export interface Frame {
 
 const zeros = (n: number): number[][] =>
   Array.from({ length: n }, () => new Array<number>(n).fill(0));
-/** Linear axial/twist interpolation and optional shear-flexible bending. */
-function localMatrices(
-  beam: BeamElement,
-  l: number,
-  transverse?: BeamShear
-): { stiffness: number[][]; mass: number[][] } {
-  const { area, density, young, shear, iy, iz, torsion } = beam;
-  const stiffness = zeros(12),
-    mass = zeros(12);
-  const m = density * area * l;
-  function block(matrix: number[][], indices: number[], factor: number, values: number[][]): void {
-    for (const [a, i] of indices.entries())
-      for (const [b, j] of indices.entries()) matrix[i]![j] = factor * values[a]![b]!;
-  }
-  function linear(indices: number[], rigidity: number, inertia: number): void {
-    block(stiffness, indices, rigidity / l, [
-      [1, -1],
-      [-1, 1],
-    ]);
-    block(mass, indices, inertia / 6, [
-      [2, 1],
-      [1, 2],
-    ]);
-  }
-  // Positive rotation about Y gives a negative Z slope.
-  function bend(indices: number[], moment: number, signedLength: number): void {
-    const p = signedLength,
-      q = l * l;
-    if (transverse) {
-      const sign = p > 0 ? 1 : -1;
-      const fraction = transverse.bendingFraction[sign > 0 ? 0 : 1]!;
-      const k = (young * moment) / l,
-        a = (12 * k * fraction) / q,
-        b = (6 * k * fraction) / p;
-      const c = k * (1 + 3 * fraction),
-        d = k * (3 * fraction - 1);
-      block(stiffness, indices, 1, [
-        [a, b, -a, b],
-        [b, c, -b, d],
-        [-a, -b, a, -b],
-        [b, d, -b, c],
-      ]);
-      block(mass, indices, 1, bendingMass(beam, l, moment, sign, fraction));
-      return;
-    }
-    block(stiffness, indices, (young * moment) / l ** 3, [
-      [12, 6 * p, -12, 6 * p],
-      [6 * p, 4 * q, -6 * p, 2 * q],
-      [-12, -6 * p, 12, -6 * p],
-      [6 * p, 2 * q, -6 * p, 4 * q],
-    ]);
-    block(mass, indices, m / 420, [
-      [156, 22 * p, 54, -13 * p],
-      [22 * p, 4 * q, 13 * p, -3 * q],
-      [54, 13 * p, 156, -22 * p],
-      [-13 * p, -3 * q, -22 * p, 4 * q],
-    ]);
-  }
-  linear([0, 6], young * area, m);
-  linear([3, 9], shear * torsion, density * (iy + iz) * l);
-  bend([1, 5, 7, 11], iz, l);
-  bend([2, 4, 8, 10], iy, -l);
-  return { stiffness, mass };
-}
 
 /** Assemble a three-dimensional, small-displacement frame with a consistent mass matrix. */
 export function createFrame(options: FrameOptions): Frame {

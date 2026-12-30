@@ -2185,6 +2185,7 @@
           {
             "file": "./collision/dynamic-tree",
             "imports": [
+              "aabbOverlap",
               "createDynamicTree"
             ]
           },
@@ -2638,6 +2639,13 @@
               "AwakeOrder"
             ],
             "typeOnly": true
+          },
+          {
+            "file": "./collision/pose",
+            "imports": [
+              "makePose",
+              "pointToLocal"
+            ]
           },
           {
             "file": "./box-mass",
@@ -22834,6 +22842,102 @@
           "solveSparseAbsolute"
         ]
       },
+      "functions/src/continuum/beam-bushing.ts": {
+        "description": "Differentiate the actual nodal wrench in left rotation coordinates.",
+        "externalDependencies": [
+          {
+            "package": "@danielsimonjr/mathts-functions",
+            "imports": [
+              "quaternionMultiply",
+              "quaternionRotate",
+              "quaternionConjugate"
+            ]
+          }
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../multibody/spherical",
+            "imports": [
+              "rotationVector"
+            ]
+          },
+          {
+            "file": "../world/validate",
+            "imports": [
+              "readValue"
+            ]
+          },
+          {
+            "file": "./common",
+            "imports": [
+              "fields",
+              "finite",
+              "vector"
+            ]
+          },
+          {
+            "file": "./nonlinear",
+            "imports": [
+              "InvalidDeformation"
+            ]
+          },
+          {
+            "file": "./beam-differential",
+            "imports": [
+              "beamDifferential",
+              "Vector",
+              "Jet"
+            ]
+          },
+          {
+            "file": "./cosserat-matrix",
+            "imports": [
+              "rigidityMatrix"
+            ]
+          },
+          {
+            "file": "./spatial-system",
+            "imports": [
+              "rotationJacobian",
+              "validateSpatial"
+            ]
+          },
+          {
+            "file": "./spatial-linear",
+            "imports": [
+              "SpatialAdd"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./spatial-beam",
+            "imports": [
+              "SpatialBeam",
+              "SparseSpatialBeam"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "bushingInput",
+          "spatialBeamBushingForces",
+          "elasticBushings",
+          "viscousBushings"
+        ],
+        "interfaces": [
+          "SpatialBeamBushing",
+          "BeamBushingData",
+          "SpatialBeamBushingResult"
+        ],
+        "functions": [
+          "bushingInput",
+          "spatialBeamBushingForces",
+          "elasticBushings",
+          "viscousBushings"
+        ]
+      },
       "functions/src/continuum/beam-checkpoint.ts": {
         "description": "Keep a canonical representation of the immutable assembly. Both dense",
         "externalDependencies": [],
@@ -22898,6 +23002,12 @@
         ],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "./beam-bushing",
+            "imports": [
+              "viscousBushings"
+            ]
+          },
           {
             "file": "../world/validate",
             "imports": [
@@ -24482,7 +24592,7 @@
         ]
       },
       "functions/src/continuum/index.ts": {
-        "description": "Package entry point for @danielsimonjr/physjs (re-exports 151 symbols)",
+        "description": "Package entry point for @danielsimonjr/physjs (re-exports 153 symbols)",
         "externalDependencies": [
           {
             "package": "yaml",
@@ -24923,6 +25033,14 @@
             "reExport": true
           },
           {
+            "file": "./soft-sleep",
+            "imports": [
+              "isSoftBodySleeping",
+              "wakeSoftBody"
+            ],
+            "reExport": true
+          },
+          {
             "file": "./soft-plastic",
             "imports": [
               "softCellPlasticDeformation"
@@ -25189,6 +25307,8 @@
           "createContinuum",
           "loadContinuum",
           "serializeContinuum",
+          "isSoftBodySleeping",
+          "wakeSoftBody",
           "softCellPlasticDeformation",
           "setSoftElasticity",
           "softCellResponse",
@@ -25340,6 +25460,8 @@
           "* from ./soft-mesh",
           "* from ./soft-body",
           "* from ./soft-particle-loads",
+          "isSoftBodySleeping",
+          "wakeSoftBody",
           "softCellPlasticDeformation",
           "setSoftElasticity",
           "softCellResponse",
@@ -30037,6 +30159,71 @@
           "applySoftSkinImpulse"
         ]
       },
+      "functions/src/continuum/soft-sleep.ts": {
+        "description": "soft-sleep module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../world/bodies",
+            "imports": [
+              "getBodyType"
+            ]
+          },
+          {
+            "file": "../world/handles",
+            "imports": [
+              "requireSlot"
+            ]
+          },
+          {
+            "file": "../world/events",
+            "imports": [
+              "emit"
+            ]
+          },
+          {
+            "file": "../dynamics/sleep",
+            "imports": [
+              "wakeBody",
+              "isSleeping"
+            ]
+          },
+          {
+            "file": "./soft-body",
+            "imports": [
+              "SoftBody"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./soft-pending",
+            "imports": [
+              "getPendingSoftTears"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "BodyHandle",
+              "World"
+            ]
+          }
+        ],
+        "exports": [
+          "isSoftBodySleeping",
+          "wakeSoftBody",
+          "softSleep"
+        ],
+        "functions": [
+          "isSoftBodySleeping",
+          "wakeSoftBody",
+          "softSleep"
+        ]
+      },
       "functions/src/continuum/soft-step.ts": {
         "description": "Linearize C(q + h v) at the start of the step. Eliminate the implicit",
         "externalDependencies": [],
@@ -30088,6 +30275,13 @@
               "SolverBatch",
               "Row",
               "StepHooks"
+            ]
+          },
+          {
+            "file": "./soft-sleep",
+            "imports": [
+              "softSleep",
+              "isSoftBodySleeping"
             ]
           },
           {
@@ -30908,6 +31102,26 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "./beam-bushing",
+            "imports": [
+              "bushingInput",
+              "elasticBushings",
+              "SpatialBeamBushing",
+              "SpatialBeamBushingResult",
+              "BeamBushingData"
+            ]
+          },
+          {
+            "file": "./beam-bushing",
+            "imports": [
+              "spatialBeamBushingForces",
+              "SpatialBeamBushing",
+              "SpatialBeamBushingResult",
+              "BeamBushingData"
+            ],
+            "reExport": true
+          },
+          {
             "file": "./beam-damping",
             "imports": [
               "beamDampingLaw"
@@ -31189,6 +31403,10 @@
         ],
         "workspaceDependencies": [],
         "exports": [
+          "spatialBeamBushingForces",
+          "SpatialBeamBushing",
+          "SpatialBeamBushingResult",
+          "BeamBushingData",
           "spatialBeamDamping",
           "cosseratDampingResponse",
           "SpatialBeamDamping",
@@ -31240,6 +31458,10 @@
           "spatialBeamSection"
         ],
         "reExported": [
+          "spatialBeamBushingForces",
+          "SpatialBeamBushing",
+          "SpatialBeamBushingResult",
+          "BeamBushingData",
           "spatialBeamDamping",
           "cosseratDampingResponse",
           "SpatialBeamDamping",
@@ -43181,6 +43403,7 @@
       },
       {
         "members": [
+          "functions/src/continuum/beam-bushing.ts",
           "functions/src/continuum/beam-checkpoint.ts",
           "functions/src/continuum/beam-damping.ts",
           "functions/src/continuum/beam-fpm-stations.ts",
@@ -43225,6 +43448,7 @@
           "functions/src/continuum/soft-rope-split.ts",
           "functions/src/continuum/soft-skin-query.ts",
           "functions/src/continuum/soft-skin.ts",
+          "functions/src/continuum/soft-sleep.ts",
           "functions/src/continuum/soft-step.ts",
           "functions/src/continuum/soft-surface.ts",
           "functions/src/continuum/spatial-beam.ts",
@@ -43286,9 +43510,9 @@
           "functions/src/vehicle.ts"
         ],
         "cycle": [
-          "functions/src/continuum/beam-checkpoint.ts",
+          "functions/src/continuum/beam-bushing.ts",
           "functions/src/continuum/spatial-beam.ts",
-          "functions/src/continuum/beam-checkpoint.ts"
+          "functions/src/continuum/beam-bushing.ts"
         ]
       },
       {
@@ -43709,6 +43933,7 @@
         "functions/src/continuum/ancf-shell.ts",
         "functions/src/continuum/ancf-spring.ts",
         "functions/src/continuum/ancf-system.ts",
+        "functions/src/continuum/beam-bushing.ts",
         "functions/src/continuum/beam-checkpoint.ts",
         "functions/src/continuum/beam-damping.ts",
         "functions/src/continuum/beam-differential.ts",
@@ -43799,6 +44024,7 @@
         "functions/src/continuum/soft-rope-split.ts",
         "functions/src/continuum/soft-skin-query.ts",
         "functions/src/continuum/soft-skin.ts",
+        "functions/src/continuum/soft-sleep.ts",
         "functions/src/continuum/soft-step.ts",
         "functions/src/continuum/soft-surface.ts",
         "functions/src/continuum/soft-volume.ts",

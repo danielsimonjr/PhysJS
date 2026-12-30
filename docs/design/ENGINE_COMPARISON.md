@@ -19,6 +19,9 @@ Each result describes the indicated test, with the same units, inputs and time s
 
 | Test | Measured agreement | Remaining difference |
 | --- | --- | --- |
+| [Free soft bodies at rest](SOFT_BODIES.md#sleeping-as-a-group) | Both backends reproduce sleep timing in 168 Rapier configurations. First rest positions agree within 5 μm. | Native particles can move as much as 50 mm back toward their original center after waking. PhysJS retains the resting pose. |
+| [Box3D compound contacts](DIAGNOSTICS.md#box3d-compound-contact-lifetime) | 96 frame samples reproduce child slots, callback counts, capacities and initial and final contact events. | Replay needs the saved order, local bounds and filter state. |
+| [Offset beam bushings](BEAM_BUSHINGS.md#comparison-with-project-chrono-1000) | With the native convention, peak position and moment differences across 240 observations were below 2.10 × 10⁻⁹ m and 1.38 × 10⁻⁵ N m. | The energy convention gives different moments. Native motion controls use two nodes. |
 | [Distributed loads](SOFT_BODIES.md#applying-particle-loads) | Compare whole, point, radial and per-particle controls in 160 Rapier configurations. | Independent particles. Native total-force and impulse conventions differ. |
 | [Deferred mask edits](DIAGNOSTICS.md#edits-without-regenerating-contacts) | Both broadphases match Box contact counts, filters, callbacks and sensor order on seven pairs across eight frames. | No compound, sleep or sweep interactions in these recordings. |
 | [Restitution and warm starts](TRACKS.md#how-warm-starting-affects-a-loaded-belt) | Measuring free velocities first removes a 10.125 J launch from a resting two-sphere stack. Peak yaw error on the M113 falls from 28.73 to 6.89 mrad. | Simultaneous impacts with different restitution can still add energy in PhysJS and Chrono. |
@@ -376,6 +379,9 @@ Use `bun install --frozen-lockfile`, `bun run build`, `bun run typecheck`, `bun 
 | Swept surface features | [Continuous replay](DIAGNOSTICS.md#fast-impacts-on-segments-and-triangles) | [Segments and triangles](../../functions/tests/box-surface-toi.test.ts), [compound traversal](../../functions/tests/box-tree-impact.test.ts) |
 | Guided front suspension | [Struts and steering](VEHICLE.md#macpherson-front-suspension) | [Struts](../../functions/tests/vehicle-macpherson.test.ts), [centre link and idler](../../functions/tests/vehicle-pitman.test.ts) |
 | Laminated ANCF elements | [Shell formulation](ANCF_SHELLS.md) | [Node and field comparisons](../../functions/tests/ancf-shell-chrono.test.ts), [pressure and reaction controls](../../functions/tests/ancf-shell-surface-chrono.test.ts) |
+| Free soft bodies at rest | [Particle group sleep](SOFT_BODIES.md#sleeping-as-a-group) | [Threshold, timing and wake](../../functions/tests/soft-sleep.test.ts) |
+| Box3D compound contacts | [Child bounds and visitation](DIAGNOSTICS.md#box3d-compound-contact-lifetime) | [Compound allocation and restoration](../../functions/tests/box-child-pairs.test.ts) |
+| Offset beam bushings | [Coefficients and limits](BEAM_BUSHINGS.md) | [Wrenches and transient motion](../../functions/tests/beam-bushing.test.ts) |
 | Distributed loads | [Particle and point loads](SOFT_BODIES.md#applying-particle-loads) | [Impulse and force reset](../../functions/tests/soft-particle-loads.test.ts) |
 | Deferred mask edits | [Contact lifetime](DIAGNOSTICS.md#edits-without-regenerating-contacts) | [Box native filters](../../functions/tests/box-mask-edits.test.ts) |
 | Restitution and warm starts | [Road wheel work](TRACKS.md#how-warm-starting-affects-a-loaded-belt) | [Two-sphere stack](../../functions/tests/restitution-warm.test.ts) |

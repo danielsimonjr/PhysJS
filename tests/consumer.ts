@@ -124,6 +124,9 @@ import {
   type BoxProxyState,
   createContactSimplexCache,
   box3DContactHooks,
+  box2DContactHooks,
+  box2DJointEvents,
+  step,
   type Box3DContactOptions,
   stepContinuous,
   getContactSimplexStats,
@@ -607,4 +610,9 @@ export function integrateShellProbe(world: World, body: BodyHandle, source: stri
   if (!probe) return;
   const coupling = createShellCoupling(world, model, [{ body, node: probe.node }]);
   return stepCoupledShell(coupling, 0.0005).loads[0]?.force;
+}
+
+export function planarLoadEvents(world: World) {
+  step(world, 0.01, box2DContactHooks(world));
+  return box2DJointEvents(world).map((event) => [event.joint, event.force, event.torque]);
 }

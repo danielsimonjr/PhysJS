@@ -7,6 +7,7 @@ import {
 } from '@danielsimonjr/physjs-core';
 import { bodyPose, directionToWorld, pointToWorld } from './collision/pose';
 import { add, dot, length, scale, sub, unit } from './collision/vector';
+import { columnBodies } from './vehicle-column';
 import { fields, scalar } from './continuum/common';
 import { velocityAtPoint } from './dynamics/actions';
 import {
@@ -383,8 +384,7 @@ export function setVehicleEnabled(world: World, vehicle: Vehicle, enabled: boole
   checkStruts(world, vehicle);
   setBodyEnabled(world, vehicle.chassis, enabled);
   if (vehicle.rack?.column) {
-    setBodyEnabled(world, vehicle.rack.column.pinion, enabled);
-    setBodyEnabled(world, vehicle.rack.column.handwheel, enabled);
+    for (const body of columnBodies(vehicle.rack.column)) setBodyEnabled(world, body, enabled);
   }
   if (vehicle.rack) setBodyEnabled(world, vehicle.rack.body, enabled);
   for (const strut of vehicle.struts ?? [])
@@ -396,8 +396,7 @@ export function detachVehicleSuspension(world: World, vehicle: Vehicle) {
   if (!vehicle.struts) throw new RangeError('vehicle has no unsprung carriers');
   checkStruts(world, vehicle);
   if (vehicle.rack?.column) {
-    removeBody(world, vehicle.rack.column.handwheel);
-    removeBody(world, vehicle.rack.column.pinion);
+    for (const body of columnBodies(vehicle.rack.column).reverse()) removeBody(world, body);
   }
   if (vehicle.rack) removeBody(world, vehicle.rack.body);
   for (const strut of vehicle.struts)

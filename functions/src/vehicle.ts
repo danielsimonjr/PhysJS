@@ -18,6 +18,7 @@ import {
   steeringMoment,
   type VehicleSteeringRack,
 } from './vehicle-steering';
+import { columnBodies } from './vehicle-column';
 import { checkedTire, patchForces, type TireInput, type TireModel, type TireForces } from './tires';
 import { fields, scalar } from './continuum/common';
 import { velocityAtPoint } from './dynamics/actions';
@@ -44,6 +45,8 @@ export {
   type VehicleSuspensionOptions,
   type VehicleSuspensionState,
 } from './vehicle-suspension';
+
+export type { VehicleCardan, VehicleCardanOptions, VehicleCardanState } from './vehicle-cardan';
 
 export type {
   VehicleColumnOptions,
@@ -524,10 +527,11 @@ function inertialWheels(
   const suspension = struts && new Set(struts.flatMap(suspensionBodies));
   if (vehicle.rack) suspension!.add(vehicle.rack.body);
   const column = vehicle.rack?.column;
-  if (column) suspension!.add(column.handwheel).add(column.pinion);
+  const shafts = column ? columnBodies(column) : [];
+  for (const body of shafts) suspension!.add(body);
   const frontMass = vehicle.rack
     ? (getMass(world, vehicle.rack.body) +
-        (column ? getMass(world, column.handwheel) + getMass(world, column.pinion) : 0)) /
+        shafts.reduce((sum, body) => sum + getMass(world, body), 0)) /
       2
     : 0;
   const filter: QueryFilter = {

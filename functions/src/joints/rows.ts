@@ -443,6 +443,16 @@ function alignment(desired: number[], actual: number[]): number[] {
 /** Rows of each angular mode. */
 const ANGULAR_ROWS: Readonly<Record<AngularMode, RowsFn>> = {
   generic: axes(true),
+  universal: (joint, a, b, dt, correction) => {
+    // d(angle(u,v))/dt = unit(u × v) · (ωB − ωA). At collinearity
+    // the separating direction is ambiguous. Choose a tangent to undo
+    // the degeneracy without dividing by a vanishing cross product.
+    const u = rotate(a.rotation, joint.localAxisA);
+    const v = rotate(b.rotation, joint.localAxisB);
+    const d = cross(u, v);
+    const error = Math.atan2(dot(u, v), length(d));
+    return [angularRow(a, b, unit(d, 1e-10) ?? tangents(u)[0], (correction * error) / dt)];
+  },
   motor: (joint, a, b, dt, correction) => frameRows(joint, a, b, dt, correction, true, false),
   spherical: (joint, a, b, dt, correction) => {
     const rows: Row[] = [];

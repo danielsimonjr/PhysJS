@@ -379,7 +379,7 @@ Input `steering` in [−1, 1] selects a fraction of this signed displacement. As
 - `toe` equals left heading minus right heading. The dimensionless `ackermannError` compares where the two wheel normals meet the nominal rear axle. The solver takes the difference in X, divides by wheelbase and multiplies by both heading sines to avoid a singularity at straight ahead. For nominal hub locations it is sin(right − left) − (track / wheelbase) sin(left) sin(right). Zero indicates ideal closure. A physical linkage generally approximates it over a range of angles.
 - `applyVehicle` reports each front wheel's **entering** heading in `steering` and its signed `roadSteeringTorque` about the kingpin. This includes the patch force at its actual contact point and tyre couples. Envelope contacts weight each support's moment separately. The wheel uses the rotating upright for both speed and tyre frame. The implicit tangential slip estimate assigns half the mass of the rack and any column to each front wheel. The full rigid solve uses its actual inertia.
 
-The rack and bearings participate in controller enable, detach and checkpoint operations. Tyre queries ignore the rack and both optional column bodies. Removing a tie rod, replacing the actuator with a velocity drive or locking the front steering freedom invalidates the controller. Both public steering accessors require a physical rack. Omitting `suspension.steering` keeps the original prescribed steering model.
+The rack and bearings participate in controller enable, detach and checkpoint operations. Tyre queries ignore the rack and any column bodies. Removing a tie rod, replacing the actuator with a velocity drive or locking the front steering freedom invalidates the controller. Both public steering accessors require a physical rack. Omitting `suspension.steering` keeps the original prescribed steering model.
 
 This model has one front rack, rigid massless tie rods, an initially vertical kingpin and optional column dynamics. It omits independent caster, kingpin inclination settings and tie-rod joint play. The nominal geometry check covers the initial suspension height. Verify reachable travel and clearance under combined steering, suspension and bushing motion. Monitor tie-rod errors, avoid linkage toggles and increase solver iterations when transient steering forces matter.
 
@@ -422,11 +422,11 @@ The car starts at 11.2 m/s on a level road. At 100 ms the handwheel has turned 0
 
 #### Geometry and control
 
-Set `suspension.steering.column` on a rack with sliding or wishbone suspension. The two shafts spin in chassis bearings on a common longitudinal axis. Their masses add to that of the vehicle. The pinion centre sits one pitch radius above the rack. For a trailing rack, positive steering rotates both shafts about chassis −Z. For a leading rack with positive travel the axis is +Z.
+Set `suspension.steering.column` on a rack with sliding or wishbone suspension. By default the two shafts spin in chassis bearings on a common longitudinal axis. Their masses add to that of the vehicle. The pinion centre sits one pitch radius above the rack. For a trailing rack, positive steering rotates both shafts about chassis −Z. For a leading rack with positive travel the axis is +Z.
 
 | Field | Meaning |
 | --- | --- |
-| `column.offset`, `column.length` | Pinion station along chassis X, default 0 m, and positive distance from pinion to handwheel along −Z in m. Keep the pinion between the rack eyes throughout travel. |
+| `column.offset`, `column.length` | Pinion station along chassis X, default 0 m, and positive shaft path length from pinion to handwheel in m. A straight column follows −Z. Keep the pinion between the rack eyes throughout travel. |
 | `column.handwheel`, `column.pinion` | Each requires `mass` in kg and `inertia` as three positive principal moments in kg m². The last entry is the moment around the shaft. |
 | `column.stiffness`, `column.damping` | Torsion bar stiffness K in N m/rad and damping C in N m s/rad. |
 | `column.backlash` | Optional clearance b on **each** side of the gear mesh, in m. Defaults to zero. Must be smaller than the rack stroke in one direction. |
@@ -434,7 +434,7 @@ Set `suspension.steering.column` on a rack with sliding or wishbone suspension. 
 
 Let r = sign(travel) × pinionRadius. The driver's target is `steering × travel / r` radians. The existing rack gains become handwheel gains k r² and c r². The bound on driver torque is `maxForce × |r|`. With the column fitted, use `setJointServo` on `rack.column.driverJoint` in **rotary units** to change the driver gains or reduce its torque cap to zero for a free handwheel. Later steering commands preserve that tuning. The rack joint itself remains passive.
 
-The implicit bar exerts K δ + C δ̇ on the pinion and the opposite on the handwheel, where δ = handwheel angle − pinion angle. A signed gear constraint couples rack displacement x and pinion angle θ. With backlash, the gear allows free travel while |x − r θ| < b and transmits a unilateral reaction at each flank. Rack stops, tire feedback, spring, motors and gear coupling act through the same bodies. Rack force can exceed the driver's equivalent force limit due to assist, road reactions or stored mechanical energy.
+The implicit bar exerts K δ + C δ̇ on the pinion and the opposite on its input shaft. For a straight column δ = handwheel angle − pinion angle. A signed gear constraint couples rack displacement x and pinion angle θ. With backlash, the gear allows free travel while |x − r θ| < b and transmits a unilateral reaction at each flank. Rack stops, tire feedback, spring, motors and gear coupling act through the same bodies. Rack force can exceed the driver's equivalent force limit due to assist, road reactions or stored mechanical energy.
 
 Assist samples elastic bar torque at each call to `applyVehicle` or `setVehicleSteering`. At signed chassis forward speed u the motor uses torque magnitude
 
@@ -444,7 +444,64 @@ Its velocity target is sign(δ) × speed. It can brake a pinion driven faster th
 
 `getVehicleSteeringState` reports the actual `pinionAngle` and `pinionSpeed`, mesh `force` on the rack, and `pinionTorque` transmitted **to** the rack, equal to r times that force. Its `column` state contains the two body and three joint handles, `target`, `angle` and `speed` at the handwheel, `twist`, `twistSpeed`, `meshError`, `driverTorque`, `barTorque`, `assistTorque`, stored `energy` = K δ² / 2 and dissipated `dampingPower` = C δ̇². Torques use the last solve and project onto the current shaft direction. The power products `driverTorque × speed` and `assistTorque × pinionSpeed` may be negative. Named checkpoints preserve the rotor poses, unwrapped angles, backlash, live commands and reactions. `setVehicleEnabled` and `detachVehicleSuspension` include both rotors.
 
-The shaft model assumes coaxial bearings, rigid gear teeth and ideal axial alignment. It omits universal joints, tooth pressure angle, battery drain and motor thermal limits. Keep angular increments below π per step for turn tracking. The [mechanical tests](../../functions/tests/vehicle-column.test.ts) include first-step energy balance inside the clearance, flank engagement, free-handwheel feedback and speed-dependent assistance.
+The default shaft model assumes coaxial bearings, rigid gear teeth and ideal axial alignment. The model omits tooth pressure angle, battery drain and motor thermal limits. Keep angular increments below π per step for turn tracking. The [mechanical tests](../../functions/tests/vehicle-column.test.ts) include first-step energy balance inside the clearance, flank engagement, free-handwheel feedback and speed-dependent assistance.
+
+### Universal joints and steering column phase
+
+Use [vehicle-cardan.json](../../examples/vehicle-cardan.json) in the [handwheel example](#handwheel-pinion-and-electric-assist) for a double Cardan column. Two crosses and an inclined intermediate shaft connect the handwheel to the lower shaft. Its output twists the bar that drives the pinion. The extra bodies add their own mass, rotor inertia and bearing reactions. The example deliberately clocks the two yokes differently. Set `phaseOffset` to zero for matched yokes, remove `intermediate` for a single joint, or omit `cardan` for the original straight drive.
+
+A universal joint is also available independently of vehicles.
+
+```ts
+import {
+  addBody, addJoint, createWorld, getJointReaction, getUniversalJointState, step,
+} from '@danielsimonjr/physjs';
+
+const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
+const base = addBody(world, { type: 'static' });
+const rotor = addBody(world, {
+  type: 'dynamic', mass: 1, inertia: [0.04, 0.04, 0.05], angularVelocity: [2, 0, 1],
+});
+const cross = addJoint(world, {
+  type: 'universal', bodyA: base, bodyB: rotor, anchorA: [0, 0, 0],
+  axis: [1, 0, 0], secondaryAxis: [0, 1, 0],
+});
+step(world, 0.001);
+console.log(getUniversalJointState(world, cross), getJointReaction(world, cross));
+```
+
+- Supply the cross center in world metres. `anchorB` defaults to `anchorA`. The two anchors stay coincident. The journal directions `axis` on body A and `secondaryAxis` on B are **the pins of the cross**. Each must be nonzero, perpendicular to the other and given in world coordinates at assembly. The joint stores them in each body's local frame. It requires a 3D world.
+- Three rows constrain the centers. The remaining row holds the angle between journals at π/2. Its rate is the relative angular velocity projected on the normalized cross product of the journals. Rotation about each journal remains free. The joint supports the usual collision filtering and break thresholds. Use separate bearings for a rotating shaft drive. Avoid duplicating the center constraints with fully locked bearing mounts on both shafts.
+- `getUniversalJointState` gives the two `anchorA` and `anchorB` world points, `axisA` and `axisB` world unit directions, residual center separation `drift` in m and signed angle minus π/2 in `error` (rad). `getJointReaction` reports world force in N and couple in N m on B at the cross. If an external pose edit leaves the journals collinear the separating direction is ambiguous. For cross product magnitude below 10⁻¹⁰ the solver chooses a deterministic tangent. Restore an assembled pose before using the resulting reactions as measurements.
+- Use the same joint fields in named JSON and YAML scenarios, with body IDs in place of handles. Scenario and world checkpoints retain both journal directions and the last reaction.
+
+#### Steering geometry
+
+Set `suspension.steering.column.cardan` on a physical rack. The column length now follows the shaft path from pinion to handwheel. In the neutral pose the first straight section points along chassis −Z, then a bend about chassis X lifts or lowers the inclined shaft. The signed spin axis on the inclined section is the straight spin axis rotated through that bend.
+
+| Setting | Meaning |
+| --- | --- |
+| `bend` | Signed radians. Positive rises towards the driver. Keep the magnitude below π/2 minus 10⁻⁶ rad and well clear of this mechanical singularity in practice. |
+| `lowerLength` | Distance in m from the pinion to the first cross. |
+| `output` | Lower shaft `mass` and `inertia`. The mass center is at the first cross. |
+| `phase` | Rotation in rad of the lower journal on the inclined shaft from +X about its signed spin axis. Default zero. |
+| `intermediate` | Optional second joint with inclined `length` in m, a `rotor` and an optional `phaseOffset` in rad. The offset adds to `phase` at the upper cross. The rotor center is midway between crosses. |
+
+Every rotor uses kg and three positive principal moments in kg m² in its own frame, with the third about its spin axis. Positive shaft lengths must leave room for the handwheel section. In the single-joint layout this section follows the incline. In the double-joint layout the handwheel and lower shafts are parallel. The handwheel uses a revolute bearing. Each additional shaft uses a bearing that locks only its two swing angles. The crosses locate the shaft centers.
+
+The driver target remains a handwheel target. The usual steering scale maps it to a nominal rack target for readback. Actual rack displacement depends on yoke phase, twist, backlash and reactions. With an inclined shaft angle θ and journal phase p, the ideal straight shaft angle is
+
+```text
+F(a) = atan2(cos(bend) sin(a), cos(a))
+straight angle = F(θ + p) − F(p)
+speed ratio = cos(bend) / (1 − sin²(bend) sin²(θ + p))
+```
+
+Unwrap angles over multiple turns. In a double joint this equation applies at both ends of the intermediate shaft, using the respective phase. Equal phases give matching angles and speeds at the two straight shafts. The intermediate shaft still varies in speed. The solver enforces journal geometry through forces and torques, so finite iterations, dynamic loading and time discretization can leave a small residual.
+
+Read `getVehicleSteeringState(world, car).column!.cardan!` for `angle` and `speed` of the output relative to the chassis, `intermediateAngle` and `intermediateSpeed` if present, and `handwheelTorque` and `outputTorque` from the crosses. These are signed projections of the last reaction couples onto the current spin axes. `drift` and `error` are maximum absolute cross residuals. The outer column's `twist` and `twistSpeed` now refer to the lower shaft relative to the pinion. This is the twist sensed by the assist.
+
+The state includes `output`, its `bearing`, the `lower` universal joint and any `intermediate` shaft, bearing and upper joint handles. Controller pause, detach, tire filtering and scenario restart include these parts. The model covers coplanar fixed bends and ideal joints. It omits journal inertia, bearing friction, clearance in the crosses, telescoping sections and compliant column mounts. Reduce the time step and monitor joint errors as the bend or shaft speed increases.
 
 ### Optional TMeasy startup
 
@@ -556,6 +613,30 @@ Upper bounds on the largest absolute differences at the 78 sample times follow. 
 | Assisted Wasm 2 kHz | 45.2 µm | 51.7 µrad | 10.81 µm | 220 µrad | 0.0120 N m | 0.00255 rad/s | 7.78 N |
 
 Halving the step has little effect on some differences. Chrono uses its rack-and-pinion velocity constraint with phase enforcement off. Its rolling phase error reaches 17.29 µm. PhysJS stabilizes the displacement relation every step. These comparisons cover a custom assembly on a flat road with zero backlash and prescribed throttle, brake and handwheel targets. They do not validate arbitrary steering geometry, low-speed tyre stability, wheel lift or a complete engine and gearbox model.
+
+#### Steering through universal joints
+
+The [78 Cardan samples](../../functions/tests/fixtures/chrono-cardan.csv) repeat the 500 ms assisted drive with native Chrono 10.0.0 `ChLinkUniversal` crosses, `ChLinkMateParallel` shaft guides, sparse LU and implicit Euler at 1 kHz. The pinion drives the same front rack. For the single joint (mode 0) remove `intermediate` from the [Cardan example](../../examples/vehicle-cardan.json). For matched yokes (mode 1) set `phaseOffset` to zero. Mode 2 uses the example unchanged. Both engines use a 0.55 rad bend, a lower journal phase of 0.25 rad and the same 0.7 m path length. The extra 0.8 kg output shaft has 0.005 kg m² of axial inertia. The double joint adds another 0.6 kg and 0.004 kg m² on the inclined shaft.
+
+The first two numerical columns give maximum **native** differences between handwheel and output over the 26 samples per run. The last two columns measure the resulting motion of the vehicle.
+
+| Column | Angle difference (rad) | Speed difference (rad/s) | Rack at 100 ms (mm) | Chassis X at 500 ms (mm) |
+| --- | ---: | ---: | ---: | ---: |
+| Single joint | 0.06448 | 1.42473 | −8.628 | 85.648 |
+| Matched pair | < 2 × 10⁻¹⁶ | < 3 × 10⁻¹³ | −8.817 | 89.028 |
+| Pair with 0.7 rad offset | 0.11054 | 2.07426 | −7.968 | 78.635 |
+
+The [regression tests](../../functions/tests/vehicle-cardan.test.ts) check the two shaft angle laws and the driver torque at every recorded frame, and simulate the first 100 ms of each trajectory. Evaluating the analytical Cardan law at the native inclined angles recovers the measured angles within 5 × 10⁻¹⁵ rad. The rate relationship using the end-of-step Jacobian differs by up to 0.01939 rad/s. The finite-step velocities in this implicit solve are sensitive to the interval size.
+
+For the full comparison, PhysJS used 64 solver iterations and 1 ms intervals. The table bounds peak absolute component differences from Chrono at the 26 sample times. Shaft angles include handwheel, output, intermediate and pinion. Rates cover the first three. Torque compares driver, bar and assist. Chassis position covers X, Y and Z.
+
+| Column and integrator | Chassis position (µm) | Rack (µm) | Shaft angle (µrad) | Shaft speed (rad/s) | Torque (N m) | Front heading (µrad) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Single, TS | 26.3 | 11.01 | 234 | 0.00306 | 0.0112 | 84.5 |
+| Matched, TS | 47.4 | 10.7 | 287 | 0.00341 | 0.0108 | 93.6 |
+| Offset, Wasm | 41.1 | 9.18 | 188 | 0.00407 | 0.00938 | 76.6 |
+
+Across all 1,500 PhysJS steps the largest journal angle error stayed below 35 µrad and the largest center separation below 1.42 µm. The matched arrangement kept the handwheel and output shaft angles within 0.35 µrad of one another. The two models use different time integration and rack phase correction. Chrono's rack position departs from the ideal geared position by up to 16.34 µm in these runs. The figures cover this steering sequence on a flat road with all wheels grounded. They do not predict wear or losses in actual joints.
 
 ### Telemetry and restart
 

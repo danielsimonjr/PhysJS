@@ -180,6 +180,10 @@ export function buildJointRecord(world: World, descriptor: JointDescriptor): Joi
   if (axisInput !== undefined && axis === undefined) {
     throw new RangeError(`${row.name}.axis must not be the zero vector`);
   }
+  if (row.angular === 'universal' && descriptor.secondaryAxis === undefined)
+    throw new RangeError('universal joint requires secondaryAxis');
+  const axisB =
+    row.angular === 'universal' ? secondary(world, axis!, descriptor.secondaryAxis) : axis;
   let axle: number[] | undefined;
   if (row.drive === 'wheel') {
     if (world.dims === 2) {
@@ -212,7 +216,7 @@ export function buildJointRecord(world: World, descriptor: JointDescriptor): Joi
     localAnchorA: triple(pointToLocal(poseA, anchorA)),
     localAnchorB: triple(pointToLocal(poseB, anchorB)),
     localAxisA: axis ? triple(directionToLocal(poseA, axis)) : [0, 0, 0],
-    localAxisB: axis ? triple(directionToLocal(poseB, axis)) : [0, 0, 0],
+    localAxisB: axisB ? triple(directionToLocal(poseB, axisB)) : [0, 0, 0],
     reference: [reference[0]!, reference[1]!, reference[2]!, reference[3]!],
     collideConnected,
     stiffness: param(row, descriptor, 'stiffness')?.[0] ?? 0,
@@ -399,6 +403,27 @@ export function setJointAxisLimits(
   limits?: NumericInput
 ): void {
   changeAxis(world, handle, axis, 'limits', limits);
+}
+
+/** Read the two journal axes and anchor positions in world space. Positive
+ * angular error means the angle between journals exceeds a right angle. */
+export function getUniversalJointState(world: World, handle: JointHandle) {
+  const joint = liveJoint(world, handle);
+  if (joint.type !== 'universal') throw new RangeError('expected a universal joint');
+  const a = bodyPose(world, joint.bodyA),
+    b = bodyPose(world, joint.bodyB);
+  const anchorA = pointToWorld(a, joint.localAnchorA),
+    anchorB = pointToWorld(b, joint.localAnchorB);
+  const axisA = directionToWorld(a, joint.localAxisA),
+    axisB = directionToWorld(b, joint.localAxisB);
+  return {
+    anchorA,
+    anchorB,
+    axisA,
+    axisB,
+    drift: length(sub(anchorB, anchorA)),
+    error: Math.atan2(-dot(axisA, axisB), length(cross(axisA, axisB))),
+  };
 }
 
 /** Current generic or spherical axis position and its time derivative. */

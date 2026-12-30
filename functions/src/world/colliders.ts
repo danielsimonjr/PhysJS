@@ -561,7 +561,9 @@ export function principalCompound(
       for (let j = 0; j < 9; j++) tensor[j]! += cells[j]!;
     });
     const axes = new Float64Array(9);
-    eigSym3(new Float64Array(3), axes, tensor);
+    // Keep MathTS eigSym3 inputs uniform. After many plain-array calls,
+    // Bun 1.4.2 can return NaNs for even an identity Float64Array.
+    eigSym3(new Float64Array(3), axes, [...tensor]);
     mat3ToQuat(rotation, axes);
     if (!rotation.every(Number.isFinite)) throw new RangeError('invalid principal axes');
   }

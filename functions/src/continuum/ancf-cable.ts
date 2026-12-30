@@ -13,6 +13,13 @@ import {
 } from './nonlinear';
 import { denseTangent, sparseTangent, type SpatialAdd } from './spatial-linear';
 import { solveSparseLU } from './sparse-lu';
+import { frameCoordinates, frameInput, type AncfCableFrame } from './ancf-cable-frame';
+export {
+  setAncfCableFrames,
+  ancfCableFrameReactions,
+  type AncfCableFrame,
+  type AncfCableFrameReaction,
+} from './ancf-cable-frame';
 import { Triplets } from './sparse-solver';
 import type { SolidSolverOptions, SparseSolidSolverOptions, SparseSolidSolveResult } from './solid';
 import type { Structure } from './structure';
@@ -97,6 +104,8 @@ export interface AncfCableElement {
 }
 
 export interface AncfCableOptions {
+  /** World-space position and slope direction targets for selected nodes. */
+  readonly frames?: readonly AncfCableFrame[];
   /** Prescribed or World-coupled spherical contact probes. */
   readonly sphereContact?: AncfCableContact;
   /** Explicit isolated crossings or automatically discovered line contact. */
@@ -125,6 +134,7 @@ interface Element {
  * per node, ordered position xyz then slope xyz. */
 export interface AncfCable extends Omit<Structure, 'type' | 'elements' | 'stiffness'> {
   readonly type: 'ancf-cable';
+  frames?: readonly AncfCableFrame[];
   /** Active probe configuration, with centers updated at each committed time step. */
   sphereContact?: AncfCableContact;
   /** Report for the last accepted increment. */
@@ -151,6 +161,7 @@ const six = (name: string, x: unknown) => readValue(name, x, { components: 6, ru
 
 function initialize(options: AncfCableOptions, sparse: boolean) {
   fields('ANCF cable', options, [
+    'frames',
     'nodes',
     'elements',
     'gravity',
@@ -289,6 +300,7 @@ function initialize(options: AncfCableOptions, sparse: boolean) {
     throw new RangeError('Every cable node must belong to an element');
   const state = {
     elements: members,
+    ...(options.frames !== undefined && { frames: frameInput({ rest, free }, options.frames) }),
     ...(options.selfContact !== undefined && {
       selfContact: selfInput(options.selfContact, members),
     }),
@@ -775,27 +787,52 @@ export function sparseAncfCableResponse(
   };
 }
 
+function projected(c: Model) {
+  const projection =
+    c.frames === undefined || (Array.isArray(c.frames) && !c.frames.length)
+      ? undefined
+      : frameCoordinates(c);
+  const model = projection?.model ?? c;
+  function evaluate(u: Float64Array, add: SpatialAdd, prior: History | null, rate?: TrialRate) {
+    if (!projection) return trial(c, u, add, prior, rate);
+    const result = trial(
+      c,
+      projection.world(u),
+      projection.transform(add),
+      prior,
+      rate && { velocity: projection.world(rate.velocity), inverseStep: rate.inverseStep }
+    );
+    return { ...result, internal: projection.local(result.internal) };
+  }
+  function accept(history: History | null) {
+    projection?.accept();
+    commit(c, history);
+  }
+  return { model, evaluate, accept };
+}
+
 function solve(s: AncfCable, options: SolidSolverOptions, dt?: number) {
   finite(s.load);
   finite(s.previousLoad);
+  const { model, evaluate, accept } = projected(s);
   const { report, history } = solveNonlinear<History | null>(
-    s,
+    model,
     {
       initial: initial(s),
       massPerDof: true,
-      previousLoad: s.previousLoad,
-      prescribed: s.prescribed,
+      previousLoad: model.previousLoad,
+      prescribed: model.prescribed,
       rateDependent: damped(s) || !!s.sphereContact || !!s.selfContact,
       evaluate(u, prior, rate) {
         const matrix = denseTangent(s.rest.length);
-        const result = trial(s, u, matrix.add, prior, rate);
+        const result = evaluate(u, matrix.add, prior, rate);
         return { ...result, tangent: matrix.finish() };
       },
     },
     options,
     dt
   );
-  commit(s, history);
+  accept(history);
   return report;
 }
 function solveSparse(
@@ -805,12 +842,13 @@ function solveSparse(
 ): SparseSolidSolveResult {
   finite(s.load);
   finite(s.previousLoad);
+  const { model, evaluate, accept } = projected(s);
   if (dt && (damped(s) || s.sphereContact || s.selfContact)) {
     const { report, history } = solveSparseLU<History | null>(
-      s,
+      model,
       initial(s),
       (u, prior, add, rate) => {
-        const result = trial(s, u, add, prior, rate);
+        const result = evaluate(u, add, prior, rate);
         return { internal: result.internal, elements: result.history };
       },
       options,
@@ -818,24 +856,24 @@ function solveSparse(
       true,
       true
     );
-    commit(s, history);
+    accept(history);
     return report;
   }
   const { report, history } = solveSparseNonlinear<History | null>(
-    s,
+    model,
     {
       initial: initial(s),
       massPerDof: true,
-      previousLoad: s.previousLoad,
-      prescribed: s.prescribed,
+      previousLoad: model.previousLoad,
+      prescribed: model.prescribed,
       evaluate(u, prior, add) {
-        return trial(s, u, add, prior);
+        return evaluate(u, add, prior);
       },
     },
     options,
     dt
   );
-  commit(s, history);
+  accept(history);
   return report;
 }
 /** Incremental static equilibrium of a cubic cable. */

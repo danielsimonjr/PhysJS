@@ -19,6 +19,7 @@ import {
   type AncfCable,
   type SparseAncfCable,
 } from './ancf-cable';
+import { framePath } from './ancf-cable-frame';
 import { adaptiveSpatial, isSpatial, type AdaptiveSpatialModel } from './adaptive-spatial';
 import type { SparseSpatialSolverOptions } from './spatial-linear';
 import { fields, finite, scalar } from './common';
@@ -418,6 +419,12 @@ export function stepAdaptive(
 
   // Every trial follows the same linear support path over the entire call.
   function stage(work: VectorModel, h: number, target: number) {
+    if (
+      (work.type === 'ancf-cable' || work.type === 'sparse-ancf-cable') &&
+      (s.type === 'ancf-cable' || s.type === 'sparse-ancf-cable') &&
+      s.frames?.length
+    )
+      work.frames = framePath(s, target / dt);
     if ('prescribed' in work && 'prescribed' in s) {
       const fraction = target / dt;
       for (const i of fixed)

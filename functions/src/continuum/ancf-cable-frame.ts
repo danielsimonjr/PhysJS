@@ -1,0 +1,207 @@
+/** Moving linear constraints on absolute cable coordinates. */
+import { AXES, cross, dot, scale, unit } from '../collision/vector';
+import type { AncfCable, SparseAncfCable } from './ancf-cable';
+import { fields, finite, vector } from './common';
+import { Triplets } from './sparse-solver';
+import type { SpatialAdd } from './spatial-linear';
+
+type Cable = AncfCable | SparseAncfCable;
+type Coordinates = Pick<Cable, 'rest' | 'free'>;
+
+/** Absolute attachment targets. Either triplet may be specified separately.
+ * Parallelism leaves the magnitude of the material slope unconstrained. */
+export interface AncfCableFrame {
+  readonly node: number;
+  readonly position?: readonly number[];
+  readonly direction?: readonly number[];
+}
+
+/** Loads exerted on the cable, in world coordinates. */
+export interface AncfCableFrameReaction {
+  readonly node: number;
+  readonly position: number[];
+  readonly slope: number[];
+  /** Force in N, zero for a direction-only constraint. */
+  readonly force: number[];
+  /** Generalized force in N m, conjugate to slope. */
+  readonly slopeForce: number[];
+  /** Couple in N m about the node, slope × slopeForce. */
+  readonly torque: number[];
+}
+
+const triplet = (a: ArrayLike<number>, i: number) => [a[i]!, a[i + 1]!, a[i + 2]!];
+function current(c: Cable, i: number) {
+  return triplet(c.rest, i).map((x, k) => x + c.displacement[i + k]!);
+}
+function direction(v: readonly number[]) {
+  const a = vector('cable direction', v);
+  const n = Math.hypot(...a);
+  if (!(n > 0 && Number.isFinite(n))) throw new RangeError('Expected nonzero cable direction');
+  return a.map((x) => x / n);
+}
+
+/** Check for duplicate equations, including conflicts with axis restraints. */
+export function frameInput(c: Coordinates, frames: readonly AncfCableFrame[]) {
+  if (!Array.isArray(frames)) throw new TypeError('Expected cable frames');
+  const available = new Set(c.free);
+  return Object.freeze(
+    Array.from(frames, (frame: AncfCableFrame) => {
+      fields('cable frame', frame, ['node', 'position', 'direction']);
+      const { node, position, direction: d } = frame;
+      if (
+        !Number.isSafeInteger(node) ||
+        node < 0 ||
+        6 * node >= c.rest.length ||
+        (position === undefined && d === undefined)
+      )
+        throw new RangeError('Expected a cable frame node and a position or direction');
+      for (const j of [0, 3]) {
+        if ((j ? d : position) === undefined) continue;
+        for (let k = 0; k < 3; k++)
+          if (!available.delete(6 * node + j + k))
+            throw new RangeError('Duplicate or restrained cable frame coordinates');
+      }
+      return Object.freeze({
+        node,
+        ...(position !== undefined && {
+          position: Object.freeze(vector('cable frame position', position)),
+        }),
+        ...(d !== undefined && { direction: Object.freeze(direction(d)) }),
+      });
+    })
+  );
+}
+
+/** Replace all frame targets atomically. Passing [] releases the constraints. */
+export function setAncfCableFrames(c: Cable, frames: readonly AncfCableFrame[]) {
+  c.frames = frameInput(c, frames);
+}
+
+/** Read reactions after a successful equilibrium solve or step, in frame order. */
+export function ancfCableFrameReactions(c: Cable): AncfCableFrameReaction[] {
+  return (c.frames ?? []).map(({ node, position, direction }) => {
+    const slope = current(c, 6 * node + 3);
+    const slopeForce = direction ? triplet(c.reaction, 6 * node + 3) : [0, 0, 0];
+    return {
+      node,
+      position: current(c, 6 * node),
+      slope,
+      force: position ? triplet(c.reaction, 6 * node) : [0, 0, 0],
+      slopeForce,
+      torque: cross(slope, slopeForce),
+    };
+  });
+}
+
+// An adaptive call describes one motion independent of the accepted steps.
+// Unoriented target lines use the acute arc, via normalized interpolation.
+export function framePath(c: Cable, t: number) {
+  return frameInput(c, c.frames!).map(({ node, position, direction: d }) => {
+    const at = (a: number[], b: readonly number[]) => a.map((v, i) => (1 - t) * v + t * b[i]!);
+    const start = d && direction(current(c, 6 * node + 3));
+    return {
+      node,
+      ...(position && { position: at(current(c, 6 * node), position) }),
+      ...(d && start && { direction: direction(at(start, dot(start, d) < 0 ? scale(d, -1) : d)) }),
+    };
+  });
+}
+
+function basis(d: readonly number[]) {
+  const axis = AXES.reduce((a, b) => (Math.abs(dot(d, a)) < Math.abs(dot(d, b)) ? a : b));
+  const b = unit(cross(d, axis))!;
+  return [[...d], b, cross(d, b)];
+}
+
+/** Apply the same block-orthogonal change of coordinates to the accepted
+ * state, loads, consistent inertia and all trial Jacobians. None of the
+ * transformed state escapes this transaction, including on a failed solve. */
+export function frameCoordinates(c: Cable) {
+  const frames = frameInput(c, c.frames!);
+  const fixed = new Set<number>();
+  const blocks = new Map<number, number[][]>();
+  const prescribed = c.prescribed.slice();
+  for (const j of c.free)
+    if (prescribed[j] !== 0) throw new RangeError('Motion requires fixed cable coordinates');
+  for (const { node, position, direction } of frames) {
+    if (position)
+      for (let k = 0; k < 3; k++) {
+        const i = 6 * node + k;
+        fixed.add(i);
+        prescribed[i] = position[k]! - c.rest[i]!;
+      }
+    if (direction) {
+      const i = 6 * node + 3;
+      const rows = basis(direction);
+      blocks.set(i, rows);
+      for (const k of [1, 2]) {
+        fixed.add(i + k);
+        prescribed[i + k] = -dot(rows[k]!, triplet(c.rest, i));
+      }
+    }
+  }
+  const local = (a: Float64Array) => {
+    const b = a.slice();
+    for (const [i, rows] of blocks)
+      b.set(
+        rows.map((r) => dot(r, triplet(a, i))),
+        i
+      );
+    return finite(b);
+  };
+  const world = (a: Float64Array) => {
+    const b = a.slice();
+    for (const [i, rows] of blocks)
+      for (let j = 0; j < 3; j++) b[i + j] = rows.reduce((v, r, k) => v + r[j]! * a[i + k]!, 0);
+    return finite(b);
+  };
+  // Jacobians arrive as individual entries in world axes. Each expands
+  // into at most nine entries without a dense global transformation.
+  const transform =
+    (add: SpatialAdd): SpatialAdd =>
+    (i, j, v) => {
+      if (v === 0) return;
+      const u = i % 3,
+        w = j % 3,
+        a = blocks.get(i - u),
+        b = blocks.get(j - w);
+      if (!a && !b) {
+        add(i, j, v);
+        return;
+      }
+      for (let k = 0; k < (a ? 3 : 1); k++) {
+        const r = a ? i - u + k : i,
+          x = a ? v * a[k]![u]! : v;
+        if (b) for (let l = 0; l < 3; l++) add(r, j - w + l, x * b[l]![w]!);
+        else add(r, j, x);
+      }
+    };
+  let massMatrix = c.massMatrix;
+  if (blocks.size) {
+    const M = new Triplets(c.rest.length);
+    const add = transform((i, j, x) => M.add(i, j, x));
+    for (const { row, col, value } of c.massMatrix.entries()) add(row, col, value);
+    massMatrix = M.finish();
+  }
+  const model: Cable = {
+    ...c,
+    massMatrix,
+    free: c.free.filter((i) => !fixed.has(i)),
+    prescribed,
+    load: local(c.load),
+    previousLoad: local(c.previousLoad),
+    displacement: local(c.displacement),
+    velocity: local(c.velocity),
+    reaction: new Float64Array(c.rest.length),
+  };
+  function accept() {
+    const u = world(model.displacement),
+      v = world(model.velocity),
+      r = world(model.reaction);
+    c.displacement.set(u);
+    c.velocity.set(v);
+    c.reaction.set(r);
+    c.time = model.time;
+  }
+  return { model, local, world, transform, accept };
+}

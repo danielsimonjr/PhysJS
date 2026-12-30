@@ -7,6 +7,7 @@
 import type {
   BodyHandle,
   ColliderHandle,
+  ColliderRecord,
   NumericInput,
   RayHit,
   ShapeDescriptor,

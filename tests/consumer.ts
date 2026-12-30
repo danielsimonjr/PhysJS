@@ -104,6 +104,14 @@ import {
   type Ros2Socket,
   type CosseratFiberSection,
   type DebugRenderBuffers,
+  type SoftSpring,
+  type SoftMesh,
+  type BoxQueryBindings,
+  softClothAnisotropic,
+  softSphere,
+  createBoxQueryIndex,
+  visitRayHits,
+  loadFialaTireJson,
   type Pac02TirOptions,
   loadPac02Tir,
   debugRender,
@@ -955,3 +963,14 @@ export function sampleMechanism(scene: Scenario, options: Fmi3ExportOptions) {
   const model = exportFmi3ModelExchange(scene, options);
   return { names: model.description.continuousStates, unit: model.instantiate() };
 }
+
+export function makeFabric(warp: SoftSpring, weft: SoftSpring, shear: SoftSpring): SoftMesh {
+  return softClothAnisotropic([0, 0, 0], [0.1, 0, 0], [0, 0, 0.1], 4, 3, warp, weft, shear);
+}
+export function inspectCollisionScene(w: World, bindings: BoxQueryBindings) {
+  const index = createBoxQueryIndex(w, bindings);
+  const visit = visitRayHits(w, [0, 0, 0], [1, 0, 0], (hit) => hit.fraction);
+  return { index, visit };
+}
+export const calibratedTire = loadFialaTireJson;
+export const pressureShell = softSphere([0, 0, 0], 1, 2);

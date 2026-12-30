@@ -3,9 +3,9 @@
     "name": "physjs",
     "schemaVersion": "2.0.0",
     "language": "typescript",
-    "totalFiles": 856,
+    "totalFiles": 870,
     "totalModules": 5,
-    "totalExports": 3621
+    "totalExports": 3701
   },
   "modules": {
     "src": {
@@ -2175,6 +2175,7 @@
           "BoxCustomFilter",
           "readBoxFilter",
           "projected",
+          "checkedBoxShape",
           "bindBoxFilters",
           "ordinary",
           "boxContactFilter",
@@ -2203,6 +2204,13 @@
             "typeOnly": false
           },
           {
+            "file": "functions/src/box-filters.ts",
+            "imports": [
+              "BoxShapeFilter"
+            ],
+            "typeOnly": true
+          },
+          {
             "file": "functions/src/box-material.ts",
             "imports": [
               "boxSurface",
@@ -2223,6 +2231,7 @@
         "exports": [
           "BoxQueryTag",
           "boxRegistry",
+          "boxPartFilters",
           "boxGeometry"
         ]
       },
@@ -3149,6 +3158,15 @@
             "typeOnly": true
           },
           {
+            "file": "functions/src/box-scene.ts",
+            "imports": [
+              "boxHitIdentity",
+              "firstBoxHits",
+              "BoxHitIdentity"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "functions/src/box-geometry.ts",
             "imports": [
               "BoxQueryTag"
@@ -3499,6 +3517,7 @@
             "file": "functions/src/box-geometry.ts",
             "imports": [
               "boxGeometry",
+              "boxPartFilters",
               "boxRegistry",
               "BoxQueryTag"
             ],
@@ -3688,6 +3707,88 @@
           "BoxExtent",
           "boxExtents",
           "boxSweeps"
+        ]
+      },
+      "functions/src/box-scene.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "core/src/index.ts",
+            "imports": [
+              "BodyHandle",
+              "ColliderHandle",
+              "NumericInput",
+              "ShapeDescriptor",
+              "World"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "functions/src/box-filters.ts",
+            "imports": [
+              "checkedBoxShape",
+              "boxQueryFilter",
+              "BoxShapeFilter",
+              "BoxQueryFilter"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/box-material.ts",
+            "imports": [
+              "BoxSurface"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "functions/src/collision/query-index.ts",
+            "imports": [
+              "createQueryIndex",
+              "QueryIndex"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/queries.ts",
+            "imports": [
+              "raycastAll",
+              "shapeCastAll",
+              "visitAabb",
+              "visitOverlaps",
+              "visitPointHits",
+              "QueryFilter",
+              "RayOptions",
+              "CastOptions",
+              "SceneRayHit",
+              "ShapeCastHit",
+              "OverlapVisitor"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/sweep-target.ts",
+            "imports": [
+              "BOX_LINEAR_SLOP"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "BoxQueryBindings",
+          "BoxHitIdentity",
+          "BoxOverlapHit",
+          "BoxRayHit",
+          "BoxShapeHit",
+          "BoxSceneOptions",
+          "BoxRayOptions",
+          "BoxCastOptions",
+          "boxHitIdentity",
+          "firstBoxHits",
+          "boxSceneQueries",
+          "createBoxQueryIndex",
+          "BoxSceneQueries",
+          "BoxQueryIndex"
         ]
       },
       "functions/src/box-sensors.ts": {
@@ -3911,6 +4012,7 @@
             "file": "functions/src/box-geometry.ts",
             "imports": [
               "boxGeometry",
+              "boxPartFilters",
               "boxRegistry"
             ],
             "typeOnly": false
@@ -4214,6 +4316,52 @@
         "exports": [
           "BoxWorldSettings",
           "BoxWorldControl"
+        ]
+      },
+      "functions/src/chrono-fiala.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "functions/src/continuum/common.ts",
+            "imports": [
+              "fields",
+              "scalar"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/tires.ts",
+            "imports": [
+              "TireForces",
+              "TireInput"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "functions/src/tread-state.ts",
+            "imports": [
+              "sineStep"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/world/validate.ts",
+            "imports": [
+              "readValue",
+              "requireRecord"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "ChronoFialaModel",
+          "checkedChronoFiala",
+          "fialaLoad",
+          "fialaDepth",
+          "chronoFialaNormalForce",
+          "prepareChronoFiala",
+          "loadFialaTireJson"
         ]
       },
       "functions/src/collision/broadphase.ts": {
@@ -5706,6 +5854,7 @@
             "imports": [
               "BodyHandle",
               "ColliderHandle",
+              "ColliderRecord",
               "NumericInput",
               "RayHit",
               "ShapeDescriptor",
@@ -5954,14 +6103,22 @@
           "SceneRayHit",
           "raycast",
           "raycastAll",
+          "RayCastHit",
+          "CastVisit",
+          "visitRayHits",
+          "OverlapVisitor",
+          "OverlapVisit",
           "overlap",
+          "visitOverlaps",
           "MoverOptions",
           "MoverPlane",
           "characterContacts",
           "characterContactPatches",
           "collideMover",
           "pointQuery",
+          "visitPointHits",
           "queryAabb",
+          "visitAabb",
           "PointProjection",
           "ProjectionOptions",
           "FeatureProjection",
@@ -5970,7 +6127,9 @@
           "ShapeHit",
           "ShapeCastHit",
           "CastOptions",
-          "shapeCast"
+          "shapeCast",
+          "shapeCastAll",
+          "visitShapeHits"
         ]
       },
       "functions/src/collision/query-filter.ts": {
@@ -6110,9 +6269,9 @@
             "typeOnly": false
           },
           {
-            "file": "functions/src/collision/vector.ts",
+            "file": "functions/src/collision/local-ray.ts",
             "imports": [
-              "unit"
+              "normalizeRay"
             ],
             "typeOnly": false
           },
@@ -9702,6 +9861,49 @@
           "stepGranular"
         ]
       },
+      "functions/src/continuum/hexa-enhancement.ts": {
+        "externalDependencies": [
+          "@danielsimonjr/mathts-functions"
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "functions/src/collision/vector.ts",
+            "imports": [
+              "cross",
+              "dot",
+              "scale",
+              "unit",
+              "Vec"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/common.ts",
+            "imports": [
+              "scalar"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/hexahedron.ts",
+            "imports": [
+              "hexaJacobian",
+              "HexaGeometry"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "HexaStrainRule",
+          "HexaStrainResult",
+          "prepareEnhancement",
+          "HexaEnhancement",
+          "enhancementAt",
+          "condenseEnhancement",
+          "addEASForceDefect"
+        ]
+      },
       "functions/src/continuum/hexahedron.ts": {
         "externalDependencies": [],
         "nodeDependencies": [],
@@ -9750,7 +9952,9 @@
           "checkHexaTrial",
           "hexaMass",
           "natural",
+          "hexaJacobian",
           "hexaGradients",
+          "hexaCurvature",
           "hexaPoint",
           "hexaVolume",
           "hexaFaceForces"
@@ -10272,6 +10476,7 @@
               "SparseSolidResponse",
               "SparseSolidSolveResult",
               "SparseSolidSolverOptions",
+              "chronoHexaEASForces",
               "createSolid",
               "createSparseSolid",
               "solidModes",
@@ -10311,8 +10516,11 @@
             "file": "functions/src/continuum/structure.ts",
             "imports": [
               "ElementStress",
+              "HexaCurvature",
               "HexaElement",
               "HexaGeometry",
+              "HexaStrainResult",
+              "HexaStrainRule",
               "QuadraticTetraElement",
               "SparseSolveError",
               "SparseSolveReport",
@@ -10330,6 +10538,7 @@
               "createSparseStructure",
               "createStructure",
               "elementStress",
+              "hexaCurvature",
               "hexaFaceForces",
               "hexaPoint",
               "hexaStressAt",
@@ -10415,11 +10624,17 @@
           {
             "file": "functions/src/continuum/soft-mesh.ts",
             "imports": [
+              "SoftEdgeOverride",
               "SoftMesh",
+              "SoftSpring",
               "softCloth",
+              "softClothAnisotropic",
+              "softClothTube",
               "softDisk",
               "softGrid",
-              "softRope"
+              "softRope",
+              "softSphere",
+              "softTriMesh"
             ],
             "typeOnly": false
           },
@@ -10437,6 +10652,7 @@
               "removeSoftBody",
               "resetSoftPlasticity",
               "setSoftEdgeHertz",
+              "setSoftEdgeProperties",
               "setSoftMaterial",
               "setSoftPinned",
               "setSoftTarget",
@@ -12222,9 +12438,17 @@
             "typeOnly": false
           },
           {
+            "file": "functions/src/continuum/soft-fold.ts",
+            "imports": [
+              "foldAngle"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "functions/src/continuum/soft-mesh.ts",
             "imports": [
-              "SoftMesh"
+              "SoftMesh",
+              "SoftEdgeOverride"
             ],
             "typeOnly": true
           },
@@ -12248,6 +12472,7 @@
           "SoftBody",
           "setSoftMaterial",
           "setSoftVolumeFactor",
+          "setSoftEdgeProperties",
           "setSoftEdgeHertz",
           "addSoftBody",
           "setSoftPinned",
@@ -12883,6 +13108,27 @@
           "deformableHits"
         ]
       },
+      "functions/src/continuum/soft-fold.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "functions/src/collision/vector.ts",
+            "imports": [
+              "add",
+              "cross",
+              "dot",
+              "length",
+              "scale",
+              "sub"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "foldAngle"
+        ]
+      },
       "functions/src/continuum/soft-mesh.ts": {
         "externalDependencies": [],
         "nodeDependencies": [],
@@ -12909,19 +13155,44 @@
             "typeOnly": false
           },
           {
+            "file": "functions/src/collision/vector.ts",
+            "imports": [
+              "cross",
+              "length",
+              "sub",
+              "add",
+              "unit"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/soft-volume.ts",
+            "imports": [
+              "softPair"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "functions/src/continuum/common.ts",
             "imports": [
+              "fields",
               "scalar"
             ],
             "typeOnly": false
           }
         ],
         "exports": [
+          "SoftSpring",
+          "SoftEdgeOverride",
           "SoftMesh",
           "softRope",
           "softCloth",
+          "softClothAnisotropic",
           "softGrid",
-          "softDisk"
+          "softDisk",
+          "softClothTube",
+          "softTriMesh",
+          "softSphere"
         ]
       },
       "functions/src/continuum/soft-overlap.ts": {
@@ -13445,6 +13716,13 @@
             "typeOnly": false
           },
           {
+            "file": "functions/src/continuum/soft-fold.ts",
+            "imports": [
+              "foldAngle"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "functions/src/continuum/soft-body.ts",
             "imports": [
               "SoftBody",
@@ -13770,6 +14048,16 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "functions/src/continuum/hexa-enhancement.ts",
+            "imports": [
+              "addEASForceDefect",
+              "condenseEnhancement",
+              "enhancementAt",
+              "HexaStrainResult"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "functions/src/collision/vector.ts",
             "imports": [
               "add",
@@ -13858,7 +14146,8 @@
             "imports": [
               "fields",
               "finite",
-              "scalar"
+              "scalar",
+              "vector"
             ],
             "typeOnly": false
           },
@@ -13899,6 +14188,7 @@
           "SolidResponse",
           "SparseSolidResponse",
           "solidStressAt",
+          "chronoHexaEASForces",
           "solidResponse",
           "sparseSolidResponse",
           "SolidSolverOptions",
@@ -15203,6 +15493,26 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "functions/src/continuum/hexa-enhancement.ts",
+            "imports": [
+              "condenseEnhancement",
+              "prepareEnhancement",
+              "enhancementAt",
+              "HexaStrainRule",
+              "HexaStrainResult",
+              "HexaEnhancement"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/hexa-enhancement.ts",
+            "imports": [
+              "HexaStrainRule",
+              "HexaStrainResult"
+            ],
+            "typeOnly": true
+          },
+          {
             "file": "functions/src/continuum/hexahedron.ts",
             "imports": [
               "hexahedron",
@@ -15219,6 +15529,7 @@
             "imports": [
               "hexaVolume",
               "hexaPoint",
+              "hexaCurvature",
               "hexaFaceForces",
               "HexaGeometry"
             ],
@@ -15297,8 +15608,11 @@
           }
         ],
         "exports": [
+          "HexaStrainRule",
+          "HexaStrainResult",
           "hexaVolume",
           "hexaPoint",
+          "hexaCurvature",
           "hexaFaceForces",
           "HexaGeometry",
           "tetraPoint",
@@ -15312,6 +15626,7 @@
           "TrussElement",
           "TetraElement",
           "QuadraticTetraElement",
+          "HexaCurvature",
           "HexaElement",
           "StructureOptions",
           "Structure",
@@ -18886,12 +19201,16 @@
             "file": "functions/src/collision/queries.ts",
             "imports": [
               "CastOptions",
+              "CastVisit",
               "FeatureProjection",
               "MoverOptions",
               "MoverPlane",
+              "OverlapVisit",
+              "OverlapVisitor",
               "PointProjection",
               "ProjectionOptions",
               "QueryFilter",
+              "RayCastHit",
               "RayOptions",
               "SceneRayHit",
               "ShapeCastHit",
@@ -18910,7 +19229,13 @@
               "queryAabb",
               "raycast",
               "raycastAll",
-              "shapeCast"
+              "shapeCast",
+              "shapeCastAll",
+              "visitAabb",
+              "visitOverlaps",
+              "visitPointHits",
+              "visitRayHits",
+              "visitShapeHits"
             ],
             "typeOnly": false
           },
@@ -19436,10 +19761,13 @@
               "FrameOptions",
               "Granular",
               "GranularOptions",
+              "HexaCurvature",
               "HexaElement",
               "HexaGeometry",
               "HexaPlasticHistory",
               "HexaPlasticResponse",
+              "HexaStrainResult",
+              "HexaStrainRule",
               "LayeredShellElement",
               "LumpedInertia",
               "PeridynamicBond",
@@ -19502,6 +19830,7 @@
               "SoftClusterMeshOptions",
               "SoftDeformableContact",
               "SoftEdge",
+              "SoftEdgeOverride",
               "SoftMaterial",
               "SoftMesh",
               "SoftOverlapContact",
@@ -19515,6 +19844,7 @@
               "SoftSkinOptions",
               "SoftSkinPoint",
               "SoftSkinProjection",
+              "SoftSpring",
               "SoftStepOptions",
               "SoftStepReport",
               "SoftSurfaceContact",
@@ -19623,6 +19953,7 @@
               "applySoftSkinImpulse",
               "attachSoftParticle",
               "bindSoftSkin",
+              "chronoHexaEASForces",
               "closestAncfCable",
               "closestAncfCablePair",
               "cosseratDampingResponse",
@@ -19673,6 +20004,7 @@
               "frameSection",
               "getSoftClusterJointControl",
               "getSoftClusterJointState",
+              "hexaCurvature",
               "hexaFaceForces",
               "hexaPoint",
               "hexaStressAt",
@@ -19703,6 +20035,7 @@
               "setSoftClusterPinned",
               "setSoftClusterTarget",
               "setSoftEdgeHertz",
+              "setSoftEdgeProperties",
               "setSoftMaterial",
               "setSoftPinned",
               "setSoftTarget",
@@ -19711,6 +20044,8 @@
               "shellEnergy",
               "shellResponse",
               "softCloth",
+              "softClothAnisotropic",
+              "softClothTube",
               "softClusterFrame",
               "softClusterMeshes",
               "softClusterReaction",
@@ -19720,7 +20055,9 @@
               "softPieces",
               "softRope",
               "softSkinVertex",
+              "softSphere",
               "softState",
+              "softTriMesh",
               "solidModes",
               "solidResponse",
               "solidStressAt",
@@ -20488,6 +20825,15 @@
             "typeOnly": false
           },
           {
+            "file": "functions/src/chrono-fiala.ts",
+            "imports": [
+              "loadFialaTireJson",
+              "chronoFialaNormalForce",
+              "ChronoFialaModel"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "functions/src/pac02-tir.ts",
             "imports": [
               "loadPac02Tir",
@@ -20498,10 +20844,11 @@
           {
             "file": "functions/src/pac02.ts",
             "imports": [
+              "pac02RelaxationLengths",
               "Pac02Model",
               "Pac02Coefficient"
             ],
-            "typeOnly": true
+            "typeOnly": false
           },
           {
             "file": "functions/src/pac89.ts",
@@ -20688,6 +21035,25 @@
               "BoxQuery"
             ],
             "typeOnly": true
+          },
+          {
+            "file": "functions/src/box-scene.ts",
+            "imports": [
+              "boxSceneQueries",
+              "createBoxQueryIndex",
+              "firstBoxHits",
+              "BoxSceneQueries",
+              "BoxQueryIndex",
+              "BoxQueryBindings",
+              "BoxHitIdentity",
+              "BoxOverlapHit",
+              "BoxRayHit",
+              "BoxShapeHit",
+              "BoxSceneOptions",
+              "BoxRayOptions",
+              "BoxCastOptions"
+            ],
+            "typeOnly": false
           },
           {
             "file": "functions/src/box-geometry.ts",
@@ -21218,8 +21584,12 @@
           "TMeasyModel",
           "TMsimpleCurve",
           "TMsimpleModel",
+          "loadFialaTireJson",
+          "chronoFialaNormalForce",
+          "ChronoFialaModel",
           "loadPac02Tir",
           "Pac02TirOptions",
+          "pac02RelaxationLengths",
           "Pac02Model",
           "Pac02Coefficient",
           "Pac89Model",
@@ -21285,6 +21655,19 @@
           "Box3DContactOptions",
           "ContactResponse",
           "BoxQuery",
+          "boxSceneQueries",
+          "createBoxQueryIndex",
+          "firstBoxHits",
+          "BoxSceneQueries",
+          "BoxQueryIndex",
+          "BoxQueryBindings",
+          "BoxHitIdentity",
+          "BoxOverlapHit",
+          "BoxRayHit",
+          "BoxShapeHit",
+          "BoxSceneOptions",
+          "BoxRayOptions",
+          "BoxCastOptions",
           "BoxQueryTag",
           "getBoxBodyPose",
           "BoxBodyFrame",
@@ -24932,7 +25315,8 @@
             "imports": [
               "checkedPac02",
               "pac02Groups",
-              "Pac02Coefficient"
+              "Pac02Coefficient",
+              "Pac02Model"
             ],
             "typeOnly": false
           }
@@ -24984,6 +25368,10 @@
           "Pac02Model",
           "checkedPac02",
           "bottomingLoad",
+          "pac02RelaxationLengths",
+          "Pac02Transport",
+          "readRelaxedSlip",
+          "pac02Transport",
           "preparePac02"
         ]
       },
@@ -26476,7 +26864,7 @@
             "imports": [
               "addSoftBody",
               "attachSoftParticle",
-              "setSoftEdgeHertz",
+              "setSoftEdgeProperties",
               "setSoftMaterial",
               "setSoftVolumeFactor",
               "SoftBody",
@@ -26487,7 +26875,12 @@
           {
             "file": "functions/src/continuum/soft-mesh.ts",
             "imports": [
+              "softTriMesh",
+              "softSphere",
+              "softClothTube",
               "softCloth",
+              "softClothAnisotropic",
+              "SoftSpring",
               "softDisk",
               "softGrid",
               "softRope",
@@ -26519,7 +26912,8 @@
           {
             "file": "functions/src/continuum/common.ts",
             "imports": [
-              "fields"
+              "fields",
+              "scalar"
             ],
             "typeOnly": false
           },
@@ -27114,9 +27508,11 @@
           {
             "file": "functions/src/pac02.ts",
             "imports": [
-              "Pac02Model"
+              "Pac02Model",
+              "pac02Transport",
+              "readRelaxedSlip"
             ],
-            "typeOnly": true
+            "typeOnly": false
           },
           {
             "file": "functions/src/pac89.ts",
@@ -27160,6 +27556,17 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "functions/src/chrono-fiala.ts",
+            "imports": [
+              "checkedChronoFiala",
+              "fialaLoad",
+              "fialaDepth",
+              "prepareChronoFiala",
+              "ChronoFialaModel"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "functions/src/continuum/common.ts",
             "imports": [
               "fields",
@@ -27170,6 +27577,7 @@
           {
             "file": "functions/src/pac02.ts",
             "imports": [
+              "Pac02Transport",
               "checkedPac02",
               "preparePac02",
               "bottomingLoad",
@@ -29111,6 +29519,13 @@
             "typeOnly": false
           },
           {
+            "file": "functions/src/pac02.ts",
+            "imports": [
+              "pac02Transport"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "functions/src/pac89.ts",
             "imports": [
               "pac89RollingLimit"
@@ -29339,6 +29754,14 @@
             "imports": [
               "PendingLoads",
               "requireEnabledChassis"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/pac02.ts",
+            "imports": [
+              "pac02Transport",
+              "readRelaxedSlip"
             ],
             "typeOnly": false
           },
@@ -34287,6 +34710,47 @@
         ],
         "exports": []
       },
+      "functions/tests/box-scene.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [
+          "node:fs"
+        ],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "addBody",
+              "addCollider",
+              "boxSceneQueries",
+              "createBoxQueryIndex",
+              "createWorld",
+              "createWasmStepper",
+              "checksum",
+              "decodeBoxSnapshot",
+              "firstBoxHits",
+              "replayBoxCommands",
+              "replayBoxRecording",
+              "seekFrame",
+              "step",
+              "BoxQuery",
+              "BoxQueryBindings",
+              "BoxHitIdentity",
+              "BoxShapeFilter"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/tests/box-frame.ts",
+            "imports": [
+              "commandsAfterFrame"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "functions/tests/box-sensor-order.test.ts": {
         "externalDependencies": [
           "bun:test"
@@ -35161,6 +35625,49 @@
         ],
         "exports": []
       },
+      "functions/tests/cast-visitors.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [
+          "node:fs"
+        ],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "addBody",
+              "addCollider",
+              "checksum",
+              "createQueryIndex",
+              "createWasmStepper",
+              "createWorld",
+              "overlap",
+              "pointQuery",
+              "queryAabb",
+              "raycast",
+              "raycastAll",
+              "restore",
+              "setBodyEnabled",
+              "shapeCast",
+              "shapeCastAll",
+              "snapshot",
+              "step",
+              "visitAabb",
+              "visitOverlaps",
+              "visitPointHits",
+              "visitRayHits",
+              "visitShapeHits",
+              "OverlapVisitor",
+              "RayCastHit",
+              "ShapeCastHit",
+              "ShapeDescriptor"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "functions/tests/chain-corners.test.ts": {
         "externalDependencies": [
           "bun:test"
@@ -35455,6 +35962,39 @@
               "checksum",
               "setMassProperties",
               "World"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "functions/tests/chrono-fiala.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [
+          "node:fs"
+        ],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "applyVehicle",
+              "createWasmStepper",
+              "evaluateTire",
+              "getAngularVelocity",
+              "getLinearVelocity",
+              "getPosition",
+              "loadFialaTireJson",
+              "getVehicleSuspensionState",
+              "getVehicleState",
+              "loadScenario",
+              "chronoFialaNormalForce",
+              "restoreScenario",
+              "serializeScenario",
+              "snapshotScenario",
+              "step",
+              "LoadedScenario"
             ],
             "typeOnly": false
           }
@@ -37607,6 +38147,104 @@
         ],
         "exports": []
       },
+      "functions/tests/hexa-curvature.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [
+          "node:fs"
+        ],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "createStructure",
+              "createSparseStructure",
+              "structureModes",
+              "sparseStructureModes",
+              "solveStatic",
+              "solveSparseStatic",
+              "createSolid",
+              "createSparseSolid",
+              "solidResponse",
+              "sparseSolidResponse",
+              "stepSolid",
+              "stepSparseSolid",
+              "solveSolid",
+              "solveSparseSolid",
+              "hexaPoint",
+              "hexaFaceForces",
+              "hexaCurvature",
+              "hexaVolume",
+              "hexaStressAt",
+              "solidStressAt",
+              "createPlastic",
+              "createSparsePlastic",
+              "plasticResponse",
+              "sparsePlasticResponse",
+              "createFinitePlastic",
+              "finitePlasticResponse",
+              "solveFinitePlastic",
+              "solveSparseFinitePlastic",
+              "stepAdaptive",
+              "AdaptiveStepError",
+              "loadContinuum",
+              "serializeContinuum",
+              "HexaElement",
+              "SolidOptions",
+              "FinitePlasticOptions"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "functions/tests/hexa-enhancement.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [
+          "node:fs"
+        ],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "createStructure",
+              "createSparseStructure",
+              "elementStress",
+              "solveStatic",
+              "solveSparseStatic",
+              "createSolid",
+              "solveSolid",
+              "solveSparseSolid",
+              "createSparseSolid",
+              "solidResponse",
+              "sparseSolidResponse",
+              "stepSolid",
+              "stepSparseSolid",
+              "solidModes",
+              "sparseSolidModes",
+              "chronoHexaEASForces",
+              "hexaFaceForces",
+              "hexaPoint",
+              "hexaStressAt",
+              "solidStressAt",
+              "createPlastic",
+              "createFinitePlastic",
+              "loadContinuum",
+              "serializeContinuum",
+              "stepAdaptive",
+              "AdaptiveStepError",
+              "HexaElement",
+              "SolidOptions",
+              "HexaStrainRule"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "functions/tests/hexahedron.test.ts": {
         "externalDependencies": [
           "bun:test"
@@ -39132,6 +39770,42 @@
               "step",
               "stepContinuous",
               "AttachedChainOptions"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "functions/tests/pac02-transient.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [
+          "node:fs"
+        ],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "applyVehicle",
+              "createWasmStepper",
+              "evaluateTire",
+              "getAngularVelocity",
+              "getLinearVelocity",
+              "getPosition",
+              "loadPac02Tir",
+              "loadScenario",
+              "pac02RelaxationLengths",
+              "getVehicleState",
+              "setVehicleState",
+              "setPosition",
+              "restoreScenario",
+              "serializeScenario",
+              "snapshotScenario",
+              "step",
+              "stepPac02Tire",
+              "LoadedScenario",
+              "Pac02Model"
             ],
             "typeOnly": false
           }
@@ -42042,6 +42716,40 @@
         ],
         "exports": []
       },
+      "functions/tests/soft-fold.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [
+          "node:fs"
+        ],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "addSoftBody",
+              "checksum",
+              "createWasmSoftStepper",
+              "createWorld",
+              "loadScenario",
+              "restoreScenario",
+              "serializeScenario",
+              "setLinearVelocity",
+              "setPosition",
+              "snapshotScenario",
+              "softClothTube",
+              "softSphere",
+              "softState",
+              "softTriMesh",
+              "stepSoftBodies",
+              "tearSoftEdges",
+              "Scenario"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "functions/tests/soft-recovery.test.ts": {
         "externalDependencies": [
           "bun:test"
@@ -42242,6 +42950,41 @@
               "step",
               "stepSoftBodies",
               "tearSoftEdges"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "functions/tests/soft-yarns.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [
+          "node:fs"
+        ],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "addSoftBody",
+              "checksum",
+              "createWasmSoftStepper",
+              "createWorld",
+              "loadScenario",
+              "restoreScenario",
+              "serializeScenario",
+              "setLinearVelocity",
+              "setPosition",
+              "setSoftEdgeHertz",
+              "setSoftEdgeProperties",
+              "setSoftMaterial",
+              "snapshotScenario",
+              "softClothAnisotropic",
+              "softState",
+              "stepSoftBodies",
+              "tearSoftEdges",
+              "Scenario"
             ],
             "typeOnly": false
           }
@@ -45280,6 +46023,14 @@
               "Ros2Socket",
               "CosseratFiberSection",
               "DebugRenderBuffers",
+              "SoftSpring",
+              "SoftMesh",
+              "BoxQueryBindings",
+              "softClothAnisotropic",
+              "softSphere",
+              "createBoxQueryIndex",
+              "visitRayHits",
+              "loadFialaTireJson",
               "Pac02TirOptions",
               "loadPac02Tir",
               "debugRender",
@@ -45521,7 +46272,11 @@
           "ChainReplayBindings",
           "renderScene",
           "parseTireCalibration",
-          "sampleMechanism"
+          "sampleMechanism",
+          "makeFabric",
+          "inspectCollisionScene",
+          "calibratedTire",
+          "pressureShell"
         ]
       },
       "tests/engine.test.ts": {
@@ -46640,6 +47395,43 @@
         ],
         "exports": []
       },
+      "examples/hexa-curvature.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "createSparseStructure",
+              "solveSparseStatic",
+              "hexaFaceForces",
+              "hexaPoint",
+              "hexaCurvature",
+              "hexaStressAt"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "examples/hexa-enhancement.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "createSparseStructure",
+              "hexaFaceForces",
+              "hexaPoint",
+              "hexaStressAt",
+              "solveSparseStatic"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "examples/hexahedron.ts": {
         "externalDependencies": [],
         "nodeDependencies": [],
@@ -47556,40 +48348,40 @@
     }
   },
   "statistics": {
-    "totalTypeScriptFiles": 856,
-    "totalSourceFiles": 856,
+    "totalTypeScriptFiles": 870,
+    "totalSourceFiles": 870,
     "totalModules": 5,
-    "totalLinesOfCode": 205888,
-    "totalExports": 3621,
+    "totalLinesOfCode": 210969,
+    "totalExports": 3701,
     "entryRoots": 2,
-    "reachableFiles": 369,
+    "reachableFiles": 373,
     "dormantFiles": 6,
     "orphanedFiles": 6,
     "testOnlyFiles": 0,
     "runtimeCircularDeps": 1000,
-    "typeOnlyCircularDeps": 1581,
-    "totalTypeOnlyImports": 564,
+    "typeOnlyCircularDeps": 1631,
+    "totalTypeOnlyImports": 567,
     "noImporterFileCount": 6,
     "unusedExportsCount": 17,
     "circularDepsTruncated": true,
     "runtimeCyclicComponents": 3,
     "typeOnlyCyclicComponents": 18,
     "runtimeFilesInCycles": 36,
-    "typeOnlyFilesInCycles": 188,
+    "typeOnlyFilesInCycles": 192,
     "totalClasses": 26,
-    "totalInterfaces": 785,
-    "totalFunctions": 1599,
+    "totalInterfaces": 798,
+    "totalFunctions": 1635,
     "totalTypeGuards": 11,
     "totalEnums": 0,
-    "totalConstants": 135,
-    "totalReExports": 966
+    "totalConstants": 137,
+    "totalReExports": 986
   },
   "reachability": {
     "roots": [
       "core/src/index.ts",
       "functions/src/index.ts"
     ],
-    "reachableCount": 369,
+    "reachableCount": 373,
     "dormantCount": 6,
     "orphaned": [
       "assembly/bench-constraints.mjs",
@@ -47602,6 +48394,6 @@
     "testOnly": []
   },
   "warnings": [
-    "find_cycles: simple-cycle enumeration hit its safety cap (found 1581 cycles / 2000001 backtracking steps) and stopped early -- the returned cycle count is a FLOOR (at least this many simple cycles exist), not an exact total. This repo's internal-dependency graph has a strongly-connected component dense enough that exhaustive simple-cycle enumeration became impractical."
+    "find_cycles: simple-cycle enumeration hit its safety cap (found 1631 cycles / 2000001 backtracking steps) and stopped early -- the returned cycle count is a FLOOR (at least this many simple cycles exist), not an exact total. This repo's internal-dependency graph has a strongly-connected component dense enough that exhaustive simple-cycle enumeration became impractical."
   ]
 }

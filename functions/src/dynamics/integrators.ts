@@ -29,6 +29,8 @@ const ORIENTATION = BODY_FIELDS.rotation.components;
 export interface IntegratorFns {
   /** Velocity phase. */
   readonly velocity: (store: BodyStore, slot: number, sample: Float64Array, dt: number) => void;
+  /** Orientation part of the position phase for batched translation. */
+  readonly orient: (store: BodyStore, slot: number, dt: number) => void;
   /** Position phase. */
   readonly position: (store: BodyStore, slot: number, dt: number) => void;
 }
@@ -46,6 +48,14 @@ function turn(store: BodyStore, slot: number, w: readonly number[], dt: number):
   const half = dt / 2;
   const spin = quaternionExp([0, w[0]! * half, w[1]! * half, w[2]! * half]);
   rotation.set(quaternionNormalize(quaternionMultiply(spin, q)), offset);
+}
+
+function translate(store: BodyStore, slot: number, dt: number) {
+  const { position, linearVelocity } = store.fields;
+  for (let k = 0; k < LINEAR; k++) {
+    const i = slot * LINEAR + k;
+    position[i] = position[i]! + linearVelocity[i]! * dt;
+  }
 }
 
 /**
@@ -73,12 +83,12 @@ const semiImplicitEuler: IntegratorFns = {
         (angularVelocity[i]! + sample[SAMPLE_LAYOUT.angular + k]! * dt) * angularFactor;
     }
   },
-  position: (store, slot, dt) => {
-    const { position, linearVelocity, angularVelocity } = store.fields;
-    for (let k = 0; k < LINEAR; k++) {
-      const i = slot * LINEAR + k;
-      position[i] = position[i]! + linearVelocity[i]! * dt;
-    }
+  position(store, slot, dt) {
+    translate(store, slot, dt);
+    semiImplicitEuler.orient(store, slot, dt);
+  },
+  orient(store, slot, dt) {
+    const { angularVelocity } = store.fields;
     const w = Array.from(angularVelocity.subarray(slot * ANGULAR, (slot + 1) * ANGULAR));
     if (w.some((x) => x !== 0)) turn(store, slot, w, dt);
   },
@@ -93,6 +103,10 @@ const semiImplicitEuler: IntegratorFns = {
 const momentum: IntegratorFns = {
   velocity: semiImplicitEuler.velocity,
   position(store, slot, dt) {
+    translate(store, slot, dt);
+    momentum.orient(store, slot, dt);
+  },
+  orient(store, slot, dt) {
     const { inertia, inverseInertia, angularVelocity, rotation } = store.fields;
     const j = slot * ANGULAR;
     const triple = (field: Float64Array) => Array.from(field.subarray(j, j + 3));
@@ -103,7 +117,7 @@ const momentum: IntegratorFns = {
       !w.some((x) => x !== 0) ||
       moments.every((x) => x === moments[0])
     ) {
-      semiImplicitEuler.position(store, slot, dt);
+      semiImplicitEuler.orient(store, slot, dt);
       return;
     }
     const k = slot * ORIENTATION;
@@ -115,7 +129,7 @@ const momentum: IntegratorFns = {
     const omega = () => worldInverseInertia(Array.from(rotation.subarray(k, k + 4)), inverse, L);
     angularVelocity.set(omega(), j);
     rotation.set(q, k);
-    semiImplicitEuler.position(store, slot, dt);
+    semiImplicitEuler.orient(store, slot, dt);
     angularVelocity.set(omega(), j);
   },
 };

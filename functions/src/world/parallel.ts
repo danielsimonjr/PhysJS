@@ -123,13 +123,12 @@ export function createParallelStepper(
     timeoutMs > 2147483647
   )
     throw new RangeError('expected distinct workers and valid parallel options');
-  const wasm = options.wasm ? createWasmPhases() : undefined;
+  const phases = options.wasm ? createWasmPhases() : undefined;
   return async (world: World, dt: number, hooks?: StepHooks): Promise<SolverReport> => {
     if (inFlight.has(world)) throw new Error('world has a pending step');
     inFlight.add(world);
     const abort = new AbortController();
     try {
-      const phases = world.integrator === 'semi-implicit-euler' ? wasm : undefined;
       const initial = new Uint8Array(snapshot(world));
       const trial = structuredClone(world);
       const { start, plan } = beginDetection(trial, dt, hooks);

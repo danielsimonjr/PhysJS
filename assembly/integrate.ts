@@ -1,14 +1,14 @@
-// Integration rows use up to 13 doubles each. No managed allocations or host imports.
+// Integration rows use up to 16 doubles each. No managed allocations or host imports.
 /** Return the start address of the body buffer. */
 export function start(): usize {
   return __heap_base;
 }
 
-// [v.xyz, force.xyz, inverseMass, gravityScale, damping, w.xyz, angularDamping]
+// [v.xyz, force.xyz, inverseMass, gravityScale, damping, w.xyz, angularDamping, angularAcceleration.xyz]
 /** Update packed velocities with gravity over one time step. */
 export function velocity(count: i32, dt: f64, gx: f64, gy: f64, gz: f64): void {
   let p = __heap_base;
-  for (let i = 0; i < count; i++, p += 104) {
+  for (let i = 0; i < count; i++, p += 128) {
     const im = load<f64>(p, 48);
     const scale = load<f64>(p, 56);
     const f = 1.0 / (1.0 + dt * load<f64>(p, 64));
@@ -23,7 +23,7 @@ export function velocity(count: i32, dt: f64, gx: f64, gy: f64, gz: f64): void {
       );
       const v = f64x2.add(v128.load(p), f64x2.mul(acceleration, f64x2.splat(dt)));
       v128.store(p, f64x2.mul(v, f64x2.splat(f)));
-      const w = f64x2.add(v128.load(p, 72), f64x2.splat(0));
+      const w = f64x2.add(v128.load(p, 72), f64x2.mul(v128.load(p, 104), f64x2.splat(dt)));
       v128.store(p, f64x2.mul(w, f64x2.splat(a)), 72);
     } else {
       store<f64>(p, (load<f64>(p) + (gx * scale + load<f64>(p, 24) * im) * dt) * f);
@@ -31,7 +31,7 @@ export function velocity(count: i32, dt: f64, gx: f64, gy: f64, gz: f64): void {
     }
     store<f64>(p, (load<f64>(p, 16) + (gz * scale + load<f64>(p, 40) * im) * dt) * f, 16);
     for (let k: usize = ASC_FEATURE_SIMD ? 88 : 72; k < 96; k += 8) {
-      store<f64>(p + k, (load<f64>(p + k) + 0.0) * a);
+      store<f64>(p + k, (load<f64>(p + k) + load<f64>(p + k, 32) * dt) * a);
     }
   }
 }

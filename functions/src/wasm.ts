@@ -1,9 +1,9 @@
 import { disabledSlot } from './world/handles';
 import { BODY_TYPES, type World } from '@danielsimonjr/physjs-core';
 import { applyImpulse, type Row, type PairProjector } from './dynamics/solver';
-import { INTEGRATORS } from './dynamics/integrators';
-import { loadSample, SAMPLE_LAYOUT } from './dynamics/sample';
-import { step, stepWithPhases } from './world/step';
+import { INTEGRATORS, positionModel } from './dynamics/integrators';
+import { loadSample, SAMPLE_LAYOUT, torqueAcceleration } from './dynamics/sample';
+import { type step, stepWithPhases } from './world/step';
 import { kernelBytes, simdKernelBytes } from './wasm-bytes';
 
 // Keep the public types usable in ES2022 projects without the DOM library.
@@ -22,7 +22,7 @@ declare const WebAssembly: {
 };
 
 const BATCH = 256;
-const VELOCITY_WIDTH = 13;
+const VELOCITY_WIDTH = 16;
 const POSITION_WIDTH = 6;
 
 /** Settings for the WebAssembly integration kernel. */
@@ -50,7 +50,6 @@ export function createWasmStepper(options: WasmOptions = {}): WasmStepper {
   };
   const advance: typeof step = (world, dt, hooks) => {
     count = 0;
-    if (world.integrator !== 'semi-implicit-euler') return step(world, dt, hooks);
     stepWithPhases(world, dt, velocity, position, hooks, undefined, pair);
   };
   return Object.defineProperties(advance, {
@@ -76,7 +75,7 @@ export function createWasmPhases(options: WasmOptions = {}) {
   function velocity(world: World, dt: number): void {
     const { bodies, gravity } = world;
     const fields = bodies.fields;
-    const { linearVelocity: v, angularVelocity: w, torque, force } = fields;
+    const { linearVelocity: v, angularVelocity: w, force } = fields;
     let count = 0;
     function flush(): void {
       kernel.velocity(count, dt, gravity[0]!, gravity[1]!, gravity[2]!);
@@ -96,17 +95,19 @@ export function createWasmPhases(options: WasmOptions = {}) {
       if (!row.integrates) continue;
       const j = 3 * slot;
       // Retain the MathTS inertia transform for torque and reference semantics for kinematics.
-      if (!row.dynamic || torque[j] !== 0 || torque[j + 1] !== 0 || torque[j + 2] !== 0) {
+      if (!row.dynamic) {
         loadSample(world, slot, row, dt, sample);
         euler.velocity(bodies, slot, sample, dt);
         continue;
       }
+      const alpha = torqueAcceleration(world, slot);
       const offset = count * VELOCITY_WIDTH;
       slots[count++] = j;
       for (let k = 0; k < 3; k++) {
         data[offset + k] = v[j + k]!;
         data[offset + 3 + k] = force[j + k]!;
         data[offset + 9 + k] = w[j + k]!;
+        data[offset + 13 + k] = alpha?.[k] ?? 0;
       }
       data[offset + 6] = fields.inverseMass[slot]!;
       data[offset + 7] = fields.gravityScale[slot]!;
@@ -117,7 +118,8 @@ export function createWasmPhases(options: WasmOptions = {}) {
     if (count) flush();
   }
 
-  function position({ bodies }: World, dt: number): void {
+  function position(world: World, dt: number): void {
+    const { bodies } = world;
     const { linearVelocity: v, angularVelocity: w, position: x, asleep } = bodies.fields;
     let count = 0;
     function flush(): void {
@@ -138,8 +140,7 @@ export function createWasmPhases(options: WasmOptions = {}) {
         continue;
       const j = 3 * slot;
       if (w[j] !== 0 || w[j + 1] !== 0 || w[j + 2] !== 0) {
-        euler.position(bodies, slot, dt);
-        continue;
+        INTEGRATORS[positionModel(world, slot)].orient(bodies, slot, dt);
       }
       const offset = count * POSITION_WIDTH;
       slots[count++] = j;

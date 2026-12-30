@@ -30,3 +30,11 @@ export * from './exchange';
 export { stepFmi3World as stepFmiWorld } from './coupling';
 export * from './schedule';
 export type { Fmi3CoSimulationSettings } from './cosimulation';
+export {
+  fmi3IntermediateReferences,
+  type Fmi3IntermediateBinding,
+  type Fmi3IntermediatePoint,
+  type Fmi3IntermediateSample,
+  type Fmi3IntermediateResponse,
+  type Fmi3IntermediateUpdate,
+} from './intermediate';

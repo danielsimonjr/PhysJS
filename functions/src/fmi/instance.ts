@@ -1,3 +1,4 @@
+import type { Fmi3IntermediateBinding } from './intermediate';
 import { valueCount, type Fmi3Variable } from './description';
 
 export type Fmi3Status = 'ok' | 'warning' | 'discard' | 'error' | 'fatal';
@@ -10,6 +11,7 @@ export interface Fmi3Step {
 
 /** Synchronous Reference FMUs co-simulation WIT binding. */
 export interface Fmi3Instance extends Fmi3Component {
+  readonly intermediate?: Fmi3IntermediateBinding;
   enterEventMode?(): Fmi3Status;
   enterStepMode?(): Fmi3Status;
   updateDiscreteStates?(): {

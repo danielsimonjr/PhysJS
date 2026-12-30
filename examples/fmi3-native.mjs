@@ -1,6 +1,7 @@
 // Optional host for trusted, synchronous FMI 3 libraries on Linux x86-64 with Bun.
 // Supply the absolute shared-library path. Loading the file executes native code.
 import { CString, JSCallback, dlopen, ptr, toArrayBuffer } from 'bun:ffi';
+import { fmi3IntermediateReferences } from '@danielsimonjr/physjs';
 import { isAbsolute } from 'node:path';
 import { cString, stateSymbols, bindState } from './fmi-native-state.mjs';
 
@@ -74,7 +75,13 @@ function definitions(model, exchange, eventModeUsed) {
 export function openFmi3Library(
   model,
   path,
-  { name = 'trial', resourcePath, eventModeUsed = false, earlyReturnAllowed = false } = {}
+  {
+    name = 'trial',
+    resourcePath,
+    intermediateVariables,
+    eventModeUsed = false,
+    earlyReturnAllowed = false,
+  } = {}
 ) {
   if (
     process.platform !== 'linux' ||
@@ -89,18 +96,51 @@ export function openFmi3Library(
   const title = cString(name),
     token = cString(model.instantiationToken),
     resources = resourcePath === undefined ? null : cString(resourcePath);
+  const references =
+    intermediateVariables === undefined
+      ? undefined
+      : fmi3IntermediateReferences(model, intermediateVariables);
   const lib = dlopen(path, definitions(model, exchange, eventModeUsed)),
     s = lib.symbols;
-  let component, log, clock, update, failure;
+  let component, log, clock, intermediate, update, failure;
   function close() {
     if (component) s.fmi3FreeInstance(component);
     component = null;
     clock?.close();
+    intermediate?.close();
     log?.close();
     lib.close();
   }
   try {
     log = new JSCallback(() => {}, { args: [P, I, P, P], returns: 'void' });
+    if (references) {
+      intermediate = new JSCallback(
+        (_env, time, setRequested, getAllowed, stepFinished, canReturnEarly, request, when) => {
+          // Never throw across the ABI. Decline early return on failure and
+          // report the first callback exception once fmi3DoStep unwinds.
+          try {
+            if (request) new Uint8Array(toArrayBuffer(request, 0, 1))[0] = 0;
+            if (failure) return;
+            if (!update) throw new Error('unexpected intermediate update');
+            const result = update({
+              time,
+              setRequested: !!setRequested,
+              getAllowed: !!getAllowed,
+              stepFinished: !!stepFinished,
+              canReturnEarly: !!canReturnEarly,
+            });
+            if (result !== undefined) {
+              if (!request || !when) throw new Error('missing early return pointers');
+              new Float64Array(toArrayBuffer(when, 0, 8))[0] = result;
+              new Uint8Array(toArrayBuffer(request, 0, 1))[0] = 1;
+            }
+          } catch (error) {
+            failure = { error };
+          }
+        },
+        { args: [P, D, B, B, B, B, P, P], returns: 'void' }
+      );
+    }
     if (model.mode === 'ScheduledExecution') {
       // Synchronous, non-preemptive execution. Drain clock data before
       // returning to the FMU and keep JS errors on this side of the ABI.
@@ -138,11 +178,11 @@ export function openFmi3Library(
             false,
             eventModeUsed,
             earlyReturnAllowed,
-            null,
-            0,
+            references?.length ? references : null,
+            references?.length ?? 0,
             null,
             log.ptr,
-            null
+            intermediate?.ptr ?? null
           );
     if (!component) throw new Error('FMI 3 instantiation failed');
   } catch (err) {
@@ -285,6 +325,22 @@ export function openFmi3Library(
         terminateSimulation: !!end[0],
         earlyReturn: !!early[0],
       };
+    };
+  if (references)
+    instance.intermediate = {
+      references: Object.freeze(Array.from(references)),
+      doStep(t, h, locked, callback) {
+        if (update) throw new Error('recursive intermediate step');
+        failure = undefined;
+        update = callback;
+        try {
+          const result = instance.doStep(t, h, locked);
+          if (failure) throw failure.error;
+          return result;
+        } finally {
+          update = undefined;
+        }
+      },
     };
   if (exchange || eventModeUsed)
     Object.assign(instance, {

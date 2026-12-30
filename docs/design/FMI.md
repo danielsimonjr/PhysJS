@@ -1,8 +1,8 @@
 # FMI co-simulation and model exchange
 
-PhysJS accepts synchronous [FMI 2.0](https://fmi-standard.org/docs/2.0.4/) and [FMI 3.0](https://fmi-standard.org/docs/3.0.2/) components. With **co-simulation**, the unit advances its own state. With **model exchange**, PhysJS integrates the state using the unit’s derivatives and events. Both paths support scalar inputs, outputs, checkpoints and rigid-body coupling. FMI 3 also supports early returns, co-simulation event mode, arrays, initial size configuration and serial scheduled execution. The package has no XML parser, archive loader or native library dependency. The application owns those resources.
+PhysJS accepts synchronous [FMI 2.0](https://fmi-standard.org/docs/2.0.4/) and [FMI 3.0](https://fmi-standard.org/docs/3.0.2/) components. With **co-simulation**, the unit advances its own state. With **model exchange**, PhysJS integrates the state using the unit’s derivatives and events. Both paths support scalar inputs, outputs, checkpoints and rigid-body coupling. FMI 3 also supports early returns, intermediate updates, co-simulation event mode, arrays, initial size configuration and serial scheduled execution. The package has no XML parser, archive loader or native library dependency. The application owns those resources.
 
-[Project Chrono's FMI module](https://github.com/projectchrono/chrono/tree/10.0.0/src/chrono_fmi) also supports FMU export. Remaining differences include export, archive management, runtime structural reconfiguration, asynchronous co-simulation, preemptive scheduling, clocked co-simulation and intermediate-update callbacks. The integration below handles ordinary time, state and integrator events in **model exchange**.
+[Project Chrono's FMI module](https://github.com/projectchrono/chrono/tree/10.0.0/src/chrono_fmi) also supports FMU export. Remaining differences include export, archive management, runtime structural reconfiguration, asynchronous co-simulation, preemptive scheduling, clocked co-simulation and output derivative requests. The integration below handles ordinary time, state and integrator events in **model exchange**.
 
 ## Choosing an interface
 
@@ -143,7 +143,7 @@ try {
 The flags in `Fmi3CoSimulationSettings` must match instantiation. The [native helper](../../examples/fmi-native.mjs) forwards the experiment flags automatically. Each flag defaults to false.
 
 - `eventModeUsed` requires `hasEventMode` in the XML. It runs discrete updates after initialization and after each input batch, at scheduled times and on a request by the FMU. The next event time must advance. Discrete iterations are bounded by `maxEventIterations` (default 100).
-- `earlyReturnAllowed` lets a unit return at its own communication point. The importer continues from `lastSuccessfulTime` and holds the same input until the outer endpoint. A return can request an event even at the start of an interval. A complete step can have a different internal time with a fixed-step FMU. The requested endpoint then remains the communication point.
+- `earlyReturnAllowed` lets a unit return at its own communication point. The importer continues from `lastSuccessfulTime` and holds the same input until the outer endpoint unless an intermediate callback replaces it. A return can request an event even at the start of an interval. A complete step can have a different internal time with a fixed-step FMU. The requested endpoint then remains the communication point.
 - `maxSubsteps` bounds calls per interval (default 10,000), including same-time returns. An off-grid split requires variable communication steps. Partial termination, exhausted budgets and invalid times fail the interval. Checkpoint restore also restores the next scheduled event. Choose compatible steps and only enable event mode with a unit that implements all three event methods.
 - Rigid coupling still samples the final loads once per world step. Internal events do not subdivide the rigid integrator. For load discontinuities, reduce the world step or arrange for it to end at each switch.
 
@@ -152,6 +152,40 @@ The flags in `Fmi3CoSimulationSettings` must match instantiation. The [native he
 The [reference data](../../functions/tests/fixtures/fmi3-events.json) contain 206 calls and 104 outer endpoints recorded with FMPy 0.3.32 and Reference FMUs v0.0.42. Five BouncingBall runs vary the interval from 0.125 to 1.5 seconds and vary the flags independently. Three Stair runs schedule events every second and request termination at nine seconds. Across all eight trials the models requested event mode 99 times and returned early 84 times. Each call records start, requested endpoint, internal time, event and early-return flags.
 
 The [host example](../../examples/fmi-events.mjs) checks both a forward run and a checkpoint replay. Native and WebAssembly components agreed with every call and outer time within 10⁻¹² s, including all event flags and termination decisions. All 80 height and velocity pairs matched to 10⁻¹² in SI units. The native counter matched at all 24 endpoints. The [upstream WebAssembly wrapper](https://github.com/modelica/Reference-FMUs/blob/v0.0.42/Wasm/fmu_wasm.c#L570) returns an error for Int32 reads. Set `readCounter: false` for that wrapper to check Stair timing and termination only. The [portable tests](../../functions/tests/fmi-events.test.ts) replay the recorded decisions and test divergence, same-instant events, discrete inputs and coupled rollback.
+
+## FMI 3 intermediate updates
+
+An FMU that declares `providesIntermediateUpdate` can call the importer during a communication step. Use [Intermediate Update Mode](https://fmi-standard.org/docs/3.0.2/#IntermediateUpdateMode) for higher-rate sampling or interpolating continuous inputs. The FMU chooses the callback times. The example reads a BouncingBall model with the [native host](../../examples/fmi3-native.mjs).
+
+```js
+const host = openFmi3Library(model, libraryPath, { intermediateVariables: ['h', 'v'] });
+try {
+  const history = [];
+  const session = startFmi3(model, host.instance, {
+    intermediateUpdate({ time, stepFinished, getAllowed, outputs }) {
+      if (stepFinished && getAllowed) history.push([time, outputs.h, outputs.v]);
+    }
+  });
+  session.advance(0.125);
+  session.terminate();
+} finally {
+  host.close();
+}
+```
+
+- Only continuous real inputs and outputs marked `intermediateUpdate="true"` can be registered. For a custom binding call `fmi3IntermediateReferences(model, names)` before instantiation. Pass those references to the FMU and expose the same list and a synchronous `doStep` in `instance.intermediate`. Forward each callback to the notification function supplied to that method. It returns a requested early return time or `undefined`. Never propagate a JavaScript exception through a native callback.
+- When `getAllowed` is true, the sample contains copies of all selected outputs, including flat arrays in configured dimensions. Tentative samples can be revised at earlier times. Times cannot decrease past the last finished internal step. Keep a tentative estimate separate from accepted history.
+- When `setRequested` is true, return e.g. `{ inputs: { u: start + slope * (time - t0) } }` to supply an intermediate value. The importer reads all registered outputs first and validates the full assignment before writing. Omitted inputs retain their last values. Interpolation consistency at the next communication point is the caller’s responsibility.
+- If the sample says `canReturnEarly`, a response can include `earlyReturnTime` inside the current communication interval. The importer checks the XML capability, the experiment flag and the FMU’s permission. The FMU reports its actual return time and the session completes the remaining interval. A request does not force the FMU to stop.
+- Keep callbacks synchronous. Re-entering the current session is invalid. On failure a session with serialized state restores the last communication point. Defer external side effects until the outer interval succeeds. Neither checkpoint restore nor a failed step can undo writes to an application log.
+
+For a WebAssembly component transpiled with jco, use [the WIT callback module](../../examples/fmi-intermediate-wasm.mjs) as `callbacks.mjs` in both import mappings below. Pass the selected references to `instantiateCoSimulation` and call `bindIntermediate(instance, references)` from the same module before starting the session. Use a separate callback module for nested calls between different units.
+
+### Intermediate measurement comparison
+
+The [FMPy data](../../functions/tests/fixtures/fmi3-intermediate.json) use BouncingBall from Reference FMUs v0.0.42. A 125 ms interval without importer event handling produced 625 intermediate readings over five calls. With event handling and early returns, two 500 ms intervals required four calls and produced 1,000 readings. Each internal step was 1 ms. At 453 ms the reported height was −0.00432818 m. The sample precedes event resolution. The following sample was above ground with positive velocity.
+
+The [host example](../../examples/fmi-intermediate.mjs) ran both traces and repeated them from checkpoints. The Linux x86-64 library and the WebAssembly component each matched all 3,250 times, heights and velocities and 14 endpoint triples exactly. In the native failure test the fourth callback threw. The host returned from the native call, restored the initial state and repeated all 125 readings. BouncingBall requests no input writes and disallows importer return requests at these callbacks. The [protocol tests](../../functions/tests/fmi-intermediate.test.ts) exercise input interpolation, tentative samples, variable-sized arrays, rejected batches and requested returns separately.
 
 ## FMI 3 WebAssembly co-simulation
 

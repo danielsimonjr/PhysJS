@@ -375,6 +375,16 @@ The [planar](../../functions/tests/fixtures/contact-switch.b2rec) and [spatial](
 
 Creation mode adds a private spatial index for finite Box shapes. It evaluates the padded bounds at committed PhysJS detections and can call the pure custom filter on separated candidates. It uses the native default length scale, a 2 cm speculative margin and shape-dependent padding up to 5 cm. Compound child bounds are reconstructed in world space. Different detection times, rotated compound bounds, simultaneous joint edits, sleeping pairs, deferred filter updates and floating-point thresholds can change contact lifetimes. No native contact IDs are synthesized.
 
+#### Moving a static target
+
+A new static target receives 20 mm of padding outside its 20 mm speculative bounds. On a transform command, the Box engines keep the proxy if it still encloses the new speculative bounds. Otherwise they replace the extra 20 mm with the shape's own margin. For a circle or sphere this is one eighth of its radius, capped at 50 mm. Re-enabling the body restores the insertion margin. Whether a broadphase contact was allocated before a contact switch changed can decide which events follow.
+
+The [Box2D](../../functions/tests/fixtures/static-0-0-b2.csv) and [Box3D](../../functions/tests/fixtures/static-0-0-b3.csv) measurements alternate 40 mm and 480 mm target radii across six lanes. The moving bodies have radius 40 mm. After shifting the targets, the first lane's 55 mm gap prevents allocation and the second lane's 80 mm gap allows it. The previously uniform margin gave the opposite result. On frame eight two transforms issued 4 mm apart leave the second pose inside the first proxy, preserving the first allocation across the switch on frame nine.
+
+The [tests](../../functions/tests/box-static-targets.test.ts) check contact capacity, ordered reports, sweep filters and directional sensor filters. They also cover a populated image from each native engine, cross-backend restart and disabling then re-enabling the targets. Moving the first two targets changes which one reaches each filter, with no physical intersections in either [query](../../functions/tests/fixtures/static-1-0-b2.csv) [capture](../../functions/tests/fixtures/static-1-0-b3.csv).
+
+With `pairDiscovery: 'proxy'`, the [Box3D zero-category control](../../functions/tests/fixtures/static-zero.csv) uses these same two gaps. The larger static target has already found a dynamic visitor before the visitor starts moving. The smaller target has no such allocation. Both PhysJS steppers reproduce the native final X speeds of 1 m/s and approximately zero within 0.000001 m/s. Ordinary positive groups still stop both bodies. The separate zero-category index samples each committed frame, so moving one target several times between frames can still change which pair it discovers.
+
 #### Ordered contact transitions
 
 For the begin and end buffers returned by the Box engines, request a separate contact report. This requires ordered constraints and creation-time subscriptions.

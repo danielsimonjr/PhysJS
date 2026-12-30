@@ -1,6 +1,12 @@
 /** Native begin/end subscriptions belong to broadphase contacts. A contact
  * can survive several steps without a manifold or any reported overlap. */
-import type { Aabb, ColliderHandle, ColliderRecord, World } from '@danielsimonjr/physjs-core';
+import type {
+  Aabb,
+  BodyHandle,
+  ColliderHandle,
+  ColliderRecord,
+  World,
+} from '@danielsimonjr/physjs-core';
 import { bodyPairKey } from './dynamics/box-topology';
 import { isHalfSpace } from './collision/half-space';
 import { eligiblePair } from './collision/broadphase';
@@ -82,6 +88,9 @@ export class BoxContactEvents {
   private pairs = new Map<string, Subscription>();
   private deferred = new Map<string, true>();
   readonly changed = new Set<ColliderHandle>();
+  // Per-command proxy refresh may happen more than once between detections.
+  private readonly staged = new Map<ColliderHandle, Aabb>();
+  private members?: { next: number; size: number; byBody: Map<BodyHandle, ColliderHandle[]> };
 
   constructor(
     private world: World,
@@ -149,6 +158,59 @@ export class BoxContactEvents {
   }
   enabled(key: string) {
     return this.pairs.get(key)?.enabled;
+  }
+  invalidate(h: ColliderHandle) {
+    this.changed.add(h);
+    this.staged.delete(this.leader(h));
+  }
+  /** Capture the pre-edit proxy. A new shape starts with a second 2 cm
+   * margin. Each later move uses its intrinsic margin only if the previous
+   * box no longer contains the speculative bounds. Keep the established
+   * contact itself until the next detection. */
+  beforeStaticTransform(body: BodyHandle) {
+    // Build this index lazily. A level editor may move many different
+    // static bodies before a single step.
+    const { next, byHandle } = this.world.colliders;
+    if (!this.members || this.members.next !== next || this.members.size !== byHandle.size) {
+      this.group();
+      const byBody = new Map<BodyHandle, ColliderHandle[]>();
+      for (const [h, c] of byHandle) {
+        const list = byBody.get(c.body) ?? [];
+        list.push(h);
+        byBody.set(c.body, list);
+      }
+      this.members = { next, size: byHandle.size, byBody };
+    }
+    const boxes = this.exactBounds(this.members.byBody.get(body) ?? []);
+    for (const [h, box] of boxes) {
+      const old = this.staged.get(h) ?? (this.changed.has(h) ? undefined : this.bounds.get(h));
+      if (!old || !containsBox(old, box)) this.staged.set(h, this.expand(h, box, !old));
+    }
+  }
+  private exactBounds(selection?: readonly ColliderHandle[]) {
+    const exact = new Map<ColliderHandle, { min: Triple; max: Triple }>();
+    const records = this.world.colliders.byHandle;
+    for (const h of selection ?? records.keys()) {
+      const c = records.get(h)!;
+      if (c.sensor || !activeCollider(this.world, c) || isHalfSpace(c.shape)) continue;
+      const owner = this.leader(h);
+      let box = exact.get(owner);
+      if (!box) {
+        box = emptyBounds();
+        exact.set(owner, box);
+      }
+      include(this.world, c, box);
+    }
+    return exact;
+  }
+  private expand(h: ColliderHandle, box: { min: Triple; max: Triple }, inserted: boolean) {
+    const c = this.world.colliders.byHandle.get(h)!;
+    const padding = inserted && getBodyType(this.world, c.body) === 'static' ? 0.02 : boxPadding(c);
+    for (let k = 0; k < this.world.dims; k++) {
+      box.min[k] = box.min[k]! - padding;
+      box.max[k] = box.max[k]! + padding;
+    }
+    return box;
   }
   /** Explicitly keep or skip a native pair. Fall back to ordinary eligibility otherwise. */
   policy(a: ColliderHandle, b: ColliderHandle) {
@@ -242,33 +304,16 @@ export class BoxContactEvents {
     const ended = graph?.ended;
     const moved = new Set<ColliderHandle>();
     const deferred = new Map<string, true>();
-    const exact = new Map<ColliderHandle, { min: Triple; max: Triple }>();
-    for (const [h, c] of records) {
-      if (c.sensor || !activeCollider(world, c) || isHalfSpace(c.shape)) continue;
-      const owner = this.leader(h);
-      let box = exact.get(owner);
-      if (!box) {
-        box = emptyBounds();
-        exact.set(owner, box);
-      }
-      include(world, c, box);
-    }
     const tree = createDynamicTree<ColliderHandle>();
     const bounds = new Map<ColliderHandle, Aabb>(),
       pairs = new Map<string, Subscription>();
-    for (const [h, box] of exact) {
+    for (const [h, box] of this.exactBounds()) {
       const c = records.get(h)!;
-      const old = this.changed.has(h) ? undefined : this.bounds.get(h);
+      const staged = this.staged.get(h);
+      const old = staged ?? (this.changed.has(h) ? undefined : this.bounds.get(h));
       const retain = old && containsBox(old, box);
-      if (!retain || graph?.rediscover?.has(c.body)) moved.add(h);
-      if (!retain) {
-        const padding = getBodyType(world, c.body) === 'static' ? 0.02 : boxPadding(c);
-        for (let k = 0; k < world.dims; k++) {
-          box.min[k] = box.min[k]! - padding;
-          box.max[k] = box.max[k]! + padding;
-        }
-      }
-      const fat = retain ? old : box;
+      if (staged || !retain || graph?.rediscover?.has(c.body)) moved.add(h);
+      const fat = retain ? old : this.expand(h, box, !old);
       bounds.set(h, fat);
       for (const other of tree.query(fat)) {
         const b = records.get(other)!;
@@ -314,6 +359,7 @@ export class BoxContactEvents {
     this.bounds = bounds;
     this.pairs = pairs;
     this.changed.clear();
+    this.staged.clear();
   }
 }
 

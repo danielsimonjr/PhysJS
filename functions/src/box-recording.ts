@@ -806,7 +806,8 @@ function shapeCommand(
   op: number,
   r: Payload,
   hitSpeedThreshold: number,
-  discovery?: SpatialDiscovery
+  discovery?: SpatialDiscovery,
+  allocations?: BoxContactEvents
 ) {
   const planar = world.dims === 2;
   const first = handles[0]!;
@@ -819,7 +820,7 @@ function shapeCommand(
   }
   const edit = op - (planar ? 0x5a : 0x59);
   if (edit >= 0 && edit <= (planar ? 4 : 1)) {
-    if (events.contacts) for (const h of handles) events.contacts.changed.add(h);
+    if (allocations) for (const h of handles) allocations.invalidate(h);
     const part = localGeometry(masses.frames.get(previous.body), world.dims, {
       ...boxGeometry(r, 0x40 + edit, [], [])[0]!,
       density: previous.density,
@@ -944,7 +945,7 @@ function shapeCommand(
       )
         continue;
       if (reset) {
-        events.contacts?.changed.add(h);
+        allocations?.invalidate(h);
         if (h === first && discovery) {
           discovery.detach(handles, true);
           discovery.attach(handles);
@@ -1354,6 +1355,9 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
     options.contactSubscriptions === 'creation'
       ? new BoxContactEvents(world, shapeParts, surfaces, accepts, options.contactState, discovery)
       : undefined;
+  // Ordered playback can retain physical allocations without requesting
+  // any reports. Only stage such an allocation on an actual static edit.
+  let stagedContacts: BoxContactEvents | undefined;
   const transitions =
     options.reportContactEvents && contacts
       ? new BoxTransitions(world, contacts, shapeFilters, options.contactState)
@@ -1489,7 +1493,13 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
       ...(mixed && {
         [allocatedContacts]: (current: World) => {
           const active =
-            contacts ?? orderedContacts(current, shapeParts, surfaces, accepts, discovery);
+            contacts ??
+            stagedContacts ??
+            orderedContacts(current, shapeParts, surfaces, accepts, discovery);
+          if (active === stagedContacts) {
+            active.refresh(() => false, true);
+            stagedContacts = undefined;
+          }
           if (hits) hits.contacts = active;
           return active;
         },
@@ -1755,7 +1765,8 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
             op,
             r,
             hitSpeedThreshold,
-            discovery
+            discovery,
+            contacts ?? stagedContacts
           );
           if (rebuild) discovery?.attach(handles);
         }
@@ -1883,6 +1894,20 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
             (op === 0x22 || op === disable || op === disable + 1)
               ? [isBodyEnabled(world, body), getBodyType(world, body)]
               : undefined;
+          if (op === 0x20 && (contacts || mixed) && getBodyType(world, body) === 'static') {
+            if (!contacts && !stagedContacts) {
+              stagedContacts = new BoxContactEvents(
+                world,
+                shapeParts,
+                surfaces,
+                accepts,
+                undefined,
+                discovery
+              );
+              stagedContacts.resume();
+            }
+            (contacts ?? stagedContacts)!.beforeStaticTransform(body);
+          }
           bodyCommand(masses, world, body, op, r, hitSpeedThreshold, mixed, orderedSweeps, islands);
           islands?.observe(body, id);
           awake?.update(body);
@@ -1896,9 +1921,10 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
               for (const [key, handles] of shapeParts)
                 if (world.colliders.byHandle.get(handles[0]!)?.body === body)
                   proxies.changed.add(key);
-            if (contacts)
+            const allocations = contacts ?? stagedContacts;
+            if (allocations)
               for (const [h, c] of world.colliders.byHandle)
-                if (c.body === body) contacts.changed.add(h);
+                if (c.body === body) allocations.invalidate(h);
           }
         }
       }

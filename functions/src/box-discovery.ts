@@ -380,8 +380,12 @@ export class SpatialDiscovery {
       return;
     // Newly inserted static shapes use a second speculative margin.
     // SetTransform uses the shape's own margin when the old proxy no longer fits.
-    const fixed = type === 0 && (!this.sensors || move !== 'shift');
-    const margin = fixed ? 0.02 : this.sensors?.filters.get(h)?.compound ? 0.05 : boxPadding(c);
+    const fixed = type === 0 && move !== 'shift';
+    const margin = fixed
+      ? 0.02
+      : handles.length > 1 || this.sensors?.filters.get(h)?.compound
+        ? 0.05
+        : boxPadding(c);
     const fat = pad(box, margin, this.world.dims === 2);
     if (!leaf || leaf.tree !== type || move === 'insert') {
       if (leaf) this.release(h);

@@ -381,6 +381,7 @@
               "JointHandle",
               "JointRecord",
               "PlanetaryRecord",
+              "ClutchRecord",
               "JointStore"
             ],
             "reExport": true,
@@ -525,6 +526,7 @@
           "JointHandle",
           "JointRecord",
           "PlanetaryRecord",
+          "ClutchRecord",
           "JointStore",
           "NumericInput",
           "NumericOutput",
@@ -641,6 +643,7 @@
           "JointHandle",
           "JointRecord",
           "PlanetaryRecord",
+          "ClutchRecord",
           "JointStore",
           "NumericInput",
           "NumericOutput",
@@ -1082,7 +1085,7 @@
         ]
       },
       "core/src/types/joint.ts": {
-        "description": "Type definitions (6 interfaces, 2 type aliases)",
+        "description": "Type definitions (7 interfaces, 2 type aliases)",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
@@ -1117,6 +1120,7 @@
           "JointDescriptor",
           "JointRecord",
           "PlanetaryRecord",
+          "ClutchRecord",
           "JointStore"
         ]
       },
@@ -2386,6 +2390,71 @@
           "boxMixer"
         ]
       },
+      "functions/src/box-patch.ts": {
+        "description": "Use a running mean so large coefficients cannot overflow the sum, and",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./collision/pose",
+            "imports": [
+              "colliderPose",
+              "directionToWorld"
+            ]
+          },
+          {
+            "file": "./collision/vector",
+            "imports": [
+              "cross",
+              "dot",
+              "scale",
+              "sub",
+              "unit",
+              "Vec"
+            ]
+          },
+          {
+            "file": "./dynamics/solver",
+            "imports": [
+              "deferRollingResistance",
+              "material",
+              "tangents",
+              "ContactMaterial"
+            ]
+          },
+          {
+            "file": "./box-filters",
+            "imports": [
+              "BoxShapeFilter"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./box-material",
+            "imports": [
+              "BoxSurface"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "ColliderHandle",
+              "ContactManifold",
+              "World"
+            ]
+          }
+        ],
+        "exports": [
+          "boxPatchMixer"
+        ],
+        "functions": [
+          "boxPatchMixer"
+        ]
+      },
       "functions/src/box-queries.ts": {
         "description": "Proxies may be unordered, flat or of zero radius. No solid mass or centering is required.",
         "externalDependencies": [
@@ -2508,9 +2577,16 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "./box-patch",
+            "imports": [
+              "boxPatchMixer"
+            ]
+          },
+          {
             "file": "./dynamics/solver",
             "imports": [
-              "cachedConstraintInertia"
+              "cachedConstraintInertia",
+              "mixContactPatches"
             ]
           },
           {
@@ -3799,6 +3875,19 @@
             "reExport": true
           },
           {
+            "file": "./joints/clutch",
+            "imports": [
+              "addClutch",
+              "removeClutch",
+              "setClutch",
+              "getClutchState",
+              "ClutchDescriptor",
+              "ClutchSettings",
+              "ClutchState"
+            ],
+            "reExport": true
+          },
+          {
             "file": "./world/create-world",
             "imports": [
               "createWorld"
@@ -3951,6 +4040,16 @@
             ],
             "reExport": true,
             "typeOnly": true
+          },
+          {
+            "file": "./world/mass-frame",
+            "imports": [
+              "getBodyMassFrame",
+              "getBodyOriginPose",
+              "getColliderPlacement",
+              "setBodyOriginPose"
+            ],
+            "reExport": true
           },
           {
             "file": "./world/colliders",
@@ -4565,6 +4664,13 @@
           "getPlanetaryState",
           "PlanetaryDescriptor",
           "PlanetaryState",
+          "addClutch",
+          "removeClutch",
+          "setClutch",
+          "getClutchState",
+          "ClutchDescriptor",
+          "ClutchSettings",
+          "ClutchState",
           "createWorld",
           "drainEvents",
           "MAX_BODIES",
@@ -4589,6 +4695,10 @@
           "SolvedContact",
           "StepHooks",
           "StepProfile",
+          "getBodyMassFrame",
+          "getBodyOriginPose",
+          "getColliderPlacement",
+          "setBodyOriginPose",
           "principalCompound",
           "PrincipalCompound",
           "getAxisLocks",
@@ -4823,6 +4933,13 @@
           "getPlanetaryState",
           "PlanetaryDescriptor",
           "PlanetaryState",
+          "addClutch",
+          "removeClutch",
+          "setClutch",
+          "getClutchState",
+          "ClutchDescriptor",
+          "ClutchSettings",
+          "ClutchState",
           "createWorld",
           "drainEvents",
           "* from ./world/observations",
@@ -4856,6 +4973,10 @@
           "SolvedContact",
           "StepHooks",
           "StepProfile",
+          "getBodyMassFrame",
+          "getBodyOriginPose",
+          "getColliderPlacement",
+          "setBodyOriginPose",
           "principalCompound",
           "PrincipalCompound",
           "getAxisLocks",
@@ -5509,6 +5630,13 @@
               "bindMimics",
               "mimicGraph",
               "JointMimic"
+            ]
+          },
+          {
+            "file": "./joints/clutch",
+            "imports": [
+              "addClutch",
+              "ClutchDescriptor"
             ]
           },
           {
@@ -9655,10 +9783,15 @@
             ]
           },
           {
+            "file": "../world/mass-frame",
+            "imports": [
+              "originPose"
+            ]
+          },
+          {
             "file": "./pose",
             "imports": [
-              "bodyPose",
-              "pointToWorld",
+              "pointToLocal",
               "Pose"
             ]
           }
@@ -9671,16 +9804,20 @@
               "BodyHandle",
               "ColliderHandle",
               "ColliderRecord",
+              "VoxelBlock",
+              "VoxelGridRecord",
               "World"
             ]
           }
         ],
         "exports": [
           "parallelFrames",
+          "latticeShift",
           "voxelFaces"
         ],
         "functions": [
           "parallelFrames",
+          "latticeShift",
           "voxelFaces"
         ]
       }
@@ -10107,8 +10244,43 @@
           "coupleFluid"
         ]
       },
+      "functions/src/continuum/drucker-prager.ts": {
+        "description": "drucker-prager module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./common",
+            "imports": [
+              "fields",
+              "scalar"
+            ]
+          },
+          {
+            "file": "./nonlinear",
+            "imports": [
+              "InvalidDeformation"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "readDruckerPrager",
+          "plasticDilation",
+          "returnDruckerPrager"
+        ],
+        "interfaces": [
+          "DruckerPragerOptions",
+          "DruckerPragerResponse"
+        ],
+        "functions": [
+          "readDruckerPrager",
+          "plasticDilation",
+          "returnDruckerPrager"
+        ]
+      },
       "functions/src/continuum/finite-plastic.ts": {
-        "description": "MathTS mat3 kernels use column-major storage. Convert only for public tensors.",
+        "description": "Weight P \u2207N by reference volume (default) or current volume. The latter",
         "externalDependencies": [
           {
             "package": "@danielsimonjr/mathts-functions",
@@ -10127,6 +10299,7 @@
           {
             "file": "./common",
             "imports": [
+              "fields",
               "finite",
               "scalar"
             ]
@@ -10146,6 +10319,7 @@
               "createSparsePlastic",
               "Plastic",
               "PlasticMaterial",
+              "ResolvedPlasticMaterial",
               "PlasticOptions"
             ]
           },
@@ -10162,7 +10336,24 @@
           {
             "file": "./sparse-solver",
             "imports": [
-              "Triplets"
+              "Triplets",
+              "SparseSolveReport"
+            ]
+          },
+          {
+            "file": "./spatial-linear",
+            "imports": [
+              "sparseSystem",
+              "SparseSpatialSolverOptions",
+              "SpatialLinearReport"
+            ]
+          },
+          {
+            "file": "./drucker-prager",
+            "imports": [
+              "plasticDilation",
+              "returnDruckerPrager",
+              "DruckerPragerResponse"
             ]
           },
           {
@@ -10186,6 +10377,7 @@
           "stepSparseFinitePlastic"
         ],
         "interfaces": [
+          "SparseFinitePlasticSolveResult",
           "FinitePlasticOptions",
           "FinitePlasticHistory",
           "FinitePlastic",
@@ -11279,6 +11471,25 @@
             ]
           },
           {
+            "file": "./drucker-prager",
+            "imports": [
+              "plasticDilation",
+              "readDruckerPrager",
+              "returnDruckerPrager",
+              "DruckerPragerOptions",
+              "DruckerPragerResponse"
+            ]
+          },
+          {
+            "file": "./drucker-prager",
+            "imports": [
+              "DruckerPragerOptions",
+              "DruckerPragerResponse"
+            ],
+            "reExport": true,
+            "typeOnly": true
+          },
+          {
             "file": "./solid",
             "imports": [
               "SolidSolveResult",
@@ -11304,6 +11515,8 @@
         ],
         "workspaceDependencies": [],
         "exports": [
+          "DruckerPragerOptions",
+          "DruckerPragerResponse",
           "createPlastic",
           "createSparsePlastic",
           "plasticResponse",
@@ -11312,6 +11525,10 @@
           "stepPlastic",
           "solveSparsePlastic",
           "stepSparsePlastic"
+        ],
+        "reExported": [
+          "DruckerPragerOptions",
+          "DruckerPragerResponse"
         ],
         "interfaces": [
           "PlasticMaterial",
@@ -15082,7 +15299,10 @@
           "pointRow",
           "tangents",
           "pairKey",
+          "deferRollingResistance",
           "cachedConstraintInertia",
+          "mixContactPatches",
+          "material",
           "cachedFor",
           "prepareConstraints",
           "rigidSweeps",
@@ -15106,6 +15326,7 @@
           "coupleAnchorRows",
           "pointRow",
           "tangents",
+          "material",
           "cachedFor",
           "prepareConstraints",
           "rigidSweeps",
@@ -15115,7 +15336,9 @@
           "COMBINERS",
           "rowSpeed",
           "pairKey",
-          "cachedConstraintInertia"
+          "deferRollingResistance",
+          "cachedConstraintInertia",
+          "mixContactPatches"
         ]
       }
     },
@@ -15205,6 +15428,78 @@
         "constants": [
           "linearAxes",
           "angularAxes"
+        ]
+      },
+      "functions/src/joints/clutch.ts": {
+        "description": "clutch module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../continuum/common",
+            "imports": [
+              "fields",
+              "scalar"
+            ]
+          },
+          {
+            "file": "../world/validate",
+            "imports": [
+              "readValue"
+            ]
+          },
+          {
+            "file": "./joints",
+            "imports": [
+              "getJointCoordinate"
+            ]
+          },
+          {
+            "file": "./shafts",
+            "imports": [
+              "activeClutch",
+              "rotaryPort",
+              "shaftJoints",
+              "shaftPorts",
+              "wakeShafts"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "ClutchRecord",
+              "JointHandle",
+              "NumericInput",
+              "World"
+            ]
+          }
+        ],
+        "exports": [
+          "compileClutch",
+          "adjustClutch",
+          "clutchBounds",
+          "clutchState",
+          "addClutch",
+          "removeClutch",
+          "setClutch",
+          "getClutchState"
+        ],
+        "interfaces": [
+          "ClutchDescriptor",
+          "ClutchState"
+        ],
+        "functions": [
+          "compileClutch",
+          "adjustClutch",
+          "clutchBounds",
+          "clutchState",
+          "addClutch",
+          "removeClutch",
+          "setClutch",
+          "getClutchState"
         ]
       },
       "functions/src/joints/coordinates.ts": {
@@ -15323,6 +15618,12 @@
               "SphericalDrive",
               "SphericalLimits",
               "SteeringDrive"
+            ]
+          },
+          {
+            "file": "./clutch",
+            "imports": [
+              "removeClutch"
             ]
           },
           {
@@ -15536,15 +15837,11 @@
             ]
           },
           {
-            "file": "../dynamics/sleep",
+            "file": "./shafts",
             "imports": [
-              "wakeSlot"
-            ]
-          },
-          {
-            "file": "../world/handles",
-            "imports": [
-              "requireSlot"
+              "rotaryPort",
+              "shaftPorts",
+              "wakeShafts"
             ]
           },
           {
@@ -15559,9 +15856,7 @@
             "package": "@danielsimonjr/physjs-core",
             "directory": "core",
             "imports": [
-              "BodyHandle",
               "JointHandle",
-              "JointRecord",
               "NumericInput",
               "PlanetaryRecord",
               "World"
@@ -15571,8 +15866,6 @@
         "exports": [
           "compilePlanetary",
           "planetaryState",
-          "planetaryJoints",
-          "resetBodyPlanetaries",
           "addPlanetary",
           "removePlanetary",
           "getPlanetaryState"
@@ -15584,8 +15877,6 @@
         "functions": [
           "compilePlanetary",
           "planetaryState",
-          "planetaryJoints",
-          "resetBodyPlanetaries",
           "addPlanetary",
           "removePlanetary",
           "getPlanetaryState"
@@ -15603,9 +15894,17 @@
             ]
           },
           {
-            "file": "./planetary",
+            "file": "./shafts",
             "imports": [
-              "planetaryJoints"
+              "activeClutch",
+              "shaftJoints",
+              "shaftDevices"
+            ]
+          },
+          {
+            "file": "./clutch",
+            "imports": [
+              "clutchBounds"
             ]
           },
           {
@@ -15792,6 +16091,67 @@
           "springSettings",
           "checkedSpringSettings",
           "specialControls"
+        ]
+      },
+      "functions/src/joints/shafts.ts": {
+        "description": "shafts module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../continuum/common",
+            "imports": [
+              "fields"
+            ]
+          },
+          {
+            "file": "../dynamics/sleep",
+            "imports": [
+              "wakeSlot"
+            ]
+          },
+          {
+            "file": "../world/handles",
+            "imports": [
+              "requireSlot"
+            ]
+          },
+          {
+            "file": "./joints",
+            "imports": [
+              "getJointCoordinate"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "BodyHandle",
+              "ClutchRecord",
+              "JointHandle",
+              "JointRecord",
+              "PlanetaryRecord",
+              "World"
+            ]
+          }
+        ],
+        "exports": [
+          "shaftPorts",
+          "rotaryPort",
+          "shaftJoints",
+          "activeClutch",
+          "resetBodyShafts",
+          "wakeShafts"
+        ],
+        "functions": [
+          "shaftPorts",
+          "rotaryPort",
+          "shaftJoints",
+          "activeClutch",
+          "resetBodyShafts",
+          "wakeShafts"
         ]
       },
       "functions/src/joints/transmission.ts": {
@@ -16424,7 +16784,7 @@
         ]
       },
       "functions/src/multibody/index.ts": {
-        "description": "Package entry point for @danielsimonjr/physjs (re-exports 53 symbols)",
+        "description": "Package entry point for @danielsimonjr/physjs (re-exports 55 symbols)",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
@@ -16433,6 +16793,8 @@
             "imports": [
               "createMultibody",
               "setMultibodyDrive",
+              "setMultibodyClutch",
+              "multibodyClutchState",
               "setMultibodySphericalDrive",
               "MultibodySphericalDrive",
               "Multibody",
@@ -16555,6 +16917,8 @@
         "exports": [
           "createMultibody",
           "setMultibodyDrive",
+          "setMultibodyClutch",
+          "multibodyClutchState",
           "setMultibodySphericalDrive",
           "MultibodySphericalDrive",
           "Multibody",
@@ -16610,6 +16974,8 @@
         "reExported": [
           "createMultibody",
           "setMultibodyDrive",
+          "setMultibodyClutch",
+          "multibodyClutchState",
           "setMultibodySphericalDrive",
           "MultibodySphericalDrive",
           "Multibody",
@@ -16894,6 +17260,16 @@
             ]
           },
           {
+            "file": "../joints/clutch",
+            "imports": [
+              "compileClutch",
+              "adjustClutch",
+              "clutchState",
+              "ClutchDescriptor",
+              "ClutchSettings"
+            ]
+          },
+          {
             "file": "../joints/planetary",
             "imports": [
               "compilePlanetary",
@@ -16922,6 +17298,7 @@
               "JOINT_TYPES",
               "JointTypeName",
               "PlanetaryRecord",
+              "ClutchRecord",
               "NumericInput"
             ]
           }
@@ -16932,7 +17309,9 @@
           "compileClosure",
           "createMultibody",
           "setMultibodyDrive",
-          "setMultibodySphericalDrive"
+          "setMultibodySphericalDrive",
+          "setMultibodyClutch",
+          "multibodyClutchState"
         ],
         "interfaces": [
           "MultibodyDrive",
@@ -16952,7 +17331,9 @@
           "compileClosure",
           "createMultibody",
           "setMultibodyDrive",
-          "setMultibodySphericalDrive"
+          "setMultibodySphericalDrive",
+          "setMultibodyClutch",
+          "multibodyClutchState"
         ]
       },
       "functions/src/multibody/scene-cable.ts": {
@@ -17142,7 +17523,8 @@
             "package": "@danielsimonjr/physjs-core",
             "directory": "core",
             "imports": [
-              "PlanetaryRecord"
+              "PlanetaryRecord",
+              "ClutchRecord"
             ]
           }
         ],
@@ -17604,6 +17986,18 @@
             ]
           },
           {
+            "file": "../joints/shafts",
+            "imports": [
+              "activeClutch"
+            ]
+          },
+          {
+            "file": "../joints/clutch",
+            "imports": [
+              "clutchBounds"
+            ]
+          },
+          {
             "file": "./loops",
             "imports": [
               "loopProjection",
@@ -17882,9 +18276,9 @@
             ]
           },
           {
-            "file": "../joints/planetary",
+            "file": "../joints/shafts",
             "imports": [
-              "resetBodyPlanetaries"
+              "resetBodyShafts"
             ]
           },
           {
@@ -18322,6 +18716,14 @@
             ]
           },
           {
+            "file": "./mass-frame",
+            "imports": [
+              "authoredPlacement",
+              "inMassFrame",
+              "stageMassFrame"
+            ]
+          },
+          {
             "file": "./bodies",
             "imports": [
               "refreshDerived",
@@ -18346,6 +18748,7 @@
           {
             "file": "./planar",
             "imports": [
+              "PLANAR_VIEWS",
               "readWorldRotation",
               "readWorldVector"
             ]
@@ -18857,6 +19260,101 @@
           "integrateIslands"
         ]
       },
+      "functions/src/world/mass-frame.ts": {
+        "description": "For a change of basis A' = A P, B' = B Q, the relative rest rotation",
+        "externalDependencies": [
+          {
+            "package": "@danielsimonjr/mathts-functions",
+            "imports": [
+              "quaternionConjugate",
+              "quaternionMultiply",
+              "quaternionNormalize",
+              "quaternionRotate"
+            ]
+          }
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../collision/pose",
+            "imports": [
+              "bodyPose",
+              "makePose",
+              "Pose"
+            ]
+          },
+          {
+            "file": "../collision/vector",
+            "imports": [
+              "add",
+              "cross",
+              "sub",
+              "Vec"
+            ]
+          },
+          {
+            "file": "../dynamics/sleep",
+            "imports": [
+              "wakeSlot"
+            ]
+          },
+          {
+            "file": "./handles",
+            "imports": [
+              "requireSlot"
+            ]
+          },
+          {
+            "file": "./planar",
+            "imports": [
+              "PLANAR_VIEWS",
+              "readWorldRotation",
+              "readWorldVector"
+            ]
+          },
+          {
+            "file": "./storage",
+            "imports": [
+              "writeColumn"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "BodyHandle",
+              "ColliderDescriptor",
+              "ColliderHandle",
+              "ColliderRecord",
+              "JointRecord",
+              "NumericInput",
+              "World"
+            ]
+          }
+        ],
+        "exports": [
+          "getBodyMassFrame",
+          "originPose",
+          "getBodyOriginPose",
+          "setBodyOriginPose",
+          "getColliderPlacement",
+          "authoredPlacement",
+          "inMassFrame",
+          "stageMassFrame"
+        ],
+        "functions": [
+          "getBodyMassFrame",
+          "originPose",
+          "getBodyOriginPose",
+          "setBodyOriginPose",
+          "getColliderPlacement",
+          "authoredPlacement",
+          "inMassFrame",
+          "stageMassFrame"
+        ]
+      },
       "functions/src/world/mobility.ts": {
         "description": "mobility module",
         "externalDependencies": [],
@@ -19296,6 +19794,7 @@
             "imports": [
               "prepareConstraints",
               "cachedConstraintInertia",
+              "mixContactPatches",
               "solveRows",
               "StepHooks",
               "SolvedContact",
@@ -19544,15 +20043,15 @@
             ]
           },
           {
-            "file": "../collision/pose",
+            "file": "./mass-frame",
             "imports": [
-              "bodyPose",
-              "pointToLocal"
+              "originPose"
             ]
           },
           {
             "file": "../collision/voxel-contact",
             "imports": [
+              "latticeShift",
               "parallelFrames"
             ]
           },
@@ -19601,6 +20100,7 @@
           "setVoxel",
           "setVoxelGridSettings",
           "combineVoxelStates",
+          "realignVoxelStates",
           "separateVoxelStates",
           "removeVoxelGrid",
           "detachVoxelNeighbors"
@@ -19621,6 +20121,7 @@
           "setVoxel",
           "setVoxelGridSettings",
           "combineVoxelStates",
+          "realignVoxelStates",
           "separateVoxelStates",
           "removeVoxelGrid",
           "detachVoxelNeighbors"
@@ -19639,11 +20140,14 @@
           "functions/src/dynamics/sample.ts",
           "functions/src/dynamics/sleep.ts",
           "functions/src/dynamics/solver.ts",
+          "functions/src/joints/clutch.ts",
           "functions/src/joints/joints.ts",
           "functions/src/joints/planetary.ts",
+          "functions/src/joints/shafts.ts",
           "functions/src/world/bodies.ts",
           "functions/src/world/colliders.ts",
           "functions/src/world/events.ts",
+          "functions/src/world/mass-frame.ts",
           "functions/src/world/mobility.ts",
           "functions/src/world/voxels.ts"
         ],
@@ -19686,6 +20190,7 @@
         "members": [
           "functions/src/box-continuous.ts",
           "functions/src/box-filters.ts",
+          "functions/src/box-patch.ts",
           "functions/src/box-queries.ts",
           "functions/src/box-recording.ts",
           "functions/src/box-wind.ts",
@@ -19708,11 +20213,14 @@
           "functions/src/dynamics/sample.ts",
           "functions/src/dynamics/sleep.ts",
           "functions/src/dynamics/solver.ts",
+          "functions/src/joints/clutch.ts",
           "functions/src/joints/joints.ts",
           "functions/src/joints/planetary.ts",
+          "functions/src/joints/shafts.ts",
           "functions/src/world/bodies.ts",
           "functions/src/world/colliders.ts",
           "functions/src/world/events.ts",
+          "functions/src/world/mass-frame.ts",
           "functions/src/world/mobility.ts",
           "functions/src/world/voxels.ts"
         ],
@@ -19943,6 +20451,7 @@
         "functions/src/box-joints.ts",
         "functions/src/box-mass.ts",
         "functions/src/box-material.ts",
+        "functions/src/box-patch.ts",
         "functions/src/box-queries.ts",
         "functions/src/box-recording.ts",
         "functions/src/box-safety.ts",
@@ -20036,6 +20545,7 @@
         "functions/src/continuum/cohesive.ts",
         "functions/src/continuum/common.ts",
         "functions/src/continuum/coupling.ts",
+        "functions/src/continuum/drucker-prager.ts",
         "functions/src/continuum/finite-plastic.ts",
         "functions/src/continuum/fluid.ts",
         "functions/src/continuum/frame.ts",
@@ -20107,12 +20617,14 @@
       "name": "Functions/joints",
       "files": [
         "functions/src/joints/axes.ts",
+        "functions/src/joints/clutch.ts",
         "functions/src/joints/coordinates.ts",
         "functions/src/joints/joints.ts",
         "functions/src/joints/mimic.ts",
         "functions/src/joints/planetary.ts",
         "functions/src/joints/rows.ts",
         "functions/src/joints/settings.ts",
+        "functions/src/joints/shafts.ts",
         "functions/src/joints/transmission.ts"
       ]
     },
@@ -20159,6 +20671,7 @@
         "functions/src/world/events.ts",
         "functions/src/world/handles.ts",
         "functions/src/world/island-step.ts",
+        "functions/src/world/mass-frame.ts",
         "functions/src/world/mobility.ts",
         "functions/src/world/observations.ts",
         "functions/src/world/parallel.ts",

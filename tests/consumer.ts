@@ -137,6 +137,10 @@ import {
   setContactSimplexCaching,
   findContacts,
   type ScenarioVoxelLink,
+  type VoxelGridHandle,
+  getUniversalJointState,
+  linkVoxelSurfaces,
+  getVoxelGrid,
   type MultibodyContinuousOptions,
   type SoftDeformableContact,
   isBodyEnabled,
@@ -647,4 +651,14 @@ export function sampleCable(source: string, element: number, fraction: number) {
 
 export function waypointPose(linearWaypoints: readonly MotionWaypoint[]) {
   return prescribedProbe({ linearWaypoints });
+}
+
+export function journalError(world: World, joint: JointHandle) {
+  const { drift, error } = getUniversalJointState(world, joint);
+  return { drift, error };
+}
+
+export function joinTerrain(world: World, a: VoxelGridHandle, b: VoxelGridHandle) {
+  linkVoxelSurfaces(world, a, b);
+  return getVoxelGrid(world, a)?.surfaceNeighbors;
 }

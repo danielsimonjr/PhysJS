@@ -47,7 +47,7 @@ export interface VehicleAntiRollOptions {
   /** Twist stiffness in N m/rad and viscous damping in N m s/rad. */
   readonly stiffness: number;
   readonly damping: number;
-  /** Fraction from lower arm pivot to ball in (0,1]. Omit to load the hub centre. */
+  /** Fraction from lower pivot to ball or rear arm pivot midpoint to carrier in (0,1]. Omit to load the hub centre. */
   readonly pickup?: number;
 }
 
@@ -114,13 +114,14 @@ export interface VehicleShockState {
 }
 
 export function checkedAxles(s: VehicleSuspensionOptions) {
-  const pickup = (x: number | undefined) => {
+  const pickup = (x: number | undefined, rear = false) => {
     if (x === undefined) return {};
-    if (!s.wishbone) throw new RangeError('lower arm pickup requires a wishbone');
+    if (!s.wishbone && !(rear && s.rearTrailingArm))
+      throw new RangeError('lower arm pickup requires a wishbone');
     if (scalar('arm pickup', x) > 1) throw new RangeError('arm pickup exceeds one');
     return { pickup: x };
   };
-  const bar = (a: VehicleAntiRollOptions) => {
+  const bar = (a: VehicleAntiRollOptions, rear = false) => {
     fields('anti-roll bar', a, [
       'lever',
       'drop',
@@ -139,7 +140,7 @@ export function checkedAxles(s: VehicleSuspensionOptions) {
       ),
       stiffness: scalar('torsion stiffness', a.stiffness),
       damping: scalar('torsion damping', a.damping, 'nonNegative'),
-      ...pickup(a.pickup),
+      ...pickup(a.pickup, rear),
     });
   };
   const bars = (a: VehicleAxles<VehicleAntiRollOptions>) => {
@@ -148,7 +149,7 @@ export function checkedAxles(s: VehicleSuspensionOptions) {
       throw new RangeError('anti-roll needs at least one axle');
     return Object.freeze({
       ...(a.front !== undefined && { front: bar(a.front) }),
-      ...(a.rear !== undefined && { rear: bar(a.rear) }),
+      ...(a.rear !== undefined && { rear: bar(a.rear, true) }),
     });
   };
   const shock = (a: VehicleShockOptions) => {
@@ -173,7 +174,9 @@ export function checkedAxles(s: VehicleSuspensionOptions) {
 // use the same material point throughout suspension travel.
 function attachment(world: World, s: VehicleStrut, fraction?: number) {
   if (fraction === undefined) return { body: s.body, point: bodyPose(world, s.body).position };
-  const { body, pivot, ball } = s.wishbone!.lower;
+  const { body, pivot, ball } = s.trailingArm
+    ? { ...s.trailingArm, ball: s.trailingArm.carrier }
+    : s.wishbone!.lower;
   const inner = getJoint(world, pivot)!.localAnchorB;
   const outer = getJoint(world, ball)!.localAnchorA;
   return {
@@ -193,6 +196,7 @@ export function mountAxles(
   const { shock, antiRoll } = s;
   if (shock)
     for (const [i, strut] of struts.entries()) {
+      if (strut.trailingArm) continue;
       const { body, point } = attachment(world, strut, shock.pickup);
       const [x, y, z] = shock.offset;
       const offset = directionToWorld(pose, [i % 2 ? x! : -x!, y!, z!]);
@@ -287,8 +291,8 @@ export function checkAxles(
   if (!suspension.shock && !suspension.antiRoll) return;
   for (const [i, strut] of struts.entries()) {
     const target = (pickup?: number) =>
-      pickup === undefined ? strut.body : strut.wishbone!.lower.body;
-    if (suspension.shock) {
+      pickup === undefined ? strut.body : (strut.trailingArm?.body ?? strut.wishbone!.lower.body);
+    if (suspension.shock && !strut.trailingArm) {
       const shock = strut.shock === undefined ? undefined : getJoint(world, strut.shock);
       if (
         shock?.type !== 'distance' ||

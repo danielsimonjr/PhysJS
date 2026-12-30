@@ -634,6 +634,7 @@ Add `suspension` to a TMeasy, TMsimple, PAC89, PAC02 or Chrono Fiala vehicle for
 | `limits` | Minimum and maximum lengths in m. Both must be nonnegative, strictly increasing and include the initial length. Defaults to [0, `restLength`]. |
 | `tireDamping` | Normal damping in N s/m between tyre and road. Defaults to zero. |
 | `wishbone` | Optional [double wishbone](#double-wishbone-suspension) geometry, arm inertias and bearing compliance. |
+| `rearTrailingArm` | Optional [semi-trailing rear suspension](#semi-trailing-rear-suspension) with swept hinges and independent spring geometry. |
 | `shock`, `antiRoll` | Optional [offset shocks and axle bars](#anti-roll-bars-and-offset-shocks) for guided or wishbone carriers. |
 | `steering` | Optional [rack, tie rods and front kingpins](#physical-steering-rack) for either type of suspension. |
 
@@ -720,6 +721,67 @@ The wheel frame now follows the moving upright. The controller applies either th
 - Wheel queries ignore the controller's arms and carriers. `setVehicleEnabled` and `detachVehicleSuspension` include all twelve suspension bodies. A [scenario checkpoint](VEHICLE_SCENARIOS.md#running-and-replaying) saves their poses, bearing settings and reactions. Removing any pivot or ball independently invalidates the controller.
 
 This symmetric linkage uses diagonal translational bushings and a projected hub spring by default. It omits bearing clearance and nonlinear rubber hysteresis. The arms start without colliders. Check clearances and reachable travel throughout the intended stroke. A toggle or incompatible travel limits can jam the linkage. Monitor `ballGap` and refine the step and solver iterations, especially with soft mounts, heavy uprights or strong impacts.
+
+### Semi-trailing rear suspension
+
+Set `suspension.rearTrailingArm` to mount two independent rear arms. Each arm rotates about a line through two chassis hardpoints. The sweep of this line couples wheel travel, wheelbase, track, camber and toe. Use equal heights and equal forward positions at the two pivots for a transverse axis and a simple trailing arm. The rear arm replaces each rear guide or wishbone and carries its own axial spring and damper. The front keeps its existing guide or wishbone, optional offset shock and steering system. Omit `rearTrailingArm` to keep the same suspension design front and rear.
+
+The [test rig](../../examples/vehicle-trailing-arm.json) lets the chassis move vertically. The road is frictionless to isolate suspension motion. Load the file directly as JSON or serialize it to YAML. In this example an upward force pulse at the left rear hub compresses the spring.
+
+```ts
+import { readFileSync } from 'node:fs';
+import {
+  applyForce, applyVehicle, getVehicleSuspensionState, loadScenario, step,
+} from '@danielsimonjr/physjs';
+
+const { world, controllers } = loadScenario(
+  readFileSync('examples/vehicle-trailing-arm.json', 'utf8'), 'json'
+);
+const rig = controllers.get('rig');
+if (rig?.type !== 'wheeled') throw Error('missing test vehicle');
+const car = rig.vehicle;
+for (let i = 0; i < 100; i++) {
+  const pulse = 1400 * Math.sin(Math.PI * i / 100);
+  applyForce(world, car.struts![2]!.body, [0, pulse, 0]);
+  applyVehicle(world, car, { gear: 0, brake: 0, throttle: 0, steering: 0 }, 0.001);
+  step(world, 0.001);
+}
+const rear = getVehicleSuspensionState(world, car)[2]!;
+console.log(rear.center, rear.trailing!.camber, rear.trailing!.heading, rear.damper!.force);
+```
+
+#### Hardpoints and loads
+
+Specify all five points as offsets from the initial hub centre in metres, ordered [outboard, up, forward]. Positive outboard maps to chassis −X on the left and +X on the right. The hub starts at the rear axle, half the track from the centreline and `initialLength` below its mount. Use a tyre with `width`. The road contact and optional spin transport follow the moving bearing axis.
+
+| Field in `suspension.rearTrailingArm` | Meaning |
+| --- | --- |
+| `inner`, `outer` | Chassis bearing centres. Both must be forward of the hub and the second farther outboard. The rigid hinge lies at the midpoint. |
+| `center`, `mass`, `inertia` | Arm centre of mass, mass in kg and three principal moments about this point in the initial chassis axes in kg m². Add this mass separately from the carrier and chassis. |
+| `shock.mount`, `shock.pickup` | Chassis eye and moving arm eye. The mount must lie above the pickup. The spring must shorten as the hub rises at assembly. |
+| `shock.restLength`, `shock.stiffness`, `shock.damping` | Unloaded distance in m, positive rate in N/m and nonnegative damping in N s/m. The difference between free and assembled length sets preload. |
+| `shock.stops` | Optional bump and rebound buffers on the actual coilover stroke. Independent of the projected hub stops. |
+
+Choose a travel interval that avoids a dead centre or inverted lever. Validation checks the assembled pose. An ideal hinge constrains the arm, and a fixed attachment holds the non-spinning carrier to it. Wheel spin uses the regular wheel inertia or shaft solver. `strut.joint` limits only the projected hub distance along chassis −Y and carries optional `suspension.stops`. The coilover applies opposite forces at its own mount and pickup. Use `setJointServo(world, strut.shock!, target, stiffness, damping, cap)` to adjust preload and damping. Rear anti-roll `pickup` interpolates from the hinge midpoint to the carrier centre, in (0, 1]. Omit it to attach to the carrier.
+
+Each rear `strut.trailingArm` exposes the arm `body`, chassis `pivot` and fixed `carrier` joint. Suspension readback includes `trailing.angle` and `speed` about the hinge, positive in initial bump, plus the arm centre, world pivot axis and bearing +X axis. `trailing.camber` measures bearing tilt above the chassis XZ plane. `trailing.heading` is the projected rolling heading toward chassis +X. Both angles use radians before the optional tyre camber offset. `pivotForce` and `pivotTorque` act on the arm. `carrierForce` and `carrierTorque` act on the carrier. These are last-step world reactions in N and N m. `pivotGap` and `carrierGap` are anchor separations in m. The `damper` state reports coilover length, speed, work storage and dissipation. Checkpoints, queries, `setVehicleEnabled` and `detachVehicleSuspension` include both arm bodies.
+
+#### Native semi-trailing arm measurements
+
+The reference instantiates the two-sided Chrono Vehicle 10.0.0 `ChSemiTrailingArm` subsystem on a `ChRigidChassis` in a `ChVehicle`. Each native arm has mass 12 kg and isotropic inertia 0.55 kg m². Its 36 kg spindle has moments 0.85, 1.2, 0.85 kg m² in native forward, left and up coordinates. The parking brake holds the spindle to the arm. The additional 0.02 kg m² native axle inertia is included in the equivalent PhysJS carrier's 1.22 kg m² transverse moment. The reference uses separate co-located spring and damper links. PhysJS uses one implicit spring-damper at the same eyes, with 46 kN/m stiffness, 2.6 kN s/m damping and 0.402 m free length.
+
+The controls run for 0.4 s at 500, 1000 and 2000 Hz. With p = sin(2πt/0.4), the force applied at each rear hub is [280 p, A p + 500 sin(6πt/0.4), 450 p] N in world axes. A is 1400 N on the left and −900 N on the right. The fixed stand adds 2300 N vertically per hub and omits the road. The loaded stand supports a vertically guided 1200 kg chassis on four radial contacts. Its front guides, road law and load schedule are host controls. Both use the actual native rear arms, spindles, shafts, bearings and spring elements. Chrono uses full implicit Euler. PhysJS uses 88 constraint iterations. Peak errors below include the first step and every 10 ms on both sides.
+
+| Maximum difference | 2 ms | 1 ms | 0.5 ms |
+| --- | ---: | ---: | ---: |
+| Fixed stand hub position | 28.92 µm | 14.90 µm | 7.57 µm |
+| Fixed stand coilover force | 1.638 N | 0.828 N | 0.416 N |
+| Loaded hub position | 3.221 µm | 1.578 µm | 0.787 µm |
+| Loaded chassis height | 2.684 µm | 1.354 µm | 0.680 µm |
+| Rear normal force | 0.654 N | 0.327 N | 0.163 N |
+| Loaded pivot reaction | 3.146 N | 3.180 N | 3.192 N |
+
+Hinge reactions require an independent iteration check. At 0.5 ms, increasing from 88 to 320 iterations reduced the first loaded left pivot error from 3.19 N to 0.010 N. The 1 kHz TypeScript and resumed Wasm runs agreed on all samples and final states with the same JavaScript controller. The [fixture](../../functions/tests/fixtures/chrono-trailing-arm.csv) retains the first 40 ms at 500 Hz. [Tests](../../functions/tests/vehicle-trailing.test.ts) also check the reflected hinge inertia, both joint force balances, mixed front wishbones and rear anti-roll linkages, moving tyre axes, stops and restart. The native comparison covers parked wheels and vertical road support. Freely rolling traction, compliant arm bearings and independent damper hardpoints remain outside the comparison.
 
 ### Yielding bushings and progressive stops
 

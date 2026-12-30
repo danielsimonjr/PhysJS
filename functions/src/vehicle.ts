@@ -37,6 +37,7 @@ import {
   type VehicleSpinTransport,
 } from './vehicle-spin';
 import { PendingLoads, requireEnabledChassis } from './dynamics/pending-loads';
+import { trailingHeading } from './vehicle-trailing';
 import { pac02Transport, readRelaxedSlip } from './pac02';
 import { pac89RollingLimit } from './pac89';
 import { checkTireRadius, hasTread, prepareTread, radialForce } from './tmeasy';
@@ -106,6 +107,11 @@ export type {
   VehicleTelescopeOptions,
   VehicleTelescopeState,
 } from './vehicle-telescope';
+export type {
+  VehicleTrailingArmOptions,
+  VehicleTrailingArm,
+  VehicleTrailingArmState,
+} from './vehicle-trailing';
 export type { VehicleTreadState, VehicleTreadStrip } from './vehicle-tread';
 export type { VehicleCardan, VehicleCardanOptions, VehicleCardanState } from './vehicle-cardan';
 
@@ -472,11 +478,12 @@ export function createVehicle(world: World, chassis: BodyHandle, options: Vehicl
     (options.tireContact === 'envelope' ||
       options.tireContact === 'fourPoint' ||
       options.camber !== undefined ||
-      options.suspension?.wishbone !== undefined) &&
+      options.suspension?.wishbone !== undefined ||
+      options.suspension?.rearTrailingArm !== undefined) &&
     (!hasTread(options.tire) || options.tire.width === undefined)
   )
     throw new RangeError(
-      'camber, wishbone, four-point and envelope contact require TMeasy, TMsimple, PAC89, PAC02 or Chrono Fiala tire width'
+      'camber, wishbone, trailing arm, four-point and envelope contact require TMeasy, TMsimple, PAC89, PAC02 or Chrono Fiala tire width'
     );
   if (
     options.tireIntegration !== undefined &&
@@ -772,9 +779,9 @@ function inertialWheels(
     vehicle.powertrain || vehicle.shaftDrive ? 0 : (o.drivetrainInertia ?? 0) * ratio * ratio;
   const spindle = (wheel: WheelCommand, i: number) => {
     const strut = vehicle.struts?.[i];
-    const upright = strut?.wishbone || strut?.tieRod ? bodyPose(world, strut.body) : pose;
-    const wheelDown =
-      strut?.wishbone || strut?.tieRod ? directionToWorld(upright, [0, -1, 0]) : down;
+    const upright =
+      strut?.wishbone || strut?.tieRod || strut?.trailingArm ? bodyPose(world, strut.body) : pose;
+    const wheelDown = upright === pose ? down : directionToWorld(upright, [0, -1, 0]);
     const heading = directionToWorld(upright, wheel.forward);
     const tilt = o.camber?.[i] ?? 0;
     const nominal = cross(heading, wheelDown);
@@ -1345,18 +1352,27 @@ export function applyVehicle(
     // A physical rack steers the upright itself. Keep the tyre aligned
     // with its carrier even while the servo lags the driver's request.
     const strut = vehicle.struts?.[i];
-    const frame = strut?.wishbone || strut?.tieRod ? bodyPose(world, strut.body) : pose;
-    const angle = strut?.tieRod
-      ? wheelHeading(pose, frame)
-      : front
-        ? Math.atan2(o.wheelbase * curvature, 1 - x * curvature)
-        : 0;
-    const forward = strut?.tieRod ? [0, 0, 1] : [Math.sin(angle), 0, Math.cos(angle)];
+    const frame =
+      strut?.wishbone || strut?.tieRod || strut?.trailingArm ? bodyPose(world, strut.body) : pose;
+    const angle = strut?.trailingArm
+      ? trailingHeading(pose, frame)
+      : strut?.tieRod
+        ? wheelHeading(pose, frame)
+        : front
+          ? Math.atan2(o.wheelbase * curvature, 1 - x * curvature)
+          : 0;
+    const forward =
+      strut?.trailingArm || strut?.tieRod ? [0, 0, 1] : [Math.sin(angle), 0, Math.cos(angle)];
     const hub = pointToWorld(pose, [x, o.anchorY - o.restLength, anchor[2]!]);
     const velocity = vehicle.struts
       ? getLinearVelocity(world, vehicle.struts[i]!.body)
       : velocityAtPoint(world, chassis, hub);
-    const speed = dot(velocity, directionToWorld(frame, forward));
+    // Arm pitch turns the carrier about the bearing. Project the rolling
+    // direction into the chassis plane so bump velocity alone adds no road speed.
+    const rollingDirection = strut?.trailingArm
+      ? directionToWorld(pose, [Math.sin(angle), 0, Math.cos(angle)])
+      : directionToWorld(frame, forward);
+    const speed = dot(velocity, rollingDirection);
     const share = (front ? o.frontDrive : 1 - o.frontDrive) / 2;
     const brakeShare = (front ? o.frontBrake : 1 - o.frontBrake) / 2;
     return {

@@ -378,6 +378,9 @@ export type { BoxWorldSettings } from './box-world';
 export {
   box2DContactHooks,
   box2DJointEvents,
+  box3DJointEvents,
+  type Box3DJointEvent,
+  type Box3DJointThreshold,
   type Box2DContactOptions,
   type Box2DJointEvent,
   type Box2DJointThreshold,

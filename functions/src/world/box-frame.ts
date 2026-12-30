@@ -9,7 +9,7 @@ import type {
 } from '@danielsimonjr/physjs-core';
 import { bodyPose, directionToLocal, pointToWorld } from '../collision/pose';
 import { add, dot, sub, type Vec } from '../collision/vector';
-import { framedResponse, boxSubsteps } from '../dynamics/box-settings';
+import { framedResponse, boxSubsteps, isOrdered } from '../dynamics/box-settings';
 import type { PlanarDriveData } from '../dynamics/box-planar';
 import { currentBoxInertia } from '../box-inertia';
 import { updateSleep } from '../dynamics/sleep';
@@ -96,6 +96,14 @@ export class BoxFrame {
       // Compute it on the private pose copy so interpolation starts at t=0.
       if (this.spatial) startTargets(this.initial, dt);
     }
+    if (this.spatial && isOrdered(hooks.contactResponse))
+      for (const j of world.joints.byHandle.values())
+        for (const h of [j.bodyA, j.bodyB])
+          if (!world.bodies.disabled?.has(h) && !this.tensors.has(h))
+            this.tensors.set(
+              h,
+              hooks[cachedConstraintInertia]?.get(h) ?? currentBoxInertia(world, h)
+            );
     const velocities = this.initial ?? world;
     if (world.solver.options?.warmStart === false) world.solver.cache.clear();
     for (const original of contacts) {
@@ -209,11 +217,17 @@ export class BoxFrame {
       // this pass's impulses, even when inter-frame warm starting is off.
       for (const entries of this.world.solver.cache.values())
         for (const entry of entries) this.anchors.get(entry.position)!.previous = entry;
-      return;
     }
-    for (const [joint, { force, torque }] of this.world.solver.box2D!.joints) {
+    const graph = this.spatial ? this.world.solver.box3D : this.world.solver.box2D;
+    if (!graph) return;
+    for (const [joint, { force, torque, nativeTorque }] of graph.joints) {
       const loads = this.history.get(joint) ?? [];
-      loads.push({ substep: this.index + 1, force, torque });
+      loads.push({
+        substep: this.index + 1,
+        force,
+        torque,
+        ...(nativeTorque !== undefined && { nativeTorque }),
+      });
       this.history.set(joint, loads);
     }
   }
@@ -222,6 +236,8 @@ export class BoxFrame {
     const { world, dt, hooks } = this;
     world.time = this.startTime + dt;
     world.steps = this.step;
+    if (this.spatial && world.solver.box3D)
+      world.solver.box3D = { ...world.solver.box3D, step: this.step, history: this.history };
     if (!this.spatial)
       world.solver.box2D = { ...world.solver.box2D!, step: this.step, history: this.history };
     if (world.solver.options?.warmStart === false) world.solver.cache.clear();

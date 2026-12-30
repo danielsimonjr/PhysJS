@@ -6,7 +6,7 @@
  * velocity phase instead.
  */
 
-import { planarJoint, type PlanarResponse, type PlanarDriveData } from '../dynamics/box-planar';
+import { orderedJoint, type OrderedResponse, type PlanarDriveData } from '../dynamics/box-planar';
 import { WeldPass, weldPass, type WeldResponse } from './weld-pass';
 import { takesImpulse } from '../dynamics/partition';
 import { activeClutch, shaftJoints, shaftDevices } from './shafts';
@@ -37,7 +37,18 @@ import {
   type LinearMode,
   type World,
 } from '@danielsimonjr/physjs-core';
-import { add, cross, dot, length, neg, scale, sub, unit, AXES } from '../collision/vector';
+import {
+  add,
+  cross,
+  dot,
+  length,
+  neg,
+  scale,
+  sub,
+  unit,
+  AXES,
+  type Vec,
+} from '../collision/vector';
 import { requireSlot } from '../world/handles';
 import { getJointCoordinate, removeJoint } from './joints';
 import { wakeSlot } from '../dynamics/sleep';
@@ -59,7 +70,7 @@ import {
 
 type Component =
   'motor' | 'spring' | 'steering' | 'mimic' | 'planetary' | 'clutch' | 'torqueConverter';
-type Row = SolverRow & { readonly component?: Component };
+type Row = SolverRow & { readonly component?: Component; readonly bearingAxis?: true };
 
 const MODES = new Map<string, JointTypeRecord>(JOINT_TYPES.map((row) => [row.name, row]));
 
@@ -76,7 +87,8 @@ type RowsFn = (
   a: SolverBody,
   b: SolverBody,
   dt: number,
-  correction: number
+  correction: number,
+  orderedSpatial?: boolean
 ) => Row[];
 
 /** Signed distance to a stop, converted to the speed needed to reach it in one step.
@@ -301,7 +313,8 @@ function frameRows(
   dt: number,
   correction: number,
   angular: boolean,
-  locked: boolean
+  locked: boolean,
+  spatial = false
 ) {
   const spring = angular ? joint.angularSpring : joint.linearSpring;
   const drive = angular ? joint.angularDrive : joint.linearDrive;
@@ -319,6 +332,22 @@ function frameRows(
       ? angularRow(a, b, [...axis], target)
       : makeRow(a, b, [...axis], cross(ra, axis), cross(rb, axis), () => target);
   const rows: Row[] = [];
+  if (spatial) {
+    function block(component: 'spring' | 'motor', target: Vec, limit: number, gain?: number) {
+      const axes = AXES.map((axis, k): Row => ({ ...make(axis, target[k]!), component }));
+      coupleAnchorRows(axes);
+      const [x, y, z] = axes;
+      x!.block ??= [x!.mass, 0, 0, y!.mass, 0, z!.mass];
+      x!.blockDrive = { limit, ...(gain !== undefined && { gain }) };
+      rows.push(...axes);
+    }
+    if (spring?.hertz) {
+      const { bias, gain } = gains(spring, dt);
+      block('spring', scale(error, -bias / dt), dt * (spring.cap ?? Infinity), gain);
+    }
+    if (drive) block('motor', drive.velocity, dt * drive.cap);
+    return rows;
+  }
   if (spring?.hertz) {
     const soft = AXES.flatMap((axis, k) => frequencyRows(spring, error[k]!, dt, make(axis, 0)));
     rows.push(...(spring.cap === undefined ? soft : budget(soft, dt * spring.cap)));
@@ -577,6 +606,47 @@ function alignment(desired: number[], actual: number[]): number[] {
   return scale(axis, Math.atan2(sine, cosine) / sine);
 }
 
+// The perpendicular components of the relative quaternion measure
+// misalignment while leaving spin free. Their exact angular derivatives
+// remain coupled when the two bodies have different principal axes.
+function orderedAlignment(
+  joint: JointRecord,
+  a: SolverBody,
+  b: SolverBody,
+  dt: number,
+  bias: number,
+  desired: number[],
+  actual: number[]
+) {
+  const q = rotationError(joint, a, b);
+  const s = Math.abs(q[0]!);
+  const v = scale(q.slice(1), q[0]! < 0 ? -1 : 1);
+  const spring =
+    joint.type === 'parallel' && joint.axisSpring ? gains(joint.axisSpring, dt) : undefined;
+  // At opposite axes the swing derivative loses a direction. Keep the
+  // same half-angle units but choose a deterministic great-circle tangent
+  // until the axes move clear of the singularity.
+  const opposite = dot(desired, actual) < -1 + 1e-8;
+  const error = opposite ? scale(alignment(desired, actual), 0.5) : v;
+  const rows = tangents(joint.localAxisA).map((local): Row => {
+    const t = rotate(a.rotation, local);
+    const axis = scale(opposite ? t : add(scale(t, s), cross(v, t)), 0.5);
+    return {
+      ...angularRow(a, b, axis, (-(spring?.bias ?? bias) * dot(error, t)) / dt),
+      bearingAxis: true,
+      ...(spring && { component: 'spring' }),
+    };
+  });
+  const [x, y] = rows;
+  x!.planarBlock = planarInverse(x!, y!);
+  if (spring || joint.maxTorque !== undefined)
+    x!.planarDrive = {
+      limit: dt * (joint.maxTorque ?? Infinity),
+      ...(spring && { gain: spring.gain }),
+    };
+  return rows;
+}
+
 /** Rows of each angular mode. */
 const ANGULAR_ROWS: Readonly<Record<AngularMode, RowsFn>> = {
   generic: axes(true),
@@ -591,7 +661,7 @@ const ANGULAR_ROWS: Readonly<Record<AngularMode, RowsFn>> = {
     return [angularRow(a, b, unit(d, 1e-10) ?? tangents(u)[0], (correction * error) / dt)];
   },
   motor: (joint, a, b, dt, correction) => frameRows(joint, a, b, dt, correction, true, false),
-  spherical: (joint, a, b, dt, correction) => {
+  spherical: (joint, a, b, dt, correction, spatial) => {
     const rows: Row[] = [];
     if (joint.rotationSpring?.hertz) {
       const spring = joint.rotationSpring;
@@ -605,7 +675,7 @@ const ANGULAR_ROWS: Readonly<Record<AngularMode, RowsFn>> = {
         rows.push(...frequencyRows(spring, vector[k]! * factor, dt, row));
       }
     }
-    rows.push(...ANGULAR_ROWS.motor(joint, a, b, dt, correction));
+    rows.push(...frameRows(joint, a, b, dt, correction, true, false, spatial));
     if (joint.axisControls) rows.push(...ANGULAR_ROWS.generic(joint, a, b, dt, correction));
     if (!joint.twistLimits && joint.coneAngle === undefined) return rows;
     const { axisA, axisB, swing, cosine, coneAngle, twistAngle } = sphereCoordinates(joint, a, b);
@@ -663,21 +733,26 @@ const ANGULAR_ROWS: Readonly<Record<AngularMode, RowsFn>> = {
     return rows;
   },
   locked: (joint, a, b, dt, correction) => frameRows(joint, a, b, dt, correction, true, true),
-  hinge: (joint, a, b, dt, correction) => {
+  hinge: (joint, a, b, dt, correction, spatial) => {
     const axisA = rotate(a.rotation, joint.localAxisA);
     const axisB = rotate(b.rotation, joint.localAxisB);
-    const error = alignment(axisA, axisB);
-    const beta = correction / dt;
-    const rows = tangents(axisA).flatMap((t) => {
-      const drift = dot(error, t);
-      const row = angularRow(a, b, t, -beta * drift);
-      if (joint.type === 'parallel' && joint.axisSpring?.hertz)
-        return frequencyRows(joint.axisSpring, drift, dt, row);
-      return joint.stiffness || joint.damping
-        ? suspension({ ...joint, restLength: 0 }, drift, dt, row)
-        : [row];
-    });
-    if (joint.maxTorque !== undefined) return budget(rows, dt * joint.maxTorque);
+    const oriented = spatial && !joint.stiffness && !joint.damping;
+    let rows: Row[];
+    if (oriented) rows = orderedAlignment(joint, a, b, dt, correction, axisA, axisB);
+    else {
+      const error = alignment(axisA, axisB);
+      const beta = correction / dt;
+      rows = tangents(axisA).flatMap((t) => {
+        const drift = dot(error, t);
+        const row = angularRow(a, b, t, -beta * drift);
+        if (joint.type === 'parallel' && joint.axisSpring?.hertz)
+          return frequencyRows(joint.axisSpring, drift, dt, row);
+        return joint.stiffness || joint.damping
+          ? suspension({ ...joint, restLength: 0 }, drift, dt, row)
+          : [row];
+      });
+    }
+    if (joint.maxTorque !== undefined) return oriented ? rows : budget(rows, dt * joint.maxTorque);
     if (
       MODES.get(joint.type)!.drive === 'angular' &&
       (joint.motor || joint.limits || joint.servo || joint.axisSpring)
@@ -922,8 +997,8 @@ function jointRows(
       continue;
     const modes = MODES.get(joint.type)!;
     if (modes.linear === 'spring') continue;
-    const tuning: (WeldResponse & PlanarResponse) | undefined = response?.get(handle);
-    const ordered = tuning?.[planarJoint];
+    const tuning: (WeldResponse & OrderedResponse) | undefined = response?.get(handle);
+    const ordered = tuning?.[orderedJoint];
     if (joint.type === 'filter' && !ordered) continue;
     const a = bodyOf(joint.bodyA);
     const b = bodyOf(joint.bodyB);
@@ -941,14 +1016,27 @@ function jointRows(
       gains({ hertz: Math.min(tuning.hertz, 0.25 / dt), dampingRatio: tuning.dampingRatio }, dt);
     const beta = spring?.bias ?? correction;
     const drive =
-      ordered && (joint.pogo || joint.type === 'motor') ? ordered.driveData(handle) : undefined;
-    const motor = drive && joint.type === 'motor' ? planarMotor(joint, a, b, dt, drive) : undefined;
+      ordered && world.dims === 2 && (joint.pogo || joint.type === 'motor')
+        ? ordered.driveData(handle)
+        : undefined;
+    const spatial = !!ordered && world.dims === 3;
+    function driveRows(u: SolverBody, v: SolverBody) {
+      if (joint.type !== 'motor') return;
+      if (drive) return planarMotor(joint, u, v, dt, drive);
+      if (spatial)
+        return {
+          linear: frameRows(joint, u, v, dt, 0, false, false, true),
+          angular: frameRows(joint, u, v, dt, 0, true, false, true),
+        };
+      return;
+    }
+    const motor = driveRows(a, b);
     const linear =
       motor?.linear ??
       (drive && joint.pogo
         ? pogoRows(joint, a, b, dt, drive)
         : LINEAR_ROWS[modes.linear](joint, a, b, dt, beta));
-    const angular = motor?.angular ?? ANGULAR_ROWS[modes.angular](joint, a, b, dt, beta);
+    const angular = motor?.angular ?? ANGULAR_ROWS[modes.angular](joint, a, b, dt, beta, spatial);
     const pogoVelocity =
       ordered && joint.pogo ? (linear[0]?.target ?? joint.pogo.velocity) : undefined;
     if (spring && !weld && !ordered) {
@@ -975,6 +1063,35 @@ function jointRows(
     }
     if (ordered && spring) {
       const arrange = (spin: Row[], translation: Row[]) => {
+        if (world.dims === 3) {
+          // Project drives and stops first. The remaining bilateral
+          // constraints share 2x2 guide or 3x3 angular response blocks.
+          const pair = (r: Row[]) => {
+            if (
+              r.length >= 2 &&
+              !r[0]!.component &&
+              !r[1]!.component &&
+              r[0]!.lower === undefined &&
+              r[1]!.lower === undefined
+            )
+              couplePlanarGuide(r[0]!, r[1]!);
+          };
+          if (
+            (joint.type === 'fixed' || joint.type === 'prismatic') &&
+            spin.length === 3 &&
+            !spin[0]!.component
+          )
+            coupleAnchorRows(spin);
+          if (joint.type === 'prismatic' || joint.type === 'wheel') {
+            pair(translation);
+            return [...translation.slice(2), ...spin, ...translation.slice(0, 2)];
+          }
+          if (joint.type === 'hinge' || joint.type === 'parallel') {
+            pair(spin);
+            return [...spin.slice(2), ...spin.slice(0, 2), ...translation];
+          }
+          return [...spin, ...translation];
+        }
         if (joint.type !== 'prismatic' && joint.type !== 'wheel') return [...spin, ...translation];
         // Of the two transverse rows only one lies in the XY plane.
         const transverse = translation.slice(0, 2).find((r) => Math.abs(r.linear[2]!) < 0.5)!;
@@ -989,15 +1106,14 @@ function jointRows(
       ordered.addJoint(handle, joint, block, spring.gain, (nextA, nextB) => {
         // Read the final wrench in the moved frame. In particular, a tether
         // force acts along the new separation of its two local anchors.
-        const movedMotor =
-          drive && joint.type === 'motor' ? planarMotor(joint, nextA, nextB, dt, drive) : undefined;
+        const movedMotor = driveRows(nextA, nextB);
         const nextLinear =
           movedMotor?.linear ??
           (drive && joint.pogo
             ? pogoRows(joint, nextA, nextB, dt, drive, true)
             : LINEAR_ROWS[modes.linear](joint, nextA, nextB, dt, 0));
         const nextAngular =
-          movedMotor?.angular ?? ANGULAR_ROWS[modes.angular](joint, nextA, nextB, dt, 0);
+          movedMotor?.angular ?? ANGULAR_ROWS[modes.angular](joint, nextA, nextB, dt, 0, spatial);
         linear.splice(0, linear.length, ...nextLinear);
         angular.splice(0, angular.length, ...nextAngular);
         return arrange(nextAngular, nextLinear);
@@ -1033,6 +1149,7 @@ function jointRows(
             if (
               ordered &&
               row.component === 'spring' &&
+              world.dims === 2 &&
               (joint.type === 'prismatic' || joint.type === 'revolute')
             )
               return total;

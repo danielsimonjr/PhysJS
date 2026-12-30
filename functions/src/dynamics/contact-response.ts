@@ -107,7 +107,7 @@ export class NormalResponse {
     for (let i = 0; i < this.rows.length; i++) {
       const p = this.rows[i]!;
       p.gapSpeed = Math.min(0, p.gapSpeed - (patches?.speed(i) ?? rowSpeed(p.row)));
-      if (!ordered && !p.row.impulse && !p.previous) p.bounce = 0;
+      if ((!ordered || this.dims === 3) && !p.row.impulse && !p.previous) p.bounce = 0;
       if (p.bounce) rebound = true;
     }
     const normal = (i: number) => {
@@ -118,7 +118,7 @@ export class NormalResponse {
     if (ordered) ordered.run(normal);
     else for (let i = 0; i < this.rows.length; i++) normal(i);
     afterCompression?.();
-    if (ordered) {
+    if (ordered && this.dims === 2) {
       // Box2D uses Poisson restitution. An approaching contact can gain
       // compression during propagation, but cannot return more rebound
       // impulse than its coefficient times the compression paid to date.
@@ -146,7 +146,12 @@ export class NormalResponse {
       return;
     }
     if (rebound)
-      for (let i = 0; i < this.settings.restitutionIterations; i++)
-        for (const p of this.rows) if (!p.passive) project(p.row, p.mass, p.bounce || p.gapSpeed);
+      for (let i = 0; i < this.settings.restitutionIterations; i++) {
+        const bounce = (p: (typeof this.rows)[number]) => {
+          if (!p.passive) project(p.row, p.mass, p.bounce || p.gapSpeed);
+        };
+        if (ordered) for (const index of ordered.contactOrder) bounce(this.rows[index]!);
+        else for (const p of this.rows) bounce(p);
+      }
   }
 }

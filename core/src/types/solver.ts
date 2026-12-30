@@ -138,7 +138,10 @@ export interface SolverState {
     readonly step: number;
     readonly colors: Map<string, number>;
     /** Biased loads for threshold queries on the last multi-substep frame. */
-    readonly history?: Map<JointHandle, { substep: number; force: number; torque: number }[]>;
+    readonly history?: Map<
+      JointHandle,
+      { substep: number; force: number; torque: number; nativeTorque?: number }[]
+    >;
     readonly joints: Map<
       JointHandle,
       {
@@ -146,9 +149,13 @@ export interface SolverState {
         readonly impulses: readonly number[];
         readonly force: number;
         readonly torque: number;
+        /** Box3D load in the quaternion constraint basis, when present. */
+        readonly nativeTorque?: number;
       }
     >;
   };
+  /** Spatial Box graph history. Uses the same shape as planar graph state. */
+  box3D?: SolverState['box2D'];
   /** Impulses of the last step, keyed by collider pair. */
   cache: Map<string, CachedImpulse[]>;
   /** Pairs touching at the end of the last step, keyed by collider pair. */

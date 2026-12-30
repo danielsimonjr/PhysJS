@@ -534,3 +534,61 @@ Use `'torque'` to clear only the torque. Omitting the component clears both. Eac
 ### Rapier load comparison
 
 The [load tests](../../functions/tests/persistent-loads.test.ts) exercise four sequences of 72 steps against Rapier 0.21.0 with a 2 kg body, isotropic inertia, two force points and separate torque and force resets. At 120 Hz using one and four substeps in each dimension, the maximum absolute component differences were below 1.9 × 10⁻⁶ for load, 8.5 × 10⁻⁶ for linear and angular velocity, and 1.12 µm for position, in SI units. PhysJS checksums agreed after every step on TypeScript and both WASM paths. The reference cases use free motion. Collision splits, pause, sleep, checkpoints and rollback on invalid input are separate PhysJS tests.
+
+## Ordered Box3D contacts and joint events
+
+Choose `orderedJoints: true` when a collision transmits a load through a spatial mechanism. With this option an entire joint, a solid contact manifold or the normal clusters of a mesh contact each occupy one graph colour. Omitting it keeps the existing [Box3D contact schedule](COLLIDERS.md#several-box3d-solves-per-contact-update).
+
+```ts
+import {
+  addBody, addCollider, addJoint, box3DContactHooks, box3DJointEvents,
+  createWorld, getJointReaction, step,
+} from '@danielsimonjr/physjs';
+
+const world = createWorld({ dims: 3, gravity: [0, 0, 0], solver: { sleeping: false } });
+const base = addBody(world, { type: 'static' });
+const rider = addBody(world, { type: 'dynamic', mass: 1, position: [1, 0, 0] });
+const striker = addBody(world, {
+  type: 'dynamic', mass: 1, position: [2, 0, 0], linearVelocity: [-4, 0, 0],
+});
+for (const body of [base, rider, striker])
+  addCollider(world, body, {
+    shape: { type: 'sphere', radius: 0.5 }, density: 1, friction: 0, restitution: 0,
+  });
+const guide = addJoint(world, {
+  type: 'prismatic', bodyA: base, bodyB: rider, anchorA: [1, 0, 0],
+  axis: [1, 0, 0], motorSpeed: 0.75, maxMotorForce: 35,
+});
+const hooks = box3DContactHooks(world, { orderedJoints: true, substeps: 4 });
+step(world, 0.01, hooks);
+const limits = new Map([[guide, { forceThreshold: 20 }]]);
+const impact = box3DJointEvents(world, limits)[0]; // substep 1, 35 N
+const relaxed = getJointReaction(world, guide);
+```
+
+- Each pass solves compression in [Box3D graph order](https://github.com/erincatto/box3d/blob/v0.1.0/src/constraint_graph.c), moves the bodies, then relaxes in the same order. The graph uses the [24-colour allocation above](#scheduling-and-scope). Contacts apply friction after their normal rows. Spatial restitution runs at the end of the frame. Detection happens once. The ordinary iteration count is replaced by one sweep per pass. Joint recovery defaults to 60 Hz and damping ratio 2, adjustable through the step's `jointResponse` map.
+- The supported families are `distance`, `filter`, `fixed` (weld), `hinge` (revolute), `motor`, `parallel`, `prismatic`, `spherical` and `wheel`. Independent `spring` loads may coexist. Other joints, shaft couplings, mimic, cone friction and extra per-body passes are incompatible. Use this option with discrete 3D worlds on the TypeScript, WASM or parallel steppers. It is independent of the recording importer.
+- The solver couples the three components of an anchor or velocity motor. Each motor cap bounds the magnitude of its vector impulse divided by the pass duration. Hinges and parallel joints use two perpendicular components of relative rotation. If the axes are exactly opposite, a deterministic tangent supplies a recovery direction. A spatial slide landing on its stop to within floating-point roundoff gets a hard velocity projection. Actual penetration uses the selected recovery rate.
+- Surviving constraints retain their colours. Compatible relaxed impulses warm start the next pass. With `warmStart: false` impulses carry only within the frame. Snapshots preserve the graph and samples. Reapply the hooks on each step, including after restore. An ordinary step clears the graph and reports. Native insertion order, sleep, contact recycling and overflow can change colour assignments.
+
+### Reading spatial joint loads
+
+`box3DJointEvents(world, limits)` reads the latest completed frame, in joint handle order. Each record contains `joint`, `step`, `force` and `torque`, with a one-based `substep` for multiple passes. Either finite nonnegative threshold can trigger the record, including equality. The solver keeps one compression sample per joint per pass. A query returns the first matching sample per joint. Omit the map to see every solved joint or pass an empty map to select none. Querying does not consume events or break joints.
+
+Forces and torques are magnitudes in N and N·m before relaxation. As in [Box3D's joint event test](https://github.com/erincatto/box3d/blob/v0.1.0/src/joint.c), an independent prismatic or hinge spring is omitted and wheel torque uses the spin motor alone. A filter can trigger a zero threshold. For signed world-space force and torque after the last relaxation use `getJointReaction`. Its optional `'motor'` and `'spring'` arguments separate the two contributions.
+
+To reproduce Box3D 0.1.0's threshold decisions for parallel and hinge joints, call `box3DJointEvents(world, limits, { nativeTorque: true })`. This uses the perpendicular quaternion constraint impulses in the event magnitude. Near alignment that contribution is about twice its physical torque. Applied impulses, warm starting, motor caps, break checks and `getJointReaction` stay unchanged.
+
+### Box3D 0.1.0 mixed graph measurements
+
+The [native capture](../../functions/tests/fixtures/box3d-graph.txt) covers all nine families with touching spheres of radius 0.5 m and density 1 kg/m³. Each of [20 setups](../../functions/tests/fixtures/box3d-graph.ts) uses ten 10 ms frames with one, four or eight passes, zero gravity and sleeping and CCD off. The [regression](../../functions/tests/box3d-graph.test.ts) compares every frame in TypeScript, scalar WASM and SIMD WASM, including a mid-run restore.
+
+All 94 native joint IDs on 88 frames matched with `nativeTorque: true`, including six frames with both joints. Physical thresholds differed only on frame five of the parallel joint trial at 2.1 N·m. The public native event API exposes frame membership only. The graph colour masks matched on 192 of 200 frames. In the cold-start distance trial PhysJS released two separating contacts after frame two. Native retained both colours.
+
+| Maximum absolute component difference | Position | Linear velocity | Angular velocity |
+| --- | ---: | ---: | ---: |
+| 18 trials without wheel or prismatic stops | 1.1 µm | 1.5 µm/s | 3.6 µrad/s |
+| Prismatic drive with stops | 0.15 mm | 0.026 m/s | 0 |
+| Wheel suspension and spin motor | 7 mm | 0.182 m/s | 1.26 rad/s |
+
+The [native prismatic getter](https://github.com/erincatto/box3d/blob/v0.1.0/src/prismatic_joint.c) places axial force last for these +X guides and adds both stop magnitudes. At the upper stop, 35 N from the drive and −35 N from the stop give 70 N in that getter and zero net force in PhysJS. The [native revolute getter](https://github.com/erincatto/box3d/blob/v0.1.0/src/revolute_joint.c) returns 6 N·m for the pure 3 N·m motor. The tests account for these conventions only when comparing readback. With that conversion the 18 trials without wheel or prismatic stops stayed within 0.00036 N and 0.007 N·m. The [non-steering wheel warm start](https://github.com/erincatto/box3d/blob/v0.1.0/src/wheel_joint.c) applies the previous spin contribution twice in the pinned version. PhysJS applies it once and keeps the physical cap. Expect differences with active stops, steering, large swings, asymmetric inertias and longer chains.

@@ -42,7 +42,7 @@ import {
   tangents,
   type ContactMaterial,
 } from './dynamics/solver';
-import { spatial, validateSpatial } from './dynamics/box-settings';
+import { ordered, spatial, validateSpatial } from './dynamics/box-settings';
 import { admitSpatial } from './dynamics/box-spatial';
 import { validateResponse } from './dynamics/contact-response';
 import type { BoxShapeFilter } from './box-filters';
@@ -603,7 +603,8 @@ function retain(
   clusters: ReturnType<typeof samples>,
   overrides: Map<ContactManifold, ContactMaterial>,
   interleave: boolean,
-  movingSupports: boolean
+  movingSupports: boolean,
+  graphKey: string
 ) {
   for (const { contact } of group) overrides.get(contact)![retainedContactPatch] = false;
   for (const { normal, points } of clusters) {
@@ -621,6 +622,7 @@ function retain(
         });
     }
     overrides.get(original)![retainedContactPatch] = {
+      graphKey,
       ...(movingSupports && { moving: true as const }),
       ...(points[0]!.recycled && { recycled: points.map((p) => p.recycled!) }),
       vertexFrames: points.map(({ vertex, face }) =>
@@ -863,7 +865,7 @@ function patchMixer(
       patches.set(key, group);
     }
     const bounds = new Map<string, Vec | undefined>();
-    for (const group of patches.values()) {
+    for (const [key, group] of patches) {
       const uniform = group.length < 2 || group.every((face) => sameMaterial(face, group[0]!));
       if (uniform && !solve) continue;
       const { active, admitted } = live
@@ -889,7 +891,7 @@ function patchMixer(
         extent = bounds.get(key);
       }
       const clusters = active.length ? samples(world, active, solve, live, extent, admitted) : [];
-      if (solve) retain(group, clusters, overrides, live, !!movingGroups);
+      if (solve) retain(group, clusters, overrides, live, !!movingGroups, 'mesh:' + key);
       if (uniform || !clusters.length) continue;
       const points = clusters.flatMap((group) => group.points);
       let friction = 0,
@@ -1021,6 +1023,9 @@ function hullContact(
 export interface Box3DContactOptions {
   /** Internal solves per discrete contact update. Default one. */
   readonly substeps?: number;
+  /** Schedule whole joints and contacts in a persistent Box3D graph and
+   * sample compression loads for box3DJointEvents. Default false. */
+  readonly orderedJoints?: boolean;
   /** Each nonempty mesh belongs to one body. A triangle can only occur once. */
   readonly meshes?: readonly (readonly ColliderHandle[])[];
   /** Use Box3D's moving-support compliance and allow rotating and multi-patch
@@ -1046,7 +1051,10 @@ export interface Box3DContactOptions {
 export function box3DContactHooks(world: World, options: Box3DContactOptions = {}): StepHooks {
   if (world.dims !== 3 || world.solver.options?.frictionModel === 'cone')
     throw new RangeError('expected a 3D sequential contact solver');
+  if (options.orderedJoints !== undefined && typeof options.orderedJoints !== 'boolean')
+    throw new TypeError('expected a boolean joint ordering setting');
   const contactResponse = {
+    ...(options.orderedJoints && { [ordered]: options.substeps ?? 1 }),
     [spatial]: options.substeps ?? 1,
     frictionAfterMotion: true,
     hertz: options.hertz ?? 30,

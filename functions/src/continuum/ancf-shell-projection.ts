@@ -182,9 +182,9 @@ function hermite(net: V[]): Projection {
   visit(p, 0, 0, 1, 1, 0);
   return best;
 }
-export function projectShell(net: V[]): Projection {
+export function projectShell(net: V[], triangle?: 0 | 1): Projection {
   if (net.length === 16) return hermite(net);
-  const { linear, weights, u, v, delta, distance } = closestTriangles(net);
+  const { linear, weights, u, v, delta, distance } = closestTriangles(net, undefined, triangle);
   return { u, v, delta, distance, linear: { weights, ...linear! } };
 }
 /** Shape and first and second derivatives on the active feature.

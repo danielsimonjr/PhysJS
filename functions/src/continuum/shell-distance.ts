@@ -118,8 +118,9 @@ export function closestPanel(x: V[], projected?: PanelFoot[]): PanelFoot {
 
 /** Split along the second-to-fourth corner diagonal. Each triangle has
  * a planar interior and three segments, including the shared diagonal.
- * A tie contributes once. Report parent natural coordinates in [0,1]. */
-export function closestTriangles(x: V[], projected?: PanelFoot[]): PanelFoot {
+ * A tie contributes once. Report parent natural coordinates in [0,1].
+ * Set face to restrict the search to ABD (0) or CDB (1). */
+export function closestTriangles(x: V[], projected?: PanelFoot[], face?: 0 | 1): PanelFoot {
   const zero = [0, 0, 0, 0];
   const direction = (i: number, j: number) => zero.map((_, k) => (k === i ? -1 : k === j ? 1 : 0));
   let best: PanelFoot | undefined;
@@ -141,6 +142,7 @@ export function closestTriangles(x: V[], projected?: PanelFoot[]): PanelFoot {
     [0, 1, 3],
     [2, 3, 1],
   ] as const) {
+    if (face !== undefined && i !== 2 * face) continue;
     const origin = x[i]!,
       du = direction(i, j),
       dv = direction(i, k);
@@ -173,6 +175,7 @@ export function closestTriangles(x: V[], projected?: PanelFoot[]): PanelFoot {
     [3, 0],
     [1, 3],
   ] as const) {
+    if (face !== undefined && (i === 2 - 2 * face || j === 2 - 2 * face)) continue;
     const directionAlong = direction(i, j),
       a = weighted(directionAlong, x);
     const t = inner(a, a) ? Math.min(1, Math.max(0, -inner(a, x[i]!) / inner(a, a))) : 0;

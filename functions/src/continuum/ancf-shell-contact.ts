@@ -17,6 +17,13 @@ import {
   type Projection,
 } from './ancf-shell-projection';
 import { inner, checkPanelSweep } from './shell-distance';
+import {
+  panelSelection,
+  partitionShell,
+  type AncfShellPatches,
+  type ShellPatch,
+} from './ancf-shell-patches';
+export type { AncfShellPatches } from './ancf-shell-patches';
 import { InvalidDeformation, type TrialRate } from './nonlinear';
 import type { SpatialAdd } from './spatial-linear';
 import type { AbsoluteSphere } from './ancf-system';
@@ -42,8 +49,11 @@ export interface AncfShellSphere {
   readonly fixed?: readonly boolean[];
   readonly prescribed?: readonly number[];
   readonly load?: readonly number[];
-  /** Candidate element indices. A probe uses one nearest contact at a time. */
+  /** Candidate element indices. Defaults to all elements. */
   readonly elements?: readonly number[];
+  /** One contact per edge-connected component, triangle, or explicit
+   * group of element indices. Defaults to a single nearest contact. */
+  readonly patches?: AncfShellPatches;
 }
 type Law = Omit<AncfCableContact, 'spheres' | 'cableRadius'>;
 export interface AncfShellSphereContact extends Law {
@@ -58,6 +68,8 @@ export interface AncfShellSphereContact extends Law {
 interface Probe extends AbsoluteSphere {
   readonly radius: number;
   readonly elements: number[];
+  readonly patches: readonly ShellPatch[];
+  readonly partitioned: boolean;
   /** First of six appended degrees of freedom in the model buffers. */
   readonly dof: number;
 }
@@ -69,6 +81,10 @@ export interface ShellSphereState extends Law {
 }
 export interface AncfShellContactPoint {
   sphere: number;
+  /** Zero-based patch index on this sphere when patch selection is enabled. */
+  patch?: number;
+  /** Triangle index for independent triangles (0 = ABD, 1 = CDB). */
+  triangle?: 0 | 1;
   element: number;
   xi: number;
   eta: number;
@@ -91,11 +107,7 @@ function block(name: string, x: unknown) {
     ? Array<number>(6).fill(0)
     : readValue(name, x, { components: 6, rule: 'finite' });
 }
-export function prepareShellContact(
-  c: AncfShellSphereContact,
-  nodes: number,
-  count: number
-): ShellSphereState {
+export function prepareShellContact(c: AncfShellSphereContact, nodes: number, count: number) {
   fields('ANCF shell contact', c, [
     'spheres',
     'surface',
@@ -142,7 +154,10 @@ export function prepareShellContact(
       'load',
       'prescribed',
       'elements',
+      'patches',
     ]);
+    if (p.patches === 'triangles' && surface !== 'triangles')
+      throw new RangeError('Independent shell triangles require triangle geometry');
     const radius = scalar('radius', p.radius),
       mass = p.mass === undefined ? 0 : scalar('mass', p.mass);
     const inertia = mass ? scalar('sphere inertia', 0.4 * mass * radius ** 2) : 0;
@@ -165,11 +180,25 @@ export function prepareShellContact(
       ],
       load: block('load', p.load),
       prescribed: block('prescribed', p.prescribed),
-      elements: subset(p.elements, count, 'shell'),
+      ...panelSelection(p.elements, p.patches, count),
       dof: 12 * nodes + 6 * i,
     };
   });
   return { ...c, spheres, zeta, surface };
+}
+
+export function attachShellPatches(
+  contact: ReturnType<typeof prepareShellContact>,
+  panels: readonly AncfShellPanel[]
+): ShellSphereState {
+  return {
+    ...contact,
+    spheres: contact.spheres.map((p) => ({
+      ...p,
+      patches: partitionShell(p.elements, p.patches, panels),
+      partitioned: p.patches !== undefined,
+    })),
+  };
 }
 
 function coordinates(m: Model, e: AncfShellPanel, u: Float64Array, c: V) {
@@ -232,11 +261,12 @@ function active(
   prior: Float64Array | undefined,
   c: V,
   p: Probe,
+  region: ShellPatch,
   config: ShellSphereState
 ) {
   const limit = config.maxPenetrationFraction ?? 0.9;
   let best: Contact | undefined;
-  for (const element of p.elements) {
+  for (const element of region.elements) {
     const e = m.elements[element]!,
       z = depth(e, config.zeta);
     const radius = scalar('combined radius', p.radius + (config.surfaceRadius ?? e.thickness / 2));
@@ -246,7 +276,7 @@ function active(
       ? shellNet(e, coordinates(m, e, prior, center(m, prior, p)), config.surface, z)
       : end;
     // A bicubic patch and its linear sweep lie in the convex hull of
-    // their control points. Shared edges or diagonal ties contribute once.
+    // their control points. Ties contribute once per patch.
     if (
       xyz.some((k) =>
         [1, -1].some(
@@ -256,15 +286,33 @@ function active(
       )
     )
       continue;
-    if (prior) checkPanelSweep(start, end, radius, limit, projectShell);
+    if (prior)
+      checkPanelSweep(start, end, radius, limit, (net) => projectShell(net, region.triangle));
     else validate(e, u);
-    const foot = projectShell(end),
+    const foot = projectShell(end, region.triangle),
       gap = radius - foot.distance;
     if (gap > limit * radius || !(foot.distance > 0))
       throw new InvalidDeformation('Excessive ANCF sphere penetration');
     if (gap > 0 && (!best || gap > best.depth)) best = { element, z, foot, depth: gap, q };
   }
   return best;
+}
+
+// Patch indices are stable through separation, re-entry and changes of
+// active element. All patches share one set of six sphere coordinates.
+function* contacts(
+  m: Model,
+  u: Float64Array,
+  prior: Float64Array | undefined,
+  config: ShellSphereState
+) {
+  for (const [sphere, p] of config.spheres.entries()) {
+    const c = center(m, u, p);
+    for (const [patch, region] of p.patches.entries()) {
+      const hit = active(m, u, prior, c, p, region, config);
+      if (hit) yield { sphere, p, c, hit, patch, triangle: region.triangle };
+    }
+  }
 }
 
 // The contact force is applied on the sphere radius. Transfer the offset from
@@ -330,10 +378,7 @@ export function shellContact(
     dampingPower = 0,
     frictionPower = 0;
   if (config)
-    for (const [sphere, p] of config.spheres.entries()) {
-      const c = center(m, u, p),
-        hit = active(m, u, prior, c, p, config);
-      if (!hit) continue;
+    for (const { sphere, p, c, hit, patch, triangle } of contacts(m, u, prior, config)) {
       const { foot, q, z, element, depth } = hit,
         { delta, distance } = foot,
         e = m.elements[element]!;
@@ -370,6 +415,8 @@ export function shellContact(
       frictionPower += slipLoss;
       points.push({
         sphere,
+        ...(p.partitioned ? { patch } : {}),
+        ...(triangle !== undefined && { triangle }),
         element,
         xi: 2 * foot.u - 1,
         eta: 2 * foot.v - 1,

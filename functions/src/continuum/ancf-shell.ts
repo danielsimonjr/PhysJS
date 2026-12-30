@@ -27,6 +27,7 @@ import {
 export type { AncfShellSurfaceLoad, AncfShellLoadOrder } from './ancf-shell-surface';
 import {
   prepareShellContact,
+  attachShellPatches,
   shellContact,
   shellContactAssembly,
   type ShellSphereState,
@@ -37,6 +38,7 @@ export {
   type AncfShellSphereContact,
   type AncfShellSphere,
   type AncfShellGeometry,
+  type AncfShellPatches,
   type AncfShellContactPoint,
 } from './ancf-shell-contact';
 import { absoluteNodes, solveAbsolute, solveSparseAbsolute } from './ancf-system';
@@ -265,7 +267,7 @@ function initialize(options: AncfShellOptions, sparse: boolean) {
     ...build.finish(),
     elements,
     shellNodes,
-    ...(sphereContact && { sphereContact }),
+    ...(sphereContact && { sphereContact: attachShellPatches(sphereContact, elements) }),
     ...prepareShellSurfaces(options, elements),
   };
 }

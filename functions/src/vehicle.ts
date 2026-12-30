@@ -37,6 +37,7 @@ import {
   type VehicleSpinTransport,
 } from './vehicle-spin';
 import { PendingLoads, requireEnabledChassis } from './dynamics/pending-loads';
+import { pac02Transport, readRelaxedSlip } from './pac02';
 import { pac89RollingLimit } from './pac89';
 import { checkTireRadius, hasTread, prepareTread, radialForce } from './tmeasy';
 import { fourPointContact, type TireFourPointContact } from './tire-four-point';
@@ -213,6 +214,7 @@ export interface Vehicle {
     readonly wheelSpeeds: Float64Array;
     readonly wheelAngles: Float64Array;
     readonly bristles?: Float64Array;
+    readonly relaxedSlip?: Float64Array;
     readonly spinAxes?: Float64Array;
   };
 }
@@ -298,6 +300,8 @@ export interface VehicleState {
   readonly wheelAngles: readonly number[];
   /** TMeasy, TMsimple, PAC89 and PAC02. One longitudinal/lateral displacement pair (m) per wheel and strip, wheel first. */
   readonly bristles?: readonly number[];
+  /** Transient PAC02 only. Ratio and angle (rad) per wheel and strip in bristle order. */
+  readonly relaxedSlip?: readonly number[];
 }
 
 /** Read the initialized vehicle state. */
@@ -310,6 +314,7 @@ export function getVehicleState(vehicle: Vehicle): VehicleState {
     wheelAngles: Array.from(vehicle.state.wheelAngles),
     ...(vehicle.state.spinAxes && { spinAxes: Array.from(vehicle.state.spinAxes) }),
     ...(vehicle.state.bristles && { bristles: Array.from(vehicle.state.bristles) }),
+    ...(vehicle.state.relaxedSlip && { relaxedSlip: Array.from(vehicle.state.relaxedSlip) }),
   };
 }
 
@@ -320,10 +325,14 @@ export function setVehicleState(vehicle: Vehicle, state: VehicleState): void {
     'wheelSpeeds',
     'wheelAngles',
     ...(vehicle.state.bristles ? ['bristles'] : []),
+    ...(vehicle.state.relaxedSlip ? ['relaxedSlip'] : []),
     ...(vehicle.state.spinAxes ? ['spinAxes'] : []),
     ...(vehicle.powertrain ? ['powertrain'] : []),
     ...(vehicle.shaftDrive ? ['shaftDrive'] : []),
   ]);
+  const relaxedSlip = vehicle.state.relaxedSlip
+    ? readRelaxedSlip(state.relaxedSlip, vehicle.state.relaxedSlip.length)
+    : undefined;
   const axes = vehicle.state.spinAxes ? checkedSpinAxes(state.spinAxes) : undefined;
   const bristles = vehicle.state.bristles
     ? readValue('bristles', state.bristles, {
@@ -340,6 +349,7 @@ export function setVehicleState(vehicle: Vehicle, state: VehicleState): void {
   vehicle.state.wheelSpeeds.set(speeds);
   vehicle.state.wheelAngles.set(angles);
   if (bristles) vehicle.state.bristles!.set(bristles);
+  if (relaxedSlip) vehicle.state.relaxedSlip!.set(relaxedSlip);
   if (axes) vehicle.state.spinAxes!.set(axes);
 }
 
@@ -546,6 +556,8 @@ export function createVehicle(world: World, chassis: BodyHandle, options: Vehicl
       ...(options.spinTransport && {
         spinAxes: initialSpinAxes(bodyPose(world, chassis), options),
       }),
+      ...(tire.model === 'pac02' &&
+        tire.relaxation && { relaxedSlip: new Float64Array(8 * (options.treadStrips ?? 1)) }),
       ...(hasTread(tire) &&
         tire.model !== 'chronoFiala' && {
           bristles: new Float64Array(8 * (options.treadStrips ?? 1)),
@@ -835,6 +847,7 @@ function inertialWheels(
               dt,
               filter,
               memory: state.bristles?.subarray(stride * i, stride * (i + 1)),
+              relaxedSlip: state.relaxedSlip?.subarray(stride * i, stride * (i + 1)),
               ...(strut &&
                 hub && {
                   compression: strutTarget(world, strut, o.restLength) - dot(sub(hub, mount), down),
@@ -1013,7 +1026,8 @@ function inertialWheels(
           ? prepareTread(
               model,
               input,
-              state.bristles ? [state.bristles[2 * i]!, state.bristles[2 * i + 1]!] : undefined
+              state.bristles ? [state.bristles[2 * i]!, state.bristles[2 * i + 1]!] : undefined,
+              pac02Transport(state.relaxedSlip, 2 * i, dt)
             )
           : undefined;
         if (tm) {
@@ -1241,11 +1255,27 @@ function inertialWheels(
     for (const [i, w] of transport.wheels.entries()) state.spinAxes!.set(w.predictedAxis, i * 3);
     state.spinAxes!.set(transport.drive.predictedAxis, 12);
   }
+  // Commit only loaded patches. Uncovered strips, including those now
+  // supported entirely by soil, release their previous slip history.
+  const slip = state.relaxedSlip;
+  slip?.fill(0);
   const reports = solved.map(({ report, bristles }, i) => {
     const { angle, angularSpeed } = report;
     state.wheelSpeeds[i] = angularSpeed;
     state.wheelAngles[i] = angle;
     state.bristles?.set(bristles, bristles.length * i);
+    if (slip && report.tire) {
+      if (report.tread) {
+        for (const strip of report.tread.strips) {
+          const offset = bristles.length * i + 2 * strip.index;
+          slip[offset] = strip.tire.relaxedSlipRatio!;
+          slip[offset + 1] = strip.tire.relaxedSlipAngle!;
+        }
+      } else {
+        slip[2 * i] = report.tire.relaxedSlipRatio!;
+        slip[2 * i + 1] = report.tire.relaxedSlipAngle!;
+      }
+    }
     return report;
   });
   return { reports, shaft, ...(transport && { spinTransport: transport }) };

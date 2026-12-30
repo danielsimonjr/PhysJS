@@ -7,7 +7,13 @@ import {
   type ChronoFialaModel,
 } from './chrono-fiala';
 import { fields, scalar } from './continuum/common';
-import { checkedPac02, preparePac02, bottomingLoad, type Pac02Model } from './pac02';
+import {
+  type Pac02Transport,
+  checkedPac02,
+  preparePac02,
+  bottomingLoad,
+  type Pac02Model,
+} from './pac02';
 import { checkedPac89, preparePac89, type Pac89Model } from './pac89';
 import { prepareBristles, sineStep } from './tread-state';
 import { readValue } from './world/validate';
@@ -381,14 +387,19 @@ function handling(m: TMeasyModel | TMsimpleModel, q: number, scale: number) {
 }
 
 /** Cache the load-dependent terms through the wheel's implicit speed search. */
-export function prepareTread(m: TreadModel, input: TireInput, bristles: Pair = [0, 0]) {
+export function prepareTread(
+  m: TreadModel,
+  input: TireInput,
+  bristles: Pair = [0, 0],
+  transport?: Pac02Transport
+) {
   const { radius, normalLoad, friction } = input;
   // The native terrain coefficient is a float in [0.1,1]. Preserve a
   // deliberate frictionless PhysJS surface as a separate zero-grip case.
   const road = friction === 0 ? 0 : Math.fround(Math.max(0.1, Math.min(1, friction)));
   const depth = input.deflection ?? compression(m, radius, normalLoad);
   if (m.model === 'chronoFiala') return prepareChronoFiala(m, input, depth, road);
-  if (m.model === 'pac02') return preparePac02(m, input, bristles, depth, road);
+  if (m.model === 'pac02') return preparePac02(m, input, bristles, depth, road, transport);
   if (m.model === 'pac89') return preparePac89(m, input, bristles, depth, road);
   const load = Math.min(normalLoad, m.maxLoad);
   const startup = m.startup

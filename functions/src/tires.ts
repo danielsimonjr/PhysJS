@@ -8,7 +8,7 @@ import {
   type TMsimpleModel,
   type TreadModel,
 } from './tmeasy';
-import type { Pac02Model } from './pac02';
+import { type Pac02Model, pac02Transport, readRelaxedSlip } from './pac02';
 import { pac89RollingLimit, type Pac89Model } from './pac89';
 import { readValue } from './world/validate';
 import { fields, scalar } from './continuum/common';
@@ -94,6 +94,13 @@ export interface TireForces {
   /** PAC02 pure-slip force fractions before combined-slip weighting. */
   readonly longitudinalSaturation?: number;
   readonly lateralSaturation?: number;
+  /** PAC02 fitted relaxation lengths at this load and tilt, m. */
+  readonly longitudinalRelaxationLength?: number;
+  readonly lateralRelaxationLength?: number;
+  /** Transported PAC02 ratio and angle (rad) used in the force law.
+   * slipRatio and slipAngle remain the kinematic commands. */
+  readonly relaxedSlipRatio?: number;
+  readonly relaxedSlipAngle?: number;
 }
 
 /** Validate once when attaching a tire to a driveline. */
@@ -250,7 +257,8 @@ function validateInput(input: TireInput, model: TireModel) {
   scalar('peak traction', input.normalLoad * input.friction, 'nonNegative');
 }
 
-/** Evaluate one prescribed wheel state, using an initially relaxed tread. */
+/** Evaluate one prescribed wheel state, using an initially relaxed tread.
+ * Transient PAC02 requires stepPac02Tire with both histories and a timestep. */
 export function evaluateTire(tire: TireModel, input: TireInput): TireForces {
   const model = checkedTire(tire);
   validateInput(input, model);
@@ -293,17 +301,36 @@ export function stepPac89Tire(
   return stepTread(tire, input, bristles, dt);
 }
 
-/** One PAC02 exchange with longitudinal and lateral road-frame displacement memory in metres. */
+/** One PAC02 exchange with longitudinal and lateral road-frame displacement memory in metres.
+ * For a transient tire, pass [0,0] as the fifth argument initially and
+ * nextSlip thereafter. Carry next as the independent bristle memory. */
 export function stepPac02Tire(
   tire: Pac02Model,
   input: TireInput,
   bristles: readonly number[],
-  dt: number
+  dt: number,
+  previousSlip?: readonly number[]
 ) {
   if (tire.model !== 'pac02') throw new RangeError('expected a PAC02 tire');
-  return stepTread(tire, input, bristles, dt);
+  if (tire.relaxation === undefined && previousSlip !== undefined)
+    throw new RangeError('slip memory requires PAC02 relaxation');
+  const transport =
+    tire.relaxation !== undefined
+      ? pac02Transport(readRelaxedSlip(previousSlip, 2), 0, dt)
+      : undefined;
+  const result = stepTread(tire, input, bristles, dt, transport);
+  return {
+    ...result,
+    ...(transport && { nextSlip: [result.relaxedSlipRatio!, result.relaxedSlipAngle!] as const }),
+  };
 }
-function stepTread(tire: TreadModel, input: TireInput, bristles: readonly number[], dt: number) {
+function stepTread(
+  tire: TreadModel,
+  input: TireInput,
+  bristles: readonly number[],
+  dt: number,
+  transport?: ReturnType<typeof pac02Transport>
+) {
   const model = checkedTread(tire);
   validateInput(input, model);
   scalar('tire timestep', dt);
@@ -311,7 +338,7 @@ function stepTread(tire: TreadModel, input: TireInput, bristles: readonly number
     number,
     number,
   ];
-  const law = prepareTread(model, input, state);
+  const law = prepareTread(model, input, state, transport);
   const result = law.evaluate(input);
   const next = law.advance(input, dt);
   const rollingTorque =

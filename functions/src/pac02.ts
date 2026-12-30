@@ -35,6 +35,8 @@ export const pac02Groups = {
     'LIP',
     'LKYG',
     'LCZ',
+    'LSGKP',
+    'LSGAL',
   ],
   LONGITUDINAL_COEFFICIENTS: [
     'PCX1',
@@ -62,6 +64,9 @@ export const pac02Groups = {
     'PPX2',
     'PPX3',
     'PPX4',
+    'PTX1',
+    'PTX2',
+    'PTX3',
   ],
   LATERAL_COEFFICIENTS: [
     'PCY1',
@@ -100,6 +105,8 @@ export const pac02Groups = {
     'PPY2',
     'PPY3',
     'PPY4',
+    'PTY1',
+    'PTY2',
   ],
   ALIGNING_COEFFICIENTS: [
     'QBZ1',
@@ -158,6 +165,8 @@ export interface Pac02Model {
   readonly useMode?: 0 | 1 | 2 | 3 | 4;
   /** Combined-slip force reduction. Defaults to the friction ellipse. */
   readonly combination?: 'ellipse' | 'weighted';
+  /** Opt in to slip transport using PTX and PTY length fits. Defaults to steady-state. */
+  readonly relaxation?: 'backwardEuler' | 'exponential';
   /** Opposite-side mounting reflects the asymmetric terms. Defaults to left. */
   readonly measuredSide?: 'left' | 'right' | 'symmetric';
   /** Width in metres and unscaled reference load in N. */
@@ -208,6 +217,7 @@ export function checkedPac02(m: Pac02Model): Pac02Model {
     'model',
     'useMode',
     'combination',
+    'relaxation',
     'measuredSide',
     'width',
     'nominalLoad',
@@ -274,6 +284,12 @@ export function checkedPac02(m: Pac02Model): Pac02Model {
   const p = { ...defaults, ...coefficients };
   for (const k of ['LFZO', 'LIP', 'LCZ'] as const) scalar(k, p[k]);
   const mode = m.useMode ?? 4;
+  if (m.relaxation !== undefined) {
+    if (m.relaxation !== 'backwardEuler' && m.relaxation !== 'exponential')
+      throw new RangeError('unknown PAC02 relaxation method');
+    if (mode < 3) throw new RangeError('PAC02 relaxation requires useMode 3 or 4');
+    checkLengths(p);
+  }
   if (mode === 1 || mode >= 3) {
     for (const k of ['PCX1', 'PDX1', 'PKX1', 'LCX', 'LMUX'] as const) scalar(k, p[k]);
   }
@@ -504,12 +520,107 @@ function rollingSlip(radius: number, omega: number, velocity: number) {
   return rh * wh - speed + rh * wl + rl * wh + rl * wl;
 }
 
+// PAC02's steady-state driver does not call these native length laws.
+// Relaxation is opt-in and uses two additional states per contact.
+function checkLengths(p: Fit) {
+  for (const key of ['PTX1', 'PTY1', 'PTY2', 'LSGKP', 'LSGAL'] as const) scalar(key, p[key]);
+}
+
+function lengths(m: Pac02Model, p: Fit, radius: number, load: number, camber: number) {
+  if (load === 0) return { longitudinal: 0, lateral: 0 };
+  const reference = m.nominalLoad * p.LFZO;
+  const q = (load - reference) / reference;
+  const longitudinal =
+    load * (p.PTX1 + p.PTX2 * q) * Math.exp(p.PTX3 * q) * (radius / reference) * p.LSGKP;
+  const lateral =
+    p.PTY1 *
+    Math.sin(2 * Math.atan(load / (p.PTY2 * reference))) *
+    (1 - p.PKY3 * Math.abs(camber)) *
+    (radius * p.LFZO) *
+    p.LSGAL;
+  return {
+    longitudinal: scalar('PAC02 longitudinal relaxation length', longitudinal),
+    lateral: scalar('PAC02 lateral relaxation length', lateral),
+  };
+}
+
+/** Native PAC02 length fits in metres. The supplied axle tilt is clipped
+ * to the fit limit in radians. Both lengths are zero off the ground. */
+export function pac02RelaxationLengths(
+  tire: Pac02Model,
+  radius: number,
+  normalLoad: number,
+  camber = 0
+) {
+  if (tire.model !== 'pac02') throw new RangeError('expected a PAC02 tire');
+  const m = checkedPac02(tire);
+  const p = tables.get(m.coefficients)![0];
+  checkLengths(p);
+  scalar('radius', radius);
+  scalar('normalLoad', normalLoad, 'nonNegative');
+  if (Math.abs(scalar('camber', camber, 'finite')) >= Math.PI / 2)
+    throw new RangeError('camber outside upright range');
+  return lengths(m, p, radius, normalLoad, limit(camber, m.camberLimit ?? Math.PI / 60));
+}
+
+export interface Pac02Transport {
+  dt: number;
+  ratio: number;
+  angle: number;
+}
+
+export function readRelaxedSlip(value: unknown, count: number) {
+  const state = readValue('relaxedSlip', value, { components: count, rule: 'finite' });
+  for (let i = 0; i < state.length; i++)
+    if (Math.abs(state[i]!) > (i % 2 === 0 ? 1 : maxAngle))
+      throw new RangeError('PAC02 relaxed slip outside the calibrated slip range');
+  return state;
+}
+
+export function pac02Transport(
+  slip: ArrayLike<number> | undefined,
+  offset: number,
+  dt: number
+): Pac02Transport | undefined {
+  return slip ? { dt, ratio: slip[offset]!, angle: slip[offset + 1]! } : undefined;
+}
+
+// Transport the longitudinal ratio and the tangent of the lateral angle.
+// Entering hub velocity and loads stay fixed over the step. The two
+// updates are convex combinations for every nonnegative travel distance.
+function transported(
+  state: Pac02Transport,
+  method: NonNullable<Pac02Model['relaxation']>,
+  distance: number,
+  lx: number,
+  ly: number,
+  k: number,
+  angle: number
+) {
+  const mix = (previous: number, target: number, length: number) => {
+    const travel = distance / length;
+    const gain = method === 'backwardEuler' ? 1 / (1 + 1 / travel) : -Math.expm1(-travel);
+    return gain === 1 ? target : previous + gain * (target - previous);
+  };
+  return {
+    longitudinalRelaxationLength: lx,
+    lateralRelaxationLength: ly,
+    relaxedSlipRatio: !lx ? 0 : !distance ? state.ratio : limit(mix(state.ratio, k, lx), 1),
+    relaxedSlipAngle: !ly
+      ? 0
+      : !distance
+        ? state.angle
+        : limit(Math.atan(mix(Math.tan(state.angle), Math.tan(angle), ly)), maxAngle),
+  };
+}
+
 export function preparePac02(
   m: Pac02Model,
   input: TireInput,
   bristles: readonly [number, number],
   depth: number,
-  road: number
+  road: number,
+  transport?: Pac02Transport
 ) {
   const measured = m.measuredSide ?? 'left';
   const mirror = measured !== 'symmetric' && input.side !== undefined && input.side !== measured;
@@ -521,6 +632,9 @@ export function preparePac02(
   const camber = limit(input.camber ?? 0, m.camberLimit ?? Math.PI / 60);
   const scale = road / m.referenceFriction;
   const capacity = scalar('PAC02 capacity', f * scale, 'nonNegative');
+  if (m.relaxation && !transport)
+    throw new RangeError('transient PAC02 requires stepPac02Tire with previous relaxed slip');
+  const sigma = m.relaxation ? lengths(m, p, r, capacity ? f : 0, camber) : undefined;
   const tread = prepareBristles(
     m,
     bristles,
@@ -536,7 +650,19 @@ export function preparePac02(
     const speed = Math.abs(u);
     const slipRatio = limit(rollingSlip(effectiveRadius, w, u) / (speed + 0.1), 1);
     const slipAngle = limit(Math.atan2(v, speed + 0.1), maxAngle);
-    const common = { slipRatio, slipAngle, effectiveRadius, camber, deflection: depth };
+    const delayed =
+      transport && sigma
+        ? transported(
+            transport,
+            m.relaxation!,
+            transport.dt * speed,
+            sigma.longitudinal,
+            sigma.lateral,
+            slipRatio,
+            slipAngle
+          )
+        : undefined;
+    const common = { slipRatio, slipAngle, effectiveRadius, camber, deflection: depth, ...delayed };
     if (!capacity || !mode)
       return {
         ...common,
@@ -561,8 +687,8 @@ export function preparePac02(
       r,
       scale,
       dp: (pressure - p.LIP) / p.LIP,
-      k: mode === 2 ? 0 : slipRatio,
-      a: mode === 1 ? 0 : -slipAngle,
+      k: mode === 2 ? 0 : (delayed?.relaxedSlipRatio ?? slipRatio),
+      a: mode === 1 ? 0 : -(delayed?.relaxedSlipAngle ?? slipAngle),
     };
     const fit = steady(op, m.combination === 'weighted');
     const blend = mode >= 3 ? sineStep((speed - 1) / 2) : 1;

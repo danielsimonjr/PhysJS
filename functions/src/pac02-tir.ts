@@ -1,5 +1,5 @@
 import { fields, scalar } from './continuum/common';
-import { checkedPac02, pac02Groups, type Pac02Coefficient } from './pac02';
+import { checkedPac02, pac02Groups, type Pac02Coefficient, type Pac02Model } from './pac02';
 
 export interface Pac02TirOptions {
   /** Preserve the calibration by default. Choose chrono10 for replay of
@@ -7,6 +7,8 @@ export interface Pac02TirOptions {
   readonly interpretation?: 'coefficients' | 'chrono10';
   /** Road coefficient of the calibration surface. Defaults to 0.8. */
   readonly referenceFriction?: number;
+  /** Apply the PTX and PTY fits as optional transient slip states. */
+  readonly relaxation?: Pac02Model['relaxation'];
 }
 
 type Pair = readonly [number, number];
@@ -108,10 +110,10 @@ const suppressed = new Set<string>([
   'QSY8',
 ]);
 
-/** Import a steady-state PAC2002 / MF_05 property file from text. Inspect
+/** Import a PAC2002 / MF_05 property file from text. Inspect
  * ignored for unused section keys. Radius is metres and tireDamping N s/m. */
 export function loadPac02Tir(source: string, options: Pac02TirOptions = {}) {
-  fields('PAC02 import', options, ['interpretation', 'referenceFriction']);
+  fields('PAC02 import', options, ['interpretation', 'referenceFriction', 'relaxation']);
   if (
     options.interpretation !== undefined &&
     !['coefficients', 'chrono10'].includes(options.interpretation)
@@ -240,6 +242,7 @@ export function loadPac02Tir(source: string, options: Pac02TirOptions = {}) {
     combination: method === 'NO' ? 'weighted' : 'ellipse',
     camberLimit: native ? 0 : Math.PI / 60,
     coefficients,
+    ...(options.relaxation !== undefined && { relaxation: options.relaxation }),
   });
   return { radius, tire, tireDamping, ignored: Array.from(entries.keys()) };
 }

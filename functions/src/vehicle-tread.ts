@@ -10,6 +10,7 @@ import {
   type TireEnvelopeContact,
   type TireTreadSample,
 } from './tire-envelope';
+import { pac02Transport } from './pac02';
 import { pac89RollingLimit } from './pac89';
 import { prepareTread, radialForce, type TreadModel } from './tmeasy';
 import type { TireForces } from './tires';
@@ -53,6 +54,7 @@ interface TreadInput {
   initial: number;
   dt: number;
   memory: Float64Array | undefined;
+  relaxedSlip: Float64Array | undefined;
   filter: QueryFilter;
   exposed?: ReturnType<typeof terrain>;
   surface: (profile: TireEnvelopeContact) => {
@@ -78,6 +80,7 @@ export function solveTread({
   initial,
   dt,
   memory,
+  relaxedSlip,
   filter,
   exposed,
   surface,
@@ -141,7 +144,8 @@ export function solveTread({
     const law = prepareTread(
       local,
       input,
-      memory ? [memory[2 * index]!, memory[2 * index + 1]!] : undefined
+      memory ? [memory[2 * index]!, memory[2 * index + 1]!] : undefined,
+      pac02Transport(relaxedSlip, 2 * index, dt)
     );
     const full = law.evaluate(input);
     const tire = {
@@ -211,6 +215,12 @@ export function solveTread({
     ...(model.model === 'pac02' && {
       longitudinalSaturation: total('longitudinalSaturation', true),
       lateralSaturation: total('lateralSaturation', true),
+    }),
+    ...(relaxedSlip && {
+      relaxedSlipRatio: total('relaxedSlipRatio', true),
+      relaxedSlipAngle: total('relaxedSlipAngle', true),
+      longitudinalRelaxationLength: total('longitudinalRelaxationLength', true),
+      lateralRelaxationLength: total('lateralRelaxationLength', true),
     }),
     slipRatio: total('slipRatio', true),
     slipAngle: total('slipAngle', true),

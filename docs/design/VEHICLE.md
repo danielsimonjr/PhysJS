@@ -310,7 +310,7 @@ Continuous TypeScript and Wasm rigid steps with checkpoint restores reproduced t
 
 ### PAC02 and TIR import
 
-Use `tire.model: 'pac02'` for the steady-state Pacejka 2002 tyre. The [turning car](../../examples/vehicle-pac02-turn.json) uses a [sample property file](../../examples/vehicle-pac02.tir) with combined slip, pressure corrections, asymmetric mounting and fitted moments. The [guided car](../../examples/vehicle-pac02.json) uses the same file with the Chrono 10 reader interpretation described below. The coefficients are illustrative. Both examples embed the resulting model in the named `road` controller so JSON, YAML and checkpoints need no external files.
+Use `tire.model: 'pac02'` for the Pacejka 2002 tyre. Its default handling law is steady-state. The [turning car](../../examples/vehicle-pac02-turn.json) uses a [sample property file](../../examples/vehicle-pac02.tir) with combined slip, pressure corrections, asymmetric mounting and fitted moments. The [guided car](../../examples/vehicle-pac02.json) uses the same file with the Chrono 10 reader interpretation described below. The coefficients are illustrative. Both examples embed the resulting model in the named `road` controller so JSON, YAML and checkpoints need no external files.
 
 ```ts
 import { readFileSync } from 'node:fs';
@@ -339,11 +339,11 @@ Pass `wheel.next` back at the next step. It holds two road-frame displacements i
 
 #### Property file support
 
-`loadPac02Tir(text, options)` parses text in memory. Use `[MODEL]` with `PROPERTY_FILE_FORMAT` PAC2002 or MF_05, `USE_MODE` 0–4 and optional `FITTYP` 6, 21 or 52. `FE_METHOD = 'NO'` selects fitted combined weights. YES or omission selects the ellipse. Pass `options.referenceFriction` if the calibration surface differs from 0.8. The reader accepts decimal numbers including D exponents, quoted names, $ and ! comments and SI units by default. Supported alternatives include mm, cm, inch, foot, kN, lbf, ms and matching pressure pairs in kPa, bar or psi. Angles must be radians. Duplicate fields, unsupported units, missing required coefficients and ambiguous inflation pairs fail import. Review `ignored` for unused section keys such as rim geometry, limit metadata, belt dynamics, relaxation terms and QSX6.
+`loadPac02Tir(text, options)` parses text in memory. Use `[MODEL]` with `PROPERTY_FILE_FORMAT` PAC2002 or MF_05, `USE_MODE` 0–4 and optional `FITTYP` 6, 21 or 52. `FE_METHOD = 'NO'` selects fitted combined weights. YES or omission selects the ellipse. Pass `options.referenceFriction` if the calibration surface differs from 0.8. The reader accepts decimal numbers including D exponents, quoted names, $ and ! comments and SI units by default. Supported alternatives include mm, cm, inch, foot, kN, lbf, ms and matching pressure pairs in kPa, bar or psi. Angles must be radians. Duplicate fields, unsupported units, missing required coefficients and ambiguous inflation pairs fail import. Review `ignored` for unused section keys such as rim geometry, limit metadata, belt dynamics and QSX6.
 
 The default `interpretation: 'coefficients'` uses IP and IP_NOM or INFLPRES and NOMPRES. Both pressures may be absent. It fits `[DEFLECTION_LOAD_CURVE]` pairs through the origin as F = kd + qd² with positive k and nonnegative q required. Otherwise it uses QFZ1 and QFZ2 where present or VERTICAL_STIFFNESS. QPFZ1 adjusts the stiffness at import. LCZ scales the static load. Optional `[BOTTOMING_CURVE]` pairs add piecewise linear force with a zero start and constant tail. Direct models can instead use the linear `bottoming` stop.
 
-Use `interpretation: 'chrono10'` to reproduce the tested Chrono 10.0.0 file path. Its reader misses PDX3, resets PPX1–4, PPY1–4, QSY1, QSY2, QSY8 and QPFZ1, and uses the vertical stiffness or load table. Standard synchronization leaves the fitted camber at zero. The importer returns the suppressed keys in `ignored` and sets `camberLimit: 0`. This setting models those observed differences on well-formed files. It does not emulate parser errors or arbitrary TIR dialects. Neither interpretation includes relaxation-length dynamics, turn slip, thermal evolution or MF 6.x. Keep loads and speeds within the calibration range.
+Use `interpretation: 'chrono10'` to reproduce the tested Chrono 10.0.0 file path. Its reader misses PDX3, resets PPX1–4, PPY1–4, QSY1, QSY2, QSY8 and QPFZ1, and uses the vertical stiffness or load table. Standard synchronization leaves the fitted camber at zero. The importer returns the suppressed keys in `ignored` and sets `camberLimit: 0`. This setting models those observed differences on well-formed files. It does not emulate parser errors or arbitrary TIR dialects. Both interpretations read optional length coefficients. Turn slip, thermal evolution and MF 6.x are outside this implementation. Keep loads and speeds within the calibration range.
 
 #### Independent PAC02 measurements
 
@@ -360,6 +360,56 @@ Use `interpretation: 'chrono10'` to reproduce the tested Chrono 10.0.0 file path
 | Wheel speeds | 0.000281 rad/s | 0.000138 rad/s |
 
 Continuous TypeScript runs and Wasm rigid steps with JSON/YAML and checkpoint restores agreed on the sampled states. Both run the tyre controller in JavaScript. The car controls test an assembled shaft and ray-suspension rig with host shift scheduling. They leave independent validation of physical carrier and irregular terrain behaviour open.
+
+#### Transient PAC02 slip
+
+Enable `relaxation: 'backwardEuler'` or `'exponential'` on a PAC02 tyre or in `loadPac02Tir`. The [guided car](../../examples/vehicle-pac02-transient.json) and [steering car](../../examples/vehicle-pac02-transient-turn.json) embed this [illustrative fit](../../examples/vehicle-pac02-transient.tir) using the Chrono 10 file interpretation and backward Euler. Both examples start with zero slip memory. Omitting `relaxation` retains the steady force law even when the property file contains length coefficients.
+
+```ts
+import { readFileSync } from 'node:fs';
+import { loadPac02Tir, pac02RelaxationLengths, stepPac02Tire } from '@danielsimonjr/physjs';
+
+const { tire, radius } = loadPac02Tir(
+  readFileSync('examples/vehicle-pac02-transient.tir', 'utf8'),
+  { interpretation: 'chrono10', relaxation: 'backwardEuler' }
+);
+const lengths = pac02RelaxationLengths(tire, radius, 4200);
+let bristles: readonly number[] = [0, 0];
+let slip: readonly number[] = [0, 0];
+for (let i = 0; i < 120; i++) {
+  const b = stepPac02Tire(tire, {
+    radius, normalLoad: i < 100 ? 4200 : 2800, friction: 0.8, side: 'right',
+    longitudinalSpeed: 12, lateralSpeed: i < 60 ? 0 : 0.9,
+    angularSpeed: i < 100 ? 41 : 31,
+  }, bristles, 0.001, slip);
+  bristles = b.next;
+  slip = b.nextSlip!;
+  if (i === 100) console.log(lengths, b.slipRatio, b.relaxedSlipRatio, b.longitudinalForce);
+}
+```
+
+The two lengths are in metres. For vertical load F, unloaded radius R, clipped axle tilt γ, scaled reference load F₀ = nominalLoad × LFZO and q = F/F₀ − 1, the fits are
+
+- σₓ = (F/F₀) (PTX1 + PTX2 q) exp(PTX3 q) R LSGKP
+- σᵧ = PTY1 sin(2 atan(F/(PTY2 F₀))) (1 − PKY3 |γ|) R LFZO LSGAL
+
+Use mode 3 or 4 and positive PTX1, PTY1 and PTY2. The positive scaling factors LSGKP and LSGAL default to one. PTX2, PTX3 and PKY3 default to zero. Choose coefficients such that both lengths remain finite and positive throughout loaded operation. An invalid length aborts the exchange before loads or tread histories are written. `pac02RelaxationLengths(tire, radius, normalLoad, camber)` also works with a steady tyre containing those coefficients. Camber defaults to zero. The function returns zero lengths at zero load.
+
+The transported quantities z are the longitudinal ratio and the tangent of the side slip angle. Their targets z* come from the current kinematic slips. Each obeys dz/dt = |u| (z* − z) / σ. For h = |u| Δt / σ the fraction of the remaining difference covered this step is h/(1 + h) with backward Euler and 1 − exp(−h) with `'exponential'`. The latter is exact for constant inputs. Both hold the entering speed, load, slip targets and geometry fixed. Wheel and chassis exchange stays explicit. At zero forward speed the transport states hold, including during pure spin. The low-speed bristles still evolve from instantaneous contact slip. Loss of support or zero road friction clears both histories, including on individual tread strips. Soil-only contact uses the terrain shear law.
+
+`slipRatio` and `slipAngle` remain kinematic. The fitted force and moment laws use `relaxedSlipRatio` and `relaxedSlipAngle` (rad). `longitudinalRelaxationLength` and `lateralRelaxationLength` report the current lengths. The wheel report averages strip values by normal load. Use each strip's own state for replay. For a prescribed wheel carry both `next` (bristle displacements in metres) and `nextSlip` (ratio and angle in radians). `evaluateTire` has no history or timestep and rejects transient models.
+
+#### Direct lengths and composed transient checks
+
+Chrono 10.0.0 provides `ChPac02Tire::CalcSigmaK` and `CalcSigmaA`. Its standard tyre step does not integrate these relaxation states. Only the [84 length measurements](../../functions/tests/fixtures/chrono-pac02-lengths.csv) directly query those native fits. The probe synchronized a flat spindle at 12 loads from 0.1 to 18 kN, supplied seven fitted tilts from −0.12 to +0.07 rad clipped to ±π/60 and called both methods. Peak difference was below 1.12 × 10⁻¹⁶ m. At 4,200 N and zero tilt the lengths were 0.422240 and 0.535946 m.
+
+The trajectory controls compose native tyre forces with a separate `ChExternalDynamicsODE` for each tyre. The host supplies the two transport equations, uses native length and slip inputs and feeds the evolved slip back to `ChPac02Tire::Advance`. Chrono full implicit Euler solved each step to an equation residual below 5 × 10⁻¹⁵. These controls use the standard reader with zero fitted camber. They check the assembled equations and integration on a synthetic calibration. They provide no experimental validation of tyre transients.
+
+- The [bench samples](../../functions/tests/fixtures/chrono-pac02-transient.csv) come from 1,800 steps at 1 and 2 kHz with load changes, braking, creep, standstill, reversal, lift and touchdown. At 101 ms in the 1 kHz run the kinematic ratio had changed to −0.18386 while the transported value was still +0.05566, producing +2,149.13 N traction. At zero forward speed from 360 to 400 ms the transported pair held while the bristle forces changed. Peak differences were 2.47 × 10⁻¹⁰ N in force, 3.06 × 10⁻¹² N m in moment and 2.05 × 10⁻¹⁵ rad in transported angle. Separate constant-input tests check exponential transport and first-order convergence of backward Euler.
+- The [guided car](../../functions/tests/fixtures/chrono-vehicle-pac02-transient.csv) travelled 8.505192 m and reached 7.544303 m/s. Gear and phase agreed for all 1,150 steps. Peak differences were 2.10 × 10⁻⁹ N in traction, 6.37 × 10⁻¹⁰ N m in axle torque and 2.97 × 10⁻¹³ m in travel.
+- The [steering car](../../functions/tests/fixtures/chrono-vehicle-pac02-transient-turn.csv) used the same 0.9 s free-chassis manoeuvre as the steady test above. Peak position difference without spin transport was 1.86 × 10⁻¹³ m at 1 kHz. With spin transport, reducing the step from 1 to 0.5 ms reduced peak position error from 7.371 to 3.684 µm, axle torque error from 0.165 to 0.081 N m and the norm of four normal load differences from 0.347 to 0.174 N. The reference evaluates instantaneous steering derivatives. PhysJS uses finite axis changes. Continuous TypeScript and checkpointed Wasm rigid runs agreed on sampled states with the same JavaScript tyre controller.
+
+The linked trajectory files contain regression subsets. These tests cover flat terrain, prescribed vertical load or massless ray suspension and two slip states. They leave transient tyre measurements on uneven roads, turn slip and distributed carcass modes open.
 
 ### TMeasy with load-dependent slip and tread memory
 
@@ -1216,6 +1266,6 @@ restore(world, checkpoint.world);
 setVehicleState(vehicle, checkpoint.wheels);
 ```
 
-For TMeasy, TMsimple, PAC89 and PAC02, `getVehicleState` includes `bristles`, an eight-element array by default with each wheel’s longitudinal and lateral displacements. With N tread strips, store 8N numbers in wheel order, then strip index order, with the longitudinal component first in each pair. Include that array when calling `setVehicleState`. Named controllers retain it in `snapshotScenario` and `restoreScenario`. A new JSON or YAML scenario starts with relaxed tread. Disc contact is recomputed from body poses on every call. The world snapshot contains the absolute startup time, carrier poses and velocities, guide settings and joint reactions. Save both the world and wheel state for an exact restart.
+For TMeasy, TMsimple, PAC89 and PAC02, `getVehicleState` includes `bristles`, an eight-element array by default with each wheel’s longitudinal and lateral displacements. With N tread strips, store 8N numbers in wheel order, then strip index order, with the longitudinal component first in each pair. Transient PAC02 also saves `relaxedSlip` in the same order and size. Each pair holds a ratio in [−1, 1] and an angle in [−π/2 + 0.01, π/2 − 0.01] rad. Include all configured arrays when calling `setVehicleState`. Named controllers retain it in `snapshotScenario` and `restoreScenario`. A new JSON or YAML scenario starts with relaxed tread. Disc contact is recomputed from body poses on every call. The world snapshot contains the absolute startup time, carrier poses and velocities, guide settings and joint reactions. Save both the world and wheel state for an exact restart.
 
 The default drive synchronizes gears instantly. Choose [physical shaft drive](#physical-shaft-drive) for clutch transients and cross-axle friction. The tyre models above omit deformable carcasses and manufacturer-specific tyre parameter files. For a deformable carcass, mount a [pressurized shell tire](SHELL_TIRES.md) on a rigid spindle and use its reactions as the wheel loads. The example coefficients illustrate the models and require calibration for a real vehicle.

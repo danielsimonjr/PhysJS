@@ -31,6 +31,12 @@ import { nearest } from './soft-skin-query';
 
 /** Controls for overlap correction and self contact during recovery. */
 export interface SoftRecoveryOptions {
+  /** Use coupled pressure on closed surfaces. Disable to keep only
+   * feature contacts and self-contact filtering. Default true. */
+  readonly overlapConstraints?: boolean;
+  /** Allow two disconnected regions of the same soft body to recover.
+   * Requires selfContacts and nonadjacent supports. Default true. */
+  readonly overlapSelfRegions?: boolean;
   /** Include both surface radii or a surface radius and rigid contact skin in patch pressure. Default false. */
   readonly overlapSkinVolume?: boolean;
   /** Fraction of the summed radii left at rest. Default 0. */
@@ -72,6 +78,8 @@ function recoveryOptions(value?: boolean | SoftRecoveryOptions) {
     'correction',
     'selfStandDown',
     'rigid',
+    'overlapConstraints',
+    'overlapSelfRegions',
     'overlapSkinVolume',
     'overlapKeptDepth',
     'overlapPredictionDistance',
@@ -85,10 +93,16 @@ function recoveryOptions(value?: boolean | SoftRecoveryOptions) {
   ]);
   const { pace = 0.5, correction = 0.2, selfStandDown = true, rigid = true } = options;
   const {
+    overlapConstraints = true,
+    overlapSelfRegions = true,
     overlapSkinVolume = false,
     overlapKeptDepth = 0,
     overlapPredictionDistance = 0.02,
   } = options;
+  if (typeof overlapConstraints !== 'boolean')
+    throw new TypeError('expected boolean overlapConstraints');
+  if (typeof overlapSelfRegions !== 'boolean')
+    throw new TypeError('expected boolean overlapSelfRegions');
   if (typeof overlapSkinVolume !== 'boolean')
     throw new TypeError('expected boolean overlapSkinVolume');
   scalar('overlapKeptDepth', overlapKeptDepth, 'nonNegative');
@@ -136,6 +150,8 @@ function recoveryOptions(value?: boolean | SoftRecoveryOptions) {
     selfStandDown,
     rigid,
     pairResponse,
+    overlapConstraints,
+    overlapSelfRegions,
     overlapSkinVolume,
     overlapKeptDepth,
     overlapPredictionDistance,

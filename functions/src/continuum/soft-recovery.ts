@@ -140,9 +140,12 @@ export function recoveryHits(
       continue;
     }
     const j = stats.shells++;
+    // Detection statistics remain meaningful with pressure switched off.
+    if (!options.overlapConstraints) continue;
     for (const f of group) owner.set(f, j);
     for (const i of tree.query(b.box)) {
       const a = shells[i]!;
+      if (a.source.s === b.source.s && !options.overlapSelfRegions) continue;
       if (!eligible(a.source, b.source, adjacent)) continue;
       const overlap = intersection(a, b);
       if (!overlap) continue;

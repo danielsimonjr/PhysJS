@@ -18,6 +18,9 @@ import {
   addSoftClusterJoint,
   getSoftClusterJointControl,
   restoreClusterControl,
+  getSoftClusterJointState,
+  restoreSoftClusterJointState,
+  type SoftClusterJointState,
   isSoftClusterJointLive,
   removeSoftClusterJoint,
   type SoftClusterJoint,
@@ -206,6 +209,13 @@ interface JointHistory {
   readonly definition: string;
   readonly active: boolean;
   readonly control?: JointAxisControl;
+  readonly state?: SoftClusterJointState;
+}
+
+function tracksState(joint: SoftClusterJoint) {
+  return (
+    joint.options.warmStart || ('continuousAngle' in joint.options && joint.options.continuousAngle)
+  );
 }
 
 export function packSoftClusterJoints(scene: LoadedScenario) {
@@ -230,7 +240,11 @@ export function packSoftClusterJoints(scene: LoadedScenario) {
     const control = active && getSoftClusterJointControl(joint);
     // An empty object explicitly releases authored controls. Keep earlier
     // version 1 checkpoints free of new fields for uncontrolled joints.
-    const state = { definition, active };
+    const state = {
+      definition,
+      active,
+      ...(active && tracksState(joint) && { state: getSoftClusterJointState(joint) }),
+    };
     if (control && (control.motor || control.limits || 'motor' in spec || 'limits' in spec))
       states.set(id, { ...state, control });
     else states.set(id, state);
@@ -253,7 +267,9 @@ export function unpackSoftClusterJoints(scene: LoadedScenario, states?: Map<stri
       !isSoftClusterJointLive(joint)
     )
       throw new RangeError('invalid cluster joint binding');
-    fields('checkpoint cluster joint', state, ['definition', 'active', 'control']);
+    fields('checkpoint cluster joint', state, ['definition', 'active', 'control', 'state']);
+    if (!!(state.active && tracksState(joint)) !== (state.state !== undefined))
+      throw new RangeError('invalid cluster joint history');
     if (!state.active) {
       if (state.control !== undefined) throw new RangeError('unexpected control on removed joint');
       removeSoftClusterJoint(joint);
@@ -263,5 +279,6 @@ export function unpackSoftClusterJoints(scene: LoadedScenario, states?: Map<stri
       restoreClusterControl(joint, state.control);
     } else if ('motor' in joint.options || 'limits' in joint.options)
       throw new RangeError('missing cluster joint control');
+    if (state.state !== undefined) restoreSoftClusterJointState(joint, state.state);
   }
 }

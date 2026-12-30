@@ -31,12 +31,16 @@ import {
 import { getPosition, getRotation } from './world/bodies';
 import { readValue, rejectUnknownKeys } from './world/validate';
 
+import type { UrdfTransmission } from './urdf-transmission';
+export * from './urdf-transmission';
 export { commandUrdfMotor, type UrdfMotorCommand } from './urdf-motor';
 export { parseUrdfObj, parseUrdfStl, type UrdfMesh } from './urdf-mesh';
 
 export interface UrdfNode {
   readonly nodeName: string;
   readonly nodeType: number;
+  /** Required on leaf elements carrying transmission text. */
+  readonly textContent?: string | null;
   readonly childNodes: ArrayLike<UrdfNode>;
   getAttribute?(name: string): string | null;
 }
@@ -81,6 +85,8 @@ export interface UrdfRobot extends LoadedScenario {
   readonly linkOwners: ReadonlyMap<string, string>;
   /** Motor names using Chrono 10 axes and stops. */
   readonly chronoMotors: ReadonlySet<string>;
+  /** ROS SimpleTransmission bindings keyed by actuator name. */
+  readonly transmissions: ReadonlyMap<string, UrdfTransmission>;
   /** Actuator ratings, available to controllers. Joint stops are applied separately. */
   readonly ratings: ReadonlyMap<string, { effort?: number; velocity?: number }>;
 }
@@ -258,6 +264,55 @@ function massless(link: UrdfNode) {
   return ['ixx', 'ixy', 'ixz', 'iyy', 'iyz', 'izz'].every((k) => scalar(tensor, k) === 0);
 }
 
+function readTransmissions(
+  robot: UrdfNode,
+  ratings: UrdfRobot['ratings'],
+  chrono: ReadonlySet<string>
+) {
+  const transmissions = new Map<string, UrdfTransmission>();
+  const names = new Set<string>(),
+    bound = new Set<string>();
+  function text(node: UrdfNode) {
+    only(node, []);
+    const value = node.textContent?.trim();
+    if (!value) throw new TypeError('missing URDF text in ' + node.nodeName);
+    return value;
+  }
+  for (const node of children(robot, 'transmission')) {
+    only(node, ['type', 'joint', 'actuator']);
+    const name = attr(node, 'name');
+    const kind = text(required(node, 'type'));
+    if (kind !== 'transmission_interface/SimpleTransmission')
+      throw new TypeError('unsupported URDF transmission ' + kind);
+    const j = required(node, 'joint'),
+      a = required(node, 'actuator');
+    only(j, ['hardwareInterface', 'offset']);
+    only(a, ['hardwareInterface', 'mechanicalReduction']);
+    const joint = attr(j, 'name'),
+      actuator = attr(a, 'name');
+    if (names.has(name) || bound.has(joint) || transmissions.has(actuator))
+      throw new RangeError('duplicate URDF transmission binding');
+    if (!ratings.has(joint)) throw new RangeError('transmission requires a scalar URDF joint');
+    if (chrono.has(joint))
+      throw new RangeError('transmission requires the authored URDF motor axis');
+    const reduction = decimal(text(required(a, 'mechanicalReduction')));
+    if (!reduction) throw new RangeError('zero transmission reduction');
+    const offset = one(j, 'offset');
+    names.add(name);
+    bound.add(joint);
+    transmissions.set(actuator, {
+      name,
+      joint,
+      actuator,
+      reduction,
+      offset: offset ? decimal(text(offset)) : 0,
+      jointInterfaces: children(j, 'hardwareInterface').map(text),
+      actuatorInterfaces: children(a, 'hardwareInterface').map(text),
+    });
+  }
+  return transmissions;
+}
+
 /** Import a single, connected rigid-link tree at zero joint displacement. */
 export function importUrdf(
   document: { readonly documentElement: UrdfNode | null },
@@ -266,7 +321,7 @@ export function importUrdf(
   const robot = document.documentElement;
   if (!robot || robot.nodeName !== 'robot') throw new TypeError('expected a URDF <robot> document');
   const name = attr(robot, 'name');
-  only(robot, ['link', 'joint', 'material']);
+  only(robot, ['link', 'joint', 'material', 'transmission']);
   rejectUnknownKeys(
     'URDF options',
     options,
@@ -467,6 +522,8 @@ export function importUrdf(
     options.gravity === undefined
       ? [0, 0, -g]
       : readValue('gravity', options.gravity, { components: 3, rule: 'finite' });
+  const chronoMotors = new Set(options.chronoMotors);
+  const transmissions = readTransmissions(robot, ratings, chronoMotors);
   const loaded = createScenario({
     version: 1,
     world: { dims: 3, gravity },
@@ -481,7 +538,8 @@ export function importUrdf(
     linkFrames,
     linkOwners,
     ratings,
-    chronoMotors: new Set(options.chronoMotors),
+    transmissions,
+    chronoMotors,
   };
 }
 

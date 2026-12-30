@@ -231,6 +231,8 @@ softClusterJoints:
     anchorA: [0.2, 0]
 ```
 
+Set [`continuousAngle: true`](SOFT_CLUSTERS.md#tracking-turns) for a multi-turn revolute joint or hinge, or [`warmStart: true`](SOFT_CLUSTERS.md#joint-warm-starts) for any cluster joint. A checkpoint preserves the angle and the previous step’s reusable impulses. See [cluster-turns.yaml](../../examples/cluster-turns.yaml).
+
 Submit the chosen joints explicitly on every soft step. Reactions follow the array order. A checkpoint preserves removal through `removeSoftClusterJoint` and restores fresh bindings to the resumed scene. The original ID stays in the map so a caller can inspect its state. Filter out removed joints before stepping. Changes to definitions, reordered bindings and removed named endpoints invalidate the checkpoint. Runtime-only joints must be recreated after restore. `serializeScenario` always writes the initial document, including the original joints.
 
 ```ts

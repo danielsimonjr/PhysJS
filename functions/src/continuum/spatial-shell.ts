@@ -1,3 +1,4 @@
+import { faceLaw, faceTies, type SpatialFaceTie, type SpatialFaceTies } from './spatial-face-tie';
 import {
   readSphereContact,
   initializeSpheres,
@@ -124,6 +125,8 @@ export interface SpatialShellOptions extends Omit<ShellOptions, 'nodes' | 'eleme
   readonly nodes: readonly SpatialShellNode[];
   /** Optional damageable connections between matching panel faces. */
   readonly interfaces?: readonly CohesiveInterface[];
+  /** Attach points at signed offsets from moving triangles. */
+  readonly faceTies?: readonly SpatialFaceTie[];
   /** Automatic contact across nonincident thickened midsurfaces, frictionless by default. */
   readonly selfContact?: ShellSelfContact;
   /** Optional rigid spheres integrated with the panels. */
@@ -156,6 +159,7 @@ interface Panel {
 /** State of a three-dimensional shell model. */
 export interface SpatialShell extends SpatialState {
   readonly type: 'spatial-shell';
+  readonly faceState?: SpatialFaceTies;
   readonly elements: readonly Panel[];
   /** Follower pressure in Pa, one value per element. Positive follows the current normal. */
   readonly pressure: Float64Array;
@@ -307,6 +311,7 @@ function initialize(options: SpatialShellOptions, sparse: boolean) {
     'interfaces',
     'selfContact',
     'sphereContact',
+    'faceTies',
   ]);
   const { nodes, elements } = options;
   if (!Array.isArray(nodes) || nodes.length < 4)
@@ -428,6 +433,7 @@ function initialize(options: SpatialShellOptions, sparse: boolean) {
   return {
     ...state,
     ...cohesive,
+    ...(options.faceTies !== undefined && faceTies(state, options.faceTies)),
     ...(contact && { selfContact: contact }),
     ...(spheres && { sphereContact: spheres }),
     ...(rotaryProducts && { rotaryProducts }),
@@ -945,6 +951,7 @@ function law(s: Model, contactStep?: number): SpatialLaw<SpatialShellElementResp
     plasticHistory: s.plasticHistory.slice(),
   };
   return {
+    ...(s.faceState && { constraints: faceLaw(s, s.faceState) }),
     residualOnly: !!(
       s.slidingHistory.length ||
       s.selfContact?.friction ||

@@ -1,3 +1,4 @@
+import { validateFaceTies } from './spatial-face-tie';
 import { validateSliderPose } from './beam-slider';
 import { fields, scalar } from './common';
 import { readValue } from '../world/validate';
@@ -31,6 +32,7 @@ export interface SpatialBeamCheckpoint extends Values {
   readonly previousGravity?: readonly number[];
   readonly sliderTarget?: readonly number[];
   readonly previousSlider?: readonly number[];
+  readonly faceMultipliers?: readonly number[];
   readonly sliderMultipliers?: readonly number[];
 }
 
@@ -47,6 +49,7 @@ function reference(s: Model) {
     s.eccentric && Array.from(s.eccentric.firstMoments),
     ...(s.bushings?.length ? [s.bushings] : []),
     ...(s.rotaryRule === 'chrono-10' ? [s.rotaryRule] : []),
+    ...(s.faceState ? [s.faceState.ties] : []),
     ...(s.sliderState ? [s.sliderState.guides] : []),
   ]);
 }
@@ -59,6 +62,7 @@ export function spatialBeamCheckpoint(s: Model): SpatialBeamCheckpoint {
     reference: reference(s),
     time: s.time,
     ...data,
+    ...(s.faceState && { faceMultipliers: Array.from(s.faceState.multipliers) }),
     ...(s.sliderState && {
       sliderTarget: Array.from(s.sliderState.target),
       previousSlider: Array.from(s.sliderState.previous),
@@ -79,6 +83,7 @@ function validate(s: Model, c: SpatialBeamCheckpoint, expected: string) {
     'reference',
     'time',
     ...buffers,
+    ...(s.faceState ? ['faceMultipliers'] : []),
     ...(s.sliderState ? ['sliderTarget', 'previousSlider', 'sliderMultipliers'] : []),
     ...(s.eccentric ? ['gravity', 'previousGravity'] : []),
   ]);
@@ -105,10 +110,12 @@ function validate(s: Model, c: SpatialBeamCheckpoint, expected: string) {
     target: read('sliderTarget', s.sliderState.target.length),
     multipliers: read('sliderMultipliers', s.sliderState.multipliers.length),
   };
+  if (s.faceState) validateFaceTies(s, s.faceState, data.displacement);
   if (sliders) validateSliderPose(s, data.displacement, data.rotation, sliders.previous);
   return {
     data,
     sliders,
+    faces: s.faceState && read('faceMultipliers', s.faceState.multipliers.length),
     gravity: s.eccentric && read('gravity', 3),
     previousGravity: s.eccentric && read('previousGravity', 3),
   };
@@ -116,12 +123,13 @@ function validate(s: Model, c: SpatialBeamCheckpoint, expected: string) {
 
 /** Restore a same-reference checkpoint atomically, allowing dense/sparse transfer. */
 export function restoreSpatialBeam(s: Model, checkpoint: SpatialBeamCheckpoint): void {
-  const { data, gravity, previousGravity, sliders } = validate(s, checkpoint, reference(s));
+  const { data, gravity, previousGravity, sliders, faces } = validate(s, checkpoint, reference(s));
   for (const key of buffers) s[key].set(data[key]);
   if (s.eccentric && gravity && previousGravity) {
     s.eccentric.gravity.set(gravity);
     s.eccentric.previousGravity.set(previousGravity);
   }
+  if (faces && s.faceState) s.faceState.multipliers.set(faces);
   if (sliders && s.sliderState) {
     s.sliderState.previous.set(sliders.previous);
     s.sliderState.target.set(sliders.target);

@@ -43,6 +43,9 @@ export function isSpatial(s: AdaptiveModel): s is Model {
 // owns its support, pressure and damage history, even if Newton converges.
 function fork(s: Model): Model {
   const motion = {
+    ...(s.faceState && {
+      faceState: { ...s.faceState, multipliers: s.faceState.multipliers.slice() },
+    }),
     plasticHistory: s.plasticHistory.slice(),
     displacement: s.displacement.slice(),
     rotation: s.rotation.slice(),
@@ -414,6 +417,8 @@ export function adaptiveSpatial(
     return work;
   }
   function commit(accepted: Model) {
+    if (s.faceState && accepted.faceState)
+      s.faceState.multipliers.set(accepted.faceState.multipliers);
     if ('sliderState' in s && s.sliderState && 'sliderState' in accepted && accepted.sliderState) {
       s.sliderState.previous.set(accepted.sliderState.previous);
       s.sliderState.multipliers.set(accepted.sliderState.multipliers);

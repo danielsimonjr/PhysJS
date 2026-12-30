@@ -1,4 +1,17 @@
 import {
+  faceLaw,
+  faceTies,
+  type SpatialFaceTie,
+  type SpatialFaceTies,
+  joinedSupports,
+} from './spatial-face-tie';
+export {
+  spatialFaceTie,
+  type SpatialFaceTie,
+  type SpatialFaceTieResult,
+  type SpatialFaceTies,
+} from './spatial-face-tie';
+import {
   sliderState,
   sliderLaw,
   validateSliderPose,
@@ -157,6 +170,8 @@ export interface SpatialBeamOptions {
   readonly bushings?: readonly SpatialBeamBushing[];
   /** Frictionless sliding supports on spline members. */
   readonly sliders?: readonly SpatialBeamSlider[];
+  /** Attach points at signed offsets from moving triangles. */
+  readonly faceTies?: readonly SpatialFaceTie[];
   readonly nodes: readonly SpatialBeamNode[];
   readonly elements: readonly SpatialBeamElement[];
   /** Optional state transfer from an identical reference model, dense or sparse. */
@@ -180,6 +195,7 @@ export interface SpatialBeam extends SpatialState {
   readonly rotaryRule?: 'world' | 'chrono-10';
   readonly bushings?: readonly BeamBushingData[];
   readonly sliderState?: BeamSliderData;
+  readonly faceState?: SpatialFaceTies;
   readonly elements: readonly SpatialMember[];
   /** Signed then accumulated history per plastic station. Six pairs or one pair per fiber. */
   readonly plasticHistory: Float64Array;
@@ -227,6 +243,7 @@ function initialize(options: SpatialBeamInput, sparse: boolean) {
     'rotaryRule',
     'bushings',
     'sliders',
+    'faceTies',
     'checkpoint',
   ]);
   const { massLumping, rotaryRule } = options;
@@ -239,7 +256,10 @@ function initialize(options: SpatialBeamInput, sparse: boolean) {
     throw new RangeError('Expected at least two spatial beam nodes');
   if (!sparse && nodes.length > 256)
     throw new RangeError('Dense spatial beam solver requires 2 to 256 nodes');
-  if (!Array.isArray(elements) || (!elements.length && !options.bushings?.length))
+  if (
+    !Array.isArray(elements) ||
+    (!elements.length && !options.bushings?.length && !options.faceTies?.length)
+  )
     throw new RangeError('Expected spatial beam elements');
   const members: SpatialMember[] = [];
   let historySize = 0;
@@ -478,6 +498,7 @@ function initialize(options: SpatialBeamInput, sparse: boolean) {
     ...state,
     ...(rotaryRule && { rotaryRule }),
     elements: members,
+    ...(options.faceTies !== undefined && faceTies(state, options.faceTies)),
     ...(options.sliders !== undefined && sliderState(members, options.sliders, nodes.length)),
     ...(options.bushings !== undefined && { bushings: bushingInput(state.rest, options.bushings) }),
     ...(lumpedRemainder && { lumpedRemainder }),
@@ -694,8 +715,12 @@ function law(s: Model): SpatialLaw<SpatialMemberResult> {
       e.cosserat?.historyRule === 'velocity-predictor' ||
       e.fpmPlastic?.historyRule === 'velocity-predictor'
   );
+  const supports = joinedSupports(
+    s.sliderState && sliderLaw(s, s.sliderState),
+    s.faceState && faceLaw(s, s.faceState)
+  );
   return {
-    ...(s.sliderState && { constraints: sliderLaw(s, s.sliderState) }),
+    ...supports,
     ...(predicted.length && {
       predict(u: Float64Array, q: Float64Array) {
         // Emulate the extra plastic excursion observed in implicit Chrono
@@ -738,6 +763,7 @@ function law(s: Model): SpatialLaw<SpatialMemberResult> {
     },
     commit: () => {
       s.plasticHistory.set(work.plasticHistory);
+      supports.commit?.();
       if (s.sliderState) s.sliderState.previous.set(s.sliderState.target);
     },
     checkBranch(a, b) {

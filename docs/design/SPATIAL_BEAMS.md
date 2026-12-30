@@ -1,6 +1,6 @@
 # Spatial corotational beams
 
-Use `spatial-beam` for three-dimensional frames that undergo large rigid rotations while each member bends, stretches and twists elastically. Multiple members can share one joint orientation, including at corners. Run `bun run build` and `bun examples/spatial-beam.ts` for a cantilever under combined force and rotating torque. The example also releases the loads and integrates the return motion.
+Use `spatial-beam` for three-dimensional frames that undergo large rigid rotations while each member bends, stretches and twists. The default member is elastic. Use a [Cosserat member](COSSERAT_BEAMS.md) for finite relative rotations, independent yield thresholds, combined hardening and load reversals. Multiple members can share one joint orientation, including at corners. Run `bun run build` and `bun examples/spatial-beam.ts` for a cantilever under combined force and rotating torque. The example also releases the loads and integrates the return motion.
 
 Set [`shearRigidity`](TIMOSHENKO.md) on a member to include transverse shear and anisotropic rotary inertia. Supply [endSection and offset centers](TAPERED_BEAMS.md) for a variable or eccentric section. Use `spatialBeamSection` for local section fields.
 
@@ -33,7 +33,7 @@ For direct construction pass the `options` object to `createSpatialBeam`.
 - `load` stores world forces in N followed by world moments in N m. `localTorque` adds a moment in the rotating node axes, initially aligned with the world. This frame is shared across all incident elements. A user-supplied `gravity` adds lumped nodal weight to `load` at construction for centered models. With [offset mass centers](BEAM_MASS.md), gravity acts separately through the rotating mass centers and `load` contains applied nodal loads. Gravity defaults to zero.
 - A member joins a pair of node IDs. Its reference X axis points from the first node to the second. The projection of `up` perpendicular to X defines Y, and Z completes the right-handed basis. Use `young` and `shear` in Pa, `density` in kg/m³, `area` in m² and `iy`, `iz`, `torsion` in m⁴. Use principal section axes or supply [rotations and signed products](BEAM_AXES.md). The torsion constant can differ from the polar area moment.
 - `rest` and `displacement` use three Cartesian values per node. `rotation` stores one unit quaternion per node, scalar first, relative to the reference geometry. `spatialBeamRotation(s, i)` yields its principal rotation vector. Sum member twists for a straight shaft spanning multiple turns. An endpoint quaternion alone cannot count full turns.
-- `velocity`, `reaction`, `mass`, `load` and `prescribed` use six slots per node in world axes. `localTorque` uses three. `spatialBeamResponse(s)` returns elastic and kinetic energies, the internal action vector, its tangent and member results. Each member reports its axes, length, strain, axial force, end rotations in the current member frame, twist, torsion moment and world end actions. The end actions are the elastic energy gradient in force/moment order at A followed by the same order at B.
+- `velocity`, `reaction`, `mass`, `load` and `prescribed` use six slots per node in world axes. `localTorque` uses three. `spatialBeamResponse(s)` returns elastic and kinetic energies, the internal action vector, its tangent and member results. Each member reports its axes, length, strain, axial force, end rotations in the current member frame, twist, torsion moment and world end actions. For the default member the end actions are the elastic energy gradient in force/moment order at A followed by the same order at B. Use [spatialBeamCheckpoint and restoreSpatialBeam](COSSERAT_BEAMS.md#restart-and-transfer) to transfer either model between dense and sparse solvers.
 
 ## Solves and failure handling
 
@@ -41,7 +41,7 @@ For direct construction pass the `options` object to `createSpatialBeam`.
 
 A successful solve reports iterations, backtracks and final free residual. Reactions are the residual on constrained coordinates, including inertia and damping for dynamics. If a solve throws, the pose, velocity, time, reaction and accepted load history remain unchanged. Requested input arrays remain available to edit or retry. Reduce the increment or refine the mesh when a chord collapses, a local rotation becomes excessive or the Newton search stalls.
 
-## Element and tangent
+## Default element and tangent
 
 The chord fixes the current X direction. The remaining axes minimize the sum of squared deviations from the transverse directors of both rotated end sections. With unit chord direction x and rotated directors yₐ, yᵦ, zₐ, zᵦ, form
 
@@ -85,6 +85,6 @@ At 16 members the combined-load tip displacement was (−0.05742813, −0.279999
 
 ## Scope
 
-The model assumes small local strain, linear elastic axial and torsional response and either Euler–Bernoulli or Timoshenko bending. It omits warping, yielding and contact. The separate [linear warping frame](WARPING_FRAMES.md) supports bimoments and restrained torsion. Keep each local section rotation below 90° and resolve large relative twists with several members. A half-turn of pure twist in one member makes the mean frame ambiguous. Use prescribed rotation changes below π per increment. Dynamic angular increments use the principal logarithm, so fast spin requires small time steps.
+The default member assumes small local strain, linear elastic axial and torsional response and either Euler–Bernoulli or Timoshenko bending. It omits warping, yielding and contact. The separate [linear warping frame](WARPING_FRAMES.md) supports bimoments and restrained torsion. Keep each local section rotation below 90° and resolve large relative twists with several members. A half-turn of pure twist in one member makes the mean frame ambiguous. Use prescribed rotation changes below π per increment. Dynamic angular increments use the principal logarithm, so fast spin requires small time steps.
 
 For Euler–Bernoulli members the transient mass is diagonal. Each such member contributes half its mass and half `density × L × (iy + iz)` as an isotropic lumped rotary inertia. Optional node `mass` and scalar `inertia` add to these values. A [shear-flexible member](TIMOSHENKO.md) contributes a rotating inertia tensor. A [mass center or inertia override](BEAM_MASS.md), section angle or product of inertia enables Rayleigh rotary inertia in a prismatic shear-rigid beam. All spatial members use lumped nodal masses. Damping is mass-proportional in 1/s. The dense solver accepts at most 256 nodes. Both solvers support [adaptive dynamics](ADAPTIVE_SPATIAL.md) and fixed increments. They omit arc-length continuation through limit points.

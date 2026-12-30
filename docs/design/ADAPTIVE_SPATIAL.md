@@ -21,7 +21,7 @@ The strip tip moves 0.01555693 m in Z. This run accepted 54 trial intervals and 
 
 ## Pose and history
 
-The default for elastic models is second-order `sdirk2`. The first-order `backward-euler` method is also available. Shells with cohesive interfaces or [plastic plies](SHELL_PLASTICITY.md) always use backward Euler, including during unloading. This preserves the chronological sequence of peak openings and plastic strains. Any attempt to select SDIRK2 for them raises an error.
+The default for elastic models is second-order `sdirk2`. The first-order `backward-euler` method is also available. Shells with cohesive interfaces or [plastic plies](SHELL_PLASTICITY.md) and [beams with plastic sections](COSSERAT_BEAMS.md) always use backward Euler, including during unloading. This preserves the chronological sequence of peak openings and plastic strains. Any attempt to select SDIRK2 for them raises an error.
 
 Translations and world velocities follow the [two-stage SDIRK equations](CONTINUUM.md#implicit-stages-and-error-control). Rotations use products of unit quaternions. With γ = 1 − 1/√2, stage angular velocities ω₁ and ω₂, and Exp taking a world rotation vector in radians, the orientations are
 
@@ -40,7 +40,7 @@ The controller takes the largest scaled error over free motion, plastic strains 
 | --- | --- | --- |
 | `rotationTolerance` | `displacementTolerance` | Angular distance in rad |
 | `angularVelocityTolerance` | `velocityTolerance` | World angular velocity components in rad/s |
-| `strainTolerance` | 1e−8 | In-plane plastic strain components and accumulated multiplier per depth |
+| `strainTolerance` | 1e−8 | Plastic strains and accumulated multipliers per depth, or signed and accumulated beam strains and curvatures |
 | `separationTolerance` | 1e−8 | Peak effective separation per interface quadrature point in m |
 | `damageTolerance` | 1e−6 | Fraction of interface stiffness lost |
 

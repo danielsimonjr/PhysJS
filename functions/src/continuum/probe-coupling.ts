@@ -20,7 +20,8 @@ export function coupleProbes(
   dt: number,
   options: Omit<ShellCouplingOptions, 'newton'>,
   trial: (w: World, active: Set<BodyHandle>, byBody: Map<BodyHandle, ShellBodyLoad>) => () => void,
-  advance: typeof step = step
+  advance: typeof step = step,
+  accelerate = false
 ): ShellCouplingReport {
   fields(kind + ' coupling', options, [
     'maxIterations',
@@ -54,6 +55,7 @@ export function coupleProbes(
   );
   const zero = () => bodies.map((body) => ({ body, force: [0, 0, 0], torque: [0, 0, 0] }));
   const guess = zero();
+  const update = accelerate && dynamic.size ? secant(dynamic, relaxation) : undefined;
   for (let iteration = 1; iteration <= maxIterations; iteration++) {
     // Start every pass with the same unconsumed loads, support targets
     // and histories. Never integrate an unsuccessful iterate forward.
@@ -84,7 +86,7 @@ export function coupleProbes(
           else torqueResidual = Math.max(torqueResidual, residual);
           if (residual > tolerance + relativeTolerance * Math.max(length(value), length(old)))
             converged = false;
-          for (let k = 0; k < 3; k++) old[k]! += relaxation * (value[k]! - old[k]!);
+          if (!update) for (let k = 0; k < 3; k++) old[k]! += relaxation * (value[k]! - old[k]!);
         }
       }
     if (converged) {
@@ -92,9 +94,53 @@ export function coupleProbes(
       commit();
       return { iterations: iteration, forceResidual, torqueResidual, loads };
     }
+    if (update && iteration < maxIterations) update(guess, loads);
   }
   throw new ProbeCouplingFailure(
     (kind === 'shell' ? 'Shell' : 'Cable') +
       ' coupling did not converge. Reduce the time step or use relaxation.'
   );
+}
+
+// An attached flexible body's apparent mass can be larger than the rigid
+// mass. Relaxed force substitution can then diverge even as dt tends to 0.
+// Use Broyden's second inverse update H += (dx - H dy) dyᵀ / (dyᵀ dy),
+// y = imposed - returned wrench. Keep a bounded number of rank-one
+// corrections per time step. No derivative across a World step is needed.
+function secant(dynamic: Set<BodyHandle>, relaxation: number) {
+  const flatten = (a: ShellBodyLoad[]) =>
+    a.flatMap(({ body, force, torque }) => (dynamic.has(body) ? [...force, ...torque] : []));
+  const terms: { u: number[]; v: number[] }[] = [];
+  let prior: { x: number[]; y: number[] } | undefined;
+  function apply(y: number[]) {
+    const z = y.map((x) => x * relaxation);
+    for (const { u, v } of terms) {
+      const d = v.reduce((s, x, i) => s + x * y[i]!, 0);
+      for (let i = 0; i < z.length; i++) z[i]! += d * u[i]!;
+    }
+    return z;
+  }
+  return (guess: ShellBodyLoad[], loads: ShellBodyLoad[]) => {
+    const x = flatten(guess),
+      y = flatten(loads).map((v, i) => x[i]! - v);
+    if (prior) {
+      const prev = prior;
+      if (terms.length >= 24) terms.length = 0;
+      const v = y.map((r, i) => r - prev.y[i]!);
+      const norm = v.reduce((s, r) => s + r * r, 0);
+      if (Number.isFinite(norm) && norm > 1e-280) {
+        const u = apply(v).map((h, i) => x[i]! - prev.x[i]! - h);
+        terms.push({ u, v: v.map((r) => r / norm) });
+      }
+    }
+    prior = { x, y };
+    const dx = apply(y);
+    let j = 0;
+    for (const load of guess)
+      if (dynamic.has(load.body))
+        for (const target of [load.force, load.torque])
+          for (let k = 0; k < 3; k++) {
+            target[k] = scalar('coupling secant update', target[k]! - dx[j++]!, 'finite');
+          }
+  };
 }

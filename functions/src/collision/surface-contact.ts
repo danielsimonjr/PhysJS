@@ -1,5 +1,5 @@
 import { compoundFaces, coversWitness, type SurfaceRecord } from './compound-faces';
-import { voxelFaces } from './voxel-contact';
+import { voxelFaces, type VoxelPoseAtImpact } from './voxel-contact';
 import type { ColliderRecord, World, BodyHandle, ColliderHandle } from '@danielsimonjr/physjs-core';
 import { acceptChainContact } from './chain';
 import type { Proximity } from './narrowphase';
@@ -11,11 +11,11 @@ export function contactFaces(
   world: World,
   c: ColliderRecord,
   other?: BodyHandle,
-  end?: World,
+  atImpact?: VoxelPoseAtImpact,
   selected?: ReadonlyMap<ColliderHandle, ColliderRecord>
 ): SurfaceRecord {
   if (c.fixInternalEdges && !c.sensor) return compoundFaces(world, c, selected);
-  return voxelFaces(world, c, other, end, selected);
+  return voxelFaces(world, c, other, atImpact, selected);
 }
 
 /** Reject a separating axis that uses a face covered by another occupied

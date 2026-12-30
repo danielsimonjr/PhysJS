@@ -110,6 +110,14 @@ export * from './collision/dynamic-tree';
 export { colliderAabb } from './collision/broadphase';
 export { findContacts } from './collision/contacts';
 export type { ContactOptions } from './collision/contacts';
+export {
+  createContactSimplexCache,
+  getContactSimplexStats,
+  setContactSimplexCaching,
+  isContactSimplexCachingEnabled,
+  type ContactSimplexStats,
+  type ContactSimplexCache,
+} from './collision/contact-simplex';
 export * from './collision/queries';
 export * from './collision/shape-pair';
 export {

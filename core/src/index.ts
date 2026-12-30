@@ -87,6 +87,8 @@ export type {
   BodySolverOptions,
   CachedImpulse,
   CachedManifold,
+  ContactSimplex,
+  ContactSimplexState,
   SolverState,
   TouchingPair,
 } from './types/solver';

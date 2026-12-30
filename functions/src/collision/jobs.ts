@@ -3,6 +3,7 @@ import {
   type ContactPoint,
   type ContactManifold,
 } from '@danielsimonjr/physjs-core';
+import { validSimplex, vertexCount, type SimplexSlot } from './contact-simplex';
 import { pairMargin, testContact, type ContactPair } from './contacts';
 import { isHalfSpace } from './half-space';
 import { pairSkin } from './skin';
@@ -14,6 +15,8 @@ export interface CollisionJob {
   readonly pairs: readonly ContactPair[];
   readonly planar: boolean;
   readonly margin: number;
+  /** Optional per-pair input hints. Omitted in ordinary collision jobs. */
+  readonly simplices?: readonly (SimplexSlot | undefined)[];
 }
 
 // Each slot contains a count, normal and up to four (position, depth) tuples.
@@ -21,11 +24,65 @@ export interface CollisionJob {
 const capacity = COLLISION_DEFAULTS.maxManifoldPoints;
 const stride = 4 + 4 * capacity;
 
+// Optional tail contains only counts and core vertex indices, never coordinates.
+// Store iterations, status (cold, warm or rechecked), count, then up to three pairs.
+const extra = 9;
+const resultSize = (job: CollisionJob) => job.pairs.length * (stride + (job.simplices ? extra : 0));
+
+function packSimplex(values: Float64Array, at: number, slot: SimplexSlot) {
+  const result = slot.result!;
+  values[at] = result.iterations;
+  values[at + 1] = result.warm ? 1 : result.rechecked ? -1 : 0;
+  values[at + 2] = result.pairs.length;
+  for (const [i, pair] of result.pairs.entries()) values.set(pair, at + 3 + 2 * i);
+}
+
+function unpackSimplex(job: CollisionJob, values: Float64Array, i: number) {
+  const slot = job.simplices![i];
+  const at = stride * job.pairs.length + extra * i;
+  const iterations = values[at]!,
+    status = values[at + 1]!,
+    count = values[at + 2]!;
+  const [a, b] = job.pairs[i]!;
+  const na = vertexCount(a.record.shape),
+    nb = vertexCount(b.record.shape);
+  const cap = job.planar ? na + nb : COLLISION_DEFAULTS.maxIterations;
+  if (!Number.isInteger(count) || count < 0 || count > (job.planar ? 2 : 3))
+    throw new RangeError('invalid simplex size');
+  for (let k = slot ? 3 + 2 * count : 0; k < extra; k++)
+    if (values[at + k] !== 0) throw new RangeError('invalid simplex padding');
+  if (!slot) return;
+  if (
+    !Number.isInteger(iterations) ||
+    iterations < 1 ||
+    iterations > cap + (slot.seed.length ? 1 : 0) ||
+    ![-1, 0, 1].includes(status) ||
+    (status !== 0 && !slot.seed.length) ||
+    (status === 1 ? iterations !== 1 : slot.seed.length && iterations < 2)
+  )
+    throw new RangeError('invalid simplex counters');
+  const pairs = Array.from(
+    { length: count },
+    (_, k) => [values[at + 3 + 2 * k]!, values[at + 4 + 2 * k]!] as const
+  );
+  if (
+    !validSimplex(pairs, na, nb, job.planar) ||
+    (status === 1 &&
+      (pairs.length !== slot.seed.length ||
+        pairs.some(([u, v], k) => u !== slot.seed[k]![0] || v !== slot.seed[k]![1])))
+  )
+    throw new RangeError('invalid simplex indices');
+  slot.result = { iterations, warm: status === 1, rechecked: status === -1, pairs };
+}
+
 /** Evaluate the pairs in a job and pack the results. */
 export function solveCollisionJob(job: CollisionJob) {
-  const values = new Float64Array(stride * job.pairs.length);
+  const values = new Float64Array(resultSize(job));
   job.pairs.forEach((pair, i) => {
-    const m = testContact(pair, job.margin, job.planar);
+    const input = job.simplices?.[i];
+    const slot = input && { seed: input.seed };
+    const m = testContact(pair, job.margin, job.planar, slot);
+    if (slot) packSimplex(values, stride * job.pairs.length + extra * i, slot);
     if (!m) return;
     let k = i * stride;
     values[k] = m.points.length;
@@ -46,7 +103,7 @@ export function readCollisionResult(
 ): (ContactManifold | undefined)[] {
   if (
     !(values instanceof Float64Array) ||
-    values.length !== stride * job.pairs.length ||
+    values.length !== resultSize(job) ||
     !values.every(Number.isFinite)
   )
     throw new RangeError('invalid collision result');
@@ -65,6 +122,7 @@ export function readCollisionResult(
     return r;
   }
   return job.pairs.map(([a, b], i) => {
+    if (job.simplices) unpackSimplex(job, values, i);
     let k = i * stride;
     const count = values[k]!;
     if (!Number.isInteger(count) || count < 0 || count > capacity)

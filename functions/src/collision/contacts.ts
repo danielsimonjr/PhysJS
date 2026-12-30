@@ -13,6 +13,13 @@ import {
 import { readValue, rejectUnknownKeys, requireRecord } from '../world/validate';
 import { requireSlot } from '../world/handles';
 import { isPlanar } from '../world/planar';
+import {
+  startContactSearch,
+  endContactSearch,
+  simplexPass,
+  type SimplexSlot,
+  type ContactSimplexCache,
+} from './contact-simplex';
 import { transport, getContactRecycleDistance } from './recycle';
 import { hasVoxelLinks } from './voxel-contact';
 import { contactFaces, acceptSurfaceContact } from './surface-contact';
@@ -26,9 +33,11 @@ import { shapeProxy, type Proxy } from './proxy';
 export interface ContactOptions {
   /** Report pairs within this additional distance beyond their contact skins, metres, >= 0. */
   readonly margin?: number;
+  /** Optional independent search hints. Leaves the stepper cache unchanged. */
+  readonly simplexCache?: ContactSimplexCache;
 }
 
-const OPTION_KEYS: ReadonlySet<string> = new Set(['margin']);
+const OPTION_KEYS: ReadonlySet<string> = new Set(['margin', 'simplexCache']);
 
 /** The proxy of a collider in its body's current pose. */
 export const colliderProxy = (world: World, collider: ColliderRecord): Proxy =>
@@ -64,7 +73,9 @@ function readMargin(options: ContactOptions | undefined): number {
  * prescribed pairs. Normals point from `colliderA` to `colliderB`.
  */
 export function findContacts(world: World, options?: ContactOptions): ContactManifold[] {
-  return detectContacts(world, readMargin(options), false).manifolds;
+  const margin = readMargin(options);
+  const cache = options?.simplexCache;
+  return planContacts(world, margin, false, undefined, false, undefined, cache).finish().manifolds;
 }
 
 function transform(world: World, c: ColliderRecord) {
@@ -99,17 +110,41 @@ export function pairMargin(a: ContactShape, b: ContactShape, margin: number): nu
 
 /** Test a candidate pair for contact. */
 export function testContact(
-  [a, b]: ContactPair,
+  pair: ContactPair,
   margin: number,
-  planar: boolean
+  planar: boolean,
+  simplex?: SimplexSlot
 ): ContactManifold | undefined {
+  const [a, b] = pair;
   const A = shapeProxy(a.record.shape, a.pose);
   const B = shapeProxy(b.record.shape, b.pose);
-  const near = proximity(A, B);
+  const work = simplex && startContactSearch(pair, planar, simplex);
+  let near = proximity(A, B, work);
   margin = pairMargin(a, b, margin);
   const skin = pairSkin(a.record, b.record);
   const slack = skinRoundoff(skin);
   const limit = margin + skin + slack;
+  let clipped: ContactPoint[] | undefined;
+  if (work && simplex) {
+    // Preserve the ordinary search at both speculative and touching
+    // thresholds. Roundoff in a valid witness can otherwise flip an event.
+    // A tiny change to a normal can also reverse two equally deep points
+    // and change the solver's row order. Recheck extended contact patches.
+    if (work.stats.warmStarts) {
+      const threshold =
+        Math.min(Math.abs(near.separation - limit), Math.abs(near.separation - skin)) <=
+        COLLISION_DEFAULTS.tolerance;
+      if (!threshold && near.separation <= limit && A.core !== 'point' && B.core !== 'point')
+        clipped = manifoldPoints(A, B, near, limit);
+      if (threshold || (clipped && clipped.length > 1)) {
+        work.seed = undefined;
+        delete work.result;
+        near = proximity(A, B, work);
+        clipped = undefined;
+      }
+    }
+    endContactSearch(work, simplex);
+  }
   if (
     near.separation > limit ||
     !acceptSurfaceContact(a.record, A, near, true, b.record) ||
@@ -118,7 +153,9 @@ export function testContact(
     return;
   // Keep the geometric witnesses for clipping, sensor tests and the
   // application point. Only the normal constraint uses effective penetration.
-  const geometric = manifoldPoints(A, B, near, limit);
+  const geometric = clipped ?? manifoldPoints(A, B, near, limit);
+  // A multi-point patch would require another verification on every frame.
+  if (simplex?.result && geometric.length > 1) simplex.result = { ...simplex.result, pairs: [] };
   const points =
     skin === 0
       ? geometric
@@ -140,16 +177,6 @@ export function testContact(
   };
 }
 
-/** Only the stepping pipeline writes the optional geometry cache. Query calls are independent. */
-export function detectContacts(
-  world: World,
-  margin: number,
-  recycle: boolean,
-  initiators?: ReadonlySet<BodyHandle>
-) {
-  return planContacts(world, margin, recycle, initiators).finish();
-}
-
 /** Keep cache hits in broadphase order, even when fresh pairs are tested concurrently. */
 export function planContacts(
   world: World,
@@ -158,8 +185,14 @@ export function planContacts(
   initiators?: ReadonlySet<BodyHandle>,
   predict = false,
   // Refresh geometry on a solver island without discovering new pairs.
-  selected?: readonly (readonly [ColliderHandle, ColliderHandle])[]
+  selected?: readonly (readonly [ColliderHandle, ColliderHandle])[],
+  queryCache?: ContactSimplexCache
 ) {
+  const cache =
+    queryCache !== undefined ||
+    (predict && !selected && world.solver.options?.cacheContactSimplices)
+      ? simplexPass(world, queryCache)
+      : undefined;
   const { byHandle } = world.colliders;
   const candidates =
     selected ??
@@ -221,7 +254,8 @@ export function planContacts(
       b = input(hb);
     pending.push([forPair(a, b), forPair(b, a)]);
   }
-  return { pending, margin, planar, finish };
+  const simplices = cache && pending.map(cache.slot);
+  return { pending, margin, planar, finish, simplices };
 
   function finish(results?: readonly (ContactManifold | undefined)[]) {
     const next = recycle ? new Map<string, CachedManifold>() : undefined;
@@ -229,11 +263,16 @@ export function planContacts(
     let slot = 0;
     for (let index = 0; index < candidates.length; index++) {
       const old = hits.get(index);
+      const simplex = old ? undefined : simplices?.[slot];
       const manifold = old
         ? old.current
         : results
           ? results[slot++]
-          : testContact(pending[slot++]!, margin, planar);
+          : testContact(pending[slot++]!, margin, planar, simplex);
+      if (cache) {
+        const [a, b] = candidates[index]!;
+        cache.record(a, b, !!old, simplex);
+      }
       if (!manifold) continue;
       manifolds.push(manifold);
       if (next) {
@@ -250,7 +289,13 @@ export function planContacts(
         );
       }
     }
-    return { manifolds, next, recycled: hits.size, pairs: candidates.length };
+    return {
+      manifolds,
+      next,
+      recycled: hits.size,
+      pairs: candidates.length,
+      ...(cache && { simplices: cache.finish() }),
+    };
   }
 }
 

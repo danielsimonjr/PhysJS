@@ -124,6 +124,7 @@ export function beginIslandStep(
   const selected = selectContacts(trial, detection.manifolds, hooks);
   updateTouching(trial, selected.manifolds);
   if (detection.next) trial.solver.manifolds = detection.next;
+  if (detection.simplices) trial.solver.contactSimplices = detection.simplices;
   return integrateIslands(
     trial,
     dt,
@@ -289,6 +290,7 @@ export function beginStep(
   function finish(jobs = 0) {
     const solved = hooks?.profile ? performance.now() : 0;
     if (detection.next) world.solver.manifolds = detection.next;
+    if (detection.simplices) world.solver.contactSimplices = detection.simplices;
     const relax = solve.needsRelaxation;
     if (relax) {
       solve.writeVelocities();

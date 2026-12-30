@@ -26,6 +26,7 @@ const SOLVER_KEYS = new Set([
   ...Object.keys(SOLVER_DEFAULTS),
   'warmStart',
   'recycleContacts',
+  'cacheContactSimplices',
   'contactRecycleDistance',
   'broadphase',
   'frictionModel',
@@ -39,7 +40,12 @@ function solverOptions(input: WorldOptions['solver'] = {}) {
   if (input.contactDamping !== undefined && input.contactStiffness === undefined)
     throw new RangeError('contactDamping requires contactStiffness');
   for (const [name, value] of Object.entries(input)) {
-    if (name === 'warmStart' || name === 'sleeping' || name === 'recycleContacts') {
+    if (
+      name === 'warmStart' ||
+      name === 'sleeping' ||
+      name === 'recycleContacts' ||
+      name === 'cacheContactSimplices'
+    ) {
       if (typeof value !== 'boolean') throw new TypeError(`solver.${name} must be a boolean`);
       continue;
     }

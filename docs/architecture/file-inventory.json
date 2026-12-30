@@ -1,27 +1,27 @@
 {
-  "totalFiles": 471,
+  "totalFiles": 485,
   "byDisposition": {
-    "reachable": 227,
+    "reachable": 232,
     "build-entry": 2,
     "test-only": 0,
     "orphan": 5,
-    "test": 193,
+    "test": 199,
     "tool": 3,
     "config": 5,
     "bench": 0,
-    "example": 36
+    "example": 39
   },
   "byArea": {
-    "src": 234,
-    "tests": 193,
+    "src": 239,
+    "tests": 199,
     "config": 5,
-    "examples": 36,
+    "examples": 39,
     "tools": 3
   },
   "byPackage": {
-    "(root)": 49,
+    "(root)": 52,
     "@danielsimonjr/physjs-core": 26,
-    "@danielsimonjr/physjs": 396
+    "@danielsimonjr/physjs": 407
   },
   "files": [
     {
@@ -249,6 +249,13 @@
       "loc": 63
     },
     {
+      "file": "examples/benchmark-simplex.mjs",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 57
+    },
+    {
       "file": "examples/chain.ts",
       "package": "(root)",
       "area": "examples",
@@ -296,6 +303,13 @@
       "area": "examples",
       "disposition": "example",
       "loc": 71
+    },
+    {
+      "file": "examples/dilation.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 39
     },
     {
       "file": "examples/drucker-prager.ts",
@@ -471,6 +485,13 @@
       "area": "examples",
       "disposition": "example",
       "loc": 71
+    },
+    {
+      "file": "examples/webgpu-fluid-paddle.mjs",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 49
     },
     {
       "file": "examples/webgpu-particles.mjs",
@@ -680,7 +701,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 247
+      "loc": 299
     },
     {
       "file": "functions/src/collision/half-space.ts",
@@ -722,7 +743,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 330
+      "loc": 332
     },
     {
       "file": "functions/src/collision/offset-ray.ts",
@@ -736,7 +757,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 98
+      "loc": 158
     },
     {
       "file": "functions/src/collision/planes.ts",
@@ -785,7 +806,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 280
+      "loc": 282
     },
     {
       "file": "functions/src/collision/round.ts",
@@ -841,7 +862,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 192
+      "loc": 219
     },
     {
       "file": "functions/src/collision/shapes.ts",
@@ -849,6 +870,13 @@
       "area": "src",
       "disposition": "reachable",
       "loc": 87
+    },
+    {
+      "file": "functions/src/collision/simplex-cache.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 113
     },
     {
       "file": "functions/src/collision/skin.ts",
@@ -876,7 +904,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 49
+      "loc": 53
     },
     {
       "file": "functions/src/collision/terrain.ts",
@@ -911,7 +939,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 405
+      "loc": 416
     },
     {
       "file": "functions/src/continuum/beam-geometry.ts",
@@ -946,21 +974,35 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 108
+      "loc": 187
     },
     {
       "file": "functions/src/continuum/finite-plastic.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 582
+      "loc": 553
+    },
+    {
+      "file": "functions/src/continuum/fluid-boundary.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 328
+    },
+    {
+      "file": "functions/src/continuum/fluid-markers.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 181
     },
     {
       "file": "functions/src/continuum/fluid.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 195
+      "loc": 213
     },
     {
       "file": "functions/src/continuum/frame.ts",
@@ -981,7 +1023,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 253
+      "loc": 262
     },
     {
       "file": "functions/src/continuum/laminate.ts",
@@ -1023,7 +1065,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 187
+      "loc": 259
     },
     {
       "file": "functions/src/continuum/peridynamics.ts",
@@ -1040,11 +1082,18 @@
       "loc": 453
     },
     {
+      "file": "functions/src/continuum/plastic-linear.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 81
+    },
+    {
       "file": "functions/src/continuum/plastic.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 501
+      "loc": 532
     },
     {
       "file": "functions/src/continuum/shell-reference.ts",
@@ -1275,7 +1324,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 325
+      "loc": 385
     },
     {
       "file": "functions/src/diagnostics.ts",
@@ -1401,7 +1450,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 331
+      "loc": 336
     },
     {
       "file": "functions/src/instrument-options.ts",
@@ -1653,14 +1702,14 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 353
+      "loc": 412
     },
     {
       "file": "functions/src/scenario.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 622
+      "loc": 649
     },
     {
       "file": "functions/src/sensor-noise.ts",
@@ -1719,18 +1768,25 @@
       "loc": 203
     },
     {
+      "file": "functions/src/tire-envelope.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 202
+    },
+    {
       "file": "functions/src/tires.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 227
+      "loc": 251
     },
     {
       "file": "functions/src/tmeasy.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 255
+      "loc": 319
     },
     {
       "file": "functions/src/tracks.ts",
@@ -1772,7 +1828,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 584
+      "loc": 692
     },
     {
       "file": "functions/src/wasm-bytes.ts",
@@ -2300,11 +2356,25 @@
       "loc": 159
     },
     {
+      "file": "functions/tests/dilation-chrono.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 141
+    },
+    {
+      "file": "functions/tests/dilation.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 540
+    },
+    {
       "file": "functions/tests/drucker-prager.test.ts",
       "package": "@danielsimonjr/physjs",
       "area": "tests",
       "disposition": "test",
-      "loc": 473
+      "loc": 453
     },
     {
       "file": "functions/tests/dynamic-tree.test.ts",
@@ -2340,6 +2410,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 7
+    },
+    {
+      "file": "functions/tests/fluid-boundary.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 327
     },
     {
       "file": "functions/tests/frame.test.ts",
@@ -2671,6 +2748,13 @@
       "loc": 378
     },
     {
+      "file": "functions/tests/plastic-cube.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 23
+    },
+    {
       "file": "functions/tests/plastic.test.ts",
       "package": "@danielsimonjr/physjs",
       "area": "tests",
@@ -2858,6 +2942,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 128
+    },
+    {
+      "file": "functions/tests/simplex-cache.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 297
     },
     {
       "file": "functions/tests/soft-axial-recovery.test.ts",
@@ -3091,6 +3182,13 @@
       "loc": 162
     },
     {
+      "file": "functions/tests/tire-envelope.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 482
+    },
+    {
       "file": "functions/tests/tires.test.ts",
       "package": "@danielsimonjr/physjs",
       "area": "tests",
@@ -3221,7 +3319,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "tests",
       "disposition": "test",
-      "loc": 255
+      "loc": 340
     },
     {
       "file": "functions/tests/wind.test.ts",
@@ -3277,7 +3375,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 293
+      "loc": 337
     },
     {
       "file": "tests/engine.test.ts",

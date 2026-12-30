@@ -1,4 +1,29 @@
-export type { Fmi3Instance, Fmi3Status, Fmi3Step, Fmi3Values, Fmi3Value } from './instance';
-export * from './description';
-export * from './session';
+export type {
+  Fmi3Component,
+  Fmi3Instance,
+  Fmi3Status,
+  Fmi3Step,
+  Fmi3Values,
+  Fmi3Value,
+} from './instance';
+export {
+  parseFmi3Description,
+  parseFmi3ModelExchangeDescription,
+  type Fmi3ExchangeDescription,
+  type FmiXmlNode,
+  type Fmi3Description,
+  type Fmi3Variable,
+  type Fmi3Type,
+} from './description';
+export { startFmi3, type Fmi3Session, type Fmi3Experiment, type Fmi3Checkpoint } from './session';
 export * from './coupling';
+export {
+  parseFmi2Description,
+  startFmi2,
+  type Fmi2Mode,
+  type Fmi2Description,
+  type Fmi2Component,
+  type Fmi2Instance,
+} from './fmi2';
+export * from './exchange';
+export { stepFmi3World as stepFmiWorld } from './coupling';

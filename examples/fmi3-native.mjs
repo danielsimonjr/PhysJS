@@ -1,0 +1,226 @@
+// Optional host for trusted, synchronous FMI 3 libraries on Linux x86-64 with Bun.
+// Supply the absolute shared-library path. Loading the file executes native code.
+import { CString, JSCallback, dlopen, ptr, toArrayBuffer } from 'bun:ffi';
+import { isAbsolute } from 'node:path';
+import { cString, stateSymbols, bindState } from './fmi-native-state.mjs';
+
+const P = 'ptr',
+  B = 'bool',
+  D = 'f64',
+  N = 'u64',
+  I = 'i32';
+const types = {
+  Float64: Float64Array,
+  Float32: Float32Array,
+  Int8: Int8Array,
+  UInt8: Uint8Array,
+  Int16: Int16Array,
+  UInt16: Uint16Array,
+  Int32: Int32Array,
+  UInt32: Uint32Array,
+  Int64: BigInt64Array,
+  UInt64: BigUint64Array,
+};
+function definitions(model, exchange) {
+  const defs = {};
+  function add(method, args = [], returns = I) {
+    defs['fmi3' + method] = { args: [P, ...args], returns };
+  }
+  if (exchange) {
+    add('InstantiateModelExchange', [P, P, B, B, P, P], P);
+    add('EnterEventMode');
+    add('EnterContinuousTimeMode');
+    add('SetTime', [D]);
+    add('UpdateDiscreteStates', [P, P, P, P, P, P]);
+    for (const method of [
+      'GetContinuousStates',
+      'SetContinuousStates',
+      'GetContinuousStateDerivatives',
+      'GetEventIndicators',
+    ])
+      add(method, [P, N]);
+    if (model.needsCompletedStep) add('CompletedIntegratorStep', [B, P, P]);
+  } else {
+    add('InstantiateCoSimulation', [P, P, B, B, B, B, P, N, P, P, P], P);
+    add('DoStep', [D, D, B, P, P, P, P]);
+  }
+  add('EnterInitializationMode', [B, D, D, B, D]);
+  add('ExitInitializationMode');
+  add('Reset');
+  add('Terminate');
+  add('FreeInstance', [], 'void');
+  for (const name of [...Object.keys(types), 'Boolean', 'String']) {
+    add('Get' + name, [P, N, P, N]);
+    add('Set' + name, [P, N, P, N]);
+  }
+  for (const action of ['Get', 'Set']) add(action + 'Binary', [P, N, P, P, N]);
+  if (model.serializedState) stateSymbols(add, 3);
+  return defs;
+}
+export function openFmi3Library(model, path, { name = 'trial', resourcePath } = {}) {
+  if (
+    process.platform !== 'linux' ||
+    process.arch !== 'x64' ||
+    !isAbsolute(path) ||
+    path.includes('\0')
+  )
+    throw new Error('expected an absolute Linux x86-64 shared library path');
+  const exchange = model.mode === 'ModelExchange';
+  const title = cString(name),
+    token = cString(model.instantiationToken),
+    resources = resourcePath === undefined ? null : cString(resourcePath);
+  const lib = dlopen(path, definitions(model, exchange)),
+    s = lib.symbols;
+  let component, log;
+  function close() {
+    if (component) s.fmi3FreeInstance(component);
+    component = null;
+    log?.close();
+    lib.close();
+  }
+  try {
+    log = new JSCallback(() => {}, { args: [P, I, P, P], returns: 'void' });
+    component = exchange
+      ? s.fmi3InstantiateModelExchange(title, token, resources, false, false, null, log.ptr)
+      : s.fmi3InstantiateCoSimulation(
+          title,
+          token,
+          resources,
+          false,
+          false,
+          false,
+          false,
+          null,
+          0,
+          null,
+          log.ptr,
+          null
+        );
+    if (!component) throw new Error('FMI 3 instantiation failed');
+  } catch (err) {
+    close();
+    throw err;
+  }
+  function call(name, ...args) {
+    if (!component) throw new Error('closed FMI 3 library');
+    const result = s['fmi3' + name](component, ...args);
+    if (result > 1 || result < 0) throw new Error(name + ' returned FMI status ' + result);
+    return result === 0 ? 'ok' : 'warning';
+  }
+  function get(type, r, out) {
+    if (r.length) call('Get' + type, r, r.length, out, out.length);
+    return out;
+  }
+  function set(type, r, values) {
+    if (r.length !== values.length) throw new RangeError('expected scalar values');
+    return r.length ? call('Set' + type, r, r.length, values, values.length) : 'ok';
+  }
+  const instance = {
+    enterInitializationMode: (tol, t, end) =>
+      call('EnterInitializationMode', tol !== undefined, tol ?? 0, t, end !== undefined, end ?? 0),
+    exitInitializationMode: () => call('ExitInitializationMode'),
+    terminate: () => call('Terminate'),
+    reset: () => call('Reset'),
+    getBoolean: (r) => Array.from(get('Boolean', r, new Uint8Array(r.length)), Boolean),
+    setBoolean: (r, v) => set('Boolean', r, Uint8Array.from(v, Number)),
+    getString: (r) =>
+      Array.from(get('String', r, new BigUint64Array(r.length)), (p) =>
+        String(new CString(Number(p)))
+      ),
+    setString(r, v) {
+      const strings = v.map(cString);
+      const result = set(
+        'String',
+        r,
+        BigUint64Array.from(strings, (b) => BigInt(ptr(b)))
+      );
+      for (const b of strings) b.fill(0);
+      return result;
+    },
+    getBinary(r) {
+      const sizes = new BigUint64Array(r.length),
+        pointers = new BigUint64Array(r.length);
+      if (r.length) call('GetBinary', r, r.length, sizes, pointers, r.length);
+      return Array.from(sizes, (n, i) =>
+        n
+          ? new Uint8Array(toArrayBuffer(Number(pointers[i]), 0, Number(n))).slice()
+          : new Uint8Array()
+      );
+    },
+    setBinary(r, v) {
+      if (r.length !== v.length) throw new RangeError('expected scalar binary values');
+      const data = v.map((bytes) => (bytes.length ? bytes.slice() : new Uint8Array(1)));
+      const result = r.length
+        ? call(
+            'SetBinary',
+            r,
+            r.length,
+            BigUint64Array.from(v, (b) => BigInt(b.length)),
+            BigUint64Array.from(data, (b) => BigInt(ptr(b))),
+            r.length
+          )
+        : 'ok';
+      for (const b of data) b.fill(0);
+      return result;
+    },
+  };
+  for (const [name, ArrayType] of Object.entries(types)) {
+    const suffix = name.replace('UInt', 'Uint');
+    instance['get' + suffix] = (r) => get(name, r, new ArrayType(r.length));
+    instance['set' + suffix] = (r, v) => set(name, r, v);
+  }
+  function vector(name, n) {
+    const data = new Float64Array(n);
+    if (n) call(name, data, n);
+    return data;
+  }
+  if (exchange) {
+    const n = model.continuousStates.length;
+    Object.assign(instance, {
+      setTime: (t) => call('SetTime', t),
+      setContinuousStates: (x) => call('SetContinuousStates', x, x.length),
+      getContinuousStates: () => vector('GetContinuousStates', n),
+      getContinuousStateDerivatives: () => vector('GetContinuousStateDerivatives', n),
+      getEventIndicators: () => vector('GetEventIndicators', model.eventIndicators),
+      enterEventMode: () => call('EnterEventMode'),
+      enterContinuousTimeMode: () => call('EnterContinuousTimeMode'),
+      updateDiscreteStates() {
+        const flags = Array.from({ length: 5 }, () => new Uint8Array(1)),
+          time = new Float64Array(1);
+        call('UpdateDiscreteStates', ...flags, time);
+        return {
+          newDiscreteStatesNeeded: !!flags[0][0],
+          terminateSimulation: !!flags[1][0],
+          nextEventTimeDefined: !!flags[4][0],
+          nextEventTime: time[0],
+        };
+      },
+      completedIntegratorStep(locked) {
+        const event = new Uint8Array(1),
+          end = new Uint8Array(1);
+        call('CompletedIntegratorStep', locked, event, end);
+        return { enterEventMode: !!event[0], terminateSimulation: !!end[0] };
+      },
+    });
+  } else
+    instance.doStep = (t, h, locked) => {
+      const event = new Uint8Array(1),
+        end = new Uint8Array(1),
+        early = new Uint8Array(1),
+        time = new Float64Array(1);
+      call('DoStep', t, h, locked, event, end, early, time);
+      return {
+        lastSuccessfulTime: time[0],
+        eventHandlingNeeded: !!event[0],
+        terminateSimulation: !!end[0],
+        earlyReturn: !!early[0],
+      };
+    };
+  if (model.serializedState) bindState(instance, call, 3);
+  return {
+    instance,
+    close() {
+      if (component) close();
+    },
+  };
+}

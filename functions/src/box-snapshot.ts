@@ -1535,6 +1535,7 @@ export function replayBoxRecording(
     | 'preSolve'
     | 'preContinuous'
     | 'continuousResponse'
+    | 'toiRefinement'
     | 'useContactDefaults'
     | 'simplexCache'
     | 'rotationIntegration'

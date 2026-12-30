@@ -202,6 +202,8 @@ export interface BoxReplayOptions {
   readonly proxyState?: BoxProxyState;
   /** Clip motion after a recorded frame and resolve contacts on the next frame, or split immediately (default). */
   readonly continuousResponse?: 'deferred' | 'immediate';
+  /** Refine fast-body stops within the native tolerance band in deferred replay. */
+  readonly toiRefinement?: 'conservative' | 'box';
   /** Report at detection (default), frame-end or in native sensor order with deferred sweeps. */
   readonly sensorTiming?: 'detection' | 'frame-end' | 'box';
   /** 'box' traverses each body's native shape list and target proxy trees.
@@ -880,7 +882,8 @@ function frame(
   boxTurn = false,
   mixed = false,
   sweepTree?: SpatialDiscovery,
-  islands?: BoxIslands
+  islands?: BoxIslands,
+  refine = false
 ) {
   if (dt <= 0 || count < 1 || count > 1024)
     throw new RangeError('invalid frame time or substep count');
@@ -896,7 +899,8 @@ function frame(
           sensors,
           bindings,
           hints,
-          sweepTree
+          sweepTree,
+          refine
         )
       : undefined;
   // An ordered step integrates all passes on the same anchors and
@@ -1248,6 +1252,19 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
   const decide = options.preContinuous ?? (world.dims === 3 ? options.preSolve : undefined);
   if (decide !== undefined && typeof decide !== 'function')
     throw new TypeError('expected preContinuous callback');
+  if (
+    options.toiRefinement !== undefined &&
+    options.toiRefinement !== 'box' &&
+    options.toiRefinement !== 'conservative'
+  )
+    throw new RangeError('invalid Box time of impact refinement');
+  if (
+    options.toiRefinement === 'box' &&
+    !mixed &&
+    !orderedSweeps &&
+    options.continuousResponse !== 'deferred'
+  )
+    throw new RangeError('Box time of impact refinement requires deferred CCD');
   const preContinuous =
     decide &&
     ((hit: ContinuousImpact) => {
@@ -1500,7 +1517,8 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
             boxTurn,
             mixed,
             orderedSweeps ? discovery : undefined,
-            islands
+            islands,
+            options.toiRefinement === 'box'
           );
           hits?.finish(afterFrame + 1);
           islands?.finish(frameDuration);

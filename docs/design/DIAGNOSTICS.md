@@ -663,6 +663,38 @@ For the [impact positions](../../functions/tests/fixtures/swept-boxes.csv), use 
 
 Both columns use deferred response. All hit decisions agreed with the native captures and [sweep caching](MOTION.md#reusing-a-search-during-a-continuous-step) left the final checksums unchanged on these recordings. The native engines refine a separating-axis root within a band. PhysJS advances using a conservative bound, so residual differences persist even with matching orientation updates.
 
+#### Refining the time of impact
+
+Set `toiRefinement: 'box'` on `replayBoxRecording` or `replayBoxCommands` to approximate the stopping point chosen by the Box engines. Select deferred CCD explicitly or through ordered replay. Keep the same option when restarting from an intermediate checkpoint.
+
+```ts
+const run = replayBoxRecording(bytes, {
+  constraintOrder: 'box',
+  toiRefinement: 'box',
+  preContinuous(hit) {
+    console.log(hit.shapeIdA, hit.shapeIdB, hit.fraction, hit.points[0].position);
+    return true;
+  },
+});
+```
+
+The default `'conservative'` setting retains the original sweep. The optional pass starts only after that sweep finds an impact. It tracks a separating axis through rotation and alternates bisection with secant estimates to place the core gap within 1.25 mm of the Box target. The solver checks the full geometry again after each projected root. The callback receives the updated fraction, point and normal and can veto the stop. This extra work is specific to recorded motion. Live scene sweeps are unchanged.
+
+The target stays at the pose used for the deferred sweep. A diverging normal, ambiguous root, error outside the tolerance band or correction exceeding 1 cm of bounded core travel keeps the conservative hit. Initial overlap handling stays in effect. Segment and triangle targets keep their existing witnesses for face and ghost-edge tests. A reduced host margin can also prevent refinement. The pass cannot add a hit missing from the conservative sweep.
+
+[Replay tests](../../functions/tests/box-toi.test.ts) compare 128 shots from Box2D 3.2.0 and Box3D 0.1.0. The original [straight plates](../../functions/tests/fixtures/swept-boxes.csv) use the same Box turn settings as above. The [tilted plates](../../functions/tests/fixtures/tilted-plates.csv) use a 10 ms stationary step followed by 20 ms at 95 m/s along X, with boxes and capsules spinning between −36 and 33 rad/s. In 3D the plates rotate about a tilted axis. A second unobstructed world supplies the end poses for standalone native time-of-impact queries.
+
+| Recording | Matched hit or miss decisions | Peak X error before refinement | Peak X error after refinement |
+| --- | ---: | ---: | ---: |
+| Box2D straight | 32/32 | 1.9505 mm | 0.098 µm |
+| Box3D straight | 32/32 | 1.1831 mm | 0.076 µm |
+| [Box2D tilted](../../functions/tests/fixtures/tilted-plates.b2rec) | 32/32 | 1.363 mm | 10.70 µm |
+| [Box3D tilted](../../functions/tests/fixtures/tilted-plates.b3rec) | 31/32 | 5.562 mm | 4.30 µm |
+
+The error columns compare shots with matching decisions. On those tilted shots, the refined motion fractions differed from direct native queries by less than 6.8 × 10⁻⁶. The 54 shared callback points and normals agreed within 5.5 µm and 3.5 × 10⁻⁵ per component. TypeScript and WASM matched on replay, including a checkpoint between the stationary and moving frames.
+
+**Box3D tilted lane 30** illustrates why the extra pass keeps the conservative hit. Both the standalone native query and the recorded step missed a spinning capsule, which finished at X = 0.65 m. At fraction 184/256 the native shape distance query measured 7.496 mm of penetration, beyond the 5 mm target. PhysJS clipped the capsule at fraction 0.7043954 and X = 0.0883513 m with either setting. Including this different decision gives a maximum X difference of 0.562 m.
+
 ### Deferred impacts
 
 To reproduce the frame timing of [Box2D](https://github.com/erincatto/box2d/blob/v3.2.0/src/solver.c) and [Box3D](https://github.com/erincatto/box3d/blob/v0.1.0/src/solver.c), pass the following options to `replayBoxCommands` or `replayBoxRecording`.

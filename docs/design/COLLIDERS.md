@@ -251,7 +251,7 @@ Duplicate cells contribute volume once. An empty grid can receive cells later. `
 
 `combineVoxelStates(world, a, b, shift)` links two disjoint grids on one body or on separate bodies with parallel, equally oriented local axes. Match their cell sizes, sensor and enabled flags, contact skins and collision and solver masks. Their world origins must differ by whole cells measured along those axes. The optional shift is the origin of B relative to A in cell units. PhysJS checks a supplied shift against those origins. A link is bidirectional. Editing either chunk updates the other's covered faces automatically. Use `separateVoxelStates` to break a link. Removing a grid with `removeVoxelGrid` also exposes its neighbors' boundary faces. Removing the owner body removes all its grids and releases their neighbors.
 
-Each owner keeps its own mass, inertia, collider handles and motion. A link records the relative alignment and has no mechanical effect on the two bodies. They can still collide with each other. A gap, relative rotation or disabled neighbor exposes the shared patches to other objects. When two linked owners align at another whole-cell offset, the solver finds the new shared faces at the sampled poses. Fractional shifts, edge touches and corner touches leave those faces exposed.
+Each owner keeps its own mass, inertia, collider handles and motion. A lattice link records the relative alignment and has no mechanical effect on the two bodies. They can still collide with each other. A gap, relative rotation or disabled neighbor exposes the shared patches to other objects. When two linked owners align at another whole-cell offset, the solver finds the new shared faces at the sampled poses. Fractional shifts, edge touches and corner touches leave those faces exposed.
 
 #### Moving lattice offsets
 
@@ -269,6 +269,42 @@ The contact filter rejects a normal that points through a face patch covered by 
 - Use `getBodyVoxelGrids` and `getVoxelColliders` for ownership lookup. A packed box keeps its handle while its lower corner remains the start of a box. Keep the grid handle across edits and look up its current parts again after splits and merges.
 - `setVoxelGridSettings` patches material, density and interaction settings for the whole grid. Direct changes to an owned collider are rejected. Separate linked chunks before changing a shared interaction setting to an incompatible value. After applying matching settings to both, link them again.
 - A successful edit retires affected contact geometry and impulses, wakes affected physical bodies and preserves pair history for the next event update. Invalid edits leave the world unchanged. World and scenario checkpoints include the occupied cells, packed solids and links.
+
+#### Fractional offsets and rotated surfaces
+
+Use `linkVoxelSurfaces(world, a, b)` when the two grids have different cell pitches, a fractional offset along the seam, or different local axes. For example, the [voxel surface scene](../../examples/voxel-surfaces.yaml) joins a tile turned 90° to an upright tile with a shallower foundation. Their upper surfaces meet at X = 0. A box can move across the joint without striking an internal vertical wall.
+
+```ts
+import {
+  addBody, addVoxelGrid, createWorld, linkVoxelSurfaces,
+} from '@danielsimonjr/physjs';
+
+const world = createWorld({ dims: 2, gravity: [0, -10] });
+const west = addBody(world, {
+  type: 'static', position: [0, -1.25], rotation: [Math.PI / 2],
+});
+const east = addBody(world, { type: 'static', position: [0, -1] });
+const a = addVoxelGrid(world, west, [[0, 0]], [1.25, 3]);
+const b = addVoxelGrid(world, east, [[0, 0]], [3, 1]);
+linkVoxelSurfaces(world, a, b);
+```
+
+- A surface link can join two grids on the same body or on separate moving bodies. Match the same interaction settings as for a lattice link. The grids retain separate occupancy, mass and collider handles. The link applies no forces and leaves collisions between the owners intact.
+- Opposing faces must share a plane and overlap over positive length in 2D or area in 3D. For a rotated footprint the filter tests the actual witness in the neighboring box's local axes. It keeps exposed ledges and exterior normals. A gap, a pure point or edge touch in 3D, or volumetric overlap during motion leaves that pair of faces exposed. Near machine precision the separating-axis test allows roundoff up to one millionth of the smallest box half extent. It cannot weld a crack or merge overlapping solids.
+- Creating a link or editing occupancy checks the packed boxes for overlap at their current poses before committing. A failed check leaves both grids intact. During motion the solver samples the current poses, including both owners at the candidate time for continuous collision. A disabled, excluded or body-type-incompatible neighbor cannot hide the face in that contact. A sliding cast respects its query exclusions. Ordinary solid queries still see the underlying boxes.
+- `getVoxelGrid` lists surface links in both `neighbors` and `surfaceNeighbors`. Use `separateVoxelStates` before switching link modes. `realignVoxelStates` applies only to lattice links. The surface mode evaluates neighboring packed boxes on demand and bypasses manifold recycling for affected pairs. A link or occupancy edit can check every pair of packed boxes across that boundary. For aligned chunks `combineVoxelStates` can reuse the stored face patches.
+
+The [surface tests](../../functions/tests/voxel-surfaces.test.ts) compare [Rapier 2D and 3D 0.21.0 measurements](../../functions/tests/fixtures/rapier-voxel-surfaces.json) from a 0.5 m frictionless box with locked rotation. Its centre starts at X = −0.75 m, Y = 0.25 m, moving at 2 m/s over a level floor under 10 m/s² downward gravity. Run 45 steps at 60 Hz. The floor spans X from −3 to 3 m with a boundary at zero. In 3D its width is 2 m about Z = 0, increased to 2.5 m on the deeper left tile.
+
+| Floor geometry | Rapier final X | PhysJS with surface link |
+| --- | ---: | ---: |
+| One continuous voxel, or two equal tiles combined at a one-cell shift | 0.7499993 m | Used as the continuous-floor reference |
+| Left tile 1.25 m deep, right tile 1 m deep | −0.25 m | 0.75 m |
+| Same depths with the left tile turned 90° about Z | −0.25 m | 0.75 m |
+
+Rapier's link API takes integer shifts between matching grids. The unequal tiles were measured as separate native colliders, where the box snagged. PhysJS surface links extend this case to a continuous floor. For both linked layouts the sampled X and Y positions agreed with both native continuous-floor controls within 1 µm and 40 µm respectively, and velocity components within 0.000001 m/s. These bounds cover every fifth step in these scenes. With links omitted, the PhysJS 3D slider snagged and the 2D slider crossed.
+
+An independent footprint check casts a ball of radius 0.025 m from X = 0.5 m by −1 m against a single fixed voxel ending at X = 0. The planar tile is turned 90°. In 3D the end face is a unit square rotated 45° about X. Seven of 14 casts hit, with time fractions within 0.000002 of the native values. At all 14 sampled positions PhysJS suppressed the opposing face exactly where the independent cast found coverage. The samples avoid grazing contacts.
 
 ### Moving voxel corners
 

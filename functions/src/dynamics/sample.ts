@@ -89,16 +89,20 @@ export function loadSample(
     out[SAMPLE_LAYOUT.linear + k] =
       world.gravity[k]! * gravityScale + fields.force[slot * LINEAR + k]! * inverseMass;
   }
-  const at = slot * ANGULAR;
-  if (anyNonZero(fields.torque, at, ANGULAR)) {
-    const q = Array.from(fields.rotation.subarray(slot * ORIENTATION, (slot + 1) * ORIENTATION));
-    const inverseInertia = Array.from(fields.inverseInertia.subarray(at, at + ANGULAR));
-    const torque = Array.from(fields.torque.subarray(at, at + ANGULAR));
-    out.set(
-      worldInverseInertia(q, inverseInertia, torque, locksAt(world, slot)?.rotation),
-      SAMPLE_LAYOUT.angular
-    );
-  }
+  const alpha = torqueAcceleration(world, slot);
+  if (alpha) out.set(alpha, SAMPLE_LAYOUT.angular);
+  if (world.integrator === 'gyroscopic-euler') return;
   out[SAMPLE_LAYOUT.linearFactor] = 1 / (1 + dt * fields.linearDamping[slot]!);
   out[SAMPLE_LAYOUT.angularFactor] = 1 / (1 + dt * fields.angularDamping[slot]!);
+}
+
+/** Share the projected principal-axis transform with the WASM packer. */
+export function torqueAcceleration(world: World, slot: number) {
+  const { fields } = world.bodies;
+  const at = slot * ANGULAR;
+  if (!anyNonZero(fields.torque, at, ANGULAR)) return;
+  const q = Array.from(fields.rotation.subarray(slot * ORIENTATION, (slot + 1) * ORIENTATION));
+  const inverseInertia = Array.from(fields.inverseInertia.subarray(at, at + ANGULAR));
+  const torque = Array.from(fields.torque.subarray(at, at + ANGULAR));
+  return worldInverseInertia(q, inverseInertia, torque, locksAt(world, slot)?.rotation);
 }

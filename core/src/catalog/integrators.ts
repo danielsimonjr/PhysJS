@@ -25,6 +25,7 @@ export interface IntegratorRecord {
 export const INTEGRATOR_CATALOG = deepFreeze([
   { name: 'semi-implicit-euler', order: 1, symplectic: true, evaluations: 1 },
   { name: 'angular-momentum', order: 1, symplectic: false, evaluations: 1 },
+  { name: 'gyroscopic-euler', order: 1, symplectic: false, evaluations: 1 },
 ] as const satisfies readonly IntegratorRecord[]);
 
 /** An integrator name: one of {@link INTEGRATOR_CATALOG}. */

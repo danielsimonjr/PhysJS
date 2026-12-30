@@ -57,7 +57,7 @@ import {
   totalResistance,
   type RollingBlock,
 } from './rolling';
-import { isPlanar, PlanarGraph } from './box-planar';
+import { currentFrame, isPlanar, PlanarGraph } from './box-planar';
 import { NormalResponse, type ContactResponse } from './contact-response';
 
 /** One combine function per `CombineRule`. */
@@ -103,6 +103,10 @@ export interface Row {
   readonly mass: number;
   /** Another (already scaled) Jacobian pair sharing this row's impulse. */
   readonly coupled?: Row;
+  /** Symmetric inverse mass (xx, xy, yy) for two adjacent planar rows. */
+  planarBlock?: readonly [number, number, number];
+  /** Radial impulse cap for a pair of planar motor or spring rows. */
+  planarDrive?: { limit: number; gain?: number };
   /** A plain ordinal survives island partitioning and worker cloning. */
   planar?: { order: number; gain?: number; normal?: true };
   /** First row of three consecutive Cartesian anchor constraints only. */
@@ -609,8 +613,9 @@ export function prepareConstraints(
 ) {
   const { iterations, baumgarte, slop, restitutionThreshold, warmStartRadius } =
     world.solver.options ?? SOLVER_DEFAULTS;
-  const warmStart = world.solver.options?.warmStart ?? true;
-  const planar = isPlanar(response) ? new PlanarGraph(world, dt, jointResponse) : undefined;
+  const frame = currentFrame(response);
+  const warmStart = !!frame || (world.solver.options?.warmStart ?? true);
+  const planar = isPlanar(response) ? new PlanarGraph(world, dt, jointResponse, frame) : undefined;
   const relaxation = response && new NormalResponse(dt, response, world.dims);
   const bodies = new Map<number, SolverBody>();
   const bodyOf = (handle: BodyHandle) => {
@@ -701,8 +706,10 @@ export function prepareConstraints(
       warmStart && (rolling || spinning || coefficient || patch) ? [] : undefined;
     const rows = m.points.map((point, index): PointRows => {
       const source = patch?.sources[index] ?? m;
-      const penetration = patch ? point.depth + patch.restOffset : point.depth;
-      const depth = patch?.moving && Math.abs(penetration) < 1e-12 ? 0 : penetration;
+      const sample = frame?.anchors.get(point.position);
+      const travel = sample?.travel ?? 0;
+      const penetration = patch ? point.depth + patch.restOffset : point.depth - travel;
+      const depth = (patch?.moving || frame) && Math.abs(penetration) < 1e-12 ? 0 : penetration;
       const stiffness = world.solver.options?.contactStiffness;
       const damping = world.solver.options?.contactDamping ?? 0;
       const compliance =
@@ -723,7 +730,15 @@ export function prepareConstraints(
         }
         return Math.max(bounce, recovery);
       };
-      const unilateral = patchRow(a, b, normal, point.position, normalTarget, arms?.[index]);
+      const unilateral = patchRow(
+        a,
+        b,
+        normal,
+        point.position,
+        normalTarget,
+        sample?.arms ?? arms?.[index]
+      );
+      if (sample) approachSpeed = sample.approachSpeed;
       const compliant = relaxation
         ? relaxation.prepare(
             unilateral,
@@ -731,7 +746,8 @@ export function prepareConstraints(
             restitution,
             approachSpeed,
             restitutionThreshold,
-            fixed
+            fixed,
+            sample?.normal.impulse
           )
         : compliance > 0 && unilateral.mass > 0
           ? { ...unilateral, mass: 1 / (1 / unilateral.mass + compliance), softness: compliance }
@@ -741,8 +757,8 @@ export function prepareConstraints(
         const recycled = patch?.recycled?.[index];
         const current: CachedImpulse = {
           position: point.position,
-          localA: recycled?.localA ?? anchor(a, point.position),
-          localB: recycled?.localB ?? anchor(b, point.position),
+          localA: sample?.localA ?? recycled?.localA ?? anchor(a, point.position),
+          localB: sample?.localB ?? recycled?.localB ?? anchor(b, point.position),
           ...(patch &&
             patch.restOffset !== 0 && {
               meshAnchor: recycled?.meshAnchor ?? {
@@ -796,7 +812,7 @@ export function prepareConstraints(
             t1,
             center ?? point.position,
             () => (belt ? dot(belt, t1) : 0),
-            centralArms
+            sample?.arms ?? centralArms
           ),
           patchRow(
             a,
@@ -804,7 +820,7 @@ export function prepareConstraints(
             t2,
             center ?? point.position,
             () => (belt ? dot(belt, t2) : 0),
-            centralArms
+            sample?.arms ?? centralArms
           ),
         ],
         friction,
@@ -964,6 +980,10 @@ export function prepareConstraints(
               speed(index) {
                 const point = points[index]!;
                 if (!planar && !point.centralPatch) return;
+                if (frame) {
+                  const sample = frame.anchors.get(point.position)!;
+                  return (frame.travel(sample) - sample.travel) / dt;
+                }
                 // A finite turn changes the contact gap even when the first-order
                 // projection of a corner's angular velocity is zero.
                 const { a, b, linear } = point.normal;
@@ -1230,10 +1250,95 @@ function biasedDelta(delta: number, impulse: number, gain: number) {
   return gain === 0 ? 0 : delta - (delta + impulse) / (1 + gain);
 }
 
-function solvePlanarRows(rows: Row[]) {
+/** Inverse effective mass for orthogonal planar constraints sharing an
+ * anchor. Locked and singular axes keep their individual projections. */
+export function planarInverse(x: Row, y: Row): NonNullable<Row['planarBlock']> {
+  const k =
+    dot(x.angularA, applyInverseInertia(x.a, y.angularA)) +
+    dot(x.angularB, applyInverseInertia(x.b, y.angularB));
+  const det = 1 - k * k * x.mass * y.mass;
+  return det > 1e-10
+    ? [x.mass / det, (-k * x.mass * y.mass) / det, y.mass / det]
+    : [x.mass, 0, y.mass];
+}
+
+/** Couple the transverse rail and spin constraints at the moving anchor. */
+export function couplePlanarGuide(transverse: Row, spin: Row) {
+  if (!transverse.mass || !spin.mass) return;
+  const matrix = planarInverse(transverse, spin);
+  if (matrix[1]) transverse.planarBlock = matrix;
+}
+
+function solvePlanarBlock(x: Row, y: Row) {
+  const [xx, xy, yy] = x.planarBlock!;
+  const a = x.target - rowSpeed(x),
+    b = y.target - rowSpeed(y);
+  const drive = x.planarDrive;
+  function increment(row: Row, value: number) {
+    const gain = drive?.gain ?? row.planar?.gain;
+    return gain === undefined ? value : biasedDelta(value, row.impulse, gain);
+  }
+  let dx = increment(x, xx * a + xy * b),
+    dy = increment(y, xy * a + yy * b);
+  if (drive) {
+    // Bound the total impulse in the plane after applying both coupled
+    // corrections. Each drive has its own budget and accumulated impulse.
+    const ux = x.impulse + dx,
+      uy = y.impulse + dy;
+    const magnitude = Math.hypot(ux, uy);
+    if (magnitude > drive.limit) {
+      const factor = drive.limit / magnitude;
+      dx = ux * factor - x.impulse;
+      dy = uy * factor - y.impulse;
+    }
+  }
+  applyImpulse(x, dx);
+  x.impulse += dx;
+  applyImpulse(y, dy);
+  y.impulse += dy;
+}
+
+/** Evaluate two independent scalar projections. The host still scatters
+ * through the normal inertia and mobility paths. */
+export type PairProjector = (left: Row, right: Row, normals: boolean) => void;
+
+function conflict(a: SolverBody, b: SolverBody) {
+  // Include read-after-write hazards through one-way dominance views.
+  return a.slot === b.slot && (takesImpulse(a) || takesImpulse(b));
+}
+
+function independent(a: Row, b: Row) {
+  return (
+    !a.block &&
+    !b.block &&
+    !a.planarBlock &&
+    !b.planarBlock &&
+    !a.coupled &&
+    !b.coupled &&
+    !conflict(a.a, b.a) &&
+    !conflict(a.a, b.b) &&
+    !conflict(a.b, b.a) &&
+    !conflict(a.b, b.b)
+  );
+}
+
+function solvePlanarRows(rows: Row[], pair?: PairProjector) {
   for (let i = 0; i < rows.length; i++) {
     const row = rows[i]!;
-    if (row.block) {
+    const next = rows[i + 1];
+    if (
+      pair &&
+      next &&
+      row.planar?.gain === undefined &&
+      next.planar?.gain === undefined &&
+      row.planar?.normal === next.planar?.normal &&
+      independent(row, next)
+    ) {
+      pair(row, next, !!row.planar?.normal);
+      i++;
+    } else if (row.planarBlock) {
+      solvePlanarBlock(row, rows[++i]!);
+    } else if (row.block) {
       solveAnchor(row, rows[i + 1]!, rows[i + 2]!, row.block);
       i += 2;
     } else if (row.planar?.gain !== undefined) {
@@ -1252,13 +1357,26 @@ function solvePlanarRows(rows: Row[]) {
   }
 }
 
+function simplePoint(p: PointRows) {
+  return !p.cone && !p.centralPatch && !p.rolling && !p.resistance.length;
+}
+function finishPoint(p: PointRows) {
+  if (!p.cone && !p.frictionAfterMotion) solveTangents(p);
+  if (!p.rollingAfterMotion && (p.rolling || p.resistance.length))
+    sweepResistance(p, rowSpeed, applyResistance);
+}
+
 /** One ordinary sweep can also alternate with reduced-coordinate contacts.
  * The same row objects retain their impulses until final readback. */
-export function rigidSweeps({ joints, points }: SolverBatch) {
+export function rigidSweeps({ joints, points }: SolverBatch, pair?: PairProjector) {
   function solveJoints() {
     for (let i = 0; i < joints.length; i++) {
       const row = joints[i]!;
-      if (row.block) {
+      const next = joints[i + 1];
+      if (pair && next && independent(row, next)) {
+        pair(row, next, false);
+        i++;
+      } else if (row.block) {
         solveAnchor(row, joints[i + 1]!, joints[i + 2]!, row.block);
         i += 2;
       } else project(row, row.lower ?? -Infinity, row.upper ?? Infinity);
@@ -1273,22 +1391,35 @@ export function rigidSweeps({ joints, points }: SolverBatch) {
   let initial = true;
   function sweep() {
     if (planar) {
-      if (initial) solvePlanarRows(planar);
+      if (initial) solvePlanarRows(planar, pair);
       initial = false;
       return;
     }
     solveJoints();
-    for (const p of points) {
+    for (let i = 0; i < points.length; i++) {
+      const p = points[i]!;
       // Box3D executes one soft compression pass per substep, then a hard
       // relaxation after integration. Further passes redistribute the load.
       if (p.centralPatch && !initial) continue;
-      if (p.cone) solveCone(p, p.cone);
-      else {
-        project(p.normal, 0, Infinity);
-        if (!p.frictionAfterMotion) solveTangents(p);
+      const next = points[i + 1];
+      // Two independent bodies may share a fixed support. Keep coupled
+      // rolling blocks, cone projections and shared patches in scalar order.
+      if (
+        pair &&
+        next &&
+        simplePoint(p) &&
+        simplePoint(next) &&
+        independent(p.normal, next.normal)
+      ) {
+        pair(p.normal, next.normal, true);
+        finishPoint(p);
+        finishPoint(next);
+        i++;
+      } else {
+        if (p.cone) solveCone(p, p.cone);
+        else project(p.normal, 0, Infinity);
+        finishPoint(p);
       }
-      if (!p.rollingAfterMotion && (p.rolling || p.resistance.length))
-        sweepResistance(p, rowSpeed, applyResistance);
     }
     initial = false;
   }
@@ -1316,18 +1447,19 @@ export function rigidSweeps({ joints, points }: SolverBatch) {
 }
 
 /** The same ordered projected Gauss-Seidel sweeps run in either execution mode. */
-export function solveRows(batch: SolverBatch) {
+export function solveRows(batch: SolverBatch, pair?: PairProjector) {
   // A worker may own several islands with different budgets. Repartition
   // only jobs that request extra sweeps and keep a single order otherwise.
   const requested = (row: Row): boolean =>
     !!(row.a.extra || row.b.extra || (row.coupled && requested(row.coupled)));
   if (batch.joints.some(requested) || batch.points.some((p) => requested(p.normal))) {
-    for (const island of partition(batch)) solveIsland(island, island.iterations + island.extra);
-  } else solveIsland(batch, batch.iterations);
+    for (const island of partition(batch))
+      solveIsland(island, island.iterations + island.extra, pair);
+  } else solveIsland(batch, batch.iterations, pair);
 }
 
-function solveIsland(batch: SolverBatch, iterations: number) {
-  const solver = rigidSweeps(batch);
+function solveIsland(batch: SolverBatch, iterations: number, pair?: PairProjector) {
+  const solver = rigidSweeps(batch, pair);
   for (let i = 0; i < iterations; i++) solver.sweep();
   const rebound = solver.rebound();
   if (rebound.active) for (let i = 0; i < iterations; i++) rebound.sweep();

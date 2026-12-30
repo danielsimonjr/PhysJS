@@ -284,7 +284,19 @@ Each `scene` records four native `World_CollideMover` queries with masks 1, 3, 7
 
 ## Integration and contacts
 
-Choose `integrator: 'angular-momentum'` for free precession of an asymmetric rigid body with finite principal moments. This variant transports spatial angular momentum through the orientation update, estimating angular velocity at the midpoint. Its translational update remains first-order semi-implicit Euler. The WASM factory delegates this integrator to the TypeScript path.
+Choose `integrator: 'angular-momentum'` for free precession of an asymmetric rigid body with finite principal moments. This variant transports spatial angular momentum through the orientation update, estimating angular velocity at the midpoint. Its translational update remains first-order semi-implicit Euler. The [WASM builds](WASM.md#spin-under-changing-loads) share the MathTS midpoint calculation with TypeScript.
+
+### Gyroscopic Euler and damping order
+
+Set `world.integrator` to `gyroscopic-euler` in a JSON or YAML scenario, or pass `integrator: 'gyroscopic-euler'` to `createWorld`. The default remains `semi-implicit-euler`. All three choices support TypeScript, scalar WASM and SIMD WASM.
+
+After applying forces and torques, rotate angular velocity into the principal frame. With angular velocity ω, diagonal moments I and angular momentum L = Iω, form a trial vector L′ = L − Δt (ω × L). Scale L′ to the length of L and transform I⁻¹L′ back to the world frame. Solve the contacts and joints using the corrected velocity. Advance the pose before applying the damping factors 1 / (1 + c Δt) to the final linear and angular velocities. This also changes the travel of damped bodies in 2D. The spin correction applies to 3D dynamic bodies with finite positive principal moments and free rotation. Locks still project the permitted motion. A continuous sweep recovers the turn before damping, including complete revolutions.
+
+This explicit update follows the [Rapier correction](https://github.com/dimforge/rapier/blob/475caa3ff4646fd9a796b67d14116256f4962bc7/src/dynamics/rigid_body.rs) and the [order of substep operations](https://github.com/dimforge/rapier/blob/475caa3ff4646fd9a796b67d14116256f4962bc7/src/dynamics/solver/staged_island_solver/worker.rs). Normalizing the momentum preserves its magnitude during the correction. Energy and world direction can drift. Use a shorter step for rapid precession.
+
+The [132 Rapier samples](WASM.md#spin-under-changing-loads) compare both integrators with identical inputs. At 120 Hz, the maximum driven 3D angular velocity difference fell from 0.02401 to below 0.000098 rad/s. The peak damped position difference fell from 1.007 mm to below 1.08 µm. At 480 Hz the largest angular velocity difference across all gyroscopic Euler cases was below 0.000106 rad/s. The reference uses single precision. [Tests](../../functions/tests/gyroscopic-euler.test.ts) cover the post-torque momentum length, prescribed kinematics, planar damping, full-turn CCD, and scenario replay.
+
+### Contact response
 
 Normal contacts default to hard impulse constraints. Set `solver: { contactStiffness: 20000, contactDamping: 120 }` to solve a unilateral spring and damper implicitly at each touching point. Units are N/m and N s/m. Damping controls energy loss in this mode. Tangential impulses are projected onto the Coulomb disk. Optional rolling and spinning friction coefficients in metres cap angular impulses relative to normal impulse.
 
@@ -389,7 +401,7 @@ const relaxed = getJointReaction(world, weld);    // force X about 11.09 N
 ```
 
 - `box2DJointEvents` reads a snapshot of the last completed ordered step. It returns one record per qualifying joint in handle order with `step`, `joint`, `force` in N and `torque` in N·m. The two loads are magnitudes. A joint qualifies when either supplied threshold is met or exceeded. Thresholds must be finite and nonnegative. Omit the map to inspect all solved joints, including zero loads. An empty map selects none. Calling this function leaves the reports available. It is separate from `drainEvents` and does not detach a joint.
-- `getJointReaction` gives the final signed force and couple after the velocity correction. The ordinary `breakForce` and `breakTorque` checks still use this reaction. Box2D's revolute event torque excludes the independent angular spring. Reaction readback can include the spring contribution.
+- `getJointReaction` gives the final signed force and couple after the velocity correction. The ordinary `breakForce` and `breakTorque` checks still use this reaction. In ordered mode the hinge torque and prismatic force exclude the independent axial spring. Use `getJointReaction(world, joint, 'spring')` for that contribution. Wheel reactions include suspension force.
 - Pass the hooks on each step. The default contact response uses 30 Hz, damping ratio 10, a recovery speed cap of 3 m/s, two restitution passes and propagation off. Override these with `hertz`, `dampingRatio`, `maxSpeed`, `restitutionIterations` and `propagate`. Joint recovery defaults to 60 Hz and damping ratio 2. The step's `jointResponse` map can override them per joint.
 - Snapshots preserve the assignments, compression loads and relaxed joint impulses. Reapply the hooks after restoring. Skipping the hooks returns to ordinary PhysJS scheduling and clears the ordered reports. The recording importer keeps its own [joint event and weld policies](DIAGNOSTICS.md#common-joint-tuning-and-threshold-events).
 
@@ -397,9 +409,35 @@ const relaxed = getJointReaction(world, weld);    // force X about 11.09 N
 
 Each manifold or joint is one item in a 24-colour graph. Items in a regular colour cannot share a dynamic body. The solver reserves surviving assignments before inserting new items. Dynamic pairs take the first available colour from 0 through 19. A pair with a static or kinematic endpoint takes the last free colour from 22 down to 1. Overflow uses colour 23 and runs first. This follows the [Box2D 3.2.0 constraint graph](https://github.com/erincatto/box2d/blob/v3.2.0/src/constraint_graph.c). New joints precede new contacts, which use PhysJS detection order. Group assignments can differ when native allocation, sleeping or filtering changes insertion order.
 
-One ordered call performs one biased sweep, integrates motion and relaxes the constraints in the same order. It replaces the ordinary iteration count for that call. Each manifold relaxes its normal loads before rolling and sliding friction. Joint anchors use the integrated poses in the second sweep. Restitution limits the returned impulse to the coefficient times the available compression, including any additional compression during propagation. Warm starting reuses compatible relaxed impulses. Turning it off retains the graph order.
+By default one ordered call performs one biased sweep, integrates motion and relaxes the constraints in the same order. It replaces the ordinary iteration count for that call. Each manifold relaxes its normal loads before rolling and sliding friction. Joint anchors use the integrated poses in the second sweep. Restitution limits the returned impulse to the coefficient times the available compression, including any additional compression during propagation. Warm starting reuses compatible relaxed impulses. Turning it off retains the graph order.
 
-This mode targets discrete 2D rigid worlds with `fixed`, `distance` and `revolute` joints. `filter` joints and external `spring` loads can coexist. Other joint families, mimic and shaft couplings, cone friction and extra per-body sweeps or substeps are rejected. The tests cover velocity motors and rigid locks. Servo, stop and explicit spring settings retain PhysJS row construction. The graph uses scalar arithmetic and individual calls refresh collision geometry. A sequence of calls can therefore differ from one native step with several internal substeps. Sensor timing and continuous impact scheduling keep their existing PhysJS behavior.
+This mode supports discrete 2D rigid worlds with the nine [Box2D 3.2.0 joint families](https://github.com/erincatto/box2d/blob/v3.2.0/include/box2d/types.h). Use `fixed` for a weld, or select `distance`, `revolute`, `prismatic`, `wheel`, `motor`, `mover`, `pogo` or `filter` directly. A prismatic joint first solves its spring, drive and stops along the guide, then couples the transverse constraint and angular lock in a two-axis solve. A wheel applies its angular motor before suspension, travel stops and transverse constraint. External `spring` loads can coexist. Other joint families, mimic and shaft couplings, cone friction and extra per-body sweeps or substeps are rejected.
+
+### Planar motor, mover and pogo joints
+
+- A `motor` solves its angular spring and velocity drive first, followed by its linear spring and velocity drive. Each linear channel solves X and Y together at the moving anchor points. The vector magnitudes have separate `maxSpringForce` and `maxMotorForce` caps. A velocity-only drive holds its effective mass for the frame. A linear spring refreshes that mass for both channels as the anchors move. The event uses the combined load. Use `getJointReaction(world, joint, 'motor')` or `'spring'` to see the separate relaxed contributions.
+- A `mover` drives the relative velocity of the body centres. Its `maxVelocityForce` is a pair of independent X and Y force caps. Offset anchors produce no spin. Call `setMoverDrive` between steps to change the target and caps.
+- A `pogo` measures length along the up axis of body B and applies force along the supplied world normal. Both directions and the effective mass stay fixed during the frame. Each biased pass advances the internal spring speed and moves the bodies. Relaxation then aims for zero relative speed along the normal, within the tension and compression caps. This allows a mover to climb a step without keeping the corrective speed. `getPogoState` returns the current projected length, internal speed and relaxed impulse. `setPogoSpring` with zero hertz holds the internal speed and clears the impulse on the next solve.
+- A `filter` joint, a disabled pogo spring and a motor with all channels off still occupy a graph colour when active. Their load is zero, so a zero threshold reports them. Ordinary PhysJS scheduling and spring motion remain available by omitting the hooks.
+
+### Multiple substeps per contact update
+
+Set `substeps` to a positive integer to keep the current contact graph through several integration passes. For example, with the world and subscriptions above, advance a single frame and inspect the first crossing for each joint.
+
+```ts
+const fourPasses = box2DContactHooks(world, { substeps: 4 });
+step(world, 0.01, fourPasses);
+for (const { joint, step, substep, force, torque } of box2DJointEvents(world, limits)) {
+  console.log(joint, step, substep, force, torque);
+}
+```
+
+- Detection, `filter`, `preSolve`, pair transitions and sleeping run once per frame. Force and torque act throughout the interval. Position targets interpolate to each boundary. Contact normals and moment arms stay fixed while the solver recomputes separation from the moving local witnesses. Angular integration uses a normalized increment and caps free spin at π / (4 × frame duration) rad/s before applying constraint impulses.
+- Every pass uses the previous relaxed impulses, even when `warmStart: false` prevents carry between frames. Restitution runs at the end with compression accumulated over the frame. Hit and force events combine all substep impulses. The force denominator is the outer duration. `world.time` and `world.steps` advance once.
+- `postSolve` receives each point per pass, including `substep.offset` and `substep.dt` in seconds, after the whole frame commits. `profile` receives one summary with point, row and job totals. The ordinary stepper, WASM steppers and worker pool use the same schedule.
+- When `substeps > 1`, `box2DJointEvents` includes a one-based `substep`. It returns the first qualifying load for each joint, sorted by handle. Omitting the subscription map selects the first solved load. A snapshot preserves the latest frame's samples, so different thresholds can be tested after restoring. This costs one sample per solved joint per pass. `getJointReaction` reads the final relaxed pass. Break limits are evaluated after each pass.
+
+Each new call to `step` refreshes the geometry. Several individual calls can give different results from one call with several substeps, especially near a new impact or a contact that disappears during motion. The fixed graph cannot discover a new pair outside the contact margin until the next call. Continuous impact detection and sensors retain PhysJS timing. Servo, stop prediction and explicit spring settings use PhysJS row construction. Rotation, moving guide mass, friction and limit transitions can diverge from native arithmetic.
 
 ### Box2D 3.2.0 impact measurements
 
@@ -416,3 +454,39 @@ All 160 occupied-colour masks and all 180 subscription decisions agreed, includi
 | Joint torque | 0.0004 N·m | 0.0004 N·m |
 
 The largest position difference occurs with the pivot 0.15 m above the line through two moving disk centres. These results measure short impacts. Large turns, long contact chains, multiple points per manifold and mixed loading can amplify differences in collision geometry and integration.
+
+### Box2D 3.2.0 four-substep measurements
+
+The [substep tests](../../functions/tests/box2d-substeps.test.ts) compare [260 native frames](../../functions/tests/fixtures/box2d-substeps.txt) from 26 scenes. Each outer step lasts 10 ms, split into four 2.5 ms passes. The first 16 scenes repeat the impacts above. Additional cases include rails driven at 0.75 m/s with a 35 N cap, 3 Hz wheel suspensions driven at 3 rad/s with a 2 N·m cap, and strikers separated by gaps of 2.5 to 17.5 mm.
+
+The public C API gives the joint ID once per qualifying frame. To infer timing, each trial repeats prior frames, then advances the final frame for one through four passes, retaining the first prefix that reports the joint. The shorter trials keep the same 2.5 ms pass duration. This assumes frame-dependent limits do not engage. All reaction and trajectory comparisons use full frames.
+
+All 260 occupied-colour masks and 300 threshold decisions agreed, including 100 notifications and their inferred first passes. A striker at 2 m/s crossed the 20 N threshold on pass one, two, three or four as the starting gap increased. Two linked disks 12.5 mm away triggered both joints on pass three. Giving the rear disk an extra 1 m/s triggered the moving joint on pass one while the grounded joint still triggered on pass three.
+
+| Upper bound on absolute component differences | Aligned prismatic stop | Other 25 scenes |
+| --- | ---: | ---: |
+| Position | 21 µm | 2 µm |
+| Linear velocity | 0.004 m/s | 0.00015 m/s |
+| Angular speed | 0.00035 rad/s | 0.00035 rad/s |
+| Joint force | 0.016 N | 0.016 N |
+| Joint torque | 0.00021 N·m | 0.00021 N·m |
+
+The first 16 scenes stayed below 0.001 N force error. The aligned rail reached its lower travel stop near frame seven and produced the largest velocity difference. The moving wheel produced the largest force difference. These bounds describe the sampled initial conditions.
+
+### Box2D 3.2.0 motor, mover, pogo and filter measurements
+
+The [drive tests](../../functions/tests/box2d-drives.test.ts) compare [540 native frames](../../functions/tests/fixtures/box2d-drives.txt) with the [27 scene definitions](../../functions/tests/fixtures/box2d-drives.ts). Each uses ten 10 ms frames at both one and four passes per frame. Disks of radius 0.5 m and density 1 have friction 0.4. Gravity, sleeping, continuous collision and contact recycling are disabled. Trials include moving endpoints, offset anchors, cold starts, a filter preceding a motor, a zero-hertz pogo and an inclined ground normal. The motor can apply up to 20 N for velocity and 14 N for the spring. The mover caps X at 12 N and Y at 4 N. Pogo limits are 11 N in tension and 29 N in compression.
+
+All 540 graph masks and subscription decisions agreed, including 230 notifications with one pass and 240 with four passes. All first qualifying passes agreed using the prefix method above. At 2 m/s, a striker starting 5, 10 or 15 mm away triggered each of the three drives on pass two, three or four respectively. TypeScript, scalar WASM and automatic WASM runs reached the same checksums with a midpoint restore on the WASM paths. Separate tests compare serial and worker job results.
+
+| Upper bound on absolute component differences | Four passes with the three exact gaps | Other trials |
+| --- | ---: | ---: |
+| Position or pogo length | 22 µm | 0.6 µm |
+| Linear velocity | 0.000052 m/s | 0.000003 m/s |
+| Angular speed | 0.0000024 rad/s | 0.0000024 rad/s |
+| Joint force | 0.011 N | 0.00013 N |
+| Joint torque | 0.000022 N·m | 0.000022 N·m |
+| Pogo internal speed | 0.00028 m/s | 0.000009 m/s |
+| Pogo impulse | 0.0000003 N·s | 0.0000003 N·s |
+
+The largest differences occurred when the starting gap was an exact multiple of one pass's travel. The 5 mm motor case reached 0.01076 N force error. The 15 mm pogo case reached 21.76 µm of position error. Near those boundaries, small changes in separation can change the corrective impulse. These short trials leave high spin, sleeping transitions, changing step durations and long mechanisms unmeasured. Use PhysJS joint anchors in world coordinates and its initial relative rotation as the angular spring reference.

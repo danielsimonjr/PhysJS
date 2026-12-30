@@ -1,7 +1,7 @@
 /** Sparse Newton corrections for nonsymmetric force laws. */
 import { fields } from './common';
 import { addReduced } from './sparse-solver';
-import { solveNonlinear } from './nonlinear';
+import { solveNonlinear, type TrialRate } from './nonlinear';
 import { sparseSystem, type SpatialAdd, type SpatialLinearReport } from './spatial-linear';
 import type { SparseSolidSolverOptions } from './solid';
 import type { Structure } from './structure';
@@ -19,11 +19,13 @@ export function solveSparseLU<History>(
   assemble: (
     u: Float64Array,
     prior: History,
-    add: SpatialAdd
+    add: SpatialAdd,
+    rate?: TrialRate
   ) => { internal: Float64Array; elements: History },
   options: SparseSolidSolverOptions,
   dt?: number,
-  incrementalDynamics = false
+  incrementalDynamics = false,
+  rateDependent = false
 ) {
   fields('sparse solver', options, [
     'steps',
@@ -42,15 +44,21 @@ export function solveSparseLU<History>(
     {
       initial,
       incrementalDynamics,
+      rateDependent,
       ...(model.previousLoad && { previousLoad: model.previousLoad }),
       ...(model.prescribed && { prescribed: model.prescribed }),
-      evaluate(u, prior) {
+      evaluate(u, prior, rate) {
         const matrix = system(model.free.length);
-        const { internal, elements } = assemble(u, prior, (row, col, v) => {
-          const i = index[row]!,
-            j = index[col]!;
-          if (i >= 0 && j >= 0) matrix.add(i, j, v);
-        });
+        const { internal, elements } = assemble(
+          u,
+          prior,
+          (row, col, v) => {
+            const i = index[row]!,
+              j = index[col]!;
+            if (i >= 0 && j >= 0) matrix.add(i, j, v);
+          },
+          rate
+        );
         return {
           internal,
           history: elements,

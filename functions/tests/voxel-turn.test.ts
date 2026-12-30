@@ -4,6 +4,7 @@ import {
   addCollider,
   addVoxelGrid,
   combineVoxelStates,
+  linkVoxelSurfaces,
   createWasmStepper,
   createWorld,
   getPosition,
@@ -17,7 +18,14 @@ import capture from './fixtures/rapier-voxel-corner.json';
 
 const dt = 0.02;
 const steppers = [step, createWasmStepper({ simd: 'off' }), createWasmStepper()];
-function seam(dims: 2 | 3, move: number, turns: number, tree: boolean, reverse: boolean) {
+function seam(
+  dims: 2 | 3,
+  move: number,
+  turns: number,
+  tree: boolean,
+  reverse: boolean,
+  link = combineVoxelStates
+) {
   const v = (x: number, y: number, z = 0) => [x, y, z].slice(0, dims);
   const w = createWorld({
     dims,
@@ -42,7 +50,7 @@ function seam(dims: 2 | 3, move: number, turns: number, tree: boolean, reverse: 
     second = chunk(reverse);
   const left = reverse ? second : first,
     right = reverse ? first : second;
-  combineVoxelStates(w, left.grid, right.grid);
+  link(w, left.grid, right.grid);
   const ball = addBody(w, {
     type: 'dynamic',
     position: v(-0.6, 0.4),
@@ -92,6 +100,15 @@ for (const data of capture) {
   });
 }
 for (const dims of [2, 3] as const) {
+  it(
+    'rechecks a ' + dims + 'D surface link at the actual impact time inside one revolution',
+    () => {
+      const { w, ball } = seam(dims, 0, -1, false, false, linkVoxelSurfaces);
+      expect(stepContinuous(w, dt)).toBe(2);
+      expect(getLinearVelocity(w, ball)[0]).toBeCloseTo(19.2, 5);
+      expect(getLinearVelocity(w, ball)[1]).toBeCloseTo(14.4, 5);
+    }
+  );
   it('keeps the ' + dims + 'D common edge covered under a shared translation', () => {
     const { w, ball, ground } = seam(dims, 0.8, 0, true, false);
     const ids = new Set<number>();

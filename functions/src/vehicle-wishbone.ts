@@ -21,6 +21,7 @@ import {
   getJointAxisCoordinate,
   getJointCoordinate,
   getJointReaction,
+  replaceJoint,
 } from './joints/joints';
 import { addBody, getAngularVelocity, getBodyType, isBodyEnabled } from './world/bodies';
 import { readValue } from './world/validate';
@@ -46,6 +47,8 @@ export interface VehicleWishboneOptions {
   readonly bushing?: {
     readonly stiffness: readonly number[];
     readonly damping: readonly number[];
+    /** Optional positive elastic yield force along each axis (N). The viscous branch remains uncapped. */
+    readonly yieldForce?: readonly number[];
   };
 }
 
@@ -68,7 +71,10 @@ export interface VehicleArmState {
   readonly deflectionRate: readonly number[];
   /** Residual separation at the outer ball joint, m. */
   readonly ballGap: number;
-  /** Linear bushing energy (J) and instantaneous damping loss (W). Zero at a rigid pin. */
+  /** Signed permanent set along each chassis axis (m) and cumulative plastic loss (J). */
+  readonly plasticOffset?: readonly number[];
+  readonly plasticWork?: number;
+  /** Recoverable bushing energy (J) and instantaneous damping loss (W). Zero at a rigid pin. */
   readonly elasticEnergy: number;
   readonly dampingPower: number;
   /** Reactions on the arm at the pivot and on the carrier at the ball, in world N. */
@@ -104,10 +110,11 @@ export function checkedWishbone(input: VehicleWishboneOptions) {
     throw new RangeError('upper pivot must sit above lower pivot');
   const b = input.bushing;
   if (b === undefined) return Object.freeze({ height, upper, lower });
-  fields('bushing', b, ['stiffness', 'damping']);
+  fields('bushing', b, ['stiffness', 'damping', 'yieldForce']);
   const bushing = Object.freeze({
     stiffness: triple('bushing stiffness', b.stiffness),
     damping: triple('bushing damping', b.damping, 'nonNegative'),
+    ...(b.yieldForce !== undefined && { yieldForce: triple('bushing yield force', b.yieldForce) }),
   });
   return Object.freeze({ height, upper, lower, bushing });
 }
@@ -158,10 +165,23 @@ export function mountWishbone(
             axis: x,
             secondaryAxis: y,
             lockedAxes: JointAxesMask.AngX | JointAxesMask.AngY,
-            axisControls: { LinX: compliance(0), LinY: compliance(1), LinZ: compliance(2) },
+            ...(!b.yieldForce && {
+              axisControls: { LinX: compliance(0), LinY: compliance(1), LinZ: compliance(2) },
+            }),
           }
         : { ...base, type: 'hinge', axis }
     );
+    if (b?.yieldForce)
+      replaceJoint(world, pivot, {
+        ...getJoint(world, pivot)!,
+        bushing: {
+          stiffness: b.stiffness,
+          damping: b.damping,
+          yieldForce: b.yieldForce,
+          offset: [0, 0, 0],
+          plasticWork: 0,
+        },
+      });
     const ball = addJoint(world, {
       type: 'spherical',
       bodyA: body,
@@ -230,6 +250,12 @@ export function wishboneState(
     );
     let elasticEnergy = 0,
       dampingPower = 0;
+    const plastic = inner.bushing;
+    if (plastic)
+      for (let i = 0; i < 3; i++) {
+        elasticEnergy += 0.5 * plastic.stiffness[i]! * (deflection[i]! - plastic.offset[i]!) ** 2;
+        dampingPower += plastic.damping[i]! * deflectionRate[i]! ** 2;
+      }
     if (soft)
       for (const [i, axis] of (['LinX', 'LinY', 'LinZ'] as const).entries()) {
         const drive = inner.axisControls?.[axis]?.motor;
@@ -243,6 +269,7 @@ export function wishboneState(
       deflection,
       deflectionRate,
       ballGap,
+      ...(plastic && { plasticOffset: plastic.offset.slice(), plasticWork: plastic.plasticWork }),
       elasticEnergy,
       dampingPower,
       pivotForce: getJointReaction(world, pivot).force,

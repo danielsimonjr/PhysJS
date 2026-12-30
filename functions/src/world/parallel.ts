@@ -1,6 +1,7 @@
 import type { World } from '@danielsimonjr/physjs-core';
 import { solveCollisionJob, readCollisionResult, type CollisionJob } from '../collision/jobs';
-import { beginStep, beginDetection, beginIslandStep } from './step';
+import { planarSubsteps } from '../dynamics/box-planar';
+import { beginPlanarFrame, beginStep, beginDetection, beginIslandStep } from './step';
 import { hasIslandSubsteps } from './island-step';
 import { snapshot } from './snapshot';
 import { createWasmPhases } from '../wasm';
@@ -122,13 +123,12 @@ export function createParallelStepper(
     timeoutMs > 2147483647
   )
     throw new RangeError('expected distinct workers and valid parallel options');
-  const wasm = options.wasm ? createWasmPhases() : undefined;
+  const phases = options.wasm ? createWasmPhases() : undefined;
   return async (world: World, dt: number, hooks?: StepHooks): Promise<SolverReport> => {
     if (inFlight.has(world)) throw new Error('world has a pending step');
     inFlight.add(world);
     const abort = new AbortController();
     try {
-      const phases = world.integrator === 'semi-implicit-euler' ? wasm : undefined;
       const initial = new Uint8Array(snapshot(world));
       const trial = structuredClone(world);
       const { start, plan } = beginDetection(trial, dt, hooks);
@@ -189,30 +189,45 @@ export function createParallelStepper(
         report();
         return summary!;
       }
-      const pending = beginStep(trial, dt, phases?.velocity, phases?.position, hooks, undefined, {
-        start,
-        detection,
-        collisionJobs,
-      });
-      const islands = partition(pending.batch);
-      const rows = islands.reduce((s, item) => s + item.cost, 0);
-      const jobs =
-        rows < minRows || islands.length < 2 || pool.length < 2
-          ? []
-          : distribute(islands, pool.length);
-      if (!jobs.length) solveRows(pending.batch);
-      else {
-        const solutions = await Promise.all(
-          jobs.map((batch, i) =>
-            dispatch(pool[i]!, { id: ++sequence, batch }, timeoutMs, abort.signal)
-          )
-        );
-        jobs.forEach((job, i) => applyIslandResult(job, solutions[i]!));
+      const collision = { start, detection, collisionJobs };
+      const multi =
+        planarSubsteps(hooks?.contactResponse) > 1
+          ? beginPlanarFrame(trial, dt, phases?.velocity, phases?.position, hooks!, collision)
+          : undefined;
+      let rowCount = 0,
+        jobCount = 0,
+        islandCount = 0;
+      let report: () => void;
+      for (let k = 0; k < (multi?.count ?? 1); k++) {
+        const pending = multi
+          ? multi.begin(k)
+          : beginStep(trial, dt, phases?.velocity, phases?.position, hooks, undefined, collision);
+        const islands = partition(pending.batch);
+        const rows = islands.reduce((s, item) => s + item.cost, 0);
+        const jobs =
+          rows < minRows || islands.length < 2 || pool.length < 2
+            ? []
+            : distribute(islands, pool.length);
+        if (!jobs.length) solveRows(pending.batch);
+        else {
+          const solutions = await Promise.all(
+            jobs.map((batch, i) =>
+              dispatch(pool[i]!, { id: ++sequence, batch }, timeoutMs, abort.signal)
+            )
+          );
+          jobs.forEach((job, i) => applyIslandResult(job, solutions[i]!));
+        }
+
+        rowCount += rows;
+        jobCount += jobs.length;
+        if (!k) islandCount = islands.length;
+        report = pending.finish(jobs.length);
+        if (multi) report();
       }
-      const report = pending.finish(jobs.length);
+      if (multi) report = multi.finish();
       publish();
-      report();
-      return { rows, islands: islands.length, jobs: jobs.length, collisionJobs };
+      report!();
+      return { rows: rowCount, islands: islandCount, jobs: jobCount, collisionJobs };
     } finally {
       abort.abort();
       inFlight.delete(world);

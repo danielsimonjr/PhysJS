@@ -2,11 +2,17 @@ metadata:
   name: physjs
   schemaVersion: 2.0.0
   language: typescript
-  totalFiles: 608
+  totalFiles: 642
   totalModules: 5
-  totalExports: 2629
+  totalExports: 2731
 modules:
   src:
+    assembly/bench-constraints.mjs:
+      externalDependencies: []
+      nodeDependencies:
+        - node:assert
+      internalDependencies: []
+      exports: []
     assembly/bench.mjs:
       externalDependencies: []
       nodeDependencies: []
@@ -27,6 +33,7 @@ modules:
         - start
         - velocity
         - position
+        - projectPair
     core/bun-test-preload.ts:
       externalDependencies: []
       nodeDependencies:
@@ -2533,6 +2540,7 @@ modules:
         - file: functions/src/collision/prescribed-motion.ts
           imports:
             - prescribedSegment
+            - waypointSegment
             - checkTrajectory
             - MotionTrajectory
           typeOnly: false
@@ -3101,9 +3109,11 @@ modules:
           typeOnly: false
       exports:
         - MotionProfile
+        - MotionWaypoint
         - MotionTrajectory
         - checkTrajectory
         - prescribedSegment
+        - waypointSegment
     functions/src/collision/projection.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -3878,6 +3888,7 @@ modules:
           imports:
             - MotionProfile
             - MotionTrajectory
+            - MotionWaypoint
           typeOnly: true
         - file: functions/src/collision/cubic-motion.ts
           imports:
@@ -3973,6 +3984,7 @@ modules:
       exports:
         - MotionProfile
         - MotionTrajectory
+        - MotionWaypoint
         - MotionTangents
         - createSimplexCache
         - SimplexCache
@@ -4069,16 +4081,20 @@ modules:
             - coversWitness
             - SurfaceRecord
           typeOnly: false
+        - file: functions/src/collision/voxel-patch.ts
+          imports:
+            - coversVoxelPatch
+          typeOnly: false
         - file: functions/src/collision/voxel-contact.ts
           imports:
             - voxelFaces
             - VoxelPoseAtImpact
+            - VoxelSurfaces
           typeOnly: false
         - file: core/src/index.ts
           imports:
             - ColliderRecord
             - World
-            - BodyHandle
             - ColliderHandle
           typeOnly: true
         - file: functions/src/collision/chain.ts
@@ -4256,6 +4272,16 @@ modules:
             - VoxelGridRecord
             - World
           typeOnly: true
+        - file: functions/src/collision/voxel-patch.ts
+          imports:
+            - voxelBox
+            - voxelBoundary
+            - VoxelPatch
+          typeOnly: false
+        - file: functions/src/collision/interaction.ts
+          imports:
+            - acceptsBodyTypes
+          typeOnly: false
         - file: functions/src/joints/joints.ts
           imports:
             - jointExcludes
@@ -4271,10 +4297,39 @@ modules:
           typeOnly: false
       exports:
         - parallelFrames
+        - VoxelSurfaces
         - VoxelPoseAtImpact
         - hasVoxelLinks
         - latticeShift
         - voxelFaces
+    functions/src/collision/voxel-patch.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: core/src/index.ts
+          imports:
+            - VoxelBlock
+            - VoxelGridRecord
+          typeOnly: true
+        - file: functions/src/collision/pose.ts
+          imports:
+            - directionToLocal
+            - pointToWorld
+            - Pose
+          typeOnly: false
+        - file: functions/src/collision/vector.ts
+          imports:
+            - cross
+            - dot
+            - sub
+            - unit
+            - Vec
+          typeOnly: false
+      exports:
+        - voxelBox
+        - VoxelPatch
+        - voxelBoundary
+        - coversVoxelPatch
     functions/src/continuum/adaptive-spatial.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -4297,6 +4352,11 @@ modules:
           imports:
             - cohesiveRemaining
             - cohesiveOpenings
+          typeOnly: false
+        - file: functions/src/continuum/spatial-inertia.ts
+          imports:
+            - rotaryMomentum
+            - rotaryVelocity
           typeOnly: false
         - file: functions/src/continuum/spatial-system.ts
           imports:
@@ -4331,6 +4391,13 @@ modules:
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
+        - file: functions/src/continuum/ancf-cable.ts
+          imports:
+            - stepAncfCable
+            - stepSparseAncfCable
+            - AncfCable
+            - SparseAncfCable
+          typeOnly: false
         - file: functions/src/continuum/adaptive-spatial.ts
           imports:
             - adaptiveSpatial
@@ -4394,6 +4461,237 @@ modules:
         - AdaptiveStepReport
         - AdaptiveStepError
         - stepAdaptive
+    functions/src/continuum/ancf-cable.ts:
+      externalDependencies:
+        - '@danielsimonjr/mathts-functions'
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/collision/vector.ts
+          imports:
+            - cross
+            - dot
+            - scale
+            - length
+          typeOnly: false
+        - file: functions/src/world/validate.ts
+          imports:
+            - readValue
+          typeOnly: false
+        - file: functions/src/continuum/common.ts
+          imports:
+            - fields
+            - scalar
+            - vector
+            - finite
+          typeOnly: false
+        - file: functions/src/continuum/nonlinear.ts
+          imports:
+            - InvalidDeformation
+            - solveNonlinear
+            - solveSparseNonlinear
+            - TrialRate
+          typeOnly: false
+        - file: functions/src/continuum/spatial-linear.ts
+          imports:
+            - denseTangent
+            - sparseTangent
+            - SpatialAdd
+          typeOnly: false
+        - file: functions/src/continuum/sparse-lu.ts
+          imports:
+            - solveSparseLU
+          typeOnly: false
+        - file: functions/src/continuum/sparse-solver.ts
+          imports:
+            - Triplets
+          typeOnly: false
+        - file: functions/src/continuum/solid.ts
+          imports:
+            - SolidSolverOptions
+            - SparseSolidSolverOptions
+            - SparseSolidSolveResult
+          typeOnly: true
+        - file: functions/src/continuum/structure.ts
+          imports:
+            - Structure
+          typeOnly: true
+        - file: functions/src/continuum/ancf-shape.ts
+          imports:
+            - shape
+            - blend
+          typeOnly: false
+        - file: functions/src/continuum/ancf-contact.ts
+          imports:
+            - contactInput
+            - advanceContact
+            - cableContact
+            - AncfCableContact
+            - AncfCableContactReport
+            - CableContactHistory
+          typeOnly: false
+        - file: functions/src/continuum/ancf-contact.ts
+          imports:
+            - closestAncfCable
+            - AncfCableSphere
+            - AncfCableContact
+            - AncfCableContactPoint
+            - AncfCableContactReport
+          typeOnly: false
+      exports:
+        - closestAncfCable
+        - AncfCableSphere
+        - AncfCableContact
+        - AncfCableContactPoint
+        - AncfCableContactReport
+        - AncfCableNode
+        - AncfCableReference
+        - AncfCableElement
+        - AncfCableOptions
+        - AncfCable
+        - SparseAncfCable
+        - createAncfCable
+        - createSparseAncfCable
+        - ancfCableSection
+        - ancfCablePointLoad
+        - ancfCableResponse
+        - sparseAncfCableResponse
+        - solveAncfCable
+        - solveSparseAncfCable
+        - stepAncfCable
+        - stepSparseAncfCable
+    functions/src/continuum/ancf-contact.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/collision/vector.ts
+          imports:
+            - add
+            - sub
+            - cross
+            - scale
+            - dot
+            - length
+          typeOnly: false
+        - file: functions/src/continuum/ancf-cable.ts
+          imports:
+            - AncfCable
+            - SparseAncfCable
+          typeOnly: true
+        - file: functions/src/continuum/ancf-shape.ts
+          imports:
+            - shape
+            - blend
+          typeOnly: false
+        - file: functions/src/continuum/common.ts
+          imports:
+            - fields
+            - scalar
+            - vector
+            - finite
+          typeOnly: false
+        - file: functions/src/continuum/nonlinear.ts
+          imports:
+            - InvalidDeformation
+            - TrialRate
+          typeOnly: false
+        - file: functions/src/continuum/shell-distance.ts
+          imports:
+            - roots
+            - checkPanelSweep
+            - inner
+          typeOnly: false
+        - file: functions/src/continuum/shell-reference.ts
+          imports:
+            - weighted
+          typeOnly: false
+        - file: functions/src/continuum/spatial-linear.ts
+          imports:
+            - SpatialAdd
+          typeOnly: true
+      exports:
+        - AncfCableSphere
+        - AncfCableContact
+        - AncfCableContactPoint
+        - AncfCableContactReport
+        - contactInput
+        - closestAncfCable
+        - CableContactHistory
+        - advanceContact
+        - cableContact
+    functions/src/continuum/ancf-coupling.ts:
+      externalDependencies:
+        - '@danielsimonjr/mathts-functions'
+      nodeDependencies: []
+      internalDependencies:
+        - file: core/src/index.ts
+          imports:
+            - BodyHandle
+            - World
+          typeOnly: true
+        - file: functions/src/collision/pose.ts
+          imports:
+            - pointToLocal
+            - pointToWorld
+          typeOnly: false
+        - file: functions/src/collision/vector.ts
+          imports:
+            - add
+            - cross
+            - sub
+            - scale
+            - length
+          typeOnly: false
+        - file: functions/src/multibody/spherical.ts
+          imports:
+            - rotationVector
+          typeOnly: false
+        - file: functions/src/world/bodies.ts
+          imports:
+            - getPosition
+            - getAngularVelocity
+          typeOnly: false
+        - file: functions/src/world/mass-frame.ts
+          imports:
+            - originPose
+          typeOnly: false
+        - file: functions/src/continuum/common.ts
+          imports:
+            - fields
+          typeOnly: false
+        - file: functions/src/continuum/ancf-cable.ts
+          imports:
+            - stepAncfCable
+            - stepSparseAncfCable
+            - AncfCable
+            - SparseAncfCable
+          typeOnly: false
+        - file: functions/src/continuum/probe-coupling.ts
+          imports:
+            - coupleProbes
+          typeOnly: false
+        - file: functions/src/continuum/shell-coupling.ts
+          imports:
+            - ShellCouplingOptions
+            - ShellCouplingReport
+          typeOnly: true
+        - file: functions/src/continuum/solid.ts
+          imports:
+            - SparseSolidSolverOptions
+          typeOnly: true
+      exports:
+        - AncfCableBinding
+        - AncfCableCoupling
+        - AncfCableCouplingOptions
+        - AncfCableCouplingReport
+        - createAncfCableCoupling
+        - stepCoupledAncfCable
+    functions/src/continuum/ancf-shape.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies: []
+      exports:
+        - shape
+        - blend
     functions/src/continuum/beam-geometry.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -4882,6 +5180,47 @@ modules:
         - yaml
       nodeDependencies: []
       internalDependencies:
+        - file: functions/src/continuum/ancf-cable.ts
+          imports:
+            - createAncfCable
+            - createSparseAncfCable
+            - AncfCable
+            - SparseAncfCable
+            - AncfCableOptions
+          typeOnly: false
+        - file: functions/src/continuum/ancf-cable.ts
+          imports:
+            - AncfCable
+            - AncfCableContact
+            - AncfCableContactPoint
+            - AncfCableContactReport
+            - AncfCableElement
+            - AncfCableNode
+            - AncfCableOptions
+            - AncfCableReference
+            - AncfCableSphere
+            - SparseAncfCable
+            - ancfCablePointLoad
+            - ancfCableResponse
+            - ancfCableSection
+            - closestAncfCable
+            - createAncfCable
+            - createSparseAncfCable
+            - solveAncfCable
+            - solveSparseAncfCable
+            - sparseAncfCableResponse
+            - stepAncfCable
+            - stepSparseAncfCable
+          typeOnly: false
+        - file: functions/src/continuum/ancf-coupling.ts
+          imports:
+            - AncfCableBinding
+            - AncfCableCoupling
+            - AncfCableCouplingOptions
+            - AncfCableCouplingReport
+            - createAncfCableCoupling
+            - stepCoupledAncfCable
+          typeOnly: false
         - file: functions/src/continuum/spatial-linear.ts
           imports:
             - SpatialLinearOptions
@@ -5558,6 +5897,7 @@ modules:
       exports:
         - InvalidDeformation
         - NewtonFailure
+        - TrialRate
         - residualNorm
         - solveNonlinear
         - solveSparseNonlinear
@@ -5763,6 +6103,52 @@ modules:
         - stepPlastic
         - solveSparsePlastic
         - stepSparsePlastic
+    functions/src/continuum/probe-coupling.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: core/src/index.ts
+          imports:
+            - BodyHandle
+            - World
+          typeOnly: true
+        - file: functions/src/collision/vector.ts
+          imports:
+            - sub
+            - length
+          typeOnly: false
+        - file: functions/src/dynamics/loads.ts
+          imports:
+            - applyForce
+            - applyTorque
+          typeOnly: false
+        - file: functions/src/world/bodies.ts
+          imports:
+            - getBodyType
+            - isBodyEnabled
+          typeOnly: false
+        - file: functions/src/world/snapshot.ts
+          imports:
+            - snapshot
+            - restore
+          typeOnly: false
+        - file: functions/src/world/step.ts
+          imports:
+            - step
+          typeOnly: false
+        - file: functions/src/continuum/common.ts
+          imports:
+            - fields
+            - scalar
+          typeOnly: false
+        - file: functions/src/continuum/shell-coupling.ts
+          imports:
+            - ShellBodyLoad
+            - ShellCouplingOptions
+            - ShellCouplingReport
+          typeOnly: true
+      exports:
+        - coupleProbes
     functions/src/continuum/quadratic-tetra.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -5924,10 +6310,9 @@ modules:
             - sub
             - length
           typeOnly: false
-        - file: functions/src/dynamics/loads.ts
+        - file: functions/src/continuum/probe-coupling.ts
           imports:
-            - applyForce
-            - applyTorque
+            - coupleProbes
           typeOnly: false
         - file: functions/src/multibody/spherical.ts
           imports:
@@ -5936,27 +6321,15 @@ modules:
         - file: functions/src/world/bodies.ts
           imports:
             - getAngularVelocity
-            - getBodyType
             - getPosition
-            - isBodyEnabled
           typeOnly: false
         - file: functions/src/world/mass-frame.ts
           imports:
             - originPose
           typeOnly: false
-        - file: functions/src/world/snapshot.ts
-          imports:
-            - snapshot
-            - restore
-          typeOnly: false
-        - file: functions/src/world/step.ts
-          imports:
-            - step
-          typeOnly: false
         - file: functions/src/continuum/common.ts
           imports:
             - fields
-            - scalar
           typeOnly: false
         - file: functions/src/continuum/spatial-shell.ts
           imports:
@@ -5991,6 +6364,7 @@ modules:
           typeOnly: false
       exports:
         - inner
+        - roots
         - PanelFoot
         - closestPanel
         - closestTriangles
@@ -7593,6 +7967,7 @@ modules:
         - file: functions/src/continuum/nonlinear.ts
           imports:
             - solveNonlinear
+            - TrialRate
           typeOnly: false
         - file: functions/src/continuum/spatial-linear.ts
           imports:
@@ -7780,6 +8155,7 @@ modules:
         - rotaryMomentum
         - shellKinetic
         - addRotaryInertia
+        - rotaryVelocity
     functions/src/continuum/spatial-linear.ts:
       externalDependencies:
         - '@danielsimonjr/mathts-functions'
@@ -8346,6 +8722,10 @@ modules:
             - JointHandle
             - World
           typeOnly: false
+        - file: functions/src/world/box-frame.ts
+          imports:
+            - PlanarFrame
+          typeOnly: true
         - file: functions/src/dynamics/contact-response.ts
           imports:
             - validateResponse
@@ -8360,6 +8740,9 @@ modules:
             - StepHooks
           typeOnly: true
       exports:
+        - planarSubsteps
+        - currentFrame
+        - framedResponse
         - isPlanar
         - Box2DContactOptions
         - box2DContactHooks
@@ -8369,6 +8752,7 @@ modules:
         - box2DJointEvents
         - planarJoint
         - PlanarResponse
+        - PlanarDriveData
         - PlanarGraph
     functions/src/dynamics/contact-response.ts:
       externalDependencies: []
@@ -8485,6 +8869,13 @@ modules:
             - IntegratorName
             - World
           typeOnly: false
+        - file: functions/src/collision/vector.ts
+          imports:
+            - cross
+            - length
+            - scale
+            - sub
+          typeOnly: false
         - file: functions/src/world/mobility.ts
           imports:
             - locksAt
@@ -8497,6 +8888,7 @@ modules:
       exports:
         - IntegratorFns
         - positionModel
+        - dampVelocities
         - INTEGRATORS
     functions/src/dynamics/islands.ts:
       externalDependencies: []
@@ -8659,6 +9051,7 @@ modules:
         - SAMPLE_LAYOUT
         - worldInverseInertia
         - loadSample
+        - torqueAcceleration
     functions/src/dynamics/sleep.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -8769,6 +9162,7 @@ modules:
           typeOnly: false
         - file: functions/src/dynamics/box-planar.ts
           imports:
+            - currentFrame
             - isPlanar
             - PlanarGraph
           typeOnly: false
@@ -8807,6 +9201,9 @@ modules:
         - JointRowBuilder
         - prepareConstraints
         - SolverBatch
+        - planarInverse
+        - couplePlanarGuide
+        - PairProjector
         - rigidSweeps
         - solveRows
     functions/src/fmi/coupling.ts:
@@ -9375,6 +9772,7 @@ modules:
             - MotionProfile
             - MotionTangents
             - MotionTrajectory
+            - MotionWaypoint
             - ShapeDistance
             - ShapeDistanceOptions
             - ShapeImpact
@@ -9472,6 +9870,7 @@ modules:
             - setMotorDrive
             - getJointCoordinate
             - getJointAxisCoordinate
+            - getUniversalJointState
             - setJointLockedAxes
             - setJointAxisMotor
             - setJointAxisLimits
@@ -9652,6 +10051,19 @@ modules:
             - AdaptiveStepError
             - AdaptiveStepOptions
             - AdaptiveStepReport
+            - AncfCable
+            - AncfCableBinding
+            - AncfCableContact
+            - AncfCableContactPoint
+            - AncfCableContactReport
+            - AncfCableCoupling
+            - AncfCableCouplingOptions
+            - AncfCableCouplingReport
+            - AncfCableElement
+            - AncfCableNode
+            - AncfCableOptions
+            - AncfCableReference
+            - AncfCableSphere
             - BeamElement
             - CohesiveInterface
             - CohesiveLaw
@@ -9774,6 +10186,7 @@ modules:
             - SolidSolveResult
             - SolidSolverOptions
             - SolidTangentOptions
+            - SparseAncfCable
             - SparseFinitePlastic
             - SparseFinitePlasticResponse
             - SparseFinitePlasticSolveResult
@@ -9835,11 +10248,17 @@ modules:
             - addSoftCluster
             - addSoftClusterJoint
             - addSoftClusterMesh
+            - ancfCablePointLoad
+            - ancfCableResponse
+            - ancfCableSection
             - applySoftSkinForce
             - applySoftSkinImpulse
             - attachSoftParticle
             - bindSoftSkin
+            - closestAncfCable
             - coupleFluid
+            - createAncfCable
+            - createAncfCableCoupling
             - createContinuum
             - createFinitePlastic
             - createFluid
@@ -9853,6 +10272,7 @@ modules:
             - createShell
             - createShellCoupling
             - createSolid
+            - createSparseAncfCable
             - createSparseFinitePlastic
             - createSparsePlanarBeam
             - createSparsePlastic
@@ -9918,12 +10338,14 @@ modules:
             - solidModes
             - solidResponse
             - solidStressAt
+            - solveAncfCable
             - solveFinitePlastic
             - solveFrame
             - solvePlanarBeam
             - solvePlastic
             - solveShell
             - solveSolid
+            - solveSparseAncfCable
             - solveSparseFinitePlastic
             - solveSparsePlanarBeam
             - solveSparsePlastic
@@ -9934,6 +10356,7 @@ modules:
             - solveSpatialBeam
             - solveSpatialShell
             - solveStatic
+            - sparseAncfCableResponse
             - sparseFinitePlasticResponse
             - sparsePlanarBeamResponse
             - sparsePlasticResponse
@@ -9948,6 +10371,8 @@ modules:
             - spatialShellResponse
             - spatialShellRotation
             - stepAdaptive
+            - stepAncfCable
+            - stepCoupledAncfCable
             - stepCoupledFluid
             - stepCoupledShell
             - stepFinitePlastic
@@ -9960,6 +10385,7 @@ modules:
             - stepShell
             - stepSoftBodies
             - stepSolid
+            - stepSparseAncfCable
             - stepSparseFinitePlastic
             - stepSparsePlanarBeam
             - stepSparsePlastic
@@ -10104,6 +10530,7 @@ modules:
             - getVoxel
             - getVoxelColliders
             - getVoxelGrid
+            - linkVoxelSurfaces
             - realignVoxelStates
             - removeVoxelGrid
             - separateVoxelStates
@@ -10138,6 +10565,9 @@ modules:
             - VehicleArmOptions
             - VehicleArmState
             - VehicleAxles
+            - VehicleCardan
+            - VehicleCardanOptions
+            - VehicleCardanState
             - VehicleColumnOptions
             - VehicleColumnState
             - VehicleInput
@@ -10150,9 +10580,11 @@ modules:
             - VehicleSteeringRack
             - VehicleSteeringRotor
             - VehicleSteeringState
+            - VehicleStopState
             - VehicleStrut
             - VehicleSuspensionOptions
             - VehicleSuspensionState
+            - VehicleSuspensionStops
             - VehicleTelemetry
             - VehicleTieRod
             - VehicleTieRodState
@@ -10173,6 +10605,8 @@ modules:
           typeOnly: false
         - file: functions/src/shell-tire.ts
           imports:
+            - ShellSpindle
+            - ShellSpindleOptions
             - ShellTire
             - ShellTireContact
             - ShellTireInput
@@ -10182,6 +10616,7 @@ modules:
             - createShellTire
             - getShellTireState
             - setShellTireState
+            - stepShellTires
           typeOnly: false
         - file: functions/src/joints/joints.ts
           imports:
@@ -10785,6 +11220,7 @@ modules:
         - setMotorDrive
         - getJointCoordinate
         - getJointAxisCoordinate
+        - getUniversalJointState
         - setJointLockedAxes
         - setJointAxisMotor
         - setJointAxisLimits
@@ -11326,6 +11762,7 @@ modules:
         - setJointLockedAxes
         - setJointAxisMotor
         - setJointAxisLimits
+        - getUniversalJointState
         - getJointAxisCoordinate
         - setJointMotor
         - setJointServo
@@ -11422,6 +11859,7 @@ modules:
           imports:
             - planarJoint
             - PlanarResponse
+            - PlanarDriveData
           typeOnly: false
         - file: functions/src/joints/weld-pass.ts
           imports:
@@ -11520,6 +11958,8 @@ modules:
             - makeRow
             - applyImpulse
             - coupleAnchorRows
+            - couplePlanarGuide
+            - planarInverse
             - coupledRow
             - pointRow
             - rowSpeed
@@ -13385,6 +13825,7 @@ modules:
           imports:
             - addVoxelGrid
             - combineVoxelStates
+            - linkVoxelSurfaces
             - VoxelOptions
           typeOnly: false
         - file: functions/src/world/chains.ts
@@ -13478,6 +13919,12 @@ modules:
         - Channel
         - channel
         - errors
+    functions/src/shell-interface.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies: []
+      exports:
+        - interfaceIteration
     functions/src/shell-tire.ts:
       externalDependencies:
         - '@danielsimonjr/mathts-functions'
@@ -13558,6 +14005,19 @@ modules:
           imports:
             - readValue
           typeOnly: false
+        - file: functions/src/shell-interface.ts
+          imports:
+            - interfaceIteration
+          typeOnly: false
+        - file: functions/src/world/step.ts
+          imports:
+            - step
+          typeOnly: false
+        - file: functions/src/world/snapshot.ts
+          imports:
+            - restore
+            - snapshot
+          typeOnly: false
       exports:
         - ShellTireOptions
         - ShellTireState
@@ -13568,6 +14028,9 @@ modules:
         - getShellTireState
         - setShellTireState
         - applyShellTire
+        - ShellSpindle
+        - ShellSpindleOptions
+        - stepShellTires
     functions/src/soft-cluster-scenario.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -14476,6 +14939,14 @@ modules:
           imports:
             - readValue
           typeOnly: false
+        - file: functions/src/vehicle-stops.ts
+          imports:
+            - attachStops
+            - checkedStops
+            - stopState
+            - VehicleSuspensionStops
+            - VehicleStopState
+          typeOnly: false
       exports:
         - VehicleShockOptions
         - VehicleAntiRollOptions
@@ -14489,16 +14960,18 @@ modules:
         - checkAxles
         - shockState
         - barState
-    functions/src/vehicle-column.ts:
-      externalDependencies: []
+    functions/src/vehicle-cardan.ts:
+      externalDependencies:
+        - '@danielsimonjr/mathts-functions'
       nodeDependencies: []
       internalDependencies:
         - file: core/src/index.ts
           imports:
+            - JointAxesMask
             - BodyHandle
             - JointHandle
             - World
-          typeOnly: true
+          typeOnly: false
         - file: functions/src/collision/pose.ts
           imports:
             - bodyPose
@@ -14509,7 +14982,10 @@ modules:
         - file: functions/src/collision/vector.ts
           imports:
             - add
+            - cross
             - dot
+            - scale
+            - unit
           typeOnly: false
         - file: functions/src/continuum/common.ts
           imports:
@@ -14525,6 +15001,65 @@ modules:
             - addJoint
             - getJoint
             - getJointAxisCoordinate
+            - getJointReaction
+            - getUniversalJointState
+          typeOnly: false
+        - file: functions/src/world/bodies.ts
+          imports:
+            - addBody
+            - getAngularVelocity
+            - getBodyType
+            - isBodyEnabled
+          typeOnly: false
+        - file: functions/src/world/validate.ts
+          imports:
+            - readValue
+          typeOnly: false
+        - file: functions/src/vehicle-column.ts
+          imports:
+            - VehicleSteeringRotor
+          typeOnly: true
+      exports:
+        - VehicleCardanOptions
+        - VehicleCardan
+        - VehicleCardanState
+        - checkedRotor
+        - checkedCardan
+        - columnRotor
+        - mountCardan
+        - checkCardan
+        - cardanState
+    functions/src/vehicle-column.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: core/src/index.ts
+          imports:
+            - BodyHandle
+            - JointHandle
+            - World
+          typeOnly: true
+        - file: functions/src/collision/pose.ts
+          imports:
+            - bodyPose
+            - directionToWorld
+            - Pose
+          typeOnly: false
+        - file: functions/src/collision/vector.ts
+          imports:
+            - add
+            - dot
+          typeOnly: false
+        - file: functions/src/continuum/common.ts
+          imports:
+            - fields
+            - scalar
+          typeOnly: false
+        - file: functions/src/joints/joints.ts
+          imports:
+            - addJoint
+            - getJoint
+            - getJointAxisCoordinate
             - getJointCoordinate
             - getJointReaction
             - replaceJoint
@@ -14533,15 +15068,21 @@ modules:
           typeOnly: false
         - file: functions/src/world/bodies.ts
           imports:
-            - addBody
-            - getAngularVelocity
             - getBodyType
             - getLinearVelocity
             - isBodyEnabled
           typeOnly: false
-        - file: functions/src/world/validate.ts
+        - file: functions/src/vehicle-cardan.ts
           imports:
-            - readValue
+            - checkedCardan
+            - checkedRotor
+            - columnRotor
+            - mountCardan
+            - checkCardan
+            - cardanState
+            - VehicleCardanOptions
+            - VehicleCardan
+            - VehicleCardanState
           typeOnly: false
         - file: functions/src/vehicle.ts
           imports:
@@ -14561,6 +15102,7 @@ modules:
         - checkColumn
         - commandColumn
         - columnState
+        - columnBodies
     functions/src/vehicle-steering.ts:
       externalDependencies:
         - '@danielsimonjr/mathts-functions'
@@ -14656,6 +15198,42 @@ modules:
         - heading
         - steeringMoment
         - steeringState
+    functions/src/vehicle-stops.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: core/src/index.ts
+          imports:
+            - JointHandle
+            - JointRecord
+            - World
+          typeOnly: true
+        - file: functions/src/collision/vector.ts
+          imports:
+            - dot
+            - length
+          typeOnly: false
+        - file: functions/src/continuum/common.ts
+          imports:
+            - fields
+            - scalar
+          typeOnly: false
+        - file: functions/src/joints/joints.ts
+          imports:
+            - getJoint
+            - getJointReaction
+            - replaceJoint
+          typeOnly: false
+        - file: functions/src/world/validate.ts
+          imports:
+            - readValue
+          typeOnly: false
+      exports:
+        - VehicleSuspensionStops
+        - VehicleStopState
+        - checkedStops
+        - attachStops
+        - stopState
     functions/src/vehicle-suspension.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -14681,6 +15259,10 @@ modules:
             - scale
             - sub
             - unit
+          typeOnly: false
+        - file: functions/src/vehicle-column.ts
+          imports:
+            - columnBodies
           typeOnly: false
         - file: functions/src/continuum/common.ts
           imports:
@@ -14762,6 +15344,14 @@ modules:
           imports:
             - readValue
           typeOnly: false
+        - file: functions/src/vehicle-stops.ts
+          imports:
+            - attachStops
+            - checkedStops
+            - stopState
+            - VehicleSuspensionStops
+            - VehicleStopState
+          typeOnly: false
       exports:
         - VehicleSuspensionOptions
         - VehicleStrut
@@ -14820,6 +15410,7 @@ modules:
             - getJointAxisCoordinate
             - getJointCoordinate
             - getJointReaction
+            - replaceJoint
           typeOnly: false
         - file: functions/src/world/bodies.ts
           imports:
@@ -14905,6 +15496,10 @@ modules:
             - steeringMoment
             - VehicleSteeringRack
           typeOnly: false
+        - file: functions/src/vehicle-column.ts
+          imports:
+            - columnBodies
+          typeOnly: false
         - file: functions/src/tires.ts
           imports:
             - checkedTire
@@ -14960,6 +15555,17 @@ modules:
             - VehicleSuspensionOptions
             - VehicleSuspensionState
           typeOnly: false
+        - file: functions/src/vehicle-cardan.ts
+          imports:
+            - VehicleCardan
+            - VehicleCardanOptions
+            - VehicleCardanState
+          typeOnly: true
+        - file: functions/src/vehicle-stops.ts
+          imports:
+            - VehicleSuspensionStops
+            - VehicleStopState
+          typeOnly: true
         - file: functions/src/vehicle-column.ts
           imports:
             - VehicleColumnOptions
@@ -15004,6 +15610,11 @@ modules:
         - VehicleStrut
         - VehicleSuspensionOptions
         - VehicleSuspensionState
+        - VehicleCardan
+        - VehicleCardanOptions
+        - VehicleCardanState
+        - VehicleSuspensionStops
+        - VehicleStopState
         - VehicleColumnOptions
         - VehicleSteeringColumn
         - VehicleColumnState
@@ -15056,14 +15667,22 @@ modules:
             - BODY_TYPES
             - World
           typeOnly: false
+        - file: functions/src/dynamics/solver.ts
+          imports:
+            - applyImpulse
+            - Row
+            - PairProjector
+          typeOnly: false
         - file: functions/src/dynamics/integrators.ts
           imports:
             - INTEGRATORS
+            - positionModel
           typeOnly: false
         - file: functions/src/dynamics/sample.ts
           imports:
             - loadSample
             - SAMPLE_LAYOUT
+            - torqueAcceleration
           typeOnly: false
         - file: functions/src/world/step.ts
           imports:
@@ -15212,6 +15831,61 @@ modules:
       exports:
         - getBodySolverOptions
         - setBodySolverOptions
+    functions/src/world/box-frame.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: core/src/index.ts
+          imports:
+            - BodyHandle
+            - JointHandle
+            - ContactManifold
+            - World
+          typeOnly: true
+        - file: functions/src/collision/pose.ts
+          imports:
+            - bodyPose
+            - pointToLocal
+            - pointToWorld
+          typeOnly: false
+        - file: functions/src/collision/vector.ts
+          imports:
+            - dot
+            - sub
+            - Vec
+          typeOnly: false
+        - file: functions/src/dynamics/box-planar.ts
+          imports:
+            - framedResponse
+            - planarSubsteps
+            - PlanarDriveData
+          typeOnly: false
+        - file: functions/src/dynamics/sleep.ts
+          imports:
+            - updateSleep
+          typeOnly: false
+        - file: functions/src/dynamics/solver.ts
+          imports:
+            - normalizedRotation
+            - SolverBatch
+            - StepHooks
+            - SolvedContact
+            - StepProfile
+          typeOnly: false
+        - file: functions/src/world/handles.ts
+          imports:
+            - requireSlot
+          typeOnly: false
+        - file: functions/src/world/island-step.ts
+          imports:
+            - targetsAt
+          typeOnly: false
+        - file: functions/src/world/events.ts
+          imports:
+            - queueContactReports
+          typeOnly: false
+      exports:
+        - PlanarFrame
     functions/src/world/chains.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -15727,6 +16401,7 @@ modules:
           typeOnly: false
       exports:
         - hasIslandSubsteps
+        - targetsAt
         - integrateIslands
     functions/src/world/mass-frame.ts:
       externalDependencies:
@@ -15922,8 +16597,13 @@ modules:
             - readCollisionResult
             - CollisionJob
           typeOnly: false
+        - file: functions/src/dynamics/box-planar.ts
+          imports:
+            - planarSubsteps
+          typeOnly: false
         - file: functions/src/world/step.ts
           imports:
+            - beginPlanarFrame
             - beginStep
             - beginDetection
             - beginIslandStep
@@ -16045,9 +16725,15 @@ modules:
           imports:
             - partition
           typeOnly: false
+        - file: functions/src/world/box-frame.ts
+          imports:
+            - PlanarFrame
+          typeOnly: false
         - file: functions/src/dynamics/box-planar.ts
           imports:
             - validatePlanar
+            - planarSubsteps
+            - currentFrame
           typeOnly: false
         - file: functions/src/dynamics/contact-response.ts
           imports:
@@ -16059,6 +16745,7 @@ modules:
           typeOnly: false
         - file: functions/src/dynamics/integrators.ts
           imports:
+            - dampVelocities
             - INTEGRATORS
             - positionModel
           typeOnly: false
@@ -16080,6 +16767,7 @@ modules:
             - mixContactPatches
             - solveRows
             - StepHooks
+            - PairProjector
             - SolvedContact
             - ContactMaterial
           typeOnly: false
@@ -16123,6 +16811,7 @@ modules:
       exports:
         - step
         - stepWithPhases
+        - beginPlanarFrame
         - beginIslandStep
         - beginDetection
         - beginStep
@@ -16230,6 +16919,11 @@ modules:
           imports:
             - originPose
           typeOnly: false
+        - file: functions/src/collision/voxel-patch.ts
+          imports:
+            - voxelBox
+            - voxelBoundary
+          typeOnly: false
         - file: functions/src/collision/voxel-contact.ts
           imports:
             - latticeShift
@@ -16260,6 +16954,7 @@ modules:
         - setVoxel
         - setVoxelGridSettings
         - combineVoxelStates
+        - linkVoxelSurfaces
         - realignVoxelStates
         - separateVoxelStates
         - removeVoxelGrid
@@ -16403,6 +17098,24 @@ modules:
             - ColliderDescriptor
           typeOnly: false
       exports: []
+    functions/tests/adaptive-panel.test.ts:
+      externalDependencies:
+        - '@danielsimonjr/mathts-functions'
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/continuum/index.ts
+          imports:
+            - createSpatialShell
+            - createSparseSpatialShell
+            - stepAdaptive
+            - AdaptiveStepError
+            - SpatialShellOptions
+            - SpatialShell
+            - SparseSpatialShell
+          typeOnly: false
+      exports: []
     functions/tests/adaptive-spatial.test.ts:
       externalDependencies:
         - '@danielsimonjr/mathts-functions'
@@ -16451,6 +17164,157 @@ modules:
             - stepAdaptive
             - stepPlastic
             - stepSolid
+          typeOnly: false
+      exports: []
+    functions/tests/ancf-cable-chrono.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/continuum/index.ts
+          imports:
+            - createAncfCable
+            - createSparseAncfCable
+            - ancfCableResponse
+            - sparseAncfCableResponse
+            - ancfCableSection
+            - solveAncfCable
+            - solveSparseAncfCable
+            - stepAncfCable
+            - stepSparseAncfCable
+            - AncfCableOptions
+          typeOnly: false
+      exports: []
+    functions/tests/ancf-cable.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - createAncfCable
+            - createSparseAncfCable
+            - ancfCableSection
+            - ancfCablePointLoad
+            - ancfCableResponse
+            - sparseAncfCableResponse
+            - solveAncfCable
+            - solveSparseAncfCable
+            - stepAncfCable
+            - stepAdaptive
+            - AdaptiveStepError
+            - serializeContinuum
+            - loadContinuum
+            - AncfCable
+            - SparseAncfCable
+          typeOnly: false
+      exports: []
+    functions/tests/ancf-contact-chrono.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - createWorld
+            - addBody
+            - createAncfCable
+            - createAncfCableCoupling
+            - stepCoupledAncfCable
+            - getPosition
+            - getLinearVelocity
+            - ancfCableResponse
+            - AncfCableOptions
+          typeOnly: false
+      exports: []
+    functions/tests/ancf-contact.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - createAncfCable
+            - createSparseAncfCable
+            - ancfCableResponse
+            - sparseAncfCableResponse
+            - ancfCableSection
+            - closestAncfCable
+            - stepAncfCable
+            - stepSparseAncfCable
+            - solveAncfCable
+            - solveSparseAncfCable
+            - stepAdaptive
+            - serializeContinuum
+            - loadContinuum
+            - createWorld
+            - addBody
+            - getPosition
+            - getLinearVelocity
+            - getAngularVelocity
+            - setKinematicTarget
+            - setBodyEnabled
+            - removeBody
+            - applyForce
+            - checksum
+            - createAncfCableCoupling
+            - stepCoupledAncfCable
+            - AncfCableOptions
+            - AncfCableContact
+            - AncfCableSphere
+            - AncfCable
+            - SparseAncfCable
+          typeOnly: false
+        - file: functions/src/continuum/ancf-contact.ts
+          imports:
+            - cableContact
+          typeOnly: false
+      exports: []
+    functions/tests/ancf-material-chrono.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/continuum/index.ts
+          imports:
+            - createAncfCable
+            - createSparseAncfCable
+            - ancfCableResponse
+            - sparseAncfCableResponse
+            - ancfCableSection
+            - solveAncfCable
+            - solveSparseAncfCable
+            - stepAncfCable
+            - stepSparseAncfCable
+          typeOnly: false
+      exports: []
+    functions/tests/ancf-material.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - createAncfCable
+            - createSparseAncfCable
+            - ancfCableResponse
+            - sparseAncfCableResponse
+            - ancfCableSection
+            - solveSparseAncfCable
+            - solveAncfCable
+            - stepAncfCable
+            - stepSparseAncfCable
+            - stepAdaptive
+            - AdaptiveStepError
+            - loadContinuum
+            - serializeContinuum
+            - AncfCableReference
+            - AncfCableOptions
+            - AncfCable
+            - SparseAncfCable
           typeOnly: false
       exports: []
     functions/tests/angular-locks.test.ts:
@@ -17406,6 +18270,36 @@ modules:
             - World
           typeOnly: false
       exports: []
+    functions/tests/box2d-drives.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - box2DContactHooks
+            - box2DJointEvents
+            - checksum
+            - createWasmStepper
+            - getAngularVelocity
+            - getJointReaction
+            - getLinearVelocity
+            - getPogoState
+            - getPosition
+            - restore
+            - setMotorDrive
+            - setMoverDrive
+            - setPogoSpring
+            - snapshot
+            - step
+          typeOnly: false
+        - file: functions/tests/fixtures/box2d-drives.ts
+          imports:
+            - drives
+            - makeDrive
+          typeOnly: false
+      exports: []
     functions/tests/box2d-graph.test.ts:
       externalDependencies:
         - bun:test
@@ -17434,6 +18328,49 @@ modules:
             - getPosition
             - getAngularVelocity
             - getLinearVelocity
+          typeOnly: false
+        - file: functions/tests/fixtures/box2d-drives.ts
+          imports:
+            - makeDrive
+          typeOnly: false
+        - file: functions/tests/fixtures/box2d-scenes.ts
+          imports:
+            - make
+            - scenes
+          typeOnly: false
+      exports: []
+    functions/tests/box2d-substeps.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - addBody
+            - addJoint
+            - applyForce
+            - applyTorque
+            - box2DContactHooks
+            - box2DJointEvents
+            - checksum
+            - createWasmStepper
+            - createWorld
+            - drainEvents
+            - getAngularVelocity
+            - getJointReaction
+            - getLinearVelocity
+            - getPosition
+            - restore
+            - setColliderEventThresholds
+            - setKinematicTarget
+            - snapshot
+            - step
+          typeOnly: false
+        - file: functions/tests/fixtures/box2d-scenes.ts
+          imports:
+            - make
+            - scenes
           typeOnly: false
       exports: []
     functions/tests/box3d-edges.test.ts:
@@ -18495,6 +19432,34 @@ modules:
             - FinitePlasticResponse
           typeOnly: false
       exports: []
+    functions/tests/fixtures/box2d-drives.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - addBody
+            - addCollider
+            - addJoint
+            - createWorld
+          typeOnly: false
+      exports:
+        - drives
+        - makeDrive
+    functions/tests/fixtures/box2d-scenes.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - addBody
+            - addCollider
+            - addJoint
+            - createWorld
+          typeOnly: false
+      exports:
+        - scenes
+        - make
     functions/tests/fixtures/island-worker.ts:
       externalDependencies: []
       nodeDependencies:
@@ -18766,6 +19731,33 @@ modules:
             - ColliderHandle
             - ColliderShapeEdit
             - World
+          typeOnly: false
+      exports: []
+    functions/tests/gyroscopic-euler.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - addBody
+            - addCollider
+            - applyTorque
+            - createWasmStepper
+            - createWorld
+            - getPosition
+            - getRotation
+            - getAngularVelocity
+            - getLinearVelocity
+            - loadScenario
+            - serializeScenario
+            - snapshotScenario
+            - restoreScenario
+            - setAxisLocks
+            - snapshot
+            - step
+            - stepContinuous
+            - uptRotation
           typeOnly: false
       exports: []
     functions/tests/half-space.test.ts:
@@ -21253,6 +22245,37 @@ modules:
             - ShellSphereContact
           typeOnly: false
       exports: []
+    functions/tests/shell-spindle.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - createShellTire
+            - createWorld
+            - addBody
+            - applyForce
+            - applyTorque
+            - getAngularVelocity
+            - getLinearVelocity
+            - getPosition
+            - applyShellTire
+            - stepShellTires
+            - setKinematicTarget
+            - worldPoint
+            - loadScenario
+            - serializeScenario
+            - restoreScenario
+            - snapshotScenario
+            - getShellTireState
+            - checksum
+            - createWasmStepper
+            - ShellTire
+            - World
+          typeOnly: false
+      exports: []
     functions/tests/shell-tire-chrono.test.ts:
       externalDependencies:
         - bun:test
@@ -22619,6 +23642,33 @@ modules:
             - JointDescriptor
           typeOnly: false
       exports: []
+    functions/tests/universal.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - addBody
+            - addJoint
+            - applyTorque
+            - checksum
+            - createWasmStepper
+            - createWorld
+            - getAngularVelocity
+            - getJointReaction
+            - getUniversalJointState
+            - JOINT_TYPES
+            - loadScenario
+            - restoreScenario
+            - serializeScenario
+            - setRotation
+            - snapshotScenario
+            - step
+            - JointDescriptor
+            - JointTypeName
+          typeOnly: false
+      exports: []
     functions/tests/urdf-mimic.test.ts:
       externalDependencies:
         - bun:test
@@ -22786,6 +23836,37 @@ modules:
             - velocityAtPoint
           typeOnly: false
       exports: []
+    functions/tests/vehicle-cardan.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - applyVehicle
+            - bodyCount
+            - checksum
+            - createWasmStepper
+            - detachVehicleSuspension
+            - getAngularVelocity
+            - getLinearVelocity
+            - getPosition
+            - getRotation
+            - getVehicleSteeringState
+            - getUniversalJointState
+            - isBodyEnabled
+            - loadScenario
+            - removeJoint
+            - restoreScenario
+            - serializeScenario
+            - setVehicleEnabled
+            - setVehicleSteering
+            - snapshotScenario
+            - step
+            - LoadedScenario
+          typeOnly: false
+      exports: []
     functions/tests/vehicle-column-chrono.test.ts:
       externalDependencies:
         - bun:test
@@ -22935,6 +24016,34 @@ modules:
             - LoadedScenario
             - VehicleOptions
             - VehicleSteeringOptions
+          typeOnly: false
+      exports: []
+    functions/tests/vehicle-suspension-stops.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - addBody
+            - applyForce
+            - applyVehicle
+            - checksum
+            - createVehicle
+            - createWasmStepper
+            - createWorld
+            - getVehicleSuspensionState
+            - loadScenario
+            - restoreScenario
+            - serializeScenario
+            - setAxisLocks
+            - setBodyEnabled
+            - snapshotScenario
+            - step
+            - LoadedScenario
+            - VehicleOptions
+            - VehicleSuspensionStops
           typeOnly: false
       exports: []
     functions/tests/vehicle-suspension.test.ts:
@@ -23203,6 +24312,58 @@ modules:
             - ShapeDescriptor
           typeOnly: false
       exports: []
+    functions/tests/voxel-surfaces.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - ActiveCollisionTypes
+            - addBody
+            - addCollider
+            - addVoxelGrid
+            - checksum
+            - combineVoxelStates
+            - createParallelStepper
+            - createQueryIndex
+            - createWasmStepper
+            - createWorld
+            - findContacts
+            - getBodyOriginPose
+            - getLinearVelocity
+            - getMass
+            - getPosition
+            - getScenarioVoxelGrid
+            - getVoxelColliders
+            - getVoxelGrid
+            - linkVoxelSurfaces
+            - loadScenario
+            - removeBody
+            - removeVoxelGrid
+            - restore
+            - restoreScenario
+            - runPhysicsJob
+            - separateVoxelStates
+            - serializeScenario
+            - setAxisLocks
+            - setBodyEnabled
+            - setBodyType
+            - setPosition
+            - setLinearVelocity
+            - setRotation
+            - setVoxel
+            - setVoxelGridSettings
+            - shapeCast
+            - snapshot
+            - snapshotScenario
+            - step
+            - stepContinuous
+            - ShapeDescriptor
+            - SolverWorker
+          typeOnly: false
+      exports: []
     functions/tests/voxel-turn.test.ts:
       externalDependencies:
         - bun:test
@@ -23214,6 +24375,7 @@ modules:
             - addCollider
             - addVoxelGrid
             - combineVoxelStates
+            - linkVoxelSurfaces
             - createWasmStepper
             - createWorld
             - getPosition
@@ -23279,6 +24441,62 @@ modules:
             - SolverWorker
           typeOnly: false
       exports: []
+    functions/tests/wasm-constraints.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - addBody
+            - addCollider
+            - addJoint
+            - createWorld
+            - step
+            - createWasmStepper
+            - getLinearVelocity
+            - getPosition
+            - box2DContactHooks
+            - box2DJointEvents
+            - checksum
+            - snapshot
+            - restore
+            - World
+          typeOnly: false
+        - file: functions/src/wasm.ts
+          imports:
+            - createWasmPhases
+          typeOnly: false
+        - file: functions/src/dynamics/solver.ts
+          imports:
+            - rowSpeed
+            - SolverBody
+            - Row
+          typeOnly: false
+      exports: []
+    functions/tests/wasm-spin.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - addBody
+            - addJoint
+            - applyForce
+            - applyTorque
+            - createWasmStepper
+            - createWorld
+            - getAngularVelocity
+            - getPosition
+            - getLinearVelocity
+            - setAxisLocks
+            - snapshot
+            - step
+          typeOnly: false
+      exports: []
     functions/tests/wasm.test.ts:
       externalDependencies:
         - bun:test
@@ -23302,6 +24520,28 @@ modules:
             - removeBody
             - snapshot
             - step
+          typeOnly: false
+      exports: []
+    functions/tests/waypoint-motion.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - addBody
+            - addCollider
+            - createQueryIndex
+            - createSimplexCache
+            - createWorld
+            - sampleShapeMotion
+            - shapeCast
+            - shapeDistance
+            - timeOfImpact
+            - MotionTrajectory
+            - MotionWaypoint
+            - ShapeMotion
           typeOnly: false
       exports: []
     functions/tests/webgpu.test.ts:
@@ -23398,6 +24638,10 @@ modules:
             - getVehicleSteeringState
             - getTorqueConverterState
             - sparseSpatialShellResponse
+            - ancfCableSection
+            - createAncfCableCoupling
+            - stepCoupledAncfCable
+            - solveSparseAncfCable
             - Fmi3Instance
             - FmiXmlNode
             - Fmi3BodyPort
@@ -23430,7 +24674,9 @@ modules:
             - ShapeMotion
             - MotionTangents
             - MotionTrajectory
+            - MotionWaypoint
             - applyShellTire
+            - stepShellTires
             - createShellCoupling
             - stepCoupledShell
             - SimplexCache
@@ -23513,6 +24759,10 @@ modules:
             - setContactSimplexCaching
             - findContacts
             - ScenarioVoxelLink
+            - VoxelGridHandle
+            - getUniversalJointState
+            - linkVoxelSurfaces
+            - getVoxelGrid
             - MultibodyContinuousOptions
             - SoftDeformableContact
             - isBodyEnabled
@@ -23589,6 +24839,14 @@ modules:
         - sampleTireLoads
         - integrateShellProbe
         - planarLoadEvents
+        - measurePairedConstraints
+        - driveSpindle
+        - sampleCable
+        - waypointPose
+        - journalError
+        - joinTerrain
+        - suspensionWork
+        - advanceCable
     tests/engine.test.ts:
       externalDependencies:
         - vitest
@@ -23715,6 +24973,52 @@ modules:
             - spatialBeamRotation
             - spatialShellRotation
             - stepAdaptive
+          typeOnly: false
+      exports: []
+    examples/ancf-arc.ts:
+      externalDependencies: []
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - ancfCableSection
+            - loadContinuum
+            - solveSparseAncfCable
+            - sparseAncfCableResponse
+            - stepAdaptive
+          typeOnly: false
+      exports: []
+    examples/ancf-cable.ts:
+      externalDependencies: []
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - ancfCableSection
+            - ancfCablePointLoad
+            - loadContinuum
+            - solveSparseAncfCable
+            - sparseAncfCableResponse
+            - stepAdaptive
+            - stepSparseAncfCable
+          typeOnly: false
+      exports: []
+    examples/ancf-impact.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - createAncfCable
+            - createWorld
+            - addBody
+            - createAncfCableCoupling
+            - stepCoupledAncfCable
+            - getPosition
+            - getLinearVelocity
+            - ancfCableSection
           typeOnly: false
       exports: []
     examples/benchmark-broadphase.mjs:
@@ -24646,40 +25950,41 @@ modules:
       internalDependencies: []
       exports: []
 statistics:
-  totalTypeScriptFiles: 608
-  totalSourceFiles: 608
+  totalTypeScriptFiles: 642
+  totalSourceFiles: 642
   totalModules: 5
-  totalLinesOfCode: 141449
-  totalExports: 2629
+  totalLinesOfCode: 149165
+  totalExports: 2731
   entryRoots: 2
-  reachableFiles: 279
-  dormantFiles: 5
-  orphanedFiles: 5
+  reachableFiles: 289
+  dormantFiles: 6
+  orphanedFiles: 6
   testOnlyFiles: 0
   runtimeCircularDeps: 220
-  typeOnlyCircularDeps: 134
-  totalTypeOnlyImports: 392
-  noImporterFileCount: 5
-  unusedExportsCount: 16
+  typeOnlyCircularDeps: 437
+  totalTypeOnlyImports: 408
+  noImporterFileCount: 6
+  unusedExportsCount: 17
   circularDepsTruncated: false
   runtimeCyclicComponents: 2
-  typeOnlyCyclicComponents: 18
+  typeOnlyCyclicComponents: 19
   runtimeFilesInCycles: 22
-  typeOnlyFilesInCycles: 106
-  totalClasses: 18
-  totalInterfaces: 573
-  totalFunctions: 1112
+  typeOnlyFilesInCycles: 115
+  totalClasses: 19
+  totalInterfaces: 594
+  totalFunctions: 1171
   totalTypeGuards: 10
   totalEnums: 0
-  totalConstants: 111
-  totalReExports: 736
+  totalConstants: 113
+  totalReExports: 750
 reachability:
   roots:
     - core/src/index.ts
     - functions/src/index.ts
-  reachableCount: 279
-  dormantCount: 5
+  reachableCount: 289
+  dormantCount: 6
   orphaned:
+    - assembly/bench-constraints.mjs
     - assembly/bench.mjs
     - assembly/build.mjs
     - assembly/integrate.ts

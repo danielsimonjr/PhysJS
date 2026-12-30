@@ -15,6 +15,13 @@ import type { VehicleOptions } from './vehicle';
 import type { VehicleStrut, VehicleSuspensionOptions } from './vehicle-suspension';
 import { addBody, getAngularVelocity, getBodyType, isBodyEnabled } from './world/bodies';
 import { readValue } from './world/validate';
+import {
+  attachStops,
+  checkedStops,
+  stopState,
+  type VehicleSuspensionStops,
+  type VehicleStopState,
+} from './vehicle-stops';
 
 /** Symmetric shock mounting at the initial suspension pose. */
 export interface VehicleShockOptions {
@@ -22,6 +29,8 @@ export interface VehicleShockOptions {
   readonly offset: readonly number[];
   /** Free spring length in metres. Defaults to the initial eye separation. */
   readonly restLength?: number;
+  /** Bump and rebound buffers evaluated along the actual shock length. */
+  readonly stops?: VehicleSuspensionStops;
   /** Fraction from lower arm pivot to ball in (0,1]. Omit to load the hub centre. */
   readonly pickup?: number;
 }
@@ -96,6 +105,7 @@ export interface VehicleShockState {
   readonly compression: number;
   /** Signed extension speed divided by hub travel speed, when defined. */
   readonly motionRatio?: number;
+  readonly stops?: VehicleStopState;
   /** Last reaction on the suspension at the pickup in world N. */
   readonly force: readonly number[];
   /** Stored energy (J) and instantaneous viscous loss (W). */
@@ -142,13 +152,14 @@ export function checkedAxles(s: VehicleSuspensionOptions) {
     });
   };
   const shock = (a: VehicleShockOptions) => {
-    fields('shock', a, ['offset', 'restLength', 'pickup']);
+    fields('shock', a, ['offset', 'restLength', 'pickup', 'stops']);
     const offset = Object.freeze(vector('shock offset', a.offset));
     if (offset[1]! <= 0) throw new RangeError('shock mount must be above its pickup');
     scalar('shock length', length(offset));
     return Object.freeze({
       offset,
       ...pickup(a.pickup),
+      ...(a.stops !== undefined && { stops: checkedStops(a.stops) }),
       ...(a.restLength !== undefined && { restLength: scalar('shock rest length', a.restLength) }),
     });
   };
@@ -196,6 +207,7 @@ export function mountAxles(
         motorDamping: o.damping,
         maxMotorForce: Number.MAX_VALUE,
       });
+      attachStops(world, joint, shock.stops);
       struts[i] = Object.freeze({ ...strut, shock: joint });
     }
   if (!antiRoll) return;
@@ -334,15 +346,20 @@ export function shockState(
   const { target, stiffness, damping } = j.servo!;
   const { position, speed } = getJointCoordinate(world, handle);
   const compression = target - position;
+  const mount = pointToWorld(bodyPose(world, j.bodyA), j.localAnchorA);
+  const pickup = pointToWorld(bodyPose(world, j.bodyB), j.localAnchorB);
+  const stops =
+    j.travelStops && stopState(world, handle, j.travelStops, position, sub(pickup, mount));
   return {
-    mount: pointToWorld(bodyPose(world, j.bodyA), j.localAnchorA),
-    pickup: pointToWorld(bodyPose(world, j.bodyB), j.localAnchorB),
+    mount,
+    pickup,
+    ...(stops && { stops }),
     length: position,
     speed,
     compression,
     ...(Math.abs(travelSpeed) > 1e-9 && { motionRatio: speed / travelSpeed }),
-    force: getJointReaction(world, handle, 'motor').force,
-    elasticEnergy: 0.5 * stiffness * compression ** 2,
+    force: getJointReaction(world, handle, stops ? undefined : 'motor').force,
+    elasticEnergy: 0.5 * stiffness * compression ** 2 + (stops?.elasticEnergy ?? 0),
     dampingPower: damping * speed ** 2,
   };
 }

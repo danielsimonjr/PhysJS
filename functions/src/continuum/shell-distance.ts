@@ -17,7 +17,8 @@ function value(p: V, x: number) {
 }
 // Partition at the derivative's roots. Each open interval contains at most
 // one sign-changing root. Also test stationary roots of even multiplicity.
-function roots(coefficients: V): V {
+/** Real roots of a small polynomial on the open unit interval. */
+export function roots(coefficients: V): V {
   let degree = coefficients.length - 1;
   const scale = Math.max(...coefficients.map(Math.abs));
   const tol = 64 * Number.EPSILON * scale;
@@ -188,14 +189,15 @@ export function closestTriangles(x: V[], projected?: PanelFoot[]): PanelFoot {
 
 // Check the segment connecting two accepted nodal configurations. For any
 // fixed material coordinates the relative motion is linear with speed bounded
-// by the greatest relative corner motion. A separating plane through the
+// by the greatest relative corner motion (or Bézier control motion for a cable). A separating plane through the
 // swept corner hull often certifies clearance even in grazing motion.
 export function checkPanelSweep(
   start: V[],
   end: V[],
   thickness: number,
   maxPenetration: number,
-  project = closestPanel
+  project: (points: V[]) => Pick<PanelFoot, 'distance' | 'delta'> = closestPanel,
+  surface: 'shell' | 'cable' = 'shell'
 ) {
   const a = project(start),
     b = project(end);
@@ -206,10 +208,10 @@ export function checkPanelSweep(
       : limit;
   const speed = Math.max(...start.map((x, i) => length(add(x, end[i]!, -1))));
   let budget = 1024;
-  function check(x: V[], y: V[], p: PanelFoot, q: PanelFoot, travel: number, depth: number) {
+  function check(x: V[], y: V[], p: typeof a, q: typeof b, travel: number, depth: number) {
     if (Math.min(p.distance, q.distance) < cutoff)
       throw new InvalidDeformation(
-        'Unresolved swept shell contact. Reduce the step or increase stiffness.'
+        'Unresolved swept ' + surface + ' contact. Reduce the step or increase stiffness.'
       );
     if (p.distance + q.distance - travel >= 2 * cutoff) return;
     for (const { delta, distance } of [p, q])
@@ -219,7 +221,7 @@ export function checkPanelSweep(
       )
         return;
     if (--budget < 0 || depth >= 40)
-      throw new InvalidDeformation('Indeterminate shell contact sweep. Reduce the step.');
+      throw new InvalidDeformation('Indeterminate ' + surface + ' contact sweep. Reduce the step.');
     const mid = x.map((v, i) => v.map((z, k) => 0.5 * (z + y[i]![k]!)));
     const h = project(mid);
     check(x, mid, p, h, travel / 2, depth + 1);

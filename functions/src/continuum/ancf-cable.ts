@@ -1,0 +1,785 @@
+/** Spatial two-node cable with absolute positions and absolute material
+ * derivatives. Cubic Hermite interpolation is shared by shape queries,
+ * consistent inertia, external loads and nonlinear strain integration. */
+import type { CsrMatrix } from '@danielsimonjr/mathts-functions';
+import { cross, dot, scale, length } from '../collision/vector';
+import { readValue } from '../world/validate';
+import { fields, scalar, vector, finite } from './common';
+import {
+  InvalidDeformation,
+  solveNonlinear,
+  solveSparseNonlinear,
+  type TrialRate,
+} from './nonlinear';
+import { denseTangent, sparseTangent, type SpatialAdd } from './spatial-linear';
+import { solveSparseLU } from './sparse-lu';
+import { Triplets } from './sparse-solver';
+import type { SolidSolverOptions, SparseSolidSolverOptions, SparseSolidSolveResult } from './solid';
+import type { Structure } from './structure';
+import { shape, blend } from './ancf-shape';
+import {
+  contactInput,
+  advanceContact,
+  cableContact,
+  type AncfCableContact,
+  type AncfCableContactReport,
+  type CableContactHistory,
+} from './ancf-contact';
+export {
+  closestAncfCable,
+  type AncfCableSphere,
+  type AncfCableContact,
+  type AncfCableContactPoint,
+  type AncfCableContactReport,
+} from './ancf-contact';
+
+/** One six-coordinate ANCF node. Adjacent elements share their material slope. */
+export interface AncfCableNode {
+  readonly position: readonly number[];
+  /** Initial derivative with respect to unstretched arc length. */
+  readonly slope: readonly number[];
+  /** Initial velocity in m/s followed by the three slope rates in 1/s. */
+  readonly velocity?: readonly number[];
+  /** Translation xyz, then slope xyz. */
+  readonly fixed?: readonly boolean[];
+  /** Target changes to position and slope, on restrained coordinates. */
+  readonly prescribed?: readonly number[];
+  /** Force (N) then generalized force conjugate to slope (N m). */
+  readonly load?: readonly number[];
+  /** Additional translational point mass in kg. */
+  readonly mass?: number;
+}
+
+/** The straight reference supports prestrain. Initial strain is objective.
+ * The Chrono force offset is fixed in world axes and intended for comparisons. */
+export type AncfCableReference = 'straight' | 'initial-strain' | 'chrono-10';
+
+export interface AncfCableElement {
+  /** Select the element's elastic reference. Defaults to straight. */
+  readonly reference?: AncfCableReference;
+  /** Material time constant (seconds) for axial strain and curvature rates. */
+  readonly alphaDamp?: number;
+  /** Start and end nodes, oriented with the material coordinate. */
+  readonly nodes: readonly number[];
+  /** Material coordinate length in m, defaulting to the initial chord. */
+  readonly length?: number;
+  readonly young: number;
+  readonly density: number;
+  readonly area: number;
+  /** Geometric second moment of area for either bending axis, in m⁴. */
+  readonly inertia: number;
+  /** Dead force per unit unstretched length in world N/m. */
+  readonly lineLoad?: readonly number[];
+}
+
+export interface AncfCableOptions {
+  /** Prescribed or World-coupled spherical contact probes. */
+  readonly sphereContact?: AncfCableContact;
+  readonly nodes: readonly AncfCableNode[];
+  readonly elements: readonly AncfCableElement[];
+  /** Uniform acceleration in m/s², default zero. */
+  readonly gravity?: readonly number[];
+  /** Mass-proportional damping rate, in 1/s. */
+  readonly damping?: number;
+}
+
+interface Element {
+  readonly alphaDamp: number;
+  readonly reference: AncfCableReference;
+  readonly initial?: readonly number[];
+  readonly nodes: readonly number[];
+  readonly dofs: readonly number[];
+  readonly length: number;
+  readonly axial: number;
+  readonly bending: number;
+  readonly linearDensity: number;
+}
+
+/** Cubic cable with consistent inertia. State vectors have six entries
+ * per node, ordered position xyz then slope xyz. */
+export interface AncfCable extends Omit<Structure, 'type' | 'elements' | 'stiffness'> {
+  readonly type: 'ancf-cable';
+  /** Active probe configuration, with centers updated at each committed time step. */
+  sphereContact?: AncfCableContact;
+  /** Report for the last accepted increment. */
+  lastContact?: AncfCableContactReport;
+  readonly elements: readonly Element[];
+  /** Initial force and energy of elements using the Chrono 10 reference. */
+  readonly initialBalance?: { readonly force: Float64Array; readonly energy: number };
+  readonly massMatrix: CsrMatrix;
+  /** Diagonal of the consistent matrix. Includes both positions and slopes. */
+  readonly mass: Float64Array;
+  readonly totalMass: number;
+  readonly previousLoad: Float64Array;
+  readonly prescribed: Float64Array;
+}
+export interface SparseAncfCable extends Omit<AncfCable, 'type'> {
+  readonly type: 'sparse-ancf-cable';
+}
+type Model = AncfCable | SparseAncfCable;
+type V = number[];
+const xyz = [0, 1, 2];
+const six = (name: string, x: unknown) => readValue(name, x, { components: 6, rule: 'finite' });
+
+function initialize(options: AncfCableOptions, sparse: boolean) {
+  fields('ANCF cable', options, ['nodes', 'elements', 'gravity', 'damping', 'sphereContact']);
+  const { nodes, elements } = options;
+  if (!Array.isArray(nodes) || nodes.length < 2 || (!sparse && nodes.length > 256))
+    throw new RangeError('Expected at least two nodes, up to 256 for a dense cable');
+  if (!Array.isArray(elements) || elements.length === 0)
+    throw new RangeError('Expected cable elements');
+  const gravity = options.gravity === undefined ? [0, 0, 0] : vector('gravity', options.gravity);
+  const damping =
+    options.damping === undefined ? 0 : scalar('damping', options.damping, 'nonNegative');
+  const n = 6 * nodes.length;
+  const matrix = new Triplets(n);
+  const rest = new Float64Array(n),
+    velocity = new Float64Array(n),
+    prescribed = new Float64Array(n),
+    load = new Float64Array(n);
+  const free: number[] = [];
+  let totalMass = 0;
+  for (const [i, node] of nodes.entries()) {
+    fields('cable node', node, [
+      'position',
+      'slope',
+      'mass',
+      'fixed',
+      'prescribed',
+      'load',
+      'velocity',
+    ]);
+    const base = 6 * i;
+    rest.set(vector('position', node.position), base);
+    rest.set(vector('slope', node.slope), base + 3);
+    const fixed: readonly boolean[] | undefined = node.fixed;
+    if (
+      fixed !== undefined &&
+      (!Array.isArray(fixed) ||
+        fixed.length !== 6 ||
+        !Array.from(fixed).every((x) => typeof x === 'boolean'))
+    )
+      throw new TypeError('Expected six cable restraints');
+    if (node.prescribed !== undefined) prescribed.set(six('prescribed', node.prescribed), base);
+    if (node.load !== undefined) load.set(six('load', node.load), base);
+    if (node.velocity !== undefined) velocity.set(six('initial velocity', node.velocity), base);
+    for (let k = 0; k < 6; k++)
+      if (!fixed?.[k]) {
+        if (prescribed[base + k]) throw new RangeError('Motion requires fixed cable coordinates');
+        free.push(base + k);
+      }
+    if (node.mass !== undefined) {
+      const m = scalar('point mass', node.mass, 'nonNegative');
+      totalMass += m;
+      for (const k of xyz) {
+        matrix.add(base + k, base + k, m);
+        load[base + k]! += m * gravity[k]!;
+      }
+    }
+  }
+  const members: Element[] = [];
+  for (const input of elements) {
+    fields('cable element', input, [
+      'nodes',
+      'length',
+      'young',
+      'area',
+      'inertia',
+      'density',
+      'lineLoad',
+      'alphaDamp',
+      'reference',
+    ]);
+    const ids: readonly number[] = input.nodes;
+    if (
+      !Array.isArray(ids) ||
+      ids.length !== 2 ||
+      ids[0] === ids[1] ||
+      !Array.from(ids).every((i) => Number.isSafeInteger(i) && i >= 0 && i < nodes.length)
+    )
+      throw new RangeError('Expected two distinct cable nodes');
+    const dofs = ids.flatMap((i) => Array.from({ length: 6 }, (_, k) => 6 * i + k));
+    const chord = Math.hypot(...xyz.map((k) => rest[dofs[6 + k]!]! - rest[dofs[k]!]!));
+    const L = scalar('unstretched length', input.length === undefined ? chord : input.length);
+    const area = scalar('area', input.area),
+      young = scalar('Young modulus', input.young);
+    const axial = scalar('axial stiffness', young * area);
+    const bending = scalar('bending stiffness', young * scalar('area moment', input.inertia));
+    const linearDensity = scalar('linear density', area * scalar('density', input.density));
+    const mass = scalar('element mass', linearDensity * L);
+    totalMass += mass;
+    const line = input.lineLoad === undefined ? [0, 0, 0] : vector('lineLoad', input.lineLoad);
+    const { reference = 'straight', alphaDamp = 0 } = input;
+    if (reference !== 'straight' && reference !== 'initial-strain' && reference !== 'chrono-10')
+      throw new RangeError('Invalid ANCF cable reference');
+    scalar('alphaDamp', alphaDamp, 'nonNegative');
+    const element: Element = {
+      nodes: ids.slice(),
+      dofs,
+      length: L,
+      axial,
+      bending,
+      linearDensity,
+      reference,
+      alphaDamp,
+    };
+    const x = local(rest, undefined, element);
+    regular(x, L);
+    if (reference === 'initial-strain') {
+      const initial = quadrature.map(({ t, axial }) => {
+        const { T, R } = shape(t, L);
+        const v = blend(x, T);
+        return axial ? (dot(v, v) - 1) / 2 : initialCurvature(v, blend(x, R), L);
+      });
+      members.push({ ...element, initial });
+    } else members.push(element);
+    // Exact integrals of the four shape functions and their products.
+    const weights = [0.5, L / 12, 0.5, -L / 12];
+    const block = [
+      [156, 22 * L, 54, -13 * L],
+      [22 * L, 4 * L * L, 13 * L, -3 * L * L],
+      [54, 13 * L, 156, -22 * L],
+      [-13 * L, -3 * L * L, -22 * L, 4 * L * L],
+    ];
+    for (let i = 0; i < 4; i++)
+      for (const k of xyz) {
+        const id = dofs[3 * i + k]!;
+        load[id]! += weights[i]! * (mass * gravity[k]! + L * line[k]!);
+        for (let j = 0; j < 4; j++) matrix.add(id, dofs[3 * j + k]!, (mass * block[i]![j]!) / 420);
+      }
+  }
+  const massMatrix = matrix.finish();
+  const mass = Float64Array.from({ length: n }, (_, i) => massMatrix.get(i, i));
+  if (mass.some((x) => !(x > 0)))
+    throw new RangeError('Every cable node must belong to an element');
+  const state = {
+    elements: members,
+    ...(options.sphereContact !== undefined && {
+      sphereContact: contactInput(options.sphereContact, members.length),
+    }),
+    rest,
+    mass,
+    massMatrix,
+    load: finite(load),
+    totalMass: scalar('mass', totalMass),
+    free,
+    prescribed,
+    previousLoad: new Float64Array(n),
+    displacement: new Float64Array(n),
+    velocity,
+    reaction: new Float64Array(n),
+    damping,
+    time: 0,
+  };
+  const selected = members.filter((e) => e.reference === 'chrono-10');
+  if (!selected.length) return state;
+  const trial = assemble({ ...state, elements: selected }, state.displacement, () => {}, {
+    velocity,
+    inverseStep: 0,
+  });
+  return { ...state, initialBalance: { force: trial.internal, energy: trial.strainEnergy } };
+}
+
+/** Construct a dense nonlinear ANCF cable. */
+export function createAncfCable(options: AncfCableOptions): AncfCable {
+  return { type: 'ancf-cable', ...initialize(options, false) };
+}
+/** Construct a cable whose inertia and force derivatives use sparse storage. */
+export function createSparseAncfCable(options: AncfCableOptions): SparseAncfCable {
+  return { type: 'sparse-ancf-cable', ...initialize(options, true) };
+}
+
+function local(rest: Float64Array, u: Float64Array | undefined, e: Element) {
+  return e.dofs.map((id, k) => {
+    if (k < 3) return 0;
+    if (k >= 6 && k < 9) {
+      const a = e.dofs[k - 6]!;
+      return rest[id]! - rest[a]! + (u ? u[id]! - u[a]! : 0);
+    }
+    return rest[id]! + (u?.[id] ?? 0);
+  });
+}
+
+// A vanishing tangent makes curvature undefined even between quadrature
+// points. Bound the quadratic derivative by its three Bernstein controls,
+// subdividing only when their component ranges still contain the origin.
+function regular(x: V, L: number) {
+  const a = x.slice(3, 6),
+    b = x.slice(9, 12);
+  const mid = xyz.map((k) => (3 * x[k + 6]!) / L - a[k]! - b[k]!);
+  const average = (u: V, v: V) => xyz.map((k) => (u[k]! + v[k]!) / 2);
+  function check(p: V, q: V, r: V, depth: number) {
+    for (const k of xyz)
+      if (Math.min(p[k]!, q[k]!, r[k]!) > 1e-10 || Math.max(p[k]!, q[k]!, r[k]!) < -1e-10) return;
+    if (depth === 40)
+      throw new InvalidDeformation('A cable tangent vanishes or cannot be resolved');
+    const u = average(p, q),
+      v = average(q, r),
+      w = average(u, v);
+    check(p, u, w, depth + 1);
+    check(w, v, r, depth + 1);
+  }
+  check(a, mid, b, 0);
+}
+
+function point(s: Model, index: number, t: number) {
+  if (!Number.isSafeInteger(index) || !s.elements[index])
+    throw new RangeError('Invalid cable element index');
+  if (!Number.isFinite(t) || t < 0 || t > 1) throw new RangeError('Use a cable parameter in [0,1]');
+  const e = s.elements[index]!;
+  return { e, ...shape(t, e.length) };
+}
+
+/** Section state at fraction t of the element's material length, from node A to B. */
+export function ancfCableSection(s: Model, index: number, t: number) {
+  const { e, N, T, R } = point(s, index, t);
+  const x = local(s.rest, s.displacement, e);
+  regular(x, e.length);
+  const p = blend(x, N);
+  const position = p.map((value, k) => value + s.rest[e.dofs[k]!]! + s.displacement[e.dofs[k]!]!);
+  const localVelocity = e.dofs.map((i) => s.velocity[i]!);
+  const velocity = blend(localVelocity, N);
+  const slope = blend(x, T),
+    second = blend(x, R),
+    stretch = length(slope);
+  const strain = (dot(slope, slope) - 1) / 2;
+  const curvatureVector = scale(cross(slope, second), 1 / stretch ** 3);
+  const curvature = length(curvatureVector);
+  const gradient = bendingGradient(slope, second, T, R, dot(slope, slope), curvature, e.length);
+  const strainRate = dot(slope, blend(localVelocity, T));
+  const curvatureRate = localVelocity.reduce((sum, v, i) => sum + v * gradient(i), 0);
+  let referenceStrain = 0,
+    referenceCurvature = 0;
+  if (e.reference === 'initial-strain') {
+    const x0 = local(s.rest, undefined, e);
+    const initialSlope = blend(x0, T);
+    referenceStrain = (dot(initialSlope, initialSlope) - 1) / 2;
+    referenceCurvature = initialCurvature(initialSlope, blend(x0, R), e.length);
+  }
+  return {
+    position,
+    velocity,
+    slope,
+    tangent: scale(slope, 1 / stretch),
+    stretch,
+    strain,
+    curvatureVector,
+    curvature,
+    strainRate,
+    curvatureRate,
+    referenceStrain,
+    referenceCurvature,
+    axialForce: e.axial * (strain - referenceStrain),
+    bendingMoment: e.bending * (curvature - referenceCurvature),
+    viscousAxialForce: e.axial * e.alphaDamp * strainRate,
+    viscousBendingMoment: e.bending * e.alphaDamp * curvatureRate,
+  };
+}
+
+/** Generalized nodal load doing the work of a world point force at fraction t. */
+export function ancfCablePointLoad(s: Model, index: number, t: number, force: readonly number[]) {
+  const { e, N } = point(s, index, t),
+    f = vector('force', force);
+  const out = new Float64Array(s.load.length);
+  for (const [i, id] of e.dofs.entries()) out[id] = f[i % 3]! * N[Math.floor(i / 3)]!;
+  return finite(out);
+}
+
+// Green strain squared is degree eight in the material parameter. Use
+// five Gauss points for extension and three for geometric curvature.
+const quadrature = [
+  ...[0, -1, 1, -2, 2].map((i) => {
+    const s = Math.abs(i) === 2 ? 1 : -1;
+    const x = i === 0 ? 0 : Math.sign(i) * Math.sqrt((5 + 2 * s * Math.sqrt(10 / 7)) / 9);
+    const weight = i === 0 ? 128 / 225 : (322 - 13 * s * Math.sqrt(70)) / 900;
+    return { t: (1 + x) / 2, weight: weight / 2, axial: true };
+  }),
+  ...[0, -1, 1].map((i) => ({
+    t: (1 + i * Math.sqrt(0.6)) / 2,
+    weight: i ? 5 / 18 : 4 / 9,
+    axial: false,
+  })),
+];
+
+// Curvature is the magnitude of the geometric curvature vector. The
+// scalar law has zero bending rate at a straight point. Avoid choosing
+// an arbitrary bending axis from roundoff in a rotated straight cable.
+function resolved(k: number, L: number) {
+  return k * L > 64 * Number.EPSILON;
+}
+function initialCurvature(v: V, r: V, L: number) {
+  const h = cross(v, r);
+  const k = Math.sqrt(dot(h, h) / dot(v, v) ** 3);
+  return resolved(k, L) ? k : 0;
+}
+function bendingGradient(v: V, r: V, T: V, R: V, a: number, k: number, L: number) {
+  if (!resolved(k, L)) return (_: number) => 0;
+  const m = scale(cross(v, r), 1 / (a ** 3 * k));
+  const dv = cross(r, m),
+    dr = cross(m, v);
+  return (i: number) => {
+    const n = Math.floor(i / 3),
+      d = i % 3;
+    return T[n]! * (dv[d]! - (3 * k * v[d]!) / a) + R[n]! * dr[d]!;
+  };
+}
+
+function assemble(
+  s: Pick<Model, 'rest' | 'elements' | 'initialBalance'>,
+  u: Float64Array,
+  add: SpatialAdd,
+  rate?: TrialRate,
+  addDamping?: SpatialAdd
+) {
+  if (u.length !== s.rest.length) throw new RangeError('Invalid cable state length');
+  finite(u);
+  if (rate) {
+    if (rate.velocity.length !== u.length) throw new RangeError('Invalid cable velocity length');
+    finite(rate.velocity);
+  }
+  const internal = new Float64Array(u.length);
+  const dampingForce = new Float64Array(u.length);
+  let extension = 0,
+    bending = 0,
+    materialPower = 0;
+  for (const e of s.elements) {
+    const x = local(s.rest, u, e);
+    regular(x, e.length);
+    const alpha = rate ? e.alphaDamp : 0;
+    for (const [site, sample] of quadrature.entries()) {
+      const { T, R } = shape(sample.t, e.length);
+      const v = blend(x, T),
+        r = blend(x, R);
+      const a = dot(v, v),
+        b = dot(v, r),
+        c = dot(r, r);
+      const w = sample.weight * e.length;
+      const EA = sample.axial ? w * e.axial : 0;
+      const EI = sample.axial ? 0 : w * e.bending;
+      const k = EA + EI;
+      const reference = e.initial?.[site] ?? 0;
+      let strain = (a - 1) / 2;
+      if (sample.axial) extension += (EA * (strain - reference) ** 2) / 2;
+      else {
+        const binormal = cross(v, r);
+        strain = Math.sqrt(dot(binormal, binormal) / a ** 3);
+        if (reference && !resolved(strain, e.length))
+          throw new InvalidDeformation(
+            'Initial curvature has no bending direction at a straight section'
+          );
+        bending += (EI * (strain - reference) ** 2) / 2;
+      }
+      // 2 ε = a−1 and κ² = (ac−b²)/a³. Differentiate the scalar
+      // function of (a,b,c) twice. The second derivatives of a,b,c
+      // themselves give the geometric part of the tangent.
+      const fa = (EA * (a - 1)) / 4 + EI * (-c / a ** 3 + (1.5 * b * b) / a ** 4);
+      const fb = (-EI * b) / a ** 3,
+        fc = (0.5 * EI) / a ** 2;
+      const faa = EA / 4 + EI * ((3 * c) / a ** 4 - (6 * b * b) / a ** 5),
+        fab = (3 * EI * b) / a ** 4,
+        fac = -EI / a ** 3;
+      const gradient =
+        !sample.axial && (reference || alpha)
+          ? bendingGradient(v, r, T, R, a, strain, e.length)
+          : undefined;
+      let speed = 0;
+      const columns = e.dofs.map((id, i) => {
+        const k = i % 3,
+          n = Math.floor(i / 3),
+          t = T[n]!,
+          u = R[n]!;
+        const A = 2 * t * v[k]!,
+          B = t * r[k]! + u * v[k]!,
+          C = 2 * u * r[k]!;
+        const g = gradient ? gradient(i) : sample.axial ? A / 2 : 0;
+        const velocity = alpha ? rate!.velocity[id]! : 0;
+        speed += g * velocity;
+        return { id, k, t, u, A, B, C, g, velocity, Hv: 0 };
+      });
+      // For either scalar strain s, g = ∂s/∂q and H = ∂g/∂q,
+      // f = k (s − s₀ + α gᵀ v) g. The instantaneous loss is k α (gᵀ v)².
+      materialPower += k * alpha * speed ** 2;
+      for (const [i, p] of columns.entries()) {
+        const viscous = k * alpha * speed * p.g;
+        dampingForce[p.id]! += viscous;
+        internal[p.id]! +=
+          viscous + (reference ? k * (strain - reference) * p.g : fa * p.A + fb * p.B + fc * p.C);
+        const da = faa * p.A + fab * p.B + fac * p.C;
+        const db = fab * p.A + fac * p.B;
+        const dc = fac * p.A;
+        for (let j = 0; j <= i; j++) {
+          const q = columns[j]!;
+          let h = da * q.A + db * q.B + dc * q.C;
+          if (p.k === q.k)
+            h += 2 * fa * p.t * q.t + fb * (p.t * q.u + p.u * q.t) + 2 * fc * p.u * q.u;
+          if (reference || alpha) {
+            // h = k(g_i g_j + s H_ij), including geometric stiffness.
+            const kH = sample.axial
+              ? p.k === q.k
+                ? k * p.t * q.t
+                : 0
+              : resolved(strain, e.length)
+                ? (h - k * p.g * q.g) / strain
+                : 0;
+            h += (alpha * speed - reference) * kH;
+            if (alpha) {
+              p.Hv += kH * q.velocity;
+              if (i !== j) q.Hv += kH * p.velocity;
+              const d = k * alpha * p.g * q.g;
+              h += d * rate!.inverseStep;
+              if (addDamping) {
+                addDamping(p.id, q.id, d);
+                if (i !== j) addDamping(q.id, p.id, d);
+              }
+            }
+          }
+          if (!Number.isFinite(h)) throw new InvalidDeformation('Non-finite cable tangent');
+          add(p.id, q.id, h);
+          if (j !== i) add(q.id, p.id, h);
+        }
+      }
+      // The remaining k α g (H v)ᵀ term is generally nonsymmetric.
+      if (alpha)
+        for (const p of columns)
+          for (const q of columns) {
+            const correction = alpha * p.g * q.Hv;
+            if (!Number.isFinite(correction))
+              throw new InvalidDeformation('Non-finite cable rate tangent');
+            add(p.id, q.id, correction);
+          }
+    }
+  }
+  const strainEnergy = scalar('strain energy', extension + bending, 'nonNegative');
+  let potential = strainEnergy;
+  // Chrono subtracts the stored initial internal force in fixed world
+  // coordinates. The work of this constant vector has no tangent.
+  if (s.initialBalance) {
+    const { force, energy } = s.initialBalance;
+    potential -= energy;
+    for (let i = 0; i < u.length; i++) {
+      internal[i]! -= force[i]!;
+      potential -= force[i]! * u[i]!;
+    }
+    scalar('elastic potential', potential, 'finite');
+  }
+  return {
+    internal: finite(internal),
+    extension,
+    bending,
+    strainEnergy,
+    potential,
+    dampingForce: finite(dampingForce),
+    materialPower: scalar('material power', materialPower, 'nonNegative'),
+  };
+}
+
+// A query evaluates the current geometry at fixed velocity. A trial
+// advances the prescribed centers once from the last accepted increment.
+function includeContact(
+  s: Model,
+  u: Float64Array,
+  elastic: ReturnType<typeof assemble>,
+  add: SpatialAdd,
+  config: AncfCableContact,
+  v: Float64Array | undefined,
+  dt: number,
+  inverseStep: number
+) {
+  const report = cableContact(s, u, config, v, dt, inverseStep, add);
+  for (const [i, f] of report.load.entries()) elastic.internal[i]! -= f;
+  finite(elastic.internal);
+  elastic.potential += report.pressureEnergy;
+  return report;
+}
+
+function trial(
+  s: Model,
+  u: Float64Array,
+  add: SpatialAdd,
+  prior: CableContactHistory | null,
+  rate?: TrialRate
+) {
+  const result = assemble(s, u, add, rate);
+  let history: CableContactHistory | null = null;
+  if (prior) {
+    const config = advanceContact(s, prior, u, rate);
+    const report = includeContact(
+      s,
+      u,
+      result,
+      add,
+      config,
+      rate?.velocity,
+      rate ? 1 / rate.inverseStep : 0,
+      rate?.inverseStep ?? 0
+    );
+    history = { displacement: u, config, report };
+  }
+  return {
+    internal: result.internal,
+    history,
+    ...(rate ? {} : { strainEnergy: result.potential }),
+  };
+}
+
+function initial(s: Model): CableContactHistory | null {
+  return s.sphereContact
+    ? { displacement: s.displacement, config: contactInput(s.sphereContact, s.elements.length) }
+    : null;
+}
+
+function commit(s: Model, history: CableContactHistory | null) {
+  s.previousLoad.set(s.load);
+  if (history) {
+    s.sphereContact = history.config;
+    s.lastContact = history.report!;
+  }
+}
+
+function current(
+  s: Model,
+  u: Float64Array,
+  v: Float64Array,
+  dt: number,
+  result: ReturnType<typeof assemble>,
+  add: SpatialAdd
+) {
+  scalar('contactStep', dt, 'nonNegative');
+  const prior = initial(s);
+  return prior
+    ? includeContact(s, u, result, add, prior.config, dt ? v : undefined, dt, 0)
+    : undefined;
+}
+
+function kinetic(s: Model, v: Float64Array) {
+  const momentum = s.massMatrix.matvec(Array.from(v));
+  return 0.5 * v.reduce((value, x, i) => value + x * momentum[i]!, 0);
+}
+
+function damped(s: Model) {
+  return s.elements.some((e) => e.alphaDamp > 0);
+}
+
+/** Evaluate internal forces, energy and independent position and velocity
+ * tangents without updating the model. Excludes global mass damping. */
+export function ancfCableResponse(
+  s: AncfCable,
+  u = s.displacement,
+  velocity = s.velocity,
+  contactStep = 0
+) {
+  const matrix = denseTangent(s.rest.length);
+  const D = damped(s) ? denseTangent(s.rest.length) : undefined;
+  const result = assemble(s, u, matrix.add, { velocity, inverseStep: 0 }, D?.add);
+  const contact = current(s, u, velocity, contactStep, result, matrix.add);
+  return {
+    ...result,
+    contact,
+    kinetic: kinetic(s, velocity),
+    tangent: matrix.finish(),
+    dampingMatrix: D?.finish(),
+  };
+}
+/** Sparse equivalent with all coordinates, including constrained ones, in CSR. */
+export function sparseAncfCableResponse(
+  s: SparseAncfCable,
+  u = s.displacement,
+  velocity = s.velocity,
+  contactStep = 0
+) {
+  const matrix = sparseTangent(s.rest.length);
+  const D = damped(s) ? sparseTangent(s.rest.length) : undefined;
+  const result = assemble(s, u, matrix.add, { velocity, inverseStep: 0 }, D?.add);
+  const contact = current(s, u, velocity, contactStep, result, matrix.add);
+  return {
+    ...result,
+    contact,
+    kinetic: kinetic(s, velocity),
+    tangent: matrix.finish(),
+    dampingMatrix: D?.finish(),
+  };
+}
+
+function solve(s: AncfCable, options: SolidSolverOptions, dt?: number) {
+  finite(s.load);
+  finite(s.previousLoad);
+  const { report, history } = solveNonlinear<CableContactHistory | null>(
+    s,
+    {
+      initial: initial(s),
+      massPerDof: true,
+      previousLoad: s.previousLoad,
+      prescribed: s.prescribed,
+      rateDependent: damped(s) || !!s.sphereContact,
+      evaluate(u, prior, rate) {
+        const matrix = denseTangent(s.rest.length);
+        const result = trial(s, u, matrix.add, prior, rate);
+        return { ...result, tangent: matrix.finish() };
+      },
+    },
+    options,
+    dt
+  );
+  commit(s, history);
+  return report;
+}
+function solveSparse(
+  s: SparseAncfCable,
+  options: SparseSolidSolverOptions,
+  dt?: number
+): SparseSolidSolveResult {
+  finite(s.load);
+  finite(s.previousLoad);
+  if (dt && (damped(s) || s.sphereContact)) {
+    const { report, history } = solveSparseLU<CableContactHistory | null>(
+      s,
+      initial(s),
+      (u, prior, add, rate) => {
+        const result = trial(s, u, add, prior, rate);
+        return { internal: result.internal, elements: result.history };
+      },
+      options,
+      dt,
+      true,
+      true
+    );
+    commit(s, history);
+    return report;
+  }
+  const { report, history } = solveSparseNonlinear<CableContactHistory | null>(
+    s,
+    {
+      initial: initial(s),
+      massPerDof: true,
+      previousLoad: s.previousLoad,
+      prescribed: s.prescribed,
+      evaluate(u, prior, add) {
+        return trial(s, u, add, prior);
+      },
+    },
+    options,
+    dt
+  );
+  commit(s, history);
+  return report;
+}
+/** Incremental static equilibrium of a cubic cable. */
+export function solveAncfCable(s: AncfCable, options: SolidSolverOptions = {}) {
+  return solve(s, options);
+}
+/** Incremental equilibrium using reduced sparse Jacobians. */
+export function solveSparseAncfCable(s: SparseAncfCable, options: SparseSolidSolverOptions = {}) {
+  return solveSparse(s, options);
+}
+/** Advance a cable with the full consistent mass matrix and backward Euler. */
+export function stepAncfCable(s: AncfCable, dt: number, options: SolidSolverOptions = {}) {
+  return solve(s, options, scalar('dt', dt));
+}
+/** Sparse implicit cable dynamics. */
+export function stepSparseAncfCable(
+  s: SparseAncfCable,
+  dt: number,
+  options: SparseSolidSolverOptions = {}
+) {
+  return solveSparse(s, options, scalar('dt', dt));
+}

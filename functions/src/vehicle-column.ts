@@ -1,9 +1,9 @@
 /** Rotary handwheel, torsion bar and rack pinion for a physical steering rack. */
 import type { BodyHandle, JointHandle, World } from '@danielsimonjr/physjs-core';
-import { bodyPose, directionToWorld, pointToWorld, type Pose } from './collision/pose';
+import { bodyPose, directionToWorld, type Pose } from './collision/pose';
 import { add, dot } from './collision/vector';
 import { fields, scalar } from './continuum/common';
-import { velocityAtPoint } from './dynamics/actions';
+
 import {
   addJoint,
   getJoint,
@@ -14,25 +14,29 @@ import {
   setJointMotor,
   setJointServo,
 } from './joints/joints';
+import { getBodyType, getLinearVelocity, isBodyEnabled } from './world/bodies';
 import {
-  addBody,
-  getAngularVelocity,
-  getBodyType,
-  getLinearVelocity,
-  isBodyEnabled,
-} from './world/bodies';
-import { readValue } from './world/validate';
+  checkedCardan,
+  checkedRotor,
+  columnRotor,
+  mountCardan,
+  checkCardan,
+  cardanState,
+  type VehicleCardanOptions,
+  type VehicleCardan,
+  type VehicleCardanState,
+} from './vehicle-cardan';
 import type { Vehicle } from './vehicle';
 import type { VehicleSteeringOptions } from './vehicle-steering';
 
 export interface VehicleSteeringRotor {
-  /** Additional rotating assembly mass in kg and principal moments in chassis axes, kg m². */
+  /** Additional rotating assembly mass in kg and principal moments in rotor axes, kg m². */
   readonly mass: number;
   readonly inertia: readonly number[];
 }
 
 export interface VehicleColumnOptions {
-  /** Distance from the pinion to the handwheel along chassis −Z, in m. */
+  /** Shaft path length from the pinion to the handwheel, in m. */
   readonly length: number;
   /** Signed chassis X station in metres. Default zero. */
   readonly offset?: number;
@@ -41,6 +45,8 @@ export interface VehicleColumnOptions {
   /** Torsion bar stiffness in N m/rad and damping in N m s/rad. */
   readonly stiffness: number;
   readonly damping: number;
+  /** One inclined shaft or two phased Cardan joints. Default coaxial column. */
+  readonly cardan?: VehicleCardanOptions;
   /** Rack clearance on each side of the nominal tooth position in metres. Default zero. */
   readonly backlash?: number;
   /** Optional electric assist at the pinion. Sampled on each steering command. */
@@ -61,16 +67,18 @@ export interface VehicleSteeringColumn {
   readonly pinionJoint: JointHandle;
   readonly driverJoint: JointHandle;
   readonly torsionJoint: JointHandle;
+  readonly cardan?: VehicleCardan;
   /** Rack travel in m per radian of positive pinion rotation. */
   readonly ratio: number;
 }
 
 export interface VehicleColumnState extends VehicleSteeringColumn {
+  readonly cardan?: VehicleCardanState;
   /** Handwheel target, actual angle and speed, rad and rad/s. */
   readonly target: number;
   readonly angle: number;
   readonly speed: number;
-  /** Handwheel relative to pinion, rad and rad/s. */
+  /** Input end of the torsion bar relative to pinion, rad and rad/s. */
   readonly twist: number;
   readonly twistSpeed: number;
   /** Last driver torque on the handwheel, bar and electric motor torques on the pinion, N m. */
@@ -94,25 +102,19 @@ export function checkedColumn(input: VehicleColumnOptions, span: number) {
     'damping',
     'assist',
     'backlash',
+    'cardan',
   ]);
-  function rotor(name: string, r: VehicleSteeringRotor) {
-    fields(name, r, ['mass', 'inertia']);
-    return Object.freeze({
-      mass: scalar(name + ' mass', r.mass),
-      inertia: Object.freeze(
-        readValue(name + ' inertia', r.inertia, { components: 3, rule: 'positive' })
-      ),
-    });
-  }
+  const length = scalar('column length', input.length);
   const offset = scalar('column offset', input.offset === undefined ? 0 : input.offset, 'finite');
   if (Math.abs(offset) >= span / 2) throw new RangeError('pinion must be between rack eyes');
   const a = input.assist;
   if (a !== undefined) fields('steering assist', a, ['gain', 'fadeSpeed', 'maxTorque', 'speed']);
   return Object.freeze({
-    length: scalar('column length', input.length),
+    length,
+    ...(input.cardan !== undefined && { cardan: checkedCardan(input.cardan, length) }),
     offset,
-    pinion: rotor('pinion', input.pinion),
-    handwheel: rotor('handwheel', input.handwheel),
+    pinion: checkedRotor('pinion', input.pinion),
+    handwheel: checkedRotor('handwheel', input.handwheel),
     stiffness: scalar('column stiffness', input.stiffness),
     damping: scalar('column damping', input.damping, 'nonNegative'),
     backlash: scalar(
@@ -148,20 +150,14 @@ export function mountColumn(
   if (c.backlash >= Math.abs(travel) || Math.abs(c.offset) + Math.abs(travel) >= a.span / 2)
     throw new RangeError('rack travel must exceed backlash and keep pinion between eyes');
   const axis = directionToWorld(pose, [0, 0, sign]);
-  function rotor(options: VehicleSteeringRotor, z: number) {
-    const position = pointToWorld(pose, add(mount, [c.offset, radius, z]));
-    return addBody(world, {
-      type: 'dynamic',
-      ...options,
-      position,
-      rotation: pose.rotation,
-      linearVelocity: velocityAtPoint(world, chassis, position),
-      angularVelocity: getAngularVelocity(world, chassis),
-      enabled: isBodyEnabled(world, chassis),
-    });
-  }
-  const pinion = rotor(c.pinion, 0),
-    handwheel = rotor(c.handwheel, -c.length);
+  const center = add(mount, [c.offset, radius, 0]);
+  const pinion = columnRotor(world, chassis, pose, c.pinion, center);
+  const assembly =
+    c.cardan && mountCardan(world, chassis, pose, sign, center, c.length, c.handwheel, c.cardan);
+  const handwheel =
+    assembly?.handwheel ??
+    columnRotor(world, chassis, pose, c.handwheel, add(center, [0, 0, -c.length]));
+  const cardan = assembly?.cardan;
   const hinge = { type: 'hinge', axis, bodyA: chassis, continuousAngle: true } as const;
   const pinionJoint = addJoint(world, {
     ...hinge,
@@ -172,6 +168,7 @@ export function mountColumn(
   const driverJoint = addJoint(world, {
     ...hinge,
     bodyB: handwheel,
+    ...(cardan && { axis: directionToWorld(bodyPose(world, handwheel), [0, 0, sign]) }),
     anchorA: bodyPose(world, handwheel).position,
     motorTarget: 0,
     motorStiffness: a.stiffness * radius ** 2,
@@ -182,7 +179,7 @@ export function mountColumn(
   const torsionJoint = addJoint(world, {
     type: 'generic',
     anchorA: bodyPose(world, pinion).position,
-    bodyA: handwheel,
+    bodyA: cardan?.output ?? handwheel,
     bodyB: pinion,
     axis,
     lockedAxes: 0,
@@ -209,7 +206,15 @@ export function mountColumn(
       ...(c.backlash > 0 && { backlash: c.backlash }),
     },
   });
-  return Object.freeze({ pinion, handwheel, pinionJoint, driverJoint, torsionJoint, ratio });
+  return Object.freeze({
+    pinion,
+    handwheel,
+    pinionJoint,
+    driverJoint,
+    torsionJoint,
+    ratio,
+    ...(cardan && { cardan }),
+  });
 }
 
 export function checkColumn(world: World, v: Vehicle, c: VehicleSteeringColumn, active: boolean) {
@@ -219,6 +224,7 @@ export function checkColumn(world: World, v: Vehicle, c: VehicleSteeringColumn, 
   const spring = getJoint(world, c.torsionJoint);
   const bar = spring?.axisControls?.AngX;
   const input = v.options.suspension!.steering!.column!;
+  if (c.cardan) checkCardan(world, v.chassis, c.handwheel, c.cardan, active);
   if (
     rack.mimic?.joint !== c.pinionJoint ||
     rack.mimic.multiplier !== c.ratio ||
@@ -233,7 +239,7 @@ export function checkColumn(world: World, v: Vehicle, c: VehicleSteeringColumn, 
     hand.bodyB !== c.handwheel ||
     !hand.servo ||
     spring?.type !== 'generic' ||
-    spring.bodyA !== c.handwheel ||
+    spring.bodyA !== (c.cardan?.output ?? c.handwheel) ||
     spring.bodyB !== c.pinion ||
     spring.continuousAxis !== 'AngX' ||
     spring.lockedAxes !== 0 ||
@@ -291,18 +297,33 @@ export function columnState(
   const axis = directionToWorld(bodyPose(world, v.chassis), [0, 0, Math.sign(c.ratio)]);
   const motor = (h: JointHandle) => dot(axis, getJointReaction(world, h, 'motor').torque);
   const bar = getJointAxisCoordinate(world, c.torsionJoint, 'AngX');
+  const { cardan, ...column } = c;
   return {
-    ...c,
+    ...column,
+    ...(cardan && { cardan: cardanState(world, c.handwheel, Math.sign(c.ratio), cardan) }),
     target: getJoint(world, c.driverJoint)!.servo!.target,
     angle: hand.position,
     speed: hand.speed,
     twist: -bar.position,
     twistSpeed: -bar.speed,
-    driverTorque: motor(c.driverJoint),
+    driverTorque: c.cardan
+      ? dot(
+          directionToWorld(bodyPose(world, c.handwheel), [0, 0, Math.sign(c.ratio)]),
+          getJointReaction(world, c.driverJoint, 'motor').torque
+        )
+      : motor(c.driverJoint),
     assistTorque: motor(c.pinionJoint),
     barTorque: motor(c.torsionJoint),
     energy: 0.5 * config.stiffness * bar.position ** 2,
     dampingPower: config.damping * bar.speed ** 2,
     meshError: position - c.ratio * pinionAngle,
   };
+}
+
+/** Include any off-axis shaft inertias in lifecycle and terrain filtering. */
+export function columnBodies(c: VehicleSteeringColumn) {
+  const list = [c.pinion, c.handwheel];
+  if (c.cardan) list.push(c.cardan.output);
+  if (c.cardan?.intermediate) list.push(c.cardan.intermediate.shaft);
+  return list;
 }

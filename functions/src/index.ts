@@ -183,6 +183,7 @@ export {
   setMotorDrive,
   getJointCoordinate,
   getJointAxisCoordinate,
+  getUniversalJointState,
   setJointLockedAxes,
   setJointAxisMotor,
   setJointAxisLimits,

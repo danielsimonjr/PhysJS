@@ -135,6 +135,8 @@ export interface SolverState {
   box2D?: {
     readonly step: number;
     readonly colors: Map<string, number>;
+    /** Biased loads for threshold queries on the last multi-substep frame. */
+    readonly history?: Map<JointHandle, { substep: number; force: number; torque: number }[]>;
     readonly joints: Map<
       JointHandle,
       {

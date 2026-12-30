@@ -6,7 +6,7 @@
  * velocity phase instead.
  */
 
-import { planarJoint, type PlanarResponse } from '../dynamics/box-planar';
+import { planarJoint, type PlanarResponse, type PlanarDriveData } from '../dynamics/box-planar';
 import { WeldPass, weldPass, type WeldResponse } from './weld-pass';
 import { takesImpulse } from '../dynamics/partition';
 import { activeClutch, shaftJoints, shaftDevices } from './shafts';
@@ -45,6 +45,8 @@ import {
   makeRow,
   applyImpulse,
   coupleAnchorRows,
+  couplePlanarGuide,
+  planarInverse,
   coupledRow,
   pointRow,
   rowSpeed,
@@ -202,6 +204,62 @@ function budget(rows: Row[], cap: number): Row[] {
   });
 }
 
+/** A line segment of a monotone force table contributes a clipped
+ * spring at its starting depth. At convergence the sum is exactly the
+ * tabulated force at the predicted endpoint, including knot crossings. */
+function travelRows(
+  stops: NonNullable<JointRecord['travelStops']>,
+  coordinate: number,
+  dt: number,
+  row: Row
+): Row[] {
+  const result: Row[] = [];
+  for (const end of ['bump', 'rebound'] as const) {
+    const stop = stops[end];
+    if (!stop) continue;
+    const sign = end === 'bump' ? 1 : -1;
+    const points = stop.curve;
+    for (let i = 1; i < points.length; i++) {
+      const a = points[i - 1]!,
+        b = points[i]!;
+      const delta = b[1]! - a[1]!;
+      if (!delta) continue;
+      const stiffness = delta / (b[0]! - a[0]!);
+      const restLength = stop.length - sign * a[0]!;
+      const cap = dt * delta;
+      for (const r of suspension({ stiffness, damping: 0, restLength }, coordinate, dt, row)) {
+        result.push({ ...r, lower: sign === 1 ? 0 : -cap, upper: sign === 1 ? cap : 0 });
+      }
+    }
+  }
+  return result;
+}
+
+/** Elastic-perfectly plastic return mapping. The dashpot is parallel
+ * to the capped spring, so the yield surface limits elastic stress only. */
+function bushingRows(
+  b: NonNullable<JointRecord['bushing']>,
+  i: number,
+  coordinate: number,
+  dt: number,
+  row: Row
+): Row[] {
+  const result: Row[] = [];
+  const limit = dt * b.yieldForce[i]!;
+  for (const r of suspension(
+    { stiffness: b.stiffness[i]!, damping: 0, restLength: b.offset[i]! },
+    coordinate,
+    dt,
+    row
+  ))
+    result.push({ ...r, lower: -limit, upper: limit });
+  if (b.damping[i])
+    result.push(
+      ...suspension({ stiffness: 0, damping: b.damping[i]!, restLength: 0 }, coordinate, dt, row)
+    );
+  return result;
+}
+
 /** Independent spring, drive and stops acting on a single degree of freedom. */
 function coordinateRows(
   joint: JointRecord,
@@ -211,7 +269,7 @@ function coordinateRows(
   row: Row
 ) {
   const spring = joint.axisSpring;
-  const rows: Row[] = [];
+  const rows: Row[] = joint.travelStops ? travelRows(joint.travelStops, coordinate, dt, row) : [];
   if (spring) {
     let error = coordinate - (joint.type === 'distance' ? joint.restLength : spring.target);
     if (
@@ -313,7 +371,9 @@ function axes(angular: boolean): RowsFn {
     for (const name of angular ? angularAxes : linearAxes) {
       const locked = mask & JointAxesMask[name];
       const control = joint.axisControls?.[name];
-      if (!locked && !control) continue;
+      const stops = name === 'LinX' && joint.travelStops;
+      const bushing = !angular && joint.bushing;
+      if (!locked && !control && !stops && !bushing) continue;
       const { direction, position, point } = axisGeometry(joint, a, b, name);
       const continuous = name === joint.continuousAxis;
       if (continuous && !length(direction)) continue;
@@ -331,6 +391,9 @@ function axes(angular: boolean): RowsFn {
       const row = point
         ? pointRow(a, b, direction, point, () => target)
         : angularRow(a, b, direction, target);
+      if (stops) rows.push(...travelRows(stops, position, dt, row));
+      if (bushing)
+        rows.push(...bushingRows(bushing, Math.log2(JointAxesMask[name]), position, dt, row));
       if (locked) rows.push(row);
       else if (control) {
         const { motor, limits } = control;
@@ -341,6 +404,103 @@ function axes(angular: boolean): RowsFn {
     }
     return rows;
   };
+}
+
+/** Ordered motors apply the spring and velocity targets independently
+ * at moving anchor points. In the plane each linear channel uses one
+ * coupled inverse mass and one radial bound on the accumulated impulse. */
+function planarMotor(
+  joint: JointRecord,
+  a: SolverBody,
+  b: SolverBody,
+  dt: number,
+  prepared: PlanarDriveData
+) {
+  const angular: Row[] = [],
+    linear: Row[] = [];
+  const { angularDrive, linearDrive, angularSpring, linearSpring } = joint;
+  if (angularSpring?.hertz && angularSpring.cap) {
+    const q = rotationError(joint, a, b);
+    const sign = q[0]! < 0 ? -1 : 1;
+    const angle = 2 * Math.atan2(sign * q[3]!, sign * q[0]!);
+    const bound = dt * angularSpring.cap;
+    const spin = angularRow(a, b, [0, 0, 1], 0);
+    for (const row of frequencyRows(angularSpring, angle, dt, spin))
+      angular.push({ ...row, lower: -bound, upper: bound });
+  }
+  if (angularDrive?.cap) {
+    const bound = dt * angularDrive.cap;
+    angular.push({
+      ...angularRow(a, b, [0, 0, 1], angularDrive.velocity[2]!),
+      component: 'motor',
+      lower: -bound,
+      upper: bound,
+    });
+  }
+  if (!linearDrive?.cap && !(linearSpring?.hertz && linearSpring.cap)) return { angular, linear };
+  const ra = rotate(a.rotation, joint.localAnchorA),
+    rb = rotate(b.rotation, joint.localAnchorB);
+  const rows = AXES.slice(0, 2).map((axis) =>
+    makeRow(a, b, [...axis], cross(ra, axis), cross(rb, axis), () => 0)
+  );
+  // The velocity-only drive uses the start-of-frame mass. An active
+  // spring refreshes that matrix for both channels at the current pose.
+  if (!prepared.motorMass || (linearSpring?.hertz && linearSpring.cap))
+    prepared.motorMass = planarInverse(rows[0]!, rows[1]!);
+  const mass = prepared.motorMass;
+  function addPair(
+    component: 'motor' | 'spring',
+    target: readonly number[],
+    cap: number,
+    gain?: number
+  ) {
+    const x: Row = {
+      ...rows[0]!,
+      component,
+      target: target[0]!,
+      planarBlock: mass,
+      planarDrive: { limit: cap * dt, ...(gain !== undefined && { gain }) },
+    };
+    linear.push(x, { ...rows[1]!, component, target: target[1]! });
+  }
+  if (linearSpring?.hertz && linearSpring.cap) {
+    const { gain, bias } = gains(linearSpring, dt);
+    const gap = sub(add(b.position, rb), add(a.position, ra));
+    addPair('spring', scale(gap, -bias / dt), linearSpring.cap, gain);
+  }
+  if (linearDrive?.cap) addPair('motor', linearDrive.velocity, linearDrive.cap);
+  return { angular, linear };
+}
+
+function pogoRows(
+  joint: JointRecord,
+  a: SolverBody,
+  b: SolverBody,
+  dt: number,
+  prepared?: PlanarDriveData,
+  relax = false
+): Row[] {
+  const spring = joint.pogo!;
+  if (spring.hertz === 0) return [];
+  const [pA, pB] = anchors(joint, a, b);
+  // Integrate the internal damped spring velocity, independent of body velocity.
+  // Length follows the character's up axis. Force follows the contact normal.
+  const axis = prepared?.pogoAxis ?? rotate(b.rotation, joint.localAxisB);
+  if (prepared) prepared.pogoAxis = axis;
+  const error = dot(axis, sub(pB, pA)) - joint.restLength;
+  const { gain, bias } = gains(spring, dt);
+  const velocity = spring.velocity / (1 + gain) - (error * bias) / dt / (1 + 1 / gain);
+  const n = [...spring.normal];
+  const row = makeRow(a, b, n, cross(sub(pA, a.position), n), cross(sub(pB, b.position), n), () =>
+    relax ? 0 : velocity
+  );
+  const lower = -dt * spring.maxTensionForce;
+  const upper = dt * spring.maxCompressionForce;
+  const impulse = row.mass ? Math.min(upper, Math.max(lower, spring.impulse)) : 0;
+  // Only the biased pass advances spring speed. The relaxation pass
+  // aims at zero relative speed while keeping the same effective mass.
+  const mass = prepared ? (prepared.pogoMass ??= row.mass) : row.mass;
+  return [{ ...row, mass, lower, upper, impulse, component: 'spring' }];
 }
 
 /** Rows of each linear mode. */
@@ -355,29 +515,7 @@ const LINEAR_ROWS: Readonly<Record<LinearMode, RowsFn>> = {
       return { ...row, lower: -bound, upper: bound, component: 'motor' as const };
     });
   },
-  pogo: (joint, a, b, dt) => {
-    const spring = joint.pogo!;
-    if (spring.hertz === 0) return [];
-    const [pA, pB] = anchors(joint, a, b);
-    // Integrate the internal damped spring velocity, independent of body velocity.
-    // Length follows the character's up axis. Force follows the contact normal.
-    const error = dot(rotate(b.rotation, joint.localAxisB), sub(pB, pA)) - joint.restLength;
-    const { gain, bias } = gains(spring, dt);
-    const velocity = spring.velocity / (1 + gain) - (error * bias) / dt / (1 + 1 / gain);
-    const n = [...spring.normal];
-    const row = makeRow(
-      a,
-      b,
-      n,
-      cross(sub(pA, a.position), n),
-      cross(sub(pB, b.position), n),
-      () => velocity
-    );
-    const lower = -dt * spring.maxTensionForce;
-    const upper = dt * spring.maxCompressionForce;
-    const impulse = row.mass ? Math.min(upper, Math.max(lower, spring.impulse)) : 0;
-    return [{ ...row, lower, upper, impulse, component: 'spring' }];
-  },
+  pogo: (joint, a, b, dt) => pogoRows(joint, a, b, dt),
   motor: (joint, a, b, dt, correction) => frameRows(joint, a, b, dt, correction, false, false),
   locked: (joint, a, b, dt, correction) => frameRows(joint, a, b, dt, correction, false, true),
   transmission: (joint, a, b) => {
@@ -442,6 +580,16 @@ function alignment(desired: number[], actual: number[]): number[] {
 /** Rows of each angular mode. */
 const ANGULAR_ROWS: Readonly<Record<AngularMode, RowsFn>> = {
   generic: axes(true),
+  universal: (joint, a, b, dt, correction) => {
+    // d(angle(u,v))/dt = unit(u × v) · (ωB − ωA). At collinearity
+    // the separating direction is ambiguous. Choose a tangent to undo
+    // the degeneracy without dividing by a vanishing cross product.
+    const u = rotate(a.rotation, joint.localAxisA);
+    const v = rotate(b.rotation, joint.localAxisB);
+    const d = cross(u, v);
+    const error = Math.atan2(dot(u, v), length(d));
+    return [angularRow(a, b, unit(d, 1e-10) ?? tangents(u)[0], (correction * error) / dt)];
+  },
   motor: (joint, a, b, dt, correction) => frameRows(joint, a, b, dt, correction, true, false),
   spherical: (joint, a, b, dt, correction) => {
     const rows: Row[] = [];
@@ -773,22 +921,36 @@ function jointRows(
     if (world.bodies.disabled?.has(joint.bodyA) || world.bodies.disabled?.has(joint.bodyB))
       continue;
     const modes = MODES.get(joint.type)!;
-    if (modes.linear === 'spring' || joint.type === 'filter') continue;
+    if (modes.linear === 'spring') continue;
+    const tuning: (WeldResponse & PlanarResponse) | undefined = response?.get(handle);
+    const ordered = tuning?.[planarJoint];
+    if (joint.type === 'filter' && !ordered) continue;
     const a = bodyOf(joint.bodyA);
     const b = bodyOf(joint.bodyB);
     if (!takesImpulse(a) && !takesImpulse(b) && !reactions.has(handle)) {
       if (joint.reaction) reaction(world, handle, joint, [0, 0, 0], [0, 0, 0]);
       continue;
     }
-    const tuning: (WeldResponse & PlanarResponse) | undefined = response?.get(handle);
-    const ordered = tuning?.[planarJoint];
+    if (joint.type === 'filter') {
+      ordered!.addPassive(handle, a, b);
+      continue;
+    }
     const weld = tuning?.[weldPass];
     const spring =
       tuning &&
       gains({ hertz: Math.min(tuning.hertz, 0.25 / dt), dampingRatio: tuning.dampingRatio }, dt);
     const beta = spring?.bias ?? correction;
-    const linear = LINEAR_ROWS[modes.linear](joint, a, b, dt, beta);
-    const angular = ANGULAR_ROWS[modes.angular](joint, a, b, dt, beta);
+    const drive =
+      ordered && (joint.pogo || joint.type === 'motor') ? ordered.driveData(handle) : undefined;
+    const motor = drive && joint.type === 'motor' ? planarMotor(joint, a, b, dt, drive) : undefined;
+    const linear =
+      motor?.linear ??
+      (drive && joint.pogo
+        ? pogoRows(joint, a, b, dt, drive)
+        : LINEAR_ROWS[modes.linear](joint, a, b, dt, beta));
+    const angular = motor?.angular ?? ANGULAR_ROWS[modes.angular](joint, a, b, dt, beta);
+    const pogoVelocity =
+      ordered && joint.pogo ? (linear[0]?.target ?? joint.pogo.velocity) : undefined;
     if (spring && !weld && !ordered) {
       // Only the bilateral locking rows take this compliance. Discard the
       // hard-anchor inverse block because the diagonal has changed.
@@ -812,15 +974,33 @@ function jointRows(
         }
     }
     if (ordered && spring) {
-      const block = [...angular, ...linear];
+      const arrange = (spin: Row[], translation: Row[]) => {
+        if (joint.type !== 'prismatic' && joint.type !== 'wheel') return [...spin, ...translation];
+        // Of the two transverse rows only one lies in the XY plane.
+        const transverse = translation.slice(0, 2).find((r) => Math.abs(r.linear[2]!) < 0.5)!;
+        const travel = translation.slice(2);
+        if (joint.type === 'wheel') return [...spin, ...travel, transverse];
+        const rotation = spin[2]!;
+        couplePlanarGuide(transverse, rotation);
+        return [...travel, transverse, rotation];
+      };
+      const block = arrange(angular, linear);
+      if (!block.length) ordered.addPassive(handle, a, b);
       ordered.addJoint(handle, joint, block, spring.gain, (nextA, nextB) => {
         // Read the final wrench in the moved frame. In particular, a tether
         // force acts along the new separation of its two local anchors.
-        const nextLinear = LINEAR_ROWS[modes.linear](joint, nextA, nextB, dt, 0);
-        const nextAngular = ANGULAR_ROWS[modes.angular](joint, nextA, nextB, dt, 0);
+        const movedMotor =
+          drive && joint.type === 'motor' ? planarMotor(joint, nextA, nextB, dt, drive) : undefined;
+        const nextLinear =
+          movedMotor?.linear ??
+          (drive && joint.pogo
+            ? pogoRows(joint, nextA, nextB, dt, drive, true)
+            : LINEAR_ROWS[modes.linear](joint, nextA, nextB, dt, 0));
+        const nextAngular =
+          movedMotor?.angular ?? ANGULAR_ROWS[modes.angular](joint, nextA, nextB, dt, 0);
         linear.splice(0, linear.length, ...nextLinear);
         angular.splice(0, angular.length, ...nextAngular);
-        return [...nextAngular, ...nextLinear];
+        return arrange(nextAngular, nextLinear);
       });
       rows.push(...block);
     } else if (weld && spring)
@@ -850,6 +1030,12 @@ function jointRows(
               const part = (parts[row.component] ??= { force: [0, 0, 0], torque: [0, 0, 0] });
               part[key] = add(part[key], contribution);
             }
+            if (
+              ordered &&
+              row.component === 'spring' &&
+              (joint.type === 'prismatic' || joint.type === 'revolute')
+            )
+              return total;
             return add(total, contribution);
           },
           [0, 0, 0]
@@ -860,7 +1046,7 @@ function jointRows(
             pogo: {
               ...joint.pogo,
               impulse: linear[0]?.impulse ?? 0,
-              velocity: linear[0]?.target ?? 0,
+              velocity: pogoVelocity ?? linear[0]?.target ?? 0,
             },
           }
         : joint;

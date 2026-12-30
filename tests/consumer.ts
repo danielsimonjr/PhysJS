@@ -18,6 +18,10 @@ import {
   getVehicleSteeringState,
   getTorqueConverterState,
   sparseSpatialShellResponse,
+  ancfCableSection,
+  createAncfCableCoupling,
+  stepCoupledAncfCable,
+  solveSparseAncfCable,
   type Fmi3Instance,
   type FmiXmlNode,
   type Fmi3BodyPort,
@@ -50,7 +54,9 @@ import {
   type ShapeMotion,
   type MotionTangents,
   type MotionTrajectory,
+  type MotionWaypoint,
   applyShellTire,
+  stepShellTires,
   createShellCoupling,
   stepCoupledShell,
   type SimplexCache,
@@ -133,6 +139,10 @@ import {
   setContactSimplexCaching,
   findContacts,
   type ScenarioVoxelLink,
+  type VoxelGridHandle,
+  getUniversalJointState,
+  linkVoxelSurfaces,
+  getVoxelGrid,
   type MultibodyContinuousOptions,
   type SoftDeformableContact,
   isBodyEnabled,
@@ -613,6 +623,55 @@ export function integrateShellProbe(world: World, body: BodyHandle, source: stri
 }
 
 export function planarLoadEvents(world: World) {
-  step(world, 0.01, box2DContactHooks(world));
-  return box2DJointEvents(world).map((event) => [event.joint, event.force, event.torque]);
+  step(world, 0.01, box2DContactHooks(world, { substeps: 4 }));
+  return box2DJointEvents(world).map((event) => [
+    event.joint,
+    event.substep,
+    event.force,
+    event.torque,
+  ]);
+}
+
+export function measurePairedConstraints(world: World) {
+  const advance = createWasmStepper({ simd: 'auto' });
+  advance(world, 1 / 120);
+  return { simd: advance.simd, pairs: advance.constraintPairs };
+}
+
+export function driveSpindle(source: string, driveTorque: number) {
+  const scene = loadScenario(source, 'json');
+  const tire = scene.shellTires.get('tread');
+  if (tire) return stepShellTires(scene.world, 0.0005, [{ tire, driveTorque }]).residual;
+}
+
+export function sampleCable(source: string, element: number, fraction: number) {
+  const model = loadContinuum(source, 'yaml');
+  if (model.type !== 'sparse-ancf-cable') return;
+  solveSparseAncfCable(model, { steps: 8 });
+  return ancfCableSection(model, element, fraction).position;
+}
+
+export function waypointPose(linearWaypoints: readonly MotionWaypoint[]) {
+  return prescribedProbe({ linearWaypoints });
+}
+
+export function journalError(world: World, joint: JointHandle) {
+  const { drift, error } = getUniversalJointState(world, joint);
+  return { drift, error };
+}
+
+export function joinTerrain(world: World, a: VoxelGridHandle, b: VoxelGridHandle) {
+  linkVoxelSurfaces(world, a, b);
+  return getVoxelGrid(world, a)?.surfaceNeighbors;
+}
+
+export function suspensionWork(world: World, vehicle: Vehicle) {
+  return getVehicleSuspensionState(world, vehicle)[0]?.linkage?.upper.plasticWork;
+}
+
+export function advanceCable(world: World, body: BodyHandle, source: string) {
+  const cable = loadContinuum(source, 'yaml');
+  if (cable.type !== 'ancf-cable') return;
+  const binding = createAncfCableCoupling(world, cable, [{ body, sphere: 0 }]);
+  return stepCoupledAncfCable(binding, 0.001).loads[0]?.force;
 }

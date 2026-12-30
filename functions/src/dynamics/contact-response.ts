@@ -38,6 +38,7 @@ export class NormalResponse {
     bounce: number;
     passive: boolean;
     restitution: number;
+    previous: number;
   }[] = [];
   constructor(
     private readonly dt: number,
@@ -51,7 +52,8 @@ export class NormalResponse {
     restitution: number,
     approach: number,
     threshold: number,
-    fixed = !takesImpulse(row.a) || !takesImpulse(row.b)
+    fixed = !takesImpulse(row.a) || !takesImpulse(row.b),
+    previous = 0
   ): Row {
     const { dt, settings } = this;
     const frequency = Math.min(settings.hertz, 0.125 / dt) * (fixed ? 2 : 1);
@@ -80,6 +82,7 @@ export class NormalResponse {
       gapSpeed: depth / dt,
       bounce: approach > threshold ? approach * restitution : 0,
       restitution,
+      previous,
       passive: !restitution && !settings.propagate,
     });
     return normal;
@@ -125,7 +128,7 @@ export class NormalResponse {
         for (const i of ordered.contactOrder) {
           const { row, mass, passive, bounce, gapSpeed, restitution } = this.rows[i]!;
           if (passive) continue;
-          const compression = row.impulse - returned[i]!;
+          const compression = this.rows[i]!.previous + row.impulse - returned[i]!;
           const armed = bounce > 0 && compression > 0;
           const v = rowSpeed(row);
           let delta = Math.max(-row.impulse, mass * ((armed ? bounce : gapSpeed) - v));

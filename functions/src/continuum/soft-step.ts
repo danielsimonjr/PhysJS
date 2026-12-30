@@ -265,13 +265,7 @@ export function createWasmSoftStepper(
 ): typeof stepSoftBodies & { readonly simd: boolean } {
   const phases = createWasmPhases(options);
   const advance: typeof stepSoftBodies = (world, bodies, dt, settings = {}) =>
-    advanceSoft(
-      world,
-      bodies,
-      dt,
-      settings,
-      world.integrator === 'semi-implicit-euler' ? phases : undefined
-    );
+    advanceSoft(world, bodies, dt, settings, phases);
   return Object.assign(advance, { simd: phases.simd });
 }
 

@@ -3,13 +3,11 @@ import type { BodyHandle, World } from '@danielsimonjr/physjs-core';
 import { quaternionMultiply } from '@danielsimonjr/mathts-functions';
 import { pointToLocal, pointToWorld } from '../collision/pose';
 import { add, cross, sub, length } from '../collision/vector';
-import { applyForce, applyTorque } from '../dynamics/loads';
+import { coupleProbes } from './probe-coupling';
 import { rotationVector } from '../multibody/spherical';
-import { getAngularVelocity, getBodyType, getPosition, isBodyEnabled } from '../world/bodies';
+import { getAngularVelocity, getPosition } from '../world/bodies';
 import { originPose } from '../world/mass-frame';
-import { snapshot, restore } from '../world/snapshot';
-import { step } from '../world/step';
-import { fields, scalar } from './common';
+import { fields } from './common';
 import {
   stepSparseSpatialShell,
   stepSpatialShell,
@@ -122,32 +120,7 @@ export function stepCoupledShell(
   options: ShellCouplingOptions = {}
 ): ShellCouplingReport {
   const { world, shell, bindings } = coupling;
-  fields('shell coupling', options, [
-    'maxIterations',
-    'relativeTolerance',
-    'forceTolerance',
-    'torqueTolerance',
-    'relaxation',
-    'newton',
-  ]);
-  const {
-    maxIterations = 24,
-    relativeTolerance = 1e-7,
-    forceTolerance = 1e-7,
-    torqueTolerance = 1e-8,
-    relaxation = 1,
-    newton = {},
-  } = options;
-  scalar('dt', dt);
-  if (
-    !Number.isSafeInteger(maxIterations) ||
-    maxIterations <= 0 ||
-    scalar('relaxation', relaxation) > 1 ||
-    scalar('relativeTolerance', relativeTolerance, 'nonNegative') >= 1
-  )
-    throw new RangeError('Invalid shell coupling iteration controls');
-  scalar('forceTolerance', forceTolerance);
-  scalar('torqueTolerance', torqueTolerance);
+  const { newton = {} } = options;
   fields('shell coupling Newton options', newton, [
     'absoluteTolerance',
     'relativeTolerance',
@@ -155,24 +128,8 @@ export function stepCoupledShell(
     ...(shell.type === 'sparse-spatial-shell' ? ['linear'] : []),
   ]);
   const bound = new Map(bindings.map((b) => [b.node, b.body]));
-  const bodies = [...new Set(bindings.map((b) => b.body))];
-  const active = new Set(bodies.filter((body) => isBodyEnabled(world, body)));
-  const dynamic = new Set(
-    bodies.filter((body) => active.has(body) && getBodyType(world, body) === 'dynamic')
-  );
-  const zero = () => bodies.map((body) => ({ body, force: [0, 0, 0], torque: [0, 0, 0] }));
-  const guess = zero();
-  for (let iteration = 1; iteration <= maxIterations; iteration++) {
-    // Start every pass with the same unconsumed loads, support targets
-    // and histories. Never integrate an unsuccessful iterate forward.
-    const w = structuredClone(world),
-      s = structuredClone(shell);
-    for (const { body, force, torque } of guess)
-      if (dynamic.has(body)) {
-        if (force.some(Boolean)) applyForce(w, body, force);
-        if (torque.some(Boolean)) applyTorque(w, body, torque);
-      }
-    step(w, dt);
+  return coupleProbes('shell', world, bindings, dt, options, (w, active, byBody) => {
+    const s = structuredClone(shell);
     for (const { node, body, offset, rotation } of bindings) {
       const pose = originPose(w, body);
       const center = pointToWorld(pose, offset);
@@ -204,8 +161,6 @@ export function stepCoupledShell(
     }
     if (s.type === 'spatial-shell') stepSpatialShell(s, dt, newton);
     else stepSparseSpatialShell(s, dt, newton);
-    const loads = zero();
-    const byBody = new Map(loads.map((load) => [load.body, load]));
     for (const p of s.lastSphereContact!.points) {
       const body = bound.get(p.node);
       if (body === undefined) continue;
@@ -213,31 +168,7 @@ export function stepCoupledShell(
       const moment = cross(sub(p.spine?.position ?? p.center, getPosition(w, body)), p.force);
       load.force = add(load.force, p.force);
       load.torque = add(load.torque, p.shear ? add(moment, p.shear.sourceMoment) : moment);
-      if (![...load.force, ...load.torque].every(Number.isFinite))
-        throw new RangeError('Non-finite shell body load');
     }
-    let forceResidual = 0,
-      torqueResidual = 0,
-      converged = true;
-    for (const [i, load] of loads.entries())
-      if (dynamic.has(load.body)) {
-        for (const key of ['force', 'torque'] as const) {
-          const old = guess[i]![key],
-            value = load[key],
-            residual = length(sub(value, old));
-          const tolerance = key === 'force' ? forceTolerance : torqueTolerance;
-          if (key === 'force') forceResidual = Math.max(forceResidual, residual);
-          else torqueResidual = Math.max(torqueResidual, residual);
-          if (residual > tolerance + relativeTolerance * Math.max(length(value), length(old)))
-            converged = false;
-          for (let k = 0; k < 3; k++) old[k]! += relaxation * (value[k]! - old[k]!);
-        }
-      }
-    if (converged) {
-      restore(world, snapshot(w));
-      commit(shell, s);
-      return { iterations: iteration, forceResidual, torqueResidual, loads };
-    }
-  }
-  throw new RangeError('Shell coupling did not converge. Reduce the time step or use relaxation.');
+    return () => commit(shell, s);
+  });
 }

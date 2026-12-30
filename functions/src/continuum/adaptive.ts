@@ -1,3 +1,9 @@
+import {
+  stepAncfCable,
+  stepSparseAncfCable,
+  type AncfCable,
+  type SparseAncfCable,
+} from './ancf-cable';
 import { adaptiveSpatial, isSpatial, type AdaptiveSpatialModel } from './adaptive-spatial';
 import type { SparseSpatialSolverOptions } from './spatial-linear';
 import { fields, finite, scalar } from './common';
@@ -34,6 +40,8 @@ import { SparseSolveError } from './sparse-solver';
 /** Model that supports adaptive time steps. */
 export type AdaptiveModel = AdaptiveSpatialModel | VectorModel;
 type VectorModel =
+  | AncfCable
+  | SparseAncfCable
   | Solid
   | SparseSolid
   | Plastic
@@ -215,11 +223,13 @@ export function stepAdaptive(
     !isSpatial(s) &&
     s.type !== 'solid' &&
     s.type !== 'sparse-solid' &&
+    s.type !== 'ancf-cable' &&
+    s.type !== 'sparse-ancf-cable' &&
     s.type !== 'planar-beam' &&
     s.type !== 'sparse-planar-beam' &&
     !plasticModel(s)
   )
-    throw new TypeError('Expected a solid, beam, spatial shell or plastic model');
+    throw new TypeError('Expected a solid, beam, ANCF cable, spatial shell or plastic model');
   scalar('dt', dt);
   const end = scalar('time', s.time + dt);
   if (end <= s.time) throw new RangeError('Time interval below clock resolution');
@@ -246,11 +256,15 @@ export function stepAdaptive(
   ]);
   if (options.contactEnergyTolerance !== undefined)
     scalar('contactEnergyTolerance', options.contactEnergyTolerance);
+  const cableContact =
+    (s.type === 'ancf-cable' || s.type === 'sparse-ancf-cable') && s.sphereContact;
+  if (cableContact && cableContact.shearStiffness)
+    throw new RangeError('One-step cable shear requires fixed time steps');
   const shellPlastic = isSpatial(s) && 'plasticHistory' in s && s.plasticHistory.length > 0;
   const selfContact = isSpatial(s) && 'interfaces' in s && !!(s.selfContact || s.sphereContact);
   const cohesive = isSpatial(s) && 'interfaces' in s && s.interfaces.length > 0;
   const {
-    method = plasticModel(s) || shellPlastic || cohesive || selfContact
+    method = plasticModel(s) || shellPlastic || cohesive || selfContact || cableContact
       ? 'backward-euler'
       : 'sdirk2',
     maxStep = dt,
@@ -267,11 +281,16 @@ export function stepAdaptive(
     throw new RangeError('Unknown adaptive method');
   if (method === 'sdirk2' && (plasticModel(s) || shellPlastic))
     throw new RangeError('Plastic history requires backward Euler');
-  if (method === 'sdirk2' && selfContact)
-    throw new RangeError('Swept shell contact requires backward Euler');
+  if (method === 'sdirk2' && (selfContact || cableContact))
+    throw new RangeError(
+      cableContact
+        ? 'Swept cable contact requires backward Euler'
+        : 'Swept shell contact requires backward Euler'
+    );
   if (method === 'sdirk2' && cohesive)
     throw new RangeError('Cohesive history requires backward Euler');
   const sparse =
+    s.type === 'sparse-ancf-cable' ||
     s.type === 'sparse-planar-beam' ||
     s.type === 'sparse-spatial-beam' ||
     s.type === 'sparse-spatial-shell' ||
@@ -342,6 +361,8 @@ export function stepAdaptive(
     else if (work.type === 'finite-plastic') stepFinitePlastic(work, h, newton);
     else if (work.type === 'sparse-finite-plastic') stepSparseFinitePlastic(work, h, newton);
     else if (work.type === 'plastic') stepPlastic(work, h, newton);
+    else if (work.type === 'ancf-cable') stepAncfCable(work, h, newton);
+    else if (work.type === 'sparse-ancf-cable') stepSparseAncfCable(work, h, newton);
     else if (work.type === 'sparse-planar-beam') stepSparsePlanarBeam(work, h, newton);
     else stepPlanarBeam(work, h, newton);
   }
@@ -363,10 +384,17 @@ export function stepAdaptive(
         work.displacement[i] = u + ratio * (work.displacement[i]! - u);
         work.velocity[i] = v + ratio * (work.velocity[i]! - v);
       }
-      // Prescribed motion has constant velocity throughout the ramp.
+      // The ramp imposes a constant physical velocity. Its first stage
+      // may include an initial jump though, so the extrapolated *base*
+      // must include that jump at the same ratio as the free velocities.
+      // Otherwise M_fc changes the free momentum at the second stage.
       for (const i of fixed) {
         const u = start.displacement[i]!;
         work.displacement[i] = u + ratio * (work.displacement[i]! - u);
+        if ('massMatrix' in work && work.massMatrix) {
+          const v = start.velocity[i]!;
+          work.velocity[i] = v + ratio * (work.velocity[i]! - v);
+        }
       }
       stage(work, diagonal, target);
     }
@@ -435,6 +463,14 @@ export function stepAdaptive(
   if ('previousLoad' in s && 'previousLoad' in accepted) s.previousLoad.set(accepted.previousLoad);
   if (smallPlastic(s) && smallPlastic(accepted)) s.history = accepted.history;
   if (finitePlastic(s) && finitePlastic(accepted)) s.history = accepted.history;
+  if (
+    (s.type === 'ancf-cable' || s.type === 'sparse-ancf-cable') &&
+    (accepted.type === 'ancf-cable' || accepted.type === 'sparse-ancf-cable') &&
+    accepted.sphereContact
+  ) {
+    s.sphereContact = accepted.sphereContact;
+    s.lastContact = accepted.lastContact!;
+  }
   if (isSpatial(accepted)) spatial!.commit(accepted);
   s.time = end;
   return report;

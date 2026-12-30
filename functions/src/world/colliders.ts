@@ -1140,8 +1140,8 @@ function editWakeList(
       const near = proximity(a, b);
       if (
         near.separation <= skin + skinRoundoff(skin) &&
-        acceptSurfaceContact(contactFaces(world, c, other.body), a, near, true) &&
-        acceptSurfaceContact(contactFaces(world, other, c.body), b, near, false)
+        acceptSurfaceContact(contactFaces(world, c, other), a, near, true) &&
+        acceptSurfaceContact(contactFaces(world, other, c), b, near, false)
       )
         wake.add(other.body);
     }

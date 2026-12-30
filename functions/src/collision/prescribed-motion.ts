@@ -15,21 +15,41 @@ export interface MotionProfile {
   sample(fraction: number): { offset: NumericInput; derivative: NumericInput };
 }
 
+/** A knot of a piecewise linear pivot or rotation-vector offset.
+ * Fraction zero is implicit with zero offset. Include the endpoint at one. */
+export interface MotionWaypoint {
+  readonly fraction: number;
+  readonly offset: NumericInput;
+}
+
 /** Add a prescribed offset to either or both constant-rate channels. */
 export interface MotionTrajectory {
   /** World pivot offset in metres. */
   readonly linear?: MotionProfile;
   /** Offset in world rotation-vector coordinates, in radians. */
   readonly angular?: MotionProfile;
+  /** Alternative to linear, allowing abrupt changes in pivot velocity. */
+  readonly linearWaypoints?: readonly MotionWaypoint[];
+  /** Alternative to angular, allowing abrupt changes in rotation-vector rate. */
+  readonly angularWaypoints?: readonly MotionWaypoint[];
 }
 
-const channels = new Set(['linear', 'angular']);
+const channels = new Set(['linear', 'angular', 'linearWaypoints', 'angularWaypoints']);
 
 export function checkTrajectory(path: MotionTrajectory) {
   requireRecord('trajectory', path);
   rejectUnknownKeys('trajectory', path, channels);
-  if (path.linear === undefined && path.angular === undefined)
-    throw new TypeError('trajectory requires a linear or angular profile');
+  if (path.linear !== undefined && path.linearWaypoints !== undefined)
+    throw new RangeError('linear profile and linearWaypoints are mutually exclusive');
+  if (path.angular !== undefined && path.angularWaypoints !== undefined)
+    throw new RangeError('angular profile and angularWaypoints are mutually exclusive');
+  if (
+    path.linear === undefined &&
+    path.angular === undefined &&
+    path.linearWaypoints === undefined &&
+    path.angularWaypoints === undefined
+  )
+    throw new TypeError('trajectory requires a linear or angular profile or waypoints');
 }
 
 export function prescribedSegment(
@@ -94,5 +114,75 @@ export function prescribedSegment(
     acceleration: maxAcceleration,
     at: (t: number) => add(scale(delta, t), state(t).offset),
     rate: (t: number) => add(delta, state(t).derivative),
+  };
+}
+
+const waypointKeys = new Set(['fraction', 'offset']);
+
+/** Copy knots once, retaining the exact positions at corners. Prefix lengths
+ * give pivot travel without integrating across jumps in velocity. */
+export function waypointSegment(
+  delta: Vec,
+  input: readonly MotionWaypoint[],
+  components: number,
+  label: string
+) {
+  if (!Array.isArray(input) || !input.length)
+    throw new RangeError(label + ' requires an array ending at fraction one');
+  const points = [{ t: 0, position: [0, 0, 0], distance: 0 }];
+  const rates: number[][] = [];
+  const speeds: number[] = [];
+  let speed = 0;
+  for (const knot of input) {
+    requireRecord(label, knot);
+    rejectUnknownKeys(label, knot, waypointKeys);
+    const t = knot.fraction;
+    const start = points[points.length - 1]!;
+    if (typeof t !== 'number' || !(t > start.t && t <= 1))
+      throw new RangeError(label + ' fractions must increase strictly in (0,1]');
+    const a = readValue(label + ' offset', knot.offset, { components, rule: 'finite' });
+    const offset = components === 1 ? [0, 0, a[0]!] : components === 2 ? [a[0]!, a[1]!, 0] : a;
+    const position = add(scale(delta, t), offset);
+    const step = sub(position, start.position);
+    const rate = step.map((x) => x / (t - start.t));
+    const magnitude = length(rate);
+    if (!Number.isFinite(magnitude)) throw new RangeError(label + ' velocity overflow');
+    speed = Math.max(speed, magnitude);
+    speeds.push(magnitude);
+    rates.push(rate);
+    points.push({ t, position, distance: start.distance + length(step) });
+  }
+  if (points[points.length - 1]!.t !== 1) throw new RangeError(label + ' must end at fraction one');
+  // Right derivative at internal knots, left derivative at the final endpoint.
+  function index(t: number) {
+    let lo = 0,
+      hi = points.length - 1;
+    while (lo + 1 < hi) {
+      const mid = Math.floor((lo + hi) / 2);
+      if (points[mid]!.t <= t) lo = mid;
+      else hi = mid;
+    }
+    return lo;
+  }
+  return {
+    speed,
+    acceleration: 0,
+    interval(t: number) {
+      const i = index(t);
+      return { end: points[i + 1]!.t, speed: speeds[i]! };
+    },
+    at(t: number) {
+      if (t === 1) return points[points.length - 1]!.position;
+      const i = index(t),
+        a = points[i]!;
+      return add(a.position, scale(rates[i]!, t - a.t));
+    },
+    rate: (t: number) => rates[index(t)]!,
+    distance(t: number) {
+      if (t === 1) return points[points.length - 1]!.distance;
+      const i = index(t),
+        a = points[i]!;
+      return a.distance + (t - a.t) * speeds[i]!;
+    },
   };
 }

@@ -64,6 +64,16 @@ The angular entries of `mass` store the diagonal of the assembled reference iner
 
 [Panel tests](../../functions/tests/reissner-panel.test.ts) check the mass, transverse strains of a tapered panel, angular impulse, kinetic energy and dense/sparse agreement. The [tire tests](../../functions/tests/shell-tire-chrono.test.ts) compare both stepping paths with native Chrono measurements on three meshes.
 
+### Adaptive rotation with panel inertia
+
+When a free corner has panel inertia, the second stage of `stepAdaptive` with `method: 'sdirk2'` extrapolates **world angular momentum**. Let γ = 1 − 1/√2. If L₀ and L₁ are the incoming and first-stage momenta, the next base momentum is L₀ + (1 − γ)(L₁ − L₀)/γ. After advancing to the new base orientation R, the solver recovers angular velocity from R J Rᵀ ω = L by a three-component Cholesky solve in material axes. This accounts for changes in the angular velocity of an unforced asymmetric inertia. A fixed-axis hinge has a constant inertia about its free axis and keeps its scalar rate update.
+
+[Adaptive tests](../../functions/tests/adaptive-panel.test.ts) isolate gyroscopic precession with negligible elastic stiffness. Use a unit square, thickness 0.04 m, density 500 kg/m³, Young's modulus 10⁻¹⁰ Pa, Poisson ratio 0.25, and restrain all motion except the three rotations at one corner. Its equivalent mass is 5 kg. With the panel in xy its principal inertias are A = 5(1 + 0.04²)/48 about x and y and C = 10/48 about z. Start with angular velocity (4,−3,6) rad/s and apply no torque. The exact orientation is a world rotation at angular rate (4,−3,6C/A) rad/s followed in the product by a material rotation about z at 6(1 − C/A) rad/s. The tests also rotate this setup about an oblique axis to exercise all three inertia products.
+
+Use `maxStep` to divide a 64 ms interval into equal outer steps. Loose error tolerances keep the count fixed for this convergence measurement. Each accepted interval uses two half steps. Maximum angular velocity component errors against the closed form were 0.004013, 0.001008, 0.0002522 and 0.0000631 rad/s at 1, 2, 4 and 8 intervals. With one interval, extrapolating angular velocity directly previously caused angular momentum drift of 0.01483 kg m²/s. Momentum extrapolation reduced it to 5.1 × 10⁻¹³ kg m²/s.
+
+An independent [PyChrono 10.0.0 capture](../../functions/tests/fixtures/chrono-panel-top.csv) uses a ChBody with the same inertia, gyroscopic torque enabled, zero gravity, sparse QR and Euler implicit linearized. At 64 ms, its maximum angular velocity component errors were 0.01127, 0.002818, 0.0007045 and 0.0001762 rad/s for steps of 1, 0.25, 0.0625 and 0.015625 ms. This control isolates the rotation of one equivalent cell. It does not assess interpolation of a deforming panel or claim conservation of total orbital momentum. Shells with plasticity, cohesive damage or swept contact continue to use backward Euler.
+
 ### Reading results
 
 `spatialShellResponse` and `sparseSpatialShellResponse` preserve the usual symmetric `strain`, `curvature`, `membrane`, `moment` and ply arrays. The optional `elements[i].reissner` of type `ReissnerResponse` contains the full paired triples in the local frame. Plastic Gauss stations also expose this field.

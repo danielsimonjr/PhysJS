@@ -1,0 +1,24 @@
+version: 1
+world: { dims: 2, gravity: [0, -10] }
+assets:
+  - id: deep
+    body: { type: static }
+    voxelGrids:
+      - { id: deck, voxelSize: [1.25, 3], cells: [[0, 0]], friction: 0 }
+  - id: shallow
+    body: { type: static }
+    voxelGrids:
+      - { id: deck, voxelSize: [3, 1], cells: [[0, 0]], friction: 0 }
+  - id: crate
+    body: { type: dynamic }
+    axisLocks: { rotation: true }
+    colliders:
+      - shape: { type: rectangle, halfExtents: [0.25, 0.25] }
+        density: 1
+        friction: 0
+instances:
+  - { id: west, asset: deep, position: [0, -1.25], rotation: [1.5707963267948966] }
+  - { id: east, asset: shallow, position: [0, -1] }
+  - { id: mover, asset: crate, position: [-0.75, 0.25], linearVelocity: [2, 0] }
+voxelLinks:
+  - { instanceA: west, gridA: deck, instanceB: east, gridB: deck, mode: surface }

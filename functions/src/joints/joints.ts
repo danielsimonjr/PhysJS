@@ -180,6 +180,10 @@ export function buildJointRecord(world: World, descriptor: JointDescriptor): Joi
   if (axisInput !== undefined && axis === undefined) {
     throw new RangeError(`${row.name}.axis must not be the zero vector`);
   }
+  if (row.angular === 'universal' && descriptor.secondaryAxis === undefined)
+    throw new RangeError('universal joint requires secondaryAxis');
+  const axisB =
+    row.angular === 'universal' ? secondary(world, axis!, descriptor.secondaryAxis) : axis;
   let axle: number[] | undefined;
   if (row.drive === 'wheel') {
     if (world.dims === 2) {
@@ -212,7 +216,7 @@ export function buildJointRecord(world: World, descriptor: JointDescriptor): Joi
     localAnchorA: triple(pointToLocal(poseA, anchorA)),
     localAnchorB: triple(pointToLocal(poseB, anchorB)),
     localAxisA: axis ? triple(directionToLocal(poseA, axis)) : [0, 0, 0],
-    localAxisB: axis ? triple(directionToLocal(poseB, axis)) : [0, 0, 0],
+    localAxisB: axisB ? triple(directionToLocal(poseB, axisB)) : [0, 0, 0],
     reference: [reference[0]!, reference[1]!, reference[2]!, reference[3]!],
     collideConnected,
     stiffness: param(row, descriptor, 'stiffness')?.[0] ?? 0,
@@ -311,16 +315,44 @@ export function getJoint(world: World, handle: JointHandle): JointRecord | undef
   return world.joints.byHandle.get(handle);
 }
 
-/** Store winding only after positions and kinematic targets have been accepted.
+/** Advance a plastic eye only once, from the accepted positions. Solver
+ * retries, Jacobian evaluations and readbacks cannot accumulate set. */
+function settledBushing(world: World, joint: JointRecord) {
+  const b = joint.bushing!;
+  const a = bodyPose(world, joint.bodyA),
+    end = bodyPose(world, joint.bodyB);
+  const d = directionToLocal(
+    a,
+    sub(pointToWorld(end, joint.localAnchorB), pointToWorld(a, joint.localAnchorA))
+  );
+  // The wishbone pivot uses the chassis axes for its generic joint frame.
+  const offset = b.offset.slice();
+  let work = b.plasticWork;
+  for (let i = 0; i < 3; i++) {
+    const limit = b.yieldForce[i]! / b.stiffness[i]!;
+    const elastic = d[i]! - offset[i]!;
+    if (Math.abs(elastic) <= limit) continue;
+    const next = d[i]! - Math.sign(elastic) * limit;
+    work += b.yieldForce[i]! * Math.abs(next - offset[i]!);
+    offset[i] = next;
+  }
+  return { ...joint, bushing: { ...b, offset, plasticWork: work } };
+}
+
+/** Store winding and elastic history after positions and kinematic targets have been accepted.
  * Queries and trial constraint assembly leave the committed branch unchanged. */
 export function updateHingeAngles(world: World): void {
   for (const [id, joint] of world.joints.byHandle) {
     if (
-      joint.unwrappedAngle === undefined ||
+      (joint.unwrappedAngle === undefined && !joint.bushing) ||
       world.bodies.disabled?.has(joint.bodyA) ||
       world.bodies.disabled?.has(joint.bodyB)
     )
       continue;
+    if (joint.bushing) {
+      world.joints.byHandle.set(id, settledBushing(world, joint));
+      continue;
+    }
     const a = bodyPose(world, joint.bodyA),
       b = bodyPose(world, joint.bodyB);
     const angle = joint.continuousAxis
@@ -399,6 +431,27 @@ export function setJointAxisLimits(
   limits?: NumericInput
 ): void {
   changeAxis(world, handle, axis, 'limits', limits);
+}
+
+/** Read the two journal axes and anchor positions in world space. Positive
+ * angular error means the angle between journals exceeds a right angle. */
+export function getUniversalJointState(world: World, handle: JointHandle) {
+  const joint = liveJoint(world, handle);
+  if (joint.type !== 'universal') throw new RangeError('expected a universal joint');
+  const a = bodyPose(world, joint.bodyA),
+    b = bodyPose(world, joint.bodyB);
+  const anchorA = pointToWorld(a, joint.localAnchorA),
+    anchorB = pointToWorld(b, joint.localAnchorB);
+  const axisA = directionToWorld(a, joint.localAxisA),
+    axisB = directionToWorld(b, joint.localAxisB);
+  return {
+    anchorA,
+    anchorB,
+    axisA,
+    axisB,
+    drift: length(sub(anchorB, anchorA)),
+    error: Math.atan2(-dot(axisA, axisB), length(cross(axisA, axisB))),
+  };
 }
 
 /** Current generic or spherical axis position and its time derivative. */

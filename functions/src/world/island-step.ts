@@ -78,7 +78,7 @@ function rates(world: World, contacts: ContactManifold[]) {
   return result;
 }
 
-function targetsAt(initial: World, view: World, t: number) {
+export function targetsAt(initial: World, view: World, t: number) {
   if (!initial.targets) return;
   view.targets = new Map();
   for (const [h, target] of initial.targets) {

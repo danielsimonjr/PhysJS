@@ -22,86 +22,15 @@ import {
   getLinearVelocity,
 } from '../src/index';
 import { readFileSync } from 'node:fs';
-// Joint, anchor to ground, offset in metres, friction, moving disk count.
-const scenes = [
-  ['distance', false, 0, 0, 2],
-  ['fixed', true, 0, 0, 2],
-  ['distance', true, 0, 0, 2],
-  ['driven', true, 0, 0.6, 2],
-  ['revolute', true, 0.2, 0.6, 2],
-  ['fixed', true, 0.2, 0.6, 2],
-  ['distance', false, 0, 0, 3],
-  ['distance', false, 0, 0, 3],
-  ['fixed', false, 0, 0, 3],
-  ['revolute', false, 0.15, 0.6, 3],
-  ['driven', false, 0, 0.6, 3],
-  ['fixed', true, 0, 0, 3],
-  ['fixed', true, 0, 0, 3],
-  ['distance', true, 0, 0, 3],
-  ['fixed', true, 0, 0, 3],
-  ['distance', false, 0, 0, 3],
-] as const;
-function make(id: number) {
-  const [kind, anchored, offset, friction, n] = scenes[id]!;
-  const w = createWorld({
-    dims: 2,
-    gravity: [0, 0],
-    solver: { sleeping: false, warmStart: id !== 7 },
-  });
-  const speeds = anchored ? [0, -4, -5] : [-2, 0.5, -5];
-  if (id === 11) speeds.splice(0, 3, 0, -2, -4);
-  const b = Array.from({ length: n + 1 }, (_, i) => {
-    const x = i === 0 ? (id === 8 ? 0.25 : 0) : speeds[i - 1]!;
-    const h = addBody(w, {
-      type: i > 0 ? 'dynamic' : id === 8 ? 'kinematic-velocity' : 'static',
-      mass: 1,
-      position: [i, 0],
-      linearVelocity: [x, i === 2 && friction ? 0.5 : 0],
-    });
-    addCollider(w, h, {
-      shape: { type: 'circle', radius: 0.5 },
-      density: 1,
-      friction,
-      restitution: id >= 14 ? 0.65 : 0,
-    });
-    return h;
-  });
-  const a = anchored ? 0 : 1;
-  const joint = addJoint(w, {
-    bodyA: b[a]!,
-    bodyB: b[a + 1]!,
-    ...(kind === 'distance'
-      ? { type: 'distance', anchorA: [a, 0], anchorB: [a + 1, 0], restLength: 1 }
-      : {
-          type: kind === 'driven' ? 'revolute' : kind,
-          anchorA: [anchored ? 1 - offset : 1.5, offset],
-          ...(kind === 'driven' && { motorSpeed: 1.25, maxMotorTorque: 3 }),
-        }),
-  });
-  const second =
-    id === 12 || id === 13
-      ? addJoint(w, {
-          bodyA: b[2]!,
-          bodyB: b[3]!,
-          ...(id === 12
-            ? { type: 'distance', anchorA: [2, 0], anchorB: [3, 0], restLength: 1 }
-            : { type: 'fixed', anchorA: [2.5, 0] }),
-        })
-      : undefined;
-  const thresholds = new Map([
-    [joint, { forceThreshold: 20, ...(kind === 'driven' && { torqueThreshold: 2.1 }) }],
-  ]);
-  if (second) thresholds.set(second, { forceThreshold: 20 });
-  return { w, b, joint, second, thresholds };
-}
-
+import { makeDrive } from './fixtures/box2d-drives';
+import { make, scenes } from './fixtures/box2d-scenes';
 const native = readFileSync(new URL('./fixtures/box2d-graph.txt', import.meta.url), 'utf8')
   .trim()
   .split('\n')
   .slice(1)
   .map((s) => s.split(' ').map(Number));
 const steppers = [step, createWasmStepper({ simd: 'off' }), createWasmStepper()];
-for (const [id, [kind]] of scenes.entries()) {
+for (const [id, [kind]] of scenes.slice(0, 16).entries()) {
   it(
     'matches Box2D 3.2.0 mixed ' + kind + ' constraint schedule and loads in scene ' + id,
     () => {
@@ -227,38 +156,58 @@ it('checks incompatible worlds, edited constraints and subscriptions before step
   expect(checksum(w)).toBe(saved);
 });
 
-it('keeps shared ordinals across structured-clone collision and island jobs', async () => {
-  const { w } = make(12);
-  const h = addBody(w, { type: 'dynamic', mass: 1, position: [0, 5], linearVelocity: [0, -2] });
-  const base = addBody(w, { type: 'static', position: [0, 4] });
-  for (const b of [h, base])
-    addCollider(w, b, { density: 1, shape: { type: 'circle', radius: 0.5 } });
-  const expected = structuredClone(w);
-  const hooks = box2DContactHooks(w);
-  function worker(): SolverWorker {
-    const listeners = new Set<(e: { data: unknown }) => void>();
-    return {
-      postMessage(job) {
-        const data = structuredClone(runPhysicsJob(structuredClone(job)));
-        for (const fn of listeners) fn({ data });
-      },
-      addEventListener(_kind, fn) {
-        listeners.add(fn);
-      },
-      removeEventListener(_kind, fn) {
-        listeners.delete(fn);
-      },
-    };
-  }
-  const advance = createParallelStepper([worker(), worker()], { minPairs: 1 });
-  for (let i = 0; i < 5; i++) {
-    step(expected, 0.01, hooks);
-    const report = await advance(w, 0.01, hooks);
-    expect(report.jobs).toBeGreaterThan(0);
-    expect(report.collisionJobs).toBeGreaterThan(0);
-    expect(checksum(w)).toBe(checksum(expected));
-  }
-}, 60000);
+for (const [name, substeps] of [
+  ['fixed', 1],
+  ['fixed', 4],
+  ['motor', 1],
+  ['motor', 4],
+  ['pogo', 1],
+  ['pogo', 4],
+] as const)
+  it(
+    'keeps ' +
+      name +
+      ' ordinals across structured-clone collision and island jobs with substeps ' +
+      substeps,
+    async () => {
+      const { w } = name === 'fixed' ? make(12) : makeDrive(name === 'motor' ? 8 : 12);
+      const h = addBody(w, {
+        type: 'dynamic',
+        mass: 1,
+        position: [0, 5],
+        linearVelocity: [0, -2],
+      });
+      const base = addBody(w, { type: 'static', position: [0, 4] });
+      for (const b of [h, base])
+        addCollider(w, b, { density: 1, shape: { type: 'circle', radius: 0.5 } });
+      const expected = structuredClone(w);
+      const hooks = box2DContactHooks(w, { substeps });
+      function worker(): SolverWorker {
+        const listeners = new Set<(e: { data: unknown }) => void>();
+        return {
+          postMessage(job) {
+            const data = structuredClone(runPhysicsJob(structuredClone(job)));
+            for (const fn of listeners) fn({ data });
+          },
+          addEventListener(_kind, fn) {
+            listeners.add(fn);
+          },
+          removeEventListener(_kind, fn) {
+            listeners.delete(fn);
+          },
+        };
+      }
+      const advance = createParallelStepper([worker(), worker()], { minPairs: 1 });
+      for (let i = 0; i < 5; i++) {
+        step(expected, 0.01, hooks);
+        const report = await advance(w, 0.01, hooks);
+        expect(report.jobs).toBeGreaterThan(0);
+        expect(report.collisionJobs).toBeGreaterThan(0);
+        expect(checksum(w)).toBe(checksum(expected));
+      }
+    },
+    60000
+  );
 
 it('reads the relaxed force along a turned tether and clears its bias with zero tuning', () => {
   const w = createWorld({ dims: 2, gravity: [0, 0] });

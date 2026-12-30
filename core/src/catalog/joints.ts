@@ -53,6 +53,8 @@ export type AngularMode =
   | 'locked'
   /** Only rotation about the hinge axis is free: two rows. */
   | 'hinge'
+  /** The two journals of a universal joint stay perpendicular. */
+  | 'universal'
   /** Rotation with optional swing and twist stops, spring and motor. */
   | 'spherical'
   /** Wheel rotation about the axle. */
@@ -159,6 +161,13 @@ export const JOINT_TYPES = deepFreeze([
     params: { axis: { ...axis, optional: true }, ratio: positiveScalar },
   },
   { name: 'filter', linear: 'free', angular: 'free', dims: [2, 3], params: {} },
+  {
+    name: 'universal',
+    linear: 'locked',
+    angular: 'universal',
+    dims: [3],
+    params: { axis, secondaryAxis: axis },
+  },
   {
     name: 'hinge',
     linear: 'locked',

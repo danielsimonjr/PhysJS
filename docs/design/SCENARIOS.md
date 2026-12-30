@@ -74,11 +74,18 @@ const resumed = restoreScenario(snapshotScenario(scene));
 
 The upper bridge retains its original cells. A checkpoint preserves edits, shared boundaries and named handles. Serializing the scenario definition alone reproduces its initial cells. A dynamic grid must keep a centered mass frame with principal inertia axes after each edit. Use a batch of symmetric edits or explicit body mass and inertia with `contributesMass: false` for arbitrary changes.
 
-The [moving terrain](../../examples/voxel-terrain.yaml) uses a root-level link between two copies of a tile. The loader resolves both grid names after instantiation and checks the optional shift in integer cells. Omitting the shift computes it from the initial poses. The link stays in the checkpoint even when the tiles move apart. Shared faces reappear while their relative position or orientation differs from the initial alignment.
+The [moving terrain](../../examples/voxel-terrain.yaml) uses a root-level link between two copies of a tile. The loader resolves both grid names after instantiation and checks the optional shift in integer cells. Omitting the shift computes it from the initial poses. The link stays in the checkpoint even when the tiles move apart. The default `mode: lattice` updates shared faces at whole-cell offsets and exposes them when the grids lose alignment.
 
 ```yaml
 voxelLinks:
   - { instanceA: west, gridA: ground, instanceB: east, gridB: ground, shift: [2, 0] }
+```
+
+Use `mode: surface` without `shift` to link [different cell pitches or rotated tiles](COLLIDERS.md#fractional-offsets-and-rotated-surfaces). The [two-tile example](../../examples/voxel-surfaces.yaml) places two distinct assets on one level floor. Their shared patch follows the current poses. Scene checkpoints preserve the mode and live edits.
+
+```yaml
+voxelLinks:
+  - { instanceA: west, gridA: deck, instanceB: east, gridB: deck, mode: surface }
 ```
 
 ## Named chains in 2D assets

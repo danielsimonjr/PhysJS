@@ -54,6 +54,13 @@ export type Motion = ReturnType<typeof rigidMotion> & {
     acceleration: number;
     angularAcceleration: number;
     rotation?: RotationCurve;
+    /** Bounds until the next velocity discontinuity, in global sweep units. */
+    interval?(t: number): {
+      end: number;
+      speed: number;
+      angle: number;
+      angularAcceleration: number;
+    };
     distance?(fraction: number): number;
     at(t: number): { center: number[]; pose: Pose; move: number[]; spin: number[] };
   };
@@ -329,8 +336,40 @@ export function rigidSweep(
   initialTolerance: number = COLLISION_DEFAULTS.tolerance,
   work?: SimplexWork
 ) {
+  if (!a.curve?.interval && !b.curve?.interval)
+    return sweepInterval(a, b, skin, 0, limit, slide, initialTolerance, work);
+
+  // A separating-plane Taylor bound may only advance to the next velocity
+  // jump. Restart there with the outgoing rate and a fresh iteration budget.
+  let start = 0;
+  for (;;) {
+    let end = limit;
+    const piece = (m: Motion): Motion => {
+      const bounds = m.curve?.interval?.(start);
+      if (!bounds || !m.curve) return m;
+      end = Math.min(end, bounds.end);
+      const { angle, speed, angularAcceleration } = bounds;
+      return { ...m, angle, curve: { ...m.curve, speed, angularAcceleration } };
+    };
+    const left = piece(a),
+      right = piece(b);
+    const hit = sweepInterval(left, right, skin, start, end, slide, initialTolerance, work);
+    if (hit || end === limit) return hit;
+    start = end;
+  }
+}
+
+function sweepInterval(
+  a: Motion,
+  b: Motion,
+  skin: number,
+  fraction: number,
+  limit: number,
+  slide: boolean,
+  initialTolerance: number,
+  work?: SimplexWork
+) {
   const { maxIterations, tolerance } = COLLISION_DEFAULTS;
-  let fraction = 0;
   for (let i = 0; i < 4 * maxIterations; i++) {
     const A = sample(a, fraction),
       B = sample(b, fraction);
@@ -344,7 +383,9 @@ export function rigidSweep(
       const wa = cross(A.spin, sub(near.pointA, A.center));
       const wb = cross(B.spin, sub(near.pointB, B.center));
       const closing = speed + dot(n, sub(wa, wb));
-      departing = slide && !fraction && closing <= tolerance;
+      // A tangential initial touch may persist through multiple waypoints.
+      // Reconsider the outgoing velocity at the beginning of each interval.
+      departing = slide && i === 0 && closing <= tolerance;
       if (!departing) return { fraction, near, proxyA: A.proxy, proxyB: B.proxy, closing };
     }
     const orbital = orbitBound(a, b, A, B, v, fraction);

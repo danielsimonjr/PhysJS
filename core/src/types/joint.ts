@@ -52,14 +52,14 @@ export interface JointDescriptor {
   /** Track turns on this generic or spherical angular coordinate. The other
    * angular coordinates measure swing. Only AngZ is available in 2D. */
   readonly continuousAxis?: 'AngX' | 'AngY' | 'AngZ';
-  /** Optional perpendicular world Y direction of a spatial generic joint frame. */
+  /** World Y of a spatial generic frame, or the required journal direction on B of a universal joint. Perpendicular to axis. */
   readonly secondaryAxis?: NumericInput;
   /** External gear pitch radius A divided by pitch radius B. */
   readonly ratio?: number;
   /** Pulley pitch radii in metres. */
   readonly radiusA?: number;
   readonly radiusB?: number;
-  /** World axis for generic (X), hinge, slider, wheel, pogo (default +y) or spherical (default +z). */
+  /** World axis for generic (X), hinge, slider, wheel, pogo (default +y), spherical (default +z) or the first universal joint journal on A. */
   readonly axis?: NumericInput;
   /** Spin axis of a 3D wheel. Perpendicular to the suspension axis. */
   readonly axle?: NumericInput;
@@ -165,6 +165,26 @@ export interface JointRecord {
   readonly localAxisA: readonly [number, number, number];
   /** Joint axis in body B's frame (unit), or zeros. */
   readonly localAxisB: readonly [number, number, number];
+  /** Optional passive suspension stops, with [deflection in m, force in N] sample pairs. */
+  readonly travelStops?: Readonly<
+    Partial<
+      Record<
+        'bump' | 'rebound',
+        {
+          readonly length: number;
+          readonly curve: readonly (readonly number[])[];
+        }
+      >
+    >
+  >;
+  /** An independent elastoplastic spring and viscous damper per generic translation axis. */
+  readonly bushing?: {
+    readonly stiffness: readonly number[];
+    readonly damping: readonly number[];
+    readonly yieldForce: readonly number[];
+    readonly offset: readonly number[];
+    readonly plasticWork: number;
+  };
   /** Relative coordinate tracks multiplier * source coordinate + offset. */
   readonly mimic?: {
     readonly joint: JointHandle;

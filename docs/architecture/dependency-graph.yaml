@@ -2,9 +2,9 @@ metadata:
   name: physjs
   schemaVersion: 2.0.0
   language: typescript
-  totalFiles: 701
+  totalFiles: 720
   totalModules: 5
-  totalExports: 2943
+  totalExports: 3009
 modules:
   src:
     assembly/bench-constraints.mjs:
@@ -125,6 +125,8 @@ modules:
           typeOnly: false
       exports:
         - ActiveCollisionTypes
+        - ActiveHooks
+        - SolverFlags
         - ActiveEvents
         - QueryFilterFlags
     core/src/catalog/joints.ts:
@@ -258,6 +260,8 @@ modules:
           imports:
             - ActiveCollisionTypes
             - ActiveEvents
+            - ActiveHooks
+            - SolverFlags
             - QueryFilterFlags
           typeOnly: false
         - file: core/src/catalog/events.ts
@@ -453,6 +457,8 @@ modules:
         - CollisionCoreRecord
         - ActiveCollisionTypes
         - ActiveEvents
+        - ActiveHooks
+        - SolverFlags
         - QueryFilterFlags
         - EVENT_TYPES
         - BodyEventName
@@ -1403,6 +1409,11 @@ modules:
             - weldPass
             - WeldResponse
           typeOnly: false
+        - file: functions/src/dynamics/box-planar.ts
+          imports:
+            - box2DJointEvents
+            - box3DJointEvents
+          typeOnly: false
         - file: functions/src/dynamics/sleep.ts
           imports:
             - isSleeping
@@ -1991,6 +2002,8 @@ modules:
         - boxMaterial
         - checkBoxCorners
         - checkBoxContactSubscriptions
+        - checkBoxOrder
+        - checkBoxWeldSolver
         - replayBoxCommands
     functions/src/box-safety.ts:
       externalDependencies:
@@ -2130,6 +2143,8 @@ modules:
             - boxMaterial
             - openBoxFile
             - checkBoxCorners
+            - checkBoxWeldSolver
+            - checkBoxOrder
             - checkBoxContactSubscriptions
             - Payload
             - replayBoxCommands
@@ -2293,6 +2308,12 @@ modules:
             - neg
             - scale
             - sub
+          typeOnly: false
+        - file: functions/src/dynamics/box-settings.ts
+          imports:
+            - ordered
+            - pendingTorque
+            - spatial
           typeOnly: false
         - file: functions/src/dynamics/solver.ts
           imports:
@@ -2527,6 +2548,7 @@ modules:
         - file: core/src/index.ts
           imports:
             - COLLISION_DEFAULTS
+            - SolverFlags
             - ColliderRecord
             - ColliderHandle
             - BodyHandle
@@ -2556,6 +2578,11 @@ modules:
             - simplexPass
             - SimplexSlot
             - ContactSimplexCache
+          typeOnly: false
+        - file: functions/src/collision/interaction.ts
+          imports:
+            - filterPair
+            - PairHooks
           typeOnly: false
         - file: functions/src/collision/recycle.ts
           imports:
@@ -2861,6 +2888,10 @@ modules:
           imports:
             - ActiveCollisionTypes
             - ActiveEvents
+            - ActiveHooks
+            - SolverFlags
+            - BodyHandle
+            - ColliderHandle
             - BODY_TYPES
             - BodyTypeName
             - ColliderRecord
@@ -2875,6 +2906,8 @@ modules:
         - acceptsBodyTypes
         - wantsTransitions
         - forceThreshold
+        - PairHooks
+        - filterPair
     functions/src/collision/jobs.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -4016,6 +4049,7 @@ modules:
             - makePose
             - pointToLocal
             - directionToLocal
+            - Pose
           typeOnly: false
         - file: functions/src/collision/projection.ts
           imports:
@@ -4090,6 +4124,8 @@ modules:
         - castRayOnShape
         - projectPointOnShape
         - shapeDistance
+        - ShapeContact
+        - shapeContact
         - TranslatingShape
         - PairCastOptions
         - PairCastHit
@@ -4842,8 +4878,16 @@ modules:
           imports:
             - cablePairs
             - selfInput
-            - AncfCableSelfContact
+            - AncfCableContactMode
             - AncfCablePairReport
+          typeOnly: false
+        - file: functions/src/continuum/ancf-discovery.ts
+          imports:
+            - discoverAncfCablePairs
+            - AncfCableCandidate
+            - AncfCableDiscovery
+            - AncfCableLineOptions
+            - AncfCableLineReport
           typeOnly: false
         - file: functions/src/continuum/ancf-distance.ts
           imports:
@@ -4851,8 +4895,14 @@ modules:
           typeOnly: false
         - file: functions/src/continuum/ancf-self.ts
           imports:
+            - sampleAncfCablePairs
+          typeOnly: false
+        - file: functions/src/continuum/ancf-self.ts
+          imports:
             - AncfCablePair
             - AncfCableSelfContact
+            - AncfCableLineContact
+            - AncfCableContactMode
             - AncfCableContactSide
             - AncfCablePairPoint
             - AncfCablePairReport
@@ -4875,9 +4925,17 @@ modules:
             - AncfCableContactReport
           typeOnly: false
       exports:
+        - discoverAncfCablePairs
+        - AncfCableCandidate
+        - AncfCableDiscovery
+        - AncfCableLineOptions
+        - AncfCableLineReport
         - closestAncfCablePair
+        - sampleAncfCablePairs
         - AncfCablePair
         - AncfCableSelfContact
+        - AncfCableLineContact
+        - AncfCableContactMode
         - AncfCableContactSide
         - AncfCablePairPoint
         - AncfCablePairReport
@@ -5033,6 +5091,49 @@ modules:
         - AncfCableCouplingReport
         - createAncfCableCoupling
         - stepCoupledAncfCable
+    functions/src/continuum/ancf-discovery.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/continuum/ancf-cable.ts
+          imports:
+            - AncfCable
+            - SparseAncfCable
+          typeOnly: true
+        - file: functions/src/continuum/ancf-contact.ts
+          imports:
+            - controls
+            - cubic
+            - subset
+          typeOnly: false
+        - file: functions/src/continuum/ancf-distance.ts
+          imports:
+            - clear
+            - pairControls
+            - pairFoot
+          typeOnly: false
+        - file: functions/src/continuum/common.ts
+          imports:
+            - fields
+            - finite
+            - scalar
+          typeOnly: false
+        - file: functions/src/continuum/nonlinear.ts
+          imports:
+            - InvalidDeformation
+          typeOnly: false
+        - file: functions/src/continuum/shell-distance.ts
+          imports:
+            - checkPanelSweep
+          typeOnly: false
+      exports:
+        - AncfCableLineOptions
+        - AncfCableCandidate
+        - AncfCableDiscovery
+        - AncfCableLineReport
+        - lineInput
+        - discoverAncfCablePairs
+        - lineContacts
     functions/src/continuum/ancf-distance.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -5082,6 +5183,13 @@ modules:
             - validateContact
             - AncfCableContact
           typeOnly: false
+        - file: functions/src/continuum/ancf-discovery.ts
+          imports:
+            - lineContacts
+            - lineInput
+            - AncfCableLineReport
+            - AncfCableLineOptions
+          typeOnly: false
         - file: functions/src/continuum/ancf-distance.ts
           imports:
             - pairControls
@@ -5116,11 +5224,14 @@ modules:
       exports:
         - AncfCablePair
         - AncfCableSelfContact
+        - AncfCableLineContact
+        - AncfCableContactMode
         - AncfCableContactSide
         - AncfCablePairPoint
         - AncfCablePairReport
         - selfInput
         - cablePairs
+        - sampleAncfCablePairs
     functions/src/continuum/ancf-shape.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -5144,6 +5255,10 @@ modules:
             - fields
             - scalar
             - vector
+          typeOnly: false
+        - file: functions/src/continuum/timoshenko.ts
+          imports:
+            - beamShear
           typeOnly: false
         - file: functions/src/continuum/frame.ts
           imports:
@@ -5537,6 +5652,18 @@ modules:
         - '@danielsimonjr/mathts-functions'
       nodeDependencies: []
       internalDependencies:
+        - file: functions/src/continuum/timoshenko.ts
+          imports:
+            - bendingMass
+            - sectionResult
+            - BeamShear
+            - BeamSectionResult
+          typeOnly: false
+        - file: functions/src/continuum/timoshenko.ts
+          imports:
+            - BeamShear
+            - BeamSectionResult
+          typeOnly: true
         - file: functions/src/continuum/beam-geometry.ts
           imports:
             - beamGeometry
@@ -5569,6 +5696,8 @@ modules:
             - StructureIntegrator
           typeOnly: true
       exports:
+        - BeamShear
+        - BeamSectionResult
         - FrameNode
         - BeamElement
         - FrameOptions
@@ -5579,6 +5708,7 @@ modules:
         - frameModes
         - frameEnergy
         - frameForces
+        - frameSection
     functions/src/continuum/granular.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -5668,11 +5798,17 @@ modules:
         - file: functions/src/continuum/ancf-cable.ts
           imports:
             - AncfCable
+            - AncfCableCandidate
             - AncfCableContact
+            - AncfCableContactMode
             - AncfCableContactPoint
             - AncfCableContactReport
             - AncfCableContactSide
+            - AncfCableDiscovery
             - AncfCableElement
+            - AncfCableLineContact
+            - AncfCableLineOptions
+            - AncfCableLineReport
             - AncfCableNode
             - AncfCableOptions
             - AncfCablePair
@@ -5689,6 +5825,8 @@ modules:
             - closestAncfCablePair
             - createAncfCable
             - createSparseAncfCable
+            - discoverAncfCablePairs
+            - sampleAncfCablePairs
             - solveAncfCable
             - solveSparseAncfCable
             - sparseAncfCableResponse
@@ -5860,6 +5998,7 @@ modules:
             - sparseSpatialBeamResponse
             - spatialBeamResponse
             - spatialBeamRotation
+            - spatialBeamSection
             - stepSparseSpatialBeam
             - stepSpatialBeam
           typeOnly: false
@@ -6009,6 +6148,8 @@ modules:
         - file: functions/src/continuum/frame.ts
           imports:
             - BeamElement
+            - BeamSectionResult
+            - BeamShear
             - Frame
             - FrameNode
             - FrameOptions
@@ -6016,6 +6157,7 @@ modules:
             - frameEnergy
             - frameForces
             - frameModes
+            - frameSection
             - solveFrame
             - stepFrame
           typeOnly: false
@@ -8554,6 +8696,15 @@ modules:
           imports:
             - InvalidDeformation
           typeOnly: false
+        - file: functions/src/continuum/spatial-inertia.ts
+          imports:
+            - shellKinetic
+          typeOnly: false
+        - file: functions/src/continuum/timoshenko.ts
+          imports:
+            - sectionResult
+            - BeamSectionResult
+          typeOnly: false
         - file: functions/src/continuum/beam-geometry.ts
           imports:
             - beamGeometry
@@ -8596,11 +8747,16 @@ modules:
         - stepSpatialBeam
         - solveSparseSpatialBeam
         - stepSparseSpatialBeam
+        - spatialBeamSection
     functions/src/continuum/spatial-element.ts:
       externalDependencies:
         - '@danielsimonjr/mathts-functions'
       nodeDependencies: []
       internalDependencies:
+        - file: functions/src/continuum/timoshenko.ts
+          imports:
+            - BeamShear
+          typeOnly: true
         - file: functions/src/continuum/nonlinear.ts
           imports:
             - InvalidDeformation
@@ -9006,6 +9162,24 @@ modules:
         - tetraStressAt
         - StructuralMode
         - structureModes
+    functions/src/continuum/timoshenko.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/continuum/common.ts
+          imports:
+            - scalar
+          typeOnly: false
+        - file: functions/src/continuum/frame.ts
+          imports:
+            - BeamElement
+          typeOnly: true
+      exports:
+        - BeamShear
+        - beamShear
+        - bendingMass
+        - BeamSectionResult
+        - sectionResult
     functions/src/continuum/webgpu.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -9205,6 +9379,12 @@ modules:
             - JointHandle
             - World
           typeOnly: false
+        - file: functions/src/joints/weld-pass.ts
+          imports:
+            - weldPass
+            - weldComponent
+            - WeldResponse
+          typeOnly: false
         - file: functions/src/world/box-frame.ts
           imports:
             - BoxFrame
@@ -9261,6 +9441,7 @@ modules:
           typeOnly: true
       exports:
         - ordered
+        - pendingTorque
         - spatial
         - BoxSettings
         - boxSubsteps
@@ -9768,6 +9949,10 @@ modules:
             - unit
             - Vec
           typeOnly: false
+        - file: functions/src/collision/interaction.ts
+          imports:
+            - PairHooks
+          typeOnly: true
         - file: functions/src/collision/pose.ts
           imports:
             - colliderPose
@@ -9859,6 +10044,27 @@ modules:
         - PairProjector
         - rigidSweeps
         - solveRows
+    functions/src/fmi/cosimulation.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/fmi/description.ts
+          imports:
+            - Fmi3Description
+          typeOnly: true
+        - file: functions/src/fmi/instance.ts
+          imports:
+            - status
+            - Fmi3Instance
+          typeOnly: false
+        - file: functions/src/fmi/session.ts
+          imports:
+            - Fmi3Experiment
+            - SessionDriver
+          typeOnly: true
+      exports:
+        - Fmi3CoSimulationSettings
+        - coSimulationDriver
     functions/src/fmi/coupling.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -10063,6 +10269,10 @@ modules:
             - parseFmi3ScheduledExecutionDescription
             - startFmi3ScheduledExecution
           typeOnly: false
+        - file: functions/src/fmi/cosimulation.ts
+          imports:
+            - Fmi3CoSimulationSettings
+          typeOnly: true
       exports:
         - Fmi3Component
         - Fmi3Instance
@@ -10089,6 +10299,7 @@ modules:
         - Fmi2Component
         - Fmi2Instance
         - stepFmiWorld
+        - Fmi3CoSimulationSettings
     functions/src/fmi/instance.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -10155,6 +10366,11 @@ modules:
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
+        - file: functions/src/fmi/cosimulation.ts
+          imports:
+            - coSimulationDriver
+            - Fmi3CoSimulationSettings
+          typeOnly: false
         - file: functions/src/fmi/description.ts
           imports:
             - configureLayout
@@ -10179,6 +10395,7 @@ modules:
         - Fmi3Session
         - startFmi3
         - sessionAccess
+        - SessionDriver
         - createSession
     functions/src/geomagnetic.ts:
       externalDependencies: []
@@ -10341,6 +10558,8 @@ modules:
           imports:
             - ActiveCollisionTypes
             - ActiveEvents
+            - ActiveHooks
+            - SolverFlags
             - QueryFilterFlags
             - BODY_FIELDS
             - BODY_TYPES
@@ -10495,6 +10714,7 @@ modules:
             - MotionWaypoint
             - PairCastHit
             - PairCastOptions
+            - ShapeContact
             - ShapeDistance
             - ShapeDistanceOptions
             - ShapeImpact
@@ -10509,6 +10729,7 @@ modules:
             - createSimplexCache
             - projectPointOnShape
             - sampleShapeMotion
+            - shapeContact
             - shapeDistance
             - timeOfImpact
           typeOnly: false
@@ -10581,6 +10802,7 @@ modules:
             - setSensor
             - setActiveCollisionTypes
             - setActiveEvents
+            - setActiveHooks
             - setCollisionGroups
             - setSolverGroups
             - addCollider
@@ -10801,14 +11023,20 @@ modules:
             - AncfBeamOrthotropy
             - AncfCable
             - AncfCableBinding
+            - AncfCableCandidate
             - AncfCableContact
+            - AncfCableContactMode
             - AncfCableContactPoint
             - AncfCableContactReport
             - AncfCableContactSide
             - AncfCableCoupling
             - AncfCableCouplingOptions
             - AncfCableCouplingReport
+            - AncfCableDiscovery
             - AncfCableElement
+            - AncfCableLineContact
+            - AncfCableLineOptions
+            - AncfCableLineReport
             - AncfCableNode
             - AncfCableOptions
             - AncfCablePair
@@ -10822,6 +11050,8 @@ modules:
             - AncfQuadraticBeamNode
             - AncfQuadraticBeamOptions
             - BeamElement
+            - BeamSectionResult
+            - BeamShear
             - CohesiveInterface
             - CohesiveLaw
             - CohesivePoint
@@ -11054,12 +11284,14 @@ modules:
             - createWasmSoftStepper
             - cutSoftBody
             - detachSoftParticle
+            - discoverAncfCablePairs
             - elementStress
             - finitePlasticResponse
             - fluidTimeStep
             - frameEnergy
             - frameForces
             - frameModes
+            - frameSection
             - getSoftClusterJointControl
             - getSoftClusterJointState
             - isSoftClusterJointLive
@@ -11078,6 +11310,7 @@ modules:
             - removeSoftClusterMesh
             - resetSoftPlasticity
             - restoreSoftClusterJointState
+            - sampleAncfCablePairs
             - sampleSoftSkin
             - serializeContinuum
             - setSoftClusterJointLimits
@@ -11139,6 +11372,7 @@ modules:
             - sparseStructureModes
             - spatialBeamResponse
             - spatialBeamRotation
+            - spatialBeamSection
             - spatialShellPressure
             - spatialShellResponse
             - spatialShellRotation
@@ -11239,6 +11473,9 @@ modules:
         - file: functions/src/world/colliders.ts
           imports:
             - setColliderShape
+            - getColliderPose
+            - setColliderPoses
+            - ColliderPoseEdit
             - setColliderShapes
             - ColliderShapeEdit
             - setColliderMaterial
@@ -11593,21 +11830,26 @@ modules:
             - Soil
             - SoilColliderFootprint
             - SoilContact
+            - SoilContactShear
             - SoilFootprint
             - SoilLayer
             - SoilLoad
             - SoilMaterial
             - SoilOptions
             - SoilSample
+            - SoilWheel
             - applySoil
             - createSoil
             - previewSoil
+            - previewSoilWheels
             - soilHeight
             - soilMaterialIndex
             - soilPressure
             - soilPressureAt
             - soilSample
+            - soilUnloadedHeight
             - stepSoil
+            - stepSoilWheels
             - validateSoilLoads
           typeOnly: false
         - file: functions/src/tracks.ts
@@ -11860,6 +12102,7 @@ modules:
             - Fmi3BodyPort
             - Fmi3Checkpoint
             - Fmi3Clock
+            - Fmi3CoSimulationSettings
             - Fmi3Component
             - Fmi3Coupling
             - Fmi3Description
@@ -11899,6 +12142,8 @@ modules:
       exports:
         - ActiveCollisionTypes
         - ActiveEvents
+        - ActiveHooks
+        - SolverFlags
         - QueryFilterFlags
         - BODY_FIELDS
         - BODY_TYPES
@@ -12039,6 +12284,7 @@ modules:
         - setSensor
         - setActiveCollisionTypes
         - setActiveEvents
+        - setActiveHooks
         - setCollisionGroups
         - setSolverGroups
         - addCollider
@@ -12132,6 +12378,9 @@ modules:
         - setGravityScale
         - AxisLocks
         - setColliderShape
+        - getColliderPose
+        - setColliderPoses
+        - ColliderPoseEdit
         - setColliderShapes
         - ColliderShapeEdit
         - setColliderMaterial
@@ -12711,6 +12960,10 @@ modules:
             - OrderedResponse
             - PlanarDriveData
           typeOnly: false
+        - file: functions/src/collision/pose.ts
+          imports:
+            - bodyPose
+          typeOnly: false
         - file: functions/src/joints/weld-pass.ts
           imports:
             - WeldPass
@@ -12995,6 +13248,7 @@ modules:
       exports:
         - weldPass
         - WeldResponse
+        - weldComponent
         - WeldPass
     functions/src/multibody/acceleration.ts:
       externalDependencies: []
@@ -15072,6 +15326,11 @@ modules:
           imports:
             - Soil
           typeOnly: true
+        - file: functions/src/soil-wheel.ts
+          imports:
+            - SoilContactShear
+            - wheelPad
+          typeOnly: true
       exports:
         - SoilColliderFootprint
         - soilShapes
@@ -15104,6 +15363,21 @@ modules:
         - materialAt
         - localResponse
         - columnResponse
+    functions/src/soil-wheel.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/continuum/common.ts
+          imports:
+            - fields
+            - scalar
+            - vector
+          typeOnly: false
+      exports:
+        - SoilContactShear
+        - SoilWheel
+        - checkedShear
+        - wheelPad
     functions/src/soil.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -15151,6 +15425,13 @@ modules:
             - soilShapes
             - SoilColliderFootprint
           typeOnly: false
+        - file: functions/src/soil-wheel.ts
+          imports:
+            - checkedShear
+            - wheelPad
+            - SoilWheel
+            - SoilContactShear
+          typeOnly: false
         - file: functions/src/soil-flow.ts
           imports:
             - checkFlow
@@ -15172,6 +15453,11 @@ modules:
             - contactDepth
             - localResponse
           typeOnly: false
+        - file: functions/src/soil-wheel.ts
+          imports:
+            - SoilWheel
+            - SoilContactShear
+          typeOnly: true
         - file: functions/src/soil-layers.ts
           imports:
             - SoilLayer
@@ -15185,6 +15471,8 @@ modules:
             - BulldozingOptions
           typeOnly: true
       exports:
+        - SoilWheel
+        - SoilContactShear
         - SoilLayer
         - SoilColliderFootprint
         - BulldozingOptions
@@ -15197,12 +15485,15 @@ modules:
         - SoilContact
         - createSoil
         - soilHeight
+        - soilUnloadedHeight
         - soilSample
         - soilMaterialIndex
         - soilPressureAt
         - soilPressure
         - SoilLoad
         - stepSoil
+        - previewSoilWheels
+        - stepSoilWheels
         - validateSoilLoads
         - previewSoil
         - applySoil
@@ -16522,8 +16813,14 @@ modules:
           imports:
             - velocityAtPoint
           typeOnly: false
+        - file: functions/src/soil.ts
+          imports:
+            - soilUnloadedHeight
+            - Soil
+          typeOnly: false
         - file: functions/src/tire-envelope.ts
           imports:
+            - terrain
             - treadContact
             - TireEnvelopeContact
             - TireTreadSample
@@ -16546,6 +16843,7 @@ modules:
         - VehicleTreadStrip
         - VehicleTreadState
         - solveTread
+        - mixedTread
     functions/src/vehicle-wishbone.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -16679,6 +16977,7 @@ modules:
           typeOnly: false
         - file: functions/src/vehicle-tread.ts
           imports:
+            - mixedTread
             - solveTread
             - VehicleTreadState
           typeOnly: false
@@ -16728,6 +17027,18 @@ modules:
             - getMass
             - getPosition
             - getLinearVelocity
+            - getAngularVelocity
+          typeOnly: false
+        - file: functions/src/soil.ts
+          imports:
+            - stepSoilWheels
+            - Soil
+            - SoilContact
+            - SoilContactShear
+          typeOnly: false
+        - file: functions/src/soil-wheel.ts
+          imports:
+            - checkedShear
           typeOnly: false
         - file: functions/src/world/validate.ts
           imports:
@@ -17099,6 +17410,7 @@ modules:
             - framedResponse
             - boxSubsteps
             - isOrdered
+            - pendingTorque
           typeOnly: false
         - file: functions/src/dynamics/box-planar.ts
           imports:
@@ -17291,6 +17603,7 @@ modules:
         - file: functions/src/collision/pose.ts
           imports:
             - colliderPose
+            - pointToLocal
           typeOnly: false
         - file: functions/src/collision/proxy.ts
           imports:
@@ -17325,6 +17638,7 @@ modules:
             - authoredPlacement
             - inMassFrame
             - stageMassFrame
+            - originPose
           typeOnly: false
         - file: functions/src/world/bodies.ts
           imports:
@@ -17373,6 +17687,7 @@ modules:
         - setColliderEnabled
         - setSensor
         - setActiveCollisionTypes
+        - setActiveHooks
         - setActiveEvents
         - setCollisionGroups
         - setSolverGroups
@@ -17393,6 +17708,9 @@ modules:
         - clearBodyImpulses
         - clearContactImpulses
         - refreshBodyCollisions
+        - getColliderPose
+        - ColliderPoseEdit
+        - setColliderPoses
         - setColliderShape
         - commitChainSegments
         - validateVoxelTemplate
@@ -17408,6 +17726,7 @@ modules:
             - COLLISION_DEFAULTS
             - SOLVER_DEFAULTS
             - BodyHandle
+            - SolverFlags
             - ColliderHandle
             - ColliderRecord
             - ContactManifold
@@ -17496,6 +17815,8 @@ modules:
         - file: functions/src/collision/interaction.ts
           imports:
             - acceptsBodyTypes
+            - filterPair
+            - PairHooks
           typeOnly: false
         - file: functions/src/joints/joints.ts
           imports:
@@ -18668,6 +18989,50 @@ modules:
             - AncfBeamLayer
           typeOnly: false
       exports: []
+    functions/tests/ancf-lines-chrono.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - sampleAncfCablePairs
+            - createAncfCable
+          typeOnly: false
+      exports: []
+    functions/tests/ancf-lines.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - createAncfCable
+            - createSparseAncfCable
+            - ancfCableResponse
+            - sparseAncfCableResponse
+            - discoverAncfCablePairs
+            - sampleAncfCablePairs
+            - solveAncfCable
+            - solveSparseAncfCable
+            - stepAncfCable
+            - stepSparseAncfCable
+            - stepAdaptive
+            - serializeContinuum
+            - loadContinuum
+            - AncfCableOptions
+            - AncfCableLineOptions
+            - AncfCableNode
+            - AncfCableElement
+            - AncfCable
+            - SparseAncfCable
+          typeOnly: false
+        - file: functions/src/continuum/ancf-self.ts
+          imports:
+            - cablePairs
+          typeOnly: false
+      exports: []
     functions/tests/ancf-material-chrono.test.ts:
       externalDependencies:
         - bun:test
@@ -19364,6 +19729,33 @@ modules:
             - step
           typeOnly: false
       exports: []
+    functions/tests/box-joint-checkpoint.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/tests/box-frame.ts
+          imports:
+            - commandsAfterFrame
+          typeOnly: false
+        - file: functions/src/index.ts
+          imports:
+            - checksum
+            - createWasmStepper
+            - decodeBoxSnapshot
+            - getAngularVelocity
+            - getJoint
+            - getLinearVelocity
+            - getPosition
+            - inspectBoxRecording
+            - replayBoxCommands
+            - replayBoxRecording
+            - seekFrame
+            - step
+            - BoxJointState
+          typeOnly: false
+      exports: []
     functions/tests/box-joints.test.ts:
       externalDependencies:
         - bun:test
@@ -19492,6 +19884,33 @@ modules:
             - createWasmStepper
             - inspectBoxRecording
             - replayBoxRecording
+          typeOnly: false
+      exports: []
+    functions/tests/box-ordered-replay.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - checksum
+            - createWasmStepper
+            - decodeBoxSnapshot
+            - getAngularVelocity
+            - getJoint
+            - getJointCoordinate
+            - getLinearVelocity
+            - getPosition
+            - getRotation
+            - replayBoxCommands
+            - replayBoxRecording
+            - seekFrame
+            - step
+          typeOnly: false
+        - file: functions/tests/box-frame.ts
+          imports:
+            - commandsAfterFrame
           typeOnly: false
       exports: []
     functions/tests/box-patch-retention.test.ts:
@@ -20480,6 +20899,37 @@ modules:
             - ShapeDescriptor
           typeOnly: false
       exports: []
+    functions/tests/collider-poses.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - addBody
+            - addCollider
+            - createWorld
+            - getBodyOriginPose
+            - getCollider
+            - getColliderPlacement
+            - getColliderPose
+            - setColliderPoses
+            - shapeContact
+            - checksum
+            - getMass
+            - getPosition
+            - createWasmStepper
+            - step
+            - snapshot
+            - restore
+            - createSimplexCache
+            - drainEvents
+            - isSleeping
+            - sleepBody
+            - ShapeDescriptor
+          typeOnly: false
+      exports: []
     functions/tests/colliders.test.ts:
       externalDependencies:
         - bun:test
@@ -21364,6 +21814,27 @@ modules:
             - Fmi3ModelExchange
             - FmiXmlNode
             - Fmi3Status
+          typeOnly: false
+      exports: []
+    functions/tests/fmi-events.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - addBody
+            - createWorld
+            - createWasmStepper
+            - getLinearVelocity
+            - parseFmi3Description
+            - snapshot
+            - startFmi3
+            - step
+            - stepFmiWorld
+            - Fmi3Instance
+            - Fmi3Step
+            - FmiXmlNode
           typeOnly: false
       exports: []
     functions/tests/fmi-schedule.test.ts:
@@ -22652,6 +23123,62 @@ modules:
             - step
             - stepContinuous
             - AttachedChainOptions
+          typeOnly: false
+      exports: []
+    functions/tests/pair-hooks.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - ActiveHooks
+            - SolverFlags
+            - createWorld
+            - addBody
+            - addCollider
+            - getLinearVelocity
+            - step
+            - createWasmStepper
+            - stepContinuous
+            - setActiveHooks
+            - setBodySolverOptions
+            - setSensor
+            - setColliderShape
+            - getCollider
+            - drainEvents
+            - checksum
+            - snapshot
+            - restore
+            - createScenario
+            - serializeScenario
+            - loadScenario
+            - restoreScenario
+            - snapshotScenario
+            - StepHooks
+          typeOnly: false
+      exports: []
+    functions/tests/pair-workers.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:worker_threads
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - ActiveHooks
+            - SolverFlags
+            - createWorld
+            - createParallelStepper
+            - addBody
+            - addCollider
+            - getLinearVelocity
+            - step
+            - checksum
+            - drainEvents
+            - StepHooks
+            - ColliderHandle
           typeOnly: false
       exports: []
     functions/tests/parallel.test.ts:
@@ -25246,6 +25773,53 @@ modules:
             - heightfield
           typeOnly: false
       exports: []
+    functions/tests/timoshenko-chrono.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - createFrame
+            - stepFrame
+            - createSpatialBeam
+            - spatialBeamResponse
+            - spatialBeamRotation
+            - solveSpatialBeam
+            - stepSpatialBeam
+          typeOnly: false
+      exports: []
+    functions/tests/timoshenko.test.ts:
+      externalDependencies:
+        - '@danielsimonjr/mathts-functions'
+        - bun:test
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - createFrame
+            - solveFrame
+            - frameForces
+            - frameEnergy
+            - frameModes
+            - frameSection
+            - stepFrame
+            - createSpatialBeam
+            - createSparseSpatialBeam
+            - spatialBeamResponse
+            - sparseSpatialBeamResponse
+            - spatialBeamSection
+            - solveSpatialBeam
+            - solveSparseSpatialBeam
+            - stepSpatialBeam
+            - stepSparseSpatialBeam
+            - stepAdaptive
+            - loadContinuum
+            - serializeContinuum
+            - BeamElement
+          typeOnly: false
+      exports: []
     functions/tests/tire-envelope.test.ts:
       externalDependencies:
         - bun:test
@@ -25927,6 +26501,44 @@ modules:
             - LoadedScenario
           typeOnly: false
       exports: []
+    functions/tests/vehicle-mixed.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - addBody
+            - addCollider
+            - applyVehicle
+            - createSoil
+            - createVehicle
+            - createWasmStepper
+            - createWorld
+            - getAngularVelocity
+            - getLinearVelocity
+            - getMass
+            - getPosition
+            - getVehicleState
+            - getVehicleSteeringState
+            - loadScenario
+            - restoreScenario
+            - serializeScenario
+            - setColliderEnabled
+            - setLinearVelocity
+            - setPosition
+            - setVehicleState
+            - snapshotScenario
+            - soilSample
+            - soilUnloadedHeight
+            - step
+            - stepSoilWheels
+            - LoadedScenario
+            - VehicleOptions
+            - VehicleWheel
+          typeOnly: false
+      exports: []
     functions/tests/vehicle-powertrain.test.ts:
       externalDependencies:
         - bun:test
@@ -25981,6 +26593,36 @@ modules:
             - step
             - LoadedScenario
             - ScenarioController
+          typeOnly: false
+      exports: []
+    functions/tests/vehicle-soil.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - applyVehicle
+            - createSoil
+            - createWasmStepper
+            - getAngularVelocity
+            - getLinearVelocity
+            - getMass
+            - getPosition
+            - getVehicleState
+            - loadScenario
+            - previewSoilWheels
+            - restoreScenario
+            - serializeScenario
+            - setVehicleState
+            - snapshotScenario
+            - soilSample
+            - step
+            - stepSoil
+            - stepSoilWheels
+            - LoadedScenario
+            - SoilWheel
           typeOnly: false
       exports: []
     functions/tests/vehicle-steering-chrono.test.ts:
@@ -26754,6 +27396,16 @@ modules:
       internalDependencies:
         - file: functions/src/index.ts
           imports:
+            - Fmi3CoSimulationSettings
+            - ColliderHandle
+            - ColliderPoseEdit
+            - ShapeContact
+            - ActiveHooks
+            - SolverFlags
+            - setActiveHooks
+            - setColliderPoses
+            - getColliderPose
+            - shapeContact
             - PersistentLoad
             - BodyMassProperties
             - getBodyMassProperties
@@ -27001,6 +27653,8 @@ modules:
         - advanceCable
         - vectorExperiment
         - activateController
+        - monitorParts
+        - eventController
     tests/engine.test.ts:
       externalDependencies:
         - vitest
@@ -27202,6 +27856,20 @@ modules:
             - ancfBeamLayerPoint
             - ancfBeamSection
             - AncfBeamLayer
+          typeOnly: false
+      exports: []
+    examples/ancf-lines.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - createSparseAncfCable
+            - discoverAncfCablePairs
+            - sampleAncfCablePairs
+            - stepSparseAncfCable
+            - AncfCableNode
+            - AncfCableElement
           typeOnly: false
       exports: []
     examples/ancf-orthotropic.ts:
@@ -27527,6 +28195,17 @@ modules:
           typeOnly: false
       exports:
         - runClockSequence
+    examples/fmi-events.mjs:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - parseFmi3Description
+            - startFmi3
+          typeOnly: false
+      exports:
+        - verifyFmiEvents
     examples/fmi-native-state.mjs:
       externalDependencies: []
       nodeDependencies: []
@@ -28115,6 +28794,22 @@ modules:
             - stepSpatialShell
           typeOnly: false
       exports: []
+    examples/timoshenko.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - createFrame
+            - createSparseSpatialBeam
+            - solveFrame
+            - solveSparseSpatialBeam
+            - stepSparseSpatialBeam
+            - frameSection
+            - spatialBeamSection
+            - sparseSpatialBeamResponse
+          typeOnly: false
+      exports: []
     examples/voxels.ts:
       externalDependencies: []
       nodeDependencies:
@@ -28210,38 +28905,38 @@ modules:
       internalDependencies: []
       exports: []
 statistics:
-  totalTypeScriptFiles: 701
-  totalSourceFiles: 701
+  totalTypeScriptFiles: 720
+  totalSourceFiles: 720
   totalModules: 5
-  totalLinesOfCode: 163094
-  totalExports: 2943
+  totalLinesOfCode: 168135
+  totalExports: 3009
   entryRoots: 2
-  reachableFiles: 307
+  reachableFiles: 311
   dormantFiles: 6
   orphanedFiles: 6
   testOnlyFiles: 0
-  runtimeCircularDeps: 292
-  typeOnlyCircularDeps: 4369
-  totalTypeOnlyImports: 436
+  runtimeCircularDeps: 293
+  typeOnlyCircularDeps: 4385
+  totalTypeOnlyImports: 446
   noImporterFileCount: 6
   unusedExportsCount: 17
   circularDepsTruncated: false
   runtimeCyclicComponents: 2
-  typeOnlyCyclicComponents: 18
-  runtimeFilesInCycles: 23
-  typeOnlyFilesInCycles: 127
+  typeOnlyCyclicComponents: 19
+  runtimeFilesInCycles: 24
+  typeOnlyFilesInCycles: 131
   totalClasses: 20
-  totalInterfaces: 648
-  totalFunctions: 1271
+  totalInterfaces: 662
+  totalFunctions: 1298
   totalTypeGuards: 11
   totalEnums: 0
-  totalConstants: 120
-  totalReExports: 795
+  totalConstants: 123
+  totalReExports: 816
 reachability:
   roots:
     - core/src/index.ts
     - functions/src/index.ts
-  reachableCount: 307
+  reachableCount: 311
   dormantCount: 6
   orphaned:
     - assembly/bench-constraints.mjs

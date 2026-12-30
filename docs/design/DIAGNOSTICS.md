@@ -1142,6 +1142,25 @@ The [paired controls](../../functions/tests/box-wake-edits.test.ts) use four sep
 
 A retained PhysJS touch identifies a releasable contact. Positive-gap speculative points, a changing mesh triangle representative or missing allocation history can change which members wake first. Imported solver sets provide the strongest restart match.
 
+#### Body changes and Box2D WakeTouching
+
+With `sleepOrder: 'box'`, disabling a body wakes neighbours when it removes a touching contact. Merely parking its joints in the disabled set preserves sleep. A re-enabled mobile body enters the awake list before its connected sleeping sets. Re-enabling a fixed anchor leaves its attached joints asleep. Destroying a body first unlinks joints in newest-first order and wakes the attached sets, then retires touching contacts. An impulse with waking disabled can therefore affect a connected body before the next step.
+
+Box2D 3.2.0’s [WakeTouching](https://github.com/erincatto/box2d/blob/v3.2.0/src/body.c#L1640-L1675) walks every surviving contact allocation on the body, including separated shapes that still have a slot. For native allocation order and all connected groups, use the following settings.
+
+```ts
+const replay = replayBoxRecording(bytes, {
+  sleepOrder: 'box',
+  constraintOrder: 'box',
+  contactSubscriptions: 'creation',
+  contactCallbacks: 'box',
+});
+```
+
+Without an ordered constraint graph, this wake command uses retained creation-time pairs when available and otherwise falls back to the touch cache. Default replay keeps its geometric wake query. A custom filter, speculative manifold or missing pre-image pair history can alter the result. When restarting before deletion, save the original body and shape bindings. The final maps omit removed objects.
+
+The [native controls](../../functions/tests/box-body-wake.test.ts) use a fixed anchor, five distance-jointed pairs and a 0.125 m/s impulse on each remote peer with waking disabled. [Box2D](../../functions/tests/fixtures/body-wake-b2.csv) wakes six bodies on the explicit call, including a pair across a 4 cm gap. Disabling the anchor wakes only four in both engines. Destruction wakes eight, starting with the two sets connected by joints. The final two groups occur in opposite orders in [Box3D](../../functions/tests/fixtures/body-wake-b3.csv) and Box2D after the proxy rebuild. Separately, re-enabling link 2 of a sleeping four-body chain yields move order 2, 1, 4, 3, and destroying it yields 1, 4, 3. In a [second mobile run](../../functions/tests/fixtures/body-wake-parked-b2.csv), disable both middle links and destroy link 2. Bodies 1 and 4 still share their original sleeping set, so both wake, even though no joint path remains. Across 72 frames, TypeScript and WASM match the awake sets and all 238 move slots. Peer speed differences stay under 1.2e-6 m/s in the planar anchor case and 1e-7 m/s elsewhere. The tests also resume across steppers with a link disabled or the anchor still attached.
+
 ### Frame-end sensors
 
 Use `sensorTiming: 'frame-end'` with `replayBoxRecording` or `replayBoxCommands` to update subscribed sensor pairs after each recorded frame. The default `'detection'` samples them during each PhysJS contact pass. Contact reports and the ordinary event queue keep their previous timing in both modes. For every retained frame, `sensorHistory.get(frame)?.get(sensorHandle)` lists subscribed PhysJS visitor handles in ascending order. A missing entry for a retained frame means there are no reported visitors for that sensor.

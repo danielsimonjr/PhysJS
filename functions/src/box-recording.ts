@@ -1168,7 +1168,10 @@ function bodyCommand(
     if (next === enabled) return;
     // Box discards its velocity state on disable and creates a zero
     // state on enable. The simulation record retains pending loads.
+    if (!next) islands?.disconnect(body, false);
+    const start = world.events.length;
     changeBodyEnabled(world, body, next, mixed);
+    islands?.finishProxyEdit(start, body);
     fields.linearVelocity.fill(0, 3 * slot, 3 * slot + 3);
     fields.angularVelocity.fill(0, 3 * slot, 3 * slot + 3);
     return;
@@ -1928,7 +1931,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
         geometryEdits?.before(afterFrame, commandsSinceStep);
         edits?.before(afterFrame, commandsSinceStep);
         commandsSinceStep++;
-        islands?.finishShapeEdit(start);
+        islands?.finishProxyEdit(start);
       }
 
       const kind = queryKind(world.dims, op);
@@ -2104,7 +2107,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
             );
         }
         // Wind applies a physical load, unlike shape and material edits.
-        if (op !== (world.dims === 2 ? 0x5f : 0x5b)) islands?.finishShapeEdit(start);
+        if (op !== (world.dims === 2 ? 0x5f : 0x5b)) islands?.finishProxyEdit(start);
       } else if (world.dims === 2 && op >= 0x71 && op <= 0x73) {
         const id = r.id(),
           chain = chains.get(id);
@@ -2139,7 +2142,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
           for (const h of index === undefined ? handles : [handles[index]!])
             surfaces.set(h, settings.surface);
         }
-        islands?.finishShapeEdit(start);
+        islands?.finishProxyEdit(start);
       } else {
         const id = r.id(),
           body = bodies.get(id);
@@ -2153,6 +2156,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
                 if (world.colliders.byHandle.get(handles[0]!)!.body === body)
                   orderedSensors.detach(shapeId);
           }
+          islands?.disconnect(body, true);
           pool?.destroyBody(body);
           islands?.remove(body);
           awake?.remove(body);
@@ -2175,8 +2179,10 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
               shapeParts.delete(key);
               control.scales.delete(key);
             }
-        } else if (world.dims === 2 && op === 0x33) wakeTouching(world, body, detects);
-        else if (world.dims === 2 && op === 0x3b) events.onBody(body, r.flag());
+        } else if (world.dims === 2 && op === 0x33) {
+          if (islands) islands.wakeTouching(body, contacts ?? stagedContacts);
+          else wakeTouching(world, body, detects);
+        } else if (world.dims === 2 && op === 0x3b) events.onBody(body, r.flag());
         else if (world.dims === 2 && op === 0x3d) {
           const factor = r.number();
           if (factor < 0) throw new RangeError('invalid safety factor');
@@ -2267,6 +2273,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
           );
           islands?.observe(body, id);
           awake?.update(body);
+          if (op === disable + 1 && previous?.[0] === false) islands?.reconnect(body);
           if (op === 0x20) discovery?.body(body, 'shift');
           if (
             previous &&

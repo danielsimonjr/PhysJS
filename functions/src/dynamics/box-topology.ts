@@ -175,22 +175,20 @@ export function editBoxConnection(
   discard(world.solver.box3D?.footprints);
 }
 
-/** Native body joint lists are head-inserted. Re-enabling the second
- * endpoint reinserts live joints newest first, ahead of new contacts. */
-export function reconnectBoxJoints(world: World, body: BodyHandle, enabled: boolean) {
-  const graph = world.solver.box2D ?? world.solver.box3D;
-  if (!graph) return;
+/** Native joint lists are head-inserted. An image can retain an older
+ * allocation sequence when low-numbered joint slots have been reused. */
+export function orderedBoxJoints(world: World, body: BodyHandle, includeDisabled: boolean) {
   const reconnect: JointHandle[] = [];
   for (const [h, joint] of world.joints.byHandle) {
     if (joint.bodyA !== body && joint.bodyB !== body) continue;
     if (
-      !enabled ||
+      includeDisabled ||
       (!world.bodies.disabled?.has(joint.bodyA) && !world.bodies.disabled?.has(joint.bodyB))
     )
       reconnect.push(h);
   }
-  if (!reconnect.length) return;
-  const imported = graph.attachments?.get(body);
+  if (!reconnect.length) return reconnect;
+  const imported = (world.solver.box2D ?? world.solver.box3D)?.attachments?.get(body);
   let order = reconnect.reverse();
   if (imported) {
     // Post-image additions are newer than every retained native attachment.
@@ -198,6 +196,14 @@ export function reconnectBoxJoints(world: World, body: BodyHandle, enabled: bool
     const active = new Set(order);
     order = [...order.filter((h) => !prior.has(h)), ...imported.filter((h) => active.has(h))];
   }
+  return order;
+}
+
+/** Re-enabling the second endpoint reinserts live joints ahead of new contacts. */
+export function reconnectBoxJoints(world: World, body: BodyHandle, enabled: boolean) {
+  const graph = world.solver.box2D ?? world.solver.box3D;
+  if (!graph) return;
+  const order = orderedBoxJoints(world, body, !enabled);
   for (const handle of order)
     if (enabled) (graph.insertions ??= []).push(handle);
     else unlink(graph, handle);

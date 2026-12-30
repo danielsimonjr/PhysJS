@@ -2,6 +2,8 @@
 import type { BodyHandle, ColliderHandle, World } from '@danielsimonjr/physjs-core';
 import { SOLVER_DEFAULTS } from '@danielsimonjr/physjs-core';
 import type { AwakeOrder } from './box-awake';
+import { orderedBoxJoints } from './dynamics/box-topology';
+import type { BoxContactEvents } from './box-contact-events';
 import { pairKey } from './dynamics/solver';
 import { getBoxBodyPose, type BoxBodyFrame } from './box-mass';
 import { BoxSleepMotion } from './box-sleep-motion';
@@ -368,11 +370,71 @@ export class BoxIslands {
     const group = this.owner.get(body)!;
     if (this.dormant.has(group) && !isSleeping(this.world, body)) this.transfer(group, true);
   }
+  /** The Box2D API traverses the allocated list, including pairs that
+   * have not produced a manifold. It never samples newly edited geometry. */
+  wakeTouching(body: BodyHandle, contacts?: BoxContactEvents) {
+    const { box2D, touching } = this.world.solver;
+    const pairs = box2D?.allocated?.pairs ?? contacts?.checkpoint().pairs ?? [...touching.values()];
+    const records = this.world.colliders.byHandle;
+    for (let i = pairs.length - 1; i >= 0; i--) {
+      const pair = pairs[i]!;
+      const key = pairKey(pair);
+      const a = records.get(pair.colliderA),
+        b = records.get(pair.colliderB);
+      if (
+        !a ||
+        !b ||
+        a.sensor ||
+        b.sensor ||
+        this.retired.has(key) ||
+        box2D?.ended?.has(key) ||
+        contacts?.changed.has(pair.colliderA) ||
+        contacts?.changed.has(pair.colliderB)
+      )
+        continue;
+      const other = a.body === body ? b.body : b.body === body ? a.body : undefined;
+      if (other === undefined) continue;
+      const group = this.owner.get(other);
+      if (group) this.transfer(group, true);
+    }
+  }
+
+  /** Destruction unlinks joints before contacts and wakes both endpoints.
+   * Disabling retains the joints in the disabled set and only a lost
+   * touching contact can wake a sleeping neighbour. */
+  disconnect(body: BodyHandle, destroy: boolean) {
+    const handles: ColliderHandle[] = [];
+    for (const [h, c] of this.world.colliders.byHandle) if (c.body === body) handles.push(h);
+    if (!destroy) this.resetProxy(handles);
+    for (const h of orderedBoxJoints(this.world, body, destroy)) {
+      const joint = this.world.joints.byHandle.get(h)!;
+      const linked =
+        isBodyEnabled(this.world, joint.bodyA) && isBodyEnabled(this.world, joint.bodyB);
+      for (const endpoint of [joint.bodyA, joint.bodyB]) {
+        const group = this.owner.get(endpoint);
+        if (group) {
+          if (destroy) this.transfer(group, true);
+          if (linked) this.dirty.add(group);
+        }
+      }
+    }
+    if (destroy) this.resetProxy(handles);
+  }
+
+  /** The enabled body enters the awake array before its joints reactivate.
+   * Attaching to a static anchor leaves a sleeping set undisturbed. */
+  reconnect(body: BodyHandle) {
+    for (const h of orderedBoxJoints(this.world, body, false)) {
+      const joint = this.world.joints.byHandle.get(h)!;
+      this.link(joint.bodyA, joint.bodyB);
+    }
+  }
+
   /** Proxy reset and removal retire touching contacts immediately, even
    * before another command can deliver an impulse with wake=false. */
   resetProxy(handles: readonly ColliderHandle[], chain = false) {
     const { touching, box2D, box3D } = this.world.solver;
-    if (!touching.size) return;
+    if (!handles.length || !touching.size) return;
     const selection = new Map(handles.map((h, i) => [h, chain ? i : 0]));
     const graph = box2D ?? box3D;
     const releases: { index: number; bodyA: BodyHandle; bodyB: BodyHandle }[] = [];
@@ -406,13 +468,13 @@ export class BoxIslands {
   /** General collider setters also wake the owner and new overlaps. Box
    * only wakes the solver sets released above. Undo incidental wakeSlot
    * writes for still-dormant groups, preserving unrelated events. */
-  finishShapeEdit(start: number) {
+  finishProxyEdit(start: number, owner?: BodyHandle) {
     if (!this.sleeping.size) return;
     const { events, bodies } = this.world;
     let keep = start;
     for (let i = start; i < events.length; i++) {
       const e = events[i]!;
-      if (e.type === 'wake') {
+      if (e.type === 'wake' && e.body !== owner) {
         const group = this.owner.get(e.body);
         if (group && this.dormant.has(group)) {
           const slot = requireSlot(bodies, e.body);

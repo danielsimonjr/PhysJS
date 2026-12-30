@@ -1,27 +1,27 @@
 {
-  "totalFiles": 992,
+  "totalFiles": 1002,
   "byDisposition": {
-    "reachable": 421,
+    "reachable": 424,
     "build-entry": 2,
     "test-only": 0,
     "orphan": 6,
-    "test": 453,
+    "test": 459,
     "tool": 4,
     "config": 5,
     "bench": 0,
-    "example": 101
+    "example": 102
   },
   "byArea": {
-    "src": 429,
-    "tests": 453,
+    "src": 432,
+    "tests": 459,
     "config": 5,
-    "examples": 101,
+    "examples": 102,
     "tools": 4
   },
   "byPackage": {
-    "(root)": 118,
+    "(root)": 119,
     "@danielsimonjr/physjs-core": 27,
-    "@danielsimonjr/physjs": 847
+    "@danielsimonjr/physjs": 856
   },
   "files": [
     {
@@ -113,7 +113,7 @@
       "package": "@danielsimonjr/physjs-core",
       "area": "src",
       "disposition": "reachable",
-      "loc": 338
+      "loc": 339
     },
     {
       "file": "core/src/catalog/materials.ts",
@@ -183,7 +183,7 @@
       "package": "@danielsimonjr/physjs-core",
       "area": "src",
       "disposition": "reachable",
-      "loc": 434
+      "loc": 435
     },
     {
       "file": "core/src/types/numeric.ts",
@@ -303,6 +303,13 @@
       "area": "examples",
       "disposition": "example",
       "loc": 60
+    },
+    {
+      "file": "examples/ancf-shell-3833.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 83
     },
     {
       "file": "examples/ancf-shell-impact.ts",
@@ -967,7 +974,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 846
+      "loc": 878
     },
     {
       "file": "functions/src/box-awake.ts",
@@ -1016,14 +1023,14 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 423
+      "loc": 439
     },
     {
       "file": "functions/src/box-discovery.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 516
+      "loc": 542
     },
     {
       "file": "functions/src/box-drive-impulse.ts",
@@ -1156,7 +1163,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1936
+      "loc": 1942
     },
     {
       "file": "functions/src/box-safety.ts",
@@ -1184,14 +1191,14 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 315
+      "loc": 337
     },
     {
       "file": "functions/src/box-snapshot.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1610
+      "loc": 1635
     },
     {
       "file": "functions/src/box-toi.ts",
@@ -1691,11 +1698,18 @@
       "loc": 14
     },
     {
+      "file": "functions/src/continuum/ancf-shell-3833.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 78
+    },
+    {
       "file": "functions/src/continuum/ancf-shell-contact.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 534
+      "loc": 546
     },
     {
       "file": "functions/src/continuum/ancf-shell-coupling.ts",
@@ -1709,7 +1723,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 263
+      "loc": 279
     },
     {
       "file": "functions/src/continuum/ancf-shell-impact.ts",
@@ -1730,21 +1744,21 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 231
+      "loc": 257
     },
     {
       "file": "functions/src/continuum/ancf-shell-surface.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 326
+      "loc": 329
     },
     {
       "file": "functions/src/continuum/ancf-shell.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 604
+      "loc": 662
     },
     {
       "file": "functions/src/continuum/ancf-system.ts",
@@ -2167,6 +2181,13 @@
       "loc": 451
     },
     {
+      "file": "functions/src/continuum/soft-cluster-pieces.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 62
+    },
+    {
       "file": "functions/src/continuum/soft-cluster.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
@@ -2185,7 +2206,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 147
+      "loc": 153
     },
     {
       "file": "functions/src/continuum/soft-damping.ts",
@@ -2913,7 +2934,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 334
+      "loc": 336
     },
     {
       "file": "functions/src/joints/shaft-engine.ts",
@@ -3256,14 +3277,14 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 317
+      "loc": 403
     },
     {
       "file": "functions/src/soft-scenario-step.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 56
+      "loc": 62
     },
     {
       "file": "functions/src/soft-scenario.ts",
@@ -3277,7 +3298,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 130
+      "loc": 169
     },
     {
       "file": "functions/src/soil-flow.ts",
@@ -3362,6 +3383,13 @@
       "area": "src",
       "disposition": "reachable",
       "loc": 101
+    },
+    {
+      "file": "functions/src/track-arm.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 291
     },
     {
       "file": "functions/src/track-differential.ts",
@@ -3931,6 +3959,20 @@
       "loc": 310
     },
     {
+      "file": "functions/tests/ancf-shell-3833-chrono.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 157
+    },
+    {
+      "file": "functions/tests/ancf-shell-3833.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 347
+    },
+    {
       "file": "functions/tests/ancf-shell-chrono.test.ts",
       "package": "@danielsimonjr/physjs",
       "area": "tests",
@@ -4435,6 +4477,13 @@
       "loc": 203
     },
     {
+      "file": "functions/tests/box-sweep-bounds.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 210
+    },
+    {
       "file": "functions/tests/box-sweep-callbacks.test.ts",
       "package": "@danielsimonjr/physjs",
       "area": "tests",
@@ -4825,6 +4874,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 540
+    },
+    {
+      "file": "functions/tests/distance-damper.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 79
     },
     {
       "file": "functions/tests/drucker-prager.test.ts",
@@ -6038,6 +6094,13 @@
       "loc": 419
     },
     {
+      "file": "functions/tests/soft-cluster-owners.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 161
+    },
+    {
       "file": "functions/tests/soft-cluster-scenario.test.ts",
       "package": "@danielsimonjr/physjs",
       "area": "tests",
@@ -6435,6 +6498,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 525
+    },
+    {
+      "file": "functions/tests/track-arm.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 211
     },
     {
       "file": "functions/tests/track-bogie.test.ts",
@@ -6971,6 +7041,6 @@
   ],
   "skippedLinks": [],
   "warnings": [
-    "find_cycles: simple-cycle enumeration hit its safety cap (found 1180 cycles / 2000001 backtracking steps) and stopped early -- the returned cycle count is a FLOOR (at least this many simple cycles exist), not an exact total. This repo's internal-dependency graph has a strongly-connected component dense enough that exhaustive simple-cycle enumeration became impractical."
+    "find_cycles: simple-cycle enumeration hit its safety cap (found 1181 cycles / 2000001 backtracking steps) and stopped early -- the returned cycle count is a FLOOR (at least this many simple cycles exist), not an exact total. This repo's internal-dependency graph has a strongly-connected component dense enough that exhaustive simple-cycle enumeration became impractical."
   ]
 }

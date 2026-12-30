@@ -9,7 +9,7 @@ import type {
 } from '@danielsimonjr/physjs-core';
 import { bodyPairKey } from './dynamics/box-topology';
 import { isHalfSpace } from './collision/half-space';
-import { eligiblePair } from './collision/broadphase';
+import { eligiblePair, groupsMatch } from './collision/broadphase';
 import { colliderProxy } from './collision/contacts';
 import { createDynamicTree } from './collision/dynamic-tree';
 import { pairKey } from './dynamics/solver';
@@ -104,6 +104,11 @@ export class BoxContactEvents {
   private members?: { next: number; size: number; byBody: Map<BodyHandle, ColliderHandle[]> };
 
   readonly separation?: BoxSeparation;
+  readonly retainFilters: boolean;
+  private bypass?: Set<ColliderHandle>;
+  unmasked(h: ColliderHandle) {
+    return this.bypass?.has(this.leader(h)) ?? false;
+  }
   private filterFrame = 0;
   private filterMoves: Set<ColliderHandle> | undefined;
 
@@ -120,6 +125,7 @@ export class BoxContactEvents {
     },
     recycling = false
   ) {
+    this.retainFilters = !!admission && world.dims === 3;
     if (recycling)
       this.separation = new BoxSeparation(world, (key) => this.pairs.get(key)?.recycle);
     this.group();
@@ -267,7 +273,8 @@ export class BoxContactEvents {
   private gated(a: ColliderHandle, b: ColliderHandle) {
     return (
       this.admission &&
-      (this.admission.filters.get(a)?.enableCustomFiltering ||
+      (this.retainFilters ||
+        this.admission.filters.get(a)?.enableCustomFiltering ||
         this.admission.filters.get(b)?.enableCustomFiltering) &&
       !this.world.colliders.byHandle.get(a)?.sensor &&
       !this.world.colliders.byHandle.get(b)?.sensor
@@ -277,7 +284,7 @@ export class BoxContactEvents {
   policy(a: ColliderHandle, b: ColliderHandle) {
     const key = this.key({ colliderA: a, colliderB: b });
     if (this.deferred.has(key)) return false;
-    if (this.pairs.has(key)) return true;
+    if (this.pairs.has(key)) return this.retainFilters ? ('resident' as const) : true;
     return this.gated(a, b) ? false : undefined;
   }
   /** Adopt trusted state from the world. Rebuilding hooks may change mesh
@@ -381,6 +388,7 @@ export class BoxContactEvents {
     this.separation?.surviving.clear();
     const moved = this.filterMoves ?? new Set<ColliderHandle>();
     this.filterMoves = undefined;
+    this.bypass?.clear();
     const candidates: Pair[] | undefined = this.admission ? [] : undefined;
     if (this.admission && !Number.isSafeInteger(++this.filterFrame))
       throw new RangeError('Box contact filter frame overflow');
@@ -393,7 +401,13 @@ export class BoxContactEvents {
       const staged = this.staged.get(h);
       const old = staged ?? (this.changed.has(h) ? undefined : this.bounds.get(h));
       const retain = old && containsBox(old, box);
-      if (staged || !retain || graph?.rediscover?.has(c.body)) moved.add(h);
+      if (
+        staged ||
+        !retain ||
+        graph?.rediscover?.has(c.body) ||
+        (this.retainFilters && this.discovery?.moved(h))
+      )
+        moved.add(h);
       const fat = retain ? old : this.expand(h, box, !old);
       bounds.set(h, fat);
       for (const other of tree.query(fat)) {
@@ -413,7 +427,11 @@ export class BoxContactEvents {
             c,
             b,
             undefined,
-            orderedStep && world.dims === 3 && previous ? true : undefined
+            previous && this.retainFilters
+              ? 'resident'
+              : orderedStep && world.dims === 3 && previous
+                ? true
+                : undefined
           ) ||
           (c.shape.type === 'segment2d' && b.shape.type === 'segment2d') ||
           (c.shape.type === 'triangle' && b.shape.type === 'triangle')
@@ -431,7 +449,12 @@ export class BoxContactEvents {
           deferred.set(key, true);
           continue;
         }
-        if (!this.accepts(pair)) continue;
+        if (previous && this.retainFilters) {
+          if (!groupsMatch(c.collisionGroups, b.collisionGroups)) {
+            (this.bypass ??= new Set()).add(h);
+            this.bypass.add(other);
+          }
+        } else if (!this.accepts(pair)) continue;
         if (candidates && !previous && this.gated(h, other)) {
           // Rejected candidates have no allocation. The absence of a
           // pair persists until at least one endpoint is queried again.

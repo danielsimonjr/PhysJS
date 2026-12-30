@@ -23,6 +23,8 @@ export interface BoxQueryFilter {
 export interface BoxShapeFilter extends BoxQueryFilter {
   readonly groupIndex: number;
   readonly enableCustomFiltering: boolean;
+  /** Box3D leaf category retained by a nonregenerating edit until proxy recreation. */
+  readonly proxyCategoryBits?: bigint;
   /** Unavailable for hand-authored bindings without native shape slots. */
   readonly shapeId?: bigint;
   /** Local outer box of a Box3D hull, mesh, height field or compound.
@@ -102,6 +104,7 @@ export function checkedBoxShape(world: World, h: ColliderHandle, f: BoxShapeFilt
   if (
     !c ||
     !check(f.categoryBits) ||
+    (f.proxyCategoryBits !== undefined && (world.dims !== 3 || !check(f.proxyCategoryBits))) ||
     !check(f.maskBits) ||
     !Number.isInteger(f.groupIndex) ||
     f.groupIndex < -0x80000000 ||
@@ -190,10 +193,18 @@ function matches(a: BoxQueryFilter, b: BoxQueryFilter) {
   return !!(a.categoryBits & b.maskBits) && !!(b.categoryBits & a.maskBits);
 }
 
+/** A rebuilt proxy receives the shape's most recent category. */
+export function refreshBoxProxy(filters: Map<ColliderHandle, BoxShapeFilter>, h: ColliderHandle) {
+  const filter = filters.get(h);
+  if (filter?.proxyCategoryBits === undefined) return;
+  const { proxyCategoryBits: _, ...current } = filter;
+  filters.set(h, current);
+}
+
 // Local bounds belong to the checkpoint. Keep their arrays out of host callbacks.
 function hostFilter(filter: BoxShapeFilter) {
-  if (!filter.sensorBounds) return filter;
-  const { sensorBounds: _, ...data } = filter;
+  if (!filter.sensorBounds && filter.proxyCategoryBits === undefined) return filter;
+  const { sensorBounds: _, proxyCategoryBits: _proxy, ...data } = filter;
   return data;
 }
 
@@ -211,8 +222,8 @@ export function boxContactFilter(world: World, filters: Filters, custom?: BoxCus
       // Native sensor trees query the sensor mask before group testing.
       if (
         (ca.sensor || cb.sensor) &&
-        !(ca.sensor && fa.maskBits & fb.categoryBits) &&
-        !(cb.sensor && fb.maskBits & fa.categoryBits)
+        !(ca.sensor && fa.maskBits & (fb.proxyCategoryBits ?? fb.categoryBits)) &&
+        !(cb.sensor && fb.maskBits & (fa.proxyCategoryBits ?? fa.categoryBits))
       )
         return false;
     } else if (!matches(fa, fb)) return false;
@@ -252,7 +263,11 @@ export function boxParentFilter(
     // overrides. The reverse query may see a different set of candidates.
     const sensor = filters.get(pair.colliderA);
     const visitor = filters.get(pair.colliderB);
-    return !!((sensor?.maskBits ?? full) & (visitor?.categoryBits ?? full)) && accepts(pair);
+    return (
+      !!(
+        (sensor?.maskBits ?? full) & (visitor?.proxyCategoryBits ?? visitor?.categoryBits ?? full)
+      ) && accepts(pair)
+    );
   };
 }
 
@@ -262,6 +277,12 @@ export function boxQueryFilter(filters: Filters, query: BoxQueryFilter): QueryFi
     throw new RangeError('invalid Box query filter');
   return {
     groups: projected(query),
-    predicate: (h, c) => matches(filters.get(h) ?? ordinary(c), query),
+    predicate: (h, c) => {
+      const f = filters.get(h);
+      return (
+        (f?.proxyCategoryBits === undefined || !!(f.proxyCategoryBits & query.maskBits)) &&
+        matches(f ?? ordinary(c), query)
+      );
+    },
   };
 }

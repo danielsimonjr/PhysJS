@@ -5,6 +5,7 @@ import { createDynamicTree } from './collision/dynamic-tree';
 import { compoundEventBounds } from './box-contact-events';
 import { boxPadding, containsBox, type BoxProxyState } from './box-proxies';
 import { ProxyTree, type Discovery } from './box-proxy-tree';
+import type { BoxShapeFilter } from './box-filters';
 import type { Image } from './box-snapshot';
 import type { AwakeOrder } from './box-awake';
 import { getBoxBodyPose } from './box-mass';
@@ -99,13 +100,14 @@ export function readDiscovery(
   moves: { start: number; count: number },
   proxies: ReadonlyMap<bigint, number>,
   parts: ReadonlyMap<bigint, ColliderHandle[]>,
-  proxyState: BoxProxyState
+  proxyState: BoxProxyState,
+  filters?: Map<ColliderHandle, BoxShapeFilter>
 ): Discovery {
-  const bindings = new Map<number, { owner: number; collider: ColliderHandle }>();
+  const bindings = new Map<number, { owner: number; handles: ColliderHandle[] }>();
   for (const [id, base] of proxies)
     bindings.set(r.i32(base + 20), {
       owner: Number(id >> 32n) - 1,
-      collider: parts.get(id)![0]!,
+      handles: parts.get(id)!,
     });
   const trees = offsets.map((at, type) => {
     const tree = empty(),
@@ -139,7 +141,14 @@ export function readDiscovery(
         if (!leaf || leaf.owner !== r.i32(p + 32) || r.i32(p + 36) !== 0)
           throw new RangeError('unbound discovery leaf');
         bindings.delete(key);
-        tree.nodes.set(id, { parent, bounds, collider: leaf.collider });
+        if (filters) {
+          const category = r.view.getBigUint64(p + 24, true);
+          for (const h of leaf.handles) {
+            const f = filters.get(h)!;
+            if (f.categoryBits !== category) filters.set(h, { ...f, proxyCategoryBits: category });
+          }
+        }
+        tree.nodes.set(id, { parent, bounds, collider: leaf.handles[0]! });
         leaves++;
       } else {
         const left = r.i32(p + 32),
@@ -345,6 +354,9 @@ export class SpatialDiscovery {
       moved: this.moves.has(h),
       bounds: this.trees[leaf.tree]!.tree.nodes.get(leaf.id)!.bounds,
     };
+  }
+  moved(h: ColliderHandle) {
+    return this.moves.has(this.owners.get(h) ?? h);
   }
   private buffer(h: ColliderHandle) {
     if (!this.moves.has(h)) this.moves.set(h, this.state.moves.push(h) - 1);

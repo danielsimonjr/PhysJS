@@ -32,6 +32,7 @@ import {
   boxParentFilter,
   bindBoxFilters,
   readBoxFilter,
+  refreshBoxProxy,
   projected,
   type BoxShapeFilter,
   type BoxCustomFilter,
@@ -879,7 +880,9 @@ function shapeCommand(
   r: Payload,
   hitSpeedThreshold: number,
   discovery?: SpatialDiscovery,
-  allocations?: BoxContactEvents
+  allocations?: BoxContactEvents,
+  preserveProxy = false,
+  changed?: Set<bigint>
 ) {
   const planar = world.dims === 2;
   const first = handles[0]!;
@@ -893,6 +896,7 @@ function shapeCommand(
   const edit = op - (planar ? 0x5a : 0x59);
   if (edit >= 0 && edit <= (planar ? 4 : 1)) {
     if (allocations) for (const h of handles) allocations.invalidate(h);
+    refreshBoxProxy(filters, first);
     const part = localGeometry(masses.frames.get(previous.body), world.dims, {
       ...boxGeometry(r, 0x40 + edit, [], [])[0]!,
       density: previous.density,
@@ -1018,13 +1022,28 @@ function shapeCommand(
         continue;
       if (reset) {
         allocations?.invalidate(h);
+        if (old?.shapeId !== undefined) changed?.add(old.shapeId);
         if (h === first && discovery) {
           discovery.detach(handles, true);
           discovery.attach(handles);
         }
       }
-      filters.set(h, { enableCustomFiltering: false, ...old, ...filter });
-      setCollisionGroups(world, h, projected(filter));
+      const { proxyCategoryBits, ...binding } = old ?? { enableCustomFiltering: false };
+      const leaf = proxyCategoryBits ?? old?.categoryBits;
+      filters.set(h, {
+        ...binding,
+        ...filter,
+        ...(!reset &&
+          preserveProxy &&
+          leaf !== undefined &&
+          leaf !== filter.categoryBits && { proxyCategoryBits: leaf }),
+      });
+      const collisionGroups = projected(filter);
+      if (!reset && allocations?.retainFilters) {
+        // The native edit only writes the filter. In particular, it does
+        // not retire the constraint, clear impulses or wake either body.
+        world.colliders.byHandle.set(h, { ...world.colliders.byHandle.get(h)!, collisionGroups });
+      } else setCollisionGroups(world, h, collisionGroups);
     }
   } else if (op === (planar ? 0x59 : 0x58)) {
     const hits = r.flag();
@@ -1513,7 +1532,10 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
   const hits = options.reportHitEvents ? new BoxHits(world, shapeFilters, surfaces) : undefined;
   const detects: typeof filtered =
     admission && contacts
-      ? (pair) => contacts.policy(pair.colliderA, pair.colliderB) !== false && accepts(pair)
+      ? (pair) => {
+          const policy = contacts.policy(pair.colliderA, pair.colliderB);
+          return policy === 'resident' || (policy !== false && accepts(pair));
+        }
       : accepts;
   const events = new BoxEvents(
     world,
@@ -1895,7 +1917,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
         const id = r.id(),
           handles = shapeParts.get(id);
         if (!handles) throw new RangeError('unbound native shape ' + id);
-        if (op === 0x54 || op === 0x59 || op === 0x5a) proxies?.changed.add(id);
+        if (op === 0x59 || op === 0x5a) proxies?.changed.add(id);
         if (op < 0x50) {
           const body = world.colliders.byHandle.get(handles[0]!)!.body;
           orderedSensors?.detach(id);
@@ -1922,7 +1944,9 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
             r,
             hitSpeedThreshold,
             discovery,
-            contacts ?? stagedContacts
+            contacts ?? stagedContacts,
+            admission || directed || !!proxies,
+            proxies?.changed
           );
           if (rebuild) discovery?.attach(handles);
         }
@@ -2089,10 +2113,12 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
             (previous[0] !== isBodyEnabled(world, body) || previous[1] !== getBodyType(world, body))
           ) {
             discovery?.body(body, 'insert');
-            if (proxies)
+            if (world.dims === 3 && (proxies || admission || directed))
               for (const [key, handles] of shapeParts)
-                if (world.colliders.byHandle.get(handles[0]!)?.body === body)
-                  proxies.changed.add(key);
+                if (world.colliders.byHandle.get(handles[0]!)?.body === body) {
+                  proxies?.changed.add(key);
+                  for (const h of handles) refreshBoxProxy(shapeFilters, h);
+                }
             const allocations = contacts ?? stagedContacts;
             if (allocations)
               for (const [h, c] of world.colliders.byHandle)

@@ -1404,7 +1404,15 @@ function restore(
     : undefined;
   const discovery =
     (world.solver.box3D || orderedSweeps || proxyTraversal) && data.moveQueue
-      ? readDiscovery(r, data.treeOffsets, data.moveQueue, proxySlots, shapeParts, proxyState!)
+      ? readDiscovery(
+          r,
+          data.treeOffsets,
+          data.moveQueue,
+          proxySlots,
+          shapeParts,
+          proxyState!,
+          admission || directed || proxyTraversal ? shapeFilters : undefined
+        )
       : undefined;
   if (proxyTraversal && proxyState && discovery)
     proxyState = { ...proxyState, traversal: { dims: 3, discovery, bodyShapes: bodyShapes! } };

@@ -1,27 +1,27 @@
 {
-  "totalFiles": 1163,
+  "totalFiles": 1168,
   "byDisposition": {
-    "reachable": 476,
+    "reachable": 477,
     "build-entry": 2,
     "test-only": 0,
     "orphan": 6,
-    "test": 546,
+    "test": 549,
     "tool": 4,
     "config": 5,
     "bench": 0,
-    "example": 124
+    "example": 125
   },
   "byArea": {
-    "src": 484,
-    "tests": 546,
+    "src": 485,
+    "tests": 549,
     "config": 5,
-    "examples": 124,
+    "examples": 125,
     "tools": 4
   },
   "byPackage": {
-    "(root)": 141,
+    "(root)": 142,
     "@danielsimonjr/physjs-core": 27,
-    "@danielsimonjr/physjs": 995
+    "@danielsimonjr/physjs": 999
   },
   "files": [
     {
@@ -169,7 +169,7 @@
       "package": "@danielsimonjr/physjs-core",
       "area": "src",
       "disposition": "reachable",
-      "loc": 61
+      "loc": 73
     },
     {
       "file": "core/src/types/events.ts",
@@ -204,7 +204,7 @@
       "package": "@danielsimonjr/physjs-core",
       "area": "src",
       "disposition": "reachable",
-      "loc": 218
+      "loc": 224
     },
     {
       "file": "core/src/types/world.ts",
@@ -823,6 +823,13 @@
       "loc": 45
     },
     {
+      "file": "examples/reissner-axes.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 51
+    },
+    {
       "file": "examples/reissner.ts",
       "package": "(root)",
       "area": "examples",
@@ -1156,7 +1163,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 112
+      "loc": 206
     },
     {
       "file": "functions/src/box-chain-slots.ts",
@@ -1170,14 +1177,14 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 615
+      "loc": 638
     },
     {
       "file": "functions/src/box-contacts.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 425
+      "loc": 427
     },
     {
       "file": "functions/src/box-continuous.ts",
@@ -1205,7 +1212,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 312
+      "loc": 346
     },
     {
       "file": "functions/src/box-filters.ts",
@@ -1331,14 +1338,14 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 2415
+      "loc": 2425
     },
     {
       "file": "functions/src/box-recycle.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 450
+      "loc": 494
     },
     {
       "file": "functions/src/box-safety.ts",
@@ -1478,7 +1485,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 470
+      "loc": 528
     },
     {
       "file": "functions/src/collision/cubic-motion.ts",
@@ -1668,6 +1675,13 @@
       "area": "src",
       "disposition": "reachable",
       "loc": 519
+    },
+    {
+      "file": "functions/src/collision/roller-patch.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 204
     },
     {
       "file": "functions/src/collision/rotation-curve.ts",
@@ -2402,7 +2416,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 301
+      "loc": 358
     },
     {
       "file": "functions/src/continuum/shell-sliding.ts",
@@ -2822,7 +2836,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 212
+      "loc": 227
     },
     {
       "file": "functions/src/continuum/spatial-linear.ts",
@@ -2836,7 +2850,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1033
+      "loc": 1103
     },
     {
       "file": "functions/src/continuum/spatial-surface.ts",
@@ -3081,7 +3095,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 262
+      "loc": 266
     },
     {
       "file": "functions/src/dynamics/partition.ts",
@@ -3144,7 +3158,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1705
+      "loc": 1712
     },
     {
       "file": "functions/src/dynamics/web-block.ts",
@@ -4194,7 +4208,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1612
+      "loc": 1632
     },
     {
       "file": "functions/src/world/continuous.ts",
@@ -4215,7 +4229,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 140
+      "loc": 152
     },
     {
       "file": "functions/src/world/handles.ts",
@@ -4229,7 +4243,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 259
+      "loc": 271
     },
     {
       "file": "functions/src/world/mass-frame.ts",
@@ -4271,14 +4285,14 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 306
+      "loc": 308
     },
     {
       "file": "functions/src/world/step.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 551
+      "loc": 552
     },
     {
       "file": "functions/src/world/storage.ts",
@@ -4729,6 +4743,13 @@
       "loc": 205
     },
     {
+      "file": "functions/tests/box-bend.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 171
+    },
+    {
       "file": "functions/tests/box-body-query.test.ts",
       "package": "@danielsimonjr/physjs",
       "area": "tests",
@@ -4803,7 +4824,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "tests",
       "disposition": "test",
-      "loc": 267
+      "loc": 456
     },
     {
       "file": "functions/tests/box-deferred-mass.test.ts",
@@ -5975,6 +5996,13 @@
       "loc": 104
     },
     {
+      "file": "functions/tests/half-space-mass.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 142
+    },
+    {
       "file": "functions/tests/half-space.test.ts",
       "package": "@danielsimonjr/physjs",
       "area": "tests",
@@ -6610,6 +6638,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 44
+    },
+    {
+      "file": "functions/tests/reissner-axes.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 314
     },
     {
       "file": "functions/tests/reissner-panel.test.ts",
@@ -8168,6 +8203,6 @@
   ],
   "skippedLinks": [],
   "warnings": [
-    "find_cycles: simple-cycle enumeration hit its safety cap (found 820 cycles / 2000001 backtracking steps) and stopped early -- the returned cycle count is a FLOOR (at least this many simple cycles exist), not an exact total. This repo's internal-dependency graph has a strongly-connected component dense enough that exhaustive simple-cycle enumeration became impractical."
+    "find_cycles: simple-cycle enumeration hit its safety cap (found 799 cycles / 2000001 backtracking steps) and stopped early -- the returned cycle count is a FLOOR (at least this many simple cycles exist), not an exact total. This repo's internal-dependency graph has a strongly-connected component dense enough that exhaustive simple-cycle enumeration became impractical."
   ]
 }

@@ -10,9 +10,9 @@
 - **Dormant files**: 6
   - **Orphaned (reachable from nothing)**: 6
   - **Test-only (only a test reaches them)**: 0
-- **Potentially unused exports**: 16
+- **Potentially unused exports**: 15
   - **Unreferenced anywhere**: 4
-  - **Referenced in their own module**: 12
+  - **Referenced in their own module**: 11
   - **Not classified**: 0
 
 ## Caveats
@@ -68,7 +68,6 @@ No other file imports these names, and their own module does not use them.
 
 No other file imports these names, but their own module uses them.
 
-- `functions/src/box-chain-recycling.ts`: `FlatChainContact`
 - `functions/src/collision/gjk.ts`: `EpaResult`, `GjkResult`
 - `functions/src/collision/shape-kernels.ts`: `SHAPE_KERNELS`
 - `functions/src/continuum/soft-overlap.ts`: `Face`

@@ -2142,6 +2142,21 @@
             ]
           },
           {
+            "file": "./box-material",
+            "imports": [
+              "BoxSurface",
+              "BoxMixCallback"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./dynamics/solver",
+            "imports": [
+              "ContactMaterial"
+            ],
+            "typeOnly": true
+          },
+          {
             "file": "./world/bodies",
             "imports": [
               "getBodyType"
@@ -2161,20 +2176,24 @@
           }
         ],
         "exports": [
-          "flatChain",
+          "chainSupport",
           "emptyChainPoseAt",
           "currentChainPose",
           "withinEmptyTolerance",
           "hasNeighborSupport",
-          "orderChainClip"
+          "orderChainClip",
+          "chainMixer",
+          "updateChainOrder"
         ],
         "functions": [
-          "flatChain",
+          "chainSupport",
           "emptyChainPoseAt",
           "currentChainPose",
           "withinEmptyTolerance",
           "hasNeighborSupport",
-          "orderChainClip"
+          "orderChainClip",
+          "chainMixer",
+          "updateChainOrder"
         ]
       },
       "functions/src/box-chain-slots.ts": {
@@ -2288,7 +2307,7 @@
           {
             "file": "./box-chain-recycling",
             "imports": [
-              "flatChain",
+              "chainSupport",
               "EmptyChainPose"
             ]
           },
@@ -2353,7 +2372,7 @@
           {
             "file": "./box-chain-recycling",
             "imports": [
-              "flatChain",
+              "chainSupport",
               "emptyChainPoseAt"
             ]
           },
@@ -2881,6 +2900,13 @@
               "StepHooks",
               "ContactMaterial"
             ]
+          },
+          {
+            "file": "./box-chain-recycling",
+            "imports": [
+              "chainMixer"
+            ],
+            "typeOnly": true
           },
           {
             "file": "./box-contact-events",
@@ -4375,6 +4401,12 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "./box-chain-recycling",
+            "imports": [
+              "chainMixer"
+            ]
+          },
+          {
             "file": "./box-sensors",
             "imports": [
               "OrderedSensors",
@@ -4798,19 +4830,27 @@
           {
             "file": "./box-chain-recycling",
             "imports": [
-              "flatChain",
+              "chainSupport",
               "orderChainClip",
+              "updateChainOrder",
               "currentChainPose",
               "withinEmptyTolerance",
               "hasNeighborSupport",
               "EmptyChainPose",
-              "ChainPair"
+              "ChainPair",
+              "ChainSupport"
             ]
           },
           {
             "file": "./collision/contacts",
             "imports": [
               "testContact"
+            ]
+          },
+          {
+            "file": "./dynamics/box-topology",
+            "imports": [
+              "overflow"
             ]
           },
           {
@@ -16766,6 +16806,12 @@
             ]
           },
           {
+            "file": "./roller-patch",
+            "imports": [
+              "rollerPatch"
+            ]
+          },
+          {
             "file": "./box-cylinder",
             "imports": [
               "boxCylinderPair",
@@ -18735,6 +18781,71 @@
           "castMotion",
           "sample",
           "rigidSweep"
+        ]
+      },
+      "functions/src/collision/roller-patch.ts": {
+        "description": "roller-patch module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./box-cylinder",
+            "imports": [
+              "boxCylinderPair"
+            ]
+          },
+          {
+            "file": "./contacts",
+            "imports": [
+              "ContactPair"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./pose",
+            "imports": [
+              "pointToLocal",
+              "pointToWorld"
+            ]
+          },
+          {
+            "file": "./skin",
+            "imports": [
+              "pairSkin"
+            ]
+          },
+          {
+            "file": "./vector",
+            "imports": [
+              "add",
+              "cross",
+              "dot",
+              "length",
+              "scale",
+              "sub",
+              "Vec"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "CachedManifold",
+              "ContactManifold",
+              "ContactPoint",
+              "World"
+            ]
+          }
+        ],
+        "exports": [
+          "rollerPatch",
+          "validateRollerPatches"
+        ],
+        "functions": [
+          "rollerPatch",
+          "validateRollerPatches"
         ]
       },
       "functions/src/collision/rotation-curve.ts": {
@@ -27583,7 +27694,18 @@
       },
       "functions/src/continuum/shell-reissner.ts": {
         "description": "Chrono 10 ChElasticityReissnerOrthotropic uses twice the transverse",
-        "externalDependencies": [],
+        "externalDependencies": [
+          {
+            "package": "@danielsimonjr/mathts-functions",
+            "imports": [
+              "quaternionConjugate",
+              "quaternionFromAxisAngle",
+              "quaternionMultiply",
+              "quaternionNormalize",
+              "quaternionRotate"
+            ]
+          }
+        ],
         "nodeDependencies": [],
         "internalDependencies": [
           {
@@ -27601,10 +27723,10 @@
           {
             "file": "./shell",
             "imports": [
+              "shape",
               "Facet",
               "ShellResponse"
-            ],
-            "typeOnly": true
+            ]
           },
           {
             "file": "./shell-reference",
@@ -27618,6 +27740,8 @@
           "chronoOrthotropic",
           "reissnerStiffness",
           "reissnerResponse",
+          "localSection",
+          "tangentRotations",
           "reissnerGeometry"
         ],
         "interfaces": [
@@ -27627,6 +27751,8 @@
           "chronoOrthotropic",
           "reissnerStiffness",
           "reissnerResponse",
+          "localSection",
+          "tangentRotations",
           "reissnerGeometry"
         ]
       },
@@ -32842,8 +32968,15 @@
           {
             "file": "./shell",
             "imports": [
+              "corners",
               "shape",
               "Facet"
+            ]
+          },
+          {
+            "file": "./shell-reissner",
+            "imports": [
+              "localSection"
             ]
           },
           {
@@ -33146,6 +33279,8 @@
             "file": "./shell-reissner",
             "imports": [
               "chronoOrthotropic",
+              "localSection",
+              "tangentRotations",
               "reissnerGeometry",
               "reissnerResponse",
               "reissnerStiffness"
@@ -33234,6 +33369,7 @@
           "createSpatialShell",
           "createSparseSpatialShell",
           "spatialShellRotation",
+          "spatialShellReferenceFrame",
           "spatialShellResponse",
           "sparseSpatialShellResponse",
           "spatialShellPressure",
@@ -33279,12 +33415,14 @@
           "SpatialShell",
           "SpatialShellResponse",
           "SparseSpatialShell",
-          "SparseSpatialShellResponse"
+          "SparseSpatialShellResponse",
+          "ReissnerReferenceFrame"
         ],
         "functions": [
           "createSpatialShell",
           "createSparseSpatialShell",
           "spatialShellRotation",
+          "spatialShellReferenceFrame",
           "spatialShellResponse",
           "sparseSpatialShellResponse",
           "spatialShellPressure",
@@ -44259,7 +44397,14 @@
         "description": "`snapshot`, `restore` and `checksum`. A snapshot is the whole world, encoded",
         "externalDependencies": [],
         "nodeDependencies": [],
-        "internalDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../collision/roller-patch",
+            "imports": [
+              "validateRollerPatches"
+            ]
+          }
+        ],
         "workspaceDependencies": [
           {
             "package": "@danielsimonjr/physjs-core",
@@ -44944,6 +45089,7 @@
           "functions/src/collision/query-filter.ts",
           "functions/src/collision/query-index.ts",
           "functions/src/collision/rigid-sweep.ts",
+          "functions/src/collision/roller-patch.ts",
           "functions/src/collision/surface-contact.ts",
           "functions/src/collision/terrain.ts",
           "functions/src/collision/voxel-contact.ts",
@@ -44988,6 +45134,7 @@
           "functions/src/world/mass-frame.ts",
           "functions/src/world/mobility.ts",
           "functions/src/world/observations.ts",
+          "functions/src/world/snapshot.ts",
           "functions/src/world/step.ts",
           "functions/src/world/targets.ts",
           "functions/src/world/voxels.ts"
@@ -45568,6 +45715,7 @@
         "functions/src/collision/query-index.ts",
         "functions/src/collision/recycle.ts",
         "functions/src/collision/rigid-sweep.ts",
+        "functions/src/collision/roller-patch.ts",
         "functions/src/collision/rotation-curve.ts",
         "functions/src/collision/round.ts",
         "functions/src/collision/rounded-cone.ts",

@@ -17063,7 +17063,12 @@
             "package": "@danielsimonjr/mathts-functions",
             "imports": [
               "quaternionConjugate",
-              "quaternionRotate"
+              "quaternionRotate",
+              "vec3Dot",
+              "vec3Sub",
+              "vec3ScaleAndAdd",
+              "vec3Scale",
+              "vec3Add"
             ]
           }
         ],
@@ -17203,6 +17208,7 @@
         "functions": [
           "responds",
           "dominantView",
+          "rowSpeed",
           "applyImpulse",
           "makeRow",
           "coupledRow",
@@ -17217,7 +17223,6 @@
         ],
         "constants": [
           "COMBINERS",
-          "rowSpeed",
           "pairKey",
           "deferRollingResistance",
           "cachedConstraintInertia",

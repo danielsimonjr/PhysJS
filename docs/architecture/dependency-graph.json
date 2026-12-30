@@ -3,7 +3,7 @@
     "name": "physjs",
     "schemaVersion": "2.0.0",
     "language": "typescript",
-    "totalFiles": 548,
+    "totalFiles": 549,
     "totalModules": 5,
     "totalExports": 2408
   },
@@ -26436,6 +26436,51 @@
         ],
         "exports": []
       },
+      "functions/tests/row-response.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "functions/src/collision/vector.ts",
+            "imports": [
+              "add",
+              "scale",
+              "dot",
+              "sub"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/dynamics/sample.ts",
+            "imports": [
+              "worldInverseInertia"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/dynamics/solver.ts",
+            "imports": [
+              "applyImpulse",
+              "coupledRow",
+              "makeRow",
+              "rowSpeed",
+              "Row",
+              "SolverBody"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/dynamics/partition.ts",
+            "imports": [
+              "takesImpulse"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "functions/tests/scenario.test.ts": {
         "externalDependencies": [
           "bun:test"
@@ -30378,10 +30423,10 @@
     }
   },
   "statistics": {
-    "totalTypeScriptFiles": 548,
-    "totalSourceFiles": 548,
+    "totalTypeScriptFiles": 549,
+    "totalSourceFiles": 549,
     "totalModules": 5,
-    "totalLinesOfCode": 125183,
+    "totalLinesOfCode": 125300,
     "totalExports": 2408,
     "entryRoots": 2,
     "reachableFiles": 259,
@@ -30400,10 +30445,10 @@
     "typeOnlyFilesInCycles": 94,
     "totalClasses": 16,
     "totalInterfaces": 508,
-    "totalFunctions": 1019,
+    "totalFunctions": 1020,
     "totalTypeGuards": 9,
     "totalEnums": 0,
-    "totalConstants": 107,
+    "totalConstants": 106,
     "totalReExports": 681
   },
   "reachability": {

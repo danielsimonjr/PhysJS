@@ -11,11 +11,19 @@
  * contact margin close in one step (speculative contact). Materials combine by
  * their `MATERIAL_FIELDS` rule.
  *
- * Vector operations are MathTS (see `collision/vector.ts`); the allocation-free
- * kernels a solver wants are MathTS #375.
+ * Repeated sweeps use the MathTS fixed-size kernels to update live velocity
+ * vectors without replacing them or allocating per impulse.
  */
 
-import { quaternionConjugate, quaternionRotate } from '@danielsimonjr/mathts-functions';
+import {
+  quaternionConjugate,
+  quaternionRotate,
+  vec3Dot,
+  vec3Sub,
+  vec3ScaleAndAdd,
+  vec3Scale,
+  vec3Add,
+} from '@danielsimonjr/mathts-functions';
 import {
   BODY_FIELDS,
   COMBINE_RULES,
@@ -87,6 +95,10 @@ export interface Row {
   readonly linear: number[];
   readonly angularA: number[];
   readonly angularB: number[];
+  /** Inverse inertia times the angular Jacobian at row preparation.
+   * Fixed for this solve, including across worker transfers. */
+  readonly responseA?: number[];
+  readonly responseB?: number[];
   readonly mass: number;
   /** Another (already scaled) Jacobian pair sharing this row's impulse. */
   readonly coupled?: Row;
@@ -187,29 +199,43 @@ export function dominantView(
   };
 }
 
+// One synchronous operation consumes the scratch vector before a coupled
+// row or another worker-local update can use it.
+const deltaVelocity = ZERO3();
+
 /** Current speed of a row. */
-export const rowSpeed = (row: Row): number =>
-  dot(row.linear, sub(row.b.v, row.a.v)) +
-  dot(row.angularB, row.b.w) -
-  dot(row.angularA, row.a.w) +
-  (row.coupled ? rowSpeed(row.coupled) : 0);
+export function rowSpeed(row: Row): number {
+  vec3Sub(deltaVelocity, row.b.v, row.a.v);
+  return (
+    vec3Dot(row.linear, deltaVelocity) +
+    vec3Dot(row.angularB, row.b.w) -
+    vec3Dot(row.angularA, row.a.w) +
+    (row.coupled ? rowSpeed(row.coupled) : 0)
+  );
+}
+
+function applyVelocity(
+  body: SolverBody,
+  linear: number[],
+  angular: number[],
+  response: number[] | undefined,
+  amount: number
+): void {
+  if (!takesImpulse(body)) return;
+  const scale = amount * body.inverseMass;
+  if (body.locked) {
+    vec3Scale(deltaVelocity, linear, scale);
+    for (let k = 0; k < 3; k++) if (body.locked[k]) deltaVelocity[k] = 0;
+    vec3Add(body.v, body.v, deltaVelocity);
+  } else vec3ScaleAndAdd(body.v, body.v, linear, scale);
+  vec3ScaleAndAdd(body.w, body.w, response ?? applyInverseInertia(body, angular), amount);
+}
 
 /** Apply a constraint impulse to a body. */
 export function applyImpulse(row: Row, amount: number): void {
   if (amount === 0) return;
-  const update = (body: SolverBody, angular: Vec, sign: number) => {
-    if (!takesImpulse(body)) return;
-    const dv = scale(row.linear, sign * amount * body.inverseMass);
-    if (body.locked)
-      body.locked.forEach((x, k) => {
-        if (x) dv[k] = 0;
-      });
-    const dw = scale(applyInverseInertia(body, angular), sign * amount);
-    body.v.splice(0, 3, ...add(body.v, dv));
-    body.w.splice(0, 3, ...add(body.w, dw));
-  };
-  update(row.a, row.angularA, -1);
-  update(row.b, row.angularB, 1);
+  applyVelocity(row.a, row.linear, row.angularA, row.responseA, -amount);
+  applyVelocity(row.b, row.linear, row.angularB, row.responseB, amount);
   if (row.coupled) applyImpulse(row.coupled, amount);
 }
 
@@ -229,17 +255,18 @@ export function makeRow(
   const massTerm = (body: SolverBody) =>
     body.inverseMass *
     (body.locked ? linear.reduce((s, x, k) => s + (body.locked![k] ? 0 : x * x), 0) : lin);
-  const k =
-    massTerm(a) +
-    massTerm(b) +
-    dot(angularA, applyInverseInertia(a, angularA)) +
-    dot(angularB, applyInverseInertia(b, angularB));
+  // Reuse the same transforms for the diagonal and every subsequent sweep.
+  const responseA = applyInverseInertia(a, angularA);
+  const responseB = applyInverseInertia(b, angularB);
+  const k = massTerm(a) + massTerm(b) + dot(angularA, responseA) + dot(angularB, responseB);
   const row: Row = {
     a,
     b,
     linear,
     angularA,
     angularB,
+    responseA,
+    responseB,
     mass: k > 0 ? 1 / k : 0,
     target: 0,
     impulse: 0,

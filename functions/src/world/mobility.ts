@@ -34,8 +34,18 @@ function flags(input: unknown, length: number): boolean[] {
 
 /** Replace the body's world-axis locks, clearing omitted axes. */
 export function setAxisLocks(world: World, body: BodyHandle, locks: AxisLocks): void {
-  const slot = requireSlot(world.bodies, body);
   if (getBodyType(world, body) !== 'dynamic') throw new RangeError('expected dynamic body');
+  installAxisLocks(world, body, locks);
+}
+
+/** Box recordings retain locks on prescribed bodies across future type changes. */
+export function installAxisLocks(
+  world: World,
+  body: BodyHandle,
+  locks: AxisLocks,
+  keepVelocity = false
+): void {
+  const slot = requireSlot(world.bodies, body);
   requireRecord('motion locks', locks);
   rejectUnknownKeys('motion locks', locks, lockKeys);
   const translation =
@@ -51,7 +61,7 @@ export function setAxisLocks(world: World, body: BodyHandle, locks: AxisLocks): 
   }
   if (!rotation && !translation.some(Boolean)) world.locks?.delete(body);
   else (world.locks ??= new Map()).set(body, { translation, rotation });
-  constrainVelocity(world, body);
+  if (!keepVelocity) constrainVelocity(world, body);
   clearBodyImpulses(world, body);
   wakeSlot(world, slot);
 }
@@ -73,6 +83,16 @@ export function constrainVelocity(world: World, body: BodyHandle): void {
   if (!lock) return;
   const i = 3 * requireSlot(world.bodies, body);
   const { angularVelocity, linearVelocity } = world.bodies.fields;
+  projectLockedVelocity(lock, linearVelocity, angularVelocity, i);
+}
+
+/** Apply a velocity projection to world columns or a pair of solver vectors. */
+export function projectLockedVelocity(
+  lock: Required<AxisLocks>,
+  linearVelocity: Float64Array | number[],
+  angularVelocity: Float64Array | number[],
+  i = 0
+) {
   if (lock.rotation === true) angularVelocity.fill(0, i, i + 3);
   else if (lock.rotation)
     lock.rotation.forEach((x, k) => {

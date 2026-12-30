@@ -55,7 +55,7 @@ import { setBodySolverOptions } from './world/body-solver';
 import { addColliders, setCollisionGroups, setColliderEventThresholds } from './world/colliders';
 import { createWorld } from './world/create-world';
 import { requireSlot } from './world/handles';
-import { setAxisLocks } from './world/mobility';
+import { installAxisLocks } from './world/mobility';
 
 type Source = Uint8Array | ArrayBuffer;
 type Registry = ReturnType<typeof boxRegistry>;
@@ -275,8 +275,6 @@ function bodyState(
       (setIndex >= 3 && type !== 'dynamic' && !orderedSleep))
   )
     throw new RangeError('unsupported body solver set');
-  if (type !== 'dynamic' && flags & (r.planar ? 0x7 : 0x3f))
-    throw new RangeError('axis locks on a non-dynamic body');
   const pose = r.atOffset(sim);
   const position = pose.vec(),
     rawRotation = pose.vec();
@@ -784,7 +782,8 @@ function attachBody(
   shapes: Map<number, SnapshotShape>,
   parts: Map<bigint, ColliderHandle[]>,
   surfaces: Map<ColliderHandle, BoxSurface>,
-  bodyShapes?: Map<BodyHandle, readonly bigint[]>
+  bodyShapes?: Map<BodyHandle, readonly bigint[]>,
+  deferLocks = false
 ) {
   const ordered: SnapshotShape[] = [];
   let key = body.firstShape,
@@ -853,7 +852,16 @@ function attachBody(
     start += item.parts.length;
   }
   if (!body.recycle) setBodyContactRecycling(world, handle, false);
-  if (body.descriptor.type !== 'dynamic') return;
+  if (body.descriptor.type !== 'dynamic') {
+    if (body.angular.some(Boolean) || body.translation.some(Boolean))
+      installAxisLocks(
+        world,
+        handle,
+        { translation: body.translation, rotation: body.angular },
+        deferLocks
+      );
+    return;
+  }
   const slot = requireSlot(world.bodies, handle);
   const fields = world.bodies.fields;
   // Native mass can include explicit overrides and rounded geometry corrections.
@@ -873,7 +881,12 @@ function attachBody(
     ccdEnabled: body.bullet,
   });
   if (body.angular.some(Boolean) || body.translation.some(Boolean))
-    setAxisLocks(world, handle, { translation: body.translation, rotation: body.angular });
+    installAxisLocks(
+      world,
+      handle,
+      { translation: body.translation, rotation: body.angular },
+      deferLocks
+    );
   fields.force.set(body.force, slot * 3);
   fields.torque.set(body.torque, slot * 3 + (world.dims === 2 ? 2 : 0));
 }
@@ -1194,7 +1207,8 @@ function restore(
   sweepCallbacks = false,
   historicalMisses = false,
   admission = false,
-  recycling = false
+  recycling = false,
+  deferLocks = false
 ) {
   const { pendingSplit, ...config } = configuration(r);
   const bodyPool = r.pool(),
@@ -1288,7 +1302,18 @@ function restore(
     if (body.fastRotation) fastRotation.add(id);
     if (body.safetyFactor !== undefined) safetyFactors.set(id, body.safetyFactor);
     if (body.frame) bodyFrames.set(handle, body.frame);
-    attachBody(world, handle, i, body, pendingMass, shapes, shapeParts, surfaces, bodyShapes);
+    attachBody(
+      world,
+      handle,
+      i,
+      body,
+      pendingMass,
+      shapes,
+      shapeParts,
+      surfaces,
+      bodyShapes,
+      deferLocks
+    );
     boxGravity(world, handle, inactiveGravityScales);
     if (body.inverseWorld && hasPendingInertia(world, handle, body.inverseWorld))
       pendingWorldInertia.set(handle, body.inverseWorld);
@@ -1529,6 +1554,7 @@ export function decodeBoxSnapshot(
     | 'contactRecycling'
     | 'weldSolver'
     | 'constraintOrder'
+    | 'motionLockTiming'
     | 'wheelReplay'
     | 'distanceReplay'
     | 'reportJointReactions'
@@ -1592,7 +1618,8 @@ export function decodeBoxSnapshot(
       options.sweepCallbacks === 'box' || historicalMisses,
       historicalMisses,
       admission,
-      recycling
+      recycling,
+      options.motionLockTiming === 'box'
     );
     return {
       ...initial,
@@ -1609,6 +1636,7 @@ export function decodeBoxSnapshot(
       ...(options.reportJointReactions !== undefined && {
         reportJointReactions: options.reportJointReactions,
       }),
+      ...(options.motionLockTiming !== undefined && { motionLockTiming: options.motionLockTiming }),
       ...(options.wheelReplay !== undefined && { wheelReplay: options.wheelReplay }),
       ...(options.distanceReplay !== undefined && { distanceReplay: options.distanceReplay }),
     };
@@ -1636,6 +1664,7 @@ export function replayBoxRecording(
     | 'rotationIntegration'
     | 'weldSolver'
     | 'constraintOrder'
+    | 'motionLockTiming'
     | 'wheelReplay'
     | 'distanceReplay'
     | 'reportJointReactions'

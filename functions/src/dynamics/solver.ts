@@ -43,7 +43,7 @@ import {
 import { AXES, add, cross, dot, length, scale, sub, unit, type Vec } from '../collision/vector';
 import type { PairHooks } from '../collision/interaction';
 import { colliderPose, directionToWorld } from '../collision/pose';
-import { locksAt } from '../world/mobility';
+import { locksAt, projectLockedVelocity, type AxisLocks } from '../world/mobility';
 import { partition, takesImpulse } from './partition';
 import { idlerBlock } from './joint-block';
 import { webBlock, type WebGeometry } from './web-block';
@@ -62,7 +62,7 @@ import {
   type RollingBlock,
 } from './rolling';
 import { OrderedGraph } from './box-planar';
-import { currentFrame, isOrdered } from './box-settings';
+import { currentFrame, isOrdered, projectAfterSolve } from './box-settings';
 import { NormalResponse, type ContactResponse } from './contact-response';
 
 /** One combine function per `CombineRule`. */
@@ -84,6 +84,7 @@ export interface SolverBody {
   readonly extra?: number;
   readonly locked?: boolean[] | undefined;
   readonly angularLocked?: boolean | boolean[] | undefined;
+  readonly contactLocks?: Required<AxisLocks>;
   readonly v: number[];
   readonly w: number[];
   readonly position: number[];
@@ -113,7 +114,7 @@ export interface Row {
   /** Radial impulse cap for a pair of planar motor or spring rows. */
   planarDrive?: { limit: number; gain?: number };
   /** A plain ordinal survives island partitioning and worker cloning. */
-  planar?: { order: number; gain?: number; normal?: true };
+  planar?: { order: number; gain?: number; normal?: true; scatter?: true };
   /** First row of three consecutive Cartesian anchor constraints only. */
   block?: AnchorBlock;
   /** Optional radial impulse cap on a spatial drive's Cartesian block. */
@@ -177,7 +178,12 @@ export function responds(world: World, slot: number): boolean {
   );
 }
 
-function solverBody(world: World, slot: number, cached?: readonly number[]): SolverBody {
+function solverBody(
+  world: World,
+  slot: number,
+  cached?: readonly number[],
+  deferLocks = false
+): SolverBody {
   const store = world.bodies;
   const read = (
     name: 'linearVelocity' | 'angularVelocity' | 'position' | 'rotation' | 'inverseInertia'
@@ -196,8 +202,11 @@ function solverBody(world: World, slot: number, cached?: readonly number[]): Sol
     inverseMass,
     ...(rotationOnly && { rotationOnly }),
     ...(cached && active && { worldTensor: cached }),
-    locked: lock?.translation,
-    angularLocked: lock?.rotation,
+    // Box applies partial axis restrictions after the first velocity
+    // solve. Full fixed rotation still has zero inverse inertia.
+    ...(deferLocks && active && world.dims === 3 && lock && { contactLocks: lock }),
+    locked: deferLocks ? undefined : lock?.translation,
+    angularLocked: deferLocks && lock?.rotation !== true ? undefined : lock?.rotation,
     inverseInertia,
   };
 }
@@ -679,6 +688,7 @@ export function prepareConstraints(
   const { iterations, baumgarte, slop, restitutionThreshold, warmStartRadius } =
     world.solver.options ?? SOLVER_DEFAULTS;
   const frame = currentFrame(response);
+  const deferLocks = projectAfterSolve(response);
   const warmStart = !!frame || (world.solver.options?.warmStart ?? true);
   const schedule = isOrdered(response)
     ? new OrderedGraph(world, dt, jointResponse, frame)
@@ -689,7 +699,7 @@ export function prepareConstraints(
     const slot = requireSlot(world.bodies, handle);
     let body = bodies.get(slot);
     if (body === undefined) {
-      body = solverBody(world, slot, worldTensors?.get(handle));
+      body = solverBody(world, slot, worldTensors?.get(handle), deferLocks);
       const extra = world.solver.bodyOptions?.get(handle)?.additionalPgsIterations;
       if (extra) body = { ...body, extra };
       bodies.set(slot, body);
@@ -1053,6 +1063,8 @@ export function prepareConstraints(
     deferCorrection
   );
   schedule?.prepare(points, patches, allocated);
+  if (deferLocks && world.dims === 3)
+    for (const p of points) if (p.normal.planar?.scatter) scatterContact(p.normal);
   const orderedPatches =
     schedule && patches.length ? new Map(patches.map((p) => [p.start, p.rows])) : undefined;
   // A persistent joint row may carry an impulse from the previous step.
@@ -1147,6 +1159,8 @@ export function prepareConstraints(
                     const patch = orderedPatches?.get(start);
                     if (patch) {
                       solvePatchFriction(patch);
+                      const last = points[end - 1]!.normal;
+                      if (last.planar?.scatter) scatterContact(last);
                       return;
                     }
                     for (let i = start; i < end; i++) {
@@ -1460,6 +1474,13 @@ function independent(a: Row, b: Row) {
   );
 }
 
+/** Box3D scatter writes project locked dynamic axes on convex contacts
+ * only. Prescribed bodies are read-only until position integration. */
+export function scatterContact({ a, b }: Row) {
+  if (a.contactLocks) projectLockedVelocity(a.contactLocks, a.v, a.w);
+  if (b.contactLocks) projectLockedVelocity(b.contactLocks, b.v, b.w);
+}
+
 function solveOrderedRows(rows: Row[], pair?: PairProjector) {
   for (let i = 0; i < rows.length; i++) {
     const row = rows[i]!;
@@ -1473,6 +1494,7 @@ function solveOrderedRows(rows: Row[], pair?: PairProjector) {
       independent(row, next)
     ) {
       pair(row, next, !!row.planar?.normal);
+      if (next.planar?.scatter) scatterContact(next);
       i++;
     } else if (row.planarBlock) {
       solvePlanarBlock(row, rows[++i]!);
@@ -1492,6 +1514,7 @@ function solveOrderedRows(rows: Row[], pair?: PairProjector) {
       applyImpulse(row, value - row.impulse);
       row.impulse = value;
     } else project(row, row.planar?.normal ? 0 : (row.lower ?? -Infinity), row.upper ?? Infinity);
+    if (row.planar?.scatter) scatterContact(row);
   }
 }
 

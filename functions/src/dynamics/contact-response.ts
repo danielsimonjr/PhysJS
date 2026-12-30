@@ -1,6 +1,6 @@
 /** Optional frequency-based normal constraints with a separate relaxation pass. */
 import { takesImpulse } from './partition';
-import { applyImpulse, rowSpeed, type Row } from './solver';
+import { applyImpulse, rowSpeed, scatterContact, type Row } from './solver';
 
 /** Solver controls for contact stiffness, damping and restitution. */
 export interface ContactResponse {
@@ -148,7 +148,10 @@ export class NormalResponse {
     if (rebound)
       for (let i = 0; i < this.settings.restitutionIterations; i++) {
         const bounce = (p: (typeof this.rows)[number]) => {
-          if (!p.passive) project(p.row, p.mass, p.bounce || p.gapSpeed);
+          if (!p.passive) {
+            project(p.row, p.mass, p.bounce || p.gapSpeed);
+            if (p.row.planar?.scatter) scatterContact(p.row);
+          }
         };
         if (ordered) for (const index of ordered.contactOrder) bounce(this.rows[index]!);
         else for (const p of this.rows) bounce(p);

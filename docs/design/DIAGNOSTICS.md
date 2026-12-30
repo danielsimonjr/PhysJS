@@ -112,7 +112,7 @@ The sensor controls reject a single Box2D chain edge and a whole Box3D visitor m
 These layouts were measured on 64-bit, little-endian, single-precision builds with metres as the length unit. Both formats store raw structures. The reader checks the recording and image versions, pointer width, layout hash, precision, nested array bounds and exact image length. It checks sparse IDs, free slots, solver indices and body ownership of each shape. The initial state-hash command supplies the world slot used in native IDs. Box3D may also require geometry from the recording's trailing registry. A bare image lacks these parts.
 
 - The imported world starts at time and step zero. `config.stepIndex` gives the native step counter as a bigint. Gravity, sleep and warm start switches, restitution and hit thresholds, contact recycling and continuous motion settings carry over. Bullet bodies use PhysJS sweeps when continuous motion is enabled. `config` also reports native speed caps, contact tuning, restitution iterations and propagation in 2D and speculative contacts in 3D. Pass the decoded image to `replayBoxCommands` to apply these settings to the recorded steps.
-- Static, velocity-controlled kinematic and awake or sleeping dynamic bodies retain their poses, velocities, damping and gravity scale. Dynamic bodies also retain mass, principal moments, axis locks, bullet flags, pending force and torque, sleep policy and timer. The native sleep threshold supplies both PhysJS speed thresholds. A fully locked native body with zero rotational inertia keeps its locks and uses geometric moments for a later unlock.
+- Static, velocity-controlled kinematic and awake or sleeping dynamic bodies retain their poses, velocities, [axis locks](#body-type-changes-and-motion-locks), damping and gravity scale. Dynamic bodies also retain mass, principal moments, bullet flags, pending force and torque, sleep policy and timer. The native sleep threshold supplies both PhysJS speed thresholds. A fully locked native body with zero rotational inertia keeps its locks and uses geometric moments for a later unlock.
 - Initial geometry supports the shapes below, including owned Box2D chains. This includes shape filters, sensors, material coefficients and per-face mesh and height field materials. Geometry and broadphase structures are rebuilt. The importer restores [active pairs and contact impulses](#contacts-and-sensors-in-the-initial-image). PhysJS rebuilds clipping geometry and island topology. Prior event queues and host callbacks are discarded.
 - [Disabled bodies](#disabled-bodies-in-box-recordings) keep their type, geometry and joint bindings. Use [ordered island sleep](#ordered-island-sleep-and-body-events) for sleeping kinematic bodies. Locks on non-dynamic bodies are rejected. Dynamic bodies accept non-negative mass and either positive principal moments about the mass centre or an all-zero tensor. See [deferred mass](#deferred-mass-and-zero-inverse-response) for the zero cases. The importer retains the authored body origin separately and diagonalizes symmetric Box3D inertia tensors. See [mass frames](#body-origins-and-mass-frames) for positions and replay history.
 
@@ -697,6 +697,25 @@ The following closest rays start at y = 3 m and travel down 10 m after frame one
 | Box3D hole | 23, 0.25 | miss | miss |
 | Box2D and Box3D moving box | 30, 0 | 2 | 2 |
 
+
+### Body type changes and motion locks
+
+Both recording formats store lock flags on the body. The decoder and command player preserve them on static and velocity-controlled kinematic bodies, while disabled and through a change of body type. Read them with `getAxisLocks`. A static body ignores recorded velocity commands. An imported lock survives the transition back to dynamic motion. The ordinary PhysJS `setAxisLocks` API still requires a dynamic body, and direct `setBodyType` still clears locks.
+
+Default playback uses `motionLockTiming: 'physical'`. A locked axis cannot respond to a contact or joint impulse. To reproduce the native order of operations when comparing a recording, use the following options.
+
+```ts
+const settings = { constraintOrder: 'box', motionLockTiming: 'box' } as const
+const result = replayBoxRecording(data, settings)
+```
+
+The optional mode lets a velocity command or constraint act along a blocked translation before integration. It keeps fixed rotation at zero inverse inertia. Each substep projects the locks before advancing positions and orientations. Relaxation can then leave a **nonzero velocity on a locked axis**. Box3D additionally zeros the locked components of dynamic bodies when writing back convex contacts, including during warm starting. Joints, mesh contacts and the graph overflow path use a different solve order.
+
+Pass the same settings to `decodeBoxSnapshot` for an image containing residual velocities. Its return value carries the selected timing for `replayBoxCommands`. Preserve that option and the usual replay bindings when resuming a saved frame. The lock flags and velocities themselves travel in the world snapshot. Standalone steps and direct force or impulse helpers keep the ordinary PhysJS projection rules.
+
+[Tests](../../functions/tests/box-locks.test.ts) compare ten recordings with [Box2D 3.2.0](../../functions/tests/fixtures/locks-b2.csv) and [Box3D 0.1.0](../../functions/tests/fixtures/locks-b3.csv). Six bodies include a distance joint and a touching pair. There are eight 10 ms steps, with two substeps on the seventh. In the [planar](../../functions/tests/fixtures/locks-forced-b2.csv) and [spatial](../../functions/tests/fixtures/locks-forced-b3.csv) runs with the lock along the applied load, step 5 leaves the joint body at −0.221319 m/s on X without moving it on X. The contact support retains −0.01354 m/s in Box2D and zero in Box3D. Default playback keeps both blocked speeds at zero.
+
+Across these controls, TypeScript and WASM reproduce the flags and contact counts. Maximum component errors stay below 0.0000004 in metres, m/s and rad/s. Signed joint force errors stay below 0.000007 N in 2D and 0.002 N in 3D. These bounds cover the measured velocity edits, spherical shapes and aligned loads. They do not establish equivalence for oblique torques, contact and joint warm starts sharing one locked body, or changes to a mass frame during a substep.
 
 ### Disabled bodies in Box recordings
 

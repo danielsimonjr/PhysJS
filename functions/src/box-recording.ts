@@ -118,7 +118,13 @@ import {
 } from './box-mass';
 import { BoxJoints } from './box-joints';
 import { requireSlot } from './world/handles';
-import { getAxisLocks, setAxisLocks, setDamping, setGravity, sleepBody } from './world/mobility';
+import {
+  getAxisLocks,
+  installAxisLocks,
+  setDamping,
+  setGravity,
+  sleepBody,
+} from './world/mobility';
 import { refreshBoxContacts, step } from './world/step';
 
 /** Continuous impact with additional Box recovery data. */
@@ -183,6 +189,9 @@ export interface BoxReplayOptions {
   /** 'box' schedules mixed contacts and joints in one ordered frame.
    * Uses Box rotation, deferred CCD and recorded contact settings. */
   readonly constraintOrder?: 'legacy' | 'box';
+  /** Ordered replay only. Project locked speeds after the first velocity
+   * solve. Relaxation can leave a nonzero velocity on a locked axis. */
+  readonly motionLockTiming?: 'physical' | 'box';
   /** 'physical' applies the cached motor impulse once. Ordered Box3D replay can
    * reproduce 0.1.0's extra impulse, which can exceed the motor torque cap. */
   readonly wheelReplay?: 'physical' | 'box3d-0.1.0';
@@ -435,6 +444,7 @@ function newBody(
   bodies: Map<bigint, BodyHandle>,
   safety: Map<BodyHandle, number>,
   fastRotation: Set<BodyHandle>,
+  deferLocks: boolean,
   islands?: BoxIslands
 ) {
   const type = r.bodyType();
@@ -467,13 +477,13 @@ function newBody(
     // Native disabled bodies have no velocity state, even if the
     // creation command supplied a nonzero initial velocity.
     enabled,
-    ...(enabled && { linearVelocity, angularVelocity }),
+    ...(enabled && type !== 'static' && { linearVelocity, angularVelocity }),
     linearDamping,
     angularDamping,
     gravityScale,
   });
   if (translation.some(Boolean) || angular.some(Boolean))
-    setAxisLocks(world, handle, { translation, rotation: angular });
+    installAxisLocks(world, handle, { translation, rotation: angular }, deferLocks);
   if (type === 'dynamic')
     setBodySolverOptions(world, handle, {
       ccdEnabled: bullet,
@@ -644,6 +654,7 @@ export function checkBoxOrder(
   options: Pick<
     BoxReplayOptions,
     | 'constraintOrder'
+    | 'motionLockTiming'
     | 'wheelReplay'
     | 'distanceReplay'
     | 'reportJointReactions'
@@ -677,6 +688,15 @@ export function checkBoxOrder(
     throw new RangeError(
       'contact event reports require ordered Box replay and creation-time subscriptions'
     );
+  const { motionLockTiming } = options;
+  if (
+    motionLockTiming !== undefined &&
+    motionLockTiming !== 'physical' &&
+    motionLockTiming !== 'box'
+  )
+    throw new RangeError('invalid motion lock timing');
+  if (motionLockTiming === 'box' && options.constraintOrder !== 'box')
+    throw new RangeError('Box motion lock timing requires ordered replay');
   const { distanceReplay } = options;
   if (
     distanceReplay !== undefined &&
@@ -1096,7 +1116,33 @@ function frame(
   return clip?.() ?? [];
 }
 
-function targetTransform(world: World, body: BodyHandle, r: Payload, masses: BoxMass) {
+// Native SetLinearVelocity accepts the entire vector, including locked
+// components, until position integration. An angular setter only changes spin.
+function recordedVelocity(
+  world: World,
+  body: BodyHandle,
+  value: number[],
+  angular: boolean,
+  deferLocks: boolean
+) {
+  const setter = angular ? setAngularVelocity : setLinearVelocity;
+  if (!deferLocks || !world.locks?.has(body)) return setter(world, body, value);
+  const start = 3 * requireSlot(world.bodies, body);
+  const { linearVelocity, angularVelocity } = world.bodies.fields;
+  const untouched = angular ? linearVelocity : angularVelocity;
+  const saved = untouched.slice(start, start + 3);
+  setter(world, body, value);
+  untouched.set(saved, start);
+  if (!angular) linearVelocity.set(value, start);
+}
+
+function targetTransform(
+  world: World,
+  body: BodyHandle,
+  r: Payload,
+  masses: BoxMass,
+  deferLocks: boolean
+) {
   const { position: destination, rotation } = massPose(
       masses.frames.get(body),
       r.vec(),
@@ -1130,6 +1176,12 @@ function targetTransform(world: World, body: BodyHandle, r: Payload, masses: Box
   }
   setLinearVelocity(world, body, velocity);
   setAngularVelocity(world, body, spin);
+  if (deferLocks && world.locks?.has(body)) {
+    // Target transforms store both velocities directly.
+    const start = 3 * requireSlot(world.bodies, body);
+    world.bodies.fields.linearVelocity.set(velocity, start);
+    world.bodies.fields.angularVelocity.set(spin, start + (world.dims === 2 ? 2 : 0));
+  }
 }
 
 function bodyCommand(
@@ -1142,6 +1194,7 @@ function bodyCommand(
   mixed: boolean,
   orderedSweeps: boolean,
   recycling: boolean,
+  deferLocks: boolean,
   islands?: BoxIslands
 ) {
   const planar = world.dims === 2;
@@ -1163,7 +1216,15 @@ function bodyCommand(
     const old = getAxisLocks(world, body);
     const translation = Array.from({ length: world.dims }, () => r.flag());
     const rotation = Array.from({ length: planar ? 1 : 3 }, () => r.flag());
-    setAxisLocks(world, body, { translation, rotation });
+    if (
+      deferLocks &&
+      translation.every((v, i) => v === old.translation[i]) &&
+      rotation.every(
+        (v, i) => v === (typeof old.rotation === 'boolean' ? old.rotation : old.rotation[i])
+      )
+    )
+      return;
+    installAxisLocks(world, body, { translation, rotation });
     // Box2D rebuilds on any lock change. Box3D rebuilds only when
     // switching between fully locked rotation and at least one free axis.
     if (
@@ -1198,8 +1259,12 @@ function bodyCommand(
   }
   if (op === 0x21) {
     const velocity = r.vec();
-    if (enabled && !(orderedSweeps && isSleeping(world, body) && !velocity.some(Boolean)))
-      setLinearVelocity(world, body, velocity);
+    if (
+      enabled &&
+      getBodyType(world, body) !== 'static' &&
+      !(orderedSweeps && isSleeping(world, body) && !velocity.some(Boolean))
+    )
+      recordedVelocity(world, body, velocity, false, deferLocks);
     return;
   }
   if (op === 0x22) {
@@ -1211,11 +1276,15 @@ function bodyCommand(
   if (op === 0x23) return r.skipName();
   if (op === 0x24) {
     const velocity = r.angular();
-    if (enabled && !(orderedSweeps && isSleeping(world, body) && !velocity.some(Boolean)))
-      setAngularVelocity(world, body, velocity);
+    if (
+      enabled &&
+      getBodyType(world, body) !== 'static' &&
+      !(orderedSweeps && isSleeping(world, body) && !velocity.some(Boolean))
+    )
+      recordedVelocity(world, body, velocity, true, deferLocks);
     return;
   }
-  if (op === 0x25) return targetTransform(world, body, r, masses);
+  if (op === 0x25) return targetTransform(world, body, r, masses, deferLocks);
   if (op === (planar ? 0x3c : 0x39)) {
     const hits = r.flag();
     for (const [h, c] of world.colliders.byHandle)
@@ -1302,6 +1371,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
   )
     throw new RangeError('invalid Box rotation integration');
   const mixed = checkBoxOrder(options, file.dims);
+  const deferLocks = options.motionLockTiming === 'box';
   if (
     options.reportContactImpulses !== undefined &&
     typeof options.reportContactImpulses !== 'boolean'
@@ -1558,7 +1628,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
     );
     run(destination, dt, {
       ...timing,
-      ...control.hooks(options.useContactDefaults, mixed ? passes : undefined),
+      ...control.hooks(options.useContactDefaults, mixed ? passes : undefined, deferLocks),
       ...(dt > 0 &&
         boxTurn && {
           [normalizedRotation]: { maxSpeed: Math.PI / (4 * frameDuration), fastRotation },
@@ -1726,7 +1796,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
         } else if (op === 0x06) setGravity(world, r.vec());
         else if (op === 0x09) setContactRecycleDistance(world, r.number());
         else if (op === 0x10) {
-          const body = newBody(world, r, bodies, safety, fastRotation, islands);
+          const body = newBody(world, r, bodies, safety, fastRotation, deferLocks, islands);
           masses.sync(body);
           awake?.update(body);
         } else if (joints.creates(op)) joints.create(op, r, bodies, islands);
@@ -1998,6 +2068,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
             mixed,
             orderedSweeps,
             recycling,
+            deferLocks,
             islands
           );
           islands?.observe(body, id);
@@ -2049,6 +2120,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
     ...(options.reportJointReactions !== undefined && {
       reportJointReactions: options.reportJointReactions,
     }),
+    ...(options.motionLockTiming !== undefined && { motionLockTiming: options.motionLockTiming }),
     ...(options.wheelReplay !== undefined && { wheelReplay: options.wheelReplay }),
     ...(options.distanceReplay !== undefined && { distanceReplay: options.distanceReplay }),
     wheelWarmStarts: joints.wheelWarmStarts,

@@ -1,10 +1,24 @@
 /** Projected successive over-relaxation for rigid three-component contact blocks. */
-import type { ContactManifold, World } from '@danielsimonjr/physjs-core';
+import type { ContactManifold, JointHandle, World } from '@danielsimonjr/physjs-core';
 import { add, cross, dot, scale, sub, type Vec } from '../collision/vector';
 import { rejectUnknownKeys, requireRecord } from '../world/validate';
 import { projectFrictionCone } from './friction-cone';
 import type { Row, SolverBody, StepHooks } from './solver';
 import { requireSlot } from '../world/handles';
+import { rotate } from '../joints/coordinates';
+
+/**
+ * Scalar hard constraints sharing the contact iteration budget.
+ * Lock projects anchor error on A's moving marker and hinge tilt on
+ * quaternion coordinates. Direction projects world offsets and axis dots.
+ */
+export interface NscJointOptions {
+  /** Lock accepts a spherical or hinge joint. Direction accepts a universal or hinge. */
+  readonly model: 'lock' | 'direction';
+  /** Unit marker quaternion [w,x,y,z] in A's body frame. For a hinge its
+   * local Z must coincide with the hinge axis. Universal axes come from the joint. */
+  readonly frameA?: readonly number[];
+}
 
 /** Per-step settings for non-smooth contact. Supply the same settings after restoring a snapshot. */
 export interface NscContactOptions {
@@ -23,6 +37,8 @@ export interface NscContactOptions {
    * WARNING: With rollingFriction > 0 and spinningFriction = 0, it applies
    * an unbounded twist reaction even at separated, unloaded contact points. */
   readonly spinProjection?: 'bounded' | 'chrono10';
+  /** Selected hard links. Omitted handles retain their ordinary solve. */
+  readonly joints?: ReadonlyMap<JointHandle, NscJointOptions>;
 }
 
 const options = new Set([
@@ -32,7 +48,44 @@ const options = new Set([
   'minBounceSpeed',
   'bouncePhase',
   'spinProjection',
+  'joints',
 ]);
+
+const jointKeys = new Set(['model', 'frameA']);
+function validateJoints(world: World, hooks: StepHooks, controls: unknown) {
+  if (!(controls instanceof Map)) throw new TypeError('nscContact.joints requires a Map');
+  for (const [handle, option] of controls) {
+    const joint = world.joints.byHandle.get(handle);
+    requireRecord('nscContact joint', option);
+    rejectUnknownKeys('nscContact joint', option, jointKeys);
+    if (
+      !joint ||
+      hooks.jointResponse?.has(handle) ||
+      joint.pinBushing ||
+      joint.linearSpring ||
+      joint.linearDrive ||
+      joint.maxTorque !== undefined ||
+      (option.model === 'lock'
+        ? joint.type !== 'hinge' && joint.type !== 'spherical'
+        : option.model === 'direction'
+          ? joint.type !== 'hinge' && joint.type !== 'universal'
+          : true)
+    )
+      throw new RangeError('invalid or incompatible nscContact joint');
+    const q = option.frameA;
+    if (q === undefined) continue;
+    if (
+      joint.type === 'universal' ||
+      !Array.isArray(q) ||
+      q.length !== 4 ||
+      !Array.from(q).every(Number.isFinite) ||
+      Math.abs(Math.hypot(...q) - 1) > 1e-9
+    )
+      throw new RangeError('invalid nscContact joint marker');
+    if (joint.type === 'hinge' && Math.hypot(...sub(rotate(q, [0, 0, 1]), joint.localAxisA)) > 1e-8)
+      throw new RangeError('nscContact marker Z must match hinge axis');
+  }
+}
 
 export function validateNsc(world: World, hooks: StepHooks) {
   const settings = hooks.nscContact!;
@@ -50,6 +103,10 @@ export function validateNsc(world: World, hooks: StepHooks) {
     );
   for (const key of options) {
     const value = settings[key];
+    if (key === 'joints') {
+      if (settings.joints !== undefined) validateJoints(world, hooks, settings.joints);
+      continue;
+    }
     if (key === 'spinProjection') {
       if (value !== undefined && value !== 'bounded' && value !== 'chrono10')
         throw new RangeError('invalid nscContact.spinProjection');

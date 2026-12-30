@@ -5,7 +5,7 @@ import type {
   ContactPoint,
   World,
 } from '@danielsimonjr/physjs-core';
-import { boxCylinderPair } from './box-cylinder';
+import { boxCylinderPair, rollerSeedValid } from './box-cylinder';
 import type { ContactPair } from './contacts';
 import { pointToLocal, pointToWorld } from './pose';
 import { pairSkin } from './skin';
@@ -82,7 +82,13 @@ export function rollerPatch(
   const tol = threshold(pair, settings);
   const previous = old?.rollerPatch;
   const saved =
-    previous && previous.range === range && previous.inward === inward && previous.search === search
+    previous &&
+    previous.range === range &&
+    previous.inward === inward &&
+    previous.search === search &&
+    (previous.seed
+      ? previous.seed.every((x, i) => x === settings.seed?.[i])
+      : settings.seed === undefined)
       ? old?.manifold.points
       : undefined;
   const supports: Support[] = [];
@@ -183,6 +189,8 @@ export function validateRollerPatches(world: World) {
       !Number.isFinite(entry.margin) ||
       entry.margin < settings.range ||
       (settings.search !== 'closest' && settings.search !== 'chrono10') ||
+      (settings.seed !== undefined &&
+        (settings.search !== 'chrono10' || !rollerSeedValid(settings.seed))) ||
       !m.points.length ||
       m.points.length > 4 ||
       !vector(m.normal) ||

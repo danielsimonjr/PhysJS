@@ -46,6 +46,8 @@ export {
   getVehicleAntiRollState,
   getVehicleSteeringState,
   setVehicleSteering,
+  setVehicleTelescopeLength,
+  applyVehicleHandwheelLoad,
   setVehicleEnabled,
   detachVehicleSuspension,
   type VehicleStrut,
@@ -53,6 +55,11 @@ export {
   type VehicleSuspensionState,
 } from './vehicle-suspension';
 
+export type {
+  VehicleTelescope,
+  VehicleTelescopeOptions,
+  VehicleTelescopeState,
+} from './vehicle-telescope';
 export type { VehicleTreadState, VehicleTreadStrip } from './vehicle-tread';
 export type { VehicleCardan, VehicleCardanOptions, VehicleCardanState } from './vehicle-cardan';
 

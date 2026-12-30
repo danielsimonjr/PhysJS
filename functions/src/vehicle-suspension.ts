@@ -9,6 +9,7 @@ import { bodyPose, directionToWorld, pointToWorld } from './collision/pose';
 import { add, dot, length, scale, sub, unit } from './collision/vector';
 import { columnBodies } from './vehicle-column';
 import { fields, scalar } from './continuum/common';
+import { PendingLoads, requireEnabledChassis } from './dynamics/pending-loads';
 import { velocityAtPoint } from './dynamics/actions';
 import {
   addJoint,
@@ -16,6 +17,7 @@ import {
   getJointAxisCoordinate,
   getJointCoordinate,
   getJointReaction,
+  setJointServo,
 } from './joints/joints';
 import {
   checkedWishbone,
@@ -434,4 +436,44 @@ export function setVehicleSteering(world: World, vehicle: Vehicle, input: number
     throw new RangeError('Steering outside [-1,1]');
   checkStruts(world, vehicle);
   commandRack(world, vehicle, input);
+}
+
+/** Set the rest length of the telescoping section (m). Held until changed. */
+export function setVehicleTelescopeLength(world: World, vehicle: Vehicle, length: number): void {
+  const t = vehicle.rack?.column?.telescope;
+  if (!t) throw new RangeError('vehicle has no telescoping column');
+  checkStruts(world, vehicle);
+  scalar('telescope target', length);
+  const { servo, limits } = getJoint(world, t.joint)!;
+  if (length < limits![0] || length > limits![1])
+    throw new RangeError('telescope target outside travel limits');
+  if (length !== servo!.target)
+    setJointServo(world, t.joint, length, servo!.stiffness, servo!.damping, servo!.maxEffort);
+}
+
+/** Load the handwheel relative to the seat for one step. Positive pull (N)
+ * acts towards the driver and positive torque (N m) steers right. */
+export function applyVehicleHandwheelLoad(
+  world: World,
+  vehicle: Vehicle,
+  load: { readonly pull?: number; readonly torque?: number }
+): void {
+  const c = vehicle.rack?.column;
+  if (!c) throw new RangeError('vehicle has no steering column');
+  fields('handwheel load', load, ['pull', 'torque']);
+  const pull = load.pull === undefined ? 0 : scalar('handwheel pull', load.pull, 'finite');
+  const torque = load.torque === undefined ? 0 : scalar('handwheel torque', load.torque, 'finite');
+  requireEnabledChassis(world, vehicle.chassis);
+  checkStruts(world, vehicle, true);
+  if (!pull && !torque) return;
+  const rim = bodyPose(world, c.handwheel);
+  const axis = directionToWorld(rim, [0, 0, -1]);
+  const pending = new PendingLoads(world);
+  if (pull) pending.contact(c.handwheel, vehicle.chassis, scale(axis, pull), rim.position);
+  if (torque) {
+    const couple = scale(axis, -Math.sign(c.ratio) * torque);
+    pending.add(c.handwheel, [0, 0, 0], couple);
+    pending.add(vehicle.chassis, [0, 0, 0], scale(couple, -1));
+  }
+  pending.commit();
 }

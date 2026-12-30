@@ -607,7 +607,66 @@ Unwrap angles over multiple turns. In a double joint this equation applies at bo
 
 Read `getVehicleSteeringState(world, car).column!.cardan!` for `angle` and `speed` of the output relative to the chassis, `intermediateAngle` and `intermediateSpeed` if present, and `handwheelTorque` and `outputTorque` from the crosses. These are signed projections of the last reaction couples onto the current spin axes. `drift` and `error` are maximum absolute cross residuals. The outer column's `twist` and `twistSpeed` now refer to the lower shaft relative to the pinion. This is the twist sensed by the assist.
 
-The state includes `output`, its `bearing`, the `lower` universal joint and any `intermediate` shaft, bearing and upper joint handles. Controller pause, detach, tire filtering and scenario restart include these parts. The model covers coplanar fixed bends and ideal joints. It omits journal inertia, bearing friction, clearance in the crosses, telescoping sections and compliant column mounts. Reduce the time step and monitor joint errors as the bend or shaft speed increases.
+The state includes `output`, its `bearing`, the `lower` universal joint and any `intermediate` shaft, bearing and upper joint handles. Controller pause, detach, tire filtering and scenario restart include these parts. The model covers coplanar fixed bends and ideal joints. It omits journal inertia, bearing friction, clearance in the crosses and compliant column mounts. Reduce the time step and monitor joint errors as the bend or shaft speed increases.
+
+### Telescoping handwheel and driver loads
+
+The [telescoping steering example](../../examples/vehicle-telescope.json) combines a double Cardan shaft with a sliding handwheel. Pull the wheel while steering into the first turn, then push it away while reversing direction. The moving wheel changes the load on its bearing and the steering torque reaches the road through the same shafts and rack.
+
+```ts
+import { readFileSync } from 'node:fs';
+import {
+  applyVehicle, applyVehicleHandwheelLoad, getVehicleSteeringState,
+  loadScenario, setVehicleTelescopeLength, step,
+} from '@danielsimonjr/physjs';
+
+const { world, controllers } = loadScenario(
+  readFileSync('examples/vehicle-telescope.json', 'utf8'), 'json'
+);
+const entry = controllers.get('controller');
+if (entry?.type !== 'wheeled') throw Error('expected a vehicle');
+const car = entry.vehicle;
+const fullLock = Math.abs(car.rack!.travel) / 0.02;
+for (let j = 1; j <= 500; j++) {
+  const angle = j <= 150 ? 0.65 : j <= 350 ? -0.4 : 0;
+  setVehicleTelescopeLength(world, car, j <= 150 ? 0.154 : j <= 350 ? 0.09 : 0.12);
+  applyVehicleHandwheelLoad(world, car, {
+    pull: j <= 70 ? 220 : j > 150 && j <= 220 ? -220 : 0,
+    torque: j <= 100 ? -2 : j > 150 && j <= 250 ? 1.7 : 0,
+  });
+  applyVehicle(world, car, {
+    gear: 1, throttle: j <= 200 ? 0.75 : 0,
+    brake: j > 350 ? 0.6 : 0, steering: angle / fullLock,
+  }, 0.001);
+  step(world, 0.001);
+  if (j % 20 === 0) {
+    const t = getVehicleSteeringState(world, car).column!.telescope!;
+    console.log(j, t.length, t.force, t.torque, t.stops?.engaged);
+  }
+}
+```
+
+#### Sleeve and wheel
+
+Set `suspension.steering.column.telescope` for straight, single or double Cardan shafts. Omit it for fixed reach. The `column.handwheel` rotor still describes the wheel at the driver’s end. A separate `sleeve` rotor adds mass and inertia at the upper chassis bearing. The wheel slides relative to that sleeve on a prismatic joint. Its ideal spline transmits torque and lateral loads while allowing axial motion. The sleeve rotates in the bearing, keeping the Cardan centres fixed relative to the chassis as the driver adjusts the wheel.
+
+| Field in `telescope` | Meaning |
+| --- | --- |
+| `sleeve` | Positive `mass` in kg and three principal moments in `inertia` in kg m². Local Z follows the shaft. |
+| `length` | Initial centre separation between sleeve and handwheel in metres. Included in `column.length`. It must leave positive shaft length from the last joint or pinion to the sleeve. |
+| `limits` | Positive increasing [minimum, maximum] separations in metres, containing the initial length. |
+| `stiffness`, `damping` | Positive axial spring stiffness in N/m and nonnegative damping in N s/m. |
+| `stops` | Optional [buffer curves](#bump-and-rebound-buffers) for short (`bump`) and long (`rebound`) separations. Engagement lengths lie strictly inside the hard limits. |
+
+The example starts with a 0.7 m column, a 0.15 m lower shaft and 0.30 m intermediate shaft. The sleeve is 0.13 m from the upper cross and the handwheel a further 0.12 m away. The hard travel interval is [0.06, 0.195] m. The buffers engage below 0.085 m and above 0.16 m.
+
+#### Applying loads and measuring reactions
+
+- `setVehicleTelescopeLength(world, car, target)` changes the spring rest length in metres. The target starts at the initial separation, must remain inside the travel limits and persists across steering commands. Actual motion depends on the applied force, handwheel inertia and chassis acceleration. The implicit spring and damper give k × (target − length) − c × speed. Changing the target can add or remove energy.
+- `applyVehicleHandwheelLoad(world, car, { pull, torque })` works on any physical column. Both values default to zero. Positive pull in N acts towards the driver along the wheel’s local −Z. Positive torque in N m steers right, including on a leading rack where the positive spin axis points away from the driver. The chassis takes the opposite wrench at the handwheel centre, conserving linear and angular momentum. These are one-step loads held in the entering world frame. Apply them once per step alongside the regular steering command.
+- The driver servo acts at the upper bearing. To steer solely by hand torque, set the torque cap of `column.driverJoint` to zero using `setJointServo`. With a telescope, `column.angle`, `column.speed` and `column.cardan?.handwheelTorque` describe the upper sleeve. The spline constrains the handwheel to share its rotation. `column.handwheel` remains the sliding body handle.
+- `getVehicleSteeringState(world, car).column!.telescope` exposes the `sleeve` and prismatic `joint` handles, world extension `axis`, `length`, `speed` and `target`. Its `force` on the wheel includes spring and damper `springForce` and all end reactions `stopForce`. With optional buffers, `stops.force` is their contribution alone. The signed `torque` is the spline couple on the wheel about the positive steering axis. Forces and torques come from the last step. Current `elasticEnergy` in J includes the axial spring and buffers. `dampingPower` in W equals c × speed².
+- A named checkpoint preserves the positions, velocities, reactions, current target and pending loads. Vehicle enable, detach and tyre filtering include both the wheel and sleeve. The slide assumes a keyed, frictionless shaft with rigid radial guidance. It omits spline backlash, compliant journals, tilt adjustment and irreversible crash collapse.
 
 ### Optional TMeasy startup
 
@@ -798,6 +857,21 @@ For the full comparison, PhysJS used 64 solver iterations and 1 ms intervals. Th
 | Offset, Wasm | 41.1 | 9.18 | 188 | 0.00407 | 0.00938 | 76.6 |
 
 Across all 1,500 PhysJS steps the largest journal angle error stayed below 35 µrad and the largest center separation below 1.42 µm. The matched arrangement kept the handwheel and output shaft angles within 0.35 µrad of one another. The two models use different time integration and rack phase correction. Chrono's rack position departs from the ideal geared position by up to 16.34 µm in these runs. The figures cover this steering sequence on a flat road with all wheels grounded. They do not predict wear or losses in actual joints.
+
+#### Independent telescoping column measurements
+
+The [52 measured samples](../../functions/tests/fixtures/chrono-telescope.csv) use the [telescoping drive sequence](#telescoping-handwheel-and-driver-loads) on two free vehicles in Chrono 10.0.0. Mode 0 removes the intermediate stage to put the sliding wheel on the inclined shaft. Mode 2 uses both crosses and a 0.7 rad phase offset. A native `ChLinkLockPrismatic` keeps a 2 kg wheel aligned with a rotating 0.8 kg sleeve. A stiff `ChLinkTSDA` and `LinearSpringDamperForce` provide 10000 N/m stiffness, 120 N s/m damping and the example’s two nonlinear buffers. The prescribed commands avoid the hard limits. Reaction torque is the projection of the native prismatic couple on the wheel onto its positive steering axis.
+
+The four TMeasy tyres, suspension, steering controller and road follow the [complete drive](#complete-steering-and-drive-measurements). Both runs use 1 ms steps with steering reversal at 150 ms and braking from 350 ms. The native solver uses implicit Euler and sparse LU. PhysJS uses 64 iterations. The following bounds are maximum absolute differences at step 1 and every 20 ms through 500 ms.
+
+| Upper shaft and stepper | Length | Axial speed | Axial force | Buffer force | Spline torque | Rack travel |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Inclined, TS | 2.30 µm | 0.081 mm/s | 0.0384 N | 0.0407 N | 0.00526 N m | 9.30 µm |
+| Straight, Wasm | 0.646 µm | 0.021 mm/s | 0.00917 N | 0.0113 N | 0.00439 N m | 8.12 µm |
+
+At 40 ms in mode 2 the native wheel reaches 169.134 mm with −320.82 N of rebound force. At 180 ms the wheel retracts to 74.846 mm with +439.22 N of bump force. Native rack phase error reaches 12.36 µm in the single-joint run. PhysJS corrects rack phase each step. These custom assemblies exercise the stated settings on level ground. They provide no calibration for friction, driver anatomy or occupant safety.
+
+The [public regressions](../../functions/tests/vehicle-telescope.test.ts) independently reconstruct the axial force at every reference sample and replay the first 40 ms in both geometries. Separate straight-column tests cover signed torque, hard impacts and momentum. For an initially unloaded slide of mass m on a fixed base, an axial force P gives first-step speed P Δt / (m + c Δt + k Δt²). The energy check includes viscous work and the extra kinetic and elastic increments dissipated by backward Euler.
 
 ### Telemetry and restart
 

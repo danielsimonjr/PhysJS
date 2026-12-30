@@ -26,6 +26,15 @@ import {
   type VehicleCardan,
   type VehicleCardanState,
 } from './vehicle-cardan';
+import {
+  checkedTelescope,
+  checkTelescope,
+  mountTelescope,
+  telescopeState,
+  type VehicleTelescopeOptions,
+  type VehicleTelescope,
+  type VehicleTelescopeState,
+} from './vehicle-telescope';
 import type { Vehicle } from './vehicle';
 import type { VehicleSteeringOptions } from './vehicle-steering';
 
@@ -47,6 +56,8 @@ export interface VehicleColumnOptions {
   readonly damping: number;
   /** One inclined shaft or two phased Cardan joints. Default coaxial column. */
   readonly cardan?: VehicleCardanOptions;
+  /** Optional handwheel sliding along the last section of the column. */
+  readonly telescope?: VehicleTelescopeOptions;
   /** Rack clearance on each side of the nominal tooth position in metres. Default zero. */
   readonly backlash?: number;
   /** Optional electric assist at the pinion. Sampled on each steering command. */
@@ -68,12 +79,14 @@ export interface VehicleSteeringColumn {
   readonly driverJoint: JointHandle;
   readonly torsionJoint: JointHandle;
   readonly cardan?: VehicleCardan;
+  readonly telescope?: VehicleTelescope;
   /** Rack travel in m per radian of positive pinion rotation. */
   readonly ratio: number;
 }
 
 export interface VehicleColumnState extends VehicleSteeringColumn {
   readonly cardan?: VehicleCardanState;
+  readonly telescope?: VehicleTelescopeState;
   /** Handwheel target, actual angle and speed, rad and rad/s. */
   readonly target: number;
   readonly angle: number;
@@ -81,7 +94,7 @@ export interface VehicleColumnState extends VehicleSteeringColumn {
   /** Input end of the torsion bar relative to pinion, rad and rad/s. */
   readonly twist: number;
   readonly twistSpeed: number;
-  /** Last driver torque on the handwheel, bar and electric motor torques on the pinion, N m. */
+  /** Last driver torque at the upper bearing, bar and electric motor torques on the pinion, N m. */
   readonly driverTorque: number;
   readonly barTorque: number;
   readonly assistTorque: number;
@@ -103,15 +116,19 @@ export function checkedColumn(input: VehicleColumnOptions, span: number) {
     'assist',
     'backlash',
     'cardan',
+    'telescope',
   ]);
   const length = scalar('column length', input.length);
   const offset = scalar('column offset', input.offset === undefined ? 0 : input.offset, 'finite');
   if (Math.abs(offset) >= span / 2) throw new RangeError('pinion must be between rack eyes');
+  const cardan = input.cardan === undefined ? undefined : checkedCardan(input.cardan, length);
+  const upper = length - (cardan?.lowerLength ?? 0) - (cardan?.intermediate?.length ?? 0);
   const a = input.assist;
   if (a !== undefined) fields('steering assist', a, ['gain', 'fadeSpeed', 'maxTorque', 'speed']);
   return Object.freeze({
     length,
-    ...(input.cardan !== undefined && { cardan: checkedCardan(input.cardan, length) }),
+    ...(cardan && { cardan }),
+    ...(input.telescope !== undefined && { telescope: checkedTelescope(input.telescope, upper) }),
     offset,
     pinion: checkedRotor('pinion', input.pinion),
     handwheel: checkedRotor('handwheel', input.handwheel),
@@ -152,11 +169,16 @@ export function mountColumn(
   const axis = directionToWorld(pose, [0, 0, sign]);
   const center = add(mount, [c.offset, radius, 0]);
   const pinion = columnRotor(world, chassis, pose, c.pinion, center);
+  // The upper bearing is always fixed to the chassis. With a telescope,
+  // its rotor is a sleeve and the physical handwheel slides on the spline.
+  const length = c.length - (c.telescope?.length ?? 0);
+  const rotor = c.telescope?.sleeve ?? c.handwheel;
   const assembly =
-    c.cardan && mountCardan(world, chassis, pose, sign, center, c.length, c.handwheel, c.cardan);
-  const handwheel =
-    assembly?.handwheel ??
-    columnRotor(world, chassis, pose, c.handwheel, add(center, [0, 0, -c.length]));
+    c.cardan && mountCardan(world, chassis, pose, sign, center, length, rotor, c.cardan);
+  const input =
+    assembly?.handwheel ?? columnRotor(world, chassis, pose, rotor, add(center, [0, 0, -length]));
+  const reach = c.telescope && mountTelescope(world, chassis, input, c.handwheel, c.telescope);
+  const handwheel = reach?.handwheel ?? input;
   const cardan = assembly?.cardan;
   const hinge = { type: 'hinge', axis, bodyA: chassis, continuousAngle: true } as const;
   const pinionJoint = addJoint(world, {
@@ -164,12 +186,12 @@ export function mountColumn(
     bodyB: pinion,
     anchorA: bodyPose(world, pinion).position,
   });
-  // Reflect the familiar rack servo parameters onto the driver's handwheel.
+  // The driver's rotary servo acts at the upper chassis bearing.
   const driverJoint = addJoint(world, {
     ...hinge,
-    bodyB: handwheel,
-    ...(cardan && { axis: directionToWorld(bodyPose(world, handwheel), [0, 0, sign]) }),
-    anchorA: bodyPose(world, handwheel).position,
+    bodyB: input,
+    ...(cardan && { axis: directionToWorld(bodyPose(world, input), [0, 0, sign]) }),
+    anchorA: bodyPose(world, input).position,
     motorTarget: 0,
     motorStiffness: a.stiffness * radius ** 2,
     motorDamping: a.damping * radius ** 2,
@@ -179,7 +201,7 @@ export function mountColumn(
   const torsionJoint = addJoint(world, {
     type: 'generic',
     anchorA: bodyPose(world, pinion).position,
-    bodyA: cardan?.output ?? handwheel,
+    bodyA: cardan?.output ?? input,
     bodyB: pinion,
     axis,
     lockedAxes: 0,
@@ -214,6 +236,7 @@ export function mountColumn(
     torsionJoint,
     ratio,
     ...(cardan && { cardan }),
+    ...(reach && { telescope: reach.telescope }),
   });
 }
 
@@ -224,7 +247,9 @@ export function checkColumn(world: World, v: Vehicle, c: VehicleSteeringColumn, 
   const spring = getJoint(world, c.torsionJoint);
   const bar = spring?.axisControls?.AngX;
   const input = v.options.suspension!.steering!.column!;
-  if (c.cardan) checkCardan(world, v.chassis, c.handwheel, c.cardan, active);
+  const upper = c.telescope?.sleeve ?? c.handwheel;
+  if (c.telescope) checkTelescope(world, c.telescope, c.handwheel, input.telescope!, active);
+  if (c.cardan) checkCardan(world, v.chassis, upper, c.cardan, active);
   if (
     rack.mimic?.joint !== c.pinionJoint ||
     rack.mimic.multiplier !== c.ratio ||
@@ -236,10 +261,10 @@ export function checkColumn(world: World, v: Vehicle, c: VehicleSteeringColumn, 
     pinion.servo ||
     hand?.type !== 'hinge' ||
     hand.bodyA !== v.chassis ||
-    hand.bodyB !== c.handwheel ||
+    hand.bodyB !== upper ||
     !hand.servo ||
     spring?.type !== 'generic' ||
-    spring.bodyA !== (c.cardan?.output ?? c.handwheel) ||
+    spring.bodyA !== (c.cardan?.output ?? upper) ||
     spring.bodyB !== c.pinion ||
     spring.continuousAxis !== 'AngX' ||
     spring.lockedAxes !== 0 ||
@@ -297,10 +322,12 @@ export function columnState(
   const axis = directionToWorld(bodyPose(world, v.chassis), [0, 0, Math.sign(c.ratio)]);
   const motor = (h: JointHandle) => dot(axis, getJointReaction(world, h, 'motor').torque);
   const bar = getJointAxisCoordinate(world, c.torsionJoint, 'AngX');
-  const { cardan, ...column } = c;
+  const { cardan, telescope, ...column } = c;
+  const upper = telescope?.sleeve ?? c.handwheel;
   return {
     ...column,
-    ...(cardan && { cardan: cardanState(world, c.handwheel, Math.sign(c.ratio), cardan) }),
+    ...(cardan && { cardan: cardanState(world, upper, Math.sign(c.ratio), cardan) }),
+    ...(telescope && { telescope: telescopeState(world, telescope, Math.sign(c.ratio)) }),
     target: getJoint(world, c.driverJoint)!.servo!.target,
     angle: hand.position,
     speed: hand.speed,
@@ -308,7 +335,7 @@ export function columnState(
     twistSpeed: -bar.speed,
     driverTorque: c.cardan
       ? dot(
-          directionToWorld(bodyPose(world, c.handwheel), [0, 0, Math.sign(c.ratio)]),
+          directionToWorld(bodyPose(world, upper), [0, 0, Math.sign(c.ratio)]),
           getJointReaction(world, c.driverJoint, 'motor').torque
         )
       : motor(c.driverJoint),
@@ -323,6 +350,7 @@ export function columnState(
 /** Include any off-axis shaft inertias in lifecycle and terrain filtering. */
 export function columnBodies(c: VehicleSteeringColumn) {
   const list = [c.pinion, c.handwheel];
+  if (c.telescope) list.push(c.telescope.sleeve);
   if (c.cardan) list.push(c.cardan.output);
   if (c.cardan?.intermediate) list.push(c.cardan.intermediate.shaft);
   return list;

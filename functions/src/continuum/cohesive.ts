@@ -1,3 +1,4 @@
+import type { SpatialAdd } from './spatial-linear';
 import { fields, scalar } from './common';
 import { InvalidDeformation } from './nonlinear';
 import type { Facet } from './shell';
@@ -212,7 +213,7 @@ export function assembleCohesive(
   history: Float64Array,
   index: number,
   internal: Float64Array,
-  tangent: number[][]
+  add: SpatialAdd
 ): CohesiveResponse {
   const { lower, upper } = law;
   const faces = [panels[lower]!, panels[upper]!];
@@ -274,7 +275,7 @@ export function assembleCohesive(
       for (const [c, j] of dofs.entries()) {
         let value = 0;
         for (let k = 0; k < 6; k++) value += row[k]! * b[6 * c + k]!;
-        tangent[i]![j]! += value;
+        add(i, j, value);
       }
     }
     // Derivative of each spatial moment d × f with respect to d itself,
@@ -288,7 +289,7 @@ export function assembleCohesive(
         r = dofs[6 * a + 3]!;
       for (let k = 0; k < 3; k++)
         for (let j = 0; j < 3; j++)
-          tangent[r + k]![r + j]! += d[k]! * force[j]! - (k === j ? projection : 0);
+          add(r + k, r + j, d[k]! * force[j]! - (k === j ? projection : 0));
     }
   }
   return { lower, upper, points, elastic, dissipated };

@@ -1,9 +1,18 @@
+import type { CsrMatrix } from '@danielsimonjr/mathts-functions';
+import {
+  denseTangent,
+  sparseTangent,
+  type SpatialAdd,
+  type SparseSpatialSolverOptions,
+} from './spatial-linear';
 import { fields, finite, scalar } from './common';
 import {
   spatialState,
   spatialRotation,
   validateSpatial,
   solveSpatial,
+  solveSparseSpatial,
+  type SpatialLaw,
   type SpatialNode,
   type SpatialState,
 } from './spatial-system';
@@ -39,10 +48,20 @@ export interface SpatialBeamResponse {
   readonly elements: SpatialMemberResult[];
 }
 
-export function createSpatialBeam(options: SpatialBeamOptions): SpatialBeam {
+export interface SparseSpatialBeam extends Omit<SpatialBeam, 'type'> {
+  readonly type: 'sparse-spatial-beam';
+}
+export interface SparseSpatialBeamResponse extends Omit<SpatialBeamResponse, 'tangent'> {
+  readonly tangent: CsrMatrix;
+}
+type Model = SpatialBeam | SparseSpatialBeam;
+
+function initialize(options: SpatialBeamOptions, sparse: boolean) {
   fields('spatial beam', options, ['nodes', 'elements', 'gravity', 'damping']);
   const { nodes, elements } = options;
-  if (!Array.isArray(nodes) || nodes.length < 2 || nodes.length > 256)
+  if (!Array.isArray(nodes) || nodes.length < 2)
+    throw new RangeError('Expected at least two spatial beam nodes');
+  if (!sparse && nodes.length > 256)
     throw new RangeError('Dense spatial beam solver requires 2 to 256 nodes');
   if (!Array.isArray(elements) || !elements.length)
     throw new RangeError('Expected spatial beam elements');
@@ -60,22 +79,22 @@ export function createSpatialBeam(options: SpatialBeamOptions): SpatialBeam {
           mass[6 * i + k]! += 0.5 * density * length * (k < 3 ? area : iy + iz);
     }
   });
-  return { ...state, type: 'spatial-beam', elements: members };
+  return { ...state, elements: members };
+}
+export function createSpatialBeam(options: SpatialBeamOptions): SpatialBeam {
+  return { ...initialize(options, false), type: 'spatial-beam' };
+}
+export function createSparseSpatialBeam(options: SpatialBeamOptions): SparseSpatialBeam {
+  return { ...initialize(options, true), type: 'sparse-spatial-beam' };
 }
 
-export function spatialBeamRotation(s: SpatialBeam, i: number) {
+export function spatialBeamRotation(s: Model, i: number) {
   return spatialRotation(s, i);
 }
 
-export function spatialBeamResponse(
-  s: SpatialBeam,
-  displacement = s.displacement,
-  rotation = s.rotation
-): SpatialBeamResponse {
-  const n = s.mass.length;
+function assemble(s: Model, displacement: Float64Array, rotation: Float64Array, add: SpatialAdd) {
   validateSpatial(s, displacement, rotation);
-  const internal = new Float64Array(n),
-    tangent = Array.from({ length: n }, () => new Array<number>(n).fill(0));
+  const internal = new Float64Array(s.mass.length);
   let elastic = 0;
   const elements: SpatialMemberResult[] = [];
   for (const e of s.elements) {
@@ -83,44 +102,53 @@ export function spatialBeamResponse(
     const dofs = Array.from({ length: 12 }, (_, i) => 6 * e.nodes[i < 6 ? 0 : 1]! + (i % 6));
     for (const [a, i] of dofs.entries()) {
       internal[i]! += local.result.endActions[a]!;
-      for (const [b, j] of dofs.entries()) tangent[i]![j]! += local.tangent[a]![b]!;
+      for (const [b, j] of dofs.entries()) add(i, j, local.tangent[a]![b]!);
     }
     elements.push(local.result);
     elastic += local.elastic;
   }
   const kinetic = s.velocity.reduce((sum, v, k) => sum + 0.5 * s.mass[k]! * v * v, 0);
   finite(internal);
-  if (
-    !Number.isFinite(elastic) ||
-    !Number.isFinite(kinetic) ||
-    !tangent.every((r) => r.every(Number.isFinite))
-  )
+  if (!Number.isFinite(elastic) || !Number.isFinite(kinetic))
     throw new RangeError('Non-finite spatial beam response');
-  return { elastic, kinetic, internal, tangent, elements };
+  return { elastic, kinetic, internal, elements };
 }
 
-function solve(s: SpatialBeam, options: SolidSolverOptions, dt?: number) {
-  return solveSpatial(
-    s,
-    options,
-    {
-      evaluate: (u, q) => spatialBeamResponse(s, u, q),
-      checkBranch(a, b) {
-        if (a.some((e, i) => Math.abs(e.twist - b[i]!.twist) >= Math.PI))
-          throw new InvalidDeformation(
-            'Excessive twist increment. Refine the mesh or the loading path.'
-          );
-      },
+export function spatialBeamResponse(
+  s: SpatialBeam,
+  displacement = s.displacement,
+  rotation = s.rotation
+): SpatialBeamResponse {
+  const matrix = denseTangent(s.mass.length);
+  return { ...assemble(s, displacement, rotation, matrix.add), tangent: matrix.finish() };
+}
+
+export function sparseSpatialBeamResponse(
+  s: SparseSpatialBeam,
+  displacement = s.displacement,
+  rotation = s.rotation
+): SparseSpatialBeamResponse {
+  const matrix = sparseTangent(s.mass.length);
+  return { ...assemble(s, displacement, rotation, matrix.add), tangent: matrix.finish() };
+}
+
+function law(s: Model): SpatialLaw<SpatialMemberResult> {
+  return {
+    evaluate: (u, q, add) => assemble(s, u, q, add),
+    checkBranch(a, b) {
+      if (a.some((e, i) => Math.abs(e.twist - b[i]!.twist) >= Math.PI))
+        throw new InvalidDeformation(
+          'Excessive twist increment. Refine the mesh or the loading path.'
+        );
     },
-    dt
-  );
+  };
 }
 
 export function solveSpatialBeam(
   s: SpatialBeam,
   options: SolidSolverOptions = {}
 ): SolidSolveResult {
-  return solve(s, options);
+  return solveSpatial(s, options, law(s));
 }
 
 /** Backward Euler with isotropic lumped node inertia and full spatial increments. */
@@ -131,5 +159,22 @@ export function stepSpatialBeam(
 ): SolidSolveResult {
   scalar('dt', dt);
   scalar('time', s.time + dt);
-  return solve(s, options, dt);
+  return solveSpatial(s, options, law(s), dt);
+}
+
+export function solveSparseSpatialBeam(
+  s: SparseSpatialBeam,
+  options: SparseSpatialSolverOptions = {}
+) {
+  return solveSparseSpatial(s, options, law(s));
+}
+
+export function stepSparseSpatialBeam(
+  s: SparseSpatialBeam,
+  dt: number,
+  options: SparseSpatialSolverOptions = {}
+) {
+  scalar('dt', dt);
+  scalar('time', s.time + dt);
+  return solveSparseSpatial(s, options, law(s), dt);
 }

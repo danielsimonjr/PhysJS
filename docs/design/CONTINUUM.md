@@ -1,6 +1,6 @@
 # Structural, fluid and granular simulation
 
-The CPU solvers use SI units and double precision. The optional [WebGPU particle stepper](WEBGPU_PARTICLES.md) runs fluid and granular models in single precision. Each solver owns an independent state and clock. JSON and YAML documents contain version 1, a type (`structure`, `sparse-structure`, `solid`, `sparse-solid`, `plastic`, `sparse-plastic`, `finite-plastic`, `sparse-finite-plastic`, `planar-beam`, `spatial-beam`, `frame`, `shell`, `spatial-shell`, `peridynamics`, `fluid` or `granular`) and the corresponding options. Use `createContinuum` for typed initial conditions, `serializeContinuum` to save those conditions and `loadContinuum` for text. Planar beams store x, y and angle at each node. Three-dimensional displacement vectors use consecutive xyz triples. Frame and shell nodes also have three rotations. The rigid-body snapshot codec covers rigid worlds only.
+The CPU solvers use SI units and double precision. The optional [WebGPU particle stepper](WEBGPU_PARTICLES.md) runs fluid and granular models in single precision. Each solver owns an independent state and clock. JSON and YAML documents contain version 1, a type (`structure`, `sparse-structure`, `solid`, `sparse-solid`, `plastic`, `sparse-plastic`, `finite-plastic`, `sparse-finite-plastic`, `planar-beam`, `spatial-beam`, `sparse-spatial-beam`, `frame`, `shell`, `spatial-shell`, `sparse-spatial-shell`, `peridynamics`, `fluid` or `granular`) and the corresponding options. Use `createContinuum` for typed initial conditions, `serializeContinuum` to save those conditions and `loadContinuum` for text. Planar beams store x, y and angle at each node. Three-dimensional displacement vectors use consecutive xyz triples. Frame and shell nodes also have three rotations. The rigid-body snapshot codec covers rigid worlds only.
 
 ## Structural finite elements
 
@@ -123,6 +123,10 @@ The [reference data](../../functions/tests/fixtures/chrono-modes.json) contain s
 
 [Finite-strain solids, beams and flat shells](SOLID_MECHANICS.md) covers hyperelastic tetrahedra, geometric trusses, beam bending and torsion, orthotropic laminates, membrane and plate response, implicit dynamics and how to check convergence. The example inputs are [solid.yaml](../../examples/solid.yaml), [frame.json](../../examples/frame.json), [shell.yaml](../../examples/shell.yaml) and [laminate.yaml](../../examples/laminate.yaml).
 
+## Sparse spatial beams and shells
+
+The [sparse spatial guide](SPARSE_SPATIAL.md) covers finite-rotation beam and shell models, sparse LU controls, follower loads, cohesive interfaces and comparisons with Project Chrono.
+
 ## Adaptive implicit dynamics
 
 `stepAdaptive(model, dt, options)` integrates an entire interval in seconds on existing version 1 `solid`, `sparse-solid`, `planar-beam`, `plastic`, `sparse-plastic`, `finite-plastic` and `sparse-finite-plastic` models. The sparse variants use [MINRES and a sparse Newton tangent](SOLID_MECHANICS.md#sparse-finite-strain-solids). The small-strain and [finite-strain plasticity models](SOLID_MECHANICS.md#finite-strain-j2-plasticity) use backward Euler. The [compression example](../../examples/adaptive-solid.yaml) applies −1500 N to one free axis of a neo-Hookean tetrahedron with mass-proportional damping. The first large time step exceeds the chosen Newton iteration budget. The controller shortens the step and retries.
@@ -227,6 +231,6 @@ Density uses the 3D Poly6 kernel including the self term. Pressure is c² max(ρ
 
 ## Validation
 
-Run `cd functions && bun test tests/continuum.test.ts tests/sparse-structure.test.ts tests/solid.test.ts tests/sparse-solid.test.ts tests/plastic.test.ts tests/sparse-plastic.test.ts tests/finite-plastic.test.ts tests/adaptive.test.ts tests/frame.test.ts tests/shell.test.ts tests/laminate.test.ts tests/peridynamics.test.ts`. The tests check the analytic bar extension and fundamental frequency, oscillator convergence, constant-stress tetrahedra in opposite orientations, pairwise momentum, viscous dissipation, off-centre fluid impacts, granular torque balance and equilibrium on a floor.
+Run `cd functions && bun test tests/continuum.test.ts tests/sparse-structure.test.ts tests/solid.test.ts tests/sparse-solid.test.ts tests/plastic.test.ts tests/sparse-plastic.test.ts tests/finite-plastic.test.ts tests/sparse-spatial.test.ts tests/adaptive.test.ts tests/frame.test.ts tests/shell.test.ts tests/laminate.test.ts tests/peridynamics.test.ts`. The tests check the analytic bar extension and fundamental frequency, oscillator convergence, constant-stress tetrahedra in opposite orientations, pairwise momentum, viscous dissipation, off-centre fluid impacts, granular torque balance and equilibrium on a floor.
 
 Sparse regressions compare both time integrators and static equilibrium to dense solves on mixed meshes. They also verify the displacement and energy of a 3,072-tetrahedron cube under uniform traction, a connected 1,024-element chain and a 49,152-degree-of-freedom set of parallel bars with 32,768 nonzero stiffness entries.

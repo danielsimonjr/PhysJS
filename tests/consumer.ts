@@ -51,6 +51,7 @@ import {
   type MotionTangents,
   type MotionTrajectory,
   applyShellTire,
+  stepShellTires,
   createShellCoupling,
   stepCoupledShell,
   type SimplexCache,
@@ -626,4 +627,10 @@ export function measurePairedConstraints(world: World) {
   const advance = createWasmStepper({ simd: 'auto' });
   advance(world, 1 / 120);
   return { simd: advance.simd, pairs: advance.constraintPairs };
+}
+
+export function driveSpindle(source: string, driveTorque: number) {
+  const scene = loadScenario(source, 'json');
+  const tire = scene.shellTires.get('tread');
+  if (tire) return stepShellTires(scene.world, 0.0005, [{ tire, driveTorque }]).residual;
 }

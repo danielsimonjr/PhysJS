@@ -1,4 +1,5 @@
-/** Nearest points on bicubic Hermite and triangulated ANCF surface patches. */
+/** Nearest points on bicubic, biquadratic and triangulated ANCF surface patches. */
+import { serendipity } from './ancf-shell-3833';
 import { cubic } from './ancf-contact';
 import { blend } from './ancf-beam-kinematics';
 import { interpolation, type AncfShellPanel } from './ancf-shell-element';
@@ -10,7 +11,7 @@ type V = number[];
 const axes = [0, 1, 2],
   four = [0, 1, 2, 3],
   sign = [0, 1, -1, 0];
-export type AncfShellGeometry = 'hermite' | 'triangles';
+export type AncfShellGeometry = 'hermite' | 'triangles' | 'serendipity';
 export interface Projection {
   u: number;
   v: number;
@@ -29,7 +30,24 @@ const corners = [
 // End controls along an edge are the endpoint positions, interior
 // controls are displaced by ± one third of the scaled edge derivative.
 export function shellNet(e: AncfShellPanel, q: V[], surface: AncfShellGeometry, z: number) {
-  if (surface === 'triangles') return four.map((i) => q[4 * i]!);
+  if (surface === 'triangles') return four.map((i) => q[(e.family === '3833' ? 3 : 4) * i]!);
+  if (e.family === '3833') {
+    // Convert the 3 × 3 quadratic samples exactly to a degree-elevated
+    // cubic Bernstein net. This preserves existing sweep and distance
+    // bounds even for a curved edge that protrudes past both corners.
+    const sample = [0, 0.5, 1].map((v) =>
+      [0, 0.5, 1].map((u) => blend(q, interpolation(e, u, v, z).N))
+    );
+    const elevate = (row: V[]) => [
+      row[0]!,
+      blend(row, [0, 4 / 3, -1 / 3]),
+      blend(row, [-1 / 3, 4 / 3, 0]),
+      row[2]!,
+    ];
+    const rows = sample.map(elevate);
+    const cols = four.map((i) => elevate(rows.map((r) => r[i]!)));
+    return four.flatMap((j) => four.map((i) => cols[i]![j]!));
+  }
   const net: V[] = [];
   for (const j of four)
     for (const i of four) {
@@ -191,11 +209,15 @@ export function projectShell(net: V[], triangle?: 0 | 1): Projection {
  * For a triangle use the independent coordinates of its face or edge. */
 export function projectionShape(e: AncfShellPanel, foot: Projection, z: number) {
   const { linear, u, v } = foot;
-  const xx = Array<number>(16).fill(0),
+  const xx = Array<number>(e.initial.length).fill(0),
     xy = xx.slice(),
     yy = xx.slice();
   if (linear) {
-    const slots = (w: V) => w.flatMap((a) => [a, 0, 0, 0]);
+    const slots = (w: V) => {
+      const result = Array<number>(e.initial.length).fill(0);
+      for (const [i, a] of w.entries()) result[(e.family === '3833' ? 3 : 4) * i] = a;
+      return result;
+    };
     return {
       N: slots(linear.weights),
       x: slots(linear.du),
@@ -206,6 +228,10 @@ export function projectionShape(e: AncfShellPanel, foot: Projection, z: number) 
       activeX: linear.du.some(Boolean),
       activeY: linear.dv.some(Boolean),
     };
+  }
+  if (e.family === '3833') {
+    const { N, dx, dy, xx, xy, yy } = serendipity(e, u, v, z, true);
+    return { N, x: dx, y: dy, xx, xy, yy, activeX: u > 0 && u < 1, activeY: v > 0 && v < 1 };
   }
   const { N, dx, dy } = interpolation(e, u, v, z);
   const L = e.lengthX,

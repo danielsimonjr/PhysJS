@@ -430,7 +430,8 @@ function assemble(
       // Remove a common translation once before evaluating all shape gradients.
       if (e.quadratic || e.hexa) {
         const origin = local[0]!;
-        for (let a = 1; a < (e.hexa ? 8 : local.length); a++) local[a] = sub(local[a]!, origin);
+        for (let a = 1; a < (e.hexa?.dimensions ? 8 : local.length); a++)
+          local[a] = sub(local[a]!, origin);
         origin.fill(0);
       }
       out.elements.push(

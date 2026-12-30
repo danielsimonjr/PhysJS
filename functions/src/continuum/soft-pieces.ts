@@ -1,3 +1,4 @@
+import { cross, length, sub } from '../collision/vector';
 import type { SoftBody } from './soft-body';
 import { softPieces } from './soft-cut';
 import { packCellFlow, restoreCellFlow } from './soft-plastic';
@@ -74,12 +75,57 @@ function component(
  * A connected body returns an empty array. For a named scenario, use
  * separateScenarioSoftBody so checkpoints know the new names. */
 export function separateSoftPieces(s: SoftBody): SoftPiece[] {
-  const groups = softPieces(s);
+  return transferSoftPieces(s, softPieces(s));
+}
+
+// Native tear events keep the part with the greatest original material
+// measure. A disconnected region that was not reached stays with the root.
+export function fractureGroups(s: SoftBody, seeds: readonly number[]) {
+  if (
+    !Array.isArray(seeds) ||
+    !seeds.length ||
+    seeds.some((i) => !Number.isSafeInteger(i) || i < 0 || i >= s.particles.length)
+  )
+    throw new RangeError('invalid fracture particles');
+  const active = new Set(seeds);
+  const reached: number[][] = [],
+    remaining: number[] = [];
+  for (const group of softPieces(s)) {
+    if (group.some((i) => active.has(i))) reached.push(group);
+    else for (const i of group) remaining.push(i);
+  }
+  if (reached.length < 2) return [];
+  const owner = new Map<number, number>();
+  reached.forEach((g, i) => {
+    for (const v of g) owner.set(v, i);
+  });
+  const measure: number[] = reached.map(() => 0);
+  function add(first: number, v: number) {
+    const k = owner.get(first);
+    if (k !== undefined) measure[k] = measure[k]! + v;
+  }
+  if (s.cells.length) {
+    for (const c of s.cells) if (c.active) add(c.nodes[0]!, c.restVolume);
+  } else if (s.surface.some((f) => f.length === 3)) {
+    for (const f of s.surface) {
+      const a = s.rest[f[0]!]!;
+      add(f[0]!, 0.5 * length(cross(sub(s.rest[f[1]!]!, a), sub(s.rest[f[2]!]!, a))));
+    }
+  } else {
+    for (const e of s.edges) if (e.active && !e.bend) add(e.a, e.originalLength);
+  }
+  let root = 0;
+  for (let i = 1; i < measure.length; i++) if (measure[i]! > measure[root]!) root = i;
+  const kept = reached.splice(root, 1)[0]!;
+  return [kept.concat(remaining).sort((a, b) => a - b), ...reached];
+}
+
+export function transferSoftPieces(s: SoftBody, groups: number[][], sortByMass = true) {
   if (groups.length < 2) return [];
   if (getPendingSoftTears(s))
     throw new RangeError('consume or cancel pending tears before renumbering');
   const mass = (ids: number[]) => ids.reduce((m, i) => m + s.masses[i]!, 0);
-  groups.sort((a, b) => mass(b) - mass(a) || a[0]! - b[0]!);
+  if (sortByMass) groups.sort((a, b) => mass(b) - mass(a) || a[0]! - b[0]!);
   const flow = packCellFlow(s);
   const pieces = groups.map((ids) => component(s, ids, flow));
   const root = pieces[0]!;

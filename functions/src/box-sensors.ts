@@ -1,6 +1,6 @@
 /** Directional native sensor reports. Unlike PhysJS pairs, both IDs remain
  * meaningful in a removal event even if the shape slots have been reused. */
-import type { BodyHandle, ColliderHandle, World } from '@danielsimonjr/physjs-core';
+import type { Aabb, BodyHandle, ColliderHandle, World } from '@danielsimonjr/physjs-core';
 import type { BoxShapeSlots } from './box-chain-slots';
 import { boxSensorOverlap, type SensorGeometry } from './box-sensor-geometry';
 import type { SpatialDiscovery } from './box-discovery';
@@ -39,6 +39,10 @@ export interface BoxSweepState {
   /** Source shape IDs, newest first. Only bodies with multiple bound shapes
    * appear here. Older sensor checkpoints use binding insertion order. */
   readonly bodyShapes?: ReadonlyMap<BodyHandle, readonly bigint[]>;
+  /** Recorded Box3D launch boxes, including unpadded endpoints after a free sweep.
+   * Keyed by each native dynamic shape's first collider. Older checkpoints
+   * reconstruct speculative launch boxes from the current body poses. */
+  readonly launchBounds?: ReadonlyMap<ColliderHandle, Aabb>;
   /** Target proxy traversal for callbacks and the bounded sensor hit buffer. */
   readonly discovery: Discovery;
 }
@@ -73,6 +77,24 @@ export function sweepDiscovery(world: World, parts: Parts, initial: BoxSweepStat
     if (isBodyEnabled(world, c.body) && c.enabled !== false) {
       const type = getBodyType(world, c.body);
       pool.set(h, type === 'static' ? 0 : type === 'dynamic' ? 2 : 1);
+    }
+  }
+  if (initial.launchBounds !== undefined) {
+    const invalidLaunch = () => new RangeError('invalid Box3D sweep launch bounds');
+    if (world.dims !== 3 || !(initial.launchBounds instanceof Map)) throw invalidLaunch();
+    for (const [h, box] of initial.launchBounds) {
+      if (
+        pool.get(h) !== 2 ||
+        !Array.isArray(box?.min) ||
+        !Array.isArray(box.max) ||
+        box.min.length !== 3 ||
+        box.max.length !== 3 ||
+        ![0, 1, 2].every(
+          (k) =>
+            Number.isFinite(box.min[k]) && Number.isFinite(box.max[k]) && box.min[k]! <= box.max[k]!
+        )
+      )
+        throw invalidLaunch();
     }
   }
   const moved = new Set(state.moves);
@@ -223,7 +245,12 @@ export class OrderedSensors {
           other.body === sensor.body ||
           !activeCollider(this.world, other) ||
           !subscribed(a, b) ||
-          (sensor.shape.type === 'triangle' && other.shape.type === 'triangle') ||
+          // Native mesh/height pairs are pruned before the host callback.
+          // A compound can begin with a mesh and still be an eligible parent.
+          (sensor.shape.type === 'triangle' &&
+            other.shape.type === 'triangle' &&
+            !this.geometry.filters.get(a)?.compound &&
+            !this.geometry.filters.get(b)?.compound) ||
           !accepts({ colliderA: a, colliderB: b })
         )
           continue;

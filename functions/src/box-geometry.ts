@@ -5,7 +5,7 @@ import {
   massProperties,
   type MassPropertyShape,
 } from '@danielsimonjr/mathts-functions';
-import type { ColliderDescriptor } from '@danielsimonjr/physjs-core';
+import type { Aabb, ColliderDescriptor } from '@danielsimonjr/physjs-core';
 import { chain2d, triangleMesh } from './collision/terrain';
 import type { BoxShapeFilter } from './box-filters';
 import {
@@ -422,7 +422,8 @@ export function boxPartFilters(
   filter: BoxShapeFilter,
   geometry: readonly Geometry[],
   heightTriangles?: readonly number[],
-  compoundOrder?: readonly number[]
+  compoundOrder?: readonly number[],
+  sensorBounds?: Aabb
 ): BoxShapeFilter[] {
   if (!geometry.length) return [filter]; // Planar chain segment restored separately.
   const heightIds: number[] = [];
@@ -439,17 +440,43 @@ export function boxPartFilters(
       previous = child;
       triangle = 0;
     }
+    const parent = i === 0 && sensorBounds ? { ...filter, sensorBounds } : filter;
     const binding =
       child === undefined
-        ? filter
+        ? parent
         : {
-            ...filter,
+            ...parent,
             childIndex: child,
             ...(compoundOrder && { childOrder: compoundOrder[child]! }),
           };
     if (part.shape.type !== 'triangle') return binding;
     return { ...binding, triangleIndex: heightIds[i] ?? triangle++ };
   });
+}
+
+/** Registry geometry stores a local outer box separately from the collision
+ * primitives. A height field can include holes, and a compound's root spans
+ * empty space between children. The compound tree must already be validated. */
+function localBounds(data: DataView, kind: number, scale?: number[]): Aabb {
+  const start = kind === 3 ? data.getInt32(12, true) + 48 * data.getInt32(32, true) : 16;
+  const min: [number, number, number] = [0, 0, 0],
+    max: [number, number, number] = [0, 0, 0];
+  for (let i = 0; i < 3; i++) {
+    const lo = data.getFloat32(start + 4 * i, true);
+    const hi = data.getFloat32(start + 12 + 4 * i, true);
+    const s = scale?.[i] ?? 1;
+    const x = Math.fround(lo * s),
+      y = Math.fround(hi * s);
+    if (lo > hi || !Number.isFinite(x) || !Number.isFinite(y))
+      throw new RangeError('invalid Box sensor bounds');
+    min[i] = Math.min(x, y);
+    max[i] = Math.max(x, y);
+  }
+  return { min, max };
+}
+
+export interface BoxSensorGeometry {
+  bounds?: Aabb;
 }
 
 /** Read the shape geometry from the binary box representation. */
@@ -460,7 +487,8 @@ export function boxGeometry(
   materials: readonly NativeMaterial[],
   restored = false,
   heightTriangles?: number[],
-  compoundOrder?: number[]
+  compoundOrder?: number[],
+  sensor?: BoxSensorGeometry
 ): Geometry[] {
   if (op === 0x40)
     return [
@@ -474,13 +502,9 @@ export function boxGeometry(
   const instance = (kind === 3 ? restored && materials.length > 0 : materials.length > 1)
     ? { material: (i: number) => materials[Math.min(i, materials.length - 1)]! }
     : undefined;
-  const parts = spatial(
-    entry.data,
-    kind,
-    kind === 1 ? r.vec() : undefined,
-    instance,
-    heightTriangles
-  );
-  if (kind === 3 && compoundOrder) readCompoundOrder(entry.data, compoundOrder);
+  const scale = kind === 1 ? r.vec() : undefined;
+  const parts = spatial(entry.data, kind, scale, instance, heightTriangles);
+  if (kind === 3 && (compoundOrder || sensor)) readCompoundOrder(entry.data, compoundOrder ?? []);
+  if (sensor) sensor.bounds = localBounds(entry.data, kind, scale);
   return kind !== 3 && materials.length > 1 ? keepSlotZero(parts, materials[0]!) : parts;
 }

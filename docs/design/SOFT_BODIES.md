@@ -328,9 +328,9 @@ For an independent check of clipped geometry, intersect the same shapes with a b
 
 Call `splitSoftRope(strand, edge, { minPiece: 3 })` between steps to separate an open strand at a free interior particle. The third argument is optional. The minimum counts surviving structural links on each side. PhysJS tries the first endpoint, then the second, and returns null without changing the strand if both ends are pinned, attached or too close to a tip. A branched, cyclic or cellular mesh requires a different cut. Use `tearSoftEdges` to remove springs outright.
 
-A split preserves both structural links at the seam. It appends a particle at the same position with the same velocity and half the original mass, leaving the other half on the original particle. The duplicate receives the requested edge and its side's bending links. Bends spanning the two sides deactivate. The result identifies the source and copy, the original endpoints, removed bend indices, topology version and both pieces, largest first. For example, splitting edge 3 on a seven-node rope gives `[[0,1,2,3],[4,5,6,7]]`. Particle 7 shares particle 3's rest position. `softPieces` returns all components after repeated operations.
+A split preserves both structural links at the seam. It appends a particle at the same position with the same velocity. The two particles share the original mass in proportion to the adjoining segment lengths at rest. Uniform ropes divide it equally. Checkpoints written before length weighting keep their original equal shares. The duplicate receives the requested edge and its side's bending links. Bends spanning the two sides deactivate. The result identifies the source and copy, the original endpoints, removed bend indices, topology version and both pieces, largest first. For example, splitting edge 3 on a seven-node rope gives `[[0,1,2,3],[4,5,6,7]]`. Particle 7 shares particle 3's rest position. `softPieces` returns all components after repeated operations.
 
-The pieces stay in one soft body and share its material and self-contact policy. Each piece gets an independent shape fit. Explicit clusters and skin bindings keep their original indices. External forces and joints stay on the original handles. To load both new ends, apply forces after splitting. Checkpoints restore copies, pins, cuts and original handles for JSON and YAML scenarios. Automatic overload cuts continue to delete edges.
+The pieces stay in one soft body and share its material and self-contact policy. Each piece gets an independent shape fit. Explicit clusters and skin bindings keep their original indices. The two ends share the pending force in proportion to their masses. Joints stay on the original handles. Checkpoints restore copies, pins, cuts and original handles for JSON and YAML scenarios. Overload still deletes edges unless the step requests [material-preserving strand tears](#queued-and-automatic-tears).
 
 Across [704 Rapier 2D and 3D trials](../../functions/tests/soft-rope-split.test.ts) with pinned particles, unequal masses and minimum sizes from one to four, 372 splits succeeded. Connectivity, piece maps, mass, position and velocity matched at the split. With one world iteration and Rapier's three extra rope iterations, peak errors after 1/120 s were 0.239 µm and 0.633 µm/s on TypeScript, scalar WASM and SIMD WASM. The comparison disables contacts. The native engine gives each piece its own soft body handle.
 
@@ -517,3 +517,43 @@ The same `pendingTears` object can appear on a soft body in a JSON or YAML scena
 Supply `ropeFracture: { minPiece: 3, maxTearsPerStep: 2 }` on every step to use the same material-preserving response for a strand with `tearStrain` or `tearForce`. Select `tearSampling: 'rapier'` to sample extension before integration. Overloaded links compete for available slots by decreasing filtered stress, breaking ties by index. All links above twice their limit pass through. The selected edges open in ascending index order. The default budget admits all marked edges. With neither this option nor a pending edge request, the existing destructive spring rule still applies. A strand must have no branches or cycles. Mesh requests use the existing minimum cell counts and cannot specify an edge budget.
 
 [Strand controls](../../functions/tests/soft-pending.test.ts) compare all 432 requested cases and 216 automatic cases to Rapier 0.21.0 in 2D and 3D. Both steppers matched the original torn endpoints, copy maps and component membership, with 304 and 192 split events respectively. [Mesh controls](../../functions/tests/soft-fracture.test.ts) compare all 80 one-step cell requests including 52 separations. Deferring the release of vertices shared between sectors until all requested cells have opened removed six extra seams. These tests measure topology after one step. Subsequent collisions between pieces have separate coverage.
+
+### Automatic ownership in scenarios
+
+Use `stepScenarioSoftBodies` to step all named lattices together, solve their cluster joints and give disconnected material an independent lifetime after strand or cell fracture. Supply the same options as `stepSoftBodies`. The optional `advance` selects a reusable soft stepper. When driving the same world with other systems, count this as the rigid step too.
+
+```ts
+import {
+  createWasmSoftStepper, scenarioSoftOrigin, scenarioSoftPieces,
+  setPendingSoftTears, stepScenarioSoftBodies,
+} from '@danielsimonjr/physjs';
+
+const advance = createWasmSoftStepper();
+setPendingSoftTears(scene.softBodies.get('line')!, { edges: [3], minPiece: 1 });
+const report = stepScenarioSoftBodies(scene, 1 / 120, { advance });
+for (const child of scenarioSoftPieces(scene, 'line')) {
+  console.log(child, scenarioSoftOrigin(scene, child));
+}
+```
+
+`bodyNames` maps indices in the step report to the names at entry. Each entry of `divisions` contains a parent and the pieces it produced. The piece with the greatest original segment length, triangle area or tetrahedral volume keeps the original name. The lowest original particle index breaks ties. Disconnected regions outside the fracture stay with the parent. The remaining names have the form `line#1`, `line#2` and so on, skipping names already in use. The names, local index maps in the report and the original particle handles allow loads to follow the detached material. Checkpoints preserve the immediate parent and the order of the children across repeated splits. Existing calls to `separateScenarioSoftBody` keep their explicit names and descending mass order.
+
+The wrapper promotes material-preserving tears. Destructive spring removal and cuts performed between steps still need explicit separation. By default, bodies with named skins or clusters keep the previous indexing and a shared owner. See [cluster transfer](#transferring-named-clusters) for an optional mode. Such bodies appear in `retained`. Avoid reusing external particle indices or unnamed bindings across a division.
+
+[Rapier 0.21.0 ownership tests](../../functions/tests/soft-owners.test.ts) use 576 strands in two and three dimensions. Both steppers matched the owner and particle order of all 1,512 pieces. Ordering by mass would select a different owner in 140 cases. Unequal incident lengths also change the mass split at a torn vertex. The largest mass difference after length weighting was 2.73 × 10⁻⁷ kg. Separate tests exercise untouched regions, an attached cluster, repeated transfers and a binary restart after a child separates.
+
+### Transferring named clusters
+
+Pass `splitClusters: true` to `stepScenarioSoftBodies` to move named particle selections with disconnected fragments. All copies inherit the source particle's membership, including overlapping selections. The solver separates the connected regions of each selection reached by the tear and then partitions any remaining selection that spans multiple bodies. The heaviest part keeps the cluster name. The original body can keep a different part because its name follows rest measure.
+
+```ts
+const result = stepScenarioSoftBodies(scene, 1 / 120, { splitClusters: true });
+for (const { source, id, owner, particles } of result.clusterPieces) {
+  const cluster = scene.softClusters.get(id)!;
+  console.log(source, id, owner, particles, cluster.mass);
+}
+```
+
+Reacquire the selection by name after a transfer. The original frozen cluster object is retired, even if its name stays in use. A new selection inherits the live shape-matching coefficients. Its center and mass are evaluated on its own material. Checkpoints reconstruct the transfers in sequence. A bound skin, mesh slots or a named cluster joint still keeps the body on the shared path, listed in `retained`. When the option is absent, all bodies with named clusters use that path.
+
+The [cluster ownership tests](../../functions/tests/soft-cluster-owners.test.ts) exercise 288 Rapier 0.21.0 strand fractures in both dimensions. They include overlapping selections, disconnected tips, pins, four mass distributions and multiple simultaneous marks. Across 4,288 resulting selections the two steppers matched every owner and local particle set. The retained selection moved to a child in 644 cases. The comparison follows identities through the native proxy report. PhysJS uses scenario names and allocates no independent rigid proxy for a selection.

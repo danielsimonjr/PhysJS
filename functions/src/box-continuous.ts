@@ -177,7 +177,7 @@ export function deferredSweeps(
     if (!activeCollider(world, c) || c.sensor || !extents.has(c.body)) continue;
     if (!initial.has(c.body)) initial.set(c.body, bodyPose(world, c.body));
     starts.set(h, colliderPose(world, c));
-    filterBounds?.set(h, compoundEventBounds(world, [h]));
+    filterBounds?.set(h, sweepTree?.sourceBox(h, false) ?? compoundEventBounds(world, [h]));
   }
   const bullet = (body: BodyHandle) => world.solver.bodyOptions?.get(body)?.ccdEnabled;
 
@@ -262,9 +262,12 @@ export function deferredSweeps(
         // Merge native proxy visits for the callback only. A miss or a
         // gap in a compound can invoke the filter but never generate a hit.
         const physical = outer && new Set([...candidates, ...planes]);
+        let visited: Set<ColliderHandle> | undefined;
         if (physical && filterBounds) {
-          const swept = union(filterBounds.get(a)!, compoundEventBounds(world, [a], 0));
-          for (const target of outer.query(swept)) {
+          const end = sweepTree?.sourceBox(a, true) ?? compoundEventBounds(world, [a], 0);
+          const targets = outer.query(union(filterBounds.get(a)!, end));
+          if (world.dims === 3) visited = new Set(targets);
+          for (const target of targets) {
             if (!physical.has(target)) candidates.push(target);
           }
         }
@@ -316,9 +319,13 @@ export function deferredSweeps(
               !groupsMatch(ca.solverGroups, cb.solverGroups)
             )
               continue;
+            const parent = callbacks ? (sweepTree?.sweepOwner(b) ?? b) : b;
             if (callbacks) {
-              decision ??= accepts({ colliderA: sweepTree?.sweepOwner(b) ?? b, colliderB: a });
-              if (!decision || (physical && !physical.has(b))) continue;
+              // The conservative physical search can reach well outside
+              // Box3D's two endpoint boxes, especially for rotating bodies.
+              if (!visited || visited.has(parent))
+                decision ??= accepts({ colliderA: parent, colliderB: a });
+              if (decision === false || (physical && !physical.has(b))) continue;
             } else if (!accepts({ colliderA: a, colliderB: b })) continue;
             if (cb.sensor) {
               sensor = b;
@@ -345,6 +352,11 @@ export function deferredSweeps(
                 !acceptSurfaceContact(contactFaces(world, cb), hit.proxyB, hit.near, false))
             )
               continue;
+            // Keep true intermediate rotational impacts safe, including a
+            // host veto, even if native endpoint culling would miss them.
+            if (callbacks && decision === undefined)
+              decision = accepts({ colliderA: parent, colliderB: a });
+            if (decision === false) continue;
             if (children) {
               children.push({ a, b, fraction: hit.fraction });
               continue;
@@ -352,7 +364,7 @@ export function deferredSweeps(
             closest = { ...impact, b };
             if (hit.fraction === 0) break;
           }
-          if (sensor !== undefined && (closest || rank)) {
+          if (sensor !== undefined && (!callbacks || decision) && (closest || rank)) {
             // An ordered sensor TOI miss returns the search limit. It still
             // occupies one of eight slots until clipping after all sweeps.
             const list = hits.get(ca.body) ?? [];
@@ -393,7 +405,11 @@ export function deferredSweeps(
         }
       }
       for (const [body, { start, end, move, fraction, rotation }] of fast) {
-        if (!!bullet(body) !== bullets || fraction === 1) continue;
+        if (!!bullet(body) !== bullets) continue;
+        if (fraction === 1) {
+          if (callbacks) sweepTree?.freeArrival(body);
+          continue;
+        }
         const slot = requireSlot(world.bodies, body);
         writeColumn(world.bodies, 'position', slot, add(start.position, scale(move, fraction)));
         writeColumn(

@@ -62,6 +62,8 @@ export function servo(
   readValue('motorTarget', target, row.params.motorTarget);
   readValue('motorStiffness', stiffness, row.params.motorStiffness!);
   readValue('motorDamping', damping, row.params.motorDamping!);
+  if (stiffness === 0 && damping === 0)
+    throw new RangeError('zero stiffness requires positive damping');
   readValue('maxEffort', maxEffort, { components: 1, scalar: true, rule: 'nonNegative' });
   if (!continuous && row.drive === 'angular' && Math.abs(target) >= Math.PI)
     throw new RangeError('angular target must lie between -pi and pi');

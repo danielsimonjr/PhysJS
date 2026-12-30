@@ -84,7 +84,13 @@ import {
   setColliderMaterial,
   setCollisionGroups,
 } from './world/colliders';
-import { boxGeometry, boxPartFilters, boxRegistry, type BoxQueryTag } from './box-geometry';
+import {
+  boxGeometry,
+  boxPartFilters,
+  boxRegistry,
+  type BoxSensorGeometry,
+  type BoxQueryTag,
+} from './box-geometry';
 import { queryKind, readBoxQuery, type BoxQuery } from './box-queries';
 import type { BoxJointState } from './box-joint-image';
 import {
@@ -221,7 +227,8 @@ export interface BoxReplayOptions {
    * Requires deferred CCD. Implied by sensorTiming 'box'. */
   readonly sweepOrder?: 'legacy' | 'box';
   /** 'box' visits the target first in customFilter and preContinuous.
-   * Implies ordered, deferred sweeps. Discrete callbacks are unchanged. */
+   * Box3D filters use the native endpoint boxes plus any actual intermediate
+   * impacts. Implies ordered, deferred sweeps. Discrete callbacks are unchanged. */
   readonly sweepCallbacks?: 'handles' | 'box';
   /** Opt into frame-wide Box island sleep, wake and body move reports.
    * Requires deferred CCD and implies sweepOrder 'box'. */
@@ -682,7 +689,8 @@ function newShape(
   scales: Map<bigint, number>,
   events: BoxEvents,
   hitSpeedThreshold: number,
-  refine: boolean
+  refine: boolean,
+  directed: boolean
 ) {
   r.skip(8);
   const count = world.dims === 3 ? r.int() : 0;
@@ -705,7 +713,8 @@ function newShape(
   const update = r.flag();
   const heightTriangles: number[] | undefined = world.dims === 3 && op === 0x44 ? [] : undefined;
   const order: number[] | undefined = refine && op === 0x45 ? [] : undefined;
-  const geometry = boxGeometry(r, op, registry, palette, false, heightTriangles, order);
+  const outer: BoxSensorGeometry | undefined = directed && world.dims === 3 ? {} : undefined;
+  const geometry = boxGeometry(r, op, registry, palette, false, heightTriangles, order, outer);
   const id = r.id();
   if (parts.has(id) || !id) throw new RangeError('invalid new shape ID');
   const asleep = isSleeping(world, body);
@@ -736,7 +745,8 @@ function newShape(
     },
     geometry,
     heightTriangles,
-    order
+    order,
+    outer?.bounds
   );
   for (const [i, h] of handles.entries()) {
     filters.set(h, bindings[i]!);
@@ -819,9 +829,10 @@ function shapeCommand(
         surfaces.set(first, Object.freeze(surface));
       }
       const binding = filters.get(first);
-      if (binding?.compound || binding?.triangleIndex !== undefined) {
+      if (binding?.compound || binding?.sensorBounds || binding?.triangleIndex !== undefined) {
         const {
           compound: _,
+          sensorBounds: _bounds,
           childIndex: _child,
           childOrder: _rank,
           meshFace: _mesh,
@@ -962,6 +973,7 @@ function frame(
           callbacks
         )
       : undefined;
+  sweepTree?.beginMotion();
   // An ordered step integrates all passes on the same anchors and
   // reports one set of transitions. Run CCD only after that step.
   if (mixed) {
@@ -1286,9 +1298,21 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
       ? new BoxIslands(world, bodies, awake!, masses.frames, sweepState?.sleep)
       : undefined;
   const tree = sweepState && sweepDiscovery(world, shapeParts, sweepState);
+  const launchBounds =
+    callbacks && world.dims === 3 ? structuredClone(new Map(sweepState?.launchBounds)) : undefined;
   const discovery =
     orderedSweeps || (mixed && world.dims === 3)
-      ? new SpatialDiscovery(world, shapeParts, tree, sweepState?.bodyShapes, awake)
+      ? new SpatialDiscovery(
+          world,
+          shapeParts,
+          tree,
+          sweepState?.bodyShapes,
+          awake,
+          (directed || callbacks) && world.dims === 3
+            ? { frames: masses.frames, filters: shapeFilters }
+            : undefined,
+          launchBounds
+        )
       : undefined;
   const contacts =
     options.contactSubscriptions === 'creation'
@@ -1473,6 +1497,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
       dims: world.dims,
       discovery: structuredClone(discovery!.state),
       bodyShapes: discovery!.bodyShapes(),
+      ...(launchBounds?.size && { launchBounds: structuredClone(launchBounds) }),
       ...(shapeSlots && { shapeSlots }),
       bodies: new Map(bodies),
       ...motionSettings(),
@@ -1787,7 +1812,8 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
             control.scales,
             events,
             hitSpeedThreshold,
-            options.toiRefinement === 'box'
+            options.toiRefinement === 'box',
+            directed || !!callbacks
           );
           pool?.take(handles[0]!, shapeId);
           discovery?.attach(handles, invokeContacts);

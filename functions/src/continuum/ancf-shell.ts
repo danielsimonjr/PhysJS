@@ -1,4 +1,4 @@
-/** Fully parameterized four-node absolute nodal coordinate shells. */
+/** Four- and eight-node absolute nodal coordinate shells. */
 import type { CsrMatrix } from '@danielsimonjr/mathts-functions';
 import { fields, finite, scalar, vector } from './common';
 import { layerAt, prepareLayers, type AncfBeamOrthotropy } from './ancf-beam-material';
@@ -69,6 +69,20 @@ export interface AncfShellNode {
   readonly load?: readonly number[];
   readonly mass?: number;
 }
+/** Position, thickness gradient and second thickness derivative in world axes. */
+export interface AncfShell3833Node {
+  readonly position: readonly number[];
+  readonly gradientZ: readonly number[];
+  /** Second derivative with respect to thickness in inverse metres. */
+  readonly curvatureZ: readonly number[];
+  /** Nine entries ordered position, gradientZ, curvatureZ. */
+  readonly fixed?: readonly boolean[];
+  readonly prescribed?: readonly number[];
+  readonly velocity?: readonly number[];
+  /** Translational force (N), gradient force (N m) and curvature force (N m²). */
+  readonly load?: readonly number[];
+  readonly mass?: number;
+}
 /** Isotropic or orthotropic three-dimensional elastic ply. */
 export type AncfShellLayer = {
   readonly thickness: number;
@@ -82,7 +96,7 @@ export type AncfShellLayer = {
   | { readonly orthotropic: AncfBeamOrthotropy; readonly young?: never; readonly poisson?: never }
 );
 export interface AncfShellElement {
-  /** Four counter-clockwise indices in the positive gradient-Z view. */
+  /** Counter-clockwise corners A–D, followed for 3833 by AB, BC, CD and DA edge nodes. */
   readonly nodes: readonly number[];
   /** Nominal material dimensions in metres. */
   readonly lengthX: number;
@@ -93,7 +107,7 @@ export interface AncfShellElement {
   readonly midsurfaceOffset?: number;
   /** Local section axes and physical ply positions (default), or Chrono 10 replay. */
   readonly formulation?: 'section' | 'chrono-10';
-  /** 4 × 4 × 2 stations per layer by default, or 7 × 7 × 3. */
+  /** Standard and full stations per ply are 4×4×2 and 7×7×3 for 3443, 3×3×2 and 5×5×5 for 3833. */
   readonly integration?: 'standard' | 'full';
   /** Uniform follower pressure in Pa at the stack center. */
   readonly followerPressure?: number;
@@ -102,6 +116,7 @@ export interface AncfShellElement {
   readonly pressureOrder?: AncfShellLoadOrder;
 }
 export interface AncfShellOptions {
+  readonly family?: '3443';
   readonly nodes: readonly AncfShellNode[];
   readonly elements: readonly AncfShellElement[];
   /** Additional pressure, traction and couple distributions at specified depths. */
@@ -113,9 +128,16 @@ export interface AncfShellOptions {
   readonly gravity?: readonly number[];
   readonly damping?: number;
 }
+export interface AncfShell3833Options extends Omit<AncfShellOptions, 'nodes' | 'family'> {
+  readonly family: '3833';
+  readonly nodes: readonly AncfShell3833Node[];
+}
+export type AncfShellInput = AncfShellOptions | AncfShell3833Options;
 export interface AncfShell
   extends ShellSurfaceState, Omit<Structure, 'type' | 'stiffness' | 'elements'> {
   readonly type: 'ancf-shell';
+  readonly family: '3443' | '3833';
+  readonly dofsPerNode: 12 | 9;
   readonly elements: readonly AncfShellPanel[];
   /** Number of ANCF nodes. Six coordinates per sphere follow all shell blocks. */
   readonly shellNodes: number;
@@ -132,7 +154,11 @@ export interface SparseAncfShell extends Omit<AncfShell, 'type'> {
 }
 type Model = AncfShell | SparseAncfShell;
 const xyz = [0, 1, 2];
-function panel(input: AncfShellElement, rest: Float64Array): AncfShellPanel {
+function panel(
+  input: AncfShellElement,
+  rest: Float64Array,
+  family: AncfShell['family']
+): AncfShellPanel {
   fields('ANCF shell element', input, [
     'nodes',
     'layers',
@@ -153,13 +179,17 @@ function panel(input: AncfShellElement, rest: Float64Array): AncfShellPanel {
     integration = 'standard',
     midsurfaceOffset = 0,
   } = input;
+  const count = family === '3833' ? 8 : 4;
+  const stride = count === 8 ? 9 : 12;
   if (
     !Array.isArray(nodes) ||
-    nodes.length !== 4 ||
-    new Set(nodes).size !== 4 ||
-    !Array.from(nodes).every((i) => Number.isSafeInteger(i) && i >= 0 && 12 * i < rest.length)
+    nodes.length !== count ||
+    new Set(nodes).size !== count ||
+    !Array.from(nodes).every((i) => Number.isSafeInteger(i) && i >= 0 && stride * i < rest.length)
   )
-    throw new RangeError('Expected four distinct ANCF shell nodes');
+    throw new RangeError(
+      'Expected ' + (count === 8 ? 'eight' : 'four') + ' distinct ANCF shell nodes'
+    );
   if (formulation !== 'section' && formulation !== 'chrono-10')
     throw new TypeError('Unknown ANCF shell formulation');
   if (integration !== 'standard' && integration !== 'full')
@@ -188,6 +218,7 @@ function panel(input: AncfShellElement, rest: Float64Array): AncfShellPanel {
     }),
   });
   const geometry: ShellGeometry = {
+    family,
     lengthX,
     lengthY,
     thickness: section.height,
@@ -195,7 +226,7 @@ function panel(input: AncfShellElement, rest: Float64Array): AncfShellPanel {
     formulation,
     integration,
   };
-  const dofs = nodes.flatMap((i) => Array.from({ length: 12 }, (_, j) => 12 * i + j));
+  const dofs = nodes.flatMap((i) => Array.from({ length: stride }, (_, j) => stride * i + j));
   const initial = shellCoordinates(rest, dofs);
   // Chrono 10 rotates the in-plane and transverse blocks of the
   // 3443 stiffness in opposite senses. Resolve both in the in-plane
@@ -227,8 +258,9 @@ function panel(input: AncfShellElement, rest: Float64Array): AncfShellPanel {
   };
 }
 
-function initialize(options: AncfShellOptions, sparse: boolean) {
+function initialize(options: AncfShellInput, sparse: boolean) {
   fields('ANCF shell', options, [
+    'family',
     'nodes',
     'elements',
     'gravity',
@@ -245,38 +277,64 @@ function initialize(options: AncfShellOptions, sparse: boolean) {
     throw new RangeError('Expected four or more nodes and at most 128 for a dense ANCF shell');
   if (!Array.isArray(options.elements) || !options.elements.length)
     throw new RangeError('Expected ANCF shell elements');
+  const { family = '3443' } = options;
+  if (family !== '3443' && family !== '3833') throw new RangeError('Invalid ANCF shell family');
+  const dofsPerNode: 9 | 12 = family === '3833' ? 9 : 12;
   const shellNodes = options.nodes.length;
+  const size = dofsPerNode * shellNodes;
   const sphereContact =
     options.sphereContact === undefined
       ? undefined
-      : prepareShellContact(options.sphereContact, shellNodes, options.elements.length);
-  if (!sparse && 12 * shellNodes + 6 * (sphereContact?.spheres.length ?? 0) > 1536)
+      : prepareShellContact(
+          options.sphereContact,
+          size,
+          options.elements.length,
+          family === '3833'
+        );
+  if (!sparse && size + 6 * (sphereContact?.spheres.length ?? 0) > 1536)
     throw new RangeError('Dense ANCF shell with spheres accepts at most 1536 coordinates');
   const build = absoluteNodes(
     options,
-    ['position', 'gradientX', 'gradientY', 'gradientZ'],
+    family === '3833'
+      ? ['position', 'gradientZ', 'curvatureZ']
+      : ['position', 'gradientX', 'gradientY', 'gradientZ'],
     'shell',
     sphereContact?.spheres
   );
   const elements = options.elements.map((input: AncfShellElement) => {
-    const e = panel(input, build.rest.subarray(0, shellNodes * 12));
+    const e = panel(input, build.rest.subarray(0, size), family);
     build.addMass(e.dofs, shellInertia(e));
     return e;
   });
+  if (family === '3833') {
+    const edges = new Map<string, number>();
+    for (const { nodes } of elements)
+      for (let j = 0; j < 4; j++) {
+        const a = nodes[j]!,
+          b = nodes[(j + 1) % 4]!,
+          mid = nodes[j + 4]!;
+        const key = Math.min(a, b) + '/' + Math.max(a, b);
+        if (edges.has(key) && edges.get(key) !== mid)
+          throw new RangeError('Inconsistent shared ANCF shell edge node');
+        edges.set(key, mid);
+      }
+  }
   return {
     ...build.finish(),
+    family,
+    dofsPerNode,
     elements,
     shellNodes,
     ...(sphereContact && { sphereContact: attachShellPatches(sphereContact, elements) }),
     ...prepareShellSurfaces(options, elements),
   };
 }
-/** Prepare a dense 3443 shell with consistent translational and gradient inertia. */
-export function createAncfShell(options: AncfShellOptions): AncfShell {
+/** Prepare a dense ANCF shell with consistent translational and gradient inertia. */
+export function createAncfShell(options: AncfShellInput): AncfShell {
   return { type: 'ancf-shell', ...initialize(options, false) };
 }
-/** Prepare a sparse 3443 shell. */
-export function createSparseAncfShell(options: AncfShellOptions): SparseAncfShell {
+/** Prepare a sparse ANCF shell. */
+export function createSparseAncfShell(options: AncfShellInput): SparseAncfShell {
   return { type: 'sparse-ancf-shell', ...initialize(options, true) };
 }
 function check(s: Model, u: Float64Array) {
@@ -435,14 +493,14 @@ export function ancfShellPointLoad(
   for (const [i, id] of e.dofs.entries()) load[id] = p.N[Math.floor(i / 3)]! * f[i % 3]!;
   return finite(load);
 }
-/** Sum the moments of the three conjugate gradient forces about a node. */
+/** Sum moments of the conjugate derivative forces about a node. */
 export function ancfShellMoment(s: Model, node: number, load = s.load) {
   check(s, load);
   if (!Number.isSafeInteger(node) || node < 0 || node >= s.shellNodes)
     throw new RangeError('Invalid ANCF shell node');
   const moment = [0, 0, 0];
-  for (const d of [3, 6, 9]) {
-    const i = 12 * node + d;
+  for (let d = 3; d < s.dofsPerNode; d += 3) {
+    const i = s.dofsPerNode * node + d;
     const m = cross(
       xyz.map((k) => s.rest[i + k]! + s.displacement[i + k]!),
       Array.from(load.slice(i, i + 3))
@@ -476,8 +534,8 @@ export function ancfShellResultant(
   const origin = vector('about', about);
   const force = [0, 0, 0],
     moment = [0, 0, 0];
-  for (let i = 0; i < 12 * s.shellNodes; i += 3) {
-    const position = i % 12 === 0;
+  for (let i = 0; i < s.dofsPerNode * s.shellNodes; i += 3) {
+    const position = i % s.dofsPerNode === 0;
     const x = xyz.map((k) => s.rest[i + k]! + u[i + k]! - (position ? origin[k]! : 0));
     const couple = cross(x, Array.from(load.slice(i, i + 3)));
     for (const k of xyz) {

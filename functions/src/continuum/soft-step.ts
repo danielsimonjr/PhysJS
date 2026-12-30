@@ -185,10 +185,12 @@ function sweep(row: Row) {
 // Greedy edge coloring puts mutually independent springs in the same sweep
 // group. A long strand then has no preferred end for impulse propagation.
 // Keep original edge IDs for edits, tear events and reported impulses.
-const schedules = new WeakMap<SoftBody, { version: number; edges: SoftEdge[] }>();
+// Renumbering a retained fragment replaces its edges and restarts its
+// version counter. The old body identity alone cannot identify the graph.
+const schedules = new WeakMap<SoftBody['edges'], { version: number; edges: SoftEdge[] }>();
 
 function schedule(s: SoftBody): SoftEdge[] {
-  const cached = schedules.get(s);
+  const cached = schedules.get(s.edges);
   if (cached?.version === s.topologyVersion) return cached.edges;
   const used = s.particles.map(() => new Set<number>());
   const groups: SoftEdge[][] = [];
@@ -203,7 +205,7 @@ function schedule(s: SoftBody): SoftEdge[] {
     (groups[index] ??= []).push(edge);
   }
   const edges = groups.flat();
-  schedules.set(s, { version: s.topologyVersion, edges });
+  schedules.set(s.edges, { version: s.topologyVersion, edges });
   return edges;
 }
 

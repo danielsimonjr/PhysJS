@@ -21,6 +21,7 @@ export interface SoftRopeSplit {
 export interface RopeSeam {
   readonly edge: number;
   readonly priorCuts: number[];
+  readonly byLength?: true;
   readonly source: number;
 }
 const recorded = new WeakSet<SoftBody['edges'][number]>();
@@ -57,7 +58,13 @@ export function strandSides(s: SoftBody, index: number) {
   return [walk(edge.a, edge.b), walk(edge.b, edge.a)] as const;
 }
 
-function plan(s: SoftBody, edge: number, source: number, [a, b]: ReturnType<typeof strandSides>) {
+function plan(
+  s: SoftBody,
+  edge: number,
+  source: number,
+  [a, b]: ReturnType<typeof strandSides>,
+  byLength = true
+) {
   const [retain, detach] = a[0] === source ? [a, b] : [b, a];
   if (retain[0] !== source || retain.length < 2) throw new RangeError('invalid rope seam');
   const copy = s.particles.length,
@@ -71,9 +78,21 @@ function plan(s: SoftBody, edge: number, source: number, [a, b]: ReturnType<type
     if (e.bend && ((keep.has(e.a) && move.has(e.b)) || (keep.has(e.b) && move.has(e.a))))
       removed.push(i);
   }
-  const mass = scalar('split mass', s.masses[source]! / 2);
+  // A strand node represents half of each incident segment. Older
+  // checkpoints divided the mass equally regardless of segment length.
+  const left = s.edges.find(
+    (e) =>
+      e.active &&
+      !e.bend &&
+      ((e.a === source && e.b === retain[1]) || (e.b === source && e.a === retain[1]))
+  )!.originalLength;
+  const right = s.edges[edge]!.originalLength;
+  const weighted = byLength && Math.abs(left - right) > 1e-12 * Math.max(left, right);
+  const old = s.masses[source]!;
+  const retained = scalar('retained mass', weighted ? old * (left / (left + right)) : old / 2);
+  const mass = scalar('split mass', old - retained);
   const masses = [...s.masses, mass];
-  masses[source] = mass;
+  masses[source] = retained;
   const pieces: [number[], number[]] = [retain.slice(), [...detach, copy]];
   for (const piece of pieces) piece.sort((i, j) => i - j);
   pieces.sort((x, y) => y.length - x.length || x[0]! - y[0]!);
@@ -105,7 +124,7 @@ function plan(s: SoftBody, edge: number, source: number, [a, b]: ReturnType<type
     if (removed.length) tearSoftEdges(s, removed);
     else s.topologyVersion++;
     const history = ropeSeams.get(s) ?? [];
-    history.push({ edge, source, priorCuts });
+    history.push({ edge, source, priorCuts, ...(weighted && { byLength: true as const }) });
     ropeSeams.set(s, history);
     return {
       source,
@@ -116,7 +135,7 @@ function plan(s: SoftBody, edge: number, source: number, [a, b]: ReturnType<type
       topologyVersion: s.topologyVersion,
     };
   }
-  return { apply, mass };
+  return { apply, mass, retained };
 }
 
 /** Split a free interior node of a strand, sharing its mass and velocity between
@@ -141,8 +160,8 @@ export function splitSoftRope(
   if (a.length > minPiece && b.length >= minPiece && free(a[0]!)) source = a[0]!;
   else if (b.length > minPiece && a.length >= minPiece && free(b[0]!)) source = b[0]!;
   else return null;
-  const { apply, mass } = plan(s, edge, source, [a, b]);
-  const { body, collider } = prepareParticleCopy(s, source, mass, mass)();
+  const { apply, mass, retained } = plan(s, edge, source, [a, b]);
+  const { body, collider } = prepareParticleCopy(s, source, mass, retained)();
   return apply(body, collider);
 }
 
@@ -161,5 +180,5 @@ export function restoreRopeSeam(
     Boolean(s.colliders.length) !== (collider !== undefined)
   )
     throw new RangeError('invalid rope split binding');
-  return plan(s, edge, source, strandSides(s, edge)).apply(body, collider);
+  return plan(s, edge, source, strandSides(s, edge), seam.byLength === true).apply(body, collider);
 }

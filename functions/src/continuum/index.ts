@@ -3,7 +3,7 @@ import {
   createSparseAncfShell,
   type AncfShell,
   type SparseAncfShell,
-  type AncfShellOptions,
+  type AncfShellInput as AncfShellOptions,
 } from './ancf-shell';
 export * from './ancf-shell';
 export {
@@ -345,7 +345,7 @@ export {
   type SoftElasticity,
   type SoftElasticReport,
 } from './soft-elastic';
-export * from './soft-cut';
+export { type SoftTear, softPieces, tearSoftEdges, cutSoftBody, softBlade } from './soft-cut';
 export { separateSoftPieces, type SoftPiece } from './soft-pieces';
 export { fractureSoftCell, type SoftFractureOptions } from './soft-fracture';
 export { splitSoftCells, type SoftCellSplit } from './soft-cell-split';

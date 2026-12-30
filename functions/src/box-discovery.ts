@@ -7,6 +7,8 @@ import { boxPadding, containsBox, type BoxProxyState } from './box-proxies';
 import { ProxyTree, type Discovery } from './box-proxy-tree';
 import type { Image } from './box-snapshot';
 import type { AwakeOrder } from './box-awake';
+import { getBoxBodyPose } from './box-mass';
+import type { SensorGeometry } from './box-sensor-geometry';
 import { getBodyType, isBodyEnabled } from './world/bodies';
 
 type Tree = Discovery['trees'][number];
@@ -199,6 +201,55 @@ function pad(bounds: Aabb, amount: number, planar: boolean): Aabb {
   };
 }
 
+type SpatialParents = Pick<SensorGeometry, 'frames' | 'filters'>;
+
+/** Directed Box3D sensors and continuous filters query the rotated parent
+ * box, even in a hole or a gap between children. Free sweep endpoints have
+ * no speculative distance. Older checkpoints fall back to child support. */
+export function spatialSensorBounds(
+  world: World,
+  handles: readonly ColliderHandle[],
+  sensors: SpatialParents,
+  speculative = 0.02
+): Aabb {
+  const first = handles[0]!;
+  const outer = sensors.filters.get(first)?.sensorBounds;
+  if (!outer) return pad(compoundEventBounds(world, handles, 0), speculative, false);
+  const body = world.colliders.byHandle.get(first)!.body;
+  const { position, rotation } = getBoxBodyPose(world, body, sensors.frames);
+  // A round-off at the edge of an empty region can decide a host veto.
+  // Match the single-precision rotation of the center and the |R|h extent.
+  const f = Math.fround;
+  const w = f(rotation[0]!);
+  const v = rotation.slice(1).map(f);
+  const local = outer.min.map((lo, i) => 0.5 * f(outer.max[i]! + lo));
+  const half = outer.min.map((lo, i) => 0.5 * f(outer.max[i]! - lo));
+  function crossPart(p: number[], i: number) {
+    const j = (i + 1) % 3,
+      k = (i + 2) % 3;
+    return f(f(v[j]! * p[k]!) - f(v[k]! * p[j]!));
+  }
+  const spin = local.map((x, i) => f(crossPart(local, i) + f(w * x)));
+  const min: [number, number, number] = [0, 0, 0],
+    max: [number, number, number] = [0, 0, 0];
+  for (let i = 0; i < 3; i++) {
+    const center = f(f(position[i]!) + f(local[i]! + 2 * crossPart(spin, i)));
+    const j = (i + 1) % 3,
+      k = (i + 2) % 3;
+    const x = v[i]!,
+      y = v[j]!,
+      z = v[k]!;
+    const row = [0, 0, 0];
+    row[i] = f(1 - 2 * f(f(y * y) + f(z * z)));
+    row[j] = 2 * f(f(x * y) - f(w * z));
+    row[k] = 2 * f(f(x * z) + f(w * y));
+    const extent = row.reduce((sum, value, axis) => f(sum + f(Math.abs(value) * half[axis]!)), 0);
+    min[i] = f(center - extent);
+    max[i] = f(center + extent);
+  }
+  return pad({ min, max }, speculative, false);
+}
+
 export class SpatialDiscovery {
   readonly state: Discovery;
   private readonly trees: ProxyTree[];
@@ -211,7 +262,9 @@ export class SpatialDiscovery {
     private readonly parts: ReadonlyMap<bigint, ColliderHandle[]>,
     initial?: Discovery,
     order?: ReadonlyMap<BodyHandle, readonly bigint[]>,
-    private readonly awake?: AwakeOrder
+    private readonly awake?: AwakeOrder,
+    private readonly sensors?: SpatialParents,
+    private readonly launches?: Map<ColliderHandle, Aabb>
   ) {
     this.state = initial ??
       world.solver.box3D?.discovery ?? { trees: [empty(), empty(), empty()], moves: [] };
@@ -286,6 +339,7 @@ export class SpatialDiscovery {
     if (!this.moves.has(h)) this.moves.set(h, this.state.moves.push(h) - 1);
   }
   private release(h: ColliderHandle) {
+    this.launches?.delete(h);
     const leaf = this.leaves.get(h);
     if (!leaf) return;
     this.trees[leaf.tree]!.drop(leaf.id);
@@ -315,11 +369,10 @@ export class SpatialDiscovery {
     const kind = getBodyType(this.world, c.body);
     const type = kind === 'static' ? 0 : kind === 'dynamic' ? 2 : 1;
     const tree = this.trees[type]!;
-    const box = compoundEventBounds(
-      this.world,
-      handles,
-      this.world.dims === 2 ? Math.fround(0.02) : 0.02
-    );
+    if (move !== 'integrate') this.launches?.delete(h);
+    const box = this.sensors
+      ? this.spatialBox(handles)
+      : compoundEventBounds(this.world, handles, this.world.dims === 2 ? Math.fround(0.02) : 0.02);
     if (
       leaf &&
       leaf.tree === type &&
@@ -327,7 +380,11 @@ export class SpatialDiscovery {
       containsBox(tree.tree.nodes.get(leaf.id)!.bounds, box)
     )
       return;
-    const fat = pad(box, type === 0 ? 0.02 : boxPadding(c), this.world.dims === 2);
+    // Newly inserted static shapes use a second speculative margin.
+    // SetTransform uses the shape's own margin when the old proxy no longer fits.
+    const fixed = type === 0 && (!this.sensors || move !== 'shift');
+    const margin = fixed ? 0.02 : this.sensors?.filters.get(h)?.compound ? 0.05 : boxPadding(c);
+    const fat = pad(box, margin, this.world.dims === 2);
     if (!leaf || leaf.tree !== type || move === 'insert') {
       if (leaf) this.release(h);
       this.leaves.set(h, { tree: type, id: tree.add(h, fat) });
@@ -407,9 +464,33 @@ export class SpatialDiscovery {
       this.state.moves.length = 0;
     }
   }
-  /** Sensors query the final speculative bounds against the three fat trees. */
+  private spatialBox(handles: readonly ColliderHandle[]) {
+    return (
+      this.launches?.get(handles[0]!) ?? spatialSensorBounds(this.world, handles, this.sensors!)
+    );
+  }
+  /** A convex source begins with its last recorded shape box. Its arrival
+   * box is tight, including when it will later be clipped by an impact. */
+  sourceBox(h: ColliderHandle, end: boolean) {
+    if (!this.sensors || !this.launches) return;
+    return end ? spatialSensorBounds(this.world, [h], this.sensors, 0) : this.spatialBox([h]);
+  }
+  /** The sweep closure has captured the previous launch boxes. Ordinary
+   * motion, transform edits and clipped sweeps all restore padding. */
+  beginMotion() {
+    this.launches?.clear();
+  }
+  freeArrival(body: BodyHandle) {
+    if (!this.launches || !this.sensors) return;
+    for (const handles of this.members.get(body) ?? [])
+      if (this.leaves.has(handles[0]!))
+        this.launches.set(handles[0]!, spatialSensorBounds(this.world, handles, this.sensors, 0));
+  }
+  /** Sensors query the final shape bounds against the three fat trees. */
   *sensorTargets(handles: readonly ColliderHandle[]) {
-    const box = compoundEventBounds(this.world, handles, Math.fround(0.02));
+    const box = this.sensors
+      ? this.spatialBox(handles)
+      : compoundEventBounds(this.world, handles, Math.fround(0.02));
     for (const tree of this.trees) yield* tree.query(box);
   }
   /** A native custom filter sees an outer proxy even when all its children miss.
@@ -427,7 +508,9 @@ export class SpatialDiscovery {
       // bullets run. Preview the same enlargement as finish() below.
       if (leaf.tree !== 0) {
         const planar = this.world.dims === 2;
-        const moved = compoundEventBounds(this.world, handles, planar ? Math.fround(0.02) : 0.02);
+        const moved = this.sensors
+          ? this.spatialBox(handles)
+          : compoundEventBounds(this.world, handles, planar ? Math.fround(0.02) : 0.02);
         if (!containsBox(bounds, moved)) bounds = pad(moved, boxPadding(c), planar);
       }
       index.upsert(h, bounds);

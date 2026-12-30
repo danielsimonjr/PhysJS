@@ -1,7 +1,7 @@
 /** One independent actuator and joint, using ROS Control's signed reduction. */
 import { getJointCoordinate } from './joints/joints';
 import type { UrdfRobot } from './urdf';
-import { commandUrdfMotor, type UrdfMotorCommand } from './urdf-motor';
+import { driveUrdfMotor, type UrdfMotorCommand } from './urdf-motor';
 import { rejectUnknownKeys, requireRecord } from './world/validate';
 
 export interface UrdfTransmission {
@@ -83,7 +83,7 @@ export function commandUrdfActuator(
   command?: UrdfMotorCommand
 ) {
   const tx = transmission(robot, actuator);
-  if (command === undefined) return commandUrdfMotor(robot, tx.joint);
+  if (command === undefined) return driveUrdfMotor(robot, tx.joint, undefined, tx.reduction);
   requireRecord('URDF actuator', command);
   const { target, mode, maxEffort } = command;
   rejectUnknownKeys(
@@ -103,10 +103,14 @@ export function commandUrdfActuator(
         : check(target * n);
   if (maxEffort !== undefined && !(Number.isFinite(maxEffort) && maxEffort >= 0))
     throw new RangeError('invalid actuator effort limit');
-  const limited = commandUrdfMotor(robot, tx.joint, {
-    ...command,
-    target: request,
-    ...(maxEffort !== undefined && { maxEffort: check(maxEffort * Math.abs(n)) }),
-  })!;
-  return mode === 'effort' ? limited / n : limited * n;
+  return driveUrdfMotor(
+    robot,
+    tx.joint,
+    {
+      ...command,
+      target: request,
+      ...(maxEffort !== undefined && { maxEffort: check(maxEffort * Math.abs(n)) }),
+    },
+    n
+  );
 }

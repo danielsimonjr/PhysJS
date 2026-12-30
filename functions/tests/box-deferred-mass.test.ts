@@ -1,3 +1,4 @@
+import { commandsAfterFrame } from './box-frame';
 import { expect, it } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import {
@@ -9,7 +10,6 @@ import {
   getLinearVelocity,
   getMass,
   getPosition,
-  inspectBoxRecording,
   replayBoxCommands,
   replayBoxRecording,
   restore,
@@ -20,22 +20,6 @@ import {
 import native from './fixtures/deferred-mass.json';
 
 const stored = (index: number) => (BigInt(index) << 32n) | 1n;
-
-// Retain the native registry and commands following an interior checkpoint.
-// All shape, body and event bindings still match the initial image at frame 3.
-function tail(data: Buffer, index: number) {
-  const { dims, snapshotBytes } = inspectBoxRecording(data);
-  const begin = (dims === 2 ? 32 : 48) + snapshotBytes;
-  let offset = begin;
-  while (index) {
-    const header = data.readUint32LE(offset);
-    offset += 4 + (header >>> 8);
-    if ((header & 255) === 0x80) index--;
-  }
-  const remaining = Buffer.concat([data.subarray(0, begin), data.subarray(offset)]);
-  if (dims === 3) remaining.writeBigUInt64LE(data.readBigUInt64LE(32) - BigInt(offset - begin), 32);
-  return remaining;
-}
 
 for (const dims of [2, 3] as const) {
   const name = `Box${dims}D` as const;
@@ -130,7 +114,7 @@ for (const dims of [2, 3] as const) {
     seekFrame(expected.world, expected.history, 3);
     const saved = snapshot(expected.world);
     const bindings = structuredClone(expected.massHistory.get(3)!);
-    const commands = tail(bytes, 3);
+    const commands = commandsAfterFrame(bytes, 3);
     for (const advance of [step, createWasmStepper()]) {
       const restored = structuredClone(initial.world);
       restore(restored, saved);

@@ -656,6 +656,19 @@ describe('ROS Control SimpleTransmission', () => {
         expect(getJoint(robot.world, h)?.motor).toBeUndefined();
       }
     });
+  it('rejects an unrepresentable actuator speed without replacing the motor', () => {
+    const robot = importUrdf(model('revolute', binding('1e308')));
+    commandUrdfMotor(robot, 'base-tool', { mode: 'speed', target: 0.5, maxEffort: 1 });
+    const before = checksum(robot.world);
+    expect(() =>
+      commandUrdfActuator(robot, 'drive', { mode: 'position', target: 1.25, dt: 0.1 })
+    ).toThrow('transmission output');
+    expect(checksum(robot.world)).toBe(before);
+    expect(getJoint(robot.world, robot.joints.get('base-tool')!)?.motor).toEqual({
+      speed: 0.5,
+      maxEffort: 1,
+    });
+  });
   it('rejects ambiguous, unsupported and invalid bindings before use', () => {
     for (const tx of [
       [binding(), binding()],

@@ -31,7 +31,7 @@ export function deferredSweeps(
   factors: ReadonlyMap<BodyHandle, number>,
   accepts: ReturnType<typeof boxContactFilter>,
   preContinuous?: ContinuousOptions['preContinuous'],
-  sensors?: BoxEvents
+  sensors?: Pick<BoxEvents, 'wantsSensor'>
 ) {
   const extents = boxExtents(world);
   const margin = world.solver.options?.contactMargin ?? SOLVER_DEFAULTS.contactMargin;
@@ -72,10 +72,15 @@ export function deferredSweeps(
     // collide with their corrected poses, never with another bullet.
     const tree = createDynamicTree<ColliderHandle>();
     const planes: ColliderHandle[] = [];
+    const movingTargets: ColliderHandle[] = [];
     for (const [h, c] of world.colliders.byHandle) {
       if (!activeCollider(world, c) || (c.sensor && !sensors) || bullet(c.body)) continue;
       if (isHalfSpace(c.shape)) planes.push(h);
-      else tree.upsert(h, colliderAabb(world, c, slop));
+      else {
+        tree.upsert(h, colliderAabb(world, c, slop));
+        // Attached sensors are targets too, even though they never initiate a sweep.
+        if (fast.has(c.body)) movingTargets.push(h);
+      }
     }
     for (const bullets of [false, true]) {
       for (const [a, pose] of starts) {
@@ -134,10 +139,9 @@ export function deferredSweeps(
         );
       }
       if (!bullets)
-        for (const h of starts.keys()) {
+        for (const h of movingTargets) {
           const c = world.colliders.byHandle.get(h)!;
-          if (!bullet(c.body) && (fast.get(c.body)?.fraction ?? 1) < 1)
-            tree.upsert(h, colliderAabb(world, c, slop));
+          if (fast.get(c.body)!.fraction < 1) tree.upsert(h, colliderAabb(world, c, slop));
         }
     }
     for (const [body, list] of hits) {

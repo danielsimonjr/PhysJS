@@ -1,4 +1,6 @@
 /** Two-sided contact of thickened bilinear midsurfaces. */
+import { cross } from '../collision/vector';
+import { capsuleMotion, type CapsuleWitness } from './shell-capsule';
 import { fields, scalar } from './common';
 import type { CohesiveResponse, Panel } from './cohesive';
 import { InvalidDeformation } from './nonlinear';
@@ -285,7 +287,8 @@ export function contactStation(
   oldQ: Float64Array,
   q: Float64Array,
   internal: Float64Array,
-  add: SpatialAdd
+  add: SpatialAdd,
+  witness?: CapsuleWitness
 ) {
   const { u, v, weights, delta, distance: d } = foot;
   const thickness = source.radius + target.radius;
@@ -321,6 +324,7 @@ export function contactStation(
   const invU = freeU ? (freeV ? bb / det : 1 / aa) : 0;
   const invV = freeV ? (freeU ? aa / det : 1 / bb) : 0;
   const invUV = freeU && freeV ? -ab / det : 0;
+  const motion = witness && capsuleMotion(witness, delta, weights, a, b, nu, nv, invU, invV, invUV);
   const cols = [];
   for (const side of [source, target])
     for (const [i, id] of side.panel.nodes.entries()) {
@@ -336,20 +340,47 @@ export function contactStation(
     }
   const du: number[] = [],
     dv: number[] = [];
-  for (const i of cols) {
-    const su = invU * i.ru + invUV * i.rv,
-      sv = invUV * i.ru + invV * i.rv;
-    if (opt.friction) {
-      du.push(-su);
-      dv.push(-sv);
+  if (motion) {
+    // Force on the capsule at the selected material point along the
+    // spine. The generalized moment includes the moving lever arm.
+    const nodes = [...source.panel.nodes, ...target.panel.nodes];
+    const base = 6 * nodes[0]! + 3;
+    const moment = cross(motion.arm, force);
+    for (const k of xyz) internal[base + k]! -= moment[k]!;
+    for (const [j, { U, V, dr, dArm }] of motion.cols.entries()) {
+      const column = 6 * nodes[Math.floor(j / 6)]! + (j % 6);
+      const depth = -inner(normal, dr);
+      const dforce = xyz.map(
+        (k) =>
+          area * (normal[k]! * law.slope * depth + (pressure * (dr[k]! + normal[k]! * depth)) / d)
+      );
+      const rotate = cross(dArm, force),
+        turn = cross(motion.arm, dforce);
+      for (const k of xyz) add(base + k, column, -rotate[k]! - turn[k]!);
+      for (const [i, node] of nodes.entries()) {
+        const w = i ? weights[i - 1]! : -1;
+        const dw = i ? nu[i - 1]! * U + nv[i - 1]! * V : 0;
+        for (const k of xyz) {
+          const value = w * dforce[k]! + dw * force[k]!;
+          if (value !== 0) add(6 * node + k, column, value);
+        }
+      }
     }
-    for (const j of cols) {
-      const h = (i.axis === j.axis ? i.w * j.w : 0) - su * j.ru - sv * j.rv;
-      const axial = normal[i.axis]! * normal[j.axis]! * i.w * j.w;
-      const value = area * ((pressure / d) * (axial - h) + law.slope * axial);
-      if (value !== 0) add(i.index, j.index, value);
+  } else
+    for (const i of cols) {
+      const su = invU * i.ru + invUV * i.rv,
+        sv = invUV * i.ru + invV * i.rv;
+      if (opt.friction) {
+        du.push(-su);
+        dv.push(-sv);
+      }
+      for (const j of cols) {
+        const h = (i.axis === j.axis ? i.w * j.w : 0) - su * j.ru - sv * j.rv;
+        const axial = normal[i.axis]! * normal[j.axis]! * i.w * j.w;
+        const value = area * ((pressure / d) * (axial - h) + law.slope * axial);
+        if (value !== 0) add(i.index, j.index, value);
+      }
     }
-  }
   const sourcePoint = (sample.n.length === 1 ? source.x[0]! : weighted(sample.n, source.x)).map(
     (x, j) => x + origin[j]!
   );
@@ -381,7 +412,7 @@ export function contactStation(
       dt,
       source,
       target,
-      { nu, nv, a, b, du, dv },
+      { nu, nv, a, b, du, dv, motion },
       oldQ,
       q,
       internal,

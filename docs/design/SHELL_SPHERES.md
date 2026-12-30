@@ -2,6 +2,8 @@
 
 A small indenter can strike the middle of a large panel and miss every integration station. Add `sphereContact` to a [spatial shell](SPATIAL_SHELLS.md) to test a sphere against the entire moving panel, including free edges, corners and the back face. The solver can integrate a sphere in the same nonlinear system as the shell or transfer contact forces and moments to rigid bodies in a 3D PhysJS world.
 
+Add [a capsule half-axis](SHELL_CAPSULES.md) for a finite cylindrical section, rounded caps and rotation-aware sweeps.
+
 ## Try a sphere striking a cantilever
 
 Run `bun run build` and `bun examples/shell-sphere.ts`. The [example](../../examples/shell-sphere.ts) loads a [one-panel strip](../../examples/shell-sphere.yaml) clamped along x = 0. A 250 g sphere starts 1 mm above the top face and moves along −z at 1 m/s. The force pushes the shell downward and the sphere upward. There is no gravity. These results use the sparse shell solver and a rigid body in a World with 0.5 ms steps.

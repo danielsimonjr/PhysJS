@@ -72,6 +72,7 @@ interface Face {
   previous: V[];
 }
 interface Projection {
+  motion?: ReturnType<typeof import('./shell-capsule').capsuleMotion> | undefined;
   nu: V;
   nv: V;
   /** Derivatives of free projection parameters, ordered by node then translation axis. */
@@ -100,7 +101,7 @@ export function shearResponse(
   add: SpatialAdd
 ): ShellContactShear {
   const { sourceWeights: ns, targetWeights: nt, normal: n, area, gap } = point;
-  const { nu, nv, a, b, du, dv } = projection;
+  const { nu, nv, a, b, du, dv, motion } = projection;
   const h = source.radius + target.radius,
     d = h + gap,
     r = scale(n, d);
@@ -148,6 +149,7 @@ export function shearResponse(
   const k = sliding ? cap / length : modulus;
   const force = scale(z, -area * k);
   const moment = cross(r, force);
+  const leverage = motion && cross(motion.arm, force);
   const extension = elastic ? scale(z, k / kt) : [0, 0, 0];
   const carriedOld = tangential(transport(old), n);
   const transportLoss = 0.5 * kt * Math.max(0, inner(old, old) - inner(carriedOld, carriedOld));
@@ -166,6 +168,7 @@ export function shearResponse(
       const i = 6 * row.node + axis;
       internal[i]! += row.w * force[axis]!;
       internal[i + 3]! += row.alpha * moment[axis]!;
+      if (leverage && row.onSource) internal[i + 3]! -= leverage[axis]!;
     }
 
   // Directional derivative of the transported relative material vector.
@@ -174,20 +177,25 @@ export function shearResponse(
     for (const axis of xyz)
       for (const spin of [false, true]) {
         const at = 3 * j + axis;
-        const U = spin ? 0 : du[at]!,
-          V = spin ? 0 : dv[at]!;
+        const slide = motion?.cols[6 * j + axis + (spin ? 3 : 0)];
+        const U = slide ? slide.U : spin ? 0 : du[at]!,
+          V = slide ? slide.V : spin ? 0 : dv[at]!;
         const dN = nu.map((x, i) => x * U + nv[i]! * V);
         const e = xyz.map((i) => (i === axis ? 1 : 0));
-        const dr = spin ? [0, 0, 0] : plus(plus(scale(e, -col.w), a, -U), b, -V);
+        const dr = slide ? slide.dr : spin ? [0, 0, 0] : plus(plus(scale(e, -col.w), a, -U), b, -V);
         const depth = -inner(n, dr);
         const dn = scale(plus(dr, n, depth), 1 / d);
         let change: V;
-        if (spin) change = scale(cross(e, col.trial), col.alpha);
+        if (spin && !slide) change = scale(cross(e, col.trial), col.alpha);
         else {
           const df =
             elastic && previousGap > 0 ? (previousGap * depth) / (gap - previousGap) ** 2 : 0;
-          const drel = plus(scale(plus(scale(oldU, U), oldV, V), fraction), r0, -df);
+          let drel = plus(scale(plus(scale(oldU, U), oldV, V), fraction), r0, -df);
+          // When the barrel witness slides, the old material point also
+          // changes. Its coordinate is fixed in the previous frame.
+          if (slide) drel = plus(drel, slide.dOldArm, -fraction);
           change = transport(drel);
+          if (spin) change = plus(change, cross(e, col.trial), col.alpha);
           for (const i of rows)
             if (!i.onSource) change = plus(change, i.trial, i.factor * dN[i.j]!);
         }
@@ -204,6 +212,11 @@ export function shearResponse(
         const dforce = scale(plus(scale(dz, k), z, dk), -area);
         const dm = plus(cross(dr, force), cross(r, dforce));
         const column = 6 * col.node + axis + (spin ? 3 : 0);
+        if (motion && slide) {
+          const dmArm = plus(cross(slide.dArm, force), cross(motion.arm, dforce));
+          const base = 6 * rows[0]!.node + 3;
+          for (const k of xyz) if (dmArm[k] !== 0) add(base + k, column, -dmArm[k]!);
+        }
         for (const row of rows) {
           const dw = row.onSource ? 0 : dN[row.j]!;
           for (const k of xyz) {

@@ -210,7 +210,7 @@ export function stepCoupledShell(
       const body = bound.get(p.node);
       if (body === undefined) continue;
       const load = byBody.get(body)!;
-      const moment = cross(sub(p.center, getPosition(w, body)), p.force);
+      const moment = cross(sub(p.spine?.position ?? p.center, getPosition(w, body)), p.force);
       load.force = add(load.force, p.force);
       load.torque = add(load.torque, p.shear ? add(moment, p.shear.sourceMoment) : moment);
       if (![...load.force, ...load.torque].every(Number.isFinite))

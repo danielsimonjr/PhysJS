@@ -68,7 +68,7 @@ export interface PanelFoot {
 }
 
 /** Global minimum on a nondegenerate patch, including all edges and vertices. */
-export function closestPanel(x: V[]): PanelFoot {
+export function closestPanel(x: V[], projected?: PanelFoot[]): PanelFoot {
   const a = x[0]!,
     b = add(x[1]!, a, -1),
     c = add(x[3]!, a, -1),
@@ -79,13 +79,15 @@ export function closestPanel(x: V[]): PanelFoot {
     const weights = [(1 - u) * (1 - v), u * (1 - v), u * v, (1 - u) * v];
     const delta = weighted(weights, x),
       distance = length(delta);
-    if (!best || distance < best.distance) best = { u, v, weights, delta, distance };
+    const item = { u, v, weights, delta, distance };
+    projected?.push(item);
+    if (!best || distance < best.distance) best = item;
   }
   for (const s of [0, 1]) {
     const ab = add(b, d, s),
       ac = add(c, d, s);
-    consider(clamp(-inner(add(a, c, s), ab) / inner(ab, ab)), s);
-    consider(s, clamp(-inner(add(a, b, s), ac) / inner(ac, ac)));
+    consider(inner(ab, ab) ? clamp(-inner(add(a, c, s), ab) / inner(ab, ab)) : 0, s);
+    consider(s, inner(ac, ac) ? clamp(-inner(add(a, b, s), ac) / inner(ac, ac)) : 0);
   }
   // For y = a + bu + cv + duv, minimize |y|² in u at each v.
   // u=A(v)/B(v), B=|b+dv|². After clearing B², y·y_v=0
@@ -116,22 +118,23 @@ export function closestPanel(x: V[]): PanelFoot {
 /** Split along the second-to-fourth corner diagonal. Each triangle has
  * a planar interior and three segments, including the shared diagonal.
  * A tie contributes once. Report parent natural coordinates in [0,1]. */
-export function closestTriangles(x: V[]): PanelFoot {
+export function closestTriangles(x: V[], projected?: PanelFoot[]): PanelFoot {
   const zero = [0, 0, 0, 0];
   const direction = (i: number, j: number) => zero.map((_, k) => (k === i ? -1 : k === j ? 1 : 0));
   let best: PanelFoot | undefined;
   function candidate(weights: V, du: V, dv: V) {
     const delta = weighted(weights, x),
       distance = length(delta);
-    if (!best || distance < best.distance)
-      best = {
-        weights,
-        delta,
-        distance,
-        linear: { du, dv },
-        u: weights[1]! + weights[2]!,
-        v: weights[2]! + weights[3]!,
-      };
+    const item = {
+      weights,
+      delta,
+      distance,
+      linear: { du, dv },
+      u: weights[1]! + weights[2]!,
+      v: weights[2]! + weights[3]!,
+    };
+    projected?.push(item);
+    if (!best || distance < best.distance) best = item;
   }
   for (const [i, j, k] of [
     [0, 1, 3],
@@ -146,7 +149,10 @@ export function closestTriangles(x: V[]): PanelFoot {
       bb = inner(b, b),
       ab = inner(a, b),
       det = aa * bb - ab * ab;
-    if (!(det > 1e-14 * aa * bb)) throw new InvalidDeformation('Degenerate shell contact triangle');
+    if (!(det > 1e-14 * aa * bb)) {
+      if (projected) continue; // The axis projection may collapse a valid triangle onto a line.
+      throw new InvalidDeformation('Degenerate shell contact triangle');
+    }
     const da = -inner(a, origin),
       db = -inner(b, origin);
     const r = (bb * da - ab * db) / det,
@@ -168,7 +174,7 @@ export function closestTriangles(x: V[]): PanelFoot {
   ] as const) {
     const directionAlong = direction(i, j),
       a = weighted(directionAlong, x);
-    const t = Math.min(1, Math.max(0, -inner(a, x[i]!) / inner(a, a)));
+    const t = inner(a, a) ? Math.min(1, Math.max(0, -inner(a, x[i]!) / inner(a, a))) : 0;
     candidate(
       zero.map((_, l) => (l === i ? 1 - t : l === j ? t : 0)),
       t > 0 && t < 1 ? directionAlong : zero,

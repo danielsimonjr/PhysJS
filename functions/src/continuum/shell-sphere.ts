@@ -1,6 +1,8 @@
-/** Rigid spheres integrated in the same six-degree-of-freedom system as
- * a flexible shell. Contact acts directly on the bilinear panel. */
-import { fields, scalar } from './common';
+/** Rigid spheres and capsules integrated in the same six-degree-of-freedom
+ * system as a flexible shell. */
+import { quaternionRotate } from '@danielsimonjr/mathts-functions';
+import { fields, scalar, vector } from './common';
+import { closestCapsule, checkCapsuleSweep, type CapsuleFoot } from './shell-capsule';
 import {
   contactBox,
   contactStation,
@@ -15,17 +17,21 @@ import { checkPanelSweep, closestPanel, closestTriangles } from './shell-distanc
 import type { SpatialAdd } from './spatial-linear';
 import type { Panel } from './cohesive';
 
-/** A spherical body centered at a dedicated spatial node. The node
- * supplies its mass, support and loading, with inertia 2mR²/5 by default. */
+/** A sphere or capsule centered at a dedicated spatial node. The node
+ * supplies mass, support and loads. A sphere defaults to inertia 2mR²/5. */
 export interface ShellSphere {
   readonly node: number;
   readonly radius: number;
-  /** Zero-based panel indices excluded from contact with this sphere. */
+  /** Optional capsule. Vector from center to one end of the cylindrical
+   * section in the node's local frame, in metres. Nonzero. Supply explicit
+   * scalar inertia for a massive capsule node or bind it to a World body. */
+  readonly halfAxis?: readonly number[];
+  /** Zero-based panel indices excluded from contact with this probe. */
   readonly exclude?: readonly number[];
 }
 
-/** Rigid sphere to shell contact. Stiffnesses and dashpots are per
- * sphere, in N-based units in place of Pa-based surface coefficients. */
+/** Rigid sphere or capsule to shell contact. Stiffnesses and dashpots are per
+ * probe, in N-based units in place of Pa-based surface coefficients. */
 export interface ShellSphereContact extends Pick<ShellSelfContact, 'law' | 'friction' | 'memory'> {
   /** Normal stiffness in N/m for Hooke or N/m^(3/2) for Hertz. */
   readonly normalStiffness: number;
@@ -42,16 +48,19 @@ export interface ShellSphereContact extends Pick<ShellSelfContact, 'law' | 'fric
   readonly spheres: readonly ShellSphere[];
 }
 
-/** Force on the sphere at a single closest point on a panel. */
+/** Force on a probe at a single closest point on a panel. */
 export interface ShellSpherePoint extends Omit<
   ShellContactPoint,
   'source' | 'sourceWeights' | 'station' | 'area' | 'pressure' | 'sourcePoint'
 > {
   /** Index in sphereContact.spheres. */
   sphere: number;
-  /** Spatial node at the sphere center. */
+  /** Spatial node at the sphere or capsule center. */
   node: number;
   center: number[];
+  /** Active point on the capsule spine, when configured. Parameter in
+   * [-1,1]. The frictional source moment is measured about this point. */
+  spine?: { position: number[]; parameter: number; feature: 'cap' | 'barrel' | 'parallel' };
   /** Nonnegative compressive force in N before tangential friction. */
   normalForce: number;
 }
@@ -91,7 +100,7 @@ export function readSphereContact(
     throw new TypeError('Expected a nonempty sphere list');
   const used = new Set<number>();
   const spheres = Array.from(given, (sphere: ShellSphere) => {
-    fields('shell sphere', sphere, ['node', 'radius', 'exclude']);
+    fields('shell sphere', sphere, ['node', 'radius', 'halfAxis', 'exclude']);
     const { node, radius, exclude = [] } = sphere;
     if (!Number.isInteger(node) || node < 0 || node >= nodes || used.has(node))
       throw new RangeError('Expected a distinct node for each shell contact sphere');
@@ -103,7 +112,14 @@ export function readSphereContact(
       Array.from(exclude).some((i) => !Number.isInteger(i) || i < 0 || i >= panels)
     )
       throw new RangeError('Expected distinct shell panel exclusions');
-    return { node, radius, exclude: exclude.slice() };
+    const halfAxis =
+      sphere.halfAxis === undefined ? undefined : vector('capsule halfAxis', sphere.halfAxis);
+    if (halfAxis) {
+      const h = scalar('capsule half length', Math.hypot(...halfAxis));
+      scalar('capsule radius bound', radius + h);
+      if (h < 1e-12 * radius) throw new RangeError('Use a sphere for a vanishing capsule halfAxis');
+    }
+    return { node, radius, exclude: exclude.slice(), ...(halfAxis && { halfAxis }) };
   });
   const { subdivisions: _n, exclude: _skip, ...law } = readSelfContact(settings, panels);
   return { spheres, surface, ...law };
@@ -116,26 +132,39 @@ export function initializeSpheres(
   massless: Set<number>
 ) {
   const connected = new Set(panels.flatMap((p) => p.nodes));
-  for (const { node, radius } of opt.spheres) {
+  for (const { node, radius, halfAxis } of opt.spheres) {
     if (connected.has(node)) throw new RangeError('A rigid sphere node cannot be a shell corner');
     if (!mass[6 * node] && !mass[6 * node + 3]) {
       massless.add(node);
       continue;
     }
     const m = scalar('sphere mass', mass[6 * node]!);
+    if (halfAxis && !mass[6 * node + 3]) throw new RangeError('Supply an explicit capsule inertia');
     if (!mass[6 * node + 3]) mass.fill(0.4 * m * radius * radius, 6 * node + 3, 6 * node + 6);
   }
 }
 
 const xyz = [0, 1, 2];
+const orientation = (q: Float64Array, node: number) =>
+  Array.from(q.subarray(4 * node, 4 * node + 4));
 function search(s: Model, opt: ShellSphereContact, u: Float64Array, swept: boolean) {
   const history = !!(opt.friction || opt.normalDamping);
   const panels = s.elements.map((p, i) => ({
     ...contactBox(s, p, i, -p.section.layers[0]!.bottom, u, swept, history),
     sphere: false,
   }));
-  const spheres = opt.spheres.map(({ node, radius }, i) => ({
-    ...contactBox(s, { nodes: [node] }, i, radius, u, swept, history),
+  const spheres = opt.spheres.map(({ node, radius, halfAxis }, i) => ({
+    // A conservative bound for any intermediate orientation.
+    ...contactBox(
+      s,
+      { nodes: [node] },
+      i,
+      halfAxis ? radius + Math.hypot(...halfAxis) : radius,
+      u,
+      swept,
+      history
+    ),
+    radius,
     sphere: true,
   }));
   const boxes = [...panels, ...spheres];
@@ -206,15 +235,18 @@ export function assembleSphereContact(
   }
   for (const source of spheres) {
     const prior = previous[source.i]!;
-    const hits: Hit[] = [];
+    const hits: (Hit & { spine?: CapsuleFoot })[] = [];
+    const { node, halfAxis } = opt.spheres[source.i]!;
+    const axis = halfAxis && quaternionRotate(orientation(q, node), [...halfAxis]);
+    const previousAxis = halfAxis && quaternionRotate(orientation(s.rotation, node), [...halfAxis]);
     for (const i of source.neighbors) {
       const target = panels[i]!,
         h = source.radius + target.radius;
-      const foot = (opt.surface === 'triangles' ? closestTriangles : closestPanel)(
-        relative(target.x, source.x[0]!)
-      );
+      const x = relative(target.x, source.x[0]!);
+      const spine = axis && closestCapsule(x, axis, opt.surface === 'triangles');
+      const foot = spine ?? (opt.surface === 'triangles' ? closestTriangles : closestPanel)(x);
       const gap = foot.distance - h;
-      if (gap < -1e-13 * h) hits.push({ target, foot, gap });
+      if (gap < -1e-13 * h) hits.push({ target, foot, gap, ...(spine && { spine }) });
     }
     hits.sort((a, b) => a.gap - b.gap || a.target.i - b.target.i);
     const used = new Set<number>();
@@ -226,20 +258,51 @@ export function assembleSphereContact(
       if (id < 0)
         id = prior.findIndex((p) => panels[p.target]!.panel.nodes.some((n) => nodes.includes(n)));
       const old = id < 0 ? undefined : prior.splice(id, 1)[0];
+      const { spine } = hit;
+      const witness =
+        spine && axis && previousAxis
+          ? { axis, previousAxis, parameter: spine.parameter, free: spine.feature === 'barrel' }
+          : undefined;
+      // The material point corresponding to this witness had the same
+      // axial parameter in the previous configuration. Its old normal
+      // indentation uses the previous minimum over the entire spine.
+      const sample = witness
+        ? {
+            ...source,
+            x: [source.x[0]!.map((v, j) => v + witness.parameter * witness.axis[j]!)],
+            previous: [
+              source.previous[0]!.map((v, j) => v + witness.parameter * witness.previousAxis[j]!),
+            ],
+          }
+        : source;
+      const firstGap =
+        !old && witness && (opt.normalDamping || opt.friction)
+          ? {
+              gap:
+                closestCapsule(
+                  relative(hit.target.previous, source.previous[0]!),
+                  witness.previousAxis,
+                  opt.surface === 'triangles'
+                ).distance -
+                source.radius -
+                hit.target.radius,
+            }
+          : undefined;
       const { point, law } = contactStation(
-        source,
+        sample,
         0,
         center,
         origin,
         hit,
         opt,
-        old,
+        old ?? firstGap,
         false,
         dt,
         s.rotation,
         q,
         internal,
-        add
+        add,
+        witness
       );
       const {
         source: sphere,
@@ -253,8 +316,11 @@ export function assembleSphereContact(
       points.push({
         ...data,
         sphere,
-        node: source.panel.nodes[0]!,
-        center: centerPosition,
+        node,
+        center: spine ? source.x[0]!.map((v, j) => v + origin[j]!) : centerPosition,
+        ...(spine && {
+          spine: { position: centerPosition, parameter: spine.parameter, feature: spine.feature },
+        }),
         normalForce,
       });
       elastic += law.elastic + (point.shear?.elastic ?? 0);
@@ -266,18 +332,38 @@ export function assembleSphereContact(
   return { points, candidates, elastic, frictionDissipation, dampingDissipation };
 }
 
-/** Check the swept center against the entire moving patch. */
-export function validateSphereSweep(s: Model, opt: ShellSphereContact, u: Float64Array) {
+/** Check the swept center or rotating spine against the entire moving patch. */
+export function validateSphereSweep(
+  s: Model,
+  opt: ShellSphereContact,
+  u: Float64Array,
+  q: Float64Array
+) {
   const { panels, spheres } = search(s, opt, u, true);
   for (const source of spheres)
     for (const i of source.neighbors) {
       const target = panels[i]!;
-      checkPanelSweep(
-        relative(target.start, source.start[0]!),
-        relative(target.x, source.x[0]!),
-        source.radius + target.radius,
-        opt.maxPenetrationFraction ?? 0.9,
-        opt.surface === 'triangles' ? closestTriangles : closestPanel
-      );
+      const start = relative(target.start, source.start[0]!);
+      const end = relative(target.x, source.x[0]!);
+      const { node, halfAxis } = opt.spheres[source.i]!;
+      if (halfAxis)
+        checkCapsuleSweep(
+          start,
+          end,
+          halfAxis,
+          orientation(s.rotation, node),
+          orientation(q, node),
+          source.radius + target.radius,
+          opt.maxPenetrationFraction ?? 0.9,
+          opt.surface === 'triangles'
+        );
+      else
+        checkPanelSweep(
+          start,
+          end,
+          source.radius + target.radius,
+          opt.maxPenetrationFraction ?? 0.9,
+          opt.surface === 'triangles' ? closestTriangles : closestPanel
+        );
     }
 }

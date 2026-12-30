@@ -937,7 +937,7 @@ function law(s: Model, contactStep?: number): SpatialLaw<SpatialShellElementResp
           )
             work.lastContact = response.selfContact;
           if (work.sphereContact && response.sphereContact) {
-            validateSphereSweep(work, work.sphereContact, u);
+            validateSphereSweep(work, work.sphereContact, u, q);
             work.lastSphereContact = response.sphereContact;
           }
           work.plasticHistory.set(response.plasticHistory);

@@ -62,6 +62,7 @@ import { queryKind, readBoxQuery, type BoxQuery } from './box-queries';
 import type { BoxJointState } from './box-joint-image';
 import {
   bindSurfaces,
+  withUnusedSlotZero,
   boxSurface,
   boxMixer,
   coefficients,
@@ -484,18 +485,25 @@ function shapeCommand(
       else masses.pending.delete(first);
       // Switching from a mesh to a primitive redirects all hits to material 0.
       if (surfaces.get(first)?.materialIndex) {
-        const source = handles.find((h) => !surfaces.get(h)?.materialIndex);
-        if (source === undefined)
-          throw new RangeError('shape replacement needs unused material slot zero');
-        const { friction, restitution, rollingResistance } = world.colliders.byHandle.get(source)!;
-        setColliderMaterial(world, first, {
-          friction,
-          restitution,
-          rollingResistance: rollingResistance ?? 0,
-        });
-        const slot = surfaces.get(source);
-        if (slot) surfaces.set(first, slot);
-        else surfaces.delete(first);
+        const saved = surfaces.get(first)?.unusedSlotZero;
+        if (saved) {
+          setColliderMaterial(world, first, coefficients(saved));
+          surfaces.set(first, saved.surface);
+        } else {
+          const source = handles.find((h) => !surfaces.get(h)?.materialIndex);
+          if (source === undefined)
+            throw new RangeError('shape replacement needs unused material slot zero');
+          const { friction, restitution, rollingResistance } =
+            world.colliders.byHandle.get(source)!;
+          setColliderMaterial(world, first, {
+            friction,
+            restitution,
+            rollingResistance: rollingResistance ?? 0,
+          });
+          const slot = surfaces.get(source);
+          if (slot) surfaces.set(first, slot);
+          else surfaces.delete(first);
+        }
       }
       const binding = filters.get(first);
       if (binding?.compound) {
@@ -533,14 +541,24 @@ function shapeCommand(
   } else if (op === 0x51 || op === 0x52) {
     const value = r.number();
     // Native shape setters address slot zero, including on mesh shapes.
-    for (const h of handles)
-      if (!surfaces.get(h)?.materialIndex)
-        setColliderMaterial(world, h, op === 0x51 ? { friction: value } : { restitution: value });
+    const patch = op === 0x51 ? { friction: value } : { restitution: value };
+    for (const h of handles) {
+      const active = surfaces.get(h);
+      if (active?.unusedSlotZero) {
+        surfaces.set(h, withUnusedSlotZero(active, { ...active.unusedSlotZero, ...patch }));
+      } else if (!active?.materialIndex) setColliderMaterial(world, h, patch);
+    }
   } else if (planar && op === 0x53) {
     const id = r.id();
     for (const h of handles) surfaces.set(h, boxSurface(id, [surfaces.get(h)?.tangentSpeed ?? 0]));
   } else if (op === (planar ? 0x54 : 0x53)) {
     const settings = material(r);
+    // A complete setter also restores slot zero on older checkpoints that
+    // only retained the visible material bindings.
+    if (!planar && handles.every((h) => surfaces.get(h)?.materialIndex)) {
+      surfaces.set(first, withUnusedSlotZero(surfaces.get(first)!, settings));
+      return;
+    }
     for (const h of handles) {
       if (surfaces.get(h)?.materialIndex) continue;
       setColliderMaterial(world, h, coefficients(settings));
@@ -802,7 +820,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
   for (const callback of [options.frictionCallback, options.restitutionCallback])
     if (callback !== undefined && typeof callback !== 'function')
       throw new TypeError('expected a Box material callback');
-  const surfaces = bindSurfaces(world, options.surfaces);
+  const surfaces = bindSurfaces(world, options.surfaces, shapeParts);
   const shapeFilters = bindBoxFilters(world, shapeParts, options.shapeFilters);
   const accepts = boxContactFilter(world, shapeFilters, options.customFilter);
   if (

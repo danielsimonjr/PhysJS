@@ -7,6 +7,7 @@ import type {
   ContactManifold,
   World,
 } from '@danielsimonjr/physjs-core';
+import { readMaterial } from './world/colliders';
 import { sub } from './collision/vector';
 import type { ContactMaterial } from './dynamics/solver';
 import { getBoxBodyPose, type BoxBodyFrame } from './box-mass';
@@ -20,6 +21,9 @@ export interface BoxSurface {
   readonly tangentVelocity?: readonly number[];
   /** Slot in a Box3D mesh, height field or compound palette. Defaults to zero. */
   readonly materialIndex?: number;
+  /** Box3D palette entry retained on the first part when no part uses slot zero.
+   * It becomes active on replacement by a sphere or capsule. */
+  readonly unusedSlotZero?: Readonly<NativeMaterial>;
 }
 
 /** A pure friction or restitution mixer. Use a symmetric function since
@@ -56,14 +60,42 @@ export function boxSurface(id: bigint, velocity: readonly number[], materialInde
   });
 }
 
-export function bindSurfaces(world: World, initial?: ReadonlyMap<ColliderHandle, BoxSurface>) {
+/** Preserve material zero without changing the active surface. Clone nested
+ * values so old frames and caller-owned bindings cannot change after edits. */
+export function withUnusedSlotZero(active: BoxSurface, material: NativeMaterial): BoxSurface {
+  const source = material?.surface;
+  if (
+    !active.materialIndex ||
+    !source ||
+    (source.materialIndex !== undefined && source.materialIndex !== 0) ||
+    source.unusedSlotZero !== undefined ||
+    source.tangentSpeed !== undefined ||
+    !Array.isArray(source.tangentVelocity) ||
+    source.tangentVelocity.length !== 3
+  )
+    throw new RangeError('invalid unused material slot zero');
+  const values = coefficients(material);
+  readMaterial(values);
+  const surface = boxSurface(source.userMaterialId, source.tangentVelocity);
+  return Object.freeze({ ...active, unusedSlotZero: Object.freeze({ ...values, surface }) });
+}
+
+export function bindSurfaces(
+  world: World,
+  initial: ReadonlyMap<ColliderHandle, BoxSurface> | undefined,
+  parts: ReadonlyMap<bigint, readonly ColliderHandle[]>
+) {
   const map = new Map<ColliderHandle, BoxSurface>();
   for (const [h, s] of initial ?? []) {
     if (!world.colliders.byHandle.has(h) || !s)
       throw new RangeError('invalid native surface binding');
     const { userMaterialId, tangentSpeed, tangentVelocity, materialIndex } = s;
     if (world.dims === 2) {
-      if (tangentVelocity !== undefined || (materialIndex !== undefined && materialIndex !== 0))
+      if (
+        s.unusedSlotZero !== undefined ||
+        tangentVelocity !== undefined ||
+        (materialIndex !== undefined && materialIndex !== 0)
+      )
         throw new RangeError('invalid planar surface');
       map.set(h, boxSurface(userMaterialId, [tangentSpeed === undefined ? 0 : tangentSpeed]));
     } else {
@@ -73,8 +105,24 @@ export function bindSurfaces(world: World, initial?: ReadonlyMap<ColliderHandle,
           (!Array.isArray(tangentVelocity) || tangentVelocity.length !== 3))
       )
         throw new RangeError('invalid spatial surface');
-      map.set(h, boxSurface(userMaterialId, tangentVelocity ?? [0, 0, 0], materialIndex));
+      const active = boxSurface(userMaterialId, tangentVelocity ?? [0, 0, 0], materialIndex);
+      map.set(
+        h,
+        s.unusedSlotZero === undefined ? active : withUnusedSlotZero(active, s.unusedSlotZero)
+      );
     }
+  }
+  for (const handles of parts.values()) {
+    const saved = handles.find((h) => map.get(h)?.unusedSlotZero !== undefined);
+    if (saved === undefined) continue;
+    if (
+      saved !== handles[0] ||
+      handles.some(
+        (h) =>
+          !map.get(h)?.materialIndex || (h !== saved && map.get(h)?.unusedSlotZero !== undefined)
+      )
+    )
+      throw new RangeError('conflicting material slot zero bindings');
   }
   return map;
 }

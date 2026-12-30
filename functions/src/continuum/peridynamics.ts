@@ -1,6 +1,7 @@
 import { fields, finite, gravity, scalar, vector } from './common';
 import { neighbors } from './neighbors';
 
+/** Node of a nonlocal bond model. */
 export interface PeridynamicNode {
   /** Reference position in m and represented volume in m³. */
   readonly position: readonly number[];
@@ -12,6 +13,7 @@ export interface PeridynamicNode {
   readonly fixed?: readonly boolean[];
 }
 
+/** Parameters and initial geometry for the bond network. */
 export interface PeridynamicsOptions {
   readonly nodes: readonly PeridynamicNode[];
   /** Radius of the reference neighborhood in m. */
@@ -30,6 +32,7 @@ export interface PeridynamicsOptions {
   readonly damping?: number;
 }
 
+/** Interaction between two peridynamic nodes. */
 export interface PeridynamicBond {
   readonly a: number;
   readonly b: number;
@@ -38,6 +41,7 @@ export interface PeridynamicBond {
   readonly stiffness: number;
 }
 
+/** State of the peridynamic bond network. */
 export interface Peridynamics {
   readonly type: 'peridynamics';
   readonly horizon: number;

@@ -477,6 +477,7 @@ function record(world: World, j: Binding): JointRecord {
   };
 }
 
+/** Joint data for the box representation. */
 export class BoxJoints {
   private readonly definitions = new Map<bigint, Binding>();
   readonly handles = new Map<bigint, JointHandle>();

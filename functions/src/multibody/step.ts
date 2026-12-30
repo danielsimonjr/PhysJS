@@ -32,6 +32,7 @@ interface Row {
   upper: number;
 }
 
+/** Constraint rows supplied by the scene. */
 export interface SceneRows {
   bilateral: ProjectionRow[];
   controls: Required<Omit<Row, 'dof'>>[];
@@ -185,12 +186,14 @@ export function solveBox(
   throw new RangeError('multibody constraint solve did not converge');
 }
 
+/** Contribution of a multibody to the motion solve. */
 export interface MotionPart {
   readonly model: Multibody;
   readonly frames: MultibodyFrame[];
   readonly effort: number[];
 }
 
+/** Prepare motion from step duration and joint effort. */
 export function prepareMotion(m: Multibody, h: number, effort: number[], frames: MultibodyFrame[]) {
   return prepareGroupMotion(m, h, frames, [{ model: m, frames, effort }]);
 }
@@ -458,6 +461,7 @@ export function stepMultibody(
   commitStep(m, trial, dt);
 }
 
+/** Create a trial state before committing a step. */
 export function trialState(m: Multibody): Multibody {
   return {
     ...m,
@@ -475,6 +479,7 @@ export function trialState(m: Multibody): Multibody {
   };
 }
 
+/** Apply the accepted trial state to the multibody. */
 export function commitStep(m: Multibody, trial: Multibody, dt: number) {
   prepareCommit(m, trial, dt)();
 }

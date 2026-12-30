@@ -12,22 +12,27 @@ import { closedMesh, partitionMesh, sampleMesh } from './decompose-volume';
 import { validateShape } from './shapes';
 import type { SurfaceOptions } from './terrain';
 
+/** Vertex data accepted by the decomposition routines. */
 export type DecompositionVertices = readonly NumericInput[] | NumericInput;
+/** Shared controls for convex decomposition. */
 export interface DecompositionOptions extends SurfaceOptions {
   readonly density?: number;
   readonly contributesMass?: boolean;
   /** Fail instead of overfilling a gap when a partition needs more pieces. */
   readonly maxConvexHulls?: number;
 }
+/** Controls for splitting a polygon into convex pieces. */
 export interface PolygonDecompositionOptions extends DecompositionOptions {
   /** Disjoint holes strictly inside the outer boundary. Either winding is accepted. */
   readonly holes?: readonly DecompositionVertices[];
 }
+/** Controls for decomposing a mesh. */
 export interface MeshDecompositionOptions extends DecompositionOptions {
   /** Supply 1–512 samples across the longest axis for approximate box packing.
    * Omit for geometric partitioning along the original mesh planes. */
   readonly resolution?: number;
 }
+/** Input options for the supported convex decomposition paths. */
 export type ConvexDecompositionOptions =
   (DecompositionOptions & { readonly dims: 2 }) | (MeshDecompositionOptions & { readonly dims: 3 });
 

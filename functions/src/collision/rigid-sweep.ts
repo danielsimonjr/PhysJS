@@ -93,6 +93,7 @@ export function castMotion(
   return { motion, box, skin };
 }
 
+/** Evaluate a moving pose at the requested time. */
 export function sample(m: Motion, t: number) {
   const center = add(m.pivot, scale(m.move, t));
   if (!t || !m.angle)

@@ -66,6 +66,7 @@ export {
 } from './fluid';
 export { coupleFluid } from './coupling';
 
+/** Supported continuum model instances. */
 export type Continuum =
   | Structure
   | SparseStructure
@@ -82,6 +83,7 @@ export type Continuum =
   | SpatialBeam
   | PlanarBeam;
 
+/** Input description for a continuum model. */
 export type ContinuumScenario =
   | { readonly version: 1; readonly type: 'spatial-shell'; readonly options: SpatialShellOptions }
   | { readonly version: 1; readonly type: 'spatial-beam'; readonly options: SpatialBeamOptions }
@@ -98,6 +100,7 @@ export type ContinuumScenario =
   | { readonly version: 1; readonly type: 'granular'; readonly options: GranularOptions }
   | { readonly version: 1; readonly type: 'fluid'; readonly options: FluidOptions };
 
+/** Construct the model selected by the scenario. */
 export function createContinuum(scenario: ContinuumScenario): Continuum {
   fields('continuum', scenario, ['version', 'type', 'options']);
   if (scenario.version !== 1) throw new RangeError('Expected continuum version 1');
@@ -120,6 +123,7 @@ export function createContinuum(scenario: ContinuumScenario): Continuum {
   );
 }
 
+/** Parse a JSON or YAML scenario and construct the model. */
 export function loadContinuum(text: string, format: 'json' | 'yaml' = 'json'): Continuum {
   if (format === 'json') return createContinuum(JSON.parse(text) as ContinuumScenario);
   if (format !== 'yaml') throw new RangeError('Expected json or yaml');
@@ -129,6 +133,7 @@ export function loadContinuum(text: string, format: 'json' | 'yaml' = 'json'): C
   return createContinuum(doc.toJS({ maxAliasCount: 0 }) as ContinuumScenario);
 }
 
+/** Encode a continuum scenario for storage. */
 export function serializeContinuum(
   scenario: ContinuumScenario,
   format: 'json' | 'yaml' = 'json'

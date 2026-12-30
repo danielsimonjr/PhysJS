@@ -6,6 +6,7 @@ import type { SoftBody } from './soft-body';
 import { simplex } from './soft-volume';
 import { cross, sub } from '../collision/vector';
 
+/** Settings that bind a surface mesh to a soft body. */
 export interface SoftSkinOptions {
   /** Flat world coordinates in the undeformed configuration. */
   readonly vertices: NumericInput;
@@ -19,6 +20,7 @@ export interface SoftSkinOptions {
   readonly tolerance?: number;
 }
 
+/** Settings for a direct skin binding. */
 export interface DirectSkinOptions {
   readonly mode: 'direct';
   /** One particle index per skin vertex. */
@@ -37,6 +39,7 @@ interface Element {
   readonly support: string | readonly (readonly number[])[];
 }
 
+/** Surface mesh binding for a deformable body. */
 export interface SoftSkin {
   readonly body: SoftBody;
   readonly vertices: readonly Binding[];
@@ -51,10 +54,12 @@ function register(skin: SoftSkin) {
   return skin;
 }
 
+/** Check whether a mesh binding exists for the skin. */
 export function boundSkin(skin: SoftSkin) {
   return meshes.has(skin);
 }
 
+/** Build an order-independent key from the face indices. */
 export function faceKey(ids: readonly number[]) {
   return [...ids].sort((a, b) => a - b).join(',');
 }

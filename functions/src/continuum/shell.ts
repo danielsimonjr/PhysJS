@@ -18,6 +18,7 @@ export type {
   ShellLayerResponse,
 } from './laminate';
 
+/** Node of a shell mesh. */
 export interface ShellNode {
   readonly position: readonly number[];
   /** Global translations followed by rotations about global axes. */
@@ -26,6 +27,7 @@ export interface ShellNode {
   readonly load?: readonly number[];
 }
 
+/** Connectivity and material data for a shell element. */
 export interface ShellElement {
   /** Four coplanar corners in perimeter order. */
   readonly nodes: readonly number[];
@@ -37,6 +39,7 @@ export interface ShellElement {
   readonly pressure?: number;
 }
 
+/** Geometry and loading of the shell model. */
 export interface ShellOptions {
   readonly nodes: readonly ShellNode[];
   readonly elements: readonly (ShellElement | LayeredShellElement)[];
@@ -45,6 +48,7 @@ export interface ShellOptions {
   readonly damping?: number;
 }
 
+/** Local geometry of a shell element. */
 export interface Facet extends Section {
   readonly dofs: number[];
   readonly x: number[];
@@ -56,6 +60,7 @@ export interface Facet extends Section {
   readonly shear: number;
 }
 
+/** Assembled shell model. */
 export interface Shell {
   readonly type: 'shell';
   readonly elements: readonly Facet[];
@@ -79,6 +84,7 @@ export const corners = [
 ] as const;
 const row = () => new Array<number>(24).fill(0);
 
+/** Evaluate the shape functions in local coordinates. */
 export function shape(element: Facet, r: number, s: number) {
   const n = corners.map(([a, b]) => ((1 + a * r) * (1 + b * s)) / 4);
   const dr = corners.map(([a, b]) => (a * (1 + b * s)) / 4);
@@ -164,6 +170,7 @@ function isotropic(input: ShellElement): Section {
   ]);
 }
 
+/** Build local element geometry from the corner points. */
 export function facet(input: ShellElement | LayeredShellElement, points: number[][]): Facet {
   fields('shell element', input, [
     'nodes',
@@ -343,6 +350,7 @@ export function shellEnergy(shell: Shell): { kinetic: number; elastic: number } 
   return energy(shell);
 }
 
+/** Shell response at the current displacement. */
 export interface ShellResponse {
   strain: number[];
   curvature: number[];
@@ -371,6 +379,7 @@ export function shellResponse(shell: Shell, r = 0, s = 0): ShellResponse[] {
   });
 }
 
+/** Compute section resultants for the facet. */
 export function resultants(
   e: Facet,
   strain: number[],

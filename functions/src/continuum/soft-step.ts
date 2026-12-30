@@ -29,6 +29,7 @@ import {
 import { surfaceConstraint } from './soft-contact';
 export type { SoftSurfaceContact, SoftSurfaceContactOptions } from './soft-surface';
 
+/** Controls for a soft body time step. */
 export interface SoftStepOptions {
   /** Couple live boundary segments and triangles to rigid colliders. Off by default. */
   readonly surfaceContacts?: boolean | SoftSurfaceContactOptions;
@@ -37,6 +38,7 @@ export interface SoftStepOptions {
   readonly hooks?: StepHooks;
 }
 
+/** Measurements returned by the soft body step. */
 export interface SoftStepReport {
   /** One record per boundary reaction row, only when surfaceContacts is enabled. */
   surfaceContacts?: SoftSurfaceContact[];

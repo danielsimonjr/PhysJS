@@ -9,7 +9,9 @@ import type {
 import { Triplets, solveTangent, sparseControls, type SparseSolveReport } from './sparse-solver';
 import type { Structure } from './structure';
 
+/** Deformation outside the admissible range of the model. */
 export class InvalidDeformation extends RangeError {}
+/** Failure of the nonlinear Newton iteration. */
 export class NewtonFailure extends RangeError {}
 
 interface IncrementLaw<History> {

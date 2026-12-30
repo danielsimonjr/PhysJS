@@ -24,6 +24,7 @@ export interface SoilColliderFootprint {
   readonly velocity?: readonly number[];
 }
 
+/** Collect the shapes that interact with the soil. */
 export function soilShapes(
   world: World,
   body: BodyHandle,

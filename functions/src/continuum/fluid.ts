@@ -1,6 +1,7 @@
 import { neighbors } from './neighbors';
 import { fields, finite, gravity, scalar, vector } from './common';
 
+/** Spatial limits for fluid particles. */
 export interface FluidBounds {
   /** Allowed range of particle centres in metres. */
   readonly min: readonly number[];
@@ -8,6 +9,7 @@ export interface FluidBounds {
   readonly restitution?: number;
 }
 
+/** Initial state and controls for a fluid model. */
 export interface FluidOptions {
   readonly positions: readonly (readonly number[])[];
   readonly velocities?: readonly (readonly number[])[];
@@ -24,6 +26,7 @@ export interface FluidOptions {
   readonly bounds?: FluidBounds;
 }
 
+/** Particle state for the fluid simulation. */
 export interface Fluid {
   readonly type: 'fluid';
   readonly particleMass: number;
@@ -58,6 +61,7 @@ export function sample(
   return { density: finite(density), pressure: finite(pressure) };
 }
 
+/** Validate the fluid options and initialize the particle state. */
 export function createFluid(options: FluidOptions): Fluid {
   fields('fluid', options, [
     'positions',

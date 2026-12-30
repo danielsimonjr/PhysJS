@@ -27,6 +27,7 @@ import { velocityAtPoint } from './dynamics/actions';
 import { getLinearVelocity, getAngularVelocity } from './world/bodies';
 import { readValue } from './world/validate';
 
+/** Pose of an instrument relative to its host. */
 export interface InstrumentMount {
   readonly body: BodyHandle;
   /** Origin in body coordinates, metres. */
@@ -59,6 +60,7 @@ export function instrumentPose(world: World, mount: InstrumentMount): Pose {
   return compose(bodyPose(world, mount.body), local);
 }
 
+/** Inertial measurement for one sample. */
 export interface ImuSample {
   readonly time: number;
   readonly interval: number;
@@ -68,6 +70,7 @@ export interface ImuSample {
   readonly gyroscope: number[];
 }
 
+/** State of an inertial measurement unit. */
 export interface Imu {
   readonly world: World;
   readonly body: BodyHandle;
@@ -112,6 +115,7 @@ export function readImu(imu: Imu): ImuSample {
   return { time: world.time, interval, accelerometer, gyroscope };
 }
 
+/** Ray sampling settings for a scan. */
 export interface ScanOptions {
   /** In radians from +Z toward +X, one entry per column. */
   readonly azimuths: NumericInput;
@@ -122,11 +126,13 @@ export interface ScanOptions {
   readonly groups?: InteractionGroups;
 }
 
+/** Radar sampling and detection settings. */
 export interface RadarOptions extends ScanOptions {
   /** Transmit frequency in Hz for the monostatic Doppler approximation. */
   readonly carrierHz: number;
 }
 
+/** Measurement along a lidar ray. */
 export interface LidarReturn {
   readonly body: BodyHandle;
   readonly collider: ColliderHandle;
@@ -137,6 +143,7 @@ export interface LidarReturn {
   readonly normal: number[];
 }
 
+/** Radar measurement of a detected target. */
 export interface RadarReturn extends LidarReturn {
   /** Target material point velocity minus instrument velocity, expressed in instrument axes. */
   readonly relativeVelocity: number[];
@@ -146,6 +153,7 @@ export interface RadarReturn extends LidarReturn {
   readonly dopplerHz: number;
 }
 
+/** Measurements collected in one sensor scan. */
 export interface ScanFrame<T> {
   readonly time: number;
   readonly width: number;
@@ -224,6 +232,7 @@ function scan<T>(
   return { time: world.time, width: az.length, height: el.length, returns };
 }
 
+/** Cast the lidar scan rays and collect their returns. */
 export function scanLidar(
   world: World,
   mount: InstrumentMount,
@@ -232,6 +241,7 @@ export function scanLidar(
   return scan(world, mount, readScanOptions(options, false), (hit) => hit);
 }
 
+/** Sample the scene for radar returns. */
 export function scanRadar(
   world: World,
   mount: InstrumentMount,
@@ -252,6 +262,7 @@ export function scanRadar(
   });
 }
 
+/** Projection and range settings for a depth image. */
 export interface DepthOptions {
   readonly width: number;
   readonly height: number;
@@ -263,6 +274,7 @@ export interface DepthOptions {
   readonly groups?: InteractionGroups;
 }
 
+/** Depth measurements for one image. */
 export interface DepthFrame {
   readonly time: number;
   readonly width: number;

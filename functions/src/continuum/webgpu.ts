@@ -36,6 +36,7 @@ interface Encoder {
   };
   finish(): object;
 }
+/** Device contract for the WebGPU particle stepper. */
 export interface ParticleDevice {
   readonly limits: {
     readonly maxBufferSize: number;

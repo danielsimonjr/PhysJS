@@ -3,6 +3,7 @@ import { fields, finite, scalar, vector } from './common';
 import { InvalidDeformation, solveNonlinear } from './nonlinear';
 import type { SolidSolverOptions, SolidSolveResult } from './solid';
 
+/** Node of a beam in the plane. */
 export interface PlanarBeamNode {
   /** Reference x and y coordinates in metres. */
   readonly position: readonly number[];
@@ -17,6 +18,7 @@ export interface PlanarBeamNode {
   readonly inertia?: number;
 }
 
+/** Connection and section data for a planar member. */
 export interface PlanarBeamElement {
   readonly nodes: readonly number[];
   readonly young: number;
@@ -28,6 +30,7 @@ export interface PlanarBeamElement {
   readonly shearRigidity?: number;
 }
 
+/** Geometry, loads and controls for a planar beam. */
 export interface PlanarBeamOptions {
   readonly nodes: readonly PlanarBeamNode[];
   readonly elements: readonly PlanarBeamElement[];
@@ -47,6 +50,7 @@ interface Member {
   symmetric: number;
 }
 
+/** Assembled planar beam model. */
 export interface PlanarBeam {
   readonly type: 'planar-beam';
   /** Reference x, y pairs. Other buffers use x, y, rotation triples. */
@@ -65,6 +69,7 @@ export interface PlanarBeam {
   time: number;
 }
 
+/** Result of a planar beam calculation. */
 export interface PlanarBeamResult {
   /** Current chord length in m and unwrapped rotation from its reference direction in rad. */
   length: number;
@@ -80,6 +85,7 @@ export interface PlanarBeamResult {
   curvatures: [number, number];
 }
 
+/** Response of the planar beam at the current state. */
 export interface PlanarBeamResponse {
   /** Stored elastic energy in J. */
   elastic: number;
@@ -92,6 +98,7 @@ function pair(name: string, value: unknown): number[] {
   return readValue(name, value, { components: 2, rule: 'finite' });
 }
 
+/** Initialize a planar beam from its nodes and members. */
 export function createPlanarBeam(options: PlanarBeamOptions): PlanarBeam {
   fields('planar beam', options, ['nodes', 'elements', 'gravity', 'damping']);
   const { nodes, elements } = options;
@@ -253,6 +260,7 @@ function memberResponse(e: Member, u: Float64Array, out: PlanarBeamResponse): vo
   });
 }
 
+/** Evaluate the current response of a planar beam. */
 export function planarBeamResponse(
   s: PlanarBeam,
   displacement: Float64Array = s.displacement

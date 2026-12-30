@@ -51,6 +51,7 @@ export interface VehicleOptions {
   readonly efficiency: number;
 }
 
+/** Vehicle model and its current state. */
 export interface Vehicle {
   readonly chassis: BodyHandle;
   readonly options: VehicleOptions;
@@ -58,6 +59,7 @@ export interface Vehicle {
   readonly state?: { readonly wheelSpeeds: Float64Array; readonly wheelAngles: Float64Array };
 }
 
+/** Control inputs for the vehicle. */
 export interface VehicleInput {
   readonly throttle: number;
   readonly brake: number;
@@ -67,6 +69,7 @@ export interface VehicleInput {
   readonly gear: number;
 }
 
+/** Wheel attached to a vehicle. */
 export interface VehicleWheel {
   readonly anchor: readonly number[];
   readonly steering: number;
@@ -85,6 +88,7 @@ export interface VehicleWheel {
   readonly tire?: TireForces;
 }
 
+/** Measurements from the vehicle simulation. */
 export interface VehicleTelemetry {
   readonly rpm: number;
   readonly engineTorque: number;
@@ -99,6 +103,7 @@ export interface VehicleState {
   readonly wheelAngles: readonly number[];
 }
 
+/** Read the initialized vehicle state. */
 export function getVehicleState(vehicle: Vehicle): VehicleState {
   if (!vehicle.state) throw new RangeError('wheel state requires an inertial vehicle');
   return {

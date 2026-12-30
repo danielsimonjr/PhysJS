@@ -1,5 +1,6 @@
 /** Little-endian binary writer. CDR alignment is relative to the payload after encapsulation. */
 const utf8 = new TextEncoder();
+/** Binary writer for ROS 2 message data. */
 export class Writer {
   private data = new DataView(new ArrayBuffer(256));
   private cursor = 0;

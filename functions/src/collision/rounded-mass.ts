@@ -132,6 +132,7 @@ export function polygonMass(shape: RoundedPolygonShape, density: number) {
   };
 }
 
+/** Compute mass properties for a rounded shape at the given density. */
 export function roundedMass(shape: Rounded, density: number) {
   if (shape.type === 'roundedTriangle' || shape.type === 'roundedConvexPolyhedron')
     return roundedHullMass(shape, density);

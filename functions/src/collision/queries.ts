@@ -36,6 +36,7 @@ import { add, scale, length, neg, unit } from './vector';
 
 import { getBodyType } from '../world/bodies';
 
+/** Selection rules for a spatial query. */
 export interface QueryFilter {
   readonly excludeBody?: BodyHandle;
   readonly excludeCollider?: ColliderHandle;
@@ -232,6 +233,7 @@ export function queryAabb(
     .sort((a, b) => a - b);
 }
 
+/** Closest point returned by a projection. */
 export interface PointProjection extends RayHit {
   readonly inside: boolean;
 }
@@ -262,17 +264,20 @@ export function projectPoint(
   return best;
 }
 
+/** Collider hit by a shape query. */
 export interface ShapeHit extends RayHit {
   /** Fraction along the supplied displacement, from 0 to 1. */
   readonly fraction: number;
   readonly initialOverlap: boolean;
 }
 
+/** Contact information from a swept shape query. */
 export interface ShapeCastHit extends ShapeHit {
   /** World-space witness on the swept shape. The obstacle witness is point. */
   readonly shapePoint: readonly [number, number, number];
 }
 
+/** Controls for a shape cast. */
 export interface CastOptions extends QueryFilter {
   /** Total world rotation in radians, [angle] in 2D or axis times angle in 3D. */
   readonly angularDisplacement?: NumericInput;

@@ -28,6 +28,7 @@ import { boundSkin, type SoftSkin } from './soft-binding';
 import { facetNormal, interpolate, liveSkinElements, skinWeights } from './soft-skin';
 import { nearest } from './soft-skin-query';
 
+/** Input controls for contact with a soft surface. */
 export interface SoftSurfaceContactOptions {
   /** Substitute an embedded collision mesh for the owning body's boundary. At most one per body. */
   readonly skins?: readonly SoftSkin[];
@@ -43,6 +44,7 @@ export interface SoftSurfaceContactOptions {
   readonly solverGroups?: InteractionGroups;
 }
 
+/** Point on a deformable surface. */
 export interface SurfacePoint {
   /** Soft body index in the call, face index and particle indices before any end-of-step tears. */
   readonly body: number;
@@ -64,12 +66,14 @@ export interface SurfacePoint {
   readonly depth: number;
 }
 
+/** Surface point with contact information. */
 export interface SoftSurfaceContact extends SurfacePoint {
   /** Applied to the rigid body, in N s. Each particle receives -weight times this impulse. */
   readonly impulse: readonly number[];
   readonly normalImpulse: number;
 }
 
+/** Validate and resolve the surface contact controls. */
 export function surfaceOptions(
   bodies: readonly SoftBody[],
   value?: boolean | SoftSurfaceContactOptions
@@ -111,6 +115,7 @@ export function surfaceOptions(
   }
   return { ...options, radius, sweep, meshes };
 }
+/** Resolved controls when surface contact is active. */
 export type SurfaceOptions = NonNullable<ReturnType<typeof surfaceOptions>>;
 
 const { tolerance, maxIterations } = COLLISION_DEFAULTS;
@@ -212,6 +217,7 @@ function eligible(
   });
 }
 
+/** Query hit on a deformable surface. */
 export interface SurfaceHit extends SurfacePoint {
   /** Moment arm in the predicted contact configuration. */
   readonly lever: number[];

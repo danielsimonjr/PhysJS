@@ -15,12 +15,14 @@ import { applyForce, applyTorque } from './loads';
 import { wakeSlot } from './sleep';
 import { raycast } from '../collision/queries';
 
+/** Transform a point from body coordinates to world coordinates. */
 export function worldPoint(world: World, body: BodyHandle, local: NumericInput): number[] {
   return pointToWorld(bodyPose(world, body), readWorldVector(world, 'local', local)).slice(
     0,
     world.dims
   );
 }
+/** Transform a world point into the frame of a body. */
 export function localPoint(world: World, body: BodyHandle, point: NumericInput): number[] {
   return pointToLocal(bodyPose(world, body), readWorldVector(world, 'point', point)).slice(
     0,
@@ -37,6 +39,7 @@ export function velocityAtPoint(world: World, body: BodyHandle, point: NumericIn
   return add(vec(v), cross(vec(w), r)).slice(0, world.dims);
 }
 
+/** Apply force at a point and include its moment about the body. */
 export function applyForceAtPoint(
   world: World,
   body: BodyHandle,
@@ -93,6 +96,7 @@ export function applyImpulse(
   impulse(world, body, j, moment);
 }
 
+/** Change angular momentum with an impulse. */
 export function applyAngularImpulse(world: World, body: BodyHandle, value: NumericInput): void {
   impulse(
     world,
@@ -129,6 +133,7 @@ export function explode(
   }
   return affected;
 }
+/** List the current body handles in the world. */
 export function bodyHandles(world: World): BodyHandle[] {
   const { size, alive, generation } = world.bodies;
   const result: BodyHandle[] = [];

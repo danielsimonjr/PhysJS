@@ -8,10 +8,12 @@ import { readColumn } from '../world/storage';
 import { applyForce, applyTorque } from './loads';
 
 // A paused chassis can still be configured, but must not load a live road or soil.
+/** Check that the chassis is available for loading. */
 export function requireEnabledChassis(world: World, chassis: BodyHandle): void {
   if (!isBodyEnabled(world, chassis)) throw new RangeError('disabled vehicle chassis');
 }
 
+/** Loads collected before the solver applies them. */
 export class PendingLoads {
   private readonly totals = new Map<BodyHandle, { force: number[]; torque: number[] }>();
   private readonly entries: { body: BodyHandle; force: Vec; torque: Vec }[] = [];

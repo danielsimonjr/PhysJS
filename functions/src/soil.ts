@@ -28,6 +28,7 @@ export interface SoilMaterial {
   readonly shearLength: number;
 }
 
+/** Soil grid and material settings. */
 export interface SoilOptions extends SoilMaterial {
   /** Optional deposition at the edges of ruts, followed by local slope relaxation. */
   readonly bulldozing?: BulldozingOptions;
@@ -46,6 +47,7 @@ export interface SoilOptions extends SoilMaterial {
   readonly materialIndices?: readonly number[];
 }
 
+/** Current state of the deformable terrain. */
 export interface Soil {
   readonly options: SoilOptions;
   /** Validated material palette, with the base soil at index zero. */
@@ -62,6 +64,7 @@ export interface Soil {
   time: number;
 }
 
+/** Local measurement of the soil state. */
 export interface SoilSample {
   /** Index into soil.materials for this cell. */
   materialIndex: number;
@@ -94,6 +97,7 @@ export interface PrescribedFootprint extends Rectangle {
   readonly angularVelocity?: readonly number[];
 }
 
+/** Interaction between a collider and the soil. */
 export interface SoilContact {
   /** Resultant world force in N, including traction. */
   force: number[];
@@ -153,6 +157,7 @@ function material(input: SoilMaterial): SoilMaterial {
   });
 }
 
+/** Validate the inputs and initialize the soil grid. */
 export function createSoil(input: SoilOptions): Soil {
   fields('soil', input, [
     'origin',
@@ -239,11 +244,13 @@ function cell(soil: Soil, x: number, z: number): number | undefined {
 
 const elevation = (s: Soil, k: number): number => s.rest[k]! - s.sinkage[k]!;
 
+/** Return the height at a grid location or undefined outside the grid. */
 export function soilHeight(soil: Soil, x: number, z: number): number | undefined {
   const k = cell(soil, x, z);
   return k === undefined ? undefined : elevation(soil, k);
 }
 
+/** Read the local soil state when the point lies inside the grid. */
 export function soilSample(soil: Soil, x: number, z: number): SoilSample | undefined {
   const k = cell(soil, x, z);
   if (k === undefined) return undefined;
@@ -314,6 +321,7 @@ function pressureAt(
   );
 }
 
+/** Load applied to the soil. */
 export type SoilLoad = SoilFootprint | SoilColliderFootprint;
 
 interface Motion {

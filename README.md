@@ -85,6 +85,10 @@ The Lean 4 proofs of the Universal Physics Tensor bridge dictionaries that used 
 
 ## Development
 
+Start with the [architecture guide](docs/architecture/OVERVIEW.md).
+Run `bun run tools:deps` to refresh the [architecture reports](docs/architecture/).
+The alias `bun run tools:deps:full` includes the same test data.
+
 ```sh
 bun install
 bun run build

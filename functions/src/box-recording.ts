@@ -42,6 +42,7 @@ import {
 } from './world/mobility';
 import { step } from './world/step';
 
+/** Settings for replaying a box recording. */
 export interface BoxReplayOptions {
   /** Native stored IDs for bodies present when recording started. */
   readonly bodies?: ReadonlyMap<bigint, BodyHandle>;

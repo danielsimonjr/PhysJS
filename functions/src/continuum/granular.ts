@@ -2,6 +2,7 @@ import { fields, finite, gravity, scalar, vector } from './common';
 import { neighbors } from './neighbors';
 import { AXES, add, sub, scale, dot, length, cross, neg } from '../collision/vector';
 
+/** Initial conditions and controls for granular particles. */
 export interface GranularOptions {
   readonly positions: readonly (readonly number[])[];
   readonly velocities?: readonly (readonly number[])[];
@@ -18,6 +19,7 @@ export interface GranularOptions {
   readonly bounds?: { readonly min: readonly number[]; readonly max: readonly number[] };
 }
 
+/** State of a granular particle system. */
 export interface Granular {
   readonly type: 'granular';
   readonly position: Float64Array;
@@ -34,6 +36,7 @@ export interface Granular {
   time: number;
 }
 
+/** Validate the granular model and initialize the particles. */
 export function createGranular(options: GranularOptions): Granular {
   fields('granular', options, [
     'positions',
@@ -146,6 +149,7 @@ function advance(s: Granular, dt: number): void {
   finite(x);
 }
 
+/** Advance the granular state over the requested substeps. */
 export function stepGranular(s: Granular, dt: number, substeps = 1): void {
   scalar('dt', dt);
   scalar('time', s.time + dt);

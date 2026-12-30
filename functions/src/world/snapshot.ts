@@ -266,6 +266,7 @@ export function encodeEnvelope(value: unknown): ArrayBuffer {
   write(writer, value);
   return writer.result();
 }
+/** Decode the outer record of a binary world snapshot. */
 export function decodeEnvelope(data: ArrayBuffer | Uint8Array): unknown {
   const reader = new Reader(data instanceof Uint8Array ? data : new Uint8Array(data));
   const payload = read(reader);

@@ -5,6 +5,7 @@ import { readValue } from '../world/validate';
 import type { SoftBody } from './soft-body';
 import { enclosed, exterior, isClosed, softPair } from './soft-volume';
 
+/** Description of a tear in a soft mesh. */
 export interface SoftTear {
   readonly edges: number[];
   readonly cells: number[];

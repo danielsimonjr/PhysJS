@@ -1,5 +1,6 @@
 import type { SolverBatch, Row, SolverBody } from './solver';
 
+/** Bodies and constraints in one connected solve group. */
 export interface Island extends SolverBatch {
   extra: number;
   cost: number;

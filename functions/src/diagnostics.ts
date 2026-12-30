@@ -23,6 +23,7 @@ import { packHandle, activeCollider } from './world/handles';
 import { snapshot, restore } from './world/snapshot';
 import { step } from './world/step';
 
+/** Captured state of one recorded frame. */
 export interface RecordedFrame {
   readonly index: number;
   readonly time: number;
@@ -30,6 +31,7 @@ export interface RecordedFrame {
   readonly state: ArrayBuffer;
 }
 
+/** Sequence of captured world states. */
 export interface WorldRecording {
   readonly dims: World['dims'];
   readonly integrator: World['integrator'];
@@ -167,7 +169,9 @@ export function worldCounters(world: World) {
   };
 }
 
+/** Vector primitive for diagnostic drawing. */
 export type DebugVector = readonly number[];
+/** Callbacks that receive the diagnostic geometry. */
 export interface DebugDrawCallbacks {
   /** Positions and lines are always world xyz, rotations are wxyz. */
   body?(

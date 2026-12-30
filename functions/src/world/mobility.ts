@@ -14,6 +14,7 @@ import { readWorldValue, readWorldVector } from './planar';
 import { readValue, rejectUnknownKeys, requireRecord } from './validate';
 import { wakeSlot } from '../dynamics/sleep';
 
+/** Restrictions on body motion by axis. */
 export interface AxisLocks {
   /** One flag per world axis. */
   readonly translation?: readonly boolean[];
@@ -66,6 +67,7 @@ export function getAxisLocks(world: World, body: BodyHandle): Required<AxisLocks
   };
 }
 
+/** Apply the active axis locks to body velocity. */
 export function constrainVelocity(world: World, body: BodyHandle): void {
   const lock = world.locks?.get(body);
   if (!lock) return;
@@ -81,6 +83,7 @@ export function constrainVelocity(world: World, body: BodyHandle): void {
   });
 }
 
+/** Update world gravity and optionally wake bodies. */
 export function setGravity(world: World, gravity: NumericInput, wake = true): void {
   world.gravity.set(readWorldVector(world, 'gravity', gravity));
   if (wake)
@@ -88,6 +91,7 @@ export function setGravity(world: World, gravity: NumericInput, wake = true): vo
       if (world.bodies.alive[i] && world.bodies.fields.asleep[i]) wakeSlot(world, i);
 }
 
+/** Put a body to sleep. */
 export function sleepBody(world: World, body: BodyHandle): void {
   const slot = requireSlot(world.bodies, body);
   const fields = world.bodies.fields;
@@ -147,6 +151,7 @@ export function setMassProperties(
   wakeSlot(world, slot);
 }
 
+/** Set linear and angular damping for a body. */
 export function setDamping(world: World, body: BodyHandle, linear: number, angular: number): void {
   const slot = requireSlot(world.bodies, body);
   readValue('linearDamping', linear, BODY_FIELDS.linearDamping);
@@ -156,6 +161,7 @@ export function setDamping(world: World, body: BodyHandle, linear: number, angul
   wakeSlot(world, slot);
 }
 
+/** Set the gravity multiplier for a body. */
 export function setGravityScale(world: World, body: BodyHandle, scale: number): void {
   const slot = requireSlot(world.bodies, body);
   world.bodies.fields.gravityScale[slot] = readValue(
@@ -166,6 +172,7 @@ export function setGravityScale(world: World, body: BodyHandle, scale: number): 
   wakeSlot(world, slot);
 }
 
+/** Read the active axis restrictions for a body slot. */
 export function locksAt(world: World, slot: number) {
   return world.locks?.get(packHandle(slot, world.bodies.generation[slot]!));
 }

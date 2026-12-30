@@ -22,6 +22,7 @@ import { requireSlot, activeCollider } from './handles';
 import { step } from './step';
 import { restore, snapshot } from './snapshot';
 
+/** Controls for continuous collision detection. */
 export interface ContinuousOptions {
   /** Hard limit on collision splits. The step rolls back if exceeded. */
   readonly maxSubsteps?: number;

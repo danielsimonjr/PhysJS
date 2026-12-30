@@ -11,9 +11,12 @@ import {
 } from './solid';
 import { SparseSolveError } from './sparse-solver';
 
+/** Model that supports adaptive time steps. */
 export type AdaptiveModel = Solid | SparseSolid | Plastic | SparsePlastic | PlanarBeam;
+/** Integration method for an adaptive step. */
 export type AdaptiveMethod = 'sdirk2' | 'backward-euler';
 
+/** Error and step controls for adaptive integration. */
 export interface AdaptiveStepOptions {
   /** Elastic models default to L-stable SDIRK2. Plastic models require backward Euler. */
   readonly method?: AdaptiveMethod;
@@ -33,6 +36,7 @@ export interface AdaptiveStepOptions {
   readonly newton?: Omit<SparseSolidSolverOptions, 'steps'>;
 }
 
+/** Outcome of an adaptive integration step. */
 export interface AdaptiveStepReport {
   method: AdaptiveMethod;
   reason: 'completed' | 'minimum-step' | 'attempt-limit' | 'no-progress';
@@ -54,6 +58,7 @@ export interface AdaptiveStepReport {
   nextStep: number;
 }
 
+/** Failure to satisfy the adaptive step controls. */
 export class AdaptiveStepError extends RangeError {
   constructor(
     readonly report: AdaptiveStepReport,

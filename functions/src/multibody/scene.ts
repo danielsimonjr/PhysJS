@@ -32,6 +32,7 @@ import type { Multibody } from './model';
 import { prepareCommit, trialState } from './step';
 import { sceneGroups, type MultibodySceneJoint } from './scene-joints';
 
+/** Multibody model and its connection to the scene. */
 export interface MultibodyScene {
   readonly world: World;
   readonly multibody: Multibody;
@@ -41,6 +42,7 @@ export interface MultibodyScene {
   readonly root?: BodyHandle;
 }
 
+/** Settings for a single multibody scene. */
 export interface MultibodySceneOptions {
   /** Alternate link sweeps with the rigid contact and joint islands they touch. Defaults to false. */
   readonly coupleRigidBodies?: boolean;
@@ -181,6 +183,7 @@ function collectStacks(
 export interface MultibodySceneEntry
   extends MultibodyScene, Pick<MultibodySceneOptions, 'efforts' | 'selfCollision'> {}
 
+/** Settings shared by a set of multibody scenes. */
 export interface MultibodyScenesOptions {
   /** Alternate link sweeps with the rigid contact and joint islands they touch. Defaults to false. */
   readonly coupleRigidBodies?: boolean;

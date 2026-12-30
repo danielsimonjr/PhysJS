@@ -15,8 +15,10 @@ import { spatialElement, type SpatialMember, type SpatialMemberResult } from './
 
 export type { SpatialMember, SpatialMemberResult } from './spatial-element';
 
+/** Beam node in three dimensions. */
 export type SpatialBeamNode = SpatialNode;
 
+/** Geometry, loads and solver inputs for a spatial beam. */
 export interface SpatialBeamOptions {
   readonly nodes: readonly SpatialBeamNode[];
   readonly elements: readonly BeamElement[];
@@ -25,11 +27,13 @@ export interface SpatialBeamOptions {
   readonly damping?: number;
 }
 
+/** State of a three-dimensional beam model. */
 export interface SpatialBeam extends SpatialState {
   readonly type: 'spatial-beam';
   readonly elements: readonly SpatialMember[];
 }
 
+/** Computed response of a spatial beam. */
 export interface SpatialBeamResponse {
   readonly elastic: number;
   readonly kinetic: number;
@@ -39,6 +43,7 @@ export interface SpatialBeamResponse {
   readonly elements: SpatialMemberResult[];
 }
 
+/** Build the spatial beam and its nodal state. */
 export function createSpatialBeam(options: SpatialBeamOptions): SpatialBeam {
   fields('spatial beam', options, ['nodes', 'elements', 'gravity', 'damping']);
   const { nodes, elements } = options;
@@ -63,10 +68,12 @@ export function createSpatialBeam(options: SpatialBeamOptions): SpatialBeam {
   return { ...state, type: 'spatial-beam', elements: members };
 }
 
+/** Read the rotation of a beam node. */
 export function spatialBeamRotation(s: SpatialBeam, i: number) {
   return spatialRotation(s, i);
 }
 
+/** Evaluate the beam response for the current state. */
 export function spatialBeamResponse(
   s: SpatialBeam,
   displacement = s.displacement,
@@ -116,6 +123,7 @@ function solve(s: SpatialBeam, options: SolidSolverOptions, dt?: number) {
   );
 }
 
+/** Solve the spatial beam equilibrium equations. */
 export function solveSpatialBeam(
   s: SpatialBeam,
   options: SolidSolverOptions = {}

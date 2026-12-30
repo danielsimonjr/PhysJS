@@ -14,7 +14,9 @@ import {
 } from '../dynamics/islands';
 
 export type { CollisionJob };
+/** Work assigned to a parallel physics worker. */
 export type PhysicsJob = IslandJob | CollisionJob;
+/** Result returned by a physics worker. */
 export type PhysicsResult = IslandResult;
 
 /** Worker entry point for both contact generation and constraint sweeps. */
@@ -37,6 +39,7 @@ export type SolverWorker = { postMessage(value: PhysicsJob): void } & (
     }
 );
 
+/** Scheduling controls for a parallel solve. */
 export interface ParallelOptions {
   /** Use the embedded AssemblyScript integrator on the caller. */
   readonly wasm?: boolean;
@@ -48,6 +51,7 @@ export interface ParallelOptions {
   readonly timeoutMs?: number;
 }
 
+/** Measurements from the constraint solver. */
 export interface SolverReport {
   /** Independent groups with at least one velocity constraint. */
   readonly islands: number;

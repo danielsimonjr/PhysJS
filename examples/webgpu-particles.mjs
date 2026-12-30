@@ -26,6 +26,7 @@ function compare(actual, expected, minimumScale = 1) {
   return errors;
 }
 
+/** Run the particle stepper on the supplied WebGPU device and verify the result. */
 export async function verifyWebGPUParticles(device) {
   const advance = await createWebGPUParticleStepper(device);
   const positions = Array.from({ length: 192 }, (_, i) => [

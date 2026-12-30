@@ -19,6 +19,7 @@ import {
 import type { SoftBody } from './soft-body';
 import type { SoftSurfaceContact, SurfaceHit, SurfaceOptions } from './soft-surface';
 
+/** Build a constraint for contact with a deformable surface. */
 export function surfaceConstraint(
   world: World,
   s: SoftBody,

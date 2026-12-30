@@ -28,7 +28,9 @@ import {
 } from './spatial-system';
 import type { SolidSolveResult, SolidSolverOptions } from './solid';
 
+/** Shell node in three dimensions. */
 export type SpatialShellNode = SpatialNode;
+/** Mesh and load inputs for a spatial shell. */
 export interface SpatialShellOptions extends Omit<ShellOptions, 'nodes'> {
   readonly nodes: readonly SpatialShellNode[];
   /** Optional damageable connections between matching panel faces. */
@@ -50,6 +52,7 @@ interface Panel {
   elasticity: number[][];
 }
 
+/** State of a three-dimensional shell model. */
 export interface SpatialShell extends SpatialState {
   readonly type: 'spatial-shell';
   readonly elements: readonly Panel[];
@@ -61,6 +64,7 @@ export interface SpatialShell extends SpatialState {
   readonly separationHistory: Float64Array;
 }
 
+/** Computed response of a spatial shell. */
 export interface SpatialShellResponse {
   elastic: number;
   kinetic: number;
@@ -115,6 +119,7 @@ function panel(e: Facet): Panel {
   };
 }
 
+/** Build the spatial shell and its nodal state. */
 export function createSpatialShell(options: SpatialShellOptions): SpatialShell {
   fields('spatial shell', options, ['nodes', 'elements', 'gravity', 'damping', 'interfaces']);
   const { nodes, elements } = options;
@@ -148,6 +153,7 @@ export function createSpatialShell(options: SpatialShellOptions): SpatialShell {
   };
 }
 
+/** Read the rotation of a shell node. */
 export function spatialShellRotation(s: SpatialShell, node: number) {
   return spatialRotation(s, node);
 }
@@ -340,6 +346,7 @@ function element(
   return energy;
 }
 
+/** Evaluate the shell response for the current state. */
 export function spatialShellResponse(
   s: SpatialShell,
   displacement = s.displacement,
@@ -464,10 +471,12 @@ function solve(s: SpatialShell, options: SolidSolverOptions, dt?: number): Solid
   return report;
 }
 
+/** Solve for the equilibrium of a spatial shell. */
 export function solveSpatialShell(s: SpatialShell, options: SolidSolverOptions = {}) {
   return solve(s, options);
 }
 
+/** Advance the spatial shell over a time step. */
 export function stepSpatialShell(s: SpatialShell, dt: number, options: SolidSolverOptions = {}) {
   scalar('dt', dt);
   scalar('time', s.time + dt);

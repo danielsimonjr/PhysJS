@@ -22,6 +22,7 @@ import { unit } from './vector';
 import * as queries from './queries';
 
 type Indexed<F> = F extends (world: World, ...args: infer A) => infer R ? (...args: A) => R : never;
+/** Spatial index used to find candidates for scene queries. */
 export interface QueryIndex {
   /** Counts complete captures. Creation captures revision one. */
   readonly revision: number;

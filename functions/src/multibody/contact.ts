@@ -43,6 +43,7 @@ export interface ContactMechanism {
   state: State;
 }
 
+/** Link that participates in the contact solve. */
 export interface ContactLink {
   readonly mechanism: ContactMechanism;
   readonly index: number;
@@ -359,6 +360,7 @@ function coneMetric(normal: Row, tangents: Row[], compliance: number) {
   };
 }
 
+/** Solve contacts involving the mapped links. */
 export function solveLinkContacts(
   world: World,
   mechanisms: ContactMechanism[],

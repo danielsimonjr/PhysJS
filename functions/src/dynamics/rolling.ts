@@ -13,6 +13,7 @@ function radius(shape: ShapeDescriptor) {
   return 0;
 }
 
+/** Compute a rolling resistance length from the shapes and coefficient. */
 export function rollingLength(a: ShapeDescriptor, b: ShapeDescriptor, coefficient: number) {
   if (!coefficient) return 0;
   return Math.min(Number.MAX_VALUE, coefficient * Math.max(radius(a), radius(b)));
@@ -30,6 +31,7 @@ export interface RollingBlock<R> {
   mass: number[][];
 }
 
+/** Build the rolling resistance block for a contact. */
 export function rollingBlock<R extends Impulse>(
   dims: 2 | 3,
   length: number,

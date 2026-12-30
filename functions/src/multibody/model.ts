@@ -97,6 +97,7 @@ export interface MultibodyClosure {
   readonly force: Float64Array;
 }
 
+/** Description of a linked multibody system. */
 export interface MultibodyDescriptor {
   readonly gravity?: NumericInput;
   readonly floatingBase?: MultibodyBase;
@@ -104,6 +105,7 @@ export interface MultibodyDescriptor {
   readonly loops?: readonly MultibodyLoop[];
 }
 
+/** Node in the multibody topology. */
 export interface MultibodyNode {
   readonly id: string;
   /** Parent link index, or -1 for the base. */
@@ -130,6 +132,7 @@ export interface MultibodyNode {
   drive: MultibodyDrive | undefined;
 }
 
+/** Topology and dynamic state of a linked system. */
 export interface Multibody {
   readonly links: readonly MultibodyNode[];
   readonly loops?: readonly MultibodyClosure[];
@@ -144,6 +147,7 @@ export interface Multibody {
   time: number;
 }
 
+/** Check and normalize the multibody drive settings. */
 export function driveParameters(drive: MultibodyDrive): MultibodyDrive {
   fields('drive', drive, ['target', 'speed', 'stiffness', 'damping', 'maxEffort']);
   const stiffness = scalar('stiffness', drive.stiffness, 'nonNegative');
@@ -160,6 +164,7 @@ export function driveParameters(drive: MultibodyDrive): MultibodyDrive {
 
 const zero = [0, 0, 0];
 
+/** Validate and normalize a rotation input. */
 export function checkedRotation(value: NumericInput) {
   const rotation = unit(readValue('rotation', value, { components: 4, rule: 'finite' }));
   if (!rotation?.every(Number.isFinite) || !rotation.some((x) => x !== 0))

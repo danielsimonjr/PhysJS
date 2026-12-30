@@ -19,6 +19,7 @@ export const JointAxesMask = deepFreeze({
   AngZ: 32,
 } as const);
 
+/** Axis identifier for a joint constraint. */
 export type JointAxis = keyof typeof JointAxesMask;
 
 /** What a joint does to the anchor separation. */

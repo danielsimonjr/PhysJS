@@ -190,6 +190,7 @@ const caches = new WeakMap<
   World,
   { tree: DynamicTree<ColliderHandle>; ids: Set<ColliderHandle> }
 >();
+/** Collect potential contact pairs from the broad-phase tree. */
 export function treePairs(
   world: World,
   margin: number,

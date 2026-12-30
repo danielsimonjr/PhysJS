@@ -24,6 +24,7 @@ export interface CohesiveLaw extends CohesiveInterface {
   readonly failure: number;
 }
 
+/** State at a point on a cohesive interface. */
 export interface CohesivePoint {
   /** Weight in reference m². */
   area: number;
@@ -44,6 +45,7 @@ export interface CohesivePoint {
   dissipated: number;
 }
 
+/** Computed response of a cohesive interface. */
 export interface CohesiveResponse {
   lower: number;
   upper: number;
@@ -64,6 +66,7 @@ function halfThickness(e: Panel) {
   return -e.section.layers[0]!.bottom;
 }
 
+/** Validate interface definitions against the model. */
 export function cohesiveInterfaces(
   input: readonly CohesiveInterface[] = [],
   panels: Panel[],
@@ -196,6 +199,7 @@ function constitutive(law: CohesiveLaw, gap: number[], mean: number[], old: numb
   return { point, gradient, hessian };
 }
 
+/** Assemble the contributions of a cohesive law. */
 export function assembleCohesive(
   law: CohesiveLaw,
   panels: readonly Panel[],

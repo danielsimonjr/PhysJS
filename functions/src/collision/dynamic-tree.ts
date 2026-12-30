@@ -19,12 +19,14 @@ interface Branch<T> extends Base<T> {
   right: Node<T>;
 }
 
+/** Candidate reported by a spatial tree query. */
 export interface TreeHit<T> {
   id: T;
   /** Earliest fraction along the supplied translation, in [0,1]. */
   fraction: number;
 }
 
+/** Spatial index for changing bounding boxes. */
 export interface DynamicTree<T extends number = number> {
   readonly size: number;
   /** Add or replace a proxy. Returns true if it entered the tree or was reinserted. */
@@ -58,6 +60,7 @@ function contains(a: Aabb, b: Aabb) {
   for (let k = 0; k < 3; k++) if (a.min[k]! > b.min[k]! || a.max[k]! < b.max[k]!) return false;
   return true;
 }
+/** Test whether two axis-aligned bounds overlap on all three axes. */
 export function aabbOverlap(a: Aabb, b: Aabb) {
   for (let k = 0; k < 3; k++) if (a.min[k]! > b.max[k]! || a.max[k]! < b.min[k]!) return false;
   return true;

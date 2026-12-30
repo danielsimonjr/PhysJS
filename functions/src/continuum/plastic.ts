@@ -20,6 +20,7 @@ import {
   type TrussElement,
 } from './structure';
 
+/** Constitutive parameters for plastic deformation. */
 export interface PlasticMaterial {
   /** Initial uniaxial yield stress in Pa. */
   readonly yieldStress: number;
@@ -27,20 +28,24 @@ export interface PlasticMaterial {
   readonly hardening?: number;
 }
 
+/** Mesh node for a plasticity model. */
 export interface PlasticNode extends StructureNode {
   /** Initial target displacements in metres. Nonzero entries require a fixed axis. */
   readonly prescribed?: readonly number[];
 }
 
+/** Material and mesh inputs for a plasticity calculation. */
 export interface PlasticOptions extends Omit<StructureOptions, 'nodes' | 'elements'> {
   readonly nodes: readonly PlasticNode[];
   readonly elements: readonly ((TetraElement | TrussElement) & PlasticMaterial)[];
 }
 
+/** Internal variables retained between plastic load steps. */
 export type PlasticHistory =
   | { type: 'truss'; plasticStrain: number; equivalentPlasticStrain: number }
   | { type: 'tetra'; plasticStrain: number[][]; equivalentPlasticStrain: number };
 
+/** Dense structural model with plastic history. */
 export interface Plastic extends Omit<Structure, 'type' | 'stiffness'> {
   readonly type: 'plastic';
   readonly materials: readonly Required<PlasticMaterial>[];
@@ -52,10 +57,12 @@ export interface Plastic extends Omit<Structure, 'type' | 'stiffness'> {
   history: readonly PlasticHistory[];
 }
 
+/** Sparse structural model with plastic history. */
 export interface SparsePlastic extends Omit<Plastic, 'type'> {
   readonly type: 'sparse-plastic';
 }
 
+/** Plastic response of an individual mesh element. */
 export type PlasticElementResponse = PlasticHistory & {
   /** Updated yield stress and equivalent stress in Pa. */
   yieldStress: number;
@@ -67,6 +74,7 @@ export type PlasticElementResponse = PlasticHistory & {
     | { type: 'tetra'; strain: number[][]; elasticStrain: number[][]; stress: number[][] }
   );
 
+/** Assembled response of the dense plasticity model. */
 export interface PlasticResponse {
   /** Recoverable elastic energy, stored hardening energy and accumulated dissipation in J. */
   elastic: number;
@@ -78,6 +86,7 @@ export interface PlasticResponse {
   elements: PlasticElementResponse[];
 }
 
+/** Assembled response of the sparse plasticity model. */
 export interface SparsePlasticResponse extends Omit<PlasticResponse, 'tangent'> {
   /** Consistent full tangent at the trial state, including supported axes. */
   tangent: CsrMatrix;
@@ -127,10 +136,12 @@ function initialize(
   };
 }
 
+/** Initialize the dense model and its constitutive history. */
 export function createPlastic(options: PlasticOptions): Plastic {
   return { ...initialize(options, createStructure), type: 'plastic' };
 }
 
+/** Initialize the sparse model and its constitutive history. */
 export function createSparsePlastic(options: PlasticOptions): SparsePlastic {
   return { ...initialize(options, createSparseStructure), type: 'sparse-plastic' };
 }

@@ -13,6 +13,7 @@ import { moveCoordinates, solveBox } from './step';
 import { projectOrientation } from './spherical';
 import { loopGeometry } from './loops';
 
+/** Target for the inverse kinematics solve. */
 export interface MultibodyTarget {
   readonly id: string;
   /** Desired world position of a material point, by default the COM. */
@@ -25,6 +26,7 @@ export interface MultibodyTarget {
   readonly rotationWeight?: number;
 }
 
+/** Controls for the inverse kinematics iteration. */
 export interface InverseKinematicsOptions {
   readonly damping?: number;
   readonly maxIterations?: number;
@@ -35,6 +37,7 @@ export interface InverseKinematicsOptions {
   readonly lockBase?: boolean;
 }
 
+/** Solution and status from inverse kinematics. */
 export interface InverseKinematicsResult {
   readonly position: Float64Array;
   readonly converged: boolean;

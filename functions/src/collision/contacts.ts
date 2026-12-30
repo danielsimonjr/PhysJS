@@ -95,6 +95,7 @@ export function pairMargin(a: ContactShape, b: ContactShape, margin: number): nu
     : Math.max(margin, a.prediction ?? 0, b.prediction ?? 0);
 }
 
+/** Test a candidate pair for contact. */
 export function testContact(
   [a, b]: ContactPair,
   margin: number,

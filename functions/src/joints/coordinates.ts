@@ -43,12 +43,14 @@ export function hingeAngle(
   return unwrap(principal, joint.unwrappedAngle);
 }
 
+/** Choose the angle branch continuous with the previous sample. */
 export function unwrap(principal: number, previous?: number) {
   if (previous === undefined) return principal;
   const period = 2 * Math.PI;
   return principal + period * Math.round((previous - principal) / period);
 }
 
+/** Compute spherical joint coordinates from the body orientations. */
 export function sphereCoordinates(joint: JointRecord, a: Orientation, b: Orientation) {
   const axisA = rotate(a.rotation, joint.localAxisA);
   const axisB = rotate(b.rotation, joint.localAxisB);

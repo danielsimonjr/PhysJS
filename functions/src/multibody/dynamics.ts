@@ -37,6 +37,7 @@ const base = {
   angularAcceleration: zero,
 };
 
+/** Read a vector of joint values for the model. */
 export function jointValues(m: Multibody, label: string, values: NumericInput): number[] {
   return readValue(label, values, { components: m.velocity.length, rule: 'finite' });
 }

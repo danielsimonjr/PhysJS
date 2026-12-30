@@ -12,6 +12,7 @@ interface TireParameters {
   readonly rollingResistance?: number;
 }
 
+/** Model parameters for tire response. */
 export type TireModel = TireParameters &
   (
     | {
@@ -33,6 +34,7 @@ export type TireModel = TireParameters &
       }
   );
 
+/** Operating conditions for a tire evaluation. */
 export interface TireInput {
   /** Positive normal force in N and coefficient of friction. */
   readonly normalLoad: number;
@@ -45,6 +47,7 @@ export interface TireInput {
   readonly angularSpeed: number;
 }
 
+/** Forces returned by the tire model. */
 export interface TireForces {
   readonly slipRatio: number;
   /** Radians. Positive for rightward slip. */

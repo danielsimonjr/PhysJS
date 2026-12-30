@@ -159,6 +159,7 @@ function dominantView(source: SolverBody, motion: 'moving' | 'stationary' = 'mov
 export const rowSpeed = (row: Row): number =>
   dot(row.linear, sub(row.b.v, row.a.v)) + dot(row.angularB, row.b.w) - dot(row.angularA, row.a.w);
 
+/** Apply a constraint impulse to a body. */
 export function applyImpulse(row: Row, amount: number): void {
   if (amount === 0) return;
   const update = (body: SolverBody, angular: Vec, sign: number) => {
@@ -285,6 +286,7 @@ export const pairKey = (m: { colliderA: number; colliderB: number }): string =>
 /** The material value of a contact, combined from its colliders by the field's rule. */
 export type ContactMaterial = Partial<Record<MaterialFieldName, number>>;
 
+/** Contact data after the constraint solve. */
 export interface SolvedContact {
   /** Matched a persistent contact in the previous impulse cache. */
   readonly persisted: boolean;
@@ -312,6 +314,7 @@ export interface StepProfile {
   readonly solveMs: number;
   readonly integrationMs: number;
 }
+/** Callbacks for the phases of a simulation step. */
 export interface StepHooks {
   /** Called once after a committed step, including empty scenes. */
   readonly profile?: (profile: StepProfile) => void;
@@ -599,6 +602,7 @@ export function prepareConstraints(
   }
 }
 
+/** Constraints grouped for the solver. */
 export interface SolverBatch {
   readonly iterations: number;
   readonly joints: Row[];

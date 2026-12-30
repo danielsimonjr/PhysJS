@@ -55,6 +55,7 @@ export interface TrackedVehicleOptions {
   readonly maxBrakeTorque: number;
 }
 
+/** Inputs for driving a tracked vehicle. */
 export interface TrackedVehicleInput {
   /** Signed drive in [-1,1]. */
   readonly throttle: number;
@@ -66,13 +67,16 @@ export interface TrackedVehicleInput {
   readonly rightBrake?: number;
 }
 
+/** Side of a tracked vehicle. */
 export type TrackSide = 'left' | 'right';
+/** State of one track. */
 export interface TrackState {
   /** Signed total belt travel in metres. Positive moves the lower run rearward. */
   distance: number;
   /** Signed sprocket speed in rad/s. */
   angularVelocity: number;
 }
+/** Vehicle with a track on each side. */
 export interface TrackedVehicle {
   readonly chassis: BodyHandle;
   readonly options: TrackedVehicleOptions;
@@ -83,6 +87,7 @@ export interface TrackedVehicle {
   time: number;
 }
 
+/** Pose of an individual track shoe. */
 export interface TrackShoePose {
   readonly index: number;
   /** Unloaded centre, tangent for positive travel and outward normal, in chassis coordinates. */
@@ -91,6 +96,7 @@ export interface TrackShoePose {
   readonly normal: number[];
 }
 
+/** Contact of a track with the terrain. */
 export interface TrackContact {
   readonly index: number;
   /** Length of this shoe on the straight lower run. */
@@ -111,6 +117,7 @@ export interface TrackContact {
   readonly torque: number[];
 }
 
+/** Measurements from one track. */
 export interface TrackTelemetry extends TrackState {
   readonly speed: number;
   readonly driveTorque: number;
@@ -121,6 +128,7 @@ export interface TrackTelemetry extends TrackState {
   readonly contacts: readonly TrackContact[];
 }
 
+/** Combined measurements for a tracked vehicle. */
 export interface TrackedVehicleTelemetry {
   readonly left: TrackTelemetry;
   readonly right: TrackTelemetry;

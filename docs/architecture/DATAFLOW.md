@@ -1,0 +1,54 @@
+# Data flow
+
+## One call to step
+
+[step.ts](../../functions/src/world/step.ts) coordinates detection, constraint solving and publication of results.
+The sequence below follows the synchronous path.
+
+```mermaid
+sequenceDiagram
+  participant App as Caller
+  participant Step as stepWithPhases
+  participant Contact as Contact detection
+  participant Solver as Constraint solver
+  App->>Step: step(world, dt, hooks)
+  Step->>Contact: plan and evaluate contacts
+  Contact-->>Step: manifolds
+  Step->>Step: start targets, apply springs, update velocity
+  Step->>Solver: prepareConstraints
+  Solver-->>Step: batch
+  Step->>Solver: solveRows(batch)
+  Step->>Step: finish integration and advance time
+  Step-->>App: postSolve and profile callbacks when supplied
+```
+
+1. The [contact planner](../../functions/src/collision/contacts.ts) prepares candidate tests.
+2. The step applies the optional filter to detected manifolds.
+3. The velocity phase runs after target setup and spring loads.
+4. The step updates touching pairs and prepares constraints for the solver.
+5. The solver corrects velocities before the position phase runs.
+6. The finish phase updates targets, hinge angles and sleep state.
+7. The step clears accumulators for enabled bodies and advances `world.time` and `world.steps`.
+8. The reporting function delivers requested results.
+
+## Events between steps
+
+[updateTouching](../../functions/src/world/events.ts) compares the current touching pairs with the previous set.
+A point with nonnegative depth counts as touching.
+A point inside only the contact margin does not count.
+Sensors produce sensor events. Other pairs produce contact events.
+Calling `drainEvents(world)` removes the queued entries and returns them to the caller.
+
+## Save and restore
+
+[Snapshot writing](../../functions/src/world/snapshot.ts) encodes the header before the state.
+Restore checks the header against the destination world and rejects trailing bytes.
+After decoding, restore clears the old targets and locks before applying the saved fields.
+For portable initial conditions, use [the scenario format](../design/SCENARIOS.md).
+
+## Verification
+
+| Claim | Value | Source |
+| --- | ---: | --- |
+| totalFunctions | 614 | dependency-graph.json |
+| totalTypeOnlyImports | 189 | dependency-graph.json |

@@ -40,6 +40,7 @@ export function disabledSlot(store: BodyStore, slot: number): boolean {
   return store.disabled?.has(packHandle(slot, store.generation[slot]!)) ?? false;
 }
 
+/** Check whether the collider participates in the active world. */
 export function activeCollider(world: World, c: ColliderRecord): boolean {
   return c.enabled !== false && !world.bodies.disabled?.has(c.body);
 }

@@ -35,6 +35,7 @@ const extent = (points: number[][]) =>
 const faceRay = (normal: number[], d: Vec) => (dot(normal, d) > 0 ? neg(normal) : normal);
 
 export const SEGMENT_KERNEL: ShapeKernel<Segment2dShape> = {
+  /** Validate the segment endpoints. */
   check(shape) {
     const [a, b] = endpoints(shape);
     if (shape.vertices.length !== 2 || !unit(sub(b, a)))
@@ -45,6 +46,7 @@ export const SEGMENT_KERNEL: ShapeKernel<Segment2dShape> = {
   ends: endpoints,
   support: (shape, d) => support(endpoints(shape), d),
   feature: (shape, d) => feature(endpoints(shape), d),
+  /** Intersect a ray with the segment. */
   raycast(shape, o, d) {
     const [a, b] = endpoints(shape);
     const edge = sub(b, a);
@@ -59,6 +61,7 @@ export const SEGMENT_KERNEL: ShapeKernel<Segment2dShape> = {
 };
 
 export const TRIANGLE_KERNEL: ShapeKernel<TriangleShape> = {
+  /** Validate the triangle vertices. */
   check(shape) {
     const [a, b, c] = triangle(shape);
     if (shape.vertices.length !== 3 || !unit(cross(sub(b, a), sub(c, a))))
@@ -68,6 +71,7 @@ export const TRIANGLE_KERNEL: ShapeKernel<TriangleShape> = {
   halfExtents: (shape) => extent(triangle(shape)),
   support: (shape, d) => support(triangle(shape), d),
   feature: (shape, d) => feature(triangle(shape), d),
+  /** Intersect a ray with the triangle. */
   raycast(shape, o, d) {
     const [a, b, c] = triangle(shape);
     const hit = rayTriangleIntersect(o, d, a, b, c);

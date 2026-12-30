@@ -21,6 +21,7 @@ import {
 import { getPosition, getRotation } from './world/bodies';
 import { readValue, rejectUnknownKeys } from './world/validate';
 
+/** Node in the parsed robot description. */
 export interface UrdfNode {
   readonly nodeName: string;
   readonly nodeType: number;
@@ -28,6 +29,7 @@ export interface UrdfNode {
   getAttribute?(name: string): string | null;
 }
 
+/** Controls for loading a robot description. */
 export interface UrdfOptions {
   /** Root is static by default. A floating base must supply an inertial element. */
   readonly fixedBase?: boolean;
@@ -37,11 +39,13 @@ export interface UrdfOptions {
   readonly cylinderSides?: number;
 }
 
+/** Position and orientation in the robot model. */
 export interface UrdfPose {
   readonly position: number[];
   readonly rotation: number[];
 }
 
+/** Robot assembled from a URDF description. */
 export interface UrdfRobot extends LoadedScenario {
   readonly name: string;
   readonly root: string;

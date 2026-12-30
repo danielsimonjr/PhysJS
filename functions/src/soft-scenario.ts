@@ -20,6 +20,7 @@ import type { SoftSkin } from './continuum/soft-binding';
 // A single owner may have multiple distinct named collision or rendering meshes.
 export const skinNames = new WeakMap<SoftSkin, string>();
 
+/** Serialized geometry of a soft mesh. */
 export type ScenarioSoftMesh =
   | {
       readonly type: 'rope';
@@ -49,6 +50,7 @@ export type ScenarioSoftMesh =
     }
   | ({ readonly type: 'mesh' } & SoftMesh);
 
+/** Soft body definition in a scenario. */
 export interface ScenarioSoftBody extends Omit<SoftBodyOptions, keyof SoftMesh> {
   readonly id: string;
   readonly mesh: ScenarioSoftMesh;
@@ -84,6 +86,7 @@ function generate(mesh: ScenarioSoftMesh): SoftMesh & { volumeFactor?: number } 
   }
 }
 
+/** Build a soft body from a scenario entry. */
 export function instantiateSoftBody(
   world: World,
   spec: ScenarioSoftBody,
@@ -143,6 +146,7 @@ function verifyBindings(world: World, s: SoftBody) {
   }
 }
 
+/** Pack soft body data for storage. */
 export function packSoftBodies(world: World, bodies: SoftBindings): Map<string, SoftHistory> {
   const states = new Map<string, SoftHistory>();
   for (const [id, s] of bodies) {
@@ -166,6 +170,7 @@ export function packSoftBodies(world: World, bodies: SoftBindings): Map<string, 
   return states;
 }
 
+/** Restore soft body data from the packed representation. */
 export function unpackSoftBodies(
   world: World,
   bodies: SoftBindings,

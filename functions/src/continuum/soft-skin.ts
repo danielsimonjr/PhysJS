@@ -7,6 +7,7 @@ import { applyImpulse } from '../dynamics/actions';
 import { faceKey, type SoftSkin } from './soft-binding';
 import { isClosed } from './soft-volume';
 
+/** Buffers for the deformed skin geometry. */
 export interface SoftSkinBuffers {
   readonly topologyVersion: number;
   /** World-space vectors, tightly packed with one XY or XYZ tuple per vertex. */
@@ -71,6 +72,7 @@ function topology(skin: SoftSkin): State {
   return state;
 }
 
+/** Interpolate coordinates from the bound vertices. */
 export function interpolate(
   x: readonly number[][],
   particles: readonly number[],
@@ -158,6 +160,7 @@ export function updateSoftSkin(skin: SoftSkin): SoftSkinBuffers {
   return buffers;
 }
 
+/** Sample on a deforming skin. */
 export interface SoftSkinPoint {
   readonly skin: SoftSkin;
   /** Original element ID, stable across index compaction. */
@@ -230,6 +233,7 @@ export function sampleSoftSkin(
   };
 }
 
+/** Read the binding of an indexed skin vertex. */
 export function softSkinVertex(skin: SoftSkin, index: number) {
   const i = topology(skin).first[index];
   if (!Number.isInteger(index) || i === undefined || i < 0)

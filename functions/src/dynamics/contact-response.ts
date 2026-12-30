@@ -107,7 +107,7 @@ export class NormalResponse {
     for (let i = 0; i < this.rows.length; i++) {
       const p = this.rows[i]!;
       p.gapSpeed = Math.min(0, p.gapSpeed - (patches?.speed(i) ?? rowSpeed(p.row)));
-      if (!ordered && !p.row.impulse) p.bounce = 0;
+      if (!ordered && !p.row.impulse && !p.previous) p.bounce = 0;
       if (p.bounce) rebound = true;
     }
     const normal = (i: number) => {

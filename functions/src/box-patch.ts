@@ -41,6 +41,7 @@ import {
   tangents,
   type ContactMaterial,
 } from './dynamics/solver';
+import { spatial, validateSpatial } from './dynamics/box-settings';
 import { validateResponse } from './dynamics/contact-response';
 import type { BoxShapeFilter } from './box-filters';
 import type { BoxSurface } from './box-material';
@@ -806,6 +807,8 @@ function hullContact(
 
 /** Live Box3D rigid contact controls. A mesh is one group of triangle handles. */
 export interface Box3DContactOptions {
+  /** Internal solves per discrete contact update. Default one. */
+  readonly substeps?: number;
   /** Each nonempty mesh belongs to one body. A triangle can only occur once. */
   readonly meshes?: readonly (readonly ColliderHandle[])[];
   /** Use Box3D's moving-support compliance and allow rotating and multi-patch
@@ -829,6 +832,7 @@ export function box3DContactHooks(world: World, options: Box3DContactOptions = {
   if (world.dims !== 3 || world.solver.options?.frictionModel === 'cone')
     throw new RangeError('expected a 3D sequential contact solver');
   const contactResponse = {
+    [spatial]: options.substeps ?? 1,
     frictionAfterMotion: true,
     hertz: options.hertz ?? 30,
     dampingRatio: options.dampingRatio ?? 10,
@@ -837,6 +841,7 @@ export function box3DContactHooks(world: World, options: Box3DContactOptions = {
     propagate: false,
   };
   validateResponse(contactResponse);
+  validateSpatial(world, contactResponse);
   const meshes = options.meshes ?? [];
   if (!Array.isArray(meshes)) throw new TypeError('expected mesh groups');
   const groups = new Map<ColliderHandle, string>();

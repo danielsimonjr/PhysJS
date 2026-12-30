@@ -6,29 +6,10 @@ import {
   type JointHandle,
   type World,
 } from '@danielsimonjr/physjs-core';
-import type { PlanarFrame } from '../world/box-frame';
+import type { BoxFrame } from '../world/box-frame';
 import { validateResponse, type ContactResponse } from './contact-response';
 import type { JointResponse, Row, SolverBatch, SolverBody, StepHooks } from './solver';
-
-const ordered = Symbol('ordered planar response');
-const frame = Symbol('planar frame');
-type Settings = ContactResponse & { readonly [ordered]?: number; readonly [frame]?: PlanarFrame };
-export function planarSubsteps(response?: Settings) {
-  return response?.[ordered] ?? 1;
-}
-export function currentFrame(response?: Settings) {
-  return response?.[frame];
-}
-export function framedResponse(response: ContactResponse, active: PlanarFrame): Settings {
-  return {
-    ...response,
-    [frame]: active,
-    restitutionIterations: active.index + 1 === active.count ? response.restitutionIterations : 0,
-  };
-}
-export function isPlanar(response?: Settings) {
-  return response?.[ordered] !== undefined;
-}
+import { boxSubsteps, isPlanar, ordered, type BoxSettings } from './box-settings';
 
 /** Live contact tuning. Joint recovery defaults to 60 Hz and damping ratio 2.
  * Use the step's jointResponse map for individual overrides. */
@@ -40,7 +21,7 @@ export type Box2DContactOptions = Partial<Omit<ContactResponse, 'frictionAfterMo
 /** Select one ordered compression sweep, integration, then ordered relaxation
  * for contacts and the Box2D joint families in a planar world. */
 export function box2DContactHooks(world: World, options: Box2DContactOptions = {}): StepHooks {
-  const response: Settings = {
+  const response: BoxSettings = {
     hertz: options.hertz ?? 30,
     dampingRatio: options.dampingRatio ?? 10,
     maxSpeed: options.maxSpeed ?? 3,
@@ -56,7 +37,7 @@ export function box2DContactHooks(world: World, options: Box2DContactOptions = {
 
 export function validatePlanar(world: World, response: ContactResponse) {
   if (!isPlanar(response)) return;
-  const count = planarSubsteps(response);
+  const count = boxSubsteps(response);
   if (!Number.isSafeInteger(count) || count < 1)
     throw new RangeError('invalid Box2D substep count');
   if (
@@ -196,7 +177,7 @@ export class PlanarGraph {
     private readonly world: World,
     private readonly dt: number,
     tuning?: StepHooks['jointResponse'],
-    private readonly frame?: PlanarFrame
+    private readonly frame?: BoxFrame
   ) {
     const old = world.solver.box2D;
     this.previous = old?.step === world.steps ? old : undefined;

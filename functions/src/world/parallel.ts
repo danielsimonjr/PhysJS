@@ -1,7 +1,7 @@
 import type { World } from '@danielsimonjr/physjs-core';
 import { solveCollisionJob, readCollisionResult, type CollisionJob } from '../collision/jobs';
-import { planarSubsteps } from '../dynamics/box-planar';
-import { beginPlanarFrame, beginStep, beginDetection, beginIslandStep } from './step';
+import { boxSubsteps } from '../dynamics/box-settings';
+import { beginBoxFrame, beginStep, beginDetection, beginIslandStep } from './step';
 import { hasIslandSubsteps } from './island-step';
 import { snapshot } from './snapshot';
 import { createWasmPhases } from '../wasm';
@@ -191,8 +191,8 @@ export function createParallelStepper(
       }
       const collision = { start, detection, collisionJobs };
       const multi =
-        planarSubsteps(hooks?.contactResponse) > 1
-          ? beginPlanarFrame(trial, dt, phases?.velocity, phases?.position, hooks!, collision)
+        boxSubsteps(hooks?.contactResponse) > 1
+          ? beginBoxFrame(trial, dt, phases?.velocity, phases?.position, hooks!, collision)
           : undefined;
       let rowCount = 0,
         jobCount = 0,

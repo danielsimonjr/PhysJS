@@ -467,6 +467,46 @@ The five moving cases use `movingSupports: true`, `oneSided: true`, warm startin
 
 These are upper bounds over both bodies. The first four cases matched the native recycling schedule and persisted point counts on every frame. Total normal impulse differed by less than 0.0000004 N·s per step and the free plate test conserved linear momentum within 10⁻¹² kg·m/s. In the hull test, a triangle can leave current detection before Box3D releases the footprint. Eight frame-level recycling decisions differed, with up to one point of persistence difference and less than 0.00075 N·s of normal impulse difference per step.
 
+#### Several Box3D solves per contact update
+
+Choose `substeps` when a rotating support or stack needs more frequent impulse and position updates between collision checks. Use the same live mesh handles as above.
+
+```ts
+const frame = box3DContactHooks(world, {
+  meshes: [mesh.handles],
+  movingSupports: true,
+  oneSided: true,
+  substeps: 4,
+});
+
+step(world, 0.01, frame);
+```
+
+The default of one preserves the single-pass behavior. A count greater than one selects the following discrete frame schedule on the TypeScript, WASM and parallel steppers.
+
+- Detect, filter, select supporting faces and clip footprints once. In the example each 10 ms frame then has four 2.5 ms passes. Dynamic pairs run before contacts with a static or kinematic support. Each group keeps detection order. Each pass performs one velocity sweep, integrates motion, relaxes contacts and applies friction. This approximates the priority of the [Box3D contact graph](https://github.com/erincatto/box3d/blob/v0.1.0/src/constraint_graph.c). PhysJS retains its own joint ordering. Per-body extra iterations and substeps are incompatible with this schedule.
+- Contact normals, moment arms, patch centres and the contact bodies' world inverse inertia stay fixed for the frame. The two transformed local anchors give the separation on each pass. With `movingSupports: true` a recycled patch can start with distinct arms. The solver uses their change in separation from the start of this frame. Each pass carries forward the last relaxed impulses, even when `warmStart: false` clears them between frames. Restitution runs at the end against the initial approach speed.
+- Loads act throughout the interval and kinematic pose targets interpolate between passes. With the default semi-implicit integrator, a free asymmetric body gets one Newton correction to the implicit gyroscopic equation in principal coordinates per pass. A normalized quaternion increment advances the turn. Angular locks keep their projected motion. Choosing the `angular-momentum` integrator keeps its momentum update instead. The spatial step caps solved angular speed at π / (4 × frame duration) rad/s before integrating.
+- Sphere/sphere and capsule/sphere pairs require actual contact including any skins, following Box3D's [convex pair tests](https://github.com/erincatto/box3d/blob/v0.1.0/src/convex_manifold.c). Other shapes can use the speculative contact margin. This rule affects response only. Detection, callbacks and queries retain their PhysJS geometry. A new contact outside the selected set waits until the next frame. For fast crossings use [continuous collision detection](MOTION.md) with its own substep controls.
+- `postSolve` receives a point per pass with `substep.offset` and `substep.dt` in seconds after the frame commits. The `persisted` flag records an incoming cache match. The final pass supplies the impulse for the next frame. Hit and force events combine all passes and use the outer duration. Time, step count and sleeping advance once. The profile sums solve work and counts collision detection once. Supply the hooks again after restoring a snapshot.
+
+#### Box3D 0.1.0 spatial substep measurements
+
+The [frame tests](../../functions/tests/box3d-substeps.test.ts) use [820 native body samples](../../functions/tests/fixtures/box3d-substeps.txt) in 507 frames. The [setups](../../functions/tests/fixtures/box3d-substeps.ts) repeat the stacks, tilting sheet, spinning trough and free plate above with `movingSupports` and `oneSided` enabled. Each frame lasts 10 ms. The C probe reads `b3Body_GetContactData` after `b3World_Step`. Its final normal impulse corresponds to the last pass. All 3,844 point observations agreed in count, including both observations of a point between two sampled bodies. The TypeScript and WASM checksums matched after midpoint restores.
+
+| Setup | Passes | Frames | Maximum position component error | Maximum velocity component error | Maximum spin component error |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Two hulls, 0.4 rad/s turntable | 4 | 100 | 0.56 mm | 0.0063 m/s | 0.012 rad/s |
+| Two hulls, 1.2 rad/s turntable | 8 | 40 | 0.39 mm | 0.0031 m/s | 0.009 rad/s |
+| Three hulls, horizontal mesh | 4 | 40 | 0.17 mm | 0.008 m/s | 0.014 rad/s |
+| Three hulls, translating box | 4 | 40 | 0.74 mm | 0.010 m/s | 0.014 rad/s |
+| Hull on translating incline | 4 | 30 | 0.03 mm | 0.0002 m/s | 0.009 rad/s |
+| Sphere or capsule on moving mesh, including free plate | 2 or 4 | 12–50 | 0.7 µm | 0.00004 m/s | 0.000000005 rad/s |
+
+The four warm moving sphere and capsule trials agreed on the recycling decision at every frame. With warm starting disabled, Box3D still flagged geometric persistence on 39 of 40 frames, while PhysJS reported zero cache matches. The turning hulls differed by up to three persisted points per body. The largest difference in the final normal impulse summed per body was 1.804 N·s on the translating box. A free hull starting at (7, 3, −2) rad/s in zero gravity finished 50 frames within 0.00013 rad/s per component of Box3D.
+
+In the oblique impact, Box3D's single-precision centres and hulls produced a 29.8 nm gap. The test uses `Math.fround(0.6)` for the upper centre to preserve a positive gap and select the speculative response. Velocity differences stayed below 0.000001 m/s. With exactly touching inputs the contact spring engaged and the difference reached 0.05596 m/s. These short traces measure these specific initial conditions. Different clipping, contact order, floating-point precision or changes of support can produce larger errors.
+
 ### One-sided chains
 
 An ordered edge faces to the **right** as you travel from its first vertex to its second. For example, `[[4, 0], [0, 0], [-4, 0]]` supports a body above the floor. A counterclockwise loop faces outward. Reversing the vertices reverses the active side. Contacts, overlaps, ray and shape casts and continuous collision detection observe this winding. Point queries, nearest-point projection and broadphase bounds remain geometric.

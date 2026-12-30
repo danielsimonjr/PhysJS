@@ -6,6 +6,8 @@ Run `bun run build` and `bun examples/spatial-shell.ts` to load a two-ply strip,
 
 Use [`sparse-spatial-shell`](SPARSE_SPATIAL.md) for larger meshes. It retains curved panels, laminates, pressure and damageable interfaces. Both solvers support [plastic bending and stretching](SHELL_PLASTICITY.md) in homogeneous panels and individual plies.
 
+Use the optional [six-field Reissner formulation](REISSNER_SHELLS.md) for flat panels with independent material rotations, including end moments and drilling couples. The following equations describe the default director formulation.
+
 ## Construction and use
 
 ```ts

@@ -41,6 +41,13 @@ export type {
   SpatialShellSection,
   SpatialShellElementResponse,
 } from './shell-plastic';
+import {
+  chronoOrthotropic,
+  reissnerGeometry,
+  reissnerResponse,
+  reissnerStiffness,
+} from './shell-reissner';
+export type { ReissnerResponse } from './shell-reissner';
 import { InvalidDeformation } from './nonlinear';
 import {
   corners,
@@ -71,6 +78,13 @@ export type SpatialShellElement = (
   | (ShellElement & { readonly plasticity?: ShellPlasticity })
   | (Omit<LayeredShellElement, 'layers'> & { readonly layers: readonly SpatialShellLayer[] })
 ) & {
+  /** Finite rotation kinematics. Reissner uses an independent material triad on a flat panel. */
+  readonly formulation?: 'director' | 'reissner';
+  /** Positive modulus factor on the two Reissner drilling curvatures. Defaults to 0.1. */
+  readonly torqueFactor?: number;
+  /** Optional Chrono 10 orthotropic curvature and transverse shear conventions.
+   * Available on elastic Reissner laminates. */
+  readonly sectionConvention?: 'standard' | 'chrono-orthotropic';
   /** Optional stress-free through-thickness directions in global components, in corner order. */
   readonly directors?: readonly (readonly number[])[];
 };
@@ -99,6 +113,8 @@ interface Panel {
   ties: { gradient: number[]; values: number[]; initial?: number }[];
   elasticity: number[][];
   plastic?: PlasticSection;
+  reissner?: true;
+  chronoOrthotropic?: true;
 }
 
 /** State of a three-dimensional shell model. */
@@ -158,7 +174,7 @@ function quadrature(e: Facet, r: number, s: number, ref?: PanelReference): Point
   };
 }
 
-function panel(e: Facet, ref?: PanelReference): Panel {
+function panel(e: Facet, ref?: PanelReference, torqueFactor?: number, chrono = false): Panel {
   const gauss = corners.map(([r, s]) => quadrature(e, r / Math.sqrt(3), s / Math.sqrt(3), ref));
   const ties: Panel['ties'] = [-1, 1]
     .map((s) => shape(e, 0, s))
@@ -172,7 +188,8 @@ function panel(e: Facet, ref?: PanelReference): Panel {
       const f = weighted(tie.gradient, ref.offsets);
       tie.initial = ref.d.reduce((sum, d, i) => sum + tie.values[i]! * dot(d, f), 0);
     }
-  const elasticity = Array.from({ length: 9 }, () => new Array<number>(9).fill(0));
+  const modes = torqueFactor === undefined ? 9 : 12;
+  const elasticity = Array.from({ length: modes }, () => new Array<number>(modes).fill(0));
   for (let i = 0; i < 3; i++)
     for (let j = 0; j < 3; j++) {
       elasticity[i]![j] = e.membrane[i]![j]!;
@@ -181,9 +198,12 @@ function panel(e: Facet, ref?: PanelReference): Panel {
     }
   for (let i = 0; i < 2; i++)
     for (let j = 0; j < 2; j++) elasticity[6 + i]![6 + j] = e.transverse[i]![j]!;
-  elasticity[8]![8] = e.drilling;
+  if (torqueFactor !== undefined) reissnerStiffness(e, elasticity, torqueFactor, chrono);
+  else elasticity[8]![8] = e.drilling;
   return {
     ...(ref && { reference: ref }),
+    ...(torqueFactor !== undefined && { reissner: true as const }),
+    ...(chrono && { chronoOrthotropic: true as const }),
     section: e,
     nodes: [0, 6, 12, 18].map((i) => e.dofs[i]! / 6),
     gauss,
@@ -217,7 +237,17 @@ function initialize(options: SpatialShellOptions, sparse: boolean) {
   const pressure = new Float64Array(elements.length);
   const state = spatialState(options, (points, mass) => {
     for (const [i, input] of elements.entries()) {
-      const { directors, ...description } = input as SpatialShellElement;
+      const {
+        directors,
+        formulation = 'director',
+        torqueFactor,
+        sectionConvention,
+        ...description
+      } = input as SpatialShellElement;
+      if (formulation !== 'director' && formulation !== 'reissner')
+        throw new RangeError('Invalid spatial shell formulation');
+      if (formulation === 'director' && torqueFactor !== undefined)
+        throw new RangeError('torqueFactor requires Reissner kinematics');
       // Keep the elastic facet validator strict in the linear shell model.
       const materials: (ShellPlasticity | undefined)[] = [];
       function elastic<T extends { readonly plasticity?: ShellPlasticity }>({
@@ -233,8 +263,25 @@ function initialize(options: SpatialShellOptions, sparse: boolean) {
         'layers' in description
           ? { ...description, layers: description.layers.map(elastic) }
           : elastic(description);
-      const e = facet(bare, points, true),
-        part = panel(e, panelReference(e, points, directors));
+      const chrono = sectionConvention === 'chrono-orthotropic';
+      if (
+        sectionConvention !== undefined &&
+        (formulation !== 'reissner' || (!chrono && sectionConvention !== 'standard'))
+      )
+        throw new RangeError('Invalid Reissner sectionConvention');
+      if (chrono && (!('layers' in description) || materials.some((m) => m !== undefined)))
+        throw new RangeError('chrono-orthotropic requires an elastic Reissner laminate');
+      const base = facet(bare, points, true);
+      const e = chrono ? chronoOrthotropic(base) : base;
+      if (formulation === 'reissner' && (e.warped || directors !== undefined))
+        throw new RangeError(
+          'Reissner requires a flat panel without prescribed reference directors'
+        );
+      const factor =
+        formulation === 'reissner'
+          ? scalar('torqueFactor', torqueFactor === undefined ? 0.1 : torqueFactor)
+          : undefined;
+      const part = panel(e, panelReference(e, points, directors), factor, chrono);
       const laws = plasticSection(e, materials, historySize);
       if (laws) {
         part.plastic = laws;
@@ -371,6 +418,15 @@ function geometry(s: Model, e: Panel, u: Float64Array, q: Float64Array) {
         'Collapsed or inverted spatial shell, or excessive relative director rotation'
       );
   }
+  if (e.reissner)
+    return {
+      x,
+      a,
+      b,
+      d,
+      ties: [],
+      reissner: reissnerGeometry(e.section, e.ties, x, rotations, e.chronoOrthotropic),
+    };
   const ties = e.ties.map((t) => {
     const cov = field();
     director(cov, t.gradient, t.values, weighted(t.gradient, x), d);
@@ -415,7 +471,8 @@ function materialStrains(data: Field[], ref: ReferencePoint) {
   correct(data[5]!, 1, dx);
 }
 
-function strains(p: Point, { x, a, b, d, ties }: ReturnType<typeof geometry>) {
+function strains(p: Point, { x, a, b, d, ties, reissner }: ReturnType<typeof geometry>) {
+  if (reissner) return reissner(p);
   const { dx, dy, n: values } = p;
   const fx = weighted(dx, x),
     fy = weighted(dy, x);
@@ -468,6 +525,7 @@ function element(
       integrateSection(
         panel.section,
         panel.plastic,
+        panel.elasticity,
         data.map((c) => c.value),
         station,
         old,
@@ -544,7 +602,15 @@ function assemble(
     if (e.plastic) {
       const v = strains(e.center, geo).map((c) => c.value);
       // A separate diagnostic path avoids spatial interpolation of yielded states.
-      const center = integrateSection(e.section, e.plastic, v, 4, s.plasticHistory, plasticHistory);
+      const center = integrateSection(
+        e.section,
+        e.plastic,
+        e.elasticity,
+        v,
+        4,
+        s.plasticHistory,
+        plasticHistory
+      );
       const selected =
         r === 0 && t === 0
           ? center.response
@@ -555,7 +621,13 @@ function assemble(
     }
     const station = r === 0 && t === 0 ? e.center : quadrature(e.section, r, t, e.reference);
     const v = strains(station, geo).map((c) => c.value);
-    return resultants(e.section, v.slice(0, 3), v.slice(3, 6), v.slice(6, 8));
+    const section = resultants(e.section, v.slice(0, 3), v.slice(3, 6), v.slice(6, 8));
+    if (e.reissner)
+      return {
+        ...section,
+        reissner: reissnerResponse(section, v, e.elasticity, e.chronoOrthotropic),
+      };
+    return section;
   });
   if (!s.separationHistory.every((v) => Number.isFinite(v) && v >= 0))
     throw new RangeError('Invalid cohesive separation history');

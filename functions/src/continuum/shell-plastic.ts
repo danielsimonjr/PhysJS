@@ -2,6 +2,7 @@ import { dot } from '../collision/vector';
 import { fields, scalar } from './common';
 import { InvalidDeformation } from './nonlinear';
 import type { ShellLayer, ShellLayerFace, ShellLayerResponse } from './laminate';
+import { reissnerResponse, type ReissnerResponse } from './shell-reissner';
 import { resultants, type Facet, type ShellResponse } from './shell';
 
 /** Dimensionless Hill 1948 plane-stress coefficients in the material axes. */
@@ -49,6 +50,8 @@ export interface SpatialShellLayerResponse extends ShellLayerResponse {
 /** Section resultants and local material response. */
 export interface SpatialShellSection extends ShellResponse {
   layers: SpatialShellLayerResponse[];
+  /** Additional unsymmetric shear and rotation modes of a Reissner panel. */
+  reissner?: ReissnerResponse;
 }
 
 /** Section at the requested point, with all four integration stations for plastic panels. */
@@ -202,6 +205,7 @@ function update(
 export function integrateSection(
   section: Facet,
   laws: PlasticSection,
+  elasticity: number[][],
   values: number[],
   station: number,
   old: Float64Array,
@@ -213,7 +217,7 @@ export function integrateSection(
   const response: SpatialShellSection = resultants(section, strain, curvature, shear);
   // Transverse shear and drilling remain elastic. The in-plane block is
   // integrated directly to avoid subtracting large virgin elastic energies.
-  const stress = [0, 0, 0, 0, 0, 0, ...response.shear, section.drilling * values[8]!];
+  const stress = elasticity.map((row, i) => (i < 6 ? 0 : dot(row, values)));
   let elastic = 0.5 * dot(stress, values),
     hardening = 0,
     dissipated = 0;
@@ -267,5 +271,6 @@ export function integrateSection(
   }
   response.membrane = stress.slice(0, 3);
   response.moment = stress.slice(3, 6);
+  if (values.length === 12) response.reissner = reissnerResponse(response, values, elasticity);
   return { response, stress, tangent, elastic, hardening, dissipated };
 }

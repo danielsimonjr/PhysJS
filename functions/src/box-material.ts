@@ -7,6 +7,7 @@ import type {
   ContactManifold,
   World,
 } from '@danielsimonjr/physjs-core';
+import type { BoxShapeFilter } from './box-filters';
 import { readMaterial } from './world/colliders';
 import { sub } from './collision/vector';
 import type { ContactMaterial } from './dynamics/solver';
@@ -87,12 +88,21 @@ export function withUnusedSlotZero(active: BoxSurface, material: NativeMaterial)
   return Object.freeze({ ...active, unusedSlotZero: Object.freeze({ ...values, surface }) });
 }
 
+/** The same local frame can be written as q or −q. Compare the shorter
+ * chord so that ordinary rounding of the native floats is harmless. */
+function sameRotation(a: readonly number[], b: readonly number[]) {
+  const sign = a.reduce((sum, x, i) => sum + x * b[i]!, 0) < 0 ? -1 : 1;
+  return Math.hypot(...a.map((x, i) => x - sign * b[i]!)) <= 1e-6;
+}
+
 /** Associate Box surface data with the colliders in a world. */
 export function bindSurfaces(
   world: World,
   initial: ReadonlyMap<ColliderHandle, BoxSurface> | undefined,
-  parts: ReadonlyMap<bigint, readonly ColliderHandle[]>
+  parts: ReadonlyMap<bigint, readonly ColliderHandle[]>,
+  filters: ReadonlyMap<ColliderHandle, BoxShapeFilter>
 ) {
+  const rotations = new Map<string, readonly number[]>();
   const map = new Map<ColliderHandle, BoxSurface>();
   for (const [h, s] of initial ?? []) {
     if (!world.colliders.byHandle.has(h) || !s)
@@ -128,6 +138,16 @@ export function bindSurfaces(
           Math.abs(Math.hypot(...child.rotation) - 1) > 1e-8
         )
           throw new RangeError('invalid compound child binding');
+        // A native mesh can span many triangle colliders. Match only
+        // explicitly identified children, including parts-only restarts.
+        const shapeId = filters.get(h)?.shapeId;
+        if (shapeId !== undefined) {
+          const key = shapeId + ':' + child.ordinal;
+          const previous = rotations.get(key);
+          if (!previous) rotations.set(key, child.rotation);
+          else if (!sameRotation(previous, child.rotation))
+            throw new RangeError('conflicting compound child rotations');
+        }
         const compoundChild = Object.freeze({
           ordinal: child.ordinal,
           rotation: Object.freeze([...child.rotation]),

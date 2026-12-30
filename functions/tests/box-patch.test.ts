@@ -2,6 +2,7 @@ import { expect, it } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import {
   step,
+  checksum,
   createWasmStepper,
   decodeBoxSnapshot,
   replayBoxCommands,
@@ -91,6 +92,51 @@ it('retains compound mesh rotations across restart and rejects malformed child b
       /compound child/
     );
   }
+});
+
+it('checks one orientation per native compound child on restart without requiring legacy metadata', () => {
+  const bytes = load('rotated');
+  const { shapeParts, shapeFilters, ...image } = decodeBoxSnapshot(bytes);
+  const source = checksum(image.world);
+  const pair = [...shapeParts.values()].find((parts) => parts.length === 2)!;
+  const first = pair[0]!,
+    second = pair[1]!;
+  const part = image.surfaces.get(second)!;
+  const child = part.compoundChild!;
+  const rotation = (q: number[]) =>
+    new Map(image.surfaces).set(second, {
+      ...part,
+      compoundChild: { ...child, rotation: q },
+    });
+  const inconsistent = rotation([1, 0, 0, 0]);
+  for (const ids of [{ shapeParts }, { shapeFilters }, { shapeParts, shapeFilters }])
+    expect(() =>
+      replayBoxCommands(bytes, image.world, { ...image, ...ids, surfaces: inconsistent })
+    ).toThrow(/conflicting compound child rotations/);
+  expect(checksum(image.world)).toBe(source);
+  const run = (surfaces: typeof image.surfaces) =>
+    replayBoxCommands(bytes, image.world, {
+      ...image,
+      shapeParts,
+      shapeFilters,
+      surfaces,
+      useContactDefaults: true,
+    });
+  for (const q of [
+    [0, 0, -1, 0],
+    [1e-8, 0, -1, 0],
+  ]) {
+    const replay = run(rotation(q));
+    expect(replay.surfaces.get(second)!.compoundChild!.rotation).toEqual(q);
+  }
+  // Another native shape may reuse the same ordinal with its own transform.
+  const firstPart = image.surfaces.get(first)!;
+  inconsistent.set(first, { ...firstPart, compoundChild: { ...child, rotation: [1, 0, 0, 0] } });
+  expect(() => run(inconsistent)).not.toThrow();
+  // Older checkpoints identified the native shape but did not store local rotations.
+  const legacy = new Map(image.surfaces);
+  for (const [h, { compoundChild: _, ...surface }] of legacy) legacy.set(h, surface);
+  expect(() => run(legacy)).not.toThrow();
 });
 
 it('excludes filtered triangles from the effective patch and validates host mixers before averaging', () => {

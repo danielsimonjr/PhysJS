@@ -832,8 +832,8 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
   for (const callback of [options.frictionCallback, options.restitutionCallback])
     if (callback !== undefined && typeof callback !== 'function')
       throw new TypeError('expected a Box material callback');
-  const surfaces = bindSurfaces(world, options.surfaces, shapeParts);
   const shapeFilters = bindBoxFilters(world, shapeParts, options.shapeFilters);
+  const surfaces = bindSurfaces(world, options.surfaces, shapeParts, shapeFilters);
   const accepts = boxContactFilter(world, shapeFilters, options.customFilter);
   if (
     options.sensorTiming !== undefined &&

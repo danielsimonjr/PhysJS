@@ -6,6 +6,15 @@ import {
   setColliderMass,
   type ColliderMassProperties,
   addJoint,
+  addPlanetary,
+  getPlanetaryState,
+  type PlanetaryDescriptor,
+  type PlanetaryState,
+  loadContinuum,
+  solveSparsePlanarBeam,
+  sparsePlanarBeamResponse,
+  type SparsePlanarBeamSolveResult,
+  stepAdaptive,
   stepWithReports,
   getBodyContacts,
   type RigidStepReport,
@@ -47,7 +56,12 @@ import {
   type Soil,
   type TrackSuspension,
 } from '@danielsimonjr/physjs';
-import type { BodyHandle, CachedImpulse } from '@danielsimonjr/physjs-core';
+import type {
+  BodyHandle,
+  CachedImpulse,
+  JointHandle,
+  PlanetaryRecord,
+} from '@danielsimonjr/physjs-core';
 
 export function rotor() {
   const world = createWorld({ dims: 3 });
@@ -201,4 +215,33 @@ export function measuredTriangle(properties: ColliderMassProperties) {
   });
   setColliderMass(world, handle, properties);
   return world;
+}
+
+export function differential(
+  world: World,
+  carrier: JointHandle,
+  left: JointHandle,
+  right: JointHandle
+) {
+  const drive: PlanetaryDescriptor<JointHandle> = {
+    id: 'axle',
+    ports: [carrier, left, right],
+    ratios: [-2, 1, 1],
+  };
+  addPlanetary(world, drive);
+  const shaft: PlanetaryRecord | undefined = world.joints.planetaries?.get(drive.id);
+  const state: PlanetaryState = getPlanetaryState(world, drive.id);
+  return { ports: shaft?.ports, torques: state.torques };
+}
+
+export function releaseFrame(yaml: string) {
+  const beam = loadContinuum(yaml, 'yaml');
+  if (beam.type !== 'sparse-planar-beam') throw Error('Expected a sparse planar beam');
+  const report: SparsePlanarBeamSolveResult = solveSparsePlanarBeam(beam, {
+    steps: 8,
+    linear: { ordering: 'COLAMD' },
+  });
+  const nonzeros = sparsePlanarBeamResponse(beam).tangent.nnz;
+  beam.load.fill(0);
+  return { nonzeros, linear: report.linear, release: stepAdaptive(beam, 0.002).accepted };
 }

@@ -18,6 +18,8 @@ import {
   getVehicleSteeringState,
   getTorqueConverterState,
   sparseSpatialShellResponse,
+  ancfCableSection,
+  solveSparseAncfCable,
   type Fmi3Instance,
   type FmiXmlNode,
   type Fmi3BodyPort,
@@ -633,4 +635,11 @@ export function driveSpindle(source: string, driveTorque: number) {
   const scene = loadScenario(source, 'json');
   const tire = scene.shellTires.get('tread');
   if (tire) return stepShellTires(scene.world, 0.0005, [{ tire, driveTorque }]).residual;
+}
+
+export function sampleCable(source: string, element: number, fraction: number) {
+  const model = loadContinuum(source, 'yaml');
+  if (model.type !== 'sparse-ancf-cable') return;
+  solveSparseAncfCable(model, { steps: 8 });
+  return ancfCableSection(model, element, fraction).position;
 }

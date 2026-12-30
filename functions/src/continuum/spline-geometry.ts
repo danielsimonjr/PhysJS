@@ -53,7 +53,7 @@ export interface SplineSpan {
   consistent?: DistributedInertia;
 }
 
-const quadrature = [
+export const quadrature = [
   [
     [0.21132486540518713, 0.5],
     [0.7886751345948129, 0.5],

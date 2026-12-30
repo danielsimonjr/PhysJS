@@ -273,9 +273,15 @@ export class BoxSeparation {
   readonly materials = new Map<string, BoxContactMaterial>();
   constructor(
     private readonly world: World,
-    private readonly permission: (key: string) => boolean | undefined
+    private readonly permission: (key: string) => boolean | undefined,
+    private readonly allocation: (contact: ContactManifold) => string
   ) {}
 
+  /** All triangles of one native mesh child share a single allocation. */
+  meshKey(contact: ContactManifold) {
+    const key = this.allocation(contact);
+    return this.permission(key) ? key : undefined;
+  }
   enabled(a: ColliderHandle, b: ColliderHandle) {
     return this.permission(a + ':' + b);
   }

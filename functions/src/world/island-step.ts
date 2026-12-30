@@ -168,6 +168,8 @@ export function integrateIslands(
           ? contacts
           : planContacts(view, margin, false, undefined, true, pairs, {
               boxPlaneEnvelope: hooks?.nscContact?.boxPlaneEnvelope,
+              boxCylinderMargin: hooks?.nscContact?.boxCylinderMargin,
+              boxCylinderSearch: hooks?.nscContact?.boxCylinderSearch,
             }).finish().manifolds;
       const overrides = new Map<ContactManifold, ContactMaterial>();
       for (const m of manifolds) {

@@ -1,3 +1,5 @@
+import { validateWrenchPositions } from './beam-wrench';
+import { validateFaceTies } from './spatial-face-tie';
 import { validateSliderPose } from './beam-slider';
 import { fields, scalar } from './common';
 import { readValue } from '../world/validate';
@@ -31,6 +33,11 @@ export interface SpatialBeamCheckpoint extends Values {
   readonly previousGravity?: readonly number[];
   readonly sliderTarget?: readonly number[];
   readonly previousSlider?: readonly number[];
+  readonly wrenchTarget?: readonly number[];
+  readonly previousWrench?: readonly number[];
+  readonly wrenchAt?: readonly number[];
+  readonly previousWrenchAt?: readonly number[];
+  readonly faceMultipliers?: readonly number[];
   readonly sliderMultipliers?: readonly number[];
 }
 
@@ -47,6 +54,8 @@ function reference(s: Model) {
     s.eccentric && Array.from(s.eccentric.firstMoments),
     ...(s.bushings?.length ? [s.bushings] : []),
     ...(s.rotaryRule === 'chrono-10' ? [s.rotaryRule] : []),
+    ...(s.wrenchState ? [s.wrenchState.entries] : []),
+    ...(s.faceState ? [s.faceState.ties] : []),
     ...(s.sliderState ? [s.sliderState.guides] : []),
   ]);
 }
@@ -59,6 +68,13 @@ export function spatialBeamCheckpoint(s: Model): SpatialBeamCheckpoint {
     reference: reference(s),
     time: s.time,
     ...data,
+    ...(s.wrenchState && {
+      wrenchTarget: Array.from(s.wrenchState.target),
+      previousWrench: Array.from(s.wrenchState.previous),
+      wrenchAt: Array.from(s.wrenchState.at),
+      previousWrenchAt: Array.from(s.wrenchState.previousAt),
+    }),
+    ...(s.faceState && { faceMultipliers: Array.from(s.faceState.multipliers) }),
     ...(s.sliderState && {
       sliderTarget: Array.from(s.sliderState.target),
       previousSlider: Array.from(s.sliderState.previous),
@@ -79,6 +95,8 @@ function validate(s: Model, c: SpatialBeamCheckpoint, expected: string) {
     'reference',
     'time',
     ...buffers,
+    ...(s.wrenchState ? ['wrenchTarget', 'previousWrench', 'wrenchAt', 'previousWrenchAt'] : []),
+    ...(s.faceState ? ['faceMultipliers'] : []),
     ...(s.sliderState ? ['sliderTarget', 'previousSlider', 'sliderMultipliers'] : []),
     ...(s.eccentric ? ['gravity', 'previousGravity'] : []),
   ]);
@@ -105,10 +123,23 @@ function validate(s: Model, c: SpatialBeamCheckpoint, expected: string) {
     target: read('sliderTarget', s.sliderState.target.length),
     multipliers: read('sliderMultipliers', s.sliderState.multipliers.length),
   };
+  const wrench = s.wrenchState && {
+    at: read('wrenchAt', s.wrenchState.at.length),
+    previousAt: read('previousWrenchAt', s.wrenchState.at.length),
+    target: read('wrenchTarget', s.wrenchState.target.length),
+    previous: read('previousWrench', s.wrenchState.target.length),
+  };
+  if (wrench && s.wrenchState) {
+    validateWrenchPositions(s.wrenchState, wrench.at);
+    validateWrenchPositions(s.wrenchState, wrench.previousAt);
+  }
+  if (s.faceState) validateFaceTies(s, s.faceState, data.displacement);
   if (sliders) validateSliderPose(s, data.displacement, data.rotation, sliders.previous);
   return {
     data,
     sliders,
+    wrench,
+    faces: s.faceState && read('faceMultipliers', s.faceState.multipliers.length),
     gravity: s.eccentric && read('gravity', 3),
     previousGravity: s.eccentric && read('previousGravity', 3),
   };
@@ -116,12 +147,23 @@ function validate(s: Model, c: SpatialBeamCheckpoint, expected: string) {
 
 /** Restore a same-reference checkpoint atomically, allowing dense/sparse transfer. */
 export function restoreSpatialBeam(s: Model, checkpoint: SpatialBeamCheckpoint): void {
-  const { data, gravity, previousGravity, sliders } = validate(s, checkpoint, reference(s));
+  const { data, gravity, previousGravity, sliders, faces, wrench } = validate(
+    s,
+    checkpoint,
+    reference(s)
+  );
   for (const key of buffers) s[key].set(data[key]);
   if (s.eccentric && gravity && previousGravity) {
     s.eccentric.gravity.set(gravity);
     s.eccentric.previousGravity.set(previousGravity);
   }
+  if (wrench && s.wrenchState) {
+    s.wrenchState.target.set(wrench.target);
+    s.wrenchState.previous.set(wrench.previous);
+    s.wrenchState.at.set(wrench.at);
+    s.wrenchState.previousAt.set(wrench.previousAt);
+  }
+  if (faces && s.faceState) s.faceState.multipliers.set(faces);
   if (sliders && s.sliderState) {
     s.sliderState.previous.set(sliders.previous);
     s.sliderState.target.set(sliders.target);

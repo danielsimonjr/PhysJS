@@ -298,16 +298,19 @@ export function restoreContacts(
     for (let m = 0; m < c.count; m++) {
       const offset = start + 268 * m;
       const impulses = unpack(r, offset, frames, world, pair, reverse, inverseSubstep, mesh);
-      if (recycling && recycle && !slots && !mesh && c.count === 1) {
-        seedBoxManifold(
-          world,
-          pair,
-          frames[reverse ? 1 : 0],
-          frames[reverse ? 0 : 1],
-          impulses,
-          (index) => -r.atOffset(offset + (r.planar ? 48 + index * 44 : 28 + index * 56)).number()
-        );
-        if (world.solver.manifolds?.has(pairKey(pair))) {
+      if (recycling && recycle && (mesh ? m === 0 : !slots && c.count === 1)) {
+        if (!mesh)
+          seedBoxManifold(
+            world,
+            pair,
+            frames[reverse ? 1 : 0],
+            frames[reverse ? 0 : 1],
+            impulses,
+            (index) => -r.atOffset(offset + (r.planar ? 48 + index * 44 : 28 + index * 56)).number()
+          );
+        // A mesh already has its per-triangle anchors in the impulse cache.
+        // Its one effective material belongs to the parent contact.
+        if (mesh || world.solver.manifolds?.has(pairKey(pair))) {
           // Effective coefficients may predate edits to either shape.
           // Box2D stores them just after the contact simulation manifold.
           // Box3D stores them on either side of the contact cache union.

@@ -163,7 +163,7 @@ interface Point extends Inertia {
 // J_i = 2 vec(∂ᵢq q*). For a second spatial increment at the same
 // control, the exponential composition adds half the Lie bracket to
 // the symmetric Hessian in the local chart.
-function spinMap(D: Differential, data: Vector, differentiate: boolean) {
+export function spinMap(D: Differential, data: Vector, differentiate: boolean) {
   const q = D.values(data);
   const grad = Array.from({ length: D.offset - 1 }, (_, j) => data.map((x) => x[j + 1]!));
   const cols = grad.map((x) => spin(x, q));

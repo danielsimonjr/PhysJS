@@ -46,7 +46,7 @@ export interface BoxContactState {
   /** Box3D solver order that buffers integrated proxy moves for the next
    * allocation pass. Older checkpoints fall back to body binding order. */
   readonly awakeBodies?: readonly BodyHandle[];
-  /** Use the world's contact witnesses to resume separated convex pairs. */
+  /** Resume separated convex pairs and effective Box3D patch materials. */
   readonly contactRecycling?: 'box';
 }
 
@@ -132,7 +132,11 @@ export class BoxContactEvents {
   ) {
     this.retainFilters = !!admission && world.dims === 3;
     if (recycling)
-      this.separation = new BoxSeparation(world, (key) => this.pairs.get(key)?.recycle);
+      this.separation = new BoxSeparation(
+        world,
+        (key) => this.pairs.get(key)?.recycle,
+        (pair) => this.key(pair)
+      );
     this.group();
     if (!initial) return;
     for (const [h, b] of initial.bounds) {

@@ -162,7 +162,14 @@ export function rigidRecovery(
       const covered = active.get(collider) ?? new Map<number, 'skip' | number[]>();
       // The reference has a penetration response for spatial half-spaces,
       // but no local velocity constraints on their unbounded faces.
-      const velocity = overlap.patch && !(isHalfSpace(c.shape) && source.s.world.dims === 3);
+      // A sphere surrounded by the shell receives the volume reaction alone.
+      // Opposing face constraints would also accelerate the enclosing vertices.
+      const inside =
+        overlap.patch &&
+        c.shape.type === 'sphere' &&
+        shell.faces.every((face) => dot(face.n, sub(pose.position, face.x[0]!)) < 0);
+      const velocity =
+        overlap.patch && !inside && !(isHalfSpace(c.shape) && source.s.world.dims === 3);
       const axis = source.s.world.dims === 2 ? undefined : overlap.patch?.direction;
       covered.set(i, velocity ? (axis ?? overlap.normal) : 'skip');
       active.set(collider, covered);

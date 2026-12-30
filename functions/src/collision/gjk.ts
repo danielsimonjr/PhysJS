@@ -143,8 +143,37 @@ function projectSimplex(A: Proxy, B: Proxy, pairs: readonly SpatialPair[]): GjkR
   return { overlap: false, ...points, distance, simplex };
 }
 
+/** Optional early termination for a bounded sampled contact witness. */
+export interface GjkSampling {
+  readonly seed: Vec;
+  /** Six times the tetrahedron volume in cubic metres. */
+  readonly minDeterminant: number;
+  /** Upper bounds on core distance and its uncertainty, metres. */
+  readonly maxDistance: number;
+  readonly maxError: number;
+}
+
+/** A simplex point of norm D proves an upper bound D on core distance.
+ * Projecting the exact support in the opposite direction proves the lower
+ * bound D - gain / D. Reject an early stop if the cores might intersect,
+ * the witness could discard a contact, or the interval is too wide. */
+function canSample(
+  sample: GjkSampling,
+  simplex: readonly Vertex[],
+  next: Vec,
+  vv: number,
+  gain: number
+) {
+  if (simplex.length !== 3 || gain >= vv) return false;
+  const distance = Math.sqrt(vv);
+  if (distance > sample.maxDistance || gain > sample.maxError * distance) return false;
+  const [a, b, c] = simplex;
+  const area = cross(sub(b!.w, a!.w), sub(c!.w, a!.w));
+  return Math.abs(dot(area, sub(next, a!.w))) < sample.minDeterminant;
+}
+
 /** GJK distance between the cores of `A` and `B`. */
-export function gjk(A: Proxy, B: Proxy, work?: SimplexWork): GjkResult {
+export function gjk(A: Proxy, B: Proxy, work?: SimplexWork, sample?: GjkSampling): GjkResult {
   if (work?.seed?.kind === 'spatial') {
     work.stats.iterations++;
     const answer = projectSimplex(A, B, work.seed.pairs);
@@ -156,7 +185,7 @@ export function gjk(A: Proxy, B: Proxy, work?: SimplexWork): GjkResult {
     work.stats.fallbacks++;
   }
   const { tolerance, maxIterations } = COLLISION_DEFAULTS;
-  const seed = unit(sub(B.center, A.center), tolerance) ?? [...AXES[0]!];
+  const seed = sample?.seed ?? unit(sub(B.center, A.center), tolerance) ?? [...AXES[0]!];
   let simplex: Vertex[] = [vertex(A, B, seed, work)];
   let weights = [1];
   for (let iteration = 0; iteration < maxIterations; iteration++) {
@@ -172,7 +201,11 @@ export function gjk(A: Proxy, B: Proxy, work?: SimplexWork): GjkResult {
     const next = vertex(A, B, neg(v), work);
     const gain = vv - dot(v, next.w);
     const repeated = simplex.some((s) => length(sub(s.w, next.w)) <= tolerance);
-    if (gain <= tolerance * Math.sqrt(vv) || repeated) {
+    if (
+      gain <= tolerance * Math.sqrt(vv) ||
+      repeated ||
+      (sample && canSample(sample, simplex, next.w, vv, gain))
+    ) {
       if (work) rememberSimplex(work, { kind: 'spatial', pairs: simplex.map((s) => s.local!) });
       return { overlap: false, ...witness(simplex, weights), distance: Math.sqrt(vv), simplex };
     }

@@ -43,6 +43,9 @@ export function isSpatial(s: AdaptiveModel): s is Model {
 // owns its support, pressure and damage history, even if Newton converges.
 function fork(s: Model): Model {
   const motion = {
+    ...(s.faceState && {
+      faceState: { ...s.faceState, multipliers: s.faceState.multipliers.slice() },
+    }),
     plasticHistory: s.plasticHistory.slice(),
     displacement: s.displacement.slice(),
     rotation: s.rotation.slice(),
@@ -64,10 +67,19 @@ function fork(s: Model): Model {
       separationHistory: s.separationHistory.slice(),
       slidingHistory: s.slidingHistory.slice(),
     };
-  const state = s.sliderState;
+  const state = s.sliderState,
+    w = s.wrenchState;
   return {
     ...s,
     ...motion,
+    ...(w && {
+      wrenchState: {
+        ...w,
+        at: w.at.slice(),
+        previousAt: w.previousAt.slice(),
+        previous: w.previous.slice(),
+      },
+    }),
     ...(state && {
       sliderState: {
         ...state,
@@ -271,6 +283,11 @@ export function adaptiveSpatial(
   }
   function stage(work: Model, h: number, t: number, report: AdaptiveStepReport) {
     for (let i = 0; i < s.prescribed.length; i++) work.prescribed[i] = targetAt(i, t);
+    if ('wrenchState' in work && work.wrenchState && 'wrenchState' in s && s.wrenchState) {
+      const { previousAt, at } = s.wrenchState;
+      for (let i = 0; i < at.length; i++)
+        work.wrenchState.at[i] = (1 - t / dt) * previousAt[i]! + (t / dt) * at[i]!;
+    }
     if ('sliderState' in work && work.sliderState && 'sliderState' in s && s.sliderState) {
       const { previous, target } = s.sliderState;
       for (let i = 0; i < target.length; i++)
@@ -414,6 +431,12 @@ export function adaptiveSpatial(
     return work;
   }
   function commit(accepted: Model) {
+    if (s.faceState && accepted.faceState)
+      s.faceState.multipliers.set(accepted.faceState.multipliers);
+    if ('wrenchState' in s && s.wrenchState && 'wrenchState' in accepted && accepted.wrenchState) {
+      s.wrenchState.previous.set(accepted.wrenchState.previous);
+      s.wrenchState.previousAt.set(accepted.wrenchState.previousAt);
+    }
     if ('sliderState' in s && s.sliderState && 'sliderState' in accepted && accepted.sliderState) {
       s.sliderState.previous.set(accepted.sliderState.previous);
       s.sliderState.multipliers.set(accepted.sliderState.multipliers);

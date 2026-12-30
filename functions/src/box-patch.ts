@@ -8,6 +8,7 @@ import {
 } from '@danielsimonjr/mathts-functions';
 import {
   SOLVER_DEFAULTS,
+  VALUE_RULES,
   type BodyHandle,
   type BoxShape,
   type CachedImpulse,
@@ -18,7 +19,7 @@ import {
   type ConvexPolyhedronShape,
   type World,
 } from '@danielsimonjr/physjs-core';
-import type { BoxSeparation } from './box-recycle';
+import { checkedContactMaterial, type BoxSeparation } from './box-recycle';
 import { orderedContacts } from './box-contact-events';
 import { activeFaces } from './box-mesh-edges';
 import { getContactRecycleDistance } from './collision/recycle';
@@ -50,7 +51,7 @@ import { ordered, spatial, validateSpatial } from './dynamics/box-settings';
 import { admitSpatial } from './dynamics/box-spatial';
 import { validateResponse } from './dynamics/contact-response';
 import type { BoxShapeFilter } from './box-filters';
-import type { BoxSurface } from './box-material';
+import type { BoxSurface, BoxMixCallback } from './box-material';
 
 /** Native mesh separation includes a fixed 5 mm surface offset. */
 export const meshRestOffset = 0.005;
@@ -668,6 +669,52 @@ function sameMaterial(a: Face, b: Face) {
   );
 }
 
+function meshOwner(
+  bindings: ReadonlyMap<ColliderHandle, BoxShapeFilter>,
+  surfaces: ReadonlyMap<ColliderHandle, BoxSurface>,
+  mesh: ColliderHandle
+) {
+  const binding = bindings.get(mesh);
+  const child = surfaces.get(mesh)?.compoundChild;
+  if (!binding?.shapeId || (binding.compound && !child)) return;
+  return binding.shapeId + ':' + (child?.ordinal ?? 0);
+}
+
+// Box3D's discrete mesh path dispatches its mixers after point reduction,
+// with the mesh first even when the opposing solid was created earlier.
+export function meshCallbacks(
+  bindings: ReadonlyMap<ColliderHandle, BoxShapeFilter>,
+  surfaces: ReadonlyMap<ColliderHandle, BoxSurface>,
+  friction?: BoxMixCallback,
+  restitution?: BoxMixCallback
+) {
+  return {
+    handles(world: World, contact: ContactManifold) {
+      const { colliderA: a, colliderB: b } = contact;
+      const left = world.colliders.byHandle.get(a)!.shape.type === 'triangle';
+      const right = world.colliders.byHandle.get(b)!.shape.type === 'triangle';
+      return left !== right && meshOwner(bindings, surfaces, left ? a : b) !== undefined;
+    },
+    sample(world: World, face: Face) {
+      const a = face.mesh;
+      const b = face.sign === 1 ? face.contact.colliderB : face.contact.colliderA;
+      const left = world.colliders.byHandle.get(a)!;
+      const right = world.colliders.byHandle.get(b)!;
+      const ia = surfaces.get(a)?.userMaterialId ?? 0n;
+      const ib = surfaces.get(b)?.userMaterialId ?? 0n;
+      const f = friction ? friction(left.friction, ia, right.friction, ib) : face.friction;
+      const r = restitution
+        ? restitution(left.restitution, ia, right.restitution, ib)
+        : face.restitution;
+      if (!VALUE_RULES.nonNegative.test(f))
+        throw new RangeError('invalid contact coefficient friction');
+      if (!VALUE_RULES.unitInterval.test(r))
+        throw new RangeError('invalid contact coefficient restitution');
+      return { friction: f, restitution: r };
+    },
+  };
+}
+
 /** Apply the per-point means after filtering and validating any host mixers.
  * Only registered triangles participate. Manifolds stay separate for
  * warm starts, per-collider events and inspection. */
@@ -675,22 +722,19 @@ export function boxPatchMixer(
   bindings: ReadonlyMap<ColliderHandle, BoxShapeFilter>,
   surfaces: ReadonlyMap<ColliderHandle, BoxSurface>,
   mixed = false,
-  separation?: BoxSeparation
+  separation?: BoxSeparation,
+  meshMix?: ReturnType<typeof meshCallbacks>
 ) {
   return patchMixer(
-    (mesh) => {
-      const binding = bindings.get(mesh);
-      const child = surfaces.get(mesh)?.compoundChild;
-      if (!binding?.shapeId || (binding.compound && !child)) return;
-      return binding.shapeId + ':' + (child?.ordinal ?? 0);
-    },
+    (mesh) => meshOwner(bindings, surfaces, mesh),
     mixed,
-    false,
+    !!separation,
     false,
     undefined,
     mixed,
     mixed,
-    separation
+    separation,
+    meshMix
   );
 }
 
@@ -781,7 +825,8 @@ function patchMixer(
   movingGroups?: ReadonlyMap<string, readonly ColliderHandle[]>,
   recycleSolids = false,
   orderedJoints = false,
-  separation?: BoxSeparation
+  separation?: BoxSeparation,
+  meshMix?: ReturnType<typeof meshCallbacks>
 ) {
   return (
     world: World,
@@ -906,40 +951,98 @@ function patchMixer(
       patches.set(key, group);
     }
     const bounds = new Map<string, Vec | undefined>();
+    // Rebuild moving support membership after host geometry edits. Static
+    // terrain needs no hull scan: its rotation extent is always zero.
+    let dynamic: Map<string, ColliderHandle[]> | undefined;
+    function supportHandles(key: string) {
+      if (movingGroups) return movingGroups.get(key);
+      if (!dynamic) {
+        dynamic = new Map();
+        for (const [h, c] of world.colliders.byHandle) {
+          if (c.shape.type !== 'triangle' || getBodyType(world, c.body) === 'static') continue;
+          const parent = owner(h);
+          if (!parent) continue;
+          const handles = dynamic.get(parent) ?? [];
+          handles.push(h);
+          dynamic.set(parent, handles);
+        }
+      }
+      return dynamic.get(key);
+    }
     for (const [key, group] of patches) {
       const uniform = group.length < 2 || group.every((face) => sameMaterial(face, group[0]!));
       if (uniform && !solve) continue;
       const { active, admitted } = live
         ? activeFaces(world, group, identifyEdges, oneSided)
         : { active: group, admitted: group };
+      const slot = separation?.meshKey(group[0]!.contact);
+      const eligible = !separation || (slot !== undefined && separation.surviving.has(slot));
       let extent: Vec | undefined;
-      if (active.length && movingGroups && getContactRecycleDistance(world) > 0 && cache) {
+      if (
+        active.length &&
+        (movingGroups || slot) &&
+        getContactRecycleDistance(world) > 0 &&
+        cache
+      ) {
         const first = active[0]!;
         const key = owner(first.mesh)!;
-        const handles = movingGroups.get(key);
-        if (handles && !bounds.has(key)) {
+        if (!bounds.has(key)) {
           const support = first.sign === 1 ? first.contact.bodyA : first.contact.bodyB;
-          bounds.set(
-            key,
-            getBodyType(world, support) === 'static' ? [0, 0, 0] : meshExtent(world, handles)
-          );
+          if (getBodyType(world, support) === 'static') bounds.set(key, [0, 0, 0]);
+          else {
+            const handles = supportHandles(key);
+            bounds.set(key, handles && meshExtent(world, handles));
+          }
         }
         extent = bounds.get(key);
       }
       const clusters = active.length
-        ? samples(world, active, solve, live, cache, extent, admitted)
+        ? samples(world, active, solve, live, eligible ? cache : undefined, extent, admitted)
         : [];
-      if (solve) retain(group, clusters, overrides, live, !!movingGroups, 'mesh:' + key);
-      if (uniform || !clusters.length) continue;
+      if (solve) retain(group, clusters, overrides, live, !!(movingGroups || slot), 'mesh:' + key);
+      if ((uniform && !meshMix && !slot) || !clusters.length) continue;
       const points = clusters.flatMap((group) => group.points);
+      // Box3D 0.1.0 b3CollideTask transports the complete patch without
+      // re-sampling either material until a new clip is necessary.
+      const held =
+        slot && points.every((p) => p.recycled) ? separation?.materials.get(slot) : undefined;
+      if (held) {
+        for (const { contact, localBelt } of group) {
+          const material = overrides.get(contact)!;
+          const velocity = held.relativeSurfaceVelocity ?? stationary;
+          if (held.rollingFriction !== undefined) delete material.rollingResistance;
+          if (held.rollingFriction || held.rollingResistance)
+            material[deferRollingResistance] = true;
+          overrides.set(contact, {
+            ...material,
+            ...held,
+            relativeSurfaceVelocity: localBelt ? sub(velocity, localBelt) : velocity,
+          });
+        }
+        continue;
+      }
       let friction = 0,
         restitution = 0;
       const belt = [0, 0, 0];
       for (const [index, { face }] of points.entries()) {
         const count = index + 1;
-        friction = mean(friction, face.friction, count);
-        restitution = mean(restitution, face.restitution, count);
+        const surface = meshMix?.sample(world, face) ?? face;
+        friction = mean(friction, surface.friction, count);
+        restitution = mean(restitution, surface.restitution, count);
         for (let i = 0; i < 3; i++) belt[i] = mean(belt[i]!, face.sign * face.belt[i]!, count);
+      }
+      if (slot && separation) {
+        const first = group[0]!;
+        const rollingResistance = overrides.get(first.contact)!.rollingResistance ?? 0;
+        separation.materials.set(
+          slot,
+          checkedContactMaterial(world, {
+            friction,
+            restitution,
+            rollingResistance,
+            ...(belt.some(Boolean) && { relativeSurfaceVelocity: scale(belt, first.sign) }),
+          })
+        );
       }
       for (const { contact, sign, localBelt } of group) {
         const material = overrides.get(contact)!;

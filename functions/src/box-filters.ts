@@ -26,7 +26,7 @@ export interface BoxShapeFilter extends BoxQueryFilter {
   /** Unavailable for hand-authored bindings without native shape slots. */
   readonly shapeId?: bigint;
   /** Local outer box of a Box3D hull, mesh, height field or compound.
-   * Stored only on the first part when using directional sensor callbacks. */
+   * Stored only on the first part when using directed sensor or sweep callbacks. */
   readonly sensorBounds?: Aabb;
   /** Part of a single Box3D compound. Its triangle children use a different CCD core. */
   readonly compound?: boolean;

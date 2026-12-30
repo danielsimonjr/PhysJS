@@ -1183,7 +1183,8 @@ function restore(
   reportJointReactions = false,
   reportContactEvents = false,
   refine = false,
-  directed = false
+  directed = false,
+  sweepCallbacks = false
 ) {
   const { pendingSplit, ...config } = configuration(r);
   const bodyPool = r.pool(),
@@ -1204,7 +1205,15 @@ function restore(
     nativeFilters,
     proxySlots,
     retired,
-  } = readShapes(r, shapePool, worldIndex, registry, config.hitSpeedThreshold, refine, directed);
+  } = readShapes(
+    r,
+    shapePool,
+    worldIndex,
+    registry,
+    config.hitSpeedThreshold,
+    refine,
+    directed || sweepCallbacks
+  );
   const planarBounds = r.planar ? r.array(16, shapePool.size).start : undefined;
   const trackSubscriptions = contactSubscriptions === 'creation' || constraintOrder === 'box';
   const data = tail(r, contactPool, jointPool, chainPool, islandPool, sensors, trackSubscriptions);
@@ -1352,6 +1361,20 @@ function restore(
         bodyShapes!
       )
     : undefined;
+  // The speculative box stored next to the tree's larger proxy may instead
+  // be the unexpanded endpoint of a fast body in the preceding native step.
+  const launchBounds = new Map<ColliderHandle, Aabb>();
+  if (sweepCallbacks && !r.planar)
+    for (const [id, base] of proxySlots) {
+      if ((r.i32(base + 20) & 3) !== 2) continue;
+      const b = r.atOffset(base + 40);
+      const triple = (): [number, number, number] => [b.number(), b.number(), b.number()];
+      const min = triple(),
+        max = triple();
+      if (min.some((x, k) => x > max[k]!))
+        throw new RangeError('invalid Box3D sweep launch bounds');
+      launchBounds.set(shapeParts.get(id)![0]!, { min, max });
+    }
   const sweepState: BoxSweepState | undefined = orderedSweeps
     ? {
         dims: r.dims,
@@ -1369,6 +1392,7 @@ function restore(
           ),
         }),
         bodyShapes: bodyShapes!,
+        ...(launchBounds.size && { launchBounds }),
         ...(shapeSlots && { shapeSlots }),
         bodies: new Map(bodies),
         awakeBodies: awakeBodies!,
@@ -1517,7 +1541,8 @@ export function decodeBoxSnapshot(
       options.reportJointReactions,
       options.reportContactEvents,
       options.toiRefinement === 'box',
-      options.sensorCallbacks === 'box'
+      options.sensorCallbacks === 'box',
+      options.sweepCallbacks === 'box'
     );
     return {
       ...initial,

@@ -227,7 +227,8 @@ export interface BoxReplayOptions {
    * Requires deferred CCD. Implied by sensorTiming 'box'. */
   readonly sweepOrder?: 'legacy' | 'box';
   /** 'box' visits the target first in customFilter and preContinuous.
-   * Implies ordered, deferred sweeps. Discrete callbacks are unchanged. */
+   * Box3D filters use the native endpoint boxes plus any actual intermediate
+   * impacts. Implies ordered, deferred sweeps. Discrete callbacks are unchanged. */
   readonly sweepCallbacks?: 'handles' | 'box';
   /** Opt into frame-wide Box island sleep, wake and body move reports.
    * Requires deferred CCD and implies sweepOrder 'box'. */
@@ -972,6 +973,7 @@ function frame(
           callbacks
         )
       : undefined;
+  sweepTree?.beginMotion();
   // An ordered step integrates all passes on the same anchors and
   // reports one set of transitions. Run CCD only after that step.
   if (mixed) {
@@ -1296,6 +1298,8 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
       ? new BoxIslands(world, bodies, awake!, masses.frames, sweepState?.sleep)
       : undefined;
   const tree = sweepState && sweepDiscovery(world, shapeParts, sweepState);
+  const launchBounds =
+    callbacks && world.dims === 3 ? structuredClone(new Map(sweepState?.launchBounds)) : undefined;
   const discovery =
     orderedSweeps || (mixed && world.dims === 3)
       ? new SpatialDiscovery(
@@ -1304,9 +1308,10 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
           tree,
           sweepState?.bodyShapes,
           awake,
-          directed && world.dims === 3
+          (directed || callbacks) && world.dims === 3
             ? { frames: masses.frames, filters: shapeFilters }
-            : undefined
+            : undefined,
+          launchBounds
         )
       : undefined;
   const contacts =
@@ -1492,6 +1497,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
       dims: world.dims,
       discovery: structuredClone(discovery!.state),
       bodyShapes: discovery!.bodyShapes(),
+      ...(launchBounds?.size && { launchBounds: structuredClone(launchBounds) }),
       ...(shapeSlots && { shapeSlots }),
       bodies: new Map(bodies),
       ...motionSettings(),
@@ -1807,7 +1813,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
             events,
             hitSpeedThreshold,
             options.toiRefinement === 'box',
-            directed
+            directed || !!callbacks
           );
           pool?.take(handles[0]!, shapeId);
           discovery?.attach(handles, invokeContacts);

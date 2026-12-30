@@ -865,6 +865,25 @@ Across the four traces all 457 entries matched in order. The maximum X error ove
 
 Extra proxy visits for filters cannot generate impacts or consume sensor slots on their own. Conservative swept geometry still reaches the filter, including intermediate rotations the native endpoint query may omit. Proxy padding, sensor timing, multi-worker interleaving and calls during ordinary contact discovery can differ. These measurements cover isolated launches with no starting contacts.
 
+#### Rotated Box3D sweep candidates
+
+With `sweepCallbacks: 'box'`, Box3D replay takes the union of the launch and arrival boxes of each fast convex source. Hulls, meshes, height fields and compounds use the [native parent box](#rotated-box3d-sensor-bounds) for candidate filtering. A blocked sweep or transform edit adds a 20 mm speculative margin to the next launch. A free sweep leaves its unexpanded endpoint as the next launch box. A body moving through the same clearance can therefore trigger different filter calls on successive frames.
+
+Keep the corresponding `shapeFilters`, mass bindings and `sweepState` when resuming. With ordered sensor timing use `sensorState` instead. The optional `launchBounds` map stores world boxes by the first collider of each native shape. Older checkpoints reconstruct a speculative launch from the current pose, so decisions in the 20 mm band can differ on the first resumed sweep.
+
+The [Box3D 0.1.0 tests](../../functions/tests/box-sweep-bounds.test.ts) use twelve projectiles at 150 m/s with 20 ms steps, one worker and `rotationIntegration: 'box'`. Each entry counts target-first custom filter calls. Two separate stress cases pass through the middle bank.
+
+| Sweep | Earlier replay | Current replay | Native |
+| --- | ---: | ---: | ---: |
+| [Construction](../../functions/tests/fixtures/sweep-bounds-0.csv), three successive steps | 13, 24, 13 | 15, 23, 13 | 15, 23, 13 |
+| [Mid-flight image](../../functions/tests/fixtures/sweep-bounds-1.csv), last two steps | 39, 17 | 23, 13 | 23, 13 |
+| Gaps in twelve rotated compounds on step two | 0 | 12 | 12 |
+| Beads near a spinning strip on step two | 13 | 1 | 1 |
+
+On the full run the median changed from 13 to 15 and the maximum from 24 to 23. Across both recordings the two steppers match all 87 filter calls and ten impact decisions in order. The largest measured body-origin difference was below 0.26 µm.
+
+A physical collision can occur between disjoint endpoint boxes. In the [rotating strip control](../../functions/tests/fixtures/sweep-bounds-spin.csv) both native bounds end before the padded sphere begins, but a 6 m strip crosses the sphere during the turn. Box3D reports zero sweep callbacks. PhysJS checks the intervening motion and calls the filter once. Acceptance clips the turn at fraction 0.46890054. A veto allows the full turn. This extra decision prevents the endpoint approximation from dropping a real impact.
+
 #### Multiple projectiles and moving targets
 
 For single-worker Box replay, use `sweepOrder: 'box'` and `rotationIntegration: 'box'` together to reproduce the order and endpoint rotation of moving targets. `constraintOrder: 'box'` already selects Box rotation. The sweep option alone leaves the integration method unchanged.

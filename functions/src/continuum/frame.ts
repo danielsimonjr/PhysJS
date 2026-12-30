@@ -1,4 +1,6 @@
 import { multiply, transpose } from '@danielsimonjr/mathts-functions';
+import { bendingMass, sectionResult, type BeamShear, type BeamSectionResult } from './timoshenko';
+export type { BeamShear, BeamSectionResult } from './timoshenko';
 import { beamGeometry } from './beam-geometry';
 import { readValue } from '../world/validate';
 import { fields, finite, gravity, scalar, vector } from './common';
@@ -27,6 +29,9 @@ export interface BeamElement {
   /** Young's modulus and shear modulus, in Pa. */
   readonly young: number;
   readonly shear: number;
+  /** Effective transverse stiffnesses [κy GA, κz GA] in N along the local
+   * Y and Z directions. Omit to retain Euler–Bernoulli bending. */
+  readonly shearRigidity?: readonly number[];
   readonly density: number;
   readonly area: number;
   /** Area moments about local Y and Z, and torsion constant, in m⁴. */
@@ -50,6 +55,8 @@ interface BeamData {
   readonly transform: Matrix;
   readonly stiffness: Matrix;
   readonly weight: Float64Array;
+  readonly rigiditiesPerLength: readonly number[];
+  readonly transverse?: BeamShear;
   readonly length: number;
 }
 
@@ -73,8 +80,12 @@ export interface Frame {
 
 const zeros = (n: number): number[][] =>
   Array.from({ length: n }, () => new Array<number>(n).fill(0));
-/** Euler–Bernoulli beam. Linear axial/twist interpolation and cubic Hermite bending. */
-function localMatrices(beam: BeamElement, l: number): { stiffness: number[][]; mass: number[][] } {
+/** Linear axial/twist interpolation and optional shear-flexible bending. */
+function localMatrices(
+  beam: BeamElement,
+  l: number,
+  transverse?: BeamShear
+): { stiffness: number[][]; mass: number[][] } {
   const { area, density, young, shear, iy, iz, torsion } = beam;
   const stiffness = zeros(12),
     mass = zeros(12);
@@ -97,6 +108,23 @@ function localMatrices(beam: BeamElement, l: number): { stiffness: number[][]; m
   function bend(indices: number[], moment: number, signedLength: number): void {
     const p = signedLength,
       q = l * l;
+    if (transverse) {
+      const sign = p > 0 ? 1 : -1;
+      const fraction = transverse.bendingFraction[sign > 0 ? 0 : 1]!;
+      const k = (young * moment) / l,
+        a = (12 * k * fraction) / q,
+        b = (6 * k * fraction) / p;
+      const c = k * (1 + 3 * fraction),
+        d = k * (3 * fraction - 1);
+      block(stiffness, indices, 1, [
+        [a, b, -a, b],
+        [b, c, -b, d],
+        [-a, -b, a, -b],
+        [b, d, -b, c],
+      ]);
+      block(mass, indices, 1, bendingMass(beam, l, moment, sign, fraction));
+      return;
+    }
     block(stiffness, indices, (young * moment) / l ** 3, [
       [12, 6 * p, -12, 6 * p],
       [6 * p, 4 * q, -6 * p, 2 * q],
@@ -158,14 +186,14 @@ export function createFrame(options: FrameOptions): Frame {
   }
   const assembled: BeamData[] = [];
   for (const beam of elements) {
-    const { ids, length: l, basis } = beamGeometry(beam, points);
+    const { ids, length: l, basis, transverse } = beamGeometry(beam, points);
     const transform = zeros(12);
     const dofs = Array.from({ length: 12 }, (_, i) => 6 * ids[Math.floor(i / 6)]! + (i % 6));
     for (let offset = 0; offset < 12; offset += 3) {
       for (let i = 0; i < 3; i++)
         for (let j = 0; j < 3; j++) transform[offset + i]![offset + j] = basis[i]![j]!;
     }
-    const local = localMatrices(beam, l);
+    const local = localMatrices(beam, l, transverse);
     const transposeT = transpose(transform);
     function assemble(matrix: number[][], global: number[][]): void {
       const rotated = multiply(multiply(transposeT, matrix), transform) as number[][];
@@ -184,6 +212,13 @@ export function createFrame(options: FrameOptions): Frame {
       transform,
       stiffness: local.stiffness,
       length: l,
+      rigiditiesPerLength: [
+        (beam.young * beam.area) / l,
+        (beam.shear * beam.torsion) / l,
+        (beam.young * beam.iy) / l,
+        (beam.young * beam.iz) / l,
+      ],
+      ...(transverse && { transverse }),
       weight: finite(product(local.mass, localG)),
     });
   }
@@ -245,4 +280,18 @@ export function frameForces(frame: Frame): Float64Array[] {
     const u = Float64Array.from(dofs, (i) => frame.displacement[i]!);
     return finite(product(stiffness, product(transform, u)).map((f, i) => f - weight[i]!));
   });
+}
+
+/** Sample the interpolated displacement, rotation, strains and elastic
+ * section forces. Use frameForces for reactions including self-weight. */
+export function frameSection(frame: Frame, element: number, t: number): BeamSectionResult {
+  const e = frame.elements[element];
+  if (!Number.isSafeInteger(element) || !e) throw new RangeError('Invalid frame element');
+  const u = product(
+    e.transform,
+    Float64Array.from(e.dofs, (id) => frame.displacement[id]!)
+  );
+  const i = e.dofs[0]! / 2;
+  const origin = Array.from(frame.rest.slice(i, i + 3));
+  return sectionResult(t, e.length, origin, e.transform, u, e.rigiditiesPerLength, e.transverse);
 }

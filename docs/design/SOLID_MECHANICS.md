@@ -319,7 +319,7 @@ Each member's two node indices define local +X. The component of `up` perpendicu
 
 The Euler–Bernoulli member interpolates axial motion and twist linearly and bending with cubic Hermite functions. Its consistent mass also distributes optional gravity as equivalent nodal forces and moments. `frameForces` returns one vector of two local six-component end actions per element, including the self-weight correction and excluding inertia. `frameModes` solves the generalized symmetric eigenproblem and returns mass-normalized shapes and frequencies in Hz. `frameEnergy` returns kinetic and elastic energy in joules.
 
-`stepFrame` defaults to implicit midpoint. For a linear unforced system without damping, midpoint preserves quadratic energy up to roundoff. Pass `'backward-euler'` for numerical damping. The optional frame `damping` is mass-proportional in s⁻¹. Reactions correspond to the midpoint or end of the step respectively. Use slender members and small rotations. Transverse shear deformation, section warping and geometric stiffening are outside this formulation.
+`stepFrame` defaults to implicit midpoint. For a linear unforced system without damping, midpoint preserves quadratic energy up to roundoff. Pass `'backward-euler'` for numerical damping. The optional frame `damping` is mass-proportional in s⁻¹. Reactions correspond to the midpoint or end of the step respectively. Use small rotations. For transverse shear and rotary inertia set [`shearRigidity`](TIMOSHENKO.md) on the member. Use `frameSection` to sample fields within a span. Section warping and geometric stiffening are outside this linear formulation.
 
 ## Flat quadrilateral shells
 

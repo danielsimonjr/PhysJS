@@ -17,6 +17,8 @@ import {
   type SpatialState,
 } from './spatial-system';
 import { InvalidDeformation } from './nonlinear';
+import { shellKinetic as spatialKinetic } from './spatial-inertia';
+import { sectionResult, type BeamSectionResult } from './timoshenko';
 import { beamGeometry } from './beam-geometry';
 import type { BeamElement } from './frame';
 import type { SolidSolverOptions, SolidSolveResult } from './solid';
@@ -72,20 +74,49 @@ function initialize(options: SpatialBeamOptions, sparse: boolean) {
   if (!Array.isArray(elements) || !elements.length)
     throw new RangeError('Expected spatial beam elements');
   const members: SpatialMember[] = [];
+  let rotaryProducts: Float64Array | undefined;
   const state = spatialState(options, (points, mass) => {
     for (const beam of elements) {
-      const { ids, edge, length, basis } = beamGeometry(beam, points);
+      const { ids, edge, length, basis, transverse } = beamGeometry(beam, points);
       const { young, shear, area, iy, iz, torsion, density } = beam;
       const stiffness = [young * area, shear * torsion, young * iy, young * iz].map((v) =>
         scalar('section stiffness', v / length)
       );
-      members.push({ nodes: [...ids], chord: edge, axes: basis, length, stiffness });
+      members.push({
+        nodes: [...ids],
+        chord: edge,
+        axes: basis,
+        length,
+        stiffness,
+        ...(transverse && { transverse }),
+      });
+      if (transverse) {
+        // Each end carries half of the reference section tensor.
+        // Rotate to the common nodal reference axes before assembly.
+        rotaryProducts ??= new Float64Array(nodes.length * 3);
+        const half = 0.5 * density * length;
+        for (const i of ids)
+          for (let k = 0; k < 3; k++) {
+            mass[6 * i + k]! += half * area;
+            for (const [j, I] of [iy + iz, iy, iz].entries()) {
+              const axis = basis[j]!;
+              const m = half * I * axis[k]!;
+              mass[6 * i + 3 + k]! += m * axis[k]!;
+              rotaryProducts[3 * i + k]! += m * axis[(k + 1) % 3]!;
+            }
+          }
+        continue;
+      }
       for (const i of ids)
         for (let k = 0; k < 6; k++)
           mass[6 * i + k]! += 0.5 * density * length * (k < 3 ? area : iy + iz);
     }
   });
-  return { ...state, elements: members };
+  return {
+    ...state,
+    elements: members,
+    ...(rotaryProducts && { rotaryProducts: finite(rotaryProducts) }),
+  };
 }
 /** Build the spatial beam and its nodal state. */
 export function createSpatialBeam(options: SpatialBeamOptions): SpatialBeam {
@@ -116,7 +147,7 @@ function assemble(s: Model, displacement: Float64Array, rotation: Float64Array, 
     elements.push(local.result);
     elastic += local.elastic;
   }
-  const kinetic = s.velocity.reduce((sum, v, k) => sum + 0.5 * s.mass[k]! * v * v, 0);
+  const kinetic = spatialKinetic(s, rotation);
   finite(internal);
   if (!Number.isFinite(elastic) || !Number.isFinite(kinetic))
     throw new RangeError('Non-finite spatial beam response');
@@ -163,7 +194,7 @@ export function solveSpatialBeam(
   return solveSpatial(s, options, law(s));
 }
 
-/** Backward Euler with isotropic lumped node inertia and full spatial increments. */
+/** Backward Euler with lumped node inertia and full spatial increments. */
 export function stepSpatialBeam(
   s: SpatialBeam,
   dt: number,
@@ -191,4 +222,18 @@ export function stepSparseSpatialBeam(
   scalar('dt', dt);
   scalar('time', s.time + dt);
   return solveSparseSpatial(s, options, law(s), dt);
+}
+
+/** Sample the section relative to its corotating chord. The world position
+ * includes the interpolated transverse deflection. Use the member end
+ * actions for the full finite-rotation forces and moments at the nodes. */
+export function spatialBeamSection(s: Model, element: number, t: number): BeamSectionResult {
+  const e = s.elements[element];
+  if (!Number.isSafeInteger(element) || !e) throw new RangeError('Invalid spatial beam element');
+  validateSpatial(s, s.displacement, s.rotation);
+  const { result, extension } = spatialElement(e, s.displacement, s.rotation);
+  const k = 3 * e.nodes[0]!;
+  const origin = [0, 1, 2].map((i) => s.rest[k + i]! + s.displacement[k + i]!);
+  const u = [0, 0, 0, ...result.localRotations[0]!, extension, 0, 0, ...result.localRotations[1]!];
+  return sectionResult(t, e.length, origin, result.axes, u, e.stiffness, e.transverse);
 }

@@ -6,7 +6,7 @@ import type { SimplexWork } from './simplex-cache';
 import { add, dot, scale } from './vector';
 
 /** Box shape casts use a core-gap target with a band and an open end. */
-export interface CastTarget {
+interface CastTarget {
   readonly linearSlop: number;
   readonly canEncroach: boolean;
 }

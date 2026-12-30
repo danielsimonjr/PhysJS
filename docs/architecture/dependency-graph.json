@@ -3,9 +3,9 @@
     "name": "physjs",
     "schemaVersion": "2.0.0",
     "language": "typescript",
-    "totalFiles": 485,
+    "totalFiles": 500,
     "totalModules": 5,
-    "totalExports": 2132
+    "totalExports": 2185
   },
   "modules": {
     "src": {
@@ -1514,15 +1514,25 @@
             "typeOnly": false
           },
           {
-            "file": "functions/src/collision/shape-kernels.ts",
+            "file": "functions/src/collision/sweep-target.ts",
             "imports": [
-              "kernelOf"
+              "BOX_LINEAR_SLOP",
+              "sweepTarget"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/rotation-curve.ts",
+            "imports": [
+              "rotationCurve",
+              "RotationCurve"
             ],
             "typeOnly": false
           },
           {
             "file": "functions/src/collision/rigid-sweep.ts",
             "imports": [
+              "blendMotion",
               "rigidMotion",
               "motionBounds",
               "rigidSweep",
@@ -2174,6 +2184,13 @@
             "file": "functions/src/collision/sweep.ts",
             "imports": [
               "sweepProxy"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/sweep-target.ts",
+            "imports": [
+              "BOX_LINEAR_SLOP"
             ],
             "typeOnly": false
           },
@@ -4122,6 +4139,13 @@
             "typeOnly": false
           },
           {
+            "file": "functions/src/collision/sweep-target.ts",
+            "imports": [
+              "sweepTarget"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "functions/src/collision/vector.ts",
             "imports": [
               "add",
@@ -4432,6 +4456,21 @@
             "typeOnly": true
           },
           {
+            "file": "functions/src/collision/rotation-curve.ts",
+            "imports": [
+              "rotationCurve",
+              "RotationCurve"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/sweep-target.ts",
+            "imports": [
+              "checkLinearSlop"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "functions/src/collision/vector.ts",
             "imports": [
               "add",
@@ -4450,9 +4489,38 @@
           "rigidMotion",
           "Motion",
           "motionBounds",
+          "blendMotion",
           "castMotion",
           "sample",
           "rigidSweep"
+        ]
+      },
+      "functions/src/collision/rotation-curve.ts": {
+        "externalDependencies": [
+          "@danielsimonjr/mathts-functions"
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "functions/src/collision/pose.ts",
+            "imports": [
+              "Pose"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "functions/src/collision/vector.ts",
+            "imports": [
+              "length",
+              "scale",
+              "Vec"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "RotationCurve",
+          "rotationCurve"
         ]
       },
       "functions/src/collision/round.ts": {
@@ -4913,8 +4981,25 @@
           {
             "file": "functions/src/collision/rigid-sweep.ts",
             "imports": [
+              "blendMotion",
               "rigidMotion",
-              "rigidSweep"
+              "rigidSweep",
+              "sample"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/rotation-curve.ts",
+            "imports": [
+              "rotationCurve"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/sweep-target.ts",
+            "imports": [
+              "checkLinearSlop",
+              "sweepTarget"
             ],
             "typeOnly": false
           },
@@ -4945,6 +5030,7 @@
             "file": "functions/src/collision/vector.ts",
             "imports": [
               "add",
+              "length",
               "scale",
               "sub",
               "Vec"
@@ -4972,6 +5058,7 @@
           "ImpactOptions",
           "ShapeImpact",
           "shapeDistance",
+          "sampleShapeMotion",
           "timeOfImpact"
         ]
       },
@@ -5189,6 +5276,31 @@
         "exports": [
           "SEGMENT_KERNEL",
           "TRIANGLE_KERNEL"
+        ]
+      },
+      "functions/src/collision/sweep-target.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "core/src/index.ts",
+            "imports": [
+              "ShapeDescriptor"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "functions/src/collision/shape-kernels.ts",
+            "imports": [
+              "kernelOf"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "BOX_LINEAR_SLOP",
+          "checkLinearSlop",
+          "sweepTarget"
         ]
       },
       "functions/src/collision/sweep.ts": {
@@ -6538,6 +6650,7 @@
               "createSparseSolid",
               "solidModes",
               "solidResponse",
+              "solidStressAt",
               "solveSolid",
               "solveSparseSolid",
               "sparseSolidModes",
@@ -6567,6 +6680,7 @@
             "file": "functions/src/continuum/structure.ts",
             "imports": [
               "ElementStress",
+              "QuadraticTetraElement",
               "SparseSolveError",
               "SparseSolveReport",
               "SparseSolverOptions",
@@ -6578,6 +6692,7 @@
               "StructureNode",
               "StructureOptions",
               "TetraElement",
+              "TetraGeometry",
               "TrussElement",
               "createSparseStructure",
               "createStructure",
@@ -6587,7 +6702,11 @@
               "stepSparseStructure",
               "stepStructure",
               "structureEnergy",
-              "structureModes"
+              "structureModes",
+              "tetraFaceForces",
+              "tetraPoint",
+              "tetraStressAt",
+              "tetraVolume"
             ],
             "typeOnly": false
           },
@@ -7315,6 +7434,60 @@
           "stepPlastic",
           "solveSparsePlastic",
           "stepSparsePlastic"
+        ]
+      },
+      "functions/src/continuum/quadratic-tetra.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "functions/src/collision/vector.ts",
+            "imports": [
+              "add",
+              "cross",
+              "dot",
+              "length",
+              "scale",
+              "sub",
+              "Vec"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/common.ts",
+            "imports": [
+              "finite",
+              "scalar",
+              "vector"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/nonlinear.ts",
+            "imports": [
+              "InvalidDeformation"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/structure.ts",
+            "imports": [
+              "Structure",
+              "StructuralElement"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "exports": [
+          "edges",
+          "TetraGeometry",
+          "quadraticTetra",
+          "checkQuadraticTrial",
+          "tetraGradients",
+          "barycentric",
+          "tetraVolume",
+          "tetraPoint",
+          "tetraFaceForces"
         ]
       },
       "functions/src/continuum/shell-reference.ts": {
@@ -9312,6 +9485,15 @@
             "typeOnly": false
           },
           {
+            "file": "functions/src/continuum/quadratic-tetra.ts",
+            "imports": [
+              "barycentric",
+              "checkQuadraticTrial",
+              "tetraGradients"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "functions/src/continuum/structure.ts",
             "imports": [
               "createStructure",
@@ -9334,6 +9516,7 @@
           "SolidElementResponse",
           "SolidResponse",
           "SparseSolidResponse",
+          "solidStressAt",
           "solidResponse",
           "sparseSolidResponse",
           "SolidSolverOptions",
@@ -9847,6 +10030,27 @@
             "typeOnly": false
           },
           {
+            "file": "functions/src/continuum/quadratic-tetra.ts",
+            "imports": [
+              "barycentric",
+              "edges",
+              "quadraticTetra",
+              "tetraGradients",
+              "TetraGeometry"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/quadratic-tetra.ts",
+            "imports": [
+              "tetraPoint",
+              "tetraVolume",
+              "tetraFaceForces",
+              "TetraGeometry"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "functions/src/continuum/sparse-solver.ts",
             "imports": [
               "Triplets",
@@ -9867,12 +10071,17 @@
           }
         ],
         "exports": [
+          "tetraPoint",
+          "tetraVolume",
+          "tetraFaceForces",
+          "TetraGeometry",
           "SparseSolveError",
           "SparseSolverOptions",
           "SparseSolveReport",
           "StructureNode",
           "TrussElement",
           "TetraElement",
+          "QuadraticTetraElement",
           "StructureOptions",
           "Structure",
           "SparseStructure",
@@ -9887,6 +10096,7 @@
           "structureEnergy",
           "ElementStress",
           "elementStress",
+          "tetraStressAt",
           "StructuralMode",
           "structureModes"
         ]
@@ -11199,6 +11409,7 @@
               "SimplexCache",
               "SimplexCacheStats",
               "createSimplexCache",
+              "sampleShapeMotion",
               "shapeDistance",
               "timeOfImpact"
             ],
@@ -11572,6 +11783,7 @@
               "PlasticNode",
               "PlasticOptions",
               "PlasticResponse",
+              "QuadraticTetraElement",
               "ResolvedPlasticMaterial",
               "Shell",
               "ShellElement",
@@ -11670,6 +11882,7 @@
               "StructureNode",
               "StructureOptions",
               "TetraElement",
+              "TetraGeometry",
               "TrussElement",
               "addSoftBody",
               "addSoftCluster",
@@ -11756,6 +11969,7 @@
               "softState",
               "solidModes",
               "solidResponse",
+              "solidStressAt",
               "solveFinitePlastic",
               "solveFrame",
               "solvePlanarBeam",
@@ -11810,6 +12024,10 @@
               "structureEnergy",
               "structureModes",
               "tearSoftEdges",
+              "tetraFaceForces",
+              "tetraPoint",
+              "tetraStressAt",
+              "tetraVolume",
               "updateSoftSkin"
             ],
             "typeOnly": false
@@ -12008,11 +12226,17 @@
               "VehicleInput",
               "VehicleOptions",
               "VehicleState",
+              "VehicleStrut",
+              "VehicleSuspensionOptions",
+              "VehicleSuspensionState",
               "VehicleTelemetry",
               "VehicleWheel",
               "applyVehicle",
               "createVehicle",
+              "detachVehicleSuspension",
               "getVehicleState",
+              "getVehicleSuspensionState",
+              "setVehicleEnabled",
               "setVehicleState"
             ],
             "typeOnly": false
@@ -12465,7 +12689,29 @@
             "imports": [
               "Ros2Record",
               "encodeRos2Mcap",
-              "ros2SensorRecord"
+              "ros2Definition",
+              "ros2SensorRecord",
+              "validateRos2Topic"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/ros2/bridge.ts",
+            "imports": [
+              "ROS2_BRIDGE_PROTOCOLS",
+              "Ros2BridgeOptions",
+              "Ros2Delivery",
+              "Ros2Socket",
+              "Ros2Topic",
+              "createRos2Bridge"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/ros2/velocity.ts",
+            "imports": [
+              "Ros2VelocityOptions",
+              "createRos2VelocityController"
             ],
             "typeOnly": false
           },
@@ -15532,6 +15778,36 @@
           "receivePoses"
         ]
       },
+      "functions/src/ros2/bridge.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "functions/src/ros2/mcap.ts",
+            "imports": [
+              "ros2Definition",
+              "validateRos2Topic",
+              "Ros2Record"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/ros2/messages.ts",
+            "imports": [
+              "Ros2Type"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "exports": [
+          "ROS2_BRIDGE_PROTOCOLS",
+          "Ros2Socket",
+          "Ros2Topic",
+          "Ros2Delivery",
+          "Ros2BridgeOptions",
+          "createRos2Bridge"
+        ]
+      },
       "functions/src/ros2/mcap.ts": {
         "externalDependencies": [],
         "nodeDependencies": [],
@@ -15566,6 +15842,8 @@
           }
         ],
         "exports": [
+          "ros2Definition",
+          "validateRos2Topic",
           "Ros2Record",
           "ros2SensorRecord",
           "encodeRos2Mcap"
@@ -15637,6 +15915,48 @@
           "readRos2Twist"
         ]
       },
+      "functions/src/ros2/velocity.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "core/src/index.ts",
+            "imports": [
+              "BodyHandle",
+              "World"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "functions/src/collision/pose.ts",
+            "imports": [
+              "bodyPose",
+              "directionToWorld"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/world/bodies.ts",
+            "imports": [
+              "getBodyType",
+              "setLinearVelocity",
+              "setAngularVelocity"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/ros2/messages.ts",
+            "imports": [
+              "readRos2Twist"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "Ros2VelocityOptions",
+          "createRos2VelocityController"
+        ]
+      },
       "functions/src/ros2/writer.ts": {
         "externalDependencies": [],
         "nodeDependencies": [],
@@ -15695,6 +16015,13 @@
               "TrackState"
             ],
             "typeOnly": true
+          },
+          {
+            "file": "functions/src/vehicle-suspension.ts",
+            "imports": [
+              "checkStruts"
+            ],
+            "typeOnly": false
           },
           {
             "file": "functions/src/soil.ts",
@@ -17176,6 +17503,113 @@
           "urdfCollisionBounds"
         ]
       },
+      "functions/src/vehicle-suspension.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "core/src/index.ts",
+            "imports": [
+              "BodyHandle",
+              "JointHandle",
+              "World"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "functions/src/collision/pose.ts",
+            "imports": [
+              "bodyPose",
+              "directionToWorld",
+              "pointToWorld"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/vector.ts",
+            "imports": [
+              "dot",
+              "scale",
+              "sub",
+              "unit"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/common.ts",
+            "imports": [
+              "fields",
+              "scalar"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/dynamics/actions.ts",
+            "imports": [
+              "velocityAtPoint"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/joints/joints.ts",
+            "imports": [
+              "addJoint",
+              "getJoint",
+              "getJointCoordinate",
+              "getJointReaction"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/vehicle.ts",
+            "imports": [
+              "Vehicle",
+              "VehicleOptions"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "functions/src/world/bodies.ts",
+            "imports": [
+              "addBody",
+              "getAngularVelocity",
+              "getBodyType",
+              "getLinearVelocity",
+              "getPosition",
+              "isBodyEnabled",
+              "removeBody",
+              "setBodyEnabled"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/world/snapshot.ts",
+            "imports": [
+              "restore",
+              "snapshot"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/world/validate.ts",
+            "imports": [
+              "readValue"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "VehicleSuspensionOptions",
+          "VehicleStrut",
+          "VehicleSuspensionState",
+          "checkedSuspension",
+          "mountStruts",
+          "checkStruts",
+          "getVehicleSuspensionState",
+          "setVehicleEnabled",
+          "detachVehicleSuspension"
+        ]
+      },
       "functions/src/vehicle.ts": {
         "externalDependencies": [],
         "nodeDependencies": [],
@@ -17217,7 +17651,8 @@
           {
             "file": "functions/src/collision/queries.ts",
             "imports": [
-              "raycast"
+              "raycast",
+              "QueryFilter"
             ],
             "typeOnly": false
           },
@@ -17292,7 +17727,16 @@
             "file": "functions/src/world/bodies.ts",
             "imports": [
               "getBodyType",
-              "getMass"
+              "getMass",
+              "getPosition",
+              "getLinearVelocity"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/joints/joints.ts",
+            "imports": [
+              "getJoint"
             ],
             "typeOnly": false
           },
@@ -17302,9 +17746,38 @@
               "readValue"
             ],
             "typeOnly": false
+          },
+          {
+            "file": "functions/src/vehicle-suspension.ts",
+            "imports": [
+              "checkedSuspension",
+              "checkStruts",
+              "mountStruts",
+              "VehicleStrut",
+              "VehicleSuspensionOptions"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/vehicle-suspension.ts",
+            "imports": [
+              "getVehicleSuspensionState",
+              "setVehicleEnabled",
+              "detachVehicleSuspension",
+              "VehicleStrut",
+              "VehicleSuspensionOptions",
+              "VehicleSuspensionState"
+            ],
+            "typeOnly": false
           }
         ],
         "exports": [
+          "getVehicleSuspensionState",
+          "setVehicleEnabled",
+          "detachVehicleSuspension",
+          "VehicleStrut",
+          "VehicleSuspensionOptions",
+          "VehicleSuspensionState",
           "VehicleOptions",
           "Vehicle",
           "VehicleInput",
@@ -21154,6 +21627,39 @@
         ],
         "exports": []
       },
+      "functions/tests/endpoint-sweep.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [
+          "node:fs"
+        ],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "addBody",
+              "addCollider",
+              "createQueryIndex",
+              "createSimplexCache",
+              "createWasmStepper",
+              "createWorld",
+              "getPosition",
+              "getRotation",
+              "replayBoxRecording",
+              "sampleShapeMotion",
+              "shapeCast",
+              "shapeDistance",
+              "step",
+              "timeOfImpact",
+              "ShapeDescriptor",
+              "ShapeMotion"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "functions/tests/finite-plastic-volume.test.ts": {
         "externalDependencies": [
           "bun:test"
@@ -23075,6 +23581,99 @@
         ],
         "exports": []
       },
+      "functions/tests/quadratic-bending.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "functions/src/continuum/index.ts",
+            "imports": [
+              "createStructure",
+              "createSparseStructure",
+              "solveStatic",
+              "solveSparseStatic",
+              "structureEnergy",
+              "elementStress",
+              "tetraFaceForces",
+              "tetraStressAt",
+              "tetraPoint",
+              "StructureOptions"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "functions/tests/quadratic-tetra-chrono.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [
+          "node:fs"
+        ],
+        "internalDependencies": [
+          {
+            "file": "functions/src/continuum/index.ts",
+            "imports": [
+              "createStructure",
+              "createSparseStructure",
+              "solveStatic",
+              "solveSparseStatic",
+              "stepStructure",
+              "stepSparseStructure"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "functions/tests/quadratic-tetra.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [
+          "node:fs"
+        ],
+        "internalDependencies": [
+          {
+            "file": "functions/src/continuum/index.ts",
+            "imports": [
+              "createStructure",
+              "createSparseStructure",
+              "createSolid",
+              "createSparseSolid",
+              "solveSolid",
+              "solveSparseSolid",
+              "solveStatic",
+              "solveSparseStatic",
+              "stepStructure",
+              "stepSparseStructure",
+              "stepAdaptive",
+              "solidResponse",
+              "sparseSolidResponse",
+              "solidStressAt",
+              "tetraStressAt",
+              "tetraPoint",
+              "tetraVolume",
+              "tetraFaceForces",
+              "structureModes",
+              "sparseStructureModes",
+              "structureEnergy",
+              "solidModes",
+              "sparseSolidModes",
+              "loadContinuum",
+              "serializeContinuum",
+              "SolidOptions",
+              "Structure",
+              "SparseStructure"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "functions/tests/query-index.test.ts": {
         "externalDependencies": [
           "bun:test"
@@ -23399,6 +23998,59 @@
               "checksum",
               "ShapeDescriptor",
               "ContactMaterial"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "functions/tests/ros2-bridge.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "createRos2Bridge",
+              "readRos2Twist",
+              "ros2Clock",
+              "ros2Twist",
+              "ROS2_BRIDGE_PROTOCOLS",
+              "Ros2BridgeOptions",
+              "Ros2Delivery",
+              "Ros2Socket"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "attach"
+        ]
+      },
+      "functions/tests/ros2-drive.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [
+          "node:fs"
+        ],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "addBody",
+              "createWorld",
+              "createRos2VelocityController",
+              "createWasmStepper",
+              "getLinearVelocity",
+              "getAngularVelocity",
+              "getPosition",
+              "getRotation",
+              "removeBody",
+              "ros2Twist",
+              "step"
             ],
             "typeOnly": false
           }
@@ -25473,6 +26125,58 @@
         ],
         "exports": []
       },
+      "functions/tests/vehicle-suspension.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [
+          "node:fs"
+        ],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "addBody",
+              "addCollider",
+              "applyVehicle",
+              "bodyCount",
+              "checksum",
+              "createVehicle",
+              "createWasmStepper",
+              "createWorld",
+              "detachVehicleSuspension",
+              "evaluateTire",
+              "getAngularVelocity",
+              "getLinearVelocity",
+              "getMass",
+              "getPosition",
+              "getVehicleState",
+              "getVehicleSuspensionState",
+              "isBodyEnabled",
+              "loadScenario",
+              "removeJoint",
+              "restoreScenario",
+              "serializeScenario",
+              "setAxisLocks",
+              "setBodyEnabled",
+              "setLinearVelocity",
+              "setJointServo",
+              "setVehicleEnabled",
+              "snapshotScenario",
+              "step",
+              "stepTMeasyTire",
+              "tmeasyNormalForce",
+              "velocityAtPoint",
+              "worldPoint",
+              "LoadedScenario",
+              "TMeasyModel",
+              "VehicleOptions"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "functions/tests/vehicle.test.ts": {
         "externalDependencies": [
           "bun:test"
@@ -25921,6 +26625,16 @@
           {
             "file": "functions/src/index.ts",
             "imports": [
+              "Ros2Socket",
+              "Vehicle",
+              "VehicleSuspensionState",
+              "createRos2Bridge",
+              "createRos2VelocityController",
+              "ros2Clock",
+              "sampleShapeMotion",
+              "getVehicleSuspensionState",
+              "tetraPoint",
+              "tetraStressAt",
               "createSimplexCache",
               "shapeDistance",
               "ShapeMotion",
@@ -26048,7 +26762,11 @@
           "inspectYield",
           "measureDistance",
           "probeWheel",
-          "advancePaddle"
+          "advancePaddle",
+          "attachDrive",
+          "suspensionState",
+          "midpoint",
+          "probeEdge"
         ]
       },
       "tests/engine.test.ts": {
@@ -26612,6 +27330,54 @@
         ],
         "exports": []
       },
+      "examples/quadratic-tetra.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [
+          "node:fs"
+        ],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "loadContinuum",
+              "solveSparseStatic",
+              "solveSparseSolid",
+              "tetraPoint",
+              "tetraVolume",
+              "tetraStressAt",
+              "tetraFaceForces",
+              "solidStressAt"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "examples/ros2-live.mjs": {
+        "externalDependencies": [],
+        "nodeDependencies": [
+          "node:timers/promises"
+        ],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "addBody",
+              "createWorld",
+              "createWasmStepper",
+              "createRos2Bridge",
+              "createRos2VelocityController",
+              "ROS2_BRIDGE_PROTOCOLS",
+              "ros2Clock",
+              "ros2Odometry",
+              "ros2Transforms",
+              "step"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "examples/ros2-record.mjs": {
         "externalDependencies": [],
         "nodeDependencies": [
@@ -27110,40 +27876,40 @@
     }
   },
   "statistics": {
-    "totalTypeScriptFiles": 485,
-    "totalSourceFiles": 485,
+    "totalTypeScriptFiles": 500,
+    "totalSourceFiles": 500,
     "totalModules": 5,
-    "totalLinesOfCode": 108503,
-    "totalExports": 2132,
+    "totalLinesOfCode": 111820,
+    "totalExports": 2185,
     "entryRoots": 2,
-    "reachableFiles": 234,
+    "reachableFiles": 240,
     "dormantFiles": 5,
     "orphanedFiles": 5,
     "testOnlyFiles": 0,
     "runtimeCircularDeps": 130,
-    "typeOnlyCircularDeps": 73,
-    "totalTypeOnlyImports": 309,
+    "typeOnlyCircularDeps": 83,
+    "totalTypeOnlyImports": 316,
     "noImporterFileCount": 5,
     "unusedExportsCount": 17,
     "circularDepsTruncated": false,
     "runtimeCyclicComponents": 2,
     "typeOnlyCyclicComponents": 14,
     "runtimeFilesInCycles": 19,
-    "typeOnlyFilesInCycles": 77,
+    "typeOnlyFilesInCycles": 81,
     "totalClasses": 16,
-    "totalInterfaces": 447,
-    "totalFunctions": 898,
+    "totalInterfaces": 457,
+    "totalFunctions": 927,
     "totalTypeGuards": 8,
     "totalEnums": 0,
-    "totalConstants": 102,
-    "totalReExports": 601
+    "totalConstants": 105,
+    "totalReExports": 613
   },
   "reachability": {
     "roots": [
       "core/src/index.ts",
       "functions/src/index.ts"
     ],
-    "reachableCount": 234,
+    "reachableCount": 240,
     "dormantCount": 5,
     "orphaned": [
       "assembly/bench.mjs",

@@ -3,6 +3,7 @@
 import { multiply, transpose } from '@danielsimonjr/mathts-functions';
 import { principal, rigidityMatrix } from './cosserat-matrix';
 import { readValue } from '../world/validate';
+import type { CosseratPlasticity } from './cosserat';
 import { fields, scalar } from './common';
 
 type Matrix = readonly (readonly number[])[];
@@ -39,6 +40,13 @@ export interface FpmFrameElement extends FpmBeamElement {
 
 /** FPM beam with optional distributed mass in the rotating section frames. */
 export interface FpmSpatialElement extends FpmFrameElement {
+  /** Six independent yield limits on the coupled section resultants. */
+  readonly plasticity?: CosseratPlasticity;
+  /** Override limits and hardening at end B. Each entry varies linearly. */
+  readonly endPlasticity?: Partial<CosseratPlasticity>;
+  /** Optional free-velocity excursion before the converged endpoint update.
+   * Has no effect on static loading. Requires plasticity. */
+  readonly historyRule?: 'converged' | 'velocity-predictor';
   /** By default, lump by the selected massLumping rule. */
   readonly massRule?: 'lumped' | 'consistent';
   /** Objective station velocities by default. 'chrono-10' transports
@@ -64,7 +72,15 @@ export function fpmMaterial(member: FpmFrameElement) {
 }
 
 export function spatialMaterial(member: FpmSpatialElement) {
-  const { massRule, velocityRule, ...rest } = member;
+  const { massRule, velocityRule, plasticity, endPlasticity, historyRule, ...rest } = member;
+  if (
+    historyRule !== undefined &&
+    (plasticity === undefined ||
+      (historyRule !== 'converged' && historyRule !== 'velocity-predictor'))
+  )
+    throw new RangeError('Invalid FPM historyRule or missing plasticity');
+  if (endPlasticity !== undefined && plasticity === undefined)
+    throw new RangeError('endPlasticity requires FPM plasticity');
   if (massRule !== undefined && massRule !== 'lumped' && massRule !== 'consistent')
     throw new RangeError('Expected lumped or consistent FPM massRule');
   const { beam, factors } = fpmMaterial(rest);
@@ -77,7 +93,7 @@ export function spatialMaterial(member: FpmSpatialElement) {
     consistent || factors
       ? { consistent, transported: velocityRule === 'chrono-10', ...(factors && { factors }) }
       : undefined;
-  return { beam, dynamics };
+  return { beam, dynamics, plasticity, endPlasticity, historyRule };
 }
 
 const six = [0, 1, 2, 3, 4, 5];

@@ -4,6 +4,7 @@ import type { SplineStation } from './spline-element';
 import { beamDifferential, type Jet, type Vector } from './beam-differential';
 import { quaternionRotate } from '@danielsimonjr/mathts-functions';
 import { cosseratTrial, type CosseratLaw, type CosseratResponse } from './cosserat';
+import { fpmTrial, type FpmPlasticLaw, type FpmPlasticStation } from './beam-fpm-stations';
 import type { FpmDynamics } from './beam-fpm';
 import type { BeamProfile } from './tapered-beam';
 import type { BeamShear } from './timoshenko';
@@ -22,6 +23,7 @@ export interface SpatialMember {
   readonly transverse?: BeamShear;
   readonly profile?: BeamProfile;
   readonly dynamics?: FpmDynamics;
+  readonly fpmPlastic?: FpmPlasticLaw;
   readonly cosserat?: CosseratLaw;
   /** Local support of one higher-order spline span. */
   readonly spline?: SplineSpan;
@@ -37,6 +39,8 @@ export interface SpatialMemberResult {
   /** Gauss data in increasing span coordinate for a spline. Scalars above
    * and below are arc-length means, except for the integrated twist. */
   stations?: SplineStation[];
+  /** Plastic FPM stations in increasing reference coordinate. */
+  fpmStations?: FpmPlasticStation[];
   axialForce: number;
   /** End B minus end A about the corotated X axis. */
   twist: number;
@@ -254,6 +258,7 @@ export function spatialElement(
     sum = combine(local[1]!, local[0]!);
   // Twice the elastic energy in the axial, torsion and two bending modes.
   const k = member.stiffness;
+  let fpmStations: FpmPlasticStation[] | undefined;
   let energy: Jet,
     axialForce = k[0]! * extension,
     torsionMoment = k[1]! * delta[0]![0]!;
@@ -266,16 +271,25 @@ export function spatialElement(
       linear(variable(0), local[0]![1]!, member.length),
       ...delta,
     ];
-    const K = member.profile.stiffness;
-    energy = variable(0);
-    for (let i = 0; i < 6; i++)
-      for (let j = 0; j <= i; j++) {
-        const kij = K[i]![j]!;
-        if (kij) energy = linear(energy, product(d[i]!, d[j]!), i === j ? kij : 2 * kij);
-      }
-    const action = (i: number) => K[i]!.reduce((r, x, j) => r + x * d[j]![0]!, 0);
-    axialForce = action(0);
-    torsionMoment = action(3);
+    if (member.fpmPlastic) {
+      ({
+        energy,
+        axialForce,
+        torsionMoment,
+        stations: fpmStations,
+      } = fpmTrial(differential, member, d, history));
+    } else {
+      const K = member.profile.stiffness;
+      energy = variable(0);
+      for (let i = 0; i < 6; i++)
+        for (let j = 0; j <= i; j++) {
+          const kij = K[i]![j]!;
+          if (kij) energy = linear(energy, product(d[i]!, d[j]!), i === j ? kij : 2 * kij);
+        }
+      const action = (i: number) => K[i]!.reduce((r, x, j) => r + x * d[j]![0]!, 0);
+      axialForce = action(0);
+      torsionMoment = action(3);
+    }
   } else {
     energy = linear(variable(0), product(dl, dl), k[0]!);
     for (const [i, r] of delta.entries()) {
@@ -294,6 +308,7 @@ export function spatialElement(
     strain: extension / member.length,
     axialForce,
     twist,
+    ...(fpmStations && { fpmStations }),
     torsionMoment,
     axes: frame.map(values),
     localRotations: local.map(values),

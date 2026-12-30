@@ -208,6 +208,7 @@ export function cosseratWidth(law: CosseratLaw) {
 }
 
 interface HistoryMember {
+  readonly fpmPlastic?: { count: number };
   readonly cosserat?: CosseratLaw;
   readonly spline?: { stations: unknown[] };
 }
@@ -233,6 +234,10 @@ export function validateCosseratHistory(
   }
   let offset = 0;
   for (const e of elements) {
+    if (e.fpmPlastic) {
+      for (let i = 0; i < e.fpmPlastic.count; i++, offset += 12) check(offset);
+      continue;
+    }
     const law = e.cosserat;
     if (!law) continue;
     const width = cosseratWidth(law);

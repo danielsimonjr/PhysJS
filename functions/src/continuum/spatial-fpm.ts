@@ -3,70 +3,12 @@
 import { cross } from './ancf-beam-kinematics';
 import { corotatedFields, transportedFrame, type SpatialMember } from './spatial-element';
 import { sectionRotations } from './spline-rotation';
-import { massRule, matrixShapes } from './tapered-beam';
+import { fpmStations, type Station } from './beam-fpm-stations';
 import type { Vector } from './beam-differential';
-import { scalar } from './common';
 
 type M = number[][];
 const xyz = [0, 1, 2];
 const zeros = () => [0, 0, 0];
-
-interface Station {
-  t: number;
-  weight: number;
-  shape: M;
-  strain: M;
-  mass: number;
-  offset: number[];
-  tensor: M;
-  damping?: M;
-}
-
-// Keep compiled quadrature out of the checkpoint identity. A reconstructed
-// beam retains the reference profile, mass rule and damping factors.
-const cache = new WeakMap<SpatialMember, Station[]>();
-export function fpmStations(member: SpatialMember) {
-  const cached = cache.get(member);
-  if (cached) return cached;
-  const profile = member.profile!,
-    factors = member.dynamics!.factors;
-  const points: Station[] = [];
-  massRule(profile, (t, w) => {
-    const {
-      shape,
-      strain,
-      massMatrix: m,
-      rigidityMatrix: C,
-    } = matrixShapes(profile, member.length, t);
-    const mu = m[0]![0]!,
-      y = -m[0]![5]! / mu,
-      z = m[0]![4]! / mu;
-    // The consistent reference operator acts at the line. Evolve world
-    // linear momentum at the centroid and spin about that centroid.
-    const yy = m[4]![4]! - mu * z * z,
-      zz = m[5]![5]! - mu * y * y,
-      h = m[4]![5]! + mu * y * z;
-    const b = factors?.[0].map((v, i) => (1 - t) * v + t * factors[1][i]!);
-    const damping =
-      b && C.map((r, i) => r.map((v, j) => scalar('FPM damping', b[i]! * v * b[j]!, 'finite')));
-    points.push({
-      t,
-      weight: w * member.length,
-      shape,
-      strain,
-      mass: mu,
-      offset: [0, y, z],
-      tensor: [
-        [yy + zz, 0, 0],
-        [0, yy, h],
-        [0, h, zz],
-      ],
-      ...(damping && { damping }),
-    });
-  });
-  cache.set(member, points);
-  return points;
-}
 
 const slots = Array.from({ length: 12 }, (_, i) => i);
 export interface MatrixPoint {

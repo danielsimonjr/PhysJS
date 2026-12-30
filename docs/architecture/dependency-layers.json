@@ -1840,6 +1840,13 @@
             ]
           },
           {
+            "file": "./box-discovery",
+            "imports": [
+              "SpatialDiscovery"
+            ],
+            "typeOnly": true
+          },
+          {
             "file": "./box-material",
             "imports": [
               "BoxSurface"
@@ -1936,6 +1943,12 @@
               "dot",
               "length",
               "scale"
+            ]
+          },
+          {
+            "file": "./dynamics/box-topology",
+            "imports": [
+              "overflow"
             ]
           },
           {
@@ -2144,6 +2157,70 @@
         ],
         "functions": [
           "deferredSweeps"
+        ]
+      },
+      "functions/src/box-discovery.ts": {
+        "description": "box-discovery module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./box-contact-events",
+            "imports": [
+              "compoundEventBounds"
+            ]
+          },
+          {
+            "file": "./box-proxies",
+            "imports": [
+              "boxPadding",
+              "containsBox",
+              "BoxProxyState"
+            ]
+          },
+          {
+            "file": "./box-proxy-tree",
+            "imports": [
+              "ProxyTree",
+              "Discovery"
+            ]
+          },
+          {
+            "file": "./box-snapshot",
+            "imports": [
+              "Image"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./world/bodies",
+            "imports": [
+              "getBodyType",
+              "isBodyEnabled"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "Aabb",
+              "BodyHandle",
+              "ColliderHandle",
+              "World"
+            ]
+          }
+        ],
+        "exports": [
+          "readDiscovery",
+          "SpatialDiscovery"
+        ],
+        "classes": [
+          "SpatialDiscovery"
+        ],
+        "functions": [
+          "readDiscovery"
         ]
       },
       "functions/src/box-drive-impulse.ts": {
@@ -3128,6 +3205,29 @@
           "proxyDiscovery"
         ]
       },
+      "functions/src/box-proxy-tree.ts": {
+        "description": "Round the comparisons to the single precision used in these recordings.",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "Aabb",
+              "ColliderHandle",
+              "World"
+            ]
+          }
+        ],
+        "exports": [
+          "ProxyTree"
+        ],
+        "classes": [
+          "ProxyTree"
+        ]
+      },
       "functions/src/box-queries.ts": {
         "description": "Proxies may be unordered, flat or of zero radius. No solid mass or centering is required.",
         "externalDependencies": [
@@ -3256,6 +3356,12 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "./box-discovery",
+            "imports": [
+              "SpatialDiscovery"
+            ]
+          },
+          {
             "file": "./box-proxies",
             "imports": [
               "proxyDiscovery",
@@ -3281,6 +3387,8 @@
             "file": "./dynamics/solver",
             "imports": [
               "allocatedContacts",
+              "recordBoxImpulses",
+              "SolverBatch",
               "normalizedRotation",
               "cachedConstraintInertia",
               "mixContactPatches"
@@ -3553,6 +3661,7 @@
         ],
         "interfaces": [
           "BoxContinuousImpact",
+          "BoxContactImpulse",
           "BoxReplayOptions"
         ],
         "functions": [
@@ -3667,6 +3776,12 @@
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "./box-discovery",
+            "imports": [
+              "readDiscovery"
+            ]
+          },
           {
             "file": "./dynamics/box-topology",
             "imports": [
@@ -5535,6 +5650,7 @@
               "inspectBoxRecording",
               "replayBoxCommands",
               "BoxContinuousImpact",
+              "BoxContactImpulse",
               "BoxReplayOptions",
               "BoxProxy",
               "BoxProxyState"
@@ -6099,6 +6215,7 @@
           "inspectBoxRecording",
           "replayBoxCommands",
           "BoxContinuousImpact",
+          "BoxContactImpulse",
           "BoxReplayOptions",
           "BoxProxy",
           "BoxProxyState",
@@ -6465,6 +6582,7 @@
           "inspectBoxRecording",
           "replayBoxCommands",
           "BoxContinuousImpact",
+          "BoxContactImpulse",
           "BoxReplayOptions",
           "BoxProxy",
           "BoxProxyState",
@@ -6912,6 +7030,12 @@
             ]
           },
           {
+            "file": "./multibody/scenario",
+            "imports": [
+              "scenarioReducedState"
+            ]
+          },
+          {
             "file": "./soft-scenario",
             "imports": [
               "skinNames",
@@ -7029,6 +7153,14 @@
             "imports": [
               "setKinematicOriginTarget",
               "KinematicOriginTarget"
+            ]
+          },
+          {
+            "file": "./multibody/scenario",
+            "imports": [
+              "buildReduced",
+              "LoadedReduced",
+              "ScenarioReduced"
             ]
           },
           {
@@ -12579,7 +12711,8 @@
           {
             "file": "./narrowphase",
             "imports": [
-              "proximity"
+              "proximity",
+              "manifoldPoints"
             ]
           },
           {
@@ -12730,6 +12863,7 @@
           "raycastAll",
           "overlap",
           "characterContacts",
+          "characterContactPatches",
           "collideMover",
           "pointQuery",
           "queryAabb",
@@ -12761,6 +12895,7 @@
           "raycastAll",
           "overlap",
           "characterContacts",
+          "characterContactPatches",
           "collideMover",
           "pointQuery",
           "queryAabb",
@@ -16313,7 +16448,7 @@
           {
             "file": "./timoshenko",
             "imports": [
-              "bendingMass",
+              "localMatrices",
               "sectionResult",
               "BeamShear",
               "BeamSectionResult"
@@ -16474,7 +16609,7 @@
         ]
       },
       "functions/src/continuum/index.ts": {
-        "description": "Package entry point for @danielsimonjr/physjs (re-exports 85 symbols)",
+        "description": "Package entry point for @danielsimonjr/physjs (re-exports 89 symbols)",
         "externalDependencies": [
           {
             "package": "yaml",
@@ -16754,6 +16889,26 @@
           {
             "file": "./sparse-modes",
             "imports": [
+              "sparseStructureModes",
+              "SparseModeError",
+              "SparseModeOptions",
+              "SparseModeReport"
+            ],
+            "reExport": true
+          },
+          {
+            "file": "./warping-frame",
+            "imports": [
+              "createWarpingFrame",
+              "createSparseWarpingFrame",
+              "WarpingFrame",
+              "SparseWarpingFrame",
+              "WarpingFrameOptions"
+            ]
+          },
+          {
+            "file": "./warping-frame",
+            "imports": [
               "*"
             ],
             "reExport": true
@@ -16935,6 +17090,10 @@
           "ShellLayer",
           "ShellLayerFace",
           "ShellLayerResponse",
+          "sparseStructureModes",
+          "SparseModeError",
+          "SparseModeOptions",
+          "SparseModeReport",
           "createFluid",
           "stepFluid",
           "fluidTimeStep",
@@ -17018,7 +17177,11 @@
           "* from ./solid",
           "* from ./frame",
           "* from ./structure",
-          "* from ./sparse-modes",
+          "sparseStructureModes",
+          "SparseModeError",
+          "SparseModeOptions",
+          "SparseModeReport",
+          "* from ./warping-frame",
           "createFluid",
           "stepFluid",
           "fluidTimeStep",
@@ -17129,7 +17292,8 @@
             "package": "@danielsimonjr/mathts-functions",
             "imports": [
               "choFactor",
-              "choSolve"
+              "choSolve",
+              "CsrMatrix"
             ]
           }
         ],
@@ -17145,6 +17309,14 @@
             "file": "./common",
             "imports": [
               "finite"
+            ]
+          },
+          {
+            "file": "./sparse-solver",
+            "imports": [
+              "solveFree",
+              "SparseSolverOptions",
+              "SparseSolveReport"
             ]
           },
           {
@@ -20715,7 +20887,8 @@
           {
             "file": "./sparse-solver",
             "imports": [
-              "reduced"
+              "reduced",
+              "SparseMatrices"
             ]
           },
           {
@@ -20730,7 +20903,8 @@
         "workspaceDependencies": [],
         "exports": [
           "SparseModeError",
-          "sparseStructureModes"
+          "sparseStructureModes",
+          "sparseLinearModes"
         ],
         "classes": [
           "SparseModeError"
@@ -20740,7 +20914,8 @@
           "SparseModeReport"
         ],
         "functions": [
-          "sparseStructureModes"
+          "sparseStructureModes",
+          "sparseLinearModes"
         ]
       },
       "functions/src/continuum/sparse-solver.ts": {
@@ -21722,6 +21897,7 @@
         "workspaceDependencies": [],
         "exports": [
           "beamProfile",
+          "profileShapes",
           "profileMatrices",
           "profileLump",
           "addOffsetInertia",
@@ -21732,6 +21908,7 @@
         ],
         "functions": [
           "beamProfile",
+          "profileShapes",
           "profileMatrices",
           "profileLump",
           "addOffsetInertia",
@@ -21760,8 +21937,10 @@
         "workspaceDependencies": [],
         "exports": [
           "beamShear",
+          "linearBeamShapes",
           "bendingMass",
-          "sectionResult"
+          "sectionResult",
+          "localMatrices"
         ],
         "interfaces": [
           "BeamShear",
@@ -21769,8 +21948,149 @@
         ],
         "functions": [
           "beamShear",
+          "linearBeamShapes",
           "bendingMass",
-          "sectionResult"
+          "sectionResult",
+          "localMatrices"
+        ]
+      },
+      "functions/src/continuum/warping-frame.ts": {
+        "description": "Linear Vlasov beam with independent section centers. The axial and transverse",
+        "externalDependencies": [
+          {
+            "package": "@danielsimonjr/mathts-functions",
+            "imports": [
+              "multiply",
+              "transpose",
+              "CsrMatrix"
+            ]
+          }
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../world/validate",
+            "imports": [
+              "readValue"
+            ]
+          },
+          {
+            "file": "./common",
+            "imports": [
+              "fields",
+              "finite",
+              "gravity",
+              "scalar",
+              "vector"
+            ]
+          },
+          {
+            "file": "./frame",
+            "imports": [
+              "BeamElement",
+              "FrameNode"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./beam-geometry",
+            "imports": [
+              "beamGeometry"
+            ]
+          },
+          {
+            "file": "./timoshenko",
+            "imports": [
+              "linearBeamShapes",
+              "localMatrices",
+              "sectionResult",
+              "BeamSectionResult"
+            ]
+          },
+          {
+            "file": "./tapered-beam",
+            "imports": [
+              "profileMatrices",
+              "profileSection",
+              "profileShapes"
+            ]
+          },
+          {
+            "file": "./linear",
+            "imports": [
+              "advance",
+              "energy",
+              "product"
+            ]
+          },
+          {
+            "file": "./modes",
+            "imports": [
+              "eigenmodes"
+            ]
+          },
+          {
+            "file": "./structure",
+            "imports": [
+              "StructureIntegrator",
+              "StructuralMode"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./sparse-solver",
+            "imports": [
+              "Triplets",
+              "SparseSolverOptions",
+              "SparseSolveReport"
+            ]
+          },
+          {
+            "file": "./sparse-modes",
+            "imports": [
+              "sparseLinearModes",
+              "SparseModeOptions",
+              "SparseModeReport"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "createWarpingFrame",
+          "createSparseWarpingFrame",
+          "solveWarpingFrame",
+          "solveSparseWarpingFrame",
+          "stepWarpingFrame",
+          "stepSparseWarpingFrame",
+          "warpingFrameEnergy",
+          "warpingFrameModes",
+          "sparseWarpingFrameModes",
+          "setWarpingFrameLoads",
+          "warpingFrameForces",
+          "warpingFrameSection"
+        ],
+        "interfaces": [
+          "WarpingFrameNode",
+          "WarpingLineLoads",
+          "WarpingBeamElement",
+          "WarpingFrameOptions",
+          "WarpingFrame",
+          "SparseWarpingFrame",
+          "WarpingSectionResult"
+        ],
+        "functions": [
+          "createWarpingFrame",
+          "createSparseWarpingFrame",
+          "solveWarpingFrame",
+          "solveSparseWarpingFrame",
+          "stepWarpingFrame",
+          "stepSparseWarpingFrame",
+          "warpingFrameEnergy",
+          "warpingFrameModes",
+          "sparseWarpingFrameModes",
+          "setWarpingFrameLoads",
+          "warpingFrameForces",
+          "warpingFrameSection"
         ]
       },
       "functions/src/continuum/webgpu.ts": {
@@ -22008,7 +22328,8 @@
           {
             "file": "./box-topology",
             "imports": [
-              "overflow"
+              "overflow",
+              "removeSerial"
             ]
           },
           {
@@ -22209,6 +22530,7 @@
         ],
         "exports": [
           "overflow",
+          "removeSerial",
           "bodyPairKey",
           "dropBoxProxies",
           "removeBoxConnection",
@@ -22216,6 +22538,7 @@
           "reconnectBoxJoints"
         ],
         "functions": [
+          "removeSerial",
           "bodyPairKey",
           "dropBoxProxies",
           "removeBoxConnection",
@@ -22262,7 +22585,7 @@
         ]
       },
       "functions/src/dynamics/controller.ts": {
-        "description": "Apply frictionless, inelastic impulses to the dynamic bodies hit by a",
+        "description": "Propose a kinematic move and push dynamic neighbours with the untravelled normal motion.",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
@@ -22277,6 +22600,7 @@
             "imports": [
               "shapeCast",
               "characterContacts",
+              "characterContactPatches",
               "raycast",
               "CastOptions",
               "ShapeHit",
@@ -22326,7 +22650,8 @@
           {
             "file": "../world/bodies",
             "imports": [
-              "getBodyType"
+              "getBodyType",
+              "getMass"
             ]
           },
           {
@@ -22365,6 +22690,7 @@
         ],
         "exports": [
           "moveCharacter",
+          "moveCharacterAndPush",
           "solveCharacterCollisionImpulses",
           "previewRayWheel",
           "applyRayWheel"
@@ -22375,11 +22701,14 @@
           "CharacterMove",
           "CharacterHit",
           "CharacterProposal",
+          "CharacterPushOptions",
+          "CharacterPush",
           "RayWheel",
           "WheelContact"
         ],
         "functions": [
           "moveCharacter",
+          "moveCharacterAndPush",
           "solveCharacterCollisionImpulses",
           "previewRayWheel",
           "applyRayWheel"
@@ -23163,6 +23492,7 @@
           "deferRollingResistance",
           "retainedContactPatch",
           "allocatedContacts",
+          "recordBoxImpulses",
           "normalizedRotation",
           "cachedConstraintInertia",
           "mixContactPatches",
@@ -23209,6 +23539,7 @@
           "deferRollingResistance",
           "retainedContactPatch",
           "allocatedContacts",
+          "recordBoxImpulses",
           "normalizedRotation",
           "cachedConstraintInertia",
           "mixContactPatches"
@@ -23437,6 +23768,88 @@
           "startFmi3ModelExchange"
         ]
       },
+      "functions/src/fmi/export.ts": {
+        "description": "Compile a rigid scenario to a reusable FMI 3 co-simulation model.",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../dynamics/actions",
+            "imports": [
+              "applyForceAtPoint"
+            ]
+          },
+          {
+            "file": "../dynamics/loads",
+            "imports": [
+              "applyTorque"
+            ]
+          },
+          {
+            "file": "../scenario",
+            "imports": [
+              "createScenario",
+              "Scenario"
+            ]
+          },
+          {
+            "file": "../world/bodies",
+            "imports": [
+              "getBodyType",
+              "isBodyEnabled"
+            ]
+          },
+          {
+            "file": "../world/snapshot",
+            "imports": [
+              "checksum",
+              "restore",
+              "snapshot"
+            ]
+          },
+          {
+            "file": "../world/step",
+            "imports": [
+              "step"
+            ]
+          },
+          {
+            "file": "./description",
+            "imports": [
+              "Fmi3Description",
+              "Fmi3Variable"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./frames",
+            "imports": [
+              "fmiBodyFrame",
+              "chronoFmiFrameValues",
+              "chronoFmiVector",
+              "FmiMarker"
+            ]
+          },
+          {
+            "file": "./instance",
+            "imports": [
+              "Fmi3Instance"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "exportFmi3Scenario"
+        ],
+        "interfaces": [
+          "Fmi3ExportPort",
+          "Fmi3ExportOptions"
+        ],
+        "functions": [
+          "exportFmi3Scenario"
+        ]
+      },
       "functions/src/fmi/fmi2.ts": {
         "description": "fmi2 module",
         "externalDependencies": [],
@@ -23581,7 +23994,7 @@
         ]
       },
       "functions/src/fmi/index.ts": {
-        "description": "Package entry point for @danielsimonjr/physjs (re-exports 37 symbols)",
+        "description": "Package entry point for @danielsimonjr/physjs (re-exports 38 symbols)",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
@@ -23689,6 +24102,13 @@
               "*"
             ],
             "reExport": true
+          },
+          {
+            "file": "./export",
+            "imports": [
+              "*"
+            ],
+            "reExport": true
           }
         ],
         "workspaceDependencies": [],
@@ -23764,7 +24184,8 @@
           "Fmi3IntermediateSample",
           "Fmi3IntermediateResponse",
           "Fmi3IntermediateUpdate",
-          "* from ./frames"
+          "* from ./frames",
+          "* from ./export"
         ]
       },
       "functions/src/fmi/instance.ts": {
@@ -24554,10 +24975,16 @@
         ]
       },
       "functions/src/joints/planetary.ts": {
-        "description": "planetary module",
+        "description": "A wheel's own bearing sees only its speed relative to the carrier.",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "../world/validate",
+            "imports": [
+              "readValue"
+            ]
+          },
           {
             "file": "../collision/vector",
             "imports": [
@@ -24577,6 +25004,7 @@
             "imports": [
               "rotaryPort",
               "shaftPorts",
+              "shaftJoints",
               "wakeShafts"
             ]
           },
@@ -24601,6 +25029,7 @@
         ],
         "exports": [
           "compilePlanetary",
+          "planetaryBearingRows",
           "planetaryMeshRows",
           "toothDeflection",
           "planetaryState",
@@ -24616,6 +25045,7 @@
         ],
         "functions": [
           "compilePlanetary",
+          "planetaryBearingRows",
           "planetaryMeshRows",
           "toothDeflection",
           "planetaryState",
@@ -24668,7 +25098,8 @@
           {
             "file": "./planetary",
             "imports": [
-              "planetaryMeshRows"
+              "planetaryMeshRows",
+              "planetaryBearingRows"
             ]
           },
           {
@@ -25233,6 +25664,117 @@
           "checkWrapStep"
         ]
       },
+      "functions/src/multibody/checkpoint.ts": {
+        "description": "checkpoint module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../continuum/common",
+            "imports": [
+              "fields",
+              "scalar",
+              "finite"
+            ]
+          },
+          {
+            "file": "../joints/clutch",
+            "imports": [
+              "adjustClutch"
+            ]
+          },
+          {
+            "file": "../world/bodies",
+            "imports": [
+              "getBodyType"
+            ]
+          },
+          {
+            "file": "../world/create-world",
+            "imports": [
+              "createWorld"
+            ]
+          },
+          {
+            "file": "../world/snapshot",
+            "imports": [
+              "encodeEnvelope",
+              "decodeEnvelope",
+              "snapshot",
+              "restore"
+            ]
+          },
+          {
+            "file": "./model",
+            "imports": [
+              "driveParameters",
+              "sphereDrive",
+              "Multibody",
+              "MultibodyDrive",
+              "MultibodySphericalDrive"
+            ]
+          },
+          {
+            "file": "./integration",
+            "imports": [
+              "validateMapping"
+            ]
+          },
+          {
+            "file": "./scene-joints",
+            "imports": [
+              "sceneBinding",
+              "MultibodySceneJoint"
+            ]
+          },
+          {
+            "file": "./scene-rows",
+            "imports": [
+              "sceneDrive"
+            ]
+          },
+          {
+            "file": "./scene-shafts",
+            "imports": [
+              "shaftBinding",
+              "MultibodyShaftNetwork"
+            ]
+          },
+          {
+            "file": "./scene",
+            "imports": [
+              "MultibodyScene"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "BodyHandle",
+              "ClutchRecord",
+              "World"
+            ]
+          }
+        ],
+        "exports": [
+          "checkTopology",
+          "reducedCheckpoint",
+          "snapshotMultibodyScenes",
+          "restoreMultibodyScenes"
+        ],
+        "interfaces": [
+          "MultibodyCheckpointOptions"
+        ],
+        "functions": [
+          "checkTopology",
+          "reducedCheckpoint",
+          "snapshotMultibodyScenes",
+          "restoreMultibodyScenes"
+        ]
+      },
       "functions/src/multibody/contact.ts": {
         "description": "Combine the signed Jacobians on each mechanism before solving. Common",
         "externalDependencies": [],
@@ -25464,6 +26006,19 @@
               "MultibodySceneEntry"
             ],
             "typeOnly": true
+          },
+          {
+            "file": "./scene-shafts",
+            "imports": [
+              "shaftBinding",
+              "MultibodyShaftNetwork"
+            ]
+          },
+          {
+            "file": "./step",
+            "imports": [
+              "reactions"
+            ]
           },
           {
             "file": "./scene-joints",
@@ -25706,7 +26261,7 @@
         ]
       },
       "functions/src/multibody/index.ts": {
-        "description": "Package entry point for @danielsimonjr/physjs (re-exports 56 symbols)",
+        "description": "Package entry point for @danielsimonjr/physjs (re-exports 69 symbols)",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
@@ -25834,6 +26389,44 @@
               "MultibodySceneJointDescriptor"
             ],
             "reExport": true
+          },
+          {
+            "file": "./model",
+            "imports": [
+              "MultibodyShaftDevices"
+            ],
+            "reExport": true,
+            "typeOnly": true
+          },
+          {
+            "file": "./scene-shafts",
+            "imports": [
+              "createMultibodyShaftNetwork",
+              "multibodyShaftNetworkState",
+              "setMultibodyShaftClutch",
+              "MultibodyShaftNetwork",
+              "MultibodyShaftNetworkState"
+            ],
+            "reExport": true
+          },
+          {
+            "file": "./checkpoint",
+            "imports": [
+              "snapshotMultibodyScenes",
+              "restoreMultibodyScenes",
+              "MultibodyCheckpointOptions"
+            ],
+            "reExport": true
+          },
+          {
+            "file": "./scenario",
+            "imports": [
+              "stepScenarioReduced",
+              "ScenarioReduced",
+              "LoadedReduced",
+              "ScenarioReducedStepOptions"
+            ],
+            "reExport": true
           }
         ],
         "workspaceDependencies": [],
@@ -25893,7 +26486,20 @@
           "setMultibodySceneJointDrive",
           "MultibodySceneJointState",
           "MultibodySceneJoint",
-          "MultibodySceneJointDescriptor"
+          "MultibodySceneJointDescriptor",
+          "MultibodyShaftDevices",
+          "createMultibodyShaftNetwork",
+          "multibodyShaftNetworkState",
+          "setMultibodyShaftClutch",
+          "MultibodyShaftNetwork",
+          "MultibodyShaftNetworkState",
+          "snapshotMultibodyScenes",
+          "restoreMultibodyScenes",
+          "MultibodyCheckpointOptions",
+          "stepScenarioReduced",
+          "ScenarioReduced",
+          "LoadedReduced",
+          "ScenarioReducedStepOptions"
         ],
         "reExported": [
           "createMultibody",
@@ -25951,7 +26557,20 @@
           "setMultibodySceneJointDrive",
           "MultibodySceneJointState",
           "MultibodySceneJoint",
-          "MultibodySceneJointDescriptor"
+          "MultibodySceneJointDescriptor",
+          "MultibodyShaftDevices",
+          "createMultibodyShaftNetwork",
+          "multibodyShaftNetworkState",
+          "setMultibodyShaftClutch",
+          "MultibodyShaftNetwork",
+          "MultibodyShaftNetworkState",
+          "snapshotMultibodyScenes",
+          "restoreMultibodyScenes",
+          "MultibodyCheckpointOptions",
+          "stepScenarioReduced",
+          "ScenarioReduced",
+          "LoadedReduced",
+          "ScenarioReducedStepOptions"
         ]
       },
       "functions/src/multibody/integration.ts": {
@@ -26240,13 +26859,15 @@
         "exports": [
           "driveParameters",
           "checkedRotation",
+          "sphereDrive",
           "compileClosure",
           "createMultibody",
           "setMultibodyDrive",
           "setMultibodySphericalDrive",
           "setMultibodyClutch",
           "multibodyClutchState",
-          "multibodyTorqueConverterState"
+          "multibodyTorqueConverterState",
+          "compileShafts"
         ],
         "interfaces": [
           "MultibodyDrive",
@@ -26263,13 +26884,119 @@
         "functions": [
           "driveParameters",
           "checkedRotation",
+          "sphereDrive",
           "compileClosure",
           "createMultibody",
           "setMultibodyDrive",
           "setMultibodySphericalDrive",
           "setMultibodyClutch",
           "multibodyClutchState",
-          "multibodyTorqueConverterState"
+          "multibodyTorqueConverterState",
+          "compileShafts"
+        ]
+      },
+      "functions/src/multibody/scenario.ts": {
+        "description": "Runtime edits must not produce a packet that the authored topology cannot",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../continuum/common",
+            "imports": [
+              "fields"
+            ]
+          },
+          {
+            "file": "../world/validate",
+            "imports": [
+              "requireRecord"
+            ]
+          },
+          {
+            "file": "../scenario",
+            "imports": [
+              "LoadedScenario"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./model",
+            "imports": [
+              "createMultibody",
+              "MultibodyDescriptor",
+              "MultibodyShaftDevices"
+            ]
+          },
+          {
+            "file": "./scene",
+            "imports": [
+              "createMultibodyScene",
+              "stepMultibodyScenes",
+              "MultibodySceneEntry",
+              "MultibodyScenesOptions"
+            ]
+          },
+          {
+            "file": "./scene-shafts",
+            "imports": [
+              "createMultibodyShaftNetwork",
+              "MultibodyShaftNetwork"
+            ]
+          },
+          {
+            "file": "./scene-joints",
+            "imports": [
+              "createMultibodySceneJoint",
+              "MultibodySceneJointDescriptor",
+              "MultibodySceneJoint"
+            ]
+          },
+          {
+            "file": "./cable-pulley",
+            "imports": [
+              "PulleyOptions"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "../world/snapshot",
+            "imports": [
+              "encodeEnvelope"
+            ]
+          },
+          {
+            "file": "./checkpoint",
+            "imports": [
+              "checkTopology",
+              "reducedCheckpoint"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "ColliderDescriptor",
+              "NumericInput",
+              "World"
+            ]
+          }
+        ],
+        "exports": [
+          "buildReduced",
+          "stepScenarioReduced",
+          "scenarioReducedState"
+        ],
+        "interfaces": [
+          "ScenarioReduced",
+          "LoadedReduced",
+          "ScenarioReducedStepOptions"
+        ],
+        "functions": [
+          "buildReduced",
+          "stepScenarioReduced",
+          "scenarioReducedState"
         ]
       },
       "functions/src/multibody/scene-cable.ts": {
@@ -26422,6 +27149,13 @@
             "typeOnly": true
           },
           {
+            "file": "./scene-shafts",
+            "imports": [
+              "shaftTrial",
+              "MultibodyShaftNetwork"
+            ]
+          },
+          {
             "file": "./scene",
             "imports": [
               "MultibodyScene"
@@ -26469,6 +27203,7 @@
           "MultibodySceneJointDescriptor",
           "MultibodySceneJointState",
           "createMultibodySceneJoint",
+          "sceneBinding",
           "sceneRule",
           "multibodySceneJointState",
           "setMultibodySceneJointDrive",
@@ -26483,6 +27218,7 @@
         ],
         "functions": [
           "createMultibodySceneJoint",
+          "sceneBinding",
           "sceneRule",
           "multibodySceneJointState",
           "setMultibodySceneJointDrive",
@@ -26623,6 +27359,79 @@
           "sceneRows"
         ]
       },
+      "functions/src/multibody/scene-shafts.ts": {
+        "description": "scene-shafts module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../continuum/common",
+            "imports": [
+              "fields"
+            ]
+          },
+          {
+            "file": "../joints/planetary",
+            "imports": [
+              "planetaryState"
+            ]
+          },
+          {
+            "file": "../joints/clutch",
+            "imports": [
+              "adjustClutch",
+              "clutchState",
+              "ClutchSettings"
+            ]
+          },
+          {
+            "file": "../joints/torque-converter",
+            "imports": [
+              "converterState"
+            ]
+          },
+          {
+            "file": "./model",
+            "imports": [
+              "compileShafts",
+              "Multibody",
+              "MultibodyShaftDevices"
+            ]
+          },
+          {
+            "file": "./scene",
+            "imports": [
+              "MultibodyScene"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./step",
+            "imports": [
+              "prepareReactions",
+              "trialDevices"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "createMultibodyShaftNetwork",
+          "shaftBinding",
+          "setMultibodyShaftClutch",
+          "multibodyShaftNetworkState",
+          "shaftTrial"
+        ],
+        "interfaces": [
+          "MultibodyShaftNetwork"
+        ],
+        "functions": [
+          "createMultibodyShaftNetwork",
+          "shaftBinding",
+          "setMultibodyShaftClutch",
+          "multibodyShaftNetworkState",
+          "shaftTrial"
+        ]
+      },
       "functions/src/multibody/scene.ts": {
         "description": "scene module",
         "externalDependencies": [],
@@ -26756,6 +27565,13 @@
               "prepareCommit",
               "trialState"
             ]
+          },
+          {
+            "file": "./scene-shafts",
+            "imports": [
+              "MultibodyShaftNetwork"
+            ],
+            "typeOnly": true
           },
           {
             "file": "./scene-joints",
@@ -26957,7 +27773,8 @@
           {
             "file": "../joints/planetary",
             "imports": [
-              "planetaryMeshRows"
+              "planetaryMeshRows",
+              "planetaryBearingRows"
             ]
           },
           {
@@ -26986,9 +27803,12 @@
           "prepareGroupMotion",
           "moveCoordinates",
           "stepMultibody",
+          "reactions",
+          "trialDevices",
           "trialState",
           "commitStep",
-          "prepareCommit"
+          "prepareCommit",
+          "prepareReactions"
         ],
         "interfaces": [
           "SceneRows",
@@ -27000,9 +27820,12 @@
           "prepareGroupMotion",
           "moveCoordinates",
           "stepMultibody",
+          "reactions",
+          "trialDevices",
           "trialState",
           "commitStep",
-          "prepareCommit"
+          "prepareCommit",
+          "prepareReactions"
         ]
       },
       "functions/src/multibody/warm-start.ts": {
@@ -29100,6 +29923,7 @@
             "imports": [
               "prepareConstraints",
               "allocatedContacts",
+              "recordBoxImpulses",
               "normalizedRotation",
               "cachedConstraintInertia",
               "mixContactPatches",
@@ -29526,6 +30350,22 @@
       },
       {
         "members": [
+          "functions/src/multibody/checkpoint.ts",
+          "functions/src/multibody/integration.ts",
+          "functions/src/multibody/scenario.ts",
+          "functions/src/multibody/scene.ts",
+          "functions/src/scenario.ts"
+        ],
+        "cycle": [
+          "functions/src/multibody/checkpoint.ts",
+          "functions/src/multibody/integration.ts",
+          "functions/src/scenario.ts",
+          "functions/src/multibody/scenario.ts",
+          "functions/src/multibody/checkpoint.ts"
+        ]
+      },
+      {
+        "members": [
           "functions/src/multibody/dynamics.ts",
           "functions/src/multibody/loops.ts"
         ],
@@ -29541,7 +30381,9 @@
         "members": [
           "functions/src/box-axis-impulse.ts",
           "functions/src/box-contact-events.ts",
+          "functions/src/box-contacts.ts",
           "functions/src/box-continuous.ts",
+          "functions/src/box-discovery.ts",
           "functions/src/box-drive-impulse.ts",
           "functions/src/box-events.ts",
           "functions/src/box-filters.ts",
@@ -29556,6 +30398,7 @@
           "functions/src/box-queries.ts",
           "functions/src/box-recording.ts",
           "functions/src/box-safety.ts",
+          "functions/src/box-snapshot.ts",
           "functions/src/box-wind.ts",
           "functions/src/box-world.ts",
           "functions/src/collision/broadphase.ts",
@@ -29609,17 +30452,6 @@
           "functions/src/dynamics/solver.ts",
           "functions/src/dynamics/box-planar.ts",
           "functions/src/box-axis-impulse.ts"
-        ]
-      },
-      {
-        "members": [
-          "functions/src/box-contacts.ts",
-          "functions/src/box-snapshot.ts"
-        ],
-        "cycle": [
-          "functions/src/box-contacts.ts",
-          "functions/src/box-snapshot.ts",
-          "functions/src/box-contacts.ts"
         ]
       },
       {
@@ -29744,13 +30576,29 @@
           "functions/src/continuum/spatial-shell.ts",
           "functions/src/continuum/spatial-system.ts",
           "functions/src/joints/mimic.ts",
+          "functions/src/multibody/acceleration.ts",
+          "functions/src/multibody/checkpoint.ts",
+          "functions/src/multibody/contact.ts",
+          "functions/src/multibody/continuous.ts",
           "functions/src/multibody/dynamics.ts",
+          "functions/src/multibody/integration.ts",
           "functions/src/multibody/loops.ts",
           "functions/src/multibody/model.ts",
+          "functions/src/multibody/scenario.ts",
+          "functions/src/multibody/scene-cable.ts",
+          "functions/src/multibody/scene-joints.ts",
+          "functions/src/multibody/scene-rows.ts",
+          "functions/src/multibody/scene-shafts.ts",
+          "functions/src/multibody/scene.ts",
           "functions/src/multibody/spherical.ts",
+          "functions/src/multibody/step.ts",
           "functions/src/scenario.ts",
           "functions/src/shell-tire.ts",
-          "functions/src/soft-cluster-scenario.ts"
+          "functions/src/soft-cluster-scenario.ts",
+          "functions/src/urdf-coupled.ts",
+          "functions/src/urdf-motor.ts",
+          "functions/src/urdf-transmission.ts",
+          "functions/src/urdf.ts"
         ],
         "cycle": [
           "functions/src/continuum/soft-axial-overlap.ts",
@@ -29809,20 +30657,6 @@
       },
       {
         "members": [
-          "functions/src/multibody/continuous.ts",
-          "functions/src/multibody/scene-cable.ts",
-          "functions/src/multibody/scene-joints.ts",
-          "functions/src/multibody/scene-rows.ts",
-          "functions/src/multibody/scene.ts"
-        ],
-        "cycle": [
-          "functions/src/multibody/continuous.ts",
-          "functions/src/multibody/scene.ts",
-          "functions/src/multibody/continuous.ts"
-        ]
-      },
-      {
-        "members": [
           "functions/src/soil-flow.ts",
           "functions/src/soil-geometry.ts",
           "functions/src/soil-layers.ts",
@@ -29843,19 +30677,6 @@
           "functions/src/tires.ts",
           "functions/src/tmeasy.ts",
           "functions/src/tires.ts"
-        ]
-      },
-      {
-        "members": [
-          "functions/src/urdf-coupled.ts",
-          "functions/src/urdf-motor.ts",
-          "functions/src/urdf-transmission.ts",
-          "functions/src/urdf.ts"
-        ],
-        "cycle": [
-          "functions/src/urdf-coupled.ts",
-          "functions/src/urdf-transmission.ts",
-          "functions/src/urdf-coupled.ts"
         ]
       },
       {
@@ -29935,6 +30756,7 @@
         "functions/src/box-contact-events.ts",
         "functions/src/box-contacts.ts",
         "functions/src/box-continuous.ts",
+        "functions/src/box-discovery.ts",
         "functions/src/box-drive-impulse.ts",
         "functions/src/box-events.ts",
         "functions/src/box-filters.ts",
@@ -29947,6 +30769,7 @@
         "functions/src/box-mesh-edges.ts",
         "functions/src/box-patch.ts",
         "functions/src/box-proxies.ts",
+        "functions/src/box-proxy-tree.ts",
         "functions/src/box-queries.ts",
         "functions/src/box-recording.ts",
         "functions/src/box-safety.ts",
@@ -30149,6 +30972,7 @@
         "functions/src/continuum/structure.ts",
         "functions/src/continuum/tapered-beam.ts",
         "functions/src/continuum/timoshenko.ts",
+        "functions/src/continuum/warping-frame.ts",
         "functions/src/continuum/webgpu.ts"
       ]
     },
@@ -30184,6 +31008,7 @@
         "functions/src/fmi/coupling.ts",
         "functions/src/fmi/description.ts",
         "functions/src/fmi/exchange.ts",
+        "functions/src/fmi/export.ts",
         "functions/src/fmi/fmi2.ts",
         "functions/src/fmi/frames.ts",
         "functions/src/fmi/index.ts",
@@ -30217,6 +31042,7 @@
       "files": [
         "functions/src/multibody/acceleration.ts",
         "functions/src/multibody/cable-pulley.ts",
+        "functions/src/multibody/checkpoint.ts",
         "functions/src/multibody/contact.ts",
         "functions/src/multibody/continuous.ts",
         "functions/src/multibody/dynamics.ts",
@@ -30225,9 +31051,11 @@
         "functions/src/multibody/integration.ts",
         "functions/src/multibody/loops.ts",
         "functions/src/multibody/model.ts",
+        "functions/src/multibody/scenario.ts",
         "functions/src/multibody/scene-cable.ts",
         "functions/src/multibody/scene-joints.ts",
         "functions/src/multibody/scene-rows.ts",
+        "functions/src/multibody/scene-shafts.ts",
         "functions/src/multibody/scene.ts",
         "functions/src/multibody/spherical.ts",
         "functions/src/multibody/step.ts",

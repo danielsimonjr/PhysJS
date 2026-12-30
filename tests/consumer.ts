@@ -2,6 +2,18 @@
 // ambient Node or Bun types, or skipped declaration checks.
 import {
   type CharacterOptions,
+  type CharacterPushOptions,
+  type BoxContactImpulse,
+  type Fmi3ExportOptions,
+  type Scenario,
+  type MultibodyScene,
+  type MultibodyCheckpointOptions,
+  type WarpingFrameOptions,
+  exportFmi3Scenario,
+  createWarpingFrame,
+  createSparseWarpingFrame,
+  snapshotMultibodyScenes,
+  restoreMultibodyScenes,
   type Fmi3Session,
   type HydraulicHoseOptions,
   type HydraulicMachineOptions,
@@ -841,3 +853,17 @@ export const platformController: CharacterOptions = {
   groundPrediction: 0.05,
   maxRecovery: 0.25,
 };
+
+export function exportedRigidScene(scene: Scenario, ports: Fmi3ExportOptions) {
+  const model = exportFmi3Scenario(scene, ports);
+  return { xml: model.modelDescriptionXml, unit: model.instantiate(createWasmStepper()) };
+}
+export function restartMechanisms(scenes: MultibodyScene[], options: MultibodyCheckpointOptions) {
+  const bytes = snapshotMultibodyScenes(scenes, options);
+  restoreMultibodyScenes(scenes, bytes, options);
+}
+export function compareWarpingSolvers(options: WarpingFrameOptions) {
+  return [createWarpingFrame(options), createSparseWarpingFrame(options)] as const;
+}
+export const characterPush: CharacterPushOptions = { mass: 70, dt: 1 / 60, pushPrediction: 0.05 };
+export const impulseTransfer = (contact: BoxContactImpulse) => contact.transferredNormalImpulse;

@@ -128,12 +128,26 @@ export function createFluid(options: FluidOptions): Fluid {
 }
 
 /** Symmetric pressure and viscous forces, followed by semi-implicit Euler. */
-function advance(s: Fluid, dt: number): void {
-  const { position: x, velocity: v, radius: h, particleMass: m, bounds } = s;
-  const { pressure: p, density: rho } = sample(s, x);
+export function advanceFluidParticles(
+  s: Fluid,
+  dt: number,
+  count = s.position.length / 3
+): Float64Array {
+  const {
+    position: x,
+    velocity: v,
+    radius: h,
+    particleMass: m,
+    bounds,
+    pressure: p,
+    density: rho,
+  } = s;
   const acceleration = new Float64Array(x.length);
-  for (let i = 0; i < x.length; i += 3) acceleration.set(s.gravity, i);
+  for (let i = 0; i < 3 * count; i += 3) acceleration.set(s.gravity, i);
   neighbors(x, h, (i, j, r) => {
+    // Boundary markers are appended after the fluid particles. Only
+    // fluid-fluid and fluid-boundary pairs exchange momentum.
+    if (i >= count && j >= count) return;
     const q = 1 - r / h;
     // Spiky pressure gradient and viscosity Laplacian, both with compact support h.
     const pressure =
@@ -150,7 +164,7 @@ function advance(s: Fluid, dt: number): void {
     }
   });
   finite(acceleration);
-  for (let a = 0; a < x.length; a++) {
+  for (let a = 0; a < 3 * count; a++) {
     v[a] = v[a]! + dt * acceleration[a]!;
     x[a] = x[a]! + dt * v[a]!;
     if (bounds) {
@@ -164,6 +178,7 @@ function advance(s: Fluid, dt: number): void {
   }
   finite(v);
   finite(x);
+  return acceleration;
 }
 
 /** Advance equal substeps and publish pressure and density at the final positions. */
@@ -174,7 +189,10 @@ export function stepFluid(s: Fluid, dt: number, substeps = 1): void {
     throw new RangeError('Expected a positive integer substep count');
   const h = scalar('substep dt', dt / substeps);
   const work = { ...s, position: s.position.slice(), velocity: s.velocity.slice() };
-  for (let i = 0; i < substeps; i++) advance(work, h);
+  for (let i = 0; i < substeps; i++) {
+    Object.assign(work, sample(work, work.position));
+    advanceFluidParticles(work, h);
+  }
   const { density, pressure } = sample(work, work.position);
   s.position.set(work.position);
   s.velocity.set(work.velocity);

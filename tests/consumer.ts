@@ -1,6 +1,21 @@
 // Compile the public entry points in a consumer without workspace path aliases,
 // ambient Node or Bun types, or skipped declaration checks.
 import {
+  createSimplexCache,
+  shapeDistance,
+  type ShapeMotion,
+  type SimplexCache,
+  sampleTireEnvelope,
+  type TireEnvelopeContact,
+  type TireEnvelopeOptions,
+  createFluidCoupling,
+  createWebGPUCoupledFluidStepper,
+  stepCoupledFluid,
+  type Fluid,
+  type FluidBoundary,
+  type FluidCoupling,
+  type FluidCouplingReport,
+  type ParticleDevice,
   addBody,
   addCollider,
   setColliderMass,
@@ -286,8 +301,37 @@ export function fitBrake(world: World, shaft: JointHandle, modulation: number): 
 export function inspectYield(yaml: string, law: DruckerPragerOptions) {
   const model = loadContinuum(yaml, 'yaml');
   if (model.type !== 'sparse-plastic') throw Error('Expected a sparse plastic solid');
-  const material: PlasticMaterial = { yieldStress: 100, druckerPrager: law };
+  const material: PlasticMaterial = {
+    yieldStress: 100,
+    druckerPrager: { ...law, dilationAngle: 0 },
+  };
   const result: DruckerPragerResponse | undefined =
     sparsePlasticResponse(model).elements[0]?.druckerPrager;
   return { material, result };
+}
+
+export function measureDistance(
+  a: ShapeMotion,
+  b: ShapeMotion,
+  cache: SimplexCache = createSimplexCache()
+) {
+  return shapeDistance(a, b, { cache });
+}
+
+export function probeWheel(
+  world: World,
+  wheel: TireEnvelopeOptions
+): TireEnvelopeContact | undefined {
+  return sampleTireEnvelope(world, wheel);
+}
+
+export async function advancePaddle(
+  world: World,
+  water: Fluid,
+  wall: FluidBoundary,
+  device?: ParticleDevice
+): Promise<FluidCouplingReport> {
+  const state: FluidCoupling = createFluidCoupling(world, water, [wall]);
+  const advance = device ? await createWebGPUCoupledFluidStepper(device) : stepCoupledFluid;
+  return advance(state, 0.001);
 }

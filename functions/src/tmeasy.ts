@@ -25,6 +25,12 @@ export interface TMeasyModel {
   readonly referenceFriction: number;
   /** Vertical rate in N/m for estimating contact length and rolling radius from load. */
   readonly radialStiffness: number;
+  /** Optional quadratic vertical coefficient, N/m². Defaults to zero. */
+  readonly radialQuadratic?: number;
+  /** Extra vertical stiffness (N/m) when loaded radius falls below this radius (m). */
+  readonly bottoming?: { readonly radius: number; readonly stiffness: number };
+  /** Tread width (m). Enables the camber-dependent overturning couple. */
+  readonly width?: number;
   readonly longitudinal: TMeasyCurve;
   readonly lateral: TMeasyCurve;
   /** Trail as a fraction of contact length, its first zero and end of reversal. */
@@ -54,6 +60,9 @@ export function checkedTMeasy(m: TMeasyModel): TMeasyModel {
     'maxLoad',
     'referenceFriction',
     'radialStiffness',
+    'radialQuadratic',
+    'bottoming',
+    'width',
     'longitudinal',
     'lateral',
     'trail',
@@ -65,9 +74,9 @@ export function checkedTMeasy(m: TMeasyModel): TMeasyModel {
   if (m.model !== 'tmeasy') throw new RangeError('expected a TMeasy tire');
   for (const key of ['nominalLoad', 'maxLoad', 'referenceFriction', 'radialStiffness'] as const)
     scalar(key, m[key]);
-  for (const key of ['rollingResistance', 'bristleDamping'] as const)
+  for (const key of ['rollingResistance', 'bristleDamping', 'radialQuadratic'] as const)
     if (m[key] !== undefined) scalar(key, m[key], 'nonNegative');
-  for (const key of ['slipSpeed', 'bristleStiffness'] as const)
+  for (const key of ['slipSpeed', 'bristleStiffness', 'width'] as const)
     if (m[key] !== undefined) scalar(key, m[key]);
   const qMax = scalar('maximum normalized tire load', m.maxLoad / m.nominalLoad);
   if (qMax < 1) throw new RangeError('tire maxLoad below nominalLoad');
@@ -104,6 +113,13 @@ export function checkedTMeasy(m: TMeasyModel): TMeasyModel {
     return Object.freeze(data);
   };
   const model = { ...m, longitudinal: curve(m.longitudinal), lateral: curve(m.lateral) };
+  if (m.bottoming !== undefined) {
+    fields('TMeasy bottoming', m.bottoming, ['radius', 'stiffness']);
+    model.bottoming = Object.freeze({
+      radius: scalar('bottoming radius', m.bottoming.radius),
+      stiffness: scalar('bottoming stiffness', m.bottoming.stiffness),
+    });
+  }
   if (m.trail !== undefined) {
     fields('TMeasy trail', m.trail, ['fraction', 'zeroSlip', 'endSlip']);
     const trail = {
@@ -170,6 +186,43 @@ function trailFraction(t: NonNullable<TMeasyModel['trail']>, q: number, slip: nu
   return initial * (1 - weight) * (1 - x) * ((s1 - slip) / (s1 - s0)) ** 2;
 }
 
+/** Validate the relationship when attaching a tire to a particular rim. */
+export function checkTireRadius(m: TMeasyModel, radius: number) {
+  if (m.bottoming && m.bottoming.radius >= radius)
+    throw new RangeError('bottoming radius must be less than tire radius');
+}
+
+/** Static tire force at a known radial compression. */
+export function radialForce(m: TMeasyModel, radius: number, depth: number) {
+  const stop = m.bottoming;
+  const rim = stop ? stop.stiffness * Math.max(0, depth - (radius - stop.radius)) : 0;
+  return depth * (m.radialStiffness + (m.radialQuadratic ?? 0) * depth) + rim;
+}
+
+/** Evaluate the TMeasy static vertical law in N, without suspension or damping. */
+export function tmeasyNormalForce(model: TMeasyModel, radius: number, deflection: number) {
+  const m = checkedTMeasy(model);
+  scalar('radius', radius);
+  checkTireRadius(m, radius);
+  if (scalar('deflection', deflection, 'nonNegative') > radius)
+    throw new RangeError('deflection exceeds radius');
+  return scalar('normal force', radialForce(m, radius, deflection), 'nonNegative');
+}
+
+function compression(m: TMeasyModel, radius: number, load: number) {
+  if (!m.radialQuadratic && !m.bottoming) return Math.min(radius, load / m.radialStiffness);
+  if (!load) return 0;
+  if (load >= radialForce(m, radius, radius)) return radius;
+  let lo = 0,
+    hi = radius;
+  for (let i = 0; i < 52; i++) {
+    const mid = (lo + hi) / 2;
+    if (radialForce(m, radius, mid) < load) lo = mid;
+    else hi = mid;
+  }
+  return (lo + hi) / 2;
+}
+
 /** Cache the load-dependent terms through the wheel's implicit speed search. */
 export function prepareTMeasy(m: TMeasyModel, input: TireInput, bristles: Pair = [0, 0]) {
   const { radius, normalLoad, friction } = input;
@@ -183,7 +236,13 @@ export function prepareTMeasy(m: TMeasyModel, input: TireInput, bristles: Pair =
   const x = atLoad(m.longitudinal, q, scale),
     y = atLoad(m.lateral, q, scale);
   const bound = scalar('tire capacity', Math.max(x.peak, y.peak, capacity), 'nonNegative');
-  const depth = Math.min(radius, normalLoad / m.radialStiffness);
+  const depth = input.deflection ?? compression(m, radius, normalLoad);
+  const camber = input.camber ?? 0;
+  // The rim stop adds normal load, but contributes no tread roll stiffness.
+  const overturningMoment =
+    normalLoad && m.width
+      ? (-camber * m.width ** 2 * (m.radialStiffness + 2 * (m.radialQuadratic ?? 0) * depth)) / 12
+      : 0;
   const effectiveRadius = radius - depth / 3;
   const patchLength = 2 * Math.sqrt(radius * depth);
   const k = m.bristleStiffness ?? 1e5,
@@ -240,6 +299,11 @@ export function prepareTMeasy(m: TMeasyModel, input: TireInput, bristles: Pair =
       lateralForce: fy,
       aligningMoment,
       effectiveRadius,
+      ...((input.deflection !== undefined ||
+        m.width !== undefined ||
+        m.radialQuadratic !== undefined ||
+        m.bottoming !== undefined) && { deflection: depth }),
+      ...(m.width !== undefined && { camber, overturningMoment }),
       utilization: bound ? Math.min(1, Math.hypot(fx, fy) / bound) : 0,
     };
   }

@@ -1,5 +1,5 @@
 /** Tire forces in a road tangent frame. No external engine state. */
-import { checkedTMeasy, prepareTMeasy, type TMeasyModel } from './tmeasy';
+import { checkTireRadius, checkedTMeasy, prepareTMeasy, type TMeasyModel } from './tmeasy';
 import { readValue } from './world/validate';
 import { fields, scalar } from './continuum/common';
 
@@ -49,6 +49,10 @@ export interface TireInput {
   readonly lateralSpeed: number;
   /** Positive when rolling forward, rad/s. */
   readonly angularSpeed: number;
+  /** TMeasy axle tilt relative to the contact plane (rad). Requires tread width. */
+  readonly camber?: number;
+  /** TMeasy geometric compression in metres. Otherwise inferred from load. */
+  readonly deflection?: number;
 }
 
 /** Forces returned by the tire model. */
@@ -65,6 +69,12 @@ export interface TireForces {
   readonly utilization: number;
   /** Loaded rolling radius, m, for TMeasy. */
   readonly effectiveRadius?: number;
+  /** Geometric or estimated radial compression (m). */
+  readonly deflection?: number;
+  /** Axle tilt above the road (rad), with TMeasy tread width. */
+  readonly camber?: number;
+  /** Couple about the forward contact axis (N m). */
+  readonly overturningMoment?: number;
 }
 
 /** Validate once when attaching a tire to a driveline. */
@@ -173,7 +183,7 @@ export function patchForces(tire: TireModel, input: TireInput): TireForces {
   };
 }
 
-function validateInput(input: TireInput) {
+function validateInput(input: TireInput, model: TireModel) {
   fields('tire input', input, [
     'radius',
     'normalLoad',
@@ -181,8 +191,22 @@ function validateInput(input: TireInput) {
     'angularSpeed',
     'longitudinalSpeed',
     'lateralSpeed',
+    'camber',
+    'deflection',
   ]);
   scalar('radius', input.radius);
+  if (model.model === 'tmeasy') checkTireRadius(model, input.radius);
+  if (input.camber !== undefined) {
+    if (model.model !== 'tmeasy' || !model.width)
+      throw new RangeError('camber requires TMeasy tire width');
+    if (Math.abs(scalar('camber', input.camber, 'finite')) >= Math.PI / 2)
+      throw new RangeError('camber outside upright range');
+  }
+  if (input.deflection !== undefined) {
+    if (model.model !== 'tmeasy') throw new RangeError('deflection requires TMeasy');
+    if (scalar('deflection', input.deflection, 'nonNegative') > input.radius)
+      throw new RangeError('deflection exceeds radius');
+  }
   for (const key of ['normalLoad', 'friction'] as const) scalar(key, input[key], 'nonNegative');
   for (const key of ['angularSpeed', 'longitudinalSpeed', 'lateralSpeed'] as const)
     scalar(key, input[key], 'finite');
@@ -192,7 +216,7 @@ function validateInput(input: TireInput) {
 /** Evaluate one prescribed wheel state, using an initially relaxed tread. */
 export function evaluateTire(tire: TireModel, input: TireInput): TireForces {
   const model = checkedTire(tire);
-  validateInput(input);
+  validateInput(input, model);
   const result = patchForces(model, input);
   if (!Object.values(result).every(Number.isFinite)) throw new RangeError('tire force overflow');
   return result;
@@ -207,7 +231,7 @@ export function stepTMeasyTire(
   dt: number
 ) {
   const model = checkedTMeasy(tire);
-  validateInput(input);
+  validateInput(input, model);
   scalar('tire timestep', dt);
   const state = readValue('bristles', bristles, { components: 2, rule: 'finite' }) as [
     number,

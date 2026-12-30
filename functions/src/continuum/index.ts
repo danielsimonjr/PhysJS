@@ -251,3 +251,12 @@ export {
 } from './soft-cluster-joint';
 export type { SoftClusterAxisReaction } from './soft-cluster-drive';
 export type { SoftClusterJointReaction, SoftClusterJointSide } from './soft-cluster-constraint';
+export { createFluidMarkers, type FluidMarkerShape } from './fluid-markers';
+export {
+  createFluidCoupling,
+  stepCoupledFluid,
+  type FluidCoupling,
+  type FluidBoundary,
+  type FluidCouplingReport,
+  type FluidBoundaryLoad,
+} from './fluid-boundary';

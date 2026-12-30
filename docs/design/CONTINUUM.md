@@ -171,7 +171,7 @@ A proposed step of size h is solved once in full and again as two half steps fro
 |b − a| / ((2ᵖ − 1) × (absoluteTolerance + relativeTolerance × max(|a|, |b|)))
 ```
 
-Here p is the method order. The controller takes the maximum over free displacements and velocities, including beam angles and angular rates. For plasticity it also checks the equivalent plastic strain and every component of plastic strain or the inverse plastic metric relative to the identity, including elements with imposed motion on all axes. The two-half-step state is accepted when the ratio e is at most one. The next trial multiplies h by `0.9 × e^(−1/(p+1))`, bounded between 0.1 and 3. An inadmissible deformation, singular Newton system, iteration limit or failed line search halves the step. Each retry starts from the last accepted state.
+Here p is the method order. The controller takes the maximum over free displacements and velocities, including beam angles and angular rates. For plasticity it also checks the equivalent plastic strain and every component of plastic strain or the inverse plastic metric relative to the identity, including elements with imposed motion on all axes. For [non-associated Drucker–Prager flow](DRUCKER_PRAGER.md#work-and-dissipation), it also checks deviatoric plastic work per reference volume divided by the initial yield stress. The two-half-step state is accepted when the ratio e is at most one. The next trial multiplies h by `0.9 × e^(−1/(p+1))`, bounded between 0.1 and 3. An inadmissible deformation, singular Newton system, iteration limit or failed line search halves the step. Each retry starts from the last accepted state.
 
 | Option | Default | Meaning |
 | --- | --- | --- |
@@ -224,6 +224,8 @@ coupleFluid(world, fluid, 0.035);
 `createFluid` takes `positions`, optional `velocities`, uniform `particleMass`, support `radius` h, `restDensity`, `stiffness` c² in m²/s² and optional dynamic `viscosity` in Pa s. Gravity defaults to standard gravity along −Y. Optional `bounds` define minimum and maximum particle centre coordinates and a restitution coefficient in [0,1].
 
 Density uses the 3D Poly6 kernel including the self term. Pressure is c² max(ρ − ρ₀, 0). Spiky pressure gradients and viscosity Laplacians produce equal and opposite pair forces. Both particle solvers use a uniform grid to visit neighboring pairs once. `stepFluid(state, dt, substeps)` applies semi-implicit Euler. `fluidTimeStep` estimates acoustic and viscous limits. Resolve the fastest boundary motion and forcing separately. Choose spacing, mass and h together so the interior kernel sum approximates the intended rest density.
+
+For pressure and no-slip reactions on moving surfaces, see [SPH boundary markers](FLUID_BOUNDARIES.md). That solver integrates the fluid and rigid world together.
 
 `coupleFluid` is optional. Call it after each shared substep to project a particle sphere of the given physical radius out of active solids. Normal impulses account for rigid translation and spin and transfer momentum to dynamic bodies. The optional fourth argument filters collision and solver groups. Sensors are skipped. This discrete, frictionless contact model does not resolve a viscous boundary layer or continuous impacts. Box walls omit kernel support outside the box. Check convergence near walls before relying on computed pressures.
 

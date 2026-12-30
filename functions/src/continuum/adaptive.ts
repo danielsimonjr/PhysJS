@@ -53,6 +53,7 @@ export interface AdaptiveStepOptions {
   /** Absolute floors in m or rad, m/s or rad/s, and dimensionless plastic strain. */
   readonly displacementTolerance?: number;
   readonly velocityTolerance?: number;
+  /** Plastic strains and non-associated deviatoric work divided by the initial yield stress. */
   readonly strainTolerance?: number;
   /** Spatial rotation geodesic and angular speed floors in rad and rad/s. */
   readonly rotationTolerance?: number;
@@ -152,6 +153,11 @@ function difference(coarse: VectorModel, fine: VectorModel, tol: Tolerances): nu
     for (const [i, a] of fine.history.entries()) {
       const b = coarse.history[i]!;
       measure(a.equivalentPlasticStrain, b.equivalentPlasticStrain, tol.strain);
+      // Normalize the work density by the initial yield stress for a strain-scale error.
+      if (a.deviatoricPlasticWork !== undefined && b.deviatoricPlasticWork !== undefined) {
+        const initial = fine.materials[i]!.yieldStress;
+        measure(a.deviatoricPlasticWork / initial, b.deviatoricPlasticWork / initial, tol.strain);
+      }
       for (let j = 0; j < 3; j++)
         for (let k = 0; k <= j; k++) {
           // Scale relative to the stress-free identity, not the unit diagonal.
@@ -171,6 +177,11 @@ function difference(coarse: VectorModel, fine: VectorModel, tol: Tolerances): nu
       if (a.type === 'truss' && b.type === 'truss')
         measure(a.plasticStrain, b.plasticStrain, tol.strain);
       else if (a.type === 'tetra' && b.type === 'tetra') {
+        // Normalize the work density by the initial yield stress for a strain-scale error.
+        if (a.deviatoricPlasticWork !== undefined && b.deviatoricPlasticWork !== undefined) {
+          const initial = fine.materials[i]!.yieldStress;
+          measure(a.deviatoricPlasticWork / initial, b.deviatoricPlasticWork / initial, tol.strain);
+        }
         for (let j = 0; j < 3; j++)
           for (let k = 0; k < 3; k++)
             measure(a.plasticStrain[j]![k]!, b.plasticStrain[j]![k]!, tol.strain);

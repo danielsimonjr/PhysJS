@@ -21,6 +21,7 @@ import { shapeProxy } from './proxy';
 import { isHalfSpace, halfSpaceBounds } from './half-space';
 import { kernelOf } from './shape-kernels';
 import { proximity } from './narrowphase';
+import type { SimplexWork } from './simplex-cache';
 import { add, cross, dot, length, neg, scale, sub, type Vec } from './vector';
 
 /** The pivot translates by move while the shape rotates about it by spin (world radians). */
@@ -231,14 +232,15 @@ export function rigidSweep(
   slide = false,
   // A recorder can classify near-contact at the initial pose using the
   // source engine's tolerance without loosening subsequent advancement.
-  initialTolerance: number = COLLISION_DEFAULTS.tolerance
+  initialTolerance: number = COLLISION_DEFAULTS.tolerance,
+  work?: SimplexWork
 ) {
   const { maxIterations, tolerance } = COLLISION_DEFAULTS;
   let fraction = 0;
   for (let i = 0; i < 4 * maxIterations; i++) {
     const A = sample(a, fraction),
       B = sample(b, fraction);
-    const near = proximity(A.proxy, B.proxy);
+    const near = proximity(A.proxy, B.proxy, work);
     const n = near.normal;
     const gap = near.separation - skin;
     const v = sub(A.move, B.move);

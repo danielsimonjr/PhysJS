@@ -288,7 +288,12 @@ export * from './soil';
 export * from './tracks';
 export * from './hydraulics';
 export * from './hydraulic-step';
-export type { TMeasyCurve, TMeasyModel } from './tmeasy';
+export { tmeasyNormalForce, type TMeasyCurve, type TMeasyModel } from './tmeasy';
+export {
+  sampleTireEnvelope,
+  type TireEnvelopeContact,
+  type TireEnvelopeOptions,
+} from './tire-envelope';
 export {
   evaluateTire,
   stepTMeasyTire,

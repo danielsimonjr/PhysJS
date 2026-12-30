@@ -4262,11 +4262,20 @@
           {
             "file": "./tmeasy",
             "imports": [
+              "tmeasyNormalForce",
               "TMeasyCurve",
               "TMeasyModel"
             ],
-            "reExport": true,
-            "typeOnly": true
+            "reExport": true
+          },
+          {
+            "file": "./tire-envelope",
+            "imports": [
+              "sampleTireEnvelope",
+              "TireEnvelopeContact",
+              "TireEnvelopeOptions"
+            ],
+            "reExport": true
           },
           {
             "file": "./tires",
@@ -4745,8 +4754,12 @@
           "solveIslandJob",
           "IslandJob",
           "IslandResult",
+          "tmeasyNormalForce",
           "TMeasyCurve",
           "TMeasyModel",
+          "sampleTireEnvelope",
+          "TireEnvelopeContact",
+          "TireEnvelopeOptions",
           "evaluateTire",
           "stepTMeasyTire",
           "TireModel",
@@ -5040,8 +5053,12 @@
           "* from ./tracks",
           "* from ./hydraulics",
           "* from ./hydraulic-step",
+          "tmeasyNormalForce",
           "TMeasyCurve",
           "TMeasyModel",
+          "sampleTireEnvelope",
+          "TireEnvelopeContact",
+          "TireEnvelopeOptions",
           "evaluateTire",
           "stepTMeasyTire",
           "TireModel",
@@ -5572,6 +5589,21 @@
         ],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "./continuum/fluid",
+            "imports": [
+              "createFluid",
+              "FluidOptions"
+            ]
+          },
+          {
+            "file": "./continuum/fluid-boundary",
+            "imports": [
+              "createFluidCoupling",
+              "FluidBoundary",
+              "FluidCoupling"
+            ]
+          },
           {
             "file": "./hydraulics",
             "imports": [
@@ -6457,6 +6489,87 @@
           "physlibLean"
         ]
       },
+      "functions/src/tire-envelope.ts": {
+        "description": "The circular-segment area is quadratic in radius. A single unit-radius",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./collision/pose",
+            "imports": [
+              "colliderPose",
+              "directionToLocal",
+              "directionToWorld",
+              "pointToLocal"
+            ]
+          },
+          {
+            "file": "./collision/queries",
+            "imports": [
+              "queryAabb",
+              "QueryFilter"
+            ]
+          },
+          {
+            "file": "./collision/shape-kernels",
+            "imports": [
+              "kernelOf"
+            ]
+          },
+          {
+            "file": "./collision/vector",
+            "imports": [
+              "cross",
+              "dot",
+              "scale",
+              "sub",
+              "unit",
+              "Vec"
+            ]
+          },
+          {
+            "file": "./continuum/common",
+            "imports": [
+              "fields",
+              "scalar",
+              "vector"
+            ]
+          },
+          {
+            "file": "./tmeasy",
+            "imports": [
+              "radialForce",
+              "TMeasyModel"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "BodyHandle",
+              "NumericInput",
+              "RayHit",
+              "World"
+            ]
+          }
+        ],
+        "exports": [
+          "tireFrame",
+          "envelopeContact",
+          "sampleTireEnvelope"
+        ],
+        "interfaces": [
+          "TireEnvelopeOptions",
+          "TireEnvelopeContact"
+        ],
+        "functions": [
+          "tireFrame",
+          "envelopeContact",
+          "sampleTireEnvelope"
+        ]
+      },
       "functions/src/tires.ts": {
         "description": "tires module",
         "externalDependencies": [],
@@ -6465,6 +6578,7 @@
           {
             "file": "./tmeasy",
             "imports": [
+              "checkTireRadius",
               "checkedTMeasy",
               "prepareTMeasy",
               "TMeasyModel"
@@ -6532,6 +6646,9 @@
         "workspaceDependencies": [],
         "exports": [
           "checkedTMeasy",
+          "checkTireRadius",
+          "radialForce",
+          "tmeasyNormalForce",
           "prepareTMeasy"
         ],
         "interfaces": [
@@ -6540,6 +6657,9 @@
         ],
         "functions": [
           "checkedTMeasy",
+          "checkTireRadius",
+          "radialForce",
+          "tmeasyNormalForce",
           "prepareTMeasy"
         ]
       },
@@ -7055,7 +7175,17 @@
           {
             "file": "./tmeasy",
             "imports": [
-              "prepareTMeasy"
+              "checkTireRadius",
+              "prepareTMeasy",
+              "radialForce"
+            ]
+          },
+          {
+            "file": "./tire-envelope",
+            "imports": [
+              "envelopeContact",
+              "tireFrame",
+              "TireEnvelopeContact"
             ]
           },
           {
@@ -7110,6 +7240,7 @@
               "COMBINE_RULES",
               "BodyHandle",
               "CombineRule",
+              "RayHit",
               "World"
             ]
           }
@@ -7737,6 +7868,27 @@
             "typeOnly": true
           },
           {
+            "file": "./pose",
+            "imports": [
+              "directionToLocal",
+              "pointToWorld"
+            ]
+          },
+          {
+            "file": "./shape-kernels",
+            "imports": [
+              "kernelOf"
+            ]
+          },
+          {
+            "file": "./simplex-cache",
+            "imports": [
+              "rememberSimplex",
+              "SimplexWork",
+              "SpatialPair"
+            ]
+          },
+          {
             "file": "./vector",
             "imports": [
               "AXES",
@@ -8071,6 +8223,13 @@
             ]
           },
           {
+            "file": "./simplex-cache",
+            "imports": [
+              "SimplexWork"
+            ],
+            "typeOnly": true
+          },
+          {
             "file": "./proxy",
             "imports": [
               "isAnalytic",
@@ -8164,6 +8323,14 @@
               "sub",
               "unit",
               "Vec"
+            ]
+          },
+          {
+            "file": "./simplex-cache",
+            "imports": [
+              "rememberSimplex",
+              "PlanarPair",
+              "SimplexWork"
             ]
           }
         ],
@@ -8827,6 +8994,13 @@
             ]
           },
           {
+            "file": "./simplex-cache",
+            "imports": [
+              "SimplexWork"
+            ],
+            "typeOnly": true
+          },
+          {
             "file": "./vector",
             "imports": [
               "add",
@@ -9377,6 +9551,14 @@
             ]
           },
           {
+            "file": "./simplex-cache",
+            "imports": [
+              "beginSimplex",
+              "finishSimplex",
+              "SimplexCache"
+            ]
+          },
+          {
             "file": "./vector",
             "imports": [
               "add",
@@ -9384,6 +9566,15 @@
               "sub",
               "Vec"
             ]
+          },
+          {
+            "file": "./simplex-cache",
+            "imports": [
+              "createSimplexCache",
+              "SimplexCache",
+              "SimplexCacheStats"
+            ],
+            "reExport": true
           }
         ],
         "workspaceDependencies": [
@@ -9399,13 +9590,22 @@
           }
         ],
         "exports": [
+          "createSimplexCache",
+          "SimplexCache",
+          "SimplexCacheStats",
           "shapeDistance",
           "timeOfImpact"
+        ],
+        "reExported": [
+          "createSimplexCache",
+          "SimplexCache",
+          "SimplexCacheStats"
         ],
         "interfaces": [
           "ShapePose",
           "ShapeMotion",
           "ShapeDistance",
+          "ShapeDistanceOptions",
           "ImpactOptions",
           "ShapeImpact"
         ],
@@ -9471,6 +9671,46 @@
           "roundedPolygon",
           "roundedTriangle",
           "roundedConvexHull"
+        ]
+      },
+      "functions/src/collision/simplex-cache.ts": {
+        "description": "simplex-cache module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./vector",
+            "imports": [
+              "Vec"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "ShapeDescriptor"
+            ]
+          }
+        ],
+        "exports": [
+          "createSimplexCache",
+          "beginSimplex",
+          "rememberSimplex",
+          "finishSimplex"
+        ],
+        "interfaces": [
+          "SimplexCacheStats",
+          "SimplexCache",
+          "SimplexWork"
+        ],
+        "functions": [
+          "createSimplexCache",
+          "beginSimplex",
+          "rememberSimplex",
+          "finishSimplex"
         ]
       },
       "functions/src/collision/skin.ts": {
@@ -9650,6 +9890,13 @@
             "imports": [
               "proximity"
             ]
+          },
+          {
+            "file": "./simplex-cache",
+            "imports": [
+              "SimplexWork"
+            ],
+            "typeOnly": true
           },
           {
             "file": "./vector",
@@ -10281,7 +10528,9 @@
         "workspaceDependencies": [],
         "exports": [
           "readDruckerPrager",
+          "nonAssociated",
           "plasticDilation",
+          "plasticEnergy",
           "returnDruckerPrager"
         ],
         "interfaces": [
@@ -10290,7 +10539,9 @@
         ],
         "functions": [
           "readDruckerPrager",
+          "nonAssociated",
           "plasticDilation",
+          "plasticEnergy",
           "returnDruckerPrager"
         ]
       },
@@ -10342,31 +10593,30 @@
             "file": "./solid",
             "imports": [
               "SolidSolveResult",
-              "SolidSolverOptions",
-              "SparseSolidSolveResult",
-              "SparseSolidSolverOptions"
+              "SolidSolverOptions"
             ],
             "typeOnly": true
           },
           {
             "file": "./sparse-solver",
             "imports": [
-              "Triplets",
-              "SparseSolveReport"
+              "Triplets"
             ]
           },
           {
-            "file": "./spatial-linear",
+            "file": "./plastic-linear",
             "imports": [
-              "sparseSystem",
-              "SparseSpatialSolverOptions",
-              "SpatialLinearReport"
+              "solvePlasticLU",
+              "SparsePlasticSolverOptions",
+              "SparsePlasticSolveResult"
             ]
           },
           {
             "file": "./drucker-prager",
             "imports": [
+              "nonAssociated",
               "plasticDilation",
+              "plasticEnergy",
               "returnDruckerPrager",
               "DruckerPragerResponse"
             ]
@@ -10392,7 +10642,6 @@
           "stepSparseFinitePlastic"
         ],
         "interfaces": [
-          "SparseFinitePlasticSolveResult",
           "FinitePlasticOptions",
           "FinitePlasticHistory",
           "FinitePlastic",
@@ -10410,6 +10659,157 @@
           "solveSparseFinitePlastic",
           "stepFinitePlastic",
           "stepSparseFinitePlastic"
+        ]
+      },
+      "functions/src/continuum/fluid-boundary.ts": {
+        "description": "Adami pressure extrapolation includes wall acceleration. No fluid neighbour",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../collision/pose",
+            "imports": [
+              "makePose",
+              "pointToWorld"
+            ]
+          },
+          {
+            "file": "../collision/vector",
+            "imports": [
+              "add",
+              "cross",
+              "scale",
+              "sub"
+            ]
+          },
+          {
+            "file": "../dynamics/loads",
+            "imports": [
+              "applyForce",
+              "applyTorque"
+            ]
+          },
+          {
+            "file": "../world/bodies",
+            "imports": [
+              "getAngularVelocity",
+              "getBodyType",
+              "getLinearVelocity",
+              "getPosition",
+              "isBodyEnabled"
+            ]
+          },
+          {
+            "file": "../world/mass-frame",
+            "imports": [
+              "originPose"
+            ]
+          },
+          {
+            "file": "../world/snapshot",
+            "imports": [
+              "encodeEnvelope",
+              "restore",
+              "snapshot"
+            ]
+          },
+          {
+            "file": "../world/step",
+            "imports": [
+              "step"
+            ]
+          },
+          {
+            "file": "../world/targets",
+            "imports": [
+              "startTargets"
+            ]
+          },
+          {
+            "file": "../world/planar",
+            "imports": [
+              "readWorldRotation"
+            ]
+          },
+          {
+            "file": "./common",
+            "imports": [
+              "fields",
+              "finite",
+              "scalar",
+              "vector"
+            ]
+          },
+          {
+            "file": "./fluid",
+            "imports": [
+              "advanceFluidParticles",
+              "sample",
+              "Fluid"
+            ]
+          },
+          {
+            "file": "./fluid-markers",
+            "imports": [
+              "createFluidMarkers",
+              "FluidMarkerShape"
+            ]
+          },
+          {
+            "file": "./neighbors",
+            "imports": [
+              "neighbors"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "BodyHandle",
+              "World"
+            ]
+          }
+        ],
+        "exports": [
+          "createFluidCoupling",
+          "prepareCoupling",
+          "stepCoupledFluid"
+        ],
+        "interfaces": [
+          "FluidBoundary",
+          "FluidCoupling",
+          "FluidBoundaryLoad",
+          "FluidCouplingReport",
+          "MarkerState"
+        ],
+        "functions": [
+          "createFluidCoupling",
+          "prepareCoupling",
+          "stepCoupledFluid"
+        ]
+      },
+      "functions/src/continuum/fluid-markers.ts": {
+        "description": "Dekker splitting recovers the low bits of z\u00b2 that round away in a",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./common",
+            "imports": [
+              "fields",
+              "scalar",
+              "vector"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "createFluidMarkers"
+        ],
+        "functions": [
+          "createFluidMarkers"
         ]
       },
       "functions/src/continuum/fluid.ts": {
@@ -10438,6 +10838,7 @@
         "exports": [
           "sample",
           "createFluid",
+          "advanceFluidParticles",
           "stepFluid",
           "fluidTimeStep"
         ],
@@ -10449,6 +10850,7 @@
         "functions": [
           "sample",
           "createFluid",
+          "advanceFluidParticles",
           "stepFluid",
           "fluidTimeStep"
         ]
@@ -10585,7 +10987,7 @@
         ]
       },
       "functions/src/continuum/index.ts": {
-        "description": "Package entry point for @danielsimonjr/physjs (re-exports 73 symbols)",
+        "description": "Package entry point for @danielsimonjr/physjs (re-exports 81 symbols)",
         "externalDependencies": [
           {
             "package": "yaml",
@@ -10956,6 +11358,26 @@
             ],
             "reExport": true,
             "typeOnly": true
+          },
+          {
+            "file": "./fluid-markers",
+            "imports": [
+              "createFluidMarkers",
+              "FluidMarkerShape"
+            ],
+            "reExport": true
+          },
+          {
+            "file": "./fluid-boundary",
+            "imports": [
+              "createFluidCoupling",
+              "stepCoupledFluid",
+              "FluidCoupling",
+              "FluidBoundary",
+              "FluidCouplingReport",
+              "FluidBoundaryLoad"
+            ],
+            "reExport": true
           }
         ],
         "workspaceDependencies": [],
@@ -11018,7 +11440,15 @@
           "SoftClusterJointOptions",
           "SoftClusterAxisReaction",
           "SoftClusterJointReaction",
-          "SoftClusterJointSide"
+          "SoftClusterJointSide",
+          "createFluidMarkers",
+          "FluidMarkerShape",
+          "createFluidCoupling",
+          "stepCoupledFluid",
+          "FluidCoupling",
+          "FluidBoundary",
+          "FluidCouplingReport",
+          "FluidBoundaryLoad"
         ],
         "reExported": [
           "SpatialLinearOptions",
@@ -11093,7 +11523,15 @@
           "SoftClusterJointOptions",
           "SoftClusterAxisReaction",
           "SoftClusterJointReaction",
-          "SoftClusterJointSide"
+          "SoftClusterJointSide",
+          "createFluidMarkers",
+          "FluidMarkerShape",
+          "createFluidCoupling",
+          "stepCoupledFluid",
+          "FluidCoupling",
+          "FluidBoundary",
+          "FluidCouplingReport",
+          "FluidBoundaryLoad"
         ],
         "functions": [
           "createContinuum",
@@ -11309,10 +11747,12 @@
         "internalDependencies": [],
         "workspaceDependencies": [],
         "exports": [
-          "particleShader"
+          "particleShader",
+          "boundaryShader"
         ],
         "constants": [
-          "particleShader"
+          "particleShader",
+          "boundaryShader"
         ]
       },
       "functions/src/continuum/peridynamics.ts": {
@@ -11444,6 +11884,66 @@
           "stepSparsePlanarBeam"
         ]
       },
+      "functions/src/continuum/plastic-linear.ts": {
+        "description": "plastic-linear module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./common",
+            "imports": [
+              "fields"
+            ]
+          },
+          {
+            "file": "./nonlinear",
+            "imports": [
+              "solveNonlinear"
+            ]
+          },
+          {
+            "file": "./spatial-linear",
+            "imports": [
+              "sparseSystem",
+              "SparseSpatialSolverOptions",
+              "SpatialAdd",
+              "SpatialLinearReport"
+            ]
+          },
+          {
+            "file": "./solid",
+            "imports": [
+              "SparseSolidSolverOptions",
+              "SparseSolidSolveResult"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./sparse-solver",
+            "imports": [
+              "SparseSolveReport"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./structure",
+            "imports": [
+              "Structure"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "solvePlasticLU"
+        ],
+        "interfaces": [
+          "SparsePlasticSolveResult"
+        ],
+        "functions": [
+          "solvePlasticLU"
+        ]
+      },
       "functions/src/continuum/plastic.ts": {
         "description": "A trial exactly on the current yield surface uses the elastic unloading branch.",
         "externalDependencies": [
@@ -11486,9 +11986,28 @@
             ]
           },
           {
+            "file": "./plastic-linear",
+            "imports": [
+              "solvePlasticLU",
+              "SparsePlasticSolverOptions",
+              "SparsePlasticSolveResult"
+            ]
+          },
+          {
+            "file": "./plastic-linear",
+            "imports": [
+              "SparsePlasticSolverOptions",
+              "SparsePlasticSolveResult"
+            ],
+            "reExport": true,
+            "typeOnly": true
+          },
+          {
             "file": "./drucker-prager",
             "imports": [
+              "nonAssociated",
               "plasticDilation",
+              "plasticEnergy",
               "readDruckerPrager",
               "returnDruckerPrager",
               "DruckerPragerOptions",
@@ -11508,9 +12027,7 @@
             "file": "./solid",
             "imports": [
               "SolidSolveResult",
-              "SolidSolverOptions",
-              "SparseSolidSolveResult",
-              "SparseSolidSolverOptions"
+              "SolidSolverOptions"
             ],
             "typeOnly": true
           },
@@ -11530,6 +12047,8 @@
         ],
         "workspaceDependencies": [],
         "exports": [
+          "SparsePlasticSolverOptions",
+          "SparsePlasticSolveResult",
           "DruckerPragerOptions",
           "DruckerPragerResponse",
           "createPlastic",
@@ -11542,6 +12061,8 @@
           "stepSparsePlastic"
         ],
         "reExported": [
+          "SparsePlasticSolverOptions",
+          "SparsePlasticSolveResult",
           "DruckerPragerOptions",
           "DruckerPragerResponse"
         ],
@@ -14475,8 +14996,23 @@
             "typeOnly": true
           },
           {
+            "file": "./fluid-boundary",
+            "imports": [
+              "prepareCoupling",
+              "FluidCoupling",
+              "MarkerState"
+            ]
+          },
+          {
+            "file": "../world/step",
+            "imports": [
+              "step"
+            ]
+          },
+          {
             "file": "./particle-shader",
             "imports": [
+              "boundaryShader",
               "particleShader"
             ]
           },
@@ -14489,13 +15025,15 @@
         ],
         "workspaceDependencies": [],
         "exports": [
-          "createWebGPUParticleStepper"
+          "createWebGPUParticleStepper",
+          "createWebGPUCoupledFluidStepper"
         ],
         "interfaces": [
           "ParticleDevice"
         ],
         "functions": [
-          "createWebGPUParticleStepper"
+          "createWebGPUParticleStepper",
+          "createWebGPUCoupledFluidStepper"
         ]
       }
     },
@@ -20501,6 +21039,7 @@
         "functions/src/soil-layers.ts",
         "functions/src/soil.ts",
         "functions/src/tensor.ts",
+        "functions/src/tire-envelope.ts",
         "functions/src/tires.ts",
         "functions/src/tmeasy.ts",
         "functions/src/tracks.ts",
@@ -20550,6 +21089,7 @@
         "functions/src/collision/shape-kernels.ts",
         "functions/src/collision/shape-pair.ts",
         "functions/src/collision/shapes.ts",
+        "functions/src/collision/simplex-cache.ts",
         "functions/src/collision/skin.ts",
         "functions/src/collision/surface-contact.ts",
         "functions/src/collision/surface-kernels.ts",
@@ -20570,6 +21110,8 @@
         "functions/src/continuum/coupling.ts",
         "functions/src/continuum/drucker-prager.ts",
         "functions/src/continuum/finite-plastic.ts",
+        "functions/src/continuum/fluid-boundary.ts",
+        "functions/src/continuum/fluid-markers.ts",
         "functions/src/continuum/fluid.ts",
         "functions/src/continuum/frame.ts",
         "functions/src/continuum/granular.ts",
@@ -20582,6 +21124,7 @@
         "functions/src/continuum/particle-shader.ts",
         "functions/src/continuum/peridynamics.ts",
         "functions/src/continuum/planar-beam.ts",
+        "functions/src/continuum/plastic-linear.ts",
         "functions/src/continuum/plastic.ts",
         "functions/src/continuum/shell-reference.ts",
         "functions/src/continuum/shell.ts",

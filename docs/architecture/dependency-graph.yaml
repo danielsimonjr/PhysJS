@@ -2,9 +2,9 @@ metadata:
   name: physjs
   schemaVersion: 2.0.0
   language: typescript
-  totalFiles: 471
+  totalFiles: 485
   totalModules: 5
-  totalExports: 2074
+  totalExports: 2132
 modules:
   src:
     assembly/bench.mjs:
@@ -2322,6 +2322,21 @@ modules:
           imports:
             - Proxy
           typeOnly: true
+        - file: functions/src/collision/pose.ts
+          imports:
+            - directionToLocal
+            - pointToWorld
+          typeOnly: false
+        - file: functions/src/collision/shape-kernels.ts
+          imports:
+            - kernelOf
+          typeOnly: false
+        - file: functions/src/collision/simplex-cache.ts
+          imports:
+            - rememberSimplex
+            - SimplexWork
+            - SpatialPair
+          typeOnly: false
         - file: functions/src/collision/vector.ts
           imports:
             - AXES
@@ -2513,6 +2528,10 @@ modules:
             - epa
             - gjk
           typeOnly: false
+        - file: functions/src/collision/simplex-cache.ts
+          imports:
+            - SimplexWork
+          typeOnly: true
         - file: functions/src/collision/proxy.ts
           imports:
             - isAnalytic
@@ -2574,6 +2593,12 @@ modules:
             - sub
             - unit
             - Vec
+          typeOnly: false
+        - file: functions/src/collision/simplex-cache.ts
+          imports:
+            - rememberSimplex
+            - PlanarPair
+            - SimplexWork
           typeOnly: false
       exports:
         - planarCores
@@ -2985,6 +3010,10 @@ modules:
           imports:
             - proximity
           typeOnly: false
+        - file: functions/src/collision/simplex-cache.ts
+          imports:
+            - SimplexWork
+          typeOnly: true
         - file: functions/src/collision/vector.ts
           imports:
             - add
@@ -3311,6 +3340,12 @@ modules:
           imports:
             - sweep
           typeOnly: false
+        - file: functions/src/collision/simplex-cache.ts
+          imports:
+            - beginSimplex
+            - finishSimplex
+            - SimplexCache
+          typeOnly: false
         - file: functions/src/collision/vector.ts
           imports:
             - add
@@ -3318,10 +3353,20 @@ modules:
             - sub
             - Vec
           typeOnly: false
+        - file: functions/src/collision/simplex-cache.ts
+          imports:
+            - createSimplexCache
+            - SimplexCache
+            - SimplexCacheStats
+          typeOnly: false
       exports:
+        - createSimplexCache
+        - SimplexCache
+        - SimplexCacheStats
         - ShapePose
         - ShapeMotion
         - ShapeDistance
+        - ShapeDistanceOptions
         - ImpactOptions
         - ShapeImpact
         - shapeDistance
@@ -3362,6 +3407,28 @@ modules:
         - roundedPolygon
         - roundedTriangle
         - roundedConvexHull
+    functions/src/collision/simplex-cache.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: core/src/index.ts
+          imports:
+            - ShapeDescriptor
+          typeOnly: true
+        - file: functions/src/collision/vector.ts
+          imports:
+            - Vec
+          typeOnly: true
+      exports:
+        - SimplexCacheStats
+        - SimplexCache
+        - PlanarPair
+        - SpatialPair
+        - createSimplexCache
+        - SimplexWork
+        - beginSimplex
+        - rememberSimplex
+        - finishSimplex
     functions/src/collision/skin.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -3469,6 +3536,10 @@ modules:
           imports:
             - proximity
           typeOnly: false
+        - file: functions/src/collision/simplex-cache.ts
+          imports:
+            - SimplexWork
+          typeOnly: true
         - file: functions/src/collision/vector.ts
           imports:
             - add
@@ -3842,7 +3913,9 @@ modules:
         - DruckerPragerOptions
         - DruckerPragerResponse
         - readDruckerPrager
+        - nonAssociated
         - plasticDilation
+        - plasticEnergy
         - returnDruckerPrager
     functions/src/continuum/finite-plastic.ts:
       externalDependencies:
@@ -3874,23 +3947,22 @@ modules:
           imports:
             - SolidSolveResult
             - SolidSolverOptions
-            - SparseSolidSolveResult
-            - SparseSolidSolverOptions
           typeOnly: true
         - file: functions/src/continuum/sparse-solver.ts
           imports:
             - Triplets
-            - SparseSolveReport
           typeOnly: false
-        - file: functions/src/continuum/spatial-linear.ts
+        - file: functions/src/continuum/plastic-linear.ts
           imports:
-            - sparseSystem
-            - SparseSpatialSolverOptions
-            - SpatialLinearReport
+            - solvePlasticLU
+            - SparsePlasticSolverOptions
+            - SparsePlasticSolveResult
           typeOnly: false
         - file: functions/src/continuum/drucker-prager.ts
           imports:
+            - nonAssociated
             - plasticDilation
+            - plasticEnergy
             - returnDruckerPrager
             - DruckerPragerResponse
           typeOnly: false
@@ -3918,6 +3990,106 @@ modules:
         - solveSparseFinitePlastic
         - stepFinitePlastic
         - stepSparseFinitePlastic
+    functions/src/continuum/fluid-boundary.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: core/src/index.ts
+          imports:
+            - BodyHandle
+            - World
+          typeOnly: true
+        - file: functions/src/collision/pose.ts
+          imports:
+            - makePose
+            - pointToWorld
+          typeOnly: false
+        - file: functions/src/collision/vector.ts
+          imports:
+            - add
+            - cross
+            - scale
+            - sub
+          typeOnly: false
+        - file: functions/src/dynamics/loads.ts
+          imports:
+            - applyForce
+            - applyTorque
+          typeOnly: false
+        - file: functions/src/world/bodies.ts
+          imports:
+            - getAngularVelocity
+            - getBodyType
+            - getLinearVelocity
+            - getPosition
+            - isBodyEnabled
+          typeOnly: false
+        - file: functions/src/world/mass-frame.ts
+          imports:
+            - originPose
+          typeOnly: false
+        - file: functions/src/world/snapshot.ts
+          imports:
+            - encodeEnvelope
+            - restore
+            - snapshot
+          typeOnly: false
+        - file: functions/src/world/step.ts
+          imports:
+            - step
+          typeOnly: false
+        - file: functions/src/world/targets.ts
+          imports:
+            - startTargets
+          typeOnly: false
+        - file: functions/src/world/planar.ts
+          imports:
+            - readWorldRotation
+          typeOnly: false
+        - file: functions/src/continuum/common.ts
+          imports:
+            - fields
+            - finite
+            - scalar
+            - vector
+          typeOnly: false
+        - file: functions/src/continuum/fluid.ts
+          imports:
+            - advanceFluidParticles
+            - sample
+            - Fluid
+          typeOnly: false
+        - file: functions/src/continuum/fluid-markers.ts
+          imports:
+            - createFluidMarkers
+            - FluidMarkerShape
+          typeOnly: false
+        - file: functions/src/continuum/neighbors.ts
+          imports:
+            - neighbors
+          typeOnly: false
+      exports:
+        - FluidBoundary
+        - FluidCoupling
+        - FluidBoundaryLoad
+        - FluidCouplingReport
+        - createFluidCoupling
+        - MarkerState
+        - prepareCoupling
+        - stepCoupledFluid
+    functions/src/continuum/fluid-markers.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/continuum/common.ts
+          imports:
+            - fields
+            - scalar
+            - vector
+          typeOnly: false
+      exports:
+        - FluidMarkerShape
+        - createFluidMarkers
     functions/src/continuum/fluid.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -3940,6 +4112,7 @@ modules:
         - Fluid
         - sample
         - createFluid
+        - advanceFluidParticles
         - stepFluid
         - fluidTimeStep
     functions/src/continuum/frame.ts:
@@ -4211,6 +4384,8 @@ modules:
             - ResolvedPlasticMaterial
             - SparsePlastic
             - SparsePlasticResponse
+            - SparsePlasticSolveResult
+            - SparsePlasticSolverOptions
             - createPlastic
             - createSparsePlastic
             - plasticResponse
@@ -4477,6 +4652,20 @@ modules:
             - SoftClusterJointReaction
             - SoftClusterJointSide
           typeOnly: true
+        - file: functions/src/continuum/fluid-markers.ts
+          imports:
+            - createFluidMarkers
+            - FluidMarkerShape
+          typeOnly: false
+        - file: functions/src/continuum/fluid-boundary.ts
+          imports:
+            - createFluidCoupling
+            - stepCoupledFluid
+            - FluidCoupling
+            - FluidBoundary
+            - FluidCouplingReport
+            - FluidBoundaryLoad
+          typeOnly: false
       exports:
         - SpatialLinearOptions
         - SpatialLinearReport
@@ -4539,6 +4728,14 @@ modules:
         - SoftClusterAxisReaction
         - SoftClusterJointReaction
         - SoftClusterJointSide
+        - createFluidMarkers
+        - FluidMarkerShape
+        - createFluidCoupling
+        - stepCoupledFluid
+        - FluidCoupling
+        - FluidBoundary
+        - FluidCouplingReport
+        - FluidBoundaryLoad
     functions/src/continuum/laminate.ts:
       externalDependencies:
         - '@danielsimonjr/mathts-functions'
@@ -4644,6 +4841,7 @@ modules:
       internalDependencies: []
       exports:
         - particleShader
+        - boundaryShader
     functions/src/continuum/peridynamics.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -4724,6 +4922,42 @@ modules:
         - stepPlanarBeam
         - solveSparsePlanarBeam
         - stepSparsePlanarBeam
+    functions/src/continuum/plastic-linear.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/continuum/common.ts
+          imports:
+            - fields
+          typeOnly: false
+        - file: functions/src/continuum/nonlinear.ts
+          imports:
+            - solveNonlinear
+          typeOnly: false
+        - file: functions/src/continuum/spatial-linear.ts
+          imports:
+            - sparseSystem
+            - SparseSpatialSolverOptions
+            - SpatialAdd
+            - SpatialLinearReport
+          typeOnly: false
+        - file: functions/src/continuum/solid.ts
+          imports:
+            - SparseSolidSolverOptions
+            - SparseSolidSolveResult
+          typeOnly: true
+        - file: functions/src/continuum/sparse-solver.ts
+          imports:
+            - SparseSolveReport
+          typeOnly: true
+        - file: functions/src/continuum/structure.ts
+          imports:
+            - Structure
+          typeOnly: true
+      exports:
+        - SparsePlasticSolverOptions
+        - SparsePlasticSolveResult
+        - solvePlasticLU
     functions/src/continuum/plastic.ts:
       externalDependencies:
         - '@danielsimonjr/mathts-functions'
@@ -4750,9 +4984,22 @@ modules:
           imports:
             - Triplets
           typeOnly: false
+        - file: functions/src/continuum/plastic-linear.ts
+          imports:
+            - solvePlasticLU
+            - SparsePlasticSolverOptions
+            - SparsePlasticSolveResult
+          typeOnly: false
+        - file: functions/src/continuum/plastic-linear.ts
+          imports:
+            - SparsePlasticSolverOptions
+            - SparsePlasticSolveResult
+          typeOnly: true
         - file: functions/src/continuum/drucker-prager.ts
           imports:
+            - nonAssociated
             - plasticDilation
+            - plasticEnergy
             - readDruckerPrager
             - returnDruckerPrager
             - DruckerPragerOptions
@@ -4767,8 +5014,6 @@ modules:
           imports:
             - SolidSolveResult
             - SolidSolverOptions
-            - SparseSolidSolveResult
-            - SparseSolidSolverOptions
           typeOnly: true
         - file: functions/src/continuum/structure.ts
           imports:
@@ -4782,6 +5027,8 @@ modules:
             - TrussElement
           typeOnly: false
       exports:
+        - SparsePlasticSolverOptions
+        - SparsePlasticSolveResult
         - DruckerPragerOptions
         - DruckerPragerResponse
         - PlasticMaterial
@@ -6568,8 +6815,19 @@ modules:
           imports:
             - Granular
           typeOnly: true
+        - file: functions/src/continuum/fluid-boundary.ts
+          imports:
+            - prepareCoupling
+            - FluidCoupling
+            - MarkerState
+          typeOnly: false
+        - file: functions/src/world/step.ts
+          imports:
+            - step
+          typeOnly: false
         - file: functions/src/continuum/particle-shader.ts
           imports:
+            - boundaryShader
             - particleShader
           typeOnly: false
         - file: functions/src/continuum/common.ts
@@ -6579,6 +6837,7 @@ modules:
       exports:
         - ParticleDevice
         - createWebGPUParticleStepper
+        - createWebGPUCoupledFluidStepper
     functions/src/diagnostics.ts:
       externalDependencies:
         - '@danielsimonjr/mathts-functions'
@@ -7452,9 +7711,13 @@ modules:
           imports:
             - ImpactOptions
             - ShapeDistance
+            - ShapeDistanceOptions
             - ShapeImpact
             - ShapeMotion
             - ShapePose
+            - SimplexCache
+            - SimplexCacheStats
+            - createSimplexCache
             - shapeDistance
             - timeOfImpact
           typeOnly: false
@@ -7717,7 +7980,12 @@ modules:
             - FinitePlasticOptions
             - FinitePlasticResponse
             - Fluid
+            - FluidBoundary
+            - FluidBoundaryLoad
             - FluidBounds
+            - FluidCoupling
+            - FluidCouplingReport
+            - FluidMarkerShape
             - FluidOptions
             - Frame
             - FrameNode
@@ -7804,6 +8072,8 @@ modules:
             - SparsePlanarBeamSolverOptions
             - SparsePlastic
             - SparsePlasticResponse
+            - SparsePlasticSolveResult
+            - SparsePlasticSolverOptions
             - SparseSolid
             - SparseSolidResponse
             - SparseSolidSolveResult
@@ -7851,6 +8121,8 @@ modules:
             - createContinuum
             - createFinitePlastic
             - createFluid
+            - createFluidCoupling
+            - createFluidMarkers
             - createFrame
             - createGranular
             - createPeridynamics
@@ -7952,6 +8224,7 @@ modules:
             - spatialShellResponse
             - spatialShellRotation
             - stepAdaptive
+            - stepCoupledFluid
             - stepFinitePlastic
             - stepFluid
             - stepFrame
@@ -8379,9 +8652,16 @@ modules:
           typeOnly: false
         - file: functions/src/tmeasy.ts
           imports:
+            - tmeasyNormalForce
             - TMeasyCurve
             - TMeasyModel
-          typeOnly: true
+          typeOnly: false
+        - file: functions/src/tire-envelope.ts
+          imports:
+            - sampleTireEnvelope
+            - TireEnvelopeContact
+            - TireEnvelopeOptions
+          typeOnly: false
         - file: functions/src/tires.ts
           imports:
             - evaluateTire
@@ -8393,6 +8673,7 @@ modules:
         - file: functions/src/continuum/webgpu.ts
           imports:
             - ParticleDevice
+            - createWebGPUCoupledFluidStepper
             - createWebGPUParticleStepper
           typeOnly: false
         - file: functions/src/collision/recycle.ts
@@ -8730,8 +9011,12 @@ modules:
         - solveIslandJob
         - IslandJob
         - IslandResult
+        - tmeasyNormalForce
         - TMeasyCurve
         - TMeasyModel
+        - sampleTireEnvelope
+        - TireEnvelopeContact
+        - TireEnvelopeOptions
         - evaluateTire
         - stepTMeasyTire
         - TireModel
@@ -10835,6 +11120,17 @@ modules:
         - yaml
       nodeDependencies: []
       internalDependencies:
+        - file: functions/src/continuum/fluid.ts
+          imports:
+            - createFluid
+            - FluidOptions
+          typeOnly: false
+        - file: functions/src/continuum/fluid-boundary.ts
+          imports:
+            - createFluidCoupling
+            - FluidBoundary
+            - FluidCoupling
+          typeOnly: false
         - file: core/src/index.ts
           imports:
             - BodyDescriptor
@@ -11399,12 +11695,66 @@ modules:
         - UptRotationObservation
         - uptRotation
         - physlibLean
+    functions/src/tire-envelope.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: core/src/index.ts
+          imports:
+            - BodyHandle
+            - NumericInput
+            - RayHit
+            - World
+          typeOnly: true
+        - file: functions/src/collision/pose.ts
+          imports:
+            - colliderPose
+            - directionToLocal
+            - directionToWorld
+            - pointToLocal
+          typeOnly: false
+        - file: functions/src/collision/queries.ts
+          imports:
+            - queryAabb
+            - QueryFilter
+          typeOnly: false
+        - file: functions/src/collision/shape-kernels.ts
+          imports:
+            - kernelOf
+          typeOnly: false
+        - file: functions/src/collision/vector.ts
+          imports:
+            - cross
+            - dot
+            - scale
+            - sub
+            - unit
+            - Vec
+          typeOnly: false
+        - file: functions/src/continuum/common.ts
+          imports:
+            - fields
+            - scalar
+            - vector
+          typeOnly: false
+        - file: functions/src/tmeasy.ts
+          imports:
+            - radialForce
+            - TMeasyModel
+          typeOnly: false
+      exports:
+        - TireEnvelopeOptions
+        - TireEnvelopeContact
+        - tireFrame
+        - envelopeContact
+        - sampleTireEnvelope
     functions/src/tires.ts:
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
         - file: functions/src/tmeasy.ts
           imports:
+            - checkTireRadius
             - checkedTMeasy
             - prepareTMeasy
             - TMeasyModel
@@ -11448,6 +11798,9 @@ modules:
         - TMeasyCurve
         - TMeasyModel
         - checkedTMeasy
+        - checkTireRadius
+        - radialForce
+        - tmeasyNormalForce
         - prepareTMeasy
     functions/src/tracks.ts:
       externalDependencies: []
@@ -11761,6 +12114,7 @@ modules:
             - COMBINE_RULES
             - BodyHandle
             - CombineRule
+            - RayHit
             - World
           typeOnly: false
         - file: functions/src/collision/pose.ts
@@ -11795,7 +12149,15 @@ modules:
           typeOnly: false
         - file: functions/src/tmeasy.ts
           imports:
+            - checkTireRadius
             - prepareTMeasy
+            - radialForce
+          typeOnly: false
+        - file: functions/src/tire-envelope.ts
+          imports:
+            - envelopeContact
+            - tireFrame
+            - TireEnvelopeContact
           typeOnly: false
         - file: functions/src/tires.ts
           imports:
@@ -14537,12 +14899,69 @@ modules:
             - worldCounters
           typeOnly: false
       exports: []
+    functions/tests/dilation-chrono.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/continuum/index.ts
+          imports:
+            - createFinitePlastic
+            - solveFinitePlastic
+            - solveSparseFinitePlastic
+          typeOnly: false
+        - file: functions/tests/plastic-cube.ts
+          imports:
+            - cube
+          typeOnly: false
+      exports: []
+    functions/tests/dilation.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/continuum/index.ts
+          imports:
+            - AdaptiveStepError
+            - createPlastic
+            - createSparsePlastic
+            - createFinitePlastic
+            - createSparseFinitePlastic
+            - solvePlastic
+            - solveSparsePlastic
+            - solveFinitePlastic
+            - solveSparseFinitePlastic
+            - stepPlastic
+            - stepSparsePlastic
+            - stepFinitePlastic
+            - stepSparseFinitePlastic
+            - stepAdaptive
+            - plasticResponse
+            - sparsePlasticResponse
+            - finitePlasticResponse
+            - sparseFinitePlasticResponse
+            - loadContinuum
+            - serializeContinuum
+            - Plastic
+            - SparsePlastic
+            - FinitePlastic
+            - SparseFinitePlastic
+            - FinitePlasticOptions
+            - DruckerPragerOptions
+          typeOnly: false
+      exports: []
     functions/tests/drucker-prager.test.ts:
       externalDependencies:
         - bun:test
       nodeDependencies:
         - node:fs
       internalDependencies:
+        - file: functions/tests/plastic-cube.ts
+          imports:
+            - cube
+          typeOnly: false
         - file: functions/src/continuum/index.ts
           imports:
             - AdaptiveStepError
@@ -14670,6 +15089,44 @@ modules:
             - runPhysicsJob
             - PhysicsJob
             - PhysicsResult
+          typeOnly: false
+      exports: []
+    functions/tests/fluid-boundary.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - createFluidMarkers
+            - createWorld
+            - addBody
+            - createFluid
+            - createFluidCoupling
+            - stepCoupledFluid
+            - stepFluid
+            - step
+            - getPosition
+            - getLinearVelocity
+            - getAngularVelocity
+            - loadScenario
+            - serializeScenario
+            - restoreScenario
+            - snapshotScenario
+            - createWasmStepper
+            - checksum
+            - setBodyEnabled
+            - removeBody
+            - setKinematicTarget
+            - addCollider
+            - setColliderMass
+            - FluidMarkerShape
+          typeOnly: false
+        - file: functions/src/world/snapshot.ts
+          imports:
+            - decodeEnvelope
+            - encodeEnvelope
           typeOnly: false
       exports: []
     functions/tests/frame.test.ts:
@@ -16067,6 +16524,17 @@ modules:
             - PlanetaryState
           typeOnly: false
       exports: []
+    functions/tests/plastic-cube.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/continuum/index.ts
+          imports:
+            - createSparseFinitePlastic
+            - FinitePlasticOptions
+          typeOnly: false
+      exports:
+        - cube
     functions/tests/plastic.test.ts:
       externalDependencies:
         - bun:test
@@ -16682,6 +17150,21 @@ modules:
             - shellResponse
             - solveShell
             - ShellNode
+          typeOnly: false
+      exports: []
+    functions/tests/simplex-cache.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - createSimplexCache
+            - shapeDistance
+            - timeOfImpact
+            - ShapeDescriptor
+            - ShapeMotion
+            - SimplexCache
           typeOnly: false
       exports: []
     functions/tests/soft-axial-recovery.test.ts:
@@ -17645,6 +18128,43 @@ modules:
             - heightfield
           typeOnly: false
       exports: []
+    functions/tests/tire-envelope.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - addBody
+            - addCollider
+            - applyVehicle
+            - checksum
+            - createVehicle
+            - createWasmStepper
+            - createWorld
+            - evaluateTire
+            - getAngularVelocity
+            - getLinearVelocity
+            - getPosition
+            - getVehicleState
+            - loadScenario
+            - restoreScenario
+            - sampleTireEnvelope
+            - serializeScenario
+            - setBodyEnabled
+            - setAxisLocks
+            - setLinearVelocity
+            - setPosition
+            - snapshotScenario
+            - step
+            - stepTMeasyTire
+            - tmeasyNormalForce
+            - LoadedScenario
+            - TMeasyModel
+            - VehicleOptions
+          typeOnly: false
+      exports: []
     functions/tests/tires.test.ts:
       externalDependencies:
         - bun:test
@@ -18249,6 +18769,15 @@ modules:
       internalDependencies:
         - file: functions/src/index.ts
           imports:
+            - addBody
+            - applyForce
+            - checksum
+            - createWorld
+            - createFluidCoupling
+            - createWebGPUCoupledFluidStepper
+            - getLinearVelocity
+            - step
+            - stepCoupledFluid
             - createFluid
             - createGranular
             - createWebGPUParticleStepper
@@ -18310,6 +18839,21 @@ modules:
       internalDependencies:
         - file: functions/src/index.ts
           imports:
+            - createSimplexCache
+            - shapeDistance
+            - ShapeMotion
+            - SimplexCache
+            - sampleTireEnvelope
+            - TireEnvelopeContact
+            - TireEnvelopeOptions
+            - createFluidCoupling
+            - createWebGPUCoupledFluidStepper
+            - stepCoupledFluid
+            - Fluid
+            - FluidBoundary
+            - FluidCoupling
+            - FluidCouplingReport
+            - ParticleDevice
             - addBody
             - addCollider
             - setColliderMass
@@ -18414,6 +18958,9 @@ modules:
         - relocateLoad
         - fitBrake
         - inspectYield
+        - measureDistance
+        - probeWheel
+        - advancePaddle
     tests/engine.test.ts:
       externalDependencies:
         - vitest
@@ -18556,6 +19103,19 @@ modules:
             - checksum
           typeOnly: false
       exports: []
+    examples/benchmark-simplex.mjs:
+      externalDependencies: []
+      nodeDependencies:
+        - node:assert/strict
+        - node:perf_hooks
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - createSimplexCache
+            - shapeDistance
+            - timeOfImpact
+          typeOnly: false
+      exports: []
     examples/chain.ts:
       externalDependencies: []
       nodeDependencies:
@@ -18681,6 +19241,20 @@ modules:
             - overlap
             - principalCompound
             - shapeCast
+          typeOnly: false
+      exports: []
+    examples/dilation.ts:
+      externalDependencies: []
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - loadContinuum
+            - solveSparsePlastic
+            - solveSparseFinitePlastic
+            - sparsePlasticResponse
+            - sparseFinitePlasticResponse
           typeOnly: false
       exports: []
     examples/drucker-prager.ts:
@@ -19092,6 +19666,24 @@ modules:
             - voxels
           typeOnly: false
       exports: []
+    examples/webgpu-fluid-paddle.mjs:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - createWasmStepper
+            - createWebGPUCoupledFluidStepper
+            - getAngularVelocity
+            - getLinearVelocity
+            - getPosition
+            - loadScenario
+            - restoreScenario
+            - snapshotScenario
+            - stepCoupledFluid
+          typeOnly: false
+      exports:
+        - verifyWebGPUFluidPaddle
     examples/webgpu-particles.mjs:
       externalDependencies: []
       nodeDependencies: []
@@ -19138,19 +19730,19 @@ modules:
       internalDependencies: []
       exports: []
 statistics:
-  totalTypeScriptFiles: 471
-  totalSourceFiles: 471
+  totalTypeScriptFiles: 485
+  totalSourceFiles: 485
   totalModules: 5
-  totalLinesOfCode: 104849
-  totalExports: 2074
+  totalLinesOfCode: 108503
+  totalExports: 2132
   entryRoots: 2
-  reachableFiles: 229
+  reachableFiles: 234
   dormantFiles: 5
   orphanedFiles: 5
   testOnlyFiles: 0
   runtimeCircularDeps: 130
   typeOnlyCircularDeps: 73
-  totalTypeOnlyImports: 299
+  totalTypeOnlyImports: 309
   noImporterFileCount: 5
   unusedExportsCount: 17
   circularDepsTruncated: false
@@ -19159,17 +19751,17 @@ statistics:
   runtimeFilesInCycles: 19
   typeOnlyFilesInCycles: 77
   totalClasses: 16
-  totalInterfaces: 436
-  totalFunctions: 874
+  totalInterfaces: 447
+  totalFunctions: 898
   totalTypeGuards: 8
   totalEnums: 0
-  totalConstants: 101
-  totalReExports: 584
+  totalConstants: 102
+  totalReExports: 601
 reachability:
   roots:
     - core/src/index.ts
     - functions/src/index.ts
-  reachableCount: 229
+  reachableCount: 234
   dormantCount: 5
   orphaned:
     - assembly/bench.mjs

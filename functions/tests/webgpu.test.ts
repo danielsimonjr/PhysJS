@@ -1,5 +1,14 @@
 import { expect, it } from 'bun:test';
 import {
+  addBody,
+  applyForce,
+  checksum,
+  createWorld,
+  createFluidCoupling,
+  createWebGPUCoupledFluidStepper,
+  getLinearVelocity,
+  step,
+  stepCoupledFluid,
   createFluid,
   createGranular,
   createWebGPUParticleStepper,
@@ -63,7 +72,12 @@ function recorder() {
           const values = new Float32Array(bytes);
           // One particle. Deliberately different from either input.
           values.set([2, 3, 4, 0, 5, 6, 7, 0, 8, 9, 10, 0]);
-          if (size > 52) values.set([777, 23], 12);
+          if (size === 116) {
+            // One fluid point, one boundary marker. Simulated marker
+            // reaction occupies the spin channel in the first readback.
+            values.set([0, 0, 0, 0, 1, 2, 3, 0, 2, -3, 4, 0], 12);
+            values.set([777, 23, 801, 9], 24);
+          } else if (size > 52) values.set([777, 23], 12);
           new Uint32Array(bytes, size - 4)[0] = grids * 4 + flag;
           return bytes;
         },
@@ -251,5 +265,76 @@ it('checks the uniform size, buffer lengths and grain diameter after rounding be
   Object.assign(mock.device.limits, { maxBufferSize: 80 });
   await expect(advance(grain, 0.01)).rejects.toThrow('limits');
   expect(mock.calls).toHaveLength(0);
+  mock.check();
+});
+
+function withBoundary() {
+  const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
+  const body = addBody(world, { type: 'dynamic', mass: 2, inertia: [1, 1, 1] });
+  const fluid = createFluid({ ...options, restDensity: 1000 });
+  const coupling = createFluidCoupling(world, fluid, [
+    { body, markers: { type: 'points', points: [[0, 0.1, 0]] } },
+  ]);
+  return { world, body, fluid, coupling };
+}
+
+it('commits two-way device forces and samples the fluid again after the rigid step', async () => {
+  const mock = recorder();
+  const advance = await createWebGPUCoupledFluidStepper(mock.device);
+  const { coupling, world, body, fluid } = withBoundary();
+  const result = await advance(coupling, 0.01);
+  expect(mock.calls.filter((c) => !['clear', 'read', 'submit'].includes(c))).toEqual([
+    'buildGrid',
+    'sampleFluid',
+    'extrapolateBoundary',
+    'advanceBoundaryFluid',
+    'buildGrid',
+    'sampleFluid',
+  ]);
+  expect(mock.calls.filter((c) => c === 'submit')).toHaveLength(2);
+  expect(result.loads[0]!.force).toEqual([2, -3, 4]);
+  expect(result.loads[0]!.torque).toEqual([0.4, 0, -0.2]);
+  expect([...result.velocity]).toEqual([1, 2, 3]);
+  expect([...result.density]).toEqual([801]);
+  expect([...result.pressure]).toEqual([9]);
+  expect([...fluid.position]).toEqual([2, 3, 4]);
+  expect([...fluid.velocity]).toEqual([5, 6, 7]);
+  expect(getLinearVelocity(world, body)).toEqual([0.01, -0.015, 0.02]);
+  expect([world.time, fluid.time, fluid.density[0], fluid.pressure[0]]).toEqual([
+    0.01, 0.01, 777, 23,
+  ]);
+  mock.check();
+});
+
+it('rejects stale world edits, overlapping GPU steps and a failed final readback atomically', async () => {
+  const mock = recorder();
+  const advance = await createWebGPUCoupledFluidStepper(mock.device);
+  const alone = await createWebGPUParticleStepper(mock.device);
+  const { coupling, world, body, fluid } = withBoundary();
+  const saved = structuredClone(fluid);
+  const pending = advance(coupling, 0.01);
+  const competing = Promise.allSettled([pending, alone(fluid, 0.01)]);
+  applyForce(world, body, [5, 0, 0]);
+  const withLoad = checksum(world);
+  expect(() => stepCoupledFluid(coupling, 0.01)).toThrow('pending');
+  const failures = await competing;
+  expect(failures.map((x) => (x.status === 'rejected' ? String(x.reason) : 'fulfilled'))).toEqual([
+    expect.stringContaining('changed'),
+    expect.stringContaining('pending'),
+  ]);
+  expect(checksum(world)).toEqual(withLoad);
+  expect(fluid).toEqual(saved);
+  const other = advance(coupling, 0.01);
+  coupling.acceleration[0] = 1e-15;
+  await expect(other).rejects.toThrow('changed');
+  await expect(
+    advance(coupling, 0.01, (w, h) => {
+      step(w, h);
+      mock.failMap();
+    })
+  ).rejects.toThrow('device lost');
+  expect(checksum(world)).toEqual(withLoad);
+  expect(fluid).toEqual(saved);
+  expect(coupling.acceleration[0]).toBe(1e-15);
   mock.check();
 });

@@ -27,7 +27,7 @@ Do not modify the state until the promise settles. The stepper compares input pa
 
 GPU storage and arithmetic use 32-bit floats. Returning to a Float64Array does not recover precision lost on upload. Each nonzero uploaded value must fit a normal finite binary32 number. Keep coordinates within 2²⁰ cell widths of the origin. Grain centres that collapse to the same point are rejected. Each rounded wall interval must still accommodate the rounded grain diameter. Avoid extreme stiffness, scale ratios and time increments. WebGPU floating-point overflow is implementation dependent and can escape detection. Thread order can change the order of a sum. Expect small numerical differences between runs, especially over long trajectories. Use CPU stepping for reproducible binary64 work.
 
-The kernels run equal-mass, uniform-radius particles and axis-aligned walls on a single device. Rigid-fluid coupling via `coupleFluid` remains a host operation after readback. Multiple devices, distributed domains, viscous boundary layers and GPU rigid contacts are outside this implementation. Queueing, packing and readback can dominate small workloads.
+The kernels run equal-mass, uniform-radius particles and axis-aligned walls on a single device. Use [createWebGPUCoupledFluidStepper](FLUID_BOUNDARIES.md) for two-way boundary marker forces and a host rigid solver. Discrete sphere projection via `coupleFluid` remains a separate host operation. Multiple devices, distributed domains, viscous boundary layers and GPU rigid contacts are outside this implementation. Queueing, packing and readback can dominate small workloads.
 
 ## Reproducible comparison
 

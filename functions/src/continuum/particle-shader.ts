@@ -96,35 +96,7 @@ fn sampleFluid(@builtin(global_invocation_id) index: vec3u) {
   samples[i] = vec2f(rho,pressure);
 }
 
-@compute @workgroup_size(64)
-fn advanceFluid(@builtin(global_invocation_id) index: vec3u) {
-  let i = index.x;
-  if (i >= arrayLength(&source)) { return; }
-  let p = source[i];
-  var acceleration = params.gravityDt.xyz;
-  let a = samples[i];
-  ${neighbors(`
-    let b = samples[j];
-    let q = 1.0 - r / params.grid.x;
-    if (r > 0.0) {
-      // Divide the Spiky factor and pressure by density separately. Forming
-      // p / rho² can overflow before the small kernel factor is applied.
-      let term = (a.y / a.x) * (params.grid.z / a.x) + (b.y / b.x) * (params.grid.z / b.x);
-      acceleration += term * q*q * (delta / r);
-    }
-    acceleration += (params.grid.w * q / a.x / b.x) * (other.v.xyz - p.v.xyz);
-  `)}
-  let dt = params.gravityDt.w;
-  var v = p.v.xyz + dt * acceleration;
-  var x = p.x.xyz + dt * v;
-  if (params.lower.w != 0.0) {
-    let clamped = clamp(x, params.lower.xyz, params.upper.xyz);
-    v = select(v, -params.extra.y * v, x != clamped);
-    x = clamped;
-  }
-  publish(i, x, v, vec3f(0.0));
-}
-
+${fluidKernel(false)}
 struct Load { force: vec3f, moment: vec3f }
 fn reaction(p: Particle, other: Particle, normal: vec3f, depth: f32, pair: bool) -> Load {
   let count = select(1.0,2.0,pair);
@@ -184,4 +156,104 @@ fn advanceGranular(@builtin(global_invocation_id) index: vec3u) {
   let w = p.w.xyz + dt * torque / params.extra.w;
   publish(i, p.x.xyz + dt * v, v, w);
 }
+`;
+
+function fluidKernel(coupled: boolean) {
+  return /* wgsl */ `
+@compute @workgroup_size(64)
+fn ${coupled ? 'advanceBoundaryFluid' : 'advanceFluid'}(@builtin(global_invocation_id) index: vec3u) {
+  let i = index.x;
+  if (i >= arrayLength(&source)) { return; }
+  let p = source[i];
+  var acceleration = params.gravityDt.xyz;
+  ${
+    coupled
+      ? `let rigid = p.x.w != 0.0;
+  if (rigid) { acceleration = vec3f(0.0); }
+  let velocity = select(p.v.xyz, ghost[i].xyz, rigid);`
+      : 'let velocity = p.v.xyz;'
+  }
+  let a = samples[i];
+  ${neighbors(`
+    ${
+      coupled
+        ? `if (rigid && other.x.w != 0.0) { continue; }
+    let neighborVelocity = select(other.v.xyz, ghost[j].xyz, other.x.w != 0.0);`
+        : 'let neighborVelocity = other.v.xyz;'
+    }
+    let b = samples[j];
+    let q = 1.0 - r / params.grid.x;
+    if (r > 0.0) {
+      // Divide the Spiky factor and pressure by density separately. Forming
+      // p / rho² can overflow before the small kernel factor is applied.
+      let term = (a.y / a.x) * (params.grid.z / a.x) + (b.y / b.x) * (params.grid.z / b.x);
+      acceleration += term * q*q * (delta / r);
+    }
+    acceleration += (params.grid.w * q / a.x / b.x) * (neighborVelocity - velocity);
+  `)}
+  ${
+    coupled
+      ? `if (rigid) {
+    // The raw marker acceleration is the per-mass force from fluid only.
+    let force = acceleration * params.material.y;
+    if (invalid(force)) { atomicOr(&heads[0],2u); }
+    destination[i] = Particle(p.x, vec4f(velocity,0.0), vec4f(force,0.0));
+    return;
+  }`
+      : ''
+  }
+  let dt = params.gravityDt.w;
+  var v = p.v.xyz + dt * acceleration;
+  var x = p.x.xyz + dt * v;
+  if (params.lower.w != 0.0) {
+    let clamped = clamp(x, params.lower.xyz, params.upper.xyz);
+    v = select(v, -params.extra.y * v, x != clamped);
+    x = clamped;
+  }
+  publish(i, x, v, vec3f(0.0));
+}
+
+`;
+}
+
+/** Boundary acceleration and a marker flag travel in Particle.w and Particle.x.w.
+ * Only this pipeline needs the extra velocity buffer. */
+export const boundaryShader = /* wgsl */ `
+@group(0) @binding(6) var<storage,read_write> ghost: array<vec4f>;
+
+@compute @workgroup_size(64)
+fn extrapolateBoundary(@builtin(global_invocation_id) index: vec3u) {
+  let i = index.x;
+  if (i >= arrayLength(&source)) { return; }
+  let p = source[i];
+  if (p.x.w == 0.0) {
+    ghost[i] = p.v;
+    return;
+  }
+  var weight = 0.0;
+  var velocity = vec3f(0.0);
+  var pressure = 0.0;
+  ${neighbors(`
+    if (other.x.w != 0.0) { continue; }
+    let ratio = r / params.grid.x;
+    let u = 1.0 - ratio * ratio;
+    let w = u*u*u;
+    weight += w;
+    velocity += w * other.v.xyz;
+    let fluid = samples[j];
+    let head = dot(params.gravityDt.xyz - p.w.xyz, delta);
+    pressure += w * (fluid.y + fluid.x * head);
+  `)}
+  if (weight > 0.0) {
+    velocity = 2.0 * p.v.xyz - velocity / weight;
+    pressure /= weight;
+  }
+  let rho = params.extra.x + pressure / params.material.z;
+  if (invalid(velocity) || invalid(vec3f(pressure,rho,0.0)) || rho <= 0.0) {
+    atomicOr(&heads[0], 2u);
+  }
+  ghost[i] = vec4f(velocity,0.0);
+  samples[i] = vec2f(rho,pressure);
+}
+${fluidKernel(true)}
 `;

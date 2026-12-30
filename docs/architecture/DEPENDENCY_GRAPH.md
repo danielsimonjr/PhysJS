@@ -44,7 +44,7 @@ The codebase is organized into the following modules:
 - **core/types**: 9 files
 - **functions**: 115 files
 - **functions/collision**: 53 files
-- **functions/continuum**: 138 files
+- **functions/continuum**: 139 files
 - **functions/dynamics**: 21 files
 - **functions/fmi**: 16 files
 - **functions/joints**: 15 files
@@ -574,8 +574,8 @@ The codebase is organized into the following modules:
 
   ```text
   TrackSuspension, TrackBogieOptions, DoublePinTrackOptions, ArticulatedTrackOptions, TrackWheel,
-  TrackBogie, ArticulatedTrack, TrackPinState, ArticulatedTrackState, TrackBogieState,
-  TrackSuspensionState, ArticulatedTrackSoilReaction
+  TrackBogie, ArticulatedTrack, TrackPinState, TrackPinPairState, ArticulatedTrackState,
+  TrackBogieState, TrackSuspensionState, ArticulatedTrackSoilReaction
   ```
 
 - Functions: `createArticulatedTrack`, `getArticulatedTrackState`, `trackBogieHydraulicAttachment`, `setTrackBogiePreload`, `getTrackBogieState`, `setTrackPreload`, `getTrackSuspensionState`, `applyArticulatedTrackSoil`
@@ -683,7 +683,7 @@ The codebase is organized into the following modules:
 **Workspace Dependencies:**
 | Package | Import |
 |---------|--------|
-| `@danielsimonjr/physjs-core` | `Aabb, ColliderHandle, ColliderRecord, World` |
+| `@danielsimonjr/physjs-core` | `Aabb, BodyHandle, ColliderHandle, ColliderRecord, World` |
 
 **Internal Dependencies:**
 | File | Imports | Type |
@@ -2441,6 +2441,11 @@ The codebase is organized into the following modules:
 
 ### `functions/src/soft-cluster-scenario.ts` - A body can own several selections and a selection can own multiple
 
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `quaternionMultiply, quaternionNormalize, quaternionRotate` |
+
 **Workspace Dependencies:**
 | Package | Import |
 |---------|--------|
@@ -2449,6 +2454,7 @@ The codebase is organized into the following modules:
 **Internal Dependencies:**
 | File | Imports | Type |
 |------|---------|------|
+| `./world/planar` | `readWorldRotation, readWorldVector, PLANAR_VIEWS` | Import |
 | `./continuum/soft-mesh-transfer` | `transferMeshes` | Import |
 | `./continuum/soft-pieces` | `SoftPiece` | Import (type-only) |
 | `./continuum/common` | `fields` | Import |
@@ -5704,6 +5710,26 @@ The codebase is organized into the following modules:
 
 ---
 
+### `functions/src/continuum/beam-fpm.ts` - Two-node Timoshenko sections with a general elastic constitutive law.
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `multiply, transpose` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./cosserat-matrix` | `principal, rigidityMatrix` | Import |
+| `./common` | `fields, scalar` | Import |
+
+**Exports:**
+- Interfaces: `FpmBeamSection`, `FpmBeamElement`, `FpmFrameElement`
+- Functions: `matrixEnd`, `matrixStation`, `matrixBlend`, `matrixCompliance`, `matrixRefine`, `frozenFields`, `frozenStiffness`
+- Constants: `fpmRule`
+
+---
+
 ### `functions/src/continuum/beam-geometry.ts` - beam-geometry module
 
 **Internal Dependencies:**
@@ -5711,12 +5737,13 @@ The codebase is organized into the following modules:
 |------|---------|------|
 | `../collision/vector` | `cross, length, sub, unit` | Import |
 | `./common` | `fields, scalar, vector` | Import |
-| `./tapered-beam` | `beamProfile` | Import |
+| `./tapered-beam` | `beamProfile, matrixProfile` | Import |
+| `./beam-fpm` | `FpmBeamElement` | Import (type-only) |
 | `./timoshenko` | `beamShear` | Import |
 | `./frame` | `BeamElement` | Import (type-only) |
 
 **Exports:**
-- Functions: `beamGeometry`
+- Functions: `beamGeometry`, `memberGeometry`
 
 ---
 
@@ -6011,9 +6038,11 @@ The codebase is organized into the following modules:
 |------|---------|------|
 | `./timoshenko` | `localMatrices, sectionResult, BeamShear, BeamSectionResult` | Import |
 | `./timoshenko` | `BeamShear, BeamSectionResult` | Re-export (type-only) |
-| `./tapered-beam` | `profileMatrices, profileSection, BeamProfile` | Import |
+| `./tapered-beam` | `matrixShapes, profileMatrices, profileSection, BeamProfile` | Import |
 | `./tapered-beam` | `BeamProfile` | Re-export (type-only) |
-| `./beam-geometry` | `beamGeometry` | Import |
+| `./beam-geometry` | `memberGeometry` | Import |
+| `./beam-fpm` | `FpmFrameElement` | Import (type-only) |
+| `./beam-fpm` | `FpmBeamElement, FpmBeamSection, FpmFrameElement` | Re-export (type-only) |
 | `../world/validate` | `readValue` | Import |
 | `./common` | `fields, finite, gravity, scalar, vector` | Import |
 | `./linear` | `advance, energy, product` | Import |
@@ -6021,9 +6050,9 @@ The codebase is organized into the following modules:
 | `./structure` | `StructuralMode, StructureIntegrator` | Import (type-only) |
 
 **Exports:**
-- Interfaces: `FrameNode`, `BeamSectionProperties`, `BeamElement`, `FrameOptions`, `Frame`
-- Functions: `createFrame`, `solveFrame`, `stepFrame`, `frameModes`, `frameEnergy`, `frameForces`, `frameSection`
-- Re-exports: `BeamShear`, `BeamSectionResult`, `BeamProfile`
+- Interfaces: `FrameNode`, `BeamSectionProperties`, `BeamElement`, `FrameOptions`, `FrameInput`, `Frame`
+- Functions: `createFrame`, `solveFrame`, `stepFrame`, `frameModes`, `frameEnergy`, `frameForces`, `frameSection`, `fpmShapeFunctions`
+- Re-exports: `BeamShear`, `BeamSectionResult`, `BeamProfile`, `FpmBeamElement`, `FpmBeamSection`, `FpmFrameElement`
 
 ---
 
@@ -6113,7 +6142,7 @@ The codebase is organized into the following modules:
 | `./spatial-shell` | `*` | Re-export |
 | `./common` | `fields` | Import |
 | `./solid` | `createSolid, createSparseSolid, Solid, SparseSolid, SolidOptions` | Import |
-| `./frame` | `createFrame, Frame, FrameOptions` | Import |
+| `./frame` | `createFrame, Frame, FrameInput` | Import |
 | `./structure` | `createStructure, createSparseStructure, Structure, SparseStructure, StructureOptions` | Import |
 | `./fluid` | `createFluid, Fluid, FluidOptions` | Import |
 | `./granular` | `createGranular, Granular, GranularOptions` | Import |
@@ -6122,7 +6151,7 @@ The codebase is organized into the following modules:
 | `./plastic` | `createPlastic, createSparsePlastic, Plastic, SparsePlastic, PlasticOptions` | Import |
 | `./finite-plastic` | `createFinitePlastic, createSparseFinitePlastic, FinitePlastic, SparseFinitePlastic, FinitePlasticOptions` | Import |
 | `./planar-beam` | `createPlanarBeam, createSparsePlanarBeam, PlanarBeam, SparsePlanarBeam, PlanarBeamOptions` | Import |
-| `./spatial-beam` | `createSparseSpatialBeam, SparseSpatialBeam, createSpatialBeam, SpatialBeam, SpatialBeamOptions` | Import |
+| `./spatial-beam` | `createSparseSpatialBeam, SparseSpatialBeam, createSpatialBeam, SpatialBeam, SpatialBeamInput` | Import |
 | `./spatial-beam` | `*` | Re-export |
 | `./adaptive` | `*` | Re-export |
 | `./planar-beam` | `*` | Re-export |
@@ -6732,7 +6761,7 @@ The codebase is organized into the following modules:
 **External Dependencies:**
 | Package | Import |
 |---------|--------|
-| `@danielsimonjr/mathts-functions` | `quaternionConjugate, quaternionRotate` |
+| `@danielsimonjr/mathts-functions` | `quaternionConjugate, quaternionRotate, quaternionMultiply, quaternionNormalize` |
 
 **Workspace Dependencies:**
 | Package | Import |
@@ -7773,14 +7802,15 @@ The codebase is organized into the following modules:
 | `../collision/vector` | `add, cross, dot` | Import |
 | `./timoshenko` | `sectionResult, beamShear, BeamSectionResult` | Import |
 | `./tapered-beam` | `addOffsetInertia, profileLump, profileSection` | Import |
-| `./beam-geometry` | `beamGeometry` | Import |
+| `./beam-geometry` | `memberGeometry` | Import |
+| `./beam-fpm` | `FpmBeamElement` | Import (type-only) |
 | `./frame` | `BeamElement` | Import (type-only) |
 | `./solid` | `SolidSolverOptions, SolidSolveResult` | Import (type-only) |
 | `./spatial-element` | `spatialElement, SpatialMember, SpatialMemberResult` | Import |
 | `./spatial-element` | `SpatialMember, SpatialMemberResult` | Re-export (type-only) |
 
 **Exports:**
-- Interfaces: `SpatialBeamElement`, `SpatialBeamOptions`, `SpatialBeam`, `SpatialBeamResponse`, `SparseSpatialBeam`, `SparseSpatialBeamResponse`, `SpatialBeamInertia`
+- Interfaces: `SpatialBeamElement`, `SpatialBeamOptions`, `SpatialBeamInput`, `SpatialBeam`, `SpatialBeamResponse`, `SparseSpatialBeam`, `SparseSpatialBeamResponse`, `SpatialBeamInertia`
 - Types: `SpatialBeamNode`
 - Functions:
 
@@ -8115,12 +8145,13 @@ The codebase is organized into the following modules:
 |------|---------|------|
 | `../world/validate` | `readValue` | Import |
 | `./common` | `scalar` | Import |
+| `./beam-fpm` | `matrixBlend, matrixCompliance, matrixEnd, matrixRefine, matrixStation, frozenFields, frozenStiffness, fpmRule, FpmBeamElement` | Import |
 | `./frame` | `BeamSectionProperties` | Import (type-only) |
 | `./timoshenko` | `BeamSectionResult` | Import (type-only) |
 
 **Exports:**
 - Interfaces: `BeamProfile`
-- Functions: `beamProfile`, `profileShapes`, `profileMatrices`, `profileLump`, `addOffsetInertia`, `profileSection`
+- Functions: `beamProfile`, `matrixProfile`, `profileShapes`, `matrixShapes`, `profileMatrices`, `profileLump`, `addOffsetInertia`, `profileSection`
 
 ---
 
@@ -10987,7 +11018,7 @@ The codebase is organized into the following modules:
 | File | Imports From | Exports To |
 |------|--------------|------------|
 | `functions/src/collision/vector` | 0 files | 206 files |
-| `functions/src/continuum/common` | 1 file | 163 files |
+| `functions/src/continuum/common` | 1 file | 164 files |
 | `functions/src/collision/pose` | 3 files | 105 files |
 | `functions/src/index` | 108 files | 0 files |
 | `functions/src/world/validate` | 0 files | 106 files |
@@ -11005,8 +11036,8 @@ The codebase is organized into the following modules:
 | `functions/src/continuum/soft-body` | 16 files | 25 files |
 | `functions/src/collision/queries` | 24 files | 16 files |
 | `functions/src/world/step` | 22 files | 17 files |
+| `functions/src/world/planar` | 2 files | 34 files |
 | `functions/src/collision/contacts` | 15 files | 20 files |
-| `functions/src/world/planar` | 2 files | 33 files |
 | `functions/src/collision/broadphase` | 9 files | 25 files |
 | `functions/src/continuum/spatial-linear` | 4 files | 30 files |
 | `functions/src/dynamics/sleep` | 3 files | 30 files |
@@ -11015,7 +11046,7 @@ The codebase is organized into the following modules:
 | `functions/src/continuum/structure` | 8 files | 22 files |
 | `functions/src/box-snapshot` | 25 files | 3 files |
 | `functions/src/continuum/soft-step` | 25 files | 3 files |
-| `functions/src/continuum/spatial-beam` | 21 files | 6 files |
+| `functions/src/continuum/spatial-beam` | 22 files | 6 files |
 | `functions/src/multibody/scene` | 20 files | 7 files |
 | `functions/src/world/continuous` | 23 files | 4 files |
 | `functions/src/continuum/soft-surface` | 19 files | 7 files |
@@ -11032,10 +11063,10 @@ The codebase is organized into the following modules:
 <a id="circular-dependency-analysis"></a>
 ## Circular Dependency Analysis
 
-**26 cyclic components detected** (strongly connected components of the import graph):
+**24 cyclic components detected** (strongly connected components of the import graph):
 
 - **Runtime components**: 4 (41 files; require attention)
-- **Type-only components**: 22 (239 files; a type-only import closes each cycle)
+- **Type-only components**: 20 (240 files; a type-only import closes each cycle)
 
 ### Runtime Cyclic Components
 
@@ -11069,12 +11100,12 @@ Each component needs a type-only import to close its cycle. Type imports are era
 - functions/src/continuum/ancf-cable.ts -> functions/src/continuum/ancf-contact.ts -> functions/src/continuum/ancf-cable.ts
   - Members (5): `functions/src/continuum/ancf-cable.ts`, `functions/src/continuum/ancf-contact.ts`, `functions/src/continuum/ancf-discovery.ts`, `functions/src/continuum/ancf-distance.ts`, `functions/src/continuum/ancf-self.ts`
 - functions/src/continuum/beam-checkpoint.ts -> functions/src/continuum/spatial-beam.ts -> functions/src/continuum/beam-checkpoint.ts
-  - Members (12): `functions/src/continuum/beam-checkpoint.ts`, `functions/src/continuum/beam-damping.ts`, `functions/src/continuum/cosserat-fiber.ts`, `functions/src/continuum/cosserat-matrix.ts`, `functions/src/continuum/cosserat.ts`, `functions/src/continuum/section-differential.ts`, `functions/src/continuum/spatial-beam.ts`, `functions/src/continuum/spatial-element.ts`, `functions/src/continuum/spline-element.ts`, `functions/src/continuum/spline-geometry.ts`, `functions/src/continuum/spline-inertia.ts`, `functions/src/continuum/spline-rotation.ts`
-- functions/src/continuum/beam-geometry.ts -> functions/src/continuum/frame.ts -> functions/src/continuum/beam-geometry.ts
-  - Members (4): `functions/src/continuum/beam-geometry.ts`, `functions/src/continuum/frame.ts`, `functions/src/continuum/tapered-beam.ts`, `functions/src/continuum/timoshenko.ts`
+  - Members (97): `functions/src/continuum/beam-checkpoint.ts`, `functions/src/continuum/beam-damping.ts`, `functions/src/continuum/beam-fpm.ts`, `functions/src/continuum/beam-geometry.ts`, `functions/src/continuum/cosserat-fiber.ts`, `functions/src/continuum/cosserat-matrix.ts`, `functions/src/continuum/cosserat.ts`, `functions/src/continuum/frame.ts`, `functions/src/continuum/section-differential.ts`, `functions/src/continuum/soft-anchor-transfer.ts`, `functions/src/continuum/soft-axial-overlap.ts`, `functions/src/continuum/soft-ball-overlap.ts`, `functions/src/continuum/soft-binding.ts`, `functions/src/continuum/soft-body.ts`, `functions/src/continuum/soft-cell-split.ts`, `functions/src/continuum/soft-cluster-constraint.ts`, `functions/src/continuum/soft-cluster-drive.ts`, `functions/src/continuum/soft-cluster-frame.ts`, `functions/src/continuum/soft-cluster-joint.ts`, `functions/src/continuum/soft-cluster-pieces.ts`, `functions/src/continuum/soft-cluster.ts`, `functions/src/continuum/soft-contact.ts`, `functions/src/continuum/soft-cut.ts`, `functions/src/continuum/soft-damping.ts`, `functions/src/continuum/soft-deformable.ts`, `functions/src/continuum/soft-elastic.ts`, `functions/src/continuum/soft-fracture.ts`, `functions/src/continuum/soft-match-set.ts`, `functions/src/continuum/soft-match.ts`, `functions/src/continuum/soft-mesh-transfer.ts`, `functions/src/continuum/soft-overlap.ts`, `functions/src/continuum/soft-particle-copy.ts`, `functions/src/continuum/soft-pending.ts`, `functions/src/continuum/soft-pieces.ts`, `functions/src/continuum/soft-plastic.ts`, `functions/src/continuum/soft-recovery.ts`, `functions/src/continuum/soft-rigid-overlap.ts`, `functions/src/continuum/soft-rope-split.ts`, `functions/src/continuum/soft-skin-query.ts`, `functions/src/continuum/soft-skin.ts`, `functions/src/continuum/soft-step.ts`, `functions/src/continuum/soft-surface.ts`, `functions/src/continuum/spatial-beam.ts`, `functions/src/continuum/spatial-element.ts`, `functions/src/continuum/spatial-inertia.ts`, `functions/src/continuum/spatial-shell.ts`, `functions/src/continuum/spatial-system.ts`, `functions/src/continuum/spline-element.ts`, `functions/src/continuum/spline-geometry.ts`, `functions/src/continuum/spline-inertia.ts`, `functions/src/continuum/spline-rotation.ts`, `functions/src/continuum/tapered-beam.ts`, `functions/src/continuum/timoshenko.ts`, `functions/src/joints/mimic.ts`, `functions/src/multibody/acceleration.ts`, `functions/src/multibody/checkpoint.ts`, `functions/src/multibody/contact.ts`, `functions/src/multibody/continuous.ts`, `functions/src/multibody/dynamics.ts`, `functions/src/multibody/integration.ts`, `functions/src/multibody/loops.ts`, `functions/src/multibody/model.ts`, `functions/src/multibody/scenario.ts`, `functions/src/multibody/scene-cable.ts`, `functions/src/multibody/scene-joints.ts`, `functions/src/multibody/scene-rows.ts`, `functions/src/multibody/scene-shafts.ts`, `functions/src/multibody/scene.ts`, `functions/src/multibody/spherical.ts`, `functions/src/multibody/step.ts`, `functions/src/scenario.ts`, `functions/src/shell-tire.ts`, `functions/src/soft-cluster-scenario.ts`, `functions/src/soft-scenario.ts`, `functions/src/urdf-coupled.ts`, `functions/src/urdf-motor.ts`, `functions/src/urdf-transmission.ts`, `functions/src/urdf.ts`, `functions/src/vehicle-axle.ts`, `functions/src/vehicle-cardan.ts`, `functions/src/vehicle-column.ts`, `functions/src/vehicle-driveline.ts`, `functions/src/vehicle-halfshaft.ts`, `functions/src/vehicle-housing.ts`, `functions/src/vehicle-leaf.ts`, `functions/src/vehicle-macpherson.ts`, `functions/src/vehicle-oil.ts`, `functions/src/vehicle-pitman.ts`, `functions/src/vehicle-shafts.ts`, `functions/src/vehicle-spin.ts`, `functions/src/vehicle-steering.ts`, `functions/src/vehicle-suspension.ts`, `functions/src/vehicle-telescope.ts`, `functions/src/vehicle-three-link.ts`, `functions/src/vehicle-torsion.ts`, `functions/src/vehicle-tread.ts`, `functions/src/vehicle.ts`
 - functions/src/continuum/cohesive.ts -> functions/src/continuum/shell-sliding.ts -> functions/src/continuum/cohesive.ts
   - Members (2): `functions/src/continuum/cohesive.ts`, `functions/src/continuum/shell-sliding.ts`
-- ... and 12 more
+- functions/src/continuum/corotational.ts -> functions/src/continuum/nonlinear.ts -> functions/src/continuum/solid.ts -> functions/src/continuum/corotational.ts
+  - Members (13): `functions/src/continuum/corotational.ts`, `functions/src/continuum/hexa-enhancement.ts`, `functions/src/continuum/hexahedron.ts`, `functions/src/continuum/modes.ts`, `functions/src/continuum/mooney-rivlin.ts`, `functions/src/continuum/nonlinear.ts`, `functions/src/continuum/quadratic-tetra.ts`, `functions/src/continuum/solid.ts`, `functions/src/continuum/sparse-lu.ts`, `functions/src/continuum/sparse-modes.ts`, `functions/src/continuum/sparse-solver.ts`, `functions/src/continuum/spatial-linear.ts`, `functions/src/continuum/structure.ts`
+- ... and 10 more
 
 ---
 
@@ -11161,7 +11192,7 @@ graph TD
         N56[ancf-brick]
         N57[ancf-cable]
         N58[ancf-contact]
-        N59[...128 more]
+        N59[...129 more]
     end
 
     subgraph Functions/dynamics
@@ -11332,21 +11363,21 @@ graph TD
 
 | Category | Count |
 |----------|-------|
-| Total Source Files | 1021 |
+| Total Source Files | 1027 |
 | Subsystems | 13 |
-| Total Lines of Code | 246933 |
-| Total Exports | 4278 |
-| Total Re-exports | 1124 |
+| Total Lines of Code | 248914 |
+| Total Exports | 4299 |
+| Total Re-exports | 1127 |
 | Total Classes | 31 |
-| Total Interfaces | 939 |
-| Total Functions | 1893 |
+| Total Interfaces | 945 |
+| Total Functions | 1904 |
 | Total Type Guards | 11 |
 | Total Enums | 0 |
-| Type-only Imports | 685 |
+| Type-only Imports | 689 |
 | Runtime Cyclic Components | 4 |
-| Type-only Cyclic Components | 22 |
+| Type-only Cyclic Components | 20 |
 | Files in Runtime Cycles | 41 |
-| Files in Type-only Cycles | 239 |
+| Files in Type-only Cycles | 240 |
 
 ---
 

@@ -1714,6 +1714,7 @@
           "TrackBogie",
           "ArticulatedTrack",
           "TrackPinState",
+          "TrackPinPairState",
           "ArticulatedTrackState",
           "TrackBogieState",
           "TrackSuspensionState",
@@ -2122,6 +2123,7 @@
             "directory": "core",
             "imports": [
               "Aabb",
+              "BodyHandle",
               "ColliderHandle",
               "ColliderRecord",
               "World"
@@ -9695,9 +9697,26 @@
       },
       "functions/src/soft-cluster-scenario.ts": {
         "description": "A body can own several selections and a selection can own multiple",
-        "externalDependencies": [],
+        "externalDependencies": [
+          {
+            "package": "@danielsimonjr/mathts-functions",
+            "imports": [
+              "quaternionMultiply",
+              "quaternionNormalize",
+              "quaternionRotate"
+            ]
+          }
+        ],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "./world/planar",
+            "imports": [
+              "readWorldRotation",
+              "readWorldVector",
+              "PLANAR_VIEWS"
+            ]
+          },
           {
             "file": "./continuum/soft-mesh-transfer",
             "imports": [
@@ -21547,6 +21566,63 @@
           "beamDifferential"
         ]
       },
+      "functions/src/continuum/beam-fpm.ts": {
+        "description": "Two-node Timoshenko sections with a general elastic constitutive law.",
+        "externalDependencies": [
+          {
+            "package": "@danielsimonjr/mathts-functions",
+            "imports": [
+              "multiply",
+              "transpose"
+            ]
+          }
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./cosserat-matrix",
+            "imports": [
+              "principal",
+              "rigidityMatrix"
+            ]
+          },
+          {
+            "file": "./common",
+            "imports": [
+              "fields",
+              "scalar"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "matrixEnd",
+          "matrixStation",
+          "matrixBlend",
+          "matrixCompliance",
+          "matrixRefine",
+          "fpmRule",
+          "frozenFields",
+          "frozenStiffness"
+        ],
+        "interfaces": [
+          "FpmBeamSection",
+          "FpmBeamElement",
+          "FpmFrameElement"
+        ],
+        "functions": [
+          "matrixEnd",
+          "matrixStation",
+          "matrixBlend",
+          "matrixCompliance",
+          "matrixRefine",
+          "frozenFields",
+          "frozenStiffness"
+        ],
+        "constants": [
+          "fpmRule"
+        ]
+      },
       "functions/src/continuum/beam-geometry.ts": {
         "description": "beam-geometry module",
         "externalDependencies": [],
@@ -21572,8 +21648,16 @@
           {
             "file": "./tapered-beam",
             "imports": [
-              "beamProfile"
+              "beamProfile",
+              "matrixProfile"
             ]
+          },
+          {
+            "file": "./beam-fpm",
+            "imports": [
+              "FpmBeamElement"
+            ],
+            "typeOnly": true
           },
           {
             "file": "./timoshenko",
@@ -21591,10 +21675,12 @@
         ],
         "workspaceDependencies": [],
         "exports": [
-          "beamGeometry"
+          "beamGeometry",
+          "memberGeometry"
         ],
         "functions": [
-          "beamGeometry"
+          "beamGeometry",
+          "memberGeometry"
         ]
       },
       "functions/src/continuum/bernstein.ts": {
@@ -22553,6 +22639,7 @@
           {
             "file": "./tapered-beam",
             "imports": [
+              "matrixShapes",
               "profileMatrices",
               "profileSection",
               "BeamProfile"
@@ -22569,8 +22656,25 @@
           {
             "file": "./beam-geometry",
             "imports": [
-              "beamGeometry"
+              "memberGeometry"
             ]
+          },
+          {
+            "file": "./beam-fpm",
+            "imports": [
+              "FpmFrameElement"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./beam-fpm",
+            "imports": [
+              "FpmBeamElement",
+              "FpmBeamSection",
+              "FpmFrameElement"
+            ],
+            "reExport": true,
+            "typeOnly": true
           },
           {
             "file": "../world/validate",
@@ -22616,24 +22720,32 @@
           "BeamShear",
           "BeamSectionResult",
           "BeamProfile",
+          "FpmBeamElement",
+          "FpmBeamSection",
+          "FpmFrameElement",
           "createFrame",
           "solveFrame",
           "stepFrame",
           "frameModes",
           "frameEnergy",
           "frameForces",
-          "frameSection"
+          "frameSection",
+          "fpmShapeFunctions"
         ],
         "reExported": [
           "BeamShear",
           "BeamSectionResult",
-          "BeamProfile"
+          "BeamProfile",
+          "FpmBeamElement",
+          "FpmBeamSection",
+          "FpmFrameElement"
         ],
         "interfaces": [
           "FrameNode",
           "BeamSectionProperties",
           "BeamElement",
           "FrameOptions",
+          "FrameInput",
           "Frame"
         ],
         "functions": [
@@ -22643,7 +22755,8 @@
           "frameModes",
           "frameEnergy",
           "frameForces",
-          "frameSection"
+          "frameSection",
+          "fpmShapeFunctions"
         ]
       },
       "functions/src/continuum/granular.ts": {
@@ -22987,7 +23100,7 @@
             "imports": [
               "createFrame",
               "Frame",
-              "FrameOptions"
+              "FrameInput"
             ]
           },
           {
@@ -23069,7 +23182,7 @@
               "SparseSpatialBeam",
               "createSpatialBeam",
               "SpatialBeam",
-              "SpatialBeamOptions"
+              "SpatialBeamInput"
             ]
           },
           {
@@ -25397,7 +25510,9 @@
             "package": "@danielsimonjr/mathts-functions",
             "imports": [
               "quaternionConjugate",
-              "quaternionRotate"
+              "quaternionRotate",
+              "quaternionMultiply",
+              "quaternionNormalize"
             ]
           }
         ],
@@ -29034,8 +29149,15 @@
           {
             "file": "./beam-geometry",
             "imports": [
-              "beamGeometry"
+              "memberGeometry"
             ]
+          },
+          {
+            "file": "./beam-fpm",
+            "imports": [
+              "FpmBeamElement"
+            ],
+            "typeOnly": true
           },
           {
             "file": "./frame",
@@ -29159,6 +29281,7 @@
         "interfaces": [
           "SpatialBeamElement",
           "SpatialBeamOptions",
+          "SpatialBeamInput",
           "SpatialBeam",
           "SpatialBeamResponse",
           "SparseSpatialBeam",
@@ -30358,6 +30481,20 @@
             ]
           },
           {
+            "file": "./beam-fpm",
+            "imports": [
+              "matrixBlend",
+              "matrixCompliance",
+              "matrixEnd",
+              "matrixRefine",
+              "matrixStation",
+              "frozenFields",
+              "frozenStiffness",
+              "fpmRule",
+              "FpmBeamElement"
+            ]
+          },
+          {
             "file": "./frame",
             "imports": [
               "BeamSectionProperties"
@@ -30375,7 +30512,9 @@
         "workspaceDependencies": [],
         "exports": [
           "beamProfile",
+          "matrixProfile",
           "profileShapes",
+          "matrixShapes",
           "profileMatrices",
           "profileLump",
           "addOffsetInertia",
@@ -30386,7 +30525,9 @@
         ],
         "functions": [
           "beamProfile",
+          "matrixProfile",
           "profileShapes",
+          "matrixShapes",
           "profileMatrices",
           "profileLump",
           "addOffsetInertia",
@@ -40615,34 +40756,106 @@
         "members": [
           "functions/src/continuum/beam-checkpoint.ts",
           "functions/src/continuum/beam-damping.ts",
+          "functions/src/continuum/beam-fpm.ts",
+          "functions/src/continuum/beam-geometry.ts",
           "functions/src/continuum/cosserat-fiber.ts",
           "functions/src/continuum/cosserat-matrix.ts",
           "functions/src/continuum/cosserat.ts",
+          "functions/src/continuum/frame.ts",
           "functions/src/continuum/section-differential.ts",
+          "functions/src/continuum/soft-anchor-transfer.ts",
+          "functions/src/continuum/soft-axial-overlap.ts",
+          "functions/src/continuum/soft-ball-overlap.ts",
+          "functions/src/continuum/soft-binding.ts",
+          "functions/src/continuum/soft-body.ts",
+          "functions/src/continuum/soft-cell-split.ts",
+          "functions/src/continuum/soft-cluster-constraint.ts",
+          "functions/src/continuum/soft-cluster-drive.ts",
+          "functions/src/continuum/soft-cluster-frame.ts",
+          "functions/src/continuum/soft-cluster-joint.ts",
+          "functions/src/continuum/soft-cluster-pieces.ts",
+          "functions/src/continuum/soft-cluster.ts",
+          "functions/src/continuum/soft-contact.ts",
+          "functions/src/continuum/soft-cut.ts",
+          "functions/src/continuum/soft-damping.ts",
+          "functions/src/continuum/soft-deformable.ts",
+          "functions/src/continuum/soft-elastic.ts",
+          "functions/src/continuum/soft-fracture.ts",
+          "functions/src/continuum/soft-match-set.ts",
+          "functions/src/continuum/soft-match.ts",
+          "functions/src/continuum/soft-mesh-transfer.ts",
+          "functions/src/continuum/soft-overlap.ts",
+          "functions/src/continuum/soft-particle-copy.ts",
+          "functions/src/continuum/soft-pending.ts",
+          "functions/src/continuum/soft-pieces.ts",
+          "functions/src/continuum/soft-plastic.ts",
+          "functions/src/continuum/soft-recovery.ts",
+          "functions/src/continuum/soft-rigid-overlap.ts",
+          "functions/src/continuum/soft-rope-split.ts",
+          "functions/src/continuum/soft-skin-query.ts",
+          "functions/src/continuum/soft-skin.ts",
+          "functions/src/continuum/soft-step.ts",
+          "functions/src/continuum/soft-surface.ts",
           "functions/src/continuum/spatial-beam.ts",
           "functions/src/continuum/spatial-element.ts",
+          "functions/src/continuum/spatial-inertia.ts",
+          "functions/src/continuum/spatial-shell.ts",
+          "functions/src/continuum/spatial-system.ts",
           "functions/src/continuum/spline-element.ts",
           "functions/src/continuum/spline-geometry.ts",
           "functions/src/continuum/spline-inertia.ts",
-          "functions/src/continuum/spline-rotation.ts"
+          "functions/src/continuum/spline-rotation.ts",
+          "functions/src/continuum/tapered-beam.ts",
+          "functions/src/continuum/timoshenko.ts",
+          "functions/src/joints/mimic.ts",
+          "functions/src/multibody/acceleration.ts",
+          "functions/src/multibody/checkpoint.ts",
+          "functions/src/multibody/contact.ts",
+          "functions/src/multibody/continuous.ts",
+          "functions/src/multibody/dynamics.ts",
+          "functions/src/multibody/integration.ts",
+          "functions/src/multibody/loops.ts",
+          "functions/src/multibody/model.ts",
+          "functions/src/multibody/scenario.ts",
+          "functions/src/multibody/scene-cable.ts",
+          "functions/src/multibody/scene-joints.ts",
+          "functions/src/multibody/scene-rows.ts",
+          "functions/src/multibody/scene-shafts.ts",
+          "functions/src/multibody/scene.ts",
+          "functions/src/multibody/spherical.ts",
+          "functions/src/multibody/step.ts",
+          "functions/src/scenario.ts",
+          "functions/src/shell-tire.ts",
+          "functions/src/soft-cluster-scenario.ts",
+          "functions/src/soft-scenario.ts",
+          "functions/src/urdf-coupled.ts",
+          "functions/src/urdf-motor.ts",
+          "functions/src/urdf-transmission.ts",
+          "functions/src/urdf.ts",
+          "functions/src/vehicle-axle.ts",
+          "functions/src/vehicle-cardan.ts",
+          "functions/src/vehicle-column.ts",
+          "functions/src/vehicle-driveline.ts",
+          "functions/src/vehicle-halfshaft.ts",
+          "functions/src/vehicle-housing.ts",
+          "functions/src/vehicle-leaf.ts",
+          "functions/src/vehicle-macpherson.ts",
+          "functions/src/vehicle-oil.ts",
+          "functions/src/vehicle-pitman.ts",
+          "functions/src/vehicle-shafts.ts",
+          "functions/src/vehicle-spin.ts",
+          "functions/src/vehicle-steering.ts",
+          "functions/src/vehicle-suspension.ts",
+          "functions/src/vehicle-telescope.ts",
+          "functions/src/vehicle-three-link.ts",
+          "functions/src/vehicle-torsion.ts",
+          "functions/src/vehicle-tread.ts",
+          "functions/src/vehicle.ts"
         ],
         "cycle": [
           "functions/src/continuum/beam-checkpoint.ts",
           "functions/src/continuum/spatial-beam.ts",
           "functions/src/continuum/beam-checkpoint.ts"
-        ]
-      },
-      {
-        "members": [
-          "functions/src/continuum/beam-geometry.ts",
-          "functions/src/continuum/frame.ts",
-          "functions/src/continuum/tapered-beam.ts",
-          "functions/src/continuum/timoshenko.ts"
-        ],
-        "cycle": [
-          "functions/src/continuum/beam-geometry.ts",
-          "functions/src/continuum/frame.ts",
-          "functions/src/continuum/beam-geometry.ts"
         ]
       },
       {
@@ -40710,102 +40923,6 @@
           "functions/src/continuum/shell-contact.ts",
           "functions/src/continuum/shell-friction.ts",
           "functions/src/continuum/shell-contact.ts"
-        ]
-      },
-      {
-        "members": [
-          "functions/src/continuum/soft-anchor-transfer.ts",
-          "functions/src/continuum/soft-axial-overlap.ts",
-          "functions/src/continuum/soft-ball-overlap.ts",
-          "functions/src/continuum/soft-binding.ts",
-          "functions/src/continuum/soft-body.ts",
-          "functions/src/continuum/soft-cell-split.ts",
-          "functions/src/continuum/soft-cluster-constraint.ts",
-          "functions/src/continuum/soft-cluster-drive.ts",
-          "functions/src/continuum/soft-cluster-frame.ts",
-          "functions/src/continuum/soft-cluster-joint.ts",
-          "functions/src/continuum/soft-cluster-pieces.ts",
-          "functions/src/continuum/soft-cluster.ts",
-          "functions/src/continuum/soft-contact.ts",
-          "functions/src/continuum/soft-cut.ts",
-          "functions/src/continuum/soft-damping.ts",
-          "functions/src/continuum/soft-deformable.ts",
-          "functions/src/continuum/soft-elastic.ts",
-          "functions/src/continuum/soft-fracture.ts",
-          "functions/src/continuum/soft-match-set.ts",
-          "functions/src/continuum/soft-match.ts",
-          "functions/src/continuum/soft-mesh-transfer.ts",
-          "functions/src/continuum/soft-overlap.ts",
-          "functions/src/continuum/soft-particle-copy.ts",
-          "functions/src/continuum/soft-pending.ts",
-          "functions/src/continuum/soft-pieces.ts",
-          "functions/src/continuum/soft-plastic.ts",
-          "functions/src/continuum/soft-recovery.ts",
-          "functions/src/continuum/soft-rigid-overlap.ts",
-          "functions/src/continuum/soft-rope-split.ts",
-          "functions/src/continuum/soft-skin-query.ts",
-          "functions/src/continuum/soft-skin.ts",
-          "functions/src/continuum/soft-step.ts",
-          "functions/src/continuum/soft-surface.ts",
-          "functions/src/continuum/spatial-inertia.ts",
-          "functions/src/continuum/spatial-shell.ts",
-          "functions/src/continuum/spatial-system.ts",
-          "functions/src/joints/mimic.ts",
-          "functions/src/multibody/acceleration.ts",
-          "functions/src/multibody/checkpoint.ts",
-          "functions/src/multibody/contact.ts",
-          "functions/src/multibody/continuous.ts",
-          "functions/src/multibody/dynamics.ts",
-          "functions/src/multibody/integration.ts",
-          "functions/src/multibody/loops.ts",
-          "functions/src/multibody/model.ts",
-          "functions/src/multibody/scenario.ts",
-          "functions/src/multibody/scene-cable.ts",
-          "functions/src/multibody/scene-joints.ts",
-          "functions/src/multibody/scene-rows.ts",
-          "functions/src/multibody/scene-shafts.ts",
-          "functions/src/multibody/scene.ts",
-          "functions/src/multibody/spherical.ts",
-          "functions/src/multibody/step.ts",
-          "functions/src/scenario.ts",
-          "functions/src/shell-tire.ts",
-          "functions/src/soft-cluster-scenario.ts",
-          "functions/src/soft-scenario.ts",
-          "functions/src/urdf-coupled.ts",
-          "functions/src/urdf-motor.ts",
-          "functions/src/urdf-transmission.ts",
-          "functions/src/urdf.ts",
-          "functions/src/vehicle-axle.ts",
-          "functions/src/vehicle-cardan.ts",
-          "functions/src/vehicle-column.ts",
-          "functions/src/vehicle-driveline.ts",
-          "functions/src/vehicle-halfshaft.ts",
-          "functions/src/vehicle-housing.ts",
-          "functions/src/vehicle-leaf.ts",
-          "functions/src/vehicle-macpherson.ts",
-          "functions/src/vehicle-oil.ts",
-          "functions/src/vehicle-pitman.ts",
-          "functions/src/vehicle-shafts.ts",
-          "functions/src/vehicle-spin.ts",
-          "functions/src/vehicle-steering.ts",
-          "functions/src/vehicle-suspension.ts",
-          "functions/src/vehicle-telescope.ts",
-          "functions/src/vehicle-three-link.ts",
-          "functions/src/vehicle-torsion.ts",
-          "functions/src/vehicle-tread.ts",
-          "functions/src/vehicle.ts"
-        ],
-        "cycle": [
-          "functions/src/continuum/soft-anchor-transfer.ts",
-          "functions/src/continuum/soft-cluster.ts",
-          "functions/src/continuum/soft-step.ts",
-          "functions/src/continuum/soft-cluster-constraint.ts",
-          "functions/src/multibody/loops.ts",
-          "functions/src/multibody/model.ts",
-          "functions/src/joints/mimic.ts",
-          "functions/src/scenario.ts",
-          "functions/src/soft-cluster-scenario.ts",
-          "functions/src/continuum/soft-anchor-transfer.ts"
         ]
       },
       {
@@ -41148,6 +41265,7 @@
         "functions/src/continuum/beam-checkpoint.ts",
         "functions/src/continuum/beam-damping.ts",
         "functions/src/continuum/beam-differential.ts",
+        "functions/src/continuum/beam-fpm.ts",
         "functions/src/continuum/beam-geometry.ts",
         "functions/src/continuum/bernstein.ts",
         "functions/src/continuum/cohesive.ts",

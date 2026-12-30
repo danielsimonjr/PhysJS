@@ -1,12 +1,12 @@
 {
-  "totalFiles": 607,
+  "totalFiles": 608,
   "byDisposition": {
     "reachable": 277,
     "build-entry": 2,
     "test-only": 0,
     "orphan": 5,
     "test": 258,
-    "tool": 3,
+    "tool": 4,
     "config": 5,
     "bench": 0,
     "example": 57
@@ -16,10 +16,10 @@
     "tests": 258,
     "config": 5,
     "examples": 57,
-    "tools": 3
+    "tools": 4
   },
   "byPackage": {
-    "(root)": 71,
+    "(root)": 72,
     "@danielsimonjr/physjs-core": 27,
     "@danielsimonjr/physjs": 509
   },
@@ -4211,6 +4211,13 @@
       "loc": 150
     },
     {
+      "file": "scripts/sync-workspace-lock.mjs",
+      "package": "(root)",
+      "area": "tools",
+      "disposition": "tool",
+      "loc": 30
+    },
+    {
       "file": "scripts/verify-published.mjs",
       "package": "(root)",
       "area": "tools",
@@ -4264,7 +4271,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 36
+      "loc": 38
     },
     {
       "file": "vitest.config.ts",

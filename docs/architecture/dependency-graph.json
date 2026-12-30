@@ -3,7 +3,7 @@
     "name": "physjs",
     "schemaVersion": "2.0.0",
     "language": "typescript",
-    "totalFiles": 607,
+    "totalFiles": 608,
     "totalModules": 5,
     "totalExports": 2629
   },
@@ -32362,6 +32362,7 @@
           "vitest"
         ],
         "nodeDependencies": [
+          "node:child_process",
           "node:fs"
         ],
         "internalDependencies": [],
@@ -33704,6 +33705,16 @@
           "writeSite"
         ]
       },
+      "scripts/sync-workspace-lock.mjs": {
+        "externalDependencies": [],
+        "nodeDependencies": [
+          "node:child_process",
+          "node:fs",
+          "node:util"
+        ],
+        "internalDependencies": [],
+        "exports": []
+      },
       "scripts/verify-published.mjs": {
         "externalDependencies": [],
         "nodeDependencies": [
@@ -33717,10 +33728,10 @@
     }
   },
   "statistics": {
-    "totalTypeScriptFiles": 607,
-    "totalSourceFiles": 607,
+    "totalTypeScriptFiles": 608,
+    "totalSourceFiles": 608,
     "totalModules": 5,
-    "totalLinesOfCode": 141417,
+    "totalLinesOfCode": 141449,
     "totalExports": 2629,
     "entryRoots": 2,
     "reachableFiles": 279,

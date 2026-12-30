@@ -21,7 +21,7 @@ for (let i = 0; i < 120; i++) {
 }
 ```
 
-Call `applyVehicle` once before each fixed step. Supply throttle and brake in [0,1], steering in [−1,1], and an integer gear. Select −1 for reverse, 0 for neutral or a one-based forward gear. Positive steering turns toward +X. By default, Ackermann geometry gives the front inner wheel a sharper steering angle. An optional [physical rack](#physical-steering-rack) lets the steering linkage determine these angles. Reports list front −X, front +X, rear −X and rear +X.
+Call `applyVehicle` once before each fixed step. Supply throttle and brake in [0,1], steering in [−1,1], and an integer gear or `'auto'` with an automatic shift schedule. Select −1 for reverse, 0 for neutral or a one-based forward gear. Positive steering turns toward +X. By default, Ackermann geometry gives the front inner wheel a sharper steering angle. An optional [physical rack](#physical-steering-rack) lets the steering linkage determine these angles. Reports list front −X, front +X, rear −X and rear +X.
 
 Skip `applyVehicle` and `applyRayWheel` while the [chassis is paused](MOTION.md#pausing-a-body). Both throw a `RangeError` before updating wheel state or applying forces to either body. You can still configure the vehicle, edit its wheel state and preview contacts.
 
@@ -49,9 +49,58 @@ Use [vehicle-fiala.json](../../examples/vehicle-fiala.json), [vehicle-pacejka.js
 | `tire.slipSpeed` | Minimum slip denominator in m/s. Defaults to 0.5 and keeps the force law finite at rest. |
 | `tire.rollingResistance` | Optional coefficient of rolling resistance. Its torque opposes spin and is bounded by coefficient × normal load × radius. |
 
-The shaft speed follows the torque-weighted mean wheel rate multiplied by the signed gear and final-drive ratio. Reported rpm uses its magnitude and the engine's idle floor. For a wheel receiving fraction `s` of the drive torque at ratio `g`, the effective inertia is `wheelInertia + s × g² × drivetrainInertia`. This distributes shaft inertia across the driven wheels. Neutral disconnects that inertia. Brakes can lock a wheel, and wheels retain spin when airborne. Dynamic roads receive the opposite patch force and contact couple. The chassis also reacts to changes in wheel spin.
+With the default drive, shaft speed follows the torque-weighted mean wheel rate multiplied by the signed gear and final-drive ratio. Reported rpm uses its magnitude and the engine's idle floor. For a wheel receiving fraction `s` of the drive torque at ratio `g`, the effective inertia is `wheelInertia + s × g² × drivetrainInertia`. This distributes shaft inertia across the driven wheels. Neutral disconnects that inertia. Brakes can lock a wheel, and wheels retain spin when airborne. Dynamic roads receive the opposite patch force and contact couple. The chassis also reacts to changes in wheel spin.
 
 By default the controller solves for the next wheel rate and tyre forces together using backward Euler and bounded scalar searches. Each patch estimates relative tangential acceleration using one quarter of chassis mass and the same fraction of dynamic road mass. The rigid solver then integrates the actual chassis and road forces. This approximation omits coupling between patches during the tyre solve. Start with 1/120 s steps, then refine the timestep to check suspension and slip convergence.
+
+### Physical shaft drive
+
+[vehicle-shafts.json](../../examples/vehicle-shafts.json) puts a rear-drive car on two lanes with different friction. Use `shaftDrive` to let road load and wheel speed affect the crank, converter, shift timing and differential. The [mapped powertrain](POWERTRAIN.md) remains available with `automatic`. Choose one of these options or omit both for the original fixed split.
+
+```ts
+import { readFileSync } from 'node:fs';
+import { applyVehicle, loadScenario, restoreScenario, snapshotScenario, step } from '@danielsimonjr/physjs';
+
+let scene = loadScenario(readFileSync('examples/vehicle-shafts.json', 'utf8'), 'json');
+const dt = 0.001;
+for (let i = 0; i < 1150; i++) {
+  if (i === 193) scene = restoreScenario(snapshotScenario(scene));
+  const car = scene.controllers.get('road');
+  if (car?.type !== 'wheeled') throw Error('missing wheeled controller');
+  const t = applyVehicle(scene.world, car.vehicle, {
+    gear: 'auto', steering: 0, throttle: i < 610 ? 1 : 0,
+    clutch: i >= 580 ? 1 : 0, brake: i >= 940 ? 0.2 : 0,
+  }, dt);
+  step(scene.world, dt);
+  if (i === 939) console.log(t.shaftDrive?.gearbox.phase, t.wheels[2]?.driveTorque);
+}
+```
+
+Supply `tire.model: 'tmeasy'`, `tireIntegration: 'explicit'`, positive `wheelInertia` and `drivetrainInertia`, and `efficiency: 1`. The crank carries `drivetrainInertia` directly. Angles are unwrapped radians. Speeds below use rad/s, except the vehicle's full-throttle `torqueCurve` and the reported `rpm`. The curve must begin at zero rpm with nonnegative torques, and holds the last value above its final speed. Use a final zero or a governor cutoff to stop combustion at high speed.
+
+| Setting in `shaftDrive` | Meaning |
+| --- | --- |
+| `initialSpeed` | Nonnegative initial crank speed. Wheel speeds start from the four hub velocities. Carrier speeds start at the corresponding mean, and the selected gear sets the initial turbine speed. |
+| `turbineInertia`, `outputInertia` | Positive inertias in kg m². Include permanently meshed idlers in the output value, referred to output speed. |
+| `lossCurve`, `governor` | Optional [shaft engine](POWERTRAIN.md#combustion-engines-on-physical-shafts) drag map and idle, firing and starter settings. Drag starts at [0, 0] with nonpositive torques at positive speeds. Driver `ignition` defaults to true. `starter` defaults to false and requires a governor when on. |
+| `converter`, `lockupTorque` | Required [fluid map](TRANSMISSIONS.md#hydrodynamic-torque-converters) between crank and turbine. An optional positive N m capacity adds a parallel lockup clutch. Command its pressure with `clutch` in [0, 1], default zero. |
+| `gearbox` | [Shift bands, torque limits and ramp times](POWERTRAIN.md#stepped-shaft-gearboxes). Uses the vehicle's decreasing `gears` and `reverseRatio`, multiplied by `finalDrive`. Select `gear: 'auto'` with bands measured at the turbine, or request a gear directly. |
+| `axleInertia` | Positive inertia of each driven axle carrier, required only for all-wheel drive, where 0 < `frontDrive` < 1. With only front or rear drive, the output shaft itself is the driven carrier. |
+| `limitedSlipTorque` | Optional positive N m friction capacity between the two wheels of each driven axle. Both clutches use this value in all-wheel drive. |
+
+Each driven axle imposes twice carrier speed equal to the sum of its wheel speeds. The open center differential imposes output speed equal to `frontDrive` times front carrier speed plus the remaining fraction times rear carrier speed. Its torque distribution follows the same fractions. Wheel torques also account for carrier acceleration and the signed limited-slip reactions. The four service brakes are separate clutches against the case with capacities set by `brake`, `frontBrake` and `maxBrakeTorque`. A stopped wheel can hold torque until friction capacity runs out.
+
+One reduced-coordinate solve per call advances seven shafts, or nine in all-wheel drive. All four road moments enter this solve, including rolling resistance, width-resolved tread and any [soil contribution](SOIL.md). The solve couples engine losses, the converter, friction packs, differential constraints and wheel inertia. `wheelInertia × Δω / dt` equals `wheel.driveTorque + wheel.brakeTorque + shaftDrive.roadTorques[i]`. `shaftDrive.front`, `rear` and `center` report carrier and two side reactions. `engineTorque` includes drag and starter torque. `rpm` is the signed crank rate in rpm and `ratio` is the current signed reduction, even if the active pack slips.
+
+The chassis or upright receives each road wrench less the change in its wheel's spin angular momentum per second. The chassis also receives `shaftDrive.housingTorque`, the negative sum of non-wheel rotor momentum changes per second along local +X. This convention conserves transverse angular momentum for aligned shafts. It treats the rotor axes as fixed during a step and omits gyroscopic precession and feedback of housing angular acceleration into the scalar solve. Tyre forces use entering speeds and rigid motion advances separately. Use short timesteps and check convergence. The drivetrain uses ideal gear teeth and lumped shaft inertias. Individual clutch and fluid loads can be nonunique at lockup.
+
+For named JSON or YAML vehicles, `snapshotScenario` saves all integration memory. For manual checkpoints, save `getVehicleState` with the rigid world. Its `shaftDrive` field contains rotor positions and rates, time, engine latch and opening, and the gearbox selector, phase, timer, torque capacity, shift count and cumulative slip work. Restore with the same configuration and reapply driver commands each tick.
+
+#### Independent rolling-car measurement
+
+An independent Chrono 10.0.0 control combined four `ChTMeasyTire` instances, a 1,200 kg translating body, thermal engine and loss maps, a torque converter, clutch packs, four meshed idlers and a rear `ChShaftsPlanetary` differential. Both cars start at 6.4 m/s on lanes with friction 0.50 and 0.75. The reference spindle centres maintain 15 mm deflection for 3,000 N per tyre. The example fixes chassis height and attitude with 100 mm compression of its 30 kN/m suspension. The independent host selector uses the same bands and pressure schedule. The native output inertia of 0.30 kg m² plus four 0.004 kg m² idlers reflected through [8, 5, 3, −7] gives 0.888 kg m². The housing comparison uses that equivalent inertia and measured rotor rates.
+
+At 1 ms per step, first gear started releasing at step 151, second began synchronizing at 185 and reached full engagement at 617. The first locked converter sample was 662. The engine then absorbed wheel power. Each rear shaft applied −54.1834 N m at step 940 immediately before the service brakes. At step 1,150 the car had travelled 8.42901537 m at 7.41945892 m/s. Across all 1,150 frames the largest absolute errors were 5.03 × 10⁻¹³ m/s chassis speed, 1.01 × 10⁻¹¹ rad/s shaft speed, 2.47 × 10⁻⁹ N longitudinal force and 5.20 × 10⁻¹⁰ N m rear differential reaction. The TypeScript run and the Wasm rigid stepper with five restores produced identical samples. [Tests](../../functions/tests/vehicle-shafts.test.ts) retain short native windows and check free-chassis momentum, differential slip, reverse and mixed terrain separately. The native trace covers prescribed vertical support and a straight path. It excludes steering, suspension travel and transient load transfer.
 
 ### Fiala and Pacejka
 
@@ -890,4 +939,4 @@ setVehicleState(vehicle, checkpoint.wheels);
 
 For TMeasy, `getVehicleState` includes `bristles`, an eight-element array by default with each wheel’s longitudinal and lateral displacements. With N tread strips, store 8N numbers in wheel order, then strip index order, with the longitudinal component first in each pair. Include that array when calling `setVehicleState`. Named controllers retain it in `snapshotScenario` and `restoreScenario`. A new JSON or YAML scenario starts with relaxed tread. Disc contact is recomputed from body poses on every call. The world snapshot contains the absolute startup time, carrier poses and velocities, guide settings and joint reactions. Save both the world and wheel state for an exact restart.
 
-Gear changes synchronize instantly. The controller omits clutch transients, differential locking, deformable carcasses and manufacturer-specific tyre parameter files. For a deformable carcass, mount a [pressurized shell tire](SHELL_TIRES.md) on a rigid spindle and use its reactions as the wheel loads. The example coefficients illustrate the models and require calibration for a real vehicle.
+The default drive synchronizes gears instantly. Choose [physical shaft drive](#physical-shaft-drive) for clutch transients and cross-axle friction. The tyre models above omit deformable carcasses and manufacturer-specific tyre parameter files. For a deformable carcass, mount a [pressurized shell tire](SHELL_TIRES.md) on a rigid spindle and use its reactions as the wheel loads. The example coefficients illustrate the models and require calibration for a real vehicle.

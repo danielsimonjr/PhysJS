@@ -1,12 +1,17 @@
 // Child process of fmi3-bridge.c. The ABI is local to little-endian Linux x86-64.
 // FD 3 is a private full-duplex socket. stdout/stderr remain available to the host.
 import { readFileSync, readSync, writeSync } from 'node:fs';
-import { createWasmStepper, exportFmi3Scenario } from '@danielsimonjr/physjs';
+import {
+  createWasmStepper,
+  exportFmi3Scenario,
+  exportFmi3ModelExchange,
+} from '@danielsimonjr/physjs';
 
 const { scenario, options, backend } = JSON.parse(
   readFileSync(new URL('./model.json', import.meta.url), 'utf8')
 );
-const model = exportFmi3Scenario(scenario, options);
+const exchange = backend === 'me';
+const model = (exchange ? exportFmi3ModelExchange : exportFmi3Scenario)(scenario, options);
 const instance = model.instantiate(backend === 'wasm' ? createWasmStepper() : undefined);
 const max = 64 * 1024 * 1024;
 function read(size) {
@@ -29,7 +34,9 @@ function write(view) {
 function dispatch(code, bytes) {
   const buffer = bytes.buffer;
   switch (code) {
+    case 20:
     case 0:
+      if ((code === 20) !== exchange) throw Error('wrong FMI mode');
       if (new TextDecoder().decode(bytes) !== model.description.instantiationToken)
         throw Error('FMU token mismatch');
       break;
@@ -68,6 +75,33 @@ function dispatch(code, bytes) {
     case 9:
       instance.setFmuState(bytes);
       break;
+    case 10:
+      instance.enterEventMode();
+      break;
+    case 11:
+      instance.updateDiscreteStates();
+      break;
+    case 12:
+      instance.enterContinuousTimeMode();
+      break;
+    case 13:
+      instance.completedIntegratorStep(!!bytes[0]);
+      break;
+    case 14:
+      instance.setTime(new Float64Array(buffer)[0]);
+      break;
+    case 15:
+      instance.setContinuousStates(new Float64Array(buffer));
+      break;
+    case 16:
+      return instance.getContinuousStates(new Uint32Array(buffer)[0]);
+    case 17:
+      return instance.getContinuousStateDerivatives(new Uint32Array(buffer)[0]);
+    case 18:
+      return instance.getEventIndicators(new Uint32Array(buffer)[0]);
+    case 19:
+      if (!exchange) throw Error('expected model exchange');
+      return Uint32Array.of(model.description.continuousStateCount);
     default:
       throw Error('unsupported FMU command');
   }

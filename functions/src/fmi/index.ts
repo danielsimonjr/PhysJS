@@ -40,4 +40,10 @@ export {
   type Fmi3IntermediateUpdate,
 } from './intermediate';
 export * from './frames';
-export * from './export';
+export {
+  exportFmi3Scenario,
+  type Fmi3ExportOptions,
+  type Fmi3ExportPort,
+  type Fmi3LinkPort,
+} from './export';
+export { exportFmi3ModelExchange } from './export-exchange';

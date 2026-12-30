@@ -12,13 +12,13 @@ import {
 import { tmpdir } from 'node:os';
 import { join, resolve, dirname, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadScenario, exportFmi3Scenario } from '@danielsimonjr/physjs';
+import { loadScenario, exportFmi3Scenario, exportFmi3ModelExchange } from '@danielsimonjr/physjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const [source, ports, output, backend = 'ts'] = process.argv.slice(2);
-if (!source || !ports || !output?.endsWith('.fmu') || !['ts', 'wasm'].includes(backend))
+if (!source || !ports || !output?.endsWith('.fmu') || !['ts', 'wasm', 'me'].includes(backend))
   throw Error(
-    'Usage: bun fmi3-export.mjs scenario.json|scenario.yaml ports.json output.fmu [ts|wasm]'
+    'Usage: bun fmi3-export.mjs scenario.json|scenario.yaml ports.json output.fmu [ts|wasm|me]'
   );
 if (process.platform !== 'linux' || process.arch !== 'x64' || !process.env.FMI3_INCLUDE_DIR)
   throw Error('Expected Linux x86-64 and FMI3_INCLUDE_DIR with the FMI 3.0 C headers');
@@ -26,7 +26,7 @@ const include = resolve(process.env.FMI3_INCLUDE_DIR);
 const text = (file) => readFileSync(file, 'utf8');
 const { scenario } = loadScenario(text(source), /\.ya?ml$/i.test(source) ? 'yaml' : 'json');
 const options = JSON.parse(text(ports));
-const model = exportFmi3Scenario(scenario, options);
+const model = (backend === 'me' ? exportFmi3ModelExchange : exportFmi3Scenario)(scenario, options);
 const temp = mkdtempSync(join(tmpdir(), 'physjs-fmu-'));
 try {
   const dir = join(temp, 'unit'),
@@ -74,8 +74,8 @@ try {
   writeFileSync(
     join(dir, 'documentation/README.txt'),
     'PhysJS ' +
-      backend +
-      ' co-simulation. Requires Linux x86-64, glibc 2.34+ and Node.js 24 on PATH.\nUse trusted FMUs and trusted serialized states only. Each instance launches one local Node process.\n'
+      (backend === 'me' ? 'model exchange' : backend + ' co-simulation') +
+      '. Requires Linux x86-64, glibc 2.34+ and Node.js 24 on PATH.\nUse trusted FMUs and trusted serialized states only. Each instance launches one local Node process.\n'
   );
 
   // Some importers resolve all entry points, even for unsupported FMI interfaces.

@@ -8,6 +8,7 @@ import {
 } from './box-sensors';
 import { PlanarShapePool, type BoxShapeSlots } from './box-chain-slots';
 import { SpatialDiscovery } from './box-discovery';
+import { dropBoxProxies } from './dynamics/box-topology';
 import { AwakeOrder } from './box-awake';
 import { BoxIslands, type BoxBodyEvent, type BoxSleepEvent } from './box-islands';
 import { proxyDiscovery, type BoxProxyState } from './box-proxies';
@@ -1025,6 +1026,13 @@ function shapeCommand(
         continue;
       if (reset) {
         allocations?.invalidate(h);
+        if (h === first && handles.length > 1 && allocations?.retainFilters) {
+          // Native filter regeneration walks one newest-first body list
+          // across all children. Retire them before individual mask writes
+          // can reorder the reusable slots by child ordinal.
+          const parts = new Set(handles);
+          dropBoxProxies(world, (handle) => parts.has(handle));
+        }
         if (old?.shapeId !== undefined) changed?.add(old.shapeId);
         if (h === first && discovery) {
           discovery.detach(handles, true);

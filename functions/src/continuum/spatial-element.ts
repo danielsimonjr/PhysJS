@@ -21,6 +21,8 @@ export interface SpatialMember {
   readonly stiffness: number[];
   /** Shear data at the start. */
   readonly transverse?: BeamShear;
+  /** Optional direct transformation of local end actions. */
+  readonly corotation?: 'chrono-10';
   readonly profile?: BeamProfile;
   readonly dynamics?: FpmDynamics;
   readonly fpmPlastic?: FpmPlasticLaw;
@@ -253,7 +255,7 @@ export function spatialElement(
   const { chord, square, length, extension, dl, q, ends } = beamKinematics(member, u, rotation);
   if (member.cosserat)
     return cosseratElement(member, member.cosserat, chord, length, extension, ends, q, history);
-  const { frame, local } = corotation(chord, square, ends);
+  const { frame, local } = corotation(member, chord, square, ends);
   const delta = combine(local[1]!, local[0]!, -1),
     sum = combine(local[1]!, local[0]!);
   // Twice the elastic energy in the axial, torsion and two bending modes.
@@ -301,7 +303,9 @@ export function spatialElement(
       }
     }
   }
-  const { endActions, tangent } = actionsFromEnergy(energy, 0.5);
+  const { endActions, tangent } = member.corotation
+    ? directActions(member, frame, dl, delta, sum)
+    : actionsFromEnergy(energy, 0.5);
   const twist = delta[0]![0]!;
   const result: SpatialMemberResult = {
     length,
@@ -317,7 +321,54 @@ export function spatialElement(
   return { elastic: 0.5 * energy[0]!, tangent, result, extension };
 }
 
-function corotation(chord: Vector, square: Jet, ends: Vector[][]) {
+// Chrono 10 rotates the local linear stiffness actions without differentiating
+// the frame in the force law. The shear lever arm remains the reference
+// length. Differentiate both the actions and the moving basis in Newton's
+// tangent, since this transformation does not come from a scalar potential.
+function directActions(
+  member: SpatialMember,
+  frame: Vector[],
+  dl: Jet,
+  delta: Vector,
+  sum: Vector
+) {
+  const k = member.stiffness,
+    L = member.length,
+    zero = variable(0);
+  const bending = delta.map((x, i) => linear(zero, x, k[1 + i]!));
+  const common = sum.map((x, i) =>
+    i === 0 ? zero : linear(zero, x, 3 * k[1 + i]! * member.transverse!.bendingFraction[2 - i]!)
+  );
+  const force = [
+    linear(zero, dl, k[0]!),
+    linear(zero, common[2]!, -2 / L),
+    linear(zero, common[1]!, 2 / L),
+  ];
+  const world = (v: Vector) =>
+    frame.map((_, i) =>
+      dot(
+        v,
+        frame.map((axis) => axis[i]!)
+      )
+    );
+  const end = world(force);
+  const actions = [
+    ...end.map((v) => linear(zero, v, -1)),
+    ...world(combine(common, bending, -1)),
+    ...end,
+    ...world(combine(common, bending)),
+  ];
+  return {
+    endActions: values(actions),
+    tangent: actions.map((x) => Array.from(x.subarray(1, offset))),
+  };
+}
+
+function corotation(member: SpatialMember, chord: Vector, square: Jet, ends: Vector[][]) {
+  if (member.corotation) {
+    const frame = meanDirectorFrame(chord, square, ends);
+    return { frame, local: ends.map((end) => localRotation(frame, end)) };
+  }
   const x = scale(chord, inverseLength(square));
   // Choose the transverse axes closest to both rotated section pairs, with
   // the chord direction fixed. Both directors contribute symmetrically.
@@ -338,7 +389,7 @@ function corotation(chord: Vector, square: Jet, ends: Vector[][]) {
  * frame, with derivatives under translations and world rotation increments. */
 export function corotatedFields(member: SpatialMember, u: Float64Array, q: Float64Array) {
   const { chord, square, ends, dl } = beamKinematics(member, u, q);
-  const { frame, local } = corotation(chord, square, ends);
+  const { frame, local } = corotation(member, chord, square, ends);
   const zero = variable(0);
   const dofs = [zero, zero, zero, ...local[0]!, dl, zero, zero, ...local[1]!];
   function interpolate(A: number[][]) {
@@ -351,10 +402,14 @@ export function corotatedFields(member: SpatialMember, u: Float64Array, q: Float
  * reference mass and damping operators, including its spatial derivatives. */
 export function transportedFrame(member: SpatialMember, u: Float64Array, q: Float64Array) {
   const { chord, square, ends } = beamKinematics(member, u, q);
+  return meanDirectorFrame(chord, square, ends);
+}
+
+function meanDirectorFrame(chord: Vector, square: Jet, ends: Vector[][]) {
   const x = scale(chord, inverseLength(square));
   const normal = cross(x, combine(ends[0]![1]!, ends[1]![1]!));
   const norm2 = dot(normal, normal);
-  if (!(norm2[0]! > 1e-18)) throw new InvalidDeformation('Ambiguous FPM transport axes');
+  if (!(norm2[0]! > 1e-18)) throw new InvalidDeformation('Ambiguous beam transport axes');
   const z = scale(normal, inverseLength(norm2));
   return [x, cross(z, x), z];
 }

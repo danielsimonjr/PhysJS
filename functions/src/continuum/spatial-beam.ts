@@ -125,6 +125,10 @@ export interface SpatialBeamNode extends SpatialNode {
 
 /** Spatial element with optional finite-rotation midpoint interpolation. */
 export interface SpatialBeamElement extends BeamElement {
+  /** 'chrono-10' projects the mean Y director and rotates local end actions
+   * directly. A stretched member with shear can then exert a net moment.
+   * Defaults to the work-conjugate law. Requires a prismatic Timoshenko section. */
+  readonly corotation?: 'energy' | 'chrono-10';
   /** Enable a linear or B-spline Cosserat element. Defaults to the ordinary corotational law. */
   readonly cosserat?: CosseratBeam;
 }
@@ -227,7 +231,7 @@ function initialize(options: SpatialBeamInput, sparse: boolean) {
   const state = spatialState({ ...options, nodes: rotors.nodes }, (points, mass) => {
     rotaryProducts = rotors.install(mass);
     let first: Float64Array | undefined;
-    for (const [member, { cosserat: input, ...source }] of elements.entries()) {
+    for (const [member, { cosserat: input, corotation, ...source }] of elements.entries()) {
       const { beam, dynamics, plasticity, endPlasticity, historyRule } =
         'rigidityMatrix' in source
           ? spatialMaterial(source)
@@ -255,6 +259,12 @@ function initialize(options: SpatialBeamInput, sparse: boolean) {
         transverse: shearData,
         profile,
       } = memberGeometry(section, points);
+      if (corotation !== undefined) {
+        if (corotation !== 'energy' && corotation !== 'chrono-10')
+          throw new RangeError('Expected energy or chrono-10 corotation');
+        if (!shearData || profile || input !== undefined)
+          throw new RangeError('corotation requires a centered prismatic Timoshenko section');
+      }
       let transverse = shearData;
       const { young, shear, area, iy, iz, torsion, density } = beam;
       let stiffness = (
@@ -364,6 +374,7 @@ function initialize(options: SpatialBeamInput, sparse: boolean) {
           : fpmPlasticLaw(profile!, plasticity, endPlasticity, historySize, historyRule);
       if (fpmPlastic) historySize += 12 * fpmPlastic.count;
       members.push({
+        ...(corotation === 'chrono-10' && { corotation }),
         ...(fpmPlastic && { fpmPlastic }),
         ...(cosserat && { cosserat }),
         nodes: [...ids],
@@ -678,7 +689,7 @@ function law(s: Model): SpatialLaw<SpatialMemberResult> {
       !!s.lumpedRemainder ||
       s.rotaryRule === 'chrono-10' ||
       s.bushings?.some((b) => b.convention === 'chrono-10') ||
-      s.elements.some((e) => e.cosserat?.momentRule === 'average'),
+      s.elements.some((e) => e.corotation === 'chrono-10' || e.cosserat?.momentRule === 'average'),
     evaluate: (u, q, add) => {
       const response = assemble(work, u, q, add, scratch, false);
       if (turns)

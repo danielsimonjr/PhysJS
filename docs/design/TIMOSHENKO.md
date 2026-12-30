@@ -134,12 +134,38 @@ Use a clamped one-metre cantilever with 1, 2, 4 or 8 equal elements. Apply force
 | −1 N along Y | 9.19 × 10⁻⁵ | 8.33 × 10⁻⁵ |
 | (0, −1, 0.75) N and +0.2 N m about local X | 0.00836 | 0.0281 |
 
-With 8 elements the largest mixed-load differences are 0.00422 m and 0.0103 rad. The two finite-rotation formulations use different corotating frames and force transformations. This disparity persists after mesh refinement in the low-shear case.
+With 8 elements and default corotation the largest mixed-load differences are 0.00422 m and 0.0103 rad. The two finite-rotation formulations use different corotating frames and force transformations. This disparity persists after mesh refinement in the low-shear case.
 
 For the release test use 1, 2 and 4 elements, time steps of 1 or 2 ms and a 12 ms tip load followed by 8 ms of free motion. Record states at 2, 6, 12 and 20 ms. Chrono uses `ChTimestepperEulerImplicit` with 80 iterations, absolute tolerance 10⁻¹² and relative tolerance 10⁻¹⁰. Both PhysJS solvers use backward Euler.
 
 - With native corotation and geometric stiffness disabled and consistent mass enabled, apply −0.002 N along Y. The linear frame matches all 48 observations within 3 × 10⁻²⁰ m translation and 2.6 × 10⁻¹⁷ rad/s angular velocity.
 - With native corotation, geometric stiffness and lumped mass enabled, apply (0, −2, 1.5) N. Across 48 observations the maximum tip differences are 3.53 × 10⁻⁹ m, 3.79 × 10⁻⁶ rad, 6.0 × 10⁻⁷ m/s and 4.59 × 10⁻⁴ rad/s. The short pulse exercises the near-rest dynamic response only.
+
+### Matching Chrono's mixed bending and torsion convention
+
+For a direct comparison with `ChElementBeamTaperedTimoshenko`, set `corotation: 'chrono-10'` on a conventional `SpatialBeamElement`. Use a straight prismatic member, centered and aligned section properties, `shearRigidity`, and the ordinary density and area moments for inertia. This option excludes the profile, Cosserat and fully populated section models. It works in both spatial solvers, including version 1 JSON and YAML, checkpoints and adaptive stepping. An explicit `'energy'` selects the original formulation. Omit the option on other kinds of members.
+
+Run [the sparse example](../../examples/timoshenko-corotation.ts) with `bun examples/timoshenko-corotation.ts`. It compares the two conventions under a simultaneous transverse force and a follower torque. For example, a single member with (Sy, Sz) = (8, 12) N under the preceding mixed load gives the following tip displacement with the compatibility option.
+
+```text
+(−0.07933792448, −0.25702848927, 0.29582865043) m
+```
+
+The two conventions use different axes and rules for transforming end actions. For the compatibility path, set X along the current chord, project the sum of the two rotated Y directors onto the transverse plane and normalize it to obtain Y. Set Z = X × Y. Compute both local rotation vectors by taking the principal logarithm in this frame. Apply the local linear stiffness to chord extension and these rotations. Rotate the four resulting forces and moments directly into world axes. The Newton tangent differentiates this entire map, including the moving axes, and can be nonsymmetric. The line search uses residual reduction. Increase load increments for strong load reversals. The usual local rotation limit applies, and opposite Y directors can make the frame undefined.
+
+**Use the default for angular momentum and energy balance.** The direct rule retains the reference length L in the local shear lever arm. When the chord reaches length l, its end actions sum to zero force but can leave a net moment (l − L) X × Fᵦ. The reported elastic energy integrates local section energy. Its derivative generally differs from these direct end actions. Use `endActions` for world forces. The default uses a symmetric fit of both transverse director pairs and computes actions by virtual work. Under that convention the same rigid motion does no internal work.
+
+[Regression controls](../../functions/tests/timoshenko-corotation.test.ts) include [imposed poses](../../functions/tests/fixtures/chrono-timoshenko-imposed.csv) and [load histories](../../functions/tests/fixtures/chrono-timoshenko-mixed.csv). The full experiment used Project Chrono 10.0.0, the same two sections as above with Iy < Iz, lumped inertia, corotation and geometric stiffness enabled. In 78 imposed poses at lengths 0.6, 1 and 2 m, `GetAbsoluteRotation` and the rotational parts of `GetStateBlock` matched within 9.40e−16 in Euclidean norm. For `ComputeInternalForces`, negate the restoring loads and rotate each torque from node to world coordinates. The largest norm of the twelve action differences was 4.04e−13 in SI components. The largest residual internal moment was 1.965 N m in both native and compatibility runs, below 1.84e−14 N m with the default.
+
+The nonlinear static control loaded, reversed to −50% and unloaded the four cantilever meshes. The oblique case used (0.45, 0.35, −0.48) N and (−0.13, 0.17, 0.26) N m in world and tip axes respectively. Native free residuals stayed below 1.70e−11 with a 180-iteration cap. Use four load increments per target in PhysJS, at most 120 Newton iterations and absolute and relative tolerances of 1e−10. Across the 72 states both dense and sparse solvers gave these maximum Euclidean tip differences.
+
+| Loading | Displacement (m) | Rotation vector (rad) |
+| --- | ---: | ---: |
+| Mixed | 2.58e−12 | 5.38e−12 |
+| Transverse | 1.12e−13 | 1.69e−13 |
+| Oblique | 2.56e−12 | 8.20e−12 |
+
+For dynamic comparison also select [`rotaryRule: 'chrono-10'`](BEAM_ROTORS.md) on the model. Use the same implicit Euler settings as above, a 2 ms step, one, two and four members. For six steps apply (0, −2, 1.5) N in world axes and (0.2, 0, 0) N m at the tip in its own axes. Release for six more steps. Across 72 native states, the peak differences were 2.37e−13 m, 1.24e−10 rad, 2.35e−11 m/s and 1.26e−8 rad/s. This short pulse does not test long-time spin stability.
 
 ## Scope
 

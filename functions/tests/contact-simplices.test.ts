@@ -1,6 +1,6 @@
 import { expect, it } from 'bun:test';
 import { readFileSync } from 'node:fs';
-import { Worker } from 'node:worker_threads';
+import { withIslandWorkers } from './fixtures/island-pool';
 import {
   createWorld,
   addBody,
@@ -372,11 +372,7 @@ it('supports solver configuration in JSON and YAML and leaves omitted options ab
 });
 
 it('keeps mixed geometry, edited pairs and late worker merges bit-identical to serial stepping', async () => {
-  const workers = Array.from(
-    { length: 2 },
-    () => new Worker(new URL('./fixtures/island-worker.ts', import.meta.url))
-  );
-  try {
+  await withIslandWorkers(async (workers) => {
     for (const dims of [2, 3] as const) {
       const { w, pairs, v } = scene(dims, 6);
       const [x, y, z] = pairs;
@@ -420,9 +416,7 @@ it('keeps mixed geometry, edited pairs and late worker merges bit-identical to s
         expect(drainEvents(w)).toEqual(drainEvents(serial));
       }
     }
-  } finally {
-    await Promise.all(workers.map((worker) => worker.terminate()));
-  }
+  });
 }, 60000);
 
 function local(

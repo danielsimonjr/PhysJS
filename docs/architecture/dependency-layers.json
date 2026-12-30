@@ -1831,6 +1831,37 @@
           "axisPass"
         ]
       },
+      "functions/src/box-chain-slots.ts": {
+        "description": "box-chain-slots module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "BodyHandle",
+              "ChainHandle",
+              "ColliderHandle",
+              "World"
+            ]
+          }
+        ],
+        "exports": [
+          "initialShapeSlots",
+          "PlanarShapePool"
+        ],
+        "classes": [
+          "PlanarShapePool"
+        ],
+        "interfaces": [
+          "BoxShapeSlots"
+        ],
+        "functions": [
+          "initialShapeSlots"
+        ]
+      },
       "functions/src/box-contact-events.ts": {
         "description": "An enclosing rotated box can keep round objects paired for too long.",
         "externalDependencies": [],
@@ -2399,6 +2430,31 @@
             "typeOnly": true
           },
           {
+            "file": "./collision/contacts",
+            "imports": [
+              "colliderProxy"
+            ]
+          },
+          {
+            "file": "./collision/narrowphase",
+            "imports": [
+              "proximity"
+            ]
+          },
+          {
+            "file": "./collision/broadphase",
+            "imports": [
+              "aabbOverlap",
+              "contactAabb"
+            ]
+          },
+          {
+            "file": "./world/handles",
+            "imports": [
+              "activeCollider"
+            ]
+          },
+          {
             "file": "./world/observations",
             "imports": [
               "querySensorOverlaps"
@@ -2828,12 +2884,20 @@
             ]
           },
           {
+            "file": "./box-islands",
+            "imports": [
+              "BoxIslands"
+            ],
+            "typeOnly": true
+          },
+          {
             "file": "./joints/joints",
             "imports": [
               "buildJointRecord",
               "getJoint",
               "removeJoint",
-              "replaceJoint"
+              "replaceJoint",
+              "unlinkJoint"
             ]
           },
           {
@@ -3568,6 +3632,13 @@
             ]
           },
           {
+            "file": "./box-chain-slots",
+            "imports": [
+              "PlanarShapePool",
+              "BoxShapeSlots"
+            ]
+          },
+          {
             "file": "./box-discovery",
             "imports": [
               "SpatialDiscovery"
@@ -4008,6 +4079,32 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "./box-chain-slots",
+            "imports": [
+              "BoxShapeSlots"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./collision/contacts",
+            "imports": [
+              "colliderProxy"
+            ]
+          },
+          {
+            "file": "./collision/narrowphase",
+            "imports": [
+              "proximity"
+            ]
+          },
+          {
+            "file": "./collision/broadphase",
+            "imports": [
+              "aabbOverlap",
+              "contactAabb"
+            ]
+          },
+          {
             "file": "./box-islands",
             "imports": [
               "BoxIslandState"
@@ -4061,6 +4158,12 @@
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "./box-chain-slots",
+            "imports": [
+              "initialShapeSlots"
+            ]
+          },
           {
             "file": "./box-islands",
             "imports": [
@@ -5916,8 +6019,19 @@
             "file": "./tmeasy",
             "imports": [
               "tmeasyNormalForce",
+              "tmsimpleNormalForce",
               "TMeasyCurve",
-              "TMeasyModel"
+              "TMeasyModel",
+              "TMsimpleCurve",
+              "TMsimpleModel"
+            ],
+            "reExport": true
+          },
+          {
+            "file": "./tmsimple",
+            "imports": [
+              "estimateTMsimpleTire",
+              "TMsimpleEstimateOptions"
             ],
             "reExport": true
           },
@@ -5948,6 +6062,7 @@
             "imports": [
               "evaluateTire",
               "stepTMeasyTire",
+              "stepTMsimpleTire",
               "TireModel",
               "TireInput",
               "TireForces"
@@ -6028,6 +6143,14 @@
               "BoxIslandState",
               "BoxBodyEvent",
               "BoxSleepEvent"
+            ],
+            "reExport": true,
+            "typeOnly": true
+          },
+          {
+            "file": "./box-chain-slots",
+            "imports": [
+              "BoxShapeSlots"
             ],
             "reExport": true,
             "typeOnly": true
@@ -6588,8 +6711,13 @@
           "IslandJob",
           "IslandResult",
           "tmeasyNormalForce",
+          "tmsimpleNormalForce",
           "TMeasyCurve",
           "TMeasyModel",
+          "TMsimpleCurve",
+          "TMsimpleModel",
+          "estimateTMsimpleTire",
+          "TMsimpleEstimateOptions",
           "sampleTireFourPoint",
           "TireFourPointContact",
           "TireFourPointOptions",
@@ -6602,6 +6730,7 @@
           "TireEnvelopeOptions",
           "evaluateTire",
           "stepTMeasyTire",
+          "stepTMsimpleTire",
           "TireModel",
           "TireInput",
           "TireForces",
@@ -6630,6 +6759,7 @@
           "BoxIslandState",
           "BoxBodyEvent",
           "BoxSleepEvent",
+          "BoxShapeSlots",
           "BoxSensorEvent",
           "BoxSensorState",
           "BoxSweepState",
@@ -6976,8 +7106,13 @@
           "* from ./hydraulics",
           "* from ./hydraulic-step",
           "tmeasyNormalForce",
+          "tmsimpleNormalForce",
           "TMeasyCurve",
           "TMeasyModel",
+          "TMsimpleCurve",
+          "TMsimpleModel",
+          "estimateTMsimpleTire",
+          "TMsimpleEstimateOptions",
           "sampleTireFourPoint",
           "TireFourPointContact",
           "TireFourPointOptions",
@@ -6990,6 +7125,7 @@
           "TireEnvelopeOptions",
           "evaluateTire",
           "stepTMeasyTire",
+          "stepTMsimpleTire",
           "TireModel",
           "TireInput",
           "TireForces",
@@ -7019,6 +7155,7 @@
           "BoxIslandState",
           "BoxBodyEvent",
           "BoxSleepEvent",
+          "BoxShapeSlots",
           "BoxSensorEvent",
           "BoxSensorState",
           "BoxSweepState",
@@ -8866,7 +9003,7 @@
             "file": "./tmeasy",
             "imports": [
               "radialForce",
-              "TMeasyModel"
+              "TreadModel"
             ]
           }
         ],
@@ -8993,9 +9130,12 @@
             "file": "./tmeasy",
             "imports": [
               "checkTireRadius",
-              "checkedTMeasy",
-              "prepareTMeasy",
-              "TMeasyModel"
+              "checkedTread",
+              "hasTread",
+              "prepareTread",
+              "TMeasyModel",
+              "TMsimpleModel",
+              "TreadModel"
             ]
           },
           {
@@ -9017,7 +9157,8 @@
           "checkedTire",
           "patchForces",
           "evaluateTire",
-          "stepTMeasyTire"
+          "stepTMeasyTire",
+          "stepTMsimpleTire"
         ],
         "interfaces": [
           "TireInput",
@@ -9027,7 +9168,8 @@
           "checkedTire",
           "patchForces",
           "evaluateTire",
-          "stepTMeasyTire"
+          "stepTMeasyTire",
+          "stepTMsimpleTire"
         ]
       },
       "functions/src/tmeasy.ts": {
@@ -9052,29 +9194,68 @@
             "file": "./tires",
             "imports": [
               "TireForces",
-              "TireInput"
+              "TireInput",
+              "TireModel"
             ],
             "typeOnly": true
           }
         ],
         "workspaceDependencies": [],
         "exports": [
-          "checkedTMeasy",
+          "hasTread",
+          "checkedTread",
           "checkTireRadius",
           "radialForce",
           "tmeasyNormalForce",
-          "prepareTMeasy"
+          "tmsimpleNormalForce",
+          "prepareTread"
         ],
         "interfaces": [
+          "TMsimpleCurve",
           "TMeasyCurve",
-          "TMeasyModel"
+          "TMeasyModel",
+          "TMsimpleModel"
         ],
         "functions": [
-          "checkedTMeasy",
+          "hasTread",
+          "checkedTread",
           "checkTireRadius",
           "radialForce",
           "tmeasyNormalForce",
-          "prepareTMeasy"
+          "tmsimpleNormalForce",
+          "prepareTread"
+        ]
+      },
+      "functions/src/tmsimple.ts": {
+        "description": "Per-unit-load slopes, peak and sliding forces at one and two times",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./continuum/common",
+            "imports": [
+              "fields",
+              "scalar"
+            ]
+          },
+          {
+            "file": "./tmeasy",
+            "imports": [
+              "checkedTread",
+              "checkTireRadius",
+              "TMsimpleCurve"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "estimateTMsimpleTire"
+        ],
+        "interfaces": [
+          "TMsimpleEstimateOptions"
+        ],
+        "functions": [
+          "estimateTMsimpleTire"
         ]
       },
       "functions/src/track-drive.ts": {
@@ -10150,6 +10331,58 @@
           "columnBodies"
         ]
       },
+      "functions/src/vehicle-oil.ts": {
+        "description": "End and interval-mean temperature increments for a scalar decay mode",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./continuum/common",
+            "imports": [
+              "fields",
+              "scalar"
+            ]
+          },
+          {
+            "file": "./joints/clutch-thermal",
+            "imports": [
+              "gearboxPack",
+              "packCount"
+            ]
+          },
+          {
+            "file": "./joints/shaft-gearbox",
+            "imports": [
+              "checkGearboxHistory"
+            ]
+          },
+          {
+            "file": "./joints/torque-converter",
+            "imports": [
+              "checkOilHistory"
+            ]
+          },
+          {
+            "file": "./multibody/model",
+            "imports": [
+              "Multibody"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "circulationRate",
+          "circulateOil"
+        ],
+        "interfaces": [
+          "OilCirculation"
+        ],
+        "functions": [
+          "circulationRate",
+          "circulateOil"
+        ]
+      },
       "functions/src/vehicle-powertrain.ts": {
         "description": "vehicle-powertrain module",
         "externalDependencies": [],
@@ -10239,10 +10472,18 @@
           {
             "file": "./joints/torque-converter",
             "imports": [
+              "checkOilHistory",
               "TorqueConverterMap",
               "TorqueConverterState"
-            ],
-            "typeOnly": true
+            ]
+          },
+          {
+            "file": "./vehicle-oil",
+            "imports": [
+              "circulateOil",
+              "circulationRate",
+              "OilCirculation"
+            ]
           },
           {
             "file": "./multibody/loops",
@@ -10932,9 +11173,9 @@
           {
             "file": "./tmeasy",
             "imports": [
-              "prepareTMeasy",
+              "prepareTread",
               "radialForce",
-              "TMeasyModel"
+              "TreadModel"
             ]
           },
           {
@@ -11159,7 +11400,8 @@
             "file": "./tmeasy",
             "imports": [
               "checkTireRadius",
-              "prepareTMeasy",
+              "hasTread",
+              "prepareTread",
               "radialForce"
             ]
           },
@@ -11875,6 +12117,49 @@
           "chainSettings",
           "acceptChainRay",
           "acceptChainContact"
+        ]
+      },
+      "functions/src/collision/character-box.ts": {
+        "description": "Ordered character contacts for parallel box faces. Unlike the reduced rigid",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./pose",
+            "imports": [
+              "directionToLocal",
+              "pointToLocal",
+              "pointToWorld",
+              "Pose"
+            ]
+          },
+          {
+            "file": "./vector",
+            "imports": [
+              "add",
+              "cross",
+              "dot",
+              "neg",
+              "scale",
+              "sub",
+              "Vec"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "NumericInput"
+            ]
+          }
+        ],
+        "exports": [
+          "parallelBoxPatch"
+        ],
+        "functions": [
+          "parallelBoxPatch"
         ]
       },
       "functions/src/collision/compound-faces.ts": {
@@ -13505,6 +13790,12 @@
             "imports": [
               "moverSlop",
               "CollisionPlane"
+            ]
+          },
+          {
+            "file": "./character-box",
+            "imports": [
+              "parallelBoxPatch"
             ]
           },
           {
@@ -16743,11 +17034,139 @@
           "cornerLaw"
         ]
       },
+      "functions/src/continuum/cosserat-fiber.ts": {
+        "description": "Cyclic permutations of (a,b,b), with weights as fractions of triangle area.",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../world/validate",
+            "imports": [
+              "readValue"
+            ]
+          },
+          {
+            "file": "./common",
+            "imports": [
+              "fields",
+              "scalar"
+            ]
+          },
+          {
+            "file": "./nonlinear",
+            "imports": [
+              "InvalidDeformation"
+            ]
+          },
+          {
+            "file": "./cosserat-matrix",
+            "imports": [
+              "principal",
+              "rigidityMatrix"
+            ]
+          },
+          {
+            "file": "./cosserat",
+            "imports": [
+              "CosseratHistory",
+              "CosseratResponse"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./frame",
+            "imports": [
+              "BeamSectionProperties"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "fiberLaw",
+          "cosseratFiberProperties",
+          "validateFiberHistory",
+          "fiberTrial",
+          "cosseratFiberSectionResponse"
+        ],
+        "interfaces": [
+          "CosseratFiberMaterial",
+          "CosseratFiberSection",
+          "CosseratFiber",
+          "CosseratFiberResponse",
+          "CosseratFiberLaw"
+        ],
+        "functions": [
+          "fiberLaw",
+          "cosseratFiberProperties",
+          "validateFiberHistory",
+          "fiberTrial",
+          "cosseratFiberSectionResponse"
+        ]
+      },
+      "functions/src/continuum/cosserat-matrix.ts": {
+        "description": "Equilibrate forces and moments independently before factoring the",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./cosserat",
+            "imports": [
+              "CosseratLaw",
+              "CosseratResponse"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "../world/validate",
+            "imports": [
+              "readValue"
+            ]
+          },
+          {
+            "file": "./nonlinear",
+            "imports": [
+              "InvalidDeformation"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "principal",
+          "rigidityMatrix",
+          "spanLaw",
+          "matrixTrial"
+        ],
+        "functions": [
+          "principal",
+          "rigidityMatrix",
+          "spanLaw",
+          "matrixTrial"
+        ]
+      },
       "functions/src/continuum/cosserat.ts": {
         "description": "cosserat module",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "./cosserat-fiber",
+            "imports": [
+              "fiberLaw",
+              "fiberTrial",
+              "validateFiberHistory",
+              "CosseratFiber",
+              "CosseratFiberSection",
+              "CosseratFiberLaw"
+            ]
+          },
+          {
+            "file": "./cosserat-matrix",
+            "imports": [
+              "matrixTrial",
+              "rigidityMatrix"
+            ]
+          },
           {
             "file": "./spline-geometry",
             "imports": [
@@ -16777,6 +17196,7 @@
         "workspaceDependencies": [],
         "exports": [
           "cosseratLaw",
+          "cosseratWidth",
           "validateCosseratHistory",
           "cosseratTrial",
           "cosseratSectionResponse"
@@ -16790,6 +17210,7 @@
         ],
         "functions": [
           "cosseratLaw",
+          "cosseratWidth",
           "validateCosseratHistory",
           "cosseratTrial",
           "cosseratSectionResponse"
@@ -18750,6 +19171,37 @@
         ],
         "constants": [
           "edges"
+        ]
+      },
+      "functions/src/continuum/section-differential.ts": {
+        "description": "First variation of resultants used in the independent moment transfer.",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./beam-differential",
+            "imports": [
+              "beamDifferential",
+              "Vector"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./cosserat",
+            "imports": [
+              "CosseratResponse"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "resultantJets",
+          "sectionEnergy"
+        ],
+        "functions": [
+          "resultantJets",
+          "sectionEnergy"
         ]
       },
       "functions/src/continuum/shell-capsule.ts": {
@@ -21824,6 +22276,25 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "./cosserat-fiber",
+            "imports": [
+              "cosseratFiberSectionResponse",
+              "cosseratFiberProperties",
+              "CosseratFiberMaterial",
+              "CosseratFiberSection",
+              "CosseratFiberResponse",
+              "CosseratFiber",
+              "CosseratFiberLaw"
+            ],
+            "reExport": true
+          },
+          {
+            "file": "./cosserat-matrix",
+            "imports": [
+              "spanLaw"
+            ]
+          },
+          {
             "file": "./spline-inertia",
             "imports": [
               "lineInertia",
@@ -21892,6 +22363,7 @@
             "file": "./cosserat",
             "imports": [
               "cosseratLaw",
+              "cosseratWidth",
               "validateCosseratHistory",
               "CosseratBeam",
               "CosseratResponse"
@@ -21909,6 +22381,7 @@
             "imports": [
               "cosseratSectionResponse",
               "CosseratBeam",
+              "CosseratMatrix",
               "CosseratHistory",
               "CosseratPlasticity",
               "CosseratResponse"
@@ -22035,6 +22508,13 @@
         ],
         "workspaceDependencies": [],
         "exports": [
+          "cosseratFiberSectionResponse",
+          "cosseratFiberProperties",
+          "CosseratFiberMaterial",
+          "CosseratFiberSection",
+          "CosseratFiberResponse",
+          "CosseratFiber",
+          "CosseratFiberLaw",
           "spatialBeamMass",
           "SpatialBeamMass",
           "DistributedInertia",
@@ -22048,6 +22528,7 @@
           "SplineStation",
           "cosseratSectionResponse",
           "CosseratBeam",
+          "CosseratMatrix",
           "CosseratHistory",
           "CosseratPlasticity",
           "CosseratResponse",
@@ -22069,6 +22550,13 @@
           "spatialBeamSection"
         ],
         "reExported": [
+          "cosseratFiberSectionResponse",
+          "cosseratFiberProperties",
+          "CosseratFiberMaterial",
+          "CosseratFiberSection",
+          "CosseratFiberResponse",
+          "CosseratFiber",
+          "CosseratFiberLaw",
           "spatialBeamMass",
           "SpatialBeamMass",
           "DistributedInertia",
@@ -22082,6 +22570,7 @@
           "SplineStation",
           "cosseratSectionResponse",
           "CosseratBeam",
+          "CosseratMatrix",
           "CosseratHistory",
           "CosseratPlasticity",
           "CosseratResponse",
@@ -22126,6 +22615,13 @@
         ],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "./section-differential",
+            "imports": [
+              "resultantJets",
+              "sectionEnergy"
+            ]
+          },
           {
             "file": "./spline-geometry",
             "imports": [
@@ -22736,6 +23232,13 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "./section-differential",
+            "imports": [
+              "resultantJets",
+              "sectionEnergy"
+            ]
+          },
+          {
             "file": "../multibody/spherical",
             "imports": [
               "rotationVector"
@@ -22745,6 +23248,7 @@
             "file": "./cosserat",
             "imports": [
               "cosseratTrial",
+              "cosseratWidth",
               "CosseratResponse"
             ]
           },
@@ -26416,6 +26920,7 @@
         "exports": [
           "addJoint",
           "buildJointRecord",
+          "unlinkJoint",
           "removeJoint",
           "getJoint",
           "updateHingeAngles",
@@ -26450,6 +26955,7 @@
         "functions": [
           "addJoint",
           "buildJointRecord",
+          "unlinkJoint",
           "removeJoint",
           "getJoint",
           "updateHingeAngles",
@@ -27126,6 +27632,7 @@
             "file": "../continuum/common",
             "imports": [
               "fields",
+              "finite",
               "scalar",
               "vector"
             ]
@@ -27134,6 +27641,13 @@
             "file": "../world/validate",
             "imports": [
               "readValue"
+            ]
+          },
+          {
+            "file": "./clutch-thermal",
+            "imports": [
+              "compileThermal",
+              "ClutchThermalOptions"
             ]
           },
           {
@@ -27165,6 +27679,7 @@
           }
         ],
         "exports": [
+          "checkOilHistory",
           "evaluateTorqueConverter",
           "compileTorqueConverter",
           "converterLoad",
@@ -27180,6 +27695,7 @@
           "TorqueConverterState"
         ],
         "functions": [
+          "checkOilHistory",
           "evaluateTorqueConverter",
           "compileTorqueConverter",
           "converterLoad",
@@ -27418,6 +27934,12 @@
               "fields",
               "scalar",
               "finite"
+            ]
+          },
+          {
+            "file": "../joints/torque-converter",
+            "imports": [
+              "checkOilHistory"
             ]
           },
           {
@@ -32689,7 +33211,10 @@
       {
         "members": [
           "functions/src/continuum/beam-checkpoint.ts",
+          "functions/src/continuum/cosserat-fiber.ts",
+          "functions/src/continuum/cosserat-matrix.ts",
           "functions/src/continuum/cosserat.ts",
+          "functions/src/continuum/section-differential.ts",
           "functions/src/continuum/spatial-beam.ts",
           "functions/src/continuum/spatial-element.ts",
           "functions/src/continuum/spline-element.ts",
@@ -32826,6 +33351,7 @@
           "functions/src/vehicle-axle.ts",
           "functions/src/vehicle-cardan.ts",
           "functions/src/vehicle-column.ts",
+          "functions/src/vehicle-oil.ts",
           "functions/src/vehicle-shafts.ts",
           "functions/src/vehicle-spin.ts",
           "functions/src/vehicle-steering.ts",
@@ -32982,6 +33508,7 @@
         "functions/src/articulated-track.ts",
         "functions/src/box-awake.ts",
         "functions/src/box-axis-impulse.ts",
+        "functions/src/box-chain-slots.ts",
         "functions/src/box-contact-events.ts",
         "functions/src/box-contacts.ts",
         "functions/src/box-continuous.ts",
@@ -33038,6 +33565,7 @@
         "functions/src/tire-four-point.ts",
         "functions/src/tires.ts",
         "functions/src/tmeasy.ts",
+        "functions/src/tmsimple.ts",
         "functions/src/track-drive.ts",
         "functions/src/tracks.ts",
         "functions/src/urdf-coupled.ts",
@@ -33048,6 +33576,7 @@
         "functions/src/vehicle-axle.ts",
         "functions/src/vehicle-cardan.ts",
         "functions/src/vehicle-column.ts",
+        "functions/src/vehicle-oil.ts",
         "functions/src/vehicle-powertrain.ts",
         "functions/src/vehicle-shafts.ts",
         "functions/src/vehicle-spin.ts",
@@ -33069,6 +33598,7 @@
         "functions/src/collision/broadphase.ts",
         "functions/src/collision/chain-patch.ts",
         "functions/src/collision/chain.ts",
+        "functions/src/collision/character-box.ts",
         "functions/src/collision/compound-faces.ts",
         "functions/src/collision/contact-simplex.ts",
         "functions/src/collision/contacts.ts",
@@ -33141,6 +33671,8 @@
         "functions/src/continuum/cohesive.ts",
         "functions/src/continuum/common.ts",
         "functions/src/continuum/corotational.ts",
+        "functions/src/continuum/cosserat-fiber.ts",
+        "functions/src/continuum/cosserat-matrix.ts",
         "functions/src/continuum/cosserat.ts",
         "functions/src/continuum/coupling.ts",
         "functions/src/continuum/drucker-prager.ts",
@@ -33163,6 +33695,7 @@
         "functions/src/continuum/plastic.ts",
         "functions/src/continuum/probe-coupling.ts",
         "functions/src/continuum/quadratic-tetra.ts",
+        "functions/src/continuum/section-differential.ts",
         "functions/src/continuum/shell-capsule.ts",
         "functions/src/continuum/shell-contact.ts",
         "functions/src/continuum/shell-coupling.ts",

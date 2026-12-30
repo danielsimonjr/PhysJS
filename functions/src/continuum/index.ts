@@ -189,6 +189,9 @@ export { softClusterFrame } from './soft-cluster-frame';
 export {
   addSoftClusterJoint,
   getSoftClusterJointControl,
+  getSoftClusterJointState,
+  restoreSoftClusterJointState,
+  type SoftClusterJointState,
   setSoftClusterJointMotor,
   setSoftClusterJointLimits,
   removeSoftClusterJoint,

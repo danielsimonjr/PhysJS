@@ -1,0 +1,27 @@
+version: 1
+world: { dims: 2, gravity: [0, 0] }
+assets:
+  - id: drum
+    body: { type: dynamic, mass: 2, inertia: [2] }
+instances:
+  - id: rotor
+    asset: drum
+softBodies:
+  - id: base
+    mesh:
+      type: mesh
+      positions: [[-1, 0], [1, 0], [0, -1], [0, 1], [10, 10]]
+softClusters:
+  - id: mount
+    body: base
+    particles: [0, 1, 2, 3]
+    pinned: true
+softClusterJoints:
+  - id: shaft
+    cluster: mount
+    body: rotor
+    type: revolute
+    continuousAngle: true
+    warmStart: true
+    limits: [-12.566370614359172, 12.816370614359172]
+    motor: { speed: 12, damping: 1000000, maxEffort: 1000000 }

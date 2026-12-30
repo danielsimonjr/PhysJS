@@ -956,6 +956,34 @@ The [tests](../../functions/tests/box-contact-overflow.test.ts) load a dynamic h
 
 Across all 62 samples both steppers stayed within 0.00000013 m, 0.0000034 m/s and 0.0008 N of the native positions, velocities and joint forces. Errors were below 0.000006 N s for the final pass, 0.0000032 N s for the native total and 0.000003 N s for the impulse estimated independently from the spoke's mass and velocity change. Restarts on the other stepper after frames 10 and 12 reproduced the final checksums and per-point readings.
 
+#### Ordered hit events
+
+Set `reportHitEvents: true` with `constraintOrder: 'box'` to read frame-end impacts in Box order. This adds a separate `hitEvents` list to the replay. The solver, world checksum and [ordinary PhysJS reports](COLLIDERS.md#impact-comparisons) are independent of the switch.
+
+```ts
+import { readFileSync } from 'node:fs';
+import { replayBoxRecording } from '@danielsimonjr/physjs';
+
+const replay = replayBoxRecording(readFileSync('functions/tests/fixtures/ordered-hits-2.b3rec'), {
+  constraintOrder: 'box',
+  reportHitEvents: true,
+});
+for (const hit of replay.hitEvents) {
+  console.log(hit.frame, hit.shapeIdA, hit.userMaterialIdA, hit.point, hit.approachSpeed);
+}
+```
+
+A hit requires at least one shape with hit events enabled. A point must approach strictly faster than the current world threshold and receive positive total normal impulse in the frame. This includes a speculative impact confirmed on a later substep. Among qualifying points, the fastest wins. A native mesh contact produces a single hit even when multiple triangles contributed to the impulse. Subscriptions for begin/end reports are independent.
+
+- `frame` starts at one. Hits within a frame follow increasing `contactSlot`, the zero-based broadphase index. Slots can be reused. The reports include PhysJS body and collider handles, and full `shapeIdA` and `shapeIdB` bigints for bound shapes. Box3D adds `userMaterialIdA` and `userMaterialIdB` from the selected point.
+- The normal points from A to B at detection. Geometry dispatch chooses the reference shape. For like shapes Box2D starts with the lower native shape index. Box3D starts with the target found by the moved proxy. The replay retains this orientation across slot reuse and restores it from the contact list of a loaded world. Older PhysJS checkpoints lack the saved orientation and use collider order for existing like-shaped spatial contacts.
+- The world-space point uses the anchors at detection, translated with the centers of mass to the end of the frame. [Box2D](https://github.com/erincatto/box2d/blob/v3.2.0/src/solver.c) uses A's anchor unless B alone is static. [Box3D](https://github.com/erincatto/box3d/blob/v0.1.0/src/solver.c) averages the two translated anchors. Both point and normal are XYZ triples. `approachSpeed` measures initial relative normal speed in m/s.
+- To resume from retained frame `i`, include `hitSpeedThreshold: replay.hitThresholdHistory.get(i)!` alongside the matching world snapshot and shape bindings. New shapes and subscription changes then use the correct threshold. This map follows the recording capacity. The hit list spans the complete replay. With reports disabled both are empty.
+
+The [eight-lane controls](../../functions/tests/fixtures/ordered-hits.txt) start from empty and loaded worlds in Box2D 3.2.0 and Box3D 0.1.0. In each 10 ms frame the bodies receive prescribed velocities with one, two or four substeps. The runs change thresholds and subscriptions, temporarily disable a body and exchange two shape slots. A pair with a 12 mm gap approached at 4 m/s. Box2D confirmed a speculative hit on frame one at X = 0.522 m. Box3D required actual contact for those spheres. In another lane the moving pair's detection point was (0.5, 20) m. The first hit was at (0.530661, 20.02) m in 2D and (0.53, 20.02) m in 3D.
+
+The [mesh recording](../../functions/tests/fixtures/ordered-hits-2.b3rec) places a horizontal capsule across a diagonal seam. It approaches at 3 m/s with spin alternating between ±2 rad/s. The faster endpoint reaches 4 m/s, so the selected material alternates between `0x8000000000000321n` and `0xfedcba9876543210n`. The [tests](../../functions/tests/box-hits.test.ts) compare 184 hits across 42 frames, including this six-frame sequence. All reported slots, shape IDs and applicable material IDs agreed. Maximum component errors were below 0.51 µm in position and 0.12 µm/s in approach speed. These bounds cover the measured scenes. Ties in approach speed, proxy allocation, recycled manifolds and differences near the threshold can change the selected point or order. Native contact generations are unavailable.
+
 #### Simultaneous pair allocation
 
 With `constraintOrder: 'box'`, disabling a body retires its newest contacts first. Releasing a contact returns its slot to a stack for reuse. The loaded image supplies the relative ages through each body's contact list. New pairs take slots before this step's geometric separations release their slots. Newly touching contacts compete for regular graph colours in ascending slot order, then enter the serial overflow list.

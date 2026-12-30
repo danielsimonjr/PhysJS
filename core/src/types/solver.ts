@@ -155,6 +155,9 @@ export interface SolverState {
       readonly pairs: readonly {
         /** Broadphase slot. Contact transitions run in increasing slot order. */
         readonly slot?: number;
+        /** In ordered Box3D replay the higher handle was the first contact
+         * endpoint before dispatch by shape type. Omitted on older captures. */
+        readonly reversed?: true;
         readonly colliderA: ColliderHandle;
         readonly colliderB: ColliderHandle;
       }[];

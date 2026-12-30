@@ -36,6 +36,7 @@ import {
   type BoxCustomFilter,
 } from './box-filters';
 import { orderedContacts, BoxContactEvents, type BoxContactState } from './box-contact-events';
+import { BoxHits, type BoxHitEvent } from './box-hits';
 import { BoxEvents, type BoxSubscriptions } from './box-events';
 import { sweepPass, type SweepPass } from './collision/contact-simplex';
 import { deferredSweeps } from './box-continuous';
@@ -176,6 +177,8 @@ export interface BoxReplayOptions {
   readonly reportJointReactions?: boolean;
   /** Record native and physically transferred normal impulses on ordered frames. */
   readonly reportContactImpulses?: boolean;
+  /** Reconstruct native hit events in ordered replay. Ordinary events are unchanged. */
+  readonly reportHitEvents?: boolean;
   /** Normalized Euler for native turns or the default exponential map. */
   readonly rotationIntegration?: 'exponential' | 'box';
   /** Native IDs exempt from the angular speed cap at the start of replay. */
@@ -508,6 +511,7 @@ export function checkBoxOrder(
     | 'wheelReplay'
     | 'distanceReplay'
     | 'reportJointReactions'
+    | 'reportHitEvents'
     | 'weldSolver'
     | 'rotationIntegration'
     | 'continuousResponse'
@@ -522,6 +526,10 @@ export function checkBoxOrder(
     throw new RangeError('invalid Box joint reaction setting');
   if (options.reportJointReactions && options.constraintOrder !== 'box')
     throw new RangeError('joint reaction reports require ordered Box' + dims + 'D replay');
+  if (options.reportHitEvents !== undefined && typeof options.reportHitEvents !== 'boolean')
+    throw new TypeError('expected a boolean hit event setting');
+  if (options.reportHitEvents && options.constraintOrder !== 'box')
+    throw new RangeError('hit event reports require ordered Box replay');
   const { distanceReplay } = options;
   if (
     distanceReplay !== undefined &&
@@ -1192,6 +1200,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
     options.contactSubscriptions === 'creation'
       ? new BoxContactEvents(world, shapeParts, surfaces, accepts, options.contactState, discovery)
       : undefined;
+  const hits = options.reportHitEvents ? new BoxHits(world, shapeFilters, surfaces) : undefined;
   const events = new BoxEvents(
     world,
     shapeParts,
@@ -1283,10 +1292,20 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
       }),
       ...(masses.inertia.pending.size && { [cachedConstraintInertia]: masses.inertia.pending }),
       ...events.hooks(),
-      ...(destination === world && impulses && { [recordBoxImpulses]: impulses.record }),
+      ...(destination === world &&
+        (impulses || hits) && {
+          [recordBoxImpulses]: (points: SolverBatch['points'], compression: boolean) => {
+            impulses?.record(points, compression);
+            hits?.record(points);
+          },
+        }),
       ...(mixed && {
-        [allocatedContacts]: (current: World) =>
-          contacts ?? orderedContacts(current, shapeParts, surfaces, accepts, discovery),
+        [allocatedContacts]: (current: World) => {
+          const active =
+            contacts ?? orderedContacts(current, shapeParts, surfaces, accepts, discovery);
+          if (hits) hits.contacts = active;
+          return active;
+        },
       }),
       ...(patches && { [mixContactPatches]: patches }),
       ...joints.hooks(
@@ -1358,6 +1377,8 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
   if (new Set(bodies.values()).size !== bodies.size) throw new RangeError('duplicate body binding');
   const hashes: bigint[] = [];
   let hitSpeedThreshold = options.hitSpeedThreshold ?? 1;
+  const hitThresholdHistory = new Map<number, number>();
+  if (hits) hitThresholdHistory.set(0, hitSpeedThreshold);
   if (!Number.isFinite(hitSpeedThreshold) || hitSpeedThreshold < 0)
     throw new RangeError('invalid hit threshold');
   let continuous = options.continuous ?? true;
@@ -1459,11 +1480,16 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
             orderedSweeps ? discovery : undefined,
             islands
           );
+          hits?.finish(afterFrame + 1);
           islands?.finish(frameDuration);
           if (frameSensors) events.sampleSensors(afterFrame + 1, crossings, ordered);
           discovery?.finish();
           masses.inertia.finishFrame();
           const { index } = recordFrame(world, history);
+          if (hits) {
+            hitThresholdHistory.set(index, hitSpeedThreshold);
+            hitThresholdHistory.delete(index - history.capacity);
+          }
           if (impulses) {
             contactImpulseHistory.set(index, impulses.finish());
             contactImpulseHistory.delete(index - history.capacity);
@@ -1730,6 +1756,10 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
     subscriptionHistory,
     contactHistory,
     contactImpulseHistory,
+    ...(options.reportHitEvents !== undefined && { reportHitEvents: options.reportHitEvents }),
+    hitEvents: hits?.events ?? ([] as BoxHitEvent[]),
+    hitSpeedThreshold,
+    hitThresholdHistory,
     sensorHistory,
     sensorStateHistory,
     sweepStateHistory,

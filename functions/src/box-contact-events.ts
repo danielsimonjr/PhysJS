@@ -188,23 +188,29 @@ export class BoxContactEvents {
     const fresh: Pair[] = [];
     for (const [key, { colliderA, colliderB }] of this.pairs)
       if (!kept.has(key)) fresh.push({ colliderA, colliderB });
-    if (fresh.length > 1) {
-      if (this.world.dims === 2) {
-        const ids = new Map<ColliderHandle, number>();
-        for (const [key, handles] of this.parts)
-          for (const h of handles) ids.set(h, Number(key >> 32n));
-        const id = (h: ColliderHandle) => ids.get(h) ?? h;
-        fresh.sort((p, q) => {
-          const a = id(p.colliderA),
-            b = id(p.colliderB),
-            c = id(q.colliderA),
-            d = id(q.colliderB);
-          return Math.min(a, b) - Math.min(c, d) || Math.max(a, b) - Math.max(c, d);
-        });
-      } else this.discovery?.sort(fresh);
+    const reversed =
+      fresh.length && this.world.dims === 3 ? this.discovery?.sort(fresh) : undefined;
+    if (fresh.length > 1 && this.world.dims === 2) {
+      const ids = new Map<ColliderHandle, number>();
+      for (const [key, handles] of this.parts)
+        for (const h of handles) ids.set(h, Number(key >> 32n));
+      const id = (h: ColliderHandle) => ids.get(h) ?? h;
+      fresh.sort((p, q) => {
+        const a = id(p.colliderA),
+          b = id(p.colliderB),
+          c = id(q.colliderA),
+          d = id(q.colliderB);
+        return Math.min(a, b) - Math.min(c, d) || Math.max(a, b) - Math.max(c, d);
+      });
     }
     // Broadphase insertions precede geometric separations.
-    for (const p of fresh) pairs.push({ ...p, slot: free.pop() ?? next++ });
+    for (const p of fresh) {
+      pairs.push({
+        ...p,
+        slot: free.pop() ?? next++,
+        ...(reversed?.has(p) && { reversed: true as const }),
+      });
+    }
     for (const slot of released.sort((a, b) => a - b)) free.push(slot);
     return {
       bounds: this.bounds,

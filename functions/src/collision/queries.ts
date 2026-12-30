@@ -219,7 +219,7 @@ function placedShape(
   const box = isHalfSpace(local)
     ? halfSpaceBounds(local, pose, margin)
     : poseAabb(pose, kernelOf(local).halfExtents(local), margin);
-  return { probe: shapeProxy(local, pose), box, pose };
+  return { probe: shapeProxy(local, pose), box, pose, local };
 }
 
 /**
@@ -324,7 +324,12 @@ export function characterContactPatches(
   margin: number
 ) {
   if (!Number.isFinite(margin) || margin < 0) throw new RangeError('invalid character margin');
-  const { probe, box, pose } = placedShape(world, shape, position, options.rotation, margin);
+  const {
+    probe,
+    box,
+    pose,
+    local: mover,
+  } = placedShape(world, shape, position, options.rotation, margin);
   if (probe.halfSpace) throw new RangeError('expected a finite character shape');
   const out = [];
   for (const { collider, c, target, near } of moverContacts(world, probe, box, options, margin)) {
@@ -332,10 +337,10 @@ export function characterContactPatches(
     if (world.dims === 2) n[2] = 0;
     const normal = unit(n, COLLISION_DEFAULTS.tolerance);
     if (!normal) continue;
-    if (shape.type === 'box' && c.shape.type === 'box' && target.pose) {
+    if (mover.type === 'box' && c.shape.type === 'box' && target.pose) {
       const ordered = parallelBoxPatch(
         pose,
-        shape.halfExtents,
+        mover.halfExtents,
         target.pose,
         c.shape.halfExtents,
         normal
@@ -351,7 +356,7 @@ export function characterContactPatches(
     }));
     // A face is traversed in its local plane so changing the scene orientation
     // does not change which corner first accelerates the obstacle.
-    if (contacts.length > 1 && (shape.type === 'rectangle' || shape.type === 'box')) {
+    if (contacts.length > 1 && (mover.type === 'rectangle' || mover.type === 'box')) {
       const local = directionToLocal(pose, normal);
       const k = local.reduce((best, x, j) => (Math.abs(x) > Math.abs(local[best]!) ? j : best), 0);
       // In 2D follow the oriented edge. A spatial box uses the same corner

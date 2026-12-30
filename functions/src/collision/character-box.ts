@@ -1,8 +1,9 @@
+import type { NumericInput } from '@danielsimonjr/physjs-core';
 import { directionToLocal, pointToLocal, pointToWorld, type Pose } from './pose';
 import { add, cross, dot, neg, scale, sub, type Vec } from './vector';
 
 /** List the corners in the face's native local plane, independent of its sign. */
-function face(pose: Pose, half: Vec, normal: Vec) {
+function face(pose: Pose, half: NumericInput, normal: Vec) {
   const n = directionToLocal(pose, normal);
   const axis = n.findIndex((x) => Math.abs(x) > 1 - 1e-12);
   if (axis < 0) return;
@@ -36,9 +37,9 @@ function face(pose: Pose, half: Vec, normal: Vec) {
  */
 export function parallelBoxPatch(
   character: Pose,
-  characterHalf: Vec,
+  characterHalf: NumericInput,
   obstacle: Pose,
-  obstacleHalf: Vec,
+  obstacleHalf: NumericInput,
   normal: Vec
 ) {
   const a = face(character, characterHalf, normal);

@@ -288,6 +288,14 @@ function bodyState(
     torque = loads.angular();
   const worldCenter = pose.vec();
   const damping = r.atOffset(sim + l.damping);
+  // maxExtent precedes damping in Box2D. The spatial layout also
+  // has a separate angular speed limit after the three components.
+  let sleepExtent: number[] | undefined;
+  if (orderedSleep) {
+    const extent = r.atOffset(sim + l.damping - (r.planar ? 4 : 16));
+    sleepExtent = r.planar ? [extent.number()] : extent.vec();
+    if (sleepExtent.some((x) => x < 0)) throw new RangeError('invalid Box sleep extents');
+  }
   const sleep = r.atOffset(base + l.sleep);
   const sleepThreshold = sleep.number(),
     sleepTimer = sleep.number();
@@ -351,6 +359,7 @@ function bodyState(
     canSleep: !!(flags & (r.planar ? 0x800 : 0x2000)),
     sleepThreshold,
     sleepTimer,
+    sleepExtent,
     safetyFactor,
     asleep: setIndex >= 3,
     awakeIndex: setIndex === 2 ? local : undefined,
@@ -1270,6 +1279,7 @@ function restore(
   const fastRotation = new Set<bigint>();
   const safetyFactors = new Map<bigint, number>();
   const bodySlots = new Map<number, BodyHandle>();
+  const extents = new Map<BodyHandle, readonly number[]>();
   const sleepStates: { slot: number; timer: number; asleep: boolean }[] = [];
   const shapeParts = new Map<bigint, ColliderHandle[]>();
   const orderedSweeps = sensorTiming === 'box' || sweepOrder === 'box' || sleepOrder === 'box';
@@ -1288,6 +1298,7 @@ function restore(
     const body = bodyState(r, sets, i, base, sleepOrder === 'box');
     const handle = addBody(world, body.descriptor);
     bodySlots.set(i, handle);
+    if (body.sleepExtent) extents.set(handle, body.sleepExtent);
     if (awakeBodies && body.awakeIndex !== undefined) awakeBodies[body.awakeIndex] = handle;
     const kinematic = sleepOrder === 'box' && body.descriptor.type === 'kinematic-velocity';
     if (sleepOrder === 'box' && body.descriptor.type === 'static')
@@ -1441,17 +1452,20 @@ function restore(
     ? {
         dims: r.dims,
         ...(sleepOrder === 'box' && {
-          sleep: readIslands(
-            r,
-            data,
-            sets,
-            setPool,
-            bodySlots,
-            kinematics,
-            statics,
-            islandPool,
-            pendingSplit
-          ),
+          sleep: {
+            extents,
+            ...readIslands(
+              r,
+              data,
+              sets,
+              setPool,
+              bodySlots,
+              kinematics,
+              statics,
+              islandPool,
+              pendingSplit
+            ),
+          },
         }),
         bodyShapes: bodyShapes!,
         ...(launchBounds.size && { launchBounds }),

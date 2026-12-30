@@ -225,6 +225,7 @@ export class BoxMass {
   readonly inertia: BoxInertia;
   readonly inactiveGravityScales: Map<BodyHandle, number>;
   onReframe?: (body: BodyHandle) => void;
+  onExtent?: (body: BodyHandle, update: boolean) => void;
   constructor(
     private readonly world: World,
     frames?: ReadonlyMap<BodyHandle, BoxBodyFrame>,
@@ -304,6 +305,7 @@ export class BoxMass {
 
   edit<T>(body: BodyHandle, update: boolean, edit: () => T) {
     const world = this.world;
+    this.onExtent?.(body, update);
     if (getBodyType(world, body) !== 'dynamic') return edit();
     const slot = requireSlot(world.bodies, body);
     const { fields } = world.bodies;
@@ -465,6 +467,7 @@ export class BoxMass {
   }
 
   rebuild(body: BodyHandle) {
+    this.onExtent?.(body, true);
     if (getBodyType(this.world, body) !== 'dynamic') return;
     this.reframe(body);
     // reframe has already cleared stale local anchors if the axes moved.
@@ -477,6 +480,7 @@ export class BoxMass {
   manual(body: BodyHandle, mass: number, center: number[], tensor: number[]) {
     const data = nativeMass(center, tensor);
     if (getBodyType(this.world, body) !== 'dynamic') return;
+    this.onExtent?.(body, this.world.dims === 2);
     // A manual native mass edit neither wakes a sleeping island nor resets
     // the sleep timer. A sleeping Box3D body retains its old world tensor until
     // a later active step, even if intervening steps advance other bodies.
@@ -515,6 +519,7 @@ export class BoxMass {
 
   type(body: BodyHandle, type: BodyTypeName) {
     if (type === getBodyType(this.world, body)) return;
+    this.onExtent?.(body, true);
     // Retyping destroys the native contacts even on massless bodies.
     dropBoxProxies(this.world, (h) => this.world.colliders.byHandle.get(h)?.body === body);
     this.hold(body);

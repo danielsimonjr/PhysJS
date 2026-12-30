@@ -1,13 +1,10 @@
 /** Frame-wide sleep decisions and dense solver set transfers for Box replay. */
 import type { BodyHandle, World } from '@danielsimonjr/physjs-core';
 import { SOLVER_DEFAULTS } from '@danielsimonjr/physjs-core';
-import { quaternionMultiply } from '@danielsimonjr/mathts-functions';
 import type { AwakeOrder } from './box-awake';
 import { getBoxBodyPose, type BoxBodyFrame } from './box-mass';
-import { boxExtents } from './box-safety';
-import { colliderProxy } from './collision/contacts';
-import { bodyPose, directionToWorld, directionToLocal, type Pose } from './collision/pose';
-import { length, sub, dot, neg } from './collision/vector';
+import { BoxSleepMotion } from './box-sleep-motion';
+import { bodyPose, type Pose } from './collision/pose';
 import { isSleeping, wakeBody } from './dynamics/sleep';
 import { getBodyType, getLinearVelocity, getAngularVelocity, isBodyEnabled } from './world/bodies';
 import { getBodySolverOptions } from './world/body-solver';
@@ -17,6 +14,9 @@ import { requireSlot } from './world/handles';
 
 /** Native body ordering in each awake island and sleeping solver set. */
 export interface BoxIslandState {
+  /** Radius in 2D, three native-axis extents in 3D. May predate the
+   * current shapes when a mass update was deferred. */
+  readonly extents?: ReadonlyMap<BodyHandle, readonly number[]>;
   readonly islands: readonly (readonly BodyHandle[])[];
   readonly sleeping: ReadonlyMap<number, readonly BodyHandle[]>;
   readonly free: readonly number[];
@@ -54,40 +54,6 @@ type Island = BodyHandle[];
 const invalid = () => new RangeError('invalid Box island state');
 const F = Math.fround;
 
-// The spatial speed bound uses the sum of absolute contributions to
-// each velocity component from angular motion about two local axes.
-function arc(w: readonly number[], r: readonly number[]) {
-  const x = Math.abs(w[0]!),
-    y = Math.abs(w[1]!),
-    z = Math.abs(w[2]!);
-  return Math.hypot(y * r[2]! + z * r[1]!, z * r[0]! + x * r[2]!, x * r[1]! + y * r[0]!);
-}
-function spatialExtents(world: World) {
-  const result = new Map<BodyHandle, number[]>();
-  for (const c of world.colliders.byHandle.values()) {
-    if (
-      c.enabled === false ||
-      !isBodyEnabled(world, c.body) ||
-      getBodyType(world, c.body) === 'static'
-    )
-      continue;
-    const shape = colliderProxy(world, c);
-    if (shape.halfSpace) continue;
-    const pose = bodyPose(world, c.body);
-    const r = result.get(c.body) ?? [0, 0, 0];
-    for (let i = 0; i < 3; i++) {
-      const v = [0, 0, 0];
-      v[i] = 1;
-      const axis = directionToWorld(pose, v);
-      const high = dot(sub(shape.support(axis), pose.position), axis);
-      const low = dot(sub(shape.support(neg(axis)), pose.position), axis);
-      r[i] = Math.max(r[i]!, Math.max(high, -low) + shape.radius);
-    }
-    result.set(c.body, r);
-  }
-  return result;
-}
-
 export class BoxIslands {
   readonly reports: BoxBodyEvent[] = [];
   readonly changes: BoxSleepEvent[] = [];
@@ -105,6 +71,10 @@ export class BoxIslands {
   private readonly owner = new Map<BodyHandle, Island>();
   private readonly id = new Map<BodyHandle, bigint>();
   private readonly dormant = new Map<Island, number>();
+  readonly motion: BoxSleepMotion;
+  // Public setters clear the PhysJS timer. Box preserves it for a
+  // body already in the awake set until the next speed comparison.
+  private readonly rest = new Map<BodyHandle, number>();
   private frame = 1;
   private stepping = false;
   private starts = new Map<BodyHandle, Pose>();
@@ -118,7 +88,11 @@ export class BoxIslands {
     state?: BoxIslandState
   ) {
     this.contacts = new Map(world.solver.touching);
-    for (const [id, b] of bodies) this.id.set(b, id);
+    this.motion = new BoxSleepMotion(world, bodies, frames, state?.extents);
+    for (const [id, b] of bodies) {
+      this.id.set(b, id);
+      this.rest.set(b, world.bodies.fields.sleepTimer[requireSlot(world.bodies, b)]!);
+    }
     if (!state) {
       for (const b of bodies.values()) this.ensure(b);
       this.sync();
@@ -245,6 +219,7 @@ export class BoxIslands {
   }
   checkpoint(): BoxIslandState {
     return {
+      extents: this.motion.checkpoint(),
       kinematics: new Map(
         [...this.passive].filter(([b]) => getBodyType(this.world, b) !== 'static')
       ),
@@ -337,8 +312,10 @@ export class BoxIslands {
     if (wake) this.addActive(group);
     else this.park(group);
     for (const body of group) {
-      if (wake) wakeBody(this.world, body);
-      else this.sleepMember(body);
+      if (wake) {
+        this.rest.delete(body);
+        wakeBody(this.world, body);
+      } else this.sleepMember(body);
       this.awake.update(body);
       this.changes.push({
         frame: this.frame,
@@ -360,6 +337,8 @@ export class BoxIslands {
   remove(body: BodyHandle, retain = false) {
     if (!retain) {
       this.id.delete(body);
+      this.rest.delete(body);
+      this.motion.forget(body);
       this.passive.delete(body);
     }
     const group = this.owner.get(body);
@@ -372,6 +351,11 @@ export class BoxIslands {
     else this.dirty.add(group);
   }
   observe(body: BodyHandle, id: bigint) {
+    // Inactive solver sets pause time. Retain the same value in the
+    // world itself so a checkpoint taken during deactivation can resume.
+    const time = this.rest.get(body);
+    if (time !== undefined)
+      this.world.bodies.fields.sleepTimer[requireSlot(this.world.bodies, body)] = time;
     if (getBodyType(this.world, body) === 'dynamic') this.passive.delete(body);
     if (!this.eligible(body)) {
       this.remove(body, true);
@@ -419,6 +403,11 @@ export class BoxIslands {
     change();
     timers[slot] = timer;
     this.configure(body, canSleep, threshold);
+  }
+  targetWakes(body: BodyHandle, velocity: number[], spin: number[]) {
+    const limit =
+      this.passive.get(body)?.threshold ?? getBodySolverOptions(this.world, body).sleepLinearSpeed;
+    return this.motion.target(body, velocity, spin) >= F(limit);
   }
   private sync(split?: Island) {
     for (const [id, b] of this.bodies) this.observe(b, id);
@@ -546,8 +535,7 @@ export class BoxIslands {
     this.sync();
     this.awake.refresh();
     const reporting = [...this.awake.order];
-    const planar = world.dims === 2 ? boxExtents(world, undefined, 'sleep') : undefined;
-    const spatial = planar ? undefined : spatialExtents(world);
+    this.motion.refresh();
     const timers = world.bodies.fields.sleepTimer;
     const sleeping = this.settings?.sleeping !== false;
     let longest = 0;
@@ -563,24 +551,14 @@ export class BoxIslands {
           start = this.starts.get(b) ?? end;
         const v = getLinearVelocity(world, b),
           omega = getAngularVelocity(world, b);
-        const turn = quaternionMultiply([...end.rotation], [...start.inverse]);
-        const delta = turn.slice(1);
-        const radius = planar?.get(b)?.max ?? 0;
-        const extent = spatial?.get(b) ?? [0, 0, 0];
-        const speed =
-          Math.hypot(...v) +
-          (planar ? Math.abs(omega[0]!) * radius : arc(directionToLocal(end, omega), extent));
-        const travel =
-          length(sub(end.position, start.position)) +
-          (planar
-            ? Math.abs(delta[2]!) * Math.abs(turn[0]!) * 2 * radius
-            : 2 * arc(directionToLocal(end, delta), extent));
-        const slow =
-          F(Math.max(speed, (0.5 * travel) / dt)) <=
-          F(kinematic?.threshold ?? config.sleepLinearSpeed);
-        timers[slot] =
-          sleeping && (kinematic?.canSleep ?? config.canSleep) && slow ? F(timers[slot]! + dt) : 0;
-        const elapsed = timers[slot]!;
+        const speed = this.motion.speed(b, start, end, v, omega, dt);
+        const slow = speed <= F(kinematic?.threshold ?? config.sleepLinearSpeed);
+        const elapsed =
+          sleeping && (kinematic?.canSleep ?? config.canSleep) && slow
+            ? F((this.rest.get(b) ?? 0) + dt)
+            : 0;
+        timers[slot] = elapsed;
+        this.rest.set(b, elapsed);
         ready = ready && elapsed >= 0.5;
         // One split job is selected for the next frame. Even when a
         // neighbour keeps the group awake, a rested member can request it.

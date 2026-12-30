@@ -1141,7 +1141,8 @@ function targetTransform(
   body: BodyHandle,
   r: Payload,
   masses: BoxMass,
-  deferLocks: boolean
+  deferLocks: boolean,
+  islands?: BoxIslands
 ) {
   const { position: destination, rotation } = massPose(
       masses.frames.get(body),
@@ -1166,13 +1167,17 @@ function targetTransform(
     spin = delta.slice(1).map((x) => (x * (delta[0]! < 0 ? -2 : 2)) / dt);
   }
   if (isSleeping(world, body)) {
-    const limits = getBodySolverOptions(world, body);
-    if (
-      !wake ||
-      (Math.hypot(...velocity) < limits.sleepLinearSpeed &&
-        Math.hypot(...spin) < limits.sleepAngularSpeed)
-    )
-      return;
+    if (!wake) return;
+    if (islands) {
+      if (!islands.targetWakes(body, velocity, spin)) return;
+    } else {
+      const limits = getBodySolverOptions(world, body);
+      if (
+        Math.hypot(...velocity) < limits.sleepLinearSpeed &&
+        Math.hypot(...spin) < limits.sleepAngularSpeed
+      )
+        return;
+    }
   }
   setLinearVelocity(world, body, velocity);
   setAngularVelocity(world, body, spin);
@@ -1284,7 +1289,7 @@ function bodyCommand(
       recordedVelocity(world, body, velocity, true, deferLocks);
     return;
   }
-  if (op === 0x25) return targetTransform(world, body, r, masses, deferLocks);
+  if (op === 0x25) return targetTransform(world, body, r, masses, deferLocks, islands);
   if (op === (planar ? 0x3c : 0x39)) {
     const hits = r.flag();
     for (const [h, c] of world.colliders.byHandle)
@@ -1464,6 +1469,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
     options.sleepOrder === 'box'
       ? new BoxIslands(world, bodies, awake!, masses.frames, sweepState?.sleep)
       : undefined;
+  if (islands) masses.onExtent = (b, update) => islands.motion.mass(b, update);
   const traversal = sweepState ?? (proxies ? options.proxyState?.traversal : undefined);
   const tree = traversal && sweepDiscovery(world, shapeParts, traversal);
   const launchBounds = callbacks ? structuredClone(new Map(sweepState?.launchBounds)) : undefined;

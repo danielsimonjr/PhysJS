@@ -377,7 +377,8 @@ function finishMaterial(
       for (const event of tensileBatch(
         s,
         seeds.sort((a, b) => a - b),
-        fracture
+        fracture,
+        requests.cells
       )) {
         (report.fractures ??= []).push({ body, ...event });
       }

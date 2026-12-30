@@ -554,10 +554,22 @@ for (const { source, id, owner, particles } of result.clusterPieces) {
 }
 ```
 
-Reacquire the selection by name after a transfer. The original frozen cluster object is retired, even if its name stays in use. A new selection inherits the live shape-matching coefficients. Its center and mass are evaluated on its own material. Checkpoints reconstruct the transfers in sequence. Bodies with a bound skin, mesh slots or an unsupported joint stay on the shared path, listed in `retained`. When the option is absent, all bodies with named clusters use that path.
+Reacquire the selection by name after a transfer. The original frozen cluster object is retired, even if its name stays in use. A new selection inherits the live shape-matching coefficients. Its center and mass are evaluated on its own material. Checkpoints reconstruct the transfers in sequence. Bodies with a separate named skin, extra runtime mesh slots or an unsupported joint stay on the shared path, listed in `retained`. When the option is absent, all bodies with named clusters use that path.
 
 The [cluster ownership tests](../../functions/tests/soft-cluster-owners.test.ts) exercise 288 Rapier 0.21.0 strand fractures in both dimensions. They include overlapping selections, disconnected tips, pins, four mass distributions and multiple simultaneous marks. Across 4,288 resulting selections the two steppers matched every owner and local particle set. The retained selection moved to a child in 644 cases. The comparison follows identities through the native proxy report. PhysJS uses scenario names and allocates no independent rigid proxy for a selection.
 
+
+#### Collision meshes after a tear
+
+A named cluster carries its collision meshes when `splitClusters` is enabled. Reacquire the live mesh with `getScenarioSoftClusterMesh(scene, childId, meshId)`. Build the next step's `surfaceContacts.clusters` array from the new selections. The contact report for the cutting step still indexes the previous array.
+
+For a direct or nearest binding, the element follows the segment or simplex face that still connects its corners. The solver appends a copied vertex when one corner now has two owners. It drops elements that still span selections. Embedded corners keep their cell coordinates. An embedded element that crosses a seam follows the selection with the most corners, breaking a tie in element order. Its remote corners use signed coordinates in the closest surviving simplex of that selection. Extrapolation preserves the rest offset but may amplify motion outside a badly deformed cell.
+
+The retained selection keeps mesh slots in declaration order. If a mesh loses every element, its slot becomes empty. A child only gets slots for meshes with surviving elements. It inherits the original material, filtering and stand-off. A child whose source mesh lost all retained elements starts with collision disabled. An explicitly removed mesh stays removed across further splits and checkpoints.
+
+For an explicit cell request the principal direction need not be tensile. If several principal stretches agree within a relative tolerance of 10⁻⁸ (absolute below unit stretch), the solver projects the last material axis onto the maximal subspace and tries earlier axes as needed. An undeformed triangle uses Y and a tetrahedron uses Z. Automatic tensile cracks still require a unique stretching direction.
+
+[Rapier 0.21.0 mesh controls](../../functions/tests/soft-mesh-transfer.test.ts) cover 48 strand, 12 triangle and 12 tetrahedron trials. Both steppers matched the piece maps, connectivity and collision flags of 300 explicit meshes. Referenced vertex coordinates agreed within 1 µm before and after checkpoint restore. These tests cover the topology immediately after division. PhysJS clears unused vertices in rendering buffers. Comparisons under sustained contact and large strain are still needed.
 
 #### Joint anchors after a tear
 

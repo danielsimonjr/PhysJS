@@ -21,8 +21,8 @@ export function fractureMinimum(dims: number, options: SoftFractureOptions) {
 
 // The right singular vector is a direction in the reference configuration.
 // Use rest geometry throughout the search so superposed rigid rotations do
-// not change the crack. Reject degenerate directions under equal stretches.
-function direction(s: SoftBody, seed: number) {
+// not change the crack. Natural tears require a unique tensile direction.
+function direction(s: SoftBody, seed: number, requested: boolean) {
   const cell = s.cells[seed]!;
   const x = cell.nodes.map((i) => getPosition(s.world, s.particles[i]!));
   const rest = cell.nodes.map((i) => s.rest[i]!);
@@ -33,7 +33,20 @@ function direction(s: SoftBody, seed: number) {
     axes.map((j) => x.reduce((v, p, k) => v + (p[i]! - x[0]![i]!) * gradient[k]![j]!, 0) / value)
   );
   const { S, V } = svd(F) as { S: number[]; V: number[][] };
-  if (!(S[0]! > 1 + 1e-8 && S[0]! - S[1]! > 1e-8 * S[0]!)) return;
+  if (!requested && !(S[0]! > 1 + 1e-8 && S[0]! - S[1]! > 1e-8 * S[0]!)) return;
+  // Explicit tear requests can open even an unloaded cell. Resolve a
+  // repeated principal value in material coordinates, independent of the
+  // arbitrary singular basis. For an isotropic stretch this selects Y/Z.
+  const tolerance = 1e-8 * Math.max(1, S[0]!);
+  if (requested && S[0]! - S[1]! <= tolerance) {
+    const top = axes.filter((i) => S[0]! - S[i]! <= tolerance);
+    if (top.length === d) return axes.map((i) => (i === d - 1 ? 1 : 0));
+    for (let k = d - 1; k >= 0; k--) {
+      const projection = V.map((row) => top.reduce((x, i) => x + row[i]! * V[k]![i]!, 0));
+      const size = Math.hypot(...projection);
+      if (size > 1e-8) return projection.map((v) => v / size);
+    }
+  }
   return V.map((row) => row[0]!);
 }
 
@@ -81,10 +94,11 @@ export function tensilePartition(
   s: SoftBody,
   seed: number,
   min: number,
-  primaryOnly = false
+  primaryOnly = false,
+  requested = false
 ): CellSeam {
   if (s.cells.length < min) return [];
-  const axis = direction(s, seed);
+  const axis = direction(s, seed, requested);
   if (!axis) return [];
   // Singular vectors are unsigned. Give the largest component a positive
   // sign so a queued split keeps the same side after a rigid rotation.
@@ -176,11 +190,17 @@ function sectorCopies(
 // Simultaneous requests open all initiating vertices before releasing
 // neighboring vertices that still join otherwise disconnected sectors.
 // Releasing them early can push the next crack one facet too far.
-export function tensileBatch(s: SoftBody, seeds: number[], minimum: number) {
+export function tensileBatch(
+  s: SoftBody,
+  seeds: number[],
+  minimum: number,
+  marks: readonly number[]
+) {
+  const requests = new Set(marks);
   const pivots = new Set<number>();
   const events: (SoftCellSplit & { seed: number })[] = [];
   for (const seed of seeds) {
-    const split = openCellSeam(s, tensilePartition(s, seed, minimum, true));
+    const split = openCellSeam(s, tensilePartition(s, seed, minimum, true, requests.has(seed)));
     if (!split) continue;
     for (const [source, copy] of split.copies) {
       pivots.add(source);

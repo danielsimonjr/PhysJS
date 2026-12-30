@@ -274,10 +274,34 @@ export function addSoftClusterMesh(
     members: new Set(cluster.particles),
     origin: cluster.origin,
   });
-  const mesh: SoftClusterMesh = Object.freeze({
+  return appendMesh(cluster, list, skin, {
     ...options,
     ...(collisionGroups && { collisionGroups }),
     ...(solverGroups && { solverGroups }),
+  });
+}
+
+// Only used by the fracture planner with a validated parent mesh. The
+// retained cluster must preserve holes in its sequence of mesh slots.
+export function inheritMesh(
+  cluster: SoftCluster,
+  source: SoftClusterMesh | null,
+  skin: SoftSkin | null,
+  active: boolean
+) {
+  const list = slots(cluster);
+  if (!source || !skin) list.push(null);
+  else appendMesh(cluster, list, skin, { ...source, enabled: active });
+}
+
+function appendMesh(
+  cluster: SoftCluster,
+  list: Slot[],
+  skin: SoftSkin,
+  options: SoftClusterMeshOptions
+) {
+  const mesh: SoftClusterMesh = Object.freeze({
+    ...options,
     cluster,
     index: list.length,
     skin,

@@ -15,6 +15,7 @@ interface Separation {
   readonly names: readonly string[];
   readonly state: SoftHistory;
   readonly seeds?: readonly number[];
+  readonly removedMeshes?: readonly (readonly [string, string])[];
   readonly transfers?: readonly JointTransfer[];
   readonly clusterCopies?: readonly Copy[];
 }
@@ -58,7 +59,7 @@ function apply(
   const b = parentBody(scene, parent, names, entry.clusterCopies !== undefined);
   const groups = entry.seeds === undefined ? softPieces(b) : fractureGroups(b, entry.seeds);
   if (names.length !== groups.length - 1) throw new RangeError('soft piece count mismatch');
-  if (entry.transfers !== undefined && !entry.clusterCopies)
+  if ((entry.transfers !== undefined || entry.removedMeshes !== undefined) && !entry.clusterCopies)
     throw new RangeError('unexpected transfer');
   const plan =
     entry.clusterCopies === undefined
@@ -69,7 +70,8 @@ function apply(
           [parent, ...names],
           groups,
           entry.clusterCopies,
-          restoring ? (entry.transfers ?? []) : undefined
+          restoring ? (entry.transfers ?? []) : undefined,
+          restoring ? (entry.removedMeshes ?? []) : undefined
         );
   if (plan === null) return null;
   const pieces = transferSoftPieces(b, groups, entry.seeds === undefined);
@@ -77,11 +79,15 @@ function apply(
   if (scene.softBodies instanceof Map)
     for (const [i, name] of names.entries()) scene.softBodies.set(name, pieces[i + 1]!.body);
   if (plan) {
-    const changed = plan.rebind();
+    const changed = plan.rebind(pieces);
     if (output) for (const c of changed) output.push(c);
   }
   const log = history.get(scene) ?? [];
-  log.push(plan?.moves.length ? { ...entry, transfers: plan.moves } : entry);
+  log.push({
+    ...entry,
+    ...(plan?.moves.length && { transfers: plan.moves }),
+    ...(plan?.dropped.length && { removedMeshes: plan.dropped }),
+  });
   history.set(scene, log);
   return pieces;
 }

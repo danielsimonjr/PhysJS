@@ -21,7 +21,7 @@ export interface ScenarioSoftStepReport extends SoftStepReport {
 
 export interface ScenarioSoftStepOptions extends SoftStepOptions {
   readonly advance?: typeof stepSoftBodies;
-  /** Rebind named particle subsets on fracture. Meshes and orientation-constrained joints stay shared. */
+  /** Rebind particle subsets, cluster meshes and eligible joints on fracture. */
   readonly splitClusters?: boolean;
 }
 

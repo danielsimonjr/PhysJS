@@ -1,5 +1,7 @@
 /** Named cluster definitions and the part of their live state outside the world. */
 import type { BodyHandle, JointAxisControl, NumericInput } from '@danielsimonjr/physjs-core';
+import { transferMeshes } from './continuum/soft-mesh-transfer';
+import type { SoftPiece } from './continuum/soft-pieces';
 import { fields } from './continuum/common';
 import type { SoftSpring } from './continuum/soft-mesh';
 import { clusterFragments, type Copy } from './continuum/soft-cluster-pieces';
@@ -88,7 +90,7 @@ export interface ScenarioClusterPiece {
 export function mayTransferClusters(scene: LoadedScenario, body: SoftBody) {
   for (const cluster of scene.softClusters.values()) {
     if (cluster.body !== body) continue;
-    if (softClusterMeshes(cluster).length) return false;
+    if (softClusterMeshes(cluster).length !== bindings.get(cluster)?.indices.size) return false;
     for (const joint of scene.softClusterJoints.values())
       if (joint.cluster === cluster || joint.target === cluster) {
         if (!isSoftClusterJointLive(joint)) return false;
@@ -174,7 +176,8 @@ export function planClusterTransfer(
   owners: string[],
   groups: number[][],
   copies: readonly Copy[],
-  saved?: readonly JointTransfer[]
+  saved?: readonly JointTransfer[],
+  removed?: readonly (readonly [string, string])[]
 ) {
   if (
     !Array.isArray(copies) ||
@@ -191,12 +194,28 @@ export function planClusterTransfer(
     )
   )
     throw new RangeError('invalid cluster copy history');
+  if (removed !== undefined && !Array.isArray(removed))
+    throw new RangeError('invalid removed meshes');
+  const dropped: [string, string][] = [];
   const reserved = new Set(scene.softClusters.keys());
   const fragments: ScenarioClusterPiece[] = [];
   const selection = new Map<SoftCluster, SelectionPiece[]>();
   const assignments = [...scene.softClusters].flatMap(([source, old]) => {
     if (old.body !== body) return [];
-    const { binding } = named(scene, source);
+    const { binding, slots } = named(scene, source);
+    const inputs = [...slots];
+    for (const [name, index] of binding.indices) {
+      const pair = removed?.[dropped.length];
+      if (
+        pair !== undefined &&
+        Array.isArray(pair) &&
+        pair.length === 2 &&
+        pair[0] === source &&
+        pair[1] === name
+      )
+        inputs[index] = null;
+      if (!inputs[index]) dropped.push([source, name]);
+    }
     const spring = getSoftClusterShapeMatching(old);
     let n = 1;
     const descendants: SelectionPiece[] = [];
@@ -215,21 +234,31 @@ export function planClusterTransfer(
         return row;
       }
     );
-    return [{ old, binding, spring, pieces } as const];
+    return [{ old, binding, spring, pieces, inputs } as const];
   });
+  if (removed !== undefined && JSON.stringify(removed) !== JSON.stringify(dropped))
+    throw new RangeError('invalid removed mesh binding');
   const moves = planJointTransfers(scene, selection, saved);
   if (!moves) return null;
   return {
     moves,
-    rebind() {
+    dropped,
+    rebind(parts: SoftPiece[]) {
       const list = children.get(scene) ?? [];
-      for (const { old, binding, spring, pieces } of assignments) {
-        removeSoftCluster(old);
-        for (const { source, id, owner, particles } of pieces) {
-          const cluster = addSoftCluster(scene.softBodies.get(owner)!, particles, old.frame);
+      const byName = new Map(owners.map((id, i) => [id, parts[i]!]));
+      for (const { old, binding, spring, pieces, inputs } of assignments) {
+        const destinations = pieces.map(({ owner, particles }) => {
+          const piece = byName.get(owner)!;
+          const cluster = addSoftCluster(piece.body, particles, old.frame);
           if (spring) setSoftClusterShapeMatching(cluster, spring);
+          return { cluster, piece };
+        });
+        const meshes = transferMeshes(inputs, binding.indices, destinations, copies);
+        removeSoftCluster(old);
+        for (const [k, { source, id, owner }] of pieces.entries()) {
+          const { cluster } = destinations[k]!;
           const definition = source === id ? binding.definition : JSON.stringify(id);
-          bindings.set(cluster, { id, owner, definition, indices: new Map() });
+          bindings.set(cluster, { id, owner, definition, indices: meshes[k]! });
           if (id !== source) list.push(id);
           if (scene.softClusters instanceof Map) scene.softClusters.set(id, cluster);
         }
@@ -371,9 +400,10 @@ export function unpackSoftClusters(scene: LoadedScenario, states?: Map<string, H
     for (const [name, index] of binding.indices) {
       const entry = data.meshes[index];
       const mesh = slots[index];
-      if (!mesh || !entry || entry.id !== name)
+      if (!entry || entry.id !== name || (!mesh && entry.state !== 'removed'))
         throw new RangeError('invalid cluster mesh binding');
       fields('checkpoint cluster mesh', entry, ['id', 'state']);
+      if (!mesh) continue;
       if (entry.state === 'removed') removeSoftClusterMesh(mesh);
       else if (entry.state === 'enabled' || entry.state === 'disabled')
         setSoftClusterMeshEnabled(mesh, entry.state === 'enabled');

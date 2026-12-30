@@ -7,6 +7,7 @@ import {
 } from '@danielsimonjr/mathts-functions';
 import type { ColliderDescriptor } from '@danielsimonjr/physjs-core';
 import { chain2d, triangleMesh } from './collision/terrain';
+import { boxSurface, type NativeMaterial, type BoxSurface } from './box-material';
 import { roundedPolygon } from './collision/shapes';
 
 type Geometry = Pick<
@@ -20,7 +21,7 @@ type Geometry = Pick<
   | 'friction'
   | 'restitution'
   | 'rollingResistance'
->;
+> & { surface?: BoxSurface };
 interface Reader {
   readonly dims: 2 | 3;
   readonly view: DataView;
@@ -166,7 +167,7 @@ const layouts = [
 
 interface Instance {
   transform?: (point: number[]) => number[];
-  material: (index: number) => Pick<Geometry, 'friction' | 'restitution' | 'rollingResistance'>;
+  material: (index: number) => NativeMaterial;
 }
 
 function spatial(
@@ -202,9 +203,12 @@ function spatial(
       materials = checked(int(96), materialCount, 40);
     function material(index: number) {
       if (index < 0 || index >= materialCount) throw new RangeError('invalid compound material');
+      // Recorded compound creation takes its own table from the blob. A
+      // snapshot also stores a live, potentially edited copy of that table.
+      if (instance) return instance.material(index);
       const start = materials + index * 40;
-      if (vector(start + 12).some((x) => x !== 0)) throw new RangeError('moving native material');
       return {
+        surface: boxSurface(data.getBigUint64(start + 24, true), vector(start + 12), index),
         friction: scalar(start),
         restitution: scalar(start + 4),
         rollingResistance: scalar(start + 8),
@@ -338,7 +342,8 @@ export function boxGeometry(
   r: Reader,
   op: number,
   registry: readonly BlobEntry[],
-  materials: readonly ReturnType<Instance['material']>[]
+  materials: readonly NativeMaterial[],
+  restored = false
 ): Geometry[] {
   if (op === 0x40)
     return [
@@ -349,9 +354,8 @@ export function boxGeometry(
   const kind = op - 0x42;
   const entry = registry[r.int()];
   if (!entry || entry.kind !== kind) throw new RangeError('invalid geometry reference');
-  const instance =
-    materials.length > 1
-      ? { material: (i: number) => materials[Math.min(i, materials.length - 1)]! }
-      : undefined;
+  const instance = (kind === 3 ? restored && materials.length > 0 : materials.length > 1)
+    ? { material: (i: number) => materials[Math.min(i, materials.length - 1)]! }
+    : undefined;
   return spatial(entry.data, kind, kind === 1 ? r.vec() : undefined, instance);
 }

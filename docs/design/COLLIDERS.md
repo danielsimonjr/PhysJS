@@ -368,9 +368,42 @@ The core centroid in this example is 1 m above its base. The rounded volume cent
 
 The same option works in JSON and YAML collider entries. An edit that replaces one rounded shape with another retains its mass model. Pass `massModel: 'full'` to `setColliderShapes` to restore the default. Switching to an ordinary shape clears the option. Changing a dynamic body's mass model must preserve the centred principal frame. A failed edit leaves the previous mass and geometry intact.
 
-[Rapier 0.21.0 samples](../../functions/tests/fixtures/rapier-rounded-mass.json) compare borders of 0.125 and 0.5 m at unit density. The [tests](../../functions/tests/rounded-core-mass.test.ts) check a rectangle, a three-point convex polygon, a box, a cylinder, a cone, a tetrahedron and a spatial triangle. For these shapes the sampled masses agree within 0.000005 kg and principal moments within 0.00005 kg m². Rapier 2D's dedicated `roundTriangle` constructor gave 6.5 kg m² for (0, 0), (3, 0), (0, 2). Its `roundConvexHull` constructor and the analytical polygon integral give 13/6 kg m². PhysJS uses the polygon integral for this shape.
+[Rapier 0.21.0 samples](../../functions/tests/fixtures/rapier-rounded-mass.json) compare borders of 0.125 and 0.5 m at unit density. The [tests](../../functions/tests/rounded-core-mass.test.ts) check a rectangle, a three-point convex polygon, a box, a cylinder, a cone, a tetrahedron and a spatial triangle. For these shapes the sampled masses agree within 0.000005 kg and principal moments within 0.00005 kg m². Rapier 2D's dedicated `roundTriangle` constructor gave 6.5 kg m² for (0, 0), (3, 0), (0, 2). Its `roundConvexHull` constructor and the analytical polygon integral give 13/6 kg m². PhysJS uses the polygon integral for the core unless you request the first-vertex convention.
 
 The [geometry regressions](../../functions/tests/rounded-solids.test.ts) compare independent shell and slice integrals, the six entries of a rotated box tensor and selected ray distances captured from Rapier 3D 0.21.0. Eight sampled distances agree within 0.0001 m. At the rounded cone's curved rim and tip the captured distances differ from the analytic circular sections by up to 0.00472 m. The tests check PhysJS against the analytic values as well.
+
+### First-vertex triangle inertia
+
+Choose `massModel: 'firstVertex'` for a three-point `polygon` or `roundedPolygon` when reproducing a dedicated Rapier 2D triangle. The border still takes part in contacts. The area centroid sets the centre of mass. The polar moment is the integral about the **first vertex**, including the parallel-axis term from the centroid to that vertex. This convention makes the order of the vertices significant. A cyclic permutation can change the angular response of an otherwise identical shape. Keep the first vertex fixed when reversing the winding to make the input counter-clockwise.
+
+For example, the triangle (3, 1), (4, 5), (−2, 3) with density 1 has a centroidal moment of 26.27778 kg m². The first-vertex moment is 89.83333 kg m². Starting the list at (4, 5) gives 130.16667 kg m². Use `principalCompound` to position an uncentred core. Replacing the triangle with a different kind of polygon clears the first-vertex convention.
+
+The [Rapier 2D 0.21.0 captures](../../functions/tests/fixtures/rapier-planar-inertia.json) use seven vertex lists at densities 1 and 2.5. The three entries in each `moments` array come from `ColliderDesc.triangle`, `roundTriangle` and `roundConvexHull`. The latter two use a 0.35 m border. The [comparison tests](../../functions/tests/collider-inertia.test.ts) match all 42 results within 0.0001 kg m².
+
+### Fixed mass and principal moments
+
+A solid collider can carry a measured mass independently of its volume. Supply `massOverride` in a collider descriptor, JSON or YAML, or call `setColliderMass` on a live handle. A number keeps the mass fixed and recomputes the inertia when the shape changes. An object keeps the mass, local centroid and principal moments fixed. The collider record gives the effective density of the current shape. Use `setDensity` to return to a uniform material.
+
+```ts
+import { addBody, addCollider, createWorld, setColliderMass, setColliderShape, setDensity } from '@danielsimonjr/physjs';
+
+const world = createWorld({ dims: 3 });
+const body = addBody(world, { type: 'dynamic' });
+const handle = addCollider(world, body, {
+  shape: { type: 'box', halfExtents: [1, 2, 3] },
+  density: 2,
+});
+setColliderMass(world, handle, 7);
+setColliderShape(world, handle, { type: 'sphere', radius: 0.8 });
+setColliderMass(world, handle, { mass: 5, inertia: [2, 3, 4] });
+setDensity(world, handle, 1.5);
+```
+
+Use one positive polar moment in 2D or three positive principal moments in 3D, in kg m². An optional `rotation` gives the orientation of the principal axes in the 3D shape frame as a quaternion in wxyz order. The optional `centroid` is a point in the shape frame, in metres. Both default to the shape frame's axes and origin. The descriptor still requires a positive density. When the shape is a surface it has no volume and cannot take an override.
+
+Bodies retain their centred principal frames during edits. Use `principalCompound` at construction or `setColliderShapes` to edit multiple parts and their poses in one transaction. Each part may specify either `density` to return to a uniform material or `massOverride` to set new mass properties. If the result would move the centre or turn the principal axes, the entire edit fails.
+
+The [native measurements](../../functions/tests/fixtures/rapier-collider-mass.json) start with a rectangle or box of half extents 1, 2 and, in 3D, 3 m. The Rapier 0.21.0 worlds apply the operations above, using a centroid of (0.5, −0.75, 0.25) m and a 0.6 rad rotation about z for the fixed 3D properties. The planar case uses the first two coordinates and a moment of 4 kg m². The native sequence restores the box before resetting density. Each sample starts at rest and receives an angular impulse of 3 N m s in 2D or (3, 4, 5) N m s in 3D. PhysJS uses a new principal frame for the off-centre samples. Across twelve states, the angular velocity differences stay below 0.0000005 rad/s per component.
 
 ## Planar contacts
 
@@ -453,6 +486,46 @@ for (const event of drainEvents(world)) {
 ```
 
 Each solved manifold can emit one `hit` followed by one `contactForce` event per step. The hit is the contact point with the fastest pre-solve closing speed among those receiving a positive normal impulse. The point is the initial surface midpoint. This includes speculative impacts that apply an impulse before penetration. Force reports sum the normal impulses and divide by the timestep. They include the vector acting on collider B, its magnitude, the peak point force magnitude and direction, and the manifold point count. Friction is excluded. Normals point from the lower handle toward the higher handle. Positions and directions use world xyz in both dimensions. Sensors and disabled solver pairs produce no impulse reports. Overlap transitions retain their separate semantics.
+
+### Body motion and pair inspection
+
+`stepWithReports` returns the final frame poses, newly queued events and per-point solver results. It accepts the usual stepper and optional hooks. With `createParallelStepper`, await the result. Reports own copies of the data and do not drain the existing event queue. Read or drain the regular queue outside the hooks.
+
+```ts
+import {
+  createWasmStepper,
+  getBodyContacts,
+  querySensorOverlaps,
+  stepWithReports,
+  type ColliderHandle,
+  type World,
+} from '@danielsimonjr/physjs';
+
+const advance = createWasmStepper();
+export function observe(world: World, sensor: ColliderHandle) {
+  const report = stepWithReports(world, 1 / 60, advance);
+  for (const move of report.moves) {
+    const contacts = getBodyContacts(world, move.body);
+    console.log(move.position, move.rotation, move.fellAsleep, contacts.length);
+  }
+  return querySensorOverlaps(world, sensor);
+}
+```
+
+Each enabled, awake dynamic or kinematic body appears once in slot order, including stationary bodies. A body going to sleep produces a final pose with `fellAsleep` set. The position and rotation use PhysJS body coordinates. For an offset centre in a native recording, use [getBoxBodyPose](DIAGNOSTICS.md#body-origins-and-mass-frames) to recover the authored origin.
+
+| Inspection | Meaning |
+| --- | --- |
+| `report.contacts` | Solved points for the complete step, including substeps and any applied impulses, even when warm starting is off |
+| `getBodyContacts(world, body)`, `getColliderContacts(world, shape)` | Non-sensor pairs touching at the last detection pass and the available warm-start data. A suppressed response can have no impulses. |
+| `getSensorOverlaps(world, sensor)` | Visitors accepted in the last detection pass, respecting the filter used then |
+| `querySensorOverlaps(world, sensor, filter?, options?)` | Visitors at the current poses. Supply the same application filter for the same exclusions. Set `includeJointExcluded: true` in the options to include visitors on bodies joined to the sensor owner, as in Box frame-end sampling. |
+
+The inspection functions omit removed or disabled colliders. A teleport can change the current geometry before the next detection pass. A pair key identifies the collider handles and can repeat on re-entry. These queries scan the corresponding pair or collider collection. Request one report per step when a complete set of point forces is needed.
+
+[Native samples](../../functions/tests/fixtures/box-body-moves.json) use Box2D 3.2.0 and Box3D 0.1.0 with 22 steps of 0.125 s, no gravity, a stationary sensor at the origin, and all radii 0.5 m. One dynamic visitor moves at 1 m/s from X = −1.125 m. A kinematic body travels at −0.5 m/s. Another dynamic body stays disabled. A stationary body sleeps on frame 4. A second stationary body wakes on frame 4 and sleeps on frame 7. Each row holds the frame, visitor count and sorted triples of body index, X position and sleep flag. Both native runs produced the same values.
+
+[Tests](../../functions/tests/observations.test.ts) compare those values in 2D and 3D with TypeScript and scalar and SIMD WASM. Current-pose queries match native sensor occupancy on frames 1 through 17. The normal pre-integration detection pass observes the same visitor on frames 2 through 18. [Worker tests](../../functions/tests/parallel.test.ts) compare report ordering and event delivery with the serial path.
 
 ### Impact comparisons
 

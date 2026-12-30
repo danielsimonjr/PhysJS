@@ -24,6 +24,8 @@ export interface BoxShapeFilter extends BoxQueryFilter {
   readonly enableCustomFiltering: boolean;
   /** Unavailable for segments of chains created in the command stream. */
   readonly shapeId?: bigint;
+  /** Part of a single Box3D compound. Its triangle children use a different CCD core. */
+  readonly compound?: boolean;
 }
 
 /** Shape identity and filter data supplied to a custom contact filter. */
@@ -73,6 +75,7 @@ export function bindBoxFilters(
       f.groupIndex < -0x80000000 ||
       f.groupIndex > 0x7fffffff ||
       typeof f.enableCustomFiltering !== 'boolean' ||
+      (f.compound !== undefined && (world.dims !== 3 || typeof f.compound !== 'boolean')) ||
       (f.shapeId !== undefined && (!check(f.shapeId) || !f.shapeId))
     )
       throw new RangeError('invalid Box shape filter binding');

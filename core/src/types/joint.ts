@@ -165,6 +165,12 @@ export interface JointRecord {
   readonly localAxisA: readonly [number, number, number];
   /** Joint axis in body B's frame (unit), or zeros. */
   readonly localAxisB: readonly [number, number, number];
+  /** Relative coordinate = multiplier * source coordinate + offset. */
+  readonly mimic?: {
+    readonly joint: JointHandle;
+    readonly multiplier: number;
+    readonly offset: number;
+  };
   /** Ideal rolling connection between shafts, with centres at the anchors. */
   readonly transmission?:
     | { readonly kind: 'gear'; readonly ratio: number }
@@ -241,6 +247,7 @@ export interface JointRecord {
   /** World reaction force and pure couple applied to B at its anchor. */
   readonly reaction?: JointReaction & {
     readonly motor?: JointReaction;
+    readonly mimic?: JointReaction;
     readonly spring?: JointReaction;
     readonly steering?: JointReaction;
   };

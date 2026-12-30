@@ -49,6 +49,13 @@ A point inside only the contact margin does not count.
 Sensors produce sensor events. Other pairs produce contact events.
 Calling `drainEvents(world)` removes the queued entries and returns them to the caller.
 
+## Which sensor reading do you need?
+
+[Sensor observations](../../functions/src/world/observations.ts) distinguish the last detection pass from the current poses.
+Use `getSensorOverlaps(world, sensor)` to read the visitors from the last pass.
+After moving a body, use `querySensorOverlaps(world, sensor, filter)` to test the new poses.
+Supply the same filter as the step to keep the same application exclusions.
+
 ## Save and restore
 
 [Snapshot writing](../../functions/src/world/snapshot.ts) encodes the header before the state.
@@ -60,5 +67,5 @@ For portable initial conditions, use [the scenario format](../design/SCENARIOS.m
 
 | Claim | Value | Source |
 | --- | ---: | --- |
-| totalFunctions | 750 | dependency-graph.json |
-| totalTypeOnlyImports | 262 | dependency-graph.json |
+| totalFunctions | 825 | dependency-graph.json |
+| totalTypeOnlyImports | 288 | dependency-graph.json |

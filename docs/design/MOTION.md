@@ -11,6 +11,27 @@ Use SI units and right-handed axes. World vectors have two components in a plana
 - `setKinematicTarget` moves a position-driven body during the next step. Velocities follow the position difference and shortest rotation, then reset at the destination. Pending targets survive snapshots.
 - `sleepBody`, `wakeBody`, `setGravity`, `setGravityScale` and `setDamping` control rest and response at runtime.
 
+### Projected wind loads
+
+`applyWind(world, collider, wind, options)` adds forces for the next step and returns the world-space application points and force vectors. Apply once per simulation step. For a collection of parts, select only the exposed colliders. The model does not infer sheltering or aerodynamic interference.
+
+```ts
+import { applyWind, step, type ColliderHandle, type World } from '@danielsimonjr/physjs';
+
+export function gust(world: World, panel: ColliderHandle) {
+  const velocity = world.dims === 2 ? [5, 3] : [5, 3, 0];
+  const loads = applyWind(world, panel, velocity, { drag: 0.5, lift: 0.35, maxSpeed: 3 });
+  step(world, 1 / 120);
+  return loads;
+}
+```
+
+Relative flow is wind velocity minus `drag` times surface velocity at the sample point. The default drag is 1 and lift is 0. An optional `maxSpeed` in m/s caps the speed used to calculate dynamic pressure. The default fluid density is 1.225 kg/m³. The 2D model assumes unit thickness. Sleeping bodies wake by default. Set `wake: false` to skip them. Disabled shapes and bodies and non-dynamic owners receive no loads.
+
+Circles and spheres receive a resultant at their centre. Capsules use the projected width and a surface offset. Planar rectangles and polygons use windward edges. Spatial boxes and convex polyhedra integrate triangle loads with local surface velocities. Rounded boxes and hulls use the inner faces. Other shapes are unsupported. The triangulation of a moving polygonal face can affect its load.
+
+[Live wind tests](../../functions/tests/wind.test.ts) use the [recorded Box measurements](DIAGNOSTICS.md#wind-subscriptions-and-waking-neighbors). Holding the applied loads constant over two 10 ms substeps reproduces the sampled position, linear speed and spin components within 4 × 10⁻⁷ on TypeScript and WASM.
+
 ### Pausing a body
 
 Set `enabled: false` in a body descriptor, including in a JSON or YAML scenario, to start a rigid body outside simulation. Call `setBodyEnabled(world, body, enabled)` to switch participation and `isBodyEnabled(world, body)` to read it. This works for static, kinematic and dynamic bodies. A sleeping body can support a stack. A paused body cannot.
@@ -167,6 +188,8 @@ const hit = shapeCast(w, rotor, [0, 0], [0, 0], {
 
 `stepContinuous` sweeps the solved translation and rotation of both bodies, including off-centre colliders and secondary impacts after a bounce. It preserves whole turns from integrated velocities and uses the shortest rotation for position targets. A rotating support-plane bound accounts for changes in the leading vertex. An orbiting ball uses a squared-distance bound to handle narrow, nearly concentric clearances.
 
+Pass a pure `preContinuous(hit)` predicate to `stepContinuous` to ignore selected sweep candidates. A `ContinuousImpact` contains the two bodies and colliders in increasing collider-handle order, a normal pointing from A to B and one world-space witness midpoint. The estimated impact time from the start of this trial is `hit.fraction * hit.duration`. A false result keeps searching for other candidates. Discrete contacts already present still need a step filter if the same pair should pass through. Initial overlap, sensors and candidates ruled out by earlier hits do not require a callback. Trial refinement may repeat calls. A thrown error or non-boolean result restores the starting world. See [Box callback subscriptions](DIAGNOSTICS.md#deferred-impacts) for recorded streams.
+
 Trial states use `structuredClone`. Each accepted slice counts toward `world.steps`. The total elapsed time is the original dt. The same external loads act over all slices. Supply either built-in stepper as `advance`. It may run repeatedly on trial worlds. The method restores the initial state if it cannot finish within `maxSubsteps` (default `substeps + 32`). CCD costs extra memory and pair checks. Motion is interpolated with constant velocity per trial. Use shorter regular `substeps` for highly accelerated motion, changes of spin axis and long-lived contacts. Sensors detect discrete overlaps.
 
 ### Characters
@@ -194,6 +217,42 @@ Set `slide: false` to stop at the first blocking hit. The default slides along t
 [Rapier 0.21.0 samples](../../functions/tests/fixtures/rapier-character.json) use a ball of radius 0.5 m, offset 0.01 m, unit Y up, and a fixed half-space. For a wall at x = 1.51 m the requested displacement [2, 1] m produced [1, 0.5] m with sliding off and [0.998, 1] m with a 2 mm nudge and sliding on. For slopes of 30° and 60° the ball starts at x = 0, y = 0.51 / cos(angle) above a plane through the origin rising to the right. Both engines suppress downhill drift on a 30° slope under vertical input with the minimum slide angle at 45°. Lowering it to 15° produces about [−0.433, −0.250] m per metre of downward input.
 
 The [character tests](../../functions/tests/character-reference.test.ts) check 28 translations, applied and remaining segments and both witnesses to 2 μm per component. Rapier's ground flag matches `supported` in these cases. Its zero-nudge behavior at exact tangency can repeatedly report the same hit. The comparisons use positive nudges and do not establish identical behavior in corners or on moving platforms.
+
+### Mover collision planes
+
+Use `collideMover` to collect contacts at the mover's current pose, `solvePlanes` to correct a proposed translation, and `clipVector` to remove motion into active obstacles. These functions leave the world and input planes unchanged. The example starts a capsule 5 cm inside the floor.
+
+```ts
+import {
+  addBody, addCollider, clipVector, collideMover, createWorld, solvePlanes
+} from '@danielsimonjr/physjs';
+
+const world = createWorld({ dims: 2 });
+const floor = addBody(world, { type: 'static' });
+addCollider(world, floor, {
+  shape: { type: 'halfSpace2d', normal: [0, 1] },
+  density: 1,
+});
+const capsule = { type: 'capsule2d', radius: 0.25, halfHeight: 0.5 } as const;
+const planes = collideMover(world, capsule, [0.5, 0.7], { excludeSensors: true });
+const move = solvePlanes([0.2, -0.1], planes);
+const velocity = clipVector([2, -1], move.planes);
+// move.delta ≈ [0.2, 0.045] m, velocity = [2, 0] m/s
+```
+
+The query accepts a finite shape, its origin and the usual [scene filters](QUERY_INDEX.md). Supply `rotation: [angle]` for planar shapes or a wxyz quaternion in 3D. Sensors participate by default. An attached character should exclude its own body. `createQueryIndex(world).collideMover(shape, origin, options)` queries the captured scene. The direct and indexed results are ordered by collider handle. Each plane includes the body and collider handles, an outward unit `normal`, an `offset` in metres and a `point` on the obstacle's unrounded core relative to the mover origin, along world axes. For a ball the point is its centre. Contact skins do not affect this geometric query.
+
+For a hand-authored plane, `dot(normal, delta) >= offset` describes permitted translations. Use a positive offset for penetration, zero for touching and a negative offset for clearance. Both solver inputs and outputs have two or three components. The solver allows 5 mm of overlap and accumulates an outward `push` for each plane. It may release a previous correction as it visits later planes. The upper bound `pushLimit` defaults to infinity. For a soft obstacle use, for example, `{ ...plane, pushLimit: 0.03, clipVelocity: false }` to allow at most 3 cm of correction while leaving the velocity unchanged. A zero limit disables the correction entirely.
+
+`move.planes` retains each input plane's metadata and includes its final push. Each solve starts with zero pushes. `clipVector` removes only inward velocity on planes with positive push and `clipVelocity` enabled, which is the default. Clipping makes one pass in input order. Changing the order can change the velocity at an oblique corner. The solve stops when the sum of absolute push changes in a pass is below 5 mm. `iterationCount` is the zero-based index of that pass, or 20 if the solve reached its limit. Opposing planes may have no feasible solution.
+
+The planes describe a local approximation at one pose. Use `shapeCast` or `moveCharacter` to check travel to a new obstacle. A capsule axis already inside a solid core can have no unique closest normal. The query omits these ambiguous capsule planes except for 3D ball and capsule obstacles, where a stable perpendicular is chosen within 5 mm of the core. A point-like mover then uses the target's local +Y. One-sided chains and covered voxel faces follow PhysJS contact rules. Transformed planar witnesses use the documented origin-relative frame even where native Box2D returns a body-local point.
+
+#### Box2D and Box3D plane measurements
+
+The [native samples](../../functions/tests/fixtures/mover.json) use [Box2D 3.2.0](https://github.com/erincatto/box2d/blob/v3.2.0/include/box2d/collision.h) and [Box3D 0.1.0](https://github.com/erincatto/box3d/blob/v0.1.0/include/box3d/collision.h) with metres as the length unit. Each row in `cases` records the inputs and the native `SolvePlanes` and `ClipVector` results. [Tests](../../functions/tests/mover-planes.test.ts) match the reported iteration count in all 22 cases. Maximum component errors were below 0.43 μm for displacement and 0.19 μm/s for velocity. The opposing planes exhausted all 20 passes and differed by up to 8.78 μm in accumulated push. All other pushes differed by less than 0.14 μm.
+
+Each `scene` records four native `World_CollideMover` queries with masks 1, 3, 7 and 8. A capsule of radius 0.4 m and half-height 0.5 m at (11, −2) or (11, −2, 0) meets balls of radius 0.4 m. One ball is a sensor. The third query rotates the axis toward (0.6, 0.8). The fourth passes through a ball's centre and yields no planar result and one spatial plane. The tests compare by shape ID because native tree traversal order can vary. Normal components agree within 2 × 10⁻⁷ and plane offsets and witness coordinates within 0.2 μm.
 
 ## Integration and contacts
 

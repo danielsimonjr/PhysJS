@@ -169,6 +169,51 @@ For a transient reference, a 1 m long bar with unit area, a 1 kg free tip mass a
 | `small_deform3` | −3.5, 0, 0 | 1 | −3, −2, −2 |
 | `hard1` | −2.5, 0, 0 | 2 | −3, −1, −1 |
 
+## Finite-strain J2 plasticity
+
+Use this model when a solid retains permanent deformation after large rotations, stretch or shear. The [YAML specimen](../../examples/finite-plastic.yaml) and [loading script](../../examples/finite-plastic.ts) pull the x tip of a tetrahedron and release it. Run `bun run build` and `bun examples/finite-plastic.ts` from the repository root.
+
+Each four-node tetrahedron takes `young`, `poisson`, `density`, positive initial `yieldStress` σ₀ and optional nonnegative `hardening` H. The moduli and yield stress use Pa. Omitting H gives perfect plasticity. Nodes accept the same loads, masses, supports and prescribed displacements as the [small-strain model](#small-strain-j2-plasticity). Set `prescribed` only on fixed axes, in metres relative to the original mesh. Version 1 JSON and YAML describe initial conditions. Keep the model between calls to retain plastic deformation.
+
+| Operation | Dense | Sparse |
+| --- | --- | --- |
+| Scenario type | `finite-plastic` | `sparse-finite-plastic` |
+| Construct from `FinitePlasticOptions` | `createFinitePlastic` | `createSparseFinitePlastic` |
+| Static equilibrium | `solveFinitePlastic(s, options)` | `solveSparseFinitePlastic(s, options)` |
+| Implicit dynamics | `stepFinitePlastic(s, dt, options)` | `stepSparseFinitePlastic(s, dt, options)` |
+| Evaluate without committing | `finitePlasticResponse(s, u)` | `sparseFinitePlasticResponse(s, u)` |
+
+The static solver ramps from the previous accepted load to `s.load` over `options.steps` increments. The dynamic solver uses backward Euler with constant external forces, lumped mass and optional mass-proportional damping. Both interpolate support motion over the call and return the [Newton report](#finite-strain-solids). The sparse path assembles the free tangent directly and reports [MINRES convergence](#sparse-finite-strain-solids). Each Newton trial starts from the previous converged history. Failed calls leave the accepted state, reactions and time unchanged.
+
+For adaptive backward Euler use [`stepAdaptive`](CONTINUUM.md) on either model. Its error estimate compares free motion, equivalent plastic strain and the six independent components of the inverse plastic metric relative to the identity. This also controls errors in a fully prescribed shear test. Split the interval at load reversals.
+
+### Stress, history and tangent
+
+The deformation gradient factors as F = Fₑ Fₚ. Each element stores the symmetric inverse plastic metric Cₚ⁻¹ = Fₚ⁻¹ Fₚ⁻ᵀ in reference axes and the accumulated equivalent plastic strain α. They start at the identity and zero. Plastic flow preserves volume, so det Cₚ⁻¹ = 1. With shear modulus μ, bulk modulus K and J = det F, one increment uses
+
+1. Trial elastic left stretch squared b = F Cₚ⁻¹ Fᵀ and logarithmic strain e = ½ log b.
+2. Trial deviatoric Kirchhoff stress s = 2μ dev e, equivalent stress q = √(3 s ∶ s / 2) and Δα = max(0, (q − σ₀ − Hα) / (3μ + H)).
+3. Radial return factor f = 1 for elastic steps or (σ₀ + H(α + Δα)) / q for plastic steps. The corrected Kirchhoff stress is τ = K log(J) I + f s. The corrected elastic strain is e′ = log(J) I / 3 + f s / (2μ).
+4. During plastic flow update Cₚ⁻¹ = F⁻¹ exp(2e′) F⁻ᵀ and accumulate Δα.
+
+The optional trial displacement `u` defaults to the accepted `s.displacement`. The response reports `deformation` F, `jacobian` J, `elasticStrain` e′, `kirchhoff` τ, `piola` P = τ F⁻ᵀ and `stress` σ = τ/J. Public tensors are arrays of rows. `vonMises` and `yieldStress` use Kirchhoff stress. `cauchyVonMises` uses σ. History fields are `inversePlasticMetric` and `equivalentPlasticStrain`. `increment` gives Δα.
+
+The internal nodal forces integrate P over reference volume. The full dense or CSR tangent differentiates the logarithm in principal axes, including the repeated-eigenvalue limit, the radial return and the geometric contribution from F⁻ᵀ. Exactly on the yield surface a zero increment selects the elastic unloading tangent. The `elastic`, `hardening` and `dissipated` totals in joules integrate ½ τ ∶ e′, Hα²/2 and σ₀α over the original mesh. Holding the previous history fixed, their sum gives the incremental potential used in the line search.
+
+Use displacement control near force maxima. Large compression, extreme distortion or perfect plastic flow can make the tangent singular or indefinite. Inversion and J ≤ 10⁻¹² are invalid. Linear tetrahedra may lock under nearly incompressible response. This law assumes rate-independent isotropic hardening and omits pressure dependence, damage, plastic spin evolution and kinematic hardening. Dense storage caps the mesh at 512 nodes.
+
+### Analytical and Chrono checks
+
+The [regressions](../../functions/tests/finite-plastic.test.ts) differentiate the incremental potential and internal forces, check rigid rotations, reverse the load and compare dense, sparse and adaptive histories. In the example E = 1000 Pa, ν = 0.25, σ₀ = 40 Pa and H = 100 Pa. At a uniaxial Kirchhoff stress of 50 Pa, α = 0.1. The 1 m edge stretches to exp(50/E + α) = 1.161834243 m. The required tip force is 50 / (6 exp(0.15)) N. Removing it leaves exp(α) = 1.105170918 m and 2/3 J dissipated. A separate confined transient test adds the exact inertial load for a 0.1 m displacement in one 0.02 s backward Euler step.
+
+An isolated Linux C++ run of [Project Chrono 10.0.0](https://github.com/projectchrono/chrono/blob/10.0.0/src/chrono/fea/ChElementHexaANCF_3813_9.cpp) measured corner forces on one `ChElementHexaANCF_3813_9` unit cube. PhysJS used both a single tetrahedron at the prescribed F and a cube with 12 tetrahedra connecting the triangulated faces to one free central node. This comparison covers homogeneous deformation only.
+
+- Use a fresh brick for each path and H = 0 or 100 Pa. Use the example E, ν and σ₀, density 1 kg/m³, zero gravity, zero damping and one thread. Select Hencky strain, enable plasticity and J2, and disable Drucker–Prager. Initialize the curvature node to zero and every column of `SetCCPInitial` to the flattened 3 × 3 identity.
+- For each F, set the eight corner positions to F X and call `ComputeInternalForces` once. For each positive coordinate face sum the negative internal forces at its four corners. The unit reference face area makes each vector numerically comparable to the corresponding column of P. The tests include the measured values.
+- The axial path uses F = diag(exp(h), exp(−h/2), exp(−h/2)) at h = 0, 0.02, 0.2, 0.17, 0.05, −0.1 and 0. The second path uses simple xy shear of 0.05, 0.4 and 0.35, then F = [[1, 0.2, 0], [0.1, 1, 0], [0, 0, 1.1]], then zx shear of 0.3 and finally the identity. Shear xy means F₁₂ changes from zero to the specified value.
+
+Across the 24 states with J = 1, the largest absolute difference was 8.96 × 10⁻¹³ Pa for the single tetrahedron and 9.28 × 10⁻¹³ N for the cube reactions, rounded up. At the two states with J = 1.078 the native brick uses the current volume determinant in its Hencky force integral. Measured loads follow J P, giving a 7.8% difference relative to PhysJS. For H = 100 Pa the z reaction on the positive z face was 85.952303 N in Chrono and 79.733119 N in PhysJS. PhysJS retains reference-volume integration for consistency with the energy derivative. Both histories again agree on the next constant-volume step.
+
 ## Planar beams with finite rotation
 
 The [rolling cantilever](../../examples/planar-beam.yaml) has length 1 m and bending rigidity EI = 1 N m². A 2π N m tip moment turns its tip through one complete revolution. The exact centerline is a circle. With eight elements the nodes trace a regular octagon with the same total turning angle.

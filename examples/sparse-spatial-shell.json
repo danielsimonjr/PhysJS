@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "type": "sparse-spatial-shell",
+  "options": {
+    "nodes": [
+      { "position": [0, -0.1, 0], "fixed": [true, true, true, true, true, true] },
+      { "position": [0, 0.1, 0], "fixed": [true, true, true, true, true, true] },
+      { "position": [0.25, -0.1, 0] },
+      { "position": [0.25, 0.1, 0] },
+      { "position": [0.5, -0.1, 0] },
+      { "position": [0.5, 0.1, 0] },
+      { "position": [0.75, -0.1, 0] },
+      { "position": [0.75, 0.1, 0] },
+      { "position": [1, -0.1, 0], "load": [0, 0, 0.5, 0, 0, 0] },
+      { "position": [1, 0.1, 0], "load": [0, 0, 0.5, 0, 0, 0] }
+    ],
+    "elements": [
+      { "nodes": [0, 2, 3, 1], "young": 60000, "poisson": 0, "thickness": 0.1, "density": 1 },
+      { "nodes": [2, 4, 5, 3], "young": 60000, "poisson": 0, "thickness": 0.1, "density": 1 },
+      { "nodes": [4, 6, 7, 5], "young": 60000, "poisson": 0, "thickness": 0.1, "density": 1 },
+      { "nodes": [6, 8, 9, 7], "young": 60000, "poisson": 0, "thickness": 0.1, "density": 1 }
+    ]
+  }
+}

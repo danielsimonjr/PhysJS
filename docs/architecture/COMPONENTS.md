@@ -32,6 +32,8 @@
 | Soft cluster joint | [Joint preparation](../../functions/src/continuum/soft-cluster-joint.ts) resolves the endpoints. The [constraint solver](../../functions/src/continuum/soft-cluster-constraint.ts) couples the cluster to a body or another cluster. |
 | Layered terrain | [Soil layers](../../functions/src/soil-layers.ts) select the material at the contact depth. The deeper material applies at each boundary. |
 | Robot description | The [URDF loader](../../functions/src/urdf.ts) uses [mesh conversion](../../functions/src/urdf-mesh.ts) for colliders. [Motor commands](../../functions/src/urdf-motor.ts) control the joints. |
+| Hydraulic actuator | The [coupled step](../../functions/src/hydraulic-step.ts) solves for actuator loads and body motion together. |
+| Finite plastic deformation | The [plasticity model](../../functions/src/continuum/finite-plastic.ts) keeps element history between steps and supports dense and sparse tangent matrices. |
 | Native Box recording | [Replay](../../functions/src/box-recording.ts) uses [shape filters](../../functions/src/box-filters.ts) for contacts and queries. [Mass conversion](../../functions/src/box-mass.ts) relates the native origin to the center of mass. |
 
 ## Finding callers
@@ -46,6 +48,6 @@ The [duplicate report](duplicate-symbols.md) distinguishes shared names from mod
 
 | Claim | Value | Source |
 | --- | ---: | --- |
-| reachableFiles | 209 | dependency-graph.json |
+| reachableFiles | 223 | dependency-graph.json |
 | orphanedFiles | 5 | dependency-graph.json |
-| totalInterfaces | 376 | dependency-graph.json |
+| totalInterfaces | 425 | dependency-graph.json |

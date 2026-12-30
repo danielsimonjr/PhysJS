@@ -1,4 +1,16 @@
-import { createSpatialShell, type SpatialShell, type SpatialShellOptions } from './spatial-shell';
+export type {
+  SpatialLinearOptions,
+  SpatialLinearReport,
+  SparseSpatialSolverOptions,
+  SparseSpatialSolveResult,
+} from './spatial-linear';
+import {
+  createSparseSpatialShell,
+  type SparseSpatialShell,
+  createSpatialShell,
+  type SpatialShell,
+  type SpatialShellOptions,
+} from './spatial-shell';
 export * from './spatial-shell';
 import { parseDocument, stringify } from 'yaml';
 import { fields } from './common';
@@ -28,12 +40,26 @@ import {
   type SparsePlastic,
   type PlasticOptions,
 } from './plastic';
+import {
+  createFinitePlastic,
+  createSparseFinitePlastic,
+  type FinitePlastic,
+  type SparseFinitePlastic,
+  type FinitePlasticOptions,
+} from './finite-plastic';
 import { createPlanarBeam, type PlanarBeam, type PlanarBeamOptions } from './planar-beam';
-import { createSpatialBeam, type SpatialBeam, type SpatialBeamOptions } from './spatial-beam';
+import {
+  createSparseSpatialBeam,
+  type SparseSpatialBeam,
+  createSpatialBeam,
+  type SpatialBeam,
+  type SpatialBeamOptions,
+} from './spatial-beam';
 export * from './spatial-beam';
 export * from './adaptive';
 export * from './planar-beam';
 export * from './plastic';
+export * from './finite-plastic';
 export {
   createShell,
   solveShell,
@@ -79,16 +105,36 @@ export type Continuum =
   | Shell
   | Plastic
   | SparsePlastic
+  | FinitePlastic
+  | SparseFinitePlastic
   | SpatialShell
+  | SparseSpatialShell
   | SpatialBeam
+  | SparseSpatialBeam
   | PlanarBeam;
 
 /** Input description for a continuum model. */
 export type ContinuumScenario =
+  | {
+      readonly version: 1;
+      readonly type: 'sparse-spatial-shell';
+      readonly options: SpatialShellOptions;
+    }
   | { readonly version: 1; readonly type: 'spatial-shell'; readonly options: SpatialShellOptions }
+  | {
+      readonly version: 1;
+      readonly type: 'sparse-spatial-beam';
+      readonly options: SpatialBeamOptions;
+    }
   | { readonly version: 1; readonly type: 'spatial-beam'; readonly options: SpatialBeamOptions }
   | { readonly version: 1; readonly type: 'sparse-solid'; readonly options: SolidOptions }
   | { readonly version: 1; readonly type: 'planar-beam'; readonly options: PlanarBeamOptions }
+  | { readonly version: 1; readonly type: 'finite-plastic'; readonly options: FinitePlasticOptions }
+  | {
+      readonly version: 1;
+      readonly type: 'sparse-finite-plastic';
+      readonly options: FinitePlasticOptions;
+    }
   | { readonly version: 1; readonly type: 'plastic'; readonly options: PlasticOptions }
   | { readonly version: 1; readonly type: 'sparse-plastic'; readonly options: PlasticOptions }
   | { readonly version: 1; readonly type: 'sparse-structure'; readonly options: StructureOptions }
@@ -105,9 +151,13 @@ export function createContinuum(scenario: ContinuumScenario): Continuum {
   fields('continuum', scenario, ['version', 'type', 'options']);
   if (scenario.version !== 1) throw new RangeError('Expected continuum version 1');
   if (scenario.type === 'peridynamics') return createPeridynamics(scenario.options);
+  if (scenario.type === 'sparse-spatial-shell') return createSparseSpatialShell(scenario.options);
   if (scenario.type === 'spatial-shell') return createSpatialShell(scenario.options);
+  if (scenario.type === 'sparse-spatial-beam') return createSparseSpatialBeam(scenario.options);
   if (scenario.type === 'spatial-beam') return createSpatialBeam(scenario.options);
   if (scenario.type === 'planar-beam') return createPlanarBeam(scenario.options);
+  if (scenario.type === 'finite-plastic') return createFinitePlastic(scenario.options);
+  if (scenario.type === 'sparse-finite-plastic') return createSparseFinitePlastic(scenario.options);
   if (scenario.type === 'sparse-plastic') return createSparsePlastic(scenario.options);
   if (scenario.type === 'plastic') return createPlastic(scenario.options);
   if (scenario.type === 'shell') return createShell(scenario.options);
@@ -119,7 +169,7 @@ export function createContinuum(scenario: ContinuumScenario): Continuum {
   if (scenario.type === 'fluid') return createFluid(scenario.options);
   if (scenario.type === 'granular') return createGranular(scenario.options);
   throw new RangeError(
-    'Expected structure, sparse-structure, frame, planar-beam, spatial-beam, shell, spatial-shell, solid, sparse-solid, plastic, sparse-plastic, peridynamics, fluid or granular'
+    'Expected structure, sparse-structure, frame, planar-beam, spatial-beam, sparse-spatial-beam, shell, spatial-shell, sparse-spatial-shell, solid, sparse-solid, plastic, sparse-plastic, finite-plastic, sparse-finite-plastic, peridynamics, fluid or granular'
   );
 }
 
@@ -176,6 +226,9 @@ export { softClusterFrame } from './soft-cluster-frame';
 export {
   addSoftClusterJoint,
   getSoftClusterJointControl,
+  getSoftClusterJointState,
+  restoreSoftClusterJointState,
+  type SoftClusterJointState,
   setSoftClusterJointMotor,
   setSoftClusterJointLimits,
   removeSoftClusterJoint,

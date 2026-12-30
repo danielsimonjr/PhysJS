@@ -9,6 +9,9 @@ import type {
 } from '@danielsimonjr/physjs-core';
 import { checkedControls } from '../joints/axes';
 import { length, unit } from '../collision/vector';
+import { bodyPose } from '../collision/pose';
+import { readValue } from '../world/validate';
+import { freeCoordinate } from './soft-cluster-drive';
 import { hasBody } from '../world/bodies';
 import { readWorldRotation, readWorldVector } from '../world/planar';
 import { fields, scalar } from './common';
@@ -22,6 +25,13 @@ interface AnchorOptions {
   readonly anchorB?: NumericInput;
   /** Fraction of the positional error corrected per step. Default 0.2. */
   readonly correction?: number;
+  /** Reuse the previous step's joint impulses. Defaults to false. */
+  readonly warmStart?: boolean;
+}
+
+interface HingeControl extends JointAxisControl {
+  /** Track signed twist across turns. Defaults to the principal angle. */
+  readonly continuousAngle?: boolean;
 }
 
 interface Frames {
@@ -33,13 +43,13 @@ interface Frames {
 export type SoftClusterJointOptions = AnchorOptions &
   (
     | { readonly type: 'spherical' }
-    | ({ readonly type: 'revolute' } & JointAxisControl)
+    | ({ readonly type: 'revolute' } & HingeControl)
     | ({ readonly type: 'fixed' } & Frames)
     | ({
         readonly type: 'hinge';
         readonly axis: NumericInput;
         readonly axisB?: NumericInput;
-      } & JointAxisControl)
+      } & HingeControl)
     | ({ readonly type: 'prismatic'; readonly axis: NumericInput } & Frames & JointAxisControl)
     | { readonly type: 'distance'; readonly restLength: number }
     | { readonly type: 'rope'; readonly maxLength: number }
@@ -60,9 +70,26 @@ export interface SoftClusterJoint {
   readonly options: SoftClusterJointOptions;
 }
 
+/** History external to the world, in addition to the live motor and limits. */
+export interface SoftClusterJointState {
+  /** Last accepted unwrapped angle, only on continuous angular joints. */
+  readonly angle?: number;
+  /** World-space impulse on B at the common point, plus signed free-axis impulse. */
+  readonly cache?: {
+    readonly step: number;
+    readonly dt: number;
+    readonly linear: readonly number[];
+    readonly angular: readonly number[];
+    readonly axis: number;
+  };
+}
+
 interface Settings {
   type: SoftClusterJointOptions['type'];
   control: JointAxisControl;
+  continuous: boolean;
+  warmStart: boolean;
+  state: SoftClusterJointState;
   anchorA: number[];
   anchorB: number[];
   frameA: number[];
@@ -76,27 +103,38 @@ interface Settings {
 }
 const active = new WeakMap<SoftClusterJoint, Settings>();
 
-function control(w: World, type: Settings['type'], input: JointAxisControl): JointAxisControl {
+function control(
+  w: World,
+  type: Settings['type'],
+  continuous: boolean,
+  input: JointAxisControl
+): JointAxisControl {
   fields('soft cluster joint control', input, ['motor', 'limits']);
   if (input.motor === undefined && input.limits === undefined) return Object.freeze({});
   if (type !== 'prismatic' && type !== 'revolute' && type !== 'hinge')
     throw new RangeError('expected a cluster slider or hinge');
   const axis = type === 'prismatic' ? 'LinX' : 'AngZ';
-  const checked = checkedControls(w, 'generic', 0, { [axis]: input }).axisControls![axis]!;
+  const checked = checkedControls(
+    w,
+    'generic',
+    0,
+    { [axis]: input },
+    continuous ? 'AngZ' : undefined
+  ).axisControls![axis]!;
   if (checked.limits) Object.freeze(checked.limits);
   if (checked.motor) Object.freeze(checked.motor);
   return Object.freeze(checked);
 }
 
 function settings(w: World, o: SoftClusterJointOptions): Settings {
-  const keys = ['type', 'anchorA', 'anchorB', 'correction'];
+  const keys = ['type', 'anchorA', 'anchorB', 'correction', 'warmStart'];
   const frame = ['frameA', 'frameB'];
   const drive = ['motor', 'limits'];
   const extra = {
     spherical: [],
-    revolute: drive,
+    revolute: [...drive, 'continuousAngle'],
     fixed: frame,
-    hinge: ['axis', 'axisB', ...drive],
+    hinge: ['axis', 'axisB', ...drive, 'continuousAngle'],
     prismatic: ['axis', ...frame, ...drive],
     distance: ['restLength'],
     rope: ['maxLength'],
@@ -107,6 +145,11 @@ function settings(w: World, o: SoftClusterJointOptions): Settings {
   fields('soft cluster joint', o, [...keys, ...extra[o.type]]);
   if ((o.type === 'hinge' && w.dims !== 3) || (o.type === 'revolute' && w.dims !== 2))
     throw new RangeError('cluster joint dimension mismatch');
+  const continuous =
+    'continuousAngle' in o && o.continuousAngle !== undefined ? o.continuousAngle : false;
+  if (typeof continuous !== 'boolean') throw new TypeError('continuousAngle must be a boolean');
+  if (o.warmStart !== undefined && typeof o.warmStart !== 'boolean')
+    throw new TypeError('warmStart must be a boolean');
   const offset = (x: NumericInput | undefined) =>
     x === undefined ? [0, 0, 0] : readWorldVector(w, 'anchor', x);
   const rotation = (x: NumericInput | undefined) => {
@@ -128,7 +171,10 @@ function settings(w: World, o: SoftClusterJointOptions): Settings {
     throw new RangeError('spring uses stiffness and damping');
   return {
     type: o.type,
-    control: control(w, o.type, {
+    continuous,
+    warmStart: o.warmStart ?? false,
+    state: {},
+    control: control(w, o.type, continuous, {
       ...('motor' in o && o.motor !== undefined && { motor: o.motor }),
       ...('limits' in o && o.limits !== undefined && { limits: o.limits }),
     }),
@@ -173,7 +219,8 @@ type Frame = ReturnType<typeof clusterFrame>;
 function verify(frame: Frame, settings: Settings, anchor: number[]) {
   if (
     !frame.rotation &&
-    (settings.control.motor ||
+    (settings.continuous ||
+      settings.control.motor ||
       settings.control.limits ||
       length(anchor) > 0 ||
       ['fixed', 'hinge', 'prismatic'].includes(settings.type))
@@ -191,10 +238,95 @@ export function getSoftClusterJointControl(joint: SoftClusterJoint): JointAxisCo
   return live(joint).control;
 }
 
+function withoutCache(state: SoftClusterJointState): SoftClusterJointState {
+  return state.angle === undefined ? {} : { angle: state.angle };
+}
+
+/** Read an independent copy alongside a world snapshot. */
+export function getSoftClusterJointState(joint: SoftClusterJoint): SoftClusterJointState {
+  const { state } = live(joint);
+  if (!state.cache || state.cache.step !== joint.cluster.body.world.steps)
+    return withoutCache(state);
+  return structuredClone(state);
+}
+
+/** Restore a matching world, soft body and controls before restoring this history.
+ * Omit cache to discard the warm start while retaining winding. */
+export function restoreSoftClusterJointState(
+  joint: SoftClusterJoint,
+  input: SoftClusterJointState
+) {
+  const o = live(joint);
+  const w = joint.cluster.body.world;
+  fields('cluster joint state', input, ['angle', 'cache']);
+  if (o.continuous !== (input.angle !== undefined))
+    throw new RangeError('cluster joint angle state mismatch');
+  const angle = o.continuous ? { angle: scalar('cluster joint angle', input.angle, 'finite') } : {};
+  const c = input.cache;
+  if (c === undefined) {
+    o.state = angle;
+    return;
+  }
+  fields('cluster joint cache', c, ['step', 'dt', 'linear', 'angular', 'axis']);
+  if (
+    !o.warmStart ||
+    w.solver.options?.warmStart === false ||
+    !Number.isSafeInteger(c.step) ||
+    c.step !== w.steps ||
+    c.step < 1
+  )
+    throw new RangeError('invalid cluster joint cache step');
+  const axis = scalar('cluster joint axis impulse', c.axis, 'finite');
+  if (axis && !o.control.limits && !o.control.motor)
+    throw new RangeError('unexpected cluster joint axis impulse');
+  const vector = (value: unknown, components: number) =>
+    readValue('cached joint impulse', value, { components, rule: 'finite' });
+  o.state = {
+    ...angle,
+    cache: {
+      step: c.step,
+      dt: scalar('cluster joint cache dt', c.dt),
+      linear: vector(c.linear, w.dims),
+      angular: vector(c.angular, w.dims === 2 ? 1 : 3),
+      axis,
+    },
+  };
+}
+
+function sampledAngle(joint: SoftClusterJoint, o: Settings, previous: number | undefined) {
+  const a = clusterFrame(joint.cluster);
+  const b =
+    typeof joint.target === 'number'
+      ? bodyPose(joint.cluster.body.world, joint.target)
+      : clusterFrame(joint.target);
+  if (!a.rotation || !b.rotation) return previous;
+  return freeCoordinate(o, a.rotation, [...b.rotation], [], previous)?.position ?? previous;
+}
+
+/** Commit only after integration. A singular pose holds the last valid branch. */
+export function commitClusterJoint(
+  prepared: PreparedClusterJoint,
+  position: number | undefined,
+  cache: SoftClusterJointState['cache']
+) {
+  const { joint, settings } = prepared;
+  const o = active.get(joint);
+  if (!o || !(o.continuous || o.warmStart)) return;
+  const angle = !o.continuous
+    ? undefined
+    : position === undefined
+      ? o.state.angle
+      : sampledAngle(joint, o, position);
+  o.state = {
+    ...(angle !== undefined && { angle }),
+    ...(cache && settings === o && { cache }),
+  };
+}
+
 /** Used by the named scenario loader after restoring the particle positions. */
 export function restoreClusterControl(joint: SoftClusterJoint, input: JointAxisControl) {
   const old = live(joint);
-  const next = control(joint.cluster.body.world, old.type, input);
+  const next = control(joint.cluster.body.world, old.type, old.continuous, input);
   active.set(joint, { ...old, control: next });
 }
 
@@ -202,7 +334,11 @@ function update(joint: SoftClusterJoint, input: JointAxisControl) {
   const old = live(joint);
   if (!['hinge', 'revolute', 'prismatic'].includes(old.type))
     throw new RangeError('expected a cluster slider or hinge');
-  const next = { ...old, control: control(joint.cluster.body.world, old.type, input) };
+  const next = {
+    ...old,
+    state: withoutCache(old.state),
+    control: control(joint.cluster.body.world, old.type, old.continuous, input),
+  };
   if (next.control.motor || next.control.limits) {
     verify(clusterFrame(joint.cluster), next, next.anchorA);
     if (typeof joint.target !== 'number') verify(clusterFrame(joint.target), next, next.anchorB);
@@ -256,6 +392,7 @@ export function addSoftClusterJoint(
     )
   ) as SoftClusterJointOptions;
   const joint = Object.freeze({ cluster, target, options: copy });
+  if (config.continuous) config.state = { angle: sampledAngle(joint, config, undefined) ?? 0 };
   active.set(joint, config);
   return joint;
 }

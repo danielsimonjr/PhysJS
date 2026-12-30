@@ -1,11 +1,13 @@
 import {
   quaternionConjugate,
+  quaternionFromAxisAngle,
   quaternionMultiply,
   quaternionRotate as rotate,
 } from '@danielsimonjr/mathts-functions';
 import type { BodyHandle, World } from '@danielsimonjr/physjs-core';
 import { neg, sub } from '../collision/vector';
 import type { SolvedContact } from '../dynamics/solver';
+import { mimicGraph } from '../joints/mimic';
 import { createScenario } from '../scenario';
 import type { UrdfRobot } from '../urdf';
 import { getBodyType } from '../world/bodies';
@@ -14,12 +16,14 @@ import { setKinematicTarget } from '../world/targets';
 import { applyMultibodyImpulse, forwardKinematics, type MultibodyFrame } from './dynamics';
 import { createMultibody, type Multibody, type MultibodyLink } from './model';
 
-/** Build from the imported zero pose, independent of the current state of the URDF world. */
+/** Build from the imported home pose, independent of the current state of the URDF world. */
 export function multibodyFromUrdf(robot: UrdfRobot): Multibody {
   const { assets, joints, world } = robot.scenario;
   const bodies = new Map(assets.map((asset) => [asset.id, asset.body]));
   const root = bodies.get(robot.root)!;
   const links: MultibodyLink[] = [];
+  const specs = new Map((joints ?? []).map((j) => [j.id, j]));
+  const { home, edges } = mimicGraph(specs);
   for (const j of joints ?? []) {
     if (j.type !== 'hinge' && j.type !== 'prismatic' && j.type !== 'fixed')
       throw new RangeError('unsupported multibody URDF joint');
@@ -31,6 +35,10 @@ export function multibodyFromUrdf(robot: UrdfRobot): Multibody {
     const parentInverse = fixedRoot ? [1, 0, 0, 0] : quaternionConjugate(Array.from(a.rotation!));
     const child = Array.from(b.rotation!);
     const anchor = Array.from(j.anchorA);
+    const axis = j.axis && rotate(parentInverse, Array.from(j.axis));
+    const resting = quaternionMultiply(parentInverse, child);
+    const edge = edges.get(j.id);
+    const q = home.get(j.id);
     links.push({
       id: j.bodyB,
       ...(j.bodyA !== robot.root && { parent: j.bodyA }),
@@ -38,12 +46,19 @@ export function multibodyFromUrdf(robot: UrdfRobot): Multibody {
       mass: b.mass!,
       inertia: b.inertia!,
       origin: fixedRoot ? anchor : rotate(parentInverse, sub(anchor, Array.from(a.position!))),
-      rotation: quaternionMultiply(parentInverse, child),
-      center: rotate(quaternionConjugate(child), sub(Array.from(b.position!), anchor)),
-      ...(j.axis && { axis: rotate(parentInverse, Array.from(j.axis)) }),
+      rotation: j.initialAngle
+        ? quaternionMultiply(quaternionFromAxisAngle(axis!, -j.initialAngle), resting)
+        : resting,
+      center: rotate(
+        quaternionConjugate(child),
+        sub(Array.from(b.position!), Array.from(j.anchorB ?? anchor))
+      ),
+      ...(axis && { axis }),
+      ...(edge && { mimic: { ...edge, joint: specs.get(edge.joint)!.bodyB } }),
+      ...(q !== undefined && { coordinate: q }),
       ...(j.limits && {
         limits: j.limits,
-        coordinate: Math.max(j.limits[0]!, Math.min(0, j.limits[1]!)),
+        coordinate: q ?? Math.max(j.limits[0]!, Math.min(0, j.limits[1]!)),
       }),
     });
   }

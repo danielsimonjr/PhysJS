@@ -136,12 +136,13 @@ export class BoxWorldControl {
       (planar && (settings.restitutionIterations !== 2 || !!settings.restitutionPropagation));
   }
 
-  hooks(): StepHooks {
+  hooks(applyDefaults = false): StepHooks {
     const s = this.settings;
     return {
       maxLinearSpeed: s.maxLinearSpeed,
-      ...(this.tuned && {
+      ...((this.tuned || applyDefaults) && {
         contactResponse: {
+          frictionAfterMotion: true,
           hertz: s.contactHertz,
           dampingRatio: s.contactDampingRatio,
           maxSpeed: s.contactSpeed,

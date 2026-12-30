@@ -10,6 +10,7 @@ import {
   type BodyHandle,
   type ColliderHandle,
   type ColliderRecord,
+  type ContactManifold,
   type World,
 } from '@danielsimonjr/physjs-core';
 import { isHalfSpace } from '../collision/half-space';
@@ -20,6 +21,7 @@ import { colliderProxy } from '../collision/contacts';
 import { add, length, scale, sub, neg } from '../collision/vector';
 import { contactFaces, acceptSurfaceContact } from '../collision/surface-contact';
 import { contactPadding, pairSkin } from '../collision/skin';
+import type { Proximity } from '../collision/narrowphase';
 import { sweep } from '../collision/sweep';
 import { rigidMotion, motionBounds, rigidSweep, type Motion } from '../collision/rigid-sweep';
 import { worldInverseInertia } from '../dynamics/sample';
@@ -29,8 +31,18 @@ import { requireSlot, activeCollider } from './handles';
 import { step } from './step';
 import { restore, snapshot } from './snapshot';
 
+/** Contact manifold with the time of first contact in the interval. */
+export interface ContinuousImpact extends ContactManifold {
+  /** Fraction of this attempted interval at first touch, before numerical padding. */
+  readonly fraction: number;
+  /** Duration of the attempted interval, in seconds. */
+  readonly duration: number;
+}
+
 /** Controls for continuous collision detection. */
 export interface ContinuousOptions {
+  /** False ignores this sweep candidate. Keep pure because refinements can repeat the call. */
+  readonly preContinuous?: (impact: ContinuousImpact) => boolean;
   /** Hard limit on collision splits. The step rolls back if exceeded. */
   readonly maxSubsteps?: number;
   /** Optional minimum number of regular substeps for angular and accelerated motion. */
@@ -67,6 +79,34 @@ function rotationStep(trial: World, slot: number, start: Pose, end: Pose, second
   return scale(w, seconds);
 }
 
+/** Express a sweep witness in the same handle order as discrete contacts. */
+export function continuousImpact(
+  world: World,
+  a: ColliderHandle,
+  b: ColliderHandle,
+  hit: { fraction: number; near: Proximity },
+  duration: number,
+  skin: number,
+  relativeFrameMove?: number[]
+): ContinuousImpact {
+  const { fraction, near } = hit;
+  const [colliderA, colliderB] = a < b ? [a, b] : [b, a];
+  const n = a < b ? near.normal : neg(near.normal);
+  const midpoint = scale(add(near.pointA, near.pointB), 0.5);
+  // Translational sweeps freeze B. Rigid sweeps already report world witnesses.
+  const p = relativeFrameMove ? add(midpoint, scale(relativeFrameMove, fraction)) : midpoint;
+  return {
+    fraction,
+    duration,
+    colliderA,
+    colliderB,
+    bodyA: world.colliders.byHandle.get(colliderA)!.body,
+    bodyB: world.colliders.byHandle.get(colliderB)!.body,
+    normal: [n[0]!, n[1]!, n[2]!],
+    points: [{ position: [p[0]!, p[1]!, p[2]!], depth: skin - near.separation }],
+  };
+}
+
 type SweepFilter = (
   a: BodyHandle,
   b: BodyHandle,
@@ -85,7 +125,8 @@ export function firstImpact(
     motion(c: ColliderRecord): Motion | undefined;
     accepts(a: BodyHandle, b: BodyHandle): boolean;
   },
-  filter?: SweepFilter
+  filter?: SweepFilter,
+  preContinuous?: ContinuousOptions['preContinuous']
 ) {
   const { typeIndex } = world.bodies;
   const proxies = [...world.colliders.byHandle]
@@ -178,6 +219,15 @@ export function firstImpact(
         hit.fraction > 0 ||
         (hit.near.separation > skin && hit.closing > COLLISION_DEFAULTS.tolerance)
       ) {
+        if (preContinuous && hit.fraction > 0 && hit.fraction < fraction) {
+          const frozen = turning || a.motion.curve || b.motion.curve ? undefined : b.motion.move;
+          const accept = preContinuous(
+            continuousImpact(world, a.handle, b.handle, hit, seconds, skin, frozen)
+          );
+          if (typeof accept !== 'boolean')
+            throw new TypeError('preContinuous must return a boolean');
+          if (!accept) continue;
+        }
         // Cross the numerical tolerance so restitution sees a touching pair.
         // Near a grazing impact the centres can move much faster than
         // the gap closes. Use the witness velocity along the separating
@@ -221,6 +271,8 @@ export function stepSelected(
   filter?: SweepFilter
 ) {
   const { advance = step, onlyEnabled = false } = options;
+  if (options.preContinuous !== undefined && typeof options.preContinuous !== 'function')
+    throw new TypeError('expected preContinuous callback');
   if (typeof onlyEnabled !== 'boolean') throw new RangeError('invalid continuous step parameters');
   const sweepPairs =
     !onlyEnabled || [...(world.solver.bodyOptions?.values() ?? [])].some((o) => o.ccdEnabled);
@@ -228,7 +280,15 @@ export function stepSelected(
     if (sweepPairs && world.colliders.byHandle.size > 1) {
       const trial = structuredClone(world);
       advance(trial, slice);
-      const fraction = firstImpact(world, trial, slice, onlyEnabled, undefined, filter);
+      const fraction = firstImpact(
+        world,
+        trial,
+        slice,
+        onlyEnabled,
+        undefined,
+        filter,
+        options.preContinuous
+      );
       if (fraction < 1) return fraction;
     }
     advance(world, slice);

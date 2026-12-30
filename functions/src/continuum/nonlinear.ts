@@ -33,7 +33,8 @@ interface IncrementLaw<History> {
 }
 
 // Avoid passing large sparse residuals through the engine's argument stack.
-function residualNorm(values: number[]): number {
+/** Compute the Euclidean norm of the residual vector. */
+export function residualNorm(values: number[]): number {
   if (values.length <= 4096) return Math.hypot(...values);
   let norm = 0;
   for (let i = 0; i < values.length; i += 4096)

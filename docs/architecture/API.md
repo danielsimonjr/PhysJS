@@ -42,6 +42,15 @@ The [body accessors](../../functions/src/world/bodies.ts) resolve the handle on 
 Restore throws a `RangeError` for incompatible headers.
 Check the dimension, integrator and body layout when a saved world fails to load.
 
+## Query two shapes
+
+Use [shapeDistance(a, b)](../../functions/src/collision/shape-pair.ts) to measure the gap between two shapes at their supplied poses.
+The query needs no world. Set `useRadii` to `false` to measure the shape cores.
+
+For moving shapes, pass both motions to `timeOfImpact(a, b)`.
+The result gives the fraction of the supplied motion at the first hit.
+The function returns `undefined` if the shapes miss throughout the search interval.
+
 ## Choose a save format
 
 | To keep | Write | Read |
@@ -62,5 +71,5 @@ Use the [package surfaces](package-export-surfaces.json) for public import decis
 
 | Claim | Value | Source |
 | --- | ---: | --- |
-| totalExports | 1821 | dependency-graph.json |
-| totalReExports | 528 | dependency-graph.json |
+| totalExports | 1982 | dependency-graph.json |
+| totalReExports | 561 | dependency-graph.json |

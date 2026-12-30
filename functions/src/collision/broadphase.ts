@@ -146,7 +146,7 @@ export function sweepAndPrune(
     for (const a of active) {
       if (
         aabbOverlap(boxes.get(a)!, box) &&
-        eligible(world, byHandle.get(a)!, byHandle.get(h)!, extra)
+        eligiblePair(world, byHandle.get(a)!, byHandle.get(h)!, extra)
       )
         pairs.push(a < h ? [a, h] : [h, a]);
     }
@@ -164,7 +164,8 @@ function initiator(world: World, c: ColliderRecord, extra?: ReadonlySet<BodyHand
   const slot = requireSlot(world.bodies, c.body);
   return !!c.sensor || !!extra?.has(c.body) || BODY_TYPES[world.bodies.typeIndex[slot]!]!.dynamic;
 }
-function eligible(
+/** Check whether two colliders qualify for a broadphase pair. */
+export function eligiblePair(
   world: World,
   a: ColliderRecord,
   b: ColliderRecord,
@@ -194,7 +195,7 @@ function appendPlanePairs(
     if (!isHalfSpace(a.shape)) continue;
     const plane = planeAt(a.shape, colliderPose(world, a));
     for (const [other, b] of byHandle) {
-      if (!activeCollider(world, b) || isHalfSpace(b.shape) || !eligible(world, a, b, extra))
+      if (!activeCollider(world, b) || isHalfSpace(b.shape) || !eligiblePair(world, a, b, extra))
         continue;
       const box = boxes.get(other) ?? contactAabb(world, b, margin);
       if (touchesPlane(plane, box, margin + contactPadding(a)))
@@ -253,7 +254,7 @@ export function treePairs(
     const a = byHandle.get(h)!;
     for (const other of tree.query(box, a.collisionGroups?.filter)) {
       if (other === h || (other < h && active.has(other))) continue;
-      if (eligible(world, a, byHandle.get(other)!, extra))
+      if (eligiblePair(world, a, byHandle.get(other)!, extra))
         result.push(other < h ? [other, h] : [h, other]);
     }
   }

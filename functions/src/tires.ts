@@ -1,4 +1,6 @@
-/** Steady-state tire forces in a road tangent frame. No external engine state. */
+/** Tire forces in a road tangent frame. No external engine state. */
+import { checkedTMeasy, prepareTMeasy, type TMeasyModel } from './tmeasy';
+import { readValue } from './world/validate';
 import { fields, scalar } from './continuum/common';
 
 interface TireParameters {
@@ -13,26 +15,28 @@ interface TireParameters {
 }
 
 /** Model parameters for tire response. */
-export type TireModel = TireParameters &
-  (
-    | {
-        readonly model: 'fiala';
-        /** Contact width in metres for the aligning moment. Defaults to zero. */
-        readonly width?: number;
-        /** Sliding grip as a fraction of static grip. Defaults to one. */
-        readonly slidingFraction?: number;
-      }
-    | {
-        readonly model: 'pacejka';
-        /** Magic Formula C and E factors for the two pure-slip curves. */
-        readonly longitudinalShape?: number;
-        readonly longitudinalCurvature?: number;
-        readonly lateralShape?: number;
-        readonly lateralCurvature?: number;
-        /** Small-slip pneumatic trail in metres, default zero. */
-        readonly trail?: number;
-      }
-  );
+export type TireModel =
+  | TMeasyModel
+  | (TireParameters &
+      (
+        | {
+            readonly model: 'fiala';
+            /** Contact width in metres for the aligning moment. Defaults to zero. */
+            readonly width?: number;
+            /** Sliding grip as a fraction of static grip. Defaults to one. */
+            readonly slidingFraction?: number;
+          }
+        | {
+            readonly model: 'pacejka';
+            /** Magic Formula C and E factors for the two pure-slip curves. */
+            readonly longitudinalShape?: number;
+            readonly longitudinalCurvature?: number;
+            readonly lateralShape?: number;
+            readonly lateralCurvature?: number;
+            /** Small-slip pneumatic trail in metres, default zero. */
+            readonly trail?: number;
+          }
+      ));
 
 /** Operating conditions for a tire evaluation. */
 export interface TireInput {
@@ -59,10 +63,13 @@ export interface TireForces {
   readonly aligningMoment: number;
   /** Fraction of the available tangential force used, [0,1]. */
   readonly utilization: number;
+  /** Loaded rolling radius, m, for TMeasy. */
+  readonly effectiveRadius?: number;
 }
 
 /** Validate once when attaching a tire to a driveline. */
 export function checkedTire(tire: TireModel): TireModel {
+  if (tire?.model === 'tmeasy') return checkedTMeasy(tire);
   const common = [
     'model',
     'longitudinalStiffness',
@@ -93,7 +100,7 @@ export function checkedTire(tire: TireModel): TireModel {
       if (tire[key] !== undefined && scalar(key, tire[key], 'finite') > 1)
         throw new RangeError(key + ' must not exceed 1');
     }
-  } else throw new RangeError('tire model must be fiala or pacejka');
+  } else throw new RangeError('tire model must be fiala, pacejka or tmeasy');
   scalar('longitudinalStiffness', tire.longitudinalStiffness);
   scalar('lateralStiffness', tire.lateralStiffness);
   if (tire.rollingResistance !== undefined)
@@ -110,6 +117,7 @@ function magic(slip: number, stiffness: number, peak: number, shape: number, cur
 
 /** Internal evaluation with detached parameters and validated input. */
 export function patchForces(tire: TireModel, input: TireInput): TireForces {
+  if (tire.model === 'tmeasy') return prepareTMeasy(tire, input).evaluate(input);
   const { longitudinalSpeed: vx, lateralSpeed: vy, angularSpeed, radius } = input;
   const denominator = Math.max(Math.abs(vx), tire.slipSpeed ?? 0.5);
   const slipRatio = (radius * angularSpeed - vx) / denominator;
@@ -165,9 +173,7 @@ export function patchForces(tire: TireModel, input: TireInput): TireForces {
   };
 }
 
-/** Evaluate the pure and combined slip response for one prescribed wheel state. */
-export function evaluateTire(tire: TireModel, input: TireInput): TireForces {
-  const model = checkedTire(tire);
+function validateInput(input: TireInput) {
   fields('tire input', input, [
     'radius',
     'normalLoad',
@@ -181,7 +187,41 @@ export function evaluateTire(tire: TireModel, input: TireInput): TireForces {
   for (const key of ['angularSpeed', 'longitudinalSpeed', 'lateralSpeed'] as const)
     scalar(key, input[key], 'finite');
   scalar('peak traction', input.normalLoad * input.friction, 'nonNegative');
+}
+
+/** Evaluate one prescribed wheel state, using an initially relaxed tread. */
+export function evaluateTire(tire: TireModel, input: TireInput): TireForces {
+  const model = checkedTire(tire);
+  validateInput(input);
   const result = patchForces(model, input);
   if (!Object.values(result).every(Number.isFinite)) throw new RangeError('tire force overflow');
   return result;
+}
+
+/** Prescribed TMeasy wheel. Carry next into the next call as longitudinal
+ * and lateral tread displacement, in metres. The input is never modified. */
+export function stepTMeasyTire(
+  tire: TMeasyModel,
+  input: TireInput,
+  bristles: readonly number[],
+  dt: number
+) {
+  const model = checkedTMeasy(tire);
+  validateInput(input);
+  scalar('tire timestep', dt);
+  const state = readValue('bristles', bristles, { components: 2, rule: 'finite' }) as [
+    number,
+    number,
+  ];
+  const law = prepareTMeasy(model, input, state);
+  const result = law.evaluate(input);
+  const next = law.advance(input, dt);
+  const rollingTorque =
+    -(model.rollingResistance ?? 0) *
+    input.radius *
+    input.normalLoad *
+    Math.tanh(input.angularSpeed);
+  if (![...Object.values(result), ...next, rollingTorque].every(Number.isFinite))
+    throw new RangeError('tire force overflow');
+  return { ...result, rollingTorque, next };
 }

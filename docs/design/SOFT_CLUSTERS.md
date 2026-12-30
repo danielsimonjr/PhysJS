@@ -78,7 +78,7 @@ For hard joints, `correction` in [0, 1] sets the fraction of anchor or orientati
 
 The solver differentiates the mass-weighted rotation fit. For fitted rest offsets sᵢ and current offsets xᵢ, form `D = Σ mᵢ [(sᵢ · xᵢ) I − sᵢ xᵢᵀ]`. The angular velocity satisfies `D ω = Σ mᵢ sᵢ × vᵢ`. The transpose of this mapping sends an angular impulse T and linear impulse J to each particle as `mᵢ [J / M + (D⁻¹ T) × sᵢ]`. The solver combines shared-particle gradients before solving each joint's small effective mass matrix. Equal and opposite reactions act at a common point to conserve momentum for unconstrained endpoints. If neither cluster defines an orientation, only their centers participate and separated centers can introduce a couple. Pins, locked axes and fixed or driven bodies can carry external reactions.
 
-Use `removeSoftClusterJoint` to retire a joint and `isSoftClusterJointLive` to test it. Removing a cluster or endpoint invalidates affected joints. Do not pass retired or duplicate joints. Cluster joints have no separate body handle, warm-start state or automatic collision exclusion. Use particle and mesh groups for collision filtering. Membership stays fixed through tears.
+Use `removeSoftClusterJoint` to retire a joint and `isSoftClusterJointLive` to test it. Removing a cluster or endpoint invalidates affected joints. Do not pass retired or duplicate joints. Cluster joints have no separate body handle or automatic collision exclusion. Use particle and mesh groups for collision filtering. Membership stays fixed through tears.
 
 ### Motors and limits
 
@@ -98,12 +98,56 @@ setSoftClusterJointMotor(slide, { target: 0, stiffness: 100, damping: 15, maxEff
 setSoftClusterJointLimits(slide, [-0.2, 0.2]);
 ```
 
-- A slider measures the anchor separation along A's current axis. An angular joint measures B's signed twist relative to A in radians. For unequal local hinge axes the zero-angle pose aligns B's axis with A's by the shortest rotation. Use angular targets and limits strictly inside (−π, π). There is no turn counter. A position drive takes the shortest angular path unless stops are installed.
+- A slider measures the anchor separation along A's current axis. An angular joint measures B's signed twist relative to A in radians. For unequal local hinge axes the zero-angle pose aligns B's axis with A's by the shortest rotation. By default angular targets and limits must lie strictly inside (−π, π). A position drive takes the shortest angular path unless stops are installed or continuous tracking is enabled.
 - `speed` alone commands a capped velocity. Add positive `damping` to approach the speed implicitly. Supply `target` with positive `stiffness` for a position drive. With step h, stiffness k, damping c and nonzero gain g = c + hk, the solver targets `speed + (k/g) (target − position)` with inverse mass increment `1/(hg)`. The default `model: 'force'` uses physical gains. For `model: 'acceleration'` the gains scale with the effective mass after eliminating the locked directions.
 - `limits: [lower, upper]` activates both stops. Equal bounds lock the coordinate. The solver predicts crossings within a linearized step and uses `correction` to recover an existing violation. The motor and stop act together. At a blocked stop the motor can still draw its full effort, balanced by the opposing stop. The motor cap applies to the total impulse across all iterations.
 - `axis` gives the initial signed `position`, the pre-solve `initialSpeed` and final `speed` computed with that step's velocity Jacobian. It reports the signed `motorImpulse` and `limitImpulse` on B and their per-step averages `motorEffort` and `limitEffort`. The two side reports include the combined wrench, including any reaction from the locked directions. An immovable coordinate reports zero actuator effort.
 - A controlled joint requires well-defined rotation at both selections. When the two world hinge axes are opposite, the twist is undefined. The solver omits the axis report and drive until the swing correction restores alignment. Substep large rotations.
 - `getSoftClusterJointControl(joint)` returns the immutable current settings. The original `joint.options` stays unchanged. Omit the second argument to either setter to disengage the corresponding control.
+
+### Tracking turns
+
+Set `continuousAngle: true` on a 2D `revolute` or 3D `hinge` at creation. This keeps the same zero-angle pose as the ordinary hinge. Tracking starts on the principal branch and continues through full turns even when both the drive and the limits are off. Motor targets and stop coordinates are absolute radians. After two full revolutions a target of zero commands two turns back.
+
+```ts
+const shaft = addSoftClusterJoint(mount, rotor, {
+  type: 'hinge',
+  axis: [0, 0, 1],
+  continuousAngle: true,
+  warmStart: true,
+  limits: [-4 * Math.PI, 4 * Math.PI + 0.25],
+  motor: { speed: 12, damping: 1e6, maxEffort: 1e6 },
+});
+const report = stepSoftBodies(world, [base], 1 / 120, { clusterJoints: [shaft] });
+const before = report.clusterJoints![0]!.axis?.position;
+const after = getSoftClusterJointState(shaft).angle;
+```
+
+The solver picks the equivalent twist closest to its previous sample. Use steps small enough for relative twist to change by **less than π** between samples. A skipped step, teleport or very fast motion can hide complete turns. The positional part of a continuous servo and the recovery from an existing stop violation are each capped at π/2 radians per step. A velocity command or an external impulse can still exceed that speed. If the world hinge axes are nearly opposite (`1 + dot(a, b) < 1e-10`), the solver holds the last valid angle, skips the motor and stops, and omits the axis report for that step. Tracking resumes on the nearest branch. Starting at the singularity uses zero as the initial reference.
+
+### Joint warm starts
+
+Set `warmStart: true` on any cluster joint to reuse the previous step's impulses. This defaults to false. The world option `solver.warmStart: false` overrides the joint. All cluster joints measure their initial speeds before any cluster warm start. A requested joint reports `warmStarted: true` if a nonzero estimate was applied. The reported total impulses include that estimate once.
+
+The solver scales the previous impulse by the ratio of new to old step duration. It projects the world-space force and torque impulses onto the current locked directions and removes reactions along directions with zero effective response. The free-axis estimate uses the current motor cap and permits an uncapped stop reaction only for a stop still engaged. A slack rope ignores its previous tension. The solver then corrects the accumulated impulses in each sweep. Reuse can accelerate coupled, slowly changing loads, but a large change in loading or pose can make a previous estimate inaccurate. Increase the iteration count for rapidly changing conditions.
+
+Changing either control or skipping a world step clears the reusable impulses and leaves the angle reference intact. `getSoftClusterJointState(joint)` returns an independent copy of the optional `angle` and `cache`. The cache records the world step number, timestep, linear and angular impulses on B at the common point, and the signed combined motor and stop impulse. To clear the cache after a teleport, call `restoreSoftClusterJointState(joint, { angle })` with the desired winding reference on a continuous joint or pass `{}` on other joints.
+
+[Scenario checkpoints](SCENARIOS.md#named-cluster-joints) preserve both settings, live controls, angle history and cached impulses. Plain JSON and YAML serialization writes the initial document. A world-only snapshot omits external cluster state. For manual replay restore the same world step, soft bodies, joint bindings and motor and limit settings before passing the saved state to `restoreSoftClusterJointState`. Use the [two-turn YAML scenario](../../examples/cluster-turns.yaml) with `node examples/cluster-turns.mjs` after building. It replays the second turn and stop through WASM before reversing the motor.
+
+### Coupled load check
+
+The [warm-start tests](../../functions/tests/soft-cluster-warm.test.ts) join a 1 kg free particle to a pinned particle, then attach a 1 kg payload to the free particle. Use centered spherical joints, zero positional correction, gravity −10 m/s², a 10 ms step and one sweep in that order. The exact constrained velocity is zero. Without reuse the first constraint stops the particle and the second averages its speed with the payload. Thus `v[n] = (v[n−1] − 0.1) / 2`. The table gives measured payload Y velocities in m/s in both dimensions.
+
+| Step | Cold start | Warm start |
+| ---: | ---: | ---: |
+| 1 | −0.05 | −0.05 |
+| 2 | −0.075 | −0.05 |
+| 4 | −0.09375 | 0 |
+| 5 | −0.096875 | 0.0125 |
+| 8 | −0.099609375 | 0 |
+
+The sign change at step 5 illustrates overshoot. After a converged step, halving the timestep gives support and payload impulses of 0.1 and 0.05 N s in one warm sweep within 10⁻¹² N s.
 
 ## Independent Rapier JS 0.21.0 checks
 
@@ -163,3 +207,15 @@ Run `cd functions && bun test tests/soft-cluster-drive.test.ts`. The independent
 All 40 PhysJS first-step payload speeds are within 0.000001 of the corresponding native measurements. For `setLimits(0, 0)` with no motor and initial payload speed 3, both simulations give 1 for the two hinges and 2D slider and 0.75 for the 3D slider.
 
 The policies differ near a stop. With bounds [−0.1, 0.1], initial coordinate 0.09 and speed 3, all four native joints retained payload speed 3 for the first step. PhysJS caps the predicted relative speed at 1.2, giving payload speed 1.8 for the hinges and 2D slider or 1.65 for the 3D slider. At exactly 0.1 the native 3D hinge also retained speed 3, while PhysJS stopped relative motion. These probes compare first-step velocities only. They do not establish equal long-term trajectories or native reaction loads.
+
+### Multiple revolutions against a pinned cluster
+
+The [native traces](../../functions/tests/fixtures/cluster-turns.json) use the unit-axis selection from the payload test with all selected particles pinned using `setClusterPinned`. Use the 2 kg payload, a revolute joint about Z, force-based gains and a 10⁶ N m cap. Run 180 steps at 120 Hz with one solver iteration. Accumulate the payload's signed rotation increments, reducing each increment to the principal branch. In 3D the rotation about Z is `2 * atan2(q.z, q.w)`. Native measurements come from Rapier JS 0.21.0 in each dimension.
+
+| Command | Rapier 2D final angle (rad) | Rapier 3D final angle (rad) | PhysJS 2D and 3D (rad) |
+| --- | ---: | ---: | ---: |
+| Velocity 12 rad/s, damping 10⁶ | 17.939114 | 17.983771 | 17.999976 |
+| Same with limits [−4π, 4π + 0.25] | 17.939114 | 17.983771 | 12.816371 |
+| Target 4π + 0.25, stiffness 100, damping 20, zero speed | 41.980144 | 43.253469 | 12.806346 |
+
+Both Rapier builds accepted the large limits and passed the upper bound. The native position drives also continued past the target. PhysJS reaches the specified stop on step 129. For the unconstrained velocity drive, the sampled angles differ from Rapier by at most 0.061 rad in 2D and 0.017 rad in 3D. The [trajectory tests](../../functions/tests/soft-cluster-winding.test.ts) independently solve the scalar backward Euler equation `v' = (I v + h k (target − q) + h c speed) / (I + h c + h² k)` with inertia I = 2 kg m², timestep h, stiffness k and damping c. For the stop, also cap the speed at `(upper − q) / h`. The measured PhysJS angles agree with `q' = q + h v'` within 10⁻¹⁰ rad over all 180 steps. These comparisons cover the specified pinned, aligned system.

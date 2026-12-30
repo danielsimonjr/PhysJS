@@ -1,5 +1,12 @@
 import type { SolverBatch, Row, SolverBody } from './solver';
 
+// A dynamic rotor may have zero inverse translational mass but retain
+// finite angular response. It must still connect the islands it drives.
+/** Check for a body with inverse mass or rotational motion alone. */
+export function takesImpulse(body: SolverBody) {
+  return body.inverseMass !== 0 || body.rotationOnly === true;
+}
+
 /** Bodies and constraints in one connected solve group. */
 export interface Island extends SolverBatch {
   extra: number;
@@ -23,7 +30,18 @@ export function partition(batch: SolverBatch) {
   function connect(row: Row) {
     const a = row.a.source ?? row.a;
     const b = row.b.source ?? row.b;
-    if (!a.inverseMass || !b.inverseMass) return;
+    if (row.coupled) {
+      const active = [a, b, row.coupled.a, row.coupled.b].filter(takesImpulse);
+      if (active.length) {
+        const x = root(active[0]!);
+        for (const other of active.slice(1)) {
+          const y = root(other);
+          if (x !== y) parent.set(y, x);
+        }
+      }
+      return;
+    }
+    if (!takesImpulse(a) || !takesImpulse(b)) return;
     const x = root(a),
       y = root(b);
     if (x !== y) parent.set(y, x);
@@ -34,13 +52,27 @@ export function partition(batch: SolverBatch) {
   function group(row: Row) {
     const a = row.a.source ?? row.a;
     const b = row.b.source ?? row.b;
-    const key = root(a.inverseMass ? a : b);
+    const key = root(
+      takesImpulse(a)
+        ? a
+        : takesImpulse(b) || !row.coupled
+          ? b
+          : takesImpulse(row.coupled.a)
+            ? row.coupled.a
+            : row.coupled.b
+    );
     let item = islands.get(key);
     if (!item) {
       item = { joints: [], points: [], iterations: batch.iterations, cost: 0, extra: 0 };
       islands.set(key, item);
     }
-    item.extra = Math.max(item.extra, a.extra ?? 0, b.extra ?? 0);
+    item.extra = Math.max(
+      item.extra,
+      a.extra ?? 0,
+      b.extra ?? 0,
+      row.coupled?.a.extra ?? 0,
+      row.coupled?.b.extra ?? 0
+    );
     return item;
   }
   for (const row of batch.joints) {

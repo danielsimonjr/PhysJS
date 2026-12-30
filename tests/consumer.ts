@@ -2,7 +2,13 @@
 // ambient Node or Bun types, or skipped declaration checks.
 import {
   addBody,
+  addCollider,
+  setColliderMass,
+  type ColliderMassProperties,
   addJoint,
+  stepWithReports,
+  getBodyContacts,
+  type RigidStepReport,
   commandUrdfMotor,
   importUrdf,
   parseUrdfStl,
@@ -166,4 +172,33 @@ export function loadRobot(documentElement: UrdfNode, meshes: ReadonlyMap<string,
   for (const name of robot.ratings.keys())
     commandUrdfMotor(robot, name, { mode: 'speed', target: 1, maxEffort: 5 });
   return urdfLinkPose(robot, robot.root);
+}
+
+export function observeFrame(world: World) {
+  const frame: RigidStepReport = stepWithReports(world, 1 / 60, createWasmStepper());
+  return frame.moves.map(({ body, fellAsleep }) => ({
+    body,
+    fellAsleep,
+    contacts: getBodyContacts(world, body),
+  }));
+}
+
+export function measuredTriangle(properties: ColliderMassProperties) {
+  const world = createWorld({ dims: 2 });
+  const body = addBody(world, { type: 'dynamic' });
+  const handle = addCollider(world, body, {
+    shape: {
+      type: 'roundedPolygon',
+      vertices: [
+        [-1, -1],
+        [1, -1],
+        [0, 2],
+      ],
+      borderRadius: 0.1,
+    },
+    massModel: 'firstVertex',
+    density: 1,
+  });
+  setColliderMass(world, handle, properties);
+  return world;
 }

@@ -45,6 +45,10 @@ The [kernel source](../../assembly/integrate.ts) operates on packed rows.
 Run `bun run check:wasm` to compare compiled kernels with the embedded bytes.
 See [the WebAssembly design](../design/WASM.md) for the integration contract.
 
+The [step report](../../functions/src/world/observations.ts) gives callers a common view of a rigid step.
+When you call `stepWithReports`, the report includes body poses, new events and solved contact points.
+Copying the events into the report leaves them in the world queue for `drainEvents`.
+
 ## Reviewing dependencies
 
 A cycle count measures paths. A strongly connected component can contain several cycles.
@@ -58,4 +62,4 @@ Inspect type imports separately from runtime imports.
 | entryRoots | 2 | dependency-graph.json |
 | runtimeCircularDeps | 46 | dependency-graph.json |
 | runtimeCyclicComponents | 2 | dependency-graph.json |
-| typeOnlyCircularDeps | 47 | dependency-graph.json |
+| typeOnlyCircularDeps | 67 | dependency-graph.json |

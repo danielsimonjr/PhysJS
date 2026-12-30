@@ -1,6 +1,14 @@
+import { adaptiveSpatial, isSpatial, type AdaptiveSpatialModel } from './adaptive-spatial';
+import type { SparseSpatialSolverOptions } from './spatial-linear';
 import { fields, finite, scalar } from './common';
 import { InvalidDeformation, NewtonFailure } from './nonlinear';
 import { stepPlanarBeam, type PlanarBeam } from './planar-beam';
+import {
+  stepFinitePlastic,
+  stepSparseFinitePlastic,
+  type FinitePlastic,
+  type SparseFinitePlastic,
+} from './finite-plastic';
 import { stepPlastic, stepSparsePlastic, type Plastic, type SparsePlastic } from './plastic';
 import {
   stepSolid,
@@ -12,13 +20,15 @@ import {
 import { SparseSolveError } from './sparse-solver';
 
 /** Model that supports adaptive time steps. */
-export type AdaptiveModel = Solid | SparseSolid | Plastic | SparsePlastic | PlanarBeam;
+export type AdaptiveModel = AdaptiveSpatialModel | VectorModel;
+type VectorModel =
+  Solid | SparseSolid | Plastic | SparsePlastic | FinitePlastic | SparseFinitePlastic | PlanarBeam;
 /** Integration method for an adaptive step. */
 export type AdaptiveMethod = 'sdirk2' | 'backward-euler';
 
 /** Error and step controls for adaptive integration. */
 export interface AdaptiveStepOptions {
-  /** Elastic models default to L-stable SDIRK2. Plastic models require backward Euler. */
+  /** Elastic models default to SDIRK2. Plasticity and cohesive damage require backward Euler. */
   readonly method?: AdaptiveMethod;
   /** Proposed macro step and limits in seconds. */
   readonly initialStep?: number;
@@ -32,8 +42,15 @@ export interface AdaptiveStepOptions {
   readonly displacementTolerance?: number;
   readonly velocityTolerance?: number;
   readonly strainTolerance?: number;
+  /** Spatial rotation geodesic and angular speed floors in rad and rad/s. */
+  readonly rotationTolerance?: number;
+  readonly angularVelocityTolerance?: number;
+  /** Cohesive peak opening in m and dimensionless damage. */
+  readonly separationTolerance?: number;
+  readonly damageTolerance?: number;
   /** Force equilibrium within each implicit stage. */
-  readonly newton?: Omit<SparseSolidSolverOptions, 'steps'>;
+  readonly newton?: Omit<SparseSolidSolverOptions, 'steps'> &
+    Omit<SparseSpatialSolverOptions, 'steps'>;
 }
 
 /** Outcome of an adaptive integration step. */
@@ -42,7 +59,7 @@ export interface AdaptiveStepReport {
   reason: 'completed' | 'minimum-step' | 'attempt-limit' | 'no-progress';
   accepted: number;
   rejected: number;
-  /** Rejections caused by failed implicit solves, included in rejected. */
+  /** Rejections caused by failed implicit solves or excessive angular increments, included in rejected. */
   solverFailures: number;
   /** Implicit stage solves attempted, including discarded trials. */
   solves: number;
@@ -72,13 +89,21 @@ export class AdaptiveStepError extends RangeError {
   }
 }
 
-function plasticModel(s: AdaptiveModel): s is Plastic | SparsePlastic {
+function smallPlastic(s: AdaptiveModel): s is Plastic | SparsePlastic {
   return s.type === 'plastic' || s.type === 'sparse-plastic';
+}
+function finitePlastic(s: AdaptiveModel): s is FinitePlastic | SparseFinitePlastic {
+  return s.type === 'finite-plastic' || s.type === 'sparse-finite-plastic';
+}
+function plasticModel(
+  s: AdaptiveModel
+): s is Plastic | SparsePlastic | FinitePlastic | SparseFinitePlastic {
+  return smallPlastic(s) || finitePlastic(s);
 }
 
 // Geometry and material data are shared. The plastic driver replaces history
 // with a fresh array on convergence and never writes through to earlier entries.
-function fork(s: AdaptiveModel): AdaptiveModel {
+function fork(s: VectorModel): VectorModel {
   const motion = {
     displacement: s.displacement.slice(),
     velocity: s.velocity.slice(),
@@ -101,7 +126,7 @@ interface Tolerances {
 }
 
 // A componentwise maximum avoids diluting a local yielding event in a large mesh.
-function difference(coarse: AdaptiveModel, fine: AdaptiveModel, tol: Tolerances): number {
+function difference(coarse: VectorModel, fine: VectorModel, tol: Tolerances): number {
   let error = 0;
   function measure(a: number, b: number, absolute: number) {
     const scale = absolute + tol.relative * Math.max(Math.abs(a), Math.abs(b));
@@ -111,7 +136,23 @@ function difference(coarse: AdaptiveModel, fine: AdaptiveModel, tol: Tolerances)
     measure(coarse.displacement[i]!, fine.displacement[i]!, tol.displacement);
     measure(coarse.velocity[i]!, fine.velocity[i]!, tol.velocity);
   }
-  if (plasticModel(fine) && plasticModel(coarse)) {
+  if (finitePlastic(fine) && finitePlastic(coarse)) {
+    for (const [i, a] of fine.history.entries()) {
+      const b = coarse.history[i]!;
+      measure(a.equivalentPlasticStrain, b.equivalentPlasticStrain, tol.strain);
+      for (let j = 0; j < 3; j++)
+        for (let k = 0; k <= j; k++) {
+          // Scale relative to the stress-free identity, not the unit diagonal.
+          const identity = Number(j === k);
+          measure(
+            a.inversePlasticMetric[j]![k]! - identity,
+            b.inversePlasticMetric[j]![k]! - identity,
+            tol.strain
+          );
+        }
+    }
+  }
+  if (smallPlastic(fine) && smallPlastic(coarse)) {
     for (const [i, a] of fine.history.entries()) {
       const b = coarse.history[i]!;
       measure(a.equivalentPlasticStrain, b.equivalentPlasticStrain, tol.strain);
@@ -130,19 +171,20 @@ function difference(coarse: AdaptiveModel, fine: AdaptiveModel, tol: Tolerances)
 const gamma = 1 - 1 / Math.SQRT2;
 
 /** Adapt the time step of a nonlinear structure using step doubling. The
- * complete requested interval commits atomically, including any plastic flow. */
+ * complete requested interval commits atomically, including plastic flow and cohesive damage. */
 export function stepAdaptive(
   s: AdaptiveModel,
   dt: number,
   options: AdaptiveStepOptions = {}
 ): AdaptiveStepReport {
   if (
+    !isSpatial(s) &&
     s.type !== 'solid' &&
     s.type !== 'sparse-solid' &&
     s.type !== 'planar-beam' &&
     !plasticModel(s)
   )
-    throw new TypeError('Expected a solid, planar beam or plastic model');
+    throw new TypeError('Expected a solid, beam, spatial shell or plastic model');
   scalar('dt', dt);
   const end = scalar('time', s.time + dt);
   if (end <= s.time) throw new RangeError('Time interval below clock resolution');
@@ -156,10 +198,14 @@ export function stepAdaptive(
     'displacementTolerance',
     'velocityTolerance',
     'strainTolerance',
+    ...(isSpatial(s)
+      ? ['rotationTolerance', 'angularVelocityTolerance', 'separationTolerance', 'damageTolerance']
+      : []),
     'newton',
   ]);
+  const cohesive = isSpatial(s) && 'interfaces' in s && s.interfaces.length > 0;
   const {
-    method = plasticModel(s) ? 'backward-euler' : 'sdirk2',
+    method = plasticModel(s) || cohesive ? 'backward-euler' : 'sdirk2',
     maxStep = dt,
     minStep = Math.min(dt, maxStep) * 2 ** -24,
     initialStep = Math.min(dt, maxStep),
@@ -174,11 +220,19 @@ export function stepAdaptive(
     throw new RangeError('Unknown adaptive method');
   if (method === 'sdirk2' && plasticModel(s))
     throw new RangeError('Plastic history requires backward Euler');
+  if (method === 'sdirk2' && cohesive)
+    throw new RangeError('Cohesive history requires backward Euler');
+  const sparse =
+    s.type === 'sparse-spatial-beam' ||
+    s.type === 'sparse-spatial-shell' ||
+    s.type === 'sparse-solid' ||
+    s.type === 'sparse-plastic' ||
+    s.type === 'sparse-finite-plastic';
   fields('newton', newton, [
     'maxIterations',
     'relativeTolerance',
     'absoluteTolerance',
-    ...(s.type === 'sparse-solid' || s.type === 'sparse-plastic' ? ['linear'] : []),
+    ...(sparse ? ['linear'] : []),
   ]);
   scalar('minStep', minStep);
   scalar('maxStep', maxStep);
@@ -198,7 +252,8 @@ export function stepAdaptive(
   finite(s.velocity);
   finite(s.load);
   const fixed: number[] = [];
-  if ('prescribed' in s) {
+  const spatial = isSpatial(s) ? adaptiveSpatial(s, dt, method, options, tol, gamma) : undefined;
+  if (!isSpatial(s) && 'prescribed' in s) {
     finite(s.prescribed);
     const free = new Set(s.free);
     for (let i = 0; i < s.displacement.length; i++) {
@@ -224,7 +279,7 @@ export function stepAdaptive(
   };
 
   // Every trial follows the same linear support path over the entire call.
-  function stage(work: AdaptiveModel, h: number, target: number) {
+  function stage(work: VectorModel, h: number, target: number) {
     if ('prescribed' in work && 'prescribed' in s) {
       const fraction = target / dt;
       for (const i of fixed)
@@ -234,11 +289,14 @@ export function stepAdaptive(
     if (work.type === 'solid') stepSolid(work, h, newton);
     else if (work.type === 'sparse-solid') stepSparseSolid(work, h, newton);
     else if (work.type === 'sparse-plastic') stepSparsePlastic(work, h, newton);
+    else if (work.type === 'finite-plastic') stepFinitePlastic(work, h, newton);
+    else if (work.type === 'sparse-finite-plastic') stepSparseFinitePlastic(work, h, newton);
     else if (work.type === 'plastic') stepPlastic(work, h, newton);
     else stepPlanarBeam(work, h, newton);
   }
 
   function integrate(start: AdaptiveModel, h: number, target: number) {
+    if (isSpatial(start)) return spatial!.integrate(start, h, target, report);
     const work = fork(start);
     if (method === 'backward-euler') {
       stage(work, h, target);
@@ -289,7 +347,11 @@ export function stepAdaptive(
       const coarse = integrate(accepted, h, target);
       const mid = integrate(accepted, h / 2, report.elapsed + h / 2);
       fine = integrate(mid, h / 2, target);
-      error = difference(coarse, fine, tol) / (2 ** order - 1);
+      if (isSpatial(coarse) && isSpatial(fine) && isSpatial(accepted) && isSpatial(mid))
+        error = spatial!.difference(coarse, fine, accepted, mid);
+      else if (!isSpatial(coarse) && !isSpatial(fine)) error = difference(coarse, fine, tol);
+      else throw new TypeError('Inconsistent adaptive model');
+      error /= 2 ** order - 1;
     } catch (cause) {
       if (!(
         cause instanceof NewtonFailure ||
@@ -320,7 +382,9 @@ export function stepAdaptive(
   s.velocity.set(accepted.velocity);
   s.reaction.set(accepted.reaction);
   if ('previousLoad' in s && 'previousLoad' in accepted) s.previousLoad.set(accepted.previousLoad);
-  if (plasticModel(s) && plasticModel(accepted)) s.history = accepted.history;
+  if (smallPlastic(s) && smallPlastic(accepted)) s.history = accepted.history;
+  if (finitePlastic(s) && finitePlastic(accepted)) s.history = accepted.history;
+  if (isSpatial(accepted)) spatial!.commit(accepted);
   s.time = end;
   return report;
 }

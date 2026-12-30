@@ -26,6 +26,16 @@ const limit = (x: number, bound: number) => Math.max(-bound, Math.min(bound, x))
  * effort, or undefined when releasing a drive.
  */
 export function commandUrdfMotor(robot: UrdfRobot, name: string, command?: UrdfMotorCommand) {
+  return driveUrdfMotor(robot, name, command, 1);
+}
+
+/** Convert limited joint output to shaft units before changing the motor or applying loads. */
+export function driveUrdfMotor(
+  robot: UrdfRobot,
+  name: string,
+  command: UrdfMotorCommand | undefined,
+  reduction: number
+) {
   const { world } = robot;
   const handle = robot.joints.get(name),
     ratings = robot.ratings.get(name);
@@ -51,6 +61,8 @@ export function commandUrdfMotor(robot: UrdfRobot, name: string, command?: UrdfM
   const cap = Math.min(chrono ? Infinity : (ratings.effort ?? Infinity), maxEffort ?? Infinity);
   if (mode === 'effort') {
     const effort = limit(target, cap);
+    const output = effort / reduction;
+    if (!Number.isFinite(output)) throw new RangeError('invalid transmission output');
     const axis = directionToWorld(bodyPose(world, joint.bodyA), joint.localAxisA);
     const load = scale(axis, effort);
     if (!load.every(Number.isFinite)) throw new RangeError('invalid motor load');
@@ -65,7 +77,7 @@ export function commandUrdfMotor(robot: UrdfRobot, name: string, command?: UrdfM
       applyForceAtPoint(world, joint.bodyB, load, p);
       applyForceAtPoint(world, joint.bodyA, neg(load), p);
     }
-    return effort;
+    return output;
   }
   if (mode !== 'speed' && mode !== 'position') throw new TypeError('unsupported URDF motor mode');
   if (!Number.isFinite(cap))
@@ -78,6 +90,8 @@ export function commandUrdfMotor(robot: UrdfRobot, name: string, command?: UrdfM
     speed = (desired - getJointCoordinate(world, handle).position) / command.dt;
   }
   const requested = limit(speed, chrono ? Infinity : (ratings.velocity ?? Infinity));
+  const output = requested * reduction;
+  if (!Number.isFinite(output)) throw new RangeError('invalid transmission output');
   setJointMotor(world, handle, requested, cap);
-  return requested;
+  return output;
 }

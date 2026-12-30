@@ -8,6 +8,7 @@ The caller supplies each time step. A step updates the same world in place.
 | Task | Read first | Source |
 | --- | --- | --- |
 | Add a body and apply a force | [Quick start](../../README.md#quick-start) | [Body operations](../../functions/src/world/bodies.ts) |
+| Predict a collision between two moving shapes | [API guide](API.md#query-two-shapes) | [Shape queries](../../functions/src/collision/shape-pair.ts) |
 | Follow a collision through a step | [Data flow](DATAFLOW.md) | [Step coordinator](../../functions/src/world/step.ts) |
 | Extend a shape or joint | [Package boundaries](ARCHITECTURE.md) | [Core catalogs](../../core/src/catalog/) |
 | Load a scene | [Scenarios](../design/SCENARIOS.md) | [Scenario loader](../../functions/src/scenario.ts) |
@@ -35,6 +36,6 @@ Run `repo-tools docs check .` to check source comments.
 
 | Claim | Value | Source |
 | --- | ---: | --- |
-| totalSourceFiles | 412 | dependency-graph.json |
-| totalLinesOfCode | 88605 | dependency-graph.json |
+| totalSourceFiles | 452 | dependency-graph.json |
+| totalLinesOfCode | 99487 | dependency-graph.json |
 | totalModules | 5 | dependency-graph.json |

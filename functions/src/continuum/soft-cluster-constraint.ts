@@ -22,7 +22,11 @@ import { worldInverseInertia } from '../dynamics/sample';
 import { tangents, type SolverBody } from '../dynamics/solver';
 import { axisDrive, freeCoordinate, type SoftClusterAxisReaction } from './soft-cluster-drive';
 import { pseudoSolve } from '../multibody/loops';
-import type { PreparedClusterJoint, SoftClusterJointOptions } from './soft-cluster-joint';
+import {
+  commitClusterJoint,
+  type PreparedClusterJoint,
+  type SoftClusterJointOptions,
+} from './soft-cluster-joint';
 
 /** Geometry and response at one end of a cluster joint. */
 export interface SoftClusterJointSide {
@@ -44,6 +48,8 @@ export interface SoftClusterJointReaction {
   readonly distance: number;
   /** Magnitude of constrained angular mismatch in radians. */
   readonly angleError: number;
+  /** For joints requesting warm starts, whether a nonzero seed was applied. */
+  readonly warmStarted?: boolean;
   /** Slider or hinge coordinate, absent when its orientation is singular. */
   readonly axis?: SoftClusterAxisReaction;
 }
@@ -179,7 +185,10 @@ function responses(a: Parts, b: Parts) {
 export function clusterConstraint(prepared: PreparedClusterJoint, dt: number, bodyOf: BodyOf) {
   const { a, settings: o, joint } = prepared;
   const b = typeof prepared.b === 'number' ? bodyOf(prepared.b) : prepared.b;
-  const d = joint.cluster.body.world.dims;
+  const world = joint.cluster.body.world;
+  const d = world.dims;
+  const reuse = o.warmStart && world.solver.options?.warmStart !== false;
+  let warmStarted = false;
   const { anchorA, anchorB, point, rows, distance, angleError, coordinate } = directions(
     d,
     o,
@@ -242,10 +251,60 @@ export function clusterConstraint(prepared: PreparedClusterJoint, dt: number, bo
       apply(row, amount);
       for (const [i, other] of block.entries()) apply(other, -response[i]! * amount);
     }
-    return { row, sweepAxis, report: () => drive.reaction(initialSpeed, speed(row)) };
+    return {
+      row,
+      sweepAxis,
+      seed: drive.seed,
+      factor: axis.factor,
+      report: () => drive.reaction(initialSpeed, speed(row)),
+    };
   }
   const axis = coordinate && poweredAxis(coordinate);
   const all = axis ? [...block, axis.row] : block;
+  // Reproject the locked wrench into today's constraint basis. A hinge or
+  // rail may have changed direction, or the tangent basis may have flipped.
+  function warm() {
+    const c = o.state.cache;
+    if (!reuse || !c || c.step !== world.steps) return;
+    const ratio = dt / c.dt;
+    if (!Number.isFinite(ratio)) return;
+    const linear = d === 2 ? [...c.linear, 0] : c.linear;
+    const angular = d === 2 ? [0, 0, c.angular[0]!] : c.angular;
+    const guess = rows.map((r) => ratio * (dot(r.linear, linear) + dot(r.angular, angular)));
+    // Remove null-space reactions if locks, pins or shared particles have
+    // changed the effective rank of the loaded block.
+    const projected = solve(matrix.map((r) => dot(r, guess)));
+    const free = axis?.seed(c.axis * ratio) ?? 0;
+    if (!Number.isFinite(free) || !projected.every(Number.isFinite)) return;
+    for (const [i, row] of block.entries()) {
+      const value = projected[i]!;
+      if (o.type === 'rope' && (distance < o.length || value >= 0)) continue;
+      apply(row, value);
+    }
+    if (axis) apply(axis.row, free);
+    warmStarted = all.some((r) => r.impulse !== 0);
+  }
+
+  function commit() {
+    if (!reuse) {
+      commitClusterJoint(prepared, coordinate?.position, undefined);
+      return;
+    }
+    let linear = zero,
+      angular = zero;
+    for (const [i, r] of rows.entries()) {
+      const { impulse } = block[i]!;
+      linear = add(linear, scale(r.linear, impulse));
+      angular = add(angular, scale(r.angular, impulse));
+    }
+    commitClusterJoint(prepared, coordinate?.position, {
+      step: world.steps,
+      dt,
+      linear: linear.slice(0, d),
+      angular: angular.slice(d === 2 ? 2 : 0),
+      axis: axis ? axis.row.impulse * axis.factor : 0,
+    });
+  }
   function sweep() {
     const rhs = block.map((r) =>
       r.entries.reduce(
@@ -294,8 +353,9 @@ export function clusterConstraint(prepared: PreparedClusterJoint, dt: number, bo
       b: result(b, anchorB, 'right'),
       distance,
       angleError,
+      ...(o.warmStart && { warmStarted }),
       ...(axis && { axis: axis.report() }),
     };
   }
-  return { sweep, report };
+  return { warm, sweep, report, commit };
 }

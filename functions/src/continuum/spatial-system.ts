@@ -2,12 +2,20 @@ import {
   quaternionConjugate,
   quaternionMultiply,
   quaternionRotate,
-  lusolve,
 } from '@danielsimonjr/mathts-functions';
 import { advanceOrientation, rotationVector } from '../multibody/spherical';
 import { readValue } from '../world/validate';
 import { fields, finite, scalar, vector } from './common';
-import { InvalidDeformation, NewtonFailure } from './nonlinear';
+import { InvalidDeformation, NewtonFailure, residualNorm } from './nonlinear';
+import {
+  denseSystem,
+  sparseSystem,
+  type SpatialSystem,
+  type SpatialAdd,
+  type SparseSpatialSolverOptions,
+  type SparseSpatialSolveResult,
+  type SpatialLinearReport,
+} from './spatial-linear';
 import type { FrameNode } from './frame';
 import type { SolidSolverOptions, SolidSolveResult } from './solid';
 
@@ -207,10 +215,12 @@ function rotationJacobian(r: number[]) {
   return m;
 }
 
-interface SpatialLaw<Result> {
+/** Operations that evaluate the response of a spatial model. */
+export interface SpatialLaw<Result> {
   evaluate(
     u: Float64Array,
-    q: Float64Array
+    q: Float64Array,
+    add: SpatialAdd
   ): {
     elastic: number;
     /** Irreversible work added to the potential for the Newton line search. */
@@ -218,12 +228,12 @@ interface SpatialLaw<Result> {
     /** Advance private material history after a converged substep. */
     accept?(): void;
     internal: Float64Array;
-    tangent: number[][];
     elements: Result[];
   };
+  commit?(): void;
   checkBranch?(a: Result[], b: Result[]): void;
   /** Add the negative load derivative to the tangent, return the current load. */
-  surface?(u: Float64Array, t: number, tangent?: number[][]): Float64Array;
+  surface?(u: Float64Array, t: number, add?: SpatialAdd): Float64Array;
 }
 
 /** Solve the spatial system using the supplied response function. */
@@ -231,7 +241,8 @@ export function solveSpatial<Result>(
   s: SpatialState,
   options: SolidSolverOptions,
   law: SpatialLaw<Result>,
-  dt?: number
+  dt?: number,
+  build: SpatialSystem = denseSystem
 ): SolidSolveResult {
   fields('solver', options, ['steps', 'maxIterations', 'absoluteTolerance', 'relativeTolerance']);
   const {
@@ -249,6 +260,8 @@ export function solveSpatial<Result>(
   const h = dt === undefined ? 0 : scalar('time increment', dt / steps);
   const n = s.mass.length;
   const locked = new Uint8Array(n).fill(1);
+  const index = new Int32Array(n).fill(-1);
+  for (const [i, dof] of s.free.entries()) index[dof] = i;
   finite(s.load);
   finite(s.localTorque);
   finite(s.prescribed);
@@ -275,7 +288,7 @@ export function solveSpatial<Result>(
   let reaction: Float64Array = new Float64Array(n);
   let previous =
     law.checkBranch && s.prescribed.some((v, i) => i % 6 >= 3 && v !== s.previousTarget[i])
-      ? law.evaluate(s.displacement, s.rotation).elements
+      ? law.evaluate(s.displacement, s.rotation, () => {}).elements
       : undefined;
   for (let step = 1; step <= steps; step++) {
     const t = step / steps,
@@ -288,16 +301,22 @@ export function solveSpatial<Result>(
       : s.localTorque.map((m, i) => m * t + (1 - t) * s.previousTorque[i]!);
     pose = enforce(s, base, locked, t);
     function evaluate(trial: Pose) {
+      const matrix = build(s.free.length);
+      const add: SpatialAdd = (row, col, value) => {
+        if (!Number.isFinite(value)) throw new InvalidDeformation('Non-finite spatial tangent');
+        const i = index[row]!,
+          j = index[col]!;
+        if (i >= 0 && j >= 0) matrix.add(i, j, value);
+      };
       const {
         internal,
-        tangent,
         elastic,
         elements,
         dissipated = 0,
         accept,
-      } = law.evaluate(trial.u, trial.q);
+      } = law.evaluate(trial.u, trial.q, add);
       const external = applied.slice();
-      const pressure = law.surface?.(trial.u, h ? 1 : t, tangent);
+      const pressure = law.surface?.(trial.u, h ? 1 : t, add);
       if (pressure) for (let k = 0; k < n; k++) external[k]! += pressure[k]!;
 
       for (let i = 0; i < n; i += 6) {
@@ -309,8 +328,8 @@ export function solveSpatial<Result>(
           external[i + 3 + k]! += world[k]!;
           const j = i + 3 + ((k + 1) % 3),
             l = i + 3 + ((k + 2) % 3);
-          tangent[j]![l]! -= world[k]!;
-          tangent[l]![j]! += world[k]!;
+          add(j, l, -world[k]!);
+          add(l, j, world[k]!);
         }
       }
       let potential = elastic + dissipated;
@@ -326,10 +345,10 @@ export function solveSpatial<Result>(
           const jacobian = rotationJacobian(r);
           for (let k = 0; k < 3; k++) {
             motion[i + k] = trial.u[i / 2 + k]! - base.u[i / 2 + k]!;
-            tangent[i + k]![i + k]! += inertia[i + k]!;
+            add(i + k, i + k, inertia[i + k]!);
             motion[i + 3 + k] = r[k]!;
             for (let j = 0; j < 3; j++)
-              tangent[i + 3 + k]![i + 3 + j]! += inertia[i + 3 + k]! * jacobian[k]![j]!;
+              add(i + 3 + k, i + 3 + j, inertia[i + 3 + k]! * jacobian[k]![j]!);
           }
         }
       for (let i = 0; i < n; i++) {
@@ -337,11 +356,11 @@ export function solveSpatial<Result>(
         potential += 0.5 * inertia[i]! * motion[i]! ** 2;
       }
       const residual = s.free.map((i) => internal[i]!);
-      const norm = scalar('residual norm', Math.hypot(...residual), 'nonNegative');
+      const norm = scalar('residual norm', residualNorm(residual), 'nonNegative');
       return {
         norm,
         residual,
-        tangent,
+        solve: matrix.solve,
         internal,
         motion,
         potential,
@@ -356,19 +375,12 @@ export function solveSpatial<Result>(
     const target = absoluteTolerance + relativeTolerance * state.norm;
     for (let iteration = 0; state.norm > target; iteration++) {
       if (iteration === maxIterations) throw new NewtonFailure('Spatial iteration limit exceeded');
-      const matrix = s.free.map((i) => s.free.map((j) => state.tangent[i]![j]!));
-      const rhs = state.residual.map((v) => -v);
-      let direction: number[][];
-      try {
-        direction = lusolve(matrix, rhs) as number[][];
-      } catch (cause) {
-        throw new NewtonFailure('Singular spatial tangent', { cause });
-      }
+      const direction = state.solve(state.residual.map((v) => -v));
       const delta = new Float64Array(n);
       let slope = 0,
         work = 0;
       for (const [k, i] of s.free.entries()) {
-        const x = direction[k]![0]!;
+        const x = direction[k]!;
         delta[i] = x;
         slope += x * state.residual[k]!;
         work += x * state.external[i]!;
@@ -429,6 +441,27 @@ export function solveSpatial<Result>(
   s.previousTarget.set(s.prescribed);
   s.previousLoad.set(s.load);
   s.previousTorque.set(s.localTorque);
+  law.commit?.();
   if (dt !== undefined) s.time += dt;
   return report;
+}
+
+/** Solve the nonlinear spatial system with a sparse linear solver. */
+export function solveSparseSpatial<Result>(
+  s: SpatialState,
+  options: SparseSpatialSolverOptions,
+  law: SpatialLaw<Result>,
+  dt?: number
+): SparseSpatialSolveResult {
+  fields('sparse spatial solver', options, [
+    'steps',
+    'maxIterations',
+    'absoluteTolerance',
+    'relativeTolerance',
+    'linear',
+  ]);
+  const { linear = {}, ...newton } = options;
+  const reports: SpatialLinearReport[] = [];
+  const result = solveSpatial(s, newton, law, dt, sparseSystem(linear, reports));
+  return { ...result, linear: reports };
 }

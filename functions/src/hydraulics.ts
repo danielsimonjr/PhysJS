@@ -9,6 +9,14 @@ import { getBodyType, isBodyEnabled } from './world/bodies';
 import { readWorldVector } from './world/planar';
 import { readValue } from './world/validate';
 
+/** One-way spring relief to the tank, linear above the cracking threshold. */
+export interface HydraulicReliefValve {
+  /** Differential pressure above the tank at which venting begins, Pa. */
+  readonly crackingPressure: number;
+  /** Slope of discharge versus pressure above the threshold, m³/(s Pa). */
+  readonly conductance: number;
+}
+
 /** Fluid, chamber and valve parameters for a hydraulic actuator. */
 export interface HydraulicOptions {
   /** Pump and return pressures in Pa, in the same gauge as the state. */
@@ -35,6 +43,11 @@ export interface HydraulicOptions {
   /** Volume flow in m³/s at full opening and the rated pressure difference in Pa. */
   readonly ratedFlow?: number;
   readonly ratedPressure?: number;
+  /** Optional independent relief valves on the two cylinder chambers. */
+  readonly relief?: {
+    readonly piston?: HydraulicReliefValve;
+    readonly rod?: HydraulicReliefValve;
+  };
   /** Optional third pressure on the piston delivery line. */
   readonly throttle?: {
     readonly volume: number;
@@ -97,6 +110,7 @@ function circuit(o: HydraulicOptions) {
     'ratedFlow',
     'ratedPressure',
     'throttle',
+    'relief',
   ]);
   if (
     o.spoolIntegration !== undefined &&
@@ -140,6 +154,22 @@ function circuit(o: HydraulicOptions) {
   const coefficient =
     scalar('ratedFlow', ratedFlow) / Math.sqrt(scalar('ratedPressure', ratedPressure));
   const valve = { coefficient, transition: scalar('transition', transition) };
+  function reliefValve(settings?: HydraulicReliefValve) {
+    if (settings === undefined) return;
+    fields('hydraulic relief valve', settings, ['crackingPressure', 'conductance']);
+    const threshold =
+      tank + scalar('relief cracking pressure', settings.crackingPressure, 'nonNegative');
+    return {
+      threshold: scalar('relief threshold', threshold, 'finite'),
+      conductance: scalar('relief conductance', settings.conductance),
+    };
+  }
+  if (o.relief !== undefined) {
+    fields('hydraulic relief', o.relief, ['piston', 'rod']);
+    if (o.relief.piston === undefined && o.relief.rod === undefined)
+      throw new RangeError('expected a piston or rod relief valve');
+  }
+  const relief = [reliefValve(o.relief?.piston), reliefValve(o.relief?.rod)];
   let restriction;
   if (throttle !== undefined) {
     fields('hydraulic throttle', throttle, [
@@ -179,6 +209,7 @@ function circuit(o: HydraulicOptions) {
     deadZone,
     rate: 2 * Math.PI * scalar('frequency', frequency),
     restriction,
+    relief,
   };
 }
 
@@ -241,9 +272,13 @@ function hydraulics(options: HydraulicOptions, state: HydraulicState, motion: Hy
   const { heads, valve } = ports(u);
   const flows = [flow(heads[0]! - p[0]!, valve), flow(p[1]! - heads[1]!, valve)];
   const swept = [-c.areas[0]! * speed, c.areas[1]! * speed];
+  const reliefFlows = c.relief.map((v, i) =>
+    v ? v.conductance * Math.max(0, p[i]! - v.threshold) : 0
+  );
+  const reliefPower = reliefFlows.reduce((sum, q, i) => (q ? sum + q * (p[i]! - c.tank) : sum), 0);
   const pressureRates = [
-    (flows[0]! + swept[0]!) / compliance[0]!,
-    (-flows[1]! + swept[1]!) / compliance[1]!,
+    (flows[0]! + swept[0]! - reliefFlows[0]!) / compliance[0]!,
+    (-flows[1]! + swept[1]! - reliefFlows[1]!) / compliance[1]!,
   ];
   if (c.restriction) {
     // The Chrono three-hose circuit measures line pressure separately.
@@ -253,9 +288,9 @@ function hydraulics(options: HydraulicOptions, state: HydraulicState, motion: Hy
     pressureRates.push((flows[0]! - flows[2]!) / compliance[2]!);
   }
   const spoolRate = (command - u) * c.rate;
-  if (![spoolRate, ...pressureRates, ...flows].every(Number.isFinite))
+  if (![spoolRate, reliefPower, ...pressureRates, ...flows].every(Number.isFinite))
     throw new RangeError('nonfinite hydraulic response');
-  const report = { force, cushion, flows, pressureRates, spoolRate };
+  const report = { force, cushion, flows, reliefFlows, reliefPower, pressureRates, spoolRate };
   return { c, ports, p, u, command, swept, compliance, report };
 }
 
@@ -285,7 +320,19 @@ export function stepHydraulicActuator(
   const { heads, valve } = ports(spool);
   const pressures = swept.map((q, i) => {
     const factor = dt / compliance[i]!;
-    return equilibrate(p[i]! + q * factor, heads[i]!, valve, factor);
+    const base = p[i]! + q * factor;
+    const closed = equilibrate(base, heads[i]!, valve, factor);
+    const relief = c.relief[i];
+    if (!relief || closed <= relief.threshold) return closed;
+    // At cracking pressure both residuals coincide. The unique root remains
+    // on the open branch. Absorb the linear vent into the same implicit solve.
+    const weight = 1 / (1 + factor * relief.conductance);
+    return equilibrate(
+      relief.threshold + (base - relief.threshold) * weight,
+      heads[i]!,
+      valve,
+      factor * weight
+    );
   });
   if (c.restriction) {
     const source = flow(heads[0]! - pressures[0]!, valve);

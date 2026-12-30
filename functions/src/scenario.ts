@@ -38,6 +38,7 @@ import {
   type ScenarioSoftCluster,
   type ScenarioSoftClusterJoint,
 } from './soft-cluster-scenario';
+import { bindMimics, mimicGraph, type JointMimic } from './joints/mimic';
 import { addJoint } from './joints/joints';
 import {
   createSoil,
@@ -59,6 +60,7 @@ import { createWorld } from './world/create-world';
 import { setAxisLocks, type AxisLocks } from './world/mobility';
 import { rejectUnknownKeys, requireRecord } from './world/validate';
 
+export type { JointMimic } from './joints/mimic';
 export type { ScenarioSoftBody, ScenarioSoftMesh } from './soft-scenario';
 export {
   getScenarioSoftClusterMesh,
@@ -147,6 +149,10 @@ export function applyScenarioHydraulic(
 
 /** Connection between scenario bodies. */
 export interface ScenarioJoint extends Omit<JointDescriptor, 'bodyA' | 'bodyB'> {
+  /** Initial displacement for a continuous-angle hinge in the authored pose. */
+  readonly initialAngle?: number;
+  /** Follower displacement = multiplier * source displacement + offset. */
+  readonly mimic?: JointMimic;
   readonly id: string;
   readonly bodyA: string;
   readonly bodyB: string;
@@ -427,17 +433,25 @@ function build(scenario: Scenario): LoadedScenario {
     }
   }
   const joints = new Map<string, JointHandle>();
-  for (const joint of rows('joints', scenario.joints ?? []).values()) {
-    const { id, bodyA, bodyB, ...descriptor } = joint;
+  const specs = rows('joints', scenario.joints ?? []);
+  const graph = mimicGraph(specs);
+  for (const joint of specs.values()) {
+    const { id, bodyA, bodyB, mimic: _m, initialAngle, ...descriptor } = joint;
+    const winding =
+      (graph.home.has(id) || initialAngle !== undefined) &&
+      (joint.type === 'hinge' || joint.type === 'revolute') &&
+      joint.continuousAngle === undefined;
     joints.set(
       id,
       addJoint(world, {
         ...descriptor,
+        ...(winding && { continuousAngle: true }),
         bodyA: resolve(bodies, bodyA, 'instance'),
         bodyB: resolve(bodies, bodyB, 'instance'),
       })
     );
   }
+  bindMimics(world, specs, joints, graph);
   const hydraulics = new Map<string, LoadedHydraulic>();
   for (const [id, spec] of rows('hydraulics', scenario.hydraulics ?? [])) {
     const { id: _, bodyA, bodyB, state, options, ...pins } = spec;

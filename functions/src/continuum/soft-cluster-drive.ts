@@ -7,7 +7,7 @@ import {
 } from '@danielsimonjr/mathts-functions';
 import { add, AXES, cross, dot, length, scale, unit } from '../collision/vector';
 import { tangents } from '../dynamics/solver';
-import { twist } from '../joints/coordinates';
+import { twist, unwrap } from '../joints/coordinates';
 import type { PreparedClusterJoint } from './soft-cluster-joint';
 
 type Options = PreparedClusterJoint['settings'];
@@ -30,7 +30,13 @@ export interface SoftClusterAxisReaction {
 const zero = [0, 0, 0];
 
 /** Measure displacement or rotation on the free axis of a joint. */
-export function freeCoordinate(o: Options, qa: number[], qb: number[], delta: number[]) {
+export function freeCoordinate(
+  o: Options,
+  qa: number[],
+  qb: number[],
+  delta: number[],
+  previous = o.state.angle
+) {
   if (o.type === 'prismatic') {
     const linear = quaternionRotate(qa, o.axis);
     return { linear, angular: zero, position: dot(delta, linear), factor: 1 };
@@ -56,7 +62,12 @@ export function freeCoordinate(o: Options, qa: number[], qb: number[], delta: nu
     angular = scale(add(axis, b), 1 / divisor);
   }
   const relative = quaternionMultiply(qb, quaternionConjugate(parent));
-  return { linear: zero, angular, position: twist(relative, axis), factor: length(angular) };
+  return {
+    linear: zero,
+    angular,
+    position: unwrap(twist(relative, axis), previous),
+    factor: length(angular),
+  };
 }
 
 type Coordinate = NonNullable<ReturnType<typeof freeCoordinate>>;
@@ -69,16 +80,29 @@ export function axisDrive(o: Options, axis: Coordinate, dt: number, inverseMass:
   const k = motor?.stiffness ?? 0;
   const gain = (motor?.damping ?? 0) + dt * k;
   let error = (motor?.target ?? 0) - position;
-  if (!limits && o.type !== 'prismatic') error = Math.atan2(Math.sin(error), Math.cos(error));
-  const target = (motor?.speed ?? 0) + (gain ? (k / gain) * error : 0);
+  if (!limits && o.type !== 'prismatic' && !o.continuous)
+    error = Math.atan2(Math.sin(error), Math.cos(error));
+  // Keep the displacement from an edited limit or distant position servo
+  // on one branch of the angle. User velocities still need adequate substeps.
+  const bound = o.continuous ? Math.PI / (2 * dt) : Infinity;
+  const bias = gain ? (k / gain) * error : 0;
+  const target = (motor?.speed ?? 0) + Math.max(-bound, Math.min(bound, bias));
   const softness = gain ? (motor?.model === 'acceleration' ? inverseMass : 1) / (dt * gain) : 0;
   const cap = (dt * (motor?.maxEffort ?? 0)) / factor;
   const clipped = (impulse: number) => Math.max(-cap, Math.min(cap, impulse));
   // Predict a crossing from inside. Recover existing penetration gradually.
   const lo = limits ? (limits[0]! - position) / dt : -Infinity;
   const hi = limits ? (limits[1]! - position) / dt : Infinity;
-  const lower = lo > 0 ? lo * o.correction : lo;
-  const upper = hi < 0 ? hi * o.correction : hi;
+  const lower = lo > 0 ? Math.min(bound, lo * o.correction) : lo;
+  const upper = hi < 0 ? Math.max(-bound, hi * o.correction) : hi;
+  // The cached value is a physical impulse along the unit free axis.
+  // Allow an uncapped stop reaction only while that stop is still engaged.
+  function seed(impulse: number) {
+    if (inverseMass <= 0) return 0;
+    const min = hi <= 0 ? -Infinity : -cap;
+    const max = lo >= 0 ? Infinity : cap;
+    return Math.max(min, Math.min(max, impulse / factor));
+  }
 
   let powered = 0;
   let stop = 0;
@@ -109,5 +133,5 @@ export function axisDrive(o: Options, axis: Coordinate, dt: number, inverseMass:
       limitEffort: (stop * factor) / dt,
     };
   }
-  return { solve, reaction };
+  return { solve, reaction, seed };
 }

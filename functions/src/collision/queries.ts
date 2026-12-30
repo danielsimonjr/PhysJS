@@ -21,7 +21,14 @@ import { readWorldRotation, readWorldVector } from '../world/planar';
 import { readValue } from '../world/validate';
 import { groupsMatch, aabbOverlap, colliderAabb, poseAabb } from './broadphase';
 import { colliderProxy } from './contacts';
-import { halfSpaceBounds, isHalfSpace, planeAt, sharedSpace, touchesPlane } from './half-space';
+import {
+  halfSpaceNormal,
+  halfSpaceBounds,
+  isHalfSpace,
+  planeAt,
+  sharedSpace,
+  touchesPlane,
+} from './half-space';
 import { kernelOf } from './shape-kernels';
 import { proximity } from './narrowphase';
 import { colliderPose, directionToLocal, directionToWorld, makePose, pointToLocal } from './pose';
@@ -32,7 +39,8 @@ import { contactFaces, acceptSurfaceContact } from './surface-contact';
 import { acceptChainContact, acceptChainRay } from './chain';
 import { sweep } from './sweep';
 import { rigidMotion, castMotion, rigidSweep } from './rigid-sweep';
-import { add, scale, length, neg, unit } from './vector';
+import { add, cross, dot, scale, length, neg, sub, unit } from './vector';
+import { moverSlop, type CollisionPlane } from './planes';
 
 import { getBodyType } from '../world/bodies';
 
@@ -62,6 +70,16 @@ function* candidates(world: World, filter: QueryFilter = {}) {
   }
 }
 
+// A filtered-out neighbour must not obscure an otherwise exposed face.
+function filteredNeighbours(world: World, options: QueryFilter) {
+  return options.predicate ||
+    options.types ||
+    options.excludeBody !== undefined ||
+    options.excludeCollider !== undefined
+    ? new Map(candidates(world, options))
+    : undefined;
+}
+
 const triple = (v: readonly number[]): [number, number, number] => [v[0]!, v[1]!, v[2]!];
 
 /** The ray's entry distance into a box, or `undefined` when it misses within `limit`. */
@@ -87,10 +105,53 @@ function rayAabb(
   return enter <= exit ? enter : undefined;
 }
 
+/** Ray filters and rules for rays that start inside a shape. */
+export interface RayOptions extends QueryFilter {
+  /** False finds the exit surface when starting inside. Defaults to true. */
+  readonly solid?: boolean;
+}
+
+/** Reverse an exterior ray along the same line. Convexity makes that first
+ * intersection the far wall, including rounded edges and corners. */
+function exitRay(shape: ShapeDescriptor, o: number[], d: number[]) {
+  if (isHalfSpace(shape)) {
+    const n = halfSpaceNormal(shape);
+    const rate = dot(n, d);
+    if (rate <= 0) return;
+    const t = -dot(n, o) / rate;
+    if (Number.isFinite(t)) return { t: Math.max(0, t), normal: neg(n) };
+    return;
+  }
+  const kernel = kernelOf(shape);
+  const half = kernel.halfExtents(shape);
+  let bound = Infinity;
+  for (let k = 0; k < 3; k++) {
+    if (!d[k]) continue;
+    const edge = Math.sign(d[k]!) * half[k]!;
+    bound = Math.min(bound, (edge - o[k]!) / d[k]!);
+  }
+  // Start strictly beyond the local bounding slab, including when the
+  // original point lies exactly on that slab.
+  const padding = Math.max(
+    0.125 * bound,
+    4 * COLLISION_DEFAULTS.tolerance,
+    32 * Number.EPSILON * Math.max(...o.map(Math.abs))
+  );
+  const span = bound + padding;
+  if (!(span > 0 && Number.isFinite(span))) return;
+  const hit = kernel.raycast(shape, add(o, scale(d, span)), neg(d));
+  if (!hit) return;
+  const t = span - hit.t;
+  const error = 64 * Number.EPSILON * Math.max(span, ...o.map(Math.abs));
+  if (t < -error) return;
+  return { t: t <= error ? 0 : t, normal: neg(hit.normal) };
+}
+
 /**
  * The nearest collider hit by the ray from `origin` along `direction`, within
  * `maxDistance` metres, or `undefined`. A ray starting inside a collider hits
- * it at distance 0 with the normal `-direction`.
+ * it at distance 0 with the normal `-direction` by default. Use `solid:false`
+ * to find the exit with a normal facing the ray origin.
  *
  * ```ts
  * raycast(world, [0, 10, 0], [0, -1, 0]); // { collider, body, distance: 8.5, point, normal: [0, 1, 0] }
@@ -101,7 +162,7 @@ export function raycast(
   origin: NumericInput,
   direction: NumericInput,
   maxDistance = Infinity,
-  filter?: QueryFilter
+  filter?: RayOptions
 ): RayHit | undefined {
   return raycastAll(world, origin, direction, maxDistance, filter)[0];
 }
@@ -112,8 +173,10 @@ export function raycastAll(
   origin: NumericInput,
   direction: NumericInput,
   maxDistance = Infinity,
-  filter?: QueryFilter
+  filter?: RayOptions
 ): RayHit[] {
+  if (filter?.solid !== undefined && typeof filter.solid !== 'boolean')
+    throw new TypeError('solid must be boolean');
   const o = readWorldVector(world, 'origin', origin);
   const d = unit(readWorldVector(world, 'direction', direction));
   if (d === undefined) throw new RangeError('direction must not be the zero vector');
@@ -127,11 +190,17 @@ export function raycastAll(
     const limit = maxDistance;
     if (rayAabb(o, d, colliderAabb(world, collider), limit) === undefined) continue;
     const pose = colliderPose(world, collider);
-    const hit = kernelOf(collider.shape).raycast(
-      collider.shape,
-      pointToLocal(pose, o),
-      directionToLocal(pose, d)
-    );
+    const { shape } = collider;
+    const local = pointToLocal(pose, o),
+      ray = directionToLocal(pose, d);
+    let hit = kernelOf(shape).raycast(shape, local, ray);
+    if (
+      filter?.solid === false &&
+      hit?.t === 0 &&
+      shape.type !== 'segment2d' &&
+      shape.type !== 'triangle'
+    )
+      hit = exitRay(shape, local, ray);
     if (hit === undefined || hit.t > limit || !acceptChainRay(collider, hit.normal)) {
       continue;
     }
@@ -170,6 +239,28 @@ function touching(
     .sort((a, b) => a - b);
 }
 
+function placedShape(
+  world: World,
+  shape: ShapeDescriptor,
+  position: NumericInput,
+  rotation?: NumericInput,
+  margin = 0
+) {
+  validateShape(shape);
+  requireWorldShape(world, shape);
+  const local = copyShape(shape);
+  const pose = makePose(
+    readWorldVector(world, 'position', position),
+    rotation === undefined
+      ? [...BODY_FIELDS.rotation.initial]
+      : readWorldRotation(world, 'rotation', rotation)
+  );
+  const box = isHalfSpace(local)
+    ? halfSpaceBounds(local, pose, margin)
+    : poseAabb(pose, kernelOf(local).halfExtents(local), margin);
+  return { probe: shapeProxy(local, pose), box, pose };
+}
+
 /**
  * Colliders that overlap or touch `shape` placed at `position` with `rotation`
  * (a `[w, x, y, z]` quaternion, normalized), in handle order.
@@ -185,19 +276,86 @@ export function overlap(
   rotation?: NumericInput,
   filter?: QueryFilter
 ): ColliderHandle[] {
-  validateShape(shape);
-  requireWorldShape(world, shape);
-  const local = copyShape(shape);
-  const pose = makePose(
-    readWorldVector(world, 'position', position),
-    rotation === undefined
-      ? [...BODY_FIELDS.rotation.initial]
-      : readWorldRotation(world, 'rotation', rotation)
-  );
-  const box = isHalfSpace(local)
-    ? halfSpaceBounds(local, pose, 0)
-    : poseAabb(pose, kernelOf(local).halfExtents(local), 0);
-  return touching(world, shapeProxy(local, pose), box, filter);
+  const { probe, box } = placedShape(world, shape, position, rotation);
+  return touching(world, probe, box, filter);
+}
+
+/** Initial orientation and query settings for a moving shape. */
+export interface MoverOptions extends QueryFilter {
+  /** Initial mover orientation. An angle in 2D or a wxyz quaternion in 3D. */
+  readonly rotation?: NumericInput;
+}
+
+/** Collision plane with the body and collider that constrain motion. */
+export interface MoverPlane extends CollisionPlane {
+  readonly body: BodyHandle;
+  readonly collider: ColliderHandle;
+  readonly normal: number[];
+  /** Obstacle core witness relative to the query origin, along world axes. */
+  readonly point: number[];
+}
+
+/** When the cores intersect in 3D, pick a perpendicular in the target's
+ * frame. A point mover has no axis and falls back to local +Y. */
+function radialNormal(probe: Proxy, target: Proxy) {
+  const [bottom, top] = probe.ends!;
+  const pose = target.pose!;
+  const axis = unit(directionToLocal(pose, sub(top, bottom)), moverSlop);
+  if (!axis) return directionToWorld(pose, [0, 1, 0]);
+  const reference = Math.abs(axis[0]!) > 0.5 ? [0, 0, 1] : [1, 0, 0];
+  return directionToWorld(pose, unit(cross(axis, reference))!);
+}
+
+/**
+ * Gather current contact planes for a finite mover, sorted by collider
+ * handle. The returned offsets constrain translations from the given
+ * origin. As with overlap(), this query includes sensors unless excluded.
+ */
+export function collideMover(
+  world: World,
+  shape: ShapeDescriptor,
+  origin: NumericInput,
+  options: MoverOptions = {}
+): MoverPlane[] {
+  const { tolerance } = COLLISION_DEFAULTS;
+  const { probe, box, pose } = placedShape(world, shape, origin, options.rotation, tolerance);
+  if (probe.halfSpace) throw new RangeError('the mover must be a finite shape');
+  const out: MoverPlane[] = [];
+  const selected = filteredNeighbours(world, options);
+  for (const [collider, c] of selected ?? candidates(world, options)) {
+    if (!aabbOverlap(box, colliderAabb(world, c))) continue;
+    const target = colliderProxy(world, c);
+    const near = proximity(probe, target);
+    if (
+      near.separation > tolerance ||
+      !acceptSurfaceContact(
+        contactFaces(world, c, undefined, undefined, selected),
+        target,
+        near,
+        false
+      )
+    )
+      continue;
+    let normal = neg(near.normal);
+    let offset = Math.max(0, -near.separation);
+    // Capsule movers use the gap between their axis and the obstacle core.
+    // An embedded axis has no unique closest-point normal.
+    if (probe.ends && probe.radius > 0 && !target.halfSpace) {
+      if (world.dims === 3 && target.ends && near.coreGap < moverSlop) {
+        normal = radialNormal(probe, target);
+        offset = probe.radius + target.radius;
+      } else if (near.coreGap <= tolerance) continue;
+    }
+    const core = add(near.pointB, scale(near.normal, target.radius));
+    out.push({
+      collider,
+      body: c.body,
+      normal: normal.slice(0, world.dims),
+      offset,
+      point: sub(core, pose.position).slice(0, world.dims),
+    });
+  }
+  return out.sort((a, b) => a.collider - b.collider);
 }
 
 /** Colliders containing `point` (boundary included), in handle order. */
@@ -302,13 +460,7 @@ export function shapeCast(
   const { shape: local, pose, move: v } = motion;
   const { tolerance } = COLLISION_DEFAULTS;
   let best: ShapeCastHit | undefined;
-  const filterLinks =
-    options.slide &&
-    (options.predicate ||
-      options.types ||
-      options.excludeBody !== undefined ||
-      options.excludeCollider !== undefined);
-  const filtered = filterLinks ? new Map(candidates(world, options)) : undefined;
+  const filtered = options.slide ? filteredNeighbours(world, options) : undefined;
   for (const [handle, c] of filtered ?? candidates(world, options)) {
     if (isHalfSpace(local) && isHalfSpace(c.shape))
       throw new RangeError('cannot cast one half-space against another');

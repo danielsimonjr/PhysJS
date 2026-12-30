@@ -272,12 +272,23 @@ export function buildJointRecord(world: World, descriptor: JointDescriptor): Joi
   return record;
 }
 
+function detachMimics(world: World) {
+  for (const [id, joint] of world.joints.byHandle)
+    if (joint.mimic && !world.joints.byHandle.has(joint.mimic.joint)) {
+      const { mimic: _, ...free } = joint;
+      world.joints.byHandle.set(id, free);
+      for (const body of [joint.bodyA, joint.bodyB])
+        wakeSlot(world, requireSlot(world.bodies, body));
+    }
+}
+
 /** Removes a joint and wakes its bodies. */
 export function removeJoint(world: World, handle: JointHandle): void {
   const record = world.joints.byHandle.get(handle);
   if (record === undefined)
     throw new RangeError(`joint handle ${handle} is not live in this world`);
   world.joints.byHandle.delete(handle);
+  detachMimics(world);
   for (const body of [record.bodyA, record.bodyB]) {
     const slot = requireSlot(world.bodies, body);
     wakeSlot(world, slot);
@@ -727,9 +738,15 @@ export function setJointLimits(world: World, handle: JointHandle, limits?: Numer
 export function getJointReaction(
   world: World,
   handle: JointHandle,
-  source?: 'motor' | 'spring' | 'steering'
+  source?: 'motor' | 'spring' | 'steering' | 'mimic'
 ): { force: number[]; torque: number[] } {
-  if (source !== undefined && source !== 'motor' && source !== 'spring' && source !== 'steering')
+  if (
+    source !== undefined &&
+    source !== 'motor' &&
+    source !== 'spring' &&
+    source !== 'steering' &&
+    source !== 'mimic'
+  )
     throw new RangeError('unknown joint reaction source');
   const total = liveJoint(world, handle).reaction;
   const reaction = source === undefined ? total : total?.[source];
@@ -745,6 +762,7 @@ export function removeBodyJoints(world: World, body: BodyHandle): void {
   for (const [handle, joint] of world.joints.byHandle) {
     if (joint.bodyA === body || joint.bodyB === body) world.joints.byHandle.delete(handle);
   }
+  detachMimics(world);
 }
 
 /** Whether a joint without `collideConnected` links the two bodies. */

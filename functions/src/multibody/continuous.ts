@@ -186,7 +186,7 @@ function reactions(scenes: readonly MultibodySceneEntry[], joints: readonly Mult
     keep(m.velocity);
     keep(m.motorEffort, 'average');
     keep(m.limitImpulse, 'sum');
-    for (const loop of m.loops ?? []) {
+    for (const loop of [...(m.loops ?? []), ...(m.mimics ?? [])]) {
       keep(loop.impulse, 'sum');
       keep(loop.force, 'average');
     }

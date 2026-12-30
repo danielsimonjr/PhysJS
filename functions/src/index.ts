@@ -62,6 +62,7 @@ export type {
   MaterialRules,
   MaterialFieldName,
   ColliderDescriptor,
+  ColliderMassProperties,
   ContactEventThresholds,
   ColliderHandle,
   ColliderRecord,
@@ -107,6 +108,14 @@ export { colliderAabb } from './collision/broadphase';
 export { findContacts } from './collision/contacts';
 export type { ContactOptions } from './collision/contacts';
 export * from './collision/queries';
+export * from './collision/shape-pair';
+export {
+  solvePlanes,
+  clipVector,
+  type CollisionPlane,
+  type SolvedPlane,
+  type PlaneSolverResult,
+} from './collision/planes';
 export {
   roundedPolygon,
   roundedTriangle,
@@ -173,6 +182,7 @@ export {
 } from './joints/joints';
 export { createWorld } from './world/create-world';
 export { drainEvents } from './world/events';
+export * from './world/observations';
 export { MAX_BODIES } from './world/handles';
 export { SNAPSHOT_FORMAT, checksum, restore, snapshot } from './world/snapshot';
 export { step } from './world/step';
@@ -183,10 +193,11 @@ export * from './tensor';
 export { createWasmStepper, type WasmOptions, type WasmStepper } from './wasm';
 export { frustumHull } from './collision/hull';
 export * from './dynamics/actions';
+export { applyWind, type WindLoad, type WindOptions } from './box-wind';
 export { setKinematicTarget } from './world/targets';
 export * from './continuum';
 export * from './dynamics/controller';
-export { stepContinuous, type ContinuousOptions } from './world/continuous';
+export { stepContinuous, type ContinuousImpact, type ContinuousOptions } from './world/continuous';
 export * from './world/body-solver';
 export type {
   ContactMaterial,
@@ -218,6 +229,7 @@ export {
   setSurfaceVelocity,
   setMaterialRules,
   setDensity,
+  setColliderMass,
 } from './world/colliders';
 export * from './collision/terrain';
 export * from './collision/decomposition';
@@ -253,7 +265,15 @@ export * from './world/parallel';
 export * from './soil';
 export * from './tracks';
 export * from './hydraulics';
-export { evaluateTire, type TireModel, type TireInput, type TireForces } from './tires';
+export * from './hydraulic-step';
+export type { TMeasyCurve, TMeasyModel } from './tmeasy';
+export {
+  evaluateTire,
+  stepTMeasyTire,
+  type TireModel,
+  type TireInput,
+  type TireForces,
+} from './tires';
 export * from './continuum/webgpu';
 export {
   setContactRecycleDistance,
@@ -261,7 +281,13 @@ export {
   setBodyContactRecycling,
   isBodyContactRecyclingEnabled,
 } from './collision/recycle';
-export { inspectBoxRecording, replayBoxCommands, type BoxReplayOptions } from './box-recording';
+export type { BoxSurface, BoxMixCallback } from './box-material';
+export {
+  inspectBoxRecording,
+  replayBoxCommands,
+  type BoxContinuousImpact,
+  type BoxReplayOptions,
+} from './box-recording';
 export {
   boxContactFilter,
   boxQueryFilter,

@@ -2,6 +2,8 @@
 
 Use `spatial-beam` for three-dimensional frames that undergo large rigid rotations while each member bends, stretches and twists elastically. Multiple members can share one joint orientation, including at corners. Run `bun run build` and `bun examples/spatial-beam.ts` for a cantilever under combined force and rotating torque. The example also releases the loads and integrates the return motion.
 
+Use [`sparse-spatial-beam`](SPARSE_SPATIAL.md) for sparse LU, larger meshes and per-correction residual reports.
+
 ## Inputs and state
 
 The version 1 JSON/YAML schema uses the same member fields and reference axes as the small-displacement `frame` model. See [the example YAML](../../examples/spatial-beam.yaml). Both loaders validate the reference geometry and section data with the same code.
@@ -55,7 +57,7 @@ Let a and b be the rotation vectors of the two end sections relative to this fra
 
 Forward differentiation of the scalar energy propagates the value, 12 first derivatives and 78 distinct second derivatives through the moving axes and rotation logarithms. The tangent includes the geometric terms. An iteration applies translations additively and updates each orientation by left multiplication with the exponential of a world rotation increment. A zero-increment Taylor expansion is used only to evaluate the exact first and second director derivatives. Actual pose updates use the full quaternion exponential.
 
-The pullback Hessian gives the derivative of the gradient in a fixed rotation chart. To differentiate the physical spatial moment at the next pose, subtract half its skew matrix in each rotational diagonal block. The residual derivative also includes the skew matrix of any rotated follower torque. Consequently the spatial Newton matrix need not be symmetric. The solver uses MathTS LU, and backtracks until the residual decreases sufficiently or the energy change less external work passes a descent test. The projection of a rotating torque on the current trial axis is constant along that geodesic, so its work over the trial is the dot product with the spatial rotation increment.
+The pullback Hessian gives the derivative of the gradient in a fixed rotation chart. To differentiate the physical spatial moment at the next pose, subtract half its skew matrix in each rotational diagonal block. The residual derivative also includes the skew matrix of any rotated follower torque. Consequently the spatial Newton matrix need not be symmetric. The dense solver uses MathTS LU, and backtracks until the residual decreases sufficiently or the energy change less external work passes a descent test. The projection of a rotating torque on the current trial axis is constant along that geodesic, so its work over the trial is the dot product with the spatial rotation increment.
 
 ## Independent checks
 
@@ -83,4 +85,4 @@ At 16 members the combined-load tip displacement was (−0.05742813, −0.279999
 
 The model assumes small local strain, linear elastic axial and torsional response and Euler–Bernoulli bending. It omits shear flexibility, warping, yielding and contact. Keep each local section rotation below 90° and resolve large relative twists with several members. A half-turn of pure twist in one member makes the mean frame ambiguous. Use prescribed rotation changes below π per increment. Dynamic angular increments use the principal logarithm, so fast spin requires small time steps.
 
-The transient mass is diagonal. Each incident member contributes half its mass and half `density × L × (iy + iz)` as an isotropic lumped rotary inertia. Optional node `mass` and scalar `inertia` add to these values. This approximation omits anisotropic gyroscopic coupling and the consistent beam mass matrix. Damping is mass-proportional in 1/s. This solver uses dense matrices with at most 256 nodes and fixed increments. It does not perform adaptive stepping or arc-length continuation through limit points.
+The transient mass is diagonal. Each incident member contributes half its mass and half `density × L × (iy + iz)` as an isotropic lumped rotary inertia. Optional node `mass` and scalar `inertia` add to these values. This approximation omits anisotropic gyroscopic coupling and the consistent beam mass matrix. Damping is mass-proportional in 1/s. The dense solver accepts at most 256 nodes. Both solvers support [adaptive dynamics](ADAPTIVE_SPATIAL.md) and fixed increments. They omit arc-length continuation through limit points.

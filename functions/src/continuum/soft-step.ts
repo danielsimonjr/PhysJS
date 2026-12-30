@@ -429,6 +429,8 @@ function advanceSoft(
     });
     assemble(s, nodes, dt, rows);
   }
+  // Every joint measures its initial velocity before any cluster seed.
+  for (const c of attachments) c.warm();
   for (let i = 0; i < iterations; i++) {
     for (const row of rows) sweep(row);
     rigid.sweep();
@@ -451,6 +453,7 @@ function advanceSoft(
     }
   for (const row of rows) if (row.edge) row.edge.impulse = row.impulse;
   const notify = pending.finish();
+  for (const c of attachments) c.commit();
   const report: SoftStepReport = { iterations, constraints: rows.length, maxStrain: 0, tears: [] };
   if (options.clusterJoints) report.clusterJoints = attachments.map((c) => c.report());
   if (surface) report.surfaceContacts = boundary.map((c) => c.report());

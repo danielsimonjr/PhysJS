@@ -87,3 +87,38 @@ it('replays named vehicle state through the built entry point', () => {
   expect(p.checksum(restored.world)).toBe(p.checksum(scene.world));
   expect(restored.controllers).toEqual(scene.controllers);
 });
+
+it('loads sparse finite strain and spatial torsion examples through the installed entry point', () => {
+  const load = (name: string) =>
+    p.loadContinuum(
+      readFileSync(new URL('../examples/' + name + '.yaml', import.meta.url), 'utf8'),
+      'yaml'
+    );
+  const shaft = load('sparse-spatial-beam');
+  const solid = load('finite-plastic');
+  if (shaft.type !== 'sparse-spatial-beam' || solid.type !== 'sparse-finite-plastic')
+    throw Error('expected the sparse beam and plastic solid examples');
+  p.solveSparseSpatialBeam(shaft);
+  expect(p.spatialBeamRotation(shaft, 2)[0]).toBeCloseTo(1.5, 9);
+  p.solveSparseFinitePlastic(solid, { steps: 8 });
+  const material = p.sparseFinitePlasticResponse(solid).elements[0]!;
+  expect(material.kirchhoff[0]![0]).toBeCloseTo(50, 6);
+  expect(material.equivalentPlasticStrain).toBeGreaterThan(0);
+});
+
+it('replays fast sensor crossings and retains visitors using the packaged WASM stepper', () => {
+  const advance = p.createWasmStepper();
+  for (const dims of [2, 3]) {
+    const bytes = readFileSync(
+      new URL('../functions/tests/fixtures/sensor-sweep.b' + dims + 'rec', import.meta.url)
+    );
+    const result = p.replayBoxRecording(bytes, {
+      advance,
+      continuousResponse: 'deferred',
+      useContactDefaults: true,
+      sensorTiming: 'frame-end',
+    });
+    expect(result.pairEvents).toHaveLength(10);
+    expect([...result.sensorHistory.values()].map((pairs) => pairs.size)).toEqual([0, 3, 2, 1, 0]);
+  }
+});

@@ -489,6 +489,13 @@ export function stepMultibody(
 export function trialState(m: Multibody): Multibody {
   return {
     ...m,
+    ...(m.mimics && {
+      mimics: m.mimics.map((loop) => ({
+        ...loop,
+        impulse: new Float64Array(1),
+        force: new Float64Array(1),
+      })),
+    }),
     ...(m.loops && {
       loops: m.loops.map((loop) => ({
         ...loop,
@@ -513,9 +520,14 @@ export function prepareCommit(m: Multibody, trial: Multibody, dt: number) {
   const time = scalar('time', m.time + dt, 'finite');
   const motor = finite(trial.motorEffort.map((x) => x / dt));
   finite(trial.limitImpulse);
-  if (trial.loops)
-    for (const loop of trial.loops) loop.force.set(finite(loop.impulse.map((x) => x / dt)));
+  for (const loop of [...(trial.loops ?? []), ...(trial.mimics ?? [])])
+    loop.force.set(finite(loop.impulse.map((x) => x / dt)));
   return () => {
+    if (m.mimics && trial.mimics)
+      for (const [i, loop] of m.mimics.entries()) {
+        loop.impulse.set(trial.mimics[i]!.impulse);
+        loop.force.set(trial.mimics[i]!.force);
+      }
     if (m.loops && trial.loops) {
       for (const [i, loop] of m.loops.entries()) {
         loop.impulse.set(trial.loops[i]!.impulse);

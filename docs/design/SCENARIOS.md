@@ -55,6 +55,8 @@ instances:
 
 Use SI units and finite numbers. In 3D, orientations are quaternions in `[w, x, y, z]` order. In 2D, use two-component positions and velocities and a one-component angle in radians. Joint anchors are world coordinates. A dynamic body requires a positive mass or at least one mass-bearing collider. [Colliders](COLLIDERS.md) supply density and shape, and their derived mass and inertia take precedence over explicit values. See the [shape](../../core/src/catalog/shapes.ts) and [joint](../../core/src/catalog/joints.ts) catalogs for dimensions and parameters.
 
+A hinge, revolute or prismatic joint can follow another scalar joint by ID. On the follower set `mimic: { joint: "driver", multiplier: -2, offset: 0.375 }`. The [URDF guide](URDF.md#mimic-joints) describes the signed relation and backdriving. The loader enables continuous angles on participating rotary joints. Explicitly setting `continuousAngle: false` on one raises an error. The optional `initialAngle` gives its signed coordinate in radians at the supplied body poses. For a slider, the projection of `anchorB - anchorA` along the axis determines its initial displacement. Author consistent initial poses and speeds. A manually authored scenario retains those poses and corrects any mismatch during the solve. The URDF importer computes and saves compatible poses automatically.
+
 ## Named voxel grids
 
 The [voxel bridge](../../examples/voxel-bridge.yaml) loads two copies of one bridge, each made of two editable chunks. Add `voxelGrids` beside `body` on a 2D or 3D asset. Each entry has a local `id`, `voxelSize`, signed integer coordinate rows in `cells` and optional [grid settings](COLLIDERS.md#editable-voxel-grids). Coordinates are relative to the grid's body-local `origin`. Use `neighbors` to link disjoint, aligned chunks within an instance. A single declaration links both directions and can name a grid defined later.
@@ -230,6 +232,8 @@ softClusterJoints:
     type: revolute
     anchorA: [0.2, 0]
 ```
+
+Set [`continuousAngle: true`](SOFT_CLUSTERS.md#tracking-turns) for a multi-turn revolute joint or hinge, or [`warmStart: true`](SOFT_CLUSTERS.md#joint-warm-starts) for any cluster joint. A checkpoint preserves the angle and the previous step’s reusable impulses. See [cluster-turns.yaml](../../examples/cluster-turns.yaml).
 
 Submit the chosen joints explicitly on every soft step. Reactions follow the array order. A checkpoint preserves removal through `removeSoftClusterJoint` and restores fresh bindings to the resumed scene. The original ID stays in the map so a caller can inspect its state. Filter out removed joints before stepping. Changes to definitions, reordered bindings and removed named endpoints invalidate the checkpoint. Runtime-only joints must be recreated after restore. `serializeScenario` always writes the initial document, including the original joints.
 

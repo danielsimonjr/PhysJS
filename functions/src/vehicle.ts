@@ -9,6 +9,7 @@ import { add, cross, dot, neg, scale, sub, unit } from './collision/vector';
 import { raycast } from './collision/queries';
 import { COMBINERS } from './dynamics/solver';
 import { PendingLoads, requireEnabledChassis } from './dynamics/pending-loads';
+import { prepareTMeasy } from './tmeasy';
 import { checkedTire, patchForces, type TireInput, type TireModel, type TireForces } from './tires';
 import { fields, scalar } from './continuum/common';
 import { velocityAtPoint } from './dynamics/actions';
@@ -56,7 +57,11 @@ export interface Vehicle {
   readonly chassis: BodyHandle;
   readonly options: VehicleOptions;
   /** Present only when an inertial tire model was selected. */
-  readonly state?: { readonly wheelSpeeds: Float64Array; readonly wheelAngles: Float64Array };
+  readonly state?: {
+    readonly wheelSpeeds: Float64Array;
+    readonly wheelAngles: Float64Array;
+    readonly bristles?: Float64Array;
+  };
 }
 
 /** Control inputs for the vehicle. */
@@ -101,6 +106,8 @@ export interface VehicleTelemetry {
 export interface VehicleState {
   readonly wheelSpeeds: readonly number[];
   readonly wheelAngles: readonly number[];
+  /** TMeasy only. Four longitudinal/lateral tread deflections in m. */
+  readonly bristles?: readonly number[];
 }
 
 /** Read the initialized vehicle state. */
@@ -109,19 +116,28 @@ export function getVehicleState(vehicle: Vehicle): VehicleState {
   return {
     wheelSpeeds: Array.from(vehicle.state.wheelSpeeds),
     wheelAngles: Array.from(vehicle.state.wheelAngles),
+    ...(vehicle.state.bristles && { bristles: Array.from(vehicle.state.bristles) }),
   };
 }
 
 /** Replace all four signed wheel speeds (rad/s) and accumulated angles (rad) atomically. */
 export function setVehicleState(vehicle: Vehicle, state: VehicleState): void {
   if (!vehicle.state) throw new RangeError('wheel state requires an inertial vehicle');
-  fields('vehicle state', state, ['wheelSpeeds', 'wheelAngles']);
+  fields('vehicle state', state, [
+    'wheelSpeeds',
+    'wheelAngles',
+    ...(vehicle.state.bristles ? ['bristles'] : []),
+  ]);
+  const bristles = vehicle.state.bristles
+    ? readValue('bristles', state.bristles, { components: 8, rule: 'finite' })
+    : undefined;
   const vector = (key: keyof VehicleState) =>
     readValue(key, state[key], { components: 4, rule: 'finite' });
   const speeds = vector('wheelSpeeds'),
     angles = vector('wheelAngles');
   vehicle.state.wheelSpeeds.set(speeds);
   vehicle.state.wheelAngles.set(angles);
+  if (bristles) vehicle.state.bristles!.set(bristles);
 }
 
 function initialSpeeds(world: World, chassis: BodyHandle, o: VehicleOptions) {
@@ -200,6 +216,7 @@ export function createVehicle(world: World, chassis: BodyHandle, options: Vehicl
     const state = {
       wheelSpeeds: initialSpeeds(world, chassis, options),
       wheelAngles: new Float64Array(4),
+      ...(tire.model === 'tmeasy' && { bristles: new Float64Array(8) }),
     };
     return Object.freeze({
       chassis,
@@ -245,11 +262,27 @@ function wheelSpin(
   brake: number,
   rolling: number,
   dt: number,
-  inertia: number
+  inertia: number,
+  smooth = false
 ) {
   const freeTorque = (initial * inertia) / dt + drive;
   const brakeTorque = -Math.sign(freeTorque) * Math.min(Math.abs(freeTorque), brake);
   const remaining = freeTorque + brakeTorque;
+  if (smooth && rolling > 0) {
+    // The TMeasy rolling moment is proportional to tanh of the end rate.
+    // Newton from zero approaches the unique positive root from below.
+    const free = (Math.abs(remaining) * dt) / inertia,
+      gain = (rolling * dt) / inertia;
+    let rate = 0;
+    for (let i = 0; i < 32; i++) {
+      const t = Math.tanh(rate);
+      const change = (free - rate - gain * t) / (1 + gain * (1 - t * t));
+      rate += change;
+      if (Math.abs(change) <= 1e-13 * (1 + rate)) break;
+    }
+    const angularSpeed = Math.sign(remaining) * rate;
+    return { angularSpeed, brakeTorque, rollingTorque: -rolling * Math.tanh(angularSpeed) };
+  }
   const rollingTorque = -Math.sign(remaining) * Math.min(Math.abs(remaining), rolling);
   const angularSpeed = ((remaining + rollingTorque) * dt) / inertia;
   return { angularSpeed, brakeTorque, rollingTorque };
@@ -258,15 +291,16 @@ function wheelSpin(
 /**
  * Implicit Euler for slip, wheel momentum and a quarter-car estimate of
  * relative road acceleration. Bracket each reaction within the traction
- * circle's bounding square. The tire law supplies the actual disk projection.
+ * bound of the selected curve. TMeasy includes the elastic tread limit.
  */
 function solveTire(
   model: TireModel,
   input: TireInput,
   response: number,
-  spin: (force: number) => ReturnType<typeof wheelSpin>
+  spin: (force: number) => ReturnType<typeof wheelSpin>,
+  tm?: ReturnType<typeof prepareTMeasy>
 ) {
-  const bound = input.normalLoad * input.friction;
+  const bound = tm?.bound ?? input.normalLoad * input.friction;
   const tol = 1e-10 * Math.max(1, bound);
   const lateralStop = -input.lateralSpeed / response;
   let lo = -bound,
@@ -275,13 +309,15 @@ function solveTire(
     const x = (lo + hi) / 2;
     const longitudinalSpeed = input.longitudinalSpeed + response * x;
     const { angularSpeed } = spin(x);
-    let left = Math.max(-bound, Math.min(0, lateralStop)),
-      right = Math.min(bound, Math.max(0, lateralStop));
+    // Stored tread strain can supply a lateral reaction even from rest.
+    let left = tm ? -bound : Math.max(-bound, Math.min(0, lateralStop)),
+      right = tm ? bound : Math.min(bound, Math.max(0, lateralStop));
     let tire: TireForces;
     for (let j = 0; ; j++) {
       const y = (left + right) / 2;
       const lateralSpeed = input.lateralSpeed + response * y;
-      tire = patchForces(model, { ...input, longitudinalSpeed, lateralSpeed, angularSpeed });
+      const candidate = { ...input, longitudinalSpeed, lateralSpeed, angularSpeed };
+      tire = tm ? tm.evaluate(candidate) : patchForces(model, candidate);
       const residual = tire.lateralForce - y;
       if (j === 40 || Math.abs(residual) <= tol || left === right) break;
       if (residual > 0) left = y;
@@ -327,9 +363,19 @@ function inertialWheels(
     const side = tangent ?? cross(heading, down);
     let contact: WheelContact | undefined;
     let tire: TireForces | undefined;
-    let rolling = 0;
+    let rolling = 0,
+      radius = o.radius;
+    let bristles: readonly [number, number] = [0, 0];
     const spin = (force: number) =>
-      wheelSpin(initial, driveTorque - o.radius * force, service, rolling, dt, inertia);
+      wheelSpin(
+        initial,
+        driveTorque - radius * force,
+        service,
+        rolling,
+        dt,
+        inertia,
+        model.model === 'tmeasy'
+      );
     if (hit && tangent) {
       const n = hit.normal,
         forward = cross(side, n);
@@ -353,19 +399,33 @@ function inertialWheels(
       const friction = rule ? COMBINERS[rule](o.friction, surface.friction) : o.friction;
       const roadInverse =
         getBodyType(world, hit.body) === 'dynamic' ? 1 / getMass(world, hit.body) : 0;
-      tire = solveTire(
-        model,
-        {
-          radius: o.radius,
-          normalLoad,
-          friction,
-          longitudinalSpeed: dot(velocity, forward),
-          lateralSpeed: dot(velocity, side),
-          angularSpeed: initial,
-        },
-        4 * dt * (1 / mass + roadInverse),
-        spin
-      );
+      const input = {
+        radius: o.radius,
+        normalLoad,
+        friction,
+        longitudinalSpeed: dot(velocity, forward),
+        lateralSpeed: dot(velocity, side),
+        angularSpeed: initial,
+      };
+      const response = 4 * dt * (1 / mass + roadInverse);
+      const tm =
+        model.model === 'tmeasy'
+          ? prepareTMeasy(model, input, [state.bristles![2 * i]!, state.bristles![2 * i + 1]!])
+          : undefined;
+      if (tm) radius = tm.effectiveRadius;
+      tire = solveTire(model, input, response, spin, tm);
+      // The inner force search only reads the old tread state. Advance it
+      // exactly once at the accepted wheel rate and relative patch speed.
+      if (tm)
+        bristles = tm.advance(
+          {
+            ...input,
+            longitudinalSpeed: input.longitudinalSpeed + response * tire.longitudinalForce,
+            lateralSpeed: input.lateralSpeed + response * tire.lateralForce,
+            angularSpeed: spin(tire.longitudinalForce).angularSpeed,
+          },
+          dt
+        );
       const force = add(
         scale(n, normalLoad),
         add(scale(forward, tire.longitudinalForce), scale(side, tire.lateralForce))
@@ -388,6 +448,7 @@ function inertialWheels(
         angularSpeed,
         brakeTorque,
         rollingTorque,
+        ...bristles,
         ...reaction,
         ...couple,
         ...(contact?.force ?? []),
@@ -407,7 +468,7 @@ function inertialWheels(
       rollingTorque,
       ...(tire ? { tire } : {}),
     };
-    return { report, couple, reaction };
+    return { report, couple, reaction, bristles };
   });
   const loads = new PendingLoads(world);
   for (const { report, reaction, couple } of solved) {
@@ -419,10 +480,11 @@ function inertialWheels(
     loads.add(chassis, [0, 0, 0], reaction);
   }
   loads.commit();
-  return solved.map(({ report }, i) => {
+  return solved.map(({ report, bristles }, i) => {
     const { angle, angularSpeed } = report;
     state.wheelSpeeds[i] = angularSpeed;
     state.wheelAngles[i] = angle;
+    state.bristles?.set(bristles, 2 * i);
     return report;
   });
 }

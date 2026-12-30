@@ -17,11 +17,11 @@ A name is listed here when two or more distinct files across the monorepo define
 
 | Category | Count |
 | --- | --: |
-| **TRUE_DUPLICATE** (actionable) | 4 |
+| **TRUE_DUPLICATE** (actionable) | 5 |
 | DISPATCH_VARIANT | 0 |
 | ALIAS_DELEGATION | 0 |
 | ALLOWLISTED | 0 |
-| _Total flagged names_ | 4 |
+| _Total flagged names_ | 5 |
 
 ## Summary — types (interface/type/enum)
 
@@ -42,6 +42,7 @@ A name is listed here when two or more distinct files across the monorepo define
 | `PACKAGE_NAME` | constant | `core/src/index.ts` (@danielsimonjr/physjs-core, public, PLAIN)<br>`functions/src/index.ts` (@danielsimonjr/physjs, public, PLAIN) | **AMBIGUOUS** |
 | `VERSION` | constant | `core/src/index.ts` (@danielsimonjr/physjs-core, public, PLAIN)<br>`functions/src/index.ts` (@danielsimonjr/physjs, public, PLAIN) | **AMBIGUOUS** |
 | `applyImpulse` | function | `functions/src/dynamics/actions.ts` (@danielsimonjr/physjs, public, PLAIN)<br>`functions/src/dynamics/solver.ts` (@danielsimonjr/physjs, internal, PLAIN) | `functions/src/dynamics/actions.ts` |
+| `coefficients` | constant+function | `functions/src/box-material.ts` (@danielsimonjr/physjs, internal, PLAIN)<br>`functions/src/wmm2025.ts` (@danielsimonjr/physjs, internal, PLAIN) | `internal-only` |
 | `sample` | function | `functions/src/collision/rigid-sweep.ts` (@danielsimonjr/physjs, internal, PLAIN)<br>`functions/src/continuum/fluid.ts` (@danielsimonjr/physjs, internal, PLAIN) | `internal-only` |
 
 ### DISPATCH_VARIANT — distinct public typed-dispatch surfaces

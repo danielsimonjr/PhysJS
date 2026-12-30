@@ -1,8 +1,16 @@
 /** Box2D safety factors gate sweeps against static geometry. Bullets can
  * additionally sweep against kinematic and non-bullet dynamic bodies. */
-import type { BodyHandle, ContactManifold, World } from '@danielsimonjr/physjs-core';
+import { massProperties } from '@danielsimonjr/mathts-functions';
+import type {
+  BodyHandle,
+  ColliderHandle,
+  ContactManifold,
+  World,
+} from '@danielsimonjr/physjs-core';
+import { kernelOf } from './collision/shape-kernels';
 import { colliderProxy, findContacts } from './collision/contacts';
-import { bodyPose } from './collision/pose';
+import { hullInnerRadius } from './collision/hull';
+import { bodyPose, pointToWorld } from './collision/pose';
 import type { Motion } from './collision/rigid-sweep';
 import { cross, length, sub } from './collision/vector';
 import { wakeBody } from './dynamics/sleep';
@@ -28,29 +36,65 @@ export function wakeTouching(
   }
 }
 
-/** Select sweeps from planar body extents and safety factors. */
-export function boxSweeps(world: World, factors: ReadonlyMap<BodyHandle, number>) {
+/** Per-shape centroid at the start of the frame and distance to its closest face. */
+export interface BoxExtent {
+  center: readonly number[];
+  min: number;
+}
+
+/** Compute the sweep bounds of bodies and their collider parts. */
+export function boxExtents(world: World, parts?: Map<ColliderHandle, BoxExtent>) {
   const extents = new Map<BodyHandle, { min: number; max: number }>();
-  for (const c of world.colliders.byHandle.values()) {
+  for (const [h, c] of world.colliders.byHandle) {
     if (!activeCollider(world, c) || c.sensor || getBodyType(world, c.body) !== 'dynamic') continue;
     const p = colliderProxy(world, c),
       points = p.planar;
-    if (!points?.length) continue;
+
     const pivot = bodyPose(world, c.body).position;
     const extent = extents.get(c.body) ?? { min: Infinity, max: 0 };
-    if (points.length <= 2) extent.min = Math.min(extent.min, p.radius);
+    if (!points?.length) {
+      const half = kernelOf(c.shape).halfExtents(c.shape);
+      const min =
+        c.shape.type === 'convexPolyhedron'
+          ? hullInnerRadius(c.shape)
+          : p.ends || c.shape.type === 'sphere'
+            ? p.radius
+            : Math.min(...half);
+      parts?.set(h, { center: p.center, min });
+      extent.min = Math.min(extent.min, min);
+      extent.max = Math.max(extent.max, length(sub(p.center, pivot)) + length(half));
+      extents.set(c.body, extent);
+      continue;
+    }
+    // Box uses the unrounded polygon centroid even when the border shifts
+    // the physical center of mass. Keep both transforms in the same frame.
+    let center = p.center;
+    if (c.shape.type === 'roundedPolygon') {
+      const vertices = c.shape.vertices.map((v) => Array.from(v));
+      const { centroid } = massProperties({ type: 'polygon', vertices }, 1);
+      center = pointToWorld(p.pose!, [centroid[0]!, centroid[1]!, 0]);
+    }
+    let min = points.length <= 2 ? p.radius : Infinity;
     let prev = points.at(-1)!;
     for (const point of points) {
       extent.max = Math.max(extent.max, length(sub(point, pivot)) + p.radius);
       if (points.length > 2) {
         const edge = sub(point, prev);
-        const distance = length(cross(edge, sub(point, p.center))) / length(edge);
-        extent.min = Math.min(extent.min, distance + p.radius);
+        const distance = length(cross(edge, sub(point, center))) / length(edge);
+        min = Math.min(min, distance + p.radius);
       }
       prev = point;
     }
+    parts?.set(h, { center, min });
+    extent.min = Math.min(extent.min, min);
     extents.set(c.body, extent);
   }
+  return extents;
+}
+
+/** Select sweeps from planar body extents and safety factors. */
+export function boxSweeps(world: World, factors: ReadonlyMap<BodyHandle, number>) {
+  const extents = boxExtents(world);
   const bullet = (body: BodyHandle) => world.solver.bodyOptions?.get(body)?.ccdEnabled;
   function sweeps(a: BodyHandle, b: BodyHandle, motion: Motion) {
     const extent = extents.get(a);

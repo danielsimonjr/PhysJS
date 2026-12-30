@@ -274,7 +274,8 @@ export interface BoxReplayOptions {
    * and bypass preSolve. Use detection mode to keep a per-triangle veto.
    * Requires ordered constraints and creation-time contact subscriptions. */
   readonly contactCallbacks?: 'detection' | 'box';
-  /** 'box' keeps previously solved convex contacts through short axial gaps.
+  /** 'box' keeps previously solved convex contacts through short axial gaps
+   * and retains effective Box3D materials with transported mesh patches.
    * Requires ordered constraints and creation-time contact subscriptions. */
   readonly contactRecycling?: 'conservative' | 'box';
   /** Padded proxies and latched switches from a native image or retained frame. */

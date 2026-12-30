@@ -19,7 +19,7 @@ import {
   type ConvexPolyhedronShape,
   type World,
 } from '@danielsimonjr/physjs-core';
-import type { BoxSeparation } from './box-recycle';
+import { checkedContactMaterial, type BoxSeparation } from './box-recycle';
 import { orderedContacts } from './box-contact-events';
 import { activeFaces } from './box-mesh-edges';
 import { getContactRecycleDistance } from './collision/recycle';
@@ -728,7 +728,7 @@ export function boxPatchMixer(
   return patchMixer(
     (mesh) => meshOwner(bindings, surfaces, mesh),
     mixed,
-    false,
+    !!separation,
     false,
     undefined,
     mixed,
@@ -951,32 +951,76 @@ function patchMixer(
       patches.set(key, group);
     }
     const bounds = new Map<string, Vec | undefined>();
+    // Rebuild moving support membership after host geometry edits. Static
+    // terrain needs no hull scan: its rotation extent is always zero.
+    let dynamic: Map<string, ColliderHandle[]> | undefined;
+    function supportHandles(key: string) {
+      if (movingGroups) return movingGroups.get(key);
+      if (!dynamic) {
+        dynamic = new Map();
+        for (const [h, c] of world.colliders.byHandle) {
+          if (c.shape.type !== 'triangle' || getBodyType(world, c.body) === 'static') continue;
+          const parent = owner(h);
+          if (!parent) continue;
+          const handles = dynamic.get(parent) ?? [];
+          handles.push(h);
+          dynamic.set(parent, handles);
+        }
+      }
+      return dynamic.get(key);
+    }
     for (const [key, group] of patches) {
       const uniform = group.length < 2 || group.every((face) => sameMaterial(face, group[0]!));
       if (uniform && !solve) continue;
       const { active, admitted } = live
         ? activeFaces(world, group, identifyEdges, oneSided)
         : { active: group, admitted: group };
+      const slot = separation?.meshKey(group[0]!.contact);
+      const eligible = !separation || (slot !== undefined && separation.surviving.has(slot));
       let extent: Vec | undefined;
-      if (active.length && movingGroups && getContactRecycleDistance(world) > 0 && cache) {
+      if (
+        active.length &&
+        (movingGroups || slot) &&
+        getContactRecycleDistance(world) > 0 &&
+        cache
+      ) {
         const first = active[0]!;
         const key = owner(first.mesh)!;
-        const handles = movingGroups.get(key);
-        if (handles && !bounds.has(key)) {
+        if (!bounds.has(key)) {
           const support = first.sign === 1 ? first.contact.bodyA : first.contact.bodyB;
-          bounds.set(
-            key,
-            getBodyType(world, support) === 'static' ? [0, 0, 0] : meshExtent(world, handles)
-          );
+          if (getBodyType(world, support) === 'static') bounds.set(key, [0, 0, 0]);
+          else {
+            const handles = supportHandles(key);
+            bounds.set(key, handles && meshExtent(world, handles));
+          }
         }
         extent = bounds.get(key);
       }
       const clusters = active.length
-        ? samples(world, active, solve, live, cache, extent, admitted)
+        ? samples(world, active, solve, live, eligible ? cache : undefined, extent, admitted)
         : [];
-      if (solve) retain(group, clusters, overrides, live, !!movingGroups, 'mesh:' + key);
-      if ((uniform && !meshMix) || !clusters.length) continue;
+      if (solve) retain(group, clusters, overrides, live, !!(movingGroups || slot), 'mesh:' + key);
+      if ((uniform && !meshMix && !slot) || !clusters.length) continue;
       const points = clusters.flatMap((group) => group.points);
+      // Box3D 0.1.0 b3CollideTask transports the complete patch without
+      // re-sampling either material until a new clip is necessary.
+      const held =
+        slot && points.every((p) => p.recycled) ? separation?.materials.get(slot) : undefined;
+      if (held) {
+        for (const { contact, localBelt } of group) {
+          const material = overrides.get(contact)!;
+          const velocity = held.relativeSurfaceVelocity ?? stationary;
+          if (held.rollingFriction !== undefined) delete material.rollingResistance;
+          if (held.rollingFriction || held.rollingResistance)
+            material[deferRollingResistance] = true;
+          overrides.set(contact, {
+            ...material,
+            ...held,
+            relativeSurfaceVelocity: localBelt ? sub(velocity, localBelt) : velocity,
+          });
+        }
+        continue;
+      }
       let friction = 0,
         restitution = 0;
       const belt = [0, 0, 0];
@@ -986,6 +1030,19 @@ function patchMixer(
         friction = mean(friction, surface.friction, count);
         restitution = mean(restitution, surface.restitution, count);
         for (let i = 0; i < 3; i++) belt[i] = mean(belt[i]!, face.sign * face.belt[i]!, count);
+      }
+      if (slot && separation) {
+        const first = group[0]!;
+        const rollingResistance = overrides.get(first.contact)!.rollingResistance ?? 0;
+        separation.materials.set(
+          slot,
+          checkedContactMaterial(world, {
+            friction,
+            restitution,
+            rollingResistance,
+            ...(belt.some(Boolean) && { relativeSurfaceVelocity: scale(belt, first.sign) }),
+          })
+        );
       }
       for (const { contact, sign, localBelt } of group) {
         const material = overrides.get(contact)!;

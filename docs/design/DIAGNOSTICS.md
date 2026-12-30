@@ -450,7 +450,7 @@ For loaded starts, pass the same options to `decodeBoxSnapshot`. The importer us
 
 Across eight recordings, both backends matched all 165 contact transitions and identified the same 182 active point samples. Maximum errors were below 0.05 µm in X, 0.5 µm/s in speed and 0.00006 N s in final normal impulse. The three-substep control compares the last relaxed impulse. The mode also recovers the four transition differences in the [alternating filter experiment](#filtering-a-solid-pair-once).
 
-This extension covers convex solids translating along the contact normal and the sliding and rolling cases below. Other motion falls back to ordinary detection. It excludes sensors, chain segments, triangle patches and skinned or voxel colliders. A sleeping pair without an active graph entry also depends on ordinary detection at wake. Multi-point clipping and tangential friction can still differ. No previously absent contact is created beyond the normal detection range.
+This extension covers convex solids translating along the contact normal and the sliding and rolling cases below. Other motion falls back to ordinary detection. It excludes sensors, chain segments and skinned or voxel colliders. [Box3D mesh patches](#reusing-box3d-mesh-materials) have separate retention rules. A sleeping pair without an active graph entry also depends on ordinary detection at wake. Multi-point clipping and tangential friction can still differ. No previously absent contact is created beyond the normal detection range.
 
 #### Recycling permissions and material edits
 
@@ -560,6 +560,14 @@ const playback = replayBoxRecording(bytes, {
 ```
 
 In the [four-lane captures](../../functions/tests/fixtures/seam-callbacks.csv), a locked box hull and a horizontal capsule each strike a square mesh and a flat height field. The incoming velocity is (4, −2, 0) m/s. At X = −0.5 m on the square, the hull gives material IDs 1, 1, 1, 2 and leaves at (3.125, 0.75, 0) m/s. At +0.5 m the samples are 1, 2, 2, 2 and the velocity becomes (3.375, 1.25, 0) m/s. Both orders recur on reversal. The [TypeScript and WASM tests](../../functions/tests/box-seam-callbacks.test.ts) compare all 140 samples per mixer, including their order within each lane, and all 108 velocity components within 10⁻⁵ m/s. The native run registered a veto that always returned false and observed zero discrete veto calls. With ordinary detection the same veto prevents every impact. This comparison disables CCD and contact recycling. Order between independent pairs may differ.
+
+#### Reusing Box3D mesh materials
+
+Add `contactRecycling: 'box'` to the [mesh callback example](#material-callbacks-across-box3d-seams) to keep a patch’s effective material until the next full clip. Box3D’s [contact update](https://github.com/erincatto/box3d/blob/v0.1.0/src/physics_world.c#L646-L728) can transport the existing anchors and skip sampling the new surface. All points in a PhysJS patch must survive. A changed proxy, missing owner or excessive motion forces a new calculation. The replay uses each mesh child’s allocation key even when a different triangle leads the patch. Nearly flat adjacent triangles no longer add a lateral constraint at an internal edge in this mode.
+
+Save `contactHistory.get(frame)` as `contactState` alongside the world snapshot. A retained pair’s `material` can differ from both colliders’ current values. For an initial native image, the importer reads the effective coefficients, rolling length and relative surface velocity from the saved contact. They describe one contact and cannot reconstruct a missing material palette. When a checkpoint lacks the previous mixed properties, replay takes a new sample.
+
+The [six-lane test](../../functions/tests/box-held-seam.test.ts) uses a hull and horizontal capsule on a static mesh, a mesh translating at 0.5 m/s and a static height field. The initial relative X coordinate is 0.25 m. It reaches 0.295 m on frame 4 and 0.31 m on frame 5. With a 5 cm recycling distance, the solid’s material change on frame 2 first affects the solution on frame 5. The [native results](../../functions/tests/fixtures/held-seam.csv) give mesh hull speeds of (3.5, 0.5, 0) m/s before the change and (3.125, 1.375, 0) m/s after it. A second edit on frame 6 takes effect on frame 8. TypeScript and WASM matched 120 samples per mixer and 306 velocity components within 10⁻⁵ m/s from creation and a populated image. The controls disable CCD and lock the solid orientations. They do not cover arbitrary terrain rotations, disjoint patches with independent lifetimes or a fast mesh crossing.
 
 #### Box3D compound contact lifetime
 

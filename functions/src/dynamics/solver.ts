@@ -50,6 +50,16 @@ import { webBlock, type WebGeometry } from './web-block';
 import { requireSlot, disabledSlot } from '../world/handles';
 import { readColumn } from '../world/storage';
 import { worldInverseInertia } from './sample';
+import {
+  incomingSpeed,
+  nscBlock,
+  nscTarget,
+  nscWitness,
+  solveNsc,
+  type NscState,
+  type NscBlock,
+  type NscContactOptions,
+} from './nsc';
 import { projectFrictionCone } from './friction-cone';
 import {
   rollingBlock,
@@ -152,6 +162,7 @@ interface PointRows {
   /** Optional second-stage separating speed, after compression and friction. */
   rebound?: number;
   cone?: ConeMetric;
+  nsc?: NscBlock;
   frictionAfterMotion?: boolean;
   rollingAfterMotion?: boolean;
   centralPatch?: true;
@@ -512,6 +523,10 @@ export interface SolvedContact {
   readonly persisted: boolean;
   readonly contact: ContactManifold;
   readonly position: readonly number[];
+  /** NSC surface witnesses in world space. The impulse acts on B at pointB
+   * and its opposite on A at pointA. Position remains the manifold midpoint. */
+  readonly pointA?: readonly number[];
+  readonly pointB?: readonly number[];
   readonly normalImpulse: number;
   /** World impulse applied to body B in N s, including tangential friction. */
   readonly impulse: readonly number[];
@@ -576,6 +591,8 @@ export interface StepHooks extends PairHooks {
   readonly maxLinearSpeed?: number;
   /** Use a frequency-based normal spring, relax after motion, then apply restitution. */
   readonly contactResponse?: ContactResponse;
+  /** Project a 3D non-smooth contact block at both penetrating and speculative contacts. */
+  readonly nscContact?: NscContactOptions;
   /** Called once after a committed step, including empty scenes. */
   readonly profile?: (profile: StepProfile) => void;
   /** Exclude a detected pair from both events and solving. */
@@ -692,7 +709,8 @@ export function prepareConstraints(
   worldTensors?: StepHooks[typeof cachedConstraintInertia],
   allocated?: NonNullable<World['solver']['box2D']>['allocated'],
   recoveryTime = dt,
-  proxies?: ReadonlyMap<BodyHandle, ProxyInertia>
+  proxies?: ReadonlyMap<BodyHandle, ProxyInertia>,
+  nsc?: NscState
 ) {
   const { iterations, baumgarte, slop, restitutionThreshold, warmStartRadius } =
     world.solver.options ?? SOLVER_DEFAULTS;
@@ -823,8 +841,15 @@ export function prepareConstraints(
         stiffness !== undefined && depth >= 0 ? 1 / (dt * (damping + dt * stiffness)) : 0;
       let rebound: number | undefined;
       let approachSpeed = 0;
+      const witnesses = nsc ? nscWitness(point.position, normal, depth) : undefined;
+      const contactArms = witnesses
+        ? { a: sub(witnesses.pointA, a.position), b: sub(witnesses.pointB, b.position) }
+        : undefined;
       const normalTarget = (speed: number) => {
+        if (nsc?.entering && contactArms)
+          speed = incomingSpeed(nsc.entering, a, b, contactArms, normal);
         approachSpeed = Math.max(0, -speed);
+        if (nsc) return nscTarget(nsc, depth, dt, speed, restitution, deferCorrection);
         if (relaxation) return Math.min(0, depth / dt);
         if (stiffness !== undefined && depth >= 0)
           return (stiffness * depth) / (damping + dt * stiffness);
@@ -848,7 +873,7 @@ export function prepareConstraints(
         normal,
         point.position,
         normalTarget,
-        sample?.arms ?? held ?? arms?.[index]
+        contactArms ?? sample?.arms ?? held ?? arms?.[index]
       );
       if (sample) approachSpeed = sample.approachSpeed;
       const compliant = relaxation
@@ -932,7 +957,7 @@ export function prepareConstraints(
             t1,
             center ?? point.position,
             () => (belt ? dot(belt, t1) : 0),
-            held ?? centralArms ?? sample?.arms
+            contactArms ?? held ?? centralArms ?? sample?.arms
           ),
           patchRow(
             a,
@@ -940,7 +965,7 @@ export function prepareConstraints(
             t2,
             center ?? point.position,
             () => (belt ? dot(belt, t2) : 0),
-            held ?? centralArms ?? sample?.arms
+            contactArms ?? held ?? centralArms ?? sample?.arms
           ),
         ],
         friction,
@@ -950,7 +975,8 @@ export function prepareConstraints(
         p.rollingAfterMotion = true;
       }
       if (rebound !== undefined) p.rebound = rebound;
-      if (
+      if (nsc && witnesses) p.nsc = nscBlock(nsc, witnesses, p.normal, p.tangents);
+      else if (
         world.solver.options?.frictionModel === 'cone' &&
         depth >= 0 &&
         p.friction > 0 &&
@@ -1237,6 +1263,7 @@ export function prepareConstraints(
           ...(p.recycled && { recycled: true }),
           contact: p.contact,
           position: p.position,
+          ...(p.nsc && { pointA: p.nsc.pointA, pointB: p.nsc.pointB }),
           normalImpulse: p.normal.impulse,
           normalForce: p.normal.impulse / dt,
           impulse,
@@ -1536,10 +1563,10 @@ function solveOrderedRows(rows: Row[], pair?: PairProjector) {
 }
 
 function simplePoint(p: PointRows) {
-  return !p.cone && !p.centralPatch && !p.rolling && !p.resistance.length;
+  return !p.nsc && !p.cone && !p.centralPatch && !p.rolling && !p.resistance.length;
 }
 function finishPoint(p: PointRows) {
-  if (!p.cone && !p.frictionAfterMotion) solveTangents(p);
+  if (!p.nsc && !p.cone && !p.frictionAfterMotion) solveTangents(p);
   if (!p.rollingAfterMotion && (p.rolling || p.resistance.length))
     sweepResistance(p, rowSpeed, applyResistance);
 }
@@ -1585,6 +1612,9 @@ export function rigidSweeps({ joints, points }: SolverBatch, pair?: PairProjecto
           (a, b) => a.planar!.order - b.planar!.order
         )
       : undefined;
+  // A contact-only island can stop on the largest one-sided violation.
+  // Joints may still need sweeps when every normal is separating.
+  const tolerance = joints.length ? 0 : (points[0]?.nsc?.tolerance ?? 0);
   let initial = true;
   function sweep() {
     if (planar) {
@@ -1593,6 +1623,7 @@ export function rigidSweeps({ joints, points }: SolverBatch, pair?: PairProjecto
       return;
     }
     solveJoints();
+    let violation = 0;
     for (let i = 0; i < points.length; i++) {
       const p = points[i]!;
       // Box3D executes one soft compression pass per substep, then a hard
@@ -1613,12 +1644,18 @@ export function rigidSweeps({ joints, points }: SolverBatch, pair?: PairProjecto
         finishPoint(next);
         i++;
       } else {
-        if (p.cone) solveCone(p, p.cone);
+        if (p.nsc)
+          violation = Math.max(
+            violation,
+            solveNsc(p.nsc, p.normal, p.tangents, p.friction, rowSpeed, applyImpulse)
+          );
+        else if (p.cone) solveCone(p, p.cone);
         else project(p.normal, 0, Infinity);
         finishPoint(p);
       }
     }
     initial = false;
+    return violation < tolerance;
   }
   // Freeze the friction budget at the end of compression. When a link
   // can generate rebound, passive rigid supports must still transmit the
@@ -1646,10 +1683,14 @@ export function rigidSweeps({ joints, points }: SolverBatch, pair?: PairProjecto
 /** The same ordered projected Gauss-Seidel sweeps run in either execution mode. */
 export function solveRows(batch: SolverBatch, pair?: PairProjector) {
   // A worker may own several islands with different budgets. Repartition
-  // only jobs that request extra sweeps and keep a single order otherwise.
+  // jobs requesting extra sweeps or independent NSC stopping tests.
   const requested = (row: Row): boolean =>
     !!(row.a.extra || row.b.extra || (row.coupled && requested(row.coupled)));
-  if (batch.joints.some(requested) || batch.points.some((p) => requested(p.normal))) {
+  if (
+    batch.points[0]?.nsc?.tolerance ||
+    batch.joints.some(requested) ||
+    batch.points.some((p) => requested(p.normal))
+  ) {
     for (const island of partition(batch))
       solveIsland(island, island.iterations + island.extra, pair);
   } else solveIsland(batch, batch.iterations, pair);
@@ -1657,7 +1698,7 @@ export function solveRows(batch: SolverBatch, pair?: PairProjector) {
 
 function solveIsland(batch: SolverBatch, iterations: number, pair?: PairProjector) {
   const solver = rigidSweeps(batch, pair);
-  for (let i = 0; i < iterations; i++) solver.sweep();
+  for (let i = 0; i < iterations; i++) if (solver.sweep()) break;
   const rebound = solver.rebound();
   if (rebound.active) for (let i = 0; i < iterations; i++) rebound.sweep();
 }

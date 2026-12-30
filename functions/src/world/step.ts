@@ -31,6 +31,7 @@ import {
   validateSpatial,
 } from '../dynamics/box-settings';
 import { validateResponse } from '../dynamics/contact-response';
+import { prepareNsc, validateNsc } from '../dynamics/nsc';
 import { planContacts } from '../collision/contacts';
 import { dampVelocities, INTEGRATORS, positionModel } from '../dynamics/integrators';
 import { SAMPLE_LAYOUT, loadSample } from '../dynamics/sample';
@@ -238,6 +239,7 @@ export function beginDetection(
 function collisionPlan(world: World, hooks?: StepHooks, initiators?: ReadonlySet<BodyHandle>) {
   if (hooks?.maxLinearSpeed !== undefined && !VALUE_RULES.positive.test(hooks.maxLinearSpeed))
     throw new RangeError('invalid maximum linear speed');
+  if (hooks?.nscContact !== undefined) validateNsc(world, hooks);
   if (hooks?.contactResponse !== undefined) {
     validateResponse(hooks.contactResponse);
     validatePlanar(world, hooks.contactResponse);
@@ -374,6 +376,7 @@ export function beginStep(
   const jointRows = prepareJointRows(world, dt);
   if (!collision.selected) coolDetachedClutches(world, dt);
   applySpringLoads(world);
+  const nsc = hooks?.nscContact ? prepareNsc(world, solving, hooks.nscContact) : undefined;
   velocity(world, dt);
   const integrator = INTEGRATORS[world.integrator];
   if (integrator.beforeSolve)
@@ -432,7 +435,8 @@ export function beginStep(
     hooks?.[cachedConstraintInertia],
     detection.allocated,
     hooks?.[recoveryPeriod],
-    proxies
+    proxies,
+    nsc
   );
   const prepared = hooks?.profile ? performance.now() : 0;
   return { batch: solve.batch, bodies: solve.bodies, bodyOf: solve.bodyOf, finish };

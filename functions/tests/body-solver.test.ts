@@ -1,6 +1,6 @@
 import { expect, it } from 'bun:test';
 import { readFileSync } from 'node:fs';
-import { Worker } from 'node:worker_threads';
+import { withIslandWorkers } from './fixtures/island-pool';
 import {
   addBody,
   addCollider,
@@ -107,11 +107,7 @@ it('matches measured stiff-contact PGS convergence with a request on the far end
 });
 
 it('keeps separate iteration budgets in a shared worker job and never splits followers from drivers', async () => {
-  const workers = Array.from(
-    { length: 2 },
-    () => new Worker(new URL('./fixtures/island-worker.ts', import.meta.url))
-  );
-  try {
+  await withIslandWorkers(async (workers) => {
     const advance = createParallelStepper(workers, { wasm: true, minPairs: 2 });
     const w = setup(3);
     const groups = [0, 1, 2, 8].map((extra, i) => {
@@ -131,9 +127,7 @@ it('keeps separate iteration budgets in a shared worker job and never splits fol
     expect(groups.map((g) => speeds(w, g))).toEqual(
       native.pgs.filter((p) => p.dims === 3).map((p) => p.stiff)
     );
-  } finally {
-    await Promise.all(workers.map((worker) => worker.terminate()));
-  }
+  });
 }, 30000);
 
 it('treats joint impulses as bilateral and propagates iteration requests across joint rows', () => {

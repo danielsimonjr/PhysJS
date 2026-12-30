@@ -84,7 +84,29 @@ The [Rapier 0.21.0 captures](../../functions/tests/fixtures/rapier-projections.c
 
 For the largest point difference, the rounded box has unit core half-extents. From (1.85, 1.65, 1.95) m the exact witness lies 0.2 m along the unit direction from the corner (1, 1, 1) toward the sample. PhysJS agrees with this analytical construction within 10⁻¹² m. The native point differs by 16.596 mm.
 
-The two implementations agree on all 168 projection feature kinds and 140 ray feature kinds identified by Rapier. Nine point IDs differ on the octahedral hull because of mesh enumeration. The default IDs differ on all 28 box and rectangle rays. With `rayConvention: 'rapier'`, all 140 known ray IDs agree. For example, Rapier's positive x face is 0 for projection and 3 for an entering ray. PhysJS uses 0 for both by default. Rapier reported unknown features in the other samples, including rounded shapes. These bounds refer to the measured poses only.
+The two implementations agree on all 168 projection feature kinds and 140 ray feature kinds identified by Rapier. With vertex-only input, nine point IDs differ on the octahedral hull because of mesh enumeration. Importing the original triangles matches all 17 octahedron samples and all 168 known projection IDs across the original suite. The default IDs differ on all 28 box and rectangle rays. With `rayConvention: 'rapier'`, all 140 known ray IDs agree. For example, Rapier's positive x face is 0 for projection and 3 for an entering ray. PhysJS uses 0 for both by default. Rapier reported unknown features in the other samples, including rounded shapes. These bounds refer to the measured poses only.
+
+### Preserving convex mesh order
+
+Set `indices` on `convexPolyhedron` or `roundedConvexPolyhedron` to preserve an imported triangulation. Supply one triple of zero-based vertex indices per triangle, wound counterclockwise as viewed from outside. Keep the imported vertex order. The triangles must describe a closed, connected, convex surface and reference every vertex. Each edge needs a mate in the opposite direction. Repeated vertices, degenerate triangles, invalid indices and inward faces are rejected. Omit `indices` for an ordinary convex hull of a point cloud.
+
+```ts
+import { projectPointOnShape } from '@danielsimonjr/physjs';
+
+const surface = projectPointOnShape({
+  shape: {
+    type: 'convexPolyhedron',
+    vertices: [[1,0,0], [-1,0,0], [0,1,0], [0,-1,0], [0,0,1], [0,0,-1]],
+    indices: [[5,1,2], [5,2,0], [4,0,2], [4,2,1],
+              [3,4,1], [3,1,5], [3,5,0], [3,0,4]],
+  },
+}, [2,2,2]);
+console.log(surface.feature); // face 2 with the weights of vertices 4, 0, 2
+```
+
+For indexed hulls, vertices retain their input IDs. Each directed triangle walk assigns the next ID to each new undirected edge. An internal diagonal still occupies its slot, but projecting onto it identifies the surrounding face. Coplanar triangles share a facet ID in order of first appearance. Interpolation weights correspond to the returned triangle's vertex list. A different triangle order can change these IDs without changing the surface.
+
+The [ordered hull tests](../../functions/tests/indexed-hull.test.ts) use [208 Rapier 3D measurements](../../functions/tests/fixtures/rapier-hull-features.json) on an octahedron, a tetrahedron, a cuboid and an irregular hull. Each was queried with its original and a reordered triangulation. All feature types and IDs agreed. The largest boundary point difference was below 0.1 µm. The comparison covers sharp convex surfaces. Separate PhysJS tests exercise rounded mass, saved indices and restoration.
 
 ### Rays on independent shapes
 

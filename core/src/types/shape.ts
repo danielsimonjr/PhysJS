@@ -65,6 +65,9 @@ export interface PolygonShape {
 /** Solid convex hull of at least four noncoplanar local points. */
 export interface ConvexPolyhedronShape {
   readonly type: 'convexPolyhedron';
+  /** Optional outward-wound index triples of a closed convex surface.
+   * Their order defines face and edge identifiers for feature queries. */
+  readonly indices?: readonly NumericInput[];
   readonly vertices: readonly NumericInput[];
 }
 

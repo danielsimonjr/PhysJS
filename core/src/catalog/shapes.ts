@@ -12,6 +12,8 @@ import type { ValueRule } from './value-rules';
 
 /** Schema of one shape parameter. */
 export interface ShapeParamRecord {
+  /** Omit this parameter to use the kernel default. */
+  readonly optional?: boolean;
   /** Numbers in the parameter. */
   readonly components: number;
   /** The parameter is a plain number instead of an array. */
@@ -46,6 +48,7 @@ const roundParams = {
   halfHeight: { components: 1, scalar: true, rule: 'positive' },
 } as const;
 
+const hullIndices = { components: 3, rule: 'finite', points: { min: 4 }, optional: true } as const;
 const borderRadius = { components: 1, scalar: true, rule: 'positive' } as const;
 
 export const SHAPES = deepFreeze([
@@ -55,7 +58,10 @@ export const SHAPES = deepFreeze([
     type: 'convexPolyhedron',
     dims: 3,
     core: 'polytope',
-    params: { vertices: { components: 3, rule: 'finite', points: { min: 4 } } },
+    params: {
+      vertices: { components: 3, rule: 'finite', points: { min: 4 } },
+      indices: hullIndices,
+    },
   },
   {
     type: 'sphere',
@@ -133,7 +139,11 @@ export const SHAPES = deepFreeze([
     type: 'roundedConvexPolyhedron',
     dims: 3,
     core: 'polytope',
-    params: { vertices: { components: 3, rule: 'finite', points: { min: 4 } }, borderRadius },
+    params: {
+      vertices: { components: 3, rule: 'finite', points: { min: 4 } },
+      indices: hullIndices,
+      borderRadius,
+    },
   },
   {
     type: 'roundedRectangle',

@@ -1,5 +1,4 @@
 /** Two-sided triangles and solid 3D hulls swept by a sphere. */
-import { convexHull2D, convexHull3D } from '@danielsimonjr/mathts-functions';
 import {
   COLLISION_DEFAULTS,
   type ConvexPolyhedronShape,
@@ -8,18 +7,20 @@ import {
   type RoundedTriangleShape,
 } from '@danielsimonjr/physjs-core';
 import type { ShapeKernel } from './kernels';
-import { HULL_KERNEL } from './hull';
+import { HULL_KERNEL, hullPerimeter, hullTriangles, checkHullIndices } from './hull';
 import { offsetRay } from './offset-ray';
-import { AXES, add, cross, dot, length, scale, sub, unit, type Vec } from './vector';
+import { cross, dot, length, scale, sub, unit, type Vec } from './vector';
 
 /** Convex hull with a rounded boundary. */
 export type RoundedHull = RoundedTriangleShape | RoundedConvexPolyhedronShape;
 
 interface Face {
+  featureId?: number;
   indices: [number, number, number];
   normal: number[];
 }
 interface Edge {
+  featureId?: number;
   i: number;
   j: number;
   normal: number[];
@@ -48,13 +49,15 @@ export function roundedMesh(shape: RoundedHull | TriangleShape | ConvexPolyhedro
     ];
   else {
     try {
-      triangles = convexHull3D(normalized);
+      triangles = hullTriangles(shape, normalized);
     } catch {
       throw new RangeError('roundedConvexPolyhedron requires a noncoplanar hull');
     }
     if (triangles.length < 4) throw new RangeError('expected a closed convex hull');
   }
-  const pending = new Map<string, number[]>();
+  const ordered = !triangle && shape.indices !== undefined;
+  const pending = new Map<string, { normal: number[]; id: number }>();
+  let edgeCount = 0;
   const edges: Edge[] = [];
   const vertices = new Set<number>();
   const faces: Face[] = triangles.map((indices) => {
@@ -69,19 +72,33 @@ export function roundedMesh(shape: RoundedHull | TriangleShape | ConvexPolyhedro
       vertices.add(i);
       const mate = pending.get(j + ':' + i);
       if (!mate) {
-        pending.set(i + ':' + j, normal);
+        pending.set(i + ':' + j, { normal, id: edgeCount++ });
         continue;
       }
       pending.delete(j + ':' + i);
-      const angle = triangle ? Math.PI : Math.atan2(length(cross(normal, mate)), dot(normal, mate));
+      const angle = triangle
+        ? Math.PI
+        : Math.atan2(length(cross(normal, mate.normal)), dot(normal, mate.normal));
       // A triangulation diagonal inside a flat face has no swept sector.
       if (angle <= 64 * Number.EPSILON) continue;
       const tangent = unit(cross(sub(points[j]!, points[i]!), normal))!;
-      edges.push({ i, j, normal, tangent, angle });
+      edges.push({ i, j, normal, tangent, angle, ...(ordered && { featureId: mate.id }) });
     }
     return { indices, normal };
   });
   if (pending.size) throw new RangeError('rounded convex hull has an open edge');
+  if (ordered) {
+    // Coplanar neighbours form a single facet. Their internal diagonals
+    // retain edge slots but can never be returned as geometric edges.
+    const normals: number[][] = [];
+    for (const face of faces) {
+      let id = normals.findIndex(
+        (n) => dot(n, face.normal) > 0 && length(cross(n, face.normal)) <= 64 * Number.EPSILON
+      );
+      if (id < 0) id = normals.push(face.normal) - 1;
+      face.featureId = id;
+    }
+  }
   return { triangle, points, faces, edges, vertices, size };
 }
 
@@ -128,6 +145,7 @@ const core = (s: RoundedHull) => ({ type: 'convexPolyhedron', vertices: s.vertic
 export const ROUNDED_HULL_KERNEL: ShapeKernel<RoundedHull> = {
   /** Validate the hull and its rounding geometry. */
   check(s) {
+    if (s.type === 'roundedConvexPolyhedron') checkHullIndices(s);
     roundedMesh(s);
   },
   radius: (s) => s.borderRadius,
@@ -143,13 +161,7 @@ export const ROUNDED_HULL_KERNEL: ShapeKernel<RoundedHull> = {
       .map((i) => points[i]!)
       .filter((p) => height - dot(axis, p) <= size * COLLISION_DEFAULTS.tolerance);
     if (face.length <= 2) return face;
-    // A triangulation can retain interior points on a coplanar facet.
-    // Clip only against the perimeter, including when the facet is an edge.
-    const x = unit(cross(Math.abs(axis[0]!) < 0.8 ? AXES[0]! : AXES[1]!, axis))!;
-    const y = cross(axis, x);
-    const origin = face[0]!;
-    const plane = face.map((p) => [dot(x, sub(p, origin)), dot(y, sub(p, origin))]);
-    return convexHull2D(plane).map(([u, v]) => add(origin, add(scale(x, u!), scale(y, v!))));
+    return hullPerimeter(face, axis);
   },
   /** Intersect a ray with the rounded mesh. */
   raycast(s, o, d) {

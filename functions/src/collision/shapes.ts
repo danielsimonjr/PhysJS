@@ -37,11 +37,9 @@ export function validateShape(shape: ShapeDescriptor): void {
   const { record, keys } = entry;
   rejectUnknownKeys(`${record.type} shape`, shape, keys);
   for (const [name, schema] of Object.entries(record.params)) {
-    readParam(
-      `${record.type}.${name}`,
-      (shape as unknown as Record<string, unknown>)[name],
-      schema
-    );
+    const raw = (shape as unknown as Record<string, unknown>)[name];
+    if (raw === undefined && schema.optional) continue;
+    readParam(`${record.type}.${name}`, raw, schema);
   }
   kernelOf(shape).check?.(shape);
 }

@@ -101,3 +101,77 @@ The [drive histories](../../functions/tests/fixtures/chrono-powertrain-drive.csv
 | Flywheel and clutch, 1720 steps | 99 | 84, 166, 1411 | 2.1 × 10⁻¹² rad/s | 4.1 × 10⁻¹² N m |
 
 The physical case accumulated 10634.94 J of modeled slip work. [Regression tests](../../functions/tests/vehicle-powertrain.test.ts) check the sampled histories, passive energy loss, wheel and flywheel momentum, partial engagement, rejected inputs, and a loaded checkpoint spanning a shift. The shaft comparison measures the specified one-dimensional loads. It does not validate production shift calibration or complete road dynamics against Chrono.
+
+## Combustion engines on physical shafts
+
+The [shaft engine example](../../examples/shaft-engine.yaml) cranks a flywheel, drives a turbine through a slipping [torque converter](TRANSMISSIONS.md#hydrodynamic-torque-converters) and lets the engine block turn under the opposite torque. The three rotor inertias are 0.28, 4 and 1.8 kg m². The example uses ordinary rigid joints. It needs no vehicle controller. These components can also share a [reduced shaft network](MULTIBODY.md#shaft-networks-across-mechanisms) with gears, clutches and stops.
+
+```ts
+import { readFileSync } from 'node:fs';
+import {
+  applyTorque, getJointCoordinate, getShaftEngineState, loadScenario,
+  setClutch, setShaftEngine, step,
+} from '@danielsimonjr/physjs';
+
+const { world, bodies, joints } = loadScenario(
+  readFileSync('examples/shaft-engine.yaml', 'utf8'), 'yaml'
+);
+for (let i = 0; i < 648; i++) {
+  setShaftEngine(world, 'diesel', {
+    ignition: i < 384 || i >= 516,
+    starter: i < 72 || (i >= 516 && i < 600),
+    throttle: i >= 108 && i < 264 ? 0.8 : i >= 264 && i < 312 ? 0.35 : 0,
+  });
+  setClutch(world, 'brake', { modulation: i >= 432 && i < 510 ? 1 : 0 });
+  for (const [id, drag] of [['turbine', 4], ['block', 8]] as const) {
+    const rate = getJointCoordinate(world, joints.get(id)!).speed;
+    applyTorque(world, bodies.get(id)!, [-drag * rate]);
+  }
+  step(world, 1 / 240);
+}
+console.log(getShaftEngineState(world, 'diesel'));
+```
+
+### Connecting the engine
+
+Set `shaftEngines` on a JSON or YAML scenario, on a `createMultibody` model, or inside `reduced.shaftNetwork`. The [three-mechanism JSON example](../../examples/reduced-engine.json) uses a separate tree per shaft. Load it with `loadScenario(text, 'json')` and advance the entire assembly with `stepScenarioReduced(scene, 1 / 240)` once per frame. Each descriptor needs a unique engine `id`, two `ports` in crank and block order, and a `torqueCurve`. Both ports measure angular motion relative to their own bearing supports. Choose consistent positive axes. Use `{ fixed: true }` for a grounded block. Inertias belong to the bodies or links. Include the flywheel inertia exactly once.
+
+| Assembly | Ports | Command | Readback |
+| --- | --- | --- | --- |
+| Rigid scenario | Joint IDs | `setShaftEngine(world, id, command)` | `getShaftEngineState(world, id)` |
+| Reduced model | Rotary link IDs | `setMultibodyShaftEngine(model, id, command)` | `multibodyShaftEngineState(model, id)` |
+| Shared reduced network | Bound port IDs | `setMultibodyShaftNetworkEngine(network, id, command)` | `multibodyShaftNetworkState(network).shaftEngines.get(id)` |
+
+Use `addShaftEngine(world, descriptor)` with live continuous-angle hinge or revolute handles. Named scenarios enable winding automatically. `removeShaftEngine(world, id)` detaches an engine. Removing a bearing also detaches the engines on that bearing. Disabling an attached rigid body clears the reactions and suspends the engine while preserving the intake and running state.
+
+### Torque maps and control
+
+All shaft map speeds and thresholds here use **rad/s**. Each curve consists of at least two `[speed, torque]` pairs with strictly increasing speeds from zero. Interpolation is linear and the last value is held past the last point. Use nonnegative gross combustion torques in N m in `torqueCurve`. Optionally supply `lossCurve` starting at `[0, 0]` with nonpositive drag torques. Losses persist after shutdown. Reverse rotation mirrors drag and suppresses combustion.
+
+Commands update any subset of `throttle` (0 to 1, initially 0), `ignition` (initially true) and `starter` (initially false). The initial settings go directly on the descriptor. With no `governor`, combustion follows throttle immediately whenever ignition is on and crank speed relative to the block is nonnegative. Add a governor for starter, idle and stalling behavior.
+
+| Governor setting | Response |
+| --- | --- |
+| `starterTorque`, `starterSpeed` | With starter on, maximum torque at rest or in reverse, falling linearly to zero at the positive free speed. Independent of ignition. |
+| `fireSpeed`, `stallSpeed` | An engine starts with ignition on at or above the firing speed. It stops below the positive stall speed or on ignition cut. Stall speed must be lower than firing speed. |
+| `idleSpeed`, `idleGain` | While running, the minimum throttle equals gain times idle speed deficit, clamped to [0, 1]. Gain has units s/rad. Idle speed must be at least firing speed. Sustained loads can cause idle droop. |
+| `responseTime` | Intake time constant in seconds. Zero gives immediate response. |
+| `cutoffSpeed` | Optional fuel cut at or above a speed greater than idle. The running latch stays set until stall or ignition cut. |
+
+At each substep the solver samples relative speed before applying torques and computes the running latch and requested opening. For a constant request u over h seconds and time constant τ, the end opening is u + (old − u) exp(−h/τ). Combustion uses the **interval mean** u + (old − u) τ (1 − exp(−h/τ)) / h. Ignition cut and stall suppress combustion immediately and let the charge decay. The starter and combustion torques drive the crank and oppose the block. A bounded drag impulse shares the effective inertia and constraints with other devices. It can release to avoid driving the relative rate through zero. Use small steps for fast accelerations and speed threshold crossings.
+
+Read `command`, `running`, `opening`, `relativeSpeed`, port `speeds` and `positions`, and applied `combustionTorque`, `starterTorque`, `lossTorque`, `torques` and `impulses`. The latch reflects the last sampled speed. The rigid readback covers the last solver substep, and reduced reactions cover the accepted step. On a rigid bearing `getJointReaction(world, handle, 'shaftEngine')` isolates all engine torques. Changing controls clears stale engine reactions. Checkpoints retain commands, intake, running latch and signed load channels. A rigid world with engines takes a trial copy during stepping so a failed solve can discard history and motion together. Save with `snapshotScenario` and resume with `restoreScenario`. Apply subsequent external loads and future control changes again.
+
+### Independent shaft measurements
+
+The [regressions](../../functions/tests/shaft-engine.test.ts) sample [Chrono 10.0.0 traces](../../functions/tests/fixtures/chrono-shaft-engine.csv). All cases used a native NSC system with PSOR, 300 maximum iterations, relaxation 1, tolerance 10⁻¹³ and 240 Hz stepping. Two native `ChShaftsThermalEngine` maps supplied combustion and losses between crank and block. The free-block case started at 120 and 15 rad/s with throttle 0.6, 0 and 0.35 for 48 frames each. The loaded cases added native `ChShaftsTorqueConverter` and `ChShaftsClutch` with the control schedule above. A separate host controller supplied starter torque, firing logic and idle control. It integrated intake charge and its area with 32 RK4 increments per frame. These controls test a composed driveline.
+
+Peak absolute differences over every frame of the external traces, across rigid TypeScript, rigid Wasm and reduced solves, rounded up.
+
+| Run | Frames | Shaft angle (rad) | Shaft speed (rad/s) | Combustion (N m) | Converter (N m) | Brake (N m) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Free block, engine only | 144 | 2 × 10⁻¹³ | 6 × 10⁻¹³ | 1 × 10⁻¹³ | — | — |
+| Grounded block, converter | 648 | 0.000312 | 0.00633 | 0.00351 | 0.426 | 0.411 |
+| Moving block, converter | 648 | 0.00281 | 0.00828 | 0.00454 | 0.387 | 0.327 |
+
+All firing decisions agreed. The maximum opening difference was 0.000031. Differences grow near brake-induced overrun, where PhysJS releases fluid torque at synchronism. With the crank locked to a rotating block, PhysJS suppresses flow at zero relative pump speed. The native moving-block run still produced a 0.1171 N m pump load at frame 477. The model resolves mean shaft torques. Cylinder firing pulses, fuel and thermal dynamics, electrical starter supply and hydraulic shift control remain outside its scope. The wheel controller's `automatic` path is separate.

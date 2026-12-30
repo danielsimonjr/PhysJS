@@ -252,6 +252,8 @@ Across the [rigid TS, Wasm and reduced tests](../../functions/tests/clutch-therm
 
 ## Hydrodynamic torque converters
 
+Use a [shaft engine](POWERTRAIN.md#combustion-engines-on-physical-shafts) on the pump and stator bearings to drive the converter through cranking, idle regulation, engine braking and shutdown.
+
 The [torque converter example](../../examples/torque-converter.yaml) transfers power between an impeller (pump) and a turbine. A grounded stator takes the extra reaction when the fluid multiplies torque. A parallel dry clutch connects the two moving shafts for lockup.
 
 ```ts

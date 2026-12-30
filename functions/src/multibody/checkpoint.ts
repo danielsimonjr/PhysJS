@@ -1,6 +1,7 @@
 /** Exact checkpoints for a shared world and its live reduced-coordinate bindings. */
 import type { BodyHandle, ClutchRecord, World } from '@danielsimonjr/physjs-core';
 import { fields, scalar, finite } from '../continuum/common';
+import { engineCommand } from '../joints/shaft-engine';
 import { adjustClutch } from '../joints/clutch';
 import { getBodyType } from '../world/bodies';
 import { createWorld } from '../world/create-world';
@@ -66,6 +67,7 @@ function rigidTopology({ dims, integrator, bodies, colliders, joints }: World) {
       planetaries: devices(joints.planetaries),
       clutches: devices(joints.clutches),
       converters: devices(joints.torqueConverters),
+      ...(joints.shaftEngines?.size && { engines: devices(joints.shaftEngines) }),
     })
   );
 }
@@ -138,7 +140,9 @@ export function reducedCheckpoint(
       throw new RangeError('invalid checkpoint thermal state');
     return { ...definition, thermal: properties };
   }
-  function devices(d: Pick<Multibody, 'planetaries' | 'clutches' | 'torqueConverters'>) {
+  function devices(
+    d: Pick<Multibody, 'planetaries' | 'clutches' | 'torqueConverters' | 'shaftEngines'>
+  ) {
     return {
       planetaries: d.planetaries?.map((p) => {
         const { bearings, ...def } = reaction(p);
@@ -146,6 +150,20 @@ export function reducedCheckpoint(
       }),
       clutches: d.clutches?.map(pack),
       torqueConverters: d.torqueConverters?.map(reaction),
+      ...(d.shaftEngines?.length && {
+        shaftEngines: d.shaftEngines.map((e) => {
+          const { command, state, loads, ...definition } = reaction(e);
+          const current = engineCommand(value(command), !!e.governor);
+          const [running, opening] = array(state);
+          if ((running !== 0 && running !== 1) || opening! < 0 || opening! > 1)
+            throw new RangeError('invalid checkpoint engine state');
+          if (saved)
+            writes.push(() => {
+              e.command = current;
+            });
+          return { ...definition, loads: reaction(loads) };
+        }),
+      }),
     };
   }
   const participants = new Map<Multibody, number>();

@@ -1,0 +1,40 @@
+version: 1
+world: { dims: 2, gravity: [0, 0], solver: { iterations: 32 } }
+assets:
+  - { id: ground, body: { type: static } }
+  - { id: crank, body: { type: dynamic, mass: 1, inertia: [0.28] } }
+  - { id: turbine, body: { type: dynamic, mass: 1, inertia: [4] } }
+  - { id: block, body: { type: dynamic, mass: 1, inertia: [1.8] } }
+instances:
+  - { id: ground, asset: ground }
+  - { id: crank, asset: crank, position: [-1, 0] }
+  - { id: turbine, asset: turbine, position: [1, 0] }
+  - { id: block, asset: block }
+joints:
+  - { id: crank, type: revolute, bodyA: ground, bodyB: crank, anchorA: [-1, 0] }
+  - { id: turbine, type: revolute, bodyA: ground, bodyB: turbine, anchorA: [1, 0] }
+  - { id: block, type: revolute, bodyA: ground, bodyB: block, anchorA: [0, 0] }
+shaftEngines:
+  - id: diesel
+    ports: [crank, block]
+    torqueCurve: [[0, 100], [90, 170], [200, 220], [330, 140], [450, 0]]
+    lossCurve: [[0, 0], [55, -12], [180, -27], [300, -53], [450, -90]]
+    starter: true
+    governor:
+      starterTorque: 90
+      starterSpeed: 50
+      fireSpeed: 26
+      stallSpeed: 12
+      idleSpeed: 80
+      idleGain: 0.035
+      responseTime: 0.045
+torqueConverters:
+  - id: fluid
+    ports: [crank, turbine, block]
+    capacityFactor: [[0, 18], [0.5, 22], [1, 30]]
+    torqueRatio: [[0, 2], [0.5, 1.4], [0.9, 1], [1, 1]]
+clutches:
+  - id: brake
+    ports: [crank, block]
+    torqueLimit: 100
+    modulation: 0

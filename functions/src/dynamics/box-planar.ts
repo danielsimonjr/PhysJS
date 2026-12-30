@@ -76,7 +76,8 @@ export function validatePlanar(world: World, response: ContactResponse) {
   if (
     world.joints.planetaries?.size ||
     world.joints.clutches?.size ||
-    world.joints.torqueConverters?.size
+    world.joints.torqueConverters?.size ||
+    world.joints.shaftEngines?.size
   )
     throw new RangeError('Box2D contact ordering does not support shaft couplings');
   for (const j of world.joints.byHandle.values())

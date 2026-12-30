@@ -121,7 +121,13 @@ export function buildReduced(world: World, spec: ScenarioReduced): LoadedReduced
   }
   const s = spec.shaftNetwork;
   if (s === undefined) return finish();
-  fields('shaft network', s, ['ports', 'planetaries', 'clutches', 'torqueConverters']);
+  fields('shaft network', s, [
+    'ports',
+    'planetaries',
+    'clutches',
+    'torqueConverters',
+    'shaftEngines',
+  ]);
   const { ports, ...devices } = s;
   const links = Object.fromEntries(
     names('shaft ports', ports).map((p) => {

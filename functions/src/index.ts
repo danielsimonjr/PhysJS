@@ -226,6 +226,16 @@ export {
 } from './joints/clutch';
 export type { ClutchThermalOptions, ClutchThermalState } from './joints/clutch-thermal';
 export {
+  addShaftEngine,
+  setShaftEngine,
+  removeShaftEngine,
+  getShaftEngineState,
+  type ShaftEngineDescriptor,
+  type ShaftEngineCommand,
+  type ShaftEngineGovernor,
+  type ShaftEngineState,
+} from './joints/shaft-engine';
+export {
   addTorqueConverter,
   removeTorqueConverter,
   getTorqueConverterState,

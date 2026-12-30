@@ -3,9 +3,17 @@ import {
   type JointTypeName,
   type PlanetaryRecord,
   type ClutchRecord,
+  type ShaftEngineRecord,
   type TorqueConverterRecord,
   type NumericInput,
 } from '@danielsimonjr/physjs-core';
+import {
+  compileShaftEngine,
+  adjustShaftEngine,
+  engineState,
+  type ShaftEngineDescriptor,
+  type ShaftEngineCommand,
+} from '../joints/shaft-engine';
 import { unit } from '../collision/vector';
 import { fields, gravity, scalar, vector } from '../continuum/common';
 import { readValue } from '../world/validate';
@@ -130,6 +138,7 @@ export interface MultibodyDescriptor {
   readonly planetaries?: readonly PlanetaryDescriptor[];
   readonly clutches?: readonly ClutchDescriptor[];
   readonly torqueConverters?: readonly TorqueConverterDescriptor[];
+  readonly shaftEngines?: readonly ShaftEngineDescriptor[];
 }
 
 /** Node in the multibody topology. */
@@ -178,6 +187,7 @@ export interface Multibody {
   readonly planetaries?: readonly PlanetaryRecord<number>[];
   readonly clutches?: readonly ClutchRecord<number>[];
   readonly torqueConverters?: readonly TorqueConverterRecord<number>[];
+  readonly shaftEngines?: readonly ShaftEngineRecord<number>[];
   readonly links: readonly MultibodyNode[];
   readonly loops?: readonly MultibodyClosure[];
   readonly gravity: number[];
@@ -337,6 +347,7 @@ export function createMultibody(descriptor: MultibodyDescriptor): Multibody {
     'planetaries',
     'clutches',
     'torqueConverters',
+    'shaftEngines',
   ]);
   const root = descriptor.floatingBase;
   if (!Array.isArray(descriptor.links) || (!descriptor.links.length && root === undefined))
@@ -542,6 +553,7 @@ export function createMultibody(descriptor: MultibodyDescriptor): Multibody {
     planetaries,
     clutches,
     torqueConverters: converters,
+    shaftEngines,
   } = compileShafts(descriptor, resolveShaft);
   const loops = descriptor.loops === undefined ? [] : compileLoops(descriptor.loops, indices);
   return {
@@ -550,6 +562,7 @@ export function createMultibody(descriptor: MultibodyDescriptor): Multibody {
     ...(mimics.length > 0 && { mimics }),
     ...(planetaries.length > 0 && { planetaries }),
     ...(clutches.length > 0 && { clutches }),
+    ...(shaftEngines.length > 0 && { shaftEngines }),
     ...(converters.length > 0 && { torqueConverters: converters }),
     gravity: gravity(descriptor.gravity),
     position: Float64Array.from(position),
@@ -609,15 +622,41 @@ export function multibodyTorqueConverterState(m: Multibody, id: string) {
   });
 }
 
+function findEngine(m: Multibody, id: string) {
+  const engine = m.shaftEngines?.find((e) => e.id === id);
+  if (!engine) throw new RangeError('unknown shaft engine ' + id);
+  return engine;
+}
+export function setMultibodyShaftEngine(m: Multibody, id: string, command: ShaftEngineCommand) {
+  adjustShaftEngine(findEngine(m, id), command);
+}
+export function multibodyShaftEngineState(m: Multibody, id: string) {
+  return engineState(findEngine(m, id), (port) => {
+    const link = m.links[port]!;
+    return { position: m.position[link.qIndex]!, speed: m.velocity[link.dof]! };
+  });
+}
 /** Named shaft devices shared by local models and multi-tree transmissions. */
 export type MultibodyShaftDevices = Pick<
   MultibodyDescriptor,
-  'planetaries' | 'clutches' | 'torqueConverters'
+  'planetaries' | 'clutches' | 'torqueConverters' | 'shaftEngines'
 >;
 export function compileShafts(
   descriptor: MultibodyShaftDevices,
   resolveShaft: (id: string) => { port: number; position: number }
 ) {
+  const shaftEngines: ShaftEngineRecord<number>[] = [];
+  if (descriptor.shaftEngines !== undefined) {
+    if (!Array.isArray(descriptor.shaftEngines))
+      throw new TypeError('expected an array of shaft engines');
+    const known = new Set<string>();
+    for (const spec of descriptor.shaftEngines as readonly ShaftEngineDescriptor[]) {
+      const c = compileShaftEngine(spec, resolveShaft);
+      if (known.has(c.id)) throw new RangeError('duplicate shaft engine id');
+      known.add(c.id);
+      shaftEngines.push(c);
+    }
+  }
   const converters: TorqueConverterRecord<number>[] = [];
   if (descriptor.torqueConverters !== undefined) {
     if (!Array.isArray(descriptor.torqueConverters))
@@ -653,5 +692,5 @@ export function compileShafts(
       planetaries.push(p);
     }
   }
-  return { planetaries, clutches, torqueConverters: converters };
+  return { planetaries, clutches, torqueConverters: converters, shaftEngines };
 }

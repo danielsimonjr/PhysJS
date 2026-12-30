@@ -19,6 +19,7 @@ import { advanceOrientation, projectOrientation, sphericalError, swingTwist } fr
 import { cross, dot, unit } from '../collision/vector';
 import { tangents } from '../dynamics/solver';
 import { activeClutch } from '../joints/shafts';
+import { engineLoad, recordEngine } from '../joints/shaft-engine';
 import { converterLoad } from '../joints/torque-converter';
 import { clutchSlip, exchangeHeat } from '../joints/clutch-thermal';
 import { clutchBounds } from '../joints/clutch';
@@ -44,6 +45,8 @@ interface Row {
   scalarStop?: boolean;
   /** Sampled load. Its solver impulse is the correction to this value. */
   preload?: number;
+  /** This part of a preload is a prescribed drive, independent of slip. */
+  prescribed?: number;
   /** Couplings store reactions separately from local joints. */
   record?: (amount: number, velocity: Float64Array) => void;
   target: number;
@@ -55,7 +58,7 @@ interface Row {
 /** Constraint rows supplied by the scene. */
 export interface SceneRows {
   bilateral: ProjectionRow[];
-  controls: Required<Omit<Row, 'dof' | 'scalarStop' | 'preload'>>[];
+  controls: Required<Omit<Row, 'dof' | 'scalarStop' | 'preload' | 'prescribed'>>[];
 }
 
 /** A stop supplies only a compressive impulse. A motor supplies a bounded
@@ -183,6 +186,27 @@ function constraints(m: Multibody, h: number, accelerated: boolean) {
         },
       });
     }
+  }
+  for (const e of m.shaftEngines ?? []) {
+    const load = engineLoad(e, (port) => m.velocity[m.links[port]!.dof]!, h);
+    const direction = new Array<number>(m.velocity.length).fill(0);
+    for (const [i, port] of e.ports.entries())
+      if (port !== false) direction[m.links[port]!.dof] = i === 0 ? 1 : -1;
+    // Prescribed crank torque precedes projection. Only passive drag
+    // participates in the bounded solve alongside a clutch or stop.
+    rows.push({
+      dof: 0,
+      direction,
+      compliance: 0,
+      target: 0,
+      preload: load.active + load.drag,
+      prescribed: load.active,
+      lower: Math.min(0, -load.drag),
+      upper: Math.max(0, -load.drag),
+      record(amount) {
+        recordEngine(e, load, amount);
+      },
+    });
   }
   for (const c of m.torqueConverters ?? []) {
     const { coefficients, nominal } = converterLoad(
@@ -396,19 +420,25 @@ export function prepareGroupMotion(
     return column;
   });
   // Load the open tree before projection so loop reactions, contacts and
-  // stops see the converter even when it needs no impulse correction.
-  if (m.torqueConverters?.length)
+  // stops see each shaft load even when it needs no impulse correction.
+  if (m.torqueConverters?.length || m.shaftEngines?.length)
     for (const [i, r] of rows.entries()) {
       if (!r.preload) continue;
       const column = rawResponses[i]!;
       // Very stiff maps could generate a huge provisional speed followed
       // by near-total cancellation. If the map alone crosses synchronism,
       // solve directly for the total impulse instead of its correction.
-      if (Math.abs(measure(r, column) * r.preload) >= Math.abs(measure(r, free))) {
-        r.lower = Math.min(0, r.preload);
-        r.upper = Math.max(0, r.preload);
-        r.preload = 0;
-        continue;
+      const prescribed = r.prescribed ?? 0,
+        passive = r.preload - prescribed;
+      const response = measure(r, column);
+      if (
+        passive &&
+        Math.abs(response * passive) >= Math.abs(measure(r, free) + response * prescribed)
+      ) {
+        r.lower = Math.min(0, passive);
+        r.upper = Math.max(0, passive);
+        r.preload = prescribed;
+        if (!prescribed) continue;
       }
       for (let k = 0; k < free.length; k++) free[k]! += column[k]! * r.preload;
     }
@@ -460,6 +490,7 @@ export function prepareGroupMotion(
           !!extra?.controls.length ||
           !!m.clutches?.some(activeClutch) ||
           !!m.torqueConverters?.length ||
+          !!m.shaftEngines?.length ||
           !!m.planetaries?.length ||
           !!m.mimics?.length
       );
@@ -650,7 +681,7 @@ function trialReaction<T extends { impulse: Float64Array; force: Float64Array }>
 
 type Devices = Pick<
   Multibody,
-  'planetaries' | 'clutches' | 'torqueConverters' | 'mimics' | 'loops'
+  'planetaries' | 'clutches' | 'torqueConverters' | 'shaftEngines' | 'mimics' | 'loops'
 >;
 export function reactions(m: Devices) {
   return [
@@ -659,6 +690,7 @@ export function reactions(m: Devices) {
     ...(m.planetaries ?? []).flatMap((p) => (p.bearings ? [p, p.bearings] : [p])),
     ...(m.clutches ?? []),
     ...(m.torqueConverters ?? []),
+    ...(m.shaftEngines ?? []).flatMap((e) => [e, e.loads]),
   ];
 }
 
@@ -674,6 +706,13 @@ export function trialDevices(m: Devices) {
       clutches: m.clutches.map((c) => ({
         ...trialReaction(c),
         ...(c.thermal && { thermal: { ...c.thermal, state: c.thermal.state.slice() } }),
+      })),
+    }),
+    ...(m.shaftEngines && {
+      shaftEngines: m.shaftEngines.map((e) => ({
+        ...trialReaction(e),
+        loads: trialReaction(e.loads),
+        state: e.state.slice(),
       })),
     }),
     ...(m.torqueConverters && { torqueConverters: m.torqueConverters.map(trialReaction) }),
@@ -722,6 +761,7 @@ export function prepareReactions(m: Devices, trial: Devices, dt: number) {
       loop.impulse.set(accepted[i]!.impulse);
       loop.force.set(accepted[i]!.force);
     }
+    m.shaftEngines?.forEach((e, i) => e.state.set(trial.shaftEngines![i]!.state));
     m.clutches?.forEach((c, i) => {
       if (c.thermal) c.thermal.state.set(trial.clutches![i]!.thermal!.state);
     });

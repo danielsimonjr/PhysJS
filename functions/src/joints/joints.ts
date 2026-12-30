@@ -49,6 +49,7 @@ import {
   type SphericalLimits,
   type SteeringDrive,
 } from './settings';
+import { removeShaftEngine } from './shaft-engine';
 import { removeTorqueConverter } from './torque-converter';
 import { removeClutch } from './clutch';
 import { removePlanetary } from './planetary';
@@ -282,6 +283,9 @@ export function buildJointRecord(world: World, descriptor: JointDescriptor): Joi
 }
 
 function detachCouplings(world: World) {
+  for (const [id, t] of world.joints.shaftEngines ?? [])
+    if (t.ports.some((h) => h !== false && !world.joints.byHandle.has(h)))
+      removeShaftEngine(world, id);
   for (const [id, t] of world.joints.torqueConverters ?? [])
     if (t.ports.some((h) => h !== false && !world.joints.byHandle.has(h)))
       removeTorqueConverter(world, id);
@@ -820,7 +824,15 @@ export function setJointLimits(world: World, handle: JointHandle, limits?: Numer
 export function getJointReaction(
   world: World,
   handle: JointHandle,
-  source?: 'motor' | 'spring' | 'steering' | 'mimic' | 'planetary' | 'clutch' | 'torqueConverter'
+  source?:
+    | 'motor'
+    | 'spring'
+    | 'steering'
+    | 'mimic'
+    | 'planetary'
+    | 'clutch'
+    | 'torqueConverter'
+    | 'shaftEngine'
 ): { force: number[]; torque: number[] } {
   if (
     source !== undefined &&
@@ -830,6 +842,7 @@ export function getJointReaction(
     source !== 'mimic' &&
     source !== 'clutch' &&
     source !== 'torqueConverter' &&
+    source !== 'shaftEngine' &&
     source !== 'planetary'
   )
     throw new RangeError('unknown joint reaction source');

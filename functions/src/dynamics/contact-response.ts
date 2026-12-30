@@ -31,8 +31,14 @@ export function validateResponse(response: ContactResponse) {
 /** Implicit damped spring relative to the effective normal mass. Resolve the
  * velocity bias while advancing positions, then remove it from momentum. */
 export class NormalResponse {
-  private rows: { row: Row; mass: number; gapSpeed: number; bounce: number; passive: boolean }[] =
-    [];
+  private rows: {
+    row: Row;
+    mass: number;
+    gapSpeed: number;
+    bounce: number;
+    passive: boolean;
+    restitution: number;
+  }[] = [];
   constructor(
     private readonly dt: number,
     private readonly settings: ContactResponse,
@@ -73,6 +79,7 @@ export class NormalResponse {
       mass,
       gapSpeed: depth / dt,
       bounce: approach > threshold ? approach * restitution : 0,
+      restitution,
       passive: !restitution && !settings.propagate,
     });
     return normal;
@@ -83,7 +90,8 @@ export class NormalResponse {
     patches?: {
       speed(index: number): number | undefined;
       afterNormal(index: number): void;
-    }
+    },
+    ordered?: { contactOrder: number[]; run(normal: (index: number) => void): void }
   ) {
     function project(row: Row, mass: number, target: number) {
       const impulse = Math.max(0, row.impulse + mass * (target - rowSpeed(row)));
@@ -96,15 +104,44 @@ export class NormalResponse {
     for (let i = 0; i < this.rows.length; i++) {
       const p = this.rows[i]!;
       p.gapSpeed = Math.min(0, p.gapSpeed - (patches?.speed(i) ?? rowSpeed(p.row)));
-      if (!p.row.impulse) p.bounce = 0;
+      if (!ordered && !p.row.impulse) p.bounce = 0;
       if (p.bounce) rebound = true;
     }
-    for (let i = 0; i < this.rows.length; i++) {
+    const normal = (i: number) => {
       const p = this.rows[i]!;
       project(p.row, p.mass, p.gapSpeed);
       patches?.afterNormal(i);
-    }
+    };
+    if (ordered) ordered.run(normal);
+    else for (let i = 0; i < this.rows.length; i++) normal(i);
     afterCompression?.();
+    if (ordered) {
+      // Box2D uses Poisson restitution. An approaching contact can gain
+      // compression during propagation, but cannot return more rebound
+      // impulse than its coefficient times the compression paid to date.
+      if (!this.rows.some((p) => p.restitution > 0)) return;
+      const returned = new Float64Array(this.rows.length);
+      for (let pass = 0; pass < this.settings.restitutionIterations; pass++) {
+        for (const i of ordered.contactOrder) {
+          const { row, mass, passive, bounce, gapSpeed, restitution } = this.rows[i]!;
+          if (passive) continue;
+          const compression = row.impulse - returned[i]!;
+          const armed = bounce > 0 && compression > 0;
+          const v = rowSpeed(row);
+          let delta = Math.max(-row.impulse, mass * ((armed ? bounce : gapSpeed) - v));
+          const incident = Math.max(0, Math.min(-mass * v, delta));
+          if (armed)
+            delta = Math.min(
+              delta,
+              incident + Math.max(0, restitution * (compression + incident) - returned[i]!)
+            );
+          returned[i] = returned[i]! + delta - incident;
+          row.impulse += delta;
+          applyImpulse(row, delta);
+        }
+      }
+      return;
+    }
     if (rebound)
       for (let i = 0; i < this.settings.restitutionIterations; i++)
         for (const p of this.rows) if (!p.passive) project(p.row, p.mass, p.bounce || p.gapSpeed);

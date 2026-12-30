@@ -355,6 +355,13 @@ export {
 } from './box-filters';
 export type { BoxSubscriptions } from './box-events';
 export type { BoxWorldSettings } from './box-world';
+export {
+  box2DContactHooks,
+  box2DJointEvents,
+  type Box2DContactOptions,
+  type Box2DJointEvent,
+  type Box2DJointThreshold,
+} from './dynamics/box-planar';
 export { box3DContactHooks, type Box3DContactOptions } from './box-patch';
 export type { ContactResponse } from './dynamics/contact-response';
 export type { BoxQuery } from './box-queries';

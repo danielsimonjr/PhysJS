@@ -1,0 +1,315 @@
+/** Live Box2D-style mixed constraint scheduling. The graph outlives a step
+ * only as plain handle keys, colour numbers and the last relaxed impulses. */
+import {
+  BODY_TYPES,
+  type JointRecord,
+  type JointHandle,
+  type World,
+} from '@danielsimonjr/physjs-core';
+import { validateResponse, type ContactResponse } from './contact-response';
+import type { JointResponse, Row, SolverBatch, SolverBody, StepHooks } from './solver';
+
+const ordered = Symbol('ordered planar response');
+type Settings = ContactResponse & { readonly [ordered]?: true };
+export function isPlanar(response?: Settings) {
+  return response?.[ordered] === true;
+}
+
+/** Live contact tuning. Joint recovery defaults to 60 Hz and damping ratio 2.
+ * Use the step's jointResponse map for individual overrides. */
+export type Box2DContactOptions = Partial<Omit<ContactResponse, 'frictionAfterMotion'>>;
+
+/** Select one ordered compression sweep, integration, then ordered relaxation
+ * for 2D contacts, fixed, revolute and distance joints. */
+export function box2DContactHooks(world: World, options: Box2DContactOptions = {}): StepHooks {
+  const response: Settings = {
+    hertz: options.hertz ?? 30,
+    dampingRatio: options.dampingRatio ?? 10,
+    maxSpeed: options.maxSpeed ?? 3,
+    restitutionIterations: options.restitutionIterations ?? 2,
+    propagate: options.propagate ?? false,
+    frictionAfterMotion: true,
+    [ordered]: true,
+  };
+  validateResponse(response);
+  validatePlanar(world, response);
+  return { contactResponse: response };
+}
+
+export function validatePlanar(world: World, response: ContactResponse) {
+  if (!isPlanar(response)) return;
+  if (
+    world.dims !== 2 ||
+    !response.frictionAfterMotion ||
+    world.solver.options?.frictionModel === 'cone'
+  )
+    throw new RangeError('Box2D contact ordering needs a 2D sequential friction solver');
+  for (const settings of world.solver.bodyOptions?.values() ?? [])
+    if (settings.additionalPgsIterations || settings.additionalSolverIterations)
+      throw new RangeError('Box2D contact ordering requires one common sweep and step size');
+  if (
+    world.joints.planetaries?.size ||
+    world.joints.clutches?.size ||
+    world.joints.torqueConverters?.size
+  )
+    throw new RangeError('Box2D contact ordering does not support shaft couplings');
+  for (const j of world.joints.byHandle.values())
+    if (!['fixed', 'revolute', 'distance', 'filter', 'spring'].includes(j.type) || j.mimic)
+      throw new RangeError('unsupported joint for Box2D contact ordering: ' + j.type);
+}
+
+/** Inclusive reaction thresholds in N and N m. */
+export interface Box2DJointThreshold {
+  readonly forceThreshold?: number;
+  readonly torqueThreshold?: number;
+}
+
+/** Magnitudes sampled before removing the positional correction. */
+export interface Box2DJointEvent {
+  readonly step: number;
+  readonly joint: JointHandle;
+  readonly force: number;
+  readonly torque: number;
+}
+
+/** Read the most recent ordered step without consuming the reports. Pass a
+ * per-joint subscription map, or omit it to see all solved joints. */
+export function box2DJointEvents(
+  world: World,
+  thresholds?: ReadonlyMap<JointHandle, Box2DJointThreshold>
+): Box2DJointEvent[] {
+  if (world.dims !== 2) throw new RangeError('Box2D joint events require a 2D world');
+  for (const entry of thresholds?.values() ?? []) {
+    const { forceThreshold: a, torqueThreshold: b } = entry;
+    if (
+      (a === undefined && b === undefined) ||
+      [a, b].some((x) => x !== undefined && (!Number.isFinite(x) || x < 0))
+    )
+      throw new RangeError('invalid Box2D joint event threshold');
+  }
+  const state = world.solver.box2D;
+  if (!state || state.step !== world.steps) return [];
+  const events: Box2DJointEvent[] = [];
+  for (const [joint, { force, torque }] of state.joints) {
+    const entry = thresholds?.get(joint);
+    if (
+      !thresholds ||
+      force >= (entry?.forceThreshold ?? Infinity) ||
+      torque >= (entry?.torqueThreshold ?? Infinity)
+    )
+      events.push({ step: state.step, joint, force, torque });
+  }
+  return events.sort((a, b) => a.joint - b.joint);
+}
+
+type State = NonNullable<World['solver']['box2D']>;
+export const planarJoint = Symbol('ordered joint pass');
+export type PlanarResponse = JointResponse & { readonly [planarJoint]?: PlanarGraph };
+type JointRow = Row & { readonly component?: string };
+type JointBlock = {
+  readonly handle: JointHandle;
+  readonly key: string;
+  readonly rebuild: (a: SolverBody, b: SolverBody) => Row[];
+};
+interface Group {
+  readonly key: string;
+  readonly rows: JointRow[];
+  readonly joint?: JointBlock;
+  readonly start: number;
+  color: number;
+}
+const overflow = 23,
+  dynamicLimit = 20;
+function dynamicSlot(world: World, slot: number) {
+  return BODY_TYPES[world.bodies.typeIndex[slot]!]!.dynamic;
+}
+function moved(world: World, body: SolverBody): SolverBody {
+  const { rotation, position } = world.bodies.fields;
+  const i = body.slot;
+  return {
+    ...body,
+    position: Array.from(position.subarray(3 * i, 3 * i + 3)),
+    rotation: Array.from(rotation.subarray(4 * i, 4 * i + 4)),
+  };
+}
+
+/** One colour per whole joint or contact manifold. Reserve surviving graph
+ * entries first so losing a neighbour cannot reorder an existing mechanism. */
+export class PlanarGraph {
+  private readonly groups: Group[] = [];
+  private readonly previous: State | undefined;
+  private readonly state: State;
+  readonly responses = new Map<JointHandle, PlanarResponse>();
+  readonly contactOrder: number[] = [];
+  constructor(
+    private readonly world: World,
+    private readonly dt: number,
+    tuning?: StepHooks['jointResponse']
+  ) {
+    const old = world.solver.box2D;
+    this.previous = old?.step === world.steps ? old : undefined;
+    this.state = { step: world.steps + 1, colors: new Map(), joints: new Map() };
+    for (const h of world.joints.byHandle.keys()) {
+      const { hertz, dampingRatio } = tuning?.get(h) ?? { hertz: 60, dampingRatio: 2 };
+      this.responses.set(h, { hertz, dampingRatio, [planarJoint]: this });
+    }
+  }
+
+  addJoint(
+    handle: JointHandle,
+    joint: JointRecord,
+    rows: JointRow[],
+    gain: number,
+    rebuild: JointBlock['rebuild']
+  ) {
+    if (!rows.length) return;
+    const first = rows[0]!;
+    const identity = (b: SolverBody) => [
+      b.inverseMass,
+      b.inverseInertia,
+      b.locked,
+      b.angularLocked,
+    ];
+    // Reuse only a compatible set of axes. The pose and changing drive
+    // speeds are deliberately absent from this local geometry signature.
+    const key = JSON.stringify([
+      joint.type,
+      joint.bodyA,
+      joint.bodyB,
+      joint.localAnchorA,
+      joint.localAnchorB,
+      joint.reference,
+      joint.restLength,
+      joint.limits,
+      identity(first.a),
+      identity(first.b),
+      rows.map((r) => [r.component, r.lower !== undefined, r.upper !== undefined]),
+    ]);
+    // Body disable/enable clears the joint reaction even when both edits
+    // occur between steps. Never warm start that reconnected joint.
+    const previous = joint.reaction && this.previous?.joints.get(handle);
+    const carry =
+      this.world.solver.options?.warmStart !== false && previous?.key === key
+        ? previous.impulses
+        : undefined;
+    for (const [i, row] of rows.entries()) {
+      // Motors and explicit springs already have their own bounds or softness.
+      // A speculative stop can reach the limit in exactly one step.
+      const speculative =
+        (row.lower === 0 && row.target < 0) || (row.upper === 0 && row.target > 0);
+      row.planar = { order: 0, ...(!row.component && !speculative && { gain }) };
+      const impulse = carry?.[i];
+      if (impulse !== undefined && Number.isFinite(impulse) && row.mass)
+        row.impulse = Math.max(row.lower ?? -Infinity, Math.min(row.upper ?? Infinity, impulse));
+    }
+    this.groups.push({
+      key: 'j' + handle,
+      rows,
+      joint: { handle, key, rebuild },
+      start: 0,
+      color: -1,
+    });
+  }
+
+  prepare(points: SolverBatch['points']) {
+    for (let start = 0; start < points.length;) {
+      const { contact } = points[start]!;
+      let end = start + 1;
+      while (end < points.length && points[end]!.contact === contact) end++;
+      this.groups.push({
+        key: 'c' + contact.colliderA + ',' + contact.colliderB,
+        rows: points.slice(start, end).map((p) => p.normal),
+        start,
+        color: -1,
+      });
+      start = end;
+    }
+    const occupied = new Map<number, number>();
+    const assign = (group: Group, restore: boolean) => {
+      const { a, b } = group.rows[0]!;
+      const slots = [a.slot, b.slot].filter((i) => dynamicSlot(this.world, i));
+      const used = slots.reduce((mask, i) => mask | (occupied.get(i) ?? 0), 0);
+      const dynamic = slots.length === 2;
+      let color = overflow;
+      if (restore) {
+        const old = this.previous?.colors.get(group.key);
+        if (
+          old === undefined ||
+          !Number.isInteger(old) ||
+          old < 0 ||
+          old > overflow ||
+          (old !== overflow && (used & (1 << old) || (dynamic ? old >= dynamicLimit : old === 0)))
+        )
+          return;
+        color = old;
+      } else {
+        for (
+          let i = dynamic ? 0 : overflow - 1;
+          dynamic ? i < dynamicLimit : i > 0;
+          i += dynamic ? 1 : -1
+        )
+          if (!(used & (1 << i))) {
+            color = i;
+            break;
+          }
+      }
+      group.color = color;
+      for (const slot of slots) occupied.set(slot, (occupied.get(slot) ?? 0) | (1 << color));
+      this.state.colors.set(group.key, color);
+    };
+    if (this.previous) for (const g of this.groups) assign(g, true);
+    for (const g of this.groups) if (g.color < 0) assign(g, false);
+    // Overflow has the lowest priority and therefore executes first.
+    const priority = (g: Group) => (g.color === overflow ? -1 : g.color);
+    this.groups.sort((a, b) => priority(a) - priority(b));
+    for (const [order, g] of this.groups.entries()) {
+      for (const [i, row] of g.rows.entries()) {
+        if (g.joint) row.planar!.order = order;
+        else {
+          row.planar = { order, normal: true };
+          this.contactOrder.push(g.start + i);
+        }
+      }
+    }
+  }
+
+  relax(
+    normal: (index: number) => void,
+    friction: (start: number, end: number) => void,
+    solve: (rows: Row[]) => void
+  ) {
+    for (const { rows, start, joint } of this.groups) {
+      if (!joint) {
+        for (let k = start; k < start + rows.length; k++) normal(k);
+        friction(start, start + rows.length);
+        continue;
+      }
+      let x = 0,
+        y = 0,
+        z = 0;
+      const hinge = this.world.joints.byHandle.get(joint.handle)?.type === 'revolute';
+      for (const row of rows) {
+        x += row.linear[0]! * row.impulse;
+        y += row.linear[1]! * row.impulse;
+        // Box2D excludes the revolute spring from its reported axial torque.
+        const hingeSpring = hinge && row.component === 'spring';
+        if (!hingeSpring && !row.linear[0] && !row.linear[1] && !row.linear[2])
+          z += row.angularB[2]! * row.impulse;
+      }
+      // Force thresholds see the biased impulse. Readback and the next
+      // warm start use the final relaxed impulse instead.
+      const { a, b } = rows[0]!;
+      const next = joint.rebuild(moved(this.world, a), moved(this.world, b));
+      for (const [i, r] of next.entries()) r.impulse = rows[i]?.impulse ?? 0;
+      solve(next);
+      for (const [i, r] of rows.entries()) r.impulse = next[i]?.impulse ?? 0;
+      this.state.joints.set(joint.handle, {
+        key: joint.key,
+        impulses: rows.map((r) => r.impulse),
+        force: Math.hypot(x, y) / this.dt,
+        torque: Math.abs(z) / this.dt,
+      });
+    }
+    this.world.solver.box2D = this.state;
+  }
+}

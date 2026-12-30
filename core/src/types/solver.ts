@@ -4,6 +4,7 @@ import type { ContactManifold } from './collision';
 import type { SolverDefaults } from '../config';
 import type { BodyHandle } from './body';
 import type { ColliderHandle } from './collider';
+import type { JointHandle } from './joint';
 
 /** The impulses of one contact point, kept to warm-start the next step. */
 export interface CachedImpulse {
@@ -130,6 +131,20 @@ export interface SolverState {
   manifolds?: Map<string, CachedManifold>;
   /** Present only after a simulation pass with simplex caching enabled. */
   contactSimplices?: ContactSimplexState;
+  /** Optional Box2D graph assignments, relaxed impulses and compression loads. */
+  box2D?: {
+    readonly step: number;
+    readonly colors: Map<string, number>;
+    readonly joints: Map<
+      JointHandle,
+      {
+        readonly key: string;
+        readonly impulses: readonly number[];
+        readonly force: number;
+        readonly torque: number;
+      }
+    >;
+  };
   /** Impulses of the last step, keyed by collider pair. */
   cache: Map<string, CachedImpulse[]>;
   /** Pairs touching at the end of the last step, keyed by collider pair. */

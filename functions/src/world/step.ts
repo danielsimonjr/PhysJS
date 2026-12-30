@@ -20,6 +20,7 @@ import {
 } from '@danielsimonjr/physjs-core';
 import { groupsMatch } from '../collision/broadphase';
 import { partition } from '../dynamics/islands';
+import { validatePlanar } from '../dynamics/box-planar';
 import { validateResponse } from '../dynamics/contact-response';
 import { planContacts } from '../collision/contacts';
 import { INTEGRATORS, positionModel } from '../dynamics/integrators';
@@ -171,7 +172,10 @@ export function beginDetection(
   }
   if (hooks?.maxLinearSpeed !== undefined && !VALUE_RULES.positive.test(hooks.maxLinearSpeed))
     throw new RangeError('invalid maximum linear speed');
-  if (hooks?.contactResponse !== undefined) validateResponse(hooks.contactResponse);
+  if (hooks?.contactResponse !== undefined) {
+    validateResponse(hooks.contactResponse);
+    validatePlanar(world, hooks.contactResponse);
+  }
   if (hooks?.jointResponse)
     for (const [handle, response] of hooks.jointResponse) {
       if (

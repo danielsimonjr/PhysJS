@@ -57,6 +57,7 @@ import {
   totalResistance,
   type RollingBlock,
 } from './rolling';
+import { isPlanar, PlanarGraph } from './box-planar';
 import { NormalResponse, type ContactResponse } from './contact-response';
 
 /** One combine function per `CombineRule`. */
@@ -102,6 +103,8 @@ export interface Row {
   readonly mass: number;
   /** Another (already scaled) Jacobian pair sharing this row's impulse. */
   readonly coupled?: Row;
+  /** A plain ordinal survives island partitioning and worker cloning. */
+  planar?: { order: number; gain?: number; normal?: true };
   /** First row of three consecutive Cartesian anchor constraints only. */
   block?: AnchorBlock;
   readonly target: number;
@@ -352,6 +355,7 @@ function solveAnchor(x: Row, y: Row, z: Row, block: AnchorBlock): void {
     ry = y.target - rowSpeed(y),
     rz = z.target - rowSpeed(z);
   const update = (row: Row, delta: number) => {
+    if (row.planar?.gain !== undefined) delta = biasedDelta(delta, row.impulse, row.planar.gain);
     row.impulse += delta;
     applyImpulse(row, delta);
   };
@@ -606,6 +610,7 @@ export function prepareConstraints(
   const { iterations, baumgarte, slop, restitutionThreshold, warmStartRadius } =
     world.solver.options ?? SOLVER_DEFAULTS;
   const warmStart = world.solver.options?.warmStart ?? true;
+  const planar = isPlanar(response) ? new PlanarGraph(world, dt, jointResponse) : undefined;
   const relaxation = response && new NormalResponse(dt, response, world.dims);
   const bodies = new Map<number, SolverBody>();
   const bodyOf = (handle: BodyHandle) => {
@@ -679,10 +684,11 @@ export function prepareConstraints(
     const centralArms = arms ? { a: meanArm('a'), b: meanArm('b') } : undefined;
     // Box3D reserves its stiffer contacts for static supports. A prescribed
     // kinematic velocity has zero inverse mass but is not a static surface.
-    const fixed = patch?.moving
-      ? BODY_TYPES[world.bodies.typeIndex[a.slot]!]!.name === 'static' ||
-        BODY_TYPES[world.bodies.typeIndex[b.slot]!]!.name === 'static'
-      : undefined;
+    const fixed =
+      patch?.moving || planar
+        ? BODY_TYPES[world.bodies.typeIndex[a.slot]!]!.name === 'static' ||
+          BODY_TYPES[world.bodies.typeIndex[b.slot]!]!.name === 'static'
+        : undefined;
     const entries: CachedImpulse[] = [];
     // A direct rollingFriction override specifies the final length in metres.
     const coefficient =
@@ -832,7 +838,7 @@ export function prepareConstraints(
         // A newly locked degree of freedom can remove the entire response.
         for (const row of [p.normal, ...p.tangents]) {
           if (row.mass === 0) row.impulse = 0;
-          else if (patch || coupledSlots?.has(a.slot) || coupledSlots?.has(b.slot))
+          else if (patch || planar || coupledSlots?.has(a.slot) || coupledSlots?.has(b.slot))
             deferred.push(row);
           else applyImpulse(row, row.impulse);
         }
@@ -910,14 +916,15 @@ export function prepareConstraints(
     points.push(...rows);
   }
   for (const row of deferred) applyImpulse(row, row.impulse);
-  const joints = jointRows(world, bodyOf, dt, jointResponse, deferCorrection);
+  const joints = jointRows(world, bodyOf, dt, planar?.responses ?? jointResponse, deferCorrection);
+  planar?.prepare(points);
   // A persistent joint row may carry an impulse from the previous step.
   for (const row of joints.rows) {
     if (warmStart && row.mass > 0) applyImpulse(row, row.impulse);
     else row.impulse = 0;
   }
-  const batch: SolverBatch = { iterations, joints: joints.rows, points };
-  const needsRelaxation = !!joints.relax || (!!relaxation && !!points.length);
+  const batch: SolverBatch = { iterations: planar ? 1 : iterations, joints: joints.rows, points };
+  const needsRelaxation = !!planar || !!joints.relax || (!!relaxation && !!points.length);
   return { batch, bodies, bodyOf, finish, writeVelocities, needsRelaxation };
 
   function writeVelocities() {
@@ -942,7 +949,7 @@ export function prepareConstraints(
       // normal row. Replay keeps its established split-pass ordering.
       let next = 0;
       relaxation?.relax(
-        response?.frictionAfterMotion
+        !planar && response?.frictionAfterMotion
           ? () => {
               for (const p of points) {
                 if (p.centralPatch) continue;
@@ -952,11 +959,11 @@ export function prepareConstraints(
               for (const patch of patches) if (!patch.interleave) solvePatchFriction(patch.rows);
             }
           : undefined,
-        patches[0]?.interleave
+        planar || patches[0]?.interleave
           ? {
               speed(index) {
                 const point = points[index]!;
-                if (!point.centralPatch) return;
+                if (!planar && !point.centralPatch) return;
                 // A finite turn changes the contact gap even when the first-order
                 // projection of a corner's angular velocity is zero.
                 const { a, b, linear } = point.normal;
@@ -981,6 +988,25 @@ export function prepareConstraints(
                   solvePatchFriction(patch.rows);
                   next++;
                 }
+              },
+            }
+          : undefined,
+        planar
+          ? {
+              contactOrder: planar.contactOrder,
+              run(normal) {
+                planar.relax(
+                  normal,
+                  (start, end) => {
+                    for (let i = start; i < end; i++) {
+                      const p = points[i]!;
+                      if (p.rolling || p.resistance.length)
+                        sweepResistance(p, rowSpeed, applyResistance);
+                    }
+                    for (let i = start; i < end; i++) solveTangents(points[i]!);
+                  },
+                  solvePlanarRows
+                );
               },
             }
           : undefined
@@ -1014,6 +1040,7 @@ export function prepareConstraints(
       });
     }
     world.solver.cache = cache;
+    if (!planar && world.solver.box2D) delete world.solver.box2D;
     writeVelocities();
     joints.finish();
     if (results)
@@ -1197,6 +1224,34 @@ function applyResistance(row: Row, delta: number) {
   applyImpulse(row, delta);
 }
 
+// Joint compliance applies to a whole anchor inverse block. Keep the hard
+// matrix intact for the bias-free pass instead of softening each diagonal.
+function biasedDelta(delta: number, impulse: number, gain: number) {
+  return gain === 0 ? 0 : delta - (delta + impulse) / (1 + gain);
+}
+
+function solvePlanarRows(rows: Row[]) {
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i]!;
+    if (row.block) {
+      solveAnchor(row, rows[i + 1]!, rows[i + 2]!, row.block);
+      i += 2;
+    } else if (row.planar?.gain !== undefined) {
+      const delta = biasedDelta(
+        row.mass * (row.target - rowSpeed(row)),
+        row.impulse,
+        row.planar.gain
+      );
+      const value = Math.max(
+        row.lower ?? -Infinity,
+        Math.min(row.upper ?? Infinity, row.impulse + delta)
+      );
+      applyImpulse(row, value - row.impulse);
+      row.impulse = value;
+    } else project(row, row.planar?.normal ? 0 : (row.lower ?? -Infinity), row.upper ?? Infinity);
+  }
+}
+
 /** One ordinary sweep can also alternate with reduced-coordinate contacts.
  * The same row objects retain their impulses until final readback. */
 export function rigidSweeps({ joints, points }: SolverBatch) {
@@ -1209,8 +1264,19 @@ export function rigidSweeps({ joints, points }: SolverBatch) {
       } else project(row, row.lower ?? -Infinity, row.upper ?? Infinity);
     }
   }
+  const planar =
+    joints[0]?.planar || points[0]?.normal.planar
+      ? [...joints, ...points.map((p) => p.normal)].sort(
+          (a, b) => a.planar!.order - b.planar!.order
+        )
+      : undefined;
   let initial = true;
   function sweep() {
+    if (planar) {
+      if (initial) solvePlanarRows(planar);
+      initial = false;
+      return;
+    }
     solveJoints();
     for (const p of points) {
       // Box3D executes one soft compression pass per substep, then a hard

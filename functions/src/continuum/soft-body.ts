@@ -23,6 +23,7 @@ import { MAX_BODIES } from '../world/handles';
 import { readValue } from '../world/validate';
 import { length, sub } from '../collision/vector';
 import { fields, scalar } from './common';
+import { foldAngle } from './soft-fold';
 import type { SoftMesh } from './soft-mesh';
 import { enclosed, exterior, isClosed, simplex, softPair } from './soft-volume';
 
@@ -102,6 +103,12 @@ export interface SoftBody {
   readonly rest: readonly number[][];
   readonly edges: readonly SoftEdge[];
   readonly cells: readonly SoftCell[];
+  /** Unsigned rest angles (radians) around an edge shared by two triangles. */
+  readonly dihedrals: readonly {
+    readonly nodes: readonly number[];
+    readonly restAngle: number;
+    active: boolean;
+  }[];
   readonly attachments: Map<number, JointHandle>;
   material: Required<SoftMaterial>;
   selfContacts: boolean;
@@ -198,6 +205,7 @@ export function addSoftBody(world: World, options: SoftBodyOptions): SoftBody {
     'positions',
     'edges',
     'bendEdges',
+    'dihedrals',
     'cells',
     'surface',
     'particleRadius',
@@ -309,6 +317,18 @@ export function addSoftBody(world: World, options: SoftBodyOptions): SoftBody {
     const pair = list(ids, 2, n);
     edge(pair[0]!, pair[1]!, true);
   }
+  if (options.dihedrals !== undefined && (dims !== 3 || !Array.isArray(options.dihedrals)))
+    throw new RangeError('expected an array of 3D dihedral hinges');
+  const unique = new Set<string>();
+  const dihedrals = (options.dihedrals ?? []).map((ids) => {
+    const nodes = list(ids, 4, n);
+    const key = softPair(nodes[0]!, nodes[1]!) + '|' + softPair(nodes[2]!, nodes[3]!);
+    if (unique.has(key)) throw new RangeError('duplicate dihedral hinge');
+    unique.add(key);
+    const angle = foldAngle(nodes.map((i) => rest[i]!));
+    if (!angle || !Number.isFinite(angle.value)) throw new RangeError('degenerate dihedral hinge');
+    return { nodes, restAngle: angle.value, active: true };
+  });
   const restVolume = isClosed(surface)
     ? scalar('rest volume', Math.abs(enclosed(rest, surface).value), 'nonNegative')
     : 0;
@@ -356,6 +376,7 @@ export function addSoftBody(world: World, options: SoftBodyOptions): SoftBody {
     rest,
     edges,
     cells,
+    dihedrals,
     surface,
     ...(!surface.length && !cells.length && { edgeSurface: true }),
     selfContacts,

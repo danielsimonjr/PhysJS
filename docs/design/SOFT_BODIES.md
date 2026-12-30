@@ -37,8 +37,15 @@ Run `bun run build` and `bun examples/soft-body.ts` for a complete 3D scene. A r
 | --- | --- |
 | `softRope(start, end, n)` | 2D or 3D strand with `n` particles including endpoints. Structural links join neighbors and bending links span two intervals. |
 | `softCloth(origin, du, dv, nu, nv)` | 3D sheet with warp, weft, both shear diagonals, bending links and alternating surface triangles. Index `i * nv + j` starts at `origin + i * du + j * dv`. |
+| `softClothTube(origin, axis, radiusStart, radiusEnd, numAround, numAlong)` | Open 3D tube with linearly varying radius and a closed seam. The last ring is centered on `origin + axis`. Index `i * numAround + j` runs around ring `i`. Three- and four-particle rings coalesce coincident bending links. |
+| `softSphere(center, radius, subdivisions)` | Closed icosphere with global pressure and shared midpoints. Each level quadruples the triangle count, starting at 20 faces. |
+| `softTriMesh(vertices, triangles)` | 3D triangle surface with one structural spring per unique edge and one bending hinge per shared edge. Rejects duplicate or degenerate faces and edges with more than two incident faces. |
 | `softGrid(center, halfExtents, counts)` | Filled 2D rectangle or 3D box. The last axis varies fastest. Alternating diagonals give two triangles per rectangle or five conforming tetrahedra per box. |
 | `softDisk(center, radius, n)` | 2D regular polygon with springs around the rim and a global area constraint. The reference area is the polygon area. |
+
+The sphere and triangular surface use half the mean edge length for particle radius. The tube uses half the smaller of axial spacing and arc length on the tighter ring. To change the collision radius, spread the generated mesh into `addSoftBody` and set `particleRadius` after it.
+
+Hinges use `bendHertz` and `dampingRatio`. Each entry `[a,b,c,d]` in `dihedrals` constrains the unsigned angle between rays to C and D projected perpendicular to edge AB. The rest angle comes from the undeformed mesh. At a flat fold, a collapsed face or a collapsed edge the solver skips the singular gradient for that step. Tearing an edge on either face disables the hinge. The scenario checkpoint rebuilds surviving hinges from rest geometry and cuts.
 
 Custom meshes accept `positions`, pairs in `edges` and `bendEdges`, and optionally `cells` (2D triangles or 3D tetrahedra). The solver normalizes cell orientation, infers the boundary, adds missing structural edges and deduplicates shared edges. For an unfilled surface use consistently oriented segments or triangles in `surface` instead of cells. Closed surfaces can preserve volume by setting `volumeFactor` to 1 or target another multiple of their initial volume. Zero disables this global constraint. In 2D “volume” always means area.
 
@@ -180,7 +187,7 @@ g = θ (θ + 2 ζ)
 
 Edge error is rest length minus current length, so positive `edge.impulse` means tension. Signed simplex and boundary gradients are evaluated at the current geometry. A greedy edge coloring groups disjoint springs for deterministic projected Gauss–Seidel sweeps. Each sweep alternates the elastic rows with rigid joints and contacts sharing the same staged velocities. The default sweep count follows the world solver. Use smaller time steps for rapid impacts or large strains, and increase sweeps for tightly coupled lattices.
 
-Particle-only collision can miss small objects between samples. Optional surface contacts cover those gaps for rigid and deformable targets. Intersection-volume recovery requires convex deformable components. Second-neighbor chords approximate bending. This model has no dihedral, cluster shape matching or coupled finite-element solver. [Deformable skins](SOFT_SKINS.md) support rendering, rigid and deformable collision, explicit surface queries and transferring loads to the lattice. Inversion reporting does not guarantee recovery. Cuts delete elements without inserting intersection particles or remeshing. Each lattice uses one body slot per particle, keeps its particles awake and runs on the serial CPU path.
+Particle-only collision can miss small objects between samples. Optional surface contacts cover those gaps for rigid and deformable targets. Intersection-volume recovery requires convex deformable components. The lattice solver supports second-neighbor bending chords and 3D dihedral angles. A triangle mesh does not automatically enable cluster shape matching or finite-element elasticity. [Deformable skins](SOFT_SKINS.md) support rendering, rigid and deformable collision, explicit surface queries and transferring loads to the lattice. Inversion reporting does not guarantee recovery. Cuts delete elements without inserting intersection particles or remeshing. Each lattice uses one body slot per particle, keeps its particles awake and runs on the serial CPU path.
 
 ## Reproducing the Rapier 0.21.0 measurements
 
@@ -208,6 +215,12 @@ Differences use unrounded scalar values or Euclidean tip distances. Both rope ca
 **Rigid impact.** Disable gravity. Create a 2 kg rigid ball at (−0.5, 0) moving at (3, 0) m/s and a unit-mass-per-particle rope from (0, 0) to (0, 1). Both collision radii are 0.25 m, friction and restitution zero. Set the native rigid collider density to zero and the PhysJS collider's `contributesMass` to false. Enable the native ball surface collider with `setParticleRadius(0.25)`, retain the default three extra PGS sweeps and run four PhysJS sweeps. The two engines in both dimensions gave exactly 2 m/s in X to the projectile and first particle at frame 1, as conservation of momentum predicts. Their X positions differed. Rapier gave −0.4832831621 m and 0.0165663511 m. PhysJS gave −0.4833333333 m and 0.0166666667 m, absolute errors of 0.0502 and 0.1003 mm.
 
 **Attachment.** With gravity and particle contacts off, attach the second particle of a horizontal two-particle 5 Hz rope from (0, 0) to (1, 0) to a 2 kg body at (1, 0) moving at 3 m/s. The native step gave 1.876028776 m/s to both attached bodies. PhysJS alternates elasticity then rigid joints, giving 2 m/s after one sweep and 1.876028793 m/s after two. After those two sweeps the shared X coordinate was 1.015633573 m. Native particle and rigid X were 1.013567328 and 1.016666651 m. This case illustrates the effect of differing constraint and position update order.
+
+### Tubes, triangle surfaces and bending
+
+The [fold tests](../../functions/tests/soft-fold.test.ts) compare the ordered connectivity of three sphere levels, six tube frames (including a negative Z axis) and three indexed triangle meshes against Rapier 3D 0.21.0. All edge, boundary, hinge and bending flags matched exactly in these cases. The largest coordinate, radius and rest-angle differences were 0.333 µm, 0.466 µm and 1.84 µrad. The tube captures use at least five particles per ring. Smaller rings in PhysJS omit duplicate links.
+
+A second probe isolates one hinge with unequal particle masses, no gravity or contacts and a single sweep per step. The [recording](../../functions/tests/fixtures/rapier-bending.json) includes both fold directions, 2–20 Hz springs and damping ratios from 0 to 1.2. Across 48 six-step trajectories the largest component differences were 0.276 µm and 7.59 µm/s in TypeScript and both WASM integration modes. These measurements cover isolated bending. They do not establish equality of full cloth trajectories, contact, or the defaults for shape matching.
 
 ### Parallel deformable faces
 

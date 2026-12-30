@@ -157,8 +157,11 @@ Each entry has a unique `id`, a `mesh`, optional attachments and the material, m
 | `rope` | `start`, `end`, `particles` | 2 or 3 |
 | `cloth` | `origin`, increment vectors `du`, `dv` and counts `nu`, `nv` | 3 |
 | `grid` | `center`, `halfExtents`, `counts` | 2 or 3 |
+| `clothTube` | `origin`, displacement `axis`, `radiusStart`, `radiusEnd`, `numAround`, `numAlong` | 3 |
+| `sphere` | `center`, `radius`, icosphere `subdivisions` starting at zero | 3 |
+| `trimesh` | `vertices`, `triangles` with zero-based indices | 3 |
 | `disk` | `center`, `radius`, `particles` | 2 |
-| `mesh` | `positions` and optional `edges`, `bendEdges`, `cells`, `surface`, `particleRadius` | 2 or 3 |
+| `mesh` | `positions` and optional `edges`, `bendEdges`, `dihedrals` (3D), `cells`, `surface`, `particleRadius` | 2 or 3 |
 
 ```ts
 import {

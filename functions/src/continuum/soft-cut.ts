@@ -83,6 +83,10 @@ export function tearSoftEdges(s: SoftBody, indices: NumericInput): SoftTear {
     }
     for (const [i, e] of s.edges.entries())
       if (e.active && e.bend && (root(e.a) !== root(e.b) || unsupported(e.a, e.b))) remove(i);
+    for (const hinge of s.dihedrals) {
+      const [a, b, c, d] = hinge.nodes;
+      if (hinge.active && (touches([a!, b!, c!]) || touches([a!, b!, d!]))) hinge.active = false;
+    }
     s.surface = s.cells.length
       ? exterior(s.cells.filter((c) => c.active).map((c) => c.nodes))
       : s.surface.filter((f) => !touches(f));

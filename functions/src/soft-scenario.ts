@@ -8,7 +8,16 @@ import {
   type SoftBody,
   type SoftBodyOptions,
 } from './continuum/soft-body';
-import { softCloth, softDisk, softGrid, softRope, type SoftMesh } from './continuum/soft-mesh';
+import {
+  softTriMesh,
+  softSphere,
+  softClothTube,
+  softCloth,
+  softDisk,
+  softGrid,
+  softRope,
+  type SoftMesh,
+} from './continuum/soft-mesh';
 import { tearSoftEdges } from './continuum/soft-cut';
 import { getBodyType } from './world/bodies';
 import { getJoint } from './joints/joints';
@@ -22,6 +31,26 @@ export const skinNames = new WeakMap<SoftSkin, string>();
 
 /** Serialized geometry of a soft mesh. */
 export type ScenarioSoftMesh =
+  | {
+      readonly type: 'sphere';
+      readonly center: NumericInput;
+      readonly radius: number;
+      readonly subdivisions: number;
+    }
+  | {
+      readonly type: 'clothTube';
+      readonly origin: NumericInput;
+      readonly axis: NumericInput;
+      readonly radiusStart: number;
+      readonly radiusEnd: number;
+      readonly numAround: number;
+      readonly numAlong: number;
+    }
+  | {
+      readonly type: 'trimesh';
+      readonly vertices: readonly NumericInput[];
+      readonly triangles: readonly NumericInput[];
+    }
   | {
       readonly type: 'rope';
       readonly start: NumericInput;
@@ -64,6 +93,22 @@ function generate(mesh: ScenarioSoftMesh): SoftMesh & { volumeFactor?: number } 
   requireRecord('soft mesh', input);
   const check = (...names: string[]) => fields('soft mesh', mesh, ['type', ...names]);
   switch (mesh.type) {
+    case 'sphere':
+      check('center', 'radius', 'subdivisions');
+      return softSphere(mesh.center, mesh.radius, mesh.subdivisions);
+    case 'clothTube':
+      check('origin', 'axis', 'radiusStart', 'radiusEnd', 'numAround', 'numAlong');
+      return softClothTube(
+        mesh.origin,
+        mesh.axis,
+        mesh.radiusStart,
+        mesh.radiusEnd,
+        mesh.numAround,
+        mesh.numAlong
+      );
+    case 'trimesh':
+      check('vertices', 'triangles');
+      return softTriMesh(mesh.vertices, mesh.triangles);
     case 'rope':
       check('start', 'end', 'particles');
       return softRope(mesh.start, mesh.end, mesh.particles);
@@ -77,7 +122,7 @@ function generate(mesh: ScenarioSoftMesh): SoftMesh & { volumeFactor?: number } 
       check('center', 'radius', 'particles');
       return softDisk(mesh.center, mesh.radius, mesh.particles);
     case 'mesh': {
-      check('positions', 'edges', 'bendEdges', 'cells', 'surface', 'particleRadius');
+      check('positions', 'edges', 'bendEdges', 'dihedrals', 'cells', 'surface', 'particleRadius');
       const { type: _, ...geometry } = mesh;
       return geometry;
     }
@@ -95,7 +140,7 @@ export function instantiateSoftBody(
   const { id: _, mesh, attachments = [], ...options } = spec;
   if (!Array.isArray(attachments)) throw new TypeError('expected soft attachments');
   // Keep generator defaults, but reject stray connectivity outside the mesh.
-  for (const name of ['positions', 'edges', 'cells', 'surface', 'bendEdges'])
+  for (const name of ['positions', 'edges', 'cells', 'surface', 'bendEdges', 'dihedrals'])
     if (Object.hasOwn(options, name)) throw new TypeError('put ' + name + ' inside the soft mesh');
   const s = addSoftBody(world, { ...generate(mesh), ...options });
   for (const attachment of attachments) {

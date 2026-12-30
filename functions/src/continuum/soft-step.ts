@@ -17,6 +17,7 @@ import { length, sub } from '../collision/vector';
 import { fields, scalar } from './common';
 import { prepareClusterJoints, type SoftClusterJoint } from './soft-cluster-joint';
 import { clusterConstraint, type SoftClusterJointReaction } from './soft-cluster-constraint';
+import { foldAngle } from './soft-fold';
 import type { SoftBody, SoftEdge } from './soft-body';
 import { tearSoftEdges, type SoftTear } from './soft-cut';
 import { simplex, enclosed, softPair } from './soft-volume';
@@ -202,6 +203,22 @@ function assemble(s: SoftBody, nodes: Particle[], dt: number, rows: Row[]) {
       edge
     );
   }
+  if (m.bendHertz)
+    for (const hinge of s.dihedrals) {
+      if (!hinge.active) continue;
+      const local = hinge.nodes.map((i) => nodes[i]!);
+      const fold = foldAngle(local.map((n) => n.position));
+      if (fold?.gradient)
+        constraint(
+          rows,
+          local,
+          fold.gradient,
+          fold.value - hinge.restAngle,
+          dt,
+          m.bendHertz,
+          m.dampingRatio
+        );
+    }
   if (m.volumeHertz) {
     for (const cell of s.cells) {
       if (!cell.active) continue;

@@ -17,20 +17,23 @@ if (!example) throw new Error('Missing install or TypeScript example in README.m
 /** Use the same source analysis as the architecture reports, without changing those files. */
 function publicEntries(directory) {
   const group = json(`${directory}/package.json`).name;
-  const entry = `${directory}/src/index.ts`;
+  // The two public entry points only re-export relative files within their
+  // own package. Scope each map to that package to avoid scanning both twice.
+  const entry = 'src/index.ts';
   const scratch = mkdtempSync(join(tmpdir(), 'physjs-api-'));
-  const out = relative(process.cwd(), scratch);
+  const out = relative(directory, scratch);
   try {
     execFileSync(process.execPath, [
       fileURLToPath(import.meta.resolve('@danielsimonjr/repo-tools/dist/cli.js')),
       'map',
-      '.',
+      directory,
       `--api-entry=${entry}`,
       `--api-surface=${out}/api.json`,
       `--out=${out}`,
     ]);
     const { symbols, unresolved } = json(join(scratch, 'api.json'));
-    if (unresolved.length || !symbols.length) throw new Error(`Incomplete API for ${entry}`);
+    if (unresolved.length || !symbols.length)
+      throw new Error(`Incomplete API for ${directory}/${entry}`);
     const entries = symbols.map(
       ({ name, kind, typeParams, params, returnType, summary, declaredIn, line }) => ({
         group,
@@ -40,7 +43,7 @@ function publicEntries(directory) {
           kind === 'function'
             ? `${name}${typeParams ?? ''}(${params})${returnType ? ': ' + returnType : ''}`
             : `${kind} ${name}`,
-        href: `${github}/blob/main/${declaredIn}#L${line}`,
+        href: `${github}/blob/main/${directory}/${declaredIn}#L${line}`,
       })
     );
 
@@ -49,7 +52,8 @@ function publicEntries(directory) {
     const graph = json(join(scratch, 'dependency-graph.json'));
     const local = new Set(symbols.map((symbol) => symbol.name));
     for (const name of graph.modules.src[entry].exports) {
-      if (!local.has(name)) entries.push({ group, name, href: `${github}/blob/main/${entry}` });
+      if (!local.has(name))
+        entries.push({ group, name, href: `${github}/blob/main/${directory}/${entry}` });
     }
     return entries;
   } finally {

@@ -280,3 +280,39 @@ it('keeps chain geometry during planar edits, and rejects malformed frame and po
   expect(() => addBody(w, { type: 'dynamic', massFrame: 'bogus' as 'automatic' })).toThrow();
   expect(snapshot(w)).toEqual(prev);
 });
+
+it('restores aligned, independent world arrays from Node buffers at arbitrary offsets', () => {
+  const original = createWorld({ dims: 2 });
+  const body = addBody(original, { type: 'dynamic', massFrame: 'automatic' });
+  addCollider(original, body, {
+    shape: { type: 'circle', radius: 0.5 },
+    density: 2,
+    offset: [-2, 3],
+  });
+  const bytes = new Uint8Array(snapshot(original));
+  const expected = checksum(original);
+  for (let start = 0; start < 8; start++) {
+    const frame = Buffer.alloc(bytes.length + 8);
+    frame.set(bytes, start);
+    const packet = frame.subarray(start, start + bytes.length);
+    const copy = createWorld({ dims: 2 });
+    restore(copy, packet);
+    frame.fill(0);
+    expect(checksum(copy)).toBe(expected);
+    step(copy, 1 / 60);
+    expect(frame.every((b) => b === 0)).toBe(true);
+  }
+});
+
+it('owns the decoded scenario bytes after a Node buffer is reused', () => {
+  const scene = loadScenario(
+    readFileSync(new URL('../../examples/automatic-mass.yaml', import.meta.url), 'utf8'),
+    'yaml'
+  );
+  const packet = Buffer.from(snapshotScenario(scene));
+  const copy = restoreScenario(packet);
+  packet.fill(0);
+  step(copy.world, 1 / 60);
+  step(scene.world, 1 / 60);
+  expect(checksum(copy.world)).toBe(checksum(scene.world));
+});

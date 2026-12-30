@@ -34,7 +34,7 @@ replay(world, history, (state, frame) => {
 - `replay` calls the visitor synchronously in either direction including both endpoints. It defaults to the full retained range, oldest first. The supplied world ends at the final frame. To preserve an active simulation, replay into a separate world with the same dimensions and integrator.
 - Recording requires nondecreasing world time and step count. Start a new recording to branch from an earlier state. A restored world owns new data arrays and maps, so reacquire references after a seek.
 
-Use only trusted, compatible local snapshots. Treat the frame list and its buffers as read-only. Application objects, external callbacks, random sources and external subsystem state must be captured separately by the caller.
+Use only trusted, compatible local snapshots. Both `restore` and `restoreScenario` accept a Node `Buffer` or a `Uint8Array` view at any byte offset. After a successful restore you may reuse that input storage. Treat the frame list and its buffers as read-only. Application objects, external callbacks, random sources and external subsystem state must be captured separately by the caller.
 
 ## Diagnostics
 

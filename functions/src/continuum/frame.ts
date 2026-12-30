@@ -1,9 +1,11 @@
 import { multiply, transpose } from '@danielsimonjr/mathts-functions';
 import { localMatrices, sectionResult, type BeamShear, type BeamSectionResult } from './timoshenko';
 export type { BeamShear, BeamSectionResult } from './timoshenko';
-import { profileMatrices, profileSection, type BeamProfile } from './tapered-beam';
+import { matrixShapes, profileMatrices, profileSection, type BeamProfile } from './tapered-beam';
 export type { BeamProfile } from './tapered-beam';
-import { beamGeometry } from './beam-geometry';
+import { memberGeometry } from './beam-geometry';
+import type { FpmFrameElement } from './beam-fpm';
+export type { FpmBeamElement, FpmBeamSection, FpmFrameElement } from './beam-fpm';
 import { readValue } from '../world/validate';
 import { fields, finite, gravity, scalar, vector } from './common';
 import { advance, energy, product } from './linear';
@@ -83,6 +85,11 @@ export interface FrameOptions {
   readonly damping?: number;
 }
 
+/** Mixed conventional and fully populated sections, including directional damping. */
+export interface FrameInput extends Omit<FrameOptions, 'elements'> {
+  readonly elements: readonly (BeamElement | FpmFrameElement)[];
+}
+
 type Matrix = readonly (readonly number[])[];
 interface BeamData {
   readonly dofs: readonly number[];
@@ -102,6 +109,8 @@ export interface Frame {
   readonly elements: readonly BeamData[];
   readonly stiffness: Matrix;
   readonly mass: Matrix;
+  /** Assembled directional section damping. Excludes mass-proportional damping. */
+  readonly dampingMatrix?: Matrix;
   /** Undeformed xyz positions, one triple per node. */
   readonly rest: Float64Array;
   /** Six components per node, translations followed by rotations. */
@@ -116,8 +125,21 @@ export interface Frame {
 const zeros = (n: number): number[][] =>
   Array.from({ length: n }, () => new Array<number>(n).fill(0));
 
+function frameMaterial(member: BeamElement | FpmFrameElement) {
+  if (member && typeof member === 'object' && 'rigidityMatrix' in member) {
+    const { dampingFactors, endDampingFactors, ...beam } = member;
+    if (dampingFactors === undefined && endDampingFactors === undefined) return { beam };
+    const factors = (x: unknown) =>
+      readValue('damping factors', x, { components: 6, rule: 'nonNegative' });
+    const a = dampingFactors === undefined ? Array<number>(6).fill(0) : factors(dampingFactors);
+    const b = endDampingFactors === undefined ? a : factors(endDampingFactors);
+    return { beam, factors: [a, b] as const };
+  }
+  return { beam: member };
+}
+
 /** Assemble a three-dimensional, small-displacement frame with a consistent mass matrix. */
-export function createFrame(options: FrameOptions): Frame {
+export function createFrame(options: FrameInput): Frame {
   fields('frame', options, ['nodes', 'elements', 'gravity', 'damping']);
   const { nodes, elements } = options;
   if (!Array.isArray(nodes) || nodes.length < 2 || nodes.length > 256)
@@ -156,15 +178,21 @@ export function createFrame(options: FrameOptions): Frame {
     }
   }
   const assembled: BeamData[] = [];
-  for (const beam of elements) {
-    const { ids, length: l, basis, transverse, profile } = beamGeometry(beam, points);
+  let dampingMatrix: number[][] | undefined;
+  for (const member of elements) {
+    const { beam, factors } = frameMaterial(member);
+    const { ids, length: l, basis, transverse, profile } = memberGeometry(beam, points);
+    const matrix = 'rigidityMatrix' in beam;
     const transform = zeros(12);
     const dofs = Array.from({ length: 12 }, (_, i) => 6 * ids[Math.floor(i / 6)]! + (i % 6));
     for (let offset = 0; offset < 12; offset += 3) {
       for (let i = 0; i < 3; i++)
         for (let j = 0; j < 3; j++) transform[offset + i]![offset + j] = basis[i]![j]!;
     }
-    const local = profile ? profileMatrices(profile, l) : localMatrices(beam, l, transverse);
+    const local =
+      matrix || profile
+        ? profileMatrices(profile!, l, factors)
+        : { ...localMatrices(beam, l, transverse), damping: undefined };
     const transposeT = transpose(transform);
     function assemble(matrix: number[][], global: number[][]): void {
       const rotated = multiply(multiply(transposeT, matrix), transform) as number[][];
@@ -174,6 +202,7 @@ export function createFrame(options: FrameOptions): Frame {
     }
     assemble(local.stiffness, stiffness);
     assemble(local.mass, mass);
+    if (local.damping) assemble(local.damping, (dampingMatrix ??= zeros(n)));
     const localG = product(
       transform,
       Float64Array.from(dofs, (i) => acceleration[i]!)
@@ -183,12 +212,14 @@ export function createFrame(options: FrameOptions): Frame {
       transform,
       stiffness: local.stiffness,
       length: l,
-      rigiditiesPerLength: [
-        (beam.young * beam.area) / l,
-        (beam.shear * beam.torsion) / l,
-        (beam.young * beam.iy) / l,
-        (beam.young * beam.iz) / l,
-      ],
+      rigiditiesPerLength: matrix
+        ? [0, 3, 4, 5].map((i) => profile!.start.rigidity[i]! / l)
+        : [
+            (beam.young * beam.area) / l,
+            (beam.shear * beam.torsion) / l,
+            (beam.young * beam.iy) / l,
+            (beam.young * beam.iz) / l,
+          ],
       ...(transverse && { transverse }),
       ...(profile && { profile }),
       weight: finite(product(local.mass, localG)),
@@ -196,7 +227,8 @@ export function createFrame(options: FrameOptions): Frame {
   }
   if (
     !stiffness.every((row) => row.every(Number.isFinite)) ||
-    !mass.every((row) => row.every(Number.isFinite))
+    !mass.every((row) => row.every(Number.isFinite)) ||
+    (dampingMatrix && !dampingMatrix.every((row) => row.every(Number.isFinite)))
   )
     throw new RangeError('Non-finite frame matrix');
   const weight = product(mass, acceleration);
@@ -206,6 +238,7 @@ export function createFrame(options: FrameOptions): Frame {
     rest,
     stiffness,
     mass,
+    ...(dampingMatrix && { dampingMatrix }),
     free,
     load: finite(load),
     elements: assembled,
@@ -267,4 +300,14 @@ export function frameSection(frame: Frame, element: number, t: number): BeamSect
   const origin = Array.from(frame.rest.slice(i, i + 3));
   if (e.profile) return profileSection(e.profile, t, e.length, origin, e.transform, u);
   return sectionResult(t, e.length, origin, e.transform, u, e.rigiditiesPerLength, e.transverse);
+}
+
+/** Local 6x12 section displacement and strain operators at t in [0,1],
+ * and interpolated 6x6 constitutive matrices. FPM members only. Apply
+ * shape transpose to a local wrench for a work-equivalent point load. */
+export function fpmShapeFunctions(frame: Frame, element: number, t: number) {
+  const e = frame.elements[element];
+  if (!Number.isSafeInteger(element) || !e?.profile?.formulation)
+    throw new RangeError('Expected an FPM beam element');
+  return matrixShapes(e.profile, e.length, t);
 }

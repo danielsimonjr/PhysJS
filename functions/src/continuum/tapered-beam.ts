@@ -4,14 +4,28 @@
 import { choFactor, choSolve, multiply, transpose } from '@danielsimonjr/mathts-functions';
 import { readValue } from '../world/validate';
 import { scalar } from './common';
+import {
+  matrixBlend,
+  matrixCompliance,
+  matrixEnd,
+  matrixRefine,
+  matrixStation,
+  frozenFields,
+  frozenStiffness,
+  fpmRule,
+  type FpmBeamElement,
+} from './beam-fpm';
 import type { BeamSectionProperties } from './frame';
 import type { BeamSectionResult } from './timoshenko';
 
 interface Station {
+  /** Fully populated sections carry both matrices at the reference line. */
+  readonly rigidityMatrix?: number[][];
+  readonly massMatrix?: number[][];
   /** EA, GAy, GAz, GJ, EIy, EIz including shear corrections. A pair of
    * zero shear entries denotes omitted shear modes in a Rayleigh beam. */
   readonly rigidity: number[];
-  /** Mass and centroidal Y,Z inertias per unit length. */
+  /** Mass and Y,Z inertias per unit length, centroidal unless massMatrix is set. */
   readonly inertia: number[];
   /** Local Y,Z coordinates of elastic and shear centers, respectively. */
   readonly centers: number[];
@@ -22,12 +36,14 @@ interface Station {
   readonly massAngle: number;
   /** Local off-diagonals for transverse shear and bending. */
   readonly coupling: number[];
-  /** Signed centroidal product per unit length in kg m. */
+  /** Signed product per unit length about the same axes as inertia in kg m. */
   readonly massProduct: number;
 }
 
 /** Reference section data and six independent elastic modes. */
 export interface BeamProfile {
+  /** Matrix section interpolation. Omitted for conventional sections. */
+  readonly formulation?: 'equilibrated' | 'chrono-10';
   readonly start: Station;
   readonly end: Station;
   /** Maps relative displacement and rotation to the end B wrench. */
@@ -123,7 +139,12 @@ const zeros = (n: number, m = n) => Array.from({ length: n }, () => new Array<nu
 // Displacement at x=tL due to unit actions at B, with A clamped.
 // Virtual end loads at the cut have a shorter arm than the real loads.
 function flexibility(a: Station, b: Station, L: number, t: number) {
-  if (a.elasticAngle !== b.elasticAngle || a.coupling.some(Boolean) || b.coupling.some(Boolean))
+  if (
+    a.rigidityMatrix ||
+    a.elasticAngle !== b.elasticAngle ||
+    a.coupling.some(Boolean) ||
+    b.coupling.some(Boolean)
+  )
     return coupledFlexibility(a, b, L, t);
   const K = interpolate(a.rigidity, b.rigidity, t);
   const c = interpolate(a.centers, b.centers, t);
@@ -173,6 +194,24 @@ export function beamProfile(
   for (const key of ['elasticAngle', 'massAngle'] as const)
     if (Math.abs(end[key] - start[key]) > 2 * Math.PI)
       throw new RangeError('Subdivide members with more than one turn of ' + key);
+  return equilibrated(start, end, L);
+}
+
+export function matrixProfile(first: FpmBeamElement, L: number): BeamProfile {
+  const last = matrixEnd(first);
+  const start = matrixStation(first),
+    end = matrixStation(last);
+  if (first.formulation === 'chrono-10')
+    return {
+      start,
+      end,
+      formulation: first.formulation,
+      stiffness: frozenStiffness(start.rigidityMatrix, end.rigidityMatrix, L),
+    };
+  return { ...equilibrated(start, end, L), formulation: 'equilibrated' };
+}
+
+function equilibrated(start: Station, end: Station, L: number): BeamProfile {
   const H = flexibility(start, end, L, 1);
   // Equilibrate forces and moments before the SPD inverse.
   const d = H.map((row, i) => Math.sqrt(scalar('beam flexibility', row[i])));
@@ -228,6 +267,8 @@ function rotated(y: number, z: number, h: number, angle: number) {
   ];
 }
 function compliance(a: Station, b: Station, t: number, K: number[]) {
+  if (a.rigidityMatrix)
+    return matrixCompliance(matrixBlend(a.rigidityMatrix, b.rigidityMatrix!, t));
   const C = zeros(6);
   C[0]![0] = 1 / K[0]!;
   C[3]![3] = 1 / K[3]!;
@@ -265,6 +306,11 @@ function sectionRule(
     mass ? Math.abs(end.massAngle - start.massAngle) : 0
   );
   function refine(a: number, b: number) {
+    if (start.rigidityMatrix) {
+      const A = start.rigidityMatrix,
+        B = end.rigidityMatrix!;
+      return matrixRefine(matrixBlend(A, B, a), matrixBlend(A, B, b));
+    }
     if ((b - a) * turn > Math.PI / 4) return true;
     const left = interpolate(start.rigidity, end.rigidity, a);
     const right = interpolate(start.rigidity, end.rigidity, b);
@@ -333,7 +379,14 @@ export function profileShapes(
   actions = multiply(profile.stiffness, deformation(L)) as number[][]
 ) {
   const { start, end } = profile;
-  const N = multiply(flexibility(start, end, L, t), actions) as number[][];
+  const N = (
+    profile.formulation === 'chrono-10'
+      ? multiply(
+          frozenFields(matrixBlend(start.rigidityMatrix!, end.rigidityMatrix!, t), L, t).N,
+          deformation(L)
+        )
+      : multiply(flexibility(start, end, L, t), actions)
+  ) as number[][];
   // Superpose rigid motion at A.
   for (let i = 0; i < 6; i++) N[i]![i]! += 1;
   N[1]![5]! += t * L;
@@ -341,14 +394,55 @@ export function profileShapes(
   return N;
 }
 
-export function profileMatrices(profile: BeamProfile, L: number) {
+export function matrixShapes(profile: BeamProfile, L: number, t: number) {
+  if (!(Number.isFinite(t) && t >= 0 && t <= 1))
+    throw new RangeError('Expected beam section parameter in [0,1]');
+  const { start, end } = profile;
+  const C = matrixBlend(start.rigidityMatrix!, end.rigidityMatrix!, t);
+  const M = matrixBlend(start.massMatrix!, end.massMatrix!, t);
+  const D = deformation(L);
+  const strain =
+    profile.formulation === 'chrono-10'
+      ? frozenFields(C, L, t).B
+      : multiply(
+          matrixCompliance(C),
+          multiply(transfer((1 - t) * L, start.centers), profile.stiffness)
+        );
+  const B = multiply(strain, D) as number[][];
+  const N = profileShapes(profile, L, t);
+  if (![N, B].every((A) => A.every((row) => row.every(Number.isFinite))))
+    throw new RangeError('Non-finite beam interpolation');
+  return { shape: N, strain: B, rigidityMatrix: C, massMatrix: M };
+}
+
+export function profileMatrices(
+  profile: BeamProfile,
+  L: number,
+  factors?: readonly [number[], number[]]
+) {
   const { start, end } = profile;
   const D = deformation(L);
   const actions = multiply(profile.stiffness, D) as number[][];
   const stiffness = multiply(transpose(D), actions) as number[][];
   const mass = zeros(12);
-  sectionRule(start, end, 1, true, (t, w) => {
-    const N = profileShapes(profile, L, t, actions);
+  const damping = factors ? zeros(12) : undefined;
+  function accumulate(t: number, w: number) {
+    const fields = damping ? matrixShapes(profile, L, t) : undefined;
+    const N = fields?.shape ?? profileShapes(profile, L, t, actions);
+    if (fields && factors && damping) {
+      const b = interpolate(factors[0], factors[1], t);
+      const rate = fields.strain.map((row, i) => row.map((x) => x * b[i]!));
+      const term = multiply(transpose(rate), multiply(fields.rigidityMatrix, rate)) as number[][];
+      for (let i = 0; i < 12; i++)
+        for (let j = 0; j <= i; j++) damping[j]![i] = damping[i]![j]! += w * L * term[i]![j]!;
+    }
+    if (start.massMatrix) {
+      const M = matrixBlend(start.massMatrix, end.massMatrix!, t);
+      const term = multiply(transpose(N), multiply(M, N)) as number[][];
+      for (let i = 0; i < 12; i++)
+        for (let j = 0; j <= i; j++) mass[i]![j]! += w * L * term[i]![j]!;
+      return;
+    }
     // The velocity of the mass center is v + omega x (0,my,mz).
     // Shift the translational shapes before forming the kinetic energy.
     const r = interpolate(start.massCenter, end.massCenter, t);
@@ -371,9 +465,12 @@ export function profileMatrices(profile: BeamProfile, L: number) {
       for (let i = 0; i < 12; i++)
         for (let j = 0; j <= i; j++)
           mass[i]![j]! += w * L * I[3] * (N[4]![i]! * N[5]![j]! + N[5]![i]! * N[4]![j]!);
-  });
+  }
+  if (profile.formulation === 'chrono-10') {
+    for (const [x, w] of fpmRule) accumulate((1 + x) / 2, w / 2);
+  } else sectionRule(start, end, 1, true, accumulate);
   for (let i = 0; i < 12; i++) for (let j = 0; j < i; j++) mass[j]![i] = mass[i]![j]!;
-  return { mass, stiffness };
+  return { mass, stiffness, damping };
 }
 
 /** Integrate each endpoint's linear share of mass and rotary inertia.
@@ -408,6 +505,14 @@ export function addOffsetInertia(
   first: Float64Array
 ) {
   const { start, end } = profile;
+  if (start.massMatrix) {
+    // Reference-line rotary terms already include the parallel-axis
+    // contribution. Interpolate first moments, not centroid coordinates.
+    const M = matrixBlend(start.massMatrix, end.massMatrix!, endpoint ? side : (side + 1) / 3);
+    for (let i = 0; i < 3; i++)
+      first[3 * node + i]! += 0.5 * L * (-basis[1]![i]! * M[0]![5]! + basis[2]![i]! * M[0]![4]!);
+    return;
+  }
   function accumulate(t: number, w: number) {
     const dm = w * L * ((1 - t) * start.inertia[0]! + t * end.inertia[0]!);
     const c = interpolate(start.massCenter, end.massCenter, t);
@@ -438,6 +543,24 @@ export function profileSection(
   if (!(Number.isFinite(t) && t >= 0 && t <= 1))
     throw new RangeError('Expected beam section parameter in [0,1]');
   const { start, end } = profile;
+  if (profile.formulation) {
+    const { shape, strain, rigidityMatrix } = matrixShapes(profile, L, t);
+    const q = apply(shape, u);
+    const e = apply(strain, u);
+    const wrench = apply(rigidityMatrix, e);
+    return sectionResponse(
+      origin,
+      axes,
+      L,
+      t,
+      q,
+      e,
+      wrench,
+      e.slice(0, 3),
+      wrench.slice(0, 3),
+      wrench.slice(3)
+    );
+  }
   const p = apply(profile.stiffness, apply(deformation(L), u));
   const q = apply(flexibility(start, end, L, t), p);
   for (let i = 0; i < 6; i++) q[i]! += u[i]!;
@@ -455,13 +578,28 @@ export function profileSection(
     e[2]! - c[2]! * e[3]!,
   ];
   const moment = [p[3]!, p[4]! - arm * p[2]!, p[5]! + arm * p[1]!];
+  return sectionResponse(origin, axes, L, t, q, e, actions, strain, p.slice(0, 3), moment);
+}
+
+function sectionResponse(
+  origin: readonly number[],
+  axes: readonly (readonly number[])[],
+  L: number,
+  t: number,
+  q: number[],
+  e: number[],
+  actions: number[],
+  strain: number[],
+  force: number[],
+  moment: number[]
+): BeamSectionResult {
   const elasticDensity = 0.5 * actions.reduce((s, v, i) => s + v * e[i]!, 0);
   const shearDensity = 0.5 * (actions[1]! * e[1]! + actions[2]! * e[2]!);
   const position = origin.map(
     (x, i) => x + axes[0]![i]! * (L * t + q[0]!) + axes[1]![i]! * q[1]! + axes[2]![i]! * q[2]!
   );
   if (
-    ![...q, ...position, ...strain, ...p, ...moment, ...e, elasticDensity, shearDensity].every(
+    ![...q, ...position, ...strain, ...force, ...moment, ...e, elasticDensity, shearDensity].every(
       Number.isFinite
     )
   )
@@ -472,7 +610,7 @@ export function profileSection(
     rotation: q.slice(3),
     strain,
     curvature: e.slice(3),
-    force: p.slice(0, 3),
+    force,
     moment,
     elasticDensity,
     shearDensity,

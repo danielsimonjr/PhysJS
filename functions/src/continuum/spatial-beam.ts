@@ -91,7 +91,8 @@ import {
 import { add as plus, cross, dot } from '../collision/vector';
 import { sectionResult, beamShear, type BeamSectionResult } from './timoshenko';
 import { addOffsetInertia, profileLump, profileSection } from './tapered-beam';
-import { beamGeometry } from './beam-geometry';
+import { memberGeometry } from './beam-geometry';
+import type { FpmBeamElement } from './beam-fpm';
 import type { BeamElement } from './frame';
 import type { SolidSolverOptions, SolidSolveResult } from './solid';
 import { spatialElement, type SpatialMember, type SpatialMemberResult } from './spatial-element';
@@ -119,6 +120,11 @@ export interface SpatialBeamOptions {
   readonly massLumping?: 'linear' | 'endpoint';
   /** Mass-proportional damping in 1/s. */
   readonly damping?: number;
+}
+
+/** Mixed conventional, Cosserat and fully populated beam elements. */
+export interface SpatialBeamInput extends Omit<SpatialBeamOptions, 'elements'> {
+  readonly elements: readonly (SpatialBeamElement | FpmBeamElement)[];
 }
 
 /** State of a three-dimensional beam model. */
@@ -159,7 +165,7 @@ export interface SparseSpatialBeamResponse extends Omit<SpatialBeamResponse, 'ta
 }
 type Model = SpatialBeam | SparseSpatialBeam;
 
-function initialize(options: SpatialBeamOptions, sparse: boolean) {
+function initialize(options: SpatialBeamInput, sparse: boolean) {
   fields('spatial beam', options, [
     'nodes',
     'elements',
@@ -186,6 +192,8 @@ function initialize(options: SpatialBeamOptions, sparse: boolean) {
   const state = spatialState(options, (points, mass) => {
     let first: Float64Array | undefined;
     for (const [member, { cosserat: input, ...beam }] of elements.entries()) {
+      if (input !== undefined && 'rigidityMatrix' in beam)
+        throw new RangeError('FPM beam sections cannot be combined with cosserat');
       const spans =
         input?.spline === undefined
           ? undefined
@@ -200,12 +208,14 @@ function initialize(options: SpatialBeamOptions, sparse: boolean) {
         basis,
         transverse: shearData,
         profile,
-      } = beamGeometry(section, points);
+      } = memberGeometry(section, points);
       let transverse = shearData;
       const { young, shear, area, iy, iz, torsion, density } = beam;
-      let stiffness = [young * area, shear * torsion, young * iy, young * iz].map((v) =>
-        scalar('section stiffness', v / length)
-      );
+      let stiffness = (
+        profile?.formulation
+          ? [0, 3, 4, 5].map((i) => profile.start.rigidity[i]!)
+          : [young * area, shear * torsion, young * iy, young * iz]
+      ).map((v) => scalar('section stiffness', v / length));
       let cosserat;
       if (input !== undefined) {
         if (!transverse && input?.rigidityMatrix === undefined && input?.fiberSection === undefined)
@@ -316,7 +326,7 @@ function initialize(options: SpatialBeamOptions, sparse: boolean) {
         // Integrate each end’s share of the reference section tensor.
         // Rotate to the common nodal reference axes before assembly.
         rotaryProducts ??= new Float64Array(nodes.length * 3);
-        const half = 0.5 * density * length;
+        const half = profile ? 0 : 0.5 * density * length;
         for (const [side, i] of ids.entries()) {
           if (
             profile &&
@@ -386,13 +396,13 @@ function initialize(options: SpatialBeamOptions, sparse: boolean) {
   return model;
 }
 /** Build the spatial beam and its nodal state. */
-export function createSpatialBeam(options: SpatialBeamOptions): SpatialBeam {
+export function createSpatialBeam(options: SpatialBeamInput): SpatialBeam {
   const model: SpatialBeam = { ...initialize(options, false), type: 'spatial-beam' };
   if (options.checkpoint !== undefined) restoreSpatialBeam(model, options.checkpoint);
   return model;
 }
 /** Initialize the nodes and elements of a sparse spatial beam. */
-export function createSparseSpatialBeam(options: SpatialBeamOptions): SparseSpatialBeam {
+export function createSparseSpatialBeam(options: SpatialBeamInput): SparseSpatialBeam {
   const model: SparseSpatialBeam = { ...initialize(options, true), type: 'sparse-spatial-beam' };
   if (options.checkpoint !== undefined) restoreSpatialBeam(model, options.checkpoint);
   return model;

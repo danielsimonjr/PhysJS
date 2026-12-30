@@ -230,7 +230,12 @@ function selectContacts(world: World, contacts: ContactManifold[], hooks?: StepH
     }
     return true;
   });
-  hooks?.[mixContactPatches]?.(world, solving, overrides);
+  hooks?.[mixContactPatches]?.(
+    world,
+    solving,
+    overrides,
+    !!hooks.contactResponse?.frictionAfterMotion && world.solver.options?.frictionModel !== 'cone'
+  );
   return { manifolds, solving, overrides };
 }
 

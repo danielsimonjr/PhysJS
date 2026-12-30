@@ -1,10 +1,20 @@
 /** Box3D mixes one material for a native mesh contact. PhysJS stores a
  * separate collider for each triangle, so collect the admitted pieces here. */
-import type { ColliderHandle, ContactManifold, World } from '@danielsimonjr/physjs-core';
-import { colliderPose, directionToWorld } from './collision/pose';
-import { cross, dot, scale, sub, unit, type Vec } from './collision/vector';
+import { convexHull3D } from '@danielsimonjr/mathts-functions';
+import {
+  SOLVER_DEFAULTS,
+  type ColliderHandle,
+  type ContactManifold,
+  type ContactPoint,
+  type ConvexPolyhedronShape,
+  type World,
+} from '@danielsimonjr/physjs-core';
+import { clip } from './collision/narrowphase';
+import { colliderPose, directionToWorld, directionToLocal, pointToWorld } from './collision/pose';
+import { add, cross, dot, scale, sub, unit, type Vec } from './collision/vector';
 import {
   deferRollingResistance,
+  retainedMeshPatch,
   material as contactCoefficient,
   tangents,
   type ContactMaterial,
@@ -22,6 +32,8 @@ interface Face {
 }
 
 interface Point {
+  point: ContactPoint;
+  vertex: boolean;
   face: Face;
   x: number;
   y: number;
@@ -104,6 +116,7 @@ function footprint(points: Point[]) {
 }
 
 interface Cluster {
+  sign: 1 | -1;
   normal: Vec;
   winding: Vec;
   origin: Vec;
@@ -111,20 +124,123 @@ interface Cluster {
   points: Point[];
 }
 
-function samples(world: World, faces: Face[]) {
+interface HullFace {
+  normal: Vec;
+  polygon: Vec[];
+}
+
+// Imported hulls retain their vertex order but have no half-edge table.
+// Reconstruct the face winding once per immutable hull, starting at the
+// first recorded corner on each plane to break diagonal ties consistently.
+const hullFaces = new WeakMap<ConvexPolyhedronShape, { faces: HullFace[]; corners: Vec[] }>();
+function incidentFace(hull: ConvexPolyhedronShape, direction: Vec) {
+  let geometry = hullFaces.get(hull);
+  if (!geometry) {
+    const vertices = hull.vertices.map((v) => Array.from(v));
+    const triangles = convexHull3D(vertices);
+    const corners = [...new Set(triangles.flat())].sort((i, j) => i - j).map((i) => vertices[i]!);
+    const faces: HullFace[] = [];
+    for (const [i, j, k] of triangles) {
+      const a = vertices[i]!;
+      const normal = unit(cross(sub(vertices[j]!, a), sub(vertices[k]!, a)));
+      if (!normal || faces.some((p) => dot(normal, p.normal) > 1 - 1e-12)) continue;
+      const polygon = corners.filter((p) => Math.abs(dot(normal, sub(p, a))) < 1e-9);
+      if (polygon.length < 3) continue;
+      const center = scale(polygon.reduce(add), 1 / polygon.length);
+      const u = sub(polygon[0]!, center);
+      const v = cross(normal, u);
+      const angle = (p: Vec) => {
+        const offset = sub(p, center);
+        const theta = Math.atan2(dot(offset, v), dot(offset, u));
+        return theta < -1e-9 ? theta + 2 * Math.PI : theta;
+      };
+      polygon.sort((a, b) => angle(a) - angle(b));
+      faces.push({ normal, polygon });
+    }
+    geometry = { faces, corners };
+    hullFaces.set(hull, geometry);
+  }
+  // A nearly parallel but distant facet must not introduce a new contact.
+  const support = geometry.corners.reduce((a, b) =>
+    dot(b, direction) > dot(a, direction) ? b : a
+  );
+  let best = 0.996;
+  let incident: HullFace | undefined;
+  for (const candidate of geometry.faces) {
+    const alignment = dot(candidate.normal, direction);
+    if (alignment > best && candidate.polygon.includes(support)) {
+      incident = candidate;
+      best = alignment;
+    }
+  }
+  return incident;
+}
+
+/** A small tilt turns an exact support face into a point or edge. Recover
+ * the near-parallel face before truncation and clip it against the admitted
+ * triangle. Edge and back-face contacts retain the original witnesses. */
+function incidentPoints(
+  world: World,
+  face: Face,
+  normal: Vec,
+  winding: Vec,
+  triangle: Vec[],
+  vertices: Set<ContactPoint>
+) {
+  const { colliderA, colliderB, points } = face.contact;
+  const solid = world.colliders.byHandle.get(face.sign === 1 ? colliderB : colliderA)!;
+  if (solid.shape.type !== 'convexPolyhedron' || dot(normal, winding) < 0.996) return points;
+  const pose = colliderPose(world, solid);
+  const incident = incidentFace(solid.shape, directionToLocal(pose, scale(winding, -1)));
+  if (!incident) return points;
+  let polygon = incident.polygon.map((p) => pointToWorld(pose, p));
+  const corners = new Set(polygon);
+  for (let i = 0; i < 3 && polygon.length; i++) {
+    const a = triangle[i]!;
+    const inward = cross(winding, sub(triangle[(i + 1) % 3]!, a));
+    polygon = clip(polygon, a, inward);
+  }
+  const margin = world.solver.options?.contactMargin ?? SOLVER_DEFAULTS.contactMargin;
+  const candidates: ContactPoint[] = [];
+  for (const q of polygon) {
+    const depth = dot(winding, sub(triangle[0]!, q));
+    if (depth < -margin) continue;
+    const point: ContactPoint = { position: [q[0]!, q[1]!, q[2]!], depth };
+    candidates.push(point);
+    if (corners.has(q)) vertices.add(point);
+  }
+  return candidates.length ? candidates : points;
+}
+
+function samples(world: World, faces: Face[], order: boolean) {
   const clusters: Cluster[] = [];
+  const vertices = new Set<ContactPoint>();
   for (const face of faces) {
     const collider = world.colliders.byHandle.get(face.mesh)!;
     if (collider.shape.type !== 'triangle') continue;
     const [a, b, c] = collider.shape.vertices.map((v) => Array.from(v));
     const local = unit(cross(sub(b!, a!), sub(c!, a!)))!;
-    const winding = directionToWorld(colliderPose(world, collider), local);
-    const normal = scale(face.contact.normal, face.sign);
+    const pose = colliderPose(world, collider);
+    const winding = directionToWorld(pose, local);
+    const source = scale(face.contact.normal, face.sign);
+    const candidates = order
+      ? incidentPoints(
+          world,
+          face,
+          source,
+          winding,
+          [a!, b!, c!].map((p) => pointToWorld(pose, p)),
+          vertices
+        )
+      : face.contact.points;
+    const normal = candidates === face.contact.points ? source : winding;
     let cluster = clusters.find(
-      (g) => dot(g.normal, normal) > 0.996 && dot(g.winding, winding) > 0.996
+      (g) =>
+        g.sign === face.sign && dot(g.normal, normal) > 0.996 && dot(g.winding, winding) > 0.996
     );
     if (!cluster) {
       cluster = {
+        sign: face.sign,
         normal,
         winding,
         origin: face.contact.points[0]!.position,
@@ -134,12 +250,59 @@ function samples(world: World, faces: Face[]) {
       clusters.push(cluster);
     }
     const [u, v] = cluster.basis;
-    for (const { position, depth } of face.contact.points) {
+    for (const point of candidates) {
+      const { position, depth } = point;
       const delta = sub(position, cluster.origin);
-      cluster.points.push({ face, x: dot(delta, u), y: dot(delta, v), depth });
+      cluster.points.push({
+        point,
+        vertex: vertices.has(point),
+        face,
+        x: dot(delta, u),
+        y: dot(delta, v),
+        depth,
+      });
     }
   }
-  return clusters.flatMap((g) => footprint(g.points));
+  return clusters.map((g) => {
+    const n = scale(g.normal, g.sign);
+    const normal: ContactManifold['normal'] = [n[0]!, n[1]!, n[2]!];
+    return { normal, points: footprint(g.points) };
+  });
+}
+
+// Keep a per-triangle subset for reports and the warm-start cache, and a
+// separately ordered list for the four-point manifold solve. The original
+// narrowphase manifolds remain untouched for observations and callbacks.
+function retain(
+  group: Face[],
+  clusters: ReturnType<typeof samples>,
+  overrides: Map<ContactManifold, ContactMaterial>
+) {
+  for (const { contact } of group) overrides.get(contact)![retainedMeshPatch] = false;
+  for (const { normal, points } of clusters) {
+    const original = points[0]!.face.contact;
+    const sources = new Map<Face, ContactManifold>();
+    for (const { face } of points) {
+      if (!sources.has(face))
+        sources.set(face, {
+          ...face.contact,
+          normal,
+          points: points
+            .filter((p) => p.face === face)
+            .map((p) => p.point)
+            .sort((a, b) => b.depth - a.depth),
+        });
+    }
+    overrides.get(original)![retainedMeshPatch] = {
+      vertexFrames: points.map(({ vertex, face }) =>
+        vertex ? (face.sign === 1 ? 'localB' : 'localA') : undefined
+      ),
+      contact: { ...original, normal, points: points.map((p) => p.point) },
+      sources: points.map((p) => sources.get(p.face)!),
+      // Box3D 0.1.0 measures the mesh rest gap 5 mm above the triangles.
+      restOffset: 0.005,
+    };
+  }
 }
 
 const stationary = [0, 0, 0];
@@ -171,7 +334,8 @@ export function boxPatchMixer(
   return (
     world: World,
     contacts: readonly ContactManifold[],
-    overrides: Map<ContactManifold, ContactMaterial>
+    overrides: Map<ContactManifold, ContactMaterial>,
+    solve = true
   ) => {
     const patches = new Map<string, Face[]>();
     for (const contact of contacts) {
@@ -208,8 +372,12 @@ export function boxPatchMixer(
       patches.set(key, group);
     }
     for (const group of patches.values()) {
-      if (group.length < 2 || group.every((face) => sameMaterial(face, group[0]!))) continue;
-      const points = samples(world, group);
+      const uniform = group.length < 2 || group.every((face) => sameMaterial(face, group[0]!));
+      if (uniform && !solve) continue;
+      const clusters = samples(world, group, solve);
+      if (solve) retain(group, clusters, overrides);
+      if (uniform) continue;
+      const points = clusters.flatMap((group) => group.points);
       let friction = 0,
         restitution = 0;
       const belt = [0, 0, 0];

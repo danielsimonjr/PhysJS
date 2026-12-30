@@ -1,5 +1,23 @@
 # @danielsimonjr/physjs-core
 
+## 0.13.0
+
+### Minor Changes
+
+- 74be033: Opt into automatic mass frames to edit offset solids, density and inertia while preserving the original body pose, collider placements and joint attachments. Read or move the original pose separately from the solver's centre of mass.
+- 6450db2: Connect three rotary joints as a differential or planetary gear set in a rigid world or reduced mechanism. Inspect shaft speeds and reaction torques and restore the coupling from named scenarios.
+
+  Solve sparse planar beams and frames under static and transient loads, including adaptive timesteps and moving supports. Preserve material slot zero when replacing a Box3D mesh, height field or compound shape with a primitive during recording replay.
+- 74be033: Add torque-limited clutches and brakes with adjustable engagement to rigid and reduced mechanisms. Read the slip, status and signed torque at each port.
+
+  Simulate pressure-dependent yielding, hardening and permanent volume change in dense and sparse tetrahedral solids. Finite-strain models can opt into current-volume forces for comparison with Chrono brick reactions.
+
+  Average contact materials across retained triangle patches during Box3D recording replay and apply rolling resistance using the relaxed contact load.
+
+### Patch Changes
+
+- 364f9c7: Document the engine operations, model inputs and shared types used by the architecture guides.
+
 ## 0.12.0
 
 ### Minor Changes

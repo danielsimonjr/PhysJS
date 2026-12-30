@@ -1,3 +1,4 @@
+import { bodyInertiaLaw, beamRotorNodes } from './beam-rotor';
 import {
   bushingInput,
   elasticBushings,
@@ -116,7 +117,11 @@ import { spatialElement, type SpatialMember, type SpatialMemberResult } from './
 export type { SpatialMember, SpatialMemberResult } from './spatial-element';
 
 /** Beam node in three dimensions. */
-export type SpatialBeamNode = SpatialNode;
+export interface SpatialBeamNode extends SpatialNode {
+  /** Additional body inertia about the node in reference axes (kg m²).
+   * Supply either this symmetric positive definite tensor or scalar inertia. */
+  readonly inertiaTensor?: readonly (readonly number[])[];
+}
 
 /** Spatial element with optional finite-rotation midpoint interpolation. */
 export interface SpatialBeamElement extends BeamElement {
@@ -126,6 +131,9 @@ export interface SpatialBeamElement extends BeamElement {
 
 /** Geometry, loads and solver inputs for a spatial beam. */
 export interface SpatialBeamOptions {
+  /** Angular balance for centered lumped nodes. Defaults to world angular
+   * momentum. 'chrono-10' uses body spin and implicit gyroscopic torque. */
+  readonly rotaryRule?: 'world' | 'chrono-10';
   /** Optional six-axis springs and dampers connecting offset material frames. */
   readonly bushings?: readonly SpatialBeamBushing[];
   readonly nodes: readonly SpatialBeamNode[];
@@ -148,6 +156,7 @@ export interface SpatialBeamInput extends Omit<SpatialBeamOptions, 'elements'> {
 /** State of a three-dimensional beam model. */
 export interface SpatialBeam extends SpatialState {
   readonly type: 'spatial-beam';
+  readonly rotaryRule?: 'world' | 'chrono-10';
   readonly bushings?: readonly BeamBushingData[];
   readonly elements: readonly SpatialMember[];
   /** Signed then accumulated history per plastic station. Six pairs or one pair per fiber. */
@@ -193,10 +202,13 @@ function initialize(options: SpatialBeamInput, sparse: boolean) {
     'gravity',
     'damping',
     'massLumping',
+    'rotaryRule',
     'bushings',
     'checkpoint',
   ]);
-  const { massLumping } = options;
+  const { massLumping, rotaryRule } = options;
+  if (rotaryRule !== undefined && rotaryRule !== 'world' && rotaryRule !== 'chrono-10')
+    throw new RangeError('Invalid spatial beam rotaryRule');
   if (massLumping !== undefined && massLumping !== 'linear' && massLumping !== 'endpoint')
     throw new RangeError('Expected linear or endpoint massLumping');
   const { nodes, elements } = options;
@@ -211,7 +223,9 @@ function initialize(options: SpatialBeamInput, sparse: boolean) {
   const deferred: Array<() => void> = [];
   let lumpedRemainder: LumpedInertia[] | undefined;
   let rotaryProducts: Float64Array | undefined;
-  const state = spatialState(options, (points, mass) => {
+  const rotors = beamRotorNodes(nodes);
+  const state = spatialState({ ...options, nodes: rotors.nodes }, (points, mass) => {
+    rotaryProducts = rotors.install(mass);
     let first: Float64Array | undefined;
     for (const [member, { cosserat: input, ...source }] of elements.entries()) {
       const { beam, dynamics, plasticity, endPlasticity, historyRule } =
@@ -425,8 +439,11 @@ function initialize(options: SpatialBeamInput, sparse: boolean) {
     }
     return first;
   });
+  if (rotaryRule === 'chrono-10' && (lumpedRemainder || state.eccentric))
+    throw new RangeError('The Chrono rotaryRule requires centered lumped beam inertia');
   const model = {
     ...state,
+    ...(rotaryRule && { rotaryRule }),
     elements: members,
     ...(options.bushings !== undefined && { bushings: bushingInput(state.rest, options.bushings) }),
     ...(lumpedRemainder && { lumpedRemainder }),
@@ -652,12 +669,14 @@ function law(s: Model): SpatialLaw<SpatialMemberResult> {
       },
     }),
     ...(s.lumpedRemainder && { inertia: beamInertiaLaw(s, scratch) }),
+    ...(s.rotaryRule === 'chrono-10' && { inertia: bodyInertiaLaw(s) }),
     ...((s.bushings?.some((b) => b.damped) ||
       s.elements.some((e) => e.cosserat?.damping || e.dynamics?.factors)) && {
       materialDamping: beamDampingLaw(s, scratch),
     }),
     residualOnly:
       !!s.lumpedRemainder ||
+      s.rotaryRule === 'chrono-10' ||
       s.bushings?.some((b) => b.convention === 'chrono-10') ||
       s.elements.some((e) => e.cosserat?.momentRule === 'average'),
     evaluate: (u, q, add) => {

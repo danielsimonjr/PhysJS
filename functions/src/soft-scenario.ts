@@ -1,7 +1,9 @@
+import { softDamage, restoreSoftDamage } from './continuum/soft-damage';
 import type { BodyHandle, JointHandle, NumericInput, World } from '@danielsimonjr/physjs-core';
 import {
   addSoftBody,
   attachSoftParticle,
+  setSoftBodyAdditionalPgsIterations,
   setSoftEdgeProperties,
   setSoftMaterial,
   setSoftShapeMatching,
@@ -208,6 +210,9 @@ export function instantiateSoftBody(
 /** Save only mutable history. Handles, connectivity and rest geometry are
  * regenerated from the portable document. The world owns velocities and poses. */
 export interface SoftHistory {
+  readonly damagedParticles?: readonly number[];
+  readonly additionalPgsIterations?: number;
+  readonly pendingPgsIterations?: number;
   readonly pendingTears?: SoftTearRequest;
   readonly cellMaterials?: { stiffnessScale: number; tearResistance: number; stress: number }[];
   readonly cellFlow?: (number[][] | undefined)[];
@@ -266,7 +271,13 @@ export function packSoftBodies(world: World, bodies: SoftBindings): Map<string, 
     const separated = cellSeams.get(s);
     const cellFlow = packCellFlow(s);
     const pendingTears = getPendingSoftTears(s);
+    const damage = softDamage(s);
     states.set(id, {
+      ...(damage?.size && { damagedParticles: [...damage].sort((a, b) => a - b) }),
+      ...(s.additionalPgsIterations !== undefined && {
+        additionalPgsIterations: s.additionalPgsIterations,
+      }),
+      ...(s.pendingPgsIterations !== undefined && { pendingPgsIterations: s.pendingPgsIterations }),
       ...(pendingTears && { pendingTears }),
       ...(cellFlow && { cellFlow }),
       ...(s.cells.some(
@@ -325,6 +336,10 @@ export function unpackSoftBodies(
       !(data.attachments instanceof Map)
     )
       throw new RangeError('invalid soft checkpoint');
+    if (data.additionalPgsIterations !== undefined)
+      setSoftBodyAdditionalPgsIterations(s, data.additionalPgsIterations, 'immediate');
+    if (data.pendingPgsIterations !== undefined)
+      setSoftBodyAdditionalPgsIterations(s, data.pendingPgsIterations);
     const seams = data.seams === undefined ? [] : data.seams;
     if (
       !Array.isArray(seams) ||
@@ -413,6 +428,7 @@ export function unpackSoftBodies(
     )
       throw new RangeError('invalid soft body topology');
     s.topologyVersion = data.version;
+    if (data.damagedParticles !== undefined) restoreSoftDamage(s, data.damagedParticles);
     s.selfContacts = data.selfContacts;
     requireRecord('soft material', data.material);
     setSoftMaterial(s, data.material);

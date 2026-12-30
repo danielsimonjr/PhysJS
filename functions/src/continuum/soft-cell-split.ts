@@ -1,3 +1,4 @@
+import { tearDamage } from './soft-damage';
 import type { BodyHandle, ColliderHandle, NumericInput } from '@danielsimonjr/physjs-core';
 import { getBodyType, getPosition } from '../world/bodies';
 import { scalar } from './common';
@@ -178,6 +179,9 @@ function plan(s: SoftBody, selected: CellSeam) {
       edges,
       surface,
     });
+    // Only the actual seed is damaged for a tensile crack. An explicit
+    // blade instead marks the seam itself, including its duplicate side.
+    tearDamage(s, Array.isArray(selected) ? copies.map(([i]) => i) : [], copies);
     const history = cellSeams.get(s) ?? [];
     history.push(structuredClone(selected));
     cellSeams.set(s, history);

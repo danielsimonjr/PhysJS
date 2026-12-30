@@ -3,7 +3,7 @@
 import { multiply, transpose, type CsrMatrix } from '@danielsimonjr/mathts-functions';
 import { readValue } from '../world/validate';
 import { fields, finite, gravity, scalar, vector } from './common';
-import type { BeamElement, FrameNode } from './frame';
+import type { FrameBeamElement, FrameNode } from './frame';
 import { beamGeometry, memberGeometry } from './beam-geometry';
 import type { FpmBeamElement } from './beam-fpm';
 import {
@@ -18,6 +18,8 @@ import {
 } from './warping-fpm';
 import {
   linearBeamShapes,
+  interpolateMass,
+  type TimoshenkoMassInterpolation,
   localMatrices,
   sectionResult,
   type BeamSectionResult,
@@ -56,7 +58,7 @@ export interface WarpingLineLoads {
 
 /** Uniform open section. Each center is an offset from the node line
  * along the member's local Y and Z directions. */
-export interface WarpingBeamElement extends Omit<BeamElement, 'endSection'>, WarpingLineLoads {
+export interface WarpingBeamElement extends Omit<FrameBeamElement, 'endSection'>, WarpingLineLoads {
   /** Sectorial second moment Cw (m⁶), normalized for uncoupled warping. */
   readonly warpingConstant: number;
   /** Sectorial mass per length in kg m³. Defaults to density × Cw. Set zero to omit axial warping inertia. */
@@ -91,6 +93,7 @@ export interface WarpingFrameInput extends Omit<WarpingFrameOptions, 'elements'>
 
 type Matrix = readonly (readonly number[])[];
 interface Member extends ReturnType<typeof beamGeometry> {
+  readonly massInterpolation?: TimoshenkoMassInterpolation;
   readonly transform: Matrix;
   readonly dofs: readonly number[];
   readonly stiffness: Matrix;
@@ -328,6 +331,7 @@ function matrices(member: WarpingBeamElement | FpmWarpingElement, points: number
     loadCenter: _l,
     loadSectorialCoordinate: _w,
     shearCenter,
+    massInterpolation: mode,
     ...beam
   } = member;
   if ('endSection' in beam) throw new RangeError('Warping members do not support endSection');
@@ -365,6 +369,7 @@ function matrices(member: WarpingBeamElement | FpmWarpingElement, points: number
   // Preserve the ordinary axial and bending fields. The two old linear
   // twist coordinates are replaced by a four-coordinate field.
   const ordinary = profile ? profileMatrices(profile, L) : localMatrices(beam, L, transverse);
+  const massInterpolation = interpolateMass(mode, member, L, transverse, ordinary.mass);
   for (let i = 0; i < 12; i++)
     for (let j = 0; j < 12; j++) {
       if (i % 6 === 3 || j % 6 === 3) continue;
@@ -407,6 +412,7 @@ function matrices(member: WarpingBeamElement | FpmWarpingElement, points: number
 
   const base = {
     ...geometry,
+    ...(massInterpolation && { massInterpolation }),
     shearCenter: S,
     massCenter: M,
     weightDensity: self,

@@ -5,14 +5,9 @@ import { requireSlot } from '../world/handles';
 import { prepareClusterProxies } from './soft-cluster-proxy';
 import { beginStep } from '../world/step';
 import { createWasmPhases, type WasmOptions } from '../wasm';
-import { partition } from '../dynamics/partition';
-import {
-  rigidSweeps,
-  solveRows,
-  type SolverBatch,
-  type Row as RigidRow,
-  type StepHooks,
-} from '../dynamics/solver';
+import { softIslands } from './soft-islands';
+import { checkSoftIterations } from './soft-iterations';
+import { rigidSweeps, type SolverBatch, type StepHooks } from '../dynamics/solver';
 import { softSleep, isSoftBodySleeping } from './soft-sleep';
 import { wakeBody } from '../dynamics/sleep';
 import { length, sub } from '../collision/vector';
@@ -35,9 +30,10 @@ import {
   fractureMinimum,
   tensileBatch,
   tensilePartition,
+  openTensileSeam,
   type SoftFractureOptions,
 } from './soft-fracture';
-import { cellSeams, openCellSeam, validateMesh, type SoftCellSplit } from './soft-cell-split';
+import { cellSeams, validateMesh, type SoftCellSplit } from './soft-cell-split';
 import { softPieces, tearSoftEdges, type SoftTear } from './soft-cut';
 import { simplex, enclosed, softPair } from './soft-volume';
 
@@ -102,6 +98,7 @@ export interface SoftStepReport {
   deformableContacts?: SoftDeformableContact[];
   /** Initial intersections and correction impulses, if recovery was enabled. */
   recovery?: SoftRecoveryReport;
+  /** Largest sweep count among active soft islands, or the base count if none. */
   iterations: number;
   /** Mobile elastic rows, excluding rigid contacts and joints. */
   constraints: number;
@@ -392,7 +389,7 @@ function finishMaterial(
     } else {
       seeds.sort((a, b) => s.cells[b]!.stress - s.cells[a]!.stress);
       for (const seed of seeds) {
-        const split = openCellSeam(s, tensilePartition(s, seed, fracture));
+        const split = openTensileSeam(s, seed, tensilePartition(s, seed, fracture));
         if (split) (report.fractures ??= []).push({ body, seed, ...split });
       }
     }
@@ -453,6 +450,9 @@ function advanceSoft(
     (!Number.isSafeInteger(options.iterations) || options.iterations < 1)
   )
     throw new RangeError('invalid soft iteration count');
+  if (options.iterations !== undefined && world.solver.bodyOptions)
+    for (const setting of world.solver.bodyOptions.values())
+      checkSoftIterations(world, setting.additionalPgsIterations, options.iterations);
   const paused = new Set<SoftBody>();
   const owner = new Map<BodyHandle, { s: SoftBody; index: number }>();
   const adjacent = new Map<SoftBody, Set<string>>();
@@ -465,6 +465,10 @@ function advanceSoft(
   const minimum = fracture === undefined ? undefined : fractureMinimum(world.dims, fracture);
   for (const s of bodies) {
     if (s.world !== world) throw new RangeError('soft body belongs to another world');
+    if (s.additionalPgsIterations !== undefined)
+      checkSoftIterations(world, s.additionalPgsIterations, options.iterations);
+    if (s.pendingPgsIterations !== undefined)
+      checkSoftIterations(world, s.pendingPgsIterations, options.iterations);
     if (world.bodies.disabled && !isSoftBodyEnabled(s)) paused.add(s);
     const request = getPendingSoftTears(s);
     if (request) checkPending(s, request);
@@ -577,57 +581,63 @@ function advanceSoft(
   for (const body of activation.resting) if (isSoftBodySleeping(body)) paused.add(body);
   const handles = proxies?.bind(pending.bodyOf);
   const base = options.iterations ?? pending.batch.iterations;
-  let extra = 0;
-  // Keep ordinary islands on their own budgets. Soft edges can couple
-  // multiple rigid islands, so all particle-connected rows share one budget.
-  const coupled: SolverBatch = { iterations: base, joints: [], points: [] };
-  const boundary = hits.map((hit) => {
-    extra = Math.max(
-      extra,
-      world.solver.bodyOptions?.get(hit.rigidBody)?.additionalPgsIterations ?? 0
-    );
-    return surfaceConstraint(world, bodies[hit.body]!, hit, pending.bodyOf, dt, surface!);
-  });
-  for (const h of owner.keys()) {
-    extra = Math.max(extra, world.solver.bodyOptions?.get(h)?.additionalPgsIterations ?? 0);
+  const graph = softIslands(world, bodies, paused, pending.batch);
+  if (proxies)
+    for (const e of proxies.entries)
+      if (proxies.inertia.has(e.h)) graph.join(e.cluster.body, e.slot);
+  for (const hit of hits) graph.link(bodies[hit.body]!, hit.rigidBody);
+  for (const hit of pairs) graph.join(bodies[hit.a.body]!, bodies[hit.b.body]!);
+  for (const hit of recovery?.hits ?? []) graph.join(hit.a.source.s, hit.b.source.s);
+  for (const hit of recovery?.rigid?.hits ?? []) graph.link(hit.a.source.s, hit.rigidBody);
+  for (const {
+    joint: { cluster, target },
+  } of joints) {
+    if (typeof target === 'number') graph.link(cluster.body, target);
+    else graph.join(cluster.body, target.body);
   }
-  const deformable = pairs.map((hit) =>
-    deformableConstraint(world, bodies, hit, pending.bodyOf, dt, surface!)
+  // Preserve the existing within-island order of elastic, rigid, attachment
+  // and collision passes, and keep reports in the original input order.
+  const { of, groups } = graph.group((batch: SolverBatch, extra) => ({
+    limit: base + extra,
+    rigid: rigidSweeps(batch),
+    rows: [] as Row[],
+    matches: [] as (() => void)[],
+    handles: [] as NonNullable<typeof handles>,
+    contacts: [] as { sweep: () => void }[],
+  }));
+  for (const handle of handles ?? []) of(handle.body).handles.push(handle);
+  function register<T extends { sweep: () => void }>(s: SoftBody, c: T) {
+    of(s).contacts.push(c);
+    return c;
+  }
+  const attachments = joints.map((j) =>
+    register(j.joint.cluster.body, clusterConstraint(j, dt, pending.bodyOf))
   );
-  const overlaps = recovery?.hits.map((hit) => recoveryConstraint(hit, pending.bodyOf)) ?? [];
+  const boundary = hits.map((hit) =>
+    register(
+      bodies[hit.body]!,
+      surfaceConstraint(world, bodies[hit.body]!, hit, pending.bodyOf, dt, surface!)
+    )
+  );
+  const deformable = pairs.map((hit) =>
+    register(
+      bodies[hit.a.body]!,
+      deformableConstraint(world, bodies, hit, pending.bodyOf, dt, surface!)
+    )
+  );
+  const overlaps =
+    recovery?.hits.map((hit) =>
+      register(hit.a.source.s, recoveryConstraint(hit, pending.bodyOf))
+    ) ?? [];
   const rigidOverlaps =
-    recovery?.rigid?.hits.map((hit) => {
-      extra = Math.max(
-        extra,
-        world.solver.bodyOptions?.get(hit.rigidBody)?.additionalPgsIterations ?? 0
-      );
-      return rigidRecoveryConstraint(hit, pending.bodyOf);
-    }) ?? [];
-  const attachments = joints.map((j) => {
-    if (typeof j.b === 'number')
-      extra = Math.max(extra, world.solver.bodyOptions?.get(j.b)?.additionalPgsIterations ?? 0);
-    return clusterConstraint(j, dt, pending.bodyOf);
-  });
-  const touchesParticle = (row: RigidRow) =>
-    coupledSlots.has(row.a.slot) || coupledSlots.has(row.b.slot);
-  for (const island of partition(pending.batch)) {
-    if (
-      !island.joints.some(touchesParticle) &&
-      !island.points.some((p) => touchesParticle(p.normal))
-    ) {
-      solveRows(island);
-      continue;
-    }
-    extra = Math.max(extra, island.extra);
-    for (const joint of island.joints) coupled.joints.push(joint);
-    for (const point of island.points) coupled.points.push(point);
-  }
-  const rigid = rigidSweeps(coupled);
-  const iterations = base + extra;
-  const rows: Row[] = [];
+    recovery?.rigid?.hits.map((hit) =>
+      register(hit.a.source.s, rigidRecoveryConstraint(hit, pending.bodyOf))
+    ) ?? [];
+  let iterations = base,
+    constraints = 0;
   const plasticUpdates: (() => void)[] = [];
   const elastic: SoftElasticReport[] = [];
-  const matches: (() => void)[] = [];
+
   const initial = new Map<SoftEdge, InitialLoad>();
   const { linearVelocity, inverseMass } = world.bodies.fields;
   for (const [index, s] of bodies.entries()) {
@@ -640,6 +650,7 @@ function advanceSoft(
         pending.bodies.get(slot)?.v ?? linearVelocity.subarray(3 * slot, 3 * slot + 3);
       return { position: Array.from(getPosition(world, h)), velocity, inverse: inverseMass[slot]! };
     });
+    const { rows, matches } = of(s);
     assemble(s, nodes, dt, rows, initial);
     const block = elasticSweep(s, nodes, dt, index);
     if (block) {
@@ -651,47 +662,38 @@ function advanceSoft(
   }
   // Every joint measures its initial velocity before any cluster seed.
   for (const c of attachments) c.warm();
-  for (let i = 0; i < iterations; i++) {
-    for (const row of rows) sweep(row);
-    for (const match of matches) match();
-    handles?.gather();
-    rigid.sweep();
-    handles?.transfer();
-    for (const c of attachments) c.sweep();
-    for (const contact of boundary) contact.sweep();
-    for (const contact of deformable) contact.sweep();
-    for (const contact of overlaps) contact.sweep();
-    for (const contact of rigidOverlaps) contact.sweep();
+  for (const { limit, rigid, rows, matches, handles: proxies, contacts } of groups) {
+    iterations = Math.max(iterations, limit);
+    constraints += rows.length + matches.length;
+    function iterate(project: () => void) {
+      for (let i = 0; i < limit; i++) {
+        for (const row of rows) sweep(row);
+        for (const match of matches) match();
+        for (const c of proxies) c.gather();
+        project();
+        for (const c of proxies) c.transfer();
+        for (const c of contacts) c.sweep();
+      }
+    }
+    iterate(rigid.sweep);
+    for (const c of proxies) c.gather();
+    const rebound = rigid.rebound(true);
+    for (const c of proxies) c.transfer();
+    if (rebound.active) iterate(rebound.sweep);
+    for (const row of rows)
+      if (row.edge) {
+        row.edge.impulse = row.impulse;
+        row.edge.retainedImpulse = row.impulse;
+      }
+    for (const c of proxies) c.gather();
   }
-  handles?.gather();
-  const rebound = rigid.rebound(true);
-  handles?.transfer();
-  if (rebound.active)
-    for (let i = 0; i < iterations; i++) {
-      for (const row of rows) sweep(row);
-      for (const match of matches) match();
-      handles?.gather();
-      rebound.sweep();
-      handles?.transfer();
-      for (const c of attachments) c.sweep();
-      for (const contact of boundary) contact.sweep();
-      for (const contact of deformable) contact.sweep();
-      for (const contact of overlaps) contact.sweep();
-      for (const contact of rigidOverlaps) contact.sweep();
-    }
-  for (const row of rows)
-    if (row.edge) {
-      row.edge.impulse = row.impulse;
-      row.edge.retainedImpulse = row.impulse;
-    }
-  handles?.gather();
   const notify = pending.finish();
   proxies?.finish();
   for (const apply of plasticUpdates) apply();
   for (const c of attachments) c.commit();
   const report: SoftStepReport = {
     iterations,
-    constraints: rows.length + matches.length,
+    constraints,
     maxStrain: 0,
     tears: [],
   };
@@ -717,6 +719,11 @@ function advanceSoft(
       paused.has(s)
     )
   );
+  for (const s of bodies)
+    if (!paused.has(s) && s.pendingPgsIterations !== undefined) {
+      s.additionalPgsIterations = s.pendingPgsIterations;
+      delete s.pendingPgsIterations;
+    }
   notify();
   return report;
 }

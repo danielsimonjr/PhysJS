@@ -43,6 +43,9 @@ export interface BoxContactState {
   readonly filterFrame?: number;
   /** Solid proxy moves in a native image awaiting their first detection. */
   readonly filterMoves?: readonly ColliderHandle[];
+  /** Box3D solver order that buffers integrated proxy moves for the next
+   * allocation pass. Older checkpoints fall back to body binding order. */
+  readonly awakeBodies?: readonly BodyHandle[];
   /** Use the world's contact witnesses to resume separated convex pairs. */
   readonly contactRecycling?: 'box';
 }
@@ -122,6 +125,7 @@ export class BoxContactEvents {
     private admission?: {
       filters: ReadonlyMap<ColliderHandle, BoxShapeFilter>;
       custom: BoxCustomFilter | undefined;
+      awakeBodies?: readonly BodyHandle[];
     },
     recycling = false
   ) {
@@ -396,6 +400,7 @@ export class BoxContactEvents {
       pairs,
       ...(this.separation && { contactRecycling: 'box' as const }),
       ...(this.admission && { filterFrame: this.filterFrame }),
+      ...(this.admission?.awakeBodies && { awakeBodies: [...this.admission.awakeBodies] }),
       ...(this.filterMoves && { filterMoves: [...this.filterMoves] }),
     };
   }
@@ -511,7 +516,13 @@ export class BoxContactEvents {
             )
           : undefined;
         for (const [part, leaf] of target.children) {
-          connect(part, visitor, !!query && aabbOverlap(leaf, query));
+          // Box3D 0.1.0 descends into a compound only when it is the
+          // target. A buffered static edit acting as the sole source
+          // submits one pair using the initial child index (zero).
+          const admit = query
+            ? aabbOverlap(leaf, query)
+            : part === target.owner && this.discovery!.moved(target.owner);
+          connect(part, visitor, admit);
         }
       }
       tree.upsert(h, fat);

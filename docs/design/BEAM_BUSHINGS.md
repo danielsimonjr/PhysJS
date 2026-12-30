@@ -54,6 +54,6 @@ The twelve free histories used twenty implicit Euler steps of 4 ms, zero gravity
 | Nodal force (N) | 8.04e−6 | 1.12e−3 |
 | Nodal moment (N m) | 1.38e−5 | 6.97e−3 |
 
-These figures use the ordinary PhysJS world angular momentum update. For the undamped, coupled three-dimensional native trajectory, substituting native angular rates into the world torque balance gives a maximum residual of 9.48e−5 N m. Forming the difference in instantaneous node axes instead reduces it to 2.10e−14 N m. This difference in time integration remains even when imposed forces agree.
+These figures use the ordinary PhysJS world angular momentum update. The optional [body-coordinate rule](BEAM_ROTORS.md) reduces the peak nodal moment difference with the native bushing convention to 1.91e−8 N m. For the undamped, coupled three-dimensional native trajectory, substituting native angular rates into the world torque balance gives a maximum residual of 9.48e−5 N m. Forming the difference in instantaneous node axes instead reduces it to 2.10e−14 N m. This difference in time integration remains even when imposed forces agree.
 
 [Public tests](../../functions/tests/beam-bushing.test.ts) use 30 native records. They also check analytical eccentric support rotation, reactions, work, both tangents, adaptive rollback and dense/sparse restart. Native motion controls use two free nodes. Fixed supports are checked analytically.

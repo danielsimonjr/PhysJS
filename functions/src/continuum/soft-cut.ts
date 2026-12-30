@@ -1,3 +1,4 @@
+import { tearDamage } from './soft-damage';
 import type { NumericInput } from '@danielsimonjr/physjs-core';
 import { cross, dot, length, sub } from '../collision/vector';
 import { getPosition } from '../world/bodies';
@@ -58,7 +59,10 @@ export function tearSoftEdges(s: SoftBody, indices: NumericInput): SoftTear {
     e.impulse = 0;
     e.retainedImpulse = 0;
     edges.push(i);
-    if (!e.bend) removed.add(softPair(e.a, e.b));
+    if (!e.bend) {
+      tearDamage(s, [e.a, e.b]);
+      removed.add(softPair(e.a, e.b));
+    }
   }
   for (const i of selected) remove(i);
   if (removed.size) {

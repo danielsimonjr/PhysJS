@@ -1,6 +1,13 @@
 import { multiply, transpose } from '@danielsimonjr/mathts-functions';
-import { localMatrices, sectionResult, type BeamShear, type BeamSectionResult } from './timoshenko';
-export type { BeamShear, BeamSectionResult } from './timoshenko';
+import {
+  interpolateMass,
+  localMatrices,
+  sectionResult,
+  type BeamShear,
+  type BeamSectionResult,
+  type TimoshenkoMassInterpolation,
+} from './timoshenko';
+export type { BeamShear, BeamSectionResult, TimoshenkoMassInterpolation } from './timoshenko';
 import { matrixShapes, profileMatrices, profileSection, type BeamProfile } from './tapered-beam';
 export type { BeamProfile } from './tapered-beam';
 import { memberGeometry } from './beam-geometry';
@@ -76,10 +83,17 @@ export interface BeamElement extends BeamSectionProperties {
   readonly endSection?: Partial<BeamSectionProperties>;
 }
 
+/** Conventional frame member with a consistent kinetic interpolation. */
+export interface FrameBeamElement extends BeamElement {
+  /** Match elastic fields by default. The optional Chrono 10 mass convention
+   * is restricted to uniform centered, axis-aligned Timoshenko sections. */
+  readonly massInterpolation?: 'elastic' | 'chrono-10';
+}
+
 /** Geometry, loads and constraints of a frame. */
 export interface FrameOptions {
   readonly nodes: readonly FrameNode[];
-  readonly elements: readonly BeamElement[];
+  readonly elements: readonly FrameBeamElement[];
   readonly gravity?: readonly number[];
   /** Mass-proportional damping coefficient in 1/s. */
   readonly damping?: number;
@@ -87,11 +101,12 @@ export interface FrameOptions {
 
 /** Mixed conventional and fully populated sections, including directional damping. */
 export interface FrameInput extends Omit<FrameOptions, 'elements'> {
-  readonly elements: readonly (BeamElement | FpmFrameElement)[];
+  readonly elements: readonly (FrameBeamElement | FpmFrameElement)[];
 }
 
 type Matrix = readonly (readonly number[])[];
 interface BeamData {
+  readonly massInterpolation?: TimoshenkoMassInterpolation;
   readonly dofs: readonly number[];
   readonly transform: Matrix;
   readonly stiffness: Matrix;
@@ -125,11 +140,12 @@ export interface Frame {
 const zeros = (n: number): number[][] =>
   Array.from({ length: n }, () => new Array<number>(n).fill(0));
 
-function frameMaterial(member: BeamElement | FpmFrameElement) {
+function frameMaterial(member: FrameBeamElement | FpmFrameElement) {
   if (member && typeof member === 'object' && 'rigidityMatrix' in member) {
-    return fpmMaterial(member);
+    return { ...fpmMaterial(member), mode: undefined };
   }
-  return { beam: member, factors: undefined };
+  const { massInterpolation: mode, ...beam } = member;
+  return { beam, factors: undefined, mode };
 }
 
 /** Assemble a three-dimensional, small-displacement frame with a consistent mass matrix. */
@@ -174,7 +190,7 @@ export function createFrame(options: FrameInput): Frame {
   const assembled: BeamData[] = [];
   let dampingMatrix: number[][] | undefined;
   for (const member of elements) {
-    const { beam, factors } = frameMaterial(member);
+    const { beam, factors, mode } = frameMaterial(member);
     const { ids, length: l, basis, transverse, profile } = memberGeometry(beam, points);
     const matrix = 'rigidityMatrix' in beam;
     const transform = zeros(12);
@@ -187,6 +203,9 @@ export function createFrame(options: FrameInput): Frame {
       matrix || profile
         ? profileMatrices(profile!, l, factors)
         : { ...localMatrices(beam, l, transverse), damping: undefined };
+    const massInterpolation = matrix
+      ? undefined
+      : interpolateMass(mode, beam, l, transverse, local.mass);
     const transposeT = transpose(transform);
     function assemble(matrix: number[][], global: number[][]): void {
       const rotated = multiply(multiply(transposeT, matrix), transform) as number[][];
@@ -215,6 +234,7 @@ export function createFrame(options: FrameInput): Frame {
             (beam.young * beam.iz) / l,
           ],
       ...(transverse && { transverse }),
+      ...(massInterpolation && { massInterpolation }),
       ...(profile && { profile }),
       weight: finite(product(local.mass, localG)),
     });

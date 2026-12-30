@@ -2,9 +2,9 @@ metadata:
   name: physjs
   schemaVersion: 2.0.0
   language: typescript
-  totalFiles: 1098
+  totalFiles: 1109
   totalModules: 5
-  totalExports: 4521
+  totalExports: 4536
 modules:
   src:
     assembly/bench-constraints.mjs:
@@ -2562,6 +2562,10 @@ modules:
         - file: functions/src/box-discovery.ts
           imports:
             - SpatialDiscovery
+          typeOnly: false
+        - file: functions/src/dynamics/box-topology.ts
+          imports:
+            - dropBoxProxies
           typeOnly: false
         - file: functions/src/box-awake.ts
           imports:
@@ -5845,6 +5849,10 @@ modules:
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
+        - file: functions/src/continuum/beam-rotor.ts
+          imports:
+            - stageBodySpin
+          typeOnly: false
         - file: functions/src/continuum/spline-inertia.ts
           imports:
             - stageBeamMomenta
@@ -8102,6 +8110,40 @@ modules:
       exports:
         - beamGeometry
         - memberGeometry
+    functions/src/continuum/beam-rotor.ts:
+      externalDependencies:
+        - '@danielsimonjr/mathts-functions'
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/collision/vector.ts
+          imports:
+            - add
+            - cross
+            - sub
+            - scale
+          typeOnly: false
+        - file: functions/src/continuum/common.ts
+          imports:
+            - vector
+          typeOnly: false
+        - file: functions/src/continuum/cosserat-matrix.ts
+          imports:
+            - principal
+          typeOnly: false
+        - file: functions/src/continuum/spatial-system.ts
+          imports:
+            - rotationJacobian
+            - SpatialState
+            - SpatialLaw
+          typeOnly: false
+        - file: functions/src/continuum/spatial-beam.ts
+          imports:
+            - SpatialBeamNode
+          typeOnly: true
+      exports:
+        - beamRotorNodes
+        - bodyInertiaLaw
+        - stageBodySpin
     functions/src/continuum/bernstein.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -8667,15 +8709,18 @@ modules:
       internalDependencies:
         - file: functions/src/continuum/timoshenko.ts
           imports:
+            - interpolateMass
             - localMatrices
             - sectionResult
             - BeamShear
             - BeamSectionResult
+            - TimoshenkoMassInterpolation
           typeOnly: false
         - file: functions/src/continuum/timoshenko.ts
           imports:
             - BeamShear
             - BeamSectionResult
+            - TimoshenkoMassInterpolation
           typeOnly: true
         - file: functions/src/continuum/tapered-beam.ts
           imports:
@@ -8733,6 +8778,7 @@ modules:
       exports:
         - BeamShear
         - BeamSectionResult
+        - TimoshenkoMassInterpolation
         - BeamProfile
         - FpmBeamElement
         - FpmBeamSection
@@ -8740,6 +8786,7 @@ modules:
         - FrameNode
         - BeamSectionProperties
         - BeamElement
+        - FrameBeamElement
         - FrameOptions
         - FrameInput
         - Frame
@@ -9462,9 +9509,11 @@ modules:
             - FpmBeamSection
             - FpmFrameElement
             - Frame
+            - FrameBeamElement
             - FrameInput
             - FrameNode
             - FrameOptions
+            - TimoshenkoMassInterpolation
             - createFrame
             - fpmShapeFunctions
             - frameEnergy
@@ -9655,8 +9704,11 @@ modules:
             - attachSoftParticle
             - detachSoftParticle
             - isSoftBodyEnabled
+            - isSoftParticleDamaged
+            - isSoftParticleOnSurface
             - removeSoftBody
             - resetSoftPlasticity
+            - setSoftBodyAdditionalPgsIterations
             - setSoftBodyEnabled
             - setSoftEdgeHertz
             - setSoftEdgeProperties
@@ -11101,6 +11153,14 @@ modules:
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
+        - file: functions/src/continuum/soft-damage.ts
+          imports:
+            - softDamage
+          typeOnly: false
+        - file: functions/src/continuum/soft-iterations.ts
+          imports:
+            - checkSoftIterations
+          typeOnly: false
         - file: functions/src/continuum/soft-proxy-store.ts
           imports:
             - removeSoftProxies
@@ -11210,6 +11270,8 @@ modules:
         - setSoftEdgeProperties
         - setSoftEdgeHertz
         - addSoftBody
+        - isSoftParticleOnSurface
+        - isSoftParticleDamaged
         - setSoftPinned
         - setSoftTarget
         - attachSoftParticle
@@ -11220,10 +11282,15 @@ modules:
         - resetSoftPlasticity
         - isSoftBodyEnabled
         - setSoftBodyEnabled
+        - setSoftBodyAdditionalPgsIterations
     functions/src/continuum/soft-cell-split.ts:
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
+        - file: functions/src/continuum/soft-damage.ts
+          imports:
+            - tearDamage
+          typeOnly: false
         - file: core/src/index.ts
           imports:
             - BodyHandle
@@ -11757,6 +11824,10 @@ modules:
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
+        - file: functions/src/continuum/soft-damage.ts
+          imports:
+            - tearDamage
+          typeOnly: false
         - file: core/src/index.ts
           imports:
             - NumericInput
@@ -11794,6 +11865,18 @@ modules:
         - tearSoftEdges
         - cutSoftBody
         - softBlade
+    functions/src/continuum/soft-damage.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/continuum/soft-body.ts
+          imports:
+            - SoftBody
+          typeOnly: true
+      exports:
+        - softDamage
+        - restoreSoftDamage
+        - tearDamage
     functions/src/continuum/soft-damping.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -11949,6 +12032,10 @@ modules:
         - '@danielsimonjr/mathts-functions'
       nodeDependencies: []
       internalDependencies:
+        - file: functions/src/continuum/soft-damage.ts
+          imports:
+            - tearDamage
+          typeOnly: false
         - file: functions/src/collision/vector.ts
           imports:
             - dot
@@ -11983,7 +12070,53 @@ modules:
         - fractureMinimum
         - tensilePartition
         - tensileBatch
+        - openTensileSeam
         - fractureSoftCell
+    functions/src/continuum/soft-islands.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: core/src/index.ts
+          imports:
+            - BodyHandle
+            - World
+          typeOnly: true
+        - file: functions/src/dynamics/partition.ts
+          imports:
+            - partition
+            - takesImpulse
+          typeOnly: false
+        - file: functions/src/dynamics/solver.ts
+          imports:
+            - solveRows
+            - SolverBatch
+            - Row
+          typeOnly: false
+        - file: functions/src/world/handles.ts
+          imports:
+            - requireSlot
+          typeOnly: false
+        - file: functions/src/world/bodies.ts
+          imports:
+            - getBodyType
+          typeOnly: false
+        - file: functions/src/continuum/soft-body.ts
+          imports:
+            - SoftBody
+          typeOnly: true
+      exports:
+        - softIslands
+    functions/src/continuum/soft-iterations.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: core/src/index.ts
+          imports:
+            - SOLVER_DEFAULTS
+            - World
+          typeOnly: false
+      exports:
+        - checkSoftIterations
     functions/src/continuum/soft-match-set.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -12316,6 +12449,11 @@ modules:
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
+        - file: functions/src/continuum/soft-damage.ts
+          imports:
+            - softDamage
+            - restoreSoftDamage
+          typeOnly: false
         - file: functions/src/continuum/soft-proxy-store.ts
           imports:
             - records
@@ -12578,6 +12716,10 @@ modules:
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
+        - file: functions/src/continuum/soft-damage.ts
+          imports:
+            - tearDamage
+          typeOnly: false
         - file: core/src/index.ts
           imports:
             - BodyHandle
@@ -12764,16 +12906,18 @@ modules:
             - createWasmPhases
             - WasmOptions
           typeOnly: false
-        - file: functions/src/dynamics/partition.ts
+        - file: functions/src/continuum/soft-islands.ts
           imports:
-            - partition
+            - softIslands
+          typeOnly: false
+        - file: functions/src/continuum/soft-iterations.ts
+          imports:
+            - checkSoftIterations
           typeOnly: false
         - file: functions/src/dynamics/solver.ts
           imports:
             - rigidSweeps
-            - solveRows
             - SolverBatch
-            - Row
             - StepHooks
           typeOnly: false
         - file: functions/src/continuum/soft-sleep.ts
@@ -12843,12 +12987,12 @@ modules:
             - fractureMinimum
             - tensileBatch
             - tensilePartition
+            - openTensileSeam
             - SoftFractureOptions
           typeOnly: false
         - file: functions/src/continuum/soft-cell-split.ts
           imports:
             - cellSeams
-            - openCellSeam
             - validateMesh
             - SoftCellSplit
           typeOnly: false
@@ -13291,6 +13435,11 @@ modules:
         - '@danielsimonjr/mathts-functions'
       nodeDependencies: []
       internalDependencies:
+        - file: functions/src/continuum/beam-rotor.ts
+          imports:
+            - bodyInertiaLaw
+            - beamRotorNodes
+          typeOnly: false
         - file: functions/src/continuum/beam-bushing.ts
           imports:
             - bushingInput
@@ -14456,12 +14605,14 @@ modules:
         - file: functions/src/continuum/frame.ts
           imports:
             - BeamElement
+            - FrameBeamElement
           typeOnly: true
       exports:
         - BeamShear
         - beamShear
         - linearBeamShapes
-        - bendingMass
+        - TimoshenkoMassInterpolation
+        - interpolateMass
         - BeamSectionResult
         - sectionResult
         - localMatrices
@@ -14706,7 +14857,7 @@ modules:
           typeOnly: false
         - file: functions/src/continuum/frame.ts
           imports:
-            - BeamElement
+            - FrameBeamElement
             - FrameNode
           typeOnly: true
         - file: functions/src/continuum/beam-geometry.ts
@@ -14732,6 +14883,8 @@ modules:
         - file: functions/src/continuum/timoshenko.ts
           imports:
             - linearBeamShapes
+            - interpolateMass
+            - TimoshenkoMassInterpolation
             - localMatrices
             - sectionResult
             - BeamSectionResult
@@ -17736,6 +17889,7 @@ modules:
             - FpmSpatialElement
             - FpmWarpingElement
             - Frame
+            - FrameBeamElement
             - FrameInput
             - FrameNode
             - FrameOptions
@@ -17936,6 +18090,7 @@ modules:
             - ThermalNode
             - ThermalOptions
             - ThermalReport
+            - TimoshenkoMassInterpolation
             - TriangleShell
             - TriangleShellEdgeLoad
             - TriangleShellElement
@@ -18083,6 +18238,8 @@ modules:
             - isSoftBodySleeping
             - isSoftClusterJointLive
             - isSoftClusterLive
+            - isSoftParticleDamaged
+            - isSoftParticleOnSurface
             - loadContinuum
             - mooneyRivlin
             - peridynamicResponse
@@ -18109,6 +18266,7 @@ modules:
             - serializeContinuum
             - setAncfCableFrames
             - setPendingSoftTears
+            - setSoftBodyAdditionalPgsIterations
             - setSoftBodyEnabled
             - setSoftClusterJointLimits
             - setSoftClusterJointMotor
@@ -23448,6 +23606,11 @@ modules:
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
+        - file: functions/src/continuum/soft-damage.ts
+          imports:
+            - softDamage
+            - restoreSoftDamage
+          typeOnly: false
         - file: core/src/index.ts
           imports:
             - BodyHandle
@@ -23459,6 +23622,7 @@ modules:
           imports:
             - addSoftBody
             - attachSoftParticle
+            - setSoftBodyAdditionalPgsIterations
             - setSoftEdgeProperties
             - setSoftMaterial
             - setSoftShapeMatching
@@ -29960,6 +30124,38 @@ modules:
             - BeamSectionProperties
           typeOnly: false
       exports: []
+    functions/tests/beam-rotor.test.ts:
+      externalDependencies:
+        - '@danielsimonjr/mathts-functions'
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - createSpatialBeam
+            - createSparseSpatialBeam
+            - spatialBeamInertia
+            - stepSpatialBeam
+            - stepSparseSpatialBeam
+            - stepAdaptive
+            - spatialBeamCheckpoint
+            - restoreSpatialBeam
+            - serializeContinuum
+            - loadContinuum
+            - SpatialBeamInput
+            - SpatialBeam
+            - SparseSpatialBeam
+          typeOnly: false
+        - file: functions/src/continuum/beam-rotor.ts
+          imports:
+            - bodyInertiaLaw
+          typeOnly: false
+        - file: functions/src/multibody/spherical.ts
+          imports:
+            - rotationVector
+          typeOnly: false
+      exports: []
     functions/tests/beam-spline.test.ts:
       externalDependencies:
         - '@danielsimonjr/mathts-functions'
@@ -31549,6 +31745,32 @@ modules:
             - replayBoxRecording
             - seekFrame
             - step
+          typeOnly: false
+      exports: []
+    functions/tests/box-simultaneous.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - checksum
+            - createWasmStepper
+            - decodeBoxSnapshot
+            - getPosition
+            - getLinearVelocity
+            - replayBoxCommands
+            - replayBoxRecording
+            - restore
+            - seekFrame
+            - snapshot
+            - step
+            - BoxFilterShape
+          typeOnly: false
+        - file: functions/tests/box-frame.ts
+          imports:
+            - commandsAfterFrame
           typeOnly: false
       exports: []
     functions/tests/box-singular-inertia.test.ts:
@@ -38816,6 +39038,34 @@ modules:
             - separateSoftPieces
           typeOnly: false
       exports: []
+    functions/tests/soft-iterations.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - createWorld
+            - softRope
+            - addSoftBody
+            - stepSoftBodies
+            - createWasmSoftStepper
+            - setSoftBodyAdditionalPgsIterations
+            - getLinearVelocity
+            - setPosition
+            - setLinearVelocity
+            - setBodySolverOptions
+            - addBody
+            - attachSoftParticle
+            - serializeScenario
+            - loadScenario
+            - snapshotScenario
+            - restoreScenario
+            - setSoftBodyEnabled
+            - stepScenarioSoftBodies
+          typeOnly: false
+      exports: []
     functions/tests/soft-joint-frames.test.ts:
       externalDependencies:
         - '@danielsimonjr/mathts-functions'
@@ -38956,6 +39206,32 @@ modules:
             - setPosition
             - fractureSoftCell
             - softPieces
+          typeOnly: false
+      exports: []
+    functions/tests/soft-particle-flags.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - addSoftBody
+            - createWorld
+            - softGrid
+            - softRope
+            - isSoftParticleDamaged
+            - isSoftParticleOnSurface
+            - stepSoftBodies
+            - createWasmSoftStepper
+            - setPendingSoftTears
+            - separateSoftPieces
+            - restoreScenario
+            - snapshotScenario
+            - createScenario
+            - tearSoftEdges
+            - resetSoftPlasticity
+            - SoftBody
           typeOnly: false
       exports: []
     functions/tests/soft-particle-loads.test.ts:
@@ -40078,6 +40354,27 @@ modules:
             - spatialBeamRotation
             - solveSpatialBeam
             - stepSpatialBeam
+          typeOnly: false
+      exports: []
+    functions/tests/timoshenko-mass.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - createFrame
+            - createWarpingFrame
+            - createSparseWarpingFrame
+            - frameSection
+            - frameEnergy
+            - frameModes
+            - stepFrame
+            - stepSparseWarpingFrame
+            - loadContinuum
+            - serializeContinuum
+            - FrameBeamElement
           typeOnly: false
       exports: []
     functions/tests/timoshenko.test.ts:
@@ -43613,6 +43910,17 @@ modules:
             - stepAdaptive
           typeOnly: false
       exports: []
+    examples/beam-rotor.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - createSparseSpatialBeam
+            - spatialBeamInertia
+            - stepSparseSpatialBeam
+          typeOnly: false
+      exports: []
     examples/beam-spline.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -44786,6 +45094,17 @@ modules:
             - thermoelasticStress
           typeOnly: false
       exports: []
+    examples/timoshenko-mass.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - createFrame
+            - stepFrame
+            - FrameBeamElement
+          typeOnly: false
+      exports: []
     examples/timoshenko.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -44952,38 +45271,38 @@ modules:
       internalDependencies: []
       exports: []
 statistics:
-  totalTypeScriptFiles: 1098
-  totalSourceFiles: 1098
+  totalTypeScriptFiles: 1109
+  totalSourceFiles: 1109
   totalModules: 5
-  totalLinesOfCode: 264228
-  totalExports: 4521
+  totalLinesOfCode: 265839
+  totalExports: 4536
   entryRoots: 2
-  reachableFiles: 459
+  reachableFiles: 463
   dormantFiles: 6
   orphanedFiles: 6
   testOnlyFiles: 0
   runtimeCircularDeps: 1365
   typeOnlyCircularDeps: 844
-  totalTypeOnlyImports: 751
+  totalTypeOnlyImports: 755
   noImporterFileCount: 6
-  unusedExportsCount: 16
+  unusedExportsCount: 15
   circularDepsTruncated: true
   runtimeCyclicComponents: 4
   typeOnlyCyclicComponents: 21
   runtimeFilesInCycles: 43
-  typeOnlyFilesInCycles: 263
+  typeOnlyFilesInCycles: 266
   totalClasses: 33
-  totalInterfaces: 986
-  totalFunctions: 2021
-  totalTypeGuards: 13
+  totalInterfaces: 989
+  totalFunctions: 2033
+  totalTypeGuards: 15
   totalEnums: 0
   totalConstants: 155
-  totalReExports: 1182
+  totalReExports: 1183
 reachability:
   roots:
     - core/src/index.ts
     - functions/src/index.ts
-  reachableCount: 459
+  reachableCount: 463
   dormantCount: 6
   orphaned:
     - assembly/bench-constraints.mjs

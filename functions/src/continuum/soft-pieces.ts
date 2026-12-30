@@ -1,3 +1,4 @@
+import { softDamage, restoreSoftDamage } from './soft-damage';
 import { records as proxies } from './soft-proxy-store';
 import { cross, length, sub } from '../collision/vector';
 import type { SoftBody } from './soft-body';
@@ -66,6 +67,12 @@ function component(
     restoreCellFlow(
       body,
       cellIndices.map((i) => flow[i])
+    );
+  const damage = softDamage(s);
+  if (damage)
+    restoreSoftDamage(
+      body,
+      particleIndices.flatMap((index, i) => (damage.has(index) ? [i] : []))
     );
   return { body, particleIndices, edgeIndices, cellIndices };
 }
@@ -138,6 +145,7 @@ export function transferSoftPieces(
   const pieces = groups.map((ids) => component(s, ids, flow));
   const root = pieces[0]!;
   Object.assign(s, root.body);
+  restoreSoftDamage(s, [...(softDamage(root.body) ?? [])]);
   ropeSeams.delete(s);
   cellSeams.delete(s);
   pieces[0] = { ...root, body: s };

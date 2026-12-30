@@ -8,6 +8,7 @@ import {
 } from './box-sensors';
 import { PlanarShapePool, type BoxShapeSlots } from './box-chain-slots';
 import { SpatialDiscovery } from './box-discovery';
+import { dropBoxProxies } from './dynamics/box-topology';
 import { AwakeOrder } from './box-awake';
 import { BoxIslands, type BoxBodyEvent, type BoxSleepEvent } from './box-islands';
 import { proxyDiscovery, type BoxProxyState } from './box-proxies';
@@ -1025,6 +1026,13 @@ function shapeCommand(
         continue;
       if (reset) {
         allocations?.invalidate(h);
+        if (h === first && handles.length > 1 && allocations?.retainFilters) {
+          // Native filter regeneration walks one newest-first body list
+          // across all children. Retire them before individual mask writes
+          // can reorder the reusable slots by child ordinal.
+          const parts = new Set(handles);
+          dropBoxProxies(world, (handle) => parts.has(handle));
+        }
         if (old?.shapeId !== undefined) changed?.add(old.shapeId);
         if (h === first && discovery) {
           discovery.detach(handles, true);
@@ -1486,7 +1494,16 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
     throw new RangeError('sweep state requires Box sweep order without Box sensor timing');
   const frameSensors = ordered || options.sensorTiming === 'frame-end';
   checkBoxContactSubscriptions(options.contactSubscriptions);
-  const awake = orderedSweeps ? new AwakeOrder(world, bodies, sweepState) : undefined;
+  // Body integration buffers Box3D moves in solver order even with CCD
+  // turned off. Sharing the awake list does not change the sweep mode.
+  const admissionOrder = admission && world.dims === 3;
+  const savedOrder = options.contactState?.awakeBodies;
+  if (savedOrder !== undefined && !admissionOrder)
+    throw new RangeError('unexpected Box contact awake order');
+  const awake =
+    orderedSweeps || admissionOrder
+      ? new AwakeOrder(world, bodies, sweepState, savedOrder)
+      : undefined;
   const islands =
     options.sleepOrder === 'box'
       ? new BoxIslands(world, bodies, awake!, masses.frames, sweepState?.sleep)
@@ -1521,7 +1538,13 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
           accepts,
           options.contactState,
           discovery,
-          admission ? { filters: shapeFilters, custom } : undefined,
+          admission
+            ? {
+                filters: shapeFilters,
+                custom,
+                ...(admissionOrder && { awakeBodies: awake!.order }),
+              }
+            : undefined,
           recycling
         )
       : undefined;

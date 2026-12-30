@@ -31,6 +31,11 @@ import { nearest } from './soft-skin-query';
 
 /** Controls for overlap correction and self contact during recovery. */
 export interface SoftRecoveryOptions {
+  /** Closed soft pairs only. Rapier modes distribute a clipped patch to its
+   * vertices and can impart a net impulse. Default balanced. */
+  readonly pairResponse?: 'balanced' | 'rapier-normal' | 'rapier-gradient';
+  /** Bias cap in m/s for the Rapier pair modes. Default 3. */
+  readonly maxPatchSpeed?: number;
   /** Also recover against supported solid rigid colliders. Default true. */
   readonly rigid?: boolean;
   /** Maximum target separation speed (m/s) for an overlap. Default 0.5. */
@@ -44,14 +49,29 @@ export interface SoftRecoveryOptions {
 function recoveryOptions(value?: boolean | SoftRecoveryOptions) {
   if (value === false || value === undefined) return;
   const options = value === true ? {} : value;
-  fields('soft recovery', options, ['pace', 'correction', 'selfStandDown', 'rigid']);
+  fields('soft recovery', options, [
+    'pace',
+    'correction',
+    'selfStandDown',
+    'rigid',
+    'pairResponse',
+    'maxPatchSpeed',
+  ]);
   const { pace = 0.5, correction = 0.2, selfStandDown = true, rigid = true } = options;
+  const { pairResponse = 'balanced', maxPatchSpeed = 3 } = options;
+  if (
+    pairResponse !== 'balanced' &&
+    pairResponse !== 'rapier-normal' &&
+    pairResponse !== 'rapier-gradient'
+  )
+    throw new RangeError('unknown soft pair response');
+  scalar('maxPatchSpeed', maxPatchSpeed, 'nonNegative');
   scalar('pace', pace);
   scalar('correction', correction);
   if (correction > 1) throw new RangeError('correction cannot exceed one');
   if (typeof selfStandDown !== 'boolean') throw new TypeError('expected boolean selfStandDown');
   if (typeof rigid !== 'boolean') throw new TypeError('expected boolean rigid');
-  return { pace, correction, selfStandDown, rigid };
+  return { pace, correction, selfStandDown, rigid, pairResponse, maxPatchSpeed };
 }
 
 /** Input controls for contact with a soft surface. */

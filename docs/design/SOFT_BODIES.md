@@ -318,7 +318,15 @@ The independent Rapier JS 0.21.0 runs used the 2D and 3D compatibility packages.
 | 3D, off | 0 | 0 | 0.79999998 | 0.8 |
 | 3D, on | 1.60015072 | 0.5 | 1.61191922 | 1.05 |
 
-Both engines separated these boxes with recovery enabled. Rapier produced different velocities at different corners. Setting its pace to 0.1 gave the same first-step means in this probe. PhysJS limits the centroid correction directly and gives uniform translation in this centered case. Widening the moving box to transverse half-extents 0.5 m produced coincident side faces. Rapier then reported zero first-step X speed in both dimensions. PhysJS still measured an overlap of 0.2 m² or 0.2 m³ and applied 0.5 m/s. The [recovery tests](../../functions/tests/soft-recovery.test.ts) also cover oblique clipping, containment, pin reactions and momentum balance.
+Both engines separated these boxes with recovery enabled. Rapier produced different velocities at different corners. Setting its pace to 0.1 gave the same first-step means in this probe. The default PhysJS response limits the centroid correction directly and gives uniform translation in this centered case. Widening the moving box to transverse half-extents 0.5 m produced coincident side faces. Rapier then reported zero first-step X speed in both dimensions. PhysJS still measured an overlap of 0.2 m² or 0.2 m³ and applied 0.5 m/s. The [recovery tests](../../functions/tests/soft-recovery.test.ts) also cover oblique clipping, containment, pin reactions and momentum balance.
+
+#### Per-vertex correction for overlapping soft bodies
+
+Set `surfaceContacts.recovery.pairResponse` to `'rapier-normal'` for impulses along the mean patch normal or `'rapier-gradient'` for impulses along the individual vertex gradients. Both modes interpolate signed vertex distances along each segment or triangle to estimate its buried fraction. The constraint uses those fractions to distribute boundary forces to the vertices and, for a skin, to their host particles. The reported intersection measure, depth and centroid still come from exact convex clipping.
+
+The correction uses a 120 Hz spring with damping ratio 10. Set `maxPatchSpeed` to limit the largest bias-induced particle speed, in m/s, to a value other than 3. This cap replaces `pace` and `correction` for those pairs. Existing relative motion also contributes to the impulse. A patch can load just one side and change total momentum. A pair with no interior vertices can stay overlapped. Use the default `'balanced'` response for equal and opposite reactions. Recovery still requires closed convex surfaces.
+
+The [patch tests](../../functions/tests/soft-patch.test.ts) compare all particle velocities on both sides with [192 first steps](../../functions/tests/fixtures/rapier-soft-patch.json) from Rapier JS 0.21.0. Use the setup above with a single internal iteration, zero extra particle iterations, `overlapPatchConstraints = 1`, `overlapConstraintPace = 1` and both values of `overlapNormalPush`. Vary the separation (0.8, 0.96 and 0.995 m), smaller half-width (0.175 and 0.3 m), which side is narrower, left-side pinning, dimension and recovery pace (0.1 and 0.5). Peak component differences are below 0.000002 m/s. This comparison covers the first response from rest. It does not establish agreement after the surfaces deform.
 
 ### Initially overlapping rigid and soft solids
 

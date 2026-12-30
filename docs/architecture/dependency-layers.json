@@ -1573,6 +1573,13 @@
             ]
           },
           {
+            "file": "./hydraulics",
+            "imports": [
+              "HydraulicAttachment"
+            ],
+            "typeOnly": true
+          },
+          {
             "file": "./dynamics/pending-loads",
             "imports": [
               "requireEnabledChassis"
@@ -1650,6 +1657,7 @@
         "exports": [
           "createArticulatedTrack",
           "getArticulatedTrackState",
+          "trackBogieHydraulicAttachment",
           "setTrackBogiePreload",
           "getTrackBogieState",
           "setTrackPreload",
@@ -1672,11 +1680,102 @@
         "functions": [
           "createArticulatedTrack",
           "getArticulatedTrackState",
+          "trackBogieHydraulicAttachment",
           "setTrackBogiePreload",
           "getTrackBogieState",
           "setTrackPreload",
           "getTrackSuspensionState",
           "applyArticulatedTrackSoil"
+        ]
+      },
+      "functions/src/box-axis-impulse.ts": {
+        "description": "box-axis-impulse module",
+        "externalDependencies": [
+          {
+            "package": "@danielsimonjr/mathts-functions",
+            "imports": [
+              "quaternionMultiply"
+            ]
+          }
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./box-joint-image",
+            "imports": [
+              "BoxJointState"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./collision/pose",
+            "imports": [
+              "bodyPose",
+              "pointToWorld"
+            ]
+          },
+          {
+            "file": "./collision/vector",
+            "imports": [
+              "add",
+              "cross",
+              "dot",
+              "scale",
+              "sub",
+              "unit"
+            ]
+          },
+          {
+            "file": "./dynamics/solver",
+            "imports": [
+              "tangents",
+              "JointResponse",
+              "Row"
+            ]
+          },
+          {
+            "file": "./joints/coordinates",
+            "imports": [
+              "rotate",
+              "rotationError"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "JointRecord",
+              "World"
+            ]
+          }
+        ],
+        "exports": [
+          "axisPass",
+          "hasAxis",
+          "checkedAxis",
+          "bearingTorque",
+          "bearingBasis",
+          "axisReaction",
+          "seedAxis",
+          "rememberAxis"
+        ],
+        "interfaces": [
+          "AxisPass",
+          "AxisResponse"
+        ],
+        "functions": [
+          "hasAxis",
+          "checkedAxis",
+          "bearingTorque",
+          "bearingBasis",
+          "axisReaction",
+          "seedAxis",
+          "rememberAxis"
+        ],
+        "constants": [
+          "axisPass"
         ]
       },
       "functions/src/box-contact-events.ts": {
@@ -2032,6 +2131,94 @@
           "deferredSweeps"
         ]
       },
+      "functions/src/box-drive-impulse.ts": {
+        "description": "box-drive-impulse module",
+        "externalDependencies": [
+          {
+            "package": "@danielsimonjr/mathts-functions",
+            "imports": [
+              "quaternionMultiply"
+            ]
+          }
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./box-axis-impulse",
+            "imports": [
+              "bearingBasis",
+              "bearingTorque",
+              "AxisPass"
+            ]
+          },
+          {
+            "file": "./collision/pose",
+            "imports": [
+              "bodyPose"
+            ]
+          },
+          {
+            "file": "./collision/vector",
+            "imports": [
+              "add",
+              "cross",
+              "dot",
+              "scale",
+              "sub",
+              "unit"
+            ]
+          },
+          {
+            "file": "./dynamics/solver",
+            "imports": [
+              "JointResponse",
+              "Row"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./joints/coordinates",
+            "imports": [
+              "rotate",
+              "sphereCoordinates",
+              "wheelCoordinates"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "JointRecord",
+              "World"
+            ]
+          }
+        ],
+        "exports": [
+          "drivePass",
+          "driveSize",
+          "checkedDrive",
+          "editDrive",
+          "driveReaction",
+          "seedDrive",
+          "rememberDrive"
+        ],
+        "interfaces": [
+          "DriveResponse"
+        ],
+        "functions": [
+          "driveSize",
+          "checkedDrive",
+          "editDrive",
+          "driveReaction",
+          "seedDrive",
+          "rememberDrive"
+        ],
+        "constants": [
+          "drivePass"
+        ]
+      },
       "functions/src/box-events.ts": {
         "description": "box-events module",
         "externalDependencies": [],
@@ -2355,6 +2542,28 @@
               "getJoint",
               "removeJoint",
               "replaceJoint"
+            ]
+          },
+          {
+            "file": "./box-axis-impulse",
+            "imports": [
+              "axisPass",
+              "axisReaction",
+              "checkedAxis",
+              "hasAxis",
+              "AxisImpulses",
+              "AxisResponse"
+            ]
+          },
+          {
+            "file": "./box-drive-impulse",
+            "imports": [
+              "checkedDrive",
+              "drivePass",
+              "driveReaction",
+              "driveSize",
+              "editDrive",
+              "DriveResponse"
             ]
           },
           {
@@ -4032,6 +4241,106 @@
           "readGeomagneticField"
         ]
       },
+      "functions/src/hydraulic-links.ts": {
+        "description": "hydraulic-links module",
+        "externalDependencies": [
+          {
+            "package": "@danielsimonjr/mathts-functions",
+            "imports": [
+              "lusolve"
+            ]
+          }
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./continuum/common",
+            "imports": [
+              "fields",
+              "scalar"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "throttlePort",
+          "flow",
+          "linkEdges",
+          "resolveHydraulicLinks",
+          "solveLinks"
+        ],
+        "interfaces": [
+          "HydraulicLink",
+          "HydraulicLinkReport",
+          "Orifice",
+          "Edge",
+          "ChamberEquation"
+        ],
+        "functions": [
+          "throttlePort",
+          "flow",
+          "linkEdges",
+          "resolveHydraulicLinks",
+          "solveLinks"
+        ]
+      },
+      "functions/src/hydraulic-rail.ts": {
+        "description": "Mean positive opening for u(t) = target + (start-target) exp(-t/tau).",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./continuum/common",
+            "imports": [
+              "fields",
+              "scalar"
+            ]
+          },
+          {
+            "file": "./hydraulic-links",
+            "imports": [
+              "flow",
+              "Edge",
+              "ChamberEquation",
+              "HydraulicLinkReport"
+            ]
+          },
+          {
+            "file": "./hydraulics",
+            "imports": [
+              "HydraulicOptions",
+              "HydraulicReliefValve"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "valveSettings",
+          "valvePort",
+          "stepSpool",
+          "reliefValve",
+          "checkRail",
+          "checkRailDrive",
+          "connectRail"
+        ],
+        "interfaces": [
+          "HydraulicRailOptions",
+          "HydraulicRailState",
+          "HydraulicRail",
+          "HydraulicRailDrive",
+          "HydraulicRailReport"
+        ],
+        "functions": [
+          "valveSettings",
+          "valvePort",
+          "stepSpool",
+          "reliefValve",
+          "checkRail",
+          "checkRailDrive",
+          "connectRail"
+        ]
+      },
       "functions/src/hydraulic-step.ts": {
         "description": "hydraulic-step module",
         "externalDependencies": [
@@ -4073,10 +4382,25 @@
             "imports": [
               "getHydraulicMotion",
               "hydraulicResponse",
-              "stepHydraulicActuator",
+              "stepHydraulicNetwork",
+              "HydraulicLink",
+              "HydraulicRailDrive",
               "HydraulicAttachment",
               "HydraulicOptions",
               "HydraulicState"
+            ]
+          },
+          {
+            "file": "./hydraulic-rail",
+            "imports": [
+              "checkRailDrive"
+            ]
+          },
+          {
+            "file": "./hydraulic-links",
+            "imports": [
+              "linkEdges",
+              "resolveHydraulicLinks"
             ]
           },
           {
@@ -4115,7 +4439,8 @@
         ],
         "interfaces": [
           "HydraulicDrive",
-          "HydraulicSolveOptions"
+          "HydraulicSolveOptions",
+          "ScenarioHydraulicSolveOptions"
         ],
         "functions": [
           "stepHydraulicWorld",
@@ -4171,6 +4496,29 @@
             ]
           },
           {
+            "file": "./hydraulic-links",
+            "imports": [
+              "flow",
+              "linkEdges",
+              "solveLinks",
+              "throttlePort",
+              "HydraulicLink",
+              "ChamberEquation",
+              "Orifice"
+            ]
+          },
+          {
+            "file": "./hydraulic-rail",
+            "imports": [
+              "connectRail",
+              "reliefValve",
+              "stepSpool",
+              "valvePort",
+              "valveSettings",
+              "HydraulicRailDrive"
+            ]
+          },
+          {
             "file": "./world/planar",
             "imports": [
               "readWorldVector"
@@ -4181,6 +4529,27 @@
             "imports": [
               "readValue"
             ]
+          },
+          {
+            "file": "./hydraulic-rail",
+            "imports": [
+              "HydraulicRail",
+              "HydraulicRailOptions",
+              "HydraulicRailState",
+              "HydraulicRailDrive",
+              "HydraulicRailReport"
+            ],
+            "reExport": true,
+            "typeOnly": true
+          },
+          {
+            "file": "./hydraulic-links",
+            "imports": [
+              "HydraulicLink",
+              "HydraulicLinkReport"
+            ],
+            "reExport": true,
+            "typeOnly": true
           }
         ],
         "workspaceDependencies": [
@@ -4195,21 +4564,40 @@
           }
         ],
         "exports": [
+          "HydraulicRail",
+          "HydraulicRailOptions",
+          "HydraulicRailState",
+          "HydraulicRailDrive",
+          "HydraulicRailReport",
+          "HydraulicLink",
+          "HydraulicLinkReport",
           "hydraulicResponse",
           "stepHydraulicActuator",
+          "stepHydraulicNetwork",
           "getHydraulicMotion",
           "applyHydraulicActuator"
+        ],
+        "reExported": [
+          "HydraulicRail",
+          "HydraulicRailOptions",
+          "HydraulicRailState",
+          "HydraulicRailDrive",
+          "HydraulicRailReport",
+          "HydraulicLink",
+          "HydraulicLinkReport"
         ],
         "interfaces": [
           "HydraulicReliefValve",
           "HydraulicOptions",
           "HydraulicState",
           "HydraulicMotion",
-          "HydraulicAttachment"
+          "HydraulicAttachment",
+          "HydraulicCircuit"
         ],
         "functions": [
           "hydraulicResponse",
           "stepHydraulicActuator",
+          "stepHydraulicNetwork",
           "getHydraulicMotion",
           "applyHydraulicActuator"
         ]
@@ -4573,7 +4961,11 @@
           {
             "file": "./world/targets",
             "imports": [
-              "setKinematicTarget"
+              "setKinematicTarget",
+              "getNextBodyOriginPose",
+              "setKinematicOriginTarget",
+              "getKinematicMotion",
+              "KinematicOriginTarget"
             ],
             "reExport": true
           },
@@ -5392,6 +5784,10 @@
           "WindLoad",
           "WindOptions",
           "setKinematicTarget",
+          "getNextBodyOriginPose",
+          "setKinematicOriginTarget",
+          "getKinematicMotion",
+          "KinematicOriginTarget",
           "stepContinuous",
           "ContinuousImpact",
           "ContinuousOptions",
@@ -5731,6 +6127,10 @@
           "WindLoad",
           "WindOptions",
           "setKinematicTarget",
+          "getNextBodyOriginPose",
+          "setKinematicOriginTarget",
+          "getKinematicMotion",
+          "KinematicOriginTarget",
           "* from ./continuum",
           "* from ./dynamics/controller",
           "stepContinuous",
@@ -6352,10 +6752,17 @@
             ]
           },
           {
+            "file": "./hydraulic-rail",
+            "imports": [
+              "checkRail"
+            ]
+          },
+          {
             "file": "./hydraulics",
             "imports": [
               "hydraulicResponse",
-              "HydraulicState"
+              "HydraulicState",
+              "HydraulicRailState"
             ]
           }
         ],
@@ -6382,6 +6789,13 @@
         ],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "./world/targets",
+            "imports": [
+              "setKinematicOriginTarget",
+              "KinematicOriginTarget"
+            ]
+          },
           {
             "file": "./shell-tire",
             "imports": [
@@ -6413,7 +6827,23 @@
               "hydraulicResponse",
               "HydraulicAttachment",
               "HydraulicOptions",
-              "HydraulicState"
+              "HydraulicState",
+              "HydraulicLink",
+              "HydraulicRail",
+              "HydraulicRailState"
+            ]
+          },
+          {
+            "file": "./hydraulic-rail",
+            "imports": [
+              "checkRail"
+            ]
+          },
+          {
+            "file": "./hydraulic-links",
+            "imports": [
+              "linkEdges",
+              "resolveHydraulicLinks"
             ]
           },
           {
@@ -11564,6 +11994,7 @@
               "quaternionMultiply",
               "quaternionNormalize",
               "quaternionRotate",
+              "quatRotate",
               "quaternionToRotationMatrix"
             ]
           }
@@ -13537,11 +13968,16 @@
         ]
       },
       "functions/src/collision/vector.ts": {
-        "description": "Plain `[x, y, z]` views of the MathTS vector functions, typed for the",
+        "description": "Use fixed-size MathTS kernels for spatial vectors. Some callers also pass",
         "externalDependencies": [
           {
             "package": "@danielsimonjr/mathts-functions",
             "imports": [
+              "vec3Add",
+              "vec3Sub",
+              "vec3Dot",
+              "vec3Scale",
+              "vec3Cross",
               "add",
               "cross",
               "dot",
@@ -13726,6 +14162,8 @@
           {
             "file": "./spatial-inertia",
             "imports": [
+              "coupledVelocity",
+              "nodeMomentum",
               "rotaryMomentum",
               "rotaryVelocity"
             ]
@@ -14952,6 +15390,12 @@
             ]
           },
           {
+            "file": "./tapered-beam",
+            "imports": [
+              "beamProfile"
+            ]
+          },
+          {
             "file": "./timoshenko",
             "imports": [
               "beamShear"
@@ -15636,6 +16080,22 @@
             "typeOnly": true
           },
           {
+            "file": "./tapered-beam",
+            "imports": [
+              "profileMatrices",
+              "profileSection",
+              "BeamProfile"
+            ]
+          },
+          {
+            "file": "./tapered-beam",
+            "imports": [
+              "BeamProfile"
+            ],
+            "reExport": true,
+            "typeOnly": true
+          },
+          {
             "file": "./beam-geometry",
             "imports": [
               "beamGeometry"
@@ -15684,6 +16144,7 @@
         "exports": [
           "BeamShear",
           "BeamSectionResult",
+          "BeamProfile",
           "createFrame",
           "solveFrame",
           "stepFrame",
@@ -15694,10 +16155,12 @@
         ],
         "reExported": [
           "BeamShear",
-          "BeamSectionResult"
+          "BeamSectionResult",
+          "BeamProfile"
         ],
         "interfaces": [
           "FrameNode",
+          "BeamSectionProperties",
           "BeamElement",
           "FrameOptions",
           "Frame"
@@ -20143,7 +20606,19 @@
           {
             "file": "./spatial-inertia",
             "imports": [
-              "shellKinetic"
+              "shellKinetic",
+              "rotaryVelocity",
+              "rotaryMomentum",
+              "firstMoment",
+              "nodeMomentum"
+            ]
+          },
+          {
+            "file": "../collision/vector",
+            "imports": [
+              "add",
+              "cross",
+              "dot"
             ]
           },
           {
@@ -20151,6 +20626,14 @@
             "imports": [
               "sectionResult",
               "BeamSectionResult"
+            ]
+          },
+          {
+            "file": "./tapered-beam",
+            "imports": [
+              "addOffsetInertia",
+              "profileLump",
+              "profileSection"
             ]
           },
           {
@@ -20199,6 +20682,7 @@
           "createSpatialBeam",
           "createSparseSpatialBeam",
           "spatialBeamRotation",
+          "spatialBeamInertia",
           "spatialBeamResponse",
           "sparseSpatialBeamResponse",
           "solveSpatialBeam",
@@ -20216,12 +20700,14 @@
           "SpatialBeam",
           "SpatialBeamResponse",
           "SparseSpatialBeam",
-          "SparseSpatialBeamResponse"
+          "SparseSpatialBeamResponse",
+          "SpatialBeamInertia"
         ],
         "functions": [
           "createSpatialBeam",
           "createSparseSpatialBeam",
           "spatialBeamRotation",
+          "spatialBeamInertia",
           "spatialBeamResponse",
           "sparseSpatialBeamResponse",
           "solveSpatialBeam",
@@ -20243,6 +20729,13 @@
         ],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "./tapered-beam",
+            "imports": [
+              "BeamProfile"
+            ],
+            "typeOnly": true
+          },
           {
             "file": "./timoshenko",
             "imports": [
@@ -20318,14 +20811,22 @@
           "rotaryMomentum",
           "shellKinetic",
           "addRotaryInertia",
-          "rotaryVelocity"
+          "rotaryVelocity",
+          "firstMoment",
+          "nodeMomentum",
+          "coupledVelocity",
+          "addMassCoupling"
         ],
         "functions": [
           "addPanelMass",
           "rotaryMomentum",
           "shellKinetic",
           "addRotaryInertia",
-          "rotaryVelocity"
+          "rotaryVelocity",
+          "firstMoment",
+          "nodeMomentum",
+          "coupledVelocity",
+          "addMassCoupling"
         ]
       },
       "functions/src/continuum/spatial-linear.ts": {
@@ -20690,7 +21191,7 @@
         ]
       },
       "functions/src/continuum/spatial-system.ts": {
-        "description": "Left inverse Jacobian of the logarithm. This maps the instantaneous",
+        "description": "Retain the incremental motion beside the absolute pose for the coupled",
         "externalDependencies": [
           {
             "package": "@danielsimonjr/mathts-functions",
@@ -20706,6 +21207,9 @@
           {
             "file": "./spatial-inertia",
             "imports": [
+              "addMassCoupling",
+              "firstMoment",
+              "nodeMomentum",
               "addRotaryInertia",
               "rotaryMomentum"
             ]
@@ -20924,6 +21428,67 @@
           "structureModes"
         ]
       },
+      "functions/src/continuum/tapered-beam.ts": {
+        "description": "Force-based two-node Timoshenko beam. Interpolate rigidities, line",
+        "externalDependencies": [
+          {
+            "package": "@danielsimonjr/mathts-functions",
+            "imports": [
+              "choFactor",
+              "choSolve",
+              "multiply",
+              "transpose"
+            ]
+          }
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../world/validate",
+            "imports": [
+              "readValue"
+            ]
+          },
+          {
+            "file": "./common",
+            "imports": [
+              "scalar"
+            ]
+          },
+          {
+            "file": "./frame",
+            "imports": [
+              "BeamSectionProperties"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./timoshenko",
+            "imports": [
+              "BeamSectionResult"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "beamProfile",
+          "profileMatrices",
+          "profileLump",
+          "addOffsetInertia",
+          "profileSection"
+        ],
+        "interfaces": [
+          "BeamProfile"
+        ],
+        "functions": [
+          "beamProfile",
+          "profileMatrices",
+          "profileLump",
+          "addOffsetInertia",
+          "profileSection"
+        ]
+      },
       "functions/src/continuum/timoshenko.ts": {
         "description": "Transverse displacement and independent section rotation shapes for",
         "externalDependencies": [],
@@ -21138,6 +21703,26 @@
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "../box-axis-impulse",
+            "imports": [
+              "axisPass",
+              "rememberAxis",
+              "seedAxis",
+              "AxisPass",
+              "AxisResponse"
+            ]
+          },
+          {
+            "file": "../box-drive-impulse",
+            "imports": [
+              "drivePass",
+              "rememberDrive",
+              "seedDrive",
+              "DrivePass",
+              "DriveResponse"
+            ]
+          },
           {
             "file": "../joints/weld-pass",
             "imports": [
@@ -22309,6 +22894,13 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "./intermediate",
+            "imports": [
+              "intermediateStep",
+              "Fmi3IntermediateUpdate"
+            ]
+          },
+          {
             "file": "./description",
             "imports": [
               "Fmi3Description"
@@ -22551,7 +23143,7 @@
         ]
       },
       "functions/src/fmi/index.ts": {
-        "description": "Package entry point for @danielsimonjr/physjs (re-exports 29 symbols)",
+        "description": "Package entry point for @danielsimonjr/physjs (re-exports 35 symbols)",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
@@ -22639,6 +23231,18 @@
             ],
             "reExport": true,
             "typeOnly": true
+          },
+          {
+            "file": "./intermediate",
+            "imports": [
+              "fmi3IntermediateReferences",
+              "Fmi3IntermediateBinding",
+              "Fmi3IntermediatePoint",
+              "Fmi3IntermediateSample",
+              "Fmi3IntermediateResponse",
+              "Fmi3IntermediateUpdate"
+            ],
+            "reExport": true
           }
         ],
         "workspaceDependencies": [],
@@ -22668,7 +23272,13 @@
           "Fmi2Component",
           "Fmi2Instance",
           "stepFmiWorld",
-          "Fmi3CoSimulationSettings"
+          "Fmi3CoSimulationSettings",
+          "fmi3IntermediateReferences",
+          "Fmi3IntermediateBinding",
+          "Fmi3IntermediatePoint",
+          "Fmi3IntermediateSample",
+          "Fmi3IntermediateResponse",
+          "Fmi3IntermediateUpdate"
         ],
         "reExported": [
           "Fmi3Component",
@@ -22699,7 +23309,13 @@
           "* from ./exchange",
           "stepFmiWorld",
           "* from ./schedule",
-          "Fmi3CoSimulationSettings"
+          "Fmi3CoSimulationSettings",
+          "fmi3IntermediateReferences",
+          "Fmi3IntermediateBinding",
+          "Fmi3IntermediatePoint",
+          "Fmi3IntermediateSample",
+          "Fmi3IntermediateResponse",
+          "Fmi3IntermediateUpdate"
         ]
       },
       "functions/src/fmi/instance.ts": {
@@ -22707,6 +23323,13 @@
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "./intermediate",
+            "imports": [
+              "Fmi3IntermediateBinding"
+            ],
+            "typeOnly": true
+          },
           {
             "file": "./description",
             "imports": [
@@ -22732,6 +23355,47 @@
           "readValue",
           "readArrayValue",
           "setter"
+        ]
+      },
+      "functions/src/fmi/intermediate.ts": {
+        "description": "intermediate module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./description",
+            "imports": [
+              "Fmi3Description",
+              "Fmi3Variable"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./instance",
+            "imports": [
+              "readArrayValue",
+              "readValue",
+              "setter",
+              "Fmi3Instance",
+              "Fmi3Step",
+              "Fmi3Values"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "fmi3IntermediateReferences",
+          "intermediateStep"
+        ],
+        "interfaces": [
+          "Fmi3IntermediatePoint",
+          "Fmi3IntermediateBinding",
+          "Fmi3IntermediateSample",
+          "Fmi3IntermediateResponse"
+        ],
+        "functions": [
+          "fmi3IntermediateReferences",
+          "intermediateStep"
         ]
       },
       "functions/src/fmi/schedule.ts": {
@@ -23477,7 +24141,7 @@
             "imports": [
               "orderedJoint",
               "OrderedResponse",
-              "PlanarDriveData"
+              "BoxDriveData"
             ]
           },
           {
@@ -26397,7 +27061,7 @@
           {
             "file": "../dynamics/box-planar",
             "imports": [
-              "PlanarDriveData"
+              "BoxDriveData"
             ],
             "typeOnly": true
           },
@@ -26911,7 +27575,6 @@
           {
             "package": "@danielsimonjr/mathts-functions",
             "imports": [
-              "quaternionSlerp",
               "quaternionLog",
               "quaternionMultiply",
               "quaternionExp"
@@ -26943,6 +27606,12 @@
             "imports": [
               "groupsMatch",
               "aabbOverlap"
+            ]
+          },
+          {
+            "file": "./targets",
+            "imports": [
+              "targetRotationAt"
             ]
           },
           {
@@ -27253,20 +27922,19 @@
       },
       "functions/src/world/island-step.ts": {
         "description": "island-step module",
-        "externalDependencies": [
-          {
-            "package": "@danielsimonjr/mathts-functions",
-            "imports": [
-              "quaternionSlerp"
-            ]
-          }
-        ],
+        "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
           {
             "file": "../collision/contacts",
             "imports": [
               "planContacts"
+            ]
+          },
+          {
+            "file": "./targets",
+            "imports": [
+              "targetRotationAt"
             ]
           },
           {
@@ -27422,6 +28090,8 @@
           "getBodyMassFrame",
           "originPose",
           "getBodyOriginPose",
+          "targetOrigin",
+          "solverPose",
           "setBodyOriginPose",
           "getColliderPlacement",
           "authoredPlacement",
@@ -27432,6 +28102,8 @@
           "getBodyMassFrame",
           "originPose",
           "getBodyOriginPose",
+          "targetOrigin",
+          "solverPose",
           "setBodyOriginPose",
           "getColliderPlacement",
           "authoredPlacement",
@@ -28071,6 +28743,8 @@
             "imports": [
               "quaternionConjugate",
               "quaternionLog",
+              "quaternionExp",
+              "quaternionSlerp",
               "quaternionMultiply",
               "quaternionNormalize"
             ]
@@ -28078,6 +28752,20 @@
         ],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "./mass-frame",
+            "imports": [
+              "solverPose",
+              "targetOrigin"
+            ]
+          },
+          {
+            "file": "./validate",
+            "imports": [
+              "requireRecord",
+              "rejectUnknownKeys"
+            ]
+          },
           {
             "file": "../collision/pose",
             "imports": [
@@ -28087,6 +28775,9 @@
           {
             "file": "../collision/vector",
             "imports": [
+              "add",
+              "cross",
+              "length",
               "scale",
               "sub",
               "neg"
@@ -28126,11 +28817,22 @@
         ],
         "exports": [
           "setKinematicTarget",
+          "getNextBodyOriginPose",
+          "setKinematicOriginTarget",
+          "getKinematicMotion",
+          "targetRotationAt",
           "startTargets",
           "finishTargets"
         ],
+        "interfaces": [
+          "KinematicOriginTarget"
+        ],
         "functions": [
           "setKinematicTarget",
+          "getNextBodyOriginPose",
+          "setKinematicOriginTarget",
+          "getKinematicMotion",
+          "targetRotationAt",
           "startTargets",
           "finishTargets"
         ]
@@ -28279,6 +28981,8 @@
     "runtime": [
       {
         "members": [
+          "functions/src/box-axis-impulse.ts",
+          "functions/src/box-drive-impulse.ts",
           "functions/src/collision/broadphase.ts",
           "functions/src/collision/surface-contact.ts",
           "functions/src/collision/voxel-contact.ts",
@@ -28303,13 +29007,10 @@
           "functions/src/world/voxels.ts"
         ],
         "cycle": [
-          "functions/src/collision/broadphase.ts",
-          "functions/src/joints/joints.ts",
-          "functions/src/joints/clutch.ts",
-          "functions/src/joints/clutch-thermal.ts",
-          "functions/src/world/bodies.ts",
-          "functions/src/world/colliders.ts",
-          "functions/src/collision/broadphase.ts"
+          "functions/src/box-axis-impulse.ts",
+          "functions/src/dynamics/solver.ts",
+          "functions/src/dynamics/box-planar.ts",
+          "functions/src/box-axis-impulse.ts"
         ]
       },
       {
@@ -28327,41 +29028,8 @@
     "typeOnly": [
       {
         "members": [
-          "functions/src/box-contact-events.ts",
-          "functions/src/box-continuous.ts",
-          "functions/src/box-events.ts",
-          "functions/src/box-filters.ts",
-          "functions/src/box-geometry.ts",
-          "functions/src/box-material.ts",
-          "functions/src/box-mesh-edges.ts",
-          "functions/src/box-patch.ts",
-          "functions/src/box-proxies.ts",
-          "functions/src/box-queries.ts",
-          "functions/src/box-recording.ts",
-          "functions/src/box-wind.ts",
-          "functions/src/box-world.ts"
-        ],
-        "cycle": [
-          "functions/src/box-contact-events.ts",
-          "functions/src/box-material.ts",
-          "functions/src/box-filters.ts",
-          "functions/src/box-recording.ts",
-          "functions/src/box-contact-events.ts"
-        ]
-      },
-      {
-        "members": [
-          "functions/src/box-contacts.ts",
-          "functions/src/box-snapshot.ts"
-        ],
-        "cycle": [
-          "functions/src/box-contacts.ts",
-          "functions/src/box-snapshot.ts",
-          "functions/src/box-contacts.ts"
-        ]
-      },
-      {
-        "members": [
+          "functions/src/box-axis-impulse.ts",
+          "functions/src/box-drive-impulse.ts",
           "functions/src/box-inertia.ts",
           "functions/src/collision/broadphase.ts",
           "functions/src/collision/contact-simplex.ts",
@@ -28400,13 +29068,45 @@
           "functions/src/world/voxels.ts"
         ],
         "cycle": [
-          "functions/src/box-inertia.ts",
-          "functions/src/dynamics/sleep.ts",
-          "functions/src/world/events.ts",
+          "functions/src/box-axis-impulse.ts",
           "functions/src/dynamics/solver.ts",
           "functions/src/dynamics/box-planar.ts",
-          "functions/src/world/box-frame.ts",
-          "functions/src/box-inertia.ts"
+          "functions/src/box-axis-impulse.ts"
+        ]
+      },
+      {
+        "members": [
+          "functions/src/box-contact-events.ts",
+          "functions/src/box-continuous.ts",
+          "functions/src/box-events.ts",
+          "functions/src/box-filters.ts",
+          "functions/src/box-geometry.ts",
+          "functions/src/box-material.ts",
+          "functions/src/box-mesh-edges.ts",
+          "functions/src/box-patch.ts",
+          "functions/src/box-proxies.ts",
+          "functions/src/box-queries.ts",
+          "functions/src/box-recording.ts",
+          "functions/src/box-wind.ts",
+          "functions/src/box-world.ts"
+        ],
+        "cycle": [
+          "functions/src/box-contact-events.ts",
+          "functions/src/box-material.ts",
+          "functions/src/box-filters.ts",
+          "functions/src/box-recording.ts",
+          "functions/src/box-contact-events.ts"
+        ]
+      },
+      {
+        "members": [
+          "functions/src/box-contacts.ts",
+          "functions/src/box-snapshot.ts"
+        ],
+        "cycle": [
+          "functions/src/box-contacts.ts",
+          "functions/src/box-snapshot.ts",
+          "functions/src/box-contacts.ts"
         ]
       },
       {
@@ -28438,6 +29138,7 @@
         "members": [
           "functions/src/continuum/beam-geometry.ts",
           "functions/src/continuum/frame.ts",
+          "functions/src/continuum/tapered-beam.ts",
           "functions/src/continuum/timoshenko.ts"
         ],
         "cycle": [
@@ -28558,6 +29259,28 @@
           "functions/src/fmi/cosimulation.ts",
           "functions/src/fmi/session.ts",
           "functions/src/fmi/cosimulation.ts"
+        ]
+      },
+      {
+        "members": [
+          "functions/src/fmi/instance.ts",
+          "functions/src/fmi/intermediate.ts"
+        ],
+        "cycle": [
+          "functions/src/fmi/instance.ts",
+          "functions/src/fmi/intermediate.ts",
+          "functions/src/fmi/instance.ts"
+        ]
+      },
+      {
+        "members": [
+          "functions/src/hydraulic-rail.ts",
+          "functions/src/hydraulics.ts"
+        ],
+        "cycle": [
+          "functions/src/hydraulic-rail.ts",
+          "functions/src/hydraulics.ts",
+          "functions/src/hydraulic-rail.ts"
         ]
       },
       {
@@ -28695,9 +29418,11 @@
         "functions/bun-test-preload.ts",
         "functions/src/acquisition.ts",
         "functions/src/articulated-track.ts",
+        "functions/src/box-axis-impulse.ts",
         "functions/src/box-contact-events.ts",
         "functions/src/box-contacts.ts",
         "functions/src/box-continuous.ts",
+        "functions/src/box-drive-impulse.ts",
         "functions/src/box-events.ts",
         "functions/src/box-filters.ts",
         "functions/src/box-geometry.ts",
@@ -28717,6 +29442,8 @@
         "functions/src/box-world.ts",
         "functions/src/diagnostics.ts",
         "functions/src/geomagnetic.ts",
+        "functions/src/hydraulic-links.ts",
+        "functions/src/hydraulic-rail.ts",
         "functions/src/hydraulic-step.ts",
         "functions/src/hydraulics.ts",
         "functions/src/index.ts",
@@ -28905,6 +29632,7 @@
         "functions/src/continuum/spatial-shell.ts",
         "functions/src/continuum/spatial-system.ts",
         "functions/src/continuum/structure.ts",
+        "functions/src/continuum/tapered-beam.ts",
         "functions/src/continuum/timoshenko.ts",
         "functions/src/continuum/webgpu.ts"
       ]
@@ -28943,6 +29671,7 @@
         "functions/src/fmi/fmi2.ts",
         "functions/src/fmi/index.ts",
         "functions/src/fmi/instance.ts",
+        "functions/src/fmi/intermediate.ts",
         "functions/src/fmi/schedule.ts",
         "functions/src/fmi/session.ts"
       ]

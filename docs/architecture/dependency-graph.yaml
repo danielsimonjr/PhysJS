@@ -2,9 +2,9 @@ metadata:
   name: physjs
   schemaVersion: 2.0.0
   language: typescript
-  totalFiles: 720
+  totalFiles: 739
   totalModules: 5
-  totalExports: 3009
+  totalExports: 3106
 modules:
   src:
     assembly/bench-constraints.mjs:
@@ -938,6 +938,10 @@ modules:
           imports:
             - velocityAtPoint
           typeOnly: false
+        - file: functions/src/hydraulics.ts
+          imports:
+            - HydraulicAttachment
+          typeOnly: true
         - file: functions/src/dynamics/pending-loads.ts
           imports:
             - requireEnabledChassis
@@ -992,6 +996,7 @@ modules:
         - ArticulatedTrackState
         - createArticulatedTrack
         - getArticulatedTrackState
+        - trackBogieHydraulicAttachment
         - setTrackBogiePreload
         - TrackBogieState
         - getTrackBogieState
@@ -1000,6 +1005,57 @@ modules:
         - getTrackSuspensionState
         - ArticulatedTrackSoilReaction
         - applyArticulatedTrackSoil
+    functions/src/box-axis-impulse.ts:
+      externalDependencies:
+        - '@danielsimonjr/mathts-functions'
+      nodeDependencies: []
+      internalDependencies:
+        - file: core/src/index.ts
+          imports:
+            - JointRecord
+            - World
+          typeOnly: true
+        - file: functions/src/box-joint-image.ts
+          imports:
+            - BoxJointState
+          typeOnly: true
+        - file: functions/src/collision/pose.ts
+          imports:
+            - bodyPose
+            - pointToWorld
+          typeOnly: false
+        - file: functions/src/collision/vector.ts
+          imports:
+            - add
+            - cross
+            - dot
+            - scale
+            - sub
+            - unit
+          typeOnly: false
+        - file: functions/src/dynamics/solver.ts
+          imports:
+            - tangents
+            - JointResponse
+            - Row
+          typeOnly: false
+        - file: functions/src/joints/coordinates.ts
+          imports:
+            - rotate
+            - rotationError
+          typeOnly: false
+      exports:
+        - AxisImpulses
+        - axisPass
+        - AxisPass
+        - AxisResponse
+        - hasAxis
+        - checkedAxis
+        - bearingTorque
+        - bearingBasis
+        - axisReaction
+        - seedAxis
+        - rememberAxis
     functions/src/box-contact-events.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -1219,6 +1275,56 @@ modules:
           typeOnly: false
       exports:
         - deferredSweeps
+    functions/src/box-drive-impulse.ts:
+      externalDependencies:
+        - '@danielsimonjr/mathts-functions'
+      nodeDependencies: []
+      internalDependencies:
+        - file: core/src/index.ts
+          imports:
+            - JointRecord
+            - World
+          typeOnly: true
+        - file: functions/src/box-axis-impulse.ts
+          imports:
+            - bearingBasis
+            - bearingTorque
+            - AxisPass
+          typeOnly: false
+        - file: functions/src/collision/pose.ts
+          imports:
+            - bodyPose
+          typeOnly: false
+        - file: functions/src/collision/vector.ts
+          imports:
+            - add
+            - cross
+            - dot
+            - scale
+            - sub
+            - unit
+          typeOnly: false
+        - file: functions/src/dynamics/solver.ts
+          imports:
+            - JointResponse
+            - Row
+          typeOnly: true
+        - file: functions/src/joints/coordinates.ts
+          imports:
+            - rotate
+            - sphereCoordinates
+            - wheelCoordinates
+          typeOnly: false
+      exports:
+        - drivePass
+        - DrivePass
+        - DriveResponse
+        - driveSize
+        - checkedDrive
+        - editDrive
+        - driveReaction
+        - seedDrive
+        - rememberDrive
     functions/src/box-events.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -1403,6 +1509,24 @@ modules:
             - getJoint
             - removeJoint
             - replaceJoint
+          typeOnly: false
+        - file: functions/src/box-axis-impulse.ts
+          imports:
+            - axisPass
+            - axisReaction
+            - checkedAxis
+            - hasAxis
+            - AxisImpulses
+            - AxisResponse
+          typeOnly: false
+        - file: functions/src/box-drive-impulse.ts
+          imports:
+            - checkedDrive
+            - drivePass
+            - driveReaction
+            - driveSize
+            - editDrive
+            - DriveResponse
           typeOnly: false
         - file: functions/src/joints/weld-pass.ts
           imports:
@@ -4486,6 +4610,8 @@ modules:
           typeOnly: false
         - file: functions/src/continuum/spatial-inertia.ts
           imports:
+            - coupledVelocity
+            - nodeMomentum
             - rotaryMomentum
             - rotaryVelocity
           typeOnly: false
@@ -5256,6 +5382,10 @@ modules:
             - scalar
             - vector
           typeOnly: false
+        - file: functions/src/continuum/tapered-beam.ts
+          imports:
+            - beamProfile
+          typeOnly: false
         - file: functions/src/continuum/timoshenko.ts
           imports:
             - beamShear
@@ -5664,6 +5794,16 @@ modules:
             - BeamShear
             - BeamSectionResult
           typeOnly: true
+        - file: functions/src/continuum/tapered-beam.ts
+          imports:
+            - profileMatrices
+            - profileSection
+            - BeamProfile
+          typeOnly: false
+        - file: functions/src/continuum/tapered-beam.ts
+          imports:
+            - BeamProfile
+          typeOnly: true
         - file: functions/src/continuum/beam-geometry.ts
           imports:
             - beamGeometry
@@ -5698,7 +5838,9 @@ modules:
       exports:
         - BeamShear
         - BeamSectionResult
+        - BeamProfile
         - FrameNode
+        - BeamSectionProperties
         - BeamElement
         - FrameOptions
         - Frame
@@ -5986,6 +6128,7 @@ modules:
             - SparseSpatialBeam
             - SparseSpatialBeamResponse
             - SpatialBeam
+            - SpatialBeamInertia
             - SpatialBeamNode
             - SpatialBeamOptions
             - SpatialBeamResponse
@@ -5996,6 +6139,7 @@ modules:
             - solveSparseSpatialBeam
             - solveSpatialBeam
             - sparseSpatialBeamResponse
+            - spatialBeamInertia
             - spatialBeamResponse
             - spatialBeamRotation
             - spatialBeamSection
@@ -6148,6 +6292,8 @@ modules:
         - file: functions/src/continuum/frame.ts
           imports:
             - BeamElement
+            - BeamProfile
+            - BeamSectionProperties
             - BeamSectionResult
             - BeamShear
             - Frame
@@ -8699,11 +8845,27 @@ modules:
         - file: functions/src/continuum/spatial-inertia.ts
           imports:
             - shellKinetic
+            - rotaryVelocity
+            - rotaryMomentum
+            - firstMoment
+            - nodeMomentum
+          typeOnly: false
+        - file: functions/src/collision/vector.ts
+          imports:
+            - add
+            - cross
+            - dot
           typeOnly: false
         - file: functions/src/continuum/timoshenko.ts
           imports:
             - sectionResult
             - BeamSectionResult
+          typeOnly: false
+        - file: functions/src/continuum/tapered-beam.ts
+          imports:
+            - addOffsetInertia
+            - profileLump
+            - profileSection
           typeOnly: false
         - file: functions/src/continuum/beam-geometry.ts
           imports:
@@ -8741,6 +8903,8 @@ modules:
         - createSpatialBeam
         - createSparseSpatialBeam
         - spatialBeamRotation
+        - SpatialBeamInertia
+        - spatialBeamInertia
         - spatialBeamResponse
         - sparseSpatialBeamResponse
         - solveSpatialBeam
@@ -8753,6 +8917,10 @@ modules:
         - '@danielsimonjr/mathts-functions'
       nodeDependencies: []
       internalDependencies:
+        - file: functions/src/continuum/tapered-beam.ts
+          imports:
+            - BeamProfile
+          typeOnly: true
         - file: functions/src/continuum/timoshenko.ts
           imports:
             - BeamShear
@@ -8795,6 +8963,10 @@ modules:
         - shellKinetic
         - addRotaryInertia
         - rotaryVelocity
+        - firstMoment
+        - nodeMomentum
+        - coupledVelocity
+        - addMassCoupling
     functions/src/continuum/spatial-linear.ts:
       externalDependencies:
         - '@danielsimonjr/mathts-functions'
@@ -9025,6 +9197,9 @@ modules:
       internalDependencies:
         - file: functions/src/continuum/spatial-inertia.ts
           imports:
+            - addMassCoupling
+            - firstMoment
+            - nodeMomentum
             - addRotaryInertia
             - rotaryMomentum
           typeOnly: false
@@ -9162,6 +9337,34 @@ modules:
         - tetraStressAt
         - StructuralMode
         - structureModes
+    functions/src/continuum/tapered-beam.ts:
+      externalDependencies:
+        - '@danielsimonjr/mathts-functions'
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/world/validate.ts
+          imports:
+            - readValue
+          typeOnly: false
+        - file: functions/src/continuum/common.ts
+          imports:
+            - scalar
+          typeOnly: false
+        - file: functions/src/continuum/frame.ts
+          imports:
+            - BeamSectionProperties
+          typeOnly: true
+        - file: functions/src/continuum/timoshenko.ts
+          imports:
+            - BeamSectionResult
+          typeOnly: true
+      exports:
+        - BeamProfile
+        - beamProfile
+        - profileMatrices
+        - profileLump
+        - addOffsetInertia
+        - profileSection
     functions/src/continuum/timoshenko.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -9379,6 +9582,22 @@ modules:
             - JointHandle
             - World
           typeOnly: false
+        - file: functions/src/box-axis-impulse.ts
+          imports:
+            - axisPass
+            - rememberAxis
+            - seedAxis
+            - AxisPass
+            - AxisResponse
+          typeOnly: false
+        - file: functions/src/box-drive-impulse.ts
+          imports:
+            - drivePass
+            - rememberDrive
+            - seedDrive
+            - DrivePass
+            - DriveResponse
+          typeOnly: false
         - file: functions/src/joints/weld-pass.ts
           imports:
             - weldPass
@@ -9421,7 +9640,7 @@ modules:
         - box3DJointEvents
         - orderedJoint
         - OrderedResponse
-        - PlanarDriveData
+        - BoxDriveData
         - OrderedGraph
     functions/src/dynamics/box-settings.ts:
       externalDependencies: []
@@ -10048,6 +10267,11 @@ modules:
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
+        - file: functions/src/fmi/intermediate.ts
+          imports:
+            - intermediateStep
+            - Fmi3IntermediateUpdate
+          typeOnly: false
         - file: functions/src/fmi/description.ts
           imports:
             - Fmi3Description
@@ -10273,6 +10497,15 @@ modules:
           imports:
             - Fmi3CoSimulationSettings
           typeOnly: true
+        - file: functions/src/fmi/intermediate.ts
+          imports:
+            - fmi3IntermediateReferences
+            - Fmi3IntermediateBinding
+            - Fmi3IntermediatePoint
+            - Fmi3IntermediateSample
+            - Fmi3IntermediateResponse
+            - Fmi3IntermediateUpdate
+          typeOnly: false
       exports:
         - Fmi3Component
         - Fmi3Instance
@@ -10300,10 +10533,20 @@ modules:
         - Fmi2Instance
         - stepFmiWorld
         - Fmi3CoSimulationSettings
+        - fmi3IntermediateReferences
+        - Fmi3IntermediateBinding
+        - Fmi3IntermediatePoint
+        - Fmi3IntermediateSample
+        - Fmi3IntermediateResponse
+        - Fmi3IntermediateUpdate
     functions/src/fmi/instance.ts:
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
+        - file: functions/src/fmi/intermediate.ts
+          imports:
+            - Fmi3IntermediateBinding
+          typeOnly: true
         - file: functions/src/fmi/description.ts
           imports:
             - valueCount
@@ -10321,6 +10564,32 @@ modules:
         - readValue
         - readArrayValue
         - setter
+    functions/src/fmi/intermediate.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/fmi/description.ts
+          imports:
+            - Fmi3Description
+            - Fmi3Variable
+          typeOnly: true
+        - file: functions/src/fmi/instance.ts
+          imports:
+            - readArrayValue
+            - readValue
+            - setter
+            - Fmi3Instance
+            - Fmi3Step
+            - Fmi3Values
+          typeOnly: false
+      exports:
+        - Fmi3IntermediatePoint
+        - Fmi3IntermediateBinding
+        - Fmi3IntermediateSample
+        - Fmi3IntermediateResponse
+        - Fmi3IntermediateUpdate
+        - fmi3IntermediateReferences
+        - intermediateStep
     functions/src/fmi/schedule.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -10437,6 +10706,61 @@ modules:
         - MagneticElements
         - geomagneticField
         - readGeomagneticField
+    functions/src/hydraulic-links.ts:
+      externalDependencies:
+        - '@danielsimonjr/mathts-functions'
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/continuum/common.ts
+          imports:
+            - fields
+            - scalar
+          typeOnly: false
+      exports:
+        - HydraulicLink
+        - HydraulicLinkReport
+        - Orifice
+        - throttlePort
+        - flow
+        - Edge
+        - linkEdges
+        - resolveHydraulicLinks
+        - ChamberEquation
+        - solveLinks
+    functions/src/hydraulic-rail.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/continuum/common.ts
+          imports:
+            - fields
+            - scalar
+          typeOnly: false
+        - file: functions/src/hydraulic-links.ts
+          imports:
+            - flow
+            - Edge
+            - ChamberEquation
+            - HydraulicLinkReport
+          typeOnly: false
+        - file: functions/src/hydraulics.ts
+          imports:
+            - HydraulicOptions
+            - HydraulicReliefValve
+          typeOnly: true
+      exports:
+        - HydraulicRailOptions
+        - HydraulicRailState
+        - HydraulicRail
+        - HydraulicRailDrive
+        - HydraulicRailReport
+        - valveSettings
+        - valvePort
+        - stepSpool
+        - reliefValve
+        - checkRail
+        - checkRailDrive
+        - connectRail
     functions/src/hydraulic-step.ts:
       externalDependencies:
         - '@danielsimonjr/mathts-functions'
@@ -10468,10 +10792,21 @@ modules:
           imports:
             - getHydraulicMotion
             - hydraulicResponse
-            - stepHydraulicActuator
+            - stepHydraulicNetwork
+            - HydraulicLink
+            - HydraulicRailDrive
             - HydraulicAttachment
             - HydraulicOptions
             - HydraulicState
+          typeOnly: false
+        - file: functions/src/hydraulic-rail.ts
+          imports:
+            - checkRailDrive
+          typeOnly: false
+        - file: functions/src/hydraulic-links.ts
+          imports:
+            - linkEdges
+            - resolveHydraulicLinks
           typeOnly: false
         - file: functions/src/scenario.ts
           imports:
@@ -10490,6 +10825,7 @@ modules:
         - HydraulicDrive
         - HydraulicSolveOptions
         - stepHydraulicWorld
+        - ScenarioHydraulicSolveOptions
         - stepScenarioHydraulics
     functions/src/hydraulics.ts:
       externalDependencies: []
@@ -10532,6 +10868,25 @@ modules:
             - getBodyType
             - isBodyEnabled
           typeOnly: false
+        - file: functions/src/hydraulic-links.ts
+          imports:
+            - flow
+            - linkEdges
+            - solveLinks
+            - throttlePort
+            - HydraulicLink
+            - ChamberEquation
+            - Orifice
+          typeOnly: false
+        - file: functions/src/hydraulic-rail.ts
+          imports:
+            - connectRail
+            - reliefValve
+            - stepSpool
+            - valvePort
+            - valveSettings
+            - HydraulicRailDrive
+          typeOnly: false
         - file: functions/src/world/planar.ts
           imports:
             - readWorldVector
@@ -10540,7 +10895,27 @@ modules:
           imports:
             - readValue
           typeOnly: false
+        - file: functions/src/hydraulic-rail.ts
+          imports:
+            - HydraulicRail
+            - HydraulicRailOptions
+            - HydraulicRailState
+            - HydraulicRailDrive
+            - HydraulicRailReport
+          typeOnly: true
+        - file: functions/src/hydraulic-links.ts
+          imports:
+            - HydraulicLink
+            - HydraulicLinkReport
+          typeOnly: true
       exports:
+        - HydraulicRail
+        - HydraulicRailOptions
+        - HydraulicRailState
+        - HydraulicRailDrive
+        - HydraulicRailReport
+        - HydraulicLink
+        - HydraulicLinkReport
         - HydraulicReliefValve
         - HydraulicOptions
         - HydraulicState
@@ -10548,6 +10923,8 @@ modules:
         - HydraulicAttachment
         - hydraulicResponse
         - stepHydraulicActuator
+        - HydraulicCircuit
+        - stepHydraulicNetwork
         - getHydraulicMotion
         - applyHydraulicActuator
     functions/src/index.ts:
@@ -11003,6 +11380,10 @@ modules:
         - file: functions/src/world/targets.ts
           imports:
             - setKinematicTarget
+            - getNextBodyOriginPose
+            - setKinematicOriginTarget
+            - getKinematicMotion
+            - KinematicOriginTarget
           typeOnly: false
         - file: functions/src/continuum/index.ts
           imports:
@@ -11050,6 +11431,8 @@ modules:
             - AncfQuadraticBeamNode
             - AncfQuadraticBeamOptions
             - BeamElement
+            - BeamProfile
+            - BeamSectionProperties
             - BeamSectionResult
             - BeamShear
             - CohesiveInterface
@@ -11205,6 +11588,7 @@ modules:
             - SparseSpatialSolverOptions
             - SparseStructure
             - SpatialBeam
+            - SpatialBeamInertia
             - SpatialBeamNode
             - SpatialBeamOptions
             - SpatialBeamResponse
@@ -11370,6 +11754,7 @@ modules:
             - sparseSpatialBeamResponse
             - sparseSpatialShellResponse
             - sparseStructureModes
+            - spatialBeamInertia
             - spatialBeamResponse
             - spatialBeamRotation
             - spatialBeamSection
@@ -11891,24 +12276,35 @@ modules:
             - getTrackSuspensionState
             - setTrackBogiePreload
             - setTrackPreload
+            - trackBogieHydraulicAttachment
             - trackShoePoses
           typeOnly: false
         - file: functions/src/hydraulics.ts
           imports:
             - HydraulicAttachment
+            - HydraulicCircuit
+            - HydraulicLink
+            - HydraulicLinkReport
             - HydraulicMotion
             - HydraulicOptions
+            - HydraulicRail
+            - HydraulicRailDrive
+            - HydraulicRailOptions
+            - HydraulicRailReport
+            - HydraulicRailState
             - HydraulicReliefValve
             - HydraulicState
             - applyHydraulicActuator
             - getHydraulicMotion
             - hydraulicResponse
             - stepHydraulicActuator
+            - stepHydraulicNetwork
           typeOnly: false
         - file: functions/src/hydraulic-step.ts
           imports:
             - HydraulicDrive
             - HydraulicSolveOptions
+            - ScenarioHydraulicSolveOptions
             - stepHydraulicWorld
             - stepScenarioHydraulics
           typeOnly: false
@@ -12109,6 +12505,11 @@ modules:
             - Fmi3ExchangeDescription
             - Fmi3Experiment
             - Fmi3Instance
+            - Fmi3IntermediateBinding
+            - Fmi3IntermediatePoint
+            - Fmi3IntermediateResponse
+            - Fmi3IntermediateSample
+            - Fmi3IntermediateUpdate
             - Fmi3Interval
             - Fmi3ModelExchange
             - Fmi3Port
@@ -12127,6 +12528,7 @@ modules:
             - FmiEventUpdate
             - FmiExchangeSettings
             - FmiXmlNode
+            - fmi3IntermediateReferences
             - parseFmi2Description
             - parseFmi3Description
             - parseFmi3ModelExchangeDescription
@@ -12354,6 +12756,10 @@ modules:
         - WindLoad
         - WindOptions
         - setKinematicTarget
+        - getNextBodyOriginPose
+        - setKinematicOriginTarget
+        - getKinematicMotion
+        - KinematicOriginTarget
         - stepContinuous
         - ContinuousImpact
         - ContinuousOptions
@@ -12958,7 +13364,7 @@ modules:
           imports:
             - orderedJoint
             - OrderedResponse
-            - PlanarDriveData
+            - BoxDriveData
           typeOnly: false
         - file: functions/src/collision/pose.ts
           imports:
@@ -14782,10 +15188,15 @@ modules:
             - setShellTireState
             - ShellTireState
           typeOnly: false
+        - file: functions/src/hydraulic-rail.ts
+          imports:
+            - checkRail
+          typeOnly: false
         - file: functions/src/hydraulics.ts
           imports:
             - hydraulicResponse
             - HydraulicState
+            - HydraulicRailState
           typeOnly: false
       exports:
         - snapshotScenario
@@ -14795,6 +15206,11 @@ modules:
         - yaml
       nodeDependencies: []
       internalDependencies:
+        - file: functions/src/world/targets.ts
+          imports:
+            - setKinematicOriginTarget
+            - KinematicOriginTarget
+          typeOnly: false
         - file: functions/src/shell-tire.ts
           imports:
             - createShellTire
@@ -14835,6 +15251,18 @@ modules:
             - HydraulicAttachment
             - HydraulicOptions
             - HydraulicState
+            - HydraulicLink
+            - HydraulicRail
+            - HydraulicRailState
+          typeOnly: false
+        - file: functions/src/hydraulic-rail.ts
+          imports:
+            - checkRail
+          typeOnly: false
+        - file: functions/src/hydraulic-links.ts
+          imports:
+            - linkEdges
+            - resolveHydraulicLinks
           typeOnly: false
         - file: functions/src/soft-scenario.ts
           imports:
@@ -15881,6 +16309,7 @@ modules:
             - getTrackSuspensionState
             - setTrackBogiePreload
             - setTrackPreload
+            - trackBogieHydraulicAttachment
           typeOnly: false
         - file: functions/src/track-drive.ts
           imports:
@@ -17414,7 +17843,7 @@ modules:
           typeOnly: false
         - file: functions/src/dynamics/box-planar.ts
           imports:
-            - PlanarDriveData
+            - BoxDriveData
           typeOnly: true
         - file: functions/src/box-inertia.ts
           imports:
@@ -17749,6 +18178,10 @@ modules:
             - groupsMatch
             - aabbOverlap
           typeOnly: false
+        - file: functions/src/world/targets.ts
+          imports:
+            - targetRotationAt
+          typeOnly: false
         - file: functions/src/collision/pose.ts
           imports:
             - bodyPose
@@ -17926,8 +18359,7 @@ modules:
         - disabledSlot
         - activeCollider
     functions/src/world/island-step.ts:
-      externalDependencies:
-        - '@danielsimonjr/mathts-functions'
+      externalDependencies: []
       nodeDependencies: []
       internalDependencies:
         - file: core/src/index.ts
@@ -17943,6 +18375,10 @@ modules:
         - file: functions/src/collision/contacts.ts
           imports:
             - planContacts
+          typeOnly: false
+        - file: functions/src/world/targets.ts
+          imports:
+            - targetRotationAt
           typeOnly: false
         - file: functions/src/collision/pose.ts
           imports:
@@ -18032,6 +18468,8 @@ modules:
         - getBodyMassFrame
         - originPose
         - getBodyOriginPose
+        - targetOrigin
+        - solverPose
         - setBodyOriginPose
         - getColliderPlacement
         - authoredPlacement
@@ -18432,6 +18870,16 @@ modules:
         - '@danielsimonjr/mathts-functions'
       nodeDependencies: []
       internalDependencies:
+        - file: functions/src/world/mass-frame.ts
+          imports:
+            - solverPose
+            - targetOrigin
+          typeOnly: false
+        - file: functions/src/world/validate.ts
+          imports:
+            - requireRecord
+            - rejectUnknownKeys
+          typeOnly: false
         - file: core/src/index.ts
           imports:
             - BODY_TYPES
@@ -18445,6 +18893,9 @@ modules:
           typeOnly: false
         - file: functions/src/collision/vector.ts
           imports:
+            - add
+            - cross
+            - length
             - scale
             - sub
             - neg
@@ -18464,6 +18915,11 @@ modules:
           typeOnly: false
       exports:
         - setKinematicTarget
+        - KinematicOriginTarget
+        - getNextBodyOriginPose
+        - setKinematicOriginTarget
+        - getKinematicMotion
+        - targetRotationAt
         - startTargets
         - finishTargets
     functions/src/world/validate.ts:
@@ -19354,6 +19810,36 @@ modules:
             - rotationError
           typeOnly: false
       exports: []
+    functions/tests/beam-mass.test.ts:
+      externalDependencies:
+        - '@danielsimonjr/mathts-functions'
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - createFrame
+            - frameEnergy
+            - solveFrame
+            - stepFrame
+            - frameSection
+            - createSpatialBeam
+            - createSparseSpatialBeam
+            - spatialBeamInertia
+            - spatialBeamResponse
+            - spatialBeamRotation
+            - solveSpatialBeam
+            - solveSparseSpatialBeam
+            - stepSpatialBeam
+            - stepSparseSpatialBeam
+            - stepAdaptive
+            - serializeContinuum
+            - loadContinuum
+            - BeamElement
+            - BeamSectionProperties
+          typeOnly: false
+      exports: []
     functions/tests/body-ccd.test.ts:
       externalDependencies:
         - bun:test
@@ -19779,6 +20265,57 @@ modules:
             - seekFrame
             - step
             - JointTypeName
+          typeOnly: false
+      exports: []
+    functions/tests/box-loaded-axis.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - checksum
+            - createWasmStepper
+            - decodeBoxSnapshot
+            - getAngularVelocity
+            - getJointReaction
+            - getLinearVelocity
+            - getPosition
+            - replayBoxCommands
+            - seekFrame
+            - step
+            - BoxJointState
+          typeOnly: false
+        - file: functions/tests/box-frame.ts
+          imports:
+            - commandsAfterFrame
+          typeOnly: false
+      exports: []
+    functions/tests/box-loaded-drives.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - checksum
+            - createWasmStepper
+            - decodeBoxSnapshot
+            - getAngularVelocity
+            - getJointReaction
+            - getLinearVelocity
+            - getPosition
+            - replayBoxCommands
+            - replayBoxRecording
+            - seekFrame
+            - step
+            - BoxJointState
+          typeOnly: false
+        - file: functions/tests/box-frame.ts
+          imports:
+            - commandsAfterFrame
           typeOnly: false
       exports: []
     functions/tests/box-mass.test.ts:
@@ -20947,6 +21484,29 @@ modules:
             - ColliderHandle
           typeOnly: false
       exports: []
+    functions/tests/collision-kernels.test.ts:
+      externalDependencies:
+        - '@danielsimonjr/mathts-functions'
+        - bun:test
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/collision/vector.ts
+          imports:
+            - add
+            - cross
+            - dot
+            - scale
+            - sub
+            - length
+            - unit
+          typeOnly: false
+        - file: functions/src/collision/pose.ts
+          imports:
+            - makePose
+            - directionToWorld
+            - directionToLocal
+          typeOnly: false
+      exports: []
     functions/tests/collision-properties.test.ts:
       externalDependencies:
         - bun:test
@@ -21837,6 +22397,25 @@ modules:
             - FmiXmlNode
           typeOnly: false
       exports: []
+    functions/tests/fmi-intermediate.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - fmi3IntermediateReferences
+            - parseFmi3Description
+            - startFmi3
+            - Fmi3Instance
+            - Fmi3IntermediateBinding
+            - Fmi3IntermediatePoint
+            - Fmi3IntermediateUpdate
+            - Fmi3Session
+            - Fmi3Step
+            - FmiXmlNode
+          typeOnly: false
+      exports: []
     functions/tests/fmi-schedule.test.ts:
       externalDependencies:
         - bun:test
@@ -22139,6 +22718,62 @@ modules:
             - runPhysicsJob
             - SolverWorker
             - ShapeDescriptor
+          typeOnly: false
+      exports: []
+    functions/tests/hydraulic-links.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - addBody
+            - applyForce
+            - applyScenarioHydraulic
+            - createArticulatedTrack
+            - createWasmStepper
+            - createWorld
+            - getAngularVelocity
+            - getHydraulicMotion
+            - getLinearVelocity
+            - getMass
+            - getTrackBogieState
+            - loadScenario
+            - removeBody
+            - restoreScenario
+            - serializeScenario
+            - snapshotScenario
+            - stepHydraulicActuator
+            - stepHydraulicNetwork
+            - stepHydraulicWorld
+            - stepScenarioHydraulics
+            - trackBogieHydraulicAttachment
+            - HydraulicCircuit
+            - HydraulicLink
+          typeOnly: false
+      exports: []
+    functions/tests/hydraulic-rail.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - applyForce
+            - applyScenarioHydraulic
+            - createWasmStepper
+            - loadScenario
+            - restoreScenario
+            - serializeScenario
+            - snapshotScenario
+            - stepHydraulicNetwork
+            - stepHydraulicWorld
+            - stepScenarioHydraulics
+            - HydraulicCircuit
+            - HydraulicRailDrive
+            - HydraulicRailReport
           typeOnly: false
       exports: []
     functions/tests/hydraulic-step.test.ts:
@@ -22458,6 +23093,39 @@ modules:
             - BodyHandle
             - JointDescriptor
             - World
+          typeOnly: false
+      exports: []
+    functions/tests/kinematic-origin.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - box2DContactHooks
+            - addBody
+            - addCollider
+            - createWorld
+            - createWasmStepper
+            - getBodyOriginPose
+            - getNextBodyOriginPose
+            - getPosition
+            - getKinematicMotion
+            - setKinematicOriginTarget
+            - setKinematicTarget
+            - setBodyType
+            - getMass
+            - setBodyEnabled
+            - setColliderPoses
+            - step
+            - stepContinuous
+            - setBodySolverOptions
+            - snapshot
+            - restore
+            - checksum
+            - removeBody
+            - loadScenario
           typeOnly: false
       exports: []
     functions/tests/laminate.test.ts:
@@ -25733,6 +26401,37 @@ modules:
             - ContactSimplexCache
           typeOnly: false
       exports: []
+    functions/tests/tapered-beam.test.ts:
+      externalDependencies:
+        - '@danielsimonjr/mathts-functions'
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - createFrame
+            - solveFrame
+            - frameSection
+            - frameEnergy
+            - frameModes
+            - stepFrame
+            - createSpatialBeam
+            - createSparseSpatialBeam
+            - spatialBeamResponse
+            - spatialBeamSection
+            - spatialBeamRotation
+            - solveSpatialBeam
+            - solveSparseSpatialBeam
+            - stepSpatialBeam
+            - stepSparseSpatialBeam
+            - stepAdaptive
+            - loadContinuum
+            - serializeContinuum
+            - BeamSectionProperties
+            - BeamElement
+          typeOnly: false
+      exports: []
     functions/tests/tensor.test.ts:
       externalDependencies:
         - bun:test
@@ -27396,6 +28095,12 @@ modules:
       internalDependencies:
         - file: functions/src/index.ts
           imports:
+            - Fmi3IntermediateUpdate
+            - fmi3IntermediateReferences
+            - getNextBodyOriginPose
+            - setKinematicOriginTarget
+            - getKinematicMotion
+            - KinematicOriginTarget
             - Fmi3CoSimulationSettings
             - ColliderHandle
             - ColliderPoseEdit
@@ -27655,6 +28360,8 @@ modules:
         - activateController
         - monitorParts
         - eventController
+        - configureSampler
+        - platformStep
     tests/engine.test.ts:
       externalDependencies:
         - vitest
@@ -27910,6 +28617,19 @@ modules:
             - ancfBeamPoint
             - ancfBeamMoment
             - sparseAncfBeamResponse
+          typeOnly: false
+      exports: []
+    examples/beam-mass.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - createFrame
+            - createSparseSpatialBeam
+            - solveFrame
+            - spatialBeamInertia
+            - stepAdaptive
           typeOnly: false
       exports: []
     examples/benchmark-broadphase.mjs:
@@ -28206,6 +28926,24 @@ modules:
           typeOnly: false
       exports:
         - verifyFmiEvents
+    examples/fmi-intermediate-wasm.mjs:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies: []
+      exports:
+        - logMessage
+        - intermediateUpdate
+        - bindIntermediate
+    examples/fmi-intermediate.mjs:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - startFmi3
+          typeOnly: false
+      exports:
+        - sampleBall
     examples/fmi-native-state.mjs:
       externalDependencies: []
       nodeDependencies: []
@@ -28261,6 +28999,10 @@ modules:
       nodeDependencies:
         - node:path
       internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - fmi3IntermediateReferences
+          typeOnly: false
         - file: examples/fmi-native-state.mjs
           imports:
             - cString
@@ -28794,6 +29536,22 @@ modules:
             - stepSpatialShell
           typeOnly: false
       exports: []
+    examples/tapered-beam.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - createFrame
+            - createSparseSpatialBeam
+            - frameSection
+            - solveFrame
+            - solveSparseSpatialBeam
+            - spatialBeamSection
+            - stepSparseSpatialBeam
+            - BeamSectionProperties
+          typeOnly: false
+      exports: []
     examples/timoshenko.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -28905,38 +29663,38 @@ modules:
       internalDependencies: []
       exports: []
 statistics:
-  totalTypeScriptFiles: 720
-  totalSourceFiles: 720
+  totalTypeScriptFiles: 739
+  totalSourceFiles: 739
   totalModules: 5
-  totalLinesOfCode: 168135
-  totalExports: 3009
+  totalLinesOfCode: 173276
+  totalExports: 3106
   entryRoots: 2
-  reachableFiles: 311
+  reachableFiles: 317
   dormantFiles: 6
   orphanedFiles: 6
   testOnlyFiles: 0
-  runtimeCircularDeps: 293
-  typeOnlyCircularDeps: 4385
-  totalTypeOnlyImports: 446
+  runtimeCircularDeps: 295
+  typeOnlyCircularDeps: 4617
+  totalTypeOnlyImports: 460
   noImporterFileCount: 6
   unusedExportsCount: 17
   circularDepsTruncated: false
   runtimeCyclicComponents: 2
-  typeOnlyCyclicComponents: 19
-  runtimeFilesInCycles: 24
-  typeOnlyFilesInCycles: 131
+  typeOnlyCyclicComponents: 21
+  runtimeFilesInCycles: 26
+  typeOnlyFilesInCycles: 138
   totalClasses: 20
-  totalInterfaces: 662
-  totalFunctions: 1298
+  totalInterfaces: 685
+  totalFunctions: 1349
   totalTypeGuards: 11
   totalEnums: 0
-  totalConstants: 123
-  totalReExports: 816
+  totalConstants: 125
+  totalReExports: 834
 reachability:
   roots:
     - core/src/index.ts
     - functions/src/index.ts
-  reachableCount: 311
+  reachableCount: 317
   dormantCount: 6
   orphaned:
     - assembly/bench-constraints.mjs

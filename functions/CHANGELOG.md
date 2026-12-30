@@ -1,5 +1,28 @@
 # @danielsimonjr/physjs
 
+## 0.13.0
+
+### Minor Changes
+
+- 83cd69e: Compute distances and times of impact between two moving convex shapes. Find exit hits with hollow rays on live worlds and captured query indexes. Improve collinear capsule witnesses and endpoint casts.
+- 83cd69e: Model stress-free curved shell panels with bilinear surfaces, optional corner directors and cohesive offsets. Apply wind, drag and lift to live colliders and inspect the force application points.
+- 83cd69e: Record subscribed sensor visitors for retained frames. Optionally sample sensors after integration and include fast crossings up to the first solid impact in deferred Box replay.
+- 83cd69e: Solve spatial beams and shells with sparse LU and residual checks. Add load-dependent TMeasy wheel forces, rolling and aligning moments and restartable low-speed tread history.
+- 83cd69e: Hold collider mass or local principal inertia fixed across geometry edits. Add an optional first-vertex polar moment for planar triangles.
+- 83cd69e: Query mover planes, project translations and clip velocities in 2D and 3D. Collect pose and sleep notifications, events and solver results on rigid steps, including workers. Inspect accepted contacts and sensor visitors, or test a sensor at its current pose.
+- 83cd69e: Add sweep vetoes to continuous stepping and Box replay. Allow deferred impacts and default Box contact tuning to reproduce frame-end clipping, velocity retention and next-frame impulse response.
+- 83cd69e: Couple cylinder pressures and relief flow to constrained rigid motion. Solve finite-strain J2 plasticity on dense and sparse tetrahedral meshes with hardening, adaptive time stepping and reversible trial history.
+- 83cd69e: Track multiple turns on soft-cluster hinges, reuse joint impulses and checkpoint drive state. Import ROS SimpleTransmission bindings from URDF and read or control joint motion in actuator units.
+- 83cd69e: Couple URDF mimic joints with signed ratios and offsets in rigid and reduced systems. Integrate spatial beams and shells adaptively, including sparse systems and cohesive damage. Retry zero-time collisions in deferred Box replay using the moving shape and the target geometry.
+- 83cd69e: Replay moving Box2D and Box3D surfaces with 64-bit material IDs, optional friction and restitution callbacks, surface history and Box3D ray hit IDs. Allow contact hooks to add relative surface velocity.
+- 83cd69e: Replay singular Box3D rotational inertia and apply cached world inertia to joint and contact constraints until the end of the frame.
+
+### Patch Changes
+
+- Updated dependencies [83cd69e]
+- Updated dependencies [83cd69e]
+  - @danielsimonjr/physjs-core@0.12.0
+
 ## 0.12.0
 
 ### Minor Changes

@@ -173,6 +173,10 @@ export function inverseKinematics(
     }
     for (const loop of state.mimics ?? []) {
       const row = mimicGeometry(state, loop);
+      if (loop.backlash) {
+        if (Math.abs(row.error) <= loop.backlash) continue;
+        row.error -= Math.sign(row.error) * loop.backlash;
+      }
       const residual = Math.abs(row.error);
       if (state.links[loop.b]!.rotary) rotationError = Math.max(rotationError, residual);
       else positionError = Math.max(positionError, residual);

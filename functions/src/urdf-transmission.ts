@@ -1,5 +1,6 @@
 /** One independent actuator and joint, using ROS Control's signed reduction. */
 import { getJointCoordinate } from './joints/joints';
+import { getUrdfTransmissionState } from './urdf-coupled';
 import type { UrdfRobot } from './urdf';
 import { driveUrdfMotor, type UrdfMotorCommand } from './urdf-motor';
 import { rejectUnknownKeys, requireRecord } from './world/validate';
@@ -63,14 +64,31 @@ export function transmissionToActuator(
   };
 }
 
+function pairedActuator(robot: UrdfRobot, actuator: string) {
+  for (const tx of robot.coupledTransmissions?.values() ?? []) {
+    const index = tx.actuators.indexOf(actuator);
+    if (index >= 0) return { tx, index };
+  }
+  return undefined;
+}
+
 function transmission(robot: UrdfRobot, actuator: string) {
   const tx = robot.transmissions.get(actuator);
+  if (!tx && pairedActuator(robot, actuator))
+    throw new RangeError('paired actuators require commandUrdfTransmission');
   if (!tx) throw new RangeError('unknown URDF actuator ' + actuator);
   return tx;
 }
 
 /** Read the position and speed of the named actuator. */
 export function getUrdfActuatorCoordinate(robot: UrdfRobot, actuator: string) {
+  const paired = pairedActuator(robot, actuator);
+  if (paired) {
+    const { position, speed } = getUrdfTransmissionState(robot, paired.tx.name).actuators[
+      paired.index
+    ]!;
+    return { position, speed };
+  }
   const tx = transmission(robot, actuator);
   const handle = robot.joints.get(tx.joint);
   if (handle === undefined) throw new RangeError('missing URDF transmission joint');

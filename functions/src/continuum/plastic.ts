@@ -3,12 +3,7 @@ import { dot, sub } from '../collision/vector';
 import { fields, finite, scalar, vector } from './common';
 import { solveNonlinear, solveSparseNonlinear } from './nonlinear';
 import { Triplets } from './sparse-solver';
-import {
-  solvePlasticLU,
-  type SparsePlasticSolverOptions,
-  type SparsePlasticSolveResult,
-} from './plastic-linear';
-export type { SparsePlasticSolverOptions, SparsePlasticSolveResult } from './plastic-linear';
+import { solveSparseLU } from './sparse-lu';
 import {
   nonAssociated,
   plasticDilation,
@@ -19,7 +14,12 @@ import {
   type DruckerPragerResponse,
 } from './drucker-prager';
 export type { DruckerPragerOptions, DruckerPragerResponse } from './drucker-prager';
-import type { SolidSolveResult, SolidSolverOptions } from './solid';
+import type {
+  SolidSolveResult,
+  SolidSolverOptions,
+  SparseSolidSolverOptions,
+  SparseSolidSolveResult,
+} from './solid';
 import {
   createStructure,
   createSparseStructure,
@@ -30,6 +30,11 @@ import {
   type TetraElement,
   type TrussElement,
 } from './structure';
+
+/** Associated reference-volume flow uses MINRES. Non-associated flow and
+ * current-volume forces use sparse LU ordering and refinement controls. */
+export type SparsePlasticSolverOptions = SparseSolidSolverOptions;
+export type SparsePlasticSolveResult = SparseSolidSolveResult;
 
 /** Constitutive parameters for plastic deformation. */
 export interface PlasticMaterial {
@@ -490,8 +495,9 @@ function solveSparse(
   dt?: number
 ): SparsePlasticSolveResult {
   if (s.materials.some(nonAssociated)) {
-    const { report, history } = solvePlasticLU(
+    const { report, history } = solveSparseLU(
       s,
+      s.history,
       (u, prior, add) => assemble(s, u, prior, add),
       options,
       dt

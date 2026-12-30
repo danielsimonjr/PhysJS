@@ -1,43 +1,28 @@
-/** General sparse Newton corrections for non-associated flow or a current-volume force law. */
+/** Sparse Newton corrections for nonsymmetric force laws. */
 import { fields } from './common';
 import { solveNonlinear } from './nonlinear';
-import {
-  sparseSystem,
-  type SparseSpatialSolverOptions,
-  type SpatialAdd,
-  type SpatialLinearReport,
-} from './spatial-linear';
-import type { SparseSolidSolverOptions, SparseSolidSolveResult } from './solid';
-import type { SparseSolveReport } from './sparse-solver';
+import { sparseSystem, type SpatialAdd, type SpatialLinearReport } from './spatial-linear';
+import type { SparseSolidSolverOptions } from './solid';
 import type { Structure } from './structure';
 
-/** Associated reference-volume flow uses MINRES. Non-associated flow and
- * current-volume forces use sparse LU ordering and refinement controls. */
-export type SparsePlasticSolverOptions = SparseSolidSolverOptions & SparseSpatialSolverOptions;
-
-export interface SparsePlasticSolveResult extends SparseSolidSolveResult {
-  /** LU reports include the number of stored factor entries. Iterations
-   * count triangular solve pairs including any iterative refinement. */
-  readonly linear: readonly (SparseSolveReport & { readonly factorNonzeros?: number })[];
-}
-
-type Model<History> = Omit<Structure, 'type' | 'stiffness' | 'rest' | 'elements'> & {
-  readonly history: History;
-  readonly previousLoad: Float64Array;
-  readonly prescribed: Float64Array;
+type Model = Omit<Structure, 'type' | 'stiffness' | 'rest' | 'elements'> & {
+  readonly previousLoad?: Float64Array;
+  readonly prescribed?: Float64Array;
 };
 
 /** Assemble the full nonsymmetric free tangent, including inertia, and
  * backtrack on the residual alone. The caller owns the material history. */
-export function solvePlasticLU<History>(
-  model: Model<History>,
+export function solveSparseLU<History>(
+  model: Model,
+  initial: History,
   assemble: (
     u: Float64Array,
     prior: History,
     add: SpatialAdd
   ) => { internal: Float64Array; elements: History },
-  options: SparsePlasticSolverOptions,
-  dt?: number
+  options: SparseSolidSolverOptions,
+  dt?: number,
+  incrementalDynamics = false
 ) {
   fields('sparse solver', options, [
     'steps',
@@ -54,9 +39,10 @@ export function solvePlasticLU<History>(
   const { report, history } = solveNonlinear<History>(
     model,
     {
-      initial: model.history,
-      previousLoad: model.previousLoad,
-      prescribed: model.prescribed,
+      initial,
+      incrementalDynamics,
+      ...(model.previousLoad && { previousLoad: model.previousLoad }),
+      ...(model.prescribed && { prescribed: model.prescribed }),
       evaluate(u, prior) {
         const matrix = system(model.free.length);
         const { internal, elements } = assemble(u, prior, (row, col, v) => {

@@ -41,6 +41,8 @@ const settingsKeys = new Set([
   'surfaceVelocity',
   'enabled',
   'sensor',
+  'activeCollisionTypes',
+  'activeEvents',
   'collisionGroups',
   'solverGroups',
   'hitSpeedThreshold',
@@ -260,6 +262,7 @@ function shiftOf(world: World, a: VoxelGridRecord, b: VoxelGridRecord, stored?: 
   if (
     (u.enabled === false) !== (v.enabled === false) ||
     !!u.sensor !== !!v.sensor ||
+    u.activeCollisionTypes !== v.activeCollisionTypes ||
     (u.contactSkin ?? 0) !== (v.contactSkin ?? 0) ||
     !sameGroups('collisionGroups') ||
     !sameGroups('solverGroups')

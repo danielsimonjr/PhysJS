@@ -1,6 +1,6 @@
 # Ten-node tetrahedra
 
-Set `order: 2` on a tetrahedron to represent bending and curved boundaries. The same ten shape functions interpolate reference position and displacement. The element works in version 1 `structure`, `sparse-structure`, `solid` and `sparse-solid` scenarios, including static equilibrium, dynamics and modal analysis. The two hyperelastic models also support [adaptive integration](CONTINUUM.md#adaptive-implicit-dynamics). The default four-node tetrahedron remains available with `order: 1` or by omitting `order`.
+Set `order: 2` on a tetrahedron to represent bending and curved boundaries. The same ten shape functions interpolate reference position and displacement. The element works in version 1 `structure`, `sparse-structure`, `solid` and `sparse-solid` scenarios, including static equilibrium, dynamics and modal analysis. Dense and sparse nonlinear solids also support [adaptive integration](CONTINUUM.md#adaptive-implicit-dynamics). The default four-node tetrahedron remains available with `order: 1` or by omitting `order`.
 
 Run `bun run build` and `bun examples/quadratic-tetra.ts`. The [example](../../examples/quadratic-tetra.ts) solves two problems.
 
@@ -25,7 +25,7 @@ Use four corner nodes A, B, C, D followed by six edge nodes AB, BC, CA, AD, BD, 
 
 At coordinates (r, s, t), let L = (1 − r − s − t, r, s, t). Corner i has shape Lᵢ(2Lᵢ − 1) and edge ij has shape 4LᵢLⱼ. The reference map is X = Σ Nₐ Xₐ. The solver pulls each shape gradient back through the local reference Jacobian. The default 14-point positive rule integrates degree-five polynomials, including the cubic reference volume determinant. Stiffness for a curved map generally has a rational integrand. Check mesh convergence for strongly curved cells. The mass model distributes density times volume equally among the ten nodes. This preserves total mass but approximates rotational inertia and the center of mass.
 
-The determinant of a quadratic tetrahedron's Jacobian is a cubic over the parent tetrahedron. The solver bounds the entire polynomial by its Bernstein coefficients and subdivides intervals of uncertain sign. This rejects folds between integration points. Reference maps must have a consistent nonzero orientation. The hyperelastic solve also checks that the current to reference determinant ratio stays above 10⁻¹². The check conservatively rejects unresolved maps after 16 levels or 256 subdivisions. It does not detect overlap of distinct elements. Failed nonlinear increments leave the original state intact.
+The determinant of a quadratic tetrahedron's Jacobian is a cubic over the parent tetrahedron. The solver bounds the entire polynomial by its Bernstein coefficients and subdivides intervals of uncertain sign. This rejects folds between integration points. Reference maps must have a consistent nonzero orientation. The nonlinear solid solve also checks that the current to reference determinant ratio stays above 10⁻¹². The check conservatively rejects unresolved maps after 16 levels or 256 subdivisions. It does not detect overlap of distinct elements. Failed nonlinear increments leave the original state intact.
 
 ## Sampling and face loads
 
@@ -60,18 +60,18 @@ The [bending test](../../functions/tests/quadratic-bending.test.ts) splits each 
 
 Errors are maxima over nodal displacement components in one Bun run. The coarsest quadratic mesh already represents this exact field. The largest mesh has 729 nodes. Quadrature contributions are summed in each 30 × 30 element tangent before assembly into the global sparse matrix.
 
-The [element tests](../../functions/tests/quadratic-tetra.test.ts) check nonuniform energy, force and all 900 tangent entries for both hyperelastic laws, rigid rotation, adaptive accelerated translation, reversed orientation and pressure work. They also verify two independent solutions.
+The [element tests](../../functions/tests/quadratic-tetra.test.ts) check nonuniform energy, force and all 900 tangent entries for the neo-Hookean and Saint Venant–Kirchhoff laws, rigid rotation, adaptive accelerated translation, reversed orientation and pressure work. They also verify two independent solutions.
 
 - With only the x axis of AB free on a straight unit-axis tetrahedron, each squared gradient component of N_AB integrates to 16 V / 10. The axial stiffness is 16 V (λ + 4μ) / 10 = 6400 N/m for the sample material. The lumped mass is 0.05 kg. Dense and sparse linear and hyperelastic modes agree with √128000 / (2π) Hz. Halving the implicit midpoint step doubles the sample count from 8 to 16 to 32 over 5 ms. Both error ratios exceed 3.94, and the initial 0.0032 J is conserved.
 - The curved example has X = (r (1 + 0.8 s), s, t) m. Integrating 1 + 0.8 s gives 0.2 m³. For equal stretch a the compressible neo-Hookean law gives P = μ(a − 1/a) + 3λ log(a)/a on each axis. Solving P = −240 Pa predicts the measured stretch. A separate test compares every nodal pressure force to the negative derivative of pressure times volume.
 
 ## Chrono 10 convention
 
-The optional `quadraticConvention: 'chrono-10'` under **linear structure options** reproduces the reference stiffness and lumped mass conventions of [ChElementTetraCorot_10 in Chrono 10.0.0](https://github.com/projectchrono/chrono/blob/10.0.0/src/chrono/fea/ChElementTetraCorot_10.cpp). The default is `'isoparametric'`. Use the default to model the actual curvature. Hyperelastic solids always use the physical isoparametric map.
+The optional `quadraticConvention: 'chrono-10'` under **linear structure options** reproduces the reference stiffness and lumped mass conventions of [ChElementTetraCorot_10 in Chrono 10.0.0](https://github.com/projectchrono/chrono/blob/10.0.0/src/chrono/fea/ChElementTetraCorot_10.cpp). The default is `'isoparametric'`. Use the default to model the actual curvature. The neo-Hookean, Saint Venant–Kirchhoff and pointwise corotational laws always use the physical isoparametric map.
 
 In the native Jacobian the integer expression `1 / 4` vanishes. Relative to the isoparametric derivative this adds the straight corner map. The native gradient is scaled by two and the determinant weight by 1/8. Algebraically this gives the stiffness map obtained by halving every edge node's offset from the arithmetic midpoint. The four integration points permute (0.5854102, 0.1381966, 0.1381966, 0.1381966) with equal weights. Inertia uses the four-corner volume. In a curved cell, a displacement affine in physical space can therefore appear nonuniform to this stiffness law.
 
-The option changes initial stiffness, linear stress recovery and nodal mass, including self-weight. `tetraPoint`, face loading and `element.volume` always use the supplied reference geometry. `element.quadratic.massVolume` reports the volume used for inertia. PhysJS linear structures use a fixed reference frame. The option does not add Chrono's evolving corotational frame.
+The option changes initial stiffness, linear stress recovery and nodal mass, including self-weight. `tetraPoint`, face loading and `element.volume` always use the supplied reference geometry. `element.quadratic.massVolume` reports the volume used for inertia. PhysJS linear structures use a fixed reference frame. For an evolving rotation in a `solid` or `sparse-solid`, select [`material: 'corotational'` and `corotation: 'chrono-10'`](COROTATIONAL_SOLIDS.md#matching-the-chrono-10-corner-frame).
 
 ### Independent measurements
 

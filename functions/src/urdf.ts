@@ -18,7 +18,7 @@ import {
   type NumericInput,
   type ShapeDescriptor,
 } from '@danielsimonjr/physjs-core';
-import { mimicGraph, type JointMimic } from './joints/mimic';
+import { mimicGraph, type JointMimic, type ResolvedMimic } from './joints/mimic';
 import { colliderAabb } from './collision/broadphase';
 import { readMaterial } from './world/colliders';
 import { meshParts, type UrdfMesh } from './urdf-mesh';
@@ -34,6 +34,8 @@ import { getPosition, getRotation } from './world/bodies';
 import { readValue, rejectUnknownKeys } from './world/validate';
 
 import type { UrdfTransmission } from './urdf-transmission';
+import type { UrdfCoupledTransmission } from './urdf-coupled';
+export * from './urdf-coupled';
 export * from './urdf-transmission';
 export { commandUrdfMotor, type UrdfMotorCommand } from './urdf-motor';
 export { parseUrdfObj, parseUrdfStl, type UrdfMesh } from './urdf-mesh';
@@ -69,6 +71,8 @@ export interface UrdfOptions {
   readonly planarMode?: 'planar' | 'pointPlane';
   /** Select the actuated axes and stop conventions of ChParserURDF 10 for these joints. */
   readonly chronoMotors?: readonly string[];
+  /** Optional backlash half-width in follower units, keyed by mimic joint name. */
+  readonly mimicBacklash?: ReadonlyMap<string, number>;
   /** Gravity in the authored coordinate frame. Defaults to standard gravity along -Z. */
   readonly gravity?: NumericInput;
   /** Explicitly opt into polygonal cylinders with this many sides. */
@@ -92,9 +96,11 @@ export interface UrdfRobot extends LoadedScenario {
   /** Motor names using Chrono 10 axes and stops. */
   readonly chronoMotors: ReadonlySet<string>;
   /** Present for models with mimic constraints, keyed by follower joint name. */
-  readonly mimics?: ReadonlyMap<string, Required<JointMimic>>;
+  readonly mimics?: ReadonlyMap<string, ResolvedMimic>;
   /** ROS SimpleTransmission bindings keyed by actuator name. */
   readonly transmissions: ReadonlyMap<string, UrdfTransmission>;
+  /** Two-input mappings keyed by transmission name, when present. */
+  readonly coupledTransmissions?: ReadonlyMap<string, UrdfCoupledTransmission>;
   /** Actuator ratings, available to controllers. Joint stops are applied separately. */
   readonly ratings: ReadonlyMap<string, { effort?: number; velocity?: number }>;
 }
@@ -278,51 +284,107 @@ function readTransmissions(
   chrono: ReadonlySet<string>
 ) {
   const transmissions = new Map<string, UrdfTransmission>();
+  const coupledTransmissions = new Map<string, UrdfCoupledTransmission>();
   const names = new Set<string>(),
-    bound = new Set<string>();
+    bound = new Set<string>(),
+    actuators = new Set<string>();
   function text(node: UrdfNode) {
     only(node, []);
     const value = node.textContent?.trim();
     if (!value) throw new TypeError('missing URDF text in ' + node.nodeName);
     return value;
   }
-  for (const node of children(robot, 'transmission')) {
-    only(node, ['type', 'joint', 'actuator']);
-    const name = attr(node, 'name');
-    const kind = text(required(node, 'type'));
-    if (kind !== 'transmission_interface/SimpleTransmission')
-      throw new TypeError('unsupported URDF transmission ' + kind);
-    const j = required(node, 'joint'),
-      a = required(node, 'actuator');
-    only(j, ['hardwareInterface', 'offset']);
-    only(a, ['hardwareInterface', 'mechanicalReduction']);
+  function reduction(node: UrdfNode, optional = false) {
+    const r = optional ? one(node, 'mechanicalReduction') : required(node, 'mechanicalReduction');
+    const value = r ? decimal(text(r)) : 1;
+    if (!value) throw new RangeError('zero transmission reduction');
+    return value;
+  }
+  function rolePair(node: UrdfNode, kind: 'joint' | 'actuator') {
+    const entries = children(node, kind);
+    if (entries.length !== 2) throw new RangeError('expected exactly two ' + kind + ' elements');
+    const roles = entries.map((e) => text(required(e, 'role')));
+    const i = roles.indexOf(kind + '1'),
+      j = roles.indexOf(kind + '2');
+    if (i < 0 || j < 0)
+      throw new RangeError('expected distinct ' + kind + '1 and ' + kind + '2 roles');
+    return [entries[i]!, entries[j]!] as const;
+  }
+  function ports(j: UrdfNode, a: UrdfNode) {
     const joint = attr(j, 'name'),
       actuator = attr(a, 'name');
-    if (names.has(name) || bound.has(joint) || transmissions.has(actuator))
+    if (bound.has(joint) || actuators.has(actuator))
       throw new RangeError('duplicate URDF transmission binding');
     if (!ratings.has(joint)) throw new RangeError('transmission requires a scalar URDF joint');
     if (chrono.has(joint))
       throw new RangeError('transmission requires the authored URDF motor axis');
-    const reduction = decimal(text(required(a, 'mechanicalReduction')));
-    if (!reduction) throw new RangeError('zero transmission reduction');
-    const offset = one(j, 'offset');
-    names.add(name);
     bound.add(joint);
-    transmissions.set(actuator, {
-      name,
+    actuators.add(actuator);
+    const offset = one(j, 'offset');
+    return {
       joint,
       actuator,
-      reduction,
+      reduction: reduction(a),
       offset: offset ? decimal(text(offset)) : 0,
       jointInterfaces: children(j, 'hardwareInterface').map(text),
       actuatorInterfaces: children(a, 'hardwareInterface').map(text),
+    };
+  }
+  for (const node of children(robot, 'transmission')) {
+    only(node, ['type', 'joint', 'actuator']);
+    const name = attr(node, 'name');
+    if (names.has(name)) throw new RangeError('duplicate URDF transmission binding');
+    names.add(name);
+    const kind = text(required(node, 'type'));
+    if (kind === 'transmission_interface/SimpleTransmission') {
+      const joint = required(node, 'joint'),
+        actuator = required(node, 'actuator');
+      only(joint, ['hardwareInterface', 'offset']);
+      only(actuator, ['hardwareInterface', 'mechanicalReduction']);
+      const p = ports(joint, actuator);
+      transmissions.set(p.actuator, { name, ...p });
+      continue;
+    }
+    const differential = kind === 'transmission_interface/DifferentialTransmission';
+    if (!differential && kind !== 'transmission_interface/FourBarLinkageTransmission')
+      throw new TypeError('unsupported URDF transmission ' + kind);
+    const joints = rolePair(node, 'joint'),
+      motors = rolePair(node, 'actuator');
+    for (const j of joints)
+      only(j, [
+        'hardwareInterface',
+        'role',
+        'mechanicalReduction',
+        'offset',
+        ...(differential ? ['ignoreTransmissionAbsoluteEncoder'] : []),
+      ]);
+    for (const a of motors) only(a, ['hardwareInterface', 'role', 'mechanicalReduction']);
+    const l = ports(joints[0], motors[0]),
+      r = ports(joints[1], motors[1]);
+    const bypass = joints.map((j) => one(j, 'ignoreTransmissionAbsoluteEncoder'));
+    for (const tag of bypass) if (tag) only(tag, []);
+    coupledTransmissions.set(name, {
+      name,
+      type: differential ? 'differential' : 'fourBar',
+      actuators: [l.actuator, r.actuator],
+      joints: [l.joint, r.joint],
+      actuatorReduction: [l.reduction, r.reduction],
+      jointReduction: [reduction(joints[0], true), reduction(joints[1], true)],
+      offsets: [l.offset, r.offset],
+      jointInterfaces: [l.jointInterfaces, r.jointInterfaces],
+      actuatorInterfaces: [l.actuatorInterfaces, r.actuatorInterfaces],
+      ...(bypass.every(Boolean) && { ignoreTransmissionAbsoluteEncoder: true }),
     });
   }
-  return transmissions;
+  return { transmissions, ...(coupledTransmissions.size && { coupledTransmissions }) };
 }
 
 /** Resolve possible forward references before placing any link frames. */
-function readMimics(robot: UrdfNode, chrono: ReadonlySet<string>) {
+function readMimics(
+  robot: UrdfNode,
+  chrono: ReadonlySet<string>,
+  backlash?: ReadonlyMap<string, number>
+) {
   const input = new Map<
     string,
     { id: string; type: string; mimic?: JointMimic; limits?: number[] }
@@ -352,6 +414,13 @@ function readMimics(robot: UrdfNode, chrono: ReadonlySet<string>) {
       });
     }
   }
+  if (backlash !== undefined)
+    for (const [id, gap] of backlash) {
+      const binding = input.get(id);
+      if (!binding?.mimic || gap === undefined)
+        throw new RangeError('expected backlash for a mimic follower');
+      binding.mimic = { ...binding.mimic, backlash: gap };
+    }
   const graph = mimicGraph(input);
   for (const id of graph.home.keys())
     if (chrono.has(id)) throw new RangeError('mimic requires the authored URDF motor axis');
@@ -379,6 +448,7 @@ export function importUrdf(
       'resolveMesh',
       'meshPlacement',
       'chronoMotors',
+      'mimicBacklash',
       'defaultContactMaterial',
       'bodyContactMaterials',
     ])
@@ -439,7 +509,7 @@ export function importUrdf(
     edges.push({ child, node });
     branches.set(parent, edges);
   }
-  const { home, edges: mimics } = readMimics(robot, motors);
+  const { home, edges: mimics } = readMimics(robot, motors, options.mimicBacklash);
   const roots = [...links.keys()].filter((k) => !parented.has(k));
   if (roots.length !== 1) throw new RangeError('expected a single URDF root');
   const root = roots[0]!;
@@ -600,7 +670,7 @@ export function importUrdf(
     linkFrames,
     linkOwners,
     ratings,
-    transmissions,
+    ...transmissions,
     ...(mimics.size && { mimics }),
     chronoMotors,
   };

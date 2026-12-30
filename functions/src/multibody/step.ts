@@ -20,7 +20,7 @@ import { cross, dot, unit } from '../collision/vector';
 import { tangents } from '../dynamics/solver';
 import { activeClutch } from '../joints/shafts';
 import { clutchBounds } from '../joints/clutch';
-import { loopProjection, pseudoSolve, type ProjectionRow } from './loops';
+import { loopProjection, mimicGeometry, pseudoSolve, type ProjectionRow } from './loops';
 
 // An impact slice applies impulses before sustained forces can change the
 // incident speed. Positional stabilization resumes on the next smooth slice.
@@ -31,7 +31,9 @@ interface Row {
   dof: number;
   /** Optional gradient beginning at dof. */
   direction?: number[];
-  /** Scene constraints store world reactions separately from local joints. */
+  /** Scalar stops can be released during acceleration-aware crossing forecasts. */
+  scalarStop?: boolean;
+  /** Couplings store reactions separately from local joints. */
   record?: (amount: number) => void;
   target: number;
   compliance: number;
@@ -42,7 +44,7 @@ interface Row {
 /** Constraint rows supplied by the scene. */
 export interface SceneRows {
   bilateral: ProjectionRow[];
-  controls: Required<Omit<Row, 'dof'>>[];
+  controls: Required<Omit<Row, 'dof' | 'scalarStop'>>[];
 }
 
 /** A stop supplies only a compressive impulse. A motor supplies a bounded
@@ -50,8 +52,20 @@ export interface SceneRows {
 function constraints(m: Multibody, h: number, accelerated: boolean) {
   const rows: Row[] = [];
   const cones: { first: number; radius: number }[] = [];
-  function stop(dof: number, lo: number, hi: number, direction?: number[]) {
-    const common = { dof, compliance: 0, ...(direction && { direction }) };
+  function stop(
+    dof: number,
+    lo: number,
+    hi: number,
+    direction?: number[],
+    record?: (amount: number) => void
+  ) {
+    const common = {
+      dof,
+      compliance: 0,
+      ...(direction && { direction }),
+      ...(record && { record }),
+      scalarStop: !direction || !!record,
+    };
     if (lo === hi) rows.push({ ...common, target: lo, lower: -Infinity, upper: Infinity });
     else {
       rows.push({ ...common, target: lo, lower: 0, upper: Infinity });
@@ -108,6 +122,17 @@ function constraints(m: Multibody, h: number, accelerated: boolean) {
         accelerated ? 2 * ((x - q) / h) - m.velocity[dof]! : (x - q) / h;
       stop(dof, target(limits[0]!), target(limits[1]!));
     }
+  }
+  for (const coupling of m.mimics ?? []) {
+    const gap = coupling.backlash;
+    if (!gap) continue;
+    // Both flanks use the same coupled inverse mass and record the signed
+    // follower impulse. The source receives -multiplier times that impulse.
+    const { jac, speed, error } = mimicGeometry(m, coupling);
+    const target = (x: number) => (accelerated ? 2 * ((x - error) / h) - speed : (x - error) / h);
+    stop(0, target(-gap), target(gap), jac, (amount) => {
+      coupling.impulse[0]! += amount;
+    });
   }
   // The two shafts share one bounded impulse. No phase target is retained
   // through slipping, disengagement or subsequent re-engagement.
@@ -324,10 +349,8 @@ export function prepareGroupMotion(
     const rhs = rows.map((r) => r.target - measure(r, velocity));
     const bounds =
       cones.length || releaseScalarStops
-        ? rows.map(({ lower, upper, compliance, record, direction }) =>
-            releaseScalarStops && !compliance && !record && !direction
-              ? { lower: 0, upper: 0 }
-              : { lower, upper }
+        ? rows.map(({ lower, upper, scalarStop }) =>
+            releaseScalarStops && scalarStop ? { lower: 0, upper: 0 } : { lower, upper }
           )
         : rows;
     const system = cones.length ? matrix.map((row) => row.slice()) : matrix;
@@ -336,7 +359,10 @@ export function prepareGroupMotion(
         bounds,
         system,
         rhs,
-        !!closure || !!extra?.controls.length || !!m.clutches?.some(activeClutch)
+        !!closure ||
+          !!extra?.controls.length ||
+          !!m.clutches?.some(activeClutch) ||
+          !!m.mimics?.length
       );
       const constrained = velocity.slice();
       for (const [i, column] of responses.entries()) {

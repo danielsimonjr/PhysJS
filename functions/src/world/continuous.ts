@@ -33,6 +33,7 @@ import {
 } from '../collision/rigid-sweep';
 import { worldInverseInertia } from '../dynamics/sample';
 import { positionModel } from '../dynamics/integrators';
+import { acceptsBodyTypes } from '../collision/interaction';
 import { jointExcludes } from '../joints/joints';
 import { requireSlot, activeCollider } from './handles';
 import { step } from './step';
@@ -207,6 +208,7 @@ export function firstImpact(
         a.c.body === b.c.body ||
         (!a.dynamic && !b.dynamic) ||
         (scene && ((!a.link && !b.link) || !scene.accepts(a.c.body, b.c.body))) ||
+        !acceptsBodyTypes(world, a.c, b.c) ||
         !groupsMatch(a.c.collisionGroups, b.c.collisionGroups) ||
         !groupsMatch(a.c.solverGroups, b.c.solverGroups)
       )

@@ -8,6 +8,7 @@
  */
 
 import {
+  ActiveCollisionTypes,
   BODY_TYPES,
   type Aabb,
   type ColliderHandle,
@@ -17,6 +18,7 @@ import {
   type World,
 } from '@danielsimonjr/physjs-core';
 import { createDynamicTree, aabbOverlap, type DynamicTree } from './dynamic-tree';
+import { acceptsBodyTypes } from './interaction';
 import { jointExcludes } from '../joints/joints';
 import { requireSlot, activeCollider } from '../world/handles';
 import { halfSpaceBounds, isHalfSpace, planeAt, touchesPlane } from './half-space';
@@ -174,7 +176,9 @@ export function eligiblePair(
   return (
     a.body !== b.body &&
     groupsMatch(a.collisionGroups, b.collisionGroups) &&
-    (initiator(world, a, extra) || initiator(world, b, extra)) &&
+    (a.activeCollisionTypes !== undefined || b.activeCollisionTypes !== undefined
+      ? acceptsBodyTypes(world, a, b)
+      : initiator(world, a, extra) || initiator(world, b, extra)) &&
     !jointExcludes(world, a.body, b.body)
   );
 }
@@ -247,7 +251,10 @@ export function treePairs(
     const box = contactAabb(world, c, margin, predict);
     tree.upsert(h, box, c.collisionGroups?.membership);
     ids.add(h);
-    if (initiator(world, c, extra)) active.set(h, box);
+    // A fixed or kinematic collider may request a pair with another
+    // prescribed body. Its partner need not request the same pair.
+    if (initiator(world, c, extra) || (c.activeCollisionTypes ?? 0) & ~ActiveCollisionTypes.DEFAULT)
+      active.set(h, box);
   }
   const result: Pair[] = [];
   for (const [h, box] of active) {

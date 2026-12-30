@@ -121,7 +121,7 @@ The [reference data](../../functions/tests/fixtures/chrono-modes.json) contain s
 
 ## Finite strain, frame and shell structures
 
-[Finite-strain solids, beams and flat shells](SOLID_MECHANICS.md) covers hyperelastic tetrahedra, geometric trusses, beam bending and torsion, orthotropic laminates, membrane and plate response, implicit dynamics and how to check convergence. The example inputs are [solid.yaml](../../examples/solid.yaml), [frame.json](../../examples/frame.json), [shell.yaml](../../examples/shell.yaml) and [laminate.yaml](../../examples/laminate.yaml).
+[Finite-strain solids, beams and flat shells](SOLID_MECHANICS.md) covers hyperelastic tetrahedra, [corotational tetrahedra](COROTATIONAL_SOLIDS.md), geometric trusses, beam bending and torsion, orthotropic laminates, membrane and plate response, implicit dynamics and how to check convergence. The example inputs are [solid.yaml](../../examples/solid.yaml), [frame.json](../../examples/frame.json), [shell.yaml](../../examples/shell.yaml) and [laminate.yaml](../../examples/laminate.yaml).
 
 ## Sparse planar beams
 
@@ -135,7 +135,7 @@ The [sparse spatial guide](SPARSE_SPATIAL.md) covers finite-rotation beam and sh
 
 The adaptive controller supports [finite-rotation spatial beams and shells](ADAPTIVE_SPATIAL.md) with dense or sparse tangents. It measures rotation errors on unit quaternions and tracks peak opening and damage on cohesive interfaces.
 
-`stepAdaptive(model, dt, options)` integrates an entire interval in seconds on existing version 1 `solid`, `sparse-solid`, `planar-beam`, `sparse-planar-beam`, `plastic`, `sparse-plastic`, `finite-plastic` and `sparse-finite-plastic` models. The sparse solid variants use [MINRES and a sparse Newton tangent](SOLID_MECHANICS.md#sparse-finite-strain-solids). The small-strain and [finite-strain plasticity models](SOLID_MECHANICS.md#finite-strain-j2-plasticity) use backward Euler. The [compression example](../../examples/adaptive-solid.yaml) applies −1500 N to one free axis of a neo-Hookean tetrahedron with mass-proportional damping. The first large time step exceeds the chosen Newton iteration budget. The controller shortens the step and retries.
+`stepAdaptive(model, dt, options)` integrates an entire interval in seconds on existing version 1 `solid`, `sparse-solid`, `planar-beam`, `sparse-planar-beam`, `plastic`, `sparse-plastic`, `finite-plastic` and `sparse-finite-plastic` models. Sparse solids use [MINRES for symmetric Newton corrections and sparse LU for nonsymmetric corrections](SOLID_MECHANICS.md#sparse-finite-strain-solids). The small-strain and [finite-strain plasticity models](SOLID_MECHANICS.md#finite-strain-j2-plasticity) use backward Euler. The [compression example](../../examples/adaptive-solid.yaml) applies −1500 N to one free axis of a neo-Hookean tetrahedron with mass-proportional damping. The first large time step exceeds the chosen Newton iteration budget. The controller shortens the step and retries.
 
 ```ts
 import { readFileSync } from 'node:fs';

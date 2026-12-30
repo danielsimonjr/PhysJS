@@ -12,6 +12,9 @@
 declare const __PKG_VERSION__: string;
 
 export {
+  ActiveCollisionTypes,
+  ActiveEvents,
+  QueryFilterFlags,
   BODY_FIELDS,
   BODY_TYPES,
   COLLISION_CORES,
@@ -149,6 +152,8 @@ export {
   removeColliders,
   setColliderEnabled,
   setSensor,
+  setActiveCollisionTypes,
+  setActiveEvents,
   setCollisionGroups,
   setSolverGroups,
   addCollider,
@@ -336,3 +341,4 @@ export * from './ros2/mcap';
 export * from './ros2/bridge';
 export * from './ros2/velocity';
 export * from './pid';
+export * from './fmi';

@@ -1,0 +1,784 @@
+[
+  {
+    "dims": 2,
+    "version": "0.21.0",
+    "matrix": [
+      {
+        "name": "default",
+        "left": 15,
+        "right": 15,
+        "contacts": "1111100010001000",
+        "sensors": "1111100010001000"
+      },
+      {
+        "name": "off",
+        "left": 0,
+        "right": 0,
+        "contacts": "0000000000000000",
+        "sensors": "0000000000000000"
+      },
+      {
+        "name": "implicit",
+        "left": 0,
+        "right": null,
+        "contacts": "1111100010001000",
+        "sensors": "1111100010001000"
+      },
+      {
+        "name": "dynamic",
+        "left": 1,
+        "right": 0,
+        "contacts": "1000000000000000",
+        "sensors": "1000000000000000"
+      },
+      {
+        "name": "dynamicFixed",
+        "left": 0,
+        "right": 2,
+        "contacts": "0100100000000000",
+        "sensors": "0100100000000000"
+      },
+      {
+        "name": "dynamicKinematic",
+        "left": 12,
+        "right": 0,
+        "contacts": "0011000010001000",
+        "sensors": "0011000010001000"
+      },
+      {
+        "name": "fixed",
+        "left": 32,
+        "right": 0,
+        "contacts": "0000010000000000",
+        "sensors": "0000010000000000"
+      },
+      {
+        "name": "kinematicFixed",
+        "left": 8704,
+        "right": 0,
+        "contacts": "0000001101000100",
+        "sensors": "0000001101000100"
+      },
+      {
+        "name": "kinematic",
+        "left": 0,
+        "right": 52224,
+        "contacts": "0000000000110011",
+        "sensors": "0000000000110011"
+      },
+      {
+        "name": "all",
+        "left": 60943,
+        "right": 0,
+        "contacts": "1111101111111111",
+        "sensors": "1111101111111111"
+      },
+      {
+        "name": "every",
+        "left": 0,
+        "right": 60975,
+        "contacts": "1111111111111111",
+        "sensors": "1111111111111111"
+      },
+      {
+        "name": "mixed",
+        "left": 2,
+        "right": 52224,
+        "contacts": "0100100000110011",
+        "sensors": "0100100000110011"
+      },
+      {
+        "name": "dynamicPosition",
+        "left": 4,
+        "right": 0,
+        "contacts": "0010000010000000",
+        "sensors": "0010000010000000"
+      },
+      {
+        "name": "dynamicVelocity",
+        "left": 0,
+        "right": 8,
+        "contacts": "0001000000001000",
+        "sensors": "0001000000001000"
+      },
+      {
+        "name": "positionVelocity",
+        "left": 2048,
+        "right": 0,
+        "contacts": "0000000000010010",
+        "sensors": "0000000000010010"
+      },
+      {
+        "name": "velocityPosition",
+        "left": 0,
+        "right": 16384,
+        "contacts": "0000000000010010",
+        "sensors": "0000000000010010"
+      }
+    ],
+    "transitions": [
+      {
+        "sensor": false,
+        "initial": 0,
+        "action": "separate",
+        "events": [0, -1, 1]
+      },
+      {
+        "sensor": false,
+        "initial": 0,
+        "action": "remove",
+        "events": [0, 0]
+      },
+      {
+        "sensor": false,
+        "initial": 0,
+        "action": "disableCollider",
+        "events": [0, 0, 1]
+      },
+      {
+        "sensor": false,
+        "initial": 0,
+        "action": "disableBody",
+        "events": [0, 0, 1]
+      },
+      {
+        "sensor": false,
+        "initial": 0,
+        "action": "disableOtherCollider",
+        "events": [0, 0, 1]
+      },
+      {
+        "sensor": false,
+        "initial": 0,
+        "action": "disableOtherBody",
+        "events": [0, 0, 1]
+      },
+      {
+        "sensor": false,
+        "initial": 1,
+        "action": "separate",
+        "events": [1, 0, 0]
+      },
+      {
+        "sensor": false,
+        "initial": 1,
+        "action": "remove",
+        "events": [1, -1]
+      },
+      {
+        "sensor": false,
+        "initial": 1,
+        "action": "disableCollider",
+        "events": [1, -1, 0]
+      },
+      {
+        "sensor": false,
+        "initial": 1,
+        "action": "disableBody",
+        "events": [1, -1, 0]
+      },
+      {
+        "sensor": false,
+        "initial": 1,
+        "action": "disableOtherCollider",
+        "events": [1, -1, 0]
+      },
+      {
+        "sensor": false,
+        "initial": 1,
+        "action": "disableOtherBody",
+        "events": [1, -1, 0]
+      },
+      {
+        "sensor": true,
+        "initial": 0,
+        "action": "separate",
+        "events": [0, -1, 1]
+      },
+      {
+        "sensor": true,
+        "initial": 0,
+        "action": "remove",
+        "events": [0, 0]
+      },
+      {
+        "sensor": true,
+        "initial": 0,
+        "action": "disableCollider",
+        "events": [0, 0, 1]
+      },
+      {
+        "sensor": true,
+        "initial": 0,
+        "action": "disableBody",
+        "events": [0, 0, 1]
+      },
+      {
+        "sensor": true,
+        "initial": 0,
+        "action": "disableOtherCollider",
+        "events": [0, 0, 1]
+      },
+      {
+        "sensor": true,
+        "initial": 0,
+        "action": "disableOtherBody",
+        "events": [0, 0, 1]
+      },
+      {
+        "sensor": true,
+        "initial": 1,
+        "action": "separate",
+        "events": [1, 0, 0]
+      },
+      {
+        "sensor": true,
+        "initial": 1,
+        "action": "remove",
+        "events": [1, -1]
+      },
+      {
+        "sensor": true,
+        "initial": 1,
+        "action": "disableCollider",
+        "events": [1, -1, 0]
+      },
+      {
+        "sensor": true,
+        "initial": 1,
+        "action": "disableBody",
+        "events": [1, -1, 0]
+      },
+      {
+        "sensor": true,
+        "initial": 1,
+        "action": "disableOtherCollider",
+        "events": [1, -1, 0]
+      },
+      {
+        "sensor": true,
+        "initial": 1,
+        "action": "disableOtherBody",
+        "events": [1, -1, 0]
+      }
+    ],
+    "activation": [
+      {
+        "sensor": false,
+        "events": [0, 1, -1, 0, 0, 0, 1]
+      },
+      {
+        "sensor": true,
+        "events": [0, 1, -1, 0, 0, 0, 1]
+      }
+    ],
+    "forces": [
+      {
+        "ea": 0,
+        "eb": 0,
+        "ta": 0,
+        "tb": 0,
+        "event": 0,
+        "force": 0,
+        "speed": 0
+      },
+      {
+        "ea": 2,
+        "eb": 0,
+        "ta": null,
+        "tb": 0,
+        "event": 0,
+        "force": 200,
+        "speed": 0
+      },
+      {
+        "ea": 0,
+        "eb": 2,
+        "ta": 0,
+        "tb": null,
+        "event": 0,
+        "force": 200,
+        "speed": 0
+      },
+      {
+        "ea": 2,
+        "eb": 0,
+        "ta": 300,
+        "tb": 0,
+        "event": 0,
+        "force": 0,
+        "speed": 0
+      },
+      {
+        "ea": 0,
+        "eb": 2,
+        "ta": 0,
+        "tb": 300,
+        "event": 0,
+        "force": 0,
+        "speed": 0
+      },
+      {
+        "ea": 2,
+        "eb": 2,
+        "ta": 300,
+        "tb": 0,
+        "event": 0,
+        "force": 200,
+        "speed": 0
+      },
+      {
+        "ea": 2,
+        "eb": 2,
+        "ta": 300,
+        "tb": 300,
+        "event": 0,
+        "force": 0,
+        "speed": 0
+      },
+      {
+        "ea": 1,
+        "eb": 2,
+        "ta": 0,
+        "tb": 100,
+        "event": 1,
+        "force": 200,
+        "speed": 0
+      },
+      {
+        "ea": 3,
+        "eb": 0,
+        "ta": 100,
+        "tb": 0,
+        "event": 1,
+        "force": 200,
+        "speed": 0
+      }
+    ],
+    "queries": [
+      "01234567",
+      "014567",
+      "0123",
+      "01",
+      "234567",
+      "4567",
+      "23",
+      "",
+      "0246",
+      "046",
+      "02",
+      "0",
+      "246",
+      "46",
+      "2",
+      "",
+      "1357",
+      "157",
+      "13",
+      "1",
+      "357",
+      "57",
+      "3",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      ""
+    ]
+  },
+  {
+    "dims": 3,
+    "version": "0.21.0",
+    "matrix": [
+      {
+        "name": "default",
+        "left": 15,
+        "right": 15,
+        "contacts": "1111100010001000",
+        "sensors": "1111100010001000"
+      },
+      {
+        "name": "off",
+        "left": 0,
+        "right": 0,
+        "contacts": "0000000000000000",
+        "sensors": "0000000000000000"
+      },
+      {
+        "name": "implicit",
+        "left": 0,
+        "right": null,
+        "contacts": "1111100010001000",
+        "sensors": "1111100010001000"
+      },
+      {
+        "name": "dynamic",
+        "left": 1,
+        "right": 0,
+        "contacts": "1000000000000000",
+        "sensors": "1000000000000000"
+      },
+      {
+        "name": "dynamicFixed",
+        "left": 0,
+        "right": 2,
+        "contacts": "0100100000000000",
+        "sensors": "0100100000000000"
+      },
+      {
+        "name": "dynamicKinematic",
+        "left": 12,
+        "right": 0,
+        "contacts": "0011000010001000",
+        "sensors": "0011000010001000"
+      },
+      {
+        "name": "fixed",
+        "left": 32,
+        "right": 0,
+        "contacts": "0000010000000000",
+        "sensors": "0000010000000000"
+      },
+      {
+        "name": "kinematicFixed",
+        "left": 8704,
+        "right": 0,
+        "contacts": "0000001101000100",
+        "sensors": "0000001101000100"
+      },
+      {
+        "name": "kinematic",
+        "left": 0,
+        "right": 52224,
+        "contacts": "0000000000110011",
+        "sensors": "0000000000110011"
+      },
+      {
+        "name": "all",
+        "left": 60943,
+        "right": 0,
+        "contacts": "1111101111111111",
+        "sensors": "1111101111111111"
+      },
+      {
+        "name": "every",
+        "left": 0,
+        "right": 60975,
+        "contacts": "1111111111111111",
+        "sensors": "1111111111111111"
+      },
+      {
+        "name": "mixed",
+        "left": 2,
+        "right": 52224,
+        "contacts": "0100100000110011",
+        "sensors": "0100100000110011"
+      },
+      {
+        "name": "dynamicPosition",
+        "left": 4,
+        "right": 0,
+        "contacts": "0010000010000000",
+        "sensors": "0010000010000000"
+      },
+      {
+        "name": "dynamicVelocity",
+        "left": 0,
+        "right": 8,
+        "contacts": "0001000000001000",
+        "sensors": "0001000000001000"
+      },
+      {
+        "name": "positionVelocity",
+        "left": 2048,
+        "right": 0,
+        "contacts": "0000000000010010",
+        "sensors": "0000000000010010"
+      },
+      {
+        "name": "velocityPosition",
+        "left": 0,
+        "right": 16384,
+        "contacts": "0000000000010010",
+        "sensors": "0000000000010010"
+      }
+    ],
+    "transitions": [
+      {
+        "sensor": false,
+        "initial": 0,
+        "action": "separate",
+        "events": [0, -1, 1]
+      },
+      {
+        "sensor": false,
+        "initial": 0,
+        "action": "remove",
+        "events": [0, 0]
+      },
+      {
+        "sensor": false,
+        "initial": 0,
+        "action": "disableCollider",
+        "events": [0, 0, 1]
+      },
+      {
+        "sensor": false,
+        "initial": 0,
+        "action": "disableBody",
+        "events": [0, 0, 1]
+      },
+      {
+        "sensor": false,
+        "initial": 0,
+        "action": "disableOtherCollider",
+        "events": [0, 0, 1]
+      },
+      {
+        "sensor": false,
+        "initial": 0,
+        "action": "disableOtherBody",
+        "events": [0, 0, 1]
+      },
+      {
+        "sensor": false,
+        "initial": 1,
+        "action": "separate",
+        "events": [1, 0, 0]
+      },
+      {
+        "sensor": false,
+        "initial": 1,
+        "action": "remove",
+        "events": [1, -1]
+      },
+      {
+        "sensor": false,
+        "initial": 1,
+        "action": "disableCollider",
+        "events": [1, -1, 0]
+      },
+      {
+        "sensor": false,
+        "initial": 1,
+        "action": "disableBody",
+        "events": [1, -1, 0]
+      },
+      {
+        "sensor": false,
+        "initial": 1,
+        "action": "disableOtherCollider",
+        "events": [1, -1, 0]
+      },
+      {
+        "sensor": false,
+        "initial": 1,
+        "action": "disableOtherBody",
+        "events": [1, -1, 0]
+      },
+      {
+        "sensor": true,
+        "initial": 0,
+        "action": "separate",
+        "events": [0, -1, 1]
+      },
+      {
+        "sensor": true,
+        "initial": 0,
+        "action": "remove",
+        "events": [0, 0]
+      },
+      {
+        "sensor": true,
+        "initial": 0,
+        "action": "disableCollider",
+        "events": [0, 0, 1]
+      },
+      {
+        "sensor": true,
+        "initial": 0,
+        "action": "disableBody",
+        "events": [0, 0, 1]
+      },
+      {
+        "sensor": true,
+        "initial": 0,
+        "action": "disableOtherCollider",
+        "events": [0, 0, 1]
+      },
+      {
+        "sensor": true,
+        "initial": 0,
+        "action": "disableOtherBody",
+        "events": [0, 0, 1]
+      },
+      {
+        "sensor": true,
+        "initial": 1,
+        "action": "separate",
+        "events": [1, 0, 0]
+      },
+      {
+        "sensor": true,
+        "initial": 1,
+        "action": "remove",
+        "events": [1, -1]
+      },
+      {
+        "sensor": true,
+        "initial": 1,
+        "action": "disableCollider",
+        "events": [1, -1, 0]
+      },
+      {
+        "sensor": true,
+        "initial": 1,
+        "action": "disableBody",
+        "events": [1, -1, 0]
+      },
+      {
+        "sensor": true,
+        "initial": 1,
+        "action": "disableOtherCollider",
+        "events": [1, -1, 0]
+      },
+      {
+        "sensor": true,
+        "initial": 1,
+        "action": "disableOtherBody",
+        "events": [1, -1, 0]
+      }
+    ],
+    "activation": [
+      {
+        "sensor": false,
+        "events": [0, 1, -1, 0, 0, 0, 1]
+      },
+      {
+        "sensor": true,
+        "events": [0, 1, -1, 0, 0, 0, 1]
+      }
+    ],
+    "forces": [
+      {
+        "ea": 0,
+        "eb": 0,
+        "ta": 0,
+        "tb": 0,
+        "event": 0,
+        "force": 0,
+        "speed": 0
+      },
+      {
+        "ea": 2,
+        "eb": 0,
+        "ta": null,
+        "tb": 0,
+        "event": 0,
+        "force": 200,
+        "speed": 0
+      },
+      {
+        "ea": 0,
+        "eb": 2,
+        "ta": 0,
+        "tb": null,
+        "event": 0,
+        "force": 200,
+        "speed": 0
+      },
+      {
+        "ea": 2,
+        "eb": 0,
+        "ta": 300,
+        "tb": 0,
+        "event": 0,
+        "force": 0,
+        "speed": 0
+      },
+      {
+        "ea": 0,
+        "eb": 2,
+        "ta": 0,
+        "tb": 300,
+        "event": 0,
+        "force": 0,
+        "speed": 0
+      },
+      {
+        "ea": 2,
+        "eb": 2,
+        "ta": 300,
+        "tb": 0,
+        "event": 0,
+        "force": 200,
+        "speed": 0
+      },
+      {
+        "ea": 2,
+        "eb": 2,
+        "ta": 300,
+        "tb": 300,
+        "event": 0,
+        "force": 0,
+        "speed": 0
+      },
+      {
+        "ea": 1,
+        "eb": 2,
+        "ta": 0,
+        "tb": 100,
+        "event": 1,
+        "force": 200,
+        "speed": 0
+      },
+      {
+        "ea": 3,
+        "eb": 0,
+        "ta": 100,
+        "tb": 0,
+        "event": 1,
+        "force": 200,
+        "speed": 0
+      }
+    ],
+    "queries": [
+      "01234567",
+      "014567",
+      "0123",
+      "01",
+      "234567",
+      "4567",
+      "23",
+      "",
+      "0246",
+      "046",
+      "02",
+      "0",
+      "246",
+      "46",
+      "2",
+      "",
+      "1357",
+      "157",
+      "13",
+      "1",
+      "357",
+      "57",
+      "3",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      ""
+    ]
+  }
+]

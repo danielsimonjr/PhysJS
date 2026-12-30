@@ -9,7 +9,11 @@ export interface JointMimic {
   readonly joint: string;
   readonly multiplier?: number;
   readonly offset?: number;
+  /** Free travel on each side of the nominal relation in follower units. */
+  readonly backlash?: number;
 }
+
+export type ResolvedMimic = JointMimic & { readonly multiplier: number; readonly offset: number };
 
 interface Input {
   readonly id: string;
@@ -18,13 +22,13 @@ interface Input {
   readonly limits?: ArrayLike<number>;
 }
 
-const fields = new Set(['joint', 'multiplier', 'offset']);
+const fields = new Set(['joint', 'multiplier', 'offset', 'backlash']);
 const scalar = (joint: Input) => ['hinge', 'revolute', 'prismatic'].includes(joint.type);
 
 /** Reverse topological traversal intersects every descendant's travel interval
  * in the source coordinate. A forward pass then propagates a feasible home pose. */
 export function mimicGraph(input: ReadonlyMap<string, Input>) {
-  const edges = new Map<string, Required<JointMimic>>();
+  const edges = new Map<string, ResolvedMimic>();
   const bounds = new Map<string, { lo: number; hi: number }>();
   const names = new Set<string>();
   const register = (j: Input) => {
@@ -37,14 +41,16 @@ export function mimicGraph(input: ReadonlyMap<string, Input>) {
     if (mimic === undefined) continue;
     requireRecord('mimic', mimic);
     rejectUnknownKeys('mimic', mimic, fields);
-    const { joint, multiplier = 1, offset = 0 } = mimic;
+    const { joint, multiplier = 1, offset = 0, backlash = 0 } = mimic;
     const source = input.get(joint);
     if (!source) throw new RangeError('unknown mimic joint ' + joint);
     if (!Number.isFinite(multiplier) || !Number.isFinite(offset))
       throw new RangeError('expected finite mimic parameters');
+    if (!Number.isFinite(backlash) || backlash < 0)
+      throw new RangeError('expected nonnegative finite mimic backlash');
     register(source);
     register(input.get(id)!);
-    edges.set(id, { joint, multiplier, offset });
+    edges.set(id, { joint, multiplier, offset, ...(backlash > 0 && { backlash }) });
   }
   const order = new Set<string>();
   for (const id of names) {
@@ -60,15 +66,18 @@ export function mimicGraph(input: ReadonlyMap<string, Input>) {
   for (const name of [...order].reverse()) {
     const edge = edges.get(name);
     if (!edge) continue;
-    const { multiplier: k, offset } = edge;
+    const { multiplier: k, offset, backlash = 0 } = edge;
     const { lo, hi } = bounds.get(name)!;
     const parent = bounds.get(edge.joint)!;
     if (k === 0) {
-      if (offset < lo || offset > hi) throw new RangeError('incompatible constant mimic offset');
+      if (offset < lo - backlash || offset > hi + backlash)
+        throw new RangeError('incompatible constant mimic offset');
       continue;
     }
-    const a = (lo - offset) / k,
-      b = (hi - offset) / k;
+    // The nominal follower coordinate can lie just outside the feasible
+    // interval when one flank of the clearance still overlaps that interval.
+    const a = (lo - offset - backlash) / k,
+      b = (hi - offset + backlash) / k;
     parent.lo = Math.max(parent.lo, Math.min(a, b));
     parent.hi = Math.min(parent.hi, Math.max(a, b));
   }
@@ -82,7 +91,7 @@ export function mimicGraph(input: ReadonlyMap<string, Input>) {
       throw new RangeError('incompatible mimic limits');
     home.set(id, q);
   }
-  return { home, edges };
+  return { home, edges, bounds };
 }
 
 /** Bind forward references only after all joint handles are known. */
@@ -118,9 +127,8 @@ export function bindMimics(
       }),
       ...(edge && {
         mimic: {
+          ...edge,
           joint: handles.get(edge.joint)!,
-          multiplier: edge.multiplier,
-          offset: edge.offset,
         },
       }),
     });

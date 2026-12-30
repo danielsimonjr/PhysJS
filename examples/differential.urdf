@@ -1,0 +1,51 @@
+<?xml version="1.0"?>
+<robot name="paired_drive">
+  <link name="base"/>
+  <link name="left">
+    <inertial>
+      <mass value="2"/>
+      <inertia ixx="2" ixy="0" ixz="0" iyy="2" iyz="0" izz="2"/>
+    </inertial>
+  </link>
+  <link name="right">
+    <inertial>
+      <mass value="3"/>
+      <inertia ixx="3" ixy="0" ixz="0" iyy="3" iyz="0" izz="3"/>
+    </inertial>
+  </link>
+  <joint name="roll" type="continuous">
+    <parent link="base"/>
+    <child link="left"/>
+    <axis xyz="0 0 1"/>
+    <limit effort="100" velocity="10"/>
+  </joint>
+  <joint name="pitch" type="continuous">
+    <parent link="base"/>
+    <child link="right"/>
+    <axis xyz="0 0 1"/>
+    <limit effort="100" velocity="10"/>
+  </joint>
+  <transmission name="pair">
+    <type>transmission_interface/DifferentialTransmission</type>
+    <joint name="pitch">
+      <hardwareInterface>hardware_interface/EffortJointInterface</hardwareInterface>
+      <role>joint2</role>
+      <mechanicalReduction>-1.25</mechanicalReduction>
+      <offset>-0.175</offset>
+    </joint>
+    <joint name="roll">
+      <hardwareInterface>hardware_interface/EffortJointInterface</hardwareInterface>
+      <role>joint1</role>
+      <mechanicalReduction>0.5</mechanicalReduction>
+      <offset>0.2</offset>
+    </joint>
+    <actuator name="A">
+      <role>actuator1</role>
+      <mechanicalReduction>-3</mechanicalReduction>
+    </actuator>
+    <actuator name="B">
+      <role>actuator2</role>
+      <mechanicalReduction>2</mechanicalReduction>
+    </actuator>
+  </transmission>
+</robot>

@@ -152,13 +152,14 @@ export interface MultibodyNode {
   drive: MultibodyDrive | undefined;
 }
 
-/** Bilateral scalar coupling. A is the source link and B the follower.
+/** Scalar coupling with optional backlash. A is the source link and B the follower.
  * The one-element reaction arrays refer to the follower's coordinate. */
 export interface MultibodyMimic {
   readonly a: number;
   readonly b: number;
   readonly multiplier: number;
   readonly offset: number;
+  readonly backlash?: number;
   readonly stabilization: number;
   readonly impulse: Float64Array;
   readonly force: Float64Array;
@@ -371,7 +372,7 @@ export function createMultibody(descriptor: MultibodyDescriptor): Multibody {
     });
   }
   const inputs = new Map((descriptor.links as readonly MultibodyLink[]).map((l) => [l.id, l]));
-  const { home, edges } = mimicGraph(inputs);
+  const { home, edges, bounds: feasible } = mimicGraph(inputs);
   for (const link of descriptor.links as readonly MultibodyLink[]) {
     fields('link', link, [
       'id',
@@ -481,28 +482,41 @@ export function createMultibody(descriptor: MultibodyDescriptor): Multibody {
   for (const id of home.keys()) {
     const edge = edges.get(id);
     if (!edge) continue;
-    const { multiplier, offset } = edge;
+    const { multiplier, offset, backlash = 0 } = edge;
     const a = indices.get(edge.joint)!,
       b = indices.get(id)!;
     const source = links[a]!,
       follower = links[b]!;
     const initial = inputs.get(id)!;
-    const q = scalar('mimic coordinate', multiplier * position[source.qIndex]! + offset, 'finite');
-    const v = scalar('mimic speed', multiplier * velocity[source.dof]!, 'finite');
-    const bounds = follower.limits;
+    const nominal = scalar(
+      'mimic coordinate',
+      multiplier * position[source.qIndex]! + offset,
+      'finite'
+    );
+    // The follower can start anywhere in the gap with independent speed.
+    // Its default placement must leave room for all downstream stops.
+    const { lo, hi } = feasible.get(id)!;
+    const q =
+      backlash && initial.coordinate !== undefined
+        ? initial.coordinate
+        : Math.max(lo, Math.min(hi, nominal));
+    const v = backlash
+      ? velocity[follower.dof]!
+      : scalar('mimic speed', multiplier * velocity[source.dof]!, 'finite');
     if (
+      Math.abs(q - nominal) > backlash + 1e-12 ||
       (initial.coordinate !== undefined && Math.abs(q - initial.coordinate) > 1e-12) ||
-      (initial.speed !== undefined && Math.abs(v - initial.speed) > 1e-12) ||
-      (bounds && (q < bounds[0]! - 1e-12 || q > bounds[1]! + 1e-12))
+      (initial.speed !== undefined && Math.abs(v - initial.speed) > 1e-12)
     )
       throw new RangeError('inconsistent initial mimic state');
-    position[follower.qIndex] = bounds ? Math.max(bounds[0]!, Math.min(bounds[1]!, q)) : q;
+    position[follower.qIndex] = q;
     velocity[follower.dof] = v;
     mimics.push({
       a,
       b,
       multiplier,
       offset,
+      ...(backlash > 0 && { backlash }),
       stabilization: 1,
       impulse: new Float64Array(1),
       force: new Float64Array(1),

@@ -10,6 +10,8 @@ Every collider has a shape and positive density. The optional `offset` and `rota
 | `sensor` | `setSensor` | false | A sensor pair emits overlap events and applies no impulses. |
 | `contactSkin` | `setColliderContactSkin` | 0 m | Add this distance to the separation maintained by physical contacts. |
 | `collisionGroups` | `setCollisionGroups` | all bits | Reject a pair before narrowphase detection. |
+| `activeCollisionTypes` | `setActiveCollisionTypes` | omitted | Select pairs by the two body types before narrowphase detection. |
+| `activeEvents` | `setActiveEvents` | omitted | Subscribe to contact or sensor transitions and force reports. |
 | `solverGroups` | `setSolverGroups` | all bits | Keep detected contacts and events but skip impulses for rejected pairs. |
 | `contributesMass` | Set at creation | true for solids | Set to false to attach geometry without changing mass or inertia. |
 
@@ -17,7 +19,47 @@ Use `setColliderMaterial` to edit friction, restitution, rolling friction or spi
 
 Pass each setter the world, collider handle and new value. Both group fields take `{ membership, filter }` with unsigned 32-bit integer masks. Each side's membership must share a bit with the other side's filter. For example, two layers with memberships 1 and 2 and filters 2 and 1 interact only across layers. A filter of zero rejects every pair.
 
-`findContacts` reports detected manifolds, including sensors and pairs excluded from solving. Pairs on the same body and pairs suppressed by a joint remain excluded. With a sensor present, even two non-dynamic bodies can generate an overlap. During each step the engine compares actual contacts with the last set of touching pairs. Read `sensorBegin` and `sensorEnd` through `drainEvents`. Each event names both collider and body handles. If the kind of a pair changes, the old kind ends before the new one begins. Removal, disabling and separation produce an end event at the next step. Sensor events use discrete overlap checks, so a fast object can cross an entire trigger between samples.
+`findContacts` reports detected manifolds, including sensors and pairs excluded from solving. Pairs on the same body and pairs suppressed by a joint remain excluded. By default, a sensor can overlap another prescribed body even when neither is dynamic. During each step the engine compares actual contacts with the last set of touching pairs. Read `sensorBegin` and `sensorEnd` through `drainEvents`. Each event names both collider and body handles. If the kind of a pair changes, the old kind ends before the new one begins. Removal, disabling and separation produce an end event at the next step. Sensor events use discrete overlap checks, so a fast object can cross an entire trigger between samples.
+
+### Body-type masks
+
+Set `activeCollisionTypes` on either collider to select body-type pairs. The two masks combine by bitwise OR. An omitted mask on the other collider then counts as `ActiveCollisionTypes.DEFAULT`, which accepts all pairs involving a dynamic body. To turn a pair off this way, both masks must exclude it. Collision groups, joint exclusions and disabled states still apply. Scene rays and shape queries use [separate filters](QUERY_INDEX.md#query-methods).
+
+For example, this stationary trigger observes a kinematic platform and ignores a dynamic visitor whose own type mask is also zero.
+
+```ts
+import {
+  ActiveCollisionTypes as Pairs, ActiveEvents, addBody, addCollider, createWorld,
+  drainEvents, step,
+} from '@danielsimonjr/physjs';
+
+const world = createWorld({ dims: 2 });
+const ball = { shape: { type: 'circle', radius: 0.5 }, density: 1 } as const;
+addCollider(world, addBody(world, { type: 'static' }), {
+  ...ball,
+  sensor: true,
+  activeCollisionTypes: Pairs.KINEMATIC_FIXED,
+  activeEvents: ActiveEvents.COLLISION_EVENTS,
+});
+for (const [type, x] of [['kinematic-position', -0.8], ['dynamic', 0.8]] as const) {
+  const body = addBody(world, { type, position: [x, 0] });
+  addCollider(world, body, { ...ball, activeCollisionTypes: Pairs.NONE });
+}
+step(world, 0.01);
+console.log(drainEvents(world).filter(e => e.type === 'sensorBegin').length); // 1
+```
+
+Combine `DYNAMIC_DYNAMIC`, `DYNAMIC_FIXED`, `DYNAMIC_KINEMATIC`, `KINEMATIC_KINEMATIC`, `KINEMATIC_FIXED` and `FIXED_FIXED` as needed. Fixed means PhysJS `static`. Kinematic covers both position and velocity control. The Rapier 0.21.0 value of `ALL` omits `FIXED_FIXED`. Use `EVERY_PAIR` to include it. Two prescribed bodies can produce a solid manifold and transitions, with no impulse response. Existing scenes that omit both masks keep the original dynamic-or-sensor selection. Explicit masks also apply to sensors, speculative contacts and rigid continuous collision detection.
+
+Use unsigned integer masks in JSON and YAML. Undefined bits are rejected. Pass `undefined` to a setter to restore the omitted field. A change to the collision mask invalidates cached impulses and rechecks sleeping supports. For a packed voxel grid call `setVoxelGridSettings` on its owner. Joined grids must agree on the collision mask.
+
+### Event masks
+
+When either collider sets `activeEvents`, a pair queues begin and end events if either mask includes `ActiveEvents.COLLISION_EVENTS`. An omitted event mask contributes zero in this check. Without either mask, both kinds of transitions are enabled. Use `ActiveEvents.NONE` for silence, `CONTACT_FORCE_EVENTS` for forces or `ALL` for transitions and forces. [Hit speed](#contact-reports) is independent. A silent pair still appears in contact and overlap inspection.
+
+Changing the event mask leaves bodies asleep and preserves existing pair history. Subscribing during contact produces no extra begin. Separation checks the current subscriptions. Removing or disabling either collider or its body sends an end only for an announced begin. This history survives checkpoint restoration. Re-enabling starts a new pair under the current subscriptions.
+
+[Independent Rapier 2D and 3D 0.21.0 measurements](../../functions/tests/fixtures/rapier-interaction.json) used two radius-0.5 m balls 0.8 m apart and a 10 ms zero-gravity step. Both PhysJS broadphases match all 1,024 results over 16 mask choices, 16 ordered body pairs and solid or sensor contact in both dimensions. The [tests](../../functions/tests/active-collision.test.ts) also cover a timing difference. After separation and return with both masks zero, enabling only the fixed collider and moving the other by 1 mm produced no native event until separation and return. PhysJS reevaluates on the next detection pass and reports the extra begin and end. A separate 1 kg ball striking a fixed ball at 2 m/s at tangency stopped on both engines and gave 200 N when a force subscriber requested a lower threshold.
 
 ## Contact skins
 
@@ -524,7 +566,7 @@ For a separate check of the length-based laws use a 3D sphere with initial angul
 
 ## Contact reports
 
-Pass `contactForceThreshold` in newtons or `hitSpeedThreshold` in metres per second when creating a collider, including in JSON and YAML. Both are optional and nonnegative. The lower requested threshold for a pair wins. The threshold comparison is strict. `setColliderEventThresholds` replaces both subscriptions without waking bodies. Pass an empty object to disable them on that collider.
+Pass `contactForceThreshold` in newtons or `hitSpeedThreshold` in metres per second when creating a collider, including in JSON and YAML. Both are optional and nonnegative. The lower requested threshold for a pair wins. The threshold comparison is strict. `setColliderEventThresholds` replaces both thresholds without waking bodies. Pass an empty object to clear them. Without an explicit event mask, setting a force threshold subscribes that collider to force reports. With an explicit mask, only `CONTACT_FORCE_EVENTS` subscribes it. This flag defaults the force threshold to zero when cleared or omitted. Only force subscribers participate in the minimum threshold.
 
 ```ts
 setColliderEventThresholds(world, wheel, { contactForceThreshold: 100, hitSpeedThreshold: 2.5 });

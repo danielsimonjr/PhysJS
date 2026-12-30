@@ -48,6 +48,8 @@ const keys = new Set([
   'surfaceVelocity',
   'enabled',
   'sensor',
+  'activeCollisionTypes',
+  'activeEvents',
   'collisionGroups',
   'solverGroups',
   'hitSpeedThreshold',

@@ -149,13 +149,33 @@ console.log(getJointCoordinate(world, follower));
 console.log(getJointReaction(world, follower, 'mimic').torque[2]); // about −2.143 N m
 ```
 
-For multiplier k and offset b, follower displacement is k times source displacement plus b. The defaults are 1 and 0. Negative k reverses travel. Zero k fixes the follower at b. Each coordinate uses its own units of radians or metres, so a slider following a hinge has k in metres per radian. Offsets are in follower units. Revolute, continuous and prismatic joints can be sources or followers. SimpleTransmission commands still refer to the commanded joint's own coordinate.
+For multiplier k and offset b, follower displacement is k times source displacement plus b. The defaults are 1 and 0. Negative k reverses travel. Zero k fixes the follower at b. Each coordinate uses its own units of radians or metres, so a slider following a hinge has k in metres per radian. Offsets are in follower units. Revolute, continuous and prismatic joints can be sources or followers. Transmission commands still refer to the commanded joint's own coordinate.
 
 For a robot with mimic joints, `robot.mimics` maps each follower name to the source joint name, multiplier and offset. Forward references, multiple followers and chains are supported. PhysJS propagates the followers' travel intervals back to the independent source, picks the feasible source value nearest zero and then positions all descendants, including welded and collision geometry. Invalid numbers, cycles, missing or nonscalar sources, duplicate mimic elements and incompatible limits fail at import. Both joints must use authored axes. Selecting either with `chronoMotors` raises an error.
 
 PhysJS enforces the relation as a passive bilateral constraint during the same sweeps as stops, motors and contacts. A reaction λ on the follower produces −kλ on the source, conserving power at compatible velocities. The rigid solver includes both bodies of each joint, combining Jacobian terms at any shared body. Use `getJointReaction(world, handle, 'mimic')` for the net coupling force or torque on a joint. The total reaction also includes this contribution. A long chain, competing drives or large inertia ratios can require additional sweeps. Positional recovery uses `solver.jointBaumgarte`. Keep each hinge increment below π radians per substep for unambiguous turn counting.
 
-[Named scenarios](SCENARIOS.md) retain the coupling and initial pose in JSON and YAML. Checkpoints retain current winding, motor settings and reactions. Removing a source releases the follower while leaving its physical joint intact. Disabling a participating body suspends a nonzero coupling until re-enabled. The [reduced-coordinate solver](MULTIBODY.md#scalar-mimic-constraints) also enforces the relation in contact and inverse kinematics. This ideal model omits backlash, losses and compliance.
+[Named scenarios](SCENARIOS.md) retain the coupling and initial pose in JSON and YAML. Checkpoints retain current winding, motor settings and reactions. Removing a source releases the follower while leaving its physical joint intact. Disabling a participating body suspends a nonzero coupling until re-enabled. The [reduced-coordinate solver](MULTIBODY.md#scalar-mimic-constraints) also enforces the relation in contact and inverse kinematics. The default is an ideal coupling without clearance, losses or compliance.
+
+### Optional backlash
+
+Use `mimicBacklash` to give a follower free travel around its nominal position. This is a PhysJS import option. Keep the standard URDF mimic element unchanged.
+
+```ts
+import { importUrdf, type UrdfNode } from '@danielsimonjr/physjs';
+
+export function withClearance(doc: { documentElement: UrdfNode }) {
+  return importUrdf(doc, { mimicBacklash: new Map([['follower', 0.01]]) });
+}
+```
+
+The map key is the follower **joint** name. Its finite nonnegative value h gives the half-width in follower units. For [mimic.urdf](../../examples/mimic.urdf), 0.01 leaves 0.02 rad of total lost motion at the follower. Write `backlash: 0.01` inside a named scenario or reduced link's `mimic` descriptor for the same behavior. Zero or omission retains the exact coupling.
+
+Let e be the follower position minus k times the source position minus b. With clearance, the solver bounds e to [−h, h]. A lower stop can push the follower in the positive direction and an upper stop in the negative direction. Neither pulls the shafts back to the centre. Inside this interval a stationary follower can remain still while the source reverses, until the other flank engages. A zero multiplier makes the two stops fixed around b. The importer includes this slack in its search for a feasible initial pose. At either flank, the source still receives −k times the signed follower reaction.
+
+The stop is rigid and inelastic with no tooth geometry, compliance or separate rotor inertia. A discrete step limits relative speed before it would cross the boundary, so take smaller substeps to resolve engagement timing. Reduced scenes also offer [acceleration-aware stepping](MULTIBODY.md#scalar-mimic-constraints). JSON and YAML scenarios retain the half-width. Checkpoint replay resumes at the current positions and speeds with no separate engagement flag.
+
+An independent [Chrono clearance capture](../../functions/tests/fixtures/chrono-urdf-clearance.csv) uses a `ChLinkLockPrismatic` between free 2 and 3 kg bodies with relative Z limits ±0.025 m. Both start at the origin with gravity off. Set the source speed to +1 m/s and the follower speed to zero, then set the source to −1.6 m/s immediately before step 21. Chrono 10.0.0 `ChSystemNSC` uses PSOR at 240 Hz, relaxation 1, tolerance 1e−13 and up to 300 iterations. The follower receives +1.2 N s at step 7 and −2.4 N s at step 27, measured by mass times its velocity change. Both rigid steppers and the reduced solver with k = 1, b = 0 agreed within 1.25e−14 per position, speed and impulse over all 40 steps. This compares one physical clearance joint. It makes no assumption about parser support.
 
 ### Independent checks
 
@@ -192,6 +212,48 @@ For signed reduction n, joint position equals actuator position divided by n plu
 `robot.transmissions` maps actuator names to bindings. Hardware interface names are metadata. The mapping adds no rotor inertia, backlash, compliance or loss. It is separate from mechanical gear constraints. A serialized rigid scenario retains the physical joint and omits the XML bindings. Retain the bindings separately for controller use. `transmissionToJoint` and `transmissionToActuator` accept a plain `{ reduction, offset }` object and a `{ position, speed, effort }` state.
 
 The [tests](../../functions/tests/urdf.test.ts) use the [ROS Control 0.20.0 C++ implementation](https://github.com/ros-controls/ros_control/blob/0.20.0/transmission_interface/include/transmission_interface/simple_transmission.h) and the [loader convention](https://github.com/ros-controls/ros_control/blob/0.20.0/transmission_interface/src/simple_transmission_loader.cpp). For each reduction 2.5, −4 and 0.2, set the joint offset to 0.375. Transform actuator (1.25, 1.875, −3.25) to joint space and separately transform joint (0.55, −0.75, 1.5) to actuator space. All 18 components match the double-precision samples. Both rigid steppers also exercise speed limits, position tracking and the effort cap on a slider and a hinge. These measurements cover ROS transmission semantics independently of the Chrono motor comparisons below.
+
+## Two-actuator transmissions
+
+The [paired drive](../../examples/differential.urdf) uses ROS Control's `transmission_interface/DifferentialTransmission`. Use `transmission_interface/FourBarLinkageTransmission` for the second supported pairing. Supply exactly two actuator and two joint elements with child `role` values `actuator1`, `actuator2`, `joint1` and `joint2`. Role numbers determine array order regardless of XML order. Each actuator needs a signed nonzero `mechanicalReduction`. Each joint can supply its own signed nonzero `mechanicalReduction` (default 1) and `offset` (default 0). A name cannot appear in two transmissions as a joint or in two as an actuator. The same scalar joint and authored axis rules apply as for a single actuator.
+
+```ts
+import {
+  commandUrdfTransmission, getUrdfTransmissionState, importUrdf, step
+} from '@danielsimonjr/physjs';
+
+const xml = await (await fetch('/examples/differential.urdf')).text();
+const robot = importUrdf(new DOMParser().parseFromString(xml, 'application/xml'));
+const requested = commandUrdfTransmission(robot, 'pair', {
+  mode: 'speed', target: [1.5, -0.5], maxJointEffort: [20, 30],
+});
+step(robot.world, 1 / 240);
+const { joints, actuators } = getUrdfTransmissionState(robot, 'pair');
+console.log(requested, actuators, joints);
+commandUrdfTransmission(robot, 'pair');
+```
+
+Read the resolved binding from `robot.coupledTransmissions?.get('pair')`. Both directions of `coupledTransmissionToJoints` and `coupledTransmissionToActuators` use pairs of `{ position, speed, effort }` states. Given actuator reductions a and b, joint reductions u and v, joint positions x and y **after subtracting joint offsets**, and actuator efforts A and B, the relations are as follows.
+
+| Family | Actuator positions | Physical joint efforts |
+| --- | --- | --- |
+| Differential | a(ux + vy), b(ux − vy) | u(aA + bB), v(aA − bB) |
+| Four-bar | aux, b(x + vy) | auA + bB, bvB |
+
+Speeds follow the same linear map without offsets. Physical efforts use the transpose of that map, conserving instantaneous power in either direction. Both conversion functions accept a third argument `'ros'` to reproduce ROS Control 0.20.0 effort conversions. For a four-bar the ROS joint efforts are auA and v(bB − auA). In native sample 0 for that family the actuator power is 23.3203125 W and those efforts give 106.283854 W at the joints. Live commands always use the power-preserving convention. `coupledTransmissionSensors(binding, absolutePosition, torqueSensor)` reproduces the native sensor mappings, including the ROS effort convention. Adding `<ignoreTransmissionAbsoluteEncoder/>` to both differential joint elements swaps absolute channels and bypasses their reduction and offset.
+
+- Supply a complete pair of actuator targets to `commandUrdfTransmission`. Single-actuator commands cannot control half a pair. `getUrdfActuatorCoordinate` accepts either actuator name for readout.
+- Speed and position commands use the same lifetime and per-joint velocity, effort and travel limits as `commandUrdfMotor`. Position needs `dt`. Pass `maxJointEffort` for explicit per-joint caps, required if the URDF lacks ratings. The return value gives the resulting speed requests in actuator coordinates. Actual speeds depend on loads and effort limits.
+- Effort commands accept optional actuator caps `maxEffort` and optional joint caps `maxJointEffort`. Both torques scale by the same fraction until all caps and joint ratings are respected. The returned pair gives the accepted actuator efforts. Each call releases both velocity drives and adds loads for one step. Omit the command to release both drives without clearing accumulated loads.
+- `getUrdfTransmissionState` reports the last solved velocity motor reactions. Pass an optional pair of measured joint efforts as the third argument to reflect one-shot loads or external sensors into actuator space. Checkpoints preserve the joint motors, accumulated loads and reactions. Keep XML bindings alongside serialized scenarios.
+
+These mappings have no independent rotor states. They do not simulate a geometric four-bar linkage or constrain actuator effort simultaneously during closed-loop speed control. Use mechanical constraints for additional shaft inertias or physical linkage closure.
+
+### Independent checks
+
+The [paired tests](../../functions/tests/urdf-paired.test.ts) reproduce all 240 output components in [15 ROS Control 0.20.0 samples](../../functions/tests/fixtures/ros-control-paired.csv) from the native [differential](https://github.com/ros-controls/ros_control/blob/0.20.0/transmission_interface/include/transmission_interface/differential_transmission.h) and [four-bar](https://github.com/ros-controls/ros_control/blob/0.20.0/transmission_interface/include/transmission_interface/four_bar_linkage_transmission.h) classes, including absolute encoder bypass. The differential uses the example values. The four-bar uses actuator reductions (4, −2), joint reductions (−1.5, 0.5) and offsets (−0.3, 0.1).
+
+The [motion samples](../../functions/tests/fixtures/chrono-urdf-paired.csv) use two independent Chrono 10.0.0 `ChShaft` inertias of 2 and 3 kg m² with zero initial positions and speeds, `ChSystemSMC`, sparse QR and implicit Euler at 240 Hz. To obtain physical joint efforts, set each joint speed in turn to 1 rad/s with the other at rest and take the dot product of native ROS actuator velocities and commanded torques. Apply (1.5, −0.5) N m to the actuators for 40 steps, then (−0.75, 1.25) N m for 40 steps. Set actuator torques to zero and apply (3, −2) N m directly to the shafts for the last 40 steps. Across both families at the start and end of each interval, both rigid steppers differed by at most 8.89e−16 per component. The experiment checks conversion and isolated joint dynamics independently of XML loading. ChParserURDF does not supply these mappings.
 
 ## Reference checks
 

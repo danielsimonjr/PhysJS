@@ -4,7 +4,9 @@
  */
 
 import type { ContactManifold, PhysicsEvent, World } from '@danielsimonjr/physjs-core';
+import { forceThreshold, wantsTransitions } from '../collision/interaction';
 import { pairKey } from '../dynamics/solver';
+import { activeCollider } from './handles';
 
 /** Queues an event. */
 export function emit(world: World, event: PhysicsEvent): void {
@@ -31,27 +33,43 @@ export function drainEvents(world: World): PhysicsEvent[] {
  * only do not count).
  */
 export function updateTouching(world: World, manifolds: readonly ContactManifold[]): void {
+  const before = world.solver.touching;
+  const byHandle = world.colliders.byHandle;
   const now = new Map(
     manifolds
       .filter((m) => m.points.some((p) => p.depth >= 0))
       .map((m) => {
         const { colliderA, colliderB, bodyA, bodyB } = m;
-        // Preserve the event kind even if either collider is removed or changed.
-        const sensor =
-          world.colliders.byHandle.get(colliderA)!.sensor ||
-          world.colliders.byHandle.get(colliderB)!.sensor;
+        const a = byHandle.get(colliderA)!,
+          b = byHandle.get(colliderB)!;
+        const key = (a.sensor || b.sensor ? 'sensor:' : '') + pairKey(m);
+        // Keep pair history even when no transition is requested. If a
+        // collider is removed or disabled, end only an announced pair.
+        const prior = before.get(key);
+        const silent = prior ? prior.silentStart : !wantsTransitions(a, b);
         return [
-          (sensor ? 'sensor:' : '') + pairKey(m),
-          { colliderA, colliderB, bodyA, bodyB },
+          key,
+          { colliderA, colliderB, bodyA, bodyB, ...(silent && { silentStart: true as const }) },
         ] as const;
       })
   );
-  const before = world.solver.touching;
-  for (const [key, pair] of before)
-    if (!now.has(key))
-      emit(world, { type: key.startsWith('sensor:') ? 'sensorEnd' : 'contactEnd', ...pair });
+  for (const [key, pair] of before) {
+    if (now.has(key)) continue;
+    const { colliderA, colliderB, bodyA, bodyB } = pair;
+    const a = byHandle.get(colliderA),
+      b = byHandle.get(colliderB);
+    const active = a && b && activeCollider(world, a) && activeCollider(world, b);
+    if (active ? wantsTransitions(a, b) : !pair.silentStart)
+      emit(world, {
+        type: key.startsWith('sensor:') ? 'sensorEnd' : 'contactEnd',
+        colliderA,
+        colliderB,
+        bodyA,
+        bodyB,
+      });
+  }
   for (const [key, pair] of now)
-    if (!before.has(key))
+    if (!before.has(key) && !pair.silentStart)
       emit(world, { type: key.startsWith('sensor:') ? 'sensorBegin' : 'contactBegin', ...pair });
   world.solver.touching = now;
 }
@@ -74,10 +92,7 @@ export function queueContactReports(world: World, points: readonly ReportPoint[]
     const a = world.colliders.byHandle.get(colliderA)!;
     const b = world.colliders.byHandle.get(colliderB)!;
     const speed = Math.min(a.hitSpeedThreshold ?? Infinity, b.hitSpeedThreshold ?? Infinity);
-    const threshold = Math.min(
-      a.contactForceThreshold ?? Infinity,
-      b.contactForceThreshold ?? Infinity
-    );
+    const threshold = Math.min(forceThreshold(a), forceThreshold(b));
     const count = contact.points.length;
     if (speed === Infinity && threshold === Infinity) {
       i += count;

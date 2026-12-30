@@ -103,8 +103,10 @@ export interface Row {
   readonly mass: number;
   /** Another (already scaled) Jacobian pair sharing this row's impulse. */
   readonly coupled?: Row;
-  /** Symmetric inverse mass (xx, xy, yy) for adjacent rail and spin rows. */
+  /** Symmetric inverse mass (xx, xy, yy) for two adjacent planar rows. */
   planarBlock?: readonly [number, number, number];
+  /** Radial impulse cap for a pair of planar motor or spring rows. */
+  planarDrive?: { limit: number; gain?: number };
   /** A plain ordinal survives island partitioning and worker cloning. */
   planar?: { order: number; gain?: number; normal?: true };
   /** First row of three consecutive Cartesian anchor constraints only. */
@@ -613,9 +615,7 @@ export function prepareConstraints(
     world.solver.options ?? SOLVER_DEFAULTS;
   const frame = currentFrame(response);
   const warmStart = !!frame || (world.solver.options?.warmStart ?? true);
-  const planar = isPlanar(response)
-    ? new PlanarGraph(world, dt, jointResponse, !!frame?.index)
-    : undefined;
+  const planar = isPlanar(response) ? new PlanarGraph(world, dt, jointResponse, frame) : undefined;
   const relaxation = response && new NormalResponse(dt, response, world.dims);
   const bodies = new Map<number, SolverBody>();
   const bodyOf = (handle: BodyHandle) => {
@@ -1250,20 +1250,52 @@ function biasedDelta(delta: number, impulse: number, gain: number) {
   return gain === 0 ? 0 : delta - (delta + impulse) / (1 + gain);
 }
 
-/** The slider's transverse impulse and locking torque are a 2x2
- * block at the moving anchor. Fall back to separate axes on singular rows. */
+/** Inverse effective mass for orthogonal planar constraints sharing an
+ * anchor. Locked and singular axes keep their individual projections. */
+export function planarInverse(x: Row, y: Row): NonNullable<Row['planarBlock']> {
+  const k =
+    dot(x.angularA, applyInverseInertia(x.a, y.angularA)) +
+    dot(x.angularB, applyInverseInertia(x.b, y.angularB));
+  const det = 1 - k * k * x.mass * y.mass;
+  return det > 1e-10
+    ? [x.mass / det, (-k * x.mass * y.mass) / det, y.mass / det]
+    : [x.mass, 0, y.mass];
+}
+
+/** Couple the transverse rail and spin constraints at the moving anchor. */
 export function couplePlanarGuide(transverse: Row, spin: Row) {
   if (!transverse.mass || !spin.mass) return;
-  const k =
-    dot(transverse.angularA, applyInverseInertia(transverse.a, spin.angularA)) +
-    dot(transverse.angularB, applyInverseInertia(transverse.b, spin.angularB));
-  const det = 1 - k * k * transverse.mass * spin.mass;
-  if (k !== 0 && det > 1e-10)
-    transverse.planarBlock = [
-      transverse.mass / det,
-      (-k * transverse.mass * spin.mass) / det,
-      spin.mass / det,
-    ];
+  const matrix = planarInverse(transverse, spin);
+  if (matrix[1]) transverse.planarBlock = matrix;
+}
+
+function solvePlanarBlock(x: Row, y: Row) {
+  const [xx, xy, yy] = x.planarBlock!;
+  const a = x.target - rowSpeed(x),
+    b = y.target - rowSpeed(y);
+  const drive = x.planarDrive;
+  function increment(row: Row, value: number) {
+    const gain = drive?.gain ?? row.planar?.gain;
+    return gain === undefined ? value : biasedDelta(value, row.impulse, gain);
+  }
+  let dx = increment(x, xx * a + xy * b),
+    dy = increment(y, xy * a + yy * b);
+  if (drive) {
+    // Bound the total impulse in the plane after applying both coupled
+    // corrections. Each drive has its own budget and accumulated impulse.
+    const ux = x.impulse + dx,
+      uy = y.impulse + dy;
+    const magnitude = Math.hypot(ux, uy);
+    if (magnitude > drive.limit) {
+      const factor = drive.limit / magnitude;
+      dx = ux * factor - x.impulse;
+      dy = uy * factor - y.impulse;
+    }
+  }
+  applyImpulse(x, dx);
+  x.impulse += dx;
+  applyImpulse(y, dy);
+  y.impulse += dy;
 }
 
 /** Evaluate two independent scalar projections. The host still scatters
@@ -1305,17 +1337,7 @@ function solvePlanarRows(rows: Row[], pair?: PairProjector) {
       pair(row, next, !!row.planar?.normal);
       i++;
     } else if (row.planarBlock) {
-      const [xx, xy, yy] = row.planarBlock;
-      const spin = rows[++i]!;
-      const x = row.target - rowSpeed(row),
-        y = spin.target - rowSpeed(spin);
-      const apply = (r: Row, d: number) => {
-        const delta = r.planar?.gain !== undefined ? biasedDelta(d, r.impulse, r.planar.gain) : d;
-        applyImpulse(r, delta);
-        r.impulse += delta;
-      };
-      apply(row, xx * x + xy * y);
-      apply(spin, xy * x + yy * y);
+      solvePlanarBlock(row, rows[++i]!);
     } else if (row.block) {
       solveAnchor(row, rows[i + 1]!, rows[i + 2]!, row.block);
       i += 2;

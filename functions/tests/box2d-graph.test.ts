@@ -22,6 +22,7 @@ import {
   getLinearVelocity,
 } from '../src/index';
 import { readFileSync } from 'node:fs';
+import { makeDrive } from './fixtures/box2d-drives';
 import { make, scenes } from './fixtures/box2d-scenes';
 const native = readFileSync(new URL('./fixtures/box2d-graph.txt', import.meta.url), 'utf8')
   .trim()
@@ -155,13 +156,27 @@ it('checks incompatible worlds, edited constraints and subscriptions before step
   expect(checksum(w)).toBe(saved);
 });
 
-for (const substeps of [1, 4])
+for (const [name, substeps] of [
+  ['fixed', 1],
+  ['fixed', 4],
+  ['motor', 1],
+  ['motor', 4],
+  ['pogo', 1],
+  ['pogo', 4],
+] as const)
   it(
-    'keeps shared ordinals across structured-clone collision and island jobs with substeps ' +
+    'keeps ' +
+      name +
+      ' ordinals across structured-clone collision and island jobs with substeps ' +
       substeps,
     async () => {
-      const { w } = make(12);
-      const h = addBody(w, { type: 'dynamic', mass: 1, position: [0, 5], linearVelocity: [0, -2] });
+      const { w } = name === 'fixed' ? make(12) : makeDrive(name === 'motor' ? 8 : 12);
+      const h = addBody(w, {
+        type: 'dynamic',
+        mass: 1,
+        position: [0, 5],
+        linearVelocity: [0, -2],
+      });
       const base = addBody(w, { type: 'static', position: [0, 4] });
       for (const b of [h, base])
         addCollider(w, b, { density: 1, shape: { type: 'circle', radius: 0.5 } });

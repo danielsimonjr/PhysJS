@@ -399,7 +399,14 @@ Each manifold or joint is one item in a 24-colour graph. Items in a regular colo
 
 By default one ordered call performs one biased sweep, integrates motion and relaxes the constraints in the same order. It replaces the ordinary iteration count for that call. Each manifold relaxes its normal loads before rolling and sliding friction. Joint anchors use the integrated poses in the second sweep. Restitution limits the returned impulse to the coefficient times the available compression, including any additional compression during propagation. Warm starting reuses compatible relaxed impulses. Turning it off retains the graph order.
 
-This mode supports discrete 2D rigid worlds with `fixed`, `distance`, `revolute`, `prismatic` and `wheel` joints. A prismatic joint first solves its spring, drive and stops along the guide, then couples the transverse constraint and angular lock in a two-axis solve. A wheel applies its angular motor before suspension, travel stops and transverse constraint. `filter` joints and external `spring` loads can coexist. Other joint families, mimic and shaft couplings, cone friction and extra per-body sweeps or substeps are rejected.
+This mode supports discrete 2D rigid worlds with the nine [Box2D 3.2.0 joint families](https://github.com/erincatto/box2d/blob/v3.2.0/include/box2d/types.h). Use `fixed` for a weld, or select `distance`, `revolute`, `prismatic`, `wheel`, `motor`, `mover`, `pogo` or `filter` directly. A prismatic joint first solves its spring, drive and stops along the guide, then couples the transverse constraint and angular lock in a two-axis solve. A wheel applies its angular motor before suspension, travel stops and transverse constraint. External `spring` loads can coexist. Other joint families, mimic and shaft couplings, cone friction and extra per-body sweeps or substeps are rejected.
+
+### Planar motor, mover and pogo joints
+
+- A `motor` solves its angular spring and velocity drive first, followed by its linear spring and velocity drive. Each linear channel solves X and Y together at the moving anchor points. The vector magnitudes have separate `maxSpringForce` and `maxMotorForce` caps. A velocity-only drive holds its effective mass for the frame. A linear spring refreshes that mass for both channels as the anchors move. The event uses the combined load. Use `getJointReaction(world, joint, 'motor')` or `'spring'` to see the separate relaxed contributions.
+- A `mover` drives the relative velocity of the body centres. Its `maxVelocityForce` is a pair of independent X and Y force caps. Offset anchors produce no spin. Call `setMoverDrive` between steps to change the target and caps.
+- A `pogo` measures length along the up axis of body B and applies force along the supplied world normal. Both directions and the effective mass stay fixed during the frame. Each biased pass advances the internal spring speed and moves the bodies. Relaxation then aims for zero relative speed along the normal, within the tension and compression caps. This allows a mover to climb a step without keeping the corrective speed. `getPogoState` returns the current projected length, internal speed and relaxed impulse. `setPogoSpring` with zero hertz holds the internal speed and clears the impulse on the next solve.
+- A `filter` joint, a disabled pogo spring and a motor with all channels off still occupy a graph colour when active. Their load is zero, so a zero threshold reports them. Ordinary PhysJS scheduling and spring motion remain available by omitting the hooks.
 
 ### Multiple substeps per contact update
 
@@ -453,3 +460,21 @@ All 260 occupied-colour masks and 300 threshold decisions agreed, including 100 
 | Joint torque | 0.00021 N·m | 0.00021 N·m |
 
 The first 16 scenes stayed below 0.001 N force error. The aligned rail reached its lower travel stop near frame seven and produced the largest velocity difference. The moving wheel produced the largest force difference. These bounds describe the sampled initial conditions.
+
+### Box2D 3.2.0 motor, mover, pogo and filter measurements
+
+The [drive tests](../../functions/tests/box2d-drives.test.ts) compare [540 native frames](../../functions/tests/fixtures/box2d-drives.txt) with the [27 scene definitions](../../functions/tests/fixtures/box2d-drives.ts). Each uses ten 10 ms frames at both one and four passes per frame. Disks of radius 0.5 m and density 1 have friction 0.4. Gravity, sleeping, continuous collision and contact recycling are disabled. Trials include moving endpoints, offset anchors, cold starts, a filter preceding a motor, a zero-hertz pogo and an inclined ground normal. The motor can apply up to 20 N for velocity and 14 N for the spring. The mover caps X at 12 N and Y at 4 N. Pogo limits are 11 N in tension and 29 N in compression.
+
+All 540 graph masks and subscription decisions agreed, including 230 notifications with one pass and 240 with four passes. All first qualifying passes agreed using the prefix method above. At 2 m/s, a striker starting 5, 10 or 15 mm away triggered each of the three drives on pass two, three or four respectively. TypeScript, scalar WASM and automatic WASM runs reached the same checksums with a midpoint restore on the WASM paths. Separate tests compare serial and worker job results.
+
+| Upper bound on absolute component differences | Four passes with the three exact gaps | Other trials |
+| --- | ---: | ---: |
+| Position or pogo length | 22 µm | 0.6 µm |
+| Linear velocity | 0.000052 m/s | 0.000003 m/s |
+| Angular speed | 0.0000024 rad/s | 0.0000024 rad/s |
+| Joint force | 0.011 N | 0.00013 N |
+| Joint torque | 0.000022 N·m | 0.000022 N·m |
+| Pogo internal speed | 0.00028 m/s | 0.000009 m/s |
+| Pogo impulse | 0.0000003 N·s | 0.0000003 N·s |
+
+The largest differences occurred when the starting gap was an exact multiple of one pass's travel. The 5 mm motor case reached 0.01076 N force error. The 15 mm pogo case reached 21.76 µm of position error. Near those boundaries, small changes in separation can change the corrective impulse. These short trials leave high spin, sleeping transitions, changing step durations and long mechanisms unmeasured. Use PhysJS joint anchors in world coordinates and its initial relative rotation as the angular spring reference.

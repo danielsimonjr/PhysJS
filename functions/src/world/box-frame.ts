@@ -1,8 +1,8 @@
 /** A single Box2D contact discovery interval with several internal sweeps. */
-import type { BodyHandle, ContactManifold, World } from '@danielsimonjr/physjs-core';
+import type { BodyHandle, JointHandle, ContactManifold, World } from '@danielsimonjr/physjs-core';
 import { bodyPose, pointToLocal, pointToWorld } from '../collision/pose';
 import { dot, sub, type Vec } from '../collision/vector';
-import { framedResponse, planarSubsteps } from '../dynamics/box-planar';
+import { framedResponse, planarSubsteps, type PlanarDriveData } from '../dynamics/box-planar';
 import { updateSleep } from '../dynamics/sleep';
 import {
   normalizedRotation,
@@ -47,6 +47,7 @@ export class PlanarFrame {
   private readonly history: NonNullable<Graph['history']> = new Map();
   private readonly results: SolvedContact[] = [];
   private summary?: StepProfile;
+  readonly drives = new Map<JointHandle, PlanarDriveData>();
   readonly anchors = new Map<Vec, Anchor>();
   constructor(
     private readonly world: World,

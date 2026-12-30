@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
@@ -32,5 +33,6 @@ describe('workspace', () => {
     const core = read('core/package.json') as { version: string };
     const fns = read('functions/package.json') as { dependencies: Record<string, string> };
     expect(fns.dependencies['@danielsimonjr/physjs-core']).toBe(`^${core.version}`);
+    execFileSync('bun', ['scripts/sync-workspace-lock.mjs', '--check']);
   });
 });

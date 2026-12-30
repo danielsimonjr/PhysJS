@@ -1,5 +1,6 @@
 import { type CsrMatrix, det, inv } from '@danielsimonjr/mathts-functions';
 import { add, dot, length, scale, sub } from '../collision/vector';
+import { checkHexaTrial, hexaGradients, natural } from './hexahedron';
 import { eigenmodes } from './modes';
 import { rotatingCell, cornerLaw, pointLaw, type CorotationalStress } from './corotational';
 export type { CorotationalStress } from './corotational';
@@ -27,7 +28,7 @@ import {
 /** Constitutive parameters for solid elements. */
 export type SolidMaterial = 'neo-hookean' | 'stvk' | 'corotational';
 
-/** Rotation at each integration point (default), or the Chrono 10 corner frame. */
+/** Rotation at each integration point (default), or the Chrono 10 element frame. */
 export type SolidCorotation = 'pointwise' | 'chrono-10';
 
 /** Request the symmetric rotated linear stiffness for comparison or modal analysis. */
@@ -37,7 +38,7 @@ export interface SolidTangentOptions {
 
 /** Mesh and material inputs for a solid. */
 export interface SolidOptions extends Omit<StructureOptions, 'quadraticConvention'> {
-  /** Compressible neo-Hookean (default), Saint Venant–Kirchhoff or corotational tetrahedra. */
+  /** Compressible neo-Hookean (default), Saint Venant–Kirchhoff or corotational solids. */
   readonly material?: SolidMaterial;
   /** Only for corotational materials. The Chrono convention uses its own linear quadrature and default lumped mass. */
   readonly corotation?: SolidCorotation;
@@ -99,25 +100,26 @@ export function createSparseSolid(options: SolidOptions): SparseSolid {
 /** Local response at the parametric center of one solid element. */
 export type SolidElementResponse =
   | { type: 'truss'; strain: number; stress: number; force: number }
-  | {
-      type: 'tetra';
+  | (({ type: 'tetra' } | { type: 'hexa' }) & {
       /** Current volume divided by reference volume. */
       jacobian: number;
       /** Deformation gradient F. */
       deformation: number[][];
-      /** First Piola–Kirchhoff stress in Pa. In the Chrono 10 corner frame, rotated local stress. */
+      /** First Piola–Kirchhoff stress in Pa. In the Chrono 10 element frame, rotated local stress. */
       piola: number[][];
       /** Cauchy stress in Pa. The Chrono 10 nominal stress push-forward can be nonsymmetric. */
       stress: number[][];
       /** Local frame and stress for the corotational material. */
       corotational?: CorotationalStress;
-    };
+    });
+
+type Cell = Extract<StructuralElement, { type: 'tetra' | 'hexa' }>;
 
 /** Response of the dense solid model. */
 export interface SolidResponse {
-  /** Elastic energy in J. A diagnostic for the Chrono ten-node corner frame. */
+  /** Elastic energy in J. A diagnostic for the Chrono cell frame. */
   elastic: number;
-  /** Internal forces in N. The energy gradient except in the Chrono ten-node convention. */
+  /** Internal forces in N. The energy gradient except in the Chrono cell-frame convention. */
   internal: Float64Array;
   /** Derivative of the forces in N/m, or frozen-frame stiffness when requested. */
   tangent: number[][];
@@ -172,15 +174,15 @@ function trussResponse(
   }
 }
 
-function tetraResponse(
-  element: Extract<StructuralElement, { type: 'tetra' }>,
+function cellResponse(
+  element: Cell,
   u: number[][],
   material: SolidMaterial,
   result?: Assembly,
   sample: TetraGeometry['integration'][number] = element,
   cell?: ReturnType<typeof rotatingCell>,
   freeze = false
-): Extract<SolidElementResponse, { type: 'tetra' }> {
+): Extract<SolidElementResponse, { type: 'tetra' | 'hexa' }> {
   const { nodes, lambda, mu } = element;
   const { gradients, volume, physicalGradients = gradients } = sample;
   const local = cell?.residual ?? u;
@@ -192,7 +194,11 @@ function tetraResponse(
   );
   const jacobian = det(f) as number;
   if (!Number.isFinite(jacobian) || jacobian <= 1e-12)
-    throw new InvalidDeformation('Collapsed or inverted tetrahedron');
+    throw new InvalidDeformation(
+      element.type === 'hexa'
+        ? 'Collapsed or inverted hexahedron'
+        : 'Collapsed or inverted tetrahedron'
+    );
 
   let piola: number[][];
   let block: (a: number, b: number) => number[][];
@@ -249,7 +255,7 @@ function tetraResponse(
   }
   const stress = tensor((i, j) => dot(piola[i]!, f[j]!) / jacobian);
   const state = {
-    type: 'tetra',
+    type: element.type,
     jacobian,
     deformation: f,
     piola,
@@ -272,17 +278,18 @@ function tetraResponse(
 }
 
 function curvedResponse(
-  element: Extract<StructuralElement, { type: 'tetra' }>,
+  element: Cell,
   u: number[][],
   model: Solid | SparseSolid,
   result: Assembly,
   freeze: boolean
 ) {
   const { material } = model;
-  const geometry = element.quadratic!;
-  checkQuadraticTrial(geometry, u);
+  const geometry = (element.hexa ?? element.quadratic)!;
+  if (element.hexa) checkHexaTrial(element.hexa, u);
+  else checkQuadraticTrial(element.quadratic!, u);
   const frame = frameFor(model, element, u);
-  // Reduce quadrature contributions before adding the 30² element entries.
+  // Reduce quadrature contributions before adding the local element entries.
   // This keeps sparse assembly independent of the number of quadrature points.
   const size = 3 * element.nodes.length;
   const tangent = new Float64Array(size * size);
@@ -296,7 +303,7 @@ function curvedResponse(
   };
   const cell = { ...element, nodes: element.nodes.map((_, i) => i) };
   for (const sample of geometry.integration)
-    tetraResponse(cell, u, material, local, sample, frame, freeze);
+    cellResponse(cell, u, material, local, sample, frame, freeze);
   const indices = element.nodes.flatMap((a) => axes.map((i) => 3 * a + i));
   for (const [a, i] of indices.entries()) {
     result.internal[i]! += local.internal[a]!;
@@ -304,12 +311,12 @@ function curvedResponse(
   }
   result.elastic += local.elastic;
   result.elements.push(
-    tetraResponse(
+    cellResponse(
       element,
       u,
       material,
       undefined,
-      sampleAt(element, [0.25, 0.25, 0.25, 0.25]),
+      element.hexa ? element : sampleAt(element, [0.25, 0.25, 0.25, 0.25]),
       frame
     )
   );
@@ -323,20 +330,17 @@ function sampleAt(element: Extract<StructuralElement, { type: 'tetra' }>, l: num
   return { gradients, physicalGradients, volume: element.volume };
 }
 
-function frameFor(
-  s: Solid | SparseSolid,
-  e: Extract<StructuralElement, { type: 'tetra' }>,
-  u: number[][]
-) {
-  if (s.material !== 'corotational' || !e.quadratic) return;
+function frameFor(s: Solid | SparseSolid, e: Cell, u: number[][]) {
+  if (s.material !== 'corotational' || (!e.quadratic && !e.hexa)) return;
   const points = e.nodes.map((id) => Array.from(s.rest.subarray(3 * id, 3 * id + 3)));
-  const center = e.quadratic.stiffnessMaps
+  const center = e.quadratic?.stiffnessMaps
     ? tetraGradients(e, [0.25, 0.25, 0.25, 0.25])
     : e.gradients;
   return rotatingCell(points, u, center, s.corotation === 'chrono-10');
 }
 
-/** Stress and deformation at the barycentric coordinates of B,C,D. */
+/** Stress and deformation at the barycentric coordinates of B,C,D for a
+ * tetrahedron or at natural coordinates (r,s,t) in [−1,1]³ for a brick. */
 export function solidStressAt(
   s: Solid | SparseSolid,
   index: number,
@@ -344,14 +348,18 @@ export function solidStressAt(
   displacement: Float64Array = s.displacement
 ) {
   const e = s.elements[index];
-  if (!Number.isSafeInteger(index) || e?.type !== 'tetra')
-    throw new RangeError('Expected tetrahedron index');
+  if (!Number.isSafeInteger(index) || (e?.type !== 'tetra' && e?.type !== 'hexa'))
+    throw new RangeError('Expected tetrahedron index or hexahedron index');
   if (displacement.length !== s.rest.length)
     throw new RangeError('Expected one displacement per degree of freedom');
   const u = e.nodes.map((i) => Array.from(displacement.subarray(3 * i, 3 * i + 3)));
   if (e.quadratic) checkQuadraticTrial(e.quadratic, u);
+  if (e.hexa) checkHexaTrial(e.hexa, u);
   const frame = frameFor(s, e, u);
-  return tetraResponse(e, u, s.material, undefined, sampleAt(e, barycentric(coordinates)), frame);
+  const point = e.hexa
+    ? { gradients: hexaGradients(e.hexa, natural(coordinates)), volume: e.volume }
+    : sampleAt(e, barycentric(coordinates));
+  return cellResponse(e, u, s.material, undefined, point, frame);
 }
 
 function assemble(
@@ -372,10 +380,10 @@ function assemble(
   for (const element of s.elements) {
     const local = element.nodes.map((node) => Array.from(u.subarray(3 * node, 3 * node + 3)));
     if (element.type === 'truss') trussResponse(element, local, result);
-    else if (element.quadratic) curvedResponse(element, local, s, result, freeze);
+    else if (element.quadratic || element.hexa) curvedResponse(element, local, s, result, freeze);
     else
       result.elements.push(
-        tetraResponse(element, local, s.material, result, element, undefined, freeze)
+        cellResponse(element, local, s.material, result, element, undefined, freeze)
       );
   }
   finite(result.internal);
@@ -489,7 +497,7 @@ export function solidModes(s: Solid): StructuralMode[] {
 
 /** Controls for the sparse solid solver. */
 export interface SparseSolidSolverOptions extends SolidSolverOptions {
-  /** Inner MINRES controls, or LU ordering and refinement for Chrono 10 ten-node elements. */
+  /** Inner MINRES controls, or LU ordering and refinement for Chrono 10 element frames. */
   readonly linear?: SparseSolverOptions & SpatialLinearOptions;
 }
 /** Result of a sparse solid calculation. */
@@ -504,7 +512,10 @@ function solveSparse(
   options: SparseSolidSolverOptions,
   dt?: number
 ): SparseSolidSolveResult {
-  if (s.corotation === 'chrono-10' && s.elements.some((e) => e.type === 'tetra' && e.quadratic)) {
+  if (
+    s.corotation === 'chrono-10' &&
+    s.elements.some((e) => e.type === 'hexa' || (e.type === 'tetra' && e.quadratic))
+  ) {
     return solveSparseLU(
       s,
       null,

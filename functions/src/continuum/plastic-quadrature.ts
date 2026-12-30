@@ -2,7 +2,7 @@ import { plasticEnergy } from './drucker-prager';
 import type { ResolvedPlasticMaterial } from './plastic';
 import type { StructuralElement } from './structure';
 
-type Tetra = Extract<StructuralElement, { type: 'tetra' }>;
+type Cell = Extract<StructuralElement, { type: 'tetra' | 'hexa' }>;
 type State = { equivalentPlasticStrain: number; deviatoricPlasticWork?: number };
 
 export interface PlasticAssembly {
@@ -14,22 +14,23 @@ export interface PlasticAssembly {
 }
 
 /** Allocate the center diagnostic and independent histories on the integration rule. */
-export function initializeSites<H>(e: Tetra, make: () => H) {
+export function initializeSites<H>(e: Cell, make: () => H) {
   const center = make();
-  return e.quadratic ? { ...center, points: e.quadratic.integration.map(make) } : center;
+  const geometry = e.hexa ?? e.quadratic;
+  return geometry ? { ...center, points: geometry.integration.map(make) } : center;
 }
 
-/** Reduce a quadratic cell into one 30×30 block before sparse assembly. The
+/** Reduce an integrated cell into one local block before sparse assembly. The
  * additional center state follows the same loading path but has zero weight. */
 export function integratePlastic<H extends State, R extends H>(
-  e: Tetra,
+  e: Cell,
   material: ResolvedPlasticMaterial,
   prior: H & { readonly points?: readonly H[] },
   out: PlasticAssembly,
-  evaluate: (cell: Tetra, old: H, target?: PlasticAssembly) => R
+  evaluate: (cell: Cell, old: H, target?: PlasticAssembly) => R
 ): R & { readonly points?: readonly R[] } {
-  if (!prior) throw new RangeError('Missing tetrahedral plastic history');
-  const geometry = e.quadratic;
+  if (!prior) throw new RangeError('Missing solid plastic history');
+  const geometry = e.hexa ?? e.quadratic;
   if (!geometry) {
     if (prior.points !== undefined) throw new RangeError('Unexpected integration point history');
     const result = evaluate(e, prior, out);

@@ -1,4 +1,13 @@
 import { type CsrMatrix, choFactor, choSolve, det, inv } from '@danielsimonjr/mathts-functions';
+import {
+  hexahedron,
+  hexaMass,
+  natural,
+  hexaGradients,
+  hexaEdges,
+  type HexaGeometry,
+} from './hexahedron';
+export { hexaVolume, hexaPoint, hexaFaceForces, type HexaGeometry } from './hexahedron';
 import { eigenmodes } from './modes';
 import { dot, length, neg, sub, unit, add } from '../collision/vector';
 import { fields, finite, gravity, scalar, vector } from './common';
@@ -63,10 +72,17 @@ export interface QuadraticTetraElement extends ElasticElement {
   readonly poisson: number;
 }
 
+/** Eight-node trilinear brick. Use the four corners of the lower face
+ * counterclockwise as seen from the upper face, then their upper partners. */
+export interface HexaElement extends ElasticElement {
+  readonly type: 'hexa';
+  readonly poisson: number;
+}
+
 /** Geometry, materials and loads for the structure. */
 export interface StructureOptions {
   readonly nodes: readonly StructureNode[];
-  readonly elements: readonly (TrussElement | TetraElement | QuadraticTetraElement)[];
+  readonly elements: readonly (TrussElement | TetraElement | QuadraticTetraElement | HexaElement)[];
   /** Linear ten-node assembly. Chrono 10 uses a distinct stiffness geometry and corner volume for lumped inertia. */
   readonly quadraticConvention?: 'isoparametric' | 'chrono-10';
   /** Equal shares per node by default. Consistent mass integrates shape-function products. */
@@ -112,42 +128,55 @@ interface TrussData extends ElasticData {
   readonly length: number;
   readonly area: number;
 }
-interface TetraData extends ElasticData {
-  readonly type: 'tetra';
-  /** Shape gradients at the barycentric center. */
+interface ContinuumData extends ElasticData {
+  /** Shape gradients at the parametric center. */
   readonly gradients: readonly (readonly number[])[];
-  /** Geometry and integration points for a ten-node cell only. */
-  readonly quadratic?: TetraGeometry;
   readonly mu: number;
   readonly lambda: number;
 }
+interface TetraData extends ContinuumData {
+  readonly type: 'tetra';
+  readonly quadratic?: TetraGeometry;
+  readonly hexa?: never;
+}
+interface HexaData extends ContinuumData {
+  readonly type: 'hexa';
+  readonly hexa: HexaGeometry;
+  readonly quadratic?: never;
+}
 /** Element types accepted by the structural model. */
-export type StructuralElement = (TrussData | TetraData) & { readonly nodes: readonly number[] };
+export type StructuralElement = (TrussData | TetraData | HexaData) & {
+  readonly nodes: readonly number[];
+};
 type Block = (a: number, b: number, i: number, j: number) => number;
 
 /** Linear or quadratic interpolation of the small-strain displacement field. */
-function tetra(
+function continuum(
   points: number[][],
   young: number,
   poisson: number,
   convention: NonNullable<StructureOptions['quadraticConvention']>
-): { data: TetraData; block: Block } {
+): { data: TetraData | HexaData; block: Block } {
   scalar('poisson', poisson, 'finite');
   if (poisson <= -1 || poisson >= 0.5) throw new RangeError('poisson must be in (-1, 0.5)');
   const mu = young / (2 * (1 + poisson));
   const lambda = (2 * mu * poisson) / (1 - 2 * poisson);
-  if (points.length === 10) {
-    const geometry = quadraticTetra(points, convention);
+  if (points.length !== 4) {
+    const data: TetraData | HexaData =
+      points.length === 8
+        ? { type: 'hexa', young, lambda, mu, ...hexahedron(points) }
+        : { type: 'tetra', young, lambda, mu, ...quadraticTetra(points, convention) };
+    const { integration } = (data.hexa ?? data.quadratic)!;
     const block: Block = (a, b, i, j) => {
       let k = 0;
-      for (const { gradients, volume } of geometry.quadratic.integration) {
+      for (const { gradients, volume } of integration) {
         const x = gradients[a]!,
           y = gradients[b]!;
         k += volume * (lambda * x[i]! * y[j]! + mu * (x[j]! * y[i]! + (i === j ? dot(x, y) : 0)));
       }
       return k;
     };
-    return { data: { type: 'tetra', young, lambda, mu, ...geometry }, block };
+    return { data, block };
   }
   const edges = points.slice(1).map((p) => sub(p, points[0]!));
   const volume = Math.abs(det(edges) as number) / 6;
@@ -234,13 +263,17 @@ function assemble(options: StructureOptions, sparse: boolean): Structure | Spars
       'nodes',
       'density',
       'young',
-      ...(element?.type === 'truss' ? ['area'] : ['poisson', 'order']),
+      ...(element?.type === 'truss'
+        ? ['area']
+        : element?.type === 'hexa'
+          ? ['poisson']
+          : ['poisson', 'order']),
     ]);
-    if (element.type !== 'truss' && element.type !== 'tetra')
+    if (element.type !== 'truss' && element.type !== 'tetra' && element.type !== 'hexa')
       throw new RangeError('Unknown element type');
     const order = element.type === 'tetra' && element.order !== undefined ? element.order : 1;
     if (order !== 1 && order !== 2) throw new RangeError('Expected tetrahedron order 1 or 2');
-    const count = element.type === 'truss' ? 2 : order === 1 ? 4 : 10;
+    const count = element.type === 'truss' ? 2 : element.type === 'hexa' ? 8 : order === 1 ? 4 : 10;
     const ids = element.nodes;
     if (!Array.isArray(ids) || ids.length !== count || new Set(ids).size !== count)
       throw new RangeError('Invalid element connectivity');
@@ -253,18 +286,24 @@ function assemble(options: StructureOptions, sparse: boolean): Structure | Spars
     const { data, block } =
       element.type === 'truss'
         ? truss(local, young, element.area)
-        : tetra(local, young, element.poisson, quadraticConvention);
+        : continuum(local, young, element.poisson, quadraticConvention);
     const geometry = data.type === 'tetra' ? data.quadratic : undefined;
     // A consistent matrix always uses the supplied physical reference map.
     const massVolume = inertia ? data.volume : (geometry?.massVolume ?? data.volume);
     const density = scalar('density', element.density);
     const share = (density * massVolume) / count;
-    const exact = inertia && geometry ? quadraticMass(geometry) : undefined;
-    assembled.push({
-      ...data,
-      nodes: [...ids],
-      ...(inertia && geometry && { quadratic: { ...geometry, massVolume } }),
-    });
+    const exact = !inertia
+      ? undefined
+      : data.type === 'hexa'
+        ? hexaMass(data.hexa)
+        : geometry
+          ? quadraticMass(geometry)
+          : undefined;
+    const effective =
+      inertia && data.type === 'tetra' && geometry
+        ? { ...data, quadratic: { ...geometry, massVolume } }
+        : data;
+    assembled.push({ ...effective, nodes: [...ids] });
     for (let a = 0; a < count; a++) {
       const id = ids[a]!;
       mass[id] = mass[id]! + share;
@@ -292,12 +331,13 @@ function assemble(options: StructureOptions, sparse: boolean): Structure | Spars
     // Two neighboring cells must use the same interpolation on a shared edge.
     const midpoints = new Map<string, number>();
     for (const e of assembled)
-      if (e.type === 'tetra') {
-        for (const [k, [a, b]] of tetraEdges.entries()) {
+      if (e.type !== 'truss') {
+        const edges = e.type === 'hexa' ? hexaEdges : tetraEdges;
+        for (const [k, [a, b]] of edges.entries()) {
           const i = e.nodes[a]!,
             j = e.nodes[b]!;
           const key = Math.min(i, j) + ',' + Math.max(i, j);
-          const mid = e.nodes[4 + k] ?? -1;
+          const mid = e.quadratic ? e.nodes[4 + k]! : -1;
           if (midpoints.has(key) && midpoints.get(key) !== mid)
             throw new RangeError('Incompatible midside nodes on shared tetrahedron edge');
           midpoints.set(key, mid);
@@ -340,7 +380,7 @@ export function createStructure(options: StructureOptions): Structure {
   return assemble(options, false);
 }
 
-/** Assemble trusses and tetrahedra directly into a compressed sparse row matrix. */
+/** Assemble trusses, tetrahedra and bricks directly into a compressed sparse row matrix. */
 export function createSparseStructure(options: StructureOptions): SparseStructure {
   return assemble(options, true);
 }
@@ -481,7 +521,11 @@ export function structureEnergy(s: Structure | SparseStructure): {
 /** Stress result for a structural element. */
 export type ElementStress =
   | { type: 'truss'; strain: number; stress: number; force: number }
-  | { type: 'tetra'; stress: number[][]; strain: number[][]; vonMises: number };
+  | (({ type: 'tetra' } | { type: 'hexa' }) & {
+      stress: number[][];
+      strain: number[][];
+      vonMises: number;
+    });
 
 /** Recover small strain and Cauchy stress (Pa) in element order at each parametric center. */
 export function elementStress(s: Structure | SparseStructure): ElementStress[] {
@@ -492,15 +536,15 @@ export function elementStress(s: Structure | SparseStructure): ElementStress[] {
       const stress = element.young * strain;
       return { type: 'truss', strain, stress, force: stress * element.area };
     }
-    return tetraStress(element, u, element.gradients);
+    return continuumStress(element, u, element.gradients);
   });
 }
 
-function tetraStress(
-  element: TetraData,
+function continuumStress<T extends 'tetra' | 'hexa'>(
+  element: ContinuumData & { type: T },
   u: number[][],
-  gradients: TetraData['gradients']
-): Extract<ElementStress, { type: 'tetra' }> {
+  gradients: ContinuumData['gradients']
+) {
   const { lambda, mu } = element;
   const axes = [0, 1, 2];
   const strain = axes.map((i) =>
@@ -517,7 +561,7 @@ function tetraStress(
   );
   const mean = ((2 * mu) / 3 + lambda) * trace;
   const dev = stress.flatMap((row, i) => row.map((v, j) => v - (i === j ? mean : 0)));
-  return { type: 'tetra', strain, stress, vonMises: Math.sqrt(1.5 * dot(dev, dev)) };
+  return { type: element.type, strain, stress, vonMises: Math.sqrt(1.5 * dot(dev, dev)) };
 }
 
 /** Small strain and stress at the barycentric coordinates of B,C,D. */
@@ -530,7 +574,20 @@ export function tetraStressAt(
   if (!Number.isSafeInteger(index) || e?.type !== 'tetra')
     throw new RangeError('Expected tetrahedron index');
   const u = e.nodes.map((i) => Array.from(s.displacement.subarray(3 * i, 3 * i + 3)));
-  return tetraStress(e, u, tetraGradients(e, barycentric(coordinates), true));
+  return continuumStress(e, u, tetraGradients(e, barycentric(coordinates), true));
+}
+
+/** Small strain and stress at hexahedral coordinates (r,s,t) in [−1,1]³. */
+export function hexaStressAt(
+  s: Structure | SparseStructure,
+  index: number,
+  coordinates: readonly number[]
+) {
+  const e = s.elements[index];
+  if (!Number.isSafeInteger(index) || e?.type !== 'hexa')
+    throw new RangeError('Expected hexahedron index');
+  const u = e.nodes.map((i) => Array.from(s.displacement.subarray(3 * i, 3 * i + 3)));
+  return continuumStress(e, u, hexaGradients(e.hexa, natural(coordinates)));
 }
 
 /** Vibration mode of a constrained structure. */

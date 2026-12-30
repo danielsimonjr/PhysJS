@@ -31,7 +31,13 @@ import {
 } from './continuum/soft-binding';
 import type { SoftBody } from './continuum/soft-body';
 import { setSoftClusterTarget, type SoftCluster } from './continuum/soft-cluster';
-import { instantiateSoftCluster, type ScenarioSoftCluster } from './soft-cluster-scenario';
+import type { SoftClusterJoint } from './continuum/soft-cluster-joint';
+import {
+  instantiateSoftCluster,
+  instantiateSoftClusterJoint,
+  type ScenarioSoftCluster,
+  type ScenarioSoftClusterJoint,
+} from './soft-cluster-scenario';
 import { addJoint } from './joints/joints';
 import {
   createSoil,
@@ -58,6 +64,7 @@ export {
   getScenarioSoftClusterMesh,
   type ScenarioSoftCluster,
   type ScenarioSoftClusterMesh,
+  type ScenarioSoftClusterJoint,
 } from './soft-cluster-scenario';
 export type ScenarioFormat = 'json' | 'yaml';
 
@@ -205,6 +212,7 @@ export interface Scenario {
   readonly softBodies?: readonly ScenarioSoftBody[];
   readonly softSkins?: readonly ScenarioSoftSkin[];
   readonly softClusters?: readonly ScenarioSoftCluster[];
+  readonly softClusterJoints?: readonly ScenarioSoftClusterJoint[];
   readonly soils?: readonly ScenarioSoil[];
 }
 
@@ -221,6 +229,8 @@ export interface LoadedScenario {
   readonly softBodies: ReadonlyMap<string, SoftBody>;
   readonly softSkins: ReadonlyMap<string, SoftSkin>;
   readonly softClusters: ReadonlyMap<string, SoftCluster>;
+  /** Includes removed joints. Filter by isSoftClusterJointLive before stepping. */
+  readonly softClusterJoints: ReadonlyMap<string, SoftClusterJoint>;
   readonly soils: ReadonlyMap<string, LoadedSoil>;
   readonly scenario: Scenario;
 }
@@ -237,6 +247,7 @@ const rootKeys = new Set([
   'softBodies',
   'softSkins',
   'softClusters',
+  'softClusterJoints',
   'soils',
 ]);
 const wheeledKeys = new Set(['id', 'type', 'chassis', 'options']);
@@ -469,6 +480,9 @@ function build(scenario: Scenario): LoadedScenario {
   // and assigning targets so no later release silently cancels a target.
   for (const { id, target } of clusters.values())
     if (target) setSoftClusterTarget(softClusters.get(id)!, target.position, target.rotation);
+  const softClusterJoints = new Map<string, SoftClusterJoint>();
+  for (const spec of rows('soft cluster joints', scenario.softClusterJoints ?? []).values())
+    softClusterJoints.set(spec.id, instantiateSoftClusterJoint(spec, softClusters, bodies));
   const soils = new Map<string, LoadedSoil>();
   for (const spec of rows('soils', scenario.soils ?? []).values()) {
     rejectUnknownKeys('soil', spec, new Set(['id', 'options', 'loads']));
@@ -493,6 +507,7 @@ function build(scenario: Scenario): LoadedScenario {
     softBodies,
     softSkins,
     softClusters,
+    softClusterJoints,
     soils,
     scenario,
   };

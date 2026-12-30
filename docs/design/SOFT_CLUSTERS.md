@@ -47,7 +47,7 @@ Clusters support [joint anchors](#joints-on-selected-particles) without an extra
 
 ## Joints on selected particles
 
-Use `addSoftClusterJoint(cluster, target, options)` to attach a selected group to an external rigid body handle or another cluster in the same world. Groups may overlap. Include both lattices when the second end is a cluster on a different soft body. Pass joints in `clusterJoints` on **each** step. They work with both steppers, independently of `surfaceContacts.clusters`. See [the offset pivot example](../../examples/soft-cluster-joint.ts).
+Use `addSoftClusterJoint(cluster, target, options)` to attach a selected group to an external rigid body handle or another cluster in the same world. Groups may overlap. Include both lattices when the second end is a cluster on a different soft body. Pass joints in `clusterJoints` on **each** step. They work with both steppers, independently of `surfaceContacts.clusters`. See [the offset pivot example](../../examples/soft-cluster-joint.ts) and [named cluster joints](SCENARIOS.md#named-cluster-joints) for JSON, YAML and checkpoint replay.
 
 ```ts
 const pivot = addSoftClusterJoint(cluster, payload, {

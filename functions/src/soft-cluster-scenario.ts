@@ -1,5 +1,11 @@
 /** Named cluster definitions and the part of their live state outside the world. */
 import type { BodyHandle, JointAxisControl, NumericInput } from '@danielsimonjr/physjs-core';
+import {
+  quaternionMultiply,
+  quaternionNormalize,
+  quaternionRotate,
+} from '@danielsimonjr/mathts-functions';
+import { readWorldRotation, readWorldVector, PLANAR_VIEWS } from './world/planar';
 import { transferMeshes } from './continuum/soft-mesh-transfer';
 import type { SoftPiece } from './continuum/soft-pieces';
 import { fields } from './continuum/common';
@@ -87,13 +93,14 @@ export interface ScenarioClusterPiece {
   readonly particles: readonly number[];
 }
 
-export function mayTransferClusters(scene: LoadedScenario, body: SoftBody) {
+export function mayTransferClusters(scene: LoadedScenario, body: SoftBody, jointFrames = false) {
   for (const cluster of scene.softClusters.values()) {
     if (cluster.body !== body) continue;
     if (softClusterMeshes(cluster).length !== bindings.get(cluster)?.indices.size) return false;
     for (const joint of scene.softClusterJoints.values())
       if (joint.cluster === cluster || joint.target === cluster) {
         if (!isSoftClusterJointLive(joint)) return false;
+        if (jointFrames) continue;
         const { type } = joint.options;
         if (type === 'fixed' || type === 'hinge' || type === 'prismatic') return false;
         if (type === 'revolute') {
@@ -121,7 +128,8 @@ export interface JointTransfer {
 function planJointTransfers(
   scene: LoadedScenario,
   pieces: Map<SoftCluster, SelectionPiece[]>,
-  saved?: readonly JointTransfer[]
+  saved?: readonly JointTransfer[],
+  jointFrames = false
 ) {
   if (saved !== undefined && !Array.isArray(saved)) throw new RangeError('invalid joint transfers');
   const moves: JointTransfer[] = [];
@@ -135,10 +143,13 @@ function planJointTransfers(
         throw new RangeError('invalid transferred joint');
       fields('joint transfer', recorded, ['id', 'a', 'b']);
     }
-    const a = from && transferAnchor(joint.cluster, joint.options.anchorA, from, recorded?.a);
+    const basis =
+      jointFrames && ['fixed', 'prismatic', 'hinge', 'revolute'].includes(joint.options.type);
+    const a =
+      from && transferAnchor(joint.cluster, joint.options.anchorA, from, recorded?.a, basis);
     const b =
       to && typeof joint.target !== 'number'
-        ? transferAnchor(joint.target, joint.options.anchorB, to, recorded?.b)
+        ? transferAnchor(joint.target, joint.options.anchorB, to, recorded?.b, basis)
         : undefined;
     if (a === null || b === null) return null;
     moves.push({ id, ...(a && { a }), ...(b && { b }) });
@@ -148,26 +159,74 @@ function planJointTransfers(
   return moves;
 }
 
-function applyJointTransfers(scene: LoadedScenario, moves: readonly JointTransfer[]) {
-  for (const { id, a, b } of moves) {
-    const old = scene.softClusterJoints.get(id)!;
-    const binding = jointBindings.get(old)!;
-    const cluster = a ? scene.softClusters.get(a.id)! : old.cluster;
-    const target = b ? scene.softClusters.get(b.id)! : old.target;
-    // A cached impulse belongs to the old set of particles and Jacobian.
-    const joint = addSoftClusterJoint(cluster, target, {
-      ...old.options,
-      ...(a && { anchorA: a.anchor }),
-      ...(b && { anchorB: b.anchor }),
-    });
-    removeSoftClusterJoint(old);
-    jointBindings.set(joint, {
-      ...binding,
-      ...(a && { cluster: a.id }),
-      ...(b && { targetCluster: b.id }),
-    });
-    if (scene.softClusterJoints instanceof Map) scene.softClusterJoints.set(id, joint);
-  }
+// Each local orientation is composed with the change of material basis.
+// A slider additionally stores a travel direction in the first body's
+// local coordinates, independent of the two orientation frames.
+function transferredOptions(
+  joint: SoftClusterJoint,
+  a?: AnchorTransfer,
+  b?: AnchorTransfer
+): SoftClusterJointOptions {
+  const w = joint.cluster.body.world;
+  const o = joint.options;
+  const rotate = (basis: readonly number[], frame?: NumericInput) => {
+    const q =
+      frame === undefined
+        ? basis
+        : quaternionNormalize(
+            quaternionMultiply(
+              [...basis],
+              quaternionNormalize(readWorldRotation(w, 'frame', frame))
+            )
+          );
+    return w.dims === 2 ? PLANAR_VIEWS.angle.project(q) : q;
+  };
+  return {
+    ...o,
+    ...(a && { anchorA: a.anchor }),
+    ...(b && { anchorB: b.anchor }),
+    ...(a?.basis && { frameA: rotate(a.basis, 'frameA' in o ? o.frameA : undefined) }),
+    ...(b?.basis && { frameB: rotate(b.basis, 'frameB' in o ? o.frameB : undefined) }),
+    ...(o.type === 'prismatic' &&
+      a?.basis && {
+        axis: quaternionRotate([...a.basis], readWorldVector(w, 'axis', o.axis)).slice(0, w.dims),
+      }),
+  };
+}
+
+function prepareJointTransfers(scene: LoadedScenario, moves: readonly JointTransfer[]) {
+  // Sample mutable settings while the old clusters are live. The final
+  // checkpoint history separately restores any edits made after transfer.
+  const inputs = moves.map(({ id, a, b }) => {
+    const joint = scene.softClusterJoints.get(id)!;
+    return {
+      id,
+      a,
+      b,
+      control: getSoftClusterJointControl(joint),
+      angle: getSoftClusterJointState(joint).angle,
+      options: transferredOptions(joint, a, b),
+    };
+  });
+  return () => {
+    for (const { id, a, b, control, angle, options } of inputs) {
+      const old = scene.softClusterJoints.get(id)!;
+      const binding = jointBindings.get(old)!;
+      const cluster = a ? scene.softClusters.get(a.id)! : old.cluster;
+      const target = b ? scene.softClusters.get(b.id)! : old.target;
+      // A cached impulse belongs to the old set of particles and Jacobian.
+      const joint = addSoftClusterJoint(cluster, target, options);
+      restoreClusterControl(joint, control);
+      if (angle !== undefined) restoreSoftClusterJointState(joint, { angle });
+      removeSoftClusterJoint(old);
+      jointBindings.set(joint, {
+        ...binding,
+        ...(a && { cluster: a.id }),
+        ...(b && { targetCluster: b.id }),
+      });
+      if (scene.softClusterJoints instanceof Map) scene.softClusterJoints.set(id, joint);
+    }
+  };
 }
 
 export function planClusterTransfer(
@@ -177,7 +236,8 @@ export function planClusterTransfer(
   groups: number[][],
   copies: readonly Copy[],
   saved?: readonly JointTransfer[],
-  removed?: readonly (readonly [string, string])[]
+  removed?: readonly (readonly [string, string])[],
+  jointFrames = false
 ) {
   if (
     !Array.isArray(copies) ||
@@ -238,8 +298,9 @@ export function planClusterTransfer(
   });
   if (removed !== undefined && JSON.stringify(removed) !== JSON.stringify(dropped))
     throw new RangeError('invalid removed mesh binding');
-  const moves = planJointTransfers(scene, selection, saved);
+  const moves = planJointTransfers(scene, selection, saved, jointFrames);
   if (!moves) return null;
+  const applyJoints = prepareJointTransfers(scene, moves);
   return {
     moves,
     dropped,
@@ -264,7 +325,7 @@ export function planClusterTransfer(
         }
       }
       children.set(scene, list);
-      applyJointTransfers(scene, moves);
+      applyJoints();
       return fragments;
     },
   };

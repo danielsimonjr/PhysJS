@@ -29,11 +29,12 @@ interface AnchorOptions {
   readonly warmStart?: boolean;
 }
 
-interface HingeControl extends JointAxisControl {
+interface HingeControl extends JointAxisControl, Frames {
   /** Track signed twist across turns. Defaults to the principal angle. */
   readonly continuousAngle?: boolean;
 }
 
+/** Local joint orientations. For a hinge, axis and axisB are given in these frames. */
 interface Frames {
   readonly frameA?: NumericInput;
   readonly frameB?: NumericInput;
@@ -132,9 +133,9 @@ function settings(w: World, o: SoftClusterJointOptions): Settings {
   const drive = ['motor', 'limits'];
   const extra = {
     spherical: [],
-    revolute: [...drive, 'continuousAngle'],
+    revolute: [...frame, ...drive, 'continuousAngle'],
     fixed: frame,
-    hinge: ['axis', 'axisB', ...drive, 'continuousAngle'],
+    hinge: ['axis', 'axisB', ...frame, ...drive, 'continuousAngle'],
     prismatic: ['axis', ...frame, ...drive],
     distance: ['restLength'],
     rope: ['maxLength'],

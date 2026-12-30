@@ -1,4 +1,9 @@
-import { quaternionConjugate, quaternionRotate } from '@danielsimonjr/mathts-functions';
+import {
+  quaternionConjugate,
+  quaternionRotate,
+  quaternionMultiply,
+  quaternionNormalize,
+} from '@danielsimonjr/mathts-functions';
 import type { NumericInput } from '@danielsimonjr/physjs-core';
 import { nearest } from './soft-skin-query';
 import { facetNormal } from './soft-skin';
@@ -10,6 +15,8 @@ import { fields } from './common';
 export interface AnchorTransfer {
   readonly id: string;
   readonly anchor: readonly number[];
+  /** Map old local directions into the material frame of the selected fragment. */
+  readonly basis?: readonly number[];
 }
 
 export interface SelectionPiece {
@@ -81,7 +88,8 @@ export function transferAnchor(
   old: SoftCluster,
   local: NumericInput | undefined,
   pieces: SelectionPiece[],
-  saved?: AnchorTransfer
+  saved?: AnchorTransfer,
+  withBasis = false
 ): AnchorTransfer | null {
   const { body, origin } = old;
   const offset = Array.from(local ?? new Array<number>(body.world.dims).fill(0));
@@ -99,7 +107,17 @@ export function transferAnchor(
   // Current particle positions on restore may be many steps past the split.
   // Recompute the assignment from rest data, validate the recorded local offset.
   if (saved !== undefined) {
-    fields('transferred anchor', saved, ['id', 'anchor']);
+    fields('transferred anchor', saved, withBasis ? ['id', 'anchor', 'basis'] : ['id', 'anchor']);
+    const q = saved.basis;
+    if (
+      withBasis &&
+      (!Array.isArray(q) ||
+        q.length !== 4 ||
+        !q.every(Number.isFinite) ||
+        Math.abs(Math.hypot(...q) - 1) > 1e-10 ||
+        (body.world.dims === 2 && (q[1] !== 0 || q[2] !== 0)))
+    )
+      throw new RangeError('invalid transferred basis');
     if (
       saved.id !== id ||
       !Array.isArray(saved.anchor) ||
@@ -123,5 +141,9 @@ export function transferAnchor(
     quaternionConjugate(after.rotation),
     sub(point, after.position)
   ).slice(0, body.world.dims);
-  return { id, anchor };
+  if (!withBasis) return { id, anchor };
+  const basis = quaternionNormalize(
+    quaternionMultiply(quaternionConjugate(after.rotation), before.rotation)
+  );
+  return { id, anchor, basis };
 }

@@ -21,8 +21,9 @@ export interface ScenarioSoftStepReport extends SoftStepReport {
 
 export interface ScenarioSoftStepOptions extends SoftStepOptions {
   readonly advance?: typeof stepSoftBodies;
-  /** Rebind particle subsets, cluster meshes and eligible joints on fracture. */
-  readonly splitClusters?: boolean;
+  /** Rebind particle subsets, cluster meshes and eligible joints on fracture.
+   * Use 'joint-frames' to transfer orientation constraints and live axis controls too. */
+  readonly splitClusters?: boolean | 'joint-frames';
 }
 
 /** Step every named lattice and its joints. Promote separated material to
@@ -33,7 +34,8 @@ export function stepScenarioSoftBodies(
   options: ScenarioSoftStepOptions = {}
 ): ScenarioSoftStepReport {
   const { advance = stepSoftBodies, splitClusters = false, ...settings } = options;
-  if (typeof splitClusters !== 'boolean') throw new TypeError('expected splitClusters flag');
+  if (typeof splitClusters !== 'boolean' && splitClusters !== 'joint-frames')
+    throw new TypeError('expected splitClusters flag');
   const clusterPieces: ScenarioClusterPiece[] = [];
   const bodyNames = [...scene.softBodies.keys()];
   const joints = [...scene.softClusterJoints.values()].filter(isSoftClusterJointLive);

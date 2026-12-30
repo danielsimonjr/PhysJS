@@ -20,6 +20,12 @@ import {
   type TorsionalLink,
 } from './vehicle-torsion';
 import { readValue } from './world/validate';
+import {
+  appendHalfShafts,
+  corners,
+  transverseShafts,
+  type AxleHalfShafts,
+} from './vehicle-halfshaft';
 
 /** One driven axle with an ideal final reduction and a symmetric differential. */
 export interface DrivenAxleOptions {
@@ -31,6 +37,8 @@ export interface DrivenAxleOptions {
   readonly shaftInertia?: number;
   /** Optional flexible connection from the branch shaft to an added conical pinion. */
   readonly flex?: ShaftFlexOptions;
+  /** Optional independent left and right half-shafts from the side gears to the wheels. */
+  readonly halfShafts?: AxleHalfShafts;
   /** Maximum cross-axle clutch capacity in N m. Omit for an open axle. */
   readonly lockingTorque?: number;
 }
@@ -69,6 +77,10 @@ export interface ShaftDrivelineTelemetry {
   readonly flexState?: ShaftFlexState;
   /** Transmitted torque, elastic energy and step losses at each flexible section. */
   readonly flex?: ShaftFlexTelemetry;
+  /** With flexible half-shafts, combined differential and lock reactions before shaft flex. */
+  readonly sideGearTorques?: readonly number[];
+  /** Signed service-brake torques on inner rotors in wheel order, zero at wheel brakes. */
+  readonly inboardBrakeTorques?: readonly number[];
   readonly center?: PlanetaryState;
   readonly front?: PlanetaryState;
   readonly rear?: PlanetaryState;
@@ -81,7 +93,7 @@ export interface ShaftDrivelineTelemetry {
 
 const axles = ['front', 'rear'] as const;
 export const wheelIds = ['w0', 'w1', 'w2', 'w3'] as const;
-interface Network {
+export interface ShaftNetwork {
   ids: string[];
   inertias: number[];
   initial: number[];
@@ -91,13 +103,12 @@ interface Network {
 }
 
 /** Extend an existing transmission's output shaft. All longitudinal shafts
- * precede the transverse carriers, then the four wheel bearings. */
+ * precede the transverse carriers and inner half-shafts, then the four wheels. */
 export function assembleDriveline(
-  network: Network,
+  network: ShaftNetwork,
   drive: ShaftDrivelineOptions,
   frontDrive: number,
-  front: number,
-  rear: number,
+  speeds: NumericInput,
   flexState?: ShaftFlexState
 ) {
   const { ids, inertias, initial, planetaries, clutches } = network;
@@ -119,16 +130,27 @@ export function assembleDriveline(
       });
   };
   const links: TorsionalLink[] = [];
+  const { halves, rates, angles } = transverseShafts(drive, speeds, flexState);
+  // The carrier follows the mean of the side gears. With half-shaft
+  // deflection those coordinates can differ from wheel angle and speed.
+  const front = (rates[0]! + rates[1]!) / 2,
+    rear = (rates[2]! + rates[3]!) / 2;
+  const carrierAngle = {
+    front: (angles[0]! + angles[1]!) / 2,
+    rear: (angles[2]! + angles[3]!) / 2,
+  };
   if (flexState !== undefined) {
     const locations = [
       ...(drive.inputFlex !== undefined ? ['input'] : []),
+      ...halves.map((h) => h.id),
       ...axles.filter((name) => drive[name]?.flex !== undefined),
     ];
     if (!locations.length) throw new RangeError('flexState requires flexible shafts');
     fields('flexState', flexState, locations);
   }
   const coordinates: number[] = [];
-  const pinionRate = { front: 0, rear: 0 };
+  const pinionRate = { front: 0, rear: 0 },
+    pinionAngle = { front: 0, rear: 0 };
   let output = 0,
     angle = 0;
   for (const name of axles) {
@@ -142,6 +164,7 @@ export function assembleDriveline(
       'carrierInertia',
       'shaftInertia',
       'flex',
+      'halfShafts',
       'lockingTorque',
     ]);
     const r = scalar(name + ' conical ratio', axle.ratio);
@@ -149,11 +172,13 @@ export function assembleDriveline(
     const speed = scalar(name + ' shaft speed', (name === 'front' ? front : rear) / r, 'finite');
     const branch = initialTwist(axle.flex === undefined ? undefined : flexState, name);
     pinionRate[name] = speed;
-    const propeller = speed + branch.rate;
+    pinionAngle[name] = carrierAngle[name] / r;
+    const propeller = speed + branch.rate,
+      propellerAngle = pinionAngle[name] + branch.twist;
     output += share * propeller;
-    angle += share * branch.twist;
+    angle += share * propellerAngle;
     if (all) {
-      coordinates[ids.length] = branch.twist;
+      coordinates[ids.length] = propellerAngle;
       ids.push(name + 'Propeller');
       inertias.push(scalar(name + ' shaftInertia', axle.shaftInertia));
       initial.push(propeller);
@@ -200,10 +225,13 @@ export function assembleDriveline(
     if (!axle) continue;
     const branch = all ? name + 'Propeller' : center;
     pinions[name] =
-      axle.flex === undefined ? branch : append(name, axle.flex, branch, pinionRate[name], 0);
+      axle.flex === undefined
+        ? branch
+        : append(name, axle.flex, branch, pinionRate[name], pinionAngle[name]);
   }
   if (drive.flexIntegration !== undefined) {
-    if (!links.length) throw new RangeError('flexIntegration requires flexible shafts');
+    if (!links.length && !halves.length)
+      throw new RangeError('flexIntegration requires flexible shafts');
     if (!['implicit', 'sampled'].includes(drive.flexIntegration))
       throw new RangeError('expected implicit or sampled flexIntegration');
   }
@@ -213,7 +241,10 @@ export function assembleDriveline(
     const axle = drive[name];
     if (!axle) continue;
     const carrier = name + 'Carrier',
-      pair = wheelIds.slice(2 * i, 2 * i + 2);
+      pair = wheelIds
+        .slice(2 * i, 2 * i + 2)
+        .map((wheel, side) => halves.find((h) => h.wheel === 2 * i + side)?.id ?? wheel);
+    coordinates[ids.length] = carrierAngle[name];
     ids.push(carrier);
     initial.push(i === 0 ? front : rear);
     inertias.push(scalar(name + ' carrierInertia', axle.carrierInertia));
@@ -230,11 +261,12 @@ export function assembleDriveline(
     );
     lock(name, pair, axle.lockingTorque);
   }
+  appendHalfShafts(network, links, halves);
   return { longitudinal, links };
 }
 
 export function shaftLinks(
-  { ids, initial, inertias, coordinates }: Network,
+  { ids, initial, inertias, coordinates }: ShaftNetwork,
   wheelSpeeds: NumericInput,
   wheelInertia: number
 ) {
@@ -264,7 +296,7 @@ export function applyDifferentialLocks(m: Multibody, locks: DifferentialLocks = 
   }
 }
 
-export function drivelineReactions(m: Multibody) {
+export function drivelineReactions(m: Multibody, flex?: ShaftFlexTelemetry) {
   const differential = (id: string) =>
     m.planetaries?.some((p) => p.id === id) ? multibodyPlanetaryState(m, id) : undefined;
   const pack = (id: string) =>
@@ -300,7 +332,7 @@ export function drivelineReactions(m: Multibody) {
     ...(rearClutch && { rearClutch }),
     ...(centerClutch && { centerClutch }),
   };
-  const driveTorques = wheelIds.map((_, i) => {
+  const sideGearTorques = wheelIds.map((_, i) => {
     const diff = i < 2 ? front : rear,
       lock = i < 2 ? frontClutch : rearClutch,
       side = i % 2;
@@ -310,7 +342,31 @@ export function drivelineReactions(m: Multibody) {
       'finite'
     );
   });
-  return { report, driveTorques };
+  // An inboard brake resists a side gear. Its load reaches the wheel
+  // through the spring and must not be applied a second time there.
+  const driveTorques = sideGearTorques.slice(),
+    brakeTorques = [0, 0, 0, 0],
+    inboardBrakeTorques = [0, 0, 0, 0];
+  let flexible = false;
+  for (const [i, name] of corners.entries()) {
+    const shaft = flex?.[name];
+    if (shaft) {
+      flexible = true;
+      driveTorques[i] = shaft.torque;
+    }
+    const id = 'brake' + i;
+    const brake = m.clutches?.find((c) => c.id === id);
+    if (!brake) continue;
+    const torque = multibodyClutchState(m, id).torques[0]!;
+    const port = brake.ports[0]!;
+    if (port !== false && m.links[port]!.id === name) inboardBrakeTorques[i] = torque;
+    else brakeTorques[i] = torque;
+  }
+  return {
+    report: flexible ? { ...report, sideGearTorques, inboardBrakeTorques } : report,
+    driveTorques,
+    brakeTorques,
+  };
 }
 
 /** Driveline on a fixed dynamometer. Positive shaft torque drives the vehicle forward. */
@@ -319,7 +375,7 @@ export interface ShaftDrivelineStand {
   readonly frontDrive: number;
   /** Inertia of the driven input shaft, including any rigidly attached parts, kg m². */
   readonly outputInertia: number;
-  /** Inertia of each half shaft and wheel combined, kg m². */
+  /** Spin inertia at each wheel, including parts rigidly attached to it, kg m². */
   readonly wheelInertia: number;
 }
 
@@ -330,6 +386,8 @@ export interface ShaftDrivelineInput {
   readonly inputTorque: number;
   /** Signed external spindle loads in N m in the same order. */
   readonly roadTorques: NumericInput;
+  /** Optional nonnegative service-brake capacities in wheel order, N m. */
+  readonly brakeLimits?: NumericInput;
   readonly differentialLocks?: DifferentialLocks;
   /** Feed back all flexible section states from the previous step. Defaults to zero. */
   readonly flexState?: ShaftFlexState;
@@ -338,7 +396,10 @@ export interface ShaftDrivelineInput {
 export interface ShaftDrivelineResult extends ShaftDrivelineTelemetry {
   readonly shaftSpeed: number;
   readonly wheelSpeeds: readonly number[];
+  /** Torque reaching each wheel, after any flexible half-shaft. */
   readonly driveTorques: readonly number[];
+  /** Signed reactions directly on each wheel if brakeLimits were supplied. */
+  readonly brakeTorques?: readonly number[];
 }
 
 /** Advance the shaft stand without hidden history. Feed back wheelSpeeds
@@ -353,25 +414,35 @@ export function stepShaftDriveline(
     'wheelSpeeds',
     'inputTorque',
     'roadTorques',
+    'brakeLimits',
     'differentialLocks',
     'flexState',
   ]);
   scalar('shaft stand dt', dt);
   const speeds = readValue('wheelSpeeds', input.wheelSpeeds, { components: 4, rule: 'finite' }),
     torques = readValue('roadTorques', input.roadTorques, { components: 4, rule: 'finite' });
-  const network: Network = {
+  const brakes =
+    input.brakeLimits === undefined
+      ? undefined
+      : readValue('brakeLimits', input.brakeLimits, { components: 4, rule: 'nonNegative' });
+  const network: ShaftNetwork = {
     ids: ['output'],
     inertias: [scalar('outputInertia', stand.outputInertia)],
     initial: [0],
-    clutches: [],
+    clutches: brakes
+      ? wheelIds.map((id, i) => ({
+          id: 'brake' + i,
+          ports: [id, { fixed: true }],
+          torqueLimit: brakes[i]!,
+        }))
+      : [],
     planetaries: [],
   };
   const { links } = assembleDriveline(
     network,
     stand.driveline,
     scalar('frontDrive', stand.frontDrive, 'unitInterval'),
-    (speeds[0]! + speeds[1]!) / 2,
-    (speeds[2]! + speeds[3]!) / 2,
+    speeds,
     input.flexState
   );
   const m = createMultibody({
@@ -392,10 +463,11 @@ export function stepShaftDriveline(
     links,
     stand.driveline.flexIntegration === 'sampled'
   );
-  const { report, driveTorques } = drivelineReactions(m);
+  const { report, driveTorques, brakeTorques } = drivelineReactions(m, flex.flex);
   return {
     ...report,
     ...flex,
+    ...(brakes && { brakeTorques }),
     shaftSpeed: m.velocity[0]!,
     wheelSpeeds: Array.from(m.velocity.subarray(network.ids.length)),
     driveTorques,

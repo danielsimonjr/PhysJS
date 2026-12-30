@@ -29,6 +29,10 @@ export interface ShaftFlexState {
   readonly input?: ShaftTwist;
   readonly front?: ShaftTwist;
   readonly rear?: ShaftTwist;
+  readonly frontLeft?: ShaftTwist;
+  readonly frontRight?: ShaftTwist;
+  readonly rearLeft?: ShaftTwist;
+  readonly rearRight?: ShaftTwist;
 }
 
 export interface ShaftFlexReaction {
@@ -51,6 +55,10 @@ export interface ShaftFlexTelemetry {
   readonly input?: ShaftFlexReaction;
   readonly front?: ShaftFlexReaction;
   readonly rear?: ShaftFlexReaction;
+  readonly frontLeft?: ShaftFlexReaction;
+  readonly frontRight?: ShaftFlexReaction;
+  readonly rearLeft?: ShaftFlexReaction;
+  readonly rearRight?: ShaftFlexReaction;
 }
 
 type Location = keyof ShaftFlexState;

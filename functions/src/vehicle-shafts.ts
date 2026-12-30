@@ -48,7 +48,7 @@ export interface VehicleShaftDriveOptions {
   /** Turbine and output shaft inertia, kg m². The output includes reflected idlers. */
   readonly turbineInertia: number;
   readonly outputInertia: number;
-  /** Longitudinal shafts, transverse carriers and selectable differential locks. */
+  /** Longitudinal shafts, transverse carriers, optional half-shafts and selectable locks. */
   readonly driveline?: ShaftDrivelineOptions;
   /** Each axle carrier inertia in AWD without driveline. Omit for front or rear drive. */
   readonly axleInertia?: number;
@@ -69,7 +69,7 @@ export interface VehicleShaftDriveOptions {
 /** Complete integration memory except the four wheel states, held by VehicleState. */
 export interface VehicleShaftDriveState {
   readonly time: number;
-  /** Crank, turbine, output, then any branch shafts, flexible driven rotors, and driven carriers. */
+  /** Crank, turbine, output, then any branch shafts, flexible driven rotors, driven carriers and half-shaft inner rotors. */
   readonly angles: readonly number[];
   readonly speeds: readonly number[];
   readonly running: boolean;
@@ -178,7 +178,7 @@ export function createVehicleShaftDrive(
   const network = { ids, initial, inertias, planetaries, clutches };
   const { longitudinal, links } =
     d.driveline !== undefined
-      ? assembleDriveline(network, d.driveline, o.frontDrive, front, rear)
+      ? assembleDriveline(network, d.driveline, o.frontDrive, speeds)
       : { longitudinal: 0, links: [] };
   if (!longitudinal && awd) {
     const carrier = scalar('axleInertia', d.axleInertia);
@@ -349,7 +349,7 @@ export function previewVehicleShaftDrive(
     for (let i = start; i < end; i++) sum += d.inertias[i]! * (m.velocity[i]! - base.velocity[i]!);
     return -sum / dt;
   };
-  const { report: driveline, driveTorques } = drivelineReactions(m);
+  const { report: driveline, driveTorques, brakeTorques } = drivelineReactions(m, flex.flex);
   const report: VehicleShaftTelemetry = {
     engine: multibodyShaftEngineState(m, 'engine'),
     gearbox: multibodyShaftGearboxState(m, 'box'),
@@ -368,7 +368,7 @@ export function previewVehicleShaftDrive(
       angularSpeed: m.velocity[n + i]!,
       angle: m.position[n + i]!,
       driveTorque: driveTorques[i]!,
-      brakeTorque: multibodyClutchState(m, 'brake' + i).torques[0]!,
+      brakeTorque: brakeTorques[i]!,
     })),
     // Sum only for vehicles requesting angular momentum transport.
     momentum() {

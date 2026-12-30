@@ -107,6 +107,13 @@ import {
   type SoftSpring,
   type SoftMesh,
   type SoftBody,
+  type SoftElasticity,
+  type SoftElasticReport,
+  type BoxContactEvent,
+  type VehicleThreeLinkAxleOptions,
+  triangleShellLoadResponse,
+  softCellResponse,
+  setSoftElasticity,
   type SoftRopeSplit,
   type BoxHitEvent,
   type TriangleShellOptions,
@@ -996,3 +1003,15 @@ export function orderedFrames(hits: readonly BoxHitEvent[]) {
   return hits.map((x) => x.frame);
 }
 export type RearLeafSprings = VehicleLeafAxleOptions;
+
+export function inspectElasticity(
+  b: SoftBody,
+  material: SoftElasticity,
+  report: SoftElasticReport
+) {
+  setSoftElasticity(b, material);
+  return { stress: softCellResponse(b, 0).firstPiola, residual: report.relativeResidual };
+}
+export type OrderedTransition = BoxContactEvent;
+export const loadedShell = triangleShellLoadResponse;
+export type ThreeLinkRear = VehicleThreeLinkAxleOptions;

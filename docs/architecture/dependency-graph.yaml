@@ -2,9 +2,9 @@ metadata:
   name: physjs
   schemaVersion: 2.0.0
   language: typescript
-  totalFiles: 893
+  totalFiles: 906
   totalModules: 5
-  totalExports: 3805
+  totalExports: 3863
 modules:
   src:
     assembly/bench-constraints.mjs:
@@ -1341,6 +1341,10 @@ modules:
             - ColliderRecord
             - World
           typeOnly: true
+        - file: functions/src/box-toi.ts
+          imports:
+            - refineBoxImpact
+          typeOnly: false
         - file: functions/src/box-discovery.ts
           imports:
             - SpatialDiscovery
@@ -1699,7 +1703,9 @@ modules:
             - getBodyType
           typeOnly: false
       exports:
+        - BoxContactEndpoints
         - BoxHitEvent
+        - boxContactEndpoints
         - BoxHits
     functions/src/box-inertia.ts:
       externalDependencies:
@@ -2473,6 +2479,11 @@ modules:
             - BoxHits
             - BoxHitEvent
           typeOnly: false
+        - file: functions/src/box-transitions.ts
+          imports:
+            - BoxTransitions
+            - BoxContactEvent
+          typeOnly: false
         - file: functions/src/box-events.ts
           imports:
             - BoxEvents
@@ -2964,6 +2975,87 @@ modules:
         - Image
         - decodeBoxSnapshot
         - replayBoxRecording
+    functions/src/box-toi.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/collision/narrowphase.ts
+          imports:
+            - proximity
+          typeOnly: false
+        - file: functions/src/collision/pose.ts
+          imports:
+            - directionToLocal
+            - directionToWorld
+            - pointToLocal
+            - pointToWorld
+            - Pose
+          typeOnly: false
+        - file: functions/src/collision/proxy.ts
+          imports:
+            - Proxy
+          typeOnly: true
+        - file: functions/src/collision/rigid-sweep.ts
+          imports:
+            - sample
+            - Motion
+            - rigidSweep
+          typeOnly: false
+        - file: functions/src/collision/sweep-target.ts
+          imports:
+            - BOX_LINEAR_SLOP
+          typeOnly: false
+        - file: functions/src/collision/vector.ts
+          imports:
+            - add
+            - cross
+            - dot
+            - length
+            - neg
+            - sub
+            - unit
+            - Vec
+          typeOnly: false
+      exports:
+        - refineBoxImpact
+    functions/src/box-transitions.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: core/src/index.ts
+          imports:
+            - ColliderHandle
+            - World
+          typeOnly: true
+        - file: functions/src/box-contact-events.ts
+          imports:
+            - BoxContactEvents
+            - BoxContactState
+          typeOnly: true
+        - file: functions/src/box-filters.ts
+          imports:
+            - BoxShapeFilter
+          typeOnly: true
+        - file: functions/src/box-hits.ts
+          imports:
+            - boxContactEndpoints
+            - BoxContactEndpoints
+          typeOnly: false
+        - file: functions/src/dynamics/sleep.ts
+          imports:
+            - isSleeping
+          typeOnly: false
+        - file: functions/src/dynamics/solver.ts
+          imports:
+            - pairKey
+          typeOnly: false
+        - file: functions/src/world/bodies.ts
+          imports:
+            - getBodyType
+          typeOnly: false
+      exports:
+        - BoxContactEvent
+        - BoxTransitions
     functions/src/box-wind.ts:
       externalDependencies:
         - '@danielsimonjr/mathts-functions'
@@ -5409,6 +5501,11 @@ modules:
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
+        - file: functions/src/continuum/triangle-boundary.ts
+          imports:
+            - checkTriangleTargets
+            - commitTriangleTargets
+          typeOnly: false
         - file: functions/src/continuum/triangle-shell.ts
           imports:
             - stepTriangleShell
@@ -6963,6 +7060,7 @@ modules:
             - SparseTriangleShell
             - SparseTriangleShellResponse
             - TriangleShell
+            - TriangleShellEdgeLoad
             - TriangleShellElement
             - TriangleShellFormulation
             - TriangleShellLayer
@@ -6970,14 +7068,17 @@ modules:
             - TriangleShellOptions
             - TriangleShellResponse
             - TriangleShellResult
+            - TriangleShellSlope
             - createSparseTriangleShell
             - createTriangleShell
             - solveSparseTriangleShell
             - solveTriangleShell
+            - sparseTriangleShellLoadResponse
             - sparseTriangleShellModes
             - sparseTriangleShellResponse
             - stepSparseTriangleShell
             - stepTriangleShell
+            - triangleShellLoadResponse
             - triangleShellModes
             - triangleShellResponse
           typeOnly: false
@@ -7567,6 +7668,13 @@ modules:
             - softEdgePlasticStrain
             - softState
           typeOnly: false
+        - file: functions/src/continuum/soft-elastic.ts
+          imports:
+            - setSoftElasticity
+            - softCellResponse
+            - SoftElasticity
+            - SoftElasticReport
+          typeOnly: false
         - file: functions/src/continuum/soft-cut.ts
           imports:
             - SoftTear
@@ -7725,6 +7833,10 @@ modules:
         - createContinuum
         - loadContinuum
         - serializeContinuum
+        - setSoftElasticity
+        - softCellResponse
+        - SoftElasticity
+        - SoftElasticReport
         - splitSoftRope
         - SoftRopeSplit
         - bindSoftSkin
@@ -8851,6 +8963,11 @@ modules:
           imports:
             - matchSpring
           typeOnly: false
+        - file: functions/src/continuum/soft-elastic.ts
+          imports:
+            - elasticity
+            - SoftElasticity
+          typeOnly: false
         - file: functions/src/continuum/soft-fold.ts
           imports:
             - foldAngle
@@ -9316,6 +9433,53 @@ modules:
         - DeformableHit
         - eligible
         - deformableHits
+    functions/src/continuum/soft-elastic.ts:
+      externalDependencies:
+        - '@danielsimonjr/mathts-functions'
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/world/bodies.ts
+          imports:
+            - getPosition
+          typeOnly: false
+        - file: functions/src/collision/vector.ts
+          imports:
+            - dot
+            - sub
+          typeOnly: false
+        - file: functions/src/continuum/soft-body.ts
+          imports:
+            - SoftBody
+            - SoftCell
+          typeOnly: true
+        - file: functions/src/continuum/soft-volume.ts
+          imports:
+            - simplex
+          typeOnly: false
+        - file: functions/src/continuum/soft-neo.ts
+          imports:
+            - neoCell
+          typeOnly: false
+        - file: functions/src/continuum/soft-cluster-frame.ts
+          imports:
+            - fit
+          typeOnly: false
+        - file: functions/src/continuum/common.ts
+          imports:
+            - fields
+            - scalar
+          typeOnly: false
+        - file: functions/src/continuum/sparse-solver.ts
+          imports:
+            - Triplets
+          typeOnly: false
+      exports:
+        - SoftElasticity
+        - elasticity
+        - setSoftElasticity
+        - SoftElasticReport
+        - softCellResponse
+        - elasticSweep
     functions/src/continuum/soft-fold.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -9443,6 +9607,18 @@ modules:
         - softClothTube
         - softTriMesh
         - softSphere
+    functions/src/continuum/soft-neo.ts:
+      externalDependencies:
+        - '@danielsimonjr/mathts-functions'
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/collision/vector.ts
+          imports:
+            - cross
+            - dot
+          typeOnly: false
+      exports:
+        - neoCell
     functions/src/continuum/soft-overlap.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -9830,6 +10006,11 @@ modules:
           imports:
             - clusterConstraint
             - SoftClusterJointReaction
+          typeOnly: false
+        - file: functions/src/continuum/soft-elastic.ts
+          imports:
+            - elasticSweep
+            - SoftElasticReport
           typeOnly: false
         - file: functions/src/continuum/soft-match.ts
           imports:
@@ -11256,6 +11437,56 @@ modules:
         - BeamSectionResult
         - sectionResult
         - localMatrices
+    functions/src/continuum/triangle-boundary.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/collision/vector.ts
+          imports:
+            - AXES
+            - add
+            - cross
+            - dot
+            - scale
+            - sub
+            - Vec
+          typeOnly: false
+        - file: functions/src/continuum/common.ts
+          imports:
+            - fields
+            - finite
+            - scalar
+            - vector
+          typeOnly: false
+        - file: functions/src/continuum/nonlinear.ts
+          imports:
+            - InvalidDeformation
+          typeOnly: false
+        - file: functions/src/continuum/spatial-linear.ts
+          imports:
+            - SpatialAdd
+          typeOnly: true
+        - file: functions/src/continuum/triangle-curvature.ts
+          imports:
+            - triangleSlope
+            - TriangleSlope
+          typeOnly: false
+        - file: functions/src/continuum/triangle-shell.ts
+          imports:
+            - TriangleShell
+            - SparseTriangleShell
+            - TriangleShellOptions
+          typeOnly: true
+      exports:
+        - TriangleShellEdgeLoad
+        - TriangleShellSlope
+        - Boundary
+        - triangleBoundaries
+        - checkTriangleTargets
+        - commitTriangleTargets
+        - triangleTargets
+        - triangleFollower
+        - surfaceForces
     functions/src/continuum/triangle-curvature.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -11276,6 +11507,9 @@ modules:
         - triangleHinge
         - TriangleHinge
         - edgeBending
+        - triangleSlope
+        - TriangleSlope
+        - slopeBending
     functions/src/continuum/triangle-shell.ts:
       externalDependencies:
         - '@danielsimonjr/mathts-functions'
@@ -11346,9 +11580,29 @@ modules:
           imports:
             - triangleHinge
             - edgeBending
+            - slopeBending
             - TriangleHinge
           typeOnly: false
+        - file: functions/src/continuum/triangle-boundary.ts
+          imports:
+            - checkTriangleTargets
+            - commitTriangleTargets
+            - triangleBoundaries
+            - triangleTargets
+            - triangleFollower
+            - surfaceForces
+            - Boundary
+            - TriangleShellEdgeLoad
+            - TriangleShellSlope
+          typeOnly: false
+        - file: functions/src/continuum/triangle-boundary.ts
+          imports:
+            - TriangleShellEdgeLoad
+            - TriangleShellSlope
+          typeOnly: true
       exports:
+        - TriangleShellEdgeLoad
+        - TriangleShellSlope
         - TriangleShellNode
         - TriangleShellLayer
         - TriangleShellElement
@@ -11363,6 +11617,8 @@ modules:
         - createSparseTriangleShell
         - triangleShellResponse
         - sparseTriangleShellResponse
+        - triangleShellLoadResponse
+        - sparseTriangleShellLoadResponse
         - solveTriangleShell
         - solveSparseTriangleShell
         - stepTriangleShell
@@ -14313,6 +14569,8 @@ modules:
             - SoftDeformableContact
             - SoftEdge
             - SoftEdgeOverride
+            - SoftElasticReport
+            - SoftElasticity
             - SoftMaterial
             - SoftMesh
             - SoftOverlapContact
@@ -14414,6 +14672,7 @@ modules:
             - TetraPlasticHistory
             - TetraPlasticResponse
             - TriangleShell
+            - TriangleShellEdgeLoad
             - TriangleShellElement
             - TriangleShellFormulation
             - TriangleShellLayer
@@ -14421,6 +14680,7 @@ modules:
             - TriangleShellOptions
             - TriangleShellResponse
             - TriangleShellResult
+            - TriangleShellSlope
             - TrussElement
             - WarpingBeamElement
             - WarpingFrame
@@ -14534,6 +14794,7 @@ modules:
             - setSoftClusterTarget
             - setSoftEdgeHertz
             - setSoftEdgeProperties
+            - setSoftElasticity
             - setSoftMaterial
             - setSoftPinned
             - setSoftShapeMatching
@@ -14542,6 +14803,7 @@ modules:
             - setWarpingFrameLoads
             - shellEnergy
             - shellResponse
+            - softCellResponse
             - softCloth
             - softClothAnisotropic
             - softClothTube
@@ -14596,6 +14858,7 @@ modules:
             - sparseSpatialBeamResponse
             - sparseSpatialShellResponse
             - sparseStructureModes
+            - sparseTriangleShellLoadResponse
             - sparseTriangleShellModes
             - sparseTriangleShellResponse
             - sparseWarpingFrameModes
@@ -14651,6 +14914,7 @@ modules:
             - tetraPoint
             - tetraStressAt
             - tetraVolume
+            - triangleShellLoadResponse
             - triangleShellModes
             - triangleShellResponse
             - updateSoftSkin
@@ -14849,6 +15113,9 @@ modules:
             - VehicleArm
             - VehicleArmOptions
             - VehicleArmState
+            - VehicleAxleLink
+            - VehicleAxleLinkOptions
+            - VehicleAxleLinkState
             - VehicleAxles
             - VehicleCardan
             - VehicleCardanOptions
@@ -14883,6 +15150,9 @@ modules:
             - VehicleTelescope
             - VehicleTelescopeOptions
             - VehicleTelescopeState
+            - VehicleThreeLinkAxle
+            - VehicleThreeLinkAxleOptions
+            - VehicleThreeLinkAxleState
             - VehicleTieRod
             - VehicleTieRodState
             - VehicleTrailingArm
@@ -15335,6 +15605,10 @@ modules:
         - file: functions/src/box-hits.ts
           imports:
             - BoxHitEvent
+          typeOnly: true
+        - file: functions/src/box-transitions.ts
+          imports:
+            - BoxContactEvent
           typeOnly: true
         - file: functions/src/box-contact-events.ts
           imports:
@@ -15954,6 +16228,7 @@ modules:
         - BoxFilterShape
         - BoxCustomFilter
         - BoxHitEvent
+        - BoxContactEvent
         - BoxContactState
         - BoxSubscriptions
         - BoxIslandState
@@ -19616,6 +19891,11 @@ modules:
             - ropeSeams
             - RopeSeam
           typeOnly: false
+        - file: functions/src/continuum/soft-elastic.ts
+          imports:
+            - setSoftElasticity
+            - SoftElasticity
+          typeOnly: false
         - file: functions/src/continuum/soft-cut.ts
           imports:
             - tearSoftEdges
@@ -20726,6 +21006,7 @@ modules:
         - VehicleAntiRollState
         - VehicleShockState
         - checkedAxles
+        - rearLinkage
         - mountAxles
         - checkAxles
         - shockState
@@ -20951,8 +21232,11 @@ modules:
         - VehicleLeafAxle
         - VehicleLeafAxleState
         - checkedLeafAxle
+        - mountAxleTube
         - mountLeafAxle
+        - checkAxleTube
         - checkLeafAxle
+        - axleTubeState
         - leafAxleState
     functions/src/vehicle-oil.ts:
       externalDependencies: []
@@ -21304,6 +21588,16 @@ modules:
             - VehicleLeafAxleOptions
             - VehicleLeafAxleState
           typeOnly: false
+        - file: functions/src/vehicle-three-link.ts
+          imports:
+            - checkedThreeLinkAxle
+            - checkThreeLinkAxle
+            - mountThreeLinkAxle
+            - threeLinkAxleState
+            - VehicleThreeLinkAxle
+            - VehicleThreeLinkAxleOptions
+            - VehicleThreeLinkAxleState
+          typeOnly: false
         - file: functions/src/vehicle-column.ts
           imports:
             - columnBodies
@@ -21380,6 +21674,7 @@ modules:
             - getAngularVelocity
             - getBodyType
             - getLinearVelocity
+            - getMass
             - getPosition
             - isBodyEnabled
             - removeBody
@@ -21413,6 +21708,7 @@ modules:
         - getVehicleSuspensionState
         - getVehicleAntiRollState
         - suspensionBodies
+        - suspensionCornerMass
         - setVehicleEnabled
         - detachVehicleSuspension
         - getVehicleSteeringState
@@ -21487,6 +21783,88 @@ modules:
         - mountTelescope
         - checkTelescope
         - telescopeState
+    functions/src/vehicle-three-link.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: core/src/index.ts
+          imports:
+            - BodyHandle
+            - JointHandle
+            - World
+          typeOnly: true
+        - file: functions/src/collision/pose.ts
+          imports:
+            - bodyPose
+            - directionToLocal
+            - directionToWorld
+            - pointToWorld
+            - Pose
+          typeOnly: false
+        - file: functions/src/collision/vector.ts
+          imports:
+            - add
+            - length
+            - scale
+            - sub
+            - unit
+            - Vec
+          typeOnly: false
+        - file: functions/src/continuum/common.ts
+          imports:
+            - fields
+            - scalar
+          typeOnly: false
+        - file: functions/src/dynamics/actions.ts
+          imports:
+            - velocityAtPoint
+          typeOnly: false
+        - file: functions/src/joints/joints.ts
+          imports:
+            - addJoint
+            - getJoint
+            - getJointReaction
+          typeOnly: false
+        - file: functions/src/vehicle-leaf.ts
+          imports:
+            - axleTubeState
+            - checkedLeafAxle
+            - checkAxleTube
+            - mountAxleTube
+            - VehicleLeafAxleOptions
+            - VehicleLeafAxleState
+          typeOnly: false
+        - file: functions/src/vehicle-trailing.ts
+          imports:
+            - trailingHeading
+          typeOnly: false
+        - file: functions/src/vehicle.ts
+          imports:
+            - VehicleOptions
+          typeOnly: true
+        - file: functions/src/world/bodies.ts
+          imports:
+            - addBody
+            - getAngularVelocity
+            - getBodyType
+            - getLinearVelocity
+            - isBodyEnabled
+          typeOnly: false
+        - file: functions/src/world/validate.ts
+          imports:
+            - readValue
+          typeOnly: false
+      exports:
+        - VehicleAxleLinkOptions
+        - VehicleThreeLinkAxleOptions
+        - VehicleAxleLink
+        - VehicleThreeLinkAxle
+        - VehicleAxleLinkState
+        - VehicleThreeLinkAxleState
+        - checkedThreeLinkAxle
+        - mountThreeLinkAxle
+        - checkThreeLinkAxle
+        - threeLinkAxleState
     functions/src/vehicle-trailing.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -21850,6 +22228,10 @@ modules:
             - SoilContact
             - SoilContactShear
           typeOnly: false
+        - file: functions/src/vehicle-axle.ts
+          imports:
+            - rearLinkage
+          typeOnly: false
         - file: functions/src/soil-wheel.ts
           imports:
             - checkedShear
@@ -21865,6 +22247,7 @@ modules:
             - mountStruts
             - strutTarget
             - suspensionBodies
+            - suspensionCornerMass
             - VehicleStrut
             - VehicleSuspensionOptions
           typeOnly: false
@@ -21918,6 +22301,15 @@ modules:
             - VehicleTrailingArmOptions
             - VehicleTrailingArm
             - VehicleTrailingArmState
+          typeOnly: true
+        - file: functions/src/vehicle-three-link.ts
+          imports:
+            - VehicleThreeLinkAxleOptions
+            - VehicleThreeLinkAxle
+            - VehicleThreeLinkAxleState
+            - VehicleAxleLink
+            - VehicleAxleLinkOptions
+            - VehicleAxleLinkState
           typeOnly: true
         - file: functions/src/vehicle-leaf.ts
           imports:
@@ -21999,6 +22391,12 @@ modules:
         - VehicleTrailingArmOptions
         - VehicleTrailingArm
         - VehicleTrailingArmState
+        - VehicleThreeLinkAxleOptions
+        - VehicleThreeLinkAxle
+        - VehicleThreeLinkAxleState
+        - VehicleAxleLink
+        - VehicleAxleLinkOptions
+        - VehicleAxleLinkState
         - VehicleLeafAxleOptions
         - VehicleLeafAxle
         - VehicleLeafAxleState
@@ -25710,6 +26108,33 @@ modules:
             - step
           typeOnly: false
       exports: []
+    functions/tests/box-toi.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - checksum
+            - createContactSimplexCache
+            - createWasmStepper
+            - decodeBoxSnapshot
+            - getPosition
+            - getRotation
+            - replayBoxCommands
+            - replayBoxRecording
+            - restore
+            - seekFrame
+            - snapshot
+            - step
+            - BoxContinuousImpact
+          typeOnly: false
+        - file: functions/tests/box-frame.ts
+          imports:
+            - commandsAfterFrame
+          typeOnly: false
+      exports: []
     functions/tests/box-topology.test.ts:
       externalDependencies:
         - bun:test
@@ -25753,6 +26178,31 @@ modules:
         - file: functions/tests/fixtures/box3d-substeps.ts
           imports:
             - makeSpatial
+          typeOnly: false
+      exports: []
+    functions/tests/box-transitions.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - checksum
+            - createWasmStepper
+            - decodeBoxSnapshot
+            - replayBoxCommands
+            - replayBoxRecording
+            - restore
+            - seekFrame
+            - snapshot
+            - step
+            - BoxContactEvent
+            - ColliderHandle
+          typeOnly: false
+        - file: functions/tests/box-frame.ts
+          imports:
+            - commandsAfterFrame
           typeOnly: false
       exports: []
     functions/tests/box-weld-threshold.test.ts:
@@ -31823,6 +32273,33 @@ modules:
             - SoftBodyOptions
           typeOnly: false
       exports: []
+    functions/tests/soft-elastic.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - addSoftBody
+            - createWasmSoftStepper
+            - createWorld
+            - getLinearVelocity
+            - loadScenario
+            - restoreScenario
+            - serializeScenario
+            - setLinearVelocity
+            - setPosition
+            - setSoftElasticity
+            - setSoftTarget
+            - snapshotScenario
+            - softCellResponse
+            - softState
+            - stepSoftBodies
+            - tearSoftEdges
+            - Scenario
+          typeOnly: false
+      exports: []
     functions/tests/soft-fold.test.ts:
       externalDependencies:
         - bun:test
@@ -33177,6 +33654,54 @@ modules:
             - JointDescriptor
           typeOnly: false
       exports: []
+    functions/tests/triangle-boundary.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - createTriangleShell
+            - createSparseTriangleShell
+            - triangleShellResponse
+            - sparseTriangleShellResponse
+            - triangleShellLoadResponse
+            - sparseTriangleShellLoadResponse
+            - solveTriangleShell
+            - solveSparseTriangleShell
+            - triangleShellModes
+            - sparseTriangleShellModes
+            - stepSparseTriangleShell
+            - stepAdaptive
+            - AdaptiveStepError
+            - loadContinuum
+            - serializeContinuum
+            - TriangleShellOptions
+          typeOnly: false
+      exports: []
+    functions/tests/triangle-load-chrono.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - createTriangleShell
+            - createSparseTriangleShell
+            - solveTriangleShell
+            - solveSparseTriangleShell
+            - triangleShellLoadResponse
+            - sparseTriangleShellLoadResponse
+            - triangleShellResponse
+            - sparseTriangleShellResponse
+            - stepTriangleShell
+            - stepSparseTriangleShell
+            - loadContinuum
+            - serializeContinuum
+            - TriangleShellOptions
+          typeOnly: false
+      exports: []
     functions/tests/triangle-shell-chrono.test.ts:
       externalDependencies:
         - bun:test
@@ -33934,6 +34459,46 @@ modules:
             - setVehicleTelescopeLength
             - snapshotScenario
             - step
+            - LoadedScenario
+            - VehicleOptions
+          typeOnly: false
+      exports: []
+    functions/tests/vehicle-three-link.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - addBody
+            - applyForce
+            - applyVehicle
+            - bodyCount
+            - checksum
+            - createVehicle
+            - createWasmStepper
+            - createWorld
+            - detachVehicleSuspension
+            - getAngularVelocity
+            - getLinearVelocity
+            - getPosition
+            - getVehicleAntiRollState
+            - getVehicleState
+            - getVehicleSteeringState
+            - getVehicleSuspensionState
+            - isBodyEnabled
+            - loadScenario
+            - removeJoint
+            - restoreScenario
+            - serializeScenario
+            - setAxisLocks
+            - setBodyEnabled
+            - setVehicleEnabled
+            - snapshotScenario
+            - step
+            - velocityAtPoint
+            - worldPoint
             - LoadedScenario
             - VehicleOptions
           typeOnly: false
@@ -34729,6 +35294,13 @@ modules:
             - SoftSpring
             - SoftMesh
             - SoftBody
+            - SoftElasticity
+            - SoftElasticReport
+            - BoxContactEvent
+            - VehicleThreeLinkAxleOptions
+            - triangleShellLoadResponse
+            - softCellResponse
+            - setSoftElasticity
             - SoftRopeSplit
             - BoxHitEvent
             - TriangleShellOptions
@@ -34988,6 +35560,10 @@ modules:
         - foldedPlate
         - orderedFrames
         - RearLeafSprings
+        - inspectElasticity
+        - OrderedTransition
+        - loadedShell
+        - ThreeLinkRear
     tests/engine.test.ts:
       externalDependencies:
         - vitest
@@ -36377,6 +36953,21 @@ modules:
             - sparseSpatialBeamResponse
           typeOnly: false
       exports: []
+    examples/triangle-pressure.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - createSparseTriangleShell
+            - solveSparseTriangleShell
+            - sparseTriangleShellLoadResponse
+            - sparseTriangleShellResponse
+            - stepSparseTriangleShell
+            - TriangleShellNode
+            - TriangleShellElement
+          typeOnly: false
+      exports: []
     examples/triangle-shell.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -36512,38 +37103,38 @@ modules:
       internalDependencies: []
       exports: []
 statistics:
-  totalTypeScriptFiles: 893
-  totalSourceFiles: 893
+  totalTypeScriptFiles: 906
+  totalSourceFiles: 906
   totalModules: 5
-  totalLinesOfCode: 216544
-  totalExports: 3805
+  totalLinesOfCode: 219862
+  totalExports: 3863
   entryRoots: 2
-  reachableFiles: 384
+  reachableFiles: 390
   dormantFiles: 6
   orphanedFiles: 6
   testOnlyFiles: 0
-  runtimeCircularDeps: 1000
-  typeOnlyCircularDeps: 1605
-  totalTypeOnlyImports: 591
+  runtimeCircularDeps: 1001
+  typeOnlyCircularDeps: 1599
+  totalTypeOnlyImports: 603
   noImporterFileCount: 6
   unusedExportsCount: 17
   circularDepsTruncated: true
-  runtimeCyclicComponents: 3
-  typeOnlyCyclicComponents: 18
-  runtimeFilesInCycles: 36
-  typeOnlyFilesInCycles: 205
-  totalClasses: 27
-  totalInterfaces: 823
-  totalFunctions: 1681
+  runtimeCyclicComponents: 4
+  typeOnlyCyclicComponents: 19
+  runtimeFilesInCycles: 40
+  typeOnlyFilesInCycles: 211
+  totalClasses: 28
+  totalInterfaces: 835
+  totalFunctions: 1708
   totalTypeGuards: 11
   totalEnums: 0
-  totalConstants: 139
-  totalReExports: 1009
+  totalConstants: 140
+  totalReExports: 1022
 reachability:
   roots:
     - core/src/index.ts
     - functions/src/index.ts
-  reachableCount: 384
+  reachableCount: 390
   dormantCount: 6
   orphaned:
     - assembly/bench-constraints.mjs
@@ -36555,7 +37146,7 @@ reachability:
   testOnly: []
 warnings:
   - >-
-    find_cycles: simple-cycle enumeration hit its safety cap (found 1605 cycles / 2000001 backtracking steps) and
+    find_cycles: simple-cycle enumeration hit its safety cap (found 1599 cycles / 2000001 backtracking steps) and
     stopped early -- the returned cycle count is a FLOOR (at least this many simple cycles exist), not an exact total.
     This repo's internal-dependency graph has a strongly-connected component dense enough that exhaustive simple-cycle
     enumeration became impractical.

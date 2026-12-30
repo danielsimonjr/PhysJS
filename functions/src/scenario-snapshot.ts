@@ -23,6 +23,7 @@ import {
   type RayVehicleState,
 } from './dynamics/ray-vehicle';
 import { getVehicleState, setVehicleState, type VehicleState } from './vehicle';
+import { setPowertrainState, type PowertrainState } from './vehicle-powertrain';
 import type { TrackState } from './tracks';
 import { checkStruts } from './vehicle-suspension';
 import { validateSoilLoads, type Soil } from './soil';
@@ -39,7 +40,14 @@ type Grid = Pick<Soil, 'time' | 'rest' | 'sinkage' | 'rut' | 'pressure' | 'shear
 type State =
   | { type: 'rayVehicle'; state: RayVehicleState }
   | { type: 'wheeled'; wheels?: VehicleState }
-  | { type: 'tracked'; time: number; left: TrackState; right: TrackState; soil?: Grid };
+  | {
+      type: 'tracked';
+      time: number;
+      left: TrackState;
+      right: TrackState;
+      powertrain?: { feedbackSpeed: number; state: PowertrainState };
+      soil?: Grid;
+    };
 
 interface FluidState {
   time: number;
@@ -80,15 +88,16 @@ function pack(c: LoadedController): State {
   if (c.type === 'rayVehicle') return { type: c.type, state: getRayVehicleState(c.vehicle) };
   if (c.type === 'wheeled')
     return { type: c.type, ...(c.vehicle.state && { wheels: getVehicleState(c.vehicle) }) };
-  const { left, right, time } = c.vehicle;
-  const s = c.soil;
-  if (!s) return { type: c.type, left, right, time };
+  const { left, right, time, powertrain } = c.vehicle;
   return {
     type: c.type,
     left,
     right,
     time,
-    soil: packGrid(s),
+    ...(powertrain && {
+      powertrain: { feedbackSpeed: powertrain.feedbackSpeed, state: powertrain.state },
+    }),
+    ...(c.soil && { soil: packGrid(c.soil) }),
   };
 }
 
@@ -169,6 +178,13 @@ function unpack(c: LoadedController, s: State) {
   } else if (c.type === 'rayVehicle' && s.type === 'rayVehicle') {
     setRayVehicleState(c.vehicle, s.state);
   } else if (c.type === 'tracked' && s.type === 'tracked' && !!c.soil === !!s.soil) {
+    const p = c.vehicle.powertrain;
+    if (p) {
+      if (!s.powertrain || !Number.isFinite(s.powertrain.feedbackSpeed))
+        throw new RangeError('invalid tracked powertrain history');
+      setPowertrainState(p, s.powertrain.state);
+      p.feedbackSpeed = s.powertrain.feedbackSpeed;
+    } else if (s.powertrain !== undefined) throw new RangeError('unexpected tracked powertrain');
     c.vehicle.time = clock(s.time);
     for (const side of ['left', 'right'] as const) {
       const { angularVelocity, distance } = s[side];

@@ -18,6 +18,18 @@ import { fields, scalar, vector } from './continuum/common';
 import { COMBINERS } from './dynamics/solver';
 import { PendingLoads, requireEnabledChassis } from './dynamics/pending-loads';
 import { velocityAtPoint } from './dynamics/actions';
+import {
+  trackDifferential,
+  type TrackDifferentialTelemetry,
+  type TrackDrivelineOptions,
+} from './track-differential';
+import {
+  createMappedPowertrain,
+  previewPowertrain,
+  type MappedPowertrain,
+  type PowertrainInput,
+  type PowertrainTelemetry,
+} from './vehicle-powertrain';
 import { getBodyType, getMass } from './world/bodies';
 import {
   applySoil,
@@ -51,16 +63,23 @@ export interface TrackedVehicleOptions {
   readonly lateral: number;
   /** Equivalent inertia of each belt and driveline at the sprocket, kg m². */
   readonly inertia: number;
+  /** Per-side drive rating. A mapped powertrain supplies torque independently of this rating. */
   readonly maxDriveTorque: number;
+  /** Optional shared limited-slip differential in place of independent drive commands. */
+  readonly driveline?: TrackDrivelineOptions;
   readonly maxBrakeTorque: number;
 }
 
 /** Inputs for driving a tracked vehicle. */
 export interface TrackedVehicleInput {
-  /** Signed drive in [-1,1]. */
+  /** Signed drive in [-1,1], or mapped engine throttle in [0,1]. */
   readonly throttle: number;
   /** Signed differential command in [-1,1]. Positive turns toward +X. */
   readonly steering: number;
+  /** With a shared driveline, reverse inner torque beyond half steering. */
+  readonly gyration?: boolean;
+  /** Mapped powertrain only. Defaults to automatic forward. */
+  readonly gear?: PowertrainInput['gear'];
   /** Common and additional left/right brake fractions, each in [0,1]. */
   readonly brake?: number;
   readonly leftBrake?: number;
@@ -84,6 +103,8 @@ export interface TrackedVehicle {
   readonly loopLength: number;
   readonly left: TrackState;
   readonly right: TrackState;
+  /** Last sampled mean sprocket speed in rad/s and the mapped transmission history. */
+  readonly powertrain?: MappedPowertrain & { feedbackSpeed: number };
   time: number;
 }
 
@@ -132,6 +153,8 @@ export interface TrackTelemetry extends TrackState {
 export interface TrackedVehicleTelemetry {
   readonly left: TrackTelemetry;
   readonly right: TrackTelemetry;
+  readonly differential?: TrackDifferentialTelemetry;
+  readonly powertrain?: PowertrainTelemetry;
 }
 
 function chassisMass(world: World, chassis: BodyHandle) {
@@ -170,7 +193,21 @@ export function createTrackedVehicle(
     'anchorY',
     'shoeCount',
     'frictionRule',
+    'driveline',
   ]);
+  const drive = options.driveline;
+  let powertrain: TrackedVehicle['powertrain'];
+  if (drive !== undefined) {
+    fields('track driveline', drive, ['maxBias', 'powertrain']);
+    if (scalar('maximum bias', drive.maxBias) < 1)
+      throw new RangeError('expected maximum bias of at least one');
+    if (drive.powertrain !== undefined) {
+      const p = createMappedPowertrain(drive.powertrain);
+      if (p.options.automatic.clutchTorque !== undefined)
+        throw new RangeError('track differential requires a massless powertrain');
+      powertrain = { ...p, feedbackSpeed: 0 };
+    }
+  }
   if (options.frictionRule !== undefined && !COMBINE_RULES.includes(options.frictionRule))
     throw new RangeError('unknown track friction rule');
   for (const key of positive) scalar(key, options[key]);
@@ -193,7 +230,16 @@ export function createTrackedVehicle(
   };
   return {
     chassis,
-    options: Object.freeze({ ...options }),
+    options: Object.freeze({
+      ...options,
+      ...(drive && {
+        driveline: Object.freeze({
+          maxBias: drive.maxBias,
+          ...(powertrain && { powertrain: powertrain.options }),
+        }),
+      }),
+    }),
+    ...(powertrain && { powertrain }),
     loopLength,
     pitch,
     left: initial(-options.track / 2),
@@ -348,20 +394,59 @@ function traction(p: RayPatch, speed: number) {
   return { longitudinal: drive * limit, side: p.sideLoad * limit };
 }
 
+interface TrackDrive {
+  input: TrackedVehicleInput;
+  differential?: TrackDifferentialTelemetry;
+  powertrain?: PowertrainTelemetry;
+}
+
+// Sample just once before either belt advances. Each terrain trial sees the
+// same torques, and a rejected trial cannot advance the gearbox or engine.
+function previewDrive(v: TrackedVehicle, input: TrackedVehicleInput, dt: number): TrackDrive {
+  const drive = v.options.driveline;
+  if (!drive) return { input };
+  const p = v.powertrain;
+  const powertrain =
+    p &&
+    previewPowertrain(
+      p,
+      {
+        throttle: input.throttle,
+        gear: input.gear === undefined ? 'auto' : input.gear,
+        speed: p.feedbackSpeed,
+      },
+      dt
+    );
+  const differential = trackDifferential({
+    maxBias: drive.maxBias,
+    leftSpeed: v.left.angularVelocity,
+    rightSpeed: v.right.angularVelocity,
+    torque: powertrain?.outputTorque ?? input.throttle * v.options.maxDriveTorque * 2,
+    steering: input.steering,
+    ...(input.gyration !== undefined && { gyration: input.gyration }),
+  });
+  return { input, differential, ...(powertrain && { powertrain }) };
+}
+
 /** The longitudinal force is monotone in belt speed even after combined slip clipping.
  * Solve the implicit scalar torque balance, including a brake that can hold at zero.
  */
 function sprocket(
   v: TrackedVehicle,
   side: TrackSide,
-  input: TrackedVehicleInput,
+  drive: TrackDrive,
   dt: number,
   rays: RayPatch[],
   extraForce = 0
 ) {
   const o = v.options;
+  const { input, differential } = drive;
   const turn = side === 'left' ? input.steering : -input.steering;
-  const driveTorque = o.maxDriveTorque * Math.max(-1, Math.min(1, input.throttle + turn));
+  const driveTorque = differential
+    ? side === 'left'
+      ? differential.leftTorque
+      : differential.rightTorque
+    : o.maxDriveTorque * Math.max(-1, Math.min(1, input.throttle + turn));
   const additional = side === 'left' ? input.leftBrake : input.rightBrake;
   const brakeLimit = o.maxBrakeTorque * Math.min(1, (input.brake ?? 0) + (additional ?? 0));
   const initial = scalar('angular velocity', v[side].angularVelocity, 'finite');
@@ -393,13 +478,13 @@ function report(
   v: TrackedVehicle,
   pose: Pose,
   side: TrackSide,
-  input: TrackedVehicleInput,
+  drive: TrackDrive,
   dt: number,
   rays: RayPatch[],
   soilContacts: TrackContact[]
 ): TrackTelemetry {
   const extra = soilContacts.reduce((sum, p) => sum + p.traction, 0);
-  const state = sprocket(v, side, input, dt, rays, extra);
+  const state = sprocket(v, side, drive, dt, rays, extra);
   const contacts = rays.map((p): TrackContact => {
     const { longitudinal, side } = traction(p, state.speed);
     const force = add(
@@ -496,7 +581,7 @@ const sides = ['left', 'right'] as const;
 function soilLoads(
   world: World,
   v: TrackedVehicle,
-  input: TrackedVehicleInput,
+  drive: TrackDrive,
   pose: Pose,
   soil: Soil,
   dt: number,
@@ -532,7 +617,7 @@ function soilLoads(
     let done = true;
     for (const side of sides) {
       const x = speed[side];
-      const error = x - sprocket(v, side, input, dt, rays[side], forces[side]).speed;
+      const error = x - sprocket(v, side, drive, dt, rays[side], forces[side]).speed;
       if (Math.abs(error) < 1e-11 * Math.max(1, Math.abs(x))) continue;
       done = false;
       if (i === 0) {
@@ -615,13 +700,22 @@ export function applyTrackedVehicle(
   const mass = chassisMass(world, v.chassis);
   scalar('dt', dt);
   const time = scalar('track time', v.time + dt, 'finite');
-  fields('track input', input, ['throttle', 'steering', 'brake', 'leftBrake', 'rightBrake']);
+  fields('track input', input, [
+    'throttle',
+    'steering',
+    'brake',
+    'leftBrake',
+    'rightBrake',
+    ...(v.options.driveline ? ['gyration'] : []),
+    ...(v.powertrain ? ['gear'] : []),
+  ]);
   for (const key of ['throttle', 'steering'] as const)
     if (Math.abs(scalar(key, input[key], 'finite')) > 1)
       throw new RangeError('expected signed input in [-1,1]');
   for (const key of ['brake', 'leftBrake', 'rightBrake'] as const)
     if (input[key] !== undefined) scalar(key, input[key], 'unitInterval');
   const pose = bodyPose(world, v.chassis);
+  const drive = previewDrive(v, input, dt);
   const rays: Record<TrackSide, RayPatch[]> = { left: [], right: [] };
   const shoes: SoilShoe[] = [];
   for (const side of sides) {
@@ -633,10 +727,16 @@ export function applyTrackedVehicle(
       else if (ray) rays[side].push(ray);
     }
   }
-  const terrain = soil && soilLoads(world, v, input, pose, soil, dt, shoes, rays);
+  const terrain = soil && soilLoads(world, v, drive, pose, soil, dt, shoes, rays);
   const solve = (side: TrackSide) =>
-    report(v, pose, side, input, dt, rays[side], terrain?.contacts[side] ?? []);
-  const telemetry = { left: solve('left'), right: solve('right') };
+    report(v, pose, side, drive, dt, rays[side], terrain?.contacts[side] ?? []);
+  const { differential, powertrain } = drive;
+  const telemetry = {
+    left: solve('left'),
+    right: solve('right'),
+    ...(differential && { differential }),
+    ...(powertrain && { powertrain }),
+  };
   const rigid = prepareLoads(world, v.chassis, telemetry, terrain?.result ?? []);
   if (soil && terrain) applySoil(world, soil, terrain.footprints, dt);
   rigid.commit();
@@ -645,9 +745,14 @@ export function applyTrackedVehicle(
     v[side].distance = result.distance;
     v[side].angularVelocity = result.angularVelocity;
   }
+  if (v.powertrain && powertrain && differential) {
+    v.powertrain.state = powertrain.state;
+    v.powertrain.feedbackSpeed = differential.speed;
+  }
   v.time = time;
   return telemetry;
 }
 
 export * from './articulated-track';
 export * from './track-drive';
+export * from './track-differential';

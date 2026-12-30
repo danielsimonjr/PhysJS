@@ -44,6 +44,47 @@ Use +Z forward and +Y up in chassis coordinates. The tracks run at X = ±`track`
 - `brake`, `leftBrake` and `rightBrake` default to zero. Each takes a fraction in [0, 1]. The sum of common and side brake fractions is capped at one, then multiplied by `maxBrakeTorque`. Brakes can hold a stationary sprocket without reversing it. Drive and brake ratings are per side in N m.
 - `inertia` is the equivalent belt and driveline inertia in kg m² at each sprocket. Initial belt speeds follow the chassis speed at each unloaded lower midpoint. The mutable `left` and `right` states hold `distance` in metres and `angularVelocity` in rad/s. Save these values and the controller's `time` alongside the world snapshot for replay.
 
+## Shared drive and pivot turns
+
+The [tracked carrier scenario](../../examples/track-differential.json) connects a speed-sensitive differential to both distributed belts. Remove `driveline` to keep the independent throttle and steering controls above. A `driveline.maxBias` of 1 gives the open differential used by Chrono's M113 simple driveline. Larger values send more torque to the slower sprocket. Supply a ratio of at least 1 whenever you configure a driveline.
+
+```ts
+import { readFileSync } from 'node:fs';
+import { applyTrackedVehicle, loadScenario, snapshotScenario, step } from '@danielsimonjr/physjs';
+
+const scene = loadScenario(readFileSync('examples/track-differential.json', 'utf8'));
+const c = scene.controllers.get('tracks');
+if (c?.type !== 'tracked') throw new Error('missing tracks');
+const dt = 0.005;
+for (let i = 0; i < 400; i++) {
+  const report = applyTrackedVehicle(scene.world, c.vehicle, {
+    throttle: 0.8, steering: i < 200 ? 0 : 0.75, gyration: i >= 300,
+  }, dt, c.soil);
+  step(scene.world, dt);
+  if (i === 399) console.log(report.differential, report.powertrain);
+}
+const saved = snapshotScenario(scene);
+```
+
+Choose the torque source inside `driveline`.
+
+- With `{ maxBias: 3 }` alone, the signed input is twice `maxDriveTorque` times `throttle`. This preserves the straight, equal-speed rating per side. Bias can send more than that rating to one track.
+- Add `powertrain` for a [mapped automatic or CVT](POWERTRAIN.md). The signed gearbox output replaces the drive rating. Use throttle in [0, 1] and set `gear` to `'auto'` (default), a positive gear, 0 for neutral or −1 for reverse. Configure a massless transmission. The physical rotor and `clutchTorque` mode requires a different load model and is rejected here.
+
+The powertrain samples the previous synchronization's mean entering sprocket speed, initially zero. It retains the mapped engine and gearbox delays. The differential uses the **current** entering sprocket speeds. The split occurs once before either track advances. Rigid traction, soil iterations and the side brakes all see the same drive torques. `snapshotScenario` and `restoreScenario` retain transmission state and sampled speed alongside the belts and any soil. For manual saves include `vehicle.powertrain.state` and `vehicle.powertrain.feedbackSpeed` when present. Earlier v1 checkpoints without a powertrain keep their original shape.
+
+Use `trackDifferential({ torque, leftSpeed, rightSpeed, steering, gyration, maxBias })` to evaluate the split separately. The effective bias is 1 up to an absolute difference of 0.25 rad/s between signed speeds, rising linearly to `maxBias` at 0.5 rad/s. The side with smaller speed magnitude receives `bias / (1 + bias)` of the signed torque. The other receives the remainder. For exactly opposing equal speeds Chrono favors the right side.
+
+Positive steering scales the right torque toward zero, negative steering scales the left. With `gyration: true`, the multiplier is `1 − 2 |steering|`, reaching zero at half steering and −1 at full steering. Without gyration it is `1 − |steering|`. A pivot requires input torque. Actual direction and turn radius depend on slip, bias, braking and speed. `differential.inputPower` and `outputPower` use entering speeds in rad/s and torques in N m. Their difference can have either sign. This analytical controller can supply or remove steering work and does not model a passive steering gearbox or a steering power source. Use the articulated track drive for shaft and chassis reaction dynamics.
+
+### Chrono 10.0.0 control
+
+The measured [native samples](../../functions/tests/fixtures/chrono-track-differential.csv) cover `M113_SimpleDriveline` with its stock bias 1 and a second instance overriding the maximum to 3. The stand couples each driveline to two independent 12 kg m² `ChShaft` rotors. PhysJS uses the reported sprocket speeds and torques, opposite to native axle rates and applied shaft loads. Negate native steering and reported driveshaft speed for PhysJS conventions.
+
+Each variant used 597 prescribed cases and 500 dynamic steps of 5 ms. The dynamic runs started from rest under an HMMWV simple engine and simple CVT, with constant signed loads of −40 and −100 N m on the forward-positive left and right outputs. Commands covered both steering directions, counter-torque and coast. All 2,194 splits agreed exactly at supplied speeds. On the two independent integrations, peak errors were 1.91 × 10⁻¹¹ rad/s in rotor speed, 3.04 × 10⁻¹⁰ N m at the carrier and 8.56 × 10⁻⁸ N m at the sprockets. The stand measures driveline dynamics only. It omits shoes, ground forces and hull motion.
+
+A separate PhysJS road run used the example for 500 steps at 5 ms, including braking, neutral and reverse selection. The peak forward speed was 2.491 m/s and the maximum per-side torque balance residual was 1.60 × 10⁻¹¹ N m. TypeScript and Wasm rigid stepping with the same JavaScript controller yielded identical reports and final checkpoint bytes through five restores. This road run checks replay and load transfer independently of the native stand.
+
 ## Suspension and traction
 
 Each lower shoe patch casts a ray down the chassis −Y axis, ignoring the chassis and sensors. A spring and damper supply nonnegative normal load based on compression up to the rest length and speed relative to the support. `stiffness` (N/m) and `damping` (N s/m) apply to one whole side. For the example on level ground the unloaded bottom is 0.75 m below the origin. At a chassis height of 0.65 m, each track supplies 100000 × 0.10 = 10000 N and the two tracks balance the 2000 kg chassis under 10 m/s² gravity.

@@ -1,0 +1,103 @@
+{
+  "version": 1,
+  "world": {
+    "dims": 3,
+    "gravity": [0, -10, 0]
+  },
+  "assets": [
+    {
+      "id": "pavement",
+      "body": {
+        "type": "static"
+      },
+      "colliders": [
+        {
+          "shape": {
+            "type": "box",
+            "halfExtents": [100, 0.5, 100]
+          },
+          "density": 1
+        }
+      ]
+    },
+    {
+      "id": "carrier",
+      "body": {
+        "type": "dynamic",
+        "mass": 2000,
+        "inertia": [2000, 2500, 1200]
+      },
+      "colliders": [
+        {
+          "shape": {
+            "type": "box",
+            "halfExtents": [0.75, 0.25, 1.6]
+          },
+          "density": 1,
+          "contributesMass": false
+        }
+      ]
+    }
+  ],
+  "instances": [
+    {
+      "id": "lane",
+      "asset": "pavement",
+      "position": [0, -0.5, 0]
+    },
+    {
+      "id": "hull",
+      "asset": "carrier",
+      "position": [0, 0.65, 0]
+    }
+  ],
+  "controllers": [
+    {
+      "id": "tracks",
+      "chassis": "hull",
+      "type": "tracked",
+      "options": {
+        "track": 1.8,
+        "wheelbase": 3,
+        "anchorY": 0,
+        "radius": 0.3,
+        "width": 0.4,
+        "shoeCount": 32,
+        "restLength": 0.45,
+        "stiffness": 100000,
+        "damping": 8000,
+        "friction": 0.8,
+        "longitudinal": 20000,
+        "lateral": 9000,
+        "inertia": 12,
+        "maxDriveTorque": 3000,
+        "maxBrakeTorque": 4500,
+        "driveline": {
+          "maxBias": 3,
+          "powertrain": {
+            "torqueCurve": [
+              [0, 330],
+              [95492.96585513721, 330]
+            ],
+            "gears": [5.854800936768149],
+            "reverseRatio": 5.854800936768149,
+            "finalDrive": 1,
+            "efficiency": 0.8,
+            "automatic": {
+              "closedThrottle": [
+                [0, 0],
+                [95492.96585513721, 0]
+              ],
+              "maxPower": 110000,
+              "cvt": {
+                "startSpeed": 23.80952380952381,
+                "endSpeed": 238.0952380952381,
+                "endReduction": 0.6509992839007877
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

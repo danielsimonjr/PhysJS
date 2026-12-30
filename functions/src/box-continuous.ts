@@ -7,6 +7,7 @@ import {
 } from '@danielsimonjr/mathts-functions';
 import { SOLVER_DEFAULTS } from '@danielsimonjr/physjs-core';
 import type { BodyHandle, ColliderHandle, World } from '@danielsimonjr/physjs-core';
+import type { BoxEvents } from './box-events';
 import { boxExtents } from './box-safety';
 import type { boxContactFilter } from './box-filters';
 import { continuousImpact, type ContinuousOptions } from './world/continuous';
@@ -29,7 +30,8 @@ export function deferredSweeps(
   seconds: number,
   factors: ReadonlyMap<BodyHandle, number>,
   accepts: ReturnType<typeof boxContactFilter>,
-  preContinuous?: ContinuousOptions['preContinuous']
+  preContinuous?: ContinuousOptions['preContinuous'],
+  sensors?: BoxEvents
 ) {
   const extents = boxExtents(world);
   const margin = world.solver.options?.contactMargin ?? SOLVER_DEFAULTS.contactMargin;
@@ -60,13 +62,18 @@ export function deferredSweeps(
       if (travel && Math.max(travel, seconds * speed) > (factors.get(body) ?? 0.5) * extent.min)
         fast.set(body, { start, end, move, spin, fraction: 1 });
     }
-    if (!fast.size) return;
+    const crossings: [ColliderHandle, ColliderHandle][] = [];
+    if (!fast.size) return crossings;
+    const hits = new Map<
+      BodyHandle,
+      { a: ColliderHandle; b: ColliderHandle; fraction: number }[]
+    >();
     // The two native passes finalize non-bullets first. A bullet can then
     // collide with their corrected poses, never with another bullet.
     const tree = createDynamicTree<ColliderHandle>();
     const planes: ColliderHandle[] = [];
     for (const [h, c] of world.colliders.byHandle) {
-      if (!activeCollider(world, c) || c.sensor || bullet(c.body)) continue;
+      if (!activeCollider(world, c) || (c.sensor && !sensors) || bullet(c.body)) continue;
       if (isHalfSpace(c.shape)) planes.push(h);
       else tree.upsert(h, colliderAabb(world, c, slop));
     }
@@ -80,6 +87,7 @@ export function deferredSweeps(
         for (const b of [...candidates, ...planes]) {
           const cb = world.colliders.byHandle.get(b)!;
           if (
+            (cb.sensor && !sensors?.wantsSensor(a, b)) ||
             (!bullets && getBodyType(world, cb.body) !== 'static') ||
             !eligiblePair(world, ca, cb) ||
             !groupsMatch(ca.solverGroups, cb.solverGroups) ||
@@ -95,12 +103,20 @@ export function deferredSweeps(
           const hit = rigidSweep(mover, other, target, track.fraction);
           if (
             !hit ||
-            hit.fraction <= 0 ||
+            (!cb.sensor && hit.fraction <= 0) ||
             hit.fraction >= track.fraction ||
             !acceptSurfaceContact(contactFaces(world, ca), hit.proxyA, hit.near, true) ||
             !acceptSurfaceContact(contactFaces(world, cb), hit.proxyB, hit.near, false)
           )
             continue;
+          if (cb.sensor) {
+            // Native buffers retain up to eight candidates for each fast body.
+            // Include an initial overlap, even when the body exits in this frame.
+            const list = hits.get(ca.body) ?? [];
+            if (list.length < 8) list.push({ a, b, fraction: hit.fraction });
+            hits.set(ca.body, list);
+            continue;
+          }
           if (preContinuous && !preContinuous(continuousImpact(world, a, b, hit, seconds, 0)))
             continue;
           track.fraction = hit.fraction;
@@ -124,5 +140,10 @@ export function deferredSweeps(
             tree.upsert(h, colliderAabb(world, c, slop));
         }
     }
+    for (const [body, list] of hits) {
+      const stop = fast.get(body)!.fraction;
+      for (const { a, b, fraction } of list) if (fraction < stop) crossings.push([a, b]);
+    }
+    return crossings;
   };
 }

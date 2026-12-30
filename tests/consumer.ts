@@ -49,6 +49,7 @@ import {
   shapeDistance,
   type ShapeMotion,
   type MotionTangents,
+  type MotionTrajectory,
   applyShellTire,
   createShellCoupling,
   stepCoupledShell,
@@ -583,6 +584,10 @@ export function continuousSearch(world: World, bytes: Uint8Array, options: Box3D
     replay: simplexCache.stats,
     hooks: box3DContactHooks(world, options),
   };
+}
+
+export function prescribedProbe(trajectory: MotionTrajectory) {
+  return sampleShapeMotion({ shape: { type: 'circle', radius: 0.1 }, trajectory }, 0.25);
 }
 
 export function curvedProbe(tangents: MotionTangents) {

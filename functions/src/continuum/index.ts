@@ -6,6 +6,7 @@ import {
   type AncfCableOptions,
 } from './ancf-cable';
 export * from './ancf-cable';
+export * from './ancf-coupling';
 export type {
   SpatialLinearOptions,
   SpatialLinearReport,

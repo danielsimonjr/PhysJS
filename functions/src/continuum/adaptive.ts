@@ -256,11 +256,15 @@ export function stepAdaptive(
   ]);
   if (options.contactEnergyTolerance !== undefined)
     scalar('contactEnergyTolerance', options.contactEnergyTolerance);
+  const cableContact =
+    (s.type === 'ancf-cable' || s.type === 'sparse-ancf-cable') && s.sphereContact;
+  if (cableContact && cableContact.shearStiffness)
+    throw new RangeError('One-step cable shear requires fixed time steps');
   const shellPlastic = isSpatial(s) && 'plasticHistory' in s && s.plasticHistory.length > 0;
   const selfContact = isSpatial(s) && 'interfaces' in s && !!(s.selfContact || s.sphereContact);
   const cohesive = isSpatial(s) && 'interfaces' in s && s.interfaces.length > 0;
   const {
-    method = plasticModel(s) || shellPlastic || cohesive || selfContact
+    method = plasticModel(s) || shellPlastic || cohesive || selfContact || cableContact
       ? 'backward-euler'
       : 'sdirk2',
     maxStep = dt,
@@ -277,8 +281,12 @@ export function stepAdaptive(
     throw new RangeError('Unknown adaptive method');
   if (method === 'sdirk2' && (plasticModel(s) || shellPlastic))
     throw new RangeError('Plastic history requires backward Euler');
-  if (method === 'sdirk2' && selfContact)
-    throw new RangeError('Swept shell contact requires backward Euler');
+  if (method === 'sdirk2' && (selfContact || cableContact))
+    throw new RangeError(
+      cableContact
+        ? 'Swept cable contact requires backward Euler'
+        : 'Swept shell contact requires backward Euler'
+    );
   if (method === 'sdirk2' && cohesive)
     throw new RangeError('Cohesive history requires backward Euler');
   const sparse =
@@ -455,6 +463,14 @@ export function stepAdaptive(
   if ('previousLoad' in s && 'previousLoad' in accepted) s.previousLoad.set(accepted.previousLoad);
   if (smallPlastic(s) && smallPlastic(accepted)) s.history = accepted.history;
   if (finitePlastic(s) && finitePlastic(accepted)) s.history = accepted.history;
+  if (
+    (s.type === 'ancf-cable' || s.type === 'sparse-ancf-cable') &&
+    (accepted.type === 'ancf-cable' || accepted.type === 'sparse-ancf-cable') &&
+    accepted.sphereContact
+  ) {
+    s.sphereContact = accepted.sphereContact;
+    s.lastContact = accepted.lastContact!;
+  }
   if (isSpatial(accepted)) spatial!.commit(accepted);
   s.time = end;
   return report;

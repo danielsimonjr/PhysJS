@@ -212,8 +212,10 @@ export interface BoxReplayOptions {
   readonly toiRefinement?: 'conservative' | 'box';
   /** Report at detection (default), frame-end or in native sensor order with deferred sweeps. */
   readonly sensorTiming?: 'detection' | 'frame-end' | 'box';
-  /** 'box' evaluates frame-end overlaps independently for each sensor.
-   * Requires sensorTiming 'box'. The default 'pairs' mirrors both directions. */
+  /** 'box' evaluates frame-end overlaps independently for each sensor,
+   * including planar float witnesses, spatial leaf bounds and Box3D's
+   * 64-point limit on visiting hulls. Requires sensorTiming 'box'.
+   * The default 'pairs' mirrors both directions using full geometry. */
   readonly sensorCallbacks?: 'pairs' | 'box';
   /** 'box' traverses each body's native shape list and target proxy trees.
    * Requires deferred CCD. Implied by sensorTiming 'box'. */
@@ -1302,7 +1304,13 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
   if (options.sensorVisitors !== undefined)
     events.restoreVisitors(options.sensorVisitors, directed);
   const orderedSensors = ordered
-    ? new OrderedSensors(world, shapeParts, events.visitors(), options.sensorState)
+    ? new OrderedSensors(
+        world,
+        shapeParts,
+        events.visitors(),
+        { frames: masses.frames, filters: shapeFilters, surfaces },
+        options.sensorState
+      )
     : undefined;
   if (orderedSensors && options.sensorState && !options.sensorVisitors)
     events.restoreVisitors(

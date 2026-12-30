@@ -989,6 +989,23 @@ The [directional tests](../../functions/tests/box-directional-sensors.test.ts) u
 
 All 416 decisions matched in order. The default mirrored mode differed on 70 of the 156 visitor lists in these asymmetric controls. Directional mode matched every list. Box2D required separate command and filter runs. These measurements use one worker and circular or spherical geometry. Callback interleaving with multiple workers, near-boundary rounding, triangle traversal and geometry without native bindings can differ.
 
+#### Non-round sensor geometry
+
+With both `sensorTiming: 'box'` and `sensorCallbacks: 'box'`, the frame-end test follows the querying sensor's local geometry. The ordinary overlap cache, mirrored visitor mode and physical contacts continue to use full collider geometry. Save the surface, shape filter and mass bindings alongside the directed visitor checkpoint when restarting.
+
+- **Box2D 3.2.0** subtracts the native body origins before rounding the relative transform to single precision. Replay reconstructs the two closest points with separate rounded weights. In the [rotated capsule control](../../functions/tests/fixtures/sensor-geometry-0-b2.csv) the local translation along Y is 0.2500011623 m on frame five. After subtracting both radii, the two witnesses give a gap of exactly ten single-precision machine epsilons, about 1.192093 µm. The overlap ends because the cutoff is strict.
+- **Box3D 0.1.0** tests an unexpanded visitor box against a mesh or height-field triangle in the surface frame before applying the 0.5 mm distance cutoff. Convex compound children first need an overlap with their local tree box. In [frame one](../../functions/tests/fixtures/sensor-geometry-0-b3.csv), a gap of 0.25 mm keeps a visitor on a standalone hull and excludes it on an identical compound child. The controls also visit a tilted mesh, a diagonal edge, a height-field hole and a rotated mesh inside the compound.
+- **Large visiting hulls** use the first 64 recorded points, matching the Box3D query buffer. The querying sensor keeps its entire hull. On frame six an 80-vertex prism reports a small sphere while the sphere omits the prism. A host application that needs symmetric, full-hull visits can use the default `sensorCallbacks: 'pairs'`.
+
+The [tests](../../functions/tests/box-sensor-geometry.test.ts) compare creation streams with recordings that start from [planar](../../functions/tests/fixtures/sensor-geometry-1-b2.csv) and [spatial](../../functions/tests/fixtures/sensor-geometry-1-b3.csv) populated worlds. Each stream has twelve 10 ms frames. Both steppers matched the visitor IDs, entry and exit ordering and replay after a checkpoint.
+
+| Native version | Visitor lists | Entries | Exits | List mismatches before and after local tests |
+| --- | ---: | ---: | ---: | ---: |
+| Box2D 3.2.0 | 125 | 35 | 30 | 2 → 0 |
+| Box3D 0.1.0 | 175 | 37 | 37 | 34 → 0 |
+
+The controls use release builds. Box3D's debug build rejects compound sensors at creation. These comparisons cover convex visitors, with one worker and no continuous sweeps. PhysJS checks individual triangle handles and can report more child detail than the one native parent ID. Very small gaps, degenerate support ties, large coordinates and dynamic tree ordering can still change results.
+
 #### Chain and compound sensor bindings
 
 A Box2D chain creation command stores one chain ID. Later material, subscription and filter commands can name individual edges by shape ID. `replayBoxRecording` reconstructs these IDs, including the 16-bit generation and world index, for open chains and loops. Each segment appears in `shapeParts`, filter callbacks and the frame histories. Destroying a chain releases its segments in authored order. Destroying its owner releases all attached shapes newest first. The last released slot is reused first.

@@ -1,6 +1,8 @@
 import type { Fluid } from './fluid';
 import type { Granular } from './granular';
-import { particleShader } from './particle-shader';
+import { prepareCoupling, type FluidCoupling, type MarkerState } from './fluid-boundary';
+import { step } from '../world/step';
+import { boundaryShader, particleShader } from './particle-shader';
 import { scalar } from './common';
 
 /** Structural subset of WebGPU. Headless TypeScript clients need no DOM typings. */
@@ -169,6 +171,34 @@ async function checked<T>(device: ParticleDevice, encode: () => T): Promise<T> {
 /** Compile once per application-owned device. All substeps execute on WebGPU
  * with a single final readback. The original state is updated only on success. */
 export async function createWebGPUParticleStepper(device: ParticleDevice) {
+  const run = await compile(device, false);
+  return (state: State, dt: number, substeps = 1) => run(state, dt, substeps);
+}
+
+/** Compile an asynchronous two-way SPH stepper. The device computes marker
+ * reactions and fluid motion, the supplied synchronous stepper advances the
+ * rigid world. Final density is evaluated at the new poses before committing. */
+export async function createWebGPUCoupledFluidStepper(device: ParticleDevice) {
+  const run = await compile(device, true);
+  return async function advance(s: FluidCoupling, dt: number, rigid: typeof step = step) {
+    if (busy.has(s.fluid)) throw new Error('particle step already pending');
+    const trial = prepareCoupling(s, dt, rigid);
+    busy.add(s.fluid);
+    try {
+      const force = new Float64Array(trial.input.acceleration.length);
+      await run(trial.input.state, dt, 1, { frame: trial.input, force });
+      const { output, report } = trial.move(force);
+      await run(output.state, dt, 0, { frame: output, force });
+      trial.commit(output);
+      return report;
+    } finally {
+      busy.delete(s.fluid);
+      trial.close();
+    }
+  };
+}
+
+async function compile(device: ParticleDevice, coupled: boolean) {
   const types = [
     'uniform',
     'read-only-storage',
@@ -176,13 +206,16 @@ export async function createWebGPUParticleStepper(device: ParticleDevice) {
     'storage',
     'storage',
     'storage',
+    ...(coupled ? ['storage' as const] : []),
   ] as const;
-  const { layout, grid, sample, fluid, grains } = await checked(device, () => {
+  const { layout, grid, sample, fluid, grains, boundary } = await checked(device, () => {
     const layout = device.createBindGroupLayout({
       entries: types.map((type, binding) => ({ binding, visibility: COMPUTE, buffer: { type } })),
     });
     const pipelineLayout = device.createPipelineLayout({ bindGroupLayouts: [layout] });
-    const module = device.createShaderModule({ code: particleShader });
+    const module = device.createShaderModule({
+      code: coupled ? particleShader + boundaryShader : particleShader,
+    });
     const make = (entryPoint: string) =>
       device.createComputePipelineAsync({
         layout: pipelineLayout,
@@ -191,11 +224,24 @@ export async function createWebGPUParticleStepper(device: ParticleDevice) {
     return Promise.all([
       make('buildGrid'),
       make('sampleFluid'),
-      make('advanceFluid'),
-      make('advanceGranular'),
-    ]).then(([grid, sample, fluid, grains]) => ({ layout, grid, sample, fluid, grains }));
+      make(coupled ? 'advanceBoundaryFluid' : 'advanceFluid'),
+      coupled ? undefined : make('advanceGranular'),
+      coupled ? make('extrapolateBoundary') : undefined,
+    ]).then(([grid, sample, fluid, grains, boundary]) => ({
+      layout,
+      grid,
+      sample,
+      fluid,
+      grains,
+      boundary,
+    }));
   });
-  return async function advance(state: State, dt: number, substeps = 1): Promise<void> {
+  return async function advance(
+    state: State,
+    dt: number,
+    substeps: number,
+    markers?: { frame: MarkerState; force: Float64Array }
+  ): Promise<void> {
     if (busy.has(state)) throw new Error('particle step already pending');
     if (state.type !== 'fluid' && state.type !== 'granular')
       throw new TypeError('expected fluid or granular particles');
@@ -203,7 +249,7 @@ export async function createWebGPUParticleStepper(device: ParticleDevice) {
     const time = state.time,
       kind = state.type;
     scalar('time', time + dt);
-    if (!Number.isSafeInteger(substeps) || substeps < 1)
+    if (!Number.isSafeInteger(substeps) || substeps < (markers ? 0 : 1))
       throw new RangeError('expected a positive integer substep count');
     const count = state.position.length / 3;
     const workgroups = Math.ceil(count / 64);
@@ -217,9 +263,9 @@ export async function createWebGPUParticleStepper(device: ParticleDevice) {
       workgroups > device.limits.maxComputeWorkgroupsPerDimension
     )
       throw new RangeError('particle count exceeds device limits');
-    const passes = substeps + (state.type === 'fluid' ? 1 : 0);
+    const passes = markers ? 1 : substeps + (state.type === 'fluid' ? 1 : 0);
     if (passes >= 2 ** 30) throw new RangeError('too many WebGPU grid builds for status counter');
-    const h = scalar('substep dt', dt / substeps);
+    const h = scalar('substep dt', dt / (substeps || 1));
     // Keep the unrounded values for the stale-input check. Distinct caller
     // values can produce identical binary32 constants.
     const inputs = parameters(state, h);
@@ -230,6 +276,13 @@ export async function createWebGPUParticleStepper(device: ParticleDevice) {
     if (fields.some((v, i) => v.length !== (i < 2 || kind === 'granular' ? 3 * count : count)))
       throw new RangeError('Invalid particle buffer lengths');
     const data = pack(state, constants[20]!);
+    if (markers) {
+      const { count: n, acceleration } = markers.frame;
+      for (let i = n; i < count; i++) {
+        data[12 * i + 3] = 1;
+        for (let d = 0; d < 3; d++) data[12 * i + 8 + d] = float(acceleration[(i - n) * 3 + d]!);
+      }
+    }
     const initial = fields.map((v) => v.slice());
     const buffers: BufferHandle[] = [];
     function allocate(size: number, usage: number) {
@@ -247,13 +300,16 @@ export async function createWebGPUParticleStepper(device: ParticleDevice) {
         const heads = allocate(4 * (2 * count + 2), STORAGE | COPY_SRC | COPY_DST);
         const links = allocate(4 * count, STORAGE);
         const result = allocate(total, MAP_READ | COPY_DST);
+        const extra = markers ? [allocate(16 * count, STORAGE)] : [];
         const group = (src: BufferHandle, dst: BufferHandle) =>
           device.createBindGroup({
             layout,
-            entries: [uniform, src, dst, samples, heads, links].map((buffer, binding) => ({
-              binding,
-              resource: { buffer },
-            })),
+            entries: [uniform, src, dst, samples, heads, links, ...extra].map(
+              (buffer, binding) => ({
+                binding,
+                resource: { buffer },
+              })
+            ),
           });
         const groups = [group(a, b), group(b, a)] as const;
         device.queue.writeBuffer(uniform, 0, constants);
@@ -272,7 +328,8 @@ export async function createWebGPUParticleStepper(device: ParticleDevice) {
           }
           dispatch(grid);
           if (isFluid) dispatch(sample);
-          if (k < substeps) dispatch(isFluid ? fluid : grains);
+          if (k < substeps && boundary) dispatch(boundary);
+          if (k < substeps) dispatch(isFluid ? fluid : grains!);
           pass.end();
         }
         encoder.copyBufferToBuffer(substeps % 2 ? b : a, 0, result, 0, size);
@@ -304,7 +361,10 @@ export async function createWebGPUParticleStepper(device: ParticleDevice) {
       for (let i = 0; i < count; i++) {
         for (let k = 0; k < 3; k++) {
           const j = 3 * i + k;
-          state.position[j] = out[i * 12 + k]!;
+          if (markers && !substeps) continue; // Only final density and pressure.
+          if (markers && i >= markers.frame.count) {
+            markers.force[3 * (i - markers.frame.count) + k] = out[i * 12 + 8 + k]!;
+          } else state.position[j] = out[i * 12 + k]!;
           state.velocity[j] = out[i * 12 + 4 + k]!;
           if (state.type === 'granular') state.spin[j] = out[i * 12 + 8 + k]!;
         }
@@ -313,7 +373,7 @@ export async function createWebGPUParticleStepper(device: ParticleDevice) {
           state.pressure[i] = out[12 * count + 2 * i + 1]!;
         }
       }
-      state.time = time + dt;
+      if (!markers) state.time = time + dt;
     } finally {
       for (const buffer of buffers) {
         if (buffer.mapState === 'mapped') buffer.unmap();

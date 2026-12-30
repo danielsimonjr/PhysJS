@@ -1,4 +1,10 @@
 /** Portable, declarative initial conditions. Runtime state uses snapshot/restore. */
+import { createFluid, type FluidOptions } from './continuum/fluid';
+import {
+  createFluidCoupling,
+  type FluidBoundary,
+  type FluidCoupling,
+} from './continuum/fluid-boundary';
 import type {
   BodyDescriptor,
   BodyHandle,
@@ -236,6 +242,11 @@ export interface Scenario {
   readonly softClusters?: readonly ScenarioSoftCluster[];
   readonly softClusterJoints?: readonly ScenarioSoftClusterJoint[];
   readonly soils?: readonly ScenarioSoil[];
+  /** A single SPH medium with moving or fixed surfaces identified by body name. */
+  readonly fluid?: {
+    readonly options: FluidOptions;
+    readonly boundaries: readonly FluidBoundary<string>[];
+  };
 }
 
 /** Runtime objects created from a scenario. */
@@ -255,6 +266,8 @@ export interface LoadedScenario {
   /** Includes removed joints. Filter by isSoftClusterJointLive before stepping. */
   readonly softClusterJoints: ReadonlyMap<string, SoftClusterJoint>;
   readonly soils: ReadonlyMap<string, LoadedSoil>;
+  /** Use stepCoupledFluid instead of a separate rigid step while coupled. */
+  readonly fluid?: FluidCoupling;
   readonly scenario: Scenario;
 }
 
@@ -274,6 +287,7 @@ const rootKeys = new Set([
   'softClusters',
   'softClusterJoints',
   'soils',
+  'fluid',
 ]);
 const wheeledKeys = new Set(['id', 'type', 'chassis', 'options']);
 const trackedKeys = new Set([...wheeledKeys, 'soil']);
@@ -550,8 +564,21 @@ function build(scenario: Scenario): LoadedScenario {
     validateSoilLoads(world, loads);
     soils.set(spec.id, { soil: createSoil(spec.options), loads });
   }
+  let fluid: FluidCoupling | undefined;
+  if (scenario.fluid !== undefined) {
+    const spec = scenario.fluid;
+    requireRecord('fluid', spec);
+    rejectUnknownKeys('fluid', spec, new Set(['options', 'boundaries']));
+    if (!Array.isArray(spec.boundaries)) throw new TypeError('Expected fluid boundaries');
+    const patches = spec.boundaries.map((boundary: FluidBoundary<string>) => ({
+      ...boundary,
+      body: resolve(bodies, boundary.body, 'fluid body'),
+    }));
+    fluid = createFluidCoupling(world, createFluid(spec.options), patches);
+  }
   return {
     world,
+    ...(fluid && { fluid }),
     bodies,
     chains,
     voxelGrids,

@@ -30,6 +30,7 @@ A document is a single JSON object or YAML mapping. The root accepts only the fo
 | `planetaries` | Optional [three-shaft differentials or reducers](TRANSMISSIONS.md#planetary-gears-and-open-differentials) with an `id` and three rotary joint IDs in `ports`. One port may be `{ fixed: true }` |
 | `clutches` | Optional [shaft clutches and brakes](TRANSMISSIONS.md#shaft-clutches-and-brakes) with an `id`, two rotary joint IDs in `ports`, `torqueLimit` and optional `modulation`. One port may be `{ fixed: true }` |
 | `hydraulics` | Optional [hydraulic actuators](HYDRAULICS.md) with an ID, two instance names, local anchors, reference length, circuit options and initial state |
+| `fluid` | Optional [SPH domain](FLUID_BOUNDARIES.md) with `options` and a list of `boundaries` attached to named rigid instances |
 | `soils` | Optional [named soil beds](#named-soil-beds) with terrain options and loads attached to instances |
 | `softBodies` | Optional [named deformable bodies](#named-deformable-bodies) with meshes, material and particle attachments |
 | `softSkins` | Optional [named collision and display meshes](#named-deformable-skins) bound to soft bodies |

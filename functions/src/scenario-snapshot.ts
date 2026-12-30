@@ -28,7 +28,17 @@ type State =
   | { type: 'wheeled'; wheels?: VehicleState }
   | { type: 'tracked'; time: number; left: TrackState; right: TrackState; soil?: Grid };
 
+interface FluidState {
+  time: number;
+  position: Float64Array;
+  velocity: Float64Array;
+  density: Float64Array;
+  pressure: Float64Array;
+  acceleration: Float64Array;
+}
+
 interface Checkpoint {
+  fluid?: FluidState;
   magic: 'PHYSJS-SCENARIO';
   version: 1;
   scenario: Scenario;
@@ -67,6 +77,51 @@ function pack(c: LoadedController): State {
 function clock(t: number) {
   if (!Number.isFinite(t) || t < 0) throw new RangeError('invalid checkpoint clock');
   return t;
+}
+
+function fluidState(scene: LoadedScenario, saved?: FluidState): FluidState | undefined {
+  const source = scene.scenario.fluid;
+  const model = scene.fluid;
+  if (!source && !model && !saved) return;
+  if (
+    !source ||
+    !model ||
+    model.world !== scene.world ||
+    model.boundaries.length !== source.boundaries.length ||
+    model.boundaries.some((b, i) => b.body !== scene.bodies.get(source.boundaries[i]!.body))
+  )
+    throw new RangeError('checkpoint fluid binding mismatch');
+  const { fluid, acceleration } = model;
+  const state = saved ?? {
+    time: fluid.time,
+    position: fluid.position,
+    velocity: fluid.velocity,
+    density: fluid.density,
+    pressure: fluid.pressure,
+    acceleration,
+  };
+  const n = source.options.positions.length;
+  const time = clock(state.time);
+  for (const k of ['position', 'velocity', 'density', 'pressure', 'acceleration'] as const) {
+    const a = state[k];
+    const expected =
+      k === 'acceleration'
+        ? 6 * model.boundaries.length
+        : k === 'density' || k === 'pressure'
+          ? n
+          : 3 * n;
+    if (
+      !(a instanceof Float64Array) ||
+      a.length !== expected ||
+      !a.every(
+        (x) => Number.isFinite(x) && (k !== 'density' || x > 0) && (k !== 'pressure' || x >= 0)
+      )
+    )
+      throw new RangeError('invalid checkpoint fluid ' + k);
+    if (saved) (k === 'acceleration' ? acceleration : fluid[k]).set(a);
+  }
+  if (saved) fluid.time = time;
+  return state;
 }
 
 function restoreGrid(soil: Soil, grid: Grid) {
@@ -292,6 +347,7 @@ export function snapshotScenario(scene: LoadedScenario): ArrayBuffer {
   const softClusters = packSoftClusters(scene);
   const softClusterJoints = packSoftClusterJoints(scene);
   const hydraulics = hydraulicStates(scene);
+  const fluid = fluidState(scene);
   const controllers = new Map<string, State>();
   for (const [name, c] of scene.controllers) controllers.set(name, pack(c));
   return encodeEnvelope({
@@ -301,6 +357,7 @@ export function snapshotScenario(scene: LoadedScenario): ArrayBuffer {
     world: new Uint8Array(snapshot(scene.world)),
     controllers,
     ...(hydraulics.size && { hydraulics }),
+    ...(fluid && { fluid }),
     ...(scene.soils.size && {
       soils: new Map([...scene.soils].map(([name, binding]) => [name, packGrid(binding.soil)])),
     }),
@@ -328,6 +385,8 @@ export function restoreScenario(data: ArrayBuffer | Uint8Array): LoadedScenario 
   if (saved.hydraulics === undefined && scene.hydraulics.size)
     throw new RangeError('missing hydraulic states');
   hydraulicStates(scene, saved.hydraulics);
+  if (!!saved.fluid !== !!scene.fluid) throw new RangeError('checkpoint fluid state mismatch');
+  fluidState(scene, saved.fluid);
   checkVoxelGrids(scene, saved.voxelGrids);
   unpackSoftBodies(scene.world, scene.softBodies, saved.softBodies);
   unpackSoftClusters(scene, saved.softClusters);

@@ -45,6 +45,25 @@ Pin or release the selected group with `setSoftClusterPinned(cluster, pinned)`. 
 
 Clusters support [joint anchors](#joints-on-selected-particles) without an extra rigid body. Shape targets follow connected pieces after a cut. Splitting into separate soft bodies remains manual. Use `mesh.skin` for [ray, projection and rendering operations](SOFT_SKINS.md). Ordinary world queries see the particle colliders. Use [named soft-body clusters](SCENARIOS.md#named-soft-body-clusters) for JSON and YAML definitions and checkpoint replay. Recreate any separate runtime-only groups with the restored body.
 
+## Applying loads to a selection
+
+Use `softClusterMotion(cluster)` to inspect the current mass, center, linear velocity, angular velocity, world inertia and its inverse on the moving axes. This calculation excludes pinned particles. A fully pinned selection returns `null`. The original `softClusterState` includes pins. The fitted material orientation in `softClusterFrame` serves a different purpose and can rotate at another rate under shear.
+
+```ts
+const group = addSoftCluster(beam, [0, 1, 2, 3])
+applySoftClusterImpulse(group, [1, -0.4, 0.2], [0.2, 0.5, 0.4])
+applySoftClusterTorque(group, [-0.8, 0.3, 0.7])
+stepSoftBodies(world, [beam], 1 / 120)
+```
+
+- `applySoftClusterImpulse` and `applySoftClusterForce` take a world vector and an optional application point in metres. The default point is the mobile center. Use N s for impulses and N for forces.
+- `applySoftClusterAngularImpulse` and `applySoftClusterTorque` apply a couple in N m s or N m. A planar couple has one Z component. Point masses have no independent spin. A single moving point cannot carry a couple, and a line cannot carry a couple about itself.
+- Impulses act immediately. Forces and torques add to ordinary particle accumulators for the next step. Reapply them for sustained loading. An earlier force and a later shift of the selection can change the resultant moment.
+
+With particle arms **r** measured from the mobile center, the orbital inertia is Σ m (|**r**|² I − **r r**ᵀ). The change in particle velocity under impulse **J** and moment **L** is **J** / M + (I⁺ **L**) × **r**. This preserves linear momentum and the supported angular impulse while leaving internal deformation velocities unchanged. The inverse excludes moments below 10⁻¹² of the tensor scale.
+
+The [load tests](../../functions/tests/soft-cluster-load.test.ts) compare [128 Rapier 0.21.0 proxy cases](../../functions/tests/fixtures/rapier-proxy-loads.json) on each backend. Signed axis points with one extra unselected particle vary dimension, aspect ratio, orientation, mass, pin state and load. Compare two 1/120 s steps without gravity or structural links. Maximum component differences were 3.28 × 10⁻⁸ m/s in particle velocity, 7.42 × 10⁻⁸ m in center position, 2.19 × 10⁻⁸ m/s in center speed and 8.16 × 10⁻⁸ rad/s in spin. The cases isolate applied loads on initially rigid arrangements. They do not measure contact forces on attached colliders.
+
 ## Shape matching
 
 Whole-body and local shape matching run in the same velocity sweeps as contacts and joints. The following example stiffens a patch while leaving the rest of the sheet flexible.

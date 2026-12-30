@@ -401,6 +401,13 @@ export {
 } from './soft-cluster';
 export { softClusterFrame } from './soft-cluster-frame';
 export {
+  softClusterMotion,
+  applySoftClusterImpulse,
+  applySoftClusterAngularImpulse,
+  applySoftClusterForce,
+  applySoftClusterTorque,
+} from './soft-cluster-load';
+export {
   addSoftClusterJoint,
   getSoftClusterJointControl,
   getSoftClusterJointState,

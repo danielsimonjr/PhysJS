@@ -161,6 +161,7 @@ function orbitBound(
     b.curve ||
     A.proxy.core !== 'point' ||
     B.proxy.core !== 'point' ||
+    (!a.angle && !b.angle) ||
     (a.angle && b.angle)
   )
     return;

@@ -14,7 +14,8 @@ import {
   type BoxCustomFilter,
 } from './box-filters';
 import { BoxEvents, type BoxSubscriptions } from './box-events';
-import { stepSelected } from './world/continuous';
+import { deferredSweeps } from './box-continuous';
+import { stepSelected, type ContinuousImpact, type ContinuousOptions } from './world/continuous';
 import { wakeSlot } from './dynamics/sleep';
 import {
   addChain,
@@ -72,7 +73,19 @@ import { requireSlot } from './world/handles';
 import { getAxisLocks, setAxisLocks, setDamping, setGravity, sleepBody } from './world/mobility';
 import { step } from './world/step';
 
+export interface BoxContinuousImpact extends ContinuousImpact {
+  /** Native shape IDs when available, in PhysJS collider order. */
+  readonly shapeIdA?: bigint;
+  readonly shapeIdB?: bigint;
+}
+
 export interface BoxReplayOptions {
+  /** Clip motion after a recorded frame and resolve contacts on the next frame, or split immediately (default). */
+  readonly continuousResponse?: 'deferred' | 'immediate';
+  /** Also apply the Box contact model in recordings with default contact tuning. */
+  readonly useContactDefaults?: boolean;
+  /** Pure veto of a subscribed sweep. In 3D preSolve supplies the fallback. */
+  readonly preContinuous?: (hit: BoxContinuousImpact) => boolean;
   /** Initial surface motion and user material IDs by PhysJS collider handle. */
   readonly surfaces?: ReadonlyMap<ColliderHandle, BoxSurface>;
   /** Pure symmetric host mixers. Calls can repeat on trial steps. */
@@ -545,15 +558,23 @@ function frame(
   advance: typeof step,
   continuous: boolean,
   safety: ReadonlyMap<BodyHandle, number>,
-  accepts: ReturnType<typeof boxContactFilter>
+  accepts: ReturnType<typeof boxContactFilter>,
+  response: BoxReplayOptions['continuousResponse'],
+  preContinuous: ContinuousOptions['preContinuous']
 ) {
   if (dt <= 0 || count < 1 || count > 1024)
     throw new RangeError('invalid frame time or substep count');
   const { force, torque } = world.bodies.fields;
+  const clip =
+    continuous && response === 'deferred'
+      ? deferredSweeps(world, dt, safety, accepts, preContinuous)
+      : undefined;
   const bullets =
-    continuous && [...(world.solver.bodyOptions?.values() ?? [])].some((b) => b.ccdEnabled);
+    !clip &&
+    continuous &&
+    [...(world.solver.bodyOptions?.values() ?? [])].some((b) => b.ccdEnabled);
   const sweeps =
-    continuous && safety.size && world.colliders.byHandle.size > 1
+    !clip && continuous && safety.size && world.colliders.byHandle.size > 1
       ? boxSweeps(world, safety)
       : undefined;
   const loads = count > 1 ? ([force.slice(), torque.slice()] as const) : undefined;
@@ -566,12 +587,13 @@ function frame(
       stepSelected(
         world,
         dt / count,
-        { advance, onlyEnabled: !sweeps },
+        { advance, onlyEnabled: !sweeps, ...(preContinuous && { preContinuous }) },
         (a, b, ma, mb, colliderA, colliderB) =>
           (!sweeps || sweeps(a, b, ma, mb)) && accepts({ colliderA, colliderB })
       );
     else advance(world, dt / count);
   }
+  clip?.();
 }
 
 function targetTransform(world: World, body: BodyHandle, r: Payload, masses: BoxMass) {
@@ -765,6 +787,33 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
   const shapeFilters = bindBoxFilters(world, shapeParts, options.shapeFilters);
   const accepts = boxContactFilter(world, shapeFilters, options.customFilter);
   const events = new BoxEvents(world, shapeParts, accepts, options.subscriptions, options.preSolve);
+  if (
+    options.continuousResponse !== undefined &&
+    options.continuousResponse !== 'deferred' &&
+    options.continuousResponse !== 'immediate'
+  )
+    throw new RangeError('invalid continuous response');
+  if (options.useContactDefaults !== undefined && typeof options.useContactDefaults !== 'boolean')
+    throw new TypeError('expected boolean useContactDefaults');
+  const decide = options.preContinuous ?? (world.dims === 3 ? options.preSolve : undefined);
+  if (decide !== undefined && typeof decide !== 'function')
+    throw new TypeError('expected preContinuous callback');
+  const preContinuous =
+    decide &&
+    ((hit: ContinuousImpact) => {
+      const { colliderA: a, colliderB: b } = hit;
+      if (!events.subscriptions.get(a)?.preSolve && !events.subscriptions.get(b)?.preSolve)
+        return true;
+      const shapeIdA = shapeFilters.get(a)?.shapeId;
+      const shapeIdB = shapeFilters.get(b)?.shapeId;
+      const accept = decide({
+        ...hit,
+        ...(shapeIdA !== undefined && { shapeIdA }),
+        ...(shapeIdB !== undefined && { shapeIdB }),
+      });
+      if (typeof accept !== 'boolean') throw new TypeError('preContinuous must return a boolean');
+      return accept;
+    });
   const safety = new Map<BodyHandle, number>();
   for (const [id, factor] of options.safetyFactors ?? []) {
     const body = bodies.get(id);
@@ -784,7 +833,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
   const substep: typeof step = (destination, dt) => {
     masses.inertia.beforeSubstep(destination, dt);
     advance(destination, dt, {
-      ...control.hooks(),
+      ...control.hooks(options.useContactDefaults),
       ...events.hooks(),
       ...joints.hooks(),
       preSolve: boxMixer(
@@ -875,7 +924,17 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
         else if (op === 0x10) masses.sync(newBody(world, r, bodies, safety));
         else if (joints.creates(op)) joints.create(op, r, bodies);
         else if (op === 0x80) {
-          frame(world, r.number(), r.int(), substep, continuous, safety, accepts);
+          frame(
+            world,
+            r.number(),
+            r.int(),
+            substep,
+            continuous,
+            safety,
+            accepts,
+            options.continuousResponse,
+            preContinuous
+          );
           masses.inertia.finishFrame();
           const { index } = recordFrame(world, history);
           filterHistory.set(index, new Map(shapeFilters));

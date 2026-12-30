@@ -373,11 +373,12 @@ function finishMaterial(
         ...s.cells.flatMap((c, i) => (m.tearStrain && c.stress > 1 ? [i] : [])),
       ]),
     ];
-    if (requests?.cells && seeds.length > 1) {
+    if (requests?.cells) {
       for (const event of tensileBatch(
         s,
         seeds.sort((a, b) => a - b),
-        fracture
+        fracture,
+        requests.cells
       )) {
         (report.fractures ??= []).push({ body, ...event });
       }

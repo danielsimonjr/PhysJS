@@ -379,7 +379,26 @@ export {
   type SoftSkinHit,
   type SoftSkinProjection,
 } from './soft-skin-query';
-export * from './soft-cluster';
+export {
+  type SoftCluster,
+  type SoftClusterMeshOptions,
+  type SoftClusterMesh,
+  isSoftClusterLive,
+  addSoftCluster,
+  removeSoftCluster,
+  type SoftClusterMaterial,
+  setSoftClusterMaterial,
+  setSoftClusterShapeMatching,
+  getSoftClusterShapeMatching,
+  softClusterState,
+  setSoftClusterPinned,
+  setSoftClusterTarget,
+  addSoftClusterMesh,
+  softClusterMeshes,
+  setSoftClusterMeshEnabled,
+  removeSoftClusterMesh,
+  softClusterReaction,
+} from './soft-cluster';
 export { softClusterFrame } from './soft-cluster-frame';
 export {
   addSoftClusterJoint,

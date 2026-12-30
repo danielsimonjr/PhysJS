@@ -554,6 +554,35 @@ for (const { source, id, owner, particles } of result.clusterPieces) {
 }
 ```
 
-Reacquire the selection by name after a transfer. The original frozen cluster object is retired, even if its name stays in use. A new selection inherits the live shape-matching coefficients. Its center and mass are evaluated on its own material. Checkpoints reconstruct the transfers in sequence. A bound skin, mesh slots or a named cluster joint still keeps the body on the shared path, listed in `retained`. When the option is absent, all bodies with named clusters use that path.
+Reacquire the selection by name after a transfer. The original frozen cluster object is retired, even if its name stays in use. A new selection inherits the live shape-matching coefficients. Its center and mass are evaluated on its own material. Checkpoints reconstruct the transfers in sequence. Bodies with a separate named skin, extra runtime mesh slots or an unsupported joint stay on the shared path, listed in `retained`. When the option is absent, all bodies with named clusters use that path.
 
 The [cluster ownership tests](../../functions/tests/soft-cluster-owners.test.ts) exercise 288 Rapier 0.21.0 strand fractures in both dimensions. They include overlapping selections, disconnected tips, pins, four mass distributions and multiple simultaneous marks. Across 4,288 resulting selections the two steppers matched every owner and local particle set. The retained selection moved to a child in 644 cases. The comparison follows identities through the native proxy report. PhysJS uses scenario names and allocates no independent rigid proxy for a selection.
+
+
+#### Collision meshes after a tear
+
+A named cluster carries its collision meshes when `splitClusters` is enabled. Reacquire the live mesh with `getScenarioSoftClusterMesh(scene, childId, meshId)`. Build the next step's `surfaceContacts.clusters` array from the new selections. The contact report for the cutting step still indexes the previous array.
+
+For a direct or nearest binding, the element follows the segment or simplex face that still connects its corners. The solver appends a copied vertex when one corner now has two owners. It drops elements that still span selections. Embedded corners keep their cell coordinates. An embedded element that crosses a seam follows the selection with the most corners, breaking a tie in element order. Its remote corners use signed coordinates in the closest surviving simplex of that selection. Extrapolation preserves the rest offset but may amplify motion outside a badly deformed cell.
+
+The retained selection keeps mesh slots in declaration order. If a mesh loses every element, its slot becomes empty. A child only gets slots for meshes with surviving elements. It inherits the original material, filtering and stand-off. A child whose source mesh lost all retained elements starts with collision disabled. An explicitly removed mesh stays removed across further splits and checkpoints.
+
+For an explicit cell request the principal direction need not be tensile. If several principal stretches agree within a relative tolerance of 10⁻⁸ (absolute below unit stretch), the solver projects the last material axis onto the maximal subspace and tries earlier axes as needed. An undeformed triangle uses Y and a tetrahedron uses Z. Automatic tensile cracks still require a unique stretching direction.
+
+[Rapier 0.21.0 mesh controls](../../functions/tests/soft-mesh-transfer.test.ts) cover 48 strand, 12 triangle and 12 tetrahedron trials. Both steppers matched the piece maps, connectivity and collision flags of 300 explicit meshes. Referenced vertex coordinates agreed within 1 µm before and after checkpoint restore. These tests cover the topology immediately after division. PhysJS clears unused vertices in rendering buffers. Comparisons under sustained contact and large strain are still needed.
+
+#### Joint anchors after a tear
+
+With `splitClusters: true`, rope, distance, spring, spherical and free planar revolute joints can follow a fragment. Reacquire a transferred joint by its original name in `scene.softClusterJoints`. The old joint is retired. Cached impulses are cleared because the mass distribution and constraint Jacobian have changed. Fixed, driven, limited, continuous-angle, hinge and prismatic joints retain the shared owner. A removed binding or a fragment without a unique fitted rotation also prevents division.
+
+The endpoint follows the fragment closest to the anchor in the undeformed material. The distance uses whole edges, triangles or tetrahedra in the selection, falling back to particles if no complete element remains. A tie goes to the lowest original particle index. The solver transforms the live world anchor into the new fragment frame. Checkpoints store this local offset at division and verify the destination against the recorded split, even after subsequent movement.
+
+[Rapier 0.21.0 joint controls](../../functions/tests/soft-anchor-transfer.test.ts) place nine slack rope joints on each specimen. Both steppers matched all 432 planar and 108 spatial endpoint assignments, including 184 and 48 changes of selection. The largest planar local difference was 0.77 µm. The spatial specimens are two tetrahedra sharing a face under 10%, 25% and 50% extension. Their world anchors agree within 31 nm. Local offsets differ by up to 0.135 m because the best-fitting frame of each tetrahedron tilts while the measured Rapier proxy keeps its original rotation. These comparisons measure attachment at the tear. Sustained loading and driven joints require separate controls.
+
+#### Element rotation for joint anchors
+
+Use `frame: 'cell'` on a named cluster or pass `'cell'` as the third argument to `addSoftCluster` to follow the rotation of one triangle in 2D or one tetrahedron in 3D. If the selected particles do not exactly cover an active cell, the solver uses the usual mass-weighted fit. A cluster can begin with several cells and start using element frames when a tear splits it into single cells. The setting follows all copies, including through a checkpoint.
+
+The center follows the mass distribution. The axes come from the polar rotation of the element deformation gradient. Angular velocity and impulse distribution use the derivative and its transpose, so a joint does the same work on the particle lattice as on the frame. The setting affects joint anchors and frame queries. Shape matching still uses the mass-weighted fit.
+
+On the same 108 spatial endpoints, selecting the cell frame reduced the peak local anchor difference from 0.135 m to 1.57 µm. The peak world difference remained below 31 nm. The [frame tests](../../functions/tests/soft-cell-frame.test.ts) also check angular velocity by perturbing the particle positions, verify power balance with nonuniform mass and test JSON, YAML and binary restarts. The default is `'fit'`.

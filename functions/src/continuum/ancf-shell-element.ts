@@ -1,4 +1,7 @@
 /** Four- and eight-node ANCF solid shell reference maps. */
+import { bilinear } from './ancf-shell-bilinear';
+import type { AssumedPanel } from './ancf-shell-3423';
+import { brickInterpolation, brickShape, type AncfBrickBoundary } from './ancf-brick-shape';
 import { serendipity } from './ancf-shell-3833';
 import { inv } from '@danielsimonjr/mathts-functions';
 import { shape } from './ancf-shape';
@@ -18,7 +21,8 @@ const corners = [
 ] as const;
 type V = number[];
 export interface ShellGeometry {
-  readonly family: '3443' | '3833';
+  readonly family: '3423' | '3443' | '3833' | '3843';
+  readonly boundary?: AncfBrickBoundary;
   readonly lengthX: number;
   readonly lengthY: number;
   readonly thickness: number;
@@ -32,13 +36,14 @@ export interface AncfShellPanel extends ShellGeometry {
   readonly initial: V[];
   readonly layers: readonly AncfBeamLayerState[];
   readonly points: GaussPoint[];
+  readonly assumed?: AssumedPanel;
   /** Through-thickness range for the positive-Jacobian test. */
   readonly depth: readonly [number, number];
   readonly determinant: readonly number[];
 }
 
 export function shellCoordinates(source: Float64Array, dofs: readonly number[]) {
-  const stride = dofs.length === 72 ? 3 : 4;
+  const stride = dofs.length === 24 ? 2 : dofs.length === 72 ? 3 : 4;
   return Array.from({ length: dofs.length / 3 }, (_, i) =>
     axes.map((k) => source[dofs[3 * i + k]!]! - (i % stride === 0 ? source[dofs[k]!]! : 0))
   );
@@ -48,6 +53,8 @@ export function shellCoordinates(source: Float64Array, dofs: readonly number[]) 
 // linear weights. Both contain the bilinear position field, so remove
 // one copy. The transverse gradient is bilinear in the surface.
 export function interpolation(g: ShellGeometry, u: number, v: number, z: number) {
+  if (g.family === '3423') return bilinear(g, u, v, z);
+  if (g.family === '3843') return brickInterpolation(g, u, v, z);
   if (g.family === '3833') return serendipity(g, u, v, z);
   const { lengthX: L, lengthY: W } = g;
   const h = shape(u, L),
@@ -79,8 +86,11 @@ function jacobian(q: V[], s: ReturnType<typeof interpolation>) {
 // grid, then bound the entire polynomial, including between Gauss points.
 // With eight nodes the map is biquadratic on the surface and quadratic
 // through the thickness. The determinant is at most quintic in each axis.
-function evaluateGrid(quadratic = false) {
-  const size = quadratic ? [6, 6, 6] : [7, 7, 3];
+// For the fully parameterized brick at most 2 + 3 + 3 = 8 degrees
+// remain along any one axis in the triple product of shape derivatives.
+function evaluateGrid(order: 2 | 4 | 8 | 9 = 4) {
+  const size =
+    order === 2 ? [3, 3, 3] : order === 9 ? [9, 9, 9] : order === 8 ? [6, 6, 6] : [7, 7, 3];
   const grid = size.map((n) => Array.from({ length: n }, (_, i) => i / (n - 1)));
   const points = grid[2]!.flatMap((z) =>
     grid[1]!.flatMap((y) => grid[0]!.map((x) => [x, y, z] as const))
@@ -90,7 +100,13 @@ function evaluateGrid(quadratic = false) {
     const n = t.length - 1,
       stride = size[0]! ** k;
     const binomial =
-      n === 2 ? [1, 2, 1] : n === 5 ? [1, 5, 10, 10, 5, 1] : [1, 6, 15, 20, 15, 6, 1];
+      n === 8
+        ? [1, 8, 28, 56, 70, 56, 28, 8, 1]
+        : n === 2
+          ? [1, 2, 1]
+          : n === 5
+            ? [1, 5, 10, 10, 5, 1]
+            : [1, 6, 15, 20, 15, 6, 1];
     const conversion = inv(
       t.map((x) => t.map((_, i) => binomial[i]! * x ** i * (1 - x) ** (n - i)))
     ) as number[][];
@@ -99,9 +115,14 @@ function evaluateGrid(quadratic = false) {
     );
     return { conversion, lines };
   });
-  return { directions, lines: directions.map((a) => a.lines), points, vertices };
+  // Cache unit-cube derivatives once for the 729 volume checks.
+  const brick = order === 9 ? points.map((t) => brickShape([1, 1, 1], [...t])) : undefined;
+  return { directions, lines: directions.map((a) => a.lines), points, vertices, brick };
 }
-let grid: ReturnType<typeof evaluateGrid> | undefined, quadraticGrid: typeof grid;
+let grid: ReturnType<typeof evaluateGrid> | undefined,
+  quadraticGrid: typeof grid,
+  bilinearGrid: typeof grid,
+  brickGrid: typeof grid;
 export function shellJacobian(
   g: ShellGeometry,
   q: V[],
@@ -109,10 +130,24 @@ export function shellJacobian(
   reference?: readonly number[]
 ) {
   const table =
-    g.family === '3833' ? (quadraticGrid ??= evaluateGrid(true)) : (grid ??= evaluateGrid());
-  const c = table.points.map(([x, y, t]) =>
-    jacobian(q, interpolation(g, x, y, (1 - t) * depth[0] + t * depth[1]))
-  );
+    g.family === '3423'
+      ? (bilinearGrid ??= evaluateGrid(2))
+      : g.family === '3843'
+        ? (brickGrid ??= evaluateGrid(9))
+        : g.family === '3833'
+          ? (quadraticGrid ??= evaluateGrid(8))
+          : (grid ??= evaluateGrid());
+  let c: number[];
+  if (table.brick) {
+    const dims = g.boundary?.dimensions ?? [g.lengthX, g.lengthY, g.thickness];
+    const size = dims[0] * dims[1] * dims[2];
+    // Unit-cube derivatives multiply gradients scaled to edge length.
+    const scaled = q.map((v, i) => (i % 4 === 0 ? v : v.map((x) => x * dims[(i % 4) - 1]!)));
+    c = table.brick.map((b) => jacobian(scaled, b) / size);
+  } else
+    c = table.points.map(([x, y, t]) =>
+      jacobian(q, interpolation(g, x, y, (1 - t) * depth[0] + t * depth[1]))
+    );
   for (const { conversion, lines } of table.directions)
     for (const line of lines) {
       const v = line.map((i) => c[i]!);
@@ -149,7 +184,7 @@ export function shellStation(
   const ex = unit(J[0]!),
     ez = unit(adj[2]!);
   const frame =
-    g.formulation === 'chrono-10'
+    g.family !== '3423' && g.formulation === 'chrono-10'
       ? [
           [1, 0, 0],
           [0, 1, 0],
@@ -196,12 +231,24 @@ const g5 = [
   [0.5384693101056831, 0.47862867049936647],
   [0.906179845938664, 0.23692688505618908],
 ] as const;
+// N_i N_j det J on a 3843 brick is of degree at most 3+3+8 = 14.
+const g8 = [
+  [-0.9602898564975363, 0.10122853629037626],
+  [-0.7966664774136267, 0.22238103445337448],
+  [-0.525532409916329, 0.31370664587788727],
+  [-0.1834346424956498, 0.362683783378362],
+  [0.1834346424956498, 0.362683783378362],
+  [0.525532409916329, 0.31370664587788727],
+  [0.7966664774136267, 0.22238103445337448],
+  [0.9602898564975363, 0.10122853629037626],
+] as const;
 export const surfaceQuadrature = { 1: [[0, 2]], 2: g2, 3: g3, 4: g4, 5: g5, 7: g7 } as const;
 
 /** Physical ply coordinate or Chrono 10's shifted argument to the 3443
  * shape function, whose offset parameter is measured from the bottom. */
 export function layerCoordinate(g: ShellGeometry, layer: AncfBeamLayerState, zeta: number) {
-  const delta = g.formulation === 'chrono-10' ? (layer.thickness - g.thickness) / 2 : 0;
+  const delta =
+    g.family !== '3423' && g.formulation === 'chrono-10' ? (layer.thickness - g.thickness) / 2 : 0;
   return layer.offset + g.midsurfaceOffset + delta + (zeta * layer.thickness) / 2;
 }
 /** Include both the physical material and the range sampled by native replay. */
@@ -211,7 +258,7 @@ export function shellDepth(
 ): [number, number] {
   let lo = g.midsurfaceOffset - g.thickness / 2,
     hi = g.midsurfaceOffset + g.thickness / 2;
-  if (g.formulation === 'chrono-10') {
+  if (g.family !== '3423' && g.formulation === 'chrono-10') {
     lo = Math.min(lo, -g.thickness / 2);
     hi = Math.max(hi, g.thickness / 2);
     for (const layer of layers) lo = Math.min(lo, layerCoordinate(g, layer, -1));
@@ -223,8 +270,9 @@ export function shellPoints(g: ShellGeometry, q: V[], layer: AncfBeamLayerState)
   const points: GaussPoint[] = [];
   const quadratic = g.family === '3833',
     full = g.integration === 'full';
-  const plane = quadratic ? (full ? g5 : g3) : full ? g7 : g4,
-    through = full ? (quadratic ? g5 : g3) : g2;
+  const plane =
+      g.family === '3423' ? (full ? g3 : g2) : quadratic ? (full ? g5 : g3) : full ? g7 : g4,
+    through = g.family === '3843' ? plane : full ? (quadratic ? g5 : g3) : g2;
   const volume = g.lengthX * g.lengthY * layer.thickness;
   for (const [xi, a] of plane)
     for (const [eta, b] of plane)
@@ -247,8 +295,13 @@ export function shellPoints(g: ShellGeometry, q: V[], layer: AncfBeamLayerState)
 export function shellInertia(e: AncfShellPanel) {
   const n = e.initial.length,
     quadratic = e.family === '3833';
-  const plane = quadratic ? g5 : g7,
-    through = quadratic ? g5 : g3;
+  const rule = e.family === '3423' ? (e.formulation === 'chrono-10' ? g2 : g3) : undefined;
+  const plane =
+      rule ??
+      (e.family === '3843' ? (e.formulation === 'chrono-10' ? g4 : g8) : quadratic ? g5 : g7),
+    through =
+      rule ??
+      (e.family === '3843' ? (e.formulation === 'chrono-10' ? g4 : g8) : quadratic ? g5 : g3);
   const mass = e.initial.map(() => Array<number>(n).fill(0)),
     gravity = Array<number>(n).fill(0);
   let total = 0;
@@ -264,7 +317,7 @@ export function shellInertia(e: AncfShellPanel) {
           // Native mass uses the unshifted physical ply determinant, even
           // when the shape values above are shifted by its offset convention.
           const volumeShape =
-            e.formulation === 'chrono-10'
+            e.family !== '3423' && e.formulation === 'chrono-10'
               ? interpolation(e, u, v, layer.offset + (zeta * layer.thickness) / 2)
               : shape;
           const m = scale * a * b * c * jacobian(e.initial, volumeShape);

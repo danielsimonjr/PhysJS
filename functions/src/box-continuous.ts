@@ -153,6 +153,14 @@ function targetShapes(
   return result;
 }
 
+export interface SweepCallbacks {
+  readonly filter: boolean;
+  readonly sensorSlots: boolean;
+  /** Box3D 0.1.0 returns zero for a missed nonconvex parent. These visits
+   * belong only to the historical event stream, never to physical pairs. */
+  readonly misses: Map<ColliderHandle, ColliderHandle[]> | undefined;
+}
+
 /** Prepare continuous collision checks that clip fast bodies after ordinary integration. */
 export function deferredSweeps(
   world: World,
@@ -165,14 +173,15 @@ export function deferredSweeps(
   hints?: SweepPass,
   sweepTree?: SpatialDiscovery,
   refine = false,
-  callbacks?: { readonly filter: boolean }
+  callbacks?: SweepCallbacks
 ) {
   const parts = new Map<ColliderHandle, BoxExtent>();
   const extents = boxExtents(world, parts);
   const margin = world.solver.options?.contactMargin ?? SOLVER_DEFAULTS.contactMargin;
   const initial = new Map<BodyHandle, Pose>();
   const starts = new Map<ColliderHandle, Pose>();
-  const filterBounds = callbacks?.filter ? new Map<ColliderHandle, Aabb>() : undefined;
+  const filterBounds =
+    callbacks?.filter || callbacks?.sensorSlots ? new Map<ColliderHandle, Aabb>() : undefined;
   for (const [h, c] of world.colliders.byHandle) {
     if (!activeCollider(world, c) || c.sensor || !extents.has(c.body)) continue;
     if (!initial.has(c.body)) initial.set(c.body, bodyPose(world, c.body));
@@ -219,7 +228,7 @@ export function deferredSweeps(
     const shapeOrder = sweepTree?.movingShapes(starts.keys());
     // Keep the native budget per target shape, even when one compound
     // crossing contains several child pairs in the PhysJS visitor stream.
-    type Crossing = { a: ColliderHandle; b: ColliderHandle; fraction: number };
+    type Crossing = { a: ColliderHandle; b: ColliderHandle; fraction: number; historical?: true };
     const hits = new Map<BodyHandle, Crossing[][]>();
     // The two native passes finalize non-bullets first. A bullet can then
     // collide with their corrected poses, never with another bullet.
@@ -259,14 +268,14 @@ export function deferredSweeps(
         // approaching the segment's expanded box as closely as the target.
         const band = refine && world.dims === 2 ? slop / 4 : 0;
         const candidates = tree.query(motionBounds(mover, band));
-        // Merge native proxy visits for the callback only. A miss or a
-        // gap in a compound can invoke the filter but never generate a hit.
+        // Proxy-only visits can invoke the callback and reserve a sensor
+        // slot. Keep them out of the physical sweep and contact response.
         const physical = outer && new Set([...candidates, ...planes]);
         let visited: Set<ColliderHandle> | undefined;
         if (physical && filterBounds) {
           const end = sweepTree?.sourceBox(a, true) ?? compoundEventBounds(world, [a], 0);
           const targets = outer.query(union(filterBounds.get(a)!, end));
-          if (world.dims === 3) visited = new Set(targets);
+          visited = new Set(targets);
           for (const target of targets) {
             if (!physical.has(target)) candidates.push(target);
           }
@@ -322,10 +331,16 @@ export function deferredSweeps(
             const parent = callbacks ? (sweepTree?.sweepOwner(b) ?? b) : b;
             if (callbacks) {
               // The conservative physical search can reach well outside
-              // Box3D's two endpoint boxes, especially for rotating bodies.
+              // the two native endpoint boxes, especially for rotating bodies.
               if (!visited || visited.has(parent))
                 decision ??= accepts({ colliderA: parent, colliderB: a });
-              if (decision === false || (physical && !physical.has(b))) continue;
+              if (decision === false) continue;
+              if (physical && !physical.has(b)) {
+                // A padded-only miss returns the current sweep limit. It
+                // reserves a slot before the final strict-fraction test.
+                if (cb.sensor && callbacks.sensorSlots && decision) sensor = b;
+                continue;
+              }
             } else if (!accepts({ colliderA: a, colliderB: b })) continue;
             if (cb.sensor) {
               sensor = b;
@@ -368,16 +383,25 @@ export function deferredSweeps(
             // An ordered sensor TOI miss returns the search limit. It still
             // occupies one of eight slots until clipping after all sweeps.
             const list = hits.get(ca.body) ?? [];
-            if (list.length < 8)
-              list.push(
-                children ?? [
-                  {
-                    a,
-                    b: closest?.b ?? sensor,
-                    fraction: closest?.hit.fraction ?? track.fraction,
-                  },
-                ]
-              );
+            if (list.length < 8) {
+              const miss =
+                !closest &&
+                !children?.length &&
+                callbacks?.misses &&
+                (bindings?.get(sensor)?.compound ||
+                  world.colliders.byHandle.get(sensor)!.shape.type === 'triangle');
+              if (miss) list.push([{ a, b: sensor, fraction: 0, historical: true }]);
+              else
+                list.push(
+                  children ?? [
+                    {
+                      a,
+                      b: closest?.b ?? sensor,
+                      fraction: closest?.hit.fraction ?? track.fraction,
+                    },
+                  ]
+                );
+            }
             hits.set(ca.body, list);
             continue;
           }
@@ -411,6 +435,19 @@ export function deferredSweeps(
           continue;
         }
         const slot = requireSlot(world.bodies, body);
+        if (refine && world.dims === 2) {
+          // Box2D 3.2.0 removes gravity for the unused frame time once,
+          // after selecting the earliest accepted stop across all tips.
+          // Forces, torques, damping and the integrated chord are unchanged.
+          const { gravityScale, linearVelocity } = world.bodies.fields;
+          const lost = (1 - fraction) * seconds * gravityScale[slot]!;
+          const locks = world.locks?.get(body)?.translation;
+          for (let k = 0; k < 2; k++) {
+            if (locks?.[k] || !lost || !world.gravity[k]) continue;
+            const i = slot * 3 + k;
+            linearVelocity[i] = linearVelocity[i]! - lost * world.gravity[k]!;
+          }
+        }
         writeColumn(world.bodies, 'position', slot, add(start.position, scale(move, fraction)));
         writeColumn(
           world.bodies,
@@ -430,9 +467,15 @@ export function deferredSweeps(
     for (const [body, list] of hits) {
       const stop = fast.get(body)!.fraction;
       for (const group of list)
-        for (const { a, b, fraction } of group)
-          if (rank ? Math.fround(fraction) < Math.fround(stop) : fraction < stop)
-            crossings.push([a, b]);
+        for (const { a, b, fraction, historical } of group) {
+          if (rank ? Math.fround(fraction) >= Math.fround(stop) : fraction >= stop) continue;
+          if (historical) {
+            const misses = callbacks!.misses!;
+            const entries = misses.get(b) ?? [];
+            entries.push(a);
+            misses.set(b, entries);
+          } else crossings.push([a, b]);
+        }
     }
     return crossings;
   };

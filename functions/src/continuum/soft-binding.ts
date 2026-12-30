@@ -28,6 +28,15 @@ export interface DirectSkinOptions {
   readonly indices: NumericInput;
 }
 
+// A particle on a common face may have zero influence from the opposite
+// node. Preserve the original host even when those zero weights are omitted.
+export const cellHost = new WeakMap<
+  Binding,
+  {
+    cell: number;
+    corners: number[];
+  }
+>();
 interface Binding {
   readonly particles: readonly number[];
   readonly weights: readonly number[];
@@ -51,7 +60,7 @@ export interface SoftSkin {
 // The stepper can verify provenance before applying any forces without rescanning a
 // large immutable index buffer or accepting an unvalidated structural lookalike.
 const meshes = new WeakSet<SoftSkin>();
-function register(skin: SoftSkin) {
+export function register(skin: SoftSkin) {
   meshes.add(skin);
   return skin;
 }
@@ -191,6 +200,7 @@ function embed(root: Tree, p: number[], float32: boolean, origin?: readonly numb
       }
     const sum = weights.reduce((a, b) => a + b, 0);
     const binding = { particles, weights: weights.map((w) => w / sum) };
+    cellHost.set(binding, { cell: c.id, corners: particles.map((i) => c.nodes.indexOf(i)) });
     if (strict) return binding;
     fallback = binding;
   }

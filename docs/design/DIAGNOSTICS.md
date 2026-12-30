@@ -865,6 +865,22 @@ Across the four traces all 457 entries matched in order. The maximum X error ove
 
 Extra proxy visits for filters cannot generate impacts or consume sensor slots on their own. Conservative swept geometry still reaches the filter, including intermediate rotations the native endpoint query may omit. Proxy padding, sensor timing, multi-worker interleaving and calls during ordinary contact discovery can differ. These measurements cover isolated launches with no starting contacts.
 
+#### Box2D velocity after clipping
+
+With deferred replay and `toiRefinement: 'box'`, a Box2D body that stops at fraction *f* loses the gravity contribution for the remaining time. After choosing the earliest accepted impact among all attached shapes, replay subtracts `(1 - f) * dt * gravityScale * gravity` from velocity on each unlocked axis. Here `dt` is the whole recorded step, including all substeps. The correction leaves the clipped position, force impulses, torques and damping intact. A fully vetoed sweep retains the whole step's gravity. Box3D 0.1.0, immediate response and the default conservative sweep also retain it.
+
+The [Box2D](../../functions/tests/fixtures/time-loss-b2.csv) and [Box3D](../../functions/tests/fixtures/time-loss-b3.csv) controls shoot nine balls twice. Each launch starts 1 m from a target centre at 100 m/s, except for one free flight. The runs include linear locks, a fast ordinary body, kinematic targets, positive and negative gravity scales, applied forces and a gravity change. The first 20 ms frame uses one substep and the next uses four. The [tests](../../functions/tests/box-time-loss.test.ts) also replay each [planar veto](../../functions/tests/fixtures/time-loss-veto-b2.csv) and [spatial veto](../../functions/tests/fixtures/time-loss-veto-b3.csv) with a filter rejecting every candidate.
+
+For the first projectile the two engines stop at X = −0.394999981 m. Box2D returns vertical velocity −0.0604274869 m/s and Box3D returns −0.199999988 m/s. Applying the unused-time correction reduced the largest Box2D velocity component error across the accepted runs from 0.41832 m/s to 0.000014 m/s. The Box3D control stayed within 0.000014 m/s. The correction uses the fraction found by PhysJS, so errors in the impact time still affect velocity.
+
+#### Launch bounds across consecutive Box2D sweeps
+
+With `sweepCallbacks: 'box'`, the next sweep starts from the tight box left by an unblocked fast body. Creation, clipping and setting a transform restore a 20 mm speculative margin, even when reasserting the current transform. The margin can change which targets reach a host filter. Keep the matching `sweepState` or `sensorState` at restart. It contains the prior launch boxes, with zero Z extent in 2D. Older checkpoints without `launchBounds` reconstruct padded bounds on the first step.
+
+In the [Box2D 3.2.0 capture](../../functions/tests/fixtures/launch-0.csv), four circles of radius 4 cm move at 100 m/s for three 20 ms steps. The targets have radius 3.5 cm and lie 12.5, 12.5, 11 and 14 cm off the respective paths. Reassert the projectile transforms before the third shot. Native filter call counts are 3, 1, 3. The [populated recording](../../functions/tests/fixtures/launch-1.csv) begins after shot one and reports 1, 3. Both PhysJS steppers reproduced the target order and measured bounds within 1 μm.
+
+The filter still receives a real intermediate rotational impact outside the endpoint boxes. In the [blade control](../../functions/tests/fixtures/launch-blade.csv) Box2D makes zero visits. PhysJS calls the filter once and stops the 6 m blade at fraction 0.500391 unless the host vetoes the impact. The second bead lies outside the arc and receives no call. Floating-point differences at proxy boundaries can also change callback eligibility.
+
 #### Rotated Box3D sweep candidates
 
 With `sweepCallbacks: 'box'`, Box3D replay takes the union of the launch and arrival boxes of each fast convex source. Hulls, meshes, height fields and compounds use the [native parent box](#rotated-box3d-sensor-bounds) for candidate filtering. A blocked sweep or transform edit adds a 20 mm speculative margin to the next launch. A free sweep leaves its unexpanded endpoint as the next launch box. A body moving through the same clearance can therefore trigger different filter calls on successive frames.
@@ -995,6 +1011,32 @@ The [tests](../../functions/tests/box-sensor-order.test.ts) compare every entry,
 The [multi-shape sweeps](#sweep-order-on-multi-shape-bodies) share eight candidate slots across all tips. A sensor test that returns the current sweep limit can fill a slot even though final clipping discards it. This matters when a solid obstacle shortens the sweep before later tips are tested. All 164 entries and 100 exits matched the native IDs and order in these captures.
 
 The measured bounds cover circular and spherical shapes. The [multiple-projectile tests](#multiple-projectiles-and-moving-targets) also cover ordered physical hits on moving capsules. Dynamic tree rebuilding near a tie, conservative bounds around near misses and mesh or compound child traversal can change the selected sensor hits. The directional list only includes bound shapes.
+
+#### Continuous sensor slots and missed shapes
+
+Combine `sensorTiming: 'box'` and `sweepCallbacks: 'box'` to count visits that only reach a padded proxy. This applies even without a custom filter. A disabled subscription or a filter veto skips that target. An accepted convex miss reserves a slot at the current sweep limit. The final strict fraction test discards the miss, but the slot stays occupied for this body until the next frame. A solid obstacle can still stop the body with all eight slots full. Without the callback option, the ordered sampler keeps its existing geometric candidate set.
+
+In the [Box2D](../../functions/tests/fixtures/slots-b2.csv) and [Box3D](../../functions/tests/fixtures/slots-b3.csv) controls a bullet of radius 4 cm moves 2 m in 20 ms. Eight static sensors of radius 3.5 cm lie 10 cm off-axis. A ninth sensor on a kinematic body intersects the path. Both native builds query the static targets first.
+
+| Enabled misses | Host decision | Does the ninth sensor report the visitor? |
+| --- | --- | --- |
+| 0 | Accept all | Yes |
+| 7 | Accept all | Yes |
+| 8 | Accept all | No |
+| 8 | Reject one miss | Yes |
+
+The [regression tests](../../functions/tests/box-sensor-slots.test.ts) compare all 49 filter decisions per engine, the event order and visitor lists, and restart after the seven-miss shot. Both steppers stop within 1 μm of the measured wall stops at 0.430000067 m and −0.569999993 m. The eight-slot limit applies to swept candidates only. A frame-end overlap can still report the same visitor.
+
+Box3D 0.1.0 can also report a zero-fraction visit when a swept box reaches a compound, mesh or height field but the child search returns no impact. The [native control](../../functions/tests/fixtures/slots-gaps.csv) reports three entries and three exits through empty space. To reproduce these historical reports, opt in when decoding or replaying the recording.
+
+```ts
+const replay = replayBoxRecording(bytes, {
+  sensorTiming: 'box',
+  sensorMissReplay: 'box3d-0.1.0',
+});
+```
+
+This option implies Box sweep callbacks. It adds these reports only to `sensorEvents` and the native visitor IDs in `sensorStateHistory`. The default `'physical'` omits them. No child pair, solid contact, impulse or motion constraint is created for an empty region. The [populated recording](../../functions/tests/fixtures/slots-gaps-loaded.b3rec) starts with all three visitor IDs present. An initial native image stores only shape IDs, so replay checks geometry to recover physical parts in this mode. PhysJS checkpoints keep the exact part list separately, including an empty list, and retain the replay setting. Restore the matching `sensorState` with Box sensor timing. Conflicting mode changes, Box2D input and explicit `sweepCallbacks: 'handles'` are rejected. Tree ties, near-tangent sweeps and intermediate rotational hits outside the native endpoint boxes can still affect membership.
 
 #### Directional sensor filters
 

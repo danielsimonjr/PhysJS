@@ -39,7 +39,7 @@ export interface BoxSweepState {
   /** Source shape IDs, newest first. Only bodies with multiple bound shapes
    * appear here. Older sensor checkpoints use binding insertion order. */
   readonly bodyShapes?: ReadonlyMap<BodyHandle, readonly bigint[]>;
-  /** Recorded Box3D launch boxes, including unpadded endpoints after a free sweep.
+  /** Recorded shape launch boxes, including unpadded endpoints after a free sweep.
    * Keyed by each native dynamic shape's first collider. Older checkpoints
    * reconstruct speculative launch boxes from the current body poses. */
   readonly launchBounds?: ReadonlyMap<ColliderHandle, Aabb>;
@@ -49,6 +49,8 @@ export interface BoxSweepState {
 
 /** Retained directional overlaps and candidate ordering for sensorTiming 'box'. */
 export interface BoxSensorState extends BoxSweepState {
+  /** Present only for historical Box3D missed-parent sensor reports. */
+  readonly sensorMissReplay?: 'box3d-0.1.0';
   /** Exact part-level pairs for multi-collider PhysJS checkpoints, including sweeps. */
   readonly childVisitors?: ReadonlyMap<ColliderHandle, readonly ColliderHandle[]>;
   /** Sensor array order, including inactive sensors. Lists are sorted by native slot. */
@@ -80,8 +82,8 @@ export function sweepDiscovery(world: World, parts: Parts, initial: BoxSweepStat
     }
   }
   if (initial.launchBounds !== undefined) {
-    const invalidLaunch = () => new RangeError('invalid Box3D sweep launch bounds');
-    if (world.dims !== 3 || !(initial.launchBounds instanceof Map)) throw invalidLaunch();
+    const invalidLaunch = () => new RangeError('invalid Box sweep launch bounds');
+    if (!(initial.launchBounds instanceof Map)) throw invalidLaunch();
     for (const [h, box] of initial.launchBounds) {
       if (
         pool.get(h) !== 2 ||
@@ -89,6 +91,7 @@ export function sweepDiscovery(world: World, parts: Parts, initial: BoxSweepStat
         !Array.isArray(box.max) ||
         box.min.length !== 3 ||
         box.max.length !== 3 ||
+        (world.dims === 2 && (box.min[2] !== 0 || box.max[2] !== 0)) ||
         ![0, 1, 2].every(
           (k) =>
             Number.isFinite(box.min[k]) && Number.isFinite(box.max[k]) && box.min[k]! <= box.max[k]!
@@ -146,7 +149,8 @@ export class OrderedSensors {
     private parts: Parts,
     visitors: Overlaps,
     private geometry: SensorGeometry,
-    initial?: BoxSensorState
+    initial?: BoxSensorState,
+    private readonly misses?: Map<ColliderHandle, ColliderHandle[]>
   ) {
     for (const [id, handles] of parts) this.attach(id, handles);
     if (initial) {
@@ -192,11 +196,14 @@ export class OrderedSensors {
   }
   private sample(id: bigint, visitors: Overlaps) {
     const active = new Set<bigint>();
-    for (const h of this.parts.get(id)!)
-      for (const v of visitors.get(h) ?? []) {
+    for (const h of this.parts.get(id)!) {
+      const add = (v: ColliderHandle) => {
         const other = this.ids.get(v);
         if (other !== undefined && other !== id) active.add(other);
-      }
+      };
+      visitors.get(h)?.forEach(add);
+      this.misses?.get(h)?.forEach(add);
+    }
     return [...active].sort((a, b) => (a < b ? -1 : 1));
   }
   commit(frame: number, visitors: Overlaps) {
@@ -215,6 +222,7 @@ export class OrderedSensors {
       for (const v of old) send('sensorEnd', id, v);
       this.previous.set(id, active);
     }
+    this.misses?.clear();
   }
   /** Native sensor queries are directional, including between two sensors.
    * Call the host once per padded parent candidate, before testing the parts. */
@@ -291,7 +299,15 @@ export class OrderedSensors {
             if (!subscribed(a, b)) continue;
             // Native snapshots retain a single shape ID. Recover current
             // part ownership geometrically when the ID covers several parts.
-            if ((sensors.length > 1 || visitors.length > 1) && directional) {
+            if (
+              this.misses &&
+              (this.geometry.filters.get(a)?.compound ||
+                this.world.colliders.byHandle.get(a)!.shape.type === 'triangle')
+            ) {
+              // Native images store shape IDs only. A missed parent has no
+              // corresponding physical part, including single-face meshes.
+              if (!this.overlaps(a, b)) continue;
+            } else if ((sensors.length > 1 || visitors.length > 1) && directional) {
               if (!this.overlaps(a, b)) continue;
             } else if (sensors.length > 1 || visitors.length > 1) {
               const ca = this.world.colliders.byHandle.get(a)!;
@@ -330,7 +346,10 @@ export class OrderedSensors {
   checkpoint(sweep: BoxSweepState, pairs: Overlaps): BoxSensorState {
     return {
       ...sweep,
-      ...(this.ids.size > this.parts.size && { childVisitors: structuredClone(pairs) }),
+      ...(this.misses && { sensorMissReplay: 'box3d-0.1.0' as const }),
+      ...((this.misses || this.ids.size > this.parts.size) && {
+        childVisitors: structuredClone(pairs),
+      }),
       visitors: new Map(this.order.map((id) => [id, this.previous.get(id)!])),
     };
   }

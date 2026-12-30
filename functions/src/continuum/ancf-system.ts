@@ -47,7 +47,7 @@ export function absoluteNodes(
     readonly damping?: number;
   },
   keys: readonly string[],
-  kind: 'beam' | 'shell',
+  kind: 'beam' | 'shell' | 'brick',
   spheres: readonly AbsoluteSphere[] = []
 ) {
   const { nodes } = options;

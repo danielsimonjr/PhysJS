@@ -3,6 +3,8 @@ import { readValue } from '../world/validate';
 import { fields, finite, scalar, vector } from './common';
 import { blend, cross } from './ancf-beam-kinematics';
 import { cableLaw, subset, type AncfCableContact } from './ancf-contact';
+import { bilinear } from './ancf-shell-bilinear';
+import { brickInterpolation } from './ancf-brick-shape';
 import { serendipity } from './ancf-shell-3833';
 import {
   interpolation,
@@ -112,11 +114,14 @@ function block(name: string, x: unknown) {
     ? Array<number>(6).fill(0)
     : readValue(name, x, { components: 6, rule: 'finite' });
 }
+function surfaceFor(family: AncfShell['family']) {
+  return family === '3423' ? 'bilinear' : family === '3833' ? 'serendipity' : 'hermite';
+}
 export function prepareShellContact(
   c: AncfShellSphereContact,
   size: number,
   count: number,
-  quadratic: boolean
+  family: AncfShell['family']
 ) {
   fields('ANCF shell contact', c, [
     'spheres',
@@ -131,7 +136,7 @@ export function prepareShellContact(
     'shearStiffness',
     'maxPenetrationFraction',
   ]);
-  const exact = quadratic ? 'serendipity' : 'hermite';
+  const exact = surfaceFor(family);
   const { surface = exact, zeta = 0 } = c;
   if (surface !== exact && surface !== 'triangles')
     throw new RangeError('Unknown ANCF shell contact surface');
@@ -239,7 +244,7 @@ function validate(e: AncfShellPanel, u: Float64Array) {
  * With no contact configuration, use the physical element midsurface. */
 export function closestAncfShell(m: Model, point: readonly number[], elements?: readonly number[]) {
   const c = vector('point', point),
-    surface = m.sphereContact?.surface ?? (m.family === '3833' ? 'serendipity' : 'hermite'),
+    surface = m.sphereContact?.surface ?? surfaceFor(m.family),
     zeta = m.sphereContact?.zeta ?? 0;
   let best: { element: number; xi: number; eta: number; position: V; distance: number } | undefined;
   for (const element of subset(elements, m.elements.length, 'shell')) {
@@ -342,7 +347,13 @@ function shellSpin(e: AncfShellPanel, foot: Projection, z: number, q: V[], v: V[
   const { u, v: t, distance, delta } = foot;
   const { dx, dy, dz } = interpolation(e, u, t, z);
   const { xx, xy, yy } = projectionShape(e, { u, v: t, distance, delta }, z);
-  const second = e.family === '3833' ? serendipity(e, u, t, z, true) : undefined;
+  const second = e.boundary
+    ? brickInterpolation(e, u, t, z, true)
+    : e.family === '3423'
+      ? bilinear(e, u, t, z, true)
+      : e.family === '3833'
+        ? serendipity(e, u, t, z, true)
+        : undefined;
   const xz =
     second?.xz ??
     dx.map((_, i) =>

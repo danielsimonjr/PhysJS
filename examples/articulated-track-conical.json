@@ -1,0 +1,128 @@
+{
+  "world": {
+    "dims": 3,
+    "gravity": [0, -9.81, 0],
+    "solver": {
+      "iterations": 80
+    }
+  },
+  "chassis": {
+    "type": "dynamic",
+    "mass": 2000,
+    "inertia": [1000, 1200, 1000],
+    "position": [0, 0.5837564452480781, 0]
+  },
+  "ground": {
+    "position": [0, -0.5, 0],
+    "halfExtents": [10, 0.5, 10],
+    "friction": 0.8
+  },
+  "drive": {
+    "id": "bds",
+    "gauge": 1.8,
+    "carrier": {
+      "mass": 12,
+      "inertia": [0.6, 0.4, 0.4]
+    },
+    "lockTorque": 100,
+    "brakeTorque": 10000,
+    "track": {
+      "center": [0, 0, 0],
+      "pitch": 0.42,
+      "teeth": 8,
+      "straightShoes": 3,
+      "width": 0.54,
+      "thickness": 0.07,
+      "shoeMass": 15,
+      "wheelMass": 107.73458123363352,
+      "friction": 0.8,
+      "rollerFriction": 0.8
+    },
+    "conical": {
+      "ratio": 0.5,
+      "mass": 9,
+      "inertia": [0.28, 0.28, 0.5]
+    }
+  },
+  "controls": [
+    {
+      "steps": 10,
+      "command": {
+        "torque": 1500
+      }
+    },
+    {
+      "steps": 10,
+      "command": {
+        "torque": 1500,
+        "steering": -0.08
+      }
+    },
+    {
+      "steps": 10,
+      "command": {
+        "torque": 1500,
+        "steering": -0.08,
+        "lock": 1
+      }
+    },
+    {
+      "steps": 10,
+      "command": {
+        "torque": 1500,
+        "steering": 0.12,
+        "lock": 1
+      }
+    },
+    {
+      "steps": 10,
+      "command": {
+        "torque": 1500,
+        "steering": 0.12
+      }
+    },
+    {
+      "steps": 10,
+      "command": {
+        "torque": 0,
+        "steering": -0.08,
+        "brake": 0.03
+      }
+    },
+    {
+      "steps": 10,
+      "command": {
+        "torque": 0,
+        "parkingBrake": true
+      }
+    },
+    {
+      "steps": 10,
+      "command": {
+        "torque": -1300
+      }
+    },
+    {
+      "steps": 10,
+      "command": {
+        "torque": -1300,
+        "steering": -0.3
+      }
+    },
+    {
+      "steps": 6,
+      "command": {
+        "torque": 0,
+        "parkingBrake": true
+      }
+    },
+    {
+      "steps": 4,
+      "command": {
+        "torque": 750,
+        "parkingBrake": true
+      }
+    }
+  ],
+  "dt": 0.001
+}

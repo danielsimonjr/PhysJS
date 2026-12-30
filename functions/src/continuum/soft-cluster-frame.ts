@@ -7,6 +7,7 @@ import {
 } from '@danielsimonjr/mathts-functions';
 import { add, cross, dot, scale, sub, type Vec } from '../collision/vector';
 import { getPosition, getLinearVelocity } from '../world/bodies';
+import { simplex } from './soft-volume';
 import { isSoftClusterLive, type SoftCluster } from './soft-cluster';
 
 const zero = () => [0, 0, 0];
@@ -61,6 +62,11 @@ export function fit(H: number[][], planar: boolean) {
 /** Compute the current frame of a live particle cluster. */
 export function clusterFrame(cluster: SoftCluster) {
   if (!isSoftClusterLive(cluster)) throw new RangeError('expected live soft cluster');
+  return selectionFrame(cluster);
+}
+
+// Also used to evaluate a prospective fragment before transferring ownership.
+export function selectionFrame(cluster: SoftCluster) {
   const { body, particles, mass } = cluster;
   const world = body.world;
   const members = particles.map((i) => ({
@@ -69,6 +75,17 @@ export function clusterFrame(cluster: SoftCluster) {
     x: triple(getPosition(world, body.particles[i]!)),
     rest: sub(triple(body.rest[i]!), triple(cluster.origin)),
   }));
+  // For a simplex F = sum x_i grad(N_i)^T. Using grad(N_i)/m_i as
+  // the reference arm turns the covariance into F. The angular velocity
+  // and force transpose below then differentiate the same polar rotation.
+  if (
+    cluster.frame === 'cell' &&
+    particles.length === world.dims + 1 &&
+    body.cells.some((c) => c.active && c.nodes.every((i) => particles.includes(i)))
+  ) {
+    const { gradient, value } = simplex(particles.map((i) => body.rest[i]!));
+    for (const [i, a] of members.entries()) a.rest = scale(triple(gradient[i]!), 1 / (a.m * value));
+  }
   // Remove any residual from subtracting a large world-space rest center.
   // The angular Jacobian must sum to zero even for a translated selection.
   const centroid = members.reduce((sum, a) => add(sum, scale(a.rest, a.m / mass)), zero());

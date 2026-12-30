@@ -292,6 +292,19 @@ function reference(s: Model) {
       s.totalMass,
       s.damping,
       panels,
+      ...(s.bricks
+        ? [
+            s.bricks.map((b) => [
+              b.nodes,
+              b.lengthX,
+              b.lengthY,
+              b.lengthZ,
+              b.layers,
+              b.integration,
+              b.formulation,
+            ]),
+          ]
+        : []),
       s.loadAssembly,
       s.surfaces,
       s.sphereContact,
@@ -313,7 +326,7 @@ function validateState(shell: Model, state: Checkpoint['state']) {
   for (const i of shell.free)
     if (state.prescribed[i])
       throw new RangeError('Prescribed motion on a free ANCF shell coordinate');
-  for (const e of shell.elements) {
+  for (const e of shell.bricks ?? shell.elements) {
     const u = shellCoordinates(state.displacement, e.dofs);
     shellJacobian(
       e,

@@ -1,6 +1,6 @@
 # Fully parameterized ANCF shells
 
-This guide covers the default four-node 3443 family. Use the [eight-node 3833 shell](ANCF_SHELL_3833.md) for edge nodes and independent second derivatives through the thickness.
+This guide covers the default four-node 3443 family. Use the [eight-node 3833 shell](ANCF_SHELL_3833.md) for edge nodes and independent second derivatives through the thickness. For a three-dimensional mesh with eight corner nodes per cell, see [ANCF bricks](ANCF_BRICKS.md). The [3423 shell](ANCF_SHELL_3423.md) uses a bilinear surface, assumed natural strains and five enhanced modes per layer.
 
 Use `ancf-shell` or `sparse-ancf-shell` for initially curved, laminated quadrilaterals with deformable thickness. The absolute nodal coordinate formulation (ANCF) uses position and three independent material gradients at each corner. Through-thickness stretch, transverse shear and gradient inertia participate in equilibrium. This is useful when thickness compression, eccentric laminates or transient section stresses matter. See [director shells](SPATIAL_SHELLS.md) for rotating unit directors, follower pressure and damageable interfaces.
 

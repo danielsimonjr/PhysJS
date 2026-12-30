@@ -1,8 +1,15 @@
 /** Named cluster definitions and the part of their live state outside the world. */
 import type { BodyHandle, JointAxisControl, NumericInput } from '@danielsimonjr/physjs-core';
+import { transferMeshes } from './continuum/soft-mesh-transfer';
+import type { SoftPiece } from './continuum/soft-pieces';
 import { fields } from './continuum/common';
 import type { SoftSpring } from './continuum/soft-mesh';
 import { clusterFragments, type Copy } from './continuum/soft-cluster-pieces';
+import {
+  transferAnchor,
+  type SelectionPiece,
+  type AnchorTransfer,
+} from './continuum/soft-anchor-transfer';
 import type { SoftBody } from './continuum/soft-body';
 import type { DirectSkinOptions, SoftSkinOptions } from './continuum/soft-binding';
 import {
@@ -50,6 +57,8 @@ export interface ScenarioSoftCluster {
   /** Name in softBodies. */
   readonly body: string;
   readonly particles: NumericInput;
+  /** Select a cell's corotated axes when the selection exactly matches one simplex. */
+  readonly frame?: 'fit' | 'cell';
   /** Optional group pin override, applied in declaration order. */
   readonly pinned?: boolean;
   readonly material?: SoftClusterMaterial;
@@ -81,11 +90,84 @@ export interface ScenarioClusterPiece {
 export function mayTransferClusters(scene: LoadedScenario, body: SoftBody) {
   for (const cluster of scene.softClusters.values()) {
     if (cluster.body !== body) continue;
-    if (softClusterMeshes(cluster).length) return false;
+    if (softClusterMeshes(cluster).length !== bindings.get(cluster)?.indices.size) return false;
     for (const joint of scene.softClusterJoints.values())
-      if (joint.cluster === cluster || joint.target === cluster) return false;
+      if (joint.cluster === cluster || joint.target === cluster) {
+        if (!isSoftClusterJointLive(joint)) return false;
+        const { type } = joint.options;
+        if (type === 'fixed' || type === 'hinge' || type === 'prismatic') return false;
+        if (type === 'revolute') {
+          const controls = getSoftClusterJointControl(joint);
+          if (
+            joint.options.continuousAngle ||
+            controls.motor ||
+            controls.limits ||
+            joint.options.motor ||
+            joint.options.limits
+          )
+            return false;
+        }
+      }
   }
   return true;
+}
+
+export interface JointTransfer {
+  readonly id: string;
+  readonly a?: AnchorTransfer;
+  readonly b?: AnchorTransfer;
+}
+
+function planJointTransfers(
+  scene: LoadedScenario,
+  pieces: Map<SoftCluster, SelectionPiece[]>,
+  saved?: readonly JointTransfer[]
+) {
+  if (saved !== undefined && !Array.isArray(saved)) throw new RangeError('invalid joint transfers');
+  const moves: JointTransfer[] = [];
+  for (const [id, joint] of scene.softClusterJoints) {
+    const from = pieces.get(joint.cluster);
+    const to = typeof joint.target === 'number' ? undefined : pieces.get(joint.target);
+    if (!from && !to) continue;
+    const recorded = saved?.[moves.length];
+    if (saved !== undefined) {
+      if (!recorded || recorded.id !== id || !!from !== !!recorded.a || !!to !== !!recorded.b)
+        throw new RangeError('invalid transferred joint');
+      fields('joint transfer', recorded, ['id', 'a', 'b']);
+    }
+    const a = from && transferAnchor(joint.cluster, joint.options.anchorA, from, recorded?.a);
+    const b =
+      to && typeof joint.target !== 'number'
+        ? transferAnchor(joint.target, joint.options.anchorB, to, recorded?.b)
+        : undefined;
+    if (a === null || b === null) return null;
+    moves.push({ id, ...(a && { a }), ...(b && { b }) });
+  }
+  if (saved && saved.length !== moves.length)
+    throw new RangeError('wrong number of joint transfers');
+  return moves;
+}
+
+function applyJointTransfers(scene: LoadedScenario, moves: readonly JointTransfer[]) {
+  for (const { id, a, b } of moves) {
+    const old = scene.softClusterJoints.get(id)!;
+    const binding = jointBindings.get(old)!;
+    const cluster = a ? scene.softClusters.get(a.id)! : old.cluster;
+    const target = b ? scene.softClusters.get(b.id)! : old.target;
+    // A cached impulse belongs to the old set of particles and Jacobian.
+    const joint = addSoftClusterJoint(cluster, target, {
+      ...old.options,
+      ...(a && { anchorA: a.anchor }),
+      ...(b && { anchorB: b.anchor }),
+    });
+    removeSoftClusterJoint(old);
+    jointBindings.set(joint, {
+      ...binding,
+      ...(a && { cluster: a.id }),
+      ...(b && { targetCluster: b.id }),
+    });
+    if (scene.softClusterJoints instanceof Map) scene.softClusterJoints.set(id, joint);
+  }
 }
 
 export function planClusterTransfer(
@@ -93,7 +175,9 @@ export function planClusterTransfer(
   body: SoftBody,
   owners: string[],
   groups: number[][],
-  copies: readonly Copy[]
+  copies: readonly Copy[],
+  saved?: readonly JointTransfer[],
+  removed?: readonly (readonly [string, string])[]
 ) {
   if (
     !Array.isArray(copies) ||
@@ -110,13 +194,32 @@ export function planClusterTransfer(
     )
   )
     throw new RangeError('invalid cluster copy history');
+  if (removed !== undefined && !Array.isArray(removed))
+    throw new RangeError('invalid removed meshes');
+  const dropped: [string, string][] = [];
   const reserved = new Set(scene.softClusters.keys());
   const fragments: ScenarioClusterPiece[] = [];
+  const selection = new Map<SoftCluster, SelectionPiece[]>();
   const assignments = [...scene.softClusters].flatMap(([source, old]) => {
     if (old.body !== body) return [];
-    const { binding } = named(scene, source);
+    const { binding, slots } = named(scene, source);
+    const inputs = [...slots];
+    for (const [name, index] of binding.indices) {
+      const pair = removed?.[dropped.length];
+      if (
+        pair !== undefined &&
+        Array.isArray(pair) &&
+        pair.length === 2 &&
+        pair[0] === source &&
+        pair[1] === name
+      )
+        inputs[index] = null;
+      if (!inputs[index]) dropped.push([source, name]);
+    }
     const spring = getSoftClusterShapeMatching(old);
     let n = 1;
+    const descendants: SelectionPiece[] = [];
+    selection.set(old, descendants);
     const pieces = clusterFragments(body, old.particles, copies, groups).map(
       ({ owner, particles }, k) => {
         let id = source;
@@ -126,27 +229,44 @@ export function planClusterTransfer(
           reserved.add(id);
         }
         const row = { source, id, owner: owners[owner]!, particles };
+        descendants.push({ id, members: particles.map((i) => groups[owner]![i]!) });
         fragments.push(row);
         return row;
       }
     );
-    return [{ old, binding, spring, pieces } as const];
+    return [{ old, binding, spring, pieces, inputs } as const];
   });
-  return () => {
-    const list = children.get(scene) ?? [];
-    for (const { old, binding, spring, pieces } of assignments) {
-      removeSoftCluster(old);
-      for (const { source, id, owner, particles } of pieces) {
-        const cluster = addSoftCluster(scene.softBodies.get(owner)!, particles);
-        if (spring) setSoftClusterShapeMatching(cluster, spring);
-        const definition = source === id ? binding.definition : JSON.stringify(id);
-        bindings.set(cluster, { id, owner, definition, indices: new Map() });
-        if (id !== source) list.push(id);
-        if (scene.softClusters instanceof Map) scene.softClusters.set(id, cluster);
+  if (removed !== undefined && JSON.stringify(removed) !== JSON.stringify(dropped))
+    throw new RangeError('invalid removed mesh binding');
+  const moves = planJointTransfers(scene, selection, saved);
+  if (!moves) return null;
+  return {
+    moves,
+    dropped,
+    rebind(parts: SoftPiece[]) {
+      const list = children.get(scene) ?? [];
+      const byName = new Map(owners.map((id, i) => [id, parts[i]!]));
+      for (const { old, binding, spring, pieces, inputs } of assignments) {
+        const destinations = pieces.map(({ owner, particles }) => {
+          const piece = byName.get(owner)!;
+          const cluster = addSoftCluster(piece.body, particles, old.frame);
+          if (spring) setSoftClusterShapeMatching(cluster, spring);
+          return { cluster, piece };
+        });
+        const meshes = transferMeshes(inputs, binding.indices, destinations, copies);
+        removeSoftCluster(old);
+        for (const [k, { source, id, owner }] of pieces.entries()) {
+          const { cluster } = destinations[k]!;
+          const definition = source === id ? binding.definition : JSON.stringify(id);
+          bindings.set(cluster, { id, owner, definition, indices: meshes[k]! });
+          if (id !== source) list.push(id);
+          if (scene.softClusters instanceof Map) scene.softClusters.set(id, cluster);
+        }
       }
-    }
-    children.set(scene, list);
-    return fragments;
+      children.set(scene, list);
+      applyJointTransfers(scene, moves);
+      return fragments;
+    },
   };
 }
 
@@ -160,13 +280,14 @@ export function instantiateSoftCluster(
     'id',
     'body',
     'particles',
+    'frame',
     'shapeMatching',
     'meshes',
     'pinned',
     'material',
     'target',
   ]);
-  const cluster = addSoftCluster(body, spec.particles);
+  const cluster = addSoftCluster(body, spec.particles, spec.frame);
   const indices = new Map<string, number>();
   for (const { id, binding, ...options } of meshes.values()) {
     requireRecord('cluster mesh binding', binding);
@@ -279,9 +400,10 @@ export function unpackSoftClusters(scene: LoadedScenario, states?: Map<string, H
     for (const [name, index] of binding.indices) {
       const entry = data.meshes[index];
       const mesh = slots[index];
-      if (!mesh || !entry || entry.id !== name)
+      if (!entry || entry.id !== name || (!mesh && entry.state !== 'removed'))
         throw new RangeError('invalid cluster mesh binding');
       fields('checkpoint cluster mesh', entry, ['id', 'state']);
+      if (!mesh) continue;
       if (entry.state === 'removed') removeSoftClusterMesh(mesh);
       else if (entry.state === 'enabled' || entry.state === 'disabled')
         setSoftClusterMeshEnabled(mesh, entry.state === 'enabled');
@@ -300,7 +422,10 @@ export type ScenarioSoftClusterJoint = {
 ) &
   SoftClusterJointOptions;
 
-const jointBindings = new WeakMap<SoftClusterJoint, string>();
+const jointBindings = new WeakMap<
+  SoftClusterJoint,
+  { definition: string; cluster: string; targetCluster?: string }
+>();
 
 /** Resolve named endpoints and create a cluster joint. */
 export function instantiateSoftClusterJoint(
@@ -316,7 +441,11 @@ export function instantiateSoftClusterJoint(
   const target = body === undefined ? clusters.get(targetCluster!) : bodies.get(body);
   if (target === undefined) throw new RangeError('unknown cluster joint endpoint');
   const joint = addSoftClusterJoint(source, target, options);
-  jointBindings.set(joint, JSON.stringify(spec));
+  jointBindings.set(joint, {
+    definition: JSON.stringify(spec),
+    cluster,
+    ...(targetCluster !== undefined && { targetCluster }),
+  });
   return joint;
 }
 
@@ -343,14 +472,15 @@ export function packSoftClusterJoints(scene: LoadedScenario) {
     throw new RangeError('checkpoint cluster joint count mismatch');
   for (const [id, joint] of scene.softClusterJoints) {
     const spec = specs[states.size]!;
-    const definition = jointBindings.get(joint);
+    const binding = jointBindings.get(joint);
+    const definition = binding?.definition;
     if (
       !definition ||
       spec.id !== id ||
       JSON.stringify(spec) !== definition ||
-      scene.softClusters.get(spec.cluster) !== joint.cluster ||
+      scene.softClusters.get(binding.cluster) !== joint.cluster ||
       (spec.body === undefined
-        ? scene.softClusters.get(spec.targetCluster)
+        ? scene.softClusters.get(binding.targetCluster!)
         : scene.bodies.get(spec.body)) !== joint.target
     )
       throw new RangeError('checkpoint cluster joint bindings changed');
@@ -381,7 +511,7 @@ export function unpackSoftClusterJoints(scene: LoadedScenario, states?: Map<stri
     if (
       order.next().value !== id ||
       !state ||
-      state.definition !== jointBindings.get(joint) ||
+      state.definition !== jointBindings.get(joint)?.definition ||
       typeof state.active !== 'boolean' ||
       !isSoftClusterJointLive(joint)
     )

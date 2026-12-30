@@ -40,6 +40,7 @@ import {
   checkBoxWeldSolver,
   checkBoxOrder,
   checkSensorTiming,
+  checkSensorMissReplay,
   checkSweepOrder,
   checkBoxContactSubscriptions,
   Payload,
@@ -79,6 +80,8 @@ const layouts = {
     density: 56,
     generation: 272,
     shapeType: 20,
+    shapeBounds: 64,
+    proxyKey: 88,
   },
   3: {
     magic: 0x33534e42,
@@ -99,6 +102,8 @@ const layouts = {
     density: 28,
     generation: 200,
     shapeType: 24,
+    shapeBounds: 40,
+    proxyKey: 20,
   },
 };
 
@@ -437,7 +442,7 @@ function readShapes(
     if (op === undefined || kind !== r.i32(base + l.shapeType))
       throw new RangeError('invalid shape geometry kind');
     const id = storedId(worldIndex, i, generation);
-    if (!r.planar && r.i32(base + 20) >= 0) proxySlots.set(id, base);
+    if ((!r.planar || directed) && r.i32(base + l.proxyKey) >= 0) proxySlots.set(id, base);
     const filter: BoxShapeFilter = {
       ...bits,
       shapeId: id,
@@ -1184,7 +1189,8 @@ function restore(
   reportContactEvents = false,
   refine = false,
   directed = false,
-  sweepCallbacks = false
+  sweepCallbacks = false,
+  historicalMisses = false
 ) {
   const { pendingSplit, ...config } = configuration(r);
   const bodyPool = r.pool(),
@@ -1364,15 +1370,18 @@ function restore(
   // The speculative box stored next to the tree's larger proxy may instead
   // be the unexpanded endpoint of a fast body in the preceding native step.
   const launchBounds = new Map<ColliderHandle, Aabb>();
-  if (sweepCallbacks && !r.planar)
+  if (sweepCallbacks)
     for (const [id, base] of proxySlots) {
-      if ((r.i32(base + 20) & 3) !== 2) continue;
-      const b = r.atOffset(base + 40);
-      const triple = (): [number, number, number] => [b.number(), b.number(), b.number()];
+      if ((r.i32(base + r.layout.proxyKey) & 3) !== 2) continue;
+      const b = r.atOffset(base + r.layout.shapeBounds);
+      const triple = (): [number, number, number] => [
+        b.number(),
+        b.number(),
+        r.planar ? 0 : b.number(),
+      ];
       const min = triple(),
         max = triple();
-      if (min.some((x, k) => x > max[k]!))
-        throw new RangeError('invalid Box3D sweep launch bounds');
+      if (min.some((x, k) => x > max[k]!)) throw new RangeError('invalid Box sweep launch bounds');
       launchBounds.set(shapeParts.get(id)![0]!, { min, max });
     }
   const sweepState: BoxSweepState | undefined = orderedSweeps
@@ -1417,7 +1426,11 @@ function restore(
       }
       visitors.set(id, list);
     }
-    sensorState = { ...sweepState!, visitors };
+    sensorState = {
+      ...sweepState!,
+      visitors,
+      ...(historicalMisses && { sensorMissReplay: 'box3d-0.1.0' as const }),
+    };
   }
   const graph = world.solver.box2D ?? world.solver.box3D;
   if (graph && overflowContacts.length) graph.overflowContacts = overflowContacts;
@@ -1493,6 +1506,7 @@ export function decodeBoxSnapshot(
     | 'reportContactEvents'
     | 'sensorTiming'
     | 'sensorCallbacks'
+    | 'sensorMissReplay'
     | 'sweepOrder'
     | 'sweepCallbacks'
     | 'toiRefinement'
@@ -1512,6 +1526,7 @@ export function decodeBoxSnapshot(
     throw new RangeError('Box rotation integration requires semi-implicit Euler');
   checkBoxContactSubscriptions(options.contactSubscriptions);
   checkSensorTiming(options.sensorTiming, options.sensorCallbacks);
+  const historicalMisses = checkSensorMissReplay(options, dims);
   checkSweepOrder(options);
   if (data.getUint8(dims === 2 ? 17 : 8) !== 8 || snapshotBytes < 16)
     throw new RangeError('expected a 64-bit Box snapshot');
@@ -1542,12 +1557,14 @@ export function decodeBoxSnapshot(
       options.reportContactEvents,
       options.toiRefinement === 'box',
       options.sensorCallbacks === 'box',
-      options.sweepCallbacks === 'box'
+      options.sweepCallbacks === 'box' || historicalMisses,
+      historicalMisses
     );
     return {
       ...initial,
       ...(options.toiRefinement !== undefined && { toiRefinement: options.toiRefinement }),
       ...(options.sensorCallbacks !== undefined && { sensorCallbacks: options.sensorCallbacks }),
+      ...(options.sensorMissReplay !== undefined && { sensorMissReplay: options.sensorMissReplay }),
       ...(options.sweepCallbacks !== undefined && { sweepCallbacks: options.sweepCallbacks }),
       ...(options.reportContactEvents !== undefined && {
         reportContactEvents: options.reportContactEvents,
@@ -1594,6 +1611,7 @@ export function replayBoxRecording(
     | 'materialEdits'
     | 'sensorTiming'
     | 'sensorCallbacks'
+    | 'sensorMissReplay'
     | 'sweepOrder'
     | 'sweepCallbacks'
     | 'sleepOrder'

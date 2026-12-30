@@ -2,6 +2,7 @@ import {
   mayTransferClusters,
   planClusterTransfer,
   type ScenarioClusterPiece,
+  type JointTransfer,
 } from './soft-cluster-scenario';
 import type { Copy } from './continuum/soft-cluster-pieces';
 import type { LoadedScenario } from './scenario';
@@ -14,6 +15,8 @@ interface Separation {
   readonly names: readonly string[];
   readonly state: SoftHistory;
   readonly seeds?: readonly number[];
+  readonly removedMeshes?: readonly (readonly [string, string])[];
+  readonly transfers?: readonly JointTransfer[];
   readonly clusterCopies?: readonly Copy[];
 }
 
@@ -46,25 +49,45 @@ function parentBody(
   return body;
 }
 
-function apply(scene: LoadedScenario, entry: Separation, output?: ScenarioClusterPiece[]) {
+function apply(
+  scene: LoadedScenario,
+  entry: Separation,
+  output?: ScenarioClusterPiece[],
+  restoring = false
+) {
   const { parent, names } = entry;
   const b = parentBody(scene, parent, names, entry.clusterCopies !== undefined);
   const groups = entry.seeds === undefined ? softPieces(b) : fractureGroups(b, entry.seeds);
   if (names.length !== groups.length - 1) throw new RangeError('soft piece count mismatch');
-  const rebind =
+  if ((entry.transfers !== undefined || entry.removedMeshes !== undefined) && !entry.clusterCopies)
+    throw new RangeError('unexpected transfer');
+  const plan =
     entry.clusterCopies === undefined
       ? undefined
-      : planClusterTransfer(scene, b, [parent, ...names], groups, entry.clusterCopies);
+      : planClusterTransfer(
+          scene,
+          b,
+          [parent, ...names],
+          groups,
+          entry.clusterCopies,
+          restoring ? (entry.transfers ?? []) : undefined,
+          restoring ? (entry.removedMeshes ?? []) : undefined
+        );
+  if (plan === null) return null;
   const pieces = transferSoftPieces(b, groups, entry.seeds === undefined);
   if (!pieces.length) return pieces;
   if (scene.softBodies instanceof Map)
     for (const [i, name] of names.entries()) scene.softBodies.set(name, pieces[i + 1]!.body);
-  if (rebind) {
-    const changed = rebind();
+  if (plan) {
+    const changed = plan.rebind(pieces);
     if (output) for (const c of changed) output.push(c);
   }
   const log = history.get(scene) ?? [];
-  log.push(entry);
+  log.push({
+    ...entry,
+    ...(plan?.moves.length && { transfers: plan.moves }),
+    ...(plan?.dropped.length && { removedMeshes: plan.dropped }),
+  });
   history.set(scene, log);
   return pieces;
 }
@@ -76,7 +99,7 @@ export function separateScenarioSoftBody(
   parent: string,
   names: readonly string[]
 ): SoftPiece[] {
-  return separate(scene, parent, names);
+  return separate(scene, parent, names)!;
 }
 
 function separate(
@@ -124,7 +147,7 @@ export function restoreSeparations(scene: LoadedScenario, log: Separation[]) {
       new Map([[entry.parent, body]]),
       new Map([[entry.parent, entry.state]])
     );
-    apply(scene, entry);
+    if (!apply(scene, entry, undefined, true)) throw new RangeError('unresolvable joint transfer');
   }
   const handles = [...scene.softBodies.values()].flatMap((b) => b.particles);
   if (new Set(handles).size !== handles.length)
@@ -163,7 +186,9 @@ export function divideAfterStep(
     if (!scene.softBodies.has(name)) names.push(name);
   }
   const ids = [parent, ...names];
-  return separate(scene, parent, names, seeds, clustered ? copies : undefined, output).map(
-    (part, i) => ({ ...part, id: ids[i]! })
+  return (
+    separate(scene, parent, names, seeds, clustered ? copies : undefined, output)?.map(
+      (part, i) => ({ ...part, id: ids[i]! })
+    ) ?? null
   );
 }

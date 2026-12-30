@@ -54,6 +54,7 @@ export type { CollisionDefaults, SolverDefaults, SupportedDims, WorldDefaults } 
 export type { BodyDescriptor, BodyHandle } from './types/body';
 export type {
   ColliderDescriptor,
+  ColliderMassProperties,
   ContactEventThresholds,
   ColliderHandle,
   ColliderRecord,

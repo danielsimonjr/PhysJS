@@ -1,4 +1,4 @@
-import { resultantJets, sectionEnergy } from './section-differential';
+import { resultantJets, sectionEnergy, type VisitSection } from './section-differential';
 import type { SplineSpan } from './spline-geometry';
 import type { SplineStation } from './spline-element';
 import { beamDifferential, type Jet, type Vector } from './beam-differential';
@@ -130,6 +130,20 @@ function midpointAxes(axes: number[][], q: number[][]) {
   });
 }
 
+function midpoint(member: SpatialMember, chord: Vector, ends: Vector[][], q: number[][]) {
+  const L = member.length;
+  const frame = midpointAxes(member.axes, q);
+  const half = localRotation(frame, ends[1]!);
+  const strain = [
+    ...frame.map((axis, i) => {
+      const v = dot(axis, chord);
+      return unary(v, v[0]! / L - (i === 0 ? 1 : 0), 1 / L, 0);
+    }),
+    ...half.map((v) => unary(v, (2 * v[0]!) / L, 2 / L, 0)),
+  ];
+  return { frame, half, strain };
+}
+
 function cosseratElement(
   member: SpatialMember,
   law: CosseratLaw,
@@ -141,15 +155,7 @@ function cosseratElement(
   history: Float64Array
 ) {
   const L = member.length;
-  const frame = midpointAxes(member.axes, q);
-  const half = localRotation(frame, ends[1]!);
-  const strain = [
-    ...frame.map((axis, i) => {
-      const v = dot(axis, chord);
-      return unary(v, v[0]! / L - (i === 0 ? 1 : 0), 1 / L, 0);
-    }),
-    ...half.map((v) => unary(v, (2 * v[0]!) / L, 2 / L, 0)),
-  ];
+  const { frame, half, strain } = midpoint(member, chord, ends, q);
   const section = cosseratTrial(law, values(strain), history);
   const { stress } = section;
   let endActions: number[], tangent: number[][];
@@ -190,13 +196,7 @@ function cosseratElement(
   return { elastic: L * section.elastic, tangent, result, extension };
 }
 
-/** Evaluate a member from displacements and rotations. */
-export function spatialElement(
-  member: SpatialMember,
-  u: Float64Array,
-  rotation: Float64Array,
-  history: Float64Array
-) {
+function beamKinematics(member: SpatialMember, u: Float64Array, rotation: Float64Array) {
   const a = member.nodes[0]!,
     b = member.nodes[1]!;
   const change = member.chord.map((_, i) => u[b * 3 + i]! - u[a * 3 + i]!);
@@ -216,6 +216,35 @@ export function spatialElement(
   const dl = unary(square, extension, 0.5 / length, -0.25 / length ** 3);
   const q = [a, b].map((id) => Array.from(rotation.subarray(4 * id, 4 * id + 4)));
   const ends = q.map((v, i) => directors(member.axes, v, 3 + i * 6));
+  return { chord, square, length, extension, dl, q, ends };
+}
+
+export function visitMidpoint(
+  member: SpatialMember,
+  u: Float64Array,
+  rotation: Float64Array,
+  visit: VisitSection
+) {
+  const { chord, q, ends } = beamKinematics(member, u, rotation);
+  const { frame, strain } = midpoint(member, chord, ends, q);
+  const L = member.length;
+  visit(
+    differential,
+    { t: 0.5, weight: L, gradient: [-1 / L, 1 / L], basis: [0.5, 0.5] },
+    frame,
+    strain,
+    scale(chord, variable(1 / L))
+  );
+}
+
+/** Evaluate a member from displacements and rotations. */
+export function spatialElement(
+  member: SpatialMember,
+  u: Float64Array,
+  rotation: Float64Array,
+  history: Float64Array
+) {
+  const { chord, square, length, extension, dl, q, ends } = beamKinematics(member, u, rotation);
   if (member.cosserat)
     return cosseratElement(member, member.cosserat, chord, length, extension, ends, q, history);
   const x = scale(chord, inverseLength(square));

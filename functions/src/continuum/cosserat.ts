@@ -9,7 +9,7 @@ import {
 import { matrixTrial, rigidityMatrix } from './cosserat-matrix';
 import type { BeamSpline } from './spline-geometry';
 import { readValue } from '../world/validate';
-import { fields } from './common';
+import { fields, scalar } from './common';
 import { InvalidDeformation } from './nonlinear';
 
 /** Independent resultant yields, ordered N, Vy, Vz, T, My, Mz. */
@@ -26,8 +26,21 @@ export interface CosseratPlasticity {
  * axial, shear Y, shear Z, twist, bending Y and bending Z. */
 export type CosseratMatrix = readonly (readonly number[])[];
 
+/** Material damping on strain and curvature rates in the section frame. */
+export interface CosseratDamping {
+  /** Objective rates by default. Use 'velocity-gradient' with the average
+   * moment rule for Chrono 10 replay. This option can inject energy. */
+  readonly rateRule?: 'objective' | 'velocity-gradient';
+  /** Six nonnegative diagonal coefficients in N s and N m² s. */
+  readonly linear?: readonly number[];
+  /** Nonnegative multiple of the initial elastic section matrix, seconds. */
+  readonly beta?: number;
+}
+
 /** Cosserat member, linear at one point unless a spline is requested. */
 export interface CosseratBeam {
+  /** Distributed material damping, independent of mass-proportional damping. */
+  readonly damping?: CosseratDamping;
   /** Integrate axial and shear stresses over triangles in the local Y,Z plane.
    * Define yielding on fiber materials instead of on the six resultants. */
   readonly fiberSection?: CosseratFiberSection;
@@ -77,6 +90,7 @@ export interface CosseratResponse extends CosseratHistory {
 }
 
 export interface CosseratLaw {
+  damping?: { linear: number[]; beta: number; rateRule: NonNullable<CosseratDamping['rateRule']> };
   fiber?: CosseratFiberLaw;
   rigidity: number[];
   rigidityMatrix?: number[][];
@@ -108,8 +122,25 @@ export function cosseratLaw(
     'rigidityMatrix',
     'endRigidityMatrix',
     'fiberSection',
+    'damping',
   ]);
   const { plasticity, momentRule = 'variational', historyRule = 'converged' } = input;
+  let damping: CosseratLaw['damping'];
+  if (input.damping !== undefined) {
+    fields('Cosserat damping', input.damping, ['linear', 'beta', 'rateRule']);
+    if (input.damping.linear === undefined && input.damping.beta === undefined)
+      throw new RangeError('Expected linear or beta damping');
+    const { linear = zeros(), beta = 0, rateRule = 'objective' } = input.damping;
+    if (rateRule !== 'objective' && rateRule !== 'velocity-gradient')
+      throw new RangeError('Expected objective or velocity-gradient damping rateRule');
+    if (rateRule === 'velocity-gradient' && momentRule !== 'average')
+      throw new RangeError('velocity-gradient damping requires the average moment rule');
+    damping = {
+      rateRule,
+      linear: six('linear damping', linear, 'nonNegative'),
+      beta: scalar('beta', beta, 'nonNegative'),
+    };
+  }
   const fiber = input.fiberSection === undefined ? undefined : fiberLaw(input.fiberSection, offset);
   if (
     fiber &&
@@ -125,8 +156,14 @@ export function cosseratLaw(
     throw new RangeError('Invalid Cosserat historyRule or missing plasticity');
   if (momentRule !== 'variational' && momentRule !== 'average')
     throw new RangeError('Invalid Cosserat momentRule');
+  const checkDamping = (C: number[]) => {
+    if (damping && C.some((v, i) => !Number.isFinite(damping.linear[i]! + damping.beta * v)))
+      throw new RangeError('Non-finite section damping');
+  };
+  if (fiber) checkDamping(fiber.rigidity.map((row, i) => row[i]!));
   if (fiber)
     return {
+      ...(damping && { damping }),
       fiber,
       rigidityMatrix: fiber.rigidity,
       rigidity: fiber.rigidity.map((r, i) => r[i]!),
@@ -138,7 +175,14 @@ export function cosseratLaw(
     input.endRigidityMatrix === undefined ? undefined : rigidityMatrix(input.endRigidityMatrix);
   if (D && !C) throw new RangeError('endRigidityMatrix requires rigidityMatrix');
   const rigidity = C ? C.map((r, i) => r[i]!) : six('rigidity', rigidities, 'positive');
-  const base = { rigidity, ...(C && { rigidityMatrix: C }), ...(D && { endRigidityMatrix: D }) };
+  checkDamping(rigidity);
+  if (D) checkDamping(D.map((row, i) => row[i]!));
+  const base = {
+    rigidity,
+    ...(damping && { damping }),
+    ...(C && { rigidityMatrix: C }),
+    ...(D && { endRigidityMatrix: D }),
+  };
   // Keep the original field order for existing checkpoint references.
   if (plasticity === undefined) return { ...base, momentRule, historyRule };
   fields('cosserat plasticity', plasticity, ['yield', 'hardening', 'kinematicHardening']);
@@ -288,6 +332,12 @@ export function cosseratTrial(
   };
 }
 
+export function independentLaw(rigidity: readonly number[] | CosseratMatrix, input: CosseratBeam) {
+  return Array.isArray(rigidity?.[0])
+    ? cosseratLaw(undefined, { ...input, rigidityMatrix: rigidity as CosseratMatrix }, 0)
+    : cosseratLaw(rigidity as readonly number[], input, 0);
+}
+
 /** Update an independent section. Pass the previous response as history to continue a path. */
 export function cosseratSectionResponse(
   rigidity: readonly number[] | CosseratMatrix,
@@ -296,9 +346,7 @@ export function cosseratSectionResponse(
   previous?: CosseratHistory
 ): CosseratResponse {
   const input = plasticity === undefined ? {} : { plasticity };
-  const law = Array.isArray(rigidity?.[0])
-    ? cosseratLaw(undefined, { ...input, rigidityMatrix: rigidity as CosseratMatrix }, 0)
-    : cosseratLaw(rigidity as readonly number[], input, 0);
+  const law = independentLaw(rigidity, input);
   const history = new Float64Array(12);
   if (previous !== undefined) {
     if (!law.plasticity) throw new RangeError('A section history requires a plasticity law');

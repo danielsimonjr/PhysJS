@@ -1,27 +1,27 @@
 {
-  "totalFiles": 1126,
+  "totalFiles": 1132,
   "byDisposition": {
-    "reachable": 465,
+    "reachable": 467,
     "build-entry": 2,
     "test-only": 0,
     "orphan": 6,
-    "test": 526,
+    "test": 529,
     "tool": 4,
     "config": 5,
     "bench": 0,
-    "example": 118
+    "example": 119
   },
   "byArea": {
-    "src": 473,
-    "tests": 526,
+    "src": 475,
+    "tests": 529,
     "config": 5,
-    "examples": 118,
+    "examples": 119,
     "tools": 4
   },
   "byPackage": {
-    "(root)": 135,
+    "(root)": 136,
     "@danielsimonjr/physjs-core": 27,
-    "@danielsimonjr/physjs": 964
+    "@danielsimonjr/physjs": 969
   },
   "files": [
     {
@@ -1054,6 +1054,13 @@
       "loc": 64
     },
     {
+      "file": "examples/warping-taper.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 53
+    },
+    {
       "file": "examples/webgpu-fluid-paddle.mjs",
       "package": "(root)",
       "area": "examples",
@@ -1086,7 +1093,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1558
+      "loc": 1583
     },
     {
       "file": "functions/src/box-awake.ts",
@@ -1198,7 +1205,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 730
+      "loc": 796
     },
     {
       "file": "functions/src/box-joint-image.ts",
@@ -2619,7 +2626,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 179
+      "loc": 194
     },
     {
       "file": "functions/src/continuum/soft-rope-split.ts",
@@ -2661,7 +2668,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 648
+      "loc": 689
     },
     {
       "file": "functions/src/continuum/soft-volume.ts",
@@ -2843,14 +2850,21 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 234
+      "loc": 244
     },
     {
       "file": "functions/src/continuum/warping-frame.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 773
+      "loc": 832
+    },
+    {
+      "file": "functions/src/continuum/warping-taper.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 108
     },
     {
       "file": "functions/src/continuum/webgpu.ts",
@@ -2969,7 +2983,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 192
+      "loc": 249
     },
     {
       "file": "functions/src/dynamics/partition.ts",
@@ -3266,6 +3280,13 @@
       "loc": 136
     },
     {
+      "file": "functions/src/joints/nsc-link.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 89
+    },
+    {
       "file": "functions/src/joints/pin-bushing.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
@@ -3284,7 +3305,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1723
+      "loc": 1739
     },
     {
       "file": "functions/src/joints/settings.ts",
@@ -3802,7 +3823,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 261
+      "loc": 273
     },
     {
       "file": "functions/src/tracks.ts",
@@ -4713,6 +4734,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 15
+    },
+    {
+      "file": "functions/tests/box-gap-islands.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 136
     },
     {
       "file": "functions/tests/box-geometry.test.ts",
@@ -6108,6 +6136,13 @@
       "loc": 465
     },
     {
+      "file": "functions/tests/nsc-links.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 248
+    },
+    {
       "file": "functions/tests/observations.test.ts",
       "package": "@danielsimonjr/physjs",
       "area": "tests",
@@ -6980,7 +7015,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "tests",
       "disposition": "test",
-      "loc": 197
+      "loc": 230
     },
     {
       "file": "functions/tests/soft-rope-split.test.ts",
@@ -7386,7 +7421,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "tests",
       "disposition": "test",
-      "loc": 271
+      "loc": 347
     },
     {
       "file": "functions/tests/track-sprung-bogie.test.ts",
@@ -7753,6 +7788,13 @@
       "loc": 405
     },
     {
+      "file": "functions/tests/warping-taper.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 299
+    },
+    {
       "file": "functions/tests/wasm-constraints.test.ts",
       "package": "@danielsimonjr/physjs",
       "area": "tests",
@@ -7909,6 +7951,6 @@
   ],
   "skippedLinks": [],
   "warnings": [
-    "find_cycles: simple-cycle enumeration hit its safety cap (found 844 cycles / 2000001 backtracking steps) and stopped early -- the returned cycle count is a FLOOR (at least this many simple cycles exist), not an exact total. This repo's internal-dependency graph has a strongly-connected component dense enough that exhaustive simple-cycle enumeration became impractical."
+    "find_cycles: simple-cycle enumeration hit its safety cap (found 836 cycles / 2000001 backtracking steps) and stopped early -- the returned cycle count is a FLOOR (at least this many simple cycles exist), not an exact total. This repo's internal-dependency graph has a strongly-connected component dense enough that exhaustive simple-cycle enumeration became impractical."
   ]
 }

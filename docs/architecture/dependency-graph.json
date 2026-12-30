@@ -3,9 +3,9 @@
     "name": "physjs",
     "schemaVersion": "2.0.0",
     "language": "typescript",
-    "totalFiles": 1126,
+    "totalFiles": 1132,
     "totalModules": 5,
-    "totalExports": 4577
+    "totalExports": 4589
   },
   "modules": {
     "src": {
@@ -14086,14 +14086,17 @@
             "file": "functions/src/continuum/warping-frame.ts",
             "imports": [
               "FpmWarpingElement",
+              "SectorialTaper",
               "SparseWarpingFrame",
               "WarpingBeamElement",
+              "WarpingEndSection",
               "WarpingFrame",
               "WarpingFrameInput",
               "WarpingFrameNode",
               "WarpingFrameOptions",
               "WarpingLineLoads",
               "WarpingSectionResult",
+              "WarpingStation",
               "createSparseWarpingFrame",
               "createWarpingFrame",
               "setWarpingFrameLoads",
@@ -18639,6 +18642,13 @@
             "typeOnly": false
           },
           {
+            "file": "functions/src/continuum/soft-skin-query.ts",
+            "imports": [
+              "nearest"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "functions/src/continuum/soft-skin.ts",
             "imports": [
               "facetNormal"
@@ -21845,6 +21855,14 @@
             "typeOnly": false
           },
           {
+            "file": "functions/src/continuum/warping-taper.ts",
+            "imports": [
+              "sectorialShapes",
+              "SectorialTaper"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "functions/src/continuum/common.ts",
             "imports": [
               "scalar"
@@ -21869,6 +21887,27 @@
         ],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "functions/src/continuum/warping-taper.ts",
+            "imports": [
+              "sectorialTaper",
+              "sectorialShapes",
+              "sectorialResponse",
+              "WarpingEndSection",
+              "SectorialTaper",
+              "WarpingStation"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/warping-taper.ts",
+            "imports": [
+              "WarpingEndSection",
+              "SectorialTaper",
+              "WarpingStation"
+            ],
+            "typeOnly": true
+          },
           {
             "file": "functions/src/world/validate.ts",
             "imports": [
@@ -21989,6 +22028,9 @@
           }
         ],
         "exports": [
+          "WarpingEndSection",
+          "SectorialTaper",
+          "WarpingStation",
           "WarpingFrameNode",
           "WarpingLineLoads",
           "WarpingBeamElement",
@@ -22010,6 +22052,28 @@
           "warpingFrameForces",
           "WarpingSectionResult",
           "warpingFrameSection"
+        ]
+      },
+      "functions/src/continuum/warping-taper.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "functions/src/continuum/common.ts",
+            "imports": [
+              "fields",
+              "scalar"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "WarpingEndSection",
+          "SectorialTaper",
+          "WarpingStation",
+          "sectorialTaper",
+          "sectorialShapes",
+          "sectorialResponse"
         ]
       },
       "functions/src/continuum/webgpu.ts": {
@@ -23052,6 +23116,7 @@
             "file": "core/src/index.ts",
             "imports": [
               "ContactManifold",
+              "JointHandle",
               "World"
             ],
             "typeOnly": true
@@ -23098,9 +23163,17 @@
               "requireSlot"
             ],
             "typeOnly": false
+          },
+          {
+            "file": "functions/src/joints/coordinates.ts",
+            "imports": [
+              "rotate"
+            ],
+            "typeOnly": false
           }
         ],
         "exports": [
+          "NscJointOptions",
           "NscContactOptions",
           "validateNsc",
           "NscState",
@@ -26253,6 +26326,7 @@
               "QuadraticTetraElement",
               "ReissnerResponse",
               "ResolvedPlasticMaterial",
+              "SectorialTaper",
               "Shell",
               "ShellBinding",
               "ShellBodyLoad",
@@ -26436,12 +26510,14 @@
               "WagnerFrameOptions",
               "WagnerSectionResult",
               "WarpingBeamElement",
+              "WarpingEndSection",
               "WarpingFrame",
               "WarpingFrameInput",
               "WarpingFrameNode",
               "WarpingFrameOptions",
               "WarpingLineLoads",
               "WarpingSectionResult",
+              "WarpingStation",
               "addSoftBody",
               "addSoftBodyForce",
               "addSoftCluster",
@@ -27768,7 +27844,8 @@
           {
             "file": "functions/src/dynamics/nsc.ts",
             "imports": [
-              "NscContactOptions"
+              "NscContactOptions",
+              "NscJointOptions"
             ],
             "typeOnly": true
           },
@@ -28420,6 +28497,7 @@
           "Box3DContactOptions",
           "ContactResponse",
           "NscContactOptions",
+          "NscJointOptions",
           "BoxQuery",
           "boxSceneQueries",
           "createBoxQueryIndex",
@@ -29098,6 +29176,68 @@
           "bindMimics"
         ]
       },
+      "functions/src/joints/nsc-link.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "core/src/index.ts",
+            "imports": [
+              "JointRecord"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "functions/src/collision/vector.ts",
+            "imports": [
+              "AXES",
+              "add",
+              "scale",
+              "dot",
+              "sub",
+              "cross",
+              "unit"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/dynamics/nsc.ts",
+            "imports": [
+              "NscContactOptions",
+              "NscJointOptions"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "functions/src/dynamics/solver.ts",
+            "imports": [
+              "pointRow",
+              "makeRow",
+              "SolverBody",
+              "Row"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/joints/coordinates.ts",
+            "imports": [
+              "rotate",
+              "rotationError"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/joints/pin-bushing.ts",
+            "imports": [
+              "alignment"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "nscJointRows"
+        ]
+      },
       "functions/src/joints/pin-bushing.ts": {
         "externalDependencies": [],
         "nodeDependencies": [],
@@ -29229,6 +29369,20 @@
               "pinRates"
             ],
             "typeOnly": false
+          },
+          {
+            "file": "functions/src/joints/nsc-link.ts",
+            "imports": [
+              "nscJointRows"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/dynamics/nsc.ts",
+            "imports": [
+              "NscContactOptions"
+            ],
+            "typeOnly": true
           },
           {
             "file": "functions/src/dynamics/box-planar.ts",
@@ -43875,6 +44029,42 @@
           "commandsAfterFrame"
         ]
       },
+      "functions/tests/box-gap-islands.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [
+          "node:fs"
+        ],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "checksum",
+              "createWasmStepper",
+              "decodeBoxSnapshot",
+              "getLinearVelocity",
+              "isSleeping",
+              "isBodyEnabled",
+              "replayBoxRecording",
+              "replayBoxCommands",
+              "restore",
+              "seekFrame",
+              "snapshot",
+              "step"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/tests/box-frame.ts",
+            "imports": [
+              "commandsAfterFrame"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "functions/tests/box-geometry.test.ts": {
         "externalDependencies": [
           "bun:test"
@@ -51076,6 +51266,41 @@
         ],
         "exports": []
       },
+      "functions/tests/nsc-links.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "addBody",
+              "addCollider",
+              "addJoint",
+              "checksum",
+              "createWasmStepper",
+              "createWorld",
+              "getAngularVelocity",
+              "getJointReaction",
+              "getLinearVelocity",
+              "removeJoint",
+              "restore",
+              "setAngularVelocity",
+              "setLinearVelocity",
+              "setPosition",
+              "setRotation",
+              "snapshot",
+              "step",
+              "BodyHandle",
+              "NscJointOptions",
+              "JointHandle"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "functions/tests/observations.test.ts": {
         "externalDependencies": [
           "bun:test"
@@ -57358,6 +57583,7 @@
               "createWorld",
               "getArticulatedTrackState",
               "getAngularVelocity",
+              "getJoint",
               "getLinearVelocity",
               "getMass",
               "getPosition",
@@ -57368,6 +57594,8 @@
               "step",
               "stepTrackDrive",
               "worldPoint",
+              "NscJointOptions",
+              "JointHandle",
               "SolvedContact",
               "TrackRoute"
             ],
@@ -59464,6 +59692,43 @@
               "loadContinuum",
               "serializeContinuum",
               "WarpingLineLoads"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "functions/tests/warping-taper.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [
+          "node:fs"
+        ],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "createWarpingFrame",
+              "createSparseWarpingFrame",
+              "solveWarpingFrame",
+              "solveSparseWarpingFrame",
+              "stepWarpingFrame",
+              "stepSparseWarpingFrame",
+              "warpingFrameSection",
+              "warpingFrameForces",
+              "warpingFrameEnergy",
+              "warpingFrameModes",
+              "sparseWarpingFrameModes",
+              "setWarpingFrameLoads",
+              "solveSparseWagnerFrame",
+              "wagnerFrameSection",
+              "wagnerFrameForces",
+              "serializeContinuum",
+              "loadContinuum",
+              "FpmWarpingElement",
+              "WarpingBeamElement",
+              "WarpingEndSection"
             ],
             "typeOnly": false
           }
@@ -62665,6 +62930,24 @@
         ],
         "exports": []
       },
+      "examples/warping-taper.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "createSparseWarpingFrame",
+              "solveSparseWarpingFrame",
+              "warpingFrameSection",
+              "WarpingEndSection",
+              "WarpingBeamElement"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "examples/webgpu-fluid-paddle.mjs": {
         "externalDependencies": [],
         "nodeDependencies": [],
@@ -62765,40 +63048,40 @@
     }
   },
   "statistics": {
-    "totalTypeScriptFiles": 1126,
-    "totalSourceFiles": 1126,
+    "totalTypeScriptFiles": 1132,
+    "totalSourceFiles": 1132,
     "totalModules": 5,
-    "totalLinesOfCode": 269935,
-    "totalExports": 4577,
+    "totalLinesOfCode": 271278,
+    "totalExports": 4589,
     "entryRoots": 2,
-    "reachableFiles": 467,
+    "reachableFiles": 469,
     "dormantFiles": 6,
     "orphanedFiles": 6,
     "testOnlyFiles": 0,
     "runtimeCircularDeps": 1365,
-    "typeOnlyCircularDeps": 844,
-    "totalTypeOnlyImports": 763,
+    "typeOnlyCircularDeps": 836,
+    "totalTypeOnlyImports": 767,
     "noImporterFileCount": 6,
     "unusedExportsCount": 15,
     "circularDepsTruncated": true,
     "runtimeCyclicComponents": 4,
     "typeOnlyCyclicComponents": 21,
     "runtimeFilesInCycles": 43,
-    "typeOnlyFilesInCycles": 268,
+    "typeOnlyFilesInCycles": 269,
     "totalClasses": 33,
-    "totalInterfaces": 999,
-    "totalFunctions": 2061,
+    "totalInterfaces": 1003,
+    "totalFunctions": 2065,
     "totalTypeGuards": 16,
     "totalEnums": 0,
     "totalConstants": 155,
-    "totalReExports": 1186
+    "totalReExports": 1190
   },
   "reachability": {
     "roots": [
       "core/src/index.ts",
       "functions/src/index.ts"
     ],
-    "reachableCount": 467,
+    "reachableCount": 469,
     "dormantCount": 6,
     "orphaned": [
       "assembly/bench-constraints.mjs",
@@ -62811,6 +63094,6 @@
     "testOnly": []
   },
   "warnings": [
-    "find_cycles: simple-cycle enumeration hit its safety cap (found 844 cycles / 2000001 backtracking steps) and stopped early -- the returned cycle count is a FLOOR (at least this many simple cycles exist), not an exact total. This repo's internal-dependency graph has a strongly-connected component dense enough that exhaustive simple-cycle enumeration became impractical."
+    "find_cycles: simple-cycle enumeration hit its safety cap (found 836 cycles / 2000001 backtracking steps) and stopped early -- the returned cycle count is a FLOOR (at least this many simple cycles exist), not an exact total. This repo's internal-dependency graph has a strongly-connected component dense enough that exhaustive simple-cycle enumeration became impractical."
   ]
 }

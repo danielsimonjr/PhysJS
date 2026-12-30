@@ -7697,7 +7697,8 @@
           {
             "file": "./dynamics/nsc",
             "imports": [
-              "NscContactOptions"
+              "NscContactOptions",
+              "NscJointOptions"
             ],
             "reExport": true,
             "typeOnly": true
@@ -8330,6 +8331,7 @@
           "Box3DContactOptions",
           "ContactResponse",
           "NscContactOptions",
+          "NscJointOptions",
           "BoxQuery",
           "boxSceneQueries",
           "createBoxQueryIndex",
@@ -8768,6 +8770,7 @@
           "Box3DContactOptions",
           "ContactResponse",
           "NscContactOptions",
+          "NscJointOptions",
           "BoxQuery",
           "boxSceneQueries",
           "createBoxQueryIndex",
@@ -30294,6 +30297,12 @@
             ]
           },
           {
+            "file": "./soft-skin-query",
+            "imports": [
+              "nearest"
+            ]
+          },
+          {
             "file": "./soft-skin",
             "imports": [
               "facetNormal"
@@ -33899,6 +33908,13 @@
             ]
           },
           {
+            "file": "./warping-taper",
+            "imports": [
+              "sectorialShapes",
+              "SectorialTaper"
+            ]
+          },
+          {
             "file": "./common",
             "imports": [
               "scalar"
@@ -33944,6 +33960,27 @@
         ],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "./warping-taper",
+            "imports": [
+              "sectorialTaper",
+              "sectorialShapes",
+              "sectorialResponse",
+              "WarpingEndSection",
+              "SectorialTaper",
+              "WarpingStation"
+            ]
+          },
+          {
+            "file": "./warping-taper",
+            "imports": [
+              "WarpingEndSection",
+              "SectorialTaper",
+              "WarpingStation"
+            ],
+            "reExport": true,
+            "typeOnly": true
+          },
           {
             "file": "../world/validate",
             "imports": [
@@ -34055,6 +34092,9 @@
         ],
         "workspaceDependencies": [],
         "exports": [
+          "WarpingEndSection",
+          "SectorialTaper",
+          "WarpingStation",
           "createWarpingFrame",
           "createSparseWarpingFrame",
           "solveWarpingFrame",
@@ -34067,6 +34107,11 @@
           "setWarpingFrameLoads",
           "warpingFrameForces",
           "warpingFrameSection"
+        ],
+        "reExported": [
+          "WarpingEndSection",
+          "SectorialTaper",
+          "WarpingStation"
         ],
         "interfaces": [
           "WarpingFrameNode",
@@ -34092,6 +34137,36 @@
           "setWarpingFrameLoads",
           "warpingFrameForces",
           "warpingFrameSection"
+        ]
+      },
+      "functions/src/continuum/warping-taper.ts": {
+        "description": "w = -\u03c9A s \u03b8\u2032, so dw/dx uses the full product derivative. H refers",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./common",
+            "imports": [
+              "fields",
+              "scalar"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "sectorialTaper",
+          "sectorialShapes",
+          "sectorialResponse"
+        ],
+        "interfaces": [
+          "WarpingEndSection",
+          "SectorialTaper",
+          "WarpingStation"
+        ],
+        "functions": [
+          "sectorialTaper",
+          "sectorialShapes",
+          "sectorialResponse"
         ]
       },
       "functions/src/continuum/webgpu.ts": {
@@ -35020,7 +35095,7 @@
         ]
       },
       "functions/src/dynamics/nsc.ts": {
-        "description": "nsc module",
+        "description": "Scalar hard constraints sharing the contact iteration budget.",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
@@ -35062,6 +35137,12 @@
             "imports": [
               "requireSlot"
             ]
+          },
+          {
+            "file": "../joints/coordinates",
+            "imports": [
+              "rotate"
+            ]
           }
         ],
         "workspaceDependencies": [
@@ -35070,6 +35151,7 @@
             "directory": "core",
             "imports": [
               "ContactManifold",
+              "JointHandle",
               "World"
             ]
           }
@@ -35084,6 +35166,7 @@
           "solveNsc"
         ],
         "interfaces": [
+          "NscJointOptions",
           "NscContactOptions",
           "NscState",
           "NscBlock"
@@ -37670,6 +37753,70 @@
           "bindMimics"
         ]
       },
+      "functions/src/joints/nsc-link.ts": {
+        "description": "nsc-link module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../collision/vector",
+            "imports": [
+              "AXES",
+              "add",
+              "scale",
+              "dot",
+              "sub",
+              "cross",
+              "unit"
+            ]
+          },
+          {
+            "file": "../dynamics/nsc",
+            "imports": [
+              "NscContactOptions",
+              "NscJointOptions"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "../dynamics/solver",
+            "imports": [
+              "pointRow",
+              "makeRow",
+              "SolverBody",
+              "Row"
+            ]
+          },
+          {
+            "file": "./coordinates",
+            "imports": [
+              "rotate",
+              "rotationError"
+            ]
+          },
+          {
+            "file": "./pin-bushing",
+            "imports": [
+              "alignment"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "JointRecord"
+            ]
+          }
+        ],
+        "exports": [
+          "nscJointRows"
+        ],
+        "functions": [
+          "nscJointRows"
+        ]
+      },
       "functions/src/joints/pin-bushing.ts": {
         "description": "pin-bushing module",
         "externalDependencies": [],
@@ -37814,6 +37961,19 @@
               "alignment",
               "pinRates"
             ]
+          },
+          {
+            "file": "./nsc-link",
+            "imports": [
+              "nscJointRows"
+            ]
+          },
+          {
+            "file": "../dynamics/nsc",
+            "imports": [
+              "NscContactOptions"
+            ],
+            "typeOnly": true
           },
           {
             "file": "../dynamics/box-planar",
@@ -43937,6 +44097,7 @@
           "functions/src/joints/clutch-thermal.ts",
           "functions/src/joints/clutch.ts",
           "functions/src/joints/joints.ts",
+          "functions/src/joints/nsc-link.ts",
           "functions/src/joints/pin-bushing.ts",
           "functions/src/joints/planetary.ts",
           "functions/src/joints/rows.ts",
@@ -44712,6 +44873,7 @@
         "functions/src/continuum/wagner-frame.ts",
         "functions/src/continuum/warping-fpm.ts",
         "functions/src/continuum/warping-frame.ts",
+        "functions/src/continuum/warping-taper.ts",
         "functions/src/continuum/webgpu.ts"
       ]
     },
@@ -44774,6 +44936,7 @@
         "functions/src/joints/coordinates.ts",
         "functions/src/joints/joints.ts",
         "functions/src/joints/mimic.ts",
+        "functions/src/joints/nsc-link.ts",
         "functions/src/joints/pin-bushing.ts",
         "functions/src/joints/planetary.ts",
         "functions/src/joints/rows.ts",

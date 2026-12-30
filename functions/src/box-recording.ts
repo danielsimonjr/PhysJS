@@ -269,6 +269,7 @@ export interface BoxReplayOptions {
   /** Sample solid event switches at each detection (default) or once per native contact lifetime. */
   readonly contactSubscriptions?: 'detection' | 'creation';
   /** 'box' samples the custom filter once when allocating a solid contact.
+   * Box3D samples material before preSolve and skips fresh round gaps.
    * Requires ordered constraints and creation-time contact subscriptions. */
   readonly contactCallbacks?: 'detection' | 'box';
   /** 'box' keeps previously solved convex contacts through short axial gaps.
@@ -1633,6 +1634,14 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
       options.frictionCallback,
       options.restitutionCallback
     );
+    const material = contacts?.separation?.mixer(mix) ?? mix;
+    const reports = events.hooks(
+      admission &&
+        world.dims === 3 &&
+        (options.preSolve || options.frictionCallback || options.restitutionCallback)
+        ? material
+        : undefined
+    );
     run(destination, dt, {
       ...timing,
       ...control.hooks(options.useContactDefaults, mixed ? passes : undefined, deferLocks),
@@ -1641,7 +1650,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
           [normalizedRotation]: { maxSpeed: Math.PI / (4 * frameDuration), fastRotation },
         }),
       ...(masses.inertia.pending.size && { [cachedConstraintInertia]: masses.inertia.pending }),
-      ...events.hooks(),
+      ...reports,
       ...(destination === world &&
         (impulses || hits) && {
           [recordBoxImpulses]: (points: SolverBatch['points'], compression: boolean) => {
@@ -1670,7 +1679,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
         afterFrame + 1,
         mixed
       ),
-      preSolve: contacts?.separation?.mixer(mix) ?? mix,
+      preSolve: reports.preSolve ?? material,
     });
     if (destination === world) {
       if (mixed && dt > 0) joints.disabledReactions(passes / dt);

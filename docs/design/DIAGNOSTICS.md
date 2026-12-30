@@ -371,7 +371,7 @@ const { pairEvents } = replayBoxRecording(data, {
 for (const { frame, event } of pairEvents) console.log(frame, event.type);
 ```
 
-The optional `preSolve` predicate can veto a solid contact when either shape has enabled the switch. Keep it pure because continuous collision detection can run trial steps. Native callback code is absent from the recording. PhysJS cannot recreate native manifold edits. The [planar](../../functions/tests/fixtures/subscriptions.b2rec) and [spatial](../../functions/tests/fixtures/subscriptions.b3rec) captures enter and leave a solid contact and a sensor simultaneously, then return with different subscriptions. The [tests](../../functions/tests/box-shapes.test.ts) match native begin and end counts and verify that a veto leaves the sensor report intact. Box2D body-wide contact edits affect the shapes attached at that command. Wake-touching uses current solid contact manifolds, so the set of neighbors may differ from a retained native contact list.
+The optional `preSolve` predicate can veto a solid contact when either shape has enabled the switch. Keep it pure because continuous collision detection can run trial steps. Native callback code is absent from the recording. PhysJS cannot recreate native manifold edits. The [planar](../../functions/tests/fixtures/subscriptions.b2rec) and [spatial](../../functions/tests/fixtures/subscriptions.b3rec) captures enter and leave a solid contact and a sensor simultaneously, then return with different subscriptions. The [tests](../../functions/tests/box-shapes.test.ts) match native begin and end counts and verify that a veto leaves the sensor report intact. Box2D body-wide contact edits affect the shapes attached at that command. Default wake-touching uses current solid contact manifolds. [Ordered sleep](#body-changes-and-box2d-waketouching) also preserves native allocation order for separated pairs.
 
 ### Contact subscriptions across steps
 
@@ -521,6 +521,27 @@ Box2D passes the lower shape slot first. Box3D passes the target before the movi
 The [tests](../../functions/tests/box-admission.test.ts) replay four lanes of 0.25 m circles or spheres, one 10 ms step at a time. Each dynamic shape approaches at 0.5 m/s. The [Box2D 3.2.0](../../functions/tests/fixtures/admission-b2.csv) and [Box3D 0.1.0](../../functions/tests/fixtures/admission-b3.csv) controls use the alternating gate above. Step three separates each pair by another 4 cm, step five by 70 cm. Step eight disables and re-enables two bodies. Step nine shifts the other two lanes by 5 cm.
 
 Both native engines made 15 decisions over ten frames, compared with 68 calls when reevaluating at detection and allocation. The latter changed some speeds by 0.5 m/s. With Box callback timing both steppers matched every decision and capacity across construction, pending moves and populated starts. Position and velocity errors stayed below 0.1 µm and 0.1 µm/s. The native 5 cm manifold recycle distance also retained two contacts at the 4 cm displacement. Ordinary PhysJS transition reports instead agree with the [planar](../../functions/tests/fixtures/admission-fresh-b2.csv) and [spatial](../../functions/tests/fixtures/admission-fresh-b3.csv) zero-recycling controls, which end those two touches at step three and begin them again at four. Filter decisions, allocations and body motion stayed identical in those controls.
+
+#### Fresh Box3D sphere contacts
+
+A Box3D broadphase contact can remain allocated without a manifold. For a fresh sphere/sphere or capsule/sphere pair, a positive gap prevents the contact from waking a sleeping body in ordered replay. Parallel capsules can still have speculative points. A retained moving contact can bridge a short gap when recycling is active.
+
+With `contactCallbacks: 'box'`, the Box3D friction and restitution mixers run before the subscribed `preSolve` decision. Fresh sphere pairs with a gap skip all three callbacks. A veto prevents the contact and its wake transfer. Keep these functions pure. Native recordings do not include the callback code.
+
+```ts
+const playback = replayBoxRecording(bytes, {
+  constraintOrder: 'box',
+  contactSubscriptions: 'creation',
+  contactCallbacks: 'box',
+  sleepOrder: 'box',
+  reportContactEvents: true,
+  frictionCallback: () => 0,
+  restitutionCallback: () => 0,
+  preSolve: (contact) => Math.round(contact.points[0]!.position[1] / 3) !== 3,
+});
+```
+
+The [five-lane controls](../../functions/tests/fixtures/fresh-round.csv) put one body of each pair to sleep and move the other transversely at 0.02 m/s. At a 1 cm gap the sphere and mixed pairs stay asleep while a capsule pair wakes. Of two tangent sphere pairs only the accepted one wakes. Frame 3 moves both separated sphere pairs to tangency. The [tests](../../functions/tests/box-fresh-round.test.ts) match all 45 callback invocations by lane and frame, 10 transitions and 57 move slots in creation and loaded runs, including restarts between TypeScript and WASM. Recycling and CCD are off. Differences below floating-point resolution at tangency, solver-generated patches across triangles and callback interleaving between native workers are outside this comparison.
 
 #### Box3D compound contact lifetime
 

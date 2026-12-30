@@ -1,5 +1,5 @@
 /** Tolerance-band refinement for Box frame-end sweeps against a frozen
- * target. A conservative sweep always supplies the original decision. */
+ * target. The conservative sweep supplies the fallback decision. */
 import { proximity } from './collision/narrowphase';
 import {
   directionToLocal,
@@ -69,38 +69,49 @@ function root(evaluate: (t: number) => number, lo: number, hi: number, below: nu
 
 /** Evaluate a fresh support axis after every projected root. Keep the
  * conservative hit whenever a bound degenerates or the two estimates
- * differ by more than 1 cm of possible core travel. */
+ * differ by more than 1 cm of possible core travel. A grazing shot may
+ * enter the 1.25 mm band without reaching the conservative target.
+ * Accept that extra hit only on a verified approach to the band. */
 export function refineBoxImpact(
   m: Motion,
-  original: Impact,
+  other: Motion,
+  original: Impact | undefined,
   limit: number,
   target: number
-): Impact {
-  const fixed = original.proxyB;
-  if (!original.fraction || original.fraction >= limit || fixed.halfSpace) return original;
+): Impact | undefined {
+  if (original && (!original.fraction || original.fraction >= limit)) return original;
+  const fixed = original?.proxyB ?? sample(other, 0).proxy;
+  if (fixed.halfSpace) return original;
   const poseAt = (t: number) => m.curve?.at(t).pose ?? sample(m, t).proxy.pose!;
   const last = poseAt(limit);
-  const coreTarget = target + fixed.radius + original.proxyA.radius;
+  const initial = sample(m, 0);
+  const coreTarget = target + fixed.radius + initial.proxy.radius;
   const rate = length(m.move) + m.radius * m.angle;
   let fraction = 0;
   for (let iteration = 0; iteration < 20; iteration++) {
-    const at = sample(m, fraction);
+    const at = fraction === 0 ? initial : sample(m, fraction);
     const near = proximity(at.proxy, fixed);
     const n = near.normal;
     if (near.coreGap <= coreTarget + tolerance) {
       // Do not promote a different crossing or a separating witness.
       const velocity = add(at.move, cross(at.spin, sub(near.pointA, at.center)));
       const closing = dot(n, velocity);
+      // With pure translation, the distance of two convex shapes is
+      // convex in time. A projectile that entered the band from outside
+      // can reach a flat minimum. Allow roundoff in the zero normal speed.
+      const tangent =
+        !original && !m.curve && !m.angle && Math.abs(closing) <= 64 * Number.EPSILON * rate;
       if (
         fraction <= 0 ||
-        fraction >= limit ||
-        closing <= 0 ||
-        dot(original.near.normal, n) <= 0 ||
+        fraction >= 1 ||
+        (!tangent && closing <= 0) ||
         near.coreGap < coreTarget - tolerance ||
-        Math.abs(fraction - original.fraction) * rate > 2 * slop
+        (original &&
+          (dot(original.near.normal, n) <= 0 ||
+            Math.abs(fraction - original.fraction) * rate > 2 * slop))
       )
         return original;
-      return { fraction, near, proxyA: at.proxy, proxyB: fixed, closing };
+      return { fraction, near, proxyA: at.proxy, proxyB: fixed, closing: tangent ? 0 : closing };
     }
     const axis = separatingAxis(at.proxy, fixed, n, last);
     let upper = limit;
@@ -125,7 +136,10 @@ export function refineBoxImpact(
       if (next === undefined || next >= upper) return original;
       upper = next;
     }
-    if (upper <= fraction || upper >= limit) return original;
+    // At a shortened upper bound the first accepted impact owns the tie.
+    // Test the complete geometry at that fraction before discarding an
+    // earlier conservative estimate in the same tolerance band.
+    if (upper <= fraction || upper >= 1) return original;
     fraction = upper;
   }
   return original;

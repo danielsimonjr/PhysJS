@@ -49,7 +49,9 @@ function sweep(
   const target = sweepTarget(a.shape, b.shape, slop);
   const skin = Math.min(margin, target);
   const hit = rigidSweep(a, b, skin, limit, false, target - skin + slop * 0.25, work);
-  return refine && hit && skin === target ? refineBoxImpact(a, hit, limit, target) : hit;
+  if (!refine || skin !== target) return hit;
+  const refined = refineBoxImpact(a, b, hit, limit, target);
+  return refined && refined.near.separation > margin ? hit : refined;
 }
 
 interface MovingShape {
@@ -70,7 +72,7 @@ function boxImpact(
   compound: boolean,
   work?: SimplexWork
 ) {
-  const { mover, extent, endCenter, planar, margin, chainDistance } = moving;
+  const { mover, extent, endCenter, planar, margin, chainDistance, refine } = moving;
   const mesh = other.shape.type === 'triangle';
   const sensor = target.sensor;
   const fallback = planar
@@ -100,8 +102,6 @@ function boxImpact(
       if (start < 0 || (start - end < chainDistance && end > chainDistance)) return;
     }
   }
-  // The side and ghost-edge tests for surfaces rely on the original sweep witness.
-  const refine = moving.refine && !mesh && other.shape.type !== 'segment2d';
   const first = sweep(mover, other, limit, margin, refine, work);
   if (!first || first.fraction >= limit) return;
   if (first.fraction > 0 || (sensor && !mesh && !compound)) return { hit: first };
@@ -232,7 +232,10 @@ export function deferredSweeps(
         if (!track || !!bullet(ca.body) !== bullets) continue;
         const base = rigidMotion(ca.shape, pose, track.move, track.spin, track.start.position);
         const mover = track.rotation ? blendMotion(base, track.rotation) : base;
-        const candidates = tree.query(motionBounds(mover, 0));
+        // A planar projectile can enter the native tolerance band without
+        // approaching the segment's expanded box as closely as the target.
+        const band = refine && world.dims === 2 ? slop / 4 : 0;
+        const candidates = tree.query(motionBounds(mover, band));
         // The sweep buffer keeps the first eight visitors in traversal order.
         if (rank) candidates.sort((a, b) => rank(a) - rank(b));
         const extent = parts.get(a)!;
@@ -250,6 +253,14 @@ export function deferredSweeps(
           [...candidates, ...planes],
           moving.planar ? undefined : bindings
         )) {
+          // Native mesh leaves and height cells enumerate stored triangles
+          // in order. Keep the first face when two stops tie inside the band.
+          if (refine && bindings && group.length > 1 && !bindings.get(group[0]!)?.compound)
+            group.sort(
+              (a, b) =>
+                (bindings.get(a)?.triangleIndex ?? Number.MAX_SAFE_INTEGER) -
+                (bindings.get(b)?.triangleIndex ?? Number.MAX_SAFE_INTEGER)
+            );
           let closest:
             (NonNullable<ReturnType<typeof boxImpact>> & { b: ColliderHandle }) | undefined;
           let sensor: ColliderHandle | undefined;
@@ -279,9 +290,14 @@ export function deferredSweeps(
             );
             if (!impact) continue;
             const { hit } = impact;
+            // Native chain CCD tests the launch side and approach above.
+            // A ghost neighbour need not exist as a target in this world.
+            // Reserve angular ownership for ordinary sweeps and manifolds.
+            const chain = refine && cb.oneSided && cb.shape.type === 'segment2d';
             if (
               !acceptSurfaceContact(contactFaces(world, ca), hit.proxyA, hit.near, true) ||
-              !acceptSurfaceContact(contactFaces(world, cb), hit.proxyB, hit.near, false)
+              (!chain &&
+                !acceptSurfaceContact(contactFaces(world, cb), hit.proxyB, hit.near, false))
             )
               continue;
             if (children) {

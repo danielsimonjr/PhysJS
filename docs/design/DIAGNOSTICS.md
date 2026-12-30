@@ -678,9 +678,9 @@ const run = replayBoxRecording(bytes, {
 });
 ```
 
-The default `'conservative'` setting retains the original sweep. The optional pass starts only after that sweep finds an impact. It tracks a separating axis through rotation and alternates bisection with secant estimates to place the core gap within 1.25 mm of the Box target. The solver checks the full geometry again after each projected root. The callback receives the updated fraction, point and normal and can veto the stop. This extra work is specific to recorded motion. Live scene sweeps are unchanged.
+The default `'conservative'` setting retains the original sweep. The optional pass checks the Box tolerance band even for a grazing shot that falls short of the conservative target. It tracks a separating axis through rotation and alternates bisection with secant estimates to place the core gap within 1.25 mm of the Box target. The solver checks the full geometry again after each projected root. The callback receives the updated fraction, point and normal and can veto the stop. This extra work is specific to recorded motion. Live scene sweeps are unchanged.
 
-The target stays at the pose used for the deferred sweep. A diverging normal, ambiguous root, error outside the tolerance band or correction exceeding 1 cm of bounded core travel keeps the conservative hit. Initial overlap handling stays in effect. Segment and triangle targets keep their existing witnesses for face and ghost-edge tests. A reduced host margin can also prevent refinement. The pass cannot add a hit missing from the conservative sweep.
+The target stays at the pose used for the deferred sweep. A diverging normal, ambiguous root, error outside the tolerance band or correction exceeding 1 cm of bounded core travel keeps the conservative hit. Initial overlap handling stays in effect. A reduced host margin can also prevent refinement. An additional hit requires a full-geometry witness entering the band from outside. A straight sweep without rotation can reach a flat minimum at zero normal speed.
 
 [Replay tests](../../functions/tests/box-toi.test.ts) compare 128 shots from Box2D 3.2.0 and Box3D 0.1.0. The original [straight plates](../../functions/tests/fixtures/swept-boxes.csv) use the same Box turn settings as above. The [tilted plates](../../functions/tests/fixtures/tilted-plates.csv) use a 10 ms stationary step followed by 20 ms at 95 m/s along X, with boxes and capsules spinning between −36 and 33 rad/s. In 3D the plates rotate about a tilted axis. A second unobstructed world supplies the end poses for standalone native time-of-impact queries.
 
@@ -694,6 +694,25 @@ The target stays at the pose used for the deferred sweep. A diverging normal, am
 The error columns compare shots with matching decisions. On those tilted shots, the refined motion fractions differed from direct native queries by less than 6.8 × 10⁻⁶. The 54 shared callback points and normals agreed within 5.5 µm and 3.5 × 10⁻⁵ per component. TypeScript and WASM matched on replay, including a checkpoint between the stationary and moving frames.
 
 **Box3D tilted lane 30** illustrates why the extra pass keeps the conservative hit. Both the standalone native query and the recorded step missed a spinning capsule, which finished at X = 0.65 m. At fraction 184/256 the native shape distance query measured 7.496 mm of penetration, beyond the 5 mm target. PhysJS clipped the capsule at fraction 0.7043954 and X = 0.0883513 m with either setting. Including this different decision gives a maximum X difference of 0.562 m.
+
+#### Fast impacts on segments and triangles
+
+For recorded surfaces combine `toiRefinement: 'box'` with `sweepOrder: 'box'` to follow the original proxy order. A candidate at the current stop fraction can share an endpoint or triangle edge with an earlier candidate. If the full geometry confirms a tie within the Box tolerance band, the earlier candidate keeps the stop. A genuinely earlier hit can still replace it, so a callback may see several improving candidates from different shape IDs.
+
+For a projectile approaching a chain, Box2D checks its starting side and approach before casting. This path lets an exposed endpoint stop a fast body even if a ghost vertex suggests a continuation. Standalone segments remain two-sided. Ordinary PhysJS sweeps and discrete manifolds keep their [chain ownership rules](COLLIDERS.md). Box3D rejects back approaches to wound mesh and height-field triangles. The optional pass visits the stored face indices of each standalone mesh or terrain in order, skipping any holes. Compounds retain their grouped traversal. These rules do not reproduce every compound hierarchy or grazing tie.
+
+The [surface tests](../../functions/tests/box-surface-toi.test.ts) cover [new worlds](../../functions/tests/fixtures/edge-impact-0.csv) and [populated images](../../functions/tests/fixtures/edge-impact-1.csv) with translating and rotating targets. Each recording fires 40 projectiles at 95 m/s. Position and angular errors refer to the end of the 20 ms shot.
+
+| Engine | Native stops in new and populated scenes | Stops with default refinement | Stops with Box refinement | Maximum refined X error |
+| --- | ---: | ---: | ---: | ---: |
+| Box2D 3.2.0 | 33 + 33 | 26 + 26 | 33 + 33 | 2.63 µm |
+| Box3D 0.1.0 | 32 + 33 | 32 + 32 | 32 + 33 | 14.35 µm |
+
+Both steppers matched all 160 decisions and all 133 callback entries, including the shape IDs and order within each shot. Callback points agreed within 8 µm per component, normals within 9 × 10⁻⁵ and angles within 5.4 µrad. The native callback lists the target first. A restored PhysJS chain can have a higher handle than its projectile, so compare the shape IDs before orienting the normal. The [populated Box3D fixture](../../functions/tests/fixtures/edge-impact-1.b3rec) omits redundant in-process geometry addresses. The registry retains the meshes, hulls and terrain.
+
+[Box3D lane 7](../../functions/tests/fixtures/edge-graze.csv) in the moving scene illustrates an extra hit. A separate world supplied the projectile's unobstructed end pose. Across 4,097 native distance samples per triangle, the smallest sampled gap was 5.294 mm. The native step and the direct query against triangle 3 both stopped at fraction 0.795797348, with a gap of 5.767 mm. The optional refinement admits this closing witness while the default sweep continues through the lane.
+
+A separate [clearance sweep](../../functions/tests/fixtures/edge-tangent.csv) moves boxes horizontally past the upper edge of each surface. The nominal vertical gap grows from 5.05 mm to 6.41 mm in steps of 0.08 mm. The planar search includes the extra 1.25 mm band. Box2D and the optional replay both stop 16 of 18 shots. The last stop has a vertical normal and zero closing speed within roundoff. Its X coordinate differs by 8 µm between the two implementations. Box3D mesh sweeps retain tighter candidate bounds and both implementations let all 18 shots pass. The default replay lets all 36 shots pass.
 
 ### Deferred impacts
 

@@ -47,7 +47,7 @@ export interface VehicleAntiRollOptions {
   /** Twist stiffness in N m/rad and viscous damping in N m s/rad. */
   readonly stiffness: number;
   readonly damping: number;
-  /** Fraction from lower pivot to ball or rear arm pivot midpoint to carrier in (0,1]. Omit to load the hub centre. */
+  /** Fraction from lower pivot, rear arm pivot or axle centre to outer joint in (0,1]. Omit to load the hub centre. */
   readonly pickup?: number;
 }
 
@@ -116,7 +116,7 @@ export interface VehicleShockState {
 export function checkedAxles(s: VehicleSuspensionOptions) {
   const pickup = (x: number | undefined, rear = false) => {
     if (x === undefined) return {};
-    if (!s.wishbone && !(rear && s.rearTrailingArm))
+    if (!s.wishbone && !(rear && (s.rearTrailingArm || s.rearLeafAxle)))
       throw new RangeError('lower arm pickup requires a wishbone');
     if (scalar('arm pickup', x) > 1) throw new RangeError('arm pickup exceeds one');
     return { pickup: x };
@@ -170,10 +170,19 @@ export function checkedAxles(s: VehicleSuspensionOptions) {
   };
 }
 
-// Interpolate along the physical arm so both a raised ball and a displaced eye
-// use the same material point throughout suspension travel.
+// Follow the material point on the selected arm or beam throughout travel.
 function attachment(world: World, s: VehicleStrut, fraction?: number) {
   if (fraction === undefined) return { body: s.body, point: bodyPose(world, s.body).position };
+  if (s.leafAxle) {
+    const { body, carrier } = s.leafAxle;
+    return {
+      body,
+      point: pointToWorld(
+        bodyPose(world, body),
+        scale(getJoint(world, carrier)!.localAnchorA, fraction)
+      ),
+    };
+  }
   const { body, pivot, ball } = s.trailingArm
     ? { ...s.trailingArm, ball: s.trailingArm.carrier }
     : s.wishbone!.lower;
@@ -196,7 +205,7 @@ export function mountAxles(
   const { shock, antiRoll } = s;
   if (shock)
     for (const [i, strut] of struts.entries()) {
-      if (strut.trailingArm) continue;
+      if (strut.trailingArm || strut.leafAxle) continue;
       const { body, point } = attachment(world, strut, shock.pickup);
       const [x, y, z] = shock.offset;
       const offset = directionToWorld(pose, [i % 2 ? x! : -x!, y!, z!]);
@@ -291,8 +300,10 @@ export function checkAxles(
   if (!suspension.shock && !suspension.antiRoll) return;
   for (const [i, strut] of struts.entries()) {
     const target = (pickup?: number) =>
-      pickup === undefined ? strut.body : (strut.trailingArm?.body ?? strut.wishbone!.lower.body);
-    if (suspension.shock && !strut.trailingArm) {
+      pickup === undefined
+        ? strut.body
+        : (strut.trailingArm?.body ?? strut.leafAxle?.body ?? strut.wishbone!.lower.body);
+    if (suspension.shock && !strut.trailingArm && !strut.leafAxle) {
       const shock = strut.shock === undefined ? undefined : getJoint(world, strut.shock);
       if (
         shock?.type !== 'distance' ||

@@ -112,6 +112,7 @@ export type {
   VehicleTrailingArm,
   VehicleTrailingArmState,
 } from './vehicle-trailing';
+export type { VehicleLeafAxleOptions, VehicleLeafAxle, VehicleLeafAxleState } from './vehicle-leaf';
 export type { VehicleTreadState, VehicleTreadStrip } from './vehicle-tread';
 export type { VehicleCardan, VehicleCardanOptions, VehicleCardanState } from './vehicle-cardan';
 
@@ -479,11 +480,12 @@ export function createVehicle(world: World, chassis: BodyHandle, options: Vehicl
       options.tireContact === 'fourPoint' ||
       options.camber !== undefined ||
       options.suspension?.wishbone !== undefined ||
-      options.suspension?.rearTrailingArm !== undefined) &&
+      options.suspension?.rearTrailingArm !== undefined ||
+      options.suspension?.rearLeafAxle !== undefined) &&
     (!hasTread(options.tire) || options.tire.width === undefined)
   )
     throw new RangeError(
-      'camber, wishbone, trailing arm, four-point and envelope contact require TMeasy, TMsimple, PAC89, PAC02 or Chrono Fiala tire width'
+      'camber, wishbone, rear arm or beam, four-point and envelope contact require TMeasy, TMsimple, PAC89, PAC02 or Chrono Fiala tire width'
     );
   if (
     options.tireIntegration !== undefined &&
@@ -556,7 +558,7 @@ export function createVehicle(world: World, chassis: BodyHandle, options: Vehicl
     const suspension =
       options.suspension === undefined
         ? undefined
-        : checkedSuspension(options.suspension, options.restLength);
+        : checkedSuspension(options.suspension, options.restLength, options.track);
     const state = {
       wheelSpeeds: initialSpeeds(world, chassis, options),
       wheelAngles: new Float64Array(4),
@@ -780,7 +782,9 @@ function inertialWheels(
   const spindle = (wheel: WheelCommand, i: number) => {
     const strut = vehicle.struts?.[i];
     const upright =
-      strut?.wishbone || strut?.tieRod || strut?.trailingArm ? bodyPose(world, strut.body) : pose;
+      strut?.wishbone || strut?.tieRod || strut?.trailingArm || strut?.leafAxle
+        ? bodyPose(world, strut.body)
+        : pose;
     const wheelDown = upright === pose ? down : directionToWorld(upright, [0, -1, 0]);
     const heading = directionToWorld(upright, wheel.forward);
     const tilt = o.camber?.[i] ?? 0;
@@ -1027,7 +1031,12 @@ function inertialWheels(
         const supported =
           mass / 4 +
           (strut?.tieRod ? frontMass : 0) +
-          (strut ? suspensionBodies(strut).reduce((sum, b) => sum + getMass(world, b), 0) : 0);
+          (strut
+            ? suspensionBodies(strut).reduce(
+                (sum, b) => sum + (b === strut.leafAxle?.body ? 0.5 : 1) * getMass(world, b),
+                0
+              )
+            : 0);
         const response = dt * (1 / supported + 4 * roadInverse);
         const tm = hasTread(model)
           ? prepareTread(
@@ -1353,25 +1362,31 @@ export function applyVehicle(
     // with its carrier even while the servo lags the driver's request.
     const strut = vehicle.struts?.[i];
     const frame =
-      strut?.wishbone || strut?.tieRod || strut?.trailingArm ? bodyPose(world, strut.body) : pose;
-    const angle = strut?.trailingArm
-      ? trailingHeading(pose, frame)
-      : strut?.tieRod
-        ? wheelHeading(pose, frame)
-        : front
-          ? Math.atan2(o.wheelbase * curvature, 1 - x * curvature)
-          : 0;
+      strut?.wishbone || strut?.tieRod || strut?.trailingArm || strut?.leafAxle
+        ? bodyPose(world, strut.body)
+        : pose;
+    const angle =
+      strut?.trailingArm || strut?.leafAxle
+        ? trailingHeading(pose, frame)
+        : strut?.tieRod
+          ? wheelHeading(pose, frame)
+          : front
+            ? Math.atan2(o.wheelbase * curvature, 1 - x * curvature)
+            : 0;
     const forward =
-      strut?.trailingArm || strut?.tieRod ? [0, 0, 1] : [Math.sin(angle), 0, Math.cos(angle)];
+      strut?.trailingArm || strut?.leafAxle || strut?.tieRod
+        ? [0, 0, 1]
+        : [Math.sin(angle), 0, Math.cos(angle)];
     const hub = pointToWorld(pose, [x, o.anchorY - o.restLength, anchor[2]!]);
     const velocity = vehicle.struts
       ? getLinearVelocity(world, vehicle.struts[i]!.body)
       : velocityAtPoint(world, chassis, hub);
     // Arm pitch turns the carrier about the bearing. Project the rolling
     // direction into the chassis plane so bump velocity alone adds no road speed.
-    const rollingDirection = strut?.trailingArm
-      ? directionToWorld(pose, [Math.sin(angle), 0, Math.cos(angle)])
-      : directionToWorld(frame, forward);
+    const rollingDirection =
+      strut?.trailingArm || strut?.leafAxle
+        ? directionToWorld(pose, [Math.sin(angle), 0, Math.cos(angle)])
+        : directionToWorld(frame, forward);
     const speed = dot(velocity, rollingDirection);
     const share = (front ? o.frontDrive : 1 - o.frontDrive) / 2;
     const brakeShare = (front ? o.frontBrake : 1 - o.frontBrake) / 2;

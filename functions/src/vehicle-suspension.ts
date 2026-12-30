@@ -16,6 +16,15 @@ import {
   type VehicleTrailingArmOptions,
   type VehicleTrailingArmState,
 } from './vehicle-trailing';
+import {
+  checkedLeafAxle,
+  checkLeafAxle,
+  mountLeafAxle,
+  leafAxleState,
+  type VehicleLeafAxle,
+  type VehicleLeafAxleOptions,
+  type VehicleLeafAxleState,
+} from './vehicle-leaf';
 import { columnBodies } from './vehicle-column';
 import { fields, scalar } from './continuum/common';
 import { PendingLoads, requireEnabledChassis } from './dynamics/pending-loads';
@@ -102,6 +111,8 @@ export interface VehicleSuspensionOptions {
   readonly wishbone?: VehicleWishboneOptions;
   /** Replace rear guides or rear wishbones and shocks with two independent swept arms and their own coilovers. */
   readonly rearTrailingArm?: VehicleTrailingArmOptions;
+  /** Couple both rear carriers on a single sprung beam. Mutually exclusive with rearTrailingArm. */
+  readonly rearLeafAxle?: VehicleLeafAxleOptions;
   /** Replace the guided spring by an axial spring-damper between two physical eyes. */
   readonly shock?: VehicleShockOptions;
   /** Independent settings for the front and rear torsion bars. */
@@ -116,6 +127,7 @@ export interface VehicleStrut {
   readonly joint: JointHandle;
   readonly wishbone?: VehicleWishbone;
   readonly trailingArm?: VehicleTrailingArm;
+  readonly leafAxle?: VehicleLeafAxle;
   /** Optional axial spring-damper joint, separate from the travel guide. */
   readonly shock?: JointHandle;
   readonly antiRoll?: VehicleAntiRollArm;
@@ -144,11 +156,17 @@ export interface VehicleSuspensionState extends VehicleStrut {
   readonly linkage?: VehicleWishboneState;
   /** Rear arm motion, alignment and reactions at both attachments. */
   readonly trailing?: VehicleTrailingArmState;
+  /** Shared axle motion, guide reactions and this hub attachment. */
+  readonly leaf?: VehicleLeafAxleState;
   /** Offset spring-damper kinematics and reaction, if configured. */
   readonly damper?: VehicleShockState;
 }
 
-export function checkedSuspension(input: VehicleSuspensionOptions, restLength: number) {
+export function checkedSuspension(
+  input: VehicleSuspensionOptions,
+  restLength: number,
+  track: number
+) {
   fields('vehicle suspension', input, [
     'unsprungMass',
     'inertia',
@@ -158,10 +176,13 @@ export function checkedSuspension(input: VehicleSuspensionOptions, restLength: n
     'stops',
     'wishbone',
     'rearTrailingArm',
+    'rearLeafAxle',
     'shock',
     'antiRoll',
     'steering',
   ]);
+  if (input.rearTrailingArm !== undefined && input.rearLeafAxle !== undefined)
+    throw new RangeError('choose either rear trailing arms or a leaf axle');
   const inertia = Object.freeze(
     readValue('carrier inertia', input.inertia, { components: 3, rule: 'positive' })
   );
@@ -193,6 +214,9 @@ export function checkedSuspension(input: VehicleSuspensionOptions, restLength: n
     ...(input.rearTrailingArm !== undefined && {
       rearTrailingArm: checkedTrailingArm(input.rearTrailingArm),
     }),
+    ...(input.rearLeafAxle !== undefined && {
+      rearLeafAxle: checkedLeafAxle(input.rearLeafAxle, track, initialLength),
+    }),
     ...checkedAxles(input),
     ...(input.steering !== undefined && { steering: checkedSteering(input.steering) }),
   });
@@ -214,6 +238,9 @@ export function mountStruts(
   const enabled = isBodyEnabled(world, chassis);
   const saved = snapshot(world);
   try {
+    const leaf = s.rearLeafAxle
+      ? mountLeafAxle(world, chassis, pose, o, s.initialLength, s.rearLeafAxle)
+      : undefined;
     const struts: VehicleStrut[] = Array.from({ length: 4 }, (_, i) => {
       const x = ((i % 2 === 0 ? -1 : 1) * o.track) / 2,
         z = ((i < 2 ? 1 : -1) * o.wheelbase) / 2;
@@ -231,7 +258,7 @@ export function mountStruts(
         linearVelocity: velocityAtPoint(world, chassis, position),
         angularVelocity,
       });
-      const rear = i >= 2 ? s.rearTrailingArm : undefined;
+      const rear = i >= 2 && !!(s.rearTrailingArm || leaf);
       if (rear || s.wishbone || knuckle) {
         // Two balls locate a wishbone upright. Otherwise use a cylindrical
         // guide on the kingpin. A tie rod determines yaw wherever fitted.
@@ -263,13 +290,15 @@ export function mountStruts(
             },
           },
         });
-        // The arm locates the rear carrier. Only the projected travel
-        // bounds and optional buffers use the chassis-down coordinate.
-        if (rear)
+        // With an arm or a beam the chassis-down coordinate controls
+        // only projected travel limits and optional buffers.
+        if (rear && leaf)
+          return Object.freeze({ body, joint, ...leaf(body, position, Math.sign(x)) });
+        if (rear && s.rearTrailingArm)
           return Object.freeze({
             body,
             joint,
-            ...mountTrailingArm(world, chassis, body, pose, localHub, rear),
+            ...mountTrailingArm(world, chassis, body, pose, localHub, s.rearTrailingArm),
           });
         if (!s.wishbone) return Object.freeze({ body, joint });
         const wishbone = mountWishbone(world, chassis, body, pose, pivot, s.wishbone);
@@ -311,15 +340,15 @@ export function checkStruts(world: World, vehicle: Vehicle, active = false) {
   if (!vehicle.struts) return;
   checkSteering(world, vehicle, active);
   checkAxles(world, vehicle.chassis, vehicle.options.suspension!, vehicle.struts, active);
-  for (const { body, joint, wishbone, tieRod, trailingArm, shock } of vehicle.struts) {
+  for (const { body, joint, wishbone, tieRod, trailingArm, leafAxle, shock } of vehicle.struts) {
     const record = getJoint(world, joint);
-    const drive =
-      trailingArm || wishbone || tieRod ? record?.axisControls?.LinX?.motor : record?.servo;
+    const generic = trailingArm || leafAxle || wishbone || tieRod;
+    const drive = generic ? record?.axisControls?.LinX?.motor : record?.servo;
     if (
-      record?.type !== (trailingArm || wishbone || tieRod ? 'generic' : 'prismatic') ||
+      record?.type !== (generic ? 'generic' : 'prismatic') ||
       record.bodyA !== vehicle.chassis ||
       record.bodyB !== body ||
-      (trailingArm || vehicle.options.suspension?.shock
+      (trailingArm || leafAxle || vehicle.options.suspension?.shock
         ? drive || record.motor
         : drive?.target === undefined) ||
       getBodyType(world, body) !== 'dynamic'
@@ -330,14 +359,15 @@ export function checkStruts(world: World, vehicle: Vehicle, active = false) {
       (record.axisControls?.AngX || record.lockedAxes !== (wishbone ? 0 : cylinderMask))
     )
       throw new RangeError('steering kingpin is locked or has conflicting controls');
-    if (trailingArm) {
+    if (trailingArm || leafAxle) {
       if (
         record.lockedAxes ||
         Object.keys(record.axisControls ?? {}).length !== 1 ||
         !record.axisControls?.LinX?.limits
       )
-        throw new RangeError('invalid rear arm travel control');
-      checkTrailingArm(world, vehicle.chassis, body, trailingArm, shock, active);
+        throw new RangeError('invalid rear suspension travel control');
+      if (leafAxle) checkLeafAxle(world, vehicle.chassis, body, leafAxle, shock, active);
+      else checkTrailingArm(world, vehicle.chassis, body, trailingArm!, shock, active);
     }
     if (wishbone)
       checkWishbone(
@@ -374,9 +404,10 @@ export function getVehicleSuspensionState(
     const trailing = strut.trailingArm
       ? trailingState(world, pose, body, strut.trailingArm)
       : undefined;
+    const leaf = strut.leafAxle ? leafAxleState(world, body, strut.leafAxle) : undefined;
     const linkage = wishbone ? wishboneState(world, pose, body, wishbone) : undefined;
     const { position, speed } =
-      trailing || wishbone || strut.tieRod
+      leaf || trailing || wishbone || strut.tieRod
         ? getJointAxisCoordinate(world, joint, 'LinX')
         : getJointCoordinate(world, joint);
     const record = getJoint(world, joint)!;
@@ -386,6 +417,7 @@ export function getVehicleSuspensionState(
     const damper = strut.shock !== undefined ? shockState(world, strut.shock, speed) : undefined;
     const shockAxis = damper && unit(sub(damper.pickup, damper.mount));
     let total = linkage ? add(force, add(linkage.upper.ballForce, linkage.lower.ballForce)) : force;
+    if (leaf) total = add(total, leaf.carrierForce);
     if (trailing) total = add(total, trailing.carrierForce);
     if (strut.tieRod) total = add(total, getJointReaction(world, strut.tieRod.joint).force);
     if (damper && getJoint(world, strut.shock!)!.bodyB === body) total = add(total, damper.force);
@@ -415,6 +447,7 @@ export function getVehicleSuspensionState(
       ...(damper && { damper }),
       ...(linkage && { linkage }),
       ...(trailing && { trailing }),
+      ...(leaf && { leaf }),
     };
   });
 }
@@ -438,9 +471,16 @@ export function getVehicleAntiRollState(
   };
 }
 
-export function suspensionBodies({ body, wishbone, antiRoll, trailingArm }: VehicleStrut) {
+export function suspensionBodies({
+  body,
+  wishbone,
+  antiRoll,
+  trailingArm,
+  leafAxle,
+}: VehicleStrut) {
   const bodies = wishbone ? [body, wishbone.upper.body, wishbone.lower.body] : [body];
   if (trailingArm) bodies.push(trailingArm.body);
+  if (leafAxle) bodies.push(leafAxle.body);
   if (antiRoll) bodies.push(antiRoll.body);
   return bodies;
 }
@@ -453,8 +493,8 @@ export function setVehicleEnabled(world: World, vehicle: Vehicle, enabled: boole
     for (const body of columnBodies(vehicle.rack.column)) setBodyEnabled(world, body, enabled);
   }
   if (vehicle.rack) setBodyEnabled(world, vehicle.rack.body, enabled);
-  for (const strut of vehicle.struts ?? [])
-    for (const body of suspensionBodies(strut)) setBodyEnabled(world, body, enabled);
+  for (const body of new Set(vehicle.struts?.flatMap(suspensionBodies)))
+    setBodyEnabled(world, body, enabled);
 }
 
 /** Retire the controller's suspension bodies and their joints, keeping the chassis. */
@@ -465,8 +505,7 @@ export function detachVehicleSuspension(world: World, vehicle: Vehicle) {
     for (const body of columnBodies(vehicle.rack.column).reverse()) removeBody(world, body);
   }
   if (vehicle.rack) removeBody(world, vehicle.rack.body);
-  for (const strut of vehicle.struts)
-    for (const body of suspensionBodies(strut)) removeBody(world, body);
+  for (const body of new Set(vehicle.struts.flatMap(suspensionBodies))) removeBody(world, body);
 }
 
 /** Read physical wheel headings, tie-rod reactions and equivalent pinion torque. */

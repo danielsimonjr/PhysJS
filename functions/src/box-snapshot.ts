@@ -44,6 +44,7 @@ import {
   checkSweepOrder,
   checkBoxContactSubscriptions,
   checkContactCallbacks,
+  checkBoxRecycling,
   Payload,
   replayBoxCommands,
   type BoxReplayOptions,
@@ -1192,7 +1193,8 @@ function restore(
   directed = false,
   sweepCallbacks = false,
   historicalMisses = false,
-  admission = false
+  admission = false,
+  recycling = false
 ) {
   const { pendingSplit, ...config } = configuration(r);
   const bodyPool = r.pool(),
@@ -1340,7 +1342,8 @@ function restore(
     graphColors,
     meshPairs,
     overflowContacts,
-    reportContactEvents
+    reportContactEvents,
+    recycling
   );
   if (graphColors)
     world.solver[r.planar ? 'box2D' : 'box3D'] = {
@@ -1357,6 +1360,7 @@ function restore(
     ? {
         pairs,
         bounds: contactBounds(r, world, planarBounds, proxyState, shapeIds, shapeParts),
+        ...(recycling && { contactRecycling: 'box' as const }),
       }
     : undefined;
   const discovery =
@@ -1522,6 +1526,7 @@ export function decodeBoxSnapshot(
     | 'cornerPolicy'
     | 'contactSubscriptions'
     | 'contactCallbacks'
+    | 'contactRecycling'
     | 'weldSolver'
     | 'constraintOrder'
     | 'wheelReplay'
@@ -1551,6 +1556,7 @@ export function decodeBoxSnapshot(
     throw new RangeError('Box rotation integration requires semi-implicit Euler');
   checkBoxContactSubscriptions(options.contactSubscriptions);
   const admission = checkContactCallbacks(options);
+  const recycling = checkBoxRecycling(options);
   checkSensorTiming(options.sensorTiming, options.sensorCallbacks);
   const historicalMisses = checkSensorMissReplay(options, dims);
   checkSweepOrder(options);
@@ -1585,12 +1591,14 @@ export function decodeBoxSnapshot(
       options.sensorCallbacks === 'box',
       options.sweepCallbacks === 'box' || historicalMisses,
       historicalMisses,
-      admission
+      admission,
+      recycling
     );
     return {
       ...initial,
       ...(options.toiRefinement !== undefined && { toiRefinement: options.toiRefinement }),
       ...(admission && { contactCallbacks: 'box' as const }),
+      ...(recycling && { contactRecycling: 'box' as const }),
       ...(options.sensorCallbacks !== undefined && { sensorCallbacks: options.sensorCallbacks }),
       ...(options.sensorMissReplay !== undefined && { sensorMissReplay: options.sensorMissReplay }),
       ...(options.sweepCallbacks !== undefined && { sweepCallbacks: options.sweepCallbacks }),
@@ -1645,6 +1653,7 @@ export function replayBoxRecording(
     | 'sleepOrder'
     | 'contactSubscriptions'
     | 'contactCallbacks'
+    | 'contactRecycling'
     | 'customFilter'
     | 'frictionCallback'
     | 'restitutionCallback'

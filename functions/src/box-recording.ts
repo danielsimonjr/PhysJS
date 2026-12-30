@@ -249,6 +249,9 @@ export interface BoxReplayOptions {
   /** 'box' samples the custom filter once when allocating a solid contact.
    * Requires ordered constraints and creation-time contact subscriptions. */
   readonly contactCallbacks?: 'detection' | 'box';
+  /** 'box' keeps previously solved convex contacts through short axial gaps.
+   * Requires ordered constraints and creation-time contact subscriptions. */
+  readonly contactRecycling?: 'conservative' | 'box';
   /** Padded proxies and latched switches from a native image or retained frame. */
   readonly contactState?: BoxContactState;
   /** Also apply the Box contact model in recordings with default contact tuning. */
@@ -531,6 +534,26 @@ export function checkContactCallbacks(
   if (enabled && (options.constraintOrder !== 'box' || options.contactSubscriptions !== 'creation'))
     throw new RangeError(
       'Box contact callbacks require ordered constraints and creation-time subscriptions'
+    );
+  return enabled;
+}
+
+export function checkBoxRecycling(
+  options: Pick<
+    BoxReplayOptions,
+    'contactRecycling' | 'contactState' | 'contactSubscriptions' | 'constraintOrder'
+  >
+) {
+  const saved = options.contactState?.contactRecycling;
+  const mode = options.contactRecycling;
+  if (saved !== undefined && (saved !== 'box' || mode === 'conservative'))
+    throw new RangeError('inconsistent Box recycling checkpoint');
+  if (mode !== undefined && mode !== 'box' && mode !== 'conservative')
+    throw new RangeError('invalid Box contact recycling');
+  const enabled = (mode ?? saved) === 'box';
+  if (enabled && (options.constraintOrder !== 'box' || options.contactSubscriptions !== 'creation'))
+    throw new RangeError(
+      'Box contact recycling requires ordered constraints and creation-time subscriptions'
     );
   return enabled;
 }
@@ -1323,6 +1346,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
       : undefined;
   checkSensorTiming(options.sensorTiming, options.sensorCallbacks);
   const admission = checkContactCallbacks(options);
+  const recycling = checkBoxRecycling(options);
   const directed = options.sensorCallbacks === 'box';
   const custom = options.customFilter;
   const sensorFilter = directed
@@ -1390,7 +1414,8 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
           accepts,
           options.contactState,
           discovery,
-          admission ? { filters: shapeFilters, custom } : undefined
+          admission ? { filters: shapeFilters, custom } : undefined,
+          recycling
         )
       : undefined;
   // Ordered playback can retain physical allocations without requesting
@@ -1508,7 +1533,10 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
     options.explosionScales
   );
   const advance = options.advance ?? step;
-  const patches = world.dims === 3 ? boxPatchMixer(shapeFilters, surfaces, mixed) : undefined;
+  const patches =
+    world.dims === 3
+      ? boxPatchMixer(shapeFilters, surfaces, mixed, contacts?.separation?.projected)
+      : undefined;
   const substep: typeof step = (destination, dt, timing) => {
     if (destination === world && (contacts || mixed)) {
       transitions?.prepare(afterFrame + 1);
@@ -2030,6 +2058,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
     subscriptionHistory,
     contactHistory,
     ...(admission && { contactCallbacks: 'box' as const }),
+    ...(recycling && { contactRecycling: 'box' as const }),
     contactImpulseHistory,
     ...(options.reportHitEvents !== undefined && { reportHitEvents: options.reportHitEvents }),
     hitEvents: hits?.events ?? ([] as BoxHitEvent[]),

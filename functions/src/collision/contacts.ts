@@ -349,11 +349,19 @@ export function planContacts(
         );
       }
     }
+    const added = next && held?.separation ? held.separation.update(manifolds, next) : 0;
+    let pairs = candidates.length;
+    if (added) {
+      // Both broadphase boxes have padding. Some retained gaps were
+      // tested and others fell outside both boxes. Count each pair once.
+      const tested = new Set(candidates.map(([a, b]) => a + ':' + b));
+      for (const m of manifolds) if (!tested.has(m.colliderA + ':' + m.colliderB)) pairs++;
+    }
     return {
       manifolds,
       next,
-      recycled: hits.size,
-      pairs: broadphase.length,
+      recycled: hits.size + added,
+      pairs,
       ...(passive && { passive }),
       ...(cache && { simplices: cache.finish() }),
       ...(held && { allocated: held.allocation() }),

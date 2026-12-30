@@ -11,6 +11,8 @@ import {
   ActiveCollisionTypes,
   BODY_TYPES,
   type Aabb,
+  type CachedManifold,
+  type ContactManifold,
   type ColliderHandle,
   type BodyHandle,
   type ColliderRecord,
@@ -160,6 +162,10 @@ export function sweepAndPrune(
 }
 
 export interface RetainedPairs {
+  /** Optional ordered replay of solved contacts beyond the ordinary margin. */
+  readonly separation?: {
+    update(contacts: ContactManifold[], next: Map<string, CachedManifold>): number;
+  };
   policy(a: ColliderHandle, b: ColliderHandle): boolean | undefined;
   allocation(): NonNullable<NonNullable<World['solver']['box3D']>['allocated']>;
 }

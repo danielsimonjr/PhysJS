@@ -672,7 +672,8 @@ function sameMaterial(a: Face, b: Face) {
 export function boxPatchMixer(
   bindings: ReadonlyMap<ColliderHandle, BoxShapeFilter>,
   surfaces: ReadonlyMap<ColliderHandle, BoxSurface>,
-  mixed = false
+  mixed = false,
+  projected?: ReadonlySet<ContactManifold>
 ) {
   return patchMixer(
     (mesh) => {
@@ -686,7 +687,8 @@ export function boxPatchMixer(
     false,
     undefined,
     mixed,
-    mixed
+    mixed,
+    projected
   );
 }
 
@@ -776,7 +778,8 @@ function patchMixer(
   oneSided = false,
   movingGroups?: ReadonlyMap<string, readonly ColliderHandle[]>,
   recycleSolids = false,
-  orderedJoints = false
+  orderedJoints = false,
+  projected?: ReadonlySet<ContactManifold>
 ) {
   return (
     world: World,
@@ -823,7 +826,7 @@ function patchMixer(
             : undefined;
         // Fresh capsule/sphere and sphere/sphere contacts require
         // actual contact in both single and multiple substep paths.
-        if (solids && !held && !admitSpatial(world, contact, 1e-12)) {
+        if (solids && !held && !projected?.has(contact) && !admitSpatial(world, contact, 1e-12)) {
           material[retainedContactPatch] = false;
           overrides.set(contact, material);
           continue;

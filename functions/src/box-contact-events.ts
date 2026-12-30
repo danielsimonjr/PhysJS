@@ -18,6 +18,7 @@ import { getBodyType } from './world/bodies';
 import { boxPadding, containsBox } from './box-proxies';
 import { boxContactFilter, type BoxCustomFilter, type BoxShapeFilter } from './box-filters';
 import type { SpatialDiscovery } from './box-discovery';
+import { BoxSeparation } from './box-recycle';
 import type { BoxSurface } from './box-material';
 
 type Pair = { readonly colliderA: ColliderHandle; readonly colliderB: ColliderHandle };
@@ -39,6 +40,8 @@ export interface BoxContactState {
   readonly filterFrame?: number;
   /** Solid proxy moves in a native image awaiting their first detection. */
   readonly filterMoves?: readonly ColliderHandle[];
+  /** Use the world's contact witnesses to resume separated convex pairs. */
+  readonly contactRecycling?: 'box';
 }
 
 function ordered(a: ColliderHandle, b: ColliderHandle): Pair {
@@ -97,6 +100,7 @@ export class BoxContactEvents {
   private readonly staged = new Map<ColliderHandle, Aabb>();
   private members?: { next: number; size: number; byBody: Map<BodyHandle, ColliderHandle[]> };
 
+  readonly separation?: BoxSeparation;
   private filterFrame = 0;
   private filterMoves: Set<ColliderHandle> | undefined;
 
@@ -110,8 +114,10 @@ export class BoxContactEvents {
     private admission?: {
       filters: ReadonlyMap<ColliderHandle, BoxShapeFilter>;
       custom: BoxCustomFilter | undefined;
-    }
+    },
+    recycling = false
   ) {
+    if (recycling) this.separation = new BoxSeparation(world);
     this.group();
     if (!initial) return;
     for (const [h, b] of initial.bounds) {
@@ -327,6 +333,7 @@ export class BoxContactEvents {
     return {
       bounds: this.bounds,
       pairs,
+      ...(this.separation && { contactRecycling: 'box' as const }),
       ...(this.admission && { filterFrame: this.filterFrame }),
       ...(this.filterMoves && { filterMoves: [...this.filterMoves] }),
     };
@@ -340,6 +347,7 @@ export class BoxContactEvents {
       records = world.colliders.byHandle;
     const graph = orderedStep ? (world.solver.box2D ?? world.solver.box3D) : undefined;
     const ended = graph?.ended;
+    this.separation?.surviving.clear();
     const moved = this.filterMoves ?? new Set<ColliderHandle>();
     this.filterMoves = undefined;
     const candidates: Pair[] | undefined = this.admission ? [] : undefined;
@@ -399,6 +407,7 @@ export class BoxContactEvents {
           if (moved.has(h) || moved.has(other)) candidates.push(pair);
           continue;
         }
+        if (previous) this.separation?.surviving.add(key);
         pairs.set(key, previous ?? { ...pair, enabled: requested(h) || requested(other) });
       }
       tree.upsert(h, fat);

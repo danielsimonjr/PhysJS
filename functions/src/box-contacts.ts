@@ -1,5 +1,6 @@
 /** Restore ongoing pairs and solver impulses from trusted native Box snapshots. */
 import { quaternionMultiply } from '@danielsimonjr/mathts-functions';
+import { seedBoxManifold } from './box-recycle';
 import { meshRestOffset } from './box-patch';
 import type { BoxContactState } from './box-contact-events';
 import type { BoxBodyFrame } from './box-mass';
@@ -181,7 +182,8 @@ export function restoreContacts(
   graphColors?: Map<string, number>,
   meshPairs?: Map<string, readonly [ColliderHandle, ColliderHandle]>,
   serial?: string[],
-  reportContactEvents = false
+  reportContactEvents = false,
+  recycling = false
 ) {
   const pairs: BoxContactState['pairs'][number][] = [];
   let serialCount = 0;
@@ -294,6 +296,15 @@ export function restoreContacts(
     for (let m = 0; m < c.count; m++) {
       const offset = start + 268 * m;
       const impulses = unpack(r, offset, frames, world, pair, reverse, inverseSubstep, mesh);
+      if (recycling && !slots && !mesh && c.count === 1)
+        seedBoxManifold(
+          world,
+          pair,
+          frames[reverse ? 1 : 0],
+          frames[reverse ? 0 : 1],
+          impulses,
+          (index) => -r.atOffset(offset + (r.planar ? 48 + index * 44 : 28 + index * 56)).number()
+        );
       for (const [index, point] of impulses.entries()) {
         const owner = target(offset + 56 * index);
         if (owner.reverse !== reverse) throw new RangeError('inconsistent contact order');

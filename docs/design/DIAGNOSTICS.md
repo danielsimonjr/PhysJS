@@ -409,6 +409,30 @@ Pass the same three options to `decodeBoxSnapshot` for a populated recording. Wi
 
 [Native traces](../../functions/tests/fixtures/ordered-transitions.txt) cover 81 frames in seven recordings from Box2D 3.2.0 and Box3D 0.1.0. At a 16 mm gap the first circle pair began touching in Box2D. The corresponding spheres waited for overlap in Box3D. The capsule pairs in both engines stayed active across sleep at a 14 mm gap. Two bodies were disabled and one re-enabled before the third detection in the eight-lane controls. The two ends in command order preceded the lower-numbered slots that ended during detection. A [spatial capsule](../../functions/tests/fixtures/ordered-transitions-2.b3rec) crossed a two-triangle seam without a duplicate transition. The [TypeScript and WASM tests](../../functions/tests/box-transitions.test.ts) compare every slot, shape ID and transition in sequence across both empty and populated starts and checkpoint restores. They match 102 begins, 46 retained ends and 41 destroyed ends.
 
+#### Retaining a contact across a short gap
+
+Use `contactRecycling: 'box'` for ordered playback of previously solved convex contacts through short separations. This requires `constraintOrder: 'box'` and `contactSubscriptions: 'creation'`. It can change motion. A held contact may limit a closing speed before the pair comes within the ordinary 2 cm contact margin. Scene queries continue to use current geometry. The default `'conservative'` leaves the usual detection range unchanged.
+
+```ts
+const result = replayBoxRecording(bytes, {
+  constraintOrder: 'box',
+  contactSubscriptions: 'creation',
+  contactRecycling: 'box',
+  reportContactEvents: true,
+  reportContactImpulses: true,
+})
+```
+
+The Box2D and Box3D contact recycling algorithms in `b2CollideTask` and `b3CollideTask` use motion relative to the last full manifold calculation. PhysJS keeps that reference through successive separations. It requires both bodies to allow recycling, the same allocated pair to survive and the preceding ordered graph to contain that contact. The relative translation must be strictly below the recorded recycle distance, initially 5 cm. A zero distance disables recycling. Warm starting can be turned off independently. A pre-solve veto still takes precedence.
+
+For loaded starts, pass the same options to `decodeBoxSnapshot`. The importer uses the stored rotations, anchor offsets and base separations to reconstruct the original relative pose even when recording starts partway through a separation. Save the world and its matching `contactHistory` entry. Passing this entry back as `contactState` implies the same replay mode. The world snapshot contains the reference witnesses.
+
+[TypeScript and WASM tests](../../functions/tests/box-separation.test.ts) compare the [Box2D 3.2.0](../../functions/tests/fixtures/separated-b2.csv) and [Box3D 0.1.0](../../functions/tests/fixtures/separated-b3.csv) results, including populated images, [disabled recycling](../../functions/tests/fixtures/separated-fresh-b2.csv) and [disabled warm starting](../../functions/tests/fixtures/separated-cold-b3.csv). A 0.25 m ball approached a ball or capsule of the same radius at 6 m/s across a 39 mm gap. With a retained contact it stopped at X = 0.5 m in one 10 ms step. With recycling off it reached 0.479 m. In the free-motion lanes, reversing at −8 m/s after three steps of 1.5 m/s outward travel gave X = 0.5 m and 0 m/s with retention, versus 0.464 m and −8 m/s without it.
+
+Across eight recordings, both backends matched all 165 contact transitions and identified the same 182 active point samples. Maximum errors were below 0.05 µm in X, 0.5 µm/s in speed and 0.00006 N s in final normal impulse. The three-substep control compares the last relaxed impulse. The mode also recovers the four transition differences in the [alternating filter experiment](#filtering-a-solid-pair-once).
+
+This extension covers convex solids translating along the contact normal. A turn or lateral slip beyond numerical tolerance falls back to ordinary detection. It excludes sensors, chain segments, triangle patches and skinned or voxel colliders. A sleeping pair without an active graph entry also depends on ordinary detection at wake. Multi-point clipping, tangential friction, changes to material settings and native contact switches edited during a contact can still differ. No previously absent contact is created beyond the normal detection range.
+
 ### Shape and query filters
 
 Replay preserves unsigned 64-bit `categoryBits` and `maskBits` as bigints. A pair normally requires each mask to include a category of the other shape. An equal, nonzero signed `groupIndex` overrides this test for contacts. Positive groups permit collision and negative groups exclude it. Sensor discovery also checks the sensor mask against the visitor category. Queries always check both masks and ignore group overrides. Explosions check only the target category against the blast mask.

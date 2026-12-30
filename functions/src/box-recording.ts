@@ -168,6 +168,9 @@ export interface BoxReplayOptions {
   /** 'physical' applies the cached motor impulse once. Ordered Box3D replay can
    * reproduce 0.1.0's extra impulse, which can exceed the motor torque cap. */
   readonly wheelReplay?: 'physical' | 'box3d-0.1.0';
+  /** Include Box3D 0.1.0 getter vectors in ordered replay joint checkpoints.
+   * For physical forces and torques use getJointReaction instead. */
+  readonly reportJointReactions?: boolean;
   /** Record native and physically transferred normal impulses on ordered frames. */
   readonly reportContactImpulses?: boolean;
   /** Normalized Euler for native turns or the default exponential map. */
@@ -500,6 +503,7 @@ export function checkBoxOrder(
     BoxReplayOptions,
     | 'constraintOrder'
     | 'wheelReplay'
+    | 'reportJointReactions'
     | 'weldSolver'
     | 'rotationIntegration'
     | 'continuousResponse'
@@ -507,6 +511,13 @@ export function checkBoxOrder(
   >,
   dims: 2 | 3
 ) {
+  if (
+    options.reportJointReactions !== undefined &&
+    typeof options.reportJointReactions !== 'boolean'
+  )
+    throw new RangeError('invalid Box joint reaction setting');
+  if (options.reportJointReactions && (dims !== 3 || options.constraintOrder !== 'box'))
+    throw new RangeError('joint reaction reports require ordered Box3D replay');
   const { wheelReplay } = options;
   if (wheelReplay !== undefined && wheelReplay !== 'physical' && wheelReplay !== 'box3d-0.1.0')
     throw new RangeError('invalid wheel replay setting');
@@ -1062,7 +1073,12 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
     options.pendingWorldInertia
   );
   for (const handle of bodies.values()) masses.sync(handle);
-  const joints = new BoxJoints(world, masses.frames, options.wheelReplay === 'box3d-0.1.0');
+  const joints = new BoxJoints(
+    world,
+    masses.frames,
+    options.wheelReplay === 'box3d-0.1.0',
+    options.reportJointReactions
+  );
   masses.onReframe = (body) => joints.refresh(body);
   if (options.jointState) joints.restore(options.jointState, false);
   const slots = sweepState?.shapeSlots ?? options.shapeSlots;
@@ -1432,6 +1448,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
             contactImpulseHistory.set(index, impulses.finish());
             contactImpulseHistory.delete(index - history.capacity);
           }
+          if (options.reportJointReactions) joints.sampleReactions(passes / frameDuration);
           jointHistory.set(index, joints.checkpoint());
           jointHistory.delete(index - history.capacity);
           subscriptionHistory.set(index, events.bindings());
@@ -1664,6 +1681,9 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
     chains,
     joints: joints.handles,
     ...(options.constraintOrder !== undefined && { constraintOrder: options.constraintOrder }),
+    ...(options.reportJointReactions !== undefined && {
+      reportJointReactions: options.reportJointReactions,
+    }),
     ...(options.wheelReplay !== undefined && { wheelReplay: options.wheelReplay }),
     wheelWarmStarts: joints.wheelWarmStarts,
     jointState: joints.checkpoint(),

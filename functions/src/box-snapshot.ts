@@ -909,7 +909,8 @@ function restoreJoints(
   data: ReturnType<typeof tail>,
   inverseSubstep?: number,
   graphColors?: Map<string, number>,
-  overflowJoints?: JointHandle[]
+  overflowJoints?: JointHandle[],
+  reportJointReactions = false
 ) {
   const { jointRows, colors } = data;
   const total =
@@ -951,11 +952,24 @@ function restoreJoints(
       bodyA,
       bodyB,
       collideConnected: r.atOffset(row + 66).flag(),
-      ...jointImage(r.view, sim, r.dims, inverseSubstep !== undefined, graphColors !== undefined),
+      ...jointImage(
+        r.view,
+        sim,
+        r.dims,
+        inverseSubstep !== undefined,
+        graphColors !== undefined,
+        reportJointReactions
+      ),
     });
   }
-  const bindings = new BoxJoints(world, frames);
+  const bindings = new BoxJoints(world, frames, false, reportJointReactions);
   bindings.restore(jointState, true, inverseSubstep);
+  if (reportJointReactions) {
+    bindings.sampleReactions(inverseSubstep ?? 0);
+    for (const [id, state] of bindings.checkpoint()) {
+      jointState.set(id, { ...jointState.get(id)!, nativeReaction: state.nativeReaction! });
+    }
+  }
   return { joints: bindings.handles, jointState };
 }
 
@@ -1141,7 +1155,8 @@ function restore(
   constraintOrder?: BoxReplayOptions['constraintOrder'],
   sensorTiming?: BoxReplayOptions['sensorTiming'],
   sweepOrder?: BoxReplayOptions['sweepOrder'],
-  sleepOrder?: BoxReplayOptions['sleepOrder']
+  sleepOrder?: BoxReplayOptions['sleepOrder'],
+  reportJointReactions = false
 ) {
   const { pendingSplit, ...config } = configuration(r);
   const bodyPool = r.pool(),
@@ -1262,7 +1277,8 @@ function restore(
     data,
     weldSolver === 'box' || graphColors ? config.inverseSubstep : undefined,
     graphColors,
-    overflowJoints
+    overflowJoints,
+    reportJointReactions
   );
   const meshPairs = new Map<string, readonly [ColliderHandle, ColliderHandle]>();
   const overflowContacts: string[] = [];
@@ -1419,6 +1435,7 @@ export function decodeBoxSnapshot(
     | 'weldSolver'
     | 'constraintOrder'
     | 'wheelReplay'
+    | 'reportJointReactions'
     | 'sensorTiming'
     | 'sweepOrder'
     | 'sleepOrder'
@@ -1462,10 +1479,14 @@ export function decodeBoxSnapshot(
       options.constraintOrder,
       options.sensorTiming,
       options.sweepOrder,
-      options.sleepOrder
+      options.sleepOrder,
+      options.reportJointReactions
     );
     return {
       ...initial,
+      ...(options.reportJointReactions !== undefined && {
+        reportJointReactions: options.reportJointReactions,
+      }),
       ...(options.wheelReplay !== undefined && { wheelReplay: options.wheelReplay }),
     };
   } catch (cause) {
@@ -1492,6 +1513,7 @@ export function replayBoxRecording(
     | 'weldSolver'
     | 'constraintOrder'
     | 'wheelReplay'
+    | 'reportJointReactions'
     | 'reportContactImpulses'
     | 'cornerPolicy'
     | 'pairDiscovery'

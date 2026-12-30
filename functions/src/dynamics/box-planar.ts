@@ -16,6 +16,8 @@ import {
 import {
   drivePass,
   rememberDrive,
+  reportAxes,
+  reportedTorque,
   replayExtraSpin,
   seedDrive,
   type DrivePass,
@@ -135,8 +137,8 @@ export type Box3DJointEvent = Box2DJointEvent;
 export function box3DJointEvents(
   world: World,
   thresholds?: ReadonlyMap<JointHandle, Box3DJointThreshold>,
-  /** Use Box3D's quaternion-row magnitudes for hinge and parallel event
-   * thresholds. Has no effect on the applied impulses or joint readback. */
+  /** Use Box3D's hinge and parallel bearing magnitudes and spherical
+   * stop conventions. Has no effect on applied impulses or physical readback. */
   options: { nativeTorque?: boolean } = {}
 ): Box3DJointEvent[] {
   if (options.nativeTorque !== undefined && typeof options.nativeTorque !== 'boolean')
@@ -197,7 +199,11 @@ function jointEvents(
 type State = NonNullable<World['solver']['box3D']>;
 export const orderedJoint = Symbol('ordered joint pass');
 export type OrderedResponse = JointResponse & { readonly [orderedJoint]?: OrderedGraph };
-type JointRow = Row & { readonly component?: string; readonly bearingAxis?: true };
+type JointRow = Row & {
+  readonly component?: string;
+  readonly bearingAxis?: true;
+  readonly coneStop?: true;
+};
 type JointBlock = {
   readonly handle: JointHandle;
   readonly key: string;
@@ -208,12 +214,29 @@ type JointBlock = {
 };
 /** Geometry held fixed through the substeps of a single ordered frame. */
 export type BoxDriveData = {
+  reportAxes?: ReturnType<typeof reportAxes>;
   swingAxis?: number[];
   twistAxis?: number[];
   motorMass?: NonNullable<Row['planarBlock']>;
   pogoAxis?: number[];
   pogoMass?: number;
 };
+// The event compares compression impulses on the original outer-frame
+// axes, even after earlier substeps have changed both body orientations.
+function sphericalEvent(joint: JointRecord, rows: JointRow[], prepared: BoxDriveData) {
+  const { a, b } = rows[0]!;
+  const axes = (prepared.reportAxes ??= reportAxes(joint, a.rotation, b.rotation));
+  const drive = [0, 0, 0];
+  let twist = 0,
+    swing = 0;
+  for (const row of rows) {
+    if (row.linear.some(Boolean)) continue;
+    if (row.coneStop) swing = -row.impulse;
+    else if (!row.component && (row.upper === 0 || row.lower === 0)) twist += row.impulse;
+    else for (let i = 0; i < 3; i++) drive[i] = drive[i]! + row.angularB[i]! * row.impulse;
+  }
+  return Math.hypot(...reportedTorque(axes, drive, twist, swing));
+}
 interface Group {
   readonly passive?: { handle: JointHandle; a: SolverBody; b: SolverBody };
   readonly key: string;
@@ -608,6 +631,14 @@ export class OrderedGraph {
           tz += row.angularB[2]! * row.impulse;
         }
       }
+      const nativeImpulse = hasBearing
+        ? Math.hypot(bearing, axial)
+        : record?.type === 'spherical' &&
+            (record.twistLimits || record.coneAngle !== undefined) &&
+            !record.axisControls &&
+            record.coneAngle !== 0
+          ? sphericalEvent(record, rows, this.driveData(joint.handle))
+          : undefined;
       // Force thresholds see the biased impulse. Readback and the next
       // warm start use the final relaxed impulse instead.
       const { a, b } = rows[0]!;
@@ -624,7 +655,7 @@ export class OrderedGraph {
       }
       this.state.joints.set(joint.handle, {
         key: joint.key,
-        ...(hasBearing && { nativeTorque: Math.hypot(bearing, axial) / this.dt }),
+        ...(nativeImpulse !== undefined && { nativeTorque: nativeImpulse / this.dt }),
         impulses: rows.map((r) => r.impulse),
         force: (this.world.dims === 3 ? Math.hypot(x, y, z) : Math.hypot(x, y)) / this.dt,
         torque: (this.world.dims === 3 ? Math.hypot(tx, ty, tz) : Math.abs(tz)) / this.dt,

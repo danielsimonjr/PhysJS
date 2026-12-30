@@ -19,6 +19,23 @@ export interface DriveResponse extends JointResponse {
   readonly [drivePass]?: DrivePass;
 }
 
+/** Box3D 0.1.0 reports the positive cone magnitude and projects twist
+ * along B's axis. Neither vector is the physical stop Jacobian. */
+export function reportAxes(joint: JointRecord, a: readonly number[], b: readonly number[]) {
+  const cone = rotate(a, joint.localAxisA),
+    twist = rotate(b, joint.localAxisB);
+  return { twist, swing: unit(cross(cone, twist), Math.sqrt(1000 * 2 ** -126)) ?? [0, 0, 0] };
+}
+
+export function reportedTorque(
+  axes: ReturnType<typeof reportAxes>,
+  drive: readonly number[],
+  twist: number,
+  swing: number
+) {
+  return add(add(drive, scale(axes.twist, twist)), scale(axes.swing, swing));
+}
+
 export function driveSize(joint: JointRecord) {
   switch (joint.type) {
     case 'motor':

@@ -817,7 +817,7 @@ for (const { frame, substep, jointId, force, torque } of result.jointEvents) {
 The default `'legacy'` path still calls the stepper once per recorded substep. Ordered replay calls it once per **frame** and supplies the recorded pass count to the [live solver](MOTION.md#multiple-substeps-per-contact-update). Detection, filtering and contact transitions run once. The solver holds the initial contact anchors, integrates applied loads over every pass, then relaxes the joint and contact rows after motion. Restitution runs at the end. A custom synchronous `advance` must forward all hooks. Both built-in steppers advance `world.steps` by one per frame in this mode.
 
 - `decodeBoxSnapshot(bytes, { constraintOrder: 'box' })` reads awake joint and touching contact colours, as well as the [loaded weld](#loaded-welds-and-joint-checkpoints), [axis](#loaded-distance-prismatic-and-revolute-joints) and [drive impulses](#loaded-motors-wheels-and-bearings). Pass its result to `replayBoxCommands` to keep these choices. Choosing ordered playback only after decoding starts with a rebuilt graph and no imported weld, axis or drive impulses. Later PhysJS snapshots retain graph colours, compatible relaxed row impulses and the latest compression samples. A restart still needs the corresponding bindings and world controls.
-- Joint events report the first qualifying one-based `substep`, including 1 for a single pass. Each joint can report once per frame. Box3D hinge and parallel thresholds use the [native quaternion-row convention](MOTION.md#reading-spatial-joint-loads). Use `getJointReaction` for the final signed physical loads.
+- Joint events report the first qualifying one-based `substep`, including 1 for a single pass. Each joint can report once per frame. Box3D hinge, parallel and spherical thresholds use the [native reporting conventions](MOTION.md#reading-spatial-joint-loads). Use `getJointReaction` for the final signed physical loads.
 - The ordered schedule uses recorded contact tuning even at default values, normalized Box rotation and [frame-end CCD](#deferred-impacts). Explicit conflicting options are rejected. Use semi-implicit Euler, sequential friction and a common pass count for the world. The ordinary replay options for sensor timing, contact subscriptions, materials and filters remain separate.
 - Regular graph colours reserve each participating dynamic body for one constraint. When all regular colours fill, [overflow joints](#joint-removal-and-overflow) run first, followed by [overflow contacts](#serial-contacts-and-impulses). Both use their own serial lists. Native allocation order, sleeping islands and singular joint axes can also change results.
 
@@ -978,6 +978,35 @@ Box3D 0.1.0 has three relevant differences.
 - Its wheel force getter puts both transverse impulses first and substitutes the lower suspension length for the lower stop impulse. The torque getter gives only the spin contribution. In lane one, the initial native X force reads −31.1335 N. PhysJS reports that guide force along Y and 56.5650 N along X.
 - Its [spherical torque getter](https://github.com/erincatto/box3d/blob/v0.1.0/src/spherical_joint.c) adds the positive cone impulse and uses the B axis for twist. PhysJS uses the solver signs and the twist derivative. The initial X torque reads 5.71445 N m in Box3D and −6.29579 N m in PhysJS. The parallel joint getter can also differ because PhysJS uses the current orientations.
 
+#### Box3D joint reaction reports
+
+Use `reportJointReactions: true` with `constraintOrder: 'box'` for a signed, world-space comparison with Box3D 0.1.0's `b3Joint_GetConstraintForce` and `b3Joint_GetConstraintTorque`. The option adds `nativeReaction` to the initial joint image and each recorded frame. It supports all nine spatial joint families. It leaves the solver, wheel warm-start policy, physical readings and threshold decisions unchanged.
+
+```ts
+const playback = replayBoxRecording(bytes, {
+  constraintOrder: 'box',
+  reportJointReactions: true,
+});
+for (const [id, state] of playback.jointHistory.get(1)!) {
+  const { force, torque } = state.nativeReaction!;
+  console.log(id, force, torque);
+}
+```
+
+For a comparison with [the first recording](../../functions/tests/fixtures/reaction-0.b3rec), also set `wheelReplay: 'box3d-0.1.0'` to reproduce its wheel dynamics. For a restart, enable reports in `decodeBoxSnapshot` and use its returned options with `replayBoxCommands`. Restore the matching `jointHistory` entry along with the world. The optional `bearingFrames` field preserves the hinge and parallel orientations used during preparation. Older checkpoints omit these reports. A new solve supplies the missing preparation data.
+
+Use `getJointReaction` for physical forces and torques. Reapplying a getter vector as a load can inject energy. The [Box3D getter conventions](https://github.com/erincatto/box3d/tree/v0.1.0/src) reproduced here include these differences.
+
+- Spherical twist uses B's axis and the cone contribution adds the positive stop magnitude. The event test uses the orientations at frame start and the biased impulses. The getter uses the orientations at frame end and the relaxed impulses.
+- The hinge adds axial torque along both the prepared axis and the current axis. The hinge and parallel getters use prepared orientations to convert their two transverse impulses.
+- The prismatic getter puts axial force last, adds both stop magnitudes, and rotates the angular impulse through frame A. The wheel getter also puts the axial component last. That component includes a lower suspension **length** in place of a lower stop impulse. Its result is dimensionally inconsistent. Its torque contains only the spin about frame A's Z axis.
+
+The [four captures](../../functions/tests/fixtures/reaction.txt) measure one initial step and 18 recorded 10 ms steps on 14 independent pairs. All movable bodies are spheres of radius 0.5 m and density 1 kg/m³. Gravity, sleeping and CCD are off. Run 0 uses one warm pass, run 1 four warm passes, and run 2 one cold pass. Run 3 changes between one, two and four passes and turns warm starting off and back on. The first six pairs exercise spherical motor reversals, stops, a tilted axis, a free support and a spring. The other eight cover the remaining families.
+
+In lane 0 a 2 N m motor pushes against the cone at 0.15 rad. At the end of frame 1 the physical torque is approximately zero and the native getter reads 4 N m. To measure the trigger, the probe repeated the initial step and frame 1 with 23 successive threshold choices per configuration. Box3D reported an event up to 4.05613708 N m with one warm pass and 5.2265625 N m with four. Increasing either threshold by 0.000016 N m suppressed the event. Both [PhysJS steppers](../../functions/tests/box-joint-readback.test.ts) reproduced all 18 [trigger intervals](../../functions/tests/fixtures/reaction-peaks.txt) within 0.0018 N m. The event API gives the ID only, so this comparison bounds the peak over the passes.
+
+Ordered replay matched all 196 native notifications and 812 absences after load. Using the physical compression torque in the live event query changed 60 decisions. Across 1,064 samples, maximum component differences were below 0.00016 N, 0.006 N m and 0.00043 rad/s. A cross-backend restart on frame 6 of run 3 preserved all subsequent readings, events and the final checksum. In the earlier [contact capture](../../functions/tests/fixtures/loaded-drives.txt), the maximum differences over 42 spatial samples rose to 0.18 N and 0.04 N m. These bounds apply to the measured mechanisms. A zero-angle cone has two alignment rows in PhysJS, so a single native cone channel cannot reproduce its load. Nearly reversed axes and different solver or contact order can also change the result.
+
 #### Box3D wheel replay
 
 For physically torque-limited wheels, keep the default `wheelReplay: 'physical'`. To reproduce the additional angular impulse of Box3D 0.1.0 on a recorded mechanism, set both options below. This historical behavior can exceed the motor's torque cap, even when a command has just set the cap to zero. It applies only to ordered replay of Box3D files. Ordinary simulation, Box2D and the other joint families keep their existing behavior.
@@ -1006,7 +1035,7 @@ The [four recordings](../../functions/tests/fixtures/wheel-reversal.txt) cover o
 
 These bounds apply to isolated spheres with centred anchors. In the earlier [loaded drive capture](../../functions/tests/fixtures/loaded-drives.b3rec), the powered unsteered wheel contacts another sphere. Over seven samples, the largest angular velocity component difference across those two bodies fell from 1.1723 to below 0.00011 rad/s. Position differed by up to 0.123 mm and linear velocity by under 0.000022 m/s.
 
-The native joint event API supplies IDs only. Torque and substep values in replay are PhysJS measurements. The mode does not reproduce the native wheel force getter's use of a suspension length in place of an impulse. Large camber, contacts, asymmetric inertia or offsets can change the response.
+The native joint event API supplies IDs only. Torque and substep values in replay are PhysJS measurements. The [optional joint reports](#box3d-joint-reaction-reports) reproduce the separate native wheel getter conventions. Large camber, contacts, asymmetric inertia or offsets can change the response.
 
 #### Loaded welds and joint checkpoints
 

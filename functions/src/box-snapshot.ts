@@ -1,8 +1,10 @@
+import { compoundEventBounds, type BoxContactState } from './box-contact-events';
 import type { BoxProxy, BoxProxyState } from './box-proxies';
 /** Import the initial world embedded in a native Box recording. Layouts are deliberately
  * narrow. The nested solver and broadphase arrays delimit the image, but their private
  * caches are never installed in PhysJS. All offsets are relative to the image or struct. */
 import type {
+  Aabb,
   BodyHandle,
   ChainHandle,
   JointHandle,
@@ -31,6 +33,7 @@ import {
   boxMaterial,
   openBoxFile,
   checkBoxCorners,
+  checkBoxContactSubscriptions,
   Payload,
   replayBoxCommands,
   type BoxReplayOptions,
@@ -499,7 +502,8 @@ function tail(
   joints: Pool,
   chains: Pool | undefined,
   islands: Pool,
-  sensors: Map<number, number>
+  sensors: Map<number, number>,
+  trackSubscriptions: boolean
 ) {
   const contactRows: { index: number; base: number; start: number; count: number }[] = [];
   const stride = r.planar ? 64 : 216;
@@ -509,7 +513,8 @@ function tail(
     const live = contacts.check(i, r.i32(base + (r.planar ? 52 : 56)));
     const manifolds = r.planar ? { start: 0, count: 1 } : r.array(268, live ? r.i32(base + 80) : 0);
     const flags = r.i32(base + (r.planar ? 56 : 68));
-    if (live && flags & 1) contactRows.push({ index: i, base, ...manifolds });
+    if (live && (trackSubscriptions || flags & 1))
+      contactRows.push({ index: i, base, ...manifolds });
     if (!r.planar && live && flags & 0x400000) r.array(20); // Triangle cache.
   }
   const jointRows = r.array(72, joints.size);
@@ -622,6 +627,44 @@ function readProxies(
     saved.add(b);
   }
   return { shapes: leaves, pairs };
+}
+
+// The planar image stores padded bounds in a parallel array, while the
+// spatial image stores them on each shape. One proxy per compound child.
+function contactBounds(
+  r: Image,
+  world: World,
+  planarBounds: number | undefined,
+  spatial: BoxProxyState | undefined,
+  ids: ReadonlyMap<number, { id: bigint; contactParts?: ContactParts }>,
+  parts: ReadonlyMap<bigint, ColliderHandle[]>
+) {
+  const bounds = new Map<ColliderHandle, Aabb>();
+  for (const [slot, shape] of ids) {
+    const handles = parts.get(shape.id)!;
+    const c = world.colliders.byHandle.get(handles[0]!)!;
+    if (c.sensor || !isBodyEnabled(world, c.body)) continue;
+    if (planarBounds !== undefined) {
+      const box = r.atOffset(planarBounds + slot * 16);
+      bounds.set(handles[0]!, {
+        min: [box.number(), box.number(), 0],
+        max: [box.number(), box.number(), 0],
+      });
+    } else {
+      const box = spatial?.shapes.get(shape.id)?.bounds;
+      if (!box) continue;
+      if (shape.contactParts && shape.contactParts.length > 1) {
+        for (const child of shape.contactParts) {
+          const childBounds = compoundEventBounds(
+            world,
+            handles.slice(child.first, child.first + child.count)
+          );
+          bounds.set(handles[child.first]!, childBounds);
+        }
+      } else bounds.set(handles[0]!, box);
+    }
+  }
+  return bounds;
 }
 
 function attachBody(
@@ -920,7 +963,8 @@ function restore(
   worldIndex: number,
   registry: Registry,
   integrator?: World['integrator'],
-  cornerPolicy?: BoxReplayOptions['cornerPolicy']
+  cornerPolicy?: BoxReplayOptions['cornerPolicy'],
+  contactSubscriptions?: BoxReplayOptions['contactSubscriptions']
 ) {
   const config = configuration(r);
   const bodyPool = r.pool(),
@@ -934,8 +978,9 @@ function restore(
   const rows = r.array(r.layout.bodySize, bodyPool.size);
   const { shapes, sensors, segments, explosionScales, subscriptions, nativeFilters, proxySlots } =
     readShapes(r, shapePool, worldIndex, registry, config.hitSpeedThreshold);
-  if (r.planar) r.array(16, shapePool.size); // Fat shape AABBs.
-  const data = tail(r, contactPool, jointPool, chainPool, islandPool, sensors);
+  const planarBounds = r.planar ? r.array(16, shapePool.size).start : undefined;
+  const trackSubscriptions = contactSubscriptions === 'creation';
+  const data = tail(r, contactPool, jointPool, chainPool, islandPool, sensors, trackSubscriptions);
   const shapeIds = new Map(
     [...shapes].map(
       ([i, { id, owner, contactParts }]) =>
@@ -1016,7 +1061,7 @@ function restore(
     sets,
     data
   );
-  restoreContacts(
+  const pairs = restoreContacts(
     r,
     world,
     shapeIds,
@@ -1025,8 +1070,16 @@ function restore(
     data,
     config.inverseSubstep,
     shapePool.size,
-    bodyFrames
+    bodyFrames,
+    trackSubscriptions
   );
+  const proxyState = r.planar ? undefined : readProxies(r, proxySlots, shapeIds, data);
+  const contactState: BoxContactState | undefined = trackSubscriptions
+    ? {
+        pairs,
+        bounds: contactBounds(r, world, planarBounds, proxyState, shapeIds, shapeParts),
+      }
+    : undefined;
   // Geometry edits, especially chain insertion, can wake neighbouring bodies.
   // Apply the original sleep state once all topology has been installed.
   for (const { slot, timer, asleep } of sleepStates) {
@@ -1046,7 +1099,8 @@ function restore(
     shapeFilters,
     shapeParts,
     surfaces,
-    ...(!r.planar && { proxyState: readProxies(r, proxySlots, shapeIds, data) }),
+    ...(proxyState && { proxyState }),
+    ...(contactState && { contactState, contactSubscriptions: 'creation' as const }),
     shapes: new Map([...shapeParts].map(([key, value]) => [key, value[0]!] as const)),
     explosionScales,
     subscriptions,
@@ -1063,11 +1117,12 @@ function restore(
  * Pass the result as options to replayBoxCommands to reuse all native bindings. */
 export function decodeBoxSnapshot(
   source: Source,
-  options: Pick<BoxReplayOptions, 'cornerPolicy'> & {
+  options: Pick<BoxReplayOptions, 'cornerPolicy' | 'contactSubscriptions'> & {
     readonly integrator?: World['integrator'];
   } = {}
 ) {
   checkBoxCorners(options.cornerPolicy);
+  checkBoxContactSubscriptions(options.contactSubscriptions);
   const { data, begin, end, dims, snapshotBytes } = openBoxFile(source);
   if (data.getUint8(dims === 2 ? 17 : 8) !== 8 || snapshotBytes < 16)
     throw new RangeError('expected a 64-bit Box snapshot');
@@ -1082,7 +1137,14 @@ export function decodeBoxSnapshot(
     dims
   );
   try {
-    return restore(r, worldIndex, boxRegistry(data, end), options.integrator, options.cornerPolicy);
+    return restore(
+      r,
+      worldIndex,
+      boxRegistry(data, end),
+      options.integrator,
+      options.cornerPolicy,
+      options.contactSubscriptions
+    );
   } catch (cause) {
     throw new RangeError(
       'Box snapshot: ' + (cause instanceof Error ? cause.message : String(cause)),
@@ -1109,6 +1171,7 @@ export function replayBoxRecording(
     | 'pairDiscovery'
     | 'materialEdits'
     | 'sensorTiming'
+    | 'contactSubscriptions'
     | 'customFilter'
     | 'frictionCallback'
     | 'restitutionCallback'
@@ -1122,6 +1185,7 @@ export function replayBoxRecording(
     ...options,
     config: initial.config,
     ...(initial.proxyState && { proxyState: initial.proxyState }),
+    ...(initial.contactState && { contactState: initial.contactState }),
     shapeFilters: initial.shapeFilters,
     surfaces: initial.surfaces,
     bodyFrames: initial.bodyFrames,

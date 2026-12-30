@@ -6,6 +6,7 @@ import type {
   World,
 } from '@danielsimonjr/physjs-core';
 import { pairKey, type StepHooks } from './dynamics/solver';
+import type { BoxContactEvents } from './box-contact-events';
 import { querySensorOverlaps } from './world/observations';
 
 /** Event types requested for one Box collider. */
@@ -20,7 +21,12 @@ const disabled: BoxSubscriptions = { sensor: false, contact: false, preSolve: fa
 /** Track subscriptions and collect event reports during Box replay. */
 export class BoxEvents {
   readonly subscriptions = new Map<ColliderHandle, BoxSubscriptions>();
-  readonly reports: { frame: number; event: PairEvent }[] = [];
+  readonly reports: {
+    frame: number;
+    event: PairEvent;
+    /** On contactEnd in creation mode, did the old broadphase contact survive? */
+    retained?: boolean;
+  }[] = [];
   private active = new Map<string, PairEvent>();
 
   constructor(
@@ -28,7 +34,8 @@ export class BoxEvents {
     private parts: ReadonlyMap<bigint, ColliderHandle[]>,
     private accepts: (contact: ContactManifold) => boolean,
     subscriptions?: ReadonlyMap<bigint, BoxSubscriptions>,
-    private preSolve?: (contact: ContactManifold) => boolean
+    private preSolve?: (contact: ContactManifold) => boolean,
+    readonly contacts?: BoxContactEvents
   ) {
     for (const [id, settings] of subscriptions ?? []) {
       const handles = parts.get(id);
@@ -74,14 +81,38 @@ export class BoxEvents {
       const a = this.subscriptions.get(pair.colliderA),
         b = this.subscriptions.get(pair.colliderB);
       const sensor = key.startsWith('sensor:');
-      if (sensor ? a?.sensor && b?.sensor : a?.contact || b?.contact) {
-        now.set(key, { ...pair, type: sensor ? 'sensorBegin' : 'contactBegin' });
+      if (sensor) {
+        if (a?.sensor && b?.sensor) now.set(key, { ...pair, type: 'sensorBegin' });
+        continue;
       }
+      // Adjacent triangles can be different PhysJS pairs in one native contact.
+      const id = this.contacts?.key(pair) ?? key;
+      if ((this.contacts?.enabled(id) ?? (a?.contact || b?.contact)) && !now.has(id))
+        now.set(id, { ...pair, type: 'contactBegin' });
     }
     return now;
   }
   wantsSensor(a: ColliderHandle, b: ColliderHandle) {
     return !!this.subscriptions.get(a)?.sensor && !!this.subscriptions.get(b)?.sensor;
+  }
+
+  /** A filter, geometry or body change can destroy and recreate the
+   * same pair before the next step. Queue its end even if still touching. */
+  prepare(frame: number) {
+    const contacts = this.contacts;
+    if (!contacts) return;
+    if (contacts.changed.size) {
+      for (const [key, pair] of this.active) {
+        if (
+          pair.type !== 'contactBegin' ||
+          (!contacts.changed.has(pair.colliderA) && !contacts.changed.has(pair.colliderB))
+        )
+          continue;
+        this.reports.push({ frame, event: { ...pair, type: 'contactEnd' }, retained: false });
+        this.active.delete(key);
+      }
+    }
+    contacts.refresh((h) => !!this.subscriptions.get(h)?.contact);
   }
 
   /** Keep the ordinary detection queue independent of the recording's sensor phase. */
@@ -145,6 +176,10 @@ export class BoxEvents {
         this.reports.push({
           frame,
           event: { ...pair, type: pair.type === 'sensorBegin' ? 'sensorEnd' : 'contactEnd' },
+          ...(this.contacts &&
+            pair.type === 'contactBegin' && {
+              retained: this.contacts.enabled(key) !== undefined,
+            }),
         });
     for (const [key, event] of now) if (!this.active.has(key)) this.reports.push({ frame, event });
     this.active = now;

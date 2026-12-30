@@ -1,0 +1,191 @@
+/** Native begin/end subscriptions belong to broadphase contacts. A contact
+ * can survive several steps without a manifold or any reported overlap. */
+import type { Aabb, ColliderHandle, ColliderRecord, World } from '@danielsimonjr/physjs-core';
+import { eligiblePair } from './collision/broadphase';
+import { colliderProxy } from './collision/contacts';
+import { createDynamicTree } from './collision/dynamic-tree';
+import { pairKey } from './dynamics/solver';
+import { activeCollider } from './world/handles';
+import { getBodyType } from './world/bodies';
+import { boxPadding, containsBox } from './box-proxies';
+import type { BoxSurface } from './box-material';
+
+type Pair = { readonly colliderA: ColliderHandle; readonly colliderB: ColliderHandle };
+type Subscription = Pair & { readonly enabled: boolean };
+type Triple = [number, number, number];
+
+/** Contact lifetimes retained separately from the PhysJS touch and impulse
+ * caches. Meshes are keyed by the first collider in each native child. */
+export interface BoxContactState {
+  /** Native padded proxy bounds, in world space. */
+  readonly bounds: ReadonlyMap<ColliderHandle, Aabb>;
+  /** Allocated contacts, including separated and unsubscribed pairs. */
+  readonly pairs: readonly Subscription[];
+}
+
+function ordered(a: ColliderHandle, b: ColliderHandle): Pair {
+  return a < b ? { colliderA: a, colliderB: b } : { colliderA: b, colliderB: a };
+}
+
+const axes = [
+  [1, 0, 0],
+  [0, 1, 0],
+  [0, 0, 1],
+];
+const opposite = axes.map((axis) => axis.map((v) => -v));
+
+function emptyBounds(): { min: Triple; max: Triple } {
+  return { min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity] };
+}
+
+// An enclosing rotated box can keep round objects paired for too long.
+// Project the actual support along each world axis instead.
+function include(world: World, c: ColliderRecord, box: { min: Triple; max: Triple }) {
+  const proxy = colliderProxy(world, c);
+  const margin = 0.02 + proxy.radius;
+  for (let k = 0; k < world.dims; k++) {
+    box.min[k] = Math.min(box.min[k]!, proxy.support(opposite[k]!)[k]! - margin);
+    box.max[k] = Math.max(box.max[k]!, proxy.support(axes[k]!)[k]! + margin);
+  }
+  if (world.dims === 2) box.min[2] = box.max[2] = 0;
+}
+
+/** Native compound images store a single outer bound. Project each
+ * child separately to avoid subscribing all children in an empty gap. */
+export function compoundEventBounds(world: World, handles: readonly ColliderHandle[]) {
+  const box = emptyBounds();
+  for (const h of handles) include(world, world.colliders.byHandle.get(h)!, box);
+  return box;
+}
+
+/** Private replay index. Neither broadphase ordering nor solver eligibility
+ * in the simulated world is changed by enabling contact reports. */
+export class BoxContactEvents {
+  private leaders = new Map<ColliderHandle, ColliderHandle>();
+  private bounds = new Map<ColliderHandle, Aabb>();
+  private pairs = new Map<string, Subscription>();
+  readonly changed = new Set<ColliderHandle>();
+
+  constructor(
+    private world: World,
+    private parts: ReadonlyMap<bigint, readonly ColliderHandle[]>,
+    private surfaces: ReadonlyMap<ColliderHandle, BoxSurface>,
+    private accepts: (pair: Pair) => boolean,
+    initial?: BoxContactState
+  ) {
+    this.group();
+    if (!initial) return;
+    for (const [h, b] of initial.bounds) {
+      const c = world.colliders.byHandle.get(h);
+      if (
+        !c ||
+        c.sensor ||
+        !activeCollider(world, c) ||
+        this.leader(h) !== h ||
+        b.min.length !== 3 ||
+        b.max.length !== 3 ||
+        ![0, 1, 2].every(
+          (i) => Number.isFinite(b.min[i]) && Number.isFinite(b.max[i]) && b.min[i]! <= b.max[i]!
+        )
+      )
+        throw new RangeError('invalid Box contact bounds');
+      this.bounds.set(h, { min: [...b.min], max: [...b.max] });
+    }
+    for (const p of initial.pairs) {
+      const { colliderA: a, colliderB: b, enabled } = p;
+      if (
+        !this.bounds.has(a) ||
+        !this.bounds.has(b) ||
+        a >= b ||
+        typeof enabled !== 'boolean' ||
+        world.colliders.byHandle.get(a)!.body === world.colliders.byHandle.get(b)!.body ||
+        this.pairs.has(pairKey(p))
+      )
+        throw new RangeError('invalid Box contact subscription');
+      this.pairs.set(pairKey(p), { colliderA: a, colliderB: b, enabled });
+    }
+  }
+
+  private group() {
+    this.leaders.clear();
+    for (const handles of this.parts.values()) {
+      if (handles.length === 1) continue;
+      const byChild = new Map<number, ColliderHandle>();
+      for (const h of handles) {
+        // Capsule and sphere children carry no ordinal and each own
+        // their individual proxy. Only triangle soups share a key.
+        if (this.world.colliders.byHandle.get(h)?.shape.type !== 'triangle') continue;
+        const ordinal = this.surfaces.get(h)?.compoundChild?.ordinal ?? 0;
+        if (!byChild.has(ordinal)) byChild.set(ordinal, h);
+        this.leaders.set(h, byChild.get(ordinal)!);
+      }
+    }
+  }
+  private leader(h: ColliderHandle) {
+    return this.leaders.get(h) ?? h;
+  }
+  key(p: Pair) {
+    return pairKey(ordered(this.leader(p.colliderA), this.leader(p.colliderB)));
+  }
+  enabled(key: string) {
+    return this.pairs.get(key)?.enabled;
+  }
+  checkpoint(): BoxContactState {
+    return { bounds: this.bounds, pairs: [...this.pairs.values()] };
+  }
+
+  // Sample at committed detection poses only. CCD trial worlds must never
+  // allocate contacts in the persistent report history.
+  refresh(requested: (h: ColliderHandle) => boolean) {
+    this.group();
+    const world = this.world,
+      records = world.colliders.byHandle;
+    const exact = new Map<ColliderHandle, { min: Triple; max: Triple }>();
+    for (const [h, c] of records) {
+      if (c.sensor || !activeCollider(world, c)) continue;
+      const owner = this.leader(h);
+      let box = exact.get(owner);
+      if (!box) {
+        box = emptyBounds();
+        exact.set(owner, box);
+      }
+      include(world, c, box);
+    }
+    const tree = createDynamicTree<ColliderHandle>();
+    const bounds = new Map<ColliderHandle, Aabb>(),
+      pairs = new Map<string, Subscription>();
+    for (const [h, box] of exact) {
+      const c = records.get(h)!;
+      const old = this.changed.has(h) ? undefined : this.bounds.get(h);
+      const retain = old && containsBox(old, box);
+      if (!retain) {
+        const padding = getBodyType(world, c.body) === 'static' ? 0.02 : boxPadding(c);
+        for (let k = 0; k < world.dims; k++) {
+          box.min[k] = box.min[k]! - padding;
+          box.max[k] = box.max[k]! + padding;
+        }
+      }
+      const fat = retain ? old : box;
+      bounds.set(h, fat);
+      for (const other of tree.query(fat)) {
+        const b = records.get(other)!;
+        if (
+          !eligiblePair(world, c, b) ||
+          (c.shape.type === 'segment2d' && b.shape.type === 'segment2d') ||
+          (c.shape.type === 'triangle' && b.shape.type === 'triangle')
+        )
+          continue;
+        const pair = ordered(h, other);
+        if (!this.accepts(pair)) continue;
+        const key = pairKey(pair);
+        const previous =
+          this.changed.has(h) || this.changed.has(other) ? undefined : this.pairs.get(key);
+        pairs.set(key, previous ?? { ...pair, enabled: requested(h) || requested(other) });
+      }
+      tree.upsert(h, fat);
+    }
+    this.bounds = bounds;
+    this.pairs = pairs;
+    this.changed.clear();
+  }
+}

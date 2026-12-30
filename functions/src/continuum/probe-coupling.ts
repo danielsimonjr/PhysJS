@@ -8,6 +8,9 @@ import { step } from '../world/step';
 import { fields, scalar } from './common';
 import type { ShellBodyLoad, ShellCouplingOptions, ShellCouplingReport } from './shell-coupling';
 
+/** A force iteration or excessive angular increment may recover on a smaller step. */
+export class ProbeCouplingFailure extends RangeError {}
+
 /** Recreate the unconsumed rigid and structural states for every trial.
  * Commit the matching states only when all dynamic body loads agree. */
 export function coupleProbes(
@@ -90,7 +93,7 @@ export function coupleProbes(
       return { iterations: iteration, forceResidual, torqueResidual, loads };
     }
   }
-  throw new RangeError(
+  throw new ProbeCouplingFailure(
     (kind === 'shell' ? 'Shell' : 'Cable') +
       ' coupling did not converge. Reduce the time step or use relaxation.'
   );

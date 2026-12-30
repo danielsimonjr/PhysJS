@@ -4,7 +4,13 @@ import { quaternionMultiply } from '@danielsimonjr/mathts-functions';
 import { pointToLocal, pointToWorld } from '../collision/pose';
 import { add, sub, scale, cross, length } from '../collision/vector';
 import { rotationVector } from '../multibody/spherical';
-import { getAngularVelocity, getBodyType, getLinearVelocity, getPosition } from '../world/bodies';
+import {
+  getAngularVelocity,
+  getBodyType,
+  getLinearVelocity,
+  getPosition,
+  isBodyEnabled,
+} from '../world/bodies';
 import { originPose } from '../world/mass-frame';
 import type { step } from '../world/step';
 import { decodeEnvelope, encodeEnvelope, snapshot, restore } from '../world/snapshot';
@@ -17,7 +23,7 @@ import {
   type SparseAncfShell,
 } from './ancf-shell';
 import { shellContact, type AncfShellContactPoint } from './ancf-shell-contact';
-import { coupleProbes } from './probe-coupling';
+import { coupleProbes, ProbeCouplingFailure } from './probe-coupling';
 import type { ShellCouplingOptions, ShellCouplingReport } from './shell-coupling';
 
 type Model = AncfShell | SparseAncfShell;
@@ -101,6 +107,19 @@ const stateKeys = [
 ] as const;
 type StateKey = (typeof stateKeys)[number];
 
+/** Copy mutable stepping coordinates while sharing the reference assembly and loads. */
+export function forkAncfShell(s: Model): Model {
+  const state = Object.fromEntries(stateKeys.map((k) => [k, s[k].slice()])) as Record<
+    StateKey,
+    Float64Array
+  >;
+  return { ...s, ...state };
+}
+export function commitAncfShell(s: Model, trial: Model) {
+  for (const k of stateKeys) s[k].set(trial[k]);
+  s.time = trial.time;
+}
+
 // The mass center moves on a segment. Its offset rotates on a circular
 // arc. The panel controls are expressed relative to the sphere center,
 // hence the negative sign on the radial midpoint correction.
@@ -122,13 +141,10 @@ function offsetArc(arm: number[], turn: number[]) {
 }
 
 // Clone only state changed by a trial, keeping the MathTS CSR prototype.
-function trialModel(c: AncfShellCoupling, w: World, active: Set<BodyHandle>, dt: number) {
+function trialModel(c: AncfShellCoupling, w: World, active: Set<BodyHandle>, dt?: number) {
   const { world, shell, bindings } = c;
   const config = shell.sphereContact!;
-  const state = Object.fromEntries(stateKeys.map((k) => [k, shell[k].slice()])) as Record<
-    StateKey,
-    Float64Array
-  >;
+  const state = forkAncfShell(shell);
   const spheres = config.spheres.slice();
   for (const { body, sphere, offset } of bindings) {
     const p = spheres[sphere]!,
@@ -142,9 +158,10 @@ function trialModel(c: AncfShellCoupling, w: World, active: Set<BodyHandle>, dt:
     const moving = active.has(body);
     if (
       moving &&
+      dt !== undefined &&
       (length(turn) >= Math.PI - 1e-12 || dt * length(getAngularVelocity(w, body)) >= Math.PI)
     )
-      throw new RangeError('Reduce the ANCF shell coupling angular step');
+      throw new ProbeCouplingFailure('Reduce the ANCF shell coupling angular step');
     // Probe coordinates follow the two accepted poses. A position-driven
     // body's target velocities are cleared when the rigid step finishes.
     const atStart = pointToWorld(before, offset);
@@ -155,7 +172,7 @@ function trialModel(c: AncfShellCoupling, w: World, active: Set<BodyHandle>, dt:
     }
     const twist = new Float64Array(6);
     const type = getBodyType(w, body);
-    if (moving && type !== 'static') {
+    if (moving && dt !== undefined && type !== 'static') {
       const center = getPosition(w, body),
         target = type === 'kinematic-position';
       const omega = target ? scale(turn, 1 / dt) : getAngularVelocity(w, body);
@@ -169,7 +186,14 @@ function trialModel(c: AncfShellCoupling, w: World, active: Set<BodyHandle>, dt:
     const arc = moving && offsetArc(sub(atStart, getPosition(world, body)), turn);
     spheres[sphere] = { ...p, twist, ...(arc && { arc }), patches: moving ? p.patches : [] };
   }
-  return { ...shell, ...state, sphereContact: { ...config, spheres } };
+  return { ...state, sphereContact: { ...config, spheres } };
+}
+
+/** Geometric contact at the start of the interval, including edits to rigid poses. */
+export function initialAncfContacts(c: AncfShellCoupling) {
+  const active = new Set(c.bindings.map((b) => b.body).filter((b) => isBodyEnabled(c.world, b)));
+  const s = trialModel(c, c.world, active);
+  return shellContact(s, s.displacement, undefined, undefined).points;
 }
 
 /** Solve one coupled step. All passes start from the same state and only
@@ -229,10 +253,7 @@ export function stepCoupledAncfShell(
           add(cross(sub(p.center, getPosition(w, body)), p.force), p.torque)
         );
       }
-      return () => {
-        for (const k of stateKeys) shell[k].set(s[k]);
-        shell.time = s.time;
-      };
+      return () => commitAncfShell(shell, s);
     },
     advance
   );

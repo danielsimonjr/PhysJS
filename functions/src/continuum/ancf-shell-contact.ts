@@ -518,7 +518,15 @@ export function shellContactAssembly(s: Model) {
     add: SpatialAdd,
     rate?: TrialRate
   ) => {
-    const result = shellContact(s, u, rate, (i, j, v) => add(i, j, -v), prior);
+    // Reactions still need the full load, but a prescribed model has
+    // no free columns in the Newton system.
+    const result = shellContact(
+      s,
+      u,
+      rate,
+      s.free.length ? (i, j, v) => add(i, j, -v) : undefined,
+      prior
+    );
     for (const [i, f] of result.load.entries()) internal[i]! -= f;
     finite(internal);
     return result.pressureEnergy;

@@ -6,7 +6,17 @@ import {
   type AncfShellOptions,
 } from './ancf-shell';
 export * from './ancf-shell';
-export * from './ancf-shell-coupling';
+export {
+  createAncfShellCoupling,
+  stepCoupledAncfShell,
+  snapshotAncfShellCoupling,
+  restoreAncfShellCoupling,
+  type AncfShellBinding,
+  type AncfShellCoupling,
+  type AncfShellCouplingOptions,
+  type AncfShellCouplingReport,
+} from './ancf-shell-coupling';
+export * from './ancf-shell-impact';
 import {
   createTriangleShell,
   createSparseTriangleShell,

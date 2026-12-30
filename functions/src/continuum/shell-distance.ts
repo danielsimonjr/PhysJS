@@ -190,6 +190,9 @@ export function closestTriangles(x: V[], projected?: PanelFoot[], face?: 0 | 1):
   return best;
 }
 
+/** A failed clearance proof requires a shorter step. */
+export class UnresolvedSweep extends InvalidDeformation {}
+
 /** Common deviation of all controls from their linear path, expressed
  * in normalized time t in [0,1]. */
 export interface SweepArc {
@@ -232,7 +235,7 @@ export function checkPanelSweep(
     width: number
   ) {
     if (Math.min(p.distance, q.distance) < cutoff)
-      throw new InvalidDeformation(
+      throw new UnresolvedSweep(
         'Unresolved swept ' + surface + ' contact. Reduce the step or increase stiffness.'
       );
     if (p.distance + q.distance - travel >= 2 * cutoff) return;
@@ -244,7 +247,7 @@ export function checkPanelSweep(
       )
         return;
     if (--budget < 0 || depth >= 40)
-      throw new InvalidDeformation('Indeterminate ' + surface + ' contact sweep. Reduce the step.');
+      throw new UnresolvedSweep('Indeterminate ' + surface + ' contact sweep. Reduce the step.');
     const mid = x.map((v, i) => v.map((z, k) => 0.5 * (z + y[i]![k]!)));
     if (arc) {
       const d = arc.correction(t, width);

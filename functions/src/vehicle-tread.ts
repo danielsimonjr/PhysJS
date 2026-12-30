@@ -43,6 +43,7 @@ interface TreadInput {
   world: World;
   options: VehicleOptions;
   model: TreadModel;
+  side: 'left' | 'right';
   body: BodyHandle;
   center: Vec;
   axle: Vec;
@@ -68,6 +69,7 @@ export function solveTread({
   world,
   options: o,
   model,
+  side,
   body,
   center,
   axle,
@@ -130,6 +132,7 @@ export function solveTread({
       lateralSpeed: dot(velocity, e.lateral),
       angularSpeed: initial,
       camber: e.camber,
+      side,
       deflection: e.depth,
       time: world.time,
     };
@@ -137,6 +140,7 @@ export function solveTread({
     const full = law.evaluate(input);
     const tire = {
       ...full,
+      ...(model.model === 'pac02' && { rollingTorque: full.rollingTorque! * weight }),
       longitudinalForce: full.longitudinalForce * weight,
       lateralForce: full.lateralForce * weight,
       aligningMoment: full.aligningMoment * weight,
@@ -145,10 +149,12 @@ export function solveTread({
     bristles.set(law.advance(input, dt), 2 * index);
     const share = load * weight;
     const rolling =
-      model.model === 'pac89'
-        ? -pac89RollingLimit(model, share, law.effectiveRadius, input.longitudinalSpeed) *
-          Math.sign(initial)
-        : -(model.rollingResistance ?? 0) * share * o.radius * Math.tanh(initial) * law.startup;
+      model.model === 'pac02'
+        ? tire.rollingTorque!
+        : model.model === 'pac89'
+          ? -pac89RollingLimit(model, share, law.effectiveRadius, input.longitudinalSpeed) *
+            Math.sign(initial)
+          : -(model.rollingResistance ?? 0) * share * o.radius * Math.tanh(initial) * law.startup;
     const f = add(
       scale(normal, share),
       add(scale(e.forward, tire.longitudinalForce), scale(e.lateral, tire.lateralForce))
@@ -195,6 +201,11 @@ export function solveTread({
     lateralForce: total('lateralForce'),
     aligningMoment: total('aligningMoment'),
     overturningMoment: total('overturningMoment'),
+    ...(model.model === 'pac02' && {
+      rollingTorque,
+      longitudinalSaturation: total('longitudinalSaturation', true),
+      lateralSaturation: total('lateralSaturation', true),
+    }),
     slipRatio: total('slipRatio', true),
     slipAngle: total('slipAngle', true),
     effectiveRadius: total('effectiveRadius', true),

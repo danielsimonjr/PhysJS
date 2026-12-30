@@ -361,6 +361,7 @@ export * from './tracks';
 export * from './hydraulics';
 export * from './hydraulic-step';
 export {
+  pac02NormalForce,
   pac89NormalForce,
   tmeasyNormalForce,
   tmsimpleNormalForce,
@@ -369,6 +370,8 @@ export {
   type TMsimpleCurve,
   type TMsimpleModel,
 } from './tmeasy';
+export { loadPac02Tir, type Pac02TirOptions } from './pac02-tir';
+export type { Pac02Model, Pac02Coefficient } from './pac02';
 export type { Pac89Model } from './pac89';
 export { estimateTMsimpleTire, type TMsimpleEstimateOptions } from './tmsimple';
 export {
@@ -387,6 +390,7 @@ export {
 } from './tire-envelope';
 export {
   evaluateTire,
+  stepPac02Tire,
   stepPac89Tire,
   stepTMeasyTire,
   stepTMsimpleTire,

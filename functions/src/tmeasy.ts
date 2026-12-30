@@ -1,5 +1,6 @@
 /** Load-dependent combined-slip curve with a low-speed elastic tread state. */
 import { fields, scalar } from './continuum/common';
+import { checkedPac02, preparePac02, bottomingLoad, type Pac02Model } from './pac02';
 import { checkedPac89, preparePac89, type Pac89Model } from './pac89';
 import { prepareBristles, sineStep } from './tread-state';
 import { readValue } from './world/validate';
@@ -60,9 +61,14 @@ export interface TMsimpleModel extends TreadParameters {
   readonly lateral: TMsimpleCurve;
 }
 
-export type TreadModel = TMeasyModel | TMsimpleModel | Pac89Model;
+export type TreadModel = TMeasyModel | TMsimpleModel | Pac89Model | Pac02Model;
 export function hasTread(tire?: TireModel): tire is TreadModel {
-  return tire?.model === 'tmeasy' || tire?.model === 'tmsimple' || tire?.model === 'pac89';
+  return (
+    tire?.model === 'tmeasy' ||
+    tire?.model === 'tmsimple' ||
+    tire?.model === 'pac89' ||
+    tire?.model === 'pac02'
+  );
 }
 
 // Slip coordinates are affine in normalized load. Force per unit load is
@@ -78,8 +84,9 @@ function perLoad([a, b]: Pair, q: number) {
 export function checkedTread(m: TMsimpleModel): TMsimpleModel;
 export function checkedTread(m: TreadModel): TreadModel;
 export function checkedTread(m: TreadModel): TreadModel {
-  if (!hasTread(m)) throw new RangeError('expected a TMeasy, TMsimple or PAC89 tire');
+  if (!hasTread(m)) throw new RangeError('expected a TMeasy, TMsimple, PAC89 or PAC02 tire');
   if (m.model === 'pac89') return checkedPac89(m);
+  if (m.model === 'pac02') return checkedPac02(m);
   fields(m.model + ' tire', m, [
     'model',
     'nominalLoad',
@@ -256,8 +263,13 @@ export function checkTireRadius(m: TreadModel, radius: number) {
 /** Static tire force at a known radial compression. */
 export function radialForce(m: TreadModel, radius: number, depth: number) {
   const stop = m.bottoming;
-  const rim = stop ? stop.stiffness * Math.max(0, depth - (radius - stop.radius)) : 0;
-  return depth * (m.radialStiffness + (m.radialQuadratic ?? 0) * depth) + rim;
+  const rim = stop
+    ? stop.stiffness * Math.max(0, depth - (radius - stop.radius))
+    : m.model === 'pac02'
+      ? bottomingLoad(m, depth)
+      : 0;
+  const scale = m.model === 'pac02' ? (m.coefficients.LCZ ?? 1) : 1;
+  return depth * (m.radialStiffness + (m.radialQuadratic ?? 0) * depth) * scale + rim;
 }
 
 /** Evaluate the TMeasy static vertical law in N, without suspension or damping. */
@@ -278,6 +290,12 @@ export function pac89NormalForce(model: Pac89Model, radius: number, deflection: 
   return normalForce(model, radius, deflection);
 }
 
+/** Static PAC02 vertical force, including an optional bottoming curve. */
+export function pac02NormalForce(model: Pac02Model, radius: number, deflection: number) {
+  if (model.model !== 'pac02') throw new RangeError('expected a PAC02 tire');
+  return normalForce(model, radius, deflection);
+}
+
 function normalForce(model: TreadModel, radius: number, deflection: number) {
   const m = checkedTread(model);
   scalar('radius', radius);
@@ -288,7 +306,11 @@ function normalForce(model: TreadModel, radius: number, deflection: number) {
 }
 
 function compression(m: TreadModel, radius: number, load: number) {
-  if (!m.radialQuadratic && !m.bottoming) return Math.min(radius, load / m.radialStiffness);
+  if (!m.radialQuadratic && !m.bottoming && !(m.model === 'pac02' && m.bottomingCurve))
+    return Math.min(
+      radius,
+      load / (m.radialStiffness * (m.model === 'pac02' ? (m.coefficients.LCZ ?? 1) : 1))
+    );
   if (!load) return 0;
   if (load >= radialForce(m, radius, radius)) return radius;
   let lo = 0,
@@ -352,6 +374,7 @@ export function prepareTread(m: TreadModel, input: TireInput, bristles: Pair = [
   // deliberate frictionless PhysJS surface as a separate zero-grip case.
   const road = friction === 0 ? 0 : Math.fround(Math.max(0.1, Math.min(1, friction)));
   const depth = input.deflection ?? compression(m, radius, normalLoad);
+  if (m.model === 'pac02') return preparePac02(m, input, bristles, depth, road);
   if (m.model === 'pac89') return preparePac89(m, input, bristles, depth, road);
   const load = Math.min(normalLoad, m.maxLoad);
   const startup = m.startup

@@ -160,15 +160,15 @@ export interface VehicleOptions {
   readonly soilShear?: SoilContactShear;
   /** Split tire support between exposed pavement and soil. Requires suspension and tread strips. */
   readonly mixedTerrain?: boolean;
-  /** TMeasy, TMsimple or PAC89 terrain sampling. Four-point and envelope methods use a +Y-up terrain. Default ray. */
+  /** TMeasy, TMsimple, PAC89 or PAC02 terrain sampling. Four-point and envelope methods use a +Y-up terrain. Default ray. */
   readonly tireContact?: 'ray' | 'envelope' | 'fourPoint';
   /** Equal-width lateral tread elements (1–64). Requires envelope contact and explicit integration. */
   readonly treadStrips?: number;
-  /** TMeasy, TMsimple or PAC89 slip and rolling moment sampled at entering speeds or solved implicitly (default). */
+  /** TMeasy, TMsimple, PAC89 or PAC02 slip and rolling moment. PAC02 uses entering speeds. Other tread models default to implicit. */
   readonly tireIntegration?: 'explicit' | 'implicit';
   /** Optional physical wheel carriers. Without these, suspension is massless. */
   readonly suspension?: VehicleSuspensionOptions;
-  /** Per-wheel spindle tilt in radians, positive toward local +Y. Requires TMeasy, TMsimple or PAC89 width. */
+  /** Per-wheel spindle tilt in radians, positive toward local +Y. Requires TMeasy, TMsimple, PAC89 or PAC02 width. */
   readonly camber?: readonly number[];
   /** Optional tire/road friction mixing for the inertial model. */
   readonly frictionRule?: CombineRule;
@@ -178,7 +178,7 @@ export interface VehicleOptions {
   readonly drivetrainInertia?: number;
   /** Optional two-map engine, automatic shift schedule and physical flywheel. Requires wheel inertia. */
   readonly automatic?: AutomaticTransmissionOptions;
-  /** Physical engine, converter, shifts and differentials. Requires explicit TMeasy, TMsimple or PAC89. */
+  /** Physical engine, converter, shifts and differentials. Requires explicit TMeasy, TMsimple, PAC89 or PAC02. */
   readonly shaftDrive?: VehicleShaftDriveOptions;
   /** Apply the vector reaction due to steering, carrier and chassis rotation. */
   readonly spinTransport?: boolean;
@@ -296,7 +296,7 @@ export interface VehicleState {
   readonly spinAxes?: readonly number[];
   readonly wheelSpeeds: readonly number[];
   readonly wheelAngles: readonly number[];
-  /** TMeasy, TMsimple and PAC89. One longitudinal/lateral displacement pair (m) per wheel and strip, wheel first. */
+  /** TMeasy, TMsimple, PAC89 and PAC02. One longitudinal/lateral displacement pair (m) per wheel and strip, wheel first. */
   readonly bristles?: readonly number[];
 }
 
@@ -430,7 +430,7 @@ export function createVehicle(world: World, chassis: BodyHandle, options: Vehicl
       options.automatic !== undefined)
   )
     throw new RangeError(
-      'shaftDrive requires explicit TMeasy, TMsimple or PAC89 and excludes automatic'
+      'shaftDrive requires explicit TMeasy, TMsimple, PAC89 or PAC02 and excludes automatic'
     );
   if (options.automatic !== undefined && !options.tire)
     throw new RangeError('automatic transmission requires an inertial tire model');
@@ -466,14 +466,16 @@ export function createVehicle(world: World, chassis: BodyHandle, options: Vehicl
     (!hasTread(options.tire) || options.tire.width === undefined)
   )
     throw new RangeError(
-      'camber, wishbone, four-point and envelope contact require TMeasy, TMsimple or PAC89 tire width'
+      'camber, wishbone, four-point and envelope contact require TMeasy, TMsimple, PAC89 or PAC02 tire width'
     );
   if (
     options.tireIntegration !== undefined &&
     (!hasTread(options.tire) ||
       (options.tireIntegration !== 'explicit' && options.tireIntegration !== 'implicit'))
   )
-    throw new RangeError('expected explicit or implicit TMeasy, TMsimple or PAC89 integration');
+    throw new RangeError(
+      'expected explicit or implicit TMeasy, TMsimple, PAC89 or PAC02 integration'
+    );
   if (options.mixedTerrain !== undefined && typeof options.mixedTerrain !== 'boolean')
     throw new TypeError('mixedTerrain must be boolean');
   if (options.mixedTerrain && (!options.suspension || options.treadStrips === undefined))
@@ -486,12 +488,14 @@ export function createVehicle(world: World, chassis: BodyHandle, options: Vehicl
   if (options.tireContact === 'envelope' || options.tireContact === 'fourPoint')
     scalar('squared radius', options.radius ** 2);
   if (options.suspension !== undefined && !hasTread(options.tire))
-    throw new RangeError('unsprung suspension requires a TMeasy, TMsimple or PAC89 tire');
+    throw new RangeError('unsprung suspension requires a TMeasy, TMsimple, PAC89 or PAC02 tire');
   if (
     options.soilShear !== undefined &&
     (!options.suspension || !hasTread(options.tire) || options.tire.width === undefined)
   )
     throw new RangeError('soil shear requires physical suspension and tire width');
+  if (options.tire?.model === 'pac02' && options.tireIntegration === 'implicit')
+    throw new RangeError('PAC02 requires explicit wheel integration');
   if (options.tire !== undefined) {
     const tire = checkedTire(options.tire);
     if (hasTread(tire) && options.tireContact === 'fourPoint')
@@ -606,9 +610,12 @@ function wheelSpin(
   dt: number,
   inertia: number,
   smooth = false,
-  explicit = false
+  explicit = false,
+  fittedTorque?: number
 ) {
-  const sampled = explicit ? -rolling * (smooth ? Math.tanh(initial) : Math.sign(initial)) : 0;
+  const sampled = explicit
+    ? (fittedTorque ?? -rolling * (smooth ? Math.tanh(initial) : Math.sign(initial)))
+    : 0;
   const freeTorque = (initial * inertia) / dt + drive + sampled;
   const brakeTorque = -Math.sign(freeTorque) * Math.min(Math.abs(freeTorque), brake);
   const remaining = freeTorque + brakeTorque;
@@ -741,7 +748,7 @@ function inertialWheels(
     model = o.tire!;
   const pose = bodyPose(world, chassis);
   const down = directionToWorld(pose, [0, -1, 0]);
-  const explicit = o.tireIntegration === 'explicit';
+  const explicit = o.tireIntegration === 'explicit' || model.model === 'pac02';
   // A physical rotor is advanced by the clutch impulse and must not be counted twice.
   const reflected =
     vehicle.powertrain || vehicle.shaftDrive ? 0 : (o.drivetrainInertia ?? 0) * ratio * ratio;
@@ -813,6 +820,7 @@ function inertialWheels(
               world,
               body: loadedBody,
               model,
+              side: i % 2 ? 'right' : 'left',
               options: o,
               center: hub ?? add(mount, scale(down, o.restLength)),
               axle,
@@ -937,7 +945,8 @@ function inertialWheels(
         dt,
         inertia,
         hasTread(model) && model.model !== 'pac89',
-        explicit
+        explicit,
+        tire?.rollingTorque
       );
     if (hit && tangent) {
       const n = hit.normal,
@@ -971,7 +980,8 @@ function inertialWheels(
       // A separating damper can unload a geometric overlap completely.
       // Preserve the existing massless ray report at zero load.
       if (depth === undefined || normalLoad > 0) {
-        rolling = (model.rollingResistance ?? 0) * normalLoad * o.radius;
+        rolling =
+          model.model === 'pac02' ? 0 : (model.rollingResistance ?? 0) * normalLoad * o.radius;
         const input = {
           radius: o.radius,
           normalLoad,
@@ -981,7 +991,11 @@ function inertialWheels(
           angularSpeed: initial,
           ...(frame && { camber: frame.camber }),
           ...(depth !== undefined && { deflection: depth }),
-          ...(hasTread(model) && model.model !== 'pac89' && model.startup && { time: world.time }),
+          ...(model.model === 'pac02' && { side: i % 2 ? ('right' as const) : ('left' as const) }),
+          ...(hasTread(model) &&
+            model.model !== 'pac89' &&
+            model.model !== 'pac02' &&
+            model.startup && { time: world.time }),
         };
         // Guide constraints couple carrier and sprung mass transversely.
         const supported =
@@ -1035,6 +1049,7 @@ function inertialWheels(
           angularSpeed: initial,
           brakeTorque: 0,
           rollingTorque:
+            tire?.rollingTorque ??
             -rolling * (model.model === 'pac89' ? Math.sign(initial) : Math.tanh(initial)),
         }
       : spin(tire?.longitudinalForce ?? 0);

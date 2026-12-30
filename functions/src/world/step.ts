@@ -32,6 +32,7 @@ import { updateSleep, wakeTouched } from '../dynamics/sleep';
 import {
   prepareConstraints,
   allocatedContacts,
+  recordBoxImpulses,
   normalizedRotation,
   cachedConstraintInertia,
   mixContactPatches,
@@ -380,7 +381,8 @@ export function beginStep(
     hooks?.contactResponse,
     hooks?.jointResponse,
     deferCorrection,
-    hooks?.[cachedConstraintInertia]
+    hooks?.[cachedConstraintInertia],
+    detection.allocated
   );
   const prepared = hooks?.profile ? performance.now() : 0;
   return { batch: solve.batch, bodies: solve.bodies, bodyOf: solve.bodyOf, finish };
@@ -427,9 +429,10 @@ export function beginStep(
       solve.writeVelocities();
       move();
     }
+    const impulses = hooks?.[recordBoxImpulses];
+    if (impulses && world.dims === 3) impulses(solve.batch.points, true);
     solve.finish();
-    const graph = world.solver.box2D ?? world.solver.box3D;
-    if (detection.allocated && graph) graph.allocated = detection.allocated;
+    impulses?.(solve.batch.points, false);
     if (frame) frame.record(solve.batch.points);
     else queueContactReports(world, solve.batch.points, dt);
     if (!relax) move();

@@ -10,6 +10,8 @@ import type { MultibodyContact } from './contact';
 import { forwardKinematics } from './dynamics';
 import type { Multibody } from './model';
 import type { MultibodySceneEntry } from './scene';
+import { shaftBinding, type MultibodyShaftNetwork } from './scene-shafts';
+import { reactions as deviceReactions } from './step';
 import { sceneRule, type MultibodySceneJoint } from './scene-joints';
 import { moveCoordinates } from './step';
 import { sampleAcceleration, derivativeBounds } from './acceleration';
@@ -179,7 +181,11 @@ type Owners = Map<BodyHandle, { scene: number; index: number }>;
 
 /** Back up all reduced state outside the world's snapshot. Average efforts
  * over the requested interval and sum impulses across accepted solves. */
-function reactions(scenes: readonly MultibodySceneEntry[], joints: readonly MultibodySceneJoint[]) {
+function reactions(
+  scenes: readonly MultibodySceneEntry[],
+  joints: readonly MultibodySceneJoint[],
+  network?: MultibodyShaftNetwork
+) {
   if (!Array.isArray(joints)) throw new TypeError('expected an array of scene joints');
   const arrays: {
     value: Float64Array;
@@ -195,22 +201,20 @@ function reactions(scenes: readonly MultibodySceneEntry[], joints: readonly Mult
       ...(mode && { sum: new Float64Array(value.length) }),
     });
   }
+  function keepDevices(m: Parameters<typeof deviceReactions>[0]) {
+    for (const c of m.clutches ?? []) if (c.thermal) keep(c.thermal.state);
+    for (const loop of deviceReactions(m)) {
+      keep(loop.impulse, 'sum');
+      keep(loop.force, 'average');
+    }
+  }
+  if (network !== undefined) keepDevices(shaftBinding(network).devices);
   const times = scenes.map(({ multibody: m }) => {
     keep(m.position);
     keep(m.velocity);
     keep(m.motorEffort, 'average');
     keep(m.limitImpulse, 'sum');
-    for (const c of m.clutches ?? []) if (c.thermal) keep(c.thermal.state);
-    for (const loop of [
-      ...(m.loops ?? []),
-      ...(m.mimics ?? []),
-      ...(m.planetaries ?? []),
-      ...(m.clutches ?? []),
-      ...(m.torqueConverters ?? []),
-    ]) {
-      keep(loop.impulse, 'sum');
-      keep(loop.force, 'average');
-    }
+    keepDevices(m);
     return m.time;
   });
   const controls = joints.map(sceneRule).map((rule) => {
@@ -268,7 +272,8 @@ export function continuousSceneStep(
     h: number,
     impulseDuration: number | undefined,
     hints: SweepPass
-  ) => { fraction: number; owners: Owners; contacts: MultibodyContact[] }
+  ) => { fraction: number; owners: Owners; contacts: MultibodyContact[] },
+  network?: MultibodyShaftNetwork
 ) {
   const options = continuous === true ? {} : continuous;
   fields('continuous', options, ['substeps', 'maxSubsteps', 'acceleration', 'simplexCache']);
@@ -276,7 +281,7 @@ export function continuousSceneStep(
     throw new TypeError('expected boolean acceleration');
   const impulseDuration = options.acceleration ? dt * 1e-8 : undefined;
   const hints = sweepPass(options.simplexCache, scenes[0]!.world.dims === 2);
-  const state = reactions(scenes, joints);
+  const state = reactions(scenes, joints, network);
   const contacts: MultibodyContact[] = [];
   let owners: Owners = new Map();
   try {

@@ -68,3 +68,23 @@ export {
   type MultibodySceneJoint,
   type MultibodySceneJointDescriptor,
 } from './scene-joints';
+
+export type { MultibodyShaftDevices } from './model';
+export {
+  createMultibodyShaftNetwork,
+  multibodyShaftNetworkState,
+  setMultibodyShaftClutch,
+  type MultibodyShaftNetwork,
+  type MultibodyShaftNetworkState,
+} from './scene-shafts';
+export {
+  snapshotMultibodyScenes,
+  restoreMultibodyScenes,
+  type MultibodyCheckpointOptions,
+} from './checkpoint';
+export {
+  stepScenarioReduced,
+  type ScenarioReduced,
+  type LoadedReduced,
+  type ScenarioReducedStepOptions,
+} from './scenario';

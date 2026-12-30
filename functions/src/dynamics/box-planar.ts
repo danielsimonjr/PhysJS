@@ -31,7 +31,7 @@ import {
   type SolverBody,
   type StepHooks,
 } from './solver';
-import { overflow } from './box-topology';
+import { overflow, removeSerial } from './box-topology';
 import { orderedContacts } from '../box-contact-events';
 import { boxSubsteps, isPlanar, ordered, type BoxSettings } from './box-settings';
 
@@ -233,6 +233,39 @@ function moved(world: World, body: SolverBody): SolverBody {
   };
 }
 
+/** A contact can leave the solver and return while its broadphase pair
+ * remains allocated. Native collision finalization visits changed slots
+ * in ascending order, swapping removals with the tail as it goes. */
+function serialOrder(previous: State | undefined, state: State) {
+  const held = previous?.overflowContacts;
+  const current = state.overflowContacts;
+  if (!current?.length) return;
+  const order = held ? [...held] : [];
+  const active = new Set(current);
+  const changes = new Map<string, { entering: boolean; slot: number }>();
+  for (const key of order)
+    if (!active.delete(key)) changes.set(key, { entering: false, slot: Infinity });
+  for (const key of active) changes.set(key, { entering: true, slot: Infinity });
+  if (changes.size > 1) {
+    const mark = (graph: State | undefined, entering: boolean) => {
+      if (!graph?.allocated) return;
+      for (const p of graph.allocated.pairs) {
+        if (p.slot === undefined) continue;
+        const change = changes.get('c' + p.colliderA + ',' + p.colliderB);
+        if (change?.entering === entering) change.slot = p.slot;
+      }
+    };
+    mark(previous, false);
+    mark(state, true);
+  }
+  for (const [key, change] of [...changes].sort((a, b) => a[1].slot - b[1].slot)) {
+    if (change.entering) order.push(key);
+    else removeSerial(order, key);
+  }
+  state.overflowContacts = order;
+  return new Map(order.map((key, i) => [key, i - order.length]));
+}
+
 /** One colour per whole joint or contact manifold. Reserve surviving graph
  * entries first so losing a neighbour cannot reorder an existing mechanism. */
 export class OrderedGraph {
@@ -391,8 +424,10 @@ export class OrderedGraph {
 
   prepare(
     points: SolverBatch['points'],
-    patches: readonly { start: number; rows: SolverBatch['points']; graphKey?: string }[]
+    patches: readonly { start: number; rows: SolverBatch['points']; graphKey?: string }[],
+    allocated?: State['allocated']
   ) {
+    if (allocated) this.state.allocated = allocated;
     let next = 0;
     for (let start = 0; start < points.length;) {
       const { contact } = points[start]!;
@@ -455,9 +490,11 @@ export class OrderedGraph {
       group.color = color;
       for (const slot of slots) occupied.set(slot, (occupied.get(slot) ?? 0) | (1 << color));
       this.state.colors.set(group.key, color);
-      const handle = group.joint?.handle ?? group.passive?.handle;
-      if (color === overflow && handle !== undefined)
-        (this.state.overflowJoints ??= []).push(handle);
+      if (color === overflow) {
+        const handle = group.joint?.handle ?? group.passive?.handle;
+        if (handle !== undefined) (this.state.overflowJoints ??= []).push(handle);
+        else (this.state.overflowContacts ??= []).push(group.key);
+      }
     };
     if (this.previous) for (const g of this.groups) assign(g, true);
     const inserted = this.previous?.insertions;
@@ -471,21 +508,38 @@ export class OrderedGraph {
         if (group) assign(group, false);
       }
     }
-    for (const g of this.groups) if (g.color < 0) assign(g, false);
+    // New manifolds compete for the last regular colours in ascending
+    // slot order, even when the fresh pairs were discovered in reverse.
+    const incoming: Group[] = [];
+    for (const g of this.groups)
+      if (g.color < 0) {
+        if (g.joint || g.passive) assign(g, false);
+        else incoming.push(g);
+      }
+    if (incoming.length > 1 && allocated) {
+      const slots = new Map<string, number>();
+      for (const p of allocated.pairs)
+        if (p.slot !== undefined) slots.set('c' + p.colliderA + ',' + p.colliderB, p.slot);
+      const rank = (g: Group) => slots.get(g.key) ?? Infinity;
+      incoming.sort((a, b) => rank(a) - rank(b));
+    }
+    for (const g of incoming) assign(g, false);
     // Overflow executes serially, joints before contacts. A prior
     // swap-removal may have changed the order of surviving constraints.
+    const contacts = serialOrder(this.previous, this.state);
+    const contactCount = contacts?.size ?? 0;
     const serial = this.state.overflowJoints;
     const rank = new Map<JointHandle, number>();
     if (serial) {
       const pending = new Set(serial);
       const held = this.previous?.overflowJoints?.filter((h) => pending.delete(h)) ?? [];
       const next = (this.state.overflowJoints = [...held, ...pending]);
-      next.forEach((h, i) => rank.set(h, i - next.length - 1));
+      next.forEach((h, i) => rank.set(h, i - next.length - contactCount));
     }
     const priority = (g: Group) => {
       if (g.color !== overflow) return g.color;
       const h = g.joint?.handle ?? g.passive?.handle;
-      return h === undefined ? -1 : rank.get(h)!;
+      return h === undefined ? contacts!.get(g.key)! : rank.get(h)!;
     };
     this.groups.sort((a, b) => priority(a) - priority(b));
     for (const [order, g] of this.groups.entries()) {

@@ -104,7 +104,20 @@ export * from './peridynamics';
 export * from './solid';
 export * from './frame';
 export * from './structure';
-export * from './sparse-modes';
+export {
+  sparseStructureModes,
+  SparseModeError,
+  type SparseModeOptions,
+  type SparseModeReport,
+} from './sparse-modes';
+import {
+  createWarpingFrame,
+  createSparseWarpingFrame,
+  type WarpingFrame,
+  type SparseWarpingFrame,
+  type WarpingFrameOptions,
+} from './warping-frame';
+export * from './warping-frame';
 export {
   createFluid,
   stepFluid,
@@ -126,6 +139,8 @@ export type Continuum =
   | Solid
   | SparseSolid
   | Frame
+  | WarpingFrame
+  | SparseWarpingFrame
   | Fluid
   | Granular
   | Peridynamics
@@ -143,6 +158,12 @@ export type Continuum =
 
 /** Input description for a continuum model. */
 export type ContinuumScenario =
+  | { readonly version: 1; readonly type: 'warping-frame'; readonly options: WarpingFrameOptions }
+  | {
+      readonly version: 1;
+      readonly type: 'sparse-warping-frame';
+      readonly options: WarpingFrameOptions;
+    }
   | { readonly version: 1; readonly type: 'ancf-beam'; readonly options: AncfBeamInput }
   | { readonly version: 1; readonly type: 'sparse-ancf-beam'; readonly options: AncfBeamInput }
   | { readonly version: 1; readonly type: 'ancf-cable'; readonly options: AncfCableOptions }
@@ -203,6 +224,8 @@ export function createContinuum(scenario: ContinuumScenario): Continuum {
   if (scenario.type === 'sparse-plastic') return createSparsePlastic(scenario.options);
   if (scenario.type === 'plastic') return createPlastic(scenario.options);
   if (scenario.type === 'shell') return createShell(scenario.options);
+  if (scenario.type === 'warping-frame') return createWarpingFrame(scenario.options);
+  if (scenario.type === 'sparse-warping-frame') return createSparseWarpingFrame(scenario.options);
   if (scenario.type === 'frame') return createFrame(scenario.options);
   if (scenario.type === 'sparse-structure') return createSparseStructure(scenario.options);
   if (scenario.type === 'structure') return createStructure(scenario.options);
@@ -211,7 +234,7 @@ export function createContinuum(scenario: ContinuumScenario): Continuum {
   if (scenario.type === 'fluid') return createFluid(scenario.options);
   if (scenario.type === 'granular') return createGranular(scenario.options);
   throw new RangeError(
-    'Expected structure, sparse-structure, frame, ancf-beam, sparse-ancf-beam, ancf-cable, sparse-ancf-cable, planar-beam, sparse-planar-beam, spatial-beam, sparse-spatial-beam, shell, spatial-shell, sparse-spatial-shell, solid, sparse-solid, plastic, sparse-plastic, finite-plastic, sparse-finite-plastic, peridynamics, fluid or granular'
+    'Expected structure, sparse-structure, frame, warping-frame, sparse-warping-frame, ancf-beam, sparse-ancf-beam, ancf-cable, sparse-ancf-cable, planar-beam, sparse-planar-beam, spatial-beam, sparse-spatial-beam, shell, spatial-shell, sparse-spatial-shell, solid, sparse-solid, plastic, sparse-plastic, finite-plastic, sparse-finite-plastic, peridynamics, fluid or granular'
   );
 }
 

@@ -324,6 +324,23 @@ function inertiaAt(a: Station, b: Station, t: number) {
   return [I[0]!, ...rotated(I[1]!, I[2]!, -product, angle)];
 }
 
+/** Interpolate all six reference-line coordinates before applying mass
+ * or load offsets. Used also by the independent C1 torsion field. */
+export function profileShapes(
+  profile: BeamProfile,
+  L: number,
+  t: number,
+  actions = multiply(profile.stiffness, deformation(L)) as number[][]
+) {
+  const { start, end } = profile;
+  const N = multiply(flexibility(start, end, L, t), actions) as number[][];
+  // Superpose rigid motion at A.
+  for (let i = 0; i < 6; i++) N[i]![i]! += 1;
+  N[1]![5]! += t * L;
+  N[2]![4]! -= t * L;
+  return N;
+}
+
 export function profileMatrices(profile: BeamProfile, L: number) {
   const { start, end } = profile;
   const D = deformation(L);
@@ -331,11 +348,7 @@ export function profileMatrices(profile: BeamProfile, L: number) {
   const stiffness = multiply(transpose(D), actions) as number[][];
   const mass = zeros(12);
   sectionRule(start, end, 1, true, (t, w) => {
-    const N = multiply(flexibility(start, end, L, t), actions) as number[][];
-    // Superpose rigid motion at A.
-    for (let i = 0; i < 6; i++) N[i]![i]! += 1;
-    N[1]![5]! += t * L;
-    N[2]![4]! -= t * L;
+    const N = profileShapes(profile, L, t, actions);
     // The velocity of the mass center is v + omega x (0,my,mz).
     // Shift the translational shapes before forming the kinetic energy.
     const r = interpolate(start.massCenter, end.massCenter, t);

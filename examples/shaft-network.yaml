@@ -1,0 +1,36 @@
+version: 1
+world: { dims: 2, gravity: [0, 0], solver: { iterations: 40 } }
+assets:
+  - { id: support, body: { type: static } }
+  - { id: rotorA, body: { type: dynamic, mass: 1, inertia: [0.18] } }
+  - { id: rotorB, body: { type: dynamic, mass: 1, inertia: [0.12] } }
+  - { id: rotorC, body: { type: dynamic, mass: 1, inertia: [0.2] } }
+  - { id: rotorL, body: { type: dynamic, mass: 1, inertia: [0.14] } }
+  - { id: rotorR, body: { type: dynamic, mass: 1, inertia: [0.26] } }
+instances:
+  - { id: frame, asset: support }
+  - { id: input, asset: rotorA, position: [-4, 0] }
+  - { id: intermediate, asset: rotorB, position: [-2, 0] }
+  - { id: carrier, asset: rotorC, position: [0, 0] }
+  - { id: wheelL, asset: rotorL, position: [2, 1] }
+  - { id: wheelR, asset: rotorR, position: [2, -1] }
+joints:
+  - { id: a, type: revolute, bodyA: frame, bodyB: input, anchorA: [-4, 0] }
+  - { id: b, type: revolute, bodyA: frame, bodyB: intermediate, anchorA: [-2, 0] }
+  - { id: c, type: revolute, bodyA: frame, bodyB: carrier, anchorA: [0, 0] }
+  - { id: l, type: revolute, bodyA: frame, bodyB: wheelL, anchorA: [2, 1] }
+  - { id: r, type: revolute, bodyA: frame, bodyB: wheelR, anchorA: [2, -1] }
+planetaries:
+  - id: first
+    ports: [{ fixed: true }, a, b]
+    ordinaryRatio: -0.5
+    mesh: { stiffness: 560, damping: 2.5, pitchRadius: 0.2 }
+    bearingDamping: [0.35, 0.15]
+  - id: second
+    ports: [{ fixed: true }, b, c]
+    ordinaryRatio: 0.75
+    mesh: { stiffness: 850, damping: 3 }
+    bearingDamping: [0.2, 0.4]
+  - id: diff
+    ports: [c, l, r]
+    bearingDamping: [0.5, 0.25]

@@ -33,6 +33,7 @@ import { forwardKinematics, jointValues } from './dynamics';
 import { linkPoses, validateMapping } from './integration';
 import type { Multibody } from './model';
 import { prepareCommit, trialState } from './step';
+import type { MultibodyShaftNetwork } from './scene-shafts';
 import { sceneGroups, type MultibodySceneJoint } from './scene-joints';
 import { contactFraction, limitProbe } from './acceleration';
 
@@ -195,6 +196,8 @@ export interface MultibodyScenesOptions {
   readonly continuous?: boolean | MultibodyContinuousOptions;
   /** Alternate link sweeps with the rigid contact and joint islands they touch. Defaults to false. */
   readonly coupleRigidBodies?: boolean;
+  /** Coupled shaft devices sharing rotary links across trees. */
+  readonly shaftNetwork?: MultibodyShaftNetwork;
   /** Active joints between the submitted mechanisms. */
   readonly joints?: readonly MultibodySceneJoint[];
   /** Common contact sweeps, defaulting to the world solver iteration count. */
@@ -249,6 +252,7 @@ export function stepMultibodyScenes(
   fields('multibody scenes step', options, [
     'iterations',
     'joints',
+    'shaftNetwork',
     'coupleRigidBodies',
     'continuous',
   ]);
@@ -269,7 +273,8 @@ export function stepMultibodyScenes(
     options.iterations,
     options.coupleRigidBodies,
     options.joints,
-    options.continuous
+    options.continuous,
+    options.shaftNetwork
   );
   return contacts.map((point) => ({
     ...point,
@@ -284,16 +289,33 @@ function advance(
   sweeps: number | undefined,
   coupleRigidBodies = false,
   joints: readonly MultibodySceneJoint[] = [],
-  continuous: boolean | MultibodyContinuousOptions = false
+  continuous: boolean | MultibodyContinuousOptions = false,
+  shaftNetwork?: MultibodyShaftNetwork
 ) {
   if (continuous === false)
-    return advanceOnce(scenes, dt, sweeps, coupleRigidBodies, joints, false);
+    return advanceOnce(scenes, dt, sweeps, coupleRigidBodies, joints, false, shaftNetwork);
   // Even effort arrays aliasing a model's live state are held for the full call.
   const entries = scenes.map((s) =>
     s.efforts === undefined ? s : { ...s, efforts: jointValues(s.multibody, 'efforts', s.efforts) }
   );
-  return continuousSceneStep(entries, dt, continuous, joints, (h, impulseDuration, hints) =>
-    advanceOnce(entries, h, sweeps, coupleRigidBodies, joints, true, impulseDuration, hints)
+  return continuousSceneStep(
+    entries,
+    dt,
+    continuous,
+    joints,
+    (h, impulseDuration, hints) =>
+      advanceOnce(
+        entries,
+        h,
+        sweeps,
+        coupleRigidBodies,
+        joints,
+        true,
+        shaftNetwork,
+        impulseDuration,
+        hints
+      ),
+    shaftNetwork
   );
 }
 
@@ -304,6 +326,7 @@ function advanceOnce(
   coupleRigidBodies: boolean,
   joints: readonly MultibodySceneJoint[],
   probe: boolean,
+  shaftNetwork?: MultibodyShaftNetwork,
   impulseDuration?: number,
   hints?: SweepPass
 ) {
@@ -340,7 +363,11 @@ function advanceOnce(
         ...(l.thermal ? [l.thermal.state] : []),
       ]),
       ...(m.torqueConverters ?? []).flatMap((l) => [l.impulse, l.force]),
-      ...(m.planetaries ?? []).flatMap((l) => [l.impulse, l.force]),
+      ...(m.planetaries ?? []).flatMap((l) => [
+        l.impulse,
+        l.force,
+        ...(l.bearings ? [l.bearings.impulse, l.bearings.force] : []),
+      ]),
     ]) {
       if (states.has(field)) throw new RangeError('expected distinct multibody states');
       states.add(field);
@@ -375,7 +402,7 @@ function advanceOnce(
         ? 'smooth'
         : 'impact';
   const accelerated = phase === 'smooth';
-  const groups = sceneGroups(scenes, parts, joints, dt, phase);
+  const groups = sceneGroups(scenes, parts, joints, dt, phase, shaftNetwork);
   const checkStops = accelerated ? limitProbe(groups.mechanisms, dt, impulseDuration!) : undefined;
   let retry = 1;
   for (const [body, owner] of owners) if (owner.index >= 0) links.set(body, groups.link(owner));

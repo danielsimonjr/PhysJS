@@ -1,8 +1,9 @@
 /** Three-shaft epicyclic gears and open differentials. */
 import type { JointHandle, NumericInput, PlanetaryRecord, World } from '@danielsimonjr/physjs-core';
+import { readValue } from '../world/validate';
 import { dot } from '../collision/vector';
 import { fields, scalar, vector } from '../continuum/common';
-import { rotaryPort, shaftPorts, wakeShafts } from './shafts';
+import { rotaryPort, shaftPorts, shaftJoints, wakeShafts } from './shafts';
 import { getJointCoordinate } from './joints';
 
 /** Tooth law referred to the second wheel (last port). */
@@ -40,6 +41,9 @@ export interface PlanetaryDescriptor<Port = string> {
   readonly ordinaryRatio?: number;
   /** Preserve the phase at assembly as well as the speed relation. Default true. */
   readonly avoidPhaseDrift?: boolean;
+  /** Two viscous bearing coefficients in N m s/rad, one per wheel
+   * relative to the carrier. Drag acts even during free tooth travel. */
+  readonly bearingDamping?: NumericInput;
   /** Optional clearance and tooth compliance. Requires assembly phase tracking. */
   readonly mesh?: PlanetaryMesh;
 }
@@ -55,6 +59,12 @@ export interface PlanetaryState {
   /** Signed port angular impulses (N m s) and torques (N m), including any grounded port. */
   readonly impulses: number[];
   readonly torques: number[];
+  /** Bearing-only part of total port reactions and instantaneous loss in W. */
+  readonly bearings?: {
+    readonly impulses: number[];
+    readonly torques: number[];
+    readonly power: number;
+  };
   readonly mesh?: PlanetaryMeshState;
 }
 
@@ -62,7 +72,15 @@ export function compilePlanetary<T extends string | number, P extends string | n
   spec: PlanetaryDescriptor<T>,
   resolve: (id: T) => { port: P; position: number }
 ): PlanetaryRecord<P> {
-  fields('planetary', spec, ['id', 'ports', 'ratios', 'ordinaryRatio', 'avoidPhaseDrift', 'mesh']);
+  fields('planetary', spec, [
+    'id',
+    'ports',
+    'ratios',
+    'ordinaryRatio',
+    'avoidPhaseDrift',
+    'mesh',
+    'bearingDamping',
+  ]);
   const { id, ordinaryRatio, avoidPhaseDrift = true } = spec;
   const endpoints = shaftPorts('planetary', spec, resolve);
   if (typeof avoidPhaseDrift !== 'boolean') throw new TypeError('expected boolean avoidPhaseDrift');
@@ -82,6 +100,17 @@ export function compilePlanetary<T extends string | number, P extends string | n
     Math.abs(coefficients.reduce((s, x) => s + x, 0)) > 1e-12
   )
     throw new RangeError('planetary ratios must be finite and nonzero and sum to zero');
+  const bearings =
+    spec.bearingDamping === undefined
+      ? undefined
+      : {
+          damping: readValue('bearingDamping', spec.bearingDamping, {
+            components: 2,
+            rule: 'nonNegative',
+          }),
+          impulse: new Float64Array(3),
+          force: new Float64Array(3),
+        };
   let mesh: PlanetaryRecord['mesh'];
   if (spec.mesh !== undefined) {
     fields('planetary mesh', spec.mesh, ['stiffness', 'damping', 'backlash', 'pitchRadius']);
@@ -115,10 +144,28 @@ export function compilePlanetary<T extends string | number, P extends string | n
     coefficients,
     phase,
     ...(mesh && { mesh }),
+    ...(bearings && { bearings }),
     stabilization: avoidPhaseDrift ? 1 : 0,
     impulse: new Float64Array(3),
     force: new Float64Array(3),
   };
+}
+
+// A wheel's own bearing sees only its speed relative to the carrier.
+// These rows can dissipate energy while the tooth constraint is at rest.
+export function planetaryBearingRows<P>(p: PlanetaryRecord<P>, h: number, mean = false) {
+  return (
+    p.bearings?.damping.flatMap((b, i) =>
+      b
+        ? [
+            {
+              wheel: i + 1,
+              compliance: scalar('bearing compliance', (mean ? 2 : 1) / (h * b)),
+            },
+          ]
+        : []
+    ) ?? []
+  );
 }
 
 /** Normalized angular equation y = coefficient[2] * displacement. Use
@@ -180,7 +227,8 @@ function meshState<P>(p: PlanetaryRecord<P>, error: number, rate: number): Plane
 
 export function planetaryState<P>(
   p: PlanetaryRecord<P>,
-  sample: (port: P) => { position: number; speed: number }
+  sample: (port: P) => { position: number; speed: number },
+  enabled = true
 ): PlanetaryState {
   const values = p.ports.map((port) => (port === false ? { position: 0, speed: 0 } : sample(port)));
   const positions = values.map((v) => v.position),
@@ -195,8 +243,20 @@ export function planetaryState<P>(
     speed: dot(p.ratios, speeds),
     positions,
     speeds,
-    impulses: Array.from(p.impulse),
-    torques: Array.from(p.force),
+    impulses: Array.from(p.impulse, (x, i) => (p.bearings ? x + p.bearings.impulse[i]! : x)),
+    torques: Array.from(p.force, (x, i) => (p.bearings ? x + p.bearings.force[i]! : x)),
+    ...(p.bearings && {
+      bearings: {
+        impulses: Array.from(p.bearings.impulse),
+        torques: Array.from(p.bearings.force),
+        power: !enabled
+          ? 0
+          : p.bearings.damping.reduce(
+              (power, b, i) => power + b * (speeds[i + 1]! - speeds[0]!) ** 2,
+              0
+            ),
+      },
+    }),
   };
 }
 
@@ -217,5 +277,9 @@ export function removePlanetary(world: World, id: string): void {
 export function getPlanetaryState(world: World, id: string): PlanetaryState {
   const p = world.joints.planetaries?.get(id);
   if (!p) throw new RangeError('unknown planetary ' + id);
-  return planetaryState(p, (h) => getJointCoordinate(world, h));
+  return planetaryState(
+    p,
+    (h) => getJointCoordinate(world, h),
+    !p.bearings || shaftJoints(world, p).length > 0
+  );
 }

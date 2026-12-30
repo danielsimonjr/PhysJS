@@ -87,14 +87,22 @@ export function addReduced(
   }
 }
 
+/** A nodal vector mass is used only for structures with lumped xyz
+ * entries. A full consistent matrix supports arbitrary DOFs per node. */
+export type SparseMatrices = Pick<SparseStructure, 'free' | 'stiffness'> &
+  (
+    | Pick<SparseStructure, 'mass' | 'massMatrix'>
+    | { readonly massMatrix: CsrMatrix; readonly mass?: never }
+  );
+
 /** Combine stiffness and inertia on the free coordinates. */
-export function reduced(s: SparseStructure, spring: number, inertia: number): CsrMatrix {
+export function reduced(s: SparseMatrices, spring: number, inertia: number): CsrMatrix {
   const { free, stiffness, mass, massMatrix } = s;
   const index = new Int32Array(stiffness.rows).fill(-1);
   const entries = new Triplets(free.length);
   for (const [i, dof] of free.entries()) {
     index[dof] = i;
-    if (inertia && !massMatrix) entries.add(i, i, inertia * mass[Math.floor(dof / 3)]!);
+    if (inertia && !massMatrix) entries.add(i, i, inertia * mass![Math.floor(dof / 3)]!);
   }
   const add = (i: number, j: number, value: number) => entries.add(i, j, value);
   if (massMatrix) addReduced(massMatrix, inertia, index, add);
@@ -129,7 +137,7 @@ export function sparseControls(options: SparseSolverOptions, n: number) {
 
 /** Solve for the unconstrained degrees of freedom. */
 export function solveFree(
-  s: SparseStructure,
+  s: SparseMatrices & Pick<SparseStructure, 'velocity' | 'displacement'>,
   spring: number,
   inertia: number,
   rhs: number[],

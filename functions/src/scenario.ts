@@ -1,5 +1,6 @@
 import { setKinematicOriginTarget, type KinematicOriginTarget } from './world/targets';
 /** Portable, declarative initial conditions. Runtime state uses snapshot/restore. */
+import { buildReduced, type LoadedReduced, type ScenarioReduced } from './multibody/scenario';
 import { createShellTire, type ShellTire, type ShellTireOptions } from './shell-tire';
 import { createFluid, type FluidOptions } from './continuum/fluid';
 import {
@@ -267,6 +268,8 @@ export interface ScenarioVoxelLink {
 
 /** Portable description of the simulation scene. */
 export interface Scenario {
+  /** Independently assembled reduced mechanisms sharing the rigid world. */
+  readonly reduced?: ScenarioReduced;
   readonly version: 1;
   readonly world: Omit<WorldOptions, 'initialBodyCapacity'>;
   readonly assets: readonly ScenarioAsset[];
@@ -300,6 +303,7 @@ export interface Scenario {
 
 /** Runtime objects created from a scenario. */
 export interface LoadedScenario {
+  readonly reduced?: LoadedReduced;
   readonly world: World;
   readonly bodies: ReadonlyMap<string, BodyHandle>;
   /** Instance ID to local chain ID to live handle. Only populated groups appear. */
@@ -327,6 +331,7 @@ export interface LoadedScenario {
 }
 
 const rootKeys = new Set([
+  'reduced',
   'version',
   'world',
   'assets',
@@ -708,6 +713,7 @@ function build(scenario: Scenario): LoadedScenario {
   return {
     world,
     ...(fluid && { fluid }),
+    ...(scenario.reduced !== undefined && { reduced: buildReduced(world, scenario.reduced) }),
     bodies,
     chains,
     voxelGrids,

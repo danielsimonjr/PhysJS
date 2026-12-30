@@ -139,6 +139,8 @@ export interface SolverState {
     readonly colors: Map<string, number>;
     /** Stable serial order within the overflow colour. */
     overflowJoints?: JointHandle[];
+    /** Serial contact keys, after all overflow joints. */
+    overflowContacts?: string[];
     /** New and reactivated joints in their graph insertion order. */
     insertions?: JointHandle[];
     /** End before a possible same-frame re-entry after a topology edit. */
@@ -147,8 +149,12 @@ export interface SolverState {
     allocated?: {
       /** Pairs awaiting proxy movement after an excluding joint was removed. */
       readonly deferred?: ReadonlyMap<string, true>;
+      /** Released pair slots are reused in reverse release order. */
+      readonly free?: readonly number[];
       readonly bounds: ReadonlyMap<ColliderHandle, Aabb>;
       readonly pairs: readonly {
+        /** Broadphase slot. Contact transitions run in increasing slot order. */
+        readonly slot?: number;
         readonly colliderA: ColliderHandle;
         readonly colliderB: ColliderHandle;
       }[];
@@ -180,6 +186,25 @@ export interface SolverState {
    * without retaining the forces from the previous integration interval. */
   box3D?: NonNullable<SolverState['box2D']> & {
     readonly footprints?: Map<string, CachedImpulse[]>;
+    /** Broadphase history for serial Box3D replay. Kept independently
+     * from PhysJS scene queries and collision eligibility. */
+    discovery?: {
+      readonly trees: {
+        root: number;
+        readonly free: number[];
+        readonly nodes: Map<
+          number,
+          {
+            parent: number;
+            bounds: Aabb;
+            enlarged?: boolean;
+            children?: [number, number];
+            collider?: ColliderHandle;
+          }
+        >;
+      }[];
+      readonly moves: ColliderHandle[];
+    };
     /** Active mesh graph entries can cover multiple triangle pairs. */
     meshPairs?: Map<string, readonly [ColliderHandle, ColliderHandle]>;
   };

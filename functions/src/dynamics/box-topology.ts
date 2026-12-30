@@ -13,6 +13,15 @@ import type {
 export const overflow = 23;
 type Match = (a: ColliderHandle, b: ColliderHandle) => boolean;
 
+/** Both native graph lists replace a removed entry with the current tail. */
+export function removeSerial<T>(list: T[] | undefined, entry: T) {
+  if (!list) return;
+  const at = list.indexOf(entry);
+  if (at < 0) return;
+  const last = list.pop()!;
+  if (at < list.length) list[at] = last;
+}
+
 function retire(world: World, matches: Match, invalid?: (h: ColliderHandle) => boolean) {
   const graph = world.solver.box2D ?? world.solver.box3D;
   if (!graph) return;
@@ -20,6 +29,28 @@ function retire(world: World, matches: Match, invalid?: (h: ColliderHandle) => b
   for (const [key, p] of touching)
     if (!key.startsWith('sensor:') && matches(p.colliderA, p.colliderB))
       (graph.ended ??= new Map()).set(key, true);
+  // A topology edit destroys contacts in body-list order. Each deletion
+  // swaps the tail into the hole, so several removals need newest first.
+  if (graph.allocated) {
+    const { bounds, pairs, deferred } = graph.allocated;
+    const free = [...(graph.allocated.free ?? [])];
+    for (let i = pairs.length - 1; i >= 0; i--) {
+      const p = pairs[i]!;
+      if (matches(p.colliderA, p.colliderB)) {
+        (graph.ended ??= new Map()).set(p.colliderA + ':' + p.colliderB, true);
+        if (p.slot !== undefined) free.push(p.slot);
+        const key = 'c' + p.colliderA + ',' + p.colliderB;
+        removeSerial(graph.overflowContacts, key);
+        graph.colors.delete(key);
+      }
+    }
+    graph.allocated = {
+      ...(free.length && { free }),
+      ...(deferred && { deferred }),
+      bounds: invalid ? new Map([...bounds].filter(([h]) => !invalid(h))) : bounds,
+      pairs: pairs.filter((p) => !matches(p.colliderA, p.colliderB)),
+    };
+  }
   for (const key of graph.colors.keys()) {
     if (!key.startsWith('c')) continue;
     const split = key.indexOf(',');
@@ -28,25 +59,17 @@ function retire(world: World, matches: Match, invalid?: (h: ColliderHandle) => b
         Number(key.slice(1, split)) as ColliderHandle,
         Number(key.slice(split + 1)) as ColliderHandle
       )
-    )
+    ) {
+      removeSerial(graph.overflowContacts, key);
       graph.colors.delete(key);
+    }
   }
   for (const [key, [a, b]] of box3D?.meshPairs ?? [])
     if (matches(a, b)) {
+      removeSerial(graph.overflowContacts, key);
       graph.colors.delete(key);
       box3D!.meshPairs!.delete(key);
     }
-  if (graph.allocated) {
-    const { bounds, pairs, deferred } = graph.allocated;
-    for (const p of pairs)
-      if (matches(p.colliderA, p.colliderB))
-        (graph.ended ??= new Map()).set(p.colliderA + ':' + p.colliderB, true);
-    graph.allocated = {
-      ...(deferred && { deferred }),
-      bounds: invalid ? new Map([...bounds].filter(([h]) => !invalid(h))) : bounds,
-      pairs: pairs.filter((p) => !matches(p.colliderA, p.colliderB)),
-    };
-  }
 }
 
 export function bodyPairKey(a: BodyHandle, b: BodyHandle) {
@@ -61,15 +84,7 @@ export function dropBoxProxies(world: World, stale: (h: ColliderHandle) => boole
 
 function unlink(graph: NonNullable<World['solver']['box2D']>, handle: JointHandle) {
   const key = 'j' + handle;
-  const list = graph.overflowJoints;
-  if (graph.colors.get(key) === overflow && list) {
-    // Native solver sets move the tail into a vacated local index.
-    const at = list.indexOf(handle);
-    if (at >= 0) {
-      const last = list.pop()!;
-      if (at < list.length) list[at] = last;
-    }
-  }
+  if (graph.colors.get(key) === overflow) removeSerial(graph.overflowJoints, handle);
   graph.colors.delete(key);
 }
 

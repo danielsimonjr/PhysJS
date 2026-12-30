@@ -7,6 +7,7 @@ import {
   type LoadedScenario,
   type Scenario,
 } from './scenario';
+import { scenarioReducedState } from './multibody/scenario';
 import { skinNames, packSoftBodies, unpackSoftBodies } from './soft-scenario';
 import {
   packSoftClusters,
@@ -42,6 +43,7 @@ interface FluidState {
 }
 
 interface Checkpoint {
+  reduced?: ReturnType<typeof scenarioReducedState>;
   fluid?: FluidState;
   magic: 'PHYSJS-SCENARIO';
   version: 1;
@@ -403,6 +405,7 @@ export function snapshotScenario(scene: LoadedScenario): ArrayBuffer {
   for (const m of machines) bindMachine(scene.world, m, false);
   if (rail?.options.hose && !rail.state.hose) throw new RangeError('missing hydraulic hose state');
   if (rail) checkRail([...scene.hydraulics.values()], rail, machines.length);
+  const reduced = scenarioReducedState(scene);
   const shellTires = tireStates(scene);
   const fluid = fluidState(scene);
   const controllers = new Map<string, State>();
@@ -415,6 +418,7 @@ export function snapshotScenario(scene: LoadedScenario): ArrayBuffer {
     controllers,
     ...(hydraulics.size && { hydraulics }),
     ...(rail && { hydraulicRail: rail.state }),
+    ...(reduced && { reduced }),
     ...(shellTires.size && { shellTires }),
     ...(fluid && { fluid }),
     ...(scene.soils.size && {
@@ -439,7 +443,11 @@ export function restoreScenario(data: ArrayBuffer | Uint8Array): LoadedScenario 
   )
     throw new RangeError('invalid scenario checkpoint');
   const scene = createScenario(saved.scenario);
+  if ((saved.reduced !== undefined) !== !!scene.reduced)
+    throw new RangeError('checkpoint mechanism count mismatch');
   restore(scene.world, saved.world);
+  // Compare the authored proxies against their restored rigid handles and geometry.
+  if (scene.reduced) scenarioReducedState(scene, saved.reduced);
   checkBindings(scene, saved.chains);
   if (saved.hydraulics === undefined && scene.hydraulics.size)
     throw new RangeError('missing hydraulic states');

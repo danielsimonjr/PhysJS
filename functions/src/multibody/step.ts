@@ -22,7 +22,7 @@ import { activeClutch } from '../joints/shafts';
 import { converterLoad } from '../joints/torque-converter';
 import { clutchSlip, exchangeHeat } from '../joints/clutch-thermal';
 import { clutchBounds } from '../joints/clutch';
-import { planetaryMeshRows } from '../joints/planetary';
+import { planetaryMeshRows, planetaryBearingRows } from '../joints/planetary';
 import {
   loopProjection,
   planetaryGeometry,
@@ -146,6 +146,27 @@ function constraints(m: Multibody, h: number, accelerated: boolean) {
     });
   }
   for (const p of m.planetaries ?? []) {
+    for (const { wheel, compliance } of planetaryBearingRows(p, h, accelerated)) {
+      const direction = new Array<number>(m.velocity.length).fill(0);
+      for (const i of [0, wheel]) {
+        const port = p.ports[i]!;
+        if (port !== false) direction[m.links[port]!.dof] = i === 0 ? -1 : 1;
+      }
+      const target = accelerated ? -direction.reduce((s, x, i) => s + x * m.velocity[i]!, 0) : 0;
+      rows.push({
+        dof: 0,
+        direction,
+        target,
+        compliance,
+        lower: -Infinity,
+        upper: Infinity,
+        record(amount) {
+          const t = p.bearings!.impulse;
+          t[0]! -= amount;
+          t[wheel]! += amount;
+        },
+      });
+    }
     if (!p.mesh) continue;
     const { jac, error } = planetaryGeometry(m, p);
     const initial = accelerated ? jac.reduce((a, x, i) => a + x * m.velocity[i]!, 0) : undefined;
@@ -627,21 +648,28 @@ function trialReaction<T extends { impulse: Float64Array; force: Float64Array }>
   };
 }
 
-function reactions(m: Multibody) {
+type Devices = Pick<
+  Multibody,
+  'planetaries' | 'clutches' | 'torqueConverters' | 'mimics' | 'loops'
+>;
+export function reactions(m: Devices) {
   return [
     ...(m.loops ?? []),
     ...(m.mimics ?? []),
-    ...(m.planetaries ?? []),
+    ...(m.planetaries ?? []).flatMap((p) => (p.bearings ? [p, p.bearings] : [p])),
     ...(m.clutches ?? []),
     ...(m.torqueConverters ?? []),
   ];
 }
 
-/** Create a trial state before committing a step. */
-export function trialState(m: Multibody): Multibody {
+export function trialDevices(m: Devices) {
   return {
-    ...m,
-    ...(m.planetaries && { planetaries: m.planetaries.map(trialReaction) }),
+    ...(m.planetaries && {
+      planetaries: m.planetaries.map((p) => ({
+        ...trialReaction(p),
+        ...(p.bearings && { bearings: trialReaction(p.bearings) }),
+      })),
+    }),
     ...(m.clutches && {
       clutches: m.clutches.map((c) => ({
         ...trialReaction(c),
@@ -649,6 +677,13 @@ export function trialState(m: Multibody): Multibody {
       })),
     }),
     ...(m.torqueConverters && { torqueConverters: m.torqueConverters.map(trialReaction) }),
+  };
+}
+/** Create a trial state before committing a step. */
+export function trialState(m: Multibody): Multibody {
+  return {
+    ...m,
+    ...trialDevices(m),
     ...(m.mimics && { mimics: m.mimics.map(trialReaction) }),
     ...(m.loops && { loops: m.loops.map(trialReaction) }),
     position: m.position.slice(),
@@ -668,6 +703,18 @@ export function prepareCommit(m: Multibody, trial: Multibody, dt: number) {
   const time = scalar('time', m.time + dt, 'finite');
   const motor = finite(trial.motorEffort.map((x) => x / dt));
   finite(trial.limitImpulse);
+  const commit = prepareReactions(m, trial, dt);
+  return () => {
+    commit();
+    m.motorEffort.set(motor);
+    m.limitImpulse.set(trial.limitImpulse);
+    m.position.set(trial.position);
+    m.velocity.set(trial.velocity);
+    m.time = time;
+  };
+}
+
+export function prepareReactions(m: Devices, trial: Devices, dt: number) {
   const accepted = reactions(trial);
   for (const loop of accepted) loop.force.set(finite(loop.impulse.map((x) => x / dt)));
   return () => {
@@ -678,10 +725,5 @@ export function prepareCommit(m: Multibody, trial: Multibody, dt: number) {
     m.clutches?.forEach((c, i) => {
       if (c.thermal) c.thermal.state.set(trial.clutches![i]!.thermal!.state);
     });
-    m.motorEffort.set(motor);
-    m.limitImpulse.set(trial.limitImpulse);
-    m.position.set(trial.position);
-    m.velocity.set(trial.velocity);
-    m.time = time;
   };
 }

@@ -1,9 +1,9 @@
+import { readDiscovery } from './box-discovery';
 import { overflow } from './dynamics/box-topology';
 import { compoundEventBounds, type BoxContactState } from './box-contact-events';
 import type { BoxProxy, BoxProxyState } from './box-proxies';
-/** Import the initial world embedded in a native Box recording. Layouts are deliberately
- * narrow. The nested solver and broadphase arrays delimit the image, but their private
- * caches are never installed in PhysJS. All offsets are relative to the image or struct. */
+/** Import the initial world embedded in a native Box recording. Translate
+ * selected caches for ordered replay. All offsets are relative to the image or struct. */
 import type {
   Aabb,
   BodyHandle,
@@ -143,6 +143,7 @@ export class Image extends Payload {
     return {
       size,
       live: size - n,
+      free,
       check(index: number, id: number) {
         if (id !== (free.has(index) ? -1 : index)) throw new RangeError('invalid sparse ID');
         return id !== -1;
@@ -539,8 +540,10 @@ function tail(
     r.array(12);
     r.array(12); // Joint island links.
   }
+  const treeOffsets: number[] = [];
   for (let t = 0; t < 3; t++) {
     const start = r.skip(28);
+    treeOffsets.push(start);
     const count = r.i32(start + (r.planar ? 0 : 12));
     const capacity = r.i32(start + (r.planar ? 4 : 16));
     const proxies = r.i32(start + (r.planar ? 12 : 24));
@@ -550,9 +553,10 @@ function tail(
     r.skip(r.planar ? count * 36 + proxyCapacity * 24 : capacity * 48);
   }
   const moved: ReturnType<Image['array']>[] = [];
+  let moveQueue: ReturnType<Image['array']> | undefined;
   if (!r.planar) {
     for (let t = 0; t < 3; t++) moved.push(r.array(8)); // Moved proxy bitsets.
-    r.array(4);
+    moveQueue = r.array(4);
   }
   const capacity = r.int(),
     count = r.int();
@@ -569,7 +573,8 @@ function tail(
     } else {
       colors.push(r.array(444));
       r.array(4);
-      r.array(12);
+      // Spatial mesh contacts and every overflow contact use scalar specifications.
+      contactColors.push(r.array(12));
     }
   }
   if (r.at !== r.view.byteLength) throw new RangeError('unexpected trailing bytes');
@@ -578,6 +583,8 @@ function tail(
     colors,
     chainRows,
     moved,
+    moveQueue,
+    treeOffsets,
     pairTable,
     liveJoints: joints.live,
     contactRows,
@@ -630,6 +637,45 @@ function readProxies(
     saved.add(b);
   }
   return { shapes: leaves, pairs };
+}
+
+/** Recover oldest-first pair order from the two contact lists. Each
+ * endpoint points to its older neighbor. Reused slots alone cannot
+ * recover the free stack when a body loses all its contacts at once. */
+function byAge(r: Image, rows: { index: number; base: number }[], pairs: BoxContactState['pairs']) {
+  const edges = new Map(
+    rows.map(({ index, base }, i) => [index, { at: base + (r.planar ? 0 : 12), i }])
+  );
+  const after = rows.map(() => [] as number[]);
+  const pending = new Uint8Array(rows.length);
+  const ready: number[] = [];
+  for (const { at, i } of edges.values()) {
+    for (const side of [0, 1]) {
+      const edge = at + 12 * side;
+      for (const delta of [4, 8]) {
+        const link = r.i32(edge + delta);
+        if (link === -1) continue;
+        const neighbor = edges.get(link >> 1);
+        if (!neighbor) throw new RangeError('invalid contact link');
+        const other = neighbor.at + 12 * (link & 1);
+        if (r.i32(other) !== r.i32(edge) || r.i32(other + 12 - delta) !== 2 * rows[i]!.index + side)
+          throw new RangeError('invalid contact list');
+        if (delta === 8) {
+          after[neighbor.i]!.push(i);
+          pending[i]!++;
+        }
+      }
+    }
+    if (!pending[i]) ready.push(i);
+  }
+  const sorted = [];
+  for (const i of ready) {
+    const { colliderA, colliderB } = pairs[i]!;
+    sorted.push({ colliderA, colliderB, slot: rows[i]!.index });
+    for (const j of after[i]!) if (--pending[j]! === 0) ready.push(j);
+  }
+  if (sorted.length !== rows.length) throw new RangeError('cyclic contact list');
+  return sorted;
 }
 
 // The planar image stores padded bounds in a parallel array, while the
@@ -1085,6 +1131,7 @@ function restore(
     overflowJoints
   );
   const meshPairs = new Map<string, readonly [ColliderHandle, ColliderHandle]>();
+  const overflowContacts: string[] = [];
   const pairs = restoreContacts(
     r,
     world,
@@ -1097,7 +1144,8 @@ function restore(
     bodyFrames,
     trackSubscriptions,
     graphColors,
-    meshPairs
+    meshPairs,
+    overflowContacts
   );
   if (graphColors)
     world.solver[r.planar ? 'box2D' : 'box3D'] = {
@@ -1112,7 +1160,17 @@ function restore(
         bounds: contactBounds(r, world, planarBounds, proxyState, shapeIds, shapeParts),
       }
     : undefined;
+  if (world.solver.box3D && data.moveQueue)
+    world.solver.box3D.discovery = readDiscovery(
+      r,
+      data.treeOffsets,
+      data.moveQueue,
+      proxySlots,
+      shapeParts,
+      proxyState!
+    );
   const graph = world.solver.box2D ?? world.solver.box3D;
+  if (graph && overflowContacts.length) graph.overflowContacts = overflowContacts;
   if (graph && overflowJoints.length) graph.overflowJoints = overflowJoints;
   if (graph && attachments?.size) {
     const ids = new Map<number, JointHandle>();
@@ -1124,7 +1182,8 @@ function restore(
   if (contactState && graph)
     graph.allocated = {
       bounds: structuredClone(contactState.bounds),
-      pairs: contactState.pairs.map(({ colliderA, colliderB }) => ({ colliderA, colliderB })),
+      ...(contactPool.free.size && { free: [...contactPool.free] }),
+      pairs: byAge(r, data.contactRows, contactState.pairs),
     };
   if (meshPairs.size && world.solver.box3D) world.solver.box3D.meshPairs = meshPairs;
   // Geometry edits, especially chain insertion, can wake neighbouring bodies.
@@ -1230,6 +1289,7 @@ export function replayBoxRecording(
     | 'rotationIntegration'
     | 'weldSolver'
     | 'constraintOrder'
+    | 'reportContactImpulses'
     | 'cornerPolicy'
     | 'pairDiscovery'
     | 'materialEdits'

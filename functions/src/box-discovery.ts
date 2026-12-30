@@ -1,0 +1,255 @@
+/** Pair allocation order for Box3D recordings. Separate from the shape
+ * filtering and from the broadphase used for PhysJS scene queries. */
+import type { Aabb, BodyHandle, ColliderHandle, World } from '@danielsimonjr/physjs-core';
+import { compoundEventBounds } from './box-contact-events';
+import { boxPadding, containsBox, type BoxProxyState } from './box-proxies';
+import { ProxyTree, type Discovery } from './box-proxy-tree';
+import type { Image } from './box-snapshot';
+import { getBodyType, isBodyEnabled } from './world/bodies';
+
+type Tree = Discovery['trees'][number];
+type Leaf = { tree: number; id: number };
+type Pair = { colliderA: ColliderHandle; colliderB: ColliderHandle };
+const empty = (): Tree => ({ root: -1, nodes: new Map(), free: [] });
+
+/** Follow active branches and the free list separately, validating a
+ * disjoint partition before making the decoded ordering available. */
+export function readDiscovery(
+  r: Image,
+  offsets: number[],
+  moves: { start: number; count: number },
+  proxies: ReadonlyMap<bigint, number>,
+  parts: ReadonlyMap<bigint, ColliderHandle[]>,
+  proxyState: BoxProxyState
+): Discovery {
+  const bindings = new Map<number, { owner: number; collider: ColliderHandle }>();
+  for (const [id, base] of proxies)
+    bindings.set(r.i32(base + 20), {
+      owner: Number(id >> 32n) - 1,
+      collider: parts.get(id)![0]!,
+    });
+  const trees = offsets.map((at, type) => {
+    const tree = empty(),
+      count = r.i32(at + 12),
+      capacity = r.i32(at + 16);
+    tree.root = r.i32(at + 8);
+    const address = (id: number) => {
+      if (id < 0 || id >= capacity) throw new RangeError('invalid discovery node');
+      return at + 28 + 48 * id;
+    };
+    const visit: [number, number][] = tree.root === -1 ? [] : [[tree.root, -1]];
+    let leaves = 0;
+    while (visit.length) {
+      const [id, parent] = visit.pop()!,
+        p = address(id),
+        flags = r.u16(p + 46);
+      if (!(flags & 1) || r.i32(p + 40) !== parent || tree.nodes.has(id))
+        throw new RangeError('invalid discovery branch');
+      const value = r.atOffset(p);
+      const triple = (): [number, number, number] => [
+        value.number(),
+        value.number(),
+        value.number(),
+      ];
+      const bounds = { min: triple(), max: triple() };
+      if (bounds.min.some((v, i) => v > bounds.max[i]!))
+        throw new RangeError('invalid discovery bounds');
+      if (flags & 4) {
+        const key = 4 * id + type,
+          leaf = bindings.get(key);
+        if (!leaf || leaf.owner !== r.i32(p + 32) || r.i32(p + 36) !== 0)
+          throw new RangeError('unbound discovery leaf');
+        bindings.delete(key);
+        tree.nodes.set(id, { parent, bounds, collider: leaf.collider });
+        leaves++;
+      } else {
+        const left = r.i32(p + 32),
+          right = r.i32(p + 36);
+        visit.push([left, id], [right, id]);
+        tree.nodes.set(id, {
+          parent,
+          bounds,
+          children: [left, right],
+          ...(flags & 2 && { enlarged: true }),
+        });
+      }
+    }
+    if (tree.nodes.size !== count || leaves !== r.i32(at + 24))
+      throw new RangeError('inconsistent discovery tree size');
+    const free = new Set<number>();
+    for (let id = r.i32(at + 20); id !== -1;) {
+      if (tree.nodes.has(id) || free.has(id)) throw new RangeError('invalid discovery free list');
+      free.add(id);
+      id = r.i32(address(id) + 40);
+    }
+    if (count + free.size !== capacity) throw new RangeError('incomplete discovery free list');
+    // Leave the unused sequential suffix implicit.
+    let end = capacity;
+    for (const i of [...free].reverse()) {
+      if (i === end - 1 && !tree.free.length) end--;
+      else tree.free.push(i);
+    }
+    return tree;
+  });
+  if (bindings.size) throw new RangeError('unclaimed discovery proxy');
+  const pending = new Set<ColliderHandle>();
+  for (let i = 0; i < moves.count; i++) {
+    const key = r.i32(moves.start + 4 * i);
+    const handle = trees[key & 3]?.nodes.get(key >>> 2)?.collider;
+    if (!handle || pending.has(handle)) throw new RangeError('invalid moved proxy');
+    pending.add(handle);
+  }
+  for (const [id, p] of proxyState.shapes)
+    if (p.moved !== pending.has(parts.get(id)![0]!))
+      throw new RangeError('inconsistent discovery queue');
+  return { trees, moves: [...pending] };
+}
+
+function pad(bounds: Aabb, amount: number): Aabb {
+  const f = Math.fround;
+  const shift = (v: number, d: number) => f(f(v) + f(d));
+  return {
+    min: [
+      shift(bounds.min[0], -amount),
+      shift(bounds.min[1], -amount),
+      shift(bounds.min[2], -amount),
+    ],
+    max: [shift(bounds.max[0], amount), shift(bounds.max[1], amount), shift(bounds.max[2], amount)],
+  };
+}
+
+export class SpatialDiscovery {
+  private readonly state: Discovery;
+  private readonly trees: ProxyTree[];
+  private readonly leaves = new Map<ColliderHandle, Leaf>();
+  private readonly moves = new Map<ColliderHandle, number>();
+  private readonly owners = new Map<ColliderHandle, ColliderHandle>();
+  private readonly members = new Map<BodyHandle, Set<ColliderHandle[]>>();
+  constructor(
+    private readonly world: World,
+    parts: ReadonlyMap<bigint, ColliderHandle[]>
+  ) {
+    this.state = world.solver.box3D?.discovery ?? { trees: [empty(), empty(), empty()], moves: [] };
+    this.trees = this.state.trees.map((tree, i) => {
+      for (const [id, n] of tree.nodes)
+        if (n.collider) this.leaves.set(n.collider, { tree: i, id });
+      return new ProxyTree(tree);
+    });
+    this.state.moves.forEach((h, i) => this.moves.set(h, i));
+    for (const handles of parts.values()) this.attach(handles);
+  }
+  private buffer(h: ColliderHandle) {
+    if (!this.moves.has(h)) this.moves.set(h, this.state.moves.push(h) - 1);
+  }
+  private release(h: ColliderHandle) {
+    const leaf = this.leaves.get(h);
+    if (!leaf) return;
+    this.trees[leaf.tree]!.drop(leaf.id);
+    this.leaves.delete(h);
+    const pos = this.moves.get(h);
+    if (pos !== undefined) {
+      this.moves.delete(h);
+      const tail = this.state.moves.pop()!;
+      if (pos < this.state.moves.length) {
+        this.state.moves[pos] = tail;
+        this.moves.set(tail, pos);
+      }
+    }
+  }
+  private update(
+    handles: ColliderHandle[],
+    move: 'insert' | 'shift' | 'integrate',
+    invokeContacts = true
+  ) {
+    const h = handles[0]!,
+      c = this.world.colliders.byHandle.get(h)!;
+    const leaf = this.leaves.get(h);
+    if (!isBodyEnabled(this.world, c.body) || c.enabled === false) {
+      this.release(h);
+      return;
+    }
+    const kind = getBodyType(this.world, c.body);
+    const type = kind === 'static' ? 0 : kind === 'dynamic' ? 2 : 1;
+    const tree = this.trees[type]!;
+    const box = compoundEventBounds(this.world, handles);
+    if (
+      leaf &&
+      leaf.tree === type &&
+      move !== 'insert' &&
+      containsBox(tree.tree.nodes.get(leaf.id)!.bounds, box)
+    )
+      return;
+    const fat = pad(box, type === 0 ? 0.02 : boxPadding(c));
+    if (!leaf || leaf.tree !== type || move === 'insert') {
+      if (leaf) this.release(h);
+      this.leaves.set(h, { tree: type, id: tree.add(h, fat) });
+    } else if (move === 'shift') tree.move(leaf.id, fat);
+    else tree.enlarge(leaf.id, fat);
+    if (type !== 0 || invokeContacts) this.buffer(h);
+  }
+  attach(handles: ColliderHandle[], invokeContacts = true) {
+    const h = handles[0]!,
+      body = this.world.colliders.byHandle.get(h)!.body;
+    for (const part of handles) this.owners.set(part, h);
+    const list = this.members.get(body) ?? new Set();
+    list.add(handles);
+    this.members.set(body, list);
+    if (!this.leaves.has(h)) this.update(handles, 'insert', invokeContacts);
+  }
+  detach(handles: ColliderHandle[]) {
+    const h = handles[0]!,
+      body = this.world.colliders.byHandle.get(h)!.body;
+    for (const part of handles) this.owners.delete(part);
+    this.release(h);
+    this.members.get(body)?.delete(handles);
+  }
+  body(body: BodyHandle, action: 'destroy' | 'shift' | 'insert') {
+    const list = this.members.get(body);
+    if (!list) return;
+    for (const handles of [...list].reverse()) {
+      if (action === 'destroy') this.detach(handles);
+      else this.update(handles, action);
+    }
+    if (action === 'destroy') this.members.delete(body);
+  }
+  prepare() {
+    for (const b of this.world.solver.box3D?.rediscover?.keys() ?? [])
+      for (const list of this.members.get(b) ?? [])
+        if (this.leaves.has(list[0]!)) this.buffer(list[0]!);
+  }
+  /** Choose the same endpoint when both proxies moved. Each move
+   * contributes its dynamic, static and kinematic targets in that order. */
+  sort(pairs: Pair[]) {
+    const order = new Map<ColliderHandle, number>();
+    for (const i of [2, 0, 1]) this.trees[i]!.ranks(order);
+    const rank = (x: ColliderHandle, y: ColliderHandle) => {
+      const a = this.owners.get(x) ?? x,
+        b = this.owners.get(y) ?? y;
+      const left = this.leaves.get(a),
+        right = this.leaves.get(b);
+      const first = this.moves.get(a),
+        second = this.moves.get(b);
+      if (!left || !right || (first === undefined && second === undefined)) return Infinity;
+      const fromLeft =
+        second === undefined ||
+        (first !== undefined && left.tree === 2 && (right.tree !== 2 || left.id < right.id));
+      const index = fromLeft ? first! : second;
+      const target = fromLeft ? b : a;
+      return index * order.size + order.get(target)!;
+    };
+    pairs.sort((a, b) => rank(a.colliderA, a.colliderB) - rank(b.colliderA, b.colliderB));
+  }
+  finish() {
+    if (this.moves.size) {
+      this.trees[1]!.rebuild();
+      this.trees[2]!.rebuild();
+      this.moves.clear();
+      this.state.moves.length = 0;
+    }
+    for (const [body, lists] of this.members) {
+      if (getBodyType(this.world, body) === 'static') continue;
+      for (const handles of lists) this.update(handles, 'integrate');
+    }
+    if (this.world.solver.box3D) this.world.solver.box3D.discovery = this.state;
+  }
+}

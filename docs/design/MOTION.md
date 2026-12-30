@@ -305,6 +305,28 @@ The [600 controls](../../functions/tests/fixtures/rapier-platforms.csv) use Rapi
 
 All 348 trials without a reported Rapier collision agreed within 30 nm per component. In 2D, all 200 trials on static, horizontal, rising or positive-spin platforms agreed within 15 µm. Differences increase on descending surfaces and at repeated grazing hits. In the largest 3D discrepancy, a ball initially overlapping a translating platform by 0.15 m used all 20 slide iterations in Rapier and remained still. PhysJS completed 0.175 m of horizontal motion. The platform geometry stays fixed during these casts. PhysJS samples one closest witness per collider, so a broad foot on a rotating platform may receive a different velocity from a contact patch average.
 
+#### Pushing a group of obstacles
+
+Use `moveCharacterAndPush` when a kinematic character should push objects near each blocking hit. Pass the attempted displacement and its duration. Apply the returned position to the character separately. The query commits obstacle velocities and queues wake events. Its `pushes` array names the body and collider, world-space point and impulse in N s at each active witness.
+
+```ts
+const result = moveCharacterAndPush(world, ball, position, attempted, {
+  excludeBody: character,
+  mass: 70,
+  dt: 1 / 60,
+  skin: 0.01,
+  pushPrediction: 0.05,
+  normalNudge: 0.0001,
+  maxSlides: 20,
+});
+```
+
+At each blocking hit the attempted normal velocity is the untravelled normal displacement divided by `dt`. For every qualifying contact let **n** point from the character to the obstacle, **u** be this attempted normal velocity and **v** the obstacle point velocity. The applied impulse equals **n** times the positive part of (**u** − **v**) · **n** times the two masses' reduced mass. Spin affects **v** at the next witness. Tangential movement stays with the character. This convention is useful for kinematic motion. For a character with equal recoil use `solveCharacterCollisionImpulses` on a separate `moveCharacter` result.
+
+`pushPrediction` extends the skin by 0.05 m by default. Use zero for a narrower search. The push search includes nearby dynamic bodies that were outside the sweep but close to the character at impact. It honors body and collider exclusions, group filters and active flags, always skips sensors and uses the same translation and rotation for contact queries as for the cast. The character orientation is fixed during the sweep. `characterContactPatches` exposes the signed gaps and obstacle witnesses used to calculate impulses. Its margin includes any desired skin. It returns contacts in collider handle order. A pure ground snap or stationary recovery creates no push.
+
+The [regressions](../../functions/tests/character-push.test.ts) compare Rapier 0.21.0 with impulses enabled in [576 primary cases](../../functions/tests/fixtures/rapier-push.csv) and [160 signed-axis cases](../../functions/tests/fixtures/rapier-push-axes.csv). A 1 or 8 kg ball or box approaches a 2 kg face with a 4 kg neighbour. The tests vary initial spin, center offset, separation, speed and step size. Six spatial face responses establish corner order, with the other loads and offsets testing that order. All 736 collision counts agreed. Maximum component differences were 27.7 µm in displacement, 5.59 µm/s in target velocity, 1.93 µrad/s in target spin and 0.923 mm/s in neighbour velocity. These controls use axis-aligned faces. Clipping order on partial faces and broadphase traversal among multiple colliders on the same body can change the result. The response can supply energy to the obstacles since the character acts as a prescribed drive.
+
 ### Mover collision planes
 
 Use `collideMover` to collect contacts at the mover's current pose, `solvePlanes` to correct a proposed translation, and `clipVector` to remove motion into active obstacles. These functions leave the world and input planes unchanged. The example starts a capsule 5 cm inside the floor.
@@ -650,7 +672,7 @@ removeJoint(world, link);
 step(world, 0.01, hooks);
 ```
 
-Omit the setter to wait for movement. A stationary pair can remain suppressed indefinitely. This matches the [measured native removal behaviour](DIAGNOSTICS.md#joint-removal-and-overflow). The ordinary solver discovers eligible pairs each step. `findContacts` continues to check current geometry independently of any waiting list. Snapshots and scenario checkpoints retain pending requests, the order of reactivated links, and serial joint order in the overflow colour. Use the same hooks after restoring.
+Omit the setter to wait for movement. A stationary pair can remain suppressed indefinitely. This matches the [measured native removal behaviour](DIAGNOSTICS.md#joint-removal-and-overflow). The ordinary solver discovers eligible pairs each step. `findContacts` continues to check current geometry independently of any waiting list. Snapshots and scenario checkpoints retain pending requests, the order of reactivated links, and separate serial lists for joints and contacts in the overflow colour. Use the same hooks after restoring. [Ordered recording diagnostics](DIAGNOSTICS.md#serial-contacts-and-impulses) distinguish the net impulse transferred in one frame from the native contact accumulator. Ordered recordings also retain the [pair allocation order](DIAGNOSTICS.md#simultaneous-pair-allocation) across simultaneous proxy changes. Box3D uses the imported spatial trees for this purpose.
 
 ### Cold-start contact lifetime
 

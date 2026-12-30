@@ -684,7 +684,7 @@ The default `'legacy'` path still calls the stepper once per recorded substep. O
 - `decodeBoxSnapshot(bytes, { constraintOrder: 'box' })` reads awake joint and touching contact colours, as well as the [loaded weld](#loaded-welds-and-joint-checkpoints), [axis](#loaded-distance-prismatic-and-revolute-joints) and [drive impulses](#loaded-motors-wheels-and-bearings). Pass its result to `replayBoxCommands` to keep these choices. Choosing ordered playback only after decoding starts with a rebuilt graph and no imported weld, axis or drive impulses. Later PhysJS snapshots retain graph colours, compatible relaxed row impulses and the latest compression samples. A restart still needs the corresponding bindings and world controls.
 - Joint events report the first qualifying one-based `substep`, including 1 for a single pass. Each joint can report once per frame. Box3D hinge and parallel thresholds use the [native quaternion-row convention](MOTION.md#reading-spatial-joint-loads). Use `getJointReaction` for the final signed physical loads.
 - The ordered schedule uses recorded contact tuning even at default values, normalized Box rotation and [frame-end CCD](#deferred-impacts). Explicit conflicting options are rejected. Use semi-implicit Euler, sequential friction and a common pass count for the world. The ordinary replay options for sensor timing, contact subscriptions, materials and filters remain separate.
-- Regular graph colours reserve each participating dynamic body for one constraint. When all regular colours fill, overflow joints run in [serial list order](#joint-removal-and-overflow). Overflow contacts still use PhysJS detection order. Native allocation order, sleeping islands and singular joint axes can also change results.
+- Regular graph colours reserve each participating dynamic body for one constraint. When all regular colours fill, [overflow joints](#joint-removal-and-overflow) run first, followed by [overflow contacts](#serial-contacts-and-impulses). Both use their own serial lists. Native allocation order, sleeping islands and singular joint axes can also change results.
 
 #### Connected contacts and reactivation
 
@@ -708,7 +708,57 @@ When a joint uses colour 23, its serial index determines when it runs. Removing 
 
 The [overflow probes](../../functions/tests/box-overflow.test.ts) put 20 filter joints on a dynamic hub, then attach five distance links and remove the first. Both the [planar](../../functions/tests/fixtures/overflow.b2rec) and [spatial](../../functions/tests/fixtures/overflow.b3rec) recordings change the overflow order through removal, reinsertion and a spoke disable/enable cycle. In the [native traces](../../functions/tests/fixtures/overflow.txt), the four loaded links emit no threshold reports in overflow. All four report when the hub re-enters on frame five with those links in regular colours. Both steppers matched the masks, with errors under 0.0000019 m, 0.0000086 m/s and 0.003 N. Restarts after insertion preserved the final checksums.
 
-These controls cover finite, active pairs. Motion checks use the poses sampled at detection. Intermediate teleports, split compound proxies, previously removed joints absent from an initial image, sleeping-island migration and native contact overflow order can differ.
+These controls cover finite, active pairs. Motion checks use the poses sampled at detection. Intermediate teleports, split compound proxies, previously removed joints absent from an initial image and sleeping-island migration can differ.
+
+#### Serial contacts and impulses
+
+The ordered graph retains a serial list of contacts in colour 23. The initial native image supplies each active contact's position in that list. A point can separate while its padded pair keeps its broadphase slot. As in the [planar](https://github.com/erincatto/box2d/blob/v3.2.0/src/constraint_graph.c) and [spatial](https://github.com/erincatto/box3d/blob/v0.1.0/src/constraint_graph.c) graphs, removal fills the vacancy with the last contact. Re-entering contacts append in increasing slot order. Snapshots retain this order and the available slots.
+
+Use `reportContactImpulses: true` with `constraintOrder: 'box'` for per-point diagnostics. The map follows the recording capacity and starts at frame one. The initial image has no measured interval in PhysJS. With reporting off, the map is empty. The option does not change the solver or warm start.
+
+```ts
+const replay = replayBoxRecording(bytes, {
+  constraintOrder: 'box',
+  reportContactImpulses: true,
+});
+for (const point of replay.contactImpulseHistory.get(1) ?? []) {
+  const { colliderA, colliderB, normalImpulse, transferredNormalImpulse, totalNormalImpulse } = point;
+  console.log(colliderA, colliderB, normalImpulse, transferredNormalImpulse, totalNormalImpulse);
+}
+```
+
+Each `BoxContactImpulse` gives the detection position and unit normal from A to B as world-space triples. Planar Z is zero. All three scalar readings are in N s.
+
+| Field | Reading |
+| --- | --- |
+| `normalImpulse` | Final pass accumulator after relaxation and restitution. This supplies the next warm start when enabled. |
+| `transferredNormalImpulse` | Sum of the normal impulses transferred across the frame. Use this for momentum balance. |
+| `totalNormalImpulse` | Native manifold diagnostic. Box2D 3.2.0 sums physical transfer. [Box3D 0.1.0](https://github.com/erincatto/box3d/blob/v0.1.0/src/contact_solver.c) also counts the biased compression accumulator on every pass. |
+
+The [tests](../../functions/tests/box-contact-overflow.test.ts) load a dynamic hub with twenty passive links, a driven distance joint and four independently filtered balls. Contacts enter in spoke order 2, 0, 3, 1. The first point separates and returns before recording, so the image has solver order 1, 0, 3, 2. The [zero-restitution](../../functions/tests/fixtures/crowded.txt) and [0.5-restitution](../../functions/tests/fixtures/crowded-bounce.txt) captures use 10 ms steps with one or four passes. Both include a paused spoke, two same-frame reactivations, three simultaneous re-entries and a released contact slot. In the 3D zero-restitution run, the first spoke transferred 0.500569 N s in frame one. The reported native total was 1.067334 N s.
+
+Across all 62 samples both steppers stayed within 0.00000013 m, 0.0000034 m/s and 0.0008 N of the native positions, velocities and joint forces. Errors were below 0.000006 N s for the final pass, 0.0000032 N s for the native total and 0.000003 N s for the impulse estimated independently from the spoke's mass and velocity change. Restarts on the other stepper after frames 10 and 12 reproduced the final checksums and per-point readings.
+
+#### Simultaneous pair allocation
+
+With `constraintOrder: 'box'`, disabling a body retires its newest contacts first. Releasing a contact returns its slot to a stack for reuse. The loaded image supplies the relative ages through each body's contact list. New pairs take slots before this step's geometric separations release their slots. Newly touching contacts compete for regular graph colours in ascending slot order, then enter the serial overflow list.
+
+- [Box2D 3.2.0](https://github.com/erincatto/box2d/blob/v3.2.0/src/broad_phase.c) sorts new pairs by the lower shape index and then the higher one. Replay uses the shape bindings, falling back to collider handles for unbound geometry.
+- [Box3D 0.1.0](https://github.com/erincatto/box3d/blob/v0.1.0/src/broad_phase.c) processes moved proxies in queue order. Ordered replay imports the static, kinematic and dynamic trees, the free node lists and the queue. It maintains this state through shape edits, transforms, body activation and integration. The tree order decides which new pair takes a free slot. PhysJS still determines candidate geometry and runs scene queries independently. The extra trees add storage proportional to the number of proxies in each retained frame. Ordinary replay skips them.
+
+In the zero-restitution stress case, disabling and immediately re-enabling the hub in frame 14 replaces all four pairs. PhysJS reproduced spoke slots 1, 3, 2, 4 in Box2D and 4, 3, 1, 2 in Box3D. Over frames 14–16, maximum speed differences fell from 0.465 to 0.0000021 m/s in 2D and from 0.181 to 0.0000014 m/s in 3D.
+
+The [permutation tests](../../functions/tests/box-permutations.test.ts) use the same hub geometry with four body creation orders. Three recordings per engine start with loaded contacts and one begins in an empty world. One layout has only 18 passive joints, leaving one regular colour for the four contacts. The hub is reactivated twice. Three spokes are disabled together and restored in another order. Two spokes move out to 4 m and then return in reverse command order. The last two frames use four substeps.
+
+| Maximum absolute difference across [56 native samples](../../functions/tests/fixtures/permutations.txt) | Box2D | Box3D |
+| --- | ---: | ---: |
+| Position, m | 0.00000010 | 0.00000010 |
+| Speed, m/s | 0.0000056 | 0.0000088 |
+| Joint force, N | 0.00089 | 0.000037 |
+| Last normal impulse, N s | 0.0000046 | 0.0000010 |
+| Native total normal impulse, N s | 0.0000043 | 0.0000095 |
+
+Both steppers reproduced the individual slots, allocation counts, overflow counts and event counts. Restarts after moving the spokes apart and after their return reproduced the uninterrupted checksums and impulse reports on the other stepper. The impulse comparisons start with the first recorded step. These bounds cover the tested active balls. Compound child traversal, simultaneous mesh transitions, sleeping sets, several shapes on a body with reused slots, and rounding near tree insertion ties can still alter the result. Old PhysJS checkpoints without a spatial tree rebuild it from the supplied bindings and may produce a different order.
 
 #### Recorded mixed impacts and angular response
 

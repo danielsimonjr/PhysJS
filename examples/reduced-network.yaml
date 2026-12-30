@@ -1,0 +1,53 @@
+version: 1
+world: { dims: 3, gravity: [0, 0, 0] }
+assets: []
+instances: []
+reduced:
+  mechanisms:
+    - id: input
+      model:
+        links:
+          - { id: rotor, type: revolute, mass: 1, inertia: [0.18, 0.18, 0.18] }
+    - id: intermediate
+      model:
+        links:
+          - { id: rotor, type: revolute, mass: 1, inertia: [0.12, 0.12, 0.12] }
+    - id: carrier
+      model:
+        links:
+          - { id: rotor, type: revolute, mass: 1, inertia: [0.2, 0.2, 0.2] }
+    - id: left
+      model:
+        links:
+          - { id: rotor, type: revolute, mass: 1, inertia: [0.14, 0.14, 0.14], speed: 13 }
+      proxies:
+        - link: rotor
+          colliders:
+            - shape: { type: sphere, radius: 0.1 }
+              offset: [0.6, 0, 0]
+              density: 1
+              contributesMass: false
+    - id: right
+      model:
+        links:
+          - { id: rotor, type: revolute, mass: 1, inertia: [0.26, 0.26, 0.26], speed: -13 }
+  shaftNetwork:
+    ports:
+      - { id: a, scene: input, link: rotor }
+      - { id: b, scene: intermediate, link: rotor }
+      - { id: c, scene: carrier, link: rotor }
+      - { id: l, scene: left, link: rotor }
+      - { id: r, scene: right, link: rotor }
+    planetaries:
+      - { id: differential, ports: [c, l, r] }
+      - { id: inputSplit, ports: [a, b, c] }
+    clutches:
+      - id: pack
+        ports: [l, r]
+        torqueLimit: 4
+        modulation: 0.35
+        thermal:
+          heatCapacity: 2
+          cooling: 4
+          wearEnergy: 80
+          fade: { start: 21, end: 25, minimumFactor: 0.25 }

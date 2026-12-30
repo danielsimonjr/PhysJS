@@ -11,7 +11,7 @@ import { bodyPose } from '../collision/pose';
 import { WeldPass, weldPass, type WeldResponse } from './weld-pass';
 import { takesImpulse } from '../dynamics/partition';
 import { activeClutch, shaftJoints, shaftDevices } from './shafts';
-import { planetaryMeshRows } from './planetary';
+import { planetaryMeshRows, planetaryBearingRows } from './planetary';
 import { converterLoad } from './torque-converter';
 import { clutchSlip, exchangeHeat, heatedByRows } from './clutch-thermal';
 import { clutchBounds } from './clutch';
@@ -982,7 +982,29 @@ function jointRows(
           recordPart(handle, tooth, parts[i]!.row, 'planetary', p.id)
         );
       }
+    const drag = planetaryBearingRows(p, dt).map(({ wheel, compliance }) => {
+      const pair = ports.filter(({ index }) => index === 0 || index === wheel);
+      const axes = pair.map(
+        ({ joint, index }) => coordinateAxis(joint, bodyOf, index === 0 ? -1 : 1).row
+      );
+      const base = axes[1] ? coupledRow(axes[0]!, axes[1], 0) : axes[0]!;
+      const bearing = { ...base, softness: compliance, mass: 1 / (1 / base.mass + compliance) };
+      if (bearing.mass) {
+        couplings.push(bearing);
+        pair.forEach(({ handle }, i) => recordPart(handle, bearing, axes[i]!, 'planetary', p.id));
+      }
+      return { wheel, bearing };
+    });
     finish.push(() => {
+      if (p.bearings) {
+        const { impulse, force } = p.bearings;
+        impulse.fill(0);
+        for (const { wheel, bearing } of drag) {
+          impulse[0]! -= bearing.impulse;
+          impulse[wheel] = bearing.impulse;
+        }
+        for (let i = 0; i < 3; i++) force[i] = impulse[i]! / dt;
+      }
       const impulse = teeth.reduce((sum, r) => sum + r.impulse, 0);
       for (const [i, r] of p.coefficients.entries()) {
         p.impulse[i] = r * impulse;

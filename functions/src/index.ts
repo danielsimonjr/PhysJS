@@ -374,6 +374,7 @@ export {
   inspectBoxRecording,
   replayBoxCommands,
   type BoxContinuousImpact,
+  type BoxContactImpulse,
   type BoxReplayOptions,
   type BoxProxy,
   type BoxProxyState,

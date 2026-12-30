@@ -10,6 +10,7 @@ import { pairKey } from './dynamics/solver';
 import { activeCollider } from './world/handles';
 import { getBodyType } from './world/bodies';
 import { boxPadding, containsBox } from './box-proxies';
+import type { SpatialDiscovery } from './box-discovery';
 import type { BoxSurface } from './box-material';
 
 type Pair = { readonly colliderA: ColliderHandle; readonly colliderB: ColliderHandle };
@@ -74,7 +75,8 @@ export class BoxContactEvents {
     private parts: ReadonlyMap<bigint, readonly ColliderHandle[]>,
     private surfaces: ReadonlyMap<ColliderHandle, BoxSurface>,
     private accepts: (pair: Pair) => boolean,
-    initial?: BoxContactState
+    initial?: BoxContactState,
+    private discovery?: SpatialDiscovery
   ) {
     this.group();
     if (!initial) return;
@@ -158,10 +160,48 @@ export class BoxContactEvents {
   }
   /** Solver snapshots are independent of the event subscription policy. */
   allocation() {
+    const graph = this.world.solver.box2D ?? this.world.solver.box3D;
+    const old = graph?.allocated;
+    const free = [...(old?.free ?? [])];
+    let next = (old?.pairs.length ?? 0) + free.length;
+    const kept = new Set<string>();
+    const pairs = [];
+    const released = [];
+    for (const [i, p] of (old?.pairs ?? []).entries()) {
+      const key = pairKey(p);
+      if (this.pairs.has(key)) {
+        kept.add(key);
+        pairs.push(p.slot === undefined ? { ...p, slot: i } : p);
+      } else released.push(p.slot ?? i);
+    }
+    // Every body keeps its newest contacts at the head of its list.
+    // Keep surviving pairs in order, then append the new allocations.
+    const fresh: Pair[] = [];
+    for (const [key, { colliderA, colliderB }] of this.pairs)
+      if (!kept.has(key)) fresh.push({ colliderA, colliderB });
+    if (fresh.length > 1) {
+      if (this.world.dims === 2) {
+        const ids = new Map<ColliderHandle, number>();
+        for (const [key, handles] of this.parts)
+          for (const h of handles) ids.set(h, Number(key >> 32n));
+        const id = (h: ColliderHandle) => ids.get(h) ?? h;
+        fresh.sort((p, q) => {
+          const a = id(p.colliderA),
+            b = id(p.colliderB),
+            c = id(q.colliderA),
+            d = id(q.colliderB);
+          return Math.min(a, b) - Math.min(c, d) || Math.max(a, b) - Math.max(c, d);
+        });
+      } else this.discovery?.sort(fresh);
+    }
+    // Broadphase insertions precede geometric separations.
+    for (const p of fresh) pairs.push({ ...p, slot: free.pop() ?? next++ });
+    for (const slot of released.sort((a, b) => a - b)) free.push(slot);
     return {
       bounds: this.bounds,
       ...(this.deferred.size && { deferred: this.deferred }),
-      pairs: [...this.pairs.values()].map(({ colliderA, colliderB }) => ({ colliderA, colliderB })),
+      ...(free.length && { free }),
+      pairs,
     };
   }
   checkpoint(): BoxContactState {
@@ -259,9 +299,10 @@ export function orderedContacts(
   world: World,
   parts: ReadonlyMap<bigint, readonly ColliderHandle[]> = new Map(),
   surfaces: ReadonlyMap<ColliderHandle, BoxSurface> = new Map(),
-  accepts: (p: Pair) => boolean = () => true
+  accepts: (p: Pair) => boolean = () => true,
+  discovery?: SpatialDiscovery
 ) {
-  const contacts = new BoxContactEvents(world, parts, surfaces, accepts);
+  const contacts = new BoxContactEvents(world, parts, surfaces, accepts, undefined, discovery);
   contacts.resume();
   contacts.refresh(() => false, true);
   return contacts;

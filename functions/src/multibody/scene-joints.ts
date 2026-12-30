@@ -24,6 +24,7 @@ import type {
   MultibodyMimic,
   MultibodyClosure,
 } from './model';
+import { shaftTrial, type MultibodyShaftNetwork } from './scene-shafts';
 import type { MultibodyScene } from './scene';
 import { bindCable, trialCable, checkCableStep } from './scene-cable';
 import { prepareGroupMotion, type MotionPart, type MotionPhase } from './step';
@@ -109,9 +110,13 @@ export function createMultibodySceneJoint(
 }
 
 /** Reaction storage for aggregating or rolling back adaptive substeps. */
-export function sceneRule(joint: MultibodySceneJoint) {
+export function sceneBinding(joint: MultibodySceneJoint) {
   if (!joint?.[binding]) throw new TypeError('expected a multibody scene joint');
-  return joint[binding].closure;
+  return joint[binding];
+}
+
+export function sceneRule(joint: MultibodySceneJoint) {
+  return sceneBinding(joint).closure;
 }
 
 /** Read the state of a joint in the scene. */
@@ -142,10 +147,11 @@ function assemble(
   offsets: number[],
   byModel: Map<Multibody, number>,
   edges: Edge[],
-  reactions: { target: SceneRule; trial: SceneRule }[]
+  reactions: { target: SceneRule; trial: SceneRule }[],
+  shafts?: ReturnType<typeof shaftTrial>
 ) {
   const rules: SceneRule[] = [];
-  if (parts.length === 1 && !edges.length)
+  if (parts.length === 1 && !edges.length && !shafts)
     return { rules, model: parts[0]!.model, frames: parts[0]!.frames, split() {} };
   const links: MultibodyNode[] = [],
     loops: MultibodyClosure[] = [],
@@ -194,6 +200,12 @@ function assemble(
     q += part.position.length;
     v += part.velocity.length;
   }
+  if (shafts) {
+    const extra = shafts.assemble(offsets);
+    planetaries.push(...extra.planetaries);
+    clutches.push(...extra.clutches);
+    torqueConverters.push(...extra.torqueConverters);
+  }
   for (const { a, b, closure } of edges) {
     const trial = {
       ...closure,
@@ -237,7 +249,8 @@ export function sceneGroups(
   parts: MotionPart[],
   joints: readonly MultibodySceneJoint[],
   dt: number,
-  phase: MotionPhase
+  phase: MotionPhase,
+  shaftNetwork?: MultibodyShaftNetwork
 ) {
   if (!Array.isArray(joints)) throw new TypeError('expected an array of scene joints');
   const ids = new Set<string>();
@@ -274,6 +287,9 @@ export function sceneGroups(
       collideConnected: joint.collideConnected,
     });
   }
+  const shafts =
+    shaftNetwork === undefined ? undefined : shaftTrial(shaftNetwork, scenes[0]!.world, byModel);
+  if (shafts) for (const i of shafts.scenes) parent[root(i)] = root(shafts.scenes[0]!);
   const groups = new Map<number, number[]>();
   for (const index of scenes.keys()) {
     const key = root(index);
@@ -298,7 +314,8 @@ export function sceneGroups(
       offsets,
       byModel,
       edges.filter((e) => root(e.a.scene) === key),
-      reactions
+      reactions,
+      shafts && root(shafts.scenes[0]!) === key ? shafts : undefined
     );
     const { model, frames } = block;
     const motion = prepareGroupMotion(
@@ -345,7 +362,9 @@ export function sceneGroups(
         trial.force.set(finite(trial.impulse.map((x) => x / dt)));
         trial.torque.set(finite(trial.angularImpulse.map((x) => x / dt)));
       }
+      const commitShafts = shafts?.prepareCommit(dt);
       return () => {
+        commitShafts?.();
         for (const { target, trial } of reactions) {
           if (target.cable && trial.cable) {
             target.cable.impulses.set(trial.cable.impulses);

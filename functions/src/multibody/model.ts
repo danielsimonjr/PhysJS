@@ -227,7 +227,7 @@ function principalFrame(body: MultibodyBase | MultibodyLink) {
 const optionalVector = (name: string, value: NumericInput | undefined) =>
   value === undefined ? zero.slice() : vector(name, value);
 
-function sphereDrive(drive: MultibodySphericalDrive): MultibodySphericalDrive {
+export function sphereDrive(drive: MultibodySphericalDrive): MultibodySphericalDrive {
   fields('sphericalDrive', drive, ['target', 'speed', 'stiffness', 'damping', 'maxEffort']);
   const stiffness = scalar('stiffness', drive.stiffness, 'nonNegative');
   const damping = scalar('damping', drive.damping, 'nonNegative');
@@ -538,41 +538,11 @@ export function createMultibody(descriptor: MultibodyDescriptor): Multibody {
       throw new RangeError('shaft requires rotary link ports');
     return { port, position: position[link.qIndex]! };
   }
-  const converters: TorqueConverterRecord<number>[] = [];
-  if (descriptor.torqueConverters !== undefined) {
-    if (!Array.isArray(descriptor.torqueConverters))
-      throw new TypeError('expected an array of torque converters');
-    const known = new Set<string>();
-    for (const spec of descriptor.torqueConverters as readonly TorqueConverterDescriptor[]) {
-      const c = compileTorqueConverter(spec, resolveShaft);
-      if (known.has(c.id)) throw new RangeError('duplicate torque converter id');
-      known.add(c.id);
-      converters.push(c);
-    }
-  }
-  const clutches: ClutchRecord<number>[] = [];
-  if (descriptor.clutches !== undefined) {
-    if (!Array.isArray(descriptor.clutches)) throw new TypeError('expected an array of clutches');
-    const known = new Set<string>();
-    for (const spec of descriptor.clutches as readonly ClutchDescriptor[]) {
-      const c = compileClutch(spec, resolveShaft);
-      if (known.has(c.id)) throw new RangeError('duplicate clutch id');
-      known.add(c.id);
-      clutches.push(c);
-    }
-  }
-  const planetaries: PlanetaryRecord<number>[] = [];
-  if (descriptor.planetaries !== undefined) {
-    if (!Array.isArray(descriptor.planetaries))
-      throw new TypeError('expected an array of planetaries');
-    const known = new Set<string>();
-    for (const spec of descriptor.planetaries as readonly PlanetaryDescriptor[]) {
-      const p = compilePlanetary(spec, resolveShaft);
-      if (known.has(p.id)) throw new RangeError('duplicate planetary id');
-      known.add(p.id);
-      planetaries.push(p);
-    }
-  }
+  const {
+    planetaries,
+    clutches,
+    torqueConverters: converters,
+  } = compileShafts(descriptor, resolveShaft);
   const loops = descriptor.loops === undefined ? [] : compileLoops(descriptor.loops, indices);
   return {
     links,
@@ -637,4 +607,51 @@ export function multibodyTorqueConverterState(m: Multibody, id: string) {
     const link = m.links[port]!;
     return { position: m.position[link.qIndex]!, speed: m.velocity[link.dof]! };
   });
+}
+
+/** Named shaft devices shared by local models and multi-tree transmissions. */
+export type MultibodyShaftDevices = Pick<
+  MultibodyDescriptor,
+  'planetaries' | 'clutches' | 'torqueConverters'
+>;
+export function compileShafts(
+  descriptor: MultibodyShaftDevices,
+  resolveShaft: (id: string) => { port: number; position: number }
+) {
+  const converters: TorqueConverterRecord<number>[] = [];
+  if (descriptor.torqueConverters !== undefined) {
+    if (!Array.isArray(descriptor.torqueConverters))
+      throw new TypeError('expected an array of torque converters');
+    const known = new Set<string>();
+    for (const spec of descriptor.torqueConverters as readonly TorqueConverterDescriptor[]) {
+      const c = compileTorqueConverter(spec, resolveShaft);
+      if (known.has(c.id)) throw new RangeError('duplicate torque converter id');
+      known.add(c.id);
+      converters.push(c);
+    }
+  }
+  const clutches: ClutchRecord<number>[] = [];
+  if (descriptor.clutches !== undefined) {
+    if (!Array.isArray(descriptor.clutches)) throw new TypeError('expected an array of clutches');
+    const known = new Set<string>();
+    for (const spec of descriptor.clutches as readonly ClutchDescriptor[]) {
+      const c = compileClutch(spec, resolveShaft);
+      if (known.has(c.id)) throw new RangeError('duplicate clutch id');
+      known.add(c.id);
+      clutches.push(c);
+    }
+  }
+  const planetaries: PlanetaryRecord<number>[] = [];
+  if (descriptor.planetaries !== undefined) {
+    if (!Array.isArray(descriptor.planetaries))
+      throw new TypeError('expected an array of planetaries');
+    const known = new Set<string>();
+    for (const spec of descriptor.planetaries as readonly PlanetaryDescriptor[]) {
+      const p = compilePlanetary(spec, resolveShaft);
+      if (known.has(p.id)) throw new RangeError('duplicate planetary id');
+      known.add(p.id);
+      planetaries.push(p);
+    }
+  }
+  return { planetaries, clutches, torqueConverters: converters };
 }

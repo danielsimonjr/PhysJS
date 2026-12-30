@@ -1,12 +1,13 @@
-import { choFactor, choSolve } from '@danielsimonjr/mathts-functions';
+import { choFactor, choSolve, CsrMatrix } from '@danielsimonjr/mathts-functions';
 import { dot } from '../collision/vector';
 import { finite } from './common';
+import { solveFree, type SparseSolverOptions, type SparseSolveReport } from './sparse-solver';
 import type { StructureIntegrator } from './structure';
 
 type Matrix = readonly (readonly number[])[];
-interface LinearSystem {
-  readonly mass: Matrix;
-  readonly stiffness: Matrix;
+interface LinearState<M> {
+  readonly mass: M;
+  readonly stiffness: M;
   readonly damping: number;
   readonly free: readonly number[];
   readonly displacement: Float64Array;
@@ -16,14 +17,22 @@ interface LinearSystem {
   time: number;
 }
 
+type LinearSystem = LinearState<Matrix> | LinearState<CsrMatrix>;
+
 /** Multiply the system matrix by a vector. */
-export function product(matrix: Matrix, x: Float64Array): Float64Array {
+export function product(matrix: Matrix | CsrMatrix, x: Float64Array): Float64Array {
   const values = Array.from(x);
+  if (matrix instanceof CsrMatrix) return Float64Array.from(matrix.matvec(values));
   return Float64Array.from(matrix, (row) => dot(row, values));
 }
 
 /** Solve the linear system or advance it over a time step. */
-export function advance(model: LinearSystem, dt?: number, method?: StructureIntegrator): void {
+export function advance(
+  model: LinearSystem,
+  dt?: number,
+  method?: StructureIntegrator,
+  options: SparseSolverOptions = {}
+): SparseSolveReport | undefined {
   const { mass, stiffness, damping, free, load } = model;
   const dynamic = dt !== undefined;
   const h = dt === undefined ? 0 : method === 'implicit-midpoint' ? dt / 2 : dt;
@@ -34,16 +43,35 @@ export function advance(model: LinearSystem, dt?: number, method?: StructureInte
   else for (const i of free) u[i] = 0;
   const force = product(stiffness, u);
   const momentum = product(mass, v);
-  const system = free.map((i) =>
-    free.map((j) =>
-      dynamic ? (1 + damping * h) * mass[i]![j]! + h * h * stiffness[i]![j]! : stiffness[i]![j]!
-    )
-  );
   const rhs = free.map((i) => {
     const residual = load[i]! - force[i]!;
     return dynamic ? momentum[i]! + h * residual : residual;
   });
-  const x = free.length ? choSolve(choFactor(system), rhs) : [];
+  let x: number[], report: SparseSolveReport | undefined;
+  if (mass instanceof CsrMatrix || stiffness instanceof CsrMatrix) {
+    if (!(mass instanceof CsrMatrix && stiffness instanceof CsrMatrix))
+      throw new TypeError('Inconsistent linear matrix storage');
+    ({ x, report } = solveFree(
+      {
+        free,
+        stiffness,
+        massMatrix: mass,
+        displacement: model.displacement,
+        velocity: model.velocity,
+      },
+      dynamic ? h * h : 1,
+      dynamic ? 1 + damping * h : 0,
+      rhs,
+      options
+    ));
+  } else {
+    const system = free.map((i) =>
+      free.map((j) =>
+        dynamic ? (1 + damping * h) * mass[i]![j]! + h * h * stiffness[i]![j]! : stiffness[i]![j]!
+      )
+    );
+    x = free.length ? choSolve(choFactor(system), rhs) : [];
+  }
   const rate = new Float64Array(u.length);
   for (const [a, i] of free.entries()) {
     const solution = x[a]!;
@@ -67,6 +95,7 @@ export function advance(model: LinearSystem, dt?: number, method?: StructureInte
   model.velocity.set(v);
   model.reaction.set(reaction);
   if (dt !== undefined) model.time += dt;
+  return report;
 }
 
 /** Compute the kinetic and elastic energy of a linear system. */

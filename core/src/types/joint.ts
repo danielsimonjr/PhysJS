@@ -294,6 +294,12 @@ export interface PlanetaryRecord<Port = JointHandle> {
   readonly ratios: readonly number[];
   readonly coefficients: readonly number[];
   readonly phase: number;
+  /** Independent viscous wheel-to-carrier reactions in port order. */
+  readonly bearings?: {
+    readonly damping: readonly number[];
+    readonly impulse: Float64Array;
+    readonly force: Float64Array;
+  };
   /** Gear tooth properties measured at the last port. */
   readonly mesh?: {
     readonly stiffness?: number;

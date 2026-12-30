@@ -1,6 +1,6 @@
 {
   "name": "@danielsimonjr/physjs",
-  "version": "0.14.0",
+  "version": "0.15.0",
   "description": "PhysJS: a TypeScript physics engine built on MathTS",
   "author": "Daniel Simon Jr.",
   "license": "MIT",

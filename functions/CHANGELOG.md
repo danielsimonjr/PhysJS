@@ -1,5 +1,12 @@
 # @danielsimonjr/physjs
 
+## 0.15.0
+
+### Minor Changes
+
+- df9f78a: Couple a 3D SPH fluid to rigid surfaces using moving boundary markers. Evaluate pressure and viscous reactions on the CPU or WebGPU, apply their forces and moments to the TypeScript or WASM rigid solver, and restore named fluid scenarios from checkpoints.
+- df9f78a: Reuse a validated simplex between convex distance or time-of-impact queries. Model camber, radial bottoming and optional TMeasy disc contact over terrain. Specify an independent Drucker–Prager dilation angle for dense and sparse solids.
+
 ## 0.14.0
 
 ### Minor Changes

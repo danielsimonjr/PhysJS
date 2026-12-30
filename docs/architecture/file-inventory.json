@@ -1,27 +1,27 @@
 {
-  "totalFiles": 1052,
+  "totalFiles": 1060,
   "byDisposition": {
-    "reachable": 441,
+    "reachable": 444,
     "build-entry": 2,
     "test-only": 0,
     "orphan": 6,
-    "test": 487,
+    "test": 491,
     "tool": 4,
     "config": 5,
     "bench": 0,
-    "example": 107
+    "example": 108
   },
   "byArea": {
-    "src": 449,
-    "tests": 487,
+    "src": 452,
+    "tests": 491,
     "config": 5,
-    "examples": 107,
+    "examples": 108,
     "tools": 4
   },
   "byPackage": {
-    "(root)": 124,
+    "(root)": 125,
     "@danielsimonjr/physjs-core": 27,
-    "@danielsimonjr/physjs": 901
+    "@danielsimonjr/physjs": 908
   },
   "files": [
     {
@@ -183,7 +183,7 @@
       "package": "@danielsimonjr/physjs-core",
       "area": "src",
       "disposition": "reachable",
-      "loc": 451
+      "loc": 458
     },
     {
       "file": "core/src/types/numeric.ts",
@@ -261,6 +261,13 @@
       "area": "examples",
       "disposition": "example",
       "loc": 65
+    },
+    {
+      "file": "examples/ancf-cable-frame.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 48
     },
     {
       "file": "examples/ancf-cable.ts",
@@ -1009,7 +1016,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1423
+      "loc": 1464
     },
     {
       "file": "functions/src/box-awake.ts",
@@ -1163,7 +1170,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1143
+      "loc": 1148
     },
     {
       "file": "functions/src/box-proxies.ts",
@@ -1205,7 +1212,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 240
+      "loc": 377
     },
     {
       "file": "functions/src/box-safety.ts",
@@ -1660,7 +1667,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 565
+      "loc": 572
     },
     {
       "file": "functions/src/continuum/ancf-beam-element.ts",
@@ -1705,11 +1712,18 @@
       "loc": 306
     },
     {
+      "file": "functions/src/continuum/ancf-cable-frame.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 207
+    },
+    {
       "file": "functions/src/continuum/ancf-cable.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 860
+      "loc": 898
     },
     {
       "file": "functions/src/continuum/ancf-contact.ts",
@@ -2010,7 +2024,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 427
+      "loc": 434
     },
     {
       "file": "functions/src/continuum/laminate.ts",
@@ -2270,6 +2284,13 @@
       "area": "src",
       "disposition": "reachable",
       "loc": 452
+    },
+    {
+      "file": "functions/src/continuum/soft-cluster-load.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 139
     },
     {
       "file": "functions/src/continuum/soft-cluster-pieces.ts",
@@ -2808,7 +2829,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1604
+      "loc": 1619
     },
     {
       "file": "functions/src/dynamics/web-block.ts",
@@ -3060,7 +3081,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1695
+      "loc": 1713
     },
     {
       "file": "functions/src/joints/settings.ts",
@@ -3546,6 +3567,13 @@
       "loc": 84
     },
     {
+      "file": "functions/src/track-distance-idler.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 324
+    },
+    {
       "file": "functions/src/track-drive.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
@@ -3809,7 +3837,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 255
+      "loc": 259
     },
     {
       "file": "functions/src/world/chains.ts",
@@ -4020,6 +4048,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 108
+    },
+    {
+      "file": "functions/tests/ancf-cable-frame.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 231
     },
     {
       "file": "functions/tests/ancf-cable.test.ts",
@@ -4460,7 +4495,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "tests",
       "disposition": "test",
-      "loc": 149
+      "loc": 148
     },
     {
       "file": "functions/tests/box-loaded-axis.test.ts",
@@ -4664,6 +4699,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 64
+    },
+    {
+      "file": "functions/tests/box-sliding.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 148
     },
     {
       "file": "functions/tests/box-slot-zero.test.ts",
@@ -6381,6 +6423,13 @@
       "loc": 419
     },
     {
+      "file": "functions/tests/soft-cluster-load.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 132
+    },
+    {
       "file": "functions/tests/soft-cluster-owners.test.ts",
       "package": "@danielsimonjr/physjs",
       "area": "tests",
@@ -6848,6 +6897,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 307
+    },
+    {
+      "file": "functions/tests/track-distance-idler.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 213
     },
     {
       "file": "functions/tests/track-double-pin.test.ts",
@@ -7391,6 +7447,6 @@
   ],
   "skippedLinks": [],
   "warnings": [
-    "find_cycles: simple-cycle enumeration hit its safety cap (found 1003 cycles / 2000001 backtracking steps) and stopped early -- the returned cycle count is a FLOOR (at least this many simple cycles exist), not an exact total. This repo's internal-dependency graph has a strongly-connected component dense enough that exhaustive simple-cycle enumeration became impractical."
+    "find_cycles: simple-cycle enumeration hit its safety cap (found 984 cycles / 2000001 backtracking steps) and stopped early -- the returned cycle count is a FLOOR (at least this many simple cycles exist), not an exact total. This repo's internal-dependency graph has a strongly-connected component dense enough that exhaustive simple-cycle enumeration became impractical."
   ]
 }

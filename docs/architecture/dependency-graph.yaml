@@ -2,9 +2,9 @@ metadata:
   name: physjs
   schemaVersion: 2.0.0
   language: typescript
-  totalFiles: 1052
+  totalFiles: 1060
   totalModules: 5
-  totalExports: 4379
+  totalExports: 4415
 modules:
   src:
     assembly/bench-constraints.mjs:
@@ -1004,6 +1004,21 @@ modules:
             - TrackIdler
             - TrackIdlerOptions
           typeOnly: false
+        - file: functions/src/track-distance-idler.ts
+          imports:
+            - distanceIdlerGeometry
+            - mountDistanceIdler
+            - TrackDistanceIdler
+            - TrackDistanceIdlerOptions
+          typeOnly: false
+        - file: functions/src/track-distance-idler.ts
+          imports:
+            - getTrackDistanceIdlerState
+            - setTrackIdlerDistance
+            - TrackDistanceIdler
+            - TrackDistanceIdlerOptions
+            - TrackDistanceIdlerState
+          typeOnly: false
         - file: functions/src/track-band.ts
           imports:
             - bandGeometry
@@ -1039,6 +1054,11 @@ modules:
             - TrackArmState
           typeOnly: false
       exports:
+        - getTrackDistanceIdlerState
+        - setTrackIdlerDistance
+        - TrackDistanceIdler
+        - TrackDistanceIdlerOptions
+        - TrackDistanceIdlerState
         - getTrackIdlerState
         - setTrackIdlerPreload
         - TrackIdler
@@ -2321,6 +2341,7 @@ modules:
             - allocatedContacts
             - conveyor
             - deferRollingResistance
+            - retainedContactAnchor
             - retainedContactPatch
             - mixContactPatches
             - StepHooks
@@ -2771,12 +2792,14 @@ modules:
         - checkBoxWeldSolver
         - replayBoxCommands
     functions/src/box-recycle.ts:
-      externalDependencies: []
+      externalDependencies:
+        - '@danielsimonjr/mathts-functions'
       nodeDependencies: []
       internalDependencies:
         - file: core/src/index.ts
           imports:
             - SOLVER_DEFAULTS
+            - BodyHandle
             - CachedImpulse
             - ColliderHandle
             - CachedManifold
@@ -2788,8 +2811,17 @@ modules:
         - file: functions/src/collision/pose.ts
           imports:
             - bodyPose
+            - colliderPose
             - directionToWorld
             - Pose
+          typeOnly: false
+        - file: functions/src/collision/contacts.ts
+          imports:
+            - testContact
+          typeOnly: false
+        - file: functions/src/world/bodies.ts
+          imports:
+            - getBodyType
           typeOnly: false
         - file: functions/src/collision/recycle.ts
           imports:
@@ -2808,6 +2840,8 @@ modules:
           imports:
             - pairKey
             - material
+            - retainedContactAnchor
+            - sameCircleFeature
             - ContactMaterial
           typeOnly: false
       exports:
@@ -5811,6 +5845,10 @@ modules:
             - AncfCable
             - SparseAncfCable
           typeOnly: false
+        - file: functions/src/continuum/ancf-cable-frame.ts
+          imports:
+            - framePath
+          typeOnly: false
         - file: functions/src/continuum/adaptive-spatial.ts
           imports:
             - adaptiveSpatial
@@ -6189,6 +6227,45 @@ modules:
         - brickLocation
         - ancfBrickFace
         - ancfBrickPointLoad
+    functions/src/continuum/ancf-cable-frame.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/collision/vector.ts
+          imports:
+            - AXES
+            - cross
+            - dot
+            - scale
+            - unit
+          typeOnly: false
+        - file: functions/src/continuum/ancf-cable.ts
+          imports:
+            - AncfCable
+            - SparseAncfCable
+          typeOnly: true
+        - file: functions/src/continuum/common.ts
+          imports:
+            - fields
+            - finite
+            - vector
+          typeOnly: false
+        - file: functions/src/continuum/sparse-solver.ts
+          imports:
+            - Triplets
+          typeOnly: false
+        - file: functions/src/continuum/spatial-linear.ts
+          imports:
+            - SpatialAdd
+          typeOnly: true
+      exports:
+        - AncfCableFrame
+        - AncfCableFrameReaction
+        - frameInput
+        - setAncfCableFrames
+        - ancfCableFrameReactions
+        - framePath
+        - frameCoordinates
     functions/src/continuum/ancf-cable.ts:
       externalDependencies:
         - '@danielsimonjr/mathts-functions'
@@ -6228,6 +6305,19 @@ modules:
         - file: functions/src/continuum/sparse-lu.ts
           imports:
             - solveSparseLU
+          typeOnly: false
+        - file: functions/src/continuum/ancf-cable-frame.ts
+          imports:
+            - frameCoordinates
+            - frameInput
+            - AncfCableFrame
+          typeOnly: false
+        - file: functions/src/continuum/ancf-cable-frame.ts
+          imports:
+            - setAncfCableFrames
+            - ancfCableFrameReactions
+            - AncfCableFrame
+            - AncfCableFrameReaction
           typeOnly: false
         - file: functions/src/continuum/sparse-solver.ts
           imports:
@@ -6299,6 +6389,10 @@ modules:
             - AncfCableContactReport
           typeOnly: false
       exports:
+        - setAncfCableFrames
+        - ancfCableFrameReactions
+        - AncfCableFrame
+        - AncfCableFrameReaction
         - discoverAncfCablePairs
         - AncfCableCandidate
         - AncfCableDiscovery
@@ -8531,6 +8625,8 @@ modules:
             - AncfCableContactSide
             - AncfCableDiscovery
             - AncfCableElement
+            - AncfCableFrame
+            - AncfCableFrameReaction
             - AncfCableLineContact
             - AncfCableLineOptions
             - AncfCableLineReport
@@ -8543,6 +8639,7 @@ modules:
             - AncfCableSelfContact
             - AncfCableSphere
             - SparseAncfCable
+            - ancfCableFrameReactions
             - ancfCablePointLoad
             - ancfCableResponse
             - ancfCableSection
@@ -8552,6 +8649,7 @@ modules:
             - createSparseAncfCable
             - discoverAncfCablePairs
             - sampleAncfCablePairs
+            - setAncfCableFrames
             - solveAncfCable
             - solveSparseAncfCable
             - sparseAncfCableResponse
@@ -9243,6 +9341,14 @@ modules:
           imports:
             - softClusterFrame
           typeOnly: false
+        - file: functions/src/continuum/soft-cluster-load.ts
+          imports:
+            - softClusterMotion
+            - applySoftClusterImpulse
+            - applySoftClusterAngularImpulse
+            - applySoftClusterForce
+            - applySoftClusterTorque
+          typeOnly: false
         - file: functions/src/continuum/soft-cluster-joint.ts
           imports:
             - addSoftClusterJoint
@@ -9390,6 +9496,11 @@ modules:
         - removeSoftClusterMesh
         - softClusterReaction
         - softClusterFrame
+        - softClusterMotion
+        - applySoftClusterImpulse
+        - applySoftClusterAngularImpulse
+        - applySoftClusterForce
+        - applySoftClusterTorque
         - addSoftClusterJoint
         - getSoftClusterJointControl
         - getSoftClusterJointState
@@ -10872,6 +10983,58 @@ modules:
         - addSoftClusterJoint
         - prepareClusterJoints
         - PreparedClusterJoint
+    functions/src/continuum/soft-cluster-load.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: core/src/index.ts
+          imports:
+            - BODY_FIELDS
+            - NumericInput
+          typeOnly: false
+        - file: functions/src/collision/vector.ts
+          imports:
+            - add
+            - sub
+            - cross
+            - dot
+            - scale
+            - Vec
+          typeOnly: false
+        - file: functions/src/dynamics/response.ts
+          imports:
+            - invertResponse
+          typeOnly: false
+        - file: functions/src/dynamics/sleep.ts
+          imports:
+            - wakeSlot
+          typeOnly: false
+        - file: functions/src/world/bodies.ts
+          imports:
+            - getBodyType
+            - getMass
+          typeOnly: false
+        - file: functions/src/world/handles.ts
+          imports:
+            - requireSlot
+          typeOnly: false
+        - file: functions/src/world/planar.ts
+          imports:
+            - readWorldValue
+            - readWorldVector
+          typeOnly: false
+        - file: functions/src/continuum/soft-cluster.ts
+          imports:
+            - isSoftClusterLive
+            - SoftCluster
+          typeOnly: false
+      exports:
+        - mobileCluster
+        - softClusterMotion
+        - applySoftClusterImpulse
+        - applySoftClusterAngularImpulse
+        - applySoftClusterForce
+        - applySoftClusterTorque
     functions/src/continuum/soft-cluster-pieces.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -15033,6 +15196,8 @@ modules:
         - pairKey
         - deferRollingResistance
         - retainedContactPatch
+        - retainedContactAnchor
+        - sameCircleFeature
         - ContactMaterial
         - SolvedContact
         - StepProfile
@@ -16734,6 +16899,8 @@ modules:
             - AncfCableCouplingReport
             - AncfCableDiscovery
             - AncfCableElement
+            - AncfCableFrame
+            - AncfCableFrameReaction
             - AncfCableLineContact
             - AncfCableLineOptions
             - AncfCableLineReport
@@ -17069,6 +17236,7 @@ modules:
             - ancfBrickFace
             - ancfBrickPoint
             - ancfBrickPointLoad
+            - ancfCableFrameReactions
             - ancfCablePointLoad
             - ancfCableResponse
             - ancfCableSection
@@ -17084,6 +17252,10 @@ modules:
             - ancfShellStrainModes
             - ancfShellTiedPoint
             - appliedElectrostaticCharge
+            - applySoftClusterAngularImpulse
+            - applySoftClusterForce
+            - applySoftClusterImpulse
+            - applySoftClusterTorque
             - applySoftSkinForce
             - applySoftSkinImpulse
             - attachSoftParticle
@@ -17186,6 +17358,7 @@ modules:
             - sampleSoftSkin
             - separateSoftPieces
             - serializeContinuum
+            - setAncfCableFrames
             - setPendingSoftTears
             - setSoftClusterJointLimits
             - setSoftClusterJointMotor
@@ -17214,6 +17387,7 @@ modules:
             - softClothTube
             - softClusterFrame
             - softClusterMeshes
+            - softClusterMotion
             - softClusterReaction
             - softClusterState
             - softDisk
@@ -17894,6 +18068,9 @@ modules:
             - TrackContact
             - TrackDifferentialInput
             - TrackDifferentialTelemetry
+            - TrackDistanceIdler
+            - TrackDistanceIdlerOptions
+            - TrackDistanceIdlerState
             - TrackDrive
             - TrackDriveInput
             - TrackDriveOptions
@@ -17926,11 +18103,13 @@ modules:
             - getArticulatedTrackState
             - getTrackArmState
             - getTrackBogieState
+            - getTrackDistanceIdlerState
             - getTrackDriveState
             - getTrackIdlerState
             - getTrackSuspensionState
             - setTrackArmPreload
             - setTrackBogiePreload
+            - setTrackIdlerDistance
             - setTrackIdlerPreload
             - setTrackPreload
             - trackBogieHydraulicAttachment
@@ -23323,6 +23502,78 @@ modules:
         - TrackDifferentialInput
         - TrackDifferentialTelemetry
         - trackDifferential
+    functions/src/track-distance-idler.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: core/src/index.ts
+          imports:
+            - BodyHandle
+            - JointHandle
+            - NumericInput
+            - World
+          typeOnly: true
+        - file: functions/src/articulated-track.ts
+          imports:
+            - TrackWheel
+          typeOnly: true
+        - file: functions/src/track-arm.ts
+          imports:
+            - TrackArm
+            - armGeometry
+          typeOnly: true
+        - file: functions/src/collision/pose.ts
+          imports:
+            - bodyPose
+            - directionToWorld
+            - pointToWorld
+            - Pose
+          typeOnly: false
+        - file: functions/src/collision/vector.ts
+          imports:
+            - add
+            - cross
+            - dot
+            - length
+            - scale
+            - sub
+            - unit
+          typeOnly: false
+        - file: functions/src/continuum/common.ts
+          imports:
+            - fields
+            - scalar
+            - vector
+          typeOnly: false
+        - file: functions/src/dynamics/actions.ts
+          imports:
+            - velocityAtPoint
+          typeOnly: false
+        - file: functions/src/joints/joints.ts
+          imports:
+            - addJoint
+            - getJoint
+            - getJointCoordinate
+            - getJointReaction
+            - replaceJoint
+          typeOnly: false
+        - file: functions/src/world/bodies.ts
+          imports:
+            - addBody
+            - getAngularVelocity
+          typeOnly: false
+        - file: functions/src/world/validate.ts
+          imports:
+            - readValue
+          typeOnly: false
+      exports:
+        - TrackDistanceIdlerOptions
+        - TrackDistanceIdler
+        - TrackDistanceIdlerState
+        - distanceIdlerGeometry
+        - mountDistanceIdler
+        - setTrackIdlerDistance
+        - getTrackDistanceIdlerState
     functions/src/track-drive.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -23575,6 +23826,9 @@ modules:
             - TrackBogie
             - TrackBogieOptions
             - TrackBogieState
+            - TrackDistanceIdler
+            - TrackDistanceIdlerOptions
+            - TrackDistanceIdlerState
             - TrackIdler
             - TrackIdlerOptions
             - TrackIdlerState
@@ -23589,10 +23843,12 @@ modules:
             - getArticulatedTrackState
             - getTrackArmState
             - getTrackBogieState
+            - getTrackDistanceIdlerState
             - getTrackIdlerState
             - getTrackSuspensionState
             - setTrackArmPreload
             - setTrackBogiePreload
+            - setTrackIdlerDistance
             - setTrackIdlerPreload
             - setTrackPreload
             - trackBogieHydraulicAttachment
@@ -26157,6 +26413,7 @@ modules:
           imports:
             - normalizedRotation
             - cachedConstraintInertia
+            - retainedContactAnchor
             - retainedContactPatch
             - ContactMaterial
             - SolverBatch
@@ -27684,6 +27941,30 @@ modules:
             - solveSparseAncfCable
             - stepAncfCable
             - stepSparseAncfCable
+            - AncfCableOptions
+          typeOnly: false
+      exports: []
+    functions/tests/ancf-cable-frame.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - createAncfCable
+            - createSparseAncfCable
+            - solveAncfCable
+            - solveSparseAncfCable
+            - stepAncfCable
+            - stepSparseAncfCable
+            - ancfCableFrameReactions
+            - setAncfCableFrames
+            - ancfCableResponse
+            - stepAdaptive
+            - serializeContinuum
+            - loadContinuum
+            - AncfCableFrame
             - AncfCableOptions
           typeOnly: false
       exports: []
@@ -30136,6 +30417,32 @@ modules:
             - getPosition
             - isSleeping
             - replayBoxCommands
+            - restore
+            - seekFrame
+            - snapshot
+            - step
+          typeOnly: false
+        - file: functions/tests/box-frame.ts
+          imports:
+            - commandsAfterFrame
+          typeOnly: false
+      exports: []
+    functions/tests/box-sliding.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - checksum
+            - createWasmStepper
+            - decodeBoxSnapshot
+            - getAngularVelocity
+            - getLinearVelocity
+            - getPosition
+            - replayBoxCommands
+            - replayBoxRecording
             - restore
             - seekFrame
             - snapshot
@@ -36866,6 +37173,31 @@ modules:
             - SoftClusterJointOptions
           typeOnly: false
       exports: []
+    functions/tests/soft-cluster-load.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - createWorld
+            - addSoftBody
+            - addSoftCluster
+            - removeSoftCluster
+            - setSoftPinned
+            - setSoftClusterPinned
+            - softClusterMotion
+            - applySoftClusterForce
+            - applySoftClusterTorque
+            - applySoftClusterImpulse
+            - applySoftClusterAngularImpulse
+            - stepSoftBodies
+            - createWasmSoftStepper
+            - getLinearVelocity
+            - setPosition
+            - checksum
+          typeOnly: false
+      exports: []
     functions/tests/soft-cluster-owners.test.ts:
       externalDependencies:
         - bun:test
@@ -38810,6 +39142,38 @@ modules:
           imports:
             - decodeEnvelope
             - encodeEnvelope
+          typeOnly: false
+      exports: []
+    functions/tests/track-distance-idler.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - addBody
+            - applyForce
+            - checksum
+            - createArticulatedTrack
+            - createWorld
+            - createWasmStepper
+            - getAngularVelocity
+            - getArticulatedTrackState
+            - getMass
+            - getLinearVelocity
+            - getPosition
+            - getTrackDistanceIdlerState
+            - getTrackArmState
+            - removeBody
+            - removeJoint
+            - restore
+            - setJointMotor
+            - setTrackIdlerDistance
+            - snapshot
+            - step
+            - uptRotation
+            - TrackDistanceIdlerOptions
           typeOnly: false
       exports: []
     functions/tests/track-double-pin.test.ts:
@@ -41384,6 +41748,20 @@ modules:
             - AncfBrickElement
           typeOnly: false
       exports: []
+    examples/ancf-cable-frame.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - createSparseAncfCable
+            - stepSparseAncfCable
+            - setAncfCableFrames
+            - ancfCableFrameReactions
+            - AncfCableFrame
+            - AncfCableOptions
+          typeOnly: false
+      exports: []
     examples/ancf-cable.ts:
       externalDependencies: []
       nodeDependencies:
@@ -42997,38 +43375,38 @@ modules:
       internalDependencies: []
       exports: []
 statistics:
-  totalTypeScriptFiles: 1052
-  totalSourceFiles: 1052
+  totalTypeScriptFiles: 1060
+  totalSourceFiles: 1060
   totalModules: 5
-  totalLinesOfCode: 254499
-  totalExports: 4379
+  totalLinesOfCode: 256219
+  totalExports: 4415
   entryRoots: 2
-  reachableFiles: 443
+  reachableFiles: 446
   dormantFiles: 6
   orphanedFiles: 6
   testOnlyFiles: 0
-  runtimeCircularDeps: 1110
-  typeOnlyCircularDeps: 1003
-  totalTypeOnlyImports: 708
+  runtimeCircularDeps: 1365
+  typeOnlyCircularDeps: 984
+  totalTypeOnlyImports: 713
   noImporterFileCount: 6
-  unusedExportsCount: 16
+  unusedExportsCount: 17
   circularDepsTruncated: true
   runtimeCyclicComponents: 4
   typeOnlyCyclicComponents: 20
   runtimeFilesInCycles: 43
-  typeOnlyFilesInCycles: 249
+  typeOnlyFilesInCycles: 251
   totalClasses: 32
-  totalInterfaces: 963
-  totalFunctions: 1951
+  totalInterfaces: 968
+  totalFunctions: 1966
   totalTypeGuards: 11
   totalEnums: 0
-  totalConstants: 150
-  totalReExports: 1139
+  totalConstants: 152
+  totalReExports: 1153
 reachability:
   roots:
     - core/src/index.ts
     - functions/src/index.ts
-  reachableCount: 443
+  reachableCount: 446
   dormantCount: 6
   orphaned:
     - assembly/bench-constraints.mjs
@@ -43040,7 +43418,7 @@ reachability:
   testOnly: []
 warnings:
   - >-
-    find_cycles: simple-cycle enumeration hit its safety cap (found 1003 cycles / 2000001 backtracking steps) and
-    stopped early -- the returned cycle count is a FLOOR (at least this many simple cycles exist), not an exact total.
-    This repo's internal-dependency graph has a strongly-connected component dense enough that exhaustive simple-cycle
+    find_cycles: simple-cycle enumeration hit its safety cap (found 984 cycles / 2000001 backtracking steps) and stopped
+    early -- the returned cycle count is a FLOOR (at least this many simple cycles exist), not an exact total. This
+    repo's internal-dependency graph has a strongly-connected component dense enough that exhaustive simple-cycle
     enumeration became impractical.

@@ -141,7 +141,7 @@ export interface VoxelBlock {
   readonly min: readonly number[];
   readonly max: readonly number[];
   readonly hidden: readonly (readonly [number, number, readonly number[], readonly number[]])[];
-  /** Faces covered only while a separate chunk remains aligned and active. */
+  /** Cached faces at the rest shift. An empty list marks a linked box that may meet another chunk after motion. */
   readonly adjacent?: readonly {
     readonly body: BodyHandle;
     readonly collider: ColliderHandle;

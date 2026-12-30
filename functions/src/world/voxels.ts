@@ -14,8 +14,7 @@ import {
 } from '@danielsimonjr/physjs-core';
 import { commitVoxelBoxes, validateVoxelTemplate } from './colliders';
 import { originPose } from './mass-frame';
-import { pointToLocal } from '../collision/pose';
-import { parallelFrames } from '../collision/voxel-contact';
+import { latticeShift, parallelFrames } from '../collision/voxel-contact';
 import { requireSlot } from './handles';
 import { readValue, rejectUnknownKeys, requireRecord } from './validate';
 
@@ -268,26 +267,12 @@ function shiftOf(world: World, a: VoxelGridRecord, b: VoxelGridRecord, stored?: 
     throw new RangeError('neighboring voxels require matching interaction settings');
   // An edit to a temporarily separated pair still refers to the rest lattice.
   if (stored) return stored;
-  let offset: readonly number[] = [0, 0, 0];
-  let scale = 0;
-  if (a.body !== b.body) {
-    const A = originPose(world, a.body),
-      B = originPose(world, b.body);
-    if (!parallelFrames(A, B)) throw new RangeError('voxel body axes must be aligned');
-    offset = pointToLocal(A, B.position);
-    scale = Math.max(...A.position.map(Math.abs), ...B.position.map(Math.abs));
-  }
-  return a.voxelSize.map((s, k) => {
-    const delta = (offset[k]! + b.origin[k]! - a.origin[k]!) / s;
-    const nearest = Math.round(delta);
-    if (
-      !Number.isSafeInteger(nearest) ||
-      Math.abs(delta - nearest) >
-        Math.min(1e-6, 32 * Number.EPSILON * Math.max(1, Math.abs(delta), scale / s))
-    )
-      throw new RangeError('voxel origins must differ by whole cells');
-    return nearest;
-  });
+  const A = a.body === b.body ? undefined : originPose(world, a.body);
+  const B = a.body === b.body ? undefined : originPose(world, b.body);
+  if (A && B && !parallelFrames(A, B)) throw new RangeError('voxel body axes must be aligned');
+  const shift = latticeShift(a, b, A, B);
+  if (!shift) throw new RangeError('voxel origins must differ by whole cells');
+  return shift;
 }
 
 type Packed = ReturnType<typeof pack>;
@@ -435,6 +420,9 @@ function publish(world: World, changes: Map<VoxelGridHandle, VoxelGridRecord | u
       const voxel: VoxelBlock = {
         grid: id,
         ...box,
+        // Even a box with no contact at the rest offset may cover a face
+        // after a linked chunk moves. It must bypass manifold recycling.
+        ...(grid.neighborShifts?.size && { adjacent: [] }),
         ...hiddenFaces(box, grid.voxelSize, sources, handles),
       };
       const previous = world.colliders.byHandle.get(h)?.voxel;
@@ -443,6 +431,7 @@ function publish(world: World, changes: Map<VoxelGridHandle, VoxelGridRecord | u
         old?.settings !== grid.settings ||
         compare(previous.max, voxel.max) ||
         !samePatches(previous.hidden, voxel.hidden) ||
+        !!previous.adjacent !== !!voxel.adjacent ||
         !sameAdjacent(previous.adjacent, voxel.adjacent)
       )
         parts.set(h, { body: grid.body, voxel, descriptor: descriptor(grid, box) });
@@ -555,6 +544,34 @@ export function combineVoxelStates(
           a,
           delta.map((v) => (v === 0 ? 0 : -v))
         ),
+      ],
+    ])
+  );
+}
+
+/** Adopt the current relative shift for future occupancy edits and cached
+ * patches. An invalid alignment or overlap leaves both grids untouched. */
+export function realignVoxelStates(world: World, a: VoxelGridHandle, b: VoxelGridHandle): void {
+  const A = live(world, a),
+    B = live(world, b);
+  const before = A.neighborShifts?.get(b);
+  if (!before || !B.neighborShifts?.has(a))
+    throw new RangeError('expected linked grids on distinct bodies');
+  const shift = shiftOf(world, A, B);
+  if (!compare(before, shift)) return;
+  publish(
+    world,
+    new Map([
+      [a, { ...A, neighborShifts: new Map(A.neighborShifts).set(b, shift) }],
+      [
+        b,
+        {
+          ...B,
+          neighborShifts: new Map(B.neighborShifts).set(
+            a,
+            shift.map((n) => (n === 0 ? 0 : -n))
+          ),
+        },
       ],
     ])
   );

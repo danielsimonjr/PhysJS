@@ -59,9 +59,9 @@ export interface TireInput {
   readonly lateralSpeed: number;
   /** Positive when rolling forward, rad/s. */
   readonly angularSpeed: number;
-  /** TMeasy, TMsimple, PAC89 or PAC02 axle tilt relative to the contact plane (rad). Requires tread width. */
+  /** TMeasy, TMsimple, PAC89, PAC02 or Chrono Fiala axle tilt relative to the contact plane (rad). Requires tread width. */
   readonly camber?: number;
-  /** TMeasy, TMsimple, PAC89 or PAC02 geometric compression in metres. Otherwise inferred from load. */
+  /** TMeasy, TMsimple, PAC89, PAC02 or Chrono Fiala geometric compression in metres. Otherwise inferred from load. */
   readonly deflection?: number;
   /** Absolute time for the optional tread startup ramp, seconds. Defaults to zero. */
   readonly time?: number;
@@ -81,15 +81,15 @@ export interface TireForces {
   readonly aligningMoment: number;
   /** Fraction of the available tangential force used, [0,1]. */
   readonly utilization: number;
-  /** Loaded rolling radius, m, for TMeasy, TMsimple, PAC89 or PAC02. */
+  /** Loaded rolling radius, m, for TMeasy, TMsimple, PAC89, PAC02 or Chrono Fiala. */
   readonly effectiveRadius?: number;
   /** Geometric or estimated radial compression (m). */
   readonly deflection?: number;
-  /** Axle tilt above the road (rad), with TMeasy, TMsimple, PAC89 or PAC02 tread width. */
+  /** Axle tilt above the road (rad), with TMeasy, TMsimple, PAC89, PAC02 or Chrono Fiala tread width. */
   readonly camber?: number;
   /** Couple about the forward contact axis (N m). */
   readonly overturningMoment?: number;
-  /** Signed PAC02 rolling moment (N m). */
+  /** Signed PAC02 or Chrono Fiala rolling moment (N m). */
   readonly rollingTorque?: number;
   /** PAC02 pure-slip force fractions before combined-slip weighting. */
   readonly longitudinalSaturation?: number;
@@ -130,7 +130,9 @@ export function checkedTire(tire: TireModel): TireModel {
         throw new RangeError(key + ' must not exceed 1');
     }
   } else
-    throw new RangeError('tire model must be fiala, pacejka, tmeasy, tmsimple, pac89 or pac02');
+    throw new RangeError(
+      'tire model must be fiala, pacejka, tmeasy, tmsimple, pac89, pac02 or chronoFiala'
+    );
   scalar('longitudinalStiffness', tire.longitudinalStiffness);
   scalar('lateralStiffness', tire.lateralStiffness);
   if (tire.rollingResistance !== undefined)
@@ -219,7 +221,7 @@ function validateInput(input: TireInput, model: TireModel) {
   scalar('radius', input.radius);
   if (hasTread(model)) checkTireRadius(model, input.radius);
   if (input.time !== undefined) {
-    if (!hasTread(model) || model.model === 'pac89' || model.model === 'pac02')
+    if (model.model !== 'tmeasy' && model.model !== 'tmsimple')
       throw new RangeError('time requires TMeasy or TMsimple');
     scalar('time', input.time, 'nonNegative');
   }
@@ -230,13 +232,15 @@ function validateInput(input: TireInput, model: TireModel) {
     throw new RangeError('mounted side requires a PAC02 tire and left or right');
   if (input.camber !== undefined) {
     if (!hasTread(model) || !model.width)
-      throw new RangeError('camber requires TMeasy, TMsimple, PAC89 or PAC02 tire width');
+      throw new RangeError(
+        'camber requires TMeasy, TMsimple, PAC89, PAC02 or Chrono Fiala tire width'
+      );
     if (Math.abs(scalar('camber', input.camber, 'finite')) >= Math.PI / 2)
       throw new RangeError('camber outside upright range');
   }
   if (input.deflection !== undefined) {
     if (!hasTread(model))
-      throw new RangeError('deflection requires TMeasy, TMsimple, PAC89 or PAC02');
+      throw new RangeError('deflection requires TMeasy, TMsimple, PAC89, PAC02 or Chrono Fiala');
     if (scalar('deflection', input.deflection, 'nonNegative') > input.radius)
       throw new RangeError('deflection exceeds radius');
   }
@@ -311,7 +315,7 @@ function stepTread(tire: TreadModel, input: TireInput, bristles: readonly number
   const result = law.evaluate(input);
   const next = law.advance(input, dt);
   const rollingTorque =
-    model.model === 'pac02'
+    model.model === 'pac02' || model.model === 'chronoFiala'
       ? result.rollingTorque!
       : model.model === 'pac89'
         ? -pac89RollingLimit(

@@ -1,4 +1,11 @@
 /** Load-dependent combined-slip curve with a low-speed elastic tread state. */
+import {
+  checkedChronoFiala,
+  fialaLoad,
+  fialaDepth,
+  prepareChronoFiala,
+  type ChronoFialaModel,
+} from './chrono-fiala';
 import { fields, scalar } from './continuum/common';
 import { checkedPac02, preparePac02, bottomingLoad, type Pac02Model } from './pac02';
 import { checkedPac89, preparePac89, type Pac89Model } from './pac89';
@@ -61,13 +68,14 @@ export interface TMsimpleModel extends TreadParameters {
   readonly lateral: TMsimpleCurve;
 }
 
-export type TreadModel = TMeasyModel | TMsimpleModel | Pac89Model | Pac02Model;
+export type TreadModel = TMeasyModel | TMsimpleModel | Pac89Model | Pac02Model | ChronoFialaModel;
 export function hasTread(tire?: TireModel): tire is TreadModel {
   return (
     tire?.model === 'tmeasy' ||
     tire?.model === 'tmsimple' ||
     tire?.model === 'pac89' ||
-    tire?.model === 'pac02'
+    tire?.model === 'pac02' ||
+    tire?.model === 'chronoFiala'
   );
 }
 
@@ -84,7 +92,9 @@ function perLoad([a, b]: Pair, q: number) {
 export function checkedTread(m: TMsimpleModel): TMsimpleModel;
 export function checkedTread(m: TreadModel): TreadModel;
 export function checkedTread(m: TreadModel): TreadModel {
-  if (!hasTread(m)) throw new RangeError('expected a TMeasy, TMsimple, PAC89 or PAC02 tire');
+  if (!hasTread(m))
+    throw new RangeError('expected a TMeasy, TMsimple, PAC89, PAC02 or Chrono Fiala tire');
+  if (m.model === 'chronoFiala') return checkedChronoFiala(m);
   if (m.model === 'pac89') return checkedPac89(m);
   if (m.model === 'pac02') return checkedPac02(m);
   fields(m.model + ' tire', m, [
@@ -256,12 +266,14 @@ function trailFraction(t: NonNullable<TMeasyModel['trail']>, q: number, slip: nu
 
 /** Validate the relationship when attaching a tire to a particular rim. */
 export function checkTireRadius(m: TreadModel, radius: number) {
+  if (m.model === 'chronoFiala') return;
   if (m.bottoming && m.bottoming.radius >= radius)
     throw new RangeError('bottoming radius must be less than tire radius');
 }
 
 /** Static tire force at a known radial compression. */
 export function radialForce(m: TreadModel, radius: number, depth: number) {
+  if (m.model === 'chronoFiala') return fialaLoad(m, depth);
   const stop = m.bottoming;
   const rim = stop
     ? stop.stiffness * Math.max(0, depth - (radius - stop.radius))
@@ -306,6 +318,7 @@ function normalForce(model: TreadModel, radius: number, deflection: number) {
 }
 
 function compression(m: TreadModel, radius: number, load: number) {
+  if (m.model === 'chronoFiala') return Math.min(radius, fialaDepth(m, load));
   if (!m.radialQuadratic && !m.bottoming && !(m.model === 'pac02' && m.bottomingCurve))
     return Math.min(
       radius,
@@ -374,6 +387,7 @@ export function prepareTread(m: TreadModel, input: TireInput, bristles: Pair = [
   // deliberate frictionless PhysJS surface as a separate zero-grip case.
   const road = friction === 0 ? 0 : Math.fround(Math.max(0.1, Math.min(1, friction)));
   const depth = input.deflection ?? compression(m, radius, normalLoad);
+  if (m.model === 'chronoFiala') return prepareChronoFiala(m, input, depth, road);
   if (m.model === 'pac02') return preparePac02(m, input, bristles, depth, road);
   if (m.model === 'pac89') return preparePac89(m, input, bristles, depth, road);
   const load = Math.min(normalLoad, m.maxLoad);
@@ -395,6 +409,11 @@ export function prepareTread(m: TreadModel, input: TireInput, bristles: Pair = [
   const effectiveRadius = radius - depth / 3;
   const patchLength = 2 * Math.sqrt(radius * depth);
   const slipSpeed = m.slipSpeed ?? 0.01;
+  const reportDepth =
+    input.deflection !== undefined ||
+    m.width !== undefined ||
+    m.radialQuadratic !== undefined ||
+    m.bottoming !== undefined;
   const tread = prepareBristles(m, bristles, capacity, effectiveRadius, 'trapezoidal');
   function evaluate({
     longitudinalSpeed: u,
@@ -433,10 +452,7 @@ export function prepareTread(m: TreadModel, input: TireInput, bristles: Pair = [
       lateralForce: fy,
       aligningMoment: startup * aligningMoment,
       effectiveRadius,
-      ...((input.deflection !== undefined ||
-        m.width !== undefined ||
-        m.radialQuadratic !== undefined ||
-        m.bottoming !== undefined) && { deflection: depth }),
+      ...(reportDepth && { deflection: depth }),
       ...(m.width !== undefined && { camber, overturningMoment: startup * overturningMoment }),
       utilization: bound ? Math.min(1, Math.hypot(fx, fy) / bound) : 0,
     };

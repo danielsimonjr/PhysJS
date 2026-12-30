@@ -370,6 +370,7 @@ export {
   type TMsimpleCurve,
   type TMsimpleModel,
 } from './tmeasy';
+export { loadFialaTireJson, chronoFialaNormalForce, type ChronoFialaModel } from './chrono-fiala';
 export { loadPac02Tir, type Pac02TirOptions } from './pac02-tir';
 export type { Pac02Model, Pac02Coefficient } from './pac02';
 export type { Pac89Model } from './pac89';

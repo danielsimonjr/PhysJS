@@ -52,7 +52,7 @@ interface TreadInput {
   compression?: number;
   initial: number;
   dt: number;
-  memory: Float64Array;
+  memory: Float64Array | undefined;
   filter: QueryFilter;
   exposed?: ReturnType<typeof terrain>;
   surface: (profile: TireEnvelopeContact) => {
@@ -84,7 +84,9 @@ export function solveTread({
 }: TreadInput) {
   const count = o.treadStrips!,
     weight = 1 / count;
-  const local = { ...model, width: model.width! * weight };
+  // The Fiala aligning moment uses the complete brush width. Divide
+  // its wrench once, along with the other full-width forces.
+  const local = model.model === 'chronoFiala' ? model : { ...model, width: model.width! * weight };
   const suspension =
     compression === undefined
       ? { travel: o.restLength, stiffness: o.stiffness, tire: model }
@@ -136,11 +138,15 @@ export function solveTread({
       deflection: e.depth,
       time: world.time,
     };
-    const law = prepareTread(local, input, [memory[2 * index]!, memory[2 * index + 1]!]);
+    const law = prepareTread(
+      local,
+      input,
+      memory ? [memory[2 * index]!, memory[2 * index + 1]!] : undefined
+    );
     const full = law.evaluate(input);
     const tire = {
       ...full,
-      ...(model.model === 'pac02' && { rollingTorque: full.rollingTorque! * weight }),
+      ...(full.rollingTorque !== undefined && { rollingTorque: full.rollingTorque * weight }),
       longitudinalForce: full.longitudinalForce * weight,
       lateralForce: full.lateralForce * weight,
       aligningMoment: full.aligningMoment * weight,
@@ -149,7 +155,7 @@ export function solveTread({
     bristles.set(law.advance(input, dt), 2 * index);
     const share = load * weight;
     const rolling =
-      model.model === 'pac02'
+      model.model === 'pac02' || model.model === 'chronoFiala'
         ? tire.rollingTorque!
         : model.model === 'pac89'
           ? -pac89RollingLimit(model, share, law.effectiveRadius, input.longitudinalSpeed) *
@@ -201,8 +207,8 @@ export function solveTread({
     lateralForce: total('lateralForce'),
     aligningMoment: total('aligningMoment'),
     overturningMoment: total('overturningMoment'),
+    ...((model.model === 'pac02' || model.model === 'chronoFiala') && { rollingTorque }),
     ...(model.model === 'pac02' && {
-      rollingTorque,
       longitudinalSaturation: total('longitudinalSaturation', true),
       lateralSaturation: total('lateralSaturation', true),
     }),

@@ -160,15 +160,15 @@ export interface VehicleOptions {
   readonly soilShear?: SoilContactShear;
   /** Split tire support between exposed pavement and soil. Requires suspension and tread strips. */
   readonly mixedTerrain?: boolean;
-  /** TMeasy, TMsimple, PAC89 or PAC02 terrain sampling. Four-point and envelope methods use a +Y-up terrain. Default ray. */
+  /** TMeasy, TMsimple, PAC89, PAC02 or Chrono Fiala terrain sampling. Four-point and envelope methods use a +Y-up terrain. Default ray. */
   readonly tireContact?: 'ray' | 'envelope' | 'fourPoint';
   /** Equal-width lateral tread elements (1–64). Requires envelope contact and explicit integration. */
   readonly treadStrips?: number;
-  /** TMeasy, TMsimple, PAC89 or PAC02 slip and rolling moment. PAC02 uses entering speeds. Other tread models default to implicit. */
+  /** TMeasy, TMsimple, PAC89, PAC02 or Chrono Fiala slip and rolling moment. PAC02 and Chrono Fiala use entering speeds. Other tread models default to implicit. */
   readonly tireIntegration?: 'explicit' | 'implicit';
   /** Optional physical wheel carriers. Without these, suspension is massless. */
   readonly suspension?: VehicleSuspensionOptions;
-  /** Per-wheel spindle tilt in radians, positive toward local +Y. Requires TMeasy, TMsimple, PAC89 or PAC02 width. */
+  /** Per-wheel spindle tilt in radians, positive toward local +Y. Requires TMeasy, TMsimple, PAC89, PAC02 or Chrono Fiala width. */
   readonly camber?: readonly number[];
   /** Optional tire/road friction mixing for the inertial model. */
   readonly frictionRule?: CombineRule;
@@ -178,7 +178,7 @@ export interface VehicleOptions {
   readonly drivetrainInertia?: number;
   /** Optional two-map engine, automatic shift schedule and physical flywheel. Requires wheel inertia. */
   readonly automatic?: AutomaticTransmissionOptions;
-  /** Physical engine, converter, shifts and differentials. Requires explicit TMeasy, TMsimple, PAC89 or PAC02. */
+  /** Physical engine, converter, shifts and differentials. Requires explicit TMeasy, TMsimple, PAC89, PAC02 or Chrono Fiala. */
   readonly shaftDrive?: VehicleShaftDriveOptions;
   /** Apply the vector reaction due to steering, carrier and chassis rotation. */
   readonly spinTransport?: boolean;
@@ -430,7 +430,7 @@ export function createVehicle(world: World, chassis: BodyHandle, options: Vehicl
       options.automatic !== undefined)
   )
     throw new RangeError(
-      'shaftDrive requires explicit TMeasy, TMsimple, PAC89 or PAC02 and excludes automatic'
+      'shaftDrive requires explicit TMeasy, TMsimple, PAC89, PAC02 or Chrono Fiala and excludes automatic'
     );
   if (options.automatic !== undefined && !options.tire)
     throw new RangeError('automatic transmission requires an inertial tire model');
@@ -466,7 +466,7 @@ export function createVehicle(world: World, chassis: BodyHandle, options: Vehicl
     (!hasTread(options.tire) || options.tire.width === undefined)
   )
     throw new RangeError(
-      'camber, wishbone, four-point and envelope contact require TMeasy, TMsimple, PAC89 or PAC02 tire width'
+      'camber, wishbone, four-point and envelope contact require TMeasy, TMsimple, PAC89, PAC02 or Chrono Fiala tire width'
     );
   if (
     options.tireIntegration !== undefined &&
@@ -474,7 +474,7 @@ export function createVehicle(world: World, chassis: BodyHandle, options: Vehicl
       (options.tireIntegration !== 'explicit' && options.tireIntegration !== 'implicit'))
   )
     throw new RangeError(
-      'expected explicit or implicit TMeasy, TMsimple, PAC89 or PAC02 integration'
+      'expected explicit or implicit TMeasy, TMsimple, PAC89, PAC02 or Chrono Fiala integration'
     );
   if (options.mixedTerrain !== undefined && typeof options.mixedTerrain !== 'boolean')
     throw new TypeError('mixedTerrain must be boolean');
@@ -488,12 +488,16 @@ export function createVehicle(world: World, chassis: BodyHandle, options: Vehicl
   if (options.tireContact === 'envelope' || options.tireContact === 'fourPoint')
     scalar('squared radius', options.radius ** 2);
   if (options.suspension !== undefined && !hasTread(options.tire))
-    throw new RangeError('unsprung suspension requires a TMeasy, TMsimple, PAC89 or PAC02 tire');
+    throw new RangeError(
+      'unsprung suspension requires a TMeasy, TMsimple, PAC89, PAC02 or Chrono Fiala tire'
+    );
   if (
     options.soilShear !== undefined &&
     (!options.suspension || !hasTread(options.tire) || options.tire.width === undefined)
   )
     throw new RangeError('soil shear requires physical suspension and tire width');
+  if (options.tire?.model === 'chronoFiala' && options.tireIntegration === 'implicit')
+    throw new RangeError('Chrono Fiala requires explicit wheel integration');
   if (options.tire?.model === 'pac02' && options.tireIntegration === 'implicit')
     throw new RangeError('PAC02 requires explicit wheel integration');
   if (options.tire !== undefined) {
@@ -542,9 +546,10 @@ export function createVehicle(world: World, chassis: BodyHandle, options: Vehicl
       ...(options.spinTransport && {
         spinAxes: initialSpinAxes(bodyPose(world, chassis), options),
       }),
-      ...(hasTread(tire) && {
-        bristles: new Float64Array(8 * (options.treadStrips ?? 1)),
-      }),
+      ...(hasTread(tire) &&
+        tire.model !== 'chronoFiala' && {
+          bristles: new Float64Array(8 * (options.treadStrips ?? 1)),
+        }),
     };
     const shaftDrive =
       options.shaftDrive === undefined
@@ -748,7 +753,8 @@ function inertialWheels(
     model = o.tire!;
   const pose = bodyPose(world, chassis);
   const down = directionToWorld(pose, [0, -1, 0]);
-  const explicit = o.tireIntegration === 'explicit' || model.model === 'pac02';
+  const explicit =
+    o.tireIntegration === 'explicit' || model.model === 'pac02' || model.model === 'chronoFiala';
   // A physical rotor is advanced by the clutch impulse and must not be counted twice.
   const reflected =
     vehicle.powertrain || vehicle.shaftDrive ? 0 : (o.drivetrainInertia ?? 0) * ratio * ratio;
@@ -828,7 +834,7 @@ function inertialWheels(
               initial,
               dt,
               filter,
-              memory: state.bristles!.subarray(stride * i, stride * (i + 1)),
+              memory: state.bristles?.subarray(stride * i, stride * (i + 1)),
               ...(strut &&
                 hub && {
                   compression: strutTarget(world, strut, o.restLength) - dot(sub(hub, mount), down),
@@ -981,7 +987,9 @@ function inertialWheels(
       // Preserve the existing massless ray report at zero load.
       if (depth === undefined || normalLoad > 0) {
         rolling =
-          model.model === 'pac02' ? 0 : (model.rollingResistance ?? 0) * normalLoad * o.radius;
+          model.model === 'pac02' || model.model === 'chronoFiala'
+            ? 0
+            : (model.rollingResistance ?? 0) * normalLoad * o.radius;
         const input = {
           radius: o.radius,
           normalLoad,
@@ -992,9 +1000,7 @@ function inertialWheels(
           ...(frame && { camber: frame.camber }),
           ...(depth !== undefined && { deflection: depth }),
           ...(model.model === 'pac02' && { side: i % 2 ? ('right' as const) : ('left' as const) }),
-          ...(hasTread(model) &&
-            model.model !== 'pac89' &&
-            model.model !== 'pac02' &&
+          ...((model.model === 'tmeasy' || model.model === 'tmsimple') &&
             model.startup && { time: world.time }),
         };
         // Guide constraints couple carrier and sprung mass transversely.
@@ -1004,7 +1010,11 @@ function inertialWheels(
           (strut ? suspensionBodies(strut).reduce((sum, b) => sum + getMass(world, b), 0) : 0);
         const response = dt * (1 / supported + 4 * roadInverse);
         const tm = hasTread(model)
-          ? prepareTread(model, input, [state.bristles![2 * i]!, state.bristles![2 * i + 1]!])
+          ? prepareTread(
+              model,
+              input,
+              state.bristles ? [state.bristles[2 * i]!, state.bristles[2 * i + 1]!] : undefined
+            )
           : undefined;
         if (tm) {
           radius = tm.effectiveRadius;

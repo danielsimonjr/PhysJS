@@ -2,7 +2,7 @@ import { advanceOrientation, sphericalError } from '../multibody/spherical';
 import { scalar, finite } from './common';
 import { InvalidDeformation } from './nonlinear';
 import { cohesiveRemaining, cohesiveOpenings } from './cohesive';
-import { rotaryMomentum, rotaryVelocity } from './spatial-inertia';
+import { coupledVelocity, nodeMomentum, rotaryMomentum, rotaryVelocity } from './spatial-inertia';
 import { validateSpatial } from './spatial-system';
 import {
   stepSpatialBeam,
@@ -46,6 +46,9 @@ function fork(s: Model): Model {
     velocity: s.velocity.slice(),
     reaction: s.reaction.slice(),
     previousLoad: s.previousLoad.slice(),
+    ...(s.eccentric && {
+      eccentric: { ...s.eccentric, previousGravity: s.eccentric.previousGravity.slice() },
+    }),
     previousTorque: s.previousTorque.slice(),
     prescribed: s.prescribed.slice(),
     previousTarget: s.previousTarget.slice(),
@@ -291,12 +294,21 @@ export function adaptiveSpatial(
       }
       for (let a = 0; a < freeRotations.length; a++) {
         const i = 6 * a + 3;
+        const momentum = (model: Model) =>
+          nodeMomentum(
+            model,
+            a,
+            orientation(model.rotation, a),
+            triple(model.velocity, i - 3),
+            triple(model.velocity, i)
+          );
+        const coupled = work.eccentric && momentum(work);
         if (freeRotations[a]) {
           const omega = triple(work.velocity, i);
           checkTurn(omega, h);
           const initial = orientation(start.rotation, a);
           const next = advanceOrientation(initial, omega, (1 - gamma) * h);
-          if (work.rotaryProducts && freeRotations[a] === 3) {
+          if (!coupled && work.rotaryProducts && freeRotations[a] === 3) {
             // The rotational equation advances world angular momentum.
             // The base orientation changes between the stages. Extrapolate
             // that conserved variable, then solve J(next) ω = L at the new base.
@@ -327,13 +339,31 @@ export function adaptiveSpatial(
             i
           );
         }
+        if (coupled) {
+          // At the synthetic stage base, transport both conserved momenta.
+          // Velocities about an offset node depend on the new orientation.
+          const old = momentum(start);
+          const extrapolate = (x: number[], y: number[]) =>
+            x.map((v, k) => v + ratio * (y[k]! - v));
+          work.velocity.set(
+            coupledVelocity(
+              work,
+              a,
+              orientation(work.rotation, a),
+              extrapolate(old.linear, coupled.linear),
+              extrapolate(old.spin, coupled.spin)
+            ),
+            i - 3
+          );
+        }
       }
-      for (const i of start.free) {
-        // The effective inertia about a fixed hinge axis is constant.
-        if (work.rotaryProducts && i % 6 >= 3 && freeRotations[Math.floor(i / 6)] === 3) continue;
-        const v = start.velocity[i]!;
-        work.velocity[i] = v + ratio * (work.velocity[i]! - v);
-      }
+      if (!work.eccentric)
+        for (const i of start.free) {
+          // The effective inertia about a fixed hinge axis is constant.
+          if (work.rotaryProducts && i % 6 >= 3 && freeRotations[Math.floor(i / 6)] === 3) continue;
+          const v = start.velocity[i]!;
+          work.velocity[i] = v + ratio * (work.velocity[i]! - v);
+        }
       stage(work, diagonal, target, report);
     }
     for (let a = 0; a < freeRotations.length; a++)
@@ -345,6 +375,8 @@ export function adaptiveSpatial(
     s.rotation.set(accepted.rotation);
     s.previousTarget.set(accepted.previousTarget);
     s.previousTorque.set(accepted.previousTorque);
+    if (s.eccentric && accepted.eccentric)
+      s.eccentric.previousGravity.set(accepted.eccentric.previousGravity);
     if ('interfaces' in s && 'interfaces' in accepted) {
       s.previousPressure.set(accepted.previousPressure);
       s.separationHistory.set(accepted.separationHistory);

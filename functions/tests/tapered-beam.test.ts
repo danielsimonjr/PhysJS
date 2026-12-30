@@ -291,7 +291,7 @@ it('loads partial overrides from JSON and YAML and rejects unsupported sections'
     { elasticCenter: [1] },
     { shearCenter: [0, Infinity] },
     { endSection: { elasticCenter: [1, 2, 3] } },
-    { endSection: { massCenter: [1, 2] } },
+    { endSection: { massCenter: [1, 2, 3] } },
   ]) {
     const elements = [{ ...e, ...data } as BeamElement];
     for (const make of [createFrame, createSpatialBeam, createSparseSpatialBeam])

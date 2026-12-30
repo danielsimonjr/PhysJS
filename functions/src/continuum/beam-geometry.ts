@@ -7,7 +7,14 @@ import type { BeamElement } from './frame';
 /** Validate section data and construct a right-handed reference basis. */
 export function beamGeometry(beam: BeamElement, points: number[][]) {
   const properties = ['area', 'density', 'young', 'shear', 'iy', 'iz', 'torsion'] as const;
-  const keys = ['shearRigidity', 'elasticCenter', 'shearCenter', ...properties];
+  const keys = [
+    'shearRigidity',
+    'elasticCenter',
+    'shearCenter',
+    'massCenter',
+    'massInertia',
+    ...properties,
+  ];
   fields('beam', beam, ['nodes', 'up', 'endSection', ...keys]);
   for (const key of properties) scalar(key, beam[key]);
   const ids = beam.nodes;
@@ -28,9 +35,17 @@ export function beamGeometry(beam: BeamElement, points: number[][]) {
   if (
     beam.endSection !== undefined ||
     beam.elasticCenter !== undefined ||
-    beam.shearCenter !== undefined
+    beam.shearCenter !== undefined ||
+    beam.massCenter !== undefined ||
+    beam.massInertia !== undefined
   ) {
-    if (!transverse) throw new RangeError('Beam taper and offset centers require shearRigidity');
+    if (
+      !transverse &&
+      (beam.endSection !== undefined ||
+        beam.elasticCenter !== undefined ||
+        beam.shearCenter !== undefined)
+    )
+      throw new RangeError('Beam taper and elastic or shear center offsets require shearRigidity');
     if (beam.endSection !== undefined) fields('endSection', beam.endSection, keys);
     const end = { ...beam, ...beam.endSection };
     for (const key of properties) scalar('endSection.' + key, end[key]);

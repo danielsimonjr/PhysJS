@@ -17,9 +17,16 @@ import {
   type SpatialState,
 } from './spatial-system';
 import { InvalidDeformation } from './nonlinear';
-import { shellKinetic as spatialKinetic } from './spatial-inertia';
+import {
+  shellKinetic as spatialKinetic,
+  rotaryVelocity,
+  rotaryMomentum,
+  firstMoment,
+  nodeMomentum,
+} from './spatial-inertia';
+import { add as plus, cross, dot } from '../collision/vector';
 import { sectionResult, type BeamSectionResult } from './timoshenko';
-import { profileLump, profileSection } from './tapered-beam';
+import { addOffsetInertia, profileLump, profileSection } from './tapered-beam';
 import { beamGeometry } from './beam-geometry';
 import type { BeamElement } from './frame';
 import type { SolidSolverOptions, SolidSolveResult } from './solid';
@@ -83,6 +90,7 @@ function initialize(options: SpatialBeamOptions, sparse: boolean) {
   const members: SpatialMember[] = [];
   let rotaryProducts: Float64Array | undefined;
   const state = spatialState(options, (points, mass) => {
+    let first: Float64Array | undefined;
     for (const beam of elements) {
       const { ids, edge, length, basis, transverse, profile } = beamGeometry(beam, points);
       const { young, shear, area, iy, iz, torsion, density } = beam;
@@ -98,12 +106,29 @@ function initialize(options: SpatialBeamOptions, sparse: boolean) {
         ...(transverse && { transverse }),
         ...(profile && { profile }),
       });
-      if (transverse) {
+      if (transverse || profile) {
         // Integrate each end’s share of the reference section tensor.
         // Rotate to the common nodal reference axes before assembly.
         rotaryProducts ??= new Float64Array(nodes.length * 3);
         const half = 0.5 * density * length;
         for (const [side, i] of ids.entries()) {
+          if (
+            profile &&
+            (profile.start.massCenter.some(Boolean) || profile.end.massCenter.some(Boolean))
+          ) {
+            first ??= new Float64Array(nodes.length * 3);
+            addOffsetInertia(
+              profile,
+              length,
+              side,
+              massLumping === 'endpoint',
+              basis,
+              i,
+              mass,
+              rotaryProducts,
+              first
+            );
+          }
           const lump = profile && profileLump(profile, length, side, massLumping === 'endpoint');
           const nodalMass = lump ? lump[0]! : half * area;
           const inertia = lump
@@ -125,12 +150,18 @@ function initialize(options: SpatialBeamOptions, sparse: boolean) {
         for (let k = 0; k < 6; k++)
           mass[6 * i + k]! += 0.5 * density * length * (k < 3 ? area : iy + iz);
     }
+    return first;
   });
-  return {
+  const model = {
     ...state,
     elements: members,
     ...(rotaryProducts && { rotaryProducts: finite(rotaryProducts) }),
   };
+  // Reject offsets so large that roundoff erases a centroidal inertia.
+  if (model.eccentric)
+    for (let node = 0; node < nodes.length; node++)
+      rotaryVelocity(model, node, [1, 0, 0, 0], [0, 0, 0]);
+  return model;
 }
 /** Build the spatial beam and its nodal state. */
 export function createSpatialBeam(options: SpatialBeamOptions): SpatialBeam {
@@ -144,6 +175,52 @@ export function createSparseSpatialBeam(options: SpatialBeamOptions): SparseSpat
 /** Read the rotation of a beam node. */
 export function spatialBeamRotation(s: Model, i: number) {
   return spatialRotation(s, i);
+}
+
+/** The current nodal inertia and momentum. World components use the same
+ * translation-then-rotation order as the spatial load and velocity arrays. */
+export interface SpatialBeamInertia {
+  readonly matrix: number[][];
+  /** Vector from the node to its mass center, in world axes (m). */
+  readonly offset: number[];
+  readonly linearMomentum: number[];
+  /** Angular momentum about the node, in kg m²/s. */
+  readonly angularMomentum: number[];
+  /** Angular momentum about the mass center, in kg m²/s. */
+  readonly spin: number[];
+  readonly kinetic: number;
+}
+
+/** Evaluate the world 6 × 6 inertia, momentum and kinetic energy at one node. */
+export function spatialBeamInertia(s: Model, node: number): SpatialBeamInertia {
+  if (!Number.isSafeInteger(node) || node < 0 || node >= s.mass.length / 6)
+    throw new RangeError('Invalid spatial beam node');
+  const q = Array.from(s.rotation.subarray(4 * node, 4 * node + 4));
+  if (!Number.isFinite(q[0]) || !(Math.abs(Math.hypot(...q) - 1) <= 1e-10))
+    throw new RangeError('Expected unit beam quaternion');
+  const i = 6 * node;
+  const v = Array.from(s.velocity.subarray(i, i + 3)),
+    w = Array.from(s.velocity.subarray(i + 3, i + 6));
+  const m = s.mass[i]!,
+    d = firstMoment(s, node, q);
+  const matrix = Array.from({ length: 6 }, () => [0, 0, 0, 0, 0, 0]);
+  for (let a = 0; a < 3; a++) {
+    matrix[a]![a] = m;
+    const axis = [0, 0, 0];
+    axis[a] = 1;
+    const coupling = cross(d, axis),
+      rotary = rotaryMomentum(s, node, q, axis);
+    for (let b = 0; b < 3; b++) {
+      matrix[3 + b]![a] = matrix[a]![3 + b] = coupling[b]!;
+      matrix[3 + b]![3 + a] = rotary[b]!;
+    }
+  }
+  const { offset, linear, spin } = nodeMomentum(s, node, q, v, w);
+  const angularMomentum = plus(spin, cross(offset, linear));
+  const kinetic = 0.5 * (dot(linear, linear) / m + dot(w, spin));
+  if (!Number.isFinite(kinetic) || !matrix.every((r) => r.every(Number.isFinite)))
+    throw new RangeError('Non-finite beam inertia');
+  return { matrix, offset, linearMomentum: linear, angularMomentum, spin, kinetic };
 }
 
 function assemble(s: Model, displacement: Float64Array, rotation: Float64Array, add: SpatialAdd) {

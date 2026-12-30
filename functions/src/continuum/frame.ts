@@ -36,10 +36,17 @@ export interface BeamSectionProperties {
   readonly iy: number;
   readonly iz: number;
   readonly torsion: number;
-  /** Elastic and shear center offsets from the mass line, local [Y, Z] in m.
+  /** Elastic and shear center offsets from the reference line, local [Y, Z] in m.
    * Both require shearRigidity. Default [0, 0]. */
   readonly elasticCenter?: readonly number[];
   readonly shearCenter?: readonly number[];
+  /** Mass center relative to the reference line, local [Y, Z] in m.
+   * The default location is [0, 0]. A prismatic member without shearRigidity
+   * uses shear-rigid bending with rotary inertia (Rayleigh beam). */
+  readonly massCenter?: readonly number[];
+  /** Centroidal line inertias [Jyy,Jzz] in kg m. The principal axes
+   * are parallel to local Y,Z. Defaults to density times [iy,iz]. */
+  readonly massInertia?: readonly number[];
 }
 
 /** Beam connection. Top-level properties describe the start section. */

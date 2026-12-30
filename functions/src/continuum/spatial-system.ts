@@ -3,7 +3,13 @@ import {
   quaternionMultiply,
   quaternionRotate,
 } from '@danielsimonjr/mathts-functions';
-import { addRotaryInertia, rotaryMomentum } from './spatial-inertia';
+import {
+  addMassCoupling,
+  firstMoment,
+  nodeMomentum,
+  addRotaryInertia,
+  rotaryMomentum,
+} from './spatial-inertia';
 import { advanceOrientation, rotationVector } from '../multibody/spherical';
 import { readValue } from '../world/validate';
 import { fields, finite, scalar, vector } from './common';
@@ -41,6 +47,14 @@ export interface SpatialState {
   readonly mass: Float64Array;
   /** Optional reference rotary off-diagonals xy, yz, zx per node. */
   readonly rotaryProducts?: Float64Array;
+  /** For beams with mass offsets, gravity is an independent world acceleration
+   * acting at the moving centroids. The load array holds nodal actions only. */
+  readonly eccentric?: {
+    /** Reference first moments about the nodes, kg m. */
+    readonly firstMoments: Float64Array;
+    readonly gravity: Float64Array;
+    readonly previousGravity: Float64Array;
+  };
   readonly velocity: Float64Array;
   readonly load: Float64Array;
   readonly previousLoad: Float64Array;
@@ -62,7 +76,11 @@ function six(name: string, v: unknown) {
 /** Initialize the spatial degrees of freedom. */
 export function spatialState(
   options: { nodes: readonly SpatialNode[]; gravity?: readonly number[]; damping?: number },
-  assemble: (points: number[][], mass: Float64Array, masslessSupports: Set<number>) => void
+  assemble: (
+    points: number[][],
+    mass: Float64Array,
+    masslessSupports: Set<number>
+  ) => void | Float64Array
 ): SpatialState {
   const { nodes } = options;
   const g = options.gravity === undefined ? [0, 0, 0] : vector('gravity', options.gravity);
@@ -118,7 +136,7 @@ export function spatialState(
   }
   // Only explicitly designated and fully restrained probes can omit mass.
   const masslessSupports = new Set<number>();
-  assemble(points, mass, masslessSupports);
+  const first = assemble(points, mass, masslessSupports);
   if (
     !mass.every((v, i) => {
       if (v > 0 && Number.isFinite(v)) return true;
@@ -127,12 +145,19 @@ export function spatialState(
     })
   )
     throw new RangeError('Expected mass and inertia at each spatial node');
-  for (let k = 0; k < n; k++) if (k % 6 < 3) load[k]! += mass[k]! * g[k % 6]!;
+  if (!first) for (let k = 0; k < n; k++) if (k % 6 < 3) load[k]! += mass[k]! * g[k % 6]!;
   return {
     rest,
     rotation,
     mass,
     load: finite(load),
+    ...(first && {
+      eccentric: {
+        firstMoments: finite(first),
+        gravity: Float64Array.from(g),
+        previousGravity: new Float64Array(3),
+      },
+    }),
     prescribed,
     damping,
     free,
@@ -174,9 +199,29 @@ export function validateSpatial(
       throw new RangeError('Expected unit beam quaternions');
 }
 
-interface Pose {
+interface Coordinates {
   u: Float64Array;
   q: Float64Array;
+}
+interface Pose extends Coordinates {
+  increment?: Coordinates;
+}
+
+function relativeRotation(p: Coordinates, base: Coordinates, node: number) {
+  return quaternionMultiply(orientation(p.q, node), quaternionConjugate(orientation(base.q, node)));
+}
+
+// Retain the incremental motion beside the absolute pose for the coupled
+// mass solve. Subtracting nearly equal deformed poses loses acceleration
+// precision as 1/h², especially during adaptive subdivisions.
+function relativeMotion(p: Coordinates, base: Coordinates) {
+  const u = p.u.map((x, i) => x - base.u[i]!);
+  const q = new Float64Array(p.q.length);
+  for (let i = 0; i < q.length; i += 4) {
+    if ([0, 1, 2, 3].every((k) => p.q[i + k] === base.q[i + k])) q[i] = 1;
+    else q.set(relativeRotation(p, base, i / 4), i);
+  }
+  return { u, q };
 }
 
 function enforce(s: SpatialState, base: Pose, locked: Uint8Array, t: number) {
@@ -193,7 +238,7 @@ function enforce(s: SpatialState, base: Pose, locked: Uint8Array, t: number) {
   return { u, q };
 }
 
-function retract(p: Pose, delta: Float64Array, alpha: number) {
+function retractCoordinates(p: Coordinates, delta: Float64Array, alpha: number) {
   const u = p.u.slice(),
     q = p.q.slice();
   for (let i = 0; i < delta.length; i += 6) {
@@ -205,6 +250,12 @@ function retract(p: Pose, delta: Float64Array, alpha: number) {
     q.set(advanceOrientation(orientation(p.q, i / 6), r, alpha), 4 * (i / 6));
   }
   return { u, q };
+}
+
+function retract(p: Pose, delta: Float64Array, alpha: number): Pose {
+  const result: Pose = retractCoordinates(p, delta, alpha);
+  if (p.increment) result.increment = retractCoordinates(p.increment, delta, alpha);
+  return result;
 }
 
 // Left inverse Jacobian of the logarithm. This maps the instantaneous
@@ -296,6 +347,10 @@ export function solveSpatial<Result>(
   let pose: Pose = { u: s.displacement.slice(), q: s.rotation.slice() };
   let velocity: Float64Array = h ? s.velocity.slice() : new Float64Array(n);
   const report = { iterations: 0, backtracks: 0, residual: 0 };
+  if (s.eccentric) {
+    finite(s.eccentric.gravity);
+    finite(s.eccentric.previousGravity);
+  }
   const tensor = h && s.rotaryProducts;
   const inertia = s.mass.map((m, i) =>
     h && !(tensor && i % 6 >= 3) ? (m * (1 / h + s.damping)) / h : 0
@@ -312,16 +367,36 @@ export function solveSpatial<Result>(
     const applied = s.load.map((f, i) =>
       h ? f + (s.mass[i]! * velocity[i]!) / h : f * t + (1 - t) * s.previousLoad[i]!
     );
+    const e = s.eccentric;
+    const gravity = e
+      ? Array.from(e.gravity, (v, k) => (h ? v : t * v + (1 - t) * e.previousGravity[k]!))
+      : undefined;
+    const previousRate: number[][] = [];
     if (h && tensor)
       for (let i = 0; i < n; i += 6) {
         const omega = Array.from(velocity.subarray(i + 3, i + 6));
-        const momentum = rotaryMomentum(s, i / 6, orientation(base.q, i / 6), omega);
-        for (let a = 0; a < 3; a++) applied[i + 3 + a] = s.load[i + 3 + a]! + momentum[a]! / h;
+        const q = orientation(base.q, i / 6);
+        if (e) {
+          const v = Array.from(velocity.subarray(i, i + 3));
+          const { linear, spin } = nodeMomentum(s, i / 6, q, v, omega);
+          previousRate.push(linear.map((x) => x / s.mass[i]! / h));
+          for (let a = 0; a < 3; a++) {
+            applied[i + a] = s.load[i + a]! + linear[a]! / h;
+            applied[i + 3 + a] = s.load[i + 3 + a]! + spin[a]! / h;
+          }
+        } else {
+          const momentum = rotaryMomentum(s, i / 6, q, omega);
+          for (let a = 0; a < 3; a++) applied[i + 3 + a] = s.load[i + 3 + a]! + momentum[a]! / h;
+        }
       }
+    if (gravity)
+      for (let i = 0; i < n; i += 6)
+        for (let k = 0; k < 3; k++) applied[i + k]! += s.mass[i]! * gravity[k]!;
     const follower = h
       ? s.localTorque
       : s.localTorque.map((m, i) => m * t + (1 - t) * s.previousTorque[i]!);
     pose = enforce(s, base, locked, t);
+    if (h && e) pose.increment = relativeMotion(pose, base);
     function evaluate(trial: Pose) {
       const matrix = build(s.free.length);
       const add: SpatialAdd = (row, col, value) => {
@@ -359,10 +434,9 @@ export function solveSpatial<Result>(
       if (h)
         for (let i = 0; i < n; i += 6) {
           const r = rotationVector(
-            quaternionMultiply(
-              orientation(trial.q, i / 6),
-              quaternionConjugate(orientation(base.q, i / 6))
-            )
+            trial.increment
+              ? orientation(trial.increment.q, i / 6)
+              : relativeRotation(trial, base, i / 6)
           );
           const jacobian = rotationJacobian(r);
           if (tensor)
@@ -377,13 +451,30 @@ export function solveSpatial<Result>(
               add
             );
           for (let k = 0; k < 3; k++) {
-            motion[i + k] = trial.u[i / 2 + k]! - base.u[i / 2 + k]!;
+            motion[i + k] = trial.increment
+              ? trial.increment.u[i / 2 + k]!
+              : trial.u[i / 2 + k]! - base.u[i / 2 + k]!;
             add(i + k, i + k, inertia[i + k]!);
             motion[i + 3 + k] = r[k]!;
             if (!tensor)
               for (let j = 0; j < 3; j++)
                 add(i + 3 + k, i + 3 + j, inertia[i + 3 + k]! * jacobian[k]![j]!);
           }
+          if (gravity) {
+            const d = firstMoment(s, i / 6, orientation(trial.q, i / 6));
+            addMassCoupling(d, i, gravity, internal, add, {
+              r,
+              jacobian,
+              translation: Array.from(motion.subarray(i, i + 3)),
+              previous: previousRate[i / 6]!,
+              factor: (1 / h + s.damping) / h,
+            });
+          }
+        }
+      else if (gravity)
+        for (let i = 0; i < n; i += 6) {
+          const d = firstMoment(s, i / 6, orientation(trial.q, i / 6));
+          addMassCoupling(d, i, gravity, internal, add);
         }
       for (let i = 0; i < n; i++) {
         internal[i]! += inertia[i]! * motion[i]! - external[i]!;
@@ -445,6 +536,7 @@ export function solveSpatial<Result>(
           const descent =
             // Convecting an anisotropic inertia includes gyroscopic moments.
             !tensor &&
+            !gravity &&
             !law.residualOnly &&
             slope < 0 &&
             next.potential - state.potential - trialWork <= 1e-4 * alpha * slope;
@@ -478,6 +570,7 @@ export function solveSpatial<Result>(
   s.reaction.set(reaction);
   s.previousTarget.set(s.prescribed);
   s.previousLoad.set(s.load);
+  if (s.eccentric) s.eccentric.previousGravity.set(s.eccentric.gravity);
   s.previousTorque.set(s.localTorque);
   law.commit?.();
   if (dt !== undefined) s.time += dt;

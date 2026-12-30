@@ -8,12 +8,15 @@ import type { BeamSectionProperties } from './frame';
 import type { BeamSectionResult } from './timoshenko';
 
 interface Station {
-  /** EA, GAy, GAz, GJ, EIy, EIz including shear corrections. */
+  /** EA, GAy, GAz, GJ, EIy, EIz including shear corrections. A pair of
+   * zero shear entries denotes omitted shear modes in a Rayleigh beam. */
   readonly rigidity: number[];
-  /** Mass, Y inertia and Z inertia per unit length, centered on the reference line. */
+  /** Mass and centroidal Y,Z inertias per unit length. */
   readonly inertia: number[];
   /** Local Y,Z coordinates of elastic and shear centers, respectively. */
   readonly centers: number[];
+  /** Local Y,Z coordinates of the mass center in m. */
+  readonly massCenter: number[];
 }
 
 /** Reference section data and six independent elastic modes. */
@@ -25,14 +28,22 @@ export interface BeamProfile {
 }
 
 function station(s: BeamSectionProperties) {
-  const pair = (key: 'elasticCenter' | 'shearCenter') =>
+  const pair = (key: 'elasticCenter' | 'shearCenter' | 'massCenter') =>
     s[key] === undefined ? [0, 0] : readValue(key, s[key], { components: 2, rule: 'finite' });
-  const shear = readValue('shearRigidity', s.shearRigidity, { components: 2, rule: 'positive' });
+  const shear =
+    s.shearRigidity === undefined
+      ? [0, 0]
+      : readValue('shearRigidity', s.shearRigidity, { components: 2, rule: 'positive' });
+  const rotary =
+    s.massInertia === undefined
+      ? [s.iy, s.iz].map((v) => scalar('beam line inertia', s.density * v))
+      : readValue('massInertia', s.massInertia, { components: 2, rule: 'positive' });
   return {
     rigidity: [s.young * s.area, ...shear, s.shear * s.torsion, s.young * s.iy, s.young * s.iz].map(
-      (v) => scalar('beam rigidity', v)
+      (v, i) => (i === 1 || i === 2 ? v : scalar('beam rigidity', v))
     ),
-    inertia: [s.area, s.iy, s.iz].map((v) => scalar('beam line inertia', s.density * v)),
+    inertia: [scalar('beam line mass', s.area * s.density), ...rotary],
+    massCenter: pair('massCenter'),
     centers: [...pair('elasticCenter'), ...pair('shearCenter')],
   };
 }
@@ -93,6 +104,7 @@ function flexibility(a: Station, b: Station, L: number, t: number) {
     rb = transfer((1 - t) * L, c);
   const H = zeros(6);
   for (let k = 0; k < 6; k++) {
+    if (a.rigidity[k] === 0) continue; // No complementary shear work for rigid shear.
     const w = weights(a.rigidity[k]!, K[k]!);
     for (let i = 0; i < 6; i++) {
       const p = va[k]![i]!,
@@ -111,6 +123,8 @@ export function beamProfile(
   last: BeamSectionProperties,
   L: number
 ): BeamProfile {
+  if ((first.shearRigidity === undefined) !== (last.shearRigidity === undefined))
+    throw new RangeError('Both ends must define shearRigidity');
   const start = station(first),
     end = station(last);
   const H = flexibility(start, end, L, 1);
@@ -179,6 +193,14 @@ export function profileMatrices(profile: BeamProfile, L: number) {
         for (let i = 0; i < 6; i++) N[i]![i]! += 1;
         N[1]![5]! += t * L;
         N[2]![4]! -= t * L;
+        // The velocity of the mass center is v + omega x (0,my,mz).
+        // Shift the translational shapes before forming the kinetic energy.
+        const r = interpolate(start.massCenter, end.massCenter, t);
+        for (let i = 0; i < 12; i++) {
+          N[0]![i]! += r[1]! * N[4]![i]! - r[0]! * N[5]![i]!;
+          N[1]![i]! -= r[1]! * N[3]![i]!;
+          N[2]![i]! += r[0]! * N[3]![i]!;
+        }
         const I = interpolate(start.inertia, end.inertia, t);
         const m = I[0]!,
           y = I[1]!,
@@ -208,6 +230,39 @@ export function profileLump(
   return I.map((x) => 0.5 * L * x);
 }
 
+/** First moments and parallel-axis terms for the lumped spatial model.
+ * Three-point quadrature integrates the degree-four products N_i mu r r^T. */
+export function addOffsetInertia(
+  profile: BeamProfile,
+  L: number,
+  side: number,
+  endpoint: boolean,
+  basis: number[][],
+  node: number,
+  mass: Float64Array,
+  products: Float64Array,
+  first: Float64Array
+) {
+  const { start, end } = profile;
+  function accumulate(t: number, w: number) {
+    const dm = w * L * ((1 - t) * start.inertia[0]! + t * end.inertia[0]!);
+    const c = interpolate(start.massCenter, end.massCenter, t);
+    const r = basis[1]!.map((v, i) => v * c[0]! + basis[2]![i]! * c[1]!);
+    for (let i = 0; i < 3; i++) {
+      const j = (i + 1) % 3;
+      first[3 * node + i]! += dm * r[i]!;
+      mass[6 * node + 3 + i]! += dm * (r[j]! ** 2 + r[(i + 2) % 3]! ** 2);
+      products[3 * node + i]! -= dm * r[i]! * r[j]!;
+    }
+  }
+  if (endpoint) accumulate(side, 0.5);
+  else {
+    const a = Math.sqrt(3 / 20);
+    for (const t of [0.5 - a, 0.5 + a]) accumulate(t, (5 / 18) * (side === 0 ? 1 - t : t));
+    accumulate(0.5, 2 / 9);
+  }
+}
+
 export function profileSection(
   profile: BeamProfile,
   t: number,
@@ -229,7 +284,7 @@ export function profileSection(
   const K = interpolate(start.rigidity, end.rigidity, t);
   const arm = (1 - t) * L;
   const actions = apply(transfer(arm, c), p);
-  const e = actions.map((v, i) => v / K[i]!);
+  const e = actions.map((v, i) => (K[i] === 0 ? 0 : v / K[i]!));
   const strain = [
     e[0]! - c[1]! * e[4]! + c[0]! * e[5]!,
     e[1]! + c[3]! * e[3]!,

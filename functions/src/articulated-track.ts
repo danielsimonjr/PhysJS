@@ -93,6 +93,8 @@ export interface ArticulatedTrackOptions {
   readonly friction: number;
   /** Friction on the free-running idler and road wheels. Defaults to 0.45. */
   readonly rollerFriction?: number;
+  /** Record unwrapped rotation for coupling the sprocket to shafts. Default false. */
+  readonly continuousDrive?: boolean;
   /** Optional force threshold (N) at which a shoe pin separates. */
   readonly pinBreakForce?: number;
 }
@@ -238,10 +240,13 @@ function geometry(o: ArticulatedTrackOptions) {
     'friction',
     'rollerFriction',
     'pinBreakForce',
+    'continuousDrive',
   ]);
   for (const key of dimensions) scalar(key, o[key]);
   scalar('friction', o.friction, 'nonNegative');
   if (o.rollerFriction !== undefined) scalar('roller friction', o.rollerFriction, 'nonNegative');
+  if (o.continuousDrive !== undefined && typeof o.continuousDrive !== 'boolean')
+    throw new TypeError('expected a boolean continuousDrive');
   if (o.pinBreakForce !== undefined) scalar('pin break force', o.pinBreakForce);
   const center = vector('center', o.center);
   const { pitch, teeth, straightShoes, roadWheels = 0 } = o;
@@ -395,7 +400,12 @@ export function createArticulatedTrack(
           axis: kind === 'road' ? scale(up, -1) : forward,
           axle: axis,
         })
-      : addJoint(world, { ...bearing, type: 'hinge', axis });
+      : addJoint(world, {
+          ...bearing,
+          type: 'hinge',
+          axis,
+          ...(drive && options.continuousDrive && { continuousAngle: true }),
+        });
     return { body: handle, axle, radius };
   };
   const pin = (i: number) => {

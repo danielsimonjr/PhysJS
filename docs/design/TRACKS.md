@@ -127,6 +127,64 @@ The assembly has a total mass of 47 kg including the chassis. Over 60 steps at 2
 
 The free axle check uses the same end rims, 0.6 m axle spacing, no road wheel, zero gravity and a 1 ms step. A −6 N m drive torque acts before tooth engagement. With axial inertia `I = wheelMass × rimRadius² / 2`, the predicted absolute spin is −0.08158700264 rad/s. PhysJS and an independent Chrono 10.0.0 run agree within 10⁻¹⁰ rad/s. The Chrono reference isolated the wheels and 20 kg chassis using `ChSystemNSC`, a rear `ChLinkMotorRotationTorque`, a front `ChLinkLockRevolute` and PSOR with 300 iterations and tolerance 10⁻¹². It omitted the shoe chain. Its chassis pitch rate was 0.001083 rad/s compared with 0.000989 rad/s with the belt in PhysJS. This comparison covers the unloaded drive inertia only.
 
+### Differential drive and individual brakes
+
+Build a [pair of driven belts](../../examples/articulated-track-drive.json) with one input shaft, a differential lock and two steering brakes. All three clutches, the wheels, the pins and their contact reactions share the world solver. The driver commands a torque and three fractions of the available clutch capacities. The wheel speeds then follow from inertia, ground load and tooth engagement.
+
+```ts
+import { readFileSync } from 'node:fs';
+import {
+  addBody, addCollider, applyTrackDrive, createTrackDrive, createWorld,
+  getPosition, getTrackDriveState, setAxisLocks, step,
+} from '@danielsimonjr/physjs';
+
+const cfg = JSON.parse(readFileSync('examples/articulated-track-drive.json', 'utf8'));
+const world = createWorld(cfg.world);
+const chassis = addBody(world, cfg.chassis);
+// For the reference experiment, allow translation and yaw. Omit for free pitch and roll.
+setAxisLocks(world, chassis, { rotation: [true, false, true] });
+const { position, halfExtents, friction } = cfg.ground;
+const ground = addBody(world, { type: 'static', position });
+addCollider(world, ground, { shape: { type: 'box', halfExtents }, density: 1, friction });
+const drive = createTrackDrive(world, chassis, cfg.drive);
+for (const { command, steps } of cfg.controls) {
+  for (let i = 0; i < steps; i++) {
+    applyTrackDrive(world, drive, command);
+    step(world, cfg.dt);
+  }
+  const state = getTrackDriveState(world, drive);
+  console.log(getPosition(world, chassis), state.left, state.right, state.slipPower);
+}
+```
+
+The two assemblies use the same `track` geometry. Measure `track.center` at the midpoint of their four end axles. The left belt lies at −`gauge`/2 and the right at +`gauge`/2 relative to that point along local X. Give the gauge in metres, strictly greater than the tread width. The collision-free `carrier` body adds its own mass and three principal moments of inertia at this midpoint. Its hinge and the two sprocket bearings turn about chassis +X. All start at zero relative speed even on a moving chassis. The carrier hinge is exposed as `drive.input` for an external shaft or motor. To build a custom transmission on a single `createArticulatedTrack` sprocket, set `continuousDrive: true` to retain its unwrapped angle. The pair enables this automatically.
+
+- Positive `torque` in N m drives both lower runs toward −Z and reacts on the chassis about −X. Each call accumulates load for the next step. Call once per integration step. The control leaves the chassis free to react in pitch unless explicitly constrained.
+- With the lock released, each axle receives half of the torque transmitted by the differential. The carrier accelerates under the difference between applied and transmitted torque. Shaft angles follow `2θᶜ = θᴸ + θᴿ`. Each speed is measured relative to the chassis. A stalled side can still carry torque.
+- `lock` transfers up to `lock × lockTorque` N m from the faster axle to the slower one. Full modulation still permits slip under overload. `leftBrake` and `rightBrake` resist their respective shafts relative to the chassis, each up to the commanded fraction of `brakeTorque`. They can hold an axle at rest. All three controls take values in [0,1], stay active between commands, and release when omitted from a new command.
+- `lockThermal` and `brakeThermal` use the [clutch heat and wear settings](TRANSMISSIONS.md). The two brakes have separate temperature and wear histories even with identical parameters. For a configuration ID of `crawler`, the differential uses that ID and the three packs use `crawler.lock`, `crawler.leftBrake` and `crawler.rightBrake` respectively. The returned handles include these IDs.
+
+Read `getTrackDriveState` after the step. The differential exposes carrier, left and right shaft angles, speeds, impulses and torques in that order. Its carrier reaction opposes the transmitted input. `left.torque` and `right.torque` add each differential output, lock reaction and brake torque. Multiplying each by its relative axle speed gives signed shaft power. `slipPower` sums nonnegative resisting power in the three packs at the measured final slip speeds. Integrated heat is available separately on each thermal pack. The single-belt `getArticulatedTrackState(...).driveTorque` still reports only the optional bearing motor. Contact, inertia and external motor reactions are separate from transmission torque.
+
+Keep the returned handles across a world snapshot and restore. The world records pending loads, unwrapped angles, clutch capacities, reactions and any heat histories. Construction rolls back the pair on failure. Invalid commands, missing couplings and disabled driven shafts reject the whole input before loading any body. A disabled chassis alone does not freeze all connected parts. For deformable terrain, omit the floor and call `applyArticulatedTrackSoil(world, soil, [drive.left, drive.right], cfg.dt)` before each step. Save the terrain state as well.
+
+#### Measured response
+
+The [Chrono 10.0.0 trajectories](../../functions/tests/fixtures/chrono-track-drive.csv) use `ChShaftsPlanetary` with ratios [−2, 1, 1] and three `ChShaftsClutch` packs. The input inertia is 0.08 kg m² and the two sprockets each have axial inertia `3 × rimRadius² / 2`. The lock is rated at 12 N m and the brakes at 28 N m. At 240 Hz the six 20-step segments apply +36, +36, +36, 0, −16 and 0 N m. Apply 70% right brake in segments two and three, 25% lock in segment three, full lock in segment four and both brakes at full capacity in the final segment. The straight control instead uses full lock throughout, releasing both brakes until the final segment. Each record samples step 1 and every fifth step through 0.5 s.
+
+Mode 0 isolates the three shafts on a fixed base. With open packs and equal side inertias, initial acceleration is `36 / (0.08 + 3 × rimRadius²)` rad/s². Through slip and the final right brake hold, the maximum absolute differences across 25 samples are below 4 × 10⁻¹⁴ rad, 2.4 × 10⁻¹³ rad/s and 6.5 × 10⁻¹² N m. The right side stops while the left still turns at 2.67262 rad/s.
+
+The loaded comparisons use two closed 14-shoe loops with 0.2 m pitch, 0.36 m width, eight teeth and 1.2 m gauge. The 61 kg guided vehicle rolls on a rigid box with tread and ground friction 0.8. Chrono uses revolute pins, split cylindrical rims and spherical teeth and lugs. A `ChShaftBodyRotation` couples each driven sprocket to its shaft. Each carries half the axial inertia. The carrier's mass and transverse inertia are included in the guided chassis. Chrono uses Bullet collision detection and NSC with 80 PSOR iterations. PhysJS uses 80 sweeps. The chassis cannot pitch or roll in this comparison, so axial speeds relative to the chassis coincide with absolute axial speeds.
+
+| Control | PhysJS final travel | Chrono final travel | Peak travel difference | Peak yaw difference | Peak PhysJS pin gap |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1, full lock, TypeScript | 147.620 mm | 147.434 mm | 0.446 mm | 0.909 mrad | 0.516 mm |
+| 2, individual braking, Wasm | 125.303 mm | 125.870 mm | 1.467 mm | 1.370 mrad | 0.451 mm |
+
+The maximum absolute speed discrepancy at either sprocket was 0.887 rad/s with full lock and 1.192 rad/s with individual braking. The corresponding differential torque discrepancies at each sprocket reached 9.343 and 9.075 N m. The lock reactions reached opposite 12 N m limits at one sampled instant in the full-lock case. The actual differential phase residual stayed below 0.071 mrad in PhysJS across both runs. The small net yaw on this high-grip floor does not validate steering radius. Peak differences compare all recorded samples. Pin gap and phase use every step.
+
+The [short regressions](../../functions/tests/track-drive.test.ts) exercise the shaft schedule, reaction balance, checkpoints and initial ground contact. These are measured controls for the specified geometries. The solvers use different contact manifolds, margins, stabilization and friction projection. Chrono filters all shoe pairs in this comparison. PhysJS filters adjacent shoes and permits contact between separated links. Peak tooth loads and instantaneous slip are sensitive to contact order and resolution. A brake-steered differential cannot prescribe independent belt speeds or actively counter-rotate from rest with zero carrier torque. The model omits a dedicated steering motor, final reduction, bearing drag and a hydraulic pressure circuit.
+
 ### Spring-mounted road wheels and idler
 
 The default rigid axles use hinges. Set `roadSuspension` to mount each road wheel on its own spring, or `idlerTensioner` to let the front idler move along the track. These options are independent. Each mount uses a 3D wheel joint with fixed steering and free spin about local +X. Its implicit spring, travel stops and bearing reactions participate in the same solver sweeps as the pins and contacts. No intermediate carrier mass or separate suspension update is needed.

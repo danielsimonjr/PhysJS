@@ -1,0 +1,55 @@
+{
+  "wheelbase": 2.6,
+  "track": 1.6,
+  "anchorY": 0,
+  "radius": 0.32,
+  "restLength": 0.4,
+  "stiffness": 30000,
+  "damping": 3000,
+  "friction": 0.8,
+  "cornering": 6000,
+  "maxSteer": 0.5,
+  "maxBrakeTorque": 3600,
+  "frontBrake": 0.6,
+  "frontDrive": 0.5,
+  "torqueCurve": [
+    [800, 150],
+    [3000, 250],
+    [6000, 180],
+    [7000, 0]
+  ],
+  "gears": [3.2, 2.1, 1.4, 1, 0.8],
+  "reverseRatio": 3,
+  "finalDrive": 3.5,
+  "efficiency": 0.9,
+  "wheelInertia": 1.2,
+  "drivetrainInertia": 0.18,
+  "tire": {
+    "model": "tmeasy",
+    "nominalLoad": 4000,
+    "maxLoad": 10000,
+    "referenceFriction": 0.8,
+    "radialStiffness": 200000.0,
+    "rollingResistance": 0.015,
+    "longitudinal": {
+      "stiffness": [80000, 140000],
+      "peakSlip": [0.12, 0.14],
+      "peakForce": [4000, 7500],
+      "slidingSlip": [0.6, 0.65],
+      "slidingForce": [3000, 5400]
+    },
+    "lateral": {
+      "stiffness": [60000, 110000],
+      "peakSlip": [0.16, 0.2],
+      "peakForce": [3600, 6800],
+      "slidingSlip": [0.75, 0.8],
+      "slidingForce": [2950, 5100]
+    },
+    "trail": {
+      "fraction": [0.18, 0.135],
+      "zeroSlip": [0.14, 0.19],
+      "endSlip": [0.8, 0.9]
+    }
+  },
+  "frictionRule": "min"
+}

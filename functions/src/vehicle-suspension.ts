@@ -382,6 +382,10 @@ export function suspensionBodies({ body, wishbone, antiRoll }: VehicleStrut) {
 export function setVehicleEnabled(world: World, vehicle: Vehicle, enabled: boolean) {
   checkStruts(world, vehicle);
   setBodyEnabled(world, vehicle.chassis, enabled);
+  if (vehicle.rack?.column) {
+    setBodyEnabled(world, vehicle.rack.column.pinion, enabled);
+    setBodyEnabled(world, vehicle.rack.column.handwheel, enabled);
+  }
   if (vehicle.rack) setBodyEnabled(world, vehicle.rack.body, enabled);
   for (const strut of vehicle.struts ?? [])
     for (const body of suspensionBodies(strut)) setBodyEnabled(world, body, enabled);
@@ -391,6 +395,10 @@ export function setVehicleEnabled(world: World, vehicle: Vehicle, enabled: boole
 export function detachVehicleSuspension(world: World, vehicle: Vehicle) {
   if (!vehicle.struts) throw new RangeError('vehicle has no unsprung carriers');
   checkStruts(world, vehicle);
+  if (vehicle.rack?.column) {
+    removeBody(world, vehicle.rack.column.handwheel);
+    removeBody(world, vehicle.rack.column.pinion);
+  }
   if (vehicle.rack) removeBody(world, vehicle.rack.body);
   for (const strut of vehicle.struts)
     for (const body of suspensionBodies(strut)) removeBody(world, body);
@@ -409,5 +417,5 @@ export function setVehicleSteering(world: World, vehicle: Vehicle, input: number
   if (Math.abs(scalar('steering', input, 'finite')) > 1)
     throw new RangeError('Steering outside [-1,1]');
   checkStruts(world, vehicle);
-  commandRack(world, vehicle.rack, input);
+  commandRack(world, vehicle, input);
 }

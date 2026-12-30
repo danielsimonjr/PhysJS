@@ -51,7 +51,7 @@ Use [vehicle-fiala.json](../../examples/vehicle-fiala.json), [vehicle-pacejka.js
 
 The shaft speed follows the torque-weighted mean wheel rate multiplied by the signed gear and final-drive ratio. Reported rpm uses its magnitude and the engine's idle floor. For a wheel receiving fraction `s` of the drive torque at ratio `g`, the effective inertia is `wheelInertia + s × g² × drivetrainInertia`. This distributes shaft inertia across the driven wheels. Neutral disconnects that inertia. Brakes can lock a wheel, and wheels retain spin when airborne. Dynamic roads receive the opposite patch force and contact couple. The chassis also reacts to changes in wheel spin.
 
-The controller solves for the next wheel rate and tyre forces together using backward Euler and bounded scalar searches. Each patch estimates relative tangential acceleration using one quarter of chassis mass and the same fraction of dynamic road mass. The rigid solver then integrates the actual chassis and road forces. This approximation omits coupling between patches during the tyre solve. Start with 1/120 s steps, then refine the timestep to check suspension and slip convergence.
+By default the controller solves for the next wheel rate and tyre forces together using backward Euler and bounded scalar searches. Each patch estimates relative tangential acceleration using one quarter of chassis mass and the same fraction of dynamic road mass. The rigid solver then integrates the actual chassis and road forces. This approximation omits coupling between patches during the tyre solve. Start with 1/120 s steps, then refine the timestep to check suspension and slip convergence.
 
 ### Fiala and Pacejka
 
@@ -78,6 +78,8 @@ console.log(force.longitudinalForce);
 ### TMeasy with load-dependent slip and tread memory
 
 Use [vehicle-tmeasy.json](../../examples/vehicle-tmeasy.json) with `createVehicle` or as the `options` of a named wheeled controller in a JSON or YAML scenario. The example is an illustrative calibration. With the default massless ray, the suspension supplies the normal force. `radialStiffness` estimates tyre deflection from that load to determine rolling radius and contact length. It adds no second vertical force. The wheel solve uses the loaded radius for longitudinal slip and axle reaction torque.
+
+The vehicle-level `tireIntegration` option selects TMeasy sampling. The default `'implicit'` uses end-step slip and rolling moment. Choose `'explicit'` to sample slip, tread motion and the rolling moment at the entering hub and wheel speeds, as in a Chrono force-element tyre exchange. The controller advances the tread once, balances axle, contact, brake and rolling torques to update wheel speed, then advances wheel angle at the new speed. The rigid solver receives the sampled forces and moments. Explicit exchange can make stiff tyres or low-inertia wheels oscillate at coarse timesteps. Start at 1 ms or less, repeat at half the step, and check wheel speed and energy as well as position.
 
 | Parameter | Meaning |
 | --- | --- |
@@ -367,19 +369,82 @@ A prismatic joint guides the rack along chassis X. Two rigid distance constraint
 
 At assembly the solver projects the tie rods and steering arms onto the XZ plane. It follows the triangle containing the initial pose and finds the signed rack displacement that gives the requested **mean** front heading `maxSteer`. Both inner eyes must lie inboard of the matching outer eye and kingpin. Invalid geometry, zero steering leverage, unreachable lock or excessive initial toe raises an error before assembly. The physical rack has symmetric travel stops. For the trailing geometry in the measurements below, 0.5 rad mean heading requires −67.9522 mm of rack travel and gives 0.43183 and 0.56817 rad left and right wheel angles.
 
-Input `steering` in [−1, 1] selects a fraction of this signed displacement. As the suspension moves, the relationship between displacement and wheel angles changes. A difference in height between the rack and an outer eye can steer the wheel even with a constant target. The implicit actuator pulls the rack towards the target with force k × (target − position) − c × speed, clipped to ±`maxForce`. The chassis receives the opposite reaction. Servo lag, road load and compliance can all change the actual wheel heading.
+Input `steering` in [−1, 1] selects a fraction of this signed displacement. As the suspension moves, the relationship between displacement and wheel angles changes. A difference in height between the rack and an outer eye can steer the wheel even with a constant target. Without a steering column, the implicit actuator pulls the rack towards the target with force k × (target − position) − c × speed, clipped to ±`maxForce`. The chassis receives the opposite reaction. Servo lag, road load and compliance can all change the actual wheel heading.
 
 #### Readback and operating limits
 
-- `vehicle.rack` exposes the rack `body`, its prismatic `joint` and signed full-scale `travel`. Each front `strut.tieRod` exposes a distance `joint` and a point on the `kingpin` in upright coordinates. Call `setVehicleSteering(world, vehicle, input)` for a steering-only bench without advancing tyres. The next `applyVehicle` writes its own target after accepting all four wheel loads. To edit the stiffness, damping and cap, use `setJointServo` on the rack joint. Subsequent commands retain these gains.
-- `getVehicleSteeringState(world, vehicle)` gives current rack `position`, `target` and `speed`, and the last actuator `force`, combined rod reaction `tieForce` and `stopForce` along chassis +X. With signed radius r = sign(travel) × pinionRadius, the equivalent `pinionAngle` and `pinionSpeed` are displacement and speed divided by r. The `pinionTorque` is actuator force times r. This preserves power and makes positive pinion angle command a right turn.
+- `vehicle.rack` exposes the rack `body`, its prismatic `joint` and signed full-scale `travel`. Each front `strut.tieRod` exposes a distance `joint` and a point on the `kingpin` in upright coordinates. Call `setVehicleSteering(world, vehicle, input)` for a steering-only bench without advancing tyres. The next `applyVehicle` writes its own target after accepting all four wheel loads. For direct rack drive, edit the stiffness, damping and cap with `setJointServo` on the rack joint. Subsequent commands retain these gains.
+- `getVehicleSteeringState(world, vehicle)` gives current rack `position`, `target` and `speed`, and the last actuator `force`, combined rod reaction `tieForce` and `stopForce` along chassis +X. With signed radius r = sign(travel) × pinionRadius, the direct rack’s equivalent `pinionAngle` and `pinionSpeed` are displacement and speed divided by r. The `pinionTorque` is actuator force times r. This preserves power and makes positive pinion angle command a right turn.
 - Each `left` and `right` state includes wheel heading `angle` in radians and relative spin `speed` about the steering axis in rad/s. Read `inner`, `outer`, `pivot` and unit `axis` in world coordinates. The rod's `error` is current length minus imposed length. Its `force` acts at the outer eye in world N. The reported `torque` projects the last force's moment onto the current kingpin in N m. Keep the step small so the change in moment arm during a step remains small.
 - `toe` equals left heading minus right heading. The dimensionless `ackermannError` compares where the two wheel normals meet the nominal rear axle. The solver takes the difference in X, divides by wheelbase and multiplies by both heading sines to avoid a singularity at straight ahead. For nominal hub locations it is sin(right − left) − (track / wheelbase) sin(left) sin(right). Zero indicates ideal closure. A physical linkage generally approximates it over a range of angles.
-- `applyVehicle` reports each front wheel's **entering** heading in `steering` and its signed `roadSteeringTorque` about the kingpin. This includes the patch force at its actual contact point and tyre couples. Envelope contacts weight each support's moment separately. The wheel uses the rotating upright for both speed and tyre frame. The tangential slip estimate assigns half the rack mass to each front wheel. The full rigid solve uses its actual inertia.
+- `applyVehicle` reports each front wheel's **entering** heading in `steering` and its signed `roadSteeringTorque` about the kingpin. This includes the patch force at its actual contact point and tyre couples. Envelope contacts weight each support's moment separately. The wheel uses the rotating upright for both speed and tyre frame. The implicit tangential slip estimate assigns half the mass of the rack and any column to each front wheel. The full rigid solve uses its actual inertia.
 
-The rack and bearings participate in controller enable, detach and checkpoint operations. Tyre queries ignore the rack. Removing a tie rod, replacing the actuator with a velocity drive or locking the front steering freedom invalidates the controller. Both public steering accessors require a physical rack. Omitting `suspension.steering` keeps the original prescribed steering model.
+The rack and bearings participate in controller enable, detach and checkpoint operations. Tyre queries ignore the rack and both optional column bodies. Removing a tie rod, replacing the actuator with a velocity drive or locking the front steering freedom invalidates the controller. Both public steering accessors require a physical rack. Omitting `suspension.steering` keeps the original prescribed steering model.
 
-This model has one front rack, rigid massless tie rods, an initially vertical kingpin and an ideal pinion conversion. It omits steering-column inertia and backlash, steering assist maps, independent caster and kingpin inclination settings, and joint play. The nominal geometry check covers the initial suspension height. Verify reachable travel and clearance under combined steering, suspension and bushing motion. Monitor tie-rod errors, avoid linkage toggles and increase solver iterations when transient steering forces matter.
+This model has one front rack, rigid massless tie rods, an initially vertical kingpin and optional column dynamics. It omits independent caster, kingpin inclination settings and tie-rod joint play. The nominal geometry check covers the initial suspension height. Verify reachable travel and clearance under combined steering, suspension and bushing motion. Monitor tie-rod errors, avoid linkage toggles and increase solver iterations when transient steering forces matter.
+
+### Handwheel, pinion and electric assist
+
+Use [vehicle-column.json](../../examples/vehicle-column.json) to drive a free chassis through a turn, reverse the steering, then brake. Its front rack includes two rotating bodies and a torsion bar. Steering loads can turn the handwheel from the road side. Omit `column.assist` for manual steering. Omit `column` to keep the direct rack actuator.
+
+```ts
+import { readFileSync } from 'node:fs';
+import {
+  applyVehicle, getPosition, getVehicleSteeringState, loadScenario, step,
+} from '@danielsimonjr/physjs';
+
+const source = readFileSync('examples/vehicle-column.json', 'utf8');
+const { world, controllers } = loadScenario(source, 'json');
+const controller = controllers.get('controller');
+if (controller?.type !== 'wheeled') throw Error('Expected a wheeled controller');
+const car = controller.vehicle;
+const rack = car.rack;
+if (!rack?.column) throw Error('Expected a steering column');
+
+const fullLock = rack.travel / rack.column.ratio;
+for (let i = 0; i < 500; i++) {
+  const angle = i < 150 ? 0.65 : i < 350 ? -0.4 : 0;
+  applyVehicle(world, car, {
+    steering: angle / fullLock,
+    gear: 1,
+    throttle: i < 200 ? 0.75 : 0,
+    brake: i >= 350 ? 0.6 : 0,
+  }, 0.001);
+  step(world, 0.001);
+  if ((i + 1) % 100 === 0) {
+    const s = getVehicleSteeringState(world, car);
+    console.log(i + 1, getPosition(world, car.chassis), s.position, s.column);
+  }
+}
+```
+
+The car starts at 11.2 m/s on a level road. At 100 ms the handwheel has turned 0.49794 rad, the pinion 0.45984 rad and the rack has moved −9.197 mm. The bar and assist supply +4.160 and +4.781 N m at the pinion. At 300 ms both torques are negative. After 500 ms the car has moved 5.6675 m forward and 87.73 mm across the road. Removing assist reduces the lateral displacement to 61.58 mm under the same commands.
+
+#### Geometry and control
+
+Set `suspension.steering.column` on a rack with sliding or wishbone suspension. The two shafts spin in chassis bearings on a common longitudinal axis. Their masses add to that of the vehicle. The pinion centre sits one pitch radius above the rack. For a trailing rack, positive steering rotates both shafts about chassis −Z. For a leading rack with positive travel the axis is +Z.
+
+| Field | Meaning |
+| --- | --- |
+| `column.offset`, `column.length` | Pinion station along chassis X, default 0 m, and positive distance from pinion to handwheel along −Z in m. Keep the pinion between the rack eyes throughout travel. |
+| `column.handwheel`, `column.pinion` | Each requires `mass` in kg and `inertia` as three positive principal moments in kg m². The last entry is the moment around the shaft. |
+| `column.stiffness`, `column.damping` | Torsion bar stiffness K in N m/rad and damping C in N m s/rad. |
+| `column.backlash` | Optional clearance b on **each** side of the gear mesh, in m. Defaults to zero. Must be smaller than the rack stroke in one direction. |
+| `column.assist` | Optional pinion motor with nonnegative torque `gain`, positive `fadeSpeed` in m/s, positive `maxTorque` in N m and positive free `speed` in rad/s. |
+
+Let r = sign(travel) × pinionRadius. The driver's target is `steering × travel / r` radians. The existing rack gains become handwheel gains k r² and c r². The bound on driver torque is `maxForce × |r|`. With the column fitted, use `setJointServo` on `rack.column.driverJoint` in **rotary units** to change the driver gains or reduce its torque cap to zero for a free handwheel. Later steering commands preserve that tuning. The rack joint itself remains passive.
+
+The implicit bar exerts K δ + C δ̇ on the pinion and the opposite on the handwheel, where δ = handwheel angle − pinion angle. A signed gear constraint couples rack displacement x and pinion angle θ. With backlash, the gear allows free travel while |x − r θ| < b and transmits a unilateral reaction at each flank. Rack stops, tire feedback, spring, motors and gear coupling act through the same bodies. Rack force can exceed the driver's equivalent force limit due to assist, road reactions or stored mechanical energy.
+
+Assist samples elastic bar torque at each call to `applyVehicle` or `setVehicleSteering`. At signed chassis forward speed u the motor uses torque magnitude
+
+`min(maxTorque, gain × |K δ| / (1 + (u / fadeSpeed)²))`.
+
+Its velocity target is sign(δ) × speed. It can brake a pinion driven faster than this target. Zero sensed twist disengages the motor. Refresh commands once per fixed step, including when holding the steering input constant. The last motor command persists until replaced. A high gain and long sample period can produce oscillation.
+
+`getVehicleSteeringState` reports the actual `pinionAngle` and `pinionSpeed`, mesh `force` on the rack, and `pinionTorque` transmitted **to** the rack, equal to r times that force. Its `column` state contains the two body and three joint handles, `target`, `angle` and `speed` at the handwheel, `twist`, `twistSpeed`, `meshError`, `driverTorque`, `barTorque`, `assistTorque`, stored `energy` = K δ² / 2 and dissipated `dampingPower` = C δ̇². Torques use the last solve and project onto the current shaft direction. The power products `driverTorque × speed` and `assistTorque × pinionSpeed` may be negative. Named checkpoints preserve the rotor poses, unwrapped angles, backlash, live commands and reactions. `setVehicleEnabled` and `detachVehicleSuspension` include both rotors.
+
+The shaft model assumes coaxial bearings, rigid gear teeth and ideal axial alignment. It omits universal joints, tooth pressure angle, battery drain and motor thermal limits. Keep angular increments below π per step for turn tracking. The [mechanical tests](../../functions/tests/vehicle-column.test.ts) include first-step energy balance inside the clearance, flank engagement, free-handwheel feedback and speed-dependent assistance.
 
 ### Optional TMeasy startup
 
@@ -471,7 +536,26 @@ The [comparison tests](../../functions/tests/vehicle-steering-chrono.test.ts) us
 
 The largest tie-force differences occur during the initial wishbone load. At 1 kHz, the left rod's first-step X force error falls from 9.491 N at 48 iterations to 0.730 N at 96 and 0.057 N at 160. The two cylindrical cases stay below 0.40 N at 48 iterations. Reducing the step size alone does little to reduce that initial wishbone reaction error.
 
-These measurements cover an isolated axle with an unsaturated actuator. Separate [public API tests](../../functions/tests/vehicle-steering.test.ts) check front and rearward rack placement, reflected inertia, pinion power, saturation, travel stops, contact feedback on moving roads, free-chassis momentum and replay. The native measurements exclude the complete chassis, tyre and road combination.
+These measurements cover an isolated axle with an unsaturated actuator. Separate [public API tests](../../functions/tests/vehicle-steering.test.ts) check front and rearward rack placement, reflected inertia, pinion power, saturation, travel stops, contact feedback on moving roads, free-chassis momentum and replay. The complete vehicle measurements below add chassis, tyre and road dynamics.
+
+#### Complete steering and drive measurements
+
+The [closed vehicle experiment](../../functions/tests/fixtures/chrono-drive.csv) assembles a free chassis with four physical carriers, independent spinning wheels and a complete steering column in Chrono 10.0.0. It follows the 500 ms driving sequence in [the column example](#handwheel-pinion-and-electric-assist). The [comparison tests](../../functions/tests/vehicle-column-chrono.test.ts) check all four wheel speeds and contact loads, wheel headings, chassis translation, velocity and yaw, rack position, shaft angles and three torque channels at step 1 and then every 20 ms.
+
+- The 1200 kg chassis has moments [800, 1500, 600] kg m². Each 40 kg carrier has moments [2, 1.5, 1.2] kg m². The track and wheelbase measure 1.6 and 2.6 m. Four `ChLinkTSDA` units have 0.4 m free length, 0.302 m initial length, 30000 N/m stiffness and 1800 N s/m damping. The front cylindrical guides sit 30 mm inboard and 25 mm ahead of the hubs. The rear guides are prismatic.
+- Each `ChShaft` starts at 35 rad/s with inertia 1.2 kg m². Apply +165 N m per wheel for the first 200 ms, coast for 150 ms and brake with −240 N m per wheel for 150 ms. Each native `ChTMeasyTire` uses envelope contact and the example calibration. Apply its reported wrench to the associated carrier after subtracting the torque stored in wheel spin. All wheels maintain contact and rotate forward.
+- The 8 kg rack drives the uprights through two `ChLinkDistance` rods. A zero-pressure-angle `ChLinkMateRackPinion` couples the rack to the 20 mm pinion. Separate revolute bearings support the 1 kg pinion and 2 kg handwheel. The `ChLinkRSDA` driver has 28 N m/rad stiffness, 1.1 N m s/rad damping and a 12 N m cap. The torsion bar has K = 100 and C = 0.6. The native actuator receives the sampled assist torque with gain 2, fade speed 15 m/s and a 10 N m cap. Peak measured PhysJS pinion speed is below 12.44 rad/s, well below the 25 rad/s motor target magnitude.
+- Chrono uses `ChSystemSMC`, sparse QR and fully implicit Euler. PhysJS uses 32 solver iterations and explicit TMeasy sampling. Both apply tire loads from the beginning of each step. The first longitudinal force on each tyre is −1082.38 N. The default implicit PhysJS path gives −584.74 N in the same first 1 ms step because the wheel has already accelerated in its slip calculation.
+
+Upper bounds on the largest absolute differences at the 78 sample times follow. Position and tyre force columns bound the largest component across all relevant bodies and wheels. Torque covers the driver, bar and assist.
+
+| Drive and stepper | Chassis position | Chassis yaw | Rack travel | Handwheel angle | Torque | Wheel rate | Tyre force |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Manual TS 1 kHz | 26.5 µm | 27.7 µrad | 4.71 µm | 160 µrad | 0.0085 N m | 0.00133 rad/s | 4.29 N |
+| Assisted TS 1 kHz | 48.2 µm | 52.7 µrad | 11.15 µm | 215 µrad | 0.0119 N m | 0.00253 rad/s | 7.81 N |
+| Assisted Wasm 2 kHz | 45.2 µm | 51.7 µrad | 10.81 µm | 220 µrad | 0.0120 N m | 0.00255 rad/s | 7.78 N |
+
+Halving the step has little effect on some differences. Chrono uses its rack-and-pinion velocity constraint with phase enforcement off. Its rolling phase error reaches 17.29 µm. PhysJS stabilizes the displacement relation every step. These comparisons cover a custom assembly on a flat road with zero backlash and prescribed throttle, brake and handwheel targets. They do not validate arbitrary steering geometry, low-speed tyre stability, wheel lift or a complete engine and gearbox model.
 
 ### Telemetry and restart
 

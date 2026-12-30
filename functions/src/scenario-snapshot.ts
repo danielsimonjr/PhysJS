@@ -9,7 +9,12 @@ import {
 } from './scenario';
 import { scenarioReducedState } from './multibody/scenario';
 import { packSeparations, restoreSeparations } from './soft-separation';
-export { separateScenarioSoftBody } from './soft-separation';
+export * from './soft-scenario-step';
+export {
+  separateScenarioSoftBody,
+  scenarioSoftOrigin,
+  scenarioSoftPieces,
+} from './soft-separation';
 import { skinNames, packSoftBodies, unpackSoftBodies } from './soft-scenario';
 import {
   packSoftClusters,

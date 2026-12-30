@@ -1,12 +1,13 @@
 import type { LoadedScenario } from './scenario';
 import { packSoftBodies, unpackSoftBodies, type SoftHistory } from './soft-scenario';
 import { softPieces } from './continuum/soft-cut';
-import { separateSoftPieces, type SoftPiece } from './continuum/soft-pieces';
+import { fractureGroups, transferSoftPieces, type SoftPiece } from './continuum/soft-pieces';
 
 interface Separation {
   readonly parent: string;
   readonly names: readonly string[];
   readonly state: SoftHistory;
+  readonly seeds?: readonly number[];
 }
 
 // Capture connectivity before local renumbering. The current checkpoint
@@ -34,8 +35,9 @@ function parentBody(scene: LoadedScenario, parent: string, names: readonly strin
 function apply(scene: LoadedScenario, entry: Separation) {
   const { parent, names } = entry;
   const b = parentBody(scene, parent, names);
-  if (names.length !== softPieces(b).length - 1) throw new RangeError('soft piece count mismatch');
-  const pieces = separateSoftPieces(b);
+  const groups = entry.seeds === undefined ? softPieces(b) : fractureGroups(b, entry.seeds);
+  if (names.length !== groups.length - 1) throw new RangeError('soft piece count mismatch');
+  const pieces = transferSoftPieces(b, groups, entry.seeds === undefined);
   if (!pieces.length) return pieces;
   if (scene.softBodies instanceof Map)
     for (const [i, name] of names.entries()) scene.softBodies.set(name, pieces[i + 1]!.body);
@@ -52,12 +54,26 @@ export function separateScenarioSoftBody(
   parent: string,
   names: readonly string[]
 ): SoftPiece[] {
+  return separate(scene, parent, names);
+}
+
+function separate(
+  scene: LoadedScenario,
+  parent: string,
+  names: readonly string[],
+  seeds?: readonly number[]
+) {
   const body = parentBody(scene, parent, names);
   const before = packSoftBodies(scene.world, new Map([[parent, body]])).get(parent)!;
   // Former joints can be removed after separation. Final states are the
   // only authority for current attachment handles.
   const state = structuredClone({ ...before, attachments: new Map() });
-  return apply(scene, { parent, names: names.slice(), state });
+  return apply(scene, {
+    parent,
+    names: names.slice(),
+    state,
+    ...(seeds && { seeds: seeds.slice() }),
+  });
 }
 
 export function packSeparations(scene: LoadedScenario) {
@@ -84,4 +100,31 @@ export function restoreSeparations(scene: LoadedScenario, log: Separation[]) {
   const handles = [...scene.softBodies.values()].flatMap((b) => b.particles);
   if (new Set(handles).size !== handles.length)
     throw new RangeError('duplicate soft piece binding');
+}
+
+/** The parent this name was split from, or null for an original body. */
+export function scenarioSoftOrigin(scene: LoadedScenario, id: string): string | null {
+  if (!scene.softBodies.has(id)) throw new RangeError('unknown soft body');
+  return history.get(scene)?.find((e) => e.names.includes(id))?.parent ?? null;
+}
+
+/** All direct children of one body in creation order. */
+export function scenarioSoftPieces(scene: LoadedScenario, id: string): string[] {
+  if (!scene.softBodies.has(id)) throw new RangeError('unknown soft body');
+  return (history.get(scene) ?? []).flatMap((e) => (e.parent === id ? e.names : []));
+}
+
+export function divideAfterStep(scene: LoadedScenario, parent: string, seeds: readonly number[]) {
+  const body = scene.softBodies.get(parent)!;
+  const groups = fractureGroups(body, seeds);
+  if (!groups.length) return;
+  if ([...scene.softSkins.values(), ...scene.softClusters.values()].some((s) => s.body === body))
+    return null;
+  const names: string[] = [];
+  for (let n = 1; names.length < groups.length - 1; n++) {
+    const name = parent + '#' + n;
+    if (!scene.softBodies.has(name)) names.push(name);
+  }
+  const ids = [parent, ...names];
+  return separate(scene, parent, names, seeds).map((part, i) => ({ ...part, id: ids[i]! }));
 }

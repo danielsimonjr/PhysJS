@@ -6,12 +6,12 @@
 
 ## Summary
 
-- **Files with no in-repo importer**: 5
-- **Dormant files**: 5
-  - **Orphaned (reachable from nothing)**: 5
+- **Files with no in-repo importer**: 6
+- **Dormant files**: 6
+  - **Orphaned (reachable from nothing)**: 6
   - **Test-only (only a test reaches them)**: 0
-- **Potentially unused exports**: 16
-  - **Unreferenced anywhere**: 3
+- **Potentially unused exports**: 17
+  - **Unreferenced anywhere**: 4
   - **Referenced in their own module**: 13
   - **Not classified**: 0
 
@@ -27,6 +27,7 @@
 
 Source files that no root and no test reaches. Verify each one before you delete it.
 
+- `assembly/bench-constraints.mjs`
 - `assembly/bench.mjs`
 - `assembly/build.mjs`
 - `assembly/integrate.ts`
@@ -43,6 +44,7 @@ _None._
 
 No file of this repository imports these files. Do not use the list as a deletion list.
 
+- `assembly/bench-constraints.mjs`
 - `assembly/bench.mjs`
 - `assembly/build.mjs`
 - `assembly/integrate.ts`
@@ -53,11 +55,12 @@ No file of this repository imports these files. Do not use the list as a deletio
 
 No other file imports these names, and their own module does not use them.
 
-- `assembly/integrate.ts`: `position`, `start`, `velocity`
+- `assembly/integrate.ts`: `position`, `projectPair`, `start`, `velocity`
 
 ### Notes
 
 - `assembly/integrate.ts` `position`: Checked for a dynamic import() call with a LITERAL string specifier resolving to 'assembly/integrate.ts' across the whole repo and found none. This scan can only see import() calls with a literal string specifier -- a dynamic import built from a variable or template literal (e.g. import(`./cmds/${name}.js`)) is invisible to it, so 'found none' means no LITERAL match was found, NOT that nothing imports this. 'position' may still be consumed via such a call. Also verify against consumption this scan cannot see at all (docs examples, published API surface, a runtime-built path/`new Worker(...)`) before deleting.
+- `assembly/integrate.ts` `projectPair`: Checked for a dynamic import() call with a LITERAL string specifier resolving to 'assembly/integrate.ts' across the whole repo and found none. This scan can only see import() calls with a literal string specifier -- a dynamic import built from a variable or template literal (e.g. import(`./cmds/${name}.js`)) is invisible to it, so 'found none' means no LITERAL match was found, NOT that nothing imports this. 'projectPair' may still be consumed via such a call. Also verify against consumption this scan cannot see at all (docs examples, published API surface, a runtime-built path/`new Worker(...)`) before deleting.
 - `assembly/integrate.ts` `start`: Checked for a dynamic import() call with a LITERAL string specifier resolving to 'assembly/integrate.ts' across the whole repo and found none. This scan can only see import() calls with a literal string specifier -- a dynamic import built from a variable or template literal (e.g. import(`./cmds/${name}.js`)) is invisible to it, so 'found none' means no LITERAL match was found, NOT that nothing imports this. 'start' may still be consumed via such a call. Also verify against consumption this scan cannot see at all (docs examples, published API surface, a runtime-built path/`new Worker(...)`) before deleting.
 - `assembly/integrate.ts` `velocity`: Checked for a dynamic import() call with a LITERAL string specifier resolving to 'assembly/integrate.ts' across the whole repo and found none. This scan can only see import() calls with a literal string specifier -- a dynamic import built from a variable or template literal (e.g. import(`./cmds/${name}.js`)) is invisible to it, so 'found none' means no LITERAL match was found, NOT that nothing imports this. 'velocity' may still be consumed via such a call. Also verify against consumption this scan cannot see at all (docs examples, published API surface, a runtime-built path/`new Worker(...)`) before deleting.
 

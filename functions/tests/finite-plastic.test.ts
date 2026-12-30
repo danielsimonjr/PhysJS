@@ -407,7 +407,7 @@ const native = [
 ] as const;
 // Triangulate every cube face and join the triangles to one free center.
 // Reactions and the interior displacement are independent of face diagonals.
-function unitCube(hardening: number) {
+function unitCube(hardening: number, forceVolume: 'reference' | 'current' = 'reference') {
   const nodes = Array.from({ length: 9 }, (_, i) => ({
     position: i === 8 ? [0.5, 0.5, 0.5] : [i & 1, (i >> 1) & 1, (i >> 2) & 1],
     fixed: [i !== 8, i !== 8, i !== 8],
@@ -423,14 +423,16 @@ function unitCube(hardening: number) {
         elements.push({ ...tetra, hardening, nodes: [k, k + d, k + a + b, 8] });
     }
   }
-  return createSparseFinitePlastic({ nodes, elements });
+  return createSparseFinitePlastic({ nodes, elements, forceVolume });
 }
 
 describe('Chrono 10 homogeneous brick comparison', () => {
   for (const { path, hardening, faces } of native) {
     it(path + ' at H = ' + hardening + ' Pa', () => {
       const s = createFinitePlastic(specimen([], hardening)),
-        cube = unitCube(hardening);
+        cube = unitCube(hardening),
+        current = unitCube(hardening, 'current');
+      let directError = 0;
       for (const [i, f] of paths[path].entries()) {
         s.prescribed.set(imposed(f));
         solveFinitePlastic(s);
@@ -441,6 +443,12 @@ describe('Chrono 10 homogeneous brick comparison', () => {
               (sum, l) => sum + s.prescribed[3 * (l + 1) + j]! * cube.rest[3 * k + l]!,
               0
             );
+        current.prescribed.set(cube.prescribed);
+        solveSparseFinitePlastic(current, {
+          absoluteTolerance: 1e-12,
+          relativeTolerance: 1e-14,
+          linear: { absoluteTolerance: 1e-14, relativeTolerance: 1e-11 },
+        });
         const report = solveSparseFinitePlastic(cube, {
           absoluteTolerance: 1e-10,
           relativeTolerance: 1e-12,
@@ -459,12 +467,19 @@ describe('Chrono 10 homogeneous brick comparison', () => {
         }
         for (const [k, p] of e.piola.flat().entries()) {
           expect(dilated ? 1.078 * p : p).toBeCloseTo(reference[k]!, 10);
-          let force = 0;
-          for (let node = 0; node < 8; node++)
-            force += cube.reaction[3 * node + Math.floor(k / 3)]! * cube.rest[3 * node + (k % 3)]!;
+          let force = 0,
+            direct = 0;
+          for (let node = 0; node < 8; node++) {
+            const row = 3 * node + Math.floor(k / 3),
+              weight = cube.rest[3 * node + (k % 3)]!;
+            force += cube.reaction[row]! * weight;
+            direct += current.reaction[row]! * weight;
+          }
+          directError = Math.max(directError, Math.abs(direct - reference[k]!));
           expect(force).toBeCloseTo(p, 8);
         }
       }
+      expect(directError).toBeLessThan(1e-11);
     });
   }
 });

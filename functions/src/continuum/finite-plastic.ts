@@ -7,7 +7,7 @@ import {
   mat3Multiply,
   mat3Transpose,
 } from '@danielsimonjr/mathts-functions';
-import { finite, scalar } from './common';
+import { fields, finite, scalar } from './common';
 import { InvalidDeformation, solveNonlinear, solveSparseNonlinear } from './nonlinear';
 import {
   createPlastic,
@@ -23,12 +23,36 @@ import type {
   SparseSolidSolveResult,
   SparseSolidSolverOptions,
 } from './solid';
-import { Triplets } from './sparse-solver';
+import { Triplets, type SparseSolveReport } from './sparse-solver';
+import {
+  sparseSystem,
+  type SparseSpatialSolverOptions,
+  type SpatialLinearReport,
+} from './spatial-linear';
 import { plasticDilation, returnDruckerPrager, type DruckerPragerResponse } from './drucker-prager';
 import type { StructuralElement, TetraElement } from './structure';
 
+/**
+ * Weight P ∇N by reference volume (default) or current volume. The latter
+ * reproduces Chrono's ANCF Hencky brick forces and is nonconservative.
+ */
+export type FinitePlasticForceVolume = 'reference' | 'current';
+
+/** Controls for sparse Newton corrections. Reference volume uses MINRES
+ * settings. Current volume uses sparse LU ordering and refinement settings. */
+export type SparseFinitePlasticSolverOptions = SparseSolidSolverOptions &
+  SparseSpatialSolverOptions;
+
+export interface SparseFinitePlasticSolveResult extends SparseSolidSolveResult {
+  /** Current-volume LU reports include the combined number of stored factor
+   * entries. Iterations count solve pairs including any iterative refinement. */
+  readonly linear: readonly (SparseSolveReport & { readonly factorNonzeros?: number })[];
+}
+
 /** Inputs for a tetrahedral model with finite plastic deformation. */
 export interface FinitePlasticOptions extends Omit<PlasticOptions, 'elements'> {
+  /** Selects the internal force integral only. Defaults to 'reference'. */
+  readonly forceVolume?: FinitePlasticForceVolume;
   readonly elements: readonly (TetraElement & PlasticMaterial)[];
 }
 
@@ -43,6 +67,8 @@ type Tetra = Extract<StructuralElement, { type: 'tetra' }>;
 /** Solid with finite plastic deformation and element history. */
 export interface FinitePlastic extends Omit<Plastic, 'history' | 'type' | 'elements'> {
   readonly type: 'finite-plastic';
+  /** The current-volume convention changes internal forces and their tangent only. */
+  readonly forceVolume?: FinitePlasticForceVolume;
   readonly elements: readonly Tetra[];
   history: readonly FinitePlasticHistory[];
 }
@@ -72,11 +98,14 @@ export interface FinitePlasticElementResponse extends FinitePlasticHistory {
 }
 /** Energy and assembled response of a finite plasticity model. */
 export interface FinitePlasticResponse {
-  /** Recoverable energy, stored hardening and cumulative dissipation in J. */
+  /** Reference-volume energies in J. Their sum is an incremental potential
+   * only when forceVolume is 'reference' or omitted. */
   elastic: number;
   hardening: number;
   dissipated: number;
+  /** Nodal internal forces using the model's selected volume. */
   internal: Float64Array;
+  /** Derivative of internal forces. Generally nonsymmetric under current-volume weighting. */
   tangent: number[][];
   elements: FinitePlasticElementResponse[];
 }
@@ -94,7 +123,11 @@ function initialize(
   options: FinitePlasticOptions,
   create: typeof createPlastic | typeof createSparsePlastic
 ) {
-  const { type: _, history: _small, elements, ...rest } = create(options);
+  fields('finite-plastic', options, ['nodes', 'elements', 'gravity', 'damping', 'forceVolume']);
+  const { forceVolume, ...mesh } = options;
+  if (forceVolume !== undefined && forceVolume !== 'reference' && forceVolume !== 'current')
+    throw new RangeError('Expected reference or current forceVolume');
+  const { type: _, history: _small, elements, ...rest } = create(mesh);
   if (!elements.every((e): e is Tetra => e.type === 'tetra'))
     throw new RangeError('Finite plasticity requires tetrahedra');
   const history = elements.map(() => ({
@@ -105,7 +138,7 @@ function initialize(
     ],
     equivalentPlasticStrain: 0,
   }));
-  return { ...rest, elements, history };
+  return { ...rest, elements, history, ...(forceVolume !== undefined && { forceVolume }) };
 }
 /** Initialize the solid and the plastic history of its elements. */
 export function createFinitePlastic(options: FinitePlasticOptions): FinitePlastic {
@@ -304,11 +337,13 @@ function assembleElement(
   e: Tetra,
   state: ReturnType<typeof response>,
   internal: Float64Array,
-  add: Add
+  add: Add,
+  current: boolean
 ) {
   const { q, piola, tau, beta, bulk, mu, trial, factor, equivalent, increment, h, inverseAxes } =
     state;
-  const { nodes, gradients, volume } = e;
+  const { nodes, gradients } = e;
+  const volume = current ? e.volume * state.result.jacobian : e.volume;
   const qt = transpose(q),
     pullback = transpose(inverseAxes);
   const gradientsLocal = gradients.map((g) => apply(pullback, g));
@@ -350,7 +385,12 @@ function assembleElement(
       for (const j of axes) {
         const change = apply(columns[j]!, x);
         // delta P = (delta tau - tau L^T) F^-T includes geometric stiffness.
-        for (const i of axes) block[i + 3 * j] = change[i]! - tau[i]! * y[i]! * x[j]!;
+        // For J P, add J tr(L) P. In these axes tr(L) = y[j].
+        // This term is generally nonsymmetric even for J = 1.
+        for (const i of axes) {
+          const dp = change[i]! - tau[i]! * y[i]! * x[j]!;
+          block[i + 3 * j] = current ? dp + tau[i]! * x[i]! * y[j]! : dp;
+        }
       }
       const world = product(product(q, block), qt);
       for (const i of axes)
@@ -370,7 +410,7 @@ function assemble(s: Model, u: Float64Array, history: History, add: Add) {
   const elements = s.elements.map((e, k) => {
     const material = s.materials[k]!;
     const state = response(e, material, history[k]!, u);
-    assembleElement(e, state, internal, add);
+    assembleElement(e, state, internal, add, s.forceVolume === 'current');
     const alpha = state.result.equivalentPlasticStrain;
     elastic += state.energy;
     hardening += 0.5 * e.volume * material.hardening * alpha ** 2;
@@ -421,14 +461,13 @@ function commit(s: Model, history: History) {
 function law(s: Model) {
   return { initial: s.history, previousLoad: s.previousLoad, prescribed: s.prescribed };
 }
-// With the previous history fixed the returned force is the gradient of
-// this incremental potential. Its constant dissipated offset cancels in
-// the Newton line search.
-function evaluation(r: Omit<FinitePlasticResponse, 'tangent'>) {
+// Current-volume weighting does not have a scalar incremental potential.
+// Omit the energy criterion so Newton must reduce the equilibrium residual.
+function evaluation(s: Model, r: Omit<FinitePlasticResponse, 'tangent'>) {
   return {
     internal: r.internal,
     history: r.elements,
-    strainEnergy: r.elastic + r.hardening + r.dissipated,
+    ...(s.forceVolume !== 'current' && { strainEnergy: r.elastic + r.hardening + r.dissipated }),
   };
 }
 function solve(s: FinitePlastic, options: SolidSolverOptions, dt?: number): SolidSolveResult {
@@ -438,7 +477,7 @@ function solve(s: FinitePlastic, options: SolidSolverOptions, dt?: number): Soli
       ...law(s),
       evaluate(u, prior) {
         const r = dense(s, u, prior);
-        return { ...evaluation(r), tangent: r.tangent };
+        return { ...evaluation(s, r), tangent: r.tangent };
       },
     },
     options,
@@ -447,17 +486,64 @@ function solve(s: FinitePlastic, options: SolidSolverOptions, dt?: number): Soli
   commit(s, history);
   return report;
 }
+// The extra volume derivative rules out MINRES. Assemble the full nonsymmetric
+// free tangent directly into the same sparse LU solver as follower loads.
+function solveSparseCurrent(
+  s: SparseFinitePlastic,
+  options: SparseFinitePlasticSolverOptions,
+  dt?: number
+): SparseFinitePlasticSolveResult {
+  fields('sparse solver', options, [
+    'steps',
+    'maxIterations',
+    'relativeTolerance',
+    'absoluteTolerance',
+    'linear',
+  ]);
+  const { linear = {}, ...newton } = options;
+  const reports: SpatialLinearReport[] = [];
+  const system = sparseSystem(linear, reports);
+  const index = new Int32Array(s.displacement.length).fill(-1);
+  for (const [k, i] of s.free.entries()) index[i] = k;
+  const { report, history } = solveNonlinear<History>(
+    s,
+    {
+      ...law(s),
+      evaluate(u, prior) {
+        const matrix = system(s.free.length);
+        const r = assemble(s, u, prior, (row, col, v) => {
+          const i = index[row]!,
+            j = index[col]!;
+          if (i >= 0 && j >= 0) matrix.add(i, j, v);
+        });
+        return {
+          ...evaluation(s, r),
+          tangent(inertia, rhs) {
+            for (const [i, v] of inertia.entries()) matrix.add(i, i, v);
+            return matrix.solve(rhs);
+          },
+        };
+      },
+    },
+    newton,
+    dt
+  );
+  commit(s, history);
+  return { ...report, linear: reports };
+}
+
 function solveSparse(
   s: SparseFinitePlastic,
-  options: SparseSolidSolverOptions,
+  options: SparseFinitePlasticSolverOptions,
   dt?: number
-): SparseSolidSolveResult {
+): SparseFinitePlasticSolveResult {
+  if (s.forceVolume === 'current') return solveSparseCurrent(s, options, dt);
   const { report, history } = solveSparseNonlinear<History>(
     s,
     {
       ...law(s),
       evaluate(u, prior, add) {
-        return evaluation(assemble(s, u, prior, add));
+        return evaluation(s, assemble(s, u, prior, add));
       },
     },
     options,
@@ -474,7 +560,7 @@ export function solveFinitePlastic(s: FinitePlastic, options: SolidSolverOptions
 /** Solve for equilibrium with a sparse plastic tangent matrix. */
 export function solveSparseFinitePlastic(
   s: SparseFinitePlastic,
-  options: SparseSolidSolverOptions = {}
+  options: SparseFinitePlasticSolverOptions = {}
 ) {
   return solveSparse(s, options);
 }
@@ -488,7 +574,7 @@ export function stepFinitePlastic(s: FinitePlastic, dt: number, options: SolidSo
 export function stepSparseFinitePlastic(
   s: SparseFinitePlastic,
   dt: number,
-  options: SparseSolidSolverOptions = {}
+  options: SparseFinitePlasticSolverOptions = {}
 ) {
   scalar('dt', dt);
   scalar('time', s.time + dt);

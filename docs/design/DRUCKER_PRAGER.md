@@ -47,7 +47,7 @@ The response of a Drucker–Prager tetrahedron includes `druckerPrager.meanStres
 3. When m > 0 and 3μ Δλ ≥ qₜ, set q = 0 at the tensile apex. Replace Δλ with (m pₜ − k R) / (K m² + k² H) and use the corrected mean k (R + H k Δλ) / m. This removes the entire trial deviator even when the initial shear is tiny.
 4. Increase `equivalentPlasticStrain` α by k Δλ. It is the accumulated strain conjugate to R in plastic work. At the apex it can increase under pure dilation. The dilatation tr εᵖ in small strain or log Jₚ in finite strain equals m α / k. The inverse plastic metric therefore has determinant exp(−2 m α / k). Stored hardening and dissipation per reference volume are H α² / 2 and σ₀ α.
 
-The dense and CSR assemblers differentiate the same update, including the coupling of pressure and shear. Associated flow gives a symmetric tangent for MINRES. Rejected Newton trials and adaptive refinements discard their trial history. The [tests](../../functions/tests/drucker-prager.test.ts) check both derivatives of the incremental energy after a change in loading direction, analytical inertia and reactions, unloading, mixed J2 meshes and failure rollback.
+The dense and CSR assemblers differentiate the same update, including the coupling of pressure and shear. With the default reference-volume forces, associated flow gives a symmetric tangent for MINRES. Rejected Newton trials and adaptive refinements discard their trial history. The [tests](../../functions/tests/drucker-prager.test.ts) check both derivatives of the incremental energy after a change in loading direction, analytical inertia and reactions, unloading, mixed J2 meshes and failure rollback.
 
 ## Project Chrono 10.0.0 measurements
 
@@ -58,15 +58,17 @@ An isolated Linux C++ benchmark used a [Chrono ANCF brick](https://github.com/pr
 - For each consecutive five-row path, move each corner to F X and call `ComputeInternalForces` once per row. Sum the negative internal forces at the four corners of each positive face. The paths cover shear and unloading with a change of principal axes, isotropic compression followed by expansion through the apex, and combined confinement and shear.
 - Run `cd functions && bun test tests/drucker-prager.test.ts` for the PhysJS replay. It prescribes the same F on a dense tetrahedron and the corners of a sparse cube with 12 tetrahedra. The cube center is free in 75 states. In the 15 perfect-plastic dilation states the test prescribes the affine center and checks its reaction because a free-center solve lost convergence on the apex plateau.
 
-The table shows the largest absolute component differences on each path. The reference face area is 1 m², so P = τ F⁻ᵀ is numerically the PhysJS face force. The native brick uses the current volume determinant in the Hencky force integral. On homogeneous deformation this gives J P. PhysJS integrates over the original volume to preserve the derivative of its incremental energy.
+The table shows the largest absolute component differences for the default reference-volume convention on each path. The reference face area is 1 m², so P = τ F⁻ᵀ is numerically the PhysJS face force. The native brick uses the current volume determinant in the Hencky force integral. On homogeneous deformation this gives J P. By default PhysJS integrates over the original volume to preserve the derivative of its incremental energy.
 
-| Path | States | Largest raw difference (N) | Example J | Native force (N) | PhysJS force (N) |
+| Path | States | Largest raw difference (N) | Example J | Native force (N) | PhysJS default (N) |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Shear | 30 | < 9 × 10⁻¹³ | 1 | 28.211679 | 28.211679 |
 | Volume | 30 | 13.762182 | 1.161834 | 98.800936 | 85.038754 |
 | Confined | 30 | 72.354098 | 0.784080 | −262.742688 | −335.096785 |
 
-Across all 810 components the largest difference between J P and the recorded forces was below 9 × 10⁻¹³ N. Sparse cube reactions differed from the reference-volume single-tetrahedron prediction by less than 10⁻¹⁰ N. These are homogeneous material and force comparisons. The element interpolations, volume conventions and global time integration differ.
+Across all 810 components the largest difference between J P and the recorded forces was below 9 × 10⁻¹³ N. Sparse cube reactions differed from the reference-volume single-tetrahedron prediction by less than 2 × 10⁻¹² N.
+
+For a direct force comparison set [`forceVolume: 'current'`](SOLID_MECHANICS.md#current-volume-force-convention). The test repeats the same 90 states with this convention and compares reactions directly with the fixture, without multiplying the outputs by J. To express the dense axis tetrahedron's tip reactions per 1 m² face, divide by its 1/6 m³ reference volume and multiply by the 1 m edge length and 1 m² face area. For the cube, simply sum the reactions on each positive face. The largest absolute component errors were 8.49 × 10⁻¹³ N for the tetrahedron and 8.78 × 10⁻¹³ N for the cube, rounded up. Free-center Newton tolerances were 10⁻¹² N absolute and 10⁻¹⁴ relative, with linear tolerances of 10⁻¹⁴ N and 10⁻¹¹. These measurements cover homogeneous forces. The interpolation and time integrators differ. The current-volume convention can produce nonzero work on a closed elastic path.
 
 ## Limits
 

@@ -358,7 +358,11 @@ describe('associated Drucker–Prager flow', () => {
 
 // Chrono 10.0.0 ANCF brick fixtures are measured loads at F, nine components
 // row-major per row. Each path starts with a fresh brick and identity metric.
-function cube(fixedCenter: boolean, material: FinitePlasticOptions['elements'][number]) {
+function cube(
+  fixedCenter: boolean,
+  material: FinitePlasticOptions['elements'][number],
+  forceVolume: 'reference' | 'current'
+) {
   const nodes = Array.from({ length: 9 }, (_, i) => ({
     position: i === 8 ? [0.5, 0.5, 0.5] : [i & 1, (i >> 1) & 1, (i >> 2) & 1],
     fixed: [0, 1, 2].map(() => fixedCenter || i !== 8),
@@ -372,7 +376,7 @@ function cube(fixedCenter: boolean, material: FinitePlasticOptions['elements'][n
   ] as const)
     for (const k of [0, c])
       for (const d of [a, b]) elements.push({ ...material, nodes: [k, k + d, k + a + b, 8] });
-  return createSparseFinitePlastic({ nodes, elements });
+  return createSparseFinitePlastic({ nodes, elements, forceVolume });
 }
 
 it('replays 90 Chrono 10 Drucker–Prager states on a dense tetrahedron and sparse cube', () => {
@@ -385,6 +389,8 @@ it('replays 90 Chrono 10 Drucker–Prager states on a dense tetrahedron and spar
     rawConfined = 0,
     rawShear = 0,
     converted = 0,
+    currentDenseError = 0,
+    currentCubeError = 0,
     cubeError = 0;
   for (let i = 0; i < lines.length; i += 5) {
     const [path, dpType, h] = lines[i]!.split(',');
@@ -395,10 +401,16 @@ it('replays 90 Chrono 10 Drucker–Prager states on a dense tetrahedron and spar
       druckerPrager: { frictionAngle: Math.PI / 6, calibration },
     };
     const single = createFinitePlastic({ ...specimen(), elements: [element] });
+    const current = createFinitePlastic({
+      ...specimen(),
+      elements: [element],
+      forceVolume: 'current',
+    });
     // Perfect plasticity has zero material tangent at the apex. Prescribe the affine
     // center in those dilation paths and check its reaction independently.
     const fixedCenter = path === 'volume' && element.hardening === 0;
-    const mesh = cube(fixedCenter, element);
+    const mesh = cube(fixedCenter, element, 'reference');
+    const currentMesh = cube(fixedCenter, element, 'current');
     for (const line of lines.slice(i, i + 5)) {
       const fields = line.split(',');
       expect(fields.slice(0, 3)).toEqual([path!, dpType!, h!]);
@@ -406,21 +418,26 @@ it('replays 90 Chrono 10 Drucker–Prager states on a dense tetrahedron and spar
         faces = fields.slice(12).map(Number);
       single.prescribed.set(displacement(gradient));
       solveFinitePlastic(single);
+      current.prescribed.set(single.prescribed);
+      solveFinitePlastic(current);
       const e = finitePlasticResponse(single).elements[0]!;
-      for (let k = 0; k < (fixedCenter ? 9 : 8); k++)
-        for (let j = 0; j < 3; j++)
-          mesh.prescribed[3 * k + j] = [0, 1, 2].reduce(
-            (sum, l) => sum + gradient[3 * j + l]! * mesh.rest[3 * k + l]!,
-            0
-          );
-      const report = solveSparseFinitePlastic(mesh, {
-        absoluteTolerance: 1e-10,
-        relativeTolerance: 1e-12,
-      });
-      expect(report.residual).toBeLessThan(1e-8);
-      for (let j = 0; j < 3; j++) {
-        expect(mesh.reaction[24 + j]).toBeCloseTo(0, 8);
-        expect(mesh.displacement[24 + j]).toBeCloseTo(0.5 * mesh.prescribed[21 + j]!, 9);
+      for (const m of [mesh, currentMesh]) {
+        for (let k = 0; k < (fixedCenter ? 9 : 8); k++)
+          for (let j = 0; j < 3; j++)
+            m.prescribed[3 * k + j] = [0, 1, 2].reduce(
+              (sum, l) => sum + gradient[3 * j + l]! * m.rest[3 * k + l]!,
+              0
+            );
+        const report = solveSparseFinitePlastic(m, {
+          absoluteTolerance: 1e-12,
+          relativeTolerance: 1e-14,
+          linear: { absoluteTolerance: 1e-14, relativeTolerance: 1e-11 },
+        });
+        expect(report.residual).toBeLessThan(1e-8);
+        for (let j = 0; j < 3; j++) {
+          expect(m.reaction[24 + j]).toBeCloseTo(0, 8);
+          expect(m.displacement[24 + j]).toBeCloseTo(0.5 * m.prescribed[21 + j]!, 9);
+        }
       }
       for (const [k, p] of e.piola.flat().entries()) {
         const raw = Math.abs(p - faces[k]!);
@@ -428,13 +445,26 @@ it('replays 90 Chrono 10 Drucker–Prager states on a dense tetrahedron and spar
         else if (path === 'confined') rawConfined = Math.max(rawConfined, raw);
         else rawVolume = Math.max(rawVolume, raw);
         converted = Math.max(converted, Math.abs(e.jacobian * p - faces[k]!));
-        let force = 0;
-        for (let n = 0; n < 8; n++)
-          force += mesh.reaction[3 * n + Math.floor(k / 3)]! * mesh.rest[3 * n + (k % 3)]!;
+        // In the axis tetrahedron the positive tip load is V0 times a traction
+        // column. A unit cube instead integrates over a unit-area face.
+        const row = Math.floor(k / 3),
+          col = k % 3;
+        const tip = 6 * current.reaction[3 * (col + 1) + row]!;
+        currentDenseError = Math.max(currentDenseError, Math.abs(tip - faces[k]!));
+        let force = 0,
+          currentForce = 0;
+        for (let n = 0; n < 8; n++) {
+          const weight = mesh.rest[3 * n + col]!;
+          force += mesh.reaction[3 * n + row]! * weight;
+          currentForce += currentMesh.reaction[3 * n + row]! * weight;
+        }
         cubeError = Math.max(cubeError, Math.abs(force - p));
+        currentCubeError = Math.max(currentCubeError, Math.abs(currentForce - faces[k]!));
       }
     }
   }
+  expect(currentDenseError).toBeLessThan(1e-11);
+  expect(currentCubeError).toBeLessThan(1e-11);
   expect(rawConfined).toBeCloseTo(72.35409790731484, 10);
   expect(rawShear).toBeLessThan(1e-10);
   expect(rawVolume).toBeCloseTo(13.762182355538059, 10);

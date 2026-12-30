@@ -38,9 +38,12 @@ export function sweepProxy(
     const closing = dot(v, near.normal);
     const gap = near.separation - skin;
     if (gap <= tolerance) return { fraction, closing, near, proxyA: probe, proxyB: target };
-    if (closing <= 0) return undefined;
-    fraction += gap / closing;
-    if (fraction > limit) return undefined;
+    if (closing <= 0 || fraction >= limit) return undefined;
+    // A hit exactly at the endpoint may round just beyond it. If the
+    // separating plane can close to within tolerance, test the endpoint.
+    const next = fraction + gap / closing;
+    if (next > limit && gap - closing * (limit - fraction) > tolerance) return undefined;
+    fraction = Math.min(limit, next);
   }
   throw new RangeError('convex sweep failed to converge');
 }

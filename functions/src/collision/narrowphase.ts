@@ -42,14 +42,85 @@ function fallbackNormal(A: Proxy, B: Proxy): number[] {
   return unit(sub(B.center, A.center), tolerance) ?? perpendicular ?? [...AXES[1]!];
 }
 
+/** Canonical axis sign because a capsule half turn swaps its ends. */
+function canonicalAxis(axis: Vec) {
+  const n = unit(axis);
+  if (!n) return;
+  const k = Math.abs(n[0]!) > 0.5 ? 0 : Math.abs(n[1]!) > 0.5 ? 1 : 2;
+  return n[k]! < 0 ? neg(n) : n;
+}
+
+function axisSpan(a: Vec, b: Vec) {
+  return Math.max(Math.abs(a[0]! - b[0]!), Math.abs(a[1]! - b[1]!), Math.abs(a[2]! - b[2]!));
+}
+
 /** Core separation by closest points between segments (points are degenerate segments). */
 function analyticCores(A: Proxy, B: Proxy) {
   const [a0, a1] = A.ends!;
   const [b0, b1] = B.ends!;
-  const closest = segmentSegmentClosest(a0, a1, b0, b1);
-  const normal =
-    unit(sub(closest.point2, closest.point1), COLLISION_DEFAULTS.tolerance) ?? fallbackNormal(A, B);
-  return { gap: closest.distance, normal, coreA: closest.point1, coreB: closest.point2 };
+  const { distance: gap, point1: coreA, point2: coreB } = segmentSegmentClosest(a0, a1, b0, b1);
+  const separation = sub(coreB, coreA);
+  const { tolerance } = COLLISION_DEFAULTS;
+  // Near-parallel axes can lose about half the digits in a closest-point
+  // solve. Recheck small gaps using the unsquared sine of the angle below.
+  const tiny =
+    A.core === 'segment' && B.core === 'segment'
+      ? Math.sqrt(Number.EPSILON) * Math.max(1, axisSpan(a0, a1), axisSpan(b0, b1))
+      : tolerance;
+  const normal = unit(separation, tiny);
+  if (normal) return { gap, normal, coreA, coreB };
+
+  // At a core intersection the centre line can run along a capsule.
+  // A separating translation must instead be normal to both axes.
+  const a = sub(a1, a0),
+    b = sub(b1, b0);
+  const hA = 0.5 * length(a),
+    hB = 0.5 * length(b);
+  const eps = 64 * Number.EPSILON;
+  const roundoff = eps * Math.max(1, hA, hB);
+  const u = canonicalAxis(a),
+    v = canonicalAxis(b);
+  if (u && v) {
+    const N = cross(u, v);
+    const sine = length(N);
+    if (sine > eps) {
+      const across = scale(N, 1 / sine);
+      const d = sub(B.center, A.center);
+      // Project the two infinite axes into their common plane. Use the
+      // line solution only when both witnesses lie on the finite segments.
+      const s = dot(cross(d, v), across) / sine;
+      const t = dot(cross(d, u), across) / sine;
+      if (Math.abs(s) <= hA + roundoff && Math.abs(t) <= hB + roundoff) {
+        const signed = dot(d, across);
+        return {
+          gap: Math.abs(signed),
+          normal: signed < -roundoff ? neg(across) : across,
+          coreA: add(A.center, scale(u, s)),
+          coreB: add(B.center, scale(v, t)),
+        };
+      }
+      return { gap, normal: unit(separation, roundoff) ?? across, coreA, coreB };
+    }
+  }
+  const radial = unit(separation, roundoff);
+  if (radial) return { gap, normal: radial, coreA, coreB };
+
+  // Choose a common midpoint on collinear segments and a perpendicular
+  // that reverses on swapping the arguments, except for identical shapes.
+  const axis = u && v ? canonicalAxis(add(u, dot(u, v) < 0 ? neg(v) : v)) : (u ?? v);
+  if (!axis)
+    return { gap, normal: unit(separation) ?? [0, A.radius < B.radius ? -1 : 1, 0], coreA, coreB };
+  const offset = dot(sub(B.center, A.center), axis);
+  const midpoint = 0.5 * (Math.max(-hA, offset - hB) + Math.min(hA, offset + hB));
+  const reference = Math.abs(axis[0]!) < 0.8 ? AXES[0]! : AXES[1]!;
+  const perpendicular = unit(cross(axis, reference))!;
+  const order = Math.abs(hA - hB) > roundoff ? hA - hB : A.radius - B.radius || offset;
+  return {
+    gap,
+    normal: order < 0 ? neg(perpendicular) : perpendicular,
+    coreA: add(A.center, scale(axis, midpoint)),
+    coreB: add(B.center, scale(axis, midpoint - offset)),
+  };
 }
 
 /** Core separation by GJK, or minus the EPA depth when the cores overlap. */

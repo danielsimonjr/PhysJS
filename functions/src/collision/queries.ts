@@ -21,7 +21,14 @@ import { readWorldRotation, readWorldVector } from '../world/planar';
 import { readValue } from '../world/validate';
 import { groupsMatch, aabbOverlap, colliderAabb, poseAabb } from './broadphase';
 import { colliderProxy } from './contacts';
-import { halfSpaceBounds, isHalfSpace, planeAt, sharedSpace, touchesPlane } from './half-space';
+import {
+  halfSpaceNormal,
+  halfSpaceBounds,
+  isHalfSpace,
+  planeAt,
+  sharedSpace,
+  touchesPlane,
+} from './half-space';
 import { kernelOf } from './shape-kernels';
 import { proximity } from './narrowphase';
 import { colliderPose, directionToLocal, directionToWorld, makePose, pointToLocal } from './pose';
@@ -32,7 +39,7 @@ import { contactFaces, acceptSurfaceContact } from './surface-contact';
 import { acceptChainContact, acceptChainRay } from './chain';
 import { sweep } from './sweep';
 import { rigidMotion, castMotion, rigidSweep } from './rigid-sweep';
-import { add, cross, scale, length, neg, sub, unit } from './vector';
+import { add, cross, dot, scale, length, neg, sub, unit } from './vector';
 import { moverSlop, type CollisionPlane } from './planes';
 
 import { getBodyType } from '../world/bodies';
@@ -97,10 +104,52 @@ function rayAabb(
   return enter <= exit ? enter : undefined;
 }
 
+export interface RayOptions extends QueryFilter {
+  /** False finds the exit surface when starting inside. Defaults to true. */
+  readonly solid?: boolean;
+}
+
+/** Reverse an exterior ray along the same line. Convexity makes that first
+ * intersection the far wall, including rounded edges and corners. */
+function exitRay(shape: ShapeDescriptor, o: number[], d: number[]) {
+  if (isHalfSpace(shape)) {
+    const n = halfSpaceNormal(shape);
+    const rate = dot(n, d);
+    if (rate <= 0) return;
+    const t = -dot(n, o) / rate;
+    if (Number.isFinite(t)) return { t: Math.max(0, t), normal: neg(n) };
+    return;
+  }
+  const kernel = kernelOf(shape);
+  const half = kernel.halfExtents(shape);
+  let bound = Infinity;
+  for (let k = 0; k < 3; k++) {
+    if (!d[k]) continue;
+    const edge = Math.sign(d[k]!) * half[k]!;
+    bound = Math.min(bound, (edge - o[k]!) / d[k]!);
+  }
+  // Start strictly beyond the local bounding slab, including when the
+  // original point lies exactly on that slab.
+  const padding = Math.max(
+    0.125 * bound,
+    4 * COLLISION_DEFAULTS.tolerance,
+    32 * Number.EPSILON * Math.max(...o.map(Math.abs))
+  );
+  const span = bound + padding;
+  if (!(span > 0 && Number.isFinite(span))) return;
+  const hit = kernel.raycast(shape, add(o, scale(d, span)), neg(d));
+  if (!hit) return;
+  const t = span - hit.t;
+  const error = 64 * Number.EPSILON * Math.max(span, ...o.map(Math.abs));
+  if (t < -error) return;
+  return { t: t <= error ? 0 : t, normal: neg(hit.normal) };
+}
+
 /**
  * The nearest collider hit by the ray from `origin` along `direction`, within
  * `maxDistance` metres, or `undefined`. A ray starting inside a collider hits
- * it at distance 0 with the normal `-direction`.
+ * it at distance 0 with the normal `-direction` by default. Use `solid:false`
+ * to find the exit with a normal facing the ray origin.
  *
  * ```ts
  * raycast(world, [0, 10, 0], [0, -1, 0]); // { collider, body, distance: 8.5, point, normal: [0, 1, 0] }
@@ -111,7 +160,7 @@ export function raycast(
   origin: NumericInput,
   direction: NumericInput,
   maxDistance = Infinity,
-  filter?: QueryFilter
+  filter?: RayOptions
 ): RayHit | undefined {
   return raycastAll(world, origin, direction, maxDistance, filter)[0];
 }
@@ -122,8 +171,10 @@ export function raycastAll(
   origin: NumericInput,
   direction: NumericInput,
   maxDistance = Infinity,
-  filter?: QueryFilter
+  filter?: RayOptions
 ): RayHit[] {
+  if (filter?.solid !== undefined && typeof filter.solid !== 'boolean')
+    throw new TypeError('solid must be boolean');
   const o = readWorldVector(world, 'origin', origin);
   const d = unit(readWorldVector(world, 'direction', direction));
   if (d === undefined) throw new RangeError('direction must not be the zero vector');
@@ -137,11 +188,17 @@ export function raycastAll(
     const limit = maxDistance;
     if (rayAabb(o, d, colliderAabb(world, collider), limit) === undefined) continue;
     const pose = colliderPose(world, collider);
-    const hit = kernelOf(collider.shape).raycast(
-      collider.shape,
-      pointToLocal(pose, o),
-      directionToLocal(pose, d)
-    );
+    const { shape } = collider;
+    const local = pointToLocal(pose, o),
+      ray = directionToLocal(pose, d);
+    let hit = kernelOf(shape).raycast(shape, local, ray);
+    if (
+      filter?.solid === false &&
+      hit?.t === 0 &&
+      shape.type !== 'segment2d' &&
+      shape.type !== 'triangle'
+    )
+      hit = exitRay(shape, local, ray);
     if (hit === undefined || hit.t > limit || !acceptChainRay(collider, hit.normal)) {
       continue;
     }

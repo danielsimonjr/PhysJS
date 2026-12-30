@@ -18,7 +18,7 @@ import { castMotion } from './rigid-sweep';
 import { halfSpaceBounds, isHalfSpace } from './half-space';
 import { kernelOf } from './shape-kernels';
 import { validateShape } from './shapes';
-import { unit } from './vector';
+import { normalizeRay } from './local-ray';
 import { checkedMask } from './interaction';
 import * as queries from './queries';
 
@@ -37,13 +37,19 @@ export interface QueryIndex {
   refresh(): void;
   raycast: Indexed<typeof queries.raycast>;
   raycastAll: Indexed<typeof queries.raycastAll>;
+  visitRayHits: Indexed<typeof queries.visitRayHits>;
   pointQuery: Indexed<typeof queries.pointQuery>;
   projectPoint: Indexed<typeof queries.projectPoint>;
   projectPointAndGetFeature: Indexed<typeof queries.projectPointAndGetFeature>;
   queryAabb: Indexed<typeof queries.queryAabb>;
   overlap: Indexed<typeof queries.overlap>;
+  visitPointHits: Indexed<typeof queries.visitPointHits>;
+  visitAabb: Indexed<typeof queries.visitAabb>;
+  visitOverlaps: Indexed<typeof queries.visitOverlaps>;
   collideMover: Indexed<typeof queries.collideMover>;
   shapeCast: Indexed<typeof queries.shapeCast>;
+  shapeCastAll: Indexed<typeof queries.shapeCastAll>;
+  visitShapeHits: Indexed<typeof queries.visitShapeHits>;
 }
 
 type Leaf = { box: Aabb; handle: ColliderHandle };
@@ -110,13 +116,17 @@ function capture(world: World) {
   };
 }
 
-function rayTest(world: World, origin: NumericInput, direction: NumericInput, limit = Infinity) {
+function rayTest(
+  world: World,
+  origin: NumericInput,
+  direction: NumericInput,
+  limit: number | 'translation' = Infinity
+) {
   const p = readWorldVector(world, 'origin', origin);
-  const v = unit(readWorldVector(world, 'direction', direction));
-  if (!v) throw new RangeError('direction must not be the zero vector');
+  const { direction: v, speed } = normalizeRay(readWorldVector(world, 'direction', direction));
   return (box: Aabb) => {
     let start = 0,
-      end = limit;
+      end = limit === 'translation' ? speed : limit;
     for (let k = 0; k < 3; k++) {
       const x = p[k]!,
         d = v[k]!;
@@ -180,6 +190,15 @@ export function createQueryIndex(world: World): QueryIndex {
     return { ...scene, colliders: { ...scene.colliders, byHandle } };
   }
   const around = (bounds: Aabb) => select((box) => aabbOverlap(box, bounds));
+  function atPoint(point: NumericInput) {
+    const p = readWorldVector(data.scene, 'point', point) as Triple;
+    return around({ min: p, max: p });
+  }
+  function inBox(min: NumericInput, max: NumericInput) {
+    const lo = readWorldVector(data.scene, 'min', min) as Triple;
+    const hi = readWorldVector(data.scene, 'max', max) as Triple;
+    return around({ min: lo, max: hi });
+  }
   function nearest<T extends queries.PointProjection>(
     point: NumericInput,
     filter: queries.QueryFilter | undefined,
@@ -249,6 +268,10 @@ export function createQueryIndex(world: World): QueryIndex {
       const scene = select(rayTest(data.scene, origin, direction, limit));
       return queries.raycastAll(scene, origin, direction, limit, filter);
     },
+    visitRayHits(origin, translation, visitor, filter) {
+      const scene = select(rayTest(data.scene, origin, translation, 'translation'));
+      return queries.visitRayHits(scene, origin, translation, visitor, filter);
+    },
     projectPoint(point, filter) {
       if (filter?.solid !== undefined && typeof filter.solid !== 'boolean')
         throw new TypeError('solid must be boolean');
@@ -260,17 +283,24 @@ export function createQueryIndex(world: World): QueryIndex {
       );
     },
     pointQuery(point, filter) {
-      const p = readWorldVector(data.scene, 'point', point) as Triple;
-      return queries.pointQuery(around({ min: p, max: p }), point, filter);
+      return queries.pointQuery(atPoint(point), point, filter);
+    },
+    visitPointHits(point, visitor, filter) {
+      return queries.visitPointHits(atPoint(point), point, visitor, filter);
     },
     queryAabb(min, max, filter) {
-      const lo = readWorldVector(data.scene, 'min', min) as Triple;
-      const hi = readWorldVector(data.scene, 'max', max) as Triple;
-      return queries.queryAabb(around({ min: lo, max: hi }), min, max, filter);
+      return queries.queryAabb(inBox(min, max), min, max, filter);
+    },
+    visitAabb(min, max, visitor, filter) {
+      return queries.visitAabb(inBox(min, max), min, max, visitor, filter);
     },
     overlap(shape, position, rotation, filter) {
       const box = bounds(data.scene, shape, position, rotation);
       return queries.overlap(around(box), shape, position, rotation, filter);
+    },
+    visitOverlaps(shape, position, visitor, rotation, filter) {
+      const box = bounds(data.scene, shape, position, rotation);
+      return queries.visitOverlaps(around(box), shape, position, visitor, rotation, filter);
     },
     collideMover(shape, origin, options = {}) {
       const box = bounds(data.scene, shape, origin, options.rotation, COLLISION_DEFAULTS.tolerance);
@@ -279,6 +309,14 @@ export function createQueryIndex(world: World): QueryIndex {
     shapeCast(shape, origin, displacement, options = {}) {
       const { box } = castMotion(data.scene, shape, origin, displacement, options);
       return queries.shapeCast(around(box), shape, origin, displacement, options);
+    },
+    shapeCastAll(shape, origin, displacement, options = {}) {
+      const { box } = castMotion(data.scene, shape, origin, displacement, options);
+      return queries.shapeCastAll(around(box), shape, origin, displacement, options);
+    },
+    visitShapeHits(shape, origin, displacement, visitor, options = {}) {
+      const { box } = castMotion(data.scene, shape, origin, displacement, options);
+      return queries.visitShapeHits(around(box), shape, origin, displacement, visitor, options);
     },
   };
   return Object.freeze(index);

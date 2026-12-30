@@ -31,6 +31,52 @@ Predicates receive frozen copies of collider records and may run on fewer candid
 
 Building a new capture costs a copy of the stores and a full tree rebuild. With many distinct queries over a stable scene, spatial pruning can avoid most per-collider tests. If most bounds overlap, queries may still visit every leaf. Prefer direct queries for frequent world changes with only a few lookups between them. This index is separate from the simulation broadphase.
 
+## Sweeping through multiple colliders
+
+Use `shapeCastAll(world, shape, origin, displacement, options?)` to get the first hit on **each collider**, sorted by time fraction then collider handle. It accepts the same filters, motion, sliding and gap options as `shapeCast`. Every hit includes both witnesses, the obstacle normal and the distance travelled by the pivot. Fractions distinguish impacts even on a pure rotation when every pivot distance is zero. A path that leaves and returns to a collider reports it only once. For a ray, `raycastAll` sorts by distance then handle.
+
+To stop or shorten a search while it runs, use a visitor. As with other queries you can call the free function with a world or the method on an index captured earlier.
+
+```ts
+import { visitRayHits, type RayCastHit } from '@danielsimonjr/physjs';
+
+let nearest: RayCastHit | undefined;
+const scan = visitRayHits(world, [0, 0], [12, 0], (hit) => {
+  if (hit.distance < 0.2) return -1;
+  if (!nearest || hit.fraction < nearest.fraction) nearest = hit;
+  return hit.fraction;
+});
+
+const probe = { type: 'circle', radius: 0.25 } as const;
+const hits = index.shapeCastAll(probe, [0, 0], [12, 0], { linearSlop: 0.005 });
+const occupied = index.visitOverlaps(probe, [0, 0], () => false).stopped;
+```
+
+`visitRayHits(origin, translation, visitor, options?)` takes a finite nonzero **translation**. It adds `fraction` to the usual scene ray hit, including the optional surface features. `visitShapeHits(shape, origin, displacement, visitor, options?)` passes a `ShapeCastHit`. Both callbacks receive hits in collider handle order. That order can differ from the order of impact. Every fraction refers to the full original cast.
+
+| Callback return | Effect on later candidates |
+| --- | --- |
+| `-1` | Ignore this hit and continue. |
+| `0` | Accept this hit and stop immediately. |
+| A number strictly between 0 and 1 | Accept this hit and limit later tests to that fraction or the existing shorter bound. |
+| `1` | Accept this hit and continue within the current bound. |
+
+Use `hit.fraction` to clip at an accepted hit. Returning a smaller bound cannot recall earlier callbacks. The result reports `visited` callbacks, `accepted` responses other than −1, the final `maxFraction` and whether the callback `stopped` the search. Stopping sets the bound to zero. Other return values throw.
+
+Pass `skipInitial: true` on a scene ray or sweep to omit all zero-time hits, including touches. This reproduces the initial-hit policy of the Box closest-ray helpers. It skips that collider without searching for a later re-entry. A positive ray exit from `solid: false` still qualifies. The default retains time-zero hits and PhysJS normals.
+
+The overlap methods `visitOverlaps(shape, position, visitor, rotation?, filter?)`, `visitPointHits(point, visitor, filter?)` and `visitAabb(min, max, visitor, filter?)` call `visitor(collider, body)`. Return `true` to continue or `false` to stop. They report `visited` and `stopped`. The AABB method checks collider bounds, so a positive result can require an exact shape test.
+
+Use synchronous callbacks and keep the scene fixed for the duration of a query. Stopping avoids later exact tests. The index still gathers candidate handles before testing, and sliding can prefilter neighbours. These callbacks report individual PhysJS colliders. They do not expose native tree statistics or Box3D triangle, material and compound child IDs.
+
+### Native visitor checks
+
+The [world cast trace](../../functions/tests/fixtures/box-cast-hits.txt) and [overlap trace](../../functions/tests/fixtures/box-overlap-hits.txt) use Box2D 3.2.0 and Box3D 0.1.0. The [tests](../../functions/tests/cast-visitors.test.ts) reconstruct five static balls of radius 0.5 m. The probes cast rays, 0.25 m balls and vertical capsules with a 0.5 m core and 0.25 m radius. The paths run 12 m along x, back along x, diagonally from y = 0.45 to −0.45 m and forward with a category mask. The shape casts use 5 mm linear slop.
+
+Across the 24 full casts, all 100 targets and initial-hit decisions agreed. The 88 positive hits differed by less than 9 × 10⁻⁸ in fraction, 5.3 × 10⁻⁷ m per obstacle witness coordinate and 5 × 10⁻⁷ per normal component. For the 12 initial hits, Box supplied zero normals and sometimes a witness midpoint. PhysJS kept its unit normals and surface witnesses. Both versions skipped the initial ball in their closest-ray result.
+
+The tests also compare the closest remaining target after ignoring one ID and initial hits, results within a 0.36 clip, immediate stop counts and point, ball, box and filtered capsule overlaps. Native callback order is unspecified. For example, on the reverse ray Box2D visited target 0 first and Box3D visited target 3 first. Compare target sets and final closest hits across engines. Stopping on the first callback can select a different target.
+
 ## Nearest surfaces and local features
 
 Use `projectPoint(world, point, { solid: false })` to find the nearest boundary. By default an interior point projects to itself. The boundary search compares absolute distances to individual colliders, including when a point lies inside several of them. Ties use the smaller handle. This also means it can return a shared surface inside a compound, voxel grid or decomposed mesh.

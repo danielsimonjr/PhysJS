@@ -62,7 +62,10 @@ export class BoxEvents {
     for (const [handle, c] of this.world.colliders.byHandle)
       if (c.body === body) this.edit([handle], { contact });
   }
-  hooks(spatialMix?: (contact: ContactManifold) => ContactMaterial | undefined): StepHooks {
+  hooks(
+    spatialMix?: (contact: ContactManifold) => ContactMaterial | undefined,
+    meshMotion?: (contact: ContactManifold) => ContactMaterial | undefined
+  ): StepHooks {
     const callback = this.preSolve;
     if (!callback && !spatialMix) return { filter: this.accepts };
     // In ordered Box3D, material callbacks run before a subscribed veto.
@@ -79,6 +82,13 @@ export class BoxEvents {
         )
           return true;
         if (spatialMix) {
+          // The explicit Box3D mesh path uses its own per-point mixers
+          // and has no discrete pre-solve veto. CCD is handled separately.
+          const mesh = meshMotion?.(contact);
+          if (mesh) {
+            prepared!.set(contact, mesh);
+            return true;
+          }
           // Separated fresh sphere pairs have no native manifold. Leave
           // possible retained anchors for the patch mixer to resolve.
           const admitted = admitSpatial(this.world, contact, 1e-12);

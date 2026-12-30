@@ -219,7 +219,7 @@ const replay = replayBoxRecording(bytes, {
 })
 ```
 
-Each `BoxMixCallback` receives the two current coefficients and IDs in PhysJS pair order. Use pure symmetric functions. Pair order and call counts may differ, especially with CCD trials. PhysJS calls mixers on eligible nonsensor solver pairs after filtering. Missing bindings use ID `0n` and zero motion. Return finite nonnegative friction. Restitution must be between 0 and 1 inclusive. The example uses the restitution sums from the captures below. Cap larger sums at 1. The default recorded colliders use geometric mean friction and maximum restitution.
+By default each `BoxMixCallback` receives the two current coefficients and IDs in PhysJS pair order. Use pure symmetric functions. Pair order and call counts may differ, especially with CCD trials. PhysJS calls mixers on eligible nonsensor solver pairs after filtering. Missing bindings use ID `0n` and zero motion. Return finite nonnegative friction. Restitution must be between 0 and 1 inclusive. The example uses the restitution sums from the captures below. Cap larger sums at 1. The default recorded colliders use geometric mean friction and maximum restitution.
 
 - In 2D, the sum of both `tangentSpeed` values acts along `[normalY, -normalX]`. A material-ID edit preserves the speed. A full surface edit replaces it. Owned chains have one binding per edge.
 - In 3D, each `tangentVelocity` rotates with the native body, including the correction for any principal mass frame. PhysJS subtracts B’s world velocity from A’s and projects the result onto the contact tangents. This also covers a rotated child collider on a compound.
@@ -542,6 +542,24 @@ const playback = replayBoxRecording(bytes, {
 ```
 
 The [five-lane controls](../../functions/tests/fixtures/fresh-round.csv) put one body of each pair to sleep and move the other transversely at 0.02 m/s. At a 1 cm gap the sphere and mixed pairs stay asleep while a capsule pair wakes. Of two tangent sphere pairs only the accepted one wakes. Frame 3 moves both separated sphere pairs to tangency. The [tests](../../functions/tests/box-fresh-round.test.ts) match all 45 callback invocations by lane and frame, 10 transitions and 57 move slots in creation and loaded runs, including restarts between TypeScript and WASM. Recycling and CCD are off. Differences below floating-point resolution at tangency, solver-generated patches across triangles and callback interleaving between native workers are outside this comparison.
+
+#### Material callbacks across Box3D seams
+
+With `contactCallbacks: 'box'`, replay follows the [Box3D 0.1.0 mesh path](https://github.com/erincatto/box3d/blob/v0.1.0/src/mesh_contact.c#L1092-L1153). It clips the candidate faces first and samples each mixer once per retained point. The mesh or height-field coefficient and ID come first, even when the solid was created earlier. A triangle can provide several samples. The solver averages the sampled coefficients over the retained points.
+
+**This callback mode bypasses discrete `preSolve` for Box3D meshes and height fields.** Use the default `contactCallbacks: 'detection'` if the host must veto individual triangles. Allocation filters and the separate sweep veto still apply in Box mode.
+
+```ts
+const playback = replayBoxRecording(bytes, {
+  contactCallbacks: 'box',
+  contactSubscriptions: 'creation',
+  constraintOrder: 'box',
+  frictionCallback: (_a, surfaceId) => surfaceId === 1n ? 0.5 : 0.25,
+  restitutionCallback: (_a, surfaceId) => surfaceId === 1n ? 0.25 : 0.75,
+});
+```
+
+In the [four-lane captures](../../functions/tests/fixtures/seam-callbacks.csv), a locked box hull and a horizontal capsule each strike a square mesh and a flat height field. The incoming velocity is (4, −2, 0) m/s. At X = −0.5 m on the square, the hull gives material IDs 1, 1, 1, 2 and leaves at (3.125, 0.75, 0) m/s. At +0.5 m the samples are 1, 2, 2, 2 and the velocity becomes (3.375, 1.25, 0) m/s. Both orders recur on reversal. The [TypeScript and WASM tests](../../functions/tests/box-seam-callbacks.test.ts) compare all 140 samples per mixer, including their order within each lane, and all 108 velocity components within 10⁻⁵ m/s. The native run registered a veto that always returned false and observed zero discrete veto calls. With ordinary detection the same veto prevents every impact. This comparison disables CCD and contact recycling. Order between independent pairs may differ.
 
 #### Box3D compound contact lifetime
 

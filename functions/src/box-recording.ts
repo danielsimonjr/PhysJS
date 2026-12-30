@@ -14,7 +14,7 @@ import { AwakeOrder } from './box-awake';
 import { BoxIslands, type BoxBodyEvent, type BoxSleepEvent } from './box-islands';
 import { proxyDiscovery, type BoxProxyState } from './box-proxies';
 export type { BoxProxy, BoxProxyState } from './box-proxies';
-import { boxPatchMixer } from './box-patch';
+import { boxPatchMixer, meshCallbacks } from './box-patch';
 import {
   allocatedContacts,
   recordBoxImpulses,
@@ -270,6 +270,8 @@ export interface BoxReplayOptions {
   readonly contactSubscriptions?: 'detection' | 'creation';
   /** 'box' samples the custom filter once when allocating a solid contact.
    * Box3D samples material before preSolve and skips fresh round gaps.
+   * Its discrete mesh and height-field contacts mix per retained point
+   * and bypass preSolve. Use detection mode to keep a per-triangle veto.
    * Requires ordered constraints and creation-time contact subscriptions. */
   readonly contactCallbacks?: 'detection' | 'box';
   /** 'box' keeps previously solved convex contacts through short axial gaps.
@@ -1615,9 +1617,15 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
     options.explosionScales
   );
   const advance = options.advance ?? step;
+  const nativeMesh =
+    admission &&
+    world.dims === 3 &&
+    (options.preSolve || options.frictionCallback || options.restitutionCallback)
+      ? meshCallbacks(shapeFilters, surfaces, options.frictionCallback, options.restitutionCallback)
+      : undefined;
   const patches =
     world.dims === 3
-      ? boxPatchMixer(shapeFilters, surfaces, mixed, contacts?.separation)
+      ? boxPatchMixer(shapeFilters, surfaces, mixed, contacts?.separation, nativeMesh)
       : undefined;
   const substep: typeof step = (destination, dt, timing) => {
     if (destination === world && wakeContacts) wakeContacts.refresh(() => false);
@@ -1635,11 +1643,11 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
       options.restitutionCallback
     );
     const material = contacts?.separation?.mixer(mix) ?? mix;
+    const motion = nativeMesh && boxMixer(destination, masses.frames, surfaces);
     const reports = events.hooks(
-      admission &&
-        world.dims === 3 &&
-        (options.preSolve || options.frictionCallback || options.restitutionCallback)
-        ? material
+      nativeMesh ? material : undefined,
+      nativeMesh && motion
+        ? (m) => (nativeMesh.handles(destination, m) ? (motion(m) ?? {}) : undefined)
         : undefined
     );
     run(destination, dt, {

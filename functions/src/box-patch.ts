@@ -8,6 +8,7 @@ import {
 } from '@danielsimonjr/mathts-functions';
 import {
   SOLVER_DEFAULTS,
+  VALUE_RULES,
   type BodyHandle,
   type BoxShape,
   type CachedImpulse,
@@ -50,7 +51,7 @@ import { ordered, spatial, validateSpatial } from './dynamics/box-settings';
 import { admitSpatial } from './dynamics/box-spatial';
 import { validateResponse } from './dynamics/contact-response';
 import type { BoxShapeFilter } from './box-filters';
-import type { BoxSurface } from './box-material';
+import type { BoxSurface, BoxMixCallback } from './box-material';
 
 /** Native mesh separation includes a fixed 5 mm surface offset. */
 export const meshRestOffset = 0.005;
@@ -668,6 +669,52 @@ function sameMaterial(a: Face, b: Face) {
   );
 }
 
+function meshOwner(
+  bindings: ReadonlyMap<ColliderHandle, BoxShapeFilter>,
+  surfaces: ReadonlyMap<ColliderHandle, BoxSurface>,
+  mesh: ColliderHandle
+) {
+  const binding = bindings.get(mesh);
+  const child = surfaces.get(mesh)?.compoundChild;
+  if (!binding?.shapeId || (binding.compound && !child)) return;
+  return binding.shapeId + ':' + (child?.ordinal ?? 0);
+}
+
+// Box3D's discrete mesh path dispatches its mixers after point reduction,
+// with the mesh first even when the opposing solid was created earlier.
+export function meshCallbacks(
+  bindings: ReadonlyMap<ColliderHandle, BoxShapeFilter>,
+  surfaces: ReadonlyMap<ColliderHandle, BoxSurface>,
+  friction?: BoxMixCallback,
+  restitution?: BoxMixCallback
+) {
+  return {
+    handles(world: World, contact: ContactManifold) {
+      const { colliderA: a, colliderB: b } = contact;
+      const left = world.colliders.byHandle.get(a)!.shape.type === 'triangle';
+      const right = world.colliders.byHandle.get(b)!.shape.type === 'triangle';
+      return left !== right && meshOwner(bindings, surfaces, left ? a : b) !== undefined;
+    },
+    sample(world: World, face: Face) {
+      const a = face.mesh;
+      const b = face.sign === 1 ? face.contact.colliderB : face.contact.colliderA;
+      const left = world.colliders.byHandle.get(a)!;
+      const right = world.colliders.byHandle.get(b)!;
+      const ia = surfaces.get(a)?.userMaterialId ?? 0n;
+      const ib = surfaces.get(b)?.userMaterialId ?? 0n;
+      const f = friction ? friction(left.friction, ia, right.friction, ib) : face.friction;
+      const r = restitution
+        ? restitution(left.restitution, ia, right.restitution, ib)
+        : face.restitution;
+      if (!VALUE_RULES.nonNegative.test(f))
+        throw new RangeError('invalid contact coefficient friction');
+      if (!VALUE_RULES.unitInterval.test(r))
+        throw new RangeError('invalid contact coefficient restitution');
+      return { friction: f, restitution: r };
+    },
+  };
+}
+
 /** Apply the per-point means after filtering and validating any host mixers.
  * Only registered triangles participate. Manifolds stay separate for
  * warm starts, per-collider events and inspection. */
@@ -675,22 +722,19 @@ export function boxPatchMixer(
   bindings: ReadonlyMap<ColliderHandle, BoxShapeFilter>,
   surfaces: ReadonlyMap<ColliderHandle, BoxSurface>,
   mixed = false,
-  separation?: BoxSeparation
+  separation?: BoxSeparation,
+  meshMix?: ReturnType<typeof meshCallbacks>
 ) {
   return patchMixer(
-    (mesh) => {
-      const binding = bindings.get(mesh);
-      const child = surfaces.get(mesh)?.compoundChild;
-      if (!binding?.shapeId || (binding.compound && !child)) return;
-      return binding.shapeId + ':' + (child?.ordinal ?? 0);
-    },
+    (mesh) => meshOwner(bindings, surfaces, mesh),
     mixed,
     false,
     false,
     undefined,
     mixed,
     mixed,
-    separation
+    separation,
+    meshMix
   );
 }
 
@@ -781,7 +825,8 @@ function patchMixer(
   movingGroups?: ReadonlyMap<string, readonly ColliderHandle[]>,
   recycleSolids = false,
   orderedJoints = false,
-  separation?: BoxSeparation
+  separation?: BoxSeparation,
+  meshMix?: ReturnType<typeof meshCallbacks>
 ) {
   return (
     world: World,
@@ -930,15 +975,16 @@ function patchMixer(
         ? samples(world, active, solve, live, cache, extent, admitted)
         : [];
       if (solve) retain(group, clusters, overrides, live, !!movingGroups, 'mesh:' + key);
-      if (uniform || !clusters.length) continue;
+      if ((uniform && !meshMix) || !clusters.length) continue;
       const points = clusters.flatMap((group) => group.points);
       let friction = 0,
         restitution = 0;
       const belt = [0, 0, 0];
       for (const [index, { face }] of points.entries()) {
         const count = index + 1;
-        friction = mean(friction, face.friction, count);
-        restitution = mean(restitution, face.restitution, count);
+        const surface = meshMix?.sample(world, face) ?? face;
+        friction = mean(friction, surface.friction, count);
+        restitution = mean(restitution, surface.restitution, count);
         for (let i = 0; i < 3; i++) belt[i] = mean(belt[i]!, face.sign * face.belt[i]!, count);
       }
       for (const { contact, sign, localBelt } of group) {

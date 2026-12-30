@@ -1230,10 +1230,43 @@ function biasedDelta(delta: number, impulse: number, gain: number) {
   return gain === 0 ? 0 : delta - (delta + impulse) / (1 + gain);
 }
 
-function solvePlanarRows(rows: Row[]) {
+/** Evaluate two independent scalar projections. The host still scatters
+ * through the normal inertia and mobility paths. */
+export type PairProjector = (left: Row, right: Row, normals: boolean) => void;
+
+function conflict(a: SolverBody, b: SolverBody) {
+  // Include read-after-write hazards through one-way dominance views.
+  return a.slot === b.slot && (takesImpulse(a) || takesImpulse(b));
+}
+
+function independent(a: Row, b: Row) {
+  return (
+    !a.block &&
+    !b.block &&
+    !a.coupled &&
+    !b.coupled &&
+    !conflict(a.a, b.a) &&
+    !conflict(a.a, b.b) &&
+    !conflict(a.b, b.a) &&
+    !conflict(a.b, b.b)
+  );
+}
+
+function solvePlanarRows(rows: Row[], pair?: PairProjector) {
   for (let i = 0; i < rows.length; i++) {
     const row = rows[i]!;
-    if (row.block) {
+    const next = rows[i + 1];
+    if (
+      pair &&
+      next &&
+      row.planar?.gain === undefined &&
+      next.planar?.gain === undefined &&
+      row.planar?.normal === next.planar?.normal &&
+      independent(row, next)
+    ) {
+      pair(row, next, !!row.planar?.normal);
+      i++;
+    } else if (row.block) {
       solveAnchor(row, rows[i + 1]!, rows[i + 2]!, row.block);
       i += 2;
     } else if (row.planar?.gain !== undefined) {
@@ -1252,13 +1285,26 @@ function solvePlanarRows(rows: Row[]) {
   }
 }
 
+function simplePoint(p: PointRows) {
+  return !p.cone && !p.centralPatch && !p.rolling && !p.resistance.length;
+}
+function finishPoint(p: PointRows) {
+  if (!p.cone && !p.frictionAfterMotion) solveTangents(p);
+  if (!p.rollingAfterMotion && (p.rolling || p.resistance.length))
+    sweepResistance(p, rowSpeed, applyResistance);
+}
+
 /** One ordinary sweep can also alternate with reduced-coordinate contacts.
  * The same row objects retain their impulses until final readback. */
-export function rigidSweeps({ joints, points }: SolverBatch) {
+export function rigidSweeps({ joints, points }: SolverBatch, pair?: PairProjector) {
   function solveJoints() {
     for (let i = 0; i < joints.length; i++) {
       const row = joints[i]!;
-      if (row.block) {
+      const next = joints[i + 1];
+      if (pair && next && independent(row, next)) {
+        pair(row, next, false);
+        i++;
+      } else if (row.block) {
         solveAnchor(row, joints[i + 1]!, joints[i + 2]!, row.block);
         i += 2;
       } else project(row, row.lower ?? -Infinity, row.upper ?? Infinity);
@@ -1273,22 +1319,35 @@ export function rigidSweeps({ joints, points }: SolverBatch) {
   let initial = true;
   function sweep() {
     if (planar) {
-      if (initial) solvePlanarRows(planar);
+      if (initial) solvePlanarRows(planar, pair);
       initial = false;
       return;
     }
     solveJoints();
-    for (const p of points) {
+    for (let i = 0; i < points.length; i++) {
+      const p = points[i]!;
       // Box3D executes one soft compression pass per substep, then a hard
       // relaxation after integration. Further passes redistribute the load.
       if (p.centralPatch && !initial) continue;
-      if (p.cone) solveCone(p, p.cone);
-      else {
-        project(p.normal, 0, Infinity);
-        if (!p.frictionAfterMotion) solveTangents(p);
+      const next = points[i + 1];
+      // Two independent bodies may share a fixed support. Keep coupled
+      // rolling blocks, cone projections and shared patches in scalar order.
+      if (
+        pair &&
+        next &&
+        simplePoint(p) &&
+        simplePoint(next) &&
+        independent(p.normal, next.normal)
+      ) {
+        pair(p.normal, next.normal, true);
+        finishPoint(p);
+        finishPoint(next);
+        i++;
+      } else {
+        if (p.cone) solveCone(p, p.cone);
+        else project(p.normal, 0, Infinity);
+        finishPoint(p);
       }
-      if (!p.rollingAfterMotion && (p.rolling || p.resistance.length))
-        sweepResistance(p, rowSpeed, applyResistance);
     }
     initial = false;
   }
@@ -1316,18 +1375,19 @@ export function rigidSweeps({ joints, points }: SolverBatch) {
 }
 
 /** The same ordered projected Gauss-Seidel sweeps run in either execution mode. */
-export function solveRows(batch: SolverBatch) {
+export function solveRows(batch: SolverBatch, pair?: PairProjector) {
   // A worker may own several islands with different budgets. Repartition
   // only jobs that request extra sweeps and keep a single order otherwise.
   const requested = (row: Row): boolean =>
     !!(row.a.extra || row.b.extra || (row.coupled && requested(row.coupled)));
   if (batch.joints.some(requested) || batch.points.some((p) => requested(p.normal))) {
-    for (const island of partition(batch)) solveIsland(island, island.iterations + island.extra);
-  } else solveIsland(batch, batch.iterations);
+    for (const island of partition(batch))
+      solveIsland(island, island.iterations + island.extra, pair);
+  } else solveIsland(batch, batch.iterations, pair);
 }
 
-function solveIsland(batch: SolverBatch, iterations: number) {
-  const solver = rigidSweeps(batch);
+function solveIsland(batch: SolverBatch, iterations: number, pair?: PairProjector) {
+  const solver = rigidSweeps(batch, pair);
   for (let i = 0; i < iterations; i++) solver.sweep();
   const rebound = solver.rebound();
   if (rebound.active) for (let i = 0; i < iterations; i++) rebound.sweep();

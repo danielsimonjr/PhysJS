@@ -1,5 +1,6 @@
 import { disabledSlot } from './world/handles';
 import { BODY_TYPES, type World } from '@danielsimonjr/physjs-core';
+import { applyImpulse, type Row, type PairProjector } from './dynamics/solver';
 import { INTEGRATORS } from './dynamics/integrators';
 import { loadSample, SAMPLE_LAYOUT } from './dynamics/sample';
 import { step, stepWithPhases } from './world/step';
@@ -9,6 +10,7 @@ import { kernelBytes, simdKernelBytes } from './wasm-bytes';
 interface Kernel {
   memory: { buffer: ArrayBuffer };
   start(): number;
+  projectPair(): void;
   velocity(n: number, dt: number, gx: number, gy: number, gz: number): void;
   position(n: number, dt: number): void;
 }
@@ -29,19 +31,32 @@ export interface WasmOptions {
   readonly simd?: 'auto' | 'required' | 'off';
 }
 /** Stepper backed by a WebAssembly instance. */
-export type WasmStepper = typeof step & { readonly simd: boolean };
+export type WasmStepper = typeof step & {
+  readonly simd: boolean;
+  /** Independent constraint pairs projected in the most recent call. */
+  readonly constraintPairs: number;
+};
 
 /**
  * Compiles the embedded AssemblyScript integrator once. Reuse the returned
  * function like step(world, dt). Use step directly if the runtime blocks WASM.
  */
 export function createWasmStepper(options: WasmOptions = {}): WasmStepper {
-  const { velocity, position, simd } = createWasmPhases(options);
-  const advance: typeof step = (world, dt, hooks) => {
-    if (world.integrator !== 'semi-implicit-euler') return step(world, dt, hooks);
-    stepWithPhases(world, dt, velocity, position, hooks);
+  const { velocity, position, simd, projectPair } = createWasmPhases(options);
+  let count = 0;
+  const pair: PairProjector = (a, b, normals) => {
+    projectPair(a, b, normals);
+    count++;
   };
-  return Object.assign(advance, { simd });
+  const advance: typeof step = (world, dt, hooks) => {
+    count = 0;
+    if (world.integrator !== 'semi-implicit-euler') return step(world, dt, hooks);
+    stepWithPhases(world, dt, velocity, position, hooks, undefined, pair);
+  };
+  return Object.defineProperties(advance, {
+    simd: { value: simd, enumerable: true },
+    constraintPairs: { get: () => count, enumerable: true },
+  }) as WasmStepper;
 }
 
 /** Initialize the integration phases with the selected SIMD mode. */
@@ -137,5 +152,36 @@ export function createWasmPhases(options: WasmOptions = {}) {
     if (count) flush();
   }
 
-  return { velocity, position, simd };
+  // The integration scratch space is idle during constraint solving.
+  // Pack each lane into alternating doubles in the same memory page.
+  function pack(row: Row, lane: number, normal: boolean) {
+    data[lane] = row.target;
+    data[lane + 2] = row.impulse;
+    data[lane + 4] = row.mass;
+    data[lane + 6] = row.softness ?? 0;
+    data[lane + 8] = normal ? 0 : (row.lower ?? -Infinity);
+    data[lane + 10] = row.upper ?? Infinity;
+    for (let k = 0; k < 3; k++) {
+      const j = lane + 2 * k;
+      data[j + 12] = row.linear[k]!;
+      data[j + 18] = row.angularA[k]!;
+      data[j + 24] = row.angularB[k]!;
+      data[j + 30] = row.a.v[k]!;
+      data[j + 36] = row.b.v[k]!;
+      data[j + 42] = row.a.w[k]!;
+      data[j + 48] = row.b.w[k]!;
+    }
+  }
+  const projectPair: PairProjector = (a, b, normals) => {
+    pack(a, 0, normals);
+    pack(b, 1, normals);
+    kernel.projectPair();
+    const x = data[2]!,
+      y = data[3]!;
+    applyImpulse(a, x - a.impulse);
+    a.impulse = x;
+    applyImpulse(b, y - b.impulse);
+    b.impulse = y;
+  };
+  return { velocity, position, simd, projectPair };
 }

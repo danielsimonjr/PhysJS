@@ -33,6 +33,7 @@ import {
   mixContactPatches,
   solveRows,
   type StepHooks,
+  type PairProjector,
   type SolvedContact,
   type ContactMaterial,
 } from '../dynamics/solver';
@@ -98,7 +99,8 @@ export function stepWithPhases(
   velocity: typeof step = advanceVelocity,
   position: typeof step = advancePosition,
   hooks?: StepHooks,
-  initiators?: ReadonlySet<BodyHandle>
+  initiators?: ReadonlySet<BodyHandle>,
+  pair?: PairProjector
 ): void {
   const localRates = !initiators && hasIslandSubsteps(world);
   // Heating a second pack can overflow after solving the first. Publish
@@ -108,10 +110,10 @@ export function stepWithPhases(
     (world.joints.clutches && [...world.joints.clutches.values()].some((c) => c.thermal));
   const trial = transactional ? structuredClone(world) : world;
   let report: () => void;
-  if (localRates) report = beginIslandStep(trial, dt, velocity, position, hooks);
+  if (localRates) report = beginIslandStep(trial, dt, velocity, position, hooks, undefined, pair);
   else {
     const pending = beginStep(trial, dt, velocity, position, hooks, initiators);
-    solveRows(pending.batch);
+    solveRows(pending.batch, pair);
     report = pending.finish();
   }
   if (transactional) {
@@ -128,7 +130,8 @@ export function beginIslandStep(
   velocity: typeof step = advanceVelocity,
   position: typeof step = advancePosition,
   hooks?: StepHooks,
-  collision = localDetection(trial, dt, hooks)
+  collision = localDetection(trial, dt, hooks),
+  pair?: PairProjector
 ) {
   const { detection } = collision;
   const selected = selectContacts(trial, detection.manifolds, hooks);
@@ -154,7 +157,7 @@ export function beginIslandStep(
         collisionJobs: 0,
         selected: contacts,
       });
-      solveRows(pending.batch);
+      solveRows(pending.batch, pair);
       pending.finish()();
     }
   );

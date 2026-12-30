@@ -4,12 +4,14 @@ import { scalar } from './common';
 import type { SoftSkin } from './soft-binding';
 import { facetNormal, geometry, sampleSoftSkin, type SoftSkinPoint } from './soft-skin';
 
+/** Intersection with a soft skin. */
 export interface SoftSkinHit extends SoftSkinPoint {
   /** Euclidean distance to the surface, in metres. */
   readonly distance: number;
   readonly normal: readonly number[];
 }
 
+/** Point projected onto a deformable skin. */
 export interface SoftSkinProjection extends SoftSkinHit {
   /** Nonzero winding of an oriented closed surface. Always false for an open surface. */
   readonly inside: boolean;
@@ -86,6 +88,7 @@ export function raycastSoftSkin(
   };
 }
 
+/** Find the nearest point on the face or its boundary. */
 export function nearest(x: number[][], p: number[], n: number[]) {
   const b = onFace(x, p, n);
   if (b) return { b, distance: Math.abs(dot(n, difference(p, x[0]!))) };

@@ -126,6 +126,7 @@ function cap(a: Shell, origin: number[], axis: number[], depth: number, r: numbe
   };
 }
 
+/** Compute the intersection of a soft shell and a ball. */
 export function ballIntersection(a: Shell, center: readonly number[], radius: number) {
   const d = a.source.s.world.dims;
   const origin = [...center];

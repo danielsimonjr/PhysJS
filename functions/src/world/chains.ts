@@ -17,7 +17,9 @@ import { commitChainSegments, getCollider, readMaterial, setColliderMaterial } f
 import { requireSlot } from './handles';
 import { readValue, rejectUnknownKeys, requireRecord } from './validate';
 
+/** Material properties shared by chain segments. */
 export type ChainMaterial = Partial<Record<MaterialFieldName, number>>;
+/** Options for a chain attached to a body. */
 export interface AttachedChainOptions extends SurfaceOptions {
   readonly closed?: boolean;
   /** Optional body-space neighbours for the first and last open endpoints. */
@@ -27,6 +29,7 @@ export interface AttachedChainOptions extends SurfaceOptions {
   readonly materials?: readonly ChainMaterial[];
 }
 
+/** Connectivity of the segments in a chain. */
 export interface ChainTopology {
   /** Closing a chain removes previously configured endpoint ghosts. */
   readonly closed?: boolean;
@@ -68,18 +71,22 @@ export function getChain(world: World, handle: ChainHandle): ChainRecord | undef
   return chain && structuredClone(chain);
 }
 
+/** Check whether a chain handle is live. */
 export function hasChain(world: World, handle: ChainHandle): boolean {
   return world.colliders.chains?.byHandle.has(handle) ?? false;
 }
 
+/** Find the chain that owns a segment collider. */
 export function getParentChain(world: World, segment: ColliderHandle): ChainHandle | undefined {
   return getCollider(world, segment)?.parentChain;
 }
 
+/** List the collider handles of a live chain. */
 export function getChainSegments(world: World, handle: ChainHandle): ColliderHandle[] {
   return [...live(world, handle).handles];
 }
 
+/** List the chains attached to a body. */
 export function getBodyChains(world: World, body: BodyHandle): ChainHandle[] {
   requireSlot(world.bodies, body);
   const result: ChainHandle[] = [];

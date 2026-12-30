@@ -2,6 +2,7 @@ import { eigh } from '@danielsimonjr/mathts-functions';
 import { finite } from './common';
 import type { StructuralMode } from './structure';
 
+/** Compute vibration modes from the mass and stiffness of free coordinates. */
 export function eigenmodes(
   free: readonly number[],
   stiffness: readonly (readonly number[])[],

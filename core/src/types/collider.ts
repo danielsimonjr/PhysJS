@@ -27,8 +27,10 @@ export interface InteractionGroups {
   readonly filter: number;
 }
 
+/** Combination rules for contact materials. */
 export type MaterialRules = Partial<Readonly<Record<MaterialFieldName, CombineRule>>>;
 
+/** Limits that control contact event reporting. */
 export interface ContactEventThresholds {
   /** Report pair forces above this magnitude (N). Omit to opt out. */
   readonly contactForceThreshold?: number;
@@ -119,6 +121,7 @@ export type VoxelSettings = Omit<
   | 'ghostAfter'
 >;
 
+/** Stored voxel grid and its collider associations. */
 export interface VoxelGridRecord {
   readonly body: BodyHandle;
   readonly origin: readonly number[];

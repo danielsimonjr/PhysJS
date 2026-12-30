@@ -13,12 +13,14 @@ export interface GnssReference {
   readonly altitude: number;
 }
 
+/** Geodetic reading from the navigation sensor. */
 export interface GnssSample extends GnssReference {
   readonly time: number;
   /** Antenna velocity resolved in the local east, north and up axes at the fix, m/s. */
   readonly velocityEnu: number[];
 }
 
+/** Magnetic field measurement at the sensor. */
 export interface MagnetometerSample {
   readonly time: number;
   /** Magnetic flux density in instrument axes, tesla. */
@@ -31,6 +33,7 @@ const f = 1 / 298.257223563;
 const e2 = f * (2 - f);
 const rad = Math.PI / 180;
 
+/** Validate the geodetic reference point. */
 export function validateGnssReference(point: GnssReference) {
   fields('WGS84 point', point, ['latitude', 'longitude', 'altitude']);
   const lat = scalar('latitude', point.latitude, 'finite');
@@ -41,6 +44,7 @@ export function validateGnssReference(point: GnssReference) {
   return { lat, lon, h };
 }
 
+/** Build the local geographic frame for a reference point. */
 export function frame(point: GnssReference) {
   const { lat, lon, h } = validateGnssReference(point);
   const sin = Math.sin(lat * rad),

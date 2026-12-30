@@ -26,6 +26,7 @@ import { fields, scalar } from './common';
 import type { SoftMesh } from './soft-mesh';
 import { enclosed, exterior, isClosed, simplex, softPair } from './soft-volume';
 
+/** Material controls for a soft body. */
 export interface SoftMaterial {
   /** Natural frequencies in Hz. Zero disables a family of constraints. */
   readonly edgeHertz?: number;
@@ -43,6 +44,7 @@ export interface SoftMaterial {
   readonly plasticMax?: number;
 }
 
+/** Particle and constraint inputs for a soft body. */
 export interface SoftBodyOptions extends SoftMesh {
   /** Specify one mass convention. Default 1 kg per particle. */
   readonly mass?: number;
@@ -68,6 +70,7 @@ export interface SoftBodyOptions extends SoftMesh {
   >;
 }
 
+/** Connection with a rest length between soft particles. */
 export interface SoftEdge {
   readonly a: number;
   readonly b: number;
@@ -81,6 +84,7 @@ export interface SoftEdge {
   active: boolean;
 }
 
+/** Volume element of a soft mesh. */
 export interface SoftCell {
   readonly nodes: readonly number[];
   readonly restVolume: number;
@@ -161,6 +165,7 @@ export function setSoftMaterial(s: SoftBody, patch: SoftMaterial) {
   s.material = material({ ...s.material, ...patch });
 }
 
+/** Set the target volume factor after validation. */
 export function setSoftVolumeFactor(s: SoftBody, factor: number) {
   scalar('volumeFactor', factor, 'nonNegative');
   if (factor && !s.restVolume)
@@ -377,6 +382,7 @@ function attached(s: SoftBody, i: number) {
   return false;
 }
 
+/** Pin or release a particle by index. */
 export function setSoftPinned(s: SoftBody, i: number, pinned: boolean): void {
   const body = particle(s, i);
   if (bool('pinned', pinned) === (getBodyType(s.world, body) === 'kinematic-position')) return;
@@ -408,6 +414,7 @@ export function attachSoftParticle(s: SoftBody, i: number, body: BodyHandle): Jo
   return h;
 }
 
+/** Detach a particle and report whether the body changed. */
 export function detachSoftParticle(s: SoftBody, i: number): boolean {
   particle(s, i);
   const handle = s.attachments.get(i);
@@ -438,6 +445,7 @@ export function softState(s: SoftBody) {
   return { positions, velocities, mass, center, volume, invertedCells };
 }
 
+/** Restore the original rest geometry of the constraints. */
 export function resetSoftPlasticity(s: SoftBody) {
   for (const e of s.edges) e.restLength = e.originalLength;
 }

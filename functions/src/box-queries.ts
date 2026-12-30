@@ -17,6 +17,7 @@ const planar = [...common, 'collideMover', 'castRayClosest', 'castMover'] as con
 const spatial = [...common, 'castRayClosest', 'castMover', 'collideMover'] as const;
 type Kind = (typeof planar)[number];
 
+/** Look up a query operation for the specified world dimension. */
 export function queryKind(dims: 2 | 3, op: number): Kind | undefined {
   return dims === 2 ? planar[op - 0xe0] : spatial[op - 0xe8];
 }
@@ -57,6 +58,7 @@ interface EvaluatedHit {
   planes?: Plane[];
 }
 
+/** Recorded spatial query and its position in the replay sequence. */
 export interface BoxQuery {
   kind: Kind;
   /** Number of completed native steps before this command, independent of history eviction. */
@@ -254,6 +256,7 @@ function evaluate(
   return { hits };
 }
 
+/** Decode a query command from the Box recording. */
 export function readBoxQuery(
   world: World,
   r: Payload,

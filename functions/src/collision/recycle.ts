@@ -50,6 +50,7 @@ export function setBodyContactRecycling(world: World, body: BodyHandle, enabled:
   }
 }
 
+/** Check whether a body can reuse its previous contacts. */
 export function isBodyContactRecyclingEnabled(world: World, body: BodyHandle): boolean {
   requireSlot(world.bodies, body);
   return !world.solver.freshContacts?.has(body);
@@ -63,6 +64,7 @@ function motion(from: Vec, to: Vec) {
   return { rotation, rotate, move: (p: Vec) => add(position, rotate(sub(p, origin))) };
 }
 
+/** Transport a cached contact manifold to the current poses. */
 export function transport(
   old: CachedManifold,
   nowA: Vec,

@@ -11,6 +11,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- The architecture guides trace a world step, events, snapshots and package boundaries. The API comments distinguish checkpoints from raw snapshots. Run `bun run tools:deps` to refresh the reports.
+- The guides now explain motion queries, sensor readings and rigid step reports.
+
 - The PhysJS website includes the README quick start and a searchable API reference for both packages. Run `bun run docs:site` to build both pages.
 
 - 0.1 milestone, bodies and integration. `@danielsimonjr/physjs-core` has the data tables the engine runs on: `BODY_TYPES` (fourJS's `static`, `dynamic`, `kinematic-position`, `kinematic-velocity`), `BODY_FIELDS` (one struct-of-arrays column per body field, with its default, value rule and role), `INTEGRATOR_CATALOG`, `SHAPES` (`sphere`, `box`, `capsule` with fourJS parameter names), `VALUE_RULES` and `WORLD_DEFAULTS`, plus the `BodyDescriptor`, `World`, `WorldOptions` and shape types. `@danielsimonjr/physjs` has `createWorld` (3D; default gravity is MathTS standard gravity along -Y), `addBody`, `removeBody`, `hasBody`, `bodyCount`, generation-tagged handles (at most `MAX_BODIES` per world), `getPosition`/`getRotation`/`getLinearVelocity`/`getAngularVelocity` with an optional `out`, the matching setters, `getBodyType`, `getMass`, `applyForce`, `applyTorque`, `validateShape` and `step` with semi-implicit Euler (implicit damping, exponential-map orientation update through MathTS quaternions). A dynamic body takes an explicit `mass` and principal `inertia`: mass from shape and density waits on MathTS #378, a full inertia tensor on MathTS #377, and allocation-free stepping on MathTS #375.

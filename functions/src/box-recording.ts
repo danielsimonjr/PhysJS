@@ -74,6 +74,7 @@ import { requireSlot } from './world/handles';
 import { getAxisLocks, setAxisLocks, setDamping, setGravity, sleepBody } from './world/mobility';
 import { step } from './world/step';
 
+/** Continuous impact with additional Box recovery data. */
 export interface BoxContinuousImpact extends ContinuousImpact {
   /** Radius of the centroid proxy used to recover a deferred zero-time impact. */
   readonly recoveryRadius?: number;
@@ -82,6 +83,7 @@ export interface BoxContinuousImpact extends ContinuousImpact {
   readonly shapeIdB?: bigint;
 }
 
+/** Settings for replaying a box recording. */
 export interface BoxReplayOptions {
   /** Clip motion after a recorded frame and resolve contacts on the next frame, or split immediately (default). */
   readonly continuousResponse?: 'deferred' | 'immediate';

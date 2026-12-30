@@ -115,6 +115,7 @@ export function nativeMass(center: number[], tensor: number[]) {
   return { frame: frameOf(center, rotation), inertia };
 }
 
+/** Convert the Box origin pose to the principal frame at the center of mass. */
 export function massPose(frame: BoxBodyFrame | undefined, position: number[], rotation: number[]) {
   if (!frame) return { position, rotation };
   const q = quat(rotation);
@@ -142,6 +143,7 @@ export function getBoxBodyPose(
   };
 }
 
+/** Express a joint anchor and rotation in the principal frame. */
 export function localFrame(
   frame: BoxBodyFrame | undefined,
   p: { anchor: readonly [number, number, number]; q: number[] }
@@ -152,6 +154,7 @@ export function localFrame(
   return { anchor: [anchor[0]!, anchor[1]!, anchor[2]!] as const, q: quaternionMultiply(inv, p.q) };
 }
 
+/** Express a collider offset and orientation in the principal frame. */
 export function localGeometry(
   frame: BoxBodyFrame | undefined,
   dims: 2 | 3,

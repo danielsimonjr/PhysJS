@@ -42,6 +42,7 @@ export interface MultibodySceneJoint {
   };
 }
 
+/** Connect multibody scene participants with a joint. */
 export function createMultibodySceneJoint(
   a: MultibodyScene,
   b: MultibodyScene,
@@ -108,6 +109,7 @@ export function sceneRule(joint: MultibodySceneJoint) {
   return joint[binding].closure;
 }
 
+/** Read the state of a joint in the scene. */
 export function multibodySceneJointState(joint: MultibodySceneJoint): MultibodySceneJointState {
   const { closure, modelA, modelB } = joint[binding];
   return sceneState(

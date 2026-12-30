@@ -21,6 +21,7 @@ const controlKeys = new Set(['limits', 'motor']);
 const motorKeys = new Set(['target', 'speed', 'stiffness', 'damping', 'model', 'maxEffort']);
 const planar = JointAxesMask.LinX | JointAxesMask.LinY | JointAxesMask.AngZ;
 
+/** Validate a joint axis mask for the world dimension. */
 export function checkedMask(world: World, value: number) {
   const mask = world.dims === 2 ? planar : 63;
   if (!Number.isInteger(value) || value < 0 || value > mask || (value & mask) !== value)
@@ -28,6 +29,7 @@ export function checkedMask(world: World, value: number) {
   return value;
 }
 
+/** Check that the joint supports the selected axis. */
 export function checkAxis(world: World, type: string, axis: JointAxis) {
   if (type !== 'generic' && type !== 'spherical')
     throw new RangeError('expected a generic or spherical joint');

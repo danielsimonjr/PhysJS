@@ -132,6 +132,7 @@ function flag(label: string, value: boolean): boolean {
   return value;
 }
 
+/** Validate the membership and filter groups. */
 export function groups(label: string, value: InteractionGroups): InteractionGroups {
   requireRecord(label, value);
   rejectUnknownKeys(label, value, GROUP_KEYS);
@@ -1032,6 +1033,7 @@ export function clearBodyImpulses(world: World, body: BodyHandle) {
   clearContactImpulses(world, (h) => world.colliders.byHandle.get(h)?.body === body);
 }
 
+/** Discard cached impulses for contacts that match the stale collider predicate. */
 export function clearContactImpulses(world: World, stale: (h: ColliderHandle) => boolean) {
   for (const key of world.solver.cache.keys()) {
     const split = key.indexOf(':');

@@ -15,6 +15,7 @@ export {
   type SparseSolveReport,
 } from './sparse-solver';
 
+/** Node in the structural mesh. */
 export interface StructureNode {
   readonly position: readonly number[];
   /** Zero displacement on each selected Cartesian axis. */
@@ -33,16 +34,19 @@ interface ElasticElement {
   readonly density: number;
 }
 
+/** Axial member between two nodes. */
 export interface TrussElement extends ElasticElement {
   readonly type: 'truss';
   readonly area: number;
 }
 
+/** Tetrahedral structural element. */
 export interface TetraElement extends ElasticElement {
   readonly type: 'tetra';
   readonly poisson: number;
 }
 
+/** Geometry, materials and loads for the structure. */
 export interface StructureOptions {
   readonly nodes: readonly StructureNode[];
   readonly elements: readonly (TrussElement | TetraElement)[];
@@ -52,6 +56,7 @@ export interface StructureOptions {
   readonly damping?: number;
 }
 
+/** Dense structural system and its state. */
 export interface Structure {
   readonly type: 'structure';
   readonly stiffness: readonly (readonly number[])[];
@@ -68,6 +73,7 @@ export interface Structure {
   time: number;
 }
 
+/** Sparse structural system and its state. */
 export interface SparseStructure extends Omit<Structure, 'type' | 'stiffness'> {
   readonly type: 'sparse-structure';
   readonly stiffness: CsrMatrix;
@@ -89,6 +95,7 @@ interface TetraData extends ElasticData {
   readonly mu: number;
   readonly lambda: number;
 }
+/** Element types accepted by the structural model. */
 export type StructuralElement = (TrussData | TetraData) & { readonly nodes: readonly number[] };
 type Block = (a: number, b: number, i: number, j: number) => number;
 
@@ -250,6 +257,7 @@ function internal(s: Structure | SparseStructure, u: Float64Array): Float64Array
   return Float64Array.from(s.stiffness, (row) => dot(row, values));
 }
 
+/** Time integration scheme for structural dynamics. */
 export type StructureIntegrator = 'backward-euler' | 'implicit-midpoint';
 
 function solve(
@@ -355,6 +363,7 @@ export function structureEnergy(s: Structure | SparseStructure): {
   return { elastic, kinetic };
 }
 
+/** Stress result for a structural element. */
 export type ElementStress =
   | { type: 'truss'; strain: number; stress: number; force: number }
   | { type: 'tetra'; stress: number[][]; strain: number[][]; vonMises: number };
@@ -388,6 +397,7 @@ export function elementStress(s: Structure | SparseStructure): ElementStress[] {
   });
 }
 
+/** Vibration mode of a constrained structure. */
 export interface StructuralMode {
   /** Natural frequency in Hz. */
   frequency: number;

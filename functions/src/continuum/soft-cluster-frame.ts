@@ -58,6 +58,7 @@ function fit(H: number[][], planar: boolean) {
   };
 }
 
+/** Compute the current frame of a live particle cluster. */
 export function clusterFrame(cluster: SoftCluster) {
   if (!isSoftClusterLive(cluster)) throw new RangeError('expected live soft cluster');
   const { body, particles, mass } = cluster;

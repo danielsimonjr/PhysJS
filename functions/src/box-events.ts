@@ -8,6 +8,7 @@ import type {
 import { pairKey, type StepHooks } from './dynamics/solver';
 import { querySensorOverlaps } from './world/observations';
 
+/** Event types requested for one Box collider. */
 export interface BoxSubscriptions {
   readonly sensor: boolean;
   readonly contact: boolean;
@@ -16,6 +17,7 @@ export interface BoxSubscriptions {
 
 const disabled: BoxSubscriptions = { sensor: false, contact: false, preSolve: false };
 
+/** Track subscriptions and collect event reports during Box replay. */
 export class BoxEvents {
   readonly subscriptions = new Map<ColliderHandle, BoxSubscriptions>();
   readonly reports: { frame: number; event: PairEvent }[] = [];

@@ -2,6 +2,7 @@
 import { takesImpulse } from './partition';
 import { applyImpulse, rowSpeed, type Row } from './solver';
 
+/** Solver controls for contact stiffness, damping and restitution. */
 export interface ContactResponse {
   readonly hertz: number;
   readonly dampingRatio: number;
@@ -12,6 +13,7 @@ export interface ContactResponse {
   readonly frictionAfterMotion?: boolean;
 }
 
+/** Check the ranges of the contact response settings. */
 export function validateResponse(response: ContactResponse) {
   const { hertz, dampingRatio, maxSpeed, restitutionIterations, propagate } = response;
   if (

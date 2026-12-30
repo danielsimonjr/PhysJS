@@ -20,6 +20,7 @@ function spin(angle: Vec, rate: Vec) {
   return add(rate, add(scale(turn, u), scale(cross(angle, turn), v)));
 }
 
+/** Sample link motion for a trajectory with acceleration. */
 export function sampleAcceleration(
   initial: Multibody,
   frames: MultibodyFrame[],

@@ -4,9 +4,12 @@ import { NewtonFailure, residualNorm } from './nonlinear';
 import { SparseSolveError, Triplets, type SparseSolveReport } from './sparse-solver';
 import type { SolidSolveResult, SolidSolverOptions } from './solid';
 
+/** Add a contribution to one entry of a spatial system matrix. */
 export type SpatialAdd = (row: number, column: number, value: number) => void;
+/** Create a matrix assembler and linear solver for the specified size. */
 export type SpatialSystem = (n: number) => { add: SpatialAdd; solve(rhs: number[]): number[] };
 
+/** Factorization controls for a sparse spatial system. */
 export interface SpatialLinearOptions {
   /** Column ordering for the nonsymmetric factorization. Defaults to NATURAL. */
   readonly ordering?: 'NATURAL' | 'MMD_AT_PLUS_A' | 'COLAMD';
@@ -17,18 +20,22 @@ export interface SpatialLinearOptions {
   readonly maxRefinements?: number;
 }
 
+/** Nonlinear and linear solver settings for a sparse spatial model. */
 export interface SparseSpatialSolverOptions extends SolidSolverOptions {
   readonly linear?: SpatialLinearOptions;
 }
+/** Factorization statistics for a sparse linear solve. */
 export interface SpatialLinearReport extends SparseSolveReport {
   /** Combined stored entries of the sparse lower and upper factors, including diagonals. */
   readonly factorNonzeros: number;
 }
+/** Nonlinear solution and reports from the sparse linear solves. */
 export interface SparseSpatialSolveResult extends SolidSolveResult {
   /** One sparse LU report per accepted Newton update. Iterations count triangular solve pairs. */
   readonly linear: readonly SpatialLinearReport[];
 }
 
+/** Allocate a dense tangent matrix and its assembly operations. */
 export function denseTangent(n: number) {
   const matrix = Array.from({ length: n }, () => new Array<number>(n).fill(0));
   const add: SpatialAdd = (i, j, v) => {
@@ -42,6 +49,7 @@ export function denseTangent(n: number) {
   return { add, finish };
 }
 
+/** Collect tangent matrix entries for sparse assembly. */
 export function sparseTangent(n: number) {
   const entries = new Triplets(n);
   return { add: entries.add.bind(entries), finish: () => entries.finish() };
@@ -63,6 +71,7 @@ export const denseSystem: SpatialSystem = (n) => {
 
 // The physical moment tangent, follower loads and angular inertia need a
 // general linear solve. Symmetrization would change the Newton direction.
+/** Configure a sparse system solver and record factorization results. */
 export function sparseSystem(
   options: SpatialLinearOptions,
   reports: SpatialLinearReport[]

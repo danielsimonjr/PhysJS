@@ -8,16 +8,19 @@ import { softPair } from './soft-volume';
 
 const { tolerance } = COLLISION_DEFAULTS;
 
+/** Normal and vertices of a boundary face. */
 export interface Face {
   n: number[];
   x: number[][];
 }
 
+/** Faces and vertices of a solid for overlap tests. */
 export interface Polytope {
   faces: Face[];
   points: number[][];
 }
 
+/** Connected surface with bounds and a representative facet. */
 export interface Shell extends Polytope {
   box: Aabb;
   /** Representative facet with the entire component's host support for filtering. */
@@ -36,6 +39,7 @@ function crossing(a: number[], b: number[], u: number, v: number) {
 
 // Only proper interior crossings suppress a newly detected self-contact.
 // A shared endpoint, coplanar touch or grazing contact still has a normal row.
+/** Check whether two facets pierce each other. */
 export function selfCrossing(a: MovingFacet, b: MovingFacet) {
   function pierces(f: MovingFacet, g: MovingFacet) {
     const n = unit(facetNormal(f.start, [0, 0, 0]));
@@ -59,6 +63,7 @@ export function selfCrossing(a: MovingFacet, b: MovingFacet) {
 
 // Facets of one mesh are contiguous. Only connect vertices within that mesh,
 // even when two different skins happen to use the same particle indices.
+/** Group moving facets into connected components. */
 export function* components(facets: readonly MovingFacet[]) {
   for (let lo = 0, hi = 0; lo < facets.length; lo = hi) {
     const first = facets[lo]!;
@@ -246,6 +251,7 @@ function integrate(patches: Patch[], d: number, origin: number[]) {
   return { point, measure, area, gradient };
 }
 
+/** Integrate geometric moments over a shell. */
 export function shellMoments(a: Shell) {
   const patches = a.faces.map((f) => ({ ...f, fromA: true, weight: 1 }));
   return integrate(patches, a.source.s.world.dims, a.points[0]!);

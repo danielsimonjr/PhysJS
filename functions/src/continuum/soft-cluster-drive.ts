@@ -12,6 +12,7 @@ import type { PreparedClusterJoint } from './soft-cluster-joint';
 
 type Options = PreparedClusterJoint['settings'];
 
+/** Motion and reaction along the free axis of a cluster joint. */
 export interface SoftClusterAxisReaction {
   /** Signed displacement at the start of the step in metres or radians. */
   readonly position: number;
@@ -28,6 +29,7 @@ export interface SoftClusterAxisReaction {
 
 const zero = [0, 0, 0];
 
+/** Measure displacement or rotation on the free axis of a joint. */
 export function freeCoordinate(
   o: Options,
   qa: number[],

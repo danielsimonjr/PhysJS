@@ -14,6 +14,7 @@ export interface CollisionPlane {
   readonly clipVelocity?: boolean;
 }
 
+/** Collision plane with the solver response for that plane. */
 export type SolvedPlane<P extends CollisionPlane = CollisionPlane> = Omit<
   P,
   'normal' | 'push' | 'pushLimit' | 'clipVelocity'
@@ -25,6 +26,7 @@ export type SolvedPlane<P extends CollisionPlane = CollisionPlane> = Omit<
   readonly clipVelocity: boolean;
 };
 
+/** Corrected displacement and results for the individual collision planes. */
 export interface PlaneSolverResult<P extends CollisionPlane = CollisionPlane> {
   readonly delta: number[];
   /** Zero-based index of the converged sweep, or 20 if the sweep limit was reached. */

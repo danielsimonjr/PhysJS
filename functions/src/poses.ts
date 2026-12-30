@@ -15,6 +15,7 @@ export function syncFourTransform(world: World, body: BodyHandle, target: FourTr
   target.rotation.set(q[4 * i + 1]!, q[4 * i + 2]!, q[4 * i + 3]!, q[4 * i]!);
 }
 
+/** Storage for a sequence of poses. */
 export type PoseBuffer = Float32Array<ArrayBuffer>;
 
 /** Two vec4s per instance in caller-supplied order. Never feed this lossy view back into dynamics. */
@@ -69,6 +70,7 @@ export function uploadWebGPU<T>(
   queue.writeBuffer(buffer, 0, poses);
 }
 
+/** Channel for exchanging pose samples. */
 export interface PoseChannel {
   readonly readyState: string;
   readonly bufferedAmount: number;

@@ -39,6 +39,7 @@ interface Frames {
   readonly frameB?: NumericInput;
 }
 
+/** Anchor, joint type and axis controls for a soft cluster joint. */
 export type SoftClusterJointOptions = AnchorOptions &
   (
     | { readonly type: 'spherical' }
@@ -61,6 +62,7 @@ export type SoftClusterJointOptions = AnchorOptions &
       }
   );
 
+/** Connection from a soft cluster to a rigid body or another cluster. */
 export interface SoftClusterJoint {
   readonly cluster: SoftCluster;
   readonly target: BodyHandle | SoftCluster;
@@ -197,6 +199,7 @@ function settings(w: World, o: SoftClusterJointOptions): Settings {
   };
 }
 
+/** Check the registration and endpoints of a cluster joint. */
 export function isSoftClusterJointLive(joint: SoftClusterJoint) {
   return (
     active.has(joint) &&
@@ -207,6 +210,7 @@ export function isSoftClusterJointLive(joint: SoftClusterJoint) {
   );
 }
 
+/** Unregister the joint and report whether the joint was active. */
 export function removeSoftClusterJoint(joint: SoftClusterJoint) {
   return active.delete(joint);
 }
@@ -354,6 +358,7 @@ export function setSoftClusterJointLimits(joint: SoftClusterJoint, limits?: Nume
   update(joint, { ...(motor && { motor }), ...(limits !== undefined && { limits }) });
 }
 
+/** Attach a cluster to a rigid body or a second cluster. */
 export function addSoftClusterJoint(
   cluster: SoftCluster,
   target: BodyHandle | SoftCluster,
@@ -442,4 +447,5 @@ export function prepareClusterJoints(
     return { a, b, settings, joint };
   });
 }
+/** Resolved joint data for the constraint solver. */
 export type PreparedClusterJoint = ReturnType<typeof prepareClusterJoints>[number];

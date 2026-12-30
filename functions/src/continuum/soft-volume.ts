@@ -1,5 +1,6 @@
 import { add, cross, dot, scale, sub } from '../collision/vector';
 
+/** Volume data for a soft body. */
 export interface Volume {
   value: number;
   gradient: number[][];
@@ -62,6 +63,7 @@ export function exterior(cells: readonly (readonly number[])[]): number[][] {
   return [...faces.values()];
 }
 
+/** Check that the oriented faces form a closed surface. */
 export function isClosed(surface: readonly (readonly number[])[]): boolean {
   const balance = new Map<string, number>();
   function count(key: string, sign: number) {
@@ -111,6 +113,7 @@ export function enclosed(positions: number[][], surface: readonly (readonly numb
   return { value, gradient };
 }
 
+/** Return the same key for either ordering of a particle pair. */
 export function softPair(a: number, b: number) {
   return a < b ? a + ',' + b : b + ',' + a;
 }

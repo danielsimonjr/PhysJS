@@ -35,6 +35,7 @@ export class Triplets {
   }
 }
 
+/** Iteration controls for a sparse system. */
 export interface SparseSolverOptions {
   /** Diagonal scaling is enabled by default. */
   readonly preconditioner?: 'jacobi' | 'none';
@@ -45,6 +46,7 @@ export interface SparseSolverOptions {
   readonly maxIterations?: number;
 }
 
+/** Convergence information from a sparse solve. */
 export interface SparseSolveReport {
   readonly converged: boolean;
   readonly reason:
@@ -60,6 +62,7 @@ export interface SparseSolveReport {
   readonly nonzeros: number;
 }
 
+/** Failure of the sparse linear solver. */
 export class SparseSolveError extends RangeError {
   constructor(readonly report: SparseSolveReport) {
     super(
@@ -70,6 +73,7 @@ export class SparseSolveError extends RangeError {
 }
 
 // Extract the free equations and add the diagonal inertia without forming M or K densely.
+/** Combine stiffness and inertia on the free coordinates. */
 export function reduced(s: SparseStructure, spring: number, inertia: number): CsrMatrix {
   const { free, stiffness, mass } = s;
   const index = new Int32Array(stiffness.rows).fill(-1);
@@ -86,6 +90,7 @@ export function reduced(s: SparseStructure, spring: number, inertia: number): Cs
   return entries.finish();
 }
 
+/** Validate solver settings for the system size. */
 export function sparseControls(options: SparseSolverOptions, n: number) {
   fields('sparse solver', options, [
     'preconditioner',
@@ -110,6 +115,7 @@ export function sparseControls(options: SparseSolverOptions, n: number) {
   return { preconditioner, relativeTolerance, absoluteTolerance, maxIterations };
 }
 
+/** Solve for the unconstrained degrees of freedom. */
 export function solveFree(
   s: SparseStructure,
   spring: number,
@@ -178,6 +184,7 @@ export function solveFree(
 
 // Geometric stiffness can make the Newton tangent indefinite. Use the
 // short-recurrence symmetric solver with a positive diagonal congruence DAD.
+/** Solve a sparse tangent system. */
 export function solveTangent(
   matrix: CsrMatrix,
   rhs: number[],

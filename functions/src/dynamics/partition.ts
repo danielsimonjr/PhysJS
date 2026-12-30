@@ -2,10 +2,12 @@ import type { SolverBatch, Row, SolverBody } from './solver';
 
 // A dynamic rotor may have zero inverse translational mass but retain
 // finite angular response. It must still connect the islands it drives.
+/** Check for a body with inverse mass or rotational motion alone. */
 export function takesImpulse(body: SolverBody) {
   return body.inverseMass !== 0 || body.rotationOnly === true;
 }
 
+/** Bodies and constraints in one connected solve group. */
 export interface Island extends SolverBatch {
   extra: number;
   cost: number;

@@ -4,6 +4,7 @@ import { bodyPose, directionToLocal } from '../collision/pose';
 import { getLinearVelocity, getAngularVelocity } from '../world/bodies';
 import { Writer } from './writer';
 
+/** Supported ROS 2 message type. */
 export type Ros2Type =
   | 'rosgraph_msgs/msg/Clock'
   | 'geometry_msgs/msg/Twist'
@@ -16,6 +17,7 @@ export type Ros2Type =
   | 'sensor_msgs/msg/PointCloud2'
   | 'sensor_msgs/msg/JointState';
 
+/** ROS 2 message and its type information. */
 export interface Ros2Message {
   readonly type: Ros2Type;
   /** Acquisition time in nanoseconds, relative to the simulation epoch. */
@@ -77,6 +79,7 @@ function pixelCount(width: number, height: number) {
   return count;
 }
 
+/** Convert simulation time to a ROS 2 clock message. */
 export function ros2Clock(time: number) {
   return encode('rosgraph_msgs/msg/Clock', time, (_, stamp) => stamp());
 }
@@ -95,6 +98,7 @@ export function ros2Imu(frameId: string, sample: ImuSample) {
   });
 }
 
+/** Convert a magnetic field reading to a ROS 2 message. */
 export function ros2MagneticField(
   frameId: string,
   sample: { readonly time: number; readonly magneticField: ArrayLike<number> }
@@ -194,13 +198,16 @@ function cloud(frameId: string, scan: ScanFrame<LidarReturn>, radar: boolean) {
     w.byte(dense ? 1 : 0);
   });
 }
+/** Encode a lidar scan as a ROS 2 message. */
 export function ros2Lidar(frameId: string, scan: ScanFrame<LidarReturn>) {
   return cloud(frameId, scan, false);
 }
+/** Encode radar returns as a ROS 2 message. */
 export function ros2Radar(frameId: string, scan: ScanFrame<RadarReturn>) {
   return cloud(frameId, scan, true);
 }
 
+/** Transform between ROS 2 frames. */
 export interface Ros2Transform {
   readonly parent: string;
   readonly child: string;
@@ -230,6 +237,7 @@ export function ros2Transforms(world: World, links: readonly Ros2Transform[]) {
     }
   });
 }
+/** Encode an odometry sample for ROS 2. */
 export function ros2Odometry(world: World, link: Ros2Transform) {
   return stamped('nav_msgs/msg/Odometry', link.parent, world.time, (w) => {
     frame(w, link.child);
@@ -241,6 +249,7 @@ export function ros2Odometry(world: World, link: Ros2Transform) {
   });
 }
 
+/** Values of the joints at one sample time. */
 export interface Ros2JointSample {
   readonly time: number;
   readonly names: readonly string[];
@@ -248,6 +257,7 @@ export interface Ros2JointSample {
   readonly velocity?: ArrayLike<number>;
   readonly effort?: ArrayLike<number>;
 }
+/** Encode a set of joint readings for ROS 2. */
 export function ros2JointState(frameId: string, sample: Ros2JointSample) {
   return stamped('sensor_msgs/msg/JointState', frameId, sample.time, (w) => {
     const { names } = sample;
@@ -267,6 +277,7 @@ export function ros2JointState(frameId: string, sample: Ros2JointSample) {
   });
 }
 
+/** Convert motion data to a ROS 2 twist message. */
 export function ros2Twist(time: number, linear: ArrayLike<number>, angular: ArrayLike<number>) {
   return encode('geometry_msgs/msg/Twist', time, (w) => {
     vector(w, linear);

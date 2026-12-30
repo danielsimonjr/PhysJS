@@ -16,11 +16,13 @@ interface LinearSystem {
   time: number;
 }
 
+/** Multiply the system matrix by a vector. */
 export function product(matrix: Matrix, x: Float64Array): Float64Array {
   const values = Array.from(x);
   return Float64Array.from(matrix, (row) => dot(row, values));
 }
 
+/** Solve the linear system or advance it over a time step. */
 export function advance(model: LinearSystem, dt?: number, method?: StructureIntegrator): void {
   const { mass, stiffness, damping, free, load } = model;
   const dynamic = dt !== undefined;
@@ -67,6 +69,7 @@ export function advance(model: LinearSystem, dt?: number, method?: StructureInte
   if (dt !== undefined) model.time += dt;
 }
 
+/** Compute the kinetic and elastic energy of a linear system. */
 export function energy(model: LinearSystem): { kinetic: number; elastic: number } {
   const { velocity: v, displacement: u } = model;
   return {

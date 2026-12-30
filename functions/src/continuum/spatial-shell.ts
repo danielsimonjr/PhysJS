@@ -45,11 +45,14 @@ import {
 } from './spatial-system';
 import type { SolidSolverOptions } from './solid';
 
+/** Shell node in three dimensions. */
 export type SpatialShellNode = SpatialNode;
+/** Shell connectivity and optional reference geometry through the thickness. */
 export type SpatialShellElement = ShellOptions['elements'][number] & {
   /** Optional stress-free through-thickness directions in global components, in corner order. */
   readonly directors?: readonly (readonly number[])[];
 };
+/** Mesh and load inputs for a spatial shell. */
 export interface SpatialShellOptions extends Omit<ShellOptions, 'nodes' | 'elements'> {
   readonly elements: readonly SpatialShellElement[];
   readonly nodes: readonly SpatialShellNode[];
@@ -75,6 +78,7 @@ interface Panel {
   elasticity: number[][];
 }
 
+/** State of a three-dimensional shell model. */
 export interface SpatialShell extends SpatialState {
   readonly type: 'spatial-shell';
   readonly elements: readonly Panel[];
@@ -86,6 +90,7 @@ export interface SpatialShell extends SpatialState {
   readonly separationHistory: Float64Array;
 }
 
+/** Computed response of a spatial shell. */
 export interface SpatialShellResponse {
   elastic: number;
   kinetic: number;
@@ -154,9 +159,11 @@ function panel(e: Facet, ref?: PanelReference): Panel {
   };
 }
 
+/** Spatial shell model with a sparse tangent matrix. */
 export interface SparseSpatialShell extends Omit<SpatialShell, 'type'> {
   readonly type: 'sparse-spatial-shell';
 }
+/** Shell response with a sparse tangent matrix. */
 export interface SparseSpatialShellResponse extends Omit<SpatialShellResponse, 'tangent'> {
   tangent: CsrMatrix;
 }
@@ -196,12 +203,15 @@ function initialize(options: SpatialShellOptions, sparse: boolean) {
   };
 }
 
+/** Build the spatial shell and its nodal state. */
 export function createSpatialShell(options: SpatialShellOptions): SpatialShell {
   return { ...initialize(options, false), type: 'spatial-shell' };
 }
+/** Initialize a sparse spatial shell from mesh and material data. */
 export function createSparseSpatialShell(options: SpatialShellOptions): SparseSpatialShell {
   return { ...initialize(options, true), type: 'sparse-spatial-shell' };
 }
+/** Read the rotation of a shell node. */
 export function spatialShellRotation(s: Model, node: number) {
   return spatialRotation(s, node);
 }
@@ -475,6 +485,7 @@ function assemble(
   return { elastic, kinetic, dissipated, internal, elements, interfaces };
 }
 
+/** Evaluate the shell response for the current state. */
 export function spatialShellResponse(
   s: SpatialShell,
   displacement = s.displacement,
@@ -486,6 +497,7 @@ export function spatialShellResponse(
   return { ...assemble(s, displacement, rotation, matrix.add, r, t), tangent: matrix.finish() };
 }
 
+/** Assemble the shell response and sparse tangent matrix. */
 export function sparseSpatialShellResponse(
   s: SparseSpatialShell,
   displacement = s.displacement,
@@ -564,16 +576,19 @@ function law(s: Model): SpatialLaw<ShellResponse> {
   };
 }
 
+/** Solve for the equilibrium of a spatial shell. */
 export function solveSpatialShell(s: SpatialShell, options: SolidSolverOptions = {}) {
   return solveSpatial(s, options, law(s));
 }
 
+/** Advance the spatial shell over a time step. */
 export function stepSpatialShell(s: SpatialShell, dt: number, options: SolidSolverOptions = {}) {
   scalar('dt', dt);
   scalar('time', s.time + dt);
   return solveSpatial(s, options, law(s), dt);
 }
 
+/** Solve for equilibrium of a sparse spatial shell. */
 export function solveSparseSpatialShell(
   s: SparseSpatialShell,
   options: SparseSpatialSolverOptions = {}
@@ -581,6 +596,7 @@ export function solveSparseSpatialShell(
   return solveSparseSpatial(s, options, law(s));
 }
 
+/** Advance a sparse spatial shell by one time step. */
 export function stepSparseSpatialShell(
   s: SparseSpatialShell,
   dt: number,

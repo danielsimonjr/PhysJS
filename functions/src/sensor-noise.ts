@@ -3,6 +3,7 @@ import { defaultRng } from '@danielsimonjr/mathts-functions';
 import type { NumericInput } from '@danielsimonjr/physjs-core';
 import { fields, scalar, vector } from './continuum/common';
 
+/** Noise controls for a sensor reading. */
 export interface SensorNoise<T = number | NumericInput> {
   /** Constant additive offset in measurement units. */
   readonly bias?: T;
@@ -12,12 +13,14 @@ export interface SensorNoise<T = number | NumericInput> {
   readonly randomWalk?: T;
 }
 
+/** Resolved noise settings for a measurement channel. */
 export interface Channel {
   readonly bias: number[];
   readonly standardDeviation: number[];
   readonly randomWalk: number[];
 }
 
+/** Build a scalar or three-component noise channel. */
 export function channel(noise: SensorNoise | undefined, width: 1 | 3): Channel | undefined {
   if (noise === undefined) return;
   fields('noise', noise, ['bias', 'standardDeviation', 'randomWalk']);

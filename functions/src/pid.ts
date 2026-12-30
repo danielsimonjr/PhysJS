@@ -19,7 +19,9 @@ import { getAxisLocks } from './world/mobility';
 import { readWorldRotation } from './world/planar';
 import { readValue, rejectUnknownKeys, requireRecord } from './world/validate';
 
+/** Axes available to the PID controller. */
 export type PidAxis = 'x' | 'y' | 'z' | 'angX' | 'angY' | 'angZ';
+/** Proportional, integral and derivative gains. */
 export interface PidGains {
   readonly kp: number;
   readonly ki: number;
@@ -29,18 +31,21 @@ export interface PidGains {
   /** Symmetric per-sample change in velocity. Omit for no cap. */
   readonly maxCorrection?: number;
 }
+/** Configuration of the PID controller. */
 export interface PidOptions extends PidGains {
   /** In 3D, follow the target quaternion sign up to one full revolution. Default shortest. */
   readonly rotationPath?: 'shortest' | 'quaternion';
   /** Enabled axes. Defaults to all axes in this dimension. */
   readonly axes?: readonly PidAxis[];
 }
+/** Desired state for feedback control. */
 export interface PidTarget {
   readonly position?: NumericInput;
   readonly linearVelocity?: NumericInput;
   readonly rotation?: NumericInput;
   readonly angularVelocity?: NumericInput;
 }
+/** Controller state including accumulated errors. */
 export interface PidController {
   readonly body: BodyHandle;
   readonly rotationPath: 'shortest' | 'quaternion';
@@ -106,6 +111,7 @@ export function createPidController(
   };
 }
 
+/** Select the axes that the controller drives. */
 export function setPidAxes(controller: PidController, enabled: readonly PidAxis[]) {
   controller.axes = axes(controller.dims, enabled);
 }
@@ -122,6 +128,7 @@ export function setPidGains(
     controller.gains[all.indexOf(name)] = { ...gains };
 }
 
+/** Clear accumulated integral errors. */
 export function resetPidIntegrals(controller: PidController, selected?: readonly PidAxis[]) {
   const all = axes(controller.dims);
   for (const name of axes(controller.dims, selected)) controller.integral[all.indexOf(name)] = 0;

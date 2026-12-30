@@ -1,6 +1,7 @@
 import { quaternionRotate } from '@danielsimonjr/mathts-functions';
 import { InvalidDeformation } from './nonlinear';
 
+/** Member connecting spatial nodes. */
 export interface SpatialMember {
   readonly nodes: readonly number[];
   /** Undeformed chord and local X, Y, Z directions in world space. */
@@ -11,6 +12,7 @@ export interface SpatialMember {
   readonly stiffness: number[];
 }
 
+/** Local result for a spatial member. */
 export interface SpatialMemberResult {
   length: number;
   strain: number;
@@ -139,6 +141,7 @@ function localRotation(frame: Vector[], section: Vector[]): Vector {
   });
 }
 
+/** Evaluate a member from displacements and rotations. */
 export function spatialElement(member: SpatialMember, u: Float64Array, rotation: Float64Array) {
   const a = member.nodes[0]!,
     b = member.nodes[1]!;

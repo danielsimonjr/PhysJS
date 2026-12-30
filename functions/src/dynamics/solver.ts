@@ -193,6 +193,7 @@ export const rowSpeed = (row: Row): number =>
   dot(row.angularA, row.a.w) +
   (row.coupled ? rowSpeed(row.coupled) : 0);
 
+/** Apply a constraint impulse to a body. */
 export function applyImpulse(row: Row, amount: number): void {
   if (amount === 0) return;
   const update = (body: SolverBody, angular: Vec, sign: number) => {
@@ -354,6 +355,7 @@ export type ContactMaterial = Partial<Record<MaterialFieldName, number>> & {
   readonly relativeSurfaceVelocity?: readonly number[];
 };
 
+/** Contact data after the constraint solve. */
 export interface SolvedContact {
   /** Offset and local solve duration in seconds for a substepped island. */
   readonly substep?: { readonly offset: number; readonly dt: number };
@@ -391,6 +393,7 @@ export interface JointResponse {
   readonly dampingRatio: number;
 }
 export const cachedConstraintInertia = Symbol('cached world inverse inertia');
+/** Callbacks for the phases of a simulation step. */
 export interface StepHooks {
   /** Internal frame-scoped inverse tensors for native replay. */
   readonly [cachedConstraintInertia]?: ReadonlyMap<BodyHandle, readonly number[]>;
@@ -759,6 +762,7 @@ export function prepareConstraints(
   }
 }
 
+/** Constraints grouped for the solver. */
 export interface SolverBatch {
   readonly iterations: number;
   readonly joints: Row[];

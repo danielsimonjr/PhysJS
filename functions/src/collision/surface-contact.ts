@@ -7,6 +7,7 @@ import { directionToLocal, pointToLocal } from './pose';
 import type { Proxy } from './proxy';
 import { neg } from './vector';
 
+/** Get the faces of a collider for surface contact tests. */
 export function contactFaces(
   world: World,
   c: ColliderRecord,

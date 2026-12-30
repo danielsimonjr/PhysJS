@@ -82,6 +82,7 @@ export interface ArticulatedTrackOptions {
   readonly pinBreakForce?: number;
 }
 
+/** Wheel that guides the articulated track. */
 export interface TrackWheel {
   readonly body: BodyHandle;
   /** A hinge for a rigid mount, or a wheel joint for a sprung mount. */
@@ -90,6 +91,7 @@ export interface TrackWheel {
   readonly radius: number;
 }
 
+/** Pivoting support for a pair of track wheels. */
 export interface TrackBogie {
   readonly body: BodyHandle;
   readonly pivot: JointHandle;
@@ -97,6 +99,7 @@ export interface TrackBogie {
   readonly wheels: readonly [TrackWheel, TrackWheel];
 }
 
+/** Bodies and connections of an articulated track. */
 export interface ArticulatedTrack {
   readonly chassis: BodyHandle;
   readonly pitch: number;
@@ -112,6 +115,7 @@ export interface ArticulatedTrack {
   readonly pins: readonly JointHandle[];
 }
 
+/** State of a joint between track links. */
 export interface TrackPinState {
   readonly connected: boolean;
   /** Current distance in metres between the two pin centres. */
@@ -121,6 +125,7 @@ export interface TrackPinState {
   readonly torque: readonly number[];
 }
 
+/** Measured state of an articulated track. */
 export interface ArticulatedTrackState {
   /** Sprocket rotation relative to the chassis, in rad/s about chassis +X. */
   readonly angularVelocity: number;
@@ -498,6 +503,7 @@ export function setTrackPreload(world: World, wheel: TrackWheel, preload: number
   replaceJoint(world, wheel.axle, { ...joint, restLength: restLength(preload, joint.stiffness) });
 }
 
+/** Current suspension measurements for one track wheel. */
 export interface TrackSuspensionState {
   /** Relative displacement in m and speed in m/s along the outward axis. */
   readonly travel: number;
@@ -513,6 +519,7 @@ export interface TrackSuspensionState {
   readonly force: readonly number[];
 }
 
+/** Read the suspension joint for a wheel in the world. */
 export function getTrackSuspensionState(world: World, wheel: TrackWheel): TrackSuspensionState {
   const joint = mountedJoint(world, wheel);
   const axis = directionToWorld(bodyPose(world, joint.bodyA), joint.localAxisA);
@@ -536,6 +543,7 @@ export function getTrackSuspensionState(world: World, wheel: TrackWheel): TrackS
   };
 }
 
+/** Soil reaction on an articulated track. */
 export interface ArticulatedTrackSoilReaction {
   /** Contact per shoe, in the same order as track.shoes. */
   readonly shoes: readonly SoilContact[];

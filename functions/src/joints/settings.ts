@@ -23,6 +23,7 @@ export function param(
   return readValue(`${row.name}.${name}`, value, schema);
 }
 
+/** Resolve joint travel limits. */
 export function stops(row: JointTypeRecord, values: NumericInput | undefined, continuous = false) {
   if (values === undefined) return {};
   const [lower, upper] = readValue('limits', values, row.params.limits!) as [number, number];
@@ -35,6 +36,7 @@ export function stops(row: JointTypeRecord, values: NumericInput | undefined, co
   return { limits: [lower, upper] as const };
 }
 
+/** Validate the motor settings for the joint. */
 export function motor(
   row: JointTypeRecord,
   speed: number | undefined,
@@ -47,6 +49,7 @@ export function motor(
   return { motor: { speed: speed!, maxEffort: maxEffort! } };
 }
 
+/** Resolve servo controls for the selected joint. */
 export function servo(
   row: JointTypeRecord,
   target: number,
@@ -65,6 +68,7 @@ export function servo(
   return { servo: { target, stiffness, damping, maxEffort } };
 }
 
+/** Build drive settings for multiple axes. */
 export function vectorDrive(world: World, row: JointTypeRecord, d: MotorDrive) {
   const command = (angular: boolean) => {
     const value = angular ? d.angularVelocity : d.linearVelocity;
@@ -85,6 +89,7 @@ export function vectorDrive(world: World, row: JointTypeRecord, d: MotorDrive) {
   return { ...(linearDrive ? { linearDrive } : {}), ...(angularDrive ? { angularDrive } : {}) };
 }
 
+/** Resolve drive settings from a joint descriptor. */
 export function drives(world: World, row: JointTypeRecord, d: JointDescriptor) {
   if (row.linear === 'motor') {
     const v = vectorDrive(world, row, d);
@@ -117,6 +122,7 @@ export function drives(world: World, row: JointTypeRecord, d: JointDescriptor) {
   return motor(row, d.motorSpeed, cap);
 }
 
+/** Check angular limits against the joint definition. */
 export function angularLimits(
   row: JointTypeRecord,
   name: 'steeringLimits' | 'twistLimits',
@@ -130,16 +136,20 @@ export function angularLimits(
   return pair;
 }
 
+/** Target controls for a spherical joint. */
 export type SphericalDrive = Pick<
   JointDescriptor,
   'hertz' | 'dampingRatio' | 'targetRotation' | 'motorVelocity' | 'maxMotorTorque'
 >;
+/** Bounds on spherical joint rotation. */
 export type SphericalLimits = Pick<JointDescriptor, 'coneAngle' | 'twistLimits'>;
+/** Controls for a steering joint. */
 export type SteeringDrive = Pick<
   JointDescriptor,
   'steeringHertz' | 'steeringDampingRatio' | 'maxSteeringTorque'
 >;
 
+/** Resolve frequency settings for the joint. */
 export function frequency(
   row: JointTypeRecord,
   d: Partial<JointDescriptor>,
@@ -154,6 +164,7 @@ export function frequency(
   return { hertz, dampingRatio: ratio ?? 0 };
 }
 
+/** Check the drive for a spherical joint. */
 export function sphericalDrive(row: JointTypeRecord, d: SphericalDrive) {
   const velocity = param(row, d, 'motorVelocity');
   const cap = param(row, d, 'maxMotorTorque')?.[0];
@@ -171,6 +182,7 @@ export function sphericalDrive(row: JointTypeRecord, d: SphericalDrive) {
   };
 }
 
+/** Resolve the rotation limits of a spherical joint. */
 export function sphericalLimits(row: JointTypeRecord, d: SphericalLimits) {
   const coneAngle = param(row, d, 'coneAngle')?.[0];
   if (coneAngle !== undefined && coneAngle > Math.PI)
@@ -182,6 +194,7 @@ export function sphericalLimits(row: JointTypeRecord, d: SphericalLimits) {
   };
 }
 
+/** Validate the drive for a steering joint. */
 export function steeringDrive(row: JointTypeRecord, d: SteeringDrive) {
   const steeringSpring = frequency(row, d, 'steering');
   const maxSteeringTorque = param(row, d, 'maxSteeringTorque')?.[0];
@@ -191,6 +204,7 @@ export function steeringDrive(row: JointTypeRecord, d: SteeringDrive) {
   };
 }
 
+/** Resolve the controls of a mover joint. */
 export function moverDrive(
   row: JointTypeRecord,
   d: Pick<JointDescriptor, 'linearVelocity' | 'maxVelocityForce'>
@@ -214,7 +228,9 @@ const springKeys = [
   'maxSpringTorque',
 ] as const;
 
+/** Spring parameters for a joint. */
 export type JointSpring = Pick<JointDescriptor, (typeof springKeys)[number]>;
+/** Motor settings for a driven joint. */
 export type MotorDrive = Pick<
   JointDescriptor,
   'linearVelocity' | 'angularVelocity' | 'maxMotorForce' | 'maxMotorTorque'
@@ -261,6 +277,7 @@ export function springSettings(row: JointTypeRecord, d: JointSpring, continuous 
   };
 }
 
+/** Validate spring settings against the joint definition. */
 export function checkedSpringSettings(
   row: JointTypeRecord,
   input: JointSpring,
@@ -280,6 +297,7 @@ export function checkedSpringSettings(
   };
 }
 
+/** Collect controls specific to the joint type. */
 export function specialControls(row: JointTypeRecord, world: World, d: JointDescriptor) {
   if (row.linear === 'mover') return { mover: moverDrive(row, d) };
   if (row.linear === 'pogo') {

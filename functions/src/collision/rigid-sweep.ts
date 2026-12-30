@@ -103,6 +103,7 @@ export function castMotion(
   return { motion, box, skin };
 }
 
+/** Evaluate a moving pose at the requested time. */
 export function sample(m: Motion, t: number) {
   if (m.curve) {
     const { center, pose, move, spin } = m.curve.at(t);

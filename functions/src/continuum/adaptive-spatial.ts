@@ -22,9 +22,11 @@ import type {
   AdaptiveStepReport,
 } from './adaptive';
 
+/** Beam or shell model for adaptive spatial integration. */
 export type AdaptiveSpatialModel =
   SpatialBeam | SparseSpatialBeam | SpatialShell | SparseSpatialShell;
 type Model = AdaptiveSpatialModel;
+/** Check whether the adaptive model is a spatial beam or shell. */
 export function isSpatial(s: AdaptiveModel): s is Model {
   return (
     s.type === 'spatial-beam' ||
@@ -76,6 +78,7 @@ function magnitude(q: Float64Array, a: number) {
   return 2 * Math.atan2(Math.hypot(q[i + 1]!, q[i + 2]!, q[i + 3]!), Math.abs(q[i]!));
 }
 
+/** Advance a spatial model with adaptive time steps. */
 export function adaptiveSpatial(
   s: Model,
   dt: number,

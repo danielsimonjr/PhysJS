@@ -14,6 +14,7 @@ import type { StepHooks } from './dynamics/solver';
 import { getBodyType } from './world/bodies';
 import { activeCollider } from './world/handles';
 
+/** Speed limits and solver controls for a Box world. */
 export interface BoxWorldSettings {
   maxLinearSpeed: number;
   contactHertz: number;
@@ -96,6 +97,7 @@ function explode(
   }
 }
 
+/** Manage world settings and body scales during replay. */
 export class BoxWorldControl {
   readonly settings: BoxWorldSettings;
   readonly scales: Map<bigint, number>;

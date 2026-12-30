@@ -14,6 +14,7 @@ function profile(s: Round) {
 // Integrate two canonical regions once. A diagonal scaling preserves axis
 // symmetry, with the second moment in each coordinate scaling quadratically.
 const units = new Map<Round['type'], { volume: number; radial: number; vertical: number }>();
+/** Compute mass properties from the round shape and its density. */
 export function roundMass(s: Round, density: number) {
   let unit = units.get(s.type);
   if (!unit) {
@@ -98,6 +99,7 @@ function raycast(s: Round, o: Vec, d: Vec): LocalHit | undefined {
 export const ROUND_KERNEL: ShapeKernel<Round> = {
   radius: () => 0,
   support,
+  /** Select the support feature that faces the given direction. */
   feature(s, d) {
     const { a, b, norm } = ends(s, d);
     if (norm < 1e-7 && (d[1]! < 0 || s.type === 'cylinder')) {

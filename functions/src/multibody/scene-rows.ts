@@ -33,6 +33,7 @@ import {
   type MultibodyCableState,
 } from './scene-cable';
 
+/** Input description of a scene joint. */
 export interface MultibodySceneJointDescriptor extends Omit<
   MultibodyLoop,
   'type' | 'linkB' | 'length'
@@ -76,6 +77,7 @@ export interface MultibodySceneJointDescriptor extends Omit<
 
 type Kind = MultibodySceneJointDescriptor['type'];
 
+/** Compiled closure rule for a scene constraint. */
 export interface SceneRule extends MultibodyClosure {
   kind: Kind;
   cable?: Cable;
@@ -93,6 +95,7 @@ export interface SceneRule extends MultibodyClosure {
   limitImpulse: number;
 }
 
+/** Measured state of a scene joint. */
 export interface MultibodySceneJointState extends MultibodyLoopState {
   /** Magnitudes of the constrained rotation and relative angular velocity, rad and rad/s. */
   readonly angularError: number;
@@ -123,6 +126,7 @@ export interface MultibodySceneJointState extends MultibodyLoopState {
   };
 }
 
+/** Resolve the drive for the selected joint kind. */
 export function sceneDrive(kind: Kind, drive?: MultibodyDrive) {
   if (kind !== 'revolute' && kind !== 'prismatic')
     throw new TypeError('only revolute and prismatic scene joints accept a drive');
@@ -136,6 +140,7 @@ export function sceneDrive(kind: Kind, drive?: MultibodyDrive) {
 const relativeRotation = (a: MultibodyFrame, b: MultibodyFrame) =>
   quaternionMultiply(quaternionConjugate(a.rotation), b.rotation);
 
+/** Compile a scene joint into a closure rule. */
 export function compileRule(
   d: MultibodySceneJointDescriptor,
   i: number,
@@ -343,6 +348,7 @@ function geometry(r: SceneRule, a: MultibodyFrame, b: MultibodyFrame, frames?: M
   return { state, delta, axis, angular, gradient, path };
 }
 
+/** Evaluate the current state of a scene constraint. */
 export function sceneState(
   r: SceneRule,
   a: MultibodyFrame,
@@ -361,6 +367,7 @@ export function sceneState(
   };
 }
 
+/** Assemble the constraint rows for the scene solve. */
 export function sceneRows(
   model: Multibody,
   frames: MultibodyFrame[],

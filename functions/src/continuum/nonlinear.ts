@@ -9,7 +9,9 @@ import type {
 import { Triplets, solveTangent, sparseControls, type SparseSolveReport } from './sparse-solver';
 import type { Structure } from './structure';
 
+/** Deformation outside the admissible range of the model. */
 export class InvalidDeformation extends RangeError {}
+/** Failure of the nonlinear Newton iteration. */
 export class NewtonFailure extends RangeError {}
 
 interface IncrementLaw<History> {
@@ -31,6 +33,7 @@ interface IncrementLaw<History> {
 }
 
 // Avoid passing large sparse residuals through the engine's argument stack.
+/** Compute the Euclidean norm of the residual vector. */
 export function residualNorm(values: number[]): number {
   if (values.length <= 4096) return Math.hypot(...values);
   let norm = 0;

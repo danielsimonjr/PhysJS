@@ -8,6 +8,7 @@ import { isHalfSpace } from './half-space';
 import { pairSkin } from './skin';
 import { kernelOf } from './shape-kernels';
 
+/** Input batch for a collision worker. */
 export interface CollisionJob {
   readonly id: number;
   readonly pairs: readonly ContactPair[];
@@ -20,6 +21,7 @@ export interface CollisionJob {
 const capacity = COLLISION_DEFAULTS.maxManifoldPoints;
 const stride = 4 + 4 * capacity;
 
+/** Evaluate the pairs in a job and pack the results. */
 export function solveCollisionJob(job: CollisionJob) {
   const values = new Float64Array(stride * job.pairs.length);
   job.pairs.forEach((pair, i) => {
@@ -37,6 +39,7 @@ export function solveCollisionJob(job: CollisionJob) {
   return { id: job.id, values };
 }
 
+/** Decode a worker result for the corresponding collision job. */
 export function readCollisionResult(
   job: CollisionJob,
   values: Float64Array

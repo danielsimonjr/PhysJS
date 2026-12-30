@@ -15,6 +15,7 @@ import {
 } from '../world/colliders';
 import { validateShape } from './shapes';
 
+/** Shared settings for collision surfaces. */
 export type SurfaceOptions = Omit<
   ColliderDescriptor,
   | 'shape'
@@ -26,6 +27,7 @@ export type SurfaceOptions = Omit<
   | 'ghostAfter'
   | 'oneSided'
 >;
+/** Settings for a chain of connected segments. */
 export interface ChainOptions extends SurfaceOptions {
   /** Keep the right side of each directed edge and suppress internal seam contacts. */
   readonly oneSided?: boolean;
@@ -35,6 +37,7 @@ export interface ChainOptions extends SurfaceOptions {
   readonly ghostBefore?: NumericInput;
   readonly ghostAfter?: NumericInput;
 }
+/** Grid and sampling settings for a height field. */
 export interface HeightfieldOptions extends SurfaceOptions {
   /** Local [x,y,z] of the grid origin. Heights are displacements along +y. */
   readonly origin?: NumericInput;

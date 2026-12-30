@@ -62,6 +62,7 @@ function definition(type: Ros2Type) {
   return result;
 }
 
+/** ROS 2 message record for an MCAP stream. */
 export interface Ros2Record {
   readonly topic: string;
   readonly message: Ros2Message;

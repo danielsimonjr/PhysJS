@@ -92,6 +92,7 @@ function probe(c: ColliderRecord, pose: Pose) {
   return;
 }
 
+/** Find rigid colliders that overlap the supplied soft shells. */
 export function rigidRecovery(
   tree: DynamicTree,
   shells: Shell[],

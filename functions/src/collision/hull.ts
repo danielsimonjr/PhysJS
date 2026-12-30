@@ -43,6 +43,7 @@ function support(shape: ConvexPolyhedronShape, d: Vec) {
 }
 
 export const HULL_KERNEL: ShapeKernel<ConvexPolyhedronShape> = {
+  /** Validate the planes of a solid convex hull. */
   check(shape) {
     if (planes(shape).length < 4) throw new RangeError('expected a solid hull');
   },
@@ -50,6 +51,7 @@ export const HULL_KERNEL: ShapeKernel<ConvexPolyhedronShape> = {
   support,
   halfExtents: (shape) =>
     [0, 1, 2].map((i) => shape.vertices.reduce((bound, p) => Math.max(bound, Math.abs(p[i]!)), 0)),
+  /** Find the hull feature that faces the query direction. */
   feature(shape, d) {
     const points = vertices(shape);
     const highest = dot(support(shape, d), d);
@@ -66,6 +68,7 @@ export const HULL_KERNEL: ShapeKernel<ConvexPolyhedronShape> = {
     const angle = (p: number[]) => Math.atan2(dot(y, sub(p, origin)), dot(x, sub(p, origin)));
     return face.sort((a, b) => angle(a) - angle(b));
   },
+  /** Clip a ray against the hull planes. */
   raycast(shape, origin, d) {
     let t = 0,
       exit = Infinity,

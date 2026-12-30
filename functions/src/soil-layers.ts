@@ -10,18 +10,21 @@ export type SoilLayer = { readonly depth: number } & (
   | { readonly materialIndices: readonly number[]; readonly materialIndex?: never }
 );
 
+/** Validate a soil material index against the palette size. */
 export function checkMaterialIndex(i: number, size: number) {
   if (!Number.isInteger(i) || i < 0 || i >= size)
     throw new RangeError('Invalid soil material index');
   return i;
 }
 
+/** Validate and freeze the material index for each soil column. */
 export function materialMap(values: readonly number[], count: number, size: number) {
   const indices = readValue('materialIndices', values, { components: count, rule: 'nonNegative' });
   for (const i of indices) checkMaterialIndex(i, size);
   return Object.freeze(indices);
 }
 
+/** Validate layer depths, material selections and the response model. */
 export function checkLayers({ layers, layerResponse }: SoilOptions, count: number, size: number) {
   if (!layers && layerResponse !== undefined)
     throw new TypeError('layerResponse requires soil layers');
@@ -66,6 +69,7 @@ function stratum(layers: readonly SoilLayer[] | undefined, depth: number) {
 // At nonzero elevation the subtraction (rest - y) can round a contact
 // exactly on an interface into the shallower material. Compare the original
 // elevations for that tie, without widening the interface by a tolerance.
+/** Measure depth below the reference elevation and preserve exact layer boundaries. */
 export function contactDepth(soil: Soil, k: number, y: number) {
   const rest = soil.rest[k]!;
   const d = rest - y;
@@ -83,6 +87,7 @@ function paletteIndex(options: SoilOptions, k: number, i: number) {
   return layer.materialIndex ?? layer.materialIndices[k]!;
 }
 
+/** Find the material index at a given depth in a soil column. */
 export function materialAt(soil: Soil, k: number, depth: number) {
   return paletteIndex(soil.options, k, stratum(soil.options.layers, depth));
 }
@@ -94,6 +99,7 @@ function pressure(m: SoilMaterial, support: number, v: number) {
   return scalar('pressure', Math.max(0, support - (m.damping ?? 0) * v), 'nonNegative');
 }
 
+/** Evaluate the pressure response of one soil material. */
 export function localResponse(m: SoilMaterial, d: number, b: number, rut: number, v: number) {
   if (d <= rut) return { material: m, pressure: 0, rut };
   const support = Math.min(m.elasticStiffness * (d - rut), modulus(m, b) * d ** m.exponent);

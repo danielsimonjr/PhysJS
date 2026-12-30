@@ -11,10 +11,12 @@ import { cross, dot, neg, sub, unit, type Vec } from './vector';
 
 type HalfSpace = HalfSpaceShape | HalfSpace2dShape;
 
+/** Narrow a shape descriptor to a half-space. */
 export function isHalfSpace(shape: ShapeDescriptor): shape is HalfSpace {
   return shape.type === 'halfSpace' || shape.type === 'halfSpace2d';
 }
 
+/** Read the normal of a half-space in local coordinates. */
 export function halfSpaceNormal({ normal }: HalfSpace): number[] {
   const n = [normal[0]!, normal[1]!, normal[2] ?? 0];
   // The largest component is scaled into [-1,1] before squaring. This also
@@ -24,6 +26,7 @@ export function halfSpaceNormal({ normal }: HalfSpace): number[] {
   return unit(n.map((x) => x / size))!;
 }
 
+/** Transform the plane origin and normal into world coordinates. */
 export function planeAt(shape: HalfSpace, pose: Pose) {
   return { origin: pose.position, normal: unit(directionToWorld(pose, halfSpaceNormal(shape)))! };
 }
@@ -78,6 +81,7 @@ export const HALF_SPACE_KERNEL: ShapeKernel<HalfSpace> = {
   halfExtents: (s) => [Infinity, Infinity, s.type === 'halfSpace2d' ? 0 : Infinity],
   support: unbounded,
   feature: unbounded,
+  /** Intersect a ray with the boundary plane. */
   raycast(shape, p, d) {
     const normal = halfSpaceNormal(shape);
     const height = dot(normal, p);

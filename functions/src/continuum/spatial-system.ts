@@ -19,6 +19,7 @@ import {
 import type { FrameNode } from './frame';
 import type { SolidSolverOptions, SolidSolveResult } from './solid';
 
+/** Node with spatial degrees of freedom. */
 export interface SpatialNode extends Omit<FrameNode, 'inertia'> {
   /** Extra isotropic lumped rotary inertia in kg m². */
   readonly inertia?: number;
@@ -28,6 +29,7 @@ export interface SpatialNode extends Omit<FrameNode, 'inertia'> {
   readonly localTorque?: readonly number[];
 }
 
+/** Shared nodal state of spatial structures. */
 export interface SpatialState {
   /** xyz triples in metres. */
   readonly rest: Float64Array;
@@ -54,6 +56,7 @@ function six(name: string, v: unknown) {
   return readValue(name, v, { components: 6, rule: 'finite' });
 }
 
+/** Initialize the spatial degrees of freedom. */
 export function spatialState(
   options: { nodes: readonly SpatialNode[]; gravity?: readonly number[]; damping?: number },
   assemble: (points: number[][], mass: Float64Array) => void
@@ -144,6 +147,7 @@ export function spatialRotation(s: SpatialState, i: number): number[] {
   return rotationVector(orientation(s.rotation, i));
 }
 
+/** Check the state and inputs of a spatial system. */
 export function validateSpatial(
   s: SpatialState,
   displacement: Float64Array,
@@ -211,6 +215,7 @@ function rotationJacobian(r: number[]) {
   return m;
 }
 
+/** Operations that evaluate the response of a spatial model. */
 export interface SpatialLaw<Result> {
   evaluate(
     u: Float64Array,
@@ -231,6 +236,7 @@ export interface SpatialLaw<Result> {
   surface?(u: Float64Array, t: number, add?: SpatialAdd): Float64Array;
 }
 
+/** Solve the spatial system using the supplied response function. */
 export function solveSpatial<Result>(
   s: SpatialState,
   options: SolidSolverOptions,
@@ -440,6 +446,7 @@ export function solveSpatial<Result>(
   return report;
 }
 
+/** Solve the nonlinear spatial system with a sparse linear solver. */
 export function solveSparseSpatial<Result>(
   s: SpatialState,
   options: SparseSpatialSolverOptions,

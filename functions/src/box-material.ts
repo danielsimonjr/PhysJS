@@ -11,6 +11,7 @@ import { sub } from './collision/vector';
 import type { ContactMaterial } from './dynamics/solver';
 import { getBoxBodyPose, type BoxBodyFrame } from './box-mass';
 
+/** Native material identifier and tangential motion of a Box surface. */
 export interface BoxSurface {
   /** Native unsigned 64-bit application identifier. */
   readonly userMaterialId: bigint;
@@ -26,6 +27,7 @@ export interface BoxSurface {
  * collider order and the number of calls can differ between solvers. */
 export type BoxMixCallback = (valueA: number, idA: bigint, valueB: number, idB: bigint) => number;
 
+/** Material properties read from a Box recording. */
 export interface NativeMaterial {
   friction: number;
   restitution: number;
@@ -33,10 +35,12 @@ export interface NativeMaterial {
   surface: BoxSurface;
 }
 
+/** Extract the contact coefficients from a native material. */
 export function coefficients({ friction, restitution, rollingResistance }: NativeMaterial) {
   return { friction, restitution, rollingResistance };
 }
 
+/** Validate the material identifier and velocity for a recorded surface. */
 export function boxSurface(id: bigint, velocity: readonly number[], materialIndex = 0): BoxSurface {
   if (
     typeof id !== 'bigint' ||
@@ -56,6 +60,7 @@ export function boxSurface(id: bigint, velocity: readonly number[], materialInde
   });
 }
 
+/** Associate Box surface data with the colliders in a world. */
 export function bindSurfaces(world: World, initial?: ReadonlyMap<ColliderHandle, BoxSurface>) {
   const map = new Map<ColliderHandle, BoxSurface>();
   for (const [h, s] of initial ?? []) {
@@ -80,6 +85,7 @@ export function bindSurfaces(world: World, initial?: ReadonlyMap<ColliderHandle,
 }
 
 const zero = [0, 0, 0];
+/** Build a contact callback for surface motion and material mixing. */
 export function boxMixer(
   world: World,
   frames: ReadonlyMap<BodyHandle, BoxBodyFrame>,

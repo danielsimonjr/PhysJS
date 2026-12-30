@@ -123,6 +123,7 @@ function targetShapes(
   return result;
 }
 
+/** Prepare continuous collision checks that clip fast bodies after ordinary integration. */
 export function deferredSweeps(
   world: World,
   seconds: number,

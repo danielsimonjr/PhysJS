@@ -6,6 +6,7 @@ import { triangleMesh } from './collision/terrain';
 import { readValue, requireRecord, rejectUnknownKeys } from './world/validate';
 import { add, sub } from './collision/vector';
 
+/** Vertex and face data for a mesh in a robot description. */
 export interface UrdfMesh {
   readonly vertices: readonly NumericInput[];
   /** Flat zero-based triples. Required for triangles and decomposition. */
@@ -16,6 +17,7 @@ export interface UrdfMesh {
   readonly pointRadius?: number;
 }
 
+/** Convert a scaled URDF mesh into collider descriptors. */
 export function meshParts(mesh: UrdfMesh, factors: number[]): ColliderDescriptor[] {
   requireRecord('URDF mesh', mesh);
   rejectUnknownKeys('URDF mesh', mesh, new Set(['vertices', 'indices', 'mode', 'pointRadius']));

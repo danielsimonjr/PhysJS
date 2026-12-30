@@ -6,6 +6,7 @@ import { advance, energy, product } from './linear';
 import { eigenmodes } from './modes';
 import type { StructuralMode, StructureIntegrator } from './structure';
 
+/** Node of a structural frame. */
 export interface FrameNode {
   readonly position: readonly number[];
   /** Restrain translations x, y, z followed by rotations about x, y, z. */
@@ -17,6 +18,7 @@ export interface FrameNode {
   readonly inertia?: readonly number[];
 }
 
+/** Beam connection between frame nodes. */
 export interface BeamElement {
   /** Node indices from the start to the end of the member. */
   readonly nodes: readonly number[];
@@ -33,6 +35,7 @@ export interface BeamElement {
   readonly torsion: number;
 }
 
+/** Geometry, loads and constraints of a frame. */
 export interface FrameOptions {
   readonly nodes: readonly FrameNode[];
   readonly elements: readonly BeamElement[];
@@ -50,6 +53,7 @@ interface BeamData {
   readonly length: number;
 }
 
+/** Assembled frame system and its current state. */
 export interface Frame {
   readonly type: 'frame';
   readonly free: readonly number[];
@@ -206,6 +210,7 @@ export function createFrame(options: FrameOptions): Frame {
   };
 }
 
+/** Solve for the static response of the frame. */
 export function solveFrame(frame: Frame): void {
   advance(frame);
 }
@@ -223,11 +228,13 @@ export function stepFrame(
   advance(frame, dt, method);
 }
 
+/** Compute the vibration modes of the free frame coordinates. */
 export function frameModes(frame: Frame): StructuralMode[] {
   const { free, mass, stiffness } = frame;
   return eigenmodes(free, stiffness, (i, j) => mass[i]![j]!);
 }
 
+/** Return kinetic and elastic energy for the current frame. */
 export function frameEnergy(frame: Frame): { kinetic: number; elastic: number } {
   return energy(frame);
 }

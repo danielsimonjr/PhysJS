@@ -4,6 +4,7 @@ import { vector } from './common';
 import { corners, shape, type Facet } from './shell';
 
 type Directors = readonly (readonly number[])[];
+/** Reference geometry of a shell panel. */
 export interface PanelReference {
   offsets: number[][];
   edge: number[];
@@ -22,12 +23,14 @@ function projected(edge: number[], normal: number[]) {
   return direction(cross(cross(normal, edge), normal));
 }
 
+/** Form a weighted sum of three-component vectors. */
 export function weighted(w: number[], v: number[][]) {
   const out = [0, 0, 0];
   for (let i = 0; i < 4; i++) for (let k = 0; k < 3; k++) out[k]! += w[i]! * v[i]![k]!;
   return out;
 }
 
+/** Construct the reference frame and offsets for one shell panel. */
 export function panelReference(
   e: Facet,
   points: number[][],
@@ -52,6 +55,7 @@ export function panelReference(
   return { offsets, edge, a, b: d.map((axis, i) => cross(axis, a[i]!)), d };
 }
 
+/** Compute the tangent plane from derivatives along the two panel coordinates. */
 export function tangentPlane(ref: PanelReference, dr: number[], ds: number[]) {
   const tr = weighted(dr, ref.offsets);
   const ts = weighted(ds, ref.offsets);
@@ -67,6 +71,7 @@ export function tangentPlane(ref: PanelReference, dr: number[], ds: number[]) {
   };
 }
 
+/** Reference geometry at one sample point of the shell. */
 export interface ReferencePoint {
   /** Covariant components at the midsurface and their first thickness derivatives. */
   initial: number[];
@@ -78,6 +83,7 @@ export interface ReferencePoint {
   upperArea: number;
 }
 
+/** Evaluate the reference geometry at the supplied panel coordinates. */
 export function referencePoint(
   ref: PanelReference,
   n: number[],

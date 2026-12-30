@@ -1,9 +1,11 @@
 // Scratch rows use 13 doubles each. No managed allocations or host imports.
+/** Return the start address of the body buffer. */
 export function start(): usize {
   return __heap_base;
 }
 
 // [v.xyz, force.xyz, inverseMass, gravityScale, damping, w.xyz, angularDamping]
+/** Update packed velocities with gravity over one time step. */
 export function velocity(count: i32, dt: f64, gx: f64, gy: f64, gz: f64): void {
   let p = __heap_base;
   for (let i = 0; i < count; i++, p += 104) {
@@ -35,6 +37,7 @@ export function velocity(count: i32, dt: f64, gx: f64, gy: f64, gz: f64): void {
 }
 
 // [x.xyz, v.xyz] packed at a shorter stride after the solver.
+/** Advance packed positions from the current velocities. */
 export function position(count: i32, dt: f64): void {
   let p = __heap_base;
   for (let i = 0; i < count; i++, p += 48) {

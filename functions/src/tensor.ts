@@ -66,6 +66,7 @@ export function uptMechanics(world: World, body: BodyHandle): UptObservation[] {
   return rows;
 }
 
+/** Rotation measurement for the Universal Physics Tensor representation. */
 export interface UptRotationObservation {
   readonly id:
     'CE-rotational-kinetic-energy' | 'CE-angular-momentum' | 'CE-torque' | 'CE-moment-of-inertia';

@@ -10,6 +10,7 @@ import type { ColliderMassProperties, ShapeDescriptor, World } from '@danielsimo
 import { readWorldVector } from './planar';
 import { readValue, rejectUnknownKeys, requireRecord } from './validate';
 
+/** Identify a polygon or rounded polygon with three vertices. */
 export function planarTriangle(
   shape: ShapeDescriptor
 ): shape is Extract<ShapeDescriptor, { type: 'polygon' | 'roundedPolygon' }> {
@@ -38,6 +39,7 @@ export function firstVertexMass(shape: ShapeDescriptor, density: number) {
 }
 
 const KEYS = new Set(['mass', 'centroid', 'inertia', 'rotation']);
+/** Validate the specified mass or complete collider mass properties. */
 export function readMassOverride(world: World, value: number | ColliderMassProperties) {
   if (typeof value !== 'number') {
     requireRecord('massOverride', value);
@@ -72,6 +74,7 @@ export function readMassOverride(world: World, value: number | ColliderMassPrope
   return { mass, inertia, ...(centroid && { centroid }), ...(rotation && { rotation }) };
 }
 
+/** Build the inertia tensor from the specified principal values and rotation. */
 export function fixedTensor(override: ColliderMassProperties) {
   const [xx, yy, zz] = Array.from(override.inertia);
   if (yy === undefined) return [0, 0, 0, 0, 0, 0, 0, 0, xx!];

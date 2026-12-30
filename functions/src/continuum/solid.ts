@@ -14,8 +14,10 @@ import {
   type StructureOptions,
 } from './structure';
 
+/** Constitutive parameters for solid elements. */
 export type SolidMaterial = 'neo-hookean' | 'stvk';
 
+/** Mesh and material inputs for a solid. */
 export interface SolidOptions extends StructureOptions {
   /** Compressible neo-Hookean (default) or Saint Venant–Kirchhoff tetrahedra. */
   readonly material?: SolidMaterial;
@@ -27,6 +29,7 @@ export interface Solid extends Omit<Structure, 'type' | 'stiffness'> {
   readonly material: SolidMaterial;
 }
 
+/** Solid model with sparse system matrices. */
 export interface SparseSolid extends Omit<Solid, 'type'> {
   readonly type: 'sparse-solid';
 }
@@ -39,6 +42,7 @@ function validateSolid(options: SolidOptions) {
   return { material, mesh };
 }
 
+/** Initialize the dense solid model from its material and mesh. */
 export function createSolid(options: SolidOptions): Solid {
   const { material, mesh } = validateSolid(options);
   // Share mesh validation, shape gradients, gravity and lumped mass with linear structures.
@@ -46,12 +50,14 @@ export function createSolid(options: SolidOptions): Solid {
   return { ...state, type: 'solid', material };
 }
 
+/** Initialize the sparse solid model from its material and mesh. */
 export function createSparseSolid(options: SolidOptions): SparseSolid {
   const { material, mesh } = validateSolid(options);
   const { stiffness: _linear, ...state } = createSparseStructure(mesh);
   return { ...state, type: 'sparse-solid', material };
 }
 
+/** Local response of one solid element. */
 export type SolidElementResponse =
   | { type: 'truss'; strain: number; stress: number; force: number }
   | {
@@ -66,6 +72,7 @@ export type SolidElementResponse =
       stress: number[][];
     };
 
+/** Response of the dense solid model. */
 export interface SolidResponse {
   elastic: number;
   /** Gradient of the stored energy in N. */
@@ -75,6 +82,7 @@ export interface SolidResponse {
   elements: SolidElementResponse[];
 }
 
+/** Response of the sparse solid model. */
 export interface SparseSolidResponse extends Omit<SolidResponse, 'tangent'> {
   /** Full Cartesian tangent in N/m, including supported axes. */
   tangent: CsrMatrix;
@@ -242,6 +250,7 @@ export function sparseSolidResponse(
   return { ...result, tangent: entries.finish() };
 }
 
+/** Controls for the solid equilibrium solver. */
 export interface SolidSolverOptions {
   /** Equal load increments in statics, equal time increments in dynamics. Defaults to 1. */
   readonly steps?: number;
@@ -253,6 +262,7 @@ export interface SolidSolverOptions {
   readonly absoluteTolerance?: number;
 }
 
+/** Result of a solid equilibrium calculation. */
 export interface SolidSolveResult {
   /** Total accepted Newton corrections. */
   iterations: number;
@@ -296,10 +306,12 @@ export function solidModes(s: Solid): StructuralMode[] {
   return eigenmodes(s.free, tangent, (i, j) => (i === j ? s.mass[Math.floor(i / 3)]! : 0));
 }
 
+/** Controls for the sparse solid solver. */
 export interface SparseSolidSolverOptions extends SolidSolverOptions {
   /** Inner MINRES controls, separate from the outer Newton convergence tolerances. */
   readonly linear?: SparseSolverOptions;
 }
+/** Result of a sparse solid calculation. */
 export interface SparseSolidSolveResult extends SolidSolveResult {
   /** One residual report per accepted Newton correction, in chronological order. */
   readonly linear: readonly SparseSolveReport[];
@@ -324,6 +336,7 @@ function solveSparse(
   ).report;
 }
 
+/** Find the equilibrium of a sparse solid. */
 export function solveSparseSolid(
   s: SparseSolid,
   options: SparseSolidSolverOptions = {}
@@ -331,6 +344,7 @@ export function solveSparseSolid(
   return solveSparse(s, options);
 }
 
+/** Advance a sparse solid by one time step. */
 export function stepSparseSolid(
   s: SparseSolid,
   dt: number,

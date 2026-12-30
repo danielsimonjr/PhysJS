@@ -4,6 +4,7 @@ import { MAX_BODIES } from '../world/handles';
 import { readValue } from '../world/validate';
 import { scalar } from './common';
 
+/** Particle positions and connectivity of a soft body. */
 export interface SoftMesh {
   /** Particle positions in world coordinates. */
   readonly positions: readonly NumericInput[];
@@ -34,6 +35,7 @@ function point(p: NumericInput, dims: number) {
   return readValue('point', p, { components: dims, rule: 'finite' });
 }
 
+/** Generate a rope between two endpoints with the given particle count. */
 export function softRope(start: NumericInput, end: NumericInput, particles: number): SoftMesh {
   const dims = dimension(start);
   const a = point(start, dims),

@@ -26,6 +26,7 @@ export interface CohesiveLaw extends CohesiveInterface {
   readonly failure: number;
 }
 
+/** State at a point on a cohesive interface. */
 export interface CohesivePoint {
   /** Weight in reference m². */
   area: number;
@@ -46,6 +47,7 @@ export interface CohesivePoint {
   dissipated: number;
 }
 
+/** Computed response of a cohesive interface. */
 export interface CohesiveResponse {
   lower: number;
   upper: number;
@@ -71,6 +73,7 @@ function halfThickness(e: Panel) {
   return -e.section.layers[0]!.bottom;
 }
 
+/** Validate interface definitions against the model. */
 export function cohesiveInterfaces(
   input: readonly CohesiveInterface[] = [],
   panels: Panel[],
@@ -136,6 +139,7 @@ function dot(a: number[], b: number[]) {
   return a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!;
 }
 
+/** Compute the remaining cohesive fraction from the peak opening. */
 export function cohesiveRemaining({ onset, failure }: CohesiveLaw, peak: number) {
   return peak <= onset
     ? 1
@@ -199,6 +203,7 @@ function separation(law: CohesiveLaw, gap: number[], mean: number[]) {
 
 // Instantaneous openings for peak localization. These must remain available
 // during unloading, when the stored history already exceeds the current gap.
+/** Evaluate separation at the sample points of each cohesive interface. */
 export function cohesiveOpenings(s: {
   interfaces: readonly CohesiveLaw[];
   elements: readonly Panel[];
@@ -281,6 +286,7 @@ function constitutive(law: CohesiveLaw, gap: number[], mean: number[], old: numb
   return { point, gradient, hessian };
 }
 
+/** Assemble the contributions of a cohesive law. */
 export function assembleCohesive(
   law: CohesiveLaw,
   panels: readonly Panel[],

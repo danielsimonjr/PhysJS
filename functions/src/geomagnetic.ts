@@ -12,14 +12,17 @@ import {
 } from './navigation';
 import { coefficients } from './wmm2025';
 
+/** Model inputs for a geomagnetic field calculation. */
 export type MagneticModel =
   { readonly type: 'wmm2025'; readonly decimalYear: number } | { readonly type: 'dipole' };
 
+/** Magnetic field expressed in geographic coordinates. */
 export interface GeographicMagneticField {
   readonly reference: GnssReference;
   readonly model: MagneticModel;
 }
 
+/** Directional and strength components of the magnetic field. */
 export interface MagneticElements {
   readonly north: number;
   readonly east: number;

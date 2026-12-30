@@ -25,10 +25,12 @@ import type {
 import { Triplets } from './sparse-solver';
 import type { StructuralElement, TetraElement } from './structure';
 
+/** Inputs for a tetrahedral model with finite plastic deformation. */
 export interface FinitePlasticOptions extends Omit<PlasticOptions, 'elements'> {
   readonly elements: readonly (TetraElement & PlasticMaterial)[];
 }
 
+/** Plastic metric and internal state retained between load steps. */
 export interface FinitePlasticHistory {
   /** Symmetric inverse right plastic metric Fp^-1 Fp^-T in reference axes. */
   readonly inversePlasticMetric: readonly (readonly number[])[];
@@ -36,14 +38,17 @@ export interface FinitePlasticHistory {
 }
 
 type Tetra = Extract<StructuralElement, { type: 'tetra' }>;
+/** Solid with finite plastic deformation and element history. */
 export interface FinitePlastic extends Omit<Plastic, 'history' | 'type' | 'elements'> {
   readonly type: 'finite-plastic';
   readonly elements: readonly Tetra[];
   history: readonly FinitePlasticHistory[];
 }
+/** Finite plasticity model with a sparse tangent matrix. */
 export interface SparseFinitePlastic extends Omit<FinitePlastic, 'type'> {
   readonly type: 'sparse-finite-plastic';
 }
+/** Response and updated history of one tetrahedral element. */
 export interface FinitePlasticElementResponse extends FinitePlasticHistory {
   readonly type: 'tetra';
   /** Current/reference volume and deformation gradient. */
@@ -62,6 +67,7 @@ export interface FinitePlasticElementResponse extends FinitePlasticHistory {
   /** Equivalent plastic strain added in this trial. */
   increment: number;
 }
+/** Energy and assembled response of a finite plasticity model. */
 export interface FinitePlasticResponse {
   /** Recoverable energy, stored hardening and cumulative dissipation in J. */
   elastic: number;
@@ -71,6 +77,7 @@ export interface FinitePlasticResponse {
   tangent: number[][];
   elements: FinitePlasticElementResponse[];
 }
+/** Assembled plastic response with a sparse tangent matrix. */
 export interface SparseFinitePlasticResponse extends Omit<FinitePlasticResponse, 'tangent'> {
   tangent: CsrMatrix;
 }
@@ -97,9 +104,11 @@ function initialize(
   }));
   return { ...rest, elements, history };
 }
+/** Initialize the solid and the plastic history of its elements. */
 export function createFinitePlastic(options: FinitePlasticOptions): FinitePlastic {
   return { ...initialize(options, createPlastic), type: 'finite-plastic' };
 }
+/** Initialize a sparse model for finite plastic deformation. */
 export function createSparseFinitePlastic(options: FinitePlasticOptions): SparseFinitePlastic {
   return { ...initialize(options, createSparsePlastic), type: 'sparse-finite-plastic' };
 }
@@ -360,6 +369,7 @@ export function finitePlasticResponse(
 ) {
   return dense(s, displacement, s.history);
 }
+/** Assemble the element response and sparse tangent matrix. */
 export function sparseFinitePlasticResponse(
   s: SparseFinitePlastic,
   displacement: Float64Array = s.displacement
@@ -425,20 +435,24 @@ function solveSparse(
   return report;
 }
 
+/** Solve for equilibrium with finite plastic deformation. */
 export function solveFinitePlastic(s: FinitePlastic, options: SolidSolverOptions = {}) {
   return solve(s, options);
 }
+/** Solve for equilibrium with a sparse plastic tangent matrix. */
 export function solveSparseFinitePlastic(
   s: SparseFinitePlastic,
   options: SparseSolidSolverOptions = {}
 ) {
   return solveSparse(s, options);
 }
+/** Advance a finite plasticity model by one time step. */
 export function stepFinitePlastic(s: FinitePlastic, dt: number, options: SolidSolverOptions = {}) {
   scalar('dt', dt);
   scalar('time', s.time + dt);
   return solve(s, options, dt);
 }
+/** Advance a sparse finite plasticity model by one time step. */
 export function stepSparseFinitePlastic(
   s: SparseFinitePlastic,
   dt: number,

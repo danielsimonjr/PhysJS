@@ -35,6 +35,7 @@ interface BlobEntry {
   data: DataView;
 }
 
+/** Identifiers for a shape in a recorded Box query. */
 export interface BoxQueryTag {
   readonly key: bigint;
   readonly id: bigint;
@@ -336,6 +337,7 @@ function spatial(
   return parts.map((part, i) => ({ ...part, ...instance.material(cells[Math.floor(i / 2)]!) }));
 }
 
+/** Read the shape geometry from the binary box representation. */
 export function boxGeometry(
   r: Reader,
   op: number,

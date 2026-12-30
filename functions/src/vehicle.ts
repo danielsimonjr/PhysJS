@@ -11,7 +11,13 @@ import { raycast, type QueryFilter } from './collision/queries';
 import { COMBINERS } from './dynamics/solver';
 import { PendingLoads, requireEnabledChassis } from './dynamics/pending-loads';
 import { checkTireRadius, prepareTMeasy, radialForce } from './tmeasy';
-import { envelopeContact, tireFrame, type TireEnvelopeContact } from './tire-envelope';
+import { solveTread, type VehicleTreadState } from './vehicle-tread';
+import {
+  checkStripCount,
+  envelopeContact,
+  tireFrame,
+  type TireEnvelopeContact,
+} from './tire-envelope';
 import {
   commandRack,
   heading as wheelHeading,
@@ -46,6 +52,7 @@ export {
   type VehicleSuspensionState,
 } from './vehicle-suspension';
 
+export type { VehicleTreadState, VehicleTreadStrip } from './vehicle-tread';
 export type { VehicleCardan, VehicleCardanOptions, VehicleCardanState } from './vehicle-cardan';
 
 export type { VehicleSuspensionStops, VehicleStopState } from './vehicle-stops';
@@ -98,6 +105,8 @@ export interface VehicleOptions {
   readonly tire?: TireModel;
   /** TMeasy terrain sampling. Envelope uses a world-vertical disc profile. Default ray. */
   readonly tireContact?: 'ray' | 'envelope';
+  /** Equal-width lateral TMeasy elements (1–64). Requires envelope contact and explicit integration. */
+  readonly treadStrips?: number;
   /** TMeasy slip and rolling moment sampled at entering speeds or solved implicitly (default). */
   readonly tireIntegration?: 'explicit' | 'implicit';
   /** Optional physical wheel carriers. Without these, suspension is massless. */
@@ -173,6 +182,8 @@ export interface VehicleWheel {
   readonly tire?: TireForces;
   /** Sampled profile and load shares when using envelope contact. */
   readonly envelope?: TireEnvelopeContact;
+  /** Per-strip envelope samples, loads and their hub moment for a width-resolved tread. */
+  readonly tread?: VehicleTreadState;
 }
 
 /** Measurements from the vehicle simulation. */
@@ -188,7 +199,7 @@ export interface VehicleTelemetry {
 export interface VehicleState {
   readonly wheelSpeeds: readonly number[];
   readonly wheelAngles: readonly number[];
-  /** TMeasy only. Four longitudinal/lateral tread deflections in m. */
+  /** TMeasy only. One longitudinal/lateral displacement pair (m) per wheel and strip, wheel first. */
   readonly bristles?: readonly number[];
 }
 
@@ -211,7 +222,10 @@ export function setVehicleState(vehicle: Vehicle, state: VehicleState): void {
     ...(vehicle.state.bristles ? ['bristles'] : []),
   ]);
   const bristles = vehicle.state.bristles
-    ? readValue('bristles', state.bristles, { components: 8, rule: 'finite' })
+    ? readValue('bristles', state.bristles, {
+        components: vehicle.state.bristles.length,
+        rule: 'finite',
+      })
     : undefined;
   const vector = (key: keyof VehicleState) =>
     readValue(key, state[key], { components: 4, rule: 'finite' });
@@ -269,6 +283,7 @@ export function createVehicle(world: World, chassis: BodyHandle, options: Vehicl
     'gears',
     'tire',
     'tireContact',
+    'treadStrips',
     'tireIntegration',
     'suspension',
     'camber',
@@ -318,6 +333,11 @@ export function createVehicle(world: World, chassis: BodyHandle, options: Vehicl
       (options.tireIntegration !== 'explicit' && options.tireIntegration !== 'implicit'))
   )
     throw new RangeError('expected explicit or implicit TMeasy integration');
+  if (options.treadStrips !== undefined) {
+    checkStripCount(options.treadStrips);
+    if (options.tireContact !== 'envelope' || options.tireIntegration !== 'explicit')
+      throw new RangeError('treadStrips requires envelope contact and explicit tire integration');
+  }
   if (options.tireContact === 'envelope') scalar('squared radius', options.radius ** 2);
   if (options.suspension !== undefined && options.tire?.model !== 'tmeasy')
     throw new RangeError('unsprung suspension requires a TMeasy tire');
@@ -342,7 +362,9 @@ export function createVehicle(world: World, chassis: BodyHandle, options: Vehicl
     const state = {
       wheelSpeeds: initialSpeeds(world, chassis, options),
       wheelAngles: new Float64Array(4),
-      ...(tire.model === 'tmeasy' && { bristles: new Float64Array(8) }),
+      ...(tire.model === 'tmeasy' && {
+        bristles: new Float64Array(8 * (options.treadStrips ?? 1)),
+      }),
     };
     return Object.freeze({
       chassis,
@@ -507,6 +529,14 @@ function roadMotion(world: World, o: VehicleOptions, hit: RayHit, envelope?: Tir
   return { road, conveyor, friction, inverse };
 }
 
+interface SolvedWheel {
+  report: VehicleWheel & { angle: number; angularSpeed: number };
+  couple: readonly number[];
+  reaction: readonly number[];
+  bristles: ArrayLike<number>;
+  loadedBody: BodyHandle;
+}
+
 function inertialWheels(
   world: World,
   vehicle: Vehicle,
@@ -541,7 +571,7 @@ function inertialWheels(
     ...(suspension && { predicate: (_, c) => !suspension.has(c.body) }),
   };
   // Calculate all four contacts before adding loads or changing wheel state.
-  const solved = wheels.map((wheel, i) => {
+  const solved = wheels.map((wheel, i): SolvedWheel => {
     const { anchor, steering, speed, share, brakeShare } = wheel;
     const inertia = scalar('reflected wheel inertia', o.wheelInertia! + reflected * share);
     const initial = state.wheelSpeeds[i]!;
@@ -560,6 +590,67 @@ function inertialWheels(
     const mount = pointToWorld(pose, anchor);
     const loadedBody = strut?.body ?? chassis;
     const hub = strut ? getPosition(world, strut.body) : undefined;
+    if (o.treadStrips !== undefined && model.model === 'tmeasy') {
+      const stride = 2 * o.treadStrips;
+      const { tread, contact, tire, couple, rollingTorque, bristles } = solveTread({
+        world,
+        body: loadedBody,
+        model,
+        options: o,
+        center: hub ?? add(mount, scale(down, o.restLength)),
+        axle,
+        down,
+        initial,
+        dt,
+        filter,
+        memory: state.bristles!.subarray(stride * i, stride * (i + 1)),
+        ...(strut &&
+          hub && {
+            compression: strutTarget(world, strut, o.restLength) - dot(sub(hub, mount), down),
+          }),
+        surface: (e) => roadMotion(world, o, e.hit, e),
+      });
+      // Each strip contributes its own traction lever and rolling torque.
+      // Apply the brake once to the shared angular momentum.
+      const { angularSpeed, brakeTorque } = wheelSpin(
+        initial,
+        driveTorque + tread.axleTorque,
+        service,
+        0,
+        dt,
+        inertia
+      );
+      const angle = state.wheelAngles[i]! + dt * angularSpeed;
+      const reaction = add(couple, scale(axle, (-o.wheelInertia! * (angularSpeed - initial)) / dt));
+      if (![angle, angularSpeed, brakeTorque, ...reaction].every(Number.isFinite))
+        throw new RangeError('wheel dynamics overflow');
+      const tie = strut?.tieRod;
+      const roadSteeringTorque =
+        tie && contact
+          ? steeringMoment(upright, tie, tread.center, contact.force, tread.moment)
+          : 0;
+      scalar('kingpin moment', roadSteeringTorque, 'finite');
+      return {
+        report: {
+          anchor,
+          steering,
+          speed,
+          driveTorque,
+          contact,
+          angularSpeed,
+          angle,
+          brakeTorque,
+          rollingTorque,
+          tread,
+          ...(tire && { tire }),
+          ...(tie && { roadSteeringTorque }),
+        },
+        bristles,
+        reaction,
+        couple,
+        loadedBody,
+      };
+    }
     const useEnvelope = o.tireContact === 'envelope' && model.model === 'tmeasy';
     const sampled =
       useEnvelope && down[1]! < -1e-6
@@ -736,16 +827,23 @@ function inertialWheels(
   for (const { report, reaction, couple, loadedBody } of solved) {
     if (report.contact) {
       const { hit, force } = report.contact;
-      const supports = report.envelope?.supports ?? [{ hit, weight: 1 }];
-      for (const { hit: point, weight } of supports) {
-        loads.contact(
-          loadedBody,
-          point.body,
-          weight === 1 ? force : scale(force, weight),
-          point.point
-        );
-        if (getBodyType(world, point.body) === 'dynamic')
-          loads.add(point.body, [0, 0, 0], weight === 1 ? neg(couple) : scale(couple, -weight));
+      const patches = report.tread?.strips ?? [{ force, couple, envelope: report.envelope }];
+      for (const patch of patches) {
+        const supports = patch.envelope?.supports ?? [{ hit, weight: 1 }];
+        for (const { hit: point, weight } of supports) {
+          loads.contact(
+            loadedBody,
+            point.body,
+            weight === 1 ? patch.force : scale(patch.force, weight),
+            point.point
+          );
+          if (getBodyType(world, point.body) === 'dynamic')
+            loads.add(
+              point.body,
+              [0, 0, 0],
+              weight === 1 ? neg(patch.couple) : scale(patch.couple, -weight)
+            );
+        }
       }
     }
     loads.add(loadedBody, [0, 0, 0], reaction);
@@ -755,7 +853,7 @@ function inertialWheels(
     const { angle, angularSpeed } = report;
     state.wheelSpeeds[i] = angularSpeed;
     state.wheelAngles[i] = angle;
-    state.bristles?.set(bristles, 2 * i);
+    state.bristles?.set(bristles, bristles.length * i);
     return report;
   });
 }

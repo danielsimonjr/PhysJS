@@ -320,6 +320,9 @@ export * from './hydraulic-step';
 export { tmeasyNormalForce, type TMeasyCurve, type TMeasyModel } from './tmeasy';
 export {
   sampleTireEnvelope,
+  sampleTireTread,
+  type TireTreadOptions,
+  type TireTreadSample,
   type TireEnvelopeContact,
   type TireEnvelopeOptions,
 } from './tire-envelope';

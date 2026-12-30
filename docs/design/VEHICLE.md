@@ -162,7 +162,44 @@ For massless envelope contact, the hub starts at full droop along chassis −Y. 
 
 At a gap or joint between separate road bodies, each body's share of the total overlap weights its velocity, conveyor motion, friction coefficient and opposite contact wrench. The dynamic road term in the wheel response uses the sum of squared shares divided by the respective masses. The largest contributor supplies the common frame. Each body uses the projected point if it lies on that body and its deepest sampled point otherwise. Separate colliders on the same body share one support and use the material at the selected point.
 
-Use this approximation for upward-facing terrain. A longitudinal profile can miss features thinner than the sampling interval, and the model does not resolve tread-width variation, overhangs or tyre sidewall impacts. Centres below the bottom-point surface and overlaps larger than half the disc are outside the supported range. A rolled chassis still uses world-vertical suspension travel with massless envelope contact. The spindle offset and default steering angle are prescribed. A [double wishbone](#double-wishbone-suspension) also moves the carrier frame. Wheel spin uses the scalar longitudinal traction and rolling torque balance, with no gyroscopic precession. The controller transfers the spin change about the tilted axle and applies the contact couples in the local road frame.
+Use this approximation for upward-facing terrain. A longitudinal profile can miss features thinner than the sampling interval. A single profile omits tread-width variation. All profiles exclude overhangs and tyre sidewall impacts. Centres below the bottom-point surface and overlaps larger than half the disc are outside the supported range. A rolled chassis still uses world-vertical suspension travel with massless envelope contact. The spindle offset and default steering angle are prescribed. A [double wishbone](#double-wishbone-suspension) also moves the carrier frame. Wheel spin uses the scalar longitudinal traction and rolling torque balance, with no gyroscopic precession. The controller transfers the spin change about the tilted axle and applies the contact couples in the local road frame.
+
+### Contact across the tread
+
+[vehicle-tread.json](../../examples/vehicle-tread.json) places a 60 mm cleat under the positive-X shoulder of each tyre. Its centreline stays on flat ground. The car drives, coasts and brakes with free forward and vertical translation. Inspect the moment about the forward axis to see how the uneven load would roll a free upright.
+
+```ts
+import { readFileSync } from 'node:fs';
+import { applyVehicle, loadScenario, step } from '@danielsimonjr/physjs';
+
+const { world, controllers } = loadScenario(
+  readFileSync('examples/vehicle-tread.json', 'utf8'), 'json'
+);
+const car = controllers.get('controller');
+if (car?.type !== 'wheeled') throw Error('missing vehicle');
+for (let i = 1; i <= 180; i++) {
+  const drive = i <= 60;
+  const input = { gear: drive ? 1 : 0, throttle: drive ? 0.5 : 0, brake: i > 120 ? 0.4 : 0, steering: 0 };
+  const wheel = applyVehicle(world, car.vehicle, input, 0.001).wheels[1]!;
+  const tread = wheel.tread!;
+  if (i % 10 === 0) {
+    console.log(i, wheel.contact?.normalLoad, tread.moment[2], tread.strips.map(s => s.normalLoad));
+  }
+  step(world, 0.001);
+}
+```
+
+Set `tireContact: 'envelope'`, `tireIntegration: 'explicit'` and an integer `treadStrips` from 1 through 64. Use a TMeasy tyre with a positive `width`. Omit `treadStrips` to keep the existing single-profile telemetry and either integration method. The strip model samples entering speeds, so check convergence from 1 ms or smaller for light wheels or stiff tyres.
+
+For N strips across width W, strip j starts at offset W × ((j + ½)/N − ½) along the wheel's positive spin axis. Increasing indices follow the same axis on both sides of the vehicle. Steering and camber rotate this axis. Each strip samples its own 101-point longitudinal profile. To query a prescribed hub without applying loads, use `sampleTireTread(world, { center, axle, radius, width, strips: 5 }, filter)`. It returns contacts in index order with `index`, `offset` and `envelope`, omitting unsupported strips. The same terrain and filter rules apply as for `sampleTireEnvelope`.
+
+The strips share one spindle. With physical carriers, each sees the velocity at its offset centre. With massless suspension, one vertical lift balances the spring against the sum of static radial reactions. Each local depth supplies a full-width equivalent load to the original TMeasy calibration. Each resulting force and couple contributes 1/N, including the viscous reaction. The local camber couple uses width W/N. Offset normal forces contribute the remaining roll moment. Each strip tracks its own tread deformation, road velocity, conveyor motion, friction and release. Uneven longitudinal grip can therefore steer a physical rack. The controller sums traction times each local effective radius and the rolling torques, then applies drive and braking once to the common wheel inertia. Dynamic supports receive opposite forces and couples at their actual points.
+
+- `wheel.tread.strips` contains the loaded strips after damping, with their geometry, mixed friction, `normalLoad`, world `force`, free `couple`, `rollingTorque` and local `tire`. Their reported forces and moments already include the width fraction. An airborne wheel has an empty strip list.
+- `wheel.tread.moment` is the total road moment in world N m about `tread.center`, including force levers. `axleTorque` is the scalar torque from traction and rolling resistance used in the wheel-speed update. `meanDepth` averages deflection across all strips with zero for unloaded strips.
+- `wheel.contact` sums the normal loads and world forces. Its `hit` identifies the most loaded strip's primary support. Inspect the individual `strip.envelope.supports` for actual contact points. `wheel.tire` sums the local force and couple components, uses `meanDepth` for deflection and reports load-weighted means for slip, effective radius, camber and utilization. For different surface normals use the world force and hub moment.
+
+The strips approximate independent columns. They share no lateral carcass deformation or pressure redistribution. Narrow features can fall between sample centres. Repeat with more strips and check the resulting moment as well as normal load. The number of height probes grows linearly with N.
 
 ### Unsprung wheel carriers
 
@@ -558,6 +595,23 @@ This check isolates wheel torque and traction. The [camber and envelope tests](.
 
 These comparisons use prescribed tests and quarter-car equations driven by actual native tyre forces. They do not validate a complete Chrono vehicle, a suspension linkage or a calibrated production tyre.
 
+#### Independent tread measurements
+
+The [90 prescribed states](../../functions/tests/fixtures/chrono-tread.csv) and [95 driving samples](../../functions/tests/fixtures/chrono-tread-drive.csv) use native Chrono 10.0.0 `ChTMeasyTire` calls. The two single-tyre controls are `FOUR_POINTS` (N = 0 in the files) and `ENVELOPE` (N = 1). The lateral reference is an experiment assembled from 5, 10 or 20 separate native `ENVELOPE` tyres on prescribed spindles. Each tyre uses the example's full calibration, width 0.2/N m and its own deformation history. Place the spindles at the midpoints of equal-width strips along the tilted axle. Drive all at the same angular speed. Divide each native wrench by N, transport its moment to the common hub and sum. This construction checks integration of the native force laws. It does not establish the accuracy of independent strips for a real carcass.
+
+For prescribed cases use spindle heights 303 and 330 mm, camber −0.07, 0 and +0.07 rad, velocities 10 m/s forward and 0.3 m/s laterally, and 35 rad/s spin. Compare a flat road, a 45 mm raised shoulder starting 39 mm to the positive side of the centreline, and level split friction with coefficient 0.28 below lateral coordinate −17 mm and 0.75 elsewhere. At 330 mm and zero camber both single-tyre controls miss the shoulder. Two of five strips carry 3190.42 N. Three of ten or six of twenty carry 2392.82 N. The step covers 30.5% of the tread. Five midpoints estimate 40% and both finer grids estimate 30%. Across the 72 envelope cases the largest absolute force component difference from PhysJS was under 2.4 × 10⁻¹¹ N and hub moment difference under 3.4 × 10⁻¹² N m.
+
+In the driving experiment, integrate a 300 kg quarter car with one 1.2 kg m² wheel, 9.81 m/s² gravity, 1500 N s/m radial damping and 1 ms semi-implicit Euler steps. Start 310.3 mm before the cleat at height 306 mm, forward speed 4 m/s and spin 12.5 rad/s. Apply +110 N m for 60 ms, coast for 60 ms and apply −160 N m for 60 ms. The cleat is 70 mm long, begins at the same lateral offset as the shoulder and extends beyond the tread. Record entering loads and post-step motion at step 1 and every 10 ms. PhysJS uses the example's four identical wheel loads with a 10¹¹ N/m mount approaching direct spindle attachment. Peak recorded values from Chrono are as follows.
+
+| Native control or bank | Normal force | Absolute roll moment | Hub height |
+| --- | ---: | ---: | ---: |
+| Four points | 3550.70 N | 0 N m | 306.00 mm |
+| Centre envelope | 2952.62 N | 0 N m | 306.07 mm |
+| Five envelopes | 4192.62 N | 110.67 N m | 317.86 mm |
+| Ten or twenty envelopes | 3879.85 N | 94.94 N m | 314.78 mm |
+
+The [tests](../../functions/tests/vehicle-tread.test.ts) replay the loaded crest, check the shoulder and friction transitions, balance moving support reactions and exercise steering and restart. Over all 76 envelope frames with 1, 5 and 20 strips in TypeScript and 10 in Wasm, peak differences were under 68 nm for height, 0.000048 rad/s for wheel speed, 0.0134 N for force and 0.00269 N m for hub moment. The four-point control uses a different depth calculation and serves only to show the effect of sampling. Neither centreline control resolves the cleat's shoulder load here.
+
 #### Physical suspension and startup checks
 
 The [suspension measurements](../../functions/tests/fixtures/chrono-suspension.csv) use Chrono 10.0.0 `ChSystemSMC`, sparse QR and fully implicit Euler. Two vertical `ChLinkLockPrismatic` guides carry 300 kg and 40 kg masses. A stiff `ChLinkTSDA` connects their centres. Its free length is 0.4 m, stiffness 30000 N/m and damping 1800 N s/m. Initial heights are 0.606 and 0.304 m with zero vertical velocity. Each step calls the native TMeasy envelope model at the entering carrier pose, applies its normal force to the carrier and advances the coupled system. The tyre has quadratic stiffness 800000 N/m², normal damping 900 N s/m and camber +0.1 rad.
@@ -702,6 +756,6 @@ restore(world, checkpoint.world);
 setVehicleState(vehicle, checkpoint.wheels);
 ```
 
-For TMeasy, `getVehicleState` includes `bristles`, an eight-element array containing each wheel’s longitudinal and lateral displacements in the same order. Include that array when calling `setVehicleState`. Named controllers retain it in `snapshotScenario` and `restoreScenario`. A new JSON or YAML scenario starts with relaxed tread. The envelope is recomputed from body poses on every call. The world snapshot contains the absolute startup time, carrier poses and velocities, guide settings and joint reactions. Save both the world and wheel state for an exact restart.
+For TMeasy, `getVehicleState` includes `bristles`, an eight-element array by default with each wheel’s longitudinal and lateral displacements. With N tread strips, store 8N numbers in wheel order, then strip index order, with the longitudinal component first in each pair. Include that array when calling `setVehicleState`. Named controllers retain it in `snapshotScenario` and `restoreScenario`. A new JSON or YAML scenario starts with relaxed tread. The envelope is recomputed from body poses on every call. The world snapshot contains the absolute startup time, carrier poses and velocities, guide settings and joint reactions. Save both the world and wheel state for an exact restart.
 
 Gear changes synchronize instantly. The controller omits clutch transients, differential locking, deformable carcasses and manufacturer-specific tyre parameter files. For a deformable carcass, mount a [pressurized shell tire](SHELL_TIRES.md) on a rigid spindle and use its reactions as the wheel loads. The example coefficients illustrate the models and require calibration for a real vehicle.

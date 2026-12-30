@@ -632,3 +632,22 @@ Use `frame: 'cell'` on a named cluster or pass `'cell'` as the third argument to
 The center follows the mass distribution. The axes come from the polar rotation of the element deformation gradient. Angular velocity and impulse distribution use the derivative and its transpose, so a joint does the same work on the particle lattice as on the frame. The setting affects joint anchors and frame queries. Shape matching still uses the mass-weighted fit.
 
 On the same 108 spatial endpoints, selecting the cell frame reduced the peak local anchor difference from 0.135 m to 1.57 µm. The peak world difference remained below 31 nm. The [frame tests](../../functions/tests/soft-cell-frame.test.ts) also check angular velocity by perturbing the particle positions, verify power balance with nonuniform mass and test JSON, YAML and binary restarts. The default is `'fit'`.
+
+### Extra velocity iterations
+
+Pass `additionalPgsIterations` to `addSoftBody` or to a scenario soft body to request extra velocity sweeps. The largest request in an active island wins, including requests on particles and dynamic rigid bodies. An island can include several lattices connected by contacts, cluster proxies or joints. A static floor or prescribed support alone does not connect two lattices. Each lattice currently belongs to a single island even after a tear. The step report's `iterations` is the maximum count across soft islands including the base count. A separate rigid island uses its ordinary world settings.
+
+```ts
+const line = addSoftBody(world, {
+  ...softRope([0, 0], [3, 0], 8),
+  pinned: [0],
+  additionalPgsIterations: 2,
+});
+setSoftBodyAdditionalPgsIterations(line, 4);
+stepSoftBodies(world, [line], 1 / 120, { iterations: 1 }); // Three sweeps
+stepSoftBodies(world, [line], 1 / 120, { iterations: 1 }); // Five sweeps
+```
+
+The setter stages an edit until the next active step finishes. Use `'immediate'` as its third argument to replace the current count and clear a pending edit. Scenario snapshots preserve both counts. Disabled or sleeping lattices keep the pending value until they participate again.
+
+The [Rapier 0.21.0 controls](../../functions/tests/soft-iterations.test.ts) use one outer step at 120 Hz, one or two internal passes and zero, one, three or eight extra sweeps. A four- or eight-particle rope with unequal masses is pinned at one end. A second disconnected rope requests eight extra sweeps in half of the 64 trials. The native velocity traces stayed identical between each pair. All 48 isolated edits in a separate timing check first differed from the fixed-count control on the second step after the edit, including wake and immediate disable/enable cycles. Across three measured steps the maximum absolute component errors were below 0.000004, 0.0000071 and 0.000011 m/s. The shared support checks compare PhysJS solutions under different budgets. These measurements exclude friction, contacts and repeated outer steps within one frame.

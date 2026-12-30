@@ -205,17 +205,12 @@ export function prepareClusterProxies(bodies: readonly SoftBody[]) {
       }
   }
   function bind(bodyOf: BodyOf) {
-    const constraints = entries.flatMap((e) =>
-      inertia.has(e.h) ? [couple(e.state, e.h, bodyOf)] : []
-    );
-    const transfer = () => {
-      for (const c of constraints) c.transfer();
-    };
-    const gather = () => {
-      for (const c of constraints) c.gather();
-    };
-    transfer();
-    return { transfer, gather };
+    return entries.flatMap((e) => {
+      if (!inertia.has(e.h)) return [];
+      const handle = couple(e.state, e.h, bodyOf);
+      handle.transfer();
+      return [{ body: e.cluster.body, ...handle }];
+    });
   }
   function finish() {
     for (const { cluster, h } of entries) sync(cluster, h, mobileCluster(cluster));

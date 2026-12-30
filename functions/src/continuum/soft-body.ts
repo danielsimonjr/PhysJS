@@ -1,3 +1,4 @@
+import { checkSoftIterations } from './soft-iterations';
 import { removeSoftProxies } from './soft-proxy-store';
 import type {
   BodyHandle,
@@ -73,6 +74,8 @@ export interface SoftBodyOptions extends SoftMesh {
   readonly shapeMatching?: SoftSpring | false;
   /** Pause all particles together, including pinned targets. */
   readonly enabled?: boolean;
+  /** Extra velocity sweeps for this lattice and its current dynamic island. */
+  readonly additionalPgsIterations?: number;
   /** Opt in to whole-lattice rest detection. */
   readonly canSleep?: boolean;
   readonly selfContacts?: boolean;
@@ -129,6 +132,10 @@ export interface SoftCell {
 
 /** Geometry and material state reside here. Motion resides in the world's particle bodies. */
 export interface SoftBody {
+  /** Current extra velocity sweeps. Use setSoftBodyAdditionalPgsIterations to change this. */
+  additionalPgsIterations?: number;
+  /** Applied after the next active step. */
+  pendingPgsIterations?: number;
   readonly canSleep?: boolean;
   readonly world: World;
   readonly particles: readonly BodyHandle[];
@@ -315,6 +322,7 @@ export function addSoftBody(world: World, options: SoftBodyOptions): SoftBody {
     'selfContacts',
     'enabled',
     'canSleep',
+    'additionalPgsIterations',
     'linearDamping',
     'gravityScale',
     'volumeFactor',
@@ -337,6 +345,8 @@ export function addSoftBody(world: World, options: SoftBodyOptions): SoftBody {
     collider = {},
   } = options;
   bool('canSleep', canSleep);
+  if (options.additionalPgsIterations !== undefined)
+    checkSoftIterations(world, options.additionalPgsIterations);
   if (typeof enabled !== 'boolean') throw new TypeError('soft enabled must be boolean');
   if (!Array.isArray(positions) || positions.length === 0)
     throw new RangeError('expected particles');
@@ -517,6 +527,9 @@ export function addSoftBody(world: World, options: SoftBodyOptions): SoftBody {
     surface,
     ...(!surface.length && !cells.length && { edgeSurface: true }),
     selfContacts,
+    ...(options.additionalPgsIterations !== undefined && {
+      additionalPgsIterations: options.additionalPgsIterations,
+    }),
     ...(options.canSleep !== undefined && { canSleep }),
     restVolume,
     volumeFactor,
@@ -635,4 +648,21 @@ export function setSoftBodyEnabled(s: SoftBody, enabled: boolean) {
   // A stale handle must fail before any other particle has been changed.
   for (const h of s.particles) isBodyEnabled(s.world, h);
   for (const h of s.particles) setBodyEnabled(s.world, h, enabled);
+}
+
+/**
+ * Update the lattice's extra velocity iterations. Rapier 0.21.0 rebuilds
+ * island budgets after the next step. Use immediate to take effect before it.
+ */
+export function setSoftBodyAdditionalPgsIterations(
+  s: SoftBody,
+  count: number,
+  timing: 'after-step' | 'immediate' = 'after-step'
+) {
+  checkSoftIterations(s.world, count);
+  if (timing === 'immediate') {
+    s.additionalPgsIterations = count;
+    delete s.pendingPgsIterations;
+  } else if (timing === 'after-step') s.pendingPgsIterations = count;
+  else throw new RangeError('invalid soft iteration timing');
 }

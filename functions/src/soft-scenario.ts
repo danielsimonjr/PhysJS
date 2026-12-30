@@ -2,6 +2,7 @@ import type { BodyHandle, JointHandle, NumericInput, World } from '@danielsimonj
 import {
   addSoftBody,
   attachSoftParticle,
+  setSoftBodyAdditionalPgsIterations,
   setSoftEdgeProperties,
   setSoftMaterial,
   setSoftShapeMatching,
@@ -208,6 +209,8 @@ export function instantiateSoftBody(
 /** Save only mutable history. Handles, connectivity and rest geometry are
  * regenerated from the portable document. The world owns velocities and poses. */
 export interface SoftHistory {
+  readonly additionalPgsIterations?: number;
+  readonly pendingPgsIterations?: number;
   readonly pendingTears?: SoftTearRequest;
   readonly cellMaterials?: { stiffnessScale: number; tearResistance: number; stress: number }[];
   readonly cellFlow?: (number[][] | undefined)[];
@@ -267,6 +270,10 @@ export function packSoftBodies(world: World, bodies: SoftBindings): Map<string, 
     const cellFlow = packCellFlow(s);
     const pendingTears = getPendingSoftTears(s);
     states.set(id, {
+      ...(s.additionalPgsIterations !== undefined && {
+        additionalPgsIterations: s.additionalPgsIterations,
+      }),
+      ...(s.pendingPgsIterations !== undefined && { pendingPgsIterations: s.pendingPgsIterations }),
       ...(pendingTears && { pendingTears }),
       ...(cellFlow && { cellFlow }),
       ...(s.cells.some(
@@ -325,6 +332,10 @@ export function unpackSoftBodies(
       !(data.attachments instanceof Map)
     )
       throw new RangeError('invalid soft checkpoint');
+    if (data.additionalPgsIterations !== undefined)
+      setSoftBodyAdditionalPgsIterations(s, data.additionalPgsIterations, 'immediate');
+    if (data.pendingPgsIterations !== undefined)
+      setSoftBodyAdditionalPgsIterations(s, data.pendingPgsIterations);
     const seams = data.seams === undefined ? [] : data.seams;
     if (
       !Array.isArray(seams) ||

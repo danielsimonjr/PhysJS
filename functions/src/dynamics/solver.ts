@@ -45,6 +45,7 @@ import type { PairHooks } from '../collision/interaction';
 import { colliderPose, directionToWorld } from '../collision/pose';
 import { locksAt } from '../world/mobility';
 import { partition, takesImpulse } from './partition';
+import { webBlock, type WebGeometry } from './web-block';
 import { requireSlot, disabledSlot } from '../world/handles';
 import { readColumn } from '../world/storage';
 import { worldInverseInertia } from './sample';
@@ -116,6 +117,8 @@ export interface Row {
   block?: AnchorBlock;
   /** Optional radial impulse cap on a spatial drive's Cartesian block. */
   blockDrive?: { limit: number; gain?: number };
+  /** First of six soft rows for a segmented track web. */
+  web?: WebGeometry;
   readonly target: number;
   /** Implicit spring regularization, inverse mass. */
   readonly softness?: number;
@@ -1422,6 +1425,8 @@ function conflict(a: SolverBody, b: SolverBody) {
 
 function independent(a: Row, b: Row) {
   return (
+    !a.web &&
+    !b.web &&
     !a.block &&
     !b.block &&
     !a.planarBlock &&
@@ -1482,11 +1487,26 @@ function finishPoint(p: PointRows) {
 /** One ordinary sweep can also alternate with reduced-coordinate contacts.
  * The same row objects retain their impulses until final readback. */
 export function rigidSweeps({ joints, points }: SolverBatch, pair?: PairProjector) {
+  let web: Map<number, ReturnType<typeof webBlock>> | undefined;
   function solveJoints() {
     for (let i = 0; i < joints.length; i++) {
       const row = joints[i]!;
       const next = joints[i + 1];
-      if (pair && next && independent(row, next)) {
+      if (row.web) {
+        const strips = (web ??= new Map());
+        let strip = strips.get(i);
+        if (!strip) {
+          strip = webBlock(joints, i, applyInverseInertia);
+          strips.set(i, strip);
+        }
+        if (!strip.solve?.(rowSpeed, applyImpulse)) {
+          for (let j = i; j < strip.end; j++) {
+            const r = joints[j]!;
+            project(r, r.lower ?? -Infinity, r.upper ?? Infinity);
+          }
+        }
+        i = strip.end - 1;
+      } else if (pair && next && independent(row, next)) {
         pair(row, next, false);
         i++;
       } else if (row.block) {

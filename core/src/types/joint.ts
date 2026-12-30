@@ -180,6 +180,8 @@ export interface JointRecord {
   >;
   /** Compliant track hinge. Three translation and two tilt directions are elastic. */
   readonly pinBushing?: {
+    /** Assemble adjacent compliant web bearings in a single implicit solve. */
+    readonly band?: true;
     readonly integration: 'implicit' | 'linearized';
     readonly stiffness: number;
     readonly damping: number;

@@ -1306,6 +1306,17 @@ function jointRows(
       const { stiffness, damping, tiltStiffness, tiltDamping } = joint.pinBushing;
       enteringDamping(linear, sample.rates.velocity, stiffness, damping, dt);
       enteringDamping(angular, sample.rates.tiltRate, tiltStiffness, tiltDamping, dt, true);
+      // Web pitch is part of the same six-axis bushing. Independent hinge
+      // springs in single- and double-pin tracks retain their own timing.
+      if (joint.pinBushing.band && joint.servo?.damping) {
+        const { stiffness: k, damping: c } = joint.servo;
+        const i = angular.findIndex((r) => r.component === 'motor');
+        if (i >= 0)
+          angular[i] = {
+            ...angular[i]!,
+            target: angular[i]!.target - (sample.rates.pitch * c) / (c + dt * k),
+          };
+      }
     }
     const impulse = sample?.impulse;
     if (impulse !== undefined) {
@@ -1440,7 +1451,27 @@ function jointRows(
         spring.gain,
         joint.angularSpring || joint.linearSpring ? rebuild : undefined
       );
-    } else rows.push(...linear, ...angular);
+    } else {
+      if (
+        joint.pinBushing?.band &&
+        linear.length === 3 &&
+        angular.length === 3 &&
+        linear.every((r) => r.softness) &&
+        angular.every((r) => r.softness)
+      ) {
+        const { stiffness, damping } = joint.pinBushing;
+        const gain = damping + dt * stiffness;
+        linear[0]!.web = {
+          ...(sample?.rates && { entering: sample.rates.entering }),
+          dt,
+          stiffness: stiffness / gain,
+          damping: damping / gain,
+          armA: rotate(a.rotation, joint.localAnchorA),
+          armB: rotate(b.rotation, joint.localAnchorB),
+        };
+      }
+      rows.push(...linear, ...angular);
+    }
     finish.push(() => {
       const parts: Partial<
         Record<

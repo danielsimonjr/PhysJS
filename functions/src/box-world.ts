@@ -1,7 +1,7 @@
 /** Recorded world controls, including shape-dependent explosion impulses. */
 import { convexHull3D, quaternionRotate } from '@danielsimonjr/mathts-functions';
-import type { BodyHandle, ColliderHandle, ColliderRecord, World } from '@danielsimonjr/physjs-core';
-import { getBoxBodyPose, type BoxBodyFrame } from './box-mass';
+import type { ColliderHandle, ColliderRecord, World } from '@danielsimonjr/physjs-core';
+import { getBoxBodyPose, type BoxMass } from './box-mass';
 import type { Payload } from './box-recording';
 import { resetBroadphaseTree } from './collision/broadphase';
 import { colliderProxy } from './collision/contacts';
@@ -9,7 +9,6 @@ import { proximity } from './collision/narrowphase';
 import { bodyPose, directionToLocal, directionToWorld } from './collision/pose';
 import { pointProxy, type Proxy } from './collision/proxy';
 import { cross, dot, length, neg, scale, sub } from './collision/vector';
-import { applyImpulse } from './dynamics/actions';
 import type { StepHooks } from './dynamics/solver';
 import { getBodyType } from './world/bodies';
 import { activeCollider } from './world/handles';
@@ -51,7 +50,7 @@ function explode(
   r: Payload,
   scales: ReadonlyMap<bigint, number>,
   parts: ReadonlyMap<bigint, ColliderHandle[]>,
-  frames: ReadonlyMap<BodyHandle, BoxBodyFrame>
+  masses: BoxMass
 ) {
   const maskBits = r.id();
   if (maskBits > 0xffffffffn && maskBits !== 0xffffffffffffffffn)
@@ -85,13 +84,12 @@ function explode(
       distance > 10 * 2 ** -23
         ? scale(offset, 1 / distance)
         : world.dims === 3
-          ? quaternionRotate(getBoxBodyPose(world, c.body, frames).rotation, [1, 0, 0])
+          ? quaternionRotate(getBoxBodyPose(world, c.body, masses.frames).rotation, [1, 0, 0])
           : directionToWorld(bodyPose(world, c.body), [1, 0, 0]);
     const attenuation =
       hit.separation <= radius ? 1 : (radius + falloff - hit.separation) / falloff;
     const magnitude = intensity * projected(world, c, p, direction) * attenuation * weight;
-    applyImpulse(
-      world,
+    masses.inertia.impulse(
       c.body,
       scale(direction, magnitude).slice(0, world.dims),
       contact.slice(0, world.dims)
@@ -107,7 +105,7 @@ export class BoxWorldControl {
   constructor(
     private readonly world: World,
     private readonly parts: Map<bigint, ColliderHandle[]>,
-    private readonly frames: ReadonlyMap<BodyHandle, BoxBodyFrame>,
+    private readonly masses: BoxMass,
     config?: Readonly<BoxWorldSettings>,
     scales?: ReadonlyMap<bigint, number>
   ) {
@@ -154,7 +152,7 @@ export class BoxWorldControl {
 
   command(op: number, r: Payload) {
     const s = this.settings;
-    if (op === 0x07) explode(this.world, r, this.scales, this.parts, this.frames);
+    if (op === 0x07) explode(this.world, r, this.scales, this.parts, this.masses);
     else if (op === 0x08) {
       s.contactHertz = Math.max(0, r.number());
       s.contactDampingRatio = Math.max(0, r.number());

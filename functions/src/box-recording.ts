@@ -24,7 +24,7 @@ import type {
 } from '@danielsimonjr/physjs-core';
 import { setBodyContactRecycling, setContactRecycleDistance } from './collision/recycle';
 import { createRecording, recordFrame } from './diagnostics';
-import { applyAngularImpulse, applyForceAtPoint, applyImpulse } from './dynamics/actions';
+import { applyAngularImpulse, applyForceAtPoint } from './dynamics/actions';
 import { applyForce, applyTorque } from './dynamics/loads';
 import { isSleeping, wakeBody } from './dynamics/sleep';
 import {
@@ -53,7 +53,7 @@ import type { BoxJointState } from './box-joint-image';
 import { BoxMass, chainTranslation, massPose, localGeometry, type BoxBodyFrame } from './box-mass';
 import { BoxJoints } from './box-joints';
 import { requireSlot } from './world/handles';
-import { setAxisLocks, setDamping, setGravity, setGravityScale, sleepBody } from './world/mobility';
+import { getAxisLocks, setAxisLocks, setDamping, setGravity, sleepBody } from './world/mobility';
 import { step } from './world/step';
 
 export interface BoxReplayOptions {
@@ -61,6 +61,10 @@ export interface BoxReplayOptions {
   readonly bodyFrames?: ReadonlyMap<BodyHandle, BoxBodyFrame>;
   /** PhysJS solid handles held out of mass updates until a native rebuild. */
   readonly pendingMass?: ReadonlySet<ColliderHandle>;
+  /** Gravity settings saved for native zero-mass bodies, by PhysJS handle. */
+  readonly inactiveGravityScales?: ReadonlyMap<BodyHandle, number>;
+  /** Pending Box3D world-space inverse tensors, column-major by PhysJS body. */
+  readonly pendingWorldInertia?: ReadonlyMap<BodyHandle, readonly number[]>;
   /** Per-shape event settings from a native image. */
   readonly subscriptions?: ReadonlyMap<bigint, BoxSubscriptions>;
   /** A pure predicate on subscribed nonsensor pairs. CCD may repeat trial calls. */
@@ -263,6 +267,7 @@ function newBody(
   if (!recycle) setBodyContactRecycling(world, handle, false);
   bodies.set(id, handle);
   if (factor !== undefined) safety.set(handle, factor);
+  return handle;
 }
 
 function material(r: Payload) {
@@ -551,11 +556,20 @@ function bodyCommand(
     fields.angularVelocity.fill(0, 3 * slot, 3 * slot + 3);
     return;
   }
-  if (op === (planar ? 0x38 : 0x36))
-    return setAxisLocks(world, body, {
-      translation: Array.from({ length: world.dims }, () => r.flag()),
-      rotation: Array.from({ length: planar ? 1 : 3 }, () => r.flag()),
-    });
+  if (op === (planar ? 0x38 : 0x36)) {
+    const old = getAxisLocks(world, body);
+    const translation = Array.from({ length: world.dims }, () => r.flag());
+    const rotation = Array.from({ length: planar ? 1 : 3 }, () => r.flag());
+    setAxisLocks(world, body, { translation, rotation });
+    // Box2D rebuilds on any lock change. Box3D rebuilds only when
+    // switching between fully locked rotation and at least one free axis.
+    if (
+      (old.rotation === true) !== rotation.every(Boolean) ||
+      (planar && translation.some((v, i) => v !== old.translation[i]))
+    )
+      masses.rebuild(body);
+    return;
+  }
   if (op === (planar ? 0x39 : 0x37))
     return setBodySolverOptions(world, body, { ccdEnabled: r.flag() });
   if (op === (planar ? 0x34 : 0x32))
@@ -567,6 +581,7 @@ function bodyCommand(
   if (op === (planar ? 0x3a : 0x38)) return setBodyContactRecycling(world, body, r.flag());
   if (op === 0x20) {
     const pose = massPose(masses.frames.get(body), r.vec(), r.rotation());
+    masses.inertia.pending.delete(body);
     setPosition(world, body, pose.position);
     return setRotation(world, body, pose.rotation);
   }
@@ -604,7 +619,7 @@ function bodyCommand(
     if (code === 0x27) return applyForce(world, body, value);
     if (code === 0x28) return applyTorque(world, body, value);
     if (code === 0x2b) return applyAngularImpulse(world, body, value);
-    return applyImpulse(world, body, value, point);
+    return masses.inertia.impulse(body, value, point);
   }
   if (code === 0x2c) {
     const mass = r.number(),
@@ -615,7 +630,7 @@ function bodyCommand(
   if (code === 0x2d) return masses.rebuild(body);
   if (code === 0x2e) return setDamping(world, body, r.number(), fields.angularDamping[slot]!);
   if (code === 0x2f) return setDamping(world, body, fields.linearDamping[slot]!, r.number());
-  if (code === 0x30) return setGravityScale(world, body, r.number());
+  if (code === 0x30) return masses.gravity(body, r.number());
   if (code === 0x31) {
     const awake = r.flag();
     if (!enabled) return;
@@ -632,7 +647,14 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
   if (file.dims !== initial.dims) throw new RangeError('wrong Box recording dimension');
   const world = structuredClone(initial);
   const bodies = new Map(options.bodies);
-  const masses = new BoxMass(world, options.bodyFrames, options.pendingMass);
+  const masses = new BoxMass(
+    world,
+    options.bodyFrames,
+    options.pendingMass,
+    options.inactiveGravityScales,
+    options.pendingWorldInertia
+  );
+  for (const handle of bodies.values()) masses.sync(handle);
   const joints = new BoxJoints(world, masses.frames);
   masses.onReframe = (body) => joints.refresh(body);
   if (options.jointState) joints.restore(options.jointState, false);
@@ -670,12 +692,13 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
   const control = new BoxWorldControl(
     world,
     shapeParts,
-    masses.frames,
+    masses,
     options.config,
     options.explosionScales
   );
   const advance = options.advance ?? step;
   const substep: typeof step = (destination, dt) => {
+    masses.inertia.beforeSubstep(destination, dt);
     advance(destination, dt, { ...control.hooks(), ...events.hooks(), ...joints.hooks() });
     if (destination === world) {
       events.commit(afterFrame + 1);
@@ -683,8 +706,9 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
     }
   };
   const history = createRecording(world, options.capacity);
-  const bodyFrameHistory = new Map([[0, new Map(masses.frames)]]);
-  for (const handle of bodies.values()) requireSlot(world.bodies, handle);
+  const initialMass = masses.checkpoint();
+  const massHistory = new Map([[0, initialMass]]);
+  const bodyFrameHistory = new Map([[0, initialMass.bodyFrames]]);
   if (new Set(bodies.values()).size !== bodies.size) throw new RangeError('duplicate body binding');
   const hashes: bigint[] = [];
   let hitSpeedThreshold = options.hitSpeedThreshold ?? 1;
@@ -749,12 +773,16 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
           }
         } else if (op === 0x06) setGravity(world, r.vec());
         else if (op === 0x09) setContactRecycleDistance(world, r.number());
-        else if (op === 0x10) newBody(world, r, bodies, safety);
+        else if (op === 0x10) masses.sync(newBody(world, r, bodies, safety));
         else if (joints.creates(op)) joints.create(op, r, bodies);
         else if (op === 0x80) {
           frame(world, r.number(), r.int(), substep, continuous, safety);
+          masses.inertia.finishFrame();
           const { index } = recordFrame(world, history);
-          bodyFrameHistory.set(index, new Map(masses.frames));
+          const state = masses.checkpoint();
+          massHistory.set(index, state);
+          massHistory.delete(index - history.capacity);
+          bodyFrameHistory.set(index, state.bodyFrames);
           bodyFrameHistory.delete(index - history.capacity);
           afterFrame++;
         } else if (op === 0xf1) hashes.push(r.id());
@@ -791,6 +819,8 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
         if (op === 0x11) {
           removeBody(world, body);
           masses.frames.delete(body);
+          masses.inactiveGravityScales.delete(body);
+          masses.inertia.pending.delete(body);
           masses.prune();
           bodies.delete(id);
           joints.prune();
@@ -843,6 +873,9 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
     joints: joints.handles,
     bodyFrames: masses.frames,
     pendingMass: masses.pending,
+    inactiveGravityScales: masses.inactiveGravityScales,
+    pendingWorldInertia: masses.inertia.pending,
+    massHistory,
     bodyFrameHistory,
     history,
     hashes,

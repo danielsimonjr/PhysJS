@@ -165,6 +165,31 @@ For `timeOfImpact`, supply total world `displacement` in metres and `angularDisp
 
 The search includes both ends of `[0, maxFraction]`, with `maxFraction` in [0, 1] and defaulting to one. The first approach to within `targetDistance` metres (default zero) returns the fraction and distance fields at that pose. An initial overlap or a gap already within the target gives fraction zero, even for separating motion. `initialOverlap` indicates initial penetration beyond the 1 nm collision tolerance. A miss gives `undefined`. Conservative advancement uses up to 64 iterations for fixed orientations and 256 for rotation. Difficult grazing or many-turn sweeps can exhaust the budget and throw a `RangeError`. Split long intervals to reduce angular travel per call. Large world coordinates can limit precision in the returned world points.
 
+### Cubic pivot and rotation paths
+
+Give `timeOfImpact`, `sampleShapeMotion`, `shapeCast` or an indexed cast a `tangents` object to describe a cubic Hermite path. Each channel has two vectors, the derivatives at the start and end with respect to the normalized fraction from 0 to 1. For a duration T in seconds, multiply physical endpoint velocities in metres per second by T. `displacement` and `angularDisplacement` continue to specify net changes. A channel omitted from `tangents` moves at a constant rate.
+
+```ts
+import { sampleShapeMotion, timeOfImpact, type ShapeMotion } from '@danielsimonjr/physjs';
+
+const moving: ShapeMotion = {
+  shape: { type: 'circle', radius: 0.25 },
+  displacement: [4, 0],
+  tangents: { linear: [[4, 4], [4, -4]] },
+};
+const stationary = { shape: moving.shape, position: [2, 1] };
+console.log(sampleShapeMotion(moving, 0.5).position); // [2, 1]
+console.log(timeOfImpact(moving, stationary)?.fraction); // about 0.376
+```
+
+Here x = 4t and y = 4t(1 − t). At constant velocity along the chord the circle misses the target. With an acceleration of a over duration T, choose tangents Δx − aT²/2 and Δx + aT²/2. Both shapes may move independently, including returning to the starting position during the interval.
+
+Use `tangents.angular` for a planar angle or a spatial rotation vector relative to the initial orientation, in radians. The world rotation vector starts at zero. Its quaternion exponential multiplies the initial orientation on the left. For changing 3D axes the input is the derivative of that vector. Compute world angular velocity by applying the left Jacobian of the exponential map and dividing by duration. For fixed axes the derivative already gives the angular velocity times duration. Endpoint rotation blending with `endRotation` and translational `canEncroach` queries cannot be combined with these tangents.
+
+The cast reports elapsed fraction and integrated pivot travel in metres. An offset shape can cross an obstacle as it rotates around a stationary pivot, giving positive fraction and zero travel. Broadphase bounds include paths with zero net displacement. The narrowphase bounds velocity and acceleration using the derivative control points and the rotational arc. As in other sweeps, conservative advancement can exhaust its iteration budget on long, nearly grazing motion. Split very long paths into shorter intervals with rescaled tangents.
+
+The [path tests](../../functions/tests/cubic-sweep.test.ts) replay [96 Rapier 0.21.0 observations](../../functions/tests/fixtures/rapier-cubic.csv). An independent program sampled a box and ball in each dimension at intervals of 1/2048, evaluating the path by Bézier subdivision and testing intersection with Rapier. It bisected each first overlap bracket 32 times. All 47 hits and 49 misses agreed. Fraction differences were below 6.04 × 10⁻⁸ in 2D and 4.32 × 10⁻⁸ in 3D. This measures the selected trajectories. A discrete reference scan could miss a shorter contact between samples. Separate tests solve a parabolic crossing, pivot travel, a rotation reversal, a moving half-space and a two-body return path analytically.
+
 ### Endpoint rotations and sweep tolerances
 
 Use `endRotation` on either `ShapeMotion` to supply an absolute final orientation. Live and indexed `shapeCast` calls accept the same option for the moving shape. `sampleShapeMotion(motion, fraction)` returns the world `position` and `rotation` anywhere in [0, 1], including the effect of a moving pivot.

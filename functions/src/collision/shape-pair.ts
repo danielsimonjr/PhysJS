@@ -5,6 +5,8 @@ import {
   type NumericInput,
   type ShapeDescriptor,
 } from '@danielsimonjr/physjs-core';
+import { cubicMotion, type MotionTangents } from './cubic-motion';
+export type { MotionTangents } from './cubic-motion';
 import { copyShape } from '../world/colliders';
 import { PLANAR_VIEWS } from '../world/planar';
 import { readValue } from '../world/validate';
@@ -41,6 +43,8 @@ export interface ShapePose {
 
 /** Initial pose and travel over the query interval. */
 export interface ShapeMotion extends ShapePose {
+  /** Optional Hermite endpoint derivatives. Exclusive with endRotation. */
+  readonly tangents?: MotionTangents;
   /** Linear travel of the pivot over the full interval, metres. */
   readonly displacement?: NumericInput;
   /** Total world rotation over the interval, [angle] or axis times angle in radians. */
@@ -240,6 +244,11 @@ function motion(
     dims === 2 && spin ? PLANAR_VIEWS.axial.lift(spin) : spin,
     pivot
   );
+  if (m.tangents !== undefined) {
+    if (m.endRotation !== undefined)
+      throw new RangeError('tangents cannot be combined with endRotation');
+    return cubicMotion(base, dims, m.tangents);
+  }
   if (m.endRotation === undefined) return base;
   return blendMotion(
     base,
@@ -286,7 +295,12 @@ export function timeOfImpact(
   // The fixed-orientation kernel solves in the frame translating with B.
   const slop = options.linearSlop;
   const target = slop === undefined ? margin : sweepTarget(A.shape, B.shape, slop);
-  const worldFrame = A.angle > 0 || B.angle > 0 || slop !== undefined;
+  const worldFrame =
+    A.angle > 0 ||
+    B.angle > 0 ||
+    slop !== undefined ||
+    a.tangents !== undefined ||
+    b.tangents !== undefined;
   let hit: { near: Proximity; fraction: number } | undefined = worldFrame
     ? rigidSweep(A, B, target, limit, false, slop === undefined ? undefined : slop * 0.25, work)
     : sweep(

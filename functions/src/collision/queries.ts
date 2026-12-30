@@ -416,19 +416,23 @@ export function projectPoint(
 
 /** Collider hit by a shape query. */
 export interface ShapeHit extends RayHit {
-  /** Fraction along the supplied displacement, from 0 to 1. */
+  /** Fraction of the supplied time interval, from 0 to 1. */
   readonly fraction: number;
   readonly initialOverlap: boolean;
 }
 
 /** Contact information from a swept shape query. */
 export interface ShapeCastHit extends ShapeHit {
+  /** Length travelled by the pivot up to impact, including any reversal. */
+  readonly distance: number;
   /** World-space witness on the swept shape. The obstacle witness is point. */
   readonly shapePoint: readonly [number, number, number];
 }
 
 /** Controls for a shape cast. */
 export interface CastOptions extends QueryFilter {
+  /** Optional Hermite pivot and rotation-vector derivatives over normalized time. */
+  readonly tangents?: import('./cubic-motion').MotionTangents;
   /** Total world rotation in radians, [angle] in 2D or axis times angle in 3D. */
   readonly angularDisplacement?: NumericInput;
   /** Absolute final orientation for normalized linear interpolation. Exclusive with angularDisplacement. */
@@ -467,16 +471,17 @@ export function shapeCast(
       throw new RangeError('cannot cast one half-space against another');
     if (!aabbOverlap(box, colliderAabb(world, c))) continue;
     const target = slop === undefined ? skin : sweepTarget(local, c.shape, slop);
-    const hit = motion.angle
-      ? rigidSweep(
-          motion,
-          rigidMotion(c.shape, colliderPose(world, c), [0, 0, 0]),
-          target,
-          best?.fraction,
-          options.slide,
-          slop === undefined ? undefined : slop * 0.25
-        )
-      : sweep(local, pose, v, colliderProxy(world, c), target, best?.fraction, undefined, cast);
+    const hit =
+      motion.angle || options.tangents !== undefined
+        ? rigidSweep(
+            motion,
+            rigidMotion(c.shape, colliderPose(world, c), [0, 0, 0]),
+            target,
+            best?.fraction,
+            options.slide,
+            slop === undefined ? undefined : slop * 0.25
+          )
+        : sweep(local, pose, v, colliderProxy(world, c), target, best?.fraction, undefined, cast);
     if (!hit) continue;
     if (
       options.slide
@@ -506,7 +511,7 @@ export function shapeCast(
       normal: triple(unit(normal) ?? normal),
       initialOverlap: fraction === 0 && near.separation < 0,
       fraction,
-      distance: fraction * length(v),
+      distance: motion.curve?.distance?.(fraction) ?? fraction * length(v),
     };
   }
   return best;

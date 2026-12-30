@@ -14,6 +14,7 @@ import {
   previewPowertrain,
   setPowertrainState,
   type AutomaticTransmissionOptions,
+  type CVTTransmissionOptions,
   type MappedPowertrain,
   type PowertrainState,
   type PowertrainTelemetry,
@@ -226,8 +227,8 @@ export interface VehicleOptions {
   readonly wheelInertia?: number;
   /** Input-shaft inertia in kg m². With shaftDrive this is the positive crank inertia. */
   readonly drivetrainInertia?: number;
-  /** Optional two-map engine, automatic shift schedule and physical flywheel. Requires wheel inertia. */
-  readonly automatic?: AutomaticTransmissionOptions;
+  /** Optional two-map engine, stepped automatic or CVT and physical flywheel. Requires wheel inertia. */
+  readonly automatic?: AutomaticTransmissionOptions | CVTTransmissionOptions;
   /** Physical engine, converter, shifts and differentials. Requires explicit TMeasy, TMsimple, PAC89, PAC02 or Chrono Fiala. */
   readonly shaftDrive?: VehicleShaftDriveOptions;
   /** Apply the vector reaction due to steering, carrier and chassis rotation. */

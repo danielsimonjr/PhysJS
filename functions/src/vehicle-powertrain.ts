@@ -8,14 +8,38 @@ export interface AutomaticTransmissionOptions {
   readonly closedThrottle: Curve;
   /** [downshift rpm, upshift rpm] per forward gear. */
   readonly shiftBands: Curve;
-  /** Maximum map sampling speed in rpm. Defaults to the last full-throttle knot. */
+  /** Maximum map sampling speed in rpm. Also the cutoff with maxPower. Defaults to the last full-throttle knot. */
   readonly maxRpm?: number;
+  /** Limit full-throttle power (W) and cut positive torque at maxRpm. */
+  readonly maxPower?: number;
   /** Torque interruption per shift between engaged ratios, seconds. Default zero. */
   readonly shiftTime?: number;
   /** Select a physical engine rotor and this clutch capacity in N m. */
   readonly clutchTorque?: number;
   /** Initial physical rotor speed, rad/s. Defaults to zero. */
   readonly initialSpeed?: number;
+}
+
+/** Vehicle-side speeds at the gearbox output before the final drive.
+ * The sole forward gear supplies the starting reduction. */
+export interface CVTTransmissionOptions extends Omit<AutomaticTransmissionOptions, 'shiftBands'> {
+  readonly cvt: {
+    /** Start and end of variation, in rad/s. */
+    readonly startSpeed: number;
+    readonly endSpeed: number;
+    /** Positive end reduction, smaller than the starting reduction. */
+    readonly endReduction: number;
+  };
+  readonly shiftBands?: never;
+}
+
+/** Current unsigned variable ratio and speed before the final drive. */
+export interface CVTState {
+  readonly speed: number;
+  /** Fraction through the range, from zero at low speed to one at high speed. */
+  readonly progress: number;
+  /** Engine speed divided by gearbox output speed, before final reduction. */
+  readonly reduction: number;
 }
 
 /** Reduction ratios are input speed divided by output speed. */
@@ -26,7 +50,7 @@ export interface MappedPowertrainOptions {
   readonly reverseRatio: number;
   readonly finalDrive: number;
   readonly efficiency: number;
-  readonly automatic: AutomaticTransmissionOptions;
+  readonly automatic: AutomaticTransmissionOptions | CVTTransmissionOptions;
   /** Physical rotor inertia and equivalent driven inertia (kg m²), required with a clutch. */
   readonly drivetrainInertia?: number;
   readonly outputInertia?: number;
@@ -63,10 +87,12 @@ export interface PowertrainInput {
 export interface PowertrainTelemetry {
   readonly gear: number;
   readonly shifted: boolean;
+  /** Present only for a continuously variable transmission. */
+  readonly cvt?: CVTState;
   readonly ratio: number;
   /** Effective clutch fraction this step, including timed interruptions. */
   readonly engagement: number;
-  /** Map sample speed in rpm and interpolated engine torque in N m. */
+  /** Map sample rpm (actual rpm with maxPower) and engine torque in N m. */
   readonly rpm: number;
   readonly engineTorque: number;
   /** Torque reaching the gearbox input and signed output torque after reduction, N m. */
@@ -108,6 +134,35 @@ function sample(map: Curve, rpm: number) {
   return map.at(-1)![1]!;
 }
 
+function transmission(
+  a: MappedPowertrainOptions['automatic'],
+  gears: readonly number[],
+  closedThrottle: Curve
+) {
+  if ('cvt' in a) {
+    if (a.shiftBands !== undefined || gears.length !== 1)
+      throw new RangeError('CVT requires one starting gear and no shift bands');
+    fields('cvt', a.cvt, ['startSpeed', 'endSpeed', 'endReduction']);
+    const { startSpeed, endSpeed, endReduction } = a.cvt;
+    scalar('CVT start speed', startSpeed, 'nonNegative');
+    scalar('CVT end speed', endSpeed);
+    scalar('CVT end reduction', endReduction);
+    if (startSpeed >= endSpeed || endReduction >= gears[0]!)
+      throw new RangeError('CVT speed must increase and reduction must decrease');
+    return Object.freeze({ ...a, closedThrottle, cvt: Object.freeze({ ...a.cvt }) });
+  }
+  if (!Array.isArray(a.shiftBands) || a.shiftBands.length !== gears.length)
+    throw new RangeError('expected a shift band for each forward gear');
+  const shiftBands = Object.freeze(
+    Array.from(a.shiftBands, (row) => {
+      const pair = readValue('shift band', row, { components: 2, rule: 'nonNegative' });
+      if (pair[0]! >= pair[1]!) throw new RangeError('shift band must increase');
+      return Object.freeze(pair);
+    })
+  );
+  return Object.freeze({ ...a, closedThrottle, shiftBands });
+}
+
 /** Validate and detach maps and ratios. Initial gear is first, with no previous exchange. */
 export function createMappedPowertrain(options: MappedPowertrainOptions): MappedPowertrain {
   fields('mapped powertrain', options, [
@@ -124,7 +179,9 @@ export function createMappedPowertrain(options: MappedPowertrainOptions): Mapped
   fields('automatic transmission', a, [
     'closedThrottle',
     'shiftBands',
+    'cvt',
     'maxRpm',
+    'maxPower',
     'shiftTime',
     'clutchTorque',
     'initialSpeed',
@@ -137,15 +194,8 @@ export function createMappedPowertrain(options: MappedPowertrainOptions): Mapped
   scalar('reverseRatio', options.reverseRatio);
   scalar('finalDrive', options.finalDrive);
   scalar('efficiency', options.efficiency, 'unitInterval');
-  if (!Array.isArray(a.shiftBands) || a.shiftBands.length !== gears.length)
-    throw new RangeError('expected a shift band for each forward gear');
-  const shiftBands = Object.freeze(
-    Array.from(a.shiftBands, (row) => {
-      const pair = readValue('shift band', row, { components: 2, rule: 'nonNegative' });
-      if (pair[0]! >= pair[1]!) throw new RangeError('shift band must increase');
-      return Object.freeze(pair);
-    })
-  );
+  const automatic = transmission(a, gears, closedThrottle);
+  if (a.maxPower !== undefined) scalar('maximum engine power', a.maxPower);
   if (a.maxRpm !== undefined) scalar('maximum rpm', a.maxRpm);
   if (a.shiftTime !== undefined) scalar('shift time', a.shiftTime, 'nonNegative');
   const physical = a.clutchTorque !== undefined;
@@ -162,7 +212,6 @@ export function createMappedPowertrain(options: MappedPowertrainOptions): Mapped
   ) {
     throw new RangeError('rotor speed and inertia require clutchTorque');
   }
-  const automatic = Object.freeze({ ...a, closedThrottle, shiftBands });
   return {
     options: Object.freeze({ ...options, torqueCurve, gears, automatic }),
     state: Object.freeze({
@@ -201,7 +250,9 @@ export function setPowertrainState(p: MappedPowertrain, state: PowertrainState):
   }
   if (
     scalar('remaining shift', state.shiftRemaining, 'nonNegative') > (a.shiftTime ?? 0) ||
-    (state.gear === 0 && (state.shiftRemaining !== 0 || state.shaftSpeed !== 0))
+    (state.gear === 0 &&
+      (state.shiftRemaining !== 0 || ((physical || !('cvt' in a)) && state.shaftSpeed !== 0))) ||
+    ('cvt' in a && !physical && state.shaftSpeed < 0)
   )
     throw new RangeError('inconsistent powertrain state');
   p.state = Object.freeze({ ...state });
@@ -215,7 +266,7 @@ function select(
   requested: PowertrainInput['gear']
 ) {
   if (requested !== 'auto') return validGear(o, requested);
-  if (s.gear <= 0) return 1;
+  if ('cvt' in o.automatic || s.gear <= 0) return 1;
   if (s.shiftRemaining > 0) return s.gear;
   // Shift on the previous transmission speed, one ratio per synchronization.
   const rpm = Math.abs(s.shaftSpeed) * rpmFactor;
@@ -223,6 +274,34 @@ function select(
   if (rpm > band[1]! && s.gear < o.gears.length) return s.gear + 1;
   if (rpm < band[0]! && s.gear > 1) return s.gear - 1;
   return s.gear;
+}
+
+// Chrono interpolates output/input, the reciprocal of a PhysJS reduction.
+// The ratio follows current shaft speed, with no timing or stored gear phase.
+function variator(
+  o: MappedPowertrainOptions,
+  range: CVTTransmissionOptions['cvt'],
+  output: number,
+  gear: number
+): CVTState {
+  const speed = scalar('CVT speed', Math.abs(output) * o.finalDrive, 'finite');
+  const progress = Math.max(
+    0,
+    Math.min(1, (speed - range.startSpeed) / (range.endSpeed - range.startSpeed))
+  );
+  const start = o.gears[0]!;
+  const reduction =
+    progress === 0
+      ? start
+      : progress === 1
+        ? range.endReduction
+        : 1 / ((1 - progress) / start + progress / range.endReduction);
+  // A distinct final reverse range scales both end reductions equally.
+  return {
+    speed,
+    progress,
+    reduction: scalar('CVT reduction', gear < 0 ? reduction * (o.reverseRatio / start) : reduction),
+  };
 }
 
 /** Preview one synchronization with no mutation, including any clutch impulse. */
@@ -242,9 +321,15 @@ export function previewPowertrain(
     throw new RangeError('clutch command requires clutchTorque');
   const pressure = input.clutch === undefined ? 1 : scalar('clutch', input.clutch, 'unitInterval');
   const gear = select(o, s, input.gear);
+  const cvt = 'cvt' in a ? variator(o, a.cvt, speed, gear) : undefined;
   const ratio = scalar(
     'drive ratio',
-    o.finalDrive * (gear === 0 ? 0 : gear < 0 ? -o.reverseRatio : o.gears[gear - 1]!),
+    o.finalDrive *
+      (gear === 0
+        ? 0
+        : gear < 0
+          ? -(cvt?.reduction ?? o.reverseRatio)
+          : (cvt?.reduction ?? o.gears[gear - 1]!)),
     'finite'
   );
   const shifted = gear !== s.gear;
@@ -252,23 +337,32 @@ export function previewPowertrain(
   const remaining = wait - dt;
   const shiftRemaining = remaining > Number.EPSILON * 8 * (a.shiftTime ?? 0) ? remaining : 0;
   const engagement = gear === 0 ? 0 : pressure * (1 - Math.min(1, wait / dt));
-  // The simple map uses unsigned vehicle speed, then applies the sign of
-  // the selected gearing. A physical clutch needs the signed shaft speed.
+  // The native simple CVT samples positive motor speed in every drive
+  // mode, including neutral. Physical clutches use signed slip instead.
   const shaftSpeed = scalar(
     'shaft speed',
-    gear === 0 ? 0 : (physical ? speed : Math.abs(speed)) * ratio,
+    cvt && !physical
+      ? cvt.speed * cvt.reduction
+      : gear === 0
+        ? 0
+        : (physical ? speed : Math.abs(speed)) * ratio,
     'finite'
   );
-  const rpm = Math.max(
-    0,
-    Math.min((s.rotorSpeed ?? s.shaftSpeed) * rpmFactor, a.maxRpm ?? o.torqueCurve.at(-1)![0]!)
-  );
-  const closed = sample(a.closedThrottle, rpm);
-  const engineTorque = scalar(
-    'mapped torque',
-    closed + throttle * (sample(o.torqueCurve, rpm) - closed),
-    'finite'
-  );
+  const motorSpeed = Math.max(0, s.rotorSpeed ?? s.shaftSpeed);
+  const limit = a.maxRpm ?? o.torqueCurve.at(-1)![0]!;
+  const actual = motorSpeed * rpmFactor;
+  const rpm =
+    a.maxPower === undefined ? Math.min(actual, limit) : scalar('powertrain rpm', actual, 'finite');
+  const point = Math.min(rpm, limit);
+  const closed = sample(a.closedThrottle, point);
+  let full = sample(o.torqueCurve, point);
+  // Clip the full-throttle envelope before blending. Above cutoff only
+  // the signed braking portion can remain. Avoid division at rest.
+  if (a.maxPower !== undefined) {
+    if (rpm >= limit) full = Math.min(full, 0);
+    else if (motorSpeed > 0) full = Math.min(full, a.maxPower / motorSpeed);
+  }
+  const engineTorque = scalar('mapped torque', closed + throttle * (full - closed), 'finite');
   // A massless mapped gearbox exchanges the last computed engine torque.
   let inputTorque = engagement * s.engineTorque,
     slipWork = 0,
@@ -319,6 +413,7 @@ export function previewPowertrain(
   return {
     gear,
     shifted,
+    ...(cvt && { cvt }),
     ratio,
     engagement,
     rpm,

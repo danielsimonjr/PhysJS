@@ -1,0 +1,107 @@
+{
+  "version": 1,
+  "world": {
+    "dims": 3,
+    "gravity": [0, -10, 0]
+  },
+  "assets": [
+    {
+      "id": "pavement",
+      "body": {
+        "type": "static"
+      },
+      "colliders": [
+        {
+          "shape": {
+            "type": "box",
+            "halfExtents": [4, 0.5, 200]
+          },
+          "density": 1
+        }
+      ]
+    },
+    {
+      "id": "car",
+      "body": {
+        "type": "dynamic",
+        "mass": 1200,
+        "inertia": [800, 1500, 600]
+      },
+      "colliders": [
+        {
+          "shape": {
+            "type": "box",
+            "halfExtents": [0.75, 0.25, 1.6]
+          },
+          "density": 1,
+          "contributesMass": false
+        }
+      ]
+    }
+  ],
+  "instances": [
+    {
+      "id": "lane",
+      "asset": "pavement",
+      "position": [0, -0.5, 0]
+    },
+    {
+      "id": "road-car",
+      "asset": "car",
+      "position": [0, 0.62, 0]
+    }
+  ],
+  "controllers": [
+    {
+      "id": "road",
+      "type": "wheeled",
+      "chassis": "road-car",
+      "options": {
+        "wheelbase": 2.6,
+        "track": 1.6,
+        "anchorY": 0,
+        "radius": 0.32,
+        "restLength": 0.4,
+        "stiffness": 30000,
+        "damping": 3000,
+        "friction": 1,
+        "cornering": 6000,
+        "maxSteer": 0.5,
+        "maxBrakeTorque": 1800,
+        "frontBrake": 0.5,
+        "frontDrive": 0.5,
+        "torqueCurve": [
+          [0, 160],
+          [3819.7186342054883, 160]
+        ],
+        "gears": [5],
+        "reverseRatio": 5,
+        "finalDrive": 4,
+        "efficiency": 0.84,
+        "wheelInertia": 0.3,
+        "tire": {
+          "model": "fiala",
+          "longitudinalStiffness": 80000,
+          "lateralStiffness": 60000,
+          "rollingResistance": 0.012,
+          "slipSpeed": 0.5,
+          "width": 0.2,
+          "slidingFraction": 0.85
+        },
+        "automatic": {
+          "closedThrottle": [
+            [0, 0],
+            [3819.7186342054883, 0]
+          ],
+          "maxRpm": 3819.7186342054883,
+          "maxPower": 24000,
+          "cvt": {
+            "startSpeed": 15,
+            "endSpeed": 150,
+            "endReduction": 1.25
+          }
+        }
+      }
+    }
+  ]
+}

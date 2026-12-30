@@ -73,7 +73,7 @@ export interface AncfCableContactReport {
   readonly frictionPower: number;
 }
 
-export function subset(input: readonly number[] | undefined, n: number) {
+export function subset(input: readonly number[] | undefined, n: number, label = 'cable') {
   if (input === undefined) return Array.from({ length: n }, (_, i) => i);
   if (
     !Array.isArray(input) ||
@@ -81,7 +81,7 @@ export function subset(input: readonly number[] | undefined, n: number) {
     new Set(input).size !== input.length ||
     !Array.from(input).every((i) => Number.isSafeInteger(i) && i >= 0 && i < n)
   )
-    throw new RangeError('Expected distinct cable element indices');
+    throw new RangeError('Expected distinct ' + label + ' element indices');
   return [...input].sort((a, b) => a - b);
 }
 
@@ -247,7 +247,7 @@ export function advanceContact(
 // Shared constitutive law and directional derivative on a smooth
 // contact branch. A zero step selects the static force.
 export function cableLaw(
-  config: Omit<AncfCableContact, 'spheres'>,
+  config: Omit<AncfCableContact, 'spheres' | 'cableRadius'>,
   normal: V,
   depth: number,
   relative: V,

@@ -1,3 +1,10 @@
+import { checkShellSurfaces, commitShellSurfaces } from './ancf-shell-surface';
+import {
+  stepAncfShell,
+  stepSparseAncfShell,
+  type AncfShell,
+  type SparseAncfShell,
+} from './ancf-shell';
 import { checkTriangleTargets, commitTriangleTargets } from './triangle-boundary';
 import {
   stepTriangleShell,
@@ -51,6 +58,8 @@ export type AdaptiveModel = AdaptiveSpatialModel | VectorModel;
 type VectorModel =
   | TriangleShell
   | SparseTriangleShell
+  | AncfShell
+  | SparseAncfShell
   | AncfBeam
   | SparseAncfBeam
   | AncfCable
@@ -153,6 +162,15 @@ function fork(s: VectorModel): VectorModel {
     reaction: s.reaction.slice(),
   };
   if (s.type === 'solid' || s.type === 'sparse-solid') return { ...s, ...motion };
+  if (s.type === 'ancf-shell' || s.type === 'sparse-ancf-shell')
+    return {
+      ...s,
+      ...motion,
+      prescribed: s.prescribed.slice(),
+      previousLoad: s.previousLoad.slice(),
+      previousFollowerPressure: s.previousFollowerPressure.slice(),
+      previousSurfaceScale: s.previousSurfaceScale.slice(),
+    };
   if (s.type === 'triangle-shell' || s.type === 'sparse-triangle-shell')
     return {
       ...s,
@@ -249,6 +267,8 @@ export function stepAdaptive(
     s.type !== 'sparse-triangle-shell' &&
     s.type !== 'solid' &&
     s.type !== 'sparse-solid' &&
+    s.type !== 'ancf-shell' &&
+    s.type !== 'sparse-ancf-shell' &&
     s.type !== 'ancf-beam' &&
     s.type !== 'sparse-ancf-beam' &&
     s.type !== 'ancf-cable' &&
@@ -258,7 +278,7 @@ export function stepAdaptive(
     !plasticModel(s)
   )
     throw new TypeError(
-      'Expected a solid, beam, ANCF cable, triangle shell, spatial shell or plastic model'
+      'Expected a solid, beam, ANCF cable, ANCF shell, triangle shell, spatial shell or plastic model'
     );
   scalar('dt', dt);
   const end = scalar('time', s.time + dt);
@@ -295,11 +315,20 @@ export function stepAdaptive(
     (cableContact.sphereContact?.shearStiffness || cableContact.selfContact?.shearStiffness)
   )
     throw new RangeError('One-step cable shear requires fixed time steps');
+  const shellContact =
+    (s.type === 'ancf-shell' || s.type === 'sparse-ancf-shell') && s.sphereContact;
+  if (shellContact && shellContact.shearStiffness)
+    throw new RangeError('One-step shell shear requires fixed time steps');
   const spatialPlastic = isSpatial(s) && s.plasticHistory.length > 0;
   const selfContact = isSpatial(s) && 'interfaces' in s && !!(s.selfContact || s.sphereContact);
   const cohesive = isSpatial(s) && 'interfaces' in s && s.interfaces.length > 0;
   const {
-    method = plasticModel(s) || spatialPlastic || cohesive || selfContact || cableContact
+    method = plasticModel(s) ||
+    spatialPlastic ||
+    cohesive ||
+    selfContact ||
+    cableContact ||
+    shellContact
       ? 'backward-euler'
       : 'sdirk2',
     maxStep = dt,
@@ -316,7 +345,7 @@ export function stepAdaptive(
     throw new RangeError('Unknown adaptive method');
   if (method === 'sdirk2' && (plasticModel(s) || spatialPlastic))
     throw new RangeError('Plastic history requires backward Euler');
-  if (method === 'sdirk2' && (selfContact || cableContact))
+  if (method === 'sdirk2' && (selfContact || cableContact || shellContact))
     throw new RangeError(
       cableContact
         ? 'Swept cable contact requires backward Euler'
@@ -326,6 +355,7 @@ export function stepAdaptive(
     throw new RangeError('Cohesive history requires backward Euler');
   const sparse =
     s.type === 'sparse-triangle-shell' ||
+    s.type === 'sparse-ancf-shell' ||
     s.type === 'sparse-ancf-beam' ||
     s.type === 'sparse-ancf-cable' ||
     s.type === 'sparse-planar-beam' ||
@@ -358,6 +388,7 @@ export function stepAdaptive(
   finite(s.velocity);
   finite(s.load);
   if (s.type === 'triangle-shell' || s.type === 'sparse-triangle-shell') checkTriangleTargets(s);
+  if (s.type === 'ancf-shell' || s.type === 'sparse-ancf-shell') checkShellSurfaces(s);
   const fixed: number[] = [];
   const spatial = isSpatial(s) ? adaptiveSpatial(s, dt, method, options, tol, gamma) : undefined;
   if (!isSpatial(s) && 'prescribed' in s) {
@@ -410,6 +441,8 @@ export function stepAdaptive(
     else if (work.type === 'plastic') stepPlastic(work, h, newton);
     else if (work.type === 'triangle-shell') stepTriangleShell(work, h, newton);
     else if (work.type === 'sparse-triangle-shell') stepSparseTriangleShell(work, h, newton);
+    else if (work.type === 'ancf-shell') stepAncfShell(work, h, newton);
+    else if (work.type === 'sparse-ancf-shell') stepSparseAncfShell(work, h, newton);
     else if (work.type === 'ancf-beam') stepAncfBeam(work, h, newton);
     else if (work.type === 'sparse-ancf-beam') stepSparseAncfBeam(work, h, newton);
     else if (work.type === 'ancf-cable') stepAncfCable(work, h, newton);
@@ -513,6 +546,7 @@ export function stepAdaptive(
   s.reaction.set(accepted.reaction);
   if ('previousLoad' in s && 'previousLoad' in accepted) s.previousLoad.set(accepted.previousLoad);
   if (s.type === 'triangle-shell' || s.type === 'sparse-triangle-shell') commitTriangleTargets(s);
+  if (s.type === 'ancf-shell' || s.type === 'sparse-ancf-shell') commitShellSurfaces(s);
   if (smallPlastic(s) && smallPlastic(accepted)) s.history = accepted.history;
   if (finitePlastic(s) && finitePlastic(accepted)) s.history = accepted.history;
   if (

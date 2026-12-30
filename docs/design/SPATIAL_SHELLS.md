@@ -4,6 +4,8 @@ Use `spatial-shell` for an isotropic or laminated shell that can rotate through 
 
 Use [rotation-free triangles](TRIANGLE_SHELLS.md) for thin sheets meshed with triangles, including initially folded and laminated panels.
 
+Use [fully parameterized ANCF shells](ANCF_SHELLS.md) for deformable thickness, three-dimensional ply stresses and consistent gradient inertia.
+
 Run `bun run build` and `bun examples/spatial-shell.ts` to load a two-ply strip, solve for the deflection under 10 Pa and then remove the pressure. The loaded tip rises about 0.310 m. At equilibrium the pressure contributes approximately (−0.620, 0, 1.875) N. The negative X force develops as the panel bends.
 
 Use [`sparse-spatial-shell`](SPARSE_SPATIAL.md) for larger meshes. It retains curved panels, laminates, pressure and damageable interfaces. Both solvers support [plastic bending and stretching](SHELL_PLASTICITY.md) in homogeneous panels and individual plies.

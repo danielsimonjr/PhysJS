@@ -7,8 +7,16 @@ import {
   quaternionSlerp,
 } from '@danielsimonjr/mathts-functions';
 import { SOLVER_DEFAULTS } from '@danielsimonjr/physjs-core';
-import type { BodyHandle, ColliderHandle, ColliderRecord, World } from '@danielsimonjr/physjs-core';
+import type {
+  Aabb,
+  BodyHandle,
+  ColliderHandle,
+  ColliderRecord,
+  World,
+} from '@danielsimonjr/physjs-core';
 import { refineBoxImpact } from './box-toi';
+import { compoundEventBounds } from './box-contact-events';
+import { union } from './box-proxy-tree';
 import type { SpatialDiscovery } from './box-discovery';
 import type { BoxEvents } from './box-events';
 import { boxExtents, type BoxExtent } from './box-safety';
@@ -49,7 +57,9 @@ function sweep(
   const target = sweepTarget(a.shape, b.shape, slop);
   const skin = Math.min(margin, target);
   const hit = rigidSweep(a, b, skin, limit, false, target - skin + slop * 0.25, work);
-  return refine && hit && skin === target ? refineBoxImpact(a, hit, limit, target) : hit;
+  if (!refine || skin !== target) return hit;
+  const refined = refineBoxImpact(a, b, hit, limit, target);
+  return refined && refined.near.separation > margin ? hit : refined;
 }
 
 interface MovingShape {
@@ -70,7 +80,7 @@ function boxImpact(
   compound: boolean,
   work?: SimplexWork
 ) {
-  const { mover, extent, endCenter, planar, margin, chainDistance } = moving;
+  const { mover, extent, endCenter, planar, margin, chainDistance, refine } = moving;
   const mesh = other.shape.type === 'triangle';
   const sensor = target.sensor;
   const fallback = planar
@@ -100,8 +110,6 @@ function boxImpact(
       if (start < 0 || (start - end < chainDistance && end > chainDistance)) return;
     }
   }
-  // The side and ghost-edge tests for surfaces rely on the original sweep witness.
-  const refine = moving.refine && !mesh && other.shape.type !== 'segment2d';
   const first = sweep(mover, other, limit, margin, refine, work);
   if (!first || first.fraction >= limit) return;
   if (first.fraction > 0 || (sensor && !mesh && !compound)) return { hit: first };
@@ -156,17 +164,20 @@ export function deferredSweeps(
   bindings?: ReadonlyMap<ColliderHandle, BoxShapeFilter>,
   hints?: SweepPass,
   sweepTree?: SpatialDiscovery,
-  refine = false
+  refine = false,
+  callbacks?: { readonly filter: boolean }
 ) {
   const parts = new Map<ColliderHandle, BoxExtent>();
   const extents = boxExtents(world, parts);
   const margin = world.solver.options?.contactMargin ?? SOLVER_DEFAULTS.contactMargin;
   const initial = new Map<BodyHandle, Pose>();
   const starts = new Map<ColliderHandle, Pose>();
+  const filterBounds = callbacks?.filter ? new Map<ColliderHandle, Aabb>() : undefined;
   for (const [h, c] of world.colliders.byHandle) {
     if (!activeCollider(world, c) || c.sensor || !extents.has(c.body)) continue;
     if (!initial.has(c.body)) initial.set(c.body, bodyPose(world, c.body));
     starts.set(h, colliderPose(world, c));
+    filterBounds?.set(h, compoundEventBounds(world, [h]));
   }
   const bullet = (body: BodyHandle) => world.solver.bodyOptions?.get(body)?.ccdEnabled;
 
@@ -213,18 +224,30 @@ export function deferredSweeps(
     // The two native passes finalize non-bullets first. A bullet can then
     // collide with their corrected poses, never with another bullet.
     const tree = createDynamicTree<ColliderHandle>();
+    function targetBounds(h: ColliderHandle, c: ColliderRecord) {
+      // Compound and mesh queries cull disjoint child bounds before TOI.
+      // Use conservative world bounds here to cover intermediate rotation.
+      // Standalone convex shapes can stop in the entire tolerance band.
+      if (refine && world.dims === 3 && !c.sensor) {
+        const f = bindings?.get(h);
+        if (f?.meshFace || f?.compound) return colliderAabb(world, c);
+        if (c.shape.type !== 'triangle') return colliderAabb(world, c, 1.25 * slop);
+      }
+      return colliderAabb(world, c, slop);
+    }
     const planes: ColliderHandle[] = [];
     const movingTargets: ColliderHandle[] = [];
     for (const [h, c] of world.colliders.byHandle) {
       if (!activeCollider(world, c) || (c.sensor && !sensors) || bullet(c.body)) continue;
       if (isHalfSpace(c.shape)) planes.push(h);
       else {
-        tree.upsert(h, colliderAabb(world, c, slop));
+        tree.upsert(h, targetBounds(h, c));
         // Attached sensors are targets too, even though they never initiate a sweep.
         if (fast.has(c.body)) movingTargets.push(h);
       }
     }
     for (const bullets of [false, true]) {
+      const outer = filterBounds && sweepTree?.sweepFilterIndex(bullets);
       for (const a of shapeOrder ?? starts.keys()) {
         const pose = starts.get(a)!;
         const ca = world.colliders.byHandle.get(a)!;
@@ -232,7 +255,19 @@ export function deferredSweeps(
         if (!track || !!bullet(ca.body) !== bullets) continue;
         const base = rigidMotion(ca.shape, pose, track.move, track.spin, track.start.position);
         const mover = track.rotation ? blendMotion(base, track.rotation) : base;
-        const candidates = tree.query(motionBounds(mover, 0));
+        // A planar projectile can enter the native tolerance band without
+        // approaching the segment's expanded box as closely as the target.
+        const band = refine && world.dims === 2 ? slop / 4 : 0;
+        const candidates = tree.query(motionBounds(mover, band));
+        // Merge native proxy visits for the callback only. A miss or a
+        // gap in a compound can invoke the filter but never generate a hit.
+        const physical = outer && new Set([...candidates, ...planes]);
+        if (physical && filterBounds) {
+          const swept = union(filterBounds.get(a)!, compoundEventBounds(world, [a], 0));
+          for (const target of outer.query(swept)) {
+            if (!physical.has(target)) candidates.push(target);
+          }
+        }
         // The sweep buffer keeps the first eight visitors in traversal order.
         if (rank) candidates.sort((a, b) => rank(a) - rank(b));
         const extent = parts.get(a)!;
@@ -250,20 +285,41 @@ export function deferredSweeps(
           [...candidates, ...planes],
           moving.planar ? undefined : bindings
         )) {
+          // Native compound trees visit children independently of the
+          // geometry array. Within a mesh or a height field the stored
+          // triangles already follow query order. Keep older bindings
+          // without tree ranks in their original compound traversal.
+          if (refine && bindings && group.length > 1) {
+            const first = bindings.get(group[0]!);
+            if (!first?.compound || first.childOrder !== undefined)
+              group.sort((a, b) => {
+                const fa = bindings.get(a),
+                  fb = bindings.get(b);
+                return (
+                  (fa?.childOrder ?? 0) - (fb?.childOrder ?? 0) ||
+                  (fa?.triangleIndex ?? Number.MAX_SAFE_INTEGER) -
+                    (fb?.triangleIndex ?? Number.MAX_SAFE_INTEGER)
+                );
+              });
+          }
           let closest:
             (NonNullable<ReturnType<typeof boxImpact>> & { b: ColliderHandle }) | undefined;
           let sensor: ColliderHandle | undefined;
           let children: Crossing[] | undefined;
+          let decision: boolean | undefined;
           for (const b of group) {
             const cb = world.colliders.byHandle.get(b)!;
             if (
               (cb.sensor && !sensors?.wantsSensor(a, b)) ||
               (!bullets && getBodyType(world, cb.body) !== 'static') ||
               !eligiblePair(world, ca, cb) ||
-              !groupsMatch(ca.solverGroups, cb.solverGroups) ||
-              !accepts({ colliderA: a, colliderB: b })
+              !groupsMatch(ca.solverGroups, cb.solverGroups)
             )
               continue;
+            if (callbacks) {
+              decision ??= accepts({ colliderA: sweepTree?.sweepOwner(b) ?? b, colliderB: a });
+              if (!decision || (physical && !physical.has(b))) continue;
+            } else if (!accepts({ colliderA: a, colliderB: b })) continue;
             if (cb.sensor) {
               sensor = b;
               if (rank && group.length > 1 && bindings?.get(b)?.compound) children ??= [];
@@ -279,9 +335,14 @@ export function deferredSweeps(
             );
             if (!impact) continue;
             const { hit } = impact;
+            // Native chain CCD tests the launch side and approach above.
+            // A ghost neighbour need not exist as a target in this world.
+            // Reserve angular ownership for ordinary sweeps and manifolds.
+            const chain = refine && cb.oneSided && cb.shape.type === 'segment2d';
             if (
               !acceptSurfaceContact(contactFaces(world, ca), hit.proxyA, hit.near, true) ||
-              !acceptSurfaceContact(contactFaces(world, cb), hit.proxyB, hit.near, false)
+              (!chain &&
+                !acceptSurfaceContact(contactFaces(world, cb), hit.proxyB, hit.near, false))
             )
               continue;
             if (children) {
@@ -313,7 +374,18 @@ export function deferredSweeps(
           // The first accepted shape owns a tie at native float precision.
           if (rank && Math.fround(hit.fraction) >= Math.fround(track.fraction)) continue;
           if (preContinuous) {
-            const report = continuousImpact(world, a, b, hit, seconds, 0);
+            const witness = continuousImpact(world, a, b, hit, seconds, 0);
+            const report =
+              callbacks && witness.colliderA !== b
+                ? {
+                    ...witness,
+                    colliderA: b,
+                    colliderB: a,
+                    bodyA: witness.bodyB,
+                    bodyB: witness.bodyA,
+                    normal: [-witness.normal[0], -witness.normal[1], -witness.normal[2]] as const,
+                  }
+                : witness;
             const candidate = recoveryRadius === undefined ? report : { ...report, recoveryRadius };
             if (!preContinuous(candidate)) continue;
           }
@@ -336,7 +408,7 @@ export function deferredSweeps(
       if (!bullets)
         for (const h of movingTargets) {
           const c = world.colliders.byHandle.get(h)!;
-          if (fast.get(c.body)!.fraction < 1) tree.upsert(h, colliderAabb(world, c, slop));
+          if (fast.get(c.body)!.fraction < 1) tree.upsert(h, targetBounds(h, c));
         }
     }
     for (const [body, list] of hits) {

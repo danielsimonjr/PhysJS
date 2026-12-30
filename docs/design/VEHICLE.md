@@ -85,12 +85,13 @@ Supply `tire.model: 'tmeasy'`, `'tmsimple'`, `'pac89'`, `'pac02'` or `'chronoFia
 | `lossCurve`, `governor` | Optional [shaft engine](POWERTRAIN.md#combustion-engines-on-physical-shafts) drag map and idle, firing and starter settings. Drag starts at [0, 0] with nonpositive torques at positive speeds. Driver `ignition` defaults to true. `starter` defaults to false and requires a governor when on. |
 | `converter`, `lockupTorque` | Required [fluid map](TRANSMISSIONS.md#hydrodynamic-torque-converters) between crank and turbine. An optional positive N m capacity adds a parallel lockup clutch. Command its pressure with `clutch` in [0, 1], default zero. |
 | `gearbox` | [Shift bands, torque limits and ramp times](POWERTRAIN.md#stepped-shaft-gearboxes). Uses the vehicle's decreasing `gears` and `reverseRatio`, multiplied by `finalDrive`. Select `gear: 'auto'` with bands measured at the turbine, or request a gear directly. |
-| `axleInertia` | Positive inertia of each driven axle carrier, required only for all-wheel drive, where 0 < `frontDrive` < 1. With only front or rear drive, the output shaft itself is the driven carrier. |
+| `axleInertia` | Positive inertia of each driven axle carrier in the default transverse layout, required only for all-wheel drive, where 0 < `frontDrive` < 1. With only front or rear drive, the output shaft itself is the driven carrier. |
 | `limitedSlipTorque` | Optional positive N m friction capacity between the two wheels of each driven axle. Both clutches use this value in all-wheel drive. |
+| `driveline` | Optional [longitudinal shafts and conical reductions](#longitudinal-driveline-and-selectable-differential-locks) with separate axle and center lock commands. Replaces the two settings above. |
 
-Each driven axle imposes twice carrier speed equal to the sum of its wheel speeds. The open center differential imposes output speed equal to `frontDrive` times front carrier speed plus the remaining fraction times rear carrier speed. Its torque distribution follows the same fractions. Wheel torques also account for carrier acceleration and the signed limited-slip reactions. The four service brakes are separate clutches against the case with capacities set by `brake`, `frontBrake` and `maxBrakeTorque`. A stopped wheel can hold torque until friction capacity runs out.
+Each driven axle imposes twice carrier speed equal to the sum of its wheel speeds. In the default transverse layout, the open center differential imposes output speed equal to `frontDrive` times front carrier speed plus the remaining fraction times rear carrier speed. Its torque distribution follows the same fractions. Wheel torques also account for carrier acceleration and the signed limited-slip reactions. The four service brakes are separate clutches against the case with capacities set by `brake`, `frontBrake` and `maxBrakeTorque`. A stopped wheel can hold torque until friction capacity runs out.
 
-One reduced-coordinate solve per call advances seven shafts, or nine in all-wheel drive. All four road moments enter this solve, including rolling resistance, width-resolved tread and any [soil contribution](SOIL.md). The solve couples engine losses, the converter, friction packs, differential constraints and wheel inertia. `wheelInertia × Δω / dt` equals `wheel.driveTorque + wheel.brakeTorque + shaftDrive.roadTorques[i]`. `shaftDrive.front`, `rear` and `center` report carrier and two side reactions. `engineTorque` includes drag and starter torque. `rpm` is the signed crank rate in rpm and `ratio` is the current signed reduction, even if the active pack slips.
+The default layout advances seven shafts, or nine in all-wheel drive, in one reduced-coordinate solve per call. All four road moments enter this solve, including rolling resistance, width-resolved tread and any [soil contribution](SOIL.md). The solve couples engine losses, the converter, friction packs, differential constraints and wheel inertia. `wheelInertia × Δω / dt` equals `wheel.driveTorque + wheel.brakeTorque + shaftDrive.roadTorques[i]`. `shaftDrive.front`, `rear` and `center` report carrier and two side reactions. `engineTorque` includes drag and starter torque. `rpm` is the signed crank rate in rpm and `ratio` is the current signed reduction, even if the active pack slips.
 
 The chassis or upright receives each road wrench less the change in its wheel's spin angular momentum per second. The chassis also receives `shaftDrive.housingTorque`, the negative sum of non-wheel rotor momentum changes per second along local +X. This convention conserves transverse angular momentum for aligned shafts. By default it treats the rotor axes as fixed during a step. [Spin transport](#spin-angular-momentum-in-a-turn) adds the bearing reactions from changing axes. The scalar solve omits feedback of housing angular acceleration. Tyre forces use entering speeds and rigid motion advances separately. Use short timesteps and check convergence. The drivetrain uses ideal gear teeth and lumped shaft inertias. Individual clutch and fluid loads can be nonunique at lockup.
 
@@ -103,6 +104,55 @@ Enable [per-gear heat, fade and wear](POWERTRAIN.md#gearbox-heat-fade-and-wear) 
 An independent Chrono 10.0.0 control combined four `ChTMeasyTire` instances, a 1,200 kg translating body, thermal engine and loss maps, a torque converter, clutch packs, four meshed idlers and a rear `ChShaftsPlanetary` differential. Both cars start at 6.4 m/s on lanes with friction 0.50 and 0.75. The reference spindle centres maintain 15 mm deflection for 3,000 N per tyre. The example fixes chassis height and attitude with 100 mm compression of its 30 kN/m suspension. The independent host selector uses the same bands and pressure schedule. The native output inertia of 0.30 kg m² plus four 0.004 kg m² idlers reflected through [8, 5, 3, −7] gives 0.888 kg m². The housing comparison uses that equivalent inertia and measured rotor rates.
 
 At 1 ms per step, first gear started releasing at step 151, second began synchronizing at 185 and reached full engagement at 617. The first locked converter sample was 662. The engine then absorbed wheel power. Each rear shaft applied −54.1834 N m at step 940 immediately before the service brakes. At step 1,150 the car had travelled 8.42901537 m at 7.41945892 m/s. Across all 1,150 frames the largest absolute errors were 5.03 × 10⁻¹³ m/s chassis speed, 1.01 × 10⁻¹¹ rad/s shaft speed, 2.47 × 10⁻⁹ N longitudinal force and 5.20 × 10⁻¹⁰ N m rear differential reaction. The TypeScript run and the Wasm rigid stepper with five restores produced identical samples. [Tests](../../functions/tests/vehicle-shafts.test.ts) retain short native windows and check free-chassis momentum, differential slip, reverse and mixed terrain separately. The native trace covers prescribed vertical support and a straight path. It excludes steering, suspension travel and transient load transfer.
+
+#### Longitudinal driveline and selectable differential locks
+
+[vehicle-driveline.json](../../examples/vehicle-driveline.json) drives four Chrono Fiala tyres over split friction. Its longitudinal engine, turbine and transmission output feed a center differential, two propeller shafts, right-angle reductions and two transverse axle carriers. The rigid gearbox teeth, differential constraints, service brakes, fluid converter and lock clutches share one impulse solve. The two-wheel version uses eight rotor coordinates including the wheels. The all-wheel version uses eleven.
+
+Use `shaftDrive.driveline` in place of `axleInertia` and `limitedSlipTorque`. For example, the following stand has the same differential hardware as the scenario. All inertias are in kg m².
+
+```ts
+import { stepShaftDriveline } from '@danielsimonjr/physjs';
+
+const axle = { ratio: 0.2, shaftInertia: 0.5, carrierInertia: 0.6, lockingTorque: 100 };
+const stand = {
+  frontDrive: 0.5,
+  wheelInertia: 1.2,
+  outputInertia: 0.5,
+  driveline: { front: axle, rear: axle, centerLockingTorque: 100 },
+};
+const control = stepShaftDriveline(
+  stand,
+  {
+    wheelSpeeds: [0, 0, 0, 0],
+    inputTorque: 380,
+    roadTorques: [-420, -90, -35, 130],
+    differentialLocks: { front: 0.35, center: 1 },
+  },
+  0.001
+);
+console.log(control.frontClutch?.status, control.driveTorques);
+```
+
+- `frontDrive` specifies the front share of the open center differential. A value of 0 drives only the rear axle, 1 only the front. Supply exactly the driven axles. Each requires a positive `carrierInertia` and a conical `ratio` strictly between 0 and 1. The ratio is carrier speed divided by propeller speed. A value of 0.2 gives 5:1 reduction. The vehicle's `finalDrive` remains upstream, so set it to 1 when these reductions provide the entire final drive.
+- For two driven axles, each requires a positive `shaftInertia` for its longitudinal branch. `outputInertia` includes any center box rigidly attached to the input. For one driven axle the transmission output itself is the propeller shaft. Omit branch inertias and the center lock. `wheelInertia` includes each wheel's coupled half shaft.
+- Each carrier turns at the mean speed of its two wheels. With two axles, the transmission output turns at the weighted mean of the two propeller rates. The center lock acts between these propellers. Equal propeller rates can still produce unequal axle rates when the reductions differ.
+- `lockingTorque` acts between left and right wheels. `centerLockingTorque` acts between front and rear shafts. Each optional positive capacity is in N m. Use the same `differentialLocks` object in `applyVehicle` or the stand. Commands in [0, 1] scale those capacities for the current tick. Omit a command to release its pack. Commands for absent locks are rejected. A fully commanded lock can slip when the required torque exceeds capacity. Re-engagement has no angle target.
+- `stepShaftDriveline` isolates the assembly on a fixed stand. Supply torques in N m and speeds in rad/s in front-left, front-right, rear-left, rear-right order. Feed the returned `wheelSpeeds` into the next call. The ideal gear equations determine all remaining speeds. Each stand call starts its angle readings at zero. The vehicle keeps unwrapped rotor angles and rates across steps.
+
+The stand result and vehicle's `shaftDrive` report include fitted `frontConical` and `rearConical` reactions as well as the differentials and `frontClutch`, `rearClutch` and `centerClutch`. Each gear reports signed mean shaft and carrier torques. Power sums to zero across the two ports. Its `housingMoment` in chassis coordinates is [−carrierTorque, 0, −shaftTorque]. This is a diagnostic contribution already accounted for in the vehicle's angular momentum balance. Applying it again would double count it.
+
+The chassis receives `housingTorque` about local +X from the transverse carriers and `longitudinalHousingTorque` about +Z from longitudinal rotor acceleration. Each wheel reacts at its own bearing. With `spinTransport: true`, the additional `spinTransport.longitudinal` channel handles changes of the longitudinal axis. Checkpoints then contain six predicted axes. The non-wheel shaft state is ordered crank, turbine, output, any front and rear branch shafts, then driven carriers in front-to-rear order. Restore on the same topology.
+
+#### Independent HMMWV driveline measurements
+
+A fixed stand used Project Chrono Vehicle 10.0.0 `HMMWV_Driveline2WD` driving the rear axle, `HMMWV_Driveline4WD` and an unequal-ratio 4WD variant. Four `ChRigidSuspension` spindles each supplied 1.15 kg m² plus a 0.05 kg m² axle. Each assembly ran from rest for 36 steps at 1 ms using NSC and PSOR with tolerance 10⁻¹². Input torque changed from 380 to 120 to −430 to 0 N m. Independent spindle loads reached 420 N m. Front, center and rear locks engaged at steps 7, 10 and 13, then released at steps 19, 25 and 30 where fitted. The [native measurements](../../functions/tests/fixtures/chrono-driveline.csv) include the commands and reported gear housing moments. Transform native axial vectors to [Y, −Z, −X] for the PhysJS right, up, forward frame.
+
+The stock carriers measured 0.6 kg m², input and each 4WD branch 0.5 kg m², both reductions 0.2 and each lock 100 N m. The variant used ratios 0.25 and 0.2, branches of 0.25 and 0.32 kg m², axle locks of 80 N m and a 60 N m center lock. Its front and rear carrier getters returned 0.73 and 0.54 kg m². The native system actually assembled two 0.54 kg m² carriers. PhysJS retains each specified inertia. Using the requested 0.73 in front gave peak differences of 0.0119 rad/s wheel speed and 8.54 N m spindle torque.
+
+With the **assembled** inertias, peak errors across all 108 continuous samples were 4.30 × 10⁻¹³ rad/s input speed, 5.16 × 10⁻¹³ rad/s wheel speed, 1.07 × 10⁻⁹ N m spindle torque and 2.75 × 10⁻⁹ N m summed gear housing moment per component. The [tests](../../functions/tests/vehicle-driveline.test.ts) also check free-chassis angular momentum and loaded gearbox reactions, plus JSON, YAML and Wasm restart. The native stand isolates the driveline. It excludes engine, tyre and chassis dynamics. The vehicle uses lumped rotor inertias and rigid reductions without shaft flex, universal-joint phasing or housing angular acceleration feedback.
+
+A separate PhysJS check ran the split-friction scenario for 140 steps at 1 ms, requesting second gear after 65 ms and applying the brakes after 110 ms. It reached synchronization with peak chassis yaw rate 0.21674 rad/s. Replaying the measured gearbox output and summed brake and tyre torques through the stand reproduced spindle torques within 1.14 × 10⁻¹¹ N m. The TypeScript and Wasm rigid steppers with the same JavaScript vehicle controller produced identical readings and final checkpoints across four restores. This checks internal coupling and replay independently of the native stand.
 
 #### Oil circulation between converter and gear packs
 
@@ -157,7 +207,7 @@ For a rotor with scalar momentum H = Jω and world bearing direction a, the stor
 H₀ (previous predicted axis − measured axis) + H₁ (measured axis − new predicted axis)
 ```
 
-The sum telescopes over successive calls, even if a collision changed the carrier motion. The new prediction rotates the commanded end axis at the measured angular velocity of its supporting frame for one step. Each wheel reacts at its own upright or the chassis. The transverse crank and other shaft rotors share the chassis axis. The `spinTransport` report supplies individual `wheels` and `drive` vectors plus total predicted `angularMomentum` in kg m²/s and additional `transportTorque` in N m, all in world coordinates. `shaftDrive.housingTorque` remains the separate axial acceleration reaction. Use `getVehicleState` or `snapshotScenario` to retain the five predicted unit vectors in `spinAxes`.
+The sum telescopes over successive calls, even if a collision changed the carrier motion. The new prediction rotates the commanded end axis at the measured angular velocity of its supporting frame for one step. Each wheel reacts at its own upright or the chassis. By default the crank and other shaft rotors share the transverse chassis axis. The conical drive adds a longitudinal axis. The `spinTransport` report supplies individual `wheels` and `drive` vectors plus total predicted `angularMomentum` in kg m²/s and additional `transportTorque` in N m, all in world coordinates. `shaftDrive.housingTorque` remains the separate axial acceleration reaction. Use `getVehicleState` or `snapshotScenario` to retain the five predicted unit vectors in `spinAxes`, or six with a longitudinal driveline.
 
 The reaction conserves the discrete momentum of these predicted spins and their supports. The actual end axes can differ from the predictions until the next correction. Small steps reduce energy and orientation error. Supply the nonspinning transverse inertia of the wheels and rotors in the chassis or carriers. The model omits feedback of the support's angular acceleration into the scalar shafts. For a free body with different principal moments, the world's [angular momentum integrator](MOTION.md) also accounts for precession of the body itself.
 
@@ -229,7 +279,7 @@ The vertical curve takes precedence over the constant rate. Start at [0, 0] and 
 
 #### Slip and road grip
 
-The loaded radius r = R − d sets longitudinal slip (rω − u)/|u| and the lever for the wheel reaction torque. Side slip is atan2(v, |u|). At u = 0 both slips are zero, even for a spinning wheel. There is no creep or standstill holding law. The rolling moment opposes wheel spin and rises from zero to `rollingLever` times the load with a sine step between |u| = 0.125 and 0.5 m/s. Camber changes the contact frame and geometry. This force element has no separate camber thrust or overturning fit.
+The loaded radius r = R − d sets longitudinal slip (rω − u)/|u| and the default lever for the wheel reaction torque. Side slip is atan2(v, |u|). At u = 0 both slips are zero, even for a spinning wheel. There is no creep or standstill holding law. The rolling moment opposes wheel spin and rises from zero to `rollingLever` times the load with a sine step between |u| = 0.125 and 0.5 m/s. Camber changes the contact frame and geometry. This force element has no separate camber thrust or overturning fit.
 
 **Check the calibration before changing road grip.** Combined slip reduces the fitted coefficient linearly from UMAX to UMIN as the norm of longitudinal slip and the tangent of side slip moves from zero to one. Chrono selects both branch thresholds using that coefficient on the reference surface. It then scales the force capacity by local friction divided by `referenceFriction`. Positive road friction is clamped to 0.1–1 at float32 precision. PhysJS treats exactly zero as a frictionless patch. The two force components have no final friction-circle projection. On a slippery road the signed lateral adhesion fraction can become negative before the reference threshold is reached. This can produce very large forces, a reversed aligning torque and a discontinuity at the threshold. For example, the direct native probe measured −63.45 kN lateral force and −97.37 kN m yaw moment at only 1.856 kN load, 5% drive slip, 0.09 lateral slope and requested friction 0.05. `utilization` saturates at one and does not limit these forces. The existing `'fiala'` model retains the regularized speed, dimensionless rolling coefficient and shared grip circle described above.
 
@@ -540,7 +590,35 @@ For massless envelope contact, the hub starts at full droop along chassis −Y. 
 
 At a gap or joint between separate road bodies, each body's share of the total overlap weights its velocity, conveyor motion, friction coefficient and opposite contact wrench. The dynamic road term in the wheel response uses the sum of squared shares divided by the respective masses. The largest contributor supplies the common frame. Each body uses the projected point if it lies on that body and its deepest sampled point otherwise. Separate colliders on the same body share one support and use the material at the selected point.
 
-Use this approximation for upward-facing terrain. A longitudinal profile can miss features thinner than the sampling interval. A single profile omits tread-width variation. All profiles exclude overhangs and tyre sidewall impacts. Centres below the bottom-point surface and overlaps larger than half the disc are outside the supported range. A rolled chassis still uses world-vertical suspension travel with massless envelope contact. The spindle offset and default steering angle are prescribed. A [double wishbone](#double-wishbone-suspension) also moves the carrier frame. Wheel spin uses the scalar longitudinal traction and rolling torque balance, with no gyroscopic precession. The controller transfers the spin change about the tilted axle and applies the contact couples in the local road frame.
+Use this approximation for upward-facing terrain. A longitudinal profile can miss features thinner than the sampling interval. A single profile omits tread-width variation. All profiles exclude overhangs and tyre sidewall impacts. Centres below the bottom-point surface and overlaps larger than half the disc are outside the supported range. A rolled chassis still uses world-vertical suspension travel with massless envelope contact. The spindle offset and default steering angle are prescribed. A [double wishbone](#double-wishbone-suspension) also moves the carrier frame. By default wheel spin uses the scalar longitudinal traction and rolling torque balance. The optional [projected spindle torque](#spindle-torque-from-the-contact-wrench) also accounts for the contact lever. The controller transfers the spin change about the tilted axle and applies the contact couples in the local road frame.
+
+### Single-point disc contact
+
+Use `tireContact: 'singlePoint'` for a Chrono-style rolling disc on a +Y-up road. This method uses the axle direction and road grade to position the tyre force. A chassis-down ray can be sufficient when the axle stays level. Use [four-point contact](#four-point-disc-contact) to sample a neighbourhood or [tread strips](#contact-across-the-tread) for independent, simultaneous shoulder loads. All three disc methods use a width-equipped TMeasy, TMsimple, PAC89, PAC02 or Chrono Fiala tyre.
+
+```ts
+import { sampleTireSinglePoint } from '@danielsimonjr/physjs';
+
+const angle = 0.11;
+const patch = sampleTireSinglePoint(world, {
+  center: [0, 0.304, 0], axle: [Math.cos(angle), Math.sin(angle), 0], radius: 0.32,
+}, { excludeBody: chassis });
+if (patch) console.log(patch.depth, patch.foot.point, patch.hit.point, patch.camber);
+```
+
+For a unit positive spin axis a and upward vector u, the lowest radius points along a × normalize(a × u). The first vertical sample under the end of this radius gives a surface point P and normal n. Project n into the disc plane and normalize the result to get b. For a centre C and unloaded radius R, the gap is g = (C − P) · b. Compression is R(n · b) − g. On level ground with axle tilt γ and height h this gives (R − h) cos γ − R sin² γ.
+
+A second vertical sample through C − g b gives the contact point, material and normal. At a grade break the first probe determines compression and the second determines the entire support reaction. Only the second surface carries load. On a physical carrier the centre is its hub. A massless spring lifts the centre vertically until spring and tyre forces balance or the travel limit takes the remaining load. The force balance precedes damping. While loaded, `wheel.singlePoint` exposes the solved centre, `depth`, `foot`, `hit`, signed `camber` and orthonormal `forward` and `lateral` axes. As with the envelope query, `hit.distance` is measured from the terrain ray origin.
+
+A terrain hole at either probe releases contact. The standalone query excludes sensors and disabled geometry, respects the query filter and rejects vertical axles. Tangency, a solved centre at or below the first road point, a nonpositive gap, a downward projection axis or a degenerate frame produces no contact. This is a centreline height-field model. It cannot resolve overhangs, sidewalls or a narrow obstacle missed by both samples.
+
+[180 prescribed poses](../../functions/tests/fixtures/chrono-single-point.csv) compare the query with Chrono 10.0.0 `ChTire::DiscTerrainCollision1pt`. They use the same five terrain shapes and angles as the [four-point checks](#independent-four-point-measurements). The 120 contacts, 60 misses and all final friction coefficients agreed. Maximum depth and point differences were 2.78 × 10⁻¹⁶ m and 1.50 × 10⁻¹⁶ m. Chrono's returned frame can contract with camber. PhysJS keeps a unit road normal and an orthonormal tangent frame for load application. Peak Euclidean differences in the forward and normal vectors were 0.04453 and 0.04482. This can affect slip, load and moment, especially on a bank.
+
+#### Spindle torque from the contact wrench
+
+Set `spindleTorque: 'contactMoment'` and `tireIntegration: 'explicit'` with `singlePoint`, `fourPoint` or a single `envelope` profile. Omit `treadStrips`. The default `'effectiveRadius'` keeps the usual rolling couple minus longitudinal force times rolling radius. Both methods use the tyre law's own rolling radius for slip.
+
+The projected method sums (Pᵢ − C) × Fᵢ about the hub over the actual support points and adds the tyre's rolling, overturning and aligning couples. `wheel.spindle.moment` reports this vector in world axes. `wheel.spindle.axleTorque` is its signed projection onto a, in N m. These fields are absent when unloaded. The projection feeds the wheel's brake and drive balance or the physical shaft network. Each dynamic road receives its opposite force and contact couple. The carrier reacts the contact wrench less the angular momentum stored in wheel spin. Use `spinTransport: true` to include changes of axle direction. Deformable soil already uses its full hub wrench through `soilTorque`.
 
 ### Four-point disc contact
 
@@ -624,7 +702,7 @@ The strips approximate independent columns. They share no lateral carcass deform
 
 [vehicle-suspension.json](../../examples/vehicle-suspension.json) drives over matching 60 mm cleats. It uses four 40 kg carriers and a 1200 kg sprung chassis, for a total of 1360 kg. The example locks chassis rotation and side motion to isolate heave. Remove those locks to let the struts transfer pitch and roll loads.
 
-Add `suspension` to a TMeasy, TMsimple, PAC89, PAC02 or Chrono Fiala vehicle for ray, four-point or envelope contact. Without this option the suspension remains massless. By default, `createVehicle` adds four ordinary dynamic bodies and four prismatic joints to the world. Each carrier moves independently along chassis −Y. Its initial velocity includes the motion of the chassis about its centre. Supply the sprung mass and inertia on the chassis, excluding the carriers.
+Add `suspension` to a TMeasy, TMsimple, PAC89, PAC02 or Chrono Fiala vehicle for ray, single-point, four-point or envelope contact. Without this option the suspension remains massless. By default, `createVehicle` adds four ordinary dynamic bodies and four prismatic joints to the world. Each carrier moves independently along chassis −Y. Its initial velocity includes the motion of the chassis about its centre. Supply the sprung mass and inertia on the chassis, excluding the carriers.
 
 | Field in `suspension` | Meaning |
 | --- | --- |
@@ -634,11 +712,12 @@ Add `suspension` to a TMeasy, TMsimple, PAC89, PAC02 or Chrono Fiala vehicle for
 | `limits` | Minimum and maximum lengths in m. Both must be nonnegative, strictly increasing and include the initial length. Defaults to [0, `restLength`]. |
 | `tireDamping` | Normal damping in N s/m between tyre and road. Defaults to zero. |
 | `wishbone` | Optional [double wishbone](#double-wishbone-suspension) geometry, arm inertias and bearing compliance. |
+| `frontMacPherson` | Optional [MacPherson front suspension](#macpherson-front-suspension) with lower arms, telescoping struts and inclined steering axes. |
 | `rearTrailingArm` | Optional [semi-trailing rear suspension](#semi-trailing-rear-suspension) with swept hinges and independent spring geometry. |
 | `rearLeafAxle` | Optional [leaf-sprung rear axle](#leaf-sprung-rear-axle) for a rigid beam with coupled heave and roll. |
 | `rearThreeLinkAxle` | Optional [three-link solid rear axle](#three-link-solid-rear-axle) with upper triangle, lower rods and passive roll steer. |
 | `shock`, `antiRoll` | Optional [offset shocks and axle bars](#anti-roll-bars-and-offset-shocks) for guided or wishbone carriers. |
-| `steering` | Optional [rack, tie rods and front kingpins](#physical-steering-rack) for either type of suspension. |
+| `steering` | Optional [rack, tie rods and front kingpins](#physical-steering-rack) for guided carriers, wishbones or MacPherson struts. |
 
 ```ts
 import { readFileSync } from 'node:fs';
@@ -661,7 +740,7 @@ for (let i = 0; i < 500; i++) {
 }
 ```
 
-The tyre and suspension now carry different loads. At the beginning of a step the controller measures the carrier's hub position and velocity. A ray measures the distance to the road from this hub along chassis −Y. Four-point and envelope modes use the hub directly for the disc measurements. In each mode, the normal load is the static tyre force minus `tireDamping` times the relative normal speed. Nonpositive load releases the patch. The carrier receives the force at the patch, contact moments and a reaction for the change in wheel spin. The road receives the opposite contact wrench. The tangential slip solve includes the carrier mass in the quarter-car inertia estimate.
+The tyre and suspension now carry different loads. At the beginning of a step the controller measures the carrier's hub position and velocity. A ray measures the distance to the road from this hub along chassis −Y. Single-point, four-point and envelope modes use the hub directly for the disc measurements. In each mode, the normal load is the static tyre force minus `tireDamping` times the relative normal speed. Nonpositive load releases the patch. The carrier receives the force at the patch, contact moments and a reaction for the change in wheel spin. The road receives the opposite contact wrench. The tangential slip solve includes the carrier mass in the quarter-car inertia estimate.
 
 The rigid step solves each strut, its travel stops and the other joint and contact constraints together. For strut length L and extension speed v, the spring and damper apply `stiffness` × (`restLength` − L) − `damping` × v along chassis −Y to the carrier, with an opposite load on the chassis. The solver uses end-of-step velocity and predicted length L + Δt v. A compressed spring can accelerate the wheel even after it leaves the road.
 
@@ -675,7 +754,7 @@ The axial spring is implicit. Radial contact and damping use the sampled hub sta
 
 ### Double wishbone suspension
 
-Use [vehicle-wishbone.json](../../examples/vehicle-wishbone.json) to model changes in camber and track width as the wheel travels. The example drives four physical uprights over 60 mm cleats. The chassis has 1200 kg sprung mass. Each corner adds a 40 kg upright and two 4 kg arms, for a vehicle mass of 1392 kg. The tyre requires TMeasy `width`. Ray, four-point and envelope contact are supported.
+Use [vehicle-wishbone.json](../../examples/vehicle-wishbone.json) to model changes in camber and track width as the wheel travels. The example drives four physical uprights over 60 mm cleats. The chassis has 1200 kg sprung mass. Each corner adds a 40 kg upright and two 4 kg arms, for a vehicle mass of 1392 kg. The tyre requires TMeasy `width`. Ray, single-point, four-point and envelope contact are supported.
 
 ```ts
 import { readFileSync } from 'node:fs';
@@ -723,6 +802,90 @@ The wheel frame now follows the moving upright. The controller applies either th
 - Wheel queries ignore the controller's arms and carriers. `setVehicleEnabled` and `detachVehicleSuspension` include all twelve suspension bodies. A [scenario checkpoint](VEHICLE_SCENARIOS.md#running-and-replaying) saves their poses, bearing settings and reactions. Removing any pivot or ball independently invalidates the controller.
 
 This symmetric linkage uses diagonal translational bushings and a projected hub spring by default. It omits bearing clearance and nonlinear rubber hysteresis. The arms start without colliders. Check clearances and reachable travel throughout the intended stroke. A toggle or incompatible travel limits can jam the linkage. Monitor `ballGap` and refine the step and solver iterations, especially with soft mounts, heavy uprights or strong impacts.
+
+### MacPherson front suspension
+
+[vehicle-macpherson.json](../../examples/vehicle-macpherson.json) places a steering rack and two telescoping front struts on a vertically guided car. Each front upright connects to a hinged control arm by a lower ball joint. The upper sleeve can tilt about two perpendicular journals at the chassis. Its cylindrical guide on the upright permits sliding and twisting about the strut axis. The guide carries shear and bending. A spring and damper transfer thrust from the upright seat directly to the top mount. The rack and tie rods steer the uprights, including the change of wheel heading caused by suspension travel.
+
+Set `suspension.frontMacPherson` and `suspension.steering`. Supply a tyre with width and physical carriers as above. The front struts take precedence over `wishbone` and `shock` at the front only. You can use rear guides, wishbones or a dedicated rear linkage. For a front anti-roll bar, `pickup` follows the lower arm from the hinge midpoint (0) to the ball (1). Omit it to attach the drop link at the hub.
+
+| Field in `frontMacPherson` | Meaning |
+| --- | --- |
+| `lower.front`, `lower.back` | Two bearings define the arm hinge from back to front. |
+| `lower.ball` | Ball centre on the upright, outboard of the hinge. |
+| `lower.mass`, `lower.inertia` | Arm mass and moments about its centre, halfway between the bearing midpoint and ball. |
+| `mount`, `seat` | Chassis top mount and upright spring seat. Their line sets the initial guide axis. |
+| `mass`, `inertia` | Sleeve mass and moments about the initial midpoint of the mount and seat. |
+| `restLength`, `stiffness`, `damping` | Optional free strut length, spring rate and damping coefficient. Defaults are the vehicle values. |
+| `stops` | Optional [buffers](#yielding-bushings-and-progressive-stops) acting on seat-to-mount length. |
+
+All point coordinates are [outboard, up, forward] in metres relative to the **initial hub centre** in chassis axes. The outboard coordinate mirrors across the vehicle. State masses in kg and principal moments in kg m² in the initial chassis axes. Exclude arm and sleeve masses from the chassis and upright. Put the top mount above both the ball and seat. Aim the first chassis journal along the vector from seat to back bearing projected perpendicular to the guide. PhysJS constructs the perpendicular sleeve journal automatically.
+
+The axis from the moving lower ball to the top mount sets kingpin inclination and caster. Leave `steering.kingpin` at [0, 0]. Its offset would conflict with these hardpoints. At assembly the rack calibration holds the lower ball fixed and rotates the steering eye in three dimensions about this line. It solves the rod length constraint on the branch through neutral, including the eye's height change, then finds the signed stroke for mean heading `maxSteer`. Keep the inner eyes inboard of both the outer eyes and the lower balls. Verify clearances at full compression, rebound and steering lock. The check at assembly cannot rule out later linkage toggles.
+
+```ts
+import { readFileSync } from 'node:fs';
+import {
+  applyForce, applyVehicle, getVehicleSteeringState, getVehicleSuspensionState,
+  loadScenario, step,
+} from '@danielsimonjr/physjs';
+
+const { world, controllers } = loadScenario(
+  readFileSync('examples/vehicle-macpherson.json', 'utf8'), 'json'
+);
+const rig = controllers.get('rig');
+if (rig?.type !== 'wheeled') throw new Error('missing vehicle');
+const v = rig.vehicle;
+for (let i = 0; i < 160; i++) {
+  const angle = 2 * Math.PI * i / 160;
+  const p = Math.sin(angle);
+  for (const j of [0, 1]) {
+    const vertical = (j ? -850 : 1450) * p + 850 * Math.sin(2 * angle);
+    applyForce(world, v.struts![j]!.body, [280 * p, vertical, 450 * p]);
+  }
+  const steering = 0.018 * p / v.rack!.travel;
+  applyVehicle(world, v, { gear: 0, brake: 0, throttle: 0, steering }, 0.001);
+  step(world, 0.001);
+  if ((i + 1) % 10 === 0) {
+    const s = getVehicleSuspensionState(world, v)[0]!;
+    const rack = getVehicleSteeringState(world, v);
+    console.log(s.macPherson!.slide, s.damper!.length, rack.left.angle, rack.left.torque);
+  }
+}
+```
+
+Read `frontStrut.lower` for the arm body, pivot and ball handles. `frontStrut.body`, `top` and `guide` identify the sleeve and its two joints. Tune the spring at the strut's `shock` handle. The existing `joint` now controls chassis-down hub travel and its stops only. In `getVehicleSuspensionState`, `damper` describes the actual spring length and rate. `macPherson.slide` increases with compression from assembly. Its `axis` points from seat to mount. The state includes bearing camber before tyre tilt, lower hinge angle and rate, four joint gaps, centres and last-solve reactions in world axes. `ballForce`, `guideForce` and `guideTorque` act on the upright. `pivotForce` and `topForce` act on the arm and sleeve. The steering state and wheel `roadSteeringTorque` use the current kingpin line.
+
+#### Chrono 10 suspension and steering measurements
+
+The native control initializes `ChMacPhersonStrut` with `ChRackPinion` on a rigid chassis. It retains the rack guide, tie rods, lower arms, struts and parked spindles. A `ChLinkTSDA` replaces Chrono's prescribed rack motion with the same compliant drive as PhysJS, 36 kN/m and 2300 N s/m. The command, oscillating hub loads and time range match the script. The fixed stand holds the chassis at 0.62 m, removes the road and adds 3440 N upward at each front hub. The loaded stand uses the example's moving chassis, rear guides and four radial tyre loads. The reference host supplies the rear guides and unilateral tyre law. The tyre applies 200 kN/m times penetration minus 1200 N s/m times upward velocity, clipped to nonnegative thrust and zero out of contact.
+
+Each native corner includes an 8 kg upright, a 28 kg spindle, a 6 kg arm and a 5 kg sleeve. The PhysJS carrier combines upright and parked spindle at their common centre and includes 0.02 kg m² of shaft inertia about its bearing. At 2 kHz the native loaded stand reached 2.715° of steering, 0.445° of camber and 8.63 mm of axial travel. The table gives peak absolute differences over both sides at step one and every 10 ms through 160 ms. Vector errors use Euclidean norms. Chrono used implicit Euler with sparse LU. PhysJS used 128 iterations per step.
+
+| Maximum difference | 2 ms | 1 ms | 0.5 ms |
+| --- | ---: | ---: | ---: |
+| Fixed hub position (µm) | 53.65 | 27.8 | 14.49 |
+| Fixed heading (µrad) | 93.81 | 42.78 | 26.57 |
+| Fixed camber (µrad) | 30.11 | 16.22 | 9.152 |
+| Fixed sleeve centre (µm) | 6.393 | 3.244 | 1.657 |
+| Fixed guide force (N) | 1.432 | 0.7782 | 0.5664 |
+| Fixed tie rod force (N) | 2.051 | 1.532 | 1.527 |
+| Loaded hub position (µm) | 10.81 | 5.76 | 3.136 |
+| Loaded chassis height (µm) | 0.3307 | 0.1703 | 0.1341 |
+| Loaded rack travel (µm) | 16.29 | 8.881 | 5.033 |
+| Loaded rack force (N) | 1.072 | 0.614 | 0.3612 |
+| Loaded heading (µrad) | 117.1 | 63.31 | 35.71 |
+| Loaded camber (µrad) | 14.08 | 7.124 | 3.91 |
+| Loaded spring and damper force (N) | 0.9091 | 0.4578 | 0.2246 |
+| Loaded guide force (N) | 0.9782 | 0.5494 | 0.4194 |
+| Loaded tie rod force (N) | 1.574 | 1.573 | 1.572 |
+| Front radial force (N) | 1.653 | 0.8162 | 0.4026 |
+
+At 1 kHz, the direct TypeScript and resumed Wasm runs agreed on all samples, final wheel states and world checksums. The repeats used the same JavaScript vehicle controller, loaded the scenario through YAML and restored checkpoints at 25, 93 and 126 ms.
+
+The peak tie rod error on the loaded stand occurs at the first sample. Reducing step size alone leaves it near 1.57 N. At 500 Hz, increasing iterations from 32 through 64, 96, 128, 192 and 320 reduced this first-step discrepancy from 16.47 N through 3.098, 3.076, 1.574 and 0.274 N to 0.00673 N. Check both timestep and solver convergence before using reactions to size components.
+
+The controls use ideal bearings, coincident spring and damper eyes, synthetic hardpoints, parked spindles and zero road friction. The separate rolling and rear three-link test checks steering feedback, a lower-arm anti-roll bar and checkpoint replay in PhysJS. The reference data cover the loaded suspension and steering stand only. Sleeve flexibility, mount compliance, spring-seat friction and tie-rod play remain outside this model.
 
 ### Semi-trailing rear suspension
 
@@ -1027,11 +1190,12 @@ Add `suspension.steering` to a physical TMeasy, TMsimple, PAC89, PAC02 or Chrono
 | `toe` | Initial toe-in per wheel, in radians. The left wheel starts at +toe and the right at −toe. Defaults to zero. The eyes and pivots above refer to this assembled orientation. |
 | `mass`, `inertia` | Rack mass in kg and three principal moments at the rack centre in kg m², all positive. Exclude the rack mass from the chassis. |
 | `stiffness`, `damping`, `maxForce` | Positive actuator stiffness in N/m, nonnegative damping in N s/m and positive bound on actuator force in N. |
+| `pitman` | Optional [Pitman arm and centre link](#pitman-arm-and-centre-link) in place of rack translation. |
 | `pinionRadius` | Positive pitch radius for converting rack displacement, speed and force to equivalent driver rotation, rate and torque. |
 
-A prismatic joint guides the rack along chassis X. Two rigid distance constraints join its eyes to the moving uprights. In a sliding suspension, the two front guides become cylindrical joints with translation and rotation along the kingpin. On a wishbone, both spherical joints and their arms move by the specified kingpin offset at assembly. The line through the balls is the steering axis. Removing the front yaw locks leaves steering to the tie rods. Rear suspension geometry stays unchanged.
+By default a prismatic joint guides the rack along chassis X. Two rigid distance constraints join its eyes to the moving uprights. In a sliding suspension, the two front guides become cylindrical joints with translation and rotation along the kingpin. On a wishbone, both spherical joints and their arms move by the specified kingpin offset at assembly. The line through the balls is the steering axis. Removing the front yaw locks leaves steering to the tie rods. Rear suspension geometry stays unchanged.
 
-At assembly the solver projects the tie rods and steering arms onto the XZ plane. It follows the triangle containing the initial pose and finds the signed rack displacement that gives the requested **mean** front heading `maxSteer`. Both inner eyes must lie inboard of the matching outer eye and kingpin. Invalid geometry, zero steering leverage, unreachable lock or excessive initial toe raises an error before assembly. The physical rack has symmetric travel stops. For the trailing geometry in the measurements below, 0.5 rad mean heading requires −67.9522 mm of rack travel and gives 0.43183 and 0.56817 rad left and right wheel angles.
+For guided and wishbone suspensions, the solver projects the tie rods and steering arms onto the XZ plane. It follows the triangle containing the initial pose and finds the signed rack displacement that gives the requested **mean** front heading `maxSteer`. Both inner eyes must lie inboard of the matching outer eye and kingpin. Invalid geometry, zero steering leverage, unreachable lock or excessive initial toe raises an error before assembly. The physical rack has symmetric travel stops. For the trailing geometry in the measurements below, 0.5 rad mean heading requires −67.9522 mm of rack travel and gives 0.43183 and 0.56817 rad left and right wheel angles.
 
 Input `steering` in [−1, 1] selects a fraction of this signed displacement. As the suspension moves, the relationship between displacement and wheel angles changes. A difference in height between the rack and an outer eye can steer the wheel even with a constant target. Without a steering column, the implicit actuator pulls the rack towards the target with force k × (target − position) − c × speed, clipped to ±`maxForce`. The chassis receives the opposite reaction. Servo lag, road load and compliance can all change the actual wheel heading.
 
@@ -1045,7 +1209,117 @@ Input `steering` in [−1, 1] selects a fraction of this signed displacement. As
 
 The rack and bearings participate in controller enable, detach and checkpoint operations. Tyre queries ignore the rack and any column bodies. Removing a tie rod, replacing the actuator with a velocity drive or locking the front steering freedom invalidates the controller. Both public steering accessors require a physical rack. Omitting `suspension.steering` keeps the original prescribed steering model.
 
-This model has one front rack, rigid massless tie rods, an initially vertical kingpin and optional column dynamics. It omits independent caster, kingpin inclination settings and tie-rod joint play. The nominal geometry check covers the initial suspension height. Verify reachable travel and clearance under combined steering, suspension and bushing motion. Monitor tie-rod errors, avoid linkage toggles and increase solver iterations when transient steering forces matter.
+This model has one front rack, rigid massless tie rods and optional column dynamics. Guided carriers and wishbones start with vertical kingpins. The [MacPherson strut](#macpherson-front-suspension) uses the top mount and lower ball to set inclination and caster, with separate three-dimensional rack calibration. It requires the default `kingpin` offset. Tie-rod joint play is omitted. The nominal geometry check covers the initial suspension height. Verify reachable travel and clearance under combined steering, suspension and bushing motion. Monitor tie-rod errors, avoid linkage toggles and increase solver iterations when transient steering forces matter.
+
+### Pitman arm and centre link
+
+[vehicle-pitman.json](../../examples/vehicle-pitman.json) replaces the translating rack with a four-bar steering linkage. A sector shaft swings a massive Pitman arm about a vertical bearing. A universal joint joins the arm to a separate centre link. At the other end a massless idler holds a spherical eye at constant distance from its chassis pivot and in the plane perpendicular to the pivot axis. The two independent constraints transmit radial and vertical loads. This leaves a free circular path with no reaction along its tangent. Both tie rods follow the moving centre link.
+
+Add `pitman` to `suspension.steering`. The steering `mount`, `mass` and `inertia` now describe the centre link. Keep `span` as the distance between the inner tie rod eyes. The example has an 8 kg link and a 0.80 m eye spacing.
+
+| Field in `steering.pitman` | Meaning | Example |
+| --- | --- | --- |
+| `lever` | Length L of both arms in m. Both pivots lie L ahead of the neutral centre link. | 0.185 |
+| `width` | Transverse spacing of the sector and idler pivots in m, centred on the chassis. | 0.70 |
+| `side` | `left` (default) or `right` selects the massive arm. The other side carries the idler. | `left` |
+| `mass`, `inertia` | Arm mass in kg and principal moments in kg m² at its midpoint, in initial chassis axes. | 3, [0.035, 0.035, 0.035] |
+
+For output angle θ about chassis −Y, an ideal parallel linkage moves both eyes laterally by L sin θ and forward by L (1 − cos θ). Positive θ moves the link towards +X. The actual poses come from the joint solver. At assembly PhysJS uses both components of this path to solve for the signed stroke that gives mean wheel heading `maxSteer`. This includes the eye height change caused by [inclined kingpins](#macpherson-front-suspension). The stroke stays short of the straight-arm toggle at |θ| = π/2.
+
+The steering interface uses **signed arc length** q = L θ in metres. The fields `travel`, `position`, `speed` and `target` refer to q and its rate. As before, input `steering` in [−1, 1] commands the corresponding fraction of `travel`. A positive steering command for the trailing arms in this example moves the link left and steers the wheels right.
+
+- The direct drive converts `stiffness` and `damping` to rotary gains by multiplying each by L². Peak torque is `maxForce` × L. In `getVehicleSteeringState`, drive `force` and `stopForce` are torques divided by L, so drive power equals `force × speed`. The measured `tieForce` remains the sum of the tie rod loads on the centre link along chassis +X.
+- With a [steering column](#handwheel-pinion-and-electric-assist), the pinion drives the sector with signed angular ratio sign(travel) × `pinionRadius` / L. A backlash of b metres permits b / L radians on each side. The input shaft centre lies one pinion radius above the sector pivot, with `column.offset` measured laterally from that pivot. The existing torsion bar and assist act through the gear mesh.
+- `vehicle.rack.body` identifies the centre link and `vehicle.rack.joint` the sector **hinge**. Live servo and limit edits on this joint use radians and N m. `vehicle.rack.pitman` exposes the `arm`, universal `journal`, idler distance `idler` and idler plane `plane`. Enable, detach, tyre filtering and scenario checkpoints include the extra body and constraints.
+- The steering state's `pitman` reports sector angle, speed, drive and stop torque, arm and link centres and velocities, and world forces on the arm at the pivot and on the link at the two ends. `displacement` gives actual link motion in chassis axes. Monitor `journalGap`, `idlerError` and `heightError` in metres.
+
+For the loaded stand, run the [MacPherson script](#macpherson-front-suspension) with `examples/vehicle-pitman.json` and replace 0.018 with 0.039 in the steering command. At the native 2 kHz reference rate the sector reached 4.630°, the link moved forward by 0.604 mm and the wheel heading reached 6.083°. Peak native drive torque was 270.83 N m, with a 1447 N peak universal reaction.
+
+#### Chrono 10 steering measurements
+
+The external control mounts a native `ChPitmanArm` on the preceding MacPherson test stands. The link, arm, universal joint and `ChLinkRevoluteSpherical` idler are native. On the fixed and vertically guided stands the probe disables the prescribed angle motor and fits a revolute bearing and `ChLinkRSDA` at the same location. This reproduces finite actuator stiffness and damping, 1232.1 N m/rad and 78.7175 N m s/rad. The target is 39 mm of sector arc times sin(2πt / 0.16). The original force cap remains inactive. A third run on the fixed stand retains Chrono's angle motor set to zero. The matching PhysJS run sets the sector limits to [0, 0] and compares the combined motor and stop moment to the negative of the native reaction on the chassis.
+
+At each frequency the table shows maximum absolute differences over both wheels after one step and every 10 ms to 160 ms. Vector differences use Euclidean norms. PhysJS used 144 iterations. The native solver, four radial contacts and three-axis hub loads match the MacPherson controls.
+
+| Maximum difference | 2 ms | 1 ms | 0.5 ms |
+| --- | ---: | ---: | ---: |
+| Fixed hub position (µm) | 58.79 | 31.75 | 18.02 |
+| Fixed centre link position (µm) | 34.89 | 16.85 | 7.591 |
+| Fixed sector torque (N m) | 0.6367 | 0.3753 | 0.2407 |
+| Fixed journal force (N) | 3.641 | 2.12 | 1.335 |
+| Loaded hub position (µm) | 20.81 | 11.16 | 6.19 |
+| Loaded centre link position (µm) | 38.33 | 20.75 | 11.68 |
+| Loaded arm position (µm) | 19.17 | 10.39 | 5.868 |
+| Loaded sector torque (N m) | 0.4485 | 0.257 | 0.1527 |
+| Loaded journal force (N) | 2.5 | 1.431 | 0.8414 |
+| Loaded idler force (N) | 1.667 | 0.8454 | 0.4241 |
+| Loaded tie rod force (N) | 2.083 | 1.083 | 1.048 |
+| Loaded wheel heading (µrad) | 272.5 | 147.2 | 82.55 |
+| Loaded radial force (N) | 1.762 | 0.8543 | 0.4046 |
+| Locked centre link position (µm) | 4.161 | 0.9936 | 0.242 |
+| Locked sector reaction (N m) | 0.4025 | 0.2042 | 0.204 |
+| Locked wheel heading (µrad) | 40.96 | 10.53 | 3.868 |
+
+At 1 kHz, the direct TypeScript and resumed Wasm runs agreed on all samples, final wheel states and world checksums. The repeats used the same JavaScript vehicle controller, loaded the scenario through YAML and restored checkpoints at 25, 93 and 126 ms.
+
+The locked sector reaction remains sensitive to the solver iteration count. At 500 Hz, increasing the iteration count from 48 through 96, 144, 192, 288 and 432 changed the first-step torque discrepancy from 0.4112 N m through 0.2599, 0.2045, 0.1555 and 0.0851 N m to 0.0336 N m. Small constraint gaps alone do not establish load convergence. At 144 iterations, loaded chassis height differences rose from 0.835 to 1.130 and 1.323 µm as step size fell from 2 to 1 and 0.5 ms. Check the signals of interest under refinement.
+
+The model assumes parallel vertical steering pivots, equal arms, a centred link at assembly, ideal bearings and a massless idler. It omits unequal-arm steering trapezoids and flexible link joints. The direct reference covers parked spindles, symmetric mounting and a left-side sector. Separate tests check both arm sides, nonlinear stroke calibration, inertia and force balance, and a rolling vehicle with column assistance and backlash. The next control measures powered cornering with a direct actuator. Assisted gearbox accuracy remains outside these comparisons.
+
+#### Powered cornering with free spindles
+
+[vehicle-turn-pitman.json](../../examples/vehicle-turn-pitman.json) starts at 9 m/s with four 0.32 m wheels at 28.125 rad/s. The free 1200 kg chassis carries the preceding Pitman linkage, MacPherson front struts and rear vertical guides. The controller uses [single-point disc contact](#single-point-disc-contact) with Chrono Fiala tyres, explicit wheel exchange, projected spindle torque and spin transport. The direct drive commands +100 N m per corner, coasts from 110 ms and brakes at 120 N m per corner from 150 ms. Steering reverses during the manoeuvre.
+
+```ts
+import { readFileSync } from 'node:fs';
+import {
+  applyVehicle, getVehicleSteeringState, loadScenario, restoreScenario, snapshotScenario, step,
+} from '@danielsimonjr/physjs';
+
+let scene = loadScenario(readFileSync('examples/vehicle-turn-pitman.json', 'utf8'), 'json');
+const hz = 1000;
+for (let i = 0; i < hz / 5; i++) {
+  const t = i / hz;
+  if (i === 109) scene = restoreScenario(snapshotScenario(scene));
+  const controller = scene.controllers.get('rig');
+  if (controller?.type !== 'wheeled') throw Error('expected a wheeled controller');
+  const car = controller.vehicle;
+  const arc = 0.045 * Math.sin(2 * Math.PI * t / 0.24);
+  const report = applyVehicle(scene.world, car, {
+    gear: 1, steering: arc / car.rack!.travel, throttle: t < 0.11 ? 1 : 0, brake: t >= 0.15 ? 1 : 0,
+  }, 1 / hz);
+  step(scene.world, 1 / hz);
+  if ((i + 1) % 10 === 0) {
+    const s = getVehicleSteeringState(scene.world, car);
+    console.log(s.position, s.left.angle, report.wheels[0]!.spindle?.axleTorque);
+  }
+}
+```
+
+The independent control assembles native Chrono Vehicle 10.0.0 `ChPitmanArm`, `ChMacPhersonStrut`, four spinning `ChSpindle` bodies and four JSON-loaded `FialaTire` force elements on `FlatTerrain` at friction 0.75. Each upright weighs 8 kg. The hub, wheel and tyre together weigh 28 kg with 0.65 kg m² transverse inertia. Front spin inertia includes a 0.90 kg m² spindle and a coupled 0.02 kg m² shaft. Rear spindle inertia is 0.92 kg m². PhysJS combines each upright and hub into a 36 kg carrier with inertia [0.30, 0.85, 0.85] kg m² and a separate scalar spin inertia of 0.92 kg m². The host supplies the same sector spring and damper as above, rear guides, rear coilovers and equal and opposite wheel and carrier torque commands. Every step evaluates all native tyre forces and moments at entering speeds and applies them at the spindles. No wheel heading or normal load is prescribed.
+
+[Short regression samples](../../functions/tests/fixtures/chrono-pitman-turn.csv) cover both sides after 2 and 10 ms. The full comparison samples both sides after one step and every 10 ms to 200 ms. The table gives maximum absolute differences against Chrono's implicit Euler solver with sparse LU and up to 16 Newton iterations. Vector differences use Euclidean norms. PhysJS uses 112 solver iterations.
+
+| Peak difference | 2 ms | 1 ms | 0.5 ms |
+| --- | ---: | ---: | ---: |
+| Chassis position (mm) | 3.913 | 2.237 | 1.219 |
+| Yaw rate (rad/s) | 0.04114 | 0.024 | 0.01321 |
+| Front hub position (mm) | 8.751 | 5.048 | 2.787 |
+| Sector travel (mm) | 2.465 | 1.456 | 0.7971 |
+| Tie rod force (N) | 76.66 | 44.26 | 27.17 |
+| Front wheel speed (rad/s) | 0.1484 | 0.08632 | 0.04787 |
+| Front tyre force (N) | 493.1 | 290.9 | 158.1 |
+| Front hub moment (N m) | 145.9 | 86.26 | 47.01 |
+| Rear tyre force (N) | 120.4 | 70.86 | 40.87 |
+
+A centred steering bearing isolates one source of step sensitivity. Apply a transverse 300 N m moment to a spindle rotating at 30 rad/s. The entering moment has zero projection on the steering axis. In native implicit Euler the first-step change of yaw rate times the assembly's 0.85 kg m² yaw inertia divided by the step gives −17.983, −8.998 and −4.500 N m at 2, 1 and 0.5 ms. A 1000 N lateral force 0.3 m below the spindle produced the same effect. Reversing spin reversed the sign. The native linearized solver, loading the upright directly in native implicit Euler and both PhysJS steppers on this rigid two-hinge test kept absolute yaw speed below 10⁻¹² rad/s.
+
+Two additional car controls separate the effects of the solver and the load path.
+
+- Native linearized implicit Euler gave peak front force differences of 2729, 279.7 and 147.4 N. The 2 ms run showed large alternating traction, with a peak front spin difference of 2.061 rad/s. Use smaller steps for this setup.
+- With the native fully implicit solver, the host applied the measured axial moment to the rotor and the transverse bearing couple directly to the upright. The total entering wrench stayed the same. This composed control mirrors the PhysJS load split. Peak differences were 36.11, 19.59 and 11.3 N in front tyre force, 0.2867, 0.1676 and 0.1062 mm in chassis position and 0.003069, 0.001818 and 0.001168 rad/s in yaw speed. The peak tie force differences of 27.27, 27.2 and 27.17 N were less sensitive to step size. Check iteration convergence before relying on constraint loads.
+
+The 1 ms TypeScript run and a YAML round trip with the Wasm rigid stepper and restores at 25, 109, 126 and 170 ms agreed exactly on all recorded samples, final vehicle state and world checksum. Both use the JavaScript vehicle controller. This comparison checks a short powered steering reversal on a synthetic calibration. PhysJS advances spin separately from the upright and predicts spin transport. It has no distinct rotating hub body, tyre carcass or finite bearing clearance in this model. The native throttle and brake commands are prescribed torques. This control does not test a stock engine or a complete gearbox schedule.
 
 ### Handwheel, pinion and electric assist
 
@@ -1086,7 +1360,7 @@ The car starts at 11.2 m/s on a level road. At 100 ms the handwheel has turned 0
 
 #### Geometry and control
 
-Set `suspension.steering.column` on a rack with sliding or wishbone suspension. By default the two shafts spin in chassis bearings on a common longitudinal axis. Their masses add to that of the vehicle. The pinion centre sits one pitch radius above the rack. For a trailing rack, positive steering rotates both shafts about chassis −Z. For a leading rack with positive travel the axis is +Z.
+Set `suspension.steering.column` on a rack or Pitman steering gear with guided, wishbone or MacPherson suspension. By default the two shafts spin in chassis bearings on a common longitudinal axis. Their masses add to that of the vehicle. The pinion centre sits one pitch radius above the rack. For a trailing rack, positive steering rotates both shafts about chassis −Z. For a leading rack with positive travel the axis is +Z.
 
 | Field | Meaning |
 | --- | --- |

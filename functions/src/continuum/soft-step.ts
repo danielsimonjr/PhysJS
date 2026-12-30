@@ -21,7 +21,8 @@ import { elasticSweep, type SoftElasticReport } from './soft-elastic';
 import { shapeMatches } from './soft-match';
 import { foldAngle } from './soft-fold';
 import type { SoftBody, SoftEdge } from './soft-body';
-import { tearSoftEdges, type SoftTear } from './soft-cut';
+import { cellSeams } from './soft-cell-split';
+import { softPieces, tearSoftEdges, type SoftTear } from './soft-cut';
 import { simplex, enclosed, softPair } from './soft-volume';
 
 import {
@@ -242,12 +243,39 @@ function assemble(
       constraint(rows, local, gradient, value - cell.restVolume, dt, m.volumeHertz, m.dampingRatio);
     }
     if (s.volumeFactor) {
-      const { value, gradient } = enclosed(
-        nodes.map((n) => n.position),
-        s.surface
-      );
-      const target = enclosed([...s.rest], s.surface).value * s.volumeFactor;
-      constraint(rows, nodes, gradient, value - target, dt, m.volumeHertz, m.dampingRatio);
+      // A pressure constraint shared across a seam would transmit load
+      // between detached pieces. Build one row per closed component.
+      const addVolume = (ids: number[], faces: readonly number[][]) => {
+        const local = ids.map((i) => nodes[i]!);
+        const { value, gradient } = enclosed(
+          local.map((n) => n.position),
+          faces
+        );
+        const target =
+          enclosed(
+            ids.map((i) => s.rest[i]!),
+            faces
+          ).value * s.volumeFactor;
+        constraint(rows, local, gradient, value - target, dt, m.volumeHertz, m.dampingRatio);
+      };
+      if (cellSeams.has(s)) {
+        const pieces = softPieces(s);
+        const part: number[] = [],
+          local: number[] = [];
+        for (const [j, piece] of pieces.entries())
+          for (const [k, i] of piece.entries()) {
+            part[i] = j;
+            local[i] = k;
+          }
+        const faces = pieces.map(() => [] as number[][]);
+        for (const f of s.surface) faces[part[f[0]!]!]!.push(f.map((i) => local[i]!));
+        for (const [j, piece] of pieces.entries())
+          if (faces[j]!.length) addVolume(piece, faces[j]!);
+      } else
+        addVolume(
+          nodes.map((_, i) => i),
+          s.surface
+        );
     }
   }
 }
@@ -471,6 +499,7 @@ function advanceSoft(
   const rigid = rigidSweeps(coupled);
   const iterations = base + extra;
   const rows: Row[] = [];
+  const plasticUpdates: (() => void)[] = [];
   const elastic: SoftElasticReport[] = [];
   const matches: (() => void)[] = [];
   const initial = new Map<SoftEdge, InitialLoad>();
@@ -488,6 +517,7 @@ function advanceSoft(
     const block = elasticSweep(s, nodes, dt, index);
     if (block) {
       elastic.push(block.report);
+      for (const change of block.updates) plasticUpdates.push(change);
       matches.push(block.sweep);
     }
     for (const match of shapeMatches(s, nodes, dt)) matches.push(match);
@@ -522,6 +552,7 @@ function advanceSoft(
       row.edge.retainedImpulse = row.impulse;
     }
   const notify = pending.finish();
+  for (const apply of plasticUpdates) apply();
   for (const c of attachments) c.commit();
   const report: SoftStepReport = {
     iterations,

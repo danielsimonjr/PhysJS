@@ -75,6 +75,8 @@ export type AncfBeamDefinition =
 
 /** Prepared properties of a single beam material. */
 export interface BeamConstitutive {
+  /** Off-diagonal modulus between 13 and 23 shears in 3443 replay. */
+  readonly shearCoupling?: number;
   readonly orthotropic?: AncfBeamOrthotropy & { readonly normalStiffness: number[][] };
   readonly materialAxes?: number[][];
   /** E1, C12, G23, corrected G12 and corrected G13 in the orthotropic case. */

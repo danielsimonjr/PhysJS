@@ -10,6 +10,8 @@ import {
   removeSoftClusterMesh,
   setSoftClusterMeshEnabled,
   setSoftClusterPinned,
+  setSoftClusterMaterial,
+  type SoftClusterMaterial,
   setSoftClusterShapeMatching,
   getSoftClusterShapeMatching,
   softClusterMeshes,
@@ -48,6 +50,7 @@ export interface ScenarioSoftCluster {
   readonly particles: NumericInput;
   /** Optional group pin override, applied in declaration order. */
   readonly pinned?: boolean;
+  readonly material?: SoftClusterMaterial;
   readonly shapeMatching?: SoftSpring | false;
   /** Initial one-step target of an entirely pinned selection. */
   readonly target?: { readonly position: NumericInput; readonly rotation?: NumericInput };
@@ -78,6 +81,7 @@ export function instantiateSoftCluster(
     'shapeMatching',
     'meshes',
     'pinned',
+    'material',
     'target',
   ]);
   const cluster = addSoftCluster(body, spec.particles);
@@ -88,6 +92,7 @@ export function instantiateSoftCluster(
     indices.set(id, mesh.index);
   }
   if (spec.shapeMatching !== undefined) setSoftClusterShapeMatching(cluster, spec.shapeMatching);
+  if (spec.material !== undefined) setSoftClusterMaterial(cluster, spec.material);
   if (spec.pinned !== undefined) setSoftClusterPinned(cluster, spec.pinned);
   if (spec.target !== undefined) fields('cluster target', spec.target, ['position', 'rotation']);
   bindings.set(cluster, {

@@ -80,7 +80,7 @@ export interface VehicleSteeringColumn {
   readonly torsionJoint: JointHandle;
   readonly cardan?: VehicleCardan;
   readonly telescope?: VehicleTelescope;
-  /** Rack travel in m per radian of positive pinion rotation. */
+  /** Rack travel or Pitman arc in m per radian of positive pinion rotation. */
   readonly ratio: number;
 }
 
@@ -101,11 +101,11 @@ export interface VehicleColumnState extends VehicleSteeringColumn {
   /** Elastic energy in J and nonnegative damping loss in W. */
   readonly energy: number;
   readonly dampingPower: number;
-  /** Signed rack position minus ideal geared position, in m. */
+  /** Signed travel (rack or arc) minus ideal geared position, in m. */
   readonly meshError: number;
 }
 
-export function checkedColumn(input: VehicleColumnOptions, span: number) {
+export function checkedColumn(input: VehicleColumnOptions, span?: number) {
   fields('steering column', input, [
     'length',
     'offset',
@@ -120,7 +120,8 @@ export function checkedColumn(input: VehicleColumnOptions, span: number) {
   ]);
   const length = scalar('column length', input.length);
   const offset = scalar('column offset', input.offset === undefined ? 0 : input.offset, 'finite');
-  if (Math.abs(offset) >= span / 2) throw new RangeError('pinion must be between rack eyes');
+  if (span !== undefined && Math.abs(offset) >= span / 2)
+    throw new RangeError('pinion must be between rack eyes');
   const cardan = input.cardan === undefined ? undefined : checkedCardan(input.cardan, length);
   const upper = length - (cardan?.lowerLength ?? 0) - (cardan?.intermediate?.length ?? 0);
   const a = input.assist;
@@ -164,10 +165,19 @@ export function mountColumn(
   const radius = a.pinionRadius;
   const sign = Math.sign(travel),
     ratio = sign * radius;
-  if (c.backlash >= Math.abs(travel) || Math.abs(c.offset) + Math.abs(travel) >= a.span / 2)
-    throw new RangeError('rack travel must exceed backlash and keep pinion between eyes');
+  const lever = a.pitman?.lever ?? 1;
+  if (c.backlash >= Math.abs(travel)) throw new RangeError('steering travel must exceed backlash');
+  if (!a.pitman && Math.abs(c.offset) + Math.abs(travel) >= a.span / 2)
+    throw new RangeError('rack travel must keep pinion between eyes');
   const axis = directionToWorld(pose, [0, 0, sign]);
-  const center = add(mount, [c.offset, radius, 0]);
+  const sector = a.pitman;
+  const center = sector
+    ? add(mount, [
+        ((sector.side === 'right' ? 1 : -1) * sector.width) / 2 + c.offset,
+        radius,
+        sector.lever,
+      ])
+    : add(mount, [c.offset, radius, 0]);
   const pinion = columnRotor(world, chassis, pose, c.pinion, center);
   // The upper bearing is always fixed to the chassis. With a telescope,
   // its rotor is a sleeve and the physical handwheel slides on the spline.
@@ -223,9 +233,9 @@ export function mountColumn(
     ...getJoint(world, guide)!,
     mimic: {
       joint: pinionJoint,
-      multiplier: ratio,
+      multiplier: ratio / lever,
       offset: 0,
-      ...(c.backlash > 0 && { backlash: c.backlash }),
+      ...(c.backlash > 0 && { backlash: c.backlash / lever }),
     },
   });
   return Object.freeze({
@@ -252,7 +262,7 @@ export function checkColumn(world: World, v: Vehicle, c: VehicleSteeringColumn, 
   if (c.cardan) checkCardan(world, v.chassis, upper, c.cardan, active);
   if (
     rack.mimic?.joint !== c.pinionJoint ||
-    rack.mimic.multiplier !== c.ratio ||
+    rack.mimic.multiplier !== c.ratio / (v.rack!.pitman?.lever ?? 1) ||
     rack.motor ||
     rack.servo ||
     pinion?.type !== 'hinge' ||

@@ -393,7 +393,7 @@ Pass the same three options to `decodeBoxSnapshot` for a populated recording. Wi
 
 Replay preserves unsigned 64-bit `categoryBits` and `maskBits` as bigints. A pair normally requires each mask to include a category of the other shape. An equal, nonzero signed `groupIndex` overrides this test for contacts. Positive groups permit collision and negative groups exclude it. Sensor discovery also checks the sensor mask against the visitor category. Queries always check both masks and ignore group overrides. Explosions check only the target category against the blast mask.
 
-Pass a pure `customFilter(a, b)` to either replay function to supply the host decision missing from the file. This runs for eligible solid pairs, sensor overlaps and continuous sweeps when either shape enables custom filtering. It can reject a pair before any `preSolve` callback. Each input includes the filter fields, PhysJS `body` and `collider` handles, `sensor` and the stored `shapeId` when available. For a newly created Box2D chain, full recording replay reconstructs each [segment ID](#chain-and-compound-sensor-bindings) from the shape slots. The sensor comes first for sensor–solid pairs. Use a symmetric predicate for solids. Trial steps can repeat decisions, and the order and count of calls can differ from the native broadphase. Omitting the callback permits all otherwise eligible pairs.
+Pass a pure `customFilter(a, b)` to either replay function to supply the host decision missing from the file. This runs for eligible solid pairs, sensor overlaps and continuous sweeps when either shape enables custom filtering. It can reject a pair before any `preSolve` callback. Each input includes the filter fields, PhysJS `body` and `collider` handles, `sensor` and the stored `shapeId` when available. For a newly created Box2D chain, full recording replay reconstructs each [segment ID](#chain-and-compound-sensor-bindings) from the shape slots. The sensor comes first for sensor–solid pairs. For two sensors use [directional sensor filters](#directional-sensor-filters) to decide each direction separately. Use a symmetric predicate for solids unless handling a [target-first sweep](#target-first-sweep-callbacks). Trial steps can repeat decisions, and the order and count of calls can differ from the native broadphase. Omitting the callback permits all otherwise eligible pairs.
 
 `shapeFilters` maps PhysJS collider handles to the full filters in a decoded image or at the end of replay. Pass it back to `replayBoxCommands` with the other bindings. For an earlier `seekFrame`, use `filterHistory.get(index)` from the same replay. That map follows the frame retention limit. A change after the final step can make the final map differ from the last retained map. A Box3D filter edit takes effect for the next PhysJS collision pass even if native `invokeContacts` was false, so wake and persistent contact timing can differ.
 
@@ -678,9 +678,9 @@ const run = replayBoxRecording(bytes, {
 });
 ```
 
-The default `'conservative'` setting retains the original sweep. The optional pass starts only after that sweep finds an impact. It tracks a separating axis through rotation and alternates bisection with secant estimates to place the core gap within 1.25 mm of the Box target. The solver checks the full geometry again after each projected root. The callback receives the updated fraction, point and normal and can veto the stop. This extra work is specific to recorded motion. Live scene sweeps are unchanged.
+The default `'conservative'` setting retains the original sweep. The optional pass checks the Box tolerance band even for a grazing shot that falls short of the conservative target. It tracks a separating axis through rotation and alternates bisection with secant estimates to place the core gap within 1.25 mm of the Box target. The solver checks the full geometry again after each projected root. The callback receives the updated fraction, point and normal and can veto the stop. This extra work is specific to recorded motion. Live scene sweeps are unchanged.
 
-The target stays at the pose used for the deferred sweep. A diverging normal, ambiguous root, error outside the tolerance band or correction exceeding 1 cm of bounded core travel keeps the conservative hit. Initial overlap handling stays in effect. Segment and triangle targets keep their existing witnesses for face and ghost-edge tests. A reduced host margin can also prevent refinement. The pass cannot add a hit missing from the conservative sweep.
+The target stays at the pose used for the deferred sweep. A diverging normal, ambiguous root, error outside the tolerance band or correction exceeding 1 cm of bounded core travel keeps the conservative hit. Initial overlap handling stays in effect. A reduced host margin can also prevent refinement. An additional hit requires a full-geometry witness entering the band from outside. A straight sweep without rotation can reach a flat minimum at zero normal speed.
 
 [Replay tests](../../functions/tests/box-toi.test.ts) compare 128 shots from Box2D 3.2.0 and Box3D 0.1.0. The original [straight plates](../../functions/tests/fixtures/swept-boxes.csv) use the same Box turn settings as above. The [tilted plates](../../functions/tests/fixtures/tilted-plates.csv) use a 10 ms stationary step followed by 20 ms at 95 m/s along X, with boxes and capsules spinning between −36 and 33 rad/s. In 3D the plates rotate about a tilted axis. A second unobstructed world supplies the end poses for standalone native time-of-impact queries.
 
@@ -694,6 +694,57 @@ The target stays at the pose used for the deferred sweep. A diverging normal, am
 The error columns compare shots with matching decisions. On those tilted shots, the refined motion fractions differed from direct native queries by less than 6.8 × 10⁻⁶. The 54 shared callback points and normals agreed within 5.5 µm and 3.5 × 10⁻⁵ per component. TypeScript and WASM matched on replay, including a checkpoint between the stationary and moving frames.
 
 **Box3D tilted lane 30** illustrates why the extra pass keeps the conservative hit. Both the standalone native query and the recorded step missed a spinning capsule, which finished at X = 0.65 m. At fraction 184/256 the native shape distance query measured 7.496 mm of penetration, beyond the 5 mm target. PhysJS clipped the capsule at fraction 0.7043954 and X = 0.0883513 m with either setting. Including this different decision gives a maximum X difference of 0.562 m.
+
+#### Fast impacts on segments and triangles
+
+For recorded surfaces combine `toiRefinement: 'box'` with `sweepOrder: 'box'` to follow the original proxy order. A candidate at the current stop fraction can share an endpoint or triangle edge with an earlier candidate. If the full geometry confirms a tie within the Box tolerance band, the earlier candidate keeps the stop. A genuinely earlier hit can still replace it, so a callback may see several improving candidates from different shape IDs.
+
+For a projectile approaching a chain, Box2D checks its starting side and approach before casting. This path lets an exposed endpoint stop a fast body even if a ghost vertex suggests a continuation. Standalone segments remain two-sided. Ordinary PhysJS sweeps and discrete manifolds keep their [chain ownership rules](COLLIDERS.md). Box3D rejects back approaches to wound mesh and height-field triangles. The optional pass visits the stored face indices of each standalone mesh or terrain in order, skipping any holes. Compound children use the recorded traversal described below.
+
+The [surface tests](../../functions/tests/box-surface-toi.test.ts) cover [new worlds](../../functions/tests/fixtures/edge-impact-0.csv) and [populated images](../../functions/tests/fixtures/edge-impact-1.csv) with translating and rotating targets. Each recording fires 40 projectiles at 95 m/s. Position and angular errors refer to the end of the 20 ms shot.
+
+| Engine | Native stops in new and populated scenes | Stops with default refinement | Stops with Box refinement | Maximum refined X error |
+| --- | ---: | ---: | ---: | ---: |
+| Box2D 3.2.0 | 33 + 33 | 26 + 26 | 33 + 33 | 2.63 µm |
+| Box3D 0.1.0 | 32 + 33 | 32 + 32 | 32 + 33 | 14.35 µm |
+
+Both steppers matched all 160 decisions and all 133 callback entries, including the shape IDs and order within each shot. Callback points agreed within 8 µm per component, normals within 9 × 10⁻⁵ and angles within 5.4 µrad. The native callback lists the target first. A restored PhysJS chain can have a higher handle than its projectile, so compare the shape IDs before orienting the normal. The [populated Box3D fixture](../../functions/tests/fixtures/edge-impact-1.b3rec) omits redundant in-process geometry addresses. The registry retains the meshes, hulls and terrain.
+
+[Box3D lane 7](../../functions/tests/fixtures/edge-graze.csv) in the moving scene illustrates an extra hit. A separate world supplied the projectile's unobstructed end pose. Across 4,097 native distance samples per triangle, the smallest sampled gap was 5.294 mm. The native step and the direct query against triangle 3 both stopped at fraction 0.795797348, with a gap of 5.767 mm. The optional refinement admits this closing witness while the default sweep continues through the lane.
+
+A separate [clearance sweep](../../functions/tests/fixtures/edge-tangent.csv) moves boxes horizontally past the upper edge of each surface. The nominal vertical gap grows from 5.05 mm to 6.41 mm in steps of 0.08 mm. The planar search includes the extra 1.25 mm band. Box2D and the optional replay both stop 16 of 18 shots. The last stop has a vertical normal and zero closing speed within roundoff. Its X coordinate differs by 8 µm between the two implementations. Box3D mesh sweeps retain tighter candidate bounds and both implementations let all 18 shots pass. The default replay lets all 36 shots pass.
+
+#### Choosing a Box3D child or triangle
+
+When several children of one solid are within the tolerance band, visiting a different child first can reverse a component of the contact normal. With `toiRefinement: 'box'`, the decoder follows the compound's stored binary tree and retains each child's visit rank in `BoxShapeFilter.childOrder`. Every triangle in one mesh instance shares that rank. Face indices follow depth-first traversal inside each mesh. Two instances of a shared mesh can therefore select the same face number on different children.
+
+A refined `preContinuous` callback can read `childIndexA`, `childIndexB`, `triangleIndexA` and `triangleIndexB` when available. These zero-based indices follow the same collider order as the native shape IDs and normal. Returning false rejects the whole parent pair, even if a different child could also have stopped the projectile.
+
+```ts
+// In tree-impact-0.b3rec, leave child 17 of the compound open.
+const gateId = 4294967297n;
+const openLeaf = 17;
+const options = { sweepOrder: 'box', toiRefinement: 'box' } as const;
+const initial = decodeBoxSnapshot(bytes, options);
+const run = replayBoxCommands(bytes, initial.world, {
+  ...initial,
+  preContinuous(hit) {
+    const child = hit.shapeIdA === gateId ? hit.childIndexA
+      : hit.shapeIdB === gateId ? hit.childIndexB : undefined;
+    return child !== openLeaf;
+  },
+});
+```
+
+Decode with the same options before replaying a populated image. For interior checkpoints, keep `shapeParts`, the corresponding `filterHistory` entry and [sweep ordering](#deferred-impacts). Old bindings without child ranks retain the original compound order. The decoder rejects cycles, invalid child IDs and incomplete ranks. Changing a compound to a primitive clears the child metadata.
+
+[Reference tests](../../functions/tests/box-tree-impact.test.ts) compare [new](../../functions/tests/fixtures/tree-impact-0.csv) and [populated](../../functions/tests/fixtures/tree-impact-1.csv) Box3D 0.1.0 worlds. Each shot group uses a 28-child static compound with four instances of one 64-face mesh, plus a standalone panel that moves in the populated run. The native callback identifies only the parent shapes. Independent `b3TimeOfImpact` calls in public query order recovered the child and face whose point and normal matched that callback. A second run vetoed one compound and one panel hit.
+
+Across 36 shots the earlier traversal selected a different child on 16. Both steppers matched all 36 child and face selections with the recorded tree. The largest X error fell from about 708 µm to under 0.54 µm. Maximum component errors were 0.86 µm in contact position and 4.5 × 10⁻⁶ in normal. The vetoed shots passed their targets and all other stops remained unchanged.
+
+A [24-shot clearance sweep](../../functions/tests/fixtures/tree-clearance.csv) compares standalone hulls with compound children and standalone mesh triangles. A positive gap can exclude a child or face from the native bounds query even when the same gap would stop a projectile against an individual hull. Refined replay uses unpadded bounds for solid mesh faces and compound children, and includes the tolerance band for standalone convex shapes. The ordinary sweep stopped 16 shots. Box3D and refined replay stopped eight, including a standalone hull with 5.5 mm clearance.
+
+PhysJS keeps conservative world bounds through rotation. Box3D can prune candidates using local bounds at the sweep endpoints. Rotating geometry, nearly coincident features and different sensor budgets can therefore produce different results outside these samples. Body motion and the order of unrelated native shapes still depend on the other replay settings.
 
 ### Deferred impacts
 
@@ -712,7 +763,7 @@ Here `ignore` is a `Set<bigint | undefined>` of native shape IDs. Both options a
 - Deferred replay measures motion over a whole recorded frame, including the speed at its end. The safety factor defaults to 0.5. Fast dynamic bodies sweep static shapes. Bullets also test non-bullet dynamic and kinematic shapes in their final poses. Both passes clip the position and orientation of the moving body, retaining velocity for the next contact solve. The target core distance is the larger of 5 mm and the sum of the shape radii less 5 mm. A smaller contact margin can reduce the permitted gap.
 - Deferred sweeps, reduced-shape retries and the final orientation at a clipped fraction use normalized interpolation between frame orientations. The native planar blend is singular at opposite orientations. Deferred replay falls back to a constant angular rate for that case. A single pair of frame orientations cannot preserve multiple revolutions.
 - `useContactDefaults` enables Box normal response, relaxation and friction timing even when the recording retains the default tuning. Without this flag, replay uses these settings after an explicit tuning command or when starting with nondefault tuning.
-- `preContinuous` receives a [sweep witness](MOTION.md#sweeps-and-continuous-motion) plus native shape IDs when available. The normal follows increasing PhysJS collider handles. Native callbacks can instead supply the fast shape second. Subscribers are nonsensor pairs with pre-solve enabled on either shape. A false return vetoes the candidate. As in Box3D, the 3D `preSolve` predicate is the fallback. Box2D uses separate predicates. A custom pair filter runs first. These functions come from the host. Keep them pure.
+- `preContinuous` receives a [sweep witness](MOTION.md#sweeps-and-continuous-motion) plus native shape IDs when available. By default the normal follows increasing PhysJS collider handles. Select `sweepCallbacks: 'box'` to receive the fast shape second. Subscribers are nonsensor pairs with pre-solve enabled on either shape. A false return vetoes the candidate. As in Box3D, the 3D `preSolve` predicate is the fallback. Box2D uses separate predicates. A custom pair filter runs first. These functions come from the host. Keep them pure.
 
 The [2D](../../functions/tests/fixtures/ccd-callback.b2rec) and [3D](../../functions/tests/fixtures/ccd-callback.b3rec) captures have zero gravity. Two balls of radius 0.1 m start at Y = 2.5 m. The kinematic target starts at X = 3 m and travels at 10 m/s. The bullet starts at X = 2 m and travels at 100 m/s. The target subscribes to pre-solve. Repeat the 20 ms frame in a native world with an accepting or rejecting callback. Box2D requires separate recording and callback runs. The native hit was X = 3.10249996 m with normal X = −1 in 2D and −0.99999994 in 3D. The accepted X was 3.00500011 m. A veto let the bullet reach 4 m. Both kept 100 m/s.
 
@@ -756,13 +807,47 @@ const state = replay.sweepStateHistory.get(frame);
 const shapeIds = state?.bodyShapes?.get(bulletHandle);
 ```
 
-Each fast body visits its newest attached shape first. Geometry and filter edits can rebuild a proxy without changing its place in the body list. Removing and recreating a shape moves it to the front, even when it reuses a slot. Each accepted solid hit reduces the remaining sweep for all shapes on that body. A veto leaves the previous limit intact. Equal times at single precision keep the first accepted hit. The callback still uses PhysJS handle order and the normal points from A to B.
+Each fast body visits its newest attached shape first. Geometry and filter edits can rebuild a proxy without changing its place in the body list. Removing and recreating a shape moves it to the front, even when it reuses a slot. Each accepted solid hit reduces the remaining sweep for all shapes on that body. A veto leaves the previous limit intact. Equal times at single precision keep the first accepted hit. By default the callback uses PhysJS handle order. The normal always points from A to B.
 
 To continue after frame `i`, pass `sweepOrder: 'box'` and `sweepState: replay.sweepStateHistory.get(i)` alongside the matching restored world and command bindings. For `sensorTiming: 'box'`, pass only the combined `sensorState` described below. Both histories obey `capacity`. Each `BoxSweepState` stores target proxy traversal and a `bodyShapes` map keyed by PhysJS body handle for bodies with multiple bound shapes. Lists contain packed native IDs in sweep order. Loading the native image reads the original linked lists. Older sensor checkpoints without this field assume `shapeParts` bindings were supplied oldest first. Unbound shapes in a caller-supplied world follow the bound shapes in handle traversal order.
 
 The [native readings](../../functions/tests/fixtures/bullet-order.txt) use one bullet with tips at Y = −0.8, 0 and 0.8 m, moving at 250 m/s for 20 ms from X = −1 m. Each lane has four sensors followed by a wall. The callback above vetoes the middle wall. Every shape has radius 8 cm. The first lane's tip is removed and reinserted before recording, so the initial order is lower, upper, middle. Replacing the middle tip puts its veto first. With the upper wall moved out of reach, the projectile reaches X = 2.745 m. Returning both outer walls to X = 1.6 m and replacing the lower tip gives a tied stop at X = 1.445 m and one callback.
 
 The [tests](../../functions/tests/box-bullet-order.test.ts) cover creation from an empty world, populated images, body reactivation, geometry edits, early stops and generation reuse in both engines. Across 48 sampled frames the callback IDs and decisions matched all 80 native calls in order. The measured maximum errors were 0.217 µm in stopping position and 0.133 µm per witness coordinate. The speed and X normal matched. Switching between TypeScript and WASM with reversed binding insertion order preserved the remaining trace and final checksums. Box2D forbids simultaneous recording and callback registration, so its commands and callback measurements were captured in separate runs with identical inputs.
+
+#### Target-first sweep callbacks
+
+Set `sweepCallbacks: 'box'` to process native sweep decisions in target, projectile order. This selects [ordered deferred motion](#sweep-order-on-multi-shape-bodies). An explicit `sweepOrder: 'legacy'` or `continuousResponse: 'immediate'` is incompatible. The default `'handles'` preserves the original callback conventions. The option leaves discrete contact callbacks unchanged.
+
+```ts
+const replay = replayBoxRecording(bytes, {
+  sweepCallbacks: 'box',
+  customFilter(a, b) {
+    if (!a.sweep) return true;
+    return a.shapeId !== gateId || b.shapeId !== permittedProjectile;
+  },
+  preContinuous(hit) {
+    return hit.shapeIdA !== oneWayWall || hit.normal[0] < 0;
+  },
+});
+```
+
+1. If either shape requests custom filtering, both arguments have `sweep: true` during the sweep. A is the target. The callback sees one representative collider per native shape before choosing a child or triangle. A wide proxy can trigger a call even when the geometry misses. Rejection skips the entire pair and leaves the current stop unchanged.
+2. A subscribed improving hit calls `preContinuous` with the target's collider, body and shape ID in A and the fast shape in B. Its normal points from target to projectile. With [TOI refinement](#refining-the-time-of-impact), any child or triangle IDs follow this same order. Accepting the hit shortens the next sweep for every tip of this projectile. Vetoing it leaves the previous limit available to later targets.
+3. Supply the same option and pure predicates when restarting. `decodeBoxSnapshot` retains the selected mode along with the starting sweep order. An interior restart needs the matching sweep state and filter bindings.
+
+The [callback tests](../../functions/tests/box-sweep-callbacks.test.ts) compare eight two-tip projectiles per recording, including two ordinary fast bodies, six bullets, reactivation and shape slot reuse. They check every call and decision against single-worker native runs and switch from TypeScript to WASM immediately before launch.
+
+| Engine and trace | Filter calls | Rejections | Impact calls | Vetoes |
+| --- | ---: | ---: | ---: | ---: |
+| [Box2D 3.2.0, creation](../../functions/tests/fixtures/interleaved-0-b2.csv) | 88 | 15 | 30 | 7 |
+| [Box2D, populated](../../functions/tests/fixtures/interleaved-1-b2.csv) | 88 | 14 | 26 | 4 |
+| [Box3D 0.1.0, creation](../../functions/tests/fixtures/interleaved-0-b3.csv) | 78 | 13 | 28 | 7 |
+| [Box3D, populated](../../functions/tests/fixtures/interleaved-1-b3.csv) | 88 | 14 | 31 | 6 |
+
+Across the four traces all 457 entries matched in order. The maximum X error over 32 projectiles was under 0.108 µm. Witness component differences stayed under 0.82 µm in position and 10⁻¹⁰ in normal. Each tip crossing three spheres inside one Box3D compound triggered just one custom filter visit. Box2D required separate command and callback runs.
+
+Extra proxy visits for filters cannot generate impacts or consume sensor slots on their own. Conservative swept geometry still reaches the filter, including intermediate rotations the native endpoint query may omit. Proxy padding, sensor timing, multi-worker interleaving and calls during ordinary contact discovery can differ. These measurements cover isolated launches with no starting contacts.
 
 #### Multiple projectiles and moving targets
 
@@ -875,6 +960,34 @@ The [tests](../../functions/tests/box-sensor-order.test.ts) compare every entry,
 The [multi-shape sweeps](#sweep-order-on-multi-shape-bodies) share eight candidate slots across all tips. A sensor test that returns the current sweep limit can fill a slot even though final clipping discards it. This matters when a solid obstacle shortens the sweep before later tips are tested. All 164 entries and 100 exits matched the native IDs and order in these captures.
 
 The measured bounds cover circular and spherical shapes. The [multiple-projectile tests](#multiple-projectiles-and-moving-targets) also cover ordered physical hits on moving capsules. Dynamic tree rebuilding near a tie, conservative bounds around near misses and mesh or compound child traversal can change the selected sensor hits. The directional list only includes bound shapes.
+
+#### Directional sensor filters
+
+Use `sensorCallbacks: 'box'` with `sensorTiming: 'box'` for independent sensor decisions. For example, sensor 1 can ignore sensor 2 while sensor 2 continues to report sensor 1.
+
+```ts
+const replay = replayBoxRecording(bytes, {
+  sensorTiming: 'box',
+  sensorCallbacks: 'box',
+  customFilter(sensor, visitor) {
+    if (!sensor.sensorQuery) return true;
+    return sensor.shapeId !== firstId || visitor.shapeId !== secondId;
+  },
+});
+```
+
+The default `sensorCallbacks: 'pairs'` mirrors an overlap between sensors in both visitor lists. In directional mode each subscribed sensor queries the static, kinematic and dynamic trees in that order after motion. The sensor mask can prune a candidate before a positive group override. If either shape requests custom filtering, both arguments have `sensorQuery: true` and the querying sensor comes first. A candidate can pass through a padded proxy without reaching the sensor. A callback sees the whole bound shape before the child tests. Use [target-first sweep callbacks](#target-first-sweep-callbacks) to distinguish separate fast crossings by `sweep: true`. A crossing and an end-pose overlap share one visitor entry.
+
+Read `sensorEvents` and `sensorStateHistory` for decisions in native ID order, or `sensorHistory` for the live PhysJS collider handles in each direction. The ordinary `pairEvents` stream combines the two directions. Its begin occurs when the first direction becomes active and its end when both have left. The solver's general overlap cache uses the ordinary masks. Pass the same two options, host filter and matching sensor checkpoint on restart. `decodeBoxSnapshot` retains the mode and initial directed visitors. The filter function comes from the host.
+
+The [directional tests](../../functions/tests/box-directional-sensors.test.ts) use six sensors and two visitors, 64-bit masks, subscription changes, disabled bodies and a recycled sensor slot. Each trace covers six 10 ms frames. Box2D 3.2.0 retained a 0.5 µm gap and ended at 2 µm. Box3D 0.1.0 retained a 0.25 mm gap and ended at 0.75 mm. The distance cutoffs are ten single-precision machine epsilons for planar sensors and one tenth of Box3D's 5 mm linear slop for convex spatial sensors.
+
+| Native traces | Filter calls | Rejections | Entries | Exits | Visitor lists |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Creation in [2D](../../functions/tests/fixtures/directional-0-b2.csv) and [3D](../../functions/tests/fixtures/directional-0-b3.csv) | 208 | 66 | 76 | 52 | 72 |
+| Populated in [2D](../../functions/tests/fixtures/directional-1-b2.csv) and [3D](../../functions/tests/fixtures/directional-1-b3.csv) | 208 | 66 | 44 | 52 | 84 |
+
+All 416 decisions matched in order. The default mirrored mode differed on 70 of the 156 visitor lists in these asymmetric controls. Directional mode matched every list. Box2D required separate command and filter runs. These measurements use one worker and circular or spherical geometry. Callback interleaving with multiple workers, near-boundary rounding, triangle traversal and geometry without native bindings can differ.
 
 #### Chain and compound sensor bindings
 

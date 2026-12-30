@@ -1,8 +1,9 @@
-import { choFactor, choSolve, pcg, quaternionRotate } from '@danielsimonjr/mathts-functions';
+import { choFactor, choSolve, pcg, quaternionRotate, svd } from '@danielsimonjr/mathts-functions';
 import { getPosition } from '../world/bodies';
 import { dot, sub } from '../collision/vector';
 import type { SoftBody, SoftCell } from './soft-body';
-import { simplex } from './soft-volume';
+import { cellGradient, trialFlow } from './soft-plastic';
+import { deformationFilter } from './soft-damping';
 import { neoCell } from './soft-neo';
 import { fit } from './soft-cluster-frame';
 import { fields, scalar } from './common';
@@ -18,6 +19,16 @@ export interface SoftElasticity {
   readonly poissonRatio?: number;
   /** Stiffness-proportional damping coefficient, in seconds. */
   readonly stiffnessDamping?: number;
+  /** Damping ratio using the mean frequency of mobile strain modes. */
+  readonly elasticDampingRatio?: number;
+  /** Exponential decay of the nonrigid velocity in reciprocal seconds. */
+  readonly deformationDamping?: number;
+  /** Deviatoric stretch threshold for isochoric flow. Zero disables flow. */
+  readonly plasticYield?: number;
+  /** Fractional relaxation per second. */
+  readonly plasticCreep?: number;
+  /** Cap on the Frobenius norm of the accumulated plastic increment before volume correction. */
+  readonly plasticMax?: number;
   /** Use a sparse preconditioned conjugate gradient solve above this number of free coordinates. */
   readonly maxDenseDofs?: number;
   /** Maximum sparse iterations per sweep. */
@@ -33,6 +44,11 @@ export function elasticity(value: SoftElasticity | false, cellCount: number) {
     'youngModulus',
     'poissonRatio',
     'stiffnessDamping',
+    'elasticDampingRatio',
+    'deformationDamping',
+    'plasticYield',
+    'plasticCreep',
+    'plasticMax',
     'maxDenseDofs',
     'maxIterations',
     'tolerance',
@@ -43,6 +59,11 @@ export function elasticity(value: SoftElasticity | false, cellCount: number) {
     model = 'corotational',
     poissonRatio = 0.3,
     stiffnessDamping = 0,
+    elasticDampingRatio = 0,
+    deformationDamping = 0,
+    plasticYield = 0,
+    plasticCreep = 0,
+    plasticMax = 1,
     maxDenseDofs = 600,
     maxIterations = 20,
     tolerance = 1e-5,
@@ -52,6 +73,13 @@ export function elasticity(value: SoftElasticity | false, cellCount: number) {
   scalar('youngModulus', youngModulus);
   scalar('poissonRatio', poissonRatio, 'finite');
   scalar('stiffnessDamping', stiffnessDamping, 'nonNegative');
+  scalar('elasticDampingRatio', elasticDampingRatio, 'nonNegative');
+  if (elasticDampingRatio && stiffnessDamping)
+    throw new RangeError('choose one cell damping convention');
+  scalar('deformationDamping', deformationDamping, 'nonNegative');
+  scalar('plasticYield', plasticYield, 'nonNegative');
+  scalar('plasticCreep', plasticCreep, 'nonNegative');
+  scalar('plasticMax', plasticMax, 'nonNegative');
   scalar('tolerance', tolerance);
   if (
     poissonRatio <= -1 ||
@@ -72,6 +100,11 @@ export function elasticity(value: SoftElasticity | false, cellCount: number) {
     youngModulus,
     poissonRatio,
     stiffnessDamping,
+    elasticDampingRatio,
+    deformationDamping,
+    plasticYield,
+    plasticCreep,
+    plasticMax,
     maxDenseDofs,
     maxIterations,
     tolerance,
@@ -103,14 +136,14 @@ interface Node {
 function element(s: SoftBody, c: SoftCell, x: number[][], options: SoftElasticity) {
   const d = s.world.dims;
   const { youngModulus: E, poissonRatio: nu = 0.3 } = options,
-    mu = E / (2 * (1 + nu)),
+    mu = (E * c.stiffnessScale) / (2 * (1 + nu)),
     lambda = (2 * mu * nu) / (1 - 2 * nu);
   const axes = Array.from({ length: d }, (_, i) => i);
   const V = c.restVolume;
-  const G = simplex(c.nodes.map((i) => s.rest[i]!)).gradient.map((a) => a.map((v) => v / V));
+  const G = cellGradient(s, c).map((a) => a.map((v) => v / V));
   const u = x.map((v) => sub(v, x[0]!));
   const F = axes.map((a) => axes.map((b) => u.reduce((sum, p, k) => sum + p[a]! * G[k]![b]!, 0)));
-  if (options.model === 'neo-hookean') return neoCell(F, G, V, mu, lambda);
+  if (options.model === 'neo-hookean') return { F, ...neoCell(F, G, V, mu, lambda) };
   const rotation = fit(F, d === 2)?.rotation;
   // Freeze the polar frame within each time step. Rotated shape gradients
   // give the isotropic material tangent without differentiating the spin.
@@ -138,7 +171,7 @@ function element(s: SoftBody, c: SoftCell, x: number[][], options: SoftElasticit
       : axes.map((b) => Number(a === b))
   );
   const firstPiola = stress.map((row) => R.map((column) => dot(row, column)));
-  return { strain, stress, energy, forces, stiffness, firstPiola };
+  return { F, strain, stress, energy, forces, stiffness, firstPiola };
 }
 
 /** Elastic nodal forces, energy and first Piola stress. For the stable law, stress is Kirchhoff and strain is half the left Cauchy-Green increment. */
@@ -153,6 +186,32 @@ export function softCellResponse(s: SoftBody, index: number) {
     s.elasticity
   );
   return { model: s.elasticity.model, forces, energy, strain, stress, firstPiola };
+}
+
+// Match the mean natural frequency of the mobile normal and shear
+// strain components. Fixed nodes contribute no inverse mass.
+function damping(c: SoftCell, s: SoftBody, nodes: Node[], m: Required<SoftElasticity>) {
+  if (!m.elasticDampingRatio) return m.stiffnessDamping;
+  const { youngModulus: E, poissonRatio: nu } = m;
+  const mu = (E * c.stiffnessScale) / (2 * (1 + nu)),
+    lambda = (2 * mu * nu) / (1 - 2 * nu);
+  const gradient = cellGradient(s, c);
+  const axes = gradient[0]!.map(
+    (_, a) =>
+      gradient.reduce((sum, g, j) => sum + g[a]! ** 2 * nodes[c.nodes[j]!]!.inverse, 0) /
+      c.restVolume
+  );
+  let count = 0,
+    total = 0;
+  for (let i = 0; i < axes.length; i++)
+    for (let j = 0; j <= i; j++) {
+      const w = Math.sqrt(i === j ? (lambda + 2 * mu) * axes[i]! : mu * (axes[i]! + axes[j]!));
+      if (w) {
+        total += w;
+        count++;
+      }
+    }
+  return total ? (2 * m.elasticDampingRatio * count) / total : 0;
 }
 
 // Solve (M + h(h+beta)K) dv = h f - h(h+beta)K v for the
@@ -171,21 +230,46 @@ export function elasticSweep(s: SoftBody, nodes: Node[], dt: number, body: numbe
     });
   const n = free.length * d;
   if (!n) return;
-  const factor = dt * (dt + material.stiffnessDamping);
+
   const matrix = new Triplets(n),
     force = new Float64Array(n);
   const masses = free.map((i) => 1 / nodes[i]!.inverse);
   for (const [j, m] of masses.entries())
     for (let a = 0; a < d; a++) matrix.add(j * d + a, j * d + a, m);
+  const updates: (() => void)[] = [];
   let energy = 0;
   for (const c of s.cells) {
     if (!c.active) continue;
+    if (!c.stiffnessScale) {
+      updates.push(() => {
+        c.stress = 0;
+      });
+      continue;
+    }
+    const factor = dt * (dt + damping(c, s, nodes, material));
     const state = element(
       s,
       c,
       c.nodes.map((i) => nodes[i]!.position),
       material
     );
+    if (material.plasticYield && material.plasticCreep && material.plasticMax) {
+      const change = trialFlow(c, state.F, dt, material);
+      if (change) updates.push(change);
+    }
+    const { tearStrain, tearSmoothing } = s.material;
+    if (tearStrain || c.stress) {
+      // The FEM diagnostic measures tensile stretch at the start of a step.
+      // It is independent of the edge impulse and force channel.
+      const peak = tearStrain ? (svd(state.F).S[0] ?? 0) : 0;
+      const stress = tearStrain ? Math.max(0, peak - 1) / (tearStrain * c.tearResistance) : 0;
+      const filtered = tearSmoothing
+        ? c.stress + (stress - c.stress) * -Math.expm1(-dt / tearSmoothing)
+        : stress;
+      updates.push(() => {
+        c.stress = filtered;
+      });
+    }
     energy += state.energy;
     for (const [i, id] of c.nodes.entries()) {
       if (map[id]! < 0) continue;
@@ -203,6 +287,15 @@ export function elasticSweep(s: SoftBody, nodes: Node[], dt: number, body: numbe
   }
   const A = matrix.finish(),
     direct = n <= material.maxDenseDofs ? choFactor(A.toDense()) : undefined;
+  const damp = material.deformationDamping
+    ? deformationFilter(
+        s,
+        nodes.map((n) => n.position),
+        map,
+        material.deformationDamping,
+        dt
+      )
+    : undefined;
   const report = {
     body,
     method: direct ? ('dense' as const) : ('pcg' as const),
@@ -239,12 +332,14 @@ export function elasticSweep(s: SoftBody, nodes: Node[], dt: number, body: numbe
     if (!Number.isFinite(report.relativeResidual))
       throw new RangeError('nonfinite elastic impulse');
     report.converged = report.relativeResidual <= material.tolerance;
+    const output = damp ? v.map((z, i) => z + x[i]!) : undefined;
+    if (output) damp!(output);
     for (const [i, id] of free.entries())
       for (let a = 0; a < d; a++) {
         const k = i * d + a;
-        nodes[id]!.velocity[a] = v[k]! + x[k]!;
-        previous[k] = x[k]!;
+        nodes[id]!.velocity[a] = output ? output[k]! : v[k]! + x[k]!;
+        previous[k] = output ? output[k]! - v[k]! : x[k]!;
       }
   };
-  return { sweep, report };
+  return { sweep, report, updates };
 }

@@ -324,6 +324,52 @@ function compoundPlaneCurvature(plane: Motion, solid: Motion, distance: number, 
   };
 }
 
+// When the closest points travel along two edges the separating normal
+// follows neither body. Estimate a useful plane velocity from a second
+// distance query. The estimate only chooses the direction to try. Safety
+// follows from the support bounds below, even across a change of feature.
+function driftingPlaneBound(
+  a: Motion,
+  b: Motion,
+  A: ReturnType<typeof sample>,
+  B: ReturnType<typeof sample>,
+  t: number,
+  limit: number,
+  n: number[],
+  skin: number,
+  gap: number
+) {
+  if (a.curve || b.curve || A.proxy.halfSpace || B.proxy.halfSpace) return;
+  const v = sub(A.move, B.move);
+  const speed = length(v) + a.angle * a.radius + b.angle * b.radius;
+  const h = Math.min(limit - t, 1e-5 / speed);
+  if (!(t + h > t)) return;
+  const next = proximity(sample(a, t + h).proxy, sample(b, t + h).proxy);
+  const rate = scale(sub(next.normal, scale(n, dot(n, next.normal))), 1 / h);
+  const drift = length(rate);
+  if (!drift || !Number.isFinite(drift)) return;
+  // Project onto n + rate * dt. The support of a rotating core along
+  // this line is bounded by the support of its first order expression
+  // plus r * (|spin|²/2 + |spin||rate|) * dt². The second term bounds
+  // the product of the linear drift and the exact rotational increment.
+  const bound = (m: Motion, p: typeof A, d: number[], change: number[]) => {
+    const slope = add(change, cross(d, p.spin));
+    const height = (axis: Vec) => dot(sub(p.proxy.support(axis), p.center), axis);
+    const curvature = m.radius * m.angle * (m.angle / 2 + drift);
+    return (dt: number) => height(add(d, scale(slope, dt))) + curvature * dt * dt;
+  };
+  const left = bound(a, A, n, rate);
+  const right = bound(b, B, neg(n), neg(rate));
+  const r = sub(B.center, A.center);
+  const thickness = skin + A.proxy.radius + B.proxy.radius;
+  const clearance = dot(n, r) - thickness;
+  const loss = dot(v, n) - dot(r, rate);
+  // |n + rate * dt| <= 1 + |rate|² * dt²/2. Keep the upper
+  // bound convex so a safe endpoint certifies the entire interval.
+  const curvature = Math.max(0, dot(v, rate)) + 0.5 * thickness * drift * drift;
+  return (dt: number) => gap - clearance + left(dt) + right(dt) + dt * (loss + curvature * dt);
+}
+
 /** Conservative advancement for two convex bodies with independent finite rotations. */
 export function rigidSweep(
   a: Motion,
@@ -388,6 +434,36 @@ function sweepInterval(
       departing = slide && i === 0 && closing <= tolerance;
       if (!departing) return { fraction, near, proxyA: A.proxy, proxyB: B.proxy, closing };
     }
+    // Over many revolutions the instantaneous support speed can be
+    // arbitrarily larger than translation. Bound both swept cores by
+    // spheres around their pivots and project onto the line joining the
+    // pivots. For a segment core the farthest endpoint gives a tight radius.
+    if (
+      i >= 8 &&
+      !a.curve &&
+      !b.curve &&
+      !A.proxy.halfSpace &&
+      !B.proxy.halfSpace &&
+      (a.angle + b.angle) * (limit - fraction) > 2 * Math.PI
+    ) {
+      const offset = sub(B.center, A.center);
+      const distance = length(offset);
+      const radius = (m: Motion, at: typeof A) =>
+        at.proxy.radius +
+        (at.proxy.ends
+          ? Math.max(...at.proxy.ends.map((p) => length(sub(p, at.center))))
+          : m.radius);
+      const clear = distance - radius(a, A) - radius(b, B) - skin;
+      if (clear > 2 * tolerance) {
+        const approach = dot(v, offset) / distance;
+        if (approach * (limit - fraction) < clear - tolerance) return undefined;
+        const next = fraction + (clear - tolerance) / approach;
+        if (next > fraction && next <= limit) {
+          fraction = next;
+          continue;
+        }
+      }
+    }
     const orbital = orbitBound(a, b, A, B, v, fraction);
     let advance: (dt: number) => number;
     if (A.proxy.halfSpace && (a.angle || a.curve))
@@ -410,7 +486,17 @@ function sweepInterval(
         // Each safe interval starts at zero, so their union is an interval.
         const followA = carryA ? rotatingPlaneBound(a, b, A, B, fraction, n) : undefined;
         const followB = carryB ? rotatingPlaneBound(b, a, B, A, fraction, neg(n)) : undefined;
-        advance = (dt) => Math.min(fixed(dt), followA?.(dt) ?? Infinity, followB?.(dt) ?? Infinity);
+        const edge =
+          i >= 16 && gap > 0
+            ? driftingPlaneBound(a, b, A, B, fraction, limit, n, skin, gap)
+            : undefined;
+        advance = (dt) =>
+          Math.min(
+            fixed(dt),
+            followA?.(dt) ?? Infinity,
+            followB?.(dt) ?? Infinity,
+            edge?.(dt) ?? Infinity
+          );
       }
     }
     const factor = orbital ? orbital.distance + A.proxy.radius + B.proxy.radius + skin : 1;

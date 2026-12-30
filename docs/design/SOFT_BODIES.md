@@ -371,3 +371,77 @@ For either model, `softCellResponse` returns the first Piola stress P. For the s
 | Axial stretch −0.25 | 0.948 µm | 422 µm |
 
 The largest observed velocity discrepancy was 4.65 mm/s on the inverted two-tetrahedron control. These measurements cover twelve steps at 60, 120 and 240 Hz. No cell plasticity or material failure law is implied.
+
+### Damping in implicit cells
+
+Choose one stiffness damping convention. Use `stiffnessDamping` to supply β in seconds directly, or `elasticDampingRatio` to estimate β separately in each element. The estimate uses twice the requested ratio divided by the mean angular frequency of the mobile normal and shear strain modes. Pinning and particle masses change that estimate. Both settings default to zero.
+
+For additional damping set `deformationDamping` to a decay rate in reciprocal seconds. The solver projects each connected component onto its allowed rigid velocities and scales the remaining velocity by exp(−rate × dt). A free component retains translation and spin. A stationary pivot admits rotation about the pivot. Two distinct stationary pins in 3D admit spin about their line. The projection uses the mass inner product. Repeated solver sweeps replace the last impulse so the decay applies once per step.
+
+The [reference tests](../../functions/tests/soft-damping.test.ts) compare both laws across 540 Rapier 0.21.0 runs with damping ratios up to 0.5 and deformation rates up to 50 per second. Peak position differences were 6.71 µm in 2D and 53.91 µm in 3D over twelve steps. Peak velocity differences were 0.147 and 0.357 mm/s respectively. These tests isolate damping without gravity or contact. The WASM steppers share the TypeScript element solve.
+
+### Permanent cell deformation
+
+Set `plasticYield`, `plasticCreep` and `plasticMax` in `elasticity` to let each triangle or tetrahedron change its relaxed shape. The same names on the edge material control edge lengths independently. Yield and creep default to zero. Either zero disables further flow. The cap defaults to one.
+
+```ts
+setSoftElasticity(body, {
+  model: 'neo-hookean',
+  youngModulus: 1200,
+  poissonRatio: 0.25,
+  plasticYield: 0.03,
+  plasticCreep: 30,
+  plasticMax: 0.15,
+})
+const relaxed = softCellPlasticDeformation(body, 0)
+```
+
+The returned matrix is a copy of the plastic deformation gradient Fp. It maps the authored cell into its relaxed frame. The elastic gradient Fe satisfies F = Fe Fp. The forces and first Piola stress use this relaxed reference. Calling `resetSoftPlasticity(body)` restores the initial rest frames and spring lengths while keeping current particle positions and velocities.
+
+At the start of a step the solver removes rotation from Fe and measures stretch relative to identity. A uniform dilation alone produces no flow. If the Frobenius norm s of the deviatoric stretch exceeds the yield threshold, the fraction of full stretch applied to Fp is min(1, dt × creep × (1 − yield / s)). The update preserves volume by normalizing the determinant to one. If the norm of Fp − I exceeds the cap, the solver scales that difference and normalizes again. The final correction can change this norm slightly. Singular and inverted cells keep their previous history. Iterating the implicit solve applies the update once. Checkpoints retain individual cell frames, including when only part of a mesh yields.
+
+[Tests](../../functions/tests/soft-cell-flow.test.ts) compare 540 Rapier 0.21.0 FEM runs over twelve steps. They cover both elastic laws, two dimensions, three timesteps, one or two cells, three plastic materials and five load cases. Peak position differences were 13.0 µm in 2D and 55.2 µm in 3D. Peak velocity differences were 0.690 and 0.363 mm/s. Another 48 sparse axial cycles cover reversal, unloading and reset. Peak velocity difference was 4.42 µm/s. These measurements exclude collisions, damping, tearing and the constraint-based cell solver.
+
+### Regional materials and cell stress
+
+Use `setSoftClusterMaterial` for a live selection or the `material` property of a named scenario cluster. Each change applies to elements whose nodes all belong to that selection. Later edits replace only the supplied values. The edits survive cluster removal. Checkpoints store the resulting per-element values and the stress filter state.
+
+```ts
+const patch = addSoftCluster(body, [0, 1, 2])
+setSoftClusterMaterial(patch, {
+  stiffnessScale: 0.5,
+  tearResistance: 1.25,
+  edgeSoftness: { hertz: 12, dampingRatio: 0.3 },
+})
+```
+
+- `stiffnessScale` multiplies Young's modulus in each implicit cell. Zero removes the cell's elastic contribution while retaining mass and connectivity. Spring frequencies are separate.
+- `tearResistance` scales the threshold for each included edge and cell. A shared edge can receive a new threshold even when neither adjacent cell lies fully inside the selection.
+- `edgeSoftness` assigns frequency and damping to included springs. Passing false restores the body defaults. These properties are used when the corresponding spring is active in the solve.
+
+For an active implicit cell, `body.cells[i].stress` measures the largest tensile principal stretch above one, divided by the material's `tearStrain` and the cell resistance. It uses the initial elastic gradient and the same exponential smoothing time as the spring diagnostics. It is dimensionless. Use `softCellResponse` for a stress tensor. Force-only thresholds give zero cell load in these FEM controls. A value of one marks the tensile threshold. Existing automatic edge tears can still remove incident cells.
+
+The [regional tests](../../functions/tests/soft-regions.test.ts) reproduce all material assignments in 192 Rapier 0.21.0 FEM runs. They include overlapping selections, shared edges, removed selections, both elastic laws and rates of 60, 120 and 240 Hz. Over eight steps, peak coordinate differences stayed below 3.44 µm in 2D and 2.84 µm in 3D. Peak normalized stress differences stayed below 3.13 × 10⁻⁷ and 2.30 × 10⁻⁶ respectively. The reference meshes stay connected.
+
+### Separating solid cells with a blade
+
+Call `splitSoftCells(body, blade)` between steps with a segment in 2D or a triangle in 3D, in current world coordinates. A cut follows existing cell boundaries. The operation preserves the triangles or tetrahedra and their permanent strain. For example, a vertical blade between the centroids of two unit-square triangles splits the common diagonal.
+
+```ts
+import { addSoftBody, createWorld, splitSoftCells } from '@danielsimonjr/physjs';
+
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const sheet = addSoftBody(world, {
+  positions: [[0, 0], [1, 0], [0, 1], [1, 1]],
+  cells: [[0, 1, 2], [1, 3, 2]],
+  particleRadius: 0,
+});
+const split = splitSoftCells(sheet, [[0.5, -1], [0.5, 2]]);
+console.log(split?.copies, split?.pieces);
+```
+
+For each connected piece the blade must cross every segment joining the centres of incident cells on opposite sides. A short blade can miss one of these links, leaving the piece intact. A pinned or attached seam particle prevents the operation. A miss returns `null`. Use intact simplex meshes with no bending links, independent structural links or prior material deletions. Subsequent full splits and then edge deletion are supported.
+
+Each duplicated node starts with the position and velocity of its source. The rest area or volume of incident cells on each side determines the shares of the original mass and pending force. Each new boundary spring starts with its original material and rest length. Old particle handles remain valid. Use the returned `copies` and `springs` pairs to update application bindings. Rebuild separate skins and cluster selections as needed. Shape matching and enclosed-volume constraints now act per piece. One soft body still owns all components and their shared material settings. Checkpoints retain the sequence of cell selections and new handles.
+
+The [Rapier 0.21.0 controls](../../functions/tests/soft-cell-split.test.ts) include 624 trials across both dimensions, two blade directions, two deformations, optional explicit springs, three minimum-piece settings and 13 blade offsets. All 276 splits and 348 misses agreed. The minimum-piece setting did not change these native blade decisions. The tests match the masses and velocities of corresponding material vertices independently of local numbering. Native Rapier returns multiple soft bodies. The measurements cover two-cell meshes and do not validate partial cracks, remeshing or automatic fracture during contact.

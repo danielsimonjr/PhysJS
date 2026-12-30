@@ -2,7 +2,7 @@
 import type { NumericInput } from '@danielsimonjr/physjs-core';
 import { fields, scalar } from './continuum/common';
 import type { ClutchDescriptor, ClutchState } from './joints/clutch';
-import type { PlanetaryDescriptor, PlanetaryState } from './joints/planetary';
+import type { PlanetaryDescriptor } from './joints/planetary';
 import type { ShaftEngineGovernor, ShaftEngineState } from './joints/shaft-engine';
 import {
   checkGearboxHistory,
@@ -16,7 +16,15 @@ import {
   type TorqueConverterState,
 } from './joints/torque-converter';
 import { circulateOil, circulationRate, type OilCirculation } from './vehicle-oil';
-import { multibodyPlanetaryState } from './multibody/loops';
+import {
+  applyDifferentialLocks,
+  assembleDriveline,
+  drivelineReactions,
+  shaftLinks,
+  wheelIds as wheels,
+  type ShaftDrivelineOptions,
+  type ShaftDrivelineTelemetry,
+} from './vehicle-driveline';
 import {
   createMultibody,
   multibodyClutchState,
@@ -32,14 +40,16 @@ import { stepMultibody, trialState } from './multibody/step';
 import type { VehicleInput, VehicleOptions } from './vehicle';
 import { readValue } from './world/validate';
 
-/** Optional transverse crank, turbine, stepped transmission and open differentials.
+/** Optional crank, turbine, stepped transmission and open differentials.
  * All engine and transmission speeds below use rad/s. Vehicle torqueCurve still uses rpm. */
 export interface VehicleShaftDriveOptions {
   readonly initialSpeed: number;
   /** Turbine and output shaft inertia, kg m². The output includes reflected idlers. */
   readonly turbineInertia: number;
   readonly outputInertia: number;
-  /** Each axle carrier inertia in AWD. Omit for front or rear drive. */
+  /** Longitudinal shafts, transverse carriers and selectable differential locks. */
+  readonly driveline?: ShaftDrivelineOptions;
+  /** Each axle carrier inertia in AWD without driveline. Omit for front or rear drive. */
   readonly axleInertia?: number;
   /** Engine braking map [rad/s, nonpositive N m]. */
   readonly lossCurve?: readonly NumericInput[];
@@ -58,7 +68,7 @@ export interface VehicleShaftDriveOptions {
 /** Complete integration memory except the four wheel states, held by VehicleState. */
 export interface VehicleShaftDriveState {
   readonly time: number;
-  /** Crank, turbine, output, then front and rear carriers in AWD. */
+  /** Crank, turbine, output, then any front/rear branch shafts followed by the driven carriers. */
   readonly angles: readonly number[];
   readonly speeds: readonly number[];
   readonly running: boolean;
@@ -72,20 +82,17 @@ export interface VehicleShaftDriveState {
 }
 
 /** End rates and mean torques during one accepted vehicle step. */
-export interface VehicleShaftTelemetry {
+export interface VehicleShaftTelemetry extends ShaftDrivelineTelemetry {
   readonly engine: ShaftEngineState;
   readonly converter: TorqueConverterState;
   readonly gearbox: ShaftGearboxState;
   readonly lockup?: ClutchState;
-  readonly center?: PlanetaryState;
-  readonly front?: PlanetaryState;
-  readonly rear?: PlanetaryState;
-  readonly frontClutch?: ClutchState;
-  readonly rearClutch?: ClutchState;
   /** Signed wheel-side road and rolling moments, in wheel order. */
   readonly roadTorques: readonly number[];
   /** Net torque applied directly to the chassis about local +X from non-wheel rotor acceleration. */
   readonly housingTorque: number;
+  /** Additional chassis torque about local +Z for a longitudinal driveline, N m. */
+  readonly longitudinalHousingTorque?: number;
 }
 
 const model = Symbol('vehicle shafts');
@@ -94,11 +101,12 @@ const heatRate = Symbol('oil heat transfer');
 export interface VehicleShaftDrive {
   readonly options: VehicleShaftDriveOptions;
   readonly inertias: readonly number[];
+  /** Number of longitudinal rotor inertias preceding the transverse carriers. */
+  readonly longitudinalCount?: number;
   [model]: Multibody;
   readonly [heatRate]?: number;
 }
 
-const wheels = ['w0', 'w1', 'w2', 'w3'];
 const fixed = { fixed: true } as const;
 
 export function createVehicleShaftDrive(
@@ -111,6 +119,7 @@ export function createVehicleShaftDrive(
     'turbineInertia',
     'outputInertia',
     'axleInertia',
+    'driveline',
     'lossCurve',
     'governor',
     'converter',
@@ -139,7 +148,12 @@ export function createVehicleShaftDrive(
   ]);
   if (o.efficiency !== 1) throw new RangeError('shaftDrive requires unit mechanical efficiency');
   const awd = o.frontDrive > 0 && o.frontDrive < 1;
-  if (awd !== (d.axleInertia !== undefined))
+  if (
+    d.driveline !== undefined &&
+    (d.axleInertia !== undefined || d.limitedSlipTorque !== undefined)
+  )
+    throw new RangeError('driveline replaces axleInertia and limitedSlipTorque');
+  if (d.driveline === undefined && awd !== (d.axleInertia !== undefined))
     throw new RangeError('axleInertia is required only for all-wheel drive');
   const inertias = [
     scalar('drivetrainInertia', o.drivetrainInertia),
@@ -158,7 +172,12 @@ export function createVehicleShaftDrive(
     torqueLimit: (o.maxBrakeTorque * (i < 2 ? o.frontBrake : 1 - o.frontBrake)) / 2,
     modulation: 0,
   }));
-  if (awd) {
+  const network = { ids, initial, inertias, planetaries, clutches };
+  const longitudinal =
+    d.driveline !== undefined
+      ? assembleDriveline(network, d.driveline, o.frontDrive, front, rear)
+      : 0;
+  if (!longitudinal && awd) {
     const carrier = scalar('axleInertia', d.axleInertia);
     inertias.push(carrier, carrier);
     initial.push(front, rear);
@@ -191,20 +210,13 @@ export function createVehicleShaftDrive(
         torqueLimit: scalar('limitedSlipTorque', d.limitedSlipTorque),
       });
   }
-  if (o.frontDrive > 0) axle('front', 0);
-  if (o.frontDrive < 1) axle('rear', 2);
+  if (!longitudinal) {
+    if (o.frontDrive > 0) axle('front', 0);
+    if (o.frontDrive < 1) axle('rear', 2);
+  }
   const m = createMultibody({
     gravity: [0, 0, 0],
-    links: [...ids, ...wheels].map((id, i) => {
-      const j = inertias[i] ?? o.wheelInertia!;
-      return {
-        id,
-        type: 'revolute',
-        mass: 1,
-        inertia: [j, j, j],
-        speed: initial[i] ?? speeds[i - inertias.length]!,
-      };
-    }),
+    links: shaftLinks(network, speeds, o.wheelInertia!),
     shaftEngines: [
       {
         id: 'engine',
@@ -229,12 +241,13 @@ export function createVehicleShaftDrive(
   });
   m.velocity[1] = scalar(
     'initial turbine speed',
-    output * multibodyShaftGearboxState(m, 'box').ratio,
+    initial[2]! * multibodyShaftGearboxState(m, 'box').ratio,
     'finite'
   );
   return {
     options: Object.freeze(structuredClone(d)),
     inertias: Object.freeze(inertias),
+    ...(longitudinal && { longitudinalCount: longitudinal }),
     [model]: m,
     ...(d.oilCirculation !== undefined && { [heatRate]: circulationRate(d.oilCirculation, m) }),
   };
@@ -314,37 +327,27 @@ export function previewVehicleShaftDrive(
   setMultibodyShaftGearbox(m, 'box', input.gear);
   if (d.options.lockupTorque !== undefined)
     setMultibodyClutch(m, 'lockup', { modulation: scalar('clutch', clutch, 'unitInterval') });
+  if (d.longitudinalCount) applyDifferentialLocks(m, input.differentialLocks);
   for (let i = 0; i < 4; i++) setMultibodyClutch(m, 'brake' + i, { modulation: input.brake });
   stepMultibody(m, dt, [...d.inertias.map(() => 0), ...roadTorques]);
   if (d[heatRate]) circulateOil(base, m, d[heatRate], dt);
-  const housingTorque =
-    -d.inertias.reduce((l, j, i) => l + j * (m.velocity[i]! - base.velocity[i]!), 0) / dt;
-  // Keep the end rates and forces from the same accepted impulse solution.
-  const differential = (id: 'front' | 'rear' | 'center') =>
-    m.planetaries!.some((p) => p.id === id) ? multibodyPlanetaryState(m, id) : undefined;
-  const front = differential('front'),
-    rear = differential('rear'),
-    center = differential('center');
-  const limited = d.options.limitedSlipTorque !== undefined;
-  const frontClutch = front && limited ? multibodyClutchState(m, 'frontClutch') : undefined;
-  const rearClutch = rear && limited ? multibodyClutchState(m, 'rearClutch') : undefined;
-  const driveTorque = (i: number) => {
-    const axle = i < 2 ? front : rear,
-      pack = i < 2 ? frontClutch : rearClutch,
-      side = i % 2;
-    return (axle?.torques[side + 1] ?? 0) + (pack?.torques[side] ?? 0);
+  // The scalar closure of a bevel pair has no physical fixed-axis torque.
+  // React rotor momentum about the actual chassis axes, once per inertia.
+  const split = d.longitudinalCount ?? 0;
+  const reaction = (start: number, end: number) => {
+    let sum = 0;
+    for (let i = start; i < end; i++) sum += d.inertias[i]! * (m.velocity[i]! - base.velocity[i]!);
+    return -sum / dt;
   };
+  const { report: driveline, driveTorques } = drivelineReactions(m);
   const report: VehicleShaftTelemetry = {
     engine: multibodyShaftEngineState(m, 'engine'),
     gearbox: multibodyShaftGearboxState(m, 'box'),
     converter: multibodyTorqueConverterState(m, 'fluid'),
     ...(d.options.lockupTorque !== undefined && { lockup: multibodyClutchState(m, 'lockup') }),
-    ...(front && { front }),
-    ...(rear && { rear }),
-    ...(center && { center }),
-    ...(frontClutch && { frontClutch }),
-    ...(rearClutch && { rearClutch }),
-    housingTorque,
+    ...driveline,
+    housingTorque: reaction(split, n),
+    ...(split && { longitudinalHousingTorque: reaction(0, split) }),
     roadTorques,
   };
   return {
@@ -353,14 +356,21 @@ export function previewVehicleShaftDrive(
     wheels: wheels.map((_, i) => ({
       angularSpeed: m.velocity[n + i]!,
       angle: m.position[n + i]!,
-      driveTorque: scalar('wheel drive torque', driveTorque(i), 'finite'),
+      driveTorque: driveTorques[i]!,
       brakeTorque: multibodyClutchState(m, 'brake' + i).torques[0]!,
     })),
     // Sum only for vehicles requesting angular momentum transport.
     momentum() {
-      const total = (state: Multibody) =>
-        d.inertias.reduce((p, j, i) => p + j * state.velocity[i]!, 0);
-      return { old: total(base), next: total(m) };
+      const total = (start: number, end: number) => {
+        let old = 0,
+          next = 0;
+        for (let i = start; i < end; i++) {
+          old += d.inertias[i]! * base.velocity[i]!;
+          next += d.inertias[i]! * m.velocity[i]!;
+        }
+        return { old, next };
+      };
+      return { ...total(split, n), ...(split && { longitudinal: total(0, split) }) };
     },
     commit() {
       d[model] = m;

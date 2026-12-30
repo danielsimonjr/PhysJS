@@ -32,6 +32,7 @@ export class BoxEvents {
     retained?: boolean;
   }[] = [];
   private active = new Map<string, PairEvent>();
+  private directed?: Map<ColliderHandle, ColliderHandle[]>;
 
   constructor(
     private world: World,
@@ -147,8 +148,26 @@ export class BoxEvents {
     now.set('sensor:' + pairKey(pair), { type: 'sensorBegin', ...pair });
   }
 
+  /** The ordinary pair stream also needs stable order after restoring a
+   * checkpoint, where visitor lists use native slots instead of tree order. */
+  private setDirected(
+    now: Map<string, PairEvent>,
+    visitors: ReadonlyMap<ColliderHandle, Iterable<ColliderHandle>>
+  ) {
+    this.directed = new Map();
+    for (const [sensor, values] of [...visitors].sort(([a], [b]) => a - b)) {
+      const handles = [...values].sort((a, b) => a - b);
+      if (!handles.length) continue;
+      this.directed.set(sensor, handles);
+      for (const other of handles) this.observe(now, sensor, other);
+    }
+  }
+
   /** A swept visitor can already be outside the sensor at the checkpoint. */
-  restoreVisitors(visitors: ReadonlyMap<ColliderHandle, readonly ColliderHandle[]>) {
+  restoreVisitors(
+    visitors: ReadonlyMap<ColliderHandle, readonly ColliderHandle[]>,
+    directional = false
+  ) {
     const now = new Map<string, PairEvent>();
     for (const [key, event] of this.active) if (event.type === 'contactBegin') now.set(key, event);
     for (const [sensor, handles] of visitors) {
@@ -159,9 +178,10 @@ export class BoxEvents {
         const b = this.world.colliders.byHandle.get(visitor);
         if (!b || a.body === b.body || !this.wantsSensor(sensor, visitor))
           throw new RangeError('invalid sensor visitor binding');
-        this.observe(now, sensor, visitor);
+        if (!directional) this.observe(now, sensor, visitor);
       }
     }
+    if (directional) this.setDirected(now, visitors);
     this.active = now;
   }
 
@@ -190,10 +210,27 @@ export class BoxEvents {
   sampleSensors(
     frame: number,
     crossings: readonly (readonly [ColliderHandle, ColliderHandle])[],
-    ordered = false
+    ordered = false,
+    directed?: Iterable<readonly [ColliderHandle, ColliderHandle]>
   ) {
     const now = new Map<string, PairEvent>();
     for (const [key, event] of this.active) if (event.type === 'contactBegin') now.set(key, event);
+    if (directed) {
+      // A pair has one ordinary transition, but each sensor owns its
+      // individual visitor decision. Swept pairs arrive mover first.
+      const live = new Map<ColliderHandle, Set<ColliderHandle>>();
+      const add = (sensor: ColliderHandle, visitor: ColliderHandle) => {
+        if (!this.wantsSensor(sensor, visitor)) return;
+        const list = live.get(sensor) ?? new Set<ColliderHandle>();
+        list.add(visitor);
+        live.set(sensor, list);
+      };
+      for (const [visitor, sensor] of crossings) add(sensor, visitor);
+      for (const [sensor, visitor] of directed) add(sensor, visitor);
+      this.setDirected(now, live);
+      this.publish(frame, now);
+      return;
+    }
     for (const [a, b] of crossings) this.observe(now, a, b);
     for (const [h, c] of this.world.colliders.byHandle) {
       if (!c.sensor || !this.subscriptions.get(h)?.sensor) continue;
@@ -222,6 +259,7 @@ export class BoxEvents {
     this.active = now;
   }
   visitors() {
+    if (this.directed) return this.directed;
     const result = new Map<ColliderHandle, ColliderHandle[]>();
     const add = (a: ColliderHandle, b: ColliderHandle) => {
       if (!this.world.colliders.byHandle.get(a)?.sensor) return;

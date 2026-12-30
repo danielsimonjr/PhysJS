@@ -34,6 +34,7 @@ import {
   allocatedContacts,
   recordBoxImpulses,
   normalizedRotation,
+  recoveryPeriod,
   cachedConstraintInertia,
   mixContactPatches,
   solveRows,
@@ -386,7 +387,8 @@ export function beginStep(
     hooks?.jointResponse,
     deferCorrection,
     hooks?.[cachedConstraintInertia],
-    detection.allocated
+    detection.allocated,
+    hooks?.[recoveryPeriod]
   );
   const prepared = hooks?.profile ? performance.now() : 0;
   return { batch: solve.batch, bodies: solve.bodies, bodyOf: solve.bodyOf, finish };

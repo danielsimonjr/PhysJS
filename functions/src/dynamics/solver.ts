@@ -507,12 +507,15 @@ export interface JointResponse {
 }
 export const allocatedContacts = Symbol('Box contact lifetimes');
 export const recordBoxImpulses = Symbol('Box contact impulse diagnostics');
+export const recoveryPeriod = Symbol('unsplit CCD interval');
 export const normalizedRotation = Symbol('normalized Euler rotation');
 export const cachedConstraintInertia = Symbol('cached world inverse inertia');
 /** Internal contact pass for grouped mesh faces and convex manifolds. */
 export const mixContactPatches = Symbol('mix contact patches');
 /** Callbacks for the phases of a simulation step. */
 export interface StepHooks extends PairHooks {
+  /** Duration of the regular substep before impact subdivision. */
+  readonly [recoveryPeriod]?: number;
   /** Optional replay readback before and after post-motion relaxation. */
   readonly [recordBoxImpulses]?: (points: SolverBatch['points'], compression: boolean) => void;
   /** Padded pairs present before applying joint exclusions. */
@@ -651,7 +654,8 @@ export function prepareConstraints(
   jointResponse?: StepHooks['jointResponse'],
   deferCorrection = false,
   worldTensors?: StepHooks[typeof cachedConstraintInertia],
-  allocated?: NonNullable<World['solver']['box2D']>['allocated']
+  allocated?: NonNullable<World['solver']['box2D']>['allocated'],
+  recoveryTime = dt
 ) {
   const { iterations, baumgarte, slop, restitutionThreshold, warmStartRadius } =
     world.solver.options ?? SOLVER_DEFAULTS;
@@ -782,7 +786,12 @@ export function prepareConstraints(
           return (stiffness * depth) / (damping + dt * stiffness);
         if (depth < 0) return depth / dt;
         const bounce = speed < -restitutionThreshold ? -restitution * speed : 0;
-        const recovery = deferCorrection ? 0 : (baumgarte / dt) * Math.max(depth - slop, 0);
+        // A different pair can shorten the sweep to nanoseconds. Bound
+        // depenetration by the regular substep, keeping restitution and
+        // speculative approach speeds local to the actual slice.
+        const recovery = deferCorrection
+          ? 0
+          : (baumgarte / recoveryTime) * Math.max(depth - slop, 0);
         if (bounce > recovery && world.solver.options?.frictionModel === 'compression') {
           rebound = bounce;
           return recovery;

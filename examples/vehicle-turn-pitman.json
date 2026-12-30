@@ -1,0 +1,136 @@
+{
+  "version": 1,
+  "world": {
+    "dims": 3,
+    "gravity": [0, -9.81, 0],
+    "solver": {
+      "iterations": 112,
+      "sleeping": false
+    }
+  },
+  "assets": [
+    {
+      "id": "road",
+      "body": {
+        "type": "static"
+      },
+      "colliders": [
+        {
+          "density": 1,
+          "friction": 0.75,
+          "shape": {
+            "type": "halfSpace",
+            "normal": [0, 1, 0]
+          }
+        }
+      ]
+    },
+    {
+      "id": "body",
+      "body": {
+        "type": "dynamic",
+        "mass": 1200,
+        "inertia": [1100, 1100, 1100]
+      }
+    }
+  ],
+  "instances": [
+    {
+      "id": "road",
+      "asset": "road",
+      "position": [0, 0, 0]
+    },
+    {
+      "id": "car",
+      "asset": "body",
+      "position": [0, 0.604, 0],
+      "linearVelocity": [0, 0, 9]
+    }
+  ],
+  "controllers": [
+    {
+      "id": "rig",
+      "type": "wheeled",
+      "chassis": "car",
+      "options": {
+        "wheelbase": 2.6,
+        "track": 1.6,
+        "anchorY": 0,
+        "radius": 0.32,
+        "restLength": 0.4,
+        "stiffness": 30000,
+        "damping": 1800,
+        "friction": 0.8,
+        "cornering": 6000,
+        "maxSteer": 0.5,
+        "maxBrakeTorque": 480,
+        "frontBrake": 0.5,
+        "frontDrive": 0.5,
+        "torqueCurve": [
+          [800, 400],
+          [5000, 400]
+        ],
+        "gears": [1],
+        "reverseRatio": 3,
+        "finalDrive": 1,
+        "efficiency": 1,
+        "wheelInertia": 0.92,
+        "drivetrainInertia": 0,
+        "tire": {
+          "model": "chronoFiala",
+          "width": 0.2,
+          "radialStiffness": 200000,
+          "rollingLever": 0,
+          "longitudinalStiffness": 64000,
+          "lateralStiffness": 54000,
+          "minFriction": 0.62,
+          "maxFriction": 0.94,
+          "referenceFriction": 0.8
+        },
+        "frictionRule": "min",
+        "tireContact": "singlePoint",
+        "suspension": {
+          "unsprungMass": 36,
+          "inertia": [0.3, 0.85, 0.85],
+          "initialLength": 0.3,
+          "limits": [0.12, 0.46],
+          "tireDamping": 1200,
+          "steering": {
+            "span": 0.8,
+            "mount": [0, -0.15],
+            "arm": [-0.07, 0, -0.15],
+            "mass": 8,
+            "inertia": [0.1, 0.45, 0.45],
+            "pinionRadius": 0.02,
+            "stiffness": 36000,
+            "damping": 2300,
+            "maxForce": 5000,
+            "pitman": {
+              "width": 0.7,
+              "lever": 0.185,
+              "mass": 3,
+              "inertia": [0.035, 0.035, 0.035]
+            }
+          },
+          "frontMacPherson": {
+            "lower": {
+              "front": [-0.455, -0.08, 0.19],
+              "back": [-0.455, -0.08, -0.19],
+              "ball": [-0.045, -0.1, 0],
+              "mass": 6,
+              "inertia": [0.15, 0.15, 0.15]
+            },
+            "mount": [-0.16, 0.33, -0.035],
+            "seat": [-0.07, 0.035, 0],
+            "mass": 5,
+            "inertia": [0.09, 0.09, 0.09],
+            "restLength": 0.42
+          }
+        },
+        "tireIntegration": "explicit",
+        "spindleTorque": "contactMoment",
+        "spinTransport": true
+      }
+    }
+  ]
+}

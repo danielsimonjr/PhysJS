@@ -17,11 +17,11 @@ A name is listed here when two or more distinct files across the monorepo define
 
 | Category | Count |
 | --- | --: |
-| **TRUE_DUPLICATE** (actionable) | 16 |
+| **TRUE_DUPLICATE** (actionable) | 17 |
 | DISPATCH_VARIANT | 0 |
 | ALIAS_DELEGATION | 0 |
 | ALLOWLISTED | 0 |
-| _Total flagged names_ | 16 |
+| _Total flagged names_ | 17 |
 
 ## Summary — types (interface/type/enum)
 
@@ -47,6 +47,7 @@ A name is listed here when two or more distinct files across the monorepo define
 | `coefficients` | constant+function | `functions/src/box-material.ts` (@danielsimonjr/physjs, internal, PLAIN)<br>`functions/src/wmm2025.ts` (@danielsimonjr/physjs, internal, PLAIN) | `internal-only` |
 | `cross` | constant | `functions/src/collision/vector.ts` (@danielsimonjr/physjs, internal, PLAIN)<br>`functions/src/continuum/ancf-beam-kinematics.ts` (@danielsimonjr/physjs, internal, PLAIN) | `internal-only` |
 | `frame` | function | `functions/src/navigation.ts` (@danielsimonjr/physjs, internal, PLAIN)<br>`functions/src/ros2/encoding.ts` (@danielsimonjr/physjs, internal, PLAIN) | `internal-only` |
+| `interpolation` | function | `functions/src/continuum/ancf-beam-kinematics.ts` (@danielsimonjr/physjs, internal, PLAIN)<br>`functions/src/continuum/ancf-shell-element.ts` (@danielsimonjr/physjs, internal, PLAIN) | `internal-only` |
 | `isPlanar` | constant+function | `functions/src/dynamics/box-settings.ts` (@danielsimonjr/physjs, internal, PLAIN)<br>`functions/src/world/planar.ts` (@danielsimonjr/physjs, internal, PLAIN) | `internal-only` |
 | `readValue` | function | `functions/src/fmi/instance.ts` (@danielsimonjr/physjs, internal, PLAIN)<br>`functions/src/world/validate.ts` (@danielsimonjr/physjs, internal, PLAIN) | `internal-only` |
 | `sample` | function | `functions/src/collision/rigid-sweep.ts` (@danielsimonjr/physjs, internal, PLAIN)<br>`functions/src/continuum/fluid.ts` (@danielsimonjr/physjs, internal, PLAIN) | `internal-only` |

@@ -384,7 +384,8 @@ function readShapes(
   pool: Pool,
   worldIndex: number,
   registry: Registry,
-  hitSpeedThreshold: number
+  hitSpeedThreshold: number,
+  refine: boolean
 ) {
   const l = r.layout;
   const proxySlots = new Map<bigint, number>();
@@ -441,6 +442,7 @@ function readShapes(
       shapeId: id,
       enableCustomFiltering,
       ...(op === 0x45 && { compound: true }),
+      ...(refine && !r.planar && op === 0x43 && { meshFace: true as const }),
     };
     subscriptions.set(id, { sensor: sensorEvents, contact: contactEvents, preSolve });
     if (!r.planar) {
@@ -466,6 +468,7 @@ function readShapes(
       });
     }
     const heightTriangles: number[] | undefined = !r.planar && op === 0x44 ? [] : undefined;
+    const order: number[] | undefined = refine && op === 0x45 ? [] : undefined;
     const geometry =
       chain !== -1
         ? []
@@ -475,9 +478,10 @@ function readShapes(
             registry,
             materials,
             true,
-            heightTriangles
+            heightTriangles,
+            order
           );
-    nativeFilters.set(id, boxPartFilters(filter, geometry, heightTriangles));
+    nativeFilters.set(id, boxPartFilters(filter, geometry, heightTriangles, order));
     // Native compound children are ordered capsules, hulls, meshes, spheres.
     // Each mesh child has its own triangle numbering, even for shared blobs.
     const contactParts: ContactParts = [];
@@ -1174,7 +1178,8 @@ function restore(
   sweepOrder?: BoxReplayOptions['sweepOrder'],
   sleepOrder?: BoxReplayOptions['sleepOrder'],
   reportJointReactions = false,
-  reportContactEvents = false
+  reportContactEvents = false,
+  refine = false
 ) {
   const { pendingSplit, ...config } = configuration(r);
   const bodyPool = r.pool(),
@@ -1195,7 +1200,7 @@ function restore(
     nativeFilters,
     proxySlots,
     retired,
-  } = readShapes(r, shapePool, worldIndex, registry, config.hitSpeedThreshold);
+  } = readShapes(r, shapePool, worldIndex, registry, config.hitSpeedThreshold, refine);
   const planarBounds = r.planar ? r.array(16, shapePool.size).start : undefined;
   const trackSubscriptions = contactSubscriptions === 'creation' || constraintOrder === 'box';
   const data = tail(r, contactPool, jointPool, chainPool, islandPool, sensors, trackSubscriptions);
@@ -1459,7 +1464,10 @@ export function decodeBoxSnapshot(
     | 'reportHitEvents'
     | 'reportContactEvents'
     | 'sensorTiming'
+    | 'sensorCallbacks'
     | 'sweepOrder'
+    | 'sweepCallbacks'
+    | 'toiRefinement'
     | 'sleepOrder'
   > & {
     readonly integrator?: World['integrator'];
@@ -1475,7 +1483,7 @@ export function decodeBoxSnapshot(
   )
     throw new RangeError('Box rotation integration requires semi-implicit Euler');
   checkBoxContactSubscriptions(options.contactSubscriptions);
-  checkSensorTiming(options.sensorTiming);
+  checkSensorTiming(options.sensorTiming, options.sensorCallbacks);
   checkSweepOrder(options);
   if (data.getUint8(dims === 2 ? 17 : 8) !== 8 || snapshotBytes < 16)
     throw new RangeError('expected a 64-bit Box snapshot');
@@ -1500,13 +1508,17 @@ export function decodeBoxSnapshot(
       options.weldSolver,
       options.constraintOrder,
       options.sensorTiming,
-      options.sweepOrder,
+      options.sweepCallbacks === 'box' ? 'box' : options.sweepOrder,
       options.sleepOrder,
       options.reportJointReactions,
-      options.reportContactEvents
+      options.reportContactEvents,
+      options.toiRefinement === 'box'
     );
     return {
       ...initial,
+      ...(options.toiRefinement !== undefined && { toiRefinement: options.toiRefinement }),
+      ...(options.sensorCallbacks !== undefined && { sensorCallbacks: options.sensorCallbacks }),
+      ...(options.sweepCallbacks !== undefined && { sweepCallbacks: options.sweepCallbacks }),
       ...(options.reportContactEvents !== undefined && {
         reportContactEvents: options.reportContactEvents,
       }),
@@ -1551,7 +1563,9 @@ export function replayBoxRecording(
     | 'pairDiscovery'
     | 'materialEdits'
     | 'sensorTiming'
+    | 'sensorCallbacks'
     | 'sweepOrder'
+    | 'sweepCallbacks'
     | 'sleepOrder'
     | 'contactSubscriptions'
     | 'customFilter'

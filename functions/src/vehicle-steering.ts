@@ -1,4 +1,4 @@
-/** Front steering through a force-limited translating rack and two rigid tie rods. */
+/** Front steering through a rack or Pitman arm and two rigid tie rods. */
 import { quaternionFromAxisAngle, quaternionMultiply } from '@danielsimonjr/mathts-functions';
 import type { BodyHandle, JointHandle, World } from '@danielsimonjr/physjs-core';
 import {
@@ -29,6 +29,16 @@ import {
   type VehicleColumnOptions,
   type VehicleColumnState,
 } from './vehicle-column';
+import {
+  checkedPitman,
+  checkPitman,
+  mountPitman,
+  pitmanState,
+  type VehiclePitman,
+  type VehiclePitmanOptions,
+  type VehiclePitmanState,
+} from './vehicle-pitman';
+import type { VehicleMacPhersonOptions } from './vehicle-macpherson';
 import type { Vehicle, VehicleOptions } from './vehicle';
 import type { VehicleStrut } from './vehicle-suspension';
 import { addBody, getAngularVelocity, getBodyType, isBodyEnabled } from './world/bodies';
@@ -42,12 +52,14 @@ export interface VehicleSteeringOptions {
   readonly mount: readonly number[];
   /** Outer tie-rod eye from the nominal hub [outboard,up,forward] in m. */
   readonly arm: readonly number[];
-  /** Kingpin line [outboard,forward] from the nominal hub in m. Default [0,0]. */
+  /** Kingpin line [outboard,forward] from the nominal hub in m. Keep [0,0] with frontMacPherson. */
   readonly kingpin?: readonly number[];
   /** Assembly toe-in in radians per front wheel. Default zero. */
   readonly toe?: number;
   /** Optional inertial handwheel, torsion bar, pinion and electric assist. */
   readonly column?: VehicleColumnOptions;
+  /** Replace the translating rack with a centre link, sector arm and idler. */
+  readonly pitman?: VehiclePitmanOptions;
   /** Pitch radius in m. Used for rack-to-pinion conversion with or without a column. */
   readonly pinionRadius: number;
   /** Rack mass (kg) and principal moments (kg m²) in chassis axes. */
@@ -60,9 +72,12 @@ export interface VehicleSteeringOptions {
 }
 
 export interface VehicleSteeringRack {
+  /** Translating rack or swinging centre link. */
   readonly body: BodyHandle;
+  /** Prismatic rack guide or rotary Pitman pivot. */
   readonly joint: JointHandle;
-  /** Signed rack displacement along +X for steering input +1, in m. */
+  readonly pitman?: VehiclePitman;
+  /** Signed rack displacement or Pitman arc length for steering input +1, in m. */
   readonly travel: number;
   readonly column?: VehicleSteeringColumn;
 }
@@ -70,6 +85,8 @@ export interface VehicleTieRod {
   readonly joint: JointHandle;
   /** A point on the kingpin line, in carrier coordinates. */
   readonly kingpin: readonly number[];
+  /** Optional chassis-local upper end of a moving MacPherson steering axis. */
+  readonly upper?: Vec;
 }
 export interface VehicleTieRodState {
   /** Wheel heading relative to the chassis, positive towards +X, rad. */
@@ -89,11 +106,12 @@ export interface VehicleTieRodState {
 }
 export interface VehicleSteeringState extends VehicleSteeringRack {
   readonly column?: VehicleColumnState;
-  /** Rack travel, target (m) and speed (m/s) along chassis +X. */
+  readonly pitman?: VehiclePitmanState;
+  /** Rack travel or Pitman arc length, target (m) and speed (m/s). */
   readonly position: number;
   readonly target: number;
   readonly speed: number;
-  /** Drive (mesh or direct actuator) and end-stop reactions on the rack along +X, in N. */
+  /** Drive and end-stop effort conjugate to rack displacement or arm arc length, in N. */
   readonly force: number;
   readonly stopForce: number;
   /** Pinion angle (rad), speed (rad/s) and torque delivered to the rack (N m). */
@@ -119,6 +137,7 @@ export function checkedSteering(a: VehicleSteeringOptions) {
     'toe',
     'pinionRadius',
     'column',
+    'pitman',
     'mass',
     'inertia',
     'stiffness',
@@ -133,7 +152,10 @@ export function checkedSteering(a: VehicleSteeringOptions) {
     arm: Object.freeze(vector('steering arm', a.arm)),
     kingpin: pair('kingpin offset', a.kingpin === undefined ? [0, 0] : a.kingpin),
     toe: scalar('toe', a.toe === undefined ? 0 : a.toe, 'finite'),
-    ...(a.column !== undefined && { column: checkedColumn(a.column, a.span) }),
+    ...(a.pitman !== undefined && { pitman: checkedPitman(a.pitman) }),
+    ...(a.column !== undefined && {
+      column: checkedColumn(a.column, a.pitman ? undefined : a.span),
+    }),
     pinionRadius: scalar('pinion radius', a.pinionRadius),
     mass: scalar('rack mass', a.mass),
     inertia: Object.freeze(
@@ -147,10 +169,86 @@ export function checkedSteering(a: VehicleSteeringOptions) {
 
 type Steering = ReturnType<typeof checkedSteering>;
 
+// Hold the lower ball fixed. The outer eye traces a circle about the
+// instantaneous steering line. Solve the rod-distance equation on the
+// neutral branch, including vertical displacement of the steered eye.
+function spatialTravel(a: Steering, o: VehicleOptions, s?: VehicleMacPhersonOptions) {
+  if (s && a.kingpin.some((x) => x !== 0))
+    throw new RangeError('MacPherson steering uses the actual lower ball and top mount');
+  if (Math.abs(a.toe) >= Math.PI / 2) throw new RangeError('toe outside forward wheel range');
+  const ball = s?.lower.ball ?? [a.kingpin[0]!, 0, a.kingpin[1]!];
+  const n = s ? unit(sub(s.mount, ball))! : [0, 1, 0];
+  const center = add(ball, scale(n, dot(n, sub(a.arm, ball))));
+  const r = sub(a.arm, center),
+    t = cross(n, r);
+  const inner = [(a.span - o.track) / 2, a.mount[0]!, a.mount[1]!];
+  const arm = sub(a.arm, inner),
+    rod2 = dot(arm, arm),
+    r2 = dot(r, r);
+  const d = sub(inner, center),
+    B0 = dot(d, t);
+  if (!(inner[0]! < ball[0]! && arm[0]! > 0 && Math.abs(B0) > 1e-10 * Math.sqrt(rod2 * r2)))
+    throw new RangeError('expected inboard rack eyes and positive steering leverage');
+  const forward = [-Math.sin(a.toe), 0, Math.cos(a.toe)];
+  const parallel = scale(n, dot(n, forward)),
+    x = sub(forward, parallel),
+    y = cross(n, x);
+  const lever = a.pitman?.lever;
+  const angle = (q: number) => {
+    // A parallel centre link follows the two equal arms in XZ.
+    const dx = lever ? lever * Math.sin(q / lever) : q;
+    const dz = lever ? 2 * lever * Math.sin(q / (2 * lever)) ** 2 : 0;
+    const v = [d[0]! + dx, d[1]!, d[2]! + dz];
+    const A = dot(v, r),
+      B = dot(v, t),
+      C = (r2 + dot(v, v) - rod2) / 2;
+    const c = C / Math.hypot(A, B);
+    if (!(Math.abs(c) < 1 - 1e-12)) return NaN;
+    const phase = Math.atan2(B, A) - Math.sign(B0) * Math.acos(c);
+    const component = (k: number) =>
+      parallel[k]! + Math.cos(phase) * x[k]! + Math.sin(phase) * y[k]!;
+    if (
+      component(2) <= 0 ||
+      arm[0]! + r[0]! * (Math.cos(phase) - 1) + t[0]! * Math.sin(phase) - dx <= 0
+    )
+      return NaN;
+    return Math.atan2(component(0), component(2));
+  };
+  const sign = -Math.sign(B0);
+  const mean = (q: number) => (angle(sign * q) - angle(-sign * q)) / 2;
+  // Find the first crossing or the first loss of reach. Reject an
+  // unreachable target even if a disconnected solution exists beyond it.
+  let lo = 0,
+    hi = 0;
+  // Stay short of the straight-arm toggle on a Pitman drive.
+  const range = lever ? lever * (Math.PI / 2 - 1e-6) : arm[0]!;
+  for (let i = 1; i <= 64; i++) {
+    hi = (range * i) / 64;
+    const heading = mean(hi);
+    if (!Number.isFinite(heading) || heading >= o.maxSteer) break;
+    lo = hi;
+  }
+  for (let i = 0; i < 55; i++) {
+    const q = (lo + hi) / 2;
+    if (mean(q) < o.maxSteer) lo = q;
+    else hi = q;
+  }
+  const travel = sign * lo;
+  if (
+    travel === 0 ||
+    !(Math.abs(mean(lo) - o.maxSteer) < 1e-9) ||
+    !Number.isFinite(travel / a.pinionRadius) ||
+    !Number.isFinite(a.maxForce * a.pinionRadius)
+  )
+    throw new RangeError('maxSteer exceeds steering linkage travel');
+  return travel;
+}
+
 // With suspension held at assembly, a rod and steering arm form a triangle
 // in XZ. Follow the branch containing neutral, staying short of either toggle.
 // Keep the full-scale mean yaw equal to maxSteer for any feasible geometry.
-export function rackTravel(a: Steering, o: VehicleOptions) {
+export function rackTravel(a: Steering, o: VehicleOptions, strut?: VehicleMacPhersonOptions) {
+  if (strut || a.pitman) return spatialTravel(a, o, strut);
   const half = (o.track - a.span) / 2 + a.kingpin[0]!;
   const x = a.arm[0]! - a.kingpin[0]!,
     z = a.arm[2]! - a.kingpin[1]!;
@@ -234,26 +332,33 @@ export function mountSteering(
     angularVelocity: getAngularVelocity(world, chassis),
   });
   const stroke = Math.abs(travel);
-  const joint = addJoint(world, {
-    type: 'prismatic',
-    bodyA: chassis,
-    bodyB: body,
-    axis: directionToWorld(pose, [1, 0, 0]),
-    anchorA: center,
-    limits: [-stroke, stroke],
-    ...(!a.column && {
-      motorTarget: 0,
-      motorStiffness: a.stiffness,
-      motorDamping: a.damping,
-      maxMotorForce: a.maxForce,
-    }),
-  });
+  const sector = a.pitman && mountPitman(world, chassis, pose, body, mount, stroke, a, a.pitman);
+  const joint =
+    sector?.joint ??
+    addJoint(world, {
+      type: 'prismatic',
+      bodyA: chassis,
+      bodyB: body,
+      axis: directionToWorld(pose, [1, 0, 0]),
+      anchorA: center,
+      limits: [-stroke, stroke],
+      ...(!a.column && {
+        motorTarget: 0,
+        motorStiffness: a.stiffness,
+        motorDamping: a.damping,
+        maxMotorForce: a.maxForce,
+      }),
+    });
   for (const i of [0, 1]) {
     const side = i ? 1 : -1,
       strut = struts[i]!;
     const hub = [(side * o.track) / 2, y, z];
     const pivot = pointToWorld(pose, add(hub, [side * a.kingpin[0]!, 0, a.kingpin[1]!]));
-    const kingpin = Object.freeze(pointToLocal(bodyPose(world, strut.body), pivot));
+    const kingpin = strut.frontStrut
+      ? Object.freeze([...getJoint(world, strut.frontStrut.lower.ball)!.localAnchorB])
+      : Object.freeze(pointToLocal(bodyPose(world, strut.body), pivot));
+    const upper =
+      strut.frontStrut && Object.freeze([...getJoint(world, strut.frontStrut.top)!.localAnchorA]);
     const tie = addJoint(world, {
       type: 'distance',
       bodyA: body,
@@ -261,10 +366,19 @@ export function mountSteering(
       anchorA: pointToWorld(pose, add(mount, [(side * a.span) / 2, 0, 0])),
       anchorB: pointToWorld(pose, add(hub, [side * a.arm[0]!, a.arm[1]!, a.arm[2]!])),
     });
-    struts[i] = Object.freeze({ ...strut, tieRod: Object.freeze({ joint: tie, kingpin }) });
+    struts[i] = Object.freeze({
+      ...strut,
+      tieRod: Object.freeze({ joint: tie, kingpin, ...(upper && { upper }) }),
+    });
   }
   const column = a.column && mountColumn(world, chassis, pose, joint, mount, travel, a, a.column);
-  return Object.freeze({ body, joint, travel, ...(column && { column }) });
+  return Object.freeze({
+    body,
+    joint,
+    travel,
+    ...(sector && { pitman: sector.pitman }),
+    ...(column && { column }),
+  });
 }
 
 export function checkSteering(world: World, v: Vehicle, active: boolean) {
@@ -272,15 +386,16 @@ export function checkSteering(world: World, v: Vehicle, active: boolean) {
   if (!r) return;
   const guide = getJoint(world, r.joint);
   if (
-    guide?.type !== 'prismatic' ||
+    guide?.type !== (r.pitman ? 'hinge' : 'prismatic') ||
     guide.bodyA !== v.chassis ||
-    guide.bodyB !== r.body ||
+    guide.bodyB !== (r.pitman?.arm ?? r.body) ||
     (!r.column && !guide.servo) ||
     guide.axisSpring ||
     !guide.limits ||
     getBodyType(world, r.body) !== 'dynamic'
   )
     throw new RangeError('steering rack is missing or detached');
+  if (r.pitman) checkPitman(world, v.chassis, r.body, r.pitman, active);
   if (r.column) checkColumn(world, v, r.column, active);
   if (active && !isBodyEnabled(world, r.body)) throw new RangeError('disabled steering rack');
   for (const s of v.struts!.slice(0, 2)) {
@@ -303,7 +418,7 @@ export function commandRack(world: World, vehicle: Vehicle, input: number) {
   const rack = vehicle.rack!;
   if (rack.column) return commandColumn(world, vehicle, rack.column, input * rack.travel);
   const drive = getJoint(world, rack.joint)!.servo!;
-  const target = input * rack.travel;
+  const target = (input * rack.travel) / (rack.pitman?.lever ?? 1);
   if (target !== drive.target)
     setJointServo(world, rack.joint, target, drive.stiffness, drive.damping, drive.maxEffort);
 }
@@ -313,7 +428,15 @@ export function heading(pose: Pose, upright: Pose) {
   return Math.atan2(f[0]!, f[2]!);
 }
 
+function steeringAxis(chassis: Pose, upright: Pose, tie: VehicleTieRod, pivot: Vec) {
+  if (!tie.upper) return directionToWorld(upright, [0, 1, 0]);
+  const n = unit(sub(pointToWorld(chassis, tie.upper), pivot), 1e-9);
+  if (!n) throw new RangeError('collapsed steering axis');
+  return n;
+}
+
 export function steeringMoment(
+  chassis: Pose,
   upright: Pose,
   tie: VehicleTieRod,
   point: Vec,
@@ -321,30 +444,42 @@ export function steeringMoment(
   couple: Vec
 ) {
   const pivot = pointToWorld(upright, tie.kingpin);
-  const axis = directionToWorld(upright, [0, 1, 0]);
+  const axis = steeringAxis(chassis, upright, tie, pivot);
   return dot(axis, add(cross(sub(point, pivot), force), couple));
 }
 
 export function steeringState(world: World, v: Vehicle): VehicleSteeringState {
   const rack = v.rack!,
     pose = bodyPose(world, v.chassis);
-  const { position, speed } = getJointCoordinate(world, rack.joint);
+  const q = getJointCoordinate(world, rack.joint);
+  const lever = rack.pitman?.lever ?? 1;
+  const position = q.position * lever,
+    speed = q.speed * lever;
   const c = rack.column;
   const pinion = c && getJointCoordinate(world, c.pinionJoint);
   const column = c && columnState(world, v, c, position, pinion!.position);
-  const target = column ? column.ratio * column.target : getJoint(world, rack.joint)!.servo!.target;
-  const x = directionToWorld(pose, [1, 0, 0]);
-  const motor = getJointReaction(world, rack.joint, c ? 'mimic' : 'motor').force;
+  const target = column
+    ? column.ratio * column.target
+    : getJoint(world, rack.joint)!.servo!.target * lever;
+  const lateral = directionToWorld(pose, [1, 0, 0]);
+  const x = rack.pitman ? directionToWorld(pose, [0, -1, 0]) : lateral;
+  const effort = rack.pitman ? 'torque' : 'force';
+  const motor = getJointReaction(world, rack.joint, c ? 'mimic' : 'motor')[effort];
   const axis = unit(motor, 1e-12);
   const along = axis ? (dot(x, axis) < 0 ? scale(axis, -1) : axis) : x;
-  const force = dot(along, motor);
-  const stopForce = dot(along, sub(getJointReaction(world, rack.joint).force, motor));
+  const drive = dot(along, motor);
+  const stops = dot(along, sub(getJointReaction(world, rack.joint)[effort], motor));
+  const force = drive / lever,
+    stopForce = stops / lever;
+  const pitman =
+    rack.pitman &&
+    pitmanState(world, pose, rack.body, rack.joint, rack.pitman, q.position, q.speed, drive, stops);
   const ratio = Math.sign(rack.travel) * v.options.suspension!.steering!.pinionRadius;
   function rod(s: VehicleStrut): VehicleTieRodState {
     const joint = getJoint(world, s.tieRod!.joint)!;
     const carrier = bodyPose(world, s.body);
-    const axis = directionToWorld(carrier, [0, 1, 0]);
     const pivot = pointToWorld(carrier, s.tieRod!.kingpin);
+    const axis = steeringAxis(pose, carrier, s.tieRod!, pivot);
     const inner = pointToWorld(bodyPose(world, rack.body), joint.localAnchorA);
     const outer = pointToWorld(carrier, joint.localAnchorB);
     const force = getJointReaction(world, s.tieRod!.joint).force;
@@ -383,13 +518,14 @@ export function steeringState(world: World, v: Vehicle): VehicleSteeringState {
     body: rack.body,
     joint: rack.joint,
     travel: rack.travel,
+    ...(pitman && { pitman }),
     ...(column && { column }),
     position,
     speed,
     target,
     force,
     stopForce,
-    tieForce: -dot(along, add(left.force, right.force)),
+    tieForce: -dot(pitman ? lateral : along, add(left.force, right.force)),
     pinionAngle: pinion?.position ?? position / ratio,
     pinionSpeed: pinion?.speed ?? speed / ratio,
     pinionTorque: force * ratio,

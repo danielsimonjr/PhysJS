@@ -963,7 +963,7 @@ function restoreJoints(
     });
   }
   const bindings = new BoxJoints(world, frames, false, reportJointReactions);
-  bindings.restore(jointState, true, inverseSubstep);
+  bindings.restore(jointState, true, inverseSubstep, graphColors !== undefined);
   if (reportJointReactions) {
     bindings.sampleReactions(inverseSubstep ?? 0);
     for (const [id, state] of bindings.checkpoint()) {
@@ -1435,6 +1435,7 @@ export function decodeBoxSnapshot(
     | 'weldSolver'
     | 'constraintOrder'
     | 'wheelReplay'
+    | 'distanceReplay'
     | 'reportJointReactions'
     | 'sensorTiming'
     | 'sweepOrder'
@@ -1488,6 +1489,7 @@ export function decodeBoxSnapshot(
         reportJointReactions: options.reportJointReactions,
       }),
       ...(options.wheelReplay !== undefined && { wheelReplay: options.wheelReplay }),
+      ...(options.distanceReplay !== undefined && { distanceReplay: options.distanceReplay }),
     };
   } catch (cause) {
     throw new RangeError(
@@ -1513,6 +1515,7 @@ export function replayBoxRecording(
     | 'weldSolver'
     | 'constraintOrder'
     | 'wheelReplay'
+    | 'distanceReplay'
     | 'reportJointReactions'
     | 'reportContactImpulses'
     | 'cornerPolicy'

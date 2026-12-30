@@ -946,11 +946,42 @@ Use `constraintOrder: 'box'` when decoding a populated image. Each distance, rai
 
 Each accepted pass stores the relaxed impulses for the next pass. A changed substep duration still applies the previous impulse in full at warm start. The first projection enforces the new motor and spring caps before integration. Box3D distance joints project stops before the motor, while Box2D projects the motor first. A recorded spatial rail starting a frame exactly at its stop uses position recovery. Within that frame it keeps the hard projection for a predicted landing at the boundary. PhysJS predicts across the full travel, so a fast rail may still stop sooner than Box3D.
 
-Changing a rail or pivot enable flag clears only its channel. Editing either local frame or moving a mass frame expires the cache. Disabled rows contribute no new solved impulses. Stale dormant impulses in a native distance joint can differ after switching to a rigid tether or disabling a loaded limit. The [checkpoint procedure](#loaded-welds-and-joint-checkpoints) also applies to these joints. Earlier checkpoints without the optional fields remain valid. Switching to legacy playback expires the cache on the first accepted step.
+Changing a rail or pivot enable flag clears only its channel. Editing either local frame or moving a mass frame expires the cache. Disabled rows contribute no new solved impulses. Native distance joints can retain dormant impulses after switching to a rigid tether or disabling a loaded limit. [Box2D distance replay](#box2d-distance-replay-and-joint-reports) can preserve them explicitly. The [checkpoint procedure](#loaded-welds-and-joint-checkpoints) also applies to these joints. Earlier checkpoints without the optional fields remain valid. Switching to legacy playback expires the cache on the first accepted step.
 
 The [Box2D](../../functions/tests/fixtures/loaded-axis.b2rec) and [Box3D](../../functions/tests/fixtures/loaded-axis.b3rec) recordings begin after a 10 ms loading step. Six lanes each have an anchored joint and two touching balls of radius 0.5 m and density 1. They cover rigid and driven distances, rails and pivots at both stops, and spatial guide frames turned 0.69 rad. Recorded frames two and three disable and restore different drives and limits. Frame four turns warm starting off. Frames five and six use two passes each with warm starting on. The [84 native samples](../../functions/tests/fixtures/loaded-axis.txt) include the loaded images, body motion, motor readback, force and occupied colours.
 
 On the first recorded frame, dropping only the axis impulses raised maximum component velocity error from below 0.00000011 m/s to 0.1601 m/s in Box2D and 0.2090 m/s in Box3D. With restoration, both steppers matched the first frame within 0.6 µm and 0.0000006 rad/s. Across all frames the largest position, speed and spin differences stayed below 0.15 mm, 0.004 m/s and 0.016 rad/s. Motor forces and torques agreed within 0.0000003 N or N m. These bounds apply to this fixture. Overflow order, changing contact topology, moving anchors and singular swing axes can produce different results.
+
+#### Box2D distance replay and joint reports
+
+Ordered Box2D playback accepts two independent options. Enable `reportJointReactions` for the signed getters in `jointState` and `jointHistory`. Select `distanceReplay: 'box2d-3.2.0'` to reproduce the effect of retained impulses on motion. The default `'physical'` distance policy clears inactive channels when solved.
+
+```ts
+const replay = replayBoxRecording(bytes, {
+  constraintOrder: 'box',
+  reportJointReactions: true,
+  distanceReplay: 'box2d-3.2.0',
+});
+for (const [id, state] of replay.jointHistory.get(7)!) {
+  const { force, torque, motorForce, springForce } = state.nativeReaction!;
+  console.log(id, force, torque, motorForce, springForce);
+}
+```
+
+The [Box2D 3.2.0 distance solver](https://github.com/erincatto/box2d/blob/v3.2.0/src/distance_joint.c) applies the sum of all previous impulses at warm start. An edit can leave an impulse outside the active solve. The explicit historical mode transfers each such impulse once per warm pass. It holds the dormant value while solving the remaining channels and keeps it in `axisImpulses` for the next pass. Switching the motor off clears the motor channel. A cold start clears all channels, even if the spring has zero frequency and no projection remains. The historical mode can continue to accelerate bodies after an edit. Use the default for ordinary physical simulation.
+
+In [run 0](../../functions/tests/fixtures/planar-reaction-0.b2rec), lane 1 switches off its distance limits on frame 5 and its spring on frame 7. The rigid link then reports 6 N of motor force. A separate rigid constraint opposes the drive, giving a net X force of −2.042 N. Default replay reads 0 N from the inactive drive and −2.198 N along X. On frame 10 the commands turn the spring frequency to zero and disable the motor and both stops. The native warm start continues to apply the last −5 N spring reading. [Run 2](../../functions/tests/fixtures/planar-reaction-2.b2rec) changes from four passes to one at frame 10. This gives −1.25 N for the same cached impulse before a cold start on frame 11 clears it.
+
+The planar `nativeReaction` field records the following readings after relaxation. The reporting option alone leaves motion, impulses and event decisions unchanged.
+
+- `force` contains signed X and Y force in N. `torque` contains the signed Z torque in N m. As in the native getters, prismatic and revolute totals omit the independent spring. Use `getJointReaction(world, handle, 'spring')` for that channel.
+- The signed `motorForce` applies to distance and prismatic joints. `motorTorque` applies to revolute and wheel joints. `springForce` applies to distance joints. These values use the current inverse pass duration.
+- `linearSeparation` and `angularSeparation` use the [Box2D getter conventions](https://github.com/erincatto/box2d/blob/v3.2.0/src/joint.c) in metres and radians. Slider and wheel separation use body A's X axis, even with a rotated guide. Pivot limits use the relative body angle. Rigid weld and slider angular error can be negative. A compliant weld reports zero on its compliant channels. Use `getJointCoordinate` or `getWheelState` for travel in the actual joint frame.
+- Box2D omits torque and separation dispatch for movers and pogos. PhysJS supplies zero torque and omits the two separation fields. For a pogo use `getPogoState` for length, speed and signed impulse. Ordered replay restores the force at frame zero and on disabled bodies. In run 2 the disabled pogo holds 0.16 N s as the pass rate changes. Its force magnitude rises from 16 to 64 N without moving the body or issuing a new threshold event.
+
+Supply both desired options when calling `decodeBoxSnapshot`. At an interior restart restore `jointState` from the matching `jointHistory` entry alongside the world and other bindings. Reports follow the same eviction policy. Earlier saved states without reports acquire them after the next recorded step.
+
+The [native measurements](../../functions/tests/fixtures/planar-reaction.txt) cover all nine joint families in twelve independent lanes. Circles have radius 0.5 m and density 1 kg/m². Each run uses 10 ms steps, no gravity, no sleep and no CCD. Runs 0 and 1 use one and four warm passes respectively. Run 2 changes pass count and includes cold starts. All 255 native events and 177 absences matched on [both steppers](../../functions/tests/box-planar-readback.test.ts). Across 468 samples, force components stayed within 0.0011 N, torque within 0.0005 N m, and separation within 4 µm and 0.0001 rad. Restarts on the opposite backend during a disabled pogo and an inactive motor reproduced subsequent reports, events and checksums. The bounds apply to these isolated pairs. Contact order, larger offsets and coupled mechanisms can increase errors.
 
 #### Loaded motors, wheels and bearings
 

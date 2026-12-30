@@ -47,7 +47,12 @@ import { weldPass, type WeldResponse } from './joints/weld-pass';
 import { box2DJointEvents, box3DJointEvents } from './dynamics/box-planar';
 import { isSleeping } from './dynamics/sleep';
 import { getBodyType, isBodyEnabled } from './world/bodies';
-import { checkedFrames, checkedReading, nativeReaction } from './box-joint-readback';
+import {
+  checkedFrames,
+  checkedReading,
+  nativeReaction,
+  planarReaction,
+} from './box-joint-readback';
 import { JointImageReader, type BoxJointSettings, type BoxJointState } from './box-joint-image';
 
 interface Reader {
@@ -726,6 +731,8 @@ export class BoxJoints {
           [axisPass]: {
             frameA: localFrame(this.frames.get(b.bodyA), b.a).q,
             previous: () => b.axisImpulses,
+            ...(this.nativeDistance &&
+              joint.type === 'distance' && { retainDistance: true as const }),
             ...(commit && {
               remember: (cache: AxisImpulses) => {
                 delete b.saved;
@@ -796,9 +803,20 @@ export class BoxJoints {
   sampleReactions(inverseDt: number) {
     for (const b of this.definitions.values()) {
       const joint = this.world.joints.byHandle.get(b.handle)!;
-      const frameA = localFrame(this.frames.get(b.bodyA), b.a).q;
-      const lowerTravel = joint.type === 'wheel' ? b.save(joint).values[2]! : 0;
-      b.nativeReaction = nativeReaction(this.world, joint, frameA, b, inverseDt, lowerTravel);
+      if (this.world.dims === 2) {
+        b.nativeReaction = planarReaction(
+          this.world,
+          joint,
+          b,
+          b.save(joint),
+          inverseDt,
+          this.loadedReaction(b, joint, inverseDt)
+        );
+      } else {
+        const frameA = localFrame(this.frames.get(b.bodyA), b.a).q;
+        const lowerTravel = joint.type === 'wheel' ? b.save(joint).values[2]! : 0;
+        b.nativeReaction = nativeReaction(this.world, joint, frameA, b, inverseDt, lowerTravel);
+      }
       delete b.saved;
     }
   }
@@ -815,6 +833,13 @@ export class BoxJoints {
     }
   }
   private loadedReaction(b: Binding, joint: JointRecord, inverseDt: number) {
+    if (joint.pogo) {
+      const value = joint.pogo.impulse * inverseDt;
+      if (!Number.isFinite(value)) throw new RangeError('invalid Box pogo reaction');
+      const force = joint.pogo.normal.map((v) => v * value),
+        torque = [0, 0, 0];
+      return { force, torque, spring: { force, torque } };
+    }
     if (b.weldImpulses) {
       const load = b.weldImpulses.map((x) => x * inverseDt);
       if (!load.every(Number.isFinite)) throw new RangeError('invalid Box weld reaction');
@@ -902,7 +927,8 @@ export class BoxJoints {
     private readonly world: World,
     private readonly frames: ReadonlyMap<BodyHandle, BoxBodyFrame>,
     private readonly nativeWheel = false,
-    private readonly reportReactions = false
+    private readonly reportReactions = false,
+    private readonly nativeDistance = false
   ) {
     this.ops = world.dims === 2 ? planarOps : spatialOps;
   }
@@ -921,7 +947,12 @@ export class BoxJoints {
 
   /** A fresh world needs the joint itself. A replay clone already has it and
    * only needs independent edit state. Neither operation wakes sleeping bodies. */
-  restore(states: ReadonlyMap<bigint, BoxJointState>, initial: boolean, inverseSubstep = 0) {
+  restore(
+    states: ReadonlyMap<bigint, BoxJointState>,
+    initial: boolean,
+    inverseSubstep = 0,
+    ordered = false
+  ) {
     const bound = new Set<JointHandle>();
     for (const [id, state] of states) {
       const { handle, bodyA, bodyB, collideConnected, opcode } = state;
@@ -959,7 +990,7 @@ export class BoxJoints {
         if (state.bearingFrames !== undefined)
           binding.bearingFrames = checkedFrames(joint, state.bearingFrames);
         if (state.nativeReaction !== undefined)
-          binding.nativeReaction = checkedReading(state.nativeReaction);
+          binding.nativeReaction = checkedReading(state.nativeReaction, this.world.dims);
       }
       if (state.driveImpulses !== undefined) {
         const impulses = checkedDrive(this.world.dims, joint, state.driveImpulses);
@@ -982,7 +1013,10 @@ export class BoxJoints {
         binding.weldImpulses = [...impulse];
       }
       if (initial) {
-        const reaction = inverseSubstep > 0 && this.loadedReaction(binding, joint, inverseSubstep);
+        const reaction =
+          inverseSubstep > 0 &&
+          (ordered || binding.weldImpulses) &&
+          this.loadedReaction(binding, joint, inverseSubstep);
         if (reaction) joint = { ...joint, reaction };
         if (handle !== this.world.joints.next) throw new RangeError('invalid initial joint index');
         this.world.joints.next++;

@@ -168,8 +168,11 @@ export interface BoxReplayOptions {
   /** 'physical' applies the cached motor impulse once. Ordered Box3D replay can
    * reproduce 0.1.0's extra impulse, which can exceed the motor torque cap. */
   readonly wheelReplay?: 'physical' | 'box3d-0.1.0';
-  /** Include Box3D 0.1.0 getter vectors in ordered replay joint checkpoints.
-   * For physical forces and torques use getJointReaction instead. */
+  /** Reproduce Box2D 3.2.0's retained warm impulses after switching off a
+   * loaded distance spring or limit. The default clears inactive channels. */
+  readonly distanceReplay?: 'physical' | 'box2d-3.2.0';
+  /** Include native getter vectors and available planar separation and
+   * drive gauges in ordered replay joint checkpoints. */
   readonly reportJointReactions?: boolean;
   /** Record native and physically transferred normal impulses on ordered frames. */
   readonly reportContactImpulses?: boolean;
@@ -503,6 +506,7 @@ export function checkBoxOrder(
     BoxReplayOptions,
     | 'constraintOrder'
     | 'wheelReplay'
+    | 'distanceReplay'
     | 'reportJointReactions'
     | 'weldSolver'
     | 'rotationIntegration'
@@ -516,8 +520,17 @@ export function checkBoxOrder(
     typeof options.reportJointReactions !== 'boolean'
   )
     throw new RangeError('invalid Box joint reaction setting');
-  if (options.reportJointReactions && (dims !== 3 || options.constraintOrder !== 'box'))
-    throw new RangeError('joint reaction reports require ordered Box3D replay');
+  if (options.reportJointReactions && options.constraintOrder !== 'box')
+    throw new RangeError('joint reaction reports require ordered Box' + dims + 'D replay');
+  const { distanceReplay } = options;
+  if (
+    distanceReplay !== undefined &&
+    distanceReplay !== 'physical' &&
+    distanceReplay !== 'box2d-3.2.0'
+  )
+    throw new RangeError('invalid distance replay setting');
+  if (distanceReplay === 'box2d-3.2.0' && (dims !== 2 || options.constraintOrder !== 'box'))
+    throw new RangeError('Box2D 3.2.0 distance mode requires ordered Box2D replay');
   const { wheelReplay } = options;
   if (wheelReplay !== undefined && wheelReplay !== 'physical' && wheelReplay !== 'box3d-0.1.0')
     throw new RangeError('invalid wheel replay setting');
@@ -1077,7 +1090,8 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
     world,
     masses.frames,
     options.wheelReplay === 'box3d-0.1.0',
-    options.reportJointReactions
+    options.reportJointReactions,
+    options.distanceReplay === 'box2d-3.2.0'
   );
   masses.onReframe = (body) => joints.refresh(body);
   if (options.jointState) joints.restore(options.jointState, false);
@@ -1685,6 +1699,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
       reportJointReactions: options.reportJointReactions,
     }),
     ...(options.wheelReplay !== undefined && { wheelReplay: options.wheelReplay }),
+    ...(options.distanceReplay !== undefined && { distanceReplay: options.distanceReplay }),
     wheelWarmStarts: joints.wheelWarmStarts,
     jointState: joints.checkpoint(),
     jointHistory,

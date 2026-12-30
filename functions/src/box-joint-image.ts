@@ -14,11 +14,18 @@ export interface BoxJointSettings {
 /** Joint state in a box image. */
 export interface BoxJointState {
   readonly settings?: BoxJointSettings;
-  /** Box3D 0.1.0 diagnostic only. Signed world vectors from the native
-   * getter conventions. Use getJointReaction for physical loads. */
+  /** Signed world vectors using Box2D 3.2.0 and Box3D 0.1.0 getter
+   * conventions. Planar vectors have two force and one torque component. */
   readonly nativeReaction?: {
     readonly force: readonly number[];
     readonly torque: readonly number[];
+    /** Box2D separation gauges in metres and radians. Absent on mover and pogo. */
+    readonly linearSeparation?: number;
+    readonly angularSeparation?: number;
+    /** Box2D signed drive and spring gauges where available, in N and N m. */
+    readonly motorForce?: number;
+    readonly motorTorque?: number;
+    readonly springForce?: number;
   };
   /** Ordered Box3D diagnostic state. Prepared world joint frames for the two bearings. */
   readonly bearingFrames?: readonly number[];

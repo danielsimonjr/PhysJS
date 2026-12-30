@@ -83,6 +83,7 @@ type Row = SolverRow & {
   readonly component?: Component;
   readonly bearingAxis?: true;
   readonly coneStop?: true;
+  readonly retainedChannel?: 0 | 1 | 2 | 3;
 };
 
 const MODES = new Map<string, JointTypeRecord>(JOINT_TYPES.map((row) => [row.name, row]));
@@ -189,7 +190,8 @@ function radial(
   b: SolverBody,
   dt: number,
   correction: number,
-  rope: boolean
+  rope: boolean,
+  retained?: BoxDriveData['retainedDistance']
 ): Row[] {
   const driven = joint.motor || joint.servo || joint.axisSpring || joint.limits;
   const elastic = rope && joint.stiffness > 0;
@@ -205,6 +207,33 @@ function radial(
   const row = makeRow(a, b, normal, cross(rA, normal), cross(rB, normal), () =>
     rope ? stopSpeed(gap, dt, correction) : (correction * gap) / dt
   );
+  if (retained) {
+    // Box2D 3.2.0 warms the entire saved distance impulse. Changing to
+    // a rigid link or disabling its limits bypasses the projection of
+    // dormant channels without clearing them. Equal bounds transfer each
+    // saved impulse once and keep both its sign and its separate gauge.
+    const result: Row[] = driven
+      ? coordinateRows(joint, length(offset), dt, correction, row)
+      : [row];
+    const hold = (retainedChannel: 0 | 1 | 2 | 3, impulse: number, component?: Component) => {
+      if (impulse && row.mass)
+        result.push({
+          ...row,
+          retainedChannel,
+          lower: impulse,
+          upper: impulse,
+          impulse,
+          ...(component && { component }),
+        });
+    };
+    if (driven && !joint.axisSpring?.hertz) hold(0, retained.spring, 'spring');
+    if (!driven) hold(1, retained.motor, 'motor');
+    if (!joint.limits) {
+      hold(2, retained.lower);
+      hold(3, -retained.upper);
+    }
+    return result;
+  }
   if (driven) return coordinateRows(joint, length(offset), dt, correction, row);
   if (elastic) {
     // Extension is max(0, length - maxLength). In a slack interval the
@@ -581,7 +610,8 @@ const LINEAR_ROWS: Readonly<Record<LinearMode, RowsFn>> = {
       ),
     ];
   },
-  distance: (joint, a, b, dt, correction) => radial(joint, a, b, dt, correction, false),
+  distance: (joint, a, b, dt, correction, _spatial, prepared) =>
+    radial(joint, a, b, dt, correction, false, prepared?.retainedDistance),
   rope: (joint, a, b, dt, correction) => radial(joint, a, b, dt, correction, true),
   slider: (joint, a, b, dt, correction) => {
     const [pA, pB] = anchors(joint, a, b);
@@ -1166,10 +1196,13 @@ function jointRows(
       gains({ hertz: Math.min(tuning.hertz, 0.25 / dt), dampingRatio: tuning.dampingRatio }, dt);
     const beta = spring?.bias ?? correction;
     const drive =
-      ordered &&
-      ((world.dims === 2 && (joint.pogo || joint.type === 'motor')) || joint.type === 'spherical')
-        ? ordered.driveData(handle)
-        : undefined;
+      joint.type === 'distance'
+        ? ordered?.distanceData(handle)
+        : ordered &&
+            ((world.dims === 2 && (joint.pogo || joint.type === 'motor')) ||
+              joint.type === 'spherical')
+          ? ordered.driveData(handle)
+          : undefined;
     const spatial = !!ordered && world.dims === 3;
     function driveRows(u: SolverBody, v: SolverBody) {
       if (joint.type !== 'motor') return;
@@ -1186,7 +1219,7 @@ function jointRows(
       motor?.linear ??
       (drive && joint.pogo
         ? pogoRows(joint, a, b, dt, drive)
-        : LINEAR_ROWS[modes.linear](joint, a, b, dt, beta));
+        : LINEAR_ROWS[modes.linear](joint, a, b, dt, beta, spatial, drive));
     const angular =
       motor?.angular ?? ANGULAR_ROWS[modes.angular](joint, a, b, dt, beta, spatial, drive);
     const pogoVelocity =
@@ -1289,7 +1322,7 @@ function jointRows(
           movedMotor?.linear ??
           (drive && joint.pogo
             ? pogoRows(joint, nextA, nextB, dt, drive, true)
-            : LINEAR_ROWS[modes.linear](joint, nextA, nextB, dt, 0));
+            : LINEAR_ROWS[modes.linear](joint, nextA, nextB, dt, 0, spatial, drive));
         const nextAngular =
           movedMotor?.angular ??
           ANGULAR_ROWS[modes.angular](joint, nextA, nextB, dt, 0, spatial, drive);

@@ -164,10 +164,9 @@ it('keeps physical reactions, motion and impulses independent of the diagnostic 
   }
 }, 60000);
 
-it('requires ordered 3D replay and validates saved vectors and prepared rotations', () => {
+it('requires ordered replay and validates saved vectors and prepared rotations', () => {
   const bytes = read('reaction-0.b3rec');
   const settings = { constraintOrder: 'box', reportJointReactions: true } as const;
-  expect(() => decodeBoxSnapshot(read('loaded-drives.b2rec'), settings)).toThrow(/ordered Box3D/);
   expect(() => decodeBoxSnapshot(bytes, { reportJointReactions: true })).toThrow(/ordered Box3D/);
   expect(() => decodeBoxSnapshot(bytes, { ...settings, reportJointReactions: 1 as never })).toThrow(
     /reaction setting/

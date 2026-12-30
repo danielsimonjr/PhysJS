@@ -11,6 +11,7 @@ import {
   rememberAxis,
   seedAxis,
   type AxisPass,
+  type AxisImpulses,
   type AxisResponse,
 } from '../box-axis-impulse';
 import {
@@ -218,6 +219,7 @@ export type BoxDriveData = {
   swingAxis?: number[];
   twistAxis?: number[];
   motorMass?: NonNullable<Row['planarBlock']>;
+  retainedDistance?: AxisImpulses;
   pogoAxis?: number[];
   pogoMass?: number;
 };
@@ -316,6 +318,16 @@ export class OrderedGraph {
     }
   }
 
+  distanceData(handle: JointHandle): BoxDriveData | undefined {
+    const tuning: AxisResponse | undefined = this.tuning?.get(handle);
+    const pass = tuning?.[axisPass];
+    if (!pass?.retainDistance) return;
+    const prior = pass.previous();
+    if (!prior) return;
+    if (!this.frame?.index && this.world.solver.options?.warmStart === false) return;
+    return { retainedDistance: prior };
+  }
+
   driveData(handle: JointHandle): BoxDriveData {
     if (!this.frame) return {};
     const data = this.frame.drives.get(handle) ?? {};
@@ -326,6 +338,12 @@ export class OrderedGraph {
   // Filters and drives without active axes still reserve a colour and
   // can trigger a zero threshold. No velocity row or impulse is needed.
   addPassive(handle: JointHandle, a: SolverBody, b: SolverBody) {
+    // Removing the last active distance row or cold-starting a dormant
+    // link leaves no row for rememberAxis to update at relaxation.
+    if (this.world.dims === 2 && this.world.joints.byHandle.get(handle)?.type === 'distance') {
+      const tuning: AxisResponse | undefined = this.tuning?.get(handle);
+      tuning?.[axisPass]?.remember?.({ guide: [], spring: 0, motor: 0, lower: 0, upper: 0 });
+    }
     this.groups.push({
       key: 'j' + handle,
       passive: { handle, a, b },
